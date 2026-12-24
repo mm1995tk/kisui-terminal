@@ -4,6 +4,10 @@
 // 生成にしなかった理由：Go 側のメソッドの型はまだ無く（B2 以降）、設計書の表が唯一の元なので。
 // Go 側ができたら、ここと突き合わせるテストを足す。
 
+import type { PaneLayout, SplitDir, TreeDir } from "#base/panes/tree.ts";
+
+export type { PaneLayout, SplitDir, TreeDir };
+
 export type WorkspaceId = string;
 export type TermId = string;
 
@@ -114,17 +118,6 @@ export interface Workspace {
    */
   focused?: string;
 }
-
-/** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
-export type TreeDir = "right" | "down";
-
-/** 欄を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい欄を a にする）ので、木の節の向きは TreeDir。 */
-export type SplitDir = TreeDir | "left" | "up";
-
-/** 欄の配置：葉が欄（pane は terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
-export type PaneLayout =
-  | { pane: string }
-  | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
 
 /** 足した欄の場所：欄 target を dir に分けてその側に置くか、同じ場所で欄 replaces と入れ替える */
 export interface PanePlace {
@@ -493,7 +486,7 @@ export interface Requests {
     result: Record<string, never>;
   };
   /**
-   * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（grid.ts の firstPane）。範囲に収めた割合を返す。
+   * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（base/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
    * layout.swap と同じく、Main Window の features/terminal/layouts.ts が答える（kisui serve には送らない）
    */
   "layout.resize": {

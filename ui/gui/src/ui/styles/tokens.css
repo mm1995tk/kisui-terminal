@@ -157,7 +157,7 @@
 
   /* == Pane の並び == */
 
-  /* Pane どうしと、Pane と Window の端の間のすき間。設定の [gui.panes] gap で変わる（paneGap.ts） */
+  /* Pane どうしと、Pane と Window の端の間のすき間。設定の [gui.panes] gap で変わる（base/panes/gap.ts） */
   --pane-gap: var(--space-8);
   /* Pane の角の丸み。すき間がこれより狭いときは、すき間と同じ（0 なら角を丸めない） */
   --pane-radius: min(var(--radius-8), var(--pane-gap));

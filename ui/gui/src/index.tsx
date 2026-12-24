@@ -47,7 +47,7 @@ import {
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
-import { setPaneGap } from "./ui/styles/paneGap.ts";
+import { setPaneGap } from "#base/panes/gap.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 

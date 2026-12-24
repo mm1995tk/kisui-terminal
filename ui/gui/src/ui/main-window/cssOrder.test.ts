@@ -10,6 +10,12 @@ import { describe, it } from "node:test";
 
 const src = new URL("../../", import.meta.url);
 
+/** ファイルの場所。file は ui/gui/src からの相対か、根の base/ の中（package.json の imports の #base/…）。 */
+const urlOf = (file: string): URL =>
+  file.startsWith("#base/")
+    ? new URL(`../../../${file.slice(1)}`, src)
+    : new URL(file, src);
+
 /** ソースの中の、動かすときに読む import（型だけの import は、ビルドで消えるので除く）。書いた順。 */
 export function runtimeImports(text: string): string[] {
   const out: string[] = [];
@@ -18,7 +24,7 @@ export function runtimeImports(text: string): string[] {
   return out;
 }
 
-/** entry（ui/gui/src からの相対）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
+/** entry（ui/gui/src からの相対か #base/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
 function cssOrder(entry: string): string[] {
   const seen = new Set<string>();
   const css: string[] = [];
@@ -29,10 +35,11 @@ function cssOrder(entry: string): string[] {
       css.push(file);
       return;
     }
-    const url = new URL(file, src);
+    const url = urlOf(file);
     if (!/\.tsx?$/.test(file) || !existsSync(url)) return;
     for (const spec of runtimeImports(readFileSync(url, "utf8")))
-      if (spec.startsWith("."))
+      if (spec.startsWith("#base/")) visit(spec);
+      else if (spec.startsWith("."))
         visit(path.normalize(path.join(path.dirname(file), spec)));
   };
   visit(entry);
@@ -117,9 +124,11 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
-      "ui/components/pane.css",
+      "#base/panes/pane.css",
       "ui/main-window/content/browser/browser.css",
       "ui/main-window/commands/LeaderMenu.module.css",
+      // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
+      "#base/panes/pane-grid.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",
@@ -151,8 +160,7 @@ describe("メインウィンドウの CSS の並び", () => {
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
     const files: Record<string, string> = {};
     for (const f of cssOrder("ui/main-window/page.tsx"))
-      if (!f.endsWith(".module.css"))
-        files[f] = readFileSync(new URL(f, src), "utf8");
+      if (!f.endsWith(".module.css")) files[f] = readFileSync(urlOf(f), "utf8");
     // 既に 2 つのファイルにまたがっているもの。足さない（別の Issue で分ける）
     const known = new Set([
       // ::after の棒を、sidebar.css と changes.css の両方が書いている（どちらも .changes-resizer::after）

@@ -1,5 +1,5 @@
 // ターミナルのタブの Dialog（リーダーの `a`。#457）に出す、ペインの地図。
-// 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（grid.ts の layoutRects）で並べる。
+// 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（base/panes/tree.ts の layoutRects）で並べる。
 // Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
 // DOM を使わないので node --test で確かめられる。
 
@@ -7,7 +7,7 @@ import type {
   ExtraPane,
   PaneLayout,
 } from "../../infrastructure/rpc/protocol.ts";
-import { layoutRects, type Rect } from "./grid.ts";
+import { layoutRects, type Rect } from "#base/panes/tree.ts";
 
 /** 地図の 1 つのペイン。 */
 export interface PaneCell {

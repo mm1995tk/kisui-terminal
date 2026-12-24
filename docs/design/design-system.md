@@ -92,8 +92,8 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### Pane の並び
 
-- Pane は、中で何が動いていても同じ枠（`ui/components/pane.css` の `.pane`）で、`--color-ground` の地の上に置く。縁は `--color-border` の 1px。2 つ以上並べている間、キーを向けている Pane に Focus frame（`--state-focus-ring`・`--state-focus-ring-width`）を引く。
-- Pane どうしの間と、Pane と Window の端の間は、同じ広さ（`--pane-gap`）を空ける。元の値は 8px で、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`ui/styles/paneGap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
+- Pane は、中で何が動いていても同じ枠（`base/panes/pane.css` の `.pane`）で、`--color-ground` の地の上に置く。縁は `--color-border` の 1px。2 つ以上並べている間、キーを向けている Pane に Focus frame（`--state-focus-ring`・`--state-focus-ring-width`）を引く。
+- Pane どうしの間と、Pane と Window の端の間は、同じ広さ（`--pane-gap`）を空ける。元の値は 8px で、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`base/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
 - 角の丸みは `--pane-radius`。`--radius-8` と `--pane-gap` の小さいほう（すき間が 0 なら丸めない。すき間が狭いのに角を丸めると、角に地の色の欠けが見えるため）。
 - 内蔵ブラウザのページは OS の WebView で、角を丸められない。Pane の左右と下の縁から 4px（`overlay.ts` の `PAGE_INSET`）内側に置き、丸い角の外に出ないようにする。
 

@@ -9,7 +9,7 @@
   border: var(--pane-gap) solid var(--color-ground);
 }
 
-.detached-terminal > .terminal {
+.detached-terminal > .pane-grid {
   flex: 1;
   min-height: 0;
 }

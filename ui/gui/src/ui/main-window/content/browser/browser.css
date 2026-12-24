@@ -300,7 +300,7 @@ html[data-page-overlay] body {
 html[data-page-overlay] .main {
   background: transparent;
 }
-html[data-page-overlay] .main > .terminal,
+html[data-page-overlay] .main > .pane-grid,
 html[data-page-overlay] .main > .term-detached-note {
   visibility: hidden;
 }

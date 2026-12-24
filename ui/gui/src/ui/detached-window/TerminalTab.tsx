@@ -220,10 +220,10 @@ export function TerminalTab(props: {
               <div
                 class="pane detached-extra"
                 role="status"
-                hidden={v.hidden()}
-                data-active={v.active() ? "" : undefined}
-                style={v.place()}
-                onMouseDown={v.onFocus}
+                hidden={v.view.hidden()}
+                data-active={v.view.active() ? "" : undefined}
+                style={v.view.place()}
+                onMouseDown={v.view.onFocus}
               >
                 {T("terminal.detachedPane")}
               </div>

@@ -14,7 +14,7 @@ import type {
 import type { Session } from "../sessions/session.ts";
 import type { TextPort } from "../text-view/port.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
-import type { Direction } from "./grid.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 import type { MediaFetch } from "./media.ts";
 import { paneCells } from "./paneMap.ts";

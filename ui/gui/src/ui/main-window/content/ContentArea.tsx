@@ -142,25 +142,25 @@ export function ContentArea(props: {
               <TextView
                 pane={v.pane}
                 port={textPort(v.pane)}
-                active={v.active()}
-                hidden={v.hidden()}
-                place={v.place()}
-                onFocus={v.onFocus}
+                active={v.view.active()}
+                hidden={v.view.hidden()}
+                place={v.view.place()}
+                onFocus={v.view.onFocus}
                 onClose={v.onClose}
-                focusRef={v.focusRef}
+                focusRef={v.view.focusRef}
               />
             ) : (
               <Dynamic
                 component={v.pane.kind === "video" ? VideoView : FileView}
                 pane={v.pane}
                 read={readExtra(v.pane)}
-                active={v.active()}
-                hidden={v.hidden()}
-                place={v.place()}
-                onFocus={v.onFocus}
+                active={v.view.active()}
+                hidden={v.view.hidden()}
+                place={v.view.place()}
+                onFocus={v.view.onFocus}
                 onClose={v.onClose}
                 onLeave={v.onLeave}
-                focusRef={v.focusRef}
+                focusRef={v.view.focusRef}
               />
             )
           }

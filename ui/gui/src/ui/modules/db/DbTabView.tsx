@@ -63,7 +63,7 @@ import type { SqlCompletionSource } from "../../../features/db/sqlCompletion.ts"
 import { Button } from "../../components/Button.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
-import "../../components/pane.css";
+import "#base/panes/pane.css";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */

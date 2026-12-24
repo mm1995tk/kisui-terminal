@@ -18,7 +18,7 @@
   /* 一覧の列を狭いときにやめる（下の @container）ための、パネルの幅の測り元 */
   container-type: inline-size;
   overflow: hidden;
-  /* Pane の枠（ui/components/pane.css）と同じ角で、すき間を空けて並ぶ */
+  /* Pane の枠（base/panes/pane.css）と同じ角で、すき間を空けて並ぶ */
   border: 1px solid var(--color-border-strong);
   border-radius: var(--pane-radius);
   background: var(--color-surface);

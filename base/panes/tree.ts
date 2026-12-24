@@ -1,7 +1,7 @@
-// ターミナルを並べる配置（F4）。設計書 docs/design/gui-protocol.md の「ペインの配置」。
+// Tab の中に Pane を並べる配置（F4）。設計書 docs/design/gui-protocol.md の「ペインの配置」。Pane の中身（App）は知らない。
 //
 // - 配置は分割の木（PaneLayout）。葉が欄、節は「右に分ける（dir: "right"。a が左、b が右）」か
-//   「下に分ける（dir: "down"。a が上、b が下）」。木は Main Window が持つ（layouts.ts）。
+//   「下に分ける（dir: "down"。a が上、b が下）」。木は Main Window が持つ。
 //   欄の数に上限は無い。分けられるかは serve が決める（分けた後の欄が最小の大きさを下回るなら断る）。
 // - 木と実際の欄が食い違うとき（欄が増えた・閉じたばかり）は、reconcileLayout で欄に合わせる。
 //   無くなった欄は外して隣が埋め、木に無い欄は最後の欄を交互の向き（右・下・右…）に分けて足す。
@@ -9,11 +9,16 @@
 //
 // DOM を使わないので node --test で確かめられる。
 
-import type {
-  PaneLayout,
-  SplitDir,
-  TreeDir,
-} from "../../infrastructure/rpc/protocol.ts";
+/** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
+export type TreeDir = "right" | "down";
+
+/** Pane を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい Pane を a にする）ので、木の節の向きは TreeDir。 */
+export type SplitDir = TreeDir | "left" | "up";
+
+/** Pane の配置：葉が Pane（pane はその id）、節が分割。ratio は a の割合（0〜1） */
+export type PaneLayout =
+  | { pane: string }
+  | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
 
 /** 隣へ移る向き（リーダーの h j k l）。 */
 export type Direction = "left" | "right" | "up" | "down";

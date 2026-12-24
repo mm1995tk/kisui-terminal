@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
-import { DEFAULT_PANE_GAP } from "./paneGap.ts";
+import { DEFAULT_PANE_GAP } from "#base/panes/gap.ts";
 import { parseTokens } from "./tokens.ts";
 
 const read = (rel: string) =>

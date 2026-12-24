@@ -325,7 +325,7 @@ nix flake check        # CI が回す検査を全部（整形・golangci-lint・
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。
 
-置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。`apps/shijimi-editor/` は shijimi-editor（`shj`）で、README と文書も自分の分を持ちます。kisui と `shj` は、互いのコードを import しません。
+置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`base/` が Window の中で Pane を並べる土台（中で何が動くかは知りません：[docs/design/panes.md](docs/design/panes.md)）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。`apps/shijimi-editor/` は shijimi-editor（`shj`）で、README と文書も自分の分を持ちます。kisui と `shj` は、互いのコードを import しません。
 
 リリースの流れは [docs/releasing.md](docs/releasing.md) にあります。
 

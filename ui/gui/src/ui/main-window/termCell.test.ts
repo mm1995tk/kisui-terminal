@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 
 import { proposeDimensions } from "coneko-term";
 
-import { layoutRects } from "../../features/terminal/grid.ts";
+import { layoutRects } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
 import {

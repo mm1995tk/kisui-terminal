@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { borderToward } from "../../features/terminal/grid.ts";
+import { borderToward } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
   applyMove,

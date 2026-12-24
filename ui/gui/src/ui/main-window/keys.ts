@@ -70,7 +70,7 @@ export function createGuiKeys(deps: {
   // ほかのキーは今までどおりターミナル（shj やシェル）に届く
   const onGuiKey = (e: KeyboardEvent) => {
     // 隣へ移るのは、ターミナルを並べていて、キーがターミナルに向いているときだけ
-    const card = els.main?.querySelector(":scope > .terminal");
+    const card = els.main?.querySelector(":scope > .pane-grid");
     const routed = route(router, e, {
       mac: IS_MAC,
       dialogOpen: !!document.querySelector("dialog[open]"),
@@ -156,7 +156,7 @@ export function createGuiKeys(deps: {
         await api.onCloseRequest(() => {
           // ページのタブ（内蔵ブラウザのタブ・DB のタブ）を出している間は、見えないペインも Dialog も閉じない
           if (untrack(shownBrowserTab) || untrack(deps.shownDbTab)) return;
-          const card = els.main?.querySelector(":scope > .terminal");
+          const card = els.main?.querySelector(":scope > .pane-grid");
           if (
             closeTarget(document.activeElement, card, !!termGroup()) === "pane"
           ) {

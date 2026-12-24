@@ -6,7 +6,7 @@ import { T } from "../../../i18n/index.ts";
 import { onCleanup, type JSX } from "solid-js";
 
 import { KeyHints } from "../../components/KeyHints.tsx";
-import "../../components/pane.css";
+import "#base/panes/pane.css";
 import styles from "./EmptyWorkspace.module.css";
 
 /** 空のワークスペースの画面。leader はリーダーのキー（この OS の書き方）。browser は内蔵ブラウザを使うか（ブラウザのタブを足すキーを出すか）。 */
