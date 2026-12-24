@@ -4,11 +4,12 @@
 #   nix            … flake.lock の input のうち、nixpkgs と shijimi-editor（同梱する shj）以外。その 3 つは
 #                    update-flake.yml が毎日上げる（nixpkgs は Hydra が通した channel を追うので待たなくてよく、
 #                    shj は shijimi-editor のリリースをそのまま同梱するため）
+#   gomod          … go.mod（kisui と shj）。上げたら gomod2nix.toml も作り直す（AGENTS.md の「Dependencies」）
 #   cargo          … Cargo.lock（workspace の根）。ui/gui/src-tauri/Cargo.toml の =x.y.z の固定を書き換えて上げる
 #   npm            … package-lock.json
 #
 # cooldown: 出てから 7 日たった版だけを取る。乗っ取られた版は、数日のうちに見つかって取り下げられることが多い。
-# github-actions と nix は 1 本の PR にまとめる。cargo と npm は、メジャーでない更新（minor・patch）を 1 本にまとめ、
+# github-actions・nix・gomod は 1 本の PR にまとめる。cargo と npm は、メジャーでない更新（minor・patch）を 1 本にまとめ、
 # メジャーは 1 つずつ出す。
 #
 # cargo と npm の ignore は、PR の CI で確かめられない依存。版の更新から外し、手で上げる（AGENTS.md の
@@ -38,6 +39,16 @@ updates:
       - dependency-name: shijimi-editor-nightly
     groups:
       inputs:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      modules:
         patterns: ["*"]
 
   - package-ecosystem: cargo

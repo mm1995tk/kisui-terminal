@@ -1,5 +1,5 @@
 {
-  description = "kisui-terminal: the terminal-centered workspace that works closely with shijimi-editor";
+  description = "kisui-terminal, the terminal-centered workspace, and shijimi-editor (shj), the terminal IDE that works closely with it";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -72,6 +72,43 @@
           shj = shijimi-editor.packages.${system}.default;
           shjNightly = shijimi-editor-nightly.packages.${system}.shj-nightly;
 
+          # shj（apps/shijimi-editor/）。このリポジトリのソースから作る
+          mkShijimiEditor =
+            channel:
+            import ./apps/shijimi-editor/packaging/nix/shijimi-editor.nix {
+              inherit
+                pkgs
+                go
+                commit
+                channel
+                ;
+              lastModifiedDate = self.lastModifiedDate or "00000000";
+            };
+          shijimiEditorDrv = mkShijimiEditor "";
+
+          # kisui のソース。apps/shijimi-editor/ を除くので、shj のコードを import するとビルドが落ち、
+          # shj だけを変えても kisui は作り直さない
+          kisuiSrc = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.difference ./. ./apps/shijimi-editor;
+          };
+
+          # golangci-lint run（.golangci.yml）。依存は go test と同じく gomod2nix が用意したものを使う
+          mkLint =
+            drv: pname: packages:
+            drv.overrideAttrs (old: {
+              inherit pname;
+              nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ golangci-lint ];
+              checkPhase = ''
+                runHook preCheck
+                export HOME="$TMPDIR/home"
+                export GOLANGCI_LINT_CACHE="$TMPDIR/golangci-lint"
+                mkdir -p "$HOME"
+                golangci-lint run ${packages}
+                runHook postCheck
+              '';
+            });
+
           # kisui（GUI のサーバー。kisui serve / kisui attach）。安定版と nightly 版は同じプログラムで、
           # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/buildinfo）
           mkKisui =
@@ -83,7 +120,7 @@
               pname = "kisui" + pkgs.lib.optionalString (channel != "") "-${channel}";
               version = if channel == "" then version else nightlyVersion;
               pwd = ./.;
-              src = ./.;
+              src = kisuiSrc;
               modules = ./gomod2nix.toml;
               subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
@@ -165,6 +202,8 @@
             kisui-terminal-nightly = guiNightlyDrv;
             kisui = kisuiDrv;
             kisui-nightly = kisuiNightlyDrv;
+            shijimi-editor = shijimiEditorDrv;
+            shijimi-editor-nightly = mkShijimiEditor "nightly";
             # 同梱する shj（入力のまま）。リリースのワークフローが nix eval --raw .#shj.version で版を読む
             inherit shj;
             shj-nightly = shjNightly;
@@ -229,19 +268,8 @@
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
-            # golangci-lint run（.golangci.yml）。依存は go-test と同じく gomod2nix が用意したものを使う
-            lint = kisuiDrv.overrideAttrs (old: {
-              pname = "kisui-lint";
-              nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ golangci-lint ];
-              checkPhase = ''
-                runHook preCheck
-                export HOME="$TMPDIR/home"
-                export GOLANGCI_LINT_CACHE="$TMPDIR/golangci-lint"
-                mkdir -p "$HOME"
-                golangci-lint run ./...
-                runHook postCheck
-              '';
-            });
+            lint = mkLint kisuiDrv "kisui-lint" "./...";
+            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/shijimi-editor/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
               inherit pkgs self system;
@@ -297,6 +325,17 @@
                 runHook postCheck
               '';
             });
+            shijimi-editor-go-test = shijimiEditorDrv.overrideAttrs (_: {
+              pname = "shijimi-editor-go-test";
+              nativeCheckInputs = [ pkgs.git ];
+              checkPhase = ''
+                runHook preCheck
+                export HOME="$TMPDIR/home"
+                mkdir -p "$HOME"
+                go test ./apps/shijimi-editor/...
+                runHook postCheck
+              '';
+            });
           };
         }
       );
@@ -305,5 +344,6 @@
     // {
       homeManagerModules.default = import ./packaging/nix/home-manager-module.nix self;
       homeManagerModules.kisui-terminal = self.homeManagerModules.default;
+      homeManagerModules.shijimi-editor = import ./apps/shijimi-editor/packaging/nix/home-manager-module.nix self;
     };
 }

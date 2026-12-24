@@ -1,6 +1,14 @@
 schema = 3
 
 [mod]
+  [mod.'charm.land/bubbletea/v2']
+    version = 'v2.4.1'
+    hash = 'sha256-YhyDwwQwU9ThiqeCbhonMIERp67v5ppmB/QkqvbbKF4='
+
+  [mod.'charm.land/lipgloss/v2']
+    version = 'v2.1.1'
+    hash = 'sha256-ppnSfXTbOLfQhP5Awri/JIW4xH92AvDazdKnQWaEkk4='
+
   [mod.'filippo.io/edwards25519']
     version = 'v1.2.0'
     hash = 'sha256-VOgoreEdslftsR/MyEnZAlutqvph4T57NR1mT9+APfg='
@@ -9,9 +17,37 @@ schema = 3
     version = 'v1.6.0'
     hash = 'sha256-ptdUJvuc21ixeLt+M5way/na3aCnCO4MYHWulWp8NEY='
 
+  [mod.'github.com/alecthomas/chroma/v2']
+    version = 'v2.27.0'
+    hash = 'sha256-nL8pyVmx45wouhzd1WSYqRu2IuuyiiBqC9f+aScgZXA='
+
+  [mod.'github.com/bits-and-blooms/bitset']
+    version = 'v1.24.6'
+    hash = 'sha256-vPU+jwiJvT7b+bmuZ3r9+Mfx0cMUXIVvsDq2ugFIWEg='
+
+  [mod.'github.com/charmbracelet/colorprofile']
+    version = 'v0.4.3'
+    hash = 'sha256-y+QDUxGOKhugEMQLRUTZYT2C+wKqYHnMLJ44jbh7+JA='
+
+  [mod.'github.com/charmbracelet/ultraviolet']
+    version = 'v0.0.0-20261204153200-39a299002c94'
+    hash = 'sha256-bYWWJ/4+Gg4+w3oVGWJiV25ZBFtFtWpvNvWLipheInU='
+
   [mod.'github.com/charmbracelet/x/ansi']
-    version = 'v0.11.9'
-    hash = 'sha256-7ug55TWTkYcBZYeqMmrwZt8tnZexToF2+8z/oGoKV2A='
+    version = 'v0.12.1'
+    hash = 'sha256-9eRwnkkJlE9NOREoS7UBkkzdtpwq7B4rLvqndHc9zXs='
+
+  [mod.'github.com/charmbracelet/x/term']
+    version = 'v0.2.2'
+    hash = 'sha256-KF7IU1Luxl/sZP6XjomWB2e3lxSUS4/5AahhapGir/4='
+
+  [mod.'github.com/charmbracelet/x/termios']
+    version = 'v0.1.1'
+    hash = 'sha256-sri3LpHCBhGvnJldDzBxwbbZpeSGZVCJFOUL45uBFds='
+
+  [mod.'github.com/charmbracelet/x/windows']
+    version = 'v0.2.2'
+    hash = 'sha256-CvmE8kAC5wlPSeWjl2hc5xizvGS2FeOLHw84froldkk='
 
   [mod.'github.com/clipperhouse/displaywidth']
     version = 'v0.11.0'
@@ -25,9 +61,17 @@ schema = 3
     version = 'v1.1.24'
     hash = 'sha256-6oSurN/ZYr/KHxKKU6Qbw9w8CDKmPa8yL00pZ24H0AM='
 
+  [mod.'github.com/dlclark/regexp2/v2']
+    version = 'v2.2.1'
+    hash = 'sha256-kd7GO+bExbWUNCZXtX/zwG4pn2ZYEYuEfIR2KfTHqMQ='
+
   [mod.'github.com/go-sql-driver/mysql']
     version = 'v1.10.2'
     hash = 'sha256-68Ew7qY3zLhr9DW8xOS1ZA08Wbf+JNzQze1ppkgFEAc='
+
+  [mod.'github.com/gorilla/websocket']
+    version = 'v1.5.3'
+    hash = 'sha256-vTIGEFMEi+30ZdO6ffMNJ/kId6pZs5bbyqov8xe9BM0='
 
   [mod.'github.com/jackc/pgpassfile']
     version = 'v1.0.0'
@@ -46,21 +90,41 @@ schema = 3
     hash = 'sha256-nY4QB5g4wsf/BNjtNBxzAbgE40kHDhYYYQMAQUHic60='
 
   [mod.'github.com/mattn/go-runewidth']
-    version = 'v0.0.27'
-    hash = 'sha256-TQd0ek+jjvxgN9YA6N/ctOyrADIAg9bBcClJCDltIWc='
+    version = 'v0.0.33'
+    hash = 'sha256-aY9geSlXzkLIEaF0jI+DGOjnQJQHv/2lXtoJxP7xyec='
+
+  [mod.'github.com/muesli/cancelreader']
+    version = 'v0.2.2'
+    hash = 'sha256-uEPpzwRJBJsQWBw6M71FDfgJuR7n55d/7IV8MO+rpwQ='
+
+  [mod.'github.com/rivo/uniseg']
+    version = 'v0.4.7'
+    hash = 'sha256-rDcdNYH6ZD8KouyyiZCUEy8JrjOQoAkxHBhugrfHjFo='
+
+  [mod.'github.com/sahilm/fuzzy']
+    version = 'v0.1.3'
+    hash = 'sha256-iIUiVfjmgB927jbdLrtrQrrXKcOfhvMHnC+65UZAyNY='
 
   [mod.'github.com/tetratelabs/wazero']
     version = 'v1.12.0'
     hash = 'sha256-KXFBskHF9Esld7gn77BOyQpeeIDa/0OXuJFwrpNDRFc='
 
+  [mod.'github.com/xo/terminfo']
+    version = 'v1.0.0'
+    hash = 'sha256-WRD2MrAHjXy2/DWPmUew1ojVQzamOJM3EEWmZedpYKs='
+
   [mod.'golang.org/x/image']
-    version = 'v0.48.0'
-    hash = 'sha256-yiHl7lHqOh/6BcHTqnkSJgfvS1NKkmB1l7/XhDreGtw='
+    version = 'v0.49.0'
+    hash = 'sha256-P4tiPBGZAVXdkZfdu4xuyCFsowCStHDktVR2UqTJWv4='
+
+  [mod.'golang.org/x/sync']
+    version = 'v0.25.0'
+    hash = 'sha256-exsN7AZ9kxJ+V5TK5XewgUVKAu3L0FqmNe95mlPMMSI='
 
   [mod.'golang.org/x/sys']
-    version = 'v0.50.0'
-    hash = 'sha256-3T1I5T5pgbQBxRhN9Q2Ajvsy1kJW9WM/uddR9cOUVNA='
+    version = 'v0.51.0'
+    hash = 'sha256-VwpekRCcFYNHyIV2SEU1sy4ws1DkDI19wj2zzkee6Sc='
 
   [mod.'golang.org/x/text']
-    version = 'v0.44.0'
-    hash = 'sha256-dTeEJZSwSLJ5jumnR+JjT4gSpXW6E22IxT0aCrcf2vQ='
+    version = 'v0.45.0'
+    hash = 'sha256-1HiaqQf9eLU4JZdFzwtRaMQXLYOp4aDmBu6r14ZUSZ4='

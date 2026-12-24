@@ -2,10 +2,13 @@ name: 検査
 
 # flake の checks（nix flake check）を回す。手元の nix flake check と同じもの:
 #   formatting     … nix fmt で差分が出ない
-#   lint           … golangci-lint run（.golangci.yml）
-#   go-test        … kisui の go test ./...（Linux だけ）
+#   lint           … kisui の golangci-lint run（.golangci.yml）
+#   go-test        … kisui の go test（Linux だけ）
+#   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/shijimi-editor/）の同じもの
 #   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj は flake の入力 shijimi-editor のもの）
 #   web-test       … Web 画面の npm test
+# apps/shijimi-editor/ だけを変えた PR では、shj の検査だけを回す（kisui と殻は shj のコードを使わないので、結果が変わらない）。
+# main への push では、いつも全部を回す。
 # 自動更新（feature updater）を付けた殻は Nix の版に無いので、build.yml（Nix を使わない）が作る。
 #
 # Nix store は GitHub Actions のキャッシュに残し、依存を毎回ビルドし直さないようにする。キーは依存を決める
@@ -27,7 +30,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # apps/shijimi-editor/ だけを変えた PR か
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      only-shj: ${{ steps.diff.outputs.only-shj }}
+    steps:
+      # PR の checkout は base とのマージのコミット。その 1 つ目の親（base）と比べる
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          only=false
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ':!apps/shijimi-editor'; then
+            only=true
+          fi
+          echo "only-shj=$only" | tee -a "$GITHUB_OUTPUT"
+
   nix:
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -49,17 +76,26 @@ jobs:
           purge-created: 0
           purge-primary-key: never
       - name: nix flake check
+        if: needs.changes.outputs.only-shj != 'true'
         run: nix flake check --print-build-logs
+      - name: 整形と shj の検査だけを回す
+        if: needs.changes.outputs.only-shj == 'true'
+        run: |
+          system=$(nix eval --raw --impure --expr builtins.currentSystem)
+          nix build --no-link --print-build-logs \
+            ".#checks.$system.formatting" \
+            ".#checks.$system.shijimi-editor-lint" \
+            ".#checks.$system.shijimi-editor-go-test"
       # core/internal/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
       # この成果物（検査が落ちたときも出る）を取ってコミットする（docs は CONTRIBUTING.md の「Rebuilding `core/internal/emulator/emulator.wasm`」）
       - name: emulator.wasm を作る
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.changes.outputs.only-shj != 'true' }}
         run: |
           mkdir -p "$RUNNER_TEMP/emulator-wasm"
           nix build .#packages.x86_64-linux.emulator-wasm --print-build-logs --no-link --print-out-paths > "$RUNNER_TEMP/emulator-wasm.path"
           cp "$(cat "$RUNNER_TEMP/emulator-wasm.path")/emulator.wasm" "$RUNNER_TEMP/emulator-wasm/emulator.wasm"
       - uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.changes.outputs.only-shj != 'true' }}
         with:
           name: emulator-wasm
           path: ${{ runner.temp }}/emulator-wasm/emulator.wasm
@@ -67,6 +103,8 @@ jobs:
           retention-days: 7
   # 自動更新を付けた殻。配る版（build.yml）はこれを tauri build で作る
   updater:
+    needs: changes
+    if: needs.changes.outputs.only-shj != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

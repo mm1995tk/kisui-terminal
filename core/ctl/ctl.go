@@ -2,7 +2,7 @@
 // of the control socket of that shj: the messages (newline-delimited JSON),
 // the names of the environment variables and where the sockets live. It is
 // the kisui side of the agreement in docs/protocol.md; shj keeps its own copy
-// of the same types (core/ctl in shijimi-editor). Nothing is imported across.
+// of the same types (apps/shijimi-editor/core/internal/base/ctl). Nothing is imported across.
 package ctl
 
 import (

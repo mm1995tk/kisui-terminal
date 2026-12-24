@@ -1,0 +1,402 @@
+// Package explorer is the file tree of the folder: which folders are open in
+// it, the entry its cursor is on, the marks of git, and the files that are
+// created, renamed and deleted from it. What it asks of the rest of the editor
+// it gives back as Outcomes.
+package explorer
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
+)
+
+// Node is a file or directory in the file tree.
+type Node struct {
+	Name     string
+	Path     string
+	isDir    bool
+	expanded bool
+	loaded   bool
+	depth    int
+	parent   *Node
+	children []*Node
+}
+
+// Tree is the file tree shown in the sidebar.
+type Tree struct {
+	root   *Node
+	Flat   []*Node
+	Sel    int
+	Scroll int
+	Git    map[string]string
+	// ignored holds paths matched by .gitignore; the tree shows them dimmed.
+	// A directory entry stands for everything under it.
+	ignored map[string]bool
+	Icons   bool // Nerd Font icons; off falls back to ▸/▾
+	// report is the same status for a GUI (ctl.PrimaryFile.Git). It is a new
+	// value only when the status changes, so that the one already told is
+	// found equal without comparing it.
+	report *ctl.PrimaryGit
+	ticks  int // watch ticks since the tree was last reloaded (Tick)
+}
+
+// New is the file tree of root, with root expanded.
+func New(root string) *Tree {
+	t := Unread(root)
+	t.load(t.root)
+	t.flatten()
+	t.LoadGitStatus()
+	return t
+}
+
+// Unread is the tree of root with nothing in it: root is not read.
+func Unread(root string) *Tree {
+	node := Node{
+		Name:     filepath.Base(root),
+		Path:     root,
+		isDir:    true,
+		expanded: true,
+		depth:    -1,
+		loaded:   false,
+		parent:   nil,
+		children: nil,
+	}
+	tree := Tree{
+		root:    &node,
+		Flat:    nil,
+		Sel:     0,
+		Scroll:  0,
+		Git:     nil,
+		ignored: nil,
+		Icons:   false,
+		report:  nil,
+		ticks:   0,
+	}
+	return &tree
+}
+
+var hiddenNames = map[string]bool{".git": true}
+
+func (t *Tree) load(n *Node) {
+	entries, err := os.ReadDir(n.Path)
+	n.loaded = true
+	if err != nil {
+		return
+	}
+	old := map[string]*Node{}
+	for _, c := range n.children {
+		old[c.Name] = c
+	}
+	n.children = n.children[:0]
+	for _, ent := range entries {
+		if hiddenNames[ent.Name()] {
+			continue
+		}
+		isDir := ent.IsDir()
+		if ent.Type()&os.ModeSymlink != 0 {
+			if st, err := os.Stat(filepath.Join(n.Path, ent.Name())); err == nil {
+				isDir = st.IsDir()
+			}
+		}
+		c := old[ent.Name()]
+		if c == nil || c.isDir != isDir {
+			node := Node{
+				Name:     ent.Name(),
+				Path:     filepath.Join(n.Path, ent.Name()),
+				isDir:    isDir,
+				expanded: false,
+				loaded:   false,
+				depth:    0,
+				parent:   nil,
+				children: nil,
+			}
+			c = &node
+		}
+		c.depth = n.depth + 1
+		c.parent = n
+		n.children = append(n.children, c)
+	}
+	sort.SliceStable(n.children, func(i, j int) bool { return nodeLess(n.children[i], n.children[j]) })
+}
+
+// nodeLess orders: dot dirs, dirs, dot files, files.
+func nodeLess(a, b *Node) bool {
+	if a.isDir != b.isDir {
+		return a.isDir
+	}
+	ad, bd := strings.HasPrefix(a.Name, "."), strings.HasPrefix(b.Name, ".")
+	if ad != bd {
+		return ad
+	}
+	return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+}
+
+func (t *Tree) flatten() {
+	t.Flat = t.Flat[:0]
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		for _, c := range n.children {
+			t.Flat = append(t.Flat, c)
+			if c.isDir && c.expanded {
+				walk(c)
+			}
+		}
+	}
+	walk(t.root)
+	t.Sel = clamp(t.Sel, 0, max(0, len(t.Flat)-1))
+}
+
+// Refresh reloads every expanded directory from disk.
+func (t *Tree) Refresh() {
+	var selPath string
+	if n := t.Selected(); n != nil {
+		selPath = n.Path
+	}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if n.isDir && n.expanded {
+			t.load(n)
+			for _, c := range n.children {
+				walk(c)
+			}
+		}
+	}
+	walk(t.root)
+	t.flatten()
+	for i, n := range t.Flat { // keep the cursor on the same entry when rows shift
+		if n.Path == selPath {
+			t.Sel = i
+		}
+	}
+	t.Sel = clamp(t.Sel, 0, max(0, len(t.Flat)-1))
+	t.LoadGitStatus()
+}
+
+// RefreshTicks is how many watch ticks pass between reloads of the tree
+// (directory contents and git marks), so changes made outside the editor show
+// up.
+const RefreshTicks = 3
+
+// Tick is a watch tick: the tree is reloaded when it is due, or when open
+// files changed on disk (changed).
+func (t *Tree) Tick(changed bool) {
+	t.ticks++
+	if changed || t.ticks >= RefreshTicks {
+		t.ticks = 0
+		t.Refresh()
+	}
+}
+
+// RefreshIn makes the reload due in n watch ticks.
+func (t *Tree) RefreshIn(n int) { t.ticks = RefreshTicks - n }
+
+// ---- the cursor ----
+
+// Selected is the entry the cursor is on, or nil.
+func (t *Tree) Selected() *Node {
+	if t.Sel < 0 || t.Sel >= len(t.Flat) {
+		return nil
+	}
+	return t.Flat[t.Sel]
+}
+
+// Down and Up move the cursor n rows, Top and Bottom to the ends.
+func (t *Tree) Down(n int) { t.Sel = min(len(t.Flat)-1, t.Sel+n) }
+func (t *Tree) Up(n int)   { t.Sel = max(0, t.Sel-n) }
+func (t *Tree) Top()       { t.Sel = 0 }
+func (t *Tree) Bottom()    { t.Sel = len(t.Flat) - 1 }
+
+// Wheel scrolls the tree by d rows, h of which are in view, and keeps the
+// cursor in view.
+func (t *Tree) Wheel(d, h int) {
+	t.Scroll = clamp(t.Scroll+d, 0, max(0, len(t.Flat)-h))
+	t.Sel = clamp(t.Sel, t.Scroll, t.Scroll+h-1)
+}
+
+// OpenSelected opens the selected file in the editor, or opens or closes the
+// selected folder.
+func (t *Tree) OpenSelected() []Outcome {
+	n := t.Selected()
+	switch {
+	case n == nil:
+		return nil
+	case n.isDir:
+		t.Toggle(n)
+		return nil
+	}
+	return []Outcome{Open{Path: n.Path, clicked: false}}
+}
+
+// PeekSelected shows the selected file while the keys stay in the tree, or
+// expands the selected folder.
+func (t *Tree) PeekSelected() []Outcome {
+	n := t.Selected()
+	switch {
+	case n == nil:
+		return nil
+	case n.isDir:
+		if !n.expanded {
+			t.Toggle(n)
+		}
+		return nil
+	}
+	return []Outcome{Peek{Path: n.Path}}
+}
+
+// Click is a press on row y of the rows in view (-1: the title), double the
+// second press of a double click. The tree takes the keys, unless the editor
+// shows the file and takes them.
+func (t *Tree) Click(y int, double bool) []Outcome {
+	row := y + t.Scroll
+	if y < 0 || row >= len(t.Flat) {
+		return []Outcome{Focus{}}
+	}
+	t.Sel = row
+	n := t.Flat[row]
+	switch {
+	case n.isDir:
+		t.Toggle(n)
+	case !double:
+		return []Outcome{Peek{Path: n.Path}, Focus{}}
+	default:
+		return []Outcome{Open{Path: n.Path, clicked: true}}
+	}
+	return []Outcome{Focus{}}
+}
+
+// NotOpened says what follows when o could not be shown.
+func (t *Tree) NotOpened(o Open) []Outcome {
+	if o.clicked {
+		return []Outcome{Focus{}}
+	}
+	return nil
+}
+
+// Toggle expands or collapses the directory n.
+func (t *Tree) Toggle(n *Node) {
+	if !n.isDir {
+		return
+	}
+	n.expanded = !n.expanded
+	if n.expanded && !n.loaded {
+		t.load(n)
+	}
+	t.flatten()
+}
+
+// CollapseOrParent collapses the selected dir, or moves to its parent.
+func (t *Tree) CollapseOrParent() {
+	n := t.Selected()
+	if n == nil {
+		return
+	}
+	if n.isDir && n.expanded {
+		t.Toggle(n)
+		return
+	}
+	if n.parent != nil && n.parent != t.root {
+		for i, f := range t.Flat {
+			if f == n.parent {
+				t.Sel = i
+				return
+			}
+		}
+	}
+}
+
+// Reveal expands parents of path and selects it.
+func (t *Tree) Reveal(path string) {
+	rel, err := filepath.Rel(t.root.Path, path)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return
+	}
+	cur := t.root
+	for part := range strings.SplitSeq(rel, string(filepath.Separator)) {
+		if !cur.loaded {
+			t.load(cur)
+		}
+		var next *Node
+		for _, c := range cur.children {
+			if c.Name == part {
+				next = c
+				break
+			}
+		}
+		if next == nil {
+			break
+		}
+		if next.isDir {
+			next.expanded = true
+			if !next.loaded {
+				t.load(next)
+			}
+		}
+		cur = next
+	}
+	t.flatten()
+	for i, f := range t.Flat {
+		if f.Path == path {
+			t.Sel = i
+		}
+	}
+}
+
+// TargetDir is where new files are created: the selected dir, or the
+// selected file's parent.
+func (t *Tree) TargetDir() string {
+	n := t.Selected()
+	if n == nil {
+		return t.root.Path
+	}
+	if n.isDir {
+		return n.Path
+	}
+	return filepath.Dir(n.Path)
+}
+
+// EnsureVisible scrolls the tree so the selected row is within h rows.
+func (t *Tree) EnsureVisible(h int) {
+	if t.Sel < t.Scroll {
+		t.Scroll = t.Sel
+	}
+	if t.Sel >= t.Scroll+h {
+		t.Scroll = t.Sel - h + 1
+	}
+	t.Scroll = clamp(t.Scroll, 0, max(0, len(t.Flat)-h))
+}
+
+// IsIgnored reports whether n or one of its ancestors is matched by .gitignore.
+func (t *Tree) IsIgnored(n *Node) bool {
+	for ; n != nil; n = n.parent {
+		if t.ignored[n.Path] {
+			return true
+		}
+	}
+	return false
+}
+
+// IsDir reports whether n is a directory.
+func (n *Node) IsDir() bool { return n.isDir }
+
+// Expanded reports whether the directory n shows what is in it.
+func (n *Node) Expanded() bool { return n.expanded }
+
+// Depth is how many directories n is under (0 for what is in the root).
+func (n *Node) Depth() int { return n.depth }
+
+// RootName is the name of the directory the tree shows.
+func (t *Tree) RootName() string { return t.root.Name }
+
+// clamp is v kept within [lo, hi].
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}

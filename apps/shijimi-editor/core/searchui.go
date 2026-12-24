@@ -1,0 +1,149 @@
+package core
+
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/search"
+)
+
+// The project search window (core/internal/feature/search) in the editor: what
+// it is told, and what the editor does about what happened in it.
+
+// searched does what the outcomes of the search window ask of the editor.
+func (a *Core) searched(outcomes []search.Outcome) []Effect {
+	var effs []Effect
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case search.Typed:
+			effs = append(effs, StartTimer{After: o.After, Fire: SearchTick{typed: o}})
+		case search.Wanted:
+			root, open := a.Root, a.openBufferLines()
+			effs = append(effs, RunSearch{Run: func() Event { return SearchDone{found: o.Run(root, open)} }})
+		case search.Chosen:
+			effs = append(effs, a.showChosen(o)...)
+		case search.Replace:
+			effs = append(effs, a.searched(a.Search.Replaced(o, a.replaceIn(o.Files)))...)
+		case search.Notice:
+			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+		}
+	}
+	return effs
+}
+
+// showChosen shows a line that was found in the editor.
+func (a *Core) showChosen(c search.Chosen) []Effect {
+	a.pushJump()
+	if !a.OpenFile(c.Path) {
+		return nil
+	}
+	if t := a.CurText(); t != nil {
+		t.Buf.GotoLine(c.Row + 1)
+		t.Buf.Cur.Col = min(c.Col, len(t.Buf.Lines[t.Buf.Cur.Row]))
+		if !c.Regex {
+			a.Helix.LastSearch = c.Query
+		}
+	}
+	a.Follow = true
+	return a.SetFocus(FocusEditor)
+}
+
+// replaceIn replaces the lines found in files. Each file is opened as a buffer
+// and edited in memory as one undo step; nothing is written to disk until the
+// user saves, so Ctrl+Z / u reverts it.
+func (a *Core) replaceIn(files []search.FileHits) search.Edited {
+	var done search.Edited
+	for _, f := range files {
+		if !a.OpenFile(f.Path) {
+			done.NotOpened(a.Rel(f.Path))
+			continue
+		}
+		t := a.curTab() // the file, not the HEAD view diff mode may show in its place
+		if t == nil || t.Kind() != TabText {
+			continue
+		}
+		if edits := done.Plan(f, t.Buf.Lines); len(edits) > 0 {
+			t.Buf.ApplyEdits(edits)
+		}
+	}
+	return done
+}
+
+// openBufferLines returns the lines of the open text buffers; they may differ
+// from the files on disk.
+func (a *Core) openBufferLines() map[string][]string {
+	open := map[string][]string{}
+	for _, t := range a.Tabs.All() {
+		if t.Kind() == TabText && t.Buf.Path != "" {
+			lines := make([]string, len(t.Buf.Lines))
+			for i, l := range t.Buf.Lines {
+				lines[i] = string(l)
+			}
+			open[t.Buf.Path] = lines
+		}
+	}
+	return open
+}
+
+// OpenSearch shows the window with the conditions of the last use.
+func (a *Core) OpenSearch(field int) []Effect {
+	if a.single {
+		return nil
+	}
+	return a.searched(a.Search.Show(field))
+}
+
+// OpenSearchArgs opens the window for the arguments of `:grep` or (replace)
+// `:replace`.
+func (a *Core) OpenSearchArgs(arg string, replace bool) []Effect {
+	if a.single {
+		return nil
+	}
+	return a.searched(a.Search.ShowArgs(arg, replace, a.Cfg.Search))
+}
+
+// HandleSearchKey handles a key press in the search window: a key of its
+// table (AreaSearch), or one typed into the focused field.
+func (a *Core) HandleSearchKey(k keys.Key) []Effect {
+	if effs, handled := a.areaKey(AreaSearch, k.String()); handled {
+		return effs
+	}
+	return a.searchInput(k)
+}
+
+// searchInput passes a key or a paste to the focused search field.
+func (a *Core) searchInput(in keys.Event) []Effect {
+	return a.searched(a.Search.Input(a.pasted(in)))
+}
+
+// SearchCaret is the screen cell where text typed into the focused field goes.
+func (a *Core) SearchCaret() (x, y int, ok bool) { return a.Search.Caret() }
+
+// SearchGeom is where the parts of the search window are on screen.
+func (a *Core) SearchGeom() SearchGeom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
+
+// FitSearch brings the window, while it is open, up to date for the frame about
+// to be drawn, and reads the file its preview is missing: from the open buffer
+// if there is one.
+func (a *Core) FitSearch() {
+	if !a.Search.Open {
+		return
+	}
+	a.Search.Fit(a.SearchGeom())
+	path, ok := a.Search.Unread()
+	if !ok {
+		return
+	}
+	for _, t := range a.Tabs.All() {
+		if t.Kind() == TabText && t.Buf.Path == path {
+			a.Search.SetView(path, t.Buf.Lines, t.Hl.Colors(t.Buf))
+			return
+		}
+	}
+	b, err := buffer.Open(path)
+	if err != nil {
+		a.Search.SetView(path, nil, nil)
+		return
+	}
+	a.Search.SetView(path, b.Lines, syntax.Now(path, b))
+}

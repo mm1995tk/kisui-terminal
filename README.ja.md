@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-kisui-terminal は、[shijimi-editor](https://github.com/mm1995tk/shijimi-editor) と強く連携する、ターミナル中心の作業環境です。Window をペインに分け、ペインにターミナル（その中で `shj`）・動画・画像・PDF・ファイルツリーを置きます。名前の汽水は、しじみがすむ場所です。
+kisui-terminal は、[shijimi-editor](apps/shijimi-editor/) と強く連携する、ターミナル中心の作業環境です。Window をペインに分け、ペインにターミナル（その中で `shj`）・動画・画像・PDF・ファイルツリーを置きます。名前の汽水は、しじみがすむ場所です。
 
-shijimi-editor とは別のアプリで、版もリリースも別です。組み合わせを確かめた版の `shj` を同梱し、ペインの中のターミナルでは同梱の `shj` を先に使います（自分で入れた `shj` は、kisui-terminal の外では今まで通り使われます）。kisui-terminal と `shj` のやりとりの取り決めは [docs/protocol.md](docs/protocol.md) にあり、コードは共有しません。
+shijimi-editor とは別のアプリで、版もリリースも別です（ソースはどちらもこのリポジトリにあり、shijimi-editor は [`apps/shijimi-editor/`](apps/shijimi-editor/) にあります）。組み合わせを確かめた版の `shj` を同梱し、ペインの中のターミナルでは同梱の `shj` を先に使います（自分で入れた `shj` は、kisui-terminal の外では今まで通り使われます）。kisui-terminal と `shj` のやりとりの取り決めは [docs/protocol.md](docs/protocol.md) にあり、コードは共有しません。
 
 ## 入れ方
 
@@ -306,13 +306,13 @@ Workspace switcher と DB のタブの Dialog の下には、今できる操作�
 
 ## 開発
 
-Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui`）、`package.json`（Web 画面。ソースは `ui/gui/`）、`Cargo.toml`（Tauri の殻 `ui/gui/src-tauri` を member に持つ workspace）はどれも根にあります。
+Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui` と `shj`）、`package.json`（Web 画面。ソースは `ui/gui/`）、`Cargo.toml`（Tauri の殻 `ui/gui/src-tauri` を member に持つ workspace）はどれも根にあります。
 
 ```sh
 nix develop
 npm ci                 # Web 画面（最初と、package-lock.json が変わったとき）
-go test ./...          # kisui
-golangci-lint run      # kisui（.golangci.yml）
+go test ./...          # kisui と shj
+golangci-lint run      # kisui と shj（.golangci.yml）
 npm test               # Web 画面
 cargo test             # Tauri の殻
 go build -o target/dev/kisui ./cmd/kisui   # Window が起動する kisui（SHIJIMI_KISUI）
@@ -324,7 +324,7 @@ nix flake check        # CI が回す検査を全部（整形・golangci-lint・
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。
 
-置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。
+置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`src-tauri/` に Tauri の殻）、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`config/` と、kisui が持つ `shj` との取り決め（`ctl/`）・ビルドの情報（`buildinfo/`）があり、`core/` の中でだけ使う部品（PTY の `term` など）は `core/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`emulator/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。`apps/shijimi-editor/` は shijimi-editor（`shj`）で、README と文書も自分の分を持ちます。kisui と `shj` は、互いのコードを import しません。
 
 リリースの流れは [docs/releasing.md](docs/releasing.md) にあります。
 

@@ -1,0 +1,278 @@
+package core
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/feature/agent"
+)
+
+// mark.go is the marks of an agent (shj mark, #699): "look at this later",
+// left on a line with a few words, which stay until the person removes them.
+
+// marksOn is the marks of the file of t as t shows it: the note of each line
+// that has one (several marks on one line join their notes). nil when it has
+// none.
+func (a *Core) marksOn(t *Tab) map[int]string {
+	if t == nil || t.Kind() != TabText || t.Buf.Path == "" || t.leftOf != nil { // the base of a diff has no marks
+		return nil
+	}
+	return a.marks().NotesOn(t.Buf.Path, t.Buf.Lines)
+}
+
+// HasNoteRow reports whether the editor shows a note row under line of t (in
+// the plain editor and in the diff view alike, right under the line).
+func (a *Core) HasNoteRow(t *Tab, line int) bool {
+	_, ok := a.marksOn(t)[line]
+	return ok
+}
+
+// MarkCount is how many marks the file at path (absolute) has.
+func (a *Core) MarkCount(path string) int {
+	return a.marks().Count(path)
+}
+
+// placedMarks is every mark with the line it is shown on now (in the open
+// tab of its file, or in the file on disk), sorted by path and that line. A
+// file that cannot be read keeps the marks' own lines.
+func (a *Core) placedMarks() []agent.PlacedMark {
+	return a.marks().Placed(func(path string) [][]rune {
+		ls, _ := a.shownLines(path)
+		return ls
+	})
+}
+
+// settleMarks writes down where the marks of the file of t are now, when the
+// file is saved: a mark whose line moved keeps its new number, so that it
+// follows the next change from there.
+func (a *Core) settleMarks(t *Tab) []Effect {
+	if t == nil || t.Kind() != TabText {
+		return nil
+	}
+	return a.agentDid(a.marks().Settle(t.Buf.Path, t.Buf.Lines))
+}
+
+// markAtCursor is the note of the mark on the cursor's line of the current
+// text tab, and whether there is one.
+func (a *Core) markAtCursor() (string, bool) {
+	t := a.markTab()
+	if t == nil {
+		return "", false
+	}
+	n, ok := a.marksOn(t)[t.Buf.Cur.Row]
+	return n, ok
+}
+
+// markTab is the current text tab when its lines can have marks: not the
+// base side of a diff, whose lines are not the file's.
+func (a *Core) markTab() *Tab {
+	if t := a.CurText(); t != nil && t.leftOf == nil {
+		return t
+	}
+	return nil
+}
+
+// MarkHint is the keys of the marks, shown at the foot while the cursor of
+// the editor is on a line with a mark; nothing otherwise.
+func (a *Core) MarkHint() msg.Msg {
+	if a.Focus != FocusEditor {
+		return msg.Msg{Key: "", Args: nil}
+	}
+	if _, ok := a.markAtCursor(); !ok {
+		return msg.Msg{Key: "", Args: nil}
+	}
+	return msg.T("mark.hint")
+}
+
+// gotoMark moves to the next mark (d = 1) or the previous one (d = -1) after
+// the cursor of t, going on into the next file and round from the last mark to
+// the first.
+func (a *Core) gotoMark(t *Tab, d int) []Effect {
+	if a.single {
+		return nil // single-file mode has no marks
+	}
+	path, row := "", -1
+	if t.IsText() {
+		path, row = t.Buf.Path, t.Buf.Cur.Row
+	}
+	return a.agentDidIn(t, agent.Step(a.placedMarks(), path, row, d))
+}
+
+// showMark opens the file of m and puts the cursor on its line, as a
+// pointing does but without the light and the bubble, and gives the keys to
+// the editor: the person moved to the mark (Space k n from the file tree, a
+// pick from the list), unlike a pointing of an agent. The cursor was in from.
+func (a *Core) showMark(from *Tab, m agent.PlacedMark) []Effect {
+	p, e := a.pointTarget(agent.PointerTo(m.Path, m.At, m.At))
+	if !e.IsZero() {
+		a.Status.Fail(msg.ErrOf(e))
+		return nil
+	}
+	a.pushJumpIn(from)
+	t, e := a.openPointed(p)
+	if !e.IsZero() {
+		a.Status.Fail(msg.ErrOf(e))
+		return nil
+	}
+	a.placeAtPoint(t, p)
+	return a.SetFocus(FocusEditor)
+}
+
+// removeMarkAtCursor removes the marks on the cursor's line (Space k d: the
+// person has looked at it).
+func (a *Core) removeMarkAtCursor() []Effect {
+	path, lines, row := a.markCursor()
+	return a.agentDid(a.marks().RemoveLine(path, lines, row))
+}
+
+// removeFileMarks removes the marks of the file of the current tab (Space k D).
+func (a *Core) removeFileMarks() []Effect {
+	path, _, _ := a.markCursor()
+	return a.agentDid(a.marks().RemoveFile(path))
+}
+
+// markCursor is the file whose lines can have marks (markTab) that is shown,
+// with its lines and the cursor's; "" when there is none.
+func (a *Core) markCursor() (path string, lines [][]rune, row int) {
+	t := a.markTab()
+	if t == nil {
+		return "", nil, 0
+	}
+	return t.Buf.Path, t.Buf.Lines, t.Buf.Cur.Row
+}
+
+// markPicker lists the marks (Space k l); picking one moves to it.
+func (a *Core) markPicker() []Effect { return a.agentDid(agent.Choose(a.placedMarks())) }
+
+// pickMark opens the palette on ms.
+func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
+	items := make([]PaletteItem, len(ms))
+	for i, m := range ms {
+		items[i] = PaletteItem{
+			Label:  msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.At+1, cells.Visible(m.Note))),
+			Detail: msg.Msg{Key: "", Args: nil},
+		}
+	}
+	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
+}
+
+// ctlMark handles "mark" of the control socket: shj mark add <path> <line>
+// <note>, shj mark list and shj mark clear [path].
+func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
+	if a.single {
+		return CtlAnswer{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+	}
+	switch r.Op {
+	case "add":
+		return a.ctlMarkAdd(r)
+	case "list":
+		var out []string
+		for _, m := range a.placedMarks() {
+			out = append(out, fmt.Sprintf("%s:%d: %s", a.Rel(m.Path), m.At+1, m.Note))
+		}
+		return CtlAnswer{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.Msg{Key: "", Args: nil}}, nil
+	case "clear":
+		path := ""
+		if r.Path != "" {
+			if !filepath.IsAbs(r.Path) {
+				return CtlAnswer{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+			}
+			path = filepath.Clean(r.Path)
+			if t := a.openTab(path); t != nil {
+				path = t.Path() // the name the marks were put by when it is open through a symbolic link
+			}
+		}
+		n, outs := a.marks().Clear(path)
+		message := msg.Msg{Key: "", Args: nil}
+		if n > 0 {
+			message = msg.T("mark.cleared", n)
+		}
+		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.agentDid(outs)
+	}
+	return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+}
+
+// ctlMarkAdd puts a mark: the line (1-based, one line) of the file must be
+// there, and the note must have words. A mark already on the line takes the
+// new note.
+func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
+	refuse := func(m msg.Msg) (CtlAnswer, []Effect) {
+		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+	}
+	p, note, m := agent.MarkOf(r.Path, r.Line, r.Text)
+	if !m.IsZero() {
+		return refuse(m)
+	}
+	if p, m = a.pointTarget(p); !m.IsZero() {
+		return refuse(m)
+	}
+	lines, err := a.shownLines(p.Path)
+	if err != nil {
+		return refuse(msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)))
+	}
+	m, outs := a.marks().Put(p, a.Rel(p.Path), lines, note)
+	if !m.IsZero() {
+		return refuse(m)
+	}
+	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.agentDid(outs)
+}
+
+// ---- the rows under the lines of the plain editor ----
+//
+// The plain editor shows a note row under each line with a mark, and leaves
+// room for the bubble of the pointing, so its rows are no longer its lines:
+// these turn one into the other. The diff view has those rows among its
+// display rows (DiffView.Build) and needs none of them.
+
+// under is the rows that hang under the lines of t as it is shown now.
+func (a *Core) under(t *Tab) hang.Rows {
+	return hang.Rows{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
+}
+
+// TextRowOf is the row (0 = the first row of the text) on which the plain
+// editor shows line of t, counting the rows that hang above it; negative when it
+// is above the view.
+func (a *Core) TextRowOf(t *Tab, line int) int {
+	return a.under(t).RowOf(t.Buf.ScrollRow, line)
+}
+
+// TextLineAt is the line of t that the plain editor shows on row (0 = the
+// first row of the text), and whether the row hangs under it (its note, the
+// room of the bubble) rather than being the line itself. Past the end of the
+// file the line is past the last one, as without such rows.
+func (a *Core) TextLineAt(t *Tab, row int) (line int, under bool) {
+	return a.under(t).LineAt(t.Buf.ScrollRow, row)
+}
+
+// plainTab is the current text tab when b is its buffer and it is shown in
+// the plain editor, whose rows have those that hang under its lines among them; nil in the
+// diff view (which counts its display rows on its own) and elsewhere.
+func (a *Core) plainTab(t *Tab, b *buffer.Buffer) *Tab {
+	if t.IsText() && t.Buf == b && a.DiffFor(t) == nil {
+		return t
+	}
+	return nil
+}
+
+// screenLine is the line of b the editor shows on row (0 = the first row of
+// the text), counting the rows under the lines of the plain editor (TextLineAt).
+func (a *Core) screenLine(t *Tab, b *buffer.Buffer, row int) int {
+	if t := a.plainTab(t, b); t != nil {
+		l, _ := a.TextLineAt(t, row)
+		return l
+	}
+	return b.ScrollRow + row
+}
+
+// keepCursorAboveUnder scrolls the plain editor of t, h rows high, further
+// down when the rows that hang above the cursor push it below the margin that
+// EnsureCursorVisible keeps.
+func (a *Core) keepCursorAboveUnder(t *Tab, h int) {
+	t.Buf.ScrollRow = a.under(t).ScrollAbove(t.Buf.ScrollRow, t.Buf.Cur.Row, h)
+}

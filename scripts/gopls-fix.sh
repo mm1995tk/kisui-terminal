@@ -31,13 +31,19 @@ TITLE_LIST=(
 )
 
 # gopls の版を上げて題が変わると、合う修正が無くなり、何も当てずに静かに終わってしまう。
-# 先に見本で、どの題もまだ出ることを確かめる。見本は自分の go.mod を持つ（testdata の中は gopls が型検査しないため）
-SAMPLE=scripts/testdata/gopls-fix
-offered=$(cd "$SAMPLE" && gopls codeaction -kind=quickfix sample.go)
+# 先に見本で、どの題もまだ出ることを確かめる。testdata の中は gopls が型検査しないので、見本を外に写し、
+# このリポジトリの go.mod と同じ Go の版のモジュールにして見る。rc の版（1.28rc1 など）を go の行に書くと
+# gopls 0.25 は修正の半分を出さないので、rc は落とす
+SAMPLE=scripts/testdata/gopls-fix/sample.go
+sample_dir=$(mktemp -d)
+trap 'rm -rf "$sample_dir"' EXIT
+cp "$SAMPLE" "$sample_dir/sample.go"
+printf 'module sample\n\ngo %s\n' "$(go list -m -f '{{.GoVersion}}' | sed 's/rc.*//')" >"$sample_dir/go.mod"
+offered=$(cd "$sample_dir" && gopls codeaction -kind=quickfix sample.go)
 for t in "${TITLE_LIST[@]}"; do
 	if ! grep -qE "\"$t" <<<"$offered"; then
 		echo "gopls-fix: gopls が「$t」の修正を出しません。gopls の版で題が変わったら、scripts/gopls-fix.sh の TITLE_LIST を直してください" >&2
-		echo "gopls が $SAMPLE/sample.go に出した修正:" >&2
+		echo "gopls が $SAMPLE に出した修正:" >&2
 		echo "$offered" >&2
 		exit 1
 	fi

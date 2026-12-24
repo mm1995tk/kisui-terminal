@@ -1,15 +1,23 @@
-# kisui のビルド・テスト・devShell で使う Go と、それに合わせた gopls・golangci-lint。
+# kisui と shj のビルド・テスト・devShell で使う Go と、それに合わせた gopls・golangci-lint。
 #
-# go.mod の版（Go 1.28 の rc）は nixpkgs にまだ無い（go_1_27 まで）ので、go_1_27 のソースを差し替えて作る。
+# Go の版を宣言するのは go.mod の go の行だけ。ここも CI（build.yml）も、版はそこから読む。
+# その版（Go 1.28 の rc）は nixpkgs にまだ無い（go_1_27 まで）ので、go_1_27 のソースを差し替えて作る。
 # nixpkgs に go_1_28 が入ったら、go はそれを使い、このファイルの差し替えは要るものだけを残す。
 { pkgs }:
 let
+  inherit (pkgs) lib;
+  version = lib.removePrefix "go " (
+    lib.findFirst (lib.hasPrefix "go ") (throw "go.mod に go の行がありません") (
+      lib.splitString "\n" (builtins.readFile ../../go.mod)
+    )
+  );
   # Go 1.28 をビルドするには Go 1.26 以上が要る。nixpkgs が go_1_27 のビルドに使う 1.24 では足りない
   bootstrap = pkgs.buildPackages.go_1_27;
   go = pkgs.go_1_27.overrideAttrs (old: {
-    version = "1.28rc1";
+    inherit version;
     src = pkgs.fetchurl {
-      url = "https://go.dev/dl/go1.28rc1.src.tar.gz";
+      url = "https://go.dev/dl/go${version}.src.tar.gz";
+      # go.mod の版を上げたら、その版のソースのものに替える（替えないと、ダウンロードの検査で落ちる）
       hash = "sha256-WjA0uqkrYviRZcYglKNGNDQ4v1fraTjvYHZ4Ndot3cI=";
     };
     env = old.env // {

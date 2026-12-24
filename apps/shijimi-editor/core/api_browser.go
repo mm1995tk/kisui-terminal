@@ -1,0 +1,10 @@
+package core
+
+import "github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/core/internal/port/browser"
+
+// OpenExternal opens url in the browser of this machine.
+func OpenExternal(url string) error { return browser.Open(url) }
+
+// IsRemoteSession reports whether the editor runs over SSH. The TUI does not
+// open a browser then (ErrRemoteSession).
+func IsRemoteSession() bool { return browser.Remote() }
