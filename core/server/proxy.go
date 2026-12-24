@@ -45,6 +45,12 @@ const CapProxyPane = "proxy.pane"
 // layerHTTP は、傍受する層のうち、HTTP・HTTPS（WebSocket の始まりを含む）。SQL と TCP はまだ無い。
 const layerHTTP = "http"
 
+// proxy.start の loopback：別名の指す先が、このマシンのループバックか、ワークスペースのリモートのマシンのループバックか。
+const (
+	loopbackLocal  = "local"
+	loopbackRemote = "remote"
+)
+
 // maxProxyScopes は同時に通せる単位の数。
 const maxProxyScopes = 64
 
@@ -88,6 +94,8 @@ type proxyScopeInfo struct {
 	Holding bool `json:"holding"`
 	// CACert はプロキシの認証局の証明書（PEM）。内蔵ブラウザのタブは、この認証局に連なる証明書だけを受け入れる。
 	CACert string `json:"caCert,omitempty"`
+	// Loopback は、ループバック（localhost・127.0.0.1 など）の別名の土台の名前（proxy.start の loopback で頼まれたときだけ）。
+	Loopback string `json:"loopback,omitempty"`
 }
 
 func (sc *proxyScope) info() proxyScopeInfo {
@@ -98,6 +106,8 @@ func (sc *proxyScope) info() proxyScopeInfo {
 		Layers:  sc.layers(),
 		Holding: sc.px.Holding(),
 		CACert:  "",
+		// 答えを作るのは proxy.start だけ（別名は、頼んだ Window のページだけが使う）
+		Loopback: "",
 	}
 	if sc.ca != nil {
 		info.CACert = string(sc.ca.CertPEM())
@@ -327,8 +337,13 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		Scope  string `json:"scope"`
 		TermID string `json:"termId"`
 		ID     int64  `json:"id"`
+		// proxy.start の、内蔵ブラウザのページの scope だけ："local" か "remote"
+		Loopback string `json:"loopback"`
 		// proxy.layers
 		Layers []string `json:"layers"`
+		// proxy.relay
+		Port  int `json:"port"`
+		Local int `json:"local"`
 		// proxy.resend（#410）
 		From      int64       `json:"from"`
 		Method    string      `json:"method"`
@@ -351,6 +366,7 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		return map[string]any{"scopes": m.list()}, nil, true
 	case "proxy.start":
 		var sc *proxyScope
+		loopback := ""
 		if p.TermID != "" {
 			// 通せるのは、通すものとして作ったペインだけ（ほかのペインのシェルは、待ち受け口を知らない）。やめていたら、また記録する
 			if sc = m.get(paneScopePrefix + p.TermID); sc == nil {
@@ -362,15 +378,32 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 			if !proxyScopeName.MatchString(key) || strings.HasPrefix(key, wsScopePrefix) || strings.HasPrefix(key, paneScopePrefix) {
 				return nil, rpc.Errorf(rpc.CodeInvalidParams, "scope or termId is required"), true
 			}
+			if !slices.Contains([]string{"", loopbackLocal, loopbackRemote}, p.Loopback) {
+				return nil, rpc.Errorf(rpc.CodeInvalidParams, "loopback must be %s or %s", loopbackLocal, loopbackRemote), true
+			}
 			var err error
 			if sc, err = m.start(key, ""); err != nil {
 				return nil, err, true
 			}
+			if p.Loopback != "" {
+				loopback = sc.px.EnableLoopback(p.Loopback == loopbackRemote)
+			}
 		}
+		info := sc.info()
+		info.Loopback = loopback
 		return struct {
 			proxyScopeInfo
 			Flows []proxy.Summary `json:"flows"`
-		}{sc.info(), sc.store.Summaries()}, nil, true
+		}{info, sc.store.Summaries()}, nil, true
+	case "proxy.relay":
+		if p.Port < 1 || p.Port > 65535 || p.Local < 1 || p.Local > 65535 {
+			return nil, rpc.Errorf(rpc.CodeInvalidParams, "port and local must be port numbers"), true
+		}
+		sc := m.get(p.Scope)
+		if sc == nil || !sc.px.RelayLoopback(p.Port, p.Local) {
+			return nil, noScope(), true
+		}
+		return struct{}{}, nil, true
 	case "proxy.stop":
 		if !m.stop(p.Scope) {
 			return nil, noScope(), true

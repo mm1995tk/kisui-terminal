@@ -296,6 +296,7 @@ export function createPageViews(props: {
             at,
             proxy,
             tab.proxy?.ca,
+            tab.proxy?.loopback,
           );
           break;
         } catch (e) {

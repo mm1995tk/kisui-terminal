@@ -343,6 +343,8 @@ export function createFeatures(deps: {
     workspaces,
     openUrlExternally: ports.openUrl,
     removeTab: (id, back) => tabs.removeTab(id, back),
+    relayToProxy: async (scope, port, local) =>
+      untrack(proxyMade)?.relayLoopback(scope, port, local),
     setFocusError,
     focusTerminal,
     forgetPageReturn,
