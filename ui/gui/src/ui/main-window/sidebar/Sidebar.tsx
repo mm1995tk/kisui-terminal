@@ -41,7 +41,7 @@ import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { TreeMenu } from "./file-tree/TreeMenu.tsx";
 import { appSideShown, handlers, type Handlers } from "./handlers.ts";
 import { newTabMenuItems } from "../workspaces/newTabKey.ts";
-import { PopupMenu } from "./PopupMenu.tsx";
+import { PopupMenu } from "../../modules/popup-menu/PopupMenu.tsx";
 import "./sidebar.css";
 
 export type { NewTabKind };

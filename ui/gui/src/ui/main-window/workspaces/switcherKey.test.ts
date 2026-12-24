@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { popupMenuKey } from "../sidebar/popupMenuKey.ts";
+import { popupMenuKey } from "../../modules/popup-menu/popupMenuKey.ts";
 import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
 import {
   COMMON_KEYS,

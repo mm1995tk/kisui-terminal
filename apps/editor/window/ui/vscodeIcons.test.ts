@@ -1,9 +1,9 @@
-// 絵の表（vscodeIcons.gen.ts）が、対応表（features/file-tree/icons.ts）の返しうる絵をすべて持っているか。
+// 絵の表（vscodeIcons.gen.ts）が、対応表（features/fileIcons.ts）の返しうる絵をすべて持っているか。
 // 対応表を変えて scripts/update-vscode-icons.sh を動かし忘れると落ちる。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { allIconNames } from "../../../../features/file-tree/icons.ts";
+import { allIconNames } from "../features/fileIcons.ts";
 import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
 
 describe("VSCODE_ICONS", () => {

@@ -1,11 +1,12 @@
-// サイドバーの右クリックのメニュー（Workspace band・「+」のメニュー）。
+// 右クリックのメニューと、「+」のメニュー。
 import { For, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { Kbd } from "../../components/KeyHints.tsx";
 import { popupMenuKey } from "./popupMenuKey.ts";
+import "./popup-menu.css";
 
 /**
- * 右クリックのメニュー（マシンの見出し・Workspace band）。開いたら最初の項目にキーを向ける。
+ * 右クリックのメニュー。開いたら最初の項目にキーを向ける。
  * 項目を選ぶ・メニューの外を押す・Esc・スクロール（anchor があるときを除く）・Dialog が見えなくなる、のどれかで閉じる。
  * note があれば、項目の下に理由などを出す。
  * 項目に key（字）があれば、右端に Kbd で出し、メニューが開いている間はその字でも決められる（大文字と小文字は別）。
@@ -70,7 +71,7 @@ export function PopupMenu(props: {
       const a = props.anchor?.getBoundingClientRect();
       const x = a ? a.right - r.width : (props.x ?? 0);
       const y = a ? a.bottom + 4 : (props.y ?? 0);
-      // zoom-outside: メニュー（.machine-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
+      // zoom-outside: メニュー（.popup-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
       el.style.left = `${Math.max(0, Math.min(x, window.innerWidth - r.width))}px`;
       el.style.top = `${Math.max(0, Math.min(y, window.innerHeight - r.height))}px`;
     };
@@ -98,7 +99,7 @@ export function PopupMenu(props: {
   };
   return (
     <div
-      class="machine-menu"
+      class="popup-menu"
       role="menu"
       data-overlay=""
       aria-label={props.label}
@@ -111,7 +112,7 @@ export function PopupMenu(props: {
           <button
             type="button"
             role="menuitem"
-            class="machine-menu-item"
+            class="popup-menu-item"
             disabled={it.disabled}
             onClick={choose(it.run)}
             // 指している項目を選んでいる項目にする（キーと指で、選んでいる項目が 2 つに見えないように）
@@ -125,7 +126,7 @@ export function PopupMenu(props: {
         )}
       </For>
       <Show when={props.note}>
-        {(n) => <p class="machine-menu-note">{n()}</p>}
+        {(n) => <p class="popup-menu-note">{n()}</p>}
       </Show>
     </div>
   );

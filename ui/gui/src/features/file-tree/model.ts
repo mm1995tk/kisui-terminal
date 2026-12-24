@@ -13,7 +13,7 @@ import type {
   TreeEntry,
 } from "../../infrastructure/rpc/protocol.ts";
 import { RpcError } from "../../infrastructure/rpc/message.ts";
-import { iconFor, type TreeIcon } from "./icons.ts";
+import { iconFor, type TreeIcon } from "#apps/editor/window/features/fileIcons.ts";
 
 /** ルートのパス（tree.list の path と同じ）。 */
 export const ROOT = "";

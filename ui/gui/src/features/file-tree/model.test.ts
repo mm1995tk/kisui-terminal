@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { TreeEntry } from "../../infrastructure/rpc/protocol.ts";
 import { RpcError } from "../../infrastructure/rpc/message.ts";
-import { iconFor } from "./icons.ts";
+import { iconFor } from "#apps/editor/window/features/fileIcons.ts";
 import {
   applyGitChanged,
   applyGitStatus,

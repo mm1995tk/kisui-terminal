@@ -1,7 +1,7 @@
 // ツリーのアイコン（D2）。絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、ui/gui/src/assets/vscode-icons-LICENSE.txt）。
 // ここではどのファイル・フォルダにどの絵を出すかだけを決め、絵の名前（vscode-icons の名前、例 "file-type-go"）を返す。
-// 絵そのもの（SVG）は ui 側の ui/gui/src/ui/main-window/sidebar/file-tree/vscodeIcons.gen.ts が持ち、TreeView.tsx の TreeIconView が描く。
-// shj の TUI（core/icons.go）は Nerd Font の字で出すので、絵柄は GUI だけのもの。
+// 絵そのもの（SVG）は ui 側の apps/editor/window/ui/vscodeIcons.gen.ts が持ち、TreePane.tsx が描く。
+// shj の TUI（core/internal/feature/explorer/icon.go）は Nerd Font の字で出すので、絵柄は GUI だけのもの。
 
 export interface TreeIcon {
   /** vscode-icons の絵の名前（例 "file-type-go"、"default-folder-opened"） */

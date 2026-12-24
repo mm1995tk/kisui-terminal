@@ -36,7 +36,7 @@
 }
 
 /* 一覧と「+ ワークスペースを作る」の中身を 84% で描く（幅は .sidebar-column のまま）。
-   メニュー（.machine-menu）は .sidebar の外にあるので、クリックした位置に出る */
+   メニュー（modules/popup-menu/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
 .sidebar {
   zoom: 0.84;
 }
@@ -462,55 +462,6 @@ div.band-main {
 /* 固定されたものの境目に影を落とす（モックと同じ）。一番下に固定されたものの下に落とす */
 .sidebar [data-shadow] {
   box-shadow: 0 6px 8px -4px var(--sticky-shadow);
-}
-
-/* 足したマシンの見出し・ツリーの行を右クリックしたメニュー。
-   z-index は、上に固定した欄・CHANGES（最大 102）より上にする。トースト（1000）・リーダーキーのメニュー（900）よりは下 */
-.machine-menu {
-  position: fixed;
-  z-index: 200;
-  min-width: 140px;
-  padding: 4px;
-  border: 1px solid var(--new-workspace-border, var(--gh-border-strong));
-  border-radius: 6px;
-  background: var(--gh-bg-raised);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-}
-.machine-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--sidebar-text, var(--card-text));
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.machine-menu-item:hover,
-.machine-menu-item:focus {
-  background: var(--band-hover, var(--card-row-active));
-  outline: none;
-}
-.machine-menu-item:disabled {
-  color: var(--sidebar-muted, var(--card-muted));
-  cursor: default;
-}
-.machine-menu-item:disabled:hover {
-  background: transparent;
-}
-.machine-menu-note {
-  max-width: 240px;
-  margin: 4px 0 2px;
-  padding: 6px 10px 2px;
-  border-top: 1px solid var(--sidebar-border, var(--gh-border));
-  color: var(--sidebar-muted, var(--card-muted));
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 /* ヘッダーの下のコンテンツ：タブの行を、角の丸い枠のブロックにして、少しずつ間をあけて並べる */

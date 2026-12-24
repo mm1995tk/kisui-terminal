@@ -8,11 +8,11 @@ import { Index, onCleanup, Show, type JSX } from "solid-js";
 
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import { InlineInput } from "../../../components/InlineInput.tsx";
-import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
+import { VSCODE_ICONS } from "#apps/editor/window/ui/vscodeIcons.gen.ts";
 import {
   iconFor,
   type TreeIcon,
-} from "../../../../features/file-tree/icons.ts";
+} from "#apps/editor/window/features/fileIcons.ts";
 import { treeKey, type TreeMove } from "../../../../features/file-tree/keys.ts";
 import {
   newEntryDefault,

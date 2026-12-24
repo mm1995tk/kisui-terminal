@@ -1,0 +1,49 @@
+/* 右クリックのメニューと、「+」のメニュー（PopupMenu.tsx）。
+   z-index は、サイドバーの上に固定した欄（最大 103）より上にする。トースト（1000）・リーダーキーのメニュー（900）よりは下 */
+.popup-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--new-workspace-border, var(--gh-border-strong));
+  border-radius: 6px;
+  background: var(--gh-bg-raised);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+.popup-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sidebar-text, var(--card-text));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.popup-menu-item:hover,
+.popup-menu-item:focus {
+  background: var(--band-hover, var(--card-row-active));
+  outline: none;
+}
+.popup-menu-item:disabled {
+  color: var(--sidebar-muted, var(--card-muted));
+  cursor: default;
+}
+.popup-menu-item:disabled:hover {
+  background: transparent;
+}
+.popup-menu-note {
+  max-width: 240px;
+  margin: 4px 0 2px;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--sidebar-border, var(--gh-border));
+  color: var(--sidebar-muted, var(--card-muted));
+  font-size: 11px;
+  line-height: 1.5;
+}

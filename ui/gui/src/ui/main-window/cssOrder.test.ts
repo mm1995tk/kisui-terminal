@@ -115,6 +115,8 @@ describe("メインウィンドウの CSS の並び", () => {
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のツリー・サイドバー・Workspace switcher の規則と重ならない）
       "ui/components/inline-input.css",
       "ui/main-window/sidebar/file-tree/tree.css",
+      // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
+      "ui/modules/popup-menu/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
       // Dialog の Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Dialog が読む KeyFooter から
       "ui/components/key-footer.css",

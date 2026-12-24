@@ -10,7 +10,7 @@ export interface VscodeIcon {
 }
 
 /**
- * ファイルツリーの絵。キーは ui/gui/src/features/file-tree/icons.ts の iconFor が返す絵の名前で、
+ * ファイルツリーの絵。キーは apps/editor/window/features/fileIcons.ts の iconFor が返す絵の名前で、
  * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
  */
 export const VSCODE_ICONS: Record<string, VscodeIcon> = {

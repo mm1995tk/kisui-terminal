@@ -1,7 +1,8 @@
-// ツリーの行を右クリックしたときのメニュー。見た目は見出しのメニュー（sidebar.css の .machine-menu）と同じ。
+// ツリーの行を右クリックしたときのメニュー。見た目は見出しのメニュー（modules/popup-menu/popup-menu.css）と同じ。
 // 開いたら最初の項目にキーを向ける。項目を選ぶ・メニューの外を押す・Esc・スクロール・Dialog が見えなくなる、のどれかで閉じる。
 import { isComposingKey } from "../../../../features/commands/ime.ts";
 import { For, onCleanup, onMount, type JSX } from "solid-js";
+import "../../../modules/popup-menu/popup-menu.css";
 
 import {
   shouldRestoreFocus,
@@ -48,7 +49,7 @@ export function TreeMenu(props: {
     window.addEventListener("resize", close);
     window.addEventListener("scroll", close, true);
     // 画面の端ではみ出す分だけ、左・上にずらす
-    // zoom-outside: メニュー（.machine-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
+    // zoom-outside: メニュー（.popup-menu）は .sidebar の外にあるので、画面の値のまま left・top に書く
     const r = el.getBoundingClientRect();
     el.style.left = `${Math.max(0, Math.min(props.x, window.innerWidth - r.width))}px`;
     el.style.top = `${Math.max(0, Math.min(props.y, window.innerHeight - r.height))}px`;
@@ -68,7 +69,7 @@ export function TreeMenu(props: {
   });
   return (
     <div
-      class="machine-menu"
+      class="popup-menu"
       role="menu"
       data-overlay=""
       aria-label={props.label}
@@ -81,7 +82,7 @@ export function TreeMenu(props: {
           <button
             type="button"
             role="menuitem"
-            class="machine-menu-item"
+            class="popup-menu-item"
             onClick={() => {
               props.onChoose(a);
               props.onClose();
