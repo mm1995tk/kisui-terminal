@@ -1,9 +1,9 @@
 site_name: shijimi manual
 site_description: The manual for shijimi, an integrated development environment that runs in the terminal
-site_url: https://mm1995tk.github.io/apps/shijimi-editor/manual/
-repo_url: https://github.com/mm1995tk/shijimi-editor
-repo_name: mm1995tk/shijimi-editor
-edit_uri: edit/main/website/manual/docs/
+site_url: https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/
+repo_url: https://github.com/mm1995tk/kisui-terminal
+repo_name: mm1995tk/kisui-terminal
+edit_uri: edit/main/apps/shijimi-editor/website/manual/docs/
 
 theme:
   name: material

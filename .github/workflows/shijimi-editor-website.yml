@@ -1,7 +1,10 @@
 name: shijimi-editor のホームページとマニュアル
 
 # apps/shijimi-editor/website/（ホームページとマニュアル）が、英語と日本語でそろっていて、リンクも切れずに作れるかを確かめる。
-# 公開（https://mm1995tk.github.io/apps/shijimi-editor/）は、まだ mm1995tk/shijimi-editor のリポジトリがしている。
+# main では、このリポジトリの GitHub Pages に公開する。
+#   https://mm1995tk.github.io/kisui-terminal/shijimi-editor/         … ホームページ
+#   https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/  … マニュアル
+# 公開には、リポジトリの設定の Pages の「Source」を「GitHub Actions」にしておく。
 # 片方の言語だけでよい変更（誤字など）は、PR の題に [skip-i18n-check] を入れると、その部分の検査を飛ばす。
 
 on:
@@ -47,7 +50,25 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r website/manual/requirements.txt
-      # ホームページは根に、マニュアルは /manual/ に置く
-      - run: mkdocs build --strict --config-file website/manual/mkdocs.yml --site-dir ../../_site/manual
+      # サイトの根（/kisui-terminal/）は空けておき、shijimi-editor/ の下にホームページを、その manual/ にマニュアルを置く
+      - run: mkdocs build --strict --config-file website/manual/mkdocs.yml --site-dir ../../_site/shijimi-editor/manual
       - name: ホームページを写す
-        run: cp -r website/home/index.html website/home/style.css website/home/ja website/home/images _site/
+        run: cp -r website/home/index.html website/home/style.css website/home/ja website/home/images _site/shijimi-editor/
+      - uses: actions/upload-pages-artifact@v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: apps/shijimi-editor/_site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}shijimi-editor/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

@@ -24,7 +24,7 @@ nix profile install github:mm1995tk/kisui-terminal#kisui-terminal-nightly
 
 ## 使い方
 
-kisui-terminal の中での `shj` の動き（開くペイン、動画、URL の開き方、ファイルツリー）は shijimi-editor のマニュアルにあります。[ターミナル](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/terminal/)・[ブラウザ](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/browser/)・[設定ファイル](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/config/)を見てください。
+kisui-terminal の中での `shj` の動き（開くペイン、動画、URL の開き方、ファイルツリー）は shijimi-editor のマニュアルにあります。[ターミナル](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/terminal/)・[ブラウザ](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/browser/)・[設定ファイル](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/config/)を見てください。
 
 ペインの中で `kisui open <ファイル|URL>` を打つと、画像は打ったペインのカーソルの位置にそのまま出ます（kitty の `icat` と同じ。kitty の画像のプロトコルで端末に書き出すので、ssh 先のマシンのペインでも出ます。PNG・JPEG・GIF（最初のコマ）・WebP・BMP で、ペインの幅までの大きさ）。ほかのファイルは、種類に合うペインに、同じワークスペースの中で開きます。動画・PDF（拡張子で見分け、拡張子で分からなければファイルの頭の中身で見分ける）です。同じ種類のペインが開いていれば入れ替えます。`kisui open --pane <画像>` なら、画像も別のペインに開きます。SVG・AVIF の画像、16 MB か 10000 ピクセルを超える画像、標準出力が端末でないとき（パイプ、コーディングエージェントのシェル）の画像は、`--pane` が無くてもペインに開きます。`http`・`https` の URL はペインにせず、kisui-terminal が動いている手元のブラウザで開きます。内蔵ブラウザを使っていれば（下の `[gui.browser]`）ワークスペースの新しいタブで、使っていなければ OS 既定のブラウザで開きます。`shj` が開くよう頼んだ URL も同じです。ssh 先のマシンの `localhost` の URL は、kisui-terminal が普通の ssh のセッションの上で張る中継（ssh 先の `kisui relay`）越しに開くので、ssh 先のページが見えます（ssh のポート転送は使わないので、ポート転送を断る環境でも開けます）。ssh 先のマシンのペインでも使えます。使えるのは kisui-terminal のペインの中だけで、ほかのシェルから打つと断ります。コマンドの一覧は `kisui --help` で出ます。
 

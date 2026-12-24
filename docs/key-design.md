@@ -322,7 +322,7 @@ Shortcut が無く、リーダーだけにあるもの：マシンのダイア�
 
 ## 8. shj・ターミナルの中のプログラムのキーを奪わないか
 
-kisui-terminal は、キーをペインに届く前（`window` の `keydown` の capture）で受ける。GUI のキーに当たったキーは、シェルにも shj にも送らない。そこで、この表のキーが、shj（[shijimi-editor の README](https://github.com/mm1995tk/shijimi-editor) の「Keys」の章）と、ターミナルの中の一般のプログラムのキーと重ならないかを調べた。
+kisui-terminal は、キーをペインに届く前（`window` の `keydown` の capture）で受ける。GUI のキーに当たったキーは、シェルにも shj にも送らない。そこで、この表のキーが、shj（[shijimi-editor の README](../apps/shijimi-editor/README.ja.md) の「Keys」の章）と、ターミナルの中の一般のプログラムのキーと重ならないかを調べた。
 
 ### 8.1 shj のキーとの照合
 
