@@ -9,6 +9,10 @@ import type {
   TabItem,
 } from "../../../features/workspaces/rows.ts";
 import { InlineInput } from "../../components/InlineInput.tsx";
+import {
+  askedIn,
+  type CloseAsk,
+} from "../../../features/workspaces/closeAsk.ts";
 import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { TabRow } from "../sidebar/workspaces/TabRow.tsx";
 import { type MachineChoice, SwitcherNewTab } from "./SwitcherNewTab.tsx";
@@ -208,6 +212,9 @@ export function SwitcherTabs(props: {
   /** タブの行の鉛筆（r と同じ）・✕（x と同じ）を押した */
   onRename?: (gws: string, key: string) => void;
   onClose?: (gws: string, key: string) => void;
+  /** 閉じてよいかを聞いているもの（このワークスペースのタブなら、その行に出す） */
+  asking?: CloseAsk;
+  onAskAnswer?: (yes: boolean) => void;
   /** 名前を変えているタブ（その行の 1 行目が入力欄になる）と、入力欄の決定・やめる */
   editKey?: string;
   edit?: RowEdit;
@@ -282,6 +289,8 @@ export function SwitcherTabs(props: {
               edit={props.editKey === t.key ? props.edit : undefined}
               onRenameSubmit={props.onRenameSubmit}
               onRenameCancel={props.onRenameCancel}
+              asking={askedIn(props.asking, r().gws, t.key)}
+              onAskAnswer={props.onAskAnswer}
               onGrab={
                 props.onGrab ? (e) => props.onGrab?.(e, t.key) : undefined
               }

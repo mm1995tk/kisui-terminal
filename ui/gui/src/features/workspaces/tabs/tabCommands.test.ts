@@ -84,6 +84,8 @@ function setup(
     askEach?: boolean;
     down?: string[];
     close?: "closed" | "running" | "unsaved";
+    /** まだ実行していない SQL がある DB のタブの id */
+    unrun?: string;
     rows?: Row[];
   } = {},
 ) {
@@ -107,6 +109,7 @@ function setup(
     browser: true,
     granted: () => opts.granted === true,
     anyAskEach: () => opts.askEach === true,
+    hasUnrunSql: (id) => id === opts.unrun,
     tabs: {
       activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]),
       closeContent: (ref) => calls.push(["closeContent", refKey(ref)]),
@@ -344,6 +347,16 @@ describe("kisui tab の操作", () => {
       ["closeContent", dbKey("dbmain")],
       ["closeTerm", "build", "wbuild", "unsaved"],
     ]);
+  });
+
+  it("close：まだ実行していない SQL がある Database tab は、--force を案内して断る", async () => {
+    const { run, calls } = setup({ unrun: "dbmain" });
+    const e = await refusal(() => run("tab.close", { tab: "dbmain" }));
+    assert.equal(e.code, "busy");
+    assert.ok(e.message.includes("--force"));
+    assert.deepEqual(calls, []);
+    await run("tab.close", { tab: "dbmain", force: true });
+    assert.deepEqual(calls, [["closeContent", dbKey("dbmain")]]);
   });
 
   it("close：プログラムが動いている・保存していない App のある Terminal tab は、--force を案内して断る（code は busy）", async () => {

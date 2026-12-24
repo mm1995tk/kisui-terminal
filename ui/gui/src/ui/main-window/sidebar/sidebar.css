@@ -420,6 +420,14 @@ div.band-main {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+/* 帯のすぐ下の、ワークスペースを閉じてよいかの問い（ConfirmInline.tsx の ConfirmBelow）。断られた理由と同じ余白 */
+.band-ask {
+  flex: none;
+  margin: 4px 8px;
+  border: 1px solid var(--state-danger);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
+}
 /* フォーカスしているワークスペース（#170）は、枠と見出しを明るくして示す（太さ・余白は変えない）。
    黄色などの色は使わない */
 .band-item[data-focused] {
@@ -459,6 +467,11 @@ div.band-main {
 /* そのワークスペースで出しているタブ。今のワークスペースのものは、地の色も変える */
 .tab-row[data-shown] {
   --row-bg: var(--row-shown-bg);
+}
+/* 閉じてよいかを聞いているタブ。行の下に問い（ConfirmBelow）が出る。Workspace switcher のカーソルの青より優先する */
+.tab-row[data-confirming] {
+  --row-bg: color-mix(in srgb, var(--state-danger) 12%, var(--gh-bg-side));
+  border-color: var(--state-danger);
 }
 /* 今いるタブは塗らず、行の左端の緑の帯で示す（塗りは Workspace switcher のカーソルが使う。#547） */
 .tab-row[data-current] .tab-line {

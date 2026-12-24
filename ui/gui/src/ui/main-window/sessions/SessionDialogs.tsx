@@ -6,6 +6,7 @@ import { createSignal, Show, type JSX } from "solid-js";
 import type { Sessions } from "../../../features/sessions/controller.ts";
 import type { MachineRow } from "../../../features/sessions/machineList.ts";
 import type { SessionState } from "../../../features/sessions/session.ts";
+import { CloseCard } from "../../modules/closing/CloseCard.tsx";
 import { AddMachine } from "./AddMachine.tsx";
 import { AskpassDialog } from "./AskpassDialog.tsx";
 import { InstallCard } from "./InstallCard.tsx";
@@ -62,12 +63,25 @@ export function SessionDialogs(props: {
     asks,
     askMachine,
     reply,
+    closingPane,
+    answerClosePane,
   } = props.sessions;
   const { machineList, currentTarget } = props;
   // 手元の PC のペインの操作を、時間を決めて許す Dialog を出しているマシン（マシンのダイアログの p。無ければ null）
   const [granting, setGranting] = createSignal<string | null>(null);
   return (
     <>
+      <Show when={closingPane()} keyed>
+        {(p) => (
+          <CloseCard
+            what="pane"
+            name={p.title}
+            loss="running"
+            onYes={() => answerClosePane(true)}
+            onNo={() => answerClosePane(false)}
+          />
+        )}
+      </Show>
       <Show when={installing()} keyed>
         {(t) => (
           <InstallCard

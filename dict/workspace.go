@@ -109,8 +109,8 @@ func (d Dict) WorkspaceCloseUsage() string {
 		cmd:  "workspace close",
 		args: {optForce, argWorkspace},
 		note: {
-			ja: "Workspace と中の Tab を全部閉じる。プログラムが動いている Terminal tab があれば断る。--force で、プログラムを終わらせて閉じる",
-			en: "closes the workspace and all its tabs; one with a terminal tab that has a running program is refused; --force ends the programs and closes it",
+			ja: "Workspace と中の Tab を全部閉じる。プログラムが動いている Terminal tab か、まだ実行していない SQL がある Database tab があれば断る。--force で、終わらせて・捨てて閉じる",
+			en: "closes the workspace and all its tabs; one with a terminal tab that has a running program, or a database tab with SQL that has not been run, is refused; --force ends the programs, discards the SQL and closes it",
 		},
 	})
 }

@@ -128,7 +128,8 @@ func runWorkspaceRename(args []string) int {
 
 // runWorkspaceClose is "kisui workspace close [--force] <workspace>": close
 // the workspace and all its tabs. One with a terminal tab that has a running
-// program is refused, and closed with --force (the window does not ask).
+// program, or a database tab with SQL that has not been run, is refused, and
+// closed with --force (the window does not ask).
 func runWorkspaceClose(args []string) int {
 	return runWorkspaceTo(args, dict.Dict.WorkspaceCloseUsage, "close", []string{"--force"}, 1, func(rq map[string]any, f flags) {
 		if f.on["--force"] {

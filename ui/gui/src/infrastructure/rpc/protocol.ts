@@ -481,7 +481,14 @@ export interface Requests {
     params: { termId: TermId };
     result: { seq: number; snapshot: string; cols: number; rows: number };
   };
-  "term.close": { params: { termId: TermId }; result: Record<string, never> };
+  "term.close": {
+    /**
+     * keepRunning は、シェルのほかにプログラムが動いていれば、閉じずに busy（data.reason は "running"）で断ってもらう。
+     * 古い serve は無視して閉じる
+     */
+    params: { termId: TermId; keepRunning?: boolean };
+    result: Record<string, never>;
+  };
   "term.restart": {
     /** shell は term.create と同じ（"workspace.create.shell" がある serve だけが受ける。古い serve は無視する） */
     params: { termId: TermId; shell?: string };
@@ -592,6 +599,11 @@ export interface Requests {
     /** keepUnsaved は、force でも、保存していないもののある App があれば断ってもらう */
     params: { id: WorkspaceId; force?: boolean; keepUnsaved?: boolean };
     result: Record<string, never>;
+  };
+  /** 閉じずに、今 workspace.close（force なし）が断る理由を聞く（"" なら閉じられる）。古い serve には無い */
+  "workspace.closeCheck": {
+    params: { id: WorkspaceId };
+    result: { reason: string };
   };
   /** name が空（前後の空白を除いて）なら、つけた名前を外して自動の名前に戻す */
   "workspace.rename": {

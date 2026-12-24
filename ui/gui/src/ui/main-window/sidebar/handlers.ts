@@ -1,5 +1,6 @@
 // サイドバーの部品が、外（ui/main-window/page.tsx）へ頼むこと。Sidebar が受け取り、帯・タブの行に渡す。
 import type { AppSide } from "./appSide.ts";
+import type { CloseAsk } from "../../../features/workspaces/closeAsk.ts";
 import type { NewTabKind } from "../../../features/workspaces/tabs/controller.ts";
 
 /** サイドバーの部品が外へ頼む処理と、外から受け取る値。どれも省ける（省いた操作は出さない）。 */
@@ -34,6 +35,12 @@ export interface Handlers {
   onAddMenu?: (gws: string, x: number, y: number) => void;
   /** 帯の [×]（GUI のワークスペースを閉じる）。省くと出さない */
   onClose?: (gws: string) => void;
+  /** 閉じてよいかを、サイドバーの行の中で聞いているもの（ワークスペースなら帯、key があればタブの行）。無ければ undefined か null */
+  asking?: CloseAsk | null;
+  /** 閉じてよいかの問いに答えた */
+  onAskAnswer?: (yes: boolean) => void;
+  /** 問いからフォーカスが外れた（聞くのをやめる） */
+  onAskLeave?: () => void;
   /** 帯のメニューの「名前を変える」・帯の鉛筆のボタン（呼ぶ側が renaming を渡す） */
   onRenameWorkspace?: (gws: string) => void;
   /** 名前をその場で変えている帯（current は入力欄の初めの値、auto は空にしたときの名前、error は断られた理由）。無ければ undefined */
@@ -99,6 +106,15 @@ export function handlers(
     },
     get onClose() {
       return props.onClose;
+    },
+    get asking() {
+      return props.asking;
+    },
+    get onAskAnswer() {
+      return props.onAskAnswer;
+    },
+    get onAskLeave() {
+      return props.onAskLeave;
     },
     get onTabsResize() {
       return props.onTabsResize;

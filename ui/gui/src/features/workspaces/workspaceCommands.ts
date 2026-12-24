@@ -68,6 +68,8 @@ export function createWorkspaceCommands(deps: {
     | "goRow"
   >;
   tabs: Pick<Tabs, "activateTab">;
+  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
+  hasUnrunSql(id: string): boolean;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、指せない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -198,6 +200,14 @@ export function createWorkspaceCommands(deps: {
         )
           throw new WindowCommandError(
             T("wsCli.err.closeFocus", { from: labelOf(c.from) }),
+          );
+        if (
+          !force &&
+          g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql(r.id))
+        )
+          throw new WindowCommandError(
+            T("wsCli.err.sql", { name: displayName(g) }),
+            CODE_BUSY,
           );
         const r = await deps.workspaces.closeWorkspaceNow(
           g.id,

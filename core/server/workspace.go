@@ -648,10 +648,25 @@ func (w *wsManager) closeWorkspace(id string, force, keepUnsaved bool) error {
 		return busyError(reasonUnsaved)
 	}
 	if !force && len(w.running(id)) > 0 {
-		return busyError("running")
+		return busyError(reasonRunning)
 	}
 	w.closeLocked(id)
 	return nil
+}
+
+// closeCheck は workspace.closeCheck。閉じずに、今 workspace.close（force なし）を送ったら断る理由（reasonUnsaved・reasonRunning）を返す。
+// 閉じられるなら空。人に 1 回だけ、何が終わるかを見せて確かめるために使う。
+func (w *wsManager) closeCheck(id string) (string, error) {
+	if !w.has(id) {
+		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
+	}
+	switch {
+	case w.srv.apps.unsavedIn(id):
+		return reasonUnsaved, nil
+	case len(w.running(id)) > 0:
+		return reasonRunning, nil
+	}
+	return "", nil
 }
 
 // closeLocked は recomputeMu を持って呼ぶ。id のワークスペースのターミナルを全部終わらせ、ワークスペースを忘れて知らせる。
@@ -701,8 +716,13 @@ func (w *wsManager) rename(id, name string) *rpc.Error {
 	return nil
 }
 
-// reasonUnsaved は、保存していないもののある App がいるので閉じなかった、busy の理由。
-const reasonUnsaved = "unsaved"
+// 閉じなかった busy の理由（GUI の features/sessions/closing.ts の CloseRefusal）。
+const (
+	// reasonUnsaved は、保存していないもののある App がいる
+	reasonUnsaved = "unsaved"
+	// reasonRunning は、シェルのほかにプログラムが動いている
+	reasonRunning = "running"
+)
 
 func busyError(reason string) *rpc.Error {
 	e := rpc.Errorf(rpc.CodeBusy, "not closed: %s", reason)
@@ -713,7 +733,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "pane.focus", "pane.cwd":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.closeCheck", "workspace.focus", "workspace.rename", "pane.focus", "pane.cwd":
 	default:
 		return nil, nil, false
 	}
@@ -804,6 +824,13 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 			return nil, err, true
 		}
 		return struct{}{}, nil, true
+	}
+	if req.Method == "workspace.closeCheck" {
+		reason, err := w.closeCheck(p.ID)
+		if err != nil {
+			return nil, err, true
+		}
+		return map[string]any{"reason": reason}, nil, true
 	}
 	// workspace.focus。recompute と同じロックの中で、まだワークスペースがあるのを確かめてから移す。
 	w.recomputeMu.Lock()

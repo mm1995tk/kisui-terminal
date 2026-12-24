@@ -66,8 +66,15 @@ function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
  */
 export type PaneClosed = boolean | "asked";
 
-/** 欄を閉じられなかった理由。unsaved：保存していないものがあるので、kisui serve が断った。failed：頼みが届かなかった（接続が切れているなど） */
+/** 欄を閉じられなかった（まだある）理由。unsaved：保存していないものがあるので、kisui serve が断った。failed：頼みが届かなかった（接続が切れているなど） */
 export type KeptReason = "unsaved" | "failed";
+
+/** プログラムが動いているので、閉じる前に人に確かめるターミナルの欄。close は、終わらせて閉じる（人が閉じると決めたとき） */
+export interface RunningPane {
+  /** 欄の名前（付いていれば） */
+  title?: string;
+  close: () => void;
+}
 
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */
 export class TermGroup {
@@ -76,10 +83,13 @@ export class TermGroup {
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly onKept: (why: KeptReason) => void;
+  private readonly onRunning: (pane: RunningPane) => void;
   private links: TermLink[] = [];
   private current?: TermLink;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
+  /** term.close の返事を待っているターミナル（プログラムが動いていると断られることがあるので、返事が来るまで欄を外さない） */
+  private readonly closeAsked = new Set<TermId>();
   /** 届いた欄の配置（Workspace.layout。layouts.ts の木） */
   private givenLayout?: PaneLayout;
   private layoutKey = "";
@@ -135,11 +145,14 @@ export class TermGroup {
     remote: () => boolean = () => false,
     /** ターミナルでない欄を閉じられなかった（欄は元に戻した）。人に伝える */
     onKept: (why: KeptReason) => void = () => {},
+    /** 閉じようとしたターミナルで、プログラムが動いている（まだ閉じていない）。人に確かめる。渡さなければ、確かめずに閉じる */
+    onRunning: (pane: RunningPane) => void = (p) => p.close(),
   ) {
     this.port = port;
     this.wsId = layout.id;
     this.remote = remote;
     this.onKept = onKept;
+    this.onRunning = onRunning;
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
@@ -640,10 +653,39 @@ export class TermGroup {
     return new TermLink(this.port, id, this.onError);
   }
 
-  /** ターミナルの欄を閉じる（term.close）。返事を待たずに、欄を外して並び直す。 */
-  private closeTerm(l: TermLink): void {
+  /**
+   * ターミナルの欄を閉じる（term.close）。プログラムが動いていれば、閉じずに、人に確かめてもらう（onRunning）。
+   * force は、確かめたあと（動いていても閉じる）。返事が来たら欄を外して並び直す。待たずに外すと、断られたときに、
+   * 欄が消えてまた出て、動いているプログラムの画面の大きさも変わってしまう。
+   */
+  private closeTerm(l: TermLink, force = false): void {
+    if (!this.links.includes(l) || this.closeAsked.has(l.id)) return;
+    this.closeAsked.add(l.id);
+    this.port
+      .request("term.close", {
+        termId: l.id,
+        ...(force ? {} : { keepRunning: true }),
+      })
+      .then(
+        () => this.dropTerm(l),
+        (e: unknown) => {
+          this.closeAsked.delete(l.id); // onRunning の中から、すぐ閉じ直せるように
+          if (closeRefusal(e, force && "running") === "running")
+            this.onRunning({
+              title: this.titles[l.id],
+              close: () => this.closeTerm(l, true),
+            });
+          else if (e instanceof RpcError && e.code === ErrorCode.NotFound)
+            this.dropTerm(l); // もう無い
+          else this.onKept("failed");
+        },
+      )
+      .finally(() => this.closeAsked.delete(l.id));
+  }
+
+  /** 閉じたターミナルの欄を外して並び直す（serve の一覧から消えるのを待たない）。 */
+  private dropTerm(l: TermLink): void {
     if (!this.links.includes(l)) return;
-    this.port.request("term.close", { termId: l.id }).catch(() => {});
     // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
     // （ターミナルの無いタブを、一瞬でも出さない）
     if (this.links.length === 1) return;
@@ -663,6 +705,7 @@ export class TermGroups {
   private readonly onError: (message: string) => void;
   private readonly remote: (id: WorkspaceId) => boolean;
   private readonly onKept: (why: KeptReason) => void;
+  private readonly onRunning?: (pane: RunningPane) => void;
   private readonly groups = new Map<WorkspaceId, TermGroup>();
 
   constructor(
@@ -673,9 +716,12 @@ export class TermGroups {
     remote: (id: WorkspaceId) => boolean = () => false,
     /** ターミナルでない欄を閉じられなかった（TermGroup の onKept） */
     onKept: (why: KeptReason) => void = () => {},
+    /** 閉じようとしたターミナルで、プログラムが動いている（TermGroup の onRunning） */
+    onRunning?: (pane: RunningPane) => void,
   ) {
     this.port = port;
     this.onKept = onKept;
+    this.onRunning = onRunning;
     this.onChange = onChange;
     this.onError = onError;
     this.remote = remote;
@@ -709,6 +755,7 @@ export class TermGroups {
             this.onError,
             () => this.remote(w.id),
             this.onKept,
+            this.onRunning,
           ),
         );
         changed = true;
