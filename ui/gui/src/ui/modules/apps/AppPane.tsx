@@ -2,7 +2,11 @@ import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import type { PaneView } from "#base/panes/app.ts";
-import type { AppEnd, AppPort } from "../../../features/apps/port.ts";
+import type {
+  AppEnd,
+  AppPort,
+  CloseAnswer,
+} from "../../../features/apps/port.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 import { Button } from "../../components/Button.tsx";
@@ -28,7 +32,7 @@ export function AppPane(props: {
   view: PaneView;
   outside: AppOutside;
   /** AppViewProps の closeRef と同じ */
-  closeRef?: (close: (() => boolean) | undefined) => void;
+  closeRef?: (close: (() => CloseAnswer) | undefined) => void;
 }): JSX.Element {
   let cell!: HTMLDivElement;
   let focusView: (() => void) | undefined;

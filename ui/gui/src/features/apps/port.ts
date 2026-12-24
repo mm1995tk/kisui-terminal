@@ -34,5 +34,13 @@ export interface AppPort {
   send(messages: readonly unknown[]): void;
 }
 
+/**
+ * ペインを閉じる頼みを受けた、App を描く部品の答え。
+ * - "asked"：App に頼んだ。閉じてよければ App が終わり、kisui serve がペインを閉じる
+ * - "unready"：まだ App とつながっていないので、頼めない。保存していないものがあるかは分からない
+ * - "silent"：頼んだのに、App から返事が無い（止まっている）。確かめられないので、すぐに閉じてよい
+ */
+export type CloseAnswer = "asked" | "unready" | "silent";
+
 /** App が、隣のターミナルに頼むこと：出してキーを向ける・隠す（toggle は、出ていれば隠す）、行を走らせる・貼る。 */
 export type AppTerminalAct = "toggle" | "show" | "hide" | "run" | "paste";

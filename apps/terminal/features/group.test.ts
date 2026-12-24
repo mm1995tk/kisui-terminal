@@ -307,7 +307,7 @@ describe("TermGroup", () => {
     );
   });
 
-  it("App が閉じる頼みを受けたら、こちらでは閉じない。受けなければ閉じる", () => {
+  it("App が閉じる頼みを受けたら、こちらでは閉じない。返事が無ければ、確かめずに閉じる", () => {
     const f = fakePort();
     f.handlers["extra.close"] = () => ({});
     const x1 = {
@@ -324,7 +324,7 @@ describe("TermGroup", () => {
       () => {},
     );
     let asks = 0;
-    g.setCloser("x1", () => ++asks === 1);
+    g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
     g.closeExtra("x1");
     assert.deepEqual(extraIds(g), ["x1"]);
     assert.equal(f.calls.length, 0);
@@ -351,19 +351,23 @@ describe("TermGroup", () => {
       mime: "",
       size: 0,
     } as const;
-    const errors: string[] = [];
-    const g = new TermGroup(
-      f.port,
-      { ...layout(["t2"]), extras: [x1] },
-      () => {},
-      (m) => errors.push(m),
-    );
-    g.closeExtra("x1");
-    assert.deepEqual(extraIds(g), []);
-    await new Promise((done) => setImmediate(done));
-    assert.deepEqual(extraIds(g), ["x1"]);
-    assert.equal(f.calls.at(-1)?.params.force, undefined);
-    assert.equal(errors.length, 1);
+    // 部品がまだ関数を渡していないときも、App につながる途中で聞けないときも
+    for (const closer of [undefined, () => "unready" as const]) {
+      const errors: string[] = [];
+      const g = new TermGroup(
+        f.port,
+        { ...layout(["t2"]), extras: [x1] },
+        () => {},
+        (m) => errors.push(m),
+      );
+      g.setCloser("x1", closer);
+      g.closeExtra("x1");
+      assert.deepEqual(extraIds(g), []);
+      await new Promise((done) => setImmediate(done));
+      assert.deepEqual(extraIds(g), ["x1"]);
+      assert.equal(f.calls.at(-1)?.params.force, undefined);
+      assert.equal(errors.length, 1);
+    }
   });
 
   it("隣へ移るとき、ターミナルでない欄も木に入る。欄の数に上限は無い", async () => {
