@@ -22,6 +22,13 @@ const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
 });
 
 describe("ブラウザのタブの Dialog のキー（#459）", () => {
+  it("g G・Home End で、端の行を選ぶ", () => {
+    for (const k of ["g", "Home"])
+      assert.deepEqual(browserWindowKey(key(k)), { kind: "edge", to: "first" });
+    for (const k of ["G", "End"])
+      assert.deepEqual(browserWindowKey(key(k)), { kind: "edge", to: "last" });
+  });
+
   it("j k と ↓ ↑ で選ぶ行を動かし、Enter で行う", () => {
     for (const k of ["j", "ArrowDown"])
       assert.deepEqual(browserWindowKey(key(k)), { kind: "select", step: 1 });

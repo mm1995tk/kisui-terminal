@@ -10,6 +10,8 @@ import { T } from "#gui/i18n/index.ts";
 export type DbWindowKey =
   /** 選ぶ結果のタブを、1 つ下（1）・上（-1）へ動かす */
   | { kind: "select"; step: 1 | -1 }
+  /** いちばん上（first）・下（last）の結果のタブを選ぶ */
+  | { kind: "edge"; to: "first" | "last" }
   /** 選んでいる結果のタブを出して、Dialog を閉じる */
   | { kind: "show" }
   /** 選んでいる結果のタブを閉じる */
@@ -41,7 +43,7 @@ export type DbWindowKey =
 
 /**
  * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶのは、ほかの Dialog と同じ j k（矢印も）。ほかの字は、#458 までのリーダーの `d` のグループの字を引き継ぐ（t r e h s x p P）。
+ * 選ぶのは、ほかの Dialog と同じ j k（矢印も）と、端の g G（Home End も）。ほかの字は、#458 までのリーダーの `d` のグループの字を引き継ぐ（t r e h s x p P）。
  * ページは、j k が選ぶになったので f b（forward・back。less・vim のページ送りの字）。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。Shift は、字で見分ける（P と ?）。
  */
@@ -55,6 +57,12 @@ export function dbWindowKey(e: KeyLike): DbWindowKey | null {
     case "k":
     case "ArrowUp":
       return e.shiftKey ? null : { kind: "select", step: -1 };
+    case "g":
+    case "Home":
+      return { kind: "edge", to: "first" };
+    case "G":
+    case "End":
+      return { kind: "edge", to: "last" };
     case "Enter":
       return e.shiftKey ? null : { kind: "show" };
     case "x":

@@ -15,6 +15,8 @@ import { T } from "#gui/i18n/index.ts";
 export type BrowserWindowKey =
   /** 選ぶ行を、1 つ下（1）・上（-1）へ動かす（今できない行は飛ばす） */
   | { kind: "select"; step: 1 | -1 }
+  /** いちばん上（first）・下（last）の今できる行を選ぶ */
+  | { kind: "edge"; to: "first" | "last" }
   /** 選んでいる行の操作を行う */
   | { kind: "run" }
   /** 字で、その操作を行う */
@@ -35,7 +37,7 @@ const OPS: Readonly<Record<string, BrowserOp>> = {
 
 /**
  * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶのは、ほかの Dialog と同じ j k（矢印も）。戻る・進むは h l（← → も。URL バーのボタンと同じ向き）。
+ * 選ぶのは、ほかの Dialog と同じ j k（矢印も）と、端の g G（Home End も）。戻る・進むは h l（← → も。URL バーのボタンと同じ向き）。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。Shift は、字で見分ける（B と ?）。
  */
 export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
@@ -48,6 +50,12 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
     case "k":
     case "ArrowUp":
       return e.shiftKey ? null : { kind: "select", step: -1 };
+    case "g":
+    case "Home":
+      return { kind: "edge", to: "first" };
+    case "G":
+    case "End":
+      return { kind: "edge", to: "last" };
     case "Enter":
       return e.shiftKey ? null : { kind: "run" };
     case "a":

@@ -93,7 +93,7 @@ function RowActions(props: {
 /**
  * 左の 1 行：つかむ所・マシンの色の丸・名前・鉛筆と ✕。
  * 名前を変えている間は名前の所が入力欄になり、閉じる確認の間は鉛筆と ✕ の所に問いが出て、行が赤くなる。
- * 押したときにどうするか（選ぶだけか、開くか）は、呼んだ側が決める。
+ * 1 回押すと選び（onPress）、ダブルクリックで開く（onOpen）。
  */
 export function SwitcherRow(props: {
   id: string;
@@ -105,8 +105,10 @@ export function SwitcherRow(props: {
   heldFrom?: boolean;
   /** タブをつかんでいる間、移す先に選んでいる行か（「ここの一番後ろに入る →」を出す） */
   dropHere?: boolean;
-  /** 押した */
+  /** 押した（選ぶ） */
   onPress: () => void;
+  /** ダブルクリックした（開く。Enter と同じ） */
+  onOpen: () => void;
   /** つかむ所を押した */
   onGrab: (e: PointerEvent) => void;
   onRename: () => void;
@@ -118,7 +120,7 @@ export function SwitcherRow(props: {
 }): JSX.Element {
   const r = () => props.row;
   // つかむ所を押して、同じ行の別の所で離すと、click は両方を含むこの li で起きる（つかむ所の stopPropagation は届かない）。
-  // 並べ替えのつもりが「選んでいる行をもう 1 回押した」にならないよう、つかむ所から始まった押し方の click は捨てる
+  // 並べ替えのつもりで行を選ばないよう、つかむ所から始まった押し方の click は捨てる
   let fromGrip = false;
   return (
     <li
@@ -139,6 +141,11 @@ export function SwitcherRow(props: {
           return;
         }
         props.onPress();
+      }}
+      onDblClick={(e) => {
+        // つかむ所と、鉛筆・✕ を続けて押しただけのときは開かない
+        if (e.target instanceof Element && !e.target.closest(".grip, button"))
+          props.onOpen();
       }}
     >
       <span
@@ -205,8 +212,10 @@ export function SwitcherTabs(props: {
   selectedKey?: string;
   /** タブの行の id を、key から作る（Dialog の aria-activedescendant が指す） */
   rowId?: (key: string) => string;
-  /** タブの行を押した（選ぶだけか、出すかは、呼んだ側が決める） */
+  /** タブの行を押した（選ぶ） */
   onTab: (gws: string, key: string) => void;
+  /** タブの行をダブルクリックした（出す。Enter と同じ） */
+  onTabOpen?: (gws: string, key: string) => void;
   /** タブの行のつかむ所を押した。省くと動かせない */
   onGrab?: (e: PointerEvent, key: string) => void;
   /** タブの行の鉛筆（r と同じ）・✕（x と同じ）を押した */
@@ -284,6 +293,7 @@ export function SwitcherTabs(props: {
               held={props.holding?.key === t.key}
               id={props.rowId?.(t.key)}
               onTab={() => props.onTab(r().gws, t.key)}
+              onOpen={() => props.onTabOpen?.(r().gws, t.key)}
               onRename={() => props.onRename?.(r().gws, t.key)}
               onClose={() => props.onClose?.(r().gws, t.key)}
               edit={props.editKey === t.key ? props.edit : undefined}

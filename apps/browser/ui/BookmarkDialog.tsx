@@ -182,6 +182,7 @@ export function BookmarkDialog(props: {
   return (
     <ModalCard
       label={T("bookmarks.title")}
+      closeOnOutside
       onCancel={props.onCancel}
       header={<CardTitle>{T("bookmarks.title")}</CardTitle>}
       footer={

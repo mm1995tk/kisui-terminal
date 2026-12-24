@@ -47,6 +47,7 @@ export function TabMovePicker(props: {
   return (
     <ModalCard
       label={T("tabMove.label")}
+      closeOnOutside
       width={560}
       onCancel={props.onCancel}
       header={

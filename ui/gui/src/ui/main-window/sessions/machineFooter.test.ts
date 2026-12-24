@@ -45,7 +45,7 @@ const shown = (rows: FooterRow[]) =>
 describe("machineDialogFooter（マシンのダイアログの Key footer の今効く操作。#489）", () => {
   afterEach(() => setLang("en"));
 
-  it("全部効くマシンでは、選んでいるマシンの行に Enter n d x r t p P m を、マシンの一覧の行に a を出す", () => {
+  it("全部効くマシンでは、選んでいるマシンの行に Enter r d x c t p P m を、マシンの一覧の行に a を出す", () => {
     assert.deepEqual(
       shown(
         machineDialogFooter({
@@ -55,7 +55,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
         }),
       ),
       [
-        ["Selected machine", ["Enter", "n", "d", "x", "r", "t", "p", "P", "m"]],
+        ["Selected machine", ["Enter", "r", "d", "x", "c", "t", "p", "P", "m"]],
         ["Machine list", ["a"]],
       ],
     );
@@ -75,7 +75,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "n", "d", "x", "r", "t", "p"]],
+      ["Selected machine", ["Enter", "r", "d", "x", "c", "t", "p"]],
     );
   });
 
@@ -89,7 +89,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "x", "r", "p", "P", "m"]],
+      ["Selected machine", ["Enter", "x", "c", "p", "P", "m"]],
     );
     const down: MachineRow = { ...remote, health: "down", hasSession: false };
     assert.deepEqual(
@@ -100,7 +100,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: false,
         }),
       )[0],
-      ["Selected machine", ["n", "d", "r", "t", "p", "P", "m"]],
+      ["Selected machine", ["r", "d", "c", "t", "p", "P", "m"]],
     );
     const local: MachineRow = {
       ...remote,
@@ -200,10 +200,9 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
       selected: remote,
       hasWorkspace: true,
     }).flatMap((r) => r.items.flatMap((i) => i.probes));
-    const alt = new Set(["g", "G", "Home", "End"]);
     for (const r of placeKeys().machines.rows)
       for (const p of r.probes)
-        if (!COMMON_KEYS.has(p) && !alt.has(p))
+        if (!COMMON_KEYS.has(p))
           assert.ok(probes.includes(p), `${r.keys}: ${p}`);
     // Enter は、この Dialog ではタブを作る操作（選ぶ Dialog の「決める」ではない）なので出す
     for (const p of probes) assert.ok(p === "Enter" || !COMMON_KEYS.has(p), p);

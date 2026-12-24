@@ -123,13 +123,13 @@ export function machineKey(e: KeyLike): MachineKey | null {
       return { kind: "move", to: "last" };
     case "a":
       return { kind: "action", action: "add" };
-    case "n":
+    case "r":
       return { kind: "action", action: "rename" };
     case "d":
       return { kind: "action", action: "remove" };
     case "x":
       return { kind: "action", action: "disconnect" };
-    case "r":
+    case "c":
       return { kind: "action", action: "reconnect" };
     case "t":
       return { kind: "action", action: "terminal" };
