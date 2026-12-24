@@ -452,6 +452,9 @@ func TestHitSpans(t *testing.T) {
 		{hits: [][2]int{{1, 2}, {3, 4}}, from: 1, want: "[a] [b]"},
 		{hits: [][2]int{{0, 0}}, from: 0, want: "[] a b"},
 		{hits: [][2]int{{4, 4}}, from: 1, want: "a b[]"},
+		{hits: [][2]int{{1, 2}, {2, 4}}, from: 0, want: " [a][ b]"},
+		{hits: [][2]int{{2, 9}, {9, 12}}, from: 0, want: " a[ b]"},
+		{hits: [][2]int{{8, 9}, {9, 9}}, from: 0, want: " a b"},
 	} {
 		if g := got(c.hits, c.from); g != c.want {
 			t.Errorf("%v from %d: %q, want %q", c.hits, c.from, g, c.want)

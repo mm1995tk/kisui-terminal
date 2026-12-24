@@ -69,7 +69,8 @@ func (r Room) Place(pl core.Place, name core.PopupName, rows []string) (x, y int
 		if name == core.PopupTrust { // all of it above the status line, if it can be
 			return (r.W - w) / 2, max(0, min(3, r.H-1-n))
 		}
-		return (r.W - w) / 2, 1
+		// the first row is as wide as the panel; the row of an input is wider when its label is
+		return (r.W - ansi.StringWidth(rows[0])) / 2, 1
 	case core.PlaceFull:
 		return r.Search.X, r.Search.Y
 	case core.PlaceHead:

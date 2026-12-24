@@ -134,6 +134,37 @@ func TestPopupAboveACell(t *testing.T) {
 	}
 }
 
+// A palette stands where its panel is centered, also when the question before its
+// input is longer than the panel (and is cut at the edge of the screen).
+func TestPaletteStaysWithALongQuestion(t *testing.T) {
+	places := map[int]bool{}
+	for _, question := range []string{"name: ", strings.Repeat("path/", 20)} {
+		p := popupOf(core.PopupPalette, "", "")
+		p.Fields = []core.Field{{Label: question, Text: "", Cursor: 0, Placeholder: "", Focused: true, Rows: 1, Cols: 0, Shown: nil}}
+		x, _ := room.Place(core.PlaceTop, p.Name, Popup(p, room))
+		places[x] = true
+	}
+	if len(places) != 1 || places[0] {
+		t.Errorf("the left edges = %v, want one inside the screen", places)
+	}
+}
+
+// What scrolls a line to the left is its first match, not those that touch it.
+func TestLeftOfIsOfTheFirstMatch(t *testing.T) {
+	match := func(s string) core.Span {
+		m := span(s, "")
+		m.Bg = core.StyleMatch
+		return m
+	}
+	spans := []core.Span{span("0123456789", ""), match("--"), span("", ""), match("--"), span("", ""), match("--")}
+	if got := leftOf(spans, 13); got != 0 {
+		t.Errorf("with the first match in view: %d", got)
+	}
+	if got := leftOf(spans, 12); got != 6 {
+		t.Errorf("without: %d", got)
+	}
+}
+
 // The kind of a candidate is at the right end, whatever the length of its name.
 func TestCompletionKinds(t *testing.T) {
 	short, long := entry("", "a", ""), entry("", strings.Repeat("b", 90), "")

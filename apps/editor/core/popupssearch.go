@@ -165,19 +165,32 @@ func (a *Core) searchFile() view.Text {
 
 // hitSpans is line from rune from on, colored by colors (as textline.Source takes
 // them), with the background of a match on the runes of hits. A hit with no
-// runes leaves a span with no text. A tab is one space.
+// runes leaves a span with no text, and so does, without that background, the
+// place between two hits that touch. A tab is one space. The line can be shorter
+// than hits say: they are of the search, and the file may have changed since.
 func hitSpans(line []rune, colors []string, hits [][2]int, from int) []style.Span {
+	var in [][2]int // the hits in the part of the line that is shown
 	cuts := []int{from, len(line)}
 	for _, h := range hits {
-		cuts = append(cuts, max(from, h[0]), max(from, h[1]))
+		if start, end := max(from, h[0]), min(h[1], len(line)); start < end || start == end && h[0] == h[1] {
+			in, cuts = append(in, [2]int{start, end}), append(cuts, start, end)
+		}
 	}
+	hits = in
 	slices.Sort(cuts)
 	var out []style.Span
 	for i, end := range cuts[1:] {
 		start := cuts[i]
 		hit := slices.ContainsFunc(hits, func(h [2]int) bool { return start >= h[0] && end <= h[1] })
-		if start == end && (i > 0 && cuts[i-1] == start || !slices.Contains(hits, [2]int{start, end})) {
-			continue // nothing is there, or it is said already
+		if start == end {
+			said := i > 0 && cuts[i-1] == start
+			ends := slices.ContainsFunc(hits, func(h [2]int) bool { return h[0] < start && h[1] == start })
+			starts := slices.ContainsFunc(hits, func(h [2]int) bool { return h[0] == start && h[1] > start })
+			empty := slices.Contains(hits, [2]int{start, end})
+			if said || !empty && !(ends && starts) {
+				continue
+			}
+			hit = empty
 		}
 		spans := syntax.SpansOf(line[start:end], colors[min(start, len(colors)):])
 		if start == end {
