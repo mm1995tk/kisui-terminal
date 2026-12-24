@@ -59,7 +59,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。リポジトリも版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/apps/shijimi-editor/manual/ja/terminal/)にあります。
 
 ## 使い方
 
@@ -324,13 +324,13 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 
 ## 開発
 
-Nix の devShell（Go・gopls・gomod2nix・git。npm のパッケージを作るための Node.js も）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。
+ソースは、リポジトリ [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) の `apps/shijimi-editor/` にあります。そこの Nix の devShell を使います。direnv があれば `.envrc` で自動で入ります。`go.mod`・flake・スクリプトは kisui-terminal と共有で、リポジトリの根にあるので、コマンドはどれも根で動かします。
 
 ```sh
 nix develop            # または direnv allow
-go test ./...
-go build ./cmd/shj
-nix flake check        # CI が回す検査を全部（整形と go test）
+go test ./apps/shijimi-editor/...
+go build ./apps/shijimi-editor/cmd/shj
+nix flake check        # CI が回す検査を全部（kisui-terminal の分も）
 scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 ```
 
@@ -435,7 +435,7 @@ cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも�
 
 ## 説明書とホームページの編集
 
-説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。`main` に push すると GitHub Actions が両方を GitHub Pages に公開します。ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには次を実行します。
+説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。GitHub Pages では、ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには、`apps/shijimi-editor/` で次を実行します。
 
 ```sh
 pip install -r website/manual/requirements.txt

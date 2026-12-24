@@ -1,5 +1,7 @@
 # リリースの流れ
 
+> shj のソースは 2026-12 に mm1995tk/kisui-terminal の `apps/shijimi-editor/` に移りました。リリースはまだ、元のリポジトリ mm1995tk/shijimi-editor から出しています。この文書は、その元のリポジトリでの流れです。
+
 リリースは、リポジトリオーナーの Claude のスケジュールした作業「shijimi-editor 毎日のリリース判定」が毎日 1 回起動します。人が手で `release.yml` を起動することは、普段はありません。
 
 安定版は、main の最新ではなく、**nightly 版として 3 日以上配ったコミット**から作ります。main に入った変更は、まず nightly で試されます。

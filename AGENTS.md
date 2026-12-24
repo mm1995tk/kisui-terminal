@@ -4,29 +4,34 @@ Instructions for coding agents working in this repository. Humans: see [CONTRIBU
 
 ## Project
 
-- kisui-terminal is a terminal-centered workspace (a desktop app, Tauri) that works closely with shijimi-editor. `ui/gui/` is the window: the web UI (Solid + TypeScript) in `ui/gui/src/` and the Tauri shell (Rust) in `ui/gui/src-tauri/`. `kisui` (Go) is its server, laid out as shijimi-editor is: `cmd/kisui` is only its `main`, `ui/cli` its commands (`kisui serve` / `kisui attach` and the rest), and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, kisui's own copy of what it shares with `shj` (`ctl/`), and in `core/internal/` the parts only `core/` uses). A package that `ui/cli` uses must be directly under `core/`, because Go does not let `ui/` import `core/internal/`. `dict/` is every sentence kisui shows, in each language; both `ui/cli` and `core/` use it, and it imports no other package of this repository. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `go.mod`, `package.json` and `Cargo.toml` stay at the root. `extension/` is the Firefox extension that hands a passkey login back to the built-in browser (`docs/browser-extension.md`).
+- This repository holds two apps: **kisui-terminal** (the root) and **shijimi-editor** (`apps/shijimi-editor/`, the terminal IDE whose binary is `shj`). They share one Go module (`go.mod` at the root), one Nix flake and one CI, and have their own versions. This file is about kisui-terminal and about what the two share; read [apps/shijimi-editor/AGENTS.md](apps/shijimi-editor/AGENTS.md) as well before you change something in `apps/shijimi-editor/`.
+- kisui-terminal is a terminal-centered workspace (a desktop app, Tauri) that works closely with shijimi-editor. `ui/gui/` is the window: the web UI (Solid + TypeScript) in `ui/gui/src/` and the Tauri shell (Rust) in `ui/gui/src-tauri/`. `kisui` (Go) is its server, laid out as `apps/shijimi-editor/` is: `cmd/kisui` is only its `main`, `ui/cli` its commands (`kisui serve` / `kisui attach` and the rest), and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `config/`, kisui's own copy of what it shares with `shj` (`ctl/`), and in `core/internal/` the parts only `core/` uses). A package that `ui/cli` uses must be directly under `core/`, because Go does not let `ui/` import `core/internal/`. `dict/` is every sentence kisui shows, in each language; both `ui/cli` and `core/` use it, and it imports no other package of this repository. `emulator/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `go.mod`, `package.json` and `Cargo.toml` stay at the root. `extension/` is the Firefox extension that hands a passkey login back to the built-in browser (`docs/browser-extension.md`).
 - Call it **kisui-terminal** in user-facing text (README, release notes). The editor is **shijimi-editor** (its binary is `shj`); do not shorten it to "shijimi".
-- kisui-terminal imports no Go code of shijimi-editor, and shijimi-editor none of kisui-terminal. They meet through the agreement in `docs/protocol.md`; the types are copied on both sides (`core/ctl` on both sides). Keep it that way (a test, `ui/cli/deps_test.go`, fails otherwise). Add a feature to the agreement by adding a field or a request; see `docs/protocol.md` for when the version goes up.
-- The `shj` kisui-terminal ships is the one shijimi-editor released (the flake input `shijimi-editor`, or the Release that `packaging/fetch-shj.sh` downloads). This repository does not build `shj`.
+- kisui imports no Go code of `apps/shijimi-editor/`, and `apps/shijimi-editor/` none of kisui, so that `shj` builds and works without kisui-terminal. They meet through the agreement in `docs/protocol.md`; the types are copied on both sides (`core/ctl` here, `apps/shijimi-editor/core/internal/base/ctl` there). Keep it that way (two tests, `ui/cli/deps_test.go` and `apps/shijimi-editor/cmd/deps_test.go`, fail otherwise, and Nix builds each of the two without the source of the other). Add a feature to the agreement by adding a field or a request; see `docs/protocol.md` for when the version goes up.
+- The `shj` kisui-terminal ships is still the one released from the repository mm1995tk/shijimi-editor (the flake input `shijimi-editor`, or the Release that `packaging/fetch-shj.sh` downloads), not the one built from `apps/shijimi-editor/`.
+- `apps/shijimi-editor/` was the repository mm1995tk/shijimi-editor until 2026-12, and came in with its history. In its files, `#123` written before that is a number of mm1995tk/shijimi-editor; in the messages of its commits it is written out (`mm1995tk/shijimi-editor#123`), and `Original-commit:` names the commit there. Write a number of that repository out in full in anything new.
 
 ## Before you finish a change
 
 Run these from the Nix devShell (`nix develop`, or `direnv allow`):
 
 ```sh
-go test ./...        # must pass
+go test ./...        # must pass (kisui and shj; go test ./apps/shijimi-editor/... for shj alone)
 golangci-lint run    # must report 0 issues (.golangci.yml)
 npm test             # the web UI
 npm run test:extension  # the browser extension (extension/)
 cargo test           # the Tauri shell
 nix fmt              # must leave no changes (nixfmt / gofmt / taplo / rustfmt / prettier)
-nix flake check      # what CI runs: formatting, golangci-lint, go test ./..., the build (cargo test), npm test and the extension
+nix flake check      # what CI runs: formatting, golangci-lint, go test, the build (cargo test), npm test and the extension
 ```
 
 Run every command from the root of the repository. `go.mod`, `package.json` and `Cargo.toml` (a workspace whose member is `ui/gui/src-tauri`) are all there. Do not `cd` into `ui/gui/`.
 
+CI skips the checks of kisui and the window (Rust, npm) for a pull request that changes only `apps/shijimi-editor/`.
+
 ## Rules that CI or tests enforce
 
+- **Version of Go**: the `go` line of `go.mod` is the only place that says it. Nix (`packaging/nix/go.nix`), the release build (`build.yml`) and the scripts read it from there; never write the version anywhere else. When you raise it, replace the `hash` of the source in `packaging/nix/go.nix` too (the build stops when it does not match).
 - **Dependencies**: after changing `go.mod`, run `gomod2nix` and commit the updated `gomod2nix.toml`.
   `package-lock.json` needs no generated file: the Nix build reads it directly (`importNpmLock` in `packaging/nix/kisui-terminal.nix`).
   After adding or changing a `uses:` in `.github/workflows/`, run `gh actions-lock` (install it with `gh extension install github/gh-actions-lock`) and commit the updated `.github/workflows/actions.lock`.
@@ -46,7 +51,7 @@ Run every command from the root of the repository. `go.mod`, `package.json` and 
 - **UI strings of the window** (`ui/gui/src/`): never write a sentence in the code. Add a key to both `ui/gui/src/i18n/en.ts` and `ui/gui/src/i18n/ja.ts` and ask for it with `T("key", { name: value })` (`{name}` is a slot; both languages need the same slots). `ui/gui/src/i18n/i18n.test.ts` fails when the two tables differ. The language is `ui-language` in the local `config.toml` (`en` by default), read once at startup by `index.tsx`, so build a sentence when it is shown, not in a way that needs the language before startup. **Names of operations stay in English in the Japanese window** (buttons, menu items, the operations in the leader guide and in the `?` key lists, the key hints such as `select` / `cancel`, and the headings of dialogs and popups), so that the user and a coding agent point at an operation with the same word; only sentences (hints, notices, errors, confirmations, descriptions) are Japanese. The headings of the rows in the bottom bar of a window (`KeyFooter`; they say what the operations of the row act on, such as 選んでいるタブ) are descriptions: Japanese when `ui-language` is `ja`, English when it is `en` (keys `<window>.foot.<name>`); the operations in those rows are operation names, English in both languages (keys `<window>.keys.<name>`). A key is an operation name if the word names the operation. Which keys are operation names by their name (for example `leader.` except `leader.foot.`, `place.` except `place.*.lead`, `button.`) is decided by `OPERATION_NAME_PATTERNS` in `ui/gui/src/i18n/operationNames.ts`; add any other one to `OPERATION_NAME_KEYS` in `ui/gui/src/i18n/operationNames.ts`, and write the same English text in `ja.ts` (`i18n.test.ts` fails when they differ).
 - **Keys while the IME is converting** (`ui/gui/src/`): never read `e.isComposing` or `e.keyCode` directly. Skip the keys of Japanese conversion with `isComposingKey(e)` from `ui/gui/src/features/commands/ime.ts` (on macOS, the `Enter` that confirms a conversion can come with `isComposing` false and `keyCode` 229). `ui/gui/src/features/commands/ime.test.ts` fails when a file reads them directly, or looks at `Enter` / `Escape` without calling `isComposingKey`.
 - **`core/internal/emulator/emulator.wasm`**: after changing `emulator/` or `Cargo.lock`, rebuild it on x86_64-linux and commit it (`scripts/build-emulator.sh`, or the `emulator-wasm` artifact of the CI `check` run; see CONTRIBUTING.md). A wasm built on macOS or aarch64-linux does not match. When `checks.emulator-wasm` fails on a Dependabot pull request (an update that reaches the crates the wasm uses), download the `emulator-wasm` artifact of that pull request's `check` run and commit it to the pull request.
-- **No import of shijimi-editor** (`ui/cli/deps_test.go`).
+- **No import between kisui and shj** (`ui/cli/deps_test.go`, `apps/shijimi-editor/cmd/deps_test.go`).
 - **Mascot format**: the skill `agent-plugin/skills/make-mascot/SKILL.md` (the Claude Code / Codex plugin `kisui-mascot`) carries the `mascot.toml` format in its own text, because the repository is not there where it is installed. When you change the format in `docs/mascot.md` (scenes, keys, defaults, image rules), change the skill too.
 
 ## Conventions
@@ -57,7 +62,7 @@ Run every command from the root of the repository. `go.mod`, `package.json` and 
 - One pull request is one change. Describe what changed and why, and link the issue if there is one.
 - Commit messages and pull request text may be in Japanese or English. The existing history is in Japanese.
 - Features and behavior changes need an agreed issue first (see CONTRIBUTING.md). Bug fixes do not.
-- A change to the agreement with `shj` (`docs/protocol.md`) needs a matching change in shijimi-editor; link the two pull requests.
+- A change to the agreement with `shj` (`docs/protocol.md`) changes `apps/shijimi-editor/` in the same pull request (its copy of the types and `apps/shijimi-editor/docs/design/kisui-shj-protocol.md`). The two still have to work with an older version of each other.
 
 ## Releasing
 

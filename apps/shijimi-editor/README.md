@@ -61,7 +61,7 @@ Every other host is taken as GitHub. The differences on GitLab and on Forgejo ar
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own repository, version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/apps/shijimi-editor/manual/terminal/).
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/apps/shijimi-editor/manual/terminal/).
 
 ## Usage
 
@@ -326,13 +326,13 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 
 ## Development
 
-Use the Nix devShell (Go, gopls, gomod2nix, git, and Node.js for the npm packages). With direnv, `.envrc` enters it automatically. Every command runs from the root of the repository.
+The source is in `apps/shijimi-editor/` of the repository [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal). Use the Nix devShell there. With direnv, `.envrc` enters it automatically. `go.mod`, the flake and the scripts are at the root of the repository, shared with kisui-terminal, so every command runs from there.
 
 ```sh
 nix develop            # or: direnv allow
-go test ./...
-go build ./cmd/shj
-nix flake check        # every check CI runs: formatting and go test
+go test ./apps/shijimi-editor/...
+go build ./apps/shijimi-editor/cmd/shj
+nix flake check        # every check CI runs, kisui-terminal's too
 scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 ```
 
@@ -437,7 +437,7 @@ cmux (macOS only; `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) also works, wit
 
 ## Editing the manual and the home page
 
-The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. When you push to `main`, GitHub Actions publishes both to GitHub Pages: the home page at the root and the manual under `/manual/`. To preview the manual locally, run:
+The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. On GitHub Pages the home page is at the root and the manual under `/manual/`. To preview the manual locally, run in `apps/shijimi-editor/`:
 
 ```sh
 pip install -r website/manual/requirements.txt

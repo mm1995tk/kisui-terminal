@@ -14,6 +14,8 @@ name: 依存の既知の欠陥
 
 on:
   pull_request:
+    # shj（Go）だけの変更では、Rust と npm の依存は変わらない
+    paths-ignore: ["apps/shijimi-editor/**"]
   push:
     branches: [main]
   schedule:

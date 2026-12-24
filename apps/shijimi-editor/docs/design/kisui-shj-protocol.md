@@ -2,7 +2,7 @@
 
 kisui-terminal（`kisui`）と、欄の中で動く shj は、版がずれることがある。この文書は、2 つのアプリのあいだの通信の取り決めと、その版の決まりを定める。2 つのアプリ専用の取り決めで、一般的な API ではない。機能は遠慮なく足してよい。
 
-プロトコル専用のリポジトリは作らない。取り決めは持ち主の側に文書として置く。shj → kisui の持ち主は kisui-terminal なので、その版の決まりは [mm1995tk/kisui-terminal の docs/protocol.md](https://github.com/mm1995tk/kisui-terminal/blob/main/docs/protocol.md) が正で、この文書は shijimi-editor の側（kisui → shj と、shj が送る側の型）の置き場。Go の型を共有するための別のパッケージも作らない。型は両方が自分の側に持ち（shj は `core/internal/base/ctl`、kisui は `internal/ctl`）、取り決めだけでつながる。両方を同じ内容に保つ。
+プロトコル専用のリポジトリは作らない。取り決めは持ち主の側に文書として置く。shj → kisui の持ち主は kisui-terminal なので、その版の決まりは [docs/protocol.md](../../../../docs/protocol.md)（リポジトリの根の docs）が正で、この文書は shijimi-editor の側（kisui → shj と、shj が送る側の型）の置き場。Go の型を共有するための別のパッケージも作らない。型は両方が自分の側に持ち（shj は `core/internal/base/ctl`、kisui は根の `core/ctl`）、取り決めだけでつながる。両方を同じ内容に保つ。
 
 ## 2 本の取り決めと持ち主
 
@@ -11,7 +11,7 @@ kisui-terminal（`kisui`）と、欄の中で動く shj は、版がずれるこ
 | shj → kisui | プライマリの欄で名乗る `PrimaryHello` / `PrimaryReply`（`PrimaryHello.root` は shj が開いたフォルダの絶対パス。kisui はサイドバーの File tree の根をシェルの cwd でなくこれにする。`shj <フォルダ>` で開いたとき用。項目の追加なので版は上げない）、開いているファイルと差分モードの変更の一覧（`diff`）を知らせる `PrimaryFile`（`PrimaryReply` の `changes` で、kisui が一覧を出せると shj に知らせる。kisui-terminal#19。PR との差分モードの一覧は `changesPR` と `PrimaryDiff.base: "pr"`。kisui-terminal#46。右側が HEAD のとき（PR の base ← HEAD）は `PrimaryDiff.right: "head"`。shijimi-editor#654。その各ファイルの viewed の状態は `DiffFile.viewed`。kisui-terminal#78。各ファイルに `shj mark` で残した印の数は `DiffFile.marks`。shijimi-editor#699・kisui-terminal#584。shj が信頼しないフォルダを制限モードで開いているときは `PrimaryFile.restricted`。shijimi-editor#693）、エクスプローラーのフォルダの git status `PrimaryFile.git`（`{status: {絶対パス: "XY"}, ignored: [絶対パス]}`。kisui はこれでサイドバーのファイルツリーの印を出し、自分では git を動かさない。kisui-terminal#583）、欄を開く `PaneRequest` / `PaneReply`（`op: "explorer"` で GUI のファイルエクスプローラに、`op: "changes"` でサイドバーの CHANGES にフォーカスを頼む。`op: "copied"` で、shj の中でマウスで選んだ文をコピーしたとき GUI の「コピーしました」を出させる（古い kisui は断るので、shj が自分で画面の下に出す。項目の値の追加なので版は上げない）。kisui-terminal#14・#45・#703）、環境変数 `SHIJIMI_GUI_PRIMARY` / `SHIJIMI_GUI_WORKSPACE`、ソケット `serve-primary.rpc` | kisui-terminal | あり（下） |
 | kisui → shj | shj の操作用のソケット（`GUILinkPath` のリンク先）に送る命令（サイドバーの CHANGES の s・r・R・x・Space・: は新しい命令 `{cmd: "changes-key", line}`。kisui-terminal#45。x は shijimi-editor#654） | shijimi-editor | なし |
 
-型と定数は `core/internal/base/ctl/ctl.go`（kisui の側は kisui-terminal の `internal/ctl/ctl.go`）。詳しい動きは [gui-protocol.md](gui-protocol.md) の「プライマリの shj」。
+型と定数は `core/internal/base/ctl/ctl.go`（kisui の側は根の `core/ctl/ctl.go`）。詳しい動きは [gui-protocol.md](gui-protocol.md) の「プライマリの shj」。
 
 ## shj → kisui の版
 

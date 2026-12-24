@@ -9,7 +9,7 @@
 #    the merge base must have the other language changed too.
 #
 # To skip check 3 for a change that needs no translation (a typo fix, say),
-# put "[skip-i18n-check]" in the pull request title (see website.yml).
+# put "[skip-i18n-check]" in the pull request title (see .github/workflows/shijimi-editor-website.yml).
 set -euo pipefail
 
 cd "$(dirname "$0")/docs"
