@@ -85,6 +85,7 @@ import {
   type RestoreDetachedOs,
 } from "./workspaces/restoreDetached.ts";
 import { createPrimaryShj } from "./workspaces/primaryShj.ts";
+import { layoutPanes } from "#base/panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
 import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";
@@ -95,6 +96,8 @@ import {
 import {
   displayTabOf,
   isForeignLeaf,
+  paneKey,
+  paneOfKey,
   setMixedTree,
   setSharedTree,
   sharedTree,
@@ -435,7 +438,7 @@ export function createFeatures(deps: {
       can: terminals.canZoomWs,
       set: (t, ws, on) => void terminals.zoomWs(t, ws, on),
     },
-    splitTerminal: (at, dir) => terminals.splitPane(dir, at),
+    splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
     closePage: (ref) => tabs.closeContent(ref),
     focusTerminal,
   });
@@ -700,8 +703,23 @@ export function createFeatures(deps: {
   const proxy = createProxy({
     sessions,
     workspaces,
-    pages,
-    db,
+    tabPanes,
+    terminalsOf: (target, ws) => {
+      const g = terminals.groupOf(target, ws);
+      return g && { ids: g.list.map((l) => l.id), active: g.activeId };
+    },
+    // 下に足す（パネルが場所の右側を使うので、左右に分けるより広く使える）
+    addTerminal: async ({ target, ws, term }) => {
+      const leaf = paneKey(target, ws, term);
+      const opts = { proxy: true };
+      if (layoutPanes(untrack(tabPanes.shown)?.tree).includes(leaf)) {
+        const added = await tabPanes.split("down", leaf, opts);
+        return added && paneOfKey(added)?.pane;
+      }
+      // 出していないタブ（CLI が指した）：キーは動かさない
+      const g = terminals.groupOf(target, ws);
+      return g && (await g.add("down", term, opts)) ? g.activeId : undefined;
+    },
     browserTabs,
     setFocusError,
     focusTerminal,

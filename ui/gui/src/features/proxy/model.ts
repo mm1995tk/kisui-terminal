@@ -1,19 +1,19 @@
 // プロキシのパネル（#409）の、通信の一覧の決まり。DOM も Tauri も Solid も使わない（node --test で確かめられる）。
 //
-// タブ（ターミナルのタブか、内蔵ブラウザのタブ）の HTTP・HTTPS の通信を、そのマシンの kisui serve のプロキシに通して記録する。
-// 通す単位（scope）は kisui serve との取り決め（infrastructure/rpc/protocol.ts の proxy.*）：ターミナルのタブは
-// "ws:<ワークスペースの id>"、ブラウザのタブは Window が決める "browser:<タブの id>"。
+// Pane（ターミナルか、内蔵ブラウザのページ）の HTTP・HTTPS の通信を、そのマシンの kisui serve のプロキシに通して記録する。
+// 通す単位（scope）は kisui serve との取り決め（infrastructure/rpc/protocol.ts の proxy.*）：ターミナルは
+// "pane:<ターミナルの id>"、ブラウザのページは Window が決める "browser:<タブの id>"。
 import type {
   ProxyFlow,
   ProxyFlowDetail,
-  WorkspaceId,
+  TermId,
 } from "../../infrastructure/rpc/protocol.ts";
 
 /** 画面が持つ通信の数の上限（kisui serve が覚える数と同じ）。超えたら古いものから捨てる。 */
 export const MAX_FLOWS = 1000;
 
-/** ターミナルのタブ（マシンのワークスペース ws）の scope。kisui serve が決める形と同じ。 */
-export const wsScope = (ws: WorkspaceId): string => `ws:${ws}`;
+/** ターミナル term の scope。kisui serve が決める形と同じ。 */
+export const paneScope = (term: TermId): string => `pane:${term}`;
 
 /** ブラウザのタブ tab の scope。 */
 export const browserScope = (tab: string): string => `browser:${tab}`;

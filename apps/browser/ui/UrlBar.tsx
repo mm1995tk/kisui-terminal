@@ -6,6 +6,7 @@ import { T } from "#gui/i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import { isCancelKey } from "#gui/ui/components/cancelKey.ts";
+import { ProxyMark } from "#gui/ui/components/ProxyMark.tsx";
 import { urlOrSearch } from "../features/tabs.ts";
 import "./browser.css";
 
@@ -29,6 +30,8 @@ export function UrlBar(props: {
   loading: number | undefined;
   /** 読み込みを止める（ブラウザのタブの Dialog の c と同じ。読み込み中は、↻ が「×」になる） */
   onStop: () => void;
+  /** このページの通信を記録しているか（プロキシに通している） */
+  proxied?: boolean;
   /** 入力欄にキーを向ける関数を受け取る（ブラウザのタブの Dialog の u） */
   focusRef: (focus: () => void) => void;
 }): JSX.Element {
@@ -122,6 +125,9 @@ export function UrlBar(props: {
           }
         }}
       />
+      <Show when={props.proxied}>
+        <ProxyMark />
+      </Show>
       <Show when={props.loading !== undefined}>
         {/* URL バーの下の端の線（ページには重ねず、バーの中に収める） */}
         <div

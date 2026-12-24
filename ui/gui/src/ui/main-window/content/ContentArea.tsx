@@ -146,6 +146,7 @@ export function ContentArea(props: {
       () => (props.browser ? shownIds("browser") : []),
       (id): PaneContent => ({
         id: browserKey(id),
+        layers: ["http"],
         render: (view) => (
           <Show when={tabOf(id)}>
             {(tab) => (
@@ -155,6 +156,7 @@ export function ContentArea(props: {
                 pages={pages}
                 views={pageViews!}
                 bookmarks={props.bookmarks}
+                proxied={props.proxy.isProxiedPage(id)}
                 focusUi={props.focusUi}
               />
             )}
@@ -189,6 +191,7 @@ export function ContentArea(props: {
       const contents = terminalPanes({
         keyOf: (id) => paneKey(target, ws, id),
         titleOf: (id) => group()?.titles[id],
+        proxied: (id) => props.proxy.isProxiedPane(target, id),
         onUrl: pages.openUrl,
         renderExtra: ({ pane, view, onClose, onLeave }) =>
           pane.kind === "text" ? (
@@ -311,6 +314,9 @@ export function ContentArea(props: {
       ? terminalTab()
       : undefined;
   });
+  /** 今の Tab の Pane id の、傍受できる通信の層 */
+  const layersOf = (id: string) =>
+    (otherTab() ?? terminalTab()).panes.find((p) => p.id === id)?.layers ?? [];
   return (
     <div
       class="main"
@@ -341,6 +347,8 @@ export function ContentArea(props: {
           <ProxyPanel
             panel={panel()}
             machine={props.labelOf(panel().scope.target)}
+            layers={layersOf(panel().subject.pane)}
+            onLayer={(l) => void props.proxy.toggleLayer(l)}
             onSelect={props.proxy.select}
             onStep={props.proxy.step}
             onSide={props.proxy.toggleSide}
@@ -352,7 +360,7 @@ export function ContentArea(props: {
             onDraft={props.proxy.editDraft}
             onSend={() => void props.proxy.sendEdit()}
             onCancelEdit={props.proxy.cancelEdit}
-            onHold={() => void props.proxy.toggleHold()}
+            onHold={() => void props.proxy.toggleHold(panel().subject)}
             onRelease={(action) => void props.proxy.releaseHeld(action)}
             focusRef={(f) => props.focusUi.setProxyFocus(f)}
           />

@@ -291,13 +291,15 @@ export class TermGroup {
    * 欄 target（省くと今使っている欄）を dir（右・下・左・上）に分けて、新しいターミナルを足して active にする（Cmd+D・Cmd+Shift+D
    * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの Dialog の s）。フォルダは kisui serve が決める（分けるペイン target のシェルの cwd。分からなければ start_dir）。
    * 小さすぎて分けられなければ、断られた理由を onError に出して false。足したら true。
+   * proxy なら、そのターミナルの通信をプロキシに通す（term.create の proxy。受けない kisui serve かは、呼ぶ側が先に確かめる）。
    */
   async add(
     dir: SplitDir = "right",
     target: string | undefined = this.activeId,
+    { proxy = false }: { proxy?: boolean } = {},
   ): Promise<boolean> {
     try {
-      await this.create(dir, target);
+      await this.create(dir, target, undefined, proxy);
       return true;
     } catch (e) {
       this.onError(`term.create: ${e instanceof Error ? e.message : e}`);
@@ -324,6 +326,7 @@ export class TermGroup {
     dir: SplitDir,
     target: string | undefined,
     startDir?: string,
+    proxy = false,
   ): Promise<void> {
     const r = await this.port.request("term.create", {
       workspaceId: this.wsId,
@@ -331,6 +334,7 @@ export class TermGroup {
       rows: DEFAULT_SIZE.rows,
       ...(target ? { split: { target, dir } } : {}),
       ...(startDir === undefined ? {} : { dir: startDir }),
+      ...(proxy ? { proxy } : {}),
     });
     // workspace.changed が先に届いていれば、もう並んでいる
     let l = this.links.find((x) => x.id === r.termId);

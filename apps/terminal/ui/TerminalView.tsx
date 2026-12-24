@@ -16,6 +16,7 @@ import {
 } from "#gui/ui/styles/monoFont.ts";
 import type { TermLink, TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
+import { ProxyMark } from "#gui/ui/components/ProxyMark.tsx";
 import { registerPasteTarget } from "./pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
@@ -57,6 +58,8 @@ export function TerminalView(props: {
   hidden?: boolean;
   /** 欄の名前（kisui pane title）。あれば欄の上に細い帯で出す */
   name?: string;
+  /** 欄の通信を記録しているか（プロキシに通している）。欄の上の細い帯に印を出す */
+  proxied?: boolean;
   /** 欄の位置（分割の木から決めた、親の中の left・top・width・height） */
   place?: Record<string, string>;
   /** 欄がフォーカスを受けた（押した・キーを向けた） */
@@ -360,9 +363,14 @@ export function TerminalView(props: {
       style={props.place}
       onFocusIn={() => props.onFocus?.()}
     >
-      <Show when={props.name}>
-        <div class="terminal-name" title={props.name}>
-          {props.name}
+      <Show when={props.name || props.proxied}>
+        <div class="terminal-head">
+          <span class="terminal-name" title={props.name}>
+            {props.name}
+          </span>
+          <Show when={props.proxied}>
+            <ProxyMark />
+          </Show>
         </div>
       </Show>
       <div class="terminal-host" ref={host} />

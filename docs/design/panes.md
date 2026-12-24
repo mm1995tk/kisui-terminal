@@ -44,6 +44,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 const pane: PaneContent = {
   id: "t1", // Tab の中で重ならない id。分割の木の葉と同じ
   drawsLater: true, // 最初の画面が出るまで時間がかかるなら真（view.onDrawn を呼ぶ）
+  layers: ["http"], // 傍受できる通信の層（無ければ書かない。browser-and-proxy.md の「傍受する通信の層」）
   render: (view) => (
     <div
       class="pane"

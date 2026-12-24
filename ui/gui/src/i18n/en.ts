@@ -355,7 +355,7 @@ export const en = {
     "This tab is shown in a Detached Window. Selecting it brings that window to the front (leader d moves it back)",
   "sidebar.proxied": "Proxy",
   "sidebar.proxied.tip":
-    "The HTTP and HTTPS of this tab go through the recording proxy (leader x s stops it)",
+    "A pane of this tab goes through the recording proxy (leader x s stops it)",
   "sidebar.closeTabLabel": "Close the tab {title}",
   "sidebar.closeTabLabelIncognito": "Close the private tab {title}",
   "sidebar.closeTab": "Close tab",
@@ -1675,33 +1675,46 @@ export const en = {
   // プロキシのパネル（#409）
   "leader.proxy.group": "Proxy",
   "leader.proxy.panel":
-    "Open the proxy panel (starts sending this tab through the proxy)",
-  "leader.proxy.close": "Close the proxy panel (the tab stays on the proxy)",
-  "leader.proxy.stop": "Stop sending this tab through the proxy",
+    "Open the proxy panel of this pane (a terminal gets a new pane that goes through the proxy)",
+  "leader.proxy.close": "Close the proxy panel (the pane stays on the proxy)",
+  "leader.proxy.stop": "Stop sending this pane through the proxy",
   "leader.proxy.hold":
-    "Hold the requests of this tab before they are sent, or stop holding them",
+    "Hold the requests of this pane before they are sent, or stop holding them",
   "place.proxy.title": "Proxy panel",
   "place.proxy.lead":
-    "The HTTP and HTTPS exchanges of this tab, and the request and the response of the selected one.",
+    "The HTTP and HTTPS exchanges of this pane, and the request and the response of the selected one.",
   "place.proxy.side": "Switch between the request and the response",
-  "place.proxy.back": "Back to the tab (the panel stays open)",
-  "place.proxy.close": "Close the panel (the tab stays on the proxy)",
+  "place.proxy.back": "Back to the pane (the panel stays open)",
+  "place.proxy.close": "Close the panel (the pane stays on the proxy)",
   "cannot.proxy.title": "Cannot use the proxy here",
-  "cannot.proxy.noTab": "Show a terminal tab or a browser tab first.",
+  "cannot.proxy.noTab": "Select a terminal pane or a browser pane first.",
   "cannot.proxy.disconnected":
     "The proxy runs in kisui serve of {machine}, and it is not connected.",
   "cannot.proxy.old":
-    "kisui serve of {machine} is an older version without the proxy. Update it first.",
-  "cannot.proxy.notOn": "This tab is not sent through the proxy.",
+    "kisui serve of {machine} is an older version that cannot send one pane through the proxy. Update it first.",
+  "cannot.proxy.notOn": "This pane is not sent through the proxy.",
   "err.proxy.start": "Could not start the proxy",
   "err.proxy.stop": "Could not stop the proxy",
+  "err.proxy.layers": "Could not change what the proxy records",
+  "err.proxy.addPane":
+    "Could not add a terminal pane that goes through the proxy (the pane may be too small to split).",
   "proxy.title": "Proxy",
-  "proxy.where.term": "{machine} · 127.0.0.1:{port} · new panes of this tab",
-  "proxy.where.browser": "127.0.0.1:{port} · this tab, with its own logins",
+  "proxy.mark.hint":
+    "The HTTP and HTTPS of this pane go through the recording proxy (leader x s stops it)",
+  "proxy.layer.http": "HTTP",
+  "proxy.layer.http.hint":
+    "Record the HTTP and HTTPS of this pane. When off, they only pass through the proxy and nothing is recorded (t)",
+  "proxy.layer.sql": "SQL",
+  "proxy.layer.tcp": "TCP",
+  "proxy.layer.later": "Not available yet",
+  "proxy.where.term": "{machine} · 127.0.0.1:{port} · this pane",
+  "proxy.where.browser": "127.0.0.1:{port} · this pane, with its own logins",
   "proxy.empty.term":
-    "Nothing has passed yet. Panes opened in this tab from now on get HTTPS_PROXY and the certificate authority of the proxy: split a pane and run a command such as curl there. Panes that were already open, and programs that do not read the variables, do not pass.",
+    "Nothing has passed yet. Run a command such as curl in this pane. Programs that do not read HTTPS_PROXY do not pass.",
   "proxy.empty.browser":
     "Nothing has passed yet. The page was reloaded through the proxy with data of its own, so the logins of the other tabs are not visible here. Open a page or reload it.",
+  "proxy.empty.off":
+    "HTTP is off, so nothing is recorded. The traffic of this pane still goes through the proxy unread. Turn HTTP on to record it.",
   "proxy.col.method": "Method",
   "proxy.col.status": "Status",
   "proxy.col.url": "Host and path",
@@ -1719,7 +1732,7 @@ export const en = {
     "The body is compressed with {encoding}, which cannot be shown ({size}).",
   "proxy.body.truncated": "The body is {size}; only its beginning is kept.",
   "proxy.hint.side": "request / response",
-  "proxy.hint.back": "back to the tab",
+  "proxy.hint.back": "back to the pane",
   "proxy.hint.edit": "edit and resend",
   "proxy.hint.send": "send",
   "proxy.hint.cancelEdit": "stop editing",
@@ -1730,6 +1743,8 @@ export const en = {
   "place.proxy.forward": "Forward the selected held request as it is",
   "place.proxy.drop":
     "Drop the selected held request (it is not sent; the page or the program gets 502)",
+  "place.proxy.http":
+    "Stop recording the HTTP and HTTPS of this pane, or record them again",
   "place.proxyEdit.title": "Editing a request",
   "place.proxyEdit.lead":
     "Change the method, the URL, the headers and the body, and send it again through the proxy. The response shows up in the list of the panel; the page and the shell do not get it. For a held request, what you send here goes on in its place, and the page or the shell gets the response.",
@@ -1758,6 +1773,8 @@ export const en = {
   "proxy.hint.forward": "forward",
   "proxy.hint.editHeld": "edit and forward",
   "proxy.hint.drop": "drop",
+  "proxy.hint.http": "record HTTP",
+  "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
   "proxy.edit.forward": "Forward ({key})",
   "proxy.edit.body.unread":

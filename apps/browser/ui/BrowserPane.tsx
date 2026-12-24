@@ -25,6 +25,8 @@ export function BrowserPane(props: {
   pages: Pages;
   views: PageViews;
   bookmarks: Bookmarks;
+  /** このページの通信を記録しているか（プロキシに通している） */
+  proxied: boolean;
   /** キーの行き先（Main Window の画面の focus.ts） */
   focusUi: {
     focusTerminal: () => void;
@@ -124,6 +126,7 @@ export function BrowserPane(props: {
               pages.stopPage(id);
               focusUi.focusTerminal();
             }}
+            proxied={props.proxied}
             focusRef={(f) => focusUi.setUrlBarFocus(id, f)}
           />
         }

@@ -1,10 +1,15 @@
-// プロキシのパネル（#409）の持ち物。今出しているタブ（ターミナルのタブか、内蔵ブラウザのタブ）の HTTP・HTTPS の通信を、
+// プロキシのパネル（#409）の持ち物。キーを向けている Pane（ターミナルか、内蔵ブラウザのページ）の HTTP・HTTPS の通信を、
 // kisui serve のプロキシ（proxy.*）に通し、一覧と、選んだ通信の中身を持つ。
-// - パネルを開くと、そのタブを通し始める。ターミナルのタブは、そのマシンの kisui serve が、そのあとに開いたペインに
-//   プロキシと認証局の環境変数を渡す。ブラウザのタブは、手元のマシンの kisui serve のプロキシに通す：タブに待ち受け口
-//   （BrowserTab.proxy）を書くと、画面（pageViews）がその webview をプロキシ付きで作り直す（ページを読み直す）。
+// - 通すのは Pane 1 つずつ。1 つの Tab に Pane が並んでいても、通すと決めた Pane の通信だけが記録に出る。
+// - パネルを開くと、その Pane を通し始める。
+//   - ブラウザのページは、手元のマシンの kisui serve のプロキシに通す：タブに待ち受け口（BrowserTab.proxy）を書くと、画面
+//     （pageViews）がその webview をプロキシ付きで作り直す（ページを読み直す）。
+//   - ターミナルは、動いているシェルをあとから通せない（プロキシを環境変数で渡すため）。通すものとして作ったターミナルでなければ、
+//     隣に、通すターミナルを足して、そのパネルを開く。
+// - パネルは、1 つの Tab に 1 つだけ出す。同じ Tab の別の Pane で開くと、そちらに替わる。
 // - パネルを閉じても、通したまま記録を続ける。通すのをやめるのは別の操作（stopCurrent）。
-// - 通しているかは kisui serve が持つ。つなぎ直したら一覧（proxy.list）で合わせる（ターミナルのタブは通したまま戻る。
+// - 傍受する通信の層（base/panes/layer.ts）ごとに、入れる・やめるを切り替えられる（toggleLayer）。今あるのは http だけ。
+// - 通しているかは kisui serve が持つ。つなぎ直したら一覧（proxy.list）で合わせる（ターミナルは通したまま戻る。
 //   kisui serve が作り直されていたら、ブラウザのタブはプロキシ無しで作り直す）。
 // 画面にも Tauri にも触らない。キーを向けるのは、画面の側に頼む（focusPanel）。
 import { T } from "../../i18n/index.ts";
@@ -17,55 +22,72 @@ import {
   untrack,
 } from "solid-js";
 
+import type { Layer } from "#base/panes/layer.ts";
+import { updateTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import {
   hasCapability,
   type ProxyFlow,
   type ProxyFlowDetail,
+  type ProxyScope,
   type Requests,
+  type TermId,
   type WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "#apps/browser/features/pages.ts";
-import { updateTab } from "#apps/browser/features/tabs.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { Problem, ReportProblem } from "../problem.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
-import { browserKey, termKey, type TabRef } from "../workspaces/model.ts";
+import {
+  displayTabOf,
+  leafRef,
+  paneKey,
+  paneOfKey,
+} from "../workspaces/mixed.ts";
+import {
+  browserKey,
+  refKey,
+  termKey,
+  type TabRef,
+} from "../workspaces/model.ts";
+import type { TabPanes } from "../workspaces/tabPanes.ts";
 import {
   applyFlow,
   browserScope,
   draftFrom,
   flowProgress,
   oldestHeld,
+  paneScope,
   parseHeaders,
   scopeKey,
   stepSelection,
-  wsScope,
   type ProxyDraft,
 } from "./model.ts";
 
-/** 通す相手のタブ。 */
-export interface ProxySubject {
-  kind: "term" | "browser";
-  /** プロキシを動かすマシン（ターミナルのタブはそのマシン、ブラウザのタブは手元のマシン） */
+/** 通す相手の Pane。 */
+export type ProxySubject = {
+  /** プロキシを動かすマシン（ターミナルはそのマシン、ブラウザのページは手元のマシン） */
   target: string;
   scope: string;
-  /** タブを指すキー（features/workspaces/model.ts の termKey・browserKey）。パネルを開いているかは、タブごとに覚える */
+  /** Pane のキー（features/workspaces/mixed.ts の葉） */
+  pane: string;
+  /** Pane の属するタブを指すキー（features/workspaces/model.ts の refKey） */
   tab: string;
-  /** ターミナルのタブの、マシンのワークスペース */
-  ws?: WorkspaceId;
-  /** ブラウザのタブの id */
-  browserTab?: string;
-}
+} & (
+  | { kind: "term"; ws: WorkspaceId; term: TermId }
+  | { kind: "browser"; browserTab: string }
+);
 
 /** 通している単位 1 つの、画面が持つ分。 */
 export interface ProxyScopeState {
   target: string;
   scope: string;
+  /** ターミナルの単位なら、そのターミナル */
+  term?: TermId;
   /** 待ち受け口（そのマシンの 127.0.0.1 のポート） */
   port: number;
+  /** 傍受している層。空なら、待ち受け口は中継だけをしている */
+  layers: readonly Layer[];
   /** 記録した通信（id の順） */
   flows: readonly ProxyFlow[];
   /** 要求を行き先に送る前に止めるのを入れているか（#411） */
@@ -114,14 +136,29 @@ export interface ProxyPanelState {
 /** createProxy が返す持ち物。 */
 export type Proxy = ReturnType<typeof createProxy>;
 
+/** kisui serve の答え sc の、傍受している層（"proxy.pane" の無い kisui serve は recording だけを返す）。 */
+const layersOf = (sc: Pick<ProxyScope, "layers" | "recording">) =>
+  sc.layers ?? (sc.recording ? (["http"] as const) : []);
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** プロキシのパネルの持ち物を作る。 */
 export function createProxy(deps: {
   sessions: Pick<Sessions, "sessions" | "states" | "workspaces" | "labelOf">;
-  workspaces: Pick<Workspaces, "focus" | "currentEmpty" | "cannot">;
-  pages: Pick<Pages, "shownBrowserTab">;
-  db: Pick<DbTabs, "shownDbTab">;
+  workspaces: Pick<Workspaces, "gws" | "cannot">;
+  /** 今出している Tab（キーを向けている Pane） */
+  tabPanes: Pick<TabPanes, "shown">;
+  /** ターミナルのタブ（マシン target の ws）の、ターミナルの id と、フォーカスしている Pane の id。つながっていなければ undefined */
+  terminalsOf: (
+    target: string,
+    ws: WorkspaceId,
+  ) => { ids: readonly TermId[]; active: string | undefined } | undefined;
+  /** ターミナル at を分けて、プロキシに通すターミナルを足す。今出している Tab なら、キーをそこに向ける。足せなければ undefined */
+  addTerminal: (at: {
+    target: string;
+    ws: WorkspaceId;
+    term: TermId;
+  }) => Promise<TermId | undefined>;
   browserTabs: Pick<BrowserTabs, "tabs" | "setTabs">;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
@@ -137,8 +174,8 @@ export function createProxy(deps: {
   const { tabs, setTabs } = deps.browserTabs;
   // 通している単位（scopeKey → 画面が持つ分）
   const [scopes, setScopes] = createSignal<Record<string, ProxyScopeState>>({});
-  // パネルを開いているタブ（タブのキー → true）
-  const [open, setOpen] = createSignal<Record<string, true>>({});
+  // パネルを開いている Pane（1 つの Tab に 1 つまで。openOnly）
+  const [open, setOpen] = createSignal<readonly ProxySubject[]>([]);
   // 単位ごとの、選んでいる通信と、その中身
   const [selected, setSelected] = createSignal<Record<string, number>>({});
   const [details, setDetails] = createSignal<Record<string, ProxyDetailState>>(
@@ -175,49 +212,111 @@ export function createProxy(deps: {
     target: LOCAL,
     // ページが開いた新しい Window のタブは、開いた元のタブと同じ単位
     scope: b.proxy?.scope ?? browserScope(b.id),
+    pane: browserKey(b.id),
     tab: browserKey(b.id),
     browserTab: b.id,
   });
-  /** ターミナルのタブ（マシン target のワークスペース ws）を通す相手。 */
-  const termSubject = (target: string, ws: WorkspaceId): ProxySubject => ({
+  /** ターミナル term（マシン target のワークスペース ws）を通す相手。 */
+  const termSubject = (
+    target: string,
+    ws: WorkspaceId,
+    term: TermId,
+  ): ProxySubject => ({
     kind: "term",
     target,
-    scope: wsScope(ws),
+    scope: paneScope(term),
+    pane: paneKey(target, ws, term),
     tab: termKey(target, ws),
     ws,
+    term,
   });
 
-  /** 今出しているタブ。通せるタブ（ターミナルのタブ・ブラウザのタブ）を出していなければ undefined。 */
-  const subject = createMemo<ProxySubject | undefined>(() => {
-    const b = deps.pages.shownBrowserTab();
-    if (b) return browserSubject(b);
-    if (deps.db.shownDbTab() || deps.workspaces.currentEmpty())
-      return undefined;
-    const f = deps.workspaces.focus();
-    if (!f) return undefined;
-    return termSubject(f.target, f.id);
-  });
-
-  /**
-   * Sidebar のタブ ref を通す相手（CLI がタブを指したとき）。通せないタブ（Database tab）と、もう無いブラウザのタブは undefined。
-   */
-  function subjectOf(ref: TabRef): ProxySubject | undefined {
-    if (ref.kind === "term") return termSubject(ref.target, ref.ws);
-    if (ref.kind !== "browser") return undefined;
-    const b = untrack(tabs).tabs.find((t) => t.id === ref.id);
-    return b && browserSubject(b);
+  /** Tab の中身 ref の、Pane leaf を通す相手。通せない Pane（DB・動画・画像・PDF）と、もう無いブラウザのタブは undefined。 */
+  function subjectAt(
+    ref: TabRef | undefined,
+    leaf: string | undefined,
+  ): ProxySubject | undefined {
+    if (ref?.kind === "browser") {
+      const b = tabs().tabs.find((t) => t.id === ref.id);
+      return b && browserSubject(b);
+    }
+    if (ref?.kind !== "term" || leaf === undefined) return undefined;
+    const pane = paneOfKey(leaf)?.pane;
+    return pane !== undefined &&
+      deps.terminalsOf(ref.target, ref.ws)?.ids.includes(pane)
+      ? termSubject(ref.target, ref.ws, pane)
+      : undefined;
   }
 
-  /** s が今出しているタブか（キーを動かすのは、出しているタブのときだけ）。 */
-  const isShown = (s: ProxySubject) => untrack(subject)?.tab === s.tab;
+  /** キーを向けている Pane。通せる Pane（ターミナル・ブラウザのページ）でなければ undefined。 */
+  const subject = createMemo<ProxySubject | undefined>(() => {
+    const t = deps.tabPanes.shown();
+    const leaf = t?.active;
+    if (!t || leaf === undefined) return undefined;
+    return subjectAt(
+      t.refs.find((r) => refKey(r) === leafRef(leaf)),
+      leaf,
+    );
+  });
 
-  /** 今出しているタブのパネル。開いていなければ undefined。 */
+  const stateIn = (s: ProxySubject) => scopes()[scopeKey(s.target, s.scope)];
+  /** Pane s を通しているか（どれかの層を傍受しているか）。 */
+  const isOn = (s: ProxySubject) => (stateIn(s)?.layers.length ?? 0) > 0;
+
+  /**
+   * Sidebar のタブ ref を通す相手（CLI がタブを指したとき）。ターミナルのタブに、パネルを開いているペイン・通しているペインがあればそれ
+   * （続けて呼んでも、通すペインが増えないように。2 つ以上なら、最後に使ったペインを先に選ぶ）。無ければ、最後に使ったペイン。
+   * 通せないタブ（Database tab）と、つながっていないターミナルのタブ・もう無いブラウザのタブは undefined。
+   */
+  function subjectOf(ref: TabRef): ProxySubject | undefined {
+    return untrack(() => {
+      if (ref.kind !== "term") return subjectAt(ref, undefined);
+      const t = deps.terminalsOf(ref.target, ref.ws);
+      const all = (t?.ids ?? []).map((id) =>
+        termSubject(ref.target, ref.ws, id),
+      );
+      const active = all.find((s) => s.kind === "term" && s.term === t?.active);
+      if (active && isOn(active)) return active;
+      const opened = open();
+      return (
+        all.find((s) => opened.some((x) => x.pane === s.pane)) ??
+        all.find(isOn) ??
+        active ??
+        all[0]
+      );
+    });
+  }
+
+  /** Tab の中身 refs に、Pane s が入っているか。 */
+  const within = (refs: readonly TabRef[], s: ProxySubject) =>
+    refs.some((r) => refKey(r) === s.tab);
+  /** s が今出している Tab の Pane か（キーを動かすのは、出しているときだけ）。 */
+  const isShown = (s: ProxySubject) =>
+    within(untrack(deps.tabPanes.shown)?.refs ?? [], s);
+
+  /** Pane s のパネルを開く。同じ Tab のほかの Pane のパネルは閉じる（1 つの Tab に 1 つだけ出す）。 */
+  function openOnly(s: ProxySubject) {
+    const refs =
+      untrack(deps.workspaces.gws)
+        .list.map((g) => displayTabOf(g, s.tab)?.refs)
+        .find((r) => r !== undefined) ?? [];
+    setOpen((all) => [
+      ...all.filter((x) => x.pane !== s.pane && !within(refs, x)),
+      s,
+    ]);
+  }
+  const closeOpen = (pane: string) =>
+    setOpen((all) => all.filter((x) => x.pane !== pane));
+
+  /** 今出している Tab のパネル。開いていなければ undefined。 */
   const panel = createMemo<ProxyPanelState | undefined>(() => {
-    const s = subject();
-    if (!s || !open()[s.tab]) return undefined;
+    const refs = deps.tabPanes.shown()?.refs ?? [];
+    const s = open()
+      .filter((x) => within(refs, x) && stateIn(x))
+      .at(-1);
+    const scope = s && stateIn(s);
+    if (!s || !scope) return undefined;
     const key = scopeKey(s.target, s.scope);
-    const scope = scopes()[key];
-    if (!scope) return undefined;
     return {
       subject: s,
       scope,
@@ -228,10 +327,17 @@ export function createProxy(deps: {
     };
   });
 
-  /** 今出しているタブを通しているか。 */
+  /** やめる・止めるの相手：キーを向けている Pane を通していればそれ、通していなければ、出しているパネルの Pane。 */
+  const current = () =>
+    untrack(() => {
+      const s = subject();
+      return s && isOn(s) ? s : (panel()?.subject ?? s);
+    });
+
+  /** キーを向けている Pane を通しているか。 */
   const proxied = createMemo(() => {
     const s = subject();
-    return !!s && !!scopes()[scopeKey(s.target, s.scope)];
+    return !!s && isOn(s);
   });
 
   function without<V>(r: Record<string, V>, key: string): Record<string, V> {
@@ -249,6 +355,9 @@ export function createProxy(deps: {
       setSelected((s) => without(s, key));
       setDetails((s) => without(s, key));
       setEdits((s) => without(s, key));
+      setOpen((all) =>
+        all.filter((s) => s.target !== target || s.scope !== scope),
+      );
       if (target === LOCAL)
         for (const t of untrack(tabs).tabs)
           if (t.proxy?.scope === scope)
@@ -284,7 +393,7 @@ export function createProxy(deps: {
     return session;
   }
 
-  /** タブ s を通し始める。始められたら true。 */
+  /** Pane s を通し始める。始められたら true。ターミナルは、通すものとして作ったものだけ。 */
   async function start(s: ProxySubject, fail: ProxyFail): Promise<boolean> {
     const key = scopeKey(s.target, s.scope);
     if (starting.has(key)) return false;
@@ -295,7 +404,7 @@ export function createProxy(deps: {
     try {
       const r = await session.request(
         "proxy.start",
-        s.kind === "term" ? { workspaceId: s.ws } : { scope: s.scope },
+        s.kind === "term" ? { termId: s.term } : { scope: s.scope },
       );
       batch(() => {
         setScopes((all) => ({
@@ -303,14 +412,16 @@ export function createProxy(deps: {
           [key]: {
             target: s.target,
             scope: r.scope,
+            ...(s.kind === "term" ? { term: s.term } : {}),
             port: r.port,
+            layers: r.layers ?? ["http"],
             flows: mergeLate(key, r.flows),
             holding: r.holding ?? false,
           },
         }));
-        if (s.browserTab !== undefined)
+        if (s.kind === "browser")
           setTabs((t) =>
-            updateTab(t, s.browserTab!, {
+            updateTab(t, s.browserTab, {
               proxy: { scope: r.scope, port: r.port, ca: r.caCert },
             }),
           );
@@ -325,8 +436,28 @@ export function createProxy(deps: {
     }
   }
 
+  /** 通すターミナルを隣に足している途中の Pane のキー */
+  const adding = new Set<string>();
+
+  /** ターミナル s の隣に、通すターミナルを足す。足せたら、足したターミナル。 */
+  async function addBeside(
+    s: ProxySubject & { kind: "term" },
+    fail: ProxyFail,
+  ): Promise<ProxySubject | undefined> {
+    if (!sessionFor(s.target, false, "proxy.pane", fail)) return undefined;
+    // 続けて押しても、足すのは 1 つ
+    if (adding.has(s.pane)) return undefined;
+    adding.add(s.pane);
+    const term = await deps.addTerminal(s).finally(() => adding.delete(s.pane));
+    if (term !== undefined) return termSubject(s.target, s.ws, term);
+    // キー操作では、足せなかった理由（小さすぎる、など）がもう右下に出ている
+    if (fail !== notice)
+      fail({ title: T("err.proxy.start"), error: T("err.proxy.addPane") });
+    return undefined;
+  }
+
   /**
-   * 今出しているタブのパネルを開く（リーダーの `x p`）。まだ通していなければ、通し始める。もう開いていれば、キーを向けるだけ。
+   * キーを向けている Pane のパネルを開く（リーダーの `x p`）。まだ通していなければ、通し始める。もう開いていれば、キーを向けるだけ。
    */
   async function openPanel() {
     const s = untrack(subject);
@@ -338,48 +469,51 @@ export function createProxy(deps: {
   }
 
   /**
-   * タブ s のパネルを開く（openPanel と、CLI の `kisui proxy panel`）。まだ通していなければ、通し始める。開けたら true。
-   * キーをパネルに向けるのは、s が今出しているタブのときだけ。
+   * Pane s のパネルを開く（openPanel と、CLI の `kisui proxy panel`）。まだ通していなければ、通し始める。開けたら、パネルを開いた Pane。
+   * s が、通すものとして作ったターミナルでなければ、隣に足したターミナルのパネルを開き、キーはそのターミナルに置く（すぐに打てるように）。
+   * それ以外でキーをパネルに向けるのは、s が今出している Tab にあるときだけ。
    */
-  async function openPanelOf(s: ProxySubject, fail: ProxyFail) {
-    if (
-      !untrack(scopes)[scopeKey(s.target, s.scope)] &&
-      !(await start(s, fail))
-    )
-      return false;
-    setOpen((o) => ({ ...o, [s.tab]: true }));
-    // 始めている間にほかのタブへ移っていたら、キーは動かさない（戻ったときにパネルは出ている）
-    if (!isShown(s)) return true;
+  async function openPanelOf(
+    s: ProxySubject,
+    fail: ProxyFail,
+  ): Promise<ProxySubject | undefined> {
+    const fresh = s.kind === "term" && !untrack(() => stateIn(s));
+    const at = fresh ? await addBeside(s, fail) : s;
+    if (!at) return undefined;
+    if (!untrack(() => isOn(at)) && !(await start(at, fail))) return undefined;
+    openOnly(at);
+    // 始めている間にほかの Tab へ移っていたら、キーは動かさない（戻ったときにパネルは出ている）
+    if (fresh || !isShown(at)) return at;
     deps.forgetPageReturn();
     deps.focusPanel();
-    return true;
+    return at;
   }
 
   /**
-   * 今出しているタブのパネルを閉じる（リーダーの `x c`・パネルの `q`）。通したまま、記録は続ける。
+   * 今出しているパネルを閉じる（リーダーの `x c`・パネルの `q`）。通したまま、記録は続ける。
    * 要求を止めるのを入れていたら、やめる（止めた要求を流す・捨てる場所が見えなくなるので。止めていた要求はそのまま流れる）。
    */
   function closePanel() {
-    const s = untrack(subject);
-    if (s) closePanelOf(s);
+    const p = untrack(panel);
+    if (p) closePanelOf(p.subject);
   }
 
   /**
-   * タブ s のパネルを閉じる（closePanel と、CLI の `kisui proxy close`）。開いていなければ何もせず false。
-   * キーをターミナルに戻すのは、s が今出しているタブのときだけ。
+   * Pane s のパネルを閉じる（closePanel と、CLI の `kisui proxy close`）。開いていなければ何もせず false。
+   * キーを Pane に戻すのは、s が今出している Tab にあるときだけ。
    */
   function closePanelOf(s: ProxySubject) {
-    if (!untrack(open)[s.tab]) return false;
-    setOpen((o) => without(o, s.tab));
+    if (!untrack(open).some((x) => x.pane === s.pane)) return false;
+    closeOpen(s.pane);
     const key = scopeKey(s.target, s.scope);
     if (untrack(scopes)[key]?.holding) void setHold(key, false, true);
     if (isShown(s)) deps.focusTerminal();
     return true;
   }
 
-  /** 今出しているタブを通すのをやめる（リーダーの `x s`）。パネルも閉じる。 */
+  /** キーを向けている Pane（通していなければ、出しているパネルの Pane）を通すのをやめる（リーダーの `x s`）。パネルも閉じる。 */
   async function stopCurrent() {
-    const s = untrack(subject);
+    const s = current();
     if (!s) {
       cannotTo(notice, T("cannot.proxy.notOn"));
       return;
@@ -388,11 +522,12 @@ export function createProxy(deps: {
   }
 
   /**
-   * タブ s を通すのをやめる（stopCurrent と、CLI の `kisui proxy stop`）。パネルも閉じる。やめられたら true。
-   * キーをターミナルに戻すのは、s が今出しているタブのときだけ。
+   * Pane s を通すのをやめる（stopCurrent と、CLI の `kisui proxy stop`）。パネルも閉じる。やめられたら true。
+   * キーを Pane に戻すのは、s が今出している Tab にあるときだけ。
    */
   async function stopOf(s: ProxySubject, fail: ProxyFail) {
-    if (!untrack(scopes)[scopeKey(s.target, s.scope)]) {
+    const opened = untrack(open).some((x) => x.pane === s.pane);
+    if (!untrack(() => stateIn(s) && (isOn(s) || opened))) {
       cannotTo(fail, T("cannot.proxy.notOn"));
       return false;
     }
@@ -405,11 +540,54 @@ export function createProxy(deps: {
       return false;
     }
     batch(() => {
+      const was = untrack(() => stateIn(s));
       dropScope(s.target, s.scope);
-      setOpen((o) => without(o, s.tab));
+      // ターミナルの待ち受け口は残る（また通せるように、覚えておく）
+      if (s.kind === "term" && was)
+        setScopes((all) => ({
+          ...all,
+          [scopeKey(s.target, s.scope)]: {
+            ...was,
+            layers: [],
+            flows: [],
+            holding: false,
+          },
+        }));
     });
     if (isShown(s)) deps.focusTerminal();
     return true;
+  }
+
+  /**
+   * 出しているパネルの Pane の、層 layer の傍受を切り替える（パネルの頭のボタンと `t`）。やめている間も、待ち受け口はそのままで、中身を見ず・
+   * 記録もせずに中継する（ページを読み直さず、ログインも残る）。
+   */
+  async function toggleLayer(layer: Layer) {
+    const p = untrack(panel);
+    if (!p) return;
+    const key = scopeKey(p.scope.target, p.scope.scope);
+    const session = sessionFor(p.scope.target, false, "proxy.pane");
+    if (!session) return;
+    const now = p.scope.layers;
+    const layers = now.includes(layer)
+      ? now.filter((l) => l !== layer)
+      : [...now, layer];
+    try {
+      const r = await session.request("proxy.layers", {
+        scope: p.scope.scope,
+        layers,
+      });
+      setScopes((s) =>
+        s[key]
+          ? {
+              ...s,
+              [key]: { ...s[key]!, layers: r.layers, holding: r.holding },
+            }
+          : s,
+      );
+    } catch (e) {
+      notice({ title: T("err.proxy.layers"), error: message(e) });
+    }
   }
 
   /** 単位 key で選んでいる通信の中身を読む（読み直す）。 */
@@ -662,11 +840,10 @@ export function createProxy(deps: {
   }
 
   /**
-   * 今出しているタブの、要求を止めるのを切り替える（リーダーの `x i`・パネルの `i`）。通していないタブでは、できないと知らせる。
-   * 入れたとき、パネルが閉じていれば開く（止めた要求を流す・捨てる場所なので）。
+   * 要求を止めるのを切り替える（リーダーの `x i`・パネルの `i`）。相手は s（省くと、キーを向けている Pane。通していなければ、出しているパネルの
+   * Pane）。通していなければ、できないと知らせる。入れたとき、パネルが閉じていれば開く（止めた要求を流す・捨てる場所なので）。
    */
-  async function toggleHold() {
-    const s = untrack(subject);
+  async function toggleHold(s: ProxySubject | undefined = current()) {
     if (!s) {
       cannotTo(notice, T("cannot.proxy.notOn"));
       return;
@@ -675,9 +852,9 @@ export function createProxy(deps: {
   }
 
   /**
-   * タブ s の、要求を止めるのを入れる（on が true）・やめる（false）・切り替える（undefined）。toggleHold と、CLI の
-   * `kisui proxy hold`。通していないタブでは、できないと fail に伝えて false。入れたとき、パネルが閉じていれば開く
-   * （キーをパネルに向けるのは、s が今出しているタブのときだけ）。
+   * Pane s の、要求を止めるのを入れる（on が true）・やめる（false）・切り替える（undefined）。toggleHold と、CLI の
+   * `kisui proxy hold`。通していない Pane では、できないと fail に伝えて false。入れたとき、パネルが閉じていれば開く
+   * （キーをパネルに向けるのは、s が今出している Tab にあるときだけ）。
    */
   async function holdOf(
     s: ProxySubject,
@@ -686,13 +863,17 @@ export function createProxy(deps: {
   ) {
     const key = scopeKey(s.target, s.scope);
     const st = untrack(scopes)[key];
-    if (!st) {
+    if (!st || !untrack(() => isOn(s))) {
       cannotTo(fail, T("cannot.proxy.notOn"));
       return false;
     }
     if (!(await setHold(key, on ?? !st.holding, false, fail))) return false;
-    if (!untrack(scopes)[key]?.holding || untrack(open)[s.tab]) return true;
-    setOpen((o) => ({ ...o, [s.tab]: true }));
+    if (
+      !untrack(scopes)[key]?.holding ||
+      untrack(open).some((x) => x.pane === s.pane)
+    )
+      return true;
+    openOnly(s);
     if (!isShown(s)) return true;
     deps.forgetPageReturn();
     deps.focusPanel();
@@ -793,9 +974,11 @@ export function createProxy(deps: {
 
   /**
    * マシン target の kisui serve が通している単位に、画面の持ち物を合わせる（つないだ・つなぎ直したとき）。
-   * - 通しているワークスペース：画面が知らなければ、記録を読んで持つ（Dialog を開き直しても、通したまま戻る）
+   * - ターミナルの単位：画面が知らなければ、記録を読んで持つ（Window を開き直しても、通したまま戻る）
    * - 画面が持つのに kisui serve に無い単位（kisui serve が作り直された）：外す
-   * - どのタブも使っていないブラウザのタブの単位（前の Dialog の残り）：止める
+   * - どのタブも使っていないブラウザのページの単位（前の Window の残り）：止める
+   * - ターミナルのタブごとに通す版の単位（"ws:"）：画面に出す場所が無いので、記録しているならやめさせる（待ち受け口は中継だけを続け、
+   *   kisui serve がワークスペースと一緒に閉じる）
    */
   async function sync(target: string) {
     const session = sessionFor(target, true);
@@ -806,9 +989,7 @@ export function createProxy(deps: {
     } catch {
       return;
     }
-    const live = new Set(
-      list.filter((sc) => sc.recording).map((sc) => sc.scope),
-    );
+    const live = new Set(list.map((sc) => sc.scope));
     for (const st of Object.values(untrack(scopes)))
       if (
         st.target === target &&
@@ -818,9 +999,10 @@ export function createProxy(deps: {
         dropScope(target, st.scope);
     for (const sc of list) {
       const key = scopeKey(target, sc.scope);
-      if (!sc.recording || starting.has(key)) continue;
+      if (starting.has(key)) continue;
+      if (sc.scope.startsWith("ws:") && layersOf(sc).length === 0) continue;
       const used =
-        sc.workspaceId !== undefined ||
+        sc.termId !== undefined ||
         (target === LOCAL &&
           untrack(tabs).tabs.some((t) => t.proxy?.scope === sc.scope));
       if (!used) {
@@ -837,7 +1019,9 @@ export function createProxy(deps: {
           [key]: {
             target,
             scope: sc.scope,
+            ...(sc.termId === undefined ? {} : { term: sc.termId }),
             port: sc.port,
+            layers: layersOf(sc),
             flows: mergeLate(key, flows),
             holding: sc.holding ?? false,
           },
@@ -866,7 +1050,7 @@ export function createProxy(deps: {
       // まま残る。kisui serve が落ちていると、空いたポートで別のプロセスが待ち受けられる
       untrack(() => {
         for (const st of Object.values(scopes()))
-          if (st.target === LOCAL && !st.scope.startsWith("ws:"))
+          if (st.target === LOCAL && st.term === undefined)
             dropScope(LOCAL, st.scope);
       });
     }
@@ -880,7 +1064,7 @@ export function createProxy(deps: {
         .filter((s) => s !== undefined),
     );
     for (const st of Object.values(untrack(scopes))) {
-      if (st.target !== LOCAL || st.scope.startsWith("ws:")) continue;
+      if (st.target !== LOCAL || st.term !== undefined) continue;
       if (used.has(st.scope) || starting.has(scopeKey(LOCAL, st.scope)))
         continue;
       dropScope(LOCAL, st.scope);
@@ -890,11 +1074,12 @@ export function createProxy(deps: {
     }
   });
 
-  // 閉じたターミナルのタブ（マシンのワークスペース）の単位を外す（待ち受け口は kisui serve が閉じる）
+  // 閉じたターミナルの単位を外す（待ち受け口は kisui serve が閉じる）
   createEffect(() => {
     const lists = deps.sessions.workspaces();
     for (const st of Object.values(untrack(scopes))) {
-      if (!st.scope.startsWith("ws:")) continue;
+      const { term } = st;
+      if (term === undefined) continue;
       const list = lists[st.target];
       // 一覧が分からない間（つながっていない）は、そのままにする
       if (
@@ -902,19 +1087,28 @@ export function createProxy(deps: {
         untrack(deps.sessions.states)[st.target]?.kind !== "connected"
       )
         continue;
-      if (!list.some((w) => wsScope(w.id) === st.scope))
+      if (!list.some((w) => w.terms.includes(term)))
         dropScope(st.target, st.scope);
     }
   });
 
   return {
-    /** 今出しているタブのパネル（開いていなければ undefined） */
+    /** 今出している Tab のパネル（開いていなければ undefined） */
     panel,
-    /** 今出しているタブを通しているか */
+    /** キーを向けている Pane を通しているか */
     proxied,
-    /** ターミナルのタブ（マシン target のワークスペース ws）を通しているか（サイドバーのタブの行の札） */
+    /** ターミナルのタブ（マシン target のワークスペース ws）に、通しているペインがあるか（サイドバーのタブの行の札） */
     isProxiedTerm: (target: string, ws: WorkspaceId) =>
-      !!scopes()[scopeKey(target, wsScope(ws))],
+      (
+        deps.sessions.workspaces()[target]?.find((w) => w.id === ws)?.terms ??
+        []
+      ).some((id) => isOn(termSubject(target, ws, id))),
+    /** ターミナル term を通しているか（ペインの上の札） */
+    isProxiedPane: (target: string, term: TermId) =>
+      (scopes()[scopeKey(target, paneScope(term))]?.layers.length ?? 0) > 0,
+    /** ブラウザのタブ tab を通しているか（URL バーの札） */
+    isProxiedPage: (tab: string) =>
+      (scopes()[scopeKey(LOCAL, browserScope(tab))]?.layers.length ?? 0) > 0,
     openPanel,
     closePanel,
     stopCurrent,
@@ -930,7 +1124,7 @@ export function createProxy(deps: {
     stateOf(
       s: ProxySubject,
     ): { port: number; holding: boolean; held: number } | undefined {
-      const st = untrack(scopes)[scopeKey(s.target, s.scope)];
+      const st = untrack(() => (isOn(s) ? stateIn(s) : undefined));
       return (
         st && {
           port: st.port,
@@ -946,6 +1140,7 @@ export function createProxy(deps: {
     cancelEdit,
     sendEdit,
     toggleHold,
+    toggleLayer,
     releaseHeld,
     /** 中身の「要求」と「応答」を切り替える（side を渡せばその側に） */
     toggleSide(to?: ProxySide) {
