@@ -703,6 +703,23 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(serve(LOCAL).created.at(-1)?.from, "a");
   });
 
+  it("名前を付けて作るタブは、kisui serve が名前を断っても作って移り、付けられなかった理由の知らせを残す", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    // 偽の kisui serve は workspace.rename を断る
+    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "名前");
+    assert.ok("key" in made);
+    await made.key;
+    await settle();
+    const added = serve(LOCAL).workspaces[1]!.id;
+    assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: added });
+    assert.match(f.focusError()?.title ?? "", /^Could not rename the tab on /);
+    assert.match(f.focusError()?.error ?? "", /workspace\.rename/);
+  });
+
   it("ターミナルのタブを足すと同じワークスペースに入り、閉じると隣のタブへ戻る", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
