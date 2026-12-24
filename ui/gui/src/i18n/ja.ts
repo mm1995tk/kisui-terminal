@@ -239,6 +239,7 @@ export const ja: Record<Key, string> = {
   "err.cd.running":
     "ターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
   "err.url.open": "URL を開けませんでした",
+  "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",

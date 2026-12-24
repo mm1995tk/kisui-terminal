@@ -194,9 +194,13 @@ export function createPages(deps: {
    * URL をワークスペースの新しいタブで開く（`kisui open`・shj の URL を開く要求・ターミナルの URL のクリック。#203）。
    * リモートのマシンの localhost 系は、先に中継を用意する（そのポートで誰も待っていなければ、タブを作らずにそう出す。外部ブラウザと同じ）。
    * フォーカスしているワークスペースなら、そのページにキーを向ける。ほかのワークスペースなら、そこへは移らない
-   * （そのワークスペースに移ると、タブのページが出ている）。
+   * （そのワークスペースに移ると、タブのページが出ている）。中継を用意できなければ、その理由で断る。
    */
-  function openInNewTab(target: string, ws: WorkspaceId, url: string) {
+  async function openInNewTab(
+    target: string,
+    ws: WorkspaceId,
+    url: string,
+  ): Promise<void> {
     const tab: BrowserTab = {
       id: newTabId(),
       target,
@@ -204,25 +208,17 @@ export function createPages(deps: {
       url,
       title: "",
     };
-    resolveFor(tab, url).then(
-      () => {
-        // 持ち主は、そのターミナルのタブがあるワークスペース（無ければ、分かったときに reconcile が入れる）
-        const gid = gwsOfTerm(untrack(gws), target, ws)?.id;
-        // tabs と gws は batch でまとめて書き換える（#416。openNewTab の注を見る）
-        batch(() => {
-          setTabs((s) => addTab(s, tab, gid));
-          if (gid) setGws((g) => addBrowser(g, gid, tab.id));
-        });
-        const f = untrack(focus);
-        if (gid && f && gwsOfTerm(untrack(gws), f.target, f.id)?.id === gid)
-          focusTerminal();
-      },
-      (e: unknown) =>
-        setFocusError({
-          title: T("err.url.open"),
-          error: e instanceof Error ? e.message : String(e),
-        }),
-    );
+    await resolveFor(tab, url);
+    // 持ち主は、そのターミナルのタブがあるワークスペース（無ければ、分かったときに reconcile が入れる）
+    const gid = gwsOfTerm(untrack(gws), target, ws)?.id;
+    // tabs と gws は batch でまとめて書き換える（#416。openNewTab の注を見る）
+    batch(() => {
+      setTabs((s) => addTab(s, tab, gid));
+      if (gid) setGws((g) => addBrowser(g, gid, tab.id));
+    });
+    const f = untrack(focus);
+    if (gid && f && gwsOfTerm(untrack(gws), f.target, f.id)?.id === gid)
+      focusTerminal();
   }
   /**
    * ワークスペース owner に、ページ url のブラウザのタブ（incognito ならシークレットのタブ）を足して出す（`kisui browser new <url>`。#515）。
@@ -431,19 +427,28 @@ export function createPages(deps: {
   /**
    * URL を開く。`ws` を渡し、内蔵ブラウザを有効にしていれば（#203）、そのワークスペースの新しいタブで開く。
    * そうでなければ手元の外部ブラウザで開く。どちらも、リモートのマシンの localhost 系は、殻が `kisui relay` の中継越しに開く（#96・#127）。
+   * http と https でない URL では何もしない。開けなければ、理由を画面に出す。
    */
   function openUrlFor(target: string, url: string, ws?: WorkspaceId) {
     if (!isOpenableUrl(url)) return;
-    if (deps.browser && ws !== undefined) {
-      openInNewTab(target, ws, url);
-      return;
-    }
-    deps.openUrlExternally(target, url).catch((e: unknown) =>
+    openUrlChecked(target, url, ws).catch((e: unknown) =>
       setFocusError({
         title: T("err.url.open"),
         error: e instanceof Error ? e.message : String(e),
       }),
     );
+  }
+
+  /** openUrlFor と同じに開く。開けなければ（http と https でない URL も）、画面に出さず、理由で断る。 */
+  async function openUrlChecked(
+    target: string,
+    url: string,
+    ws?: WorkspaceId,
+  ): Promise<void> {
+    if (!isOpenableUrl(url)) throw new Error(T("err.url.scheme", { url }));
+    await (deps.browser && ws !== undefined
+      ? openInNewTab(target, ws, url)
+      : deps.openUrlExternally(target, url));
   }
 
   /**
@@ -567,7 +572,6 @@ export function createPages(deps: {
     preparing,
     preparePage,
     resolveFor,
-    openInNewTab,
     openUrlTab,
     openNewTab,
     /** 検索の欄を出しているタブ。無ければ null */
@@ -580,6 +584,7 @@ export function createPages(deps: {
     stopPage,
     changePageZoom,
     openUrlFor,
+    openUrlChecked,
     openUrl,
     currentTab,
     currentPage,

@@ -29,8 +29,7 @@ export class Typing {
     el.addEventListener("keyup", (e) => this.keyUp(e));
     el.addEventListener("paste", (e) => {
       e.preventDefault();
-      const text = e.clipboardData?.getData("text/plain");
-      if (text) send({ t: "paste", text: text.replaceAll("\r\n", "\n") });
+      this.paste(e.clipboardData?.getData("text/plain") ?? "");
     });
     el.addEventListener("compositionstart", () => {
       this.composing = true;
@@ -53,6 +52,12 @@ export class Typing {
   focus(): void {
     // 入力欄が見えるように画面が動くのを止める
     this.el.focus({ preventScroll: true });
+  }
+
+  /** 文字を貼る。 */
+  paste(text: string): void {
+    this.flush();
+    if (text) this.send({ t: "paste", text: text.replaceAll("\r\n", "\n") });
   }
 
   /** 打ちかけの字と IME の窓を出す所（画面の左上から。px）。 */
@@ -97,6 +102,8 @@ export class Typing {
     const press = toPress(e, this.mac);
     if (!press) return;
     e.preventDefault();
+    // 確定した字がまだ入力欄に残っていれば、このキーより先に送る
+    this.flush();
     this.pressed.set(e.code, press);
     this.send({ t: "key", press });
   }

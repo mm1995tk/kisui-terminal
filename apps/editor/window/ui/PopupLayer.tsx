@@ -62,6 +62,10 @@ function PopupBox(props: { popup: Popup }): JSX.Element {
   };
   // 中の文章は、WebView の選択で選べる。離したら写して、キーを受け直す
   const onUp = (e: PointerEvent) => {
+    if (e.button === 0) take(e);
+    ui.focus();
+  };
+  const take = (e: PointerEvent) => {
     const s = getSelection();
     const text = s && !s.isCollapsed ? s.toString() : "";
     if (text) ui.copy(text);
@@ -69,7 +73,6 @@ function PopupBox(props: { popup: Popup }): JSX.Element {
       const link = (e.target as HTMLElement).closest<HTMLElement>("[data-url]");
       if (link) ui.openUrl(link.dataset.url!);
     }
-    ui.focus();
   };
   /** ポップアップから、文章でもポップアップでもない所へ出た（文章の側は pointer.ts が知らせる）。 */
   const onLeave = (e: PointerEvent) => {
