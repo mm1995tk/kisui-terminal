@@ -142,7 +142,7 @@ export type TermMethod =
   | "layout.resize"
   | "layout.swap"
   | "pane.focus";
-/** Session.request で送れる要求（ターミナルでない欄の中身。動画など（#555）と、文字のペイン（試作））。 */
+/** Session.request で送れる要求（ターミナルでない欄の中身。動画など。#555）。 */
 export type BlobMethod = "media.read";
 /** Session.request で送れる要求（App のペイン。features/apps/link.ts）。 */
 export type AppMethod = "app.open" | "app.send";

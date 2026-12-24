@@ -332,6 +332,9 @@ func (f *framer) text(v core.Text, at place) any {
 		s.texts[key] = t
 	}
 	t.side, t.base, t.preview = at.side, part == partBase, isPreview
+	if v.Edit == nil && t.cols != v.View.Cols {
+		t.held.wide = 0 // its lines are laid out for the width: the widest of the old ones says nothing
+	}
 	t.cols, t.rows = v.View.Cols, v.View.Rows
 
 	var selected func(core.PaneLine) (from, to int)

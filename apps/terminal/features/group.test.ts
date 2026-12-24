@@ -307,6 +307,32 @@ describe("TermGroup", () => {
     );
   });
 
+  it("App が閉じる頼みを受けたら、こちらでは閉じない。受けなければ閉じる", () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+    );
+    let asks = 0;
+    g.setCloser("x1", () => ++asks === 1);
+    g.closeExtra("x1");
+    assert.deepEqual(extraIds(g), ["x1"]);
+    assert.equal(f.calls.length, 0);
+    g.closeExtra("x1");
+    assert.deepEqual(extraIds(g), []);
+    assert.equal(f.calls.at(-1)?.method, "extra.close");
+  });
+
   it("隣へ移るとき、ターミナルでない欄も木に入る。欄の数に上限は無い", async () => {
     const f = fakePort();
     const x1 = {

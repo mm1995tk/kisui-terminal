@@ -89,7 +89,6 @@ export function AppPane(props: {
         {(end) => (
           <div class={styles.failed} role="alert">
             <p>{T("app.failed", { app: pane.app ?? "" })}</p>
-            <Show when={end().error}>{(why) => <pre>{why()}</pre>}</Show>
             <Button
               variant="primary"
               onClick={() => {
@@ -100,6 +99,7 @@ export function AppPane(props: {
             >
               {T("button.restartApp")}
             </Button>
+            <Show when={end().error}>{(why) => <pre>{why()}</pre>}</Show>
           </div>
         )}
       </Show>

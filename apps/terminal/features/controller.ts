@@ -224,10 +224,7 @@ export function createTerminals(deps: {
       const link = () => g.list.find((l) => l.id === appTerms.get(key));
       const used = link();
       const seen = !!used && !isZoomed(at.target, at.ws);
-      if (
-        act === "hide" ||
-        (act === "toggle" && seen && g.activeId === used.id)
-      ) {
+      if (act === "hide" || (act === "toggle" && seen)) {
         if (!seen) return;
         g.activateExtra(at.pane);
         zoomWs(at.target, at.ws, true);

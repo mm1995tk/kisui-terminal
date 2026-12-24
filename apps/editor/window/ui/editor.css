@@ -855,6 +855,11 @@
   overflow: hidden;
 }
 
+/* 入りきらない分は、縮めずに端で切る */
+.ed-line .ed-key-item {
+  flex: none;
+}
+
 .ed-line .ed-toggle {
   color: var(--ed-lineno);
 }

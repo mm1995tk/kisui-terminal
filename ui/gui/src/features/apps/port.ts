@@ -33,5 +33,5 @@ export interface AppPort {
   send(messages: readonly unknown[]): void;
 }
 
-/** App が、隣のターミナルに頼むこと：出してキーを向ける・隠す（toggle は、キーが向いていれば隠す）、行を走らせる・貼る。 */
+/** App が、隣のターミナルに頼むこと：出してキーを向ける・隠す（toggle は、出ていれば隠す）、行を走らせる・貼る。 */
 export type AppTerminalAct = "toggle" | "show" | "hide" | "run" | "paste";

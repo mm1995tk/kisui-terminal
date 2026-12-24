@@ -78,6 +78,24 @@ const EMPTY: Shapes = {
   popups: [],
 };
 
+/** Window が描かれていない（隠れている）ときに、次の描画を待つのをやめるまでの時間（ms）。 */
+const FRAME_WAIT_MS = 100;
+
+/** 次の描画のときに f を呼ぶ。描画が来なければ、少し待って呼ぶ。返す関数で取り消す。 */
+function onNextFrame(f: () => void): () => void {
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+  const run = () => {
+    cancel();
+    f();
+  };
+  const frame = requestAnimationFrame(run);
+  const timer = setTimeout(run, FRAME_WAIT_MS);
+  return cancel;
+}
+
 /** 等幅の字の、半角 1 文字の幅（px）を測る。 */
 function measureCell(host: HTMLElement): Cell {
   const el = document.createElement("span");
@@ -384,8 +402,31 @@ function Screen(
     return true;
   };
 
-  let lost = false;
+  /** 前に当ててから、まだ画面が描かれていない間に届いたもの */
+  let waiting: unknown[] = [];
+  let painted: (() => void) | undefined;
+  /**
+   * 届いたものは、すぐに当てる。ただし、当てるのは 1 回の描画につき 1 回にして、その間に届いたものは次の描画でまとめて当てる
+   * （キーを押し続けてスクロールする間は、描ける回数より多く届き、当てるたびに並べ直しが起きるため）。
+   */
   const onMessages = (ms: readonly unknown[]) => {
+    if (painted) {
+      waiting.push(...ms);
+      return;
+    }
+    take(ms);
+    painted = onNextFrame(() => {
+      painted = undefined;
+      if (waiting.length === 0) return;
+      const rest = waiting;
+      waiting = [];
+      onMessages(rest);
+    });
+  };
+  onCleanup(() => painted?.());
+
+  let lost = false;
+  const take = (ms: readonly unknown[]) => {
     asked = 0;
     const ch = store.apply(ms);
     if (store.version !== undefined && !store.ready) return props.onMismatch();
