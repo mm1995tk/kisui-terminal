@@ -483,7 +483,7 @@ function Screen(
   onMount(() => {
     typing = new Typing(typingEl, IS_MAC, send);
     root.addEventListener("pointerdown", beforePress, true);
-    onCleanup(registerPasteTarget(root, (text) => send({ t: "paste", text })));
+    onCleanup(registerPasteTarget(root, (text) => typing?.paste(text)));
     props.focusRef(() => typing?.focus());
     onCleanup(() => props.focusRef(undefined));
     props.closeRef(askClose);
