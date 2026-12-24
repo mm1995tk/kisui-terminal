@@ -169,6 +169,7 @@ describe("TextScroll", () => {
         if (early) b.show();
         settle(b);
         assert.deepEqual(b.seen, [0, 0]);
+        assert.deepEqual(b.views, []);
       }
     });
   });
@@ -194,6 +195,8 @@ describe("TextScroll", () => {
         b.scroll.ask(ask(200), false);
         b.show();
         assert.deepEqual(b.seen, [200, 0]);
+        settle(b);
+        assert.deepEqual(b.views.slice(from ? 1 : 0), []);
       }
     });
 
@@ -213,6 +216,40 @@ describe("TextScroll", () => {
           [15, 0],
         ],
       );
+    });
+  });
+
+  describe("shj の思っている所と違えば知らせる", () => {
+    it("shj に頼まれて動いた後、知らせる前に、人が元の所へ戻した", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(100), true);
+      mock.timers.tick(SETTLE_MS - 30);
+      b.scroll.halt();
+      b.byHand({ top: 0 });
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+    });
+
+    it("端で止まって、頼まれた所まで行けなかった", () => {
+      const b = new Box({ rows: 100, over: 10 }).show();
+      b.scroll.ask(ask(95, 50), true);
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 80, left: 10, n: 1 }]);
+    });
+
+    it("続けて動いているのを、人が止めた", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(15), false);
+      b.scroll.halt();
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+    });
+
+    it("頼まれた所に着いただけなら知らせない", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(100), true);
+      settle(b);
+      assert.deepEqual(b.views, []);
     });
   });
 });

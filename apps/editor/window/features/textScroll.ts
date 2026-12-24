@@ -1,4 +1,4 @@
-// 文章 1 つのスクロール：今どこにあるか、どこへ動かすかを持つ。
+// 文章 1 つのスクロール：今どこにあるか、shj はどこにあると思っているか、どこへ動かすかを持つ。
 // 要素に書く・描き直すのは TextSurface（ui/textSurface.ts）に頼む。DOM を使わないので node --test で確かめられる。
 //
 // 位置は、書いたらすぐ、実際に動いた所を読んで控える。だから、後から来るスクロールの知らせのうち、控えと違うものだけが、
@@ -36,7 +36,7 @@ export interface ScrollHost {
 
 /** 部品を作り直しても引き継ぐもの。 */
 export interface SavedScroll extends ScrollPos {
-  /** 最後に知らせた所 */
+  /** shj が思っている所 */
   known: ScrollAsk;
 }
 
@@ -49,7 +49,7 @@ export class TextScroll {
   /** 見えている高さ（px）。隠れている間と、大きさが分かるまでは 0 */
   private height = 0;
   private pos: ScrollPos = { top: 0, left: 0 };
-  /** 最後に知らせた所（行と桁）。n は、最後に受け取った頼みの番号 */
+  /** shj が思っている所（行と桁）：shj が頼んだ所か、こちらが最後に知らせた所。n は、最後に受け取った頼みの番号 */
   private known: ScrollAsk = { top: 0, left: 0, n: 0 };
   private goingDown = true;
   private readonly ease = new ScrollEase();
@@ -120,7 +120,7 @@ export class TextScroll {
 
   /** shj に頼まれて動かす。jump なら続けて動かさない。行がまだ無ければ、頼んで、届いてから動かす。 */
   ask(to: ScrollAsk, jump: boolean): void {
-    this.known = { ...this.known, n: to.n };
+    this.known = to;
     const px = this.within({
       top: to.top * this.cell.h,
       left: to.left * this.cell.w,
