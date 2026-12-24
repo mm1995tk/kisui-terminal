@@ -6,6 +6,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +34,14 @@ type said struct {
 
 func (sc *scene) record(from string, m []byte) {
 	// The folder of the test is /work in testdata.
-	m = bytes.ReplaceAll(bytes.TrimSpace(m), []byte(sc.dir), []byte("/work"))
+	const work = "/work"
+	typed := regexp.MustCompile(`"text":"` + regexp.QuoteMeta(sc.dir) + `[^"]*","cursor":\d+`)
+	m = typed.ReplaceAllFunc(bytes.TrimSpace(m), func(b []byte) []byte { // a caret after the folder moves with its length
+		at := bytes.LastIndexByte(b, ':') + 1
+		cursor, _ := strconv.Atoi(string(b[at:]))
+		return strconv.AppendInt(bytes.Clone(b[:at]), int64(cursor-len(sc.dir)+len(work)), 10)
+	})
+	m = bytes.ReplaceAll(m, []byte(sc.dir), []byte(work))
 	b, err := json.Marshal(said{From: from, Message: m})
 	if err != nil {
 		sc.t.Fatal(err)

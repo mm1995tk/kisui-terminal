@@ -20,7 +20,7 @@
 {"from":"shj","message":{"t":"popups","popups":[]}}
 {"from":"window","message":{"t":"nodeDo","key":"files","row":0,"do":"rename"}}
 {"from":"shj","message":{"t":"side","view":{"kind":"tree","key":"files","head":{"left":[{"s":" EXPLORER: 001","fg":"side.title","b":true}],"bg":"side.bg","shrink":0},"focused":false,"guides":true,"glyphs":true,"menu":true}}}
-{"from":"shj","message":{"t":"popups","popups":[{"name":"palette","at":{"kind":"place","place":"top"},"fields":[{"label":" New name: ","text":"/work/d","cursor":35,"focused":true,"rows":1}]}]}}
+{"from":"shj","message":{"t":"popups","popups":[{"name":"palette","at":{"kind":"place","place":"top"},"fields":[{"label":" New name: ","text":"/work/d","cursor":7,"focused":true,"rows":1}]}]}}
 {"from":"window","message":{"t":"key","press":{"code":"esc","shifted":"","base":"","text":"","mods":[],"repeat":false}}}
 {"from":"shj","message":{"t":"side","view":{"kind":"tree","key":"files","head":{"left":[{"s":" EXPLORER: 001","fg":"side.title","b":true}],"bg":"side.bg","shrink":0},"focused":true,"guides":true,"glyphs":true,"menu":true}}}
 {"from":"shj","message":{"t":"popups","popups":[]}}
