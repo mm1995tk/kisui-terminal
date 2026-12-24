@@ -212,6 +212,7 @@ export const ja: Record<Key, string> = {
   "err.workspace.close": "{name} を閉じられませんでした",
   "err.workspace.rename": "{machine} のタブの名前を変えられませんでした",
   "err.url.open": "URL を開けませんでした",
+  "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",

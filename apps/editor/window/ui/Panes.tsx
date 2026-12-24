@@ -63,7 +63,6 @@ function Halves(props: { view: SplitView }): JSX.Element {
     const [a, b] = [first(), second()];
     if (props.view.border !== "diff" || !a || !b) return;
     b.link(a);
-    a.link(b);
   });
   return (
     <SplitPane

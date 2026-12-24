@@ -210,6 +210,7 @@ export const en = {
   "err.workspace.close": "Could not close {name}",
   "err.workspace.rename": "Could not rename the tab on {machine}",
   "err.url.open": "Could not open the URL",
+  "err.url.scheme": "Only http and https URLs can be opened: {url}",
   "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",

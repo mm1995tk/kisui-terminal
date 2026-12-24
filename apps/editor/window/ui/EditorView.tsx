@@ -14,7 +14,6 @@ import {
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { spot, type Box, type Cell } from "../features/geometry.ts";
 import { onRow, pressesThrough } from "../features/popups.ts";
-import type { ScrollPos } from "../features/scrollEase.ts";
 import {
   activePane,
   EditorStore,
@@ -23,6 +22,7 @@ import {
   type Outside,
   type Shapes,
 } from "../features/store.ts";
+import type { SavedScroll } from "../features/textScroll.ts";
 import type { Border, Popup, ToEditor } from "../features/wire.ts";
 import { T } from "#gui/i18n/index.ts";
 import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
@@ -212,7 +212,7 @@ function Screen(
   const [layout, setLayout] = createSignal(0);
   const texts = new Map<string, PlacedText>();
   const [textsRev, setTextsRev] = createSignal(0);
-  const positions = new Map<string, ScrollPos>();
+  const positions = new Map<string, SavedScroll>();
   const [regionEl, setRegion] = createSignal<HTMLElement>();
   const boxOf = (el: HTMLElement | undefined): Box => {
     if (!el) return { left: 0, top: 0, right: 0, bottom: 0 };
@@ -287,8 +287,9 @@ function Screen(
     outside.store?.setItem(SHARES_KEY, JSON.stringify(next));
   };
 
-  const openUrl = (url: string) =>
-    void outside.openUrl(url).then(
+  /** shj に頼まれた URL を開き、結果を知らせる。 */
+  const openAsked = (url: string) =>
+    void outside.openUrl(url, "app").then(
       () => send({ t: "opened", error: "" }),
       (e: unknown) =>
         send({
@@ -306,7 +307,7 @@ function Screen(
       outside.copied();
     },
     focus: () => typing?.focus(),
-    openUrl,
+    openUrl: (url) => void outside.openUrl(url, "user").catch(() => {}),
     spans,
     root: () => root,
     layout,
@@ -398,7 +399,8 @@ function Screen(
   onCleanup(() => reportSize.cancel());
   const attach = () => {
     send({ t: "attach" });
-    if (document.activeElement === typingEl) send({ t: "focus", on: true });
+    // shj は、始まりではキーを受けていると思っている
+    send({ t: "focus", on: document.activeElement === typingEl });
   };
   createEffect(on([layout, shares], () => reportSize(), { defer: true }));
 
@@ -470,7 +472,7 @@ function Screen(
       case "copy":
         return outside.copy(o.text);
       case "openUrl":
-        return openUrl(o.url);
+        return openAsked(o.url);
       case "terminal":
         return outside.terminal(o.act, o.text, o.env);
       case "title":
@@ -498,7 +500,7 @@ function Screen(
   onMount(() => {
     typing = new Typing(typingEl, IS_MAC, send);
     root.addEventListener("pointerdown", beforePress, true);
-    onCleanup(registerPasteTarget(root, (text) => send({ t: "paste", text })));
+    onCleanup(registerPasteTarget(root, (text) => typing?.paste(text)));
     props.focusRef(() => typing?.focus());
     onCleanup(() => props.focusRef(undefined));
     props.closeRef(askClose);

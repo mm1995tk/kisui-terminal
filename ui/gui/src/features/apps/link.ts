@@ -106,11 +106,20 @@ class AppLink {
     if (this.phase === "up") {
       this.flush(); // 同じ処理の中で send されたものは、まだ送っていない
       this.leave(this.view);
+    } else if (
+      this.phase === "opening" &&
+      this.pid === undefined &&
+      this.pending.length > 0
+    ) {
+      // 初めての app.open の返事を待っている（まだ何も送っていない）。kisui serve は app.open と app.send を届いた順に扱うので、
+      // 今送れば、同じペインの次の app.open の received にも入る。断られても、もう送り直さない
+      this.s
+        .request("app.send", { ...this.at, messages: this.pending })
+        .catch(() => {});
     }
-    // app.open の返事を待っているなら、番号が分かってから、送ってやめる（open）
-    const unsent = this.phase === "opening" ? this.pending : [];
+    // つなぎ直しの app.open の返事を待っているなら、どこまで届いたかが分からないので、まだのものは捨てる。
+    // どちらの app.open も、番号が分かってから app.leave を送る（open）
     this.finish();
-    this.pending = unsent;
   }
 
   send(messages: readonly unknown[]): void {
@@ -161,13 +170,7 @@ class AppLink {
     }
     if (op !== this.op) return;
     if (this.isEnded()) {
-      // 返事を待っている間にやめた（stop）
-      this.settle(r);
-      const messages = this.pending;
-      if (messages.length > 0)
-        // 断られても、もう送り直さない
-        this.s.request("app.send", { ...this.at, messages }).catch(() => {});
-      this.leave(r.view);
+      this.leave(r.view); // 返事を待っている間にやめた（stop）
       return;
     }
     this.view = r.view;
