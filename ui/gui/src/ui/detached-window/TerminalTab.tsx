@@ -212,7 +212,7 @@ export function TerminalTab(props: {
             activeExtra={group()?.activeExtra}
             renderExtra={(v) => (
               <div
-                class="detached-extra"
+                class="pane detached-extra"
                 role="status"
                 hidden={v.hidden()}
                 data-active={v.active() ? "" : undefined}

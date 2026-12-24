@@ -17,15 +17,21 @@ import type {
   PaneLayout,
 } from "../../../infrastructure/rpc/protocol.ts";
 import {
-  GAP,
   layoutBars,
   layoutRects,
   reconcileLayout,
   type Bar,
 } from "../../../features/terminal/grid.ts";
 import type { TermLink } from "../../../features/terminal/link.ts";
+import { paneGap } from "../../styles/paneGap.ts";
 import { createHold } from "./createHold.ts";
 import { TerminalView } from "./TerminalView.tsx";
+
+/**
+ * Pane border のつまみの、いちばん狭い幅（px）。すき間がこれより狭いときは、両側のペインの縁に少し重ねる
+ * （ペインの内側の余白（terminal.css・overlay.ts の PAGE_INSET）の上だけで、字やページにはかからない）。
+ */
+const MIN_GRIP = 6;
 
 /** ターミナルでないペイン 1 つを描く部品に渡すもの（升目の中の位置と、ペインの操作）。active・hidden・place は変わるので、関数で読む。 */
 export interface ExtraPaneView {
@@ -77,8 +83,6 @@ export function TerminalGrid(props: {
   onLeaveExtra?: () => void;
   /** キーを向けている欄だけを出しているか（隠した欄のターミナルは動かし続ける） */
   zoomed?: boolean;
-  /** マシンの色（D4）。並べたときの今の欄の印に使う */
-  accent?: string;
   /** 画面の URL がクリックされた（#47） */
   onUrl?: (click: UrlClick) => void;
   /** 欄を押した・欄にキーを向けた */
@@ -121,17 +125,15 @@ export function TerminalGrid(props: {
   const bars = () => (props.zoomed ? [] : layoutBars(tree()));
   // ドラッグしている Pane border（光らせる）
   const [dragKey, setDragKey] = createSignal<string>();
-  const template = () =>
-    props.accent ? { "--term-accent": props.accent } : {};
-  // 欄は親の中に絶対位置で置く（木が変わっても、欄の要素は作り直さない）。欄の間は 1px の線を見せる
+  // 欄は親の中に絶対位置で置く（木が変わっても、欄の要素は作り直さない）
   const place = (id: string): Record<string, string> => {
     if (props.zoomed || rects().size <= 1) return { inset: "0" };
     const r = rects().get(id);
     if (!r) return { display: "none" };
     const pct = (v: number) => `${v * 100}%`;
-    // 欄どうしの間は GAP の隙間（Pane border のつまみの場所）。カードの縁には隙間を空けない
+    // 欄どうしの間はすき間（Pane border のつまみの場所）。外側の縁のすき間は、このカードを置く側が空ける
     const gap = (v: number, edge: number) =>
-      Math.abs(v - edge) < 1e-9 ? 0 : GAP / 2;
+      Math.abs(v - edge) < 1e-9 ? 0 : paneGap() / 2;
     const l = gap(r.x, 0);
     const t = gap(r.y, 0);
     const rt = gap(r.x + r.w, 1);
@@ -197,7 +199,6 @@ export function TerminalGrid(props: {
       aria-label={T("terminal.label")}
       data-split={frame().split ? "" : undefined}
       data-empty={total() === 0 ? "" : undefined}
-      style={template()}
       ref={el}
       onMouseDown={(e) => {
         // ペインの外（描けるまで隠しているペインと、前のタブから残しているペインは押せないので、そこも含む）を
@@ -255,18 +256,19 @@ export function TerminalGrid(props: {
           const pct = (v: number) => `${v * 100}%`;
           const style = () => {
             const { node: n, ratio, dir } = bar();
+            const grip = Math.max(paneGap(), MIN_GRIP);
             return dir === "right"
               ? {
-                  left: `calc(${pct(n.x + n.w * ratio)} - ${GAP / 2}px)`,
+                  left: `calc(${pct(n.x + n.w * ratio)} - ${grip / 2}px)`,
                   top: pct(n.y),
-                  width: `${GAP}px`,
+                  width: `${grip}px`,
                   height: pct(n.h),
                 }
               : {
                   left: pct(n.x),
-                  top: `calc(${pct(n.y + n.h * ratio)} - ${GAP / 2}px)`,
+                  top: `calc(${pct(n.y + n.h * ratio)} - ${grip / 2}px)`,
                   width: pct(n.w),
-                  height: `${GAP}px`,
+                  height: `${grip}px`,
                 };
           };
           return (

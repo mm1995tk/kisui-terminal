@@ -250,7 +250,7 @@ Detached Window（タブを 1 つ表示する別の Window）では、リーダ�
 | 同上                           | ダブルクリック               | 高さを元に戻す（設定 `[gui.sidebar] tabs-height` の値（無ければ 40%）を上限に、タブが少なければ中身の高さまで縮む） | `ui/main-window/paneResize.ts` の `resetSize`・`ui/main-window/sidebar/Sidebar.tsx`              |
 | ファイルツリーと CHANGES の境目（CHANGES の上の縁） | ドラッグ                     | CHANGES の一覧の高さを変える。上へ動かすと高くなる（44px から、ファイルツリーなどに 240px 残るところまで。覚えておく。決めた高さは、行が少なくても保ち、一覧の下が空く） | `ui/main-window/paneResize.ts` の `dragChanges`・`ui/main-window/sidebar/changes/ChangesView.tsx`・`ui/main-window/panes.ts` |
 | 同上                           | ダブルクリック               | 高さを元に戻す（143px を上限に、行が少なければ行の数の高さまで縮む） | `ui/main-window/paneResize.ts` の `resetSize`・`ui/main-window/sidebar/changes/ChangesView.tsx`          |
-| ペインどうしの Pane border（隙間のつまみ） | ドラッグ                     | Pane border の割合を変える（両側の最小の大きさまで）                  | `ui/modules/terminal/TerminalGrid.tsx:123`・`ui/modules/terminal/TerminalGrid.tsx:252` |
+| ペインどうしの Pane border（隙間のつまみ） | ドラッグ                     | Pane border の割合を変える（両側の最小の大きさまで）                  | `ui/modules/terminal/TerminalGrid.tsx:150`・`ui/modules/terminal/TerminalGrid.tsx:276` |
 | 同上                           | ダブルクリック               | 割合を 50% に戻す                                             | `ui/modules/terminal/TerminalGrid.tsx:253`               |
 
 ### 2.3 サイドバー

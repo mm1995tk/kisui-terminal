@@ -25,6 +25,7 @@ import { Button } from "../../../components/Button.tsx";
 import { usePorts } from "../../../ports.ts";
 import {
   floatsOver,
+  insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
   pageBounds,
@@ -38,6 +39,7 @@ import {
 } from "../../../../features/browser/loadError.ts";
 import { isNewTab } from "../../../../features/browser/newTab.ts";
 import type { BrowserTab } from "../../../../features/browser/tabs.ts";
+import "../../../components/pane.css";
 import "./browser.css";
 
 /** 子の webview 1 つの様子。 */
@@ -148,7 +150,7 @@ export function BrowserArea(props: {
       rectOf,
     );
     const modal = document.querySelector("dialog[open]") !== null;
-    const areaRect = rectOf(area);
+    const areaRect = insidePane(rectOf(area));
     const bar = document.querySelector(OVERLAY_SELECTORS.top);
     const barRect = bar ? rectOf(bar) : null;
     const top = barRect ? barRect.y + barRect.h - areaRect.y : 0;
@@ -219,7 +221,7 @@ export function BrowserArea(props: {
     // 置くのはその Window の画面なので、場所は仮のもの（隅の小さな四角）でよい
     const at = tab.detached
       ? placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())
-      : (b ?? placeOf(rectOf(area), props.zoom()));
+      : (b ?? placeOf(insidePane(rectOf(area)), props.zoom()));
     try {
       const url = await props.resolve(tab, tab.url);
       if (disposed || views.get(tab.id) !== v) {
@@ -495,7 +497,7 @@ export function BrowserArea(props: {
   });
 
   return (
-    <div class="browser-area" ref={area} hidden={!props.shown}>
+    <div class="pane browser-area" ref={area} hidden={!props.shown}>
       <Show when={props.shown}>
         {(t) => (
           <Show

@@ -33,6 +33,7 @@ import {
 } from "../../../features/terminal/notify.ts";
 import { useTerminalEnv } from "./env.ts";
 import { rememberNotified } from "../../../features/terminal/lastNotified.ts";
+import "../../components/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { throttle } from "./throttle.ts";
@@ -351,7 +352,7 @@ export function TerminalView(props: {
 
   return (
     <div
-      class="terminal-cell"
+      class="pane terminal-cell"
       data-active={props.active ? "" : undefined}
       data-loading={drawn() ? undefined : ""}
       data-leaving={props.leaving ? "" : undefined}

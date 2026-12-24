@@ -52,7 +52,7 @@ a {
     calc(100vw - var(--right-min-w, 144px))
   );
   /* サイドバーとの境目のつまみ（.resizer）の幅。サイドバーと右の欄の間に隙間は空けず、つまみは境目の真ん中に置く。
-     右の欄にかかる半分（2px）は端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
+     右の欄にかかる半分（2px）はすき間（--pane-gap）か、端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
   --resizer-w: 4px;
 }
 
@@ -63,9 +63,13 @@ a {
 
 .main {
   position: relative;
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  /* Pane と Window の端の間のすき間。Pane どうしのすき間と同じ広さ・同じ地 */
+  background: var(--color-ground);
+  border: var(--pane-gap) solid var(--color-ground);
   display: flex;
   flex-direction: column;
 }
@@ -74,7 +78,6 @@ a {
 .main > .terminal {
   flex: 1;
   min-height: 0;
-  border-top: none;
 }
 
 /* ブロックの Pane border（#526。panes.ts）。当たりは --resizer-w で、見える線は引かない（ブロックの縁の線のまま）。
@@ -117,7 +120,7 @@ a {
 }
 
 .main[data-proxy-panel] > .terminal {
-  margin-right: var(--proxy-panel-w);
+  margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
 /* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空のターミナルの上に 1 行だけ出す */

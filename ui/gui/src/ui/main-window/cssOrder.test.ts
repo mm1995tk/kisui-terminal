@@ -116,6 +116,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/components/button.css",
       "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
+      // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
+      "ui/components/pane.css",
       "ui/main-window/content/browser/browser.css",
       "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ

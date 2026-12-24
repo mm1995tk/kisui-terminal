@@ -41,8 +41,13 @@ import { applyScale } from "./infrastructure/tauri/scale.ts";
 import { tauriShell } from "./infrastructure/tauri/shell.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
 import { tauriUpdates } from "./infrastructure/tauri/updates.ts";
-import { uiLanguage, windowLabel } from "./infrastructure/tauri/window.ts";
+import {
+  configPaneGap,
+  uiLanguage,
+  windowLabel,
+} from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
+import { setPaneGap } from "./ui/styles/paneGap.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 
@@ -74,6 +79,14 @@ document.documentElement.lang = lang();
 
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
+if (label !== POPUP_LABEL) {
+  // Pane を並べる画面のすき間（設定の [gui.panes] gap）。読めなければ元の値のまま
+  try {
+    setPaneGap(await configPaneGap(), document.documentElement);
+  } catch (e) {
+    console.error("could not read gui.panes.gap", e);
+  }
+}
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が

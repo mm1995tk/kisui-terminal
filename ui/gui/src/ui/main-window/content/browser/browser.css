@@ -297,6 +297,9 @@ html[data-page-overlay],
 html[data-page-overlay] body {
   background: transparent !important;
 }
+html[data-page-overlay] .main {
+  background: transparent;
+}
 html[data-page-overlay] .main > .terminal {
   visibility: hidden;
 }
@@ -339,5 +342,5 @@ html[data-page-overlay] .browser-area {
 /* プロキシのパネル（#409）を開いている間は、ページの場所を左に縮める（パネルの幅は layout.css の --proxy-panel-w）。
    ページ（子の webview）は、この場所の四角に合わせて置かれる（BrowserArea.tsx） */
 .main[data-proxy-panel] > .browser-area {
-  right: var(--proxy-panel-w);
+  right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }

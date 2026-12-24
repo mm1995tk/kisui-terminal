@@ -72,8 +72,6 @@ export function ContentArea(props: {
   focusUi: FocusUi;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
-  /** フォーカスしているワークスペースのマシンの色 */
-  accent: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
   scale: () => number;
   setFocusError: ReportProblem;
@@ -166,7 +164,6 @@ export function ContentArea(props: {
           zoomed={zoomed()}
           onBorder={(k, r) => termGroup()?.setBorder(k, r)}
           litBorder={props.litSplit}
-          accent={props.accent}
           onActivate={(i) => termGroup()?.setActive(i)}
           onUrl={openUrl}
           focusRef={(f) => props.focusUi.setTerminalFocus(f)}
@@ -325,7 +322,7 @@ function DbDetachedNote(props: {
   props.focusRef(() => el.focus());
   onCleanup(() => props.focusRef(undefined));
   return (
-    <div class="db-detached-note" ref={el} tabindex="-1">
+    <div class="pane db-detached-note" ref={el} tabindex="-1">
       <p role="status">{T("db.detached")}</p>
     </div>
   );

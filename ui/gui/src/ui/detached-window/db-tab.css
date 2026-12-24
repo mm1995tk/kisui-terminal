@@ -2,7 +2,9 @@
 .detached-db {
   position: fixed;
   inset: 0;
-  background: var(--color-bg);
+  box-sizing: border-box;
+  background: var(--color-ground);
+  border: var(--pane-gap) solid var(--color-ground);
 }
 
 /* コピーできなかったことを、少しの間だけ下に 1 行で出す */

@@ -32,6 +32,7 @@ import type {
 import { cssHeight, effectiveZoom } from "./cssZoom.ts";
 import type { WindowEls } from "./els.ts";
 import type { ResizeBarState } from "./resizeBar.ts";
+import { paneGap } from "../styles/paneGap.ts";
 import { termCellWidth } from "./termCell.ts";
 import {
   applyMove,
@@ -218,6 +219,7 @@ export function createPaneResize(deps: {
       : sidebarMax(
           window.innerWidth,
           termCellWidth(),
+          paneGap(),
           // プロキシのパネルを開いている間は、パネルの分も右の欄に残す（layout.css の --right-min-w）
           !!els.app?.querySelector(".main[data-proxy-panel]"),
           deps.termLayout(),

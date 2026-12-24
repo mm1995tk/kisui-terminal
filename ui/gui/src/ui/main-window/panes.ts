@@ -50,14 +50,20 @@ export const TERM_CHROME_WIDTH = TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH;
 export const TREE_RESERVE_HEIGHT = 240;
 
 /**
- * 右のターミナルの、どのペインも MIN_TERM_COLS 列以上になる幅（px）。cellWidth は字 1 つの幅、tree は欄の配置（分けていなければ undefined）。
- * 左右の割合が均等でなければ、いちばん狭いペインで決まる（features/terminal/grid.ts の widthForPanes。ペインの間の隙間も引く）。
+ * どのペインも MIN_TERM_COLS 列以上になる、ペインを並べる場所の幅（px。外側のすき間は含まない）。cellWidth は字 1 つの幅、
+ * gap はペインのすき間、tree は欄の配置（分けていなければ undefined）。
+ * 左右の割合が均等でなければ、いちばん狭いペインで決まる（features/terminal/grid.ts の widthForPanes。ペインの間のすき間も引く）。
  */
-export function termMinWidth(cellWidth: number, tree?: PaneLayout): number {
+function gridMinWidth(
+  cellWidth: number,
+  gap: number,
+  tree?: PaneLayout,
+): number {
   return Math.ceil(
     widthForPanes(
       tree,
       Math.ceil(MIN_TERM_COLS * cellWidth) + TERM_CHROME_WIDTH,
+      gap,
     ),
   );
 }
@@ -68,36 +74,39 @@ export const PROXY_PANEL_MIN_WIDTH = 280;
 export const PROXY_PANEL_RATIO = 0.45;
 
 /**
- * 右の欄の、残したい幅（px）。ペイン 1 つずつが 20 列残る幅（termMinWidth）。
- * プロキシのパネルを開いている間は、パネルが右の欄の右を取るので、パネルを引いたあとのターミナルが 20 列残る幅にする。
+ * 右の欄の、残したい幅（px）。ペイン 1 つずつが 20 列残る幅に、右の欄の端のすき間（左右に gap ずつ）を足す。
+ * プロキシのパネルを開いている間は、パネルと、その左のすき間が右の欄の右を取るので、それを引いたあとのターミナルが 20 列残る幅にする。
  */
 export function rightMinWidth(
   cellWidth: number,
-  proxyPanel: boolean,
+  gap: number,
+  proxyPanel = false,
   tree?: PaneLayout,
 ): number {
-  const term = termMinWidth(cellWidth, tree);
-  return proxyPanel
+  const term = gridMinWidth(cellWidth, gap, tree);
+  const inner = proxyPanel
     ? Math.max(
-        term + PROXY_PANEL_MIN_WIDTH,
-        Math.ceil(term / (1 - PROXY_PANEL_RATIO)),
+        term + gap + PROXY_PANEL_MIN_WIDTH,
+        Math.ceil((term + gap) / (1 - PROXY_PANEL_RATIO)),
       )
     : term;
+  return inner + gap * 2;
 }
 
 /**
  * Window の幅 windowWidth で、サイドバーの幅の上限。右のターミナルが MIN_TERM_COLS 列残る幅まで（下限より狭くはならない）。
- * proxyPanel は、プロキシのパネルを開いているか。tree は、欄の配置（どのペインも 20 列残す）。
+ * gap はペインのすき間、proxyPanel は、プロキシのパネルを開いているか。tree は、欄の配置（どのペインも 20 列残す）。
  */
 export function sidebarMax(
   windowWidth: number,
   cellWidth: number,
+  gap: number,
   proxyPanel = false,
   tree?: PaneLayout,
 ): number {
   return Math.max(
     LIMITS.sidebar[0],
-    Math.floor(windowWidth - rightMinWidth(cellWidth, proxyPanel, tree)),
+    Math.floor(windowWidth - rightMinWidth(cellWidth, gap, proxyPanel, tree)),
   );
 }
 

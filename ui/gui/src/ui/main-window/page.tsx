@@ -456,7 +456,6 @@ function MainWindow(props: {
           bookmarks={bookmarks}
           focusUi={focusUi}
           litSplit={resize.litSplit()}
-          accent={sessions.colors()[terminals.termTarget() ?? ""]}
           scale={scale.scale}
           setFocusError={setFocusError}
         />
