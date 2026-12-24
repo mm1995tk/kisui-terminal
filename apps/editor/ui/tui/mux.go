@@ -164,22 +164,10 @@ func (a *App) muxError(err error) error {
 	return nil
 }
 
-// muxPaneEnv is the environment the pane's shell starts with: the IDE
-// integration and the control socket of this editor (as set up in cli.Main).
-func (a *App) muxPaneEnv() []string {
-	var env []string
-	for _, k := range append([]string{core.EnvSocket}, core.IDEEnvKeys()...) {
-		if v := os.Getenv(k); v != "" {
-			env = append(env, k+"="+v)
-		}
-	}
-	return env
-}
-
 // muxCreate splits a new pane off the editor's pane and focuses it.
 func (a *App) muxCreate() error {
 	m := &a.mux
-	id, err := m.b.Split(a.core.Root, a.muxPaneEnv())
+	id, err := m.b.Split(a.core.Root, core.ReachEnv())
 	if err != nil {
 		return err
 	}
