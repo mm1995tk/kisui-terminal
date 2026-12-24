@@ -16,7 +16,7 @@
                         │                                               │      Space g p     PR の base との差分
                         │                                               │      Space g h     HEAD との差分（変更を差分…
                         │                                               │      Ctrl+`        ターミナル
-                        │                                               │      :q            終了
+                        │                                               │      Space q q     終了
                         │                                               │
                         │                                               │
                         │                                               │

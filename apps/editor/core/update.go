@@ -241,7 +241,14 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if key == "esc" || key == "tab" || key == "space" {
+		// The first screen: its keys are those of the Space tree.
+		if a.Helix.InSpaceTree() {
+			return a.spaceKey(key)
+		}
+		switch key {
+		case "space":
+			a.Helix.Pending = " "
+		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
 		}
