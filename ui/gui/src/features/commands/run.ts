@@ -27,6 +27,7 @@ import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
+import type { Beside } from "../terminal/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
@@ -121,6 +122,8 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** 今出している Tab に、種類の違う Pane を並べる */
+  beside: { port: Pick<Beside, "add"> };
   /** タブを Detached Window へ移す・戻す（#614） */
   detach: Pick<Detach, "toggle" | "reveal" | "shown">;
   terminals: Terminals;
@@ -183,6 +186,13 @@ export function createCommandRunner(deps: {
     stopPage,
   } = deps.pages;
   const { tabPanes } = deps;
+  /** 今の Pane の隣にターミナルを足す。種類の違う Pane を並べた Tab では、ページや DB の隣にも足せる。 */
+  function split(dir: SplitDir) {
+    const t = tabPanes.shown();
+    return t?.mixed && t.active !== undefined
+      ? deps.beside.port.add("terminal", dir, t.active)
+      : tabPanes.split(dir);
+  }
   const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
     deps.tabs;
   const { setTabs } = deps.browserTabs;
@@ -373,7 +383,7 @@ export function createCommandRunner(deps: {
         if (!tabPanes.shown()?.zoomed) tabPanes.swap(c.arg as Direction);
         break;
       case "pane.split":
-        void tabPanes.split(c.arg as SplitDir);
+        void split(c.arg as SplitDir);
         break;
       case "pane.close":
         // どの欄も閉じられる。最後のターミナルなら、serve がタブごと閉じる

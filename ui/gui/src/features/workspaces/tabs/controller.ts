@@ -51,6 +51,7 @@ import {
   visibleTabs,
   dbRefLabel,
   type Gws,
+  type GwsState,
   type TabRef,
 } from "../model.ts";
 import {
@@ -189,10 +190,16 @@ export function createTabs(deps: {
     const m = g && key !== undefined ? mixedOf(g, key) : undefined;
     if (m) lastIn.set(m.id, key!);
   });
-  /** Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。 */
+  /**
+   * Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。つながっていないマシンのターミナルには
+   * 移れないので、並べているページがあれば、そちらにする。
+   */
   const landIn = (d: DisplayTab): TabRef => {
     const last = d.mixed && lastIn.get(d.mixed.id);
-    return d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const want = d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const offline = (r: TabRef) =>
+      r.kind === "term" && untrack(states)[r.target]?.kind !== "connected";
+    return offline(want) ? (d.refs.find((r) => !offline(r)) ?? want) : want;
   };
 
   /** サイドバーのタブの行を押した。そのワークスペースでそのタブを出し、キーをそのタブに向ける。 */
@@ -553,14 +560,7 @@ export function createTabs(deps: {
       else setPickingFor(gid);
       return undefined;
     }
-    const s = sessions()[target];
-    if (!s || states()[target]?.kind !== "connected") {
-      cannot(
-        T("err.tab.add", { machine: labelOf(target) }),
-        T("cannot.tab.disconnected", { machine: labelOf(target) }),
-      );
-      return undefined;
-    }
+    if (!canAddTo(target)) return undefined;
     const id = await createMachineWorkspace(
       target,
       "err.tab.add",
@@ -573,6 +573,40 @@ export function createTabs(deps: {
       from,
     );
     return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、place（足した記録と、そのタブの key を受ける）で、出している Tab に並べて
+   * 出す（beside.ts。#753）。from は newTerminalTab と同じ。作ったタブの key を返す（作れなければ undefined）。
+   */
+  async function newTerminalTabBeside(
+    gid: string,
+    target: string,
+    place: (s: GwsState, key: string) => GwsState,
+    from?: WorkspaceId,
+  ): Promise<string | undefined> {
+    if (!canAddTo(target)) return undefined;
+    const id = await createMachineWorkspace(
+      target,
+      "err.tab.add",
+      (id) =>
+        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id))),
+      undefined,
+      undefined,
+      from,
+    );
+    return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /** マシン target に、ターミナルのタブを足せるか。つながっていなければ、できないことを伝える。 */
+  function canAddTo(target: string): boolean {
+    if (sessions()[target] && states()[target]?.kind === "connected")
+      return true;
+    cannot(
+      T("err.tab.add", { machine: labelOf(target) }),
+      T("cannot.tab.disconnected", { machine: labelOf(target) }),
+    );
+    return false;
   }
 
   /**
@@ -1000,6 +1034,7 @@ export function createTabs(deps: {
     addWorkspaceTab,
     newTerminalTab,
     newTerminalTabAt,
+    newTerminalTabBeside,
     newCommandTabAt,
     createNamedTerminalTab,
     openNewBrowserTabIn,

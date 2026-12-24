@@ -107,13 +107,13 @@ describe("dbWindowFooter（Dialog の Key footer の今効く操作。#487）", 
   it("全部効くときは、選んでいるタブの行と、この DB のタブの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(dbWindowFooter(all)), [
       ["Selected", ["x", "s", "f b", "e"]],
-      ["This DB tab", ["c", "t", "r", "h", "p", "P", "d"]],
+      ["This DB tab", ["c", "t", "r", "h", "p", "P", "a", "d"]],
     ]);
   });
 
   it("結果のタブが無く、何も実行しておらず、権限も強めていなければ、選んでいるタブの行は出さず、効く操作だけを出す（#526）", () => {
     assert.deepEqual(shown(dbWindowFooter(none)), [
-      ["This DB tab", ["t", "r", "h", "p", "d"]],
+      ["This DB tab", ["t", "r", "h", "p", "a", "d"]],
     ]);
   });
 

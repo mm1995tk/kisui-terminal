@@ -175,6 +175,27 @@
     },
     true,
   );
+  // ページにキーが来たことを、殻に知らせる（1 つの Tab に、ページとほかの Pane を並べているとき、画面が、キーを向けている Pane の印を
+  // ページに移す）。キーが来たときに 1 回と、そのあとの最初の 1 押しで 1 回だけ送る（操作の途中でない window.open を断る WebView でも、
+  // 押したときには届くように）。知らせるだけで、ページが受ける操作は変えない
+  let pressTold = true;
+  const tellFocus = () =>
+    open(window, "kisui-key://focus?n=" + nonce, "_blank");
+  addListener(window, "focus", (ev) => {
+    if (!ev.isTrusted) return;
+    pressTold = false;
+    tellFocus();
+  });
+  addListener(
+    window,
+    "mousedown",
+    (ev) => {
+      if (!ev.isTrusted || pressTold) return;
+      pressTold = true;
+      tellFocus();
+    },
+    true,
+  );
   addListener(window, "blur", () => {
     followUntil = 0;
   });

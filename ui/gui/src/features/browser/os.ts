@@ -156,6 +156,8 @@ export interface BrowserOs {
   ): Promise<Off>;
   /** ページにキーがある間に、修飾キーの無い Esc が押された（#449）。ページにも届く。読み込み中なら止めるのは画面が決める。 */
   onTabEscape(h: (e: { tab: string }) => void): Promise<Off>;
+  /** ページにキーが来た（ページを押した・画面がキーを向けた。#753）。並べているほかの Pane から、キーの行き先の印を移すのに使う。 */
+  onTabFocus(h: (e: { tab: string }) => void): Promise<Off>;
   /** ページの題が変わった。 */
   onTabTitle(h: (e: { tab: string; title: string }) => void): Promise<Off>;
   /**

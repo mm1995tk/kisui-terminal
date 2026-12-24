@@ -66,6 +66,8 @@ export const tauriBrowser: BrowserOs = {
     ),
   onTabEscape: (h) =>
     listen<{ tab: string }>("browser-escape", (e) => h(e.payload)),
+  onTabFocus: (h) =>
+    listen<{ tab: string }>("browser-focus", (e) => h(e.payload)),
   onTabTitle: (h) =>
     listen<{ tab: string; title: string }>("browser-title", (e) =>
       h(e.payload),

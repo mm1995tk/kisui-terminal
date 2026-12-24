@@ -209,6 +209,7 @@ function MainWindow(props: {
     downloads,
     tabs,
     tabPanes,
+    beside,
     scale,
     proxy,
     mic,
@@ -500,6 +501,7 @@ function MainWindow(props: {
           if (refocus) focusTerminal();
         }}
         tabPanes={tabPanes}
+        beside={beside}
         accent={sessions.colors()[terminals.termTarget() ?? ""]}
         onResizeMode={() => resize.enterResize("panes")}
         db={db}

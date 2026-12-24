@@ -66,6 +66,15 @@ export type PageRef = BrowserRef | DbRef;
 export const termKey = (target: string, ws: WorkspaceId): string =>
   JSON.stringify(["t", target, ws]);
 
+/** termKey の中身。termKey でなければ undefined。 */
+export function termOfKey(
+  key: string,
+): { target: string; ws: WorkspaceId } | undefined {
+  if (!key.startsWith('["t",')) return undefined;
+  const [, target, ws] = JSON.parse(key) as string[];
+  return { target, ws };
+}
+
 /** ブラウザのタブ（id）を指すキー。 */
 export const browserKey = (id: string): string => JSON.stringify(["b", id]);
 

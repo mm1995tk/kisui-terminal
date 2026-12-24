@@ -106,7 +106,7 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   it("全部効くときは、移動の行と、このページの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(footer(full)), [
       ["Navigate", ["h", "l", "r", "c", "u"]],
-      ["This page", ["y", "e", "s", "/", "b", "B", "i", "d"]],
+      ["This page", ["y", "e", "s", "/", "b", "B", "i", "a", "d"]],
     ]);
   });
 
@@ -126,6 +126,7 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
         "bookmark",
         "bookmarks",
         "DevTools",
+        "panes",
         "detach",
       ],
     );
@@ -139,14 +140,14 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   it("今できない操作は出さない（履歴が無ければ h l、読み込み中でなければ c、シークレットなら s）", () => {
     assert.deepEqual(shown(footer(tab({ incognito: true }))), [
       ["Navigate", ["r", "u"]],
-      ["This page", ["y", "e", "/", "b", "B", "i", "d"]],
+      ["This page", ["y", "e", "/", "b", "B", "i", "a", "d"]],
     ]);
   });
 
   it("新しいタブのページは、ページが無いので、URL を打つ u と、ブックマークの一覧 B だけ", () => {
     assert.deepEqual(shown(footer(tab({ url: NEW_TAB_URL }))), [
       ["Navigate", ["u"]],
-      ["This page", ["B"]],
+      ["This page", ["B", "a"]],
     ]);
   });
 

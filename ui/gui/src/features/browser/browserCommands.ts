@@ -101,7 +101,7 @@ export function createBrowserCommands(deps: {
   browserTabs: Pick<BrowserTabs, "tabs">;
   tabs: Pick<
     Tabs,
-    "closeTabRow" | "setTabName" | "newBrowserTab" | "newBrowserTabAt"
+    "closeContent" | "setTabName" | "newBrowserTab" | "newBrowserTabAt"
   >;
   pages: Pick<Pages, "navPage" | "stopPage" | "goToChecked" | "hasPage">;
   bookmarks: Pick<Bookmarks, "bookmarkPageChecked" | "readBookmarks">;
@@ -271,7 +271,8 @@ export function createBrowserCommands(deps: {
       remote: true,
       run: (args, c) => {
         const { e } = resolve(args, c);
-        deps.tabs.closeTabRow(e.gws.id, refKey(e.ref));
+        // 違う種類の Pane と並べていても、指したページだけを閉じる
+        deps.tabs.closeContent(e.ref);
         return { id: e.id };
       },
     },

@@ -97,6 +97,7 @@ import {
   setSharedTree,
   sharedTree,
 } from "./workspaces/mixed.ts";
+import { createBeside } from "./workspaces/beside.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createDbCommands } from "./db/dbCommands.ts";
 import { createBrowserCommands } from "./browser/browserCommands.ts";
@@ -656,6 +657,18 @@ export function createFeatures(deps: {
     cannot: workspaces.cannot,
     focusTerminal,
   });
+  // 今出している Tab に、種類の違う Pane を並べる・外す（ペインの Dialog。#753）
+  const beside = createBeside({
+    workspaces,
+    browserTabs,
+    tabs,
+    db,
+    tabPanes,
+    browser: deps.browser,
+    detached: (ref) => detachMade()?.isDetached(ref) ?? false,
+    cannot: workspaces.cannot,
+    focusTerminal,
+  });
   const proxy = createProxy({
     sessions,
     workspaces,
@@ -677,6 +690,7 @@ export function createFeatures(deps: {
     workspaces,
     tabs,
     tabPanes,
+    beside,
     terminals,
     browserTabs,
     pages,
@@ -813,6 +827,7 @@ export function createFeatures(deps: {
     downloads,
     tabs,
     tabPanes,
+    beside,
     scale,
     proxy,
     detach,

@@ -21,7 +21,7 @@ import {
   type SplitDir,
 } from "#base/panes/tree.ts";
 import type { Gws, GwsState } from "./model.ts";
-import { refKey, termKey, type TabRef } from "./refs.ts";
+import { refKey, termKey, termOfKey, type TabRef } from "./refs.ts";
 
 /** 2 つ以上の中身を並べた Tab 1 つ。 */
 export interface MixedTab {
@@ -418,8 +418,8 @@ export function changedTargets(now: GwsState, before: GwsState): string[] {
     for (const t of x) {
       if (y.has(t)) continue;
       for (const leaf of layoutPanes(t)) {
-        const p = paneOfKey(leaf);
-        if (p) out.add(p.target);
+        const at = paneOfKey(leaf) ?? termOfKey(leaf);
+        if (at) out.add(at.target);
       }
     }
   return [...out];

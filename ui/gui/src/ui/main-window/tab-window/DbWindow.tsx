@@ -93,6 +93,8 @@ export function DbWindow(props: {
   onFocusTree: () => void;
   /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
   onDetach: () => void;
+  /** このタブのペインの Dialog に替える（`a`） */
+  onPanes: () => void;
   /**
    * 閉じる。refocus なら、閉じたあと、SQL の入力欄にキーを向け直す（Enter・何か操作をしたあと。開く前の所が、閉じた結果のタブのことがあるため）。
    * refocus でなければ、開く前にキーがあった所に戻る（何もせずに Esc。ほかの Dialog に替わるときも、その Dialog が自分でキーを取る）
@@ -227,6 +229,9 @@ export function DbWindow(props: {
       case "elevateEnd":
         acted = true;
         void props.db.endElevation(id);
+        break;
+      case "panes":
+        props.onPanes();
         break;
       case "detach":
         props.onClose(false);
