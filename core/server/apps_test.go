@@ -1,0 +1,688 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+)
+
+// fakeAppName は、テストの実行ファイル自身が動かす App（TestMain が fakeApp を呼ぶ）。
+const fakeAppName = "fake"
+
+// fakeAsk は fakeApp への頼み。1 つだけ付ける。
+type fakeAsk struct {
+	Echo  *int   `json:"echo,omitempty"`  // 同じ番号を返す
+	Env   string `json:"env,omitempty"`   // その環境変数を返す
+	Lines int    `json:"lines,omitempty"` // 1 KiB の行を、その数だけ返す
+	Half  bool   `json:"half,omitempty"`  // 行の前の半分だけを書く。次の頼みで残りを書く
+	Stall string `json:"stall,omitempty"` // そのファイルができるまで、次の頼みを読まない
+	Exit  *int   `json:"exit,omitempty"`  // その終了コードで終わる
+	Panic bool   `json:"panic,omitempty"`
+	Hang  bool   `json:"hang,omitempty"` // 標準入力が閉じても終わらない
+}
+
+// fakeReply は fakeApp が書く 1 件。
+type fakeReply struct {
+	Echo int    `json:"echo"`
+	Env  string `json:"env"`
+	Cwd  string `json:"cwd"`
+	Half string `json:"half"`
+	Line string `json:"line"`
+}
+
+// fakeApp は `kisui app fake <path>` の代わり。標準入力が閉じたら、受けた頼みの数を <path>.ended に書いて終わる。
+func fakeApp(path string) int {
+	code := runFakeApp(path)
+	fmt.Print(AppExitLine(code))
+	return code
+}
+
+func runFakeApp(path string) int {
+	in := bufio.NewReader(os.Stdin)
+	enc := json.NewEncoder(os.Stdout)
+	half, hang := false, false
+	for n := 0; ; n++ {
+		line, err := in.ReadBytes('\n')
+		if err != nil {
+			if hang {
+				select {}
+			}
+			_ = os.WriteFile(path+".tmp", fmt.Append(nil, n), 0o644)
+			_ = os.Rename(path+".tmp", path+".ended") // 書きかけを読ませない
+			return 0
+		}
+		var ask fakeAsk
+		if err := json.Unmarshal(line, &ask); err != nil {
+			fmt.Fprintf(os.Stderr, "bad line: %q\n", line)
+			return 9
+		}
+		if ask.Stall != "" {
+			for _, err := os.Stat(ask.Stall); err != nil; _, err = os.Stat(ask.Stall) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			continue
+		}
+		if half {
+			fmt.Print("-half\"}\n")
+			half = false
+		}
+		r := fakeReply{Echo: 0, Env: "", Cwd: "", Half: "", Line: ""}
+		switch {
+		case ask.Echo != nil:
+			r.Echo = *ask.Echo
+			r.Cwd, _ = os.Getwd()
+		case ask.Env != "":
+			r.Env = ask.Env + "=" + os.Getenv(ask.Env)
+		case ask.Lines > 0:
+			r.Line = strings.Repeat("x", 1000)
+			for range ask.Lines {
+				_ = enc.Encode(r)
+			}
+			continue
+		case ask.Half:
+			fmt.Print(`{"half":"first`)
+			half = true
+			continue
+		case ask.Exit != nil:
+			fmt.Fprintln(os.Stderr, "first line\nleaving")
+			return *ask.Exit
+		case ask.Panic:
+			panic("boom")
+		case ask.Hang:
+			hang = true
+		}
+		_ = enc.Encode(r)
+	}
+}
+
+func echo(n int) fakeAsk {
+	return fakeAsk{Echo: &n, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+}
+
+func exitWith(code int) fakeAsk {
+	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: &code, Panic: false, Hang: false}
+}
+
+// appWindow は、App のペインを 1 つ見ている Window。届いた分を app.ack で返す（noAck なら返さない）。
+type appWindow struct {
+	t      *testing.T
+	c      *rpc.Conn
+	ws, id string
+
+	mu      sync.Mutex
+	noAck   bool
+	seq     int64
+	replies []fakeReply
+	exits   []appExit
+	notes   notes
+}
+
+type appExit struct {
+	Code  int    `json:"code"`
+	Error string `json:"error"`
+}
+
+// newAppWindow は、sock の serve につないだ Window。ws と id は、あとで入れてもよい。
+func newAppWindow(t *testing.T, sock, ws, id string) *appWindow {
+	t.Helper()
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &appWindow{
+		t: t, c: nil, ws: ws, id: id, mu: sync.Mutex{}, noAck: false, seq: 0, replies: nil, exits: nil,
+		notes: notes{mu: sync.Mutex{}, got: nil},
+	}
+	w.mu.Lock()
+	w.c = rpc.NewConn(conn, rpc.JSON{MaxLine: 0}, w.handle)
+	w.mu.Unlock()
+	t.Cleanup(func() { w.c.Close() })
+	if err := w.c.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func (w *appWindow) handle(ctx context.Context, m *rpc.Message) (any, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch m.Method {
+	case "app.message":
+		var p struct {
+			ID       string      `json:"id"`
+			Seq      int64       `json:"seq"`
+			Messages []fakeReply `json:"messages"`
+		}
+		if err := json.Unmarshal(m.Params, &p); err != nil || p.Seq <= w.seq || p.ID != w.id {
+			w.t.Errorf("app.message (after seq %d): %v %s", w.seq, err, m.Params)
+		}
+		w.seq = p.Seq
+		w.replies = append(w.replies, p.Messages...)
+		if !w.noAck {
+			go w.ack()
+		}
+	case "app.exit":
+		var e appExit
+		if err := json.Unmarshal(m.Params, &e); err != nil {
+			w.t.Error(err)
+		}
+		w.exits = append(w.exits, e)
+	}
+	return w.notes.handle(ctx, m)
+}
+
+func (w *appWindow) ack() {
+	w.mu.Lock()
+	seq := w.seq
+	w.mu.Unlock()
+	_ = w.c.Notify("app.ack", map[string]any{"workspaceId": w.ws, "id": w.id, "seq": seq})
+}
+
+func (w *appWindow) open() appOpenResult {
+	w.t.Helper()
+	var r appOpenResult
+	if err := w.c.Call(context.Background(), "app.open", map[string]any{"workspaceId": w.ws, "id": w.id}, &r); err != nil {
+		w.t.Fatal(err)
+	}
+	return r
+}
+
+func (w *appWindow) trySend(asks ...fakeAsk) error {
+	return w.c.Call(context.Background(), "app.send", map[string]any{"workspaceId": w.ws, "id": w.id, "messages": asks}, nil)
+}
+
+func (w *appWindow) send(asks ...fakeAsk) {
+	w.t.Helper()
+	if err := w.trySend(asks...); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// got は届いた返事。
+func (w *appWindow) got() []fakeReply {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]fakeReply{}, w.replies...)
+}
+
+// waitReplies は、返事が全部で n 件届くのを待つ。
+func (w *appWindow) waitReplies(n int) []fakeReply {
+	w.t.Helper()
+	waitFor(w.t, fmt.Sprintf("%d replies", n), func() bool { return len(w.got()) >= n })
+	r := w.got()
+	if len(r) != n {
+		w.t.Fatalf("%d replies, want %d", len(r), n)
+	}
+	return r
+}
+
+func (w *appWindow) waitExit() appExit {
+	w.t.Helper()
+	var e appExit
+	waitFor(w.t, "app.exit", func() bool {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if len(w.exits) > 0 {
+			e = w.exits[0]
+			w.exits = w.exits[1:]
+			return true
+		}
+		return false
+	})
+	return e
+}
+
+// panes は、ワークスペースの App のペインの id。
+func (w *appWindow) panes() []string {
+	w.t.Helper()
+	var out []string
+	for _, x := range listWS(w.t, w.c).Workspaces {
+		for _, e := range x.Extras {
+			if e.Kind == kindApp {
+				out = append(out, e.ID)
+			}
+		}
+	}
+	return out
+}
+
+func appRequestOf(pane, token, name, target string) panecmd.Request {
+	return panecmd.Request{
+		Cmd: "open-app", Pane: pane, Token: token, Target: target, Name: name, Env: []string{"PATH=/from/the/pane:" + os.Getenv("PATH")},
+		Dir: "", Argv: nil, Cwd: "", Title: "", To: "", Text: "", Keys: nil, Lines: 0, Workspace: "", New: false,
+		Connection: "", Variant: "", SQL: "", MaxRows: 0, Machine: "", Command: "", Args: nil, Long: false, Probe: false, Program: "",
+	}
+}
+
+// appServer は、fakeApp を動かせる serve と、ワークスペース 1 つを見ている Window。openPane は `kisui open --app fake <file>`。
+func appServer(t *testing.T) (srv *Server, sock string, w *appWindow, openPane func(file string) panecmd.Reply) {
+	t.Helper()
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
+	w = newAppWindow(t, sock, "", "")
+	var first string
+	w.ws, first = createWS(t, w.c)
+	token := termToken(t, srv, first)
+	return srv, sock, w, func(file string) panecmd.Reply {
+		return paneCmdDo(t, sock, appRequestOf(first, token, fakeAppName, file))
+	}
+}
+
+// startApp は、App のペインを開いて App を始め、開いたファイルを返す。
+func startApp(t *testing.T, w *appWindow, openPane func(string) panecmd.Reply) string {
+	t.Helper()
+	file := filepath.Join(normalizePath(t.TempDir()), "a.txt")
+	r := openPane(file)
+	if !r.OK {
+		t.Fatalf("open: %+v", r)
+	}
+	w.id = r.ID
+	w.open()
+	return file
+}
+
+func endedWith(t *testing.T, file, want string) {
+	t.Helper()
+	waitFor(t, "the end of the app", func() bool { _, err := os.Stat(file + ".ended"); return err == nil })
+	if b, err := os.ReadFile(file + ".ended"); err != nil || string(b) != want {
+		t.Errorf("the app got %q messages, want %s (%v)", b, want, err)
+	}
+}
+
+// App のペイン：app.open で始まり、メッセージが両方の向きに届く。環境変数は、ペインを名乗るものが抜け、開いたペインの PATH が入る。
+// ペインを閉じると、標準入力が閉じて終わる。App のペインは、いくつでも開ける。
+func TestAppPane(t *testing.T) {
+	t.Setenv(panecmd.EnvPane, "t99")
+	_, _, w, openPane := appServer(t)
+	if r := openPane("relative.txt"); r.OK {
+		t.Error("a relative path opened")
+	}
+	if r := openPane("/no/such/folder/a.txt"); r.OK {
+		t.Error("a path in a folder that does not exist opened")
+	}
+	file := startApp(t, w, openPane)
+	if err := w.c.Call(context.Background(), "text.open", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("text.open of an app: %v", err)
+	}
+	pid := w.open().PID
+	if r := w.open(); r.PID != pid || r.Received != 0 {
+		t.Errorf("app.open again: %+v, want pid %d", r, pid)
+	}
+	env := func(name string) fakeAsk {
+		return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+	}
+	w.send(echo(1), env(panecmd.EnvPane), env("PATH"))
+	got := w.waitReplies(3)
+	if got[0].Echo != 1 || got[0].Cwd != filepath.Dir(file) {
+		t.Errorf("echo: %+v", got[0])
+	}
+	if got[1].Env != panecmd.EnvPane+"=" {
+		t.Errorf("the app thinks it is in a pane: %q", got[1].Env)
+	}
+	if !strings.HasPrefix(got[2].Env, "PATH=/from/the/pane:") {
+		t.Errorf("PATH of the app: %q", got[2].Env)
+	}
+	view := w.open()
+	if view.PID != pid || view.Received != 3 {
+		t.Errorf("app.open after 3 messages: %+v", view)
+	}
+
+	// 見るのをやめたら届かない。前の app.open をやめても、今見ているものは変わらない
+	leave := func(view int64) {
+		if err := w.c.Notify("app.leave", map[string]any{"workspaceId": w.ws, "id": w.id, "view": view}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leave(view.View - 1)
+	w.send(echo(4))
+	w.waitReplies(4)
+	leave(view.View)
+	w.send(lines(1000))
+	if r := w.open(); r.Received != 5 {
+		t.Fatalf("app.open after app.leave: %+v", r)
+	}
+	w.send(echo(6))
+	waitFor(t, "the reply after app.open", func() bool { got := w.got(); return got[len(got)-1].Echo == 6 })
+
+	if r := openPane(file); !r.OK || len(w.panes()) != 2 {
+		t.Errorf("a second app pane: %+v, panes %v", r, w.panes())
+	}
+	if err := w.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); err != nil {
+		t.Fatal(err)
+	}
+	endedWith(t, file, "6")
+	if err := w.trySend(echo(1)); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("app.send to a closed pane: %v", err)
+	}
+}
+
+// 知らない App と、App の無い serve（配っている版）では、ペインを開かない。
+func TestAppPaneUnknown(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	_, first := createWS(t, c)
+	r := paneCmdDo(t, sock, appRequestOf(first, termToken(t, srv, first), fakeAppName, t.TempDir()))
+	if r.OK || !strings.Contains(r.Error, "no such app") {
+		t.Errorf("open: %+v", r)
+	}
+}
+
+// 自分で終わった App のペインは閉じる。落ちた App のペインは残り、理由が届き、app.open で始め直せる。
+func TestAppExit(t *testing.T) {
+	_, _, w, openPane := appServer(t)
+	startApp(t, w, openPane)
+	pid := w.open().PID
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false})
+	if e := w.waitExit(); e.Code != 2 || !strings.HasPrefix(e.Error, "panic: boom") || len(e.Error) > appStderrTail {
+		t.Errorf("app.exit of a panic: %+v", e)
+	}
+	if got := w.panes(); len(got) != 1 {
+		t.Errorf("the pane of a failed app: %v", got)
+	}
+	if err := w.trySend(echo(1)); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("app.send to an app that failed: %v", err)
+	}
+	if r := w.open(); r.PID == pid || r.Received != 0 {
+		t.Errorf("app.open after a failure: %+v", r)
+	}
+	w.send(echo(5), exitWith(3))
+	if e := w.waitExit(); e.Code != 3 || e.Error != "first line\nleaving" {
+		t.Errorf("app.exit: %+v", e)
+	}
+	if got := w.waitReplies(1); got[0].Echo != 5 {
+		t.Errorf("the message before the end: %+v", got)
+	}
+	w.open()
+	w.send(exitWith(0))
+	if e := w.waitExit(); e.Code != 0 || e.Error != "" {
+		t.Errorf("app.exit of a clean end: %+v", e)
+	}
+	waitFor(t, "the pane of an ended app closes", func() bool { return len(w.panes()) == 0 })
+}
+
+// 標準入力が閉じても終わらない App は、しばらくして止める。serve を止めるときも待ち続けない。
+func TestAppThatDoesNotEnd(t *testing.T) {
+	srv, _, w, openPane := appServer(t)
+	startApp(t, w, openPane)
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true})
+	w.waitReplies(1)
+	a := srv.apps.get(w.id)
+	start := time.Now()
+	srv.Close()
+	if !isClosed(a.done) {
+		t.Error("the app is still there after the shutdown")
+	}
+	if d := time.Since(start); d > 3*appGrace {
+		t.Errorf("the shutdown took %v", d)
+	}
+}
+
+// app.send は、返事を待たずに続けて送っても、送った順に App に届く。App が読まない間も、ほかの要求を待たせない。
+func TestAppSendOrder(t *testing.T) {
+	_, sock, w, openPane := appServer(t)
+	file := startApp(t, w, openPane)
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false})
+
+	// 返事を待たずに送る Window
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	codec := rpc.JSON{MaxLine: 0}.NewCodec(conn, conn)
+	id := int64(0)
+	request := func(method string, params any) {
+		id++
+		b, err := json.Marshal(params)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := codec.Write(&rpc.Message{ID: rpc.IntID(id), Method: method, Params: b, Result: nil, Error: nil}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pane := map[string]any{"workspaceId": w.ws, "id": w.id}
+	next := func(want int64) { // 要求 want の返事まで読む
+		for {
+			m, err := codec.Read()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.IsResponse() && m.ID.String() == rpc.IntID(want).String() {
+				if m.Error != nil {
+					t.Fatal(m.Error)
+				}
+				return
+			}
+		}
+	}
+	request("session.hello", hello(Protocol.Major))
+	next(id)
+	request("app.open", pane)
+	next(id)
+	const n = 2000
+	pad := strings.Repeat("p", 1000) // 全部で、ソケットに溜まる量より多い
+	for i := range n {
+		request("app.send", map[string]any{"workspaceId": w.ws, "id": w.id, "messages": []any{map[string]any{"echo": i, "pad": pad}}})
+	}
+	next(id) // App が何も読まなくても、最後の app.send まで返事が来る
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for want := 0; want < n; {
+		m, err := codec.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Method != "app.message" {
+			continue
+		}
+		var p struct {
+			Seq      int64       `json:"seq"`
+			Messages []fakeReply `json:"messages"`
+		}
+		if err := json.Unmarshal(m.Params, &p); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range p.Messages {
+			if r.Echo != want {
+				t.Fatalf("message %d came as number %d", r.Echo, want)
+			}
+			want++
+		}
+		b, _ := json.Marshal(map[string]any{"workspaceId": w.ws, "id": w.id, "seq": p.Seq})
+		if err := codec.Write(&rpc.Message{ID: nil, Method: "app.ack", Params: b, Result: nil, Error: nil}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func lines(n int) fakeAsk {
+	return fakeAsk{Echo: nil, Env: "", Lines: n, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+}
+
+// Window が app.ack を返さなければ、ackWindow のあたりで止まり、返せば続きが全部届く。Window がいなくなれば、読んで捨てる。
+func TestAppBackPressure(t *testing.T) {
+	_, sock, w, openPane := appServer(t)
+	startApp(t, w, openPane)
+	w.mu.Lock()
+	w.noAck = true
+	w.mu.Unlock()
+	const n = 2000
+	w.send(lines(n))
+	waitFor(t, "the window is full", func() bool { w.mu.Lock(); defer w.mu.Unlock(); return w.seq >= ackWindow })
+	time.Sleep(50 * time.Millisecond)
+	w.mu.Lock()
+	if w.seq > 2*ackWindow {
+		t.Errorf("%d bytes came without an ack", w.seq)
+	}
+	w.noAck = false
+	w.mu.Unlock()
+	w.ack()
+	w.waitReplies(n)
+
+	w.mu.Lock()
+	w.noAck = true
+	w.mu.Unlock()
+	w.send(lines(n))
+	waitFor(t, "the window is full again", func() bool { return len(w.got()) > n })
+	w.c.Close()
+	w2 := newAppWindow(t, sock, w.ws, w.id)
+	// 見ている Window がいない間に App が書いたものは捨てられ、App は止まらない
+	waitFor(t, "the app goes on", func() bool {
+		r := w2.open()
+		return r.Received == 2
+	})
+	before := len(w2.got())
+	w2.send(echo(7))
+	waitFor(t, "echo in the new window", func() bool {
+		got := w2.got()
+		return len(got) > before && got[len(got)-1].Echo == 7
+	})
+	if got := len(w.got()) + len(w2.got()); got > 2*n+1 {
+		t.Errorf("%d replies in both windows", got)
+	}
+}
+
+// 引き継ぎ：App は同じプロセスのまま動き続ける。App がまだ読んでいないメッセージも、App が半分まで書いた行も、失われない。
+// 引き継いだ App の終わりも、同じように届く。
+func TestHandoverKeepsApps(t *testing.T) {
+	_, sock, w, openPane := appServer(t)
+	file := startApp(t, w, openPane)
+	pid := w.open().PID
+	stall := file + ".go"
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: true, Stall: "", Exit: nil, Panic: false, Hang: false},
+		fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: stall, Exit: nil, Panic: false, Hang: false})
+	w.waitReplies(0)
+	// ソケットに入りきらない量を、App が読まない間に送る
+	const n = 5000
+	for i := 0; i < n; i += 100 {
+		var asks []fakeAsk
+		for j := range 100 {
+			a := echo(i + j)
+			a.Env = strings.Repeat("e", 200)
+			asks = append(asks, a)
+		}
+		w.send(asks...)
+	}
+	handOver(t, w.c, sock)
+	w2 := newAppWindow(t, sock, w.ws, w.id)
+	if r := w2.open(); r.PID != pid || r.Received != n+2 {
+		t.Fatalf("app.open after the handover: %+v, want pid %d and %d", r, pid, n+2)
+	}
+	if err := os.WriteFile(stall, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := w2.waitReplies(n + 1)
+	if got[0].Half != "first-half" {
+		t.Errorf("the line cut by the handover: %+v", got[0])
+	}
+	for i, r := range got[1:] {
+		if r.Echo != i {
+			t.Fatalf("message %d came as number %d", r.Echo, i)
+		}
+	}
+
+	// もう一度引き継いでから、落とす。終了コードは分からないが、理由は届き、始め直せる（PATH も同じ）
+	handOver(t, w2.c, sock)
+	w3 := newAppWindow(t, sock, w.ws, w.id)
+	if r := w3.open(); r.PID != pid {
+		t.Fatalf("pid after the second handover: %+v, want %d", r, pid)
+	}
+	w3.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false})
+	if e := w3.waitExit(); e.Code != -1 || !strings.HasPrefix(e.Error, "panic: boom") {
+		t.Errorf("app.exit of an adopted app that failed: %+v", e)
+	}
+	if r := w3.open(); r.PID == pid {
+		t.Errorf("app.open after a failure: %+v", r)
+	}
+	w3.send(fakeAsk{Echo: nil, Env: "PATH", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false})
+	if got := w3.waitReplies(1); !strings.HasPrefix(got[0].Env, "PATH=/from/the/pane:") {
+		t.Errorf("PATH of an app started after the handover: %q", got[0].Env)
+	}
+
+	// 引き継いだ App が自分で終わったら、ペインを閉じる
+	handOver(t, w3.c, sock)
+	w4 := newAppWindow(t, sock, w.ws, w.id)
+	w4.open()
+	w4.send(exitWith(0))
+	if e := w4.waitExit(); e.Code != 0 || e.Error != "" {
+		t.Errorf("app.exit of an adopted app: %+v", e)
+	}
+	waitFor(t, "the pane of an ended app closes", func() bool { return len(w4.panes()) == 0 })
+}
+
+// App を受け取れない（App を知らない版の）serve には、App が動いている間だけ、引き継がない。
+func TestHandoverRefusedForApps(t *testing.T) {
+	srv, _, w, openPane := appServer(t)
+	file := filepath.Join(t.TempDir(), "a.txt")
+	r := openPane(file)
+	if !r.OK {
+		t.Fatalf("open: %+v", r)
+	}
+	w.id = r.ID
+	if _, _, err := srv.collect(handoverWriteVersion, nil); err != nil {
+		t.Errorf("no app is running, but: %v", err)
+	}
+	w.open()
+	if _, _, err := srv.collect(handoverWriteVersion, nil); !errors.Is(err, errSuccessorNoApps) {
+		t.Errorf("an app is running: %v", err)
+	}
+	w.send(echo(1))
+	w.waitReplies(1)
+}
+
+// 引き継げずに戻ったときは、App の読み書きが続く。
+func TestHandoverFailureKeepsApps(t *testing.T) {
+	_, sock, w, openPane := appServer(t)
+	startApp(t, w, openPane)
+	t.Setenv(handoverChildEnv, sock+".other") // 状態を受け取ってから、ソケットの場所が違うので断る
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.c.Call(context.Background(), "server.handover", map[string]any{"executable": exe}, nil); err == nil {
+		t.Fatal("the handover did not fail")
+	}
+	w.send(echo(1))
+	w.waitReplies(1)
+}
+
+func TestStderrTail(t *testing.T) {
+	long := strings.Repeat("a line\n", 2000)
+	for _, tc := range []struct{ name, in, want string }{
+		{"short", "one\ntwo\n", "one\ntwo"},
+		{"long", long + "the end\n", strings.Repeat("a line\n", 583) + "the end"},
+		{"panic", long + "panic: bad\n\n" + long, ("panic: bad\n\n" + long)[:appStderrTail]},
+		{"empty", "", ""},
+	} {
+		f, err := unlinkedTemp()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(f, tc.in); err != nil {
+			t.Fatal(err)
+		}
+		if got := stderrTail(f); got != strings.TrimSpace(tc.want) {
+			t.Errorf("%s: %d bytes %.40q, want %d bytes", tc.name, len(got), got, len(tc.want))
+		}
+		f.Close()
+	}
+	if got := stderrTail(nil); got != "" {
+		t.Errorf("no file: %q", got)
+	}
+}

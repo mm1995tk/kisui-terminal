@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -102,6 +104,7 @@ func runServe(args []string) int {
 			c, err := config.Load(buildinfo.Suffix())
 			return c.StartDir, c.Shell, err == nil
 		},
+		Apps: slices.Sorted(maps.Keys(installed)),
 		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
 		PaneReachAll: func() bool {
 			c, err := config.Load(buildinfo.Suffix())

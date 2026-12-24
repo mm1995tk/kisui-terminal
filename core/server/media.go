@@ -30,13 +30,17 @@ const mediaChunk = 4 << 20
 // extraPane はターミナルでない欄。GUI へは Workspace.extras で届く。
 type extraPane struct {
 	ID string `json:"id"`
-	// Kind は欄の種類："video"・"image"・"pdf"（fileKinds）。
+	// Kind は欄の種類："video"・"image"・"pdf"（fileKinds）と、"text"（textview.go）、"app"（apps.go）。
 	Kind string `json:"kind"`
-	// Path は動画・画像・PDF のファイルの絶対パス。
+	// App は、動かす App の名前（"app" だけ）。
+	App string `json:"app,omitempty"`
+	// Path は動画・画像・PDF のファイルの絶対パス。App のペインでは、App が開くファイルかフォルダ。
 	Path string `json:"path"`
 	// MIME と Size は、GUI が開けるかと、取る量を決めるため。
 	MIME string `json:"mime"`
 	Size int64  `json:"size"`
+	// EnvPath は、App に渡す PATH（開いたペインのシェルのもの）。空なら、この serve のもの。Window には送らない。
+	EnvPath string `json:"-"`
 }
 
 // maxOpenURL は GUI に外部ブラウザで開かせる URL の長さの上限（バイト）。
@@ -80,11 +84,13 @@ func fileExtra(kind, path, mime string, fi os.FileInfo) (extraPane, error) {
 		return extraPane{}, fmt.Errorf("the %s is too large (%d bytes, at most %d): %s", kind, fi.Size(), fk.maxSize, path)
 	}
 	return extraPane{
-		Kind: kind,
-		Path: path,
-		MIME: mime,
-		Size: fi.Size(),
-		ID:   "",
+		Kind:    kind,
+		Path:    path,
+		MIME:    mime,
+		Size:    fi.Size(),
+		ID:      "",
+		App:     "",
+		EnvPath: "",
 	}, nil
 }
 
@@ -116,8 +122,12 @@ func (w *wsManager) openExtra(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	return w.addExtra(wsID, claim, e)
 }
 
-// sameKindExtra は st で kind の欄（欄の中から開いたものか、shj が開かせたもの）の id。無ければ ""。w.mu を持って呼ぶ。
+// sameKindExtra は st で kind の欄（欄の中から開いたものか、shj が開かせたもの）の id。無ければ ""。App のペインは入れ替えない
+// （入れ替えると、その App の保存していない編集が失われる）ので、いつも ""。w.mu を持って呼ぶ。
 func sameKindExtra(st *wsState, kind string) string {
+	if kind == kindApp {
+		return ""
+	}
 	for _, x := range st.allExtras() {
 		if x.Kind == kind {
 			return x.ID
@@ -127,7 +137,7 @@ func sameKindExtra(st *wsState, kind string) string {
 }
 
 // addExtra は e をワークスペースの欄に足し、GUI に出させる。claim が nil なら欄の中から開いたもの（閉じるまで残る）、
-// そうでなければその shj が開かせたもの（shj が終わると消える）。欄は種類ごとにワークスペースに 1 つで、
+// そうでなければその shj が開かせたもの（shj が終わると消える）。欄は（App のペインを除いて）種類ごとにワークスペースに 1 つで、
 // 開いてあれば（どちらが開いたものでも）その場所で新しいものと入れ替える（開くたびに増えないように）。
 func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, error) {
 	if err := w.srv.needWindow(); err != nil {
@@ -160,7 +170,7 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	w.nextExtra++
 	e.ID = fmt.Sprintf("x%d", w.nextExtra)
 	// 写しを置き換える（recompute が渡した写しと、配列を分け合わないように）
-	sameKind := func(x extraPane) bool { return x.Kind == e.Kind }
+	sameKind := func(x extraPane) bool { return e.Kind != kindApp && x.Kind == e.Kind }
 	st.extras = slices.DeleteFunc(slices.Clone(st.extras), sameKind)
 	for _, c := range st.shjs { // 種類ごとにワークスペースに 1 つ。ほかの shj が開かせたものも入れ替える
 		c.extras = slices.DeleteFunc(slices.Clone(c.extras), sameKind)
@@ -197,6 +207,7 @@ func (w *wsManager) closeExtra(wsID, id string) {
 	}
 	w.mu.Unlock()
 	w.srv.texts.close(id)
+	w.srv.apps.close(id)
 	w.recompute()
 }
 
@@ -227,11 +238,13 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 	st := w.reg[wsID]
 	if st == nil {
 		return extraPane{
-			ID:   "",
-			Kind: "",
-			Path: "",
-			MIME: "",
-			Size: 0,
+			ID:      "",
+			Kind:    "",
+			Path:    "",
+			MIME:    "",
+			Size:    0,
+			App:     "",
+			EnvPath: "",
 		}, false
 	}
 	for _, e := range st.allExtras() {
@@ -240,11 +253,13 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 		}
 	}
 	return extraPane{
-		ID:   "",
-		Kind: "",
-		Path: "",
-		MIME: "",
-		Size: 0,
+		ID:      "",
+		Kind:    "",
+		Path:    "",
+		MIME:    "",
+		Size:    0,
+		App:     "",
+		EnvPath: "",
 	}, false
 }
 
