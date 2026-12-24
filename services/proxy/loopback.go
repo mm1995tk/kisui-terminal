@@ -49,6 +49,9 @@ type loopback struct {
 	relays map[string]string // リモートのポート → 中継の手元の待ち受け口（host:port）
 }
 
+// localhostV4 は、localhost の IPv4 のアドレス。
+var localhostV4 = netip.AddrFrom4([4]byte{127, 0, 0, 1})
+
 // newLoopback は、base を土台にした、このマシンのループバックの別名。
 func newLoopback(base string) *loopback {
 	return &loopback{
@@ -167,16 +170,21 @@ func (l *loopback) restore(r *http.Request) bool {
 }
 
 // relay は、別名で頼まれた行き先（元のホスト host と、その scheme）に、実際につなぐ先。"" なら host にそのままつなぐ。
-// リモートのマシンのループバックで、中継していないポートなら、エラー。
+// リモートのマシンのループバックで、中継していないポートなら、エラー。中継の先はリモートの localhost なので、127.0.0.2 のような
+// ほかのループバックのアドレスも、エラー（同じポートの別のサービスに届かないように。URL バーから開くときの
+// ui/gui/src-tauri/src/open_url.rs の reaches_localhost と同じ）。
 func (l *loopback) relay(host, scheme string) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !l.remote {
 		return "", nil
 	}
-	_, port, err := net.SplitHostPort(withPortOf(host, scheme))
+	h, port, err := net.SplitHostPort(withPortOf(host, scheme))
 	if err != nil {
 		return "", err
+	}
+	if ip, err := netip.ParseAddr(strings.TrimSuffix(h, ".")); err == nil && ip.Is4() && ip.IsLoopback() && ip != localhostV4 {
+		return "", fmt.Errorf("%s of the remote machine is not relayed; only its localhost is", ip)
 	}
 	if to := l.relays[port]; to != "" {
 		return to, nil

@@ -232,7 +232,29 @@ func TestRemoteLoopbackGoesThroughTheRelay(t *testing.T) {
 	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get(FailureHeader) == "" {
 		t.Errorf("a port without a relay: %d %v", resp.StatusCode, resp.Header)
 	}
-	list := waitDone(t, store, 2)
+	// localhost の中継には、localhost のほかの書き方だけを通す（127.0.0.2 の同じポートは、リモートの別のサービス）
+	for host, want := range map[string]int{
+		"app.":            http.StatusOK,
+		"ip4--127-0-0-1.": http.StatusOK,
+		"ip4--0-0-0-0.":   http.StatusOK,
+		"ip6--1.":         http.StatusOK,
+		"ip4--127-0-0-2.": http.StatusBadGateway,
+	} {
+		for _, dot := range []string{"", "."} {
+			if host == "ip6--1." && dot != "" {
+				continue // `[::1].` は、ホストとして正しくない
+			}
+			resp, err := c.Get("http://" + host + base + dot + ":3000/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != want {
+				t.Errorf("%s%s = %d, want %d", host, dot, resp.StatusCode, want)
+			}
+		}
+	}
+	list := waitDone(t, store, 11)
 	if list[0].Host != "localhost:3000" || list[1].State != StateFailed {
 		t.Errorf("flows = %+v", list)
 	}
@@ -247,7 +269,10 @@ func TestRemoteLoopbackGoesThroughTheRelay(t *testing.T) {
 	if err := send("http://localhost:" + strconv.Itoa(portOf(t, up.URL)) + "/"); err == nil {
 		t.Error("resent to the same port of this machine")
 	}
-	if f := waitDone(t, store, 3)[2]; f.Status != http.StatusOK {
+	if err := send("http://127.0.0.2:3000/"); err == nil {
+		t.Error("resent 127.0.0.2 to localhost")
+	}
+	if f := waitDone(t, store, 12)[11]; f.Status != http.StatusOK {
 		t.Errorf("resent = %+v", f)
 	}
 }
