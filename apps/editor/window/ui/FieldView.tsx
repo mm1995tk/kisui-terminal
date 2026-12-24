@@ -4,7 +4,7 @@ import type { Field } from "../features/wire.ts";
 import { useEditorUi } from "./context.ts";
 
 /**
- * 入力欄。描くだけで、文字は shj に送り、届いた文章とカーソルを出す（打つ所は EditorView の隠れた入力欄）。
+ * 入力欄。描くだけで、文字は shj に送り、届いた文章とカーソルを出す（打つ所は、隠れた入力欄（TypingField.tsx））。
  */
 export function FieldView(props: { field: Field }): JSX.Element {
   const ui = useEditorUi();

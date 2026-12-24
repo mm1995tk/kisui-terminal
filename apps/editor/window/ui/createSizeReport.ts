@@ -1,0 +1,77 @@
+import { createEffect, on, onCleanup, type Accessor } from "solid-js";
+
+import { throttle } from "#gui/ui/components/throttle.ts";
+import type { Shares } from "../features/borders.ts";
+import type { Box, Cell } from "../features/geometry.ts";
+import {
+  SizeReport,
+  sizeMsg,
+  type Measured,
+  type SizeMsg,
+} from "../features/screenSize.ts";
+import type { EditorUi } from "./context.ts";
+import { SIDE_ROW_PX } from "./sideRow.ts";
+import { NODE_PX } from "./TreePane.tsx";
+
+/** 大きさが変わり続けるとき、shj に知らせる間隔（ms）。 */
+const SIZE_MS = 80;
+
+/** 大きさを測る要素。 */
+export interface SizedEls {
+  /** 画面の全体 */
+  root: HTMLElement;
+  /** 上下の帯を除いた場所 */
+  mid: HTMLElement;
+  /** kisui のサイドバーに出しているもの */
+  outer: HTMLElement | undefined;
+}
+
+function measure({ root, mid, outer }: SizedEls, region: Box): Measured {
+  const middle = mid.getBoundingClientRect();
+  const beside = mid.querySelector(".ed-side")?.getBoundingClientRect();
+  const sideWidth = beside?.width ?? 0;
+  return {
+    all: root.getBoundingClientRect(),
+    middle,
+    region: region.bottom - region.top,
+    sideWidth,
+    // offset… は、サイドバーを縮めて描く前の値
+    side: outer?.isConnected
+      ? {
+          width: outer.offsetWidth,
+          height: outer.offsetHeight,
+          row: SIDE_ROW_PX,
+        }
+      : { width: sideWidth, height: middle.height, row: NODE_PX },
+  };
+}
+
+/** 画面の大きさと境目の位置を、変わるたびに shj に知らせる。つながって最初に知らせた後に、attach を呼ぶ。 */
+export function createSizeReport(o: {
+  els: () => SizedEls;
+  ui: Pick<EditorUi, "cell" | "layout" | "region" | "shares" | "send">;
+  up: Accessor<boolean>;
+  attach: () => void;
+}): {
+  /** 今の境目の位置（shj に知らせる割合） */
+  borders(): Shares;
+  /** つながった。大きさを知らせ直す */
+  restart(): void;
+} {
+  const { layout, region, shares, send } = o.ui;
+  const now = (): SizeMsg | undefined =>
+    sizeMsg(measure(o.els(), region()), shares(), o.ui.cell);
+  const size = new SizeReport(send, o.attach);
+  const report = throttle(() => {
+    if (o.up()) size.tell(now());
+  }, SIZE_MS);
+  onCleanup(() => report.cancel());
+  createEffect(on([layout, shares], () => report(), { defer: true }));
+  return {
+    borders: () => now()?.borders ?? {},
+    restart: () => {
+      size.reset();
+      report();
+    },
+  };
+}

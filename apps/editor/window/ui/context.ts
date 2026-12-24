@@ -1,6 +1,7 @@
 // エディタの画面の部品どうしで分け合うもの。EditorView が作って配る。
 import { createContext, useContext, type Accessor } from "solid-js";
 
+import type { Shares } from "../features/borders.ts";
 import type { Box, Cell } from "../features/geometry.ts";
 import type { EditorStore } from "../features/store.ts";
 import type { SavedScroll } from "../features/textScroll.ts";
@@ -35,7 +36,7 @@ export interface EditorUi {
   /** 部品の大きさが変わった */
   moved(): void;
   /** 境目の位置（前の部分の割合）。動かしていないものは無い */
-  shares: Accessor<Partial<Record<Border, number>>>;
+  shares: Accessor<Shares>;
   setShare(b: Border, share: number | undefined): void;
   /** 置いてある文章（key ごと）。増減すると変わる */
   text(key: string): PlacedText | undefined;

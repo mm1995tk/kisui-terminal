@@ -53,6 +53,21 @@ export function spot(
   };
 }
 
+/** 画面の box に置いた文章の、行 row・桁 col の左上の、画面の左上からの場所（px）。文章からはみ出す所は、端に寄せる。 */
+export function caretSpot(
+  at: Place,
+  box: Box,
+  seen: TextPort,
+  cell: Cell,
+): { x: number; y: number } {
+  const p = spot(at.row, at.col, seen, cell);
+  const inside = (x: number, most: number) => Math.max(0, Math.min(x, most));
+  return {
+    x: box.left + inside(p.x, box.right - box.left - cell.w),
+    y: box.top + inside(p.y, box.bottom - box.top - cell.h),
+  };
+}
+
 /** 行番号の場所に出す文字。番号の無い行では空。 */
 export function numberOf(row: Row, at: number, edit: Edit): string {
   if (row.no < 0 || row.line.note) return "";

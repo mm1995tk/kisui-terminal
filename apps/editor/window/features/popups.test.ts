@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { hintParts, keyGrid, leftOf } from "./popups.ts";
+import { hintParts, keyGrid, leftOf, popupToDismiss } from "./popups.ts";
+import type { Popup, PopupName } from "./wire.ts";
 
 const items = (n: number, name = "save file") =>
   Array.from({ length: n }, () => ({ key: "w", label: [{ s: name }] }));
@@ -37,4 +38,19 @@ it("案内を、名前とキーに分ける", () => {
     { name: "zoom", key: "K" },
     { name: "more", key: "" },
   ]);
+});
+
+it("下の画面を押したら、一番上のポップアップを閉じる。押したことを下に渡さないものは除く", () => {
+  const dismissed = (...names: PopupName[]) =>
+    popupToDismiss(
+      names.map((name): Popup => ({
+        name,
+        at: { kind: "place", place: "top" },
+      })),
+    );
+  assert.equal(dismissed(), undefined);
+  assert.equal(dismissed("hover", "completion"), "completion");
+  // 帯の行に置くものと、押した所の印は、ポップアップの上にあっても数えない
+  assert.equal(dismissed("hover", "find", "point"), "hover");
+  assert.equal(dismissed("hover", "trust"), undefined);
 });

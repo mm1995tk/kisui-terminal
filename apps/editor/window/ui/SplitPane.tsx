@@ -1,17 +1,8 @@
 import { createSignal, type JSX } from "solid-js";
 
+import { DEFAULT_SHARE } from "../features/borders.ts";
 import type { Border } from "../features/wire.ts";
 import { useEditorUi } from "./context.ts";
-
-/** 境目を動かしていないときの、前の部分の割合。サイドバーは、CSS で幅の上限と下限を決める。 */
-export const DEFAULT_SHARE: Readonly<Record<Border, number>> = {
-  side: 0.2,
-  tree: 0.7,
-  panes: 0.5,
-  preview: 0.5,
-  diff: 0.5,
-  search: 0.5,
-};
 
 /** 2 つに分けた場所。境目はドラッグで動き、ダブルクリックで元に戻る。位置は境目の名前ごとに覚える。 */
 export function SplitPane(props: {
