@@ -390,12 +390,17 @@ func TestMenuOfANode(t *testing.T) {
 	}
 }
 
-// The person sees why the window did not do something with the terminal.
+// The person sees why the window did not do something with the terminal, until it
+// is asked for again.
 func TestTerminalFailed(t *testing.T) {
-	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	s, w := open(t, map[string]string{"d/a.txt": "x\n"})
 	send(s, `{"t":"terminalFailed","error":"a program is running"}`)
 	if got := next(t, s, w, "foot"); !strings.Contains(got, "a program is running") {
 		t.Errorf("the status line is %s", got)
+	}
+	send(s, `{"t":"nodeDo","key":"files","row":0,"id":"d","do":"cd"}`)
+	if got := next(t, s, w, "foot"); strings.Contains(got, "a program is running") {
+		t.Errorf("after the next cd the status line is still %s", got)
 	}
 }
 

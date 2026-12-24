@@ -1,13 +1,14 @@
-// 文字の並びを、桁の幅に合わせて描ける区間に分ける。幅の数え方は shj と同じ（全角と絵文字は 2 桁、ほかは 1 桁）。
+// 文字の並びを、桁の幅に合わせて描ける区間に分ける。幅は、shj の数え方の表（widths.json。shj のテストが書き出す）で数える。
 // タブは shj が空白に直してから渡すので、ここには来ない。
 
+import widths from "../../core/internal/base/cells/widths.json" with { type: "json" };
 import type { Span } from "./wire.ts";
 
 /**
  * 区間の種類。
  * - plain：等幅の字にある文字。そのまま並べれば、1 文字が 1 桁の幅になる
  * - wide：送り幅が 1em の全角の文字。字の間を足して、1 文字を 2 桁の幅にする
- * - box：等幅の字に無い文字 1 つ（絵文字・アイコン・記号）。送り幅が分からないので、w 桁の箱に入れる
+ * - box：等幅の字に無い文字 1 つ（絵文字・アイコン・記号・結合した字）。送り幅が分からないので、w 桁の箱に入れる
  */
 export interface Run {
   kind: "plain" | "wide" | "box";
@@ -17,31 +18,49 @@ export interface Run {
 }
 
 const ASCII = /^[\x20-\x7e]*$/;
-/** JetBrains Mono にあり、1 桁の幅で並ぶ文字。 */
-const PLAIN =
-  /^[\x20-\x7e\u00a0-\u024f\u0370-\u03ff\u0400-\u052f\u1e00-\u1eff\u2010-\u2027\u2030-\u205e\u2190-\u2193\u2500-\u259f]$/;
-/** 送り幅が 1em の、全角の文字。 */
-const WIDE =
-  /^[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
-/** 2 桁の幅の絵文字。 */
-const EMOJI =
-  /^[\u231a\u231b\u2329\u232a\u23e9-\u23ec\u23f0\u23f3\u25fd\u25fe\u2614\u2615\u2648-\u2653\u267f\u2693\u26a1\u26aa\u26ab\u26bd\u26be\u26c4\u26c5\u26ce\u26d4\u26ea\u26f2\u26f3\u26f5\u26fa\u26fd\u2705\u270a\u270b\u2728\u274c\u274e\u2753-\u2755\u2757\u2795-\u2797\u27b0\u27bf\u2b1b\u2b1c\u2b50\u2b55\u{1f004}\u{1f0cf}\u{1f18e}\u{1f191}-\u{1f19a}\u{1f200}-\u{1f320}\u{1f32d}-\u{1f335}\u{1f337}-\u{1f37c}\u{1f37e}-\u{1f393}\u{1f3a0}-\u{1f3ca}\u{1f3cf}-\u{1f3d3}\u{1f3e0}-\u{1f3f0}\u{1f3f4}\u{1f3f8}-\u{1f43e}\u{1f440}\u{1f442}-\u{1f4fc}\u{1f4ff}-\u{1f53d}\u{1f54b}-\u{1f54e}\u{1f550}-\u{1f567}\u{1f57a}\u{1f595}\u{1f596}\u{1f5a4}\u{1f5fb}-\u{1f64f}\u{1f680}-\u{1f6c5}\u{1f6cc}\u{1f6d0}-\u{1f6d2}\u{1f6d5}-\u{1f6d7}\u{1f6dc}-\u{1f6df}\u{1f6eb}\u{1f6ec}\u{1f6f4}-\u{1f6fc}\u{1f7e0}-\u{1f7eb}\u{1f7f0}\u{1f90c}-\u{1f93a}\u{1f93c}-\u{1f945}\u{1f947}-\u{1f9ff}\u{1fa70}-\u{1faff}]/u;
-/** 前の文字に重なる、幅の無い文字だけの並び。 */
-const MARKS = /^[\p{M}\u200b-\u200d\u2060\ufe00-\ufe0f]+$/u;
+/** JetBrains Mono（同梱の 4 つの太さと斜体の全部）にあり、1 桁の幅で並ぶ文字。無い文字は代わりの字で出て、幅が分からない。 */
+export const PLAIN =
+  /^[\x20-\x7e\xa0-\xac\xae-\u0131\u0134-\u017f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03cf\u0401-\u040c\u040e-\u044f\u0451-\u045c\u045e\u045f\u0490-\u0493\u1ea0-\u1ef9\u2010\u2013\u2014\u2016\u2018-\u2022\u2024\u2026\u2030\u2032-\u2034\u2039\u203a\u203c-\u203f\u2190-\u2193\u2500-\u259f]$/;
+/** 送り幅が 1em の、全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、1em でないので入れない。 */
+export const FULL =
+  /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe61\ufe63-\ufe6f\uff00-\uff5a\uff5c\uff5e-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
+
+/** "300-36f" の形（16 進）の範囲の並びを、始めと終わりの並びにする。 */
+const ranges = (list: readonly string[]) =>
+  list.map((r) => {
+    const [from, to = from] = r.split("-").map((x) => parseInt(x, 16));
+    return [from!, to!] as const;
+  });
+const ZERO = ranges(widths.zero);
+const WIDE = ranges(widths.wide);
+
+/** 範囲の並び list（小さい順）に、c があるか。 */
+function within(
+  list: readonly (readonly [number, number])[],
+  c: number,
+): boolean {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [from, to] = list[mid]!;
+    if (c < from) hi = mid - 1;
+    else if (c > to) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
 
 const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-/** 見た目の 1 文字 g の、種類と幅。 */
+/** 見た目の 1 文字 g の、種類と幅。幅は先頭の字で決まり、すぐ後ろの U+FE0F（絵文字で見せる印）があれば 2 桁。 */
 function kindOf(g: string): { kind: Run["kind"]; w: number } {
   if (PLAIN.test(g)) return { kind: "plain", w: 1 };
-  if (MARKS.test(g)) return { kind: "plain", w: 0 };
-  if (WIDE.test(g)) return { kind: "wide", w: 2 };
-  if (EMOJI.test(g) || g.includes("\ufe0f")) return { kind: "box", w: 2 };
-  // 結合の印の付いた字（é の分解した形など）は、元の字の種類に従う
-  const base = String.fromCodePoint(g.codePointAt(0)!);
-  return base !== g && PLAIN.test(base)
-    ? { kind: "plain", w: 1 }
-    : { kind: "box", w: 1 };
+  const c = g.codePointAt(0)!;
+  const rest = g.slice(c > 0xffff ? 2 : 1);
+  if (rest.startsWith("\ufe0f")) return { kind: "box", w: 2 };
+  if (within(WIDE, c)) return { kind: FULL.test(g) ? "wide" : "box", w: 2 };
+  return within(ZERO, c) ? { kind: "plain", w: 0 } : { kind: "box", w: 1 };
 }
 
 /** s を区間に分ける。 */
@@ -70,7 +89,7 @@ export function widthOf(s: string): number {
 /** 並び spans の幅（桁）。 */
 export function spansWidth(spans: readonly Span[] | null | undefined): number {
   let w = 0;
-  for (const s of spans ?? []) w += widthOf(s.s);
+  for (const s of spans ?? []) w += s.w ?? widthOf(s.s);
   return w;
 }
 
@@ -103,22 +122,23 @@ export function cutStart(s: string, w: number, head: string): string {
   return head + gs.slice(at).join("");
 }
 
-/** 行の文字の並び spans の、桁 col にある文字。無ければ空。 */
+/** 行の文字の並び spans の、桁 col から始まる文字。無いか、文字の途中なら空（文字は先頭の桁に描いてある）。 */
 export function charAt(
   spans: readonly Span[] | null | undefined,
   col: number,
 ): string {
   let at = 0;
   for (const span of spans ?? []) {
-    const w = widthOf(span.s);
+    const w = span.w ?? widthOf(span.s);
     if (at + w <= col) {
       at += w;
       continue;
     }
+    if (span.w !== undefined) return at === col ? span.s : "";
     if (ASCII.test(span.s)) return span.s[col - at] ?? "";
     for (const { segment: g } of segments.segment(span.s)) {
       const gw = kindOf(g).w;
-      if (col < at + gw) return g;
+      if (col < at + gw) return at === col ? g : "";
       at += gw;
     }
   }

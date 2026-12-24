@@ -4,6 +4,7 @@ import { Portal } from "solid-js/web";
 import type { View } from "../features/wire.ts";
 import { InSidebar } from "./context.ts";
 import { Shape } from "./Panes.tsx";
+import { noWebMenu } from "./press.ts";
 
 /** shj のサイドバーの中身（ファイルツリーと変更の一覧）を、編集の場所の隣に出す。 */
 export function SideArea(props: { view: View }): JSX.Element {
@@ -31,7 +32,12 @@ export function OuterSide(props: {
   });
   return (
     <Portal mount={props.place}>
-      <div class="ed-side ed-outer" ref={el} style={props.vars}>
+      <div
+        class="ed-side ed-outer"
+        ref={el}
+        style={props.vars}
+        onContextMenu={noWebMenu}
+      >
         <InSidebar.Provider value={true}>
           <Show when={props.view}>{(v) => <Shape view={v()} />}</Show>
         </InSidebar.Provider>

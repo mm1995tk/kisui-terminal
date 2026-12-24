@@ -18,6 +18,11 @@ export function pressed(
   if (name && !inside(e, ".ed-popup")) ui.send({ t: "dismiss", name });
 }
 
+/** 右クリックで、WebView のメニュー（戻る・再読み込み）を出させない。App のメニューを出す所は、中で受けて出す。 */
+export function noWebMenu(e: Event): void {
+  e.preventDefault();
+}
+
 /** 押しても、WebView に文字を選ばせず、フォーカスも移させない。ポップアップの中の文章だけは、WebView の選択で選べる。 */
 export function keepFocus(e: MouseEvent): void {
   if (!inside(e, ".ed-popup-text")) e.preventDefault();

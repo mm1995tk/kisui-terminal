@@ -78,42 +78,69 @@ func (r runeCells) add(ms []mark, from, to int, color core.Style) []mark {
 
 // spans is the text of l, with spaces for its tabs and signs for its control
 // characters. cut says that it is long, and its end left out.
+//
+// The window draws a character as wide as core.Graphemes says. A text that is
+// edited has cells of its own for each rune, so that the cursor can stand on it: a
+// character of more than one rune (か with a combining ゙) may be wider there, and
+// goes as a span with its width.
 func (lm lineMaker) spans(l core.PaneLine) (out []span, rs runeCells, cut bool) {
-	var runes []rune
-	at := []int{0}
+	rs = runeCells{runes: nil, at: []int{0}}
 	cells := 0
 	for _, s := range l.Spans {
-		sp := s
-		var text []rune
-		for _, r := range s.Text {
-			if len(runes) >= maxRunes {
+		if l.Dim {
+			s.Style = core.StyleDim
+		}
+		if s.Text == "" && s.Bg != "" { // a match of no width has a color and no text
+			out = append(out, spanOf(s))
+		}
+		var text strings.Builder
+		put := func(w int) {
+			if text.Len() > 0 {
+				part := s
+				part.Text = text.String()
+				sp := spanOf(part)
+				sp.W = w
+				out = append(out, sp)
+				text.Reset()
+			}
+		}
+		raw := []rune(s.Text)
+		for ch, drawn := range core.Graphemes(core.VisibleText(s.Text)) {
+			chars := []rune(ch)
+			if len(rs.runes)+len(chars) > maxRunes {
 				cut = true
 				break
 			}
-			w := core.RuneWidth(r, cells)
-			if r == '\t' {
-				for range w {
-					text = append(text, ' ')
+			w := 0
+			for i, r := range chars {
+				switch {
+				case lm.text.Edit != nil || r == '\t':
+					w += core.RuneWidth(r, cells+w)
+				case i == 0:
+					w = drawn
 				}
-			} else {
-				text = append(text, core.VisibleRune(r))
+				rs.at = append(rs.at, cells+w)
 			}
+			rs.runes = append(rs.runes, raw[:len(chars)]...)
+			raw = raw[len(chars):]
 			cells += w
-			runes = append(runes, r)
-			at = append(at, cells)
+			switch {
+			case ch == "\t":
+				text.WriteString(strings.Repeat(" ", w))
+			case w == drawn:
+				text.WriteString(ch)
+			default:
+				put(0)
+				text.WriteString(ch)
+				put(w)
+			}
 		}
-		if l.Dim {
-			sp.Style = core.StyleDim
-		}
-		if len(text) > 0 || s.Bg != "" { // a match of no width has a color and no text
-			sp.Text = string(text)
-			out = append(out, spanOf(sp))
-		}
+		put(0)
 		if cut {
 			break
 		}
 	}
-	return out, runeCells{runes: runes, at: at}, cut
+	return out, rs, cut
 }
 
 // look is the background of l, the sign left of its number, and whether its
