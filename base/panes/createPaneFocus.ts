@@ -17,16 +17,26 @@ export interface PaneFocus {
   };
 }
 
-/** 今出ている並びの、returnKeys の答え方 */
-const grids = new Set<(from: Element | null) => boolean>();
+/** 今出ている並びの、holdKeys の答え方 */
+const grids = new Set<(from: Element | null) => () => boolean>();
+
+/** 開いている Dialog の数。ほかの Dialog がまだ出ている間は、Pane にキーを向けない（最後の Dialog が閉じるときに向ける） */
+let dialogs = 0;
 
 /**
- * Dialog が閉じるときに呼ぶ：開く前にキーがあった from へ、キーを戻してよいか。Dialog を開いている間に、キーを向ける Pane が替わっていれば
- * （Pane を足した・ほかの Pane に移した）、並びが今の Pane にキーを向けて、真を返す。そのときは、呼んだ側は from に戻さない
- * （戻すと、枠は今の Pane にあるのに、キーが前の Pane に行く。または、キーを向ける Pane が前の Pane に戻る）。
+ * Dialog が開くときに呼ぶ。from は、開く前にキーがあった要素（どこにも無ければ body）。返す関数を、閉じるときに 1 回呼ぶ。
+ * 閉じるときに、from へ戻すと枠とキーがずれるなら（開いている間に、キーを向ける Pane が替わった・from が消えた）、並びが今の Pane に
+ * キーを向けて、真を返す。そのときは、呼んだ側は from に戻さない。偽なら、呼んだ側が from に戻す。
+ * from がサイドバーなど並びの外にあれば、Pane が替わっていても偽を返す。
  */
-export const returnKeys = (from: Element | null): boolean =>
-  [...grids].some((take) => take(from));
+export function holdKeys(from: Element | null): () => boolean {
+  dialogs++;
+  const takes = [...grids].map((hold) => hold(from));
+  return () => {
+    dialogs--;
+    return takes.some((take) => take());
+  };
+}
 
 /** キーの行き先の持ち物を作る。grid は並びの要素、panes は出している Tab の Pane、active はキーを向けている Pane の id。 */
 export function createPaneFocus(deps: {
@@ -46,7 +56,7 @@ export function createPaneFocus(deps: {
     last !== undefined &&
     last.at === el &&
     last.pane !== untrack(() => deps.active());
-  /** returnKeys で受けたキーを、まだどの Pane にも向けていない */
+  /** 閉じた Dialog から受けたキーを、まだどの Pane にも向けていない */
   let owed = false;
   const focusActive = () => {
     const p = deps.panes().find((x) => x.id === deps.active());
@@ -71,7 +81,12 @@ export function createPaneFocus(deps: {
       focusActive();
       if (!still()) return;
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => still() && focusActive()),
+        requestAnimationFrame(() => {
+          if (!still()) return;
+          focusActive();
+          // ページ（子の webview）は、キーを受けても focusIn が来ない
+          owed = false;
+        }),
       );
     });
   createEffect(
@@ -94,18 +109,38 @@ export function createPaneFocus(deps: {
       },
     ),
   );
-  const take = (from: Element | null) => {
-    // 前の Dialog から受けたキーを向ける前に、次の Dialog が開いていた（Pane に足す DB を選ぶ、など）なら、from は body になる
-    if (!(isLost(from) ? owed : inOther(from))) return false;
-    owed = true;
-    // Dialog が消えてから向ける。閉じた操作がキーをほかへ向けたなら、取り戻さない
-    queueMicrotask(() => {
-      if (isLost(document.activeElement)) refocus();
-    });
-    return true;
+  let disposed = false;
+  const hold = (from: Element | null) => {
+    const was = untrack(deps.active);
+    // ページ（子の webview）にキーがあった・前の Dialog から受けたキーを向ける前に、次の Dialog が開いた（Pane に足す DB を選ぶ、など）
+    // ときは、from は body になる。どちらも、並びのキーとして扱う
+    const lost = isLost(from);
+    const mine = lost || deps.grid().contains(from);
+    // 開いたときに、もう from が今の Pane のものでない
+    const stale = lost ? owed : inOther(from);
+    return () => {
+      const now = untrack(deps.active);
+      if (disposed || now === undefined) return false;
+      // Dialog の間に、from が消えた（ターミナルの場所に出していた App が終わった、下の Dialog が先に閉じた、など）
+      const gone =
+        !lost && !from!.isConnected && (mine || !!from!.closest("dialog"));
+      if (!gone && !(mine && (stale || now !== was))) return false;
+      owed = true;
+      // Dialog が消えてから向ける
+      queueMicrotask(() => {
+        if (dialogs > 0) return;
+        if (isLost(document.activeElement)) refocus();
+        // 閉じた操作がキーをほかへ向けたなら、取り戻さない
+        else owed = false;
+      });
+      return true;
+    };
   };
-  grids.add(take);
-  onCleanup(() => grids.delete(take));
+  grids.add(hold);
+  onCleanup(() => {
+    disposed = true;
+    grids.delete(hold);
+  });
   return {
     focusActive,
     register: (p, focus) =>
