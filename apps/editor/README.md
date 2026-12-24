@@ -72,11 +72,14 @@ shj            # open the current directory
 shj ./src      # open a directory
 shj main.go    # edit just one file (single-file mode, for $EDITOR)
 shj --preview notes.md   # open a Markdown file with the preview shown
+shj --tui      # in kisui-terminal, stay in the terminal
 ```
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
 Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal or diff mode, and exits when you close it with `Ctrl+Q` or `Space q q` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
+
+In a pane of kisui-terminal, `shj` opens the editor in that pane: the window of kisui-terminal draws it in place of the terminal, and the terminal comes back when you close it. `shj` waits until then, so it works as `$EDITOR` too (`EDITOR=shj git commit`), with the environment variables and the folder of that terminal. `shj --tui` keeps the editor in the terminal, as everywhere else; so do tmux, screen, zellij and herdr inside a pane.
 
 ## Settings
 

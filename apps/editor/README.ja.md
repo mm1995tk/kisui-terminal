@@ -70,11 +70,14 @@ shj            # カレントディレクトリを開く
 shj ./src      # ディレクトリを開く
 shj main.go    # ファイルだけを編集する（単体編集モード。$EDITOR 向け）
 shj --preview notes.md   # Markdown のファイルをプレビュー付きで開く
+shj --tui      # kisui-terminal の中でも、ターミナルの中で動かす
 ```
 
 `shj` の代わりに `shijimi` と打っても同じです（Nix で入れたときは両方入ります）。
 
 ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モードを起動せず、`Ctrl+Q` か `Space q q` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
+
+kisui-terminal のペインで `shj` と打つと、そのペインにエディタが開きます。ターミナルの代わりに kisui-terminal の Window がエディタを描き、閉じるとターミナルに戻ります。`shj` は閉じるまで待つので、`$EDITOR` としても使えます（`EDITOR=shj git commit`）。環境変数とフォルダは、そのターミナルのものです。`shj --tui` と打つと、ほかの端末と同じように、ターミナルの中で動きます。ペインの中の tmux・screen・zellij・herdr でも、ターミナルの中で動きます。
 
 ## 設定
 

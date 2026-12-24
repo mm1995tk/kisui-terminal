@@ -26,7 +26,7 @@ import (
 // Main runs shijimi with the command-line arguments in os.Args.
 func Main() {
 	dir, file := ".", ""
-	single, preview := false, false
+	single, preview, inTerminal := false, false, false
 	if len(os.Args) > 1 {
 		arg := os.Args[1]
 		if arg == "-v" || arg == "--version" {
@@ -50,7 +50,13 @@ func Main() {
 			fmt.Fprintln(os.Stderr, cli.ErrText(err))
 			os.Exit(2)
 		}
-		dir, file, single, preview = sa.Dir, sa.File, sa.Single, sa.Preview
+		dir, file, single, preview, inTerminal = sa.Dir, sa.File, sa.Single, sa.Preview, sa.TUI
+	}
+	if !inTerminal {
+		// In a pane of kisui-terminal, its window draws the editor instead.
+		if code, problem, ok := runInPane(os.Args[1:]); ok {
+			exitAfterPane(code, problem)
+		}
 	}
 	var app *tui.App
 	if single {
