@@ -125,8 +125,8 @@ func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	settle(a, a.OpenDiff(BaseHead))
 	gitIn(t, a.Root, "checkout", "-q", "-b", "other", "main") // what the checkout does
 	settle(a, a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: seq, PR: &pr, Right: RightWork, Err: nil}))
-	if a.Branch != "other" || tt(a.Status.Msg) != "gd.switched(8, other)" {
-		t.Errorf("on branch %s, msg = %s", a.Branch, tt(a.Status.Msg))
+	if a.Repo.Branch != "other" || tt(a.Status.Msg) != "gd.switched(8, other)" {
+		t.Errorf("on branch %s, msg = %s", a.Repo.Branch, tt(a.Status.Msg))
 	}
 	if a.Gd.PrShown() || a.Gd.Loading || a.Gd.Head != gitOut(t, a.Root, "rev-parse", "HEAD") {
 		t.Errorf("the pull request is shown: %v, compared with %s", a.Gd.PrShown(), a.Gd.Head)

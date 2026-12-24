@@ -61,7 +61,7 @@ func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.ReadReview:
 			effs = append(effs, a.loadReview()...)
 		case gitdiff.FindBranchPR:
-			root, branch := a.Root, a.Branch
+			root, branch := a.Root, a.Repo.Branch
 			effs = append(effs, async(func() Event {
 				prs, err := prhost.OfBranch(root, branch)
 				return branchPRsMsg{Seq: o.Seq, PRs: prs, Right: o.Right, Quiet: o.Quiet, Err: err}
@@ -123,10 +123,7 @@ type branchPRsMsg gitdiff.BranchPRs
 
 // GitTopDir is the top of the git repository, or the project root outside one.
 func (a *Core) GitTopDir() string {
-	if a.GitTop != "" {
-		return a.GitTop
-	}
-	return a.Root
+	return a.Repo.TopOr(a.Root)
 }
 
 // ReloadChanges recomputes the CHANGES list for the current sides. The list
@@ -201,7 +198,7 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 // to lose the comments written for another one and says whether the folder is
 // trusted.
 func (a *Core) openFoundPR(o gitdiff.Found) []Effect {
-	open := func() []Effect { return a.diffDid(a.Gd.OpenFound(o, a.Branch)) }
+	open := func() []Effect { return a.diffDid(a.Gd.OpenFound(o, a.Repo.Branch)) }
 	// opening it fetches the pull request (or checks out its branch), and git
 	// fetch runs as the folder's .git/config says: a folder that is not
 	// trusted is asked about first. Not trusted, it opens without fetching.
@@ -322,11 +319,11 @@ func (a *Core) checkOut(o gitdiff.Checkout) []Effect {
 func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 	a.refreshBranch()
 	end := gitdiff.CheckedOut(m)
-	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(end, a.Branch)) }
+	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(end, a.Repo.Branch)) }
 	if m.Seq == a.Gd.PrSeq && m.Err == nil && a.Review.WroteSinceLeaving() {
 		// what was not sent by then was asked about before the switch
 		return a.unlessUnsent(m.PR.Number, open, func() []Effect {
-			return a.diffDid(a.Gd.StayAfterCheckout(end, a.Branch))
+			return a.diffDid(a.Gd.StayAfterCheckout(end, a.Repo.Branch))
 		})
 	}
 	return open()
@@ -334,9 +331,7 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 
 // refreshBranch rereads the branch name and what depends on the checkout.
 func (a *Core) refreshBranch() {
-	if out, err := extcmd.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
-		a.Branch = strings.TrimSpace(string(out))
-	}
+	a.Repo.ReadBranch(a.Root)
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
 	// when watching files is off
 	for _, t := range a.Tabs {
@@ -428,7 +423,7 @@ func (a *Core) CompareBase() (branch string, pr *prdata.Info, right string) {
 	if a.Gd.Base == BasePR {
 		pr = a.Gd.Pr
 	}
-	return a.Branch, pr, a.Gd.RightSide()
+	return a.Repo.Branch, pr, a.Gd.RightSide()
 }
 
 // DiffHelp lists the keys usable in diff mode right now: the keys of the

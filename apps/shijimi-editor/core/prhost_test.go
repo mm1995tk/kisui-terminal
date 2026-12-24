@@ -275,7 +275,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
-	a.Root, a.Branch = root, "feature"
+	a.Root, a.Repo.Branch = root, "feature"
 	effs := a.SpaceMode("g", "p")
 	if tt(a.Status.Msg) != "gd.findingpr()" || calls() != "" {
 		t.Errorf("asked on the main loop: %s", tt(a.Status.Msg))

@@ -121,11 +121,11 @@ func TestCtlExec(t *testing.T) {
 
 func TestReviewToRoot(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.Root, a.GitTop = "/repo/sub", "/repo"
+	a.Root, a.Repo.Top = "/repo/sub", "/repo"
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)
 	}
-	a.GitTop = ""
+	a.Repo.Top = ""
 	if got := a.ReviewToRoot("pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("without gitTop: %q", got)
 	}

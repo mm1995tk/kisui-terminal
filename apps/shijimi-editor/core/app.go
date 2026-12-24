@@ -2,7 +2,6 @@ package core
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/config"
@@ -41,7 +40,6 @@ type Core struct {
 	keyHelp Area
 
 	Root     string
-	GitTop   string
 	Cfg      *config.Config
 	port     Port // the UI's side of what the core cannot do itself (New)
 	releases bool // the terminal reports key releases (the ReleasesReported input)
@@ -54,7 +52,7 @@ type Core struct {
 	Tabs     []*Tab
 	jumps    jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active   int
-	Branch   string
+	Repo     worktree.Repo // the git repository Root is in
 	Gd       gitdiff.State
 	onLeft   bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm  *YesNo      // a y/n question on the status line
@@ -100,12 +98,7 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 		return nil, err
 	}
 	a.marks() // the marks of agents kept for the folder (mark.go)
-	if out, err := extcmd.Run(abs, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
-		a.Branch = strings.TrimSpace(string(out))
-	}
-	if top, err := worktree.Top(abs); err == nil {
-		a.GitTop = top
-	}
+	a.Repo = worktree.Read(abs)
 	if file != "" && a.OpenFile(file) {
 		a.Focus = FocusEditor
 	}
@@ -186,12 +179,11 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			changesSpace:  false,
 		},
 		keyHelp:  0,
-		GitTop:   "",
 		releases: false,
 		Tabs:     nil,
 		jumps:    jumplist.List{},
 		Active:   0,
-		Branch:   "",
+		Repo:     worktree.Repo{Top: "", Branch: ""},
 		onLeft:   false,
 		Confirm:  nil,
 		Review:   review.NewState(),

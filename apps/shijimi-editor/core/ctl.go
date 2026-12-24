@@ -101,11 +101,7 @@ func (a *Core) ctlChangesKey(line string) (CtlAnswer, []Effect) {
 // ReviewToRoot turns a repository-relative review path into one relative to
 // the editor root, which is the terminal's working directory.
 func (a *Core) ReviewToRoot(p string) string {
-	base := a.GitTop
-	if base == "" {
-		base = a.Root
-	}
-	return a.Rel(filepath.Join(base, p))
+	return a.Rel(filepath.Join(a.GitTopDir(), p))
 }
 
 // agentForbidden lists ":" commands that an agent may not run: quitting would

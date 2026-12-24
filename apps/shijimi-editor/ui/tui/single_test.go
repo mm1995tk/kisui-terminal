@@ -32,7 +32,7 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 	if len(a.core.Tabs) != 1 || a.core.Tabs[0].Path() != p {
 		t.Fatalf("tabs = %d", len(a.core.Tabs))
 	}
-	if a.areas.showSide || a.core.Focus != core.FocusEditor || a.core.GitTop != "" {
+	if a.areas.showSide || a.core.Focus != core.FocusEditor || a.core.Repo.Top != "" {
 		t.Fatalf("side=%v focus=%v", a.areas.showSide, a.core.Focus)
 	}
 	if a.core.Tabs[0].Lang != nil {

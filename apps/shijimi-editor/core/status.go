@@ -82,7 +82,7 @@ func (a *Core) StatusOf() Status {
 		Tour:       a.TourStatus(),
 		Pane:       a.statusPane(),
 		Restricted: a.Trust.StatusMark(),
-		Branch:     a.Branch,
+		Branch:     a.Repo.Branch,
 		Errors:     errs,
 		Warnings:   warns,
 		Msg:        m,

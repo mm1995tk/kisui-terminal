@@ -206,7 +206,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	if a.Confirm != nil || !a.Status.Err || tt(a.Status.Msg) != "gd.untrustedswitch(7)" {
 		t.Fatalf("confirm = %v, msg = %s", a.Confirm != nil, tt(a.Status.Msg))
 	}
-	if a.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
+	if a.Repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("checked out or stashed")
 	}
 	// even asked directly

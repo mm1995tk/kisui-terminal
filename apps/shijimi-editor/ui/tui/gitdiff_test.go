@@ -193,7 +193,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		Title:       "差分モードを 1 つにする",
 		State:       "OPEN",
 		BaseRefName: "main",
-		HeadRefName: a.core.Branch,
+		HeadRefName: a.core.Repo.Branch,
 		ID:          "",
 		URL:         "",
 		HeadRefOid:  "",
