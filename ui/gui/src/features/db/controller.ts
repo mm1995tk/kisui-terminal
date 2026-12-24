@@ -23,7 +23,6 @@ import {
   type HelloResult,
   type Requests,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import type { DbMethod, Session } from "../sessions/session.ts";
@@ -143,7 +142,13 @@ export function createDbTabs(deps: {
   store: KeyValueStore | undefined;
   sessions: Sessions;
   workspaces: Workspaces;
-  browserTabs: BrowserTabs;
+  /** ワークスペースごとに出しているタブの記録（ブラウザのタブの持ち物。ここでは、どれを出しているかだけを読む） */
+  browserTabs: {
+    tabs: () => {
+      tabs: readonly { id: string }[];
+      views: Readonly<Record<string, string>>;
+    };
+  };
   /** ワークスペース gid のタブ ref を出す（features/workspaces/tabs/controller.ts の activateTab） */
   activateTab: (gid: string, ref: TabRef) => void;
   /** 今使っているペイン（DB のタブを出していれば SQL の入力欄）にキーを向ける */

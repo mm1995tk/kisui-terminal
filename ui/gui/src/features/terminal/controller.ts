@@ -7,6 +7,7 @@ import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
 
 import type {
   ExtraPane,
+  Requests,
   SplitDir,
   Workspace,
   WorkspaceId,
@@ -15,7 +16,6 @@ import type { Session } from "../sessions/session.ts";
 import type { TextPort } from "../text-view/port.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
-import type { MediaFetch } from "./media.ts";
 
 /** createTerminals が返す持ち物。 */
 export type Terminals = ReturnType<typeof createTerminals>;
@@ -165,7 +165,9 @@ export function createTerminals(deps: {
     target: string,
     workspaceId: WorkspaceId,
     pane: ExtraPane,
-  ): MediaFetch {
+  ): (
+    params: Pick<Requests["media.read"]["params"], "offset">,
+  ) => Promise<Requests["media.read"]["result"]> {
     const s = sessions()[target];
     return async (p) => {
       if (!s) throw new Error(T("status.disconnected"));

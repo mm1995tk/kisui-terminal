@@ -14,7 +14,6 @@ import type { Pages } from "../../../../features/browser/pages.ts";
 import type { BrowserTab } from "../../../../features/browser/tabs.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "../../../components/Button.tsx";
-import type { FocusUi } from "../../focus.ts";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
 import type { PageViews } from "./pageViews.ts";
@@ -29,7 +28,12 @@ export function BrowserPane(props: {
   pages: Pages;
   views: PageViews;
   bookmarks: Bookmarks;
-  focusUi: FocusUi;
+  /** キーの行き先（Main Window の画面の focus.ts） */
+  focusUi: {
+    focusTerminal: () => void;
+    setUrlBarFocus: (id: string, focus: (() => void) | undefined) => void;
+    setFindFocus: (focus: () => void) => void;
+  };
 }): JSX.Element {
   let el!: HTMLDivElement;
   // Pane が出ている間、タブは同じ（1 ページ = 1 Pane）

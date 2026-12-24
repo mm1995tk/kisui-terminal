@@ -7,7 +7,6 @@ import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type { TermInfo, Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { TermEvent } from "../sessions/session.ts";
 import {
-  Batcher,
   DetachedTermClient,
   TermRelay,
   type DetachedTermOs,
@@ -196,48 +195,6 @@ function fakeSink() {
 const output = (termId: string, seq: number, data: string): TermEvent => ({
   method: "term.output",
   params: { termId, seq, data: b64(data) },
-});
-
-describe("Batcher", () => {
-  it("送っている間に頼まれた分は溜めて、済んだら次の 1 回でまとめて送る。順は変えない", async () => {
-    const batches: number[][] = [];
-    let release: (() => void) | undefined;
-    const b = new Batcher<number>(async (batch) => {
-      batches.push(batch);
-      await new Promise<void>((r) => (release = r));
-    });
-    b.push(1);
-    b.push(2);
-    b.push(3);
-    await settle();
-    // 最初の 1 つはすぐ送る。残りは、済むまで送らない（殻への頼みは 1 つずつ）
-    assert.deepEqual(batches, [[1]]);
-    release!();
-    await settle();
-    assert.deepEqual(batches, [[1], [2, 3]]);
-    release!();
-    await settle();
-    b.push(4);
-    await settle();
-    assert.deepEqual(batches, [[1], [2, 3], [4]]);
-  });
-
-  it("送るのに失敗しても止まらず、失敗した分を知らせる", async () => {
-    const failed: number[][] = [];
-    const sent: number[][] = [];
-    const b = new Batcher<number>(
-      async (batch) => {
-        if (batch.includes(1)) throw new Error("no");
-        sent.push(batch);
-      },
-      (batch) => failed.push(batch),
-    );
-    b.push(1);
-    b.push(2);
-    await settle();
-    assert.deepEqual(failed, [[1]]);
-    assert.deepEqual(sent, [[2]]);
-  });
 });
 
 describe("TermRelay（Main Window の画面の側）", () => {

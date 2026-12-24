@@ -23,7 +23,7 @@
 // DOM も Tauri も Solid も使わない。殻とのやりとりは受け口（DetachedDbOs・DbRelayOs）で受け取り、本物は
 // infrastructure/tauri/detachedDb.ts にある。
 
-import { Batcher } from "../terminal/detachedRelay.ts";
+import { Batcher } from "../batcher.ts";
 import type { DbRun, RunInto } from "./results.ts";
 import type { PageStep } from "./paging.ts";
 import type { DbResultView, DbStructureState } from "./structure.ts";
