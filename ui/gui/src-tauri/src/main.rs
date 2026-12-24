@@ -156,7 +156,9 @@ fn connect(
 }
 
 /// プロトコルの 1 メッセージを送る。
-#[tauri::command]
+/// メインスレッドの外で動かす。ssh が詰まって読まなくなると、書き終わるまで待つことがある（メインスレッドで待つと Window が止まり、切ることもできない）。
+/// 届ける順番は、前の send の答えを待ってから次を送る画面の側（connect.ts）が守る。
+#[tauri::command(async)]
 fn send(
     webview: tauri::Webview,
     state: State<AppState>,
