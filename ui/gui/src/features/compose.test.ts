@@ -137,8 +137,8 @@ function fakeShell(
   };
   // config.local.toml のマシン（Dialog で足す・名前を変える・外すと書き換わる）
   const machines: ConfigMachine[] = [];
-  // config.local.toml に書けない（読み取り専用など）ふりをするか
-  const edit = { fail: false };
+  // config.local.toml に書けない（読み取り専用など）ふりをするか、書き終わるのを待たせるか
+  const edit: { fail: boolean; wait?: Promise<void> } = { fail: false };
   // 設定ファイルの [server] の start_dir と shell（Dialog で変えると書き換わる。手で書き換えるふりもできる）
   const local: { terminal: TermDefaults } = { terminal: {} };
   const api: ShellApi = {
@@ -151,6 +151,7 @@ function fakeShell(
       localTerminal: { ...local.terminal },
     }),
     editMachine: async (e) => {
+      await edit.wait;
       if (edit.fail)
         throw { kind: "file", detail: "/c/config.local.toml: 書けません" };
       const at = machines.findIndex((m) => m.ssh === e.ssh);
@@ -1305,6 +1306,40 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.sessions.targets(), [LOCAL]);
     assert.equal(f.sessions.sessions().host1, undefined);
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+  });
+
+  it("足すマシンを config.local.toml に書いている間にやめると、書き終わったものを消し、足さない", async () => {
+    const { f, machines, edit } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a" },
+        host1: { ids: ["r"], focus: "r" },
+      },
+    });
+    await settle();
+    // 書き終わるのを、やめるまで止めておく
+    let written = () => {};
+    edit.wait = new Promise((r) => (written = r));
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    assert.equal(f.sessions.addPending()?.target, "host1");
+    assert.equal(f.sessions.states().host1?.kind, "connected");
+
+    f.sessions.cancelAdd();
+    edit.wait = undefined;
+    written();
+    await settle();
+    assert.equal(f.sessions.adding(), false);
+    assert.deepEqual(machines, []);
+    assert.deepEqual(f.sessions.targets(), [LOCAL]);
+    assert.equal(f.sessions.sessions().host1, undefined);
+
+    // やめたあとも、同じマシンを足せる
+    f.sessions.openAdd();
+    f.sessions.submitAdd("host1", "");
+    await settle();
+    assert.equal(f.sessions.adding(), false);
+    assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
   });
 
   it("config.local.toml に書けなければ、足す Dialog に理由を出して切る。名前を変える・外すも、理由を出して変えない", async () => {
