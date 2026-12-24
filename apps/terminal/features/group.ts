@@ -27,6 +27,7 @@ import type {
 } from "#gui/infrastructure/rpc/protocol.ts";
 import type { CloseAnswer } from "#gui/features/apps/port.ts";
 import { closeRefusal } from "#gui/features/sessions/closing.ts";
+import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
   borderToward,
@@ -60,10 +61,13 @@ function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
 
 /**
  * 欄を閉じる操作の結果。false：その欄が無い。true：閉じた。"asked"：App の欄を、閉じてよいか確かめている。保存していないものがあれば、
- * App が自分の欄の中で人に確かめるか、（まだ App と話せないときは）kisui serve が断って onUnsaved で伝える。呼んだ側は、その欄と
+ * App が自分の欄の中で人に確かめるか、（まだ App と話せないときは）kisui serve が断って onKept で伝える。呼んだ側は、その欄と
  * 知らせが見えるように、開いている Dialog を閉じて、その欄にキーを向ける
  */
 export type PaneClosed = boolean | "asked";
+
+/** 欄を閉じられなかった理由。unsaved：保存していないものがあるので、kisui serve が断った。failed：頼みが届かなかった（接続が切れているなど） */
+export type KeptReason = "unsaved" | "failed";
 
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */
 export class TermGroup {
@@ -71,7 +75,7 @@ export class TermGroup {
   private readonly wsId: WorkspaceId;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
-  private readonly onUnsaved: () => void;
+  private readonly onKept: (why: KeptReason) => void;
   private links: TermLink[] = [];
   private current?: TermLink;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
@@ -104,6 +108,8 @@ export class TermGroup {
   private extraCurrent?: string;
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
+  /** extra.close の返事を待っている App が出ていたターミナル（ターミナルの id -> App の欄の id）。返事が来るまで、App が残るかが分からないので、このターミナルは閉じない */
+  private readonly uncovering = new Map<TermId, string>();
   /** 閉じる頼みを先に受ける関数（setCloser） */
   private readonly closers = new Map<string, () => CloseAnswer>();
   /**
@@ -127,13 +133,13 @@ export class TermGroup {
     onError: (message: string) => void = () => {},
     /** このタブを、別の画面（Detached Window の画面）が描いているか。下の「別の画面が描いている間」 */
     remote: () => boolean = () => false,
-    /** 欄を閉じるのを、保存していないものがあるので kisui serve が断った（欄は元に戻した）。人に伝える */
-    onUnsaved: () => void = () => {},
+    /** ターミナルでない欄を閉じられなかった（欄は元に戻した）。人に伝える */
+    onKept: (why: KeptReason) => void = () => {},
   ) {
     this.port = port;
     this.wsId = layout.id;
     this.remote = remote;
-    this.onUnsaved = onUnsaved;
+    this.onKept = onKept;
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
@@ -447,6 +453,7 @@ export class TermGroup {
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
+    if (cover) this.uncovering.set(cover[0], id);
     if (active) this.extraCurrent = undefined;
     /** 代わりにキーを向ける欄 */
     const next = this.activeId;
@@ -458,8 +465,8 @@ export class TermGroup {
         ...(answer === "silent" ? { force: true } : {}),
       })
       .catch((e: unknown) => {
-        // 保存していないものがあると断られたら、欄を戻す（ほかの失敗は、欄がもう無い・接続が切れた）
-        if (closeRefusal(e, false) !== "unsaved") return;
+        if (e instanceof RpcError && e.code === ErrorCode.NotFound) return; // 欄はもう無い
+        // 閉じられなかった（保存していないものがあると断られた・接続が切れていた）ら、欄を戻す
         this.closingExtras.delete(id);
         if (cover) this.coverMap = new Map([...this.coverMap, cover]);
         else if (!this.extraList.some((x) => x.id === id))
@@ -467,8 +474,11 @@ export class TermGroup {
         // キーも戻す。その間に人がほかの欄へ移っていれば、そのまま
         if (active && this.activeId === next) this.extraCurrent = id;
         this.changed();
-        this.onUnsaved();
-      });
+        this.onKept(
+          closeRefusal(e, false) === "unsaved" ? "unsaved" : "failed",
+        );
+      })
+      .finally(() => cover && this.uncovering.delete(cover[0]));
     this.changed();
     return x.kind === "app" && answer !== "silent" ? "asked" : true;
   }
@@ -619,6 +629,9 @@ export class TermGroup {
     if (this.extraList.some((x) => x.id === id)) return this.closeExtra(id);
     const l = this.links.find((x) => x.id === id);
     if (!l) return false;
+    const leaving = this.uncovering.get(l.id);
+    if (leaving !== undefined && this.closingExtras.has(leaving))
+      return "asked";
     this.closeTerm(l);
     return true;
   }
@@ -649,7 +662,7 @@ export class TermGroups {
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly remote: (id: WorkspaceId) => boolean;
-  private readonly onUnsaved: () => void;
+  private readonly onKept: (why: KeptReason) => void;
   private readonly groups = new Map<WorkspaceId, TermGroup>();
 
   constructor(
@@ -658,11 +671,11 @@ export class TermGroups {
     onError: (message: string) => void = () => {},
     /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
     remote: (id: WorkspaceId) => boolean = () => false,
-    /** 欄を閉じるのを、保存していないものがあるので kisui serve が断った（TermGroup の onUnsaved） */
-    onUnsaved: () => void = () => {},
+    /** ターミナルでない欄を閉じられなかった（TermGroup の onKept） */
+    onKept: (why: KeptReason) => void = () => {},
   ) {
     this.port = port;
-    this.onUnsaved = onUnsaved;
+    this.onKept = onKept;
     this.onChange = onChange;
     this.onError = onError;
     this.remote = remote;
@@ -695,7 +708,7 @@ export class TermGroups {
             this.onChange,
             this.onError,
             () => this.remote(w.id),
-            this.onUnsaved,
+            this.onKept,
           ),
         );
         changed = true;

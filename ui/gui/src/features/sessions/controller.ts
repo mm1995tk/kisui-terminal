@@ -222,10 +222,10 @@ export function createSessions(deps: {
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
       (ws) => hooks.termRemote?.(target, ws) ?? false,
-      () =>
+      (why) =>
         deps.report?.({
-          title: T("app.unsaved.title"),
-          error: T("app.unsaved.text"),
+          title: T("pane.kept.title"),
+          error: T(`pane.kept.${why}`),
         }),
     );
     termGroups.set(target, group);

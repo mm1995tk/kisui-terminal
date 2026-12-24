@@ -342,9 +342,11 @@ export const en = {
   "err.tab.add": "Could not add a terminal tab on {machine}",
   "app.detachedUrl":
     "This window cannot open it in a browser. Move the tab back to the main window to open it.",
-  "app.unsaved.title": "The pane was not closed",
-  "app.unsaved.text":
+  "pane.kept.title": "The pane was not closed",
+  "pane.kept.unsaved":
     "It has unsaved changes. Close it once more, and the pane asks what to do with them.",
+  "pane.kept.failed":
+    "The machine did not answer. Try again once the window is connected.",
   "closeTab.label": "Close the tab?",
   "closeTab.title": "End the running programs?",
   "closeTab.unsaved":

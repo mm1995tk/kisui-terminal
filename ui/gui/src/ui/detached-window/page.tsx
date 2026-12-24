@@ -154,8 +154,8 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
-          onUnsaved: () =>
-            tell(`${T("app.unsaved.title")}\n${T("app.unsaved.text")}`),
+          onKept: (why) =>
+            tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
