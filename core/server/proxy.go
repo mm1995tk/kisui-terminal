@@ -1,16 +1,18 @@
 package server
 
-// プロキシ（proxy.*。#409）。Window が選んだタブの HTTP・HTTPS の通信を、このマシンで動かすプロキシ（proxy パッケージ）に通して
+// プロキシ（proxy.*。#409）。Window が選んだ Pane の HTTP・HTTPS の通信を、このマシンで動かすプロキシ（proxy パッケージ）に通して
 // 記録する。取り決めは docs/design/gui-protocol.md の「プロキシ」。
 //
 // 通す単位（scope）ごとに、待ち受け口（127.0.0.1 の空いているポート）と記録を 1 つずつ持つ。
-//   - ターミナルのタブ（このサーバーのワークスペース）：scope は "ws:<ワークスペースの id>"。通している間に開いたペインに、
-//     プロキシと認証局の環境変数を渡す（term.go の start）。動いているシェルの環境変数は変えられないので、
-//     先に開いていたペインは通らない。
-//   - 内蔵ブラウザのタブ：scope は Window が決めた名前。Window が、その待ち受け口をプロキシにした webview を作る。
+//   - ターミナルのペイン：scope は "pane:<ターミナルの id>"。動いているシェルの環境変数は変えられないので、通すペインは、
+//     初めから通すものとして作る（term.create の proxy。term.go の start が、プロキシと認証局の環境変数を渡す）。
+//   - 内蔵ブラウザのページ：scope は Window が決めた名前。Window が、その待ち受け口をプロキシにした webview を作る。
 //
-// ワークスペースの scope は、通すのをやめても待ち受け口を閉じない（中身を見ず・記録もせずに中継だけする）。
-// 環境変数を渡したペインのプログラムが、やめたあとも通信できるように。閉じるのは、ワークスペースを閉じたとき。
+// 傍受は、通信の層（layer）ごとに入れる・やめる。今あるのは HTTP（HTTPS を含む）だけ。どの層もやめた scope は、中身を見ず・
+// 記録もせずに中継だけをする。
+//
+// ターミナルのペインの scope は、通すのをやめても待ち受け口を閉じない（中継だけにする）。環境変数を持ったままのプログラムが、
+// やめたあとも通信できるように。閉じるのは、ペインを閉じたとき。
 
 import (
 	"encoding/json"
@@ -36,11 +38,22 @@ const CapProxyResend = "proxy.resend"
 // 受けられる印。
 const CapProxyHold = "proxy.hold"
 
+// CapProxyPane は capabilities に入れる、ターミナルを 1 ペインずつ通せる印（#763）：term.create の proxy・proxy.start の termId・
+// proxy.layers。
+const CapProxyPane = "proxy.pane"
+
+// layerHTTP は、傍受する層のうち、HTTP・HTTPS（WebSocket の始まりを含む）。SQL と TCP はまだ無い。
+const layerHTTP = "http"
+
 // maxProxyScopes は同時に通せる単位の数。
 const maxProxyScopes = 64
 
-// wsScopePrefix はワークスペースの scope の頭。Window が決める scope には使えない。
-const wsScopePrefix = "ws:"
+// Window が決める scope には使えない頭。paneScopePrefix は、ターミナルのペインの scope。wsScopePrefix は、前の版の serve が
+// ワークスペースごとに通していた scope（引き継ぎで受け取る。adoptProxy）。
+const (
+	paneScopePrefix = "pane:"
+	wsScopePrefix   = "ws:"
+)
 
 var proxyScopeName = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
@@ -48,12 +61,13 @@ var proxyScopeName = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 func ProxyCADir() (string, error) { return stateDir() }
 
 type proxyScope struct {
-	key   string
-	wsID  string // ワークスペースの scope でなければ ""
-	ln    net.Listener
-	px    *proxy.Proxy
-	store *proxy.Store
-	ca    *proxy.CA
+	key    string
+	termID string // ターミナルのペインの scope でなければ ""
+	wsID   string // 前の版がワークスペースごとに通していた scope でなければ ""
+	ln     net.Listener
+	px     *proxy.Proxy
+	store  *proxy.Store
+	ca     *proxy.CA
 }
 
 func (sc *proxyScope) port() int {
@@ -65,11 +79,11 @@ func (sc *proxyScope) port() int {
 
 // proxyScopeInfo は proxy.list の 1 行と、proxy.start の結果の頭。
 type proxyScopeInfo struct {
-	Scope       string `json:"scope"`
-	WorkspaceID string `json:"workspaceId,omitempty"`
-	Port        int    `json:"port"`
-	// Recording は、間に入って記録しているか。false は、やめたあと中継だけしているワークスペースの scope。
-	Recording bool `json:"recording"`
+	Scope  string `json:"scope"`
+	TermID string `json:"termId,omitempty"`
+	Port   int    `json:"port"`
+	// Layers は、傍受している層（"http"）。空なら、中継だけしている。
+	Layers []string `json:"layers"`
 	// Holding は、要求を行き先に送る前に止めるのを入れているか（#411）。
 	Holding bool `json:"holding"`
 	// CACert はプロキシの認証局の証明書（PEM）。内蔵ブラウザのタブは、この認証局に連なる証明書だけを受け入れる。
@@ -78,17 +92,40 @@ type proxyScopeInfo struct {
 
 func (sc *proxyScope) info() proxyScopeInfo {
 	info := proxyScopeInfo{
-		Scope:       sc.key,
-		WorkspaceID: sc.wsID,
-		Port:        sc.port(),
-		Recording:   sc.px.Intercepting(),
-		Holding:     sc.px.Holding(),
-		CACert:      "",
+		Scope:   sc.key,
+		TermID:  sc.termID,
+		Port:    sc.port(),
+		Layers:  sc.layers(),
+		Holding: sc.px.Holding(),
+		CACert:  "",
 	}
 	if sc.ca != nil {
 		info.CACert = string(sc.ca.CertPEM())
 	}
 	return info
+}
+
+// layers は、傍受している層。
+func (sc *proxyScope) layers() []string {
+	if sc.px.Intercepting() {
+		return []string{layerHTTP}
+	}
+	return []string{}
+}
+
+// setLayers は、傍受する層を layers だけにする（知っている層かは checkLayers で確かめておく）。
+func (sc *proxyScope) setLayers(layers []string) {
+	sc.px.SetIntercept(slices.Contains(layers, layerHTTP))
+}
+
+// checkLayers は、Window の頼んだ層に、この serve の知らないものがあれば断る。
+func checkLayers(layers []string) error {
+	for _, l := range layers {
+		if l != layerHTTP {
+			return rpc.Errorf(rpc.CodeInvalidParams, "unknown layer: %q", l)
+		}
+	}
+	return nil
 }
 
 type proxyManager struct {
@@ -128,14 +165,15 @@ func (m *proxyManager) loadCA() (*proxy.CA, error) {
 }
 
 // newScope は ln で待ち受ける scope を作る（mu を持って呼ぶ）。動かすのは serve。
-func (m *proxyManager) newScope(key, wsID string, ln net.Listener, ca *proxy.CA) *proxyScope {
+func (m *proxyManager) newScope(key, termID, wsID string, ln net.Listener, ca *proxy.CA) *proxyScope {
 	sc := &proxyScope{
-		key:   key,
-		wsID:  wsID,
-		ln:    ln,
-		ca:    ca,
-		px:    nil,
-		store: nil,
+		key:    key,
+		termID: termID,
+		wsID:   wsID,
+		ln:     ln,
+		ca:     ca,
+		px:     nil,
+		store:  nil,
 	}
 	sc.store = proxy.NewStore(func(sum proxy.Summary) {
 		m.srv.notifyOwner("proxy.flow", map[string]any{"scope": key, "flow": sum})
@@ -153,8 +191,8 @@ func (m *proxyManager) serve(sc *proxyScope) {
 	}()
 }
 
-// start は key の scope を通し始める。もうあれば、記録をやめていたものを記録し直す。
-func (m *proxyManager) start(key, wsID string) (*proxyScope, error) {
+// start は key の scope を通し始める。もうあれば、記録をやめていたものを記録し直す。termID はターミナルのペインの scope のとき。
+func (m *proxyManager) start(key, termID string) (*proxyScope, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -175,25 +213,26 @@ func (m *proxyManager) start(key, wsID string) (*proxyScope, error) {
 	if err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "proxy: %v", err)
 	}
-	sc := m.newScope(key, wsID, ln, ca)
+	sc := m.newScope(key, termID, "", ln, ca)
 	m.serve(sc)
 	m.srv.log.Info("proxy started", "scope", key, "addr", ln.Addr().String())
 	return sc, nil
 }
 
-// stop は key の scope を通すのをやめる。ワークスペースの scope は、待ち受け口を残して中継だけにする。
+// stop は key の scope を通すのをやめる。ターミナルのペインの scope は、待ち受け口を残して中継だけにする。
 func (m *proxyManager) stop(key string) bool {
 	m.mu.Lock()
 	sc := m.scopes[key]
-	if sc != nil && sc.wsID == "" {
+	keep := sc != nil && (sc.termID != "" || sc.wsID != "")
+	if sc != nil && !keep {
 		delete(m.scopes, key)
 	}
 	m.mu.Unlock()
 	if sc == nil {
 		return false
 	}
-	if sc.wsID != "" {
-		sc.px.SetIntercept(false)
+	if keep {
+		sc.setLayers(nil)
 	} else {
 		sc.px.Close()
 	}
@@ -201,11 +240,16 @@ func (m *proxyManager) stop(key string) bool {
 	return true
 }
 
-// closeWorkspace は、閉じたワークスペースの scope を待ち受け口ごと閉じる。
-func (m *proxyManager) closeWorkspace(wsID string) {
+// closeWorkspace は、閉じたワークスペースの、前の版から引き継いだ scope を待ち受け口ごと閉じる。
+func (m *proxyManager) closeWorkspace(wsID string) { m.closeScope(wsScopePrefix + wsID) }
+
+// closeTerm は、閉じたペインの scope を待ち受け口ごと閉じる。
+func (m *proxyManager) closeTerm(termID string) { m.closeScope(paneScopePrefix + termID) }
+
+func (m *proxyManager) closeScope(key string) {
 	m.mu.Lock()
-	sc := m.scopes[wsScopePrefix+wsID]
-	delete(m.scopes, wsScopePrefix+wsID)
+	sc := m.scopes[key]
+	delete(m.scopes, key)
 	m.mu.Unlock()
 	if sc != nil {
 		sc.px.Close()
@@ -251,14 +295,11 @@ func (m *proxyManager) list() []proxyScopeInfo {
 	return out
 }
 
-// envFor は、ワークスペース wsID の新しいペインに渡す環境変数。通していなければ（やめたあとも）nil。
-func (m *proxyManager) envFor(wsID string) []string {
-	if wsID == "" {
-		return nil
-	}
+// envFor は、ターミナル termID のシェルに渡す環境変数。通していなければ（やめたあとも）nil。
+func (m *proxyManager) envFor(termID string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	sc := m.scopes[wsScopePrefix+wsID]
+	sc := m.scopes[paneScopePrefix+termID]
 	if sc == nil || m.ca == nil || !sc.px.Intercepting() {
 		return nil
 	}
@@ -275,9 +316,11 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 	}
 	m := ss.srv.proxy
 	var p struct {
-		Scope       string `json:"scope"`
-		WorkspaceID string `json:"workspaceId"`
-		ID          int64  `json:"id"`
+		Scope  string `json:"scope"`
+		TermID string `json:"termId"`
+		ID     int64  `json:"id"`
+		// proxy.layers
+		Layers []string `json:"layers"`
 		// proxy.resend（#410）
 		From      int64       `json:"from"`
 		Method    string      `json:"method"`
@@ -299,24 +342,21 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 	case "proxy.list":
 		return map[string]any{"scopes": m.list()}, nil, true
 	case "proxy.start":
-		key := p.Scope
-		if p.WorkspaceID != "" {
-			if !ss.srv.ws.has(p.WorkspaceID) {
-				return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
+		var sc *proxyScope
+		if p.TermID != "" {
+			// 通せるのは、通すものとして作ったペインだけ（ほかのペインのシェルは、待ち受け口を知らない）。やめていたら、また記録する
+			if sc = m.get(paneScopePrefix + p.TermID); sc == nil {
+				return nil, rpc.Errorf(rpc.CodeNotFound, "the terminal was not created with a proxy: %s", p.TermID), true
 			}
-			key = wsScopePrefix + p.WorkspaceID
-		} else if !proxyScopeName.MatchString(key) || strings.HasPrefix(key, wsScopePrefix) {
-			return nil, rpc.Errorf(rpc.CodeInvalidParams, "scope or workspaceId is required"), true
-		}
-		sc, err := m.start(key, p.WorkspaceID)
-		if err != nil {
-			return nil, err, true
-		}
-		if p.WorkspaceID != "" {
-			// 始めている間にワークスペースが閉じたら、残さない
-			if !ss.srv.ws.has(p.WorkspaceID) {
-				m.closeWorkspace(p.WorkspaceID)
-				return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
+			sc.setLayers([]string{layerHTTP})
+		} else {
+			key := p.Scope
+			if !proxyScopeName.MatchString(key) || strings.HasPrefix(key, wsScopePrefix) || strings.HasPrefix(key, paneScopePrefix) {
+				return nil, rpc.Errorf(rpc.CodeInvalidParams, "scope or termId is required"), true
+			}
+			var err error
+			if sc, err = m.start(key, ""); err != nil {
+				return nil, err, true
 			}
 		}
 		return struct {
@@ -328,6 +368,17 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 			return nil, noScope(), true
 		}
 		return struct{}{}, nil, true
+	case "proxy.layers":
+		sc := m.get(p.Scope)
+		if sc == nil {
+			return nil, noScope(), true
+		}
+		if err := checkLayers(p.Layers); err != nil {
+			return nil, err, true
+		}
+		sc.setLayers(p.Layers)
+		ss.srv.log.Info("proxy layers", "scope", p.Scope, "layers", p.Layers)
+		return map[string]any{"layers": sc.layers(), "holding": sc.px.Holding()}, nil, true
 	case "proxy.flows":
 		sc := m.get(p.Scope)
 		if sc == nil {
@@ -368,7 +419,7 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 		return map[string]any{"flow": sum}, nil, true
 	case "proxy.hold":
 		sc := m.get(p.Scope)
-		// やめたあと中継だけしているワークスペースは、通していないのと同じに扱う
+		// 中継だけしている scope は、通していないのと同じに扱う
 		if sc == nil || !sc.px.Intercepting() {
 			return nil, noScope(), true
 		}
@@ -417,7 +468,10 @@ func (ss *session) proxyRequest(req *rpc.Message) (res any, err error, handled b
 
 // handoverProxy は引き継ぐ scope 1 つ。
 type handoverProxy struct {
-	Scope     string `json:"scope"`
+	Scope string `json:"scope"`
+	Term  string `json:"term,omitempty"`
+	// Workspace は、ワークスペースごとに通していた版の serve が渡すもの。待ち受け口を知っているペインが残っているので、
+	// ワークスペースを閉じるまで、中継だけを続ける
 	Workspace string `json:"workspace,omitempty"`
 	Recording bool   `json:"recording"`
 	FD        int    `json:"fd"`
@@ -436,7 +490,7 @@ func (s *Server) collectProxy(st *handoverState, fds *fdList) error {
 		if err != nil {
 			return fmt.Errorf("proxy %s: %w", sc.key, err)
 		}
-		st.Proxy = append(st.Proxy, handoverProxy{Scope: sc.key, Workspace: sc.wsID, Recording: sc.px.Intercepting(), FD: fd})
+		st.Proxy = append(st.Proxy, handoverProxy{Scope: sc.key, Term: sc.termID, Workspace: sc.wsID, Recording: sc.px.Intercepting(), FD: fd})
 	}
 	slices.SortFunc(st.Proxy, func(a, b handoverProxy) int { return strings.Compare(a.Scope, b.Scope) })
 	return nil
@@ -466,8 +520,8 @@ func (s *Server) adoptProxy(st *handoverState, ft *fdTable) {
 			ln.Close()
 			continue
 		}
-		sc := m.newScope(hp.Scope, hp.Workspace, ln, ca)
-		sc.px.SetIntercept(hp.Recording)
+		sc := m.newScope(hp.Scope, hp.Term, hp.Workspace, ln, ca)
+		sc.px.SetIntercept(hp.Recording && hp.Workspace == "")
 	}
 }
 

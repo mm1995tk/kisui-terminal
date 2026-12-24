@@ -485,6 +485,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 		ancestors:  ancestors,
 		shell:      "",
 		keepOnExit: false,
+		proxy:      false,
 	})
 	if err != nil {
 		return "", err
