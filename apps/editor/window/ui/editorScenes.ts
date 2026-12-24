@@ -208,8 +208,14 @@ const HEAD: Bar = {
     { s: " App を Pane に入れる共通の形", fg: "strong", b: true },
     { s: "  main ← worktree", fg: "dim" },
   ],
+  right: [
+    { s: "Space g q:", fg: "dim" },
+    { s: "close", fg: "strong", b: true },
+    { s: " " },
+  ],
   bg: "tab.bg",
   shrink: 2,
+  give: "hide",
 };
 const diffBar: Bar = {
   left: [

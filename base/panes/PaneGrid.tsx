@@ -8,7 +8,7 @@ import { createBorderDrag } from "./createBorderDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
 import { paneGap } from "./gap.ts";
-import { barPlace, isBehind, panePlace } from "./place.ts";
+import { barPlace, isBehind, OTHERS_HEIGHT, panePlace } from "./place.ts";
 import {
   layoutBars,
   layoutRects,
@@ -119,6 +119,7 @@ export function PaneGrid(props: {
     frame: () => ({
       bars: bars(),
       split: !props.tab.zoomed && total() > 1,
+      hidden: props.tab.zoomed && total() > 1 ? total() - 1 : 0,
     }),
   });
   const plain = () => all().filter((p) => !p.drawsLater);
@@ -172,9 +173,13 @@ export function PaneGrid(props: {
           />
         )}
       </Index>
-      <Show when={props.tab.zoomed && total() > 1}>
-        <p class="pane-others" role="status">
-          {props.othersText(total() - 1)}
+      <Show when={frame().hidden}>
+        <p
+          class="pane-others"
+          role="status"
+          style={{ "line-height": `${OTHERS_HEIGHT}px` }}
+        >
+          {props.othersText(frame().hidden)}
         </p>
       </Show>
     </section>
