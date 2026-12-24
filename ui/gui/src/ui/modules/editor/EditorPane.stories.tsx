@@ -1,0 +1,82 @@
+// エディタの画面（EditorPane.tsx）を、shj の代わり（fakeEditor.ts）につないで出す。本文は、矢印・Ctrl+D・Ctrl+U・字のキーで動く。
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import type { JSX } from "solid-js";
+import { fn } from "storybook/test";
+
+import {
+  diff,
+  editing,
+  long,
+  panes,
+  POPUPS,
+  preview,
+  withPopup,
+} from "./editorScenes.ts";
+import { EditorPane } from "./EditorPane.tsx";
+import { fakeEditor, type Scene } from "./fakeEditor.ts";
+
+/** 返事が遅れる時間（ms）。ssh の先のマシンの往復より長くして、スクロールが返事を待たないことを見る。 */
+const DELAY_MS = 100;
+
+function Demo(props: { scene: () => Scene }): JSX.Element {
+  const port = fakeEditor(props.scene(), {
+    delay: DELAY_MS,
+    log: (m) =>
+      window.dispatchEvent(new CustomEvent("editor-sent", { detail: m })),
+  });
+  return (
+    <div style={{ position: "relative", height: "100vh" }}>
+      <EditorPane
+        port={port}
+        outside={{
+          copy: fn(),
+          openUrl: fn(() => Promise.resolve()),
+          terminal: fn(),
+          title: fn(),
+          closed: fn(),
+        }}
+        view={{
+          active: () => true,
+          hidden: () => false,
+          leaving: () => false,
+          place: () => ({ inset: "8px" }),
+          onFocus: () => {},
+          focusRef: () => {},
+          onDrawn: () => {},
+        }}
+      />
+    </div>
+  );
+}
+
+const meta: Meta<{ scene: () => Scene }> = {
+  title: "modules/editor/EditorPane",
+  render: (args) => <Demo scene={args.scene} />,
+};
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Editing: Story = { args: { scene: () => editing() } };
+export const LongFile: Story = { args: { scene: () => long() } };
+export const SplitPanes: Story = { args: { scene: panes } };
+export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
+export const DiffUnified: Story = { args: { scene: () => diff(true) } };
+export const MarkdownPreview: Story = { args: { scene: preview } };
+
+const popup = (name: keyof typeof POPUPS): Story => ({
+  args: { scene: () => withPopup(name) },
+});
+export const Completion = popup("completion");
+export const Hover = popup("hover");
+export const Signature = popup("signature");
+export const Palette = popup("palette");
+export const Search = popup("search");
+export const KeyList = popup("keys");
+export const Confirm = popup("confirm");
+export const Cmdline = popup("cmdline");
+export const Trust = popup("trust");
+export const Proposal = popup("proposal");
+export const Composer = popup("composer");
+export const Card = popup("card");
+export const Point = popup("point");
