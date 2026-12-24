@@ -1373,6 +1373,8 @@ export const en = {
   "db.tree.truncated": "The list is cut because there are too many columns.",
   "db.tree.passwordCancelled":
     "The list was not loaded because the password was not given. Press Reload to try again.",
+  "db.tree.passwordNeeded":
+    "The list is not loaded yet because it needs a password. Go to this database pane or press Reload to be asked for it.",
   "cannot.db.noWorkspace": "There is no workspace to open it in.",
   "db.picker.label": "Database connections",
   "db.picker.title": "Choose a connection",
