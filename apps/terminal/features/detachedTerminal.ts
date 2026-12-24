@@ -8,6 +8,7 @@ import { createSignal, onCleanup, onMount } from "solid-js";
 
 import { createAppPort } from "#gui/features/apps/link.ts";
 import type { AppPort } from "#gui/features/apps/port.ts";
+import type { PanePlace } from "#gui/infrastructure/rpc/protocol.ts";
 import { DetachedTermClient, type DetachedTermOs } from "./detachedRelay.ts";
 import { TermGroup } from "./group.ts";
 
@@ -29,11 +30,13 @@ export function createDetachedTerminal(deps: {
   const [connected, setConnected] = createSignal(false);
   /** この Window のタブのペイン。タブを持っていない・タブが無くなったら undefined */
   let group: { id: string; terms: TermGroup } | undefined;
+  let places: Readonly<Record<string, PanePlace>> | undefined;
 
   const offs = [
     client.onState((s) => {
       setConnected(s.connected);
       const w = s.workspace;
+      places = w?.places;
       if (!w) {
         // タブが無くなった（Main Window の画面が、この Window を閉じる）
         if (group) {
@@ -74,6 +77,8 @@ export function createDetachedTerminal(deps: {
       void version();
       return group?.terms;
     },
+    /** この Window のタブに足したペインの場所（Workspace.places。signal ではない） */
+    places: () => places,
     /** この Window のタブの、App のペイン id の App とやりとりする口 */
     appPort: (id: string): AppPort =>
       createAppPort(client.apps, { workspaceId: group?.id ?? "", id }),

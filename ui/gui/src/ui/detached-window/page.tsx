@@ -57,6 +57,7 @@ import {
   paneMapOf,
 } from "../../features/workspaces/tabPanes.ts";
 import type {
+  PanePlace,
   SplitDir,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
@@ -162,7 +163,7 @@ export function DetachedWindowPage(props: {
                 port={term.appPort(pane.id)}
                 views={props.appViews}
                 view={view}
-                outside={outsideOf(target, ws, pane.id)}
+                outside={outsideOf(target, ws, pane.id, term.places)}
                 closeRef={(close) => term.group()?.setCloser(pane.id, close)}
               />
             ) : (
@@ -192,17 +193,19 @@ export function DetachedWindowPage(props: {
     ),
   );
   /**
-   * マシン target のタブ ws の App のペイン pane が、この画面に頼むこと。URL を開くのは Main Window の画面だけなので、断る。
+   * マシン target のタブ ws の App のペイン pane が、この画面に頼むこと。places は、そのタブに足したペインの場所。URL を開くのは Main Window の画面だけなので、断る。
    * 足すターミナルに環境変数を渡すことも、殻が通さない（detached_term.rs）ので、渡さない。境目の位置は記録しない
    */
   function outsideOf(
     target: string,
     ws: WorkspaceId,
     pane: string,
+    places: () => Readonly<Record<string, PanePlace>> | undefined,
   ): AppOutside {
     const terminal = createAppTerminal({
       pane,
       group: () => groupOf(target, ws),
+      places,
       zoomed: () => zoom() && canZoom(target, ws),
       zoom: () => void tabPanes.setZoom(true),
       show: (id) => {

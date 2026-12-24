@@ -8,8 +8,8 @@ export function createAppTerminal(deps: {
   pane: string;
   /** App のペインのあるタブ。無ければ undefined */
   group: () => TermGroup | undefined;
-  /** 足したペインの場所（Workspace.places）。分からなければ undefined */
-  places?: () => Record<string, PanePlace> | undefined;
+  /** 足したペインの場所（Workspace.places）。まだ分からなければ undefined */
+  places: () => Readonly<Record<string, PanePlace>> | undefined;
   /** キーを向けているペインだけを出しているか */
   zoomed: () => boolean;
   /** キーを向けているペインだけを出す */
@@ -44,7 +44,7 @@ export function createAppTerminal(deps: {
     const link = () =>
       g.list.find((l) => l.id === made) ??
       g.list.find((l) => {
-        const p = deps.places?.()?.[l.id];
+        const p = deps.places()?.[l.id];
         return p?.target === pane && p.dir === "down";
       });
     const used = link();

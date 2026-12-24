@@ -42,7 +42,9 @@ import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
+  Partial<
+    Pick<Workspace, "extras" | "layout" | "titles" | "places" | "focused">
+  >;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return (
