@@ -49,6 +49,11 @@ export class Typing {
     el.addEventListener("blur", () => this.releaseAll());
   }
 
+  /** 打ったキーを受けているか。 */
+  get focused(): boolean {
+    return document.activeElement === this.el;
+  }
+
   focus(): void {
     // 入力欄が見えるように画面が動くのを止める
     this.el.focus({ preventScroll: true });
@@ -75,7 +80,7 @@ export class Typing {
    */
   private nudge(): void {
     const { el } = this;
-    if (!this.mac || document.activeElement !== el || el.value) return;
+    if (!this.mac || !this.focused || el.value) return;
     el.value = " ";
     el.setSelectionRange(1, 1);
     el.value = "";

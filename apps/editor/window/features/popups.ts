@@ -1,7 +1,7 @@
 // ポップアップの中の並びを、幅に合わせて並べる計算。DOM を使わない。
 
 import { spansWidth, widthOf } from "./cells.ts";
-import type { ListItem, PopupName, Span } from "./wire.ts";
+import type { ListItem, Popup, PopupName, Span } from "./wire.ts";
 
 /** ポップアップの外を押したとき、その押したことを下の画面にも渡すか。渡さないものは、答えるまで画面を触らせない。 */
 export function pressesThrough(name: PopupName): boolean {
@@ -32,6 +32,14 @@ export function pressesThrough(name: PopupName): boolean {
 /** 帯の行に置くもの（ほかのものに重ねて出さない）。 */
 export function onRow(name: PopupName): boolean {
   return name === "find" || name === "cmdline" || name === "confirm";
+}
+
+/** 下の画面を押したら閉じるポップアップ。一番上のものが、押したことを下に渡さないものなら無い（それの外を押したことは、PopupLayer が受ける）。 */
+export function popupToDismiss(
+  popups: readonly Popup[],
+): PopupName | undefined {
+  const top = popups.filter((p) => !onRow(p.name) && p.name !== "point").at(-1);
+  return top && pressesThrough(top.name) ? top.name : undefined;
 }
 
 /** 次のキーを待つグループの名前の後に付ける印。 */

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   barMarks,
+  caretSpot,
   guideOn,
   gutterCols,
   hit,
@@ -101,6 +102,16 @@ describe("スクロールバー", () => {
     assert.deepEqual(thumb(900, 100, 1000, 200), { at: 176, size: 24 });
     assert.equal(thumb(0, 100, 100, 200), undefined);
   });
+});
+
+it("カーソルの場所は、文章の場所からはみ出さない", () => {
+  const box = { left: 100, top: 50, right: 200, bottom: 150 };
+  const seen = { top: 140, left: 0, height: 100, width: 100, gutter: 3 };
+  const at = (row: number, col: number) =>
+    caretSpot({ row, col }, box, seen, { w: 10, h: 20 });
+  assert.deepEqual(at(8, 2), { x: 150, y: 70 });
+  assert.deepEqual(at(0, 0), { x: 130, y: 50 });
+  assert.deepEqual(at(99, 99), { x: 190, y: 130 });
 });
 
 describe("placeAt", () => {
