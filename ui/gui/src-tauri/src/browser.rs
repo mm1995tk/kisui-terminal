@@ -233,6 +233,15 @@ impl Tabs {
             .insert(tab.to_string(), info);
     }
 
+    /// ラベル label の webview が、すべてのタブで共有するデータ（`Data::Shared`）を使うタブか。
+    /// シークレットのタブと、プロキシに通したタブは、そのタブだけのデータを使うので当たらない。
+    pub(crate) fn uses_shared_data(&self, label: &str) -> bool {
+        label
+            .strip_prefix(LABEL_PREFIX)
+            .and_then(|tab| self.get(tab))
+            .is_some_and(|i| !i.incognito && !i.proxied)
+    }
+
     /// 元のタブ root の下のタブが、今 (now) 新しい Window を開いてよいか。よければ数える。
     fn allow_popup(&self, root: &str, now: Instant) -> bool {
         let mut m = self.popups.lock().unwrap_or_else(|e| e.into_inner());
@@ -2496,5 +2505,28 @@ mod tests {
         assert!(!tabs.accept_key("t1", &plain, t0));
         tabs.set("t1", info(vec![spec(true, true, false, false, "k", true)]));
         assert!(!tabs.accept_key("t1", &plain, t0));
+    }
+
+    // 共有のデータを使うのは、ふつうのタブだけ
+    #[test]
+    fn only_plain_tabs_use_the_shared_data() {
+        let tabs = Tabs::default();
+        let info = |incognito, proxied| TabInfo {
+            keys: vec![],
+            incognito,
+            nonce: "abc".into(),
+            root: "t1".into(),
+            proxied,
+        };
+        tabs.set("plain", info(false, false));
+        tabs.set("incognito", info(true, false));
+        tabs.set("proxied", info(false, true));
+        assert!(tabs.uses_shared_data(&label("plain")));
+        assert!(!tabs.uses_shared_data(&label("incognito")));
+        assert!(!tabs.uses_shared_data(&label("proxied")));
+        // タブでない webview・閉じたタブ
+        assert!(!tabs.uses_shared_data("main"));
+        tabs.remove("plain");
+        assert!(!tabs.uses_shared_data(&label("plain")));
     }
 }

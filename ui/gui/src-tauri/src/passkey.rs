@@ -653,6 +653,18 @@ fn serve_one(app: &AppHandle, p: &Passkey, stream: UnixStream) {
 /// 内蔵ブラウザに入れた Cookie が、渡したとおりの属性で入らなかった知らせ（中身は食い違いの行の並び。Cookie の値は含まない）。
 const EVENT_COOKIE_MISMATCH: &str = "browser-cookie-mismatch";
 
+/// ログインを入れるタブ（webview のラベル）。移る前のタブ `before` が開いていれば、そのタブ。閉じていれば、
+/// 開いている webview のラベル `open` のうち、共有のデータを使うもの（`shared`）。無ければ None。
+fn login_tab<'a>(
+    before: &str,
+    open: impl Iterator<Item = &'a str> + Clone,
+    shared: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    open.clone()
+        .find(|l| *l == before)
+        .or_else(|| open.clone().find(|l| shared(l)))
+}
+
 /// Cookie を内蔵ブラウザの共有のデータに入れ、移る前のタブで `reopen`（開き直す URL。`reopen_url`）を開き、Window を前に出す。
 fn apply_cookies(
     app: &AppHandle,
@@ -660,18 +672,16 @@ fn apply_cookies(
     reopen: &Url,
     cookies: Vec<Cookie<'static>>,
 ) -> Result<(), String> {
-    let tab = app.get_webview(&crate::browser::label(&w.tab));
-    // データはすべてのタブで共有なので、移る前のタブが閉じていれば、ほかのタブから入れる
-    let any = tab.clone().or_else(|| {
-        app.webviews()
-            .into_iter()
-            .find(|(l, _)| crate::browser::is_tab_label(l))
-            .map(|(_, v)| v)
+    let before = crate::browser::label(&w.tab);
+    let webviews = app.webviews();
+    let tabs = app.state::<crate::browser::Tabs>();
+    let into = login_tab(&before, webviews.keys().map(String::as_str), |l| {
+        tabs.uses_shared_data(l)
     });
-    let Some(v) = any else {
-        return Err("no browser tab is open".into());
+    let Some(v) = into.and_then(|l| webviews.get(l)) else {
+        return Err("no browser tab that shares the logins is open".into());
     };
-    replace_cookies(&v, &cookies)?;
+    replace_cookies(v, &cookies)?;
     // 渡したとおりの属性で入ったかを、読み戻して確かめる（cookie_check.rs）。食い違っても入れたものはそのままにし、
     // ログと Notice に出す（ログインは続ける。直すには wry の写し方を見直す）
     let problems = match v.cookies() {
@@ -687,7 +697,7 @@ fn apply_cookies(
         }
         let _ = app.emit_to(crate::caller::MAIN, EVENT_COOKIE_MISMATCH, &problems);
     }
-    if let Some(t) = tab {
+    if let Some(t) = webviews.get(&before) {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;
     }
     // 前に出すのは、移る前のタブを今持っている Window（Detached Window にあれば、その Window。#608）
@@ -1626,6 +1636,23 @@ mod tests {
             got,
             Some(("https://accounts.google.com/v3/signin".into(), 2))
         );
+    }
+
+    // ログインは、移る前のタブに入れる。閉じていれば、共有のデータを使うタブにだけ入れる
+    #[test]
+    fn the_login_goes_to_the_tab_or_to_one_that_shares_the_data() {
+        let shared = |l: &str| l == "browser-plain";
+        let to = |open: &[&'static str]| login_tab("browser-t1", open.iter().copied(), shared);
+        assert_eq!(
+            to(&["main", "browser-plain", "browser-t1"]),
+            Some("browser-t1")
+        );
+        assert_eq!(
+            to(&["main", "browser-own", "browser-plain"]),
+            Some("browser-plain")
+        );
+        assert_eq!(to(&["main", "browser-own"]), None);
+        assert_eq!(to(&["main"]), None);
     }
 
     // 開き直すのは、外のブラウザのタブがログインを終えた URL（待っていたサイトのものだけ）。無ければ移る前の URL（#276）
