@@ -61,7 +61,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README にあります。`shj` は、そのターミナルの中でも、ほかのターミナルと同じに動きます。
 
 ## 使い方
 
@@ -422,7 +422,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 
 ターミナルマルチプレクサの中で shijimi を動かしていて、`config.toml` の `[experimental]` の `multiplexer` が `true`（既定値は nightly 版が `true`、安定版が `false`。古いキー `herdr` も同じキーとして読みます）で、そのマルチプレクサに対応しているとき、``Ctrl+` ``・`Space t`・`:sh`・`:sh <コマンド>`・`:run`・`:!` はターミナルパネルの代わりにマルチプレクサのペインを使います。ペインの中で動かしたエージェントの状態検出・通知・復元はマルチプレクサに任せられます。
 
-どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます。値は `"auto"`（既定）・`"herdr"`・`"tmux"`・`"zellij"`・`"cmux"`・`"gui"`・`"none"` です。`"auto"` は、kisui-terminal のターミナルのペインでは kisui-terminal のペインを使い（マニュアル参照）、それ以外は shijimi の親プロセスをたどり、最初に見つかったマルチプレクサ（入れ子のときは一番内側。たとえば herdr の中の tmux なら tmux）を使います。見つからなければターミナルパネルです。`"none"` はいつもターミナルパネルを使います。今は herdr・tmux・zellij・cmux（macOS だけ）と kisui-terminal に対応しています。対応するマルチプレクサが無いとき、または `multiplexer = false` のときは、今までどおりターミナルパネルを使います。
+どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます。値は `"auto"`（既定）・`"herdr"`・`"tmux"`・`"zellij"`・`"cmux"`・`"none"` です。`"auto"` は、shijimi の親プロセスをたどり、最初に見つかったマルチプレクサ（入れ子のときは一番内側。たとえば herdr の中の tmux なら tmux）を使います。見つからないときと、kisui-terminal のターミナルの中では、ターミナルパネルです。`"none"` はいつもターミナルパネルを使います。今は herdr・tmux・zellij・cmux（macOS だけ）に対応しています。対応するマルチプレクサが無いとき、または `multiplexer = false` のときは、今までどおりターミナルパネルを使います。
 
 この節の以降は [herdr](https://herdr.dev)（`HERDR_ENV=1`）の説明です。tmux は最後に書きます。
 

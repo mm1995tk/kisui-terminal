@@ -103,12 +103,11 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 | Value | Meaning |
 | --- | --- |
-| `"auto"` (default) | The innermost multiplexer that shijimi runs in. In a terminal pane of kisui-terminal, its panes (every value except `"none"` means this there). Otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds; with none, the terminal panel is used |
+| `"auto"` (default) | The innermost multiplexer that shijimi runs in. It follows the parent processes of shijimi and takes the first multiplexer it finds; with none, or in a terminal of kisui-terminal, the terminal panel is used |
 | `"herdr"` | herdr (needs `HERDR_ENV=1`) |
 | `"tmux"` | tmux 3.1 or later (needs `TMUX`) |
 | `"zellij"` | zellij 0.44 or later (needs `ZELLIJ`) |
 | `"cmux"` | cmux on macOS (needs `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID`). It cannot hide the pane |
-| `"gui"` | The panes of kisui-terminal (only for the editor that runs in a terminal pane of a kisui-terminal workspace; elsewhere the terminal panel is used) |
 | `"none"` | Always the terminal panel, even inside a multiplexer |
 
 ## Example config.toml
@@ -138,7 +137,7 @@ exclude = ["*.lock", "dist/**"]
 include = []
 
 [terminal]
-multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui" / "none"
+multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "none"
 
 
 # Effective only in ~/.config/shijimi-editor/config.toml

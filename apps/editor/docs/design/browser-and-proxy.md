@@ -90,7 +90,7 @@ GUI には #556 で、ページをターミナルの隣に出す「ブラウザ�
 
 ページは手元の外部ブラウザ（OS 既定のブラウザ）で開く。その後 #646 で、shj から URL を開く `:open-url`（別名 `:browse`）と `Space o` も外した。ターミナルの URL のクリックで開けるのと、普通のターミナルにも URL を開く手段があるのと、ssh の先で shj を使うと `xdg-open` が ssh の先のマシンで動いて手元のブラウザは開かないため、shj が URL を開く必要は小さい。
 
-- **shj に残る入口は PR を開く操作だけ**：`Space v o`（`openPRURL`）が `port.OpenURL` を呼ぶ。GUI のプライマリの shj は `ctl.PaneRequest` の `{op: "open", kind: "browser", url}` を送り、kisui serve が GUI に通知して、GUI が手元の外部ブラウザで開く（ペインは作らず、返事に `id` は無い）。GUI のプライマリでない shj は `xdg-open` / `open`（ssh の先では開かず、URL をコピーする）。language server の `window/showDocument` が http・https の URL を指したときも `port.OpenURL` を通る。
+- **shj に残る入口は PR を開く操作だけ**：`Space v o`（`openPRURL`）が `port.OpenURL` を呼ぶ。TUI は `xdg-open` / `open`（ssh の先では開かず、URL をコピーする）。language server の `window/showDocument` が http・https の URL を指したときも `port.OpenURL` を通る。
 - **ターミナルの URL**：クリック（`cmd + click`・`cmd + shift + click`。macOS 以外は ctrl）は kisui-terminal の中で済み、手元の外部ブラウザで開く。
 - **リモートのマシンの `localhost`**：ワークスペースのマシンが ssh の先のとき、`localhost` 系の URL は kisui-terminal が `kisui relay` で ssh の上に中継し、手元のポートの URL で開く（ポート転送の `ssh -L` は使わない）。取り決めは kisui-terminal の `docs/design/relay.md`。
 
