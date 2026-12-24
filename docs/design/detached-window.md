@@ -120,7 +120,7 @@ Browser tab のページ（子の webview。`browser.rs`）を、Main Window か
 - **ページは作り直さない。** 子の webview をそのまま移す（tauri の `Webview::reparent`）。ログインもスクロールの位置も残り、読み込み直さない。
 - **移す**：`browser_detach`（Main Window の画面だけ。引数はタブの id）。殻が Detached Window を 1 つ作り、その Window にタブを持たせ、ページを移して隠す。作った Window のラベルを返す。ページがまだ無いタブ（一度も出していないタブ・新しいタブのページ）と、もう Detached Window にあるタブは断る。
 - **戻す**：`browser_attach`（Main Window の画面だけ）。殻がページを Main Window に移して隠し、タブを手放させてから Detached Window を閉じる。
-- **Main Window の画面への知らせ**：どちらのあとも、殻が `browser-detached`（`tab` と、持っている Detached Window の `label`。Main Window に戻ったら `null`）を送る。画面はタブに「Detached Window にある」と書く（`BrowserTab.detached`。記録には書かない）。ある間、ページを出す場所（`BrowserArea`）は、そのタブのページを置かない・見せない・隠さない・前に出さない・キーを向けない（タブを選ぶと、「Detached Window に出している」という文を出す）。戻ってきたページは、出しているタブなら、置き直して見せる。
+- **Main Window の画面への知らせ**：どちらのあとも、殻が `browser-detached`（`tab` と、持っている Detached Window の `label`。Main Window に戻ったら `null`）を送る。画面はタブに「Detached Window にある」と書く（`BrowserTab.detached`。記録には書かない）。ある間、ページを出す場所（`pageViews`）は、そのタブのページを置かない・見せない・隠さない・前に出さない・キーを向けない（タブを選ぶと、「Detached Window に出している」という文を出す）。戻ってきたページは、出しているタブなら、置き直して見せる。
 - **殻も断る**：Detached Window にあるタブについて、Main Window の画面からの `browser_bounds`・`browser_visible`・`browser_layer`・`browser_focus` は断る。画面は知らせでタブが移ったことを知るので、行き違いの頼みが届くことがある（`browser_layer` は Main Window への `reparent` なので、通すとページが戻ってしまう）。URL を開く・戻る・進む・読み込み直す・止める・表示の大きさ・ページ内検索・DevTools・閉じるは、タブが Detached Window にあっても Main Window の画面から働く（状態の持ち主は Main Window の画面）。
 - **Detached Window の画面**は、ページを出す四角（今は画面いっぱい）を測って `detached_browser_bounds` で殻に渡し（殻は置いて見せる）、`detached_browser_focus` でキーをページに向ける。どちらもタブの id を受け取らず、呼んだ Window が今持っているタブのページだけを動かす。画面が動き出す前にページが置かれることも、あとで置かれることもあるので、画面は動き出したときに 1 回置き、殻は置いたときに `detached-window-browser-held` を送る（画面はそれでもう 1 回置く）。
 - **置き場所**：決め方は Main Window と同じで、`browser_frame.rs` が受け持つ（[browser-and-proxy.md](browser-and-proxy.md) の「ページを置く座標」）。macOS は、ページごとに「どの Window の画面の view を基準にするか」を覚え、その view の枠が変わったら置き直す（Detached Window の大きさを変えると、ページも合う）。Linux は、画面が大きさの変化を見て置き直す。
@@ -215,7 +215,7 @@ Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`Term
 
 ### Detached Window での描画
 
-Detached Window の画面（`ui/gui/src/ui/detached-window/TerminalTab.tsx`）は、ターミナルのペインを、Main Window と同じ部品（`ui/modules/terminal/` の `TerminalGrid`・`TerminalView`）で、Window いっぱいに描く。ペインの持ち物も Main Window と同じ `TermGroup`・`TermLink` で、Main Window の画面から届くタブの状態（`state`）で作り、保つ（`features/terminal/detachedTerminal.ts`）。
+Detached Window の画面（`ui/gui/src/ui/detached-window/TerminalTab.tsx`）は、ターミナルのペインを、Main Window と同じ部品（`ui/modules/terminal/` の `terminalPanes`・`TerminalView`）で、Window いっぱいに描く。ペインの持ち物も Main Window と同じ `TermGroup`・`TermLink` で、Main Window の画面から届くタブの状態（`state`）で作り、保つ（`features/terminal/detachedTerminal.ts`）。
 
 - **使えるもの**：キー入力・IME・貼り付け・Window の大きさに合わせた行数と列数の変更、選んだ文字のコピー。そのタブの中で完結する操作のうち、ペインを分ける・閉じる・フォーカスしているペインだけを出す（Main Window と同じ Shortcut。割り当ては `commands.ts` のものをそのまま使う。`features/terminal/detachedKeys.ts`）、ペインを押してキーを向ける、Pane border をドラッグして動かす。
 - リーダーと、Main Window の操作の Shortcut は、この Window では何もしない。ターミナルのプログラムにも渡さない（Main Window でも渡らないキー）。
@@ -379,7 +379,7 @@ await invoke("db_attach", { tab: tab.id });
 - 画面（`features/workspaces/restoreDetached.ts`）は、タブが戻るのを待ってから、ふつうの「移す」命令（`browser_detach`・`term_detach`・`db_detach`）を呼ぶ。殻は Detached Window を作るとき（`detached_window.rs` の `open_for`）に、そのタブの位置と大きさを取り出して使う。利用者の操作で移したタブも、まだ開き直していなければ、覚えていた所に開く。
   - Terminal tab：マシンにつながって、そのマシンの `kisui serve` のワークスペースの一覧が届き、GUI のワークスペースの記録に入ってから。
   - Database tab：マシンにつながってから。
-  - Browser tab：覚えていたタブを読み終えてから。ページ（子の webview）は、タブを初めて出すときに作られるので、先に作らせる（`pages.ts` の `preparePage`。出しているタブでも、ページを作り終えるまで待つ。待つのは、作ったばかりのタブを移すとき（#617）と同じ `pageWaiters.ts`。`BrowserArea` が、出していないタブのページを隅の小さな四角で作って隠す）。作ってから移す。
+  - Browser tab：覚えていたタブを読み終えてから。ページ（子の webview）は、タブを初めて出すときに作られるので、先に作らせる（`pages.ts` の `preparePage`。出しているタブでも、ページを作り終えるまで待つ。待つのは、作ったばかりのタブを移すとき（#617）と同じ `pageWaiters.ts`。`pageViews` が、出していないタブのページを隅の小さな四角で作って隠す）。作ってから移す。
 - **タブが戻らなかったら、Detached Window を開かない。** タブが無くなっていた（GUI のワークスペースの記録に無い・`kisui serve` の一覧に無い・新しいタブのページ・内蔵ブラウザを使わない設定）・移せなかったときは、`detached_saved_drop` で殻に捨てさせる。マシンにつながらないタブは待ったまま（殻は、開き直していないタブも書くので、次の起動でまた待つ）。
 - **開き直した Window は、キーを取らない。** 起動の直後は Main Window のターミナルがキーを受ける（#601）ので、殻は開き直した Window に印を付け、見せるときに前に出してキーを向けることをしない。見せるだけでキーが移る OS（macOS）のため、Main Window がキーを持っていたら、見せたあとで返す。利用者の操作で移したときは、今までどおり Detached Window がキーを取る。
 - **前のモニターがもう無いときは、見える所に出す。** 殻が、今のモニターの使える場所（タスクバーなどを除いた所）と比べ、題名の棒（上の 32 ピクセル）が上下は全部、左右は 100 ピクセル以上入るモニターが無ければ、主のモニターの真ん中に、入る大きさで置き直す（`fit`）。
@@ -390,7 +390,7 @@ await invoke("db_attach", { tab: tab.id });
 - `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
 - `ui/gui/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
 - `ui/gui/src/features/browser/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `ui/gui/src/infrastructure/tauri/detachedPage.ts`。
-- `ui/gui/src/ui/modules/terminal/`：ターミナルのペインの部品（`TerminalGrid`・`TerminalView`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `env.ts` の `TerminalEnv` で受け取る。
+- `ui/gui/src/ui/modules/terminal/`：ターミナルのペインの部品（`terminalPanes`・`TerminalView`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `env.ts` の `TerminalEnv` で受け取る。
 - `ui/gui/src/features/terminal/detachedTerminal.ts`・`detachedKeys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
 - `ui/gui/src/features/terminal/detachedRelay.ts`：Detached Window に置いた Terminal tab の中継。Detached Window の画面の側（`DetachedTermClient`）と、Main Window の画面の側（`TermRelay`）と、殻に頼むことの受け口（`DetachedTermOs`・`TermRelayOs`）。本物は `ui/gui/src/infrastructure/tauri/detachedTerm.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）。
 - `ui/gui/src/ui/modules/db/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`ui/detached-window/DbTab.tsx`）の両方が使う。

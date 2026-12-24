@@ -5,7 +5,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 ## 言葉
 
 - **Pane**：Tab の中を分けた四角 1 つ。
-- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示。
+- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB。
 - **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
 
 ## 依存の向き
@@ -24,18 +24,18 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 
 ## `base/panes/` の中
 
-| ファイル | 受け持つこと |
-| --- | --- |
-| `app.ts` | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`） |
-| `tree.ts` | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない |
+| ファイル                        | 受け持つこと                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）      |
+| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない    |
 | `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。Pane border のドラッグ、1 つの Pane だけを出す表示 |
-| `pane.css` | どの Pane も同じ枠（角の丸み・縁の線・Focus frame） |
-| `gap.ts` | すき間の広さ（設定の `[gui.panes] gap`） |
-| `createHold.ts`・`hold.ts` | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                           |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                      |
+| `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す         |
 
 ## App を Pane に入れる
 
-`PaneContent` を 1 つ作り、`PaneGrid` の `panes` に渡す。
+`PaneContent` を 1 つ作り、`PaneGrid` の `tab.panes` に渡す（`tab` は、Tab 1 つ分の Pane・分割の木・キーを向けている Pane）。
 
 ```tsx
 const pane: PaneContent = {
@@ -61,4 +61,6 @@ const pane: PaneContent = {
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
 - **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
 
-App の例：`ui/gui/src/ui/modules/terminal/TerminalGrid.tsx`（ターミナルと、動画・画像・PDF・文字のペイン）。
+別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
+
+App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`ui/gui/src/ui/main-window/content/browser/BrowserPane.tsx`（ブラウザのページ）。

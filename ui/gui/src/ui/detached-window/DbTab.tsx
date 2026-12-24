@@ -21,6 +21,7 @@ import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
 import { T } from "../../i18n/index.ts";
 import { DbTabView } from "../modules/db/DbTabView.tsx";
 import type { TabControl } from "./tabControl.ts";
+import "#base/panes/pane.css";
 import "./db-tab.css";
 
 /** この Window にある Database tab。タブを持っていない Window では、何も出さない。 */
@@ -83,36 +84,38 @@ export function DbTab(props: {
     <Show when={db.head()}>
       {(head) => (
         <div class="detached-db">
-          <DbTabView
-            connection={head().connection}
-            machine={head().machine}
-            mac={IS_MAC}
-            sql={db.sql()}
-            onSql={(sql) => db.setSql(sql)}
-            run={db.run()}
-            onRun={(text, from, to, into) =>
-              db.op({
-                kind: "run",
-                text,
-                from,
-                to,
-                into: into === "new" ? "new" : "active",
-              })
-            }
-            onPage={(step) => db.op({ kind: "page", step })}
-            onSort={(column) => db.op({ kind: "sort", column })}
-            onCancel={() => db.op({ kind: "cancel" })}
-            onCopyCells={copyCells}
-            onResult={(tab) => db.op({ kind: "result", tab })}
-            onStepResult={(step) => db.op({ kind: "stepResult", step })}
-            onCloseResult={(tab) => db.op({ kind: "closeResult", tab })}
-            onKeepResult={(tab) => db.op({ kind: "keepResult", tab })}
-            elevated={head().elevated}
-            completion={{ dialect: head().dialect ?? "postgres" }}
-            structure={db.structure()}
-            onView={(view) => db.op({ kind: "view", view })}
-            focusRef={(f) => (focusInput = f)}
-          />
+          <div class="pane detached-db-pane">
+            <DbTabView
+              connection={head().connection}
+              machine={head().machine}
+              mac={IS_MAC}
+              sql={db.sql()}
+              onSql={(sql) => db.setSql(sql)}
+              run={db.run()}
+              onRun={(text, from, to, into) =>
+                db.op({
+                  kind: "run",
+                  text,
+                  from,
+                  to,
+                  into: into === "new" ? "new" : "active",
+                })
+              }
+              onPage={(step) => db.op({ kind: "page", step })}
+              onSort={(column) => db.op({ kind: "sort", column })}
+              onCancel={() => db.op({ kind: "cancel" })}
+              onCopyCells={copyCells}
+              onResult={(tab) => db.op({ kind: "result", tab })}
+              onStepResult={(step) => db.op({ kind: "stepResult", step })}
+              onCloseResult={(tab) => db.op({ kind: "closeResult", tab })}
+              onKeepResult={(tab) => db.op({ kind: "keepResult", tab })}
+              elevated={head().elevated}
+              completion={{ dialect: head().dialect ?? "postgres" }}
+              structure={db.structure()}
+              onView={(view) => db.op({ kind: "view", view })}
+              focusRef={(f) => (focusInput = f)}
+            />
+          </div>
           <Show when={copyFailed()}>
             <p class="detached-db-note" role="alert">
               {T("db.detachedCopyFailed")}

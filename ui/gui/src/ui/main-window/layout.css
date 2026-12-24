@@ -74,7 +74,7 @@ a {
   flex-direction: column;
 }
 
-/* ターミナル（F1。ui/modules/terminal/terminal.css）は右の欄いっぱいに広げる */
+/* Pane の並び（base/panes/）は右の欄いっぱいに広げる */
 .main > .pane-grid {
   flex: 1;
   min-height: 0;
@@ -110,7 +110,7 @@ a {
 }
 
 /* プロキシのパネル（#409。content/proxy/ProxyPanel.module.css）を開いている間は、右のペインを左右に分ける：
-   パネルが右の --proxy-panel-w を使い、ターミナル（Detached Window に出している間は、それを伝える 1 行）は左に縮む（内蔵ブラウザのページは browser.css） */
+   パネルが右の --proxy-panel-w を使い、Pane の並びは左に縮む */
 .main[data-proxy-panel] {
   --proxy-panel-w: clamp(
     var(--proxy-panel-min-w, 280px),
@@ -119,33 +119,19 @@ a {
   );
 }
 
-.main[data-proxy-panel] > .pane-grid,
-.main[data-proxy-panel] > .term-detached-note {
+.main[data-proxy-panel] > .pane-grid {
   margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
-/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空の枠の中に 1 行だけ出す */
-.main > .term-detached-note {
+/* DB のタブの Pane（ContentArea.tsx）。場所は Pane の土台が決め、中身（ui/modules/db/DbTabView.tsx）がいっぱいに広がる */
+.db-pane {
   position: absolute;
-  inset: 0;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  font-size: 12px;
-  color: var(--gh-text-muted);
-  text-align: center;
-  background: var(--gh-bg);
-  pointer-events: none;
 }
 
-/* Detached Window に出している Database tab を選んでいる間（#611。ContentArea.tsx の DbDetachedNote）。タブの画面は描かず、下のターミナルを覆って 1 行だけ出す */
-.main > .db-detached-note {
+/* 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。ContentArea.tsx の NotePane） */
+.note-pane {
   position: absolute;
-  inset: 0;
-  /* DB のタブの画面（ui/modules/db/DbTabView.module.css の .root）と同じ高さ */
-  z-index: 4;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;

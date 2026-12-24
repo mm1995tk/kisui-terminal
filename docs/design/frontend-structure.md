@@ -63,7 +63,7 @@ ui/gui/src/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
       clipboard-history/
-      terminal/             # ターミナルのペイン（TerminalGrid・TerminalView）。Main Window と Detached Window が使う。画面ごとに違うものは env.ts の TerminalEnv で受け取る
+      terminal/             # ターミナルのペイン（terminalPanes・TerminalView）。Main Window と Detached Window が使う。画面ごとに違うものは env.ts の TerminalEnv で受け取る
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
     components/             # 機能の知識を持たない部品（ボタン、ダイアログの枠と中の部分、入力欄、その場の入力欄）。決まりは design-system.md
     styles/                 # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）

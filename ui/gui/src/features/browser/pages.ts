@@ -100,14 +100,14 @@ export function createPages(deps: {
     return id === undefined ? undefined : tabs().tabs.find((t) => t.id === id);
   });
   /**
-   * 出していなくても、今ページを作ってほしいタブの id（次の起動で Detached Window に開き直すタブ。#616）。画面（BrowserArea）が作り、
+   * 出していなくても、今ページを作ってほしいタブの id（次の起動で Detached Window に開き直すタブ。#616）。画面（pageViews）が作り、
    * 作り終えた・作れなかったことを pageOpened・pageFailed で知らせる（待つのは、下の waiters）
    */
   const [preparing, setPreparing] = createSignal<readonly string[]>([]);
   const unprepare = (id: string) =>
     setPreparing((p) => (p.includes(id) ? p.filter((x) => x !== id) : p));
   /**
-   * 画面に出したことのあるタブの id。ページ（子の webview）は、タブを初めて出すときに作られる（BrowserArea）ので、まだ出していない
+   * 画面に出したことのあるタブの id。ページ（子の webview）は、タブを初めて出すときに作られる（pageViews）ので、まだ出していない
    * タブ（今いない Workspace のタブ・起動し直してからまだ出していないタブ）には、ページが無い。閉じたタブは忘れる。
    */
   const viewed = new Set<string>();
@@ -122,13 +122,13 @@ export function createPages(deps: {
     for (const id of [...viewed]) if (!alive.has(id)) viewed.delete(id);
     waiters.forget(alive);
   });
-  /** 画面が、タブ id のページを作り終えた（BrowserArea。出したタブも、prepare で頼んだタブも）。 */
+  /** 画面が、タブ id のページを作り終えた（pageViews。出したタブも、prepare で頼んだタブも）。 */
   const pageOpened = (id: string) => {
     viewed.add(id);
     unprepare(id);
     waiters.opened(id);
   };
-  /** 画面が、タブ id のページを作れなかった（BrowserArea。理由は画面が伝える）。 */
+  /** 画面が、タブ id のページを作れなかった（pageViews。理由は画面が伝える）。 */
   const pageFailed = (id: string) => {
     unprepare(id);
     waiters.failed(id);
@@ -399,7 +399,7 @@ export function createPages(deps: {
    */
   async function goToChecked(tab: string, url: string): Promise<void> {
     // 中継を用意できてから（リモートのマシンの localhost 系）タブの URL を書き換える。用意できなければ、ページも URL も前のまま。
-    // まだ作っていない・開けなかったタブは、BrowserArea が書き換えた URL で作る（goTab は失敗する）
+    // まだ作っていない・開けなかったタブは、pageViews が書き換えた URL で作る（goTab は失敗する）
     const t = untrack(tabs).tabs.find((x) => x.id === tab);
     if (!t) return;
     const opened = await resolveFor(t, url);
@@ -484,7 +484,7 @@ export function createPages(deps: {
             setTabs((t) => updateTab(t, e.tab, { favicon: undefined }));
         }),
         // ページが出る前の読み込みの失敗（証明書・名前・接続、プロキシに通したタブではプロキシが行き先につながらなかった。#432）。
-        // そのタブに失敗を持たせ、画面（BrowserArea）が理由を出す
+        // そのタブに失敗を持たせ、画面（pageViews）が理由を出す
         await onTabLoadFailed((e) =>
           setTabs((t) =>
             updateTab(t, e.tab, {
@@ -526,7 +526,7 @@ export function createPages(deps: {
         ),
         await onTabPopup(addPopupTab),
         await onTabClosed((e) => closedByPage(e.tab)),
-        // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（BrowserArea）が、ページを置くかを決める
+        // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（pageViews）が、ページを置くかを決める
         await onTabDetached((e) =>
           setTabs((t) =>
             updateTab(t, e.tab, { detached: e.label ?? undefined }),
@@ -563,7 +563,7 @@ export function createPages(deps: {
     pageOpened,
     pageFailed,
     whenPage,
-    /** 出していなくても、今ページを作ってほしいタブの id（画面 BrowserArea が作る。#616） */
+    /** 出していなくても、今ページを作ってほしいタブの id（画面 pageViews が作る。#616） */
     preparing,
     preparePage,
     resolveFor,

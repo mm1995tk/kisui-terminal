@@ -14,6 +14,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { PaneGrid } from "#base/panes/PaneGrid.tsx";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import type { DetachedTermOs } from "../../features/terminal/detachedRelay.ts";
 import {
@@ -25,7 +26,10 @@ import { createDetachedTerminal } from "../../features/terminal/detachedTerminal
 import { T } from "../../i18n/index.ts";
 import { TerminalEnvContext } from "../modules/terminal/env.ts";
 import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
-import { TerminalGrid } from "../modules/terminal/TerminalGrid.tsx";
+import {
+  othersText,
+  terminalPanes,
+} from "../modules/terminal/terminalPanes.tsx";
 import { TerminalWindow } from "../modules/terminal/TerminalWindow.tsx";
 import type { TabControl } from "./tabControl.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
@@ -127,11 +131,29 @@ export function TerminalTab(props: {
   // TermGroup は signal ではないので、中身を読むたびに group() を呼ぶ（並びが変わると、読み直される）
   const group = term.group;
   // フォーカスしているペインだけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
-  /** キーを向けているペインにキーを向ける関数（TerminalGrid から受け取る） */
+  /** キーを向けているペインにキーを向ける関数（PaneGrid から受け取る） */
   let focusActive: () => void = () => {};
   const panes = createDetachedPanes({
     group,
     focusActive: () => focusActive(),
+  });
+  const contents = terminalPanes({
+    titleOf: (id) => group()?.titles[id],
+    // ターミナルでないペインの中身は、この Window ではまだ描けない
+    renderExtra: ({ view }) => (
+      <div
+        class="pane detached-extra"
+        role="status"
+        hidden={view.hidden()}
+        data-active={view.active() ? "" : undefined}
+        style={view.place()}
+        onMouseDown={view.onFocus}
+      >
+        {T("terminal.detachedPane")}
+      </div>
+    ),
+    onCloseExtra: (id) => group()?.closeExtra(id),
+    onLeaveExtra: () => focusActive(),
   });
   // ペインの Dialog（リーダーの a）が出ているか
   const [dialog, setDialog] = createSignal(false);
@@ -209,32 +231,18 @@ export function TerminalTab(props: {
         }}
       >
         <TerminalEnvContext.Provider value={detachedTerminalEnv}>
-          <TerminalGrid
-            links={group()?.list ?? []}
-            layout={group()?.layout}
-            titles={group()?.titles}
-            active={group()?.active}
-            extras={group()?.extras}
-            activeExtra={group()?.activeExtra}
-            renderExtra={(v) => (
-              <div
-                class="pane detached-extra"
-                role="status"
-                hidden={v.view.hidden()}
-                data-active={v.view.active() ? "" : undefined}
-                style={v.view.place()}
-                onMouseDown={v.view.onFocus}
-              >
-                {T("terminal.detachedPane")}
-              </div>
-            )}
-            onActivateExtra={(x) => group()?.activateExtra(x)}
-            onCloseExtra={(x) => group()?.closeExtra(x)}
-            onLeaveExtra={() => focusActive()}
-            zoomed={panes.zoomed()}
+          <PaneGrid
+            label={T("terminal.label")}
+            tab={{
+              panes: contents(group()?.list ?? [], group()?.extras ?? []),
+              layout: group()?.layout,
+              active: group()?.activeId,
+              zoomed: panes.zoomed(),
+            }}
+            othersText={othersText}
             litBorder={panes.litBorder()}
             onBorder={(k, r) => group()?.setBorder(k, r)}
-            onActivate={(i) => group()?.setActive(i)}
+            onActivate={(id) => group()?.activatePane(id)}
             focusRef={(f) => (focusActive = f)}
           />
         </TerminalEnvContext.Provider>
