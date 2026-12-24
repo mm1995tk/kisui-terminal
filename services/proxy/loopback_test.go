@@ -370,6 +370,41 @@ func TestSubdomainOfLocalhostIsDialedAsResolved(t *testing.T) {
 	check("none."+base, "localhost")
 }
 
+// 外のサイトが frame-ancestors で localhost を許していれば、別名のページにも埋め込める。別名のページが出したのでない要求の応答は、
+// 書き換えない（外のページに、別名を教えない）。
+func TestSiteAllowingLocalhostIsFramedByTheAlias(t *testing.T) {
+	const policy = "default-src 'self'; frame-ancestors http://localhost:3000"
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Security-Policy", policy)
+		w.Header().Set("Set-Cookie", "a=1; Domain=example.test")
+	}))
+	defer site.Close()
+	p, _, ca, addr := startProxyWithHosts(t, nil, map[string]string{"example.test": "127.0.0.1"})
+	base := p.EnableLoopback(false)
+	c := clientVia(t, addr, ca.Pool())
+	for referer, want := range map[string]string{
+		"http://" + base + ":3000/": policy + " http://" + base + ":3000",
+		"http://other.test/":        policy,
+	} {
+		req, err := http.NewRequest("GET", "http://example.test:"+strconv.Itoa(portOf(t, site.URL))+"/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Referer", referer)
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := resp.Header.Get("Content-Security-Policy"); got != want {
+			t.Errorf("framed by %s: %q, want %q", referer, got, want)
+		}
+		if got := resp.Header.Get("Set-Cookie"); got != "a=1; Domain=example.test" {
+			t.Errorf("the cookie of the site was changed to %q", got)
+		}
+	}
+}
+
 // リモートのマシンのページは、どんな書き方でも、このマシンのサービスに届かない（行き先には `http://localhost:3000` の Origin を見せるので、
 // 届くと、このマシンで開発中のページを許すサービスの応答を読めてしまう）。
 func TestRemotePageCannotReachThisMachine(t *testing.T) {

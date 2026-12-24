@@ -295,6 +295,12 @@ func (l *loopback) rename(h http.Header, cookieHost string, fromAlias bool) {
 	texts := textHeaders
 	if fromAlias {
 		texts = slices.Concat(textHeaders, originHeaders)
+		// 外のサイトの応答でも直す：frame-ancestors は、埋め込んだページ（別名）の origin と比べる
+		for _, name := range []string{"Content-Security-Policy", "Content-Security-Policy-Report-Only"} {
+			for i, v := range h[name] {
+				h[name][i] = l.widenPolicy(v)
+			}
+		}
 	}
 	for _, name := range texts {
 		for i, v := range h[name] {
@@ -302,11 +308,6 @@ func (l *loopback) rename(h http.Header, cookieHost string, fromAlias bool) {
 		}
 	}
 	if cookieHost != "" {
-		for _, name := range []string{"Content-Security-Policy", "Content-Security-Policy-Report-Only"} {
-			for i, v := range h[name] {
-				h[name][i] = l.widenPolicy(v)
-			}
-		}
 		for i, v := range h["Set-Cookie"] {
 			h["Set-Cookie"][i] = l.renameCookie(v, cookieHost)
 		}
