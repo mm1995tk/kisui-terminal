@@ -276,6 +276,19 @@ describe("TextScroll", () => {
       });
     });
 
+    it("動いている途中でつなぎ直されても、頼まれた所に着く", () => {
+      const [left, right] = pair();
+      for (const b of [left, right]) b.scroll.ask(ask(15), false);
+      left.scroll.step(performance.now() + EASE_MS / 2);
+      right.scroll.link(left.scroll);
+      left.scroll.step(performance.now() + EASE_MS * 2);
+      settle(left, right);
+      assert.deepEqual(
+        [left.seen, right.seen, left.views, right.views],
+        [[15, 0], [15, 0], [], []],
+      );
+    });
+
     it("短い側が端で止まっても、長い側は頼まれた所まで動く", () => {
       const [left, right] = pair();
       right.scroll.ask(ask(0, 30), true);

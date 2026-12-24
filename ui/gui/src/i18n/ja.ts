@@ -1140,7 +1140,7 @@ export const ja: Record<Key, string> = {
   "sidebar.noFolder": "（フォルダ未定）",
   "sidebar.noGit": "git なし",
   "terminal.commandExited":
-    "[コマンドが終わりました。Enter でシェルを開きます]",
+    "[コマンドかシェルが終わりました。Enter でシェルを開きます]",
   "toast.copied": "コピーしました",
   "toast.workspaceContext.added": "Workspace context に足しました: {what}",
   "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",

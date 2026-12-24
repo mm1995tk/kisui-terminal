@@ -26,6 +26,7 @@ import type {
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import { T } from "#gui/i18n/index.ts";
+import type { CloseAnswer } from "#gui/features/apps/port.ts";
 import { closeRefusal } from "#gui/features/sessions/closing.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
@@ -97,7 +98,7 @@ export class TermGroup {
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
   /** 閉じる頼みを先に受ける関数（setCloser） */
-  private readonly closers = new Map<string, () => boolean>();
+  private readonly closers = new Map<string, () => CloseAnswer>();
   /**
    * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
    * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
@@ -417,10 +418,10 @@ export class TermGroup {
   }
 
   /**
-   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。真を返したら、
+   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。"asked" を返したら、
    * こちらでは閉じない（App が終わると、serve が欄を閉じる）。undefined を渡すと外す。
    */
-  setCloser(id: string, close: (() => boolean) | undefined): void {
+  setCloser(id: string, close: (() => CloseAnswer) | undefined): void {
     if (close) this.closers.set(id, close);
     else this.closers.delete(id);
   }
@@ -429,17 +430,18 @@ export class TermGroup {
   closeExtra(id: string): void {
     const cover = [...this.coverMap].find(([, x]) => x.id === id);
     const x = cover?.[1] ?? this.extraList.find((x) => x.id === id);
-    const closer = this.closers.get(id);
-    if (!x || closer?.()) return;
+    if (!x) return;
+    const answer = this.closers.get(id)?.();
+    if (answer === "asked") return;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
     this.port
-      // 先に受ける関数が、すぐに閉じてよいと答えたときだけ、保存していないものがあっても閉じる
+      // App に頼んでも返事が無いときだけ、保存していないものがあっても閉じる。App にまだ聞けないときは、serve が確かめる
       .request("extra.close", {
         workspaceId: this.wsId,
         id,
-        ...(closer ? { force: true } : {}),
+        ...(answer === "silent" ? { force: true } : {}),
       })
       .catch((e: unknown) => {
         // 保存していないものがあると断られたら、欄を戻す（ほかの失敗は、欄がもう無い・接続が切れた）

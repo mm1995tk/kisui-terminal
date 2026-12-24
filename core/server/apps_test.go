@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -889,5 +890,72 @@ func TestUnsavedApp(t *testing.T) {
 	refused("workspace.close with force and keepUnsaved", call("workspace.close", map[string]any{"id": w.ws, "force": true, "keepUnsaved": true}))
 	if err := closeWS(true); err != nil || listWS(t, w.c).find(w.ws) != nil {
 		t.Fatalf("workspace.close with force: %v", err)
+	}
+}
+
+// 保存していないもののある App の横で、代わりのシェルがすぐに終わる・始められないときは、始め直し続けず、ワークスペースも閉じずに、
+// 終わったペインを残す。シェルが直れば、そのペインで始められる。
+func TestUnsavedAppBesideBrokenShell(t *testing.T) {
+	_, _, w, openPane := appServer(t)
+	call := func(method string, params map[string]any) error {
+		return w.c.Call(context.Background(), method, params, nil)
+	}
+	dir := t.TempDir()
+	shell, starts := filepath.Join(dir, "shell"), filepath.Join(dir, "starts")
+	setShell := func(script string) {
+		t.Helper()
+		// 動いているシェルのファイルは書き換えられないことがあるので、置き換える
+		if err := errors.Join(os.WriteFile(shell+".new", []byte(script), 0o700), os.Rename(shell+".new", shell)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const works = "#!/bin/sh\nexec /bin/sh\n"
+	setShell(works)
+	first := listWS(t, w.c).find(w.ws).Terms[0]
+	last := createTerm(t, w.c, map[string]any{"workspaceId": w.ws, "shell": shell})
+	startApp(t, w, openPane)
+	w.send(unsavedNow(true))
+	w.waitReplies(1)
+	if err := call("term.close", map[string]any{"termId": first}); err != nil {
+		t.Fatal(err)
+	}
+	// ended は、終わって残っている、ただ 1 つのターミナル
+	ended := func() (id string) {
+		t.Helper()
+		waitFor(t, "an ended terminal that stays", func() bool {
+			all := listTerms(t, w.c)
+			for id = range all {
+			}
+			return len(all) == 1 && all[id]["alive"] == false
+		})
+		return id
+	}
+
+	// 始められない
+	setShell("#!/no/such/interpreter\n")
+	if err := call("term.close", map[string]any{"termId": last}); err != nil {
+		t.Fatal(err)
+	}
+	if id := ended(); id != last {
+		t.Errorf("the terminal that stays is %s, want %s", id, last)
+	}
+
+	// 始まるとすぐに終わる
+	setShell("#!/bin/sh\necho >>" + starts + "\nexit 3\n")
+	if err := call("term.close", map[string]any{"termId": last}); err != nil {
+		t.Fatal(err)
+	}
+	id := ended()
+	time.Sleep(200 * time.Millisecond) // 始め直し続けるなら、この間に何度も始まる
+	if b, err := os.ReadFile(starts); err != nil || len(b) != 1 {
+		t.Errorf("the shell started %d times, want once (%v)", len(b), err)
+	}
+	if x := listWS(t, w.c).find(w.ws); x == nil || !slices.Equal(x.Terms, []string{id}) || id == last || len(w.panes()) != 1 {
+		t.Fatalf("after the shell ended at once: %+v, the ended terminal %s", x, id)
+	}
+
+	setShell(works)
+	if err := call("term.restart", map[string]any{"termId": id}); err != nil {
+		t.Errorf("restart with a shell that works: %v", err)
 	}
 }

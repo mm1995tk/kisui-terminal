@@ -104,8 +104,9 @@ export class TextScroll {
     this.known = known;
   }
 
-  /** 差分の反対側とつなぎ、同じ所を出す。 */
+  /** 差分の反対側とつなぎ、同じ所を出す。もうつながっていれば、何もしない（動いている途中を止めない）。 */
   link(peer: TextScroll): void {
+    if (this.peer === peer && peer.peer === this) return;
     this.peer = peer;
     peer.peer = this;
     this.drive(this.both());

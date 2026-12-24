@@ -2,7 +2,11 @@
 
 import type { Component } from "solid-js";
 
-import type { AppPort, AppTerminalAct } from "../../../features/apps/port.ts";
+import type {
+  AppPort,
+  AppTerminalAct,
+  CloseAnswer,
+} from "../../../features/apps/port.ts";
 import type { KeyValueStore } from "../../../features/keyValueStore.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 
@@ -39,10 +43,11 @@ export interface AppViewProps {
   /** このペインにキーを向ける関数を渡す（部品が無くなるとき undefined を渡す） */
   focusRef: (focus: (() => void) | undefined) => void;
   /**
-   * ペインを閉じる頼みを受ける関数を渡す（保存していないものを、App が確かめるため）。App に頼んだら真を返し、App が終わるとペインが
-   * 閉じる。偽を返すと、すぐに閉じる。渡さなければ、いつもすぐに閉じる。部品が無くなるとき undefined を渡す
+   * ペインを閉じる頼みを受ける関数を渡す（保存していないものを、App が確かめるため）。"asked" を返したら、ペインは App が終わるまで
+   * 閉じない。"silent" を返すと、保存していないものがあっても閉じる。"unready" を返すか、関数を渡していなければ、保存していないものが
+   * 無いときだけ閉じる（kisui serve が確かめる）。部品が無くなるとき undefined を渡す
    */
-  closeRef: (close: (() => boolean) | undefined) => void;
+  closeRef: (close: (() => CloseAnswer) | undefined) => void;
   /** ペインの名前（読み上げに使う） */
   onTitle: (title: string) => void;
 }

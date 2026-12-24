@@ -1144,7 +1144,7 @@ export const en = {
   "sidebar.noFolder": "(no folder yet)",
   "sidebar.noGit": "no git",
   "terminal.commandExited":
-    "[The command has exited. Press Enter to open a shell]",
+    "[The command or shell has exited. Press Enter to open a shell]",
   "toast.copied": "Copied",
   "toast.workspaceContext.added": "Added to the Workspace context: {what}",
   "toast.workspaceContext.had": "Already in the Workspace context: {what}",

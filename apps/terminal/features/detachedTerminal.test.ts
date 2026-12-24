@@ -19,6 +19,7 @@ registerHooks({
     ),
 });
 const { createRoot, createEffect } = await import("solid-js");
+const { createAppTerminal } = await import("./appTerminal.ts");
 const { createDetachedTerminal } = await import("./detachedTerminal.ts");
 
 async function settle(): Promise<void> {
@@ -151,5 +152,61 @@ describe("createDetachedTerminal", () => {
 
     dispose();
     assert.ok(!shell.listening(), "片付けたら、聞くのをやめる");
+  });
+
+  it("Main Window で App のペインの隣に足したターミナルを見つけて、もう 1 つ足さずに使う", async () => {
+    const shell = fakeOs();
+    const { term, dispose } = createRoot((dispose) => ({
+      term: createDetachedTerminal({ os: shell.os }),
+      dispose,
+    }));
+    await settle();
+    shell.deliver({
+      kind: "state",
+      workspace: {
+        id: "w1",
+        terms: ["t1", "t2"],
+        extras: [
+          {
+            id: "x1",
+            kind: "app",
+            app: "editor",
+            path: "/a",
+            mime: "",
+            size: 0,
+          },
+        ],
+        places: { t2: { target: "x1", dir: "down" } },
+        focused: "x1",
+      },
+      connected: true,
+    });
+    await settle();
+    const shown: string[] = [];
+    let splits = 0;
+    const ask = createAppTerminal({
+      pane: "x1",
+      group: term.group,
+      zoomed: () => false,
+      zoom: () => {},
+      show: (id) => void shown.push(id),
+      split: async () => {
+        splits++;
+        return undefined;
+      },
+    });
+    await ask("run", "ls");
+    await settle();
+    assert.equal(splits, 0);
+    assert.deepEqual(shown, ["t2"]);
+    assert.deepEqual(
+      shell.sent.flatMap((m) =>
+        m.kind === "request" && m.method === "term.input"
+          ? [(m.params as { termId: string }).termId]
+          : [],
+      ),
+      ["t2"],
+    );
+    dispose();
   });
 });

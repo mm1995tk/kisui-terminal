@@ -505,6 +505,7 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 		cwd:        "",
 		wsID:       "",
 		keepOnExit: false,
+		standIn:    false,
 		token:      "",
 		title:      "",
 		name:       "",
