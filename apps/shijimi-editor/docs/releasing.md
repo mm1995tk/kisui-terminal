@@ -19,19 +19,21 @@ shj の Release には、GitHub の「Latest」の印を付けません。kisui-
 
 ## 最初の 1 回
 
-元のリポジトリ mm1995tk/shijimi-editor から移して最初にリリースする前に、次のことが要ります。
+リリースと nightly は、まだ始めていません。元のリポジトリ mm1995tk/shijimi-editor から移して最初に出す前に、次のことを順にします。2 のタグが無い間は、どちらのワークフローも止まります。
 
-1. 前のリリースのタグ `shj-v0.13.0` を打つ。元の `v0.13.0` のコミットに当たる、このリポジトリの履歴のコミットに付ける（そのコミットのメッセージの `Original-commit:` が、元の `v0.13.0` のコミット 134b5282d042095fc042c1065db9874a9e63f206 を指す）。`shijimi-editor-release.yml` は、このタグからの差分で変更の一覧を作り、タグが無ければ止まる。
+1. npm で、Trusted Publisher にこのリポジトリのワークフローを登録する。
+   - `shijimi-editor`：`shijimi-editor-release.yml`
+   - `shijimi-editor-nightly`：`shijimi-editor-nightly.yml`
+   - `shijimi-editor-linux-x64`・`shijimi-editor-linux-arm64`・`shijimi-editor-darwin-arm64`：両方
+2. 前のリリースのタグ `shj-v0.13.0` を打つ。元の `v0.13.0` のコミットに当たる、このリポジトリの履歴のコミットに付ける（そのコミットのメッセージの `Original-commit:` が、元の `v0.13.0` のコミット 134b5282d042095fc042c1065db9874a9e63f206 を指す）。`shijimi-editor-release.yml` は、このタグからの差分で変更の一覧を作る。
 
    ```sh
    git tag shj-v0.13.0 "$(git log --format=%H --grep='Original-commit: mm1995tk/shijimi-editor@134b5282d042095fc042c1065db9874a9e63f206' origin/main)"
    git push origin shj-v0.13.0
    ```
 
-2. npm で、Trusted Publisher にこのリポジトリのワークフローを登録する。
-   - `shijimi-editor`：`shijimi-editor-release.yml`
-   - `shijimi-editor-nightly`：`shijimi-editor-nightly.yml`
-   - `shijimi-editor-linux-x64`・`shijimi-editor-linux-arm64`・`shijimi-editor-darwin-arm64`：両方
+3. `AGENTS.md` の「リリース」の「まだ始めていないリリース」から、nightly を上の一覧に移す。release-gate が毎日起動するようになる。元のリポジトリの nightly は止める（同じ npm のパッケージに出すため）。
+4. 安定版は、`go.mod` の Go が正式版（rc でない版）になってから、同じように上の一覧に移す。
 
 ## 安定版を出すか決める
 

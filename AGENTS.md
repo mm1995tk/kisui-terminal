@@ -80,6 +80,7 @@ main に入れることと、外に出すことを分けている（skill `relea
   - nightly: ワークフロー `nightly.yml`・毎日・承認なし
   - Firefox の拡張機能: ワークフロー `amo.yml`・毎日・承認なし
   - 安定版: ワークフロー `release.yml`（入力 `bump`）・週に 1 回・承認なし
+- まだ始めていないリリース（release-gate は起動しない。始めるときに、上の一覧へ移す。始め方は `apps/shijimi-editor/docs/releasing.md` の「最初の 1 回」）:
   - shijimi-editor の nightly: ワークフロー `shijimi-editor-nightly.yml`・毎日・承認なし
   - shijimi-editor の安定版: ワークフロー `shijimi-editor-release.yml`（入力 `bump`）・週に 1 回・承認なし
 - 外に出る経路:

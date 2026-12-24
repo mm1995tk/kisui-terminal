@@ -91,6 +91,11 @@ jobs:
             echo "::error::apps/shijimi-editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
             exit 1
           fi
+          # 最初に配る前の準備が終わっていなければ止める（npm の登録が無いまま、途中まで配らないため）
+          if ! git rev-parse --verify --quiet "refs/tags/shj-v$base^{commit}" >/dev/null; then
+            echo "::error::タグ shj-v$base がありません。配り始める前の準備が終わっていません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            exit 1
+          fi
           # 日付はコミットの日付（UTC）。Nix の nightly の版（lastModifiedDate）と同じ付け方
           date=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d)
           sha=$(git rev-parse --short HEAD)
