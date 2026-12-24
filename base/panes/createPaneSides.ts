@@ -1,5 +1,11 @@
-// Pane の中身がサイドバーに出すもののうち、キーを向けている Pane のものを選ぶ（PaneGrid が使う）。
-import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
+// Pane の中身がサイドバーに出すもののうち、どの Pane のものを出すかを選ぶ（PaneGrid が使う）。
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  type Accessor,
+} from "solid-js";
 
 import type { PaneSide, PaneSidebar } from "./app.ts";
 
@@ -9,7 +15,7 @@ export interface SidebarHost {
   place: Accessor<HTMLElement | undefined>;
   /** 閉じているサイドバーを開く */
   open(): void;
-  /** キーを向けている Pane が出すものが替わった。無ければ undefined */
+  /** 出すものが替わった。無ければ undefined */
   onSide(side: PaneSide | undefined): void;
 }
 
@@ -19,15 +25,28 @@ export interface PaneSides {
   of(id: string): PaneSidebar;
 }
 
-/** サイドバーに出すものの持ち物を作る。active は、キーを向けている Pane の id。 */
+/**
+ * サイドバーに出すものの持ち物を作る。出すのは、キーを向けている Pane のもの。その Pane に出すものが無ければ（ターミナルなど）、
+ * 同じ Tab の Pane のうち、最後にキーを向けていたもの（まだ無ければ、並びの最初のもの）を出したままにする：エディタの隣の
+ * ターミナルへ移っても、ファイルツリーが消えない。
+ */
 export function createPaneSides(
   host: SidebarHost,
+  /** キーを向けている Pane の id */
   active: Accessor<string | undefined>,
+  /** 出している Tab の Pane の id（並びの順） */
+  ids: Accessor<readonly string[]>,
 ): PaneSides {
   const [sides, setSides] = createSignal<ReadonlyMap<string, PaneSide>>(
     new Map(),
   );
-  createEffect(() => host.onSide(sides().get(active() ?? "")));
+  /** サイドバーに出している Pane */
+  const shown = createMemo<string | undefined>((was) => {
+    const has = (id: string | undefined) =>
+      id !== undefined && sides().has(id) && ids().includes(id);
+    return [active(), was].find(has) ?? ids().find(has);
+  });
+  createEffect(() => host.onSide(sides().get(shown() ?? "")));
   onCleanup(() => host.onSide(undefined));
   return {
     of: (id) => ({
@@ -39,7 +58,7 @@ export function createPaneSides(
           else next.delete(id);
           return next;
         }),
-      place: () => (active() === id ? host.place() : undefined),
+      place: () => (shown() === id ? host.place() : undefined),
       open: () => host.open(),
     }),
   };

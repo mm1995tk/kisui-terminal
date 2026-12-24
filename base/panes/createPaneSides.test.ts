@@ -4,6 +4,8 @@ import { test } from "node:test";
 
 import type { PaneSide } from "./app.ts";
 
+const el = {} as HTMLElement;
+
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
 registerHooks({
   resolve: (specifier, context, nextResolve) =>
@@ -15,41 +17,50 @@ registerHooks({
 const { createEffect, createRoot, createSignal } = await import("solid-js");
 const { createPaneSides } = await import("./createPaneSides.ts");
 
-test("サイドバーに出すのは、キーを向けている Pane のものだけ", () => {
-  const { dispose, setActive, setPlace, seen, drawnIn, a } = createRoot(
+test("サイドバーに出すのは 1 つの Pane のもの。キーを向けている Pane に無ければ、最後に出していたもの", () => {
+  const { dispose, setActive, setIds, seen, drawnIn, a, c } = createRoot(
     (dispose) => {
       const [active, setActive] = createSignal<string | undefined>("a");
-      const [place, setPlace] = createSignal<HTMLElement>();
+      const [ids, setIds] = createSignal(["a", "b", "c"]);
       const seen: (PaneSide | undefined)[] = [];
       const sides = createPaneSides(
-        { place, open() {}, onSide: (s) => void seen.push(s) },
+        { place: () => el, open() {}, onSide: (s) => void seen.push(s) },
         active,
+        ids,
       );
-      const drawnIn = { a: undefined as unknown, b: undefined as unknown };
-      const a = sides.of("a");
-      const b = sides.of("b");
+      const drawnIn: Record<string, unknown> = {};
+      const [a, b, c] = [sides.of("a"), sides.of("b"), sides.of("c")];
       createEffect(() => (drawnIn.a = a.place()));
       createEffect(() => (drawnIn.b = b.place()));
-      return { dispose, setActive, setPlace, seen, drawnIn, a };
+      createEffect(() => (drawnIn.c = c.place()));
+      return { dispose, setActive, setIds, seen, drawnIn, a, c };
     },
   );
-  const el = {} as HTMLElement;
-  const side = { focus() {} };
+  const sideA = { focus() {} };
+  const sideC = { focus() {} };
+  const shows = (side: PaneSide | undefined, id: string | undefined) => {
+    assert.equal(seen.at(-1), side);
+    for (const x of ["a", "b", "c"])
+      assert.equal(drawnIn[x], x === id ? el : undefined, x);
+  };
 
-  a.offer(side);
-  setPlace(el);
-  assert.equal(seen.at(-1), side);
-  assert.equal(drawnIn.a, el);
-  assert.equal(drawnIn.b, undefined);
-
+  shows(undefined, undefined);
+  a.offer(sideA);
+  c.offer(sideC);
+  shows(sideA, "a");
+  setActive("b"); // ターミナルのように、出すものの無い Pane
+  shows(sideA, "a");
+  setActive("c");
+  shows(sideC, "c");
   setActive("b");
-  assert.equal(seen.at(-1), undefined);
-  assert.equal(drawnIn.a, undefined);
-  assert.equal(drawnIn.b, el);
-
-  setActive("a");
-  assert.equal(seen.at(-1), side);
+  shows(sideC, "c");
+  c.offer(undefined); // 閉じた
+  shows(sideA, "a");
+  setIds(["b"]); // 別の Tab
+  shows(undefined, undefined);
+  setIds(["a", "b", "c"]);
+  shows(sideA, "a");
   a.offer(undefined);
-  assert.equal(seen.at(-1), undefined);
+  shows(undefined, undefined);
   dispose();
 });

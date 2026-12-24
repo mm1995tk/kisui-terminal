@@ -593,7 +593,7 @@ export const en = {
     "The panes of this tab cannot be shown because its machine is not connected.",
   "termWindow.kind.terminal": "Terminal",
   "termWindow.kind.video": "Video",
-  "termWindow.kind.app": "App",
+  "termWindow.kind.app": "App ({app})",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "Browser",

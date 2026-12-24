@@ -15,7 +15,7 @@ kisui の Window に shj の画面を描く App（エディタ）は、`kisui` �
 | 環境変数 `SHIJIMI_GUI_PRIMARY`         | `kisui serve` が、始めるすべてのターミナルに渡す。値はそのターミナルの id。shj は、起動したら自分の環境から消す（shj が始めるプログラムは、そのターミナルのものではないため） | kisui-terminal |
 | 環境変数 `SHIJIMI_GUI_WORKSPACE`       | `kisui serve` が、始めるすべてのターミナルに渡す。値はワークスペースの id。`shj diff` などのコマンドが、そのワークスペースのエディタを探すのに使う（`GUILinkPath` のリンク）  | kisui-terminal |
 | ソケット `serve-primary.rpc`           | `kisui serve` が、ターミナルの中のプログラムの頼みを受ける。1 つの接続で 1 つの頼み（1 行の JSON）を受ける                                                                    | kisui-terminal |
-| shj の操作用のソケット（`<pid>.sock`） | `shj diff`・`shj open` などのコマンドと、エージェントの skill が使う命令（`ctl.Request`）                                                                                     | shijimi-editor |
+| shj の操作用のソケット（`<pid>.sock`） | `shj diff`・`shj exec` などのコマンドと、エージェントの skill が使う命令（`ctl.Request`）                                                                                     | shijimi-editor |
 
 `serve-primary.rpc` に来た行は、次のように分ける。
 

@@ -1,4 +1,4 @@
-// サイドバーの、キーを向けている Pane の App が出すもの（ファイルの木など。base/panes/app.ts の PaneSidebar）の置き場。
+// サイドバーの、Pane の App が出すもの（ファイルの木など。base/panes/app.ts の PaneSidebar）の置き場。
 // 中身は App が描く。ここは、出すものがあるかと、描く場所の要素を持つだけ。
 import { createSignal } from "solid-js";
 

@@ -67,7 +67,13 @@ export function PaneGrid(props: {
   });
   props.focusRef?.(focus.focusActive);
   const host = props.sidebar;
-  const sides = host && createPaneSides(host, () => props.tab.active);
+  const sides =
+    host &&
+    createPaneSides(
+      host,
+      () => props.tab.active,
+      () => props.tab.panes.map((p) => p.id),
+    );
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
   const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];

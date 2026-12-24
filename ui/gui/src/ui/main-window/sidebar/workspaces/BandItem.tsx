@@ -1,4 +1,4 @@
-// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。キーを向けている Pane の App が出すもの）。
+// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。Pane の App が出すもの）。
 import { T } from "../../../../i18n/index.ts";
 import { createEffect, For, on, Show, type JSX } from "solid-js";
 
@@ -43,7 +43,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
     const r = props.renaming;
     return r && r.gws === props.row.gws ? r : undefined;
   };
-  // キーを向けている Pane の App が出すものがある間は、段に分ける（#284）
+  // Pane の App が出すものがある間は、段に分ける（#284）
   const sections = () => appSideShown(props, b().focused);
   let tabRows!: HTMLUListElement;
   revealTabs(

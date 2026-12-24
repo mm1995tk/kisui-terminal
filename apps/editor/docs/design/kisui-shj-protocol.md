@@ -9,6 +9,6 @@ kisui-terminal（`kisui`）のターミナルの中で動く `shj` と `kisui` �
 
 ## shj の操作用のソケット
 
-`shj diff`・`shj open` などのコマンドと、エージェントの skill が使う（`ctl.Request`・`ctl.Response`）。shijimi-editor が持ち主で、版は付けない。足すのは新しい命令（`cmd`）で、知らない命令は `shj` がエラーで返す。意味を変える・消す必要が出たら、そのときに版を足す。
+`shj diff`・`shj exec` などのコマンドと、エージェントの skill が使う（`ctl.Request`・`ctl.Response`）。shijimi-editor が持ち主で、版は付けない。足すのは新しい命令（`cmd`）で、知らない命令は `shj` がエラーで返す。意味を変える・消す必要が出たら、そのときに版を足す。
 
 前の版の `kisui` は、サイドバーの変更の一覧で押したキーを `{cmd: "changes-key", line}` で送ることがある。この命令は無くしたので、知らない命令として断る。

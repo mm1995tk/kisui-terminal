@@ -593,7 +593,7 @@ export const ja: Record<Key, string> = {
     "このタブのマシンにつながっていないので、ペインを出せません。",
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
-  "termWindow.kind.app": "App",
+  "termWindow.kind.app": "App（{app}）",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "ブラウザ",

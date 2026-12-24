@@ -54,7 +54,7 @@ export interface Handlers {
   onTabsResize?: (e: PointerEvent) => void;
   /** タブの段とその下の境目をダブルクリックした（高さを設定の値に戻す） */
   onTabsResizeReset?: () => void;
-  /** キーを向けている Pane の App が、サイドバーに出すものの置き場 */
+  /** Pane の App が、サイドバーに出すものの置き場 */
   appSide?: Pick<AppSide, "shown" | "setPlace">;
 }
 
