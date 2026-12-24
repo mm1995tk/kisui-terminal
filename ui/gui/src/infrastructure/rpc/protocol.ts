@@ -121,10 +121,10 @@ export type PaneLayout =
   | { pane: string }
   | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
 
-/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る） */
+/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、文字（text。試作。行を text.lines で取る） */
 export interface ExtraPane {
   id: string;
-  kind: "video" | "image" | "pdf";
+  kind: "video" | "image" | "pdf" | "text";
   /** 動画・画像・PDF のファイルの絶対パス（その欄を開いたマシンのもの） */
   path: string;
   /** ファイルの種類と大きさ */
@@ -461,6 +461,20 @@ export interface Requests {
       length?: number;
     };
     result: { mime: string; size: number; data: string; eof: boolean };
+  };
+  /** 文字のペイン（試作）のファイルを開く。返事は shj（`shj --text-view`）が作ったもの。colors は色の名前 → "#rrggbb" */
+  "text.open": {
+    params: { workspaceId: WorkspaceId; id: string };
+    result: { total: number; cols: number; colors: Record<string, string> };
+  };
+  /** 文字のペイン（試作）の行 [from, to)。t は [色の名前, 文字] の並び、g はインデントの線の桁、cut は行の終わりを省いた印 */
+  "text.lines": {
+    params: { workspaceId: WorkspaceId; id: string; from: number; to: number };
+    result: {
+      from: number;
+      rev: number;
+      lines: { t: [string, string][]; g?: number[]; cut?: boolean }[];
+    };
   };
   "extra.close": {
     params: { workspaceId: WorkspaceId; id: string };
@@ -1029,6 +1043,8 @@ export interface Notifications {
   /** フォーカスしているペインの shj が、マウスで選んだ文をコピーした（`ctl.PaneRequest` の `op: "copied"`。#703）。GUI の「コピーしました」を出す */
   "toast.copied": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
+  /** 文字のペイン（試作）の、前に渡した行が古くなった（色が付いた） */
+  "text.changed": { workspaceId: WorkspaceId; id: string; rev: number };
   "term.output": { termId: TermId; seq: number; data: string };
   /** `code` は、`kisui serve` が引き継いだシェル（その子でない）では分からないので無い。 */
   "term.exit": { termId: TermId; code?: number; signal?: string };

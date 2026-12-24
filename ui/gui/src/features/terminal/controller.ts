@@ -12,6 +12,7 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { Session } from "../sessions/session.ts";
+import type { TextPort } from "../text-view/port.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import type { Direction } from "./grid.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
@@ -157,6 +158,32 @@ export function createTerminals(deps: {
     };
   }
 
+  /** フォーカスしているワークスペースの、文字のペイン（試作）の行をもらう口。 */
+  function textPort(pane: ExtraPane): TextPort {
+    const f = focus();
+    const s = f ? sessions()[f.target] : undefined;
+    const workspaceId = f?.id;
+    const ask = () => {
+      if (!s || workspaceId === undefined)
+        throw new Error(T("status.disconnected"));
+      return { s, at: { workspaceId, id: pane.id } };
+    };
+    return {
+      open: async () => {
+        const { s, at } = ask();
+        return s.request("text.open", at);
+      },
+      lines: async (from, to) => {
+        const { s, at } = ask();
+        return s.request("text.lines", { ...at, from, to });
+      },
+      onChanged: (handler) =>
+        s?.onTextChanged((n) => {
+          if (n.workspaceId === workspaceId && n.id === pane.id) handler();
+        }) ?? (() => {}),
+    };
+  }
+
   /**
    * 欄 target（省くと今の欄）を右・下・左・上に分けてターミナルを足し、キーを向ける。フォーカスしているワークスペースに属する。
    * 足せたら、足した欄の id。足せなければ（小さすぎる・つながっていない）undefined。
@@ -250,6 +277,7 @@ export function createTerminals(deps: {
     /** shj が動画などのペインを出した回数（ツリーで押したファイルの返事で、動画のペインから奪い返さないため） */
     extraShown: () => extraShown,
     readExtra,
+    textPort,
     newTerminal,
     splitPane,
     openPaneIn,

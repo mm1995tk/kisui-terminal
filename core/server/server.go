@@ -111,6 +111,7 @@ type Server struct {
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
+	texts      *textManager                      // 文字のペイン（試作）の shj（textview.go）
 
 	// opMu は、状態を変える仕事（GUI の要求・shj の名乗りと欄の頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
@@ -215,6 +216,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		db:         nil,
 		proxy:      nil,
+		texts:      nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,
@@ -226,6 +228,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.tree = newTreeManager(srv)
 	srv.db = newDBManager(opts)
 	srv.proxy = newProxyManager(srv)
+	srv.texts = newTextManager(srv)
 	return srv
 }
 
@@ -304,6 +307,7 @@ func (s *Server) shutdown() {
 		ss.conn.Close()
 	}
 	s.proxy.shutdown()
+	s.texts.closeAll()
 	s.stopPrimary()
 	s.terms.shutdown()
 	s.wg.Wait()
@@ -499,6 +503,9 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		return res, err
 	}
 	if res, err, ok := ss.mediaRequest(req); ok {
+		return res, err
+	}
+	if res, err, ok := ss.textRequest(ctx, req); ok {
 		return res, err
 	}
 	if res, err, ok := ss.proxyRequest(req); ok {

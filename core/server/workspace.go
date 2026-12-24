@@ -669,8 +669,15 @@ func (w *wsManager) closeLocked(id string) {
 	w.srv.terms.closeWorkspace(id)
 	w.srv.proxy.closeWorkspace(id)
 	w.mu.Lock()
+	var extras []extraPane
+	if st := w.reg[id]; st != nil {
+		extras = st.allExtras()
+	}
 	delete(w.reg, id)
 	w.mu.Unlock()
+	for _, e := range extras {
+		w.srv.texts.close(e.ID)
+	}
 	w.recomputeLocked()
 }
 

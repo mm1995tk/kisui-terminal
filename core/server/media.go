@@ -173,6 +173,7 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	if old != "" {
 		st.layout = layoutReplace(st.layout, old, e.ID)
 		w.mu.Unlock()
+		w.srv.texts.close(old)
 	} else {
 		w.mu.Unlock()
 		w.placePane(wsID, target, dir, e.ID)
@@ -197,6 +198,7 @@ func (w *wsManager) closeExtra(wsID, id string) {
 		}
 	}
 	w.mu.Unlock()
+	w.srv.texts.close(id)
 	w.recompute()
 }
 

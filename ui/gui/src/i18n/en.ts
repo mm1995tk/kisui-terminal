@@ -631,6 +631,7 @@ export const en = {
     "The panes of this tab cannot be shown because its machine is not connected.",
   "termWindow.kind.terminal": "Terminal",
   "termWindow.kind.video": "Video",
+  "termWindow.kind.text": "Text",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
   "termWindow.focused": "focused",
@@ -996,6 +997,7 @@ export const en = {
   "file.kind.video": "video",
   "file.kind.image": "image",
   "file.kind.pdf": "PDF",
+  "file.kind.text": "text",
   "file.kind.other": "file",
   "file.closePane": "Close the {what} pane",
   "file.loading": "Fetching the {what}… {percent}%",
@@ -1004,6 +1006,8 @@ export const en = {
   "file.fetchFailed": "Could not fetch the {what}: {reason}",
   "file.wrongType":
     "Cannot open the {what}: the file is not of a type this pane shows ({path})",
+  "text.meter":
+    "{fps} updates/s, longest {worst} ms, blank {blank}, fetch {fetch} ms",
   "video.closePane": "Close the video pane",
   "video.unsupported":
     "This video cannot be played (the format is not supported)",
