@@ -59,6 +59,11 @@ export interface PaneSidebar {
    * App は、ここに自分の部品を描く（Solid の Portal）。要素の中のスクロールは、App が受け持つ
    */
   place(): HTMLElement | undefined;
+  /**
+   * サイドバーを閉じているか（どの Pane のものを出す番かには依らない）。閉じている間は、中のものにキーを残さない。中の要素が
+   * フォーカスを持っていれば、閉じるときに kisui が Pane へ戻す。キーの行き先を App が自分で持つなら、これを見て Pane の中へ移す
+   */
+  closed(): boolean;
   /** 閉じているサイドバーを開く（App のキーで、サイドバーの中へ移ったとき） */
   open(): void;
 }

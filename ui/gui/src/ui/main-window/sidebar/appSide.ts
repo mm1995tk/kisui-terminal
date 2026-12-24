@@ -24,6 +24,7 @@ export function createAppSide(deps: {
   };
   const host: SidebarHost = {
     place: () => (deps.sidebarOpen() ? el() : undefined),
+    closed: () => !deps.sidebarOpen(),
     open,
     onSide: (s) => setSide(s),
   };

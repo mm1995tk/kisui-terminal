@@ -58,8 +58,11 @@ type Session struct {
 	attached bool
 	// sideAsked is whether the core asked for the side bar since the last frame.
 	sideAsked bool
-	unsaved   bool // what host.Unsaved was last asked for
-	leaving   bool // the core said that the program may end
+	// sideClosed is whether the window has the side out of sight (the side bar of
+	// kisui-terminal is closed).
+	sideClosed bool
+	unsaved    bool // what host.Unsaved was last asked for
+	leaving    bool // the core said that the program may end
 }
 
 // dragging is what the held button of the pointer moves.
@@ -103,7 +106,7 @@ func newSession(host Host) *Session {
 		opening: nil,
 		drag:    noDrag,
 		hover:   noHoverSel(),
-		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false,
+		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false, sideClosed: false,
 		unsaved: false, leaving: false,
 	}
 	s := &session

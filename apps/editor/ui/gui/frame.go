@@ -51,8 +51,10 @@ func (s *Session) frame() []byte {
 	f.say("hello", helloMsg{T: "hello", V: Version})
 	f.write(s.said...)
 	s.said = nil
-	if s.sideAsked && (s.core.Focus == core.FocusExplorer || s.core.Focus == core.FocusChanges) {
+	s.keepKeysInSight()
+	if s.sideAsked && s.keysInSide() {
 		f.write(encode(showSideMsg{T: "showSide"}))
+		s.sideClosed = false
 	}
 	s.sideAsked = false
 	if s.size.Main.Cols > 0 && s.size.Main.Rows > 0 {

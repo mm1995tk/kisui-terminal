@@ -398,7 +398,14 @@ function Screen(
     send({ t: "attach" });
     // shj は、始まりではキーを受けていると思っている
     send({ t: "focus", on: document.activeElement === typingEl });
+    if (sidebar) send({ t: "sideOpen", on: !sidebar.closed() });
   };
+  if (sidebar)
+    createEffect(
+      on(sidebar.closed, (c) => send({ t: "sideOpen", on: !c }), {
+        defer: true,
+      }),
+    );
   createEffect(on([layout, shares], () => reportSize(), { defer: true }));
 
   // ---- 届いたものを当てる ----

@@ -24,7 +24,12 @@ test("サイドバーに出すのは 1 つの Pane のもの。キーを向け�
       const [ids, setIds] = createSignal(["a", "b", "c"]);
       const seen: (PaneSide | undefined)[] = [];
       const sides = createPaneSides(
-        { place: () => el, open() {}, onSide: (s) => void seen.push(s) },
+        {
+          place: () => el,
+          closed: () => false,
+          open() {},
+          onSide: (s) => void seen.push(s),
+        },
         active,
         ids,
       );
@@ -63,4 +68,34 @@ test("サイドバーに出すのは 1 つの Pane のもの。キーを向け�
   a.offer(undefined);
   shows(undefined, undefined);
   dispose();
+});
+
+test("サイドバーを閉じたことと、別の Pane のものが出たことは、描く場所が無くなっても見分けられる", () => {
+  createRoot((dispose) => {
+    const [active, setActive] = createSignal<string | undefined>("a");
+    const [closed, setClosed] = createSignal(false);
+    const sides = createPaneSides(
+      {
+        place: () => (closed() ? undefined : el),
+        closed,
+        open: () => void setClosed(false),
+        onSide() {},
+      },
+      active,
+      () => ["a", "b"],
+    );
+    const [a, b] = [sides.of("a"), sides.of("b")];
+    a.offer({ focus() {} });
+    b.offer({ focus() {} });
+
+    setActive("b");
+    assert.equal(a.place(), undefined);
+    assert.equal(a.closed(), false);
+    setClosed(true);
+    assert.equal(b.place(), undefined);
+    assert.deepEqual([a.closed(), b.closed()], [true, true]);
+    b.open();
+    assert.deepEqual([a.closed(), b.place()], [false, el]);
+    dispose();
+  });
 });

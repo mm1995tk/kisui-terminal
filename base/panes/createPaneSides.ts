@@ -13,6 +13,8 @@ import type { PaneSide, PaneSidebar } from "./app.ts";
 export interface SidebarHost {
   /** 描く場所の要素。サイドバーを閉じている間は undefined */
   place: Accessor<HTMLElement | undefined>;
+  /** サイドバーを閉じているか */
+  closed: Accessor<boolean>;
   /** 閉じているサイドバーを開く */
   open(): void;
   /** 出すものが替わった。無ければ undefined */
@@ -59,6 +61,7 @@ export function createPaneSides(
           return next;
         }),
       place: () => (shown() === id ? host.place() : undefined),
+      closed: () => host.closed(),
       open: () => host.open(),
     }),
   };

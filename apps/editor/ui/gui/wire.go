@@ -427,6 +427,7 @@ type request struct {
 	Blob string `json:"blob"`
 
 	// focus: the pane has the keys, or not.
+	// sideOpen: the window shows the side, or has it out of sight.
 	On bool `json:"on"`
 
 	// opened: how an openUrl went; Error is empty when it worked.

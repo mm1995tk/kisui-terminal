@@ -468,6 +468,8 @@ export type ToEditor =
   | { t: "do"; do: string }
   | { t: "blob"; blob: string }
   | { t: "focus"; on: boolean }
+  /** side を見せているか（見えなくしていれば、キーを side に残せない） */
+  | { t: "sideOpen"; on: boolean }
   | { t: "opened"; error: string }
   | { t: "terminalFailed"; error: string }
   | { t: "close" };

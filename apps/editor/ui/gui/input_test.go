@@ -467,6 +467,40 @@ func TestShowSide(t *testing.T) {
 	}
 }
 
+// The keys do not stay in a side bar that is closed.
+func TestSideClosed(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	press(s, "space", "e")
+	next(t, s, w, "showSide")
+	send(s, `{"t":"focus","on":false}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Error("the pane without the keys takes them out of the tree")
+	}
+	send(s, `{"t":"focus","on":true}`, `{"t":"sideOpen","on":false}`)
+	if s.core.Focus != core.FocusEditor {
+		t.Error("the keys stay in the tree that is closed")
+	}
+	// The core that puts them there by itself does not open it
+	send(s, `{"t":"key","press":{"code":"space","text":" "}}`, `{"t":"key","press":{"code":"b","text":"b"}}`, `{"t":"key","press":{"code":"d","text":"d"}}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Fatal("closing the last file does not move the keys to the tree")
+	}
+	if next(t, s, w, "showSide"); slices.Contains(w.kinds, "showSide") || s.core.Focus != core.FocusEditor {
+		t.Error("closing the last file leaves the keys in the tree that is closed")
+	}
+	// The person who moves them there does, and they stay while it opens
+	press(s, "esc")
+	if got := next(t, s, w, "showSide"); got == "" {
+		t.Error("the closed side bar is not asked for")
+	}
+	press(s, "j")
+	w.take(t, s.frame())
+	send(s, `{"t":"sideOpen","on":true}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Error("the keys do not stay in the tree while it opens")
+	}
+}
+
 // A window with no room yet is told nothing of the text, and one of a cell does
 // not stop the editor.
 func TestSmallWindow(t *testing.T) {
