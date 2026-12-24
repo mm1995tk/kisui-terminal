@@ -449,7 +449,7 @@ func (w *wsManager) recomputeLocked() {
 	}
 	w.mu.Unlock()
 	next := buildWorkspaces(states, terms, w.home)
-	var links []*paneShj
+	var links, unfocused []*paneShj
 	w.mu.Lock()
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
@@ -457,6 +457,8 @@ func (w *wsManager) recomputeLocked() {
 				links = append(links, c)
 			} else if c := st.linked; c != nil && x.Focused == c.Pane {
 				links = append(links, c) // ほかのエディタ（App）が、自分に向け替えていることがある
+			} else if c != nil {
+				unfocused = append(unfocused, c) // 向け替えた App が終わって、リンクが無くなっていることがある
 			}
 			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
@@ -476,6 +478,11 @@ func (w *wsManager) recomputeLocked() {
 	w.mu.Unlock()
 	for _, c := range links { // 向ける先が無くなったリンクは、releaseShj が消している
 		w.linkShj(c.wsID, c)
+	}
+	for _, c := range unfocused {
+		w.restoreLink(c)
+	}
+	for _, c := range slices.Concat(links, unfocused) {
 		// 向ける先を決めてから置くまでの間に、その shj が終わっていたら（releaseShj は、忘れてからリンクを消す）、
 		// 置いたばかりのリンクを消す（終わった shj へのリンクを残さない）
 		w.mu.Lock()

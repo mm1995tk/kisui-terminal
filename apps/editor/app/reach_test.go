@@ -3,8 +3,10 @@ package app
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -116,15 +118,37 @@ func TestReach(t *testing.T) {
 		t.Fatalf("the link of the workspace is to %q, want %q", to(), socket)
 	}
 
-	// Another editor takes the link; the keys bring it back.
-	if err := os.Remove(link); err != nil {
+	// Another editor takes the link. It keeps it while it runs, until the keys
+	// bring it back.
+	const other = "other.sock"
+	ln, err := net.Listen("unix", filepath.Join(sockets, other))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("/other.sock", link); err != nil {
-		t.Fatal(err)
+	defer ln.Close()
+	taken := func() {
+		t.Helper()
+		if err := errors.Join(os.Remove(link), os.Symlink(filepath.Join(sockets, other), link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	taken()
+	time.Sleep(linkCheck + linkCheck/2)
+	if to() == socket {
+		t.Fatal("the link of an editor that runs was taken without the keys")
 	}
 	r.say(`{"t":"focus","on":true}`)
 	eventually(t, "the link", func() bool { return to() == socket })
+
+	// It comes back without the keys when the other editor has ended, with its
+	// link or without having removed it.
+	if err := os.RemoveAll(filepath.Dir(link)); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the link that was removed", func() bool { return to() == socket })
+	taken()
+	ln.Close()
+	eventually(t, "the link to an editor that has ended", func() bool { return to() == socket })
 
 	t.Setenv(core.EnvGUIWorkspace, "w1")
 	shj := func(args ...string) {

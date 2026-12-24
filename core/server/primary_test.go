@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -188,6 +189,48 @@ func TestPrimaryShjLinkAndWorkspaceEnv(t *testing.T) {
 	}
 	conn.Close()
 	waitFor(t, "link removed", func() bool { _, err := os.Lstat(link); return err != nil })
+}
+
+// ペインの中のエディタ（App）が自分に向けたリンクは、App が動いている間はそのままで、App が終わったら（リンクを消しても、
+// 残しても）、フォーカスが shj のペインに無くても、連携している shj に戻る。
+func TestPrimaryShjLinkComesBackAfterApp(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	id, first := createWS(t, c)
+	plain := createTerm(t, c, map[string]any{"workspaceId": id})
+	dir := filepath.Dir(sock)
+	link := ctl.GUILinkPath(dir, id)
+	linkTo := func() string { to, _ := os.Readlink(link); return to }
+	shj, app := filepath.Join(dir, "11.sock"), filepath.Join(dir, "33.sock")
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: shj, PID: 11, Protocol: 0, Root: ""}); !r.OK {
+		t.Fatalf("reply: %+v", r)
+	}
+	focusPane(t, c, id, plain)
+	ln, err := net.Listen("unix", app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	taken := func() {
+		t.Helper()
+		if err := errors.Join(os.Remove(link), os.Symlink(app, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	taken()
+	srv.ws.recompute()
+	if to := linkTo(); to != app {
+		t.Fatalf("the link of an app that runs: %q", to)
+	}
+	if err := os.RemoveAll(filepath.Dir(link)); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the link after the app removed it", func() bool { return linkTo() == shj })
+	taken()
+	ln.Close()
+	waitFor(t, "the link after the app ended", func() bool { return linkTo() == shj })
 }
 
 // ソケットのディレクトリの外のソケットには、リンクを置かない（名乗りは通る）。
