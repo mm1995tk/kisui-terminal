@@ -19,6 +19,8 @@
   position: absolute;
   box-sizing: border-box;
   padding: var(--space-4);
+  /* 箱の大きさで出し方を替える（下の @container）ための、測り元 */
+  container-type: size;
 }
 .pane {
   box-sizing: border-box;
@@ -83,4 +85,65 @@
 .mark[data-focused] {
   border-color: var(--pane-accent, var(--card-accent));
   color: var(--card-text);
+}
+
+/* 低い箱：題・種類・印を縦に積むと切れるので、1 行に並べて、縦の中央に置く */
+@container (max-height: 84px) {
+  .pane {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 0;
+  }
+  .name {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* 足りなければ、題より先に種類を縮める */
+  .kind {
+    flex: 0 1000 auto;
+    min-width: 0;
+  }
+  .marks {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+}
+
+/* 低くて細い箱：題だけに場所を使う */
+@container (max-height: 84px) and (max-width: 180px) {
+  .kind {
+    display: none;
+  }
+}
+/* 印の字が入らない箱：フォーカスの印は点にする。隠している印は、箱の点線と薄い字で分かるので、見せない（どちらも読み上げには残す） */
+@container (max-width: 100px) or ((max-height: 84px) and (max-width: 180px)) {
+  .mark {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    overflow: hidden;
+    border-color: transparent;
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .mark[data-focused] {
+    background: var(--pane-accent, var(--card-accent));
+  }
+}
+
+/* 字 1 行の高さも無い箱：行の高さを詰め、字を箱の高さに合わせて小さくする */
+@container (max-height: 26px) {
+  .pane {
+    line-height: 1.2;
+  }
+  .name {
+    font-size: min(100%, 68cqh);
+  }
+  .kind {
+    font-size: min(var(--text-caption), 68cqh);
+  }
+  .mark {
+    border-width: 0;
+  }
 }
