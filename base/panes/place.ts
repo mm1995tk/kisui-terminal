@@ -1,0 +1,80 @@
+// Pane と Pane border を、並びの中のどこに置くかの計算。分割の木（tree.ts）の割合と、すき間の幅（px）から、CSS の値にする。
+import type { Bar, Rect } from "./tree.ts";
+
+/**
+ * Pane border のつまみの、いちばん狭い幅（px）。すき間がこれより狭いときは、両側の Pane の縁に少し重ねる
+ * （Pane の内側の余白の上だけで、中身にはかからない）。
+ */
+const MIN_GRIP = 6;
+
+const pct = (v: number) => `${v * 100}%`;
+
+/**
+ * Pane p が、見せずに描いたまま残している Tab（behind）のものか。出している Tab（tab）にもあれば、そちらのものとする。
+ * Tab のオブジェクトどうしは比べない（使う側が、読むたびに新しいオブジェクトを作って渡すことがある）。
+ */
+export const isBehind = <P>(
+  tab: { panes: readonly P[] },
+  behind: { panes: readonly P[] } | undefined,
+  p: P,
+): boolean => behind !== undefined && !tab.panes.includes(p);
+
+/** Pane id の場所（親の中の割合 rects と、すき間 gap から）。zoomed の間は、どの Pane も全体に広げる。 */
+export function panePlace(
+  rects: ReadonlyMap<string, Rect>,
+  id: string,
+  zoomed: boolean,
+  gap: number,
+): Record<string, string> {
+  if (zoomed || rects.size <= 1) return { inset: "0" };
+  const r = rects.get(id);
+  if (!r) return { display: "none" };
+  // Pane どうしの間はすき間（Pane border のつまみの場所）。外側の縁のすき間は、この並びを置く側が空ける
+  const half = (v: number, edge: number) =>
+    Math.abs(v - edge) < 1e-9 ? 0 : gap / 2;
+  const left = half(r.x, 0);
+  const top = half(r.y, 0);
+  const right = half(r.x + r.w, 1);
+  const bottom = half(r.y + r.h, 1);
+  return {
+    left: `calc(${pct(r.x)} + ${left}px)`,
+    top: `calc(${pct(r.y)} + ${top}px)`,
+    width: `calc(${pct(r.w)} - ${left + right}px)`,
+    height: `calc(${pct(r.h)} - ${top + bottom}px)`,
+  };
+}
+
+/** Pane border のつまみの場所。すき間 gap の真ん中に重ねる。 */
+export function barPlace(
+  { node: n, ratio, dir }: Bar,
+  gap: number,
+): Record<string, string> {
+  const grip = Math.max(gap, MIN_GRIP);
+  return dir === "right"
+    ? {
+        left: `calc(${pct(n.x + n.w * ratio)} - ${grip / 2}px)`,
+        top: pct(n.y),
+        width: `${grip}px`,
+        height: pct(n.h),
+      }
+    : {
+        left: pct(n.x),
+        top: `calc(${pct(n.y + n.h * ratio)} - ${grip / 2}px)`,
+        width: pct(n.w),
+        height: `${grip}px`,
+      };
+}
+
+/** 並びの大きさ（px）が size のとき、つかんだ所から moved（px）動かした Pane border の割合。 */
+export function draggedRatio(
+  bar: Bar,
+  size: { width: number; height: number },
+  moved: { x: number; y: number },
+): number {
+  // 節の幅か高さ（px）。並びの内側に対する割合で置いている
+  const [span, by] =
+    bar.dir === "right"
+      ? [size.width * bar.node.w, moved.x]
+      : [size.height * bar.node.h, moved.y];
+  return bar.ratio + by / (span || 1);
+}
