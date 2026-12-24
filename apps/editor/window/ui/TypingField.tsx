@@ -14,6 +14,7 @@ export function TypingField(props: {
   const field = (
     <textarea
       class="ed-typing"
+      data-keys-only=""
       ref={el}
       aria-label={T("editor.label")}
       rows="1"

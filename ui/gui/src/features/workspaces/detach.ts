@@ -240,8 +240,10 @@ export function createDetach(deps: {
       },
       (now, was) => {
         const label = windowToRaise(now, was, quiet);
-        // 開き直しの印は、出しているタブとして 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）
-        if (now !== was) quiet.delete(now.split("\n")[0]);
+        // 開き直しの印は、出しているタブの Window として 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）。
+        // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
+        const [key, held] = now.split("\n");
+        if (now !== was && held) quiet.delete(key);
         if (label) os.focusWindow(label).catch(() => {});
       },
     ),
@@ -313,8 +315,8 @@ export function createDetach(deps: {
 
   return {
     holder,
-    /** タブが Detached Window にあるか（タブの一覧の印） */
-    isDetached: (tab: TabRef): boolean => holder(tab) !== undefined,
+    /** タブ（種類の違う Pane を並べた Tab なら、並べている中身のどれか）が Detached Window にあるか */
+    isDetached: (tab: TabRef): boolean => windowOf(tab) !== undefined,
     detach,
     detachNew,
     restore,

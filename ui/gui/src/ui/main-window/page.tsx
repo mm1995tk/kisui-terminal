@@ -216,6 +216,7 @@ function MainWindow(props: {
     scale,
     proxy,
     detach,
+    lastTab,
     mic,
     commands,
   } = createFeatures({
@@ -342,6 +343,7 @@ function MainWindow(props: {
     termGroup: terminals.termGroup,
     mixedShown: () => tabPanes.shown()?.mixed !== undefined,
     runCommand: commands.runCommand,
+    touched: lastTab.touched,
     endWalk: workspaces.endWalk,
     focusUi,
   });
