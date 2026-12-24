@@ -1,11 +1,16 @@
 package core
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/explorer"
 )
 
 func TestAutoSave(t *testing.T) {
@@ -118,6 +123,90 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 				t.Errorf("kept, but the file has %q", got)
 			}
 		})
+	}
+}
+
+// byOtherThanKeys are ways to change the status line without a key.
+var byOtherThanKeys = map[string]func(a *Core){
+	"a paste": func(a *Core) { a.Update(keys.Paste{Content: "p"}) },
+	"shj exec": func(a *Core) {
+		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "tree", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+	},
+	"shj exec that is refused": func(a *Core) {
+		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "nosuch", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+	},
+	"the menu of the file tree": func(a *Core) {
+		a.Apply(func() []Effect {
+			i := slices.IndexFunc(a.Explorer.Flat, func(n *explorer.Node) bool { return !n.IsDir() })
+			return a.DoNode(i, a.nodeID(a.Explorer.Flat[i]), NodeCopyName)
+		})
+	},
+}
+
+// A refusal that names the keys that discard is over once its message is gone,
+// also when no key took it away: auto-save does not wait for what the screen does
+// not say.
+func TestAutoSaveAfterRefusalIsGone(t *testing.T) {
+	for _, leaf := range [][]string{{"space", "q", "q"}, {"space", "b", "D"}} {
+		for name, act := range byOtherThanKeys {
+			t.Run(strings.Join(leaf, " ")+", then "+name, func(t *testing.T) {
+				a := newCoreWithText(t, "one\n")
+				pressKeys(a, "i", "x", "esc")
+				tb := a.CurText()
+				due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+				pressKeys(a, leaf...)
+				if a.Update(due); !tb.Buf.Dirty {
+					t.Fatal("saved while the message names the keys that discard")
+				}
+				act(a)
+				if tb.AutoVer != tb.Buf.Version {
+					t.Fatal("no timer is started")
+				}
+				if a.Update(due); tb.Buf.Dirty {
+					t.Error("not saved")
+				}
+			})
+		}
+	}
+}
+
+// A y/n question stays on the screen until y or n, so auto-save waits until then
+// too, whatever else happens.
+func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
+	for _, ask := range [][]string{{"ctrl+q"}, {"space", "b", "d"}} {
+		for name, act := range byOtherThanKeys {
+			t.Run(strings.Join(ask, " ")+", then "+name, func(t *testing.T) {
+				a := newCoreWithText(t, "one\n")
+				pressKeys(a, "i", "x", "esc")
+				tb := a.CurText()
+				due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+				pressKeys(a, ask...)
+				act(a)
+				a.Update(due)
+				if a.yesNo() == nil || !tb.Buf.Dirty {
+					t.Fatalf("asked %v, unsaved %v", a.yesNo(), tb.Buf.Dirty)
+				}
+				pressKeys(a, "n")
+				if a.Update(due); tb.Buf.Dirty {
+					t.Error("kept, but not saved")
+				}
+			})
+		}
+	}
+}
+
+// What refuses an agent (shj exec) does not hold auto-save back: nobody is
+// choosing, though the status line says what was refused.
+func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	pressKeys(a, "i", "x", "esc")
+	tb := a.CurText()
+	a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+	if a.Status.Msg.Key != "app.closeunsavedn" {
+		t.Fatalf("the status line says %v", a.Status.Msg)
+	}
+	if a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version}); tb.Buf.Dirty {
+		t.Error("not saved")
 	}
 }
 

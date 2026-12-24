@@ -132,7 +132,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.saveAll()
 	case "q", "quit", "qa", "quit-all":
 		if d := a.dirtyCount(); d > 0 {
-			a.refuse(msg.Err("ex.quitunsaved", d))
+			a.refuse("ex.quitunsaved", d)
 			return nil
 		}
 		return a.exit()

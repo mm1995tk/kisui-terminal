@@ -195,7 +195,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Proposals: proposal.State{},
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		leaving:   nil,
-		closing:   closeAsk{refused: false, asked: false, window: false, left: false},
+		closing:   closeAsk{refused: "", window: false, left: false},
 		Follow:    false,
 		LineFlip:  false,
 		Previews: markdown.State{

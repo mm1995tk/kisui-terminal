@@ -32,6 +32,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	a.syncHeads()
 	a.leaveReadOnly()
 	a.tellRefused()
+	a.settleRefusal()
 	a.SyncLSP()
 	a.NotifySelection()
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())
@@ -94,14 +95,6 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 // region.
 func (a *Core) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	// A refusal that names the keys that discard ends with the first key that
-	// neither is refused again nor continues a Space sequence.
-	a.closing.asked = false
-	defer func() {
-		if !a.closing.asked && !a.Helix.InSpaceTree() {
-			a.closing.refused = false
-		}
-	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.LspUI.Sig.Close()

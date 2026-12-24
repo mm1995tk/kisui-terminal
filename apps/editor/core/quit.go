@@ -5,10 +5,9 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 // closeAsk is where the person stands before losing unsaved changes, besides the
 // y/n questions (yesNo).
 type closeAsk struct {
-	refused bool // quitting or closing was refused, with a message that names the keys that discard
-	asked   bool // refused was set during this key
-	window  bool // the window asks (AskedInWindow)
-	left    bool // the person has answered, and the program is ending
+	refused string // the key of the message that refused to quit or to close and names the keys that discard; "" = none, or it is over (settleRefusal)
+	window  bool   // the window asks (AskedInWindow)
+	left    bool   // the person has answered, and the program is ending
 }
 
 // mayDiscard reports whether the person is choosing between losing the unsaved
@@ -16,13 +15,24 @@ type closeAsk struct {
 // it: what is about to be discarded must not reach the file in the meantime.
 func (a *Core) mayDiscard() bool {
 	q := a.yesNo()
-	return q != nil && q.discards || a.closing.refused || a.closing.window || a.closing.left
+	return q != nil && q.discards || a.closing.refused != "" || a.closing.window || a.closing.left
 }
 
-// refuse tells why nothing is closed, in a message that names the keys that discard.
-func (a *Core) refuse(why error) {
-	a.closing.refused, a.closing.asked = true, true
-	a.Status.Fail(why)
+// refuse tells why nothing is closed: message is the key of a message that names
+// the keys that discard the n files with unsaved changes.
+func (a *Core) refuse(message string, n int) {
+	a.closing.refused = message
+	a.Status.Fail(msg.Err(message, n))
+}
+
+// settleRefusal ends a refusal whose message is gone from the status line,
+// whatever took it away (a key, a paste, the mouse, an agent, a language server):
+// the person is no longer told how to discard. The Space tree is waited for,
+// because the keys that discard start with Space, which takes the message away.
+func (a *Core) settleRefusal() {
+	if a.Status.Msg.Key != a.closing.refused && !a.Helix.InSpaceTree() {
+		a.closing.refused = ""
+	}
 }
 
 // Quit ends the program, asking first when files have unsaved changes.
