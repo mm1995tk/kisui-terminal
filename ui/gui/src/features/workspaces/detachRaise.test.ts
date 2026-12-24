@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
-import type { DetachOs } from "./detach.ts";
+import type { DetachedAsk, DetachOs } from "./detach.ts";
 import type { TabRef } from "./model.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -24,17 +24,27 @@ function setup() {
   const calls: string[] = [];
   const [holder, setHolder] = createSignal<string | undefined>();
   let next = 0;
+  let request: ((e: { label: string; op: DetachedAsk }) => void) | undefined;
   const os: DetachOs = {
-    detach: async () => void setHolder(`detached-${++next}`),
+    detach: async () => {
+      const label = `detached-${++next}`;
+      setHolder(label);
+      return label;
+    },
     attach: async () => void setHolder(undefined),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
-    onRequest: async () => () => {},
+    onRequest: async (h) => {
+      request = h;
+      return () => {};
+    },
   };
   const { d, dispose } = createRoot((dispose) => ({
     d: createDetach({
       os,
       holder: () => holder(),
-      tabOf: () => undefined,
+      members: (t) => [t],
+      closeTab: (t) => void calls.push(`close ${t.kind}`),
+      tabOf: () => BROWSER,
       shown: () => BROWSER,
       pageReady: async () => true,
       connected: () => true,
@@ -45,7 +55,8 @@ function setup() {
     }),
     dispose,
   }));
-  return { d, calls, dispose };
+  const ask = (op: DetachedAsk) => request?.({ label: "detached-1", op });
+  return { d, calls, dispose, ask };
 }
 
 describe("開き直したタブの Window を前に出さない（つなぎ目。#616）", () => {
@@ -72,6 +83,16 @@ describe("開き直したタブの Window を前に出さない（つなぎ目�
     d.detach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(calls, ["focus detached-2"]);
+    dispose();
+  });
+});
+
+describe("殻からの頼み（#753）", () => {
+  it("利用者が、中身を並べた Window を閉じようとしたら、その Tab を閉じる", async () => {
+    const { calls, dispose, ask } = setup();
+    await new Promise((r) => setTimeout(r, 0));
+    ask("close");
+    assert.deepEqual(calls, ["close browser"]);
     dispose();
   });
 });

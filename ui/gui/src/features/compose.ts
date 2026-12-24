@@ -93,11 +93,14 @@ import {
   tabEntries,
 } from "./workspaces/tabs/tabCommands.ts";
 import {
+  displayTabOf,
   isForeignLeaf,
+  setMixedTree,
   setSharedTree,
   sharedTree,
 } from "./workspaces/mixed.ts";
 import { createBeside } from "./workspaces/beside.ts";
+import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createDbCommands } from "./db/dbCommands.ts";
 import { createBrowserCommands } from "./browser/browserCommands.ts";
@@ -133,6 +136,8 @@ export interface FeaturePorts {
   termRelay?: TermRelayOs;
   /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   dbRelay?: DbRelayOs;
+  /** Detached Window に出している Tab の並びの中継（#753）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
+  tabRelay?: TabRelayOs;
   /** タブを Detached Window へ移す・戻す（#614）。Tauri の無い所（テスト・Storybook）では渡さない（その操作はできない） */
   detach?: DetachOs;
   /** 前の起動で Detached Window にあったタブを開き直す（#616）。Tauri の無い所（テスト・Storybook）では渡さない（開き直さない） */
@@ -480,10 +485,31 @@ export function createFeatures(deps: {
       : r.kind === "db"
         ? dbRelay?.holder(r.id)
         : browserTabs.tabs().tabs.find((t) => t.id === r.id)?.detached;
+  /** タブ r と、1 つの Tab に並べている中身（r も入る） */
+  const membersOf = (r: TabRef): readonly TabRef[] => {
+    const g = gwsOfTab(workspaces.gws(), refKey(r));
+    return (g && displayTabOf(g, refKey(r))?.refs) ?? [r];
+  };
+  // Detached Window に出している Tab の並び（#753）。持ち主は Main Window の画面のまま
+  if (ports.tabRelay)
+    createTabRelay({
+      os: ports.tabRelay,
+      gws: workspaces.gws,
+      holder: holderOf,
+      titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
+      setTree: (id, tree) =>
+        workspaces.setGws((s) => setMixedTree(s, id, tree)),
+      closePage: (ref) => tabs.closeContent(ref),
+    });
   const detach = ports.detach
     ? createDetach({
         os: ports.detach,
         holder: holderOf,
+        members: membersOf,
+        closeTab: (r) => {
+          const g = gwsOfTab(workspaces.gws(), refKey(r));
+          if (g) tabs.closeTabRow(g.id, refKey(r));
+        },
         tabOf: (label) =>
           workspaces
             .gws()
@@ -533,6 +559,7 @@ export function createFeatures(deps: {
       os: ports.restoreDetached,
       view: {
         tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
+        members: membersOf,
         browser,
         browserReady: browserTabs.tabsReady,
         browserUrl: (id) =>
@@ -543,8 +570,9 @@ export function createFeatures(deps: {
       },
       open: async (tab) => {
         // Browser tab は、ページ（子の webview）を作ってから移す（まだ出していないタブには、ページが無い）
-        if (tab.kind === "browser" && !(await pages.preparePage(tab.id)))
-          throw new Error("cannot open the page");
+        for (const r of membersOf(tab))
+          if (r.kind === "browser" && !(await pages.preparePage(r.id)))
+            throw new Error("cannot open the page");
         // 出しているタブでも、Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）
         await restoreDetach.restore(tab);
       },

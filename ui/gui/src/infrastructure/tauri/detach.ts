@@ -4,18 +4,20 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type {
+  DetachedAsk,
   DetachedRequest,
   DetachOs,
 } from "../../features/workspaces/detach.ts";
 
 /** Main Window の画面の DetachOs。 */
 export const tauriDetach: DetachOs = {
-  detach: async (tab) => {
-    if (tab.kind === "term")
-      await invoke("term_detach", { machine: tab.target, workspace: tab.ws });
-    else if (tab.kind === "db") await invoke("db_detach", { tab: tab.id });
-    else await invoke("browser_detach", { tab: tab.id });
-  },
+  detach: (tab, into) =>
+    tab.kind === "term"
+      ? invoke("term_detach", { machine: tab.target, workspace: tab.ws, into })
+      : invoke(tab.kind === "db" ? "db_detach" : "browser_detach", {
+          tab: tab.id,
+          into,
+        }),
   attach: async (tab) => {
     if (tab.kind === "term")
       await invoke("term_attach", { machine: tab.target, workspace: tab.ws });
@@ -24,7 +26,7 @@ export const tauriDetach: DetachOs = {
   },
   focusWindow: (label) => invoke("detached_window_focus", { label }),
   onRequest: (h) =>
-    listen<{ label: string; op: DetachedRequest }>("detached-request", (e) =>
+    listen<{ label: string; op: DetachedAsk }>("detached-request", (e) =>
       h(e.payload),
     ),
 };

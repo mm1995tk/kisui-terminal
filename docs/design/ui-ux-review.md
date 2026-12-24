@@ -17,7 +17,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                     | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`i18n/i18n.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                       | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`content/browser/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`modules/browser/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                            | 未確認   |
 
 点検した対象と、していない対象：

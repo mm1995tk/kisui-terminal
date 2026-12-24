@@ -134,7 +134,7 @@ describe("ページにキーを向けてよいとき", () => {
 
 describe("重なるものの印（#439）", () => {
   const read = (rel: string) =>
-    readFileSync(new URL(rel, import.meta.url), "utf8");
+    readFileSync(new URL(`../../main-window/${rel}`, import.meta.url), "utf8");
 
   it("避け方は印（属性）だけで選ぶ。物の種類のクラス名では選ばない", () => {
     for (const s of Object.values(OVERLAY_SELECTORS))
@@ -143,13 +143,13 @@ describe("重なるものの印（#439）", () => {
 
   it("Notice・右クリックのメニュー・リーダーの案内・ページ内検索の欄・トーストは、浮かべるもの（data-overlay）の印を付ける", () => {
     for (const rel of [
-      "../../notifications/Notices.tsx",
-      "../../sidebar/PopupMenu.tsx",
-      "../../sidebar/file-tree/TreeMenu.tsx",
-      "../../commands/LeaderMenu.tsx",
-      "FindBar.tsx",
-      "../../notifications/CopiedToast.tsx",
-      "../../notifications/ScaleToast.tsx",
+      "notifications/Notices.tsx",
+      "sidebar/PopupMenu.tsx",
+      "sidebar/file-tree/TreeMenu.tsx",
+      "commands/LeaderMenu.tsx",
+      "content/browser/FindBar.tsx",
+      "notifications/CopiedToast.tsx",
+      "notifications/ScaleToast.tsx",
     ])
       assert.match(read(rel), /\sdata-overlay=/, rel);
   });

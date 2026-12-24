@@ -1,0 +1,48 @@
+// Detached Window の、内蔵ブラウザのページの Pane（#608・#753）。ページそのもの（子の webview）は pages.ts が、ここの四角に重ねる。
+// URL バーなどの部品は、まだ無い（Main Window にある）。
+import { onCleanup, onMount, type JSX } from "solid-js";
+
+import type { PaneView } from "#base/panes/app.ts";
+import { PAGE_INSET, type Bounds } from "../modules/browser/overlay.ts";
+import type { DetachedPages } from "./pages.ts";
+
+/** 内蔵ブラウザのタブ id のページを出す Pane。 */
+export function PagePane(props: {
+  id: string;
+  view: PaneView;
+  pages: DetachedPages;
+  /** この Window にはこのページだけか（Window いっぱいに出す。並べているときは、丸い角と縁の線の内側に置く） */
+  alone: () => boolean;
+  /** Dialog の間など、ページを隠すか */
+  covered: () => boolean;
+}): JSX.Element {
+  // Pane が出ている間、タブは同じ
+  const { id, view, pages } = props;
+  let el!: HTMLDivElement;
+  const rect = (): Bounds | undefined => {
+    if (view.hidden() || props.covered()) return undefined;
+    const r = el.getBoundingClientRect();
+    const inset = props.alone() ? 0 : PAGE_INSET;
+    return {
+      x: r.left + inset,
+      y: r.top + inset,
+      w: Math.max(0, r.width - inset * 2),
+      h: Math.max(0, r.height - inset * 2),
+    };
+  };
+  onMount(() => {
+    onCleanup(pages.add(id, rect));
+    view.focusRef(() => pages.focus(id));
+    onCleanup(() => view.focusRef(undefined));
+  });
+  return (
+    <div
+      class="pane detached-page"
+      ref={el}
+      hidden={view.hidden()}
+      data-active={view.active() ? "" : undefined}
+      style={view.place()}
+      onMouseDown={view.onFocus}
+    />
+  );
+}

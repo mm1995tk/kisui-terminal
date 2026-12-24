@@ -15,7 +15,7 @@
 //   ターミナルごとに kisui serve の決めた量（256 KiB）まで。
 // - 順を保つ：殻への頼みは 1 つずつ送り、待っている間に溜まった分は、次の 1 回でまとめて送る（Batcher）。キーの入力も、
 //   出力（seq の順に書く）も、入れ替わらない。
-// - 中継するのは、そのタブのペインのものだけ。使える要求と、ペインがそのタブのものかは、殻が確かめる（画面の言い分は使わない）。
+// - 中継するのは、そのタブのペインのものだけ（1 つの Window が、並べた Terminal tab を 2 つ以上持つことがある。#753）。使える要求と、ペインがそのタブのものかは、殻が確かめる（画面の言い分は使わない）。
 //   人に聞く Dialog になる知らせ（ssh の質問・ペインへの操作の確認など）は中継しないので、Main Window の画面だけが受ける。
 //
 // DOM も Tauri も使わない。殻とのやりとりは受け口（DetachedTermOs・TermRelayOs）で受け取り、本物は
@@ -132,11 +132,11 @@ function errorObject(e: unknown): ErrorObject {
 
 // ---- Detached Window の画面の側 ----
 
-/** Detached Window の画面が、自分の Window にある Terminal tab について、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、自分の Window にある Terminal tab 1 つについて、外（Tauri の殻）に頼むこと。 */
 export interface DetachedTermOs {
   /**
-   * 要求と term.ack を、Main Window の画面に中継してもらう。殻は、この Window が今持っているタブのペインのものだけを通し、
-   * 断ったものを返す。この Window が Terminal tab を持っていなければ失敗する。
+   * 要求と term.ack を、Main Window の画面に中継してもらう。殻は、そのタブのペインのものだけを通し、断ったものを返す。
+   * この Window がそのタブを持っていなければ失敗する。
    */
   send(messages: FromDetached[]): Promise<Refused[]>;
   /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
@@ -146,11 +146,6 @@ export interface DetachedTermOs {
    * 殻に断られるので、この知らせで頼み直す。渡さなければ聞かない。
    */
   onHeld?(h: () => void): Promise<Off>;
-  /**
-   * この Window で「閉じる」（macOS のメニュー。Cmd+W）が選ばれた。キーを向けているペインを閉じる（メニューが先に受けるので、
-   * キーは画面に届かない）。渡さなければ聞かない。
-   */
-  onClosePane?(h: () => void): Promise<Off>;
 }
 
 /** Detached Window の画面が受け取る、タブの状態。 */
@@ -322,24 +317,31 @@ export class DetachedTermClient implements TermPort {
 // ---- Main Window の画面の側 ----
 
 /** Terminal tab を持つ Window が替わった知らせ。label は、持っている Detached Window（Main Window に戻った・その Window が閉じたら null）。 */
-export interface TermDetachedEvent {
+export interface TermDetachedEvent extends RelayTab {
+  label: string | null;
+}
+
+/** Terminal tab（マシンと、kisui serve のワークスペース）。 */
+export interface RelayTab {
   machine: string;
   workspace: string;
-  label: string | null;
 }
 
 /** Main Window の画面が、Detached Window に置いた Terminal tab の中継のために、外（Tauri の殻）に頼むこと。 */
 export interface TermRelayOs {
   /**
-   * Window label の画面に、そこにある Terminal tab の状態・要求の返事・出力を渡す。殻は、そのタブのペインのものだけを、
-   * その Window の画面にだけ渡す。その Window が Terminal tab を持っていなければ失敗する。
+   * Window label の画面に、そこにある Terminal tab tab の状態・要求の返事・出力を渡す。殻は、そのタブのペインのものだけを、
+   * その Window の画面にだけ渡す。その Window がそのタブを持っていなければ失敗する。
    */
-  deliver(label: string, messages: ToDetached[]): Promise<void>;
-  /** Window label を閉じる（そこにあったタブが無くなった）。 */
-  closeWindow(label: string): Promise<void>;
-  /** Detached Window の画面からの要求と term.ack。label は殻が付けたもの（どの Window から来たか）。 */
+  deliver(label: string, tab: RelayTab, messages: ToDetached[]): Promise<void>;
+  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、殻がその Window も閉じる）。 */
+  release(tab: RelayTab): Promise<void>;
+  /**
+   * Detached Window の画面からの要求と term.ack。label は殻が付けたもの（どの Window から来たか）で、タブは、その Window が
+   * 持っていると殻が確かめたもの。
+   */
   onFromDetached(
-    h: (e: { label: string; messages: FromDetached[] }) => void,
+    h: (e: RelayTab & { label: string; messages: FromDetached[] }) => void,
   ): Promise<Off>;
   /** Terminal tab を持つ Window が替わった。 */
   onTermDetached(h: (e: TermDetachedEvent) => void): Promise<Off>;
@@ -347,9 +349,7 @@ export interface TermRelayOs {
    * Terminal tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。殻は Window を
    * まだ閉じていない。そのタブを閉じる（Detached Window を閉じると、タブも閉じる）。渡さなければ聞かない。
    */
-  onCloseRequested?(
-    h: (e: { machine: string; workspace: string; label: string }) => void,
-  ): Promise<Off>;
+  onCloseRequested?(h: (e: RelayTab & { label: string }) => void): Promise<Off>;
 }
 
 /** 中継が使う、接続（Session）の部分。 */
@@ -398,14 +398,14 @@ interface Entry {
  * listChanged）は、呼ぶ側（createTermRelay）がつなぐ。
  */
 export class TermRelay {
-  private readonly os: Pick<TermRelayOs, "deliver" | "closeWindow">;
+  private readonly os: Pick<TermRelayOs, "deliver" | "release">;
   private readonly session: (machine: string) => RelaySession | undefined;
   private readonly list: (machine: string) => readonly Workspace[] | undefined;
   private readonly onChange: () => void;
   private readonly entries = new Map<string, Entry>();
 
   constructor(deps: {
-    os: Pick<TermRelayOs, "deliver" | "closeWindow">;
+    os: Pick<TermRelayOs, "deliver" | "release">;
     /** マシンの接続。つないでいないマシンは undefined */
     session: (machine: string) => RelaySession | undefined;
     /** マシンのワークスペースの一覧。まだ分からなければ undefined */
@@ -436,7 +436,13 @@ export class TermRelay {
       machine: e.machine,
       workspace: e.workspace,
       label,
-      out: new Batcher<ToDetached>((batch) => this.os.deliver(label, batch)),
+      out: new Batcher<ToDetached>((batch) =>
+        this.os.deliver(
+          label,
+          { machine: e.machine, workspace: e.workspace },
+          batch,
+        ),
+      ),
       ready: false,
       terms: new Set(),
     };
@@ -447,9 +453,14 @@ export class TermRelay {
   }
 
   /** Detached Window の画面からの要求と term.ack（殻が、そのタブのペインのものだけを通したもの）。 */
-  fromDetached(label: string, messages: readonly FromDetached[]): void {
-    const entry = [...this.entries.values()].find((x) => x.label === label);
-    if (!entry) return;
+  fromDetached(
+    label: string,
+    tab: RelayTab,
+    messages: readonly FromDetached[],
+  ): void {
+    const entry = this.entries.get(tabKey(tab.machine, tab.workspace));
+    // 殻の付けた Window が、ここの覚えているものと違えば（行き違い）、何もしない
+    if (!entry || entry.label !== label) return;
     for (const m of messages) {
       switch (m.kind) {
         case "hello":
@@ -511,8 +522,8 @@ export class TermRelay {
   }
 
   /**
-   * タブがもう無ければ（マシンの接続を外した・つながっている kisui serve の一覧にワークスペースが無い）、持っている Window を
-   * 閉じて true。切れている間・一覧がまだ分からない間は、無いとは決めない（つなぎ直せば続けられる）。
+   * タブがもう無ければ（マシンの接続を外した・つながっている kisui serve の一覧にワークスペースが無い）、持っている Window から
+   * 外して true。切れている間・一覧がまだ分からない間は、無いとは決めない（つなぎ直せば続けられる）。
    */
   private closeIfGone(entry: Entry): boolean {
     const s = this.session(entry.machine);
@@ -527,8 +538,9 @@ export class TermRelay {
       entry.terms = new Set();
       entry.out.push({ kind: "state", workspace: null, connected: false });
     }
-    // 閉じたことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
-    this.os.closeWindow(entry.label).catch(() => {});
+    // 外したことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
+    const { machine, workspace } = entry;
+    this.os.release({ machine, workspace }).catch(() => {});
     return true;
   }
 

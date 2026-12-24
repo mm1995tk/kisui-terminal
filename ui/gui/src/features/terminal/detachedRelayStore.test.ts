@@ -7,6 +7,7 @@ import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { Session, TermEvent } from "../sessions/session.ts";
 import type {
   FromDetached,
+  RelayTab,
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
@@ -60,18 +61,19 @@ function fakeSession() {
 
 function fakeOs() {
   const delivered: ToDetached[] = [];
-  const closed: string[] = [];
+  const released: string[] = [];
   let moved: ((e: TermDetachedEvent) => void) | undefined;
   let from:
-    ((e: { label: string; messages: FromDetached[] }) => void) | undefined;
+    | ((e: RelayTab & { label: string; messages: FromDetached[] }) => void)
+    | undefined;
   let closing:
     | ((e: { machine: string; workspace: string; label: string }) => void)
     | undefined;
   const os: TermRelayOs = {
-    deliver: async (_label, messages) => void delivered.push(...messages),
-    closeWindow: async (label) => {
-      closed.push(label);
-      // 殻は、閉じた Window が持っていたタブについて知らせる
+    deliver: async (_label, _tab, messages) => void delivered.push(...messages),
+    release: async ({ workspace }) => {
+      released.push(workspace);
+      // 殻は、外したタブについて知らせる
       moved?.({ machine: "m1", workspace: "w1", label: null });
     },
     onTermDetached: async (h) => {
@@ -90,9 +92,10 @@ function fakeOs() {
   return {
     os,
     delivered,
-    closed,
+    released,
     moved: (e: TermDetachedEvent) => moved?.(e),
-    from: (messages: FromDetached[]) => from?.({ label: "d1", messages }),
+    from: (messages: FromDetached[]) =>
+      from?.({ machine: "m1", workspace: "w1", label: "d1", messages }),
     /** 利用者が、タブ m1・w1 を持つ Detached Window d1 を閉じようとした */
     closeRequested: () =>
       closing?.({ machine: "m1", workspace: "w1", label: "d1" }),
@@ -164,7 +167,7 @@ describe("createTermRelay", () => {
     setSessions({});
     await settle();
     assert.equal(a.listeners(), 0);
-    assert.deepEqual(shell.closed, ["d1"]);
+    assert.deepEqual(shell.released, ["w1"]);
     assert.equal(relay.holder("m1", "w1"), undefined);
 
     const b = fakeSession();
@@ -269,14 +272,14 @@ describe("createTermRelay", () => {
     shell.closeRequested();
     await settle();
     assert.deepEqual(asked, ["m1/w1"]);
-    assert.deepEqual(shell.closed, []);
+    assert.deepEqual(shell.released, []);
 
     // タブが閉じた（つながっていないマシンのタブは、記録から外れるだけ）。Window を閉じる
     gone = true;
     shell.closeRequested();
     await settle();
     assert.deepEqual(asked, ["m1/w1", "m1/w1"]);
-    assert.deepEqual(shell.closed, ["d1"]);
+    assert.deepEqual(shell.released, ["w1"]);
     dispose();
   });
 
@@ -299,7 +302,7 @@ describe("createTermRelay", () => {
     // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。殻は、Window がタブを持っていると覚えている
     shell.closeRequested();
     await settle();
-    assert.deepEqual(shell.closed, ["d1"]);
+    assert.deepEqual(shell.released, ["w1"]);
     dispose();
   });
 });

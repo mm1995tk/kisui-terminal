@@ -43,8 +43,6 @@ export const en = {
     "No tab is shown. Press n after the leader to create one.",
   "cannot.detach.offline":
     "The machine of this tab is not connected, so the tab cannot be shown in another window. Connect it first.",
-  "cannot.detach.mixed":
-    "A tab with different kinds of panes cannot be moved to its own window yet.",
   "err.detach": "Could not move the tab to a Detached Window",
   "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",

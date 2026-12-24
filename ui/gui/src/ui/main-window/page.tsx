@@ -212,6 +212,7 @@ function MainWindow(props: {
     beside,
     scale,
     proxy,
+    detach,
     mic,
     commands,
   } = createFeatures({
@@ -454,6 +455,7 @@ function MainWindow(props: {
           empty={workspaces.currentEmpty()}
           terminals={terminals}
           tabPanes={tabPanes}
+          detached={(r) => detach?.isDetached(r) ?? false}
           focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}

@@ -19,7 +19,10 @@ import type { PaneMapPort } from "../../../features/terminal/paneMap.ts";
 import type { TabKind } from "../../../features/commands/tabWindow.ts";
 import type { BesideTab } from "../../../features/workspaces/beside.ts";
 import { refKey } from "../../../features/workspaces/model.ts";
-import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
+import {
+  paneMapOf,
+  type TabPanes,
+} from "../../../features/workspaces/tabPanes.ts";
 import { TerminalWindow } from "../../modules/terminal/TerminalWindow.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { DbWindow } from "./DbWindow.tsx";
@@ -85,13 +88,7 @@ export function TabWindows(props: {
     }),
   );
   const paneMap: PaneMapPort = {
-    panes: tabPanes.cells,
-    paneNeighbor: tabPanes.neighborOf,
-    splitPane: tabPanes.split,
-    swapPane: (id, dir) => tabPanes.swap(dir, id),
-    closePane: tabPanes.close,
-    setZoom: () => tabPanes.setZoom(),
-    canZoom: tabPanes.canZoom,
+    ...paneMapOf(tabPanes),
     beside: beside.port,
   };
   return (

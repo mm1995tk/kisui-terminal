@@ -34,7 +34,7 @@ import {
   placeIn,
   type Bounds,
   type Placement,
-} from "./overlay.ts";
+} from "../../../modules/browser/overlay.ts";
 
 /** 子の webview 1 つの様子。 */
 interface View {

@@ -107,11 +107,11 @@ export function runForDetached(run: DbRun): DbRun {
 
 // ---- Detached Window の画面の側 ----
 
-/** Detached Window の画面が、自分の Window にある Database tab について、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、自分の Window にある Database tab 1 つについて、外（Tauri の殻）に頼むこと。 */
 export interface DetachedDbOs {
   /**
    * 操作を、Main Window の画面に渡してもらう。殻は、決まった形の操作だけを通し、断ったものを返す。この Window が
-   * Database tab を持っていなければ失敗する。
+   * そのタブを持っていなければ失敗する。
    */
   send(messages: FromDetachedDb[]): Promise<Refused[]>;
   /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
@@ -260,8 +260,8 @@ export interface DbRelayOs {
    * その Window の画面にだけ渡す。持っていなければ失敗する。
    */
   deliver(label: string, tab: string, messages: ToDetachedDb[]): Promise<void>;
-  /** Window label を閉じる（そこにあったタブが無くなった）。 */
-  closeWindow(label: string): Promise<void>;
+  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、殻がその Window も閉じる）。 */
+  release(tab: string): Promise<void>;
   /** Main Window を前に出す（Detached Window にあるタブのために、人に聞く Dialog を出した）。 */
   focusMain(): Promise<void>;
   /** Detached Window label を前に出す（そのタブのために Main Window で聞いたことに、答え終えた）。 */
@@ -320,7 +320,7 @@ interface Entry {
   sentHead?: string;
   sentRun?: DbRun;
   sentStructure?: DbStructureState | null;
-  /** タブが無くなって、Window を閉じている */
+  /** タブが無くなって、Window から外している */
   closing: boolean;
 }
 
@@ -329,13 +329,13 @@ interface Entry {
  * タブの状態を渡す。知らせの受け口（moved・fromDetached）と、状態が変わったときの sync は、呼ぶ側（createDbRelay）がつなぐ。
  */
 export class DbRelay {
-  private readonly os: Pick<DbRelayOs, "deliver" | "closeWindow">;
+  private readonly os: Pick<DbRelayOs, "deliver" | "release">;
   private readonly tabs: DbRelayTabs;
   private readonly onChange: () => void;
   private readonly entries = new Map<string, Entry>();
 
   constructor(deps: {
-    os: Pick<DbRelayOs, "deliver" | "closeWindow">;
+    os: Pick<DbRelayOs, "deliver" | "release">;
     tabs: DbRelayTabs;
     /** Detached Window にあるタブが増えた・減った */
     onChange?: () => void;
@@ -452,7 +452,7 @@ export class DbRelay {
   }
 
   /**
-   * タブ tab の状態を、持っている Window の画面に渡す（前に渡したものと違う部分だけ）。タブが無くなっていたら、Window を閉じる。
+   * タブ tab の状態を、持っている Window の画面に渡す（前に渡したものと違う部分だけ）。タブが無くなっていたら、Window から外す。
    * 状態が変わるたびに、呼ぶ側が呼ぶ。
    */
   sync(tab: string): void {
@@ -487,13 +487,13 @@ export class DbRelay {
     }
   }
 
-  /** タブが記録から無くなっていたら（Main Window で閉じた）、持っている Window を閉じて true。 */
+  /** タブが記録から無くなっていたら（Main Window で閉じた）、持っている Window から外して true。 */
   private closeIfGone(entry: Entry): boolean {
     if (entry.closing) return true;
     if (this.tabs.exists(entry.tab)) return false;
     entry.closing = true;
-    // 閉じたことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
-    this.os.closeWindow(entry.label).catch(() => {});
+    // 外したことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
+    this.os.release(entry.tab).catch(() => {});
     return true;
   }
 }

@@ -9,7 +9,8 @@
 //! ```
 //!
 //! ここが確かめること：
-//! - `detached_term_send` を呼んだのが Detached Window の画面で、その Window が Terminal tab を持っていること。
+//! - `detached_term_send` を呼んだのが Detached Window の画面で、その Window が、画面の指す Terminal tab を今持っていること
+//!   （1 つの Window が、並べた Terminal tab を 2 つ以上持つことがある。#753）。
 //! - 要求と `term.ack` が、その Window が今持っているタブのペインのものであること（`check_from_detached`）。ほかのタブの
 //!   ターミナルに入力を送れない。使える要求と、要求に書ける項目も決まっている（シェルや環境変数は指定できない）。
 //! - Main Window の画面が渡す出力（`term.output` など）が、宛先の Window が今持っているタブのペインのものであること
@@ -93,14 +94,17 @@ impl Panes {
     }
 }
 
-/// Terminal tab を持っている Detached Window のラベル → そのタブのペイン。
+/// Terminal tab（マシンと、`kisui serve` のワークスペースの id）。
+type Tab = (String, String);
+
+/// Detached Window にある Terminal tab → そのタブのペイン。
 #[derive(Default)]
 pub struct DetachedTerms {
-    inner: Mutex<BTreeMap<String, Panes>>,
+    inner: Mutex<BTreeMap<Tab, Panes>>,
 }
 
 impl DetachedTerms {
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Panes>> {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<Tab, Panes>> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -288,10 +292,21 @@ struct DetachedEvent {
     label: Option<String>,
 }
 
-/// Main Window の画面への知らせ：Detached Window `label` の画面からのもの。`label` は殻が付ける（画面の言い分ではない）。
+/// Main Window の画面への知らせ：Detached Window `label` の画面からの、Terminal tab（`machine`・`workspace`）についてのもの。
+/// `label` は殻が付け、タブは、その Window が持っていると殻が確かめたもの。
 #[derive(Clone, Serialize)]
 struct FromDetached {
     label: String,
+    machine: String,
+    workspace: String,
+    messages: Vec<Value>,
+}
+
+/// Detached Window の画面に渡すもの：その Window にある Terminal tab（`machine`・`workspace`）についてのもの。
+#[derive(Clone, Serialize)]
+struct ToDetached {
+    machine: String,
+    workspace: String,
     messages: Vec<Value>,
 }
 
@@ -358,6 +373,7 @@ fn tell_main(app: &AppHandle, machine: &str, workspace: &str, label: Option<&str
 }
 
 /// Terminal tab（マシン `machine` の、`kisui serve` のワークスペース `workspace`）を、新しい Detached Window に持たせる（#609）。
+/// `into` があれば、新しく作らずに、その Detached Window に足す（1 つの Tab に並べた中身。`place_for`）。
 /// 作った Window のラベルを返す。もう Detached Window にあるタブは断る。シェルと中のプログラムには何もしない
 /// （`kisui serve` への接続は Main Window の画面が持ったまま。ここから先、その Window の画面は、このタブのペインについてだけ
 /// 中継を頼める）。Main Window の画面には、タブが移ったことを `term-detached` で知らせる。
@@ -369,6 +385,7 @@ pub fn term_detach(
     app: AppHandle,
     machine: String,
     workspace: String,
+    into: Option<String>,
 ) -> Result<String, String> {
     from_main(&webview)?;
     if machine.is_empty() || workspace.is_empty() {
@@ -383,22 +400,24 @@ pub fn term_detach(
     if windows.holder(&held).is_some() {
         return Err("the tab is already in a detached window".into());
     }
-    let label = crate::detached_window::open_for(&app, &held)?;
-    if let Err(e) = windows.hold(&label, held) {
-        crate::detached_window::release_and_close(&app, &label);
+    let label = crate::detached_window::place_for(&app, &held, into)?;
+    if let Err(e) = windows.hold(&label, held.clone()) {
+        crate::detached_window::release_and_close(&app, &label, &held);
         return Err(e);
     }
     // Main Window の画面に先に知らせる。ペインを覚えた（下の insert）あとは、Detached Window の画面の頼み（`hello`）が
     // `detached_term_send` を通る。それが、この知らせより先に Main Window の画面に届くと、中継はまだその Window を知らず、
     // `hello` を捨てる（その画面には、タブの状態が届かないままになる）
     tell_main(&app, &machine, &workspace, Some(&label));
-    terms.lock().insert(label.clone(), Panes::new(&workspace));
+    let panes = Panes::new(&workspace);
+    terms.lock().insert((machine, workspace), panes);
     // 画面が先に動き出していたら、タブの状態を頼み直させる（まだ動き出していなければ、届かなくてよい。動き出したときに頼む）
     let _ = app.emit_to(label.as_str(), EVENT_HELD, ());
     Ok(label)
 }
 
-/// Detached Window にある Terminal tab を、Main Window へ戻し、その Detached Window を閉じる（#609）。
+/// Detached Window にある Terminal tab を、Main Window へ戻し、その Detached Window を閉じる（#609。並べたほかの中身が残っていれば、
+/// Window は閉じない）。タブが無くなったあとに、持っていた Window から外すのにも使う。
 /// タブは閉じない（シェルは止まらない）。Main Window の画面には `term-detached`（`label` は null）で知らせる。
 #[tauri::command(async)]
 pub fn term_attach(
@@ -409,33 +428,41 @@ pub fn term_attach(
 ) -> Result<(), String> {
     from_main(&webview)?;
     let (windows, terms) = states(&app)?;
+    let held = Held::Terminal {
+        machine: machine.clone(),
+        workspace: workspace.clone(),
+    };
     let label = windows
-        .holder(&Held::Terminal {
-            machine: machine.clone(),
-            workspace: workspace.clone(),
-        })
+        .holder(&held)
         .ok_or("the tab is not in a detached window")?;
-    // 先に忘れる。ここから先、その Window の画面は中継を頼めない
-    terms.lock().remove(&label);
-    // タブを手放させてから Window を閉じる（`on_destroyed` は、手放したタブについては何もしない）
-    crate::detached_window::release_and_close(&app, &label);
+    // 先に忘れる。ここから先、その Window の画面は、このタブの中継を頼めない
+    terms.lock().remove(&(machine.clone(), workspace.clone()));
+    // タブを手放させてから Window を閉じる（`on_destroyed` は、手放したタブについては何もしない）。ほかの中身があれば閉じない
+    crate::detached_window::release_and_close(&app, &label, &held);
     tell_main(&app, &machine, &workspace, None);
     Ok(())
 }
 
 /// Terminal tab を持っていた Detached Window が閉じた（detached_window.rs の `on_destroyed`）。ペインを忘れ、Main Window の
 /// 画面に、タブがもう Detached Window に無いことを知らせる。シェルには何もしない。
-pub(crate) fn on_holder_destroyed(app: &AppHandle, label: &str, machine: &str, workspace: &str) {
+pub(crate) fn on_holder_destroyed(app: &AppHandle, machine: &str, workspace: &str) {
     if let Some(terms) = app.try_state::<DetachedTerms>() {
-        terms.lock().remove(label);
+        terms
+            .lock()
+            .remove(&(machine.to_string(), workspace.to_string()));
     }
     tell_main(app, machine, workspace, None);
 }
 
-/// Window `label` が、Terminal tab を持っている Detached Window か。
-pub(crate) fn holds_terminal<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+/// Window `label` が、キーを向けているペインを閉じられる Detached Window か（Terminal tab を持っている・種類の違う Pane を並べている）。
+pub(crate) fn has_panes<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
     app.try_state::<DetachedWindows>()
-        .is_some_and(|s| matches!(s.held(label), Some(Held::Terminal { .. })))
+        .is_some_and(|s| can_close_pane(&s.held(label)))
+}
+
+/// 持っているタブが `held` の Window で、キーを向けているペインを閉じられるか。
+pub(crate) fn can_close_pane(held: &[Held]) -> bool {
+    held.len() > 1 || matches!(held, [Held::Terminal { .. }])
 }
 
 /// 利用者が Window `label` を閉じようとした（main.rs の `WindowEvent::CloseRequested`。Window の閉じるボタンなど）。
@@ -447,10 +474,10 @@ pub(crate) fn holds_terminal<R: Runtime>(app: &AppHandle<R>, label: &str) -> boo
 /// 送れたかしか分からない：Main Window の画面が聞いていない間（読み込み直している間など）も送るのは成功するので、
 /// そのときは閉じるのを止めたまま、だれもタブを閉じない。読み込みが終わってから、もう一度閉じると届く。
 pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
-    let Some(Held::Terminal { machine, workspace }) = app
+    let held = app
         .try_state::<DetachedWindows>()
-        .and_then(|s| s.held(label))
-    else {
+        .and_then(|s| s.held(label).into_iter().next());
+    let Some(Held::Terminal { machine, workspace }) = held else {
         return false;
     };
     let asked = app.emit_to(
@@ -474,19 +501,30 @@ pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
 }
 
 /// Detached Window の画面が、自分の Window にある Terminal tab について、`kisui serve` への要求と `term.ack` を
-/// Main Window の画面に中継してもらう。相手のタブは、呼んだ Window が今持っているもの（画面からタブを受け取らない）。
+/// Main Window の画面に中継してもらう。相手のタブ（`machine`・`workspace`）は、呼んだ Window が今持っているものでなければ断る。
 /// そのタブのペインのものだけを、順を変えずに Main Window の画面に渡し、断ったものを返す。
 #[tauri::command]
 pub fn detached_term_send(
     webview: Webview,
     app: AppHandle,
+    machine: String,
+    workspace: String,
     messages: Vec<Value>,
 ) -> Result<Vec<Refused>, String> {
     let label = from_detached(&webview)?;
-    let (_, terms) = states(&app)?;
+    let (windows, terms) = states(&app)?;
+    let held = Held::Terminal {
+        machine: machine.clone(),
+        workspace: workspace.clone(),
+    };
+    if !windows.holds(&label, &held) {
+        return Err("no such terminal tab in this window".into());
+    }
     let (pass, refused) = {
         let terms = terms.lock();
-        let panes = terms.get(&label).ok_or("no terminal tab in this window")?;
+        let panes = terms
+            .get(&(machine.clone(), workspace.clone()))
+            .ok_or("no such terminal tab in this window")?;
         sort_from_detached(panes, messages)
     };
     if !pass.is_empty() {
@@ -495,6 +533,8 @@ pub fn detached_term_send(
             EVENT_FROM_DETACHED,
             FromDetached {
                 label,
+                machine,
+                workspace,
                 messages: pass,
             },
         )
@@ -503,30 +543,48 @@ pub fn detached_term_send(
     Ok(refused)
 }
 
-/// Main Window の画面が、Detached Window `label` の画面に、そこにある Terminal tab の状態・要求の返事・出力を渡す。
-/// その Window が Terminal tab を持っていなければ断る。そのタブのペインのものだけを、順を変えずに、その Window の画面にだけ渡す
+/// Main Window の画面が、Detached Window `label` の画面に、そこにある Terminal tab（`machine`・`workspace`）の状態・要求の返事・
+/// 出力を渡す。その Window が、そのタブを今持っていなければ断る。そのタブのペインのものだけを、順を変えずに、その Window の画面にだけ渡す
 /// （行き違いで届いた、もうタブに無いペインの出力は捨てる）。
 #[tauri::command]
 pub fn detached_term_deliver(
     webview: Webview,
     app: AppHandle,
     label: String,
+    machine: String,
+    workspace: String,
     messages: Vec<Value>,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    let (_, terms) = states(&app)?;
+    let (windows, terms) = states(&app)?;
+    let held = Held::Terminal {
+        machine: machine.clone(),
+        workspace: workspace.clone(),
+    };
+    let missing = || format!("no such terminal tab in the detached window: {label:?}");
+    if !windows.holds(&label, &held) {
+        return Err(missing());
+    }
     let pass = {
         let mut terms = terms.lock();
         let panes = terms
-            .get_mut(&label)
-            .ok_or_else(|| format!("no terminal tab in the detached window: {label:?}"))?;
+            .get_mut(&(machine.clone(), workspace.clone()))
+            .ok_or_else(missing)?;
         sort_to_detached(panes, messages)
     };
     if pass.is_empty() {
         return Ok(());
     }
-    app.emit_to(label.as_str(), EVENT_TO_DETACHED, pass)
-        .map_err(|e| e.to_string())
+    app.emit_to(
+        label.as_str(),
+        EVENT_TO_DETACHED,
+        ToDetached {
+            machine,
+            workspace,
+            messages: pass,
+        },
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

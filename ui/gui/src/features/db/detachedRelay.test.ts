@@ -48,20 +48,20 @@ function fakeTabs(ids: string[]) {
   return { tabs, alive, drafts, runs, calls };
 }
 
-/** 偽の殻の、Main Window の画面の側。渡したもの（宛先の Window とタブごと）と、閉じた Window を覚える。 */
+/** 偽の殻の、Main Window の画面の側。渡したもの（宛先の Window とタブごと）と、Window から外したタブを覚える。 */
 function fakeRelayOs() {
   const delivered: { label: string; tab: string; messages: ToDetachedDb[] }[] =
     [];
-  const closed: string[] = [];
+  const released: string[] = [];
   return {
     delivered,
-    closed,
+    released,
     os: {
       deliver: async (label: string, tab: string, messages: ToDetachedDb[]) => {
         delivered.push({ label, tab, messages });
       },
-      closeWindow: async (label: string) => {
-        closed.push(label);
+      release: async (tab: string) => {
+        released.push(tab);
       },
     },
   };
@@ -212,15 +212,15 @@ describe("DbRelay（Main Window の画面の側）", () => {
     relay.fromDetached("detached-1", "d1", [{ kind: "hello", client: "c" }]);
     f.alive.delete("d1");
     relay.sync("d1");
-    assert.deepEqual(o.closed, ["detached-1"]);
+    assert.deepEqual(o.released, ["d1"]);
     relay.fromDetached("detached-1", "d1", [{ kind: "cancel", client: "c" }]);
     assert.deepEqual(f.calls, []);
     relay.moved({ tab: "d1", label: null });
     assert.equal(relay.holder("d1"), undefined);
     assert.equal(changes, 2);
-    // 無いタブを持たせた Window は、すぐ閉じる
+    // 無いタブを持たせた Window からは、すぐ外す
     relay.moved({ tab: "gone", label: "detached-2" });
-    assert.deepEqual(o.closed, ["detached-1", "detached-2"]);
+    assert.deepEqual(o.released, ["d1", "gone"]);
   });
 
   it("出していない結果のタブの行は渡さない", () => {

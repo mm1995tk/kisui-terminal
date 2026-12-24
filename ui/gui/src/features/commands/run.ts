@@ -359,6 +359,11 @@ export function createCommandRunner(deps: {
       deps.detach.reveal(termRef(f));
       return;
     }
+    // 種類の違う Pane を並べた Tab を Detached Window に出している間も同じ（#753）
+    if (c.id.startsWith("pane.") && mixed) {
+      const t = deps.detach.shown();
+      if (t && deps.detach.reveal(t)) return;
+    }
     // ページのタブ（ブラウザのタブ・DB のタブ）を出している間のペインの操作は、まずグリッドに戻す（見えないペインは動かさない）。
     // ペインを閉じる（Cmd+W・設定の Shortcut の pane.close）は、戻すだけで閉じない（どのペインが閉じるか見えないまま閉じないため）
     if (
@@ -567,8 +572,6 @@ export function createCommandRunner(deps: {
         // 今出しているタブを、Detached Window へ移す。もう Detached Window にあるタブなら、Main Window へ戻す（#614）
         const t = deps.detach.shown();
         if (!t) cannot(T("cannot.detach.title"), T("cannot.detach.noTab"));
-        else if (mixed)
-          cannot(T("cannot.detach.title"), T("cannot.detach.mixed"));
         else deps.detach.toggle(t);
         break;
       }

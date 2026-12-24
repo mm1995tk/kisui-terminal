@@ -104,7 +104,9 @@ export function createTermRelay(deps: {
   onMount(async () => {
     const listening = [
       await os.onTermDetached((e) => relay.moved(e)),
-      await os.onFromDetached((e) => relay.fromDetached(e.label, e.messages)),
+      await os.onFromDetached((e) =>
+        relay.fromDetached(e.label, e, e.messages),
+      ),
     ];
     const closeTab = deps.closeTab;
     if (os.onCloseRequested && closeTab)
@@ -112,12 +114,15 @@ export function createTermRelay(deps: {
         await os.onCloseRequested((e) => {
           void closeTab(e.machine, e.workspace).then(
             (gone) => {
-              // タブが無くなったら、Window を閉じる。つながっている kisui serve の一覧から消えたときは TermRelay も閉じるが、
-              // つながっていないマシンのタブは記録から外れるだけなので、ここでも閉じる（閉じた Window をもう一度閉じても、何も起きない）。
-              // TermRelay がその Window を覚えているかは見ない：この画面が読み込み直されたあとは、TermRelay は忘れているが、
-              // 殻は覚えたまま閉じるのを止めるので、ここで閉じないと Window が残る。label は、殻が「このタブを持っている」と
-              // 確かめて付けたもので、Detached Window は閉じるまで同じタブしか持たない
-              if (gone) os.closeWindow(e.label).catch(() => {});
+              // タブが無くなったら、Window から外す（殻が Window を閉じる）。つながっている kisui serve の一覧から消えたときは
+              // TermRelay も外すが、つながっていないマシンのタブは記録から外れるだけなので、ここでも外す（もう外したタブを
+              // もう一度外しても、何も起きない）。TermRelay がその Window を覚えているかは見ない：この画面が読み込み直された
+              // あとは、TermRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
+              if (gone)
+                os.release({
+                  machine: e.machine,
+                  workspace: e.workspace,
+                }).catch(() => {});
             },
             () => {},
           );

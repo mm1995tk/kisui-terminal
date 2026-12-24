@@ -16,14 +16,18 @@ import type {
   ToDetachedDb,
 } from "../../features/db/detachedRelay.ts";
 
-/** Window `label`（この画面の Detached Window のラベル）の DetachedDbOs。 */
-export function tauriDetachedDb(label: string): DetachedDbOs {
+/** Window `label`（この画面の Detached Window のラベル）にある Database tab `tab` の DetachedDbOs。 */
+export function tauriDetachedDb(label: string, tab: string): DetachedDbOs {
   return {
-    send: (messages) => invoke<Refused[]>("detached_db_send", { messages }),
+    send: (messages) =>
+      invoke<Refused[]>("detached_db_send", { tab, messages }),
     onMessages: (h) =>
-      listen<ToDetachedDb[]>("detached-window-db", (e) => h(e.payload), {
-        target: label,
-      }),
+      listen<{ tab: string; messages: ToDetachedDb[] }>(
+        "detached-window-db",
+        // ほかの Database tab（同じ Window に並べたもの）宛てのものは捨てる
+        ({ payload: p }) => p.tab === tab && h(p.messages),
+        { target: label },
+      ),
     onHeld: (h) =>
       listen("detached-window-db-held", () => h(), { target: label }),
   };
@@ -33,7 +37,7 @@ export function tauriDetachedDb(label: string): DetachedDbOs {
 export const tauriDbRelay: DbRelayOs = {
   deliver: (label, tab, messages) =>
     invoke("detached_db_deliver", { label, tab, messages }),
-  closeWindow: (label) => invoke("detached_window_close", { label }),
+  release: (tab) => invoke("db_attach", { tab }),
   focusMain: () => invoke("main_window_focus"),
   focusWindow: (label) => invoke("detached_window_focus", { label }),
   onFromDetached: (h) =>
