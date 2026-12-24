@@ -55,6 +55,26 @@ export type ContextItem =
       title: string;
     };
 
+/**
+ * 項目がどこのものか。workspace は一覧を出しているワークスペース、global は Global context（#736。どのワークスペースにも属さず、
+ * どのワークスペースからも読む）。
+ */
+export type ContextScope = "workspace" | "global";
+
+/**
+ * Global context を、ワークスペースの id の代わりに指す名前（殻の workspace_context.rs の GLOBAL と同じ。ワークスペースの id は `g` と
+ * 英数字 10 字なので重ならない）。
+ */
+export const GLOBAL = "global";
+
+/** 人に出す名前（どちらの言語でも同じ）。 */
+export const contextName = (scope: ContextScope): string =>
+  T(
+    scope === "global"
+      ? "workspaceContext.name.global"
+      : "workspaceContext.name.workspace",
+  );
+
 /** メモの id の形（workspace_context.rs の valid_memo_id と同じ）。 */
 const MEMO_ID = /^m[0-9a-f]{16}$/;
 
@@ -634,14 +654,15 @@ export function cannotDo(
 export type ContextKey =
   | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   | { kind: "action"; action: ContextAction }
-  | { kind: "add" }
-  | { kind: "addMemo" }
+  | { kind: "add"; scope: ContextScope }
+  | { kind: "addMemo"; scope: ContextScope }
   | { kind: "help" };
 
 /**
  * 一覧の Dialog の中のキー（一覧にキーがある間。入力欄が無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
  * j k / ↓ ↑・Ctrl+J / Ctrl+K で選ぶ行を動かし、g G / Home End で先頭・最後へ。Enter で開き、p でパスを今のタブのペインで開き（#610）、
- * o で OS のブラウザで開き、e で直し（メモは題を直してから中身を書く。#612）、y でコピーし、a で足し、m でメモを足し（#612）、d で消し、? でキーの一覧。
+ * o で OS のブラウザで開き、e で直し（メモは題を直してから中身を書く。#612）、y でコピーし、a で足し、m でメモを足し（#612）、
+ * A と M で Global context に足し（#736）、d で消し、? でキーの一覧。
  * Alt・Cmd・Ctrl を重ねたものは受けない。Enter は、修飾キーを何も重ねないときだけ受ける。変換を確定する Enter は受けない。
  */
 export function contextKey(e: KeyLike): ContextKey | null {
@@ -679,9 +700,13 @@ export function contextKey(e: KeyLike): ContextKey | null {
     case "d":
       return { kind: "action", action: "remove" };
     case "a":
-      return { kind: "add" };
+      return { kind: "add", scope: "workspace" };
     case "m":
-      return { kind: "addMemo" };
+      return { kind: "addMemo", scope: "workspace" };
+    case "A":
+      return { kind: "add", scope: "global" };
+    case "M":
+      return { kind: "addMemo", scope: "global" };
     case "?":
       return { kind: "help" };
   }

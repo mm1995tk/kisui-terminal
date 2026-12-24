@@ -533,6 +533,7 @@ function MainWindow(props: {
           <WorkspaceContextDialog
             name={d.name}
             items={workspaceContext.items()}
+            globalItems={workspaceContext.globalItems()}
             failed={workspaceContext.failed()}
             machines={workspaceContext.machines()}
             defaultMachine={d.machine}
@@ -543,7 +544,9 @@ function MainWindow(props: {
             onAdd={workspaceContext.add}
             onRemove={workspaceContext.remove}
             onReplace={workspaceContext.replace}
-            onPreviewMemo={(item) => workspaceContext.openMemo(item, "preview")}
+            onPreviewMemo={(item, scope) =>
+              workspaceContext.openMemo(item, "preview", scope)
+            }
             onAddMemo={workspaceContext.addMemo}
             onEditMemo={workspaceContext.editMemo}
             onCancel={workspaceContext.closeDialog}

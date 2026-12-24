@@ -1,5 +1,6 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）の Key footer（共通フッタ）に出す、今効く操作。
-// 「選んでいる項目」の行（Enter p o w e y d のうち、選んでいる項目に今できるもの）と、「一覧」の行（a m）。
+// 「選んでいる項目」の行（Enter p o w e y d のうち、選んでいる項目に今できるもの）、「このワークスペース」の行（a m）、
+// 「Global context」の行（A M。#736）。
 // メモ（#612）の中身を一覧の中に出している間は、そのメモを書く e だけ。
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
 // 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
@@ -18,6 +19,7 @@ import {
 import type {
   ContextAction,
   ContextItem,
+  ContextScope,
 } from "../../../features/workspace-context/items.ts";
 import { T } from "../../../i18n/index.ts";
 
@@ -49,10 +51,21 @@ export function contextDialogFooter(s: {
     | "confirming"
     | "viewing";
   selected: ContextItem | undefined;
+  /** 足す入力欄（adding・addingMemo）に打っているものを、どこに足すか */
+  scope?: ContextScope;
   cannotDo: (item: ContextItem, action: ContextAction) => string | null;
 }): FooterRow[] {
   if (s.mode === "adding")
-    return [{ title: T("workspaceContext.foot.adding"), items: [] }];
+    return [
+      {
+        title: T(
+          s.scope === "global"
+            ? "workspaceContext.foot.addingGlobal"
+            : "workspaceContext.foot.adding",
+        ),
+        items: [],
+      },
+    ];
   if (s.mode === "editing")
     return [{ title: T("workspaceContext.foot.editing"), items: [] }];
   if (s.mode === "editingMemo")
@@ -76,7 +89,16 @@ export function contextDialogFooter(s: {
       },
     ];
   if (s.mode === "addingMemo")
-    return [{ title: T("workspaceContext.foot.addingMemo"), items: [] }];
+    return [
+      {
+        title: T(
+          s.scope === "global"
+            ? "workspaceContext.foot.addingGlobalMemo"
+            : "workspaceContext.foot.addingMemo",
+        ),
+        items: [],
+      },
+    ];
   if (s.mode === "viewing")
     return [
       {
@@ -95,10 +117,17 @@ export function contextDialogFooter(s: {
   return [
     { title: T("workspaceContext.foot.selected"), items },
     {
-      title: T("workspaceContext.foot.list"),
+      title: T("workspaceContext.foot.workspace"),
       items: [
         placeItem("workspaceContext", "a", T("workspaceContext.keys.add")),
         placeItem("workspaceContext", "m", T("workspaceContext.keys.addMemo")),
+      ],
+    },
+    {
+      title: T("workspaceContext.foot.global"),
+      items: [
+        placeItem("workspaceContext", "A", T("workspaceContext.keys.add")),
+        placeItem("workspaceContext", "M", T("workspaceContext.keys.addMemo")),
       ],
     },
   ];

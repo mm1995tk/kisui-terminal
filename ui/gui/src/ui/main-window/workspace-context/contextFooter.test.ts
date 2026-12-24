@@ -64,10 +64,11 @@ const footer = (
 ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-  it("URL には Enter o w e y d を、一覧の行に a を出す", () => {
+  it("URL には Enter o w e y d を、このワークスペースの行に a m を、Global context の行に A M を出す", () => {
     assert.deepEqual(shown(footer(url)), [
       ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
-      ["List", ["a", "m"]],
+      ["This workspace", ["a", "m"]],
+      ["Global context", ["A", "M"]],
     ]);
   });
 
@@ -111,7 +112,8 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   it("項目が無ければ、選んでいる項目の行は見出しだけ。a と m は出す", () => {
     assert.deepEqual(shown(footer(undefined)), [
       ["Selected item", []],
-      ["List", ["a", "m"]],
+      ["This workspace", ["a", "m"]],
+      ["Global context", ["A", "M"]],
     ]);
   });
 
@@ -154,6 +156,17 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
       assert.equal(rows.length, 1);
       assert.deepEqual(rows[0]!.items, []);
     }
+    // Global context に足すときは、見出しで分かる
+    for (const mode of ["adding", "addingMemo"] as const)
+      assert.match(
+        contextDialogFooter({
+          mode,
+          selected: url,
+          scope: "global",
+          cannotDo: can,
+        })[0]!.title,
+        /Global context/,
+      );
   });
 
   it("出す操作は、どれも一覧の判定（contextKey）が受ける", () => {

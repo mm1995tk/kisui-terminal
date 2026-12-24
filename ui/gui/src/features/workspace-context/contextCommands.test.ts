@@ -22,7 +22,7 @@ import {
   type ContextAddOutput,
   type ContextOutput,
 } from "./contextCommands.ts";
-import { isShownName, type ContextItem } from "./items.ts";
+import { GLOBAL, isShownName, type ContextItem } from "./items.ts";
 import type { AddResult } from "./store.ts";
 
 // shared に手元の PC と dev の Terminal tab、localonly に手元の PC の Terminal tab だけ、devonly に dev の Terminal tab だけ、
@@ -177,7 +177,7 @@ describe("workspace.context：読めるワークスペース", () => {
   it("リモートの Machine の Pane も、その Terminal tab が入っているワークスペースのものを、許し無しで読む", async () => {
     const { table, run } = setup();
     const out = await run("dev-vm", "wdev");
-    assert.equal(out.workspace.id, SHARED);
+    assert.equal(out.workspace?.id, SHARED);
     assert.equal(out.items.length, 3);
     // リモートの Machine の頼みを受ける受け持ち（createWindowRun が断らない）
     const viaWindow = await createWindowRun([table]).run("dev-vm", {
@@ -234,12 +234,14 @@ describe("workspace.context：読めるワークスペース", () => {
       id: LOCAL_ONLY,
       tab: "wlocal2",
     });
-    assert.equal(out.workspace.id, DEV_ONLY);
+    assert.equal(out.workspace?.id, DEV_ONLY);
     assert.deepEqual(read, [DEV_ONLY]);
   });
 
   it("足す頼みのほかに、書き込む頼み（変える・消す）は無い", () => {
     assert.deepEqual(Object.keys(setup().table).sort(), [
+      "global.context",
+      "global.context.add",
       "workspace.context",
       "workspace.context.add",
     ]);
@@ -911,5 +913,135 @@ describe("ソースに、文字の向きを変える文字そのものを書か�
         f,
       );
     }
+  });
+});
+
+describe("global.context：Global context", () => {
+  const items: Record<string, ContextItem[]> = {
+    ...saved,
+    [GLOBAL]: [
+      { kind: "url", url: "https://example.com/rules", title: "rules" },
+    ],
+  };
+  const call = (
+    s: ReturnType<typeof setup>,
+    name: "global.context" | "global.context.add",
+    from: string,
+    tab: string,
+    args: Record<string, unknown> = {},
+  ) =>
+    s.table[name].run(args, {
+      from,
+      pane: "p1",
+      tab,
+      signal: new AbortController().signal,
+    }) as Promise<unknown>;
+
+  it("どのワークスペースの、どの Machine の Pane からも、聞かずに同じものを読む", async () => {
+    const s = setup({ items });
+    for (const [from, tab] of [
+      [LOCAL, "wlocal"],
+      [LOCAL, "wlocal3"],
+      ["dev-vm", "wdev2"],
+    ] as const)
+      assert.deepEqual(await call(s, "global.context", from, tab), {
+        items: [
+          { kind: "url", title: "rules", url: "https://example.com/rules" },
+        ],
+        omitted: 0,
+      });
+    assert.equal(s.asked.length, 0);
+    // ワークスペースの項目には触れない
+    assert.deepEqual(s.read, [GLOBAL, GLOBAL, GLOBAL]);
+  });
+
+  it("どのワークスペースにも入っていない Terminal tab からは、読むのも足すのも断る", async () => {
+    const s = setup({ items, answer: true });
+    await rejectsWith(
+      call(s, "global.context", "build", "wlocal"),
+      /Global context/,
+    );
+    await rejectsWith(
+      call(s, "global.context.add", "build", "wlocal", {
+        kind: "url",
+        value: "https://example.com/new",
+      }),
+      /Global context/,
+    );
+    assert.deepEqual(s.read, []);
+    assert.equal(s.asked.length, 0);
+    assert.deepEqual(s.addedTo, []);
+  });
+
+  it("足すのは毎回人に聞き、許したら Global context に足す（聞くときに、足す先のワークスペースは無い）", async () => {
+    const s = setup({ items, answer: true });
+    const args = { kind: "path", value: "/srv/samples" };
+    const item = {
+      kind: "path",
+      title: "",
+      machine: "dev",
+      path: "/srv/samples",
+    };
+    for (let i = 0; i < 2; i++)
+      assert.deepEqual(
+        await call(s, "global.context.add", "dev-vm", "wdev", args),
+        { status: "added", item },
+      );
+    const ask = {
+      machine: "label of dev-vm",
+      tab: "api server",
+      workspace: undefined,
+      item,
+    };
+    assert.deepEqual(s.asked, [ask, ask]);
+    assert.deepEqual(
+      s.addedTo.map((x) => x.gid),
+      [GLOBAL, GLOBAL],
+    );
+  });
+
+  it("許さなければ足さない。もうあるものは、聞かずにそう答える", async () => {
+    const s = setup({ items, answer: false });
+    await rejectsWith(
+      call(s, "global.context.add", LOCAL, "wlocal", {
+        kind: "url",
+        value: "https://example.com/new",
+      }),
+      /not allow|許されなかった/,
+    );
+    assert.deepEqual(s.addedTo, []);
+    assert.deepEqual(
+      await call(s, "global.context.add", LOCAL, "wlocal", {
+        kind: "url",
+        value: "https://example.com/rules",
+      }),
+      {
+        status: "had",
+        item: { kind: "url", title: "rules", url: "https://example.com/rules" },
+      },
+    );
+    assert.equal(s.asked.length, 1);
+  });
+
+  it("答えを待てる数は、Workspace context に足す頼みと合わせて数える", async () => {
+    const s = setup({ items });
+    for (let i = 0; i < MAX_ASKING_PER_MACHINE; i++) {
+      const args = { kind: "url", value: `https://example.com/${i}` };
+      void (
+        i === 0
+          ? s.add(LOCAL, "wlocal", args)
+          : call(s, "global.context.add", LOCAL, "wlocal", args)
+      ).catch(() => undefined);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(s.asked.length, MAX_ASKING_PER_MACHINE);
+    await assert.rejects(
+      call(s, "global.context.add", LOCAL, "wlocal", {
+        kind: "url",
+        value: "https://example.com/more",
+      }),
+      WindowCommandError,
+    );
+    assert.equal(s.asked.length, MAX_ASKING_PER_MACHINE);
   });
 });

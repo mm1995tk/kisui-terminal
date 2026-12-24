@@ -238,6 +238,9 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),
       row("m", T("place.workspaceContext.addMemo")),
+      // Global context（どのワークスペースからも読む項目。#736）に足す
+      row("A", T("place.workspaceContext.addGlobal")),
+      row("M", T("place.workspaceContext.addGlobalMemo")),
       row("d", T("place.workspaceContext.remove")),
       row("Esc", T("place.row.close"), []),
       row("?", T("place.row.keyList")),

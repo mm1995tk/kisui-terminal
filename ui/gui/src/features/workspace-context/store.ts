@@ -5,6 +5,9 @@
 // メモ（#612）を足す・書く・プレビューするのもここ。書く・プレビューするコマンド（argv）は殻が作り、ここは手元のマシンの新しい
 // Terminal tab で動かす（runLocal）。書くエディタのタブは、閉じたら消えて元のタブへ戻る。プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を一覧の中に出す。
 //
+// Global context（#736。どのワークスペースにも属さず、どのワークスペースからも読む）も、id が GLOBAL の項目として、同じ所で持つ
+// （殻は、別のファイルに覚える）。一覧の Dialog からの操作は、どちらの項目かを scope で受け取る。
+//
 // ワークスペースを閉じても、その Workspace context は消さない（閉じる操作で、確認なしに登録したものを失わないため。
 // 閉じたワークスペースの分はファイルに残るが、一覧には出ない）。
 import { createSignal, untrack } from "solid-js";
@@ -14,8 +17,10 @@ import type { ReportProblem } from "../problem.ts";
 import {
   addItem,
   cannotDo,
+  contextName,
   fixedFrom,
   fromLoaded,
+  GLOBAL,
   itemFromSeen,
   itemText,
   memoFromEntry,
@@ -31,6 +36,7 @@ import {
   type ContextItem,
   type ContextMachine,
   type ContextOpen,
+  type ContextScope,
   type Seen,
   type TidyReport,
   urlProblem,
@@ -44,7 +50,7 @@ export interface WorkspaceContextOs {
    */
   load(): Promise<unknown>;
   /**
-   * ワークスペース workspace の項目を丸ごと置き換えて覚える（空なら、そのワークスペースの分を消す）。正しい形でないものがあれば断る
+   * ワークスペース workspace（Global context は GLOBAL）の項目を丸ごと置き換えて覚える（空なら、そのワークスペースの分を消す）。正しい形でないものがあれば断る
    * （殻は、ここでは直さない）。答えは、覚える前に読んだファイルを片付けた数（形は tidyFrom が確かめる）
    */
   save(workspace: string, items: readonly ContextItem[]): Promise<unknown>;
@@ -54,10 +60,14 @@ export interface WorkspaceContextOs {
    */
   fix(item: ContextItem): Promise<unknown>;
   /**
-   * メモ id を書く（edit）・プレビューする（preview）のに、手元のマシンのペインで動かすもの（#612）。形は memoOpenFrom が確かめる。
+   * ワークスペース workspace（Global context は GLOBAL）のメモ id を書く（edit）・プレビューする（preview）のに、手元のマシンのペインで動かすもの（#612）。形は memoOpenFrom が確かめる。
    * id が覚えたものに無い・ファイルが確かめに通らなければ断る
    */
-  memo(id: string, mode: "edit" | "preview"): Promise<unknown>;
+  memo(
+    workspace: string,
+    id: string,
+    mode: "edit" | "preview",
+  ): Promise<unknown>;
 }
 
 /**
@@ -98,6 +108,17 @@ export type Saved = { item: ContextItem } | { error: string };
 
 /** createWorkspaceContext が返す持ち物。 */
 export type WorkspaceContext = ReturnType<typeof createWorkspaceContext>;
+
+/** Dialog を出しているワークスペース id の一覧で、scope の項目を持つ id。 */
+const keyOf = (id: string, scope: ContextScope): string =>
+  scope === "global" ? GLOBAL : id;
+
+/** 覚えられなかった理由（殻が断った e）を、人に出す文にする。 */
+export const saveError = (scope: ContextScope, e: unknown): string =>
+  T("workspaceContext.err.save", {
+    context: contextName(scope),
+    error: text(e),
+  });
 
 const text = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
@@ -332,7 +353,7 @@ export function createWorkspaceContext(deps: {
       : itemText(item);
 
   /**
-   * ワークスペース gid に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに had と、登録してある項目を返す
+   * ワークスペース gid（Global context は GLOBAL）に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに had と、登録してある項目を返す
    * （題も上書きしない。答える側が、覚えていない題を見せないように）。
    * 上限を超えるなら、足さずに理由。読めていなければ、先に読んでから足す（読めない・覚えられなければ投げる）。
    * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。item は、殻に直してもらったもの（fix）。
@@ -405,7 +426,7 @@ export function createWorkspaceContext(deps: {
         ),
       );
     } catch (e) {
-      deps.cannot(title, T("workspaceContext.err.save", { error: text(e) }));
+      deps.cannot(title, saveError("workspace", e));
     }
   }
 
@@ -414,7 +435,10 @@ export function createWorkspaceContext(deps: {
    * 足せたら、覚えた項目を返す。
    * 読めていなければ、先に読んでから足す（覚えていたものを消さないため。読めなければ足さない）。
    */
-  async function add(item: ContextItem): Promise<Saved | undefined> {
+  async function add(
+    item: ContextItem,
+    scope: ContextScope = "workspace",
+  ): Promise<Saved | undefined> {
     const d = untrack(dialog);
     if (!d) return undefined;
     const made = await fix(item);
@@ -422,13 +446,14 @@ export function createWorkspaceContext(deps: {
     try {
       return await inTurn(async () => {
         const loaded = untrack(all) ?? (await read());
-        const next = addItem(loaded[d.id] ?? [], made.item);
+        const key = keyOf(d.id, scope);
+        const next = addItem(loaded[key] ?? [], made.item);
         if ("error" in next) return next;
-        await change(d.id, next.list);
+        await change(key, next.list);
         return made;
       });
     } catch (e) {
-      return { error: T("workspaceContext.err.save", { error: text(e) }) };
+      return { error: saveError(scope, e) };
     }
   }
 
@@ -441,6 +466,7 @@ export function createWorkspaceContext(deps: {
   async function replace(
     old: ContextItem,
     next: ContextItem,
+    scope: ContextScope = "workspace",
   ): Promise<Saved | undefined> {
     const d = untrack(dialog);
     if (!d || !untrack(all)) return undefined;
@@ -448,13 +474,14 @@ export function createWorkspaceContext(deps: {
     if ("error" in made) return made;
     try {
       return await inTurn(async () => {
-        const r = replaceItem((untrack(all) ?? {})[d.id] ?? [], old, made.item);
+        const key = keyOf(d.id, scope);
+        const r = replaceItem((untrack(all) ?? {})[key] ?? [], old, made.item);
         if ("error" in r) return r;
-        await change(d.id, r.list);
+        await change(key, r.list);
         return made;
       });
     } catch (e) {
-      return { error: T("workspaceContext.err.save", { error: text(e) }) };
+      return { error: saveError(scope, e) };
     }
   }
 
@@ -485,6 +512,7 @@ export function createWorkspaceContext(deps: {
   async function openMemo(
     item: ContextItem,
     mode: "edit" | "preview",
+    scope: ContextScope = "workspace",
   ): Promise<MemoShown> {
     const d = untrack(dialog);
     if (!d || item.kind !== "memo") return { kind: "done" };
@@ -493,7 +521,7 @@ export function createWorkspaceContext(deps: {
     const at = shown;
     let r: unknown;
     try {
-      r = await os.memo(item.id, mode);
+      r = await os.memo(keyOf(d.id, scope), item.id, mode);
     } catch (e) {
       return {
         kind: "error",
@@ -519,18 +547,20 @@ export function createWorkspaceContext(deps: {
     return { kind: "done" };
   }
 
-  /** 出しているワークスペースの項目（読み終えるまでは undefined）。 */
-  const items = (): ContextItem[] | undefined => {
+  /** 出しているワークスペースの項目か、Global context の項目（読み終えるまでは undefined）。 */
+  const itemsIn = (scope: ContextScope): ContextItem[] | undefined => {
     const d = dialog();
     const a = all();
-    return d && a ? (a[d.id] ?? []) : undefined;
+    return d && a ? (a[keyOf(d.id, scope)] ?? []) : undefined;
   };
 
   return {
     /** 一覧の Dialog を出しているワークスペース（出していなければ null） */
     dialog,
     /** 出しているワークスペースの項目（足した順。読み終えるまでは undefined） */
-    items,
+    items: () => itemsIn("workspace"),
+    /** Global context の項目（足した順。読み終えるまでは undefined） */
+    globalItems: () => itemsIn("global"),
     /** 読めなかったか（「読めませんでした」と出す） */
     failed,
     /** パスのマシンに選べるもの */
@@ -559,7 +589,7 @@ export function createWorkspaceContext(deps: {
     addTo,
     fix,
     /**
-     * ワークスペース gid の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
+     * ワークスペース gid（Global context は GLOBAL）の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
      * 書き換え（足す・消す）の途中なら、済むのを待ってから読む。読めなければ断る（前に読んだものでは答えない）。
      */
     itemsOf(gid: string): Promise<ContextItem[]> {
@@ -569,15 +599,18 @@ export function createWorkspaceContext(deps: {
      * 出しているワークスペースに、題 title のメモを足して覚え（殻が空のファイルを作る）、そのまま $EDITOR で書き始める（#612）。
      * 足せなければ、その理由を返す。足せたが書き始められなければ、その理由を返す（メモは一覧に残る）。
      */
-    async addMemo(title: string): Promise<string | undefined> {
+    async addMemo(
+      title: string,
+      scope: ContextScope = "workspace",
+    ): Promise<string | undefined> {
       const at = shown;
-      const made = await add(memoFromEntry(title).item);
+      const made = await add(memoFromEntry(title).item, scope);
       if (!made) return undefined;
       if ("error" in made) return made.error;
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いたワークスペースで開かないため。メモは一覧に残る）
       if (shown !== at) return undefined;
       // ほかのメモを開く答えを待っていた（busy）ときは、足したメモは一覧に残るので、入力欄は閉じる（もう一度 Enter で足し直させない）
-      const r = await openMemo(made.item, "edit");
+      const r = await openMemo(made.item, "edit", scope);
       return r.kind === "error" ? r.error : undefined;
     },
     openMemo,
@@ -589,6 +622,7 @@ export function createWorkspaceContext(deps: {
     async editMemo(
       item: ContextItem,
       title: string,
+      scope: ContextScope = "workspace",
     ): Promise<string | undefined> {
       if (item.kind !== "memo") return undefined;
       // 比べる前に、題を殻に直してもらう（空白をそろえただけの題を、変えた題として覚え直さない）
@@ -601,29 +635,33 @@ export function createWorkspaceContext(deps: {
       // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）
       const d = untrack(dialog);
       const now =
-        (d ? (untrack(all) ?? {})[d.id] : undefined)?.find((x) =>
+        (d ? (untrack(all) ?? {})[keyOf(d.id, scope)] : undefined)?.find((x) =>
           sameItem(x, item),
         ) ?? item;
       if (made.item.title !== now.title) {
-        const why = await replace(now, made.item);
+        const why = await replace(now, made.item, scope);
         if (why && "error" in why) return why.error;
       }
       // 覚える間に Dialog が閉じた（開き直した）なら、書き始めない（あとで開いた Dialog を閉じたり、
       // 前のワークスペースにタブを足したりしないため）
       if (shown !== at) return undefined;
-      return memoStarted(await openMemo(made.item, "edit"));
+      return memoStarted(await openMemo(made.item, "edit", scope));
     },
-    /** 出しているワークスペースから、項目を消して覚える。消せなければ、その理由を返す。 */
-    async remove(item: ContextItem): Promise<string | undefined> {
+    /** 出しているワークスペースか Global context から、項目を消して覚える。消せなければ、その理由を返す。 */
+    async remove(
+      item: ContextItem,
+      scope: ContextScope = "workspace",
+    ): Promise<string | undefined> {
       const d = untrack(dialog);
       if (!d || !untrack(all)) return undefined;
       try {
+        const key = keyOf(d.id, scope);
         await inTurn(() =>
-          change(d.id, removeItem((untrack(all) ?? {})[d.id] ?? [], item)),
+          change(key, removeItem((untrack(all) ?? {})[key] ?? [], item)),
         );
         return undefined;
       } catch (e) {
-        return T("workspaceContext.err.save", { error: text(e) });
+        return saveError(scope, e);
       }
     },
     /**
@@ -633,11 +671,15 @@ export function createWorkspaceContext(deps: {
      * メモはプレビューする（openMemo。中身を一覧の中に出すときは、一覧が openMemo を呼ぶ。書くのは editMemo）。
      * できないとき（cannotDo）は何もしない（理由は、一覧が出す）。
      */
-    open(item: ContextItem, how: ContextOpen = "open") {
+    open(
+      item: ContextItem,
+      how: ContextOpen = "open",
+      scope: ContextScope = "workspace",
+    ) {
       const d = untrack(dialog);
       if (!d || blocked(item, how, untrack(paneMachine))) return;
       if (item.kind === "memo") {
-        void openMemo(item, "preview").then((r) => {
+        void openMemo(item, "preview", scope).then((r) => {
           if (r.kind === "error")
             setFocusError({ title: T("err.memo.open"), error: r.error });
         });

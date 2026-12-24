@@ -940,7 +940,9 @@ export const en = {
     "A pane of {from} may show a workspace only while the keys of the window are on a terminal tab of {from} and the workspace shows a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to show the workspace.",
   "contextCli.err.noWorkspace":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to read.",
-  "contextCli.err.read": "The Workspace context could not be read: {error}",
+  "contextCli.err.noWorkspaceGlobal":
+    "The terminal tab of this pane is in no workspace of the window, so it cannot use the Global context.",
+  "contextCli.err.read": "The {context} could not be read: {error}",
   "contextCli.err.noWorkspaceAdd":
     "The terminal tab of this pane is in no workspace of the window, so there is no Workspace context to add to.",
   "contextCli.err.machine":
@@ -948,11 +950,15 @@ export const en = {
   "contextCli.err.busy":
     "The person is already being asked about other additions from this machine, so this was not added. Ask again after those are answered.",
   "contextCli.err.denied":
-    "kisui-terminal did not allow it, so nothing was added to the Workspace context",
+    "kisui-terminal did not allow it, so nothing was added to the {context}",
   "contextAsk.label": "Adding to the Workspace context",
   "contextAsk.title": "Add to the Workspace context?",
   "contextAsk.lead":
     'A command in a pane of the terminal tab "{tab}" on {machine} (kisui workspace context add) is trying to add the item below to the Workspace context of the workspace "{workspace}". Coding agents may read it later as material for the work. If you did not ask for it, do not allow it.',
+  "contextAsk.global.label": "Adding to the Global context",
+  "contextAsk.global.title": "Add to the Global context?",
+  "contextAsk.global.lead":
+    'A command in a pane of the terminal tab "{tab}" on {machine} (kisui global-context add) is trying to add the item below to the Global context. Coding agents of every workspace may read it later as material for the work. If you did not ask for it, do not allow it.',
   "contextAsk.field.machine": "Machine that asks",
   "contextAsk.field.tab": "Terminal tab that asks",
   "contextAsk.field.workspace": "Workspace",
@@ -1122,7 +1128,7 @@ export const en = {
     "There is no workspace. A Workspace context belongs to a workspace.",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "Keys in the Workspace context list (r in the leader): the URLs and folders registered to this workspace.",
+    "Keys in the Workspace context list (r in the leader): the URLs, folders and memos registered to this workspace and to the Global context.",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1136,10 +1142,19 @@ export const en = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
+  "place.workspaceContext.addGlobal":
+    "Add a URL or a folder to the Global context",
+  "place.workspaceContext.addGlobalMemo":
+    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
-    "URLs, folders and memos registered to workspace {name}. Agents on any machine of this workspace can read them, so do not write secrets (passwords, tokens, signed URLs).",
+    "URLs, folders and memos used in workspace {name}. Agents on any machine can read them, so do not write secrets (passwords, tokens, signed URLs).",
+  "workspaceContext.name.workspace": "Workspace context",
+  "workspaceContext.name.global": "Global context",
+  "workspaceContext.section.workspace": "This workspace ({name})",
+  "workspaceContext.section.global":
+    "Global context (every workspace can read it)",
   "workspaceContext.list": "Items of the Workspace context",
   "workspaceContext.kind.url": "URL",
   "workspaceContext.kind.path": "Folder",
@@ -1153,12 +1168,12 @@ export const en = {
   "workspaceContext.memo.lead":
     "Type a title for the memo. Enter adds it and opens it with $EDITOR in a new terminal tab on this computer; Esc cancels.",
   "workspaceContext.machineGone": "{machine} (not in the machine list)",
-  "workspaceContext.empty.none":
-    "Nothing is registered yet. Press a to add a URL or a folder, or m to add a memo.",
+  "workspaceContext.empty.none": "Nothing is registered yet",
   "workspaceContext.empty.loading": "Loading…",
   "workspaceContext.empty.failed": "Could not read the Workspace context",
   "workspaceContext.confirmRemove": "Delete?",
   "workspaceContext.confirmRemoveLabel": "Delete {name}? y: delete, n: cancel",
+  "workspaceContext.confirmRemoveGlobal": "It is deleted from every workspace.",
   "workspaceContext.confirmRemoveMemo":
     "Its file, with the text you wrote, is deleted too.",
   "workspaceContext.keys.open": "open",
@@ -1173,7 +1188,11 @@ export const en = {
   "workspaceContext.keys.confirmYes": "delete",
   "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "Selected item",
-  "workspaceContext.foot.list": "List",
+  "workspaceContext.foot.workspace": "This workspace",
+  "workspaceContext.foot.global": "Global context",
+  "workspaceContext.foot.addingGlobal": "Adding an item to the Global context",
+  "workspaceContext.foot.addingGlobalMemo":
+    "Adding a memo to the Global context",
   "workspaceContext.foot.adding": "Adding an item",
   "workspaceContext.foot.confirming": "Deleting an item",
   "workspaceContext.foot.addingMemo": "Adding a memo",
@@ -1224,7 +1243,7 @@ export const en = {
   "workspaceContext.err.noMachine": "Choose the machine of the folder",
   "workspaceContext.err.full":
     "A workspace can have at most {max} items. Delete one first.",
-  "workspaceContext.err.save": "Could not save the Workspace context: {error}",
+  "workspaceContext.err.save": "Could not save the {context}: {error}",
   "workspaceContext.err.gone": "The workspace has been closed",
   "workspaceContext.err.private":
     "The URL of a private browser tab is not added to the Workspace context",

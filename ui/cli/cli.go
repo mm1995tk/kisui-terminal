@@ -337,6 +337,21 @@ var commands = []command{
 		run:  nil,
 	},
 	{
+		name: "global-context",
+		args: "[--json]",
+		help: dict.Dict.HelpGlobalContext,
+		run:  runGlobalContext,
+		sub: []command{
+			{
+				name: "add",
+				args: "[--title <title>] <url|path>",
+				help: dict.Dict.HelpGlobalContextAdd,
+				run:  runGlobalContextAdd,
+				sub:  nil,
+			},
+		},
+	},
+	{
 		name: "browser",
 		sub: []command{
 			{

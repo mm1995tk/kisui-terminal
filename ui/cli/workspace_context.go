@@ -23,9 +23,14 @@ import (
 // that changes or removes an item. The window picks the workspace from the
 // machine that asked and the terminal tab of the pane; no argument chooses one
 // (ui/gui/src/features/workspace-context/contextCommands.ts has the rule).
+//
+// "kisui global-context" (global_context.go) does the same with the Global
+// context, which belongs to no workspace; the checks, the table and the
+// request of "add" here are used by both.
 
-// contextInfo is one item of the answer to "workspace.context". "kisui
-// workspace context --json" prints these as they are, so the names of the
+// contextInfo is one item of the answer to "workspace.context" and
+// "global.context". "kisui workspace context --json" and "kisui
+// global-context --json" print these as they are, so the names of the
 // fields are what an agent reads. A kind to come (a note) adds its own fields.
 type contextInfo struct {
 	// Kind is "url" or "path".
@@ -82,13 +87,9 @@ type contextOutput struct {
 	Omitted int `json:"omitted"`
 }
 
-// printableContext keeps the items that have the form of the Workspace
-// context (core/contextrule: allowed characters only, single spaces, an http
-// or https URL without a user name, an absolute or "~" path), and counts the
-// others in Omitted. The window checked them already; this checks again where
-// they are printed, because the answer came through "kisui serve" of this
-// machine. A name of the workspace that does not have the form of a name is
-// not printed.
+// printableContext is out with only what may be printed: the items that
+// printableItems keeps (the others are counted in Omitted), and the id and the
+// name of the workspace when they have the form of a name.
 func printableContext(out contextOutput) contextOutput {
 	if !contextrule.ValidName(out.Workspace.ID) {
 		out.Workspace.ID = ""
@@ -96,8 +97,21 @@ func printableContext(out contextOutput) contextOutput {
 	if !contextrule.ValidName(out.Workspace.Name) {
 		out.Workspace.Name = ""
 	}
-	kept := []contextInfo{}
-	for _, it := range out.Items {
+	kept, dropped := printableItems(out.Items)
+	out.Items = kept
+	out.Omitted += dropped
+	return out
+}
+
+// printableItems keeps the items that have the form of the Workspace context
+// (core/contextrule: allowed characters only, single spaces, an http or https
+// URL without a user name, an absolute or "~" path), never nil, and counts
+// the others in dropped. The window checked them already; this checks again
+// where they are printed, because the answer came through "kisui serve" of
+// this machine.
+func printableItems(items []contextInfo) (kept []contextInfo, dropped int) {
+	kept = []contextInfo{}
+	for _, it := range items {
 		ok := contextrule.ValidTitle(it.Title)
 		switch it.Kind {
 		case "url":
@@ -110,13 +124,12 @@ func printableContext(out contextOutput) contextOutput {
 			ok = false
 		}
 		if !ok {
-			out.Omitted++
+			dropped++
 			continue
 		}
 		kept = append(kept, it)
 	}
-	out.Items = kept
-	return out
+	return kept, dropped
 }
 
 // runWorkspaceContext is "kisui workspace context [--json]": the Workspace
@@ -141,7 +154,7 @@ func runWorkspaceContext(args []string) int {
 	if f.on["--json"] {
 		err = writeWorkspaceContextJSON(os.Stdout, out)
 	} else {
-		err = writeWorkspaceContext(os.Stdout, out)
+		err = writeContextItems(os.Stdout, out.Items)
 		if err == nil && out.Omitted > 0 {
 			fmt.Fprintln(os.Stderr, dict.Current().WorkspaceContextOmitted(out.Omitted))
 		}
@@ -159,18 +172,22 @@ func writeWorkspaceContextJSON(w io.Writer, out contextOutput) error {
 	if out.Items == nil {
 		out.Items = []contextInfo{}
 	}
-	e := json.NewEncoder(w)
-	e.SetIndent("", "  ")
-	// keep & of a URL as it is
-	e.SetEscapeHTML(false)
-	return e.Encode(out)
+	return writeContextJSON(w, out)
 }
 
-// writeWorkspaceContext writes the items as a table for a person: one line
+// writeContextJSON writes v as indented JSON, with & of a URL as it is.
+func writeContextJSON(w io.Writer, v any) error {
+	e := json.NewEncoder(w)
+	e.SetIndent("", "  ")
+	e.SetEscapeHTML(false)
+	return e.Encode(v)
+}
+
+// writeContextItems writes the items as a table for a person: one line
 // each, with the kind, the title, the machine (of a path) and the URL or path.
-func writeWorkspaceContext(w io.Writer, out contextOutput) error {
+func writeContextItems(w io.Writer, items []contextInfo) error {
 	rows := [][]string{dict.Current().WorkspaceContextHeader()}
-	for _, it := range out.Items {
+	for _, it := range items {
 		where := it.URL
 		if it.Kind == "path" {
 			where = it.Path
@@ -185,7 +202,8 @@ func writeWorkspaceContext(w io.Writer, out contextOutput) error {
 	return err
 }
 
-// contextAddArgs is the request of "workspace.context.add".
+// contextAddArgs is the request of "workspace.context.add" and
+// "global.context.add".
 type contextAddArgs struct {
 	// Kind is "url" or "path".
 	Kind string `json:"kind"`
@@ -206,8 +224,8 @@ type contextAddOutput struct {
 	Item      contextInfo      `json:"item"`
 }
 
-// contextAddRequest makes the request of "kisui workspace context add" from
-// its argument and title. An argument with "://" is a URL, anything else a
+// contextAddRequest makes the request of "kisui workspace context add" and
+// "kisui global-context add" from the argument and the title. An argument with "://" is a URL, anything else a
 // folder of this machine (home is the home folder, for "~" and "~/..."): it
 // must be a folder, as the system finds it. A relative path is made absolute
 // from cwd. A path with a "." or ".." component is sent as the real folder it
@@ -265,8 +283,19 @@ func hasDotPart(p string) bool {
 // context of the workspace of this pane. The window asks the person at it
 // every time; it adds nothing when they do not allow it.
 func runWorkspaceContextAdd(args []string) int {
-	const name = "workspace context add"
-	usage := dict.Current().WorkspaceContextAddUsage()
+	var out contextAddOutput
+	code := runContextAdd("workspace context add", "workspace.context.add", dict.Current().WorkspaceContextAddUsage(), args, &out)
+	if code == 0 && !isHelp(args) {
+		fmt.Println(contextAddText(out))
+	}
+	return code
+}
+
+// runContextAdd is what the commands that add an item share: it reads args,
+// asks the window to do command, and reads its answer into out. name is the
+// words after "kisui", for the message of a failure. With --help it prints
+// usage and does not touch out. It returns the process exit code.
+func runContextAdd(name, command, usage string, args []string, out any) int {
 	if isHelp(args) {
 		fmt.Println(usage)
 		return 0
@@ -287,10 +316,9 @@ func runWorkspaceContextAdd(args []string) int {
 		fmt.Fprintln(os.Stderr, windowError(name, err))
 		return 1
 	}
-	var out contextAddOutput
 	// the window asks a person, so "kisui serve" waits longer
-	if code := windowRunWith(name, panecmd.Request{
-		Command:    "workspace.context.add",
+	return windowRunWith(name, panecmd.Request{
+		Command:    command,
 		Long:       true,
 		Cmd:        "",
 		Pane:       "",
@@ -316,11 +344,7 @@ func runWorkspaceContextAdd(args []string) int {
 		Args:       nil,
 		Probe:      false,
 		Program:    "",
-	}, rq, &out); code != 0 {
-		return code
-	}
-	fmt.Println(contextAddText(out))
-	return 0
+	}, rq, out)
 }
 
 // contextAddText is the line "kisui workspace context add" prints: whether it
@@ -330,21 +354,32 @@ func contextAddText(out contextAddOutput) string {
 	if out.Status == "had" {
 		sentence = dict.Dict.WorkspaceContextAddHad
 	}
-	// the answer came through "kisui serve", so check it again as
-	// "kisui workspace context" does: a part that does not have the form
-	// of the Workspace context is left out
-	clean := func(s string, valid func(string) bool) string {
-		if !valid(s) {
-			return ""
-		}
-		return s
+	ws := formOrEmpty(out.Workspace.Name, contextrule.ValidName)
+	if ws == "" {
+		ws = formOrEmpty(out.Workspace.ID, contextrule.ValidName)
 	}
-	it := out.Item
-	what := clean(it.URL, contextrule.ValidURL)
+	return sentence(dict.Current(), tableCell(ws), tableCell(contextItemText(out.Item)))
+}
+
+// formOrEmpty is s, or "" when it does not have the form valid checks. The
+// answer came through "kisui serve", so "add" checks it again, as "kisui
+// workspace context" does.
+func formOrEmpty(s string, valid func(string) bool) string {
+	if !valid(s) {
+		return ""
+	}
+	return s
+}
+
+// contextItemText is an item in the line "add" prints: the URL, or the machine
+// and the folder, and the title. A part that does not have the form of the
+// Workspace context is left out.
+func contextItemText(it contextInfo) string {
+	what := formOrEmpty(it.URL, contextrule.ValidURL)
 	if it.Kind == "path" {
-		what = clean(it.Machine, contextrule.ValidName) + ": " + clean(it.Path, contextrule.ValidPath)
+		what = formOrEmpty(it.Machine, contextrule.ValidName) + ": " + formOrEmpty(it.Path, contextrule.ValidPath)
 	}
-	if t := clean(it.Title, contextrule.ValidTitle); t != "" {
+	if t := formOrEmpty(it.Title, contextrule.ValidTitle); t != "" {
 		what += " (" + shownContextTitle(contextInfo{
 			Title:     t,
 			TitleFrom: it.TitleFrom,
@@ -355,9 +390,5 @@ func contextAddText(out contextAddOutput) string {
 			Path:      "",
 		}) + ")"
 	}
-	ws := clean(out.Workspace.Name, contextrule.ValidName)
-	if ws == "" {
-		ws = clean(out.Workspace.ID, contextrule.ValidName)
-	}
-	return sentence(dict.Current(), tableCell(ws), tableCell(what))
+	return what
 }
