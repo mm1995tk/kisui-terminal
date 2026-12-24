@@ -1383,6 +1383,7 @@ export const ja: Record<Key, string> = {
   "dbConn.save": "Save",
   "dbConn.lead":
     "この PC の config.local.toml に書きます（config.toml には書きません）。パスワードは書きません。つなぐときに聞きます。環境の変種と権限は、設定ファイルに書きます。",
+  "dbConn.removeVariants": "{name} の変種が、全部一緒に消えます。",
   "dbConn.removeLead":
     "この PC の config.local.toml から消えます。この接続で開いている DB のタブは、SQL を実行できなくなります。",
   "dbConn.removeLeadOverride":

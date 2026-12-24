@@ -37,11 +37,16 @@ const choice = (
 });
 
 /** 見本の行：この PC の config.local.toml の接続・config.toml の接続の上書き・config.toml の接続・リモートのマシンの接続。 */
-function picker(): DbPicker {
+function picker(variants = false): DbPicker {
   return {
     gws: "g1",
     loading: false,
     choices: [
+      ...(variants
+        ? ["dev", "prod"].map((variant) =>
+            choice("orders", LOCAL, T("machine.local"), { variant }),
+          )
+        : []),
       choice("shop-dev", LOCAL, T("machine.local")),
       choice("shop", LOCAL, T("machine.local"), { readOnly: true }),
       choice("analytics", LOCAL, T("machine.local"), {
@@ -58,6 +63,13 @@ function picker(): DbPicker {
 
 const local: LocalDbConnections = {
   local: [
+    {
+      ...emptyFields(),
+      name: "orders",
+      user: "app",
+      editable: false,
+      overrides: false,
+    },
     {
       ...emptyFields(),
       name: "shop-dev",
@@ -80,6 +92,8 @@ const local: LocalDbConnections = {
 type Args = {
   /** この PC の設定を読めなかった */
   unreadable?: boolean;
+  /** 初めの接続に、環境の変種がある */
+  variants?: boolean;
   onChoose: () => void;
   onAdd: () => void;
   onEdit: () => void;
@@ -98,7 +112,7 @@ const meta = {
   },
   render: (args) => {
     // アプリの controller と同じく、行は作り直さない（聞いている行を、行そのもので見分けるため）
-    const shown = picker();
+    const shown = picker(args.variants);
     return (
       <DbConnectionPicker
         picker={shown}
@@ -139,6 +153,12 @@ export const Removing: Story = {
       new KeyboardEvent("keydown", { key: "d", bubbles: true }),
     );
   },
+};
+
+/** 変種のある接続で d：設定の同じ項目なので、変種の行が全部赤くなり、全部消えることも出す。 */
+export const RemovingVariants: Story = {
+  args: { variants: true },
+  play: Removing.play,
 };
 
 /** この PC の設定を読めなかった（印は付かず、理由を一覧の下に出す）。 */

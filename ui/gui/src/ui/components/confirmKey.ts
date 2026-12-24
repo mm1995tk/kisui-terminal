@@ -1,6 +1,6 @@
 // 確かめる問い（消す・閉じる・許すなど）に答えるキー。問いを出す所が行の中でも（ConfirmInline.tsx）、
 // Dialog でも（ConfirmCard.tsx）、受けるキーは同じ：y で実行、n と Esc でやめる、Enter では何も起きない。
-// 選択肢が 3 つある許可の Dialog だけ、a で「いつも許す」。決まりは docs/design/ui-ux-review.md の「閉じる・削除・切断」。
+// 選択肢が 3 つある許可の Dialog だけ、a で「いつも許す」。決まりは docs/design/ui-ux-review.md の「確定と取り消し」。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。
 import {
   type ComposingKeyLike,
