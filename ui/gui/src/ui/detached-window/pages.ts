@@ -169,5 +169,9 @@ export function createDetachedPages(deps: {
       };
     },
     focus,
+    /** タブ id のページが、キーを向ける Pane でなくなった。出たらキーを向けるのをやめる */
+    leave(id: string) {
+      if (wantFocus === id) wantFocus = undefined;
+    },
   };
 }

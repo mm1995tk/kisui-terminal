@@ -166,7 +166,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **段の中身**：中身は `CardBody`（本文 `CardText`・入力欄 `Field`・理由 `CardError`）や一覧。`CardActions` は `Button` を右寄せにし、主ボタンが右端。狭いとボタンは折り返す。Dialog の中で `.card-body` などの class を手で書かない。右下の知らせも同じ部分を使う（見出しは `CardTitle level={2}`）。
 - **送るボタン**：form の送るボタンは `footer`（form の外）に置くので、`Button` の `form` に form の id を渡す（`AskpassDialog`）。
 - **閉じ方**：Esc で閉じる Dialog には、閉じるだけの「閉じる」「やめる」ボタンも右上の ✕ も置かない（閉じ方は、どの Dialog でも `Esc`。Key footer には出さない。まだ前の決まりの Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、Key footer に `Esc` を出す）。ボタンを置くのは、決める・許す・送る操作と、それとやめるを選ぶ確認の Dialog（`CardActions`）だけ。キーで一覧を動かす Dialog は、`footer` に `KeyFooter` を置く（下の「共通フッタ」）。
-- **操作とフォーカス**：開くと中の最初の押せるもの（`focusSelf` なら Dialog そのもの）にフォーカスが移る。Esc で `onCancel`（macOS の全画面が解けないよう、Esc の既定の動きは止める）。閉じると、開く前にフォーカスがあった所へ戻す。決める（Enter）は Dialog ごとに決める（入力欄の Enter で決める Dialog は、入力欄が `isComposingKey` で変換の Enter を除く）。
+- **操作とフォーカス**：開くと中の最初の押せるもの（`focusSelf` なら Dialog そのもの）にフォーカスが移る。Esc で `onCancel`（macOS の全画面が解けないよう、Esc の既定の動きは止める）。閉じると、開く前にフォーカスがあった所へ戻す（その間にキーを向ける Pane が替わっていたら、今の Pane に向ける。[panes.md](panes.md) の「枠とキーの行き先をそろえる」）。決める（Enter）は Dialog ごとに決める（入力欄の Enter で決める Dialog は、入力欄が `isComposingKey` で変換の Enter を除く）。
 - **組み合わせの例**：下の表。
 
 ### 共通フッタ（`KeyFooter`）

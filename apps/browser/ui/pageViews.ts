@@ -458,6 +458,12 @@ export function createPageViews(props: {
     return ids;
   }, []);
 
+  // ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、待つのをやめる。待ったままだと、出たときに、移った先（ターミナルなど）から
+  // キーを取る
+  createEffect(() => {
+    if (props.active() !== wantFocus) wantFocus = null;
+  });
+
   /** 出しているタブ id のページにキーを向ける（作っている途中・隠している間なら、出たときに向ける）。 */
   function focusPage(id: string) {
     const tab = untrack(() => props.shown().find((t) => t.id === id));

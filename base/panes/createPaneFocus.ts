@@ -1,5 +1,5 @@
 // 並びの中で、キーを向ける先を持つ仕組み（PaneGrid が使う）。
-import { createEffect, on, type Accessor } from "solid-js";
+import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 
 import type { PaneContent } from "./app.ts";
 
@@ -17,6 +17,17 @@ export interface PaneFocus {
   };
 }
 
+/** 今出ている並びの、returnKeys の答え方 */
+const grids = new Set<(from: Element | null) => boolean>();
+
+/**
+ * Dialog が閉じるときに呼ぶ：開く前にキーがあった from へ、キーを戻してよいか。Dialog を開いている間に、キーを向ける Pane が替わっていれば
+ * （Pane を足した・ほかの Pane に移した）、並びが今の Pane にキーを向けて、真を返す。そのときは、呼んだ側は from に戻さない
+ * （戻すと、枠は今の Pane にあるのに、キーが前の Pane に行く。または、キーを向ける Pane が前の Pane に戻る）。
+ */
+export const returnKeys = (from: Element | null): boolean =>
+  [...grids].some((take) => take(from));
+
 /** キーの行き先の持ち物を作る。grid は並びの要素、panes は出している Tab の Pane、active はキーを向けている Pane の id。 */
 export function createPaneFocus(deps: {
   grid: () => HTMLElement;
@@ -28,9 +39,22 @@ export function createPaneFocus(deps: {
     ps.some((p) => p.id === id);
   // この中にキーが向いていたか。Pane が消えるとフォーカスが外れるので、今の Pane に移すため
   let hadFocus = false;
+  /** この中で最後にキーを受けた要素と、そのとき、キーを向けていた Pane の id */
+  let last: { at: Element | null; pane: string | undefined } | undefined;
+  /** 要素 el が、今の Pane でない Pane の、最後にキーを受けた要素か */
+  const inOther = (el: Element | null) =>
+    last !== undefined &&
+    last.at === el &&
+    last.pane !== untrack(() => deps.active());
+  /** returnKeys で受けたキーを、まだどの Pane にも向けていない */
+  let owed = false;
   const focusActive = () => {
     const p = deps.panes().find((x) => x.id === deps.active());
-    if (p) focusers.get(p)?.();
+    if (!p) return;
+    focusers.get(p)?.();
+    // 中身がまだキーを受けない（ページを開いている途中など）なら、前の Pane からキーを外す。残すと、打った字が、枠の無い Pane に入る
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && inOther(el)) el.blur();
   };
   const isLost = (el: Element | null) => !el || el === document.body;
   /**
@@ -70,6 +94,18 @@ export function createPaneFocus(deps: {
       },
     ),
   );
+  const take = (from: Element | null) => {
+    // 前の Dialog から受けたキーを向ける前に、次の Dialog が開いていた（Pane に足す DB を選ぶ、など）なら、from は body になる
+    if (!(isLost(from) ? owed : inOther(from))) return false;
+    owed = true;
+    // Dialog が消えてから向ける。閉じた操作がキーをほかへ向けたなら、取り戻さない
+    queueMicrotask(() => {
+      if (isLost(document.activeElement)) refocus();
+    });
+    return true;
+  };
+  grids.add(take);
+  onCleanup(() => grids.delete(take));
   return {
     focusActive,
     register: (p, focus) =>
@@ -82,7 +118,12 @@ export function createPaneFocus(deps: {
         e.preventDefault();
         focusActive();
       },
-      focusIn: () => void (hadFocus = true),
+      focusIn() {
+        hadFocus = true;
+        owed = false;
+        // Pane の中身が先に受けて、キーを向ける Pane は、もうその Pane になっている
+        last = { at: document.activeElement, pane: untrack(deps.active) };
+      },
       focusOut(e) {
         const to = e.relatedTarget as Node | null;
         if (to && !deps.grid().contains(to)) hadFocus = false;

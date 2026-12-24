@@ -1,6 +1,6 @@
 // Detached Window の、内蔵ブラウザのページの Pane（#608・#753）。ページそのもの（子の webview）は pages.ts が、ここの四角に重ねる。
 // URL バーなどの部品は、まだ無い（Main Window にある）。
-import { onCleanup, onMount, type JSX } from "solid-js";
+import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
 
 import type { PaneView } from "#base/panes/app.ts";
 import { PAGE_INSET, type Bounds } from "#apps/browser/ui/overlay.ts";
@@ -34,6 +34,9 @@ export function PagePane(props: {
     onCleanup(pages.add(id, rect));
     view.focusRef(() => pages.focus(id));
     onCleanup(() => view.focusRef(undefined));
+  });
+  createEffect(() => {
+    if (!view.active()) pages.leave(id);
   });
   return (
     <div

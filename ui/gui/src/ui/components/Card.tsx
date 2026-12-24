@@ -13,6 +13,7 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
+import { returnKeys } from "#base/panes/createPaneFocus.ts";
 import { isCancelKey } from "./cancelKey.ts";
 import "./card.css";
 
@@ -22,7 +23,7 @@ import "./card.css";
  * Esc の keydown は preventDefault する。しないと macOS の WKWebView が AppKit に渡し、
  * 全画面の Window では全画面まで解けてしまうため。
  * 出すのをやめたら close() し、開く前にフォーカスがあった要素へフォーカスを戻す
- * （DOM から外すだけでは close() を通らず、ブラウザが戻さないため）。
+ * （DOM から外すだけでは close() を通らず、ブラウザが戻さないため）。その間にキーを向ける Pane が替わっていたら、今の Pane に向ける（returnKeys）。
  * focusSelf なら、中のボタンや入力欄ではなく Dialog そのものにフォーカスを置く
  * （ユーザーの操作と関係なく開く Dialog で、打っていた Enter がボタンを押さないように）。
  *
@@ -83,6 +84,8 @@ export function ModalCard(props: {
   });
   // Solid は DOM から外す前に onCleanup を呼ぶので、ここで close() が効く
   onCleanup(() => {
+    // 開いている間に、キーを向ける Pane が替わった。close() も前の要素へ戻すので、呼ばずに DOM から外れるのに任せる
+    if (returnKeys(before)) return;
     if (el.open) el.close();
     if (before?.isConnected) before.focus({ preventScroll: true });
   });

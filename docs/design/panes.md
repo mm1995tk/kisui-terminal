@@ -31,7 +31,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 | `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                      |
 | `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
 | `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
-| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら、今の Pane に向け直す                      |
+| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
 | `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか                     |
 | `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                        |
 | `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                   |
@@ -65,6 +65,14 @@ const pane: PaneContent = {
 - 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
 - **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
+
+### 枠とキーの行き先をそろえる
+
+Focus frame の出ている Pane と、打った字の行き先は、いつも同じにする。
+
+- Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`createPaneFocus.ts` の `returnKeys`）。
+- 今の Pane の中身がまだキーを受けないとき（ページを開いている途中など）は、前の Pane からキーを外す。打った字が、枠の無い Pane に入ることは無い。
+- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/pageViews.ts`）。
 
 ### サイドバーに出す
 
