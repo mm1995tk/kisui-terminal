@@ -64,6 +64,7 @@ type Proxy struct {
 	closeOnce sync.Once
 	targets   sync.Map    // inner に渡した接続（net.Conn）→ tunnel
 	intercept atomic.Bool // false の間は、間に入らず・記録もせずに中継だけする
+	muted     atomic.Bool // true の間は、間に入ったまま、記録だけをしない（SetRecord）
 	// sawConnect は、CONNECT を 1 度でも受けたか（最初の 1 度だけログに書く。クライアントがこのプロキシに来ているかを見るため）
 	sawConnect atomic.Bool
 	// sawGone は、CONNECT のあと何も送らずに閉じた接続（ブラウザの先回りの接続など）を、1 度でもログに書いたか（最初の 1 度だけ書く）
@@ -118,6 +119,7 @@ func New(o Options) *Proxy {
 		closeOnce:   sync.Once{},
 		targets:     sync.Map{},
 		intercept:   atomic.Bool{},
+		muted:       atomic.Bool{},
 		sawConnect:  atomic.Bool{},
 		sawGone:     atomic.Bool{},
 		addr:        atomic.Value{},
@@ -231,6 +233,19 @@ func (p *Proxy) SetIntercept(on bool) {
 // Intercepting は、間に入って記録しているか。
 func (p *Proxy) Intercepting() bool { return p.intercept.Load() }
 
+// SetRecord は、間に入ったまま、記録するかだけを切り替える。false の間も、HTTPS にはこのプロキシの認証局の証明書を見せる
+// （この認証局の証明書だけを受け入れるクライアントのため。中継だけにすると、行き先の証明書がそのまま届いて断られる）。
+// false にすると、要求を止める（#411）のもやめる（止めている要求は、そのまま流れる）。
+func (p *Proxy) SetRecord(on bool) {
+	p.muted.Store(!on)
+	if !on {
+		p.SetHold(false)
+	}
+}
+
+// Recording は、通った通信を記録しているか（間に入っていて、記録をやめていない）。
+func (p *Proxy) Recording() bool { return p.Intercepting() && !p.muted.Load() }
+
 // serveOuter は、クライアントがプロキシに送ってきた要求（CONNECT か、絶対 URL の http の要求）。
 func (p *Proxy) serveOuter(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
@@ -286,7 +301,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, scheme, host, di
 		flow:     nil,
 		bodyKept: false,
 	}
-	if p.store != nil && p.intercept.Load() {
+	if p.store != nil && p.Recording() {
 		// 止めるのを入れていれば、ここで決まるまで待つ（#411）
 		var ok bool
 		if r, ok = p.holdRequest(w, r, ex); !ok {
