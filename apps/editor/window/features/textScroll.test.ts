@@ -252,4 +252,94 @@ describe("TextScroll", () => {
       assert.deepEqual(b.views, []);
     });
   });
+
+  describe("左右に並べた差分", () => {
+    /** 左は右より短く、横に早く端に着く。 */
+    const pair = () => {
+      const left = new Box({ over: 12 });
+      const right = new Box({ over: 32 });
+      right.scroll.link(left.scroll);
+      return [left.show(), right.show()] as const;
+    };
+
+    it("縦も横も一緒に動く", () => {
+      const [left, right] = pair();
+      left.byHand({ top: 40, left: 5 });
+      assert.deepEqual(right.seen, [40, 5]);
+      right.scroll.drag({ top: 70 * CELL.h });
+      assert.deepEqual(left.seen, [70, 5]);
+      settle(left, right);
+      assert.deepEqual([...left.views, ...right.views].at(-1), {
+        top: 70,
+        left: 5,
+        n: 0,
+      });
+    });
+
+    it("短い側が端で止まっても、長い側は頼まれた所まで動く", () => {
+      const [left, right] = pair();
+      right.scroll.ask(ask(0, 30), true);
+      settle(left, right);
+      assert.deepEqual(
+        [left.seen, right.seen],
+        [
+          [0, 12],
+          [0, 30],
+        ],
+      );
+      assert.deepEqual([...left.views, ...right.views], []);
+    });
+
+    it("短い側を縦に動かしても、長い側の横の位置は変わらない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      settle(left, right);
+      left.byHand({ top: 10 });
+      settle(left, right);
+      assert.deepEqual(
+        [left.seen, right.seen],
+        [
+          [10, 12],
+          [10, 30],
+        ],
+      );
+      assert.deepEqual(left.views, [{ top: 10, left: 30, n: 0 }]);
+    });
+
+    it("続けて動く間も、長い側の横の位置は変わらない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      settle(left, right);
+      left.scroll.ask(ask(15, 30), false);
+      right.scroll.ask(ask(15, 30, 2), false);
+      left.scroll.step(performance.now() + EASE_MS / 2);
+      assert.equal(right.seen[1], 30);
+      settle(left, right);
+      assert.deepEqual(right.seen, [15, 30]);
+    });
+
+    it("短い側を横に動かせば、長い側もそこへ動く", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      left.byHand({ left: 8 });
+      assert.deepEqual([left.seen[1], right.seen[1]], [8, 8]);
+    });
+
+    it("中身が縮んで端に寄せられただけなら、反対側は動かない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      left.over = 6;
+      left.byHand({});
+      assert.deepEqual([left.seen[1], right.seen[1]], [6, 30]);
+    });
+
+    it("外したら、残った側だけで動く", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      right.scroll.dispose();
+      left.byHand({ top: 3 });
+      settle(left);
+      assert.deepEqual(left.views, [{ top: 3, left: 12, n: 0 }]);
+    });
+  });
 });

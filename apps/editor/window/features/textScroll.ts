@@ -14,6 +14,9 @@ export const REPORT_MS = 50;
 export const SETTLE_MS = 150;
 /** 頼まれた先の行がまだ無いとき、届くのを待つ時間の上限（ms）。待つ間は、今の所を出しておく。 */
 export const WAIT_LINES_MS = 250;
+/** WebView が位置を丸める分（px）。 */
+const ROUND_PX = 1.5;
+
 /** スクロールする要素と、その中の行に頼むこと。 */
 export interface ScrollHost {
   /** 位置を書き、実際に動いた所を返す（端で止まる）。隠れていて動かせなければ、頼んだ所を返す */
@@ -105,7 +108,7 @@ export class TextScroll {
   link(peer: TextScroll): void {
     this.peer = peer;
     peer.peer = this;
-    this.drive(this.pos);
+    this.drive(this.both());
   }
 
   dispose(): void {
@@ -120,13 +123,13 @@ export class TextScroll {
 
   /** shj に頼まれて動かす。jump なら続けて動かさない。行がまだ無ければ、頼んで、届いてから動かす。 */
   ask(to: ScrollAsk, jump: boolean): void {
-    this.known = to;
+    this.know(to);
     const px = this.within({
       top: to.top * this.cell.h,
       left: to.left * this.cell.w,
     });
     // もう着いている・向かっている。差分の反対側が向かっていれば、付いて動く
-    if (same(this.heading ?? this.pos, px)) return;
+    if (same(this.heading ?? this.both(), px)) return;
     // 隠れている間は動かせない。出したときに、そこから始める
     if (this.height === 0) return this.drive(px);
     clearTimeout(this.waiting?.timer);
@@ -142,7 +145,7 @@ export class TextScroll {
   /** 人が、スクロールバーで動かした。 */
   drag(to: Partial<ScrollPos>): void {
     this.halt();
-    this.drive({ ...this.pos, ...to });
+    this.drive({ ...this.both(), ...to });
     this.reportSoon();
   }
 
@@ -161,8 +164,17 @@ export class TextScroll {
   /** 要素が at にスクロールしたという知らせ。 */
   scrolled(at: ScrollPos): void {
     if (this.height === 0 || same(this.pos, at)) return;
+    const was = this.pos;
+    const end = this.host.end();
     this.set(at);
-    this.peer?.follow(at);
+    // 中身が縮んで端に寄せられただけなら、反対側は動かさない
+    const led = (k: keyof ScrollPos) =>
+      at[k] !== was[k] && (at[k] > was[k] || at[k] < end[k] - ROUND_PX);
+    if (led("top") || led("left"))
+      this.peer?.follow({
+        ...(led("top") && { top: at.top }),
+        ...(led("left") && { left: at.left }),
+      });
     this.reportSoon();
     this.host.moved();
   }
@@ -205,6 +217,16 @@ export class TextScroll {
     return this.goal ?? this.peer?.goal;
   }
 
+  /** 左右を合わせた位置。短い側は、自分の端で止まっている。 */
+  private both(): ScrollPos {
+    const { pos, peer } = this;
+    if (!peer) return pos;
+    return {
+      top: Math.max(pos.top, peer.pos.top),
+      left: Math.max(pos.left, peer.pos.left),
+    };
+  }
+
   private within(to: ScrollPos): ScrollPos {
     return this.height === 0
       ? to
@@ -225,7 +247,7 @@ export class TextScroll {
     if (!w) return;
     this.stop();
     this.drive(
-      this.ease.start(performance.now(), this.pos, this.within(w.to), {
+      this.ease.start(performance.now(), this.both(), this.within(w.to), {
         height: this.height,
         rowPx: this.cell.h,
         still: w.jump || this.host.still(),
@@ -245,9 +267,9 @@ export class TextScroll {
   }
 
   /** 反対側が動いたので、合わせる。 */
-  private follow(to: ScrollPos): void {
+  private follow(to: Partial<ScrollPos>): void {
     this.stop();
-    this.place(to);
+    this.place({ ...this.pos, ...to });
     this.host.moved();
   }
 
@@ -280,14 +302,21 @@ export class TextScroll {
 
   private report(): void {
     if (this.height === 0) return;
-    const { top, left } = this.pos;
+    const { top, left } = this.both();
     const at = {
       // 行の途中で止まっているときは、少しでも見えている行を先頭とする
       top: Math.floor(top / this.cell.h + 0.02),
       left: Math.round(left / this.cell.w),
     };
     if (same(this.known, at)) return;
-    this.known = { ...this.known, ...at };
+    this.know(at);
     this.host.report(this.known);
+  }
+
+  /** shj が、at にあると思うようになった。差分の左右の位置は、shj の中では 1 つ。 */
+  private know(at: ScrollPos | ScrollAsk): void {
+    this.known = { ...this.known, ...at };
+    const { peer } = this;
+    if (peer) peer.known = { ...at, n: peer.known.n };
   }
 }
