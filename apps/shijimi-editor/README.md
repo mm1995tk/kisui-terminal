@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. Editing is Helix-style modal editing. The command is `shj`.
 
-Home page: <https://mm1995tk.github.io/apps/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/apps/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
+Home page: <https://mm1995tk.github.io/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
 
 The UI is in English by default. To switch it to Japanese, set `ui-language = "ja"` in `config.toml` (see [UI language](#ui-language)).
 
@@ -57,11 +57,11 @@ For a pull request on Forgejo or Gitea you need [tea](https://gitea.com/gitea/te
 "code.example.com" = "forgejo"
 ```
 
-Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/apps/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/apps/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
+Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/apps/shijimi-editor/manual/terminal/).
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/terminal/).
 
 ## Usage
 
