@@ -95,6 +95,17 @@ describe("trackPointer", () => {
     ]);
   });
 
+  it("引いている途中に外れたら、離したことにして、送り直すのをやめる", () => {
+    const t = text("https://example.com/");
+    t.on("pointerdown", 10, 10);
+    t.on("pointermove", 20, 120);
+    t.off();
+    t.on("pointerup", 20, 120);
+    mock.timers.tick(1000);
+    assert.deepEqual(t.sent, ["press 1:1", "drag 12:2", "release 12:2"]);
+    assert.deepEqual(t.opened, []);
+  });
+
   it("リンクは、引かずに離したときだけ開く", () => {
     const t = text("https://example.com/");
     t.on("pointerdown", 10, 10);

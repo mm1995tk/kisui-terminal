@@ -24,6 +24,8 @@ export function trackPointer(
   let rested: Place | undefined;
   /** 最後にポインタがあった、画面の場所 */
   let seen = { x: NaN, y: NaN };
+  /** 引いている途中なら、それを終わらせる */
+  let stopDrag: (() => void) | undefined;
 
   const placeOf = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
@@ -36,6 +38,7 @@ export function trackPointer(
     const act = target.closest<HTMLElement>("[data-do]")?.dataset.do;
     if (act) return send({ t: "do", do: act });
     const url = target.closest<HTMLElement>("[data-url]")?.dataset.url;
+    stopDrag?.();
     clearTimeout(restTimer);
     restTimer = undefined;
     rested = undefined;
@@ -64,6 +67,7 @@ export function trackPointer(
       drag();
     };
     const stop = () => {
+      stopDrag = undefined;
       clearInterval(again);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
@@ -77,6 +81,7 @@ export function trackPointer(
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", stop);
+    stopDrag = stop;
   };
 
   const onRest = (e: PointerEvent) => {
@@ -114,6 +119,8 @@ export function trackPointer(
   el.addEventListener("pointermove", onRest);
   el.addEventListener("pointerleave", onLeave);
   return () => {
+    // 引いている途中に外れると、pointerup も pointercancel も来ない
+    stopDrag?.();
     clearTimeout(restTimer);
     el.removeEventListener("pointerdown", onDown);
     el.removeEventListener("pointermove", onRest);
