@@ -348,7 +348,7 @@ function MainWindow(props: {
     focusUi,
   });
 
-  // 閉じてよいかを、行の中で聞いているもの
+  // 閉じてよいかを聞いているもの
   const asks = closeAsks(workspaces, tabs);
 
   return (
@@ -422,6 +422,7 @@ function MainWindow(props: {
           tabPanes={tabPanes}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
+          discardAsked={asks.discarding()}
           focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}

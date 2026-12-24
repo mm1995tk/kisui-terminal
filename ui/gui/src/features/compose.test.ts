@@ -33,6 +33,7 @@ registerHooks({
 });
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
+const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
 const { addDb, browserKey, dbKey, gwsOfTerm, termKey, termsOf } =
   await import("./workspaces/model.ts");
@@ -842,6 +843,34 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await f.workspaces.closeWorkspaceNow(ga.gws, "running");
     await settle();
     assert.equal(f.tabs.confirmCloseTab(), null);
+  });
+
+  it("保存していないものを捨ててよいかを聞いている間が分かる（ワークスペースでもタブでも。動いているプログラムのことだけなら違う）", async () => {
+    const { f } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a", "b"],
+          focus: "a",
+          busy: { a: "unsaved", b: "running" },
+        },
+      },
+    });
+    await settle();
+    const { discarding } = closeAsks(f.workspaces, f.tabs);
+    const [ga, gb] = f.workspaces.rows();
+    assert.equal(discarding(), false);
+    await f.workspaces.askCloseWorkspace(ga.gws, "sidebar");
+    assert.equal(discarding(), true);
+    f.workspaces.answerClose(false);
+    assert.equal(discarding(), false);
+    f.tabs.closeTabRow(ga.gws, ga.tabs.items[0].key);
+    await settle();
+    assert.equal(discarding(), true);
+    f.tabs.answerCloseTab(false);
+    assert.equal(discarding(), false);
+    await f.workspaces.askCloseWorkspace(gb.gws);
+    assert.equal(f.workspaces.confirmClose()?.loss, "running");
+    assert.equal(discarding(), false);
   });
 
   it("DB のタブは、まだ実行していない SQL があるときだけ聞いて閉じる。コメントだけなら聞かない", async () => {

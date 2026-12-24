@@ -478,3 +478,34 @@ func TestFirstScreenFits(t *testing.T) {
 		t.Errorf("wide = %d in a pane of 35 cells", m.Wide)
 	}
 }
+
+// While the window asks by itself about discarding the changes, they are not
+// saved: a window that opens again asks nothing.
+func TestDiscardAsked(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": "a\n"})
+	file := filepath.Join(dir, "a.txt")
+	for _, end := range []string{`{"t":"discardAsked","on":false}`, `{"t":"attach"}`} {
+		s := newTestSession(t, dir, file)
+		s.core.Cfg.Editor.AutoSaveDelay = time.Millisecond
+		saved := func(within time.Duration) bool {
+			over := time.After(within)
+			for s.core.Unsaved() {
+				select {
+				case do := <-s.events:
+					do()
+				case <-over:
+					return false
+				}
+			}
+			return true
+		}
+		send(s, `{"t":"discardAsked","on":true}`)
+		press(s, "i", "x", "esc")
+		if saved(100 * time.Millisecond) {
+			t.Error("saved while the window asks")
+		}
+		if send(s, end); !saved(10 * time.Second) {
+			t.Errorf("not saved after %s", end)
+		}
+	}
+}

@@ -25,6 +25,7 @@ import { EditorUiContext, type EditorUi } from "./context.ts";
 import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
 import { createConnection } from "./createConnection.ts";
+import { createDiscardAsked } from "./createDiscardAsked.ts";
 import { createLayout } from "./createLayout.ts";
 import { createShapes } from "./createShapes.ts";
 import { createSizeReport } from "./createSizeReport.ts";
@@ -161,11 +162,13 @@ function Screen(
 
   // ---- 始まりと大きさを知らせる ----
 
+  const discard = createDiscardAsked(() => props.discardAsked ?? false, send);
   const attach = () => {
     send({ t: "attach" });
     // shj は、始まりではキーを受けていると思っている
     send({ t: "focus", on: typing.focused });
     if (sidebar) send({ t: "sideOpen", on: !sidebar.closed() });
+    discard.attached();
   };
   const size = createSizeReport({
     els: () => ({ root, mid, outer }),
@@ -210,7 +213,7 @@ function Screen(
     onCleanup(() => props.closeRef(undefined));
     watch(root);
     if (sidebar) offerSide(sidebar, side, ui);
-    start({ up: size.restart, take });
+    start({ up: size.restart, take, last: discard.last });
   });
 
   const row = (name: "find" | "cmdline" | "confirm") =>

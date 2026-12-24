@@ -46,6 +46,7 @@ func (s *Session) handle(m request) {
 		s.forget()
 		s.attached = true
 		s.sideAsked = false // a window that opens does not open its side bar
+		s.askedInWindow(false)
 	case "size":
 		s.size = m
 		if m.CellW > 0 && m.CellH > 0 {
@@ -55,6 +56,8 @@ func (s *Session) handle(m request) {
 		if s.focused = m.On; m.On {
 			s.host.Focused()
 		}
+	case "discardAsked":
+		s.askedInWindow(m.On)
 	case "sideOpen":
 		s.sideClosed = !m.On
 		s.keepKeysInSight()
@@ -92,6 +95,11 @@ func (s *Session) handle(m request) {
 			s.tell(askingMsg{T: "asking"})
 		}
 	}
+}
+
+// askedInWindow tells the core whether the window asks about discarding the changes.
+func (s *Session) askedInWindow(on bool) {
+	s.apply(func() []core.Effect { s.core.AskedInWindow(on); return nil })
 }
 
 // keysInSide reports whether the keys go to the side.

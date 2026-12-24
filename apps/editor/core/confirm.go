@@ -8,6 +8,8 @@ type YesNo struct {
 	Prompt  msg.Msg
 	Yes, No msg.Msg
 	yes, no func() []Effect
+
+	discards bool // yes loses unsaved changes of open files (mayDiscard)
 }
 
 // nothing is the n of a question that leaves everything as it is.

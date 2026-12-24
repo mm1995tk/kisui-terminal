@@ -375,7 +375,7 @@ var ja = map[string]string{
 	"help.vs.diffpr":            "Space g p     PR の base との差分",
 	"help.vs.openfile":          "Space f       ファイルを開く",
 	"help.vs.palette":           "Space ?       コマンドパレット",
-	"help.vs.quit":              ":q            終了",
+	"help.vs.quit":              "Space q q     終了",
 	"help.vs.terminal":          "Ctrl+`        ターミナル",
 	"help.vs.tree":              "Space e       ファイルツリーへ移動",
 	"herdr.badreply":            "herdr の返事を読み取れませんでした",

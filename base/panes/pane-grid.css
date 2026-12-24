@@ -53,12 +53,17 @@
   background: var(--machine-color, var(--gh-accent-text));
 }
 
-/* フォーカスしている Pane のほかを隠しているとき、隠している数を右上に小さく出す */
+/* フォーカスしている Pane のほかを隠しているとき、隠している数を、Pane の上に空けた行（place.ts の OTHERS_HEIGHT）の右端に小さく出す */
 .pane-others {
   position: absolute;
-  top: 4px;
+  top: 0;
+  left: 10px;
   right: 10px;
   margin: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   color: var(--gh-text-muted);
   pointer-events: none;

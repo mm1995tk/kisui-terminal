@@ -44,6 +44,11 @@ export interface AppViewProps {
   /** キーを向けているペインか */
   active: boolean;
   outside: AppOutside;
+  /**
+   * 保存していないものを捨てて閉じてよいかを、この画面が利用者に聞いている間か（App の答えを待たずに、Tab やワークスペースごと閉じるとき）。
+   * その間、App は自動で保存しない（捨てると答えたものが、ファイルに残らないように）
+   */
+  discardAsked?: boolean;
   /** サイドバーに出す口。無い画面では undefined */
   sidebar?: PaneSidebar;
   /** このペインにキーを向ける関数を渡す（部品が無くなるとき undefined を渡す） */

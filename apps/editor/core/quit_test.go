@@ -14,7 +14,7 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.CurText().Buf.Insert("y")
 	a.Pal.Show(a.Root, ">")
-	other := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: nil, no: nil}
+	other := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: nil, no: nil, discards: false}
 	a.Confirm = &other
 	a.AskQuit()
 	a.AskQuit()
@@ -79,5 +79,18 @@ func TestAskQuitAfterQuit(t *testing.T) {
 	}
 	if pressKeys(a, "y"); !f.exited {
 		t.Error("y does not close")
+	}
+}
+
+// The first screen names the keys that quit, and they do, also when it has the
+// keys itself and not the file tree.
+func TestQuitFromFirstScreen(t *testing.T) {
+	for _, focus := range []Focus{FocusEditor, FocusExplorer} {
+		a := newCoreAt(t.TempDir(), "")
+		a.SetFocus(focus)
+		pressKeys(a, "space", "q", "q")
+		if !a.port.(*testFront).exited {
+			t.Errorf("with the focus on %v, Space q q does not quit", focus)
+		}
 	}
 }

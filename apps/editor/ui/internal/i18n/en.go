@@ -375,7 +375,7 @@ var en = map[string]string{
 	"help.vs.diffpr":            "Space g p     Diff against the PR base",
 	"help.vs.openfile":          "Space f       Open a file",
 	"help.vs.palette":           "Space ?       Command palette",
-	"help.vs.quit":              ":q            Quit",
+	"help.vs.quit":              "Space q q     Quit",
 	"help.vs.terminal":          "Ctrl+`        Terminal",
 	"help.vs.tree":              "Space e       Go to the file tree",
 	"herdr.badreply":            "herdr returned an unexpected reply",
