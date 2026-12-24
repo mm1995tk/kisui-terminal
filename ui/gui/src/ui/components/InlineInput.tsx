@@ -3,6 +3,7 @@
 // キーは入力欄の外に伝えない（一覧のキー j・k などが、打った字で動かないように）。リーダーのキーは window で先に受けるので、そのまま効く。
 import { Show, type JSX } from "solid-js";
 
+import { focusLeft } from "./focusLeft.ts";
 import { inlineKeyAction } from "./inlineInputKeys.ts";
 import "./inline-input.css";
 
@@ -49,8 +50,8 @@ export function InlineInput(props: {
         }}
         onBlur={(e) => {
           // ほかのアプリに切り替えただけでは、打ちかけの名前を消さない（フォーカスは欄に残っていて、戻ると続きを打てる）。
-          // 内蔵ブラウザのページを押したときは、画面が欄からフォーカスを外すので、ほかの所を押したときと同じく閉じる
-          if (document.activeElement !== e.currentTarget) props.onCancel(false);
+          // 内蔵ブラウザのページを押したときは、ほかの所を押したときと同じく閉じる
+          if (focusLeft(e.currentTarget)) props.onCancel(false);
         }}
         ref={(el) =>
           // リーダーの後でターミナルにフォーカスが戻るのと競らないよう、1 拍置いて取る

@@ -8,6 +8,7 @@ import { Show, type JSX } from "solid-js";
 import { T } from "../../i18n/index.ts";
 import { takeConfirmKey } from "./confirmKey.ts";
 import { dropDoubleClick } from "./dropDoubleClick.ts";
+import { focusLeft } from "./focusLeft.ts";
 import { Kbd } from "./KeyHints.tsx";
 import "./confirm.css";
 
@@ -76,9 +77,9 @@ export function ConfirmBelow(
         e.stopPropagation();
         takeConfirmKey(e, { yes: props.onYes, no: props.onNo });
       }}
-      onFocusOut={() => {
+      onFocusOut={(e) => {
         // ほかのアプリに切り替えただけでは、聞くのをやめない
-        if (props.takeFocus && document.hasFocus()) props.onLeave?.();
+        if (props.takeFocus && focusLeft(e.currentTarget)) props.onLeave?.();
       }}
       ref={(el) => {
         // 押したボタンや、リーダーの後のターミナルとフォーカスを取り合わないよう、1 拍置いて取る（InlineInput.tsx と同じ）
