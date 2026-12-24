@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -372,6 +373,42 @@ func TestServeEnds(t *testing.T) {
 	bad := errors.New("bad settings")
 	if err := Serve(func(core.Port) (*core.Core, error) { return nil, bad }, strings.NewReader(""), io.Discard, noHost()); !errors.Is(err, bad) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// writing is an out that takes a frame only once the session has ended, and the end
+// of its in: it comes while the frame is being written.
+type writing struct {
+	begun, ended chan struct{}
+	done         atomic.Bool
+}
+
+func (w *writing) Write(b []byte) (int, error) {
+	close(w.begun)
+	<-w.ended
+	time.Sleep(20 * time.Millisecond) // a Serve that does not wait has returned by now
+	w.done.Store(true)
+	return len(b), nil
+}
+
+func (w *writing) Read([]byte) (int, error) {
+	<-w.begun
+	return 0, io.EOF
+}
+
+// Serve is done with out when it returns: the program writes its last line there.
+// What the session holds is given back before that, even if nobody reads out.
+func TestServeWaitsForTheLastFrame(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": "a\n"})
+	w := writing{begun: make(chan struct{}), ended: make(chan struct{}), done: atomic.Bool{}}
+	host := noHost()
+	host.Started = func(*core.Core, func(any)) func() { return func() { close(w.ended) } }
+	in := io.MultiReader(strings.NewReader(`{"t":"attach"}`+"\n"), &w)
+	if err := Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, "", build()) }, in, &w, host); err != nil {
+		t.Fatal(err)
+	}
+	if !w.done.Load() {
+		t.Error("Serve returned while a frame was being written")
 	}
 }
 

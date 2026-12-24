@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
@@ -79,17 +80,21 @@ const maxWait = 8 * time.Millisecond
 
 // Serve shows the core that open makes on in and out, until in ends or the person
 // closes the editor. open is given the Port of the core; its error is returned as
-// it is, before anything is written.
+// it is, before anything is written. Nothing uses out once it has returned.
 func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
 	s := newSession(host)
 	c, err := open(s)
 	if err != nil {
 		return err
 	}
+	// The frame that is being written when the session ends. It is waited for after
+	// the rest has ended, because a window that reads nothing holds it up.
+	var writer sync.WaitGroup
+	defer writer.Wait()
 	defer c.Close()
 	s.start(c)
 	defer host.Started(c, func(m any) { s.post(func() { s.update(m) }) })()
-	return s.loop(in, out)
+	return s.loop(in, out, &writer)
 }
 
 func newSession(host Host) *Session {
@@ -130,20 +135,21 @@ func (s *Session) start(c *core.Core) {
 
 // loop runs the session until in ends or the core leaves. A frame is made only
 // once what has arrived is done and the frame before it is written, so a slow
-// window gets fewer frames and not old ones.
-func (s *Session) loop(in io.Reader, out io.Writer) error {
+// window gets fewer frames and not old ones. writer writes them, and may still be
+// writing the last one when loop returns.
+func (s *Session) loop(in io.Reader, out io.Writer, writer *sync.WaitGroup) error {
 	defer close(s.over)
 	ended := make(chan error, 1)
 	go func() { ended <- s.read(in) }()
 	frames := make(chan []byte)
 	defer close(frames)
 	written := make(chan error, 1)
-	go func() {
+	writer.Go(func() {
 		for f := range frames {
 			_, err := out.Write(f)
 			written <- err
 		}
-	}()
+	})
 
 	writing := false
 	var stale time.Time // since when the window does not show what is so; zero = it does
