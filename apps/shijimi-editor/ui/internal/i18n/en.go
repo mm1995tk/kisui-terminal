@@ -295,6 +295,7 @@ var en = map[string]string{
 	"gd.nopr":                   "No pull request is selected",
 	"gd.prbase":                 " (PR base) ← ",
 	"gd.prs":                    "Pull requests",
+	"gd.pulled":                 "git pull has finished",
 	"gd.pulling":                "Running git pull…",
 	"gd.saveswitch":             "There are %d unsaved files. Save them, then switch to PR #%d",
 	"gd.untrustedswitch":        "The folder is not trusted, so the editor does not switch to the branch of PR #%d. Trust it with Space o f, then open the PR again",

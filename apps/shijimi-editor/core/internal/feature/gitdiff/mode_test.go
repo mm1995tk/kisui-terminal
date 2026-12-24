@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
 )
 
@@ -267,9 +268,6 @@ func TestCheckoutAndPull(t *testing.T) {
 	if n, ok := last(t, outs, 4).(Notice); !ok || n.Msg.Key != "gd.switched" || g.Pr != pr {
 		t.Errorf("checked out: %#v", outs)
 	}
-	if outs := g.TakeCheckout(done, "b"); outs != nil {
-		t.Errorf("taken twice: %#v", outs)
-	}
 	outs = g.RefreshPR(true)
 	if last(t, outs, 2) != (Pull{Seq: g.PrSeq}) {
 		t.Fatalf("pull: %#v", outs)
@@ -278,6 +276,60 @@ func TestCheckoutAndPull(t *testing.T) {
 	outs = g.TakePull(Pulled{Seq: g.PrSeq, Err: nil})
 	if last(t, outs, 2) != (FindPR{Seq: g.PrSeq, Num: 7, Refresh: true, Right: RightWork}) {
 		t.Errorf("pulled: %#v", outs)
+	}
+}
+
+// The end of a checkout or a pull that diff mode did not wait for (it went to
+// HEAD, or closed) opens nothing, but is told, and the list is read again.
+func TestLateCheckoutAndPull(t *testing.T) {
+	no := msg.Err("no")
+	for what, c := range map[string]struct {
+		took func(g *State) []Outcome
+		says string
+		bad  bool
+	}{
+		"checkout": {
+			took: func(g *State) []Outcome {
+				return g.TakeCheckout(CheckedOut{Seq: g.PrSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: nil}, "b")
+			},
+			says: "gd.switched",
+			bad:  false,
+		},
+		"checkout failed": {
+			took: func(g *State) []Outcome {
+				return g.TakeCheckout(CheckedOut{Seq: g.PrSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: no}, "main")
+			},
+			says: "no",
+			bad:  true,
+		},
+		"pull": {
+			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.PrSeq - 1, Err: nil}) },
+			says: "gd.pulled",
+			bad:  false,
+		},
+		"pull failed": {
+			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.PrSeq - 1, Err: no}) },
+			says: "no",
+			bad:  true,
+		},
+	} {
+		g := showing()
+		outs := c.took(g)
+		if last(t, outs, 2) != (Read{Gen: g.Gen, Base: BaseHead, Right: RightWork, PR: nil}) || g.Pr != nil {
+			t.Errorf("%s, against HEAD: %#v", what, outs)
+		}
+		if n, ok := outs[0].(Notice); !ok || n.Msg.Key != c.says || n.Bad != c.bad {
+			t.Errorf("%s says %#v", what, outs[0])
+		}
+		shown := pull(9, "c")
+		g.Show(BasePR, RightHead, shown)
+		if outs := c.took(g); last(t, outs, 3) != (ReadReview{}) || g.Pr != shown {
+			t.Errorf("%s, with #9 shown: %#v", what, outs)
+		}
+		g.Close()
+		if outs := c.took(g); notice(t, outs) != c.says || len(outs) != 1 || g.On {
+			t.Errorf("%s, closed: %#v", what, outs)
+		}
 	}
 }
 

@@ -111,3 +111,27 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 		t.Errorf("after the pull: %+v", a.Gd)
 	}
 }
+
+// A checkout that ends after the person went to compare with HEAD opens no pull
+// request, but the editor is on the new branch and says so.
+func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
+	a, file := prApp(t)
+	pr := *a.Gd.Pr
+	pr.Number, pr.HeadRefName = 8, "other"
+	if a.CheckoutPR(&pr, false, RightWork); tt(a.Status.Msg) != "gd.checkout(8)" {
+		t.Fatalf("setup: msg = %s", tt(a.Status.Msg))
+	}
+	seq := a.Gd.PrSeq
+	settle(a, a.OpenDiff(BaseHead))
+	gitIn(t, a.Root, "checkout", "-q", "-b", "other", "main") // what the checkout does
+	settle(a, a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: seq, PR: &pr, Right: RightWork, Err: nil}))
+	if a.Branch != "other" || tt(a.Status.Msg) != "gd.switched(8, other)" {
+		t.Errorf("on branch %s, msg = %s", a.Branch, tt(a.Status.Msg))
+	}
+	if a.Gd.PrShown() || a.Gd.Loading || a.Gd.Head != gitOut(t, a.Root, "rev-parse", "HEAD") {
+		t.Errorf("the pull request is shown: %v, compared with %s", a.Gd.PrShown(), a.Gd.Head)
+	}
+	if disk, _ := os.ReadFile(file); a.CurText().Buf.Text() != string(disk) {
+		t.Error("the open file is not the one of the new branch")
+	}
+}

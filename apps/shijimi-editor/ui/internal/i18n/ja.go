@@ -295,6 +295,7 @@ var ja = map[string]string{
 	"gd.nopr":                   "プルリクエストが選ばれていません",
 	"gd.prbase":                 "（PR の base）← ",
 	"gd.prs":                    "Pull requests",
+	"gd.pulled":                 "git pull が終わりました",
 	"gd.pulling":                "git pull しています…",
 	"gd.saveswitch":             "未保存のファイルが %d 個あります。保存してから PR #%d に切り替えてください",
 	"gd.untrustedswitch":        "このフォルダは信頼していないので、PR #%d のブランチに切り替えません。Space o f で信頼してから PR を開き直してください",

@@ -645,6 +645,9 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if a.Confirm.no(); a.Gd.Pr.Number != 7 || len(a.Review.Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.Gd.Pr.Number, len(a.Review.Pending))
 			}
+			if want := fmt.Sprintf("gd.switched(8, %s)", a.Branch); tt(a.Status.Msg) != want {
+				t.Errorf("after n: msg = %s, want %s", tt(a.Status.Msg), want)
+			}
 		})
 	}
 }

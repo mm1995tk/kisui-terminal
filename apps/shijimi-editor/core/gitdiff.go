@@ -212,13 +212,15 @@ func (a *Core) openFoundPR(o gitdiff.Found) []Effect {
 		a.askTrustForPR(open)
 		return nil
 	}
-	return a.unlessUnsent(o.PR.Number, proceed)
+	num := o.PR.Number
+	return a.unlessUnsent(num, proceed, func() []Effect { a.Status.Info("gd.cancelopen", num); return nil })
 }
 
 // unlessUnsent goes on to open pull request num, once the person agrees to lose
-// what they wrote for another one and did not send. While something is being
-// written the question waits: the comment editor has the keys until it closes.
-func (a *Core) unlessUnsent(num int, open func() []Effect) []Effect {
+// what they wrote for another one and did not send; stay follows when they do
+// not. While something is being written the question waits: the comment editor
+// has the keys until it closes.
+func (a *Core) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	n, writing := a.Review.Discards(num)
 	prompt := msg.T("gd.discardcomments", a.Review.Num, n, num)
 	switch {
@@ -230,7 +232,7 @@ func (a *Core) unlessUnsent(num int, open func() []Effect) []Effect {
 	yesNo := YesNo{
 		Prompt: prompt,
 		yes:    open,
-		no:     func() []Effect { a.Status.Info("gd.cancelopen", num); return nil },
+		no:     stay,
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -315,15 +317,17 @@ func (a *Core) checkOut(o gitdiff.Checkout) []Effect {
 	})
 }
 
-// HandlePRCheckedOut takes the result of CheckoutPR.
+// HandlePRCheckedOut takes the result of CheckoutPR. The folder is what the
+// checkout has made of it, also when diff mode did not wait for it.
 func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
-	if m.Seq == a.Gd.PrSeq {
-		a.refreshBranch()
-	}
-	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(gitdiff.CheckedOut(m), a.Branch)) }
+	a.refreshBranch()
+	end := gitdiff.CheckedOut(m)
+	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(end, a.Branch)) }
 	if m.Seq == a.Gd.PrSeq && m.Err == nil && a.Review.WroteSinceLeaving() {
 		// what was not sent by then was asked about before the switch
-		return a.unlessUnsent(m.PR.Number, open)
+		return a.unlessUnsent(m.PR.Number, open, func() []Effect {
+			return a.diffDid(a.Gd.StayAfterCheckout(end, a.Branch))
+		})
 	}
 	return open()
 }
@@ -358,7 +362,7 @@ func (a *Core) ReloadPR() []Effect {
 }
 
 func (a *Core) handlePRPulled(m prPulledMsg) []Effect {
-	if m.Err == nil && m.Seq == a.Gd.PrSeq {
+	if m.Err == nil {
 		a.refreshBranch()
 	}
 	return a.diffDid(a.Gd.TakePull(gitdiff.Pulled(m)))

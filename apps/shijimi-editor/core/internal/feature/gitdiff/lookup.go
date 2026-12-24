@@ -9,7 +9,8 @@ import (
 
 // Finding the pull request to compare with, and bringing the folder to it.
 // Every step counts State.PrSeq up, and its answer is dropped when another step
-// was taken, or the mode closed or went elsewhere, meanwhile.
+// was taken, or the mode closed or went elsewhere, meanwhile. A checkout and a
+// pull have changed the folder by then, so their end is still told (late).
 
 // findBranchPR opens the current branch's pull request with right as the right
 // side: the only one at once, a list of them when there are several, or, when
@@ -176,11 +177,34 @@ type CheckedOut struct {
 func (g *State) TakeCheckout(m CheckedOut, branch string) []Outcome {
 	switch {
 	case m.Seq != g.PrSeq:
-		return nil
+		return g.StayAfterCheckout(m, branch)
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
 	}
 	return append(g.openPR(m.PR, m.Right), said(msg.T("gd.switched", m.PR.Number, branch))...)
+}
+
+// StayAfterCheckout keeps what diff mode shows after the branch, branch, of
+// another pull request was checked out.
+func (g *State) StayAfterCheckout(m CheckedOut, branch string) []Outcome {
+	return g.late(msg.T("gd.switched", m.PR.Number, branch), m.Err)
+}
+
+// late takes the end of a checkout or a pull that diff mode did not wait for:
+// what it was going to show is not opened, but the person is told how it went
+// (done, or err), and the list of changes is read again, as HEAD has moved.
+func (g *State) late(done msg.Msg, err error) []Outcome {
+	outs := said(done)
+	if err != nil {
+		outs = refused(msg.Of(err))
+	}
+	if g.On {
+		outs = append(outs, g.Reload()...)
+	}
+	if g.PrShown() {
+		outs = append(outs, ReadReview{}) // it compares HEAD with the pull request's
+	}
+	return outs
 }
 
 // RefreshPR looks up the pull request shown again, with its title, state and
@@ -206,7 +230,7 @@ type Pulled struct {
 func (g *State) TakePull(m Pulled) []Outcome {
 	switch {
 	case m.Seq != g.PrSeq:
-		return nil
+		return g.late(msg.T("gd.pulled"), m.Err)
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
 	case !g.PrShown():
