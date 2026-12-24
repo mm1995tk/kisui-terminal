@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 4 && os.Args[1] == "app" && os.Args[2] == fakeAppName { // serve が始めた App（apps_test.go）
 		os.Exit(fakeApp(os.Args[3]))
 	}
+	if len(os.Args) == 4 && (os.Args[1] == askInTerm || os.Args[1] == askInNestedPTY) { // ターミナルの中のプログラム（apprun_test.go）
+		os.Exit(askFromTerm(os.Args[1], os.Args[2], os.Args[3]))
+	}
 	// 欄のシェルを始めると、起動ファイルの包みと pbcopy・pbpaste をキャッシュに書き出す（writeShellInit）。
 	// ユーザーのキャッシュに書かないよう、テストの間だけのフォルダに向ける（Linux。macOS は ~/Library/Caches のまま）。
 	cache, err := os.MkdirTemp("", "kisui-server-test-cache-*")

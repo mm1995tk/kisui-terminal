@@ -42,7 +42,7 @@ func OpenApp(suffix, app string, args []string) (p *AppPane, ok bool) {
 		}
 	}
 	return openApp(path, core.AppRequest{
-		Op: core.OpApp, TermID: termID, PID: os.Getpid(), App: app, Args: args, Cwd: cwd, Env: env,
+		Op: core.OpApp, TermID: termID, App: app, Args: args, Cwd: cwd, Env: env,
 	})
 }
 

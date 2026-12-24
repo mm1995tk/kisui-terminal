@@ -29,6 +29,10 @@ const CapAppOver = "app.over"
 // acceptsAppRuns は、handoverMsg.Accepts に入れる、待っているプログラム（handoverState.AppRuns）を受け取れる印。
 const acceptsAppRuns = "appRuns"
 
+// errOtherSession は、頼んだプログラムの端末が、覆うターミナルではないとき。そのターミナルの中で別の端末（PTY）を開いた
+// プログラム（script・Neovim の中のターミナル・コーディングエージェント）の中か、ほかのペインで動いている。
+var errOtherSession = errors.New("the program runs in another terminal than the one of the pane")
+
 // appLaunch は、App の始め方。ターミナルの場所に出す App では、頼んだプログラムのもの。
 type appLaunch struct {
 	Args []string `json:"args,omitempty"`
@@ -125,6 +129,7 @@ func launchEnv(env []string) []string {
 }
 
 // runOver は、ターミナル e.Over の場所に出す App のペイン e を足して、App を始める。始められなければ、ペインを外す。
+// c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
 func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
 	t, err := w.srv.terms.get(e.Over)
@@ -132,10 +137,15 @@ func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
 		return nil, err
 	}
 	t.mu.Lock()
-	wsID, alive := t.wsID, t.alive
+	wsID, alive, shell := t.wsID, t.alive, t.pid
 	t.mu.Unlock()
 	if !alive {
 		return nil, errNotAPane
+	}
+	if sid, err := peerSession(c); err != nil {
+		return nil, fmt.Errorf("the session of the asking program: %w", err)
+	} else if sid != shell {
+		return nil, errOtherSession
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()

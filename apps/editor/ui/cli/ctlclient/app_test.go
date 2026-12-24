@@ -41,7 +41,7 @@ func serveApps(t *testing.T, lines ...string) (path string, got <-chan core.AppR
 }
 
 func request(args ...string) core.AppRequest {
-	return core.AppRequest{Op: core.OpApp, TermID: "t1", PID: 7, App: "editor", Args: args, Cwd: "/x", Env: []string{"A=b"}}
+	return core.AppRequest{Op: core.OpApp, TermID: "t1", App: "editor", Args: args, Cwd: "/x", Env: []string{"A=b"}}
 }
 
 func TestOpenApp(t *testing.T) {
