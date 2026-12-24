@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/jumplist"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/panes"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/review"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
@@ -49,10 +50,9 @@ type Core struct {
 	shared   *Shared        // what the process has one of (open files, the build)
 	Pal      *Palette
 	Search   *search.Panel
-	Tabs     []*Tab
-	jumps    jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
-	Active   int
-	Repo     worktree.Repo // the git repository Root is in
+	Tabs     panes.State[*Tab] // the open files, and what the one or two panes show (tabs.go, window.go)
+	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
+	Repo     worktree.Repo     // the git repository Root is in
 	Gd       gitdiff.State
 	onLeft   bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
 	Confirm  *YesNo      // a y/n question on the status line
@@ -78,9 +78,7 @@ type Core struct {
 	Follow   bool      // scroll to the cursor on next render
 	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
-	single   bool      // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	Panes    PaneSplit // the editor panes side by side (window.go)
-	seenTab  *Tab      // the file shown when the last event was handled
+	single   bool // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	Commands []Command
 	Previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
@@ -180,9 +178,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		},
 		keyHelp:  0,
 		releases: false,
-		Tabs:     nil,
+		Tabs:     panes.State[*Tab]{},
 		jumps:    jumplist.List{},
-		Active:   0,
 		Repo:     worktree.Repo{Top: "", Branch: ""},
 		onLeft:   false,
 		Confirm:  nil,
@@ -210,14 +207,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		closing:   closeAsk{quit: false, tab: false, asked: false},
 		Follow:    false,
 		LineFlip:  false,
-		Panes: PaneSplit{
-			Split:     false,
-			Pane:      0,
-			Other:     nil,
-			Prev:      nil,
-			otherPrev: nil,
-		},
-		seenTab: nil,
 		Previews: markdown.State{
 			Mermaid: nil,
 			Images:  nil,
@@ -246,7 +235,7 @@ func (a *Core) finishStart() {
 
 // Close stops language servers; call after the program exits.
 func (a *Core) Close() {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText {
 			t.Buf.Release()
 		}

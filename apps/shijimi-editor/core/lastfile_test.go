@@ -11,20 +11,20 @@ import (
 func TestSwitchLastFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
-	a.TrackLast()
+	a.Tabs.Settle()
 	for _, p := range ps {
 		a.OpenFile(p)
-		a.TrackLast()
+		a.Tabs.Settle()
 	}
 	a.SwitchLast()
-	a.TrackLast()
-	if a.Tabs[a.Active].Path() != ps[0] {
-		t.Fatalf("active = %q", a.Tabs[a.Active].Path())
+	a.Tabs.Settle()
+	if a.Tabs.Cur().Path() != ps[0] {
+		t.Fatalf("active = %q", a.Tabs.Cur().Path())
 	}
 	pressKeys(a, "g", "a")
-	a.TrackLast()
-	if a.Tabs[a.Active].Path() != ps[1] {
-		t.Fatalf("active = %q", a.Tabs[a.Active].Path())
+	a.Tabs.Settle()
+	if a.Tabs.Cur().Path() != ps[1] {
+		t.Fatalf("active = %q", a.Tabs.Cur().Path())
 	}
 }
 
@@ -59,8 +59,8 @@ func TestOldTabKeysGone(t *testing.T) {
 		},
 	} {
 		a.HandleKey(k)
-		if a.Active != 1 {
-			t.Fatalf("%v switched to %d", k, a.Active)
+		if a.Tabs.Cur() != a.Tabs.All()[1] {
+			t.Fatalf("%v switched to %s", k, a.Cur().Path())
 		}
 	}
 }
@@ -71,21 +71,21 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
-	n := len(a.Tabs)
+	n := len(a.Tabs.All())
 	pressKeys(a, "space", "b", "d")
-	if len(a.Tabs) != n || !a.closing.tab {
-		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
+	if len(a.Tabs.All()) != n || !a.closing.tab {
+		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs.All()), a.closing.tab)
 	}
 	pressKeys(a, "space", "b", "d")
-	if len(a.Tabs) != n-1 {
-		t.Fatalf("second Space b d did not close: tabs=%d", len(a.Tabs))
+	if len(a.Tabs.All()) != n-1 {
+		t.Fatalf("second Space b d did not close: tabs=%d", len(a.Tabs.All()))
 	}
 
 	a.CurText().Buf.Dirty = true
-	n = len(a.Tabs)
+	n = len(a.Tabs.All())
 	pressKeys(a, "space", "b", "d", "space", "e", "space", "b", "d")
-	if len(a.Tabs) != n {
-		t.Fatalf("an operation in between did not end the question: tabs=%d", len(a.Tabs))
+	if len(a.Tabs.All()) != n {
+		t.Fatalf("an operation in between did not end the question: tabs=%d", len(a.Tabs.All()))
 	}
 }
 
@@ -97,7 +97,7 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a.loadKeymap()
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
-	n := len(a.Tabs)
+	n := len(a.Tabs.All())
 	ctrlW := keys.Key{
 		Code:        'w',
 		Mod:         keys.ModCtrl,
@@ -107,20 +107,20 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 		Repeat:      false,
 	}
 	a.HandleKey(ctrlW)
-	if len(a.Tabs) != n || !a.closing.tab {
-		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
+	if len(a.Tabs.All()) != n || !a.closing.tab {
+		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs.All()), a.closing.tab)
 	}
 	a.HandleKey(ctrlW)
-	if len(a.Tabs) != n-1 {
-		t.Fatalf("second C-w did not close: tabs=%d", len(a.Tabs))
+	if len(a.Tabs.All()) != n-1 {
+		t.Fatalf("second C-w did not close: tabs=%d", len(a.Tabs.All()))
 	}
 
 	a.CurText().Buf.Dirty = true
-	n = len(a.Tabs)
+	n = len(a.Tabs.All())
 	a.HandleKey(ctrlW)
 	pressKeys(a, "j")
 	a.HandleKey(ctrlW)
-	if len(a.Tabs) != n {
-		t.Fatalf("another key did not end the question: tabs=%d", len(a.Tabs))
+	if len(a.Tabs.All()) != n {
+		t.Fatalf("another key did not end the question: tabs=%d", len(a.Tabs.All()))
 	}
 }

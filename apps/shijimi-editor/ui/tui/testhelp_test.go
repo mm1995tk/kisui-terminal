@@ -375,9 +375,9 @@ func splitApp(t *testing.T) (*App, []string) {
 		Repeat:      false,
 	})
 	a.core.OpenFile(ps[0])
-	a.core.TrackLast()
-	a.core.OpenFile(a.core.Tabs[0].Path())
-	a.core.TrackLast()
+	a.core.Tabs.Settle()
+	a.core.OpenFile(a.core.Tabs.All()[0].Path())
+	a.core.Tabs.Settle()
 	keys(a, "space", "w", "v")
 	return a, ps
 }
@@ -391,8 +391,10 @@ func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 	if cfg != nil {
 		a.core.Cfg = cfg
 	}
-	a.core.Tabs = tabs
-	a.core.Active = 0
+	for _, t := range tabs {
+		a.core.Tabs.Add(t)
+	}
+	a.core.Tabs.Show(tabs[0])
 	a.core.SetFocus(core.FocusEditor)
 	return a
 }

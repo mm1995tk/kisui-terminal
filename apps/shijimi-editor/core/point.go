@@ -173,7 +173,7 @@ func (a *Core) shownLines(path string) ([][]rune, error) {
 
 // openTab is the text tab of the file at path, or nil when it is not open.
 func (a *Core) openTab(path string) *Tab {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && sameFile(t.Path(), path) {
 			return t
 		}

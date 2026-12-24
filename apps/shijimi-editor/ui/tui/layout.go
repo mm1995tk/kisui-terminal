@@ -41,7 +41,7 @@ func (a *App) layout() layout {
 	if split {
 		first := (fullW - 1) / 2
 		second := fullW - 1 - first
-		if a.core.Panes.FocusedFirst() {
+		if a.core.Tabs.Side() == 0 {
 			rightW, otherX, otherW = first, fullX+first+1, second
 		} else {
 			rightX, rightW, otherX, otherW = fullX+first+1, second, fullX, first

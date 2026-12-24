@@ -69,7 +69,7 @@ func (a *Core) BlobImage(blob string) *picture.View {
 		return iv
 	}
 	if path, ok := strings.CutPrefix(blob, picture.BlobFile); ok {
-		for _, t := range a.Tabs {
+		for _, t := range a.Tabs.All() {
 			if t.Kind() == TabImage && t.Image().Path == path {
 				return t.Image()
 			}

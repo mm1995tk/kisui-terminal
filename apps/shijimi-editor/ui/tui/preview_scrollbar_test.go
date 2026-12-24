@@ -167,7 +167,7 @@ func TestPreviewScrollBarSmallArea(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# text\n\n> quoted\n")
 	for _, w := range []int{0, 1, 2, 20} {
 		for _, h := range []int{0, 1, 2, 3, 4, 20} {
-			rows := a.previewLines(a.core.Tabs[0], w, h)
+			rows := a.previewLines(a.core.Tabs.All()[0], w, h)
 			if len(rows) != h {
 				t.Fatalf("area %dx%d: %d rows", w, h, len(rows))
 			}
@@ -261,7 +261,7 @@ func TestPreviewScrollBarWrapsTabAtRightEdge(t *testing.T) {
 	const width = 60
 	prefix := strings.Repeat("x", width-3)
 	a := previewApp(t, t.TempDir(), prefix+"\tZ")
-	rows := a.previewLines(a.core.Tabs[0], width+1, 4)
+	rows := a.previewLines(a.core.Tabs.All()[0], width+1, 4)
 	bar := draw.ScrollBar(2, 0, 2, nil)
 	for i, want := range []string{prefix, "Z"} {
 		row := ansi.Strip(strings.TrimSuffix(rows[i], bar[i]))

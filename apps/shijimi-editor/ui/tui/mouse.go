@@ -62,7 +62,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	l := a.layout()
 	// A press or the wheel over the other pane first moves the focus there.
 	if msg.Region == mouse.RegionOther && msg.Action == mouse.Press && (msg.Button == mouse.Left || msg.Button == mouse.WheelUp || msg.Button == mouse.WheelDown) {
-		a.core.FocusPane(a.core.Panes.OtherPane())
+		a.core.FocusPane(a.core.Tabs.OtherSide())
 		l = a.layout()
 		// The pane under the pointer is the focused one now. Its corner has not
 		// moved, so Row and Col stay; only the name of the region changes.

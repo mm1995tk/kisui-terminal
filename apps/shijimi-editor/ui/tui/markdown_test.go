@@ -64,7 +64,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	}
 	cfg := &config2
 	a := appWithTabs(t, cfg, core.NewTab(b))
-	a.core.Tabs[0].Md.Mode = core.PreviewSplit
+	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
 
 	start := diagramOf(t, a.core.SyncPreview())
 	code := start.Code
@@ -117,17 +117,17 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(a1), core.NewTab(b1))
-	a.core.Tabs[0].Md.Mode = core.PreviewSplit
+	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
 
 	start := diagramOf(t, a.core.SyncPreview())
-	a.core.Active = 1 // switch away before the timer fires
+	a.core.Tabs.Show(a.core.Tabs.All()[1]) // switch away before the timer fires
 	if cmd := a.core.HandleMermaidStart(start); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
 	}
 	if _, ok := a.core.Previews.Mermaid[start.Key]; ok {
 		t.Fatal("job should have been dropped")
 	}
-	a.core.Active = 0 // back, without editing
+	a.core.Tabs.Show(a.core.Tabs.All()[0]) // back, without editing
 	if a.core.SyncPreview() == nil {
 		t.Fatal("job must be re-registered after returning to the tab")
 	}
@@ -178,7 +178,7 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 		panelH:  0,
 		statusY: 0,
 	}
-	tb := a.core.Tabs[0]
+	tb := a.core.Tabs.All()[0]
 
 	want := []struct {
 		mode  core.PreviewMode
@@ -229,7 +229,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
 	a.core.Helix.Mode = core.ModeInsert
-	tb := a.core.Tabs[0]
+	tb := a.core.Tabs.All()[0]
 	tb.Md.Mode = core.PreviewFull
 	ver := b.Version
 
@@ -279,7 +279,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	a.core.Tabs[0].Md.Mode = core.PreviewFull
+	a.core.Tabs.All()[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
 	a.core.HandleHelixKey(textKey(" "))
@@ -348,10 +348,10 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	a.core.Tabs[0].Md.Mode = core.PreviewSplit
+	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
 	const w = 30
 
-	plain := func() string { return ansi.Strip(strings.Join(a.previewLines(a.core.Tabs[0], w, 40), "\n")) }
+	plain := func() string { return ansi.Strip(strings.Join(a.previewLines(a.core.Tabs.All()[0], w, 40), "\n")) }
 	if got := plain(); !strings.Contains(got, "読み込み中") || !strings.Contains(got, "🖼 図") {
 		t.Fatalf("pending placeholder expected:\n%s", got)
 	}
@@ -363,7 +363,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		t.Fatalf("only local images should load: %v", a.core.Previews.Images)
 	}
 	loadImages(a, cmd)
-	lines := a.previewLines(a.core.Tabs[0], w, 40)
+	lines := a.previewLines(a.core.Tabs.All()[0], w, 40)
 	for _, l := range lines {
 		if ansi.StringWidth(l) != w {
 			t.Fatalf("width %d: %q", ansi.StringWidth(l), ansi.Strip(l))
@@ -411,7 +411,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	a.core.Tabs[0].Md.Mode = core.PreviewSplit
+	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
 	// read reads the image, for the preview to take
 	read := func() core.MdImageDoneMsg {
 		t.Helper()

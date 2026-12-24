@@ -301,7 +301,7 @@ func treeTable() areaTable {
 			title: "",
 		},
 		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *Core) []Effect {
-			if len(a.Tabs) > 0 {
+			if len(a.Tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
 			return nil
@@ -454,7 +454,7 @@ func changesTable() areaTable {
 			title: "",
 		},
 		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *Core) []Effect {
-			if len(a.Tabs) > 0 {
+			if len(a.Tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
 			return a.SetFocus(FocusExplorer)
@@ -1048,7 +1048,7 @@ func (a *Core) treeNext() []Effect {
 	if a.ChangesListShown() {
 		return a.SetFocus(FocusChanges)
 	}
-	if len(a.Tabs) > 0 {
+	if len(a.Tabs.All()) > 0 {
 		return a.SetFocus(FocusEditor)
 	}
 	return nil

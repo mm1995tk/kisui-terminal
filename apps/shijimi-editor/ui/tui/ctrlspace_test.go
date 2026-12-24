@@ -39,7 +39,7 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 
 func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello")
-	a.core.Tabs = nil
+	a.core.Tabs.CloseAllBut(nil)
 	a.core.Focus = core.FocusEditor
 	a.Update(core.Key{
 		Code:        KeySpace,

@@ -32,11 +32,11 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	lines := a.imageLines(a.core.Tabs[0], 30, 12)
+	lines := a.imageLines(a.core.Tabs.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("drawing sent the image")
 	}
-	a.sendImagePane(a.core.Tabs[0], 30, 12)
+	a.sendImagePane(a.core.Tabs.All()[0], 30, 12)
 	if len(lines) != 12 {
 		t.Fatalf("got %d lines", len(lines))
 	}
@@ -50,8 +50,8 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 		t.Errorf("transmit not queued: %q", g[:min(len(g), 60)])
 	}
 	core.ActivateTheme(core.CurTheme()) // rebuild the lines without changing the size
-	a.sendImagePane(a.core.Tabs[0], 30, 12)
-	a.imageLines(a.core.Tabs[0], 30, 12)
+	a.sendImagePane(a.core.Tabs.All()[0], 30, 12)
+	a.imageLines(a.core.Tabs.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("same size sent again")
 	}
@@ -122,7 +122,7 @@ func TestBuildImagePane(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	p := a.core.BuildImagePane(a.core.Tabs[0], 30, 12)
+	p := a.core.BuildImagePane(a.core.Tabs.All()[0], 30, 12)
 	if p.Image == nil || a.core.BlobImage(p.Image.Blob) != v {
 		t.Fatalf("the Blob does not name the image: %+v", p.Image)
 	}
@@ -152,8 +152,8 @@ func TestBuildImagePane(t *testing.T) {
 		Cache:     nil,
 	}
 	bad := &imageView2
-	a.core.Tabs = append(a.core.Tabs, core.NewImageTab(bad))
-	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
+	a.core.Tabs.Add(core.NewImageTab(bad))
+	p = a.core.BuildImagePane(a.core.Tabs.All()[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}

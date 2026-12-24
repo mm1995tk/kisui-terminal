@@ -22,10 +22,7 @@ import (
 // curTab is the tab of the focused pane, or nil when there is none: Cur
 // without the HEAD view that diff mode may show in its place.
 func (a *Core) curTab() *Tab {
-	if a.Active < 0 || a.Active >= len(a.Tabs) {
-		return nil
-	}
-	return a.Tabs[a.Active]
+	return a.Tabs.Cur()
 }
 
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
@@ -45,7 +42,7 @@ func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind() == TabText && t
 // otherwise. A new view starts where the tab is.
 func (a *Core) syncHeads() {
 	on := a.Gd.HeadShown()
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() != TabText {
 			continue
 		}
@@ -83,7 +80,7 @@ func (a *Core) headText(f *diff.File) string {
 // heads is the HEAD views of the open tabs.
 func (a *Core) heads() []*Tab {
 	var out []*Tab
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.IsText() && t.head.tab != nil {
 			out = append(out, t.head.tab)
 		}

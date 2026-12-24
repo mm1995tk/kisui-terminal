@@ -45,7 +45,7 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 // lexed runs the lexings a's tabs are behind with, as the UI does. One that a
 // test dropped with the Effects of an event is started again.
 func lexed(a *Core) {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		t.Hl.Running = false
 	}
 	for _, e := range a.LexTabs() {
@@ -61,7 +61,7 @@ func TestLexTabs(t *testing.T) {
 	tb := paneTab("package a")
 	tb.Hl = syntax.NewHighlighter("a.go")
 	a := newCoreWithText(t, "no lexer\n")
-	a.Tabs = append(a.Tabs, tb)
+	a.Tabs.Add(tb)
 
 	effs := a.LexTabs()
 	if len(effs) != 1 || tb.Hl.Colors(tb.Buf) != nil {

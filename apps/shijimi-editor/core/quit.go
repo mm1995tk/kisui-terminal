@@ -31,7 +31,7 @@ func (a *Core) exit() []Effect {
 // dirtyCount is how many tabs have unsaved changes.
 func (a *Core) dirtyCount() int {
 	n := 0
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.dirty() {
 			n++
 		}

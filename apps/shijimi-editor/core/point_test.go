@@ -190,8 +190,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.Agent.Point.Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Agent.Point.Cur())
+	if len(a.Tabs.All()) != 0 || a.Agent.Point.Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs.All()), a.Agent.Point.Cur())
 	}
 }
 
@@ -390,8 +390,8 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 		t.Fatalf("point at the real path of a file open through a link: %+v", r)
 	}
 	tb := a.CurText()
-	if len(a.Tabs) != 1 || tb.Buf.Cur.Row != 4 {
-		t.Errorf("tabs=%d row=%d", len(a.Tabs), tb.Buf.Cur.Row)
+	if len(a.Tabs.All()) != 1 || tb.Buf.Cur.Row != 4 {
+		t.Errorf("tabs=%d row=%d", len(a.Tabs.All()), tb.Buf.Cur.Row)
 	}
 	if _, _, ok := a.PointBubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")

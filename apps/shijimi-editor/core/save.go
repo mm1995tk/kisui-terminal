@@ -50,7 +50,7 @@ func (a *Core) writeTab(t *Tab) bool {
 func (a *Core) saveAll() []Effect {
 	n := 0
 	var marks []Effect
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.dirty() && t.Buf.Path != "" {
 			if !a.writeTab(t) {
 				return marks
@@ -113,7 +113,7 @@ func (a *Core) ScheduleAutoSave() []Effect {
 		return nil
 	}
 	var effs []Effect
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if !t.dirty() || t.Buf.Path == "" || t.AutoVer == t.Buf.Version {
 			continue
 		}
@@ -125,7 +125,7 @@ func (a *Core) ScheduleAutoSave() []Effect {
 
 func (a *Core) handleAutoSave(m AutoSaveDue) []Effect {
 	t := m.tab
-	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.Tabs, t) {
+	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.Tabs.All(), t) {
 		return nil
 	}
 	if t.Buf.DiskChanged() {

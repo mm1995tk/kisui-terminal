@@ -169,8 +169,8 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 		t.Error("Space w b did not toggle the file tree")
 	}
 	a.SpaceMode("b", "d")
-	if len(a.Tabs) != 0 {
-		t.Errorf("Space b d did not close the tab: %d tabs", len(a.Tabs))
+	if len(a.Tabs.All()) != 0 {
+		t.Errorf("Space b d did not close the tab: %d tabs", len(a.Tabs.All()))
 	}
 	a.SpaceMode("q", "q")
 	if !front.exited {

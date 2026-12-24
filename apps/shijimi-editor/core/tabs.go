@@ -32,8 +32,7 @@ func (a *Core) CurText() *Tab {
 
 // addTab opens t as the last tab and shows it.
 func (a *Core) addTab(t *Tab) {
-	a.Tabs = append(a.Tabs, t)
-	a.Active = len(a.Tabs) - 1
+	a.Tabs.Add(t)
 	a.Follow = true
 	a.Helix.Mode = ModeNormal
 }
@@ -52,9 +51,9 @@ const maxOpenSize = 10 << 20
 // reports whether the file is shown.
 func (a *Core) OpenFile(path string) bool {
 	abs, _ := filepath.Abs(path)
-	for i, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Path() == abs {
-			a.Active = i
+			a.Tabs.Show(t)
 			t.Transient = false
 			a.reveal(abs)
 			return true
@@ -106,34 +105,34 @@ func (a *Core) OpenFile(path string) bool {
 // previous transient tab. A file already open is just shown as it is.
 func (a *Core) openTransient(path string) bool {
 	abs, _ := filepath.Abs(path)
-	for i, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Path() == abs {
-			a.Active = i
+			a.Tabs.Show(t)
 			a.reveal(abs)
 			return true
 		}
 	}
-	old := slices.IndexFunc(a.Tabs, func(t *Tab) bool { return t.Transient })
-	n := len(a.Tabs)
-	if !a.OpenFile(abs) || len(a.Tabs) == n {
+	old := slices.IndexFunc(a.Tabs.All(), func(t *Tab) bool { return t.Transient })
+	n := len(a.Tabs.All())
+	if !a.OpenFile(abs) || len(a.Tabs.All()) == n {
 		return false
 	}
-	t := a.Tabs[a.Active]
+	t := a.curTab()
 	t.Transient = true
 	if t.Kind() == TabText {
 		t.transientVer = t.Buf.Version
 	}
 	if old >= 0 {
-		a.dropTab(old)
-		a.Tabs = slices.Insert(a.Tabs[:len(a.Tabs)-1], old, t)
-		a.Active = old
+		was := a.Tabs.All()[old]
+		a.release(was)
+		a.Tabs.Replace(was, t)
 	}
 	return true
 }
 
 // KeepTransients turns transient tabs that have been edited into normal tabs.
 func (a *Core) KeepTransients() {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Transient && t.Buf.Version != t.transientVer {
 			t.Transient = false
 		}
@@ -154,22 +153,14 @@ func (a *Core) CloseTab(force bool) []Effect {
 		return nil
 	}
 	a.closing.tab = false
-	keep := a.Panes.Other
-	a.dropTab(a.Active)
-	switch {
-	case a.Panes.Split && keep != nil:
-		// the pane of the closed file goes, and the other file fills the area
-		a.Panes.Split, a.Panes.Pane, a.Panes.Other, a.Panes.otherPrev = false, 0, nil, nil
-		a.Active = a.tabIndex(keep)
-	case a.Active >= len(a.Tabs):
-		a.Active = len(a.Tabs) - 1
-	}
+	a.release(t)
+	a.Tabs.Close()
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if a.single {
 		return a.Quit()
 	}
-	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
+	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
 		a.Focus = a.explorerFocus()
 	}
 	return nil
@@ -182,7 +173,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		return nil
 	}
 	n := 0
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t != keep && t.dirty() {
 			n++
 		}
@@ -191,26 +182,20 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		a.Status.Fail(msg.Err("app.closeunsavedn", n))
 		return nil
 	}
-	for i, v := range slices.Backward(a.Tabs) {
-		if v != keep {
-			a.dropTab(i)
-		}
+	for _, t := range a.Tabs.CloseAllBut(keep) {
+		a.release(t)
 	}
-	a.Panes.Split, a.Panes.Pane, a.Panes.Other, a.Panes.otherPrev, a.Panes.Prev = false, 0, nil, nil, nil
-	a.Active = max(a.tabIndex(keep), 0)
-	a.seenTab = a.curTab()
 	a.closing.tab = false
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
-	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
+	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
 		a.Focus = FocusExplorer
 	}
 	return nil
 }
 
-// dropTab removes tab i and releases what it holds; the caller fixes active.
-func (a *Core) dropTab(i int) {
-	t := a.Tabs[i]
+// release lets go of what t, which is being closed, holds.
+func (a *Core) release(t *Tab) {
 	if t.Kind() == TabText && t.Lang != nil {
 		a.detachLSP(t)
 	}
@@ -220,36 +205,23 @@ func (a *Core) dropTab(i int) {
 	if t.Kind() == TabText {
 		t.Buf.Release()
 	}
-	a.Tabs = append(a.Tabs[:i], a.Tabs[i+1:]...)
 }
 
 // SwitchLast shows the file shown before the current one (ga).
 func (a *Core) SwitchLast() {
-	i := slices.Index(a.Tabs, a.Panes.Prev)
-	if a.Panes.Prev == nil || i < 0 || i == a.Active {
+	last := a.Tabs.Last()
+	if last == nil {
 		a.Status.InfoText(msg.T("app.nolast"))
 		return
 	}
 	a.pushJump()
-	a.showInPane(i)
-}
-
-// TrackLast remembers the file that was current before the active one changed.
-// A file that was closed in the meantime is not remembered.
-func (a *Core) TrackLast() {
-	cur := a.curTab()
-	if cur != a.seenTab {
-		if a.seenTab != nil && slices.Contains(a.Tabs, a.seenTab) {
-			a.Panes.Prev = a.seenTab
-		}
-		a.seenTab = cur
-	}
+	a.showInPane(last)
 }
 
 // MovePaths follows a rename of old to v on disk: the open text and image
 // tabs on old, or on a file under old, move to the new path.
 func (a *Core) MovePaths(old, v string) {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		switch {
 		case t.Kind() == TabText && t.Buf.Path == old:
 			t.Buf.SetPath(v)

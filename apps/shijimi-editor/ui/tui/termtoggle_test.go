@@ -108,7 +108,7 @@ func TestRemovedShortcutsDoNothing(t *testing.T) {
 		a.core.Focus = core.FocusEditor
 		a.core.Helix.Mode = core.ModeNormal
 		a.Update(k)
-		if a.core.Pal.Open || a.areas.showTerm || a.core.Gd.On || a.core.Panes.Split || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor || a.areas.resizeMode {
+		if a.core.Pal.Open || a.areas.showTerm || a.core.Gd.On || a.core.Tabs.IsSplit() || len(a.core.Tabs.All()) != 1 || a.core.Focus != core.FocusEditor || a.areas.resizeMode {
 			t.Fatalf("%s did something", k)
 		}
 	}

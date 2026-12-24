@@ -40,11 +40,11 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 		}))
 	}
 	click()
-	if len(a.core.Tabs) != 2 || !a.core.Tabs[1].Transient || a.core.Focus != core.FocusExplorer {
-		t.Fatalf("click: tabs = %d focus = %v", len(a.core.Tabs), a.core.Focus)
+	if len(a.core.Tabs.All()) != 2 || !a.core.Tabs.All()[1].Transient || a.core.Focus != core.FocusExplorer {
+		t.Fatalf("click: tabs = %d focus = %v", len(a.core.Tabs.All()), a.core.Focus)
 	}
 	click()
-	if len(a.core.Tabs) != 2 || a.core.Tabs[1].Transient || a.core.Focus != core.FocusEditor {
-		t.Fatalf("double click: tabs = %d focus = %v", len(a.core.Tabs), a.core.Focus)
+	if len(a.core.Tabs.All()) != 2 || a.core.Tabs.All()[1].Transient || a.core.Focus != core.FocusEditor {
+		t.Fatalf("double click: tabs = %d focus = %v", len(a.core.Tabs.All()), a.core.Focus)
 	}
 }

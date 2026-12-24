@@ -242,9 +242,9 @@ func TestGUIOpenMedia(t *testing.T) {
 			Lines: nil,
 		}, fail
 	})
-	n := len(a.core.Tabs)
-	if !a.core.OpenFile(mp4) || len(a.core.Tabs) != n {
-		t.Fatalf("a video opens in the mux.GUI, not as a tab: %d tabs", len(a.core.Tabs))
+	n := len(a.core.Tabs.All())
+	if !a.core.OpenFile(mp4) || len(a.core.Tabs.All()) != n {
+		t.Fatalf("a video opens in the mux.GUI, not as a tab: %d tabs", len(a.core.Tabs.All()))
 	}
 	if len(got) != 1 || got[0].Op != "open" || got[0].Kind != "video" || got[0].Path != mp4 {
 		t.Fatalf("request: %+v", got)
@@ -260,8 +260,8 @@ func TestGUIOpenMedia(t *testing.T) {
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if !a.core.OpenFile(p) || len(a.core.Tabs) != n {
-			t.Fatalf("a %s opens in the mux.GUI, not as a tab: %d tabs", kind, len(a.core.Tabs))
+		if !a.core.OpenFile(p) || len(a.core.Tabs.All()) != n {
+			t.Fatalf("a %s opens in the mux.GUI, not as a tab: %d tabs", kind, len(a.core.Tabs.All()))
 		}
 		if last := got[len(got)-1]; last.Op != "open" || last.Kind != kind || last.Path != p {
 			t.Fatalf("request: %+v", got)

@@ -29,13 +29,13 @@ func newSingleApp(t *testing.T, name, content string) (*App, string) {
 
 func TestSingleOpensOnlyThatFile(t *testing.T) {
 	a, p := newSingleApp(t, "a.txt", "hello\n")
-	if len(a.core.Tabs) != 1 || a.core.Tabs[0].Path() != p {
-		t.Fatalf("tabs = %d", len(a.core.Tabs))
+	if len(a.core.Tabs.All()) != 1 || a.core.Tabs.All()[0].Path() != p {
+		t.Fatalf("tabs = %d", len(a.core.Tabs.All()))
 	}
 	if a.areas.showSide || a.core.Focus != core.FocusEditor || a.core.Repo.Top != "" {
 		t.Fatalf("side=%v focus=%v", a.areas.showSide, a.core.Focus)
 	}
-	if a.core.Tabs[0].Lang != nil {
+	if a.core.Tabs.All()[0].Lang != nil {
 		t.Fatal("language server attached")
 	}
 	if l := a.layout(); l.sideW != 0 {
@@ -76,7 +76,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		a.core.Helix.Mode = mode
 		for _, k := range keys {
 			a.core.HandleKey(k)
-			if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor {
+			if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || len(a.core.Tabs.All()) != 1 || a.core.Focus != core.FocusEditor {
 				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}
@@ -87,7 +87,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 	a, _ := newSingleApp(t, "a.txt", "hello\n")
 	for _, c := range []string{"tree", "sh", "gd", "grep x", "e other.txt", "new"} {
 		a.core.ExecCommand(c)
-		if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || a.core.Search.Open || len(a.core.Tabs) != 1 {
+		if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || a.core.Search.Open || len(a.core.Tabs.All()) != 1 {
 			t.Fatalf(":%s opened something", c)
 		}
 	}
@@ -103,7 +103,7 @@ func TestSingleQuitAndClose(t *testing.T) {
 		t.Fatal("closing the file did not quit")
 	}
 	a, _ = newSingleApp(t, "a.txt", "hello\n")
-	a.core.Tabs[0].Buf.Insert("x")
+	a.core.Tabs.All()[0].Buf.Insert("x")
 	if isQuit(a.effectCmd(a.core.CloseTab(false)...)) {
 		t.Fatal("closing a modified file quit without asking")
 	}
@@ -114,13 +114,13 @@ func TestSingleQuitAndClose(t *testing.T) {
 
 func TestSingleNewFileCreatedOnSave(t *testing.T) {
 	a, p := newSingleApp(t, "new.txt", "")
-	if len(a.core.Tabs) != 1 || a.core.Tabs[0].Buf.Text() != "" {
+	if len(a.core.Tabs.All()) != 1 || a.core.Tabs.All()[0].Buf.Text() != "" {
 		t.Fatal("not an empty buffer")
 	}
 	if _, err := os.Stat(p); err == nil {
 		t.Fatal("file created before saving")
 	}
-	a.core.Tabs[0].Buf.Insert("hi")
+	a.core.Tabs.All()[0].Buf.Insert("hi")
 	if !isQuit(a.effectCmd(a.core.ExecCommand("wq")...)) {
 		t.Fatal(":wq did not quit")
 	}

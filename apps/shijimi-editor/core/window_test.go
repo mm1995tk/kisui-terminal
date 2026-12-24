@@ -20,9 +20,9 @@ func splitApp(t *testing.T) (*Core, []string) {
 		Repeat:      false,
 	})
 	a.OpenFile(ps[0])
-	a.TrackLast()
-	a.OpenFile(a.Tabs[0].Path())
-	a.TrackLast()
+	a.Tabs.Settle()
+	a.OpenFile(a.Tabs.All()[0].Path())
+	a.Tabs.Settle()
 	pressKeys(a, "space", "w", "v")
 	return a, ps
 }
@@ -38,7 +38,7 @@ func TestSplitCloseFileCollapses(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Panes.Split || a.Cur() == nil || a.Cur().Path() != a.Tabs[0].Path() || ps == nil {
-		t.Fatalf("split=%v cur=%v", a.Panes.Split, a.Cur())
+	if a.Tabs.IsSplit() || a.Cur() == nil || a.Cur().Path() != a.Tabs.All()[0].Path() || ps == nil {
+		t.Fatalf("split=%v cur=%v", a.Tabs.IsSplit(), a.Cur())
 	}
 }

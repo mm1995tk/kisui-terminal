@@ -145,7 +145,7 @@ func (a *Core) reviewTarget() (string, *Tab) {
 	if a.Focus == FocusChanges {
 		if f := a.Gd.File(); f != nil {
 			abs := filepath.Join(a.GitTopDir(), f.Path())
-			for _, t := range a.Tabs {
+			for _, t := range a.Tabs.All() {
 				if t.Path() == abs {
 					return f.Path(), t
 				}
@@ -398,7 +398,7 @@ func (a *Core) suggestFrom(p string, at prline.Range) []string {
 		return nil
 	}
 	abs := filepath.Join(a.GitTopDir(), p)
-	for _, tb := range a.Tabs {
+	for _, tb := range a.Tabs.All() {
 		if tb.Path() == abs && tb.Kind() == TabText && tb.leftOf == nil {
 			lines := a.shownTab(tb).Buf.Lines
 			var out []string

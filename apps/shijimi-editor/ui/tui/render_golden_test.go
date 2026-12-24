@@ -88,7 +88,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !a.core.Panes.Split {
+		if !a.core.Tabs.IsSplit() {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)

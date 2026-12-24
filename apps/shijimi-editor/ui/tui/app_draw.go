@@ -117,7 +117,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	mine := a.renderPane(a.core.Cur(), l, true, editorFocused)
 	if l.split {
 		theirs := a.renderPane(a.core.OtherTab(), l.otherLayout(), false, false)
-		if a.core.Panes.FocusedFirst() {
+		if a.core.Tabs.Side() == 0 {
 			right = append(right, draw.JoinPanes(mine, theirs, l.rightW, l.otherW)...)
 		} else {
 			right = append(right, draw.JoinPanes(theirs, mine, l.otherW, l.rightW)...)

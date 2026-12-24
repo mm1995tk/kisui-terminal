@@ -1,6 +1,8 @@
 package core
 
 import (
+	"slices"
+
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/cells"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
@@ -166,8 +168,9 @@ func (a *Core) loadKeymap() {
 
 // BufferPicker lists open tabs (Helix "Space b").
 func (a *Core) BufferPicker() []Effect {
-	items := make([]PaletteItem, len(a.Tabs))
-	for i, t := range a.Tabs {
+	tabs := slices.Clone(a.Tabs.All())
+	items := make([]PaletteItem, len(tabs))
+	for i, t := range tabs {
 		label := t.Title()
 		if t.dirty() {
 			label += " ●"
@@ -179,7 +182,7 @@ func (a *Core) BufferPicker() []Effect {
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
 		a.pushJump()
-		a.showInPane(i)
+		a.showInPane(tabs[i])
 		return a.SetFocus(FocusEditor)
 	})
 }

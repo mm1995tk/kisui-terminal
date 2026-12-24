@@ -121,7 +121,7 @@ func (a *Core) mentionContext() bool {
 }
 
 func (a *Core) tabFor(path string) *Tab {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path {
 			return t
 		}
@@ -182,7 +182,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		return ok(map[string]any{"success": false, "message": "No active editor found"})
 	case "getOpenEditors":
 		tabs := []map[string]any{}
-		for i, t := range a.Tabs {
+		for _, t := range a.Tabs.All() {
 			if t.Kind() != TabText || t.Buf.Path == "" {
 				continue
 			}
@@ -191,7 +191,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 				lang = t.Lang.ID()
 			}
 			tabs = append(tabs, map[string]any{
-				"uri": ide.FileURL(t.Buf.Path), "isActive": i == a.Active, "label": filepath.Base(t.Buf.Path),
+				"uri": ide.FileURL(t.Buf.Path), "isActive": t == a.curTab(), "label": filepath.Base(t.Buf.Path),
 				"languageId": lang, "isDirty": t.dirty(),
 			})
 		}

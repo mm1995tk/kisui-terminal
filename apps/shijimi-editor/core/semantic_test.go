@@ -16,7 +16,7 @@ func TestSemanticReply(t *testing.T) {
 	tb := paneTab("var x int")
 	tb.Hl = syntax.NewHighlighter("a.go")
 	a := newCoreWithText(t, "x\n")
-	a.Tabs = append(a.Tabs, tb)
+	a.Tabs.Add(tb)
 	lexed(a)
 	lines := tb.Hl.SemanticAsked(tb.Buf)
 	if tb.Hl.SemanticBehind(tb.Buf) {

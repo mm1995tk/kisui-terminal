@@ -181,8 +181,8 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	}
 	// closing closes the file's tab, not the view
 	a.CloseTab(true)
-	if len(a.Tabs) != 0 || a.Cur() != nil {
-		t.Errorf("tabs left: %d", len(a.Tabs))
+	if len(a.Tabs.All()) != 0 || a.Cur() != nil {
+		t.Errorf("tabs left: %d", len(a.Tabs.All()))
 	}
 }
 

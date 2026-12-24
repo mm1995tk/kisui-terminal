@@ -213,7 +213,7 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	os.WriteFile(other, []byte("two\n"), 0o644)
 	a.OpenFile(other)
 	a.pushJump() // of b.txt
-	a.showInPane(0)
+	a.showInPane(a.Tabs.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
 	if a.CurText().Buf.Path != other || a.Helix.Mode != ModeInsert {

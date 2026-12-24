@@ -199,8 +199,8 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		}
 	}
 	at(t, a, 1, 2, fb, 3)
-	if len(a.Tabs) != 1 {
-		t.Errorf("a refused tour opened a tab: %d", len(a.Tabs))
+	if len(a.Tabs.All()) != 1 {
+		t.Errorf("a refused tour opened a tab: %d", len(a.Tabs.All()))
 	}
 
 	// a new tour replaces the one running
@@ -250,8 +250,8 @@ func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 		}
 	}
 	at(t, a, 0, 2, fb, 1)
-	if len(a.Tabs) != 1 {
-		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs))
+	if len(a.Tabs.All()) != 1 {
+		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs.All()))
 	}
 }
 

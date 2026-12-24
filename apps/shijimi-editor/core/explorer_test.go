@@ -49,18 +49,18 @@ func TestTreeKeysOpenFiles(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.Explorer.Reveal(filepath.Join(dir, "a.txt"))
 	pressKeys(a, "l")
-	if len(a.Tabs) != 1 || !a.Tabs[0].Transient || a.Focus != FocusExplorer {
-		t.Fatalf("l: %d tabs, focus %v", len(a.Tabs), a.Focus)
+	if len(a.Tabs.All()) != 1 || !a.Tabs.All()[0].Transient || a.Focus != FocusExplorer {
+		t.Fatalf("l: %d tabs, focus %v", len(a.Tabs.All()), a.Focus)
 	}
 	pressKeys(a, "enter")
-	if len(a.Tabs) != 1 || a.Tabs[0].Transient || a.Focus != FocusEditor {
-		t.Fatalf("enter: %d tabs, focus %v", len(a.Tabs), a.Focus)
+	if len(a.Tabs.All()) != 1 || a.Tabs.All()[0].Transient || a.Focus != FocusEditor {
+		t.Fatalf("enter: %d tabs, focus %v", len(a.Tabs.All()), a.Focus)
 	}
 	a.SetFocus(FocusExplorer)
 	a.Explorer.Reveal(filepath.Join(dir, "big.txt"))
 	pressKeys(a, "enter")
-	if len(a.Tabs) != 1 || a.Focus != FocusExplorer || !a.Status.Err {
-		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.Tabs), a.Focus, a.Status)
+	if len(a.Tabs.All()) != 1 || a.Focus != FocusExplorer || !a.Status.Err {
+		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.Tabs.All()), a.Focus, a.Status)
 	}
 }
 
@@ -75,16 +75,16 @@ func TestClickSideOnTheTree(t *testing.T) {
 	y := row("a.txt")
 	a.SetFocus(FocusEditor)
 	a.ClickSide(y, false)
-	if a.Focus != FocusExplorer || len(a.Tabs) != 1 || !a.Tabs[0].Transient {
-		t.Fatalf("a press: focus %v, %d tabs", a.Focus, len(a.Tabs))
+	if a.Focus != FocusExplorer || len(a.Tabs.All()) != 1 || !a.Tabs.All()[0].Transient {
+		t.Fatalf("a press: focus %v, %d tabs", a.Focus, len(a.Tabs.All()))
 	}
 	a.ClickSide(y, true)
-	if a.Focus != FocusEditor || a.Tabs[0].Transient {
+	if a.Focus != FocusEditor || a.Tabs.All()[0].Transient {
 		t.Fatalf("a double press: focus %v", a.Focus)
 	}
 	a.ClickSide(row("big.txt"), true)
-	if a.Focus != FocusExplorer || len(a.Tabs) != 1 {
-		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.Focus, len(a.Tabs))
+	if a.Focus != FocusExplorer || len(a.Tabs.All()) != 1 {
+		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.Focus, len(a.Tabs.All()))
 	}
 	a.SetFocus(FocusEditor)
 	a.ClickSide(0, false)

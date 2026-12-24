@@ -150,7 +150,7 @@ func (a *Core) tsgoResolved(r lsp.Resolved) {
 	if !a.Lsp.Found(r) {
 		return
 	}
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
 			continue
 		}
@@ -187,7 +187,7 @@ func (a *Core) detachLSP(t *Tab) {
 
 // SyncLSP sends didChange for buffers edited since the last sync.
 func (a *Core) SyncLSP() {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		a.syncTab(t)
 	}
 }
@@ -335,7 +335,7 @@ func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 
 // lineOf returns line n of a file, from an open buffer when possible.
 func (a *Core) lineOf(path string, n int) string {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
 		}

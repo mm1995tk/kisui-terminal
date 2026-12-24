@@ -52,12 +52,12 @@ func TestOpenFileMedia(t *testing.T) {
 	}
 	mf := &mediaFront2
 	c.SetPort(mf)
-	n := len(c.Tabs)
+	n := len(c.Tabs.All())
 	for kind, name := range files {
 		p := filepath.Join(dir, name)
 		before := len(mf.got)
-		if !c.OpenFile(p) || len(c.Tabs) != n || len(mf.got) != before+1 || mf.got[before] != p || mf.kinds[before] != kind {
-			t.Fatalf("the UI takes the %s: %d tabs, %v %v", kind, len(c.Tabs), mf.kinds, mf.got)
+		if !c.OpenFile(p) || len(c.Tabs.All()) != n || len(mf.got) != before+1 || mf.got[before] != p || mf.kinds[before] != kind {
+			t.Fatalf("the UI takes the %s: %d tabs, %v %v", kind, len(c.Tabs.All()), mf.kinds, mf.got)
 		}
 	}
 	mp4 := filepath.Join(dir, "a.mp4")
@@ -66,10 +66,10 @@ func TestOpenFileMedia(t *testing.T) {
 		t.Fatal("a refusal is an error")
 	}
 	mf.ok, mf.err = false, nil
-	if !c.OpenFile(mp4) || len(c.Tabs) != n+1 {
+	if !c.OpenFile(mp4) || len(c.Tabs.All()) != n+1 {
 		t.Fatal("a UI without a video view opens the file as text")
 	}
-	if !c.OpenFile(filepath.Join(dir, "a.png")) || len(c.Tabs) != n+2 || c.Tabs[len(c.Tabs)-1].Kind() != TabImage {
+	if !c.OpenFile(filepath.Join(dir, "a.png")) || len(c.Tabs.All()) != n+2 || c.Tabs.All()[len(c.Tabs.All())-1].Kind() != TabImage {
 		t.Fatal("a UI without an image view shows the image in a tab")
 	}
 }

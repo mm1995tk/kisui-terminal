@@ -37,15 +37,15 @@ func TestAutoSaveSkipsUnnamed(t *testing.T) {
 
 func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	n := len(a.Tabs)
+	n := len(a.Tabs.All())
 	a.ExecCommand("new")
-	if len(a.Tabs) != n || !a.Status.Err {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.Tabs), a.Status.Err)
+	if len(a.Tabs.All()) != n || !a.Status.Err {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.Tabs.All()), a.Status.Err)
 	}
 	a.ExecCommand("new sub/foo.go")
 	tb := a.CurText()
 	want := filepath.Join(a.Root, "sub", "foo.go")
-	if len(a.Tabs) != n+1 || tb.Buf.Path != want {
+	if len(a.Tabs.All()) != n+1 || tb.Buf.Path != want {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
 	pressKeys(a, "i", "x")

@@ -334,7 +334,7 @@ func (a *Core) refreshBranch() {
 	a.Repo.ReadBranch(a.Root)
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
 	// when watching files is off
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && !t.dirty() && t.Buf.DiskChanged() {
 			if err := t.reload(); err != nil {
 				a.Status.Fail(err)
@@ -375,11 +375,11 @@ func (a *Core) ToggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
 func (a *Core) OpenChange(f *diff.File) []Effect { return a.diffDid(a.Gd.Choose(f)) }
 
 func (a *Core) openChosen(o gitdiff.Chosen) []Effect {
-	n := len(a.Tabs)
+	n := len(a.Tabs.All())
 	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
 		return nil
 	}
-	if len(a.Tabs) > n {
+	if len(a.Tabs.All()) > n {
 		// a file already open keeps where the cursor was
 		a.showFirstChange(a.CurText())
 	}

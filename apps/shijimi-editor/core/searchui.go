@@ -73,7 +73,7 @@ func (a *Core) replaceIn(files []search.FileHits) search.Edited {
 // from the files on disk.
 func (a *Core) openBufferLines() map[string][]string {
 	open := map[string][]string{}
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path != "" {
 			lines := make([]string, len(t.Buf.Lines))
 			for i, l := range t.Buf.Lines {
@@ -134,7 +134,7 @@ func (a *Core) FitSearch() {
 	if !ok {
 		return
 	}
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path {
 			a.Search.SetView(path, t.Buf.Lines, t.Hl.Colors(t.Buf))
 			return

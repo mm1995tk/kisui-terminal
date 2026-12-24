@@ -28,8 +28,7 @@ func (a *Core) Apply(fn func() []Effect) []Effect {
 // every round owes to effs.
 func (a *Core) round(effs []Effect) []Effect {
 	a.KeepTransients()
-	a.NormalizeSplit()
-	a.TrackLast()
+	a.settlePanes()
 	a.syncHeads()
 	a.tellRefused()
 	a.SyncLSP()

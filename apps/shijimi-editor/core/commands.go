@@ -238,7 +238,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":
 		a.Lsp.Restart()
-		for _, t := range a.Tabs {
+		for _, t := range a.Tabs.All() {
 			if t.Kind() == TabText {
 				a.attachLSP(t)
 			}

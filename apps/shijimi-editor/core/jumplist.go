@@ -70,7 +70,7 @@ func (a *Core) jumped(outcomes []jumplist.Outcome) []Effect {
 
 // jumpable reports whether the file of l can still be shown.
 func (a *Core) jumpable(l jumplist.Loc) bool {
-	for _, t := range a.Tabs {
+	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == l.Path {
 			return true
 		}
