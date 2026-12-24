@@ -5,7 +5,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 ## 言葉
 
 - **Pane**：Tab の中を分けた四角 1 つ。
-- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB。
+- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB、別のプロセスの App（下の「App を別のプロセスで動かす」）。
 - **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
 
 ## 依存の向き
@@ -64,6 +64,26 @@ const pane: PaneContent = {
 - 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
 - **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
+
+### App を別のプロセスで動かす
+
+Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイルの別のプロセスで動かす。画面を描く Window のコードとは、JSON のメッセージでやりとりする（[gui-protocol.md](gui-protocol.md) の「App のペイン」）。`apps/<名前>/` に置き、2 か所に登録する。
+
+| 登録する所                                                          | 書くこと                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------- |
+| `cmd/kisui/main.go` の `apps`                                       | 名前 → `apps/<名前>/app` の `Run`                    |
+| `ui/gui/src/ui/main-window/content/apps/registry.ts` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
+
+```text
+cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
+    │
+    ▼
+ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、メッセージの中身は読まない
+```
+
+- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/shj/deps_test.go` が見張る。
+- App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
+- 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 

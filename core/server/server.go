@@ -2,7 +2,7 @@
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
 // 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/ tree.*・git.status（tree.go、treewatch.go、gitstat.go）/
-// shj.*・pane.*（primary.go、pane.go）/ db.*（db.go）。編集は GUI のターミナルの欄の中の shj が受け持つので、画面や入力のメソッドは無い。
+// shj.*・pane.*（primary.go、pane.go）/ db.*（db.go）/ app.*（apps.go）。編集は GUI のターミナルの欄の中の shj が受け持つので、画面や入力のメソッドは無い。
 package server
 
 import (
@@ -58,6 +58,8 @@ type Options struct {
 	// serve は、このマシンの既定を使うたびに呼ぶ（shell.go の machineDefaults。設定を変えた次のターミナルから、serve を止めずに効かせる）。
 	// 読めない・間違いがある間は ok == false を返す（serve は最後に読めた値を使う）。nil なら読み直さず、StartDir・Shell のまま。
 	ReadDefaults func() (startDir, shell string, ok bool)
+	// Apps は、ペインで動かせる App の名前（apps.go）。この kisui の実行ファイルの `kisui app <名前>` が動かすもの。
+	Apps []string
 	// PaneReachAll は、設定ファイルの [server] pane_reach が "all" か（ペインの中のコマンドが、このマシンの全部のペインに届いてよいか。
 	// panereach.go）。serve は使うたびに呼ぶ（設定を変えたら、serve を止めずに効く）。読めない・間違いがある間は false を返す。
 	// nil なら、いつも false（自分が作ったペインだけ）。
@@ -112,6 +114,7 @@ type Server struct {
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
 	texts      *textManager                      // 文字のペイン（試作）の shj（textview.go）
+	apps       *appManager                       // App のペインのプロセス（apps.go）
 
 	// opMu は、状態を変える仕事（GUI の要求・shj の名乗りと欄の頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
@@ -217,6 +220,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		db:         nil,
 		proxy:      nil,
 		texts:      nil,
+		apps:       nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,
@@ -229,6 +233,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.db = newDBManager(opts)
 	srv.proxy = newProxyManager(srv)
 	srv.texts = newTextManager(srv)
+	srv.apps = newAppManager(srv)
 	return srv
 }
 
@@ -308,8 +313,10 @@ func (s *Server) shutdown() {
 	}
 	s.proxy.shutdown()
 	s.texts.closeAll()
+	s.apps.closeAll()
 	s.stopPrimary()
 	s.terms.shutdown()
+	s.apps.waitEnding()
 	s.wg.Wait()
 }
 
@@ -332,7 +339,7 @@ func (s *Server) accept(c net.Conn) {
 	}
 	// 接続はロックを持ったまま作る。作った直後に来た要求（server.info など）が、一覧に載る前の
 	// セッションを見ないように。
-	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: nil})
+	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: orderedRequest})
 	s.sessions[ss] = struct{}{}
 	// Add と Wait の順はこのロックで決まる。
 	s.wg.Go(func() {
@@ -347,6 +354,7 @@ func (s *Server) accept(c net.Conn) {
 		}
 		s.lastClient = s.now()
 		s.mu.Unlock()
+		s.apps.viewerGone(ss)
 		if ownerGone {
 			// プロキシで止めている要求（#411）を流す・捨てる相手がいなくなった
 			s.proxy.releaseHolds()
@@ -482,6 +490,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.dbProposedNotify(req.Params)
 		case "window.ran":
 			ss.windowRanNotify(req.Params)
+		case "app.ack", "app.leave":
+			ss.appNotify(req)
 		case "mic.started":
 			ss.micStartedNotify(req.Params)
 		case "mic.data":
@@ -510,6 +520,9 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		return res, err
 	}
 	if res, err, ok := ss.proxyRequest(req); ok {
+		return res, err
+	}
+	if res, err, ok := ss.appRequest(req); ok {
 		return res, err
 	}
 	switch req.Method {

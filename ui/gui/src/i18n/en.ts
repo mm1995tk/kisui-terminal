@@ -640,6 +640,7 @@ export const en = {
   "termWindow.kind.terminal": "Terminal",
   "termWindow.kind.video": "Video",
   "termWindow.kind.text": "Text",
+  "termWindow.kind.app": "App",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "Browser",
@@ -1039,6 +1040,7 @@ export const en = {
   "file.fetchFailed": "Could not fetch the {what}: {reason}",
   "file.wrongType":
     "Cannot open the {what}: the file is not of a type this pane shows ({path})",
+  "app.failed": "{app} stopped unexpectedly.",
   "text.meter":
     "{fps} updates/s, longest {worst} ms, blank {blank}, fetch {fetch} ms",
   "video.closePane": "Close the video pane",

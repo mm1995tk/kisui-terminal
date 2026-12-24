@@ -51,6 +51,7 @@ import {
 } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
+import { APP_VIEWS } from "./content/apps/registry.ts";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
 import {
@@ -459,6 +460,7 @@ function MainWindow(props: {
           terminals={terminals}
           tabPanes={tabPanes}
           detached={(r) => detach?.isDetached(r) ?? false}
+          appViews={APP_VIEWS}
           focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}

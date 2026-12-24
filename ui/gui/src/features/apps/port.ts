@@ -1,0 +1,35 @@
+// App のペイン（kisui serve が別のプロセスで動かす App。docs/design/gui-protocol.md の「App のペイン」）を描くコードが、
+// App とやりとりする口。メッセージの形は App が決め、ここは運ぶだけ。
+
+/** App が終わったこと。普通に終わったら code は 0 で、kisui serve がペインを閉じる */
+export interface AppEnd {
+  code: number;
+  /** 終わった・始められなかった理由（標準エラー出力の終わりのほう）。無ければ "" */
+  error: string;
+}
+
+export interface AppHandlers {
+  /**
+   * App とつながった（始めた・動いているものにつないだ・つなぎ直した）。つながっていない間に App が送ったものは届かないので、
+   * 呼ばれるたびに、App に全部をもらい直す
+   */
+  onUp(): void;
+  /** App が送ったメッセージ。送った順に、まとまって届く */
+  onMessages(messages: readonly unknown[]): void;
+  /** 接続が切れた。つなぎ直したら、また onUp が呼ばれる */
+  onDown(): void;
+  /** App が終わった・始められなかった。このあとは何も呼ばれない（もう一度始めるには start し直す） */
+  onExit(end: AppEnd): void;
+}
+
+/** ペイン 1 つの App とのやりとり。 */
+export interface AppPort {
+  /** App につなぐ（動いていなければ始める）。返す関数で、見るのをやめる（App は動き続ける） */
+  start(handlers: AppHandlers): () => void;
+  /**
+   * App に送る。App には、送った順に届く。つながる前・切れている間に送ったものは、つながってから届く
+   * （切れている間に App が終わっていたら捨てる）。送ってすぐ見るのをやめても届く。ただし、つながって
+   * いない間と、つなぎ直している間（次の onUp まで）にやめたら、どこまで届いたかが分からないので、まだのものは捨てる
+   */
+  send(messages: readonly unknown[]): void;
+}

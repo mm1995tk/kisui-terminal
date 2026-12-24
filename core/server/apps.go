@@ -1,0 +1,317 @@
+package server
+
+// App（ターミナルのほかに、ペインの中で動くプログラム。種類は "app"）。設計は docs/design/gui-protocol.md の「App のペイン」。
+//
+// App は、この serve と同じ kisui の実行ファイルの別のプロセス（`kisui app <名前> <パス>`）で動かす。App が落ちてもターミナルは
+// 残り、serve を新しい版に替えても（handover.go）App は動き続ける。serve が知るのは App の名前だけで、App と Window の間を流れる
+// JSON（1 行 1 件）の中身は読まない。
+//
+// App 1 つにつき、標準入力と標準出力を兼ねる socketpair を 1 組使い（appproc.go の app が、こちらの端の読み書きを持つ）、
+// 引き継ぎではその fd を渡す（apphandover.go）。
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+
+	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+)
+
+// kindApp は App のペインの種類。どの App かは extraPane.App。
+const kindApp = "app"
+
+// appManager は、動いている App を、ペインの id で持つ。
+type appManager struct {
+	srv    *Server
+	mu     sync.Mutex
+	m      map[string]*app
+	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
+	// leaving は、自分で終わって、まだペインの後片付け（app.finish）が済んでいない App。引き継ぎは、済むまで待つ
+	leaving map[*app]struct{}
+	closed  bool // shutdown が始まった。以後は始めない
+}
+
+func newAppManager(srv *Server) *appManager {
+	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, closed: false}
+}
+
+// open は、ペイン e の App を（動いていなければ始めて）返す。
+func (m *appManager) open(wsID string, e extraPane) (*app, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil, rpc.Errorf(rpc.CodeBusy, "server is shutting down")
+	}
+	if a := m.m[e.ID]; a != nil {
+		return a, nil
+	}
+	if !slices.Contains(m.srv.opts.Apps, e.App) {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such app: %s", e.App)
+	}
+	a, err := m.start(wsID, e)
+	if err != nil {
+		return nil, rpc.Errorf(rpc.CodeInternalError, "start %s: %v", e.App, err)
+	}
+	m.m[e.ID] = a
+	a.run()
+	return a, nil
+}
+
+// get は、ペイン id の動いている App。無ければ nil。
+func (m *appManager) get(id string) *app {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.m[id]
+}
+
+// start は、ペイン e の App のプロセスを始める。まだ読み書きはしない（app.run で始める）。
+func (m *appManager) start(wsID string, e extraPane) (*app, error) {
+	exe, err := executable()
+	if err != nil {
+		return nil, err
+	}
+	mine, theirs, err := socketpair("app")
+	if err != nil {
+		return nil, err
+	}
+	defer theirs.Close()
+	stderr, err := unlinkedTemp()
+	if err != nil {
+		mine.Close()
+		return nil, err
+	}
+	cmd := exec.Command(exe, "app", e.App, e.Path)
+	cmd.Dir = appDir(e.Path)
+	cmd.Env = append(appEnv(os.Environ()), "PWD="+cmd.Dir)
+	cmd.Env = append(cmd.Env, m.srv.proxy.envFor(wsID)...)
+	if e.EnvPath != "" {
+		cmd.Env = append(cmd.Env, "PATH="+e.EnvPath)
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = theirs, theirs, stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // serve に届く合図（端末の Ctrl+C など）を受けない
+	if err := cmd.Start(); err != nil {
+		mine.Close()
+		stderr.Close()
+		return nil, err
+	}
+	m.srv.log.Info("app started", "app", e.App, "id", e.ID, "pid", cmd.Process.Pid, "workspace", wsID)
+	return newApp(m, wsID, e.ID, mine, stderr, cmd, cmd.Process), nil
+}
+
+// close は、ペイン id の App を終わらせる（待たない）。
+func (m *appManager) close(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if a := m.m[id]; a != nil {
+		m.closeLocked(a)
+	}
+}
+
+// closeLocked は m.mu を持って呼ぶ。
+func (m *appManager) closeLocked(a *app) {
+	delete(m.m, a.id)
+	m.ending[a] = struct{}{}
+	a.close()
+}
+
+// closeAll は全部の App を終わらせ、以後は始めない（待たない）。
+func (m *appManager) closeAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
+	for _, a := range m.m {
+		m.closeLocked(a)
+	}
+}
+
+// waitEnding は、終わらせた App が全部終わるのを待つ（終わらない App は appGrace で止めるので、必ず戻る）。
+func (m *appManager) waitEnding() {
+	m.mu.Lock()
+	var all []*app
+	for a := range m.ending {
+		all = append(all, a)
+	}
+	m.mu.Unlock()
+	for _, a := range all {
+		<-a.done
+	}
+}
+
+// ended は、App a が終わった。ペインを閉じて終わらせたもので（close のあとで）なければ true で、ペインの後片付けが済んだら settled を呼ぶ。
+func (m *appManager) ended(a *app) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.ending, a)
+	if m.m[a.id] != a {
+		return false
+	}
+	delete(m.m, a.id)
+	m.leaving[a] = struct{}{}
+	return true
+}
+
+// settled は、終わった App a のペインの後片付けが済んだ。
+func (m *appManager) settled(a *app) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.leaving, a)
+}
+
+// viewerGone は、接続 ss が閉じた。ss に出していた App は、次の app.open まで、出すものを捨てる。
+func (m *appManager) viewerGone(ss *session) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, a := range m.m {
+		a.unview(ss)
+	}
+}
+
+// socketpair は Unix ソケットの組。mine はこちらで使う端、theirs は子のプロセスに渡す端（渡したら閉じる）。
+func socketpair(name string) (mine *net.UnixConn, theirs *os.File, err error) {
+	syscall.ForkLock.RLock()
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(pair[0])
+		syscall.CloseOnExec(pair[1])
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		return nil, nil, err
+	}
+	f, theirs := os.NewFile(uintptr(pair[0]), name), os.NewFile(uintptr(pair[1]), name)
+	defer f.Close()
+	c, err := net.FileConn(f)
+	if err != nil {
+		theirs.Close()
+		return nil, nil, err
+	}
+	return c.(*net.UnixConn), theirs, nil
+}
+
+// unlinkedTemp は、名前を消した一時的なファイル（App の標準エラー出力。持っているプロセスがいなくなれば消える）。
+func unlinkedTemp() (*os.File, error) {
+	f, err := os.CreateTemp("", "kisui-app-*")
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Remove(f.Name())
+	return f, nil
+}
+
+// appDir は、path を開く App を始めるフォルダ：path がフォルダならそこ、そうでなければ path のあるフォルダ。
+func appDir(path string) string {
+	if fi, err := os.Stat(path); err == nil && fi.IsDir() {
+		return path
+	}
+	return filepath.Dir(path)
+}
+
+// appEnv は、App に渡す serve の環境変数。serve がどこかのペインの中で始まっていても、App とその子が、そのペインの中にいると
+// 思わないように、ペインを名乗るためのもの（panecmd・ctl）を外す。
+func appEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		switch k {
+		case panecmd.EnvSocket, panecmd.EnvPane, panecmd.EnvToken, ctl.EnvGUIPrimary, ctl.EnvGUIWorkspace:
+			return true
+		}
+		return false
+	})
+}
+
+// envPath は、env（"NAME=値"）の PATH。無ければ空。
+func envPath(env []string) string {
+	for _, kv := range env {
+		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
+			return p
+		}
+	}
+	return ""
+}
+
+// appTarget は `kisui open --app <name> <パス>` から、App のペインを作る（ID は付けない）。target は、あるファイルかフォルダか、
+// あるフォルダの中のまだ無いファイルの絶対パス。開けるかは App が決める。path は、App に渡す PATH。
+func (s *Server) appTarget(name, target, path string) (extraPane, error) {
+	if !slices.Contains(s.opts.Apps, name) {
+		return extraPane{}, fmt.Errorf("no such app: %q", name)
+	}
+	if !filepath.IsAbs(target) {
+		return extraPane{}, fmt.Errorf("not an absolute path: %s", target)
+	}
+	if _, err := os.Stat(appDir(target)); err != nil {
+		return extraPane{}, err
+	}
+	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, MIME: "", Size: 0, EnvPath: path}, nil
+}
+
+// orderedRequest は、method の要求を、届いた順に 1 件ずつ受けるか（rpc.Options.Ordered）。app.send は、打ったキーの順を守るため。
+// app.open は、返事の received に、先に届いた app.send を全部数えるため。待つ仕事をするものは入れない（ほかの App への app.send も
+// 待たせる）。
+func orderedRequest(method string) bool { return method == "app.open" || method == "app.send" }
+
+// appRequest は app.open・app.send。扱わないメソッドは handled == false。
+func (ss *session) appRequest(req *rpc.Message) (res any, err error, handled bool) {
+	switch req.Method {
+	case "app.open", "app.send":
+	default:
+		return nil, nil, false
+	}
+	if err := ss.needHello(); err != nil {
+		return nil, err, true
+	}
+	var p struct {
+		extraParams
+		Messages []json.RawMessage `json:"messages"` // app.send
+	}
+	if err := json.Unmarshal(req.Params, &p); err != nil {
+		return nil, invalidParams(err), true
+	}
+	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
+	if !ok || e.Kind != kindApp {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such app pane: %s", p.ID), true
+	}
+	if req.Method == "app.open" {
+		a, err := ss.srv.apps.open(p.WorkspaceID, e)
+		if err != nil {
+			return nil, err, true
+		}
+		return a.view(ss), nil, true
+	}
+	a := ss.srv.apps.get(p.ID)
+	if a == nil {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "the app is not running: %s", p.ID), true
+	}
+	if err := a.send(p.Messages); err != nil {
+		return nil, err, true
+	}
+	return struct{}{}, nil, true
+}
+
+// appNotify は app.ack・app.leave。
+func (ss *session) appNotify(req *rpc.Message) {
+	var p struct {
+		extraParams
+		Seq  int64 `json:"seq"`  // app.ack
+		View int64 `json:"view"` // app.leave
+	}
+	if json.Unmarshal(req.Params, &p) != nil {
+		return
+	}
+	a := ss.srv.apps.get(p.ID)
+	switch {
+	case a == nil:
+	case req.Method == "app.ack":
+		a.ack(ss, p.Seq)
+	case req.Method == "app.leave":
+		a.leave(ss, p.View)
+	}
+}

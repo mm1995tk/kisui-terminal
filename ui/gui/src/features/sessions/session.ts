@@ -144,6 +144,8 @@ export type TermMethod =
   | "pane.focus";
 /** Session.request で送れる要求（ターミナルでない欄の中身。動画など（#555）と、文字のペイン（試作））。 */
 export type BlobMethod = "media.read" | "text.open" | "text.lines";
+/** Session.request で送れる要求（App のペイン。features/apps/link.ts）。 */
+export type AppMethod = "app.open" | "app.send";
 /** Session.request で送れる要求（サイドバーが相手にする shj にファイルを開かせる）。 */
 export type ShjMethod = "shj.open" | "shj.diff" | "shj.changesKey";
 /** Session.request で送れる要求（DB。#345・#347・#349。capabilities に "db" がある kisui serve だけが受ける）。 */
@@ -200,6 +202,11 @@ export type TermEvent =
   | { method: "term.output"; params: Notifications["term.output"] }
   | { method: "term.exit"; params: Notifications["term.exit"] }
   | { method: "term.title"; params: Notifications["term.title"] };
+
+/** App のペインの通知。method で見分ける。 */
+export type AppEvent =
+  | { method: "app.message"; params: Notifications["app.message"] }
+  | { method: "app.exit"; params: Notifications["app.exit"] };
 
 /** shj が出した・隠した欄の知らせ（連携している shj の端末のコマンド。#553）。 */
 export type PaneEvent =
@@ -332,6 +339,7 @@ export class Session {
   >();
   private readonly termHandlers = new Set<(e: TermEvent) => void>();
 
+  private readonly appHandlers = new Set<(e: AppEvent) => void>();
   private readonly paneHandlers = new Set<(e: PaneEvent) => void>();
   private readonly proxyHandlers = new Set<
     (n: Notifications["proxy.flow"]) => void
@@ -581,7 +589,13 @@ export class Session {
    */
   async request<
     M extends
-      TreeMethod | TermMethod | BlobMethod | ShjMethod | DbMethod | ProxyMethod,
+      | TreeMethod
+      | TermMethod
+      | BlobMethod
+      | AppMethod
+      | ShjMethod
+      | DbMethod
+      | ProxyMethod,
   >(method: M, params: Requests[M]["params"]): Promise<Requests[M]["result"]> {
     const conn = this.conn;
     if (!conn)
@@ -739,6 +753,19 @@ export class Session {
   /** term.ack を今の接続で送る（F1）。つながっていなければ何もしない（つなぎ直したら term.attach で取り直す）。 */
   ackTerm(termId: string, seq: number): void {
     this.conn?.client.notify("term.ack", { termId, seq });
+  }
+
+  /** app.message・app.exit（App のペイン）。つなぎ直しても外れない。 */
+  onApp(h: (e: AppEvent) => void): () => void {
+    this.appHandlers.add(h);
+    return () => this.appHandlers.delete(h);
+  }
+  /** app.ack・app.leave を今の接続で送る。つながっていなければ何もしない（つなぎ直したら app.open でつなぎ直す）。 */
+  notifyApp<M extends "app.ack" | "app.leave">(
+    method: M,
+    params: GuiNotifications[M],
+  ): void {
+    this.conn?.client.notify(method, params);
   }
 
   /** つなぎ始める。最初の接続で失敗したときも、つなぎ直しと同じ回数まで試す。 */
@@ -1176,6 +1203,13 @@ export class Session {
         if (gen !== this.generation || this.conn !== conn) return;
         for (const h of [...this.textHandlers]) h(n);
       }),
+      ...(["app.message", "app.exit"] as const).map((method) =>
+        conn.client.on(method, (params) => {
+          if (gen !== this.generation || this.conn !== conn) return;
+          const e = { method, params } as AppEvent;
+          for (const h of [...this.appHandlers]) h(e);
+        }),
+      ),
       ...(["term.output", "term.exit", "term.title"] as const).map((method) =>
         conn.client.on(method, (params) => {
           if (gen !== this.generation || this.conn !== conn) return;

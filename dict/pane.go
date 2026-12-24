@@ -35,6 +35,16 @@ func (d Dict) OpenFailed(err error) string {
 	})
 }
 
+// AppUnknown is on stderr of "kisui app <name>" when this kisui has no app
+// name. "kisui serve" starts that command, not a person; the window shows the
+// sentence in the pane of the app.
+func (d Dict) AppUnknown(name string) string {
+	return d.pick({
+		ja: fmt.Sprintf("この版の kisui には %s がありません", name),
+		en: fmt.Sprintf("this version of kisui has no %s", name),
+	})
+}
+
 // HelpPaneSplit is the line of "kisui pane split" in the list of commands of
 // "kisui --help" and "kisui pane --help".
 func (d Dict) HelpPaneSplit() string {

@@ -217,7 +217,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		return r, err
 	}
 	switch rq.Cmd {
-	case "open", "open-text":
+	case "open", "open-text", "open-app":
 		if rq.Cmd == "open" && panecmd.HasScheme(rq.Target) { // URL は欄にせず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
 			id, err := s.ws.openURL(wsID, rq.Target)
 			return panecmd.Reply{
@@ -233,8 +233,11 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 			}, err
 		}
 		target := paneTarget
-		if rq.Cmd == "open-text" {
+		switch rq.Cmd {
+		case "open-text":
 			target = textTarget
+		case "open-app":
+			target = func(path string) (extraPane, error) { return s.appTarget(rq.Name, path, envPath(rq.Env)) }
 		}
 		e, err := target(rq.Target)
 		if err != nil {

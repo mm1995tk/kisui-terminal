@@ -7,7 +7,8 @@ name: 検査
 #   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/editor/）の同じもの
 #   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj も同じソースから作る）
 #   web-test       … Web 画面の npm test
-# shj（apps/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査だけを回す（kisui と殻は shj を同梱するだけで、コードは使わないので、検査の結果が変わらない）。
+# shj（apps/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
+# apps/editor/ の Go のコードを App として import する。殻と Web 画面は shj と kisui を同梱するだけなので、検査の結果が変わらない）。
 # main への push では、いつも全部を回す。
 # 自動更新（feature updater）を付けた殻は Nix の版に無いので、build.yml（Nix を使わない）が作る。
 #
@@ -78,12 +79,13 @@ jobs:
       - name: nix flake check
         if: needs.changes.outputs.only-shj != 'true'
         run: nix flake check --print-build-logs
-      - name: 整形と shj の検査だけを回す
+      - name: 整形と shj の検査、kisui の go-test だけを回す
         if: needs.changes.outputs.only-shj == 'true'
         run: |
           system=$(nix eval --raw --impure --expr builtins.currentSystem)
           nix build --no-link --print-build-logs \
             ".#checks.$system.formatting" \
+            ".#checks.$system.go-test" \
             ".#checks.$system.shijimi-editor-lint" \
             ".#checks.$system.shijimi-editor-go-test"
       # core/internal/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
