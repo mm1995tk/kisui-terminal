@@ -61,8 +61,8 @@ function autoTarget(n: PaneLayout): { target: string; dir: TreeDir } {
   return { target: n.pane, dir: depth % 2 === 0 ? "right" : "down" };
 }
 
-/** 葉 n を、n と id の 2 つの節に替える。右・下なら id が b（右・下）、左・上なら id が a（左・上）。 */
-function splitLeaf(n: PaneLayout, id: string, dir: SplitDir): PaneLayout {
+/** 木 n を、n と id の 2 つの節に替える。右・下なら id が b（右・下）、左・上なら id が a（左・上）。 */
+function splitWhole(n: PaneLayout, id: string, dir: SplitDir): PaneLayout {
   switch (dir) {
     case "right":
     case "down":
@@ -92,7 +92,23 @@ export function splitPane(
   id: string,
   dir: SplitDir,
 ): PaneLayout {
-  return mapPanes(n, (x) => (x.pane === target ? splitLeaf(x, id, dir) : x));
+  return splitPanes(n, [target], id, dir);
+}
+
+/** 欄 panes の全部が占める場所（ほかの欄を含まない）を dir に分けて、欄 id を足した木。そのような場所が無ければ同じ木。 */
+export function splitPanes(
+  n: PaneLayout,
+  panes: readonly string[],
+  id: string,
+  dir: SplitDir,
+): PaneLayout {
+  const here = layoutPanes(n);
+  if (here.length === panes.length && here.every((x) => panes.includes(x)))
+    return splitWhole(n, id, dir);
+  if ("pane" in n) return n;
+  const a = splitPanes(n.a, panes, id, dir);
+  const b = splitPanes(n.b, panes, id, dir);
+  return a === n.a && b === n.b ? n : { ...n, a, b };
 }
 
 /** 欄 old を、同じ場所で欄 id に替えた木。 */
@@ -120,20 +136,18 @@ export function swapPanes(
   );
 }
 
-/** 欄 id のきょうだいが欄 1 つなら、その欄と、id がその欄のどちら側にあるか。きょうだいが欄 1 つでない・id が無ければ undefined。 */
-export function besidePane(
+/** 欄 id のきょうだいの場所にある欄と、id がその場所のどちら側にあるか。id が無い・きょうだいが無ければ undefined。 */
+export function besidePanes(
   n: PaneLayout | undefined,
   id: string,
-): { target: string; dir: SplitDir } | undefined {
+): { panes: string[]; dir: SplitDir } | undefined {
   if (!n || "pane" in n) return undefined;
   const { a, b } = n;
   if ("pane" in b && b.pane === id)
-    return "pane" in a ? { target: a.pane, dir: n.dir } : undefined;
+    return { panes: layoutPanes(a), dir: n.dir };
   if ("pane" in a && a.pane === id)
-    return "pane" in b
-      ? { target: b.pane, dir: n.dir === "right" ? "left" : "up" }
-      : undefined;
-  return besidePane(a, id) ?? besidePane(b, id);
+    return { panes: layoutPanes(b), dir: n.dir === "right" ? "left" : "up" };
+  return besidePanes(a, id) ?? besidePanes(b, id);
 }
 
 /** 外から来た値（記録・kisui serve）が正しい木なら、その木。形が違えば undefined。 */
@@ -356,7 +370,7 @@ function minExtent(n: PaneLayout, horiz: boolean): number {
 
 /**
  * key の Pane border の割合の下限と上限。両側が最小の大きさ（MIN_COLS 列・MIN_ROWS 行）以上に残る範囲。
- *大きさが分からなければ固定の範囲、すでに両側を満たせないほど小さければ undefined。
+ * 大きさが分からなければ固定の範囲、すでに両側を満たせないほど小さければ undefined。
  */
 export function ratioLimits(
   tree: PaneLayout | undefined,

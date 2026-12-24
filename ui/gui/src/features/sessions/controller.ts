@@ -281,6 +281,7 @@ export function createSessions(deps: {
     offStates.get(target)?.(); // close() の closed を一覧に書き戻させない
     offStates.delete(target);
     trees.delete(target);
+    layouts.get(target)?.dispose();
     layouts.delete(target);
     termGroups.delete(target); // シェルは止めない（ワークスペースは shj に残る）
     started.delete(target);

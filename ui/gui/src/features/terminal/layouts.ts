@@ -21,14 +21,14 @@ import type {
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { TermMethod } from "../sessions/session.ts";
 import {
-  besidePane,
+  besidePanes,
   layoutBars,
   layoutPanes,
   limitedRatio,
   readLayout,
   reconcileLayout,
   replacePane,
-  splitPane,
+  splitPanes,
   swapPanes,
   withRatio,
 } from "./grid.ts";
@@ -71,6 +71,7 @@ export class LayoutRecords {
     this.trees = readRecord(store);
   }
 
+  /** マシン target のタブ id の木。記録が無ければ undefined */
   get(target: string, id: WorkspaceId): PaneLayout | undefined {
     return this.trees.get(target)?.get(id);
   }
@@ -131,6 +132,7 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   private readonly sizes = new Map<TermId, { cols: number; rows: number }>();
   /** Pane border の割合の反映を待っている（下の resize） */
   private settling?: Promise<void>;
+  private disposed = false;
 
   constructor(deps: {
     target: string;
@@ -147,6 +149,11 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
 
   get state(): State {
     return this.port.state;
+  }
+
+  /** 接続を外した。待っている反映があっても、もう画面に知らせない。 */
+  dispose(): void {
+    this.disposed = true;
   }
 
   ackTerm(termId: TermId, seq: number): void {
@@ -218,16 +225,28 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
           JSON.stringify(replacePane(before, x, id)) === JSON.stringify(now),
       );
     if (gone !== undefined) return replacePane(tree, gone, id);
-    // 分けて足した：kisui serve の木でのきょうだいが、分けた相手
-    const at = besidePane(now, id);
-    return at ? splitPane(tree, at.target, id, at.dir) : tree;
+    // 分けて足した：kisui serve の木でのきょうだいが、分けた相手。一度に 2 つ以上増えていることがあるので、
+    // まだ手元の木に無いほかのペインは、無いものとして見る
+    const known = layoutPanes(tree);
+    const at = besidePanes(
+      reconcileLayout(
+        now,
+        layoutPanes(now).filter((x) => x === id || known.includes(x)),
+      ),
+      id,
+    );
+    return at ? splitPanes(tree, at.panes, id, at.dir) : tree;
   }
 
   /** 木を手元で変えたあと、記録と画面に反映する。 */
   private publish(): void {
-    if (this.served) this.changed(this.list(this.served));
+    if (this.served && !this.disposed) this.changed(this.list(this.served));
   }
 
+  /**
+   * 接続への頼み。並びへの頼み（layout.resize・layout.swap）は手元で済ませ、ほかは kisui serve に送る。
+   * term.resize は、Pane border を動かせる範囲を決めるのに使うので、大きさを覚えてから送る。
+   */
   async request<M extends TermMethod | "media.read">(
     method: M,
     params: Requests[M]["params"],

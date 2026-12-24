@@ -253,6 +253,23 @@ describe("MachineLayouts：ペインを足す", () => {
     );
   });
 
+  it("2 つ以上まとめて増えていても、それぞれ分けた相手の隣に入る", () => {
+    const [t1, t2, t3, t4, x1] = ["t1", "t2", "t3", "t4", "x1"].map(leaf);
+    for (const served of [
+      right(down(t1!, right(t3!, t4!)), t2!, 0.3), // t1 を分けて t3、t3 を分けて t4
+      right(down(right(t1!, t4!), t3!), t2!, 0.3), // t1 を分けて t3、もう一度 t1 を分けて t4
+      right(right(down(t1!, t3!), x1!), down(t4!, t2!), 0.3), // x1 が先で、t3・t4 があと
+    ]) {
+      const { m } = setup();
+      m.list([ws("w1", ["t1", "t2"], before)]);
+      const extras = JSON.stringify(served).includes("x1") ? ["x1"] : [];
+      assert.deepEqual(
+        layoutOf(m.list([ws("w1", ["t1", "t2", "t3", "t4"], served, extras)])),
+        served,
+      );
+    }
+  });
+
   it("動画などのペインを同じ場所で開き直したら（id が替わる）、手元でも同じ場所で入れ替える", () => {
     const { m } = setup();
     const at = (x: string) => right(leaf(x), leaf("t1"), 0.3);
