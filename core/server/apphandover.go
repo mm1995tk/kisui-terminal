@@ -33,12 +33,16 @@ type handoverApp struct {
 	Received int64  `json:"received"` // app.received
 	// ExitCode は、App がもう知らせた終了コード（app.exitCode。終わりかけの App を渡すとき）。まだなら -1。送らない serve からは nil
 	ExitCode *int `json:"exitCode,omitempty"`
+	// Gone は、プロセスがもう終わっている（残りを読んでいる途中）。新しい serve は、使い回されうる PID のプロセスに触らない
+	Gone bool `json:"gone,omitempty"`
 }
 
 // freeze は読み書きを止める。止まらなければ error（読んだものを、遅い Window に送っている間など）。
 func (a *app) freeze() error {
-	a.change(func() { a.frozen = true })
-	_ = a.conn.SetDeadline(pastDeadline)
+	a.change(func() {
+		a.frozen = true
+		a.setDeadlines()
+	})
 	late := false
 	t := time.AfterFunc(handoverPauseTimeout, func() { a.change(func() { late = true }) })
 	defer t.Stop()
@@ -55,8 +59,10 @@ func (a *app) freeze() error {
 
 // unfreeze は止めた読み書きを続ける。
 func (a *app) unfreeze() {
-	_ = a.conn.SetDeadline(time.Time{})
-	a.change(func() { a.frozen = false })
+	a.change(func() {
+		a.frozen = false
+		a.setDeadlines()
+	})
 }
 
 // all は動いている App。
@@ -93,7 +99,7 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 		a.mu.Lock()
 		h := handoverApp{
 			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
-			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode),
+			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode), Gone: isClosed(a.gone),
 		}
 		a.mu.Unlock()
 		var err error
@@ -134,18 +140,12 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 		if h.ExitCode != nil {
 			a.exitCode = *h.ExitCode
 		}
+		if h.Gone {
+			close(a.gone)
+		}
 		s.apps.m[a.id] = a
 	}
 	return nil
-}
-
-// reapApps は、渡した自分の子の App が終わったら刈り取る（reapShells と同じ）。
-func (s *Server) reapApps() {
-	for _, a := range s.apps.all() {
-		if a.cmd != nil {
-			go func() { _ = a.cmd.Wait() }()
-		}
-	}
 }
 
 // dropApps は、次の serve に渡した（または、受け取ったが動かさない）App の、こちらの fd を閉じる。App は動き続ける。

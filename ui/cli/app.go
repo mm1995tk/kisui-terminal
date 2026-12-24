@@ -35,9 +35,17 @@ func runApp(name string, args []string) int {
 	// Without this, writing after "kisui serve" has crashed would kill the
 	// process before the app can save anything.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
-	out := os.Stdout
-	os.Stdout = os.Stderr // only the messages of the app may go to "kisui serve"
-	code := app(args, os.Stdin, out)
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer null.Close()
+	// Only the app itself talks to "kisui serve": what else prints goes to
+	// stderr, and a child process given os.Stdin does not hold the connection.
+	in, out := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = null, os.Stderr
+	code := app(args, in, out)
 	_, _ = io.WriteString(out, server.AppExitLine(code))
 	return code
 }
