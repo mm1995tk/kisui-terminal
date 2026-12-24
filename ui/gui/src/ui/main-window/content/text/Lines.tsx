@@ -1,6 +1,6 @@
 import { onCleanup, onMount, type JSX } from "solid-js";
 
-import { planDraw } from "../../../../features/text-view/drawPlan.ts";
+import { planDraw } from "../../../../features/editor/drawPlan.ts";
 import { LineStore } from "../../../../features/text-view/lineStore.ts";
 import type {
   TextOpened,

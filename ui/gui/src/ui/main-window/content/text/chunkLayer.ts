@@ -1,7 +1,7 @@
 // 文字のペイン（試作）の本文に、行のかたまりの DOM を置き、入れ替え、外す。どのかたまりを置くかは
-// features/text-view/drawPlan.ts が決め、中身は chunk.ts が作る。
+// features/editor/drawPlan.ts が決め、中身は chunk.ts が作る。
 
-import type { DrawPlan } from "../../../../features/text-view/drawPlan.ts";
+import type { DrawPlan } from "../../../../features/editor/drawPlan.ts";
 import { CHUNK } from "../../../../features/text-view/lineStore.ts";
 import type { TextLine } from "../../../../features/text-view/port.ts";
 import { buildChunk, SpanMaker } from "./chunk.ts";

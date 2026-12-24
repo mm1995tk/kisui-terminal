@@ -4,10 +4,10 @@
 // 続きが届くまでの間、手元の行でスクロールできる。
 // DOM を使わないので node --test で確かめられる。
 
+import { CHUNK } from "../editor/drawPlan.ts";
 import type { TextLine, TextPort } from "./port.ts";
 
-/** かたまりの行の数。画面も、このかたまりごとに DOM を作る。 */
-export const CHUNK = 50;
+export { CHUNK };
 /** 進む向きに先に持っておく行の数。1 秒に 640 行（14px の行で 9000px）進んでも、2 秒分ある。 */
 export const AHEAD = 1500;
 /** 戻る向きに持っておく行の数。 */
