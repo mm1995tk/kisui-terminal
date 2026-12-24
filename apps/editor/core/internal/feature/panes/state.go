@@ -62,21 +62,24 @@ func (s *State[T]) Replace(old, t T) {
 	s.open = slices.Insert(s.open, i, t)
 }
 
-// Close closes the file of the focused pane. When split, that pane goes and the
-// other file fills the area; the next file is shown otherwise.
-func (s *State[T]) Close() {
-	i := slices.Index(s.open, s.cur)
+// Close closes t. When split, the pane that shows it goes and the other file
+// fills the area; without a split, the next file is shown when t was.
+func (s *State[T]) Close(t T) {
+	i := slices.Index(s.open, t)
 	if i < 0 {
 		return
 	}
-	s.drop(s.cur)
+	focused, beside := t == s.cur, t == s.other
+	s.drop(t)
 	var none T
 	switch {
-	case s.other != none: // not the file closed, which drop took out of there too
+	case focused && s.other != none: // not the file closed, which drop took out of there too
 		s.cur = s.other
 		s.onePane()
-	case len(s.open) > 0:
+	case focused && len(s.open) > 0:
 		s.cur = s.open[min(i, len(s.open)-1)]
+	case !focused && beside:
+		s.onePane()
 	}
 }
 

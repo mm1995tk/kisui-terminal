@@ -198,9 +198,8 @@ func (a *Core) statusCursor() statusCursorPart {
 
 // statusMsg is the message of the status line and whether it is an error.
 func (a *Core) statusMsg() (msg.Msg, bool) {
-	_, _, ask := a.asked()
 	switch {
-	case ask:
+	case a.yesNo() != nil:
 		// the question takes the place of the message (statusBar)
 	case !a.Status.Msg.IsZero():
 		return a.Status.Msg, a.Status.Err

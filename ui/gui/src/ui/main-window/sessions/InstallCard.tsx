@@ -1,24 +1,16 @@
 // kisui が無いマシンに入れてよいかを聞く Dialog（C6）。何を・どこから・どこへ入れるかを見せ、
-// 「入れる」と押されるまで何もしない。Esc は「入れない」。
+// 入れると決められるまで何もしない（キーは ConfirmCard.tsx）。
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
 import type { SessionState } from "../../../features/sessions/session.ts";
-import { Button } from "../../components/Button.tsx";
-import {
-  ModalCard,
-  CardBody,
-  CardTitle,
-  CardText,
-  CardError,
-  CardActions,
-} from "../../components/Card.tsx";
+import { CardError, CardText } from "../../components/Card.tsx";
+import { ConfirmCard } from "../../components/ConfirmCard.tsx";
 
 /**
  * kisui が無いマシン（target）に、GUI と同じ版の kisui を入れてよいかを聞く Dialog。
  * 入れる版・取ってくる所・入れる先（state.plan）と、前に失敗した理由（state.error）を見せる。
- * 「入れる」で onYes、「入れない」と Esc で onNo を呼ぶ。起動時の自動接続でも開くので、
- * フォーカスはボタンではなく Dialog そのものに置く（打っていた Enter で入れ始めないように）。
+ * 入れるなら onYes、入れないなら onNo を呼ぶ。起動時の自動接続でも開くので、打つ手が止まるまで y を受けない（asked）。
  */
 export function InstallCard(props: {
   /** マシンの表示名 */
@@ -28,40 +20,29 @@ export function InstallCard(props: {
   onNo: () => void;
 }): JSX.Element {
   return (
-    <ModalCard
+    <ConfirmCard
       label={T("installCard.label")}
-      onCancel={props.onNo}
-      focusSelf
-      header={
-        <CardTitle>
-          {T("installCard.title", { target: props.target })}
-        </CardTitle>
-      }
+      title={T("installCard.title", { target: props.target })}
+      yes={T("installCard.yes")}
+      no={T("installCard.no")}
+      asked
       status={
         <Show when={props.state.error}>
           <CardError role="alert">{props.state.error}</CardError>
         </Show>
       }
-      footer={
-        <CardActions>
-          <Button onClick={props.onNo}>{T("installCard.no")}</Button>
-          <Button variant="primary" onClick={props.onYes}>
-            {T("installCard.yes")}
-          </Button>
-        </CardActions>
-      }
+      onYes={props.onYes}
+      onNo={props.onNo}
     >
-      <CardBody>
-        <CardText>
-          {T("installCard.text", {
-            target: props.target,
-            version: props.state.plan.version,
-            url: props.state.plan.release_url,
-            path: props.state.plan.path,
-          })}
-        </CardText>
-        <CardText>{T("installCard.verify")}</CardText>
-      </CardBody>
-    </ModalCard>
+      <CardText>
+        {T("installCard.text", {
+          target: props.target,
+          version: props.state.plan.version,
+          url: props.state.plan.release_url,
+          path: props.state.plan.path,
+        })}
+      </CardText>
+      <CardText>{T("installCard.verify")}</CardText>
+    </ConfirmCard>
   );
 }

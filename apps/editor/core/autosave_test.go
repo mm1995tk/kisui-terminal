@@ -77,10 +77,10 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 	}
 	for name, q := range map[string]question{
 		"closing the pane":           {ask: func(a *Core) { a.Apply(a.AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
-		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"ctrl+q"}, keep: []string{"esc"}},
-		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"space", "b", "d"}, keep: []string{"esc"}},
+		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"y"}, keep: []string{"esc"}},
+		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space q q, then Space q Q":  {ask: press("space", "q", "q"), discard: []string{"space", "q", "Q"}, keep: []string{"esc"}},
-		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "space", "b", "d"}, keep: []string{"esc"}},
+		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "y"}, keep: []string{"esc"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			edited := func() (a *Core, tb *Tab, onDisk func() string) {
@@ -134,11 +134,22 @@ func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 	}
 }
 
-// Esc ends the question of Space b d, so that the same keys ask again.
-func TestEscEndsCloseQuestion(t *testing.T) {
+// Another question does not hold auto-save back: a file deleted with y must not
+// come back with what was typed before.
+func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	pressKeys(a, "i", "x", "esc", "space", "b", "d", "esc", "space", "b", "d")
-	if len(a.Tabs.All()) != 1 {
-		t.Error("closed without asking again")
+	pressKeys(a, "i", "x", "esc")
+	tb := a.CurText()
+	due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+	a.SetFocus(FocusExplorer)
+	a.Explorer.Reveal(tb.Buf.Path)
+	if pressKeys(a, "d"); a.Confirm == nil {
+		t.Fatal("deleting is not asked about")
+	}
+	a.Update(due)
+	pressKeys(a, "y")
+	a.Update(due) // when a timer was started again
+	if _, err := os.Stat(tb.Buf.Path); err == nil {
+		t.Error("the deleted file is back")
 	}
 }

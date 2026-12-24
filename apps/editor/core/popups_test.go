@@ -152,7 +152,7 @@ func openers() map[view.PopupName]func(a *Core) {
 			a.HandleKey(textKey("/"))
 		},
 		view.PopupConfirm: func(a *Core) {
-			yesNo := YesNo{Prompt: msg.S(nasty), yes: nil, no: nil}
+			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}
 			a.Confirm = &yesNo
 		},
 		view.PopupComposer: func(a *Core) {
@@ -227,15 +227,21 @@ func walkData(t *testing.T, path string, v reflect.Value) {
 }
 
 // The popups come from the bottom to the top, whatever order they were opened in.
+// A proposal waits until the y/n question is answered.
 func TestPopupsFromTheBottom(t *testing.T) {
 	a := popupCore(t)
 	open := openers()
 	for _, name := range []view.PopupName{view.PopupConfirm, view.PopupTrust, view.PopupProposal, view.PopupSearch, view.PopupPalette, view.PopupCard, view.PopupPoint, view.PopupHover, view.PopupFind} {
 		open[name](a)
 	}
-	want := []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust, view.PopupConfirm}
+	want := []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupTrust, view.PopupConfirm}
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+	a.Confirm = nil
+	want = []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust}
+	if got := popupNames(a); !slices.Equal(got, want) {
+		t.Errorf("without a question: got %v, want %v", got, want)
 	}
 }
 

@@ -186,7 +186,7 @@ describe("createDbConnections（足す・直す・消すの流れ）", () => {
   it("書けたら Dialog を閉じて一覧を聞き直す。直すときは元の名前を渡す", async () => {
     const { c, sent, refreshed } = setup(async () => local);
     await c.loadLocal();
-    c.openConnFor("edit", choice("dev"));
+    c.openConnEdit(choice("dev"));
     assert.equal(c.connForm()?.name, "dev");
     const fields = { ...c.connForm()!.fields, name: "dev2" };
     c.submitConnForm(fields);
@@ -224,23 +224,34 @@ describe("createDbConnections（足す・直す・消すの流れ）", () => {
     assert.equal(refreshed(), 0);
   });
 
-  it("変えられない行では Dialog を開かない。消せるだけの行は消す Dialog だけ開く", async () => {
+  it("変えられない行と、消せるだけの行では、直す Dialog を開かない", async () => {
     const { c } = setup(async () => local);
     await c.loadLocal();
-    c.openConnFor("edit", choice("prod"));
+    c.openConnEdit(choice("prod"));
     assert.equal(c.connForm(), null);
-    c.openConnFor("edit", choice("hand"));
+    c.openConnEdit(choice("hand"));
     assert.equal(c.connForm(), null);
-    c.openConnFor("remove", choice("hand"));
-    assert.equal(c.connForm()?.mode, "remove");
-    assert.equal(c.connForm()?.overrides, false);
   });
 
-  it("上書きは断らずに直す・消す Dialog を開き、上書きであることを Window に渡す", async () => {
-    const { c } = setup(async () => local);
+  it("消せる行だけを消し、一覧を聞き直す。Dialog は開かない", async () => {
+    const { c, sent, refreshed } = setup(async () => local);
     await c.loadLocal();
-    c.openConnFor("remove", choice("shop"));
-    assert.equal(c.connForm()?.mode, "remove");
-    assert.equal(c.connForm()?.overrides, true);
+    assert.deepEqual(await c.removeConn(choice("prod")), []);
+    assert.deepEqual(sent, []);
+    assert.deepEqual(await c.removeConn(choice("hand")), []);
+    assert.deepEqual(sent, [{ kind: "remove", name: "hand" }]);
+    assert.equal(c.connForm(), null);
+    assert.equal(refreshed(), 1);
+  });
+
+  it("消せなければ、理由を返す", async () => {
+    const { c, refreshed } = setup(async () => {
+      throw { kind: "missing", detail: "hand" };
+    });
+    await c.loadLocal();
+    assert.deepEqual(await c.removeConn(choice("hand")), [
+      T("dbConn.err.missing", { name: "hand" }),
+    ]);
+    assert.equal(refreshed(), 0);
   });
 });

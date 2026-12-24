@@ -40,7 +40,7 @@ Files and folders matched by `.gitignore` are shown dimmed. They get no Git stat
 | `a` / `n` | New file |
 | `A` / `N` | New folder |
 | `r` | Rename |
-| `d` / `Delete` | Delete |
+| `d` / `Delete` | Delete. The status line asks first: `y` deletes, `n` or `Esc` keeps it |
 | `y` / `Y` | Copy the relative / absolute path of the selected item ("File: Copy relative path" and "File: Copy absolute path" in the command palette use the file of the current tab) |
 | `R` | Refresh the tree |
 | `Esc` / `q` | Back to the editor |

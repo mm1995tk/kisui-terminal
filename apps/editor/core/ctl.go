@@ -108,10 +108,17 @@ func (a *Core) ctlExec(line string) (CtlAnswer, []Effect) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
+	before := a.yesNo()
 	cmd := a.ExecCommand(line)
 	a.tellRefused() // now, not at the end of the round: the answer says it
 	// Only a key press clears this, so it must not carry over to a person.
-	a.closing.keep()
+	a.closing.refused = false
+	if q := a.yesNo(); q != nil && q != before {
+		// a question that the person did not ask for: an answer to it would be
+		// taken for theirs
+		a.answered()
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+	}
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.Cmd.close()

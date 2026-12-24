@@ -69,7 +69,7 @@ func TestPressItemOfConfirm(t *testing.T) {
 	for row, want := range []string{"yes", "no"} {
 		got := ""
 		answer := func(s string) func() []Effect { return func() []Effect { got = s; return nil } }
-		question := YesNo{Prompt: msg.S("really?"), yes: answer("yes"), no: answer("no")}
+		question := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: answer("yes"), no: answer("no"), discards: false}
 		a.Confirm = &question
 		a.PressItem(PopupConfirm, 0, 2)
 		a.PressItem(PopupConfirm, 0, row)

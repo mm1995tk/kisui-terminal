@@ -240,12 +240,7 @@ func keyRow(l core.List, w int) string {
 	var sb strings.Builder
 	used := 0
 	for i, it := range l.Items {
-		gap := 2
-		if i == 0 {
-			gap = 1
-		}
-		name := spansText(it.Label)
-		n := gap + ansi.StringWidth(it.Key) + 1 + ansi.StringWidth(name)
+		n := keyCells(i, it)
 		if it.Toggle == core.ToggleNone && used+n > w {
 			break
 		}
@@ -253,13 +248,26 @@ func keyRow(l core.List, w int) string {
 		if it.Toggle == core.ToggleOn {
 			look = theme.StPaletteSel
 		}
-		sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", gap)))
+		sb.WriteString(theme.StPalette.Render(strings.Repeat(" ", keyGap(i))))
 		sb.WriteString(theme.StPaletteHi.Render(it.Key))
 		sb.WriteString(theme.StPalette.Render(" "))
-		sb.WriteString(look.Render(name))
+		sb.WriteString(look.Render(spansText(it.Label)))
 		used += n
 	}
 	return theme.FitStyled(sb.String(), w, theme.StPalette)
+}
+
+// keyGap is the blank cells before item i of a keyRow.
+func keyGap(i int) int {
+	if i == 0 {
+		return 1
+	}
+	return 2
+}
+
+// keyCells is how many cells it, item i of a keyRow, takes with the gap before it.
+func keyCells(i int, it core.ListItem) int {
+	return keyGap(i) + ansi.StringWidth(it.Key) + 1 + spansWidth(it.Label)
 }
 
 // keyGrid draws p, a list of keys, no wider than maxW and, when it can, no taller

@@ -1,4 +1,4 @@
-// DB のタブ（#347）の Dialog：接続を選ぶ Dialog・この PC の接続を足す・直す・消す Dialog（#486）・パスワードを聞く Dialog・結果の書き出しの Dialog・履歴の Dialog（#349）・権限を時間を決めて強める Dialog（#383）・エージェントの SQL で上書きしてよいかを聞く Dialog（#382）。どれも apps/db/features/controller.ts の状態を出すだけ。
+// DB のタブ（#347）の Dialog：接続を選ぶ Dialog・この PC の接続を足す・直す Dialog（#486）・パスワードを聞く Dialog・結果の書き出しの Dialog・履歴の Dialog（#349）・権限を時間を決めて強める Dialog（#383）・エージェントの SQL で上書きしてよいかを聞く Dialog（#382）。どれも apps/db/features/controller.ts の状態を出すだけ。
 import { Show, type JSX } from "solid-js";
 
 import type { DbTabs } from "../features/controller.ts";
@@ -24,8 +24,8 @@ export function DbDialogs(props: { db: DbTabs }): JSX.Element {
             editing={db.connForm() !== null}
             onChoose={db.choose}
             onAdd={db.openConnAdd}
-            onEdit={(c) => db.openConnFor("edit", c)}
-            onRemove={(c) => db.openConnFor("remove", c)}
+            onEdit={db.openConnEdit}
+            onRemove={db.removeConn}
             onCancel={db.closePicker}
           />
         )}

@@ -115,7 +115,7 @@ const noTimer = -1
 // the person is asked about discarding the changes none is started, and the first
 // call after they are kept makes up for it.
 func (a *Core) ScheduleAutoSave() []Effect {
-	if !a.Cfg.Editor.AutoSave || a.closing.open() {
+	if !a.Cfg.Editor.AutoSave || a.mayDiscard() {
 		return nil
 	}
 	var effs []Effect
@@ -131,7 +131,7 @@ func (a *Core) ScheduleAutoSave() []Effect {
 
 func (a *Core) handleAutoSave(m AutoSaveDue) []Effect {
 	t := m.tab
-	if a.closing.open() {
+	if a.mayDiscard() {
 		if t.AutoVer == m.ver {
 			t.AutoVer = noTimer
 		}

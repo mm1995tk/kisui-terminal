@@ -5,12 +5,12 @@
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
 // 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
 // 同じマシンのパスにだけ出す（違うマシンのパス・URL・Terminal tab を出していないときは出さない）。
-// 消すかを聞いている間は、y（消す）と n（やめる）だけ。この 2 つは `?` の一覧の表に無い（聞いている間だけのキー）ので、
-// probes は contextConfirmKey が受けるキーをそのまま書く。
+// 消すかを聞いている間は、y と n だけ（confirmFooter.ts）。
 // 選ぶ・Esc・`?` は、どの Dialog でも同じキーなので出さない。Enter は、項目の種類で開き方が変わる（URL は Browser tab、
 // パスは Terminal tab）、この Dialog だけの意味なので出す。
 // キーと probes は `?` の一覧の表（placeKeys.ts の workspaceContext）から引く（placeItem）。contextFooter.test.ts が、
 // 出す操作を contextKey が受けることを確かめる。
+import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import {
   placeItem,
   type FooterItem,
@@ -70,24 +70,7 @@ export function contextDialogFooter(s: {
     return [{ title: T("workspaceContext.foot.editing"), items: [] }];
   if (s.mode === "editingMemo")
     return [{ title: T("workspaceContext.foot.editingMemo"), items: [] }];
-  if (s.mode === "confirming")
-    return [
-      {
-        title: T("workspaceContext.foot.confirming"),
-        items: [
-          {
-            keys: ["y"],
-            label: T("workspaceContext.keys.confirmYes"),
-            probes: ["y"],
-          },
-          {
-            keys: ["n"],
-            label: T("workspaceContext.keys.confirmNo"),
-            probes: ["n"],
-          },
-        ],
-      },
-    ];
+  if (s.mode === "confirming") return confirmFooter(T("confirm.keys.delete"));
   if (s.mode === "addingMemo")
     return [
       {

@@ -225,8 +225,12 @@ func (a *Core) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	}
 	yesNo := YesNo{
 		Prompt: prompt,
+		Yes:    msg.T("confirm.open"),
+		No:     msg.T("confirm.keep"),
 		yes:    open,
 		no:     stay,
+
+		discards: false,
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -254,8 +258,12 @@ func (a *Core) switchToPR(o gitdiff.Switch) []Effect {
 	}
 	yesNo := YesNo{
 		Prompt: msg.T("gd.askstash"),
+		Yes:    msg.T("confirm.stash"),
+		No:     msg.T("confirm.stay"),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, o.Right) },
 		no:     func() []Effect { a.Status.Info("gd.cancelswitch", pr.Number); return nil },
+
+		discards: false,
 	}
 	a.Confirm = &yesNo
 	return nil
