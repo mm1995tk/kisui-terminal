@@ -18,12 +18,12 @@ export interface Run {
 }
 
 const ASCII = /^[\x20-\x7e]*$/;
-/** JetBrains Mono にあり、1 桁の幅で並ぶ文字。 */
-const PLAIN =
-  /^[\x20-\x7e\xa0-\xac\xae-\u024f\u0370-\u03ff\u0400-\u0482\u048a-\u052f\u1e00-\u1eff\u2010-\u2027\u2030-\u205e\u2190-\u2193\u2500-\u259f]$/;
-/** 送り幅が 1em の、全角の文字。 */
-const FULL =
-  /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
+/** JetBrains Mono（同梱の 4 つの太さと斜体の全部）にあり、1 桁の幅で並ぶ文字。無い文字は代わりの字で出て、幅が分からない。 */
+export const PLAIN =
+  /^[\x20-\x7e\xa0-\xac\xae-\u0131\u0134-\u017f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03cf\u0401-\u040c\u040e-\u044f\u0451-\u045c\u045e\u045f\u0490-\u0493\u1ea0-\u1ef9\u2010\u2013\u2014\u2016\u2018-\u2022\u2024\u2026\u2030\u2032-\u2034\u2039\u203a\u203c-\u203f\u2190-\u2193\u2500-\u259f]$/;
+/** 送り幅が 1em の、全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、1em でないので入れない。 */
+export const FULL =
+  /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe61\ufe63-\ufe6f\uff00-\uff5a\uff5c\uff5e-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
 
 /** "300-36f" の形（16 進）の範囲の並びを、始めと終わりの並びにする。 */
 const ranges = (list: readonly string[]) =>
