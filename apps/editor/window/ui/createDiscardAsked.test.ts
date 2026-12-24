@@ -57,7 +57,25 @@ it("聞き始めたことと聞き終わったことを、shj に知らせる。
   s.setAsked(false);
   await settle();
   s.leave();
-  assert.deepEqual(s.sent, [ASKED, ASKED, OVER]);
+  assert.deepEqual(s.sent, [ASKED, ASKED, OVER, OVER]);
+});
+
+it("聞き終わったすぐ後に画面が外れても、聞き終わったことが届く", async () => {
+  const s = screen(true);
+  s.attach();
+  await settle();
+  s.setAsked(false);
+  s.leave();
+  await settle();
+  assert.deepEqual(s.sent, [ASKED, OVER]);
+});
+
+it("聞いていなければ、画面が外れるときに何も送らない", async () => {
+  const s = screen(false);
+  s.attach();
+  await settle();
+  s.leave();
+  assert.deepEqual(s.sent, []);
 });
 
 it("聞いている間に画面が外れたら、聞き終わったと、切る前に知らせる", async () => {
