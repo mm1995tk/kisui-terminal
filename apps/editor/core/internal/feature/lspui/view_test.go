@@ -173,3 +173,14 @@ func TestHoverDropsMarkdownEscapes(t *testing.T) {
 		}
 	}
 }
+
+func TestHoverViewSelText(t *testing.T) {
+	v := NewHoverView("日本語 text\n\n---\n\nsecond line\n", nil, 40, 12, false)
+	got := v.SelText(HoverPt{Row: 1, Col: 2}, HoverPt{Row: 1, Col: 5})
+	if got != "本語" { // columns 2..5 cover the wide characters at 2-3 and 4-5
+		t.Fatalf("got %q", got)
+	}
+	if v.SelText(HoverPt{Row: 4, Col: 2}, HoverPt{Row: 0, Col: 0}) == "" { // either order
+		t.Fatal("reversed selection gave nothing")
+	}
+}

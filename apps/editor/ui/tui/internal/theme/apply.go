@@ -22,14 +22,13 @@ func Apply(t *core.Theme) {
 		CIndentGuideCur = t.LineNo
 	}
 	CPaletteBg, CListSel, CListSelUnf = t.PaletteBg, t.ListSel, t.ListSelUnf
-	CDirty, CError = t.Dirty, t.Error
+	CDirty = t.Dirty
 
 	CAddBg, CDelBg, CAddSign, CDelSign = t.AddBg, t.DelBg, t.AddSign, t.DelSign
 	CHunkFg, CHunkBg, CNoteBg = t.HunkFg, t.HunkBg, t.NoteBg
 	CAddWordBg, CDelWordBg, CModSign, CBarView = t.AddWordBg, t.DelWordBg, t.ModSign, t.BarView
 
 	CHoverBg, CHoverFg, CHoverBorder = t.PaletteBg, t.EditorFg, t.Accent
-	CHoverRule = t.HoverRule
 	CPoint, CPointBg = t.Point, t.PointBg
 	CMark, CMarkBg = t.Mark, t.MarkBg
 

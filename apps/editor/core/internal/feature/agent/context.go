@@ -20,6 +20,9 @@ type Context struct {
 	Scroll int
 }
 
+// Lines is the text as the lines of the box.
+func (c *Context) Lines() []string { return strings.Split(strings.TrimRight(c.Text, "\n"), "\n") }
+
 // maxContextLines caps how much of a selection is sent; the rest is elided.
 const maxContextLines = 200
 
@@ -115,6 +118,5 @@ func (s *State) FitContext(body int) {
 	if s.Context == nil {
 		return
 	}
-	lines := len(strings.Split(strings.TrimRight(s.Context.Text, "\n"), "\n"))
-	s.Context.Scroll = max(0, min(s.Context.Scroll, lines-body))
+	s.Context.Scroll = max(0, min(s.Context.Scroll, len(s.Context.Lines())-body))
 }

@@ -168,7 +168,7 @@ func TestCardKeyHelp(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard
 	checkHelp(t, a, AreaCard)

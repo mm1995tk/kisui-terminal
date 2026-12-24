@@ -8,7 +8,7 @@ import (
 
 func TestHoverDiagnosticsOnly(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.LspUI.Hover.Show("", []HoverDiag{{
+	a.LspUI.Hover.Show("", []lspui.HoverDiag{{
 		Severity: 1,
 		Message:  "boom",
 		Label:    "",

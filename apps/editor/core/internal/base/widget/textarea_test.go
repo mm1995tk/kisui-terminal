@@ -76,10 +76,20 @@ func TestTextAreaEdits(t *testing.T) {
 	}
 }
 
+// shownRows is the text of the rows in view.
+func shownRows(ta *TextArea) []string {
+	text := []rune(ta.Value())
+	var out []string
+	for _, c := range ta.Shown() {
+		out = append(out, string(text[c.Start:c.End]))
+	}
+	return out
+}
+
 func TestTextAreaWrapsAndScrolls(t *testing.T) {
 	ta := NewTextArea(strings.Repeat("a", 25))
 	ta.SetWidth(10)
-	if rows := ta.Rows(); rows[0] != strings.Repeat("a", 10) || rows[2] != strings.Repeat("a", 5) {
+	if rows := shownRows(ta); rows[0] != strings.Repeat("a", 10) || rows[2] != strings.Repeat("a", 5) {
 		t.Fatalf("rows %q", rows)
 	}
 	if x, y, ok := ta.CursorCell(); !ok || x != 5 || y != 2 {
@@ -89,15 +99,18 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 	if x, y, ok := ta.CursorCell(); !ok || x != 3 || y != textAreaRows-1 {
 		t.Fatalf("cursor %d,%d,%v", x, y, ok)
 	}
-	if ta.Rows()[textAreaRows-1] != "end" {
-		t.Fatalf("rows %q", ta.Rows())
+	if rows := shownRows(ta); len(rows) != ta.Rows() || rows[textAreaRows-1] != "end" {
+		t.Fatalf("rows %q", rows)
+	}
+	if ta.Cursor() != len(ta.Value()) {
+		t.Fatalf("the cursor at the end is at %d of %d", ta.Cursor(), len(ta.Value()))
 	}
 }
 
 func TestTextAreaTabsBecomeSpaces(t *testing.T) {
 	ta := NewTextArea("")
 	ta.Update(keys.Paste{Content: "\tfoo()"})
-	if got := ta.Rows()[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
+	if got := shownRows(ta)[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
 		t.Fatalf("row %q", got)
 	}
 	if x, _, _ := ta.CursorCell(); x != buffer.TabWidth+5 {

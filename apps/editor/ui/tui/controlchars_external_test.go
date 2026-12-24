@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -14,61 +15,18 @@ import (
 // characters in it.
 const bad = "x\x1b[8mhidden\u009b"
 
+// badPopup is the popup called name as it is drawn after open filled it with bad.
+func badPopup(t *testing.T, name core.PopupName, open func(a *App)) []string {
+	t.Helper()
+	a := newTestApp(t, "foo\n")
+	open(a)
+	a.fit()
+	return boxOf(t, a, name).Rows
+}
+
 // A control character in text from a language server, gh or an agent is drawn
 // as a visible stand-in wherever the text shows.
 func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
-	line := core.Line{
-		Spans: []core.Span{{
-			Text:      bad,
-			Style:     "",
-			Bg:        "",
-			Bold:      false,
-			Italic:    false,
-			Underline: false,
-			Strike:    false,
-			Link:      "",
-		}},
-		No: 0,
-	}
-	ov := core.Overlay{
-		Title:  core.MsgS(bad),
-		Hint:   core.MsgS(bad),
-		Lines:  []core.Line{line},
-		Kind:   "",
-		Pane:   "",
-		At:     nil,
-		Items:  nil,
-		Active: 0,
-		Field:  nil,
-		View:   nil,
-	}
-	item := core.Item{
-		Label:   core.MsgS(bad),
-		Detail:  core.MsgS(bad),
-		Kind:    core.MsgS(bad),
-		Matched: nil,
-		Group:   false,
-	}
-	viewport := core.Viewport{
-		Rows:  1,
-		Cols:  30,
-		Total: 1,
-		Top:   0,
-		Left:  0,
-	}
-	card := core.CardOverlay{
-		Title:  core.MsgS(bad),
-		Hint:   core.MsgS(bad),
-		Lines:  []core.Line{line},
-		Kind:   "",
-		Pane:   "",
-		At:     nil,
-		Items:  nil,
-		Active: 0,
-		Field:  nil,
-		View:   &viewport,
-		Images: nil,
-	}
 	info := core.PrInfo{
 		Number:      1,
 		Title:       bad,
@@ -86,65 +44,41 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	}
 	pr := &info
 	pr.Author.Login = bad
-	a := mustNew(t.TempDir(), "")
-	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-
-	viewport2 := core.Viewport{
-		Cols:  30,
-		Top:   0,
-		Rows:  0,
-		Left:  0,
-		Total: 0,
-	}
-	compose := core.Compose{
-		Text:         "",
-		Cursor:       core.Pos{Row: 0, Col: 0},
-		PreviewLabel: core.Msg{Key: "", Args: nil},
+	thread := core.PrThread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    core.PrLineRange(core.PrHead, 0, 1),
+		Comments: []core.PrComment{{Author: bad, Body: bad, Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
 	}
 	cases := map[string][]string{
-		"hover":        draw.Hover(withHint(core.NewHoverView(bad, nil, 40, 10, false).Overlay(0, 0, -1), bad), nil, false),
-		"signature":    draw.Signature(ov, 80),
-		"point bubble": draw.PointBubble(ov, 40),
-		"completion": draw.Completion(core.Overlay{
-			Items:  []core.Item{item},
-			Kind:   "",
-			Pane:   "",
-			At:     nil,
-			Title:  core.Msg{Key: "", Args: nil},
-			Lines:  nil,
-			Active: 0,
-			Field:  nil,
-			View:   nil,
-			Hint:   core.Msg{Key: "", Args: nil},
+		"hover": badPopup(t, core.PopupHover, func(a *App) { a.core.LspUI.Hover.Text = bad }),
+		"point bubble": badPopup(t, core.PopupPoint, func(a *App) {
+			point(t, a, a.core.CurText().Path(), "1", bad)
 		}),
-		"palette item": {draw.RenderItem(item, 80, false)},
-		"trust": draw.Trust(core.Overlay{
-			Title:  core.MsgS(bad),
-			Hint:   core.MsgS(bad),
-			Lines:  []core.Line{line},
-			Kind:   "",
-			Pane:   "",
-			At:     nil,
-			Items:  nil,
-			Active: 0,
-			Field:  nil,
-			View:   nil,
-		}, 60, 10),
-		"review card": draw.Card(card, a.core.Previews.Image),
-		"comment title": draw.Composer(core.ComposerOverlay{
-			Title:   core.MsgS(bad),
-			Hint:    core.MsgS(bad),
-			View:    &viewport2,
-			Kind:    "",
-			Pane:    "",
-			At:      nil,
-			Lines:   nil,
-			Items:   nil,
-			Active:  0,
-			Field:   nil,
-			Images:  nil,
-			Compose: compose,
-		}, nil, a.core.Previews.Image),
+		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
+			a.core.Helix.Mode = core.ModeInsert
+			b := a.core.CurText().Buf
+			a.core.HandleEvent(core.CompletionMsg{Buf: b, Start: b.Cur, Items: []core.CompletionItem{{
+				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
+			}}})
+		}),
+		"palette item": badPopup(t, core.PopupPalette, func(a *App) {
+			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad)}}
+			a.core.Pal.Pick(core.MsgS("t"), items, func(int) []core.Effect { return nil })
+		}),
+		"review card": badPopup(t, core.PopupCard, func(a *App) {
+			a.core.ShowCard(&thread, "a.txt", false)
+		}),
+		"comment title": badPopup(t, core.PopupComposer, func(a *App) {
+			a.core.Review.Compose(core.MsgS(bad), "", nil, nil)
+		}),
+		"proposal": badPopup(t, core.PopupProposal, func(a *App) {
+			a.core.Proposals.Add("x", a.core.CurText().Path(), "foo\n", bad+"\n")
+		}),
 		"compare bar":   {draw.Bar(prDiff(t, pr).Head[0], 300)},
 		"changes error": draw.Tree(prDiff(t, pr).Side.(core.Split).Second.(core.Tree), 60, 2, false),
 		"diagnostic": draw.Text(textOf(1, core.SideNone, core.PaneLine{
@@ -174,6 +108,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Indent: 0,
 			Dim:    false,
 			Point:  false,
+			Right:  nil,
+			Rule:   false,
 			Note:   "",
 		}), 80, 1, nil),
 	}
@@ -186,11 +122,6 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			t.Errorf("%s: no stand-in: %q", name, got)
 		}
 	}
-}
-
-func withHint(ov core.HoverOverlay, hint string) core.HoverOverlay {
-	ov.Hint = core.MsgS(hint)
-	return ov
 }
 
 // prDiff is the screen in diff mode against pr, whose changes could not be

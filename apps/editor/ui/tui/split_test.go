@@ -18,20 +18,19 @@ import (
 // within this package:
 //
 //   - lipgloss is imported only by the files that draw. The files that decide
-//     what to draw (core.Overlay, core.Pane) never build a style. Most of
+//     what to draw (core.Popup, core.Text) never build a style. Most of
 //     the drawing is in internal/draw and the styles in internal/theme
 //     (deps_test.go); what is left here draws with App.
 //   - the layout (cells of each pane) is used only by the files that draw or
 //     locate a screen cell.
 
 // lipglossFiles are the files that may import lipgloss.
-var lipglossFiles = []string{"ideproposal_draw.go", "preview_draw.go"}
+var lipglossFiles = []string{"preview_draw.go"}
 
 // layoutFiles are the files that may use layout: they draw, or turn a screen
 // cell into a region and back.
 var layoutFiles = []string{
-	"layout.go", "mouse.go", "resize.go", "caret.go", "inputtea.go", "app_draw.go", "gitdiff_draw.go", "prreview_draw.go",
-	"signature_draw.go", "spacemenu_draw.go", "point_draw.go",
+	"layout.go", "mouse.go", "resize.go", "caret.go", "inputtea.go", "app_draw.go", "gitdiff_draw.go", "marker.go", "popups.go",
 }
 
 func TestFileKnowledge(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 )
 
 func testRoom(split bool) Room {
-	pane := PaneRoom{Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}}
+	pane := PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}}
 	return Room{Main: pane, Other: pane, Split: split, SideRows: 20}
 }
 

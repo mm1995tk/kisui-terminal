@@ -4,11 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
 // ButtonRoom is the width that what is beside a button at the start of a bar
@@ -18,14 +16,14 @@ const ButtonRoom = 8
 // Bar draws b as a row of w cells.
 func Bar(b core.Bar, w int) string {
 	left, right := fitBar(b, w)
+	on := inkOn(core.StyleColor(b.Bg))
 	var sb strings.Builder
 	for _, s := range left {
-		sb.WriteString(spanOn(s, b.Bg).Render(s.Text))
+		sb.WriteString(on.of(s).Render(s.Text))
 	}
-	bg := lipgloss.NewStyle().Background(lipgloss.Color(core.StyleColor(b.Bg)))
-	sb.WriteString(bg.Render(strings.Repeat(" ", max(0, w-spansWidth(left)-spansWidth(right)))))
+	sb.WriteString(on.style().Render(strings.Repeat(" ", max(0, w-spansWidth(left)-spansWidth(right)))))
 	for _, s := range right {
-		sb.WriteString(spanOn(s, b.Bg).Render(s.Text))
+		sb.WriteString(on.of(s).Render(s.Text))
 	}
 	return sb.String()
 }
@@ -131,17 +129,4 @@ func spansWidth(spans []core.Span) int {
 		w += ansi.StringWidth(s.Text)
 	}
 	return w
-}
-
-// spanOn is how s is drawn on the background bg, which s may have one of its
-// own over.
-func spanOn(s core.Span, bg core.Style) lipgloss.Style {
-	fg := core.StyleColor(s.Style)
-	if fg == "" {
-		fg = theme.CEditorFg
-	}
-	if s.Bg != "" {
-		bg = s.Bg
-	}
-	return theme.BgFg(core.StyleColor(bg), fg).Bold(s.Bold).Italic(s.Italic).Underline(s.Underline).Strikethrough(s.Strike)
 }

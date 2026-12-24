@@ -86,30 +86,21 @@ func (a *Core) findNext(t *Tab, from buffer.Pos, backward bool) {
 	a.Follow = true
 }
 
-// FindLabel is the label of the find bar.
-func FindLabel() msg.Msg { return msg.T("app.findlabel") }
+// findLabel and findHint are what is before the input of the find bar and after
+// it.
+func findLabel() msg.Msg { return msg.T("app.findlabel") }
+func findHint() msg.Msg  { return msg.T("app.findhint") }
 
-// State is the find bar when it is open.
-func (fb *FindBar) State() *InputLine {
-	if !fb.Open {
-		return nil
-	}
-	cmdline := InputLine{
-		Prefix: FindLabel(), Text: fb.Input.Value(), Cursor: fb.Input.Position(),
-		Hint: msg.T("app.findhint"),
-	}
-	return &cmdline
-}
-
-// Fit sizes the input of the find bar, which has w cells, while it is open.
-func (fb *FindBar) Fit(w int) {
-	if fb.Open {
-		fb.Input.SetWidth(max(1, w-1))
+// fitFind sizes the input of the find bar, which has w cells, while it is open.
+func (a *Core) fitFind(w int) {
+	if a.Find.Open {
+		around := ansi.StringWidth(a.say(findLabel())) + ansi.StringWidth(a.say(findHint()))
+		a.Find.Input.SetWidth(max(1, w-around-1))
 	}
 }
 
 // FindCaretCols is how far into the find bar (its label, then the query) the
 // cursor is, in cells.
 func (a *Core) FindCaretCols() int {
-	return ansi.StringWidth(a.text(FindLabel())) + a.Find.Input.Caret()
+	return ansi.StringWidth(a.text(findLabel())) + a.Find.Input.Caret()
 }

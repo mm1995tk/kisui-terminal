@@ -12,20 +12,22 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 )
 
-// Line はエディタの区画の表示する 1 行。
+// Line は文章の表示する 1 行。
 type Line struct {
 	No     int // バッファの行番号（0 始まり）
 	Spans  []style.Span
 	Marks  []style.Mark // 行番号の横の印
 	Diag   []Diagnostic
-	Guides []int  // インデントガイドを引く桁（表示上の桁、小さい順）。文字の上でも、空行の行末より右でも引く
-	Bright []int  // Guides のうち、カーソルのあるブロック（括弧の対）の線の桁。ほかより明るい StyleIndentCur で引く
-	Blank  bool   // 行の無い表示行の空き（差分で相手側にだけ行がある所と、指差しの吹き出しが入る所）。No は -1
-	Words  []Cols // 差分で、行の中の変わった部分（rune の位置）
-	Indent int    // ガイドが及ぶ幅（桁）。空行は前後の行の深いほうから決まる。ガイドを引かないときは 0
-	Dim    bool   // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
-	Point  bool   // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
-	Note   string // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
+	Guides []int        // インデントガイドを引く桁（表示上の桁、小さい順）。文字の上でも、空行の行末より右でも引く
+	Bright []int        // Guides のうち、カーソルのあるブロック（括弧の対）の線の桁。ほかより明るい StyleIndentCur で引く
+	Blank  bool         // 行の無い表示行の空き（差分で相手側にだけ行がある所と、指差しの吹き出しが入る所）。No は -1
+	Words  []Cols       // 差分で、行の中の変わった部分（rune の位置）
+	Indent int          // ガイドが及ぶ幅（桁）。空行は前後の行の深いほうから決まる。ガイドを引かないときは 0
+	Dim    bool         // 差分で、HEAD が remote とずれているときの HEAD 側の行。文字も差分の色も灰色に落として描く
+	Point  bool         // 指差し（shj point）の行。地を StylePointBg にし（差分の色より先）、行番号の左に StylePoint の帯を出す
+	Right  []style.Span // 右端に寄せるもの（ホバーの見出しの、コピーの印）
+	Rule   bool         // 幅いっぱいの水平線（ホバーのセクションの間）。Spans は空
+	Note   string       // 後で見ての印（shj mark）の一言をはさむ行。No は印のある行で、Spans は空。地を StyleMarkBg、文字を StyleMark にして行の幅いっぱいに描き、行番号は出さない
 }
 
 // HasMark は行が種類 k の印を持つかを返す。
@@ -66,6 +68,8 @@ func Note(row int, note string) Line {
 		Indent: 0,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 	}
 }
 
@@ -84,11 +88,13 @@ func Blank() Line {
 		Indent: 0,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 		Note:   "",
 	}
 }
 
-// Plain is row no of a text that is only read (a preview): its spans
+// Plain is row no of a text that is only read (a preview, a hover): its spans
 // and nothing beside them.
 func Plain(no int, spans []style.Span) Line {
 	return Line{
@@ -103,8 +109,17 @@ func Plain(no int, spans []style.Span) Line {
 		Indent: 0,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 		Note:   "",
 	}
+}
+
+// Rule is row no of a text that is only read, a line across its width.
+func Rule(no int) Line {
+	l := Plain(no, nil)
+	l.Rule = true
+	return l
 }
 
 // Source is line row of the n lines that line gives, colored by lc (the
@@ -130,6 +145,8 @@ func Source(n int, line func(int) []rune, lc []string, row, unit int) Line {
 		Indent: indent,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 		Note:   "",
 	}
 }

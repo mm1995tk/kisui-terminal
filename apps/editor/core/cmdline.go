@@ -118,38 +118,12 @@ func (a *Core) gotoLineInput(t *Tab, v string) []Effect {
 	return a.SetFocus(FocusEditor)
 }
 
-// InputLine は ":" と "/" の入力行。検索バー（Ctrl+F）も同じ形で、ラベルと案内が付く。
-type InputLine struct {
-	Prefix msg.Msg // ":" か "/" か "?"（検索バーはラベル）
-	Text   string
-	Cursor int     // rune の位置
-	Hint   msg.Msg // 検索バーの右の案内
-}
-
-// State is the line of a find ("/", "?"), a select ("s") or Go to
-// line when it is open.
-func (cl *CmdLine) State() *InputLine {
-	if !cl.Open {
-		return nil
-	}
-	cmdline := InputLine{
-		Prefix: cl.prefix(),
-		Text:   cl.input.Value(),
-		Cursor: cl.input.Position(),
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
-	return &cmdline
-}
-
 // Fit sizes the input of the command line, which has w cells, while it is open.
 func (cl *CmdLine) Fit(w int) {
 	if cl.Open {
 		cl.input.SetWidth(max(1, w-3))
 	}
 }
-
-// Field is the input of the command line.
-func (cl *CmdLine) Field() *widget.InputField { return &cl.input }
 
 // CmdlineCaretCols is how far into the command line (its prefix and the text
 // before the cursor) the cursor is, in cells.

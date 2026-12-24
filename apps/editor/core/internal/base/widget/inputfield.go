@@ -3,6 +3,7 @@ package widget
 import (
 	"github.com/mattn/go-runewidth"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
 	"github.com/rivo/uniseg"
 )
 
@@ -96,6 +97,8 @@ func (f *InputField) scroll() {
 // Runes is the text of the field, in runes.
 func (f *InputField) Runes() []rune { return f.value }
 
-// Window is the part of Runes in view, Runes()[from:to], once the text is
-// wider than Width.
-func (f *InputField) Window() (from, to int) { return f.offset, f.offsetRight }
+// Shown is the part of Runes in view, all of it unless the text is wider than
+// Width.
+func (f *InputField) Shown() textline.Cols {
+	return textline.Cols{Start: f.offset, End: f.offsetRight}
+}

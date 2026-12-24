@@ -38,11 +38,8 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	pos := core.Pos{Row: 0, Col: x - l.rightX - gw}
 	a.core.LspUI.Hover.At = &pos
 	a.core.LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
-	bx, by, ok := a.hoverPos(l)
-	if !ok {
-		t.Fatal("no hover position")
-	}
-	return bx, by
+	b := boxOf(t, a, core.PopupHover)
+	return b.X, b.Y
 }
 
 func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
@@ -58,8 +55,8 @@ func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
 	if !a.core.LspUI.Hover.Open() {
 		t.Fatal("dragging closed the popup")
 	}
-	box := a.hoverBox(a.layout())
-	if !strings.Contains(strings.Join(box, "\n"), "\x1b[7;") {
+	box := boxOf(t, a, core.PopupHover).Rows
+	if !strings.Contains(strings.Join(box, "\n"), "\x1b[7m") {
 		t.Fatalf("selection is not drawn reversed: %q", box[1])
 	}
 	hoverMouse(a, mouse.Release, bx+2+4, by+3)
@@ -100,7 +97,7 @@ func TestHoverMousePressOutsideClosesAndCopyIconKeepsWorking(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta\n")
 	l := a.layout()
-	box := a.hoverBox(l)
+	box := boxOf(t, a, core.PopupHover).Rows
 	cx := bx + ansi.StringWidth(box[0]) - 3 // the copy icon at the right end of the heading
 	hoverMouse(a, mouse.Press, cx, by+1)
 	hoverMouse(a, mouse.Release, cx, by+1)
@@ -111,17 +108,6 @@ func TestHoverMousePressOutsideClosesAndCopyIconKeepsWorking(t *testing.T) {
 	hoverMouse(a, mouse.Release, l.rightX+40, l.editY+15)
 	if a.core.LspUI.Hover.Open() {
 		t.Fatal("a click outside the popup should close it")
-	}
-}
-
-func TestHoverViewSelText(t *testing.T) {
-	v := core.NewHoverView("日本語 text\n\n---\n\nsecond line\n", nil, 40, 12, false)
-	got := v.SelText(core.HoverPt{Row: 1, Col: 2}, core.HoverPt{Row: 1, Col: 5})
-	if got != "本語" { // columns 2..5 cover the wide characters at 2-3 and 4-5
-		t.Fatalf("got %q", got)
-	}
-	if v.SelText(core.HoverPt{Row: 4, Col: 2}, core.HoverPt{Row: 0, Col: 0}) == "" { // either order
-		t.Fatal("reversed selection gave nothing")
 	}
 }
 
@@ -146,7 +132,7 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 	a.core.LspUI.Hover.Close()
 	a.fit()
 	a.core.LspUI.Hover.Text = "alpha beta\n"
-	if strings.Contains(strings.Join(a.hoverBox(a.layout()), "\n"), "\x1b[7;") {
+	if strings.Contains(strings.Join(boxOf(t, a, core.PopupHover).Rows, "\n"), "\x1b[7m") {
 		t.Fatal("the old selection came back with the reopened popup")
 	}
 }

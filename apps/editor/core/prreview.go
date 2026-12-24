@@ -8,7 +8,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
@@ -261,10 +260,10 @@ func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Compose
 // Composing reports whether the review comment editor is open.
 func (a *Core) Composing() bool { return a.Review.Composer != nil }
 
-// ShowCard opens the review thread th of the file path as a card anchored at
-// the screen cell (x, y); byPointer says the pointer's hover opened it.
-func (a *Core) ShowCard(th *prdata.Thread, path string, x, y int, byPointer bool) {
-	a.Review.OpenAt(th, a.RepoPath(path), ScreenPt{X: x, Y: y}, byPointer)
+// ShowCard opens the review thread th of the file path as a card, from its mark;
+// byPointer says the pointer's hover opened it.
+func (a *Core) ShowCard(th *prdata.Thread, path string, byPointer bool) {
+	a.Review.OpenOnMark(th, a.RepoPath(path), byPointer)
 }
 
 // CardOnThread reports whether the open card is on the thread th.
@@ -303,58 +302,6 @@ func (a *Core) cardDoc(c *review.Card, w int) markdown.Doc {
 		lines = append(lines, body.Lines...)
 	}
 	return markdown.Doc{Lines: lines, Images: images, Copy: nil, Details: nil}
-}
-
-// FitCard keeps the open card's scroll inside its rows when it shows cols
-// wide and at most maxH rows high (see CardSize): the keys scroll it without
-// an upper bound. The front end calls it before drawing.
-func (a *Core) FitCard(cols, maxH int) {
-	if c := a.Review.Card; c != nil {
-		c.Fit(len(a.cardDoc(c, cols).Lines), maxH)
-	}
-}
-
-// CardOverlay is the open review card: the rows in view as an Overlay, and the
-// images among them. An image's Row counts the rows of the whole card, as the
-// No of a line does; only those in view are here.
-type CardOverlay struct {
-	popup.Overlay
-	Images []markdown.PreviewImage
-}
-
-// ComposerOverlay is the open comment editor: the rendered preview of the text as
-// an Overlay, whose View.Rows is the height of the preview with its label
-// (Lines are at most Rows-1) and whose View.Total is not used, the images of
-// the preview, and the text.
-type ComposerOverlay struct {
-	popup.Overlay
-	Images  []markdown.PreviewImage
-	Compose review.Compose
-}
-
-// CardOverlay is the open card c as it is drawn: the rows in view when
-// scrolled by its scroll (the rest stays in core), at most maxH of them, w cells
-// wide, with View telling where they are among all of them. It hangs on the
-// line of the thread in the pane of its file (if that is the current one).
-// Lines hold the card's content, header lines included. It changes nothing:
-// FitCard keeps the scroll in range before the frame (here it is clamped for
-// this call alone). Drawing it is drawCard's work.
-func (a *Core) CardOverlay(c *review.Card, w, maxH int) CardOverlay {
-	doc := a.cardDoc(c, w)
-	var pane string
-	var at *buffer.Pos
-	if t := a.CurText().fileTab(); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
-		pane, at = a.markPlace(t, c.Thread)
-	}
-	ov := c.Overlay(doc.Lines, w, maxH, pane, at)
-	top, end := ov.View.Top, ov.View.Top+ov.View.Rows
-	var images []markdown.PreviewImage
-	for _, im := range doc.Images {
-		if im.Row < end && im.Row+im.Rows > top {
-			images = append(images, im)
-		}
-	}
-	return CardOverlay{Overlay: ov, Images: images}
 }
 
 // handleCardKey handles a key while a card is open: a key of its table
@@ -449,43 +396,6 @@ func (a *Core) applySuggestion(o review.Apply) []Effect {
 
 // HandleComposerKey handles a key press in the review comment editor.
 func (a *Core) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.Review.Key(in)) }
-
-// ComposerOverlay is the open comment editor as it is drawn, iw cells
-// wide inside its border: Title, Hint, the text and cursor in Compose, and
-// in Lines the rendered preview of the text (the first previewRows-1 rows; the
-// label takes the first row). Compose.PreviewLabel is empty when previewRows
-// is 0, as there is no room. It changes nothing. Drawing it is drawComposer's
-// work.
-func (a *Core) ComposerOverlay(iw, previewRows int) ComposerOverlay {
-	c := a.Review.Composer
-	viewport := style.Viewport{
-		Rows:  max(0, previewRows),
-		Cols:  iw,
-		Top:   0,
-		Left:  0,
-		Total: 0,
-	}
-	input := c.Input(previewRows > 0)
-	var lines []style.Line
-	var images []markdown.PreviewImage
-	if previewRows > 0 {
-		lines, images = a.composerPreview(input.Text, iw, previewRows-1)
-	}
-	return ComposerOverlay{
-		Kind:    popup.OverlayReviewCard,
-		Title:   c.Title,
-		Hint:    c.Hint(),
-		View:    &viewport,
-		Pane:    "",
-		At:      nil,
-		Lines:   lines,
-		Items:   nil,
-		Active:  0,
-		Field:   nil,
-		Images:  images,
-		Compose: input,
-	}
-}
 
 // composerPreview is the first rows lines of text rendered as markdown at
 // width w, and the images on them; nothing when text is blank.

@@ -248,13 +248,9 @@ func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 func TestMouseHoverOverKeyboardPopupAsksNothing(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond line\nthird\n")
 	a.core.Focus = core.FocusEditor
-	l := a.layout()
 	a.core.LspUI.Hover.Text, a.core.LspUI.Hover.At = "text", nil // opened with Space k
-	x, y, ok := a.hoverPos(l)
-	if !ok {
-		t.Fatal("no popup rect")
-	}
-	if cmd := move(a, x+2, y+1); cmd != nil {
+	b := boxOf(t, a, core.PopupHover)
+	if cmd := move(a, b.X+2, b.Y+1); cmd != nil {
 		t.Fatal("the pointer on a keyboard popup must not start a hover for the text below")
 	}
 	if a.core.LspUI.Hover.Word != (core.WordSpan{Row: 0, Start: 0, End: 0}) || a.core.LspUI.Hover.Text != "text" {

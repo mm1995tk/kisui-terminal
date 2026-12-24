@@ -71,6 +71,8 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 		Indent: 0,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 		Note:   "",
 	}
 	got := ansi.Strip(draw.Text(textOf(120, core.SideOld, pl), 20, 1, nil)[0])

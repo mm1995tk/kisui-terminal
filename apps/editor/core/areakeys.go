@@ -978,7 +978,7 @@ func (a *Core) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 var searchToggles = []string{"areakey.search.case", "areakey.search.word", "areakey.search.regex", "areakey.search.preserve"}
 
 // SearchKeys is the keys of the search window usable now, in the order of its
-// foot, without those of the toggles (SearchToggleKeys).
+// foot, without those of the toggles (searchToggleKeys).
 func (a *Core) SearchKeys() []KeyItem {
 	var out []KeyItem
 	for _, it := range a.areaItems(AreaSearch) {
@@ -989,9 +989,9 @@ func (a *Core) SearchKeys() []KeyItem {
 	return out
 }
 
-// SearchToggleKeys is the keys of the toggles of the search window (match
+// searchToggleKeys is the keys of the toggles of the search window (match
 // case, whole word, regex, preserve case), from its table.
-func SearchToggleKeys() []string {
+func searchToggleKeys() []string {
 	out := make([]string, len(searchToggles))
 	for _, n := range areaTables[AreaSearch].rows {
 		if i := slices.Index(searchToggles, n.label); i >= 0 {

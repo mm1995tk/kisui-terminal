@@ -44,8 +44,7 @@ func TestPointLinesWrap(t *testing.T) {
 			t.Errorf("%q in %d = %q, want %q", c.text, c.w, got, c.want)
 		}
 	}
-	var pg Pointing
-	pg.Show(Pointer{
+	p := Pointer{
 		Text:   "a b c d e f g h",
 		End:    2,
 		Path:   "",
@@ -55,10 +54,12 @@ func TestPointLinesWrap(t *testing.T) {
 		Lit:    false,
 		Bubble: false,
 		Bare:   false,
-	})
-	ov := pg.Overlay(7, 2) // 3 cells of text, 2 rows
-	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Row != 3 {
-		t.Errorf("cut overlay = %+v", ov.Lines)
+	}
+	if got := p.Shown(3, 2); strings.Join(got, "|") != "a b|c …" {
+		t.Errorf("cut to 2 rows = %q", got)
+	}
+	if got := p.Shown(3, 9); len(got) != 4 || got[3] != "g h" {
+		t.Errorf("not cut = %q", got)
 	}
 }
 

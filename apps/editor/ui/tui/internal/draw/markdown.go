@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -10,51 +11,32 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
-// mdSpanKey is the look of a span as the terminal draws it.
-type mdSpanKey struct {
+// spanKey is the look of a span as the terminal draws it.
+type spanKey struct {
 	fg, bg                      string
 	bold, italic, under, strike bool
 }
 
-var mdSpanStyles = map[mdSpanKey]lipgloss.Style{}
+var spanStyles = map[spanKey]lipgloss.Style{}
+
+// of is how s is drawn on k: with the colors of k where it has none of its own.
+func (k ink) of(s core.Span) lipgloss.Style {
+	key := spanKey{
+		fg: cmp.Or(core.StyleColor(s.Style), k.fg), bg: cmp.Or(core.StyleColor(s.Bg), k.bg), bold: s.Bold, italic: s.Italic, under: s.Underline, strike: s.Strike,
+	}
+	st, ok := spanStyles[key]
+	if !ok {
+		st = ink{bg: key.bg, fg: key.fg}.style().Bold(s.Bold).Italic(s.Italic).Underline(s.Underline).Strikethrough(s.Strike)
+		spanStyles[key] = st
+	}
+	return st
+}
 
 // spanLine draws spans, w cells wide: the rest of the line after them is the
 // editor background.
 func spanLine(spans []core.Span, w int) string {
-	var sb strings.Builder
-	for _, sp := range spans {
-		if sp.Text == "" {
-			continue
-		}
-		fg, bg := core.StyleColor(sp.Style), core.StyleColor(sp.Bg)
-		if fg == "" {
-			fg = theme.CEditorFg
-		}
-		if bg == "" {
-			bg = theme.CEditorBg
-		}
-		k := mdSpanKey{fg: fg, bg: bg, bold: sp.Bold, italic: sp.Italic, under: sp.Underline, strike: sp.Strike}
-		st, ok := mdSpanStyles[k]
-		if !ok {
-			st = theme.BgFg(k.bg, k.fg).Bold(k.bold).Italic(k.italic).Underline(k.under).Strikethrough(k.strike)
-			mdSpanStyles[k] = st
-		}
-		sb.WriteString(st.Render(core.VisibleText(sp.Text)))
-	}
-	if pad := w - ansi.StringWidth(sb.String()); pad > 0 {
-		sb.WriteString(theme.StEmpty.Render(strings.Repeat(" ", pad)))
-	}
-	return sb.String()
-}
-
-// MdRows draws lines, which are the rows of a document from row top, as
-// lines of w cells (see spanRows).
-func MdRows(lines []core.Line, top int, images []core.PreviewImage, w int, img ImageOf) []string {
-	rows := make([][]core.Span, len(lines))
-	for i, l := range lines {
-		rows[i] = l.Spans
-	}
-	return spanRows(rows, top, core.TextImages(images), w, img)
+	s := inkOn(theme.CEditorBg).spans(spans)
+	return s + theme.StEmpty.Render(strings.Repeat(" ", max(0, w-ansi.StringWidth(s))))
 }
 
 // spanRows draws lines, which are the rows of a document from row top, as

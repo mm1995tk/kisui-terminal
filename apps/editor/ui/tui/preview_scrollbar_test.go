@@ -217,7 +217,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 
 func TestPreviewScrollBarPadsTruncatedGrapheme(t *testing.T) {
 	text := textOf(1, core.SideNone, core.PaneLine{
-		No: 0, Spans: textRow("x❤️").Spans, Marks: nil, Diag: nil, Guides: nil, Bright: nil, Blank: false, Words: nil, Indent: 0, Dim: false, Point: false, Note: "",
+		No: 0, Spans: textRow("x❤️").Spans, Marks: nil, Diag: nil, Guides: nil, Bright: nil, Blank: false, Words: nil, Indent: 0, Dim: false, Point: false, Right: nil, Rule: false, Note: "",
 	})
 	scroll := core.Scroll{Total: 1, Top: 0, Rows: 1, Marks: nil, Dim: false}
 	text.Edit, text.Bar = nil, &scroll

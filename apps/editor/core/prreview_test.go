@@ -13,9 +13,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -126,7 +126,7 @@ func TestCardKeys(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
@@ -145,7 +145,7 @@ func TestCardKeys(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard2
 	a.HandleKey(textKey("r"))
@@ -179,7 +179,7 @@ func TestCardKeys(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard3
 	a.HandleKey(textKey("l"))
@@ -274,7 +274,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Thread:    old,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard
 	a.Review.Seq = 5
@@ -351,7 +351,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard
 	a.HandleKey(textKey("s"))
@@ -380,7 +380,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		Thread:    th2,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard2
 	a.HandleKey(textKey("s"))
@@ -407,7 +407,7 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.Review.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
@@ -424,10 +424,10 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 }
 
-func TestCardOverlay(t *testing.T) {
+func TestCardPopup(t *testing.T) {
 	a, _ := prApp(t)
 	thread := prdata.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prdata.Comment{
-		{Author: "r", Body: "one\n\ntwo\n\nthree\n\nfour", Created: time.Time{}},
+		{Author: "r", Body: strings.Repeat("words\n\n", 20), Created: time.Time{}},
 		{Author: "me", Body: "reply", Created: time.Time{}},
 	},
 		File:     false,
@@ -435,42 +435,44 @@ func TestCardOverlay(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	th := &thread
-	prCard := PrCard{
-		Thread:    th,
-		Path:      "a.txt",
-		ByPointer: false,
-		At:        nil,
-	}
-	a.Review.Card = &prCard
+	a.ShowCard(&thread, a.CurText().Path(), false)
 	a.Review.Card.ScrollBy(99)
-	ov := a.CardOverlay(a.Review.Card, 40, 4)
-	if ov.Kind != popup.OverlayReviewCard || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
-		t.Fatalf("overlay = %+v", ov)
+	r := popupRoom()
+	p := popupNamed(t, a, view.PopupCard)
+	text := popupText(t, p)
+	rows := text.View.Rows
+	if text.ID != "T" || rows != r.Main.Rows*2/3-2 || text.View.Cols != r.Main.Width-6 {
+		t.Fatalf("text = %+v", text)
 	}
-	if ov.View.Top != ov.View.Total-4 || len(ov.Lines) != 4 || ov.Lines[0].No != ov.View.Top {
-		t.Errorf("view = %+v, %d lines (scroll is clamped to the last page)", *ov.View, len(ov.Lines))
+	last := text.View.Total - rows
+	if text.View.Top != last || len(text.Lines) != rows || text.Lines[0].No != last {
+		t.Errorf("view = %+v, %d lines (scroll is clamped to the last page)", text.View, len(text.Lines))
 	}
-	// drawing keeps the scroll as it was, past the end; FitCard brings it back,
-	// so that one row up is seen at once
+	// making the popup keeps the scroll as it was, past the end; FitPopups brings
+	// it back, so that one row up is seen at once
+	top := func() int { return popupText(t, popupNamed(t, a, view.PopupCard)).View.Top }
 	a.Review.Card.ScrollBy(-1)
-	if top := a.CardOverlay(a.Review.Card, 40, 4).View.Top; top != ov.View.Top {
-		t.Errorf("CardOverlay changed the scroll: one row up shows row %d", top)
+	if top() != last {
+		t.Errorf("making the popup changed the scroll: one row up shows row %d", top())
 	}
-	a.FitCard(40, 4)
+	a.FitPopups(r)
 	a.Review.Card.ScrollBy(-1)
-	if top := a.CardOverlay(a.Review.Card, 40, 4).View.Top; top != ov.View.Top-1 {
-		t.Errorf("one row up after FitCard shows row %d, want %d", top, ov.View.Top-1)
+	if top() != last-1 {
+		t.Errorf("one row up after FitPopups shows row %d, want %d", top(), last-1)
 	}
-	if !strings.HasPrefix(tt(ov.Hint), "rv.hint.reply1") {
-		t.Errorf("hint = %q", ov.Hint)
+	if !strings.HasPrefix(p.Hint, "rv.hint.reply1") {
+		t.Errorf("hint = %q", p.Hint)
 	}
-	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Row != 10 {
-		t.Errorf("a card in the pane of its file hangs on a line: %+v", ov)
+	row, _ := a.DiffOf(a.CurText()).RowOf(thread.Lines.End())
+	if p.At != (view.AtText{ID: a.CurText().Path(), Row: row, Rows: 1, Col: 0, Above: false}) {
+		t.Errorf("a card opened from a mark hangs from its line: %+v", p.At)
+	}
+	a.Review.Card.OnMark = false
+	if at := popupNamed(t, a, view.PopupCard).At; at != (view.AtPlace{Place: view.PlaceHead}) {
+		t.Errorf("a card whose thread is not on the line of the cursor hangs from nothing: %+v", at)
 	}
 	a.Review.Card.ScrollBy(-99)
-	ov = a.CardOverlay(a.Review.Card, 40, 4)
-	if got := ov.Lines[0].Spans[0].Text; got != "@r" {
+	if got := popupText(t, popupNamed(t, a, view.PopupCard)).Lines[0].Spans[0].Text; got != "@r" {
 		t.Errorf("first row = %q, want the author", got)
 	}
 }

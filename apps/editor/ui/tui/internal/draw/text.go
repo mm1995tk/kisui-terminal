@@ -1,6 +1,6 @@
 // Package draw turns what core says to show into the rows of the terminal UI:
-// a function for each shape of core.Screen (Text, Tree, Bar), and one for each
-// popup over it. It reads only the values it is given and the colors of the
+// a function for each shape of core.Screen (Text, Tree, Bar), and Popup for what
+// is over it. It reads only the values it is given and the colors of the
 // theme; App decides where they go.
 package draw
 
@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
@@ -54,8 +52,7 @@ func readRows(v core.Text, w int, img ImageOf) []string {
 	}
 	out := spanRows(lines, v.View.Top, v.Images, w, img)
 	for i := range out {
-		row := ansi.Truncate(out[i], w, "")
-		out[i] = theme.FitStyled(row, w, theme.StEmpty) // a wide character cut by the edge leaves a cell
+		out[i] = theme.FitStyled(out[i], w, theme.StEmpty)
 	}
 	return out
 }

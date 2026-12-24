@@ -65,9 +65,6 @@ func cellsWidth(cs []HoverCell) int {
 	return w
 }
 
-// HoverKeys is the line of keys at the bottom of the hover popup.
-func HoverKeys() msg.Msg { return msg.T("hover.keys") }
-
 // hoverTitle is the heading of a section of kind k.
 func hoverTitle(k HoverKind) msg.Msg {
 	switch k {
@@ -113,9 +110,6 @@ type HoverView struct {
 
 // MaxScroll is the largest valid scroll offset.
 func (v HoverView) MaxScroll() int { return max(0, len(v.lines)-v.Height) }
-
-// Sections is how many sections the popup has.
-func (v HoverView) Sections() int { return len(v.secs) }
 
 // SectionRow is the line of section i's heading.
 func (v HoverView) SectionRow(i int) int {
@@ -174,123 +168,59 @@ func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) Hov
 	}
 }
 
-// Overlay is the popup as a HoverOverlay: the rows in view when scrolled by
-// scroll (the rest stays in core), with View telling where they are among all
-// of them. focus is the current section, copied the one just copied (-1:
-// none). The caller says which pane it hangs on and from where.
-func (v HoverView) Overlay(scroll, focus, copied int) HoverOverlay {
-	scroll = clamp(scroll, 0, v.MaxScroll())
-	end := min(scroll+v.Height, len(v.lines))
-	viewport := style.Viewport{
-		Top:   scroll,
-		Rows:  v.Height,
-		Cols:  v.Width,
-		Total: len(v.lines),
-		Left:  0,
+// InView is the rows in view when scrolled by scroll, and top, the line the first
+// of them is. A zoomed popup has rows for all of its height.
+func (v HoverView) InView(scroll int) (top int, lines []HoverLine) {
+	top = clamp(scroll, 0, v.MaxScroll())
+	for i, l := range v.lines[top:min(top+v.Height, len(v.lines))] {
+		lines = append(lines, HoverLine{No: top + i, Rule: l.rule, Spans: cellSpans(l.cells), Head: v.head(l)})
 	}
-	var lines []HoverLine
-	for i, l := range v.lines[scroll:end] {
-		var head *HoverHead
-		var spans []style.Span
-		if l.head > 0 {
-			sec := l.head - 1
-			s := v.secs[sec]
-			severity, sevStyle := msg.Msg{Key: "", Args: nil}, style.Style("")
-			if s.kind == HoverDiagnostic {
-				severity, sevStyle = hoverSeverity(s.sev), s.sevStyle
-			}
-			hoverHead := HoverHead{
-				Title:    hoverTitle(s.kind),
-				Focus:    sec == focus,
-				Copied:   sec == copied,
-				Severity: severity,
-				SevStyle: sevStyle,
-			}
-			head = &hoverHead
+	for v.fill && len(lines) < v.Height {
+		lines = append(lines, HoverLine{No: -1, Rule: false, Spans: nil, Head: nil})
+	}
+	return top, lines
+}
+
+// Total is how many lines there are, in view or not.
+func (v HoverView) Total() int { return len(v.lines) }
+
+// head is the heading l is, or nil.
+func (v HoverView) head(l hoverLine) *HoverHead {
+	if l.head == 0 {
+		return nil
+	}
+	s := v.secs[l.head-1]
+	severity := msg.Msg{Key: "", Args: nil}
+	if s.kind == HoverDiagnostic {
+		severity = hoverSeverity(s.sev)
+	}
+	h := HoverHead{Section: l.head - 1, Title: hoverTitle(s.kind), Severity: severity, SevStyle: s.sevStyle}
+	return &h
+}
+
+// cellSpans is cs in runs of one color and one link. A link is underlined, and
+// the words of a heading are bold.
+func cellSpans(cs []HoverCell) []style.Span {
+	var spans []style.Span
+	for i := 0; i < len(cs); {
+		j := i
+		var text strings.Builder
+		for ; j < len(cs) && cs[j].St == cs[i].St && cs[j].Link == cs[i].Link; j++ {
+			text.WriteRune(cs[j].R)
 		}
-		for j := 0; j < len(l.cells); {
-			k := j
-			for k < len(l.cells) && l.cells[k].St == l.cells[j].St && l.cells[k].Link == l.cells[j].Link {
-				k++
-			}
-			runes := make([]rune, 0, k-j)
-			for _, c := range l.cells[j:k] {
-				runes = append(runes, c.R)
-			}
-			spans = append(spans, style.Span{
-				Text:      string(runes),
-				Style:     l.cells[j].St,
-				Link:      l.cells[j].Link,
-				Bg:        "",
-				Bold:      false,
-				Italic:    false,
-				Underline: l.cells[j].Link != "",
-				Strike:    false,
-			})
-			j = k
-		}
-		lines = append(lines, HoverLine{
-			No:    scroll + i,
-			Rule:  l.rule,
-			Spans: spans,
-			Head:  head,
+		spans = append(spans, style.Span{
+			Text:      text.String(),
+			Style:     cs[i].St,
+			Bg:        "",
+			Bold:      cs[i].St == style.StyleHoverHead,
+			Italic:    false,
+			Underline: cs[i].Link != "",
+			Strike:    false,
+			Link:      cs[i].Link,
 		})
+		i = j
 	}
-	for v.fill && len(lines) < v.Height { // the zoomed popup keeps its size
-		lines = append(lines, HoverLine{
-			No:    -1,
-			Spans: nil,
-			Rule:  false,
-			Head:  nil,
-		})
-	}
-	return HoverOverlay{
-		View:  viewport,
-		Hint:  HoverKeys(),
-		Pane:  "",
-		At:    nil,
-		Lines: lines,
-	}
-}
-
-// lineAt is the line under the box row row when the view is scrolled by
-// scroll, or -1 when the row is not on a line.
-func (v HoverView) lineAt(row, scroll int) int {
-	scroll = clamp(scroll, 0, v.MaxScroll())
-	if row < 1 || row > v.Height {
-		return -1
-	}
-	if n := scroll + row - 1; n < len(v.lines) {
-		return n
-	}
-	return -1
-}
-
-// HeadAt is the section whose heading is on box row row (0 is the top
-// border) when the view is scrolled by scroll.
-func (v HoverView) HeadAt(row, scroll int) (sec int, ok bool) {
-	n := v.lineAt(row, scroll)
-	if n < 0 || v.lines[n].head == 0 {
-		return 0, false
-	}
-	return v.lines[n].head - 1, true
-}
-
-// LinkAt is the URL of the link under the box cell (col, row), or "".
-func (v HoverView) LinkAt(col, row, scroll int) string {
-	n := v.lineAt(row, scroll)
-	if n < 0 {
-		return ""
-	}
-	x := 0
-	for _, c := range v.lines[n].cells {
-		w := cellWidth(c)
-		if col-2 >= x && col-2 < x+w {
-			return c.Link
-		}
-		x += w
-	}
-	return ""
+	return spans
 }
 
 // HoverPt is a cell of the text in a hover popup: Row counts the laid-out
@@ -302,26 +232,17 @@ func (p HoverPt) less(q HoverPt) bool {
 	return p.Row < q.Row || (p.Row == q.Row && p.Col < q.Col)
 }
 
-// PointAt is the cell of the text under the box cell (col, row), counted from
-// the box's top-left corner, when the view is scrolled by scroll. A point on
-// the border, the padding or past the text is brought to the nearest cell of
-// the text in view, so a drag past the edge of the box stops at the edge.
-func (v HoverView) PointAt(col, row, scroll int) HoverPt {
-	scroll = clamp(scroll, 0, v.MaxScroll())
-	r := clamp(row-1, 0, v.Height-1)
-	return HoverPt{Row: min(scroll+r, max(len(v.lines)-1, 0)), Col: clamp(col-2, 0, v.Width-1)}
-}
-
-// SelCols is the columns [s0, s1) of line row that the selection from a to b
-// (either order) covers; s0 == s1 when it covers none of it.
-func (v HoverView) SelCols(row int, a, b HoverPt) (s0, s1 int) {
+// HoverSelCols is the columns [s0, s1) of line row, w cells wide, that the
+// selection from a to b (either order) covers; s0 == s1 when it covers none of
+// it.
+func HoverSelCols(row, w int, a, b HoverPt) (s0, s1 int) {
 	if b.less(a) {
 		a, b = b, a
 	}
 	if row < a.Row || row > b.Row {
 		return 0, 0
 	}
-	s0, s1 = 0, v.Width
+	s0, s1 = 0, w
 	if row == a.Row {
 		s0 = a.Col
 	}
@@ -344,9 +265,9 @@ func (v HoverView) SelText(a, b HoverPt) string {
 		if l.rule || l.head > 0 {
 			continue
 		}
-		s0, s1 := v.SelCols(row, a, b)
+		s0, s1 := HoverSelCols(row, v.Width, a, b)
 		var sb []rune
-		for i, in := range SelectedCells(l.cells, s0, s1) {
+		for i, in := range selectedCells(l.cells, s0, s1) {
 			if in {
 				sb = append(sb, l.cells[i].R)
 			}
@@ -356,10 +277,10 @@ func (v HoverView) SelText(a, b HoverPt) string {
 	return strings.Join(out, "\n")
 }
 
-// SelectedCells says for each cell of a line whether the columns [s0, s1)
+// selectedCells says for each cell of a line whether the columns [s0, s1)
 // cover it. A character of width 0 (a combining mark) goes with the character
-// before it. The drawing and the copy both use this, so they agree.
-func SelectedCells(cs []HoverCell, s0, s1 int) []bool {
+// before it.
+func selectedCells(cs []HoverCell, s0, s1 int) []bool {
 	out := make([]bool, len(cs))
 	x := 0
 	prev := false

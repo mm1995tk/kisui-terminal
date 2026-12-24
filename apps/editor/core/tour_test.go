@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
@@ -266,9 +267,9 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 49 {
 		t.Fatalf("bubble = %d %d %v", s, e, ok)
 	}
-	ov := a.Agent.Point.Overlay(40, 5)
-	if len(ov.Lines) != 0 || ov.Title.Key != "tour.title" || !strings.Contains(ov.Hint.String(), "tour.key.next") {
-		t.Errorf("overlay = %+v", ov)
+	p := popupNamed(t, a, view.PopupPoint)
+	if len(popupText(t, p).Lines) != 0 || !strings.HasPrefix(p.Title, "tour.title(") || !strings.Contains(p.Hint, "tour.key.next") {
+		t.Errorf("popup = %+v", p)
 	}
 	// Esc closes it as any bubble, and n / p show it again
 	pressKeys(a, "esc")

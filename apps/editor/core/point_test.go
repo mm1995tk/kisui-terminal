@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
@@ -92,9 +92,12 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 51 {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
-	ov := a.Agent.Point.Overlay(40, 5)
-	if ov.Kind != popup.OverlayPoint || ov.Title.Key != "point.title" || ov.Hint.Key != "point.hint" || len(ov.Lines) != 1 || ov.Lines[0].Spans[0].Text != "the words" {
-		t.Errorf("overlay = %+v", ov)
+	bubble := popupNamed(t, a, view.PopupPoint)
+	if lines := popupText(t, bubble).Lines; !strings.HasPrefix(bubble.Title, "point.title(") || !strings.HasPrefix(bubble.Hint, "point.hint(") || len(lines) != 1 || spansText(lines[0].Spans) != "the words" {
+		t.Errorf("bubble = %+v", bubble)
+	}
+	if at := bubble.At; at != (view.AtText{ID: f, Row: 49, Rows: 3, Col: 0, Above: false}) {
+		t.Errorf("the bubble hangs from %+v, not from lines 50-52", at)
 	}
 
 	// The light fades after pointFade; the bubble stays.

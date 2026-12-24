@@ -51,4 +51,56 @@ const (
 	BorderPanes   = view.BorderPanes
 	BorderPreview = view.BorderPreview
 	BorderDiff    = view.BorderDiff
+	BorderSearch  = view.BorderSearch
+)
+
+// What is shown over the screen (Core.Popups).
+type (
+	Popup     = view.Popup
+	PopupName = view.PopupName
+	Field     = view.Field
+	List      = view.List
+	ListItem  = view.Item
+	// Where a Popup is: at a place in a text, or at a place on the screen.
+	AtText  = view.AtText
+	AtPlace = view.AtPlace
+	Place   = view.Place
+)
+
+// The names of the popups.
+const (
+	PopupFind       = view.PopupFind
+	PopupPoint      = view.PopupPoint
+	PopupCompletion = view.PopupCompletion
+	PopupHover      = view.PopupHover
+	PopupSignature  = view.PopupSignature
+	PopupCard       = view.PopupCard
+	PopupComposer   = view.PopupComposer
+	PopupMenu       = view.PopupMenu
+	PopupPalette    = view.PopupPalette
+	PopupSearch     = view.PopupSearch
+	PopupContext    = view.PopupContext
+	PopupProposal   = view.PopupProposal
+	PopupKeys       = view.PopupKeys
+	PopupTrust      = view.PopupTrust
+	PopupCmdline    = view.PopupCmdline
+	PopupConfirm    = view.PopupConfirm
+)
+
+// The places on the screen.
+const (
+	PlaceTop    = view.PlaceTop
+	PlaceFull   = view.PlaceFull
+	PlaceHead   = view.PlaceHead
+	PlaceMiddle = view.PlaceMiddle
+	PlaceBottom = view.PlaceBottom
+	PlaceCorner = view.PlaceCorner
+	PlaceFoot   = view.PlaceFoot
+)
+
+// Whether a ListItem that can be switched is on.
+const (
+	ToggleNone = view.ToggleNone
+	ToggleOn   = view.ToggleOn
+	ToggleOff  = view.ToggleOff
 )

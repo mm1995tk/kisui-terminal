@@ -5,8 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
 )
 
 // typing is a buffer that holds text with the cursor at its end.
@@ -195,19 +194,70 @@ func TestSignatureReplies(t *testing.T) {
 	}
 }
 
-func TestSignatureOverlay(t *testing.T) {
+func TestSignatureParts(t *testing.T) {
 	b := typing("f(a, b)")
-	b.Path, b.Cur.Col = "/a.go", 2
-	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
 	sh := &closed().Sig
-	sh.Take(SignatureReply{Asked: sh.Ask(b, true), Help: &help}, b, true)
-	ov := sh.Overlay()
-	if ov.Kind != popup.OverlaySignature || ov.Pane != "/a.go" || ov.At == nil || *ov.At != (buffer.Pos{Row: 0, Col: 2}) || len(ov.Lines) != 1 {
-		t.Fatalf("overlay = %+v", ov)
+	for _, c := range []struct {
+		start, end int
+		want       [3]string
+	}{
+		{start: 9, end: 17, want: [3]string{"f(a int, ", "b string", ")"}},
+		{start: 0, end: 0, want: [3]string{"f(a int, b string)", "", ""}},
+		{start: 9, end: 99, want: [3]string{"f(a int, b string)", "", ""}},
+	} {
+		help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: c.start, ParamEnd: c.end}
+		sh.Take(SignatureReply{Asked: sh.Ask(b, true), Help: &help}, b, true)
+		before, param, after := sh.Parts()
+		if got := [3]string{before, param, after}; got != c.want {
+			t.Errorf("%d-%d: %q, want %q", c.start, c.end, got, c.want)
+		}
 	}
-	sp := ov.Lines[0].Spans
-	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || sp[2].Text != ")" {
-		t.Fatalf("spans = %+v", sp)
+}
+
+// The candidates in view follow the selection, and there are never more of them
+// than there is room for.
+func TestCompletionInView(t *testing.T) {
+	items := make([]lspdata.CompletionItem, 30)
+	for i := range items {
+		items[i] = item("a" + string(rune('a'+i%26)))
+	}
+	c := completing(t, typing("a"), items...).Comp
+	for _, w := range []struct{ sel, room, top, rows int }{
+		{sel: 0, room: 40, top: 0, rows: maxShown},
+		{sel: 29, room: 40, top: 30 - maxShown, rows: maxShown},
+		{sel: 4, room: 3, top: 2, rows: 3},
+	} {
+		c.Sel = w.sel
+		if top, rows := c.InView(w.room); top != w.top || len(rows) != w.rows {
+			t.Errorf("%d in %d rows: %d from %d, want %d from %d", w.sel, w.room, len(rows), top, w.rows, w.top)
+		}
+	}
+}
+
+// The popup is laid out once for a text and a room, not on every frame and mouse
+// event: a long hover would make the editor slow.
+func TestHoverIsLaidOutOnce(t *testing.T) {
+	hp := &closed().Hover
+	hp.Show("one", nil)
+	first := hp.View(40, 10)
+	if again := hp.View(40, 10); &again.lines[0] != &first.lines[0] {
+		t.Error("the same popup was laid out again")
+	}
+	if low := hp.View(40, 6); low.Height != 2 {
+		t.Errorf("in a lower box: height %d", low.Height)
+	}
+	hp.Show("a text longer than the narrowest popup is wide", nil)
+	wide := hp.View(40, 10)
+	if wide.Width == first.Width {
+		t.Errorf("a new text was not laid out again: width %d", wide.Width)
+	}
+	theme.Activate(theme.Current())
+	if again := hp.View(40, 10); &again.lines[0] == &wide.lines[0] {
+		t.Error("a new theme did not lay it out again")
+	}
+	hp.ToggleZoom()
+	if zoomed := hp.View(40, 10); !zoomed.fill {
+		t.Error("the zoomed popup was not laid out again")
 	}
 }
 

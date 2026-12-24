@@ -193,9 +193,9 @@ func (s *State) submit() []Outcome {
 // Fit lists what matches and sizes the input, for a window w cells wide.
 func (s *State) Fit(commands []Command, w int) {
 	s.filter(commands)
-	s.Input.SetWidth(max(1, w-ansi.StringWidth(s.label())-2))
+	s.Input.SetWidth(max(1, w-ansi.StringWidth(s.Label())-2))
 }
 
 // CaretCols is how far into the window (its label, then the query) the caret is,
 // in cells.
-func (s *State) CaretCols() int { return ansi.StringWidth(s.label()) + s.Input.Caret() }
+func (s *State) CaretCols() int { return ansi.StringWidth(s.Label()) + s.Input.Caret() }

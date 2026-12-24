@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -23,19 +24,50 @@ const (
 const (
 	PressCopyPath = "copy-path"  // copy the path of the file in the pane
 	PressSplit    = "diff-split" // switch the two layouts of the diff
+
+	// These begin the operation; the number of the section follows.
+	PressHoverSection = "hover-section:" // make it the current section of the hover popup
+	PressHoverCopy    = "hover-copy:"    // copy it
 )
 
-// copyButton is the button that copies the path of title: a glyph when the
-// file icons are on, otherwise a word. It is as wide when it shows a copy, so
-// the path does not move. There is none when title has no path.
+// Press does the operation action of a button (view.Button).
+func (a *Core) Press(action string) []Effect {
+	switch action {
+	case PressCopyPath:
+		return a.CopyActivePath()
+	case PressSplit:
+		a.ToggleSplit()
+		return nil
+	}
+	if s, ok := strings.CutPrefix(action, PressHoverSection); ok {
+		if i, err := strconv.Atoi(s); err == nil {
+			a.LspUI.Hover.FocusSection(i)
+		}
+	}
+	if s, ok := strings.CutPrefix(action, PressHoverCopy); ok {
+		if i, err := strconv.Atoi(s); err == nil {
+			return a.copyHoverSection(i)
+		}
+	}
+	return nil
+}
+
+// copyWords is what a button that copies something says, and what it says for a
+// moment after that: a glyph when the file icons are on, otherwise a word.
+func (a *Core) copyWords() (copyIt, copied string) {
+	if a.Cfg.Editor.FileIcons {
+		return " " + GlyphCopy, " " + GlyphCopied
+	}
+	return a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
+}
+
+// copyButton is the button that copies the path of title. It is as wide when it
+// shows a copy, so the path does not move. There is none when title has no path.
 func (a *Core) copyButton(title Title) []style.Span {
 	if !title.Copy {
 		return nil
 	}
-	copyIt, copied := " "+GlyphCopy, " "+GlyphCopied
-	if !a.Cfg.Editor.FileIcons {
-		copyIt, copied = a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
-	}
+	copyIt, copied := a.copyWords()
 	w := max(ansi.StringWidth(copyIt), ansi.StringWidth(copied))
 	if title.Copied {
 		return []style.Span{view.Button(view.Say(cells.Fit(copied, w), style.StyleDiffAddSign), PressCopyPath)}
@@ -208,13 +240,13 @@ func (a *Core) statusBar() view.Bar {
 	}
 	right += s.Version + " "
 	bg := style.StyleAccent
-	switch ask := a.ConfirmOverlay(); {
-	case ask != nil:
+	switch question, yesNo, ask := a.asked(); {
+	case ask:
 		bg = style.StyleStatusErrBg
-		if len(ask.Items) > 0 {
+		if yesNo {
 			right = "" // the question must not be cut off
 		}
-		said += "   " + a.say(ask.Title)
+		said += "   " + a.say(question)
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg

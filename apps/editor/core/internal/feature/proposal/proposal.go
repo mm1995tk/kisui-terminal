@@ -109,11 +109,13 @@ func (s *State) Scroll(d int) {
 // drawing.
 func (s *State) Fit(h int) {
 	if p := s.First(); p != nil {
-		p.Scroll = min(p.Scroll, max(0, len(p.Lines)-max(1, h-3)))
+		p.Scroll = min(p.Scroll, max(0, len(p.Lines)-BodyRows(h)))
 	}
 }
 
-// Width and Height are the size of the box a proposal is drawn in, on a screen
-// of w columns or h rows.
-func Width(w int) int  { return min(max(w*4/5, 30), 140) }
+// Height is the height of the box a proposal is shown in, on a screen of h rows.
 func Height(h int) int { return max(4, h-4) }
+
+// BodyRows is how many of its lines a box h rows high shows at most: a title
+// and what tells the place in them take rows too.
+func BodyRows(h int) int { return max(1, h-3) }

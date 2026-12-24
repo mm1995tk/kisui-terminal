@@ -16,33 +16,6 @@ func (a *App) dvGeom(l layout) core.DiffGeom {
 	return draw.DiffGeomIn(l.editArea(), split, leftW)
 }
 
-// cursorScreen returns the screen position of the cursor cell.
-func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) {
-	if lt := a.core.DiffLeft(t); lt != nil {
-		if dv := a.core.DiffOf(t); dv != nil && len(dv.OldIdx) > 0 {
-			g := a.dvGeom(l)
-			lb := lt.Buf
-			x = l.rightX + core.GutterWidthFor(len(dv.OldIdx)) + core.VisualCol(lb.Lines[lb.Cur.Row], lb.Cur.Col) - t.Buf.ScrollCol
-			y = g.Top + dv.OldIdx[min(lb.Cur.Row, len(dv.OldIdx)-1)] - dv.Start(t.Buf.ScrollRow)
-			return x, y
-		}
-	}
-	return a.posScreen(t, l, t.Buf.Cur)
-}
-
-// posScreen is the screen cell of the character at p in t's buffer.
-func (a *App) posScreen(t *core.Tab, l layout, p core.Pos) (x, y int) {
-	b := t.Buf
-	x = l.rightX + core.GutterWidth(b) + core.VisualCol(b.Lines[p.Row], p.Col) - b.ScrollCol
-	y = l.editY + a.core.TextRowOf(t, p.Row)
-	if dv := a.core.DiffOf(t); dv != nil {
-		g := a.dvGeom(l)
-		x += g.RightX - l.rightX
-		y = g.Top + dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)] - dv.Start(b.ScrollRow)
-	}
-	return x, y
-}
-
 // diffMouseToCursor moves the cursor to the buffer line under (x, y) in a
 // diff view. Rows that exist only on the base side snap to the next line.
 func (a *App) diffMouseToCursor(t *core.Tab, dv *core.DiffView, l layout, row, col int, extend bool) bool {

@@ -12,28 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
-func TestMenuOverlay(t *testing.T) {
-	a := newTestApp(t, "x\n")
-	a.core.Helix.Pending = " "
-	title, items, ok := a.core.SpaceMenu()
-	if !ok {
-		t.Fatal("no guide after Space")
-	}
-	ov := core.MenuOverlay(title, items)
-	if ov.Kind != core.OverlayMenu || tr(ov.Title) != " Space" || ov.Pane != "" || ov.At != nil || len(ov.Items) != len(items) {
-		t.Fatalf("overlay = %+v", ov)
-	}
-	if got := ov.Items[0]; tr(got.Detail) != items[0].Key || tr(got.Label) != i18n.T(items[0].Label) {
-		t.Errorf("item = %+v", got)
-	}
-	if draw.Menu(core.MenuOverlay(core.MsgS("t"), nil), 80, 30) != nil {
-		t.Error("empty menu should draw nothing")
-	}
-	if box := draw.Menu(ov, 80, 30); len(box) < 2 {
-		t.Errorf("box = %q", box)
-	}
-}
-
 // On a low screen the `?` list takes more columns instead of losing its last
 // rows: every key of the file tree is on the screen at 80x20, in both
 // languages.
@@ -74,8 +52,8 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.core.Helix.Pending = " "
-	title, items, _ := a.core.SpaceMenu()
-	box := ansi.Strip(strings.Join(draw.Menu(core.MenuOverlay(title, items), 120, 40), "\n"))
+	_, items, _ := a.core.SpaceMenu()
+	box := ansi.Strip(strings.Join(boxOf(t, a, core.PopupMenu).Rows, "\n"))
 	for _, it := range items {
 		label := i18n.T(it.Label)
 		marked := strings.Contains(box, label+draw.GroupMark)
