@@ -10,8 +10,36 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
 
+// The most that a message of the window can say: more cells than a screen has,
+// more pixels than a cell has, and a place past the end of any text. What the
+// editor counts from them stays a number that it can count with.
+const (
+	maxCells  = 2000
+	maxPixels = 1000
+	maxPlace  = 1 << 24
+)
+
+// within is m with its numbers inside their limits. The window is a program apart,
+// which can be newer or wrong: what it says must not end the editor, and the
+// changes that are not saved with it.
+func (m request) within() request {
+	cells := func(n int) int { return core.Clamp(n, 0, maxCells) }
+	m.Cols, m.Rows = cells(m.Cols), cells(m.Rows)
+	m.Main = extent{Cols: cells(m.Main.Cols), Rows: cells(m.Main.Rows)}
+	m.Side = extent{Cols: cells(m.Side.Cols), Rows: cells(m.Side.Rows)}
+	for b, share := range m.Borders {
+		m.Borders[b] = min(1, max(0, share))
+	}
+	m.CellW, m.CellH = min(maxPixels, max(0, m.CellW)), min(maxPixels, max(0, m.CellH))
+	for _, n := range []*int{&m.From, &m.To, &m.Top, &m.Left, &m.Row, &m.Col, &m.By} {
+		*n = core.Clamp(*n, -maxPlace, maxPlace)
+	}
+	return m
+}
+
 // handle does what the message m of the window asks.
 func (s *Session) handle(m request) {
+	m = m.within()
 	switch m.T {
 	case "attach":
 		s.forget()
@@ -26,6 +54,9 @@ func (s *Session) handle(m request) {
 	case "hold":
 		if t := s.texts[m.Key]; t != nil {
 			t.want = core.RowRange{From: max(0, m.From), To: min(m.To, max(0, m.From)+maxHold)}
+			if t.want.From >= t.want.To {
+				t.want = core.RowRange{From: 0, To: 0}
+			}
 		}
 	case "view":
 		s.scrolled(m)
@@ -167,10 +198,12 @@ func (s *Session) press(m request) []core.Effect {
 	var effs []core.Effect
 	if s.split && t.side != c.Tabs.Side() {
 		effs = c.FocusPane(t.side)
+		s.measure() // the core has the widths of the pane that had the keys
 	}
-	if t.tab == nil || !t.tab.IsText() {
+	if t.tab != c.Cur() || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
 		return effs
 	}
+	defer func() { c.Follow = false }() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
 		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
@@ -221,13 +254,17 @@ func noHoverSel() hoverSel {
 	return hoverSel{text: "", on: false, a: core.HoverPt{Row: 0, Col: 0}, b: core.HoverPt{Row: 0, Col: 0}}
 }
 
+// hoverPt is where the pointer is in the text of the hover popup: over the space
+// above or left of the text, at its edge.
+func hoverPt(m request) core.HoverPt { return core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)} }
+
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m request) {
 	h := &s.core.LspUI.Hover
 	if m.Name != core.PopupHover || !h.Open() {
 		return
 	}
-	at := core.HoverPt{Row: m.Row, Col: m.Col}
+	at := hoverPt(m)
 	s.hover = hoverSel{text: h.Text, on: false, a: at, b: at}
 	s.drag.name = m.Name
 }
@@ -239,7 +276,7 @@ func (s *Session) dragPopup(m request) {
 		s.hover = noHoverSel()
 		return
 	}
-	s.hover.b = core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)}
+	s.hover.b = hoverPt(m)
 	s.hover.on = s.hover.a != s.hover.b
 	if m.T != "release" || !s.hover.on {
 		return

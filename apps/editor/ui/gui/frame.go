@@ -21,7 +21,7 @@ type text struct {
 	cols    int // the cells of its lines
 	rows    int // the rows in view
 
-	want core.RowRange // the rows the window asked to hold; none = around those in view
+	want core.RowRange // the rows the window asked to hold, and those added since (hold); none = around those in view
 	at   spot          // where the core had it when the window last knew where it is
 	held held          // the lines the window has
 	// scroll is the last scroll message of the text (scrollMsg.N).
@@ -58,6 +58,23 @@ func (s *Session) frame() []byte {
 // date, and returns the room there is.
 func (s *Session) fit() core.Room {
 	c := s.core
+	room, side := s.measure()
+	s.fitTab(c.Cur(), side, &room.Main)
+	if room.Split {
+		s.fitTab(c.OtherTab(), 1-side, &room.Other)
+	}
+	c.FitPopups(room)
+	if !c.LspUI.Hover.Open() {
+		s.hover = noHoverSel()
+	}
+	return room
+}
+
+// measure tells the core how big the panes are, and returns the room they have
+// and the side of the one with the focus. It scrolls nothing: a press gives the
+// focus to a pane of another width, and is on the text as the window shows it.
+func (s *Session) measure() (room core.Room, side int) {
+	c := s.core
 	cols := s.size.Main.Cols
 	first := cols
 	split := c.SplitWanted() && cols >= core.MinSplitW
@@ -66,7 +83,6 @@ func (s *Session) fit() core.Room {
 		first = part(cols-1, s.share(core.BorderPanes))
 	}
 	widths := [2]int{first, cols - 1 - first}
-	side := 0
 	if split {
 		side = c.Tabs.Side()
 	}
@@ -74,19 +90,11 @@ func (s *Session) fit() core.Room {
 	if split {
 		other = s.paneRoom(c.OtherTab(), widths[1-side])
 	}
-	room := core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
+	room = core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
 	c.SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
 	})
-	s.fitTab(c.Cur(), side, &room.Main)
-	if split {
-		s.fitTab(c.OtherTab(), 1-side, &room.Other)
-	}
-	c.FitPopups(room)
-	if !c.LspUI.Hover.Open() {
-		s.hover = noHoverSel()
-	}
-	return room
+	return room, side
 }
 
 // minPart is the least cells of a part of a split.
@@ -148,13 +156,25 @@ func (s *Session) fitTab(t *core.Tab, side int, r *core.PaneRoom) {
 	}
 }
 
-// hold is the rows of the text key that the window holds from now on: those it
-// asked for, unless the view has left them.
+// hold is the rows of the text key that the window holds from now on. Those it
+// asked for stay while any of them is in view, and grow with a view that sticks
+// out of them, as when lines are added at the end. A view that has left them, and
+// another text, begin again with the rows around the view.
 func (s *Session) hold(key, id string, top, rows int) core.RowRange {
-	if t := s.texts[key]; t != nil && t.id == id && t.want.From <= top && t.want.To >= top+rows {
-		return t.want
+	around := core.RowRange{From: max(0, top-rows), To: top + 2*rows}
+	t := s.texts[key]
+	if t == nil || t.id != id || t.want.From >= top+rows || t.want.To <= top {
+		return around
 	}
-	return core.RowRange{From: max(0, top-rows), To: top + 2*rows}
+	if t.want.From > top {
+		t.want.From = around.From
+		t.want.To = min(t.want.To, t.want.From+maxHold)
+	}
+	if t.want.To < top+rows {
+		t.want.To = around.To
+		t.want.From = max(t.want.From, t.want.To-maxHold)
+	}
+	return t.want
 }
 
 // The parts of a pane that a text can be, as the ends of its key.
@@ -168,10 +188,11 @@ func keyOfText(side int, part string) string { return fmt.Sprintf("%d.%s", side,
 
 // ---- the scroll ----
 
-// scrolled is the window saying where a text is.
+// scrolled is the window saying where a text is. An image and the first screen
+// are texts to the window too, and do not scroll.
 func (s *Session) scrolled(m request) {
 	t := s.texts[m.Key]
-	if t == nil || t.tab == nil || m.N > 0 && m.N < t.scroll {
+	if t == nil || t.tab == nil || !t.tab.IsText() || m.N > 0 && m.N < t.scroll {
 		return
 	}
 	if t.preview {

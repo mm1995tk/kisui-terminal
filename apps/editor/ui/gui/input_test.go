@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	goimage "image"
 	"image/png"
-
 	"path/filepath"
 	"slices"
 	"strings"
@@ -73,6 +73,92 @@ func TestPressInTheOtherPane(t *testing.T) {
 	}
 	w.take(t, s.frame())
 	w.same(t, s, "after the press")
+}
+
+// The panes can be of different widths: what is far right in the wide one is where
+// the pointer is, though the narrow one had the keys until the press.
+func TestPressInAWiderPane(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 11)+"\n", 60)})
+	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{"panes":0.8}}`)
+	s.apply(s.core.SplitOpen)
+	press(s, "esc")
+	for _, c := range []struct {
+		clicks     int
+		start, end core.Pos
+	}{
+		{clicks: 1, start: core.Pos{Row: 40, Col: 50}, end: core.Pos{Row: 41, Col: 61}},
+		{clicks: 2, start: core.Pos{Row: 40, Col: 48}, end: core.Pos{Row: 41, Col: 61}},
+	} {
+		s.apply(func() []core.Effect { return s.core.FocusPane(1) }) // the narrow one
+		w.take(t, s.frame())
+		if s.core.Tabs.Side() != 1 {
+			t.Fatal("the narrow pane does not have the keys")
+		}
+		send(s, `{"t":"view","key":"0.text","top":20,"left":0}`)
+		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":40,"col":50,"clicks":%d}`, c.clicks), `{"t":"drag","key":"0.text","row":41,"col":60}`)
+		b := s.core.CurText().Buf
+		if start, end, ok := b.Selection(); s.core.Tabs.Side() != 0 || !ok || start != c.start || end != c.end {
+			t.Errorf("%d clicks select %v to %v in pane %d, want %v to %v", c.clicks, start, end, s.core.Tabs.Side(), c.start, c.end)
+		}
+		if got := next(t, s, w, "scroll 0.text"); got != "" {
+			t.Errorf("the pane scrolls to where its cursor was: %s", got)
+		}
+	}
+}
+
+// A press is on what the window shows, which the editor may not know yet: the
+// cursor goes there, and the text stays where it is.
+func TestPressBeforeTheViewIsTold(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 40)+"\n", 200)})
+	for _, row := range []int{30, 100, 29, 0} { // the first is the row that is half in view at the bottom
+		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":%d,"col":150,"clicks":1}`, row), `{"t":"release","key":"0.text"}`)
+		if at := s.core.CurText().Buf.Cur; at.Row != row || at.Col != 150 {
+			t.Errorf("a press on row %d puts the cursor at %v", row, at)
+		}
+		w.take(t, s.frame())
+		if has(w.kinds, "scroll") {
+			t.Errorf("a press on row %d scrolls: %s", row, w.last["scroll 0.text"])
+		}
+		w.same(t, s, fmt.Sprint("a press on row ", row))
+	}
+	press(s, "l") // a key moves the cursor: it is shown
+	if got := next(t, s, w, "scroll 0.text"); got == "" {
+		t.Error("a key does not scroll to the cursor")
+	}
+}
+
+// A press on a text that is not in the pane any more, which the window is about to
+// be told, is not one on the text that is there now.
+func TestPressOnTheTextBefore(t *testing.T) {
+	s, _ := open(t, map[string]string{"a.txt": numbered(9), "b.txt": numbered(9)})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.txt")); return nil })
+	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":2}`, `{"t":"drag","key":"0.text","row":6,"col":2}`)
+	if at := s.core.CurText().Buf.Cur; at.Row != 0 || at.Col != 0 {
+		t.Errorf("the cursor of the other file is at %v", at)
+	}
+	s.frame()
+	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
+	if at := s.core.CurText().Buf.Cur; at.Row != 4 {
+		t.Errorf("a press on the file that is shown puts the cursor at %v", at)
+	}
+}
+
+// Sizes that no window has do not stop the editor.
+func TestWrongSizes(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# a\n\n---\n\n| a | b |\n|---|---|\n| c | d |\n"})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.md")); return nil })
+	press(s, "i", "x", "esc")
+	s.apply(s.core.TogglePreview)
+	for _, n := range []string{"-9", "2000000000000", "9000000000000000000"} {
+		size := strings.ReplaceAll(`{"t":"size","cols":N,"rows":N,"main":{"cols":N,"rows":N},"side":{"cols":N,"rows":N},"borders":{"preview":N,"panes":N},"cellW":N,"cellH":N}`, "N", n)
+		send(s, size)
+		w.take(t, s.frame())
+		press(s, "j")
+		w.take(t, s.frame())
+	}
+	if got := s.core.CurText().Buf.Text(); !strings.HasPrefix(got, "x# a") {
+		t.Errorf("the text is %q", got)
+	}
 }
 
 // The borders are the window's: the keys of the resize mode ask it to move them.
@@ -183,6 +269,30 @@ func TestImage(t *testing.T) {
 	}
 }
 
+// The window may say of an image what it says of any text. An image has no lines:
+// nothing comes of it.
+func TestPointerAndScrollOnAnImage(t *testing.T) {
+	var b bytes.Buffer
+	if err := png.Encode(&b, goimage.NewRGBA(goimage.Rect(0, 0, 4, 2))); err != nil {
+		t.Fatal(err)
+	}
+	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "p.png")); return nil })
+	w.take(t, s.frame())
+	if s.core.Cur().IsText() || w.lines["0.text"] == nil {
+		t.Fatal("the image is not shown")
+	}
+	for _, m := range []string{
+		`{"t":"view","key":"0.text","top":0,"left":0,"n":9}`, `{"t":"view","key":"0.text","top":7,"left":3}`, `{"t":"hold","key":"0.text","from":0,"to":300}`,
+		`{"t":"press","key":"0.text","row":2,"col":3,"clicks":1}`, `{"t":"drag","key":"0.text","row":9,"col":9}`, `{"t":"release","key":"0.text","row":9,"col":9}`,
+		`{"t":"rest","key":"0.text","row":2,"col":3}`,
+	} {
+		send(s, m)
+		w.take(t, s.frame())
+		w.same(t, s, m)
+	}
+}
+
 // A drag past the end of the preview scrolls it, and what it selects is copied.
 func TestDragInThePreview(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})
@@ -199,6 +309,27 @@ func TestDragInThePreview(t *testing.T) {
 	send(s, `{"t":"release","key":"0.preview","row":4,"col":4}`)
 	if got := next(t, s, w, "copy"); !strings.Contains(got, `"words\n\nwords"`) || !slices.Contains(w.kinds, "copied") {
 		t.Errorf("copied %q, told %v", got, w.kinds)
+	}
+}
+
+// A press on the space around the text of the hover popup selects from its edge.
+func TestPressAroundTheHoverText(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	s.update(core.HoverMsg{Text: "first words\n\nsecond", Mouse: nil})
+	w.take(t, s.frame())
+	for _, c := range []struct { // row 0 is the heading
+		from, to string
+		want     string
+	}{
+		{from: `"row":-1,"col":-3`, to: `"row":1,"col":4`, want: "first"},
+		{from: `"row":1,"col":6`, to: `"row":-5,"col":-5`, want: "first w"},
+		{from: `"row":3,"col":0`, to: `"row":900,"col":900`, want: "second"},
+	} {
+		send(s, `{"t":"press","name":"hover",`+c.from+`,"clicks":1}`, `{"t":"drag","name":"hover",`+c.to+`}`, `{"t":"release","name":"hover",`+c.to+`}`)
+		var m textMsg
+		if err := json.Unmarshal([]byte(next(t, s, w, "copy")), &m); err != nil || m.Text != c.want {
+			t.Errorf("from %s to %s copies %q, want %q (%v)", c.from, c.to, m.Text, c.want, err)
+		}
 	}
 }
 

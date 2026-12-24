@@ -2,6 +2,7 @@ package core
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
@@ -172,6 +173,48 @@ func TestPressAndDragOnText(t *testing.T) {
 	a.PointAt(1, 5, true)
 	if s, e, ok := tb.Buf.Selection(); !ok || s != (buffer.Pos{Row: 0, Col: 1}) || e.Row != 1 {
 		t.Errorf("a drag selects %+v %+v %v", s, e, ok)
+	}
+}
+
+// A UI that scrolls by itself can show more than the core knows of: a press goes
+// where it says, and only a drag stops at the edge of the view.
+func TestPressOutOfTheView(t *testing.T) {
+	a := newCoreWithText(t, strings.Repeat("some words in a line\n", 200))
+	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0})
+	tb := a.CurText()
+	for _, c := range []struct {
+		row, col int
+		want     buffer.Pos
+		word     bool // the pointer is on text: a second press selects the word
+	}{
+		{row: 10, col: 1, want: buffer.Pos{Row: 10, Col: 1}, word: true}, // the row under the last whole one
+		{row: 150, col: 17, want: buffer.Pos{Row: 150, Col: 17}, word: true},
+		{row: 3, col: 6, want: buffer.Pos{Row: 3, Col: 6}, word: true},
+		{row: 999, col: 3, want: buffer.Pos{Row: 200, Col: 0}, word: false},
+		{row: -4, col: 3, want: buffer.Pos{Row: 0, Col: 3}, word: false},
+	} {
+		if a.PressText(false, c.row, c.col, false); tb.Buf.Cur != c.want {
+			t.Errorf("a press at %d %d puts the cursor at %+v, want %+v", c.row, c.col, tb.Buf.Cur, c.want)
+		}
+		a.PressText(false, c.row, c.col, true)
+		if _, _, ok := tb.Buf.Selection(); ok != c.word {
+			t.Errorf("a double press at %d %d selects %v, want %v", c.row, c.col, ok, c.word)
+		}
+	}
+	a.PressText(false, 2, 0, false)
+	if a.PointAt(150, 90, true); tb.Buf.Cur != (buffer.Pos{Row: 9, Col: 9}) {
+		t.Errorf("a drag out of the view puts the cursor at %+v", tb.Buf.Cur)
+	}
+
+	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
+	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20})
+	d.PressText(true, 55, 6, false)
+	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
+		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
+	}
+	d.PressText(false, 70, 6, false)
+	if tb.Buf.Cur != (buffer.Pos{Row: 30, Col: 6}) {
+		t.Errorf("a press on row 70 puts the cursor of the file at %+v", tb.Buf.Cur)
 	}
 }
 
