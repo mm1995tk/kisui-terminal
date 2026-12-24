@@ -1,14 +1,13 @@
 // サイドバーの、タブの段の下の部分（ファイルツリーと CHANGES）。描くのは file-tree/TreeView.tsx と changes/ChangesView.tsx。
-// DB のタブを出している間（#374）は、ファイルツリーの場所にそのタブの接続の木（db-tree/DbTree.tsx）を出し、ファイルツリーと CHANGES は外さずに見えなくする（状態を保つ）。
+// キーを向けている Pane の App が出すものがある間は、ファイルツリーの場所をその App に渡し、ファイルツリーと CHANGES は外さずに見えなくする（状態を保つ）。
 import { T } from "../../../i18n/index.ts";
-import { Show, type JSX } from "solid-js";
+import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import type { Row } from "../../../features/workspaces/rows.ts";
-// CSS を持つ部品の import は、この順（CHANGES → ツリー → DB の木）を変えない（理由は ../page.tsx）
+// CSS を持つ部品の import は、この順（CHANGES → ツリー）を変えない（理由は ../page.tsx）
 import { ChangesView } from "./changes/ChangesView.tsx";
 import { TreeView } from "./file-tree/TreeView.tsx";
-import { DbTree } from "#apps/db/ui/tree/DbTree.tsx";
-import { dbTreeTabOf, type Handlers } from "./handlers.ts";
+import { appSideShown, type Handlers } from "./handlers.ts";
 
 /**
  * タブの段の下の、ファイルツリーの段と CHANGES の段（フォーカスしているペインで shj が動いている、フォーカスしているワークスペースだけ）。
@@ -16,11 +15,10 @@ import { dbTreeTabOf, type Handlers } from "./handlers.ts";
  */
 export function Panes(props: Handlers & { row: Row }): JSX.Element {
   const b = () => props.row.band;
-  // 出している DB のタブの id（この帯がフォーカスしているときだけ。DB の木は、フォーカスしているワークスペースのタブのもの）
-  const dbTab = () => dbTreeTabOf(props, b().focused);
+  const appShown = () => appSideShown(props, b().focused);
   // ブラウザのタブを出している間は、外さずに見えなくして、状態を保つ（#268。隠すのは帯の data-panes-hidden、sidebar.css）
   return (
-    <div class="panes" data-db={dbTab() !== undefined ? "" : undefined}>
+    <div class="panes" data-app={appShown() ? "" : undefined}>
       <div class="tabs-border">
         <div
           class="tabs-resizer"
@@ -30,13 +28,8 @@ export function Panes(props: Handlers & { row: Row }): JSX.Element {
           onDblClick={() => props.onTabsResizeReset?.()}
         />
       </div>
-      {/* DB のタブを出している間の木。ほかのタブに移れば消え、ファイルツリーに戻る */}
-      <Show when={dbTab()} keyed>
-        {(id) => (
-          <div class="tree-section db-tree-section">
-            <DbTree {...props.dbTree!(id)} />
-          </div>
-        )}
+      <Show when={appShown()}>
+        <AppPlace setPlace={(el) => props.appSide?.setPlace(el)} />
       </Show>
       {/* ファイルツリーの段。ツリーはこの段の中だけでスクロールする（行を出していなくても、段は残す） */}
       <div class="tree-section">
@@ -88,4 +81,14 @@ export function Panes(props: Handlers & { row: Row }): JSX.Element {
       </Show>
     </div>
   );
+}
+
+/** キーを向けている Pane の App が、自分のものを描く場所（base/panes/app.ts の PaneSidebar）。 */
+function AppPlace(props: {
+  setPlace: (el: HTMLElement | undefined) => void;
+}): JSX.Element {
+  let el!: HTMLDivElement;
+  onMount(() => props.setPlace(el));
+  onCleanup(() => props.setPlace(undefined));
+  return <div class="app-side" ref={el} />;
 }

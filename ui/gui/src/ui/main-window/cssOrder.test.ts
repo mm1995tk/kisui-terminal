@@ -115,8 +115,6 @@ describe("メインウィンドウの CSS の並び", () => {
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のツリー・サイドバー・Workspace switcher の規則と重ならない）
       "ui/components/inline-input.css",
       "ui/main-window/sidebar/file-tree/tree.css",
-      // サイドバーの DB のタブの木（#374。CSS Modules なので、クラス名はほかと重ならない）
-      "#apps/db/ui/tree/DbTree.module.css",
       "ui/main-window/sidebar/sidebar.css",
       // Dialog の Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Dialog が読む KeyFooter から
       "ui/components/key-footer.css",
@@ -141,6 +139,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbTabView.module.css",
+      // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
+      "#apps/db/ui/tree/DbTree.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）

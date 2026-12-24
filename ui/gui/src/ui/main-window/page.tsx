@@ -71,6 +71,7 @@ import { Notices } from "./notifications/Notices.tsx";
 import { createNotices } from "./notifications/notices.ts";
 import { UpdateBar } from "./notifications/UpdateBar.tsx";
 import { createPaneResize } from "./paneResize.ts";
+import { createAppSide } from "./sidebar/appSide.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
@@ -267,7 +268,7 @@ function MainWindow(props: {
       openMascotPicker: () => setMascotPicking(true),
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
       focusUrlBar: () => focusUi.focusUrlBar(),
-      focusDbTree: () => focusUi.focusDbTree(),
+      focusDbTree: () => appSide.focus(),
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       copyToClipboard,
       dismissLastNotice: () => notices().at(-1)?.dismiss?.(),
@@ -292,10 +293,14 @@ function MainWindow(props: {
     termLayout,
     changesOf: changes.changesOf,
     walking: workspaces.walking,
-    dbShown: () => db.shownDbTab() !== undefined,
+    appShown: () => appSide.shown(),
     treeScrollTop: fileTree.scrollTop,
     rememberTreeScroll: fileTree.rememberScroll,
     focusTerminal,
+  });
+  const appSide = createAppSide({
+    sidebarOpen: resize.sidebarOpen,
+    openSidebar: () => resize.changeSidebarOpen(true),
   });
   const focusUi = createFocus({
     els,
@@ -393,24 +398,7 @@ function MainWindow(props: {
           browser={browser}
           onTabMove={tabs.moveTabBefore}
           treeOf={fileTree.treeOf}
-          dbTabId={() => db.shownDbTab()?.id}
-          dbTree={(id) => ({
-            get catalog() {
-              return db.catalogOf(id);
-            },
-            get expanded() {
-              return db.expandedOf(id);
-            },
-            onToggle: (node, open) => db.toggleNode(id, node, open),
-            onPreview: (schema, table) => db.previewTable(id, schema, table),
-            get chosenSchema() {
-              return db.defaultSchemaOf(id);
-            },
-            onSchema: (option) => db.setDefaultSchema(id, option),
-            onReload: () => void db.reloadCatalog(id),
-            // Esc：キーを SQL の入力欄に戻す（DB のタブを出していれば、focusTerminal が入力欄に向ける）
-            onLeave: focusTerminal,
-          })}
+          appSide={appSide}
           onToggle={fileTree.toggle}
           onClose={(gid) => void workspaces.closeWorkspace(gid)}
           onRenameWorkspace={workspaces.openWorkspaceRename}
@@ -469,6 +457,7 @@ function MainWindow(props: {
           labelOf={sessions.labelOf}
           bookmarks={bookmarks}
           focusUi={focusUi}
+          sidebar={appSide.host}
           litSplit={resize.litSplit()}
           scale={scale.scale}
           setFocusError={setFocusError}
@@ -515,7 +504,7 @@ function MainWindow(props: {
         labelOf={sessions.labelOf}
         connected={(t) => sessions.states()[t]?.kind === "connected"}
         mac={IS_MAC}
-        onFocusDbTree={() => focusUi.focusDbTree()}
+        onFocusDbTree={() => appSide.focus()}
         onDetach={() => commands.runCommand({ id: "tab.detach" })}
         shownBrowserTab={pages.shownBrowserTab}
         runBrowser={commands.runBrowserOn}

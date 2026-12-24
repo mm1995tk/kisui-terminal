@@ -6,7 +6,7 @@ import type {
 import type { TreeMenuAction } from "../../../features/file-tree/menu.ts";
 import type { TreeRow } from "../../../features/file-tree/model.ts";
 import type { TreeEditView } from "./file-tree/TreeView.tsx";
-import type { DbTreeProps } from "#apps/db/ui/tree/DbTree.tsx";
+import type { AppSide } from "./appSide.ts";
 import type { NewTabKind } from "../../../features/workspaces/tabs/controller.ts";
 import type {
   ChangesShjKey,
@@ -97,10 +97,8 @@ export interface Handlers {
   onTreeEditSubmit?: (value: string) => void;
   /** ツリーの入力欄で Esc を押した（byKey）・フォーカスが外れた */
   onTreeEditCancel?: (byKey: boolean) => void;
-  /** 今のワークスペースで出している DB のタブの id（#374。出していれば、ファイルツリーの場所にそのタブの接続の木を出す。無ければ undefined） */
-  dbTabId?: () => string | undefined;
-  /** DB のタブ id の木の値と頼み（dbTabId が返した id で呼ぶ。値は getter で渡す） */
-  dbTree?: (id: string) => DbTreeProps;
+  /** キーを向けている Pane の App が、サイドバーに出すものの置き場 */
+  appSide?: Pick<AppSide, "shown" | "setPlace">;
   /** ツリーの行を右クリックした（Sidebar が内側に渡す。呼ぶ側は onTreeAction を使う） */
   onTreeMenu?: (
     target: string,
@@ -156,11 +154,8 @@ export function handlers(
     get onTabClose() {
       return props.onTabClose;
     },
-    get dbTabId() {
-      return props.dbTabId;
-    },
-    get dbTree() {
-      return props.dbTree;
+    get appSide() {
+      return props.appSide;
     },
     get treeOf() {
       return props.treeOf;
@@ -234,10 +229,7 @@ export function handlers(
   };
 }
 
-/**
- * この帯（focused は、フォーカスしている Workspace band か）に、DB の木を出すなら、その DB のタブの id。出さなければ undefined。
- * 出すかの判定は、Sidebar（段に分けるか）・BandItem（段に分けるか・パネルを隠すか）・Panes（木を描く）が同じ関数で決める。
- */
-export function dbTreeTabOf(h: Handlers, focused: boolean): string | undefined {
-  return focused && h.dbTree ? h.dbTabId?.() : undefined;
+/** この帯（focused は、フォーカスしている Workspace band か）に、App が出すものを出すか。 */
+export function appSideShown(h: Handlers, focused: boolean): boolean {
+  return focused && h.appSide?.shown() === true;
 }

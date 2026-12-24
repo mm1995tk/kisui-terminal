@@ -66,8 +66,8 @@ export function createPaneResize(deps: {
   focus: Accessor<WorkspaceFocus | null>;
   /** サイドバーの行（ワークスペースの並び） */
   rows: Accessor<Row[]>;
-  /** DB のタブを出しているか（出している間は、サイドバーのファイルツリーの場所に DB の木が出る。#374） */
-  dbShown: () => boolean;
+  /** キーを向けている Pane の App が、サイドバーに出すものがあるか */
+  appShown: () => boolean;
   /** 今出している Tab の Pane（どの Pane にキーを向けているか・Pane border を動かす） */
   tabPanes: Pick<TabPanes, "shown" | "bars" | "setBorder" | "resizeToward">;
   /** 右の欄の配置（分けていなければ、隠している間も undefined）。サイドバーの幅の上限で、どのペインにも 20 列残すのに使う */
@@ -91,7 +91,7 @@ export function createPaneResize(deps: {
     tabPanes,
     changesOf,
     walking,
-    dbShown,
+    appShown,
     focusTerminal,
   } = deps;
   /** ペインどうしの Pane border（隠している間は無い） */
@@ -438,11 +438,7 @@ export function createPaneResize(deps: {
 
   /** ファイルツリーをスクロールする要素（3 段のサイドバーのファイルツリーの段。#284）。出ていなければ undefined。 */
   function treeScroller(): HTMLElement | undefined {
-    return (
-      els.nav?.querySelector<HTMLElement>(
-        ".tree-section:not(.db-tree-section)",
-      ) ?? undefined
-    );
+    return els.nav?.querySelector<HTMLElement>(".tree-section") ?? undefined;
   }
 
   function rememberScroll(e: Event) {
@@ -457,19 +453,19 @@ export function createPaneResize(deps: {
     const f = focus();
     return (
       sidebarOpen() &&
-      !dbShown() &&
+      !appShown() &&
       f !== null &&
       changesOf(f.target, f.id) !== undefined
     );
   }
 
-  /** サイドバーを 3 段（タブ・ファイルツリー（DB のタブを出している間は DB の木）・CHANGES）に分けて出しているか（タブの段との境目を動かせるか）。ブラウザのタブを出している間は出さない。 */
+  /** サイドバーを 3 段（タブ・ファイルツリー・CHANGES。App が出すものがあれば、タブとその 2 段）に分けて出しているか（タブの段との境目を動かせるか）。 */
   function tabsShown(): boolean {
     const r = focusedRow(rows());
     return (
       sidebarOpen() &&
       r !== null &&
-      (dbShown() || (r.row.band.showTree && !shownIsPage(r.row.tabs)))
+      (appShown() || (r.row.band.showTree && !shownIsPage(r.row.tabs)))
     );
   }
 

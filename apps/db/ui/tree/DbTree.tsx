@@ -1,4 +1,4 @@
-// DB のタブ（#347）を出している間に、サイドバーのファイルツリーの場所に出す、そのタブの接続の木。
+// DB のタブ（#347）にキーを向けている間に、サイドバーに出す、そのタブの接続の木（出すのは DbSide.tsx）。
 // 上の 1 行に、その接続の既定のスキーマの欄（押すと、その場所に選ぶ一覧が開く。#378・#398）と、読み直すボタンを並べる。
 // 木には、そのスキーマのテーブル（ビューを含む）だけを並べる（列はテーブルの Structure で見る）。示すスキーマが無いときだけ、
 // スキーマ → テーブル の 2 段を出す。2 行目の入力欄に打った字でテーブルを名前で絞り込み、ほかのスキーマの合うテーブルも後ろに出す。
@@ -46,7 +46,7 @@ export interface DbTreeProps {
   onLeave: () => void;
 }
 
-/** サイドバーの、DB のタブの接続の木。キーを向ける先は data-place="dbTree" の要素（ui/main-window/focus.ts が探す）。 */
+/** サイドバーの、DB のタブの接続の木。キーを向ける先は data-place="dbTree" の要素（DbSide.tsx が探す）。 */
 export function DbTree(props: DbTreeProps): JSX.Element {
   let list: HTMLDivElement | undefined;
   let treeEl: HTMLDivElement | undefined;

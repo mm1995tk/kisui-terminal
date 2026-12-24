@@ -677,16 +677,23 @@ div.band-main {
   top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h)) / 2);
 }
 
-/* DB のタブを出している間（.panes[data-db]。#374）は、ファイルツリーの段と CHANGES を見えなくし（外さないので状態は残る）、
-   同じ場所に DB の木の段（.db-tree-section）を出す。木は段の中だけでスクロールする */
-.panes[data-db] > .tree-section:not(.db-tree-section),
-.panes[data-db] > .changes {
+/* キーを向けている Pane の App が出すものがある間（.panes[data-app]）は、ファイルツリーの段と CHANGES を見えなくする（外さないので状態は残る） */
+.panes[data-app] > .tree-section,
+.panes[data-app] > .changes {
   display: none;
 }
-.db-tree-section {
+/* キーを向けている Pane の App が描く場所。中のスクロールは App が受け持つ（App が描く要素を、場所いっぱいに広げる） */
+.app-side,
+.app-side > * {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.app-side {
   overflow: hidden;
+  border-top: 2px solid var(--color-border-strong);
 }
 /* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る。題の前に置く小さな札 */
 .tab-detached {

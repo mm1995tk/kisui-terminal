@@ -8,7 +8,7 @@ import {
   type Row,
   type TabsSnapshot,
 } from "../../../../features/workspaces/rows.ts";
-import { dbTreeTabOf, type Handlers } from "../handlers.ts";
+import { appSideShown, type Handlers } from "../handlers.ts";
 import { Panes } from "../Panes.tsx";
 import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";
@@ -44,9 +44,9 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
     const r = props.renaming;
     return r && r.gws === props.row.gws ? r : undefined;
   };
-  // shj が動いているときは 3 段に分ける（#284）。DB のタブを出している間は、shj が動いていなくても 3 段に分ける（ファイルツリーの場所に DB の木を出すため。#374）
-  const dbShown = () => dbTreeTabOf(props, b().focused) !== undefined;
-  const sections = () => b().focused && (b().showTree || dbShown());
+  // shj が動いているとき（#284）と、キーを向けている Pane の App が出すものがある間は、段に分ける
+  const appShown = () => appSideShown(props, b().focused);
+  const sections = () => b().focused && (b().showTree || appShown());
   let tabRows!: HTMLUListElement;
   revealTabs(
     () => tabRows,
@@ -64,7 +64,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
       data-focused={b().focused ? "" : undefined}
       data-sections={sections() ? "" : undefined}
       data-panes-hidden={
-        sections() && shownIsPage(tabs()) && !dbShown() ? "" : undefined
+        sections() && shownIsPage(tabs()) && !appShown() ? "" : undefined
       }
       data-health={props.row.health}
     >

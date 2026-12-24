@@ -3,6 +3,7 @@
 import { createMemo, For, Index, onCleanup, Show, type JSX } from "solid-js";
 
 import type { PaneContent, PaneView } from "./app.ts";
+import { createPaneSides, type SidebarHost } from "./createPaneSides.ts";
 import { createBorderDrag } from "./createBorderDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
@@ -53,6 +54,8 @@ export function PaneGrid(props: {
   litBorder?: string;
   /** キーを向けている Pane に、キーを向ける関数を受け取る */
   focusRef?: (focusActive: () => void) => void;
+  /** Pane の中身がサイドバーに出すものの置き場。サイドバーの無い画面では渡さない */
+  sidebar?: SidebarHost;
 }): JSX.Element {
   let el!: HTMLElement;
   const grid = () => el;
@@ -63,6 +66,8 @@ export function PaneGrid(props: {
     active: () => props.tab.active,
   });
   props.focusRef?.(focus.focusActive);
+  const host = props.sidebar;
+  const sides = host && createPaneSides(host, () => props.tab.active);
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
   const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
@@ -122,6 +127,7 @@ export function PaneGrid(props: {
     },
     focusRef: (f) => focus.register(p, f),
     onDrawn: () => markDrawn(p, true),
+    sidebar: sides?.of(p.id),
   });
 
   return (

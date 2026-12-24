@@ -373,11 +373,6 @@ export function createFocus(deps: {
         else requestAnimationFrame(() => focusProxy?.());
       });
     },
-    /** サイドバーの DB のタブの木（#348・#374）にキーを向ける。閉じているサイドバーは先に開く。木は DB のタブを出している間ずっとサイドバーに描かれている */
-    focusDbTree: () =>
-      focusInSidebar(() =>
-        els.nav?.querySelector<HTMLElement>('[data-place="dbTree"]'),
-      ),
     /** ブラウザのタブ id の URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（BrowserPane。消えるときは undefined） */
     setUrlBarFocus(id: string, f: (() => void) | undefined) {
       if (f) urlBars.set(id, f);

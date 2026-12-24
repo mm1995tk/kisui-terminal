@@ -39,7 +39,7 @@ import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import { BandItem } from "./workspaces/BandItem.tsx";
 import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { TreeMenu } from "./file-tree/TreeMenu.tsx";
-import { dbTreeTabOf, handlers, type Handlers } from "./handlers.ts";
+import { appSideShown, handlers, type Handlers } from "./handlers.ts";
 import { newTabMenuItems } from "../workspaces/newTabKey.ts";
 import { PopupMenu } from "./PopupMenu.tsx";
 import "./sidebar.css";
@@ -93,10 +93,9 @@ export function Sidebar(
         setTreeMenu({ target, id, row, x, y })
     : undefined;
   const focused = createMemo(() => focusedRow(props.rows));
-  // shj が動いているとき（と DB のタブを出している間）は、タブ・ファイルツリー・CHANGES の 3 段に分ける（#284・#374）
+  // shj が動いているとき（と、App が出すものがある間）は、タブ・ファイルツリー・CHANGES の 3 段に分ける（#284・#374）
   const sections = () =>
-    focused()?.row.band.showTree === true ||
-    dbTreeTabOf(props, true) !== undefined;
+    focused()?.row.band.showTree === true || appSideShown(props, true);
   let nav!: HTMLElement;
 
   // 固定されているものに data-stuck を付ける（背景と影をモックに合わせる）。

@@ -32,6 +32,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 | `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
 | `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
 | `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら、今の Pane に向け直す                      |
+| `createPaneSides.ts`            | キーを向けている Pane の App が、サイドバーに出すもの                      |
 | `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                        |
 | `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                   |
 | `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
@@ -64,6 +65,24 @@ const pane: PaneContent = {
 - 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
 - **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
+
+### サイドバーに出す
+
+App は、ファイルツリーやテーブルの木のような「中身を選ぶもの」を、サイドバーのタブの一覧の下に出せる。場所と、タブの一覧との境目は kisui が持ち、何を出すか・中のキー・押したときの動きは App が決める。kisui の側のコードは、何が出ているかを知らない。
+
+口は `view.sidebar`（`base/panes/app.ts` の `PaneSidebar`）。サイドバーの無い画面（Detached Window）では `undefined` なので、App は同じものを Pane の中に描く。
+
+| 口               | 使い方                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `offer({focus})` | 出すものがある間、渡しておく。`focus` は、出しているものにキーを向ける関数。無くなったら `offer(undefined)` |
+| `place()`        | 描く場所の要素。キーを向けている Pane で、サイドバーが開いている間だけある。Solid の `Portal` で描く        |
+| `open()`         | 閉じているサイドバーを開く。App のキーで、サイドバーの中へ移ったときに呼ぶ                                  |
+
+- 出るのは、キーを向けている Pane のものだけ。別の Pane に移ると消えるので、続きから見せたいもの（スクロールの位置など）は、App の Pane の側で覚える。
+- 何も出さない Pane にキーを向けている間、サイドバーはタブの一覧だけになる。
+- 場所の要素は、入れた要素をいっぱいに広げる。中のスクロールは App が受け持つ。
+
+例：`apps/db/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/window/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
 
 ### App を別のプロセスで動かす
 

@@ -96,7 +96,9 @@ test("shj が動いているときは、タブの段の下に、ファイルツ�
   assert.ok(panes.indexOf("<TreeView") < panes.indexOf("<ChangesView"));
   // ファイルツリーは、スクロールする段（.tree-section）の中。CHANGES はその外（段の下）
   assert.ok(panes.indexOf("tree-section") < panes.indexOf("<TreeView"));
-  assert.ok(panes.indexOf("<TreeView") < panes.indexOf("</div>\n      <Show"));
+  assert.ok(
+    panes.indexOf("<TreeView") < panes.lastIndexOf("</div>\n      <Show"),
+  );
   const item = tsx.slice(
     tsx.indexOf("function BandItem"),
     tsx.indexOf("export function TabRow"),
@@ -148,27 +150,19 @@ test("段の区切り（タブとツリー・ツリーと CHANGES）は、見出
   );
 });
 
-test("DB のタブを出している間は、ファイルツリーの場所に DB の木を出し、ファイルツリーと CHANGES は外さずに隠す（#374）", () => {
-  const panes = tsx.slice(
-    tsx.indexOf("function Panes"),
-    tsx.indexOf("function BandItem"),
-  );
-  // DB の木は、ファイルツリーと同じ段（.tree-section）の中に出す
-  assert.match(
-    panes,
-    /<div class="tree-section db-tree-section">\s*<DbTree \{\.\.\.props\.dbTree!\(id\)\} \/>/,
-  );
+test("App が出すものがある間は、ファイルツリーの場所を App に渡し、ファイルツリーと CHANGES は外さずに隠す", () => {
   // 見えなくするのは CSS（外さないので、開いているフォルダ・選んでいる行は残る）
   assert.match(
-    rule(
-      ".panes[data-db] > .tree-section:not(.db-tree-section),\n.panes[data-db] > .changes",
-    ),
+    rule(".panes[data-app] > .tree-section,\n.panes[data-app] > .changes"),
     /display: none;/,
   );
-  // shj が動いていなくても、DB のタブを出していれば 3 段に分け、タブの段の下にパネルを出す
+  // shj が動いていなくても、App が出すものがあれば段に分け、タブの段の下に場所を出す
   const item = tsx.slice(
     tsx.indexOf("function BandItem"),
     tsx.indexOf("export function TabRow"),
   );
-  assert.match(item, /sections\(\) && shownIsPage\(tabs\(\)\) && !dbShown\(\)/);
+  assert.match(
+    item,
+    /sections\(\) && shownIsPage\(tabs\(\)\) && !appShown\(\)/,
+  );
 });
