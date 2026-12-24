@@ -118,7 +118,10 @@ export function ContentArea(props: {
     copy: (text) =>
       void ports.clipboard.write({ kind: "text", text }).catch(() => {}),
     copied: () => copiedNotice.show(),
-    openUrl: async (url) => pages.openUrlFor(target, url, ws),
+    openUrl: async (url, by) =>
+      by === "app"
+        ? pages.openUrlChecked(target, url, ws)
+        : pages.openUrlFor(target, url, ws),
     terminal: (act, text) => void appTerminal({ target, ws, pane }, act, text),
     store: ports.store,
   });

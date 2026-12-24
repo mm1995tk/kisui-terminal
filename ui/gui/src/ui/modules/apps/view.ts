@@ -12,8 +12,11 @@ export interface AppOutside {
   copy(text: string): void;
   /** 選んだ文字をコピーした（「コピーしました」を出す） */
   copied(): void;
-  /** ブラウザで開く。開けなければ、理由を持って失敗する Promise を返す */
-  openUrl(url: string): Promise<void>;
+  /**
+   * ブラウザで開く。by が "app"（App の頼み）なら、開けなければ、画面には出さず、理由を持って失敗する Promise を返す。
+   * "user"（人が押したリンク）なら、開けなかったことは、置かれた画面が人に知らせる
+   */
+  openUrl(url: string, by: "app" | "user"): Promise<void>;
   /** 隣のターミナル（無ければ、下に分けて足す） */
   terminal(act: AppTerminalAct, text: string): void;
   /** 部品の大きさなどの記録（この PC だけ） */

@@ -282,8 +282,9 @@ function Screen(
     outside.store?.setItem(SHARES_KEY, JSON.stringify(next));
   };
 
-  const openUrl = (url: string) =>
-    void outside.openUrl(url).then(
+  /** shj に頼まれた URL を開き、結果を知らせる。 */
+  const openAsked = (url: string) =>
+    void outside.openUrl(url, "app").then(
       () => send({ t: "opened", error: "" }),
       (e: unknown) =>
         send({
@@ -301,7 +302,7 @@ function Screen(
       outside.copied();
     },
     focus: () => typing?.focus(),
-    openUrl,
+    openUrl: (url) => void outside.openUrl(url, "user").catch(() => {}),
     spans,
     root: () => root,
     layout,
@@ -458,7 +459,7 @@ function Screen(
       case "copy":
         return outside.copy(o.text);
       case "openUrl":
-        return openUrl(o.url);
+        return openAsked(o.url);
       case "terminal":
         return outside.terminal(o.act, o.text);
       case "title":

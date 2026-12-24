@@ -24,7 +24,7 @@ export interface EditorUi {
   copy(text: string): void;
   /** 打ったキーを受け直す（ポップアップの中の文字を選んだ後など） */
   focus(): void;
-  /** URL を開き、結果を shj に知らせる */
+  /** 人が押したリンクを開く */
   openUrl(url: string): void;
   /** 色と、文字の並びの作り方。テーマが替わると変わる */
   spans: Accessor<SpanMaker>;
