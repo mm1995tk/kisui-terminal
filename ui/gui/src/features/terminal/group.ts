@@ -2,7 +2,8 @@
 //
 // - ワークスペースには、ターミナルが 1 つ以上ある。
 //   何があるかは kisui serve の Workspace（terms）が決め、GUI は update() で合わせる。
-// - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は serve が持つ分割の木（Workspace.layout。grid.ts）。今使っているもの（active）に
+// - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は分割の木（Workspace.layout。grid.ts）で、
+//   木は Main Window が持つ（layouts.ts。一覧の layout は、手元の木に差し替えて届く）。今使っているもの（active）に
 //   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
 // - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
 //   （`exit`）、serve がその欄を閉じる（最後のターミナルなら、タブごと閉じる。#453。update() で合わせる）
@@ -54,8 +55,8 @@ export class TermGroup {
   private current?: TermLink;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
-  /** serve が持つ欄の配置（Workspace.layout）。古い serve では undefined */
-  private serverLayout?: PaneLayout;
+  /** 届いた欄の配置（Workspace.layout。layouts.ts の木） */
+  private givenLayout?: PaneLayout;
   private layoutKey = "";
   /** 欄の名前（Workspace.titles） */
   private titleMap: Readonly<Record<string, string>> = {};
@@ -67,7 +68,7 @@ export class TermGroup {
     tree?: PaneLayout;
   };
   private ratioRev = 0;
-  /** 動かしている Pane border の、serve にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。grid.ts）。描くときは木に重ねる */
+  /** 動かしている Pane border の、木（layouts.ts）にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。grid.ts）。描くときは木に重ねる */
   private readonly ratios = new Map<string, number>();
   /** layout.resize を送っている Pane border、送る順番を待っている最新の割合 */
   private readonly resizing = new Set<string>();
@@ -167,22 +168,22 @@ export class TermGroup {
     return this.titleMap;
   }
 
-  /** 欄の配置（分割の木）。serve の木を、いまある欄に合わせたもの。 */
+  /** 欄の配置（分割の木）。届いた木を、いまある欄に合わせたもの。 */
   get layout(): PaneLayout | undefined {
     const ids = this.paneIds;
     const key = ids.join(",");
     if (
       !this.cache ||
       this.cache.ids !== key ||
-      this.cache.src !== this.serverLayout ||
+      this.cache.src !== this.givenLayout ||
       this.cache.rev !== this.ratioRev
     ) {
       // 動かしている Pane border の割合を重ねる
-      let tree = reconcileLayout(this.serverLayout, ids);
+      let tree = reconcileLayout(this.givenLayout, ids);
       for (const [k, r] of this.ratios) tree = withRatio(tree, k, r);
       this.cache = {
         ids: key,
-        src: this.serverLayout,
+        src: this.givenLayout,
         rev: this.ratioRev,
         tree,
       };
@@ -236,7 +237,7 @@ export class TermGroup {
     const layoutChanged = lk !== this.layoutKey;
     if (layoutChanged) {
       this.layoutKey = lk;
-      this.serverLayout = layout.layout;
+      this.givenLayout = layout.layout;
     }
     const tk = JSON.stringify(layout.titles ?? null);
     const titlesChanged = tk !== this.titleKey;
@@ -289,7 +290,7 @@ export class TermGroup {
   /**
    * 欄 target（省くと今使っている欄）を dir（右・下・左・上）に分けて、新しいターミナルを足して active にする（Cmd+D・Cmd+Shift+D
    * ・Ctrl+Shift+D・Ctrl+Shift+E、ターミナルのタブの Dialog の s）。フォルダは kisui serve が決める（分けるペイン target のシェルの cwd。分からなければ start_dir）。
-   * 小さすぎて分けられなければ、serve が断った理由を onError に出して false。足したら true。
+   * 小さすぎて分けられなければ、断られた理由を onError に出して false。足したら true。
    */
   async add(
     dir: SplitDir = "right",
@@ -417,7 +418,7 @@ export class TermGroup {
   /**
    * 欄 pane（省くと active の欄）と、dir の向きの隣の欄の場所を入れ替える（ターミナルのタブの Dialog の H J K L、設定の Shortcut の pane.swap）。入れ替えるのは場所だけで、
    * フォーカスは今の欄についていく（キーを向けている欄の id は変わらない）。隣が無ければ何もせず false。
-   * 隣は move と同じ規則で決め、serve に layout.swap を送る。木は serve が持つので、画面は workspace.changed で入れ替わる。
+   * 隣は move と同じ規則で決め、layout.swap を頼む（木を持つ layouts.ts が入れ替え、入れ替えた一覧が届く）。
    */
   swap(dir: Direction, pane: string | undefined = this.activeId): boolean {
     const n = this.neighborOf(dir, pane);
@@ -441,8 +442,8 @@ export class TermGroup {
 
   /**
    * key の Pane border（grid.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
-   * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、serve に layout.resize を送る
-   * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。serve の木が追いつくまでの間は、
+   * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、layout.resize を頼む
+   * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。木（layouts.ts）が追いつくまでの間は、
    * 動かした割合を木に重ねて描く。動かせなければ（Pane border が無い・すでに小さすぎる）false。
    */
   setBorder(key: string, ratio: number): boolean {
@@ -496,7 +497,7 @@ export class TermGroup {
           this.sendBorder(key);
           return;
         }
-        // 返事の前に workspace.changed が届くので、serve の木にはもう反映されている。重ねていた割合を外す
+        // 返事の前に、変わった木が届いている。重ねていた割合を外す
         this.ratios.delete(key);
         this.ratioRev++;
         this.changed();
