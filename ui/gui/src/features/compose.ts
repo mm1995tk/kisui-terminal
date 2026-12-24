@@ -383,7 +383,7 @@ export function createFeatures(deps: {
       set: (t, ws, on) => void terminals.zoomWs(t, ws, on),
     },
     splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
-    closePage: (ref) => tabs.closeContent(ref),
+    closePage: (ref) => void tabs.closePage(ref),
     focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
@@ -421,8 +421,12 @@ export function createFeatures(deps: {
         showView: (id, view) => void db.showView(id, view),
       },
       askedTab: () => db.passwordAsk()?.tab ?? db.proposeAsk()?.tab,
-      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。聞くことは無い）
-      closeTab: (id) => tabs.closeDbTab(id),
+      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。書きかけの SQL があれば確認の Dialog）
+      closeTab: (id) => {
+        const ref = dbRef(id);
+        if (ref) void tabs.closePage(ref);
+        return !dbRef(id);
+      },
     });
   // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、種類ごとの中継（Terminal tab・Database tab）と、
   // ページの記録（Browser tab）が知っている
@@ -446,7 +450,7 @@ export function createFeatures(deps: {
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
       setTree: (id, tree) =>
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
-      closePage: (ref) => tabs.closeContent(ref),
+      closePage: (ref) => void tabs.closePage(ref),
     });
   const detach = ports.detach
     ? createDetach({

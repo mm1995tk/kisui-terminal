@@ -34,7 +34,9 @@ registerHooks({
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { browserKey, termKey, termsOf } = await import("./workspaces/model.ts");
+const { addDb, browserKey, dbKey, termKey, termsOf } =
+  await import("./workspaces/model.ts");
+const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
 const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
@@ -85,6 +87,10 @@ function fakeShell(
       ids: string[];
       focus?: string;
       capabilities?: string[];
+      /** 閉じる前に確かめること（ワークスペースの id → 理由）。force が無ければ、これを理由に閉じるのを断る */
+      busy?: Readonly<Record<string, "running" | "unsaved">>;
+      /** workspace.closeCheck を知らない古い serve */
+      noCloseCheck?: boolean;
       /** pane.cwd の答え（無ければ断る） */
       cwd?: string;
       /** term.create の dir を断る理由（data.why。無ければ足す） */
@@ -282,7 +288,23 @@ function fakeShell(
           s.focus = msg.params.id;
           reply({ rev: 2 });
           break;
+        case "workspace.closeCheck":
+          if (initial[target]?.noCloseCheck) fail("no such method");
+          else reply({ reason: initial[target]?.busy?.[msg.params.id] ?? "" });
+          break;
         case "workspace.close":
+          if (initial[target]?.busy?.[msg.params.id] && !msg.params.force) {
+            emit({
+              jsonrpc: "2.0",
+              id: msg.id,
+              error: {
+                code: ErrorCode.Busy,
+                message: "not closed",
+                data: { reason: initial[target].busy[msg.params.id] },
+              },
+            });
+            break;
+          }
           s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
           if (s.focus === msg.params.id) s.focus = null;
           s.notify("workspace.changed", { removed: [msg.params.id] });
@@ -707,6 +729,128 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(serve(LOCAL).focus, "b");
     assert.equal(f.workspaces.gws().list.length, 1);
     assert.equal(f.focusError(), null);
+  });
+
+  it("ワークスペースを閉じる前に、失うものと一緒に 1 回だけ聞く。タブの無いワークスペースは聞かない", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: { ids: ["a", "b"], focus: "a", busy: { a: "running" } },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const ids = () => serve(LOCAL).workspaces.map((w) => w.id);
+    await f.workspaces.askCloseWorkspace(gid, "sidebar");
+    const ask = f.workspaces.confirmClose();
+    assert.equal(ask?.place, "sidebar");
+    assert.equal(ask?.gws, gid);
+    assert.equal(ask?.key, undefined);
+    assert.equal(ask?.loss, "running");
+    f.workspaces.answerClose(false);
+    await settle();
+    assert.equal(f.workspaces.confirmClose(), null);
+    assert.deepEqual(ids(), ["a", "b"]);
+    // 閉じると答えたら、確かめたことは終わらせて閉じる（もう一度は聞かない）
+    await f.workspaces.askCloseWorkspace(gid, "sidebar");
+    f.workspaces.answerClose(true);
+    await settle();
+    assert.equal(f.workspaces.confirmClose(), null);
+    assert.deepEqual(ids(), ["b"]);
+    // 動いていなくても、タブがあれば聞く
+    const rest = f.workspaces.currentGws()!.id;
+    await f.workspaces.askCloseWorkspace(rest);
+    assert.equal(f.workspaces.confirmClose()?.loss, undefined);
+    assert.equal(f.workspaces.confirmClose()?.place, "dialog");
+    f.workspaces.cancelClose();
+    const made = f.workspaces.createEmptyWorkspace("empty");
+    assert.ok("id" in made);
+    await f.workspaces.askCloseWorkspace(made.id);
+    await settle();
+    assert.equal(f.workspaces.confirmClose(), null);
+    assert.ok(!f.workspaces.gws().list.some((g) => g.id === made.id));
+  });
+
+  it("失うものを聞けない古い serve では、閉じると答えたあとに断られたら、同じ所で聞き直す", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: {
+          ids: ["a"],
+          focus: "a",
+          busy: { a: "unsaved" },
+          noCloseCheck: true,
+        },
+      },
+    });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    await f.workspaces.askCloseWorkspace(gid, "switcher");
+    assert.equal(f.workspaces.confirmClose()?.loss, undefined);
+    f.workspaces.answerClose(true);
+    await settle();
+    assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+    assert.equal(f.workspaces.confirmClose()?.place, "switcher");
+    assert.equal(serve(LOCAL).workspaces.length, 1);
+    f.workspaces.answerClose(true);
+    await settle();
+    assert.equal(serve(LOCAL).workspaces.length, 0);
+  });
+
+  it("タブの行の ✕：動いているプログラムがあるときだけ、その行で聞く。聞いている間にタブが無くなったら、やめる", async () => {
+    const { f, serve } = start({
+      serves: {
+        [LOCAL]: { ids: ["a", "b"], focus: "a", busy: { a: "running" } },
+      },
+    });
+    await settle();
+    const [ga, gb] = f.workspaces.rows();
+    f.tabs.closeTabRow(gb.gws, gb.tabs.items[0].key, "switcher");
+    await settle();
+    assert.equal(f.tabs.confirmCloseTab(), null);
+    assert.deepEqual(
+      serve(LOCAL).workspaces.map((w) => w.id),
+      ["a"],
+    );
+    const key = ga.tabs.items[0].key;
+    f.tabs.closeTabRow(ga.gws, key, "switcher");
+    await settle();
+    const ask = f.tabs.confirmCloseTab();
+    assert.deepEqual(
+      [ask?.place, ask?.gws, ask?.key, ask?.loss, ask?.name],
+      ["switcher", ga.gws, key, "running", ga.tabs.items[0].title],
+    );
+    await f.workspaces.closeWorkspaceNow(ga.gws, "running");
+    await settle();
+    assert.equal(f.tabs.confirmCloseTab(), null);
+  });
+
+  it("DB のタブは、まだ実行していない SQL があるときだけ聞いて閉じる。コメントだけなら聞かない", async () => {
+    const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    await settle();
+    const gid = f.workspaces.currentGws()!.id;
+    const add = (id: string) =>
+      f.workspaces.setGws((s) =>
+        addDb(s, gid, { kind: "db", id, target: LOCAL, connection: "main" }),
+      );
+    const dbTabs = () =>
+      f.workspaces
+        .gws()
+        .list[0].tabs.flatMap((r) => (r.kind === "db" ? [r.id] : []));
+    add("d1");
+    add("d2");
+    f.db.setDraft("d1", "select 1;\n-- memo");
+    f.db.setDraft("d2", "-- memo");
+    await settle();
+    f.tabs.closeTabRow(gid, dbKey("d2"), "sidebar");
+    assert.deepEqual(dbTabs(), ["d1"]);
+    f.tabs.closeTabRow(gid, dbKey("d1"), "sidebar");
+    assert.equal(f.tabs.confirmCloseTab()?.loss, "sql");
+    f.tabs.answerCloseTab(false);
+    assert.deepEqual(dbTabs(), ["d1"]);
+    // 実行した文は履歴に残るので、聞かない
+    await f.db.runSelection("d1", "select 1;\n-- memo", 3, 3);
+    f.tabs.closeTabRow(gid, dbKey("d1"));
+    assert.equal(f.tabs.confirmCloseTab(), null);
+    assert.deepEqual(dbTabs(), []);
   });
 
   it("別のワークスペースへ移ると、フォーカスと shj のフォーカスが移り、ターミナルにキーを向ける", async () => {

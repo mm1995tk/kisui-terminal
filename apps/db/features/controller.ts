@@ -39,7 +39,7 @@ import {
   type GwsState,
   type TabRef,
 } from "#gui/features/workspaces/model.ts";
-import { statementsToRun } from "./statements.ts";
+import { splitStatements, statementsToRun } from "./statements.ts";
 import {
   activeTab,
   closeTab,
@@ -193,6 +193,22 @@ export function createDbTabs(deps: {
   function setDraft(id: string, sql: string) {
     if ((untrack(drafts)[id] ?? "") === sql) return;
     writeDrafts({ ...untrack(drafts), [id]: sql });
+  }
+
+  /** タブ id で、Window を開いてから実行した文（書きかけの SQL を、まだ実行していないものがあるかだけで見分ける） */
+  const ran = new Map<string, Set<string>>();
+  /**
+   * タブ id の入力欄に、まだ実行していない文があるか（タブを閉じると失うもの。実行した文は履歴に残る）。コメントだけの文は数えない。
+   */
+  function hasUnrunSql(id: string): boolean {
+    const sql = untrack(drafts)[id] ?? "";
+    const done = ran.get(id);
+    return (
+      !done?.has(sql.trim()) &&
+      splitStatements(sql, { mysql: kinds.get(id) === "mysql" }).some(
+        (s) => !done?.has(s.text.trim()),
+      )
+    );
   }
 
   // ---- 結果のタブと実行中の印 ----
@@ -402,6 +418,9 @@ export function createDbTabs(deps: {
     const list = sqls.filter((s) => s.trim() !== "");
     if (list.length === 0 || !refOf(id)) return;
     if (untrack(runs)[id]?.running) return;
+    const done = ran.get(id) ?? new Set();
+    ran.set(id, done);
+    for (const s of list) done.add(s.trim());
     // 前の結果のために押したページ送りを、新しい SQL の結果に持ち越さない
     queuedSteps.delete(id);
     stopped.delete(id);
@@ -980,6 +999,7 @@ export function createDbTabs(deps: {
         queuedSteps.delete(id);
         stopped.delete(id);
         kinds.delete(id);
+        ran.delete(id);
         releaseLogin(id);
         const q = all[id].running;
         if (q) cancelQuery(q);
@@ -1018,6 +1038,7 @@ export function createDbTabs(deps: {
     /** タブ id の入力欄の SQL */
     draftOf: (id: string): string => drafts()[id] ?? "",
     setDraft,
+    hasUnrunSql,
     /** タブ id の結果のタブ・実行中の印・間違い */
     runOf,
     run,

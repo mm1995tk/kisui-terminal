@@ -8,7 +8,8 @@ import type { SwitcherStart } from "../../../features/commands/run.ts";
 import type { Workspaces } from "../../../features/workspaces/controller.ts";
 import type { Tabs } from "../../../features/workspaces/tabs/controller.ts";
 import { MachinePicker } from "../sessions/MachinePicker.tsx";
-import { CloseWorkspaceCard } from "./CloseWorkspaceCard.tsx";
+import { closeAsks } from "../../../features/workspaces/closeAsk.ts";
+import { CloseCard } from "../../modules/closing/CloseCard.tsx";
 import { WorkspaceKindPicker } from "./WorkspaceKindPicker.tsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.tsx";
 import { TabMovePicker } from "./TabMovePicker.tsx";
@@ -36,9 +37,7 @@ export function WorkspaceDialogs(props: {
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const {
-    confirmClose,
-    cancelClose,
-    closeWorkspace,
+    askCloseWorkspace,
     rows,
     goRow,
     reorder,
@@ -67,9 +66,6 @@ export function WorkspaceDialogs(props: {
     createNamedTerminalTab,
     openNewBrowserTabIn,
     openDbPickerIn,
-    confirmCloseTab,
-    cancelCloseTab,
-    forceClose,
     moveTabBefore,
     tabRenameInit,
     renameTab,
@@ -79,20 +75,19 @@ export function WorkspaceDialogs(props: {
     cancelTabMove,
     submitTabMove,
   } = props.tabs;
+  // 閉じてよいかの問い。Workspace switcher の行の操作はその行の中で、行の無い操作は Dialog で聞く
+  const asks = closeAsks(props.workspaces, props.tabs);
   const closeSwitcher = () => props.onCloseSwitcher();
   return (
     <>
-      <Show when={confirmClose()} keyed>
-        {(c) => (
-          <CloseWorkspaceCard
-            name={c.name}
-            reason={c.reason}
-            onYes={() => {
-              // <Show keyed> の c は値そのものなので、Dialog を閉じたあとに読んでよい（#162・#272）
-              cancelClose();
-              void closeWorkspace(c.gws, c.reason);
-            }}
-            onNo={cancelClose}
+      <Show when={asks.at("dialog")} keyed>
+        {(a) => (
+          <CloseCard
+            what={a.key === undefined ? "workspace" : "tab"}
+            name={a.name}
+            loss={a.loss}
+            onYes={() => asks.answer("dialog", true)}
+            onNo={() => asks.answer("dialog", false)}
           />
         )}
       </Show>
@@ -117,10 +112,13 @@ export function WorkspaceDialogs(props: {
           createInit={newWorkspaceAuto}
           renameInit={renameInit}
           onRename={renameWorkspace}
-          onClose={(gid) => void closeWorkspace(gid)}
+          onClose={(gid) => void askCloseWorkspace(gid, "switcher")}
+          asking={asks.at("switcher")}
+          onAskAnswer={(yes) => asks.answer("switcher", yes)}
+          onAskCancel={asks.cancel}
           tabRenameInit={tabRenameInit}
           onTabRename={renameTab}
-          onTabClose={closeTabRow}
+          onTabClose={(gid, key) => closeTabRow(gid, key, "switcher")}
           onTabReorder={moveTabByStep}
           machines={creatable().map((m) => ({
             target: m.target,
@@ -172,17 +170,6 @@ export function WorkspaceDialogs(props: {
               void newTerminalTab(gid, t);
             }}
             onCancel={closeTabMachinePicker}
-          />
-        )}
-      </Show>
-      <Show when={confirmCloseTab()} keyed>
-        {(c) => (
-          <CloseWorkspaceCard
-            kind="tab"
-            name={c.name}
-            reason={c.reason}
-            onYes={forceClose}
-            onNo={cancelCloseTab}
           />
         )}
       </Show>

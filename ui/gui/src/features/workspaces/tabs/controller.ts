@@ -25,6 +25,7 @@ import {
   type CloseForce,
   type CloseRefusal,
 } from "../../sessions/closing.ts";
+import type { AskPlace, CloseAsk, CloseLoss } from "../closeAsk.ts";
 import type { Workspaces } from "../controller.ts";
 import {
   addBrowser,
@@ -54,6 +55,8 @@ import {
   termsOf,
   visibleTabs,
   dbRefLabel,
+  type BrowserRef,
+  type DbRef,
   type Gws,
   type GwsState,
   type TabRef,
@@ -83,7 +86,7 @@ export function createTabs(deps: {
   browserTabs: BrowserTabs;
   pages: Pick<Pages, "shownBrowserTab" | "openNewTab" | "openUrlTab">;
   /** DB のタブ（#347） */
-  db: Pick<DbTabs, "shownDbTab" | "openPicker">;
+  db: Pick<DbTabs, "shownDbTab" | "openPicker" | "hasUnrunSql">;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -216,32 +219,46 @@ export function createTabs(deps: {
     deps.revealDetached?.(ref);
   }
 
-  /** サイドバーのタブの行の ✕。種類の違う Pane を並べた Tab は、中身を全部閉じる。 */
-  function closeTabRow(gid: string, key: string) {
+  /**
+   * タブの行の ✕・Workspace switcher の x・コマンド tab.close。種類の違う Pane を並べた Tab は、中身を全部閉じる。
+   * 閉じる前に聞くことがあれば、place で聞く（AskPlace）。
+   */
+  function closeTabRow(gid: string, key: string, place: AskPlace = "dialog") {
     const g = untrack(gws).list.find((x) => x.id === gid);
     const d = g && displayTabOf(g, key);
-    if (d?.mixed) void closeAll(d.refs, titleOf(gid, d.key));
-    else if (d) closeContent(d.refs[0]);
+    if (d) void closeAll(d.refs, { place, gws: gid, key: d.key });
   }
 
   /**
-   * 種類の違う Pane を並べた Tab の中身 refs を、全部閉じる。先にターミナルのタブを順に閉じ、プログラムが動いているもの・
-   * 保存していない App のあるものがあれば、そこで止めて確認の Dialog を出す（force は、Dialog で閉じると決めたとき。残りを続ける）。ページは最後に閉じる。
+   * タブの中身 refs を、全部閉じる（種類の違う Pane を並べた Tab なら、その全部。ふつうは 1 つ）。失うものがあれば、そこで止めて
+   * at で聞く（confirmCloseTab。答えは answerCloseTab）：書きかけの SQL、保存していない App、動いているプログラム。
+   * 先にターミナルのタブを順に閉じ、ページは最後に閉じる。sure は、聞いて閉じると決めたこと（残りを続ける）。
    */
   async function closeAll(
     refs: readonly TabRef[],
-    name: string,
-    force: CloseForce = false,
+    at: Pick<CloseAsk, "place" | "gws" | "key">,
+    sure: { force: CloseForce; sql: boolean } = { force: false, sql: false },
   ) {
     const key = untrack(currentTabKey);
     const shown = refs.some((r) => refKey(r) === key);
+    const name = closeName(refs, at);
+    const ask = (loss: CloseLoss) =>
+      setConfirmCloseTab({ ...at, name, loss, refs, sure });
+    setConfirmCloseTab(null);
     setFocusError(null);
+    if (
+      !sure.sql &&
+      refs.some((r) => r.kind === "db" && deps.db.hasUnrunSql(r.id))
+    ) {
+      ask("sql");
+      return;
+    }
     try {
       for (const r of refs) {
         if (r.kind !== "term") continue;
-        const done = await closeTermTabNow(r.target, r.ws, force);
+        const done = await closeTermTabNow(r.target, r.ws, sure.force);
         if (done === "running" || done === "unsaved") {
-          setConfirmCloseTab({ refs, name, reason: done });
+          ask(done);
           return;
         }
       }
@@ -260,22 +277,36 @@ export function createTabs(deps: {
     const [first] = refs;
     const g = first && gwsOfTab(untrack(gws), refKey(first));
     const d = g && displayTabOf(g, refKey(first));
-    if (refs.length > 1 && g && d) void closeAll(refs, titleOf(g.id, d.key));
-    else if (first) closeContent(first);
+    if (refs.length > 1 && g && d)
+      void closeAll(refs, { place: "dialog", gws: g.id, key: d.key });
+    else if (first) closePage(first);
   }
 
-  /** サイドバーに出ている、Tab key の名前。 */
-  const titleOf = (gid: string, key: string): string =>
-    untrack(rows)
-      .find((r) => r.gws === gid)
-      ?.tabs.items.find((t) => t.key === key)?.title ?? "";
+  /** 人が、行の無い所（ペインを閉じる操作・Detached Window）で中身 ref を閉じた。失うものがあれば、Dialog で聞く。 */
+  function closePage(ref: TabRef): Promise<void> {
+    const g = gwsOfTab(untrack(gws), refKey(ref));
+    return g
+      ? closeAll([ref], { place: "dialog", gws: g.id, key: refKey(ref) })
+      : Promise.resolve();
+  }
 
-  /** 中身 ref を閉じる。ブラウザのタブはそのページを、ターミナルのタブはそのターミナルを終わらせる。 */
-  function closeContent(ref: TabRef) {
-    if (ref.kind === "term") {
-      void closeTermTab(ref.target, ref.ws);
-      return;
-    }
+  /** 閉じるもの refs の名前：タブの行の名前。並べた中身の 1 つだけなら、その名前。 */
+  function closeName(
+    refs: readonly TabRef[],
+    at: Pick<CloseAsk, "gws" | "key">,
+  ): string {
+    const items = untrack(rows).find((r) => r.gws === at.gws)?.tabs.items ?? [];
+    const row = items.find((t) => t.key === at.key);
+    if (row) return row.title;
+    const key = refs[0] && refKey(refs[0]);
+    return (
+      items.flatMap((t) => t.members ?? []).find((m) => m.key === key)?.title ??
+      ""
+    );
+  }
+
+  /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
+  function closeContent(ref: BrowserRef | DbRef) {
     if (ref.kind === "db") {
       const shown = deps.db.shownDbTab()?.id === ref.id;
       removeDbTab(ref.id);
@@ -287,56 +318,50 @@ export function createTabs(deps: {
     if (shown) focusTerminal();
   }
 
-  // 閉じる前に確認している（プログラムが動いている・保存していない App がある）ターミナルのタブ
+  // 閉じてよいかを聞いているタブと、閉じる中身・ここまでに確かめたこと
   const [confirmCloseTab, setConfirmCloseTab] = createSignal<
-    | { target: string; ws: WorkspaceId; name: string; reason: CloseRefusal }
-    /** 種類の違う Pane を並べた Tab の、中身の全部 */
-    | { refs: readonly TabRef[]; name: string; reason: CloseRefusal }
+    | (CloseAsk & {
+        refs: readonly TabRef[];
+        sure: { force: CloseForce; sql: boolean };
+      })
     | null
   >(null);
-  /** 確認の Dialog で、閉じると決めた。 */
-  function forceClose() {
+  // 聞いているタブが、ほかの理由（シェルが終わったなど）で閉じたら、聞くのをやめる
+  createEffect(() => {
+    const c = confirmCloseTab();
+    if (c && !c.refs.some((r) => gwsOfTab(gws(), refKey(r)))) cancelCloseTab();
+  });
+  /** 聞くのをやめる。 */
+  const cancelCloseTab = () => setConfirmCloseTab(null);
+  /** 閉じてよいかの問い（confirmCloseTab）に答えた。閉じるなら、聞いたことまでは終わらせて、残りを続ける。 */
+  function answerCloseTab(yes: boolean) {
     const c = untrack(confirmCloseTab);
-    setConfirmCloseTab(null);
-    if (c && "refs" in c) void closeAll(c.refs, c.name, c.reason);
-    else if (c) void closeTermTab(c.target, c.ws, c.reason);
+    cancelCloseTab();
+    if (!c) return;
+    // タブの行の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）
+    if (c.place === "sidebar") focusTerminal();
+    if (yes)
+      void closeAll(
+        c.refs,
+        c,
+        c.loss === "sql"
+          ? { ...c.sure, sql: true }
+          : { ...c.sure, force: c.loss ?? c.sure.force },
+      );
   }
 
   /**
-   * ターミナルのタブ 1 つを閉じる（サイドバーのタブの行の ✕。コマンド tab.close もこれを使う）。ワークスペースの最後のターミナルのタブも閉じられる
-   * （ワークスペースの最後のタブでも、ワークスペースは空になって残る。#307）。
-   * プログラムが動いている・保存していない App があると断られるので、確認の Dialog を出す（force は Dialog で閉じると決めたとき）。
-   * マシンにつながっていないタブは、閉じられないので記録から外すだけ。
-   * 出しているタブを閉じたら、同じワークスペースの隣のターミナルのタブに移る。
-   * ターミナルのタブがもう無ければ、同じワークスペースのブラウザのタブ、それも無ければ、空になったそのワークスペースに留まる。
+   * ターミナルのタブ 1 つを閉じる（Detached Window を閉じたとき）。ワークスペースの最後のターミナルのタブも閉じられる
+   * （ワークスペースの最後のタブでも、ワークスペースは空になって残る。#307）。失うものがあれば、Dialog で聞く。
    */
-  async function closeTermTab(
-    target: string,
-    ws: WorkspaceId,
-    force: CloseForce = false,
-  ) {
+  async function closeTermTab(target: string, ws: WorkspaceId) {
     const g = gwsOfTerm(untrack(gws), target, ws);
-    if (!g) return;
-    const terms = termsOf(g);
-    const i = terms.findIndex((r) => r.target === target && r.ws === ws);
-    if (i < 0) return;
-    const tw = untrack(workspaces)[target]?.find((w) => w.id === ws);
-    const name = tw ? band(tw, false).title : terms[i].title || unsetTitle();
-    setFocusError(null);
-    try {
-      const done = await closeTermTabNow(target, ws, force);
-      if (done === "running" || done === "unsaved")
-        setConfirmCloseTab({ target, ws, name, reason: done });
-    } catch (e) {
-      setFocusError({
-        title: T("err.workspace.close", { name }),
-        error: e instanceof Error ? e.message : String(e),
-      });
-    }
+    const ref = g && termsOf(g).find((r) => r.target === target && r.ws === ws);
+    if (ref) await closePage(ref);
   }
 
   /**
-   * Terminal tab 1 つを、確認の Dialog を出さずに閉じる。閉じる手順の本体で、closeTermTab（Sidebar の ✕・Command tab.close）と
+   * Terminal tab 1 つを、人に聞かずに閉じる。閉じる手順の本体で、closeAll（Sidebar の ✕・Command tab.close）と
    * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
@@ -905,7 +930,7 @@ export function createTabs(deps: {
 
   /**
    * コマンド tab.close。今出しているタブを閉じる。ブラウザのタブはそのページを閉じ、ターミナルのタブはそのターミナルを終わらせる
-   * （プログラムが動いていれば確認を出す。closeTermTab）。ワークスペースの最後のタブを閉じても、ワークスペースは空になって残る（#307）。
+   * （失うものがあれば Dialog で聞く。closeAll）。ワークスペースの最後のタブを閉じても、ワークスペースは空になって残る（#307）。
    */
   function closeCurrentTab() {
     const g = currentGws();
@@ -1022,17 +1047,16 @@ export function createTabs(deps: {
 
   return {
     removeTab,
-    /** DB のタブ id を閉じる（Detached Window を閉じたとき。#611） */
-    closeDbTab: removeDbTab,
     activateTab,
     selectTab,
     closeTabRow,
     closeTogether,
     closeContent,
-    forceClose,
-    /** 閉じる前に確認している（プログラムが動いている）ターミナルのタブ */
+    closePage,
+    /** 閉じてよいかを聞いているタブ（無ければ null） */
     confirmCloseTab,
-    cancelCloseTab: () => setConfirmCloseTab(null),
+    cancelCloseTab,
+    answerCloseTab,
     closeTermTab,
     closeTermTabNow,
     setTabName,

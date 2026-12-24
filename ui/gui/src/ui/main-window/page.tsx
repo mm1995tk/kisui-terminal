@@ -30,6 +30,7 @@ import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
 import type { ConfigMachine } from "../../features/sessions/machines.ts";
 import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
+import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
@@ -345,6 +346,9 @@ function MainWindow(props: {
     focusUi,
   });
 
+  // 閉じてよいかを、行の中で聞いているもの
+  const asks = closeAsks(workspaces, tabs);
+
   return (
     <MainWindowLayout
       ref={(el) => (els.app = el)}
@@ -366,7 +370,7 @@ function MainWindow(props: {
           // ヘッダーの名前を押すと、ワークスペースを切り替えるポップアップ（リーダーの w）を開く
           onSwitch={() => setWsSwitcher("ws")}
           onTab={tabs.selectTab}
-          onTabClose={tabs.closeTabRow}
+          onTabClose={(gid, key) => tabs.closeTabRow(gid, key, "sidebar")}
           onTabRename={tabs.renameTabRow}
           tabRenaming={
             tabs.renamingTab()
@@ -381,7 +385,10 @@ function MainWindow(props: {
           browser={browser}
           onTabMove={tabs.moveTabBefore}
           appSide={appSide}
-          onClose={(gid) => void workspaces.closeWorkspace(gid)}
+          onClose={(gid) => void workspaces.askCloseWorkspace(gid, "sidebar")}
+          asking={asks.at("sidebar")}
+          onAskAnswer={(yes) => asks.answer("sidebar", yes)}
+          onAskLeave={asks.cancel}
           onRenameWorkspace={workspaces.openWorkspaceRename}
           renaming={
             workspaces.renamingWs()

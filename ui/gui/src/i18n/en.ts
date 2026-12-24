@@ -353,16 +353,35 @@ export const en = {
   "confirm.closeLabel": "Close {name}? y: close, n: keep",
   "confirm.delete": "Delete?",
   "confirm.deleteLabel": "Delete {name}? y: delete, n: keep",
+  "confirm.remove": "Remove?",
+  "confirm.removeLabel": "Remove {name} from the list? y: remove, n: keep",
   "confirm.keys.close": "close",
   "confirm.keys.delete": "delete",
+  "confirm.keys.remove": "remove",
   "confirm.keys.no": "keep",
   "confirm.foot.asking": "Asking",
-  "closeTab.label": "Close the tab?",
-  "closeTab.title": "End the running programs?",
-  "closeTab.unsaved":
-    "An app in the terminal tab {name} has unsaved changes. Closing it loses them, and ends any running programs.",
-  "closeTab.text":
-    "A program is running in the terminal tab {name}. Closing it ends the terminal.",
+  "closeCard.workspace": "Close the workspace?",
+  "closeCard.tab": "Close the tab?",
+  "closeCard.pane": "Close the pane?",
+  "closeCard.running": "End the running programs?",
+  "closeCard.unsaved": "Discard unsaved changes?",
+  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.yes": "Close",
+  "closeCard.yes.end": "End them and close",
+  "closeCard.yes.discard": "Discard and close",
+  "closeCard.text":
+    "Closing {name} closes all its tabs and ends their terminals.",
+  "closeCard.running.unnamed":
+    "A program is running in this pane. Closing it ends the program.",
+  "closeCard.running.text":
+    "A program is running in {name}. Closing it ends the program.",
+  "closeCard.unsaved.text":
+    "An app in {name} has unsaved changes. Closing it loses them, and ends any running programs.",
+  "closeCard.sql.text":
+    "{name} has SQL that has not been run. Closing it loses the SQL.",
+  "closeLoss.running": "This also ends the running programs",
+  "closeLoss.unsaved": "Unsaved changes will be lost",
+  "closeLoss.sql": "SQL that has not been run will be lost",
   "transfer.kind.regular": "file",
   "transfer.kind.directory": "directory",
   "transfer.kind.symlink": "link",
@@ -1020,15 +1039,6 @@ export const en = {
   "update.later": "Later",
   "update.busy": "Updating…",
   "update.install": "Update and restart",
-  "closeWorkspace.label": "Close the workspace?",
-  "closeWorkspace.title": "End the running programs?",
-  "closeWorkspace.unsaved":
-    "An app in {name} has unsaved changes. Closing it loses them, and ends any running programs.",
-  "closeUnsaved.title": "Discard unsaved changes?",
-  "closeUnsaved.yes": "Discard and close",
-  "closeWorkspace.text":
-    "A program is running in a terminal of {name}. Closing ends all its terminals. Open files are saved before closing.",
-  "closeWorkspace.yes": "End them and close",
   "askpass.label": "ssh question",
   "askpass.machine": "Connecting to",
   "askpass.prompt": "Text from ssh (the server you connect to can choose it)",

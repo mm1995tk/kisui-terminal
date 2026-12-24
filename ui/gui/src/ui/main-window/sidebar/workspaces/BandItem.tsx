@@ -8,6 +8,9 @@ import {
   type TabsSnapshot,
 } from "../../../../features/workspaces/rows.ts";
 import { appSideShown, type Handlers } from "../handlers.ts";
+import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
+import { closeLossText } from "../../../modules/closing/closeLossText.ts";
+import { ConfirmBelow } from "../../../components/ConfirmInline.tsx";
 import { Panes } from "../Panes.tsx";
 import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";
@@ -72,6 +75,22 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
           </div>
         )}
       </Show>
+      <Show when={askedIn(props.asking, props.row.gws)}>
+        {(a) => (
+          <div class="band-ask">
+            <ConfirmBelow
+              ask={T("confirm.close")}
+              label={T("confirm.closeLabel", { name: a().name })}
+              note={closeLossText(a().loss)}
+              yes={T("confirm.keys.close")}
+              takeFocus
+              onYes={() => props.onAskAnswer?.(true)}
+              onNo={() => props.onAskAnswer?.(false)}
+              onLeave={() => props.onAskLeave?.()}
+            />
+          </div>
+        )}
+      </Show>
       <ul
         class="tab-rows"
         ref={tabRows}
@@ -105,6 +124,10 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
                       ? props.tabRenaming
                       : undefined
                   }
+                  asking={askedIn(props.asking, props.row.gws, key)}
+                  askTakesFocus
+                  onAskAnswer={(yes) => props.onAskAnswer?.(yes)}
+                  onAskLeave={() => props.onAskLeave?.()}
                   onRenameSubmit={(name) => props.onTabRenameSubmit?.(name)}
                   onRenameCancel={(byKey) => props.onTabRenameCancel?.(byKey)}
                 />
