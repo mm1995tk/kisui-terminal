@@ -32,23 +32,23 @@ var (
 	isRemoteSession = core.IsRemoteSession
 )
 
-// OpenURL opens url and tells the core how it went (core.OpenURLResult). In the
+// OpenURL opens u and tells the core how it went (core.OpenURLResult). In the
 // primary terminal of a GUI workspace it asks the GUI, which opens the URL in the
 // browser of the machine it runs on (the editor may run on another machine, over
 // SSH, where a browser opened here would not appear on the user's screen).
 // Elsewhere it uses the opener of this machine, and over SSH it does not try.
-func (a *App) OpenURL(url string) {
+func (a *App) OpenURL(u core.URLToOpen) {
 	if g := a.mux.gui; g != nil {
 		a.later = append(a.later, func() tea.Msg {
-			return core.OpenURLResult{URL: url, Err: g.OpenBrowser(url)}
+			return core.OpenURLResult{Asked: u, Err: g.OpenBrowser(u.URL)}
 		})
 		return
 	}
 	a.later = append(a.later, func() tea.Msg {
 		if isRemoteSession() {
-			return core.OpenURLResult{URL: url, Err: core.ErrRemoteSession}
+			return core.OpenURLResult{Asked: u, Err: core.ErrRemoteSession}
 		}
-		return core.OpenURLResult{URL: url, Err: openExternal(url)}
+		return core.OpenURLResult{Asked: u, Err: openExternal(u.URL)}
 	})
 }
 

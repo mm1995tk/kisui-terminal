@@ -26,9 +26,9 @@ type Port interface {
 type SystemPort interface {
 	// WriteClipboard puts text on the user's OS clipboard.
 	WriteClipboard(text string)
-	// OpenURL opens url in the user's browser. A UI that can tell whether it
+	// OpenURL opens u in the user's browser. A UI that can tell whether it
 	// worked answers with an OpenURLResult.
-	OpenURL(url string)
+	OpenURL(u URLToOpen)
 	// Exit says the program may end.
 	Exit()
 }
@@ -100,7 +100,7 @@ type DisplayPort interface {
 type nopPort struct{}
 
 func (nopPort) WriteClipboard(string)     {}
-func (nopPort) OpenURL(string)            {}
+func (nopPort) OpenURL(URLToOpen)         {}
 func (nopPort) Exit()                     {}
 func (nopPort) ShowSide(bool)             {}
 func (nopPort) ShowTerm(bool)             {}

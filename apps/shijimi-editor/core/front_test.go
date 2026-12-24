@@ -21,7 +21,7 @@ type testFront struct {
 	resize      bool
 	clip        string
 	selCopied   int
-	urls        []string
+	urls        []URLToOpen
 	exited      bool
 	termKeys    []keys.Key
 	termRuns    []string
@@ -35,7 +35,7 @@ type testFront struct {
 
 // testFront is also the Port, recording what the core asks of the UI.
 func (f *testFront) WriteClipboard(s string) { f.clip = s }
-func (f *testFront) OpenURL(u string)        { f.urls = append(f.urls, u) }
+func (f *testFront) OpenURL(u URLToOpen)     { f.urls = append(f.urls, u) }
 func (f *testFront) Exit()                   { f.exited = true }
 
 func (f *testFront) ShowSide(on bool) { f.side = on; f.push() }

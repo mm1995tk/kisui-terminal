@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/mm1995tk/shijimi-editor/core"
 )
 
 // runLater runs what the app queued (the result of Port.OpenURL) and feeds the
@@ -27,7 +28,7 @@ func TestOpenURLRunsOpener(t *testing.T) {
 	openExternal = func(u string) error { opened = u; return nil }
 	defer func() { openExternal = old }()
 
-	a.OpenURL("https://a.example")
+	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
 	if opened != "https://a.example" || a.core.Status.Err {
 		t.Fatalf("opened %q err %v", opened, a.core.Status.Err)
@@ -43,7 +44,7 @@ func TestOpenURLOpenerFailureShown(t *testing.T) {
 	openExternal = func(string) error { return errors.New("xdg-open が失敗しました") }
 	defer func() { openExternal = old }()
 
-	a.OpenURL("https://a.example")
+	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
 	if !a.core.Status.Err {
 		t.Fatalf("opener failure must be shown as error, msg %q", a.core.Status.Msg)
@@ -59,7 +60,7 @@ func TestOpenURLOverSSHNotOpened(t *testing.T) {
 	openExternal = func(u string) error { t.Fatalf("opened %q over SSH", u); return nil }
 	isRemoteSession = func() bool { return true }
 
-	a.OpenURL("https://a.example")
+	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
 	if !a.core.Status.Err {
 		t.Fatalf("expected an error, msg %q", a.core.Status.Msg)

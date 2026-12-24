@@ -291,13 +291,13 @@ func TestGUIOpenURL(t *testing.T) {
 	openExternal = func(string) error { t.Fatal("the opener must not run in the GUI"); return nil }
 	defer func() { openExternal = old }()
 
-	a.OpenURL("http://localhost:3000/x")
+	a.OpenURL(core.URLToOpen{URL: "http://localhost:3000/x", CopyIfNot: false})
 	runLater(a)
 	if len(got) != 1 || got[0].Op != "open" || got[0].Kind != "browser" || got[0].URL != "http://localhost:3000/x" || a.core.Status.Err {
 		t.Fatalf("request: %+v err %v %q", got, a.core.Status.Err, a.core.Status.Msg)
 	}
 	fail = errors.New("too many panes")
-	a.OpenURL("https://example.com")
+	a.OpenURL(core.URLToOpen{URL: "https://example.com", CopyIfNot: false})
 	runLater(a)
 	if !a.core.Status.Err {
 		t.Fatalf("a refusal is an error on the status line: %q", a.core.Status.Msg)

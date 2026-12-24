@@ -40,27 +40,26 @@ type Core struct {
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
-	Root           string
-	GitTop         string
-	Cfg            *config.Config
-	port           Port   // the UI's side of what the core cannot do itself (New)
-	releases       bool   // the terminal reports key releases (the ReleasesReported input)
-	copyOnOpenFail string // the URL openPRURL asked to open: copy it if that fails
-	Lsp            *lsp.Manager
-	Focus          Focus
-	Explorer       *explorer.Tree // the file tree (explorer.go)
-	shared         *Shared        // what the process has one of (open files, the build)
-	Pal            *Palette
-	symbolServer   *lsp.Client // the server the open list of the project's symbols asks (symbols.go)
-	Search         *search.Panel
-	Tabs           []*Tab
-	jumps          jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
-	Active         int
-	Branch         string
-	Gd             gitdiff.State
-	onLeft         bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
-	Confirm        *YesNo      // a y/n question on the status line
-	Trust          folderTrust // whether the folder is trusted, and the questions about it (trust.go)
+	Root         string
+	GitTop       string
+	Cfg          *config.Config
+	port         Port // the UI's side of what the core cannot do itself (New)
+	releases     bool // the terminal reports key releases (the ReleasesReported input)
+	Lsp          *lsp.Manager
+	Focus        Focus
+	Explorer     *explorer.Tree // the file tree (explorer.go)
+	shared       *Shared        // what the process has one of (open files, the build)
+	Pal          *Palette
+	symbolServer *lsp.Client // the server the open list of the project's symbols asks (symbols.go)
+	Search       *search.Panel
+	Tabs         []*Tab
+	jumps        jumplist.List // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
+	Active       int
+	Branch       string
+	Gd           gitdiff.State
+	onLeft       bool        // while a key acts on the left side of diff mode, Cur is its tab (diffleft.go)
+	Confirm      *YesNo      // a y/n question on the status line
+	Trust        folderTrust // whether the folder is trusted, and the questions about it (trust.go)
 
 	Helix helix.State // the modal editing: the mode, the keys pending, the register and what "." repeats (helix.go)
 
@@ -187,18 +186,17 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			focusChanges:  nil,
 			changesSpace:  false,
 		},
-		keyHelp:        0,
-		GitTop:         "",
-		releases:       false,
-		copyOnOpenFail: "",
-		symbolServer:   nil,
-		Tabs:           nil,
-		jumps:          jumplist.List{},
-		Active:         0,
-		Branch:         "",
-		onLeft:         false,
-		Confirm:        nil,
-		Review:         review.NewState(),
+		keyHelp:      0,
+		GitTop:       "",
+		releases:     false,
+		symbolServer: nil,
+		Tabs:         nil,
+		jumps:        jumplist.List{},
+		Active:       0,
+		Branch:       "",
+		onLeft:       false,
+		Confirm:      nil,
+		Review:       review.NewState(),
 		Helix: helix.State{
 			Mode:       ModeNormal,
 			Pending:    "",

@@ -29,7 +29,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
-	if len(f.urls) != 1 || f.urls[0] != "https://a.example" || a.Status.Err {
+	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.Status.Err {
 		t.Fatalf("url %v err %v", f.urls, a.Status.Err)
 	}
 	if ran, _ := filepath.Glob(filepath.Join(bin, "*.ran")); len(ran) != 0 {
@@ -40,15 +40,15 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 // How opening went comes back as an event.
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.Update(OpenURLResult{URL: "https://a.example", Err: nil})
+	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: nil})
 	if a.Status.Err || a.Status.Msg.IsZero() {
 		t.Fatalf("opened: msg %q err %v", a.Status.Msg, a.Status.Err)
 	}
-	a.Update(OpenURLResult{URL: "https://a.example", Err: errors.New("boom")})
+	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: errors.New("boom")})
 	if !a.Status.Err {
 		t.Fatalf("failure not shown: %q", a.Status.Msg)
 	}
-	a.Update(OpenURLResult{URL: "https://a.example", Err: ErrRemoteSession})
+	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: ErrRemoteSession})
 	if !a.Status.Err {
 		t.Fatalf("remote not shown as error: %q", a.Status.Msg)
 	}
@@ -99,10 +99,10 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}
 		a.Gd.Pr = &info
 		a.openPRURL()
-		if len(f.urls) != 1 || f.urls[0] != url {
+		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
-		a.Update(OpenURLResult{URL: url, Err: err})
+		a.Update(OpenURLResult{Asked: f.urls[0], Err: err})
 		if a.Helix.Register != url || a.Status.Err {
 			t.Fatalf("%s: clip %q err %v msg %q", name, a.Helix.Register, a.Status.Err, a.Status.Msg)
 		}
@@ -126,9 +126,14 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.Gd.Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
-	a.Update(OpenURLResult{URL: url, Err: errors.New("boom")})
+	f := a.port.(*testFront)
+	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
 	if a.Helix.Register != "" || !a.Status.Err {
 		t.Fatalf("plain open copied: clip %q err %v", a.Helix.Register, a.Status.Err)
+	}
+	a.Update(OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
+	if a.Helix.Register != url || a.Status.Err {
+		t.Fatalf("the pull request's answer came last: clip %q err %v", a.Helix.Register, a.Status.Err)
 	}
 }
 
