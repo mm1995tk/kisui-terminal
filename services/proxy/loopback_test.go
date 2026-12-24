@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -342,6 +343,136 @@ func TestSubdomainOfLocalhostIsDialedAsResolved(t *testing.T) {
 	base := p.EnableLoopback(false)
 	check("app."+base, "other")
 	check("none."+base, "localhost")
+}
+
+// リモートのマシンのページは、どんな書き方でも、このマシンのサービスに届かない（行き先には `http://localhost:3000` の Origin を見せるので、
+// 届くと、このマシンで開発中のページを許すサービスの応答を読めてしまう）。
+func TestRemotePageCannotReachThisMachine(t *testing.T) {
+	var reached atomic.Int32
+	ln, err := net.Listen("tcp", ":0") // LAN のアドレスでも IPv6 でも待ち受ける
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+	}))
+	_ = api.Listener.Close()
+	api.Listener = ln
+	api.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateNew {
+			reached.Add(1)
+		}
+	}
+	api.Start()
+	defer api.Close()
+	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, r.URL.Query().Get("to"), http.StatusFound)
+	}))
+	defer page.Close()
+
+	p, store, ca, addr := startProxyWithHosts(t, nil, map[string]string{
+		"api.test":       "127.0.0.1",
+		"app.localhost":  "127.0.0.1",
+		"2130706433":     "127.0.0.1", // OS の名前の引き方は、10 進・16 進の書き方も IP アドレスとして読む
+		"v6.test":        "::1",
+		"mapped.test":    "::ffff:127.0.0.1",
+		"any.test":       "0.0.0.0",
+		"other.loopback": "127.0.0.2",
+	})
+	base := p.EnableLoopback(true)
+	p.RelayLoopback(3000, portOf(t, page.URL))
+	hosts := []string{
+		base, base + ".", "app." + base, "ip4--127-0-0-1." + base, "ip6--1." + base,
+		"localhost", "localhost.", "app.localhost", "none.localhost", "127.0.0.1", "0.0.0.0", "[::1]", "[::]", "[::ffff:127.0.0.1]",
+		"api.test", "2130706433", "v6.test", "mapped.test", "any.test", "other.loopback",
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && !n.IP.IsLinkLocalUnicast() {
+			hosts = append(hosts, strings.TrimSuffix(net.JoinHostPort(n.IP.String(), ""), ":"))
+		}
+	}
+	c := clientVia(t, addr, ca.Pool())
+	origin := "http://" + base + ":3000"
+	refused := func(how, u string, header http.Header) {
+		t.Helper()
+		req, err := http.NewRequest("GET", u, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header = header
+		req.Header.Set("Origin", origin)
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadGateway || resp.Header.Get("Access-Control-Allow-Origin") != "" || reached.Swap(0) != 0 {
+			t.Errorf("%s %s reached this machine: %d %v", how, u, resp.StatusCode, resp.Header)
+		}
+	}
+	// tunnel は、CONNECT のあとに first を送り、つながらずに閉じる（つなぐ前に断られる）ことを確かめる
+	tunnel := func(how, host, first string) {
+		t.Helper()
+		conn, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		_, _ = io.WriteString(conn, "CONNECT "+host+":"+port+" HTTP/1.1\r\nHost: "+host+"\r\n\r\n"+first)
+		got, err := io.ReadAll(conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(got), "Access-Control") || reached.Swap(0) != 0 {
+			t.Errorf("%s %s reached this machine: %s", how, host, got)
+		}
+	}
+	for _, h := range hosts {
+		u := "http://" + h + ":" + port + "/"
+		refused("fetch", u, http.Header{})
+		refused("WebSocket", u, http.Header{"Connection": {"Upgrade"}, "Upgrade": {"websocket"}})
+		refused("redirect", origin+"/?to="+url.QueryEscape(u), http.Header{})
+		tunnel("CONNECT with HTTP", h, "GET / HTTP/1.1\r\nHost: "+h+"\r\nOrigin: "+origin+"\r\nConnection: close\r\n\r\n")
+		tunnel("CONNECT with another protocol", h, "\x00not HTTP")
+	}
+	p.SetIntercept(false)
+	for _, h := range hosts {
+		tunnel("CONNECT without interception", h, "")
+	}
+	p.SetIntercept(true)
+	// パネルからの送り直しも、同じ
+	from := waitDone(t, store, 1)[0].ID
+	if _, err := p.Resend(Resend{From: from, Method: "GET", URL: "http://api.test:" + port + "/resent", Header: nil, ConnectTo: "", Body: nil}); err != nil {
+		t.Fatal(err)
+	}
+	waitDone(t, store, len(store.Summaries()))
+	if n := reached.Load(); n != 0 {
+		t.Errorf("a resent request reached this machine (%d)", n)
+	}
+
+	// 中継の待ち受け口と、ほかのマシンには、つなげる
+	l := p.loop.Load()
+	for _, to := range []string{strings.TrimPrefix(page.URL, "http://"), "192.0.2.1:443", "[2001:db8::1]:443"} {
+		if err := l.guard(t.Context(), "tcp", to, nil); err != nil {
+			t.Errorf("%s was refused: %v", to, err)
+		}
+	}
+	// このマシンのページ（別名の指す先がこのマシン）は、プロキシを通さないときと同じに、つなげる
+	p.EnableLoopback(false)
+	resp, err := c.Get("http://api.test:" + port + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("a page of this machine got %d", resp.StatusCode)
+	}
 }
 
 func TestProxyRefusesItselfByAnyLoopbackName(t *testing.T) {

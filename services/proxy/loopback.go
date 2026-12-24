@@ -20,6 +20,7 @@ package proxy
 // 扱うため（crypto.subtle・Service Worker などが、別名でも使える）。
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -31,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // loopback は、プロキシ 1 つの別名。
@@ -41,7 +43,8 @@ type loopback struct {
 
 	mu sync.Mutex
 	// remote は、別名の指す先が、このマシンではなくリモートのマシンのループバック（Window が、ポートごとに手元の待ち受けへ
-	// 中継している）。中継の無いポートへは送らない（このマシンの同じポートの、別のサービスに届くため）
+	// 中継している）。中継の無いポートへは送らない（このマシンの同じポートの、別のサービスに届くため）。別名でない書き方でも、
+	// このマシンへは、中継の待ち受け口のほかにつながない（guard）
 	remote bool
 	relays map[string]string // リモートのポート → 中継の手元の待ち受け口（host:port）
 }
@@ -179,6 +182,57 @@ func (l *loopback) relay(host, scheme string) (string, error) {
 		return to, nil
 	}
 	return "", fmt.Errorf("port %s of the remote machine is not relayed; open it in the URL bar first", port)
+}
+
+// guard は、行き先につなぐ直前の確かめ（net.Dialer の ControlContext）。別名の指す先がリモートのマシンのとき、このマシン自身へは、
+// 中継の待ち受け口のほかにつながない。行き先には、別名の代わりに `http://localhost:…` の Origin を見せるので、つなぐと、リモートの
+// マシンのページが、このマシンのサービスから、このマシンで開発中のページに見え、応答を読めてしまう。
+// 名前の書き方（127.0.0.1 を引く名前・末尾の点・10 進の IP アドレスなど）で見分けると漏れるので、名前を引いたあとの、本当につなぐ
+// アドレスを見る。
+func (l *loopback) guard(_ context.Context, _, address string, _ syscall.RawConn) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.remote {
+		return nil
+	}
+	for _, to := range l.relays {
+		if address == to {
+			return nil
+		}
+	}
+	to, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return err
+	}
+	own, err := ownAddr(to.Addr())
+	if err != nil {
+		return err
+	}
+	if own {
+		return fmt.Errorf("a page of a remote machine cannot connect to this machine (%s)", address)
+	}
+	return nil
+}
+
+// ownAddr は、ip につなぐと、このマシン自身に届くか：ループバック・未指定のアドレス（0.0.0.0 など。OS がループバックにつなぐ）・
+// このマシンのネットワークのアドレス（LAN・VPN など。すべてのアドレスで待ち受けているサービスに届く）。
+func ownAddr(ip netip.Addr) (bool, error) {
+	ip = ip.Unmap().WithZone("")
+	if ip.IsLoopback() || ip.IsUnspecified() {
+		return true, nil
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false, err
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			if own, ok := netip.AddrFromSlice(n.IP); ok && own.Unmap() == ip {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // dialFor は、パネルで書いた行き先 target（元のホストの host:port）に、実際につなぐ先（relay）。ループバックでなければ ""。

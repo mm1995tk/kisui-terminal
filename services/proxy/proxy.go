@@ -590,9 +590,12 @@ func (p *Proxy) dialTunnel(target string) (net.Conn, error) {
 	return p.dial(context.Background(), "tcp", addr)
 }
 
-// dial は、行き先 addr（host:port）につなぐ。行き先への接続は、すべてここを通る。
+// dial は、行き先 addr（host:port）につなぐ。行き先への接続は、すべてここを通る（loopback の guard が、つないではいけない所を断る）。
 func (p *Proxy) dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
+	if l := p.loop.Load(); l != nil {
+		d.ControlContext = l.guard
+	}
 	c, err := p.connectTo(ctx, d, network, addr)
 	// `*.localhost` を引けない OS（macOS 15 以前など）では、ループバックにつなぐ（RFC 6761 は、そう扱ってよいとしている）。
 	// 引けたなら、引いたとおりにつなぐ（/etc/hosts に、VM などのアドレスを書いていることがある）。引けない理由は見ない：ネットワークに
