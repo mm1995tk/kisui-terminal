@@ -90,7 +90,7 @@
   background: var(--band-hover);
 }
 .new-workspace:focus-visible {
-  outline: 1px solid var(--health-up);
+  outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
 
@@ -324,7 +324,7 @@
 .band-btn:focus-visible,
 .band-main:focus-visible,
 .tab-main:focus-visible {
-  outline: 1px solid var(--machine-color);
+  outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
 /* 鉛筆・✕・「+」は、すべての帯とタブの行にいつも出す（#258）。選んでいない帯・行では少し控えめな色にし、選んでいる帯・行と、マウスを乗せた
@@ -397,7 +397,7 @@ div.band-main {
   cursor: pointer;
 }
 .band-btn-wide:focus-visible {
-  outline: 1px solid var(--health-up);
+  outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
 .band-title {
@@ -412,10 +412,10 @@ div.band-main {
 .band-rename-error {
   margin: 0 8px 4px;
   padding: 4px 8px;
-  border: 1px solid var(--state-warning);
+  border: 1px solid var(--state-danger);
   border-radius: 4px;
   background: var(--sidebar-bg, var(--gh-bg-side));
-  color: var(--state-warning);
+  color: var(--state-danger);
   font-size: 11px;
   overflow-wrap: anywhere;
   white-space: normal;

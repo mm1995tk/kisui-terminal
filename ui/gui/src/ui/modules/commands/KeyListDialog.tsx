@@ -71,6 +71,7 @@ export function KeyListDialog(): JSX.Element {
       <ModalCard
         label={T("keys.label")}
         width={640}
+        closeOnOutside
         onCancel={() => setOpened(false)}
         focusSelf
         header={<h1 class={styles.title}>{T("keys.label")}</h1>}

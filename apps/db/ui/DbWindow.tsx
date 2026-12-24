@@ -164,6 +164,9 @@ export function DbWindow(props: {
       case "select":
         setWant(stepResult(rows(), selected(), k.step));
         break;
+      case "edge":
+        setWant(rows().at(k.to === "first" ? 0 : -1)?.id);
+        break;
       case "show": {
         const tab = pick();
         if (tab !== undefined) showAndClose(tab);

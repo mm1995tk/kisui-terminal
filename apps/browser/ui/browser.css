@@ -98,13 +98,13 @@
   font-size: 13px;
 }
 .find-input:focus {
-  outline: 1px solid var(--gh-accent);
+  outline: 1px solid var(--state-focus-ring);
 }
 .find-input[aria-invalid="true"] {
-  border-color: var(--gh-red);
+  border-color: var(--state-danger);
 }
 .find-status {
-  color: var(--gh-red);
+  color: var(--state-danger);
 }
 .find-hint {
   flex: 1;
@@ -121,6 +121,7 @@
   left: 0;
   right: 0;
   display: flex;
+  flex-wrap: wrap; /* 開けなかった理由（.url-error）は次の行 */
   align-items: center;
   gap: 4px;
   padding: 6px 10px;
@@ -167,10 +168,19 @@
   font-size: 13px;
 }
 .url-bar-input:focus {
-  outline: 1px solid var(--gh-accent);
+  outline: 1px solid var(--state-focus-ring);
 }
 .url-bar-input[aria-invalid="true"] {
-  border-color: var(--gh-red);
+  border-color: var(--state-danger);
+}
+
+/* 打ったものを開けなかった理由。URL バーと新しいタブのページの入力欄のすぐ下 */
+.url-error {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--state-danger);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
 }
 
 /* 新しいタブのページ（#238。NewTabPage.tsx）。ブラウザを出す場所を覆い、検索欄とブックマークのタイルを出す */
@@ -218,11 +228,11 @@
   font-size: 15px;
 }
 .newtab-input:focus {
-  outline: 1px solid var(--gh-accent);
+  outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
 .newtab-input[aria-invalid="true"] {
-  border-color: var(--gh-red);
+  border-color: var(--state-danger);
 }
 .newtab-heading {
   margin: 18px 0 0;
@@ -257,7 +267,7 @@
   background: var(--gh-bg-hover);
 }
 .newtab-tile[aria-current="true"] {
-  outline: 1px solid var(--gh-accent);
+  outline: 1px solid var(--state-selected-outline);
 }
 .newtab-tile-head {
   display: flex;
@@ -342,5 +352,5 @@ html[data-page-overlay] .page-ground {
   background: var(--gh-bg-hover);
 }
 .newtab-folder[aria-current="true"] {
-  outline: 1px solid var(--gh-accent);
+  outline: 1px solid var(--state-selected-outline);
 }

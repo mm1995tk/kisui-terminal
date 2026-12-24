@@ -276,7 +276,7 @@ export const ja: Record<Key, string> = {
     "次の項目は公開サフィックス（.com・.github.io のように、誰でもその下にサブドメインを持てる名前）で、他人のサイトの Cookie まで写す対象になるため使いません。ほかの項目は使います。",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、r でつなぎ直す、x で切る",
+    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、c でつなぎ直す、x で切る",
   "notice.machine.failed": "{machine} につながりません",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -507,7 +507,7 @@ export const ja: Record<Key, string> = {
   "err.term.shell":
     "シェル {shell} は、そのマシンで実行できるファイルではありません。マシンのダイアログ（t）か設定ファイル（shell）で、そのマシンのシェルを直してください。",
   "machine.cant.newTab.down":
-    "{label} はつながっていないので、タブを作れません（r でつなぎ直せます）",
+    "{label} はつながっていないので、タブを作れません（c でつなぎ直せます）",
   "machine.cant.newTab.pending":
     "{label} は今つないでいる最中なので、まだタブを作れません。つながってから Enter を押してください",
   "machine.cant.newTab.noWorkspace":

@@ -273,7 +273,7 @@ export const en = {
     "These entries are public suffixes (names under which anyone can have a subdomain, such as .com or .github.io), so they would copy the cookies of other people's sites too. kisui-terminal does not use them; the other entries work.",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m opens the machine dialog; select this machine with j / k, then r to reconnect or x to disconnect",
+    "{leader} m opens the machine dialog; select this machine with j / k, then c to reconnect or x to disconnect",
   "notice.machine.failed": "Cannot connect to {machine}",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -507,7 +507,7 @@ export const en = {
   "err.term.shell":
     "The shell {shell} is not a file that can be run on that machine. Fix the shell of that machine in the machine dialog (t), or in the config file (shell).",
   "machine.cant.newTab.down":
-    "{label} is not connected, so a tab cannot be created on it. Reconnect it with r",
+    "{label} is not connected, so a tab cannot be created on it. Reconnect it with c",
   "machine.cant.newTab.pending":
     "{label} is connecting right now, so a tab cannot be created on it yet. Press Enter once it is connected",
   "machine.cant.newTab.noWorkspace":

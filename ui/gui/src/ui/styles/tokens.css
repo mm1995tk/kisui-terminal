@@ -79,9 +79,9 @@
   --state-disabled-opacity: 0.5;
   /* 成功：済んだ・できた（意味だけを先に決めた。まだ使う部品は無い） */
   --state-success: var(--gh-green);
-  /* 警告：続けられるが気をつける。今は Dialog のエラーの字もこの色（未確定。design-system.md） */
+  /* 警告：続けられるが気をつける */
   --state-warning: var(--gh-yellow);
-  /* 失敗：できなかった・壊す操作（意味だけを先に決めた。まだ使う部品は無い） */
+  /* 失敗：できなかった・受け付けられなかった・壊す操作 */
   --state-danger: var(--gh-red);
 
   /* == コードの色付け（DB のタブの SQL の入力欄。#682） == */
