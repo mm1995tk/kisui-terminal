@@ -197,6 +197,11 @@ export function createBeside(deps: {
     const key = leafRef(leaf);
     const d = g && displayTabOf(g, key);
     if (!g || !d?.mixed) return false;
+    // Detached Window は中身を全部持ったままなので、並びだけを分けると、片方がどの Window にも出なくなる
+    if (d.refs.some(deps.detached)) {
+      cannot(T("cannot.leave.title"), T("cannot.leave.detached"));
+      return false;
+    }
     const stay = d.refs.find((r) => refKey(r) !== key);
     batch(() => {
       const active = untrack(tabPanes.shown)?.active;

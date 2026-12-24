@@ -36,6 +36,9 @@ export const en = {
   "cannot.beside.title": "Cannot place it side by side",
   "cannot.beside.detached":
     "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, a, d).",
+  "cannot.leave.title": "Cannot move the pane to its own tab",
+  "cannot.leave.detached":
+    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader a, d).",
   "cannot.beside.noTab":
     "This workspace has no other tab that can be placed side by side.",
   "cannot.detach.title": "Cannot move this tab",

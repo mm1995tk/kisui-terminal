@@ -365,7 +365,8 @@ await invoke("db_attach", { tab: tab.id });
 - **移す**：`browser_detach`・`term_detach`・`db_detach` を、中身ごとに呼ぶ（`features/workspaces/detach.ts`）。最初の中身で作った Window のラベルを、2 つめからは `into` に渡し、同じ Window に足す。`into` は、殻が作ったラベルでなければ断る。移せないことのある内蔵ブラウザのページ（ページがまだ無い）を先に移し、途中で移せなければ、移した分を戻す。
 - **戻す**：`browser_attach`・`term_attach`・`db_attach` を、中身ごとに呼ぶ。最後の中身を手放した Window を、殻が閉じる（`release_and_close`）。
 - **中身を 1 つ閉じた**：その Pane だけが無くなり、残りの Pane が広がる。最後の中身が閉じると、Window も閉じる。
-- **利用者が Detached Window を閉じる**：中身を 2 つ以上持つ Window なら、殻は閉じるのを止め、`detached-request` の `close`（殻だけが送る。画面からは頼めない）で Main Window の画面に頼む。Main Window の画面は、Tab を閉じるときと同じ手順で、中身を全部閉じる（ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に出る）。
+- **利用者が Detached Window を閉じる**：中身を 2 つ以上持つ Window なら、殻は閉じるのを止め、`detached-request` の `close`（殻だけが送る。画面からは頼めない）で Main Window の画面に頼む。Main Window の画面は、Tab を閉じるときと同じ手順で、中身を全部閉じる（ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に出る）。頼みには、その Window が持っている中身の並びを付け、どれを閉じるかはその並びで決める（Main Window の画面は、読み込み直すと、どの中身がどの Window にあるかを忘れている）。閉じて記録から無くなった中身は、Window からも外す：つながっていないマシンのターミナルのタブは、閉じても記録から外れるだけで、中継は Window から外さないので、ここで外さないと Window が閉じない（`features/workspaces/detach.ts` の `closeWindow`）。
+- **一部だけが Detached Window に残ることがある**：マシンの Dialog で接続を外すと、そのマシンのターミナルだけが Window から外れ、つなぎ直しても Window には戻らない。Main Window は、中身が 1 つでも Window にあれば、Tab 全体を「Detached Window に出している」と扱う。`d` は残りを戻し、選ぶと Window を前に出す。この間、Main Window から並びを分けること（ペインの Dialog の `o`）は断る。
 - **次の起動で開き直す**：殻は、中身ごとに、同じ位置と大きさを書く。どれを並べているかは、GUI のワークスペースの記録が持つので、Main Window の画面は、並べた中身が全部戻るのを待って、一緒に移す（`features/workspaces/restoreDetached.ts`）。1 つでも開き直せなければ、どれも移さない（Main Window に、並べたまま残る）。
 
 ### 並びの持ち主は Main Window の画面のまま

@@ -251,6 +251,15 @@ export function createTabs(deps: {
     }
   }
 
+  /** 1 つの Tab に並べた中身 refs（Detached Window が持っていたもの）を、全部閉じる。1 つだけなら、そのタブの ✕ と同じ。 */
+  function closeTogether(refs: readonly TabRef[]) {
+    const [first] = refs;
+    const g = first && gwsOfTab(untrack(gws), refKey(first));
+    const d = g && displayTabOf(g, refKey(first));
+    if (refs.length > 1 && g && d) void closeAll(refs, titleOf(g.id, d.key));
+    else if (first) closeContent(first);
+  }
+
   /** サイドバーに出ている、Tab key の名前。 */
   const titleOf = (gid: string, key: string): string =>
     untrack(rows)
@@ -1012,6 +1021,7 @@ export function createTabs(deps: {
     activateTab,
     selectTab,
     closeTabRow,
+    closeTogether,
     closeContent,
     forceClose,
     /** 閉じる前に確認している（プログラムが動いている）ターミナルのタブ */

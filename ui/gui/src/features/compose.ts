@@ -509,10 +509,8 @@ export function createFeatures(deps: {
         os: ports.detach,
         holder: holderOf,
         members: membersOf,
-        closeTab: (r) => {
-          const g = gwsOfTab(workspaces.gws(), refKey(r));
-          if (g) tabs.closeTabRow(g.id, refKey(r));
-        },
+        tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
+        closeTabs: (refs) => tabs.closeTogether(refs),
         tabOf: (label) =>
           workspaces
             .gws()

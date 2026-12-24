@@ -33,7 +33,8 @@ function setup(
       os,
       holder: (t) => held[t.kind],
       members,
-      closeTab: () => {},
+      tabs: () => [],
+      closeTabs: () => {},
       tabOf: () => undefined,
       shown: () => undefined,
       connected: () => connected,
@@ -112,6 +113,23 @@ describe("種類の違う Pane を並べた Tab を移す・戻す（#753）", (
     d.toggle(DB);
     await settle();
     assert.deepEqual(calls, ["attach term", "attach db", "attach browser"]);
+  });
+});
+
+describe("中身の一部だけが Detached Window にある Tab（マシンの接続を外した。#753）", () => {
+  const together = () => [TERM, BROWSER];
+
+  it("持たれていない中身を選んでいても、残りを戻す・Window を前に出す", async () => {
+    const { d, calls } = setup(
+      { browser: "detached-1" },
+      true,
+      undefined,
+      together,
+    );
+    assert.equal(d.reveal(TERM), true);
+    d.toggle(TERM);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(calls, ["focus detached-1", "attach browser"]);
   });
 });
 

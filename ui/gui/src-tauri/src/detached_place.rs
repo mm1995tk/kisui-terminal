@@ -74,7 +74,7 @@ impl SavedTab {
         }
     }
 
-    fn of(held: &Held) -> Self {
+    pub(crate) fn of(held: &Held) -> Self {
         match held {
             Held::Browser(id) => SavedTab::Browser { id: id.clone() },
             Held::Terminal { machine, workspace } => SavedTab::Terminal {
