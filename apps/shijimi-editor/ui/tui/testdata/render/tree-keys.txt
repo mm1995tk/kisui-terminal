@@ -1,0 +1,30 @@
+ EXPLORER: 001      │ 󰄷 a.txt
+    a.txt          │  1 package main
+                    │  2
+                    │  3 import "fmt"
+                    │  4
+                    │  5 func main() {
+                    │  6 │   fmt.Println("hello")
+                    │  7 │   for i := 0; i < 3; i++ {
+                    │  8 │   │   fmt.Println(i)
+                    │  9 │   }
+                    │ 10 }
+                    │ 11
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │    File tree keys
+                    │    j      Down                           A      New folder
+                    │    k      Up                             r      Rename
+                    │    Ctrl+D Half a screen down             d      Delete
+                    │    Ctrl+U Half a screen up               y      Copy the relative path
+                    │    g      First row                      Y      Copy the absolute path
+                    │    G      Last row                       R      Refresh the tree
+                    │    Enter  Open (folder: open or close)   Tab    CHANGES, or the editor
+                    │    l      Preview (folder: expand)       Esc    Back to the editor
+                    │    h      Collapse, or go to the parent  Space  Space menu
+                    │    a      New file                       ?      Show or close this list
+ File tree                                                             1:1   タブ   plaintext   dev

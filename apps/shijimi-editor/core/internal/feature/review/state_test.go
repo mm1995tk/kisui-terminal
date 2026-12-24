@@ -1,0 +1,543 @@
+package review
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prdata"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+)
+
+// pull is pull request num on host ("" is GitHub).
+func pull(num int, host string) *prdata.Info {
+	info := prdata.Info{
+		ID:          "PR",
+		Number:      num,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string `json:"login"`
+		}{Login: ""},
+		Host: host,
+	}
+	return &info
+}
+
+// thread is a thread of a.go on lines at that says bodies.
+func thread(id string, at prline.Range, bodies ...string) *prdata.Thread {
+	t := prdata.Thread{
+		ID:       id,
+		Path:     "a.go",
+		Lines:    at,
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  id == "",
+		Comments: make([]prdata.Comment, len(bodies)),
+	}
+	for i, b := range bodies {
+		t.Comments[i] = prdata.Comment{Author: "r", Body: b, Created: time.Time{}}
+	}
+	return &t
+}
+
+// reviewing is the review of pull request 7 with threads read.
+func reviewing(threads ...*prdata.Thread) *State {
+	s := NewState()
+	s.Show(pull(7, ""))
+	s.Threads = threads
+	return &s
+}
+
+// notice checks that outs is one Notice, and gives its key.
+func notice(t *testing.T, outs []Outcome) string {
+	t.Helper()
+	if len(outs) != 1 {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	n, ok := outs[0].(Notice)
+	if !ok {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	return n.Msg.Key
+}
+
+// write types text in the comment editor and submits it.
+func write(t *testing.T, s *State, text string) []Outcome {
+	t.Helper()
+	if s.Composer == nil {
+		t.Fatal("no comment editor")
+	}
+	s.Composer.Ta.SetValue(text)
+	return s.Key(press(keys.KeyEnter, keys.ModCtrl))
+}
+
+func press(code rune, mod keys.Mod) keys.Key {
+	return keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false}
+}
+
+func you() string { return "you" }
+
+func head(line int) prline.Range { return prline.Line(prline.Head, line) }
+
+func spot(at prline.Range, inDiff bool, text ...string) Spot {
+	return Spot{Path: "a.go", Lines: at, InDiff: inDiff, Text: text}
+}
+
+// Another pull request starts afresh; the same one, and HEAD, keep what was
+// read and written, also a comment being written. The card closes either way.
+func TestShowKeepsOrDropsTheReview(t *testing.T) {
+	s := reviewing(thread("T", head(3), "x"))
+	s.Pending = []*prdata.Thread{thread("", head(4), "mine")}
+	s.Seq = 3
+	s.Compose(msg.S("t"), "", nil, nil)
+	if n, writing := s.Discards(7); n != 0 || writing {
+		t.Errorf("the same one discards %d, writing %v", n, writing)
+	}
+	if n, writing := s.Discards(8); n != 1 || !writing {
+		t.Errorf("another one discards %d, writing %v", n, writing)
+	}
+	for _, pr := range []*prdata.Info{nil, pull(7, "")} {
+		s.open(s.Threads[0], "a.go")
+		s.Show(pr)
+		if s.Card != nil || len(s.Threads) != 1 || len(s.Pending) != 1 || s.Num != 7 || s.Seq != 3 || s.Composer == nil {
+			t.Fatalf("shown again: %+v", s)
+		}
+	}
+	s.Show(pull(8, ""))
+	if s.Num != 8 || s.Threads != nil || s.Pending != nil || s.Seq != 0 || s.Composer != nil {
+		t.Errorf("another pull request: %+v", s)
+	}
+}
+
+// Only the last load of the pull request shown is taken. The open card goes on
+// with its thread as it was read, and closes when the thread is gone.
+func TestTakeTheLastLoadOnly(t *testing.T) {
+	was, fresh := thread("T", head(3), "x"), thread("T", head(3), "x", "reply")
+	s := reviewing(was)
+	pr := pull(7, "")
+	s.Load(pr)
+	load, ok := s.Load(pr)[0].(Load)
+	if !ok || load.PR != pr {
+		t.Fatal("nothing to load")
+	}
+	loaded := func(seq, num int, err error, threads ...*prdata.Thread) Loaded {
+		return Loaded{
+			Seq:  seq,
+			Num:  num,
+			Sync: prdata.Sync{Known: true, Ahead: 0, Behind: 2, NotFetched: false},
+			Data: prdata.Review{Threads: threads, Viewed: nil},
+			Err:  err,
+		}
+	}
+	s.open(was, "a.go")
+	for what, outs := range map[string][]Outcome{
+		"an older load":           s.Take(loaded(load.Seq-1, 7, nil, fresh), pull(7, "")),
+		"another pull request":    s.Take(loaded(load.Seq, 8, nil, fresh), pull(7, "")),
+		"another one shown since": s.Take(loaded(load.Seq, 7, nil, fresh), pull(8, "")),
+		"none shown since":        s.Take(loaded(load.Seq, 7, nil, fresh), nil),
+	} {
+		if outs != nil || s.Threads[0] != was || s.Sync.Known {
+			t.Fatalf("%s was taken: %#v", what, outs)
+		}
+	}
+	outs := s.Take(loaded(load.Seq, 7, errors.New("no"), fresh), pull(7, ""))
+	if len(outs) != 2 || outs[1] != (Reread{}) || s.Threads[0] != was || s.Sync.Behind != 2 {
+		t.Errorf("a review that could not be read: %#v", outs)
+	}
+	if n, ok := outs[0].(Notice); !ok || !n.Bad {
+		t.Errorf("the error is not told: %#v", outs)
+	}
+	outs = s.Take(loaded(load.Seq, 7, nil, fresh), pull(7, ""))
+	if len(outs) != 1 || outs[0] != (Reread{}) || s.Card == nil || s.Card.Thread != fresh {
+		t.Errorf("taken: %#v, card %+v", outs, s.Card)
+	}
+	s.Take(loaded(load.Seq, 7, nil), pull(7, ""))
+	if s.Card != nil {
+		t.Error("the card of a thread that is gone stays")
+	}
+}
+
+// The thread with its mark on the row of the cursor opens, or the only one of
+// the file; otherwise the person picks one.
+func TestOpenThread(t *testing.T) {
+	one, two := thread("1", head(3), "first\nmore"), thread("2", prline.Line(prline.Base, 3), "x")
+	s := reviewing(one)
+	if key := notice(t, s.OpenThread("", nil)); key != "rv.openfile" {
+		t.Errorf("no file: %s", key)
+	}
+	if key := notice(t, s.OpenThread("b.go", nil)); key != "rv.nocomments" {
+		t.Errorf("no threads: %s", key)
+	}
+	if outs := s.OpenThread("a.go", nil); outs != nil || s.Card == nil || s.Card.Thread != one {
+		t.Errorf("the only thread: %#v, card %+v", outs, s.Card)
+	}
+	s = reviewing(one, two)
+	if outs := s.OpenThread("a.go", []prline.Range{prline.Line(prline.Base, 3)}); outs != nil || s.Card.Thread != two {
+		t.Errorf("the thread of the cursor line: %#v, card %+v", outs, s.Card)
+	}
+	s.CloseCard()
+	outs := s.OpenThread("a.go", []prline.Range{head(9)})
+	pick, ok := outs[0].(Pick)
+	if !ok || len(outs) != 1 || len(pick.Rows) != 2 || s.Card != nil {
+		t.Fatalf("two threads: %#v", outs)
+	}
+	if label := pick.Rows[0].Label.String(); !strings.HasSuffix(label, "first") {
+		t.Errorf("the row of a thread is %q, want its first line", label)
+	}
+	s.Picked(pick.Rows[1])
+	if s.Card == nil || s.Card.Thread != two || s.Card.Path != "a.go" {
+		t.Errorf("picked: card %+v", s.Card)
+	}
+}
+
+// A comment is kept until the review is sent, on the lines the cursor was on
+// when it was started.
+func TestCommentOnLines(t *testing.T) {
+	s := reviewing()
+	pr := pull(7, "")
+	outs := s.CommentOnLines(spot(prline.Lines(prline.Head, 3, 4), true, "old"), pr, you)
+	if len(outs) != 1 || outs[0] != (Composing{}) {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	if outs := write(t, s, "  "); outs != nil || s.Composer == nil {
+		t.Errorf("an empty comment was taken: %#v", outs)
+	}
+	if key := notice(t, write(t, s, " why? ")); key != "rv.commentadded" || s.Composer != nil {
+		t.Errorf("written: %s", key)
+	}
+	if len(s.Pending) != 1 {
+		t.Fatalf("pending = %v", s.Pending)
+	}
+	if p := s.Pending[0]; !p.Pending || p.File || p.Lines != prline.Lines(prline.Head, 3, 4) || p.Comments[0].Body != "why?" || p.Comments[0].Author != "you" {
+		t.Errorf("the comment is %+v", p)
+	}
+	s.CommentOnFile("a.go", pr, you)
+	write(t, s, "all of it")
+	if len(s.Pending) != 2 || !s.Pending[1].File || s.Pending[1].Lines.HasLine() {
+		t.Errorf("a comment on a file: %+v", s.Pending)
+	}
+	if key := s.Note("a.go", false).Key; key != "rv.filethreadcount" {
+		t.Errorf("the note of the file is %s", key)
+	}
+	if s.Unsent().IsZero() {
+		t.Error("the unsent comments are not told")
+	}
+	// Esc leaves everything as it was
+	s.CommentOnFile("a.go", pr, you)
+	if key := notice(t, s.Key(press(keys.KeyEscape, 0))); key != "rv.inputcancelled" || s.Composer != nil || len(s.Pending) != 2 {
+		t.Errorf("Esc: %s, %d pending", key, len(s.Pending))
+	}
+}
+
+// What a host does not take is refused before anything is written.
+func TestCommentsAHostDoesNotTake(t *testing.T) {
+	run := prline.Lines(prline.Head, 3, 4)
+	for _, c := range []struct {
+		host string
+		at   Spot
+		want string
+	}{
+		{host: "", at: spot(run, false), want: "rv.outofdiff"},
+		{host: prdata.GitLab, at: spot(run, false), want: "rv.outofdiff.near"},
+		{host: prdata.Forgejo, at: spot(run, true), want: "fj.norange"},
+	} {
+		s := reviewing()
+		if key := notice(t, s.CommentOnLines(c.at, pull(7, c.host), you)); key != c.want || s.Composer != nil {
+			t.Errorf("host %q: %s, want %s", c.host, key, c.want)
+		}
+	}
+	s := reviewing()
+	if key := notice(t, s.CommentOnFile("a.go", pull(7, prdata.Forgejo), you)); key != "fj.nofile" || s.Composer != nil {
+		t.Errorf("a file on Forgejo: %s", key)
+	}
+}
+
+// Ctrl+S puts the lines in a block, on a line of its own.
+func TestSuggestionBlock(t *testing.T) {
+	s := reviewing()
+	s.CommentOnLines(spot(head(3), true, "a", "b"), pull(7, ""), you)
+	s.Composer.Ta.InsertString("see")
+	s.Key(press('s', keys.ModCtrl))
+	if got := s.Composer.Ta.Value(); got != "see\n```suggestion\na\nb\n```\n" {
+		t.Errorf("the block is %q", got)
+	}
+	s.CommentOnLines(spot(prline.Line(prline.Base, 3), true), pull(7, ""), you)
+	if key := notice(t, s.Key(press('s', keys.ModCtrl))); key != "rv.suggestonline" || s.Composer.Ta.Value() != "" {
+		t.Errorf("without lines: %s", key)
+	}
+}
+
+// A review goes out with the comments that wait when it is submitted. They
+// leave the list only when it was sent, with those written since staying.
+func TestSendTheReview(t *testing.T) {
+	s := reviewing()
+	first := thread("", head(3), "one")
+	s.Pending = []*prdata.Thread{first}
+	if outs := s.StartSend(RequestChanges, pull(7, "")); len(outs) != 1 || outs[0] != (Composing{}) {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	outs := write(t, s, "")
+	if len(outs) != 2 {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	send, ok := outs[1].(Send)
+	if !ok || send.Verdict != RequestChanges || send.Body != "" || !slices.Equal(send.Threads, s.Pending) {
+		t.Fatalf("to send: %#v", outs[1])
+	}
+	later := thread("", head(5), "two")
+	s.Pending = append(s.Pending, later)
+	s.open(first, "a.go")
+	outs = s.TakeSent(send.Sent(7, msg.Err("no")), pull(7, ""))
+	if key := notice(t, outs); key != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.Card == nil {
+		t.Errorf("a failed send: %#v, %d pending", outs, len(s.Pending))
+	}
+	shown := pull(7, "")
+	outs = s.TakeSent(send.Sent(7, nil), shown)
+	if len(outs) != 2 || outs[1] != (Load{Seq: s.Seq, PR: shown}) || !slices.Equal(s.Pending, []*prdata.Thread{later}) || s.Card != nil {
+		t.Errorf("sent: %#v, pending %v", outs, s.Pending)
+	}
+	// it went to a pull request that is not shown any more
+	if key := notice(t, s.TakeSent(send.SentAs(7, msg.T("but")), pull(8, ""))); key != "but" {
+		t.Errorf("another one is shown: %s", key)
+	}
+}
+
+// A review that says nothing is not sent, but for an approval.
+func TestSendNeedsSomething(t *testing.T) {
+	for v, want := range map[Verdict]bool{Approve: true, RequestChanges: false, CommentOnly: false} {
+		s := reviewing()
+		s.StartSend(v, pull(7, ""))
+		outs := write(t, s, "")
+		_, sent := outs[len(outs)-1].(Send)
+		if sent != want {
+			t.Errorf("%s without a word: %#v", v, outs)
+		}
+	}
+}
+
+// What is sent goes to the pull request that the review belongs to, as it was
+// last read, also when diff mode compares with HEAD by then.
+func TestSendToThePullRequestOfTheReview(t *testing.T) {
+	s := reviewing()
+	s.StartSend(Approve, pull(7, ""))
+	last := pull(7, "")
+	s.Load(last)
+	s.Show(nil)
+	outs := write(t, s, "")
+	if send, ok := outs[len(outs)-1].(Send); !ok || send.PR != last {
+		t.Errorf("to send: %#v", outs)
+	}
+}
+
+// The keys of a card: a comment that is not sent yet is edited and deleted, a
+// thread of the host is replied to and resolved.
+func TestCardKeys(t *testing.T) {
+	mine, theirs := thread("", head(4), "mine"), thread("T", head(3), "x")
+	s := reviewing(theirs)
+	s.Pending = []*prdata.Thread{mine}
+	s.open(mine, "a.go")
+	s.EditCard(nil)
+	if v := s.Composer.Ta.Value(); v != "mine" {
+		t.Errorf("editing starts from %q", v)
+	}
+	if outs := write(t, s, "better"); outs != nil || mine.Comments[0].Body != "better" {
+		t.Errorf("edited: %#v, %q", outs, mine.Comments[0].Body)
+	}
+	if key := notice(t, s.DeleteCard()); key != "rv.deletedunsent" || s.Card != nil || len(s.Pending) != 0 {
+		t.Errorf("deleted: %s, %d pending", key, len(s.Pending))
+	}
+	s.open(theirs, "a.go")
+	s.ReplyCard()
+	if outs := write(t, s, "ok"); len(outs) != 2 || outs[1] != (Reply{PR: s.pr, ID: "T", Body: "ok"}) {
+		t.Errorf("reply: %#v", outs)
+	}
+	if outs := s.ResolveCard(); len(outs) != 1 || outs[0] != (Resolve{PR: s.pr, ID: "T", Resolve: true}) {
+		t.Errorf("resolve: %#v", outs)
+	}
+	theirs.Resolved = true
+	outs := s.ResolveCard()
+	if len(outs) != 1 || outs[0] != (Resolve{PR: s.pr, ID: "T", Resolve: false}) {
+		t.Errorf("reopen: %#v", outs)
+	}
+	if r, ok := outs[0].(Resolve); !ok || r.Sent(7, nil).Done.Key != "rv.reopened" {
+		t.Errorf("reopened: %#v", outs)
+	}
+}
+
+// Enter on a card moves to the line of the file; lines of the base count in
+// another version of it.
+func TestGotoThread(t *testing.T) {
+	gone := thread("T", prline.None(prline.Head), "x")
+	gone.Outdated = true
+	for _, c := range []struct {
+		th   *prdata.Thread
+		line int
+	}{
+		{th: thread("T", prline.Lines(prline.Head, 3, 5), "x"), line: 5},
+		{th: thread("T", prline.Line(prline.Base, 3), "x"), line: 0},
+		{th: gone, line: 0},
+	} {
+		s := reviewing(c.th)
+		s.open(c.th, "a.go")
+		if outs := s.GotoThread(); len(outs) != 1 || outs[0] != (Goto{Path: "a.go", Line: c.line}) || s.Card != nil {
+			t.Errorf("%+v: %#v", c.th.Lines, outs)
+		}
+	}
+}
+
+// The last block of a thread is its suggestion. A thread of the base has none:
+// its lines are not in the file.
+func TestSuggestion(t *testing.T) {
+	th := thread("T", prline.Lines(prline.Head, 2, 3),
+		"前\n```suggestion\nold\n```", "直しました\n```suggestion\nnew1\nnew2\n```\n後")
+	if got := Suggestion(th); !slices.Equal(got, []string{"new1", "new2"}) {
+		t.Errorf("got %q", got)
+	}
+	if got := Suggestion(thread("T", head(1), "```suggestion\n```")); got == nil || len(got) != 0 {
+		t.Errorf("empty suggestion: %q", got)
+	}
+	if Suggestion(thread("T", head(1), "```go\nx\n```")) != nil {
+		t.Error("a go block is not a suggestion")
+	}
+	if Suggestion(thread("T", prline.Line(prline.Base, 1), "```suggestion\nx\n```")) != nil {
+		t.Error("a suggestion on a line of the base can be applied")
+	}
+}
+
+// A suggestion replaces the lines of its thread; an empty one takes them out
+// with their line break.
+func TestApplySuggestion(t *testing.T) {
+	file := [][]rune{[]rune("a"), []rune("bb"), []rune("c")}
+	for _, c := range []struct {
+		at, block  string
+		lines      prline.Range
+		start, end [2]int
+		text       string
+		ok         bool
+	}{
+		{at: "one line", lines: head(2), block: "B\nB2\n", start: [2]int{1, 0}, end: [2]int{1, 2}, text: "B\nB2", ok: true},
+		{at: "delete in the middle", lines: head(2), block: "", start: [2]int{1, 0}, end: [2]int{2, 0}, text: "", ok: true},
+		{at: "delete the last", lines: head(3), block: "", start: [2]int{1, 2}, end: [2]int{2, 1}, text: "", ok: true},
+		{at: "past the end", lines: head(4), block: "B\n", start: [2]int{0, 0}, end: [2]int{0, 0}, text: "", ok: false},
+	} {
+		th := thread("T", c.lines, "```suggestion\n"+c.block+"```")
+		s := reviewing(th)
+		s.open(th, "a.go")
+		if key := notice(t, s.ApplySuggestion(true)); key != "rv.sugglocal" {
+			t.Errorf("%s, stale: %s", c.at, key)
+		}
+		outs := s.ApplySuggestion(false)
+		apply, ok := outs[0].(Apply)
+		if !ok || apply.Path != "a.go" || s.Card == nil {
+			t.Fatalf("%s: %#v", c.at, outs)
+		}
+		edit, _, ok := apply.Edit(file)
+		got := [2][2]int{{edit.Start.Row, edit.Start.Col}, {edit.End.Row, edit.End.Col}}
+		if ok != c.ok || got != [2][2]int{c.start, c.end} || edit.Text != c.text {
+			t.Errorf("%s: %+v, %v", c.at, edit, ok)
+		}
+	}
+}
+
+// The mark of a file as viewed is the host's; where the editor keeps it, the
+// words say so. An answer for another pull request is dropped.
+func TestViewed(t *testing.T) {
+	s := reviewing()
+	if key := notice(t, s.ToggleViewed("", pull(7, ""))); key != "rv.openfile" {
+		t.Errorf("no file: %s", key)
+	}
+	if outs := s.ToggleViewed("a.go", s.pr); len(outs) != 1 || outs[0] != (SetViewed{PR: s.pr, Path: "a.go", Viewed: true}) {
+		t.Errorf("mark: %#v", outs)
+	}
+	set := ViewedSet{Num: 7, Path: "a.go", Viewed: true, Err: nil}
+	off := ViewedSet{Num: 7, Path: "a.go", Viewed: false, Err: nil}
+	if outs := s.TakeViewed(set, pull(8, "")); outs != nil || s.Viewed["a.go"] {
+		t.Errorf("another pull request: %#v", outs)
+	}
+	for host, want := range map[string]string{"": "rv.viewedon", prdata.GitLab: "rv.viewedon.local", prdata.Forgejo: "rv.viewedon.local.fj"} {
+		if key := notice(t, s.TakeViewed(off, pull(7, host))); key != "rv.viewedoff" || s.Viewed["a.go"] {
+			t.Errorf("host %q, not viewed: %s", host, key)
+		}
+		if key := notice(t, s.TakeViewed(set, pull(7, host))); key != want || !s.Viewed["a.go"] {
+			t.Errorf("host %q: %s", host, key)
+		}
+	}
+	if outs := s.ToggleViewed("a.go", s.pr); len(outs) != 1 || outs[0] != (SetViewed{PR: s.pr, Path: "a.go", Viewed: false}) {
+		t.Errorf("take the mark away: %#v", outs)
+	}
+}
+
+// A card shows the rows in view, and its scroll stops at the last page.
+func TestCardScroll(t *testing.T) {
+	s := reviewing()
+	s.open(thread("T", head(3), "x"), "a.go")
+	c := s.Card
+	rows := make([]style.Line, 10)
+	c.ScrollBy(-1)
+	if ov := c.Overlay(rows, 20, 4, "p", nil); ov.View.Top != 0 || len(ov.Lines) != 4 || ov.View.Total != 10 {
+		t.Errorf("the top: %+v", ov.View)
+	}
+	c.ScrollBy(99)
+	if ov := c.Overlay(rows, 20, 4, "p", nil); ov.View.Top != 6 || ov.Lines[0].No != 6 || c.scroll != 99 {
+		t.Errorf("past the end: %+v, scroll %d", ov.View, c.scroll)
+	}
+	c.Fit(10, 4)
+	if c.scroll != 6 {
+		t.Errorf("scroll = %d after Fit", c.scroll)
+	}
+}
+
+// Writing after a switch to another pull request started is told from what was
+// given up then: a new comment, one edited again, and one being written.
+func TestWroteSinceLeaving(t *testing.T) {
+	for _, c := range []struct {
+		what string
+		do   func(s *State, given *prdata.Thread)
+		want bool
+	}{
+		{
+			what: "nothing",
+			do:   func(*State, *prdata.Thread) {},
+			want: false,
+		},
+		{
+			what: "a new comment",
+			do:   func(s *State, _ *prdata.Thread) { s.Pending = append(s.Pending, thread("", head(5), "new")) },
+			want: true,
+		},
+		{
+			what: "one being written",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.EditCard(nil) },
+			want: true,
+		},
+		{
+			what: "one edited",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.EditCard(nil); write(t, s, "again") },
+			want: true,
+		},
+		{
+			what: "one deleted",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.DeleteCard() },
+			want: false,
+		},
+	} {
+		s, given := reviewing(), thread("", head(4), "mine")
+		s.Pending = []*prdata.Thread{given, thread("", head(3), "too")}
+		s.Leave()
+		if c.do(s, given); s.WroteSinceLeaving() != c.want {
+			t.Errorf("%s: written since: %v, want %v", c.what, !c.want, c.want)
+		}
+	}
+}

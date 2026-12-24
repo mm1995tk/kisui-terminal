@@ -1,0 +1,252 @@
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
+)
+
+// previewSelApp opens a Markdown file with its preview beside it.
+func previewSelApp(t *testing.T, src string, full bool) (*App, layout) {
+	t.Helper()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.md")
+	os.WriteFile(p, []byte(src), 0o644)
+	a := mustNew(dir, p)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.core.TogglePreview()
+	if full {
+		a.core.TogglePreview()
+	}
+	a.render()
+	return a, a.layout()
+}
+
+func drag(a *App, x0, y0, x1, y1 int) {
+	a.HandleMouse(a.locate(x0, y0, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x1, y1, mouse.Event{
+		Action: mouse.Motion,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(x1, y1, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+}
+
+func TestPreviewDragSelectCopies(t *testing.T) {
+	for _, full := range []bool{false, true} {
+		a, l := previewSelApp(t, "hello world\n\n- item one\n- item two\n", full)
+		px, py := a.previewOrigin(a.core.CurText(), l)
+		// from "world" to the end of "item one", past the bullet
+		drag(a, px+6, py, px+9, py+2)
+		if want := "world\n\nitem one"; a.core.Helix.Register != want {
+			t.Fatalf("full %v: clipboard = %q, want %q", full, a.core.Helix.Register, want)
+		}
+		if !a.toast.on {
+			t.Fatalf("full %v: no Copied notice", full)
+		}
+		if !strings.Contains(tr(a.core.Status.Msg), "15") || !a.core.Previews.Sel.On {
+			t.Fatalf("msg = %q sel = %+v", tr(a.core.Status.Msg), a.core.Previews.Sel)
+		}
+		drawn := a.renderFrameText()
+		a.core.Previews.Sel.On = false
+		plain := a.renderFrameText()
+		a.core.Previews.Sel.On = true
+		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
+			t.Fatalf("full %v: selection should change only the style of the text", full)
+		}
+		a.Update(core.Key{
+			Code:        'l',
+			Text:        "l",
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Mod:         0,
+			Repeat:      false,
+		})
+		if a.core.Previews.Sel.On {
+			t.Fatal("a key press should clear the selection")
+		}
+	}
+}
+
+func TestPreviewClickDoesNotCopy(t *testing.T) {
+	a, l := previewSelApp(t, "hello world\n", false)
+	a.core.Helix.Register = "keep"
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	drag(a, px+2, py, px+2, py)
+	if a.core.Helix.Register != "keep" || a.core.Previews.Sel.On {
+		t.Fatalf("a click copied %q (sel %+v)", a.core.Helix.Register, a.core.Previews.Sel)
+	}
+}
+
+func TestPreviewSelectionGoneWhenEdited(t *testing.T) {
+	a, l := previewSelApp(t, "hello world\n", false)
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	drag(a, px, py, px+4, py)
+	if a.core.Helix.Register != "hello" {
+		t.Fatalf("clipboard = %q", a.core.Helix.Register)
+	}
+	a.core.CurText().Buf.Insert("x")
+	t2 := a.core.CurText()
+	if s0, s1 := a.core.PreviewSelCols(t2, a.previewW(t2, l), 0, textRow("xhello world")); s0 != s1 {
+		t.Fatal("the selection should be gone once the text changed")
+	}
+}
+
+func TestPreviewClickTogglesDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n\nafter\n", true)
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("details should start closed")
+	}
+	click := func() {
+		a.HandleMouse(a.locate(px+2, py, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
+		a.HandleMouse(a.locate(px+2, py, mouse.Event{
+			Action: mouse.Release,
+			Button: mouse.Left,
+			Region: 0,
+			Row:    0,
+			Col:    0,
+			Shift:  false,
+			Alt:    false,
+			Ctrl:   false,
+			Clicks: 0,
+		}))
+		a.render()
+	}
+	click()
+	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatalf("a click on the summary should open it:\n%s", ansi.Strip(a.renderFrameText()))
+	}
+	if a.core.Helix.Register != "" {
+		t.Fatalf("a click on the summary should copy nothing, got %q", a.core.Helix.Register)
+	}
+	click()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a second click should close it")
+	}
+}
+
+func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	a.HandleMouse(a.locate(px+2, py, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(px+2, py, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.render()
+	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatal("the click should open it")
+	}
+	a.core.TogglePreview() // closed
+	a.core.TogglePreview()
+	a.core.TogglePreview() // full again
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
+		t.Fatal("reopening the preview should show it closed again")
+	}
+}
+
+func TestPreviewDragOnSummaryCopies(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	drag(a, px+2, py, px+6, py)
+	if a.core.Helix.Register != "Title" {
+		t.Fatalf("clipboard = %q", a.core.Helix.Register)
+	}
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a drag should not open the details")
+	}
+}
+
+func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.core.CurText(), l)
+	a.HandleMouse(a.locate(px+2, py+5, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.HandleMouse(a.locate(px+2, py+5, mouse.Event{
+		Action: mouse.Release,
+		Button: mouse.Left,
+		Region: 0,
+		Row:    0,
+		Col:    0,
+		Shift:  false,
+		Alt:    false,
+		Ctrl:   false,
+		Clicks: 0,
+	}))
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a click below the text should not open the details")
+	}
+}

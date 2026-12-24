@@ -1,0 +1,97 @@
+site_name: shijimi manual
+site_description: The manual for shijimi, an integrated development environment that runs in the terminal
+site_url: https://mm1995tk.github.io/shijimi-editor/manual/
+repo_url: https://github.com/mm1995tk/shijimi-editor
+repo_name: mm1995tk/shijimi-editor
+edit_uri: edit/main/website/manual/docs/
+
+theme:
+  name: material
+  language: en
+  logo: assets/icon.png
+  favicon: assets/icon.png
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+  features:
+    - navigation.sections
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      reconfigure_material: true
+      reconfigure_search: true
+      fallback_to_default: false
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: ja
+          name: 日本語
+          build: true
+          site_name: shijimi 説明書
+          site_description: ターミナルで動く統合開発環境 shijimi の説明書
+          nav_translations:
+            Getting started: はじめに
+            Overview: 概要
+            Installation and startup: インストールと起動
+            Understanding the screen: 画面の見方
+            Usage: 使い方
+            Editing (Helix mode): 編集（Helix モード）
+            Files and search: ファイルと検索
+            Diff mode: 差分モード
+            Preview: プレビュー
+            Terminal: ターミナル
+            External browser: 外部ブラウザ
+            AI agent integration: AI エージェント連携
+            Configuration: 設定
+            Configuration files: 設定ファイル
+            Nix and home-manager: Nix と home-manager
+            Reference: 一覧
+            ":Command reference": ":コマンド一覧"
+            Limitations: 制限
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.keys
+
+nav:
+  - Getting started:
+      - Overview: index.md
+      - Installation and startup: install.md
+      - Understanding the screen: screen.md
+  - Usage:
+      - Editing (Helix mode): editing-helix.md
+      - Files and search: files.md
+      - LSP: lsp.md
+      - Diff mode: review.md
+      - Preview: preview.md
+      - Terminal: terminal.md
+      - External browser: browser.md
+      - AI agent integration: agent.md
+  - Configuration:
+      - Configuration files: config.md
+      - Nix and home-manager: nix.md
+  - Reference:
+      - ":Command reference": commands.md
+      - Limitations: limitations.md

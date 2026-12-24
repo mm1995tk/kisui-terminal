@@ -1,0 +1,70 @@
+package core
+
+import (
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+)
+
+// The changes Claude Code asks to make (openDiff;
+// core/internal/feature/proposal) in the editor: whose call waits for each, and
+// the answer it gets once the change is decided on.
+
+// propose puts the change of the file at path from oldText to newText to the
+// user. reply gets the answer once they decide.
+func (a *Core) propose(name, path, oldText, newText string, reply chan<- ide.Reply) {
+	if a.IDE.asked == nil {
+		a.IDE.asked = map[proposal.ID]chan<- ide.Reply{}
+	}
+	a.IDE.asked[a.Proposals.Add(name, path, oldText, newText)] = reply
+}
+
+// answer answers the call that waits for the proposal id.
+func (il *IDELink) answer(id proposal.ID, r ide.Reply) {
+	il.asked[id] <- r
+	delete(il.asked, id)
+}
+
+// decided does what the outcomes of the proposals ask of the editor: each one
+// is told to the user and answered to the agent.
+func (a *Core) decided(outcomes []proposal.Outcome) {
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case proposal.Accepted:
+			a.Status.Info("idep.accepted", a.Rel(o.Path))
+			a.Explorer.RefreshIn(2) // the client writes the file after this reply
+			a.IDE.answer(o.ID, ide.Saved(o.Text))
+		case proposal.Rejected:
+			a.Status.Info("idep.rejected", a.Rel(o.Path))
+			a.IDE.answer(o.ID, ide.Rejected(o.Name))
+		case proposal.Closed:
+			// the call is still answered, but the user rejected nothing, so the
+			// status bar must not say so
+			a.Status.Info("idep.decided", a.Rel(o.Path))
+			a.IDE.answer(o.ID, ide.Rejected(o.Name))
+		}
+	}
+}
+
+// cancelProposal drops the proposal whose client disconnected.
+func (a *Core) cancelProposal(reply chan<- ide.Reply) {
+	for id, to := range a.IDE.asked {
+		if to == reply {
+			delete(a.IDE.asked, id)
+			a.Proposals.Withdraw(id)
+		}
+	}
+}
+
+// handleProposalKey drives the first pending proposal with the table of
+// AreaProposal: Enter accepts, Esc rejects.
+func (a *Core) handleProposalKey(msg keys.Key) []Effect {
+	effs, _ := a.areaKey(AreaProposal, msg.String())
+	return effs
+}
+
+// ProposalH is the height the proposal box is given.
+func (a *Core) ProposalH() int { return proposal.Height(a.ScreenH()) }
+
+// FitProposals fits the agent's proposal while there is one.
+func (a *Core) FitProposals() { a.Proposals.Fit(a.ProposalH()) }

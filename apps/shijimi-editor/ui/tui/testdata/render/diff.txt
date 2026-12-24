@@ -1,0 +1,30 @@
+  DIFF    比較 HEAD ← 作業ツリー（main）                                            Space g q:close
+ EXPLORER: 001      │ 󰄷 a.txt  +1 -1                                               [split ⇄ unified]
+    a.txt         M│ 1 a                                  │ 1 a
+    new.txt       U│-2 b                                  │                                       ▐
+                    │ 3 c                                  │ 2 c
+                    │ 4 d                                  │ 3 d
+                    │                                      │ 4 x                                   ▐
+                    │ 5 e                                  │ 5 e
+                    │ 6                                    │ 6
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ CHANGES (2)   DIFF │
+ M a.txt      +1 -1 │
+ A new.txt    +2 -0 │
+                    │
+                    │
+                    │
+                    │
+                    │
+                    │
+ Space g q:close  Space g p:compare with the PR base  Space g x:switch what is compared  右側は編集…
+ NOR  ⎇ main                                                    1:1   スペース: 4   plaintext   dev

@@ -1,0 +1,8 @@
+/shj
+/gomod2nix-template
+result
+.direnv
+vendor
+tmp
+/_site
+node_modules
