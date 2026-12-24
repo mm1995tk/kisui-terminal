@@ -129,11 +129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797700948,
-        "narHash": "sha256-HG1p19OtsseU90cEJCly1BQnv4zToh865qR3sBavjHw=",
+        "lastModified": 1798062992,
+        "narHash": "sha256-vh5obBIbONDcvj1SojCWHhblBLpHGQfkn2zMDru8cIw=",
         "owner": "mm1995tk",
         "repo": "shijimi-editor",
-        "rev": "72f342d83c3c46d45f9d8156e8cc24160a01b823",
+        "rev": "68eb825afce0ce843c60192750e3022e4c893a84",
         "type": "github"
       },
       "original": {
