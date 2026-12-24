@@ -540,54 +540,21 @@ func TestAppSendOrder(t *testing.T) {
 	file := startApp(t, w, openPane)
 	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil})
 
-	// 返事を待たずに送る Window
-	conn, err := net.Dial("unix", sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	codec := rpc.JSON{MaxLine: 0}.NewCodec(conn, conn)
-	id := int64(0)
-	request := func(method string, params any) {
-		id++
-		b, err := json.Marshal(params)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := codec.Write(&rpc.Message{ID: rpc.IntID(id), Method: method, Params: b, Result: nil, Error: nil}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	raw := newRawClient(t, sock)
 	pane := map[string]any{"workspaceId": w.ws, "id": w.id}
-	next := func(want int64) { // 要求 want の返事まで読む
-		for {
-			m, err := codec.Read()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if m.IsResponse() && m.ID.String() == rpc.IntID(want).String() {
-				if m.Error != nil {
-					t.Fatal(m.Error)
-				}
-				return
-			}
-		}
-	}
-	request("session.hello", hello(Protocol.Major))
-	next(id)
-	request("app.open", pane)
-	next(id)
+	raw.request("app.open", pane)
+	raw.wait()
 	const n = 2000
 	pad := strings.Repeat("p", 1000) // 全部で、ソケットに溜まる量より多い
 	for i := range n {
-		request("app.send", map[string]any{"workspaceId": w.ws, "id": w.id, "messages": []any{map[string]any{"echo": i, "pad": pad}}})
+		raw.request("app.send", map[string]any{"workspaceId": w.ws, "id": w.id, "messages": []any{map[string]any{"echo": i, "pad": pad}}})
 	}
-	next(id) // App が何も読まなくても、最後の app.send まで返事が来る
+	raw.wait() // App が何も読まなくても、最後の app.send まで返事が来る
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for want := 0; want < n; {
-		m, err := codec.Read()
+		m, err := raw.codec.Read()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -608,7 +575,7 @@ func TestAppSendOrder(t *testing.T) {
 			want++
 		}
 		b, _ := json.Marshal(map[string]any{"workspaceId": w.ws, "id": w.id, "seq": p.Seq})
-		if err := codec.Write(&rpc.Message{ID: nil, Method: "app.ack", Params: b, Result: nil, Error: nil}); err != nil {
+		if err := raw.codec.Write(&rpc.Message{ID: nil, Method: "app.ack", Params: b, Result: nil, Error: nil}); err != nil {
 			t.Fatal(err)
 		}
 	}

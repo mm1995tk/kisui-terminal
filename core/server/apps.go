@@ -272,11 +272,6 @@ func (s *Server) appTarget(name, target, path string) (extraPane, error) {
 	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, MIME: "", Size: 0, EnvPath: path}, nil
 }
 
-// orderedRequest は、method の要求を、届いた順に 1 件ずつ受けるか（rpc.Options.Ordered）。app.send は、打ったキーの順を守るため。
-// app.open は、返事の received に、先に届いた app.send を全部数えるため。待つ仕事をするものは入れない（ほかの App への app.send も
-// 待たせる）。
-func orderedRequest(method string) bool { return method == "app.open" || method == "app.send" }
-
 // appRequest は app.open・app.send。扱わないメソッドは handled == false。
 func (ss *session) appRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {

@@ -335,7 +335,7 @@ func (s *Server) accept(c net.Conn) {
 	}
 	// 接続はロックを持ったまま作る。作った直後に来た要求（server.info など）が、一覧に載る前の
 	// セッションを見ないように。
-	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: orderedRequest})
+	ss.conn = rpc.NewConnWith(c, rpc.JSON{MaxLine: 0}, ss.handle, rpc.Options{Ordered: orderedLane})
 	s.sessions[ss] = struct{}{}
 	// Add と Wait の順はこのロックで決まる。
 	s.wg.Go(func() {
@@ -660,4 +660,21 @@ func (s *Server) currentRev() int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.rev
+}
+
+// orderedLane は、届いた順に 1 件ずつ受ける要求の列（rpc.Options.Ordered）。打ったキーの順を守るため。
+//   - term.input は、ターミナルごとに別の列。入力を読まないターミナルがあっても、ほかのターミナルは待たない。
+//   - app.open と app.send は 1 つの列。app.open の返事の received に、先に届いた app.send を全部数える。どちらも待つ仕事をしない。
+func orderedLane(req *rpc.Message) string {
+	switch req.Method {
+	case "app.open", "app.send":
+		return "app"
+	case "term.input":
+		var p struct {
+			TermID string `json:"termId"`
+		}
+		_ = json.Unmarshal(req.Params, &p) // 読めなければ、受けた所がエラーを返す
+		return "term " + p.TermID
+	}
+	return ""
 }

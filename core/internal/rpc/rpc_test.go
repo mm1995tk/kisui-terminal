@@ -248,14 +248,15 @@ func TestNotificationsKeepOrder(t *testing.T) {
 	}
 }
 
-// Requests of the methods Options.Ordered picks run one at a time in the order
-// they were read, even when an earlier one takes longer; the others do not wait.
+// Requests in one lane of Options.Ordered run one at a time in the order they
+// were read, even when an earlier one takes longer; the other lanes and the
+// requests in no lane do not wait.
 func TestOrderedRequests(t *testing.T) {
 	var mu sync.Mutex
 	var got []int
 	release := make(chan struct{})
 	h := func(_ context.Context, r *Message) (any, error) {
-		if r.Method == "free" {
+		if r.Method != "in" {
 			return "free", nil
 		}
 		var n int
@@ -269,7 +270,7 @@ func TestOrderedRequests(t *testing.T) {
 		return n, nil
 	}
 	a, b := Pipe()
-	cb := NewConnWith(b, JSON{MaxLine: 0}, h, Options{Ordered: func(m string) bool { return m == "in" }})
+	cb := NewConnWith(b, JSON{MaxLine: 0}, h, Options{Ordered: func(r *Message) string { return map[string]string{"in": "a", "other": "b"}[r.Method] }})
 	t.Cleanup(func() { a.Close(); cb.Close() })
 	raw := JSON{MaxLine: 0}.NewCodec(a, a)
 	for i := range 20 {
@@ -283,18 +284,14 @@ func TestOrderedRequests(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := raw.Write(&Message{
-		ID:     IntID(100),
-		Method: "free",
-		Params: nil,
-		Result: nil,
-		Error:  nil,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	m, err := raw.Read()
-	if err != nil || m.ID.String() != "100" {
-		t.Fatalf("a request not ordered waited: %+v %v", m, err)
+	for i, method := range []string{"free", "other"} {
+		id := IntID(int64(100 + i))
+		if err := raw.Write(&Message{ID: id, Method: method, Params: nil, Result: nil, Error: nil}); err != nil {
+			t.Fatal(err)
+		}
+		if m, err := raw.Read(); err != nil || m.ID.String() != id.String() {
+			t.Fatalf("%s waited for the lane before it: %+v %v", method, m, err)
+		}
 	}
 	close(release)
 	for range 20 {
