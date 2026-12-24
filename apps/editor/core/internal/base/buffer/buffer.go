@@ -1201,6 +1201,12 @@ func MatchCols(line, q []rune) []int {
 
 // ---- helpers ----
 
+// NarrowAmbiguous has the characters of ambiguous width (→, …, ●, ※) measured as
+// one cell in every locale. Until it is called they are two in a Chinese, Japanese
+// or Korean one, as its terminals may draw them. It is for a UI that draws them in
+// one, which calls it before anything is measured.
+func NarrowAmbiguous() { runewidth.DefaultCondition.EastAsianWidth = false }
+
 // RuneWidth is the screen width of r at screen column vis.
 func RuneWidth(r rune, vis int) int {
 	if r == '\t' {

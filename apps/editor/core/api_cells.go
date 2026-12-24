@@ -1,12 +1,20 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+import (
+	"iter"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+)
 
 // Text in terminal cells: core and the UIs measure it with the same functions
 // (package cells).
 
 // FitCells truncates or pads s (which may contain ANSI codes) to exactly w cells.
 func FitCells(s string, w int) string { return cells.Fit(s, w) }
+
+// Graphemes yields the characters of s as a person sees them (grapheme clusters),
+// each with its cells. s has no ANSI codes.
+func Graphemes(s string) iter.Seq2[string, int] { return cells.Graphemes(s) }
 
 // VisibleText is s with its control characters as signs, so that text from a
 // file or another program is drawn as text.

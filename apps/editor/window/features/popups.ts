@@ -81,7 +81,7 @@ export function leftOf(spans: readonly Span[], w: number): number {
     const hit = s.bg === "match";
     if (hit && start < 0) start = at;
     if (!hit && start >= 0) break;
-    at += widthOf(s.s);
+    at += spansWidth([s]);
     if (hit) end = at;
   }
   if (start < 0 || end < w) return 0;

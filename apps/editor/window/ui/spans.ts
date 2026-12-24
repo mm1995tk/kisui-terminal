@@ -1,7 +1,7 @@
 // 色の付いた文字の並び（Span）の DOM を作る。スクロールの途中でも作るので、Solid の部品にせず、見た目ごとの見本の <span> を写して
 // （cloneNode）組み立てる。
 
-import { runsOf } from "../features/cells.ts";
+import { runsOf, type Run } from "../features/cells.ts";
 import type { Span } from "../features/wire.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */
@@ -13,11 +13,12 @@ export function colorOf(
   return name.startsWith("#") ? name : colors[name];
 }
 
-/** text を、幅の決まった区間に分けて el に入れる。 */
-function fill(el: HTMLElement, text: string): void {
-  const runs = runsOf(text);
+/** s の文字を、幅の決まった区間に分けて el に入れる。 */
+function fill(el: HTMLElement, s: Span): void {
+  const runs: Run[] =
+    s.w === undefined ? runsOf(s.s) : [{ kind: "box", s: s.s, w: s.w }];
   if (runs.every((r) => r.kind === "plain")) {
-    el.textContent = text;
+    el.textContent = s.s;
     return;
   }
   for (const r of runs) {
@@ -26,7 +27,8 @@ function fill(el: HTMLElement, text: string): void {
       continue;
     }
     const part = document.createElement("span");
-    part.className = r.kind === "wide" ? "ed-wide" : `ed-box${r.w}`;
+    part.className = r.kind === "wide" ? "ed-wide" : "ed-box";
+    if (r.kind === "box" && r.w !== 1) part.style.width = `${r.w}ch`;
     part.textContent = r.s;
     el.append(part);
   }
@@ -56,7 +58,7 @@ export class SpanMaker {
       this.samples.set(look, sample);
     }
     const el = sample.cloneNode() as HTMLSpanElement;
-    fill(el, s.s);
+    fill(el, s);
     // 押せるものの印は、押したときに EditorView が読む
     if (s.url) el.dataset.url = s.url;
     if (s.do) el.dataset.do = s.do;
