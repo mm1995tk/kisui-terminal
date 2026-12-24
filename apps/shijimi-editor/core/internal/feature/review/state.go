@@ -17,8 +17,9 @@ type State struct {
 	Threads []*prdata.Thread // from the host
 	Pending []*prdata.Thread // written here, sent with the review
 	Viewed  map[string]bool
-	Sync    prdata.Sync // HEAD against the pull request's head commit
-	Seq     int         // bumped on every load; older answers are dropped
+	Sync    prdata.Sync      // HEAD against the pull request's head commit
+	Seq     int              // bumped on every load; older answers are dropped
+	leaving []*prdata.Thread // of Pending, those given up when a switch to another pull request started (Leave)
 
 	Card     *Card     // the thread shown like a hover; nil = none
 	Composer *Composer // the editor of a comment; nil = none
@@ -39,6 +40,7 @@ func newState(num int, pr *prdata.Info) State {
 			NotFetched: false,
 		},
 		Seq:      0,
+		leaving:  nil,
 		Card:     nil,
 		Composer: nil,
 	}
@@ -49,8 +51,8 @@ func NewState() State { return newState(0, nil) }
 
 // Show takes diff mode opening, or going to other sides, with the pull request
 // pr (nil: against HEAD). The card closes. With another pull request, what was
-// read or written for the last one goes; comparing with HEAD keeps it for
-// coming back.
+// read or written for the last one goes, with what is being written for it (ask
+// first: Discards, Composer); comparing with HEAD keeps it for coming back.
 func (s *State) Show(pr *prdata.Info) {
 	s.Card = nil
 	if pr == nil {
@@ -60,18 +62,28 @@ func (s *State) Show(pr *prdata.Info) {
 		s.pr = pr
 		return
 	}
-	composer := s.Composer
 	*s = newState(pr.Number, pr)
-	s.Composer = composer
 }
 
-// Discards is how many comments not sent yet would go if pull request num were
-// opened.
-func (s *State) Discards(num int) int {
+// Discards is what would go if pull request num were opened: how many comments
+// not sent yet (n), and whether something is being written.
+func (s *State) Discards(num int) (n int, writing bool) {
 	if s.Num == num {
-		return 0
+		return 0, false
 	}
-	return len(s.Pending)
+	return len(s.Pending), s.Composer != nil
+}
+
+// Leave takes a switch to the branch of another pull request starting: the
+// person has agreed to lose the comments not sent yet.
+func (s *State) Leave() { s.leaving = slices.Clone(s.Pending) }
+
+// WroteSinceLeaving reports whether a comment was written or edited since Leave,
+// or something is being written.
+func (s *State) WroteSinceLeaving() bool {
+	return s.Composer != nil || slices.ContainsFunc(s.Pending, func(t *prdata.Thread) bool {
+		return !slices.Contains(s.leaving, t)
+	})
 }
 
 // ---- loading ----

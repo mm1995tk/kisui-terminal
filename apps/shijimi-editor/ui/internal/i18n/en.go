@@ -283,6 +283,7 @@ var en = map[string]string{
 	"gd.comparing":              "   Comparing ",
 	"gd.deleted":                "This file was deleted: %s",
 	"gd.discardcomments":        "PR #%d has %d unsent comments. Discard them and open PR #%d? (y/n)",
+	"gd.discardwriting":         "Discard what you wrote for PR #%d and did not send, and open PR #%d? (y/n)",
 	"gd.error":                  " Error: ",
 	"gd.fetchingprs":            "Fetching pull requests…",
 	"gd.findingpr":              "Looking for the pull request…",

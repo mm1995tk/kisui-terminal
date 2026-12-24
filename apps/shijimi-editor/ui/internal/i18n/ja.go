@@ -283,6 +283,7 @@ var ja = map[string]string{
 	"gd.comparing":              "   比較 ",
 	"gd.deleted":                "削除されたファイルです: %s",
 	"gd.discardcomments":        "PR #%d の未送信コメントが %d 件あります。破棄して PR #%d を開きますか？ (y/n)",
+	"gd.discardwriting":         "PR #%d に書いたもののうち、まだ送っていないものを破棄して、PR #%d を開きますか？ (y/n)",
 	"gd.error":                  " エラー: ",
 	"gd.fetchingprs":            "プルリクエストを取得しています…",
 	"gd.findingpr":              "プルリクエストを探しています…",

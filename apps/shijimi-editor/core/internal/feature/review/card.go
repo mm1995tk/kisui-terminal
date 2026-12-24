@@ -1,6 +1,7 @@
 package review
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
@@ -170,6 +171,8 @@ func (s *State) EditCard(orig []string) []Outcome {
 	t := s.Card.Thread
 	return s.Compose(msg.T("rv.editlabel").Add(where(t)), t.Comments[0].Body, orig, func(body string) []Outcome {
 		t.Comments[0].Body = body
+		// written again: giving it up was agreed to before that
+		s.leaving = slices.DeleteFunc(s.leaving, func(p *prdata.Thread) bool { return p == t })
 		return nil
 	})
 }

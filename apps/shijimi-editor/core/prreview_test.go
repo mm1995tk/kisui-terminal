@@ -1,9 +1,11 @@
 package core
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -551,6 +553,97 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 			sent, ok := runOf(t, c.send(a)).(reviewSentMsg)
 			if !ok || sent.Num != 7 {
 				t.Errorf("sent: %+v", sent)
+			}
+		})
+	}
+}
+
+// Another pull request that is found, or whose branch is checked out, while
+// something is being written for the one shown does not take it over: it opens
+// after the comment editor closes, once the person agrees to lose what is not
+// sent.
+func TestWritingKeepsItsPullRequest(t *testing.T) {
+	press := func(a *Core, code rune, mod keys.Mod) []Effect {
+		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+	}
+	comes := map[string]func(a *Core, pr *prdata.Info){
+		"found": func(a *Core, pr *prdata.Info) { prFound(a, pr, false) },
+		"checked out": func(a *Core, pr *prdata.Info) {
+			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.Gd.PrSeq, PR: pr, Right: RightWork, Err: nil})
+		},
+	}
+	for how, come := range comes {
+		for _, c := range []struct {
+			key     string // what is written: a comment on a line, or a review
+			waiting int    // the comments of #7 that are not sent after it
+		}{
+			{key: "c", waiting: 1},
+			{key: "S", waiting: 0},
+		} {
+			t.Run(how+" "+c.key, func(t *testing.T) {
+				fakeGH(t, "{}")
+				a, _ := prApp(t)
+				a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+				if a.ReviewKey(c.key); a.Review.Composer == nil {
+					t.Fatalf("setup: nothing is written: %s", tt(a.Status.Msg))
+				}
+				a.Review.Composer.Ta.SetValue("mine")
+				other := *a.Gd.Pr
+				other.Number, other.ID = 8, "PR_8"
+				come(a, &other)
+				if a.Gd.Pr.Number != 7 || a.Review.Composer == nil {
+					t.Fatalf("#%d is shown, writing %v", a.Gd.Pr.Number, a.Review.Composer != nil)
+				}
+				effs := press(a, keys.KeyEnter, keys.ModCtrl)
+				if a.Review.Num != 7 || len(a.Review.Pending) != c.waiting {
+					t.Errorf("#%d has %d comments waiting", a.Review.Num, len(a.Review.Pending))
+				}
+				if c.key == "S" {
+					if sent, ok := runOf(t, effs).(reviewSentMsg); !ok || sent.Num != 7 {
+						t.Errorf("sent: %+v", sent)
+					}
+				}
+				if a.Confirm == nil || tt(a.Confirm.Prompt) != "gd.discardwriting(7, 8)" {
+					t.Fatalf("asked: %+v", a.Confirm)
+				}
+				press(a, 'y', 0)
+				if a.Gd.Pr.Number != 8 || a.Review.Num != 8 || len(a.Review.Pending) != 0 {
+					t.Errorf("after y: #%d is shown, #%d has %d comments", a.Gd.Pr.Number, a.Review.Num, len(a.Review.Pending))
+				}
+			})
+		}
+	}
+}
+
+// A comment finished during the switch to another pull request's branch is
+// asked about too, also when the ones written before it were given up.
+func TestCommentWrittenDuringTheSwitch(t *testing.T) {
+	for before := range 2 {
+		t.Run(strconv.Itoa(before)+" given up before", func(t *testing.T) {
+			a, _ := prApp(t)
+			write := func(row int) {
+				a.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
+				if a.ReviewKey("c"); a.Review.Composer == nil {
+					t.Fatalf("setup: nothing is written: %s", tt(a.Status.Msg))
+				}
+				a.Review.Composer.Ta.SetValue("mine")
+				a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+			}
+			if before > 0 {
+				write(9)
+			}
+			other := *a.Gd.Pr
+			other.Number, other.ID = 8, "PR_8"
+			a.CheckoutPR(&other, false, RightWork)
+			ended := PrCheckedOutMsg{Seq: a.Gd.PrSeq, PR: &other, Right: RightWork, Err: nil}
+			write(8)
+			a.HandlePRCheckedOut(ended)
+			want := fmt.Sprintf("gd.discardcomments(7, %d, 8)", before+1)
+			if a.Gd.Pr.Number != 7 || a.Confirm == nil || tt(a.Confirm.Prompt) != want {
+				t.Fatalf("#%d is shown, asked %+v, want %s", a.Gd.Pr.Number, a.Confirm, want)
+			}
+			if a.Confirm.no(); a.Gd.Pr.Number != 7 || len(a.Review.Pending) != before+1 {
+				t.Errorf("after n: #%d is shown with %d comments", a.Gd.Pr.Number, len(a.Review.Pending))
 			}
 		})
 	}

@@ -96,25 +96,27 @@ func spot(at prline.Range, inDiff bool, text ...string) Spot {
 }
 
 // Another pull request starts afresh; the same one, and HEAD, keep what was
-// read and written. The card closes either way, and a comment being written
-// stays open.
+// read and written, also a comment being written. The card closes either way.
 func TestShowKeepsOrDropsTheReview(t *testing.T) {
 	s := reviewing(thread("T", head(3), "x"))
 	s.Pending = []*prdata.Thread{thread("", head(4), "mine")}
 	s.Seq = 3
-	if s.Discards(7) != 0 || s.Discards(8) != 1 {
-		t.Errorf("Discards = %d, %d", s.Discards(7), s.Discards(8))
+	s.Compose(msg.S("t"), "", nil, nil)
+	if n, writing := s.Discards(7); n != 0 || writing {
+		t.Errorf("the same one discards %d, writing %v", n, writing)
+	}
+	if n, writing := s.Discards(8); n != 1 || !writing {
+		t.Errorf("another one discards %d, writing %v", n, writing)
 	}
 	for _, pr := range []*prdata.Info{nil, pull(7, "")} {
 		s.open(s.Threads[0], "a.go")
 		s.Show(pr)
-		if s.Card != nil || len(s.Threads) != 1 || len(s.Pending) != 1 || s.Num != 7 || s.Seq != 3 {
+		if s.Card != nil || len(s.Threads) != 1 || len(s.Pending) != 1 || s.Num != 7 || s.Seq != 3 || s.Composer == nil {
 			t.Fatalf("shown again: %+v", s)
 		}
 	}
-	s.Compose(msg.S("t"), "", nil, nil)
 	s.Show(pull(8, ""))
-	if s.Num != 8 || s.Threads != nil || s.Pending != nil || s.Seq != 0 || s.Composer == nil {
+	if s.Num != 8 || s.Threads != nil || s.Pending != nil || s.Seq != 0 || s.Composer != nil {
 		t.Errorf("another pull request: %+v", s)
 	}
 }
@@ -494,5 +496,48 @@ func TestCardScroll(t *testing.T) {
 	c.Fit(10, 4)
 	if c.scroll != 6 {
 		t.Errorf("scroll = %d after Fit", c.scroll)
+	}
+}
+
+// Writing after a switch to another pull request started is told from what was
+// given up then: a new comment, one edited again, and one being written.
+func TestWroteSinceLeaving(t *testing.T) {
+	for _, c := range []struct {
+		what string
+		do   func(s *State, given *prdata.Thread)
+		want bool
+	}{
+		{
+			what: "nothing",
+			do:   func(*State, *prdata.Thread) {},
+			want: false,
+		},
+		{
+			what: "a new comment",
+			do:   func(s *State, _ *prdata.Thread) { s.Pending = append(s.Pending, thread("", head(5), "new")) },
+			want: true,
+		},
+		{
+			what: "one being written",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.EditCard(nil) },
+			want: true,
+		},
+		{
+			what: "one edited",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.EditCard(nil); write(t, s, "again") },
+			want: true,
+		},
+		{
+			what: "one deleted",
+			do:   func(s *State, given *prdata.Thread) { s.open(given, "a.go"); s.DeleteCard() },
+			want: false,
+		},
+	} {
+		s, given := reviewing(), thread("", head(4), "mine")
+		s.Pending = []*prdata.Thread{given, thread("", head(3), "too")}
+		s.Leave()
+		if c.do(s, given); s.WroteSinceLeaving() != c.want {
+			t.Errorf("%s: written since: %v, want %v", c.what, !c.want, c.want)
+		}
 	}
 }

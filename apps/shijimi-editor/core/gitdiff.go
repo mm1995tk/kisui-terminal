@@ -212,17 +212,28 @@ func (a *Core) openFoundPR(o gitdiff.Found) []Effect {
 		a.askTrustForPR(open)
 		return nil
 	}
-	num := o.PR.Number
-	if n := a.Review.Discards(num); n > 0 {
-		yesNo := YesNo{
-			Prompt: msg.T("gd.discardcomments", a.Review.Num, n, num),
-			yes:    proceed,
-			no:     func() []Effect { a.Status.Info("gd.cancelopen", num); return nil },
-		}
-		a.Confirm = &yesNo
-		return nil
+	return a.unlessUnsent(o.PR.Number, proceed)
+}
+
+// unlessUnsent goes on to open pull request num, once the person agrees to lose
+// what they wrote for another one and did not send. While something is being
+// written the question waits: the comment editor has the keys until it closes.
+func (a *Core) unlessUnsent(num int, open func() []Effect) []Effect {
+	n, writing := a.Review.Discards(num)
+	prompt := msg.T("gd.discardcomments", a.Review.Num, n, num)
+	switch {
+	case writing:
+		prompt = msg.T("gd.discardwriting", a.Review.Num, num)
+	case n == 0:
+		return open()
 	}
-	return proceed()
+	yesNo := YesNo{
+		Prompt: prompt,
+		yes:    open,
+		no:     func() []Effect { a.Status.Info("gd.cancelopen", num); return nil },
+	}
+	a.Confirm = &yesNo
+	return nil
 }
 
 // switchToPR checks out the branch of pr with `gh pr checkout`, first asking
@@ -271,6 +282,7 @@ func (a *Core) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
 // checkOut runs the checkout o: the changes stashed first when it asks for
 // that, and put back when the checkout fails.
 func (a *Core) checkOut(o gitdiff.Checkout) []Effect {
+	a.Review.Leave()
 	root, pr := a.Root, o.PR
 	ended := func(err error) Event {
 		return PrCheckedOutMsg{Seq: o.Seq, PR: pr, Right: o.Right, Err: err}
@@ -308,7 +320,12 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 	if m.Seq == a.Gd.PrSeq {
 		a.refreshBranch()
 	}
-	return a.diffDid(a.Gd.TakeCheckout(gitdiff.CheckedOut(m), a.Branch))
+	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(gitdiff.CheckedOut(m), a.Branch)) }
+	if m.Seq == a.Gd.PrSeq && m.Err == nil && a.Review.WroteSinceLeaving() {
+		// what was not sent by then was asked about before the switch
+		return a.unlessUnsent(m.PR.Number, open)
+	}
+	return open()
 }
 
 // refreshBranch rereads the branch name and what depends on the checkout.
