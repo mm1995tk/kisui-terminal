@@ -141,9 +141,9 @@ fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
     Ok(config::ui_language_default())
 }
 
-/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px）。画面は起動時に 1 度だけ読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
+/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は起動時に 1 度だけ読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
 #[tauri::command]
-fn pane_gap(webview: tauri::Webview) -> Result<u8, String> {
+fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
     caller::from_app_screen(&webview)?;
     Ok(config::pane_gap_default())
 }

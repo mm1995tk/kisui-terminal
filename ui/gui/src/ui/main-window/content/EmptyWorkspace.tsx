@@ -28,28 +28,30 @@ export function EmptyWorkspace(props: {
       role="region"
       aria-label={T("emptyWorkspace.title")}
     >
-      <div class={styles.inner}>
-        <h1 class={styles.title}>{T("emptyWorkspace.title")}</h1>
-        <p class={styles.text}>{T("emptyWorkspace.text")}</p>
-        <KeyHints
-          items={[
-            { keys: keys("n", "t"), label: T("emptyWorkspace.addTerminal") },
-            ...(props.browser
-              ? [
-                  {
-                    keys: keys("n", "b"),
-                    label: T("emptyWorkspace.addBrowser"),
-                  },
-                ]
-              : []),
-            { keys: keys("n", "d"), label: T("emptyWorkspace.addDb") },
-            {
-              keys: keys("w", "x"),
-              label: T("emptyWorkspace.closeWorkspace"),
-            },
-          ]}
-        />
-        <p class={styles.text}>{T("emptyWorkspace.plus")}</p>
+      <div class={styles.scroll}>
+        <div class={styles.inner}>
+          <h1 class={styles.title}>{T("emptyWorkspace.title")}</h1>
+          <p class={styles.text}>{T("emptyWorkspace.text")}</p>
+          <KeyHints
+            items={[
+              { keys: keys("n", "t"), label: T("emptyWorkspace.addTerminal") },
+              ...(props.browser
+                ? [
+                    {
+                      keys: keys("n", "b"),
+                      label: T("emptyWorkspace.addBrowser"),
+                    },
+                  ]
+                : []),
+              { keys: keys("n", "d"), label: T("emptyWorkspace.addDb") },
+              {
+                keys: keys("w", "x"),
+                label: T("emptyWorkspace.closeWorkspace"),
+              },
+            ]}
+          />
+          <p class={styles.text}>{T("emptyWorkspace.plus")}</p>
+        </div>
       </div>
     </div>
   );

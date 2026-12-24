@@ -201,6 +201,12 @@ export function TerminalTab(props: {
         class="detached-terminal"
         ref={root}
         data-disconnected={term.connected() ? undefined : ""}
+        onMouseDown={(e) => {
+          // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          focusActive();
+        }}
       >
         <TerminalEnvContext.Provider value={detachedTerminalEnv}>
           <TerminalGrid

@@ -95,6 +95,8 @@ export function BrowserArea(props: {
   /** タブ id のページ（子の webview）を作り終えた・作れなかった（作れなかった理由は onError で伝える） */
   onOpened: (tab: string) => void;
   onFailed: (tab: string) => void;
+  /** ページのまわり（ページの外の、枠の中）を押した。キーをページに戻してもらう */
+  onEdge: () => void;
   /** 今出しているタブのページにキーを向ける関数を受け取る */
   focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
@@ -497,7 +499,16 @@ export function BrowserArea(props: {
   });
 
   return (
-    <div class="pane browser-area" ref={area} hidden={!props.shown}>
+    <div
+      class="pane browser-area"
+      ref={area}
+      hidden={!props.shown}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        props.onEdge();
+      }}
+    >
       <Show when={props.shown}>
         {(t) => (
           <Show

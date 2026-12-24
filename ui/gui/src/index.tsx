@@ -80,9 +80,10 @@ document.documentElement.lang = lang();
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
 if (label !== POPUP_LABEL) {
-  // Pane を並べる画面のすき間（設定の [gui.panes] gap）。読めなければ元の値のまま
+  // Pane を並べる画面のすき間（設定の [gui.panes] gap）。書いていない・読めないなら、元の値のまま
   try {
-    setPaneGap(await configPaneGap(), document.documentElement);
+    const gap = await configPaneGap();
+    if (gap !== null) setPaneGap(gap, document.documentElement);
   } catch (e) {
     console.error("could not read gui.panes.gap", e);
   }

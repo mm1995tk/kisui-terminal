@@ -145,14 +145,12 @@ const TABS_HEIGHT_RANGE: std::ops::RangeInclusive<i64> = 10..=90;
 /// `[gui.panes]`。
 #[derive(Deserialize)]
 struct Panes {
-    /// Pane どうしと、Pane と Window の端の間のすき間（px）。書いていなければ [`PANE_GAP_DEFAULT`]
+    /// Pane どうしと、Pane と Window の端の間のすき間（px）。書いていなければ画面の元の値（`ui/gui/src/ui/styles/paneGap.ts`）
     gap: Option<Spanned<i64>>,
 }
 
 /// `[gui.panes] gap` に書ける範囲（px）。
 const PANE_GAP_RANGE: std::ops::RangeInclusive<i64> = 0..=40;
-/// `[gui.panes] gap` を書いていないときのすき間（px）。画面の元の値（`ui/gui/src/ui/styles/paneGap.ts`）と同じ。
-pub const PANE_GAP_DEFAULT: u8 = 8;
 
 /// `[gui.browser]`。
 #[derive(Deserialize)]
@@ -487,13 +485,10 @@ pub fn ui_language(dir: &Path) -> &'static str {
     lang
 }
 
-/// Pane のすき間（`[gui.panes] gap`。px）。書いていない・設定に間違いがあるときは [`PANE_GAP_DEFAULT`]
-/// （間違いは、Main Window の画面が `config_gui` の返事で出す）。
-pub fn pane_gap_default() -> u8 {
-    load_default()
-        .ok()
-        .and_then(|g| g.pane_gap)
-        .unwrap_or(PANE_GAP_DEFAULT)
+/// Pane のすき間（`[gui.panes] gap`。px）。書いていない・設定に間違いがあるときは None（画面が元の値を使う）。
+/// 間違いは、Main Window の画面が `config_gui` の返事で出す。
+pub fn pane_gap_default() -> Option<u8> {
+    load_default().ok()?.pane_gap
 }
 
 /// 環境から設定のフォルダを決めて、画面の言葉を答える。フォルダが決まらなければ英語。

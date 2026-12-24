@@ -154,7 +154,7 @@ export function TerminalGrid(props: {
     h.setPointerCapture(e.pointerId);
     const horiz = bar.dir === "right";
     const from = horiz ? e.clientX : e.clientY;
-    // 節の幅か高さ（px）。カードの内側（border-top を除く）に対する割合で置いている
+    // 節の幅か高さ（px）。カードの内側に対する割合で置いている
     const span =
       (horiz ? el.clientWidth * bar.node.w : el.clientHeight * bar.node.h) || 1;
     setDragKey(bar.key);
@@ -197,6 +197,7 @@ export function TerminalGrid(props: {
     <section
       class="terminal"
       aria-label={T("terminal.label")}
+      data-holding={holding() ? "" : undefined}
       data-split={frame().split ? "" : undefined}
       data-empty={total() === 0 ? "" : undefined}
       ref={el}

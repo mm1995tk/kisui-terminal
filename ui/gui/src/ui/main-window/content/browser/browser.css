@@ -305,6 +305,8 @@ html[data-page-overlay] .main > .terminal {
 }
 html[data-page-overlay] .browser-area {
   background: color-mix(in srgb, var(--gh-bg) 55%, transparent);
+  /* .main の地を透かしている間も、枠の外（角の外側と、プロキシのパネルとの間）は地の色のまま塗る。.main の外へは出ない */
+  box-shadow: 0 0 0 100vmax var(--color-ground);
 }
 
 /* ブックマークのフォルダ（#275）。一覧のダイアログの行と、新しいタブのページの幅いっぱいの見出し */

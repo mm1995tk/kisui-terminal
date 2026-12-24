@@ -82,11 +82,19 @@
   display: none;
 }
 
-/* 最初の画面（kisui serve からの画面の状態）を書き終えるまでのペインは見せない（中身が空で、左上にカーソルだけが出るため）。
-   大きさを測れるように、場所は取ったままにする。キーを向けられるように visibility ではなく opacity で隠す */
+/* 最初の画面（kisui serve からの画面の状態）を書き終えるまで、ペインの中身は見せない（中身が空で、左上にカーソルだけが出るため）。
+   枠と地は先に出す。大きさを測れるように、場所は取ったままにする。キーを向けられるように visibility ではなく opacity で隠す */
 .terminal-cell[data-loading] {
-  opacity: 0;
   pointer-events: none;
+}
+
+.terminal-cell[data-loading] > * {
+  opacity: 0;
+}
+
+/* 前のタブのペインを残している間は、枠と地も隠す（形の違う枠が、残したペインのすき間から見えるため） */
+.terminal[data-holding] > .terminal-cell[data-loading] {
+  opacity: 0;
 }
 
 /* タブを切り替えた直後、新しいタブのペインが描けるまで残している前のタブのペイン（createHold.ts）。新しいペインの上に重ねる。

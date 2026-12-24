@@ -121,6 +121,12 @@ export function ContentArea(props: {
     <div
       class="main"
       ref={props.ref}
+      onMouseDown={(e) => {
+        // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        focusTerminal();
+      }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
       <TerminalEnvContext.Provider value={terminalEnv}>
@@ -170,7 +176,7 @@ export function ContentArea(props: {
         />
       </TerminalEnvContext.Provider>
       <Show when={termDetached()}>
-        <p class="term-detached-note" role="status">
+        <p class="pane term-detached-note" role="status">
           {T("terminal.detached")}
         </p>
       </Show>
@@ -183,6 +189,7 @@ export function ContentArea(props: {
           resolve={resolveFor}
           onRetry={(id) => navPage(id, "reload")}
           onError={(title, error) => props.setFocusError({ title, error })}
+          onEdge={focusTerminal}
           onOpened={pageOpened}
           onFailed={pageFailed}
           focusRef={(f) => props.focusUi.setBrowserPageFocus(f)}
