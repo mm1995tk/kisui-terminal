@@ -16,6 +16,7 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -230,29 +231,31 @@ func (s *textSource) lines(ctx context.Context, from, to int) (json.RawMessage, 
 	}
 }
 
-// textRequest は text.* を振り分ける。
-func (ss *session) textRequest(ctx context.Context, req *rpc.Message) (res any, err error, handled bool) {
+// isTextRequest は、method が text.* の要求か。
+func isTextRequest(req *rpc.Message) bool {
+	return !req.IsNotification() && strings.HasPrefix(req.Method, "text.")
+}
+
+// textParams は text.* の引数。from と to は text.lines だけが使う。
+type textParams struct {
+	extraParams
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
+// textRequest は text.* を振り分ける。db.* と同じく、srv.opMu の読みロックの外で呼ぶ：shj の答えは、ファイルを読む速さしだいで
+// 長くかかることがあり、ロックを持ったまま待つと、その間 serve の引き継ぎ（書きロックを待つ）と、引き継ぎを待つ全部の要求が止まる。
+func (ss *session) textRequest(ctx context.Context, req *rpc.Message) (any, error) {
 	if req.Method != "text.open" && req.Method != "text.lines" {
-		return nil, nil, false
+		return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)
 	}
-	if err := ss.needHello(); err != nil {
-		return nil, err, true
-	}
-	var p struct {
-		extraParams
-		From int `json:"from"`
-		To   int `json:"to"`
-	}
+	var p textParams
 	if err := json.Unmarshal(req.Params, &p); err != nil {
-		return nil, invalidParams(err), true
+		return nil, invalidParams(err)
 	}
-	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
-	if !ok || e.Kind != kindText {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such text pane: %s", p.ID), true
-	}
-	src, err := ss.srv.texts.source(p.WorkspaceID, e)
+	src, path, err := ss.textSource(p.extraParams)
 	if err != nil {
-		return nil, rpc.Errorf(rpc.CodeInternalError, "%s: %v", e.Path, err), true
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, textTimeout)
 	defer cancel()
@@ -261,9 +264,34 @@ func (ss *session) textRequest(ctx context.Context, req *rpc.Message) (res any, 
 		raw, err = src.lines(ctx, p.From, p.To)
 	}
 	if err != nil {
-		return nil, rpc.Errorf(rpc.CodeInternalError, "%s: %v", e.Path, err), true
+		return nil, rpc.Errorf(rpc.CodeInternalError, "%s: %v", path, err)
 	}
-	return raw, nil, true
+	return raw, nil
+}
+
+// textSource は、要求が指すペインの shj（動いていなければ始める）と、そのファイル。ペインの一覧を見て shj を始める間だけ、
+// srv.opMu の読みロックを持つ（引き継いだ後の serve が、新しく shj を始めないように）。
+func (ss *session) textSource(p extraParams) (*textSource, string, error) {
+	ss.srv.opMu.RLock()
+	defer ss.srv.opMu.RUnlock()
+	if ss.srv.isHandedOver() {
+		return nil, "", errHandedOverRPC()
+	}
+	if ss.isSuperseded() {
+		return nil, "", errNotOwner()
+	}
+	if err := ss.needHello(); err != nil {
+		return nil, "", err
+	}
+	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
+	if !ok || e.Kind != kindText {
+		return nil, "", rpc.Errorf(rpc.CodeNotFound, "no such text pane: %s", p.ID)
+	}
+	src, err := ss.srv.texts.source(p.WorkspaceID, e)
+	if err != nil {
+		return nil, "", rpc.Errorf(rpc.CodeInternalError, "%s: %v", e.Path, err)
+	}
+	return src, e.Path, nil
 }
 
 // textTarget は `kisui open --text` のファイルから、文字のペインを作る（ID は付けない）。開けるかは shj が決める。

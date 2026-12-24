@@ -456,6 +456,10 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		// 長くかかるので、読みロックの外で受ける（dbRequest の説明）。
 		return ss.dbRequest(ctx, req)
 	}
+	if isTextRequest(req) {
+		// shj の答えを待つので、読みロックの外で受ける（textRequest の説明）。
+		return ss.textRequest(ctx, req)
+	}
 	// 引き継ぎの間は待つ。引き継いだあとは何もしていないので、GUI は次の serve に送り直せる。
 	ss.srv.opMu.RLock()
 	defer ss.srv.opMu.RUnlock()
@@ -503,9 +507,6 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		return res, err
 	}
 	if res, err, ok := ss.mediaRequest(req); ok {
-		return res, err
-	}
-	if res, err, ok := ss.textRequest(ctx, req); ok {
 		return res, err
 	}
 	if res, err, ok := ss.proxyRequest(req); ok {

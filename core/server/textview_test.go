@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
@@ -114,4 +115,49 @@ func TestTextPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the end of the shj of a closed tab", ended(d))
+}
+
+// shj が答えない間も、ほかの要求（と serve の引き継ぎが待つ書きロック）は止まらない。
+func TestTextPaneDoesNotHoldTheLock(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	dir := t.TempDir()
+	started := filepath.Join(dir, "started")
+	// 標準入力が閉じるまで（ペインが閉じるまで）、何も答えない
+	srv.texts.command = func(string) *exec.Cmd {
+		return exec.Command("sh", "-c", `echo >"$1"; while read -r _; do :; done`, "sh", started)
+	}
+	ctx := context.Background()
+	c, _ := termClient(t, sock)
+	id, first := createWS(t, c)
+	file := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(file, []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := openText(t, sock, first, termToken(t, srv, first), file)
+	if !r.OK {
+		t.Fatalf("open: %+v", r)
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- c.Call(ctx, "text.open", map[string]any{"workspaceId": id, "id": r.ID}, nil)
+	}()
+	waitFor(t, "the start of shj", func() bool { _, err := os.Stat(started); return err == nil })
+	locked := make(chan struct{})
+	go func() {
+		srv.opMu.Lock()
+		srv.opMu.Unlock() //nolint:staticcheck // 取れることだけを確かめる
+		close(locked)
+	}()
+	select {
+	case <-locked:
+	case <-time.After(5 * time.Second):
+		t.Error("the write lock waits for shj")
+	}
+	if err := c.Call(ctx, "workspace.close", map[string]any{"id": id, "force": true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err == nil {
+		t.Error("text.open answered although shj did not")
+	}
 }
