@@ -70,7 +70,7 @@ export function VideoView(props: {
 
   return (
     <div
-      class="terminal-cell video-cell"
+      class="pane terminal-cell video-cell"
       data-active={props.active ? "" : undefined}
       hidden={props.hidden}
       style={props.place}

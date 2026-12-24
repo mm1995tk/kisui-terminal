@@ -52,7 +52,7 @@ a {
     calc(100vw - var(--right-min-w, 144px))
   );
   /* サイドバーとの境目のつまみ（.resizer）の幅。サイドバーと右の欄の間に隙間は空けず、つまみは境目の真ん中に置く。
-     右の欄にかかる半分（2px）は端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
+     右の欄にかかる半分（2px）はすき間（--pane-gap）か、端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
   --resizer-w: 4px;
 }
 
@@ -63,9 +63,13 @@ a {
 
 .main {
   position: relative;
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  /* Pane と Window の端の間のすき間。Pane どうしのすき間と同じ広さ・同じ地 */
+  background: var(--color-ground);
+  border: var(--pane-gap) solid var(--color-ground);
   display: flex;
   flex-direction: column;
 }
@@ -74,7 +78,6 @@ a {
 .main > .terminal {
   flex: 1;
   min-height: 0;
-  border-top: none;
 }
 
 /* ブロックの Pane border（#526。panes.ts）。当たりは --resizer-w で、見える線は引かない（ブロックの縁の線のまま）。
@@ -107,7 +110,7 @@ a {
 }
 
 /* プロキシのパネル（#409。content/proxy/ProxyPanel.module.css）を開いている間は、右のペインを左右に分ける：
-   パネルが右の --proxy-panel-w を使い、ターミナルは左に縮む（内蔵ブラウザのページは browser.css） */
+   パネルが右の --proxy-panel-w を使い、ターミナル（Detached Window に出している間は、それを伝える 1 行）は左に縮む（内蔵ブラウザのページは browser.css） */
 .main[data-proxy-panel] {
   --proxy-panel-w: clamp(
     var(--proxy-panel-min-w, 280px),
@@ -116,21 +119,24 @@ a {
   );
 }
 
-.main[data-proxy-panel] > .terminal {
-  margin-right: var(--proxy-panel-w);
+.main[data-proxy-panel] > .terminal,
+.main[data-proxy-panel] > .term-detached-note {
+  margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
-/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空のターミナルの上に 1 行だけ出す */
+/* Detached Window に出している Terminal tab を選んでいる間（#609。ContentArea.tsx）。ペインは描かず、空の枠の中に 1 行だけ出す */
 .main > .term-detached-note {
   position: absolute;
   inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
-  max-width: 40em;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
   font-size: 12px;
   color: var(--gh-text-muted);
   text-align: center;
+  background: var(--gh-bg);
   pointer-events: none;
 }
 

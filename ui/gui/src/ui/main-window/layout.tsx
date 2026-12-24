@@ -12,8 +12,8 @@ import {
   PROXY_PANEL_RATIO,
   TREE_RESERVE_HEIGHT,
   rightMinWidth,
-  termMinWidth,
 } from "./panes.ts";
+import { paneGap } from "../styles/paneGap.ts";
 import { termCellWidth } from "./termCell.ts";
 import "./layout.css";
 
@@ -66,10 +66,10 @@ export function MainWindowLayout(props: {
       style={{
         "--sidebar-w": `${props.sidebarWidth}px`,
         "--changes-h": `${props.changesHeight ?? DEFAULT_SIZES.changes}px`,
-        "--term-min-w": `${termMinWidth(termCellWidth(), props.termLayout)}px`,
+        "--term-min-w": `${rightMinWidth(termCellWidth(), paneGap(), false, props.termLayout)}px`,
         "--proxy-panel-min-w": `${PROXY_PANEL_MIN_WIDTH}px`,
         "--proxy-panel-ratio": String(PROXY_PANEL_RATIO),
-        "--right-min-w-proxy": `${rightMinWidth(termCellWidth(), true, props.termLayout)}px`,
+        "--right-min-w-proxy": `${rightMinWidth(termCellWidth(), paneGap(), true, props.termLayout)}px`,
         "--tree-reserve-h": `${TREE_RESERVE_HEIGHT}px`,
         "--tabs-h": String(props.tabsPct),
         ...(props.machineColor

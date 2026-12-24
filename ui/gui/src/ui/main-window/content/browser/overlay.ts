@@ -26,6 +26,20 @@ export const OVERLAY_SELECTORS = {
 
 /** 重なるものとページの間に空ける幅。 */
 export const OVERLAY_GAP = 8;
+/**
+ * ページと、ページを出す場所の左右と下の端の間に空ける幅。ページ（子の webview）の角は四角いので、この分だけ内側に置いて、
+ * Pane の丸い角（--pane-radius。いちばん大きくて 8px）と縁の線から、はみ出さないようにする。上は URL バーが間に入る。
+ */
+export const PAGE_INSET = 4;
+
+/** Pane の四角 pane の中で、ページを出せる場所。 */
+export const insidePane = (pane: Bounds): Bounds => ({
+  x: pane.x + PAGE_INSET,
+  y: pane.y,
+  w: Math.max(0, pane.w - PAGE_INSET * 2),
+  h: Math.max(0, pane.h - PAGE_INSET),
+});
+
 /** これより低くなるなら、ページを隠す。 */
 export const MIN_HEIGHT = 120;
 

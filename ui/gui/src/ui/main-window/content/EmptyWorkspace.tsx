@@ -6,6 +6,7 @@ import { T } from "../../../i18n/index.ts";
 import { onCleanup, type JSX } from "solid-js";
 
 import { KeyHints } from "../../components/KeyHints.tsx";
+import "../../components/pane.css";
 import styles from "./EmptyWorkspace.module.css";
 
 /** 空のワークスペースの画面。leader はリーダーのキー（この OS の書き方）。browser は内蔵ブラウザを使うか（ブラウザのタブを足すキーを出すか）。 */
@@ -21,34 +22,36 @@ export function EmptyWorkspace(props: {
   const keys = (...k: string[]) => [props.leader, ...k];
   return (
     <div
-      class={styles.empty}
+      class={`pane ${styles.empty}`}
       ref={el}
       tabIndex={-1}
       role="region"
       aria-label={T("emptyWorkspace.title")}
     >
-      <div class={styles.inner}>
-        <h1 class={styles.title}>{T("emptyWorkspace.title")}</h1>
-        <p class={styles.text}>{T("emptyWorkspace.text")}</p>
-        <KeyHints
-          items={[
-            { keys: keys("n", "t"), label: T("emptyWorkspace.addTerminal") },
-            ...(props.browser
-              ? [
-                  {
-                    keys: keys("n", "b"),
-                    label: T("emptyWorkspace.addBrowser"),
-                  },
-                ]
-              : []),
-            { keys: keys("n", "d"), label: T("emptyWorkspace.addDb") },
-            {
-              keys: keys("w", "x"),
-              label: T("emptyWorkspace.closeWorkspace"),
-            },
-          ]}
-        />
-        <p class={styles.text}>{T("emptyWorkspace.plus")}</p>
+      <div class={styles.scroll}>
+        <div class={styles.inner}>
+          <h1 class={styles.title}>{T("emptyWorkspace.title")}</h1>
+          <p class={styles.text}>{T("emptyWorkspace.text")}</p>
+          <KeyHints
+            items={[
+              { keys: keys("n", "t"), label: T("emptyWorkspace.addTerminal") },
+              ...(props.browser
+                ? [
+                    {
+                      keys: keys("n", "b"),
+                      label: T("emptyWorkspace.addBrowser"),
+                    },
+                  ]
+                : []),
+              { keys: keys("n", "d"), label: T("emptyWorkspace.addDb") },
+              {
+                keys: keys("w", "x"),
+                label: T("emptyWorkspace.closeWorkspace"),
+              },
+            ]}
+          />
+          <p class={styles.text}>{T("emptyWorkspace.plus")}</p>
+        </div>
       </div>
     </div>
   );

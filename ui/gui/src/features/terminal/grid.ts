@@ -297,9 +297,6 @@ const MIN_ROWS = 5;
 /** 欄の大きさが分からないときの、割合の下限と上限。 */
 const FALLBACK: readonly [number, number] = [0.05, 0.95];
 
-/** 欄の間の隙間の幅（px）。Pane border のつまみはここにだけ置き、端末の字の上には重ねない。 */
-export const GAP = 6;
-
 /** 動かせる Pane border 1 つ。 */
 export interface Bar {
   /** B 側の左上の葉の欄 id */
@@ -372,25 +369,26 @@ function extent(
 
 /**
  * 木が占める幅が何 px あれば、どの欄も paneWidth（px）以上になるか。割合どおりに分けたとき、いちばん狭い欄が paneWidth になる幅
- * （欄の間の隙間 GAP を引いた後の幅。左右の割合が均等でなければ、小さい割合の側で決まる）。木が無ければ（分けていなければ）paneWidth。
+ * （欄の間の隙間 gap を引いた後の幅。左右の割合が均等でなければ、小さい割合の側で決まる）。木が無ければ（分けていなければ）paneWidth。
  */
 export function widthForPanes(
   n: PaneLayout | undefined,
   paneWidth: number,
+  gap: number,
   left = 0,
   right = 0,
 ): number {
   if (!n || "pane" in n) return paneWidth + left + right;
   if (n.dir === "down") {
     return Math.max(
-      widthForPanes(n.a, paneWidth, left, right),
-      widthForPanes(n.b, paneWidth, left, right),
+      widthForPanes(n.a, paneWidth, gap, left, right),
+      widthForPanes(n.b, paneWidth, gap, left, right),
     );
   }
   const r = Math.min(Math.max(n.ratio, 0.001), 0.999);
   return Math.max(
-    widthForPanes(n.a, paneWidth, left, GAP / 2) / r,
-    widthForPanes(n.b, paneWidth, GAP / 2, right) / (1 - r),
+    widthForPanes(n.a, paneWidth, gap, left, gap / 2) / r,
+    widthForPanes(n.b, paneWidth, gap, gap / 2, right) / (1 - r),
   );
 }
 

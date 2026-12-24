@@ -7,6 +7,7 @@
   top: 0;
   right: 0;
   bottom: 0;
+  box-sizing: border-box;
   width: var(--proxy-panel-w);
   /* ターミナルのグリッドより上、Pane border のつまみ（layout.css の .resizer、z-index 5）より下 */
   z-index: 4;
@@ -16,9 +17,11 @@
   min-width: 0;
   /* 一覧の列を狭いときにやめる（下の @container）ための、パネルの幅の測り元 */
   container-type: inline-size;
-  border-left: 1px solid var(--color-border-strong);
+  overflow: hidden;
+  /* Pane の枠（ui/components/pane.css）と同じ角で、すき間を空けて並ぶ */
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--pane-radius);
   background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: var(--text-body);
@@ -27,9 +30,9 @@
 .root:focus-visible {
   outline: none;
 }
-/* キーがパネルにある間は、左の線で示す */
+/* キーがパネルにある間は、縁の線で示す */
 .root:focus-within {
-  border-left-color: var(--state-focus-ring);
+  border-color: var(--state-focus-ring);
 }
 
 /* 左に見出しや説明、右に状態とボタンを寄せた並び（PanelBar.tsx。#422）。パネルの頭・止めている要求の帯・書き換える欄の頭が使う。

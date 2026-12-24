@@ -7,6 +7,8 @@
 
   /* Dialog の地。ターミナルとエディタの地と同じ */
   --color-bg: var(--gh-bg);
+  /* Pane を並べる地（Pane のすき間に見える）。サイドバーの地と同じ */
+  --color-ground: var(--gh-bg-side);
   /* 地から浮かせるもの（カード・知らせ）の地 */
   --color-surface: var(--gh-bg-raised);
   /* 入力欄と、等幅で出す長いエラーの地 */
@@ -152,4 +154,11 @@
   --radius-8: 8px;
   /* カード */
   --radius-12: 12px;
+
+  /* == Pane の並び == */
+
+  /* Pane どうしと、Pane と Window の端の間のすき間。設定の [gui.panes] gap で変わる（paneGap.ts） */
+  --pane-gap: var(--space-8);
+  /* Pane の角の丸み。すき間がこれより狭いときは、すき間と同じ（0 なら角を丸めない） */
+  --pane-radius: min(var(--radius-8), var(--pane-gap));
 }

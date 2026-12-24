@@ -72,8 +72,6 @@ export function ContentArea(props: {
   focusUi: FocusUi;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
-  /** フォーカスしているワークスペースのマシンの色 */
-  accent: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
   scale: () => number;
   setFocusError: ReportProblem;
@@ -123,6 +121,12 @@ export function ContentArea(props: {
     <div
       class="main"
       ref={props.ref}
+      onMouseDown={(e) => {
+        // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        focusTerminal();
+      }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
       <TerminalEnvContext.Provider value={terminalEnv}>
@@ -166,14 +170,13 @@ export function ContentArea(props: {
           zoomed={zoomed()}
           onBorder={(k, r) => termGroup()?.setBorder(k, r)}
           litBorder={props.litSplit}
-          accent={props.accent}
           onActivate={(i) => termGroup()?.setActive(i)}
           onUrl={openUrl}
           focusRef={(f) => props.focusUi.setTerminalFocus(f)}
         />
       </TerminalEnvContext.Provider>
       <Show when={termDetached()}>
-        <p class="term-detached-note" role="status">
+        <p class="pane term-detached-note" role="status">
           {T("terminal.detached")}
         </p>
       </Show>
@@ -186,6 +189,7 @@ export function ContentArea(props: {
           resolve={resolveFor}
           onRetry={(id) => navPage(id, "reload")}
           onError={(title, error) => props.setFocusError({ title, error })}
+          onEdge={focusTerminal}
           onOpened={pageOpened}
           onFailed={pageFailed}
           focusRef={(f) => props.focusUi.setBrowserPageFocus(f)}
@@ -325,7 +329,7 @@ function DbDetachedNote(props: {
   props.focusRef(() => el.focus());
   onCleanup(() => props.focusRef(undefined));
   return (
-    <div class="db-detached-note" ref={el} tabindex="-1">
+    <div class="pane db-detached-note" ref={el} tabindex="-1">
       <p role="status">{T("db.detached")}</p>
     </div>
   );
