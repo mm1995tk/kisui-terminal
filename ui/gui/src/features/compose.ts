@@ -262,6 +262,7 @@ export function createFeatures(deps: {
     createTermRelay({
       os: ports.termRelay,
       sessions: sessions.sessions,
+      port: sessions.layoutsOf,
       workspaces: sessions.workspaces,
       // Detached Window を閉じると、そのタブも閉じる。Main Window でタブを閉じるときと同じ手順（プログラムが動いていれば確認の Dialog）
       closeTab: async (machine, ws) => {

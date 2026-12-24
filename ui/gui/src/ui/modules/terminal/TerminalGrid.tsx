@@ -45,14 +45,14 @@ export interface ExtraPaneView {
 }
 
 /**
- * ターミナルのカード（F1・F4）。右の欄を全部使い、欄を serve が持つ分割の木（layout。grid.ts）の通りに並べる。
+ * ターミナルのカード（F1・F4）。右の欄を全部使い、欄を 分割の木（layout。grid.ts）の通りに並べる。
  * フォーカスしている欄だけを出しているときは、キーを向けている欄だけを見せる（ほかも作り直さずに動かし続ける）。
  * タブは作らない。
  */
 export function TerminalGrid(props: {
   /** 並べるターミナル（TermGroup の list） */
   links: readonly TermLink[];
-  /** 欄の配置（分割の木）。無ければ（古い serve）欄の数から自動で決める */
+  /** 欄の配置（分割の木）。無ければ欄の数から自動で決める */
   layout?: PaneLayout;
   /** 欄の名前（kisui pane title。欄の id -> 名前）。欄の上の細い帯に出す */
   titles?: Readonly<Record<string, string>>;

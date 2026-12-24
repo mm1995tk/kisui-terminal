@@ -1,16 +1,19 @@
 // ターミナルを並べる配置（F4）。設計書 docs/design/gui-protocol.md の「ペインの配置」。
 //
 // - 配置は分割の木（PaneLayout）。葉が欄、節は「右に分ける（dir: "right"。a が左、b が右）」か
-//   「下に分ける（dir: "down"。a が上、b が下）」。木は kisui serve が持ち、Workspace.layout で届く。
+//   「下に分ける（dir: "down"。a が上、b が下）」。木は Main Window が持つ（layouts.ts）。
 //   欄の数に上限は無い。分けられるかは serve が決める（分けた後の欄が最小の大きさを下回るなら断る）。
-// - 木と実際の欄が食い違うとき（serve が古い・欄が閉じたばかり）は、reconcileLayout で欄に合わせる。
-//   serve（core/server/layout.go）と同じ規則：無くなった欄は外して隣が埋め、木に無い欄は最後の欄を
-//   交互の向き（右・下・右…）に分けて足す。
+// - 木と実際の欄が食い違うとき（欄が増えた・閉じたばかり）は、reconcileLayout で欄に合わせる。
+//   無くなった欄は外して隣が埋め、木に無い欄は最後の欄を交互の向き（右・下・右…）に分けて足す。
 // - リーダーの h j k l で隣の欄へ移る。隣は、描かれる位置（layoutRects）で決める。
 //
 // DOM を使わないので node --test で確かめられる。
 
-import type { PaneLayout, TreeDir } from "../../infrastructure/rpc/protocol.ts";
+import type {
+  PaneLayout,
+  SplitDir,
+  TreeDir,
+} from "../../infrastructure/rpc/protocol.ts";
 
 /** 隣へ移る向き（リーダーの h j k l）。 */
 export type Direction = "left" | "right" | "up" | "down";
@@ -58,24 +61,111 @@ function autoTarget(n: PaneLayout): { target: string; dir: TreeDir } {
   return { target: n.pane, dir: depth % 2 === 0 ? "right" : "down" };
 }
 
-function split(
+/** 木 n を、n と id の 2 つの節に替える。右・下なら id が b（右・下）、左・上なら id が a（左・上）。 */
+function splitWhole(n: PaneLayout, id: string, dir: SplitDir): PaneLayout {
+  switch (dir) {
+    case "right":
+    case "down":
+      return { dir, ratio: 0.5, a: n, b: { pane: id } };
+    case "left":
+      return { dir: "right", ratio: 0.5, a: { pane: id }, b: n };
+    case "up":
+      return { dir: "down", ratio: 0.5, a: { pane: id }, b: n };
+  }
+}
+
+/** 葉を f で替えた木。どの葉も替わらなければ同じ木を返す。 */
+function mapPanes(
+  n: PaneLayout,
+  f: (leaf: Extract<PaneLayout, { pane: string }>) => PaneLayout,
+): PaneLayout {
+  if ("pane" in n) return f(n);
+  const a = mapPanes(n.a, f);
+  const b = mapPanes(n.b, f);
+  return a === n.a && b === n.b ? n : { ...n, a, b };
+}
+
+/** 欄 target を dir に分けて、欄 id を足した木。target が無ければ同じ木。 */
+export function splitPane(
   n: PaneLayout,
   target: string,
   id: string,
-  dir: TreeDir,
+  dir: SplitDir,
 ): PaneLayout {
-  if ("pane" in n)
-    return n.pane === target ? { dir, ratio: 0.5, a: n, b: { pane: id } } : n;
-  return {
-    ...n,
-    a: split(n.a, target, id, dir),
-    b: split(n.b, target, id, dir),
-  };
+  return splitPanes(n, [target], id, dir);
+}
+
+/** 欄 panes の全部が占める場所（ほかの欄を含まない）を dir に分けて、欄 id を足した木。そのような場所が無ければ同じ木。 */
+export function splitPanes(
+  n: PaneLayout,
+  panes: readonly string[],
+  id: string,
+  dir: SplitDir,
+): PaneLayout {
+  const here = layoutPanes(n);
+  if (here.length === panes.length && here.every((x) => panes.includes(x)))
+    return splitWhole(n, id, dir);
+  if ("pane" in n) return n;
+  const a = splitPanes(n.a, panes, id, dir);
+  const b = splitPanes(n.b, panes, id, dir);
+  return a === n.a && b === n.b ? n : { ...n, a, b };
+}
+
+/** 欄 old を、同じ場所で欄 id に替えた木。 */
+export function replacePane(
+  n: PaneLayout,
+  old: string,
+  id: string,
+): PaneLayout {
+  return mapPanes(n, (x) => (x.pane === old ? { pane: id } : x));
+}
+
+/**
+ * 欄 x と欄 y の場所を入れ替えた木。節の向きと割合は場所のまま変えない（同じ位置は同じ大きさで残る）。
+ * どちらかが無い・同じ欄なら undefined。
+ */
+export function swapPanes(
+  n: PaneLayout | undefined,
+  x: string,
+  y: string,
+): PaneLayout | undefined {
+  const ids = layoutPanes(n);
+  if (!n || x === y || !ids.includes(x) || !ids.includes(y)) return undefined;
+  return mapPanes(n, (l) =>
+    l.pane === x ? { pane: y } : l.pane === y ? { pane: x } : l,
+  );
+}
+
+/** 欄 id のきょうだいの場所にある欄と、id がその場所のどちら側にあるか。id が無い・きょうだいが無ければ undefined。 */
+export function besidePanes(
+  n: PaneLayout | undefined,
+  id: string,
+): { panes: string[]; dir: SplitDir } | undefined {
+  if (!n || "pane" in n) return undefined;
+  const { a, b } = n;
+  if ("pane" in b && b.pane === id)
+    return { panes: layoutPanes(a), dir: n.dir };
+  if ("pane" in a && a.pane === id)
+    return { panes: layoutPanes(b), dir: n.dir === "right" ? "left" : "up" };
+  return besidePanes(a, id) ?? besidePanes(b, id);
+}
+
+/** 外から来た値（記録・kisui serve）が正しい木なら、その木。形が違えば undefined。 */
+export function readLayout(v: unknown): PaneLayout | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const n = v as Record<string, unknown>;
+  if (typeof n.pane === "string") return n.pane ? { pane: n.pane } : undefined;
+  const { dir, ratio } = n;
+  if (dir !== "right" && dir !== "down") return undefined;
+  if (typeof ratio !== "number" || !(ratio > 0 && ratio < 1)) return undefined;
+  const a = readLayout(n.a);
+  const b = readLayout(n.b);
+  return a && b ? { dir, ratio, a, b } : undefined;
 }
 
 /**
  * 木を、いまある欄（ids）に合わせる。無くなった欄は外して隣が埋め、木に無い欄は
- * 自動の場所に足す。木が無ければ（古い serve）全部自動。合っていれば同じ木を返す。
+ * 自動の場所に足す。木が無ければ全部自動。合っていれば同じ木を返す。
  */
 export function reconcileLayout(
   layout: PaneLayout | undefined,
@@ -87,7 +177,7 @@ export function reconcileLayout(
     if (!n) n = { pane: id };
     else if (!layoutPanes(n).includes(id)) {
       const t = autoTarget(n);
-      n = split(n, t.target, id, t.dir);
+      n = splitPane(n, t.target, id, t.dir);
     }
   }
   return n;
@@ -165,13 +255,13 @@ export function neighbor(
 
 // ---- 欄どうしの Pane border（#18）----
 //
-// Pane border は、割合を持つ節（core/server/layout.go の layoutNode）。B 側の左上の葉の欄 id で指す（serve と同じ。
-// 木のどの葉も、ちょうど 1 つの節の「B 側の左上」になるので一意で、ほかの欄を分けても変わらない）。
+// Pane border は、割合を持つ節。B 側の左上の葉の欄 id で指す
+// （木のどの葉も、ちょうど 1 つの節の「B 側の左上」になるので一意で、ほかの欄を分けても変わらない）。
 
-/** 欄を分けるときの、分けた後の欄の最小の大きさ（端末の列と行）。core/server/layout.go の minSplitCols・minSplitRows と同じ。 */
+/** 欄を分けるときの、分けた後の欄の最小の大きさ（端末の列と行）。serve の minSplitCols・minSplitRows と同じ。 */
 const MIN_COLS = 20;
 const MIN_ROWS = 5;
-/** 欄の大きさが分からないときの、割合の下限と上限（serve の fallbackRatioMin・fallbackRatioMax と同じ）。 */
+/** 欄の大きさが分からないときの、割合の下限と上限。 */
 const FALLBACK: readonly [number, number] = [0.05, 0.95];
 
 /** 欄の間の隙間の幅（px）。Pane border のつまみはここにだけ置き、端末の字の上には重ねない。 */
@@ -279,8 +369,8 @@ function minExtent(n: PaneLayout, horiz: boolean): number {
 }
 
 /**
- * key の Pane border の割合の下限と上限。両側が最小の大きさ（MIN_COLS 列・MIN_ROWS 行）以上に残る範囲
- * （serve の ratioBounds と同じ計算）。大きさが分からなければ固定の範囲、すでに両側を満たせないほど小さければ undefined。
+ * key の Pane border の割合の下限と上限。両側が最小の大きさ（MIN_COLS 列・MIN_ROWS 行）以上に残る範囲。
+ * 大きさが分からなければ固定の範囲、すでに両側を満たせないほど小さければ undefined。
  */
 export function ratioLimits(
   tree: PaneLayout | undefined,
@@ -307,7 +397,7 @@ function findNode(
   return findNode(n.a, key) ?? findNode(n.b, key);
 }
 
-/** ratio を [lo, hi] に収め、0.1% の細かさに丸める（serve の clampRatio と同じ。丸めても範囲の中に残す）。 */
+/** ratio を [lo, hi] に収め、0.1% の細かさに丸める（丸めても範囲の中に残す）。 */
 export function clampRatio(ratio: number, lo: number, hi: number): number {
   const r = Math.min(Math.max(ratio, lo), hi);
   let q = Math.round(r * 1000) / 1000;

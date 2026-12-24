@@ -11,7 +11,11 @@ import {
 
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { Session } from "../sessions/session.ts";
-import { TermRelay, type TermRelayOs } from "./detachedRelay.ts";
+import {
+  TermRelay,
+  type RelaySession,
+  type TermRelayOs,
+} from "./detachedRelay.ts";
 
 /** createTermRelay が返す持ち物。 */
 export type TermRelayStore = ReturnType<typeof createTermRelay>;
@@ -25,6 +29,11 @@ export function createTermRelay(deps: {
   os: TermRelayOs;
   /** つないでいるマシンの接続 */
   sessions: Accessor<Record<string, Session>>;
+  /**
+   * Detached Window の画面からの頼みを渡す先（ペインの並びの持ち主。layouts.ts）。つないでいないマシンは undefined。
+   * 接続に直に渡すと、並びへの頼みが手元の木に届かない
+   */
+  port: (machine: string) => RelaySession | undefined;
   /** マシンごとの、kisui serve のワークスペースの一覧 */
   workspaces: Accessor<Record<string, Workspace[]>>;
   /**
@@ -40,7 +49,7 @@ export function createTermRelay(deps: {
   const [version, setVersion] = createSignal(0);
   const relay = new TermRelay({
     os,
-    session: (machine) => untrack(sessions)[machine],
+    session: (machine) => deps.port(machine),
     workspaces: (machine) => untrack(workspaces)[machine],
     onChange: () => setVersion((v) => v + 1),
   });
