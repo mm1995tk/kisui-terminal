@@ -129,10 +129,12 @@ type imageMsg struct {
 
 // terminalMsg is something to do with the terminal beside the editor: show it
 // or hide it (toggle), type Text there and run it (run) or only type it (paste).
+// Env ("NAME=value") is for a terminal that is made for this.
 type terminalMsg struct {
-	T    string `json:"t"`  // terminal
-	Do   string `json:"do"` // toggle, show, hide, run, paste
-	Text string `json:"text,omitempty"`
+	T    string   `json:"t"`  // terminal
+	Do   string   `json:"do"` // toggle, show, hide, run, paste
+	Text string   `json:"text,omitempty"`
+	Env  []string `json:"env,omitempty"`
 }
 
 // ---- the shapes ----

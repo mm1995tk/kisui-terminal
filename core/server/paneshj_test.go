@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -125,6 +126,15 @@ func TestShjOfEveryPaneFollowsFocus(t *testing.T) {
 	}
 	if to := linkTo(); to != sockA {
 		t.Fatalf("link follows the shj of the focused pane: %q", to)
+	}
+	// ペインの中のエディタ（App）がリンクを取っても、shj のペインにフォーカスがあれば、向け直す
+	if err := errors.Join(os.Remove(link), os.Symlink(filepath.Join(dir, "33.sock"), link)); err != nil {
+		t.Fatal(err)
+	}
+	focusPane(t, c, id, first)
+	srv.ws.recompute()
+	if to := linkTo(); to != sockA {
+		t.Fatalf("the link taken by an app: %q", to)
 	}
 	// 同じペインの 2 つ目は断る
 	if r, _ := announceShj(t, sock, ctl.PrimaryHello{

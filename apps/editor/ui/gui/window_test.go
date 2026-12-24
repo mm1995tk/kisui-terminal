@@ -48,12 +48,20 @@ func build() core.Build {
 	return core.Build{Config: core.ConfigOptions{DirSuffix: "", Sections: nil, NoProject: false}, Version: "test"}
 }
 
+// noHost is a host that nothing is told to.
+func noHost() Host {
+	return Host{
+		Started: func(*core.Core, func(any)) func() { return func() {} }, Focused: func() {},
+		Unsaved: func(bool) []byte { return nil }, End: nil,
+	}
+}
+
 // newTestSession is a session of the folder dir, with file open unless it is "",
 // in a window of 120 x 40 cells. Nothing runs beside it: its effects are what the
 // tests run.
 func newTestSession(t testing.TB, dir, file string) *Session {
 	t.Helper()
-	s := newSession()
+	s := newSession(noHost())
 	c, err := core.New(s, dir, file, build())
 	if err != nil {
 		t.Fatal(err)

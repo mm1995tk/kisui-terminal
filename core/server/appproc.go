@@ -60,6 +60,7 @@ type app struct {
 	views    int64    // これまでの app.open の数（appOpenResult.View）
 	sent     int64    // app.message で送った量（seq）
 	acked    int64    // Window が app.ack で返した seq
+	unsaved  bool     // App が最後に知らせた、保存していないものがあるか（AppUnsavedLine）
 	exitCode int      // 終了コード。App が知らせたもの（AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
 	broken   error    // こちらから App を止めた理由
 
@@ -76,7 +77,7 @@ func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File,
 		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process,
 		gone: make(chan struct{}), done: make(chan struct{}),
 		mu: sync.Mutex{}, cond: nil, queue: nil, received: 0, refusing: false,
-		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, exitCode: -1, broken: nil,
+		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, unsaved: false, exitCode: -1, broken: nil,
 		frozen: false, reading: false, writing: false, draining: false, closing: false, ended: false,
 	}
 	a.cond = sync.NewCond(&a.mu)
@@ -142,6 +143,16 @@ func (a *app) change(f func()) {
 // AppExitLine は、App が終わるときに標準出力の最後に書く 1 行。App のメッセージ（JSON）とは、JSON でないことで分ける。
 // 引き継いだ App は serve の子ではなく、終了コードを OS から取れないので、これで知る（無ければ、途中で落ちたとみなす）。
 func AppExitLine(code int) string { return fmt.Sprintf("exit %d\n", code) }
+
+// AppUnsavedLine は、ペインを閉じると失われるもの（保存していない編集など）の有無が変わったときに、App が標準出力に書く 1 行。
+// AppExitLine と同じく、JSON でないことでメッセージと分ける。まだ書いていなければ、無いとみなす。ある間は、閉じる前に確かめる
+// （unsavedApp）。
+func AppUnsavedLine(on bool) []byte {
+	if on {
+		return []byte("unsaved 1\n")
+	}
+	return []byte("unsaved 0\n")
+}
 
 // appOpenResult は app.open の返事。Window は、つなぎ直したとき、PID が前と同じなら（同じ App が動き続けている）、
 // Received から、返事の来なかった app.send のうちどこまでが届いたかを知って、残りを送り直す。
@@ -335,6 +346,8 @@ func (a *app) take(b []byte) {
 					a.exitCode = code
 				}
 			})
+		} else if v, ok := bytes.CutPrefix(line, []byte("unsaved ")); ok {
+			a.change(func() { a.unsaved = string(v) == "1" })
 		} else if len(line) > 0 {
 			a.mgr.srv.log.Warn("app wrote a line that is not JSON", "id", a.id, "bytes", len(line))
 		}

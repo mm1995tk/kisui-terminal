@@ -50,7 +50,9 @@ func (s *Session) handle(m request) {
 			core.UpdateCellSize(int(m.CellW+0.5), int(m.CellH+0.5))
 		}
 	case "focus":
-		s.focused = m.On
+		if s.focused = m.On; m.On {
+			s.host.Focused()
+		}
 	case "hold":
 		if t := s.texts[m.Key]; t != nil {
 			t.want = core.RowRange{From: max(0, m.From), To: min(m.To, max(0, m.From)+maxHold)}

@@ -352,7 +352,8 @@ func (w *wsManager) closeTerminal(id string) {
 
 // closeTerminalLocked は recomputeMu を持って呼ぶ。ターミナル t を終わらせて忘れ、一覧を作り直す。t がワークスペースの
 // 最後のターミナルだったら、ワークスペースごと閉じて wsClosed == true（ターミナルでないペインだけのワークスペースは残さない：
-// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。
+// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。ただし、保存していないもののある App がいれば、
+// 閉じずに、同じ場所で新しいシェルを始める（replaceShell）。
 func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool) {
 	t.mu.Lock()
 	wsID = t.wsID
@@ -370,13 +371,33 @@ func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool
 			break
 		}
 	}
-	if last {
+	if last && !(w.srv.apps.unsavedIn(wsID) && w.replaceShell(t)) {
 		w.closeLocked(wsID)
 		return wsID, true
 	}
 	w.srv.terms.closeTerm(t.id)
 	w.recomputeLocked()
 	return wsID, false
+}
+
+// replaceShell は recomputeMu を持って呼ぶ。ターミナル t の代わりのシェルを、t の最後の cwd で、t と同じ場所に始める。
+// 始められなければ false。
+func (w *wsManager) replaceShell(t *terminal) bool {
+	t.mu.Lock()
+	wsID, dir, cols, rows := t.wsID, t.cwd, t.cols, t.rows
+	t.mu.Unlock()
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		dir = w.startDir()
+	}
+	n, err := w.srv.terms.start(termStart{
+		id: "", cols: cols, rows: rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
+	})
+	if err != nil {
+		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
+		return false
+	}
+	w.placePane(wsID, n.id, panePlace{Target: "", Dir: "", Replaces: t.id})
+	return true
 }
 
 // recompute は reg と生きているターミナルからワークスペースの一覧を作り直し、前回との差を workspace.changed で通知する。
@@ -411,6 +432,8 @@ func (w *wsManager) recomputeLocked() {
 		if st := w.reg[id]; st != nil {
 			if c := st.relink(x.Shj); c != nil {
 				links = append(links, c)
+			} else if c := st.linked; c != nil && x.Focused == c.Pane {
+				links = append(links, c) // ほかのエディタ（App）が、自分に向け替えていることがある
 			}
 			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
@@ -673,8 +696,13 @@ func (w *wsManager) closeWorkspace(id string, force bool) error {
 	if st == nil {
 		return rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
 	}
-	if !force && len(w.running(id)) > 0 {
-		return busyError("running")
+	if !force {
+		if w.srv.apps.unsavedIn(id) {
+			return busyError(reasonUnsaved)
+		}
+		if len(w.running(id)) > 0 {
+			return busyError("running")
+		}
 	}
 	w.closeLocked(id)
 	return nil
@@ -727,8 +755,11 @@ func (w *wsManager) rename(id, name string) *rpc.Error {
 	return nil
 }
 
+// reasonUnsaved は、保存していないもののある App がいるので閉じなかった、busy の理由。
+const reasonUnsaved = "unsaved"
+
 func busyError(reason string) *rpc.Error {
-	e := rpc.Errorf(rpc.CodeBusy, "the workspace cannot be closed: %s", reason)
+	e := rpc.Errorf(rpc.CodeBusy, "not closed: %s", reason)
 	e.Data, _ = json.Marshal(map[string]any{"reason": reason})
 	return e
 }

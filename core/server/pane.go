@@ -183,6 +183,9 @@ func (w *wsManager) pane(rq ctl.PaneRequest) (ctl.PaneReply, error) {
 				Lines: nil,
 			}, nil
 		case "close":
+			if w.srv.apps.unsaved(rq.ID) {
+				return ctl.PaneReply{}, busyError(reasonUnsaved)
+			}
 			w.closeExtra(wsID, rq.ID)
 			return ctl.PaneReply{
 				OK:    false,

@@ -166,7 +166,9 @@ func (s *Session) share(b core.Border) float64 {
 // The terminal is another pane of the window, with a life of its own: it is not
 // closed with the editor, and its keys do not come here.
 
-func (s *Session) terminal(do, text string) { s.tell(terminalMsg{T: "terminal", Do: do, Text: text}) }
+func (s *Session) terminal(do, text string) {
+	s.tell(terminalMsg{T: "terminal", Do: do, Text: text, Env: core.ReachEnv()})
+}
 
 // ShowTerm shows the terminal, or hides it.
 func (s *Session) ShowTerm(on bool) {

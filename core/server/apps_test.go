@@ -36,6 +36,8 @@ type fakeAsk struct {
 	Hang  bool   `json:"hang,omitempty"`  // 標準入力が閉じても終わらない
 	Last  string `json:"last,omitempty"`  // 終了コード 0 の行を書き、そのファイルができたら終わる
 	Child bool   `json:"child,omitempty"` // 標準入力と標準出力を持ったまま残る子のプロセスを始め、その pid を返す
+	// Unsaved は、保存していないものがある（ない）と知らせる
+	Unsaved *bool `json:"unsaved,omitempty"`
 }
 
 // fakeReply は fakeApp が書く 1 件。
@@ -116,6 +118,8 @@ func runFakeApp(path string) int {
 			fmt.Print(AppExitLine(0))
 			waitForFile(ask.Last)
 			os.Exit(0)
+		case ask.Unsaved != nil:
+			fmt.Print(string(AppUnsavedLine(*ask.Unsaved)))
 		}
 		_ = enc.Encode(r)
 	}
@@ -128,11 +132,15 @@ func waitForFile(path string) {
 }
 
 func echo(n int) fakeAsk {
-	return fakeAsk{Echo: &n, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false}
+	return fakeAsk{Echo: &n, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
 }
 
 func exitWith(code int) fakeAsk {
-	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: &code, Panic: false, Hang: false, Last: "", Child: false}
+	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: &code, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
+}
+
+func unsavedNow(on bool) fakeAsk {
+	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: &on}
 }
 
 // appWindow は、App のペインを 1 つ見ている Window。届いた分を app.ack で返す（noAck なら返さない）。
@@ -338,10 +346,10 @@ func TestAppPane(t *testing.T) {
 		t.Errorf("app.open again: %+v, want pid %d", r, pid)
 	}
 	env := func(name string) fakeAsk {
-		return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false}
+		return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
 	}
-	w.send(echo(1), env(panecmd.EnvPane), env("PATH"))
-	got := w.waitReplies(3)
+	w.send(echo(1), env(panecmd.EnvPane), env("PATH"), env(EnvAppWorkspace))
+	got := w.waitReplies(4)
 	if got[0].Echo != 1 || got[0].Cwd != filepath.Dir(file) {
 		t.Errorf("echo: %+v", got[0])
 	}
@@ -351,9 +359,12 @@ func TestAppPane(t *testing.T) {
 	if !strings.HasPrefix(got[2].Env, "PATH=/from/the/pane:") {
 		t.Errorf("PATH of the app: %q", got[2].Env)
 	}
+	if got[3].Env != EnvAppWorkspace+"="+w.ws {
+		t.Errorf("the workspace of the app: %q, want %s", got[3].Env, w.ws)
+	}
 	view := w.open()
-	if view.PID != pid || view.Received != 3 {
-		t.Errorf("app.open after 3 messages: %+v", view)
+	if view.PID != pid || view.Received != 4 {
+		t.Errorf("app.open after 4 messages: %+v", view)
 	}
 
 	// 見るのをやめたら届かない。前の app.open をやめても、今見ているものは変わらない
@@ -364,10 +375,10 @@ func TestAppPane(t *testing.T) {
 	}
 	leave(view.View - 1)
 	w.send(echo(4))
-	w.waitReplies(4)
+	w.waitReplies(5)
 	leave(view.View)
 	w.send(lines(1000))
-	if r := w.open(); r.Received != 5 {
+	if r := w.open(); r.Received != 6 {
 		t.Fatalf("app.open after app.leave: %+v", r)
 	}
 	w.send(echo(6))
@@ -379,7 +390,7 @@ func TestAppPane(t *testing.T) {
 	if err := w.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); err != nil {
 		t.Fatal(err)
 	}
-	endedWith(t, file, "6")
+	endedWith(t, file, "7")
 	if err := w.trySend(echo(1)); !isCode(err, rpc.CodeNotFound) {
 		t.Errorf("app.send to a closed pane: %v", err)
 	}
@@ -402,7 +413,7 @@ func TestAppExit(t *testing.T) {
 	_, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	pid := w.open().PID
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil})
 	if e := w.waitExit(); e.Code != 2 || !strings.HasPrefix(e.Error, "panic: boom") || len(e.Error) > appStderrTail {
 		t.Errorf("app.exit of a panic: %+v", e)
 	}
@@ -510,7 +521,7 @@ func TestCloseWithAChildOfAnAppLeft(t *testing.T) {
 func TestAppThatDoesNotEnd(t *testing.T) {
 	srv, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true, Last: "", Child: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true, Last: "", Child: false, Unsaved: nil})
 	w.waitReplies(1)
 	a := srv.apps.get(w.id)
 	start := time.Now()
@@ -527,7 +538,7 @@ func TestAppThatDoesNotEnd(t *testing.T) {
 func TestAppSendOrder(t *testing.T) {
 	_, sock, w, openPane := appServer(t)
 	file := startApp(t, w, openPane)
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false, Last: "", Child: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil})
 
 	// 返事を待たずに送る Window
 	conn, err := net.Dial("unix", sock)
@@ -604,7 +615,7 @@ func TestAppSendOrder(t *testing.T) {
 }
 
 func lines(n int) fakeAsk {
-	return fakeAsk{Echo: nil, Env: "", Lines: n, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false}
+	return fakeAsk{Echo: nil, Env: "", Lines: n, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
 }
 
 // Window が app.ack を返さなければ、ackWindow のあたりで止まり、返せば続きが全部届く。Window がいなくなれば、読んで捨てる。
@@ -657,8 +668,8 @@ func TestHandoverKeepsApps(t *testing.T) {
 	file := startApp(t, w, openPane)
 	pid := w.open().PID
 	stall := file + ".go"
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: true, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false},
-		fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: stall, Exit: nil, Panic: false, Hang: false, Last: "", Child: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: true, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil},
+		fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: stall, Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil})
 	w.waitReplies(0)
 	// ソケットに入りきらない量を、App が読まない間に送る
 	const n = 5000
@@ -679,11 +690,12 @@ func TestHandoverKeepsApps(t *testing.T) {
 	if err := os.WriteFile(stall, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := w2.waitReplies(n + 1)
+	w2.send(unsavedNow(true))
+	got := w2.waitReplies(n + 2)
 	if got[0].Half != "first-half" {
 		t.Errorf("the line cut by the handover: %+v", got[0])
 	}
-	for i, r := range got[1:] {
+	for i, r := range got[1 : n+1] {
 		if r.Echo != i {
 			t.Fatalf("message %d came as number %d", r.Echo, i)
 		}
@@ -695,14 +707,17 @@ func TestHandoverKeepsApps(t *testing.T) {
 	if r := w3.open(); r.PID != pid {
 		t.Fatalf("pid after the second handover: %+v, want %d", r, pid)
 	}
-	w3.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false})
+	if err := w3.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); !isCode(err, rpc.CodeBusy) {
+		t.Errorf("closing an adopted app with unsaved changes: %v", err)
+	}
+	w3.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil})
 	if e := w3.waitExit(); e.Code != -1 || !strings.HasPrefix(e.Error, "panic: boom") {
 		t.Errorf("app.exit of an adopted app that failed: %+v", e)
 	}
 	if r := w3.open(); r.PID == pid {
 		t.Errorf("app.open after a failure: %+v", r)
 	}
-	w3.send(fakeAsk{Echo: nil, Env: "PATH", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false})
+	w3.send(fakeAsk{Echo: nil, Env: "PATH", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil})
 	if got := w3.waitReplies(1); !strings.HasPrefix(got[0].Env, "PATH=/from/the/pane:") {
 		t.Errorf("PATH of an app started after the handover: %q", got[0].Env)
 	}
@@ -865,5 +880,46 @@ func TestStderrTail(t *testing.T) {
 	}
 	if got := stderrTail(nil); got != "" {
 		t.Errorf("no file: %q", got)
+	}
+}
+
+// 保存していないもののある App は、確かめずには閉じない。
+func TestUnsavedApp(t *testing.T) {
+	_, _, w, openPane := appServer(t)
+	call := func(method string, params map[string]any) error {
+		return w.c.Call(context.Background(), method, params, nil)
+	}
+	refused := func(what string, err error) {
+		t.Helper()
+		e, ok := errors.AsType[*rpc.Error](err)
+		if !ok || e.Code != rpc.CodeBusy || string(e.Data) != `{"reason":"unsaved"}` || len(w.panes()) != 1 {
+			t.Fatalf("%s with unsaved changes: %v, panes %v", what, err, w.panes())
+		}
+	}
+	closeWS := func(force bool) error { return call("workspace.close", map[string]any{"id": w.ws, "force": force}) }
+	closePane := func(force bool) error {
+		return call("extra.close", map[string]any{"workspaceId": w.ws, "id": w.id, "force": force})
+	}
+
+	startApp(t, w, openPane)
+	w.send(unsavedNow(true))
+	w.waitReplies(1)
+	refused("workspace.close", closeWS(false))
+	refused("extra.close", closePane(false))
+
+	// 最後のターミナルが終わっても、App の横に新しいシェルが始まる
+	first := listWS(t, w.c).find(w.ws).Terms[0]
+	if err := call("term.close", map[string]any{"termId": first}); err != nil {
+		t.Fatal(err)
+	}
+	ws := listWS(t, w.c).find(w.ws)
+	if ws == nil || len(ws.Terms) != 1 || ws.Terms[0] == first || ws.Places[ws.Terms[0]].Replaces != first {
+		t.Fatalf("after closing the last terminal: %+v", ws)
+	}
+
+	w.send(unsavedNow(false), unsavedNow(true))
+	w.waitReplies(3)
+	if err := closeWS(true); err != nil || listWS(t, w.c).find(w.ws) != nil {
+		t.Fatalf("workspace.close with force: %v", err)
 	}
 }

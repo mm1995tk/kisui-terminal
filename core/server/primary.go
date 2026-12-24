@@ -843,6 +843,7 @@ func (st *wsState) relink(facing *paneShj) *paneShj {
 // linkShj は同じワークスペースのほかのターミナルが引く先（ctl.GUILinkPath）に、claim の shj のソケットへのリンクを置く。
 // リンクの先は、ソケット自身が ctl.SocketPath の規則どおり kisui serve と同じディレクトリにあるものだけ。
 // 置く場所も同じ 0700 のディレクトリの中で、同じユーザーだけ。置けなくても名乗りは通す（届かないだけ）。
+// ペインの中の App のエディタも、キーを向けられたときに、このリンクを自分に向ける（serve には名乗らない）。
 func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 	dir := filepath.Dir(w.srv.opts.SocketPath)
 	if !filepath.IsAbs(claim.Socket) || filepath.Dir(claim.Socket) != dir {
@@ -852,6 +853,9 @@ func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 	link := ctl.GUILinkPath(dir, wsID)
 	w.linkMu.Lock()
 	defer w.linkMu.Unlock()
+	if to, err := os.Readlink(link); err == nil && to == claim.Socket {
+		return
+	}
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		w.srv.log.Warn("primary link", "err", err)
 		return
