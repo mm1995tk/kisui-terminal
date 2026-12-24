@@ -8,4 +8,6 @@ const (
 	getTermios = unix.TIOCGETA
 	// setTermiosFlush also discards the input that was not read.
 	setTermiosFlush = unix.TIOCSETAF
+	// noKey in Termios.Cc is no key (_POSIX_VDISABLE).
+	noKey = 0xff
 )

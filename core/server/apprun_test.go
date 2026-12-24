@@ -5,13 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/creack/pty"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
@@ -27,15 +32,73 @@ type waiter struct {
 
 func appRunRequest(term, file string) ctl.AppRequest {
 	return ctl.AppRequest{
-		Op: ctl.OpApp, TermID: term, PID: os.Getpid(), App: fakeAppName, Args: []string{file}, Cwd: filepath.Dir(file),
+		Op: ctl.OpApp, TermID: term, App: fakeAppName, Args: []string{file}, Cwd: filepath.Dir(file),
 		Env: []string{ctl.EnvGUIPrimary + "=" + term, panecmd.EnvPane + "=" + term, "FROM_SHELL=yes"},
 	}
 }
 
-// askApp は rq を頼む。
-func askApp(t *testing.T, sock string, rq ctl.AppRequest) (*waiter, ctl.AppReply) {
+// askInTerm と askInNestedPTY は、テストの実行ファイル自身をターミナルの中で動かすときの、最初の引数（askFromTerm）。
+const (
+	askInTerm      = "ask-in-term"
+	askInNestedPTY = "ask-in-nested-pty"
+)
+
+// askFromTerm は、ターミナルの中で動いて、listen につないできたテストを、そのつど serve の primary につなぐ（serve から見ると、
+// ターミナルの中のこのプロセスが頼む）。askInNestedPTY なら、同じことを、ここで開いた別の PTY の中でする。
+func askFromTerm(mode, listen, primary string) int {
+	if mode == askInNestedPTY {
+		tty, err := pty.Start(exec.Command(os.Args[0], askInTerm, listen, primary))
+		if err != nil {
+			return 1
+		}
+		_, _ = io.Copy(io.Discard, tty)
+		return 0
+	}
+	ln, err := net.Listen("unix", listen+"~")
+	if err != nil || os.Rename(listen+"~", listen) != nil { // つなげるようになってから見せる
+		return 1
+	}
+	for {
+		from, err := ln.Accept()
+		if err != nil {
+			return 1
+		}
+		to, err := net.Dial("unix", primary)
+		if err != nil {
+			return 1
+		}
+		pass := func(dst, src net.Conn) {
+			_, _ = io.Copy(dst, src)
+			dst.Close()
+			src.Close()
+		}
+		go pass(to, from)
+		go pass(from, to)
+	}
+}
+
+func primaryOf(sock string) string { return filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName) }
+
+// inTerm は、ターミナル term の中に頼むプログラムを始め、askApp の from に渡すソケットを返す。シェルが始めた、別のシェルの中で動かす。
+func inTerm(t *testing.T, c *rpc.Conn, sock, term, mode string) (from string) {
 	t.Helper()
-	c, err := net.Dial("unix", filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName))
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	from = filepath.Join(filepath.Dir(sock), mode[len("ask-in-"):][:1]+term)
+	line := fmt.Sprintf("/bin/sh -c '\"%s\" %s \"%s\" \"%s\"; exit $?'\n", exe, mode, from, primaryOf(sock))
+	if err := c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64(line)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the program in the terminal", func() bool { _, err := os.Stat(from); return err == nil })
+	return from
+}
+
+// askApp は、from（inTerm。テストのプロセスから直に頼むなら primaryOf）を通して rq を頼む。
+func askApp(t *testing.T, from string, rq ctl.AppRequest) (*waiter, ctl.AppReply) {
+	t.Helper()
+	c, err := net.Dial("unix", from)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,15 +140,15 @@ func (w *waiter) result(code int, reason string) {
 	}
 }
 
-// overServer は、fakeApp を動かせる serve と、ターミナルの場所に App を出せる Window と、そのターミナル term。
-func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term string) {
+// overServer は、fakeApp を動かせる serve と、ターミナルの場所に App を出せる Window と、そのターミナル term と、その中のプログラム from。
+func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term, from string) {
 	t.Helper()
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
 	w = newAppWindow(t, sock, "", "")
 	w.ws, term = createWS(t, w.c)
 	w.canCover()
-	return srv, sock, w, term
+	return srv, sock, w, term, inTerm(t, w.c, sock, term, askInTerm)
 }
 
 // canCover は、ターミナルの場所に App を出せることを知らせる。
@@ -99,10 +162,10 @@ func (w *appWindow) canCover() {
 }
 
 // cover は、ターミナル term の場所に App を出させて、見る。
-func cover(t *testing.T, sock string, w *appWindow, term string) (p *waiter, file string) {
+func cover(t *testing.T, from string, w *appWindow, term string) (p *waiter, file string) {
 	t.Helper()
 	file = filepath.Join(normalizePath(t.TempDir()), "a.txt")
-	p, r := askApp(t, sock, appRunRequest(term, file))
+	p, r := askApp(t, from, appRunRequest(term, file))
 	if !r.OK {
 		t.Fatalf("the app was refused: %s", r.Error)
 	}
@@ -119,8 +182,8 @@ func envAsk(name string) fakeAsk {
 // ターミナルの場所に出した App：頼んだプログラムの引数・フォルダ・環境変数で始まり（名乗るための変数は抜ける）、どのターミナルを
 // 覆うかが Window に届く。App が終わるまでプログラムを待たせ、終わったら終了コードを伝える。
 func TestAppOverTerminal(t *testing.T) {
-	_, sock, w, term := overServer(t)
-	p, file := cover(t, sock, w, term)
+	_, _, w, term, from := overServer(t)
+	p, file := cover(t, from, w, term)
 	info := listWS(t, w.c).Workspaces[0]
 	if e := info.Extras[0]; e.Over != term || e.App != fakeAppName || e.Path != filepath.Dir(file) {
 		t.Errorf("the pane of the app: %+v", e)
@@ -135,7 +198,7 @@ func TestAppOverTerminal(t *testing.T) {
 			t.Errorf("the environment of the app: %q, want %q", got[i+1].Env, want)
 		}
 	}
-	if _, r := askApp(t, sock, appRunRequest(term, file)); r.OK {
+	if _, r := askApp(t, from, appRunRequest(term, file)); r.OK {
 		t.Error("a second app over the same terminal")
 	}
 	p.waits()
@@ -146,7 +209,7 @@ func TestAppOverTerminal(t *testing.T) {
 	}
 
 	// 自分から 0 でない終了コードで終わった App は、理由をプログラムに伝えて、ペインを残さない
-	p, _ = cover(t, sock, w, term)
+	p, _ = cover(t, from, w, term)
 	w.send(exitWith(3))
 	p.result(3, "first line\nleaving")
 	waitFor(t, "the pane closes", func() bool { return len(w.panes()) == 0 })
@@ -154,19 +217,19 @@ func TestAppOverTerminal(t *testing.T) {
 
 // ペインを閉じると App が終わり、待っているプログラムに伝わる。落ちた App のペインは残り（始め直せる）、閉じたときに伝わる。
 func TestAppOverTerminalClosed(t *testing.T) {
-	_, sock, w, term := overServer(t)
+	_, _, w, term, from := overServer(t)
 	closePane := func() {
 		t.Helper()
 		if err := w.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	p, file := cover(t, sock, w, term)
+	p, file := cover(t, from, w, term)
 	closePane()
 	p.result(0, "")
 	endedWith(t, file, "0")
 
-	p, _ = cover(t, sock, w, term)
+	p, _ = cover(t, from, w, term)
 	crash := fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil}
 	w.send(crash)
 	w.waitExit()
@@ -186,8 +249,8 @@ func TestAppOverTerminalClosed(t *testing.T) {
 
 // 保存していないものがあれば、確かめずには閉じない（ターミナルを名前で閉じるときも）。
 func TestAppOverTerminalUnsaved(t *testing.T) {
-	srv, sock, w, term := overServer(t)
-	p, file := cover(t, sock, w, term)
+	srv, _, w, term, from := overServer(t)
+	p, file := cover(t, from, w, term)
 	closePane := func(force bool) error {
 		return w.c.Call(context.Background(), "extra.close", map[string]any{"workspaceId": w.ws, "id": w.id, "force": force}, nil)
 	}
@@ -209,8 +272,8 @@ func TestAppOverTerminalUnsaved(t *testing.T) {
 
 // 待っているプログラムが終わる・ターミナルを閉じると、App も終わる。
 func TestAppOverTerminalWaiterGone(t *testing.T) {
-	_, sock, w, term := overServer(t)
-	p, file := cover(t, sock, w, term)
+	_, sock, w, term, from := overServer(t)
+	p, file := cover(t, from, w, term)
 	p.c.Close()
 	endedWith(t, file, "0")
 	waitFor(t, "the pane closes", func() bool { return len(w.panes()) == 0 })
@@ -221,7 +284,7 @@ func TestAppOverTerminalWaiterGone(t *testing.T) {
 	if err := w.c.Call(context.Background(), "term.create", map[string]any{"workspaceId": w.ws, "cols": 80, "rows": 24}, &other); err != nil {
 		t.Fatal(err)
 	}
-	_, file = cover(t, sock, w, other.TermID)
+	_, file = cover(t, inTerm(t, w.c, sock, other.TermID, askInTerm), w, other.TermID)
 	if err := w.c.Call(context.Background(), "term.close", map[string]any{"termId": other.TermID}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -237,12 +300,13 @@ func TestAppOverTerminalRefused(t *testing.T) {
 	_, sock := startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
 	w := newAppWindow(t, sock, "", "")
 	_, term := createWS(t, w.c)
+	from := inTerm(t, w.c, sock, term, askInTerm)
 	file := filepath.Join(t.TempDir(), "a.txt")
 	refused := func(what, want string, change func(*ctl.AppRequest)) {
 		t.Helper()
 		rq := appRunRequest(term, file)
 		change(&rq)
-		if _, r := askApp(t, sock, rq); r.OK || !strings.Contains(r.Error, want) {
+		if _, r := askApp(t, from, rq); r.OK || !strings.Contains(r.Error, want) {
 			t.Errorf("%s: %+v", what, r)
 		}
 	}
@@ -255,16 +319,41 @@ func TestAppOverTerminalRefused(t *testing.T) {
 	refused("a missing folder", "folder", func(rq *ctl.AppRequest) { rq.Cwd = file })
 	w.c.Close()
 	waitFor(t, "no window", func() bool {
-		_, r := askApp(t, sock, appRunRequest(term, file))
+		_, r := askApp(t, from, appRunRequest(term, file))
 		return !r.OK && r.Error == errNoWindow.Error()
 	})
+}
+
+// 頼めるのは、そのターミナルのシェルのセッションにいるプログラムだけ。ターミナルの中で開いた別の端末・ほかのペイン・ターミナルの
+// 外のプログラムは、断る（ペイン全体を覆わずに、自分の端末の中で動く）。
+func TestAppOverTerminalOtherSession(t *testing.T) {
+	_, sock, w, term, from := overServer(t)
+	_, other := createWSIn(t, w.c, t.TempDir())
+	file := filepath.Join(normalizePath(t.TempDir()), "a.txt")
+	for what, from := range map[string]string{
+		"another terminal inside of it":      inTerm(t, w.c, sock, other, askInNestedPTY),
+		"a program outside of the terminals": primaryOf(sock),
+	} {
+		if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != errOtherSession.Error() {
+			t.Errorf("%s: %+v", what, r)
+		}
+	}
+	if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != errOtherSession.Error() {
+		t.Errorf("another pane: %+v", r)
+	}
+	if got := w.panes(); len(got) != 0 {
+		t.Errorf("the panes: %v", got)
+	}
+	p, _ := cover(t, from, w, term)
+	w.send(exitWith(0))
+	p.result(0, "")
 }
 
 // 引き継ぎ：App も、待っているプログラムとの接続も続く。落ちた App は、同じ引数と環境変数で始め直せる。待っているプログラムを
 // 受け取れない serve には、引き継がない。
 func TestHandoverKeepsAppRuns(t *testing.T) {
-	srv, sock, w, term := overServer(t)
-	p, _ := cover(t, sock, w, term)
+	srv, sock, w, term, from := overServer(t)
+	p, _ := cover(t, from, w, term)
 	pid := w.open().PID
 	if _, _, err := srv.collect(handoverWriteVersion, []string{acceptsApps}); !errors.Is(err, errSuccessorNoApps) {
 		t.Errorf("a successor that does not know waiting programs: %v", err)
@@ -295,7 +384,7 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 
 	// 待っているプログラムが、引き継いだあとに終わる
 	w3.canCover()
-	p, file := cover(t, sock, w3, term)
+	p, file := cover(t, from, w3, term)
 	handOver(t, w3.c, sock)
 	p.c.Close()
 	endedWith(t, file, "0")
