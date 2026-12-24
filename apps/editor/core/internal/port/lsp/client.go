@@ -224,6 +224,11 @@ func (c *Client) initialize() {
 		Capabilities map[string]any `json:"capabilities"`
 	}
 	if err := c.Call(context.Background(), "initialize", params, &res); err != nil {
+		// before the event: who gets it may send documents at once
+		c.dmu.Lock()
+		c.failed = true
+		c.queued = nil
+		c.dmu.Unlock()
 		c.events <- Event{
 			Server:      c.Name,
 			Err:         msg.Err("lsp.initfail", c.Name, err),
@@ -234,10 +239,6 @@ func (c *Client) initialize() {
 			Document:    "",
 			Resolved:    nil,
 		}
-		c.dmu.Lock()
-		c.failed = true
-		c.queued = nil
-		c.dmu.Unlock()
 		return
 	}
 	c.caps = res.Capabilities
