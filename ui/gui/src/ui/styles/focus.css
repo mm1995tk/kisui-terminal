@@ -1,6 +1,6 @@
 /* キーボードで移ったフォーカス（:focus-visible）の枠の既定。枠を自分で決めていない押せるものは、OS の色の枠ではなくこれになる。
    強さは 0（:where）なので、部品の CSS がいつも勝つ。決まりは docs/design/design-system.md の「状態」 */
-:where(button, a, select, input, summary):focus-visible {
+:where(:is(button, a, select, input, summary):focus-visible) {
   outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }

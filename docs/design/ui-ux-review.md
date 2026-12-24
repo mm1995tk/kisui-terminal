@@ -156,7 +156,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 
 ### 3.9 Dialog の閉じ方（対応済み）
 
-- `Esc` で閉じる Dialog には、閉じるだけの「閉じる」「やめる」ボタンも ✕ も置かない（`design-system.md`。クリップボードの履歴は、真ん中の Dialog も外から開く小さな Window も同じ）。閉じ方は、どの Dialog でも `Esc`（4.7 の決まり 3 で、Key footer には出さない。まだ前の決まりの Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、Key footer に `Esc` を出す）。
+- `Esc` で閉じる Dialog には、閉じるだけの「閉じる」「やめる」ボタンも ✕ も置かない（`design-system.md`。クリップボードの履歴は、真ん中の Dialog も外から開く小さな Window も同じ）。閉じ方は、どの Dialog でも `Esc`（4.7 の決まり 3 で、Key footer には出さない。まだ前の決まりの Dialog（クリップボードの履歴・DB の履歴）は、Key footer に `Esc` を出す）。
 - 打ちかけの入力が無い Dialog（一覧から選ぶ・一覧を操作する・見るだけの Dialog）は、外を押しても閉じる（`ModalCard` の `closeOnOutside`）。中で名前の入力欄を開いている間は、外を押すと入力欄だけが閉じる。
 - 答えや入力を送る Dialog（確かめる・リモートを足す・ssh の質問・DB の接続やパスワード・ターミナルの始め方など）は、外を押しても閉じない。
 
@@ -230,7 +230,7 @@ Dialog（真ん中に出す `ModalCard`）のうち、キーで一覧を動か�
 
 11. **選ぶだけの小さな Dialog は、見出しだけを出す**（#489）。操作が選ぶ・決める・やめるだけの Dialog（マシン・移す先のワークスペース・ワークスペースの種類・キャラクター・DB の接続・DB の書き出しの形を選ぶ Dialog）には、Dialog だけの操作が無い（`j` `k`・`g` `G`・Ctrl+J / Ctrl+K・`Enter`・`Esc`・`?` は、どの Dialog でも同じキー）。決まり 3 と 5 から、Key footer は、何を選ぶかの見出しだけの 1 行（`pickOnlyRows`）。選ぶキーと決めるキーの案内は出さない（`?` の一覧の表 `picker` に全部ある）。選ぶ Dialog の表に、どの Dialog でも同じキー・その別のキー以外が増えたら、見出しだけでは足りないので、テスト（`placeKeys.test.ts`）が落ちる。
 
-まだこの形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、前の決まり（Key footer に基本操作「選ぶ → 移る → 決める → `?` → やめる・閉じる」を、`placeKeys.ts` の `basicHints` で出し、詳しい操作は `?` の一覧に出す）のまま。`basicHints` と `KeyFooter` の `items` は、使う Dialog が無くなったら消す。
+まだこの形にしていない Dialog（クリップボードの履歴・DB の履歴）は、前の決まり（Key footer に基本操作「選ぶ → 移る → 決める → `?` → やめる・閉じる」を、`placeKeys.ts` の `basicHints` で出し、詳しい操作は `?` の一覧に出す）のまま。`basicHints` と `KeyFooter` の `items` は、使う Dialog が無くなったら消す。
 
 Dialog ごとの Key footer（この形にした Dialog）：
 

@@ -10,7 +10,7 @@ import { ModalCard, CardBody, CardTitle } from "#gui/ui/components/Card.tsx";
 import { ConfirmInline } from "#gui/ui/components/ConfirmInline.tsx";
 import { takeConfirmKey } from "#gui/ui/components/confirmKey.ts";
 import { confirmFooter } from "#gui/ui/modules/commands/confirmFooter.ts";
-import { Mark } from "#gui/ui/components/Mark.tsx";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import { bookmarkDialogFooter, canDeleteRow } from "./bookmarkFooter.ts";
 import { moveSelection } from "#gui/features/clipboard/history.ts";
@@ -84,7 +84,7 @@ function BookmarkDialogRow(props: {
             <>
               <span class="card-row-name">{name()}</span>
               <Show when={r.bookmark.source === "firefox"}>
-                <Mark>{T("bookmarks.firefox")}</Mark>
+                <Badge>{T("bookmarks.firefox")}</Badge>
               </Show>
               <span class="card-row-state bookmark-url">{r.bookmark.url}</span>
             </>

@@ -68,7 +68,7 @@
 }
 .marks {
   /* 今フォーカスがあるペインの札は、マシンの色（無ければアクセントの色） */
-  --mark-active: var(--pane-accent, var(--color-accent));
+  --badge-active: var(--pane-accent, var(--color-accent));
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);

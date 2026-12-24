@@ -1,5 +1,5 @@
-/* 札（Mark.tsx）。どこに置いても同じ字・同じ枠にする */
-.mark {
+/* 札（Badge.tsx）。どこに置いても同じ字・同じ枠にする */
+.badge {
   flex: none;
   padding: 0 var(--space-6);
   border: 1px solid var(--color-border);
@@ -9,10 +9,10 @@
   font-weight: var(--weight-regular);
   white-space: nowrap;
 }
-.mark[data-kind="active"] {
-  border-color: var(--mark-active, var(--color-accent));
+.badge[data-kind="active"] {
+  border-color: var(--badge-active, var(--color-accent));
   color: var(--color-text-strong);
 }
-.mark[data-kind="alert"] {
+.badge[data-kind="alert"] {
   color: var(--state-danger);
 }

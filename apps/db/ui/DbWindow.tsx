@@ -27,7 +27,7 @@ import {
   CardTitle,
   ModalCard,
 } from "#gui/ui/components/Card.tsx";
-import { Mark } from "#gui/ui/components/Mark.tsx";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { dbWindowFooter, dbWindowKey } from "./dbWindowKey.ts";
@@ -297,7 +297,7 @@ export function DbWindow(props: {
             <div class={styles.status} role="status">
               <For each={status()}>
                 {(s) => (
-                  <Mark kind={s.alert ? "alert" : undefined}>{s.text}</Mark>
+                  <Badge kind={s.alert ? "alert" : undefined}>{s.text}</Badge>
                 )}
               </For>
             </div>
@@ -385,14 +385,14 @@ function ResultRow(props: {
         <span class={styles.title}>{props.row.name}</span>
         <span class={styles.marks}>
           <Show when={props.row.shown}>
-            <Mark kind="active">{T("dbWindow.shown")}</Mark>
+            <Badge kind="active">{T("dbWindow.shown")}</Badge>
           </Show>
           <Show when={props.row.preview}>
-            <Mark>{T("dbWindow.preview")}</Mark>
+            <Badge>{T("dbWindow.preview")}</Badge>
           </Show>
-          <Show when={props.row.table}>{(t) => <Mark>{t()}</Mark>}</Show>
+          <Show when={props.row.table}>{(t) => <Badge>{t()}</Badge>}</Show>
           <Show when={props.row.structure}>
-            <Mark>{T("db.view.structure")}</Mark>
+            <Badge>{T("db.view.structure")}</Badge>
           </Show>
         </span>
       </span>

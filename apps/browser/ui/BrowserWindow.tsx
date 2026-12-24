@@ -23,7 +23,7 @@ import {
 import { T } from "#gui/i18n/index.ts";
 import "#gui/ui/components/card.css";
 import { CardText, CardTitle, ModalCard } from "#gui/ui/components/Card.tsx";
-import { Mark } from "#gui/ui/components/Mark.tsx";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import { Kbd } from "#gui/ui/components/KeyHints.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
@@ -179,7 +179,7 @@ export function BrowserWindow(props: {
             <div class={styles.status} role="status">
               <For each={marks()}>
                 {(m) => (
-                  <Mark kind={m.alert ? "alert" : undefined}>{m.text}</Mark>
+                  <Badge kind={m.alert ? "alert" : undefined}>{m.text}</Badge>
                 )}
               </For>
             </div>

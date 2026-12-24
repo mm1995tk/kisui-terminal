@@ -266,6 +266,7 @@
 .newtab-tile-head {
   display: flex;
   align-items: center;
+  gap: var(--space-6);
   min-width: 0;
 }
 .newtab-tile-head .newtab-tile-name {
