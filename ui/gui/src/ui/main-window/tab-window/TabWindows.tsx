@@ -5,8 +5,9 @@
 // 種類を足すときは、下の出し分けに Dialog を 1 つ足す（リーダーの定義とコマンドは変えない）。
 import { createEffect, Match, Switch, type JSX } from "solid-js";
 
+import type { PaneMapPort } from "../../../features/terminal/paneMap.ts";
 import type { TabKind } from "../../../features/commands/tabWindow.ts";
-import type { Terminals } from "../../../features/terminal/controller.ts";
+import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
 import { TerminalWindow } from "../../modules/terminal/TerminalWindow.tsx";
 import { openKeyList } from "../commands/KeyListDialog.tsx";
 import { DbWindow } from "./DbWindow.tsx";
@@ -20,7 +21,8 @@ export function TabWindows(props: {
   shown: TabKind | undefined;
   /** Dialog を閉じる。refocus なら、閉じたあと、今のタブの今の場所（ペイン・SQL の入力欄）にキーを向け直す */
   onClose: (refocus: boolean) => void;
-  terminals: Terminals;
+  /** 今出している Tab の Pane */
+  tabPanes: TabPanes;
   /** 今のターミナルのタブのマシンの色 */
   accent?: string;
   /** リサイズモードに入る */
@@ -48,16 +50,27 @@ export function TabWindows(props: {
     if (props.open !== undefined && props.shown !== props.open)
       props.onClose(true);
   });
+  // 部品は作り直さないので、持ち物は 1 回だけ取り出す
+  const { tabPanes } = props;
+  const paneMap: PaneMapPort = {
+    panes: tabPanes.cells,
+    paneNeighbor: tabPanes.neighborOf,
+    splitPane: tabPanes.split,
+    swapPane: (id, dir) => tabPanes.swap(dir, id),
+    closePane: tabPanes.close,
+    setZoom: () => tabPanes.setZoom(),
+    canZoom: tabPanes.canZoom,
+  };
   return (
     <Switch>
       <Match when={props.open === "terminal"}>
         <TerminalWindow
-          terminals={props.terminals}
+          panes={paneMap}
           accent={props.accent}
           onFocusPane={(id) => {
             // 先に Dialog を閉じる（閉じると、開く前にフォーカスがあった所へ戻る）。そのあとで、選んだペインにキーを向ける
             props.onClose(false);
-            props.terminals.focusPane(id);
+            tabPanes.focusPane(id);
           }}
           onResize={() => {
             props.onClose(true);

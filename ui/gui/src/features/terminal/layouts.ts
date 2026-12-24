@@ -8,6 +8,8 @@
 //   画面からの頼みも、中継（detachedRelay.ts）がここに渡すので、木を変えるのは Main Window の画面だけになる。
 // - ペインを足す・分けられるかを確かめるのは kisui serve のまま。足したペインの場所は、頼まれたとおりに
 //   Workspace.places で届く。
+// - 違う種類の Pane と 1 つの Tab に並んでいるタブ（workspaces/mixed.ts）の木は、その Tab の木の一部。木の持ち主はワークスペースの
+//   記録で、MachineLayouts は、増えた・消えたペインをその木に合わせ（SharedTrees）、Workspace.layout にはこのタブのペインだけの木を入れる。
 //
 // DOM を使わないので node --test で確かめられる。
 
@@ -23,6 +25,8 @@ import type { KeyValueStore } from "../keyValueStore.ts";
 import type { TermMethod } from "../sessions/session.ts";
 import {
   besidePanes,
+  graftPane,
+  keepPanes,
   layoutBars,
   layoutPanes,
   limitedRatio,
@@ -102,6 +106,19 @@ export class LayoutRecords {
   }
 }
 
+/**
+ * 違う種類の Pane と並んでいるタブの木（workspaces/mixed.ts）。このタブのペインの葉は、マシンの中の id、ほかの葉は、Window の中で
+ * 重ならないキーのまま渡す（ペインの id は、キーの形（JSON の配列）にならない）。
+ */
+export interface SharedTrees {
+  /** マシン target のタブ id の入った Tab の木。並んでいなければ undefined */
+  get(target: string, id: WorkspaceId): PaneLayout | undefined;
+  /** その Tab の木を書き換える */
+  set(target: string, id: WorkspaceId, tree: PaneLayout): void;
+  /** 葉 leaf が、ほかの中身のものか（このタブのペインでない） */
+  foreign(leaf: string): boolean;
+}
+
 /** MachineLayouts が包む、マシンの接続（Session）の部分。 */
 export interface LayoutPort<State> {
   request<M extends TermMethod | "media.read">(
@@ -121,6 +138,7 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   private readonly port: LayoutPort<State>;
   private readonly records: LayoutRecords;
   private readonly changed: (list: Workspace[]) => void;
+  private readonly shared: SharedTrees | undefined;
   /** kisui serve から届いた一覧。まだ届いていなければ undefined */
   private served?: readonly Workspace[];
   /** 今の木（一覧にあるタブの分） */
@@ -141,11 +159,14 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     records: LayoutRecords;
     /** 手元で並びを変えた。list は、木を差し替えた一覧 */
     changed: (list: Workspace[]) => void;
+    /** 違う種類の Pane と並んでいるタブの木。渡さなければ、並べない（Detached Window の画面・テスト） */
+    shared?: SharedTrees;
   }) {
     this.target = deps.target;
     this.port = deps.port;
     this.records = deps.records;
     this.changed = deps.changed;
+    this.shared = deps.shared;
   }
 
   get state(): State {
@@ -189,9 +210,32 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     return [...made.values()].map((x) => x.to);
   }
 
-  /** タブ w の木を、いまあるペインに合わせる。 */
+  /** タブ w のペインだけの木。いまあるペインに合わせる。 */
   private arrange(w: Workspace): PaneLayout | undefined {
     const ids = [...w.terms, ...(w.extras ?? []).map((x) => x.id)];
+    const whole = this.shared?.get(this.target, w.id);
+    if (!whole || !this.shared || ids.length === 0) return this.own(w, ids);
+    const { foreign } = this.shared;
+    let tree = whole;
+    // このタブのペインが 1 つも無い（作ったばかりで場所だけ取ってある・kisui serve が別の id で作り直した）なら、その場所に入れる
+    if (!layoutPanes(tree).some((id) => ids.includes(id))) {
+      const at = layoutPanes(tree).find((id) => !foreign(id));
+      const own = this.own(w, ids);
+      if (at === undefined || !own) return own;
+      tree = graftPane(tree, at, own);
+    }
+    const others = layoutPanes(tree).filter(foreign);
+    const next = this.fit(tree, w, [...ids, ...others]);
+    if (!next) return undefined;
+    if (next !== whole) this.shared.set(this.target, w.id, next);
+    const mine = keepPanes(next, (id) => !foreign(id));
+    // 変わっていなければ、前と同じものを返す（一覧の項目を作り直さない）
+    const old = this.trees.get(w.id);
+    return JSON.stringify(old) === JSON.stringify(mine) ? old : mine;
+  }
+
+  /** 並べていないタブ w の木（ids は、いまあるペイン）。 */
+  private own(w: Workspace, ids: readonly string[]): PaneLayout | undefined {
     const now = readLayout(w.layout);
     let tree = this.trees.get(w.id) ?? this.records.get(this.target, w.id);
     // 記録が無い（前の版の並び）・記録のペインが 1 つも無い（kisui serve が別の id で作り直した）なら、kisui serve の木を引き取る
@@ -201,6 +245,17 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
       if (ids.length === 0) return undefined;
       tree = { pane: ids[0]! };
     }
+    return this.fit(tree, w, ids);
+  }
+
+  /** 木を、いまあるペイン ids に合わせる（消えたペインを外し、増えたペインを、頼まれた場所に足す）。合っていれば同じ木。 */
+  private fit(
+    from: PaneLayout,
+    w: Workspace,
+    ids: readonly string[],
+  ): PaneLayout | undefined {
+    const now = readLayout(w.layout);
+    let tree = from;
     // 分ける相手も増えたペインなら、相手を先に置く
     let rest = ids.filter((id) => !layoutPanes(tree).includes(id));
     while (rest.length > 0) {
@@ -273,8 +328,8 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     return at ? splitPanes(kept, at.panes, id, at.dir) : tree;
   }
 
-  /** 木を手元で変えたあと、記録と画面に反映する。 */
-  private publish(): void {
+  /** 木を手元で変えたあと（並べた Tab の木が変わったときは、外から呼ぶ）、記録と画面に反映する。 */
+  publish(): void {
     if (this.served && !this.disposed) this.changed(this.list(this.served));
   }
 
@@ -312,7 +367,8 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   private async resize(
     p: Requests["layout.resize"]["params"],
   ): Promise<Requests["layout.resize"]["result"]> {
-    const tree = this.treeOf(p.workspaceId);
+    const whole = this.shared?.get(this.target, p.workspaceId);
+    const tree = whole ?? this.treeOf(p.workspaceId);
     if (!(p.ratio > 0 && p.ratio < 1))
       throw refuse(ErrorCode.InvalidParams, `invalid ratio: ${p.ratio}`);
     if (!layoutBars(tree).some((b) => b.key === p.pane))
@@ -325,7 +381,9 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
         ErrorCode.Busy,
         "the panes are too small to move the border",
       );
-    this.trees.set(p.workspaceId, withRatio(tree, p.pane, ratio) ?? tree);
+    const next = withRatio(tree, p.pane, ratio) ?? tree;
+    if (whole) this.shared?.set(this.target, p.workspaceId, next);
+    else this.trees.set(p.workspaceId, next);
     // ドラッグの間は続けて届くので、記録と画面への反映は、少し待ってまとめる
     this.settling ??= new Promise((done) =>
       setTimeout(() => {
@@ -341,10 +399,16 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   private swap(
     p: Requests["layout.swap"]["params"],
   ): Requests["layout.swap"]["result"] {
-    const next = swapPanes(this.treeOf(p.workspaceId), p.pane, p.other);
+    const whole = this.shared?.get(this.target, p.workspaceId);
+    const next = swapPanes(
+      whole ?? this.treeOf(p.workspaceId),
+      p.pane,
+      p.other,
+    );
     if (!next)
       throw refuse(ErrorCode.NotFound, `cannot swap ${p.pane} and ${p.other}`);
-    this.trees.set(p.workspaceId, next);
+    if (whole) this.shared?.set(this.target, p.workspaceId, next);
+    else this.trees.set(p.workspaceId, next);
     this.publish();
     return {};
   }

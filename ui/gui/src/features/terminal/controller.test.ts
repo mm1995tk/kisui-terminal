@@ -91,7 +91,7 @@ describe("フォーカスしているペインだけを出す", () => {
   it("shj が動いていなくても隠せる。キーを向けているペインは変えない", () => {
     const { terminals, group, dispose } = setup(ws());
     group.activate("t2");
-    assert.equal(terminals.canZoom(), true);
+    assert.equal(terminals.canZoomWs("local", "w1"), true);
     assert.equal(terminals.setZoom(), true);
     assert.equal(terminals.zoomed(), true);
     assert.equal(group.activeId, "t2");
@@ -102,7 +102,7 @@ describe("フォーカスしているペインだけを出す", () => {
 
   it("ペインが 1 つなら何もしない", () => {
     const { terminals, dispose } = setup(ws({ terms: [] }));
-    assert.equal(terminals.canZoom(), false);
+    assert.equal(terminals.canZoomWs("local", "w1"), false);
     assert.equal(terminals.setZoom(), false);
     assert.equal(terminals.zoomed(), false);
     dispose();
@@ -135,17 +135,6 @@ describe("フォーカスしているペインだけを出す", () => {
     setWorkspaces({ local: [ws()] });
     await settle();
     assert.equal(terminals.zoomed(), false);
-    dispose();
-  });
-
-  it("隠れているペインにキーを向けるときは、全部を戻す", () => {
-    const { terminals, group, dispose } = setup(ws());
-    terminals.setZoom(true);
-    assert.equal(terminals.focusPane("t1"), true); // いま出しているペイン
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(terminals.focusPane("t2"), true);
-    assert.equal(terminals.zoomed(), false);
-    assert.equal(group.activeId, "t2");
     dispose();
   });
 

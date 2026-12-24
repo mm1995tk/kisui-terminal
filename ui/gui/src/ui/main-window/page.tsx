@@ -208,6 +208,7 @@ function MainWindow(props: {
     workspaceContext,
     downloads,
     tabs,
+    tabPanes,
     scale,
     proxy,
     mic,
@@ -270,17 +271,19 @@ function MainWindow(props: {
   // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
-  const termLayout = () =>
-    terminals.zoomed() ? undefined : terminals.termLayout();
+  const termLayout = () => {
+    const t = tabPanes.shown();
+    if (t?.mixed) return t.zoomed ? undefined : t.tree;
+    return terminals.zoomed() ? undefined : terminals.termLayout();
+  };
   const resize = createPaneResize({
     store: ports.store,
     tabsHeight: props.tabsHeight,
     els,
     focus: workspaces.focus,
     rows: workspaces.rows,
-    termGroup: terminals.termGroup,
+    tabPanes,
     termLayout,
-    termBars: terminals.termBars,
     changesOf: changes.changesOf,
     walking: workspaces.walking,
     dbShown: () => db.shownDbTab() !== undefined,
@@ -340,6 +343,7 @@ function MainWindow(props: {
     shownBrowserTab: pages.shownBrowserTab,
     shownDbTab: db.shownDbTab,
     termGroup: terminals.termGroup,
+    mixedShown: () => tabPanes.shown()?.mixed !== undefined,
     runCommand: commands.runCommand,
     endWalk: workspaces.endWalk,
     focusUi,
@@ -448,6 +452,8 @@ function MainWindow(props: {
           browser={browser}
           empty={workspaces.currentEmpty()}
           terminals={terminals}
+          tabPanes={tabPanes}
+          focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}
           db={db}
@@ -493,7 +499,7 @@ function MainWindow(props: {
           setTabWindow(undefined);
           if (refocus) focusTerminal();
         }}
-        terminals={terminals}
+        tabPanes={tabPanes}
         accent={sessions.colors()[terminals.termTarget() ?? ""]}
         onResizeMode={() => resize.enterResize("panes")}
         db={db}

@@ -7,14 +7,19 @@ import type {
   ExtraPane,
   PaneLayout,
 } from "../../infrastructure/rpc/protocol.ts";
-import { layoutRects, type Rect } from "#base/panes/tree.ts";
+import {
+  layoutRects,
+  type Direction,
+  type Rect,
+  type SplitDir,
+} from "#base/panes/tree.ts";
 
 /** 地図の 1 つのペイン。 */
 export interface PaneCell {
   id: string;
-  /** ターミナルか、ターミナルでないペインの種類 */
-  kind: "terminal" | ExtraPane["kind"];
-  /** ペインの名前（kisui pane title）。付けていなければ undefined */
+  /** ターミナルか、ターミナルでないペインの種類。browser・db は、ターミナルと並べたページと DB（workspaces/tabPanes.ts） */
+  kind: "terminal" | ExtraPane["kind"] | "browser" | "db";
+  /** ペインの名前（kisui pane title。ページは題、DB は接続の名前）。無ければ undefined */
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
   file?: string;
@@ -24,6 +29,19 @@ export interface PaneCell {
   active: boolean;
   /** フォーカスしているペインだけを出している間の、隠れているペイン */
   hidden: boolean;
+}
+
+/** ペインの Dialog が使う、Tab の Pane の操作（Main Window は workspaces/tabPanes.ts、Detached Window は detachedPanes.ts）。 */
+export interface PaneMapPort {
+  panes: () => PaneCell[];
+  /** id から dir の向きの隣（Dialog で選ぶ Pane を動かす） */
+  paneNeighbor: (id: string, dir: Direction) => string | undefined;
+  /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
+  splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
+  swapPane: (id: string, dir: Direction) => boolean;
+  closePane: (id: string) => boolean;
+  setZoom: () => unknown;
+  canZoom: () => boolean;
 }
 
 /** 地図の元になる、ターミナルのタブのペインの並び（TermGroup が満たす）。 */

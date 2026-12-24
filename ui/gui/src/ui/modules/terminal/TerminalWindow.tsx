@@ -1,9 +1,9 @@
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
-import type { Terminals } from "../../../features/terminal/controller.ts";
 import {
   selectedPane,
   type PaneCell,
+  type PaneMapPort,
 } from "../../../features/terminal/paneMap.ts";
 import type { Direction } from "#base/panes/tree.ts";
 import { T } from "../../../i18n/index.ts";
@@ -39,6 +39,10 @@ function kindLabel(kind: PaneCell["kind"]): string {
       return T("termWindow.kind.pdf");
     case "text":
       return T("termWindow.kind.text");
+    case "browser":
+      return T("termWindow.kind.browser");
+    case "db":
+      return T("termWindow.kind.db");
   }
 }
 
@@ -50,16 +54,8 @@ function kindLabel(kind: PaneCell["kind"]): string {
  * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
  */
 export function TerminalWindow(props: {
-  terminals: Pick<
-    Terminals,
-    | "panes"
-    | "paneNeighbor"
-    | "splitPane"
-    | "swapPane"
-    | "closePane"
-    | "setZoom"
-    | "canZoom"
-  >;
+  /** 今出している Tab の Pane の操作 */
+  panes: PaneMapPort;
   /** このタブが Detached Window にあるか（Detached Window の Dialog。`d` の名前が、戻す操作になる。#614） */
   detached?: boolean;
   /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
@@ -78,7 +74,7 @@ export function TerminalWindow(props: {
    */
   onCancel: (acted: boolean) => void;
 }): JSX.Element {
-  const cells = createMemo(() => props.terminals.panes());
+  const cells = createMemo(() => props.panes.panes());
   // 選んでいるペイン。選んでいたペインが無くなったら（閉じた・シェルが終わった）、今フォーカスがあるペインを選び直す
   const [want, setWant] = createSignal<string>();
   const selected = () => selectedPane(cells(), want());
@@ -100,17 +96,15 @@ export function TerminalWindow(props: {
       empty: cells().length === 0,
       swappable:
         id !== undefined &&
-        DIRECTIONS.some(
-          (d) => props.terminals.paneNeighbor(id, d) !== undefined,
-        ),
-      canZoom: props.terminals.canZoom(),
+        DIRECTIONS.some((d) => props.panes.paneNeighbor(id, d) !== undefined),
+      canZoom: props.panes.canZoom(),
       canResize: canResize(),
       detached: !!props.detached,
     });
   });
 
   function close(id: string) {
-    if (props.terminals.closePane(id)) acted = true;
+    if (props.panes.closePane(id)) acted = true;
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -127,7 +121,7 @@ export function TerminalWindow(props: {
       if (k.kind === "dir") {
         acted = true;
         // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
-        void props.terminals.splitPane(k.dir, id).then((added) => {
+        void props.panes.splitPane(k.dir, id).then((added) => {
           if (added !== undefined) setWant(added);
         });
       }
@@ -139,7 +133,7 @@ export function TerminalWindow(props: {
     setNote(undefined);
     switch (k.kind) {
       case "select": {
-        const to = props.terminals.paneNeighbor(id, k.dir);
+        const to = props.panes.paneNeighbor(id, k.dir);
         if (to !== undefined) setWant(to);
         break;
       }
@@ -153,15 +147,15 @@ export function TerminalWindow(props: {
       case "swap":
         // 場所だけが替わり、選んでいるペイン（id）はそのまま
         setWant(id);
-        if (props.terminals.swapPane(id, k.dir)) acted = true;
+        if (props.panes.swapPane(id, k.dir)) acted = true;
         break;
       case "close":
         close(id);
         break;
       case "zoom":
-        if (props.terminals.canZoom()) {
+        if (props.panes.canZoom()) {
           acted = true;
-          props.terminals.setZoom();
+          props.panes.setZoom();
         } else setNote(T("termWindow.note.zoom"));
         break;
       case "resize":

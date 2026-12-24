@@ -13,8 +13,8 @@ import {
 } from "solid-js";
 
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
-import { borderToward, type Bar, type Direction } from "#base/panes/tree.ts";
-import type { TermGroup } from "../../features/terminal/group.ts";
+import { borderToward, type Direction } from "#base/panes/tree.ts";
+import type { TabPanes } from "../../features/workspaces/tabPanes.ts";
 import {
   focusedRow,
   shownIsPage,
@@ -68,12 +68,10 @@ export function createPaneResize(deps: {
   rows: Accessor<Row[]>;
   /** DB のタブを出しているか（出している間は、サイドバーのファイルツリーの場所に DB の木が出る。#374） */
   dbShown: () => boolean;
-  /** フォーカスしているワークスペースのターミナル */
-  termGroup: () => TermGroup | undefined;
+  /** 今出している Tab の Pane（どの Pane にキーを向けているか・Pane border を動かす） */
+  tabPanes: Pick<TabPanes, "shown" | "bars" | "setBorder" | "resizeToward">;
   /** 右の欄の配置（分けていなければ、隠している間も undefined）。サイドバーの幅の上限で、どのペインにも 20 列残すのに使う */
   termLayout: () => PaneLayout | undefined;
-  /** ペインどうしの Pane border（隠している間は無い） */
-  termBars: () => readonly Bar[];
   /** ワークスペースの CHANGES の一覧（出していなければ undefined） */
   changesOf: (target: string, id: WorkspaceId) => unknown;
   /** workspace.step で続けて移っている間か（この間はツリーを出さない） */
@@ -90,13 +88,14 @@ export function createPaneResize(deps: {
     els,
     focus,
     rows,
-    termGroup,
-    termBars,
+    tabPanes,
     changesOf,
     walking,
     dbShown,
     focusTerminal,
   } = deps;
+  /** ペインどうしの Pane border（隠している間は無い） */
+  const termBars = tabPanes.bars;
   // ブロックの Pane border の大きさ（panes.ts）。変えたら覚えておき、GUI を起動し直しても残す
   const [sizes, setSizes] = createSignal<PaneSizes>(loadSizes(store));
   function changeSizes(next: PaneSizes) {
@@ -288,13 +287,13 @@ export function createPaneResize(deps: {
 
   /** リサイズモードで、フォーカスしているペインの、その向きにある境目を動かす（`kisui pane resize` と同じ。向きの端なら反対側の境目）。境目が無ければ何もしない。 */
   function nudgeFocused(axis: "x" | "y", sign: 1 | -1) {
-    const g = termGroup();
-    const id = g?.activeId;
-    if (!g || id === undefined) return;
+    const t = tabPanes.shown();
+    const id = t?.active;
+    if (!t || id === undefined) return;
     const dir: Direction = directionOf(axis, sign);
-    const b = borderToward(deps.termLayout(), id, dir);
+    const b = borderToward(t.tree, id, dir);
     if (!b) return;
-    g.resizeToward(id, dir, 1);
+    tabPanes.resizeToward(id, dir, 1);
     setFocusBar(b.key);
   }
 
@@ -335,7 +334,7 @@ export function createPaneResize(deps: {
           bar &&
           (bar.dir === "right") === (a.axis === "x")
         )
-          termGroup()?.setBorder(k, bar.ratio + a.sign * SPLIT_KEY_STEP);
+          tabPanes.setBorder(k, bar.ratio + a.sign * SPLIT_KEY_STEP);
         break;
       }
       case "select": {
@@ -349,7 +348,7 @@ export function createPaneResize(deps: {
       case "reset": {
         // Tab で選ぶまでは、どの境目も選んでいないので何もしない
         const k = litSplit();
-        if (!byFocus() && k !== undefined) termGroup()?.setBorder(k, 0.5);
+        if (!byFocus() && k !== undefined) tabPanes.setBorder(k, 0.5);
         break;
       }
     }

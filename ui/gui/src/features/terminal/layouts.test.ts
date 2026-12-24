@@ -425,3 +425,103 @@ describe("MachineLayouts：ペインを足す", () => {
     );
   });
 });
+
+describe("MachineLayouts：違う種類の Pane と並んでいるタブ", () => {
+  const PAGE = '["b","b1"]';
+  /** タブ w1 の入った Tab の木を tree で始める。 */
+  function mixed(tree: PaneLayout) {
+    let whole: PaneLayout | undefined = tree;
+    const calls: string[] = [];
+    const m = new MachineLayouts({
+      target: "local",
+      port: {
+        state: "connected",
+        ackTerm() {},
+        request(method) {
+          calls.push(method);
+          return Promise.resolve({} as never);
+        },
+      },
+      records: new LayoutRecords(undefined),
+      changed: () => {},
+      shared: {
+        get: (_, id) => (id === "w1" ? whole : undefined),
+        set: (_, __, t) => (whole = t),
+        foreign: (l) => l.startsWith("["),
+      },
+    });
+    return { m, calls, whole: () => whole, leave: () => (whole = undefined) };
+  }
+
+  it("一覧の layout には、このタブのペインだけの木を入れる", () => {
+    const tree = right(leaf("t1"), down(leaf(PAGE), leaf("t2")));
+    const x = mixed(tree);
+    const list = x.m.list([ws("w1", ["t1", "t2"])]);
+    assert.deepEqual(layoutOf(list), right(leaf("t1"), leaf("t2")));
+    assert.equal(x.whole(), tree);
+    // 変わらなければ、同じ項目を返す
+    const again = ws("w1", ["t1", "t2"]);
+    assert.equal(x.m.list([again])[0], x.m.list([again])[0]);
+  });
+
+  it("足したペインは、頼まれた場所に入る。消えたペインの場所は、隣が埋める。ページは残る", () => {
+    const x = mixed(right(leaf("t1"), leaf(PAGE)));
+    x.m.list([
+      {
+        ...ws("w1", ["t1", "t2"]),
+        places: { t2: { target: "t1", dir: "down" } },
+      },
+    ]);
+    assert.deepEqual(
+      x.whole(),
+      right(down(leaf("t1"), leaf("t2")), leaf(PAGE)),
+    );
+    x.m.list([ws("w1", ["t2"])]);
+    assert.deepEqual(x.whole(), right(leaf("t2"), leaf(PAGE)));
+  });
+
+  it("作ったばかりで場所だけ取ってある所・全部のペインの id が替わった所に、今のペインを入れる", () => {
+    const x = mixed(right(leaf(PAGE), leaf("new"), 0.3));
+    x.m.list([ws("w1", ["t1"])]);
+    assert.deepEqual(x.whole(), right(leaf(PAGE), leaf("t1"), 0.3));
+    x.m.list([ws("w1", ["t8", "t9"], down(leaf("t8"), leaf("t9")))]);
+    assert.deepEqual(
+      x.whole(),
+      right(leaf(PAGE), down(leaf("t8"), leaf("t9")), 0.3),
+    );
+  });
+
+  it("入れ替えと Pane border は、並んだ Tab の木を変える", async () => {
+    const x = mixed(right(leaf("t1"), down(leaf(PAGE), leaf("t2"))));
+    x.m.list([ws("w1", ["t1", "t2"])]);
+    await x.m.request("layout.swap", {
+      workspaceId: "w1",
+      pane: "t1",
+      other: "t2",
+    });
+    assert.deepEqual(
+      x.whole(),
+      right(leaf("t2"), down(leaf(PAGE), leaf("t1"))),
+    );
+    await x.m.request("layout.resize", {
+      workspaceId: "w1",
+      pane: "t1",
+      ratio: 0.7,
+    });
+    assert.deepEqual(
+      x.whole(),
+      right(leaf("t2"), down(leaf(PAGE), leaf("t1"), 0.7)),
+    );
+    assert.deepEqual(x.calls, []);
+  });
+
+  it("並べるのをやめたら、そのときのペインの並びを引き継ぐ", () => {
+    const x = mixed(right(leaf("t1"), down(leaf(PAGE), leaf("t2")), 0.4));
+    x.m.list([ws("w1", ["t1", "t2"])]);
+    x.leave();
+    assert.deepEqual(
+      layoutOf(x.m.list([ws("w1", ["t1", "t2"])])),
+      right(leaf("t1"), leaf("t2"), 0.4),
+    );
+  });
+});

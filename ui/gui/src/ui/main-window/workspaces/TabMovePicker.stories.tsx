@@ -42,6 +42,7 @@ function row(gws: string, title: string, tabs: number): Row {
         closable: true,
       })),
       shown: "",
+      active: "",
       focused: false,
     },
   };

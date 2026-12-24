@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { paneOfKey } from "./mixed.ts";
 import { describe, it } from "node:test";
 
 import {
@@ -49,6 +50,7 @@ const row = (
     band: { focused },
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },
@@ -149,6 +151,12 @@ function setup(
     gws: () => state,
     rows: () => opts.rows ?? rowsOn(termKey(LOCAL, "wlocal")),
     tabs: { activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]) },
+    tabPanes: {
+      tabWith: () => undefined,
+      swap: (dir, leaf) => group.swap(dir, paneOfKey(leaf!)?.pane),
+      resizeToward: (leaf, dir, steps) =>
+        group.resizeToward(paneOfKey(leaf)!.pane, dir, steps),
+    },
     terminals: {
       isZoomed: () => opts.zoomed === true,
       canZoomWs: () => opts.onePane !== true,

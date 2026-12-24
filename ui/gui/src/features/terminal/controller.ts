@@ -14,10 +14,8 @@ import type {
 import type { Session } from "../sessions/session.ts";
 import type { TextPort } from "../text-view/port.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
-import type { Direction } from "#base/panes/tree.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 import type { MediaFetch } from "./media.ts";
-import { paneCells } from "./paneMap.ts";
 
 /** createTerminals が返す持ち物。 */
 export type Terminals = ReturnType<typeof createTerminals>;
@@ -34,17 +32,27 @@ export function createTerminals(deps: {
   focusTerminal: () => void;
   /** Terminal tab（マシン target の、ワークスペース id）を、Detached Window に出しているか（#609）。渡さなければ、出していない */
   detached?: (target: string, id: WorkspaceId) => boolean;
+  /**
+   * 種類の違う Pane と 1 つの Tab に並んでいるタブなら、その Tab で 1 つの Pane だけを出しているか・出す（workspaces/tabPanes.ts）。
+   * 並んでいなければ undefined。渡さなければ、並んでいない
+   */
+  mixedZoom?: (
+    target: string,
+    id: WorkspaceId,
+  ) => { on: boolean; set(on: boolean): void } | undefined;
 }) {
   const { sessions, workspaces, termGroups, focus, focusTerminal } = deps;
   // 並びが変わったら termVersion を進める（TermGroup は signal ではない）
   const [termVersion, setTermVersion] = createSignal(0);
   const termTarget = () => focus()?.target;
-  const termGroup = (): TermGroup | undefined => {
+  /** マシン target のタブ id の、ペインの並び。つながっていなければ undefined */
+  const groupOf = (target: string, id: WorkspaceId): TermGroup | undefined => {
     void termVersion();
+    return sessions()[target] ? termGroups.get(target)?.get(id) : undefined;
+  };
+  const termGroup = (): TermGroup | undefined => {
     const f = focus();
-    return f && sessions()[f.target]
-      ? termGroups.get(f.target)?.get(f.id)
-      : undefined;
+    return f ? groupOf(f.target, f.id) : undefined;
   };
   const termList = () => termGroup()?.list ?? [];
   /** フォーカスしている Terminal tab を、Detached Window に出しているか（#609）。出している間、Main Window はそのタブのペインを描かない */
@@ -62,12 +70,14 @@ export function createTerminals(deps: {
     JSON.stringify([target, id]);
   /** そのワークスペースに、隠せるペインがあるか（ペインが 2 つ以上）。ワークスペースが無ければ false */
   const canZoomWs = (target: string, id: WorkspaceId) => {
+    if (deps.mixedZoom?.(target, id)) return true;
     const w = workspaces()[target]?.find((x) => x.id === id);
     return !!w && 1 + w.terms.length + (w.extras?.length ?? 0) > 1;
   };
   /** ワークスペース（target, id）が、フォーカスしているペインだけを出しているか */
   const isZoomed = (target: string, id: WorkspaceId) =>
-    zoomedWs().has(wsKey(target, id)) && canZoomWs(target, id);
+    deps.mixedZoom?.(target, id)?.on ??
+    (zoomedWs().has(wsKey(target, id)) && canZoomWs(target, id));
   const zoomed = () => {
     const f = focus();
     return !!f && isZoomed(f.target, f.id);
@@ -90,13 +100,17 @@ export function createTerminals(deps: {
   ): boolean {
     if (!canZoomWs(target, id)) return false;
     const k = wsKey(target, id);
-    const was = zoomedWs().has(k);
+    const was = isZoomed(target, id);
     const want = on === "toggle" ? !was : on;
     if (want === was) return want;
-    const next = new Map(zoomedWs());
-    if (want) next.set(k, { target, id });
-    else next.delete(k);
-    setZoomedWs(next);
+    const mixed = deps.mixedZoom?.(target, id);
+    if (mixed) mixed.set(want);
+    else {
+      const next = new Map(zoomedWs());
+      if (want) next.set(k, { target, id });
+      else next.delete(k);
+      setZoomedWs(next);
+    }
     const f = untrack(focus);
     if (f && f.target === target && f.id === id) focusTerminal();
     return want;
@@ -115,7 +129,7 @@ export function createTerminals(deps: {
     if (g) {
       if (termId !== undefined && !g.activate(termId)) return; // そのペインはもう無い
     }
-    const was = zoomedWs().has(wsKey(target, id));
+    const was = isZoomed(target, id);
     // 隠し始めたときは、zoomWs がキーを向け直す。すでに隠していた・隠せない（ペインが 1 つ）ときは、ここで向け直す
     if (zoomWs(target, id, true) && !was) return;
     const f = untrack(focus);
@@ -146,26 +160,28 @@ export function createTerminals(deps: {
   // 隠している間（zoomed）はつまみが出ないので、Pane border も無いものとする
   const termBars = () => (zoomed() ? [] : (termGroup()?.bars ?? []));
 
-  /** フォーカスしているワークスペースの、ターミナルでない欄（動画）の中身を取る関数。 */
-  function readExtra(pane: ExtraPane): MediaFetch {
-    const f = focus();
-    const s = f ? sessions()[f.target] : undefined;
-    const workspaceId = f?.id;
+  /** マシン target のタブ workspaceId の、ターミナルでない欄（動画）の中身を取る関数。 */
+  function readExtra(
+    target: string,
+    workspaceId: WorkspaceId,
+    pane: ExtraPane,
+  ): MediaFetch {
+    const s = sessions()[target];
     return async (p) => {
-      if (!s || workspaceId === undefined)
-        throw new Error(T("status.disconnected"));
+      if (!s) throw new Error(T("status.disconnected"));
       return s.request("media.read", { workspaceId, id: pane.id, ...p });
     };
   }
 
-  /** フォーカスしているワークスペースの、文字のペイン（試作）の行をもらう口。 */
-  function textPort(pane: ExtraPane): TextPort {
-    const f = focus();
-    const s = f ? sessions()[f.target] : undefined;
-    const workspaceId = f?.id;
+  /** マシン target のタブ workspaceId の、文字のペイン（試作）の行をもらう口。 */
+  function textPort(
+    target: string,
+    workspaceId: WorkspaceId,
+    pane: ExtraPane,
+  ): TextPort {
+    const s = sessions()[target];
     const ask = () => {
-      if (!s || workspaceId === undefined)
-        throw new Error(T("status.disconnected"));
+      if (!s) throw new Error(T("status.disconnected"));
       return { s, at: { workspaceId, id: pane.id } };
     };
     return {
@@ -185,18 +201,18 @@ export function createTerminals(deps: {
   }
 
   /**
-   * 欄 target（省くと今の欄）を右・下・左・上に分けてターミナルを足し、キーを向ける。フォーカスしているワークスペースに属する。
+   * マシン at.target のタブ at.ws の欄 at.pane を、右・下・左・上に分けてターミナルを足し、キーを向ける（そのタブを出しているとき）。
    * 足せたら、足した欄の id。足せなければ（小さすぎる・つながっていない）undefined。
    */
   async function splitPane(
     dir: SplitDir,
-    target?: string,
+    at: { target: string; ws: WorkspaceId; pane: string },
   ): Promise<string | undefined> {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
-    setZoom(false);
-    const g = termGroup();
+    zoomWs(at.target, at.ws, false);
+    const g = groupOf(at.target, at.ws);
     // フォルダは kisui serve が決める（分けるペインのシェルの cwd。分からなければ start_dir）
-    if (!g || !(await g.add(dir, target))) return undefined;
+    if (!g || !(await g.add(dir, at.pane))) return undefined;
     focusTerminal();
     return g.activeId;
   }
@@ -215,49 +231,11 @@ export function createTerminals(deps: {
     focusTerminal();
   }
 
-  /** 今の欄を右・下・左・上に分けてターミナルを足し、キーを向ける（Cmd+D・Ctrl+Shift+D など。F4）。 */
-  function newTerminal(dir: SplitDir) {
-    void splitPane(dir);
-  }
-
-  // ---- ターミナルのタブの Dialog（リーダーの a。#457）。Dialog で選んだ欄（id）に操作する ----
-
-  /** Dialog に出す、今のターミナルのタブのペインの地図（paneMap.ts）。 */
-  const panes = () => paneCells(termGroup(), zoomed());
-
-  /** 欄 id から dir の向きの隣の欄の id（Dialog で選ぶ欄を動かす）。隣が無ければ undefined。 */
-  const paneNeighbor = (id: string, dir: Direction): string | undefined =>
-    termGroup()?.neighborOf(dir, id)?.to;
-
-  /** 欄 id を、dir の向きの隣の欄と入れ替える。隣が無ければ false。 */
-  const swapPane = (id: string, dir: Direction): boolean =>
-    termGroup()?.swap(dir, id) ?? false;
-
-  /** 欄 id を閉じる（どの欄も閉じられる。最後のターミナルなら、タブごと閉じる）。その欄が無ければ false。 */
-  const closePane = (id: string): boolean =>
-    termGroup()?.closePane(id) ?? false;
-
-  /** 欄 id にキーを向ける。隠している欄なら、先に戻す。欄が無ければ false。 */
-  function focusPane(id: string): boolean {
-    const f = focus();
-    const g = termGroup();
-    if (!f || !g) return false;
-    if (g.activeId !== id) zoomWs(f.target, f.id, false);
-    if (!g.activatePane(id)) return false;
-    focusTerminal();
-    return true;
-  }
-
-  /** フォーカスしているペインだけを出せるか（フォーカスしているワークスペースに、ペインが 2 つ以上あるとき）。 */
-  const canZoom = () => {
-    const f = focus();
-    return !!f && canZoomWs(f.target, f.id);
-  };
-
   return {
     /** ターミナルの並びが変わった（描き直す） */
     changed: () => setTermVersion((v) => v + 1),
     termTarget,
+    groupOf,
     termGroup,
     termList,
     termDetached,
@@ -278,14 +256,7 @@ export function createTerminals(deps: {
     extraShown: () => extraShown,
     readExtra,
     textPort,
-    newTerminal,
     splitPane,
     openPaneIn,
-    panes,
-    paneNeighbor,
-    swapPane,
-    closePane,
-    focusPane,
-    canZoom,
   };
 }

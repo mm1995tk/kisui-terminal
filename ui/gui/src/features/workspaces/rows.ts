@@ -35,6 +35,7 @@ import {
   type TabRef,
   type TermRef,
 } from "./model.ts";
+import { displayTabs } from "./mixed.ts";
 
 /** GUI がフォーカスしているワークスペース（どのマシンの、どれか）。 */
 export interface WorkspaceFocus {
@@ -344,6 +345,8 @@ export interface TabItem {
    * Main Window にあるタブは省く
    */
   detached?: boolean;
+  /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
+  members?: TabItem[];
   /** 行の ✕ を出すか（どのタブもいつも。最後のタブを閉じても、ワークスペースは空のまま残る。#307） */
   closable: boolean;
 }
@@ -353,6 +356,8 @@ export interface BandTabs {
   items: TabItem[];
   /** 出しているタブのキー（空のワークスペースは ""） */
   shown: string;
+  /** 出しているタブの中で、キーを向けている中身のキー（1 つだけのタブなら shown と同じ） */
+  active: string;
   /** そのワークスペースにフォーカスしているか（出しているタブを強く光らせる） */
   focused: boolean;
 }
@@ -402,19 +407,36 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
               r.target === ctx.focus?.target &&
               r.ws === ctx.focus.id,
           );
-    const items = g.tabs.flatMap((r) => {
+    const made = new Map<string, TabItem>();
+    for (const r of g.tabs) {
       const item =
         r.kind === "term"
           ? termItem(r, ctx)
           : r.kind === "db"
             ? dbItem(r, ctx)
             : browserItem(r, ctx);
-      if (!item) return [];
-      return [ctx.detached?.(r) ? { ...item, detached: true } : item];
+      if (item)
+        made.set(
+          item.key,
+          ctx.detached?.(r) ? { ...item, detached: true } : item,
+        );
+    }
+    const display = displayTabs(
+      g,
+      g.tabs.filter((r) => made.has(refKey(r))),
+    );
+    const items = display.map((d) => {
+      const [first, ...rest] = d.refs.map((r) => made.get(refKey(r))!);
+      return rest.length > 0
+        ? mixedItem([first, ...rest], d.mixed?.name)
+        : first;
     });
-    const tabs = (shown: string): BandTabs => ({
+    const tabs = (active: string): BandTabs => ({
       items,
-      shown,
+      shown:
+        display.find((d) => d.refs.some((r) => refKey(r) === active))?.key ??
+        active,
+      active,
       focused,
     });
     if (!rep) {
@@ -442,7 +464,7 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
         color: ctx.colorOf(rep.target),
         health: ctx.healthOf(rep.target),
         band: bandOf(g, rep, focused, ctx),
-        tabs: tabs(shownKey(rep, ctx.views[g.id], items)),
+        tabs: tabs(shownKey(rep, ctx.views[g.id], [...made.values()])),
       },
     ];
   });
@@ -524,6 +546,30 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
     },
     health,
     term: { target: r.target, ws: r.ws },
+    closable: true,
+  };
+}
+
+/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ中身の名前をつなげたもの。マシンの札は、中身のマシンが 1 つのときだけ出す。 */
+function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
+  const [first] = members;
+  const machines = members.flatMap((m) => m.machine ?? []);
+  const one = machines.every((m) => m.name === machines[0]?.name)
+    ? machines[0]
+    : undefined;
+  return {
+    key: first.key,
+    kind: first.kind,
+    title: name ?? members.map((m) => m.title).join(" + "),
+    path: "",
+    tip: members
+      .map((m) => (m.tip ? `${m.title}: ${m.tip}` : m.title))
+      .join("\n"),
+    incognito: members.some((m) => m.incognito),
+    ...(members.some((m) => m.proxied) ? { proxied: true } : {}),
+    ...(members.some((m) => m.mic) ? { mic: true } : {}),
+    ...(one ? { machine: one, health: one.health } : {}),
+    members,
     closable: true,
   };
 }
@@ -619,11 +665,13 @@ export function stepRow(
 }
 
 /**
- * 出しているタブがページのタブ（ブラウザのタブか DB のタブ）か。そうなら、ファイルツリーと CHANGES を隠す（#268。DB のタブも、
- * ターミナルのフォルダとは関わらないので同じ。#347）。出しているタブのキーが items に無ければ false。
+ * キーを向けているのがページのタブ（ブラウザのタブか DB のタブ）か。そうなら、ファイルツリーと CHANGES を隠す（#268。DB のタブも、
+ * ターミナルのフォルダとは関わらないので同じ。#347）。そのキーが items に無ければ false。
  */
 export function shownIsPage(tabs: BandTabs): boolean {
-  return tabs.items.some((i) => i.key === tabs.shown && i.kind !== "term");
+  return tabs.items
+    .flatMap((i) => i.members ?? i)
+    .some((i) => i.key === tabs.active && i.kind !== "term");
 }
 
 /** タブの段が、見せるかどうかを決めるときの、ある時点のタブ（#284）。 */
