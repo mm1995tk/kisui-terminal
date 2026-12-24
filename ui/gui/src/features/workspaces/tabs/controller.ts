@@ -4,7 +4,6 @@
 import { T } from "../../../i18n/index.ts";
 import { batch, createEffect, createSignal, on, untrack } from "solid-js";
 
-import { ErrorCode, RpcError } from "../../../infrastructure/rpc/message.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
 import {
@@ -21,6 +20,11 @@ import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
+import {
+  closeRefusal,
+  type CloseForce,
+  type CloseRefusal,
+} from "../../sessions/closing.ts";
 import type { Workspaces } from "../controller.ts";
 import {
   addBrowser,
@@ -221,26 +225,26 @@ export function createTabs(deps: {
   }
 
   /**
-   * 種類の違う Pane を並べた Tab の中身 refs を、全部閉じる。先にターミナルのタブを順に閉じ、プログラムが動いているものがあれば、
-   * そこで止めて確認の Dialog を出す（force は、Dialog で「終わらせて閉じる」を押したとき。残りを続ける）。ページは最後に閉じる。
+   * 種類の違う Pane を並べた Tab の中身 refs を、全部閉じる。先にターミナルのタブを順に閉じ、プログラムが動いているもの・
+   * 保存していない App のあるものがあれば、そこで止めて確認の Dialog を出す（force は、Dialog で閉じると決めたとき。残りを続ける）。ページは最後に閉じる。
    */
   async function closeAll(
     refs: readonly TabRef[],
     name: string,
-    force = false,
+    force: CloseForce = false,
   ) {
     const key = untrack(currentTabKey);
     const shown = refs.some((r) => refKey(r) === key);
     setFocusError(null);
     try {
-      for (const r of refs)
-        if (
-          r.kind === "term" &&
-          (await closeTermTabNow(r.target, r.ws, force)) === "running"
-        ) {
-          setConfirmCloseTab({ refs, name });
+      for (const r of refs) {
+        if (r.kind !== "term") continue;
+        const done = await closeTermTabNow(r.target, r.ws, force);
+        if (done === "running" || done === "unsaved") {
+          setConfirmCloseTab({ refs, name, reason: done });
           return;
         }
+      }
       for (const r of refs) if (r.kind !== "term") closeContent(r);
       if (shown) focusTerminal();
     } catch (e) {
@@ -283,30 +287,34 @@ export function createTabs(deps: {
     if (shown) focusTerminal();
   }
 
-  // 閉じる前に確認している（プログラムが動いている）ターミナルのタブ
+  // 閉じる前に確認している（プログラムが動いている・保存していない App がある）ターミナルのタブ
   const [confirmCloseTab, setConfirmCloseTab] = createSignal<
-    | { target: string; ws: WorkspaceId; name: string }
+    | { target: string; ws: WorkspaceId; name: string; reason: CloseRefusal }
     /** 種類の違う Pane を並べた Tab の、中身の全部 */
-    | { refs: readonly TabRef[]; name: string }
+    | { refs: readonly TabRef[]; name: string; reason: CloseRefusal }
     | null
   >(null);
-  /** 確認の Dialog で「終わらせて閉じる」を押した。 */
+  /** 確認の Dialog で、閉じると決めた。 */
   function forceClose() {
     const c = untrack(confirmCloseTab);
     setConfirmCloseTab(null);
-    if (c && "refs" in c) void closeAll(c.refs, c.name, true);
-    else if (c) void closeTermTab(c.target, c.ws, true);
+    if (c && "refs" in c) void closeAll(c.refs, c.name, c.reason);
+    else if (c) void closeTermTab(c.target, c.ws, c.reason);
   }
 
   /**
    * ターミナルのタブ 1 つを閉じる（サイドバーのタブの行の ✕。コマンド tab.close もこれを使う）。ワークスペースの最後のターミナルのタブも閉じられる
    * （ワークスペースの最後のタブでも、ワークスペースは空になって残る。#307）。
-   * プログラムが動いていれば断られるので、確認の Dialog を出す（force は Dialog で「終わらせて閉じる」を押したとき）。
+   * プログラムが動いている・保存していない App があると断られるので、確認の Dialog を出す（force は Dialog で閉じると決めたとき）。
    * マシンにつながっていないタブは、閉じられないので記録から外すだけ。
    * 出しているタブを閉じたら、同じワークスペースの隣のターミナルのタブに移る。
    * ターミナルのタブがもう無ければ、同じワークスペースのブラウザのタブ、それも無ければ、空になったそのワークスペースに留まる。
    */
-  async function closeTermTab(target: string, ws: WorkspaceId, force = false) {
+  async function closeTermTab(
+    target: string,
+    ws: WorkspaceId,
+    force: CloseForce = false,
+  ) {
     const g = gwsOfTerm(untrack(gws), target, ws);
     if (!g) return;
     const terms = termsOf(g);
@@ -316,8 +324,9 @@ export function createTabs(deps: {
     const name = tw ? band(tw, false).title : terms[i].title || unsetTitle();
     setFocusError(null);
     try {
-      if ((await closeTermTabNow(target, ws, force)) === "running")
-        setConfirmCloseTab({ target, ws, name });
+      const done = await closeTermTabNow(target, ws, force);
+      if (done === "running" || done === "unsaved")
+        setConfirmCloseTab({ target, ws, name, reason: done });
     } catch (e) {
       setFocusError({
         title: T("err.workspace.close", { name }),
@@ -328,7 +337,7 @@ export function createTabs(deps: {
 
   /**
    * Terminal tab 1 つを、確認の Dialog を出さずに閉じる。閉じる手順の本体で、closeTermTab（Sidebar の ✕・Command tab.close）と
-   * CLI の `kisui tab close`（#511）が使う。プログラムが動いていて force でなければ、閉じずに "running" を返す（Dialog を出すかは
+   * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
    * 変わらず、出るものは記録から決まる（model.ts の passActiveTerm と shownBrowserId）。
@@ -336,8 +345,8 @@ export function createTabs(deps: {
   async function closeTermTabNow(
     target: string,
     ws: WorkspaceId,
-    force: boolean,
-  ): Promise<"closed" | "running" | "gone"> {
+    force: CloseForce,
+  ): Promise<"closed" | CloseRefusal | "gone"> {
     if (!gwsOfTerm(untrack(gws), target, ws)) return "gone";
     justCreated.delete(termKey(target, ws)); // 閉じたタブを、整理で守り続けない
     const s = sessions()[target];
@@ -350,11 +359,8 @@ export function createTabs(deps: {
     try {
       await s.closeWorkspace(ws, force);
     } catch (e) {
-      const d =
-        e instanceof RpcError && e.code === ErrorCode.Busy
-          ? (e.data as { reason?: string } | undefined)
-          : undefined;
-      if (d?.reason === "running" && !force) return "running";
+      const refused = closeRefusal(e, force);
+      if (refused) return refused;
       throw e;
     }
     // Machine の一覧の知らせが遅れても、すぐ隣の Tab を出すように、先に記録から外す

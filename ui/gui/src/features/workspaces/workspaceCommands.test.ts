@@ -89,7 +89,7 @@ function setup(
     granted?: boolean;
     askEach?: boolean;
     down?: string[];
-    close?: "closed" | "running";
+    close?: "closed" | "running" | "unsaved";
     rows?: Row[];
   } = {},
 ) {
@@ -326,7 +326,7 @@ describe("kisui workspace close", () => {
     await run("workspace.close", { workspace: "review", force: true });
     assert.deepEqual(calls, [
       ["close", "gcccccccccc", false],
-      ["close", "gbbbbbbbbbb", true],
+      ["close", "gbbbbbbbbbb", "unsaved"],
     ]);
   });
 

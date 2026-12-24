@@ -686,8 +686,9 @@ func (w *wsManager) running(id string) []*terminal {
 	return out
 }
 
-// closeWorkspace は workspace.close。
-func (w *wsManager) closeWorkspace(id string, force bool) error {
+// closeWorkspace は workspace.close。force でなければ、プログラムが動いているときに断る。保存していないもののある App がいれば、
+// force でも、keepUnsaved なら断る。
+func (w *wsManager) closeWorkspace(id string, force, keepUnsaved bool) error {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	w.mu.Lock()
@@ -696,13 +697,11 @@ func (w *wsManager) closeWorkspace(id string, force bool) error {
 	if st == nil {
 		return rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
 	}
-	if !force {
-		if w.srv.apps.unsavedIn(id) {
-			return busyError(reasonUnsaved)
-		}
-		if len(w.running(id)) > 0 {
-			return busyError("running")
-		}
+	if (!force || keepUnsaved) && w.srv.apps.unsavedIn(id) {
+		return busyError(reasonUnsaved)
+	}
+	if !force && len(w.running(id)) > 0 {
+		return busyError("running")
 	}
 	w.closeLocked(id)
 	return nil
@@ -847,12 +846,14 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	var p struct {
 		ID    string `json:"id"`
 		Force bool   `json:"force"`
+		// KeepUnsaved は、Force でも、保存していないもののある App がいれば断る印
+		KeepUnsaved bool `json:"keepUnsaved"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
 	}
 	if req.Method == "workspace.close" {
-		if err := w.closeWorkspace(p.ID, p.Force); err != nil {
+		if err := w.closeWorkspace(p.ID, p.Force, p.KeepUnsaved); err != nil {
 			return nil, err, true
 		}
 		return struct{}{}, nil, true

@@ -37,6 +37,9 @@ func TestMain(m *testing.M) {
 	os.Setenv("XDG_CONFIG_HOME", dir)
 	os.Setenv("HOME", dir)
 	os.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
+	for _, k := range append(core.IDEEnvKeys(), core.EnvSocket) { // as if no editor were around
+		os.Unsetenv(k)
+	}
 	i18n.SetLang(i18n.English)
 	code := m.Run()
 	os.RemoveAll(dir)

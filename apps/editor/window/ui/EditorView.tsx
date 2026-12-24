@@ -459,7 +459,7 @@ function Screen(
       case "openUrl":
         return openUrl(o.url);
       case "terminal":
-        return outside.terminal(o.act, o.text);
+        return outside.terminal(o.act, o.text, o.env);
       case "title":
         return props.onTitle(`${o.path}${o.dirty ? " ●" : ""}`);
       case "copied":

@@ -369,8 +369,11 @@ export const en = {
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",
   "err.tab.add": "Could not add a terminal tab on {machine}",
+  "app.unsaved": "The pane has unsaved changes, so it was not closed.",
   "closeTab.label": "Close the tab?",
   "closeTab.title": "End the running programs?",
+  "closeTab.unsaved":
+    "An app in the terminal tab {name} has unsaved changes. Closing it loses them, and ends any running programs.",
   "closeTab.text":
     "A program is running in the terminal tab {name}. Closing it ends the terminal.",
   "transfer.kind.regular": "file",
@@ -921,6 +924,8 @@ export const en = {
   "tabCli.err.ambiguous":
     '{count} tabs have the name or id "{tab}"; point at one of them by its id ({ids}; kisui tab list prints them)',
   "tabCli.err.noWorkspace": 'No workspace has the name or id "{name}"',
+  "tabCli.err.unsaved":
+    'An app in the tab "{tab}" has unsaved changes, so it was not closed. kisui tab close --force discards them and closes the tab.',
   "tabCli.err.running":
     'A program is running in the tab "{tab}", so it was not closed. kisui tab close --force ends the program and closes the tab.',
   "tabCli.err.askEach":
@@ -966,6 +971,8 @@ export const en = {
     '{count} workspaces have the name or id "{name}"; point at one of them by its id ({ids}; kisui workspace list prints them)',
   "wsCli.err.closeReach":
     'The workspace "{name}" has tabs that the panes of {from} may not reach, so it was not closed. Closing a workspace closes all its tabs. Ask the user to close it in the window.',
+  "wsCli.err.unsaved":
+    'An app in the workspace "{name}" has unsaved changes, so it was not closed. kisui workspace close --force discards them and closes the workspace and its tabs.',
   "wsCli.err.running":
     'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
   "wsCli.err.closeFocus":
@@ -1059,6 +1066,10 @@ export const en = {
   "update.install": "Update and restart",
   "closeWorkspace.label": "Close the workspace?",
   "closeWorkspace.title": "End the running programs?",
+  "closeWorkspace.unsaved":
+    "An app in {name} has unsaved changes. Closing it loses them, and ends any running programs.",
+  "closeUnsaved.title": "Discard unsaved changes?",
+  "closeUnsaved.yes": "Discard and close",
   "closeWorkspace.text":
     "A program is running in a terminal of {name}. Closing ends all its terminals. Open files are saved before closing.",
   "closeWorkspace.yes": "End them and close",

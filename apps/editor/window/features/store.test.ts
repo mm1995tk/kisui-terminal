@@ -89,7 +89,7 @@ describe("EditorStore", () => {
     const { outside, scrolls, images } = s.apply([
       hello,
       { t: "copy", text: "a" },
-      { t: "terminal", do: "toggle" },
+      { t: "terminal", do: "toggle", env: ["SOCKET=/a=b"] },
       { t: "title", path: "x.go", dirty: true },
       { t: "scroll", key: "k", top: 3, left: 0, n: 7 },
       { t: "copied" },
@@ -98,7 +98,12 @@ describe("EditorStore", () => {
     ]);
     assert.deepEqual(outside, [
       { do: "copy", text: "a" },
-      { do: "terminal", act: "toggle", text: "" },
+      {
+        do: "terminal",
+        act: "toggle",
+        text: "",
+        env: { SOCKET: "/a=b" },
+      },
       { do: "title", path: "x.go", dirty: true },
       { do: "copied" },
       { do: "borders", shares: { side: 0.3, tree: 0 } },

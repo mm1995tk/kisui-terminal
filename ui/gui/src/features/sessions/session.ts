@@ -35,6 +35,7 @@ import {
   type WindowRunRequest,
   type WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
+import { closeParams, type CloseForce } from "./closing.ts";
 import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
   CLOSE_ON_EXIT_CAPABILITY,
@@ -557,16 +558,17 @@ export class Session {
 
   /**
    * workspace.close を送る。ターミナルを全部終わらせる。
-   * プログラムが動いていれば busy（data.reason が "running"）で断られるので、force で送り直せる。
+   * プログラムが動いているときや、保存していない App があるときは busy で断られるので、確かめてから force で送り直せる
+   * （closing.ts の closeRefusal）。
    */
-  async closeWorkspace(id: WorkspaceId, force = false): Promise<void> {
+  async closeWorkspace(
+    id: WorkspaceId,
+    force: CloseForce = false,
+  ): Promise<void> {
     const conn = this.conn;
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
-    await conn.client.request(
-      "workspace.close",
-      force ? { id, force } : { id },
-    );
+    await conn.client.request("workspace.close", closeParams(id, force));
   }
 
   /**

@@ -14,7 +14,6 @@ import {
   untrack,
 } from "solid-js";
 
-import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {
   Workspace,
   WorkspaceId,
@@ -24,6 +23,11 @@ import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
+import {
+  closeRefusal,
+  type CloseForce,
+  type CloseRefusal,
+} from "../sessions/closing.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
@@ -337,26 +341,28 @@ export function createWorkspaces(deps: {
     }
   }
 
-  // 閉じる前に確認している（プログラムが動いている）ワークスペース
+  // 閉じる前に確認している（プログラムが動いている・保存していない App がある）ワークスペース
   const [confirmClose, setConfirmClose] = createSignal<{
     gws: string;
     name: string;
+    reason: CloseRefusal;
   } | null>(null);
 
   /**
    * 帯の [×]。GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。
-   * プログラムが動いていれば断られるので、確認の Dialog を出す（force は Dialog で「終わらせて閉じる」を押したとき。残りのタブは Dialog の後に続ける）。
+   * プログラムが動いている・保存していない App があると断られるので、確認の Dialog を出す（force は Dialog で閉じると決めたとき。残りのタブは Dialog の後に続ける）。
    * マシンにつながっていないタブは、閉じられないので記録から外すだけ（マシンのワークスペースは残り、つながったらまた新しいワークスペースになる）。
    * 中のタブを全部閉じたら、ワークスペースを並びから外す（タブを閉じるだけではワークスペースは残るので。空のワークスペースもこれで閉じる。#307）。
    * 今いるワークスペースを閉じたら、サイドバーの 1 列で隣のワークスペース（マシンが違ってもよい）に移る。
    */
-  async function closeWorkspace(gid: string, force = false) {
+  async function closeWorkspace(gid: string, force: CloseForce = false) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     setFocusError(null);
     try {
-      if ((await closeWorkspaceNow(gid, force)) === "running")
-        setConfirmClose({ gws: gid, name: displayName(g) });
+      const done = await closeWorkspaceNow(gid, force);
+      if (done === "running" || done === "unsaved")
+        setConfirmClose({ gws: gid, name: displayName(g), reason: done });
     } catch (e) {
       setFocusError({
         title: T("err.workspace.close", { name: displayName(g) }),
@@ -367,13 +373,13 @@ export function createWorkspaces(deps: {
 
   /**
    * ワークスペース gid を、確認の Dialog を出さずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
-   * CLI の `kisui workspace close`（#512）が使う。プログラムが動いていて force でなければ、閉じずに "running" を返す（Dialog を出すかは
+   * CLI の `kisui workspace close`（#512）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。ワークスペースがもう無ければ "gone"。
    */
   async function closeWorkspaceNow(
     gid: string,
-    force: boolean,
-  ): Promise<"closed" | "running" | "gone"> {
+    force: CloseForce,
+  ): Promise<"closed" | CloseRefusal | "gone"> {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return "gone";
     const wasCurrent = untrack(currentId) === gid;
@@ -399,11 +405,8 @@ export function createWorkspaces(deps: {
           if (untrack(currentId) === gid) setCurrentId(next?.gws ?? null);
         });
       } catch (e) {
-        const d =
-          e instanceof RpcError && e.code === ErrorCode.Busy
-            ? (e.data as { reason?: string } | undefined)
-            : undefined;
-        if (d?.reason === "running" && !force) return "running";
+        const refused = closeRefusal(e, force);
+        if (refused) return refused;
         throw e;
       }
     } finally {

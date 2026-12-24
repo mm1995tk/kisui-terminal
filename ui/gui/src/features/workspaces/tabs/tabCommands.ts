@@ -323,11 +323,13 @@ export function createTabCommands(deps: {
         const r = await deps.tabs.closeTermTabNow(
           e.ref.target,
           e.ref.ws,
-          force,
+          force && "unsaved",
         );
-        if (r === "running")
+        if (r === "running" || r === "unsaved")
           throw new WindowCommandError(
-            T("tabCli.err.running", { tab: e.name }),
+            T(r === "running" ? "tabCli.err.running" : "tabCli.err.unsaved", {
+              tab: e.name,
+            }),
             CODE_BUSY,
           );
         return { id: e.id };

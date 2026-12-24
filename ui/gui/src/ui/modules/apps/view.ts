@@ -14,8 +14,12 @@ export interface AppOutside {
   copied(): void;
   /** ブラウザで開く。開けなければ、理由を持って失敗する Promise を返す */
   openUrl(url: string): Promise<void>;
-  /** 隣のターミナル（無ければ、下に分けて足す） */
-  terminal(act: AppTerminalAct, text: string): void;
+  /** 隣のターミナル（無ければ、下に分けて、環境変数 env を渡して足す） */
+  terminal(
+    act: AppTerminalAct,
+    text: string,
+    env?: Readonly<Record<string, string>>,
+  ): void;
   /** 部品の大きさなどの記録（この PC だけ） */
   store: KeyValueStore | undefined;
 }

@@ -919,6 +919,7 @@ func TestUnsavedApp(t *testing.T) {
 
 	w.send(unsavedNow(false), unsavedNow(true))
 	w.waitReplies(3)
+	refused("workspace.close with force and keepUnsaved", call("workspace.close", map[string]any{"id": w.ws, "force": true, "keepUnsaved": true}))
 	if err := closeWS(true); err != nil || listWS(t, w.c).find(w.ws) != nil {
 		t.Fatalf("workspace.close with force: %v", err)
 	}

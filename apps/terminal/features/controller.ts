@@ -193,7 +193,7 @@ export function createTerminals(deps: {
   async function splitPane(
     dir: SplitDir,
     at: { target: string; ws: WorkspaceId; pane: string },
-    opts?: { proxy?: boolean },
+    opts?: { proxy?: boolean; env?: Readonly<Record<string, string>> },
   ): Promise<string | undefined> {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
     zoomWs(at.target, at.ws, false);
@@ -204,24 +204,36 @@ export function createTerminals(deps: {
     return g.activeId;
   }
 
-  /** App のペイン（マシン・タブ・ペイン）が足したターミナルの id。App のペイン 1 つに 1 つを、使い回す */
+  /**
+   * App のペイン（マシン・タブ・ペイン）が足したターミナルの id。App のペイン 1 つに 1 つを、使い回す。Window を作り直したあとは、
+   * App のペインを下に分けて足したターミナル（Workspace.places）を、それとみなす
+   */
   const appTerms = new Map<string, TermId>();
   /** App のペインごとの、最後の頼み。足し終わる前に次の頼みが来ても、2 つ足さないように、順に行う */
   const appTermWork = new Map<string, Promise<void>>();
   /**
    * マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。
-   * ターミナルが無ければ、App のペインを下に分けて足す。隠すのは、App のペインだけを出すこと（ターミナルは止めない）。
+   * ターミナルが無ければ、App のペインを下に分けて、環境変数 env を渡して足す。隠すのは、App のペインだけを出すこと（ターミナルは止めない）。
    */
   function appTerminal(
     at: { target: string; ws: WorkspaceId; pane: string },
     act: AppTerminalAct,
     text: string,
+    env?: Readonly<Record<string, string>>,
   ): Promise<void> {
     const key = JSON.stringify([at.target, at.ws, at.pane]);
     const work = (appTermWork.get(key) ?? Promise.resolve()).then(async () => {
       const g = groupOf(at.target, at.ws);
       if (!g) return;
-      const link = () => g.list.find((l) => l.id === appTerms.get(key));
+      const find = (id: string | undefined) => g.list.find((l) => l.id === id);
+      const places = () =>
+        workspaces()[at.target]?.find((w) => w.id === at.ws)?.places;
+      const link = () =>
+        find(appTerms.get(key)) ??
+        g.list.find((l) => {
+          const p = places()?.[l.id];
+          return p?.target === at.pane && p.dir === "down";
+        });
       const used = link();
       const seen = !!used && !isZoomed(at.target, at.ws);
       if (act === "hide" || (act === "toggle" && seen)) {
@@ -232,7 +244,7 @@ export function createTerminals(deps: {
       }
       if (used) paneShow(at.target, at.ws, used.id);
       else {
-        const made = await splitPane("down", at);
+        const made = await splitPane("down", at, { env });
         if (made === undefined) return;
         appTerms.set(key, made);
       }

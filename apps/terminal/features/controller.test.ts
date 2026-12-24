@@ -207,12 +207,12 @@ describe("App のペインの隣のターミナル", () => {
     assert.equal(terminals.zoomed(), false);
     // 続けて頼んでも、足すのは 1 つ
     await Promise.all([
-      terminals.appTerminal(at, "run", "make"),
+      terminals.appTerminal(at, "run", "make", { SOCKET: "/s" }),
       terminals.appTerminal(at, "paste", "x"),
     ]);
     assert.deepEqual(
-      sent("term.create").map((p) => p.split),
-      [{ target: "x1", dir: "down" }],
+      sent("term.create").map((p) => [p.split, p.env]),
+      [[{ target: "x1", dir: "down" }, { SOCKET: "/s" }]],
     );
     assert.deepEqual(
       sent("term.input").map((p) => [p.termId, atob(p.data)]),
@@ -232,5 +232,23 @@ describe("App のペインの隣のターミナル", () => {
     assert.equal(group.activeId, "t2");
     assert.equal(sent("term.create").length, 1);
     dispose();
+
+    // Window を作り直しても、App のペインを下に分けたターミナルを、また使う
+    const again = setup(
+      ws({
+        terms: ["t1", "t2"],
+        extras: [x1],
+        places: { t2: { target: "x1", dir: "down" } },
+      }),
+      new TermGroup(
+        port,
+        { id: "w1", terms: ["t1", "t2"], extras: [x1] },
+        () => {},
+      ),
+    );
+    await again.terminals.appTerminal(at, "run", "ls");
+    assert.equal(sent("term.create").length, 1);
+    assert.deepEqual(sent("term.input").at(-1)?.termId, "t2");
+    again.dispose();
   });
 });

@@ -331,6 +331,39 @@ describe("TermGroup", () => {
     g.closeExtra("x1");
     assert.deepEqual(extraIds(g), []);
     assert.equal(f.calls.at(-1)?.method, "extra.close");
+    assert.equal(f.calls.at(-1)?.params.force, true);
+  });
+
+  it("保存していないものがあって serve が閉じるのを断ったら、App の欄を戻して伝える", async () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => {
+      throw new RpcError({
+        code: ErrorCode.Busy,
+        message: "busy",
+        data: { reason: "unsaved" },
+      });
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const errors: string[] = [];
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+      (m) => errors.push(m),
+    );
+    g.closeExtra("x1");
+    assert.deepEqual(extraIds(g), []);
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(extraIds(g), ["x1"]);
+    assert.equal(f.calls.at(-1)?.params.force, undefined);
+    assert.equal(errors.length, 1);
   });
 
   it("隣へ移るとき、ターミナルでない欄も木に入る。欄の数に上限は無い", async () => {

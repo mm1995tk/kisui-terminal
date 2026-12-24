@@ -22,6 +22,8 @@ import type {
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import { T } from "#gui/i18n/index.ts";
+import { closeRefusal } from "#gui/features/sessions/closing.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
   borderToward,
@@ -300,10 +302,13 @@ export class TermGroup {
   async add(
     dir: SplitDir = "right",
     target: string | undefined = this.activeId,
-    { proxy = false }: { proxy?: boolean } = {},
+    {
+      proxy = false,
+      env,
+    }: { proxy?: boolean; env?: Readonly<Record<string, string>> } = {},
   ): Promise<boolean> {
     try {
-      await this.create(dir, target, undefined, proxy);
+      await this.create(dir, target, undefined, proxy, env);
       return true;
     } catch (e) {
       this.onError(`term.create: ${e instanceof Error ? e.message : e}`);
@@ -331,6 +336,7 @@ export class TermGroup {
     target: string | undefined,
     startDir?: string,
     proxy = false,
+    env?: Readonly<Record<string, string>>,
   ): Promise<void> {
     const r = await this.port.request("term.create", {
       workspaceId: this.wsId,
@@ -339,6 +345,7 @@ export class TermGroup {
       ...(target ? { split: { target, dir } } : {}),
       ...(startDir === undefined ? {} : { dir: startDir }),
       ...(proxy ? { proxy } : {}),
+      ...(env ? { env } : {}),
     });
     // workspace.changed が先に届いていれば、もう並んでいる
     let l = this.links.find((x) => x.id === r.termId);
@@ -381,13 +388,27 @@ export class TermGroup {
 
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
   closeExtra(id: string): void {
-    const i = this.extraList.findIndex((x) => x.id === id);
-    if (i < 0 || this.closers.get(id)?.()) return;
+    const x = this.extraList.find((x) => x.id === id);
+    const closer = this.closers.get(id);
+    if (!x || closer?.()) return;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.closingExtras.add(id);
     this.port
-      .request("extra.close", { workspaceId: this.wsId, id })
-      .catch(() => {});
+      // 先に受ける関数が、すぐに閉じてよいと答えたときだけ、保存していないものがあっても閉じる
+      .request("extra.close", {
+        workspaceId: this.wsId,
+        id,
+        ...(closer ? { force: true } : {}),
+      })
+      .catch((e: unknown) => {
+        // 保存していないものがあると断られたら、欄を戻す（ほかの失敗は、欄がもう無い・接続が切れた）
+        if (closeRefusal(e, false) !== "unsaved") return;
+        this.closingExtras.delete(id);
+        if (!this.extraList.some((x) => x.id === id))
+          this.extraList = [...this.extraList, x];
+        this.changed();
+        this.onError(T("app.unsaved"));
+      });
     if (this.extraCurrent === id) this.extraCurrent = undefined;
     this.changed();
   }
