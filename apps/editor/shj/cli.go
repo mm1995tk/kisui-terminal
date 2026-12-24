@@ -3,7 +3,6 @@
 package shj
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -79,8 +78,6 @@ func Main() {
 	app.SetCaret(caretOut)
 	app.SetCellSize(func() (int, int) { return kitty.CellSize(os.Stdout) })
 	p := tea.NewProgram(app, tea.WithOutput(caretOut))
-	// The folder this shj opened, told to kisui-terminal so that its file tree
-	// shows this folder and not the shell's working directory ("shj coneko-term").
 	root, _ := filepath.Abs(dir)
 	closeReach := func() {}
 	// Single-file mode starts neither the IDE integration nor the control socket.
@@ -90,28 +87,9 @@ func Main() {
 		if reach.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
 			os.Unsetenv(core.EnvGUIWorkspace)
-			// In the primary terminal of a GUI workspace, kisui serve is told.
-			// The GUI shows the file tree then, so this shj leaves its own out.
-			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), reach.Socket, root)
-			app.SetTreeHidden(primary)
-			// A shj that kisui-terminal refuses for its version works like one in a pane that is not the primary.
-			if ve, ok := errors.AsType[*ctlclient.VersionError](perr); ok {
-				app.Info("gui.protocol", core.PrimaryProtocol, ve.Min, ve.Max)
-			}
-			// The GUI tree lights the row of the file this shj shows, and lists its changes.
-			if primary {
-				app.SetFileReporter(reportFile)
-				app.SetGUIPane(pane.Do)
-				app.SetGUIExplorer(pane.FocusExplorer)
-				app.SetGUIChanges(pane.FocusChanges)
-				// A kisui that says so shows the CHANGES of the diff mode in its sidebar.
-				app.SetChangesInGUI(pane.Changes)
-				app.SetChangesPRInGUI(pane.Changes && pane.ChangesPR)
-			}
-			closeReach = func() { endPrimary(); reach.Close() }
 		}
 	}
-	// Whatever happened above, nothing started from here is a primary.
+	// What this shj starts is in its terminal panel, not in the pane of kisui-terminal that the variable names.
 	os.Unsetenv(core.EnvGUIPrimary)
 	cleanup := sync.OnceFunc(func() {
 		_ = caretOut.ShowCursor()

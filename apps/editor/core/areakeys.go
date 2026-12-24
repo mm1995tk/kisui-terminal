@@ -942,7 +942,7 @@ func (a *Core) activeArea() Area {
 		return AreaNone
 	case a.Proposals.Len() > 0:
 		return AreaProposal
-	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
+	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode():
 		return AreaNone
 	case a.Review.Card != nil && !a.Review.Card.ByPointer:
 		return AreaCard
@@ -1045,7 +1045,7 @@ func (a *Core) treeCopyPath(abs bool) []Effect {
 
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *Core) treeNext() []Effect {
-	if a.ChangesListShown() {
+	if a.Gd.On {
 		return a.SetFocus(FocusChanges)
 	}
 	if len(a.Tabs.All()) > 0 {

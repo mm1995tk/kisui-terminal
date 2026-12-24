@@ -29,7 +29,7 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
     ]);
   });
 
-  it("Sidebar resize：3 段に分けていなければ j k を出さない", () => {
+  it("Sidebar resize：段に分けていなければ j k を出さない", () => {
     const s: ResizeBarState = { ...panes, scope: "sidebar" };
     assert.deepEqual(keys(s), ["h l", "=", "Esc"]);
     assert.deepEqual(keys({ ...s, tabsShown: true }), [
@@ -40,14 +40,10 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
     ]);
   });
 
-  it("ファイルツリーと CHANGES の境目：j k だけ", () => {
-    assert.deepEqual(keys({ ...panes, scope: "tree" }), ["j k", "=", "Esc"]);
-  });
-
   it("見出しは、どの境目を動かしているかで変わる", () => {
-    const titles = (["panes", "sidebar", "tree"] as const).map(
+    const titles = (["panes", "sidebar"] as const).map(
       (scope) => resizeBarContent({ ...panes, scope }).title,
     );
-    assert.deepEqual(titles, ["Resize mode", "Sidebar resize", "Resize"]);
+    assert.deepEqual(titles, ["Resize mode", "Sidebar resize"]);
   });
 });

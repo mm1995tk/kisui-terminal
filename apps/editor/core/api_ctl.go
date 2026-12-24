@@ -14,21 +14,9 @@ type (
 	CtlHandler = ctl.Handler
 )
 
-// What a shj and the kisui-terminal around it say to each other
-// (docs/design/kisui-shj-protocol.md).
+// What a program in a terminal of kisui-terminal and "kisui serve" say to each
+// other (docs/design/kisui-shj-protocol.md).
 type (
-	// PrimaryHello announces a shj on the primary socket, and PrimaryReply answers it.
-	PrimaryHello = ctl.PrimaryHello
-	PrimaryReply = ctl.PrimaryReply
-	// PrimaryFile is what the shj shows now, with PrimaryGit and PrimaryDiff in it.
-	PrimaryFile = ctl.PrimaryFile
-	PrimaryGit  = ctl.PrimaryGit
-	PrimaryDiff = ctl.PrimaryDiff
-	// CtlDiffFile is a changed file of PrimaryDiff.
-	CtlDiffFile = ctl.DiffFile
-	// PaneRequest asks for a pane of the GUI, and PaneReply answers it.
-	PaneRequest = ctl.PaneRequest
-	PaneReply   = ctl.PaneReply
 	// AppRequest asks for an App of kisui-terminal in place of the terminal,
 	// AppReply answers it, and AppResult says how the App ended.
 	AppRequest = ctl.AppRequest
@@ -36,16 +24,8 @@ type (
 	AppResult  = ctl.AppResult
 )
 
-const (
-	// PrimaryProtocol is the version of that protocol this shj speaks.
-	PrimaryProtocol = ctl.PrimaryProtocol
-	// ReplyCodeVersion is PrimaryReply.Code when the version is not accepted.
-	ReplyCodeVersion = ctl.ReplyCodeVersion
-	// CtlBasePR is PrimaryDiff.Base for a pull request.
-	CtlBasePR = ctl.BasePR
-	// OpApp is AppRequest.Op.
-	OpApp = ctl.OpApp
-)
+// OpApp is AppRequest.Op.
+const OpApp = ctl.OpApp
 
 // The environment variables that say where the sockets are and what is around
 // the editor.
@@ -58,7 +38,8 @@ const (
 	EnvHerdrPane      = ctl.EnvHerdrPane
 )
 
-// ServePrimaryName is the file name of the primary socket of "kisui serve".
+// ServePrimaryName is the file name of the socket on which "kisui serve" takes
+// what the programs in its terminals ask for.
 const ServePrimaryName = ctl.ServePrimaryName
 
 // SocketDir returns the private directory that holds the sockets of this
@@ -71,14 +52,13 @@ func CheckSocketDir(dir string) error { return ctl.CheckSocketDir(dir) }
 // SocketPath returns a fresh socket path inside the socket directory.
 func SocketPath(suffix string) (string, error) { return ctl.SocketPath(suffix) }
 
-// ServePrimarySocketPath returns the path of the primary socket of "kisui serve".
+// ServePrimarySocketPath returns the path of that socket (ServePrimaryName).
 func ServePrimarySocketPath(suffix string) (string, error) { return ctl.ServePrimarySocketPath(suffix) }
 
 // HerdrDir is the directory of the links of the editors of one herdr workspace.
 func HerdrDir(dir, ws string) string { return ctl.HerdrDir(dir, ws) }
 
-// GUILinkPath is where the socket of the shj in the primary terminal of the GUI
-// workspace ws is linked.
+// GUILinkPath is the link to the control socket of the editor of GUI workspace ws.
 func GUILinkPath(dir, ws string) string { return ctl.GUILinkPath(dir, ws) }
 
 // SafeSocketName makes a herdr id usable as a file name.

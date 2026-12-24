@@ -2,8 +2,8 @@
    マシンごとの色（D4）は --machine-color。Sidebar.tsx が帯（.band-item）の style に入れる（決め方は colors.ts）。
    上下の固定（D3）は Sidebar.tsx の説明のとおり、sticky と要素の組み方で決める。
    一覧（.sidebar）はスクロールし、フォーカスしている Workspace band だけを出す（#283）。
-   shj が動いているとき（.sidebar[data-sections]）は、帯の中を「タブ（.tab-rows）」「ファイルツリー（.tree-section）」「CHANGES（.changes）」の 3 段に分け、
-   一覧はスクロールせず、タブとファイルツリーの段がそれぞれの中でスクロールする（#284）。
+   キーを向けている Pane の App が出すものがあるとき（.sidebar[data-sections]）は、帯の中を「タブ（.tab-rows）」「App が描く場所（.app-side）」の 2 段に分け、
+   一覧はスクロールせず、それぞれの中でスクロールする（#284）。
    接続の状態の丸は親 #271 のモック Main.dc.html に合わせる
    （接続中・再接続中は塗り、未接続は枠だけ。色は theme.css）。 */
 
@@ -18,7 +18,7 @@
   --health-pending: var(--gh-yellow);
   --health-down: var(--gh-text-dim);
   --new-workspace-border: var(--gh-border-strong);
-  /* 上に固定するものの高さ（D3）。ツリーのフォルダの行は、帯の下から積む */
+  /* 上に固定するものの高さ（D3） */
   --band-height: 34px;
   --sticky-shadow: rgba(0, 0, 0, 0.6);
 
@@ -36,7 +36,7 @@
 }
 
 /* 一覧と「+ ワークスペースを作る」の中身を 84% で描く（幅は .sidebar-column のまま）。
-   メニュー（.machine-menu）は .sidebar の外にあるので、クリックした位置に出る */
+   メニュー（modules/popup-menu/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
 .sidebar {
   zoom: 0.84;
 }
@@ -49,21 +49,18 @@
 
 /* 端末のスクロールバー（TerminalView の scrollbarWidth: 4）と同じ細さ（#17） */
 .sidebar::-webkit-scrollbar,
-.sidebar .tab-rows::-webkit-scrollbar,
-.tree-section::-webkit-scrollbar {
+.sidebar .tab-rows::-webkit-scrollbar {
   width: 4px;
 }
 
 .sidebar::-webkit-scrollbar-thumb,
-.sidebar .tab-rows::-webkit-scrollbar-thumb,
-.tree-section::-webkit-scrollbar-thumb {
+.sidebar .tab-rows::-webkit-scrollbar-thumb {
   background: var(--gh-border-strong);
   border-radius: 2px;
 }
 
 .sidebar::-webkit-scrollbar-track,
-.sidebar .tab-rows::-webkit-scrollbar-track,
-.tree-section::-webkit-scrollbar-track {
+.sidebar .tab-rows::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -115,10 +112,9 @@
   background: var(--region-bg);
 }
 
-/* 3 段（#284）。一覧は縦に積む入れ物にして、帯を高さいっぱいに伸ばす。ヘッダーは固定の高さ、ファイルツリーの段が残りを使う。
-   タブの段の高さの上限は、帯の高さに対する % で、--tabs-h（ui/main-window/layout.tsx が入れる）が決める。タブが少なければ中身の高さまで縮める（余りはファイルツリーの段へ）。
-   境目で高さを決めたら（main.app の data-tabs-fixed）、--tabs-h を高さそのものにし、タブが少なくてもその高さを保って下を空ける（#634）。
-   ブラウザのタブを出している間（data-panes-hidden。#268）は、ファイルツリーと CHANGES を見えなくし、タブの段に上限を付けない */
+/* 2 段（#284）。一覧は縦に積む入れ物にして、帯を高さいっぱいに伸ばす。ヘッダーは固定の高さ、App が描く場所が残りを使う。
+   タブの段の高さの上限は、帯の高さに対する % で、--tabs-h（ui/main-window/layout.tsx が入れる）が決める。タブが少なければ中身の高さまで縮める（余りは App が描く場所へ）。
+   境目で高さを決めたら（main.app の data-tabs-fixed）、--tabs-h を高さそのものにし、タブが少なくてもその高さを保って下を空ける（#634） */
 .sidebar[data-sections] {
   display: flex;
   flex-direction: column;
@@ -148,36 +144,19 @@
   max-height: calc(var(--tabs-h, 40) * 1%);
   overflow-y: auto;
 }
-.app[data-tabs-fixed]
-  .band-item[data-sections]:not([data-panes-hidden])
-  > .tab-rows {
+.app[data-tabs-fixed] .band-item[data-sections] > .tab-rows {
   height: calc(var(--tabs-h, 40) * 1%);
 }
-.band-item[data-sections][data-panes-hidden] > .tab-rows {
-  flex: 1 1 auto;
-  max-height: none;
-}
-.band-item[data-panes-hidden] > .panes {
-  display: none;
-}
-/* ファイルツリーの段と CHANGES を入れる所。タブの段の残りを使う */
+/* App が描く場所を入れる所。タブの段の残りを使う */
 .panes {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
 }
-.tree-section {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  border-top: 2px solid var(--color-border-strong);
-}
-/* 段の区切り（タブとファイルツリーの境目・ファイルツリーと CHANGES の境目）は、見出しの下の線（.band-slot）と同じ 2px の濃い線に、
-   真ん中の短い棒（accent。いつも見せる）を足した 1 種類にする（#303）。線は各段の border-top、棒はつまみの ::after。
-   つまみが線をまたぐ位置は、それぞれの規則で決める。 */
-.tabs-resizer::after,
-.changes-resizer::after {
+/* 段の区切りは、見出しの下の線（.band-slot）と同じ 2px の濃い線に、真ん中の短い棒（accent。いつも見せる）を足したもの（#303）。
+   線は .app-side の border-top、棒はつまみの ::after */
+.tabs-resizer::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -188,7 +167,7 @@
   background: var(--color-accent);
   pointer-events: none;
 }
-/* タブの段とファイルツリーの段の境目をつかむ所（高さ 0 の帯に、上下に 3px ずつはみ出すつまみを重ねる。changes.css の .changes-resizer と同じ作り） */
+/* 段の境目をつかむ所（高さ 0 の帯に、上下に 3px ずつはみ出すつまみを重ねる） */
 .tabs-border {
   position: relative;
   z-index: 103;
@@ -204,14 +183,14 @@
   cursor: row-resize;
   touch-action: none;
 }
-/* 線は .tree-section の上の 2px（つまみの上から 3px〜5px）。棒はその真ん中 */
+/* 線は .app-side の上の 2px（つまみの上から 3px〜5px）。棒はその真ん中 */
 .tabs-resizer::after {
   top: 2px;
 }
 .app[data-lit-tabs] .tabs-resizer {
   background: var(--machine-color, var(--gh-accent-text));
 }
-/* 3 段でないとき、一覧がスクロールする。タブの行が上に固定したヘッダーに隠れないようにする */
+/* 段に分けないとき、一覧がスクロールする。タブの行が上に固定したヘッダーに隠れないようにする */
 .sidebar:not([data-sections]) .tab-row {
   scroll-margin-top: var(--band-height);
 }
@@ -442,17 +421,13 @@ div.band-main {
   white-space: normal;
 }
 /* フォーカスしているワークスペース（#170）は、枠と見出しを明るくして示す（太さ・余白は変えない）。
-   黄色などの色は使わない。ツリーと CHANGES は、この箱の中のタブの行の下に開く */
+   黄色などの色は使わない */
 .band-item[data-focused] {
   --head-bg: color-mix(in srgb, var(--gh-bg-raised) 55%, var(--gh-bg-hover));
   --head-border: var(--gh-text-muted);
-  --tree-hover: var(--gh-bg-hover);
-  --changes-hover: var(--gh-bg-hover);
 }
 
-/* 上への固定（D3）。帯 → ツリーのフォルダの行（tree.css）の順に積む。3 段にしたとき（#284）は、ヘッダーはスクロールの外にいるので、フォルダの行はファイルツリーの段の上端から積む（tree.css の --tree-sticky-top の元の値 0）。
-   z-index はフォルダの行（100 - 深さ）より上にする。
-   CHANGES（changes.css）は z-index 102 でフォルダの行より上 */
+/* 上への固定（D3）。段に分けたとき（#284）は、ヘッダーはスクロールの外にいる */
 .band-slot[data-sticky] {
   position: sticky;
   top: 0;
@@ -462,55 +437,6 @@ div.band-main {
 /* 固定されたものの境目に影を落とす（モックと同じ）。一番下に固定されたものの下に落とす */
 .sidebar [data-shadow] {
   box-shadow: 0 6px 8px -4px var(--sticky-shadow);
-}
-
-/* 足したマシンの見出し・ツリーの行を右クリックしたメニュー。
-   z-index は、上に固定した欄・CHANGES（最大 102）より上にする。トースト（1000）・リーダーキーのメニュー（900）よりは下 */
-.machine-menu {
-  position: fixed;
-  z-index: 200;
-  min-width: 140px;
-  padding: 4px;
-  border: 1px solid var(--new-workspace-border, var(--gh-border-strong));
-  border-radius: 6px;
-  background: var(--gh-bg-raised);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-}
-.machine-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--sidebar-text, var(--card-text));
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.machine-menu-item:hover,
-.machine-menu-item:focus {
-  background: var(--band-hover, var(--card-row-active));
-  outline: none;
-}
-.machine-menu-item:disabled {
-  color: var(--sidebar-muted, var(--card-muted));
-  cursor: default;
-}
-.machine-menu-item:disabled:hover {
-  background: transparent;
-}
-.machine-menu-note {
-  max-width: 240px;
-  margin: 4px 0 2px;
-  padding: 6px 10px 2px;
-  border-top: 1px solid var(--sidebar-border, var(--gh-border));
-  color: var(--sidebar-muted, var(--card-muted));
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 /* ヘッダーの下のコンテンツ：タブの行を、角の丸い枠のブロックにして、少しずつ間をあけて並べる */
@@ -677,16 +603,18 @@ div.band-main {
   top: calc(var(--tab-pad-y) + (var(--tab-body-h) - var(--tab-l1-h)) / 2);
 }
 
-/* DB のタブを出している間（.panes[data-db]。#374）は、ファイルツリーの段と CHANGES を見えなくし（外さないので状態は残る）、
-   同じ場所に DB の木の段（.db-tree-section）を出す。木は段の中だけでスクロールする */
-.panes[data-db] > .tree-section:not(.db-tree-section),
-.panes[data-db] > .changes {
-  display: none;
-}
-.db-tree-section {
+/* キーを向けている Pane の App が描く場所。中のスクロールは App が受け持つ（App が描く要素を、場所いっぱいに広げる） */
+.app-side,
+.app-side > * {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.app-side {
   overflow: hidden;
+  border-top: 2px solid var(--color-border-strong);
 }
 /* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る。題の前に置く小さな札 */
 .tab-detached {

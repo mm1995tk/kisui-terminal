@@ -19,6 +19,8 @@ export interface PaneCell {
   id: string;
   /** ターミナルか、ターミナルでないペインの種類。browser・db は、ターミナルと並べたページと DB（workspaces/tabPanes.ts） */
   kind: "terminal" | ExtraPane["kind"] | "browser" | "db";
+  /** App のペインで動いている App の名前 */
+  app?: string;
   /** ペインの名前（kisui pane title。ページは題、DB は接続の名前）。無ければ undefined */
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
@@ -114,12 +116,12 @@ export function paneCells(
     const x = g.coverOf(l.id);
     push(
       x
-        ? { id: l.id, kind: x.kind, file: baseName(x.path) }
+        ? { id: l.id, kind: x.kind, app: x.app, file: baseName(x.path) }
         : { id: l.id, kind: "terminal" },
     );
   }
   for (const x of g.extras)
-    push({ id: x.id, kind: x.kind, file: baseName(x.path) });
+    push({ id: x.id, kind: x.kind, app: x.app, file: baseName(x.path) });
   return out;
 }
 

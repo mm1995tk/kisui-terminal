@@ -4,9 +4,9 @@
 // 配置と依存の向きの決まりは docs/design/frontend-structure.md。
 //
 // 画面の中身：
-// - 左のサイドバーに、Workspace band と中のタブ、フォーカスしているワークスペースのファイルツリーと CHANGES を出す（sidebar/）。
+// - 左のサイドバーに、Workspace band と中のタブ、キーを向けている Pane の App が出すもの（ファイルの木など）を出す（sidebar/）。
 // - 右のペインに、フォーカスしているワークスペースのターミナル（内蔵ブラウザのタブを出していればそのページ、DB のタブならその画面）を出す（content/）。
-// - Dialog（接続・ワークスペース・ツリー・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
+// - Dialog（接続・ワークスペース・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
 import {
   createEffect,
   createSignal,
@@ -71,12 +71,12 @@ import { Notices } from "./notifications/Notices.tsx";
 import { createNotices } from "./notifications/notices.ts";
 import { UpdateBar } from "./notifications/UpdateBar.tsx";
 import { createPaneResize } from "./paneResize.ts";
+import { createAppSide } from "./sidebar/appSide.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
 import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
-import { FileTreeDialogs } from "./sidebar/file-tree/FileTreeDialogs.tsx";
 import { TabWindows } from "./tab-window/TabWindows.tsx";
 import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
 import { ContextAddDialog } from "./workspace-context/ContextAddDialog.tsx";
@@ -204,8 +204,6 @@ function MainWindow(props: {
     terminals,
     browserTabs,
     workspaces,
-    fileTree,
-    changes,
     pages,
     db,
     bookmarks,
@@ -232,12 +230,7 @@ function MainWindow(props: {
       revealSidebar: () => {
         if (!untrack(resize.sidebarOpen)) resize.changeSidebarOpen(true);
       },
-      restoreTreeScroll: (top) => resize.restoreScrollTo(top),
       focusFind: () => focusUi.focusFind(),
-      requestStartFocus: (target, id) => focusUi.requestStartFocus(target, id),
-      focusExplorer: (target, id) => focusUi.focusExplorer(target, id),
-      focusChanges: (target, id) => focusUi.focusChanges(target, id),
-      showCopied: () => copiedNotice.show(), // serve は、フォーカスしているペインの shj の頼みだけを送る
       copyToClipboard,
       showScale,
       showToast,
@@ -267,7 +260,7 @@ function MainWindow(props: {
       openMascotPicker: () => setMascotPicking(true),
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
       focusUrlBar: () => focusUi.focusUrlBar(),
-      focusDbTree: () => focusUi.focusDbTree(),
+      focusDbTree: () => appSide.focus(),
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       copyToClipboard,
       dismissLastNotice: () => notices().at(-1)?.dismiss?.(),
@@ -286,16 +279,16 @@ function MainWindow(props: {
     store: ports.store,
     tabsHeight: props.tabsHeight,
     els,
-    focus: workspaces.focus,
     rows: workspaces.rows,
     tabPanes,
     termLayout,
-    changesOf: changes.changesOf,
-    walking: workspaces.walking,
-    dbShown: () => db.shownDbTab() !== undefined,
-    treeScrollTop: fileTree.scrollTop,
-    rememberTreeScroll: fileTree.rememberScroll,
+    appShown: () => appSide.shown(),
     focusTerminal,
+  });
+  const appSide = createAppSide({
+    sidebarOpen: resize.sidebarOpen,
+    openSidebar: () => resize.changeSidebarOpen(true),
+    walking: workspaces.walking,
   });
   const focusUi = createFocus({
     els,
@@ -303,13 +296,10 @@ function MainWindow(props: {
     focus: workspaces.focus,
     currentId: workspaces.currentId,
     workspaces: sessions.workspaces,
-    treeVersion: fileTree.treeVersion,
     shownBrowserTab: pages.shownBrowserTab,
     newTabShown: () => pages.newTabPageId() !== undefined,
     shownDbTab: db.shownDbTab,
     emptyShown: workspaces.currentEmpty,
-    sidebarOpen: resize.sidebarOpen,
-    changeSidebarOpen: resize.changeSidebarOpen,
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
@@ -321,7 +311,7 @@ function MainWindow(props: {
     requestAnimationFrame(() => {
       const now = pages.newTabPageId();
       if (now === undefined) return;
-      // Workspace switcher を閉じたとき、開いている間に新しいタブのページを出したのでなければ、Dialog が戻した先（ファイルツリーなど）に残す
+      // Workspace switcher を閉じたとき、開いている間に新しいタブのページを出したのでなければ、Dialog が戻した先（サイドバーなど）に残す
       if (onlyIfChanged && now === newTabAtSwitcherOpen) return;
       focusUi.focusTerminal();
     });
@@ -361,12 +351,10 @@ function MainWindow(props: {
       resizing={resize.resizeMode()}
       sidebarOpen={resize.sidebarOpen()}
       sidebarWidth={sizeOf(resize.sizes(), "sidebar")}
-      changesHeight={resize.sizes().changes}
       termLayout={termLayout()}
       tabsPct={resize.tabsPct()}
       tabsFixed={resize.sizes().tabs !== undefined}
       litSidebar={resize.lit("sidebar")}
-      litChanges={resize.lit("changes")}
       litTabs={resize.lit("tabs")}
       machineColor={sessions.colors()[workspaces.focus()?.target ?? ""]}
       onSidebarResize={(e) => resize.dragBorder("sidebar", e)}
@@ -392,26 +380,7 @@ function MainWindow(props: {
           }
           browser={browser}
           onTabMove={tabs.moveTabBefore}
-          treeOf={fileTree.treeOf}
-          dbTabId={() => db.shownDbTab()?.id}
-          dbTree={(id) => ({
-            get catalog() {
-              return db.catalogOf(id);
-            },
-            get expanded() {
-              return db.expandedOf(id);
-            },
-            onToggle: (node, open) => db.toggleNode(id, node, open),
-            onPreview: (schema, table) => db.previewTable(id, schema, table),
-            get chosenSchema() {
-              return db.defaultSchemaOf(id);
-            },
-            onSchema: (option) => db.setDefaultSchema(id, option),
-            onReload: () => void db.reloadCatalog(id),
-            // Esc：キーを SQL の入力欄に戻す（DB のタブを出していれば、focusTerminal が入力欄に向ける）
-            onLeave: focusTerminal,
-          })}
-          onToggle={fileTree.toggle}
+          appSide={appSide}
           onClose={(gid) => void workspaces.closeWorkspace(gid)}
           onRenameWorkspace={workspaces.openWorkspaceRename}
           renaming={
@@ -424,32 +393,9 @@ function MainWindow(props: {
           }
           onRenameSubmit={workspaces.submitWorkspaceRename}
           onRenameCancel={workspaces.cancelWorkspaceRename}
-          onOpen={fileTree.openFile}
-          changesOf={changes.changesOf}
-          onChange={changes.openChange}
-          onChangesKey={changes.changesShjKey}
-          onChangesExplorer={focusUi.focusExplorer}
-          onChangesLeave={() => focusTerminal()}
           onTabsResize={resize.dragTabs}
           onTabsResizeReset={() => resize.resetSize("tabs")}
-          onChangesResize={resize.dragChanges}
-          onChangesResizeReset={() => resize.resetSize("changes")}
-          onTreeResize={() => {
-            if (!resize.enterResize("tree"))
-              showToast(T("resizeBar.noChanges"));
-          }}
-          onTreeAction={fileTree.treeAction}
-          treeEditOf={fileTree.treeEditOf}
-          onTreeEditSubmit={(v) => void fileTree.submitTreeEdit(v)}
-          onTreeEditCancel={() => fileTree.cancelTreeEdit()}
-          currentOf={fileTree.currentOf}
-          ref={(el) => {
-            els.nav = el;
-            el.addEventListener("scroll", resize.rememberScroll, {
-              capture: true,
-              passive: true,
-            });
-          }}
+          ref={(el) => (els.nav = el)}
         />
       }
       content={
@@ -469,6 +415,7 @@ function MainWindow(props: {
           labelOf={sessions.labelOf}
           bookmarks={bookmarks}
           focusUi={focusUi}
+          sidebar={appSide.host}
           litSplit={resize.litSplit()}
           scale={scale.scale}
           setFocusError={setFocusError}
@@ -515,7 +462,7 @@ function MainWindow(props: {
         labelOf={sessions.labelOf}
         connected={(t) => sessions.states()[t]?.kind === "connected"}
         mac={IS_MAC}
-        onFocusDbTree={() => focusUi.focusDbTree()}
+        onFocusDbTree={() => appSide.focus()}
         onDetach={() => commands.runCommand({ id: "tab.detach" })}
         shownBrowserTab={pages.shownBrowserTab}
         runBrowser={commands.runBrowserOn}
@@ -530,7 +477,6 @@ function MainWindow(props: {
           onCancel={() => setMascotPicking(false)}
         />
       </Show>
-      <FileTreeDialogs fileTree={fileTree} />
       <DbDialogs db={db} />
       <Show when={bookmarks.bookmarkDialog()}>
         <BookmarkDialog

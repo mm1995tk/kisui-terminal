@@ -58,6 +58,7 @@ const METHODS: &[(&str, &[&str])] = &[
     ("term.restart", &["termId"]),
     ("term.resize", &["termId", "cols", "rows"]),
     ("term.input", &["termId", "data"]),
+    ("term.cd", &["termId", "path"]),
     ("term.list", &[]),
     ("term.create", &["workspaceId", "cols", "rows", "split"]),
     ("pane.focus", &["workspaceId", "pane"]),
@@ -176,9 +177,8 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
         _ => Err(format!("{method}: not a pane of this window's tab")),
     };
     match method {
-        "term.attach" | "term.close" | "term.restart" | "term.resize" | "term.input" => {
-            term("termId")
-        }
+        "term.attach" | "term.close" | "term.restart" | "term.resize" | "term.input"
+        | "term.cd" => term("termId"),
         // 返事（そのマシンのターミナルの全部）は、Main Window の画面が、このタブのものだけに絞って返す
         "term.list" => Ok(()),
         "term.create" => {
@@ -647,6 +647,7 @@ mod tests {
             ),
             request("term.attach", json!({ "termId": "t1" })),
             request("term.restart", json!({ "termId": "t1" })),
+            request("term.cd", json!({ "termId": "t1", "path": "/" })),
             request("term.close", json!({ "termId": "t2" })),
             request("term.list", json!({})),
             request(
@@ -699,6 +700,7 @@ mod tests {
             request("term.attach", json!({ "termId": "other" })),
             request("term.close", json!({ "termId": "other" })),
             request("term.restart", json!({ "termId": "other" })),
+            request("term.cd", json!({ "termId": "other", "path": "/" })),
             // ターミナルでないペインは、ターミナルとしては指せない
             request("term.input", json!({ "termId": "x1", "data": "YQ==" })),
             // 相手を省いたもの・文字でないもの
@@ -771,8 +773,7 @@ mod tests {
             request("workspace.close", json!({ "id": "ws1" })),
             request("workspace.list", json!({})),
             request("session.hello", json!({})),
-            request("term.cd", json!({ "termId": "t1", "path": "/" })),
-            request("tree.list", json!({ "workspaceId": "ws1" })),
+            request("pane.run", json!({ "workspaceId": "ws1" })),
             request("db.query", json!({})),
             request(
                 "term.create",
@@ -936,6 +937,5 @@ mod tests {
             let r = check_request(&panes(), method, &json!({}));
             assert!(r != Err(format!("not allowed: {method}")), "{method}");
         }
-        assert!(!METHODS.iter().any(|(m, _)| *m == "term.cd"));
     }
 }

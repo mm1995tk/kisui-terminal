@@ -18,6 +18,7 @@ import { onRow, pressesThrough } from "../features/popups.ts";
 import {
   activePane,
   EditorStore,
+  firstTree,
   focusedText,
   type Outside,
   type Shapes,
@@ -34,8 +35,10 @@ import { BarView } from "./BarView.tsx";
 import { EditorUiContext, type EditorUi, type PlacedText } from "./context.ts";
 import { InputRow } from "./InputRow.tsx";
 import { ListBody } from "./ListBody.tsx";
-import { MainArea, SideArea } from "./Panes.tsx";
+import { MainArea } from "./Panes.tsx";
 import { PopupLayer } from "./PopupLayer.tsx";
+import { OuterSide, SideArea } from "./SideArea.tsx";
+import { SIDE_ROW_PX } from "./sideRow.ts";
 import { SpanMaker } from "./spans.ts";
 import { DEFAULT_SHARE, SplitPane } from "./SplitPane.tsx";
 import { NODE_PX } from "./TreePane.tsx";
@@ -152,10 +155,12 @@ export function EditorView(props: AppViewProps): JSX.Element {
 function Screen(
   props: AppViewProps & { cell: Cell; onMismatch: () => void },
 ): JSX.Element {
-  const { port, cell, outside } = props;
+  const { port, cell, outside, sidebar } = props;
   let root!: HTMLDivElement;
   let mid!: HTMLDivElement;
   let foot!: HTMLDivElement;
+  /** kisui のサイドバーに出しているもの */
+  let outer: HTMLElement | undefined;
   let typingEl!: HTMLTextAreaElement;
   let typing: Typing | undefined;
   const store = new EditorStore();
@@ -281,15 +286,12 @@ function Screen(
     outside.store?.setItem(SHARES_KEY, JSON.stringify(next));
   };
 
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
   /** shj に頼まれた URL を開き、結果を知らせる。 */
   const openAsked = (url: string) =>
     void outside.openUrl(url, "app").then(
       () => send({ t: "opened", error: "" }),
-      (e: unknown) =>
-        send({
-          t: "opened",
-          error: e instanceof Error ? e.message : String(e),
-        }),
+      (e: unknown) => send({ t: "opened", error: reason(e) }),
     );
 
   const ui: EditorUi = {
@@ -327,6 +329,7 @@ function Screen(
     setRegion: (el) => setRegion(el),
     imagesRev,
     nodesRev: (key) => nodesRevOf(key)[0]()!,
+    treeTops: new Map(),
     setCaret: (el, on) => {
       const at = carets.indexOf(el);
       if (at >= 0) carets.splice(at, 1);
@@ -347,6 +350,8 @@ function Screen(
     const cols = (px: number) => Math.floor(px / cell.w + 0.01);
     const sideEl = side() ? mid.querySelector(".ed-side") : null;
     const sideW = sideEl?.getBoundingClientRect().width ?? 0;
+    // kisui のサイドバーに出していれば、そこの大きさ（offset… は、サイドバーを縮めて描く前の値）
+    const placed = outer?.isConnected ? outer : undefined;
     const part = (b: Border) => shares()[b] ?? DEFAULT_SHARE[b];
     return {
       t: "size",
@@ -360,7 +365,12 @@ function Screen(
           (r.bottom - r.top || middle.height - cell.h * 1.5) / cell.h,
         ),
       },
-      side: { cols: cols(sideW), rows: Math.floor(middle.height / NODE_PX) },
+      side: placed
+        ? {
+            cols: cols(placed.offsetWidth),
+            rows: Math.floor(placed.offsetHeight / SIDE_ROW_PX),
+          }
+        : { cols: cols(sideW), rows: Math.floor(middle.height / NODE_PX) },
       cellW: cell.w,
       cellH: cell.h,
       borders: {
@@ -387,7 +397,14 @@ function Screen(
     send({ t: "attach" });
     // shj は、始まりではキーを受けていると思っている
     send({ t: "focus", on: document.activeElement === typingEl });
+    if (sidebar) send({ t: "sideOpen", on: !sidebar.closed() });
   };
+  if (sidebar)
+    createEffect(
+      on(sidebar.closed, (c) => send({ t: "sideOpen", on: !c }), {
+        defer: true,
+      }),
+    );
   createEffect(on([layout, shares], () => reportSize(), { defer: true }));
 
   // ---- 届いたものを当てる ----
@@ -451,11 +468,15 @@ function Screen(
       case "openUrl":
         return openAsked(o.url);
       case "terminal":
-        return outside.terminal(o.act, o.text, o.env);
+        return void outside
+          .terminal(o.act, o.text, o.env)
+          .catch((e) => send({ t: "terminalFailed", error: reason(e) }));
       case "title":
         return props.onTitle(`${o.path}${o.dirty ? " ●" : ""}`);
       case "copied":
         return outside.copied();
+      case "showSide":
+        return sidebar?.open();
       case "borders": {
         // shj は全部の境目を送る。知らせた割合と同じものは、動かしていない
         const now = sizeNow()?.borders ?? {};
@@ -489,6 +510,19 @@ function Screen(
       ro.observe(el);
       onCleanup(() => ro.unobserve(el));
     });
+    if (sidebar) {
+      // 項目が替わるたびに渡し直さない
+      const has = createMemo(() => side() !== null);
+      const focusSide = () => {
+        typing?.focus();
+        const key = firstTree(side());
+        if (key !== undefined) send({ t: "node", key, row: -1, clicks: 1 });
+      };
+      createEffect(() =>
+        sidebar.offer(has() ? { focus: focusSide } : undefined),
+      );
+      onCleanup(() => sidebar.offer(undefined));
+    }
     const stop = port.start({
       onUp: () => {
         setUp(true);
@@ -534,6 +568,8 @@ function Screen(
       ]),
     ),
   );
+  /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
+  const inPane = () => (sidebar ? null : side());
   return (
     <EditorUiContext.Provider value={ui}>
       <div
@@ -548,8 +584,10 @@ function Screen(
         <div class="ed-mid" ref={mid}>
           <SplitPane
             border="side"
-            alone={!side()}
-            first={<Show when={side()}>{(v) => <SideArea view={v()} />}</Show>}
+            alone={!inPane()}
+            first={
+              <Show when={inPane()}>{(v) => <SideArea view={v()} />}</Show>
+            }
             second={
               <Show when={main()}>
                 {(v) => <MainArea view={v()} find={row("find")} />}
@@ -570,6 +608,22 @@ function Screen(
           <Show when={row("confirm")}>{(p) => <Confirm popup={p()} />}</Show>
         </div>
         <PopupLayer popups={popups()} />
+        <Show when={sidebar?.place()} keyed>
+          {(place) => (
+            <OuterSide
+              place={place}
+              view={side()}
+              vars={vars()}
+              onPress={beforePress}
+              ref={(el) => {
+                outer = el;
+                const ro = new ResizeObserver(() => ui.moved());
+                ro.observe(el);
+                onCleanup(() => ro.disconnect());
+              }}
+            />
+          )}
+        </Show>
         <textarea
           class="ed-typing"
           ref={typingEl}

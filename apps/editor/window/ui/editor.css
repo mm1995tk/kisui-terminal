@@ -497,6 +497,171 @@
   background: var(--ed-list-selected);
 }
 
+/* == kisui のサイドバーに出したもの ==
+   行の高さ・字・余白・色は、サイドバーのほかの一覧にそろえる（--sidebar-… と --machine-color は、サイドバーが決める）。
+   git の状態と増減の色は、テーマのもの */
+
+.ed-outer {
+  overflow: hidden;
+  color: var(--sidebar-text);
+  background: var(--sidebar-bg);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ed-outer .ed-tree {
+  position: relative;
+  color: inherit;
+  background: none;
+}
+
+.ed-outer .ed-part {
+  min-width: 0;
+  min-height: 44px;
+}
+
+/* 境目は、タブの一覧との境目と同じ形 */
+.ed-outer .ed-split[data-down] > .ed-border {
+  height: 2px;
+  background: var(--color-border-strong);
+}
+
+.ed-outer .ed-border::after {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 28px;
+  height: 4px;
+  margin-left: -14px;
+  content: "";
+  background: var(--color-accent);
+  border-radius: var(--radius-4);
+  pointer-events: none;
+}
+
+.ed-outer .ed-split > .ed-border[data-held] {
+  background: var(--machine-color, var(--color-accent));
+}
+
+.ed-outer .ed-scroll {
+  scrollbar-width: auto;
+}
+
+.ed-outer .ed-scroll::-webkit-scrollbar {
+  display: block;
+  width: 4px;
+}
+
+.ed-outer .ed-scroll::-webkit-scrollbar-thumb {
+  background: var(--gh-border-strong);
+  border-radius: 2px;
+}
+
+.ed-side-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ed-side-row:hover {
+  background: var(--gh-bg-raised);
+}
+
+.ed-side-row[data-selected] {
+  background: var(--gh-bg-raised);
+}
+
+.ed-side-row[data-current] {
+  background: var(--gh-bg-selected);
+}
+
+/* キーのある行 */
+.ed-tree[data-focused] .ed-side-row[data-selected] {
+  background: var(--gh-bg-selected);
+  outline: 1px solid var(--machine-color, var(--color-accent));
+  outline-offset: -1px;
+}
+
+/* 縦線は、親フォルダの矢印の真ん中に引く */
+.ed-side-guide {
+  flex: 0 0 8px;
+  align-self: stretch;
+  margin-left: 8px;
+  border-left: 1px solid var(--gh-indent-guide);
+}
+
+.ed-side-chevron {
+  flex: 0 0 16px;
+  width: 16px;
+  fill: none;
+  stroke: var(--sidebar-text);
+  stroke-width: 1.5;
+}
+
+.ed-side-icon {
+  flex: none;
+  margin: 0 6px 0 2px;
+}
+
+.ed-side-row[data-dim] .ed-side-icon {
+  opacity: 0.55;
+}
+
+.ed-side-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類 */
+.ed-side-name ~ * {
+  flex: none;
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.ed-side-name ~ .ed-side-letter {
+  width: 14px;
+  font-size: inherit;
+  text-align: center;
+}
+
+.ed-side-head {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 4px 8px 0;
+  overflow: hidden;
+  color: var(--sidebar-muted);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.ed-side-empty {
+  padding: 2px 8px;
+  color: var(--sidebar-muted);
+  font-size: 12px;
+}
+
+/* 中身をスクロールしている間、上に固定して出す親フォルダ */
+.ed-side-stuck {
+  position: absolute;
+  inset: 0 4px auto 0;
+  z-index: 1;
+  background: var(--gh-bg-raised);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
 /* == 入力欄 == */
 
 .ed-labeled {

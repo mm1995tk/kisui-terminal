@@ -10,7 +10,7 @@ package server
 //   - workspace.create・term.create・term.restart の shell：始めるシェル（実行できるファイルのパス。~/x も書ける。引数は書けない）。
 //     使えなければ、別のシェルに替えずに invalid_params で断る（data.reason は "shell"）。Window で選んだ値なので、Window に理由を出せる。
 //   - serve は、Window が最後に渡した shell をワークスペースごとに覚える（wsState.shell）。Window を通さずに始まるシェル（止まった serve が
-//     作り直すワークスペース、kisui pane split と shj が足す欄）にも、同じシェルを使うため。shell を付けない要求は、覚えているものを
+//     作り直すワークスペース、kisui pane split が足す欄）にも、同じシェルを使うため。shell を付けない要求は、覚えているものを
 //     使う。空の shell（""）は「このマシンの既定に戻す」で、覚えていたものを忘れる。
 //   - 覚えていたシェルが使えなくなっていたら（消された、など）、断らずにこのマシンの既定で始める（ワークスペースを失わないため）。
 //

@@ -1,4 +1,4 @@
-/* サイドバーの DB のタブの木（#348・#374。DbTree.tsx）。ファイルツリーの段（.tree-section）の中に出る */
+/* サイドバーの DB のタブの木（#348・#374。DbTree.tsx）。タブの一覧の下に出る */
 .tree {
   flex: 1;
   min-width: 0;

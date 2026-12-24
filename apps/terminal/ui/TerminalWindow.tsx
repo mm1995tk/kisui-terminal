@@ -28,7 +28,7 @@ const cellId = (id: string) => `terminal-window-pane-${id}`;
 const pct = (v: number) => `${v * 100}%`;
 
 /** ペインの種類の名前。 */
-function kindLabel(kind: PaneCell["kind"]): string {
+function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
   switch (kind) {
     case "terminal":
       return T("termWindow.kind.terminal");
@@ -39,7 +39,7 @@ function kindLabel(kind: PaneCell["kind"]): string {
     case "pdf":
       return T("termWindow.kind.pdf");
     case "app":
-      return T("termWindow.kind.app");
+      return T("termWindow.kind.app", { app: app ?? "" });
     case "browser":
       return T("termWindow.kind.browser");
     case "db":
@@ -269,10 +269,10 @@ export function TerminalWindow(props: {
               >
                 <div class={styles.pane}>
                   <span class={styles.name}>
-                    {c.title ?? c.file ?? kindLabel(c.kind)}
+                    {c.title ?? c.file ?? kindLabel(c)}
                   </span>
                   <Show when={c.title !== undefined || c.file !== undefined}>
-                    <span class={styles.kind}>{kindLabel(c.kind)}</span>
+                    <span class={styles.kind}>{kindLabel(c)}</span>
                   </Show>
                   <span class={styles.marks}>
                     <Show when={c.active}>

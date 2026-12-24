@@ -38,15 +38,12 @@ func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		switch o := o.(type) {
 		case gitdiff.Opened:
 			a.Review.Show(a.Gd.Pr)
-			if a.Focus == FocusChanges && !a.ChangesListShown() {
-				a.Focus = FocusEditor // the list went to the GUI
-			}
 			a.SetSide(true)
 			a.Follow = true
 		case gitdiff.Closed:
 			a.Review.CloseCard()
 			if a.Focus == FocusChanges {
-				a.Focus = a.explorerFocus()
+				a.Focus = FocusExplorer
 			}
 			a.Follow = true
 		case gitdiff.Crossed:
@@ -781,14 +778,6 @@ func (a *Core) afterSave() []Effect {
 func (a *Core) focusChangesList() []Effect {
 	if !a.Gd.On {
 		return a.ToggleGitDiff()
-	}
-	if a.ChangesListInGUI() {
-		// The list is the GUI's: ask it for the focus. When it cannot (a kisui from
-		// before the request), there is no list of ours to move to.
-		if a.GUI.focusChanges != nil {
-			_ = a.GUI.focusChanges()
-		}
-		return nil
 	}
 	a.SetSide(true)
 	return a.SetFocus(FocusChanges)

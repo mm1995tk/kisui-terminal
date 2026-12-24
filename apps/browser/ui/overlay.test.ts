@@ -147,8 +147,7 @@ describe("重なるものの印（#439）", () => {
   it("Notice・右クリックのメニュー・リーダーの案内・ページ内検索の欄・トーストは、浮かべるもの（data-overlay）の印を付ける", () => {
     for (const rel of [
       "notifications/Notices.tsx",
-      "sidebar/PopupMenu.tsx",
-      "sidebar/file-tree/TreeMenu.tsx",
+      "../modules/popup-menu/PopupMenu.tsx",
       "commands/LeaderMenu.tsx",
       "../../../../../apps/browser/ui/FindBar.tsx",
       "notifications/CopiedToast.tsx",

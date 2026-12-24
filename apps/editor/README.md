@@ -63,7 +63,7 @@ Every other host is taken as GitHub. The differences on GitLab and on Forgejo ar
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/terminal/).
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs and browser pages in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README. `shj` works in a terminal of it as it does in any other terminal.
 
 ## Usage
 
@@ -424,7 +424,7 @@ When the first argument is `diff` / `exec` / `point` / `tour` / `mark` / `skill`
 
 When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` in `config.toml` (the default is `true` in the nightly build and `false` in the stable build; the old key `herdr` is read as the same key) and the multiplexer is supported, ``Ctrl+` ``, `Space t`, `:sh`, `:sh <command>`, `:run` and `:!` use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run in the pane, notifies you and restores them.
 
-Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"`, `"gui"` or `"none"`. `"auto"` takes the panes of kisui-terminal in a terminal pane of kisui-terminal (see the manual); otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, cmux (macOS only) and kisui-terminal are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
+Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"` or `"none"`. `"auto"` follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, or in a terminal of kisui-terminal, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, and cmux (macOS only) are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
 
 The rest of this section describes [herdr](https://herdr.dev) (`HERDR_ENV=1`); tmux is described at the end.
 

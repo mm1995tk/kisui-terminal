@@ -61,17 +61,6 @@ func (a *Core) OpenFile(path string) bool {
 			a.reveal(abs)
 			return false
 		}
-		if kind := MediaKind(abs); kind != "" {
-			if v, isV := a.port.(PaneOpener); isV {
-				if ok, err := v.OpenMedia(kind, abs); ok {
-					if err != nil {
-						a.Status.Fail(err)
-						return false
-					}
-					return true
-				}
-			}
-		}
 		if picture.Readable(abs) {
 			a.addTab(NewImageTab(picture.Load(abs)))
 			a.reveal(abs)
@@ -158,7 +147,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 		return a.Quit()
 	}
 	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
-		a.Focus = a.explorerFocus()
+		a.Focus = FocusExplorer
 	}
 	return nil
 }

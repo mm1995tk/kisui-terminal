@@ -80,7 +80,7 @@ export interface Workspace {
   id: WorkspaceId;
   /**
    * フォーカスしているペイン（focused。知らせていない間は、配置の最初のターミナルのペイン）のシェルの cwd から求めたフォルダ
-   * （プロジェクトの根）。そのペインに shj がいなくて primaryShj があれば、primaryShj のペインのシェルの cwd から求める（#578）。
+   * （プロジェクトの根）。
    * フォーカスを移すか、そのペインが別のプロジェクトへ cd すると替わる。未定のあいだ null
    */
   folder: string | null;
@@ -98,16 +98,7 @@ export interface Workspace {
   sha?: string;
   /** ターミナルのペインの全部（作った順。1 つ以上。個数に上限は無い。どれも同じ扱いで、特別な 1 つは無い。#552） */
   terms: TermId[];
-  /**
-   * サイドバーが相手にする shj。フォーカスしているペイン（folder を求めたのと同じペイン）の shj：そのペインの中で動いている TUI の shj。
-   * 無ければ、そのペインを開いた shj（#551）。それも無ければ（shj のいないペインにフォーカスしている）、最後に相手にした shj のまま
-   * （終わっていれば、このワークスペースのほかの shj。folder もその shj のペインのもの。#578）。
-   * サイドバー（File tree・CHANGES）と shj.open・shj.diff・shj.changesKey の相手。shj のいる別のペインにフォーカスを移すと替わる。
-   * 無ければ null（kisui serve は常に送る）。
-   * 項目の名前は、shj との約束（docs/protocol.md）の名前に合わせたもの
-   */
-  primaryShj?: PrimaryShj | null;
-  /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
+  /** ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
   /**
    * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（apps/terminal/features/layouts.ts が差し替える）。
@@ -148,63 +139,6 @@ export interface ExtraPane {
   /** ファイルの種類と大きさ */
   mime: string;
   size: number;
-}
-
-/**
- * shj の CHANGES に渡すキー（shj.changesKey）：s（split / unified）・r・R（読み直す）・x（比べるものを切り替える。shijimi-editor#654）・space（Space メニュー）・:（コマンド行）。
- * space と : のあと、GUI はその shj のペインの端末にキーを向ける。続きのキー（space w の w など）は端末から shj に届き、shj が CHANGES の続きとして扱う。
- */
-export type ChangesShjKey = "s" | "r" | "R" | "x" | "space" | ":";
-
-export interface PrimaryShj {
-  /** その shj が動いているペイン（ターミナルの id） */
-  pane: TermId;
-  /** その shj の制御用ソケット（core/ctl）の場所 */
-  socket: string;
-  pid: number;
-  /** その shj が出しているテキストか画像の絶対パス。何も出していなければ省く */
-  file?: string;
-  /** shj が差分モード（Ctrl+G）のときの変更の一覧（CHANGES）。差分モードでなければ無い。サイドバーのツリーの下に出す */
-  diff?: PrimaryDiff;
-}
-
-/** shj が差分モードのときの変更の一覧（Go の ctl.PrimaryDiff）。files は shj が見せる順 */
-export interface PrimaryDiff {
-  files: DiffFile[];
-  /** shj が今差分を出しているファイルの絶対パス。無ければ省く */
-  selected?: string;
-  /** 比べている相手（左側）：'head'（HEAD。無いときも）か 'pr'（PR の base。Space g）。知らない値は HEAD */
-  base?: "head" | "pr";
-  /** 右側：'work'（作業ツリー。無いときも）か 'head'（HEAD。base が 'pr' のときだけ。shijimi-editor#654）。知らない値は作業ツリー */
-  right?: "work" | "head";
-}
-
-/** 変更したファイル 1 つ（Go の ctl.DiffFile）。added と deleted は増えた行・減った行の数（バイナリは 0 か省く） */
-export interface DiffFile {
-  /** 絶対パス（削除されたファイルも） */
-  path: string;
-  /** "modified" | "added" | "deleted" | "renamed" | "binary"。知らない値・無い値は変更として扱う */
-  status?: string;
-  added?: number;
-  deleted?: number;
-  /** PR で viewed にしている（base が 'pr' のときだけ入る。無ければ viewed でない） */
-  viewed?: boolean;
-  /** Mark（エージェントが shj mark で行に付ける「後で見て」の印。shijimi-editor#699）の数。無ければ 0 */
-  marks?: number;
-}
-
-// ---- ファイルのツリー ----
-
-export type GitMark = "M" | "A" | "D" | "R" | "?" | "!" | "U";
-
-export interface TreeEntry {
-  name: string;
-  nameRaw?: string;
-  kind: "file" | "dir" | "symlink";
-  target?: string;
-  size?: number;
-  git?: GitMark;
-  gitChildren?: boolean;
 }
 
 // ---- DB（MySQL / PostgreSQL） ----
@@ -557,16 +491,16 @@ export interface Requests {
     params: { termId: TermId; cols: number; rows: number };
     result: Record<string, never>;
   };
-  "term.cd": {
-    /**
-     * workspaceId があれば、serve は termId の代わりに、そのワークスペースのフォーカスしているターミナルのペイン
-     * （Workspace.folder を求めた元のペイン。#550）に打つ。無ければ termId のターミナルに打つ
-     */
-    params: { termId?: TermId; path: string; workspaceId?: WorkspaceId };
-    result: Record<string, never>;
-  };
   "term.input": {
     params: { termId: TermId; data: string };
+    result: Record<string, never>;
+  };
+  /**
+   * シェルにフォルダ path へ移ってもらう（打ちかけの行は消える）。シェルのほかのプログラムが前面にいれば busy
+   * （data.reason は "running"）で、path が制御文字を含めば invalid_params で断り、何も打たない
+   */
+  "term.cd": {
+    params: { termId: TermId; path: string };
     result: Record<string, never>;
   };
 
@@ -665,48 +599,6 @@ export interface Requests {
     result: Record<string, never>;
   };
 
-  "tree.list": {
-    params: { workspaceId: WorkspaceId; path: string };
-    result: { entries: TreeEntry[]; truncated?: boolean; rev: number };
-  };
-  "tree.watch": {
-    params: { workspaceId: WorkspaceId; paths: string[] };
-    result: Record<string, never>;
-  };
-  "tree.create": {
-    params: { workspaceId: WorkspaceId; path: string; kind: "file" | "dir" };
-    result: Record<string, never>;
-  };
-  "tree.rename": {
-    params: { workspaceId: WorkspaceId; from: string; to: string };
-    result: Record<string, never>;
-  };
-  "tree.delete": {
-    params: { workspaceId: WorkspaceId; path: string };
-    result: Record<string, never>;
-  };
-  "shj.open": {
-    params: { workspaceId: WorkspaceId; path: string };
-    result: Record<string, never>;
-  };
-  "shj.diff": {
-    /** path は primaryShj.diff.files の path（絶対パス） */
-    params: { workspaceId: WorkspaceId; path: string };
-    result: Record<string, never>;
-  };
-  "shj.changesKey": {
-    /** TUI の CHANGES のキー（ChangesShjKey）。フォーカスしているペインの、差分モードの shj に、CHANGES でそのキーを押したものとして渡す */
-    params: { workspaceId: WorkspaceId; key: ChangesShjKey };
-    result: Record<string, never>;
-  };
-  "git.status": {
-    params: { workspaceId: WorkspaceId };
-    result: {
-      branch: string;
-      marks: Record<string, GitMark>;
-      rev: number;
-    };
-  };
   /** このマシンの設定に書いた DB の接続の一覧。problems は設定の間違い（間違いのある接続は connections に入らない） */
   "db.connections": {
     params: Record<string, never>;
@@ -1009,18 +901,13 @@ export interface Notifications {
   /** kisui attach が目印のすぐあとに出す、その attach 自身の kisui の説明。serve の版と違えば引き継ぎに使う（#8） */
   "attach.info": AttachInfo;
   "session.superseded": { by: { client: ClientInfo; connectedAt: string } };
-  /** shj の欄（#553）。shj が端末のコマンドで欄を出した・隠した */
+  /** ペインの中のコマンド（`kisui pane split`・`kisui open` など）が欄を出した */
   "pane.show": {
     workspaceId: WorkspaceId;
     /** 出した欄がターミナルのとき */
     termId?: TermId;
     /** 出した欄がターミナルでないとき（Workspace.extras の id） */
     extraId?: string;
-  };
-  "pane.hide": {
-    workspaceId: WorkspaceId;
-    /** 頼んだ shj が動いているペイン。Window はこのペインだけを出す */
-    termId?: TermId;
   };
   /** `kisui update`（#94）。手元のアプリが新しい版を調べ直し、update.result で答える */
   "update.check": { id: string };
@@ -1071,14 +958,8 @@ export interface Notifications {
    * 途中なら、聞くのをやめる
    */
   "window.runCancel": { id: string };
-  /** 連携している shj（`ctl.PaneRequest` の `kind: "browser"`）・`kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
+  /** `kisui open <URL>` が、URL を手元のブラウザで開くよう頼んだ（#96）。欄は作らない。内蔵ブラウザを有効にしていればそのワークスペースの新しいタブ、無効なら外部ブラウザで開く（#203）。リモートのマシンの localhost 系は、GUI が `kisui relay` の中継越しに開く */
   "browser.open": { workspaceId: WorkspaceId; url: string };
-  /** フォーカスしているペインの shj が、そのワークスペースのファイルエクスプローラにキーを向けるよう頼んだ（Space e）。Esc で端末に戻る。start は、shj が引数なしで起動した直後（ツリーが整うのを待つ）。 */
-  "explorer.focus": { workspaceId: WorkspaceId; start?: boolean };
-  /** フォーカスしているペインの shj が、サイドバーの CHANGES にキーを向けるよう頼んだ（Space g c・cmd.diffchanges）。Esc・q で端末に戻る */
-  "changes.focus": { workspaceId: WorkspaceId };
-  /** フォーカスしているペインの shj が、マウスで選んだ文をコピーした（`ctl.PaneRequest` の `op: "copied"`。#703）。GUI の「コピーしました」を出す */
-  "toast.copied": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
   /** App が書いたメッセージ（続けて書いたものは 1 通にまとまる）。seq は送ったバイト数の累計（app.ack で返す） */
   "app.message": {
@@ -1104,13 +985,6 @@ export interface Notifications {
     added?: Workspace[];
     removed?: WorkspaceId[];
     updated?: Workspace[];
-  };
-  "tree.changed": { workspaceId: WorkspaceId; paths: string[]; rev: number };
-  "git.changed": {
-    workspaceId: WorkspaceId;
-    branch?: string;
-    marks?: Record<string, GitMark | null>;
-    rev: number;
   };
 }
 

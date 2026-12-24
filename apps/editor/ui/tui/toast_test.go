@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -43,46 +42,6 @@ func TestSelectionCopyShowsToast(t *testing.T) {
 	a.toastEvent(copiedToastFade{seq: a.toast.seq})
 	if rows := strings.Split(a.render(), "\n"); a.toast.on || strings.Contains(ansi.Strip(rows[len(rows)-3]), label) {
 		t.Fatal("the notice did not go away")
-	}
-}
-
-// In the primary terminal of a GUI workspace the GUI shows its own notice; when
-// the GUI does not know the request, this one shows it.
-func TestSelectionCopyAsksTheGUI(t *testing.T) {
-	a := newTestApp(t, "hello world\nsecond\n")
-	var ops []string
-	fail := false
-	a.SetGUIPane(func(r core.PaneRequest) (core.PaneReply, error) {
-		ops = append(ops, r.Op)
-		if fail {
-			return core.PaneReply{
-				OK:    false,
-				Error: "",
-				ID:    "",
-				Alive: false,
-				Lines: nil,
-			}, errors.New("unknown op")
-		}
-		return core.PaneReply{
-			OK:    true,
-			Error: "",
-			ID:    "",
-			Alive: false,
-			Lines: nil,
-		}, nil
-	})
-	selectInHover(t, a)
-	runLater(a)
-	if len(ops) != 1 || ops[0] != "copied" || a.toast.on {
-		t.Fatalf("ops %v, own notice %v", ops, a.toast.on)
-	}
-	fail = true
-	a.core.Helix.Register = ""
-	a.core.LspUI.Hover.Text = ""
-	selectInHover(t, a)
-	runLater(a)
-	if !a.toast.on {
-		t.Fatal("an older mux.GUI: no notice")
 	}
 }
 

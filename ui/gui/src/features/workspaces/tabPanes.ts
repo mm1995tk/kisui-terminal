@@ -423,11 +423,11 @@ export function createTabPanes(deps: {
     const rects = layoutRects(t.tree);
     const known = new Map(
       t.refs.flatMap(
-        (r): [string, Pick<PaneCell, "kind" | "title" | "file">][] => {
+        (r): [string, Pick<PaneCell, "kind" | "app" | "title" | "file">][] => {
           if (r.kind === "term")
             return paneCells(deps.groupOf(r.target, r.ws), false).map((c) => [
               paneKey(r.target, r.ws, c.id),
-              { kind: c.kind, title: c.title, file: c.file },
+              { kind: c.kind, app: c.app, title: c.title, file: c.file },
             ]);
           const title =
             r.name ??
@@ -465,7 +465,7 @@ export function createTabPanes(deps: {
     split,
     close,
     cells,
-    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（shj の頼みと `kisui pane zoom`）。組でなければ undefined */
+    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（`kisui pane zoom` など）。組でなければ undefined */
     mixedZoom: (
       target: string,
       ws: WorkspaceId,

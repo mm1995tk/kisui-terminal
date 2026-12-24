@@ -1,6 +1,6 @@
 // フォーカスしているワークスペースのターミナルのペイン（F1・F4）の持ち物と操作。
 // マシンごと・ワークスペースごとのターミナル（TermGroups。作るのは features/sessions/controller.ts）のうち、フォーカスしているものを出す。
-// フォーカスしているペインだけを出す（Ctrl+Shift+M）・shj の頼みでペインを出す・ペインを分けて足す、を受け持つ。
+// フォーカスしているペインだけを出す（Ctrl+Shift+M）・ペインの中のコマンドの頼みでペインを出す・ペインを分けて足す、を受け持つ。
 // 画面にも Tauri にも触らない。キーをターミナルに向けるのは、受け取った focusTerminal に頼む。
 import { T } from "#gui/i18n/index.ts";
 import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
@@ -64,7 +64,6 @@ export function createTerminals(deps: {
   };
   // フォーカスしているペインだけを出しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない。
   // 出すのは、その時々のキーを向けているペイン（TermGroup の active。ターミナルでも、ターミナルでないペインでも）。
-  // shj が動いているかには依らない（#551）
   const [zoomedWs, setZoomedWs] = createSignal<
     ReadonlyMap<string, { target: string; id: WorkspaceId }>
   >(new Map());
@@ -123,22 +122,7 @@ export function createTerminals(deps: {
     const f = focus();
     return f ? zoomWs(f.target, f.id, on) : false;
   }
-  /**
-   * shj が端末のコマンドの欄を隠した（muxBackend の hide）。その shj のペイン（termId）にキーを向けて、
-   * そのペインだけを出す（termId が無ければ、キーを向けているペインのまま）。
-   */
-  function paneHide(target: string, id: WorkspaceId, termId?: string) {
-    const g = termGroups.get(target)?.get(id);
-    if (g) {
-      if (termId !== undefined && !g.activate(termId)) return; // そのペインはもう無い
-    }
-    const was = isZoomed(target, id);
-    // 隠し始めたときは、zoomWs がキーを向け直す。すでに隠していた・隠せない（ペインが 1 つ）ときは、ここで向け直す
-    if (zoomWs(target, id, true) && !was) return;
-    const f = untrack(focus);
-    if (f && f.target === target && f.id === id) focusTerminal();
-  }
-  /** shj が端末のコマンドで欄を出した（muxBackend の show・split）。隠していれば戻し、その欄にキーを向ける。 */
+  /** ペインの中のコマンド（`kisui pane split` など）が欄を出した。隠していれば戻し、その欄にキーを向ける。 */
   function paneShow(target: string, id: WorkspaceId, termId: string) {
     zoomWs(target, id, false);
     termGroups.get(target)?.get(id)?.activate(termId);
@@ -149,11 +133,8 @@ export function createTerminals(deps: {
   const termExtras = () => termGroup()?.extras ?? [];
   const termLayout = () => termGroup()?.layout;
   const termActiveExtra = () => termGroup()?.activeExtra;
-  // shj が動画などの欄を出した回数（ツリーで押したファイルの返事で、動画の欄から奪い返さないため）
-  let extraShown = 0;
-  /** shj が動画の欄を出した（#555）。隠していれば戻し、その欄にキーを向ける。 */
+  /** 動画などの欄が出た（`kisui open`。#555）。隠していれば戻し、その欄にキーを向ける。 */
   function paneShowExtra(target: string, id: WorkspaceId, extraId: string) {
-    extraShown++;
     zoomWs(target, id, false);
     termGroups.get(target)?.get(id)?.activateExtra(extraId);
     const f = untrack(focus);
@@ -264,10 +245,7 @@ export function createTerminals(deps: {
     zoomWs,
     setZoom,
     paneShow,
-    paneHide,
     paneShowExtra,
-    /** shj が動画などのペインを出した回数（ツリーで押したファイルの返事で、動画のペインから奪い返さないため） */
-    extraShown: () => extraShown,
     readExtra,
     appPort,
     appTerminal,

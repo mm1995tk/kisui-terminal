@@ -13,7 +13,7 @@ import (
 // sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
 func (a *Core) sideView(r Room) view.View {
-	if !a.SideVisible() {
+	if !a.SideShown() {
 		return nil
 	}
 	h, treeH := r.SideRows, a.ExplorerH()
@@ -21,11 +21,8 @@ func (a *Core) sideView(r Room) view.View {
 	if r.Whole {
 		fileTop, fileRows, changes = 0, len(a.Explorer.Flat), func(int) ChangesList { return a.allChanges() }
 	}
-	if a.GUI.TreeHidden() {
-		return a.changesTree(changes(h))
-	}
 	files := a.filesTree(fileTop, fileRows)
-	if !a.ChangesListShown() {
+	if !a.Gd.On {
 		return files
 	}
 	return view.Split{
@@ -81,6 +78,7 @@ func (a *Core) filesTree(top, rows int) view.Tree {
 			Right:    right,
 			Selected: idx == e.Sel,
 			Current:  n.Path == open,
+			ID:       a.nodeID(n),
 		})
 	}
 	return view.Tree{
@@ -164,7 +162,7 @@ func changeNode(row ChangeRow) view.Node {
 		}
 		return view.Node{
 			Depth: row.Depth, Fold: fold, Mark: none, Icon: none, Label: view.Say(cells.Visible(row.Name), style.StyleListSubSel),
-			Right: nil, Selected: row.Selected, Current: false,
+			Right: nil, Selected: row.Selected, Current: false, ID: "",
 		}
 	}
 	name := cells.Visible(row.Name)
@@ -189,7 +187,7 @@ func changeNode(row ChangeRow) view.Node {
 	letter, st := changeLetter(row.Status)
 	return view.Node{
 		Depth: row.Depth, Fold: view.FoldNone, Mark: mark, Icon: view.Loud(letter+" ", st), Label: view.Say(name, style.StyleSideFg),
-		Right: right, Selected: row.Selected, Current: false,
+		Right: right, Selected: row.Selected, Current: false, ID: "",
 	}
 }
 

@@ -3,6 +3,7 @@ package gui
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"image/png"
 	"strings"
 	"unicode/utf8"
@@ -44,6 +45,7 @@ func (s *Session) handle(m request) {
 	case "attach":
 		s.forget()
 		s.attached = true
+		s.sideAsked = false // a window that opens does not open its side bar
 	case "size":
 		s.size = m
 		if m.CellW > 0 && m.CellH > 0 {
@@ -53,6 +55,9 @@ func (s *Session) handle(m request) {
 		if s.focused = m.On; m.On {
 			s.host.Focused()
 		}
+	case "sideOpen":
+		s.sideClosed = !m.On
+		s.keepKeysInSight()
 	case "hold":
 		if t := s.texts[m.Key]; t != nil {
 			t.want = core.RowRange{From: max(0, m.From), To: min(m.To, max(0, m.From)+maxHold)}
@@ -74,14 +79,29 @@ func (s *Session) handle(m request) {
 		s.typed(m.Text)
 	case "paste":
 		s.update(core.Paste{Content: m.Text})
-	case "press", "drag", "release", "rest", "leave", "node", "item", "dismiss", "popupScroll", "do":
+	case "press", "drag", "release", "rest", "leave", "node", "nodeDo", "item", "dismiss", "popupScroll", "do":
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
 	case "opened":
 		s.opened(m.Error)
+	case "terminalFailed":
+		s.apply(func() []core.Effect { s.core.Status.Fail(errors.New(m.Error)); return nil })
 	case "close":
 		s.apply(s.core.Quit)
+	}
+}
+
+// keysInSide reports whether the keys go to the side.
+func (s *Session) keysInSide() bool {
+	return s.core.Focus == core.FocusExplorer || s.core.Focus == core.FocusChanges
+}
+
+// keepKeysInSight takes the keys out of a side that the window does not show, and
+// is not asked to show: they would move, and change, what the person cannot see.
+func (s *Session) keepKeysInSight() {
+	if s.sideClosed && !s.sideAsked && s.keysInSide() {
+		s.apply(func() []core.Effect { return s.core.SetFocus(core.FocusEditor) })
 	}
 }
 
@@ -181,6 +201,11 @@ func (s *Session) pointer(m request) []core.Effect {
 		}
 	case "item":
 		return c.PressItem(m.Name, m.List, m.Row)
+	case "nodeDo":
+		if !s.covered(true) && m.Key == core.TreeFiles {
+			c.PressElsewhere()
+			return c.DoNode(m.Row, m.ID, core.NodeAct(m.Do))
+		}
 	case "dismiss":
 		c.Dismiss(m.Name)
 	case "popupScroll":

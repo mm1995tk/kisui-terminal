@@ -1,12 +1,12 @@
 // CSS の zoom が掛かった要素の大きさを、要素の中の CSS ピクセルに直す。
 //
 // サイドバーの中身は zoom: 0.84 で描く（sidebar.css の .sidebar）。その中の要素の getBoundingClientRect と
-// ポインタの位置（clientX・clientY）は zoom が掛かった画面の値で、CSS の height（--changes-h など）は zoom が掛かる前の値。
+// ポインタの位置（clientX・clientY）は zoom が掛かった画面の値で、CSS の height（行の高さなど）は zoom が掛かる前の値。
 // 画面で測った高さをそのまま CSS の値に入れると、0.84 倍に縮んでしまうので、ここで直してから使う。
 //
 // 決まり（sidebar/ の下のコード。sidebar/zoomGuard.test.ts がソースを読んで確かめる。#711・#721 の見直し）:
 //   - 画面の値（getBoundingClientRect・clientX/Y）は、そのまま style の位置・大きさ・transform に書かない。
-//     zoom の中に書く値は、このファイルの screenToCss・cssHeight などを通す。
+//     zoom の中に書く値は、このファイルの screenToCss などを通す。
 //   - 画面の値を読むファイルは、このファイルを import する。
 //   - zoom の外（document.body の直下に出すメニューや枠）に書くときは、画面の値のままでよい。
 //     その行の近くに「zoom-outside: 理由」のコメントを書く。
@@ -28,11 +28,6 @@ export function effectiveZoom(el: Element): number {
   for (let n: Element | null = el; n; n = n.parentElement)
     values.push(getComputedStyle(n).zoom);
   return multiplyZooms(values);
-}
-
-/** 画面で測った el の高さを、el の中の CSS ピクセルに直したもの。 */
-export function cssHeight(el: Element): number {
-  return el.getBoundingClientRect().height / effectiveZoom(el);
 }
 
 /** 画面で測った長さ・位置（getBoundingClientRect・clientY など）を、zoom の中の CSS の値（translateY・top など）に直す。 */

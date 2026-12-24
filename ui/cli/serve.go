@@ -112,8 +112,6 @@ func runServe(args []string) int {
 		},
 		IdleCheck:     0,
 		CwdInterval:   0,
-		TreeInterval:  0,
-		GitInterval:   0,
 		Now:           nil,
 		DBConnections: nil,
 		DBPasswords:   nil,

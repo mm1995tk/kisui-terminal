@@ -35,7 +35,6 @@ function band(gws: string, title: string, focused: boolean): Band {
     num: "",
     root: `~/workspaces/${title}`,
     focused,
-    showTree: false,
   };
 }
 

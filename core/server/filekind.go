@@ -24,9 +24,7 @@ type fileKind struct {
 	maxSize int64
 }
 
-// fileKinds are the kinds of panes that show a file, by Kind of a PaneRequest.
-// The video list is the same as shj's (core/media.go in shijimi-editor): the
-// videos shj asks kisui to play are the ones kisui's web view can show.
+// fileKinds are the kinds of panes that show a file, by name.
 var fileKinds = map[string]fileKind{
 	"video": {mime: map[string]string{
 		".mp4":  "video/mp4",
@@ -49,12 +47,6 @@ var fileKinds = map[string]fileKind{
 	"pdf": {maxSize: 128 << 20, mime: map[string]string{
 		".pdf": "application/pdf",
 	}},
-}
-
-// fileMIME is the media type of the file at path for the kind ("" when the
-// extension is not one of the kind's).
-func fileMIME(kind, path string) string {
-	return fileKinds[kind].mime[strings.ToLower(filepath.Ext(path))]
 }
 
 // sniffLen is how much of a file detectFileKind reads when the extension does

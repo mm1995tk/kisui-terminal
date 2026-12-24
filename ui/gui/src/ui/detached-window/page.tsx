@@ -221,7 +221,7 @@ export function DetachedWindowPage(props: {
           .write({ kind: "text", text })
           .catch(() => {}),
       copied: () => {},
-      terminal: (act, text) => void terminal(act, text),
+      terminal: (act, text) => terminal(act, text),
       store: undefined,
     };
   }

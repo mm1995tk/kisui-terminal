@@ -28,7 +28,7 @@ import {
   type SwitcherState,
 } from "./switcherKey.ts";
 import { newTabMenuItems } from "./newTabKey.ts";
-import { PopupMenu } from "../sidebar/PopupMenu.tsx";
+import { PopupMenu } from "../../modules/popup-menu/PopupMenu.tsx";
 import { createSwitcherColumns, type Col } from "./switcherColumns.ts";
 import { createSwitcherTabActions } from "./switcherTabActions.ts";
 import { createSwitcherNewTab } from "./switcherNewTab.ts";

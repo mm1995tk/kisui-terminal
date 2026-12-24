@@ -101,6 +101,12 @@ type bordersMsg struct {
 	Borders map[core.Border]float64 `json:"borders"`
 }
 
+// showSideMsg says that the person moved the keys into the side bar: a window
+// that has it out of sight shows it.
+type showSideMsg struct {
+	T string `json:"t"` // showSide
+}
+
 // copiedMsg says that text selected with the pointer was copied, for a notice.
 type copiedMsg struct {
 	T string `json:"t"` // copied
@@ -128,11 +134,13 @@ type imageMsg struct {
 }
 
 // terminalMsg is something to do with the terminal beside the editor: show it
-// or hide it (toggle), type Text there and run it (run) or only type it (paste).
+// or hide it (toggle), type Text there and run it (run) or only type it (paste),
+// or take its shell to the folder Text (cd), which the window refuses with
+// terminalFailed while another program runs there.
 // Env ("NAME=value") is for a terminal that is made for this.
 type terminalMsg struct {
 	T    string   `json:"t"`  // terminal
-	Do   string   `json:"do"` // toggle, show, hide, run, paste
+	Do   string   `json:"do"` // toggle, show, hide, run, paste, cd
 	Text string   `json:"text,omitempty"`
 	Env  []string `json:"env,omitempty"`
 }
@@ -275,6 +283,7 @@ type treeView struct {
 	Glyphs  bool      `json:"glyphs,omitempty"`
 	Give    core.Give `json:"give,omitempty"`
 	Empty   string    `json:"empty,omitempty"`
+	Menu    bool      `json:"menu,omitempty"` // its nodes are files and folders, which nodeDo is for
 }
 
 type treeNode struct {
@@ -286,6 +295,7 @@ type treeNode struct {
 	Right    []span    `json:"right,omitempty"`
 	Selected bool      `json:"selected,omitempty"`
 	Current  bool      `json:"current,omitempty"`
+	ID       string    `json:"id,omitempty"` // which node it is, for nodeDo
 }
 
 // splitView is a place in two. The window keeps where the border is, by its name.
@@ -395,28 +405,33 @@ type request struct {
 	// (both may be outside it in a drag). rest is the pointer that moves with no
 	// button, and leave that it is on no text any more. With Name and no Key,
 	// press, drag and release are on the text of the popup Name.
-	// node: a press on the node Row of the tree Key.
+	// node: a press on the node Row of the tree Key, or beside its nodes (no such Row).
+	// nodeDo: Do, a core.NodeAct, with the node ID of the tree Key (the menu of a
+	// node), which was at Row when the menu opened.
 	// item: a press on the item Row (counted from the first of all) of the list
 	// List (counted from 0) of the popup Name.
 	// dismiss: a press outside the popup Name that closes it.
 	// popupScroll: the wheel over the popup Name, By rows.
 	Row    int            `json:"row"`
+	ID     string         `json:"id"`
 	Col    int            `json:"col"`
 	Clicks int            `json:"clicks"`
 	List   int            `json:"list"`
 	Name   core.PopupName `json:"name"`
 	By     int            `json:"by"`
 
-	// do: a press on a span with Do.
+	// do: a press on a span with Do. nodeDo: what to do.
 	Do string `json:"do"`
 
 	// blob: the image Blob is wanted.
 	Blob string `json:"blob"`
 
 	// focus: the pane has the keys, or not.
+	// sideOpen: the window shows the side, or has it out of sight.
 	On bool `json:"on"`
 
 	// opened: how an openUrl went; Error is empty when it worked.
+	// terminalFailed: why the window did not do what a terminal message asked.
 	Error string `json:"error"`
 
 	// close: the person closes the pane.

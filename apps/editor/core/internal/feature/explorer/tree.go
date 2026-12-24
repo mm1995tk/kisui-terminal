@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 )
 
 // Node is a file or directory in the file tree.
@@ -36,11 +34,7 @@ type Tree struct {
 	// A directory entry stands for everything under it.
 	ignored map[string]bool
 	Icons   bool // Nerd Font icons; off falls back to ▸/▾
-	// report is the same status for a GUI (ctl.PrimaryFile.Git). It is a new
-	// value only when the status changes, so that the one already told is
-	// found equal without comparing it.
-	report *ctl.PrimaryGit
-	ticks  int // watch ticks since the tree was last reloaded (Tick)
+	ticks   int  // watch ticks since the tree was last reloaded (Tick)
 }
 
 // New is the file tree of root, with root expanded.
@@ -72,7 +66,6 @@ func Unread(root string) *Tree {
 		Git:     nil,
 		ignored: nil,
 		Icons:   false,
-		report:  nil,
 		ticks:   0,
 	}
 	return &tree

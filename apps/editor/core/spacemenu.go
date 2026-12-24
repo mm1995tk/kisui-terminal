@@ -1054,10 +1054,6 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 
 // spaceTreeFocus is Space e: go to the file tree.
 func (a *Core) spaceTreeFocus() []Effect {
-	// The tree is the GUI's: ask it for the focus instead of moving to our own.
-	if a.GUI.treeHidden && a.GUI.focusExplorer != nil && a.GUI.focusExplorer() == nil {
-		return nil
-	}
 	a.SetSide(true)
 	// The tree opens on the file being edited, also after its cursor went elsewhere.
 	if t := a.Cur(); t != nil && t.Path() != "" {

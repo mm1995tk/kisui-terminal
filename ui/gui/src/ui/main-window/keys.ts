@@ -1,4 +1,4 @@
-// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー、ファイルツリーから端末へ戻るキー。
+// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー。
 // 何を受けるかは、コマンドの表（features/commands/commands.ts）が決める。受けたコマンドを動かすのは runCommand（features/commands/run.ts）。
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
@@ -22,7 +22,6 @@ import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";
 import { resizeAction, resizeKeyName } from "./panes.ts";
-import { isLeaveExplorerKey } from "./sidebar/file-tree/explorerFocus.ts";
 
 /** createGuiKeys が返すもの。 */
 export type GuiKeys = ReturnType<typeof createGuiKeys>;
@@ -45,17 +44,17 @@ export function createGuiKeys(deps: {
   /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
   mixedShown: () => boolean;
   runCommand: (c: Command) => void;
-  /** リーダーを閉じた（続けてワークスペースを移る間は出さずにいたファイルツリーを出す） */
+  /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
     FocusUi,
-    "focusTerminal" | "hasPageReturn" | "markPageReturn" | "returnToPageLater"
+    "hasPageReturn" | "markPageReturn" | "returnToPageLater"
   >;
 }) {
   const { els, resizeMode, resizeKey, shownBrowserTab, termGroup, runCommand } =
     deps;
   const api = deps.shell;
-  const { focusTerminal, returnToPageLater } = deps.focusUi;
+  const { returnToPageLater } = deps.focusUi;
   /**
    * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、
    * 見えないペインを閉じない
@@ -70,7 +69,7 @@ export function createGuiKeys(deps: {
   let router: RouterState = IDLE;
   const setRouter = (next: RouterState) => {
     if (next.leader !== router.leader) setLeaderPath(next.leader, next.escaped);
-    // リーダーを閉じたら、続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す
+    // リーダーを閉じたら、続けて移る間は隠していた、App がサイドバーに出すものを出す
     if (!next.leader) deps.endWalk();
     const left = router.leader !== null && next.leader === null;
     router = next;
@@ -105,17 +104,6 @@ export function createGuiKeys(deps: {
       e.stopPropagation();
       if (!e.repeat || resizeAction(rname).kind !== "exit") resizeKey(rname);
       return;
-    }
-    // ファイルツリーから端末へ戻る（Esc・Ctrl+E）。メニューや Dialog の中の Esc には触らない
-    if (
-      isLeaveExplorerKey(e) &&
-      e.target instanceof Element &&
-      els.nav?.contains(e.target) &&
-      e.target.closest(".tree-row")
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      focusTerminal();
     }
   };
   const onGuiKeyUp = () => setRouter(afterKeyUp(router));

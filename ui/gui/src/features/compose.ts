@@ -27,7 +27,6 @@ import { createDownloads } from "#apps/browser/features/downloads.ts";
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import { createPages } from "#apps/browser/features/pages.ts";
 import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "#apps/db/features/controller.ts";
@@ -35,7 +34,6 @@ import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
 import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
 import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
 import type { SaveTextFile } from "#apps/db/features/export.ts";
-import { createFileTree } from "./file-tree/controller.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
 import { createMascotStore } from "./mascot/mascotStore.ts";
@@ -84,7 +82,6 @@ import {
   createRestoreDetached,
   type RestoreDetachedOs,
 } from "./workspaces/restoreDetached.ts";
-import { createPrimaryShj } from "./workspaces/primaryShj.ts";
 import { layoutPanes } from "#base/panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
@@ -157,18 +154,8 @@ export interface FeatureUi {
   forgetPageReturn(): void;
   /** 閉じているサイドバーを開ける */
   revealSidebar(): void;
-  /** ツリーの描き直しのあとで、スクロールの位置を top に戻す */
-  restoreTreeScroll(top: number): void;
   /** ページ内検索の欄の入力欄にキーを向ける */
   focusFind(): void;
-  /** shj が引数なしで起動した直後の、ツリーへのフォーカスの頼み */
-  requestStartFocus(target: string, id: WorkspaceId): void;
-  /** サイドバーのファイルツリーにキーを向ける */
-  focusExplorer(target: string, id: WorkspaceId): void;
-  /** サイドバーの CHANGES にキーを向ける */
-  focusChanges(target: string, id: WorkspaceId): void;
-  /** shj がマウスで選んだ文をコピーした：「コピーしました」を出す（ペインの shj の頼み。#703） */
-  showCopied(target: string, id: WorkspaceId): void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
   copyToClipboard(text: string): Promise<void>;
   /** 変えた大きさを少しの間見せる */
@@ -227,10 +214,9 @@ export function createFeatures(deps: {
     localTerminal: deps.localTerminal,
     report: (p) => setFocusError(p),
     hooks: {
-      treeChanged: () => fileTree.changed(),
       termChanged: () => terminals.changed(),
       firstList: (target, list) => workspaces.firstList(target, list),
-      shjFocus: () => workspaces.shjFocusChanged(),
+      serveFocus: () => workspaces.serveFocusChanged(),
       termRemote: (t, ws) => termRelay?.holder(t, ws) !== undefined,
       sharedTrees: {
         get: (t, ws) => sharedTree(untrack(workspaces.gws), t, ws),
@@ -243,13 +229,6 @@ export function createFeatures(deps: {
           {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
-            requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
-            focusExplorer: (t, id) => {
-              fileTree.revealCurrent(t, id);
-              ui.focusExplorer(t, id);
-            },
-            focusChanges: (t, id) => ui.focusChanges(t, id),
-            showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,
             checkNow: updates.checkNow,
             openTab: (t, rq) => openTab(t, rq),
@@ -261,7 +240,6 @@ export function createFeatures(deps: {
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
             micStart: (t, ev, link) => mic.start(t, ev, link),
             micStop: (t, id) => mic.stop(t, id),
-            paneHide: terminals.paneHide,
           },
           target,
           ev,
@@ -354,40 +332,6 @@ export function createFeatures(deps: {
   });
   // 許可が終わったら（時間が来た・途中で終えた）、そのマシンの、聞いている途中の頼みを断る
   onPaneGrantEnd(cancelPaneApprovalsFrom);
-  const askPrimaryShj = createPrimaryShj({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    isSwitching: workspaces.isSwitching,
-    extraShown: terminals.extraShown,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
-  const fileTree = createFileTree({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    trees: sessions.trees,
-    focus: workspaces.focus,
-    folderOf: workspaces.folderOf,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    askPrimaryShj,
-    copyToClipboard: (text) => ui.copyToClipboard(text),
-    restoreScroll: (top) => ui.restoreTreeScroll(top),
-    setFocusError,
-  });
-  const changes = createChanges({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    focus: workspaces.focus,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    isSwitching: workspaces.isSwitching,
-    askPrimaryShj,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
   const pages = createPages({
     os: ports.browser,
     browser,
@@ -862,8 +806,6 @@ export function createFeatures(deps: {
     termRelay,
     browserTabs,
     workspaces,
-    fileTree,
-    changes,
     pages,
     db,
     bookmarks,

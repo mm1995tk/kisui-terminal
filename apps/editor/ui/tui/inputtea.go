@@ -211,7 +211,7 @@ func (a *App) hitTest(l layout, x, y int) (mouse.Region, int, int) {
 	switch {
 	case y < l.top || y >= l.top+l.bodyH:
 		return mouse.RegionNone, y, x
-	case a.core.SideVisible() && x < l.sideW:
+	case a.core.SideShown() && x < l.sideW:
 		return mouse.RegionExplorer, y - l.top, x
 	case a.areas.showTerm && y >= l.panelY:
 		return mouse.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title

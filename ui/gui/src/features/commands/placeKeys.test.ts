@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { changesKey } from "../changes/keys.ts";
 import { bookmarkKey } from "#apps/browser/features/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
@@ -20,7 +19,6 @@ import {
 import { setLang } from "../../i18n/index.ts";
 import { imageKey } from "#apps/media/ui/imageView.ts";
 import { videoKey } from "#apps/media/features/media.ts";
-import { treeKey } from "../file-tree/keys.ts";
 import { proxyEditKey, proxyPanelKey } from "../proxy/keys.ts";
 import {
   dbEditorKey,
@@ -57,20 +55,6 @@ describe("場所のキーの表は、使うときの言語で出る", () => {
 });
 
 describe("場所のキーの表は、その場所の判定と合っている", () => {
-  it("ファイルツリー：表のキーは、どれも判定が受ける", () => {
-    const closedDir = { dir: true, expanded: false };
-    for (const r of placeKeys().tree.rows)
-      for (const p of r.probes)
-        assert.notEqual(treeKey(closedDir, ev(p)), null, `${r.keys}: ${p}`);
-  });
-
-  it("CHANGES：表のキーは、どれも判定が受ける", () => {
-    const dir = { kind: "dir", expanded: false } as const;
-    for (const r of placeKeys().changes.rows)
-      for (const p of r.probes)
-        assert.notEqual(changesKey(dir, ev(p)), null, `${r.keys}: ${p}`);
-  });
-
   it("動画のペイン：表のキーは、どれも判定が受ける", () => {
     for (const r of placeKeys().video.rows)
       for (const p of r.probes)
@@ -185,53 +169,10 @@ describe("場所のキーの表は、その場所の判定と合っている", (
       }
   });
 
-  it("`?` は、ファイルツリー・CHANGES・動画・画像のどれでも一覧を出す", () => {
+  it("`?` は、動画・画像のどちらでも一覧を出す", () => {
     const f = ev("?", { shiftKey: true });
-    assert.deepEqual(treeKey({ dir: false, expanded: false }, f), {
-      kind: "help",
-    });
-    assert.deepEqual(changesKey({ kind: "file", expanded: false }, f), {
-      kind: "help",
-    });
     assert.deepEqual(videoKey(f), { kind: "help" });
     assert.deepEqual(imageKey(f), { kind: "help" });
-  });
-});
-
-describe("ファイルツリーの新しいキー", () => {
-  const file = { dir: false, expanded: false };
-  const dir = { dir: true, expanded: true };
-
-  it("c は名前をコピー（ファイルでもフォルダでも）", () => {
-    for (const row of [file, dir])
-      assert.deepEqual(treeKey(row, ev("c")), {
-        kind: "menu",
-        action: "copy-name",
-      });
-  });
-
-  it("m は「ここへ移動」。フォルダの行だけ", () => {
-    assert.deepEqual(treeKey(dir, ev("m")), { kind: "menu", action: "cd" });
-    assert.equal(treeKey(file, ev("m")), null);
-  });
-
-  it(". と Menu キーは、右クリックのメニューを開く", () => {
-    for (const key of [".", "ContextMenu"])
-      for (const row of [file, dir])
-        assert.deepEqual(treeKey(row, ev(key)), { kind: "contextmenu" });
-  });
-
-  it("修飾キーつき・変換中は受けない", () => {
-    for (const key of ["c", "m", "."]) {
-      assert.equal(treeKey(dir, ev(key, { ctrlKey: true })), null);
-      assert.equal(treeKey(dir, ev(key, { metaKey: true })), null);
-      assert.equal(treeKey(dir, ev(key, { isComposing: true })), null);
-    }
-    assert.equal(treeKey(dir, ev("?", { ctrlKey: true })), null);
-  });
-
-  it("5000 件より先の行では何もしない", () => {
-    assert.equal(treeKey({ ...dir, truncated: true }, ev("?")), null);
   });
 });
 
@@ -283,7 +224,7 @@ describe("isWindowPlace（`?` の一覧に、その Dialog のキーだけを出
       "dbHistory",
     ] as const)
       assert.equal(isWindowPlace(p), true, p);
-    for (const p of ["tree", "changes", "video", "image", "list"] as const)
+    for (const p of ["video", "image", "list"] as const)
       assert.equal(isWindowPlace(p), false, p);
   });
 });
@@ -346,15 +287,7 @@ describe("placeOf", () => {
   });
 
   it("フォーカスがある要素の場所を返す", () => {
-    for (const p of [
-      "tree",
-      "changes",
-      "video",
-      "image",
-      "machines",
-      "db",
-      "dbTree",
-    ] as const)
+    for (const p of ["video", "image", "machines", "db", "dbTree"] as const)
       assert.equal(placeOf(el(p)), p);
   });
 

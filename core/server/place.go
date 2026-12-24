@@ -142,7 +142,7 @@ func oldLayout(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// needWindow は、Window がつながっていなければ、その理由のエラー。ペインを足す頼み（kisui pane split・kisui open・shj の頼み）は、
+// needWindow は、Window がつながっていなければ、その理由のエラー。ペインを足す頼み（kisui pane split・kisui open）は、
 // 並びを持つ Window への頼みなので、つながっていなければ、ペインを作らずに断る。
 func (s *Server) needWindow() error {
 	s.mu.Lock()

@@ -178,6 +178,8 @@ export interface TreeView {
   glyphs?: boolean;
   give?: Give;
   empty?: string;
+  /** 項目がファイルとフォルダで、nodeDo を使える */
+  menu?: boolean;
 }
 
 export interface TreeNode {
@@ -189,6 +191,8 @@ export interface TreeNode {
   right?: Slice<Span>;
   selected?: boolean;
   current?: boolean;
+  /** どの項目か（メニューのある木だけ）。行がずれても変わらない。nodeDo で返す */
+  id?: string;
 }
 
 /** 境目の名前。動かした位置を、この名前ごとに覚える。 */
@@ -356,7 +360,8 @@ export interface ImageMsg {
   data: string;
 }
 
-export type TerminalDo = "toggle" | "show" | "hide" | "run" | "paste";
+/** cd では、text が移る先の絶対パス。できなければ terminalFailed を返す */
+export type TerminalDo = "toggle" | "show" | "hide" | "run" | "paste" | "cd";
 
 export interface TerminalMsg {
   t: "terminal";
@@ -386,7 +391,9 @@ export type FromEditor =
   /** 境目を動かす。割合が 0 のものは、画面が決めた所に戻す */
   | { t: "borders"; borders: Partial<Record<Border, number>> }
   /** 選んだ文字をコピーした（文字は copy で別に来る） */
-  | { t: "copied" };
+  | { t: "copied" }
+  /** 利用者が、キーをサイドバーの中へ移した。見えなくしていれば、見せる */
+  | { t: "showSide" };
 
 // ---- 画面から送るもの ----
 
@@ -414,6 +421,17 @@ interface Pointer {
   col: number;
 }
 
+/** 木の項目のメニューですること。 */
+export type NodeAct =
+  | "copyName"
+  | "copyRel"
+  | "copyAbs"
+  | "newFile"
+  | "newDir"
+  | "rename"
+  | "delete"
+  | "cd";
+
 /** 画面から shj へ。 */
 export type ToEditor =
   | { t: "attach" }
@@ -440,7 +458,9 @@ export type ToEditor =
   | ({ t: "release" } & Pointer)
   | ({ t: "rest" } & Pointer)
   | { t: "leave" }
+  /** row が -1 なら、項目の無い所 */
   | { t: "node"; key: string; row: number; clicks: number }
+  | { t: "nodeDo"; key: string; row: number; id: string; do: NodeAct }
   /** list は、ポップアップの中の何番目の並びか（上から数えて 0 始まり）。row は全部の項目の中の位置 */
   | { t: "item"; name: PopupName; list: number; row: number; clicks: number }
   | { t: "dismiss"; name: PopupName }
@@ -448,7 +468,10 @@ export type ToEditor =
   | { t: "do"; do: string }
   | { t: "blob"; blob: string }
   | { t: "focus"; on: boolean }
+  /** side を見せているか（見えなくしていれば、キーを side に残せない） */
+  | { t: "sideOpen"; on: boolean }
   | { t: "opened"; error: string }
+  | { t: "terminalFailed"; error: string }
   | { t: "close" };
 
 /** switch で場合を分け切ったことを、型で確かめる。 */

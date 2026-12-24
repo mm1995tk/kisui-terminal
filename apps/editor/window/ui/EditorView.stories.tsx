@@ -40,7 +40,7 @@ function Demo(props: { scene: () => Scene }): JSX.Element {
           copy: fn(),
           copied: fn(),
           openUrl: fn(() => Promise.resolve()),
-          terminal: fn(),
+          terminal: fn(async () => {}),
           store: undefined,
         }}
         active

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	goimage "image"
 	"image/png"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -349,6 +350,154 @@ func TestTerminal(t *testing.T) {
 		if got := next(t, s, w, "terminal"); got != c.want {
 			t.Errorf("%s, want %s", got, c.want)
 		}
+	}
+}
+
+// The menu of a node of the file tree does what the keys of the tree do, on that node.
+func TestMenuOfANode(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "it's/b.txt": "y\n"})
+	ids := []string{"it's", "a.txt"}
+	do := func(row int, act string) {
+		t.Helper()
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":%d,"id":%q,"do":%q}`, row, ids[row], act))
+	}
+	dir := filepath.Join(s.core.Root, "it's")
+	for _, c := range []struct {
+		row           int
+		act, of, want string
+	}{
+		{row: 0, act: "copyName", of: "copy", want: `{"t":"copy","text":"it's"}`},
+		{row: 1, act: "copyRel", of: "copy", want: `{"t":"copy","text":"a.txt"}`},
+		{row: 1, act: "copyAbs", of: "copy", want: fmt.Sprintf(`{"t":"copy","text":%q}`, filepath.Join(s.core.Root, "a.txt"))},
+		{row: 0, act: "cd", of: "terminal", want: fmt.Sprintf(`{"t":"terminal","do":"cd","text":%q}`, dir)},
+	} {
+		do(c.row, c.act)
+		if got := next(t, s, w, c.of); got != c.want {
+			t.Errorf("%s: %s, want %s", c.act, got, c.want)
+		}
+	}
+	for _, c := range []struct{ act, initial string }{
+		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir}, {act: "delete", initial: ""},
+	} {
+		do(0, c.act)
+		if !s.core.Pal.Open || s.core.Focus != core.FocusExplorer {
+			t.Errorf("%s asks nothing", c.act)
+		}
+		if got := next(t, s, w, "popups"); !strings.Contains(got, fmt.Sprintf(`"text":%q`, c.initial)) {
+			t.Errorf("%s asks with %s", c.act, got)
+		}
+		press(s, "esc")
+	}
+}
+
+// The person sees why the window did not do something with the terminal.
+func TestTerminalFailed(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	send(s, `{"t":"terminalFailed","error":"a program is running"}`)
+	if got := next(t, s, w, "foot"); !strings.Contains(got, "a program is running") {
+		t.Errorf("the status line is %s", got)
+	}
+}
+
+// A control character edits the line of a shell also inside quotes: the name of a
+// folder must not run anything.
+func TestMenuCdOfAControlCharacter(t *testing.T) {
+	for _, name := range []string{"d\x15touch pwned\r", "d\x03", "d\x1b[A", "d\x7f", "d\u0085x"} {
+		s, w := open(t, map[string]string{name + "/a.txt": "x\n"})
+		id, err := json.Marshal(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":0,"id":%s,"do":"cd"}`, id))
+		foot := next(t, s, w, "foot")
+		if slices.Contains(w.kinds, "terminal") {
+			t.Errorf("%q is typed: %s", name, w.last["terminal"])
+		}
+		if !strings.Contains(foot, "Did not cd") {
+			t.Errorf("%q: the status line does not tell: %s", name, foot)
+		}
+	}
+}
+
+// What is chosen in the menu is done with the node that the menu opened on, also
+// when the tree changed under it.
+func TestMenuOfANodeThatMoved(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.txt": "y\n"})
+	do := func(act string) { // the menu of b.txt, which was the second row
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":1,"id":"b.txt","do":%q}`, act))
+	}
+	if err := os.WriteFile(filepath.Join(s.core.Root, "aa.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.core.Explorer.Refresh()
+	do("copyName")
+	if got := next(t, s, w, "copy"); got != `{"t":"copy","text":"b.txt"}` {
+		t.Errorf("after aa.txt came above it: %s", got)
+	}
+	if err := os.Remove(filepath.Join(s.core.Root, "b.txt")); err != nil {
+		t.Fatal(err)
+	}
+	s.core.Explorer.Refresh()
+	do("delete")
+	if s.core.Pal.Open {
+		t.Error("asks about another file when b.txt is gone")
+	}
+	if got := next(t, s, w, "foot"); !strings.Contains(got, "b.txt") {
+		t.Errorf("the status line does not tell: %s", got)
+	}
+}
+
+// The window is asked for the side bar when the keys go into it, also when they are there already.
+func TestShowSide(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	w.take(t, s.frame())
+	if slices.Contains(w.kinds, "showSide") {
+		t.Error("opening asks for the side bar")
+	}
+	for range 2 {
+		press(s, "space", "e")
+		if got := next(t, s, w, "showSide"); got != `{"t":"showSide"}` {
+			t.Errorf("Space e: %q", got)
+		}
+	}
+	press(s, "esc", "j")
+	w.take(t, s.frame())
+	if slices.Contains(w.kinds, "showSide") {
+		t.Error("a key of the text asks for the side bar")
+	}
+}
+
+// The keys do not stay in a side bar that is closed.
+func TestSideClosed(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	press(s, "space", "e")
+	next(t, s, w, "showSide")
+	send(s, `{"t":"focus","on":false}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Error("the pane without the keys takes them out of the tree")
+	}
+	send(s, `{"t":"focus","on":true}`, `{"t":"sideOpen","on":false}`)
+	if s.core.Focus != core.FocusEditor {
+		t.Error("the keys stay in the tree that is closed")
+	}
+	// The core that puts them there by itself does not open it
+	send(s, `{"t":"key","press":{"code":"space","text":" "}}`, `{"t":"key","press":{"code":"b","text":"b"}}`, `{"t":"key","press":{"code":"d","text":"d"}}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Fatal("closing the last file does not move the keys to the tree")
+	}
+	if next(t, s, w, "showSide"); slices.Contains(w.kinds, "showSide") || s.core.Focus != core.FocusEditor {
+		t.Error("closing the last file leaves the keys in the tree that is closed")
+	}
+	// The person who moves them there does, and they stay while it opens
+	press(s, "esc")
+	if got := next(t, s, w, "showSide"); got == "" {
+		t.Error("the closed side bar is not asked for")
+	}
+	press(s, "j")
+	w.take(t, s.frame())
+	send(s, `{"t":"sideOpen","on":true}`)
+	if s.core.Focus != core.FocusExplorer {
+		t.Error("the keys do not stay in the tree while it opens")
 	}
 }
 

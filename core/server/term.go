@@ -315,11 +315,10 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 		}
 	}()
 	env := append(m.srv.proxy.envFor(id), a.env...)
-	// 起動する shj が自分で名乗れるように、すべての欄に渡す（値はその欄の id。KISUI_PANE と同じ）。
-	// どの欄の shj でも名乗れる（#551）。
+	// ペインの中の shj のために、すべての欄に渡す（docs/protocol.md。値はその欄の id。KISUI_PANE と同じ）。
 	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+id)
 	if a.wsID != "" {
-		// 同じワークスペースのどのターミナルからも、連携している shj に届くように（ctl.GUILinkPath。どの shj に向けるかは wsState.relink）。
+		// 同じワークスペースのどのターミナルの shj のコマンドも、そのワークスペースのエディタに届くように。
 		env = append(slices.Clone(env), ctl.EnvGUIWorkspace+"="+a.wsID)
 	}
 	// 欄の中のコマンド（kisui open など。panecmd）が serve に話しかけるための、ソケット・ターミナルの id・秘密。
@@ -842,25 +841,11 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		Cols   int     `json:"cols"`
 		Rows   int     `json:"rows"`
 		Data   string  `json:"data"`
-		Path   *string `json:"path"`
+		Path   *string `json:"path"`  // term.cd
 		Shell  *string `json:"shell"` // term.restart：始めるシェル（shell.go）
-		// WorkspaceID は term.cd だけ：あれば、termId の代わりに、そのワークスペースのフォーカスしているターミナルのペインに打つ
-		WorkspaceID string `json:"workspaceId"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
-	}
-	if req.Method == "term.cd" && p.WorkspaceID != "" {
-		// ツリーの「ここへ移動」は、ツリーの根（フォルダ）を求めた元のペイン（フォーカスしているターミナルのペイン。focus.go）に打つ。
-		// そのシェルが cd すれば、フォルダとツリーが切り替わる。termId は、workspaceId を知らない古い serve のためのもの
-		ft, ok := ss.srv.ws.focusTermOf(p.WorkspaceID)
-		if !ok {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.WorkspaceID), true
-		}
-		if ft == nil {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", p.WorkspaceID), true
-		}
-		p.TermID = ft.id
 	}
 	t, err := m.get(p.TermID)
 	if err != nil {
@@ -890,15 +875,14 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		t.mu.Unlock()
 		return struct{}{}, nil, true
 	case "term.cd":
-		// 制御文字（行の編集や端末の行の規律が解釈する）を含むパスは、引用しても守れないので何も打たない。
 		if p.Path == nil {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path is required"), true
 		}
+		// 制御文字（行の編集や端末の行の規律が解釈する）を含むパスは、引用しても守れないので何も打たない
 		if hasControlChar(*p.Path) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path contains control characters"), true
 		}
-		// ツリーの「ここへ移動」。シェルでないプログラム（vim・REPL・確認待ちなど）が
-		// 前面にいるときは、打った文字がそのプログラムへの入力になってしまうので送らず、busy で断る。
+		// シェルでないプログラム（vim・REPL・確認待ちなど）が前面にいるときは、打った文字がそのプログラムへの入力になる
 		if t.busy() {
 			e := rpc.Errorf(rpc.CodeBusy, "a program is running in the terminal: %s", t.id)
 			e.Data, _ = json.Marshal(map[string]any{"reason": "running"})
@@ -1021,11 +1005,6 @@ func (o *oscScan) end(title string, changed bool) (string, bool) {
 	return s, true
 }
 
-// shellQuote は、シェルに渡す 1 語にする（単引用符で囲み、中の ' は '\” にする。bash・zsh・fish で同じ意味）。
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
-
 // hasControlChar は、s に制御文字（C0・DEL・C1）が入っているか。
 func hasControlChar(s string) bool {
 	for _, r := range s {
@@ -1036,10 +1015,21 @@ func hasControlChar(s string) bool {
 	return false
 }
 
-// cdInput は term.cd がシェルに打つ文字。入力の途中の行に続けて実行されないよう、行末へ行って
-// 行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
+// cdInput は term.cd がシェルに打つ文字。打ちかけの行に続けて実行されないよう、行末へ行って行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
 func cdInput(path string) []byte {
-	return []byte("\x05\x15cd -- " + shellQuote(path) + "\r")
+	return []byte("\x05\x15cd -- " + quoteWord(path) + "\r")
+}
+
+// quoteWord は s を、bash・zsh・fish のどれでも元の s の 1 語になる形に引用する。単引用符で囲み、' と \ は、二重引用符で書いて
+// 外に出す（fish は、単引用符の中の \' と \\ をエスケープとして読む）。
+func quoteWord(s string) string {
+	return "'" + strings.NewReplacer("'", `'"'"'`, `\`, `'"\\"'`).Replace(s) + "'"
+}
+
+func (t *terminal) isAlive() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.alive
 }
 
 // closeTerm はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。

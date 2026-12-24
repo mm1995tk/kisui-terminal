@@ -1,13 +1,11 @@
-// サイドバーの一覧（ファイルツリー・CHANGES・DB の木）は、キーのある行の枠を :focus で描く。
-// shj の Space e・Space g c やリーダーは、行を focus() で選ぶだけ。マウスで何かを押した後だと、WebKit は
+// サイドバーの一覧（DB の木）は、キーのある行の枠を :focus で描く。
+// リーダーは、行を focus() で選ぶだけ。マウスで何かを押した後だと、WebKit は
 // それを focus-visible にしないので、:focus-visible で描くとキーの行き先が見えず、画面が固まったように見える。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 const files = [
-  ["file-tree/tree.css", ".tree-row:focus {"],
-  ["changes/changes.css", ".changes-row:focus {"],
   ["../../../../../../apps/db/ui/tree/DbTree.module.css", ".tree:focus {"],
 ] as const;
 

@@ -74,7 +74,7 @@ func TestBarAction(t *testing.T) {
 func TestTreeGivesWay(t *testing.T) {
 	node := core.TreeNode{
 		Depth: 0, Fold: core.FoldNone, Mark: say("✓"), Icon: say("M "), Label: say("画面.go"),
-		Right: []core.Span{say(" ●3"), say(" +12"), say(" -5 ")}, Selected: false, Current: false,
+		Right: []core.Span{say(" ●3"), say(" +12"), say(" -5 ")}, Selected: false, Current: false, ID: "",
 	}
 	tree := func(give core.Give) core.Tree {
 		return core.Tree{ID: "", Head: core.NoBar(), Nodes: []core.TreeNode{node}, Top: 0, Total: 1, Focused: false, Guides: false, Glyphs: false, Give: give, Empty: ""}

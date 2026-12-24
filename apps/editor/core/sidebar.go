@@ -24,12 +24,8 @@ func (a *Core) BodyH() int {
 
 // ExplorerH is the height of the file tree: the user's share of the sidebar
 // (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
-// each keep at least MinSideSectionH rows. Without a tree
-// (SetTreeHidden) it is 0, and CHANGES has the whole sidebar.
+// each keep at least MinSideSectionH rows.
 func (a *Core) ExplorerH() int {
-	if a.GUI.treeHidden {
-		return 0
-	}
 	if a.Gd.On {
 		body := a.BodyH()
 		if a.ExplorerShare() <= 0 {
@@ -43,10 +39,8 @@ func (a *Core) ExplorerH() int {
 // FitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *Core) FitSide(bodyH int) {
-	if !a.GUI.treeHidden {
-		a.Explorer.EnsureVisible(a.ExplorerH() - 1)
-	}
-	if a.ChangesListShown() {
+	a.Explorer.EnsureVisible(a.ExplorerH() - 1)
+	if a.Gd.On {
 		a.Gd.Fit(bodyH - a.ExplorerH() - 1)
 	}
 }
@@ -55,7 +49,7 @@ func (a *Core) FitSide(bodyH int) {
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (a *Core) WheelSide(row, bodyH, wheel int) {
-	if a.ChangesListShown() && row >= a.ExplorerH() {
+	if a.Gd.On && row >= a.ExplorerH() {
 		a.Gd.Wheel(wheel, bodyH-a.ExplorerH()-1)
 	} else {
 		a.Explorer.Wheel(wheel, a.ExplorerH()-1)
@@ -65,7 +59,7 @@ func (a *Core) WheelSide(row, bodyH, wheel int) {
 // ClickSide is a left press on row sy of the side bar (double: the second
 // press of a double click).
 func (a *Core) ClickSide(sy int, double bool) []Effect {
-	if a.ChangesListShown() && sy >= a.ExplorerH() {
+	if a.Gd.On && sy >= a.ExplorerH() {
 		if sy > a.ExplorerH() {
 			if outs := a.Gd.Click(sy - 1 - a.ExplorerH()); outs != nil {
 				return a.diffDid(outs)
@@ -100,8 +94,8 @@ func (a *Core) PressNode(id string, i int, double bool) []Effect {
 
 // ToggleSide shows or hides the sidebar.
 func (a *Core) ToggleSide() {
-	if a.single || (a.GUI.treeHidden && !a.ChangesListShown()) {
-		return // nothing to show or hide: the tree is elsewhere and there is no CHANGES list
+	if a.single {
+		return
 	}
 	a.SetSide(!a.SideShown())
 	if !a.SideShown() && (a.Focus == FocusExplorer || a.Focus == FocusChanges) {

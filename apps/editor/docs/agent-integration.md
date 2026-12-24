@@ -7,7 +7,7 @@ Issue #13 の検討結果です。機能を 5 つに分け、それぞれ個別�
 - エージェントは shijimi の中のターミナルパネル、または外のターミナルで動きます。どちらでも使えるようにします。
 - shijimi からエージェントへ渡す方法は「ターミナルへ貼り付け」から始めます。特定のエージェントに依存しません。
 - エージェントから shijimi を操作する入口は、Claude Code の IDE 連携（WebSocket の MCP サーバー、#64）を主にします。IDE 連携に無い操作（git-diff モードにする）だけ、Unix ソケットと CLI（環境変数 `SHIJIMI_SOCKET`）に残します。
-- GUI（`kisui serve`）のワークスペースのターミナルでは、同じワークスペースのプライマリターミナルで `shj` が動いていればその `shj` に届きます（環境変数 `SHIJIMI_GUI_WORKSPACE` とリンク。#554）。動いていなければ、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）になります。`kisui serve` は制御用ソケットを持たず、`SHIJIMI_SOCKET` も渡さないので、見つからなければエラーです（#557）。
+- GUI（`kisui serve`）のワークスペースのターミナルでは、そのワークスペースのエディタのリンクがあれば、そのエディタに届きます（環境変数 `SHIJIMI_GUI_WORKSPACE` とリンク。#554）。無ければ、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）になります。`kisui serve` は制御用ソケットを持たず、`SHIJIMI_SOCKET` も渡さないので、見つからなければエラーです（#557）。
 
 ## 機能一覧
 
@@ -165,7 +165,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 - 印の行は、見せるたびにその時のバッファで決めます（`agent.PlaceMark`）。覚えた行にまだ同じ本文があればその行、無ければ近くの同じ本文の行、どこにも無ければ覚えた行の番号です。ファイルを保存したとき、本文の見つかった行を新しい番号として書き戻します（`settleMarks`）。
 - 普通のエディタでは、`BuildTextPane` が印の行の下に一言の行（`core.PaneLine.Note`）をはさみます。行と画面の行がずれるので、スクロールの上限（`agent.MaxScrollNotes`）・カーソルを見える所に保つ処理（`keepCursorAboveNotes`）・マウスとポップアップの位置（`TextLineAt` / `TextRowOf`）は、はさんだ行を数えます。差分では、`gitdiff.View.Build`（core/internal/feature/gitdiff）が表示行に一言の行（`gitdiff.Row.Note`）を入れるので、スクロールやマウスの処理はそのまま使えます。分割の差分の左側は空の行（`Blank`）です。
 - 印のある行は `screen.Mark{Kind: MarkNote}` を持ち、TUI は行番号の左に `◆` を `mark` の色で描きます。一言の行は `mark.bg` の地に `mark` の色の字です。
-- CHANGES の行の印の数は `ChangeRow.Marks`、kisui-terminal に送る一覧では `ctl.DiffFile.Marks`（JSON は `marks`）です。取り決めに項目を足しただけなので、版は上げません（kisui-terminal の側は mm1995tk/kisui-terminal#584）。
+- CHANGES の行の印の数は `ChangeRow.Marks` です。
 - カーソルが印の行にあるとき、差分モードでは下のキーの行（`DiffHelp`）に、差分モードの外では状態行の文の欄（ほかの文が無いとき）に、印のキーの案内を出します。
 
 ### 決めうちした点

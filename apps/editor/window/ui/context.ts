@@ -51,11 +51,16 @@ export interface EditorUi {
   imagesRev: Accessor<number>;
   /** 木 key の項目が変わるたびに変わる数 */
   nodesRev(key: string): number;
+  /** 木 key の、前に出していた位置（px）。場所を移して作り直しても、続きを出すため */
+  treeTops: Map<string, number>;
   /** キーを受けている入力欄のカーソルの要素（IME の窓を出す所） */
   setCaret(el: HTMLElement, on: boolean): void;
 }
 
 export const EditorUiContext = createContext<EditorUi>();
+
+/** この中の部品を、kisui のサイドバーに、その見た目で描いているか。 */
+export const InSidebar = createContext(false);
 
 /** 今のエディタの画面の EditorUi。 */
 export function useEditorUi(): EditorUi {

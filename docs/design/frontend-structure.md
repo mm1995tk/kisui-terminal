@@ -32,13 +32,12 @@ ui/gui/src/
       layout.tsx            # 割り付け（サイドバー・境目のつまみ・右のペイン・上に重ねるもの）
       layout.css
       keys.ts               # 受けるキー（リーダー・Shortcut・リサイズモード）
-      focus.ts              # キーの行き先を移す（ターミナル・ページ・ツリー・CHANGES）
+      focus.ts              # キーの行き先を移す（ターミナル・ページ・App がサイドバーに出したもの）
       paneResize.ts         # 境目の大きさとサイドバーの開閉（値の決まりは panes.ts）
       sidebar/
         Sidebar.tsx
         workspaces/         # Workspace band と、中のタブの行
-        file-tree/          # ツリー、メニュー、ファイル操作の Dialog
-        changes/
+        appSide.ts          # App がサイドバーに出すものの置き場（panes.md の「サイドバーに出す」）
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
@@ -73,8 +72,6 @@ ui/gui/src/
       tabs/                 # 中のタブ（ターミナル・ブラウザ・DB）の追加・削除・並び順・選択、CLI の `kisui tab` の受け持ち（`tabCommands.ts`）
     proxy/                  # プロキシのパネル（#409）：Pane 1 つの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
     apps/                   # App のプロセスとのやりとりの口（`port.ts` の `AppPort`。中身の形は App が決める）
-    file-tree/
-    changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
     workspace-context/      # Workspace context（#607）：ワークスペースごとの URL・パス・メモ（#612）の項目と決まり、足す・消す・開く・コピー、メモを書く・プレビューする、Dialog のキー、kisui workspace context（読む・人に聞いて足す）
     file-transfer/
@@ -125,7 +122,6 @@ apps/
 - 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
 - `layout.tsx` と `page.tsx` は置き方の決まりで、Next.js や自動のルーティングを入れたのではない。`layout.tsx` は割り付けだけ、`page.tsx` は何を出すかを持つ。
 - `features/workspaces/tabs/` は、ターミナルのタブ・ブラウザのタブ・DB のタブを合わせたタブ全体の、追加・削除・並び順・選択を持つ。`apps/browser/features/` は、ブラウザのタブ 1 つずつのページの操作・ブックマーク・ダウンロードを持つ。`apps/db/features/` は、DB のタブ 1 つずつの中身（書きかけの SQL・結果）と SQL の実行を持つ。
-- `file-tree` と `file-transfer` は別のもの（サイドバーのツリーと、ターミナルのファイル転送）。
 
 ## 部品をどこに置くか
 
@@ -182,7 +178,6 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | `apps/db/features/controller.ts`                                                                | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                                                   |
 | `features/proxy/controller.ts`                                                                  | 今の Pane をプロキシに通す・やめる、傍受する層を切り替える、パネルの開閉、通信の一覧と選んだ通信の中身（#409）、要求を書き換えて送り直す（#410）、要求を途中で止めて流す・書き換える・捨てる（#411） |
 | `apps/terminal/features/controller.ts`                                                          | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                                               |
-| `features/file-tree/controller.ts`・`features/changes/controller.ts`                            | ツリーと CHANGES の中身と操作                                                                                                                                                                        |
 | `features/commands/run.ts`                                                                      | コマンドの表のコマンドを動かす（リーダーの葉と Shortcut）                                                                                                                                            |
 | `features/commands/windowRun.ts`                                                                | Window に頼む CLI（`kisui tab`・`kisui workspace`・`kisui browser`・`kisui machine`・`kisui pane focus` など）を、名前ごとの受け持ちに渡す（#511）                                                   |
 | `features/commands/globalCommands.ts`・`noticeCommands.ts`・`features/mascot/mascotCommands.ts` | Window 全体に効く Command の CLI（`kisui sidebar`・`kisui scale`、`kisui notice`、`kisui mascot`。#517）の受け持ち                                                                                   |
@@ -194,8 +189,6 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 画面                                                 | 部品（`apps/` のほかは `ui/main-window/` から）      | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
 | ---------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
 | サイドバーの帯とタブの行                             | `sidebar/workspaces/`                                | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`ShellApi`                       |
-| ファイルツリー                                       | `sidebar/file-tree/`                                 | `file-tree/`                                                                                           | `ShellApi`（kisui serve へ）                      |
-| CHANGES                                              | `sidebar/changes/`                                   | `changes/`                                                                                             | `ShellApi`                                        |
 | ターミナルのペイン                                   | `apps/terminal/ui/`・`apps/media/ui/`                | `apps/terminal/features/`・`clipboard/`・`file-transfer/`                                              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
 | ブラウザのページ                                     | `apps/browser/ui/`                                   | `apps/browser/features/`                                                                               | `BrowserOs`                                       |
 | プロキシのパネル                                     | `content/proxy/`                                     | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |

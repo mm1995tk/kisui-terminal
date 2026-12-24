@@ -2,12 +2,12 @@
 
 GUI（kisui-terminal）と、その中で動く `shj` の設計書（Issue #270。親は #271）。決めているのは次の 2 つ。
 
-1. GUI と `kisui serve` の間のプロトコル（JSON-RPC）と、プライマリの欄の中の `shj` との連携。
+1. GUI と `kisui serve` の間のプロトコル（JSON-RPC）と、ターミナルの中の `shj` との関係。
 2. エディタの中身（`core`）と、TUI の描画（`ui/tui`）の境目。
 
 GUI と `kisui` のコードは、このリポジトリの根にある（kisui-terminal。#600 で別のリポジトリに分け、2026-12 に 1 つに戻した）。この文書の `ui/gui/…` は根からの場所、`server/…` は根の `core/server/…`。`apps/editor/` の下にあるのは `core`・`ui/tui`・`ui/cli` などで、`shj` の側を受け持つ（shj の画面を GUI の部品で描く `apps/editor/ui/gui` のことは [gui-screen.md](gui-screen.md)）。画面のデザインは扱わない。
 
-GUI はターミナルマルチプレクサ（マシン・ワークスペース・ターミナルの欄・ファイルツリー）を受け持ち、編集は GUI のターミナルの欄の中で TUI の `shj` を動かして行う（#549〜#557）。GUI のファイルの欄（編集画面）と、そこへ画面を送る仕組みは #557 で外した。プロトコルの `major` は 4。
+GUI はターミナルマルチプレクサ（マシン・ワークスペース・ターミナルの欄）を受け持ち、編集は GUI のターミナルの欄の中で TUI の `shj` を動かして行う（#549〜#557）。GUI のファイルの欄（編集画面）と、そこへ画面を送る仕組みは #557 で外した。プロトコルの `major` は 4。
 
 ## 方針（決まっていること）
 
@@ -31,14 +31,13 @@ GUI はターミナルマルチプレクサ（マシン・ワークスペース�
 │  ・ターミナルの欄    │                   │ kisui serve （ssh から切り離して動く）   │
 │  ・coneko-term    │                   │  ├ ワークスペース（フォルダ・ターミナル）│
 └────────────────────┘                   │  ├ ターミナル管理（PTY・cwd の監視）    │
-                                          │  ├ ツリー・git                        │
-                                          │  └ プライマリの shj との連携           │
+                                          │  └ ペインの中のコマンド                │
                                           └───────────────────────────────────────┘
-                                                  ▲ serve-primary.rpc
-プライマリのターミナルの中:  shj  =  core + TUI の描画  （同じプロセス、関数を直接呼ぶ）
+                                                  ▲
+ターミナルの中:  shj  =  core + TUI の描画  （同じプロセス、関数を直接呼ぶ）
 ```
 
-- `kisui serve`：画面を持たない（headless）常駐プロセス。編集はせず、ワークスペース・ターミナル・ファイルツリー・プライマリの `shj` との連携だけを持つ。ユーザーごと・チャンネルごと（nightly は別）に 1 つ。
+- `kisui serve`：画面を持たない（headless）常駐プロセス。編集はせず、ワークスペースとターミナルだけを持つ。ユーザーごと・チャンネルごと（nightly は別）に 1 つ。
 - `kisui attach`：ssh の先で動く小さな橋渡し。標準入出力と `kisui serve` の Unix ソケットをつなぐ。ssh が切れると終わるが、`kisui serve` は残る。
 - ソケットの置き場所は今の制御用ソケットと同じ作り（`$XDG_RUNTIME_DIR/shijimi-<uid>/`、0700。nightly は `shijimi-nightly-<uid>`）。
 
@@ -60,7 +59,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、マルチプレクサのペインか）は UI が決める。
 2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。例外は、文言を訳して返す `Text` だけ。
 
-できる UI とできない UI がある操作は、別の小さなインターフェースにする。例は、ファイルを UI の欄で開く `core.PaneOpener`（`core/media.go`）。
+できる UI とできない UI がある操作は、別の小さなインターフェースにする（今は無い）。
 
 ### 画面に出すもののデータ
 
@@ -145,8 +144,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 | メソッド | 向き | パラメータ |
 | --- | --- | --- |
-| `pane.show` | ← GUI | `{workspaceId, termId}`。プライマリの shj が端末のコマンドで欄を出した（「プライマリの shj の欄」）。隠していれば戻し、その欄（分割したターミナル）を active にしてキーを向ける。`workspace.changed` のあとに届く |
-| `pane.hide` | ← GUI | `{workspaceId}`。プライマリの shj が欄を隠した。プライマリ以外の欄を隠してプライマリにキーを向ける（`Ctrl+Shift+M` と同じ） |
+| `pane.show` | ← GUI | `{workspaceId, termId}`。ペインの中のコマンド（`kisui pane split` など）が欄を出した。隠していれば戻し、その欄を active にしてキーを向ける。`workspace.changed` のあとに届く |
 | `notify` | ← GUI | `{level, text}`。画面に出さない通知（接続のログなど） |
 
 - サイドバーとの境界は GUI が持つ。`Alt+R`（リサイズモード）は GUI が受けて、`←` `→`（`h` `l`）でサイドバーの境界を動かす（`=` で元の大きさ、`Esc`・`Enter`・`q`・`Alt+R` で終わる）。プライマリの `shj` の中の `Alt+R` も、GUI が先に受ける。
@@ -168,7 +166,6 @@ PTY の出力をそのまま流す。ターミナルは**サーバー全体で�
 | `term.restart` | → shj | `{termId}` → `{pid, cwd}`。終わったプライマリターミナルに新しいシェルを始める（`termId` はそのまま）。プライマリターミナルだけ（分割したターミナルに送ると `denied`）。ワークスペースのフォルダ（フォルダ未定なら `start_dir`）で始める。シェルがまだ動いていれば `busy` |
 | `term.resize` | → shj | `{termId, cols, rows}` → `{}` |
 | `term.input` | → shj | `{termId, data (base64)}` → `{}`。coneko-term が作ったバイト列をそのまま PTY に書く |
-| `term.cd` | → shj | `{termId, path?}` → `{}`。シェルに `cd -- '<path>'` を打つ（`path` が無ければ `cd ..`）。ツリーの「ここへ移動」「親のフォルダへ」が使う。制御文字（C0・DEL・C1）を含むパスは何も打たず `invalid_params` で断る。入力の途中の行に続けて実行されないよう、先に Ctrl+E・Ctrl+U で行を消す。シェルのほかにプログラムが前面で動いていれば（`workspace.close` の `running` と同じ判定）何も打たず `busy`（`data.reason` は `running`）で断る |
 | `term.output` | ← GUI | 通知 `{termId, seq, data (base64)}`。PTY の出力。`seq` はバイト数の累計 |
 | `term.ack` | → shj | 通知 `{termId, seq}`。GUI が処理したバイト数。shj は `seq` から 256 KiB より先までは送らない。このとき PTY は読み続けてリングバッファに溜め、溢れた分は捨てる（GUI が止まってもシェルは止めない。捨てた分は `term.attach` で取り直す）（`yes` のような大量の出力で回線と WebView が詰まらないように） |
 | `term.exit` | ← GUI | 通知 `{termId, code, signal?}`。シェルが終わった。送り残した `term.output` より先に届くことがある（GUI は `term.exit` のあとも `term.attach` で残りを取る）。溢れて捨てられた分は `term.output` の `seq` が飛んで届くので、欠けは `seq` の連続性で分かる |
@@ -185,7 +182,7 @@ PTY の出力をそのまま流す。ターミナルは**サーバー全体で�
   - 右の欄に出すのは、フォーカスしているワークスペース（無ければ最初につながったマシンの最初のワークスペース）のターミナル。プライマリのシェルが終わったら知らせを出し、Enter で `term.restart` する。画面を外している間や切れている間に終わると `term.exit` が届かないので、付け直し・つなぎ直しのあとに `term.list` で生きているかを確かめ、`term.input`・`term.resize` の `not_found` も終わったものとして扱う。
 - GUI の側（ワークスペースの切り替え）：帯を押して `workspace.focus` が受け付けられたら、そのワークスペースのプライマリターミナル（返事の `termId`）に切り替え、溜めた出力を全部取り直して描く（前のシェルは止めない）。どのワークスペースにも必ずプライマリターミナルがあるので、ターミナルを探して作る処理は要らない。切り替えたターミナルの大きさが画面と違えば `term.resize` で合わせる。
 - GUI の側（並べ方。`ui/gui/app/src/terminal/group.ts`・`grid.ts`）：右の欄には、フォーカスしているワークスペースのターミナル（プライマリ 1 つと分割したもの。6 個まで）を並べる。プライマリターミナルが 1 つ目の欄。1 個は全体、2 個は左右、3〜4 個は 2×2、5〜6 個は 3×2 で、升目が 1 つ余るとき（3 個・5 個）は最後のターミナルを 2 升ぶんの幅にする。`Ctrl+Shift+T` で `term.create` して足し（6 個なら足さない）キーを向ける。分割したターミナルのシェルが終わったら（`exit`）`term.close` してその欄を閉じ、並び直して隣にキーを向ける。プライマリターミナルのシェルが終わったら、欄を閉じず「Enter で作り直す」を出し、Enter で `term.restart` する。`Ctrl+Shift+矢印` は、キーがターミナルに向いているとき（プライマリ以外の欄を隠していないとき）だけ GUI が受けて隣へ移る。上下は今の欄の左端の列にかかる欄へ移る。今使っている欄は、上端にマシンの色の線を引く（タブの見出しは作らない）。並べたとき（2 つ以上）は、プライマリターミナルの欄の 4 辺にマシンの色の細い枠（1px）も引く（プライマリを使っているときは上端の線と両方）。1 つだけのときは枠を引かない。ワークスペースを移したときは、並べるターミナルがそのワークスペースのものに替わり、今使うのはそのプライマリターミナルになる。
-- GUI の側（プライマリ以外の欄を隠す。`Ctrl+Shift+M`）：そのワークスペースのプライマリで shj が動いている（`primaryShj` が `null` でない）ときだけ、プライマリ以外の欄を隠してプライマリにキーを向け、もう一度押すと戻す。動いていなければ何もしない。隠した欄のターミナルは止めず（欄を作り直さず）、戻せば元の状態で出る。隠している間は右上に隠している数を出す（タブにしない）。状態は GUI だけが持ち（ワークスペースごと。`kisui serve` には持たせない）、プライマリの shj が終わった（`primaryShj` が `null` になった）ら隠した欄を出す。`Ctrl+Shift+T` で欄を足すときも先に戻す。`mux.Backend` の `Hide`・`Show`（#553）は `pane.hide`・`pane.show` の通知で同じ状態（App.tsx の `zoomedWs`）を動かす。
+- GUI の側（フォーカスしている欄だけを出す。`Ctrl+Shift+M`）：キーを向けている欄だけを出し、もう一度押すと戻す。隠した欄のターミナルは止めず、戻せば元の状態で出る。
 
 ### ワークスペース
 
@@ -240,71 +237,23 @@ PTY の出力をそのまま流す。ターミナルは**サーバー全体で�
 
 | メソッド | 向き | パラメータ → 結果 |
 | --- | --- | --- |
-| `workspace.list` | → shj | `{}` → `{workspaces: [Workspace], focus}`。`Workspace` は `{id, folder: path\|null, kind: "git"\|"shijimi"\|"cwd"\|null, name: string\|null, branch?, primary: termId, terms: [termId], primaryShj}`。`folder` が `null`（`kind` も `null`）なのはフォルダ未定のあいだ。`name` はフォルダ未定なら `null`（GUI は「（フォルダ未定）」と出す）。`primary` はプライマリターミナル、`terms` は分割したターミナル（並べる順）。`primaryShj` は下の「プライマリの shj」で、無ければ `null`。`extras` は下の「ターミナルでない欄」の `[{id, kind, path, mime, size, url?}]`（無ければ `[]`。並びは開いた順で、GUI はターミナルの後ろに並べる）。以前あった `files`（開いているファイル）は #557 で外した |
+| `workspace.list` | → shj | `{}` → `{workspaces: [Workspace], focus}`。`Workspace` は `{id, folder: path\|null, kind: "git"\|"shijimi"\|"cwd"\|null, name: string\|null, branch?, primary: termId, terms: [termId]}`。`folder` が `null`（`kind` も `null`）なのはフォルダ未定のあいだ。`name` はフォルダ未定なら `null`（GUI は「（フォルダ未定）」と出す）。`primary` はプライマリターミナル、`terms` は分割したターミナル（並べる順）。`extras` は下の「ターミナルでない欄」の `[{id, kind, path, mime, size, url?}]`（無ければ `[]`。並びは開いた順で、GUI はターミナルの後ろに並べる）。以前あった `files`（開いているファイル）は #557 で外した |
 | `workspace.create` | → shj | `{}` → `{id, termId}`。フォルダ未定のワークスペースを作り、プライマリターミナルを `start_dir` で始める。`termId` はそのプライマリターミナル。作ったワークスペースにはフォーカスしない（GUI が `workspace.focus` を送る） |
 | `workspace.close` | → shj | `{id, force?: bool}` → `{}`。ターミナル（プライマリと分割）を全部終わらせてワークスペースを消す。プログラムが動いているターミナルがあれば、`force` が無い限り `busy` で断る（何も閉じない。GUI は確認を出してから `force: true` で送り直す）。`busy` の `data` は `{reason: "running"}` |
-| `workspace.changed` | ← GUI | 通知 `{added?: [Workspace], removed?: [id], updated?: [Workspace]}`。ワークスペースが増えた / 減った / 中身（`folder`、ターミナルの増減、ブランチ、`primaryShj`）が変わった。`workspace.create`・`workspace.close` を送った GUI にも届く（返事より先に来ることがある） |
+| `workspace.changed` | ← GUI | 通知 `{added?: [Workspace], removed?: [id], updated?: [Workspace]}`。ワークスペースが増えた / 減った / 中身（`folder`、ターミナルの増減、ブランチ）が変わった。`workspace.create`・`workspace.close` を送った GUI にも届く（返事より先に来ることがある） |
 | `workspace.focus` | → shj | `{id}` → `{rev, termId}`。フォーカスを移す（GUI のフォーカスは 1 つで、`workspace.list` の `focus` で分かる）。`termId` はそのワークスペースのプライマリターミナル |
 
 - `rev` はサーバー全体で 1 つの数にする（ワークスペースを移しても増え続ける）。
 - **前の設計から消すもの**：`term.cwd`（フォルダが変わったことは `workspace.changed` の `folder` で分かる。分割したターミナルの cwd は GUI は要らない）と `workspace.close_files`（ワークスペースは [×] でしか消えず、ファイルだけ閉じる操作は作らない）。`workspaceId` を `null` にして「ワークスペースに属さない」を表すこともしない（どのターミナルもどれかのワークスペースに属する）。
 - 空きの扱い：ワークスペースが 1 つも無いとき、GUI は何も出さずに [+] を待つ。ワークスペースを自動では作らない。
 
-#### プライマリの shj
+#### ターミナルの中の shj
 
-通信の版と、版を上げる決まりは [kisui-shj-protocol.md](kisui-shj-protocol.md)。名乗りの `{termId, socket, pid}` には `protocol`（版。無ければ 0）が付き、`kisui serve` が受けない版なら `{ok: false, code: "version", min, max}` で断る。
+GUI のターミナルの中で動く TUI の `shj` は、GUI の外と同じに動く。自分のファイルツリーと変更の一覧を出し、内蔵ターミナルを使う。`kisui serve` に名乗ることは無い。
 
-GUI はターミナルのマルチプレクサで、編集はプライマリターミナルの中で TUI の `shj` を動かして行う。`kisui serve` はワークスペースごとに「プライマリで動いている shj」を 1 つ覚え、`Workspace.primaryShj`（`{socket, pid, file?}`。無ければ `null`）で GUI に知らせる。変わると `workspace.changed` の `updated` で届く。`socket` はその shj の制御用ソケット（`core/internal/base/ctl`、`<pid>.sock`）の場所。
-
-- **伝え方**：`kisui serve` は、どのターミナルのシェルにも環境変数 `SHIJIMI_GUI_PRIMARY`（値はそのターミナルの `termId`）を渡す。`workspace.create` のときも `term.restart` のときも、分割したターミナル（`term.create`）にも。分割したターミナルがプライマリに昇格したあとでも、中の shj が名乗れるように。そのターミナルが今プライマリかは、名乗りを受けるときに `kisui serve` が確かめる（次の項）。
-- **知らせ方**：TUI の `shj` は起動して制御用ソケットを開いたあと、`SHIJIMI_GUI_PRIMARY` があれば `serve-primary.rpc`（`serve.rpc` と同じディレクトリ・ソケットは 0600、ディレクトリは 0700 で同じユーザーだけ。名前が `.sock` で終わらないのは `serve.rpc` と同じ理由）につなぎ、1 行の JSON `{termId, socket, pid}` を送る。返事は 1 行 `{ok: true}` か `{ok: false, error}`。`ok` のあいだ、つなぎっぱなしにする。
-- **終わったことの見分け方**：その接続が切れたら（`shj` が終わった、落ちた、`kill` された）、`kisui serve` は `primaryShj` を `null` にする。プロセスの生存は調べない（接続が切れるのは OS がプロセスの終わりに閉じるから）。
-- **最初の 1 つだけ**：`termId` が今プライマリのターミナルで（昇格の前の分割したターミナルは、環境変数があっても断る）、そのワークスペースにまだ `primaryShj` が無いときだけ `ok`。すでにあれば（入れ子の `shj` など）、プライマリでないターミナルなら、`ok: false`。さらに `shj` は名乗ったあと（名乗れなかったときも）自分の環境から `SHIJIMI_GUI_PRIMARY` を消すので、その `shj` が起動するものは名乗りに行かない。最初の `shj` が終わったあとは、次に起動した `shj` が名乗れる。
-- **プライマリでない欄の `shj`**：変数があっても、名乗りを断られる（`ok: false`）ので、普通のターミナルで起動したときと同じに動く（ツリーを出し、欄は内蔵のターミナルを使う）。変数を渡さない古い `kisui serve` の欄では、何も送らずに同じに動く。単一ファイルのモード（`shj <file>`）の `shj` も制御用ソケットを持たないので名乗らない。
-- **ツリーの出し分け（#550）**：名乗りが `ok` だった `shj` は、自分のエクスプローラー（左の欄のファイルツリー）を出さない。エディタが幅を全部使い、`ツリーへ行くはずのフォーカス（`Ctrl+E`・`Space e`・`:tree`）は、差分モードなら CHANGES に、そうでなければエディタに行き、ツリーは出ない。ただし `Space e` は、まず `kisui serve` に GUI のファイルエクスプローラへのフォーカスを頼む（`op: "explorer"`、kisui-terminal#14）。断られたとき（古い `kisui serve`）だけ、上の行き先に残る。`Ctrl+B` は差分モードの間だけ CHANGES の欄を出し入れする。左の欄は、差分モードの間だけ CHANGES の一覧だけで出す（`ExplorerShare` は使わず、一覧が欄の高さを全部使う。差分モードを閉じると欄ごと消える）。ただし返事に `changes: true` があった kisui（kisui-terminal#19）の中では、HEAD との差分モードで CHANGES の欄を出さず、`PrimaryFile.diff`（変更の一覧と今選んでいるファイル）を知らせ、kisui のサイドバー（ファイルエクスプローラの下）に出させる（`Ctrl+B` で出し入れする欄も無いので何もしない）。サイドバーで選ばれたファイルは、既にある `{cmd: "diff", path}` で受け、一覧のとおりに開く（削除されたファイルは開かず、状態行に出すだけ）。一覧は 5000 件（`maxDiffFiles`）までに切って送る（1 行の上限を超えると kisui が行ごと捨てるため）。PR との差分モード（`Space g p`）は、返事に `changesPR: true` があった kisui（kisui-terminal#46）にだけ、同じ `PrimaryFile.diff` に `base: "pr"` を付けて知らせる（`base` が無い・知らない値は HEAD）。そのとき `diff` 命令は PR モードのまま開く（HEAD に切り替えない）。サイドバーの `r`・`R` は PR を読み直し（`ReloadPR`）、`space v …`・`space g …` は `changes-key` の `space` の続きのキーとして届く（グループの次のキーも続きとして届く）。右側が HEAD の組み合わせ（PR の base ← HEAD。shijimi-editor#654）は、同じ `base: "pr"` に `right: "head"` を足して知らせる（`right` が無い・知らない値は作業ツリー。項目の追加なので版は上げない）。比べるものを切り替える `x` は `changes-key` の `x` で受ける（`Space g x` は `space` の続き）。`changesPR` が無い kisui には、`diff` 命令が HEAD に切り替えてしまうので、今まで通り shj が左の欄に出す。`changes` が返事に無い古い kisui には今まで通り自分で出す。名乗れなかった `shj`（プライマリでない欄・名乗りを断られた・`kisui serve` が無い）は今まで通りツリーを出す。GUI のサイドバーは `primaryShj` が `null` でない間だけ、フォーカスしているワークスペースの帯の下にツリーを出す。`null` なら（`shj` を終えた、まだ起動していない）帯だけを出す。ツリーでファイルを押したときの動きはここでは変えない。
-- **ツリーの git の印**：名乗りが `ok` だった `shj` は、自分のエクスプローラーのフォルダの git status を `PrimaryFile.git`（`{status: {絶対パス: "XY"}, ignored: [絶対パス]}`）で知らせる。`XY` は `git status --porcelain` の 2 文字（名前を変えたファイルは新しいパスに付く）。`ignored` は `.gitignore` で無視されているパスで、フォルダはその中身ぜんぶを表す。どちらも 5000 件（`maxGitMarks`）までに切り、パスの長さの合計も 1 MiB（`maxGitBytes`）までにする（パスが長くても 1 行の上限に収まるように）。印が変わったときだけ値が変わる（ツリーを読み直すたびに取り直す。今は 3 秒ごと）。git のリポジトリの外なら `git` は無い。`kisui serve` はこれでサイドバーのファイルツリーの印を出し、自分では git を動かさない（フォルダの設定のコマンドを、`shj` の信頼の確かめと制限の外で動かさないため）。信頼していないフォルダでは、`shj` の制限のついた git の結果になる。項目の追加なので版は上げない。
-- **開いているファイルの知らせ方（#551）**：`ok` のあと、`shj` は同じ接続に 1 行ずつ JSON `{file}` を送る（名乗った直後に 1 回と、そのあと出しているファイルが変わるたびに。`file` はフォーカスしているタブのファイル（テキストか画像）の絶対パスで、差分やプレビューで出しているときもそのファイル。タブが無ければ `""`）。`kisui serve` は `primaryShj.file` に入れ（`""` なら省く）、変わると `workspace.changed` の `updated` で届く。読めない行や絶対パスでない `file` は捨てる。
-- **ツリーで押したファイルを開く（#551）**：`shj.open` `{workspaceId, path}` → `{}`（→ shj）。`path` はワークスペースのルートからの相対パスで、`file.open` と同じ検査（`denied`・`not_found`・フォルダは `invalid_params`）をしてから、`primaryShj.socket` の制御用ソケットに `{cmd: "open", path: <絶対パス>}` を送る。`open` は `shj diff <path>` と違って差分モードに入らず、`:open` と同じにジャンプ位置を覚えてファイルを開き、キーをエディタに向ける（`path` は絶対パス。相対パスは断る）。ワークスペースに `primaryShj` が無ければ `not_found`。GUI はツリーのファイルの行を押すと `shj.open` を送り、返事が来たらプライマリターミナルを active にしてキーを向ける（断られたら、帯を押して移れなかったときと同じ所に理由を出す）。`primaryShj` が無いときはツリーを出さないので、何もしない（以前は `file.open` で GUI のファイルの欄に開いていた。#557 で外した）。ツリーの強調する行は `primaryShj.file`。動画のファイルを押したときの動きは「ターミナルでない欄（動画。#555）」。
-- **同じワークスペースのほかのターミナルから届く（#554）**：`kisui serve` は、そのワークスペースのどのターミナルにも環境変数 `SHIJIMI_GUI_WORKSPACE`（値は `workspaceId`）を渡す。名乗りが `ok` だった `shj` のソケットへのシンボリックリンクを `<ソケットのディレクトリ>/gui-<workspaceId>/primary.sock`（`ctl.GUILinkPath`。ディレクトリは 0700）に置き、`shj` が終わったら（接続が切れたら）消す。`shj diff`・`shj exec` などは、`SHIJIMI_GUI_WORKSPACE` があってそのリンクが生きていれば、`SHIJIMI_SOCKET` より先にそこへ送る。リンクが無い・切れているとき（プライマリで `shj` が動いていない）は、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）に任せる。`kisui serve` は制御用ソケットも Claude Code 連携も持たず、`SHIJIMI_SOCKET` も IDE の環境変数も渡さないので、見つからなければエラーになる（#557。以前は `kisui serve` が受けて、フォーカスしているワークスペースの `core` に回した）。ターミナルの環境変数は起動のあとに変えられないので、ワークスペースの名前だけを環境に入れ、届く先はリンクで引く（herdr の `herdr-<ws>/` と同じ考え方）。Claude Code の IDE 連携は、プライマリの `shj` が書くロックファイルを `/ide` で選ぶ。
-- **この仕組みの範囲**：ショートカットの出し分けなどは `primaryShj` を見る後続の Issue で行う。
-- **プライマリの shj の欄（#553）**：プライマリの shj は、ターミナルのコマンド（``Ctrl+` ``・`:sh`・`:run`・`:!`・`Space t`・`Space a`）を、herdr の中で動くときと同じように「欄」に出す。`mux.Backend` の GUI 版（`ui/tui/internal/mux/gui.go`）で、欄は同じワークスペースの分割したターミナル（`term.create` と同じ上限の 6 個、フォルダは頼んだ cwd、無いかフォルダでなければワークスペースのフォルダ）。置き場所は、`term.create` で足した分割したターミナルと同じ（並びの最後。並べ方は `grid.ts`）。
-  - **頼み方**：名乗りとは別の接続で `serve-primary.rpc` につなぎ、1 行の JSON `ctl.PaneRequest`（`{op, termId, pid, ...}`）を送り、返事 1 行 `ctl.PaneReply`（`{ok, error?, id?, alive?, lines?}`）を受けて切る（herdr が毎回 CLI を呼ぶのと同じ形）。`termId` と `pid` は名乗ったときのもので、そのワークスペースの今の `primaryShj` と合わなければ断る。`op` は `split`（`cwd`・`env` で欄を足し、`id` を返す）・`alive`・`show`（`id`）・`hide`・`send`（`id`・`text`・`enter`。`enter` なら Enter を打つ）・`tail`（`id`・`n`。出力から制御列を取った最後の `n` 行。画面は持たないので近似）・`close`（`id`）・`explorer`（GUI のファイルエクスプローラにキーを向けさせる。`id` は使わない。項目を足しただけなので版は上げない）・`changes`（サイドバーの CHANGES にキーを向けさせる。`Space g c` と `cmd.diffchanges` が、返事に `changes: true` があった kisui の HEAD との差分モードで頼む。`id` は使わない。kisui-terminal#45。断られたら（古い `kisui serve`）何も動かさない）・`copied`（マウスで選んだ文をコピーした。GUI が「コピーしました」を出す。`id` は使わない。kisui-terminal#703。断られたら（古い `kisui serve`）shj が自分で画面の下の中央に出す）。`id` を取る op（`alive` 以外）は、その shj が `split` で作った欄にだけ効く（ほかの欄・プライマリには `ok: false`）。
-  - **見せる・隠す**：GUI の状態なので `kisui serve` は持たず、`pane.show`・`pane.hide` を GUI に通知するだけ。`split` も `workspace.changed` のあとに `pane.show` を送る（作ったらその欄に移る）。
-  - **終わるとき**：名乗りの接続が切れたら（shj が終わった・落ちた）、その shj が作った欄を全部閉じる（`term.close` と同じ）。欄の中のシェルが終わったら、GUI が分割したターミナルとして閉じる（`alive` が偽になり、次の ``Ctrl+` `` で作り直す）。
-  - **選び方**：`[terminal] multiplexer` に `"gui"` を足した。`"auto"` は、`kisui serve` がプライマリとして認めた shj なら GUI を使う（親プロセスの tmux などより先。`kisui serve` を tmux の中で動かしていても、その shj は GUI の中にいるため）。`"gui"` を明に選んでも、プライマリでなければ内蔵のターミナルを使う（メッセージを出す）。プライマリでない欄の shj は名乗れないので、GUI の欄を使わず内蔵のターミナルのまま。プライマリでは `"none"` 以外のどの値も `"gui"` として扱う（tmux や herdr は GUI の外のものなので）。`"none"`・`[experimental] multiplexer` の決まりは変えない。この二つでプライマリなのに内蔵のターミナルを使うときは、状態行に理由を出す（#605）。
-
-- **ターミナルでない欄（動画 #555）**：ターミナルでは動画を見られないので、プライマリの shj は動画のファイルを開くとき、読まずに GUI に欄を頼む。画像と PDF も同じ道で GUI の欄に開く（#607。kisui-terminal#15）。欄の種類を足せる作りにしてある。ブラウザの欄（#556）も同じ作りで足したが、kisui-terminal の #96 で外した（下の「ブラウザの URL を開く」）。
-  - **欄の持ち方**：欄はプライマリの shj の持ち物で、`Workspace.extras`（`{id, kind, path, mime, size}`）で届く。`id` は `x1`・`x2` … で、ターミナルの `t…` と混ざらない。`kind` は `"video"`・`"image"`・`"pdf"`。`path` は `kisui serve` があるマシンの絶対パス、`mime` は拡張子から決めた型（動画は `.mp4`・`.m4v`・`.mov`・`.webm`・`.ogv`・`.mkv`。画像と PDF は下の「開く」）、`size` は開いたときの大きさ。変わると `workspace.changed` の `updated` で届く。名乗りの接続が切れたら（shj が終わった）、その shj の欄は全部消える（ターミナルの欄と同じ）。
-  - **開く**：shj の `core` の `OpenFile` が、動画・画像・PDF の拡張子（`core.MediaKind`）で、かつ GUI のプライマリの shj（`core.PaneOpener`。TUI の `App.OpenMedia`）なら、ファイルを読まずに（画像はタブにせず）`ctl.PaneRequest` の `{op: "open", kind: "video" | "image" | "pdf", path}` を送る。画像の拡張子は `.png`・`.jpg`・`.jpeg`・`.gif`・`.bmp`・`.webp`・`.avif`（`.tif`・`.tiff` は kisui が出せないのでエディタのタブのまま）、PDF は `.pdf`。種類を足すときは `core/media.go` の `mediaKinds` に足す（`:open`・ツリー・パレットなど、ファイルを開く道は全部ここを通る）。返事は `id`。`kisui serve` は `path` が絶対パスで、その種類の拡張子の通常ファイルのときだけ受け、種類ごとの大きさの上限（今は画像 64 MiB・PDF 128 MiB。動画は上限なし）を超えると断る（`server/filekind.go`）。欄は種類ごとにワークスペースに 1 つで、同じ種類が開いてあれば新しい欄（新しい `id`）と入れ替える（開くたびに升目が増えないように。同じ動画なら欄を作り直して頭から再生する）。升目はターミナルと同じ 6 個までで、プライマリと分割したターミナルと動画・画像・PDF の欄を合わせて数える（`term.create` も同じ数え方）。足りなければ `ok: false`（shj は状態行に出す）。`workspace.changed` のあとに `pane.show` `{workspaceId, extraId}` を送る。`op: "show"`・`"close"` は欄の `id` にも効く（`send`・`tail` はターミナルだけ）。
-  - **中身**：`media.read` `{workspaceId, id, offset?, length?}` → `{mime, size, data (base64), eof}`（→ shj）。1 回に返すのは 4 MiB まで、大きさは読むたびに調べる。`kisui serve` が読めるのは今 `extras` にある欄のファイルだけで、ほかの `id` は `not_found`。ssh の向こうの動画も、shj との同じ接続の上で GUI に届く（別のポートは要らない）。
-  - **閉じる**：GUI の欄の × と `Cmd+W` は `extra.close` `{workspaceId, id}` → `{}`（→ shj）。shj からも `op: "close"` で閉じられる。GUI は送ったあと、`shj` の一覧から消えるまでその欄を並べ直さない。
-  - **GUI の側**：欄はターミナルと同じ升目に、ターミナルの後ろに並ぶ（`terminal/group.ts`・`TerminalGrid.tsx`。タブにはしない）。`pane.show` の `extraId` が来たら、隠していれば戻し、その欄にキーを向ける。ツリーで押したファイルの `shj.open` の返事は、その間に動画の欄が出ていたら、プライマリにキーを奪い返さない。`Ctrl+Shift+M`（隠す）と `Ctrl+Shift+矢印`（隣へ）はターミナルの欄と同じに動画の欄にも効く。
-  - **再生**（`terminal/media.ts`・`VideoView.tsx`）：WebView の `<video>` に範囲を指して渡す道（独自のスキームや Service Worker）が使えないので、`media.read` を `eof` まで繰り返して 1 つの `Blob` にして渡す。取る前に `size` を見て、512 MiB を超える動画は取らず、欄にその理由を出す。キーは欄にキーが向いているときだけ受け（空白・`k` は再生と停止、`←`・`→` は 5 秒、`j`・`l` は 10 秒、`m` は消音）、Ctrl・Alt・Meta を押したキー（GUI のショートカット）は止めない。WebView が対応していない形式（WebKit の `.mkv` など）は「再生できません」と出す。
-  - **プライマリでない欄の shj**：`PaneOpener` を持たないので、今まで通り（動画の欄は使わない）。
-  - **ブラウザの URL を開く（kisui-terminal の #96。内蔵ブラウザの欄 #556 は外した）**：GUI のプライマリの shj の `App.OpenURL`（PR を開く `Space v o`、language server の `window/showDocument` が通る。`:open-url`・`Space o` は #646 で外した）は、`ctl.PaneRequest` の `{op: "open", kind: "browser", url}` を送る。`kisui serve` は `url` が http か https で、host があり、ユーザー名・パスワードを含まず、制御文字を含まず、4096 バイト以下のときだけ受ける。欄は作らず（`extras` に入らない。返事の `id` は空）、GUI に通知を送り、GUI が手元の外部ブラウザ（OS 既定のブラウザ）で開く。ssh の先のマシンの `localhost` 系の URL は、GUI が `kisui relay` で中継した手元のポートの URL で開く。取り決めは kisui-terminal の `docs/design/gui-protocol.md` と `docs/design/relay.md`。設計は browser-and-proxy.md の「GUI の外部ブラウザ」。
-
-
-### ファイルのツリー
-
-GUI は複数のワークスペースのツリーを（開閉の状態を持って）並べるので、`core` の `Explorer`（TUI の 1 つの木）とは別に、状態を持たない取得の API にする。開閉とスクロールの位置は GUI が持つ。
-
-| メソッド | 向き | パラメータ → 結果 |
-| --- | --- | --- |
-| `tree.list` | → shj | `{workspaceId, path ("" = ルート)}` → `{entries: [{name, kind: "file"\|"dir"\|"symlink", target?, size?, git?: "M"\|"A"\|"D"\|"R"\|"?"\|"!"\|"U", gitChildren?: bool}], truncated?, rev}`（`rev` はツリー専用の版で、`tree.changed` のあとの取り直しで古い返事を捨てるのに使う）。1 階層だけ（フォルダを開いたときに取る）。`.gitignore` で無視されているものは `git: "!"`。順番は TUI のツリーと同じ（フォルダが先）。5000 件で切る |
-| `tree.watch` | → shj | `{workspaceId, paths: [...]}` → `{}`。GUI が開いているフォルダを教える。サーバーはそこだけ監視する（`watch.go` と同じ仕組み） |
-| `tree.changed` | ← GUI | 通知 `{workspaceId, paths: [...], rev}`（`rev` は `tree.list` と同じ版。これより古い `tree.list` の返事は捨てる）。そのフォルダの中身が変わった。GUI は `tree.list` を取り直す |
-| `git.status` | → shj | `{workspaceId}` → `{branch, ahead?, behind?, marks: {"path": "M"}, rev}`（`rev` は git 専用の版で、`git.changed` との前後の判定に使う）。全体の印。フォルダの印は `gitChildren` を使って GUI が求める |
-| `git.changed` | ← GUI | 通知 `{workspaceId, branch?, marks?: {"path": "M"\|null}, rev}`（`rev` は `git.status` と同じ版）。変わった分だけ（`null` は印が消えた） |
-| `tree.create` | → shj | `{workspaceId, path, kind: "file"\|"dir"}` → `{}` |
-| `tree.rename` | → shj | `{workspaceId, from, to}` → `{}`。ディスクの上で移すだけ（開いているファイルの付け替えは、そのファイルを開いている `shj` が自分で追う） |
-| `tree.delete` | → shj | `{workspaceId, path}` → `{}`。GUI が確認してから送る（TUI の `yesNo` と同じ流れ） |
-
-- パスはワークスペースのルートからの相対パス（`/` 区切り）。ルートの外へ出る（`..`、ルートの外を指すシンボリックリンクの先）パスは `denied`。
-- ファイル名が UTF-8 でないときは、`name` の不正な部分を `�` に置き換え、元のバイト列を `nameRaw`（base64）で足す。
-- 印の文字：`M` 変更、`A` 追加、`D` 削除、`R` 名前変更、`?` 追跡していない、`U` 衝突（マージ中）、`!` `.gitignore` で無視。`.git` は一覧に出さず、`tree.create` / `tree.rename` / `tree.delete` でも触れない（`denied`）。
-- GUI でファイルの行を押す（Enter・Space でも）と、プライマリの shj があれば `shj.open`（「プライマリの shj」の節）を送る。ツリーはプライマリで shj が動いているときだけ出すので、`shj.open` が通ったら、プライマリのターミナルを active にしてキーをそこに向ける。断られたら（`denied`・`not_found` など）、帯を押して移れなかったときと同じ所に「<path> を開けませんでした（理由）」を `role="alert"` で出す。ワークスペースを移している途中（`workspace.focus` の返事待ち）は送らない（移った先のプライマリで開くため）。プライマリの shj が出しているファイル（`primaryShj.file`）がルートの中なら、その行を強調する（`ui/gui/app/src/tree/model.ts` の `rowAction`・`relativeIn`）。
-- GUI でツリーの行を右クリックすると、メニューを出す（`ui/gui/app/src/tree/menu.ts`・`TreeMenu.tsx`）。ファイルは「名前をコピー」「相対パスをコピー」「絶対パスをコピー」「名前の変更」「削除」、フォルダはそれに「新しいファイル」「新しいフォルダ」「ここへ移動」を足す。新規・名前の変更は、ワークスペースのフォルダからのパスを入れる窓（`tree.create`・`tree.rename`。新しいファイルは作ったら `shj.open` で開く＝TUI の `a` `A` `r` と同じ）、削除は確認の窓（`tree.delete`。TUI の `d` と同じ）。断られたら窓を開いたまま理由を出す。
-- 「ここへ移動」と、ツリーの上の「親のフォルダへ」は、そのワークスペースのプライマリターミナルに `term.cd` で `cd -- '<絶対パス>'` と `cd ..` を送る（フォルダはプライマリターミナルの cwd で決まるので、シェルが `cd` すればツリーも切り替わる）。パスの引用と、入力の途中の行を消す処理は shj がする。シェルのほかにプログラムが動いているときは `busy` で断られ、GUI は理由を出して何もしない。
+- `kisui serve` が渡す環境変数と、`serve-primary.rpc` の決まりは [kisui-shj-protocol.md](kisui-shj-protocol.md) と、リポジトリの根の [docs/protocol.md](../../../../docs/protocol.md)。
+- **コマンドの届き先（#554）**：`shj diff`・`shj open` などは、`SHIJIMI_GUI_WORKSPACE` があって、そのワークスペースのエディタのリンク（`<ソケットのディレクトリ>/gui-<workspaceId>/primary.sock`。`ctl.GUILinkPath`）が生きていれば、そのエディタに届く。無ければ、GUI の外と同じ探し方をする（`ctlclient.FindSocket`）。
+- shj の画面を GUI の部品で描き、GUI のサイドバーにファイルツリーと変更の一覧を出すのは、エディタの App（[gui-screen.md](gui-screen.md)）。
 
 ### ssh 越しに kisui を起動する
 

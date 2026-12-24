@@ -1,6 +1,6 @@
-// 場所のキー（docs/key-design.md の 5 章）の定義。ファイルツリー・CHANGES・動画のペイン・画像のペイン・Dialog（ダイアログ）の
+// 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
-// 実際にキーを受ける判定は、場所ごとのファイル（features/file-tree/keys.ts・features/changes/keys.ts・apps/media/features/media.ts・apps/media/ui/imageView.ts・
+// 実際にキーを受ける判定は、場所ごとのファイル（apps/media/features/media.ts・apps/media/ui/imageView.ts・
 // features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/workspaces/switcherKey.ts・
 // ui/main-window/tab-window/terminalWindowKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
@@ -15,8 +15,6 @@ import { lang, T, type Lang } from "../../i18n/index.ts";
 
 /** キーがそれぞれに決まっている場所。 */
 export type Place =
-  | "tree"
-  | "changes"
   | "video"
   | "image"
   | "machines"
@@ -59,71 +57,10 @@ const row = (
 ): PlaceKeyRow => ({ keys, label, probes });
 
 /**
- * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（features/file-tree/keys.ts など）で、
+ * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media/features/media.ts など）で、
  * placeKeys.test.ts が、表のキーを判定が受けることを確かめる。
  */
 const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
-  tree: {
-    title: T("place.tree.title"),
-    lead: T("place.tree.lead"),
-    rows: [
-      row("j k / ↓ ↑", T("place.row.nextPrev"), [
-        "j",
-        "k",
-        "ArrowDown",
-        "ArrowUp",
-      ]),
-      row("g G / Home End", T("place.row.firstLast"), [
-        "g",
-        "G",
-        "Home",
-        "End",
-      ]),
-      row("l / →", T("place.row.open"), ["l", "ArrowRight"]),
-      row("h / ←", T("place.row.closeParent"), ["h", "ArrowLeft"]),
-      row("Enter Space", T("place.row.openToggle"), ["Enter", " "]),
-      row("a n", T("place.tree.newFile"), ["a", "n"]),
-      row("A N", T("place.tree.newFolder"), ["A", "N"]),
-      row("r", T("place.row.rename"), ["r"]),
-      row("d Delete", T("place.tree.delete"), ["d", "Delete"]),
-      row("y", T("place.tree.copyRel"), ["y"]),
-      row("Y", T("place.tree.copyAbs"), ["Y"]),
-      row("c", T("place.tree.copyName"), ["c"]),
-      row("m", T("place.tree.cd"), ["m"]),
-      row(". / Menu", T("place.tree.menu"), [".", "ContextMenu"]),
-      row("S", T("place.row.resizeTree"), ["S"]),
-      row("Esc / Ctrl+E", T("place.row.backEditor"), []),
-      row("?", T("place.row.keyList"), ["?"]),
-    ],
-  },
-  changes: {
-    title: "CHANGES",
-    lead: T("place.changes.lead"),
-    rows: [
-      row("j k / ↓ ↑", T("place.row.nextPrev"), [
-        "j",
-        "k",
-        "ArrowDown",
-        "ArrowUp",
-      ]),
-      row("g G / Home End", T("place.row.firstLast"), [
-        "g",
-        "G",
-        "Home",
-        "End",
-      ]),
-      row("l / →", T("place.row.open"), ["l", "ArrowRight"]),
-      row("h / ←", T("place.row.closeParent"), ["h", "ArrowLeft"]),
-      row("Enter o", T("place.row.openToggle"), ["Enter", "o"]),
-      row("s", T("place.changes.layout"), ["s"]),
-      row("x", T("place.changes.sides"), ["x"]),
-      row("r R", T("place.changes.reload"), ["r", "R"]),
-      row("Tab", T("place.changes.toTree"), ["Tab"]),
-      row("S", T("place.row.resizeTree"), ["S"]),
-      row("Esc q", T("place.row.backEditor"), ["Escape", "q"]),
-      row("?", T("place.row.keyList"), ["?"]),
-    ],
-  },
   video: {
     title: T("place.video.title"),
     lead: T("place.video.lead"),
@@ -703,8 +640,6 @@ export function listStep(e: KeyLike): 1 | -1 | 0 {
 }
 
 const PLACES = new Set<string>([
-  "tree",
-  "changes",
   "video",
   "image",
   "machines",

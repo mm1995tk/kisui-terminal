@@ -51,6 +51,12 @@ func (s *Session) frame() []byte {
 	f.say("hello", helloMsg{T: "hello", V: Version})
 	f.write(s.said...)
 	s.said = nil
+	s.keepKeysInSight()
+	if s.sideAsked && s.keysInSide() {
+		f.write(encode(showSideMsg{T: "showSide"}))
+		s.sideClosed = false
+	}
+	s.sideAsked = false
 	if s.size.Main.Cols > 0 && s.size.Main.Rows > 0 {
 		f.draw(s.fit())
 	}

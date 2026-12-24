@@ -15,6 +15,7 @@ import {
 import { Dynamic } from "solid-js/web";
 
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
+import type { SidebarHost } from "#base/panes/createPaneSides.ts";
 import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
 import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
@@ -59,6 +60,7 @@ import { AppPane } from "../../modules/apps/AppPane.tsx";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
@@ -88,6 +90,8 @@ export function ContentArea(props: {
   labelOf: (target: string) => string;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
+  /** Pane の中身がサイドバーに出すものの置き場 */
+  sidebar: SidebarHost;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
@@ -123,7 +127,7 @@ export function ContentArea(props: {
         ? pages.openUrlChecked(target, url, ws)
         : pages.openUrlFor(target, url, ws),
     terminal: (act, text, env) =>
-      void appTerminal({ target, ws, pane }, act, text, env),
+      appTerminal({ target, ws, pane }, act, text, env),
     store: ports.store,
   });
   let ground: HTMLDivElement | undefined;
@@ -195,7 +199,13 @@ export function ContentArea(props: {
             when={!db.detachedOf(id)}
             fallback={<NotePane view={view} text={T("db.detached")} />}
           >
-            <DbPane id={id} view={view} db={db} labelOf={props.labelOf} />
+            <DbPane
+              id={id}
+              view={view}
+              db={db}
+              labelOf={props.labelOf}
+              onLeaveSide={focusTerminal}
+            />
           </Show>
         ),
       }),
@@ -360,6 +370,7 @@ export function ContentArea(props: {
           litBorder={props.litSplit}
           onActivate={(id) => void tabPanes.activate(id)}
           focusRef={(f) => props.focusUi.setPaneFocus(f)}
+          sidebar={props.sidebar}
         />
       </TerminalEnvContext.Provider>
       <Show when={props.proxy.panel()}>
@@ -417,6 +428,8 @@ function DbPane(props: {
   db: DbTabs;
   /** マシンの名前 */
   labelOf: (target: string) => string;
+  /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
+  onLeaveSide: () => void;
 }): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { id, db, view } = props;
@@ -459,6 +472,29 @@ function DbPane(props: {
         onView={(v) => void db.showView(id, v)}
         focusRef={view.focusRef}
       />
+      <Show when={view.sidebar}>
+        {(sidebar) => (
+          <DbSide
+            sidebar={sidebar()}
+            tree={{
+              get catalog() {
+                return db.catalogOf(id);
+              },
+              get expanded() {
+                return db.expandedOf(id);
+              },
+              onToggle: (node, open) => db.toggleNode(id, node, open),
+              onPreview: (schema, table) => db.previewTable(id, schema, table),
+              get chosenSchema() {
+                return db.defaultSchemaOf(id);
+              },
+              onSchema: (option) => db.setDefaultSchema(id, option),
+              onReload: () => void db.reloadCatalog(id),
+              onLeave: () => props.onLeaveSide(),
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }

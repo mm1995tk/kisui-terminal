@@ -46,9 +46,8 @@ import type { TermPort } from "./link.ts";
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
-/** 中継できる要求（殻の detached_term.rs の METHODS と同じ。term.cd は中継しない）。 */
-export type RelayMethod =
-  Exclude<TermMethod, "term.cd"> | "media.read" | AppMethod;
+/** 中継できる要求（殻の detached_term.rs の METHODS と同じ）。 */
+export type RelayMethod = TermMethod | "media.read" | AppMethod;
 
 /** App のペインについて kisui serve に知らせること。 */
 type AppNote = "app.ack" | "app.leave";
