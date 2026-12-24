@@ -35,4 +35,31 @@ describe("SendQueue", () => {
     await Promise.resolve();
     assert.deepEqual(s.posted, [["attach"]]);
   });
+
+  it("初めの attach より前に打ったものは、つながる前のものも、attach の後に送る", async () => {
+    const { s, send } = setup();
+    s.up = false;
+    send({ t: "paste", text: "a" });
+    send({ t: "leave" });
+    s.up = true;
+    send({ t: "text", text: "b" });
+    send({ t: "size" } as never);
+    await Promise.resolve();
+    send({ t: "attach" });
+    send({ t: "focus", on: true });
+    await Promise.resolve();
+    send({ t: "text", text: "c" });
+    await Promise.resolve();
+    s.up = false; // つなぎ直す間のものは、画面が古いので捨てる
+    send({ t: "text", text: "d" });
+    s.up = true;
+    send({ t: "attach" });
+    await Promise.resolve();
+    assert.deepEqual(s.posted, [
+      ["size"],
+      ["attach", "focus", "paste", "text"],
+      ["text"],
+      ["attach"],
+    ]);
+  });
 });
