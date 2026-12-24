@@ -1041,6 +1041,13 @@ export const en = {
   "file.wrongType":
     "Cannot open the {what}: the file is not of a type this pane shows ({path})",
   "app.failed": "{app} stopped unexpectedly.",
+  "editor.label": "Editor",
+  "editor.popup": "Editor popup",
+  "editor.version":
+    "The editor on this machine is a different version from this app. Update kisui on the machine, then restart the editor.",
+  "editor.stopped": "The editor stopped.",
+  "editor.reconnecting": "Reconnecting…",
+  "button.restartEditor": "Restart the editor",
   "text.meter":
     "{fps} updates/s, longest {worst} ms, blank {blank}, fetch {fetch} ms",
   "video.closePane": "Close the video pane",

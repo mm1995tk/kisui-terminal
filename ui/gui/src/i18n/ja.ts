@@ -1039,6 +1039,13 @@ export const ja: Record<Key, string> = {
   "file.wrongType":
     "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
   "app.failed": "{app} が途中で終わりました。",
+  "editor.label": "エディタ",
+  "editor.popup": "エディタのポップアップ",
+  "editor.version":
+    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、エディタを始め直してください。",
+  "editor.stopped": "エディタが止まりました。",
+  "editor.reconnecting": "再接続中…",
+  "button.restartEditor": "Restart the editor",
   "text.meter":
     "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
   "video.closePane": "動画のペインを閉じる",

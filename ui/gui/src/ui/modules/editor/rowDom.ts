@@ -1,0 +1,188 @@
+// 文章の行の DOM を作る。1 行は、重なりの下から、地と印（under）、文字（row）、行番号（gutter）の 3 つに分かれる。
+// 選択とカーソルは、その間と上に別に置く（overlay.ts）。
+
+import { spansWidth } from "../../../features/editor/cells.ts";
+import {
+  guideOn,
+  numberOf,
+  type Cell,
+} from "../../../features/editor/geometry.ts";
+import type { Row } from "../../../features/editor/store.ts";
+import type {
+  DiffSide,
+  Edit,
+  Line,
+  Mark,
+} from "../../../features/editor/wire.ts";
+import { colorOf, type SpanMaker } from "./spans.ts";
+
+/** 行を描くのに要る、文章全体のこと。 */
+export interface RowLook {
+  spans: SpanMaker;
+  cell: Cell;
+  edit: Edit | undefined;
+  side: DiffSide;
+}
+
+const div = (cls: string) => {
+  const el = document.createElement("div");
+  el.className = cls;
+  return el;
+};
+
+/** 桁 [from, to) を占める、高さ 1 行の四角。 */
+export function stripEl(cls: string, from: number, to: number): HTMLDivElement {
+  const el = div(cls);
+  el.style.left = `${from}ch`;
+  el.style.width = `${to - from}ch`;
+  return el;
+}
+
+function marks(cls: string, ms: readonly Mark[], spans: SpanMaker) {
+  return ms.map((m) => {
+    const el = stripEl(cls, m.from, m.to);
+    el.style.background = colorOf(spans.colors, m.c) ?? "";
+    return el;
+  });
+}
+
+/** 行の文字。行番号の右から始まる。 */
+export function rowEl(line: Line, look: RowLook): HTMLDivElement {
+  const { spans } = look;
+  const el = div("ed-row");
+  if (line.note) {
+    el.classList.add("ed-note");
+    el.append(
+      ...spans.all([
+        { s: "◆ ", fg: "mark" },
+        { s: line.note, fg: "mark" },
+      ]),
+    );
+    return el;
+  }
+  if (line.rule) {
+    el.classList.add("ed-rule");
+    return el;
+  }
+  el.append(...spans.all(line.t));
+  if (line.cut) el.append("…");
+  if (line.ul?.length) el.append(...marks("ed-ul", line.ul, spans));
+  if (line.after) {
+    const after = spans.make(line.after);
+    after.classList.add("ed-after");
+    if (!/^\s/.test(line.after.s)) after.style.marginLeft = "3ch";
+    // 見えている幅で切る。文章の幅（横のスクロール）には数えない
+    after.style.setProperty("--ed-from", `${line.w}ch`);
+    el.append(after);
+  }
+  if (line.right?.length) {
+    const right = document.createElement("span");
+    right.className = "ed-right";
+    right.append(...spans.all(line.right));
+    el.append(right);
+  }
+  return el;
+}
+
+/** 行の地と、検索に合った所・差分の変わった所。無ければ undefined。 */
+export function underEl(line: Line, look: RowLook): HTMLDivElement | undefined {
+  const bg = line.note ? "mark.bg" : line.bg;
+  if (!bg && !line.m?.length) return undefined;
+  const el = div("ed-under-row");
+  el.style.background = colorOf(look.spans.colors, bg) ?? "";
+  el.append(...marks("ed-mark", line.m ?? [], look.spans));
+  return el;
+}
+
+/** 行番号の場所まで行の地で塗るか。差分の変わった行は、印の 1 桁だけを塗り、番号は地のまま残す（TUI と同じ）。 */
+function tintsNumber(line: Line, side: DiffSide): boolean {
+  if (line.note || line.no < 0 || line.bg === "point.bg") return true;
+  return side === "unified" && line.bg === "diff.del.bg";
+}
+
+/** 行 [first, first + rows.length) の行番号と印。 */
+export function gutterEl(
+  first: number,
+  rows: readonly (Row | undefined)[],
+  look: RowLook,
+): HTMLDivElement {
+  const el = div("ed-gutter-chunk");
+  const { edit, spans, cell } = look;
+  if (!edit) return el;
+  const numbers = div("ed-numbers");
+  numbers.textContent = rows
+    .map((r, i) => (r ? numberOf(r, first + i, edit) : ""))
+    .join("\n");
+  rows.forEach((r, i) => {
+    if (!r) return;
+    const top = `${i * cell.h}px`;
+    const bg = r.line.note ? "mark.bg" : r.line.bg;
+    if (bg) {
+      const tint = div("ed-tint");
+      tint.style.top = top;
+      tint.style.background = colorOf(spans.colors, bg) ?? "";
+      if (!tintsNumber(r.line, look.side)) tint.style.width = "1ch";
+      el.append(tint);
+    }
+    if (r.line.sign) {
+      const sign = div("ed-sign");
+      sign.style.top = top;
+      sign.append(spans.make(r.line.sign));
+      el.append(sign);
+    }
+  });
+  el.append(numbers);
+  return el;
+}
+
+/** 続いた行の、同じ桁・同じ色のインデントの線を、1 本にまとめる。 */
+export function guideRuns(
+  rows: readonly (Row | undefined)[],
+  colorAt: (line: Line, bright: boolean) => string,
+): { col: number; color: string; from: number; to: number }[] {
+  type Run = ReturnType<typeof guideRuns>[number];
+  const out: Run[] = [];
+  const open = new Map<number, Run>();
+  rows.forEach((r, i) => {
+    for (const col of r?.line.g ?? []) {
+      const color = colorAt(r!.line, !!r!.line.gb?.includes(col));
+      const run = open.get(col);
+      if (run && run.to === i && run.color === color) run.to = i + 1;
+      else {
+        const next = { col, color, from: i, to: i + 1 };
+        open.set(col, next);
+        out.push(next);
+      }
+    }
+  });
+  return out;
+}
+
+/** かたまりの中の、インデントの線。 */
+export function guideEls(
+  rows: readonly (Row | undefined)[],
+  look: RowLook,
+): HTMLDivElement[] {
+  const c = look.spans.colors;
+  const editor = {
+    bg: c["editor.bg"] ?? "#000000",
+    fg: c["editor.fg"] ?? "#ffffff",
+  };
+  const color = (line: Line, bright: boolean) =>
+    guideOn(
+      c[bright ? "indent.guide.cur" : "indent.guide"] ?? editor.fg,
+      colorOf(c, line.bg) ?? "",
+      editor,
+    );
+  return guideRuns(rows, color).map((g) => {
+    const el = div("ed-guide");
+    el.style.left = `calc(${g.col}ch + 0.5ch - 0.5px)`;
+    el.style.top = `${g.from * look.cell.h}px`;
+    el.style.height = `${(g.to - g.from) * look.cell.h}px`;
+    el.style.background = g.color;
+    return el;
+  });
+}
+
+/** 行 line の文字の幅（桁）。shj が数えていれば、それを使う。 */
+export const lineWidth = (line: Line): number => line.w || spansWidth(line.t);
