@@ -37,6 +37,7 @@ function setup() {
       if (t.kind === "term") calls.push(`attach ${t.ws}`);
       setHolder(undefined);
     },
+    closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
     onRequest: async (h) => {
       request = h;
@@ -122,15 +123,15 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
     setRecord([term("2"), BROWSER]);
     assert.deepEqual(calls.slice(1), ["attach 1"]);
     setRecord([]);
-    assert.deepEqual(calls.slice(1), ["attach 1", "attach 2"]);
+    assert.deepEqual(calls.slice(1), ["attach 1", "attach 2", "page b1"]);
     dispose();
   });
 
-  it("もう記録に無いタブは、閉じずに外すだけ（接続が切れている間に閉じた・画面を読み込み直した）", async () => {
+  it("もう記録に無いタブは、Window から外し、ページは殻に閉じさせる（接続が切れている間に閉じた・画面を読み込み直した）", async () => {
     const { calls, dispose, ask } = setup();
     await settle();
     ask(close);
-    assert.deepEqual(calls, ["attach 1", "attach 2"]);
+    assert.deepEqual(calls, ["attach 1", "attach 2", "page b1"]);
     dispose();
   });
 });

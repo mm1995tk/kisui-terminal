@@ -47,6 +47,8 @@ export interface DetachOs {
   detach(tab: TabRef, into?: string): Promise<string>;
   /** タブを Main Window へ戻す（Detached Window は、持っているタブが無くなったら閉じる）。 */
   attach(tab: TabRef): Promise<void>;
+  /** Browser tab のページ（子の webview）を閉じ、持っている Detached Window からも外す。もう無ければ何もしない。 */
+  closePage(tab: BrowserRef): Promise<void>;
   /** Detached Window（label）を前に出す。 */
   focusWindow(label: string): Promise<void>;
   /** Detached Window の画面の頼み。 */
@@ -247,7 +249,8 @@ export function createDetach(deps: {
 
   // 閉じようとしている Window が持っていたタブのうち、まだ記録にあるもの。記録から無くなったら、Window から外す。つながっていない
   // マシンのターミナルのタブは、閉じても記録から外れるだけで、中継（TermRelay）は Window から外さない。確認の Dialog で「終わらせて閉じる」を
-  // 押したあとも、ここで外れる。もう外れているタブをもう一度外しても、何も起きない（殻が断るので、失敗は捨てる）
+  // 押したあとも、ここで外れる。ページは、外すと Main Window に残るので、閉じる：タブの記録に合わせてページを閉じる側（pageViews.ts）は、
+  // 画面を読み込み直す前に作ったページを知らない。もう外れているタブをもう一度外しても、何も起きない（殻が断るので、失敗は捨てる）
   const [closing, setClosing] = createSignal<readonly TabRef[]>([]);
   createEffect(() => {
     const wait = closing();
@@ -256,9 +259,8 @@ export function createDetach(deps: {
     const gone = wait.filter((r) => !keys.has(refKey(r)));
     if (gone.length === 0) return;
     setClosing((all) => all.filter((r) => !gone.includes(r)));
-    // ページは、タブを閉じると殻が webview ごと外す
     for (const r of gone)
-      if (r.kind !== "browser") os.attach(r).catch(() => {});
+      (r.kind === "browser" ? os.closePage(r) : os.attach(r)).catch(() => {});
   });
 
   /** Window が持っているタブ held を全部閉じ、Window から外す（最後の 1 つが外れると、殻が Window を閉じる）。 */

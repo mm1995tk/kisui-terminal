@@ -25,6 +25,7 @@ function setup(
       return into ?? "detached-9";
     },
     attach: async (t) => void calls.push(`attach ${t.kind}`),
+    closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
     onRequest: async () => () => {},
   };
