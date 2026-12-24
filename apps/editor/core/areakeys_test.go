@@ -142,6 +142,9 @@ func TestProposalKeyHelp(t *testing.T) {
 	if a.Proposals.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
+	if pressKeys(a, "enter"); a.Proposals.Len() != 1 || len(reply) != 0 {
+		t.Fatal("Enter answered")
+	}
 	pressKeys(a, "esc")
 	if a.Proposals.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")

@@ -31,16 +31,35 @@ func want(t *testing.T, s *State[int], open []int, cur, other, side int) {
 func TestClose(t *testing.T) {
 	s := opened(4)
 	s.Show(2)
-	s.Close()
+	s.Close(s.Cur())
 	want(t, s, []int{1, 3, 4}, 3, 0, 0)
 	s.Show(4)
-	s.Close()
+	s.Close(s.Cur())
 	want(t, s, []int{1, 3}, 3, 0, 0)
-	s.Close()
-	s.Close()
+	s.Close(s.Cur())
+	s.Close(s.Cur())
 	want(t, s, nil, 0, 0, 0)
-	s.Close() // nothing is shown
+	s.Close(s.Cur()) // nothing is shown
 	want(t, s, nil, 0, 0, 0)
+}
+
+// A file that the focused pane does not show closes without changing what it
+// shows; the pane beside goes with its file.
+func TestCloseAnotherFile(t *testing.T) {
+	s := opened(4)
+	s.Close(2)
+	want(t, s, []int{1, 3, 4}, 4, 0, 0)
+	s.Split() // 4 on the left, nothing on the right
+	s.Show(3)
+	s.Settle()
+	s.Close(1)
+	if want(t, s, []int{3, 4}, 3, 4, 1); !s.IsSplit() {
+		t.Error("the split is gone with a file that no pane shows")
+	}
+	s.Close(4)
+	if want(t, s, []int{3}, 3, 0, 0); s.IsSplit() {
+		t.Error("still split")
+	}
 }
 
 func TestCloseAllBut(t *testing.T) {
@@ -75,7 +94,7 @@ func TestLast(t *testing.T) {
 	}
 	s.Show(3)
 	s.Settle()
-	if s.Close(); s.Last() != 1 {
+	if s.Close(s.Cur()); s.Last() != 1 {
 		t.Errorf("after closing: last = %d", s.Last())
 	}
 	s.Show(1)
@@ -161,7 +180,7 @@ func TestUnsplit(t *testing.T) {
 func TestCloseInASplit(t *testing.T) {
 	s := opened(3)
 	s.Split()
-	s.Close()
+	s.Close(s.Cur())
 	s.Settle()
 	if want(t, s, []int{1, 3}, 3, 0, 0); s.IsSplit() {
 		t.Error("still split")
@@ -183,7 +202,7 @@ func TestCloseTheFileOfTheOtherPane(t *testing.T) {
 	s.Split() // 1 on the right, 2 on the left
 	s.Settle()
 	s.Show(2)
-	s.Close()
+	s.Close(s.Cur())
 	want(t, s, []int{1}, 1, 0, 1)
 	s.Settle()
 	want(t, s, []int{1}, 1, 0, 1)
@@ -199,7 +218,7 @@ func TestPanesShowOpenFiles(t *testing.T) {
 		},
 		func(s *State[int], n int) { s.Show(n) },
 		func(s *State[int], n int) { s.ShowHere(n) },
-		func(s *State[int], _ int) { s.Close() },
+		func(s *State[int], _ int) { s.Close(s.Cur()) },
 		func(s *State[int], n int) { s.CloseAllBut(n) },
 		func(s *State[int], _ int) {
 			if !s.IsSplit() && s.Cur() != 0 {

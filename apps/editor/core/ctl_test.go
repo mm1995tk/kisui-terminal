@@ -102,8 +102,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.Tabs.All()) != 1 || a.closing.tab {
-		t.Errorf("tab lost or confirmClose left on: tabs=%d confirm=%v", len(a.Tabs.All()), a.closing.tab)
+	if len(a.Tabs.All()) != 1 || a.yesNo() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.Tabs.All()), a.yesNo())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -157,5 +157,23 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 		Stops: nil,
 	}); r.OK {
 		t.Error("a relative path must be refused")
+	}
+}
+
+// Closing the file of single-file mode quits, which asks about another file with
+// unsaved changes. An agent does not leave that question to the person.
+func TestCtlExecLeavesNoQuestion(t *testing.T) {
+	dir := t.TempDir()
+	files := writeFiles(t, dir, "a.txt", "b.txt")
+	a, err := newSingleCore(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	a.CurText().Buf.Insert("x")
+	a.OpenFile(files[1])
+	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
+	if r.OK || a.yesNo() != nil || a.port.(*testFront).exited {
+		t.Errorf("answer %+v, asked %v", r, a.yesNo())
 	}
 }

@@ -125,22 +125,35 @@ func (a *Core) KeepTransients() {
 	}
 }
 
-// CloseTab closes the current tab; force closes it without asking about unsaved
-// changes.
+// CloseTab closes the current tab, asking first when it has unsaved changes;
+// force closes it without asking.
 func (a *Core) CloseTab(force bool) []Effect {
 	t := a.curTab()
 	if t == nil {
 		return nil
 	}
-	if !force && t.dirty() && !a.closing.tab {
-		a.closing.tab = true
-		a.closing.asked = true
-		a.Status.Msg, a.Status.Err = msg.T("app.closeunsaved"), true
+	if force || !t.dirty() {
+		return a.closeTab(t)
+	}
+	yesNo := YesNo{
+		Prompt: msg.T("app.closeunsaved", a.Rel(t.Path())),
+		Yes:    msg.T("confirm.close"),
+		No:     msg.T("confirm.edit"),
+		yes:    func() []Effect { return a.closeTab(t) },
+		no:     nothing,
+	}
+	a.Confirm = &yesNo
+	return nil
+}
+
+// closeTab closes t, whatever is not saved. t may be gone, or not be shown, by
+// the time the question of CloseTab is answered.
+func (a *Core) closeTab(t *Tab) []Effect {
+	if !a.Tabs.Has(t) {
 		return nil
 	}
-	a.closing.tab = false
 	a.release(t)
-	a.Tabs.Close()
+	a.Tabs.Close(t)
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if a.single {
@@ -171,7 +184,6 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 	for _, t := range a.Tabs.CloseAllBut(keep) {
 		a.release(t)
 	}
-	a.closing.tab = false
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {

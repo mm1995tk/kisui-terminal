@@ -377,7 +377,7 @@ func TestMenuOfANode(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ act, initial string }{
-		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir}, {act: "delete", initial: ""},
+		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir},
 	} {
 		do(0, c.act)
 		if !s.core.Pal.Open || s.core.Focus != core.FocusExplorer {
@@ -387,6 +387,23 @@ func TestMenuOfANode(t *testing.T) {
 			t.Errorf("%s asks with %s", c.act, got)
 		}
 		press(s, "esc")
+	}
+
+	answer := func(row int) { // a press on an answer of the question
+		send(s, fmt.Sprintf(`{"t":"item","name":"confirm","list":0,"row":%d,"clicks":1}`, row))
+	}
+	do(0, "delete")
+	if got := next(t, s, w, "popups"); !strings.Contains(got, `"name":"confirm"`) || !strings.Contains(got, `{"s":"Delete"}`) || !strings.Contains(got, `{"s":"Keep"}`) {
+		t.Errorf("delete asks with %s", got)
+	}
+	answer(1)
+	if _, err := os.Stat(dir); err != nil || s.core.Confirm != nil {
+		t.Errorf("n: %v, asked %v", err, s.core.Confirm)
+	}
+	do(0, "delete")
+	answer(0)
+	if _, err := os.Stat(dir); err == nil {
+		t.Error("y does not delete")
 	}
 }
 
@@ -444,7 +461,7 @@ func TestMenuOfANodeThatMoved(t *testing.T) {
 	}
 	s.core.Explorer.Refresh()
 	do("delete")
-	if s.core.Pal.Open {
+	if s.core.Confirm != nil {
 		t.Error("asks about another file when b.txt is gone")
 	}
 	if got := next(t, s, w, "foot"); !strings.Contains(got, "b.txt") {

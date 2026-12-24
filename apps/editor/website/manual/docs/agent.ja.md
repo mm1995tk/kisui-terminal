@@ -20,7 +20,7 @@ shijimi は Claude Code の IDE 連携プロトコルに対応しています。
 | `getOpenEditors` / `getWorkspaceFolders` | 開いているファイル / ルート |
 | `getDiagnostics` | LSP の診断。URI を省略すると全ファイル |
 | `openFile` | ファイルを開く。`startText` / `endText` で範囲を選択 |
-| `openDiff` | 変更を差分で表示する。**Enter で承認、Esc で却下** |
+| `openDiff` | 変更を差分で表示する。**`y` で承認、`n` か `Esc` で却下** |
 | `closeAllDiffTabs` / `close_tab` | 待っている差分を却下して閉じる |
 | `checkDocumentDirty` / `saveDocument` | 未保存かどうかの確認 / 保存 |
 
