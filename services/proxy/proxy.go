@@ -79,6 +79,8 @@ type Proxy struct {
 	hold holder
 	// loop は、内蔵ブラウザのページに使うループバックの別名（loopback.go）。使っていなければ nil
 	loop atomic.Pointer[loopback]
+	// connectTo は、行き先の名前を引いてつなぐ（dial）。テストで、名前の引き方を差し替える
+	connectTo func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error)
 }
 
 type ctxKey int
@@ -115,9 +117,12 @@ type exchange struct {
 // New はプロキシを作る。Serve で待ち受けを始める。
 func New(o Options) *Proxy {
 	p := &Proxy{
-		ca:          o.CA,
-		store:       o.Store,
-		log:         o.Log,
+		ca:    o.CA,
+		store: o.Store,
+		log:   o.Log,
+		connectTo: func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+			return d.DialContext(ctx, network, addr)
+		},
 		conns:       make(chan net.Conn),
 		done:        make(chan struct{}),
 		transport:   nil,
@@ -152,14 +157,13 @@ func New(o Options) *Proxy {
 	p.hold = newHolder()
 	p.closing, p.stopClosing = context.WithCancel(context.Background())
 	p.intercept.Store(true)
-	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
 	p.pinned = &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			if ex, _ := ctx.Value(exchangeKey).(*exchange); ex != nil && ex.dial != "" {
 				addr = ex.dial
 			}
-			return dialer.DialContext(ctx, network, dialAddr(addr))
+			return p.dial(ctx, network, addr)
 		},
 		ForceAttemptHTTP2:   true,
 		DisableCompression:  true,
@@ -168,10 +172,8 @@ func New(o Options) *Proxy {
 		TLSClientConfig:     &tls.Config{RootCAs: o.RootCAs},
 	}
 	p.transport = &http.Transport{
-		Proxy: nil,
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return dialer.DialContext(ctx, network, dialAddr(addr))
-		},
+		Proxy:               nil,
+		DialContext:         p.dial,
 		ForceAttemptHTTP2:   true,
 		DisableCompression:  true, // 圧縮は自分で頼まず、クライアントの頼みをそのまま通す
 		MaxIdleConns:        100,
@@ -585,7 +587,23 @@ func (p *Proxy) dialTunnel(target string) (net.Conn, error) {
 	if p.isSelf(addr) {
 		return nil, errors.New("the request points at this proxy itself")
 	}
-	return net.DialTimeout("tcp", addr, dialTimeout)
+	return p.dial(context.Background(), "tcp", addr)
+}
+
+// dial は、行き先 addr（host:port）につなぐ。行き先への接続は、すべてここを通る。
+func (p *Proxy) dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
+	c, err := p.connectTo(ctx, d, network, addr)
+	// `*.localhost` を引けない OS（macOS 15 以前など）では、ループバックにつなぐ（RFC 6761 は、そう扱ってよいとしている）。
+	// 引けたなら、引いたとおりにつなぐ（/etc/hosts に、VM などのアドレスを書いていることがある）。引けない理由は見ない：ネットワークに
+	// つながっていないと「無い」ではなく時間切れなどになるが、/etc/hosts に書いた名前は、そのときも引ける
+	var unresolved *net.DNSError
+	if err != nil && errors.As(err, &unresolved) {
+		if h, port := splitHost(addr); strings.HasSuffix(h, ".localhost") {
+			return p.connectTo(ctx, d, network, "localhost"+port)
+		}
+	}
+	return c, err
 }
 
 // CONNECT の中身の種類。

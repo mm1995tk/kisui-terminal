@@ -138,12 +138,14 @@ func (l *loopback) covers(host string) bool {
 	return h == l.base || strings.HasSuffix(h, "."+l.base)
 }
 
-// splitHost は host（ポートは省ける）を、小文字のホストと、":ポート"（無ければ ""）に分ける。
+// splitHost は host（ポートは省ける）を、小文字のホスト（末尾の点は落とす。`localhost.` も localhost と同じ所を指す）と、":ポート"
+// （無ければ ""）に分ける。
 func splitHost(host string) (string, string) {
+	name := func(h string) string { return strings.TrimSuffix(strings.ToLower(h), ".") }
 	if h, port, err := net.SplitHostPort(host); err == nil {
-		return strings.ToLower(h), ":" + port
+		return name(h), ":" + port
 	}
-	return strings.ToLower(host), ""
+	return name(host), ""
 }
 
 // restore は、要求 r の中の別名（Host・ヘッダーの値・クエリ）を元のホストに戻す。行き先が別名でない要求（ページが外のサイトに
@@ -303,21 +305,11 @@ func (l *loopback) renameCookie(cookie, host string) string {
 	return strings.Join(out, ";")
 }
 
-// dialAddr は、つなぐ先 addr（host:port）の `*.localhost` を、localhost にする。OS の名前の引き方によっては
-// （macOS 15 以前など）`*.localhost` を引けないため（RFC 6761 は、ループバックとして扱ってよいとしている）。
-func dialAddr(addr string) string {
-	h, port, err := net.SplitHostPort(addr)
-	if err != nil || !strings.HasSuffix(strings.TrimSuffix(strings.ToLower(h), "."), ".localhost") {
-		return addr
-	}
-	return net.JoinHostPort("localhost", port)
-}
-
 // tunnelTarget は、CONNECT で頼まれた行き先 target（host:port）の、中身を見ずに中継するときのつなぐ先。
 func (p *Proxy) tunnelTarget(target string) (string, error) {
 	l := p.loop.Load()
 	if l == nil || !l.covers(target) {
-		return dialAddr(target), nil
+		return target, nil
 	}
 	h, port, err := net.SplitHostPort(target)
 	if err != nil {
@@ -331,5 +323,5 @@ func (p *Proxy) tunnelTarget(target string) (string, error) {
 	if to != "" {
 		return to, nil
 	}
-	return dialAddr(orig), nil
+	return orig, nil
 }

@@ -303,6 +303,47 @@ func TestWebSocketOnTheAlias(t *testing.T) {
 	}
 }
 
+// listenOn は、IP アドレス ip の port（0 なら空いているポート）で、どの要求にも name を返すサーバーを動かす。待ち受けられなければ（macOS の
+// 127.0.0.2 など）、テストを飛ばす。
+func listenOn(t *testing.T, ip string, port int, name string) *httptest.Server {
+	t.Helper()
+	ln, err := net.Listen("tcp", net.JoinHostPort(ip, strconv.Itoa(port)))
+	if err != nil {
+		t.Skipf("cannot listen on %s: %v", ip, err)
+	}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, name) }))
+	_ = srv.Listener.Close()
+	srv.Listener = ln
+	srv.Start()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// 引ける `*.localhost`（/etc/hosts に書いた VM の名前など）には、引いたアドレスにつなぐ。引けないときだけ、localhost につなぐ。
+func TestSubdomainOfLocalhostIsDialedAsResolved(t *testing.T) {
+	other := listenOn(t, "127.0.0.2", 0, "other")
+	port := portOf(t, other.URL)
+	listenOn(t, "127.0.0.1", port, "localhost")
+	p, _, ca, addr := startProxyWithHosts(t, nil, map[string]string{"app.localhost": "127.0.0.2"})
+	c := clientVia(t, addr, ca.Pool())
+	check := func(host, want string) {
+		t.Helper()
+		resp, err := c.Get("http://" + host + ":" + strconv.Itoa(port) + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if body, _ := io.ReadAll(resp.Body); string(body) != want {
+			t.Errorf("%s reached %q, want %q", host, body, want)
+		}
+	}
+	check("app.localhost", "other")
+	check("none.localhost", "localhost")
+	base := p.EnableLoopback(false)
+	check("app."+base, "other")
+	check("none."+base, "localhost")
+}
+
 func TestProxyRefusesItselfByAnyLoopbackName(t *testing.T) {
 	p, _, ca, addr := startProxy(t, nil)
 	_, port, _ := net.SplitHostPort(addr)
