@@ -7,6 +7,7 @@ import { Show, type JSX } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import { takeConfirmKey } from "./confirmKey.ts";
+import { dropDoubleClick } from "./dropDoubleClick.ts";
 import { Kbd } from "./KeyHints.tsx";
 import "./confirm.css";
 
@@ -29,6 +30,8 @@ export function ConfirmInline(props: {
     onDblClick: (e: MouseEvent) => e.stopPropagation(),
     onClick: (e: MouseEvent) => {
       e.stopPropagation();
+      // 答えるとボタンが消えるので、続けて押した 2 回目が、行を開くダブルクリックになる
+      dropDoubleClick();
       f();
     },
   });

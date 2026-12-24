@@ -264,7 +264,7 @@ export const en = {
     "Only the shortcuts with mistakes are ignored. The others work.",
   "notice.localMachine.title": "The machine name local is reserved",
   "notice.localMachine.text":
-    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of config.toml for a machine set there, or with n in the machine dialog ({leader} m) for the others.",
+    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of config.toml for a machine set there, or with r in the machine dialog ({leader} m) for the others.",
   "notice.allowPaneTo.title": "Some allow_pane_to entries name no machine",
   "notice.allowPaneTo.text":
     "No machine has these names, so they allow nothing. Write the name of a machine ([[gui.machines]] name, or the ssh destination when it has no name), or local for this computer.",
@@ -273,7 +273,7 @@ export const en = {
     "These entries are public suffixes (names under which anyone can have a subdomain, such as .com or .github.io), so they would copy the cookies of other people's sites too. kisui-terminal does not use them; the other entries work.",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m opens the machine dialog; select this machine with j / k, then r to reconnect or x to disconnect",
+    "{leader} m opens the machine dialog; select this machine with j / k, then c to reconnect or x to disconnect",
   "notice.machine.failed": "Cannot connect to {machine}",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -507,7 +507,7 @@ export const en = {
   "err.term.shell":
     "The shell {shell} is not a file that can be run on that machine. Fix the shell of that machine in the machine dialog (t), or in the config file (shell).",
   "machine.cant.newTab.down":
-    "{label} is not connected, so a tab cannot be created on it. Reconnect it with r",
+    "{label} is not connected, so a tab cannot be created on it. Reconnect it with c",
   "machine.cant.newTab.pending":
     "{label} is connecting right now, so a tab cannot be created on it yet. Press Enter once it is connected",
   "machine.cant.newTab.noWorkspace":

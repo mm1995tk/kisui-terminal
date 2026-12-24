@@ -111,10 +111,10 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       ]),
       row("Enter", T("place.machines.newTab")),
       row("a", T("place.machines.add"), ["a"]),
-      row("n", T("place.machines.rename"), ["n"]),
+      row("r", T("place.machines.rename"), ["r"]),
       row("d", T("place.machines.remove"), ["d"]),
       row("x", T("place.machines.disconnect"), ["x"]),
-      row("r", T("place.machines.reconnect"), ["r"]),
+      row("c", T("place.machines.reconnect"), ["c"]),
       row("t", T("place.machines.terminal"), ["t"]),
       row("p", T("place.machines.grant"), ["p"]),
       row("P", T("place.machines.grantEnd"), ["P"]),
@@ -244,6 +244,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("l / →", T("place.switcher.toTabs"), ["l", "ArrowRight"]),
       row("Enter", T("place.switcher.go")),
       row("n", T("place.switcher.new")),
@@ -265,6 +271,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "k",
         "ArrowDown",
         "ArrowUp",
+      ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
       ]),
       row("h / ←", T("place.switcherTabs.toWorkspaces"), ["h", "ArrowLeft"]),
       row("Enter", T("place.switcherTabs.show")),
@@ -317,6 +329,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("Enter", T("place.dbWindow.show")),
       row("x", T("place.dbWindow.close")),
       row("s", T("place.dbWindow.view")),
@@ -345,6 +363,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "k",
         "ArrowDown",
         "ArrowUp",
+      ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
       ]),
       row("Enter", T("place.browserWindow.run")),
       row("h / ←", T("leader.browser.back"), ["h", "ArrowLeft"]),
@@ -545,7 +569,7 @@ export interface FooterRow {
 }
 
 /**
- * どの Dialog でも同じ意味のキー（選ぶ j k・列を移る h l・矢印・決める Enter・やめる／閉じる Esc・`?` の一覧・Ctrl+J / Ctrl+K）。
+ * どの Dialog でも同じ意味のキー（選ぶ j k・端の行 g G・列を移る h l・矢印・決める Enter・やめる／閉じる Esc・`?` の一覧・Ctrl+J / Ctrl+K）。
  * Dialog の Key footer には出さない（意味が変わる間を除く）。`?` の一覧（placeKeys()）には出す。
  */
 export const COMMON_KEYS: ReadonlySet<string> = new Set([
@@ -557,6 +581,10 @@ export const COMMON_KEYS: ReadonlySet<string> = new Set([
   "ArrowUp",
   "ArrowLeft",
   "ArrowRight",
+  "g",
+  "G",
+  "Home",
+  "End",
   "Enter",
   "Escape",
   "?",

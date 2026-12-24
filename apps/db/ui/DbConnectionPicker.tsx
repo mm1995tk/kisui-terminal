@@ -139,6 +139,7 @@ export function DbConnectionPicker(props: {
   return (
     <ModalCard
       label={T("db.picker.label")}
+      closeOnOutside
       width={640}
       onCancel={props.onCancel}
       header={<CardTitle>{T("db.picker.title")}</CardTitle>}

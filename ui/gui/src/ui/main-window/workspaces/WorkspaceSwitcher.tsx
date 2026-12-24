@@ -57,7 +57,7 @@ const tabId = (key: string) => `switcher-tab-${key}`;
  * Dialog の大きさはメインのウィンドウの 60%（幅も高さも。switcher.css）に固定し、中身の数では伸び縮みしない。
  * 左に全ワークスペース（サイドバーと同じ並び）、右に左で選んでいる行のタブの一覧だけを出す（左右は半分ずつ。選んでいる行と右の列は 1 枚につなげて見せる）。
  * キーは 1 つの列にだけ効く（col。左がワークスペース、右がタブ）。h l で列を移り、j k でその列の選ぶ行を動かし、Enter で開く。
- * キーは switcherKey.ts、決まりは docs/key-design.md。行を 1 回押すと選ぶだけで、選んでいる行をもう 1 回押すと開く（Enter と同じ）。
+ * キーは switcherKey.ts、決まりは docs/key-design.md。行を 1 回押すと選ぶだけで、ダブルクリックで開く（Enter と同じ）。
  * 行の左端のつかむ所からのドラッグで並べ替える（サイドバーの帯と同じ drag.ts。並びを覚えるのは呼んだ側）。
  * 右のタブの行を開くと、そのワークスペースのそのタブへ移る。移ったあとに Dialog を閉じるのは、呼んだ側（出すのをやめる）。
  * 右のタブの行のつかむ所からのドラッグで、タブを並べ替える・別のワークスペースへ移す（#308。tabMoveDrag.ts）。ドラッグ中に左の行の上へ来ると、
@@ -83,9 +83,9 @@ export function WorkspaceSwitcher(props: {
   initialTerminal?: string;
   /** サイドバーの行（GUI のワークスペース 1 つが 1 行）。並びは、ユーザーが並べた順 */
   rows: readonly Row[];
-  /** 左の行を開いた（ワークスペースの列の Enter・選んでいる行をもう 1 回押した） */
+  /** 左の行を開いた（ワークスペースの列の Enter・行のダブルクリック） */
   onGo: (row: Row) => void;
-  /** 右のタブの行を開いた（タブの列の Enter・選んでいるタブの行をもう 1 回押した） */
+  /** 右のタブの行を開いた（タブの列の Enter・行のダブルクリック） */
   onTab: (gws: string, key: string) => void;
   /** 1 つ下・上へ並べ替える（J K） */
   onReorder: (gws: string, dir: "up" | "down") => void;
@@ -264,33 +264,28 @@ export function WorkspaceSwitcher(props: {
   else if (props.initialTerminal !== undefined)
     newTab.startTerminalOn(props.initialTerminal);
 
-  /** ワークスペースの行を押した：選んでいる行（キーが左側の列で効いているとき）をもう 1 回押すと開く。それ以外は選ぶだけ。 */
+  /** ワークスペースの行を押した：選ぶだけ（開くのは openRow）。 */
   function pressRow(r: Row) {
     // つかんでいる間は、キーで決める（押しても何もしない）
     if (hold.held()) return;
-    if (
-      activeCol() === "ws" &&
-      selected()?.gws === r.gws &&
-      !editing() &&
-      asking() === undefined
-    ) {
-      props.onGo(r);
-      return;
-    }
     select(r.gws);
     toWs();
     if (!editing()) focusList();
   }
-  /** タブの行を押した：選んでいる行（キーが右の列で効いているとき）をもう 1 回押すと出す。それ以外は選ぶだけ。 */
+  /** ワークスペースの行をダブルクリックした：開く（Enter と同じ）。名前を変えている間・閉じてよいかを聞いている間は開かない。 */
+  function openRow(r: Row) {
+    if (!hold.held() && !editing() && asking() === undefined) props.onGo(r);
+  }
+  /** タブの行を押した：選ぶだけ（出すのは openTab）。 */
   function pressTab(gws: string, key: string) {
     if (hold.held()) return;
-    if (activeCol() === "tab" && selectedTab()?.key === key) {
-      props.onTab(gws, key);
-      return;
-    }
     resetInputs();
     pickTab(key);
     focusList();
+  }
+  /** タブの行をダブルクリックした：出す（Enter と同じ）。 */
+  function openTab(gws: string, key: string) {
+    if (!hold.held()) props.onTab(gws, key);
   }
 
   function startRename(r: Row) {
@@ -550,7 +545,16 @@ export function WorkspaceSwitcher(props: {
   return (
     <ModalCard
       label={T("switcher.label")}
-      closeOnOutside
+      // 名前を打っている間は、外を押すと入力欄だけが閉じる。種類のメニューも同じ
+      closeOnOutside={
+        !(
+          editing() ||
+          creating() ||
+          tabActions.editing() ||
+          newTab.creating() ||
+          newTab.choosing()
+        )
+      }
       onCancel={props.onCancel}
       header={<CardTitle>{T("switcher.title")}</CardTitle>}
       footer={
@@ -622,6 +626,7 @@ export function WorkspaceSwitcher(props: {
                       hold.held()?.from !== r.gws
                     }
                     onPress={() => pressRow(r)}
+                    onOpen={() => openRow(r)}
                     onGrab={(e) => grab(e, r.gws)}
                     onRename={() => startRename(r)}
                     onClose={() => startClose(r)}
@@ -677,6 +682,7 @@ export function WorkspaceSwitcher(props: {
                   selectedKey={hold.held() ? undefined : selectedTab()?.key}
                   rowId={tabId}
                   onTab={pressTab}
+                  onTabOpen={openTab}
                   onGrab={grabTab}
                   onRename={tabActions.start}
                   onClose={tabActions.close}

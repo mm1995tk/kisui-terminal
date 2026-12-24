@@ -266,7 +266,7 @@ export const ja: Record<Key, string> = {
     "間違いのあるショートカットだけを使いません。ほかは効きます。",
   "notice.localMachine.title": "マシンの名前 local は予約語です",
   "notice.localMachine.text":
-    "kisui pane の --machine では、local は常に手元の PC を指すので、{machines} を --machine で選べません。別の名前を付けてください。config.toml で決めたマシンは config.toml の [[gui.machines]] で、ほかのマシンはマシンのダイアログ（{leader} m）の n で変えます。",
+    "kisui pane の --machine では、local は常に手元の PC を指すので、{machines} を --machine で選べません。別の名前を付けてください。config.toml で決めたマシンは config.toml の [[gui.machines]] で、ほかのマシンはマシンのダイアログ（{leader} m）の r で変えます。",
   "notice.allowPaneTo.title":
     "allow_pane_to に、どのマシンの名前でもない項目があります",
   "notice.allowPaneTo.text":
@@ -276,7 +276,7 @@ export const ja: Record<Key, string> = {
     "次の項目は公開サフィックス（.com・.github.io のように、誰でもその下にサブドメインを持てる名前）で、他人のサイトの Cookie まで写す対象になるため使いません。ほかの項目は使います。",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、r でつなぎ直す、x で切る",
+    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、c でつなぎ直す、x で切る",
   "notice.machine.failed": "{machine} につながりません",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -507,7 +507,7 @@ export const ja: Record<Key, string> = {
   "err.term.shell":
     "シェル {shell} は、そのマシンで実行できるファイルではありません。マシンのダイアログ（t）か設定ファイル（shell）で、そのマシンのシェルを直してください。",
   "machine.cant.newTab.down":
-    "{label} はつながっていないので、タブを作れません（r でつなぎ直せます）",
+    "{label} はつながっていないので、タブを作れません（c でつなぎ直せます）",
   "machine.cant.newTab.pending":
     "{label} は今つないでいる最中なので、まだタブを作れません。つながってから Enter を押してください",
   "machine.cant.newTab.noWorkspace":

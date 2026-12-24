@@ -662,6 +662,7 @@ export function WorkspaceContextDialog(props: {
     <ModalCard
       label={T("workspaceContext.title")}
       width={640}
+      closeOnOutside={!typing()}
       onCancel={cancel}
       header={<CardTitle>{T("workspaceContext.title")}</CardTitle>}
       status={

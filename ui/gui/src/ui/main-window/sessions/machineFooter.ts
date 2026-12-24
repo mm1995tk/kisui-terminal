@@ -23,10 +23,10 @@ const SELECTED: readonly [
   Parameters<typeof T>[0],
 ][] = [
   ["newTab", "Enter", "machineDialog.keys.newTab"],
-  ["rename", "n", "machineDialog.keys.rename"],
+  ["rename", "r", "machineDialog.keys.rename"],
   ["remove", "d", "machineDialog.keys.remove"],
   ["disconnect", "x", "machineDialog.keys.disconnect"],
-  ["reconnect", "r", "machineDialog.keys.reconnect"],
+  ["reconnect", "c", "machineDialog.keys.reconnect"],
   ["terminal", "t", "machineDialog.keys.terminal"],
   ["grant", "p", "machineDialog.keys.grant"],
   ["grantEnd", "P", "machineDialog.keys.grantEnd"],

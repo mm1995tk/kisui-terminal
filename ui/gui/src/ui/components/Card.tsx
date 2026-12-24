@@ -37,7 +37,10 @@ export function ModalCard(props: {
   /** 幅（px）。省くとモックの 560px */
   width?: number;
   focusSelf?: boolean;
-  /** Dialog の外（暗くした背景）を押したら onCancel を呼ぶ。省くと呼ばない（打ちかけの入力を、押し違いで失わないため） */
+  /**
+   * Dialog の外（暗くした背景）を押したら onCancel を呼ぶ。打ちかけの入力が無い Dialog はどれも付ける。答えや入力を送る Dialog は
+   * 付けない（打ちかけの入力を、押し違いで失わないため）。入力欄を開いている間だけ止めるなら false を渡す（押した瞬間の値を見る）
+   */
   closeOnOutside?: boolean;
   /** 上に固定する見出し（ふつうは CardTitle）。省けるのは、中身が自分で見出しを描く Dialog だけ（履歴の一覧 HistoryPanel） */
   header?: JSX.Element;
@@ -105,13 +108,14 @@ export function ModalCard(props: {
         props.onCancel();
       }}
       onPointerDown={(e) => {
-        downOnBackdrop = onBackdrop(e);
+        // 押した瞬間に決める（中の入力欄は、フォーカスが外れて閉じるので、離すときには「入力欄が無い」に変わっている）
+        downOnBackdrop = props.closeOnOutside === true && onBackdrop(e);
       }}
       onClick={(e) => {
         // 押し始めも離したのも背景のときだけ閉じる（Dialog の中でつかんだドラッグを、外で離したときに閉じない）
         const down = downOnBackdrop;
         downOnBackdrop = false;
-        if (props.closeOnOutside && down && onBackdrop(e)) props.onCancel();
+        if (down && onBackdrop(e)) props.onCancel();
       }}
       onCancel={(e) => {
         e.preventDefault();

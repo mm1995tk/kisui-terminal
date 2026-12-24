@@ -47,6 +47,7 @@ export function MachinePicker(props: {
   return (
     <ModalCard
       label={T("picker.label")}
+      closeOnOutside
       width={560}
       onCancel={props.onCancel}
       footer={<KeyFooter rows={pickOnlyRows(T("picker.foot.machine"))} />}

@@ -185,8 +185,7 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
     for (const r of placeKeys().workspaceContext.rows)
       for (const p of r.probes)
-        if (!COMMON_KEYS.has(p) && !["g", "G", "Home", "End"].includes(p))
-          assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
+        if (!COMMON_KEYS.has(p)) assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
     assert.equal(out.size, 9);
   });
 });

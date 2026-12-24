@@ -60,6 +60,7 @@ export function DbHistoryDialog(props: {
   return (
     <ModalCard
       label={T("db.history.label")}
+      closeOnOutside
       width={720}
       onCancel={props.onCancel}
     >
