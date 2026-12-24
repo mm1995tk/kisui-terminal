@@ -78,6 +78,7 @@ export function AppPane(props: {
             port={watched}
             active={view.active()}
             outside={props.outside}
+            sidebar={view.sidebar}
             focusRef={(f) => {
               focusView = f;
               // 前に出していたものからフォーカスを受け継ぐ

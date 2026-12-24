@@ -178,6 +178,8 @@ export interface TreeView {
   glyphs?: boolean;
   give?: Give;
   empty?: string;
+  /** 項目がファイルとフォルダで、nodeDo を使える */
+  menu?: boolean;
 }
 
 export interface TreeNode {
@@ -386,7 +388,9 @@ export type FromEditor =
   /** 境目を動かす。割合が 0 のものは、画面が決めた所に戻す */
   | { t: "borders"; borders: Partial<Record<Border, number>> }
   /** 選んだ文字をコピーした（文字は copy で別に来る） */
-  | { t: "copied" };
+  | { t: "copied" }
+  /** 利用者が、キーをサイドバーの中へ移した。見えなくしていれば、見せる */
+  | { t: "showSide" };
 
 // ---- 画面から送るもの ----
 
@@ -414,6 +418,17 @@ interface Pointer {
   col: number;
 }
 
+/** 木の項目のメニューですること。 */
+export type NodeAct =
+  | "copyName"
+  | "copyRel"
+  | "copyAbs"
+  | "newFile"
+  | "newDir"
+  | "rename"
+  | "delete"
+  | "cd";
+
 /** 画面から shj へ。 */
 export type ToEditor =
   | { t: "attach" }
@@ -440,7 +455,9 @@ export type ToEditor =
   | ({ t: "release" } & Pointer)
   | ({ t: "rest" } & Pointer)
   | { t: "leave" }
+  /** row が -1 なら、項目の無い所 */
   | { t: "node"; key: string; row: number; clicks: number }
+  | { t: "nodeDo"; key: string; row: number; do: NodeAct }
   /** list は、ポップアップの中の何番目の並びか（上から数えて 0 始まり）。row は全部の項目の中の位置 */
   | { t: "item"; name: PopupName; list: number; row: number; clicks: number }
   | { t: "dismiss"; name: PopupName }

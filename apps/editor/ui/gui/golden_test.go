@@ -122,7 +122,9 @@ func TestScenes(t *testing.T) {
 		{name: "tree", file: "", git: false, run: func(sc *scene) {
 			sc.keys("j", "k")
 			sc.say(`{"t":"node","key":"files","row":0,"clicks":1}`)
-			sc.keys("?")
+			sc.keys("?", "?")
+			sc.say(`{"t":"nodeDo","key":"files","row":0,"do":"rename"}`)
+			sc.keys("esc", "space", "e")
 		}},
 		{name: "completion", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.keys("o", "p", "r")

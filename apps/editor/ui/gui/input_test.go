@@ -352,6 +352,66 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
+// The menu of a node of the file tree does what the keys of the tree do, on that node.
+func TestMenuOfANode(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "it's/b.txt": "y\n"})
+	do := func(row int, act string) {
+		t.Helper()
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":%d,"do":%q}`, row, act))
+	}
+	dir := filepath.Join(s.core.Root, "it's")
+	for _, c := range []struct {
+		row           int
+		act, of, want string
+	}{
+		{row: 0, act: "copyName", of: "copy", want: `{"t":"copy","text":"it's"}`},
+		{row: 1, act: "copyRel", of: "copy", want: `{"t":"copy","text":"a.txt"}`},
+		{row: 1, act: "copyAbs", of: "copy", want: fmt.Sprintf(`{"t":"copy","text":%q}`, filepath.Join(s.core.Root, "a.txt"))},
+		{row: 0, act: "cd", of: "terminal", want: fmt.Sprintf(`{"t":"terminal","do":"run","text":%q}`, "cd '"+filepath.Dir(dir)+`/it'\''s'`)},
+	} {
+		do(c.row, c.act)
+		if got := next(t, s, w, c.of); got != c.want {
+			t.Errorf("%s: %s, want %s", c.act, got, c.want)
+		}
+	}
+	do(9, "delete")
+	if s.core.Pal.Open {
+		t.Error("a node that is not there is asked about")
+	}
+	for _, c := range []struct{ act, initial string }{
+		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir}, {act: "delete", initial: ""},
+	} {
+		do(0, c.act)
+		if !s.core.Pal.Open || s.core.Focus != core.FocusExplorer {
+			t.Errorf("%s asks nothing", c.act)
+		}
+		if got := next(t, s, w, "popups"); !strings.Contains(got, fmt.Sprintf(`"text":%q`, c.initial)) {
+			t.Errorf("%s asks with %s", c.act, got)
+		}
+		press(s, "esc")
+	}
+}
+
+// The window is asked for the side bar when the keys go into it, also when they are there already.
+func TestShowSide(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	w.take(t, s.frame())
+	if slices.Contains(w.kinds, "showSide") {
+		t.Error("opening asks for the side bar")
+	}
+	for range 2 {
+		press(s, "space", "e")
+		if got := next(t, s, w, "showSide"); got != `{"t":"showSide"}` {
+			t.Errorf("Space e: %q", got)
+		}
+	}
+	press(s, "esc", "j")
+	w.take(t, s.frame())
+	if slices.Contains(w.kinds, "showSide") {
+		t.Error("a key of the text asks for the side bar")
+	}
+}
+
 // A window with no room yet is told nothing of the text, and one of a cell does
 // not stop the editor.
 func TestSmallWindow(t *testing.T) {

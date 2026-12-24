@@ -56,8 +56,10 @@ type Session struct {
 	trees    map[string]*tree
 	scrolls  int // the scroll messages so far
 	attached bool
-	unsaved  bool // what host.Unsaved was last asked for
-	leaving  bool // the core said that the program may end
+	// sideAsked is whether the core asked for the side bar since the last frame.
+	sideAsked bool
+	unsaved   bool // what host.Unsaved was last asked for
+	leaving   bool // the core said that the program may end
 }
 
 // dragging is what the held button of the pointer moves.
@@ -101,7 +103,7 @@ func newSession(host Host) *Session {
 		opening: nil,
 		drag:    noDrag,
 		hover:   noHoverSel(),
-		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false,
+		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false,
 		unsaved: false, leaving: false,
 	}
 	s := &session

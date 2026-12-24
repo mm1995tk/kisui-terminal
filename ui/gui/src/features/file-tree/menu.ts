@@ -16,7 +16,17 @@ export type TreeMenuAction =
   | "cd";
 
 /** 項目の文言。 */
-export const treeMenuLabel = (a: TreeMenuAction): string => T(`treeMenu.${a}`);
+export const treeMenuLabel = (a: TreeMenuAction): string => T(LABELS[a]);
+const LABELS = {
+  "copy-name": "treeMenu.copyName",
+  "copy-relative": "treeMenu.copyRel",
+  "copy-absolute": "treeMenu.copyAbs",
+  "new-file": "treeMenu.newFile",
+  "new-dir": "treeMenu.newDir",
+  rename: "treeMenu.rename",
+  delete: "treeMenu.delete",
+  cd: "treeMenu.cd",
+} as const;
 
 /** 行に出す項目（上から順）。ファイルはパスのコピーと名前の変更・削除、フォルダは新規作成と cd も。 */
 export function menuItems(row: Pick<TreeRow, "dir">): TreeMenuAction[] {

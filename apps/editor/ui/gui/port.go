@@ -49,6 +49,7 @@ func (s *Session) Exit() { s.leaving = true }
 // ShowSide shows or hides the side bar.
 func (s *Session) ShowSide(on bool) {
 	s.layout.SideShown = on
+	s.sideAsked = on
 	s.pushLayout()
 }
 

@@ -17,7 +17,7 @@ import type { TextSurface } from "./textSurface.ts";
 import { TreePane } from "./TreePane.tsx";
 
 /** 形 view を、その種類の部品で描く。見出しは、置く側が描く。 */
-function Shape(props: {
+export function Shape(props: {
   view: View;
   ref?: (s: TextSurface | undefined) => void;
   lit?: boolean;
@@ -135,14 +135,5 @@ export function MainArea(props: {
         />
       )}
     </Show>
-  );
-}
-
-/** サイドバー。 */
-export function SideArea(props: { view: View }): JSX.Element {
-  return (
-    <div class="ed-side">
-      <Shape view={props.view} />
-    </div>
   );
 }

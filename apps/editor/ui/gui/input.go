@@ -44,6 +44,7 @@ func (s *Session) handle(m request) {
 	case "attach":
 		s.forget()
 		s.attached = true
+		s.sideAsked = false // a window that opens does not open its side bar
 	case "size":
 		s.size = m
 		if m.CellW > 0 && m.CellH > 0 {
@@ -74,7 +75,7 @@ func (s *Session) handle(m request) {
 		s.typed(m.Text)
 	case "paste":
 		s.update(core.Paste{Content: m.Text})
-	case "press", "drag", "release", "rest", "leave", "node", "item", "dismiss", "popupScroll", "do":
+	case "press", "drag", "release", "rest", "leave", "node", "nodeDo", "item", "dismiss", "popupScroll", "do":
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
@@ -181,6 +182,11 @@ func (s *Session) pointer(m request) []core.Effect {
 		}
 	case "item":
 		return c.PressItem(m.Name, m.List, m.Row)
+	case "nodeDo":
+		if !s.covered(true) && m.Key == core.TreeFiles {
+			c.PressElsewhere()
+			return c.DoNode(m.Row, core.NodeAct(m.Do))
+		}
 	case "dismiss":
 		c.Dismiss(m.Name)
 	case "popupScroll":

@@ -2,6 +2,7 @@
 
 import type { Component } from "solid-js";
 
+import type { PaneSidebar } from "#base/panes/app.ts";
 import type { AppPort, AppTerminalAct } from "../../../features/apps/port.ts";
 import type { KeyValueStore } from "../../../features/keyValueStore.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
@@ -33,6 +34,8 @@ export interface AppViewProps {
   /** キーを向けているペインか */
   active: boolean;
   outside: AppOutside;
+  /** サイドバーに出す口。無い画面では undefined */
+  sidebar?: PaneSidebar;
   /** このペインにキーを向ける関数を渡す（部品が無くなるとき undefined を渡す） */
   focusRef: (focus: (() => void) | undefined) => void;
   /**

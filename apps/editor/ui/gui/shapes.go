@@ -150,6 +150,7 @@ func (f *framer) tree(v core.Tree) any {
 	}
 	return treeView{
 		Kind: "tree", Key: v.ID, Head: barOf(v.Head), Focused: v.Focused && f.s.focused, Guides: v.Guides, Glyphs: v.Glyphs, Give: v.Give, Empty: v.Empty,
+		Menu: v.ID == core.TreeFiles,
 	}
 }
 

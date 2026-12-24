@@ -55,7 +55,8 @@ export type Outside =
     }
   | { do: "title"; path: string; dirty: boolean }
   | { do: "borders"; shares: Partial<Record<Border, number>> }
-  | { do: "copied" };
+  | { do: "copied" }
+  | { do: "showSide" };
 
 /** shj からの、スクロールの頼み。n は、view に付けて返す番号。 */
 export interface ScrollAsk {
@@ -202,6 +203,9 @@ export class EditorStore {
       case "copied":
         ch.outside.push({ do: "copied" });
         return;
+      case "showSide":
+        ch.outside.push({ do: "showSide" });
+        return;
       case "image":
         this.images.set(m.blob, m.data && `data:image/png;base64,${m.data}`);
         ch.images.add(m.blob);
@@ -271,6 +275,12 @@ function keysOf(v: View | null): string[] {
     default:
       return never(v);
   }
+}
+
+/** v の中の、最初の木の key。 */
+export function firstTree(v: View | null): string | undefined {
+  if (v?.kind === "split") return firstTree(v.first) ?? firstTree(v.second);
+  return v?.kind === "tree" ? v.key : undefined;
 }
 
 /** 今いる区画（panes で分けていれば active の側）の形。 */

@@ -101,6 +101,12 @@ type bordersMsg struct {
 	Borders map[core.Border]float64 `json:"borders"`
 }
 
+// showSideMsg says that the person moved the keys into the side bar: a window
+// that has it out of sight shows it.
+type showSideMsg struct {
+	T string `json:"t"` // showSide
+}
+
 // copiedMsg says that text selected with the pointer was copied, for a notice.
 type copiedMsg struct {
 	T string `json:"t"` // copied
@@ -275,6 +281,7 @@ type treeView struct {
 	Glyphs  bool      `json:"glyphs,omitempty"`
 	Give    core.Give `json:"give,omitempty"`
 	Empty   string    `json:"empty,omitempty"`
+	Menu    bool      `json:"menu,omitempty"` // its nodes are files and folders, which nodeDo is for
 }
 
 type treeNode struct {
@@ -395,7 +402,8 @@ type request struct {
 	// (both may be outside it in a drag). rest is the pointer that moves with no
 	// button, and leave that it is on no text any more. With Name and no Key,
 	// press, drag and release are on the text of the popup Name.
-	// node: a press on the node Row of the tree Key.
+	// node: a press on the node Row of the tree Key, or beside its nodes (no such Row).
+	// nodeDo: Do, a core.NodeAct, with the node Row of the tree Key (the menu of a node).
 	// item: a press on the item Row (counted from the first of all) of the list
 	// List (counted from 0) of the popup Name.
 	// dismiss: a press outside the popup Name that closes it.
@@ -407,7 +415,7 @@ type request struct {
 	Name   core.PopupName `json:"name"`
 	By     int            `json:"by"`
 
-	// do: a press on a span with Do.
+	// do: a press on a span with Do. nodeDo: what to do.
 	Do string `json:"do"`
 
 	// blob: the image Blob is wanted.
