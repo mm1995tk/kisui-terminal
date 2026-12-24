@@ -425,7 +425,6 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 	succ.conn.Close()
 	go func() { _ = succ.cmd.Wait() }() // 新しい serve は setsid してある。終わったら刈り取るだけ
 	s.reapShells()
-	s.reapApps()
 	close(ho.done)
 	s.opMu.Unlock()
 }

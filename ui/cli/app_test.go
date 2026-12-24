@@ -40,6 +40,9 @@ func TestRunApp(t *testing.T) {
 	os.Stdin, os.Stdout, os.Stderr = open("in", "{}\n"), open("out", ""), open("err", "")
 	installed = Apps{"cat": func(args []string, in io.Reader, out io.Writer) int {
 		fmt.Println("a stray line")
+		if b, err := io.ReadAll(os.Stdin); err != nil || len(b) > 0 {
+			t.Errorf("os.Stdin has the messages: %q %v", b, err)
+		}
 		_, _ = io.Copy(out, in)
 		return len(args)
 	}}

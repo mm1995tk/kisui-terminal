@@ -6,6 +6,8 @@ package server
 //   - App → Window：readLoop が読み、1 回に読めた行をまとめて app.message で送る。Window が app.ack で返した seq から
 //     ackWindow より先は読まない（App は書けずに待つ）。見ている Window がいない間は、読んで捨てる（Window は、app.open の
 //     たびに全部をもらい直す）。
+//   - App が終わったことは、標準出力の終わり（EOF）と、プロセスの終わり（watch）のどちらかで知る。App の子が、App の標準入力か
+//     標準出力（同じソケット）を持ったまま残っていると、EOF は来ない。プロセスが終わったら、残っている分だけを読んで終わりにする。
 //   - 引き継ぎ（apphandover.go）の間は、2 つとも、読み書きの期限を過去にして止める（frozen）。
 
 import (
@@ -13,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -42,6 +45,7 @@ type app struct {
 	stderr   *os.File  // App の標準エラー出力が入るファイル。引き継ぎで受け取れなければ nil
 	cmd      *exec.Cmd // このサーバーが始めた App。引き継いだ App（子ではない）は nil
 	process  *os.Process
+	gone     chan struct{} // プロセスが終わったら、mu を持って閉じる
 	done     chan struct{} // 終わって、後片付けも済んだら閉じる
 
 	mu   sync.Mutex
@@ -56,11 +60,12 @@ type app struct {
 	views    int64    // これまでの app.open の数（appOpenResult.View）
 	sent     int64    // app.message で送った量（seq）
 	acked    int64    // Window が app.ack で返した seq
-	exitCode int      // App が最後に知らせた終了コード（AppExitLine）。まだなら -1
+	exitCode int      // 終了コード。App が知らせたもの（AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
 	broken   error    // こちらから App を止めた理由
 
 	frozen           bool // 引き継ぎのために止めている
 	reading, writing bool // readLoop・writeLoop が、mu を持たずに読み書きしている
+	draining         bool // プロセスが終わったのを見て、readLoop が、残っている分だけを読んでいる
 	closing          bool // queue を書き終えたら、標準入力を閉じる
 	ended            bool // 標準出力が閉じた。以後は書かない
 }
@@ -68,10 +73,11 @@ type app struct {
 // newApp は、pid のプロセスとつながった conn から app を作る。
 func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File, cmd *exec.Cmd, process *os.Process) *app {
 	a := &app{
-		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process, done: make(chan struct{}),
+		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process,
+		gone: make(chan struct{}), done: make(chan struct{}),
 		mu: sync.Mutex{}, cond: nil, queue: nil, received: 0, refusing: false,
 		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, exitCode: -1, broken: nil,
-		frozen: false, reading: false, writing: false, closing: false, ended: false,
+		frozen: false, reading: false, writing: false, draining: false, closing: false, ended: false,
 	}
 	a.cond = sync.NewCond(&a.mu)
 	return a
@@ -81,6 +87,48 @@ func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File,
 func (a *app) run() {
 	go a.readLoop()
 	go a.writeLoop()
+	go a.watch()
+}
+
+// watch は、プロセスが終わるのを待って、readLoop に知らせる。子なら刈り取る（引き継いだあとの古い serve でも続ける）。
+func (a *app) watch() {
+	if isClosed(a.gone) { // 終わってから引き継いだ。pid は、もう別のプロセスのものかもしれない
+		return
+	}
+	if a.cmd != nil {
+		_ = a.cmd.Wait()
+	} else {
+		waitGone(a.process, 0)
+	}
+	a.change(func() {
+		if a.cmd != nil {
+			a.exitCode = exitStatus(a.cmd.ProcessState)
+		}
+		close(a.gone)
+		a.setDeadlines()
+	})
+}
+
+// exitStatus は終了コード。合図で終わったら 128 + 合図の番号。
+func exitStatus(st *os.ProcessState) int {
+	if ws, ok := st.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return 128 + int(ws.Signal())
+	}
+	return st.ExitCode()
+}
+
+// setDeadlines は、読み書きの期限を今の状態に合わせる：止める間（frozen）は過去にする。プロセスが終わったら、readLoop がそれを
+// 見るまで、読みだけ過去にする（待っている読みを返す）。a.mu を持って呼ぶ。
+func (a *app) setDeadlines() {
+	var read, write time.Time
+	if a.frozen {
+		read, write = pastDeadline, pastDeadline
+	}
+	if isClosed(a.gone) && !a.draining {
+		read = pastDeadline
+	}
+	_ = a.conn.SetReadDeadline(read)
+	_ = a.conn.SetWriteDeadline(write)
 }
 
 // change は f で状態を変えて、待っている goroutine を起こす。
@@ -173,7 +221,7 @@ func (a *app) close() {
 
 // kill はプロセスを止める。もう終わっていれば何もしない。
 func (a *app) kill() {
-	if !isClosed(a.done) {
+	if !isClosed(a.done) && !isClosed(a.gone) {
 		_ = a.process.Kill()
 	}
 }
@@ -214,9 +262,17 @@ func (a *app) readLoop() {
 		for a.frozen || (a.viewer != nil && a.sent-a.acked >= ackWindow) {
 			a.cond.Wait()
 		}
+		if isClosed(a.gone) && !a.draining {
+			a.draining = true
+			a.setDeadlines()
+		}
+		read := a.conn.Read
+		if a.draining {
+			read = a.readRest
+		}
 		a.reading = true
 		a.mu.Unlock()
-		n, err := a.conn.Read(buf)
+		n, err := read(buf)
 		if n > 0 {
 			a.take(buf[:n])
 		}
@@ -228,6 +284,29 @@ func (a *app) readLoop() {
 	a.finish()
 	a.change(func() { a.reading = false })
 	close(a.done)
+}
+
+// readRest は、App の書いた分がまだ残っていれば読む。conn.Read と違って待たず、もう無ければ io.EOF を返す。
+func (a *app) readRest(b []byte) (int, error) {
+	rc, err := a.conn.SyscallConn()
+	if err != nil {
+		return 0, err
+	}
+	n, rerr := 0, error(nil)
+	if err := rc.Read(func(fd uintptr) bool {
+		for {
+			n, rerr = syscall.Read(int(fd), b)
+			if !errors.Is(rerr, syscall.EINTR) {
+				return true
+			}
+		}
+	}); err != nil {
+		return 0, err
+	}
+	if rerr != nil || n <= 0 {
+		return 0, io.EOF
+	}
+	return n, nil
 }
 
 // take は読んだ分 b を行に分けて、メッセージを Window に送る。
@@ -251,7 +330,11 @@ func (a *app) take(b []byte) {
 		if json.Valid(line) {
 			messages = append(messages, line)
 		} else if _, err := fmt.Sscanf(string(line), "exit %d", &code); err == nil {
-			a.change(func() { a.exitCode = code })
+			a.change(func() {
+				if !isClosed(a.gone) || a.exitCode < 0 { // OS から取ったものがあれば、そちらを使う
+					a.exitCode = code
+				}
+			})
 		} else if len(line) > 0 {
 			a.mgr.srv.log.Warn("app wrote a line that is not JSON", "id", a.id, "bytes", len(line))
 		}
@@ -278,7 +361,7 @@ func (a *app) deliver(messages []json.RawMessage, size int64) {
 	}
 }
 
-// finish は、標準出力の閉じた App の後片付け。ペインを閉じて終わらせたのでなければ、Window に知らせて、
+// finish は、標準出力が閉じたか、プロセスの終わった App の後片付け。ペインを閉じて終わらせたのでなければ、Window に知らせて、
 // 普通に終わった（終了コード 0）ならペインも閉じる。
 func (a *app) finish() {
 	a.change(func() { a.ended = true })
@@ -292,6 +375,7 @@ func (a *app) finish() {
 	if !a.mgr.ended(a) {
 		return
 	}
+	defer a.mgr.settled(a)
 	srv := a.mgr.srv
 	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
@@ -300,20 +384,19 @@ func (a *app) finish() {
 	}
 }
 
-// wait はプロセスが終わるのを待ち（appGrace たっても終わらなければ止める）、終了コードを返す。合図で終わったら 128 + 合図の番号。
-// 引き継いだ App で、自分から終わったのでなければ（落ちた・止められた）-1。
+// wait はプロセスが終わるのを待ち（appGrace たっても終わらなければ止める）、終了コードを返す。引き継いだ App で、自分から
+// 終わったのでなければ（落ちた・止められた）-1。
 func (a *app) wait() int {
 	t := time.AfterFunc(appGrace, a.kill)
 	defer t.Stop()
-	if a.cmd == nil {
-		waitGone(a.process, 2*appGrace)
-		return a.exitCode
+	if a.cmd != nil {
+		<-a.gone
+	} else if !isClosed(a.gone) {
+		waitGone(a.process, 2*appGrace) // 引き継いだ App の watch は、間を空けて見ているので、ここで見る
 	}
-	_ = a.cmd.Wait()
-	if ws, ok := a.cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-		return 128 + int(ws.Signal())
-	}
-	return a.cmd.ProcessState.ExitCode()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.exitCode
 }
 
 // reason は app.exit の error：終わった理由。普通に終わったなら空。

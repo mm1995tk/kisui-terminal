@@ -20,6 +20,7 @@ const settled = () => new Promise<void>((done) => setImmediate(done));
 function fakeSession(kind = "connected") {
   const asked: Asked[] = [];
   const told: { method: string; params: unknown }[] = [];
+  const order: string[] = [];
   const states = new Set<(s: { kind: string }) => void>();
   const apps = new Set<(e: AppEvent) => void>();
   const s = {
@@ -34,6 +35,7 @@ function fakeSession(kind = "connected") {
     },
     request: (method: string, params: Record<string, unknown>) =>
       new Promise((resolve, reject) => {
+        order.push(method);
         asked.push({
           method,
           params,
@@ -43,12 +45,15 @@ function fakeSession(kind = "connected") {
       }),
     notifyApp: (method: string, params: unknown) => {
       told.push({ method, params });
+      order.push(method);
     },
   };
   return {
     session: s as unknown as AppSession,
     asked,
     told,
+    /** 要求と通知のメソッド（出た順） */
+    order,
     handlers: () => states.size + apps.size,
     state(kind: string) {
       s.state = { kind };
@@ -264,6 +269,42 @@ describe("createAppPort", () => {
     ]);
     assert.deepEqual(b.log, []);
     assert.equal(f.handlers(), 0);
+  });
+
+  it("送ってすぐ見るのをやめても、送ったものは app.leave より先に届く", async () => {
+    const f = fakeSession();
+    const a = startLog(f);
+    await f.next("app.open").ok(opened(1));
+    a.port.send(["a"]);
+    a.port.send(["b"]);
+    a.stop();
+    await settled();
+    assert.deepEqual(f.next("app.send").params.messages, ["a", "b"]);
+    assert.deepEqual(f.order, ["app.open", "app.send", "app.leave"]);
+    assert.equal(f.asked.length, 0);
+  });
+
+  it("app.open の返事の前に送って見るのをやめたら、返事が来てから送る", async () => {
+    const f = fakeSession();
+    const { port, stop } = startLog(f);
+    await f.next("app.open").ok(opened(1, 5));
+    port.send(["a"]);
+    await settled();
+    port.send(["b"]);
+    f.state("reconnecting");
+    f.state("connected");
+    port.send(["c"]);
+    f.asked.shift(); // 返事が来ないまま切れた app.send
+    f.order.length = 0;
+    stop();
+    await settled();
+    assert.deepEqual(f.order, []);
+    await f.next("app.open").ok(opened(1, 6, 2)); // a までが届いていた
+    const send = f.next("app.send");
+    assert.deepEqual(send.params.messages, ["b", "c"]);
+    assert.deepEqual(f.order, ["app.send", "app.leave"]);
+    await send.fail(busy()); // 断られても、何も起きない
+    assert.equal(f.asked.length, 0);
   });
 
   it("つながっていなければ、つながってから始める", async () => {

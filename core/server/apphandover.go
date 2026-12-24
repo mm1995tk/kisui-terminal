@@ -6,6 +6,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -30,12 +31,18 @@ type handoverApp struct {
 	Queue    []byte `json:"queue,omitempty"`
 	Partial  []byte `json:"partial,omitempty"`
 	Received int64  `json:"received"` // app.received
+	// ExitCode は、App がもう知らせた終了コード（app.exitCode。終わりかけの App を渡すとき）。まだなら -1。送らない serve からは nil
+	ExitCode *int `json:"exitCode,omitempty"`
+	// Gone は、プロセスがもう終わっている（残りを読んでいる途中）。新しい serve は、使い回されうる PID のプロセスに触らない
+	Gone bool `json:"gone,omitempty"`
 }
 
 // freeze は読み書きを止める。止まらなければ error（読んだものを、遅い Window に送っている間など）。
 func (a *app) freeze() error {
-	a.change(func() { a.frozen = true })
-	_ = a.conn.SetDeadline(pastDeadline)
+	a.change(func() {
+		a.frozen = true
+		a.setDeadlines()
+	})
 	late := false
 	t := time.AfterFunc(handoverPauseTimeout, func() { a.change(func() { late = true }) })
 	defer t.Stop()
@@ -52,25 +59,29 @@ func (a *app) freeze() error {
 
 // unfreeze は止めた読み書きを続ける。
 func (a *app) unfreeze() {
-	_ = a.conn.SetDeadline(time.Time{})
-	a.change(func() { a.frozen = false })
+	a.change(func() {
+		a.frozen = false
+		a.setDeadlines()
+	})
 }
 
 // all は動いている App。
 func (m *appManager) all() []*app {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]*app, 0, len(m.m))
-	for _, a := range m.m {
-		out = append(out, a)
-	}
-	slices.SortFunc(out, func(a, b *app) int { return strings.Compare(a.id, b.id) })
-	return out
+	return slices.SortedFunc(maps.Values(m.m), func(a, b *app) int { return strings.Compare(a.id, b.id) })
 }
 
-// pauseApps は App の読み書きを止める。
+// unsettled は、動いている App と、終わったがペインの後片付けが済んでいない App（leaving）。
+func (m *appManager) unsettled() []*app {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.AppendSeq(slices.Collect(maps.Values(m.m)), maps.Keys(m.leaving))
+}
+
+// pauseApps は App の読み書きを止める。終わった App は、ペインを閉じ終えるまで待つ（ペインだけを次の serve に渡さないように）。
 func (s *Server) pauseApps(undo *undoList) error {
-	for _, a := range s.apps.all() {
+	for _, a := range s.apps.unsettled() {
 		undo.add(a.unfreeze)
 		if err := a.freeze(); err != nil {
 			return err
@@ -86,7 +97,10 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 			return errSuccessorNoApps
 		}
 		a.mu.Lock()
-		h := handoverApp{Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1, Queue: a.queue, Partial: a.partial, Received: a.received}
+		h := handoverApp{
+			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
+			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode), Gone: isClosed(a.gone),
+		}
 		a.mu.Unlock()
 		var err error
 		if h.FD, err = fds.add(a.conn); err != nil {
@@ -123,18 +137,15 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 		}
 		a := newApp(s.apps, h.Workspace, h.ID, conn, stderr, nil, p)
 		a.queue, a.partial, a.received = h.Queue, h.Partial, h.Received
+		if h.ExitCode != nil {
+			a.exitCode = *h.ExitCode
+		}
+		if h.Gone {
+			close(a.gone)
+		}
 		s.apps.m[a.id] = a
 	}
 	return nil
-}
-
-// reapApps は、渡した自分の子の App が終わったら刈り取る（reapShells と同じ）。
-func (s *Server) reapApps() {
-	for _, a := range s.apps.all() {
-		if a.cmd != nil {
-			go func() { _ = a.cmd.Wait() }()
-		}
-	}
 }
 
 // dropApps は、次の serve に渡した（または、受け取ったが動かさない）App の、こちらの fd を閉じる。App は動き続ける。

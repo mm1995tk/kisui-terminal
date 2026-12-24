@@ -35,11 +35,13 @@ type appManager struct {
 	mu     sync.Mutex
 	m      map[string]*app
 	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
-	closed bool              // shutdown が始まった。以後は始めない
+	// leaving は、自分で終わって、まだペインの後片付け（app.finish）が済んでいない App。引き継ぎは、済むまで待つ
+	leaving map[*app]struct{}
+	closed  bool // shutdown が始まった。以後は始めない
 }
 
 func newAppManager(srv *Server) *appManager {
-	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, closed: false}
+	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, closed: false}
 }
 
 // open は、ペイン e の App を（動いていなければ始めて）返す。
@@ -144,7 +146,7 @@ func (m *appManager) waitEnding() {
 	}
 }
 
-// ended は、App a が終わった。ペインを閉じて終わらせたもので（close のあとで）なければ true。
+// ended は、App a が終わった。ペインを閉じて終わらせたもので（close のあとで）なければ true で、ペインの後片付けが済んだら settled を呼ぶ。
 func (m *appManager) ended(a *app) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -153,7 +155,15 @@ func (m *appManager) ended(a *app) bool {
 		return false
 	}
 	delete(m.m, a.id)
+	m.leaving[a] = struct{}{}
 	return true
+}
+
+// settled は、終わった App a のペインの後片付けが済んだ。
+func (m *appManager) settled(a *app) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.leaving, a)
 }
 
 // viewerGone は、接続 ss が閉じた。ss に出していた App は、次の app.open まで、出すものを捨てる。
