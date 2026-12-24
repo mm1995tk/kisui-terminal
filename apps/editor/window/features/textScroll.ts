@@ -16,7 +16,7 @@ export const SETTLE_MS = 150;
 export const WAIT_LINES_MS = 250;
 /** スクロールする要素と、その中の行に頼むこと。 */
 export interface ScrollHost {
-  /** 位置を書き、実際に動いた所を返す（端で止まる） */
+  /** 位置を書き、実際に動いた所を返す（端で止まる）。隠れていて動かせなければ、頼んだ所を返す */
   write(to: ScrollPos): ScrollPos;
   /** 動ける端 */
   end(): ScrollPos;
@@ -170,8 +170,13 @@ export class TextScroll {
   /** 見えている高さが変わった（0 なら、隠れた）。at は、要素の今の位置。 */
   resized(height: number, at: ScrollPos): void {
     const was = this.height;
+    const goal = this.goal;
     this.height = height;
-    if (height === 0) return;
+    if (height === 0) {
+      // 向かっていた所を、次に出したときの所にする
+      if (goal) this.drive(goal);
+      return this.stop();
+    }
     if (was > 0) return this.scrolled(at);
     // 隠れている間に、WebView が位置を失っていることがある
     this.set(this.host.write(this.pos));

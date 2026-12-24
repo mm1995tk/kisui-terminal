@@ -147,7 +147,8 @@ export class TextSurface {
         write: (to) => {
           scroll.scrollTop = to.top;
           scroll.scrollLeft = to.left;
-          return this.read();
+          // 隠れている間は、書いても動かず、0 と読める
+          return scroll.clientHeight > 0 ? this.read() : to;
         },
         end: () => this.end,
         has: (top) => this.has(top),

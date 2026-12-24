@@ -64,6 +64,13 @@ class Box {
     return this;
   }
 
+  /** 隠す。WebView は位置を失う。 */
+  hide(): void {
+    this.height = 0;
+    this.at = { top: 0, left: 0 };
+    this.scroll.resized(0, this.at);
+  }
+
   /** 人が動かす（行と桁）。 */
   byHand(to: Partial<ScrollPos>): void {
     this.at = this.clip({
@@ -163,6 +170,49 @@ describe("TextScroll", () => {
         settle(b);
         assert.deepEqual(b.seen, [0, 0]);
       }
+    });
+  });
+
+  describe("隠れている間", () => {
+    it("隠れる前の位置に戻す", () => {
+      const b = new Box({ over: 50 }).show();
+      b.byHand({ top: 30, left: 10 });
+      settle(b);
+      b.hide();
+      b.show();
+      settle(b);
+      assert.deepEqual(b.seen, [30, 10]);
+      assert.equal(b.views.length, 1);
+    });
+
+    it("shj に頼まれた所は、出したときに見える", () => {
+      for (const from of [0, 30]) {
+        const b = new Box().show();
+        b.byHand({ top: from });
+        settle(b);
+        b.hide();
+        b.scroll.ask(ask(200), false);
+        b.show();
+        assert.deepEqual(b.seen, [200, 0]);
+      }
+    });
+
+    it("動いている途中で隠れたら、出したときは着いた所にある", () => {
+      const [a, b] = [new Box().show(), new Box().show()];
+      b.scroll.link(a.scroll);
+      a.scroll.ask(ask(15), false);
+      a.scroll.step(performance.now() + EASE_MS / 2);
+      b.hide();
+      a.hide();
+      b.show();
+      a.show();
+      assert.deepEqual(
+        [a.seen, b.seen],
+        [
+          [15, 0],
+          [15, 0],
+        ],
+      );
     });
   });
 });
