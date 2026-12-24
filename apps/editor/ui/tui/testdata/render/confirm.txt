@@ -26,5 +26,5 @@
                     │
                     │
                     │
-                    │
+ y Discard and close  n Keep editing
  NOR     a.txt を閉じますか？ (y/n)

@@ -37,11 +37,16 @@ const choice = (
 });
 
 /** 見本の行：この PC の config.local.toml の接続・config.toml の接続の上書き・config.toml の接続・リモートのマシンの接続。 */
-function picker(): DbPicker {
+function picker(variants = false): DbPicker {
   return {
     gws: "g1",
     loading: false,
     choices: [
+      ...(variants
+        ? ["dev", "prod"].map((variant) =>
+            choice("orders", LOCAL, T("machine.local"), { variant }),
+          )
+        : []),
       choice("shop-dev", LOCAL, T("machine.local")),
       choice("shop", LOCAL, T("machine.local"), { readOnly: true }),
       choice("analytics", LOCAL, T("machine.local"), {
@@ -58,6 +63,13 @@ function picker(): DbPicker {
 
 const local: LocalDbConnections = {
   local: [
+    {
+      ...emptyFields(),
+      name: "orders",
+      user: "app",
+      editable: false,
+      overrides: false,
+    },
     {
       ...emptyFields(),
       name: "shop-dev",
@@ -80,10 +92,12 @@ const local: LocalDbConnections = {
 type Args = {
   /** この PC の設定を読めなかった */
   unreadable?: boolean;
+  /** 初めの接続に、環境の変種がある */
+  variants?: boolean;
   onChoose: () => void;
   onAdd: () => void;
   onEdit: () => void;
-  onRemove: () => void;
+  onRemove: () => Promise<string[]>;
   onCancel: () => void;
 };
 
@@ -93,28 +107,32 @@ const meta = {
     onChoose: fn(),
     onAdd: fn(),
     onEdit: fn(),
-    onRemove: fn(),
+    onRemove: fn(async () => []),
     onCancel: fn(),
   },
-  render: (args) => (
-    <DbConnectionPicker
-      picker={picker()}
-      local={args.unreadable ? undefined : local}
-      localError={
-        args.unreadable
-          ? T("dbConn.note.listFailed", {
-              error: "config.local.toml:3: TOML として読めません",
-            })
-          : undefined
-      }
-      editing={false}
-      onChoose={args.onChoose}
-      onAdd={args.onAdd}
-      onEdit={args.onEdit}
-      onRemove={args.onRemove}
-      onCancel={args.onCancel}
-    />
-  ),
+  render: (args) => {
+    // アプリの controller と同じく、行は作り直さない（聞いている行を、行そのもので見分けるため）
+    const shown = picker(args.variants);
+    return (
+      <DbConnectionPicker
+        picker={shown}
+        local={args.unreadable ? undefined : local}
+        localError={
+          args.unreadable
+            ? T("dbConn.note.listFailed", {
+                error: "config.local.toml:3: TOML として読めません",
+              })
+            : undefined
+        }
+        editing={false}
+        onChoose={args.onChoose}
+        onAdd={args.onAdd}
+        onEdit={args.onEdit}
+        onRemove={args.onRemove}
+        onCancel={args.onCancel}
+      />
+    );
+  },
 } satisfies Meta<Args>;
 
 export default meta;
@@ -125,6 +143,23 @@ type Story = StoryObj<typeof meta>;
  * j で config.toml の接続（analytics）・リモートの接続（warehouse）に移ると、Key footer に直せない理由が出て、edit・remove が消える。
  */
 export const Default: Story = {};
+
+/** 消せる行で d：その行の中で確かめる（行が赤くなり、消すと起きることを Key footer の上に出す）。 */
+export const Removing: Story = {
+  play: ({ canvasElement }) => {
+    const list = canvasElement.ownerDocument.querySelector(".card-rows");
+    // 開いたときのフォーカスは次のマイクロタスクで移るので、キーは一覧に直に渡す
+    list?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "d", bubbles: true }),
+    );
+  },
+};
+
+/** 変種のある接続で d：設定の同じ項目なので、変種の行が全部赤くなり、全部消えることも出す。 */
+export const RemovingVariants: Story = {
+  args: { variants: true },
+  play: Removing.play,
+};
 
 /** この PC の設定を読めなかった（印は付かず、理由を一覧の下に出す）。 */
 export const LocalUnreadable: Story = { args: { unreadable: true } };

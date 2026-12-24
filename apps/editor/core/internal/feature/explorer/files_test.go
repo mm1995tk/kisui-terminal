@@ -135,17 +135,13 @@ func TestRename(t *testing.T) {
 func TestDelete(t *testing.T) {
 	tree, root := treeWith(t)
 	dir := filepath.Join(root, "dir")
-	q := asked(t, tree.Delete())
-	if q.Initial != "" || !reflect.DeepEqual(q.Question, msg.T("app.confirmdelete", "dir")) {
-		t.Errorf("%+v", q)
-	}
-	for _, no := range []string{"", "n", "yes"} {
-		same(t, tree.Answered(q, no))
-	}
+	q := Confirm{Question: msg.T("app.confirmdelete", "dir"), Yes: msg.T("confirm.delete"), No: msg.T("confirm.keep"), path: dir}
+	same(t, tree.Delete(), q)
 	if !exists(dir) {
-		t.Fatal("deleted without a y")
+		t.Fatal("deleted without a yes")
 	}
-	same(t, tree.Answered(q, " Y "), Notice{Msg: msg.T("app.deleted", "dir"), Bad: false})
+	tree.Reveal(filepath.Join(root, "top.txt")) // the question stays about the entry it was asked for
+	same(t, tree.Confirmed(q), Notice{Msg: msg.T("app.deleted", "dir"), Bad: false})
 	if exists(dir) || !reflect.DeepEqual(names(tree), []string{"top.txt"}) {
 		t.Errorf("not deleted: rows = %v", names(tree))
 	}

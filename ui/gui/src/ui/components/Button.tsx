@@ -10,8 +10,8 @@ import "./button.css";
  * busy の間は押せなくし、aria-busy を立てる（字を「…しています」に変えるのは呼ぶ側）。
  */
 export function Button(props: {
-  /** 主の操作（Dialog に 1 つ、並びの右端）なら "primary"。省くと "secondary"（やめる・閉じる・ほかの操作） */
-  variant?: "primary" | "secondary";
+  /** 主の操作（Dialog に 1 つ、並びの右端）なら "primary"。それが消す・終わらせる・捨てる操作なら "danger"。省くと "secondary"（やめる・閉じる・ほかの操作） */
+  variant?: "primary" | "danger" | "secondary";
   /** 省くと "button"。form の中で送るボタンだけ "submit"（Enter で送れる） */
   type?: "button" | "submit";
   /** submit のボタンが Dialog の Key footer（form の外）にあるとき、送る form の id */

@@ -1,76 +1,41 @@
 // コーディングエージェントが DB のタブの入力欄に SQL を書こうとしたとき（`kisui db propose`。#382）、入力欄に SQL があれば、
-// 上書きしてよいかを聞く Dialog。Enter と「上書きする」で上書き、Esc と「やめる」でやめる。どちらでも SQL は実行しない。
+// 上書きしてよいかを聞く Dialog（キーは ConfirmCard.tsx）。どちらを選んでも SQL は実行しない。
 // 聞く・答えを返すのは apps/db/features/proposeController.ts。
 import { T } from "#gui/i18n/index.ts";
-import { onCleanup, onMount, type JSX } from "solid-js";
+import type { JSX } from "solid-js";
 
-import { isProposeEnter } from "../features/propose.ts";
 import type { DbProposeAsk } from "../features/proposeController.ts";
-import { Button } from "#gui/ui/components/Button.tsx";
-import {
-  CardActions,
-  CardBody,
-  CardText,
-  CardTitle,
-  ModalCard,
-} from "#gui/ui/components/Card.tsx";
+import { CardText } from "#gui/ui/components/Card.tsx";
+import { ConfirmCard } from "#gui/ui/components/ConfirmCard.tsx";
 import styles from "./DbProposeDialog.module.css";
 
-/** 上書きしてよいかを聞く Dialog。答えは onReply に渡す（false はやめた。Esc もやめる）。 */
+/** 上書きしてよいかを聞く Dialog。答えは onReply に渡す（false はやめた）。上書きすると今の SQL が消えるので、実行のボタンは赤い。 */
 export function DbProposeDialog(props: {
   ask: DbProposeAsk;
   onReply: (yes: boolean) => void;
 }): JSX.Element {
-  let body!: HTMLDivElement;
-  const opened = performance.now();
-  // フォーカスは Dialog そのものにある（focusSelf）ので、Enter は Dialog（dialog）で受ける
-  const onKeyDown = (e: KeyboardEvent) => {
-    const onButton = e.target instanceof HTMLButtonElement;
-    if (!isProposeEnter(e, performance.now() - opened, onButton)) return;
-    e.preventDefault();
-    props.onReply(true);
-  };
-  let dialog: HTMLElement | null = null;
-  onMount(() => {
-    dialog = body.closest("dialog");
-    dialog?.addEventListener("keydown", onKeyDown);
-  });
-  onCleanup(() => dialog?.removeEventListener("keydown", onKeyDown));
-
   return (
-    <ModalCard
+    <ConfirmCard
       label={T("db.propose.label")}
+      title={T("db.propose.title", { connection: props.ask.connection })}
       width={640}
-      focusSelf
-      onCancel={() => props.onReply(false)}
-      header={
-        <CardTitle>
-          {T("db.propose.title", { connection: props.ask.connection })}
-        </CardTitle>
-      }
-      footer={
-        <CardActions>
-          <Button onClick={() => props.onReply(false)}>
-            {T("button.cancelAlt")}
-          </Button>
-          <Button variant="primary" onClick={() => props.onReply(true)}>
-            {T("db.propose.yes")}
-          </Button>
-        </CardActions>
-      }
+      yes={T("db.propose.yes")}
+      no={T("confirm.no")}
+      danger
+      asked
+      onYes={() => props.onReply(true)}
+      onNo={() => props.onReply(false)}
     >
-      <CardBody ref={body}>
-        <CardText>
-          {T("db.propose.text", {
-            connection: props.ask.connection,
-            machine: props.ask.machine,
-          })}
-        </CardText>
-        <CardText>{T("db.propose.new")}</CardText>
-        <pre class={styles.sql}>{props.ask.sql}</pre>
-        <CardText>{T("db.propose.current")}</CardText>
-        <pre class={styles.sql}>{props.ask.current}</pre>
-      </CardBody>
-    </ModalCard>
+      <CardText>
+        {T("db.propose.text", {
+          connection: props.ask.connection,
+          machine: props.ask.machine,
+        })}
+      </CardText>
+      <CardText>{T("db.propose.new")}</CardText>
+      <pre class={styles.sql}>{props.ask.sql}</pre>
+      <CardText>{T("db.propose.current")}</CardText>
+      <pre class={styles.sql}>{props.ask.current}</pre>
+    </ConfirmCard>
   );
 }

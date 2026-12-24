@@ -4,14 +4,8 @@
 import { For, Show, type JSX } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
-import { Button } from "../../components/Button.tsx";
-import {
-  ModalCard,
-  CardBody,
-  CardTitle,
-  CardText,
-  CardActions,
-} from "../../components/Card.tsx";
+import { CardText } from "../../components/Card.tsx";
+import { ConfirmCard } from "../../components/ConfirmCard.tsx";
 import { formatBytes } from "../../../features/file-transfer/transfer.ts";
 import {
   canAllowTransfer,
@@ -19,85 +13,69 @@ import {
 } from "../../../features/file-transfer/transferPrompt.ts";
 import { readRows } from "./transferRows.ts";
 
-/** 頼みが無ければ何も出さない。Esc と「許さない」は断り。 */
+/** 頼みが無ければ何も出さない。 */
 export function TransferDialog(): JSX.Element {
   return (
     <Show when={currentTransferPrompt()} keyed>
       {(ask) => (
-        <ModalCard
+        <ConfirmCard
           label={T("transfer.label")}
-          focusSelf
-          onCancel={() => ask.resolve(false)}
-          header={
-            <CardTitle>
-              {T(
-                ask.info.direction === "read"
-                  ? "transfer.read.title"
-                  : "transfer.write.title",
-              )}
-            </CardTitle>
-          }
-          footer={
-            <CardActions>
-              <Button onClick={() => ask.resolve(false)}>
-                {T("transfer.deny")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!canAllowTransfer()}
-                onClick={() => ask.resolve(true)}
-              >
-                {T("transfer.allow")}
-              </Button>
-            </CardActions>
-          }
+          title={T(
+            ask.info.direction === "read"
+              ? "transfer.read.title"
+              : "transfer.write.title",
+          )}
+          yes={T("transfer.allow")}
+          no={T("confirm.deny")}
+          asked
+          canAllow={canAllowTransfer()}
+          onYes={() => ask.resolve(true)}
+          onNo={() => ask.resolve(false)}
         >
-          <CardBody>
-            <Show
-              when={ask.info.direction === "read" ? ask.info : undefined}
-              keyed
-              fallback={
-                <>
-                  <CardText>{T("transfer.write.direction")}</CardText>
-                  <CardText>{T("transfer.write.ask")}</CardText>
-                  <CardText>
-                    {T("transfer.write.destination", {
-                      path:
-                        ask.info.direction === "write"
-                          ? ask.info.destination
-                          : "",
-                    })}
-                  </CardText>
-                  <CardText>{T("transfer.write.note")}</CardText>
-                </>
-              }
-            >
-              {(read) => (
-                <>
-                  <CardText>{T("transfer.read.direction")}</CardText>
-                  <CardText>{T("transfer.read.ask")}</CardText>
-                  <CardText>
-                    {T("transfer.read.total", {
-                      files: read.files,
-                      size: formatBytes(read.totalSize),
-                    })}
-                  </CardText>
-                  {/* 許すと読まれるものの全部。多いときは、この一覧の中でスクロールする
+          <Show
+            when={ask.info.direction === "read" ? ask.info : undefined}
+            keyed
+            fallback={
+              <>
+                <CardText>{T("transfer.write.direction")}</CardText>
+                <CardText>{T("transfer.write.ask")}</CardText>
+                <CardText>
+                  {T("transfer.write.destination", {
+                    path:
+                      ask.info.direction === "write"
+                        ? ask.info.destination
+                        : "",
+                  })}
+                </CardText>
+                <CardText>{T("transfer.write.note")}</CardText>
+              </>
+            }
+          >
+            {(read) => (
+              <>
+                <CardText>{T("transfer.read.direction")}</CardText>
+                <CardText>{T("transfer.read.ask")}</CardText>
+                <CardText>
+                  {T("transfer.read.total", {
+                    files: read.files,
+                    size: formatBytes(read.totalSize),
+                  })}
+                </CardText>
+                {/* 許すと読まれるものの全部。多いときは、この一覧の中でスクロールする
                       （Tab で一覧にフォーカスを移すと、矢印・PageDown などブラウザのふつうのキーで動く） */}
-                  <ul
-                    class="transfer-list"
-                    tabIndex={0}
-                    aria-label={T("transfer.read.list")}
-                  >
-                    <For each={readRows(read.items)}>
-                      {(row) => <li>{row}</li>}
-                    </For>
-                  </ul>
-                </>
-              )}
-            </Show>
-          </CardBody>
-        </ModalCard>
+                <ul
+                  class="transfer-list"
+                  tabIndex={0}
+                  aria-label={T("transfer.read.list")}
+                >
+                  <For each={readRows(read.items)}>
+                    {(row) => <li>{row}</li>}
+                  </For>
+                </ul>
+              </>
+            )}
+          </Show>
+        </ConfirmCard>
       )}
     </Show>
   );

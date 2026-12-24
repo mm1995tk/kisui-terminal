@@ -7,7 +7,6 @@ import type { KeyLike } from "../commands/guiKeys.ts";
 import {
   addItem,
   cannotDo,
-  contextConfirmKey,
   contextEntryKey,
   contextKey,
   fixedFrom,
@@ -509,14 +508,6 @@ describe("一覧の Dialog のキー", () => {
     assert.equal(contextKey(key("Enter", { isComposing: true })), null);
     assert.equal(contextKey(key("Enter", { keyCode: 229 })), null);
     assert.equal(contextKey(key("x")), null);
-  });
-
-  it("消すかを聞いている間は、y と n だけを受ける", () => {
-    assert.equal(contextConfirmKey(key("y")), "yes");
-    assert.equal(contextConfirmKey(key("n")), "no");
-    for (const k of ["Enter", "d", "j", "a"])
-      assert.equal(contextConfirmKey(key(k)), null, k);
-    assert.equal(contextConfirmKey(key("y", { ctrlKey: true })), null);
   });
 
   it("足す入力欄は、修飾キーの無い Enter（変換の確定ではないもの）で登録する", () => {

@@ -15,14 +15,12 @@ import {
 } from "./connectionForm.ts";
 import type { DbChoice } from "./model.ts";
 
-/** 足す・直す・消す Dialog に出すもの。 */
+/** 足す・直す Dialog に出すもの。 */
 export interface DbConnForm {
-  mode: "add" | "edit" | "remove";
-  /** 直す・消す接続の、今の名前 */
+  mode: "add" | "edit";
+  /** 直す接続の、今の名前 */
   name?: string;
-  /** 直す・消す接続が、config.toml の同じ名前の接続に代わっている（消すと config.toml の接続に戻る） */
-  overrides?: boolean;
-  /** 入力欄の初めの中身（消すときは使わない） */
+  /** 入力欄の初めの中身 */
   fields: DbConnectionFields;
   /** 書いている最中 */
   busy: boolean;
@@ -58,22 +56,37 @@ export function createDbConnections(deps: {
     setForm({ mode: "add", fields: emptyFields(), busy: false, errors: [] });
   }
 
-  /** 選んでいる接続 c を直す（mode が edit）・消す（remove）Dialog を開く。変えられない接続なら何もしない（理由は Dialog の Key footer に出ている）。 */
-  function openFor(mode: "edit" | "remove", c: DbChoice | undefined) {
+  /** 選んでいる接続 c を直す Dialog を開く。直せない接続なら何もしない（理由は Dialog の Key footer に出ている）。 */
+  function openEdit(c: DbChoice | undefined) {
     const s = rowEditState(c, untrack(local));
-    if (s.kind !== "edit" && !(mode === "remove" && s.kind === "removeOnly"))
-      return;
+    if (s.kind !== "edit") return;
     setForm({
-      mode,
+      mode: "edit",
       name: s.entry.name,
-      overrides: s.entry.overrides,
       fields: fieldsOf(s.entry),
       busy: false,
       errors: [],
     });
   }
 
-  /** Dialog の「Save」「Remove」：書く。書けたら Dialog を閉じて一覧を聞き直し、書けなければ理由を出す。 */
+  /**
+   * 接続 c を消す（接続を選ぶ Dialog の行で確かめたあと）。消せたら一覧を聞き直す。消せない接続なら何もしない。
+   * 書けなければ、その理由を返す。
+   */
+  async function remove(c: DbChoice): Promise<string[]> {
+    const s = rowEditState(c, untrack(local));
+    if (s.kind !== "edit" && s.kind !== "removeOnly") return [];
+    try {
+      setLocal(await deps.config.edit({ kind: "remove", name: s.entry.name }));
+      setLocalError(undefined);
+      deps.refresh();
+      return [];
+    } catch (e) {
+      return editErrorLines(e);
+    }
+  }
+
+  /** Dialog の「Save」：書く。書けたら Dialog を閉じて一覧を聞き直し、書けなければ理由を出す。 */
   async function submit(fields: DbConnectionFields) {
     const f = untrack(form);
     if (!f || f.busy) return;
@@ -82,9 +95,7 @@ export function createDbConnections(deps: {
       const after = await deps.config.edit(
         f.mode === "add"
           ? { kind: "add", connection: fields }
-          : f.mode === "edit"
-            ? { kind: "update", name: f.name ?? "", connection: fields }
-            : { kind: "remove", name: f.name ?? "" },
+          : { kind: "update", name: f.name ?? "", connection: fields },
       );
       setLocal(after);
       setLocalError(undefined);
@@ -108,10 +119,11 @@ export function createDbConnections(deps: {
     /** 手元の設定を読めなかった理由 */
     localDbError: localError,
     loadLocal,
-    /** 足す・直す・消す Dialog（出していなければ null） */
+    /** 足す・直す Dialog（出していなければ null） */
     connForm: form,
     openConnAdd: openAdd,
-    openConnFor: openFor,
+    openConnEdit: openEdit,
+    removeConn: remove,
     submitConnForm: (fields: DbConnectionFields) => void submit(fields),
     closeConnForm: close,
   };

@@ -57,7 +57,7 @@ func (a *Core) cancelProposal(reply chan<- ide.Reply) {
 }
 
 // handleProposalKey drives the first pending proposal with the table of
-// AreaProposal: Enter accepts, Esc rejects.
+// AreaProposal: y accepts, n and Esc reject.
 func (a *Core) handleProposalKey(msg keys.Key) []Effect {
 	effs, _ := a.areaKey(AreaProposal, msg.String())
 	return effs

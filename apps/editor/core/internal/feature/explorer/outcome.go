@@ -33,6 +33,14 @@ type Ask struct {
 	path     string // the entry the question is about, when it is about one
 }
 
+// Confirm is a question to put to the person that yes or no answers; Yes and No
+// say what the answers do. Give it to Tree.Confirmed when they say yes.
+type Confirm struct {
+	Question msg.Msg
+	Yes, No  msg.Msg
+	path     string // the entry to delete
+}
+
 // Renamed says that From was renamed to To on disk. Once the open files are
 // moved along, give it to Tree.ShowRenamed.
 type Renamed struct{ From, To string }
@@ -47,6 +55,7 @@ func (Open) isOutcome()    {}
 func (Peek) isOutcome()    {}
 func (Focus) isOutcome()   {}
 func (Ask) isOutcome()     {}
+func (Confirm) isOutcome() {}
 func (Renamed) isOutcome() {}
 func (Notice) isOutcome()  {}
 

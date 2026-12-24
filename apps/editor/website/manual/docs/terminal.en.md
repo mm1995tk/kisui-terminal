@@ -22,7 +22,7 @@ The keys that shijimi handles are:
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+Q` | Quit shijimi |
+| `Ctrl+Q` | Quit shijimi. With unsaved files, the status line asks first: `y` discards them and quits, `n` or `Esc` goes on editing |
 | ``Ctrl+` `` | Close the terminal |
 
 There is one terminal. For several, use a multiplexer such as herdr or tmux. When the shell exits, the panel closes, and the next time you open it a new shell starts.

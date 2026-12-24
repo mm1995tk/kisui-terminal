@@ -12,7 +12,7 @@ import (
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
 func (a *Core) HandlePaste(in keys.Paste) []Effect {
-	if a.Trust.Ask != nil || a.closing.outside != nil {
+	if a.Trust.Ask != nil || a.leaving != nil {
 		// nothing happens until the question is answered (handleTrustKey, handleConfirmKey)
 		return nil
 	}

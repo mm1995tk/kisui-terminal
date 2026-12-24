@@ -9,7 +9,7 @@ import type {
   TabItem,
 } from "../../../features/workspaces/rows.ts";
 import { InlineInput } from "../../components/InlineInput.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
+import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { TabRow } from "../sidebar/workspaces/TabRow.tsx";
 import { type MachineChoice, SwitcherNewTab } from "./SwitcherNewTab.tsx";
 
@@ -26,7 +26,7 @@ export interface RowEdit {
 }
 
 /**
- * 行の右端：鉛筆（名前を変える）と ✕（閉じる）。どの行にもいつも出す。名前を変えている間は出さず、閉じる確認の間は、キーの y と n だけを出す。
+ * 行の右端：鉛筆（名前を変える）と ✕（閉じる）。どの行にもいつも出す。名前を変えている間は出さず、閉じる確認の間は、代わりに問い（ConfirmInline）を出す。
  */
 function RowActions(props: {
   row: Row;
@@ -34,6 +34,7 @@ function RowActions(props: {
   confirming: boolean;
   onRename: () => void;
   onClose: () => void;
+  onConfirm: (yes: boolean) => void;
 }): JSX.Element {
   const r = () => props.row;
   return (
@@ -74,20 +75,20 @@ function RowActions(props: {
         </Show>
       }
     >
-      <span
-        class="switch-confirm"
-        role="alert"
-        aria-label={T("switcher.confirmClose", { title: r().band.title })}
-      >
-        <Kbd>y</Kbd> <Kbd>n</Kbd>
-      </span>
+      <ConfirmInline
+        ask={T("confirm.close")}
+        label={T("confirm.closeLabel", { name: r().band.title })}
+        yes={T("confirm.keys.close")}
+        onYes={() => props.onConfirm(true)}
+        onNo={() => props.onConfirm(false)}
+      />
     </Show>
   );
 }
 
 /**
  * 左の 1 行：つかむ所・マシンの色の丸・名前・鉛筆と ✕。
- * 名前を変えている間は名前の所が入力欄になり、閉じる確認の間は鉛筆と ✕ の所にキーの y と n だけが出る。
+ * 名前を変えている間は名前の所が入力欄になり、閉じる確認の間は鉛筆と ✕ の所に問いが出て、行が赤くなる。
  * 押したときにどうするか（選ぶだけか、開くか）は、呼んだ側が決める。
  */
 export function SwitcherRow(props: {
@@ -106,6 +107,8 @@ export function SwitcherRow(props: {
   onGrab: (e: PointerEvent) => void;
   onRename: () => void;
   onClose: () => void;
+  /** 閉じる確認に、マウスで答えた */
+  onConfirm: (yes: boolean) => void;
   onRenameSubmit: (name: string) => void;
   onRenameCancel: (byKey: boolean) => void;
 }): JSX.Element {
@@ -121,6 +124,7 @@ export function SwitcherRow(props: {
       data-gws={r().gws}
       data-current={r().band.focused ? "" : undefined}
       data-held-from={props.heldFrom ? "" : undefined}
+      data-confirming={props.confirming ? "" : undefined}
       aria-selected={props.selected ? "true" : "false"}
       onPointerDown={(e) => {
         fromGrip = e.target instanceof Element && !!e.target.closest(".grip");
@@ -176,6 +180,7 @@ export function SwitcherRow(props: {
         confirming={props.confirming}
         onRename={props.onRename}
         onClose={props.onClose}
+        onConfirm={props.onConfirm}
       />
     </li>
   );
