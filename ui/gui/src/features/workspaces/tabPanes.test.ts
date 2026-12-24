@@ -4,8 +4,8 @@ import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
-import type { TabsState } from "../browser/tabs.ts";
-import type { TermGroup } from "../terminal/group.ts";
+import type { TabsState } from "#apps/browser/features/tabs.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { paneKey } from "./mixed.ts";
 import {
   browserKey,

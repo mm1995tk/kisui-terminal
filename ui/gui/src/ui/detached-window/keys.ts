@@ -1,6 +1,6 @@
 // Detached Window のキーの受け方（#614）。Main Window のリーダー（Cmd+K / Ctrl+Shift+K）と同じキーで入り、その Window にある
 // タブに行える操作だけの木（features/commands/commands.ts の detachedLeader）を使う。リーダーを通さない Shortcut は、タブの中身が
-// 自分で受ける（page.tsx が、features/terminal/detachedKeys.ts で受ける）。リサイズモードの中は、キーをすべてリサイズモードに渡す。
+// 自分で受ける（page.tsx が、apps/terminal/features/detachedKeys.ts で受ける）。リサイズモードの中は、キーをすべてリサイズモードに渡す。
 // キーは、画面（window）の keydown の捕獲で受ける。画面より先に、中身（ターミナルなど）が読む前に取るため。
 // 内蔵ブラウザのページにキーがあるときは、殻がキーをこの画面に移して知らせてくる（onPageKey）ので、同じ受け方に渡す。
 import { createSignal, onCleanup } from "solid-js";
@@ -16,7 +16,7 @@ import {
   type RouterState,
 } from "../../features/commands/commands.ts";
 import type { KeyLike } from "../../features/commands/guiKeys.ts";
-import { resizeKeyName } from "../../features/terminal/resizeKeys.ts";
+import { resizeKeyName } from "#apps/terminal/features/resizeKeys.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";
 
 /** キーの処理が使う、出している Tab の様子と操作。 */
@@ -25,7 +25,7 @@ export interface TabControl {
   modal: () => boolean;
   /** リサイズモードの中か（中の間は、キーをすべて resizeKey に渡す） */
   resizing: () => boolean;
-  /** リサイズモードで key（features/terminal/resizeKeys.ts の resizeKeyName の名前）を押した */
+  /** リサイズモードで key（apps/terminal/features/resizeKeys.ts の resizeKeyName の名前）を押した */
   resizeKey: (key: string) => void;
   /** ペインの Dialog（Actions for this tab）を開けるか（ターミナルのタブ・種類の違う Pane を並べた Tab。開けなければ、リーダーの `a` が出ない） */
   hasPanes: () => boolean;

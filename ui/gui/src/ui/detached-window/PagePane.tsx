@@ -3,7 +3,7 @@
 import { onCleanup, onMount, type JSX } from "solid-js";
 
 import type { PaneView } from "#base/panes/app.ts";
-import { PAGE_INSET, type Bounds } from "../modules/browser/overlay.ts";
+import { PAGE_INSET, type Bounds } from "#apps/browser/ui/overlay.ts";
 import type { DetachedPages } from "./pages.ts";
 
 /** 内蔵ブラウザのタブ id のページを出す Pane。 */

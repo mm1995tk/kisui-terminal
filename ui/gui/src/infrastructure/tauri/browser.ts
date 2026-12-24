@@ -1,4 +1,4 @@
-// BrowserOs（features/browser/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の殻（src-tauri/src/browser.rs）の命令と知らせ。
+// BrowserOs（apps/browser/features/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の殻（src-tauri/src/browser.rs）の命令と知らせ。
 // それぞれが何をするかは、BrowserOs の説明にある。
 
 import { invoke } from "@tauri-apps/api/core";
@@ -9,7 +9,7 @@ import type {
   BrowserOs,
   DownloadDone,
   TabPopup,
-} from "../../features/browser/os.ts";
+} from "#apps/browser/features/os.ts";
 
 /** BrowserOs の本物。殻の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
 export const tauriBrowser: BrowserOs = {

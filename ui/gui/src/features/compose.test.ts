@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
 
-import type { BrowserOs } from "./browser/os.ts";
-import type { StoredTabs } from "./browser/tabs.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { StoredTabs } from "#apps/browser/features/tabs.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";

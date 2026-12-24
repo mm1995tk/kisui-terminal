@@ -5,7 +5,7 @@
 // ここには動きを書かない。画面にも Tauri にも触らない。
 import { createSignal, untrack } from "solid-js";
 
-import { createBookmarks } from "./browser/bookmarksStore.ts";
+import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
 import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
@@ -22,19 +22,19 @@ import {
   refKey,
   type TabRef,
 } from "./workspaces/model.ts";
-import { watchCookieMismatch } from "./browser/cookieMismatch.ts";
-import { createDownloads } from "./browser/downloads.ts";
-import type { BrowserOs } from "./browser/os.ts";
-import { createPages } from "./browser/pages.ts";
-import { createBrowserTabs } from "./browser/tabsStore.ts";
+import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
+import { createDownloads } from "#apps/browser/features/downloads.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import { createPages } from "#apps/browser/features/pages.ts";
+import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
-import { createDbTabs } from "./db/controller.ts";
-import type { DbRelayOs } from "./db/detachedRelay.ts";
-import { createDbRelay } from "./db/detachedRelayStore.ts";
-import type { DbConfigFiles } from "./db/connectionForm.ts";
-import type { SaveTextFile } from "./db/export.ts";
+import { createDbTabs } from "#apps/db/features/controller.ts";
+import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
+import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
+import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
+import type { SaveTextFile } from "#apps/db/features/export.ts";
 import { createFileTree } from "./file-tree/controller.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
@@ -66,10 +66,10 @@ import { createMachineCommands } from "./sessions/machineCommands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
 import { LOCAL, type ShellApi } from "./sessions/shell.ts";
-import { createTerminals } from "./terminal/controller.ts";
-import type { TermRelayOs } from "./terminal/detachedRelay.ts";
-import { createTermRelay } from "./terminal/detachedRelayStore.ts";
-import type { OpenUrlExternally } from "./terminal/urlOpen.ts";
+import { createTerminals } from "#apps/terminal/features/controller.ts";
+import type { TermRelayOs } from "#apps/terminal/features/detachedRelay.ts";
+import { createTermRelay } from "#apps/terminal/features/detachedRelayStore.ts";
+import type { OpenUrlExternally } from "./urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createWorkspaces } from "./workspaces/controller.ts";
 import {
@@ -102,8 +102,8 @@ import {
 import { createBeside } from "./workspaces/beside.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
-import { createDbCommands } from "./db/dbCommands.ts";
-import { createBrowserCommands } from "./browser/browserCommands.ts";
+import { createDbCommands } from "#apps/db/features/dbCommands.ts";
+import { createBrowserCommands } from "#apps/browser/features/browserCommands.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
 import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";

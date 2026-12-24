@@ -17,7 +17,7 @@ import {
   explorerRow,
   startFocusStep,
 } from "./sidebar/file-tree/explorerFocus.ts";
-import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
+import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { refocusAfterGone, type KeyPlace } from "./goneTabFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */

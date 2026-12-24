@@ -21,12 +21,12 @@ import type {
 import { WorkspaceTrees } from "../file-tree/trees.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
-import { TermGroups } from "../terminal/group.ts";
+import { TermGroups } from "#apps/terminal/features/group.ts";
 import {
   LayoutRecords,
   MachineLayouts,
   type SharedTrees,
-} from "../terminal/layouts.ts";
+} from "#apps/terminal/features/layouts.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";

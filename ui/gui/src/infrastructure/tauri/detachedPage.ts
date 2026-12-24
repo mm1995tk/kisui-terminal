@@ -1,4 +1,4 @@
-// DetachedPageOs（features/browser/detachedPage.ts）の本物。Detached Window の画面が、自分の Window にある内蔵ブラウザの
+// DetachedPageOs（apps/browser/features/detachedPage.ts）の本物。Detached Window の画面が、自分の Window にある内蔵ブラウザの
 // タブのページについて呼ぶ、Tauri の殻（src-tauri/src/browser.rs）の命令と知らせ（#608）。
 //
 // 知らせは、自分の Window 宛てのものだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、ほかの
@@ -7,7 +7,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-import type { DetachedPageOs } from "../../features/browser/detachedPage.ts";
+import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
 import type { KeyLike } from "../../features/commands/guiKeys.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）の DetachedPageOs。 */

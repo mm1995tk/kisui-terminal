@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-import type { ShowOsNotification } from "../../features/terminal/notify.ts";
+import type { ShowOsNotification } from "#apps/terminal/features/notify.ts";
 
 /** 通知を出した欄が、押された・閉じられたを受け取る関数 */
 type Handler = (kind: "activated" | "closed") => void;
@@ -24,7 +24,7 @@ function ensureListening(): Promise<unknown> {
   return listening;
 }
 
-/** ShowOsNotification（features/terminal/notify.ts）の本物。Rust 側（notify.rs）に出させる。 */
+/** ShowOsNotification（apps/terminal/features/notify.ts）の本物。Rust 側（notify.rs）に出させる。 */
 export const showOsNotification: ShowOsNotification = async (
   n,
   focus,

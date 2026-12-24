@@ -12,7 +12,7 @@ export interface TermRef {
   title: string;
 }
 
-/** 内蔵ブラウザのタブ 1 つ（タブの中身は features/browser/tabs.ts が持つ）。 */
+/** 内蔵ブラウザのタブ 1 つ（タブの中身は apps/browser/features/tabs.ts が持つ）。 */
 export interface BrowserRef {
   kind: "browser";
   id: string;
@@ -22,7 +22,7 @@ export interface BrowserRef {
 
 /**
  * DB のタブ 1 つ（#347）。どのマシンの kisui serve の、どの接続（そのマシンの設定の [[db.connections]] の name）の、
- * どの環境の変種か。書きかけの SQL と結果は features/db/ が持つ。マシン・接続・変種は、開いたときから変わらない。
+ * どの環境の変種か。書きかけの SQL と結果は apps/db/features/ が持つ。マシン・接続・変種は、開いたときから変わらない。
  */
 export interface DbRef {
   kind: "db";

@@ -10,15 +10,15 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { DetachedPageOs } from "../../features/browser/detachedPage.ts";
-import type { Placement } from "../../features/browser/os.ts";
-import { samePlace } from "../../features/browser/placement.ts";
+import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
+import type { Placement } from "#apps/browser/features/os.ts";
+import { samePlace } from "#apps/browser/features/placement.ts";
 import {
   groundPath,
   PAGE_INSET,
   placeIn,
   type Bounds,
-} from "../modules/browser/overlay.ts";
+} from "#apps/browser/ui/overlay.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;

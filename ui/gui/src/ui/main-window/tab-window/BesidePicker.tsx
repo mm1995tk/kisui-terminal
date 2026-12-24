@@ -7,7 +7,7 @@ import { T } from "../../../i18n/index.ts";
 import { CardTitle, ModalCard } from "../../components/Card.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { createScrollSelected } from "../../components/scrollSelected.ts";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 
 const rowId = (i: number) => `beside-row-${i}`;
 

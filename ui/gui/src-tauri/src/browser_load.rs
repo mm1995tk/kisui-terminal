@@ -51,7 +51,7 @@ pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
 /// （切ると別の URL を開く）。長い URL で画面が埋まらないようにするのは、画面の側（browser.css）。
 const MAX_DETAIL: usize = 300;
 
-/// 失敗の理由の分類。画面は、これで言葉を選ぶ（ui/gui/src/features/browser/loadError.ts と同じ名前）。
+/// 失敗の理由の分類。画面は、これで言葉を選ぶ（apps/browser/features/loadError.ts と同じ名前）。
 /// プロキシ（core/proxy/failure.go の failureReason）も、同じ名前を使う。
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -124,7 +124,7 @@ fn cut(s: &str, max: usize) -> String {
 }
 
 /// 失敗を画面に知らせる。殻は失敗を覚えない：「もう一度開く」（読み込み直す）が開き直す URL は、画面が出している
-/// 失敗の表示のものだけ（ui/gui/src/features/browser/pages.ts の navPage）。
+/// 失敗の表示のものだけ（apps/browser/features/pages.ts の navPage）。
 pub fn report(app: &AppHandle, tab: &str, url: &str, reason: Reason, detail: &str) {
     crate::browser::tell_main(
         app,

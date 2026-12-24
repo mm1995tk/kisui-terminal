@@ -6,7 +6,7 @@ import type {
 import type { TreeMenuAction } from "../../../features/file-tree/menu.ts";
 import type { TreeRow } from "../../../features/file-tree/model.ts";
 import type { TreeEditView } from "./file-tree/TreeView.tsx";
-import type { DbTreeProps } from "./db-tree/DbTree.tsx";
+import type { DbTreeProps } from "#apps/db/ui/tree/DbTree.tsx";
 import type { NewTabKind } from "../../../features/workspaces/tabs/controller.ts";
 import type {
   ChangesShjKey,

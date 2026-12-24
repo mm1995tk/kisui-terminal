@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { appFiles } from "#apps/testFiles.ts";
 import { scrollSelectedIntoView } from "./scrollSelected.ts";
 
 describe("scrollSelectedIntoView", () => {
@@ -35,22 +36,24 @@ describe("一覧の Dialog のスクロール", () => {
     return out;
   };
   const files = sources(ui);
+  for (const [f, url] of appFiles(/\.tsx$/))
+    files[f] = readFileSync(url, "utf8");
 
   it("Dialog の一覧は createScrollSelected を呼ぶ", () => {
     const need = [
-      "main-window/tab-window/BrowserWindow.tsx",
-      "main-window/tab-window/DbWindow.tsx",
+      "apps/browser/ui/BrowserWindow.tsx",
+      "apps/db/ui/DbWindow.tsx",
       "main-window/sessions/AddMachine.tsx",
       "main-window/sessions/MachinePicker.tsx",
       "main-window/sessions/MachineDialog.tsx",
       "main-window/workspaces/TabMovePicker.tsx",
       "main-window/workspaces/WorkspaceSwitcher.tsx",
-      "main-window/db/DbConnectionPicker.tsx",
-      "main-window/db/DbHistoryDialog.tsx",
+      "apps/db/ui/DbConnectionPicker.tsx",
+      "apps/db/ui/DbHistoryDialog.tsx",
       "main-window/mascot/MascotDialog.tsx",
-      "main-window/content/browser/BookmarkDialog.tsx",
+      "apps/browser/ui/BookmarkDialog.tsx",
       "main-window/workspace-context/WorkspaceContextDialog.tsx",
-      "main-window/sidebar/db-tree/DbSchemaPicker.tsx",
+      "apps/db/ui/tree/DbSchemaPicker.tsx",
       "modules/clipboard-history/HistoryPanel.tsx",
     ];
     for (const f of need) {

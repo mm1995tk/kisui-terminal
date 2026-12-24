@@ -3,8 +3,8 @@
 import { T } from "../../../i18n/index.ts";
 import { createMemo, createSignal, type Accessor } from "solid-js";
 
-import type { Downloads } from "../../../features/browser/downloads.ts";
-import type { DownloadDone } from "../../../features/browser/os.ts";
+import type { Downloads } from "#apps/browser/features/downloads.ts";
+import type { DownloadDone } from "#apps/browser/features/os.ts";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { Problem, ReportProblem } from "../../../features/problem.ts";

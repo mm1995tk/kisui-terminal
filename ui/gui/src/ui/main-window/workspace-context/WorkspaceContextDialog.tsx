@@ -56,7 +56,7 @@ import {
 import { Field, Input } from "../../components/Field.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { Kbd } from "../../components/KeyHints.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
 

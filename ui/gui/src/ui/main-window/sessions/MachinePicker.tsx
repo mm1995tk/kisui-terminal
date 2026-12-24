@@ -5,7 +5,7 @@ import { For, type JSX } from "solid-js";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ModalCard, CardTitle } from "../../components/Card.tsx";
 import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import {
   pickerKey,
   type MachineRow,

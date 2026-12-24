@@ -104,7 +104,7 @@ export interface Workspace {
   /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
   /**
-   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（features/terminal/layouts.ts が差し替える）。
+   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（apps/terminal/features/layouts.ts が差し替える）。
    * kisui serve から届くのは、並びを kisui serve が持っていた版（#747 より前）の木で、無ければ省かれる
    */
   layout?: PaneLayout;
@@ -487,7 +487,7 @@ export interface Requests {
   };
   /**
    * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（base/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
-   * layout.swap と同じく、Main Window の features/terminal/layouts.ts が答える（kisui serve には送らない）
+   * layout.swap と同じく、Main Window の apps/terminal/features/layouts.ts が答える（kisui serve には送らない）
    */
   "layout.resize": {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };

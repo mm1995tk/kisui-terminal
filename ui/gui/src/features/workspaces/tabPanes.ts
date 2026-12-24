@@ -20,14 +20,14 @@ import type {
   PaneLayout,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { showTab, showView } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import type { TermGroup } from "../terminal/group.ts";
+import { showTab, showView } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import {
   paneCells,
   type PaneCell,
   type PaneMapPort,
-} from "../terminal/paneMap.ts";
+} from "#apps/terminal/features/paneMap.ts";
 import {
   borderToward,
   keepPanes,
@@ -477,7 +477,7 @@ export function createTabPanes(deps: {
   };
 }
 
-/** 今出している Tab の Pane の操作を、ペインの Dialog（ui/modules/terminal/TerminalWindow.tsx）に渡す形にしたもの。 */
+/** 今出している Tab の Pane の操作を、ペインの Dialog（apps/terminal/ui/TerminalWindow.tsx）に渡す形にしたもの。 */
 export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
   return {
     panes: t.cells,

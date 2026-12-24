@@ -3,7 +3,7 @@
 //
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
 // ページ（#608）・DB（#611）を、Main Window と同じ土台（base/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
-// - ターミナルは、Main Window と同じ部品（ui/modules/terminal/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
+// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   ターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
 // - DB は、Main Window の画面が持つ中身を描く（DbPane.tsx）。
@@ -31,19 +31,19 @@ import {
 
 import type { PaneContent } from "#base/panes/app.ts";
 import { PaneGrid } from "#base/panes/PaneGrid.tsx";
-import type { DetachedPageOs } from "../../features/browser/detachedPage.ts";
+import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
 import { IS_MAC, type KeyLike } from "../../features/commands/guiKeys.ts";
-import type { DetachedDbOs } from "../../features/db/detachedRelay.ts";
+import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import {
   detachedTabKey,
   type DetachedTabOp,
-} from "../../features/terminal/detachedKeys.ts";
-import { createDetachedPanes } from "../../features/terminal/detachedPanes.ts";
+} from "#apps/terminal/features/detachedKeys.ts";
+import { createDetachedPanes } from "#apps/terminal/features/detachedPanes.ts";
 import type {
   DetachedTermOs,
   RelayTab,
-} from "../../features/terminal/detachedRelay.ts";
-import { createDetachedTerminal } from "../../features/terminal/detachedTerminal.ts";
+} from "#apps/terminal/features/detachedRelay.ts";
+import { createDetachedTerminal } from "#apps/terminal/features/detachedTerminal.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";
 import {
   createDetachedTab,
@@ -57,13 +57,10 @@ import {
 } from "../../features/workspaces/tabPanes.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import { T } from "../../i18n/index.ts";
-import { TerminalEnvContext } from "../modules/terminal/env.ts";
-import { startTerminalFocus } from "../modules/terminal/startTerminalFocus.ts";
-import {
-  othersText,
-  terminalPanes,
-} from "../modules/terminal/terminalPanes.tsx";
-import { TerminalWindow } from "../modules/terminal/TerminalWindow.tsx";
+import { TerminalEnvContext } from "#apps/terminal/ui/env.ts";
+import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
+import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
+import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
 import { DbPane } from "./DbPane.tsx";
 import {
   DETACHED_MENU_HEIGHT,
