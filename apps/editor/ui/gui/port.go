@@ -118,7 +118,7 @@ func (s *Session) borderAcross() core.Border {
 
 // borderDown is the border that ↑ and ↓ move, "" when there is none.
 func (s *Session) borderDown() core.Border {
-	if s.core.ChangesListShown() && !s.core.GUI.TreeHidden() {
+	if s.core.Gd.On {
 		return core.BorderTree
 	}
 	return ""

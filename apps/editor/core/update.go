@@ -158,21 +158,6 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		a.port.ResizeKey(key)
 		return nil
 	}
-	if a.GUI.changesSpace {
-		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
-		a.GUI.changesSpace = false
-		if key == "esc" {
-			a.Helix.Pending = ""
-			return nil
-		}
-		if !a.Helix.InSpaceTree() {
-			a.Helix.Pending = " "
-		}
-		cmd := a.spaceKey(key)
-		// A group of the Space tree waits for one more key, which follows the same way.
-		a.GUI.changesSpace = a.Helix.InSpaceTree()
-		return cmd
-	}
 	if a.Review.Card != nil {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
@@ -253,17 +238,6 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if a.GUI.treeHidden {
-			// The keys stay in the editor with no tab to show: the Space leader works
-			// here as it does in the tree.
-			if a.Helix.InSpaceTree() {
-				return a.spaceKey(key)
-			}
-			if key == "space" {
-				a.Helix.Pending = " "
-				return nil
-			}
-		}
 		if key == "esc" || key == "tab" || key == "space" {
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)

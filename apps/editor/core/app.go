@@ -34,9 +34,8 @@ import (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type Core struct {
-	sizes  Sizes    // the sizes the UI last gave (SetSizes)
-	layout Layout   // the regions the UI last said it shows (SetLayout)
-	GUI    GUIFront // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
+	sizes  Sizes  // the sizes the UI last gave (SetSizes)
+	layout Layout // the regions the UI last said it shows (SetLayout)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
@@ -166,14 +165,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			ExplorerShare: 0,
 			ResizeMode:    false,
 			TermInPane:    false,
-		},
-		GUI: GUIFront{
-			treeHidden:    false,
-			changes:       false,
-			changesPR:     false,
-			focusExplorer: nil,
-			focusChanges:  nil,
-			changesSpace:  false,
 		},
 		keyHelp:  0,
 		releases: false,

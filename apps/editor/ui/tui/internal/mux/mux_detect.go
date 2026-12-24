@@ -18,8 +18,11 @@ var muxProcessNames = []struct{ prefix, kind string }{
 	{prefix: "cmux", kind: "cmux"},
 }
 
+// processName is the name of a process without its folder (ps tells the path).
+func processName(comm string) string { return filepath.Base(strings.TrimSpace(comm)) }
+
 func muxKindOf(comm string) string {
-	comm = filepath.Base(strings.TrimSpace(comm))
+	comm = processName(comm)
 	for _, n := range muxProcessNames {
 		if strings.HasPrefix(comm, n.prefix) {
 			return n.kind
@@ -30,7 +33,8 @@ func muxKindOf(comm string) string {
 
 // Detect walks up the parent processes of pid and returns the
 // first multiplexer found, which is the innermost one, or "" when there is
-// none. Environment variables cannot tell which of several nested
+// none. It stops at kisui-terminal: a multiplexer above it is one that
+// kisui-terminal was started from, and the terminal pane is not in it. Environment variables cannot tell which of several nested
 // multiplexers is the inner one. parents returns the parent pid and the name of
 // a process; nil means the system's (/proc, or ps).
 func Detect(pid int, parents func(pid int) (int, string, bool)) string {
@@ -43,6 +47,9 @@ func Detect(pid int, parents func(pid int) (int, string, bool)) string {
 		seen[cur] = true
 		next, comm, ok2 := parents(cur) // the name of cur, and its parent
 		if !ok2 {
+			return ""
+		}
+		if strings.HasPrefix(processName(comm), "kisui") {
 			return ""
 		}
 		if k := muxKindOf(comm); k != "" {

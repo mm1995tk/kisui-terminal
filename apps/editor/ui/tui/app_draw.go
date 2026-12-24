@@ -305,7 +305,7 @@ func (a *App) fit() {
 	if a.areas.showTerm {
 		a.term.Fit(l.fullW, l.panelH)
 	}
-	if a.core.SideVisible() {
+	if a.core.SideShown() {
 		a.core.FitSide(l.bodyH)
 	}
 	a.core.FitPopups(a.room(l))

@@ -13,7 +13,7 @@ import (
 // sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
 func (a *Core) sideView(r Room) view.View {
-	if !a.SideVisible() {
+	if !a.SideShown() {
 		return nil
 	}
 	h, treeH := r.SideRows, a.ExplorerH()
@@ -21,11 +21,8 @@ func (a *Core) sideView(r Room) view.View {
 	if r.Whole {
 		fileTop, fileRows, changes = 0, len(a.Explorer.Flat), func(int) ChangesList { return a.allChanges() }
 	}
-	if a.GUI.TreeHidden() {
-		return a.changesTree(changes(h))
-	}
 	files := a.filesTree(fileTop, fileRows)
-	if !a.ChangesListShown() {
+	if !a.Gd.On {
 		return files
 	}
 	return view.Split{

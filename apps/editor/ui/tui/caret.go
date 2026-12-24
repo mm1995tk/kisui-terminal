@@ -39,12 +39,12 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
-	case a.core.Focus == core.FocusExplorer && a.core.SideVisible() && !a.core.GUI.TreeHidden():
+	case a.core.Focus == core.FocusExplorer && a.core.SideShown():
 		if e := a.core.Explorer; e.Sel >= e.Scroll && e.Sel < min(len(e.Flat), e.Scroll+a.core.ExplorerH()-1) {
 			// The first row of the sidebar is its title.
 			return sideRowX(e.Flat[e.Sel].Depth(), l), l.top + 1 + e.Sel - e.Scroll, true
 		}
-	case a.core.Focus == core.FocusChanges && a.core.SideVisible() && a.core.ChangesListShown():
+	case a.core.Focus == core.FocusChanges && a.core.SideShown() && a.core.Gd.On:
 		off := a.core.ExplorerH()
 		for i, r := range a.core.ChangesOf(l.bodyH - off).Rows {
 			if r.Selected {

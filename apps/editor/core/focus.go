@@ -15,9 +15,6 @@ func (a *Core) SetFocus(f Focus) []Effect {
 	if a.single {
 		f = FocusEditor
 	}
-	if f == FocusExplorer {
-		f = a.explorerFocus()
-	}
 	if f != a.Focus {
 		a.keyHelp = AreaNone // the list belongs to the place that had the focus
 	}

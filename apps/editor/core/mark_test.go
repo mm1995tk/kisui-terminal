@@ -374,16 +374,6 @@ func TestMarkCountInChanges(t *testing.T) {
 	if !found {
 		t.Errorf("rows = %+v", l.Rows)
 	}
-	a.GUI.SetChanges(true)
-	d, _ := a.ChangesReport()
-	if d == nil {
-		t.Fatal("no report")
-	}
-	for _, f := range d.Files {
-		if want := map[bool]int{true: 2, false: 0}[f.Path == file]; f.Marks != want {
-			t.Errorf("%s: marks %d", f.Path, f.Marks)
-		}
-	}
 }
 
 // Ctrl+Alt+U / Ctrl+Alt+D, Ctrl+D and gb count the note rows: the cursor's
