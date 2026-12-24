@@ -84,6 +84,9 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/shj/deps_test.go` が見張る。
 - App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
 - 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
+- 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタンを出す。
+- コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。
+- Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App が保存していないものを確かめ、終わる（終了コード 0）と、Pane が閉じる。Tab ごと閉じるときは確かめない。
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 

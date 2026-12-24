@@ -1,0 +1,1099 @@
+/* エディタの画面（EditorView.tsx）。見た目は shj の TUI に合わせる：色はテーマ（--ed-…。colors で届く）、字と行の高さはターミナルと同じ。
+   幅は ch（半角 1 文字）で決める。 */
+.ed-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ed-root,
+.ed-probe {
+  font: var(--ed-font-size) / var(--ed-row) var(--ed-font);
+  font-variant-ligatures: none;
+}
+
+.ed-probe {
+  position: absolute;
+  visibility: hidden;
+}
+
+.ed-root {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  overflow: clip;
+  color: var(--ed-editor-fg);
+  background: var(--ed-editor-bg);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ed-root [hidden] {
+  display: none;
+}
+
+/* == 文字 == */
+
+/* 送り幅が 1em の全角の 1 文字を、半角 2 つ分の幅にする */
+.ed-wide {
+  letter-spacing: calc(2ch - 1em);
+}
+
+/* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる */
+.ed-box1,
+.ed-box2 {
+  display: inline-block;
+  width: 1ch;
+  height: var(--ed-row);
+  vertical-align: top;
+  white-space: pre;
+}
+
+.ed-box2 {
+  width: 2ch;
+}
+
+[data-do],
+[data-url] {
+  cursor: pointer;
+}
+
+.ed-dim {
+  color: var(--ed-lineno);
+}
+
+/* == 並べ方 == */
+
+.ed-mid,
+.ed-split,
+.ed-column {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ed-column,
+.ed-split[data-down] {
+  flex-direction: column;
+}
+
+.ed-part {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 10ch;
+  min-height: calc(var(--ed-row) * 2);
+  overflow: hidden;
+}
+
+.ed-split > .ed-part:first-child {
+  flex: 0 1 calc(var(--ed-share) - 0.5px);
+}
+
+.ed-column > .ed-part {
+  min-width: 0;
+}
+
+.ed-split[data-border="side"] > .ed-part:last-child {
+  min-width: 30ch;
+}
+
+/* 動かしていないサイドバーは、広い画面でも広がりすぎないようにする */
+.ed-split[data-border="side"]:not([data-moved]) > .ed-part:first-child {
+  flex-basis: clamp(18ch, var(--ed-share), 36ch);
+}
+
+.ed-split[data-alone] > :not(:last-child) {
+  display: none;
+}
+
+.ed-border {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 1px;
+  background: var(--ed-border);
+}
+
+/* つかむ所は、線より広くする */
+.ed-border::before {
+  position: absolute;
+  inset: 0 -3px;
+  content: "";
+  cursor: col-resize;
+}
+
+.ed-split[data-down] > .ed-border {
+  width: auto;
+  height: 1px;
+}
+
+.ed-split[data-down] > .ed-border::before {
+  inset: -3px 0;
+  cursor: row-resize;
+}
+
+.ed-border:hover,
+.ed-border[data-held] {
+  background: var(--ed-accent);
+}
+
+/* == 帯 == */
+
+.ed-bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  height: calc(var(--ed-row) + 6px);
+  overflow: hidden;
+  line-height: calc(var(--ed-row) + 6px);
+  white-space: pre;
+}
+
+/* 地の色の付いた所（ファイル名・モード）を、帯の高さいっぱいに塗る */
+.ed-bar > span > span {
+  display: inline-block;
+  height: 100%;
+  vertical-align: top;
+}
+
+.ed-bar[data-lit],
+.ed-bar[data-lit] * {
+  color: var(--ed-status-fg) !important;
+  background: var(--ed-accent) !important;
+}
+
+.ed-foot {
+  position: relative;
+  flex: none;
+}
+
+/* == 文章 == */
+
+.ed-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--ed-editor-bg);
+  cursor: text;
+}
+
+.ed-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: none;
+  outline: none;
+  scrollbar-width: none;
+}
+
+.ed-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* スクロールバーは、文字に重ねずに 1 桁空ける */
+.ed-text[data-bar] > .ed-scroll {
+  right: 1ch;
+}
+
+.ed-body {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.ed-text .ed-body {
+  /* 重なりの順を、文章の中に閉じる */
+  isolation: isolate;
+}
+
+/* 横にスクロールしても、行番号は左に残す */
+.ed-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--ed-gutter);
+  height: 100%;
+  color: var(--ed-lineno);
+  background: var(--ed-editor-bg);
+  cursor: default;
+}
+
+.ed-layer {
+  position: absolute;
+  inset: 0 0 0 var(--ed-gutter, 0);
+  pointer-events: none;
+}
+
+.ed-lines {
+  pointer-events: auto;
+}
+
+.ed-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: var(--ed-row);
+  background: var(--ed-curline);
+}
+
+.ed-chunk {
+  position: absolute;
+  right: 0;
+  left: 0;
+  contain: layout style;
+}
+
+.ed-row {
+  position: relative;
+  height: var(--ed-row);
+  white-space: pre;
+}
+
+.ed-lines[data-dim] .ed-row span {
+  color: var(--ed-dim) !important;
+}
+
+.ed-under-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: var(--ed-row);
+}
+
+/* 行の地は、行番号の右から塗る（行番号の側は .ed-tint） */
+.ed-mark,
+.ed-selected,
+.ed-cursor {
+  position: absolute;
+  height: var(--ed-row);
+}
+
+.ed-mark {
+  top: 0;
+}
+
+.ed-selected {
+  background: var(--ed-selection);
+}
+
+.ed-cursor {
+  overflow: hidden;
+  color: var(--ed-cursor-fg);
+  white-space: pre;
+}
+
+.ed-ul {
+  position: absolute;
+  bottom: 0;
+  height: 1px;
+}
+
+.ed-guide {
+  position: absolute;
+  width: 1px;
+}
+
+.ed-after {
+  position: absolute;
+  max-width: calc(var(--ed-view) - var(--ed-gutter, 0ch) - var(--ed-from));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
+.ed-right {
+  position: absolute;
+  right: 0;
+}
+
+.ed-rule::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  content: "";
+  background: var(--ed-border);
+}
+
+.ed-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-gutter-chunk {
+  position: absolute;
+  right: 0;
+  left: 0;
+  contain: layout style;
+}
+
+.ed-numbers {
+  position: relative;
+  padding-right: 1ch;
+  white-space: pre;
+  text-align: right;
+}
+
+.ed-tint {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: var(--ed-row);
+}
+
+.ed-sign {
+  position: absolute;
+  left: 0;
+  height: var(--ed-row);
+}
+
+/* 今の行の番号。並べて描いた番号の上に、明るい色で重ねる */
+.ed-current-number {
+  position: absolute;
+  right: 1ch;
+  height: var(--ed-row);
+  color: var(--ed-lineno-current);
+}
+
+.ed-image {
+  position: absolute;
+  object-fit: scale-down;
+}
+
+/* == スクロールバー == */
+
+.ed-vbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 1ch;
+  cursor: default;
+}
+
+.ed-hbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: 5px;
+  cursor: default;
+}
+
+.ed-knob {
+  position: absolute;
+  background: var(--ed-diff-bar-view);
+  will-change: transform;
+}
+
+.ed-vbar > .ed-knob {
+  width: 100%;
+}
+
+.ed-hbar > .ed-knob {
+  height: 100%;
+}
+
+.ed-knob:hover {
+  background: var(--ed-lineno);
+}
+
+.ed-bar-mark {
+  position: absolute;
+  right: 0;
+  width: 50%;
+  pointer-events: none;
+}
+
+/* == 木 == */
+
+.ed-side,
+.ed-tree {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ed-tree {
+  color: var(--ed-side-fg);
+  background: var(--ed-side-bg);
+}
+
+.ed-tree > .ed-scroll {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  overflow-x: hidden;
+}
+
+.ed-node {
+  display: flex;
+  height: 18px;
+  overflow: hidden;
+  line-height: 18px;
+  white-space: pre;
+}
+
+.ed-node > * {
+  flex: none;
+}
+
+.ed-node > .ed-node-mark {
+  width: 1ch;
+}
+
+.ed-node > .ed-node-label {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-node > .ed-node-right {
+  margin-left: auto;
+}
+
+.ed-node[data-cut] > .ed-node-right {
+  flex-shrink: 1;
+  overflow: hidden;
+}
+
+/* 入れ子の線 */
+.ed-step[data-guides] {
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(0.5ch - 0.5px),
+    var(--ed-dim) calc(0.5ch - 0.5px) calc(0.5ch + 0.5px),
+    transparent calc(0.5ch + 0.5px) 2ch
+  );
+}
+
+.ed-node[data-current],
+.ed-node[data-selected] {
+  color: var(--ed-strong);
+}
+
+.ed-node[data-selected] {
+  background: var(--ed-list-selected-unfocused);
+}
+
+.ed-tree[data-focused] .ed-node[data-selected] {
+  background: var(--ed-list-selected);
+}
+
+/* == 入力欄 == */
+
+.ed-labeled {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  white-space: pre;
+}
+
+.ed-field-label {
+  flex: none;
+  color: var(--ed-heading);
+}
+
+.ed-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.ed-field[data-rows] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ed-field[data-hint] {
+  color: var(--ed-dim);
+}
+
+.ed-field[data-focused] > .ed-caret {
+  color: var(--ed-cursor-fg);
+  background: var(--ed-cursor);
+}
+
+.ed-input-row {
+  display: flex;
+  flex: none;
+  height: calc(var(--ed-row) + 6px);
+  padding: 3px 0;
+  box-sizing: border-box;
+  background: var(--ed-palette-bg);
+}
+
+.ed-input-row[data-name="cmdline"] {
+  background: var(--ed-editor-bg);
+}
+
+.ed-input-row[data-name="cmdline"] .ed-field-label {
+  color: inherit;
+}
+
+.ed-hint {
+  color: var(--ed-lineno);
+  white-space: pre;
+}
+
+/* 打つ所。変換している間だけ、打ちかけの字を見せる */
+.ed-typing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 2ch;
+  height: var(--ed-row);
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  letter-spacing: calc(2ch - 1em);
+  color: var(--ed-editor-fg);
+  white-space: pre;
+  resize: none;
+  background: var(--ed-editor-bg);
+  border: 0;
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ed-typing[data-composing] {
+  opacity: 1;
+}
+
+/* == ポップアップ == */
+
+.ed-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.ed-placed,
+.ed-hung,
+.ed-clip {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ed-popup {
+  pointer-events: auto;
+}
+
+.ed-hung {
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-6, 6px);
+  box-shadow: var(--shadow-raised);
+}
+
+.ed-hung-inner {
+  width: max-content;
+  max-width: 100%;
+}
+
+.ed-placed {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ed-placed > .ed-popup {
+  max-width: 100%;
+  max-height: 100%;
+  box-shadow: var(--shadow-raised);
+}
+
+.ed-placed[data-place="top"] {
+  padding: calc(var(--ed-row) * 2) 0 var(--ed-row);
+}
+
+.ed-placed[data-place="full"] {
+  align-items: stretch;
+  padding: var(--ed-row) 1ch;
+}
+
+.ed-placed[data-place="head"] {
+  justify-content: flex-start;
+  padding: 2px;
+}
+
+.ed-placed[data-place="middle"] {
+  align-items: center;
+}
+
+.ed-placed[data-place="bottom"],
+.ed-placed[data-place="corner"] {
+  align-items: flex-end;
+}
+
+.ed-placed[data-place="corner"] {
+  justify-content: flex-end;
+}
+
+.ed-placed[data-place="bottom"],
+.ed-placed[data-place="corner"] {
+  padding: 4px;
+}
+
+/* 枠。色は名前ごとに、下で替える */
+.ed-frame {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 4px 0;
+  overflow: hidden;
+  color: var(--ed-editor-fg);
+  background: var(--ed-palette-bg);
+  border: 1px solid var(--ed-border);
+  border-radius: var(--radius-6, 6px);
+}
+
+.ed-frame > * {
+  flex: none;
+}
+
+/* 高さが足りないときは、項目の並びだけが縮む */
+.ed-frame > .ed-items {
+  flex: 0 1 auto;
+  min-height: 18px;
+}
+
+.ed-popup-title {
+  padding: 0 1ch 4px;
+  overflow: hidden;
+  color: var(--ed-palette-hi);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.ed-popup-foot {
+  display: flex;
+  gap: 2ch;
+  justify-content: space-between;
+  padding: 4px 1ch 0;
+  overflow: hidden;
+}
+
+.ed-popup-text > .ed-bar {
+  padding: 0 1ch;
+}
+
+.ed-popup-text {
+  position: relative;
+  box-sizing: content-box;
+  max-width: 100%;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ed-popup-rows {
+  position: relative;
+}
+
+.ed-popup-row {
+  position: relative;
+  display: flex;
+  min-height: var(--ed-row);
+  padding: 0 1ch;
+  isolation: isolate;
+}
+
+.ed-popup-row > .ed-under-row {
+  z-index: -1;
+  padding: 0;
+}
+
+/* 合った所の四角は、文字と同じ左端から数える */
+.ed-popup-row > .ed-under-row > .ed-mark {
+  transform: translateX(1ch);
+}
+
+.ed-popup-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ed-popup-line > .ed-row {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-lead {
+  flex: none;
+  color: var(--ed-lineno);
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ed-items {
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.ed-items::-webkit-scrollbar {
+  display: none;
+}
+
+.ed-item {
+  display: flex;
+  gap: 2ch;
+  height: 18px;
+  padding: 0 1ch;
+  overflow: hidden;
+  line-height: 18px;
+  white-space: pre;
+}
+
+.ed-item .ed-box1,
+.ed-item .ed-box2,
+.ed-node .ed-box1,
+.ed-node .ed-box2 {
+  height: 18px;
+}
+
+.ed-item[aria-selected="true"] {
+  color: var(--ed-strong);
+  background: var(--ed-list-selected);
+}
+
+.ed-item-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-item-detail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-item-kind,
+.ed-item-place {
+  flex: none;
+  color: var(--ed-lineno);
+}
+
+.ed-item-kind {
+  margin-left: auto;
+}
+
+.ed-item[aria-selected="true"] > :is(.ed-item-kind, .ed-item-place) {
+  color: var(--ed-list-selected-sub);
+}
+
+.ed-item-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ed-item-line > span {
+  display: inline-block;
+  margin-left: var(--ed-shift, 0);
+}
+
+.ed-item-place {
+  margin-right: -2ch;
+}
+
+.ed-key {
+  display: inline-block;
+  flex: none;
+  font-weight: 700;
+  color: var(--ed-palette-hi);
+}
+
+.ed-grid {
+  display: grid;
+  grid-auto-flow: column;
+  column-gap: 2ch;
+  padding: 0 1ch;
+}
+
+.ed-key-item {
+  overflow: hidden;
+  line-height: 18px;
+  white-space: pre;
+}
+
+.ed-line {
+  display: flex;
+  gap: 2ch;
+  padding: 0 1ch;
+  overflow: hidden;
+}
+
+.ed-line .ed-toggle {
+  color: var(--ed-lineno);
+}
+
+.ed-line [data-toggle="on"] .ed-toggle {
+  color: var(--ed-strong);
+  background: var(--ed-list-selected);
+}
+
+/* -- 名前ごと -- */
+
+.ed-frame:is([data-name="palette"], [data-name="context"]) {
+  width: clamp(30ch, 60%, 100ch);
+}
+
+.ed-frame[data-name="proposal"] {
+  width: clamp(30ch, 80%, 140ch);
+}
+
+.ed-frame[data-name="trust"] {
+  width: min(84ch, 100%);
+}
+
+.ed-frame[data-name="palette"] .ed-fields {
+  padding: 2px 1ch 6px;
+}
+
+.ed-frame[data-name="palette"] .ed-field-label {
+  color: var(--ed-palette-hi);
+}
+
+.ed-frame[data-name="trust"] > .ed-popup-text {
+  padding-bottom: var(--ed-row);
+}
+
+.ed-frame[data-name="completion"] {
+  min-width: 24ch;
+  max-width: 64ch;
+}
+
+.ed-frame:is([data-name="hover"], [data-name="card"], [data-name="composer"]) {
+  border-color: var(--ed-accent);
+}
+
+.ed-frame[data-name="hover"] .ed-popup-foot {
+  padding-top: 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--ed-accent);
+}
+
+.ed-frame[data-name="hover"] .ed-rule::before {
+  right: -1ch;
+  left: -1ch;
+  background: var(--ed-accent);
+}
+
+.ed-frame[data-name="hover"] .ed-popup-row[data-rule] > .ed-popup-line,
+.ed-frame[data-name="hover"] .ed-popup-row[data-rule] .ed-row {
+  overflow: visible;
+}
+
+.ed-frame[data-name="hover"] .ed-hint {
+  color: var(--ed-dim);
+}
+
+.ed-frame[data-name="hover"] .ed-hint > span + span {
+  margin-left: 2ch;
+}
+
+.ed-hint b {
+  font-weight: 400;
+  color: var(--ed-editor-fg);
+}
+
+.ed-frame[data-name="card"] {
+  background: var(--ed-editor-bg);
+}
+
+.ed-frame[data-name="composer"] {
+  padding-bottom: 0;
+}
+
+.ed-frame[data-name="composer"] .ed-fields {
+  padding: 0 1ch 4px;
+}
+
+.ed-frame[data-name="composer"] > .ed-hint {
+  padding: 2px 1ch;
+  border-top: 1px solid var(--ed-accent);
+}
+
+/* 文章は、入力欄と同じ幅の枠いっぱいに置く */
+.ed-frame[data-name="composer"] > .ed-popup-text {
+  width: auto !important;
+  padding: 4px 0;
+  background: var(--ed-editor-bg);
+  border-top: 1px solid var(--ed-accent);
+}
+
+/* 指差しの吹き出し。行の間に空いている高さ（文章の行 + 2 行）にちょうど入れる */
+.ed-clip {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.ed-bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+}
+
+.ed-frame[data-name="point"] {
+  position: relative;
+  padding: var(--ed-row) 0;
+  background: var(--ed-editor-bg);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--ed-point);
+}
+
+.ed-frame[data-name="point"] > :is(.ed-popup-title, .ed-popup-foot) {
+  position: absolute;
+  padding: 0 1ch;
+}
+
+.ed-frame[data-name="point"] > .ed-popup-title {
+  top: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-weight: 700;
+  color: var(--ed-point);
+}
+
+.ed-frame[data-name="point"] > .ed-popup-foot {
+  right: 0;
+  bottom: 0;
+}
+
+.ed-frame[data-name="point"] .ed-hint {
+  color: var(--ed-point);
+}
+
+.ed-frame[data-name="search"] {
+  width: 100%;
+  border-color: var(--ed-accent);
+}
+
+.ed-frame[data-name="search"] > .ed-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 1ch;
+  padding: 6px 1ch;
+}
+
+.ed-boxed {
+  position: relative;
+  min-width: 0;
+  padding: 5px 1ch;
+  border: 1px solid var(--ed-border);
+  border-radius: var(--radius-4, 4px);
+}
+
+.ed-boxed[data-focused] {
+  border-color: var(--ed-strong);
+}
+
+.ed-boxed-label {
+  position: absolute;
+  top: calc(var(--ed-row) / -2);
+  left: 1ch;
+  padding: 0 0.5ch;
+  color: var(--ed-lineno);
+  background: var(--ed-palette-bg);
+}
+
+.ed-boxed[data-focused] > .ed-boxed-label {
+  font-weight: 700;
+  color: var(--ed-strong);
+}
+
+.ed-popup-split {
+  display: grid;
+  flex: 1 1 0 !important;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  margin: 4px 0;
+  border: solid var(--ed-accent);
+  border-width: 1px 0;
+}
+
+.ed-popup-split > * {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ed-popup-split > * + * {
+  border-left: 1px solid var(--ed-accent);
+}
+
+/* 検索の行の数は、画面の行の数から shj が決める。詰めて、全部が入るようにする */
+.ed-popup-split .ed-item {
+  height: var(--ed-row);
+  line-height: var(--ed-row);
+}
+
+.ed-confirm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--ed-row) + 6px);
+  background: var(--ed-palette-bg);
+}
+
+.ed-confirm .ed-key-item {
+  padding: 0 1ch;
+  line-height: calc(var(--ed-row) + 6px);
+  cursor: pointer;
+}
+
+/* == 止まったとき == */
+
+.ed-down {
+  position: absolute;
+  right: 8px;
+  bottom: calc(var(--ed-row) + 14px);
+  z-index: 5;
+  padding: 4px 10px;
+  color: var(--color-text-strong);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+}
+
+.ed-stopped {
+  max-width: 560px;
+  margin: auto;
+  padding: var(--space-16);
+  font: var(--text-body) / var(--leading-text) var(--font-ui);
+  color: var(--color-text);
+}

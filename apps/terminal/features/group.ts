@@ -81,6 +81,8 @@ export class TermGroup {
   private extraCurrent?: string;
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
+  /** 閉じる頼みを先に受ける関数（setCloser） */
+  private readonly closers = new Map<string, () => boolean>();
   /**
    * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
    * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
@@ -368,10 +370,19 @@ export class TermGroup {
     return true;
   }
 
+  /**
+   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。真を返したら、
+   * こちらでは閉じない（App が終わると、serve が欄を閉じる）。undefined を渡すと外す。
+   */
+  setCloser(id: string, close: (() => boolean) | undefined): void {
+    if (close) this.closers.set(id, close);
+    else this.closers.delete(id);
+  }
+
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
   closeExtra(id: string): void {
     const i = this.extraList.findIndex((x) => x.id === id);
-    if (i < 0) return;
+    if (i < 0 || this.closers.get(id)?.()) return;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.closingExtras.add(id);
     this.port

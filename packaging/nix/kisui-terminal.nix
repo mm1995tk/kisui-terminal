@@ -35,11 +35,13 @@ let
       ../../ui/gui/src
       # Pane の土台（どの App でも使う画面の部品と規則）
       ../../base
-      # Tab に並べる App（apps/editor は Go なので入れない）
+      # Tab に並べる App（apps/editor は、画面のコードと、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/testFiles.ts
       ../../apps/browser
       ../../apps/db
+      ../../apps/editor/window
+      ../../apps/editor/ui/gui/testdata
       ../../apps/media
       ../../apps/terminal
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）

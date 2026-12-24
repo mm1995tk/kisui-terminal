@@ -639,7 +639,6 @@ export const ja: Record<Key, string> = {
     "このタブのマシンにつながっていないので、ペインを出せません。",
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
-  "termWindow.kind.text": "文字",
   "termWindow.kind.app": "App",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
@@ -1042,12 +1041,9 @@ export const ja: Record<Key, string> = {
   "editor.label": "エディタ",
   "editor.popup": "エディタのポップアップ",
   "editor.version":
-    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、エディタを始め直してください。",
-  "editor.stopped": "エディタが止まりました。",
+    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、このペインを閉じて開き直してください。",
   "editor.reconnecting": "再接続中…",
-  "button.restartEditor": "Restart the editor",
-  "text.meter":
-    "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
+  "button.restartApp": "Restart",
   "video.closePane": "動画のペインを閉じる",
   "video.unsupported": "この動画は再生できません（形式に対応していません）",
   "video.loading": "動画を取っています… {percent}%",

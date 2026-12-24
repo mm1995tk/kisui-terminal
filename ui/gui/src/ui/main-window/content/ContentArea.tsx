@@ -55,9 +55,8 @@ import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
-import { TextView } from "./text/TextView.tsx";
-import { AppPane } from "./apps/AppPane.tsx";
-import type { AppViews } from "./apps/view.ts";
+import { AppPane } from "../../modules/apps/AppPane.tsx";
+import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
@@ -97,7 +96,7 @@ export function ContentArea(props: {
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { terminals, tabPanes, pages, db } = props;
-  const { groupOf, termDetached, readExtra, textPort, appPort } = terminals;
+  const { groupOf, termDetached, readExtra, appPort, appTerminal } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
@@ -110,6 +109,19 @@ export function ContentArea(props: {
     copied: () => copiedNotice.show(),
     cellWidth: reportTermCellWidth,
   };
+  /** マシン target のタブ ws の App のペイン pane が、この画面に頼むこと */
+  const outsideOf = (
+    target: string,
+    ws: WorkspaceId,
+    pane: string,
+  ): AppOutside => ({
+    copy: (text) =>
+      void ports.clipboard.write({ kind: "text", text }).catch(() => {}),
+    copied: () => copiedNotice.show(),
+    openUrl: async (url) => pages.openUrlFor(target, url, ws),
+    terminal: (act, text) => void appTerminal({ target, ws, pane }, act, text),
+    store: ports.store,
+  });
   let ground: HTMLDivElement | undefined;
   /** 今の Tab に並んでいる、ページのタブの id */
   const shownIds = (kind: "browser" | "db") =>
@@ -204,17 +216,8 @@ export function ContentArea(props: {
               port={appPort(target, ws, pane)}
               views={props.appViews}
               view={view}
-            />
-          ) : pane.kind === "text" ? (
-            <TextView
-              pane={pane}
-              port={textPort(target, ws, pane)}
-              active={view.active()}
-              hidden={view.hidden()}
-              place={view.place()}
-              onFocus={view.onFocus}
-              onClose={onClose}
-              focusRef={view.focusRef}
+              outside={outsideOf(target, ws, pane.id)}
+              closeRef={(close) => group()?.setCloser(pane.id, close)}
             />
           ) : (
             <Dynamic
