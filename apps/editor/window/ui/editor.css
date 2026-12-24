@@ -45,8 +45,10 @@
   letter-spacing: calc(2ch - 1em);
 }
 
-/* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる */
+/* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる。
+   アイコンの字は箱より少し広く、右へはみ出す（symbols-nerd-font.css）。その分が、続く文字の地の色に隠れないよう、上に重ねる */
 .ed-box {
+  position: relative;
   display: inline-block;
   width: 1ch;
   height: var(--ed-row);
