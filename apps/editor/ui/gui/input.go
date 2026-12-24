@@ -167,6 +167,7 @@ func (s *Session) press(m request) []core.Effect {
 	var effs []core.Effect
 	if s.split && t.side != c.Tabs.Side() {
 		effs = c.FocusPane(t.side)
+		s.measure() // the core has the widths of the pane that had the keys
 	}
 	if t.tab == nil || !t.tab.IsText() {
 		return effs

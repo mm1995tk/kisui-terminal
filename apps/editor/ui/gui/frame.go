@@ -58,6 +58,23 @@ func (s *Session) frame() []byte {
 // date, and returns the room there is.
 func (s *Session) fit() core.Room {
 	c := s.core
+	room, side := s.measure()
+	s.fitTab(c.Cur(), side, &room.Main)
+	if room.Split {
+		s.fitTab(c.OtherTab(), 1-side, &room.Other)
+	}
+	c.FitPopups(room)
+	if !c.LspUI.Hover.Open() {
+		s.hover = noHoverSel()
+	}
+	return room
+}
+
+// measure tells the core how big the panes are, and returns the room they have
+// and the side of the one with the focus. It scrolls nothing: a press gives the
+// focus to a pane of another width, and is on the text as the window shows it.
+func (s *Session) measure() (room core.Room, side int) {
+	c := s.core
 	cols := s.size.Main.Cols
 	first := cols
 	split := c.SplitWanted() && cols >= core.MinSplitW
@@ -66,7 +83,6 @@ func (s *Session) fit() core.Room {
 		first = part(cols-1, s.share(core.BorderPanes))
 	}
 	widths := [2]int{first, cols - 1 - first}
-	side := 0
 	if split {
 		side = c.Tabs.Side()
 	}
@@ -74,19 +90,11 @@ func (s *Session) fit() core.Room {
 	if split {
 		other = s.paneRoom(c.OtherTab(), widths[1-side])
 	}
-	room := core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
+	room = core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
 	c.SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
 	})
-	s.fitTab(c.Cur(), side, &room.Main)
-	if split {
-		s.fitTab(c.OtherTab(), 1-side, &room.Other)
-	}
-	c.FitPopups(room)
-	if !c.LspUI.Hover.Open() {
-		s.hover = noHoverSel()
-	}
-	return room
+	return room, side
 }
 
 // minPart is the least cells of a part of a split.

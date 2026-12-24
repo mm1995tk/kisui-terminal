@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	goimage "image"
 	"image/png"
-
 	"path/filepath"
 	"slices"
 	"strings"
@@ -73,6 +73,37 @@ func TestPressInTheOtherPane(t *testing.T) {
 	}
 	w.take(t, s.frame())
 	w.same(t, s, "after the press")
+}
+
+// The panes can be of different widths: what is far right in the wide one is where
+// the pointer is, though the narrow one had the keys until the press.
+func TestPressInAWiderPane(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 11)+"\n", 60)})
+	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{"panes":0.8}}`)
+	s.apply(s.core.SplitOpen)
+	press(s, "esc")
+	for _, c := range []struct {
+		clicks     int
+		start, end core.Pos
+	}{
+		{clicks: 1, start: core.Pos{Row: 40, Col: 50}, end: core.Pos{Row: 41, Col: 61}},
+		{clicks: 2, start: core.Pos{Row: 40, Col: 48}, end: core.Pos{Row: 41, Col: 61}},
+	} {
+		s.apply(func() []core.Effect { return s.core.FocusPane(1) }) // the narrow one
+		w.take(t, s.frame())
+		if s.core.Tabs.Side() != 1 {
+			t.Fatal("the narrow pane does not have the keys")
+		}
+		send(s, `{"t":"view","key":"0.text","top":20,"left":0}`)
+		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":40,"col":50,"clicks":%d}`, c.clicks), `{"t":"drag","key":"0.text","row":41,"col":60}`)
+		b := s.core.CurText().Buf
+		if start, end, ok := b.Selection(); s.core.Tabs.Side() != 0 || !ok || start != c.start || end != c.end {
+			t.Errorf("%d clicks select %v to %v in pane %d, want %v to %v", c.clicks, start, end, s.core.Tabs.Side(), c.start, c.end)
+		}
+		if got := next(t, s, w, "scroll 0.text"); got != "" {
+			t.Errorf("the pane scrolls to where its cursor was: %s", got)
+		}
+	}
 }
 
 // The borders are the window's: the keys of the resize mode ask it to move them.
