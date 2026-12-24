@@ -6,6 +6,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -30,6 +31,8 @@ type handoverApp struct {
 	Queue    []byte `json:"queue,omitempty"`
 	Partial  []byte `json:"partial,omitempty"`
 	Received int64  `json:"received"` // app.received
+	// ExitCode は、App がもう知らせた終了コード（app.exitCode。終わりかけの App を渡すとき）。まだなら -1。送らない serve からは nil
+	ExitCode *int `json:"exitCode,omitempty"`
 }
 
 // freeze は読み書きを止める。止まらなければ error（読んだものを、遅い Window に送っている間など）。
@@ -60,17 +63,19 @@ func (a *app) unfreeze() {
 func (m *appManager) all() []*app {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]*app, 0, len(m.m))
-	for _, a := range m.m {
-		out = append(out, a)
-	}
-	slices.SortFunc(out, func(a, b *app) int { return strings.Compare(a.id, b.id) })
-	return out
+	return slices.SortedFunc(maps.Values(m.m), func(a, b *app) int { return strings.Compare(a.id, b.id) })
 }
 
-// pauseApps は App の読み書きを止める。
+// unsettled は、動いている App と、終わったがペインの後片付けが済んでいない App（leaving）。
+func (m *appManager) unsettled() []*app {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.AppendSeq(slices.Collect(maps.Values(m.m)), maps.Keys(m.leaving))
+}
+
+// pauseApps は App の読み書きを止める。終わった App は、ペインを閉じ終えるまで待つ（ペインだけを次の serve に渡さないように）。
 func (s *Server) pauseApps(undo *undoList) error {
-	for _, a := range s.apps.all() {
+	for _, a := range s.apps.unsettled() {
 		undo.add(a.unfreeze)
 		if err := a.freeze(); err != nil {
 			return err
@@ -86,7 +91,10 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 			return errSuccessorNoApps
 		}
 		a.mu.Lock()
-		h := handoverApp{Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1, Queue: a.queue, Partial: a.partial, Received: a.received}
+		h := handoverApp{
+			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
+			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode),
+		}
 		a.mu.Unlock()
 		var err error
 		if h.FD, err = fds.add(a.conn); err != nil {
@@ -123,6 +131,9 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 		}
 		a := newApp(s.apps, h.Workspace, h.ID, conn, stderr, nil, p)
 		a.queue, a.partial, a.received = h.Queue, h.Partial, h.Received
+		if h.ExitCode != nil {
+			a.exitCode = *h.ExitCode
+		}
 		s.apps.m[a.id] = a
 	}
 	return nil

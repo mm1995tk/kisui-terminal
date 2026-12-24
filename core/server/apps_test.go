@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ type fakeAsk struct {
 	Exit  *int   `json:"exit,omitempty"`  // その終了コードで終わる
 	Panic bool   `json:"panic,omitempty"`
 	Hang  bool   `json:"hang,omitempty"` // 標準入力が閉じても終わらない
+	Last  string `json:"last,omitempty"` // 終了コード 0 の行を書き、そのファイルができたら終わる
 }
 
 // fakeReply は fakeApp が書く 1 件。
@@ -70,9 +72,7 @@ func runFakeApp(path string) int {
 			return 9
 		}
 		if ask.Stall != "" {
-			for _, err := os.Stat(ask.Stall); err != nil; _, err = os.Stat(ask.Stall) {
-				time.Sleep(5 * time.Millisecond)
-			}
+			waitForFile(ask.Stall)
 			continue
 		}
 		if half {
@@ -103,17 +103,27 @@ func runFakeApp(path string) int {
 			panic("boom")
 		case ask.Hang:
 			hang = true
+		case ask.Last != "":
+			fmt.Print(AppExitLine(0))
+			waitForFile(ask.Last)
+			os.Exit(0)
 		}
 		_ = enc.Encode(r)
 	}
 }
 
+func waitForFile(path string) {
+	for _, err := os.Stat(path); err != nil; _, err = os.Stat(path) {
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func echo(n int) fakeAsk {
-	return fakeAsk{Echo: &n, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+	return fakeAsk{Echo: &n, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: ""}
 }
 
 func exitWith(code int) fakeAsk {
-	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: &code, Panic: false, Hang: false}
+	return fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: &code, Panic: false, Hang: false, Last: ""}
 }
 
 // appWindow は、App のペインを 1 つ見ている Window。届いた分を app.ack で返す（noAck なら返さない）。
@@ -322,7 +332,7 @@ func TestAppPane(t *testing.T) {
 		t.Errorf("app.open again: %+v, want pid %d", r, pid)
 	}
 	env := func(name string) fakeAsk {
-		return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+		return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: ""}
 	}
 	w.send(echo(1), env(panecmd.EnvPane), env("PATH"))
 	got := w.waitReplies(3)
@@ -386,7 +396,7 @@ func TestAppExit(t *testing.T) {
 	_, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	pid := w.open().PID
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: ""})
 	if e := w.waitExit(); e.Code != 2 || !strings.HasPrefix(e.Error, "panic: boom") || len(e.Error) > appStderrTail {
 		t.Errorf("app.exit of a panic: %+v", e)
 	}
@@ -418,7 +428,7 @@ func TestAppExit(t *testing.T) {
 func TestAppThatDoesNotEnd(t *testing.T) {
 	srv, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true, Last: ""})
 	w.waitReplies(1)
 	a := srv.apps.get(w.id)
 	start := time.Now()
@@ -435,7 +445,7 @@ func TestAppThatDoesNotEnd(t *testing.T) {
 func TestAppSendOrder(t *testing.T) {
 	_, sock, w, openPane := appServer(t)
 	file := startApp(t, w, openPane)
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: file, Exit: nil, Panic: false, Hang: false, Last: ""})
 
 	// 返事を待たずに送る Window
 	conn, err := net.Dial("unix", sock)
@@ -512,7 +522,7 @@ func TestAppSendOrder(t *testing.T) {
 }
 
 func lines(n int) fakeAsk {
-	return fakeAsk{Echo: nil, Env: "", Lines: n, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false}
+	return fakeAsk{Echo: nil, Env: "", Lines: n, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: ""}
 }
 
 // Window が app.ack を返さなければ、ackWindow のあたりで止まり、返せば続きが全部届く。Window がいなくなれば、読んで捨てる。
@@ -565,8 +575,8 @@ func TestHandoverKeepsApps(t *testing.T) {
 	file := startApp(t, w, openPane)
 	pid := w.open().PID
 	stall := file + ".go"
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: true, Stall: "", Exit: nil, Panic: false, Hang: false},
-		fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: stall, Exit: nil, Panic: false, Hang: false})
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: true, Stall: "", Exit: nil, Panic: false, Hang: false, Last: ""},
+		fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: stall, Exit: nil, Panic: false, Hang: false, Last: ""})
 	w.waitReplies(0)
 	// ソケットに入りきらない量を、App が読まない間に送る
 	const n = 5000
@@ -603,14 +613,14 @@ func TestHandoverKeepsApps(t *testing.T) {
 	if r := w3.open(); r.PID != pid {
 		t.Fatalf("pid after the second handover: %+v, want %d", r, pid)
 	}
-	w3.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false})
+	w3.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: ""})
 	if e := w3.waitExit(); e.Code != -1 || !strings.HasPrefix(e.Error, "panic: boom") {
 		t.Errorf("app.exit of an adopted app that failed: %+v", e)
 	}
 	if r := w3.open(); r.PID == pid {
 		t.Errorf("app.open after a failure: %+v", r)
 	}
-	w3.send(fakeAsk{Echo: nil, Env: "PATH", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false})
+	w3.send(fakeAsk{Echo: nil, Env: "PATH", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: ""})
 	if got := w3.waitReplies(1); !strings.HasPrefix(got[0].Env, "PATH=/from/the/pane:") {
 		t.Errorf("PATH of an app started after the handover: %q", got[0].Env)
 	}
@@ -624,6 +634,85 @@ func TestHandoverKeepsApps(t *testing.T) {
 		t.Errorf("app.exit of an adopted app: %+v", e)
 	}
 	waitFor(t, "the pane of an ended app closes", func() bool { return len(w4.panes()) == 0 })
+}
+
+// 終わりかけの App：終了コードの行は読んだが、標準出力の終わりはまだ読んでいない間に引き継ぐ。終了コードは次の serve にも伝わり、
+// 普通に終わった App として扱う。
+func TestHandoverOfAnEndingApp(t *testing.T) {
+	srv, sock, w, openPane := appServer(t)
+	file := startApp(t, w, openPane)
+	a := srv.apps.get(w.id)
+	last := file + ".go"
+	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: last})
+	waitFor(t, "the exit code", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.exitCode == 0 })
+	handOver(t, w.c, sock)
+	w2 := newAppWindow(t, sock, w.ws, w.id)
+	w2.open()
+	if err := os.WriteFile(last, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if e := w2.waitExit(); e.Code != 0 || e.Error != "" {
+		t.Errorf("app.exit: %+v", e)
+	}
+	waitFor(t, "the pane of an ended app closes", func() bool { return len(w2.panes()) == 0 })
+}
+
+// 終わった App のペインを閉じている途中なら、引き継ぎは、閉じ終えるまで待つ。
+func TestHandoverWaitsForThePaneOfAnEndedApp(t *testing.T) {
+	srv, _, w, openPane := appServer(t)
+	startApp(t, w, openPane)
+	srv.ws.mu.Lock() // ペインを閉じる所（closeExtra）で止める
+	a := srv.apps.get(w.id)
+	if err := a.send([]json.RawMessage{json.RawMessage(`{"exit":0}`)}); err != nil {
+		t.Error(err)
+	}
+	waitFor(t, "the app ends", func() bool { return srv.apps.get(w.id) == nil })
+	var undo undoList
+	paused := make(chan error, 1)
+	go func() { paused <- srv.pauseApps(&undo) }()
+	select {
+	case err := <-paused:
+		t.Errorf("the handover did not wait for the pane: %v", err)
+		paused <- err
+	case <-time.After(100 * time.Millisecond):
+	}
+	srv.ws.mu.Unlock()
+	if err := <-paused; err != nil {
+		t.Error(err)
+	}
+	undo.run()
+	waitFor(t, "the pane closes", func() bool { return len(w.panes()) == 0 })
+}
+
+// 引き継いだ状態に終了コードが無ければ（この項目を知らない serve から）、まだ分からないものとして扱う（0 と読まない）。
+func TestAdoptedAppExitCode(t *testing.T) {
+	srv, _ := startFast(t)
+	for in, want := range map[string]int{`{}`: -1, `{"exitCode":-1}`: -1, `{"exitCode":0}`: 0} {
+		mine, theirs, err := socketpair("app")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mine.Close()
+		var st handoverState
+		if err := json.Unmarshal(fmt.Appendf(nil, `{"apps":[%s]}`, in), &st); err != nil {
+			t.Fatal(err)
+		}
+		st.Apps[0].ID, st.Apps[0].PID, st.Apps[0].Stderr = "x9", os.Getpid(), -1
+		fd, err := syscall.Dup(int(theirs.Fd()))
+		theirs.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.adoptApps(&st, newFDTable([]int{fd})); err != nil {
+			t.Fatal(err)
+		}
+		a := srv.apps.m["x9"]
+		delete(srv.apps.m, "x9") // このプロセス自身なので、終わらせない
+		a.conn.Close()
+		if a.exitCode != want {
+			t.Errorf("%s: exit code %d, want %d", in, a.exitCode, want)
+		}
+	}
 }
 
 // App を受け取れない（App を知らない版の）serve には、App が動いている間だけ、引き継がない。

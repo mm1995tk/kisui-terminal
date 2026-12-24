@@ -292,6 +292,7 @@ func (a *app) finish() {
 	if !a.mgr.ended(a) {
 		return
 	}
+	defer a.mgr.settled(a)
 	srv := a.mgr.srv
 	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
