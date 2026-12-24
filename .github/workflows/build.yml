@@ -12,7 +12,7 @@ name: kisui-terminal を作って Release に上げる
 # - nightly：pre-release nightly に kisui-terminal-nightly-*（tauri.nightly.conf.json を重ねる）。
 #   updater は同じ pre-release の latest.json を見る。名前と identifier が違うので、普通の版と並べて入れられる。
 # - どちらの Release にも、リモートに入れる kisui-<os>-<cpu> と shj-<os>-<cpu>（nightly は kisui-nightly-…）と SHA256SUMS を
-#   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/shijimi-editor/ から作る（apps/shijimi-editor/packaging/build-shj.sh）。
+#   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/editor/ から作る（apps/editor/packaging/build-shj.sh）。
 #   shj だけのリリース（shijimi-editor-release.yml）とは別のもの。Release の説明にその版を書く。
 # - 自動更新を持つのは、ここで作る .dmg（.app.tar.gz）だけ（cargo の feature updater）。Nix で作る版は持たない。
 #
@@ -109,7 +109,7 @@ jobs:
         run: |
           GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
           export GOTOOLCHAIN
-          apps/shijimi-editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
+          apps/editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
           packaging/build-kisui.sh "$VERSION" "$RUNNER_TEMP/shj" ${TARGET:+macos}
 
       # 版と（nightly なら）名前・取り先と、同梱する kisui と shj（externalBin）を、tauri build --config で重ねる設定にまとめる
@@ -218,7 +218,7 @@ jobs:
           persist-credentials: false
       - name: shj の版を読む
         id: shj
-        run: echo "version=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(cat apps/editor/ui/internal/buildinfo/VERSION)" >> "$GITHUB_OUTPUT"
       # Go は、go.mod の go の行と同じ版を GOTOOLCHAIN で取って使う（bundle と同じ）
       - name: kisui と shj を作って並べる
         env:
@@ -227,7 +227,7 @@ jobs:
         run: |
           GOTOOLCHAIN="go$(sed -n 's/^go //p' go.mod)"
           export GOTOOLCHAIN
-          apps/shijimi-editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
+          apps/editor/packaging/build-shj.sh "$CHANNEL" "$RUNNER_TEMP/shj"
           packaging/build-remote.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/remote"
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -280,7 +280,7 @@ jobs:
           # nightly.yml は最後の「Commit:」の行で前の nightly を見分けるので、形を変えない
           {
             echo "- kisui-terminal の版: \`$VERSION\`"
-            echo "- 同梱した shj の版: \`$SHJ_VERSION\`（同じコミットの apps/shijimi-editor/ から作ったもの）"
+            echo "- 同梱した shj の版: \`$SHJ_VERSION\`（同じコミットの apps/editor/ から作ったもの）"
             echo "- コミット: https://github.com/$GITHUB_REPOSITORY/commit/$REF"
             echo
             echo "Commit: $REF"

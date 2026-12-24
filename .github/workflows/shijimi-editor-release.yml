@@ -4,9 +4,9 @@ name: shijimi-editor のリリース
 #
 #   gh workflow run shijimi-editor-release.yml --ref main -f bump=<patch|minor|major> -f ref=<コミット>
 #
-# - 版は apps/shijimi-editor/ui/internal/buildinfo/VERSION。上げたコミットに、タグ shj-v<版> を打つ（v<版> は kisui-terminal のもの）。
+# - 版は apps/editor/ui/internal/buildinfo/VERSION。上げたコミットに、タグ shj-v<版> を打つ（v<版> は kisui-terminal のもの）。
 # - ブランチ shj-release を最新のリリースに進める。Nix（github:mm1995tk/kisui-terminal/shj-release#shijimi-editor）と
-#   go install（…/apps/shijimi-editor/cmd/shj@shj-release）の利用者が追う。
+#   go install（…/cmd/shj@shj-release）の利用者が追う。
 # - GitHub Release には Latest の印を付けない。kisui-terminal の自動更新が releases/latest を見るため。
 # - npm に publish し、同じ shj を Release にも置く。
 
@@ -22,7 +22,7 @@ on:
           - major
         default: patch
       ref:
-        # 安定版は、nightly で 3 日以上試したコミットから作る（apps/shijimi-editor/docs/releasing.md）。
+        # 安定版は、nightly で 3 日以上試したコミットから作る（apps/editor/docs/releasing.md）。
         description: "リリースするコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
         type: string
         required: true
@@ -73,9 +73,9 @@ jobs:
             exit 1
           fi
           # 前のリリースは main の VERSION で決める
-          last=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)
+          last=$(cat apps/editor/ui/internal/buildinfo/VERSION)
           if ! git rev-parse --verify --quiet "refs/tags/shj-v$last^{commit}" >/dev/null; then
-            echo "::error::前のリリースのタグ shj-v$last がありません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            echo "::error::前のリリースのタグ shj-v$last がありません（apps/editor/docs/releasing.md の「最初の 1 回」）"
             exit 1
           fi
           if ! git merge-base --is-ancestor "shj-v$last" "$target" || [ "$(git rev-parse "shj-v$last^{commit}")" = "$target" ]; then
@@ -84,7 +84,7 @@ jobs:
           fi
           # 後のジョブ（npm-pack）は、main のワークフローのまま、このコミットのファイルでビルドする。
           # その置き場所がこのコミットに無ければ、タグを打つ前に止める。
-          for f in apps/shijimi-editor/packaging/build-shj.sh apps/shijimi-editor/packaging/npm/pack.sh apps/shijimi-editor/ui/internal/buildinfo/VERSION; do
+          for f in apps/editor/packaging/build-shj.sh apps/editor/packaging/npm/pack.sh apps/editor/ui/internal/buildinfo/VERSION; do
             if ! git cat-file -e "$target:$f" 2>/dev/null; then
               echo "::error::$target に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -96,7 +96,7 @@ jobs:
         id: ver
         env:
           BUMP: ${{ inputs.bump }}
-          VERSION_FILE: apps/shijimi-editor/ui/internal/buildinfo/VERSION
+          VERSION_FILE: apps/editor/ui/internal/buildinfo/VERSION
         run: |
           current=$(cat "$VERSION_FILE")
           if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -144,15 +144,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CURRENT: ${{ steps.ver.outputs.current }}
           NEXT: ${{ steps.ver.outputs.next }}
-        # 変更の一覧は、apps/shijimi-editor/ を変えたコミットの題から作る（GitHub の自動生成では kisui-terminal の変更も並ぶ）。
+        # 変更の一覧は、shj（apps/editor/ と入り口。apps/shijimi-editor は前の置き場所）を変えたコミットの題から作る（GitHub の自動生成では kisui-terminal の変更も並ぶ）。
         # Latest の印は付けない（kisui-terminal の自動更新が releases/latest を見る）
         run: |
           {
             echo "## 変わったこと"
             echo
-            git log --no-merges --invert-grep --grep='^shj-v[0-9]' --format='- %s' "shj-v$CURRENT..shj-v$NEXT" -- apps/shijimi-editor
+            git log --no-merges --invert-grep --grep='^shj-v[0-9]' --format='- %s' "shj-v$CURRENT..shj-v$NEXT" -- apps/editor cmd/shj cmd/shijimi apps/shijimi-editor
             echo
-            echo "\`npm install -g shijimi-editor\` で入ります。ほかの入れ方は [README](https://github.com/$GITHUB_REPOSITORY/blob/shj-v$NEXT/apps/shijimi-editor/README.md#installation) にあります。"
+            echo "\`npm install -g shijimi-editor\` で入ります。ほかの入れ方は [README](https://github.com/$GITHUB_REPOSITORY/blob/shj-v$NEXT/apps/editor/README.md#installation) にあります。"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "shj-v$NEXT" --title "shijimi-editor v$NEXT" --notes-file "$RUNNER_TEMP/notes.md" \
             --latest=false --verify-tag
@@ -174,8 +174,8 @@ jobs:
         env:
           NEXT: ${{ needs.release.outputs.next }}
         run: |
-          nix develop --command apps/shijimi-editor/packaging/build-shj.sh stable "$RUNNER_TEMP/shj"
-          nix develop --command apps/shijimi-editor/packaging/npm/pack.sh "$NEXT" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
+          nix develop --command apps/editor/packaging/build-shj.sh stable "$RUNNER_TEMP/shj"
+          nix develop --command apps/editor/packaging/npm/pack.sh "$NEXT" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:

@@ -1,6 +1,6 @@
 # リリースの流れ
 
-kisui-terminal は、同じリポジトリの shijimi-editor（shj）とは別の版・別のタイミングでリリースします。shijimi-editor のリリースは [apps/shijimi-editor/docs/releasing.md](../apps/shijimi-editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
+kisui-terminal は、同じリポジトリの shijimi-editor（shj）とは別の版・別のタイミングでリリースします。shijimi-editor のリリースは [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
 
 ## 版
 
@@ -11,9 +11,9 @@ kisui-terminal は、同じリポジトリの shijimi-editor（shj）とは別�
 
 ## 同梱する shj
 
-- 同梱する shj は、kisui-terminal と同じコミットの `apps/shijimi-editor/` から作ります。shijimi-editor のリリース（`shj-v<版>`）を待たず、kisui と必ず同じ版の取り決めで動きます。
-- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/shijimi-editor/packaging/build-shj.sh` が作ります。
-- 出る版は `apps/shijimi-editor/ui/internal/buildinfo/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版を書きます。
+- 同梱する shj は、kisui-terminal と同じコミットの `apps/editor/` から作ります。shijimi-editor のリリース（`shj-v<版>`）を待たず、kisui と必ず同じ版の取り決めで動きます。
+- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/editor/packaging/build-shj.sh` が作ります。
+- 出る版は `apps/editor/ui/internal/buildinfo/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版を書きます。
 
 ## 上がるもの（`build.yml`）
 

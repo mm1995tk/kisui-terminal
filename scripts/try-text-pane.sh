@@ -18,7 +18,7 @@ remote=".cache/kisui-try-text"
 build() {
   mkdir -p "$1"
   go build -ldflags "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=try-text" -o "$1/kisui" ./cmd/kisui
-  go build -o "$1/shj" ./apps/shijimi-editor/cmd/shj
+  go build -o "$1/shj" ./cmd/shj
 }
 
 build "$out/local"
