@@ -19,7 +19,7 @@ import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
 import type { Terminals } from "../terminal/controller.ts";
-import type { Direction } from "../terminal/grid.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import { focusLastNotified } from "../terminal/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";

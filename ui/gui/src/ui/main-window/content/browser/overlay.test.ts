@@ -4,8 +4,10 @@ import { describe, it } from "node:test";
 
 import {
   floatsOver,
+  insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
+  PAGE_INSET,
   MIN_HEIGHT,
   OVERLAY_GAP,
   pageBounds,
@@ -89,6 +91,22 @@ describe("内蔵ブラウザのページを置く場所", () => {
       placeIn({ x: 100, y: 10, w: 200, h: 100 }, { w: 960, h: 640 }, 1.25),
       { x: 125, y: 13, w: 250, h: 125, vw: 1200, vh: 800 },
     );
+  });
+});
+
+describe("Pane の枠の中で、ページを出せる場所", () => {
+  it("左右と下だけを、枠の内側に入れる（上は URL バーが間に入る）", () => {
+    assert.deepEqual(insidePane({ x: 100, y: 20, w: 400, h: 300 }), {
+      x: 100 + PAGE_INSET,
+      y: 20,
+      w: 400 - PAGE_INSET * 2,
+      h: 300 - PAGE_INSET,
+    });
+  });
+
+  it("狭くても、幅と高さは負にならない", () => {
+    const b = insidePane({ x: 0, y: 0, w: 5, h: 2 });
+    assert.deepEqual([b.w, b.h], [0, 0]);
   });
 });
 

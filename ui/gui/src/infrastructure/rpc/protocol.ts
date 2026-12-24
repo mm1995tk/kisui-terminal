@@ -4,6 +4,10 @@
 // 生成にしなかった理由：Go 側のメソッドの型はまだ無く（B2 以降）、設計書の表が唯一の元なので。
 // Go 側ができたら、ここと突き合わせるテストを足す。
 
+import type { PaneLayout, SplitDir, TreeDir } from "#base/panes/tree.ts";
+
+export type { PaneLayout, SplitDir, TreeDir };
+
 export type WorkspaceId = string;
 export type TermId = string;
 
@@ -99,8 +103,13 @@ export interface Workspace {
   primaryShj?: PrimaryShj | null;
   /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
-  /** 欄の配置（分割の木）。葉は terms・extras の id */
+  /**
+   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（features/terminal/layouts.ts が差し替える）。
+   * kisui serve から届くのは、並びを kisui serve が持っていた版（#747 より前）の木で、無ければ省かれる
+   */
   layout?: PaneLayout;
+  /** 足した欄をどこに置くか（欄の id -> 場所）。場所の決まっている欄だけ入る。#747 より前の kisui serve は送らない */
+  places?: Record<string, PanePlace>;
   /** 欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る。無ければ省く */
   titles?: Record<string, string>;
   /**
@@ -110,16 +119,12 @@ export interface Workspace {
   focused?: string;
 }
 
-/** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
-export type TreeDir = "right" | "down";
-
-/** 欄を分ける向き。左と上は木に出ない（子の順番を逆にして、新しい欄を a にする）ので、木の節の向きは TreeDir。 */
-export type SplitDir = TreeDir | "left" | "up";
-
-/** 欄の配置：葉が欄（pane は terms・extras の id）、節が分割。ratio は a の割合（0〜1） */
-export type PaneLayout =
-  | { pane: string }
-  | { dir: TreeDir; ratio: number; a: PaneLayout; b: PaneLayout };
+/** 足した欄の場所：欄 target を dir に分けてその側に置くか、同じ場所で欄 replaces と入れ替える */
+export interface PanePlace {
+  target?: string;
+  dir?: SplitDir;
+  replaces?: string;
+}
 
 /** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、文字（text。試作。行を text.lines で取る） */
 export interface ExtraPane {
@@ -480,7 +485,10 @@ export interface Requests {
     params: { workspaceId: WorkspaceId; id: string };
     result: Record<string, never>;
   };
-  /** 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（grid.ts の firstPane）。serve が範囲に収めた割合を返す */
+  /**
+   * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（base/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
+   * layout.swap と同じく、Main Window の features/terminal/layouts.ts が答える（kisui serve には送らない）
+   */
   "layout.resize": {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };
     result: { ratio: number };
@@ -503,7 +511,7 @@ export interface Requests {
        */
       shell?: string;
       env?: Record<string, string>;
-      /** 足す場所：欄 target（Workspace.layout の葉）を dir に分ける。無ければ自動。小さすぎる欄は busy で断られる */
+      /** 足す場所：欄 target（terms・extras の id）を dir に分ける（Workspace.places で返る）。無ければ Window が決める。小さすぎる欄は busy で断られる */
       split?: { target: string; dir: SplitDir };
       /**
        * 始めるフォルダ（Workspace context のパスを、今のタブのペインで開く。#610）。あれば、分けるペインの cwd を使わず、このフォルダで

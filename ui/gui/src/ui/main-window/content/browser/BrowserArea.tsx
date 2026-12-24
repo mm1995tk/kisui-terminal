@@ -25,6 +25,7 @@ import { Button } from "../../../components/Button.tsx";
 import { usePorts } from "../../../ports.ts";
 import {
   floatsOver,
+  insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
   pageBounds,
@@ -38,6 +39,7 @@ import {
 } from "../../../../features/browser/loadError.ts";
 import { isNewTab } from "../../../../features/browser/newTab.ts";
 import type { BrowserTab } from "../../../../features/browser/tabs.ts";
+import "#base/panes/pane.css";
 import "./browser.css";
 
 /** 子の webview 1 つの様子。 */
@@ -93,6 +95,8 @@ export function BrowserArea(props: {
   /** タブ id のページ（子の webview）を作り終えた・作れなかった（作れなかった理由は onError で伝える） */
   onOpened: (tab: string) => void;
   onFailed: (tab: string) => void;
+  /** ページのまわり（ページの外の、枠の中）を押した。キーをページに戻してもらう */
+  onEdge: () => void;
   /** 今出しているタブのページにキーを向ける関数を受け取る */
   focusRef: (focus: () => void) => void;
   /** リーダーに入っているか。入っている間は、ページにキーを向けない（向けると画面がキーを失い、リーダーが閉じる。#256）。出たら向ける */
@@ -148,7 +152,7 @@ export function BrowserArea(props: {
       rectOf,
     );
     const modal = document.querySelector("dialog[open]") !== null;
-    const areaRect = rectOf(area);
+    const areaRect = insidePane(rectOf(area));
     const bar = document.querySelector(OVERLAY_SELECTORS.top);
     const barRect = bar ? rectOf(bar) : null;
     const top = barRect ? barRect.y + barRect.h - areaRect.y : 0;
@@ -219,7 +223,7 @@ export function BrowserArea(props: {
     // 置くのはその Window の画面なので、場所は仮のもの（隅の小さな四角）でよい
     const at = tab.detached
       ? placeOf({ x: 0, y: 0, w: 1, h: 1 }, props.zoom())
-      : (b ?? placeOf(rectOf(area), props.zoom()));
+      : (b ?? placeOf(insidePane(rectOf(area)), props.zoom()));
     try {
       const url = await props.resolve(tab, tab.url);
       if (disposed || views.get(tab.id) !== v) {
@@ -495,7 +499,16 @@ export function BrowserArea(props: {
   });
 
   return (
-    <div class="browser-area" ref={area} hidden={!props.shown}>
+    <div
+      class="pane browser-area"
+      ref={area}
+      hidden={!props.shown}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        props.onEdge();
+      }}
+    >
       <Show when={props.shown}>
         {(t) => (
           <Show

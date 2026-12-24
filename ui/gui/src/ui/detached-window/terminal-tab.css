@@ -4,13 +4,14 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--gh-bg);
+  box-sizing: border-box;
+  background: var(--color-ground);
+  border: var(--pane-gap) solid var(--color-ground);
 }
 
-.detached-terminal > .terminal {
+.detached-terminal > .pane-grid {
   flex: 1;
   min-height: 0;
-  border-top: none;
 }
 
 /* ターミナルでないペイン（動画・画像・PDF）は、この Window ではまだ描けない。場所だけ取り、1 行で伝える */
@@ -29,11 +30,6 @@
 
 .detached-extra[hidden] {
   display: none;
-}
-
-.detached-extra[data-active] {
-  outline: 1px solid var(--gh-border);
-  outline-offset: -1px;
 }
 
 /* リサイズモードの案内（Window の下に重ねる。ターミナルを動かさない） */

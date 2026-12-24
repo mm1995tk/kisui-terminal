@@ -13,11 +13,7 @@ import {
 } from "solid-js";
 
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
-import {
-  borderToward,
-  type Bar,
-  type Direction,
-} from "../../features/terminal/grid.ts";
+import { borderToward, type Bar, type Direction } from "#base/panes/tree.ts";
 import type { TermGroup } from "../../features/terminal/group.ts";
 import {
   focusedRow,
@@ -32,6 +28,7 @@ import type {
 import { cssHeight, effectiveZoom } from "./cssZoom.ts";
 import type { WindowEls } from "./els.ts";
 import type { ResizeBarState } from "./resizeBar.ts";
+import { paneGap } from "#base/panes/gap.ts";
 import { termCellWidth } from "./termCell.ts";
 import {
   applyMove,
@@ -144,11 +141,11 @@ export function createPaneResize(deps: {
   const resizeMode = () => resizeScope() !== null;
   // リサイズモードで動かす Pane border（光らせる）。ドラッグ中の Pane border も光る
   const [dragging, setDragging] = createSignal<Border | null>(null);
-  // panes で、Tab で選んだペインどうしの境目（grid.ts の key）
+  // panes で、Tab で選んだペインどうしの境目（base/panes/tree.ts の key）
   const [resizeSel, setResizeSel] = createSignal<string | null>(null);
   // panes で、Tab で境目を選ぶまでの間（入るたびにここから始める）は、h・j・k・l がフォーカスしているペインの、その向きの境目を動かす（`kisui pane resize` と同じ）
   const [byFocus, setByFocus] = createSignal(true);
-  // byFocus の間、最後に動かした境目（grid.ts の key）。光らせる
+  // byFocus の間、最後に動かした境目（base/panes/tree.ts の key）。光らせる
   const [focusBar, setFocusBar] = createSignal<string | undefined>();
   createEffect(
     on(resizeMode, (m) => {
@@ -218,6 +215,7 @@ export function createPaneResize(deps: {
       : sidebarMax(
           window.innerWidth,
           termCellWidth(),
+          paneGap(),
           // プロキシのパネルを開いている間は、パネルの分も右の欄に残す（layout.css の --right-min-w）
           !!els.app?.querySelector(".main[data-proxy-panel]"),
           deps.termLayout(),

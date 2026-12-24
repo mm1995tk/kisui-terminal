@@ -156,8 +156,10 @@ type handoverWS struct {
 	// Shjs は、ペインごとの連携している shj（名乗った順。wsState.shjs）
 	Shjs   []handoverShj `json:"shjs,omitempty"`
 	Extras []extraPane   `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
-	// Layout は欄の配置（分割の木）。古い serve は送らない（recompute が欄から作る）
-	Layout *layoutNode `json:"layout,omitempty"`
+	// Layout は、欄の並びを serve が持っていた版（#747 より前）の分割の木（place.go の oldLayout）
+	Layout json.RawMessage `json:"layout,omitempty"`
+	// Places は、足した欄を Window がどこに置くか（wsState.places）。#747 より前の serve は送らない
+	Places map[string]panePlace `json:"places,omitempty"`
 }
 
 type handoverShj struct {

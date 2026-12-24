@@ -156,10 +156,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if err := c.Call(ctx, "gws.set", map[string]any{"tabs": []map[string]any{{"workspaceId": wsID, "id": "gaaaaaaaaaa", "name": "Window の名前"}}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	wantLayout := listWS(t, c).Workspaces[0].Layout
-	if wantLayout.Dir != "down" {
-		t.Fatalf("layout before handover: %+v", wantLayout)
-	}
 	focusPane(t, c, wsID, id)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
@@ -194,8 +190,8 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	if len(listed.Panes) == 0 || listed.Panes[0].Workspace != "gaaaaaaaaaa" || listed.Panes[0].WorkspaceName != "Window の名前" {
 		t.Errorf("the workspace of the window after handover: %+v", listed.Panes)
 	}
-	if got := listWS(t, c2).Workspaces[0].Layout; !layoutEqual(got, wantLayout) {
-		t.Errorf("layout after handover: %+v, want %+v", got, wantLayout)
+	if got := listWS(t, c2).Workspaces[0].Places[id]; got != beside(first, "down") {
+		t.Errorf("place after handover: %+v", got)
 	}
 	if got := listWS(t, c2).Workspaces[0].Focused; got != id {
 		t.Errorf("the focused pane after handover: %q, want %q", got, id)
@@ -603,7 +599,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	var st handoverState
 	data := `{"version":1,"terms":[{"id":"t1","workspace":"w1","primary":true,"keepOnExit":true,"cols":80,"rows":24}],
-		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
+		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}},"shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
 	if err := json.Unmarshal([]byte(data), &st); err != nil {
 		t.Fatal(err)
 	}
@@ -703,6 +699,16 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	if c := x.shjIn("t1"); c == nil || c.PID != 11 || !slices.Equal(c.panes, []string{"t2"}) {
 		t.Errorf("the shj of the pane that was the first: %+v", c)
+	}
+	// 並びを serve が持っていた版の木は、そのまま Window に渡し、次の serve にも渡す
+	const layout = `{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}}`
+	if got := string(buildWorkspaces([]*wsState{x}, nil, "/")["w1"].Layout); got != layout {
+		t.Errorf("the layout for the window: %s", got)
+	}
+	var next handoverState
+	s.collectWorkspaces(&next)
+	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
+		t.Errorf("the layout for the next serve: %+v", next.Workspaces)
 	}
 }
 

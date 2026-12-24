@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
+import type { PaneLayout } from "./tree.ts";
 import {
   borderToward,
   clampRatio,
   firstPane,
-  GAP,
   layoutBars,
   layoutPanes,
   layoutRects,
@@ -16,7 +15,7 @@ import {
   reconcileLayout,
   widthForPanes,
   withRatio,
-} from "./grid.ts";
+} from "./tree.ts";
 
 const leaf = (pane: string): PaneLayout => ({ pane });
 const right = (a: PaneLayout, b: PaneLayout): PaneLayout => ({
@@ -185,6 +184,7 @@ describe("欄どうしの Pane border（#18）", () => {
 
 describe("widthForPanes", () => {
   const w = 100;
+  const gap = 6;
   const rt = (ratio: number, a: PaneLayout, b: PaneLayout): PaneLayout => ({
     dir: "right",
     ratio,
@@ -192,31 +192,40 @@ describe("widthForPanes", () => {
     b,
   });
   it("分けていなければ、欄 1 つぶん", () => {
-    assert.equal(widthForPanes(undefined, w), w);
-    assert.equal(widthForPanes(leaf("a"), w), w);
-    assert.equal(widthForPanes(down(leaf("a"), leaf("b")), w), w);
+    assert.equal(widthForPanes(undefined, w, gap), w);
+    assert.equal(widthForPanes(leaf("a"), w, gap), w);
+    assert.equal(widthForPanes(down(leaf("a"), leaf("b")), w, gap), w);
   });
 
-  it("均等に分けていれば、欄の数ぶんに隙間（GAP）を足した幅", () => {
-    assert.equal(widthForPanes(right(leaf("a"), leaf("b")), w), 2 * w + GAP);
+  it("均等に分けていれば、欄の数ぶんに隙間（gap）を足した幅", () => {
+    assert.equal(
+      widthForPanes(right(leaf("a"), leaf("b")), w, gap),
+      2 * w + gap,
+    );
   });
 
   it("割合が均等でなければ、いちばん狭い欄が paneWidth になる幅", () => {
-    // 0.7 : 0.3 は、狭い 0.3 の側で決まる（右の欄の左の隙間 GAP / 2 を足してから 0.3 で割る）
+    // 0.7 : 0.3 は、狭い 0.3 の側で決まる（右の欄の左の隙間 gap / 2 を足してから 0.3 で割る）
     const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-6);
-    near(widthForPanes(rt(0.7, leaf("a"), leaf("b")), w), (w + GAP / 2) / 0.3);
-    near(widthForPanes(rt(0.2, leaf("a"), leaf("b")), w), (w + GAP / 2) / 0.2);
+    near(
+      widthForPanes(rt(0.7, leaf("a"), leaf("b")), w, gap),
+      (w + gap / 2) / 0.3,
+    );
+    near(
+      widthForPanes(rt(0.2, leaf("a"), leaf("b")), w, gap),
+      (w + gap / 2) / 0.2,
+    );
   });
 
   it("入れ子の割合も、どの欄も paneWidth 以上になるように求める", () => {
     // 左 0.5 の欄 a、右 0.5 の中を 0.5 : 0.5 に分ける：右の中の狭い欄は全体の 0.25
     const t = rt(0.5, leaf("a"), rt(0.5, leaf("b"), leaf("c")));
-    const need = widthForPanes(t, w);
+    const need = widthForPanes(t, w, gap);
     const rects = layoutRects(t);
     for (const id of ["a", "b", "c"]) {
       const r = rects.get(id)!;
       // 隣と接している辺の隙間の半分ずつを引いた幅
-      const gaps = id === "a" ? GAP / 2 : id === "b" ? GAP : GAP / 2;
+      const gaps = id === "a" ? gap / 2 : id === "b" ? gap : gap / 2;
       assert.ok(r.w * need - gaps >= w - 1e-6, id);
     }
   });

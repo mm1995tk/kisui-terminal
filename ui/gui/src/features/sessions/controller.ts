@@ -22,6 +22,7 @@ import { WorkspaceTrees } from "../file-tree/trees.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import { TermGroups } from "../terminal/group.ts";
+import { LayoutRecords, MachineLayouts } from "../terminal/layouts.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
@@ -135,6 +136,9 @@ export function createSessions(deps: {
   const trees = new Map<string, WorkspaceTrees>();
   // マシンごと・ワークスペースごとのターミナル（F1・F4）。並びが変わったら hooks.termChanged で描き直させる（TermGroup は signal ではない）
   const termGroups = new Map<string, TermGroups>();
+  // マシンごとの、ペインの並びの持ち主（layouts.ts）。ターミナルへの頼みは、ここを通す
+  const layoutRecords = new LayoutRecords(store);
+  const layouts = new Map<string, MachineLayouts<SessionState>>();
   const [asks, setAsks] = createSignal<AskpassRequest[]>([]);
   // リモートを足す Dialog を出しているか。足すためにつないでいる最中のマシン、足せなかった理由
   const [adding, setAdding] = createSignal(false);
@@ -210,13 +214,25 @@ export function createSessions(deps: {
       onError: (m) => console.warn(`[${target}] ${m}`),
     });
     trees.set(target, tr);
+    const layout = new MachineLayouts<SessionState>({
+      target,
+      port: s,
+      records: layoutRecords,
+      changed: (list) => showWorkspaces(list),
+    });
+    layouts.set(target, layout);
     const group = new TermGroups(
-      s,
+      layout,
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
       (ws) => hooks.termRemote?.(target, ws) ?? false,
     );
     termGroups.set(target, group);
+    /** 一覧（ペインの並びは、手元の木に差し替えたもの）を、ペインと画面に渡す */
+    const showWorkspaces = (list: Workspace[]) => {
+      group.sync(list);
+      setWorkspaces((m) => ({ ...m, [target]: list }));
+    };
     const offTerm = s.onTerm((e) => group.handle(e));
     const off = s.onState((st) => {
       // つなぎ直したら、ターミナルの溜めた出力を続きから取り直す（右下に出す前なら何もしない）
@@ -235,8 +251,7 @@ export function createSessions(deps: {
         const before = workspaces()[target]?.find((x) => x.id === w.id);
         if (before && before.folder !== w.folder) tr.reset(w.id);
       }
-      group.sync(ws);
-      setWorkspaces((m) => ({ ...m, [target]: ws }));
+      showWorkspaces(layout.list(ws));
       // つないで最初に分かった一覧が空なら、ワークスペースを 1 つ作る（何も無い画面から始めない。決めるのは hooks.firstList）。
       // 閉じて空になったときは作らない
       if (!started.has(target) && s.state.kind === "connected") {
@@ -266,6 +281,8 @@ export function createSessions(deps: {
     offStates.get(target)?.(); // close() の closed を一覧に書き戻させない
     offStates.delete(target);
     trees.delete(target);
+    layouts.get(target)?.dispose();
+    layouts.delete(target);
     termGroups.delete(target); // シェルは止めない（ワークスペースは shj に残る）
     started.delete(target);
     setSessions(({ [target]: _, ...rest }) => rest);
@@ -566,6 +583,8 @@ export function createSessions(deps: {
     workspaces,
     trees,
     termGroups,
+    /** マシン target の、ペインの並びの持ち主（つないでいなければ undefined）。Detached Window の画面からの頼みも、ここを通す */
+    layoutsOf: (target: string) => layouts.get(target),
     /** マシンごとの色（D4） */
     colors,
     /** 「あと何秒」を動かすための今の時刻 */

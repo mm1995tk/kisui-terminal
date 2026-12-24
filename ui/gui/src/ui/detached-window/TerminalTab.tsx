@@ -201,6 +201,12 @@ export function TerminalTab(props: {
         class="detached-terminal"
         ref={root}
         data-disconnected={term.connected() ? undefined : ""}
+        onMouseDown={(e) => {
+          // すき間を押しても、キーの行き先を外さず、今のペインに向ける
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          focusActive();
+        }}
       >
         <TerminalEnvContext.Provider value={detachedTerminalEnv}>
           <TerminalGrid
@@ -212,12 +218,12 @@ export function TerminalTab(props: {
             activeExtra={group()?.activeExtra}
             renderExtra={(v) => (
               <div
-                class="detached-extra"
+                class="pane detached-extra"
                 role="status"
-                hidden={v.hidden()}
-                data-active={v.active() ? "" : undefined}
-                style={v.place()}
-                onMouseDown={v.onFocus}
+                hidden={v.view.hidden()}
+                data-active={v.view.active() ? "" : undefined}
+                style={v.view.place()}
+                onMouseDown={v.view.onFocus}
               >
                 {T("terminal.detachedPane")}
               </div>

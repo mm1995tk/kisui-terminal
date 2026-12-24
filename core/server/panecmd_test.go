@@ -279,11 +279,6 @@ func TestPaneCmdOpen(t *testing.T) {
 		if err := c.Call(context.Background(), "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 {
 			t.Fatalf("workspace.list: %v %+v", err, l)
 		}
-		for _, e := range l.Workspaces[0].Extras {
-			if !layoutHas(l.Workspaces[0].Layout, e.ID) {
-				t.Fatalf("pane %s is not in the layout: %+v", e.ID, l.Workspaces[0].Layout)
-			}
-		}
 		return l.Workspaces[0].Extras
 	}
 	got := list()
@@ -304,6 +299,10 @@ func TestPaneCmdOpen(t *testing.T) {
 	got = list()
 	if len(got) != 3 || got[2].ID != r.ID || got[2].Kind != "pdf" || got[2].MIME != "application/pdf" {
 		t.Fatalf("extras after the sniffed pdf: %+v", got)
+	}
+	// Window は、入れ替えた欄を同じ場所に置く
+	if p := listWS(t, c).find(id).Places[r.ID]; p != (panePlace{Target: "", Dir: "", Replaces: ids[pdf]}) {
+		t.Errorf("place of the replaced pane: %+v", p)
 	}
 
 	// shj が開かせた同じ種類の欄とも入れ替わり、shj が終わっても欄の中から開いたものは残る。
@@ -760,8 +759,8 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r.OK || r.ID == "" {
 		t.Fatalf("split right: %+v", r)
 	}
-	if l := ws().Layout; l.Dir != "right" || l.A.Pane != first || l.B.Pane != r.ID {
-		t.Fatalf("layout after split right: %+v", l)
+	if p := ws().Places[r.ID]; p != beside(first, "right") {
+		t.Fatalf("place after split right: %+v", p)
 	}
 	waitFor(t, "pane.show of the new pane", func() bool {
 		for _, m := range nt.all("pane.show") {
@@ -804,8 +803,8 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r2.OK {
 		t.Fatalf("split down: %+v", r2)
 	}
-	if l := ws().Layout; l.A.Dir != "down" || l.A.A.Pane != first || l.A.B.Pane != r2.ID {
-		t.Fatalf("layout after split down: %+v", l)
+	if p := ws().Places[r2.ID]; p != beside(first, "down") {
+		t.Fatalf("place after split down: %+v", p)
 	}
 	waitFor(t, "output of the command", func() bool { d, _ := nt.output(t, r2.ID); return strings.Contains(string(d), "from-cmd") })
 
@@ -841,8 +840,8 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 	if !r3.OK {
 		t.Fatalf("split left: %+v", r3)
 	}
-	if l := ws().Layout; l.A.A.Dir != "right" || l.A.A.A.Pane != r3.ID || l.A.A.B.Pane != first {
-		t.Fatalf("layout after split left: %+v", l)
+	if p := ws().Places[r3.ID]; p != beside(first, "left") {
+		t.Fatalf("place after split left: %+v", p)
 	}
 
 	// 小さい欄は分けない

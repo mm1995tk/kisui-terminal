@@ -21,6 +21,7 @@ registerHooks({
     ),
 });
 const { createRoot, createSignal } = await import("solid-js");
+const { LayoutRecords, MachineLayouts } = await import("./layouts.ts");
 const { createTermRelay } = await import("./detachedRelayStore.ts");
 
 async function settle(): Promise<void> {
@@ -37,7 +38,7 @@ function fakeSession() {
   const state = new Set<() => void>();
   const s = {
     state: { kind: "connected" },
-    request: async () => ({}),
+    request: async (_method?: string): Promise<unknown> => ({}),
     ackTerm: () => {},
     onTerm(h: (e: TermEvent) => void) {
       term.add(h);
@@ -115,7 +116,12 @@ describe("createTermRelay", () => {
       Record<string, Workspace[]>
     >({ m1: [workspace("w1", ["t1"])] });
     const { relay, dispose } = createRoot((dispose) => ({
-      relay: createTermRelay({ os: shell.os, sessions, workspaces }),
+      relay: createTermRelay({
+        os: shell.os,
+        sessions,
+        port: (m) => sessions()[m],
+        workspaces,
+      }),
       dispose,
     }));
     await settle();
@@ -170,6 +176,70 @@ describe("createTermRelay", () => {
     assert.ok(!shell.listening());
   });
 
+  it("Detached Window からの並びへの頼みは、Main Window の持つ木を変える。kisui serve には送らず、変わった状態を返事より先に渡す", async () => {
+    const shell = fakeOs();
+    const a = fakeSession();
+    const asked: string[] = [];
+    a.raw.request = async (method?: string) => {
+      asked.push(method!);
+      return {};
+    };
+    const [sessions] = createSignal<Record<string, Session>>({ m1: a.session });
+    const [workspaces, setWorkspaces] = createSignal<
+      Record<string, Workspace[]>
+    >({});
+    const layouts = new MachineLayouts({
+      target: "m1",
+      port: a.session,
+      records: new LayoutRecords(undefined),
+      changed: (list) => setWorkspaces({ m1: list }),
+    });
+    setWorkspaces({ m1: layouts.list([workspace("w1", ["t1", "t2"])]) });
+    const dispose = createRoot((dispose) => {
+      createTermRelay({
+        os: shell.os,
+        sessions,
+        port: (m) => (m === "m1" ? layouts : undefined),
+        workspaces,
+      });
+      return dispose;
+    });
+    await settle();
+    shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    shell.from([{ kind: "hello", client: "c1" }]);
+    await settle();
+    shell.delivered.length = 0;
+
+    const swap = { workspaceId: "w1", pane: "t1", other: "t2" };
+    shell.from([
+      { kind: "request", id: 1, method: "layout.swap", params: swap },
+    ]);
+    await settle();
+    const resize = { workspaceId: "w1", pane: "t1", ratio: 0.3 };
+    shell.from([
+      { kind: "request", id: 2, method: "layout.resize", params: resize },
+    ]);
+    await new Promise((r) => setTimeout(r, 80));
+    await settle();
+    const got = shell.delivered.map((m) =>
+      m.kind === "state" ? m.workspace?.layout : m,
+    );
+    const tree = (ratio: number) => ({
+      dir: "right",
+      ratio,
+      a: { pane: "t2" },
+      b: { pane: "t1" },
+    });
+    assert.deepEqual(got, [
+      tree(0.5),
+      { kind: "reply", id: 1, client: "c1", result: {} },
+      tree(0.3),
+      { kind: "reply", id: 2, client: "c1", result: { ratio: 0.3 } },
+    ]);
+    assert.deepEqual(asked, []);
+    dispose();
+  });
+
   it("利用者が Detached Window を閉じようとしたら、そのタブを閉じる。タブが無くなったら Window を閉じ、確認を待つ間は閉じない", async () => {
     const shell = fakeOs();
     const a = fakeSession();
@@ -183,6 +253,7 @@ describe("createTermRelay", () => {
       createTermRelay({
         os: shell.os,
         sessions,
+        port: (m) => sessions()[m],
         workspaces,
         closeTab: async (machine, ws) => {
           asked.push(`${machine}/${ws}`);
@@ -217,6 +288,7 @@ describe("createTermRelay", () => {
       const relay = createTermRelay({
         os: shell.os,
         sessions,
+        port: (m) => sessions()[m],
         workspaces,
         closeTab: async () => true,
       });

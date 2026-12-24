@@ -28,7 +28,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName, machineTarget } from "../sessions/machines.ts";
-import type { Direction } from "../terminal/grid.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import type { TermGroup, TermGroups } from "../terminal/group.ts";
 import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";

@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["ui/gui/src", "vite.config.ts", ".storybook"]
+  "include": ["base", "ui/gui/src", "vite.config.ts", ".storybook"]
 }

@@ -33,6 +33,8 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
+      # Pane の土台（どの App でも使う画面の部品と規則）
+      ../../base
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む

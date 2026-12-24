@@ -141,6 +141,13 @@ fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
     Ok(config::ui_language_default())
 }
 
+/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は起動時に 1 度だけ読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
+#[tauri::command]
+fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
+    caller::from_app_screen(&webview)?;
+    Ok(config::pane_gap_default())
+}
+
 /// kisui につなぐ。`target` は ssh のホスト名か `@local`。`id` は画面側が決める（イベントの宛先）。
 /// メインスレッドの外で動かす。「ローカル」は、ログインシェルが PATH を答えるのを待つことがある（locate.rs）
 #[tauri::command(async)]
@@ -389,6 +396,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_ssh_hosts,
             ui_language,
+            pane_gap,
             mascot::mascot_load,
             mascot::mascot_reload,
             mascot::mascot_commit,

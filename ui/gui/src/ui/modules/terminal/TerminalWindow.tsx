@@ -5,7 +5,7 @@ import {
   selectedPane,
   type PaneCell,
 } from "../../../features/terminal/paneMap.ts";
-import type { Direction } from "../../../features/terminal/grid.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   ModalCard,
