@@ -390,6 +390,26 @@ func TestMenuOfANode(t *testing.T) {
 	}
 }
 
+// A control character edits the line of a shell also inside quotes: the name of a
+// folder must not run anything.
+func TestMenuCdOfAControlCharacter(t *testing.T) {
+	for _, name := range []string{"d\x15touch pwned\r", "d\x03", "d\x1b[A", "d\x7f", "d\u0085x"} {
+		s, w := open(t, map[string]string{name + "/a.txt": "x\n"})
+		id, err := json.Marshal(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(s, fmt.Sprintf(`{"t":"nodeDo","key":"files","row":0,"id":%s,"do":"cd"}`, id))
+		foot := next(t, s, w, "foot")
+		if slices.Contains(w.kinds, "terminal") {
+			t.Errorf("%q is typed: %s", name, w.last["terminal"])
+		}
+		if !strings.Contains(foot, "Did not cd") {
+			t.Errorf("%q: the status line does not tell: %s", name, foot)
+		}
+	}
+}
+
 // What is chosen in the menu is done with the node that the menu opened on, also
 // when the tree changed under it.
 func TestMenuOfANodeThatMoved(t *testing.T) {

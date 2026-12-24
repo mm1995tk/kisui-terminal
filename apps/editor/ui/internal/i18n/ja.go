@@ -64,6 +64,7 @@ var ja = map[string]string{
 	"areakey.up":                "Up",
 	"acp.notfound":              "%s が見つかりません",
 	"app.cantopen":              "ファイルを開けません",
+	"app.cdcontrol":             "cd しませんでした。パスに制御文字が入っていて、シェルがキーとして受け取るためです: %s",
 	"app.closeunsavedn":         "未保存のファイルが %d 個あるため、何も閉じませんでした。保存する（Space b S）か、Space b d で 1 つずつ破棄して閉じます",
 	"app.closeunsaved":          "未保存の変更があります。もう一度 Space b d で破棄して閉じます",
 	"app.confirmdelete":         "%s を削除しますか？ y で削除",

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
@@ -71,11 +72,23 @@ func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
 	case NodeDelete:
 		effs = append(effs, a.explored(e.Delete())...)
 	case NodeCd:
-		if n.IsDir() {
-			a.port.TermRun("cd " + shellQuote(n.Path))
+		if !n.IsDir() {
+			break
 		}
+		if !typable(n.Path) {
+			a.Status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
+			break
+		}
+		a.port.TermRun("cd " + shellQuote(n.Path))
 	}
 	return effs
+}
+
+// typable reports whether path can be typed into a shell: a control character edits
+// the line there, also inside quotes, so that a folder could be named to run
+// anything.
+func typable(path string) bool {
+	return utf8.ValidString(path) && !strings.ContainsFunc(path, unicode.IsControl)
 }
 
 // shellQuote is s as one word of a shell.

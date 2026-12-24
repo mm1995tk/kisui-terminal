@@ -64,6 +64,7 @@ var en = map[string]string{
 	"areakey.up":                "Up",
 	"acp.notfound":              "%s not found",
 	"app.cantopen":              "Cannot open the file",
+	"app.cdcontrol":             "Did not cd: the path has control characters, which a shell would run as keys: %s",
 	"app.closeunsavedn":         "%d files have unsaved changes, so nothing was closed. Save them (Space b S), or close each with Space b d to discard it",
 	"app.closeunsaved":          "There are unsaved changes. Press Space b d again to discard them and close",
 	"app.confirmdelete":         "Delete %s? y to delete",
