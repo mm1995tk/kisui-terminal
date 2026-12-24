@@ -172,6 +172,7 @@ func (s *Session) press(m request) []core.Effect {
 	if t.tab == nil || !t.tab.IsText() {
 		return effs
 	}
+	defer func() { c.Follow = false }() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
 		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key

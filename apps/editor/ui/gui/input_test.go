@@ -106,6 +106,27 @@ func TestPressInAWiderPane(t *testing.T) {
 	}
 }
 
+// A press is on what the window shows, which the editor may not know yet: the
+// cursor goes there, and the text stays where it is.
+func TestPressBeforeTheViewIsTold(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 40)+"\n", 200)})
+	for _, row := range []int{30, 100, 29, 0} { // the first is the row that is half in view at the bottom
+		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":%d,"col":150,"clicks":1}`, row), `{"t":"release","key":"0.text"}`)
+		if at := s.core.CurText().Buf.Cur; at.Row != row || at.Col != 150 {
+			t.Errorf("a press on row %d puts the cursor at %v", row, at)
+		}
+		w.take(t, s.frame())
+		if has(w.kinds, "scroll") {
+			t.Errorf("a press on row %d scrolls: %s", row, w.last["scroll 0.text"])
+		}
+		w.same(t, s, fmt.Sprint("a press on row ", row))
+	}
+	press(s, "l") // a key moves the cursor: it is shown
+	if got := next(t, s, w, "scroll 0.text"); got == "" {
+		t.Error("a key does not scroll to the cursor")
+	}
+}
+
 // The borders are the window's: the keys of the resize mode ask it to move them.
 func TestResizeKeys(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# b\n"})

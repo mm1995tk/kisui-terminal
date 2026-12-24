@@ -1,6 +1,8 @@
 package core
 
 import (
+	"cmp"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
@@ -93,10 +95,12 @@ func (a *Core) threadAt(t *Tab, base bool, row, col int) *PrThread {
 }
 
 // PointAt moves the cursor of the current text, on the side of its diff that it
-// is on, to row and col, or extends the selection to it (a drag). A row out of
-// view moves it by a line and to the edge of the view. It reports whether the
-// pointer is on text: a cell of a line, not the line numbers, the space past the
-// last line, or a row that has no line there.
+// is on, to row and col, or extends the selection to it (a drag). A drag to a row
+// out of view moves it by a line and to the edge of the view. A press is where it
+// says also when that is out of view: a UI that scrolls by itself can be further
+// than the core knows. It reports whether the pointer is on text: a cell of a
+// line, not the line numbers, the space past the last line, a row that has no line
+// there, or in a drag one out of view.
 func (a *Core) PointAt(row, col int, extend bool) (onText bool) {
 	t := a.CurText()
 	if t == nil {
@@ -107,26 +111,28 @@ func (a *Core) PointAt(row, col int, extend bool) (onText bool) {
 	if left != nil {
 		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.OldIdx))
 	}
-	top, rows := a.TextTop(t), max(1, a.EditRows())
-	inView := row >= top && row < top+rows
-	switch {
-	case row < top:
-		b.MoveLines(-1, extend)
-	case !inView:
-		b.MoveLines(1, extend)
+	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
+	if extend {
+		top, rows := a.TextTop(t), max(1, a.EditRows())
+		at = Clamp(row, top, top+rows-1)
+		if row != at {
+			b.MoveLines(cmp.Compare(row, at), true)
+		}
 	}
-	line, ok := a.lineAt(t, Clamp(row, top, top+rows-1))
+	line, ok := a.lineAt(t, at)
 	if line < 0 {
 		return false
 	}
-	vis := Clamp(col, t.Buf.ScrollCol, t.Buf.ScrollCol+max(0, textW-1))
-	if extend {
-		b.SetCursorDrag(line, vis)
-	} else {
-		b.StartDrag(line, vis)
+	switch {
+	case extend:
+		b.SetCursorDrag(line, Clamp(col, first, first+max(0, textW-1)))
+	case col < 0: // the line numbers
+		b.StartDrag(line, first)
+	default:
+		b.StartDrag(line, col)
 	}
 	a.FollowCursor()
-	return inView && ok && col >= 0
+	return row == at && ok && col >= 0
 }
 
 // lineAt is the line that display row row of t shows, on the side of its diff
