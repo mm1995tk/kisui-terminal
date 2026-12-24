@@ -22,11 +22,11 @@
   outline: none;
 }
 .inline-input[aria-invalid="true"] {
-  border-color: var(--state-warning);
+  border-color: var(--state-danger);
 }
 /* 断られた理由。全文を折り返して出す（Dialog のエラーの字と同じ色） */
 .inline-error {
-  color: var(--state-warning);
+  color: var(--state-danger);
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
   overflow-wrap: anywhere;

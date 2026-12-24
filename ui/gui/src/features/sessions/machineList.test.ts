@@ -87,10 +87,10 @@ describe("machineKey", () => {
   it("操作のキー", () => {
     for (const [k, action] of [
       ["a", "add"],
-      ["n", "rename"],
+      ["r", "rename"],
       ["d", "remove"],
       ["x", "disconnect"],
-      ["r", "reconnect"],
+      ["c", "reconnect"],
       ["t", "terminal"],
       ["p", "grant"],
     ] as const)
@@ -253,7 +253,7 @@ describe("canDo", () => {
         true,
       );
       assert.match(why ?? "", /devbox はつながっていない/);
-      assert.match(why ?? "", /r でつなぎ直せます/);
+      assert.match(why ?? "", /c でつなぎ直せます/);
     }
     // つないでいる最中・待つだけのとき（r も断られる）は、r を案内しない
     for (const health of ["down", "pending"] as const) {

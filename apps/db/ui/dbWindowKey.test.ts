@@ -23,6 +23,13 @@ const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
 });
 
 describe("DB のタブの Dialog のキー", () => {
+  it("g G・Home End で、端の行を選ぶ", () => {
+    for (const k of ["g", "Home"])
+      assert.deepEqual(dbWindowKey(key(k)), { kind: "edge", to: "first" });
+    for (const k of ["G", "End"])
+      assert.deepEqual(dbWindowKey(key(k)), { kind: "edge", to: "last" });
+  });
+
   it("j k と矢印で、選ぶ結果のタブを動かす", () => {
     for (const k of ["j", "ArrowDown"])
       assert.deepEqual(dbWindowKey(key(k)), { kind: "select", step: 1 });

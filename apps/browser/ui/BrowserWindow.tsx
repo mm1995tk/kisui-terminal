@@ -122,6 +122,11 @@ export function BrowserWindow(props: {
       case "select":
         setWant(stepRow(rows(), selected(), k.step));
         break;
+      case "edge": {
+        const can = rows().filter((r) => !r.why);
+        setWant(can.at(k.to === "first" ? 0 : -1)?.op);
+        break;
+      }
       case "run": {
         const op = selected();
         if (op) run(op);
