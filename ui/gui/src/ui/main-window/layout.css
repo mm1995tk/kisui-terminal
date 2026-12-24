@@ -110,7 +110,7 @@ a {
 }
 
 /* プロキシのパネル（#409。content/proxy/ProxyPanel.module.css）を開いている間は、右のペインを左右に分ける：
-   パネルが右の --proxy-panel-w を使い、ターミナルは左に縮む（内蔵ブラウザのページは browser.css） */
+   パネルが右の --proxy-panel-w を使い、ターミナル（Detached Window に出している間は、それを伝える 1 行）は左に縮む（内蔵ブラウザのページは browser.css） */
 .main[data-proxy-panel] {
   --proxy-panel-w: clamp(
     var(--proxy-panel-min-w, 280px),
@@ -119,7 +119,8 @@ a {
   );
 }
 
-.main[data-proxy-panel] > .terminal {
+.main[data-proxy-panel] > .terminal,
+.main[data-proxy-panel] > .term-detached-note {
   margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
