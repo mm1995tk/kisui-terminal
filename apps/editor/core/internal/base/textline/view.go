@@ -21,8 +21,25 @@ type View struct {
 // rows where the bubble goes. colors are the highlighter's (may be nil), and
 // block is the block of the cursor (may be nil).
 func (v View) Lines(b *buffer.Buffer, colors [][]string, block *guide.Block, h int) []Line {
+	return v.rowsFrom(b, colors, block, b.ScrollRow, h)
+}
+
+// Window are the rows [from, to) of all the rows of b, counted from its first
+// line with those that hang under the lines, wherever the view is.
+func (v View) Window(b *buffer.Buffer, colors [][]string, block *guide.Block, from, to int) []Line {
+	line, _ := v.Under.LineAt(0, from)
+	if line >= len(b.Lines) {
+		return nil
+	}
+	skip := from - v.Under.RowOf(0, line) // the row can hang under the line
+	out := v.rowsFrom(b, colors, block, line, to-from+skip)
+	return out[min(skip, len(out)):]
+}
+
+// rowsFrom are h rows from line top of b.
+func (v View) rowsFrom(b *buffer.Buffer, colors [][]string, block *guide.Block, top, h int) []Line {
 	var out []Line
-	for row := b.ScrollRow; row < len(b.Lines) && len(out) < h; row++ {
+	for row := top; row < len(b.Lines) && len(out) < h; row++ {
 		ln := v.Line(b, colors, row)
 		if block.Has(row) {
 			ln.Brighten(block)

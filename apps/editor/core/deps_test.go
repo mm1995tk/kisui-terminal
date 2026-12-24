@@ -136,20 +136,34 @@ var allowedDeps = []string{
 }
 
 func TestNoTerminalDeps(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", ".").Output()
+	noDeps(t, ".", bannedDeps, allowedDeps)
+}
+
+// The App in a pane of kisui-terminal is drawn by the window: it needs nothing
+// of a terminal, nor the UI that has one. The settings that only the terminal UI
+// reads are declared all the same, so that a file with them has no mistake.
+func TestAppHasNoTerminalUI(t *testing.T) {
+	noDeps(t, "../app", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, append([]string{module + "ui/tui/config"}, allowedDeps...))
+}
+
+// noDeps fails for each package that pkg depends on whose path begins with one
+// of banned, but for allowed and what is under them.
+func noDeps(t *testing.T, pkg string, banned, allowed []string) {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-deps", pkg).Output()
 	if err != nil {
 		t.Fatalf("go list -deps: %v", err)
 	}
 next:
 	for dep := range strings.FieldsSeq(string(out)) {
-		for _, ok := range allowedDeps {
+		for _, ok := range allowed {
 			if dep == ok || strings.HasPrefix(dep, ok+"/") {
 				continue next
 			}
 		}
-		for _, banned := range bannedDeps {
-			if strings.HasPrefix(dep, banned) {
-				t.Errorf("core depends on %s", dep)
+		for _, b := range banned {
+			if strings.HasPrefix(dep, b) {
+				t.Errorf("%s depends on %s", pkg, dep)
 			}
 		}
 	}
@@ -170,10 +184,10 @@ func TestCoreAndPartsImportNoUI(t *testing.T) {
 	}
 }
 
-// ui and shj see core and nothing under it: what they may use of the parts is
+// ui and what starts it (shj, app, start) see core and nothing under it: what they may use of the parts is
 // named in core's api_*.go. Their tests may import core/coretest too.
 func TestUIsImportOnlyCore(t *testing.T) {
-	for pkg, imports := range importsOf(t, true, "../ui/...", "../shj/...") {
+	for pkg, imports := range importsOf(t, true, "../ui/...", "../shj/...", "../app/...", "../start/...") {
 		for _, imp := range imports {
 			if !strings.HasPrefix(imp, "core/") || imp == "core/coretest" {
 				continue

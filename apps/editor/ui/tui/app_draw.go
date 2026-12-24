@@ -64,12 +64,16 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 
 // room is the room layout l has for the parts of the screen.
 func (a *App) room(l layout) core.Room {
-	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0}}
+	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0},
+		Hold: noRows, HoldPreview: noRows}
 	if l.split {
 		other = a.paneRoom(a.core.OtherTab(), l.otherLayout())
 	}
-	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH}
+	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH, Whole: false}
 }
+
+// noRows asks for the rows in view.
+var noRows = core.RowRange{From: 0, To: 0}
 
 // paneRoom is the room layout l has for t in its focused pane.
 func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
@@ -77,7 +81,8 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 	if t.IsText() {
 		cols, preview = a.editW(t, l), a.previewW(t, l)
 	}
-	return core.PaneRoom{Width: l.rightW, Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l)}
+	return core.PaneRoom{Width: l.rightW, Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l),
+		Hold: noRows, HoldPreview: noRows}
 }
 
 // drawPane draws v, what the pane of t shows, in the pane layout l gives the

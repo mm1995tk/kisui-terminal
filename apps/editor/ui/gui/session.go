@@ -1,0 +1,202 @@
+// Package gui is the UI of shj in a pane of kisui-terminal. It draws nothing: it
+// says what is on the screen as the shapes of core.Screen and core.Popups, one
+// JSON message a line, to a window that draws them and keeps the scroll itself,
+// and hears from it the keys and the pointer. docs/design/gui-screen.md has the
+// rules of the two, and wire.go the messages.
+package gui
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"io"
+	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+)
+
+// Session is one editor and the window that shows it. One goroutine, the loop of
+// Serve, has all of it; the others (reading, writing, the effects) hand it
+// functions to run.
+type Session struct {
+	core   *core.Core
+	events chan func()
+	over   chan struct{} // closed when the loop has ended
+
+	size    request // the last "size"
+	layout  core.Layout
+	focused bool // the pane has the keys
+	split   bool // the window shows two panes
+
+	opening []core.URLToOpen // asked of the window, whose answers are to come
+	drag    dragging
+	hover   hoverSel
+
+	said     [][]byte // messages that are not of the frame, for before the next one
+	sent     map[string]string
+	texts    map[string]*text
+	trees    map[string]*tree
+	scrolls  int // the scroll messages so far
+	attached bool
+	leaving  bool // the core said that the program may end
+}
+
+// dragging is what the held button of the pointer moves.
+type dragging struct {
+	key  string // the text the press was on; "" = nothing follows the pointer
+	name core.PopupName
+}
+
+// noDrag is a pointer that moves nothing.
+var noDrag = dragging{key: "", name: ""}
+
+// maxWait is the longest a frame waits for more input to arrive.
+const maxWait = 8 * time.Millisecond
+
+// Serve shows the core that open makes on in and out, until in ends or the person
+// closes the editor. open is given the Port of the core; its error is returned as
+// it is, before anything is written.
+func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer) error {
+	s := newSession()
+	c, err := open(s)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	s.start(c)
+	return s.loop(in, out)
+}
+
+func newSession() *Session {
+	var unknown request // nothing is known of the window yet
+	session := Session{
+		core:    nil,
+		events:  make(chan func(), 256),
+		over:    make(chan struct{}),
+		size:    unknown,
+		layout:  core.Layout{SideShown: true, TermShown: false, ExplorerShare: 0, ResizeMode: false, TermInPane: true},
+		focused: true,
+		split:   false,
+		opening: nil,
+		drag:    noDrag,
+		hover:   noHoverSel(),
+		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false,
+		leaving: false,
+	}
+	s := &session
+	s.forget()
+	return s
+}
+
+// start takes the core, and starts what runs beside it all the time.
+func (s *Session) start(c *core.Core) {
+	s.core = c
+	if c.SingleFile() {
+		s.layout.SideShown = false
+	}
+	s.pushLayout()
+	s.update(core.ReleasesReported{On: true})
+	s.run([]core.Effect{core.WatchTimer()})
+	if !c.SingleFile() {
+		s.run([]core.Effect{core.WaitLSP{From: c.LspEvents()}})
+	}
+}
+
+// loop runs the session until in ends or the core leaves. A frame is made only
+// once what has arrived is done and the frame before it is written, so a slow
+// window gets fewer frames and not old ones.
+func (s *Session) loop(in io.Reader, out io.Writer) error {
+	defer close(s.over)
+	ended := make(chan error, 1)
+	go func() { ended <- s.read(in) }()
+	frames := make(chan []byte)
+	defer close(frames)
+	written := make(chan error, 1)
+	go func() {
+		for f := range frames {
+			_, err := out.Write(f)
+			written <- err
+		}
+	}()
+
+	writing := false
+	var stale time.Time // since when the window does not show what is so; zero = it does
+	for {
+		if !stale.IsZero() && !writing && (len(s.events) == 0 || time.Since(stale) > maxWait) {
+			stale = time.Time{}
+			if f := s.frame(); len(f) > 0 {
+				frames <- f
+				writing = true
+			}
+		}
+		if s.leaving && !writing && stale.IsZero() {
+			return nil
+		}
+		select {
+		case do := <-s.events:
+			do()
+			if stale.IsZero() {
+				stale = time.Now()
+			}
+		case err := <-written:
+			if err != nil {
+				return err
+			}
+			writing = false
+		case err := <-ended:
+			return err
+		}
+	}
+}
+
+// post has the loop run do. It gives up when the loop has ended.
+func (s *Session) post(do func()) {
+	select {
+	case s.events <- do:
+	case <-s.over:
+	}
+}
+
+// read hands the messages of in to the loop until in ends. A message that is not
+// one is skipped: the window can be newer than the editor.
+func (s *Session) read(in io.Reader) error {
+	r := bufio.NewReader(in)
+	for {
+		b, err := r.ReadBytes('\n')
+		if len(b) > 1 {
+			var m request
+			if json.Unmarshal(b, &m) == nil {
+				s.post(func() { s.handle(m) })
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			done := make(chan struct{})
+			s.post(func() { close(done) }) // after the messages before the end
+			select {
+			case <-done:
+			case <-s.over:
+			}
+			return nil
+		} else if err != nil {
+			return err
+		}
+	}
+}
+
+// tell sends m before the next frame.
+func (s *Session) tell(m any) { s.said = append(s.said, encode(m)) }
+
+// update gives msg to the core.
+func (s *Session) update(msg any) { s.run(s.core.Update(msg)) }
+
+// apply changes the core with do, which is not a message of it.
+func (s *Session) apply(do func() []core.Effect) { s.run(s.core.Apply(do)) }
+
+// encode is m as a line of JSON.
+func encode(m any) []byte {
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic(err) // the messages are plain data
+	}
+	return append(b, '\n')
+}

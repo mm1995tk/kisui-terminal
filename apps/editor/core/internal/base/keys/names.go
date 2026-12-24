@@ -315,6 +315,24 @@ var keyNames = map[rune]string{
 	KeyIsoLevel5Shift:   "isolevel5shift",
 }
 
+// codes are the keys by their names. Of two keys of one name (enter, the one of
+// the number pad too) it is the first.
+var codes = func() map[string]rune {
+	m := make(map[string]rune, len(keyNames))
+	for code, name := range keyNames {
+		if was, ok := m[name]; !ok || code < was {
+			m[name] = code
+		}
+	}
+	return m
+}()
+
+// Named is the code of the key called name; ok is false when there is none.
+func Named(name string) (code rune, ok bool) {
+	code, ok = codes[name]
+	return code, ok
+}
+
 // String is the key in the form the keymaps use: "ctrl+s", "enter", "a", "?".
 func (k Key) String() string {
 	if len(k.Text) > 0 && k.Text != " " {

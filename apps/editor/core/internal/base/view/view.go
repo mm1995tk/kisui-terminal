@@ -38,8 +38,9 @@ func (Split) isView() {}
 type Text struct {
 	ID    string          // 何の文章か（ファイルのパスなど）。UI がスクロールの位置を覚えるのに使う
 	Head  Bar             // 上の見出しの行
-	View  style.Viewport  // 見えている範囲。Total は全部の行の数、Top は Lines の先頭の行
-	Lines []textline.Line // View.Top からの行
+	View  style.Viewport  // 見えている範囲。Total は全部の行の数、Top は一番上に見えている行
+	From  int             // Lines の先頭の行。見えている分だけのときは View.Top と同じ
+	Lines []textline.Line // From からの行
 
 	Edit   *Edit   // 本文（行番号・カーソル・選択がある）のとき。読むだけの文章では nil
 	Side   Side    // 差分のどちら側か
@@ -107,7 +108,7 @@ type Stripe struct {
 type Tree struct {
 	ID      string
 	Head    Bar
-	Nodes   []Node // 見えている分
+	Nodes   []Node // 見えている分（全部を頼まれたときは全部）
 	Top     int    // Nodes の先頭が、開いている項目の全部の中の何番目か
 	Total   int    // 開いている項目の全部の数
 	Focused bool   // キーを受けている

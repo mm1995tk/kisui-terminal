@@ -18,6 +18,8 @@ type (
 	TreeNode  = view.Node
 	Fold      = view.Fold
 	Give      = view.Give
+	Border    = view.Border
+	Stripe    = view.Stripe
 )
 
 // ActionPrefix begins the Span.Link of a button; what follows is one of the
@@ -61,6 +63,9 @@ type (
 	Field     = view.Field
 	List      = view.List
 	ListItem  = view.Item
+	Flow      = view.Flow
+	Toggle    = view.Toggle
+	Anchor    = view.Anchor
 	// Where a Popup is: at a place in a text, or at a place on the screen.
 	AtText  = view.AtText
 	AtPlace = view.AtPlace

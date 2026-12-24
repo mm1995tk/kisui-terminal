@@ -111,6 +111,15 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) Pane {
 	return p
 }
 
+// buildTextPane is BuildTextPane with the display rows in hold for its lines.
+func buildTextPane(t *Tab, w, h int, o PaneOpts, hold RowRange) Pane {
+	b := t.Buf
+	p := textPaneHead(t, w, h, o)
+	colors := t.Hl.Colors(b)
+	p.Lines = o.view(b).Window(b, colors, paneBlock(b, colors, o), hold.From, hold.To)
+	return p
+}
+
 // view is how the lines of b are made with o.
 func (o PaneOpts) view(b *buffer.Buffer) textline.View {
 	unit := 0

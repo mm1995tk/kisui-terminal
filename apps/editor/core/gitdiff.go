@@ -582,11 +582,18 @@ func lineOfRow(under hang.Rows, n, r int) int {
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
 func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
+	top := dv.Start(t.Buf.ScrollRow)
+	return a.buildDiffPanes(t, dv, g, o, RowRange{From: top, To: top + g.H})
+}
+
+// buildDiffPanes is BuildDiffPanes with the display rows in hold for the lines
+// of its Panes.
+func (a *Core) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold RowRange) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
-	start := dv.Start(b.ScrollRow)
+	start := hold.From
 	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
-		diffInfo := gitdiff.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		diffInfo := gitdiff.DiffInfo{Side: side, Top: dv.Start(b.ScrollRow), Rows: len(dv.Rows), Hunks: dv.Hunks}
 		return &diffInfo
 	}
 
@@ -631,7 +638,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pa
 	}
 	notes := a.marksOn(t)
 	topOld := true
-	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {
+	for i := 0; start+i < min(hold.To, len(dv.Rows)); i++ {
 		r := dv.Rows[start+i]
 		if topOld && r.Old >= 0 {
 			leftTop, topOld = r.Old, false

@@ -41,11 +41,11 @@ type FileNotes struct {
 	Marks   int  // marks of agents (shj mark)
 }
 
-// Changes is the list of changes, h rows high with the title. viewed counts
+// Changes is the list of changes: n rows of it from row top on. viewed counts
 // the files marked as viewed, and notes gives what there is on a file (by its
 // path from the top of the repository); what they say of a review counts only
 // while a pull request is shown.
-func (g *State) Changes(h, viewed int, notes func(path string) FileNotes) ChangesList {
+func (g *State) Changes(top, n, viewed int, notes func(path string) FileNotes) ChangesList {
 	pr := g.PrShown()
 	vis := g.Vis()
 	base := "DIFF"
@@ -58,17 +58,13 @@ func (g *State) Changes(h, viewed int, notes func(path string) FileNotes) Change
 		viewed = 0
 	}
 	var rows []ChangeRow
-	for i := range max(0, h-1) {
-		idx := g.Scroll + i
-		if idx >= len(vis) {
-			break
-		}
+	for idx := top; idx < min(top+n, len(vis)); idx++ {
 		rows = append(rows, g.changesRowOf(g.Rows[vis[idx]], pr, notes))
 	}
 	return ChangesList{
 		Files:   len(g.Files),
 		PR:      pr,
-		Top:     g.Scroll,
+		Top:     top,
 		Total:   len(vis),
 		Loading: g.Loading,
 		Err:     g.Err,
