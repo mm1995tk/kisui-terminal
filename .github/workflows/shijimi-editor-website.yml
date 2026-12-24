@@ -1,7 +1,7 @@
 name: shijimi-editor のホームページとマニュアル
 
 # apps/shijimi-editor/website/（ホームページとマニュアル）が、英語と日本語でそろっていて、リンクも切れずに作れるかを確かめる。
-# 公開（https://mm1995tk.github.io/apps/shijimi-editor/）は、まだ mm1995tk/shijimi-editor のリポジトリがしている。
+# 公開（https://mm1995tk.github.io/shijimi-editor/）は、まだ mm1995tk/shijimi-editor のリポジトリがしている。
 # 片方の言語だけでよい変更（誤字など）は、PR の題に [skip-i18n-check] を入れると、その部分の検査を飛ばす。
 
 on:

@@ -315,8 +315,12 @@ func TestHandoverKeepsProxyPorts(t *testing.T) {
 		scopes[1].Scope != st.Scope || scopes[1].Port != st.Port || scopes[1].Recording || scopes[1].WorkspaceID != wsID {
 		t.Fatalf("scopes after the handover: %+v", scopes)
 	}
-	// 古い serve が終わったあとも、同じポートで通る（古い serve が受けた接続は切れるので、通るまで試す）
-	waitFor(t, "a request through the adopted proxy", func() bool {
+	// 古い serve が終わったあとも、同じポートで通り、新しい serve が記録する。GUI の接続が閉じてから少しの間は、古い serve も
+	// 同じ待ち受け口で受けることがあり、その通信は切れるか、古い serve の記録になる。新しい serve の記録に出るまで送る
+	var flows struct {
+		Flows []proxy.Summary `json:"flows"`
+	}
+	waitFor(t, "a request through the adopted proxy, recorded by the new serve", func() bool {
 		tr := &http.Transport{Proxy: func(*http.Request) (*url.URL, error) { return url.Parse(fmt.Sprintf("http://127.0.0.1:%d", tab.Port)) }}
 		defer tr.CloseIdleConnections()
 		resp, err := (&http.Client{Transport: tr, Timeout: 2 * time.Second}).Get(up.URL)
@@ -324,13 +328,9 @@ func TestHandoverKeepsProxyPorts(t *testing.T) {
 			return false
 		}
 		defer resp.Body.Close()
-		b, _ := io.ReadAll(resp.Body)
-		return string(b) == "plain"
-	})
-	var flows struct {
-		Flows []proxy.Summary `json:"flows"`
-	}
-	waitFor(t, "the flow in the new serve", func() bool {
+		if b, _ := io.ReadAll(resp.Body); string(b) != "plain" {
+			return false
+		}
 		if err := c2.Call(context.Background(), "proxy.flows", map[string]any{"scope": "browser:t1"}, &flows); err != nil {
 			t.Fatal(err)
 		}
