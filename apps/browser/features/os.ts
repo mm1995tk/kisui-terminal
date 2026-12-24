@@ -56,6 +56,7 @@ export interface BrowserOs {
    * proxy は、通信を記録するプロキシ（#409）の待ち受け口（手元のマシンの 127.0.0.1 のポート）。あれば、そのタブだけの、
    * ディスクに残さないデータを使い、そのプロキシに通す webview を作る（通せなければ失敗する。macOS は 14 以降）。
    * proxyCa はそのプロキシの認証局の証明書（PEM）。タブは、これに連なる証明書だけを受け入れる（無ければ、どの証明書も受け入れない）。
+   * proxyLoopback は、localhost などのページを開くときの別名（loopback.ts）。別名のページの中の、元の名前を指す通信と遷移を、別名に替える。
    */
   openTab(
     tab: string,
@@ -65,6 +66,7 @@ export interface BrowserOs {
     b: Placement,
     proxy?: number,
     proxyCa?: string,
+    proxyLoopback?: string,
   ): Promise<void>;
   /**
    * タブで url を開くときに、ページに実際に開かせる URL（#203。殻の open_url.rs の browser_resolve_url）。

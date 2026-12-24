@@ -1,0 +1,321 @@
+package proxy
+
+import (
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// 別名の付け方は、画面（apps/browser/features/loopback.ts）と同じ例で確かめる。
+func TestLoopbackAliasesMatchTheWindow(t *testing.T) {
+	data, err := os.ReadFile("testdata/loopback.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		Base    string      `json:"base"`
+		Aliases [][2]string `json:"aliases"`
+		Others  []string    `json:"others"`
+	}
+	if err := json.Unmarshal(data, &c); err != nil {
+		t.Fatal(err)
+	}
+	l := newLoopback(c.Base)
+	for _, a := range c.Aliases {
+		if got := l.aliasURLs(a[0]); got != a[1] {
+			t.Errorf("alias of %s = %s, want %s", a[0], got, a[1])
+		}
+		if got := l.original(a[1]); got != a[0] {
+			t.Errorf("original of %s = %s, want %s", a[1], got, a[0])
+		}
+	}
+	for _, u := range c.Others {
+		if got := l.aliasURLs(u); got != u {
+			t.Errorf("%s was changed to %s", u, got)
+		}
+	}
+	// クエリの中（百分率で書かれた URL）の別名も戻す
+	if got := l.original("to=http%3A%2F%2Fapp.k0123.localhost%3A8000%2F&n=ip4--127-0-0-1.k0123.localhost"); got != "to=http%3A%2F%2Fapp.localhost%3A8000%2F&n=127.0.0.1" {
+		t.Errorf("query = %s", got)
+	}
+	// ループバックでないアドレスには戻さない
+	if got := l.original("ip4--192-0-2-1.k0123.localhost"); got != "ip4--192-0-2-1.localhost" {
+		t.Errorf("not a loopback = %s", got)
+	}
+}
+
+func TestLoopbackRenamesResponseHeaders(t *testing.T) {
+	l := newLoopback("k0123.localhost")
+	h := http.Header{
+		"Location":                    {"http://localhost:8000/next?u=http://localhost:9"},
+		"Access-Control-Allow-Origin": {"http://localhost:8000"},
+		"Content-Security-Policy":     {"default-src 'self'; connect-src ws://localhost:* https://example.com"},
+		"Link":                        {"<http://localhost:8000/a.css>; rel=preload, <http://127.0.0.1:9/b.js>; rel=preload"},
+		"Set-Cookie": {
+			"a=1; Path=/; Domain=localhost; HttpOnly",
+			"b=domain=localhost; Path=/",
+			"c=1; Domain=example.com",
+		},
+	}
+	l.rename(h, "localhost", true)
+	want := http.Header{
+		"Location":                    {"http://k0123.localhost:8000/next?u=http://localhost:9"},
+		"Access-Control-Allow-Origin": {"http://k0123.localhost:8000"},
+		"Content-Security-Policy":     {"default-src 'self'; connect-src ws://localhost:* ws://k0123.localhost:* https://example.com"},
+		"Link":                        {"<http://k0123.localhost:8000/a.css>; rel=preload, <http://ip4--127-0-0-1.k0123.localhost:9/b.js>; rel=preload"},
+		"Set-Cookie":                  {"a=1; Path=/; HttpOnly", "b=domain=localhost; Path=/", "c=1; Domain=example.com"},
+	}
+	for name, vs := range want {
+		if !slices.Equal(h[name], vs) {
+			t.Errorf("%s = %q, want %q", name, h[name], vs)
+		}
+	}
+	if got := l.renameCookie("a=1; Domain=.app.localhost", "x.app.localhost"); got != "a=1; Domain=app.k0123.localhost" {
+		t.Errorf("cookie of a parent = %q", got)
+	}
+}
+
+// aliasOf は、srvURL（http://127.0.0.1:<ポート>）と同じポートの、別名 base の URL。
+func aliasOf(t *testing.T, srvURL, base string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(srvURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Host = base + ":" + u.Port()
+	return u
+}
+
+func portOf(t *testing.T, srvURL string) int {
+	t.Helper()
+	u, err := url.Parse(srvURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := strconv.Atoi(u.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// 別名で開いたページは、行き先からも記録からも、localhost で開いたのと同じに見える。
+func TestPageOnTheAliasReachesLocalhost(t *testing.T) {
+	var mu sync.Mutex
+	var got *http.Request
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = r
+		mu.Unlock()
+		w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+		w.Header().Set("Location", "http://"+r.Host+"/next")
+		w.Header().Add("Set-Cookie", "s=1; Domain=localhost")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer up.Close()
+	p, store, ca, addr := startProxy(t, nil)
+	base := p.EnableLoopback(false)
+	if again := p.EnableLoopback(false); again != base {
+		t.Fatalf("the alias changed: %s, %s", base, again)
+	}
+	c := clientVia(t, addr, ca.Pool())
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	u := aliasOf(t, up.URL, base)
+	origin := u.String()
+	want := "localhost:" + u.Port()
+
+	req, _ := http.NewRequest("GET", origin+"/a?back="+url.QueryEscape(origin), nil)
+	req.Header.Set("Origin", origin)
+	req.Header.Set("Referer", origin+"/")
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	if got.Host != want || got.Header.Get("Origin") != "http://"+want || got.Header.Get("Referer") != "http://"+want+"/" || got.URL.Query().Get("back") != "http://"+want {
+		t.Errorf("the server saw %s %s, headers %v", got.Host, got.URL, got.Header)
+	}
+	if resp.Header.Get("Location") != origin+"/next" || resp.Header.Get("Access-Control-Allow-Origin") != origin || resp.Header.Get("Set-Cookie") != "s=1" {
+		t.Errorf("the page got %v", resp.Header)
+	}
+	f := waitDone(t, store, 1)[0]
+	if f.Host != want || strings.Contains(f.Path, base) {
+		t.Errorf("recorded %s%s", f.Host, f.Path)
+	}
+	d, _ := store.Detail(f.ID)
+	for _, kv := range append(d.ReqHeaders, d.RespHeaders...) {
+		if strings.Contains(kv[1], base) {
+			t.Errorf("the record shows the alias: %v", kv)
+		}
+	}
+	if !slices.Contains(d.RespHeaders, [2]string{"Location", "http://" + want + "/next"}) {
+		t.Errorf("the record does not show the headers as sent: %v", d.RespHeaders)
+	}
+}
+
+// https の別名には、プロキシの認証局の証明書を見せ、行き先の証明書は元の名前で確かめる。macOS の WebView と同じ CONNECT で届く。
+func TestHTTPSPageOnTheAlias(t *testing.T) {
+	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Host) }))
+	defer up.Close()
+	p, _, ca, addr := startProxy(t, upstreamPool(up))
+	c := clientVia(t, addr, ca.Pool())
+	// httptest の証明書は 127.0.0.1 のもの
+	u := aliasOf(t, up.URL, "ip4--127-0-0-1."+p.EnableLoopback(false))
+	resp, err := c.Get(u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "127.0.0.1:"+u.Port() {
+		t.Errorf("the server saw %q", body)
+	}
+}
+
+// `*.localhost` は、OS の名前の引き方に頼らずに、このマシンにつなぐ。
+func TestSubdomainOfLocalhostIsDialed(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Host) }))
+	defer up.Close()
+	p, _, ca, addr := startProxy(t, nil)
+	u := aliasOf(t, up.URL, "app."+p.EnableLoopback(false))
+	resp, err := clientVia(t, addr, ca.Pool()).Get(u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "app.localhost:"+u.Port() {
+		t.Errorf("the server saw %q", body)
+	}
+}
+
+// リモートのマシンのループバックは、中継の待ち受け口につなぐ。中継していないポートは、このマシンの同じポートにつながずに断る。
+func TestRemoteLoopbackGoesThroughTheRelay(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Host) }))
+	defer up.Close()
+	p, store, ca, addr := startProxy(t, nil)
+	if p.RelayLoopback(3000, 1) {
+		t.Error("a relay was kept without the alias")
+	}
+	base := p.EnableLoopback(true)
+	p.RelayLoopback(3000, portOf(t, up.URL))
+	c := clientVia(t, addr, ca.Pool())
+
+	resp, err := c.Get("http://" + base + ":3000/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(body) != "localhost:3000" {
+		t.Errorf("the server saw %q", body)
+	}
+	// このマシンの同じ番号のポート（up）に届いてはいけない
+	resp, err = c.Get(aliasOf(t, up.URL, base).String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get(FailureHeader) == "" {
+		t.Errorf("a port without a relay: %d %v", resp.StatusCode, resp.Header)
+	}
+	list := waitDone(t, store, 2)
+	if list[0].Host != "localhost:3000" || list[1].State != StateFailed {
+		t.Errorf("flows = %+v", list)
+	}
+	// 送り直しも、同じ
+	send := func(u string) error {
+		_, err := p.Resend(Resend{From: list[0].ID, Method: "GET", URL: u, Header: nil, ConnectTo: "", Body: nil})
+		return err
+	}
+	if err := send("http://localhost:3000/again"); err != nil {
+		t.Error(err)
+	}
+	if err := send("http://localhost:" + strconv.Itoa(portOf(t, up.URL)) + "/"); err == nil {
+		t.Error("resent to the same port of this machine")
+	}
+	if f := waitDone(t, store, 3)[2]; f.Status != http.StatusOK {
+		t.Errorf("resent = %+v", f)
+	}
+}
+
+// 別名を使っていないプロキシ（ターミナルの Pane）は、ヘッダーを書き換えない。
+func TestWithoutTheAliasHeadersStay(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:8000")
+	}))
+	defer up.Close()
+	_, _, ca, addr := startProxy(t, nil)
+	resp, err := clientVia(t, addr, ca.Pool()).Get(up.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "http://localhost:8000" {
+		t.Errorf("the header was changed to %q", got)
+	}
+}
+
+// WebSocket は、macOS の WebView が使う CONNECT でも、WebKitGTK が使う ws: の絶対 URL でも通り、行き先には元の名前で届く。
+func TestWebSocketOnTheAlias(t *testing.T) {
+	seen := make(chan string, 2)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.Host + " " + r.Header.Get("Origin")
+		w.Header().Set("Upgrade", "websocket")
+		w.Header().Set("Connection", "Upgrade")
+		w.WriteHeader(http.StatusSwitchingProtocols)
+	}))
+	defer up.Close()
+	p, _, _, addr := startProxy(t, nil)
+	host := aliasOf(t, up.URL, p.EnableLoopback(false)).Host
+	head := "Host: " + host + "\r\nOrigin: http://" + host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
+	want := "localhost:" + strconv.Itoa(portOf(t, up.URL))
+	for name, sent := range map[string]string{
+		"CONNECT": "CONNECT " + host + " HTTP/1.1\r\nHost: " + host + "\r\n\r\nGET /ws HTTP/1.1\r\n" + head,
+		"ws:":     "GET ws://" + host + "/ws HTTP/1.1\r\n" + head,
+	} {
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.WriteString(c, sent)
+		select {
+		case got := <-seen:
+			if got != want+" http://"+want {
+				t.Errorf("%s: the server saw %q", name, got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s did not reach the server", name)
+		}
+		_ = c.Close()
+	}
+}
+
+func TestProxyRefusesItselfByAnyLoopbackName(t *testing.T) {
+	p, _, ca, addr := startProxy(t, nil)
+	_, port, _ := net.SplitHostPort(addr)
+	base := p.EnableLoopback(false)
+	c := clientVia(t, addr, ca.Pool())
+	for _, h := range []string{base, "app." + base, "ip4--0-0-0-0." + base, "app.localhost"} {
+		resp, err := c.Get("http://" + h + ":" + port + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", h, resp.StatusCode)
+		}
+	}
+}

@@ -1,0 +1,21 @@
+{
+  "base": "k0123.localhost",
+  "aliases": [
+    ["http://localhost:8000/a.html", "http://k0123.localhost:8000/a.html"],
+    ["https://localhost:8443/", "https://k0123.localhost:8443/"],
+    ["http://app.localhost:3000/", "http://app.k0123.localhost:3000/"],
+    ["http://127.0.0.1:8000/x", "http://ip4--127-0-0-1.k0123.localhost:8000/x"],
+    ["http://127.0.0.2/", "http://ip4--127-0-0-2.k0123.localhost/"],
+    ["http://0.0.0.0:5173/", "http://ip4--0-0-0-0.k0123.localhost:5173/"],
+    ["http://[::1]:8000/", "http://ip6--1.k0123.localhost:8000/"]
+  ],
+  "others": [
+    "https://example.com/",
+    "http://notlocalhost:8000/",
+    "http://localhost.example.com/",
+    "http://192.168.0.10:8000/",
+    "http://[2001:db8::1]/",
+    "http://k0123.localhost:8000/",
+    "http://app.k0123.localhost/"
+  ]
+}

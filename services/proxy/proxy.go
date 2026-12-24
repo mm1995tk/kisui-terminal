@@ -9,6 +9,7 @@ package proxy
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -76,6 +77,8 @@ type Proxy struct {
 	stopClosing context.CancelFunc
 	// hold は、要求を行き先に送る前に止める（#411。hold.go）
 	hold holder
+	// loop は、内蔵ブラウザのページに使うループバックの別名（loopback.go）。使っていなければ nil
+	loop atomic.Pointer[loopback]
 }
 
 type ctxKey int
@@ -97,7 +100,14 @@ type exchange struct {
 	// dial は、host と違う所につなぐときの行き先（host:port）。CONNECT で頼まれた行き先と、中の要求の Host が
 	// 違うとき（curl --connect-to など）。"" なら host につなぐ
 	dial string
-	flow *flow // 記録しないときは nil
+	// refused は、つながずに断る理由（リモートのマシンの、中継していないポート。loopback.go）。nil なら送る
+	refused error
+	// cookieHost は、ループバックの別名で頼まれた要求の、元のホスト（Set-Cookie の Domain を合わせる。loopback.go）。別名でなければ ""
+	cookieHost string
+	// fromAlias は、別名のページが出した要求（Origin か Referer が別名）か、別名の行き先への要求。応答の、ページの origin と比べる
+	// ヘッダーを、別名に替える（loopback.go）
+	fromAlias bool
+	flow      *flow // 記録しないときは nil
 	// bodyKept は、要求の本文をもう記録に入れてある（止めるときに先に読んだ・書き換えた。#411）。送るときに記録し直さない
 	bodyKept bool
 }
@@ -133,6 +143,7 @@ func New(o Options) *Proxy {
 			held:  nil,
 			slots: counter{ch: nil},
 		},
+		loop: atomic.Pointer[loopback]{},
 	}
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)
@@ -148,7 +159,7 @@ func New(o Options) *Proxy {
 			if ex, _ := ctx.Value(exchangeKey).(*exchange); ex != nil && ex.dial != "" {
 				addr = ex.dial
 			}
-			return dialer.DialContext(ctx, network, addr)
+			return dialer.DialContext(ctx, network, dialAddr(addr))
 		},
 		ForceAttemptHTTP2:   true,
 		DisableCompression:  true,
@@ -157,8 +168,10 @@ func New(o Options) *Proxy {
 		TLSClientConfig:     &tls.Config{RootCAs: o.RootCAs},
 	}
 	p.transport = &http.Transport{
-		Proxy:               nil,
-		DialContext:         dialer.DialContext,
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, dialAddr(addr))
+		},
 		ForceAttemptHTTP2:   true,
 		DisableCompression:  true, // 圧縮は自分で頼まず、クライアントの頼みをそのまま通す
 		MaxIdleConns:        100,
@@ -175,6 +188,11 @@ func New(o Options) *Proxy {
 		ModifyResponse: func(resp *http.Response) error {
 			// 行き先が、プロキシの失敗のヘッダーを名乗っても渡さない（failure.go）
 			stripFailureHeaders(resp.Header)
+			if l := p.loop.Load(); l != nil {
+				if ex, _ := resp.Request.Context().Value(exchangeKey).(*exchange); ex != nil {
+					l.rename(resp.Header, ex.cookieHost, ex.fromAlias)
+				}
+			}
 			return nil
 		},
 		ErrorLog: quiet,
@@ -291,16 +309,34 @@ func sameAuthority(host, target, scheme string) bool {
 
 // forward は要求を行き先に送り、応答を返す。記録していれば Flow を足す。dial は、host と違う所につなぐときの行き先。
 func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, scheme, host, dial string) {
-	if p.isSelf(host) || (dial != "" && p.isSelf(dial)) {
+	var refused error
+	cookieHost, fromAlias := "", false
+	if l := p.loop.Load(); l != nil {
+		aliased := l.covers(host)
+		fromAlias = l.restore(r) || aliased
+		host, dial = l.original(host), l.original(dial)
+		if aliased {
+			cookieHost, _ = splitHost(host)
+			if to, err := l.relay(host, scheme); err != nil {
+				refused = err
+			} else if to != "" {
+				dial = to
+			}
+		}
+	}
+	if p.isSelf(cmp.Or(dial, host)) {
 		http.Error(w, "kisui proxy: the request points at this proxy itself", http.StatusBadRequest)
 		return
 	}
 	ex := &exchange{
-		scheme:   scheme,
-		host:     host,
-		dial:     dial,
-		flow:     nil,
-		bodyKept: false,
+		scheme:     scheme,
+		host:       host,
+		dial:       dial,
+		refused:    refused,
+		cookieHost: cookieHost,
+		fromAlias:  fromAlias,
+		flow:       nil,
+		bodyKept:   false,
 	}
 	if p.store != nil && p.Recording() {
 		// 止めるのを入れていれば、ここで決まるまで待つ（#411）
@@ -323,11 +359,11 @@ func (p *Proxy) isSelf(host string) bool {
 	if err != nil || err2 != nil || port != selfPort {
 		return false
 	}
-	if h == "localhost" {
+	if h = strings.TrimSuffix(strings.ToLower(h), "."); h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return true
 	}
 	ip := net.ParseIP(h)
-	return ip != nil && ip.IsLoopback()
+	return ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
 }
 
 // forwardedHeaders は、ReverseProxy が Rewrite の前に消すヘッダー。クライアントが付けたものは、そのまま通す。
@@ -393,6 +429,9 @@ func (rec recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	if ex != nil && ex.dial != "" {
 		tr = p.pinned
 	}
+	if ex != nil && ex.refused != nil {
+		tr = refusing{ex.refused}
+	}
 	if ex == nil || ex.flow == nil {
 		return tr.RoundTrip(req)
 	}
@@ -445,6 +484,16 @@ func (rec recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
+// refusing は、行き先につながずに、決まった理由で断る。
+type refusing struct{ err error }
+
+func (r refusing) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil {
+		_ = req.Body.Close()
+	}
+	return nil, r.err
+}
+
 // connect は CONNECT。行き先を確かめ、中身の種類で振り分ける：TLS なら間に入り、HTTP ならそのまま読み、
 // どちらでもなければ（間に入らない設定のときも）中身を見ずに中継する。
 func (p *Proxy) connect(w http.ResponseWriter, r *http.Request) {
@@ -457,7 +506,7 @@ func (p *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "kisui proxy: CONNECT needs host:port", http.StatusBadRequest)
 		return
 	}
-	if p.isSelf(target) {
+	if l := p.loop.Load(); p.isSelf(target) && (l == nil || !l.covers(target)) {
 		p.log.Warn("proxy: refused a CONNECT to the proxy itself", "target", target)
 		http.Error(w, "kisui proxy: the request points at this proxy itself", http.StatusBadRequest)
 		return
@@ -477,7 +526,7 @@ func (p *Proxy) connect(w http.ResponseWriter, r *http.Request) {
 		// CONNECT の中に、そのまま HTTP を書くクライアント（macOS の WebView は、http:// も CONNECT で送る）
 		p.serveTunnel(client, tunnel{target: target, plain: true})
 	case kindOther:
-		if up, err := net.DialTimeout("tcp", target, dialTimeout); err == nil {
+		if up, err := p.dialTunnel(target); err == nil {
 			p.relay(client, up)
 		} else {
 			client.Close()
@@ -517,7 +566,7 @@ func accept(w http.ResponseWriter, up net.Conn) *bufConn {
 
 // relayOnly は、間に入らない設定のときの CONNECT。行き先につないでから答える（つながらなければ 502 を返せる）。
 func (p *Proxy) relayOnly(w http.ResponseWriter, target string) {
-	up, err := net.DialTimeout("tcp", target, dialTimeout)
+	up, err := p.dialTunnel(target)
 	if err != nil {
 		http.Error(w, "kisui proxy: cannot reach "+target+": "+err.Error(), http.StatusBadGateway)
 		return
@@ -525,6 +574,18 @@ func (p *Proxy) relayOnly(w http.ResponseWriter, target string) {
 	if client := accept(w, up); client != nil {
 		p.relay(client, up)
 	}
+}
+
+// dialTunnel は、中身を見ずに中継する CONNECT の行き先につなぐ。
+func (p *Proxy) dialTunnel(target string) (net.Conn, error) {
+	addr, err := p.tunnelTarget(target)
+	if err != nil {
+		return nil, err
+	}
+	if p.isSelf(addr) {
+		return nil, errors.New("the request points at this proxy itself")
+	}
+	return net.DialTimeout("tcp", addr, dialTimeout)
 }
 
 // CONNECT の中身の種類。

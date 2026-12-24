@@ -21,6 +21,9 @@
 //!   errSSLATSViolation（-9880）で失敗する。そこで、Info.plist（ui/gui/src-tauri/Info.plist）の
 //!   `NSAllowsArbitraryLoadsInWebContent` で、WebView の通信に限って ATS を外している。外れるのは ATS の上乗せの確認
 //!   （TLS 1.2 以上など）と外の `http://` を止める動きだけで、通していないタブの証明書の確認は変わらない。
+//! - **localhost のページ**：macOS の WebView は、ループバック宛ての通信をプロキシに渡さない。画面は、localhost などの URL を、
+//!   プロキシだけが知っている別名のホストに替えて開く（apps/browser/features/loopback.ts。設計書の「localhost のページ」）。
+//!   ページの中の、元の名前を指す通信と遷移は、`loopback_script` のスクリプトが別名に替える。
 //! - macOS は 14 以降（データごとのプロキシの設定 `proxyConfigurations` が要る）。13 以前では、通せないと答える。
 
 use tauri::Url;
@@ -75,6 +78,22 @@ pub fn proxy_url(port: u16) -> Result<Url, String> {
         return Err("invalid proxy port".into());
     }
     Url::parse(&format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())
+}
+
+/// localhost などの別名の土台として、ページのスクリプトに入れてよい名前か（`k<でたらめな字>.localhost`）。
+pub fn valid_loopback(base: &str) -> bool {
+    base.strip_suffix(".localhost").is_some_and(|label| {
+        (1..=63).contains(&label.len())
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    })
+}
+
+/// 別名 base のページの中の、元の名前（localhost など）を指す通信と遷移を、別名に替えるスクリプト（browser_loopback.js）。
+/// base は `valid_loopback` で確かめたもの。
+pub fn loopback_script(base: &str) -> String {
+    include_str!("browser_loopback.js").replace("__BASE__", base)
 }
 
 /// Linux：このタブだけのデータを使い、proxy（`proxy_url` の URL）のプロキシに通す webview にする。
@@ -560,6 +579,24 @@ mod tests {
             Ok("http://127.0.0.1:8080/".to_string())
         );
         assert!(proxy_url(0).is_err());
+    }
+
+    #[test]
+    fn only_a_plain_name_goes_into_the_page_script() {
+        assert!(valid_loopback("k0123abc.localhost"));
+        for bad in [
+            "",
+            "localhost",
+            ".localhost",
+            "k0123.example.com",
+            "k\".localhost",
+            "a.b.localhost",
+        ] {
+            assert!(!valid_loopback(bad), "{bad}");
+        }
+        let script = loopback_script("k0123abc.localhost");
+        assert!(script.contains("const BASE = \"k0123abc.localhost\";"));
+        assert!(!script.contains("__BASE__"));
     }
 
     #[test]

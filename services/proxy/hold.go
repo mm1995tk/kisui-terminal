@@ -293,7 +293,7 @@ func (p *Proxy) applyEdit(r *http.Request, ex *exchange, e *editedRequest) *http
 		}
 		ex.bodyKept = true
 	}
-	ex.scheme, ex.host, ex.dial = e.req.URL.Scheme, e.req.URL.Host, e.dial
+	ex.scheme, ex.host, ex.dial, ex.refused = e.req.URL.Scheme, e.req.URL.Host, e.dial, nil
 	recorded := e.req.Header.Clone()
 	recorded.Set("Host", e.req.Host)
 	p.store.update(ex.flow, func(f *flow) {

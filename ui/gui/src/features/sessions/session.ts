@@ -155,6 +155,7 @@ export type DbMethod =
  */
 export type ProxyMethod =
   | "proxy.start"
+  | "proxy.relay"
   | "proxy.stop"
   | "proxy.layers"
   | "proxy.list"

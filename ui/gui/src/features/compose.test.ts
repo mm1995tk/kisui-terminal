@@ -69,6 +69,8 @@ interface Serve {
   >;
   /** 受けた proxy.release のパラメータ（#411。届いた順） */
   released: Record<string, unknown>[];
+  /** 受けた proxy.relay のパラメータ（届いた順） */
+  relayed: Record<string, unknown>[];
   /** 受けた workspace.create のパラメータ（届いた順） */
   created: Record<string, unknown>[];
   /** 受けた term.create のパラメータ（届いた順） */
@@ -130,6 +132,7 @@ function fakeShell(
         notify: (method, params) => emit({ jsonrpc: "2.0", method, params }),
         proxy: new Map(),
         released: [],
+        relayed: [],
         created: [],
         split: [],
         asked: [],
@@ -318,10 +321,17 @@ function fakeShell(
             port: p.port,
             layers: p.layers,
             caCert: "CA",
+            ...(msg.params.loopback === undefined
+              ? {}
+              : { loopback: `k${msg.params.loopback}.localhost` }),
             flows: p.flows,
           });
           break;
         }
+        case "proxy.relay":
+          s.relayed.push(msg.params);
+          reply({});
+          break;
         case "proxy.stop": {
           const p = s.proxy.get(msg.params.scope);
           if (!p) fail(`no such proxy: ${msg.params.scope}`);
@@ -435,6 +445,8 @@ function fakeBrowser(
   const off = async () => () => {};
   /** 殻からの「読み込みが失敗した」の受け手（テストが知らせを送る） */
   const loadFailed: Parameters<BrowserOs["onTabLoadFailed"]>[0][] = [];
+  /** 殻からの「ページの URL が替わった」の受け手 */
+  const page: Parameters<BrowserOs["onTabPage"]>[0][] = [];
   /** 殻からの「読み込み中」「Esc が押された」の受け手 */
   const loading: Parameters<BrowserOs["onTabLoading"]>[0][] = [];
   const escape: Parameters<BrowserOs["onTabEscape"]>[0][] = [];
@@ -444,7 +456,11 @@ function fakeBrowser(
   const closed: Parameters<BrowserOs["onTabClosed"]>[0][] = [];
   const os: BrowserOs = {
     openTab: async () => {},
-    resolveTabUrl: async (_target, url) => url,
+    // 殻は、リモートのマシンの localhost を、手元の待ち受けの URL に替えて返す
+    resolveTabUrl: async (target, url) =>
+      target === LOCAL
+        ? url
+        : url.replace("//localhost:3000", "//127.0.0.1:23456"),
     moveTab: async () => {},
     showTabView: async () => {},
     focusTab: async () => {},
@@ -462,7 +478,10 @@ function fakeBrowser(
     discardTabView: async (tab) => void calls.push(`discard ${tab}`),
     loadTabs: async () => stored,
     saveTabs: async () => {},
-    onTabPage: off,
+    onTabPage: async (h) => {
+      page.push(h);
+      return () => void page.splice(page.indexOf(h), 1);
+    },
     onTabFocus: off,
     onTabTitle: off,
     onTabFavicon: off,
@@ -500,7 +519,17 @@ function fakeBrowser(
     enableOverlay: async () => false,
     layerTab: async () => {},
   };
-  return { os, calls, loadFailed, loading, escape, history, detached, closed };
+  return {
+    os,
+    calls,
+    page,
+    loadFailed,
+    loading,
+    escape,
+    history,
+    detached,
+    closed,
+  };
 }
 
 /** Workspace context（#607）を覚える殻の代わり。覚えたものを saved に持つ。 */
@@ -638,6 +667,7 @@ function start(opts: {
     serve: shell.serveOf,
     browserCalls: browser.calls,
     loadFailed: browser.loadFailed,
+    page: browser.page,
     loading: browser.loading,
     escape: browser.escape,
     history: browser.history,
@@ -1986,6 +2016,67 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.proxy.panel(), undefined);
   });
 
+  it("プロキシ：通したタブの localhost は別名で開き、タブには元の URL が残る。リモートのマシンのものは、中継をプロキシに伝える", async () => {
+    const { f, serve, browserCalls, page } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    const url = "http://localhost:3000/a.html?b=1";
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    // 通していない間は、URL を替えない
+    assert.equal(browserCalls.at(-1), `go ${tab.id} ${url}`);
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    assert.equal(
+      f.pages.shownBrowserTab()?.proxy?.loopback,
+      "klocal.localhost",
+    );
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    const alias = "http://klocal.localhost:3000/a.html?b=1";
+    assert.equal(browserCalls.at(-1), `go ${tab.id} ${alias}`);
+    assert.equal(f.pages.shownBrowserTab()?.url, url);
+    // ページから届く URL は、元の URL に戻す。外のサイトは変えない
+    for (const h of page)
+      h({
+        tab: tab.id,
+        url: "http://klocal.localhost:3001/next",
+        loading: true,
+      });
+    assert.equal(f.pages.shownBrowserTab()?.url, "http://localhost:3001/next");
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    assert.equal(browserCalls.at(-1), `go ${tab.id} https://example.com/`);
+    assert.deepEqual(serve(LOCAL).relayed, []);
+    // やめたあとに届いた、前のページの知らせも戻す
+    f.commands.runCommand({ id: "proxy.stop" });
+    await settle();
+    for (const h of page) h({ tab: tab.id, url: alias, loading: false });
+    assert.equal(f.pages.shownBrowserTab()?.url, url);
+
+    // リモートのマシンのワークスペースのタブ
+    f.browserTabs.setTabs((s) => ({
+      ...s,
+      tabs: s.tabs.map((t) => ({ ...t, target: "host1" })),
+    }));
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    f.pages.submitUrlBar(tab.id, url);
+    await settle();
+    assert.equal(
+      browserCalls.at(-1),
+      `go ${tab.id} http://kremote.localhost:3000/a.html?b=1`,
+    );
+    assert.deepEqual(serve(LOCAL).relayed, [
+      { scope: `browser:${tab.id}`, port: 3000, local: 23456 },
+    ]);
+  });
+
   it("プロキシ：層 http をやめると、記録をやめて待ち受け口は残り、印が消える。入れ直すと、また記録する", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
@@ -2153,6 +2244,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       scope,
       port: 40000,
       ca: "CA",
+      loopback: "klocal.localhost",
     });
     assert.equal(f.proxy.panel()?.subject.kind, "browser");
     // ターミナルのタブに移ると、そのタブのパネルは出ない（タブごとに開く）。戻ると出る
