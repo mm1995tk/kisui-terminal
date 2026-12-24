@@ -302,6 +302,8 @@ export interface DbQueryResult {
   rowsAffected?: number;
   /** 文を送ってから最後の行を読むまでのミリ秒（小数あり）。ログインの時間は入らない */
   elapsedMs: number;
+  /** 文のログインが、同じタブ（db.query の tab）の次の文のために残っている（SET の変数や設定が続く） */
+  loginKept?: boolean;
 }
 
 /** db.schema の結果：接続のスキーマ → テーブル（ビューを含む）→ 列。システムのスキーマは入らない */
@@ -407,9 +409,10 @@ export interface DbPasswordRequiredData {
 export interface DbErrorData {
   /**
    * connect：つながらない、auth：キーチェーンかファイルのパスワードを DB が断った（古い kisui serve だけ。今は password_required）、
-   * query：DB が SQL を断った、cancelled：取り消された
+   * query：DB が SQL を断った、cancelled：取り消された、
+   * login_closed：残したはずのログイン（db.query の loginKept）がもう無いので、文を実行しなかった
    */
-  kind: "connect" | "auth" | "query" | "cancelled";
+  kind: "connect" | "auth" | "query" | "cancelled" | "login_closed";
   /** DB が返した 5 文字（SQLSTATE） */
   sqlState?: string;
 }
@@ -690,10 +693,19 @@ export interface Requests {
       rerun?: boolean;
       /** スキーマを書かない名前を先に探すスキーマ（#378）：PostgreSQL は search_path の先頭に足し、MySQL は USE する。省けば DB の既定のまま */
       schema?: string;
+      /** 文を実行する DB のタブの id：SET を実行すると、そのログインが、同じ tab の次の文のために残る。省けばログインは文ごと */
+      tab?: string;
+      /** この tab の前の文の結果の loginKept が真だった：残したログインがもう無ければ、実行せずに db_error（login_closed）で断る */
+      loginKept?: true;
       queryId?: string;
       actor?: "human" | "agent";
     };
     result: DbQueryResult;
+  };
+  /** DB のタブを閉じた：db.query の tab に残したログインを切る（残していなければ何もしない） */
+  "db.releaseLogin": {
+    params: { tab: string };
+    result: Record<string, never>;
   };
   /** queryId を付けた、動いている db.query を取り消す。その db.query は db_error（kind は cancelled）で返る。動いていなければ not_found */
   "db.cancel": {

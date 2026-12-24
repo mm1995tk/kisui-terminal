@@ -318,3 +318,27 @@ func TestPages(t *testing.T) {
 		}
 	})
 }
+
+func TestKeepsState(t *testing.T) {
+	my, pg := config.DBMySQL, config.DBPostgres
+	for _, x := range []struct {
+		kind, sql string
+		want      bool
+	}{
+		{my, "SET @x = 1", true},
+		{my, "-- the shop\nset @x := 'a', @y = 2;", true},
+		{my, "SELECT max(id) INTO @x FROM t", true},
+		{my, "SELECT * FROM t WHERE id = @x", false},
+		{my, "SELECT 'into @x'", false},
+		{my, "UPDATE t SET a = 1", false},
+		{my, "INSERT INTO t SELECT @x", false},
+		{pg, "SET search_path TO shop", true},
+		{pg, "SELECT 1", false},
+		{pg, "UPDATE t SET a = 1", false},
+		{pg, "", false},
+	} {
+		if got := KeepsState(x.kind, x.sql); got != x.want {
+			t.Errorf("%s %q: %v", x.kind, x.sql, got)
+		}
+	}
+}

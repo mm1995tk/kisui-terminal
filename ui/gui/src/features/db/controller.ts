@@ -104,6 +104,7 @@ import type {
   DbStructureState,
   DbTableRef,
 } from "./structure.ts";
+import { TabLogins } from "./tabLogins.ts";
 import { createDbTree } from "./treeController.ts";
 
 /** createDbTabs が返す持ち物。 */
@@ -361,6 +362,9 @@ export function createDbTabs(deps: {
     await runStatements(id, [sql ?? untrack(drafts)[id] ?? ""]);
   }
 
+  /** SET を実行したタブに、kisui serve が残しているログイン */
+  const logins = new TabLogins();
+
   /** 順に実行している間に取り消した（Esc・結果のタブを閉じた）タブ。今の文の後の文を実行しない。 */
   const stopped = new Set<string>();
 
@@ -410,7 +414,10 @@ export function createDbTabs(deps: {
               // 1 つ前の文のタブが分からなければ（無いはず）、列の後ろに足す
               ...(i > 0 ? { prev: prev ?? "" } : {}),
             }),
-          firstPage(sql, schema),
+          {
+            ...firstPage(sql, schema),
+            ...(into === "preview" ? { apart: true as const } : {}),
+          },
           0,
           false,
           {
@@ -587,7 +594,11 @@ export function createDbTabs(deps: {
         ...dbRefParams(ref),
         queryId,
         ...pageParams(page, offset, rerun),
+        ...logins.params(id, page),
       });
+      // タブを閉じたあとに SET の結果が返ったら、残ったログインをすぐ切る
+      logins.done(id, ref.target, page, result);
+      if (!refOf(id)) releaseLogin(id);
       if (!mine()) return "gone";
       setRun(id, (r) =>
         updateTab(r, tab, (t) => settleTab(t, { result, page })),
@@ -595,6 +606,7 @@ export function createDbTabs(deps: {
       if (!opts.more) finishRun(id);
       return "ok";
     } catch (e) {
+      logins.failed(id, e);
       if (!mine()) return "gone";
       queuedSteps.delete(id);
       stopped.delete(id);
@@ -622,6 +634,15 @@ export function createDbTabs(deps: {
       );
       return "failed";
     }
+  }
+
+  /** 閉じたタブ id に残したログインを切るように頼む（残していなければ何もしない）。 */
+  function releaseLogin(id: string) {
+    const target = logins.close(id);
+    if (target === undefined) return;
+    void untrack(sessions)
+      [target]?.request("db.releaseLogin", { tab: id })
+      .catch(() => {});
   }
 
   /** db.cancel を送る（動いていなければ、kisui serve は not_found を返すだけ）。 */
@@ -944,6 +965,7 @@ export function createDbTabs(deps: {
         queuedSteps.delete(id);
         stopped.delete(id);
         kinds.delete(id);
+        releaseLogin(id);
         const q = all[id].running;
         if (q) cancelQuery(q);
       }

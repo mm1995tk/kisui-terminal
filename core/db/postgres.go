@@ -20,6 +20,9 @@ import (
 type pgSession struct {
 	conn     *pgconn.PgConn
 	readOnly bool
+	// schema is the QueryOptions.Schema the search_path is set for ("" is
+	// none), and path the search_path before the first one was set.
+	schema, path string
 }
 
 func openPostgres(ctx context.Context, c config.DBLogin, password string) (Session, error) {
@@ -44,7 +47,7 @@ func openPostgres(ctx context.Context, c config.DBLogin, password string) (Sessi
 		}
 		return nil, e
 	}
-	return &pgSession{conn: conn, readOnly: c.ReadOnly}, nil
+	return &pgSession{conn: conn, readOnly: c.ReadOnly, schema: "", path: ""}, nil
 }
 
 // pgConfig is the configuration of pgconn for a login to c, without the
@@ -169,8 +172,14 @@ func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Res
 	}
 	if s.readOnly {
 		// Nothing was written, so there is nothing to commit. It also clears
-		// the failed state that a refused or stopped statement leaves.
-		_ = s.exec(qctx, "ROLLBACK")
+		// the failed state that a refused or stopped statement leaves. A
+		// ROLLBACK would undo a SET too, so that one is committed: the
+		// transaction is read-only either way.
+		end := "ROLLBACK"
+		if err == nil && KeepsState(config.DBPostgres, given) {
+			end = "COMMIT"
+		}
+		_ = s.exec(qctx, end)
 	}
 	if err != nil && !col.stopped {
 		return nil, Cancelled(ctx, pgError(err))
@@ -191,17 +200,52 @@ func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Res
 // that a name with no schema is looked for there first. The search_path the
 // login had stays after it, so that what is found through it (the functions
 // of an extension in public, for example) is still found. Nothing is done
-// when schema is "".
+// when schema is the one of the statement before ("" for the first), so that
+// a SET search_path in between stays. "" after another schema puts the
+// search_path of the login back.
 func (s *pgSession) useSchema(ctx context.Context, schema string) error {
-	if schema == "" {
+	if schema == s.schema {
 		return nil
+	}
+	if s.schema == "" {
+		rr := s.conn.ExecParams(ctx, "SELECT pg_catalog.current_setting('search_path')", nil, nil, nil, nil).Read()
+		if rr.Err != nil {
+			return rr.Err
+		}
+		s.path = string(rr.Rows[0][0])
 	}
 	// The name is quoted, so that it is one schema whatever its letters, and
 	// is sent as a parameter, not written into the statement.
-	const q = `SELECT pg_catalog.set_config('search_path',
-		CASE WHEN pg_catalog.current_setting('search_path') = '' THEN $1
-		ELSE $1 || ', ' || pg_catalog.current_setting('search_path') END, false)`
-	return s.execParams(ctx, q, pgQuoteIdent(schema))
+	path := s.path
+	if schema != "" {
+		path = pgQuoteIdent(schema)
+		if s.path != "" {
+			path += ", " + s.path
+		}
+	}
+	if err := s.execParams(ctx, "SELECT pg_catalog.set_config('search_path', $1, false)", path); err != nil {
+		return err
+	}
+	s.schema = schema
+	return nil
+}
+
+func (s *pgSession) Settle(ctx context.Context) error {
+	// 'I' is idle: no transaction is open. COMMIT of a failed one rolls back.
+	if s.conn.TxStatus() == 'I' {
+		return nil
+	}
+	if err := s.exec(ctx, "COMMIT"); err != nil {
+		return pgError(err)
+	}
+	return nil
+}
+
+func (s *pgSession) Ping(ctx context.Context) error {
+	if err := s.exec(ctx, "SELECT 1"); err != nil {
+		return pgError(err)
+	}
+	return nil
 }
 
 // execParams runs a statement of our own with text parameters and throws its

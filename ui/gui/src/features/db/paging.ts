@@ -1,5 +1,5 @@
 // DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分（node --test で確かめられる）。
-// kisui serve は SQL の 1 つごとにログインし直すので、続きを読むカーソルは残らない。ページを切り替えるたびに、
+// 続きを読むカーソルは持たない（kisui serve は、ふつう SQL の 1 つごとにログインし直す）。ページを切り替えるたびに、
 // 結果を出した SQL を、db.query の offset を付けてもう一度送る。kisui serve がその SQL を
 // `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（core/db の wrap.go）。
 // 包めるか（SELECT か。MySQL では列の名前が重ならないか）は kisui serve が決め、結果の wrappable で返す。
@@ -16,6 +16,8 @@ export interface DbPage {
   sort?: DbSort;
   /** 実行したときのタブの既定のスキーマ（#378。db.query の schema）。ページを切り替えても、あとで選び直しても、この結果の続きは同じスキーマで読む */
   schema?: string;
+  /** タブに残したログイン（tabLogins.ts）を使わない：木でテーブルを選んだときの、入力欄の SET と関わりのない文 */
+  apart?: true;
 }
 
 /** ページを切り替える向き。 */
@@ -149,7 +151,7 @@ export function sortedPage(page: DbPage, sort: DbSort | undefined): DbPage {
 
 /**
  * page を offset から読む db.query の引数のうち、ページの分（接続・queryId を除く）。rerun は、結果を出した SQL を読み直すだけの実行
- * （履歴に残さない）。スキーマ（#378）は、ログインが文ごとなので毎回付ける。
+ * （履歴に残さない）。スキーマ（#378）は、ログインがふつうは文ごとなので毎回付ける。
  */
 export function pageParams(page: DbPage, offset: number, rerun: boolean) {
   return {

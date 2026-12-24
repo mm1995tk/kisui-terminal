@@ -28,6 +28,9 @@ type mySession struct {
 	conn      *sql.Conn
 	id        int64 // CONNECTION_ID(), to stop a statement with KILL QUERY
 	readOnly  bool
+	// database is the one the login opened ("" is none), and schema the
+	// QueryOptions.Schema in use instead of it ("" is none).
+	database, schema string
 }
 
 func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session, error) {
@@ -53,6 +56,8 @@ func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session,
 		connector: connector,
 		db:        sql.OpenDB(connector),
 		readOnly:  c.ReadOnly,
+		database:  c.Database,
+		schema:    "",
 		conn:      nil,
 		id:        0,
 	}
@@ -134,12 +139,8 @@ func (s *mySession) Query(ctx context.Context, query string, o QueryOptions) (*R
 	// qctx is ended only by the stopper's hard step (see stopper).
 	qctx, hard := context.WithCancel(context.Background())
 	defer hard()
-	if o.Schema != "" {
-		// USE (#378) takes no parameters, so the name is quoted: it is one
-		// database whatever its letters.
-		if _, err := s.conn.ExecContext(qctx, "USE "+myQuoteIdent(o.Schema)); err != nil {
-			return nil, myError(err)
-		}
+	if err := s.useSchema(qctx, o.Schema); err != nil {
+		return nil, err
 	}
 	if s.readOnly {
 		if err := s.beginReadOnly(qctx); err != nil {
@@ -171,6 +172,49 @@ func (s *mySession) Query(ctx context.Context, query string, o QueryOptions) (*R
 		col.res.RowsAffected = s.rowsAffected(qctx)
 	}
 	return finish(config.DBMySQL, given, o, col.res), nil
+}
+
+// useSchema makes schema the database of the session (#378), or the one of the
+// login when schema is "". Nothing is done when it is the one of the
+// statement before, so that a USE in between stays.
+func (s *mySession) useSchema(ctx context.Context, schema string) error {
+	if schema == s.schema {
+		return nil
+	}
+	name := schema
+	if name == "" {
+		name = s.database
+	}
+	if name == "" {
+		// MySQL cannot go back to no database, and going on would read tables
+		// of the wrong one.
+		return &Error{Kind: KindLoginClosed, Message: "the login cannot go back to no database", SQLState: ""}
+	}
+	// USE takes no parameters, so the name is quoted: it is one database
+	// whatever its letters.
+	if _, err := s.conn.ExecContext(ctx, "USE "+myQuoteIdent(name)); err != nil {
+		return myError(err)
+	}
+	s.schema = schema
+	return nil
+}
+
+// Settle commits also when no transaction is open: the server does nothing
+// then, and the driver does not tell which it is.
+func (s *mySession) Settle(ctx context.Context) error {
+	for _, q := range []string{"COMMIT", "UNLOCK TABLES"} {
+		if _, err := s.conn.ExecContext(ctx, q); err != nil {
+			return myError(err)
+		}
+	}
+	return nil
+}
+
+func (s *mySession) Ping(ctx context.Context) error {
+	if err := s.conn.PingContext(ctx); err != nil {
+		return myError(err)
+	}
+	return nil
 }
 
 // myQuoteIdent quotes a name for MySQL (`…`, with ` inside doubled).

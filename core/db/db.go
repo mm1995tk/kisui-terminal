@@ -20,7 +20,9 @@
 // is no pool: what a statement leaves behind in a session (SET, USE, an open
 // transaction, a temporary table) must never reach the next statement of
 // another tab, and a login nobody uses must not stay open on a production
-// database.
+// database. The one exception is a tab that ran a statement whose only use is
+// what it leaves behind (KeepsState): core/server/dbtab.go keeps the Session
+// for the next statements of that same tab, for a limited time.
 package db
 
 import (
@@ -43,6 +45,13 @@ type Session interface {
 	// When the session is read-only (config.DBLogin.ReadOnly), the
 	// statement runs in a read-only transaction that is rolled back.
 	Query(ctx context.Context, sql string, o QueryOptions) (*Result, error)
+	// Settle ends what must not stay open while the session waits for its
+	// next statement: an open transaction is committed (with autocommit off,
+	// what the statement wrote would be lost otherwise) and locked tables are
+	// unlocked. Variables and settings stay.
+	Settle(ctx context.Context) error
+	// Ping tells whether the login still works.
+	Ping(ctx context.Context) error
 	// Close logs out. It is safe to call twice.
 	Close()
 }
@@ -68,9 +77,10 @@ type QueryOptions struct {
 	// Schema, when not "", is where the statement looks first for the names
 	// it does not qualify with a schema (#378): PostgreSQL puts it before the
 	// search_path of the login, MySQL runs USE with it. It is set before
-	// every statement, because each statement has a login of its own (see
-	// the package comment); what the statement itself sets (SET search_path,
-	// USE) still ends with its login.
+	// the statement, because a statement usually has a login of its own (see
+	// the package comment). On a session that ran statements before,
+	// it is set only when it differs from the one before, so that a SET
+	// search_path or a USE of the user stays.
 	Schema string
 	// rowLimit, when above 0, is the most rows instead of MaxRows, with no
 	// upper bound. Only the queries of this package set it (ReadCatalog),
@@ -133,6 +143,9 @@ type Result struct {
 	// ElapsedMs is how long the statement took, from sending it to reading
 	// its last row, in milliseconds. Logging in is not counted.
 	ElapsedMs float64 `json:"elapsedMs"`
+	// LoginKept is true when the login of the statement is kept for the next
+	// statements of its tab. Query leaves it false: core/server sets it.
+	LoginKept bool `json:"loginKept,omitempty"`
 }
 
 // Column is one column of a Result.
@@ -174,6 +187,9 @@ const (
 	KindQuery ErrorKind = "query"
 	// KindCancelled: the statement was stopped because its context ended.
 	KindCancelled ErrorKind = "cancelled"
+	// KindLoginClosed: the statement was not run, because the login kept for
+	// it is gone or cannot be used for it. It needs a new login.
+	KindLoginClosed ErrorKind = "login_closed"
 )
 
 // Error is a failure of Open or Query.
@@ -251,6 +267,7 @@ func newCollector(o QueryOptions, cols []Column, stop func()) *collector {
 			TruncatedCells: false,
 			RowsAffected:   nil,
 			ElapsedMs:      0,
+			LoginKept:      false,
 		},
 		stop:    stop,
 		bytes:   0,

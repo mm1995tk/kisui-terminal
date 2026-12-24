@@ -256,6 +256,7 @@ func TestWriteDBResult(t *testing.T) {
 		Offset:       0,
 		RowsAffected: nil,
 		ElapsedMs:    0,
+		LoginKept:    false,
 	}
 	if err := writeDBResult(&out, &notes, res); err != nil {
 		t.Fatal(err)
@@ -284,6 +285,7 @@ func TestWriteDBResult(t *testing.T) {
 		Offset:         0,
 		TruncatedCells: false,
 		ElapsedMs:      0,
+		LoginKept:      false,
 	}); err != nil || out.String() != "3 rows changed\n" || notes.Len() != 0 {
 		t.Errorf("no rows: %q %q %v", out.String(), notes.String(), err)
 	}
@@ -298,6 +300,7 @@ func TestWriteDBResult(t *testing.T) {
 		TruncatedCells: false,
 		RowsAffected:   nil,
 		ElapsedMs:      0,
+		LoginKept:      false,
 	}); err != nil || out.String() != "done\n" {
 		t.Errorf("no rows and no count: %q %v", out.String(), err)
 	}
@@ -314,6 +317,7 @@ func TestWriteDBResult(t *testing.T) {
 		TruncatedCells: false,
 		RowsAffected:   nil,
 		ElapsedMs:      0,
+		LoginKept:      false,
 	}); err != nil || out.String() != "a\n" || notes.String() != "(0 rows)\n" {
 		t.Errorf("an empty table: %q %q %v", out.String(), notes.String(), err)
 	}

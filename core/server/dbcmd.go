@@ -62,6 +62,7 @@ func (s *Server) dbCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		Password:   nil,
 		QueryID:    "",
 		from:       nil,
+		tab:        nil,
 	}
 	switch rq.Cmd {
 	case "db-connections":
@@ -81,6 +82,9 @@ func (s *Server) dbCmd(rq panecmd.Request) (panecmd.Reply, error) {
 				Desc:    false,
 				Rerun:   false,
 				Schema:  "",
+				// エージェントのログインは、いつも文ごと（dbtab.go）。
+				Tab:       "",
+				LoginKept: false,
 			}))
 		}}
 	case "db-propose":

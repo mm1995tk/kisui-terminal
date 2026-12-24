@@ -444,6 +444,123 @@ func TestSessionsAreApart(t *testing.T) {
 	})
 }
 
+// What a SET leaves stays for the next statements of the same session, also in
+// a read-only one, on a page and after Settle. The transaction of a statement
+// does not stay open.
+func TestStateStaysInTheSession(t *testing.T) {
+	both(t, func(t *testing.T, c config.DBLogin) {
+		set, get := "SET my.x = '2'", "SELECT n FROM (VALUES (1), (2), (3)) AS v(n) WHERE n = current_setting('my.x')::int"
+		if c.Kind == config.DBMySQL {
+			set, get = "SET @x = 2", "SELECT n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3) AS v WHERE n = @x"
+		}
+		for _, readOnly := range []bool{false, true} {
+			c.ReadOnly = readOnly
+			s := open(t, c)
+			settle := func() {
+				t.Helper()
+				if err := s.Settle(context.Background()); err != nil {
+					t.Fatalf("settle: %v", err)
+				}
+			}
+			query(t, s, set)
+			settle()
+			if err := s.Ping(context.Background()); err != nil {
+				t.Errorf("ping: %v", err)
+			}
+			if got := cells(query(t, s, get)); !reflect.DeepEqual(got, [][]string{{"2"}}) {
+				t.Errorf("read-only %v: %v", readOnly, got)
+			}
+			res, err := s.Query(context.Background(), get, QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 1, Desc: false, Schema: "", rowLimit: 0})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cells(res); !reflect.DeepEqual(got, [][]string{{"2"}}) {
+				t.Errorf("read-only %v, sorted: %v", readOnly, got)
+			}
+			if _, err := s.Query(context.Background(), "CREATE TABLE state_ro (id int)", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: "", rowLimit: 0}); (err != nil) != readOnly {
+				t.Errorf("read-only %v, a write: %v", readOnly, err)
+			}
+		}
+		c.ReadOnly = false
+		s := open(t, c)
+		query(t, s, "BEGIN")
+		query(t, s, "INSERT INTO state_ro VALUES (1)")
+		if err := s.Settle(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := cells(query(t, open(t, c), "SELECT count(*) FROM state_ro")); got[0][0] != "1" {
+			t.Errorf("Settle did not commit: %v", got)
+		}
+		query(t, s, "DROP TABLE state_ro")
+	})
+}
+
+// On a session that runs several statements, the default schema is set once:
+// a SET search_path of the user stays, and "" puts back the one of the login.
+func TestSchemaOnAKeptSession(t *testing.T) {
+	c := dbtest.Login(dbtest.Postgres(t))
+	s := open(t, c)
+	first := cells(query(t, s, "SHOW search_path"))[0][0]
+	path := func(schema string) string {
+		t.Helper()
+		res, err := s.Query(context.Background(), "SHOW search_path", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema, rowLimit: 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cells(res)[0][0]
+	}
+	for _, x := range []struct{ schema, want string }{
+		{"a", `"a", ` + first},
+		{"a", `"a", ` + first},
+		{"b", `"b", ` + first},
+		{"", first},
+	} {
+		if got := path(x.schema); got != x.want {
+			t.Errorf("schema %q: %s, want %s", x.schema, got, x.want)
+		}
+	}
+	path("a")
+	if _, err := s.Query(context.Background(), "SET search_path TO mine", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: "a", rowLimit: 0}); err != nil {
+		t.Fatal(err)
+	}
+	if got := path("a"); got != "mine" {
+		t.Errorf("after SET search_path: %s", got)
+	}
+}
+
+// The same for MySQL: "" goes back to the database of the login, and is refused
+// when the login has none.
+func TestDatabaseOnAKeptSession(t *testing.T) {
+	c := dbtest.Login(dbtest.MySQL(t))
+	opts := func(schema string) QueryOptions {
+		return QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema, rowLimit: 0}
+	}
+	s := open(t, c)
+	for _, x := range []struct{ sql, schema, want string }{
+		{"SELECT DATABASE()", "information_schema", "information_schema"},
+		{"SELECT DATABASE()", "", c.Database},
+		{"USE information_schema", "", ""},
+		{"SELECT DATABASE()", "", "information_schema"},
+	} {
+		res, err := s.Query(context.Background(), x.sql, opts(x.schema))
+		if err != nil {
+			t.Fatalf("%s: %v", x.sql, err)
+		}
+		if x.want != "" && cells(res)[0][0] != x.want {
+			t.Errorf("schema %q: %v, want %s", x.schema, cells(res), x.want)
+		}
+	}
+	c.Database = ""
+	s = open(t, c)
+	if _, err := s.Query(context.Background(), "SELECT 1", opts("information_schema")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.Query(context.Background(), "SELECT 1", opts(""))
+	if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindLoginClosed {
+		t.Errorf("back to no database: %v", err)
+	}
+}
+
 // COPY is refused before it reaches the server: `COPY ... FROM STDIN` would
 // wait for ever for data.
 func TestCopyIsRefused(t *testing.T) {

@@ -1448,6 +1448,8 @@ export const en = {
   "db.err.password": "The password was not accepted.",
   "db.err.denied":
     "The permission of this connection does not allow running SQL here. It is set in the settings of its machine (human-permission).",
+  "db.err.loginClosed":
+    "This statement was not run: the login that held the values of your SET was closed. Run the SET again first.",
   "db.elapsed.ms": "{n} ms",
   "db.elapsed.s": "{n} s",
   "db.summary.rows": "{n} rows",
