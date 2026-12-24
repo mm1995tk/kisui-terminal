@@ -16,6 +16,7 @@ export interface Borders extends Pick<EditorUi, "shares" | "setShare"> {
   moveAsked(asked: Shares, told: Shares): void;
 }
 
+/** store に記録した境目の位置から始める。store が無ければ、決めた割合から始め、記録しない。Solid の片付けは要らない。 */
 export function createBorders(store: KeyValueStore | undefined): Borders {
   const [shares, setShares] = createSignal(loadShares(store));
   const move = (to: Shares) => {

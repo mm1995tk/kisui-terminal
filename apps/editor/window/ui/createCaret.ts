@@ -15,6 +15,7 @@ export interface Caret extends Pick<EditorUi, "setCaret"> {
   syncLater(): void;
 }
 
+/** 打つ所を、キーを受けているカーソルに合わせるものを作る。Solid の部品の中で呼ぶ（外れると、待っている合わせ直しをやめる）。 */
 export function createCaret(o: {
   cell: Cell;
   boxOf(el: HTMLElement): Box;

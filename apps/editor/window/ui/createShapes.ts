@@ -14,6 +14,7 @@ export type ShownShapes = {
   take(ch: Changes): void;
 };
 
+/** まだ何も届いていない状態から始める。take で当てた形だけが変わる。Solid の片付けは要らない。 */
 export function createShapes(): ShownShapes {
   const [colors, setColors] = createSignal<Shapes["colors"]>({});
   const [head, setHead] = createSignal<Shapes["head"]>([]);

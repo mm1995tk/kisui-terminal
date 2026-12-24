@@ -18,6 +18,10 @@ export interface Connection {
   start(on: { up(): void; take(ms: readonly unknown[]): void }): void;
 }
 
+/**
+ * port の先の shj とやりとりする口を作る。つながっていない間に送ったものは捨てる（つながるたびに、shj から全部をもらい直す）。
+ * start は、Solid の部品の中で呼ぶ（部品が外れると切る）。
+ */
 export function createConnection(port: AppPort): Connection {
   const [up, setUp] = createSignal(false);
   const { send } = new SendQueue((ms) => port.send(ms), up);
