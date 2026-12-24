@@ -50,6 +50,7 @@ export function createTermRelay(deps: {
   const relay = new TermRelay({
     os,
     session: (machine) => deps.port(machine),
+    appSession: (machine) => untrack(sessions)[machine],
     workspaces: (machine) => untrack(workspaces)[machine],
     onChange: () => setVersion((v) => v + 1),
   });
@@ -67,11 +68,13 @@ export function createTermRelay(deps: {
     for (const [machine, session] of Object.entries(all)) {
       if (heard.has(machine)) continue;
       const offTerm = session.onTerm((e) => relay.termEvent(machine, e));
+      const offApp = session.onApp((e) => relay.appEvent(machine, e));
       const offState = session.onState(() => relay.sessionChanged(machine));
       heard.set(machine, {
         session,
         off: () => {
           offTerm();
+          offApp();
           offState();
         },
       });

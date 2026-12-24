@@ -86,7 +86,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
 - 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタンを出す。
 - コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。
-- Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App が保存していないものを確かめ、終わる（終了コード 0）と、Pane が閉じる。Tab ごと閉じるときは確かめない。
+- Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App が保存していないものを確かめ、終わる（終了コード 0）と、Pane が閉じる。App とまだつながっていなくて聞けない間は、`kisui serve` が確かめ、保存していないものがあれば閉じずに伝える。頼んでも返事が無いときだけ、確かめずに閉じる。Tab ごと閉じるときは確かめない。
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 

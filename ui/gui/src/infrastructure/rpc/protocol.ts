@@ -484,7 +484,8 @@ export interface Requests {
     result: Record<string, never>;
   };
   "extra.close": {
-    params: { workspaceId: WorkspaceId; id: string };
+    /** force が無ければ、保存していないもののある App は busy（data.reason が "unsaved"）で断られる */
+    params: { workspaceId: WorkspaceId; id: string; force?: boolean };
     result: Record<string, never>;
   };
   /**
@@ -644,7 +645,8 @@ export interface Requests {
     result: { id: WorkspaceId; termId: TermId };
   };
   "workspace.close": {
-    params: { id: WorkspaceId; force?: boolean };
+    /** keepUnsaved は、force でも、保存していないもののある App があれば断ってもらう */
+    params: { id: WorkspaceId; force?: boolean; keepUnsaved?: boolean };
     result: Record<string, never>;
   };
   /** name が空（前後の空白を除いて）なら、つけた名前を外して自動の名前に戻す */

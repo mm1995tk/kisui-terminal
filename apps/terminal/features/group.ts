@@ -22,6 +22,9 @@ import type {
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import { T } from "#gui/i18n/index.ts";
+import type { CloseAnswer } from "#gui/features/apps/port.ts";
+import { closeRefusal } from "#gui/features/sessions/closing.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
   borderToward,
@@ -39,7 +42,9 @@ import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
+  Partial<
+    Pick<Workspace, "extras" | "layout" | "titles" | "places" | "focused">
+  >;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
   return (
@@ -82,7 +87,7 @@ export class TermGroup {
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
   /** 閉じる頼みを先に受ける関数（setCloser） */
-  private readonly closers = new Map<string, () => boolean>();
+  private readonly closers = new Map<string, () => CloseAnswer>();
   /**
    * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
    * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
@@ -300,10 +305,13 @@ export class TermGroup {
   async add(
     dir: SplitDir = "right",
     target: string | undefined = this.activeId,
-    { proxy = false }: { proxy?: boolean } = {},
+    {
+      proxy = false,
+      env,
+    }: { proxy?: boolean; env?: Readonly<Record<string, string>> } = {},
   ): Promise<boolean> {
     try {
-      await this.create(dir, target, undefined, proxy);
+      await this.create(dir, target, undefined, proxy, env);
       return true;
     } catch (e) {
       this.onError(`term.create: ${e instanceof Error ? e.message : e}`);
@@ -331,6 +339,7 @@ export class TermGroup {
     target: string | undefined,
     startDir?: string,
     proxy = false,
+    env?: Readonly<Record<string, string>>,
   ): Promise<void> {
     const r = await this.port.request("term.create", {
       workspaceId: this.wsId,
@@ -339,6 +348,7 @@ export class TermGroup {
       ...(target ? { split: { target, dir } } : {}),
       ...(startDir === undefined ? {} : { dir: startDir }),
       ...(proxy ? { proxy } : {}),
+      ...(env ? { env } : {}),
     });
     // workspace.changed が先に届いていれば、もう並んでいる
     let l = this.links.find((x) => x.id === r.termId);
@@ -371,23 +381,38 @@ export class TermGroup {
   }
 
   /**
-   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。真を返したら、
+   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。"asked" を返したら、
    * こちらでは閉じない（App が終わると、serve が欄を閉じる）。undefined を渡すと外す。
    */
-  setCloser(id: string, close: (() => boolean) | undefined): void {
+  setCloser(id: string, close: (() => CloseAnswer) | undefined): void {
     if (close) this.closers.set(id, close);
     else this.closers.delete(id);
   }
 
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
   closeExtra(id: string): void {
-    const i = this.extraList.findIndex((x) => x.id === id);
-    if (i < 0 || this.closers.get(id)?.()) return;
+    const x = this.extraList.find((x) => x.id === id);
+    if (!x) return;
+    const answer = this.closers.get(id)?.();
+    if (answer === "asked") return;
     this.extraList = this.extraList.filter((x) => x.id !== id);
     this.closingExtras.add(id);
     this.port
-      .request("extra.close", { workspaceId: this.wsId, id })
-      .catch(() => {});
+      // App に頼んでも返事が無いときだけ、保存していないものがあっても閉じる。App にまだ聞けないときは、serve が確かめる
+      .request("extra.close", {
+        workspaceId: this.wsId,
+        id,
+        ...(answer === "silent" ? { force: true } : {}),
+      })
+      .catch((e: unknown) => {
+        // 保存していないものがあると断られたら、欄を戻す（ほかの失敗は、欄がもう無い・接続が切れた）
+        if (closeRefusal(e, false) !== "unsaved") return;
+        this.closingExtras.delete(id);
+        if (!this.extraList.some((x) => x.id === id))
+          this.extraList = [...this.extraList, x];
+        this.changed();
+        this.onError(T("app.unsaved"));
+      });
     if (this.extraCurrent === id) this.extraCurrent = undefined;
     this.changed();
   }

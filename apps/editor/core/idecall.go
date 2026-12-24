@@ -52,6 +52,19 @@ func SetIDEEnv(port int) {
 	os.Setenv(ide.EnvForceTerminal, "true")
 }
 
+// ReachEnv is the environment ("NAME=value") that lets the programs of a
+// terminal beside the editor reach it: the IDE server and the control socket
+// of this process, as far as it has them.
+func ReachEnv() []string {
+	var env []string
+	for _, k := range append([]string{EnvSocket}, IDEEnvKeys()...) {
+		if v := os.Getenv(k); v != "" {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
 func (a *Core) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(a.Root, p)

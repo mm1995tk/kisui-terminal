@@ -29,6 +29,9 @@ import (
 // kindApp は App のペインの種類。どの App かは extraPane.App。
 const kindApp = "app"
 
+// EnvAppWorkspace は、App に渡す、ペインのあるワークスペースの id の環境変数。
+const EnvAppWorkspace = "KISUI_WORKSPACE"
+
 // appManager は、動いている App を、ペインの id で持つ。
 type appManager struct {
 	srv    *Server
@@ -73,6 +76,22 @@ func (m *appManager) get(id string) *app {
 	return m.m[id]
 }
 
+// unsaved は、ペイン id の App に、保存していないものがあるか。
+func (m *appManager) unsaved(id string) bool {
+	a := m.get(id)
+	if a == nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.unsaved && !a.ended
+}
+
+// unsavedIn は、ワークスペース wsID に、保存していないもののある App があるか。
+func (m *appManager) unsavedIn(wsID string) bool {
+	return slices.ContainsFunc(m.all(), func(a *app) bool { return a.wsID == wsID && m.unsaved(a.id) })
+}
+
 // start は、ペイン e の App のプロセスを始める。まだ読み書きはしない（app.run で始める）。
 func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	exe, err := executable()
@@ -91,7 +110,7 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	}
 	cmd := exec.Command(exe, "app", e.App, e.Path)
 	cmd.Dir = appDir(e.Path)
-	cmd.Env = append(appEnv(os.Environ()), "PWD="+cmd.Dir)
+	cmd.Env = append(appEnv(os.Environ()), "PWD="+cmd.Dir, EnvAppWorkspace+"="+wsID)
 	cmd.Env = append(cmd.Env, m.srv.proxy.envFor(wsID)...)
 	if e.EnvPath != "" {
 		cmd.Env = append(cmd.Env, "PATH="+e.EnvPath)
@@ -221,7 +240,7 @@ func appEnv(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
 		switch k {
-		case panecmd.EnvSocket, panecmd.EnvPane, panecmd.EnvToken, ctl.EnvGUIPrimary, ctl.EnvGUIWorkspace:
+		case panecmd.EnvSocket, panecmd.EnvPane, panecmd.EnvToken, ctl.EnvGUIPrimary, ctl.EnvGUIWorkspace, EnvAppWorkspace:
 			return true
 		}
 		return false
@@ -252,11 +271,6 @@ func (s *Server) appTarget(name, target, path string) (extraPane, error) {
 	}
 	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, MIME: "", Size: 0, EnvPath: path}, nil
 }
-
-// orderedRequest は、method の要求を、届いた順に 1 件ずつ受けるか（rpc.Options.Ordered）。app.send は、打ったキーの順を守るため。
-// app.open は、返事の received に、先に届いた app.send を全部数えるため。待つ仕事をするものは入れない（ほかの App への app.send も
-// 待たせる）。
-func orderedRequest(method string) bool { return method == "app.open" || method == "app.send" }
 
 // appRequest は app.open・app.send。扱わないメソッドは handled == false。
 func (ss *session) appRequest(req *rpc.Message) (res any, err error, handled bool) {

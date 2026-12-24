@@ -28,6 +28,9 @@ func (a *Core) exit() []Effect {
 	return nil
 }
 
+// Unsaved reports whether quitting would ask because of unsaved changes.
+func (a *Core) Unsaved() bool { return a.dirtyCount() > 0 }
+
 // dirtyCount is how many tabs have unsaved changes.
 func (a *Core) dirtyCount() int {
 	n := 0

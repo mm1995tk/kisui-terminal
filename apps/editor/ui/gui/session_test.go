@@ -328,7 +328,7 @@ func TestServe(t *testing.T) {
 	shown, out := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, filepath.Join(dir, "a.txt"), build()) }, in, out)
+		done <- Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, filepath.Join(dir, "a.txt"), build()) }, in, out, noHost())
 		out.Close()
 	}()
 	say := func(l string) {
@@ -365,12 +365,12 @@ func TestServe(t *testing.T) {
 // told as it is.
 func TestServeEnds(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": "a\n"})
-	err := Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, "", build()) }, strings.NewReader(`{"t":"attach"}`), io.Discard)
+	err := Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, "", build()) }, strings.NewReader(`{"t":"attach"}`), io.Discard, noHost())
 	if err != nil {
 		t.Error(err)
 	}
 	bad := errors.New("bad settings")
-	if err := Serve(func(core.Port) (*core.Core, error) { return nil, bad }, strings.NewReader(""), io.Discard); !errors.Is(err, bad) {
+	if err := Serve(func(core.Port) (*core.Core, error) { return nil, bad }, strings.NewReader(""), io.Discard, noHost()); !errors.Is(err, bad) {
 		t.Errorf("err = %v", err)
 	}
 }

@@ -310,7 +310,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //     term.restart でシェルを始められる（エージェントが kisui pane read で結果を読めるように）。
 //   - 同じワークスペースにほかのターミナルがあれば、終わったペインだけを閉じる（term.close と同じ）。
 //   - ワークスペースの最後のターミナルだったら、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
-//     閉じる。#453）。
+//     閉じる。#453）。保存していないもののある App がいれば、閉じない（closeTerminalLocked）。
 //
 // GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
 // （workspaces.json）にも、終わったペインは戻らない。
@@ -352,10 +352,13 @@ func (w *wsManager) closeTerminal(id string) {
 
 // closeTerminalLocked は recomputeMu を持って呼ぶ。ターミナル t を終わらせて忘れ、一覧を作り直す。t がワークスペースの
 // 最後のターミナルだったら、ワークスペースごと閉じて wsClosed == true（ターミナルでないペインだけのワークスペースは残さない：
-// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。
+// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。ただし、保存していないもののある App がいれば、
+// ワークスペースは閉じず、同じ場所で新しいシェルを始める（replaceShell）。始められないときと、そうして始めたシェルがまた
+// 終わったときは、t のペインを残す（keepEnded。すぐに終わるシェルを、始め直し続けないため）。
 func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool) {
 	t.mu.Lock()
 	wsID = t.wsID
+	again := t.standIn && !t.alive && !t.keepOnExit
 	t.mu.Unlock()
 	last := w.has(wsID)
 	for _, o := range w.srv.terms.all() {
@@ -371,12 +374,53 @@ func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool
 		}
 	}
 	if last {
-		w.closeLocked(wsID)
-		return wsID, true
+		if !w.srv.apps.unsavedIn(wsID) {
+			w.closeLocked(wsID)
+			return wsID, true
+		}
+		if again || !w.replaceShell(t) {
+			w.keepEnded(t)
+			return wsID, false
+		}
 	}
 	w.srv.terms.closeTerm(t.id)
 	w.recomputeLocked()
 	return wsID, false
+}
+
+// keepEnded は recomputeMu を持って呼ぶ。ターミナル t のプロセスを終わらせ（もう終わっていればそのまま）、ペインを出力と一緒に
+// 残す。シェルは term.restart で始められる。
+func (w *wsManager) keepEnded(t *terminal) {
+	t.mu.Lock()
+	t.keepOnExit = true
+	alive := t.alive
+	t.mu.Unlock()
+	if alive {
+		t.end()
+	}
+}
+
+// replaceShell は recomputeMu を持って呼ぶ。ターミナル t の代わりのシェルを、t の最後の cwd で、t と同じ場所に始める。
+// 始められなければ false。
+func (w *wsManager) replaceShell(t *terminal) bool {
+	t.mu.Lock()
+	wsID, dir, cols, rows := t.wsID, t.cwd, t.cols, t.rows
+	t.mu.Unlock()
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		dir = w.startDir()
+	}
+	n, err := w.srv.terms.start(termStart{
+		id: "", cols: cols, rows: rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
+	})
+	if err != nil {
+		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
+		return false
+	}
+	n.mu.Lock() // もう終わっていても、termExited は recomputeMu を待つので、この印を見る
+	n.standIn = true
+	n.mu.Unlock()
+	w.placePane(wsID, n.id, panePlace{Target: "", Dir: "", Replaces: t.id})
+	return true
 }
 
 // recompute は reg と生きているターミナルからワークスペースの一覧を作り直し、前回との差を workspace.changed で通知する。
@@ -405,12 +449,16 @@ func (w *wsManager) recomputeLocked() {
 	}
 	w.mu.Unlock()
 	next := buildWorkspaces(states, terms, w.home)
-	var links []*paneShj
+	var links, unfocused []*paneShj
 	w.mu.Lock()
 	for id, x := range next {
 		if st := w.reg[id]; st != nil {
 			if c := st.relink(x.Shj); c != nil {
 				links = append(links, c)
+			} else if c := st.linked; c != nil && x.Focused == c.Pane {
+				links = append(links, c) // ほかのエディタ（App）が、自分に向け替えていることがある
+			} else if c != nil {
+				unfocused = append(unfocused, c) // 向け替えた App が終わって、リンクが無くなっていることがある
 			}
 			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
@@ -430,6 +478,11 @@ func (w *wsManager) recomputeLocked() {
 	w.mu.Unlock()
 	for _, c := range links { // 向ける先が無くなったリンクは、releaseShj が消している
 		w.linkShj(c.wsID, c)
+	}
+	for _, c := range unfocused {
+		w.restoreLink(c)
+	}
+	for _, c := range slices.Concat(links, unfocused) {
 		// 向ける先を決めてから置くまでの間に、その shj が終わっていたら（releaseShj は、忘れてからリンクを消す）、
 		// 置いたばかりのリンクを消す（終わった shj へのリンクを残さない）
 		w.mu.Lock()
@@ -663,8 +716,9 @@ func (w *wsManager) running(id string) []*terminal {
 	return out
 }
 
-// closeWorkspace は workspace.close。
-func (w *wsManager) closeWorkspace(id string, force bool) error {
+// closeWorkspace は workspace.close。force でなければ、プログラムが動いているときに断る。保存していないもののある App がいれば、
+// force でも、keepUnsaved なら断る。
+func (w *wsManager) closeWorkspace(id string, force, keepUnsaved bool) error {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	w.mu.Lock()
@@ -672,6 +726,9 @@ func (w *wsManager) closeWorkspace(id string, force bool) error {
 	w.mu.Unlock()
 	if st == nil {
 		return rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
+	}
+	if (!force || keepUnsaved) && w.srv.apps.unsavedIn(id) {
+		return busyError(reasonUnsaved)
 	}
 	if !force && len(w.running(id)) > 0 {
 		return busyError("running")
@@ -727,8 +784,11 @@ func (w *wsManager) rename(id, name string) *rpc.Error {
 	return nil
 }
 
+// reasonUnsaved は、保存していないもののある App がいるので閉じなかった、busy の理由。
+const reasonUnsaved = "unsaved"
+
 func busyError(reason string) *rpc.Error {
-	e := rpc.Errorf(rpc.CodeBusy, "the workspace cannot be closed: %s", reason)
+	e := rpc.Errorf(rpc.CodeBusy, "not closed: %s", reason)
 	e.Data, _ = json.Marshal(map[string]any{"reason": reason})
 	return e
 }
@@ -816,12 +876,14 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	var p struct {
 		ID    string `json:"id"`
 		Force bool   `json:"force"`
+		// KeepUnsaved は、Force でも、保存していないもののある App がいれば断る印
+		KeepUnsaved bool `json:"keepUnsaved"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
 	}
 	if req.Method == "workspace.close" {
-		if err := w.closeWorkspace(p.ID, p.Force); err != nil {
+		if err := w.closeWorkspace(p.ID, p.Force, p.KeepUnsaved); err != nil {
 			return nil, err, true
 		}
 		return struct{}{}, nil, true

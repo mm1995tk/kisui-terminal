@@ -315,18 +315,24 @@ func (ss *session) readMediaReq(req *rpc.Message) (any, error) {
 	return r, nil
 }
 
-// closeExtraReq は extra.close：GUI が欄を閉じる。
+// closeExtraReq は extra.close：GUI が欄を閉じる。保存していないもののある App は、force が無ければ busy で断る。
 func (ss *session) closeExtraReq(req *rpc.Message) (any, error) {
 	if err := ss.needHello(); err != nil {
 		return nil, err
 	}
-	var p extraParams
+	var p struct {
+		extraParams
+		Force bool `json:"force"`
+	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, invalidParams(err)
 	}
 	_, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
 	if !ok {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such pane: %s", p.ID)
+	}
+	if !p.Force && ss.srv.apps.unsaved(p.ID) {
+		return nil, busyError(reasonUnsaved)
 	}
 	ss.srv.ws.closeExtra(p.WorkspaceID, p.ID)
 	return struct{}{}, nil

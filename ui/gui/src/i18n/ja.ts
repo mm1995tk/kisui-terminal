@@ -373,8 +373,13 @@ export const ja: Record<Key, string> = {
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
+  "app.detachedUrl":
+    "この Window からは、ブラウザで開けません。Tab を Main Window に戻すと開けます。",
+  "app.unsaved": "保存していない変更があるので、閉じませんでした。",
   "closeTab.label": "タブを閉じるか",
   "closeTab.title": "End the running programs?",
+  "closeTab.unsaved":
+    "ターミナルのタブ {name} のアプリに、保存していない変更があります。閉じると失われ、動いているプログラムも終わります。",
   "closeTab.text":
     "ターミナルのタブ {name} でプログラムが動いています。閉じると、ターミナルを終わらせます。",
   "transfer.kind.regular": "ファイル",
@@ -922,6 +927,8 @@ export const ja: Record<Key, string> = {
     "「{tab}」という名前か id の Tab が {count} つあります。id で指してください（{ids}。kisui tab list に出ます）",
   "tabCli.err.noWorkspace":
     "「{name}」という名前か id の Workspace がありません",
+  "tabCli.err.unsaved":
+    "Tab「{tab}」のアプリに、保存していない変更があるので、閉じませんでした。kisui tab close --force で、変更を捨てて閉じます。",
   "tabCli.err.running":
     "Tab「{tab}」でプログラムが動いているので、閉じませんでした。kisui tab close --force で、プログラムを終わらせて閉じます。",
   "tabCli.err.askEach":
@@ -968,6 +975,8 @@ export const ja: Record<Key, string> = {
     "「{name}」という名前か id の Workspace が {count} つあります。id で指してください（{ids}。kisui workspace list に出ます）",
   "wsCli.err.closeReach":
     "Workspace「{name}」には、{from} の Pane から届かない Tab があるので、閉じませんでした。Workspace を閉じると、中の Tab が全部閉じます。Window で閉じるよう、ユーザーに頼んでください。",
+  "wsCli.err.unsaved":
+    "Workspace「{name}」のアプリに、保存していない変更があるので、閉じませんでした。kisui workspace close --force で、変更を捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
   "wsCli.err.closeFocus":
@@ -1057,6 +1066,10 @@ export const ja: Record<Key, string> = {
   "update.install": "Update and restart",
   "closeWorkspace.label": "ワークスペースを閉じるか",
   "closeWorkspace.title": "End the running programs?",
+  "closeWorkspace.unsaved":
+    "{name} のアプリに、保存していない変更があります。閉じると失われ、動いているプログラムも終わります。",
+  "closeUnsaved.title": "Discard unsaved changes?",
+  "closeUnsaved.yes": "Discard and close",
   "closeWorkspace.text":
     "{name} のターミナルでプログラムが動いています。閉じると、ターミナルを全部終わらせます。開いているファイルは保存してから閉じます。",
   "closeWorkspace.yes": "End them and close",
@@ -1127,7 +1140,7 @@ export const ja: Record<Key, string> = {
   "sidebar.noFolder": "（フォルダ未定）",
   "sidebar.noGit": "git なし",
   "terminal.commandExited":
-    "[コマンドが終わりました。Enter でシェルを開きます]",
+    "[コマンドかシェルが終わりました。Enter でシェルを開きます]",
   "toast.copied": "コピーしました",
   "toast.workspaceContext.added": "Workspace context に足しました: {what}",
   "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",

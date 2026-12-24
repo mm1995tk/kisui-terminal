@@ -780,6 +780,15 @@
   height: 18px;
 }
 
+.ed-frame:is(
+    [data-name="completion"],
+    [data-name="palette"],
+    [data-name="search"]
+  )
+  .ed-item:hover {
+  background: var(--ed-list-selected-unfocused);
+}
+
 .ed-item[aria-selected="true"] {
   color: var(--ed-strong);
   background: var(--ed-list-selected);
@@ -826,6 +835,11 @@
 
 .ed-item-place {
   margin-right: -2ch;
+}
+
+.ed-confirm .ed-key-item,
+.ed-key-item[data-toggle] {
+  cursor: pointer;
 }
 
 .ed-key {

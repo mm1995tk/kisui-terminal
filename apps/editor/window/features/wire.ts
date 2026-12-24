@@ -362,6 +362,8 @@ export interface TerminalMsg {
   t: "terminal";
   do: TerminalDo;
   text?: string;
+  /** 新しく作るターミナルに渡す環境変数（"名前=値"） */
+  env?: readonly string[];
 }
 
 /** shj から画面へ。 */

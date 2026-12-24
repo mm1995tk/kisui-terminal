@@ -176,16 +176,28 @@ Detached Window の画面 ◀──detached-window-term── 殻（確かめる
 
 Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`TermLink`）を Main Window と同じように使う。それらが `kisui serve` に頼む口（`TermPort`）を、中継（`DetachedTermClient`）が満たす。
 
-| 向き            | もの        | 中身                                                                                                                                                                                                                             |
-| --------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Detached → Main | `hello`     | 画面が動き出した。タブの状態を送ってほしい（画面が聞き始める前に送られた状態は、受け取れないため）。`client` は、この画面（読み込み 1 回分）を見分ける文字                                                                       |
-| Detached → Main | `request`   | `kisui serve` への要求（`id`・`method`・`params`）。返事は同じ `id` の `reply`                                                                                                                                                   |
-| Detached → Main | `ack`       | `term.ack`（画面が `seq` までの出力を書き終えた）                                                                                                                                                                                |
-| Main → Detached | `state`     | タブの状態：`kisui serve` のワークスペースのうち、ペインの並びを決める部分（`id`・`terms`・`extras`・`layout`・`titles`・`focused`。フォルダやブランチは渡さない）と、つながっているか。タブが無くなったら `workspace` は `null` |
-| Main → Detached | `pane`      | `term.create` で足したターミナルの id。返事より先に送る（一覧の知らせより先に返事が届いても、殻がそのターミナルを通すように）                                                                                                    |
-| Main → Detached | `reply`     | 要求の返事（`result` か `error`）。`client` は、頼んだ画面の `client`                                                                                                                                                            |
-| Main → Detached | `event`     | ターミナルの通知（`term.output`・`term.exit`・`term.title`）                                                                                                                                                                     |
-| Main → Detached | `connected` | そのマシンにつなぎ直した。画面の状態を取り直す                                                                                                                                                                                   |
+| 向き            | もの        | 中身                                                                                                                                                                                                                                       |
+| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Detached → Main | `hello`     | 画面が動き出した。タブの状態を送ってほしい（画面が聞き始める前に送られた状態は、受け取れないため）。`client` は、この画面（読み込み 1 回分）を見分ける文字                                                                                 |
+| Detached → Main | `request`   | `kisui serve` への要求（`id`・`method`・`params`）。返事は同じ `id` の `reply`                                                                                                                                                             |
+| Detached → Main | `ack`       | `term.ack`（画面が `seq` までの出力を書き終えた）                                                                                                                                                                                          |
+| Detached → Main | `app`       | App のペインの `app.ack`・`app.leave`                                                                                                                                                                                                      |
+| Main → Detached | `state`     | タブの状態：`kisui serve` のワークスペースのうち、ペインの並びを決める部分（`id`・`terms`・`extras`・`layout`・`titles`・`places`・`focused`。フォルダやブランチは渡さない）と、つながっているか。タブが無くなったら `workspace` は `null` |
+| Main → Detached | `pane`      | `term.create` で足したターミナルの id。返事より先に送る（一覧の知らせより先に返事が届いても、殻がそのターミナルを通すように）                                                                                                              |
+| Main → Detached | `reply`     | 要求の返事（`result` か `error`）。`client` は、頼んだ画面の `client`                                                                                                                                                                      |
+| Main → Detached | `event`     | ターミナルの通知（`term.output`・`term.exit`・`term.title`）                                                                                                                                                                               |
+| Main → Detached | `app`       | App の通知（`app.message`・`app.exit`）                                                                                                                                                                                                    |
+| Main → Detached | `connected` | そのマシンにつなぎ直した。画面の状態を取り直す                                                                                                                                                                                             |
+
+### App のペイン
+
+App のペイン（`docs/design/gui-protocol.md` の「App のペイン」）も、この Window で描く。App とやりとりする口（`features/apps/link.ts`）を、Main Window と同じように、中継の上に作る（`DetachedTermClient.apps`）。App のプロセスは `kisui serve` の側にいるので、移しても戻しても動き続ける。`app.ack` による流量の調整は、ターミナルと同じで、端から端まで 1 本。
+
+Main Window と違うところ：
+
+- URL は開けない（ブラウザを開くのは Main Window の画面だけ）。App の頼みなら App に理由を返し、人がリンクを押したときは、ペインの下に少しの間だけ理由を出す。
+- 隣のターミナルは、Main Window と同じものを使う（App の Pane を下に分けて足したものを、`state` の `places` で見つける）。ただし、この Window で足すターミナルに、App の環境変数は付かない（下の「殻が確かめること」のとおり、`term.create` の `env` は書けない）。`shj` のコマンドは、ワークスペースのリンクで App に届く。
+- 部品の大きさなどの記録（境目の位置）は、読みも書きもしない。
 
 ### 殻が確かめること
 
@@ -193,7 +205,7 @@ Detached Window の画面は、ターミナルの持ち物（`TermGroup`・`Term
 
 - `detached_term_send` は `from_detached`。相手のタブ（`machine`・`workspace`）は、呼んだ Window が今持っているものでなければ断る。
 - **Detached Window の画面は、自分のタブ以外に入力を送れない。** 要求と `term.ack` は、その Window のタブのもの（ワークスペースの id・ターミナルの id・ペインの id）だけを通す。ほかのタブの `term.input` は断る。
-- 中継できる要求は、タブの中で完結するものだけ：`term.attach`・`term.close`・`term.restart`・`term.resize`・`term.input`・`term.list`・`term.create`・`pane.focus`・`layout.resize`・`layout.swap`・`extra.close`・`media.read`。ほかの要求（ワークスペース・ファイル・DB など）は断る。このうち `layout.resize`・`layout.swap` は `kisui serve` に送らず、ペインの配置を持つ Main Window の画面が済ませる（`gui-protocol.md` の「ペインの配置」）。
+- 中継できる要求は、タブの中で完結するものだけ：`term.attach`・`term.close`・`term.restart`・`term.resize`・`term.input`・`term.list`・`term.create`・`pane.focus`・`layout.resize`・`layout.swap`・`extra.close`・`media.read`・`app.open`・`app.send`。ほかの要求（ワークスペース・ファイル・DB など）は断る。このうち `layout.resize`・`layout.swap` は `kisui serve` に送らず、ペインの配置を持つ Main Window の画面が済ませる（`gui-protocol.md` の「ペインの配置」）。
 - 要求に書ける項目も決まっている。`term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは、Main Window の画面が設定から付ける）。
 - **Detached Window の画面は、自分のタブ以外の出力を受け取らない。** `detached_term_deliver`（Main Window の画面だけ）は、宛先の Window が今持っているタブのターミナルの通知だけを、`emit_to` でその Window の画面にだけ渡す。全部の webview に送る `emit` は使わない。
 - どのペインがタブのものかは、Main Window の画面が渡す `state`（と `pane`）で、殻が覚え直す。ペインの一覧の持ち主は `kisui serve` で、受け取っているのは Main Window の画面。別のタブの `state` は断る。

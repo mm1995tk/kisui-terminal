@@ -122,7 +122,8 @@ export function ContentArea(props: {
       by === "app"
         ? pages.openUrlChecked(target, url, ws)
         : pages.openUrlFor(target, url, ws),
-    terminal: (act, text) => void appTerminal({ target, ws, pane }, act, text),
+    terminal: (act, text, env) =>
+      void appTerminal({ target, ws, pane }, act, text, env),
     store: ports.store,
   });
   let ground: HTMLDivElement | undefined;

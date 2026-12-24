@@ -40,6 +40,30 @@ func (a *Core) searchPopup() (p view.Popup, ok bool) {
 	}, true
 }
 
+// The places of the lists of the search window among the lists of its body.
+const (
+	searchTogglesAt = 0
+	searchHitsAt    = 1
+)
+
+// pressSearch is a press on the item row of the list at list of the window.
+func (a *Core) pressSearch(list, row int) []Effect {
+	s := a.Search
+	if !s.Open {
+		return nil
+	}
+	switch list {
+	case searchTogglesAt: // in the order of searchToggles
+		toggles := []func() []search.Outcome{s.ToggleCase, s.ToggleWord, s.ToggleRegex, s.ToggleKeepCase}
+		if row >= 0 && row < len(toggles) {
+			return a.searched(toggles[row]())
+		}
+	case searchHitsAt:
+		return a.searched(s.Press(row))
+	}
+	return nil
+}
+
 // searchToggles is the conditions of the search window that are on or off, each
 // with the key that switches it.
 func (a *Core) searchToggles() view.List {

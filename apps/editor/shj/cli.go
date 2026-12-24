@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -68,44 +67,26 @@ func Main() {
 			failConfig(err)
 		}
 	}
-	closeSock := func() {}
 	// The terminal cursor follows the typing position so that an IME shows
 	// the text being composed there, but stays hidden while shijimi runs.
 	caretOut := caret.NewWriter(os.Stdout)
 	app.SetCaret(caretOut)
 	app.SetCellSize(func() (int, int) { return kitty.CellSize(os.Stdout) })
 	p := tea.NewProgram(app, tea.WithOutput(caretOut))
-	// The IDE integration is best-effort too: Claude Code started in the terminal
-	// panel finds this server through the environment and the lock file.
-	closeIDE := func() {}
 	// The folder this shj opened, told to kisui-terminal so that its file tree
 	// shows this folder and not the shell's working directory ("shj coneko-term").
 	root, _ := filepath.Abs(dir)
+	closeReach := func() {}
 	// Single-file mode starts neither the IDE integration nor the control socket.
-	if root != "" && !single {
-		if srv, err := core.StartIDE(root, core.IDEHandler(func(m any) { p.Send(m) })); err == nil {
-			closeIDE = srv.Close
-			app.SetIDE(srv)
-			core.SetIDEEnv(srv.Port())
-		}
-	}
-	// The socket is best-effort: the editor still works without it. A socket
-	// directory that is not used (it is not this user's own private directory)
-	// is told on the status line, so the user knows why shj commands cannot
-	// find this editor.
-	path, sockErr := core.SocketPath(cli.Suffix())
-	if me, ok := errors.AsType[*core.MsgError](sockErr); ok && !single && strings.HasPrefix(me.Msg.Key, "socketdir.") {
-		app.Fail(sockErr)
-	}
-	if sockErr == nil && !single {
-		if srv, err := core.ListenCtl(path, tui.ControlHandler(p), cli.Text); err == nil {
-			closeSock = srv.Close
-			os.Setenv(core.EnvSocket, path)
+	if !single {
+		reach := start.Listen(app, root, func(m any) { p.Send(m) })
+		closeReach = reach.Close
+		if reach.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
 			os.Unsetenv(core.EnvGUIWorkspace)
 			// In the primary terminal of a GUI workspace, kisui serve is told.
 			// The GUI shows the file tree then, so this shj leaves its own out.
-			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), path, root)
+			endPrimary, primary, reportFile, pane, perr := ctlclient.AnnouncePrimary(cli.Suffix(), reach.Socket, root)
 			app.SetTreeHidden(primary)
 			// A shj that kisui-terminal refuses for its version works like one in a pane that is not the primary.
 			if ve, ok := errors.AsType[*ctlclient.VersionError](perr); ok {
@@ -121,8 +102,7 @@ func Main() {
 				app.SetChangesInGUI(pane.Changes)
 				app.SetChangesPRInGUI(pane.Changes && pane.ChangesPR)
 			}
-			prev := closeSock
-			closeSock = func() { endPrimary(); prev() }
+			closeReach = func() { endPrimary(); reach.Close() }
 		}
 	}
 	// Whatever happened above, nothing started from here is a primary.
@@ -130,8 +110,7 @@ func Main() {
 	cleanup := sync.OnceFunc(func() {
 		_ = caretOut.ShowCursor()
 		app.Close()
-		closeSock()
-		closeIDE()
+		closeReach()
 	})
 	quitOnHangup(p, cleanup, 3*time.Second)
 	_, err := p.Run()

@@ -26,6 +26,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
@@ -843,6 +844,7 @@ func (st *wsState) relink(facing *paneShj) *paneShj {
 // linkShj は同じワークスペースのほかのターミナルが引く先（ctl.GUILinkPath）に、claim の shj のソケットへのリンクを置く。
 // リンクの先は、ソケット自身が ctl.SocketPath の規則どおり kisui serve と同じディレクトリにあるものだけ。
 // 置く場所も同じ 0700 のディレクトリの中で、同じユーザーだけ。置けなくても名乗りは通す（届かないだけ）。
+// ペインの中の App のエディタも、キーを向けられたときに、このリンクを自分に向ける（serve には名乗らない）。
 func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 	dir := filepath.Dir(w.srv.opts.SocketPath)
 	if !filepath.IsAbs(claim.Socket) || filepath.Dir(claim.Socket) != dir {
@@ -852,6 +854,9 @@ func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 	link := ctl.GUILinkPath(dir, wsID)
 	w.linkMu.Lock()
 	defer w.linkMu.Unlock()
+	if to, err := os.Readlink(link); err == nil && to == claim.Socket {
+		return
+	}
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		w.srv.log.Warn("primary link", "err", err)
 		return
@@ -866,6 +871,37 @@ func (w *wsManager) linkShj(wsID string, claim *paneShj) {
 		_ = os.Remove(tmp)
 		w.srv.log.Warn("primary link", "err", err)
 	}
+}
+
+// restoreLink は、claim のワークスペースのリンクが無いか、つながらない先を指していれば、claim の shj に向け直す（キーを向けられて
+// リンクを自分に向けた App が、終わったとき）。動いているほかのエディタを指していれば、そのままにする。
+func (w *wsManager) restoreLink(claim *paneShj) {
+	dir := filepath.Dir(w.srv.opts.SocketPath)
+	if filepath.Dir(claim.Socket) != dir {
+		return // linkShj が、置けないことを記録している
+	}
+	link := ctl.GUILinkPath(dir, claim.wsID)
+	w.linkMu.Lock()
+	defer w.linkMu.Unlock()
+	if to, err := os.Readlink(link); err == nil {
+		if to == claim.Socket || !noListener(to) {
+			return
+		}
+		_ = os.Remove(link)
+	}
+	// ここまでの間に、ほかのエディタがリンクを置いていれば、置き換えない（Symlink が失敗する）
+	if err := errors.Join(os.MkdirAll(filepath.Dir(link), 0o700), os.Symlink(claim.Socket, link)); err != nil && !errors.Is(err, fs.ErrExist) {
+		w.srv.log.Warn("primary link", "err", err)
+	}
+}
+
+// noListener は、制御用ソケット sock で待っているものがいないか（終わったエディタの残り）。確かめられなければ false。
+func noListener(sock string) bool {
+	c, err := net.DialTimeout("unix", sock, 100*time.Millisecond)
+	if err == nil {
+		c.Close()
+	}
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }
 
 // unlinkShj は linkShj のリンクを消す。別の shj に向け直したあとのリンクは消さない。

@@ -91,8 +91,18 @@ html[data-page-overlay] .detached-page {
   transform: translateX(-50%);
 }
 
-/* DB の Pane で、コピーできなかったことを、少しの間だけ下に 1 行で出す */
-.detached-db-note {
+/* App の Pane に重ねる、知らせを置く場所。下の Pane は押せるまま */
+.detached-app-note {
+  position: absolute;
+  pointer-events: none;
+}
+
+.detached-app-note[hidden] {
+  display: none;
+}
+
+/* できなかったこと（DB のコピー・App のリンク）を、少しの間だけ Pane の下に出す */
+.detached-note {
   position: absolute;
   left: 50%;
   bottom: var(--space-12);

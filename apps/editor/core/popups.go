@@ -177,10 +177,11 @@ func (a *Core) confirmPopup() (p view.Popup, ok bool) {
 	}
 	var body []view.View
 	if yesNo {
-		answer := func(key string) view.Item {
-			return view.Item{Key: key, Mark: "", Label: nil, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
+		var items []view.Item
+		for _, key := range confirmKeys() {
+			items = append(items, view.Item{Key: key, Mark: "", Label: nil, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone})
 		}
-		body = []view.View{view.List{Items: []view.Item{answer("y"), answer("n")}, Active: -1, Top: 0, Total: 2, Flow: view.FlowLine, Empty: ""}}
+		body = []view.View{view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}}
 	}
 	return view.Popup{Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question), Fields: nil, Body: body, Hint: ""}, true
 }

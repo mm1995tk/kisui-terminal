@@ -37,12 +37,17 @@ func (s *Session) forget() {
 }
 
 // frame is the messages that bring the window up to date. Until there is a
-// window nothing is said, and what is to be said waits.
+// window nothing is said to it, and what is to be said waits.
 func (s *Session) frame() []byte {
-	if !s.attached {
-		return nil
+	var out []byte
+	if on := s.core.Unsaved(); on != s.unsaved {
+		s.unsaved = on
+		out = s.host.Unsaved(on)
 	}
-	f := framer{s: s, out: nil, seen: map[string]bool{}, ids: map[string]string{}, after: nil}
+	if !s.attached {
+		return out
+	}
+	f := framer{s: s, out: out, seen: map[string]bool{}, ids: map[string]string{}, after: nil}
 	f.say("hello", helloMsg{T: "hello", V: Version})
 	f.write(s.said...)
 	s.said = nil

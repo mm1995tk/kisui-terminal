@@ -9,7 +9,7 @@ import { CloseWorkspaceCard } from "./CloseWorkspaceCard.tsx";
 const meta = {
   title: "main-window/workspaces/CloseWorkspaceCard",
   component: CloseWorkspaceCard,
-  args: { name: "kisui-terminal", onYes: fn(), onNo: fn() },
+  args: { name: "kisui-terminal", reason: "running", onYes: fn(), onNo: fn() },
 } satisfies Meta<typeof CloseWorkspaceCard>;
 
 export default meta;
@@ -21,4 +21,9 @@ export const Workspace: Story = {};
 /** ターミナルのタブ 1 つを閉じるとき（文だけが変わる）。 */
 export const Tab: Story = {
   args: { kind: "tab", name: "zsh" },
+};
+
+/** 保存していない変更のある App があるとき（見出し・文・主ボタンが変わる）。 */
+export const Unsaved: Story = {
+  args: { reason: "unsaved" },
 };

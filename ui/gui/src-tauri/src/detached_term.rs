@@ -63,9 +63,16 @@ const METHODS: &[(&str, &[&str])] = &[
     ("pane.focus", &["workspaceId", "pane"]),
     ("layout.resize", &["workspaceId", "pane", "ratio"]),
     ("layout.swap", &["workspaceId", "pane", "other"]),
-    ("extra.close", &["workspaceId", "id"]),
+    ("extra.close", &["workspaceId", "id", "force"]),
     ("media.read", &["workspaceId", "id", "offset", "length"]),
+    ("app.open", &["workspaceId", "id"]),
+    ("app.send", &["workspaceId", "id", "messages"]),
 ];
+
+/// Detached Window の画面が送れる、App のペインの知らせ。
+const APP_NOTES: &[&str] = &["app.ack", "app.leave"];
+/// Detached Window の画面に渡せる、App の通知。
+const APP_EVENTS: &[&str] = &["app.message", "app.exit"];
 
 /// Detached Window の画面に渡せる、ターミナルの通知。
 const EVENTS: &[&str] = &["term.output", "term.exit", "term.title"];
@@ -77,7 +84,7 @@ pub(crate) struct Panes {
     workspace: String,
     /// ターミナルのペインの id
     terms: BTreeSet<String>,
-    /// ターミナルでないペイン（動画・画像・PDF）の id
+    /// ターミナルでないペイン（App・動画・画像・PDF）の id
     extras: BTreeSet<String>,
 }
 
@@ -86,6 +93,22 @@ impl Panes {
         Panes {
             workspace: workspace.to_string(),
             ..Default::default()
+        }
+    }
+
+    /// `msg`（`method` は `methods` のどれか）が、このタブの App のペインについてのものか。
+    fn check_app(&self, methods: &[&str], msg: &Value) -> Result<(), String> {
+        let method = str_of(msg, "method")?;
+        if !methods.contains(&method) {
+            return Err(format!("not allowed: {method}"));
+        }
+        let params = msg.get("params").ok_or("no params")?;
+        let own = str_of(params, "workspaceId")? == self.workspace
+            && self.extras.contains(str_of(params, "id")?);
+        if own {
+            Ok(())
+        } else {
+            Err(format!("{method}: not a pane of this window's tab"))
         }
     }
 
@@ -183,7 +206,7 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
             pane(params, "pane")?;
             pane(params, "other")
         }
-        "extra.close" | "media.read" => {
+        "extra.close" | "media.read" | "app.open" | "app.send" => {
             workspace()?;
             extra("id")
         }
@@ -195,6 +218,7 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
 /// - `hello`：画面が動き出した（タブの状態を送ってほしい。`client` は、その画面を見分ける文字で、殻は中身を見ない）。
 /// - `request`：`kisui serve` への要求（`id`・`method`・`params`）。そのタブのものだけ（`check_request`）。
 /// - `ack`：`term.ack`（`termId`・`seq`）。そのタブのターミナルのものだけ。
+/// - `app`：`app.ack`・`app.leave`。そのタブの App のペインのものだけ。
 pub(crate) fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), String> {
     match kind_of(msg)? {
         "hello" => Ok(()),
@@ -214,6 +238,7 @@ pub(crate) fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), Stri
                 _ => Err("term.ack: not a terminal of this window's tab".into()),
             }
         }
+        "app" => panes.check_app(APP_NOTES, msg),
         k => Err(format!("not allowed: {k}")),
     }
 }
@@ -244,6 +269,7 @@ fn ids(
 ///   ターミナルにつなげるように）。
 /// - `reply`：要求の返事。`connected`：つなぎ直した。どちらも、宛先の Window が出した要求・その Window のタブの接続のもの。
 /// - `event`：ターミナルの通知（`term.output` など）。そのタブのターミナルのものだけ。
+/// - `app`：App の通知（`app.message` など）。そのタブの App のペインのものだけ。
 pub(crate) fn check_to_detached(panes: &mut Panes, msg: &Value) -> Result<(), String> {
     match kind_of(msg)? {
         "state" => {
@@ -279,6 +305,7 @@ pub(crate) fn check_to_detached(panes: &mut Panes, msg: &Value) -> Result<(), St
                 _ => Err(format!("{method}: not a terminal of the window's tab")),
             }
         }
+        "app" => panes.check_app(APP_EVENTS, msg),
         k => Err(format!("not allowed: {k}")),
     }
 }
@@ -639,7 +666,16 @@ mod tests {
                 "layout.swap",
                 json!({ "workspaceId": "ws1", "pane": "t1", "other": "t2" }),
             ),
-            request("extra.close", json!({ "workspaceId": "ws1", "id": "x1" })),
+            request(
+                "extra.close",
+                json!({ "workspaceId": "ws1", "id": "x1", "force": true }),
+            ),
+            request("app.open", json!({ "workspaceId": "ws1", "id": "x1" })),
+            request(
+                "app.send",
+                json!({ "workspaceId": "ws1", "id": "x1", "messages": [{}] }),
+            ),
+            json!({ "kind": "app", "method": "app.ack", "params": { "workspaceId": "ws1", "id": "x1", "seq": 1 } }),
             request(
                 "media.read",
                 json!({ "workspaceId": "ws1", "id": "x1", "offset": 0 }),
@@ -713,6 +749,14 @@ mod tests {
             request("extra.close", json!({ "workspaceId": "ws1", "id": "t1" })),
             request("media.read", json!({ "workspaceId": "ws2", "id": "x1" })),
             request("media.read", json!({ "workspaceId": "ws1", "id": "other" })),
+            request("app.open", json!({ "workspaceId": "ws2", "id": "x1" })),
+            request(
+                "app.send",
+                json!({ "workspaceId": "ws1", "id": "other", "messages": [] }),
+            ),
+            json!({ "kind": "app", "method": "app.ack", "params": { "workspaceId": "ws1", "id": "other", "seq": 1 } }),
+            json!({ "kind": "app", "method": "app.message", "params": { "workspaceId": "ws1", "id": "x1" } }),
+            json!({ "kind": "app", "method": "app.leave" }),
         ] {
             assert!(check_from_detached(&p, &msg).is_err(), "{msg}");
         }
@@ -767,6 +811,18 @@ mod tests {
             Ok(())
         );
         assert_eq!(check_to_detached(&mut p, &event("term.exit", "t2")), Ok(()));
+        let app = |method: &str, ws: &str, id: &str| json!({ "kind": "app", "method": method, "params": { "workspaceId": ws, "id": id } });
+        assert_eq!(
+            check_to_detached(&mut p, &app("app.message", "ws1", "x1")),
+            Ok(())
+        );
+        for msg in [
+            app("app.message", "ws1", "other"),
+            app("app.exit", "ws2", "x1"),
+            app("app.ack", "ws1", "x1"),
+        ] {
+            assert!(check_to_detached(&mut p, &msg).is_err(), "{msg}");
+        }
         assert_eq!(
             check_to_detached(&mut p, &event("term.title", "t2")),
             Ok(())
@@ -868,7 +924,9 @@ mod tests {
                     "pane.focus",
                     "layout.",
                     "extra.close",
-                    "media.read"
+                    "media.read",
+                    // このタブの App のペインだけ（`check_request`）
+                    "app."
                 ]
                 .iter()
                 .any(|p| method.starts_with(p)),

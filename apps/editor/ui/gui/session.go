@@ -10,16 +10,34 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
+
+// Host is what a session tells the program that runs it.
+type Host struct {
+	// Started is called once the core is there, before anything is drawn. send
+	// hands the core a message from any goroutine. The function it returns is
+	// called when the session ends.
+	Started func(c *core.Core, send func(msg any)) (ended func())
+	// Focused is called when the pane gets the keys.
+	Focused func()
+	// Unsaved is the line, with its line end, that tells whoever reads the
+	// messages whether there are changes that closing the pane would lose. It is
+	// written when that changes, also while no window is there.
+	Unsaved func(on bool) []byte
+	// End ends the session as the end of in does.
+	End <-chan os.Signal
+}
 
 // Session is one editor and the window that shows it. One goroutine, the loop of
 // Serve, has all of it; the others (reading, writing, the effects) hand it
 // functions to run.
 type Session struct {
 	core   *core.Core
+	host   Host
 	events chan func()
 	over   chan struct{} // closed when the loop has ended
 
@@ -38,6 +56,7 @@ type Session struct {
 	trees    map[string]*tree
 	scrolls  int // the scroll messages so far
 	attached bool
+	unsaved  bool // what host.Unsaved was last asked for
 	leaving  bool // the core said that the program may end
 }
 
@@ -56,21 +75,23 @@ const maxWait = 8 * time.Millisecond
 // Serve shows the core that open makes on in and out, until in ends or the person
 // closes the editor. open is given the Port of the core; its error is returned as
 // it is, before anything is written.
-func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer) error {
-	s := newSession()
+func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
+	s := newSession(host)
 	c, err := open(s)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
 	s.start(c)
+	defer host.Started(c, func(m any) { s.post(func() { s.update(m) }) })()
 	return s.loop(in, out)
 }
 
-func newSession() *Session {
+func newSession(host Host) *Session {
 	var unknown request // nothing is known of the window yet
 	session := Session{
 		core:    nil,
+		host:    host,
 		events:  make(chan func(), 256),
 		over:    make(chan struct{}),
 		size:    unknown,
@@ -81,7 +102,7 @@ func newSession() *Session {
 		drag:    noDrag,
 		hover:   noHoverSel(),
 		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false,
-		leaving: false,
+		unsaved: false, leaving: false,
 	}
 	s := &session
 	s.forget()
@@ -145,6 +166,8 @@ func (s *Session) loop(in io.Reader, out io.Writer) error {
 			writing = false
 		case err := <-ended:
 			return err
+		case <-s.host.End:
+			return nil
 		}
 	}
 }

@@ -131,8 +131,11 @@ type terminal struct {
 	cwd  string // シェルの今の cwd（workspace.go が更新）
 	wsID string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
 	// keepOnExit は、終わってもペインを閉じない印。動いているのが kisui pane open のコマンド（シェルではない）のペインに付く。
-	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false
+	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false。
+	// 閉じると、保存していないもののある App ごとワークスペースが閉じてしまうペインにも付ける（wsManager.keepEnded）
 	keepOnExit bool
+	// standIn は、保存していないもののある App の横で、閉じたターミナルの代わりに始めたシェルか（wsManager.replaceShell）
+	standIn    bool
 	token      string // 欄の中のコマンド（kisui open など）が名乗る秘密（panecmd.EnvToken）。古い版から引き継いだターミナルでは空
 	cols, rows int
 	title      string
@@ -198,8 +201,14 @@ func (t *terminal) proc() (*os.File, *os.Process) {
 	return t.ptmx, t.process
 }
 
+// hangup は、忘れるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
 func (t *terminal) hangup() {
-	t.feed.close() // ターミナルを忘れるときに呼ばれる。以後の出力は画面の状態に入れない
+	t.feed.close()
+	t.end()
+}
+
+// end はプロセスを終わらせる（待たない）。画面の状態は残る。
+func (t *terminal) end() {
 	ptmx, p := t.proc()
 	// SIGHUP を無視するシェルで shutdown が止まらないように、少し待って SIGKILL。
 	if p != nil {
@@ -344,7 +353,7 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	t := &terminal{
 		mgr: m, id: id, pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
-		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, token: token, name: a.name, ancestors: a.ancestors,
+		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, standIn: false, token: token, name: a.name, ancestors: a.ancestors,
 		feed:    newScreenFeed(m.srv.log, a.rows, a.cols),
 		sendMu:  sync.Mutex{},
 		inputMu: sync.Mutex{},
@@ -488,7 +497,7 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 }
 
-// restart は、コマンドが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
+// restart は、プロセスが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
 // そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
 // （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
 func (m *termManager) restart(t *terminal, shell *string) (any, error) {

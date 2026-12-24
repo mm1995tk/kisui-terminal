@@ -229,7 +229,7 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 			return fmt.Errorf("terminal %s: bad state", ht.ID)
 		}
 		t := &terminal{
-			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, token: ht.Token,
+			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, standIn: false, token: ht.Token,
 			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, ancestors: ht.Ancestors, alive: ht.Alive,
 			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
 			feed:    newScreenFeed(s.log, ht.Rows, ht.Cols),

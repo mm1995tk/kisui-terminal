@@ -47,7 +47,12 @@ export interface Shapes {
 export type Outside =
   | { do: "copy"; text: string }
   | { do: "openUrl"; url: string }
-  | { do: "terminal"; act: TerminalDo; text: string }
+  | {
+      do: "terminal";
+      act: TerminalDo;
+      text: string;
+      env: Readonly<Record<string, string>>;
+    }
   | { do: "title"; path: string; dirty: boolean }
   | { do: "borders"; shares: Partial<Record<Border, number>> }
   | { do: "copied" };
@@ -179,7 +184,17 @@ export class EditorStore {
         ch.outside.push({ do: "title", path: m.path, dirty: m.dirty });
         return;
       case "terminal":
-        ch.outside.push({ do: "terminal", act: m.do, text: m.text ?? "" });
+        ch.outside.push({
+          do: "terminal",
+          act: m.do,
+          text: m.text ?? "",
+          env: Object.fromEntries(
+            (m.env ?? []).map((kv) => {
+              const at = kv.indexOf("=");
+              return [kv.slice(0, at), kv.slice(at + 1)];
+            }),
+          ),
+        });
         return;
       case "borders":
         ch.outside.push({ do: "borders", shares: m.borders });

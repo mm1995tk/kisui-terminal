@@ -50,7 +50,9 @@ func (s *Session) handle(m request) {
 			core.UpdateCellSize(int(m.CellW+0.5), int(m.CellH+0.5))
 		}
 	case "focus":
-		s.focused = m.On
+		if s.focused = m.On; m.On {
+			s.host.Focused()
+		}
 	case "hold":
 		if t := s.texts[m.Key]; t != nil {
 			t.want = core.RowRange{From: max(0, m.From), To: min(m.To, max(0, m.From)+maxHold)}
@@ -72,7 +74,7 @@ func (s *Session) handle(m request) {
 		s.typed(m.Text)
 	case "paste":
 		s.update(core.Paste{Content: m.Text})
-	case "press", "drag", "release", "rest", "leave", "node", "dismiss", "popupScroll", "do":
+	case "press", "drag", "release", "rest", "leave", "node", "item", "dismiss", "popupScroll", "do":
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
@@ -177,6 +179,8 @@ func (s *Session) pointer(m request) []core.Effect {
 			c.PressElsewhere()
 			return c.PressNode(m.Key, m.Row, m.Clicks >= 2)
 		}
+	case "item":
+		return c.PressItem(m.Name, m.List, m.Row)
 	case "dismiss":
 		c.Dismiss(m.Name)
 	case "popupScroll":

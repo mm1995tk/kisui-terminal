@@ -74,7 +74,7 @@ func TestRun(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			out := shown{sb: strings.Builder{}, until: c.out, seen: make(chan struct{})}
 			var problems strings.Builder
-			code := Run(c.args, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems)
+			code := Run(c.args, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems, nil)
 			if code != c.code {
 				t.Errorf("exit code %d, want %d: %s", code, c.code, problems.String())
 			}
@@ -93,8 +93,9 @@ func TestRun(t *testing.T) {
 	if err := os.WriteFile(config, []byte("[editor\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { os.Remove(config) })
 	var out, problems strings.Builder
-	if code := Run([]string{filepath.Join(dir, "ok")}, strings.NewReader(attach), &out, &problems); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
+	if code := Run([]string{filepath.Join(dir, "ok")}, strings.NewReader(attach), &out, &problems, nil); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
 		t.Errorf("with a mistake in the settings: %d, %q, %q", code, out.String(), problems.String())
 	}
 }

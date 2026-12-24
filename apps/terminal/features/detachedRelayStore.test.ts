@@ -36,6 +36,7 @@ function workspace(id: string, terms: string[]): Workspace {
 /** 偽の接続。聞いている数と、通知・状態の変化を送る口を持つ。 */
 function fakeSession() {
   const term = new Set<(e: TermEvent) => void>();
+  const app = new Set<() => void>();
   const state = new Set<() => void>();
   const s = {
     state: { kind: "connected" },
@@ -45,6 +46,10 @@ function fakeSession() {
       term.add(h);
       return () => term.delete(h);
     },
+    onApp(h: () => void) {
+      app.add(h);
+      return () => app.delete(h);
+    },
     onState(h: () => void) {
       state.add(h);
       return () => state.delete(h);
@@ -53,7 +58,7 @@ function fakeSession() {
   return {
     session: s as unknown as Session,
     raw: s,
-    listeners: () => term.size + state.size,
+    listeners: () => term.size + app.size + state.size,
     emit: (e: TermEvent) => term.forEach((h) => h(e)),
     changed: () => state.forEach((h) => h()),
   };
@@ -129,7 +134,7 @@ describe("createTermRelay", () => {
     }));
     await settle();
     assert.ok(shell.listening());
-    assert.equal(a.listeners(), 2);
+    assert.equal(a.listeners(), 3);
 
     shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
     assert.equal(relay.holder("m1", "w1"), "d1");
@@ -173,7 +178,7 @@ describe("createTermRelay", () => {
     const b = fakeSession();
     setSessions({ m1: b.session });
     await settle();
-    assert.equal(b.listeners(), 2);
+    assert.equal(b.listeners(), 3);
     dispose();
     assert.equal(b.listeners(), 0);
     assert.ok(!shell.listening());

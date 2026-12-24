@@ -86,10 +86,11 @@ export function WorkspaceDialogs(props: {
         {(c) => (
           <CloseWorkspaceCard
             name={c.name}
+            reason={c.reason}
             onYes={() => {
               // <Show keyed> の c は値そのものなので、Dialog を閉じたあとに読んでよい（#162・#272）
               cancelClose();
-              void closeWorkspace(c.gws, true);
+              void closeWorkspace(c.gws, c.reason);
             }}
             onNo={cancelClose}
           />
@@ -179,6 +180,7 @@ export function WorkspaceDialogs(props: {
           <CloseWorkspaceCard
             kind="tab"
             name={c.name}
+            reason={c.reason}
             onYes={forceClose}
             onNo={cancelCloseTab}
           />
