@@ -696,7 +696,7 @@ const trust: Popup = {
       items: [{ label: [{ s: "Trust" }] }, { label: [{ s: "Don't trust" }] }],
     },
   ],
-  hint: "↑↓ select   ⏎ choose   esc Don't trust",
+  hint: "↑↓ select   Enter choose   Esc Don't trust",
 };
 const proposal: Popup = {
   name: "proposal",

@@ -695,7 +695,7 @@ var en = map[string]string{
 	"trust.choice.this":         "Trust",
 	"trust.choice.parent":       "Trust parent folder (%s)",
 	"trust.choice.not":          "Don't trust",
-	"trust.hint":                "↑↓ select   ⏎ choose   esc Don't trust",
+	"trust.hint":                "↑↓ select   Enter choose   Esc Don't trust",
 	"trust.status":              "Restricted Mode",
 	"trust.already":             "%s is trusted",
 	"trust.trusted":             "Trusted %s",

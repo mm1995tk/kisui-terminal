@@ -5,7 +5,7 @@
 // ui/main-window/tab-window/terminalWindowKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
-// まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、基本操作の並びを basicHints で出す。
+// まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
 // DOM には触らない（node --test で確かめられる）。
 

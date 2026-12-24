@@ -16,12 +16,7 @@ import {
 import { dbHistoryKey } from "../features/keys.ts";
 import type { DbHistoryEntry } from "#gui/infrastructure/rpc/protocol.ts";
 import "#gui/ui/components/card.css";
-import {
-  CardBody,
-  CardFooter,
-  CardTitle,
-  ModalCard,
-} from "#gui/ui/components/Card.tsx";
+import { CardBody, CardTitle, ModalCard } from "#gui/ui/components/Card.tsx";
 import { Input } from "#gui/ui/components/Field.tsx";
 import { KeyHints } from "#gui/ui/components/KeyHints.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
@@ -63,11 +58,23 @@ export function DbHistoryDialog(props: {
       closeOnOutside
       width={720}
       onCancel={props.onCancel}
-    >
-      <CardBody>
+      header={
         <CardTitle>
           {T("db.history.title", { connection: props.ask.connection })}
         </CardTitle>
+      }
+      footer={
+        <KeyHints
+          items={basicHints({
+            select: ["↓", "↑"],
+            decide: T("db.history.use"),
+            help: helpOn(),
+            end: "close",
+          })}
+        />
+      }
+    >
+      <CardBody>
         <Input
           type="text"
           placeholder={T("db.history.filterPlaceholder")}
@@ -94,16 +101,6 @@ export function DbHistoryDialog(props: {
           onChoose={choose}
         />
       </Show>
-      <CardFooter>
-        <KeyHints
-          items={basicHints({
-            select: ["↓", "↑"],
-            decide: T("db.history.use"),
-            help: helpOn(),
-            end: "close",
-          })}
-        />
-      </CardFooter>
     </ModalCard>
   );
 }

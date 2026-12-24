@@ -11,6 +11,7 @@ import {
   type Path,
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
+import { Kbd } from "../../components/KeyHints.tsx";
 import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
 import type { CloseReason } from "../../../features/mascot/mascot.ts";
@@ -65,7 +66,9 @@ export function LeaderMenu(props: {
                 <For each={rows()}>
                   {(n) => (
                     <li class={styles.row}>
-                      <kbd class={styles.key}>{n.keys}</kbd>
+                      <span class={styles.key}>
+                        <Kbd>{n.keys}</Kbd>
+                      </span>
                       <span classList={{ [styles.group]: n.group }}>
                         {n.label}
                         {n.group ? " ›" : ""}

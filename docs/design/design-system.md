@@ -59,6 +59,8 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `ui/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
 | `ui/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
 | `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
+| `ui/components/Badge.tsx`・`badge.css`              | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
+| `ui/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
 | `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
 | `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
 | `ui/components/webMenu.ts`                          | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
@@ -87,8 +89,9 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 ### 余白・角
 
 - 余白は `--space-2`・`4`・`6`・`8`・`10`・`12`・`16`・`20`（数は px）から選ぶ。モックの寸法（px）とそのまま対応させるため、名前に数を入れた。
-- 角の丸みは `--radius-4`（キーの印）・`6`（小さいアイコンのボタン）・`8`（ボタン・入力欄・行）・`12`（カード）。
-- ボタンの高さ（44px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
+- 角の丸みは `--radius-4`（キーの印・札・メニューの項目）・`6`（ボタン・小さいアイコンのボタン）・`8`（入力欄・行・メニューや案内のように浮かべる小さい箱）・`12`（カード）。
+- Dialog の一覧の行の高さは 40px（`.card-row`）。名前が等幅の一覧も同じ。
+- ボタンの高さ（32px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
 
 ### Pane の並び
 
@@ -99,7 +102,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### 字
 
-- 画面の字は `--font-ui`（IBM Plex Sans JP。`fonts.ts` で同梱）。コマンド・パス・長いエラー・ターミナルからコピーした字は `--font-mono`（ターミナルと同じ並び）。
+- 画面の字は `--font-ui`（IBM Plex Sans JP。`fonts.ts` で同梱）。コマンド・パス・URL・長いエラー・ターミナルからコピーした字は `--font-mono`（ターミナルと同じ並び）。
 - 大きさは役割で選ぶ：`--text-title`（Dialog の見出し）・`--text-input`（入力欄に打つ字）・`--text-body`（本文。画面の既定）・`--text-caption`（ラベル・補い・等幅）・`--text-label`（一覧の見出し・キーの印）。
 - 太さは `--weight-regular`（本文）と `--weight-strong`（見出し・主ボタン・選んでいる行）の 2 つ。`fonts.ts` は 700 も読むが、Window の画面では使っていない。
 - 折り返す本文の行の高さは `--leading-text`。
@@ -145,6 +148,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `disabled`：今は押せない。
   - `busy`：処理中。押せなくし、`aria-busy` を立てる。字を変えるときは呼ぶ側が children を変える（`UpdateBar` の「更新しています…」）。
   - `onClick`、`children`（字は翻訳の表から `T("…")` で引く）。
+  - 押す代わりに打てるキーがあれば、字の前に `Kbd` で出す（`y`・`Cmd+Enter` など）。字の後ろの括弧には書かない。入力して送る Dialog の主ボタン（`Enter`）と「やめる」（`Esc`）には出さない。
 - **状態**：通常・hover・フォーカス（focus-visible）・無効・処理中。
 - **操作とフォーカス**：ふつうの `button` と同じ。Tab で移り、Enter・Space で押す。ボタンはキーを足さない（Dialog のキーは Dialog が受ける）。無効・処理中のボタンにはフォーカスが移らない。
 - **組み合わせの例**：`components/Button` の `CancelAndPrimary`、下の「組み合わせの例」の Dialog。
@@ -165,7 +169,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **高さ**：Dialog の高さは `card.css` の `.card-modal` と `.card-content` だけで決める。Dialog は中身の高さ（`fit-content`）で、画面に収まらない（`max-height` を超える）ときは中身の段だけが縮んでスクロールする。中身の段の子（本文の塊など）は縮まないが、中身の直下の一覧（`.card-rows`）だけは縮み、一覧が Dialog の高さを使い切るときは一覧の中だけがスクロールする（中身が二重にスクロールしない）。Dialog ごとの CSS に、高さの決め方（`flex`・`min-height: 0` での縮め方）を書かない。高さを固定するのは Workspace switcher（`switcher.css`）だけ（#524）。
 - **段の中身**：中身は `CardBody`（本文 `CardText`・入力欄 `Field`・理由 `CardError`）や一覧。`CardActions` は `Button` を右寄せにし、主ボタンが右端。狭いとボタンは折り返す。Dialog の中で `.card-body` などの class を手で書かない。右下の知らせも同じ部分を使う（見出しは `CardTitle level={2}`）。
 - **送るボタン**：form の送るボタンは `footer`（form の外）に置くので、`Button` の `form` に form の id を渡す（`AskpassDialog`）。
-- **閉じ方**：Esc で閉じる Dialog には、閉じるだけの「閉じる」「やめる」ボタンも右上の ✕ も置かない（閉じ方は、どの Dialog でも `Esc`。Key footer には出さない。まだ前の決まりの Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、Key footer に `Esc` を出す）。ボタンを置くのは、決める・許す・送る操作と、それとやめるを選ぶ確認の Dialog（`CardActions`）だけ。キーで一覧を動かす Dialog は、`footer` に `KeyFooter` を置く（下の「共通フッタ」）。
+- **閉じ方**：Esc で閉じる Dialog には、閉じるだけの「閉じる」「やめる」ボタンも右上の ✕ も置かない（閉じ方は、どの Dialog でも `Esc`。Key footer には出さない。まだ前の決まりの Dialog（クリップボードの履歴・DB の履歴）は、Key footer に `Esc` を出す）。ボタンを置くのは、決める・許す・送る操作と、それとやめるを選ぶ確認の Dialog（`CardActions`）だけ。キーで一覧を動かす Dialog は、`footer` に `KeyFooter` を置く（下の「共通フッタ」）。
 - **操作とフォーカス**：開くと中の最初の押せるもの（`focusSelf` なら Dialog そのもの）にフォーカスが移る。Esc で `onCancel`（macOS の全画面が解けないよう、Esc の既定の動きは止める）。閉じると、開く前にフォーカスがあった所へ戻す。決める（Enter）は Dialog ごとに決める（入力欄の Enter で決める Dialog は、入力欄が `isComposingKey` で変換の Enter を除く）。
 - **組み合わせの例**：下の表。
 
@@ -182,7 +186,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 - **目的**：Dialog の Key footer に、その Dialog で今効く操作を全部、何に効くかの見出し付きの行で出す。キーを覚えなくても、`?` を開かなくても、次に何ができるかが分かるようにする（#487）。決まりの全部は [ui-ux-review.md](ui-ux-review.md) の 4.7。
 - **使う場面**：キーで一覧を動かす Dialog（マシンのダイアログ・Workspace switcher・タブの Dialog・一覧から選ぶ Dialog・ブックマークの一覧）。`ModalCard` の `footer` に渡す。
-- **使わない場面**：確かめる Dialog（`ConfirmCard`）と、入力して送る Dialog（ボタンが案内を兼ねる。`CardActions` だけを置く）。ペイン（動画・画像。Key footer が無いので `?` だけ）。
+- **使わない場面**：確かめる Dialog（`ConfirmCard`）と、入力して送る Dialog（DB の権限を強める Dialog など。ボタンが案内を兼ねる。`CardActions` だけを置く）。ペイン（動画・画像。Key footer が無いので `?` だけ）。
 - **出すもの**：
   - 今効く操作だけ。効かない操作は出さない。選んでいる行・効いている列・Dialog の状態が変わると、中身が変わる。
   - 何に効くかで行を分け、行の頭に見出し（`title`）を置く。見出しは説明の文（日本語の Dialog では日本語、英語の Dialog では英語）。操作の名前は、どちらの言語でも英語。
@@ -192,7 +196,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - Key footer に押せるボタンは出さない（枠の付いたボタンにしない）。選ぶ間の選択肢（作るタブの種類）は、Key footer ではなく、操作の場所のすぐ近くのメニュー（`PopupMenu`）に出し、Key footer には、そのキーを 1 つの項目（`t` `b` `B` `d` choose kind）にまとめて出す。
 - **引数**：
   - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`terminalWindowKey.ts` の `terminalWindowFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`apps/db/features/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
-  - `items`：まだ行の形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）の基本操作のヒント（`basicHints`）。使う Dialog が無くなったら消す。
+  - `items`：まだ行の形にしていない Dialog（クリップボードの履歴・DB の履歴）の基本操作のヒント（`basicHints`）。使う Dialog が無くなったら消す。
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。
 - **Dialog の枠を自分で持つ中身**（履歴の一覧 `HistoryPanel`。外から開く小さな Window にも出る）は、`CardFooter` の中に `KeyHints` を自分で置く（「コピーしました」の知らせの入れ物と一緒に）。

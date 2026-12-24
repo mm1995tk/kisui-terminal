@@ -695,7 +695,7 @@ var ja = map[string]string{
 	"trust.choice.this":         "Trust",
 	"trust.choice.parent":       "Trust parent folder (%s)",
 	"trust.choice.not":          "Don't trust",
-	"trust.hint":                "↑↓ select   ⏎ choose   esc Don't trust",
+	"trust.hint":                "↑↓ select   Enter choose   Esc Don't trust",
 	"trust.status":              "制限モード",
 	"trust.already":             "%s は信頼しています",
 	"trust.trusted":             "%s を信頼しました",
