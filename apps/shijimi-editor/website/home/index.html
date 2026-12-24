@@ -8,7 +8,7 @@
   <meta name="description" content="An integrated development environment for the terminal. A VS Code-like layout, Helix-style modal editing, LSP, diff mode, Markdown preview and a terminal panel.">
   <meta property="og:title" content="shijimi-editor">
   <meta property="og:description" content="An integrated development environment for the terminal.">
-  <meta property="og:image" content="https://mm1995tk.github.io/kisui-terminal/shijimi-editor/images/diff.png">
+  <meta property="og:image" content="https://mm1995tk.github.io/shijimi-editor/images/diff.png">
   <link rel="icon" href="manual/assets/icon.png">
   <link rel="alternate" hreflang="ja" href="ja/">
   <link rel="stylesheet" href="style.css">
@@ -19,7 +19,7 @@
       <a class="brand" href="./"><img src="manual/assets/icon.png" alt="">shijimi-editor</a>
       <nav>
         <a href="manual/">Manual</a>
-        <a class="hide-narrow" href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/shijimi-editor">GitHub</a>
+        <a class="hide-narrow" href="https://github.com/mm1995tk/shijimi-editor">GitHub</a>
         <a href="ja/" hreflang="ja">日本語</a>
       </nav>
     </div>
@@ -33,7 +33,7 @@
         <div class="actions">
           <a class="button primary" href="#install">Install</a>
           <a class="button" href="manual/">Read the manual</a>
-          <a class="button" href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/shijimi-editor">GitHub</a>
+          <a class="button" href="https://github.com/mm1995tk/shijimi-editor">GitHub</a>
         </div>
       </div>
     </section>
@@ -142,9 +142,9 @@
     <section class="install" id="install">
       <div class="wrap">
         <h2>Install</h2>
-<pre><code>nix run github:mm1995tk/kisui-terminal/shj-release#shijimi-editor   # run it right away
-nix profile install github:mm1995tk/kisui-terminal/shj-release#shijimi-editor
-go install github.com/mm1995tk/kisui-terminal/apps/shijimi-editor/cmd/shj@shj-release
+<pre><code>nix run github:mm1995tk/shijimi-editor/release   # run it right away
+nix profile install github:mm1995tk/shijimi-editor/release
+go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest
 npm install -g shijimi-editor   # Linux, and macOS on Apple silicon</code></pre>
         <p>Then run <code>shj</code> in your project. See <a href="manual/install/">Installation and startup</a> in the manual for details.</p>
       </div>
@@ -153,7 +153,7 @@ npm install -g shijimi-editor   # Linux, and macOS on Apple silicon</code></pre>
 
   <footer>
     <div class="wrap">
-      shijimi-editor is open source under the MIT License. <a href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/shijimi-editor">Source on GitHub</a>
+      shijimi-editor is open source under the MIT License. <a href="https://github.com/mm1995tk/shijimi-editor">Source on GitHub</a>
     </div>
   </footer>
 </body>

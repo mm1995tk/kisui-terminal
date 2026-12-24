@@ -89,4 +89,4 @@ main に入れることと、外に出すことを分けている（skill `relea
   - `shijimi-editor-nightly.yml`: npm の `shijimi-editor-nightly` と `shijimi-editor-<os>-<cpu>`（dist-tag `nightly`）、pre-release `shj-nightly`。
   - `shijimi-editor-release.yml`: 版を上げたコミットとタグ `shj-v<版>` を main に push し、`shj-release` ブランチ（Nix と `go install` の利用者が追う）、その Release（Latest の印は付けない）、npm の `shijimi-editor` と `shijimi-editor-<os>-<cpu>` を出す。
   - `amo.yml`: `extension/` を addons.mozilla.org に出す（`extension/manifest.json` の版が公開中のものと違うときだけ）。
-- main から直接出る経路: `shijimi-editor-website.yml`（GitHub Pages の shijimi-editor のホームページとマニュアル。パスは `apps/shijimi-editor/website/**` と `.github/workflows/shijimi-editor-website.yml`）。Claude Code と Codex のプラグイン `kisui-mascot`（`agent-plugin/`・`.claude-plugin/`・`.agents/plugins/`。プラグインのマーケットプレイスは既定のブランチを読む）。ほかに、Nix の flake を ref なしで入れる利用者（`github:mm1995tk/kisui-terminal`）も main を読むが、リポジトリ全体に当たるので、ここのパスには数えない。
+- main から直接出る経路: Claude Code と Codex のプラグイン `kisui-mascot`（`agent-plugin/`・`.claude-plugin/`・`.agents/plugins/`。プラグインのマーケットプレイスは既定のブランチを読む）。ほかに、Nix の flake を ref なしで入れる利用者（`github:mm1995tk/kisui-terminal`）も main を読むが、リポジトリ全体に当たるので、ここのパスには数えない。
