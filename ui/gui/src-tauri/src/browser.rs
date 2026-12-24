@@ -97,6 +97,8 @@ const DATA_DIR: &str = "browser";
 const FORMAT_VERSION: u32 = 1;
 /// 覚えるタブの数の上限。
 const MAX_TABS: usize = 500;
+/// 覚えるタブの題の長さの上限（バイト）。題はページが決めるので、長ければ切って覚える。
+const MAX_STORED_TITLE: usize = 4096;
 /// 送ってよいキーの数の上限（リーダーと Shortcut の数より十分多く）。
 const MAX_KEYS: usize = 64;
 /// 1 つのタブが新しい Window を開ける数の上限（POPUP_WINDOW の間に）。ページが window.open を繰り返しても、タブを増やし続けない
@@ -1871,26 +1873,49 @@ pub fn load_tabs(path: &Path) -> StoredTabs {
         }
     };
     match serde_json::from_slice::<StoredFile>(&text) {
-        Ok(f) if f.version == FORMAT_VERSION => {
-            let mut d = f.data;
-            // URL が空のタブは、まだ何も開いていない新しいタブのページ（#238）
-            d.tabs
-                .retain(|t| valid_tab(&t.id) && (t.url.is_empty() || parse_url(&t.url).is_ok()));
-            for t in &mut d.tabs {
-                t.zoom = t.zoom.filter(|z| valid_zoom_percent(*z));
-            }
-            d.tabs.truncate(MAX_TABS);
-            d
-        }
+        Ok(f) if f.version == FORMAT_VERSION => storable(f.data),
         _ => StoredTabs::default(),
     }
 }
 
+/// 覚えられる形にする（読むときも書くときも同じ）。開き直せないタブ（id・URL が使えない）はそのタブだけを捨て、
+/// 長すぎる題は切り、使えない表示の大きさは元の大きさにする。URL と題はページが決めるので、1 つのタブのために全部を断らない。
+fn storable(mut d: StoredTabs) -> StoredTabs {
+    let valid_place =
+        |target: &str, workspace: &str| target.len() <= 1024 && workspace.len() <= 1024;
+    // URL が空のタブは、まだ何も開いていない新しいタブのページ（#238）
+    d.tabs.retain(|t| {
+        valid_tab(&t.id)
+            && valid_place(&t.target, &t.workspace)
+            && (t.url.is_empty() || parse_url(&t.url).is_ok())
+    });
+    for t in &mut d.tabs {
+        t.title = cut(&t.title, MAX_STORED_TITLE).to_string();
+        t.zoom = t.zoom.filter(|z| valid_zoom_percent(*z));
+    }
+    d.tabs.truncate(MAX_TABS);
+    d.collapsed.retain(|w| valid_place(&w.target, &w.workspace));
+    d.collapsed.truncate(MAX_TABS);
+    d
+}
+
+/// s の先頭から、max バイトに収まるところまで（字の途中では切らない）。
+fn cut(s: &str, max: usize) -> &str {
+    let end = s
+        .char_indices()
+        .map(|(i, c)| i + c.len_utf8())
+        .take_while(|end| *end <= max)
+        .last()
+        .unwrap_or(0);
+    &s[..end]
+}
+
 /// タブを覚える（自分だけが読めるファイル。書きかけを残さないよう、別の名前に書いてから置き換える）。
-pub fn save_tabs(path: &Path, data: &StoredTabs) -> std::io::Result<()> {
+/// 覚えられないタブは除いて書く（`storable`）。
+pub fn save_tabs(path: &Path, data: StoredTabs) -> std::io::Result<()> {
     let body = serde_json::to_vec(&StoredFile {
         version: FORMAT_VERSION,
-        data: data.clone(),
+        data: storable(data),
     })
     .map_err(std::io::Error::other)?;
     write_private(path, &body)
@@ -1923,20 +1948,7 @@ pub fn browser_tabs_load(app: AppHandle, webview: Webview) -> Result<StoredTabs,
 #[tauri::command(async)]
 pub fn browser_tabs_save(app: AppHandle, webview: Webview, data: StoredTabs) -> Result<(), String> {
     from_main(&webview)?;
-    if data.tabs.len() > MAX_TABS
-        || data.collapsed.len() > MAX_TABS
-        || data.tabs.iter().any(|t| {
-            !valid_tab(&t.id)
-                || t.url.len() > 4096
-                || t.title.len() > 4096
-                || t.target.len() > 1024
-                || t.workspace.len() > 1024
-                || t.zoom.is_some_and(|z| !valid_zoom_percent(z))
-        })
-    {
-        return Err("invalid tabs".into());
-    }
-    save_tabs(&tabs_path(&app)?, &data).map_err(|e| e.to_string())
+    save_tabs(&tabs_path(&app)?, data).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -2070,7 +2082,7 @@ mod tests {
                 workspace: "w2".into(),
             }],
         };
-        save_tabs(&p, &data).unwrap();
+        save_tabs(&p, data.clone()).unwrap();
         assert_eq!(load_tabs(&p), data);
         #[cfg(unix)]
         {
@@ -2107,6 +2119,44 @@ mod tests {
         assert_eq!(got.tabs[0].id, "ok");
         assert_eq!(got.tabs[1].id, "new");
         assert_eq!(got.tabs[0].title, "");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // URL と題はページが決める。1 つのタブのものが長すぎても、ほかのタブは覚える
+    #[test]
+    fn a_tab_with_a_long_url_or_title_does_not_stop_the_others() {
+        let d = temp_dir("long");
+        let p = d.join(TABS_FILE);
+        let tab = |id: &str, url: &str, title: &str| StoredTab {
+            id: id.into(),
+            target: "@local".into(),
+            workspace: "w".into(),
+            url: url.into(),
+            title: title.into(),
+            zoom: None,
+        };
+        let data = StoredTabs {
+            tabs: vec![
+                tab("ok", "https://a.example/", "A"),
+                tab(
+                    "url",
+                    &format!("https://a.example/{}", "x".repeat(4096)),
+                    "B",
+                ),
+                // 「あ」は 3 バイト。4096 バイトに収まるのは 1365 字（4095 バイト）
+                tab("title", "https://b.example/", &"あ".repeat(2000)),
+            ],
+            collapsed: vec![],
+        };
+        save_tabs(&p, data).unwrap();
+        let got = load_tabs(&p);
+        assert_eq!(
+            got.tabs,
+            vec![
+                tab("ok", "https://a.example/", "A"),
+                tab("title", "https://b.example/", &"あ".repeat(1365)),
+            ]
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
