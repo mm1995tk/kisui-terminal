@@ -179,6 +179,8 @@ export function TabRow(props: {
   /** 出しているタブで、そのワークスペースにフォーカスしているか（強く光らせる） */
   current: boolean;
   onTab: () => void;
+  /** ダブルクリックした（切り替えの Dialog だけ。サイドバーは 1 回押すと出す） */
+  onOpen?: () => void;
   /** 切り替えの Dialog で、キーで選んでいる行か（印は switcher.css） */
   selected?: boolean;
   /** 切り替えの Dialog で、キーでつかんで移しているタブか（印は switcher.css） */
@@ -227,6 +229,7 @@ export function TabRow(props: {
               title={t().tip || undefined}
               aria-current={props.current ? "page" : undefined}
               onClick={() => props.onTab()}
+              onDblClick={() => props.onOpen?.()}
             >
               <TabLines t={t()} />
             </button>

@@ -91,6 +91,7 @@ export function MascotDialog(props: {
   return (
     <ModalCard
       label={T("mascot.label")}
+      closeOnOutside
       width={560}
       onCancel={props.onCancel}
       footer={

@@ -37,7 +37,7 @@ function History(props: { opened: Opened }): JSX.Element {
   const close = () => setOpened(undefined);
   const target = props.opened.paste;
   return (
-    <ModalCard label={T("history.label")} onCancel={close}>
+    <ModalCard label={T("history.label")} closeOnOutside onCancel={close}>
       <HistoryPanel
         list={ports.clipboardHistory}
         onPaste={

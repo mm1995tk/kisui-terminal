@@ -15,8 +15,8 @@ import { NEW_TAB_KIND_KEYS, type NewTabChoice } from "./newTabKey.ts";
 
 /** Dialog の中のキーが表す動き。 */
 export type SwitcherKey =
-  /** キーが効く列の中で、選ぶ行を動かす（端では反対の端へ回る） */
-  | { kind: "move"; to: "next" | "prev" }
+  /** キーが効く列の中で、選ぶ行を動かす（next・prev は、端では反対の端へ回る） */
+  | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   /** キーが効く列を移る（左がワークスペース、右がそのタブ） */
   | { kind: "col"; to: "ws" | "tab" }
   /** 選んでいる行を開いて閉じる（ワークスペースの列ならそのワークスペースへ移り、タブの列ならそのタブを出す） */
@@ -29,7 +29,7 @@ export type SwitcherKey =
   | { kind: "newTab" }
   /** 選んでいる行（ワークスペースかタブ）の名前を変える */
   | { kind: "rename" }
-  /** 選んでいる行を閉じる（ワークスペースは先に y / n で確かめる。タブは確かめずに閉じる） */
+  /** 選んでいる行を閉じる（失うものがあれば、その行で y / n で確かめる） */
   | { kind: "close" }
   /** 選んでいるタブをつかむ（タブの列だけ。別のワークスペースへ移すために、つかんでいる間のキーに替わる。switcherHold.ts） */
   | { kind: "hold" }
@@ -38,8 +38,8 @@ export type SwitcherKey =
 
 /**
  * Dialog の中のキー（打った文字で絞り込む入力欄は無いので、字をそのまま使える。Esc は ModalCard が取り消しに使う）。
- * マシンを選ぶ Dialog と同じ動かし方（j k・矢印・Ctrl+J / Ctrl+K・Enter）に、列を移る（h l・矢印の左右）と、並べ替え（J K）と、ワークスペースを作る・名前を変える・閉じる（n r x）と、タブを作る（N）を足した。
- * 並べ替え・名前を変える・閉じる・作る（n）は、効いている列の選んでいる行（ワークスペースかタブ）に効く（n は、ワークスペースの列ならワークスペース、タブの列ならタブを作る）。N は、どちらの列でも、選んでいるワークスペースにタブを作る。タブを作るときは、作るタブの種類を選ぶ間にする（キーは newTabKey.ts）。ワークスペースを閉じるときだけ y / n で確かめる（タブは確かめずに閉じる）。
+ * マシンを選ぶ Dialog と同じ動かし方（j k・矢印・g G・Home End・Ctrl+J / Ctrl+K・Enter）に、列を移る（h l・矢印の左右）と、並べ替え（J K）と、ワークスペースを作る・名前を変える・閉じる（n r x）と、タブを作る（N）を足した。
+ * 並べ替え・名前を変える・閉じる・作る（n）は、効いている列の選んでいる行（ワークスペースかタブ）に効く（n は、ワークスペースの列ならワークスペース、タブの列ならタブを作る）。N は、どちらの列でも、選んでいるワークスペースにタブを作る。タブを作るときは、作るタブの種類を選ぶ間にする（キーは newTabKey.ts）。閉じるときは、失うものがあれば、その行で y / n で確かめる。
  * Alt・Cmd・Ctrl を重ねたものは受けない（Ctrl+J・Ctrl+K を除く）。変換中のキーも受けない。
  */
 export function switcherKey(e: KeyLike): SwitcherKey | null {
@@ -54,6 +54,12 @@ export function switcherKey(e: KeyLike): SwitcherKey | null {
     case "k":
     case "ArrowUp":
       return { kind: "move", to: "prev" };
+    case "g":
+    case "Home":
+      return { kind: "move", to: "first" };
+    case "G":
+    case "End":
+      return { kind: "move", to: "last" };
     case "h":
     case "ArrowLeft":
       return { kind: "col", to: "ws" };
