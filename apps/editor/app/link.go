@@ -1,9 +1,14 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 )
@@ -11,7 +16,8 @@ import (
 // workspaceLink is the name under which the subcommands of shj in the terminals
 // of a workspace of kisui-terminal look for its editor (core.GUILinkPath). There
 // is one for a workspace, whatever editors it has: each takes it when it starts
-// and when its pane gets the keys.
+// and when its pane gets the keys, and the editors that are left take it when the
+// one that had it has ended (keep).
 type workspaceLink struct {
 	path   string // "" when the editor is in no workspace, or has no socket
 	socket string // of this editor
@@ -37,6 +43,59 @@ func (l workspaceLink) take() {
 	if os.Symlink(l.socket, tmp) == nil && os.Rename(tmp, l.path) != nil {
 		_ = os.Remove(tmp)
 	}
+}
+
+// linkCheck is how often keep looks at the link.
+const linkCheck = time.Second
+
+// keep takes the link whenever it leads to no editor, until stop is called.
+func (l workspaceLink) keep() (stop func()) {
+	if l.path == "" {
+		return func() {}
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		tick := time.NewTicker(linkCheck)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				l.restore()
+			}
+		}
+	}()
+	return func() {
+		close(done)
+		<-ended
+	}
+}
+
+// restore points the link to this editor when it is missing or its editor has
+// ended.
+func (l workspaceLink) restore() {
+	if to, err := os.Readlink(l.path); err == nil {
+		if to == l.socket || !noListener(to) {
+			return
+		}
+		_ = os.Remove(l.path)
+	}
+	// Symlink fails when another editor has put its link there in between.
+	if os.MkdirAll(filepath.Dir(l.path), 0o700) == nil {
+		_ = os.Symlink(l.socket, l.path)
+	}
+}
+
+// noListener says whether socket is what an ended editor left. When that cannot
+// be known, it is not.
+func noListener(socket string) bool {
+	c, err := net.DialTimeout("unix", socket, 100*time.Millisecond)
+	if err == nil {
+		c.Close()
+	}
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED)
 }
 
 // drop removes the link, unless another editor has taken it.

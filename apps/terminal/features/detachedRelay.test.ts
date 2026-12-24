@@ -218,6 +218,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
           workspace("w1", ["t1", "t2"], {
             branch: "main",
             titles: { t1: "a" },
+            places: { t2: { target: "t1", dir: "down" } },
             focused: "t2",
           }),
           workspace("w2", ["t9"]),
@@ -246,6 +247,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
               id: "w1",
               terms: ["t1", "t2"],
               titles: { t1: "a" },
+              places: { t2: { target: "t1", dir: "down" } },
               focused: "t2",
             },
             connected: true,

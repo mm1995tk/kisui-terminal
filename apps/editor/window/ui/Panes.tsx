@@ -1,4 +1,10 @@
-import { createEffect, createSignal, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  Show,
+  type JSX,
+} from "solid-js";
 
 import {
   never,
@@ -58,11 +64,11 @@ function Halves(props: { view: SplitView }): JSX.Element {
   const [first, setFirst] = createSignal<TextSurface>();
   const [second, setSecond] = createSignal<TextSurface>();
   const [held, setHeld] = createSignal(false);
+  const diff = createMemo(() => props.view.border === "diff");
   // 差分の左右は、同じ行が横に並んだまま動く
   createEffect(() => {
     const [a, b] = [first(), second()];
-    if (props.view.border !== "diff" || !a || !b) return;
-    b.link(a);
+    if (diff() && a && b) b.link(a);
   });
   return (
     <SplitPane

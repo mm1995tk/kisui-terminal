@@ -272,7 +272,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //     term.restart でシェルを始められる（エージェントが kisui pane read で結果を読めるように）。
 //   - 同じワークスペースにほかのターミナルがあれば、終わったペインだけを閉じる（term.close と同じ）。
 //   - ワークスペースの最後のターミナルだったら、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
-//     閉じる。#453）。
+//     閉じる。#453）。保存していないもののある App がいれば、閉じない（closeTerminalLocked）。
 //
 // GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
 // （workspaces.json）にも、終わったペインは戻らない。
@@ -315,10 +315,12 @@ func (w *wsManager) closeTerminal(id string) {
 // closeTerminalLocked は recomputeMu を持って呼ぶ。ターミナル t を終わらせて忘れ、一覧を作り直す。t がワークスペースの
 // 最後のターミナルだったら、ワークスペースごと閉じて wsClosed == true（ターミナルでないペインだけのワークスペースは残さない：
 // フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。ただし、保存していないもののある App がいれば、
-// 閉じずに、同じ場所で新しいシェルを始める（replaceShell）。
+// ワークスペースは閉じず、同じ場所で新しいシェルを始める（replaceShell）。始められないときと、そうして始めたシェルがまた
+// 終わったときは、t のペインを残す（keepEnded。すぐに終わるシェルを、始め直し続けないため）。
 func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool) {
 	t.mu.Lock()
 	wsID = t.wsID
+	again := t.standIn && !t.alive && !t.keepOnExit
 	t.mu.Unlock()
 	last := w.has(wsID)
 	for _, o := range w.srv.terms.all() {
@@ -333,14 +335,32 @@ func (w *wsManager) closeTerminalLocked(t *terminal) (wsID string, wsClosed bool
 			break
 		}
 	}
-	if last && !(w.srv.apps.unsavedIn(wsID) && w.replaceShell(t)) {
-		w.closeLocked(wsID)
-		return wsID, true
+	if last {
+		if !w.srv.apps.unsavedIn(wsID) {
+			w.closeLocked(wsID)
+			return wsID, true
+		}
+		if again || !w.replaceShell(t) {
+			w.keepEnded(t)
+			return wsID, false
+		}
 	}
 	w.srv.terms.closeTerm(t.id)
 	w.closeOver(t.id)
 	w.recomputeLocked()
 	return wsID, false
+}
+
+// keepEnded は recomputeMu を持って呼ぶ。ターミナル t のプロセスを終わらせ（もう終わっていればそのまま）、ペインを出力と一緒に
+// 残す。シェルは term.restart で始められる。
+func (w *wsManager) keepEnded(t *terminal) {
+	t.mu.Lock()
+	t.keepOnExit = true
+	alive := t.alive
+	t.mu.Unlock()
+	if alive {
+		t.end()
+	}
 }
 
 // replaceShell は recomputeMu を持って呼ぶ。ターミナル t の代わりのシェルを、t の最後の cwd で、t と同じ場所に始める。
@@ -359,6 +379,9 @@ func (w *wsManager) replaceShell(t *terminal) bool {
 		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
 		return false
 	}
+	n.mu.Lock() // もう終わっていても、termExited は recomputeMu を待つので、この印を見る
+	n.standIn = true
+	n.mu.Unlock()
 	w.placePane(wsID, n.id, panePlace{Target: "", Dir: "", Replaces: t.id})
 	return true
 }

@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
+import { CloseAsk } from "../features/closeAsk.ts";
 import { spot, type Box, type Cell } from "../features/geometry.ts";
 import { onRow, pressesThrough } from "../features/popups.ts";
 import {
@@ -50,8 +51,6 @@ const ROW_PX = 14;
 const SIZE_MS = 80;
 /** スクロールが止まってから、IME の窓を出す所を合わせるまでの時間（ms）。 */
 const CARET_SETTLE_MS = 120;
-/** 閉じるように頼んでから、返事が無いと見るまでの時間（ms）。 */
-const CLOSE_WAIT_MS = 2000;
 
 /** 動かした境目の位置（前の部分の割合）を記録する名前。 */
 const SHARES_KEY = "editor.borders";
@@ -410,16 +409,7 @@ function Screen(
 
   // ---- 届いたものを当てる ----
 
-  /** 閉じるように頼んだ時刻。頼んだ後に何か届いたら 0 に戻す */
-  let asked = 0;
-  /** 閉じるように頼む。前に頼んだきり返事が無ければ（止まっている）、頼まずに閉じてもらう。 */
-  const askClose = (): boolean => {
-    if (!up() || !store.ready) return false;
-    if (asked > 0 && performance.now() - asked > CLOSE_WAIT_MS) return false;
-    asked ||= performance.now();
-    send({ t: "close" });
-    return true;
-  };
+  const closing = new CloseAsk(() => send({ t: "close" }));
 
   /** 前に当ててから、まだ画面が描かれていない間に届いたもの */
   let waiting: unknown[] = [];
@@ -446,7 +436,7 @@ function Screen(
 
   let lost = false;
   const take = (ms: readonly unknown[]) => {
-    asked = 0;
+    closing.reset();
     const ch = store.apply(ms);
     if (store.version !== undefined && !store.ready) return props.onMismatch();
     if (ch.fresh) lost = false;
@@ -509,7 +499,7 @@ function Screen(
     onCleanup(registerPasteTarget(root, (text) => typing?.paste(text)));
     props.focusRef(() => typing?.focus());
     onCleanup(() => props.focusRef(undefined));
-    props.closeRef(askClose);
+    props.closeRef(() => closing.ask(up() && store.ready));
     onCleanup(() => props.closeRef(undefined));
     const ro = new ResizeObserver(() => ui.moved());
     ro.observe(root);
@@ -539,7 +529,10 @@ function Screen(
         sentSize = "";
         reportSize();
       },
-      onDown: () => setUp(false),
+      onDown: () => {
+        setUp(false);
+        closing.reset();
+      },
       onMessages,
       onExit: () => setUp(false),
     });

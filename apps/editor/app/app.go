@@ -61,7 +61,9 @@ func Run(args []string, in io.Reader, out, problems io.Writer, unsaved func(on b
 		reach := start.Listen(reached{c: c}, root, send)
 		link = linkIn(os.Getenv(EnvWorkspace), reach.Socket)
 		link.take()
+		stop := link.keep()
 		return func() {
+			stop()
 			link.drop()
 			reach.Close()
 		}
