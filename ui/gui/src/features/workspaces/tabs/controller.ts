@@ -1,12 +1,12 @@
 // ワークスペースの中のタブ（ターミナルのタブ・ブラウザのタブ・DB のタブ）の、追加・削除・並び順・選択・名前の変更。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は features/browser/、DB のタブの中身は features/db/ が持つ。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。
 // 画面にも Tauri にも触らない。
 import { T } from "../../../i18n/index.ts";
 import { batch, createEffect, createSignal, on, untrack } from "solid-js";
 
 import { ErrorCode, RpcError } from "../../../infrastructure/rpc/message.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "../../browser/pages.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
 import {
   addTab,
   closeTab,
@@ -15,9 +15,9 @@ import {
   newTabId,
   showTab,
   showView,
-} from "../../browser/tabs.ts";
-import type { BrowserTabs } from "../../browser/tabsStore.ts";
-import type { DbTabs } from "../../db/controller.ts";
+} from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
@@ -51,6 +51,7 @@ import {
   visibleTabs,
   dbRefLabel,
   type Gws,
+  type GwsState,
   type TabRef,
 } from "../model.ts";
 import {
@@ -127,7 +128,7 @@ export function createTabs(deps: {
   }
   /**
    * DB のタブ（#347）を閉じる。出していたタブなら、ブラウザのタブと同じに、同じワークスペースの次のタブ（無ければ前のタブ）を出す。
-   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た features/db/controller.ts。
+   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
    */
   function removeDbTab(id: string) {
     const g = gwsOfDb(untrack(gws), id);
@@ -189,10 +190,16 @@ export function createTabs(deps: {
     const m = g && key !== undefined ? mixedOf(g, key) : undefined;
     if (m) lastIn.set(m.id, key!);
   });
-  /** Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。 */
+  /**
+   * Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。つながっていないマシンのターミナルには
+   * 移れないので、並べているページがあれば、そちらにする。
+   */
   const landIn = (d: DisplayTab): TabRef => {
     const last = d.mixed && lastIn.get(d.mixed.id);
-    return d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const want = d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const offline = (r: TabRef) =>
+      r.kind === "term" && untrack(states)[r.target]?.kind !== "connected";
+    return offline(want) ? (d.refs.find((r) => !offline(r)) ?? want) : want;
   };
 
   /** サイドバーのタブの行を押した。そのワークスペースでそのタブを出し、キーをそのタブに向ける。 */
@@ -553,14 +560,7 @@ export function createTabs(deps: {
       else setPickingFor(gid);
       return undefined;
     }
-    const s = sessions()[target];
-    if (!s || states()[target]?.kind !== "connected") {
-      cannot(
-        T("err.tab.add", { machine: labelOf(target) }),
-        T("cannot.tab.disconnected", { machine: labelOf(target) }),
-      );
-      return undefined;
-    }
+    if (!canAddTo(target)) return undefined;
     const id = await createMachineWorkspace(
       target,
       "err.tab.add",
@@ -573,6 +573,40 @@ export function createTabs(deps: {
       from,
     );
     return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、place（足した記録と、そのタブの key を受ける）で、出している Tab に並べて
+   * 出す（beside.ts。#753）。from は newTerminalTab と同じ。作ったタブの key を返す（作れなければ undefined）。
+   */
+  async function newTerminalTabBeside(
+    gid: string,
+    target: string,
+    place: (s: GwsState, key: string) => GwsState,
+    from?: WorkspaceId,
+  ): Promise<string | undefined> {
+    if (!canAddTo(target)) return undefined;
+    const id = await createMachineWorkspace(
+      target,
+      "err.tab.add",
+      (id) =>
+        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id))),
+      undefined,
+      undefined,
+      from,
+    );
+    return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /** マシン target に、ターミナルのタブを足せるか。つながっていなければ、できないことを伝える。 */
+  function canAddTo(target: string): boolean {
+    if (sessions()[target] && states()[target]?.kind === "connected")
+      return true;
+    cannot(
+      T("err.tab.add", { machine: labelOf(target) }),
+      T("cannot.tab.disconnected", { machine: labelOf(target) }),
+    );
+    return false;
   }
 
   /**
@@ -1000,6 +1034,7 @@ export function createTabs(deps: {
     addWorkspaceTab,
     newTerminalTab,
     newTerminalTabAt,
+    newTerminalTabBeside,
     newCommandTabAt,
     createNamedTerminalTab,
     openNewBrowserTabIn,

@@ -7,7 +7,7 @@ import {
 } from "solid-js";
 
 import { T } from "../../../../i18n/index.ts";
-import { baseName } from "../../../../features/terminal/media.ts";
+import { baseName } from "#apps/media/features/media.ts";
 import type { TextPort } from "../../../../features/text-view/port.ts";
 import type { ScrollResult } from "../../../../features/text-view/scrollMeter.ts";
 import type { ExtraPane } from "../../../../infrastructure/rpc/protocol.ts";

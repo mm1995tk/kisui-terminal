@@ -160,11 +160,12 @@ export type DbMethod =
   | "db.remember";
 /**
  * Session.request で送れる要求（プロキシ。#409。capabilities に "proxy" がある kisui serve だけが受ける。proxy.resend（#410）は
- * "proxy.resend"、proxy.hold・proxy.release（#411）は "proxy.hold" がある kisui serve だけ）。
+ * "proxy.resend"、proxy.hold・proxy.release（#411）は "proxy.hold"、proxy.layers は "proxy.pane" がある kisui serve だけ）。
  */
 export type ProxyMethod =
   | "proxy.start"
   | "proxy.stop"
+  | "proxy.layers"
   | "proxy.list"
   | "proxy.flows"
   | "proxy.detail"

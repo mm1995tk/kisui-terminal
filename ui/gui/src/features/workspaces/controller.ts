@@ -19,9 +19,9 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { NEW_TAB_URL } from "../browser/newTab.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import { addTab, closeTab, newTabId } from "../browser/tabs.ts";
+import { NEW_TAB_URL } from "#apps/browser/features/newTab.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";

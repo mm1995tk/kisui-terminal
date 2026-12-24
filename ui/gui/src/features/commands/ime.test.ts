@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { appFiles } from "#apps/testFiles.ts";
 import { isComposingKey } from "./ime.ts";
 
 describe("isComposingKey", () => {
@@ -36,20 +37,26 @@ describe("isComposingKey", () => {
 });
 
 // 入力欄やキーの判定を足した人が、変換のキーを isComposing だけで見分けて、同じ不具合（#172・#298）を繰り返さないための見張り。
-describe("ui/gui/src のキーの判定は isComposingKey を使う", () => {
+describe("ui/gui/src と apps/ のキーの判定は isComposingKey を使う", () => {
   const root = new URL("../../", import.meta.url);
   const files = readdirSync(root, { recursive: true, encoding: "utf8" })
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
     .filter((f) => f !== "features/commands/ime.ts")
-    .sort();
+    .sort()
+    .map((f): [string, URL] => [f, new URL(f, root)]);
+  const apps = [...appFiles(/\.tsx?$/)].filter(
+    ([f]) => !/\.test\.tsx?$/.test(f),
+  );
 
-  it("ui/gui/src の .ts・.tsx を読んでいる", () => {
-    assert.ok(files.includes("ui/main-window/page.tsx"));
-    assert.ok(files.includes("features/commands/commands.ts"));
+  it("ui/gui/src と apps/ の .ts・.tsx を読んでいる", () => {
+    const names = [...files, ...apps].map(([f]) => f);
+    assert.ok(names.includes("ui/main-window/page.tsx"));
+    assert.ok(names.includes("features/commands/commands.ts"));
+    assert.ok(names.includes("apps/db/ui/DbConnectionPicker.tsx"));
   });
 
-  for (const file of files) {
-    const src = readFileSync(new URL(file, root), "utf8");
+  for (const [file, url] of [...files, ...apps]) {
+    const src = readFileSync(url, "utf8");
 
     it(`${file} は isComposing・keyCode を直に読まない（ime.ts の isComposingKey を使う）`, () => {
       const reads = src

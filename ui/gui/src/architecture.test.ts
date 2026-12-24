@@ -125,6 +125,16 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
+  it("features と infrastructure は、App（apps/）の features/ だけを読む（画面の部品は読まない）", () => {
+    assert.deepEqual(
+      violations(
+        (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
+        (t) => t.startsWith("#apps/") && !/^#apps\/\w+\/features\//.test(t),
+      ),
+      [],
+    );
+  });
+
   it("features は、ブラウザの記録（localStorage）を直に読まない（KeyValueStore で受け取る）", () => {
     const hits: string[] = [];
     for (const f of files.filter(inDir("features"))) {

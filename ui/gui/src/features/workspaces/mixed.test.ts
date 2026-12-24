@@ -293,5 +293,13 @@ describe("ターミナルのタブから見た木", () => {
     );
     assert.deepEqual(changedTargets(next, s), ["dev"]);
     assert.deepEqual(changedTargets(s, s), []);
+    // Pane がまだ分からないターミナルのタブの場所も数える（増えた Pane に替えるため）
+    const pending = joinTab(
+      state(),
+      "g1",
+      { leaf: B, plain: leaf(B), dir: "down" },
+      leaf(T2),
+    );
+    assert.deepEqual(changedTargets(pending, state()), ["dev"]);
   });
 });

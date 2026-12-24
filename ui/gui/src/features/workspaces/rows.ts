@@ -15,8 +15,8 @@ import { LOCAL } from "../sessions/shell.ts";
 import { localLabel } from "../sessions/machines.ts";
 import type { SessionState } from "../sessions/session.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
-import type { BrowserTab } from "../browser/tabs.ts";
-import { tabTitle } from "../browser/tabs.ts";
+import type { BrowserTab } from "#apps/browser/features/tabs.ts";
+import { tabTitle } from "#apps/browser/features/tabs.ts";
 import {
   autoName,
   browserKey,

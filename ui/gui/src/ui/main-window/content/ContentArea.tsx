@@ -17,15 +17,16 @@ import { Dynamic } from "solid-js/web";
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
 import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
-import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
-import type { Pages } from "../../../features/browser/pages.ts";
-import type { BrowserTabs } from "../../../features/browser/tabsStore.ts";
-import type { DbTabs } from "../../../features/db/controller.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import {
   browserKey,
   dbKey,
   dbLabel,
   termKey,
+  type TabRef,
 } from "../../../features/workspaces/model.ts";
 import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
 import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
@@ -38,7 +39,7 @@ import {
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
-import type { Terminals } from "../../../features/terminal/controller.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
@@ -47,23 +48,17 @@ import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
 // CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
-import { BrowserPane } from "./browser/BrowserPane.tsx";
-import { createPageViews } from "./browser/pageViews.ts";
+import { BrowserPane } from "#apps/browser/ui/BrowserPane.tsx";
+import { createPageViews } from "#apps/browser/ui/pageViews.ts";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
-import {
-  othersText,
-  terminalPanes,
-} from "../../modules/terminal/terminalPanes.tsx";
-import {
-  TerminalEnvContext,
-  type TerminalEnv,
-} from "../../modules/terminal/env.ts";
-import { FileView } from "./media/FileView.tsx";
-import { VideoView } from "./media/VideoView.tsx";
+import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
+import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
+import { FileView } from "#apps/media/ui/FileView.tsx";
+import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { TextView } from "./text/TextView.tsx";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
-import { DbTabView } from "../../modules/db/DbTabView.tsx";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
 /** 右のペイン。今の Tab の Pane を並べる。 */
@@ -77,6 +72,8 @@ export function ContentArea(props: {
   terminals: Terminals;
   /** 今出している Tab の Pane */
   tabPanes: TabPanes;
+  /** タブを Detached Window に出しているか */
+  detached: (ref: TabRef) => boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
@@ -130,6 +127,7 @@ export function ContentArea(props: {
         tabs: () => props.browserTabs.tabs().tabs,
         shown: visiblePages,
         active: () => pages.shownBrowserTab()?.id,
+        onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
         zoom: () => props.scale(),
         keys: () => interceptKeys(IS_MAC),
         resolve: pages.resolveFor,
@@ -148,6 +146,7 @@ export function ContentArea(props: {
       () => (props.browser ? shownIds("browser") : []),
       (id): PaneContent => ({
         id: browserKey(id),
+        layers: ["http"],
         render: (view) => (
           <Show when={tabOf(id)}>
             {(tab) => (
@@ -157,6 +156,7 @@ export function ContentArea(props: {
                 pages={pages}
                 views={pageViews!}
                 bookmarks={props.bookmarks}
+                proxied={props.proxy.isProxiedPage(id)}
                 focusUi={props.focusUi}
               />
             )}
@@ -191,6 +191,7 @@ export function ContentArea(props: {
       const contents = terminalPanes({
         keyOf: (id) => paneKey(target, ws, id),
         titleOf: (id) => group()?.titles[id],
+        proxied: (id) => props.proxy.isProxiedPane(target, id),
         onUrl: pages.openUrl,
         renderExtra: ({ pane, view, onClose, onLeave }) =>
           pane.kind === "text" ? (
@@ -232,16 +233,17 @@ export function ContentArea(props: {
     id: "detached",
     render: (view) => <NotePane view={view} text={T("terminal.detached")} />,
   };
+  const DETACHED_TAB: PaneTab = {
+    panes: [DETACHED],
+    layout: undefined,
+    active: DETACHED.id,
+    zoomed: false,
+  };
   /** ターミナルのタブだけの Tab */
   const terminalTab = createMemo((): PaneTab => {
     const f = props.focus();
-    if (!f || termDetached())
-      return {
-        panes: f ? [DETACHED] : [],
-        layout: undefined,
-        active: DETACHED.id,
-        zoomed: false,
-      };
+    if (!f) return { ...DETACHED_TAB, panes: [] };
+    if (termDetached()) return DETACHED_TAB;
     const key = (id: string) => paneKey(f.target, f.id, id);
     const g = groupOf(f.target, f.id);
     return {
@@ -278,6 +280,8 @@ export function ContentArea(props: {
   const otherTab = createMemo((): PaneTab | undefined => {
     const t = tabPanes.shown();
     if (!t || (!t.mixed && t.refs[0].kind === "term")) return undefined;
+    // Detached Window に出している Tab（種類の違う Pane を並べたもの）は、Pane ごとではなく、まとめて 1 行だけ出す
+    if (t.mixed && t.refs.some(props.detached)) return DETACHED_TAB;
     const panes = [
       ...t.refs.flatMap((r) =>
         r.kind === "term" ? terminalsOf(r.target, r.ws) : [],
@@ -310,6 +314,9 @@ export function ContentArea(props: {
       ? terminalTab()
       : undefined;
   });
+  /** 今の Tab の Pane id の、傍受できる通信の層 */
+  const layersOf = (id: string) =>
+    (otherTab() ?? terminalTab()).panes.find((p) => p.id === id)?.layers ?? [];
   return (
     <div
       class="main"
@@ -340,6 +347,8 @@ export function ContentArea(props: {
           <ProxyPanel
             panel={panel()}
             machine={props.labelOf(panel().scope.target)}
+            layers={layersOf(panel().subject.pane)}
+            onLayer={(l) => void props.proxy.toggleLayer(l)}
             onSelect={props.proxy.select}
             onStep={props.proxy.step}
             onSide={props.proxy.toggleSide}
@@ -351,7 +360,7 @@ export function ContentArea(props: {
             onDraft={props.proxy.editDraft}
             onSend={() => void props.proxy.sendEdit()}
             onCancelEdit={props.proxy.cancelEdit}
-            onHold={() => void props.proxy.toggleHold()}
+            onHold={() => void props.proxy.toggleHold(panel().subject)}
             onRelease={(action) => void props.proxy.releaseHeld(action)}
             focusRef={(f) => props.focusUi.setProxyFocus(f)}
           />

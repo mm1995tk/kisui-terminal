@@ -20,10 +20,14 @@ import type {
   PaneLayout,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { showTab, showView } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import type { TermGroup } from "../terminal/group.ts";
-import { paneCells, type PaneCell } from "../terminal/paneMap.ts";
+import { showTab, showView } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
+import {
+  paneCells,
+  type PaneCell,
+  type PaneMapPort,
+} from "#apps/terminal/features/paneMap.ts";
 import {
   borderToward,
   keepPanes,
@@ -93,6 +97,7 @@ export function createTabPanes(deps: {
   splitTerminal: (
     at: { target: string; ws: WorkspaceId; pane: string },
     dir: SplitDir,
+    opts?: { proxy?: boolean },
   ) => Promise<string | undefined>;
   /** ページのタブ（ブラウザ・DB）を閉じる */
   closePage: (ref: PageRef) => void;
@@ -386,15 +391,16 @@ export function createTabPanes(deps: {
 
   /**
    * Pane leaf（省くと、キーを向けている Pane）を dir に分けてターミナルを足し、キーを向ける。足せたら、足した Pane のキー。
-   * 足せなければ（小さすぎる・つながっていない・ターミナルの Pane でない）undefined。
+   * 足せなければ（小さすぎる・つながっていない・ターミナルの Pane でない）undefined。proxy なら、通信をプロキシに通すターミナルにする。
    */
   async function split(
     dir: SplitDir,
     leaf = untrack(shown)?.active,
+    opts?: { proxy?: boolean },
   ): Promise<string | undefined> {
     const p = leaf === undefined ? undefined : paneOfKey(leaf);
     if (leaf === undefined || !p || !activate(leaf)) return undefined;
-    const added = await deps.splitTerminal(p, dir);
+    const added = await deps.splitTerminal(p, dir, opts);
     return added === undefined ? undefined : paneKey(p.target, p.ws, added);
   }
 
@@ -470,5 +476,18 @@ export function createTabPanes(deps: {
         ? { on: zoomedTabs().has(m.id), set: (on) => void zoomMixed(m.id, on) }
         : undefined;
     },
+  };
+}
+
+/** 今出している Tab の Pane の操作を、ペインの Dialog（apps/terminal/ui/TerminalWindow.tsx）に渡す形にしたもの。 */
+export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
+  return {
+    panes: t.cells,
+    paneNeighbor: t.neighborOf,
+    splitPane: (dir, id) => t.split(dir, id),
+    swapPane: (id, dir) => t.swap(dir, id),
+    closePane: t.close,
+    setZoom: () => t.setZoom(),
+    canZoom: t.canZoom,
   };
 }

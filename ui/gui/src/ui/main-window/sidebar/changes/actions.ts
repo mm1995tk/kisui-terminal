@@ -1,6 +1,6 @@
 // CHANGES の行のキーの操作（keys.ts の ChangesAction）を行う。DOM の行は引数で受ける。
 
-import { openKeyList } from "../../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import type { ChangesAction } from "../../../../features/changes/keys.ts";
 import { moveIndex } from "../../../../features/changes/keys.ts";
 import type { ChangeEntry } from "../../../../features/changes/model.ts";

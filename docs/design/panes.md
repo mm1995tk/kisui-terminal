@@ -44,6 +44,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 const pane: PaneContent = {
   id: "t1", // Tab の中で重ならない id。分割の木の葉と同じ
   drawsLater: true, // 最初の画面が出るまで時間がかかるなら真（view.onDrawn を呼ぶ）
+  layers: ["http"], // 傍受できる通信の層（無ければ書かない。browser-and-proxy.md の「傍受する通信の層」）
   render: (view) => (
     <div
       class="pane"
@@ -66,7 +67,7 @@ const pane: PaneContent = {
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 
-App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`ui/gui/src/ui/main-window/content/browser/BrowserPane.tsx`（ブラウザのページ）。
+App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
 
 ## 1 つの Tab に並べる
 
@@ -82,7 +83,7 @@ App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナ�
 
 ### 木の持ち主
 
-- 並べていないターミナルのタブの木は、`features/terminal/layouts.ts` の `MachineLayouts` が持つ。
+- 並べていないターミナルのタブの木は、`apps/terminal/features/layouts.ts` の `MachineLayouts` が持つ。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 
@@ -94,3 +95,20 @@ App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナ�
 - Sidebar では 1 行になる。名前は、付けていなければ中身の名前を「 + 」でつなぐ。✕ と `tab.close` は中身を全部閉じ、`pane.close` は今の Pane だけを閉じる。
 - `kisui tab list` は、中身を 1 つずつ出す（中のプログラムが指すのは、今までどおり 1 つの中身のため）。
 - マシンにつながっていないターミナルのタブの場所には、そのことを伝える Pane を 1 つ出す。
+
+### 並べる・外す（`beside.ts`）
+
+ペインの Dialog（`TerminalWindow.tsx`）が使う。
+
+- 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
+- ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。
+- 外した中身は、元の Tab のすぐ下の Tab になる。ターミナルのタブは、分けた Pane ごと外れる。
+- Detached Window に出しているタブとは並べない。
+
+### Detached Window
+
+並べた Tab は、中身を全部、1 つの Detached Window へ移す。並びの持ち主は Main Window の画面のままで、Detached Window の画面は、渡された並びを同じ土台で描き、変えた並びを Main Window の画面に渡す（[detached-window.md](detached-window.md) の「種類の違う Pane を並べた Tab を移す」）。
+
+### ページを押したとき
+
+ブラウザのページは OS の WebView なので、押すとキーがページに移り、画面には何も届かない。ページに入れたスクリプト（`browser_keys.js`）が、キーが来たことを殻に知らせ、画面がキーを向けている Pane をそのページにする（`browser-focus`）。知らせは、ほかの知らせと同じく nonce で守る。知らせが届く前にキーが画面に戻っていれば、捨てる。

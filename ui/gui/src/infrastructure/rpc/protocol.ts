@@ -4,6 +4,7 @@
 // 生成にしなかった理由：Go 側のメソッドの型はまだ無く（B2 以降）、設計書の表が唯一の元なので。
 // Go 側ができたら、ここと突き合わせるテストを足す。
 
+import type { Layer } from "#base/panes/layer.ts";
 import type { PaneLayout, SplitDir, TreeDir } from "#base/panes/tree.ts";
 
 export type { PaneLayout, SplitDir, TreeDir };
@@ -104,7 +105,7 @@ export interface Workspace {
   /** shj か、ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
   /**
-   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（features/terminal/layouts.ts が差し替える）。
+   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（apps/terminal/features/layouts.ts が差し替える）。
    * kisui serve から届くのは、並びを kisui serve が持っていた版（#747 より前）の木で、無ければ省かれる
    */
   layout?: PaneLayout;
@@ -487,7 +488,7 @@ export interface Requests {
   };
   /**
    * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（base/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
-   * layout.swap と同じく、Main Window の features/terminal/layouts.ts が答える（kisui serve には送らない）
+   * layout.swap と同じく、Main Window の apps/terminal/features/layouts.ts が答える（kisui serve には送らない）
    */
   "layout.resize": {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };
@@ -521,6 +522,11 @@ export interface Requests {
        * 送る前に確かめる。確かめるのは session.ts）
        */
       dir?: string;
+      /**
+       * このペインの通信を、このペインだけのプロキシに通して始める（scope は "pane:<termId>"。中の記録は proxy.start の termId で読む）。
+       * capabilities に "proxy.pane" がある serve だけが受ける（送る前に、proxy/controller.ts が確かめる）
+       */
+      proxy?: boolean;
     };
     result: { termId: TermId; pid: number; cwd: string };
   };
@@ -814,22 +820,30 @@ export interface Requests {
     result: { remembered: boolean };
   };
   /**
-   * 通信をプロキシに通し始める（#409）。capabilities に "proxy" がある kisui serve だけが受ける。workspaceId はターミナルのタブ
-   * （そのあとに開いたペインに、プロキシと認証局の環境変数が渡る。scope は "ws:<id>" になる）、scope は内蔵ブラウザのタブ
-   * （Dialog が決めた名前。英数字と _ . : - で 64 字まで。"ws:" では始めない）。どちらか 1 つを渡す。もう通していれば、
-   * 同じ待ち受け口のまま答える（やめていたワークスペースは、記録を始め直す）。flows は、それまでに記録した通信（古い順）。
-   * 断られ方：not_found（ワークスペースが無い）、busy（通している数が上限）、internal_error（認証局・待ち受けを作れない）
+   * 通信をプロキシに通し始める（#409）。capabilities に "proxy" がある kisui serve だけが受ける。scope は内蔵ブラウザのページ
+   * （Window が決めた名前。英数字と _ . : - で 64 字まで。"ws:"・"pane:" では始めない）、termId は、通すものとして作ったターミナル
+   * （term.create の proxy。"proxy.pane" がある kisui serve だけ。scope は "pane:<id>" になる）。どちらか 1 つを渡す。もう通していれば、
+   * 同じ待ち受け口のまま答える（やめていたターミナルは、記録を始め直す）。flows は、それまでに記録した通信（古い順）。
+   * 断られ方：not_found（通すものとして作ったターミナルではない）、busy（通している数が上限）、internal_error（認証局・待ち受けを作れない）
    */
   "proxy.start": {
-    params: { scope?: string; workspaceId?: WorkspaceId };
+    params: { scope?: string; termId?: TermId };
     result: ProxyScope & { flows: ProxyFlow[] };
   };
   /**
-   * 通すのをやめる。内蔵ブラウザのタブの scope は、待ち受け口を閉じて記録を捨てる。ワークスペースの scope は、新しいペインに
-   * 環境変数を渡すのをやめ、待ち受け口は中継だけを続ける（環境変数を持ったままのペインのため。閉じるのはワークスペースを閉じたとき）
+   * 通すのをやめる。内蔵ブラウザのページの scope は、待ち受け口を閉じて記録を捨てる。ターミナルの scope は、どの層も傍受せずに、
+   * 中継だけを続ける（環境変数を持ったままのプログラムのため。閉じるのは、ペインを閉じたとき）
    */
   "proxy.stop": { params: { scope: string }; result: Record<string, never> };
-  /** 通している単位の一覧（やめたあと中継だけしているワークスペースは recording が false）。 */
+  /**
+   * scope の、傍受する層を layers だけにする（"proxy.pane" がある kisui serve だけが受ける）。空なら、待ち受け口はそのままで、中身を見ず・
+   * 記録もせずに中継だけをする（止めていた要求は流れる）。断られ方：not_found（scope が無い）、invalid_params（知らない層）
+   */
+  "proxy.layers": {
+    params: { scope: string; layers: readonly Layer[] };
+    result: { layers: Layer[]; holding: boolean };
+  };
+  /** 通している単位の一覧（中継だけしているものは layers が空）。 */
   "proxy.list": {
     params: Record<string, never>;
     result: { scopes: ProxyScope[] };
@@ -867,8 +881,8 @@ export interface Requests {
    * scope の要求を、行き先に送る前に止めるかを切り替える（#411）。capabilities に "proxy.hold" がある kisui serve だけが受ける。
    * 入れている間、クライアント（ページ・シェルのプログラム）の要求は、state が held の通信として記録に出て（proxy.flow で知らせる）、
    * proxy.release を待つ。止めるのは要求だけ（応答と、proxy.resend の要求は止めない）。on を false にすると、止めていた要求は
-   * そのまま流れる。Window の接続が切れたとき・ワークスペースの scope を通すのをやめたとき（proxy.stop）も、同じように流れて、止めるのをやめる。
-   * 待ち受け口を閉じるとき（内蔵ブラウザのタブの scope の proxy.stop・ワークスペースを閉じる・kisui serve の終了と引き継ぎ）は、
+   * そのまま流れる。Window の接続が切れたとき・ターミナルの scope を通すのをやめたとき（proxy.stop・proxy.layers）も、同じように流れて、止めるのをやめる。
+   * 待ち受け口を閉じるとき（内蔵ブラウザのページの scope の proxy.stop・ペインを閉じる・kisui serve の終了と引き継ぎ）は、
    * 流さずに接続ごと切る（その通信は failed）。
    * 断られ方：not_found（scope が無い・やめたあと中継だけしている）
    */
@@ -900,12 +914,14 @@ export interface Requests {
 /** プロキシに通している単位（#409）。 */
 export interface ProxyScope {
   scope: string;
-  /** ターミナルのタブの scope なら、そのワークスペース */
-  workspaceId?: WorkspaceId;
+  /** ターミナルの scope なら、そのターミナル */
+  termId?: TermId;
   /** 待ち受け口（そのマシンの 127.0.0.1 のポート） */
   port: number;
-  /** 間に入って記録しているか */
-  recording: boolean;
+  /** 傍受している層（空なら、中継だけしている）。"proxy.pane" の無い kisui serve は返さず、recording を返す */
+  layers?: Layer[];
+  /** 間に入って記録しているか（"proxy.pane" の無い kisui serve だけが返す） */
+  recording?: boolean;
   /** 要求を行き先に送る前に止めるのを入れているか（#411。知らない kisui serve は返さない） */
   holding?: boolean;
   /** プロキシの認証局の証明書（PEM）。内蔵ブラウザのタブは、これに連なる証明書だけを受け入れる（知らない kisui serve は返さない） */

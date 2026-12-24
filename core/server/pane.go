@@ -293,6 +293,7 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 		argv:       nil,
 		keepOnExit: false,
 		name:       "",
+		proxy:      false,
 	})
 	if err != nil {
 		return "", err

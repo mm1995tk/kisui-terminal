@@ -191,7 +191,7 @@ export function createTabCommands(deps: {
   tabs: Pick<
     Tabs,
     | "activateTab"
-    | "closeTabRow"
+    | "closeContent"
     | "closeTermTabNow"
     | "setTabName"
     | "moveTabByStep"
@@ -313,7 +313,8 @@ export function createTabCommands(deps: {
         const e = resolve(args, c);
         const force = argFlag(args, "force");
         if (e.ref.kind !== "term") {
-          deps.tabs.closeTabRow(e.gws.id, refKey(e.ref));
+          // 違う種類の Pane と並べていても、指した中身だけを閉じる
+          deps.tabs.closeContent(e.ref);
           return { id: e.id };
         }
         // 人が「操作のたびに聞く」と決めた Pane があるうちは、リモートの Machine に、手元の PC の Terminal tab を、聞かずに閉じさせない

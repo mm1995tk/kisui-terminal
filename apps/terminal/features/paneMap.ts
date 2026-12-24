@@ -1,0 +1,127 @@
+// ターミナルのタブの Dialog（リーダーの `a`。#457）に出す、ペインの地図。
+// 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（base/panes/tree.ts の layoutRects）で並べる。
+// Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
+// DOM を使わないので node --test で確かめられる。
+
+import type {
+  ExtraPane,
+  PaneLayout,
+} from "#gui/infrastructure/rpc/protocol.ts";
+import {
+  layoutRects,
+  type Direction,
+  type Rect,
+  type SplitDir,
+} from "#base/panes/tree.ts";
+
+/** 地図の 1 つのペイン。 */
+export interface PaneCell {
+  id: string;
+  /** ターミナルか、ターミナルでないペインの種類。browser・db は、ターミナルと並べたページと DB（workspaces/tabPanes.ts） */
+  kind: "terminal" | ExtraPane["kind"] | "browser" | "db";
+  /** ペインの名前（kisui pane title。ページは題、DB は接続の名前）。無ければ undefined */
+  title?: string;
+  /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
+  file?: string;
+  /** 位置。タブの場所の左上を原点にした割合（0〜1） */
+  rect: Rect;
+  /** キーを向けているペイン */
+  active: boolean;
+  /** フォーカスしているペインだけを出している間の、隠れているペイン */
+  hidden: boolean;
+}
+
+/** ペインの Dialog が使う、Tab の Pane の操作（workspaces/tabPanes.ts の paneMapOf）。 */
+export interface PaneMapPort {
+  panes: () => PaneCell[];
+  /** id から dir の向きの隣（Dialog で選ぶ Pane を動かす） */
+  paneNeighbor: (id: string, dir: Direction) => string | undefined;
+  /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
+  splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
+  swapPane: (id: string, dir: Direction) => boolean;
+  closePane: (id: string) => boolean;
+  setZoom: () => unknown;
+  canZoom: () => boolean;
+  /** 種類の違う Pane を並べる・外す。渡さなければできない（Detached Window） */
+  beside?: Beside;
+}
+
+/** 選んだ Pane の隣に足すもの。tab は、同じワークスペースの別のタブ（選ぶ Dialog を出す）。 */
+export type What = "terminal" | "browser" | "incognito" | "db" | "tab";
+
+/** 種類の違う Pane を、1 つの Tab に並べる・外す操作（workspaces/beside.ts）。 */
+export interface Beside {
+  /** 足せるもの（内蔵ブラウザを使わないときは、ブラウザが無い） */
+  kinds: readonly What[];
+  /**
+   * id の dir の側に、what を足してキーを向ける。足せたら、足した Pane の id。db と tab は、どれにするかを選ぶ Dialog を出すので、
+   * 呼ぶ前に、開いている Dialog を閉じる（足すのは選んだあとで、ここでは undefined を返す）
+   */
+  add: (what: What, dir: SplitDir, id: string) => Promise<string | undefined>;
+  /** id を、自分だけのタブに出せるか（種類の違う Pane と並んでいるか） */
+  canLeave: (id: string) => boolean;
+  /** id を、自分だけのタブに出す */
+  leave: (id: string) => boolean;
+}
+
+/** 地図の元になる、ターミナルのタブのペインの並び（TermGroup が満たす）。 */
+export interface PaneSource {
+  readonly list: readonly { id: string }[];
+  readonly extras: readonly ExtraPane[];
+  readonly layout: PaneLayout | undefined;
+  readonly titles: Readonly<Record<string, string>>;
+  readonly activeId: string | undefined;
+}
+
+/** パスの最後の部分（ファイルの名前）。 */
+function baseName(path: string): string {
+  return (
+    path
+      .replace(/[/\\]+$/, "")
+      .split(/[/\\]/)
+      .pop() || path
+  );
+}
+
+/**
+ * ペインの地図。並びはターミナル、ターミナルでないペインの順（TermGroup の paneIds と同じ）。
+ * zoomed（フォーカスしているペインだけを出している）なら、キーを向けているペインのほかに hidden が付く（隠していても、地図には全部出す）。
+ * ペインを出せない（つながっていない）ときは []。
+ */
+export function paneCells(
+  g: PaneSource | undefined,
+  zoomed: boolean,
+): PaneCell[] {
+  if (!g) return [];
+  const rects = layoutRects(g.layout);
+  const out: PaneCell[] = [];
+  const push = (
+    cell: Omit<PaneCell, "rect" | "active" | "hidden" | "title">,
+  ) => {
+    const rect = rects.get(cell.id);
+    if (!rect) return;
+    out.push({
+      ...cell,
+      title: g.titles[cell.id] || undefined,
+      rect,
+      active: cell.id === g.activeId,
+      hidden: zoomed && cell.id !== g.activeId,
+    });
+  };
+  for (const l of g.list) push({ id: l.id, kind: "terminal" });
+  for (const x of g.extras)
+    push({ id: x.id, kind: x.kind, file: baseName(x.path) });
+  return out;
+}
+
+/**
+ * Dialog で選んでいるペインの id。選んでいたペイン（want）がもう無ければ、キーを向けているペイン、それも無ければ最初のペイン。
+ * ペインが無ければ undefined。
+ */
+export function selectedPane(
+  cells: readonly PaneCell[],
+  want: string | undefined,
+): string | undefined {
+  if (want !== undefined && cells.some((c) => c.id === want)) return want;
+  return (cells.find((c) => c.active) ?? cells[0])?.id;
+}

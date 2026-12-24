@@ -4,29 +4,34 @@
 import { T } from "../../i18n/index.ts";
 
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import type { Bookmarks } from "../browser/bookmarksStore.ts";
-import type { Downloads } from "../browser/downloads.ts";
-import type { BrowserOs } from "../browser/os.ts";
-import type { Pages } from "../browser/pages.ts";
-import { isNewTab } from "../browser/newTab.ts";
-import { showTab, type BrowserTab } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import { loginRefusal, NEEDS_PAGE, type BrowserOp } from "../browser/window.ts";
-import type { DbTabs } from "../db/controller.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Downloads } from "#apps/browser/features/downloads.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import { isNewTab } from "#apps/browser/features/newTab.ts";
+import { showTab, type BrowserTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import {
+  loginRefusal,
+  NEEDS_PAGE,
+  type BrowserOp,
+} from "#apps/browser/features/window.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
-import type { Terminals } from "../terminal/controller.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
 import type { Direction } from "#base/panes/tree.ts";
-import { focusLastNotified } from "../terminal/lastNotified.ts";
+import { focusLastNotified } from "#apps/terminal/features/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
+import type { Beside } from "#apps/terminal/features/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
@@ -121,6 +126,8 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** 今出している Tab に、種類の違う Pane を並べる */
+  beside: { port: Pick<Beside, "add"> };
   /** タブを Detached Window へ移す・戻す（#614） */
   detach: Pick<Detach, "toggle" | "reveal" | "shown">;
   terminals: Terminals;
@@ -183,6 +190,13 @@ export function createCommandRunner(deps: {
     stopPage,
   } = deps.pages;
   const { tabPanes } = deps;
+  /** 今の Pane の隣にターミナルを足す。種類の違う Pane を並べた Tab では、ページや DB の隣にも足せる。 */
+  function split(dir: SplitDir) {
+    const t = tabPanes.shown();
+    return t?.mixed && t.active !== undefined
+      ? deps.beside.port.add("terminal", dir, t.active)
+      : tabPanes.split(dir);
+  }
   const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
     deps.tabs;
   const { setTabs } = deps.browserTabs;
@@ -349,6 +363,11 @@ export function createCommandRunner(deps: {
       deps.detach.reveal(termRef(f));
       return;
     }
+    // 種類の違う Pane を並べた Tab を Detached Window に出している間も同じ（#753）
+    if (c.id.startsWith("pane.") && mixed) {
+      const t = deps.detach.shown();
+      if (t && deps.detach.reveal(t)) return;
+    }
     // ページのタブ（ブラウザのタブ・DB のタブ）を出している間のペインの操作は、まずグリッドに戻す（見えないペインは動かさない）。
     // ペインを閉じる（Cmd+W・設定の Shortcut の pane.close）は、戻すだけで閉じない（どのペインが閉じるか見えないまま閉じないため）
     if (
@@ -373,7 +392,7 @@ export function createCommandRunner(deps: {
         if (!tabPanes.shown()?.zoomed) tabPanes.swap(c.arg as Direction);
         break;
       case "pane.split":
-        void tabPanes.split(c.arg as SplitDir);
+        void split(c.arg as SplitDir);
         break;
       case "pane.close":
         // どの欄も閉じられる。最後のターミナルなら、serve がタブごと閉じる
@@ -557,8 +576,6 @@ export function createCommandRunner(deps: {
         // 今出しているタブを、Detached Window へ移す。もう Detached Window にあるタブなら、Main Window へ戻す（#614）
         const t = deps.detach.shown();
         if (!t) cannot(T("cannot.detach.title"), T("cannot.detach.noTab"));
-        else if (mixed)
-          cannot(T("cannot.detach.title"), T("cannot.detach.mixed"));
         else deps.detach.toggle(t);
         break;
       }

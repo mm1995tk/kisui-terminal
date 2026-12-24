@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
 
-import type { BrowserOs } from "./browser/os.ts";
-import type { StoredTabs } from "./browser/tabs.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { StoredTabs } from "#apps/browser/features/tabs.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
@@ -37,6 +37,9 @@ const { LOCAL } = await import("./sessions/shell.ts");
 const { browserKey, termKey, termsOf } = await import("./workspaces/model.ts");
 const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
 
+/** ペインごとにプロキシに通せる kisui serve の印。 */
+const PROXY = ["proxy", "proxy.pane"];
+
 /** 待っている処理（返事・知らせ・effect）が済むまで待つ。 */
 async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -52,13 +55,13 @@ interface Serve {
   notify(method: string, params: unknown): void;
   /** proxy.start の答えより先に送る知らせ（答えの一覧を作ったあとに変わった通信。#409） */
   lateFlow?: ProxyFlow;
-  /** プロキシに通している単位（#409。scope → 待ち受け口・記録しているか・ワークスペース・通信） */
+  /** プロキシに通している単位（#409。scope → 待ち受け口・傍受している層・ターミナル・通信） */
   proxy: Map<
     string,
     {
       port: number;
-      recording: boolean;
-      workspaceId?: string;
+      layers: string[];
+      termId?: string;
       flows: ProxyFlow[];
       /** 要求を止めるのを入れているか（#411） */
       holding?: boolean;
@@ -239,7 +242,22 @@ function fakeShell(
             });
             break;
           }
-          reply({ termId: `t${++seq}`, pid: 1, cwd: "/" });
+          const termId = `t${++seq}`;
+          if (msg.params.proxy) {
+            s.proxy.set(`pane:${termId}`, {
+              port: 40000 + s.proxy.size,
+              layers: ["http"],
+              termId,
+              flows: [],
+            });
+            const w = s.workspaces.find((x) => x.id === msg.params.workspaceId);
+            if (w) {
+              const next = { ...w, terms: [...w.terms, termId] };
+              s.workspaces = s.workspaces.map((x) => (x === w ? next : x));
+              s.notify("workspace.changed", { updated: [next] });
+            }
+          }
+          reply({ termId, pid: 1, cwd: "/" });
           break;
         }
         case "pane.cwd": {
@@ -276,29 +294,30 @@ function fakeShell(
             scopes: [...s.proxy].map(([scope, p]) => ({
               scope,
               port: p.port,
-              recording: p.recording,
-              workspaceId: p.workspaceId,
+              layers: p.layers,
+              termId: p.termId,
               holding: p.holding ?? false,
             })),
           });
           break;
         case "proxy.start": {
-          const ws = msg.params.workspaceId as string | undefined;
-          const scope = ws === undefined ? msg.params.scope : `ws:${ws}`;
-          const p = s.proxy.get(scope) ?? {
-            port: 40000 + s.proxy.size,
-            recording: true,
-            workspaceId: ws,
-            flows: [],
-          };
-          p.recording = true;
+          const termId = msg.params.termId as string | undefined;
+          const scope =
+            termId === undefined ? msg.params.scope : `pane:${termId}`;
+          let p = s.proxy.get(scope);
+          if (!p && termId !== undefined) {
+            fail(`no such terminal on a proxy: ${termId}`);
+            break;
+          }
+          p ??= { port: 40000 + s.proxy.size, layers: [], flows: [] };
+          p.layers = ["http"];
           s.proxy.set(scope, p);
           if (s.lateFlow) s.notify("proxy.flow", { scope, flow: s.lateFlow });
           reply({
             scope,
-            workspaceId: ws,
+            termId,
             port: p.port,
-            recording: true,
+            layers: p.layers,
             caCert: "CA",
             flows: p.flows,
           });
@@ -308,9 +327,19 @@ function fakeShell(
           const p = s.proxy.get(msg.params.scope);
           if (!p) fail(`no such proxy: ${msg.params.scope}`);
           else {
-            if (p.workspaceId === undefined) s.proxy.delete(msg.params.scope);
-            else p.recording = false;
+            if (p.termId === undefined) s.proxy.delete(msg.params.scope);
+            else p.layers = [];
             reply({});
+          }
+          break;
+        }
+        case "proxy.layers": {
+          const p = s.proxy.get(msg.params.scope);
+          if (!p) fail(`no such proxy: ${msg.params.scope}`);
+          else {
+            p.layers = msg.params.layers;
+            if (p.layers.length === 0) p.holding = false;
+            reply({ layers: p.layers, holding: p.holding ?? false });
           }
           break;
         }
@@ -436,6 +465,7 @@ function fakeBrowser(
     loadTabs: async () => stored,
     saveTabs: async () => {},
     onTabPage: off,
+    onTabFocus: off,
     onTabTitle: off,
     onTabFavicon: off,
     onTabKey: off,
@@ -1013,6 +1043,71 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.tabPanes.shown()?.tree, { pane: leaf(first) });
   });
 
+  it("ペインの Dialog で、ターミナルの隣にブラウザのページを、その隣にターミナルを足す（#753）", async () => {
+    const { f, serve } = start({ browser: true });
+    await settle();
+    const first = f.workspaces.focus()!.id;
+    const one = paneKey(LOCAL, first, `t-${first}`);
+    const { port } = f.beside;
+    const page = await port.add("browser", "right", one);
+    await settle();
+    assert.equal(page, browserKey(f.pages.shownBrowserTab()!.id));
+    assert.deepEqual(f.tabPanes.shown()?.tree, {
+      dir: "right",
+      ratio: 0.5,
+      a: { pane: one },
+      b: { pane: page },
+    });
+    // ページの隣に足すターミナルは、同じマシンの新しいタブ。ページを開いたタブのフォルダで始める
+    const added = await port.add("terminal", "down", page!);
+    await settle();
+    const ws = serve(LOCAL).workspaces.at(-1)!.id;
+    assert.notEqual(ws, first);
+    assert.equal(serve(LOCAL).created.at(-1)?.from, first);
+    const leaf = paneKey(LOCAL, ws, `t-${ws}`);
+    assert.equal(added, leaf);
+    assert.equal(f.tabPanes.shown()?.active, leaf);
+    assert.deepEqual(f.tabPanes.shown()?.tree, {
+      dir: "right",
+      ratio: 0.5,
+      a: { pane: one },
+      b: { dir: "down", ratio: 0.5, a: { pane: page }, b: { pane: leaf } },
+    });
+    assert.equal(f.workspaces.rows()[0].tabs.items.length, 1);
+  });
+
+  it("別のタブを選んで隣に出し、自分だけのタブに戻す（#753）", async () => {
+    const { f, g, first, second, plain, page, leaf } = await mixedStart();
+    const { port } = f.beside;
+    // 選べるのは、今出していないタブ
+    await port.add("tab", "left", browserKey(page));
+    assert.deepEqual(
+      f.beside.choices().map((t) => t.key),
+      [termKey(LOCAL, plain)],
+    );
+    f.beside.choose(termKey(LOCAL, plain));
+    await settle();
+    assert.equal(f.beside.picking(), null);
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    assert.equal(f.tabPanes.shown()?.refs.length, 4);
+    // もう選べるタブが無い
+    await port.add("tab", "left", browserKey(page));
+    assert.equal(f.beside.picking(), null);
+    // 出しても、今の Tab を出したまま。キーは残りの Pane に向く
+    assert.equal(port.canLeave(leaf(plain)), true);
+    assert.equal(port.leave(leaf(plain)), true);
+    await settle();
+    assert.deepEqual(
+      f.tabPanes.shown()?.refs.map((r) => (r.kind === "term" ? r.ws : r.id)),
+      [first, page, second],
+    );
+    assert.notEqual(f.tabPanes.shown()?.active, leaf(plain));
+    assert.equal(
+      displayTabs(f.workspaces.gws().list.find((x) => x.id === g)!).length,
+      2,
+    );
+  });
+
   it("サイドバーの行の ✕ は、並べた中身を全部閉じ、隣の Tab を出す（#753）", async () => {
     const { f, g, plain, leaf, local } = await mixedStart();
     f.tabs.closeTabRow(g, f.workspaces.rows()[0].tabs.items[0].key);
@@ -1024,6 +1119,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.tabPanes.shown()?.active, leaf(plain));
     assert.equal(f.tabs.confirmCloseTab(), null);
+  });
+
+  it("つながっていないマシンのターミナルと並べた Tab も、行を押すと開き、並んでいるページにキーを向ける（#753）", async () => {
+    const { f, g, page, leaf, first } = await mixedStart();
+    const key = f.workspaces.rows()[0].tabs.items[0].key;
+    f.tabPanes.activate(leaf(first));
+    f.tabs.stepTab("next");
+    await settle();
+    await f.sessions.disconnect(LOCAL);
+    await settle();
+    f.tabs.selectTab(g, key);
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.id, page);
   });
 
   it("内蔵ブラウザ：ブラウザのタブの Dialog の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {
@@ -1668,28 +1776,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         [LOCAL]: {
           ids: ["a", "b"],
           focus: "a",
-          capabilities: ["proxy", "proxy.hold"],
+          capabilities: ["proxy", "proxy.pane", "proxy.hold"],
         },
       },
     });
     await settle();
-    const s = f.proxy.subjectOf({
-      kind: "term",
-      target: LOCAL,
-      ws: "b",
-      title: "",
-    });
-    assert.ok(s);
+    const ref = { kind: "term", target: LOCAL, ws: "b", title: "" } as const;
+    const old = f.proxy.subjectOf(ref);
+    assert.ok(old);
     const fails: unknown[] = [];
     const fail = (p: unknown) => void fails.push(p);
     // 通していないタブを止める・やめるのは、理由を返してできない
-    assert.equal(await f.proxy.holdOf(s, true, fail), false);
-    assert.equal(await f.proxy.stopOf(s, fail), false);
+    assert.equal(await f.proxy.holdOf(old, true, fail), false);
+    assert.equal(await f.proxy.stopOf(old, fail), false);
     assert.equal(fails.length, 2);
     assert.equal(f.focusError(), null, "Notice には出さない");
     ui.length = 0;
-    assert.equal(await f.proxy.openPanelOf(s, fail), true);
-    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["ws:b"]);
+    const s = await f.proxy.openPanelOf(old, fail);
+    assert.ok(s);
+    await settle();
+    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["pane:t1"]);
+    // タブを指し直すと、通しているペインに当たる（続けて呼んでも、ペインは増えない）
+    assert.equal(f.proxy.subjectOf(ref)?.scope, "pane:t1");
     assert.deepEqual(f.proxy.stateOf(s), {
       port: 40000,
       holding: false,
@@ -1719,31 +1827,40 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
   });
 
-  it("プロキシ：ターミナルのタブでパネルを開くと、そのワークスペースを通し始め、通信が一覧に出る。閉じても通したまま、やめると外れる", async () => {
+  it("プロキシ：ターミナルでパネルを開くと、隣に通すターミナルを足して、その通信だけが一覧に出る。閉じても通したまま、やめると外れる", async () => {
     const { f, ui, serve } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
     });
     await settle();
     assert.equal(f.proxy.panel(), undefined);
     ui.length = 0;
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["ws:a"]);
+    // 動いているシェルは、あとから通せない。下に、通すターミナルを足す
+    assert.deepEqual(serve(LOCAL).split.at(-1)?.split, {
+      target: "t-a",
+      dir: "down",
+    });
+    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["pane:t1"]);
     const panel = f.proxy.panel();
     assert.ok(panel, "パネルが出ていない");
     assert.equal(panel.subject.kind, "term");
     assert.equal(panel.scope.port, 40000);
-    assert.ok(ui.includes("focusProxyPanel"));
+    // キーは、足したターミナルに置く（すぐに打てるように）
+    assert.ok(!ui.includes("focusProxyPanel"));
+    assert.equal(f.terminals.termGroup()?.activeId, "t1");
+    assert.equal(f.proxy.isProxiedPane(LOCAL, "t1"), true);
+    assert.equal(f.proxy.isProxiedPane(LOCAL, "t-a"), false);
     // サイドバーのタブの行に、通している印が出る
     const proxiedRows = () =>
       f.workspaces.rows().flatMap((r) => r.tabs.items.map((t) => !!t.proxied));
     assert.deepEqual(proxiedRows(), [true]);
     // 通信の知らせが一覧に入り、同じ id は置き換わる
     serve(LOCAL).notify("proxy.flow", {
-      scope: "ws:a",
+      scope: "pane:t1",
       flow: flow(1, { state: "pending", status: 0 }),
     });
-    serve(LOCAL).notify("proxy.flow", { scope: "ws:a", flow: flow(1) });
+    serve(LOCAL).notify("proxy.flow", { scope: "pane:t1", flow: flow(1) });
     // ほかの単位の知らせは入れない
     serve(LOCAL).notify("proxy.flow", { scope: "ws:zzz", flow: flow(9) });
     await settle();
@@ -1752,18 +1869,27 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       [[1, 200]],
     );
     // 選ぶと中身を読む
-    serve(LOCAL).proxy.get("ws:a")!.flows.push(flow(1));
+    serve(LOCAL).proxy.get("pane:t1")!.flows.push(flow(1));
     f.proxy.step("next");
     await settle();
     assert.equal(f.proxy.panel()?.selected, 1);
     assert.equal(f.proxy.panel()?.detail?.detail?.respBody.text, "ok");
-    // もう開いているときは、キーを向けるだけ（通し直さない）
+    // もう開いているときは、キーを向けるだけ（通し直さない・ペインを足さない）
     const starts = () =>
       serve(LOCAL).methods.filter((m) => m === "proxy.start").length;
     assert.equal(starts(), 1);
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
     assert.equal(starts(), 1);
+    assert.equal(serve(LOCAL).split.length, 1);
+    assert.ok(ui.includes("focusProxyPanel"));
+    // 通していないペインに移っても、パネルは出たまま
+    f.tabPanes.move("left");
+    await settle();
+    assert.equal(f.proxy.proxied(), false);
+    assert.ok(f.proxy.panel());
+    f.tabPanes.move("right");
+    await settle();
     // 閉じても、通したまま
     ui.length = 0;
     f.commands.runCommand({ id: "proxy.close" });
@@ -1776,12 +1902,82 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(f.proxy.proxied(), false);
     assert.deepEqual(proxiedRows(), [false]);
-    assert.equal(serve(LOCAL).proxy.get("ws:a")?.recording, false);
+    assert.deepEqual(serve(LOCAL).proxy.get("pane:t1")?.layers, []);
     assert.equal(f.focusError(), null);
     // 通していないタブで「やめる」は、できないと知らせる
     f.commands.runCommand({ id: "proxy.stop" });
     await settle();
     assert.notEqual(f.focusError(), null);
+    // もう一度開くと、同じペインを通し直す（ペインは増えない）
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    assert.equal(f.proxy.panel()?.scope.scope, "pane:t1");
+    assert.equal(serve(LOCAL).split.length, 1);
+  });
+
+  it("プロキシ：種類の違う Pane を並べた Tab では、選んだ Pane の通信だけを通す。パネルは Tab に 1 つで、別の Pane で開くと替わる", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
+      browser: true,
+    });
+    await settle();
+    await f.beside.port.add("browser", "right", paneKey(LOCAL, "a", "t-a"));
+    await settle();
+    const page = f.pages.shownBrowserTab()!;
+    assert.equal(f.tabPanes.shown()?.refs.length, 2);
+    // ページで開く：ページだけが通る
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    assert.deepEqual([...serve(LOCAL).proxy.keys()], [`browser:${page.id}`]);
+    assert.equal(f.proxy.panel()?.subject.kind, "browser");
+    assert.equal(serve(LOCAL).split.length, 0);
+    // 隣のターミナルに移っても、パネルはページのまま
+    assert.ok(f.tabPanes.move("left"));
+    await settle();
+    assert.equal(f.proxy.proxied(), false);
+    assert.equal(f.proxy.panel()?.subject.kind, "browser");
+    // ターミナルで開くと、足したターミナルのパネルに替わる。ページは通したまま
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    assert.equal(f.proxy.panel()?.scope.scope, "pane:t1");
+    assert.equal(f.proxy.isProxiedPage(page.id), true);
+    assert.equal(f.proxy.isProxiedPane(LOCAL, "t-a"), false);
+    // やめるのは、キーを向けている Pane だけ
+    f.commands.runCommand({ id: "proxy.stop" });
+    await settle();
+    assert.equal(f.proxy.isProxiedPane(LOCAL, "t1"), false);
+    assert.equal(f.proxy.isProxiedPage(page.id), true);
+    assert.equal(f.proxy.panel(), undefined);
+  });
+
+  it("プロキシ：層 http をやめると、記録をやめて待ち受け口は残り、印が消える。入れ直すと、また記録する", async () => {
+    const { f, serve } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    const given = tab.proxy;
+    assert.ok(given);
+    assert.equal(f.proxy.isProxiedPage(tab.id), true);
+    f.proxy.toggleLayer("http");
+    await settle();
+    assert.deepEqual(serve(LOCAL).proxy.get(given.scope)?.layers, []);
+    assert.deepEqual(f.proxy.panel()?.scope.layers, []);
+    assert.equal(f.proxy.isProxiedPage(tab.id), false);
+    // ページは読み直さない（待ち受け口は同じ）
+    assert.deepEqual(f.pages.shownBrowserTab()?.proxy, given);
+    // 記録していない間は、要求を止められない
+    f.commands.runCommand({ id: "proxy.hold" });
+    await settle();
+    assert.ok(!serve(LOCAL).methods.includes("proxy.hold"));
+    f.proxy.toggleLayer("http");
+    await settle();
+    assert.deepEqual(f.proxy.panel()?.scope.layers, ["http"]);
   });
 
   it("プロキシ：要求を止めるのを入れると、止まった要求が選ばれ、流す・書き換えて流す・捨てるを kisui serve に頼む。パネルを閉じると、止めるのをやめる（#411）", async () => {
@@ -1790,7 +1986,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         [LOCAL]: {
           ids: ["a"],
           focus: "a",
-          capabilities: ["proxy", "proxy.resend", "proxy.hold"],
+          capabilities: [...PROXY, "proxy.resend", "proxy.hold"],
         },
       },
     });
@@ -1809,7 +2005,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     ui.length = 0;
     f.commands.runCommand({ id: "proxy.hold" });
     await settle();
-    const sc = serve(LOCAL).proxy.get("ws:a")!;
+    const sc = serve(LOCAL).proxy.get("pane:t1")!;
     assert.equal(sc.holding, true);
     assert.equal(f.proxy.panel()?.scope.holding, true);
     assert.ok(ui.includes("focusProxyPanel"));
@@ -1818,7 +2014,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const held = (id: number) => flow(id, { status: 0, state: "held" });
     const arrive = (id: number) => {
       sc.flows.push(held(id));
-      serve(LOCAL).notify("proxy.flow", { scope: "ws:a", flow: held(id) });
+      serve(LOCAL).notify("proxy.flow", { scope: "pane:t1", flow: held(id) });
     };
     arrive(1);
     await settle();
@@ -1833,7 +2029,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await f.proxy.releaseHeld("forward");
     await settle();
     assert.deepEqual(serve(LOCAL).released, [
-      { scope: "ws:a", id: 1, action: "forward" },
+      { scope: "pane:t1", id: 1, action: "forward" },
     ]);
     assert.equal(f.proxy.panel()?.scope.flows[0]?.state, "pending");
     assert.equal(f.proxy.panel()?.selected, 2);
@@ -1845,7 +2041,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await f.proxy.sendEdit();
     await settle();
     assert.deepEqual(serve(LOCAL).released[1], {
-      scope: "ws:a",
+      scope: "pane:t1",
       id: 2,
       action: "edit",
       method: "GET",
@@ -1881,7 +2077,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
   it("プロキシ：ブラウザのタブでパネルを開くと、そのタブに待ち受け口が付く（画面が webview を作り直す）。タブを閉じると止める", async () => {
     const { f, serve } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
       browser: true,
     });
     await settle();
@@ -1921,7 +2117,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
   it("プロキシ：やめると、ブラウザのタブから待ち受け口が外れる（画面がプロキシ無しで作り直す）", async () => {
     const { f, serve } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
       browser: true,
     });
     await settle();
@@ -1949,24 +2145,29 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.proxy.panel(), undefined);
   });
 
-  it("プロキシ：つないだとき、kisui serve が通しているワークスペースは通したまま戻り、前の Window のブラウザのタブの残りは止める", async () => {
+  it("プロキシ：つないだとき、kisui serve が通しているターミナルは通したまま戻り、前の Window のブラウザのタブの残りと、タブごとに通す版の残りは止める", async () => {
     const { f, serve } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
     });
-    serve(LOCAL).proxy.set("ws:a", {
+    serve(LOCAL).proxy.set("pane:t-a", {
       port: 41000,
-      recording: true,
-      workspaceId: "a",
+      layers: ["http"],
+      termId: "t-a",
       flows: [flow(3)],
     });
     serve(LOCAL).proxy.set("browser:gone", {
       port: 41001,
-      recording: true,
+      layers: ["http"],
+      flows: [],
+    });
+    serve(LOCAL).proxy.set("ws:a", {
+      port: 41002,
+      layers: ["http"],
       flows: [],
     });
     await settle();
     assert.equal(f.proxy.proxied(), true);
-    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["ws:a"]);
+    assert.deepEqual([...serve(LOCAL).proxy.keys()], ["pane:t-a"]);
     // パネルは閉じたまま。開くと、通し直さずに、記録が出る
     assert.equal(f.proxy.panel(), undefined);
     f.commands.runCommand({ id: "proxy.panel" });
@@ -1980,16 +2181,18 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
   it("プロキシ：記録を読んでいる間に届いた知らせは、答えの一覧より進んでいれば当てる", async () => {
     const { f, serve } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
     });
     await settle();
     // 答えの一覧では「待っている」通信が、答えより先に届く知らせでは終わっている
-    serve(LOCAL).proxy.set("ws:a", {
-      port: 41000,
-      recording: false,
-      workspaceId: "a",
-      flows: [flow(1, { state: "pending", status: 0 }), flow(2)],
-    });
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    f.commands.runCommand({ id: "proxy.stop" });
+    await settle();
+    serve(LOCAL).proxy.get("pane:t1")!.flows = [
+      flow(1, { state: "pending", status: 0 }),
+      flow(2),
+    ];
     serve(LOCAL).lateFlow = flow(1);
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
@@ -2003,7 +2206,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // 一覧より古い知らせ（答えより先に届いた「待っている」）では、戻さない
     f.commands.runCommand({ id: "proxy.stop" });
     await settle();
-    serve(LOCAL).proxy.get("ws:a")!.flows = [flow(1)];
+    serve(LOCAL).proxy.get("pane:t1")!.flows = [flow(1)];
     serve(LOCAL).lateFlow = flow(1, { state: "pending", status: 0 });
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
@@ -2015,7 +2218,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
   it("プロキシ：手元の kisui serve との接続が切れたら、通しているブラウザのタブをプロキシ無しに戻す", async () => {
     const { f } = start({
-      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: ["proxy"] } },
+      serves: { [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY } },
       browser: true,
     });
     await settle();

@@ -23,6 +23,7 @@ mod context_rule_table;
 mod cookie_check;
 mod detached_db;
 mod detached_place;
+mod detached_tab;
 mod detached_term;
 mod detached_window;
 mod download;
@@ -420,6 +421,8 @@ fn main() {
             detached_window::detached_window_focus,
             detached_window::main_window_focus,
             detached_window::detached_request,
+            detached_tab::detached_tab_send,
+            detached_tab::detached_tab_deliver,
             detached_place::detached_saved,
             detached_place::detached_saved_drop,
             detached_db::db_detach,
@@ -446,6 +449,7 @@ fn main() {
             browser::browser_detach,
             browser::browser_attach,
             browser::detached_browser_bounds,
+            browser::detached_browser_hide,
             browser::detached_browser_focus,
             browser::detached_browser_layer,
             browser::browser_tabs_load,
@@ -518,13 +522,15 @@ fn main() {
             // Terminal tab を持つ Detached Window を利用者が閉じようとしたら、閉じるのを止めて、Main Window の画面に
             // タブを閉じるよう頼む（確認の Dialog は Main Window に出る。#609）
             // Database tab を持つ Detached Window も同じ（タブを閉じてから、Main Window の画面が Window を閉じる。#611）
+            // 種類の違う Pane を並べた Window は、中身を全部閉じるよう頼む（#753）
             if let RunEvent::WindowEvent {
                 label,
                 event: WindowEvent::CloseRequested { api, .. },
                 ..
             } = &event
             {
-                if detached_term::on_close_requested(app, label)
+                if detached_window::on_close_requested(app, label)
+                    || detached_term::on_close_requested(app, label)
                     || detached_db::on_close_requested(app, label)
                 {
                     api.prevent_close();

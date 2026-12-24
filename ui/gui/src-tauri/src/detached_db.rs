@@ -11,8 +11,8 @@
 //! ```
 //!
 //! ここが確かめること：
-//! - `detached_db_send` を呼んだのが Detached Window の画面で、その Window が Database tab を持っていること。相手のタブは、
-//!   その Window が今持っているもので、画面からタブの id を受け取らない（ほかのタブ・ほかの Window のタブを指せない）。
+//! - `detached_db_send` を呼んだのが Detached Window の画面で、その Window が、画面の指す Database tab を今持っていること
+//!   （ほかのタブ・ほかの Window のタブは指せない。1 つの Window が、並べた Database tab を 2 つ以上持つことがある。#753）。
 //! - 渡せる操作は、Database tab の画面でできることだけ（`OPS`）。`kisui serve` への要求そのもの（`db.query` など）は渡せない。
 //!   どの接続に何を送るかは、Main Window の画面が、そのタブの記録から決める。
 //! - `detached_db_deliver`（Main Window の画面だけ）は、宛先の Window が、そのタブを今持っているときだけ、その Window の
@@ -156,11 +156,18 @@ struct DetachedEvent {
     label: Option<String>,
 }
 
-/// Main Window の画面への知らせ：Detached Window `label` の画面でした、タブ `tab` についての操作。`label` と `tab` は殻が付ける
-/// （画面の言い分ではない）。
+/// Main Window の画面への知らせ：Detached Window `label` の画面でした、タブ `tab` についての操作。`label` は殻が付け、`tab` は、
+/// その Window が持っていると殻が確かめたもの。
 #[derive(Clone, Serialize)]
 struct FromDetached {
     label: String,
+    tab: String,
+    messages: Vec<Value>,
+}
+
+/// Detached Window の画面に渡すもの：その Window にあるタブ `tab` についてのもの。
+#[derive(Clone, Serialize)]
+struct ToDetached {
     tab: String,
     messages: Vec<Value>,
 }
@@ -190,14 +197,6 @@ fn windows(app: &AppHandle) -> Result<tauri::State<'_, DetachedWindows>, String>
         .ok_or_else(|| "no detached windows".to_string())
 }
 
-/// Window `label` が今持っている Database tab の id（持っていなければ None）。
-fn held_db(windows: &DetachedWindows, label: &str) -> Option<String> {
-    match windows.held(label) {
-        Some(Held::Database(tab)) => Some(tab),
-        _ => None,
-    }
-}
-
 fn tell_main(app: &AppHandle, tab: &str, label: Option<&str>) {
     let _ = app.emit_to(
         MAIN,
@@ -209,13 +208,18 @@ fn tell_main(app: &AppHandle, tab: &str, label: Option<&str>) {
     );
 }
 
-/// Database tab `tab` を、新しい Detached Window に持たせる（#611）。作った Window のラベルを返す。もう Detached Window にある
+/// Database tab `tab` を、新しい Detached Window に持たせる（#611。`into` があれば、その Window に足す。並べた中身。`place_for`）。作った Window のラベルを返す。もう Detached Window にある
 /// タブは断る。接続と、書きかけの SQL・結果は、Main Window の画面が持ったまま（ここから先、その Window の画面は、このタブに
 /// ついてだけ操作を渡せる）。Main Window の画面には、タブが移ったことを `db-detached` で知らせる。
 /// 利用者に見える操作はまだ無い（開発のときに、Main Window の DevTools から呼ぶ。docs/design/detached-window.md）。
 /// メインスレッドの外で動かす（Window を作るのはメインスレッドで、そこで待つと止まる）。
 #[tauri::command(async)]
-pub fn db_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String, String> {
+pub fn db_detach(
+    webview: Webview,
+    app: AppHandle,
+    tab: String,
+    into: Option<String>,
+) -> Result<String, String> {
     from_main(&webview)?;
     if tab.is_empty() {
         return Err("no database tab".into());
@@ -226,15 +230,15 @@ pub fn db_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String
     if windows.holder(&held).is_some() {
         return Err("the tab is already in a detached window".into());
     }
-    let label = crate::detached_window::open_for(&app, &held)?;
+    let label = crate::detached_window::place_for(&app, &held, into)?;
     // Main Window の画面に先に知らせる。持たせた（下の hold）あとは、Detached Window の画面の頼み（`hello`）が
     // `detached_db_send` を通る。それが、この知らせより先に Main Window の画面に届くと、Main Window の画面はまだその Window を
     // 知らず、`hello` を捨てる（その画面には、タブの状態が届かないままになる）
     tell_main(&app, &tab, Some(&label));
-    if let Err(e) = windows.hold(&label, held) {
-        crate::detached_window::release_and_close(&app, &label);
+    if let Err(e) = windows.hold(&label, held.clone()) {
+        crate::detached_window::release_and_close(&app, &label, &held);
         // 先に送った知らせを取り消す（同時に移されて、ほかの Window が持ったなら、その Window）
-        let holder = windows.holder(&Held::Database(tab.clone()));
+        let holder = windows.holder(&held);
         tell_main(&app, &tab, holder.as_deref());
         // Main Window の画面は、その Window の記録を作り直して、画面の client を忘れている。その画面に、状態を頼み直させる
         if let Some(h) = holder {
@@ -254,12 +258,13 @@ pub fn db_detach(webview: Webview, app: AppHandle, tab: String) -> Result<String
 pub fn db_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(), String> {
     from_main(&webview)?;
     let windows = windows(&app)?;
+    let held = Held::Database(tab.clone());
     let label = windows
-        .holder(&Held::Database(tab.clone()))
+        .holder(&held)
         .ok_or("the tab is not in a detached window")?;
     // タブを手放させてから Window を閉じる（`on_destroyed` は、手放したタブについては何もしない）。
-    // 手放したあとは、その Window の画面は操作を渡せない
-    crate::detached_window::release_and_close(&app, &label);
+    // 手放したあとは、その Window の画面は操作を渡せない。並べたほかの中身が残っていれば、Window は閉じない
+    crate::detached_window::release_and_close(&app, &label, &held);
     tell_main(&app, &tab, None);
     Ok(())
 }
@@ -276,10 +281,10 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
 /// この Window を閉じる（`detached_window_close`）。DB のタブを閉じるときに聞くことは無いので、Main Window は前に出さない。
 /// Main Window の画面に知らせを送れなかったときは false（Window は閉じ、タブは Main Window に戻る）。
 pub(crate) fn on_close_requested<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
-    let Some(Held::Database(tab)) = app
+    let held = app
         .try_state::<DetachedWindows>()
-        .and_then(|s| s.held(label))
-    else {
+        .and_then(|s| s.held(label).into_iter().next());
+    let Some(Held::Database(tab)) = held else {
         return false;
     };
     app.emit_to(
@@ -294,16 +299,19 @@ pub(crate) fn on_close_requested<R: Runtime>(app: &AppHandle<R>, label: &str) ->
 }
 
 /// Detached Window の画面が、自分の Window にある Database tab についての操作を、Main Window の画面に渡してもらう。
-/// 相手のタブは、呼んだ Window が今持っているもの（画面からタブを受け取らない）。殻がタブの id を付けて、決まった形の操作だけを、
-/// 順を変えずに Main Window の画面に渡し、断ったものを返す。Database tab を持っていない Window からは断る。
+/// 相手のタブ `tab` は、呼んだ Window が今持っているものでなければ断る。決まった形の操作だけを、順を変えずに Main Window の画面に渡し、
+/// 断ったものを返す。
 #[tauri::command]
 pub fn detached_db_send(
     webview: Webview,
     app: AppHandle,
+    tab: String,
     messages: Vec<Value>,
 ) -> Result<Vec<Refused>, String> {
     let label = from_detached(&webview)?;
-    let tab = held_db(&*windows(&app)?, &label).ok_or("no database tab in this window")?;
+    if !windows(&app)?.holds(&label, &Held::Database(tab.clone())) {
+        return Err("no such database tab in this window".into());
+    }
     let (pass, refused) = sort_from_detached(messages);
     if !pass.is_empty() {
         app.emit_to(
@@ -332,7 +340,7 @@ pub fn detached_db_deliver(
     messages: Vec<Value>,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    if held_db(&*windows(&app)?, &label).as_deref() != Some(tab.as_str()) {
+    if !windows(&app)?.holds(&label, &Held::Database(tab.clone())) {
         return Err(format!(
             "the detached window {label:?} does not have the tab"
         ));
@@ -344,7 +352,11 @@ pub fn detached_db_deliver(
     if pass.is_empty() {
         return Ok(());
     }
-    app.emit_to(label.as_str(), EVENT_TO_DETACHED, pass)
+    let to = ToDetached {
+        tab,
+        messages: pass,
+    };
+    app.emit_to(label.as_str(), EVENT_TO_DETACHED, to)
         .map_err(|e| e.to_string())
 }
 
@@ -458,17 +470,18 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(held_db(&d, &a).as_deref(), Some("db1"));
-        assert_eq!(held_db(&d, &b), None);
-        assert_eq!(held_db(&d, &c), None);
+        let db1 = Held::Database("db1".into());
+        assert!(d.holds(&a, &db1));
+        assert!(!d.holds(&b, &db1));
+        assert!(!d.holds(&c, &db1));
         assert!(d.hold(&c, Held::Database("db1".into())).is_err());
         assert_eq!(d.holder(&Held::Database("db1".into())), Some(a.clone()));
         // Browser tab と同じ id でも、別のタブ
         d.hold(&c, Held::Browser("db1".into())).unwrap();
-        assert_eq!(held_db(&d, &c), None);
+        assert!(!d.holds(&c, &db1));
         // 手放したら、もう持たない（その画面からの操作は通らない）
-        d.release(&a);
-        assert_eq!(held_db(&d, &a), None);
+        assert!(d.release(&a, &db1));
+        assert!(!d.holds(&a, &db1));
     }
 
     /// 渡せる操作の表に、`kisui serve` への要求と、接続・マシン・ほかのタブを指す項目が入っていない。

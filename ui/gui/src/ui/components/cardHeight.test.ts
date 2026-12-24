@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { appFiles } from "#apps/testFiles.ts";
+
 const ui = new URL("../", import.meta.url);
 
 const withoutComments = (css: string): string =>
@@ -66,6 +68,8 @@ function withoutStatus(text: string): string {
 }
 
 const files = cssFiles(ui);
+for (const [f, url] of appFiles(/\.css$/))
+  files[f] = withoutComments(readFileSync(url, "utf8"));
 const card = files["components/card.css"]!;
 
 describe("Dialog の高さの決め方", () => {
@@ -135,7 +139,10 @@ describe("Dialog の status の段（できなかった理由・今の状態の�
   });
 
   it("ModalCard の Dialog は、できなかった理由（CardError）を中身に置かず status に渡す", () => {
-    const bad = Object.entries(tsxFiles(ui))
+    const apps = [...appFiles(/\.tsx$/)]
+      .filter(([f]) => !f.endsWith(".stories.tsx"))
+      .map(([f, url]): [string, string] => [f, readFileSync(url, "utf8")]);
+    const bad = [...Object.entries(tsxFiles(ui)), ...apps]
       .filter(([, text]) => text.includes("<ModalCard"))
       .filter(([, text]) => withoutStatus(text).includes("<CardError"))
       .map(([name]) => name);
