@@ -20,6 +20,7 @@ import {
 
 import { T } from "#gui/i18n/index.ts";
 import { samePlace } from "../features/placement.ts";
+import { pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
 import type { InterceptKey } from "#gui/features/commands/commands.ts";
 import type { BrowserOs } from "../features/os.ts";
 import { isNewTab } from "../features/newTab.ts";
@@ -265,9 +266,7 @@ export function createPageViews(props: {
   }
 
   function focusNow(id: string) {
-    // 画面の中でキーを持っていた所（隠れたターミナルなど）から外す。外さないと、ページから戻ったキーがそこへ行く
-    if (document.activeElement instanceof HTMLElement)
-      document.activeElement.blur();
+    releaseScreenKeys();
     void focusTab(id).catch(() => {});
   }
 
@@ -579,12 +578,11 @@ export function createPageViews(props: {
       }
     };
     raf = requestAnimationFrame(tick);
-    // ページを押すと、キーは OS がページに移し、画面には何も届かない。殻の知らせで、キーを向けている Pane を合わせる。
-    // 届くまでの間に、キーが画面（ターミナルなど）に移っていたら、古い知らせなので捨てる
+    // ページを押すと、キーは OS がページに移し、画面には何も届かない。殻の知らせで、キーを向けている Pane を合わせる
     let offFocus: (() => void) | undefined;
     void props.os
       .onTabFocus(({ tab }) => {
-        if (!document.hasFocus() && isShown(tab)) props.onPageFocus(tab);
+        if (isShown(tab) && pageTookKeys()) props.onPageFocus(tab);
       })
       .then((off) => {
         if (disposed) off();

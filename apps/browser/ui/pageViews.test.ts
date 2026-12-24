@@ -16,16 +16,20 @@ const { createRoot, createSignal } = await import("solid-js");
 const { createPageViews } = await import("./pageViews.ts");
 
 class El {
-  blur() {}
+  blur() {
+    page.activeElement = body;
+  }
 }
 const body = new El();
-/** 画面の代わり。dialog は、Dialog が出ているか */
-const page = { body, activeElement: body, dialog: false };
+/** 画面の代わり。dialog は、Dialog が出ているか。hasFocus は、キーが（ページでなく）画面にあるか */
+const page = { body, activeElement: body, dialog: false, hasFocus: true };
 let frames: (() => void)[] = [];
 
 beforeEach(() => {
   frames = [];
   page.dialog = false;
+  page.hasFocus = true;
+  page.activeElement = body;
   Object.assign(globalThis, {
     HTMLElement: El,
     window: { innerWidth: 1000, innerHeight: 800 },
@@ -34,6 +38,7 @@ beforeEach(() => {
       get activeElement() {
         return page.activeElement;
       },
+      hasFocus: () => page.hasFocus,
       documentElement: { dataset: {} },
       querySelector: () => (page.dialog ? new El() : null),
       querySelectorAll: () => [],
@@ -56,6 +61,10 @@ afterEach(() => {
 /** ページ b1 を出し、開き終えるまで進める。 */
 async function setup() {
   const focused: string[] = [];
+  /** 画面に伝わった、押したページ */
+  const pressed: string[] = [];
+  /** 殻から、ページ id にキーが来たと知らせる */
+  let tell: (id: string) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
   const tab: BrowserTab = {
     id: "b1",
@@ -80,13 +89,16 @@ async function setup() {
         moveTab: done,
         openTab: done,
         showTabView: done,
-        onTabFocus: () => Promise.resolve(() => {}),
+        onTabFocus: (h) => {
+          tell = (tab) => h({ tab });
+          return Promise.resolve(() => {});
+        },
         zoomTab: done,
       },
       tabs: () => [tab],
       shown: () => [tab],
       active,
-      onPageFocus: () => {},
+      onPageFocus: (id) => pressed.push(id),
       zoom: () => 1,
       keys: () => [],
       resolve: (_t, url) => Promise.resolve(url),
@@ -110,7 +122,15 @@ async function setup() {
   await tick();
   await tick();
   focused.length = 0;
-  return { views, focused, setActive, tick, dispose };
+  return {
+    views,
+    focused,
+    pressed,
+    tell: (id: string) => tell(id),
+    setActive,
+    tick,
+    dispose,
+  };
 }
 
 describe("ページにキーを向ける", () => {
@@ -136,6 +156,39 @@ describe("ページにキーを向ける", () => {
     await s.tick();
     await s.tick();
     assert.deepEqual(s.focused, []);
+    s.dispose();
+  });
+});
+
+describe("ページを押した知らせ", () => {
+  it("キーを画面の要素から外す（残すと、同じターミナルを押し直しても focusin が来ず、枠がページに残る）", async () => {
+    const s = await setup();
+    page.activeElement = new El(); // ターミナルの入力欄
+    page.hasFocus = false;
+    s.tell("b1");
+    assert.deepEqual(s.pressed, ["b1"]);
+    assert.equal(page.activeElement, body);
+    s.dispose();
+  });
+
+  it("届くまでの間に、キーが画面に戻っていたら捨てる", async () => {
+    const s = await setup();
+    const terminal = new El();
+    page.activeElement = terminal;
+    s.tell("b1");
+    assert.deepEqual(s.pressed, []);
+    assert.equal(page.activeElement, terminal);
+    s.dispose();
+  });
+
+  it("出していないページの知らせでは、キーを外さない", async () => {
+    const s = await setup();
+    const terminal = new El();
+    page.activeElement = terminal;
+    page.hasFocus = false;
+    s.tell("b2");
+    assert.deepEqual(s.pressed, []);
+    assert.equal(page.activeElement, terminal);
     s.dispose();
   });
 });
