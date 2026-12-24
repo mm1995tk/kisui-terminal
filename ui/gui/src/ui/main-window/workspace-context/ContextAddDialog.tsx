@@ -2,18 +2,12 @@
 // features/workspace-context/addPrompt.ts と contextCommands.ts。毎回聞き、答えを覚えない。
 // 頼んだ Machine と Terminal tab の名前、足す先のワークスペース、足すもの（題・URL、または Machine とパス）を、省かずに全部出す
 // （等幅で折り返す。足すものの字の検査は聞く前に済んでいて、Machine・Terminal tab・ワークスペースの名前は、出してはいけない字を含めば id に代えてある。contextCommands.ts）。頼みが重なったら 1 つずつ出し、後ろで待っている数を出す。
-// Dialog そのものにフォーカスを置き（打っていた Enter がボタンを押さないように）、Esc と「Do not allow」は断り。
+// 答えるキーは ConfirmCard.tsx。
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
-import { Button } from "../../components/Button.tsx";
-import {
-  ModalCard,
-  CardBody,
-  CardTitle,
-  CardText,
-  CardActions,
-} from "../../components/Card.tsx";
+import { CardText } from "../../components/Card.tsx";
+import { ConfirmCard } from "../../components/ConfirmCard.tsx";
 import {
   canAllowContextAdd,
   currentContextAdd,
@@ -71,59 +65,43 @@ export function ContextAddDialog(): JSX.Element {
   return (
     <Show when={currentContextAdd()} keyed>
       {(ask) => (
-        <ModalCard
+        <ConfirmCard
           label={T(
             ask.workspace === undefined
               ? "contextAsk.global.label"
               : "contextAsk.label",
           )}
-          focusSelf
-          onCancel={() => ask.resolve(false)}
-          header={
-            <CardTitle>
-              {T(
-                ask.workspace === undefined
-                  ? "contextAsk.global.title"
-                  : "contextAsk.title",
-              )}
-            </CardTitle>
-          }
-          footer={
-            <CardActions>
-              <Button onClick={() => ask.resolve(false)}>
-                {T("transfer.deny")}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={!canAllowContextAdd()}
-                onClick={() => ask.resolve(true)}
-              >
-                {T("contextAsk.allow")}
-              </Button>
-            </CardActions>
-          }
+          title={T(
+            ask.workspace === undefined
+              ? "contextAsk.global.title"
+              : "contextAsk.title",
+          )}
+          yes={T("contextAsk.allow")}
+          no={T("confirm.deny")}
+          asked
+          canAllow={canAllowContextAdd()}
+          onYes={() => ask.resolve(true)}
+          onNo={() => ask.resolve(false)}
         >
-          <CardBody>
-            <CardText>
-              {ask.workspace === undefined
-                ? T("contextAsk.global.lead", {
-                    machine: ask.machine,
-                    tab: ask.tab,
-                  })
-                : T("contextAsk.lead", {
-                    machine: ask.machine,
-                    tab: ask.tab,
-                    workspace: ask.workspace,
-                  })}
+          <CardText>
+            {ask.workspace === undefined
+              ? T("contextAsk.global.lead", {
+                  machine: ask.machine,
+                  tab: ask.tab,
+                })
+              : T("contextAsk.lead", {
+                  machine: ask.machine,
+                  tab: ask.tab,
+                  workspace: ask.workspace,
+                })}
+          </CardText>
+          <Fields ask={ask} />
+          <Show when={waitingContextAdds() > 0}>
+            <CardText role="status">
+              {T("contextAsk.waiting", { count: waitingContextAdds() })}
             </CardText>
-            <Fields ask={ask} />
-            <Show when={waitingContextAdds() > 0}>
-              <CardText role="status">
-                {T("contextAsk.waiting", { count: waitingContextAdds() })}
-              </CardText>
-            </Show>
-          </CardBody>
-        </ModalCard>
+          </Show>
+        </ConfirmCard>
       )}
     </Show>
   );

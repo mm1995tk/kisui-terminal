@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { confirmKey } from "../../components/confirmKey.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import { popupMenuKey } from "../../modules/popup-menu/popupMenuKey.ts";
 import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
@@ -10,7 +11,6 @@ import {
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
 import {
-  confirmKey,
   holdKey,
   switcherFooter,
   switcherKey,
@@ -100,18 +100,6 @@ describe("Workspace switcher のキー", () => {
     // 変換を確定する Enter（compositionend のあとに keyCode 229 で来る）で移らない
     assert.equal(switcherKey(key("Enter", { keyCode: 229 })), null);
     assert.equal(switcherKey(key("Process", { keyCode: 229 })), null);
-  });
-});
-
-describe("閉じる確認のキー", () => {
-  it("y で閉じ、n でやめる。ほかのキーと、Ctrl・Cmd・Alt を重ねたものと、変換中のキーは何もしない", () => {
-    assert.equal(confirmKey(key("y")), "yes");
-    assert.equal(confirmKey(key("n")), "no");
-    assert.equal(confirmKey(key("x")), null);
-    assert.equal(confirmKey(key("Enter")), null);
-    assert.equal(confirmKey(key("y", { ctrlKey: true })), null);
-    assert.equal(confirmKey(key("y", { isComposing: true })), null);
-    assert.equal(confirmKey(key("n", { keyCode: 229 })), null);
   });
 });
 

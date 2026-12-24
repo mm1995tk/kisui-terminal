@@ -175,7 +175,7 @@ export const ja: Record<Key, string> = {
   "place.dbPicker.open": "Open a DB tab on the selected connection",
   "place.dbPicker.add": "Add a connection to this PC",
   "place.dbPicker.edit": "Edit the selected connection",
-  "place.dbPicker.remove": "Remove the selected connection",
+  "place.dbPicker.remove": "Delete the selected connection",
   "place.switcher.title": "Workspace switcher: workspace column",
   "place.switcher.lead":
     "左のワークスペースの列にキーがある間に効くキーです。行の左端のつかむ所をドラッグしても並べ替えられます。",
@@ -349,6 +349,17 @@ export const ja: Record<Key, string> = {
     "保存していない変更があります。もう一度閉じると、どうするかをペインの中で確かめます。",
   "pane.kept.failed":
     "マシンから返事がありません。つながってから、もう一度閉じてください。",
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui/components/confirmKey.ts）----
+  "confirm.no": "Cancel",
+  "confirm.deny": "Do not allow",
+  "confirm.close": "閉じますか？",
+  "confirm.closeLabel": "{name} を閉じますか。y：閉じる、n：やめる",
+  "confirm.delete": "消しますか？",
+  "confirm.deleteLabel": "{name} を消しますか。y：消す、n：やめる",
+  "confirm.keys.close": "close",
+  "confirm.keys.delete": "delete",
+  "confirm.keys.no": "keep",
+  "confirm.foot.asking": "確認中",
   "closeTab.label": "タブを閉じるか",
   "closeTab.title": "End the running programs?",
   "closeTab.unsaved":
@@ -376,7 +387,6 @@ export const ja: Record<Key, string> = {
   "transfer.read.itemSize": "{path}（{kind}、{size}）",
   "transfer.read.list": "送るファイルの一覧",
   "transfer.read.total": "ファイル {files} 件、合計 {size}",
-  "transfer.deny": "Do not allow",
   "mic.label": "Microphone",
   "mic.title": "Use the microphone?",
   "mic.ask":
@@ -386,7 +396,6 @@ export const ja: Record<Key, string> = {
     "許すと、録音している間だけマイクの音を {machine} に送ります。録っている間は、タブに MIC の印が出ます。",
   "mic.alwaysNote":
     "「Always allow on {machine}」を選ぶと、次からは {machine} では聞きません。Machine Dialog で取り消せます。",
-  "mic.deny": "Do not allow",
   "mic.once": "Allow once",
   "mic.always": "Always allow on {machine}",
   "mic.err.unavailable": "この Window はマイクで録れません",
@@ -571,7 +580,6 @@ export const ja: Record<Key, string> = {
   "switcher.newTab.machineGone":
     "{machine} の接続が切れました。Tab でほかのマシンを選ぶか、つなぎ直してください。",
   "switcher.keys.machine": "machine",
-  "switcher.confirmClose": "{title} を閉じますか。y：閉じる、n：やめる",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
@@ -584,8 +592,6 @@ export const ja: Record<Key, string> = {
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
   "switcher.keys.machineList": "machine list",
-  "switcher.keys.confirmYes": "close",
-  "switcher.keys.confirmNo": "keep",
   "switcher.foot.ws": "ワークスペース",
   "switcher.foot.tab": "タブ",
   "switcher.foot.window": "このダイアログ",
@@ -694,7 +700,7 @@ export const ja: Record<Key, string> = {
   "dbWindow.foot.tab": "この DB のタブ",
   "dbPicker.keys.add": "add",
   "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "remove",
+  "dbPicker.keys.remove": "delete",
   "dbPicker.foot.selected": "選んでいる接続",
   "dbPicker.foot.list": "この PC の接続",
   "dbWindow.offline": "つながっていません",
@@ -838,7 +844,6 @@ export const ja: Record<Key, string> = {
   "paneApproval.op.close": "閉じる（中で動いているものは終わります）",
   "paneApproval.note":
     "コマンド・名前・字は、そのマシンが決めたものです。上のマシンの名前は、このウィンドウが知っている名前です。",
-  "paneApproval.deny": "Deny",
   "paneApproval.allow": "Allow",
   "paneApproval.allowQuiet": "Allow, do not ask for this pane",
   "paneApproval.allowAsk": "Allow, ask each time",
@@ -1168,9 +1173,6 @@ export const ja: Record<Key, string> = {
   "workspaceContext.empty.none": "まだ何も登録していません",
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
-  "workspaceContext.confirmRemove": "消しますか？",
-  "workspaceContext.confirmRemoveLabel":
-    "{name} を消しますか。y：消す、n：やめる",
   "workspaceContext.confirmRemoveGlobal":
     "すべてのワークスペースから消えます。",
   "workspaceContext.confirmRemoveMemo": "書いた中身のファイルも消えます。",
@@ -1183,15 +1185,12 @@ export const ja: Record<Key, string> = {
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
   "workspaceContext.keys.addMemo": "add memo",
-  "workspaceContext.keys.confirmYes": "delete",
-  "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "選んでいる項目",
   "workspaceContext.foot.workspace": "このワークスペース",
   "workspaceContext.foot.global": "Global context",
   "workspaceContext.foot.addingGlobal": "Global context に足す項目を入力中",
   "workspaceContext.foot.addingGlobalMemo": "Global context に足すメモを入力中",
   "workspaceContext.foot.adding": "項目を入力中",
-  "workspaceContext.foot.confirming": "項目を消すかの確認中",
   "workspaceContext.foot.addingMemo": "メモを入力中",
   "workspaceContext.foot.editing": "項目を直す入力中",
   "workspaceContext.foot.editingMemo": "メモを直す入力中",
@@ -1381,15 +1380,13 @@ export const ja: Record<Key, string> = {
   "db.picker.failed": "{machine}：接続の一覧を取れませんでした（{error}）",
   "dbConn.title.add": "Add a connection",
   "dbConn.title.edit": "Edit connection",
-  "dbConn.title.remove": "Remove connection",
   "dbConn.save": "Save",
-  "dbConn.remove": "Remove",
   "dbConn.lead":
     "この PC の config.local.toml に書きます（config.toml には書きません）。パスワードは書きません。つなぐときに聞きます。環境の変種と権限は、設定ファイルに書きます。",
   "dbConn.removeLead":
-    "{name} を、この PC の config.local.toml から消しますか。この接続で開いている DB のタブは、SQL を実行できなくなります。",
+    "この PC の config.local.toml から消えます。この接続で開いている DB のタブは、SQL を実行できなくなります。",
   "dbConn.removeLeadOverride":
-    "{name} を、この PC の config.local.toml から消しますか。config.toml の同じ名前の接続に戻ります。",
+    "この PC の config.local.toml から消えます。config.toml の同じ名前の接続に戻ります。",
   "dbConn.mark.local": "config.local.toml で登録",
   "dbConn.field.name": "名前",
   "dbConn.field.kind": "種類",

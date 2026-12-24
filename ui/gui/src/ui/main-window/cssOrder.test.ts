@@ -120,6 +120,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/components/key-footer.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
       "ui/components/button.css",
+      // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む
+      "ui/components/confirm.css",
       "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む

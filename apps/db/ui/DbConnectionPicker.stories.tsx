@@ -83,7 +83,7 @@ type Args = {
   onChoose: () => void;
   onAdd: () => void;
   onEdit: () => void;
-  onRemove: () => void;
+  onRemove: () => Promise<string[]>;
   onCancel: () => void;
 };
 
@@ -93,28 +93,32 @@ const meta = {
     onChoose: fn(),
     onAdd: fn(),
     onEdit: fn(),
-    onRemove: fn(),
+    onRemove: fn(async () => []),
     onCancel: fn(),
   },
-  render: (args) => (
-    <DbConnectionPicker
-      picker={picker()}
-      local={args.unreadable ? undefined : local}
-      localError={
-        args.unreadable
-          ? T("dbConn.note.listFailed", {
-              error: "config.local.toml:3: TOML として読めません",
-            })
-          : undefined
-      }
-      editing={false}
-      onChoose={args.onChoose}
-      onAdd={args.onAdd}
-      onEdit={args.onEdit}
-      onRemove={args.onRemove}
-      onCancel={args.onCancel}
-    />
-  ),
+  render: (args) => {
+    // アプリの controller と同じく、行は作り直さない（聞いている行を、行そのもので見分けるため）
+    const shown = picker();
+    return (
+      <DbConnectionPicker
+        picker={shown}
+        local={args.unreadable ? undefined : local}
+        localError={
+          args.unreadable
+            ? T("dbConn.note.listFailed", {
+                error: "config.local.toml:3: TOML として読めません",
+              })
+            : undefined
+        }
+        editing={false}
+        onChoose={args.onChoose}
+        onAdd={args.onAdd}
+        onEdit={args.onEdit}
+        onRemove={args.onRemove}
+        onCancel={args.onCancel}
+      />
+    );
+  },
 } satisfies Meta<Args>;
 
 export default meta;
@@ -125,6 +129,17 @@ type Story = StoryObj<typeof meta>;
  * j で config.toml の接続（analytics）・リモートの接続（warehouse）に移ると、Key footer に直せない理由が出て、edit・remove が消える。
  */
 export const Default: Story = {};
+
+/** 消せる行で d：その行の中で確かめる（行が赤くなり、消すと起きることを Key footer の上に出す）。 */
+export const Removing: Story = {
+  play: ({ canvasElement }) => {
+    const list = canvasElement.ownerDocument.querySelector(".card-rows");
+    // 開いたときのフォーカスは次のマイクロタスクで移るので、キーは一覧に直に渡す
+    list?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "d", bubbles: true }),
+    );
+  },
+};
 
 /** この PC の設定を読めなかった（印は付かず、理由を一覧の下に出す）。 */
 export const LocalUnreadable: Story = { args: { unreadable: true } };

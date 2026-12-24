@@ -18,10 +18,9 @@ import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { InlineInput } from "../../components/InlineInput.tsx";
 import type { MachineChoice } from "./SwitcherNewTab.tsx";
 import { Kbd } from "../../components/KeyHints.tsx";
-import { isCancelKey } from "../../components/cancelKey.ts";
+import { takeConfirmKey } from "../../components/confirmKey.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
-  confirmKey,
   holdKey,
   switcherFooter,
   switcherKey,
@@ -290,6 +289,12 @@ export function WorkspaceSwitcher(props: {
     setConfirming(r.gws);
     focusList();
   }
+  /** 閉じる確認に答えた（キーでも、行のボタンでも） */
+  function answerClose(gws: string, yes: boolean) {
+    setConfirming(undefined);
+    focusList();
+    if (yes) props.onClose(gws);
+  }
   /** 左側の列の一番下に、名前の入力欄を出す（n・「ワークスペースを作る」）。ほかの入力欄・確認はやめる */
   function startCreate() {
     toWs();
@@ -402,15 +407,10 @@ export function WorkspaceSwitcher(props: {
     const c = confirming();
     if (c !== undefined) {
       // 閉じる確認の間は y / n / Esc だけ（Esc は、Dialog ではなく確認をやめる）
-      const k = confirmKey(e);
-      if (k) {
-        e.preventDefault();
-        setConfirming(undefined);
-        if (k === "yes") props.onClose(c);
-      } else if (isCancelKey(e)) {
-        e.preventDefault();
-        setConfirming(undefined);
-      } else if (e.key !== "Tab") e.preventDefault();
+      takeConfirmKey(e, {
+        yes: () => answerClose(c, true),
+        no: () => answerClose(c, false),
+      });
       return;
     }
     const k = switcherKey(e);
@@ -589,6 +589,7 @@ export function WorkspaceSwitcher(props: {
                     onGrab={(e) => grab(e, r.gws)}
                     onRename={() => startRename(r)}
                     onClose={() => startClose(r)}
+                    onConfirm={(yes) => answerClose(r.gws, yes)}
                     onRenameSubmit={submitRename}
                     onRenameCancel={(byKey) => {
                       setEditing(undefined);
