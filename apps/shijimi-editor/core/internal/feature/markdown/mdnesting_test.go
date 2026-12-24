@@ -80,7 +80,19 @@ func TestManyDetailsAreQuick(t *testing.T) {
 			}
 			// A quarter of the text should take about a quarter of the time;
 			// work that grows with the square of the text takes a sixteenth.
-			small, _ := renderTime(gen(size/4), chooser)
+			// Other tests may take the CPU during one of the two measurements
+			// only, so both are taken again, in turn, before the growth counts.
+			quarter := gen(size / 4)
+			small, _ := renderTime(quarter, chooser)
+			for range 5 {
+				if took <= 8*small {
+					break
+				}
+				again, _ := renderTime(src, chooser)
+				took = min(took, again)
+				again, _ = renderTime(quarter, chooser)
+				small = min(small, again)
+			}
 			if took > 8*small {
 				t.Errorf("%s, %s: took %v, and %v for a quarter of the text", name, how, took, small)
 			}
