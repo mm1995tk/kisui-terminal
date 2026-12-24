@@ -360,6 +360,6 @@ func (f *framer) text(v core.Text, at place) any {
 	}
 	return textView{
 		Kind: "text", Key: key, ID: v.ID, Head: barOf(v.Head), Edit: s.editOf(v, at.tab, t.base), Side: v.Side, Dim: v.Dim, Bar: scrollOf(v.Bar),
-		Top: 0, Total: 0, Lines: nil, Images: imagesOf(v.Images),
+		Top: 0, Total: 0, Cols: 0, Lines: nil, Images: imagesOf(v.Images),
 	}
 }

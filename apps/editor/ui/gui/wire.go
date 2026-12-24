@@ -174,6 +174,7 @@ type textView struct {
 	Bar    *scroll       `json:"bar,omitempty"`
 	Top    int           `json:"top,omitempty"`
 	Total  int           `json:"total,omitempty"`
+	Cols   int           `json:"cols,omitempty"` // the cells it is laid out for (in a popup)
 	Lines  []line        `json:"lines,omitempty"`
 	Images []image       `json:"images,omitempty"`
 }
@@ -351,6 +352,7 @@ type field struct {
 	Placeholder string `json:"placeholder,omitempty"`
 	Focused     bool   `json:"focused,omitempty"`
 	Rows        int    `json:"rows"`
+	Cols        int    `json:"cols,omitempty"` // where the text wraps; absent = as wide as there is room
 }
 
 // ---- from the window ----
@@ -392,12 +394,14 @@ type request struct {
 	// button, and leave that it is on no text any more. With Name and no Key,
 	// press, drag and release are on the text of the popup Name.
 	// node: a press on the node Row of the tree Key.
-	// item: a press on the item Row of the list of the popup Name.
+	// item: a press on the item Row (counted from the first of all) of the list
+	// List (counted from 0) of the popup Name.
 	// dismiss: a press outside the popup Name that closes it.
 	// popupScroll: the wheel over the popup Name, By rows.
 	Row    int            `json:"row"`
 	Col    int            `json:"col"`
 	Clicks int            `json:"clicks"`
+	List   int            `json:"list"`
 	Name   core.PopupName `json:"name"`
 	By     int            `json:"by"`
 

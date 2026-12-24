@@ -160,7 +160,11 @@ func (f *framer) popups(ps []core.Popup) []popup {
 	for i, p := range ps {
 		fields := make([]field, len(p.Fields))
 		for j, fd := range p.Fields {
-			fields[j] = field{Label: fd.Label, Text: fd.Text, Cursor: fd.Cursor, Placeholder: fd.Placeholder, Focused: fd.Focused, Rows: fd.Rows}
+			cols := 0
+			if fd.Rows > 1 { // it wraps where the cursor keys of shj move by its rows
+				cols = fd.Cols
+			}
+			fields[j] = field{Label: fd.Label, Text: fd.Text, Cursor: fd.Cursor, Placeholder: fd.Placeholder, Focused: fd.Focused, Rows: fd.Rows, Cols: cols}
 		}
 		body := make([]any, len(p.Body))
 		for j, v := range p.Body {
@@ -219,6 +223,6 @@ func (f *framer) popupText(v core.Text, name core.PopupName) textView {
 	}
 	return textView{
 		Kind: "text", Key: "", ID: v.ID, Head: barOf(v.Head), Edit: numbers, Side: v.Side, Dim: v.Dim, Bar: nil,
-		Top: v.View.Top, Total: v.View.Total, Lines: lines, Images: imagesOf(v.Images),
+		Top: v.View.Top, Total: v.View.Total, Cols: v.View.Cols, Lines: lines, Images: imagesOf(v.Images),
 	}
 }
