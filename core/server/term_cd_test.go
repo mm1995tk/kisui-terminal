@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,8 +13,29 @@ import (
 )
 
 func TestCdInput(t *testing.T) {
-	if got := string(cdInput("/a b/it's")); got != "\x05\x15cd -- '/a b/it'\\''s'\r" {
-		t.Errorf("got %q", got)
+	for path, want := range map[string]string{
+		"/a b/it's": `'/a b/it'"'"'s'`,
+		`/a\`:       `'/a'"\\"''`,
+		`/a\'b`:     `'/a'"\\"''"'"'b'`,
+	} {
+		if got := string(cdInput(path)); got != "\x05\x15cd -- "+want+"\r" {
+			t.Errorf("%s: %q", path, got)
+		}
+	}
+}
+
+// 引用した語は、どのシェルでも元の文字に戻る。
+func TestQuoteWord(t *testing.T) {
+	for _, shell := range []string{"sh", "bash", "zsh", "fish"} {
+		if _, err := exec.LookPath(shell); err != nil {
+			continue
+		}
+		for _, s := range []string{"it's a", `a\`, `a\\b`, `a\'; echo b; '`, `'\''`, "$HOME `id` \"x\" !! *", "日本語"} {
+			out, err := exec.CommandContext(t.Context(), shell, "-c", "printf %s "+quoteWord(s)).Output()
+			if err != nil || string(out) != s {
+				t.Errorf("%s: %q became %q (%v)", shell, s, out, err)
+			}
+		}
 	}
 }
 
