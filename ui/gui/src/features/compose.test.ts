@@ -34,7 +34,8 @@ registerHooks({
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { termKey, termsOf } = await import("./workspaces/model.ts");
+const { browserKey, termKey, termsOf } = await import("./workspaces/model.ts");
+const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
 
 /** 待っている処理（返事・知らせ・effect）が済むまで待つ。 */
 async function settle(): Promise<void> {
@@ -932,6 +933,97 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 1);
     assert.ok(ui.includes("focusTerminal"));
+  });
+
+  /** ターミナル 2 つとブラウザのページ 1 つを、1 つの Tab に並べた所から始める。隣に、ふつうのターミナルのタブがある。 */
+  async function mixedStart() {
+    const x = start({ browser: true });
+    await settle();
+    const { f, serve } = x;
+    const g = f.workspaces.currentGws()!.id;
+    const first = f.workspaces.focus()!.id;
+    f.tabs.addWorkspaceTab(g, "terminal");
+    await settle();
+    const second = f.workspaces.focus()!.id;
+    f.tabs.addWorkspaceTab(g, "terminal");
+    await settle();
+    const plain = f.workspaces.focus()!.id;
+    f.tabs.addWorkspaceTab(g, "browser");
+    await settle();
+    const page = f.pages.shownBrowserTab()!.id;
+    const leaf = (ws: string) => paneKey(LOCAL, ws, `t-${ws}`);
+    f.workspaces.setGws((s) =>
+      joinTab(
+        joinTab(
+          s,
+          g,
+          { leaf: leaf(first), plain: { pane: leaf(first) }, dir: "right" },
+          { pane: browserKey(page) },
+        ),
+        g,
+        { leaf: browserKey(page), plain: { pane: "" }, dir: "down" },
+        { pane: leaf(second) },
+      ),
+    );
+    await settle();
+    return { ...x, g, first, second, plain, page, leaf, local: serve(LOCAL) };
+  }
+
+  it("1 つの Tab に並べた Pane の間を移ると、キーの行き先・サイドバーの行・使うターミナルのタブが合う（#753）", async () => {
+    const { f, g, first, second, plain, page, leaf } = await mixedStart();
+    const items = () => f.workspaces.rows()[0].tabs;
+    assert.equal(items().items.length, 2);
+    assert.equal(items().shown, termKey(LOCAL, first));
+    assert.equal(f.tabPanes.shown()?.active, browserKey(page));
+    // 下のターミナル（別のタブ）へ、左のターミナルへ
+    f.commands.runCommand({ id: "pane.focus", arg: "down" });
+    assert.equal(f.tabPanes.shown()?.active, leaf(second));
+    assert.equal(f.workspaces.focus()?.id, second);
+    assert.equal(f.pages.shownBrowserTab(), undefined);
+    f.commands.runCommand({ id: "pane.focus", arg: "left" });
+    assert.equal(f.workspaces.focus()?.id, first);
+    // 隣の Tab へ移って戻ると、最後にキーを向けていた Pane に戻る
+    f.commands.runCommand({ id: "pane.focus", arg: "right" });
+    assert.equal(f.tabPanes.shown()?.active, browserKey(page));
+    f.tabs.stepTab("next");
+    await settle();
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    f.tabs.selectTab(g, items().items[0].key);
+    await settle();
+    assert.equal(f.tabPanes.shown()?.active, browserKey(page));
+  });
+
+  it("並べた Tab の Pane が無くなっても、同じ Tab の残りを出し続ける。最後の 1 つになれば、ふつうの Tab に戻る（#753）", async () => {
+    const { f, first, second, page, leaf, local } = await mixedStart();
+    const g = () => f.workspaces.currentGws()!;
+    // ページを閉じると、並んでいる次の中身（下のターミナル）
+    f.commands.runCommand({ id: "pane.close" });
+    await settle();
+    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.tabPanes.shown()?.refs.length, 2);
+    assert.ok(!f.browserTabs.tabs().tabs.some((t) => t.id === page));
+    // シェルが終わって、Machine の側で消えた
+    f.tabPanes.activate(leaf(second));
+    local.workspaces = local.workspaces.filter((w) => w.id !== second);
+    local.notify("workspace.changed", { removed: [second] });
+    await settle();
+    assert.equal(f.workspaces.focus()?.id, first);
+    assert.equal(g().mixed, undefined);
+    assert.equal(displayTabs(g()).length, 2);
+    assert.deepEqual(f.tabPanes.shown()?.tree, { pane: leaf(first) });
+  });
+
+  it("サイドバーの行の ✕ は、並べた中身を全部閉じ、隣の Tab を出す（#753）", async () => {
+    const { f, g, plain, leaf, local } = await mixedStart();
+    f.tabs.closeTabRow(g, f.workspaces.rows()[0].tabs.items[0].key);
+    await settle();
+    assert.deepEqual(
+      local.workspaces.map((w) => w.id),
+      [plain],
+    );
+    assert.equal(f.browserTabs.tabs().tabs.length, 0);
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    assert.equal(f.tabs.confirmCloseTab(), null);
   });
 
   it("内蔵ブラウザ：ブラウザのタブの Dialog の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {

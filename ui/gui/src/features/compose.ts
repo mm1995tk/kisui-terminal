@@ -3,7 +3,7 @@
 // 先に作る側には、後で作る側を呼ぶ関数を渡す（呼ばれるのは、全部を作り終えたあと）。
 // 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（ui/main-window/page.tsx）が渡す。
 // ここには動きを書かない。画面にも Tauri にも触らない。
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 
 import { createBookmarks } from "./browser/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
@@ -92,6 +92,12 @@ import {
   createTabCommands,
   tabEntries,
 } from "./workspaces/tabs/tabCommands.ts";
+import {
+  isForeignLeaf,
+  setSharedTree,
+  sharedTree,
+} from "./workspaces/mixed.ts";
+import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createDbCommands } from "./db/dbCommands.ts";
 import { createBrowserCommands } from "./browser/browserCommands.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
@@ -217,6 +223,12 @@ export function createFeatures(deps: {
       firstList: (target, list) => workspaces.firstList(target, list),
       shjFocus: () => workspaces.shjFocusChanged(),
       termRemote: (t, ws) => termRelay?.holder(t, ws) !== undefined,
+      sharedTrees: {
+        get: (t, ws) => sharedTree(untrack(workspaces.gws), t, ws),
+        set: (t, ws, tree) =>
+          workspaces.setGws((s) => setSharedTree(s, t, ws, tree)),
+        foreign: isForeignLeaf,
+      },
       pane: (target, ev, s) =>
         routePaneEvent(
           {
@@ -255,6 +267,7 @@ export function createFeatures(deps: {
     focus: () => workspaces.focus(),
     focusTerminal,
     detached: (t, id) => termRelay?.holder(t, id) !== undefined,
+    mixedZoom: (t, id) => tabPanes.mixedZoom(t, id),
   });
   // Detached Window に置いた Terminal tab の、kisui serve との間の中継（#609）
   const termRelay =
@@ -405,6 +418,20 @@ export function createFeatures(deps: {
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
     revealDetached: (ref) => void detachMade()?.reveal(ref),
+  });
+  // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
+  const tabPanes = createTabPanes({
+    workspaces,
+    browserTabs,
+    groupOf: terminals.groupOf,
+    termZoom: {
+      zoomed: terminals.isZoomed,
+      can: terminals.canZoomWs,
+      set: (t, ws, on) => void terminals.zoomWs(t, ws, on),
+    },
+    splitTerminal: (at, dir) => terminals.splitPane(dir, at),
+    closePage: (ref) => tabs.closeContent(ref),
+    focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
   const dbRef = (id: string) =>
@@ -649,6 +676,7 @@ export function createFeatures(deps: {
   const commands = createCommandRunner({
     workspaces,
     tabs,
+    tabPanes,
     terminals,
     browserTabs,
     pages,
@@ -721,6 +749,7 @@ export function createFeatures(deps: {
     createPaneCommands({
       sessions,
       termGroups: sessions.termGroups,
+      tabPanes,
       gws: workspaces.gws,
       rows: workspaces.rows,
       tabs,
@@ -783,6 +812,7 @@ export function createFeatures(deps: {
     workspaceContext,
     downloads,
     tabs,
+    tabPanes,
     scale,
     proxy,
     detach,

@@ -40,6 +40,8 @@ export const ja: Record<Key, string> = {
     "タブを出していません。タブは、リーダーの n で作れます。",
   "cannot.detach.offline":
     "このタブのマシンにつながっていないので、別の Window には出せません。先につないでください。",
+  "cannot.detach.mixed":
+    "種類の違う Pane を並べたタブは、まだ別の Window に出せません。",
   "err.detach": "タブを Detached Window に移せませんでした",
   "err.attach": "タブを Main Window に戻せませんでした",
   "leader.direct.group": "Shortcuts only",
@@ -634,6 +636,8 @@ export const ja: Record<Key, string> = {
   "termWindow.kind.text": "文字",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
+  "termWindow.kind.browser": "ブラウザ",
+  "termWindow.kind.db": "DB",
   "termWindow.focused": "フォーカス中",
   "termWindow.hidden": "隠している",
   "termWindow.keys.split": "split",
@@ -1074,6 +1078,7 @@ export const ja: Record<Key, string> = {
     "「{name}」はワークスペースの id の形（g と英数字 10 字）なので、ワークスペースの名前には使えません",
   "terminal.label": "ターミナル",
   "terminal.others": "ほかに {n} つを隠している（{key} で戻す）",
+  "terminal.offline": "{machine} につながっていません",
   "terminal.detached": "このタブは Detached Window に出しています",
   "terminal.detachedResize":
     "リサイズモード：h j k l で境目を動かし、Tab で境目を選び、= で戻し、Esc で出ます",

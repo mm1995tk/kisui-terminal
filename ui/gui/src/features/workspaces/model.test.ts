@@ -15,7 +15,6 @@ import {
   autoName,
   browserKey,
   browserOriginOf,
-  cycleKey,
   dbKey,
   dbLabel,
   dbRefLabel,
@@ -263,20 +262,6 @@ describe("ワークスペースの操作", () => {
     assert.deepEqual(after(g(), browserKey("b"), "a"), g().tabs[2]);
     assert.deepEqual(after(g(), browserKey("b"), "gone"), g().tabs[4]);
     assert.deepEqual(after(g(), browserKey("b"), "b"), g().tabs[4]);
-  });
-
-  it("cycleKey は、ターミナルのタブとブラウザのタブを並びの順に回る", () => {
-    let s = addBrowser(two(), "g1", "a");
-    const g = (): Gws => s.list[0];
-    const k = (r: ReturnType<typeof cycleKey>) =>
-      r?.kind === "term" ? r.ws : r?.id;
-    assert.equal(k(cycleKey(g(), termKey("a", "w1"), "next")), "w2");
-    assert.equal(k(cycleKey(g(), termKey("b", "w2"), "next")), "a");
-    assert.equal(k(cycleKey(g(), browserKey("a"), "next")), "w1");
-    assert.equal(k(cycleKey(g(), termKey("a", "w1"), "prev")), "a");
-    // タブが 1 つなら回らない
-    assert.equal(cycleKey(s.list[1], termKey("a", "w3"), "next"), undefined);
-    s = EMPTY_GWS;
   });
 
   it("切れているマシンのタブだけを記録から外す", () => {

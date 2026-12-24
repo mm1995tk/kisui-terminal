@@ -69,7 +69,7 @@ export function WorkspaceDialogs(props: {
     openDbPickerIn,
     confirmCloseTab,
     cancelCloseTab,
-    closeTermTab,
+    forceClose,
     moveTabBefore,
     tabRenameInit,
     renameTab,
@@ -179,10 +179,7 @@ export function WorkspaceDialogs(props: {
           <CloseWorkspaceCard
             kind="tab"
             name={c.name}
-            onYes={() => {
-              cancelCloseTab();
-              void closeTermTab(c.target, c.ws, true);
-            }}
+            onYes={forceClose}
             onNo={cancelCloseTab}
           />
         )}

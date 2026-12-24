@@ -30,8 +30,10 @@ import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName, machineTarget } from "../sessions/machines.ts";
 import type { Direction } from "#base/panes/tree.ts";
 import type { TermGroup, TermGroups } from "../terminal/group.ts";
+import { paneKey } from "./mixed.ts";
 import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";
+import type { TabPanes } from "./tabPanes.ts";
 import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
 import type { Tabs } from "./tabs/controller.ts";
 
@@ -84,6 +86,7 @@ export function createPaneCommands(deps: {
   /** Sidebar の行（workspaces/controller.ts の rows） */
   rows: Accessor<readonly Row[]>;
   tabs: Pick<Tabs, "activateTab">;
+  tabPanes: Pick<TabPanes, "tabWith" | "swap" | "resizeToward">;
   terminals: {
     isZoomed(target: string, id: WorkspaceId): boolean;
     canZoomWs(target: string, id: WorkspaceId): boolean;
@@ -187,6 +190,12 @@ export function createPaneCommands(deps: {
     deps.tabs.activateTab(entry.gws.id, entry.ref);
   }
 
+  /** Pane の入った Tab（種類の違う Pane を並べた Tab なら、その全部の Pane の並び）で、入れ替え・大きさを変える。 */
+  const inTab = (p: PaneRef) => ({
+    leaf: paneKey(p.target, p.ws, p.id),
+    tab: untrack(() => deps.tabPanes.tabWith(p.target, p.ws)),
+  });
+
   /** 隠している間は、Pane の入れ替え・大きさを動かさない（隠れた Pane は見えない）。 */
   function needShown(p: PaneRef) {
     if (deps.terminals.isZoomed(p.target, p.ws))
@@ -210,9 +219,10 @@ export function createPaneCommands(deps: {
       run: async (args, c) => {
         const p = await resolve(args, c);
         const dir = argDir(args);
-        const g = groupOf(p);
+        groupOf(p);
         needShown(p);
-        return { id: p.id, moved: g.swap(dir, p.id) };
+        const { leaf, tab } = inTab(p);
+        return { id: p.id, moved: deps.tabPanes.swap(dir, leaf, tab) };
       },
     },
 
@@ -248,9 +258,13 @@ export function createPaneCommands(deps: {
           throw new WindowCommandError(
             T("windowRun.err.arg", { name: "steps" }),
           );
-        const g = groupOf(p);
+        groupOf(p);
         needShown(p);
-        return { id: p.id, moved: g.resizeToward(p.id, dir, steps) };
+        const { leaf, tab } = inTab(p);
+        return {
+          id: p.id,
+          moved: deps.tabPanes.resizeToward(leaf, dir, steps, tab),
+        };
       },
     },
   };

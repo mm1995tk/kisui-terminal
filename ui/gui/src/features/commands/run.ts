@@ -27,6 +27,7 @@ import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
+import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
@@ -123,6 +124,11 @@ export function createCommandRunner(deps: {
   /** タブを Detached Window へ移す・戻す（#614） */
   detach: Pick<Detach, "toggle" | "reveal" | "shown">;
   terminals: Terminals;
+  /** 今出している Tab の Pane（種類の違う Pane を並べた Tab も） */
+  tabPanes: Pick<
+    TabPanes,
+    "shown" | "move" | "swap" | "split" | "close" | "setZoom"
+  >;
   browserTabs: BrowserTabs;
   pages: Pages;
   db: Pick<
@@ -176,7 +182,7 @@ export function createCommandRunner(deps: {
     navPage,
     stopPage,
   } = deps.pages;
-  const { zoomed, termGroup, newTerminal, setZoom } = deps.terminals;
+  const { tabPanes } = deps;
   const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
     deps.tabs;
   const { setTabs } = deps.browserTabs;
@@ -277,8 +283,8 @@ export function createCommandRunner(deps: {
       // 閉じる・名前を変えるは、タブ共通の処理（tab.close・tab.rename と同じ）。ブラウザのタブを出しているときだけ動かす
       // （設定の Shortcut に書いた人の設定を壊さないために残したコマンド。#459）
       case "browser.close":
-        // 出していたタブを閉じたら、キーをターミナル（次に出すタブ）に向ける（closeTabRow）
-        if (currentTab()) closeCurrentTab();
+        // ほかの Pane と並べているページなら、そのページだけを閉じる
+        if (currentTab()) tabPanes.close();
         return;
       case "browser.rename":
         if (currentTab()) deps.tabs.renameCurrentTab();
@@ -320,19 +326,26 @@ export function createCommandRunner(deps: {
    */
   function runCommand(c: Command) {
     const f = focus();
+    // 種類の違う Pane を並べた Tab なら、どの Pane も見えているので、ペインの操作は、そのまま今の Pane に行う
+    const mixed = tabPanes.shown()?.mixed !== undefined;
     if (isBrowserCommand(c.id)) {
       runBrowser(c.id);
       return;
     }
     // ターミナルのタブが無いワークスペース（ブラウザのタブだけ・空）には、ペインが無い（focus が null）
-    if (c.id.startsWith("pane.") && currentGws() && !f) {
+    if (c.id.startsWith("pane.") && !mixed && currentGws() && !f) {
       cannot(T("cannot.pane.none.title"), T("cannot.pane.none.text"));
       return;
     }
     // フォーカスしている Terminal tab を Detached Window に出している間は、Main Window からはそのペインが見えない。
     // ペインの操作（Cmd+W・Cmd+D・リサイズモードなど）は、見えないペインを動かさないよう止めて、Detached Window を前に出す
     // （その Window で、同じ操作ができる。#614）
-    if (c.id.startsWith("pane.") && f && deps.terminals.termDetached()) {
+    if (
+      c.id.startsWith("pane.") &&
+      !mixed &&
+      f &&
+      deps.terminals.termDetached()
+    ) {
       deps.detach.reveal(termRef(f));
       return;
     }
@@ -341,6 +354,7 @@ export function createCommandRunner(deps: {
     if (
       c.id.startsWith("pane.") &&
       c.id !== "pane.resize" &&
+      !mixed &&
       f &&
       (shownBrowserTab() || deps.db.shownDbTab())
     ) {
@@ -352,21 +366,21 @@ export function createCommandRunner(deps: {
     switch (c.id) {
       case "pane.focus":
         // 隠している間は、隣の欄が見えないので移らない
-        if (!zoomed() && termGroup()?.move(c.arg as Direction)) focusTerminal();
+        tabPanes.move(c.arg as Direction);
         break;
       case "pane.swap":
         // 隠している間は、隣の欄が見えないので入れ替えない。フォーカスは今の欄についていく
-        if (!zoomed()) termGroup()?.swap(c.arg as Direction);
+        if (!tabPanes.shown()?.zoomed) tabPanes.swap(c.arg as Direction);
         break;
       case "pane.split":
-        newTerminal(c.arg as SplitDir);
+        void tabPanes.split(c.arg as SplitDir);
         break;
       case "pane.close":
         // どの欄も閉じられる。最後のターミナルなら、serve がタブごと閉じる
-        termGroup()?.closeActive();
+        tabPanes.close();
         break;
       case "pane.zoom":
-        setZoom();
+        tabPanes.setZoom();
         break;
       case "pane.resize":
         // 入る・出るの両方（Cmd+R / Ctrl+Shift+R）
@@ -543,6 +557,8 @@ export function createCommandRunner(deps: {
         // 今出しているタブを、Detached Window へ移す。もう Detached Window にあるタブなら、Main Window へ戻す（#614）
         const t = deps.detach.shown();
         if (!t) cannot(T("cannot.detach.title"), T("cannot.detach.noTab"));
+        else if (mixed)
+          cannot(T("cannot.detach.title"), T("cannot.detach.mixed"));
         else deps.detach.toggle(t);
         break;
       }

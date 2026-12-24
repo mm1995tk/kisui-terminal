@@ -61,6 +61,7 @@ import {
   type Lists,
   type TabRef,
 } from "./model.ts";
+import { changedTargets, tidy } from "./mixed.ts";
 import { loadOrder } from "./order.ts";
 import {
   band,
@@ -131,11 +132,20 @@ export function createWorkspaces(deps: {
   );
   function setGws(next: GwsState | ((g: GwsState) => GwsState)) {
     const before = untrack(gws);
-    const v = typeof next === "function" ? next(before) : next;
+    // 1 つの Tab に並べた組（mixed.ts）を、いまある中身に合わせる
+    const v = tidy(typeof next === "function" ? next(before) : next);
     if (v === before) return;
     setGwsState(v);
     saveGws(store, v);
   }
+  // 並べた組の木が変わったら、中のターミナルのタブの、マシンの一覧の側の木も合わせる（terminal/layouts.ts）
+  createEffect(
+    on(gws, (now, before) => {
+      if (before)
+        for (const target of changedTargets(now, before))
+          deps.sessions.layoutsOf(target)?.publish();
+    }),
+  );
   /**
    * いま居る GUI のワークスペースの id（#307）。今いるワークスペースは、これだけで決まる（ターミナルのタブの有無によらない）。
    * 変わるのは、ユーザーが移ったとき（帯・キー・タブを選ぶ。ターミナルのタブなら shj が受け付けたあと）と、

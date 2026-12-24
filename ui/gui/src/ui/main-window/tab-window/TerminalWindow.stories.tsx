@@ -42,8 +42,8 @@ const source: PaneSource = {
   activeId: "t2",
 };
 
-/** 見本のペインの並びを返す、ターミナルの持ち物の代わり。 */
-const terminals = (zoomed: boolean, canZoom = true) => ({
+/** 見本のペインの並びを返す、Tab の Pane の操作（PaneMapPort）の代わり。 */
+const panes = (zoomed: boolean, canZoom = true) => ({
   panes: () => paneCells(source, zoomed),
   paneNeighbor: (id: string, dir: Parameters<typeof neighbor>[2]) =>
     neighbor(layoutRects(source.layout), id, dir),
@@ -58,7 +58,7 @@ const meta = {
   title: "main-window/tab-window/TerminalWindow",
   component: TerminalWindow,
   args: {
-    terminals: terminals(false),
+    panes: panes(false),
     accent: "#58a6ff",
     onFocusPane: fn(),
     onResize: fn(),
@@ -82,12 +82,12 @@ export const Panes: Story = {};
 
 /** フォーカスしているペインだけを出している間。隠れているペインも地図に出し、印を付ける。 */
 export const Hidden: Story = {
-  args: { terminals: terminals(true) },
+  args: { panes: panes(true) },
 };
 
 /** ペインが 1 つだけ（z を押すと、隠せない理由が出る）。 */
 export const CannotHide: Story = {
-  args: { terminals: terminals(false, false) },
+  args: { panes: panes(false, false) },
 };
 
 /** 分ける向きを待つ間（s を押したあと）。Key footer は、向きと、やめる Esc だけになる。 */
@@ -105,6 +105,6 @@ export const Splitting: Story = {
 /** ペインを出せない（そのタブのマシンにつながっていない）。Esc で閉じるだけ。 */
 export const Empty: Story = {
   args: {
-    terminals: { ...terminals(false), panes: () => [] },
+    panes: { ...panes(false), panes: () => [] },
   },
 };

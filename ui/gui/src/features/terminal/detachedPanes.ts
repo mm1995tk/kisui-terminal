@@ -1,5 +1,5 @@
-// Detached Window の Terminal tab（#614）の、ペインの操作。Main Window のターミナルの持ち物（controller.ts の Terminals）の
-// うち、ターミナルのタブの Dialog（Actions for this tab）が使う口と、リサイズモード（Cmd+R / Ctrl+Shift+R）を、この Window の
+// Detached Window の Terminal tab（#614）の、ペインの操作。ターミナルのタブの Dialog
+// （Actions for this tab）が使う口と、リサイズモード（Cmd+R / Ctrl+Shift+R）を、この Window の
 // TermGroup から作る。Main Window と同じ決まり（paneMap.ts・base/panes/tree.ts・resizeKeys.ts）を使い、食い違わないようにする。
 // 画面にも Tauri にも触らない。
 import { createSignal } from "solid-js";
@@ -49,7 +49,7 @@ export function createDetachedPanes(deps: {
     return want;
   }
 
-  // ---- ターミナルのタブの Dialog が使う口（controller.ts の Terminals と同じ形） ----
+  // ---- ターミナルのタブの Dialog が使う口（paneMap.ts の PaneMapPort） ----
   const panes = () => paneCells(group(), zoomed());
   const paneNeighbor = (id: string, dir: Direction): string | undefined =>
     group()?.neighborOf(dir, id)?.to;

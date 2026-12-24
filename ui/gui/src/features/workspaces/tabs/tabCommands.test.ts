@@ -47,6 +47,7 @@ const row = (
     gws,
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },

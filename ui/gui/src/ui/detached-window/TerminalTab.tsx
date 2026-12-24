@@ -253,7 +253,7 @@ export function TerminalTab(props: {
         </Show>
         <Show when={dialog()}>
           <TerminalWindow
-            terminals={panes}
+            panes={panes}
             detached
             onDetach={props.onAttach}
             onFocusPane={(id) => {

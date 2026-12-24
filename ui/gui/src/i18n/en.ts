@@ -38,6 +38,8 @@ export const en = {
     "No tab is shown. Press n after the leader to create one.",
   "cannot.detach.offline":
     "The machine of this tab is not connected, so the tab cannot be shown in another window. Connect it first.",
+  "cannot.detach.mixed":
+    "A tab with different kinds of panes cannot be moved to its own window yet.",
   "err.detach": "Could not move the tab to a Detached Window",
   "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",
@@ -634,6 +636,8 @@ export const en = {
   "termWindow.kind.text": "Text",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
+  "termWindow.kind.browser": "Browser",
+  "termWindow.kind.db": "DB",
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
   "termWindow.keys.split": "split",
@@ -1078,6 +1082,7 @@ export const en = {
     'A workspace cannot be named "{name}": it looks like the id of a workspace (g and 10 letters or digits)',
   "terminal.label": "Terminal",
   "terminal.others": "{n} more hidden ({key} to restore)",
+  "terminal.offline": "Not connected to {machine}",
   "terminal.detached": "This tab is shown in a Detached Window",
   "terminal.detachedResize":
     "Resize mode: h j k l move the border, Tab picks a border, = resets it, Esc leaves",

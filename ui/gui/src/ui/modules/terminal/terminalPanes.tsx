@@ -37,6 +37,8 @@ export const othersText = (n: number): string =>
 
 /** ターミナルと、ターミナルでないペインを PaneContent にする関数を作る。同じペインには、いつも同じものを返す。 */
 export function terminalPanes(deps: {
+  /** ペイン id の、並べる Tab の中でのキー（分割の木の葉）。省くと id のまま */
+  keyOf?: (id: string) => string;
   /** ペイン id の名前（kisui pane title）。ペインの上の細い帯に出す */
   titleOf: (id: string) => string | undefined;
   /** 画面の URL がクリックされた（#47） */
@@ -53,8 +55,9 @@ export function terminalPanes(deps: {
   links: readonly TermLink[],
   extras: readonly ExtraPane[],
 ) => PaneContent[] {
+  const keyOf = deps.keyOf ?? ((id: string) => id);
   const terminal = contentsOf((link: TermLink) => ({
-    id: link.id,
+    id: keyOf(link.id),
     drawsLater: true,
     render: (view) => (
       <TerminalView
@@ -72,7 +75,7 @@ export function terminalPanes(deps: {
     ),
   }));
   const extra = contentsOf((pane: ExtraPane) => ({
-    id: pane.id,
+    id: keyOf(pane.id),
     render: (view) =>
       deps.renderExtra({
         pane,

@@ -67,3 +67,30 @@ const pane: PaneContent = {
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 
 App の例：`ui/gui/src/ui/modules/terminal/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`ui/gui/src/ui/main-window/content/browser/BrowserPane.tsx`（ブラウザのページ）。
+
+## 1 つの Tab に並べる
+
+種類やマシンの違う Pane（ターミナル・ブラウザのページ・DB）を、1 つの Tab に並べる（#753）。記録と計算は `ui/gui/src/features/workspaces/` にある。
+
+### 記録（`mixed.ts`）
+
+- ワークスペースの記録（`Gws.tabs`）は、ターミナルのタブ・ブラウザのタブ・DB のタブを、1 つずつ持つ。ここでは、これを**中身**と呼ぶ。
+- 2 つ以上の中身を 1 つの Tab に並べたら、その組を `Gws.mixed` に足す。組が持つのは、id・分割の木・ユーザーが付けた名前。
+- 木の葉は、Window の中で重ならないキーにする。ターミナルの Pane は `paneKey(マシン, タブ, Pane)`、ページは `browserKey`、DB は `dbKey`。
+- 何が並んでいるかは、木だけから決まる。中身が 1 つになったら、組は無くなり、ふつうの Tab に戻る。記録を書き換えるたびに `tidy` が合わせる。
+- 中身を 1 つずつ残すのは、組を知らない版の kisui が読んでも、中身を失わないため。その版では、中身が別々の Tab に見える。
+
+### 木の持ち主
+
+- 並べていないターミナルのタブの木は、`features/terminal/layouts.ts` の `MachineLayouts` が持つ。
+- 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
+- 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
+
+### 画面とコマンド（`tabPanes.ts`）
+
+`createTabPanes` が、今出している Tab の Pane を、種類によらない 1 つの形にする。画面（`ContentArea.tsx`）・Pane のコマンド・リサイズモード・`kisui pane` は、これだけを使う。
+
+- キーを向けている Pane は、今までの記録から決まる。ページのタブを出していればそのページ、そうでなければ、最後に使ったターミナルのタブの Pane。
+- Sidebar では 1 行になる。名前は、付けていなければ中身の名前を「 + 」でつなぐ。✕ と `tab.close` は中身を全部閉じ、`pane.close` は今の Pane だけを閉じる。
+- `kisui tab list` は、中身を 1 つずつ出す（中のプログラムが指すのは、今までどおり 1 つの中身のため）。
+- マシンにつながっていないターミナルのタブの場所には、そのことを伝える Pane を 1 つ出す。

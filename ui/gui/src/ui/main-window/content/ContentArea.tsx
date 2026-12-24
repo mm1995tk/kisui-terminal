@@ -9,12 +9,14 @@ import {
   onCleanup,
   onMount,
   Show,
+  type Accessor,
   type JSX,
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
 import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
+import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
 import type { Bookmarks } from "../../../features/browser/bookmarksStore.ts";
 import type { Pages } from "../../../features/browser/pages.ts";
 import type { BrowserTabs } from "../../../features/browser/tabsStore.ts";
@@ -23,7 +25,12 @@ import {
   browserKey,
   dbKey,
   dbLabel,
+  termKey,
 } from "../../../features/workspaces/model.ts";
+import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
+import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
+import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
+import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import {
   interceptKeys,
   leaderKeyName,
@@ -68,6 +75,10 @@ export function ContentArea(props: {
   /** 空のワークスペース（タブが 1 つも無い。#307）を選んでいるか。タブが無いことを伝える画面を出す */
   empty: boolean;
   terminals: Terminals;
+  /** 今出している Tab の Pane */
+  tabPanes: TabPanes;
+  /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
+  focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
   pages: Pages;
   db: DbTabs;
@@ -84,8 +95,8 @@ export function ContentArea(props: {
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
-  const { terminals, pages, db } = props;
-  const { termGroup, termDetached, readExtra, textPort } = terminals;
+  const { terminals, tabPanes, pages, db } = props;
+  const { groupOf, termDetached, readExtra, textPort } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
@@ -99,16 +110,25 @@ export function ContentArea(props: {
     cellWidth: reportTermCellWidth,
   };
   let ground: HTMLDivElement | undefined;
-  /** 今の Tab に出しているブラウザのタブ（ページ） */
-  const shownPages = () => {
-    const t = props.browser ? pages.shownBrowserTab() : undefined;
-    return t ? [t] : [];
-  };
+  /** 今の Tab に並んでいる、ページのタブの id */
+  const shownIds = (kind: "browser" | "db") =>
+    (tabPanes.shown()?.refs ?? []).flatMap((r) =>
+      r.kind === kind ? r.id : [],
+    );
+  const tabOf = (id: string) =>
+    props.browserTabs.tabs().tabs.find((t) => t.id === id);
+  /** 今の Tab に出しているブラウザのタブ（ページ）。1 つの Pane だけを出している間は、それだけ */
+  const visiblePages = createMemo(() => {
+    const t = tabPanes.shown();
+    return shownIds("browser")
+      .filter((id) => !t?.zoomed || t.active === browserKey(id))
+      .flatMap((id) => tabOf(id) ?? []);
+  });
   const pageViews = props.browser
     ? createPageViews({
         os: ports.browser,
         tabs: () => props.browserTabs.tabs().tabs,
-        shown: shownPages,
+        shown: visiblePages,
         active: () => pages.shownBrowserTab()?.id,
         zoom: () => props.scale(),
         keys: () => interceptKeys(IS_MAC),
@@ -121,13 +141,11 @@ export function ContentArea(props: {
         ground: () => ground,
       })
     : undefined;
-  const tabOf = (id: string) =>
-    props.browserTabs.tabs().tabs.find((t) => t.id === id);
 
   // ---- Pane の中身（App ごとの描き方）----
   const pageContents = createMemo(
     mapArray(
-      () => shownPages().map((t) => t.id),
+      () => (props.browser ? shownIds("browser") : []),
       (id): PaneContent => ({
         id: browserKey(id),
         render: (view) => (
@@ -149,7 +167,7 @@ export function ContentArea(props: {
   );
   const dbContents = createMemo(
     mapArray(
-      () => [db.shownDbTab()?.id].flatMap((id) => id ?? []),
+      () => shownIds("db"),
       (id): PaneContent => ({
         id: dbKey(id),
         render: (view) => (
@@ -163,58 +181,134 @@ export function ContentArea(props: {
       }),
     ),
   );
-  const terminalContents = terminalPanes({
-    titleOf: (id) => termGroup()?.titles[id],
-    onUrl: pages.openUrl,
-    renderExtra: ({ pane, view, onClose, onLeave }) =>
-      pane.kind === "text" ? (
-        <TextView
-          pane={pane}
-          port={textPort(pane)}
-          active={view.active()}
-          hidden={view.hidden()}
-          place={view.place()}
-          onFocus={view.onFocus}
-          onClose={onClose}
-          focusRef={view.focusRef}
-        />
-      ) : (
-        <Dynamic
-          component={pane.kind === "video" ? VideoView : FileView}
-          pane={pane}
-          read={readExtra(pane)}
-          active={view.active()}
-          hidden={view.hidden()}
-          place={view.place()}
-          onFocus={view.onFocus}
-          onClose={onClose}
-          onLeave={onLeave}
-          focusRef={view.focusRef}
-        />
-      ),
-    onCloseExtra: (id) => termGroup()?.closeExtra(id),
-    onLeaveExtra: () => focusTerminal(),
-  });
+  /** ターミナルのタブ 1 つ（マシン target の ws）の Pane。同じタブには、いつも同じものを使う（土台が Pane を作り直さないように） */
+  const madePanes = new Map<string, () => PaneContent[]>();
+  function terminalsOf(target: string, ws: WorkspaceId): PaneContent[] {
+    const key = termKey(target, ws);
+    let made = madePanes.get(key);
+    if (!made) {
+      const group = () => groupOf(target, ws);
+      const contents = terminalPanes({
+        keyOf: (id) => paneKey(target, ws, id),
+        titleOf: (id) => group()?.titles[id],
+        onUrl: pages.openUrl,
+        renderExtra: ({ pane, view, onClose, onLeave }) =>
+          pane.kind === "text" ? (
+            <TextView
+              pane={pane}
+              port={textPort(target, ws, pane)}
+              active={view.active()}
+              hidden={view.hidden()}
+              place={view.place()}
+              onFocus={view.onFocus}
+              onClose={onClose}
+              focusRef={view.focusRef}
+            />
+          ) : (
+            <Dynamic
+              component={pane.kind === "video" ? VideoView : FileView}
+              pane={pane}
+              read={readExtra(target, ws, pane)}
+              active={view.active()}
+              hidden={view.hidden()}
+              place={view.place()}
+              onFocus={view.onFocus}
+              onClose={onClose}
+              onLeave={onLeave}
+              focusRef={view.focusRef}
+            />
+          ),
+        onCloseExtra: (id) => group()?.closeExtra(id),
+        onLeaveExtra: () => focusTerminal(),
+      });
+      made = () => contents(group()?.list ?? [], group()?.extras ?? []);
+      madePanes.set(key, made);
+    }
+    return made();
+  }
   // Detached Window に出している Terminal tab は、Main Window では描かない（#609）。同じターミナルを 2 つの画面が描くと、大きさと、
   // 出力を書き終えた知らせ（term.ack）を取り合う。ペインの部品を外し（シェルは止まらない）、代わりに 1 行だけ出す
   const DETACHED: PaneContent = {
     id: "detached",
     render: (view) => <NotePane view={view} text={T("terminal.detached")} />,
   };
-  const terminalTab = createMemo((): PaneTab => ({
-    panes: termDetached()
-      ? [DETACHED]
-      : terminalContents(terminals.termList(), terminals.termExtras()),
-    layout: terminals.termLayout(),
-    active: termDetached() ? DETACHED.id : termGroup()?.activeId,
-    zoomed: terminals.zoomed(),
-  }));
-  /** ブラウザのタブ・DB のタブ（中身が 1 つの Tab）。ターミナルのタブを出していれば undefined */
-  const pageTab = createMemo((): PaneTab | undefined => {
-    const panes = [...pageContents(), ...dbContents()];
-    return panes.length === 0
-      ? undefined
-      : { panes, layout: undefined, active: panes[0]?.id, zoomed: false };
+  /** ターミナルのタブだけの Tab */
+  const terminalTab = createMemo((): PaneTab => {
+    const f = props.focus();
+    if (!f || termDetached())
+      return {
+        panes: f ? [DETACHED] : [],
+        layout: undefined,
+        active: DETACHED.id,
+        zoomed: false,
+      };
+    const key = (id: string) => paneKey(f.target, f.id, id);
+    const g = groupOf(f.target, f.id);
+    return {
+      panes: terminalsOf(f.target, f.id),
+      layout: g?.layout && renamePanes(g.layout, key),
+      active: g?.activeId === undefined ? undefined : key(g.activeId),
+      zoomed: terminals.zoomed(),
+    };
+  });
+  /** つながっていないマシンのターミナルのタブの代わりに出す Pane（種類の違う Pane と並べているときだけ） */
+  const offline = createMemo(
+    mapArray(
+      () =>
+        (tabPanes.shown()?.refs ?? []).flatMap((r) =>
+          r.kind === "term" && !groupOf(r.target, r.ws)
+            ? JSON.stringify([r.target, r.ws])
+            : [],
+        ),
+      (at): PaneContent => {
+        const [target, ws] = JSON.parse(at) as [string, WorkspaceId];
+        return {
+          id: termKey(target, ws),
+          render: (view) => (
+            <NotePane
+              view={view}
+              text={T("terminal.offline", { machine: props.labelOf(target) })}
+            />
+          ),
+        };
+      },
+    ),
+  );
+  /** ターミナルのタブだけの Tab でないもの（ブラウザのタブ・DB のタブ・種類の違う Pane を並べた Tab）。ターミナルのタブを出していれば undefined */
+  const otherTab = createMemo((): PaneTab | undefined => {
+    const t = tabPanes.shown();
+    if (!t || (!t.mixed && t.refs[0].kind === "term")) return undefined;
+    const panes = [
+      ...t.refs.flatMap((r) =>
+        r.kind === "term" ? terminalsOf(r.target, r.ws) : [],
+      ),
+      ...pageContents(),
+      ...dbContents(),
+      ...offline(),
+    ];
+    return {
+      panes,
+      layout: withOffline(
+        t.tree,
+        offline().map((p) => p.id),
+      ),
+      active: panes.some((p) => p.id === t.active)
+        ? t.active
+        : panes.find((p) => t.active && p.id === leafRef(t.active))?.id,
+      zoomed: t.zoomed,
+    };
+  });
+  /** 出している Tab の裏で、描いたまま残すターミナルのタブ（出している Tab に並んでいれば、残すものは無い） */
+  const behind = createMemo((): PaneTab | undefined => {
+    const t = otherTab() && tabPanes.shown();
+    const f = props.focus();
+    return t &&
+      f &&
+      !t.refs.some(
+        (r) => r.kind === "term" && r.target === f.target && r.ws === f.id,
+      )
+      ? terminalTab()
+      : undefined;
   });
   return (
     <div
@@ -232,14 +326,12 @@ export function ContentArea(props: {
       <TerminalEnvContext.Provider value={terminalEnv}>
         <PaneGrid
           label={T("terminal.label")}
-          tab={pageTab() ?? terminalTab()}
-          behind={pageTab() ? terminalTab() : undefined}
+          tab={otherTab() ?? terminalTab()}
+          behind={behind()}
           othersText={othersText}
-          onBorder={(k, r) => termGroup()?.setBorder(k, r)}
+          onBorder={tabPanes.setBorder}
           litBorder={props.litSplit}
-          onActivate={(id) => {
-            if (!pageTab()) termGroup()?.activatePane(id);
-          }}
+          onActivate={(id) => void tabPanes.activate(id)}
           focusRef={(f) => props.focusUi.setPaneFocus(f)}
         />
       </TerminalEnvContext.Provider>
@@ -274,6 +366,19 @@ export function ContentArea(props: {
       </Show>
     </div>
   );
+}
+
+/** 木 tree の、つながっていないターミナルのタブ（offline は、その termKey）の Pane を、1 つの Pane にまとめたもの。 */
+function withOffline(
+  tree: PaneLayout | undefined,
+  offline: readonly string[],
+): PaneLayout | undefined {
+  if (!tree || offline.length === 0) return tree;
+  // まとめる Pane は、そのタブの最初の Pane の場所に出す（ほかは、PaneGrid が重なりとして外す）
+  return renamePanes(tree, (leaf) => {
+    const key = leafRef(leaf);
+    return offline.includes(key) ? key : leaf;
+  });
 }
 
 /** DB のタブ 1 つの Pane（#347）。 */

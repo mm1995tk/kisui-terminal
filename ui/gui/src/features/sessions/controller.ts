@@ -22,7 +22,11 @@ import { WorkspaceTrees } from "../file-tree/trees.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import { TermGroups } from "../terminal/group.ts";
-import { LayoutRecords, MachineLayouts } from "../terminal/layouts.ts";
+import {
+  LayoutRecords,
+  MachineLayouts,
+  type SharedTrees,
+} from "../terminal/layouts.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
@@ -65,6 +69,8 @@ export interface SessionHooks {
   pane(target: string, ev: PaneEvent, s: Session): void;
   /** マシン target の Terminal tab（ワークスペース ws）を、別の画面（Detached Window の画面）が描いているか（#609。TermGroup の remote）。無ければ、描いていない */
   termRemote?(target: string, ws: WorkspaceId): boolean;
+  /** 種類の違う Pane と 1 つの Tab に並んでいる Terminal tab の、並びの木（workspaces/mixed.ts）。無ければ、並べない */
+  sharedTrees?: SharedTrees;
 }
 
 /** createSessions が返す持ち物。 */
@@ -219,6 +225,7 @@ export function createSessions(deps: {
       port: s,
       records: layoutRecords,
       changed: (list) => showWorkspaces(list),
+      shared: hooks.sharedTrees,
     });
     layouts.set(target, layout);
     const group = new TermGroups(

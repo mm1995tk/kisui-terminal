@@ -83,7 +83,8 @@ export function tabEntries(s: GwsState, rows: readonly Row[]): TabEntry[] {
   for (const row of rows) {
     const g = s.list.find((x) => x.id === row.gws);
     if (!g) continue;
-    for (const item of row.tabs.items) {
+    // 種類の違う Pane を並べた Tab は、中身を 1 つずつの Tab として指す
+    for (const item of row.tabs.items.flatMap((i) => i.members ?? i)) {
       const ref = g.tabs.find((r) => refKey(r) === item.key);
       if (!ref) continue;
       out.push({
@@ -92,8 +93,8 @@ export function tabEntries(s: GwsState, rows: readonly Row[]): TabEntry[] {
         gws: g,
         target: ref.kind === "term" ? ref.target : LOCAL,
         ref,
-        shown: row.tabs.shown === item.key,
-        focused: row.tabs.focused && row.tabs.shown === item.key,
+        shown: row.tabs.active === item.key,
+        focused: row.tabs.focused && row.tabs.active === item.key,
       });
     }
   }
