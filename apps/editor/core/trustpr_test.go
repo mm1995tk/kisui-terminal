@@ -128,10 +128,16 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
-	settle(a, a.handleTrustKey("enter"))
+	settle(a, trustIt(a))
 	if !hasCommit(root, pr.HeadRefOid) || a.Review.Sync.NotFetched || !a.Review.Sync.Known {
 		t.Fatalf("not fetched after :trust: sync = %+v", a.Review.Sync)
 	}
+}
+
+// trustIt answers Trust to the question.
+func trustIt(a *Core) []Effect {
+	a.handleTrustKey("j") // from Don't trust, the last row, to the first one
+	return a.handleTrustKey("enter")
 }
 
 // Trusting the folder when the pull request opens fetches it and compares.
@@ -140,7 +146,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	settle(a, a.handleTrustKey("enter"))
+	settle(a, trustIt(a))
 	if !a.Gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
@@ -243,7 +249,7 @@ func TestTrustAnswerDropsAStalePR(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	a.Gd.PrSeq++ // diff mode closed, or another lookup started
-	if settle(a, a.handleTrustKey("enter")); a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+	if settle(a, trustIt(a)); a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the stale pull request was opened")
 	}
 	if !trust.IsTrusted(a.build().Config, root) {
@@ -266,7 +272,7 @@ func TestTrustQuestionKeepsThePR(t *testing.T) {
 	if q := a.Trust.Ask; !a.Trust.Restricted || q == nil || q.Reason != trust.OnPR || a.Trust.pr.open == nil {
 		t.Fatal("the question lost the pull request")
 	}
-	settle(a, a.handleTrustKey("enter"))
+	settle(a, trustIt(a))
 	if a.Trust.Restricted || !a.Gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the pull request was not opened after Trust")
 	}

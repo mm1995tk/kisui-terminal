@@ -3,7 +3,10 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // explorerApp is a Core with the keys in the tree of a folder that has
@@ -122,8 +125,22 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		t.Errorf("r to a file that exists: %q, status %+v", a.activePath(), a.Status)
 	}
 
-	pressKeys(a, "d")
-	answer(t, a, "app.confirmdelete", "y")
+	// one key answers whether to delete, and Enter and d are not an answer
+	for _, no := range []string{"n", "esc", "ctrl+c"} {
+		pressKeys(a, "d")
+		p := popupNamed(t, a, view.PopupConfirm)
+		if got := answers(p); p.Title != "app.confirmdelete(renamed.txt)" || !slices.Equal(got, []string{"y confirm.delete()", "n confirm.keep()"}) {
+			t.Fatalf("d asks %q, answers %q", p.Title, got)
+		}
+		if pressKeys(a, "enter", "d"); a.Confirm == nil {
+			t.Fatal("answered by a key that is not an answer")
+		}
+		pressKeys(a, no)
+		if _, err := os.Stat(at("renamed.txt")); err != nil || a.Confirm != nil {
+			t.Fatalf("%s: %v, asked %v", no, err, a.Confirm)
+		}
+	}
+	pressKeys(a, "d", "y")
 	if _, err := os.Stat(at("renamed.txt")); err == nil || a.Status.Msg.Key != "app.deleted" {
 		t.Errorf("d: %v, status %+v", err, a.Status)
 	}

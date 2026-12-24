@@ -16,7 +16,6 @@ const (
 	newFile question = iota
 	newFolder
 	rename
-	remove
 )
 
 // rel is path as it is shown: relative to the root.
@@ -64,7 +63,12 @@ func (t *Tree) Delete() []Outcome {
 	if n == nil {
 		return nil
 	}
-	return []Outcome{Ask{Question: msg.T("app.confirmdelete", t.rel(n.Path)), Initial: "", about: remove, path: n.Path}}
+	return []Outcome{Confirm{
+		Question: msg.T("app.confirmdelete", t.rel(n.Path)),
+		Yes:      msg.T("confirm.delete"),
+		No:       msg.T("confirm.keep"),
+		path:     n.Path,
+	}}
 }
 
 // Answered takes what the person entered for q.
@@ -76,8 +80,6 @@ func (t *Tree) Answered(q Ask, entered string) []Outcome {
 		return t.createFolder(entered)
 	case rename:
 		return t.renameTo(q.path, entered)
-	case remove:
-		return t.remove(q.path, entered)
 	}
 	return nil
 }
@@ -146,14 +148,11 @@ func (t *Tree) ShowRenamed(r Renamed) []Outcome {
 	return said(msg.T("app.renamed", t.rel(r.To)))
 }
 
-// remove deletes target when the person answered y.
-func (t *Tree) remove(target, answer string) []Outcome {
-	if strings.TrimSpace(strings.ToLower(answer)) != "y" {
-		return nil
-	}
-	if err := os.RemoveAll(target); err != nil {
+// Confirmed deletes the entry of q: the person said yes to it.
+func (t *Tree) Confirmed(q Confirm) []Outcome {
+	if err := os.RemoveAll(q.path); err != nil {
 		return failed(err)
 	}
 	t.Refresh()
-	return said(msg.T("app.deleted", t.rel(target)))
+	return said(msg.T("app.deleted", t.rel(q.path)))
 }

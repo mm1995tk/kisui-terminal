@@ -653,7 +653,7 @@ const keys: Popup = {
 const confirm: Popup = {
   name: "confirm",
   at: place("foot"),
-  title: "Discard the changes of config.go? (y/n)",
+  title: "Discard the unsaved changes of config.go and close it? (y/n)",
   body: [
     {
       kind: "list",
@@ -662,8 +662,8 @@ const confirm: Popup = {
       total: 2,
       flow: "line",
       items: [
-        { key: "y", label: null },
-        { key: "n", label: null },
+        { key: "y", label: [{ s: "Discard and close" }] },
+        { key: "n", label: [{ s: "Keep editing" }] },
       ],
     },
   ],
@@ -690,7 +690,7 @@ const trust: Popup = {
     },
     {
       kind: "list",
-      active: 0,
+      active: 1,
       top: 0,
       total: 2,
       items: [{ label: [{ s: "Trust" }] }, { label: [{ s: "Don't trust" }] }],
@@ -701,7 +701,7 @@ const trust: Popup = {
 const proposal: Popup = {
   name: "proposal",
   at: place("top"),
-  title: "config.go の変更（a: accept / r: reject）",
+  title: "config.go の変更（y: apply / n: reject）",
   body: [
     {
       kind: "text",

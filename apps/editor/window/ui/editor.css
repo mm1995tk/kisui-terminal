@@ -1241,20 +1241,14 @@
   line-height: var(--ed-row);
 }
 
+/* 問いの文に重ねない。開いている別のポップアップより先に答えるので、その上に出す */
 .ed-confirm {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  height: calc(var(--ed-row) + 6px);
-  background: var(--ed-palette-bg);
-}
-
-/* 問いの文に重ねない。開いている別のポップアップより先に答えるので、その上に出す */
-.ed-confirm[data-said] {
-  right: auto;
   left: 0;
   bottom: 100%;
   z-index: 6;
+  height: calc(var(--ed-row) + 6px);
+  background: var(--ed-palette-bg);
 }
 
 .ed-confirm .ed-toggle {
