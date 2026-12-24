@@ -13,7 +13,7 @@ name: kisui-terminal を作って Release に上げる
 #   updater は同じ pre-release の latest.json を見る。名前と identifier が違うので、普通の版と並べて入れられる。
 # - どちらの Release にも、リモートに入れる kisui-<os>-<cpu> と shj-<os>-<cpu>（nightly は kisui-nightly-…）と SHA256SUMS を
 #   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/editor/ から作る（apps/editor/packaging/build-shj.sh）。
-#   shj だけのリリース（shijimi-editor-release.yml）とは別のもの。Release の説明にその版を書く。
+#   shj だけの Release と npm（shijimi-editor-release.yml・shijimi-editor-nightly.yml）は、同じ release.yml・nightly.yml が別に出す。Release の説明にその版を書く。
 # - 自動更新を持つのは、ここで作る .dmg（.app.tar.gz）だけ（cargo の feature updater）。Nix で作る版は持たない。
 #
 # 上げるもの（<名前> は kisui-terminal か kisui-terminal-nightly）:

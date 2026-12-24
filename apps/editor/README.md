@@ -24,7 +24,7 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 
 ## Installation
 
-> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/editor/` in mm1995tk/kisui-terminal). The releases and the nightly on npm still come from the old repository. Only the way to install the nightly with Nix changes.
+> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/editor/` in mm1995tk/kisui-terminal). The nightly comes from here. The latest stable release is still the one of the old repository; the next one will come from here.
 
 ```sh
 nix run github:mm1995tk/shijimi-editor/release   # run it right away
@@ -36,7 +36,7 @@ npm install -g shijimi-editor                                     # installs bot
 
 All of them get the latest release: the Nix commands follow the `release` branch, `go install` takes the newest tag, and npm takes the binaries published at release time. The same binaries are also attached to each [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) as `shj-<os>-<cpu>` (`shj-linux-x64`, `shj-linux-arm64` and `shj-darwin-arm64`; macOS on Intel is not supported). Unreleased changes on `main` are not included.
 
-To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`nightly` pre-release](https://github.com/mm1995tk/shijimi-editor/releases/tag/nightly) as `shj-nightly-<os>-<cpu>`.
+To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`shj-nightly` pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/shj-nightly) as `shj-nightly-<os>-<cpu>`.
 
 ```sh
 nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly

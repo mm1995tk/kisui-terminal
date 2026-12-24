@@ -66,8 +66,8 @@ schema = 3
     hash = 'sha256-kd7GO+bExbWUNCZXtX/zwG4pn2ZYEYuEfIR2KfTHqMQ='
 
   [mod.'github.com/go-sql-driver/mysql']
-    version = 'v1.10.2'
-    hash = 'sha256-68Ew7qY3zLhr9DW8xOS1ZA08Wbf+JNzQze1ppkgFEAc='
+    version = 'v1.11.0'
+    hash = 'sha256-0FH3XLluB5BaZR8boJIGnUpQzYP5BfZvNKr0krU3U0w='
 
   [mod.'github.com/gorilla/websocket']
     version = 'v1.5.3'
