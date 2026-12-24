@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
@@ -70,16 +71,20 @@ func (a *App) resolveMux() {
 	want := tuicfg.Of(a.core.Cfg).Terminal.Multiplexer
 	explicit := want != "auto" && want != "" && want != "none"
 	kind := want
-	if want == "auto" || want == "" {
-		kind = mux.Detect(os.Getpid(), m.parents)
+	var around []string
+	if want != "none" {
+		around = mux.Around(os.Getpid(), m.parents)
 	}
-	if kind != "" && kind != "none" {
+	if !explicit && len(around) > 0 {
+		kind = around[0]
+	}
+	if explicit || len(around) > 0 {
 		switch b := m.makeBackend(kind); {
 		case b == nil:
 			if explicit {
 				a.core.Status.Info(keyMuxUnsupported, want)
 			}
-		case !mux.Usable(kind):
+		case !slices.Contains(around, kind) || !mux.Usable(kind):
 			if explicit {
 				a.core.Status.Info(keyMuxUnavailable, want)
 			}

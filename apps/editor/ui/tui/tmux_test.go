@@ -96,6 +96,7 @@ func tmuxApp(t *testing.T) (*App, *fakeTmux) {
 		return nil
 	}
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "tmux"
+	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "systemd")
 	return a, f
 }
 

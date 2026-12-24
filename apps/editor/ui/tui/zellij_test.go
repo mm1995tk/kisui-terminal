@@ -81,6 +81,7 @@ func zellijApp(t *testing.T) (*App, *fakeZellij) {
 		return nil
 	}
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "zellij"
+	a.mux.parents = fakeChain("shj", "zsh", "zellij", "systemd")
 	return a, f
 }
 

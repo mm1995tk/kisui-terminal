@@ -110,6 +110,8 @@
 | `"cmux"` | macOS の cmux（`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` が必要）。ペインは隠せない |
 | `"none"` | マルチプレクサの中でも、いつもターミナルパネルを使う |
 
+名前を書いたときも、`"auto"` と同じように親プロセスをたどり、shijimi がそのマルチプレクサの中で動いているときだけ使います。kisui-terminal を起動した所のマルチプレクサは、環境変数が残っていても使いません。
+
 ## config.toml の例
 
 ```toml

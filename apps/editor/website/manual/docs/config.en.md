@@ -110,6 +110,8 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 | `"cmux"` | cmux on macOS (needs `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID`). It cannot hide the pane |
 | `"none"` | Always the terminal panel, even inside a multiplexer |
 
+A name is used only when shijimi runs inside that multiplexer, which it finds the same way as `"auto"`. One that kisui-terminal was started from does not count, although its variables are set.
+
 ## Example config.toml
 
 ```toml

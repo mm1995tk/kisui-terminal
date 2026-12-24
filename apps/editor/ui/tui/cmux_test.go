@@ -69,6 +69,7 @@ func cmuxApp(t *testing.T) (*App, *fakeCmux) {
 		return nil
 	}
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "cmux"
+	a.mux.parents = fakeChain("shj", "zsh", "cmux", "systemd")
 	return a, f
 }
 

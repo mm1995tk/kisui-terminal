@@ -2,6 +2,7 @@ package mux
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -70,24 +71,24 @@ func TestZellijPaneName(t *testing.T) {
 	}
 }
 
-// The innermost multiplexer is found, and one that kisui-terminal was started
-// from is not.
-func TestDetectStopsAtKisui(t *testing.T) {
-	for want, chain := range map[string][]string{
-		"tmux":  {"shj", "zsh", "tmux: server", "herdr", "systemd"},
-		"herdr": {"shj", "zsh", "/opt/herdr", "kisui", "systemd"},
-		"":      {"shj", "zsh", "/opt/kisui-nightly", "tmux: server", "systemd"},
+// The multiplexers are found from the inside, and one that kisui-terminal was
+// started from is not.
+func TestAroundStopsAtKisui(t *testing.T) {
+	for _, c := range []struct{ chain, want []string }{
+		{chain: []string{"shj", "zsh", "tmux: server", "zsh", "herdr", "systemd"}, want: []string{"tmux", "herdr"}},
+		{chain: []string{"shj", "zsh", "/opt/herdr", "kisui", "tmux: server", "systemd"}, want: []string{"herdr"}},
+		{chain: []string{"shj", "zsh", "/opt/kisui-nightly", "tmux: server", "systemd"}, want: nil},
 	} {
 		// The process of pid i+100 is chain[i], and its parent is the next one.
 		parents := func(pid int) (int, string, bool) {
 			i := pid - 100
-			if i < 0 || i >= len(chain) {
+			if i < 0 || i >= len(c.chain) {
 				return 0, "", false
 			}
-			return pid + 1, chain[i], true
+			return pid + 1, c.chain[i], true
 		}
-		if got := Detect(100, parents); got != want {
-			t.Errorf("%v: %q, want %q", chain, got, want)
+		if got := Around(100, parents); !slices.Equal(got, c.want) {
+			t.Errorf("%v: %q, want %q", c.chain, got, c.want)
 		}
 	}
 }
