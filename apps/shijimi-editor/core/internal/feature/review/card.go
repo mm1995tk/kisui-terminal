@@ -191,14 +191,14 @@ func (s *State) DeleteCard() []Outcome {
 func (s *State) ReplyCard() []Outcome {
 	t := s.Card.Thread
 	return s.Compose(msg.T("rv.replylabel").Add(where(t)), "", nil, func(body string) []Outcome {
-		return append(said(msg.T("rv.replying")), Reply{ID: t.ID, Body: body})
+		return append(said(msg.T("rv.replying")), Reply{PR: s.pr, ID: t.ID, Body: body})
 	})
 }
 
 // ResolveCard resolves the thread of the card, or reopens it.
 func (s *State) ResolveCard() []Outcome {
 	t := s.Card.Thread
-	return []Outcome{Resolve{ID: t.ID, Resolve: !t.Resolved}}
+	return []Outcome{Resolve{PR: s.pr, ID: t.ID, Resolve: !t.Resolved}}
 }
 
 // ApplySuggestion puts the suggestion of the card's thread in the file. stale

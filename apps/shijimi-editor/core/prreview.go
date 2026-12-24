@@ -49,20 +49,20 @@ func (a *Core) reviewed(outcomes []review.Outcome) []Effect {
 		case review.Apply:
 			effs = append(effs, a.applySuggestion(o)...)
 		case review.SetViewed:
-			root, pr := a.Root, a.Gd.Pr
+			root, pr := a.Root, o.PR
 			effs = append(effs, async(func() Event {
 				return viewedMsg{Num: pr.Number, Path: o.Path, Viewed: o.Viewed, Err: prhost.SetViewed(root, pr, o.Path, o.Viewed)}
 			})...)
 		case review.Send:
-			root, pr := a.Root, a.Gd.Pr
-			effs = append(effs, async(func() Event { return sendReview(root, pr, o) })...)
+			root := a.Root
+			effs = append(effs, async(func() Event { return sendReview(root, o) })...)
 		case review.Reply:
-			root, pr := a.Root, a.Gd.Pr
+			root, pr := a.Root, o.PR
 			effs = append(effs, async(func() Event {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Reply(root, pr, o.ID, o.Body)))
 			})...)
 		case review.Resolve:
-			root, pr := a.Root, a.Gd.Pr
+			root, pr := a.Root, o.PR
 			effs = append(effs, async(func() Event {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Resolve(root, pr, o.ID, o.Resolve)))
 			})...)
@@ -84,14 +84,14 @@ func (a *Core) loadReview() []Effect {
 	if a.Gd.Pr == nil {
 		return nil
 	}
-	return a.reviewed(a.Review.Load())
+	return a.reviewed(a.Review.Load(a.Gd.Pr))
 }
 
 // fetchReview fetches the pull request's head commit, compares it with HEAD
 // and reads its comments and viewed files. In a folder that is not trusted it
 // fetches nothing and says so: the comparison uses what the repository has.
 func (a *Core) fetchReview(o review.Load) []Effect {
-	root, pr, fetch := a.Root, a.Gd.Pr, !a.gitRestricted()
+	root, pr, fetch := a.Root, o.PR, !a.gitRestricted()
 	return async(func() Event {
 		if fetch {
 			prhost.Fetch(root, pr)
@@ -241,15 +241,15 @@ func (a *Core) startSubmit(v review.Verdict) []Effect {
 	return a.reviewed(a.Review.StartSend(v, a.Gd.Pr))
 }
 
-// sendReview sends the review o of pr. A review that went out, but not as it was
+// sendReview sends the review o. A review that went out, but not as it was
 // asked for (prhost.SentBut), is a sent one: the host's words are shown in
 // place of the usual ones.
-func sendReview(root string, pr *prdata.Info, o review.Send) reviewSentMsg {
-	err := prhost.Submit(root, pr, string(o.Verdict), o.Body, o.Threads)
+func sendReview(root string, o review.Send) reviewSentMsg {
+	err := prhost.Submit(root, o.PR, string(o.Verdict), o.Body, o.Threads)
 	if but, ok := errors.AsType[*prhost.SentBut](err); ok {
-		return reviewSentMsg(o.SentAs(pr.Number, but.Msg))
+		return reviewSentMsg(o.SentAs(o.PR.Number, but.Msg))
 	}
-	return reviewSentMsg(o.Sent(pr.Number, err))
+	return reviewSentMsg(o.Sent(o.PR.Number, err))
 }
 
 // ---- the comment card ----

@@ -489,3 +489,69 @@ func TestComposerAsksNoKeyReleases(t *testing.T) {
 		t.Error("key releases asked for while composing")
 	}
 }
+
+// When the list of changes cannot be read any more, diff mode goes back to
+// comparing with HEAD, and shows no pull request. What is being written for the
+// pull request by then, and what its open card does, still go to it.
+func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
+	press := func(a *Core, code rune, mod keys.Mod) []Effect {
+		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+	}
+	write := func(a *Core) []Effect {
+		a.Review.Composer.Ta.SetValue("looks fine")
+		return press(a, keys.KeyEnter, keys.ModCtrl)
+	}
+	card := func(a *Core) {
+		if a.ReviewKey("t"); a.Review.Card == nil {
+			t.Fatal("setup: no card")
+		}
+	}
+	for _, c := range []struct {
+		what string
+		open func(a *Core)          // before the list fails
+		send func(a *Core) []Effect // after it
+	}{
+		{
+			what: "a review",
+			open: func(a *Core) { a.ReviewKey("S") },
+			send: write,
+		},
+		{
+			what: "a reply",
+			open: func(a *Core) { card(a); press(a, 'r', 0) },
+			send: write,
+		},
+		{
+			what: "a thread resolved",
+			open: card,
+			send: func(a *Core) []Effect { return press(a, 'x', 0) },
+		},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			fakeGH(t, "{}")
+			a, _ := prApp(t)
+			thread := prdata.Thread{
+				ID:       "T",
+				Path:     "a.txt",
+				Lines:    prline.Line(prline.Head, 10),
+				Comments: []prdata.Comment{{Author: "r", Body: "x", Created: time.Time{}}},
+				File:     false,
+				Resolved: false,
+				Outdated: false,
+				Pending:  false,
+			}
+			a.Review.Threads = []*prdata.Thread{&thread}
+			a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+			c.open(a)
+			gitIn(t, a.Root, "branch", "-q", "-D", "main")
+			settle(a, a.ReloadChanges())
+			if a.Gd.PrShown() || !a.Status.Err {
+				t.Fatalf("setup: the list was read: %s", tt(a.Status.Msg))
+			}
+			sent, ok := runOf(t, c.send(a)).(reviewSentMsg)
+			if !ok || sent.Num != 7 {
+				t.Errorf("sent: %+v", sent)
+			}
+		})
+	}
+}

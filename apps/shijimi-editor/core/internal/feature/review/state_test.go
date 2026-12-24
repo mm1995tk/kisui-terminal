@@ -124,9 +124,10 @@ func TestShowKeepsOrDropsTheReview(t *testing.T) {
 func TestTakeTheLastLoadOnly(t *testing.T) {
 	was, fresh := thread("T", head(3), "x"), thread("T", head(3), "x", "reply")
 	s := reviewing(was)
-	s.Load()
-	load, ok := s.Load()[0].(Load)
-	if !ok {
+	pr := pull(7, "")
+	s.Load(pr)
+	load, ok := s.Load(pr)[0].(Load)
+	if !ok || load.PR != pr {
 		t.Fatal("nothing to load")
 	}
 	loaded := func(seq, num int, err error, threads ...*prdata.Thread) Loaded {
@@ -300,8 +301,9 @@ func TestSendTheReview(t *testing.T) {
 	if key := notice(t, outs); key != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.Card == nil {
 		t.Errorf("a failed send: %#v, %d pending", outs, len(s.Pending))
 	}
-	outs = s.TakeSent(send.Sent(7, nil), pull(7, ""))
-	if len(outs) != 2 || outs[1] != (Load{Seq: s.Seq}) || !slices.Equal(s.Pending, []*prdata.Thread{later}) || s.Card != nil {
+	shown := pull(7, "")
+	outs = s.TakeSent(send.Sent(7, nil), shown)
+	if len(outs) != 2 || outs[1] != (Load{Seq: s.Seq, PR: shown}) || !slices.Equal(s.Pending, []*prdata.Thread{later}) || s.Card != nil {
 		t.Errorf("sent: %#v, pending %v", outs, s.Pending)
 	}
 	// it went to a pull request that is not shown any more
@@ -320,6 +322,20 @@ func TestSendNeedsSomething(t *testing.T) {
 		if sent != want {
 			t.Errorf("%s without a word: %#v", v, outs)
 		}
+	}
+}
+
+// What is sent goes to the pull request that the review belongs to, as it was
+// last read, also when diff mode compares with HEAD by then.
+func TestSendToThePullRequestOfTheReview(t *testing.T) {
+	s := reviewing()
+	s.StartSend(Approve, pull(7, ""))
+	last := pull(7, "")
+	s.Load(last)
+	s.Show(nil)
+	outs := write(t, s, "")
+	if send, ok := outs[len(outs)-1].(Send); !ok || send.PR != last {
+		t.Errorf("to send: %#v", outs)
 	}
 }
 
@@ -342,15 +358,15 @@ func TestCardKeys(t *testing.T) {
 	}
 	s.open(theirs, "a.go")
 	s.ReplyCard()
-	if outs := write(t, s, "ok"); len(outs) != 2 || outs[1] != (Reply{ID: "T", Body: "ok"}) {
+	if outs := write(t, s, "ok"); len(outs) != 2 || outs[1] != (Reply{PR: s.pr, ID: "T", Body: "ok"}) {
 		t.Errorf("reply: %#v", outs)
 	}
-	if outs := s.ResolveCard(); len(outs) != 1 || outs[0] != (Resolve{ID: "T", Resolve: true}) {
+	if outs := s.ResolveCard(); len(outs) != 1 || outs[0] != (Resolve{PR: s.pr, ID: "T", Resolve: true}) {
 		t.Errorf("resolve: %#v", outs)
 	}
 	theirs.Resolved = true
 	outs := s.ResolveCard()
-	if len(outs) != 1 || outs[0] != (Resolve{ID: "T", Resolve: false}) {
+	if len(outs) != 1 || outs[0] != (Resolve{PR: s.pr, ID: "T", Resolve: false}) {
 		t.Errorf("reopen: %#v", outs)
 	}
 	if r, ok := outs[0].(Resolve); !ok || r.Sent(7, nil).Done.Key != "rv.reopened" {
@@ -440,7 +456,7 @@ func TestViewed(t *testing.T) {
 	if key := notice(t, s.ToggleViewed("", pull(7, ""))); key != "rv.openfile" {
 		t.Errorf("no file: %s", key)
 	}
-	if outs := s.ToggleViewed("a.go", pull(7, "")); len(outs) != 1 || outs[0] != (SetViewed{Path: "a.go", Viewed: true}) {
+	if outs := s.ToggleViewed("a.go", s.pr); len(outs) != 1 || outs[0] != (SetViewed{PR: s.pr, Path: "a.go", Viewed: true}) {
 		t.Errorf("mark: %#v", outs)
 	}
 	set := ViewedSet{Num: 7, Path: "a.go", Viewed: true, Err: nil}
@@ -456,7 +472,7 @@ func TestViewed(t *testing.T) {
 			t.Errorf("host %q: %s", host, key)
 		}
 	}
-	if outs := s.ToggleViewed("a.go", pull(7, "")); len(outs) != 1 || outs[0] != (SetViewed{Path: "a.go", Viewed: false}) {
+	if outs := s.ToggleViewed("a.go", s.pr); len(outs) != 1 || outs[0] != (SetViewed{PR: s.pr, Path: "a.go", Viewed: false}) {
 		t.Errorf("take the mark away: %#v", outs)
 	}
 }

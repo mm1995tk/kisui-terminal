@@ -136,20 +136,20 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
 	} {
 		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
-		m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads})
+		m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads})
 		if m.Err != nil || m.Done.Key != "gl.notrequested" || len(m.Threads) != 1 {
 			t.Errorf("%s: the end of sending is %+v", c.what, m)
 		}
 	}
 	// taken: the usual words
 	fakeGlab(t, glabfake.New().Answer)
-	if m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || m.Done.Key != "rv.submitted" {
+	if m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || m.Done.Key != "rv.submitted" {
 		t.Errorf("a request GitLab took: the end of sending is %+v", m)
 	}
 	// a comment and an approval do not ask who requested changes
 	for _, event := range []review.Verdict{review.CommentOnly, review.Approve} {
 		calls := fakeGlab(t, glabfake.NewWith(`[]`, "").Answer)
-		if m := sendReview(root, pr, review.Send{Verdict: event, Body: "body", Threads: nil}); m.Err != nil || m.Done.Key != "rv.submitted" {
+		if m := sendReview(root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || m.Done.Key != "rv.submitted" {
 			t.Errorf("%s: the end of sending is %+v", event, m)
 		}
 		for _, call := range *calls {
@@ -160,7 +160,7 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	}
 	// a failure stays a failure
 	fakeGlab(t, glabfake.NewWith(`[]`, "POST projects/42/merge_requests/7/draft_notes/bulk_publish").Answer)
-	if m := sendReview(root, pr, review.Send{Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
+	if m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
 		t.Errorf("a failed send: the end of sending is %+v", m)
 	}
 }
@@ -174,6 +174,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	pr := *a.Gd.Pr
 	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
 	a.Gd.Pr = &pr
+	a.Review.Show(&pr)
 	calls := fakeGlab(t, glabfake.New().Answer)
 	// posts are the runs that change something on the host since the last look
 	posts := func() []string {

@@ -13,6 +13,7 @@ import (
 // top of the repository, as the hosts name them.
 type State struct {
 	Num     int              // the pull request this state belongs to
+	pr      *prdata.Info     // that pull request as it was last read; nil = none
 	Threads []*prdata.Thread // from the host
 	Pending []*prdata.Thread // written here, sent with the review
 	Viewed  map[string]bool
@@ -23,10 +24,11 @@ type State struct {
 	Composer *Composer // the editor of a comment; nil = none
 }
 
-// newState is the review of pull request num, with nothing read.
-func newState(num int) State {
+// newState is the review of pull request num, which is pr, with nothing read.
+func newState(num int, pr *prdata.Info) State {
 	return State{
 		Num:     num,
+		pr:      pr,
 		Threads: nil,
 		Pending: nil,
 		Viewed:  nil,
@@ -43,7 +45,7 @@ func newState(num int) State {
 }
 
 // NewState is the review of no pull request.
-func NewState() State { return newState(0) }
+func NewState() State { return newState(0, nil) }
 
 // Show takes diff mode opening, or going to other sides, with the pull request
 // pr (nil: against HEAD). The card closes. With another pull request, what was
@@ -51,11 +53,15 @@ func NewState() State { return newState(0) }
 // coming back.
 func (s *State) Show(pr *prdata.Info) {
 	s.Card = nil
-	if pr == nil || s.Num == pr.Number {
+	if pr == nil {
+		return
+	}
+	if s.Num == pr.Number {
+		s.pr = pr
 		return
 	}
 	composer := s.Composer
-	*s = newState(pr.Number)
+	*s = newState(pr.Number, pr)
 	s.Composer = composer
 }
 
@@ -79,10 +85,11 @@ type Loaded struct {
 	Err  error // the review could not be read; Sync still holds
 }
 
-// Load reads the review of the pull request shown.
-func (s *State) Load() []Outcome {
+// Load reads the review of pr, the pull request shown.
+func (s *State) Load(pr *prdata.Info) []Outcome {
 	s.Seq++
-	return []Outcome{Load{Seq: s.Seq}}
+	s.pr = pr
+	return []Outcome{Load{Seq: s.Seq, PR: pr}}
 }
 
 // Take takes what a load found, unless a newer one was started or shown (the
@@ -212,7 +219,7 @@ func (s *State) ToggleViewed(p string, pr *prdata.Info) []Outcome {
 	if pr.ID == "" {
 		return nil
 	}
-	return []Outcome{SetViewed{Path: p, Viewed: !s.Viewed[p]}}
+	return []Outcome{SetViewed{PR: pr, Path: p, Viewed: !s.Viewed[p]}}
 }
 
 // TakeViewed takes how marking a file went, unless shown (the pull request

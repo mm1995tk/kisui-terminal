@@ -40,7 +40,7 @@ func (s *State) StartSend(v Verdict, pr *prdata.Info) []Outcome {
 		if v != Approve && body == "" && n == 0 {
 			return refused(msg.T("rv.needbody"))
 		}
-		return append(said(msg.T("rv.submitting")), Send{Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
+		return append(said(msg.T("rv.submitting")), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
 	})
 }
 
@@ -100,5 +100,5 @@ func (s *State) TakeSent(m Sent, shown *prdata.Info) []Outcome {
 	if shown == nil || shown.Number != m.Num {
 		return out
 	}
-	return append(out, s.Load()...)
+	return append(out, s.Load(shown)...)
 }

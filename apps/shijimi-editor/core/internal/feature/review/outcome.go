@@ -11,14 +11,18 @@ import (
 // give back what is left to do, in order. Nil means nothing is.
 //
 // Load, SetViewed, Send, Reply and Resolve are for the host of the pull request
-// that diff mode compares with when they come back, and run off the main loop.
+// PR, and run off the main loop. PR is the one that the review belongs to, also
+// when diff mode has gone back to comparing with HEAD since.
 //
 //sumtype:decl
 type Outcome interface{ isOutcome() }
 
 // Load is a read of the review: give what the host has, and how HEAD stands
 // against the head commit, to State.Take as a Loaded with this Seq.
-type Load struct{ Seq int }
+type Load struct {
+	Seq int
+	PR  *prdata.Info
+}
 
 // Reread says that the list of changes is to be read again: the head commit
 // may have just arrived.
@@ -53,12 +57,14 @@ type Goto struct {
 // SetViewed is a file to mark as viewed, or not viewed: give how it went to
 // State.TakeViewed as a ViewedSet.
 type SetViewed struct {
+	PR     *prdata.Info
 	Path   string
 	Viewed bool
 }
 
 // Send is a review to send: give how it went (Sent, SentAs) to State.TakeSent.
 type Send struct {
+	PR      *prdata.Info
 	Verdict Verdict
 	Body    string
 	Threads []*prdata.Thread // the comments written here that go with it
@@ -67,6 +73,7 @@ type Send struct {
 // Reply is a reply to send to the thread ID: give how it went to
 // State.TakeSent.
 type Reply struct {
+	PR   *prdata.Info
 	ID   string
 	Body string
 }
@@ -74,6 +81,7 @@ type Reply struct {
 // Resolve is the thread ID to resolve, or to reopen when Resolve is false:
 // give how it went to State.TakeSent.
 type Resolve struct {
+	PR      *prdata.Info
 	ID      string
 	Resolve bool
 }
