@@ -402,3 +402,18 @@ func BenchmarkTyping(b *testing.B) {
 	b.ReportMetric(float64(n)/float64(b.N), "bytes/key")
 	b.ReportMetric(float64(frames.Microseconds())/float64(b.N), "us/frame")
 }
+
+// The first screen is laid out for the width, so a narrower window has nothing
+// of it to scroll to.
+func TestFirstScreenFits(t *testing.T) {
+	s := newTestSession(t, folder(t, map[string]string{"a.txt": "x\n"}), "")
+	w := newWindow()
+	w.take(t, s.frame())
+	send(s, `{"t":"size","cols":60,"rows":40,"main":{"cols":35,"rows":30},"side":{"cols":24,"rows":36},"borders":{}}`)
+	w.take(t, s.frame())
+	var m linesMsg
+	w.get(t, "lines 0.text", &m)
+	if m.Wide > 35 {
+		t.Errorf("wide = %d in a pane of 35 cells", m.Wide)
+	}
+}

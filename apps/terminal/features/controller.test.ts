@@ -1,11 +1,12 @@
-// フォーカスしているペインだけを出す（Cmd+Shift+Enter・shj の頼み）の決まりを確かめる（#551）。
+// フォーカスしているペインだけを出す（Cmd+Shift+Enter・shj の頼み）の決まり（#551）と、App のペインの隣のターミナルを確かめる。
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
 import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
-import type { TermGroup, TermGroups } from "./group.ts";
+import { TermGroup, type TermGroups } from "./group.ts";
+import type { TermPort } from "./link.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
 registerHooks({
@@ -51,7 +52,7 @@ function fakeGroup(ids: string[]) {
   return g;
 }
 
-function setup(first: Workspace) {
+function setup(first: Workspace, real?: TermGroup) {
   const group = fakeGroup(["t1", "t2"]);
   const [workspaces, setWorkspaces] = createSignal<Record<string, Workspace[]>>(
     { local: [first] },
@@ -68,7 +69,9 @@ function setup(first: Workspace) {
           "local",
           {
             get: (id: string) =>
-              id === "w1" ? (group as unknown as TermGroup) : undefined,
+              id === "w1"
+                ? (real ?? (group as unknown as TermGroup))
+                : undefined,
           } as unknown as TermGroups,
         ],
       ]),
@@ -163,6 +166,71 @@ describe("フォーカスしているペインだけを出す", () => {
     terminals.paneHide("local", "w1");
     assert.equal(group.activeId, "t2");
     assert.equal(terminals.zoomed(), true);
+    dispose();
+  });
+});
+
+describe("App のペインの隣のターミナル", () => {
+  it("最初の頼みで下に分けて足し、次からは同じものを使う。隠すと、App のペインだけを出す", async () => {
+    const calls: { method: string; params: any }[] = [];
+    let next = 1;
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        return (
+          method === "term.create" ? { termId: `t${++next}`, pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const w = ws({ terms: [], extras: [x1] });
+    const group = new TermGroup(
+      port,
+      { id: "w1", terms: ["t1"], extras: [x1] },
+      () => {},
+    );
+    group.activateExtra("x1");
+    const { terminals, dispose } = setup(w, group);
+    const at = { target: "local", ws: "w1", pane: "x1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    await terminals.appTerminal(at, "hide", ""); // まだ無いものは隠さない
+    assert.equal(terminals.zoomed(), false);
+    // 続けて頼んでも、足すのは 1 つ
+    await Promise.all([
+      terminals.appTerminal(at, "run", "make"),
+      terminals.appTerminal(at, "paste", "x"),
+    ]);
+    assert.deepEqual(
+      sent("term.create").map((p) => p.split),
+      [{ target: "x1", dir: "down" }],
+    );
+    assert.deepEqual(
+      sent("term.input").map((p) => [p.termId, atob(p.data)]),
+      [
+        ["t2", "make\r"],
+        ["t2", "x"],
+      ],
+    );
+    assert.equal(group.activeId, "t2");
+
+    group.activateExtra("x1");
+    await terminals.appTerminal(at, "toggle", "");
+    assert.equal(terminals.zoomed(), true);
+    assert.equal(group.activeId, "x1");
+    await terminals.appTerminal(at, "toggle", "");
+    assert.equal(terminals.zoomed(), false);
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 1);
     dispose();
   });
 });

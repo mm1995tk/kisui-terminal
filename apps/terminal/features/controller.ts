@@ -9,13 +9,13 @@ import type {
   ExtraPane,
   Requests,
   SplitDir,
+  TermId,
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
 import { createAppPort } from "#gui/features/apps/link.ts";
-import type { AppPort } from "#gui/features/apps/port.ts";
-import type { TextPort } from "#gui/features/text-view/port.ts";
+import type { AppPort, AppTerminalAct } from "#gui/features/apps/port.ts";
 import type { WorkspaceFocus } from "#gui/features/workspaces/rows.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 
@@ -177,33 +177,6 @@ export function createTerminals(deps: {
     };
   }
 
-  /** マシン target のタブ workspaceId の、文字のペイン（試作）の行をもらう口。 */
-  function textPort(
-    target: string,
-    workspaceId: WorkspaceId,
-    pane: ExtraPane,
-  ): TextPort {
-    const s = sessions()[target];
-    const ask = () => {
-      if (!s) throw new Error(T("status.disconnected"));
-      return { s, at: { workspaceId, id: pane.id } };
-    };
-    return {
-      open: async () => {
-        const { s, at } = ask();
-        return s.request("text.open", at);
-      },
-      lines: async (from, to) => {
-        const { s, at } = ask();
-        return s.request("text.lines", { ...at, from, to });
-      },
-      onChanged: (handler) =>
-        s?.onTextChanged((n) => {
-          if (n.workspaceId === workspaceId && n.id === pane.id) handler();
-        }) ?? (() => {}),
-    };
-  }
-
   /** マシン target のタブ workspaceId の、App のペインの App とやりとりする口。 */
   function appPort(
     target: string,
@@ -229,6 +202,50 @@ export function createTerminals(deps: {
     if (!g || !(await g.add(dir, at.pane, opts))) return undefined;
     focusTerminal();
     return g.activeId;
+  }
+
+  /** App のペイン（マシン・タブ・ペイン）が足したターミナルの id。App のペイン 1 つに 1 つを、使い回す */
+  const appTerms = new Map<string, TermId>();
+  /** App のペインごとの、最後の頼み。足し終わる前に次の頼みが来ても、2 つ足さないように、順に行う */
+  const appTermWork = new Map<string, Promise<void>>();
+  /**
+   * マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。
+   * ターミナルが無ければ、App のペインを下に分けて足す。隠すのは、App のペインだけを出すこと（ターミナルは止めない）。
+   */
+  function appTerminal(
+    at: { target: string; ws: WorkspaceId; pane: string },
+    act: AppTerminalAct,
+    text: string,
+  ): Promise<void> {
+    const key = JSON.stringify([at.target, at.ws, at.pane]);
+    const work = (appTermWork.get(key) ?? Promise.resolve()).then(async () => {
+      const g = groupOf(at.target, at.ws);
+      if (!g) return;
+      const link = () => g.list.find((l) => l.id === appTerms.get(key));
+      const used = link();
+      const seen = !!used && !isZoomed(at.target, at.ws);
+      if (act === "hide" || (act === "toggle" && seen)) {
+        if (!seen) return;
+        g.activateExtra(at.pane);
+        zoomWs(at.target, at.ws, true);
+        return;
+      }
+      if (used) paneShow(at.target, at.ws, used.id);
+      else {
+        const made = await splitPane("down", at);
+        if (made === undefined) return;
+        appTerms.set(key, made);
+      }
+      if (act === "run" || act === "paste")
+        link()?.input(
+          new TextEncoder().encode(act === "run" ? `${text}\r` : text),
+        );
+    });
+    appTermWork.set(
+      key,
+      work.catch(() => {}),
+    );
+    return work;
   }
 
   /**
@@ -269,8 +286,8 @@ export function createTerminals(deps: {
     /** shj が動画などのペインを出した回数（ツリーで押したファイルの返事で、動画のペインから奪い返さないため） */
     extraShown: () => extraShown,
     readExtra,
-    textPort,
     appPort,
+    appTerminal,
     splitPane,
     openPaneIn,
   };

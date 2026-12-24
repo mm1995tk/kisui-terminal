@@ -237,6 +237,7 @@ export const en = {
   "err.cd.running":
     "A program is running in the terminal. Finish it and try again.",
   "err.url.open": "Could not open the URL",
+  "err.url.scheme": "Only http and https URLs can be opened: {url}",
   "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
@@ -639,7 +640,6 @@ export const en = {
     "The panes of this tab cannot be shown because its machine is not connected.",
   "termWindow.kind.terminal": "Terminal",
   "termWindow.kind.video": "Video",
-  "termWindow.kind.text": "Text",
   "termWindow.kind.app": "App",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
@@ -1041,8 +1041,12 @@ export const en = {
   "file.wrongType":
     "Cannot open the {what}: the file is not of a type this pane shows ({path})",
   "app.failed": "{app} stopped unexpectedly.",
-  "text.meter":
-    "{fps} updates/s, longest {worst} ms, blank {blank}, fetch {fetch} ms",
+  "editor.label": "Editor",
+  "editor.popup": "Editor popup",
+  "editor.version":
+    "The editor on this machine is a different version from this app. Update kisui on the machine, then close this pane and open the file again.",
+  "editor.reconnecting": "Reconnecting…",
+  "button.restartApp": "Restart",
   "video.closePane": "Close the video pane",
   "video.unsupported":
     "This video cannot be played (the format is not supported)",

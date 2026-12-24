@@ -603,7 +603,8 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	var st handoverState
 	data := `{"version":1,"terms":[{"id":"t1","workspace":"w1","primary":true,"keepOnExit":true,"cols":80,"rows":24}],
-		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}},"shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
+		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}},"shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]},
+		"extras":[{"id":"x1","kind":"pdf","path":"/x/a.pdf"},{"id":"x2","kind":"text","path":"/x/a.go"}]}]}`
 	if err := json.Unmarshal([]byte(data), &st); err != nil {
 		t.Fatal(err)
 	}
@@ -690,7 +691,6 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		db:         nil,
 		proxy:      nil,
-		texts:      nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,
@@ -702,6 +702,9 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	x := s.ws.reg["w1"]
 	if x == nil {
 		t.Fatal("no workspace")
+	}
+	if len(x.extras) != 1 || x.extras[0].ID != "x1" { // この serve が知らない種類の欄は受け取らない
+		t.Errorf("extras: %+v", x.extras)
 	}
 	if c := x.shjIn("t1"); c == nil || c.PID != 11 || !slices.Equal(c.panes, []string{"t2"}) {
 		t.Errorf("the shj of the pane that was the first: %+v", c)

@@ -239,6 +239,7 @@ export const ja: Record<Key, string> = {
   "err.cd.running":
     "ターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
   "err.url.open": "URL を開けませんでした",
+  "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
@@ -639,7 +640,6 @@ export const ja: Record<Key, string> = {
     "このタブのマシンにつながっていないので、ペインを出せません。",
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
-  "termWindow.kind.text": "文字",
   "termWindow.kind.app": "App",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
@@ -1039,8 +1039,12 @@ export const ja: Record<Key, string> = {
   "file.wrongType":
     "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
   "app.failed": "{app} が途中で終わりました。",
-  "text.meter":
-    "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
+  "editor.label": "エディタ",
+  "editor.popup": "エディタのポップアップ",
+  "editor.version":
+    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、このペインを閉じて開き直してください。",
+  "editor.reconnecting": "再接続中…",
+  "button.restartApp": "Restart",
   "video.closePane": "動画のペインを閉じる",
   "video.unsupported": "この動画は再生できません（形式に対応していません）",
   "video.loading": "動画を取っています… {percent}%",

@@ -1,6 +1,6 @@
-// Tab に並べる App（apps/ の browser・db・media・terminal）の、依存の向きの見張り（決まりは docs/design/frontend-structure.md の
+// Tab に並べる App（apps/ の browser・db・editor・media・terminal）の、依存の向きの見張り（決まりは docs/design/frontend-structure.md の
 // 「App の置き場」）。App は、ほかの App を読まない。Pane の土台（base/）は使ってよい。
-// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は Go なので見ない。
+// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（window/）だけを見る（ほかは Go）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path/posix";
@@ -43,7 +43,7 @@ function violations(
 }
 
 const GUI = "ui/gui/src/";
-const FEATURES = /^apps\/\w+\/features\//;
+const FEATURES = /^apps\/(\w+|editor\/window)\/features\//;
 
 describe("apps/ の依存の向き", () => {
   it("どの App も、features/ と ui/ だけを持つ", () => {
@@ -53,7 +53,9 @@ describe("apps/ の依存の向き", () => {
         app,
       );
     assert.deepEqual(
-      [...sources.keys()].filter((f) => !/^apps\/\w+\/(features|ui)\//.test(f)),
+      [...sources.keys()].filter(
+        (f) => !/^apps\/(\w+|editor\/window)\/(features|ui)\//.test(f),
+      ),
       [],
     );
   });
@@ -101,7 +103,7 @@ describe("apps/ の依存の向き", () => {
       violations(
         FEATURES,
         (t) =>
-          /^apps\/\w+\/ui\//.test(t) ||
+          /^apps\/(\w+|editor\/window)\/ui\//.test(t) ||
           t.startsWith(`${GUI}ui/`) ||
           (t.startsWith("base/") &&
             (!t.endsWith(".ts") || t.endsWith("/app.ts"))),

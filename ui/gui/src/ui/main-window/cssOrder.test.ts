@@ -136,15 +136,15 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/styles/jetbrains-mono.css",
       "ui/styles/symbols-nerd-font.css",
       "#apps/terminal/ui/terminal.css",
-      // 文字のペイン（試作。.text-* の規則だけを持ち、ほかの CSS と規則が重ならない）
-      "ui/main-window/content/text/text.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
-      "ui/main-window/content/apps/AppPane.module.css",
+      "ui/modules/apps/AppPane.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbTabView.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
+      // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
+      "#apps/editor/window/ui/editor.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbProposeDialog.module.css",
       // ssh の質問の Dialog の、マシンの行と質問の文の枠。CSS Modules なので、クラス名はほかと重ならない

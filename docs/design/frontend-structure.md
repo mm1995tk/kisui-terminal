@@ -42,7 +42,7 @@ ui/gui/src/
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
-        text/               # 文字のペイン（試作）
+        apps/registry.ts    # App の名前 → 画面の部品（App を足すときに直すのはここ）
       sessions/             # 接続先を足す・管理する・認証の Dialog
       workspaces/           # Workspace switcher、作る・閉じるときの Dialog
       tab-window/           # 今出しているタブの種類ごとの Dialog（リーダーの a）。種類の出し分け（種類ごとの Dialog は `apps/` の中）
@@ -60,9 +60,11 @@ ui/gui/src/
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
+      apps/                 # App のペインの枠（AppPane）と、App の画面の部品との取り決め（view.ts）
       commands/             # キーの一覧（`?` の Dialog）
       clipboard-history/
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
+        pasteTarget.ts      # 履歴から貼る先（ターミナルと App の画面が登録する）
     components/             # 機能の知識を持たない部品（ボタン、ダイアログの枠と中の部分、入力欄、その場の入力欄）。決まりは design-system.md
     styles/                 # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）
   features/
@@ -70,6 +72,7 @@ ui/gui/src/
     workspaces/             # GUI のワークスペース、フォーカス、サイドバーの行の組み立て、CLI の `kisui workspace` の受け持ち（`workspaceCommands.ts`）、CLI の `kisui pane focus` などの受け持ち（`paneCommands.ts`）
       tabs/                 # 中のタブ（ターミナル・ブラウザ・DB）の追加・削除・並び順・選択、CLI の `kisui tab` の受け持ち（`tabCommands.ts`）
     proxy/                  # プロキシのパネル（#409）：Pane 1 つの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
+    apps/                   # App のプロセスとのやりとりの口（`port.ts` の `AppPort`。中身の形は App が決める）
     file-tree/
     changes/
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
@@ -105,10 +108,12 @@ apps/
     features/               # 状態・操作・規則。`ui/gui/src/features/` と同じ決まり
     ui/                     # 表示と入力。`ui/gui/src/ui/` と同じ決まり
   editor/                   # shijimi-editor（Go）。この文書の決まりの外
+    window/                 # その画面を Window で描くコード（下と同じく features/ と ui/）
 ```
 
 - 読むときの名前は、`#apps/…`（App）・`#base/…`（Pane の土台）・`#gui/…`（`ui/gui/src/`）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `base/`）に置く。
+- `apps/editor/window/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）を読まない。画面から要るものは、props で受け取る。
 - `ui/gui/src/features/` と `infrastructure/` が App から読んでよいのは、`features/` だけ。
 - App の種類を知るのは起動の入り口だけ、が目指す形（[panes.md](panes.md)）。今は、ワークスペースとタブ・コマンド・接続も、App の `features/` を読む。

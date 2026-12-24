@@ -142,8 +142,8 @@ export type TermMethod =
   | "layout.resize"
   | "layout.swap"
   | "pane.focus";
-/** Session.request で送れる要求（ターミナルでない欄の中身。動画など（#555）と、文字のペイン（試作））。 */
-export type BlobMethod = "media.read" | "text.open" | "text.lines";
+/** Session.request で送れる要求（ターミナルでない欄の中身。動画など。#555）。 */
+export type BlobMethod = "media.read";
 /** Session.request で送れる要求（App のペイン。features/apps/link.ts）。 */
 export type AppMethod = "app.open" | "app.send";
 /** Session.request で送れる要求（サイドバーが相手にする shj にファイルを開かせる）。 */
@@ -343,9 +343,6 @@ export class Session {
   private readonly paneHandlers = new Set<(e: PaneEvent) => void>();
   private readonly proxyHandlers = new Set<
     (n: Notifications["proxy.flow"]) => void
-  >();
-  private readonly textHandlers = new Set<
-    (n: Notifications["text.changed"]) => void
   >();
 
   constructor(api: ShellApi, target: string, opts: SessionOptions = {}) {
@@ -640,12 +637,6 @@ export class Session {
   onProxyFlow(h: (n: Notifications["proxy.flow"]) => void): () => void {
     this.proxyHandlers.add(h);
     return () => this.proxyHandlers.delete(h);
-  }
-
-  /** text.changed（文字のペイン（試作）の、前に渡した行が古くなった）。つなぎ直しても外れない。 */
-  onTextChanged(h: (n: Notifications["text.changed"]) => void): () => void {
-    this.textHandlers.add(h);
-    return () => this.textHandlers.delete(h);
   }
 
   /** `kisui update` への答え（update.result）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
@@ -1198,10 +1189,6 @@ export class Session {
         if (typeof n?.scope !== "string" || typeof n.flow?.id !== "number")
           return;
         for (const h of [...this.proxyHandlers]) h(n);
-      }),
-      conn.client.on("text.changed", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
-        for (const h of [...this.textHandlers]) h(n);
       }),
       ...(["app.message", "app.exit"] as const).map((method) =>
         conn.client.on(method, (params) => {

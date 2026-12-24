@@ -127,10 +127,10 @@ export interface PanePlace {
   replaces?: string;
 }
 
-/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、文字（text。試作。行を text.lines で取る）と、App（app。app.open で始める別のプロセス） */
+/** ターミナルでない欄：動画（#555）・画像・PDF（どれもファイルを media.read で取る）と、App（app。app.open で始める別のプロセス） */
 export interface ExtraPane {
   id: string;
-  kind: "video" | "image" | "pdf" | "text" | "app";
+  kind: "video" | "image" | "pdf" | "app";
   /** kind が "app" のときの、App の名前 */
   app?: string;
   /** 動画・画像・PDF のファイル、App が開いたファイルかフォルダの絶対パス（その欄を開いたマシンのもの） */
@@ -469,20 +469,6 @@ export interface Requests {
       length?: number;
     };
     result: { mime: string; size: number; data: string; eof: boolean };
-  };
-  /** 文字のペイン（試作）のファイルを開く。返事は shj（`shj --text-view`）が作ったもの。colors は色の名前 → "#rrggbb" */
-  "text.open": {
-    params: { workspaceId: WorkspaceId; id: string };
-    result: { total: number; cols: number; colors: Record<string, string> };
-  };
-  /** 文字のペイン（試作）の行 [from, to)。t は [色の名前, 文字] の並び、g はインデントの線の桁、cut は行の終わりを省いた印 */
-  "text.lines": {
-    params: { workspaceId: WorkspaceId; id: string; from: number; to: number };
-    result: {
-      from: number;
-      rev: number;
-      lines: { t: [string, string][]; g?: number[]; cut?: boolean }[];
-    };
   };
   /**
    * App のペインの App を始める（動いていれば、つなぐだけ）。以後、App のメッセージ（app.message）がこの接続に届く。
@@ -1082,8 +1068,6 @@ export interface Notifications {
   /** フォーカスしているペインの shj が、マウスで選んだ文をコピーした（`ctl.PaneRequest` の `op: "copied"`。#703）。GUI の「コピーしました」を出す */
   "toast.copied": { workspaceId: WorkspaceId };
   notify: { level: string; text: string };
-  /** 文字のペイン（試作）の、前に渡した行が古くなった（色が付いた） */
-  "text.changed": { workspaceId: WorkspaceId; id: string; rev: number };
   /** App が書いたメッセージ（続けて書いたものは 1 通にまとまる）。seq は送ったバイト数の累計（app.ack で返す） */
   "app.message": {
     workspaceId: WorkspaceId;

@@ -4,7 +4,7 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
 
 // The messages of a session, as they are on the wire. docs/design/gui-screen.md (of apps/editor)
 // says what each one means and in which order they come; the window has the
-// same types in ui/gui/src/features/editor/wire.ts.
+// same types in window/features/wire.ts.
 //
 // Every place is in cells and display rows, never in runes of a line: the
 // window knows neither the tabs nor the widths of the characters. Every word

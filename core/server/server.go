@@ -113,7 +113,6 @@ type Server struct {
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	db         *dbManager                        // db.* の要求が使うもの（db.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
-	texts      *textManager                      // 文字のペイン（試作）の shj（textview.go）
 	apps       *appManager                       // App のペインのプロセス（apps.go）
 
 	// opMu は、状態を変える仕事（GUI の要求・shj の名乗りと欄の頼み・定期の見回り）を読みロックで、
@@ -219,7 +218,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		db:         nil,
 		proxy:      nil,
-		texts:      nil,
 		apps:       nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
@@ -232,7 +230,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.tree = newTreeManager(srv)
 	srv.db = newDBManager(opts)
 	srv.proxy = newProxyManager(srv)
-	srv.texts = newTextManager(srv)
 	srv.apps = newAppManager(srv)
 	return srv
 }
@@ -312,7 +309,6 @@ func (s *Server) shutdown() {
 		ss.conn.Close()
 	}
 	s.proxy.shutdown()
-	s.texts.closeAll()
 	s.apps.closeAll()
 	s.stopPrimary()
 	s.terms.shutdown()
@@ -463,10 +459,6 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	if isDBRequest(req) {
 		// 長くかかるので、読みロックの外で受ける（dbRequest の説明）。
 		return ss.dbRequest(ctx, req)
-	}
-	if isTextRequest(req) {
-		// shj の答えを待つので、読みロックの外で受ける（textRequest の説明）。
-		return ss.textRequest(ctx, req)
 	}
 	// 引き継ぎの間は待つ。引き継いだあとは何もしていないので、GUI は次の serve に送り直せる。
 	ss.srv.opMu.RLock()
