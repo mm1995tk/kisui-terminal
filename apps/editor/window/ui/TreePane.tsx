@@ -16,6 +16,7 @@ import { T } from "#gui/i18n/index.ts";
 import { PopupMenu } from "#gui/ui/modules/popup-menu/PopupMenu.tsx";
 import { planDraw } from "../features/drawPlan.ts";
 import { nodeMenu } from "../features/nodeMenu.ts";
+import { rowAt } from "../features/rowAt.ts";
 import { stickyRows } from "../features/sticky.ts";
 import type { Slice, Span, TreeNode, TreeView } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
@@ -182,22 +183,26 @@ export function TreePane(props: {
   });
 
   /** 押した所の項目の番号。項目の無い所なら -1。 */
-  const rowAt = (e: MouseEvent): number => {
+  const pressed = (e: MouseEvent): number => {
     const fixed = (e.target as HTMLElement).closest<HTMLElement>("[data-row]");
     if (fixed) return Number(fixed.dataset.row);
-    const total = ui.store.nodes(key).length;
     // 画面の値どうしの割合で数える（サイドバーは縮めて描くので、画面の行の高さは rowPx と違う）
     const box = scroll.getBoundingClientRect();
     const px = (rowPx * box.height) / (scroll.offsetHeight || 1);
-    const row = Math.floor((e.clientY - body.getBoundingClientRect().top) / px);
-    return row >= 0 && row < total ? row : -1;
+    return rowAt(
+      e.clientY,
+      box,
+      body.getBoundingClientRect().top,
+      px,
+      ui.store.nodes(key).length,
+    );
   };
   const onPress = (e: PointerEvent) => {
     if (e.button !== 0) return;
     ui.send({
       t: "node",
       key,
-      row: rowAt(e),
+      row: pressed(e),
       clicks: Math.max(1, e.detail),
     });
   };
@@ -208,7 +213,7 @@ export function TreePane(props: {
     y: number;
   }>();
   const onMenu = (e: MouseEvent) => {
-    const row = rowAt(e);
+    const row = pressed(e);
     const node = ui.store.nodes(key)[row];
     if (!props.view.menu || !node) return;
     e.preventDefault();
