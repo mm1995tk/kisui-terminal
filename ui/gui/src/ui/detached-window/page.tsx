@@ -66,6 +66,8 @@ import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
 import type { AppOutside, AppViews } from "../modules/apps/view.ts";
+import type { RunningPane } from "#apps/terminal/features/group.ts";
+import { CloseCard } from "../modules/closing/CloseCard.tsx";
 import { DbPane } from "./DbPane.tsx";
 import { DetachedAppPane } from "./DetachedAppPane.tsx";
 import {
@@ -146,6 +148,13 @@ export function DetachedWindowPage(props: {
             ? termKey(r.target, r.ws)
             : r.id,
       );
+  // 閉じてよいかを聞いている、プログラムが動いているペイン（無ければ null）
+  const [closingPane, setClosingPane] = createSignal<RunningPane | null>(null);
+  const answerClosePane = (yes: boolean) => {
+    const p = closingPane();
+    setClosingPane(null);
+    if (yes) p?.close();
+  };
   /** この Window にある Terminal tab（termKey は同じ間、同じもの） */
   const terminals = createMemo(
     mapArray(
@@ -156,6 +165,7 @@ export function DetachedWindowPage(props: {
           os: os.term!({ machine: target, workspace: ws }),
           onKept: (why) =>
             tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
+          onRunning: setClosingPane,
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
@@ -494,6 +504,17 @@ export function DetachedWindowPage(props: {
           }}
           onCancel={closeDialog}
         />
+      </Show>
+      <Show when={closingPane()} keyed>
+        {(p) => (
+          <CloseCard
+            what="pane"
+            name={p.title}
+            loss="running"
+            onYes={() => answerClosePane(true)}
+            onNo={() => answerClosePane(false)}
+          />
+        )}
       </Show>
       <DetachedLeaderMenu path={keys.leader()} tree={keys.tree()} />
     </>

@@ -133,7 +133,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 - `focus`：Pane がキーを受けているか。変わったときと、`attach` の後に送る。
 - `terminalFailed`：`terminal` で頼まれたことを断った。`error` は、人に見せる理由。shj は状態行に出す。
 - `sideOpen`：`side` を見せているか（`on`）。`side` を見えなくできる画面（サイドバーを閉じられる kisui-terminal の Main Window）が、変わったときと、`attach` の後に送る。送らなければ、いつも見せているものとする。見えない間は、shj がキーを `side` に残さず、編集の場所へ移す。利用者がキーを `side` へ移したときは、`showSide` を送って、見せてもらう。キーを受けていないだけのとき（`focus`）は、`side` にあるキーはそのまま。
-- `discardAsked`：保存していないものを捨てて閉じてよいかを、kisui が自分で利用者に聞いている間か（`on`）。Tab やワークスペースごと閉じるときに、kisui-terminal の Main Window の Dialog が聞く。変わったときと、聞いている間なら `attach` の後に送る。送らなければ、聞いていないものとする（`attach` で、聞いていないに戻る）。その間、shj は自動で保存しない。
+- `discardAsked`：保存していないものを捨てて閉じてよいかを、kisui が自分で利用者に聞いている間か（`on`）。Tab やワークスペースごと閉じるときに、kisui-terminal の Main Window が聞く（Dialog か、閉じる操作をした行の中）。変わったときと、聞いている間なら `attach` の後に送る。送らなければ、聞いていないものとする（`attach` で、聞いていないに戻る）。その間、shj は自動で保存しない。
 - `opened`：`openUrl` の結果。`error` は、開けなかった理由（開けたら空）。人が押したリンクでは送らない。
 
 ## 画面の外のこと

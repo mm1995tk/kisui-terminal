@@ -33,7 +33,12 @@ import {
   type WindowRunRequest,
   type WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { closeParams, type CloseForce } from "./closing.ts";
+import {
+  closeParams,
+  refusalOf,
+  type CloseForce,
+  type CloseRefusal,
+} from "./closing.ts";
 import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
   CLOSE_ON_EXIT_CAPABILITY,
@@ -546,6 +551,19 @@ export class Session {
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
     await conn.client.request("workspace.close", closeParams(id, force));
+  }
+
+  /**
+   * 閉じる前に確かめること（workspace.closeCheck）。閉じずに聞く。無ければ undefined。聞けなかったとき（古い serve・切れている）も
+   * undefined で、そのときは closeWorkspace が断って理由が分かる。
+   */
+  async closeCheck(id: WorkspaceId): Promise<CloseRefusal | undefined> {
+    try {
+      const r = await this.conn?.client.request("workspace.closeCheck", { id });
+      return refusalOf(r?.reason);
+    } catch {
+      return undefined;
+    }
   }
 
   /**
