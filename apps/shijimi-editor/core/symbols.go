@@ -48,20 +48,18 @@ func (a *Core) workspaceSymbols() []Effect {
 		return nil
 	}
 	a.SyncLSP()
-	a.symbolServer = c
 	a.LspUI.Symbols.Open()
 	return a.Pal.pickLive(msg.T("space.wsymbols"), func(i int) []Effect {
 		return a.lspDid(a.LspUI.Symbols.Picked(i))
+	}, func(w lspui.SymbolsWanted) []Effect {
+		return a.querySymbols(c, w)
 	})
 }
 
-// querySymbols asks the language server for the project's symbols that match
+// querySymbols asks the language server c for the project's symbols that match
 // the picker's input.
-func (a *Core) querySymbols(w lspui.SymbolsWanted) []Effect {
-	c, q := a.symbolServer, a.Pal.Input.Value()
-	if c == nil {
-		return nil
-	}
+func (a *Core) querySymbols(c *lsp.Client, w lspui.SymbolsWanted) []Effect {
+	q := a.Pal.Input.Value()
 	return a.lspReq(func(ctx context.Context) Event {
 		syms, err := c.WorkspaceSymbols(ctx, q)
 		if err != nil {

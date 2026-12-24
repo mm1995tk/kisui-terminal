@@ -70,7 +70,7 @@ func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 		case lspui.SymbolsTyped:
 			effs = append(effs, StartTimer{After: o.After, Fire: symbolQueryMsg{typed: o}})
 		case lspui.SymbolsWanted:
-			effs = append(effs, a.querySymbols(o)...)
+			effs = append(effs, a.Pal.onWanted(o)...)
 		case lspui.Relist:
 			a.Pal.Relist(rowItems(o.Rows))
 		case lspui.Resolve:

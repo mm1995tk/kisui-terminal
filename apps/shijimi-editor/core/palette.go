@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
 	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/feature/palette"
 )
 
@@ -14,12 +15,13 @@ import (
 type Palette struct {
 	palette.State
 
-	OnPick   func(index int) []Effect    // what a pick from the list (Pick) does
-	onSubmit func(value string) []Effect // what the answer to the question (Ask) does
+	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
+	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
+	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
 }
 
 func newPalette(text func(msg.Msg) string) *Palette {
-	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil}
+	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil, onWanted: nil}
 	return &p
 }
 
@@ -46,10 +48,10 @@ func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Ef
 }
 
 // pickLive is Pick for a list that a language server filters (paletteDid,
-// lspui.Relist).
-func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
+// lspui.Relist): onWanted asks it for the rows that match the input.
+func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted func(lspui.SymbolsWanted) []Effect) []Effect {
 	p.State.PickLive(title)
-	p.OnPick = onPick
+	p.OnPick, p.onWanted = onPick, onWanted
 	return nil
 }
 
