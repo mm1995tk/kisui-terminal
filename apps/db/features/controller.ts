@@ -35,10 +35,12 @@ import {
   newDbTabId,
   refKey,
   shownDb,
+  shownTabKey,
   type DbRef,
   type GwsState,
   type TabRef,
 } from "#gui/features/workspaces/model.ts";
+import { displayTabOf } from "#gui/features/workspaces/mixed.ts";
 import { splitStatements, statementsToRun } from "./statements.ts";
 import {
   activeTab,
@@ -61,6 +63,7 @@ import {
   loadDrafts,
   newQueryId,
   PasswordCancelled,
+  PasswordNeeded,
   withPassword,
   queryFailure,
   saveDrafts,
@@ -175,6 +178,18 @@ export function createDbTabs(deps: {
     if (!g) return undefined;
     const t = tabs();
     return shownDb(g, t.views[g.id], (id) => t.tabs.some((x) => x.id === id));
+  });
+
+  /** 今出している Tab に並んでいる DB のタブ（キーを向けていない Pane も。サイドバーの木は、どの Pane にキーがあっても出る） */
+  const visibleDbTabs = createMemo((): readonly DbRef[] => {
+    const g = currentGws();
+    if (!g) return [];
+    const t = tabs();
+    const key = shownTabKey(g, t.views[g.id], (id) =>
+      t.tabs.some((x) => x.id === id),
+    );
+    const shown = key === undefined ? undefined : displayTabOf(g, key);
+    return shown?.refs.filter((r) => r.kind === "db") ?? [];
   });
 
   /** 記録にある DB のタブ（id → タブ）。 */
@@ -362,11 +377,13 @@ export function createDbTabs(deps: {
    * それを付けて送り直す（DB が断ったら、また聞く）。聞く Dialog をやめたら PasswordCancelled を投げる。
    * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（model.ts の withPassword）。
    * SQL の実行（run）が使う。スキーマの一覧（#348）のような、ほかの db.* の要求も、これで送れば同じ流れになる。
+   * ask が false なら、人に聞く代わりに PasswordNeeded を投げる（人の操作と関係なく送る要求）。
    */
   async function request<M extends DbMethod>(
     ref: DbRef,
     method: M,
     params: Requests[M]["params"],
+    ask = true,
   ): Promise<Requests[M]["result"]> {
     return withPassword(
       (password) =>
@@ -376,7 +393,10 @@ export function createDbTabs(deps: {
             ? params
             : ({ ...params, password } as Requests[M]["params"]),
         ),
-      (reason, source) => askPassword(ref, reason, source),
+      (reason, source) =>
+        ask
+          ? askPassword(ref, reason, source)
+          : Promise.reject(new PasswordNeeded()),
       keeperOf(ref),
     );
   }
@@ -757,6 +777,14 @@ export function createDbTabs(deps: {
     sessionFor,
     request,
     shownDbTab,
+    visibleDbTabs,
+    machineOf: ({ target }) => {
+      const st = states()[target];
+      if (st?.kind === "connected") return "up";
+      return st?.kind === "connecting" && st.reason === undefined
+        ? "starting"
+        : "down";
+    },
     runPreview: (id, sql, label) => {
       const table = chosen?.id === id ? chosen.table : undefined;
       chosen = undefined;
@@ -801,22 +829,21 @@ export function createDbTabs(deps: {
     fail: cannot,
     focusTerminal,
   });
-  // 出している DB のタブの接続で、今強めている権限を kisui serve に聞く：出す接続が替わったときと、そのマシンに
-  // つながった・切れたとき（kisui serve が止まる・引き継がれると、強めた状態は無くなる）
-  const shownConnection = createMemo(() => {
-    const t = shownDbTab();
-    if (!t) return undefined;
-    return JSON.stringify([
-      t.target,
-      t.connection,
-      t.variant ?? "",
-      states()[t.target]?.kind === "connected",
-    ]);
-  });
+  // 出している DB のタブ（キーを向けていない Pane も。見出しに出す）の接続で、今強めている権限を kisui serve に聞く：出す接続が
+  // 替わったときと、そのマシンにつながった・切れたとき（kisui serve が止まる・引き継がれると、強めた状態は無くなる）
+  const shownConnections = createMemo(() =>
+    JSON.stringify(
+      visibleDbTabs().map((t) => [
+        t.target,
+        t.connection,
+        t.variant ?? "",
+        states()[t.target]?.kind === "connected",
+      ]),
+    ),
+  );
   createEffect(
-    on(shownConnection, () => {
-      const t = untrack(shownDbTab);
-      if (t) void elevator.refreshElevation(t);
+    on(shownConnections, () => {
+      for (const t of untrack(visibleDbTabs)) void elevator.refreshElevation(t);
     }),
   );
 

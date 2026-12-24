@@ -13,12 +13,29 @@ registerHooks({
     ),
 });
 const { batch, createRoot, createSignal } = await import("solid-js");
-const { createPaneFocus } = await import("./createPaneFocus.ts");
+const { createPaneFocus, holdKeys } = await import("./createPaneFocus.ts");
 
 const pane = (id: string): PaneContent => ({ id, render: () => null });
 
+/** 要素の代わり（キーを外せる）。isConnected は画面にあるか、inDialog は Dialog の中の要素か。 */
+class El {
+  readonly name: string;
+  readonly inDialog: boolean;
+  isConnected = true;
+  constructor(name: string, inDialog = false) {
+    this.name = name;
+    this.inDialog = inDialog;
+  }
+  closest() {
+    return this.inDialog ? this : null;
+  }
+  blur() {
+    if (page.activeElement === this) page.activeElement = body;
+  }
+}
+
 /** 画面の代わり。キーのある所は activeElement で、並びの中の要素は inGrid。 */
-const body = { name: "body" };
+const body = new El("body");
 const page = { body, activeElement: undefined as unknown };
 const inGrid = new Set<unknown>();
 const frames: (() => void)[] = [];
@@ -26,20 +43,46 @@ const frames: (() => void)[] = [];
 beforeEach(() => {
   Object.assign(globalThis, {
     document: page,
+    HTMLElement: El,
     requestAnimationFrame: (f: () => void) => frames.push(f),
   });
   inGrid.clear();
   frames.length = 0;
 });
 afterEach(() => {
-  for (const k of ["document", "requestAnimationFrame"])
+  for (const k of ["document", "HTMLElement", "requestAnimationFrame"])
     delete (globalThis as Record<string, unknown>)[k];
 });
+
+/** 向け直すのを待つ。 */
+const settle = () => new Promise((r) => setTimeout(r));
+
+/** Dialog を開く（ModalCard の代わり）。返す close で閉じ、開く前の所に戻さず Pane に向けたら真。 */
+function open(name = "dialog") {
+  const from = page.activeElement as El;
+  const take = holdKeys(from as unknown as Element);
+  const el = new El(name, true);
+  page.activeElement = el;
+  return {
+    el,
+    async close() {
+      const taken = take();
+      el.isConnected = false;
+      if (!taken && from.isConnected) page.activeElement = from;
+      else if (page.activeElement === el) page.activeElement = body;
+      await settle();
+      return taken;
+    },
+  };
+}
 
 /** 並び ps を出し、キーを active の Pane に置く。 */
 function setup(ps: PaneContent[], active: string) {
   const got: string[] = [];
-  const [tab, setTab] = createSignal({ ps, active });
+  const [tab, setTab] = createSignal<{
+    ps: PaneContent[];
+    active: string | undefined;
+  }>({ ps, active });
   const { focus, dispose } = createRoot((dispose) => ({
     dispose,
     focus: createPaneFocus({
@@ -50,23 +93,39 @@ function setup(ps: PaneContent[], active: string) {
     }),
   }));
   const put = (p: PaneContent) => {
-    const el = { name: p.id };
+    const el = new El(p.id);
     inGrid.add(el);
     focus.register(p, () => {
       got.push(p.id);
       page.activeElement = el;
+      focus.on.focusIn();
     });
   };
   ps.forEach(put);
   focus.focusActive();
-  focus.on.focusIn();
   got.length = 0;
   return {
     focus,
     dispose,
     put,
+    /** Dialog を開き、中で並びを変えてから閉じる。閉じた Dialog が、開く前の所に戻さなかったら真 */
+    async dialog(change: () => Promise<unknown>) {
+      const d = open();
+      await change();
+      got.length = 0;
+      return d.close();
+    },
+    /** p を、ページ（子の webview）の Pane にする：キーを受けると、画面からはキーが消え、focusIn は来ない */
+    makePage(p: PaneContent) {
+      focus.register(p, () => {
+        got.push(p.id);
+        page.activeElement = body;
+      });
+    },
+    /** 向けた Pane の id（頼んだ順） */
+    took: () => got.splice(0),
     /** 並びを変え、向け直した Pane の id を返す。キーは、変わったときに at にある */
-    async show(next: PaneContent[], to: string, at?: unknown) {
+    async show(next: PaneContent[], to: string | undefined, at?: unknown) {
       next.filter((p) => !tab().ps.includes(p)).forEach(put);
       if (at) page.activeElement = at;
       batch(() => setTab({ ps: next, active: to }));
@@ -109,7 +168,7 @@ describe("createPaneFocus", () => {
       await s.show([t1, x1], "t1", body);
       return el;
     };
-    assert.deepEqual(await show(body), { name: "t2" });
+    assert.equal(((await show(body)) as El).name, "t2");
     const dialog = { name: "dialog" }; // 待つ間に人が移った
     assert.equal(await show(dialog), dialog);
     s.dispose();
@@ -137,6 +196,178 @@ describe("createPaneFocus", () => {
       relatedTarget: { name: "sidebar" },
     } as unknown as FocusEvent);
     assert.deepEqual(await s.show([x1], "x1", body), []);
+    s.dispose();
+  });
+
+  const at = () => (page.activeElement as El).name;
+
+  const runFrames = () => {
+    while (frames.length > 0) frames.shift()!();
+  };
+
+  it("Dialog の中で Pane を足したら、閉じたとき、開く前の Pane でなく、足した Pane に向ける", async () => {
+    const s = setup([t1], "t1");
+    assert.equal(await s.dialog(() => s.show([t1, x1], "x1")), true);
+    assert.equal(at(), "x1");
+    // キーを向ける Pane が替わっていなければ、開く前の所へ戻してよい
+    assert.equal(await s.dialog(() => s.show([t1, x1, t2], "x1")), false);
+    assert.equal(at(), "x1");
+    s.dispose();
+    assert.equal(await s.dialog(() => Promise.resolve()), false);
+  });
+
+  it("ページにキーがあるときに開いた Dialog の中で、ほかの Pane に替えたら、閉じたとき、その Pane に向ける", async () => {
+    const s = setup([t1], "t1");
+    await s.show([t1, x1], "x1");
+    s.makePage(x1);
+    s.focus.focusActive();
+    assert.equal(page.activeElement, body);
+    // 替えていなければ、画面からは何もしない（ページが出たときに、pageViews.ts が戻す）
+    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    assert.deepEqual(s.took(), []);
+    // ページのタブを閉じて、ターミナルのタブが出た
+    assert.equal(await s.dialog(() => s.show([t2], "t2")), true);
+    assert.equal(at(), "t2");
+    s.dispose();
+  });
+
+  it("ページから開いた Dialog の後に、続けて開いた Dialog をやめても、替えた Pane に向ける", async () => {
+    const s = setup([x1], "x1");
+    s.makePage(x1);
+    s.focus.focusActive();
+    const first = open();
+    await s.show([t2, x1], "t2");
+    const closing = first.close();
+    const next = open(); // 前の Dialog から受けたキーを、まだ向けていない
+    await closing;
+    assert.equal(page.activeElement, next.el);
+    assert.equal(await next.close(), true);
+    assert.equal(at(), "t2");
+    s.dispose();
+  });
+
+  it("Dialog の中でページの Pane に替えて閉じた後は、次の Dialog でまた向け直さない", async () => {
+    const s = setup([t1, x1], "t1");
+    s.makePage(x1);
+    assert.equal(await s.dialog(() => s.show([t1, x1], "x1")), true);
+    runFrames();
+    assert.equal(s.took().at(-1), "x1");
+    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    assert.deepEqual(s.took(), []);
+    s.dispose();
+  });
+
+  it("入れ子の Dialog を閉じても、下の Dialog が出ている間は Pane に向けず、下の Dialog を閉じたときに向ける", async () => {
+    const s = setup([x1], "x1");
+    s.makePage(x1);
+    s.focus.focusActive();
+    const outer = open("outer");
+    await s.show([t2], "t2");
+    const inner = open("inner");
+    assert.equal(await inner.close(), false);
+    assert.equal(page.activeElement, outer.el);
+    // 下の Dialog の中の、キーのあった要素が消えていて、body から開いた
+    page.activeElement = body;
+    const lost = open("lost");
+    await s.show([t1], "t1");
+    s.took();
+    assert.equal(await lost.close(), true);
+    assert.deepEqual(s.took(), []);
+    assert.equal(await outer.close(), true);
+    assert.equal(at(), "t1");
+    s.dispose();
+  });
+
+  it("下の Dialog が先に閉じても、上の Dialog を閉じたとき、今の Pane に向ける", async () => {
+    const s = setup([t1], "t1");
+    const under = open("under");
+    const over = open("over");
+    await under.close();
+    page.activeElement = over.el; // 上の Dialog が出ている間、後ろは触れない
+    assert.equal(await over.close(), true);
+    assert.equal(at(), "t1");
+    s.dispose();
+  });
+
+  it("Pane の中の入力欄（URL バーなど）から開いた Dialog は、Pane が同じならそこへ戻し、替わっていれば今の Pane に向ける", async () => {
+    const s = setup([x1, t1], "x1");
+    const input = new El("url bar");
+    const type = () => {
+      inGrid.add(input);
+      page.activeElement = input;
+      s.focus.on.focusIn();
+    };
+    type();
+    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    assert.equal(at(), "url bar");
+    type();
+    assert.equal(await s.dialog(() => s.show([x1, t1], "t1")), true);
+    assert.equal(at(), "t1");
+    s.dispose();
+  });
+
+  it("サイドバーから開いた Dialog は、Pane が替わっていても、サイドバーに戻す", async () => {
+    const s = setup([t1], "t1");
+    const row = new El("sidebar");
+    page.activeElement = row;
+    assert.equal(await s.dialog(() => s.show([t2], "t2")), false);
+    assert.equal(at(), "sidebar");
+    // サイドバーの行が消えたときの行き先は、サイドバーが決める
+    const d = open();
+    row.isConnected = false;
+    assert.equal(await d.close(), false);
+    s.dispose();
+  });
+
+  it("Dialog の間に、キーのあった要素が消えたら、同じ Pane でも向け直す", async () => {
+    const s = setup([t1], "t1");
+    const app = page.activeElement as El; // ターミナルの場所に出していた App
+    const d = open();
+    app.isConnected = false;
+    s.put(t1);
+    assert.equal(await d.close(), true);
+    assert.equal(at(), "t1");
+    assert.notEqual(page.activeElement, app);
+    s.dispose();
+  });
+
+  it("Pane が 1 つも無くなったら、何もしない", async () => {
+    const s = setup([t1], "t1");
+    assert.equal(await s.dialog(() => s.show([], undefined)), false);
+    s.dispose();
+  });
+
+  it("閉じた操作が、キーを並びの外へ向けたら、取り戻さない", async () => {
+    const s = setup([t1], "t1");
+    const d = open();
+    await s.show([t1, x1], "x1");
+    const closing = d.close();
+    page.activeElement = new El("sidebar");
+    assert.equal(await closing, true);
+    assert.equal(at(), "sidebar");
+    s.dispose();
+  });
+
+  it("Pane を足した Dialog の後に、続けて開いた Dialog をやめても、足した Pane に向ける", async () => {
+    const s = setup([t1], "t1");
+    const first = open();
+    await s.show([t1, x1], "x1");
+    const closing = first.close();
+    const next = open("next dialog"); // 前の Dialog が消えた後の body から開いた
+    await closing;
+    assert.equal(at(), "next dialog");
+    assert.equal(await next.close(), true);
+    assert.equal(at(), "x1");
+    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    s.dispose();
+  });
+
+  it("今の Pane の中身がまだキーを受けなければ、前の Pane からキーを外す", async () => {
+    const s = setup([t1, x1], "t1");
+    s.focus.register(x1, () => {}); // 開いている途中
+    await s.show([t1, x1], "x1");
+    s.focus.focusActive();
+    assert.equal(at(), "body");
     s.dispose();
   });
 });

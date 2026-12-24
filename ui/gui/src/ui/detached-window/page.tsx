@@ -32,6 +32,7 @@ import {
 import type { PaneContent } from "#base/panes/app.ts";
 import { PaneGrid } from "#base/panes/PaneGrid.tsx";
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
+import { pageTookKeys } from "#apps/browser/ui/pageKeys.ts";
 import { IS_MAC, type KeyLike } from "../../features/commands/guiKeys.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import {
@@ -431,7 +432,8 @@ export function DetachedWindowPage(props: {
       }),
       // ページを押した。キーはもうページにある
       os.page.onPageFocus((id) => {
-        if (keys.leader() === null) tabPanes.activate(browserKey(id));
+        if (keys.leader() === null && pageTookKeys())
+          tabPanes.activate(browserKey(id));
       }),
       // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
       // 次のキーもこの画面で受けるので、キーを Pane に戻すのは出たあと

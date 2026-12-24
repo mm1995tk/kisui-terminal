@@ -19,6 +19,7 @@ import {
   placeIn,
   type Bounds,
 } from "#apps/browser/ui/overlay.ts";
+import { releaseScreenKeys } from "#apps/browser/ui/pageKeys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;
@@ -56,9 +57,7 @@ export function createDetachedPages(deps: {
 
   /** タブ id のページにキーを向ける。隠していれば、出したときに向ける。 */
   function focus(id: string): void {
-    // 画面の中でキーを持っていた所から外す。外さないと、ページから戻ったキーがそこへ行く
-    if (document.activeElement instanceof HTMLElement)
-      document.activeElement.blur();
+    releaseScreenKeys();
     const shown = areas.get(id)?.placed;
     wantFocus = shown ? undefined : id;
     if (shown) void os.focusPage(id).catch(() => {});
@@ -169,5 +168,9 @@ export function createDetachedPages(deps: {
       };
     },
     focus,
+    /** タブ id のページが、キーを向ける Pane でなくなった。出たらキーを向けるのをやめる */
+    leave(id: string) {
+      if (wantFocus === id) wantFocus = undefined;
+    },
   };
 }

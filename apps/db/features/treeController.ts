@@ -19,7 +19,12 @@ import type {
 import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
 import { dbRefParams, type DbRef } from "#gui/features/workspaces/model.ts";
-import { catalogError, connectionOf, newQueryId } from "./model.ts";
+import {
+  catalogError,
+  connectionOf,
+  newQueryId,
+  PasswordNeeded,
+} from "./model.ts";
 import {
   chosenFor,
   connectionKey,
@@ -39,6 +44,11 @@ export interface DbCatalogState {
   kind?: DbConnection["kind"];
   /** 最後に聞いたときの失敗の理由（あれば、前の一覧があってもその横に出す） */
   error?: string;
+  /**
+   * 聞けなかったのが、操作を待たずに聞き直せる理由だったか。offline：マシンにつながっていなかった（つながったら聞き直す）、
+   * password：パスワードが要るのに、まだ人に聞いていない（その Pane にキーが向いたら、聞く）
+   */
+  waiting?: "offline" | "password";
 }
 
 /** createDbTree が返す持ち物。 */
@@ -52,14 +62,19 @@ export function createDbTree(deps: {
   refOf: (id: string) => DbRef | undefined;
   /** ref のマシンの、DB を扱える接続（つながっていない・古い kisui serve なら、理由を投げる） */
   sessionFor: (ref: Pick<DbRef, "target">) => Session;
-  /** パスワードを聞く流れつきで、DB の要求を送る（controller.ts の request） */
+  /** パスワードを聞く流れつきで、DB の要求を送る（controller.ts の request）。ask が false なら、聞かずに PasswordNeeded を投げる */
   request: <M extends DbMethod>(
     ref: DbRef,
     method: M,
     params: Requests[M]["params"],
+    ask?: boolean,
   ) => Promise<Requests[M]["result"]>;
-  /** 今のワークスペースで出している DB のタブ */
+  /** 今のワークスペースで出している DB のタブ（キーを向けている） */
   shownDbTab: () => { id: string } | undefined;
+  /** 今出している Tab に並んでいる DB のタブ（shownDbTab も入る） */
+  visibleDbTabs: () => readonly DbRef[];
+  /** ref のマシンにつながっているか。starting は、起動してから初めてつないでいる途中 */
+  machineOf: (ref: Pick<DbRef, "target">) => "up" | "starting" | "down";
   /** 木でテーブルを選んだことを、テーブルの構造（#379。structureController.ts）に伝える */
   chooseTable: (id: string, table: { schema: string; table: string }) => void;
   /** sql を、結果の仮のタブ（#405）に実行する。label は、そのタブの見出し（テーブルの名前） */
@@ -92,8 +107,9 @@ export function createDbTree(deps: {
    * タブ id の接続のスキーマ・テーブル・列の一覧を聞く（db.schema）。聞いている間は、次を始めない。
    * 前の一覧は、答えが来るまで残す。パスワードの流れは SQL の実行と同じ（request）。
    * テーブルを見る SQL の引用のために、接続の種類も db.connections で知る。
+   * ask が false なら、パスワードが要っても人に聞かない。
    */
-  async function loadCatalog(id: string) {
+  async function loadCatalog(id: string, ask = true) {
     const ref = refOf(id);
     if (!ref || untrack(catalogs)[id]?.loading) return;
     const queryId = newQueryId();
@@ -102,12 +118,13 @@ export function createDbTree(deps: {
       ...c,
       loading: { queryId, target: ref.target },
       error: undefined,
+      waiting: undefined,
     }));
     try {
       // 2 つとも async の中で始める（つながっていないときの同期の throw が、受け手の無い reject を残さないように）
       const [catalog, list] = await Promise.all([
         (async () =>
-          request(ref, "db.schema", { ...dbRefParams(ref), queryId }))(),
+          request(ref, "db.schema", { ...dbRefParams(ref), queryId }, ask))(),
         (async () => sessionFor(ref).request("db.connections", {}))(),
       ]);
       if (!mine()) return;
@@ -127,7 +144,16 @@ export function createDbTree(deps: {
       setCatalog(id, ({ loading: _, ...c }) => ({
         ...c,
         error: catalogError(e),
+        waiting:
+          e instanceof PasswordNeeded
+            ? "password"
+            : untrack(() => deps.machineOf(ref)) === "up"
+              ? undefined
+              : "offline",
       }));
+      // 聞かずに読んでいる間に、キーがこの Pane に向いていた
+      if (e instanceof PasswordNeeded && untrack(shownDbTab)?.id === id)
+        void loadCatalog(id);
     }
   }
 
@@ -209,12 +235,24 @@ export function createDbTree(deps: {
     void deps.runPreview(id, sql, table);
   }
 
-  // DB のタブを出したら、まだ聞いていなければ一覧を聞く（失敗しても繰り返さない。聞き直しは操作で）
+  // DB のタブを出したら、まだ聞いていなければ一覧を聞く。キーを向けていない Pane（ターミナルの隣など）も、サイドバーに木が出て、
+  // 入力欄の補完も使うので、出ていれば聞く。失敗しても繰り返さない（聞き直しは操作で）。例外は、マシンにつながった・パスワードを聞ける
+  // ようになったとき（waiting）
   createEffect(() => {
-    const t = shownDbTab();
-    if (!t) return;
-    if (untrack(catalogs)[t.id]) return;
-    untrack(() => void loadCatalog(t.id));
+    const focused = shownDbTab()?.id;
+    for (const ref of deps.visibleDbTabs()) {
+      const { id } = ref;
+      const machine = deps.machineOf(ref);
+      // 起動の直後は、つながるのを待つ（つながらなければ down になり、聞いて理由を出す）
+      if (machine === "starting") continue;
+      // パスワードを人に聞くのは、キーを向けている Pane だけ（並んだ Pane の分の Dialog が、開き直しただけで次々に出ないように）
+      const ask = id === focused;
+      const c = untrack(catalogs)[id];
+      const again =
+        (c?.waiting === "offline" && machine === "up") ||
+        (c?.waiting === "password" && ask);
+      if (!c || again) untrack(() => void loadCatalog(id, ask));
+    }
   });
 
   /** タブが記録から無くなった：alive（生きているタブの id を持つもの）にない分の一覧を捨て、聞いている最中のものは取り消す。 */
@@ -239,7 +277,7 @@ export function createDbTree(deps: {
     /** タブ id の、スキーマの一覧（聞いている最中か・一覧・失敗の理由） */
     catalogOf: (id: string): DbCatalogState => catalogs()[id] ?? {},
     /** タブ id の一覧を聞き直す（開けている枝は残る） */
-    reloadCatalog: loadCatalog,
+    reloadCatalog: (id: string) => loadCatalog(id),
     /** タブ id の木で開けている枝 */
     expandedOf: (id: string): ReadonlySet<string> => new Set(expanded()[id]),
     toggleNode,

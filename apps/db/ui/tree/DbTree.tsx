@@ -173,7 +173,12 @@ export function DbTree(props: DbTreeProps): JSX.Element {
               <span class={styles.schemaName}>
                 {choices()
                   ? schemaOptionLabel(choices()!.selected)
-                  : T("db.tree.loading")}
+                  : T(
+                      // 読めなかった理由は下に出る。読んでいる途中のようには見せない
+                      props.catalog.error
+                        ? "db.tree.schema.label"
+                        : "db.tree.loading",
+                    )}
               </span>
               <span class={styles.schemaArrow} aria-hidden="true">
                 ▾

@@ -1381,6 +1381,8 @@ export const ja: Record<Key, string> = {
   "db.tree.truncated": "列が多すぎるので、一覧を途中で切っています。",
   "db.tree.passwordCancelled":
     "パスワードを入れなかったので、一覧を読んでいません。「読み直す」でもう一度試せます。",
+  "db.tree.passwordNeeded":
+    "パスワードが要るので、まだ一覧を読んでいません。この DB のペインに移るか「読み直す」を押すと、聞きます。",
   "cannot.db.noWorkspace": "開く先のワークスペースがありません。",
   "db.picker.label": "DB の接続",
   "db.picker.title": "Choose a connection",
