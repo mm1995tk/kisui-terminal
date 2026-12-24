@@ -2,8 +2,8 @@
 import { createContext, useContext, type Accessor } from "solid-js";
 
 import type { Box, Cell } from "../features/geometry.ts";
-import type { ScrollPos } from "../features/scrollEase.ts";
 import type { EditorStore } from "../features/store.ts";
+import type { SavedScroll } from "../features/textScroll.ts";
 import type { Border, ToEditor } from "../features/wire.ts";
 import type { SpanMaker } from "./spans.ts";
 import type { TextSurface } from "./textSurface.ts";
@@ -24,7 +24,7 @@ export interface EditorUi {
   copy(text: string): void;
   /** 打ったキーを受け直す（ポップアップの中の文字を選んだ後など） */
   focus(): void;
-  /** URL を開き、結果を shj に知らせる */
+  /** 人が押したリンクを開く */
   openUrl(url: string): void;
   /** 色と、文字の並びの作り方。テーマが替わると変わる */
   spans: Accessor<SpanMaker>;
@@ -41,7 +41,7 @@ export interface EditorUi {
   text(key: string): PlacedText | undefined;
   place(key: string, t: PlacedText): () => void;
   /** 文章 key の、前に出していた位置 */
-  lastPosition(key: string): ScrollPos | undefined;
+  lastPosition(key: string): SavedScroll | undefined;
   /** ポップアップを置ける場所（状態行を除く） */
   room: Accessor<Box>;
   /** 今いる区画の中身の場所（帯と検索バーを除く） */

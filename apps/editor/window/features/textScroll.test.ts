@@ -1,0 +1,362 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+
+import { EASE_MS, type ScrollPos } from "./scrollEase.ts";
+import type { ScrollAsk } from "./store.ts";
+import { SETTLE_MS, TextScroll, WAIT_LINES_MS } from "./textScroll.ts";
+
+const CELL = { w: 7, h: 14 };
+const HEIGHT = 20 * CELL.h;
+
+/** スクロールする要素の代わり。WebView と同じく端で止まり、隠れている間は動かない。 */
+class Box {
+  readonly scroll: TextScroll;
+  at: ScrollPos = { top: 0, left: 0 };
+  height = 0;
+  /** 行の数と、文章の幅のうち見えている幅からはみ出す分（桁） */
+  rows: number;
+  over: number;
+  /** 持っている行の終わり */
+  held: number;
+  readonly views: ScrollAsk[] = [];
+  readonly holds: number[] = [];
+
+  constructor(o: { rows?: number; over?: number; held?: number } = {}) {
+    this.rows = o.rows ?? 1000;
+    this.over = o.over ?? 0;
+    this.held = o.held ?? this.rows;
+    this.scroll = new TextScroll(
+      {
+        write: (to) => {
+          if (this.height === 0) return to;
+          this.at = this.clip(to);
+          return this.at;
+        },
+        end: () => this.end,
+        has: (top) => (top + this.height) / CELL.h <= this.held,
+        hold: (top) => void this.holds.push(top / CELL.h),
+        moved: () => {},
+        nextFrame: () => {},
+        still: () => false,
+        report: (at) => void this.views.push(at),
+      },
+      CELL,
+    );
+  }
+
+  get end(): ScrollPos {
+    return {
+      top: Math.max(0, this.rows * CELL.h - this.height),
+      left: this.over * CELL.w,
+    };
+  }
+
+  private clip(to: ScrollPos): ScrollPos {
+    return {
+      top: Math.max(0, Math.min(to.top, this.end.top)),
+      left: Math.max(0, Math.min(to.left, this.end.left)),
+    };
+  }
+
+  show(height = HEIGHT): this {
+    this.height = height;
+    this.scroll.resized(height, this.at);
+    return this;
+  }
+
+  /** 隠す。WebView は位置を失う。 */
+  hide(): void {
+    this.height = 0;
+    this.at = { top: 0, left: 0 };
+    this.scroll.resized(0, this.at);
+  }
+
+  /** 人が動かす（行と桁）。 */
+  byHand(to: Partial<ScrollPos>): void {
+    this.at = this.clip({
+      top: to.top === undefined ? this.at.top : to.top * CELL.h,
+      left: to.left === undefined ? this.at.left : to.left * CELL.w,
+    });
+    this.scroll.scrolled(this.at);
+  }
+
+  /** 今の行と桁。 */
+  get seen(): [row: number, col: number] {
+    assert.deepEqual({ ...this.scroll.at }, this.at, "控えと要素の位置が違う");
+    return [this.at.top / CELL.h, this.at.left / CELL.w];
+  }
+}
+
+const ask = (top: number, left = 0, n = 1): ScrollAsk => ({ top, left, n });
+/** 続けて動くのを終わらせ、知らせるのを待つ。 */
+const settle = (...boxes: Box[]) => {
+  for (const b of boxes) b.scroll.step(performance.now() + EASE_MS);
+  mock.timers.tick(SETTLE_MS * 2);
+};
+
+describe("TextScroll", () => {
+  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+  afterEach(() => mock.timers.reset());
+
+  it("shj に頼まれた所へ続けて動き、着くまでは知らせない", () => {
+    const b = new Box().show();
+    b.scroll.ask(ask(15), false);
+    assert.equal(b.scroll.easing, true);
+    b.scroll.step(performance.now() + EASE_MS / 2);
+    assert.ok(b.seen[0] > 0 && b.seen[0] < 15);
+    mock.timers.tick(SETTLE_MS * 2);
+    assert.deepEqual(b.views, []);
+    settle(b);
+    assert.deepEqual(b.seen, [15, 0]);
+  });
+
+  it("行がまだ無ければ頼み、届いてから動かす。届かなければ、待つのをやめて動かす", () => {
+    const b = new Box({ held: 100 }).show();
+    b.scroll.ask(ask(500), true);
+    assert.deepEqual(b.holds, [500]);
+    assert.deepEqual(b.seen, [0, 0]);
+    b.held = 1000;
+    b.scroll.linesCame();
+    assert.deepEqual(b.seen, [500, 0]);
+    b.held = 600;
+    b.scroll.ask(ask(800), true);
+    mock.timers.tick(WAIT_LINES_MS);
+    assert.deepEqual(b.seen, [800, 0]);
+  });
+
+  it("人が動かしたら、見えている先頭の行を、最後の頼みの番号と一緒に知らせる", () => {
+    const b = new Box().show();
+    b.scroll.ask(ask(2, 0, 7), false);
+    b.byHand({ top: 30.5 });
+    settle(b);
+    assert.deepEqual(b.views, [{ top: 30, left: 0, n: 7 }]);
+  });
+
+  describe("作り直したとき", () => {
+    it("前の位置から始め、同じ位置を知らせ直さない", () => {
+      const was = new Box().show();
+      was.byHand({ top: 200 });
+      settle(was);
+      const b = new Box();
+      b.scroll.restore(was.scroll.saved);
+      b.show();
+      settle(b);
+      assert.deepEqual(b.seen, [200, 0]);
+      assert.deepEqual(b.views, []);
+    });
+
+    it("知らせる前に作り直したら、作り直した後に知らせる", () => {
+      const was = new Box().show();
+      was.byHand({ top: 200 });
+      const b = new Box();
+      b.scroll.restore(was.scroll.saved);
+      was.scroll.dispose();
+      b.show();
+      settle(was, b);
+      assert.deepEqual(was.views, []);
+      assert.deepEqual(b.views, [{ top: 200, left: 0, n: 0 }]);
+    });
+
+    it("すぐ後に shj が先頭を頼めば、先頭を出す", () => {
+      const was = new Box().show();
+      was.byHand({ top: 200 });
+      settle(was);
+      for (const early of [true, false]) {
+        const b = new Box();
+        b.scroll.restore(was.scroll.saved);
+        if (!early) b.show();
+        b.scroll.ask(ask(0), true);
+        if (early) b.show();
+        settle(b);
+        assert.deepEqual(b.seen, [0, 0]);
+        assert.deepEqual(b.views, []);
+      }
+    });
+  });
+
+  describe("隠れている間", () => {
+    it("隠れる前の位置に戻す", () => {
+      const b = new Box({ over: 50 }).show();
+      b.byHand({ top: 30, left: 10 });
+      settle(b);
+      b.hide();
+      b.show();
+      settle(b);
+      assert.deepEqual(b.seen, [30, 10]);
+      assert.equal(b.views.length, 1);
+    });
+
+    it("shj に頼まれた所は、出したときに見える", () => {
+      for (const from of [0, 30]) {
+        const b = new Box().show();
+        b.byHand({ top: from });
+        settle(b);
+        b.hide();
+        b.scroll.ask(ask(200), false);
+        b.show();
+        assert.deepEqual(b.seen, [200, 0]);
+        settle(b);
+        assert.deepEqual(b.views.slice(from ? 1 : 0), []);
+      }
+    });
+
+    it("動いている途中で隠れたら、出したときは着いた所にある", () => {
+      const [a, b] = [new Box().show(), new Box().show()];
+      b.scroll.link(a.scroll);
+      a.scroll.ask(ask(15), false);
+      a.scroll.step(performance.now() + EASE_MS / 2);
+      b.hide();
+      a.hide();
+      b.show();
+      a.show();
+      assert.deepEqual(
+        [a.seen, b.seen],
+        [
+          [15, 0],
+          [15, 0],
+        ],
+      );
+    });
+  });
+
+  describe("shj の思っている所と違えば知らせる", () => {
+    it("shj に頼まれて動いた後、知らせる前に、人が元の所へ戻した", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(100), true);
+      mock.timers.tick(SETTLE_MS - 30);
+      b.scroll.halt();
+      b.byHand({ top: 0 });
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+    });
+
+    it("端で止まって、頼まれた所まで行けなかった", () => {
+      const b = new Box({ rows: 100, over: 10 }).show();
+      b.scroll.ask(ask(95, 50), true);
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 80, left: 10, n: 1 }]);
+    });
+
+    it("続けて動いているのを、人が止めた", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(15), false);
+      b.scroll.halt();
+      settle(b);
+      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+    });
+
+    it("頼まれた所に着いただけなら知らせない", () => {
+      const b = new Box().show();
+      b.scroll.ask(ask(100), true);
+      settle(b);
+      assert.deepEqual(b.views, []);
+    });
+  });
+
+  describe("左右に並べた差分", () => {
+    /** 左は右より短く、横に早く端に着く。 */
+    const pair = () => {
+      const left = new Box({ over: 12 });
+      const right = new Box({ over: 32 });
+      right.scroll.link(left.scroll);
+      return [left.show(), right.show()] as const;
+    };
+
+    it("縦も横も一緒に動く", () => {
+      const [left, right] = pair();
+      left.byHand({ top: 40, left: 5 });
+      assert.deepEqual(right.seen, [40, 5]);
+      right.scroll.drag({ top: 70 * CELL.h });
+      assert.deepEqual(left.seen, [70, 5]);
+      settle(left, right);
+      assert.deepEqual([...left.views, ...right.views].at(-1), {
+        top: 70,
+        left: 5,
+        n: 0,
+      });
+    });
+
+    it("短い側が端で止まっても、長い側は頼まれた所まで動く", () => {
+      const [left, right] = pair();
+      right.scroll.ask(ask(0, 30), true);
+      settle(left, right);
+      assert.deepEqual(
+        [left.seen, right.seen],
+        [
+          [0, 12],
+          [0, 30],
+        ],
+      );
+      assert.deepEqual([...left.views, ...right.views], []);
+    });
+
+    it("短い側を縦に動かしても、長い側の横の位置は変わらない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      settle(left, right);
+      left.byHand({ top: 10 });
+      settle(left, right);
+      assert.deepEqual(
+        [left.seen, right.seen],
+        [
+          [10, 12],
+          [10, 30],
+        ],
+      );
+      assert.deepEqual(left.views, [{ top: 10, left: 30, n: 0 }]);
+    });
+
+    it("続けて動く間も、長い側の横の位置は変わらない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      settle(left, right);
+      left.scroll.ask(ask(15, 30), false);
+      right.scroll.ask(ask(15, 30, 2), false);
+      left.scroll.step(performance.now() + EASE_MS / 2);
+      assert.equal(right.seen[1], 30);
+      settle(left, right);
+      assert.deepEqual(right.seen, [15, 30]);
+    });
+
+    it("短い側を横に動かせば、長い側もそこへ動く", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      left.byHand({ left: 8 });
+      assert.deepEqual([left.seen[1], right.seen[1]], [8, 8]);
+    });
+
+    it("中身が縮んで端に寄せられただけなら、反対側は動かない", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      left.over = 6;
+      left.byHand({});
+      assert.deepEqual([left.seen[1], right.seen[1]], [6, 30]);
+    });
+
+    it("外したら、残った側だけで動く", () => {
+      const [left, right] = pair();
+      right.byHand({ left: 30 });
+      right.scroll.dispose();
+      left.byHand({ top: 3 });
+      settle(left);
+      assert.deepEqual(left.views, [{ top: 3, left: 12, n: 0 }]);
+    });
+  });
+
+  it("reportNow は、動くのを止め、まだ知らせていない位置をすぐ知らせる", () => {
+    const b = new Box().show();
+    b.byHand({ top: 100 });
+    b.scroll.reportNow();
+    b.scroll.reportNow();
+    assert.deepEqual(b.views, [{ top: 100, left: 0, n: 0 }]);
+    b.scroll.ask(ask(115), false);
+    b.scroll.step(performance.now() + EASE_MS / 2);
+    b.scroll.reportNow();
+    assert.equal(b.scroll.easing, false);
+    const row = Math.floor(b.seen[0] + 0.02);
+    assert.ok(row > 100 && row < 115);
+    assert.deepEqual(b.views.at(-1), { top: row, left: 0, n: 1 });
+    settle(b);
+    assert.equal(b.views.length, 2);
+  });
+});

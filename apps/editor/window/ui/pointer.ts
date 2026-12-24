@@ -20,10 +20,12 @@ export function trackPointer(
 ): () => void {
   const { key } = surface;
   const { send } = ui;
-  let restTimer = 0;
+  let restTimer: ReturnType<typeof setTimeout> | undefined;
   let rested: Place | undefined;
   /** 最後にポインタがあった、画面の場所 */
   let seen = { x: NaN, y: NaN };
+  /** 引いている途中なら、それを終わらせる */
+  let stopDrag: (() => void) | undefined;
 
   const placeOf = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
@@ -36,8 +38,9 @@ export function trackPointer(
     const act = target.closest<HTMLElement>("[data-do]")?.dataset.do;
     if (act) return send({ t: "do", do: act });
     const url = target.closest<HTMLElement>("[data-url]")?.dataset.url;
+    stopDrag?.();
     clearTimeout(restTimer);
-    restTimer = 0;
+    restTimer = undefined;
     rested = undefined;
     seen = { x: e.clientX, y: e.clientY };
     const start = placeOf(e);
@@ -52,26 +55,33 @@ export function trackPointer(
       if (same(last, at) && !outside) return;
       moved ||= !same(last, at);
       last = at;
+      // shj は、引いた所を、見えていると思っている範囲で切る
+      surface.reportNow();
       send({ t: "drag", key, ...at });
     };
-    const again = window.setInterval(() => {
+    const again = setInterval(() => {
       if (point.y < 0 || point.y >= point.height) drag();
     }, DRAG_AGAIN_MS);
     const onMove = (ev: PointerEvent) => {
       point = placeOf(ev);
       drag();
     };
-    const end = (ev: PointerEvent) => {
+    const stop = () => {
+      stopDrag = undefined;
       clearInterval(again);
       el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", stop);
       send({ t: "release", key, ...last });
-      if (url && !moved && ev.type === "pointerup") ui.openUrl(url);
+    };
+    const onUp = () => {
+      stop();
+      if (url && !moved) ui.openUrl(url);
     };
     el.addEventListener("pointermove", onMove);
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", stop);
+    stopDrag = stop;
   };
 
   const onRest = (e: PointerEvent) => {
@@ -88,15 +98,15 @@ export function trackPointer(
     if (same(rested, at)) return;
     rested = at;
     send({ t: "rest", key, ...at });
-    restTimer = window.setTimeout(() => {
-      restTimer = 0;
+    restTimer = setTimeout(() => {
+      restTimer = undefined;
       if (rested && !same(at, rested)) send({ t: "rest", key, ...rested });
     }, REST_MS);
   };
 
   const onLeave = (e: PointerEvent) => {
     clearTimeout(restTimer);
-    restTimer = 0;
+    restTimer = undefined;
     rested = undefined;
     if (e.buttons !== 0) return;
     // ポップアップの上に移った間は、まだ文章の上とみなす（ポインタで出したホバーを読めるように）
@@ -109,6 +119,8 @@ export function trackPointer(
   el.addEventListener("pointermove", onRest);
   el.addEventListener("pointerleave", onLeave);
   return () => {
+    // 引いている途中に外れると、pointerup も pointercancel も来ない
+    stopDrag?.();
     clearTimeout(restTimer);
     el.removeEventListener("pointerdown", onDown);
     el.removeEventListener("pointermove", onRest);

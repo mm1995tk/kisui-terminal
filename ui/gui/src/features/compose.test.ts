@@ -588,7 +588,10 @@ function start(opts: {
     shell: shell.api,
     store,
     browser: browser.os,
-    openUrl: async (target, url) => void ui.push(`openUrl ${target} ${url}`),
+    openUrl: async (target, url) => {
+      if (url.includes("unopenable")) throw "no browser"; // 殻の命令の失敗は文字列
+      ui.push(`openUrl ${target} ${url}`);
+    },
     applyScale: async () => {},
     mascot: {
       load: async () => null,
@@ -1455,6 +1458,26 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.ok(ui.includes(`openUrl ${LOCAL} https://example.com/`));
     assert.equal(f.browserTabs.tabs().tabs.length, 0);
+  });
+
+  it("URL を開けないとき、openUrlFor は画面に出し、openUrlChecked は画面に出さずに理由で断る", async () => {
+    const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    await settle();
+    const { openUrlFor, openUrlChecked } = f.pages;
+    await assert.rejects(
+      openUrlChecked(LOCAL, "https://unopenable.example/", "a"),
+      (e) => e === "no browser",
+    );
+    await assert.rejects(
+      openUrlChecked(LOCAL, "file:///etc/passwd", "a"),
+      /Only http and https URLs can be opened: file:/,
+    );
+    openUrlFor(LOCAL, "file:///etc/passwd", "a");
+    await settle();
+    assert.equal(f.focusError(), null);
+    openUrlFor(LOCAL, "https://unopenable.example/", "a");
+    await settle();
+    assert.equal(f.focusError()?.error, "no browser");
   });
 
   it("shj の頼み（ツリーへ・CHANGES へ・URL を開く）を、受け持つ所へ渡す", async () => {
