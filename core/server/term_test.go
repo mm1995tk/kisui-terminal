@@ -491,6 +491,35 @@ func TestTermKeptPaneRestart(t *testing.T) {
 	})
 }
 
+// term.close の keepRunning は、プログラムが動いているペインを閉じずに、busy（理由は running）で断る。何も動いていなければ閉じる。
+func TestTermCloseKeepRunning(t *testing.T) {
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	ctx := context.Background()
+	id, first := createWS(t, c)
+	idle := createTerm(t, c, map[string]any{"workspaceId": id})
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
+	tm, _ := srv.terms.get(first)
+	waitFor(t, "program running", tm.busy)
+	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
+	if !isCode(err, rpc.CodeBusy) {
+		t.Fatalf("err = %v", err)
+	}
+	var d struct{ Reason string }
+	json.Unmarshal(err.(*rpc.Error).Data, &d)
+	if d.Reason != "running" || !tm.busy() {
+		t.Errorf("reason %q, busy %v", d.Reason, tm.busy())
+	}
+	other, _ := srv.terms.get(idle)
+	waitFor(t, "the other shell is idle", func() bool { return !other.busy() })
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
+		t.Errorf("close an idle pane: %v", err)
+	}
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": first}, nil); err != nil {
+		t.Errorf("close without keepRunning: %v", err)
+	}
+}
+
 // どのペインも同じ扱い（#552）：最初に作ったペインのシェルが終わっても、ほかのペインがあればワークスペースは残り、
 // そのペインだけが閉じる。どのペインも term.close で閉じられ、最後のペインを閉じるとワークスペースが閉じる。
 func TestTermEveryPaneCloses(t *testing.T) {

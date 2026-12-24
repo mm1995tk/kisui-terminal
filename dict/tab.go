@@ -84,8 +84,8 @@ func (d Dict) TabCloseUsage() string {
 		cmd:  "tab close",
 		args: {optForce, argTab},
 		note: {
-			ja: "プログラムが動いている Terminal tab は断る。--force で、プログラムを終わらせて閉じる",
-			en: "a terminal tab with a running program is refused; --force ends the program and closes it",
+			ja: "プログラムが動いている Terminal tab と、まだ実行していない SQL がある Database tab は断る。--force で、終わらせて・捨てて閉じる",
+			en: "a terminal tab with a running program and a database tab with SQL that has not been run are refused; --force ends the program or discards the SQL and closes it",
 		},
 	})
 }

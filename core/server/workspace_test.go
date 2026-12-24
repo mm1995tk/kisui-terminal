@@ -308,6 +308,10 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
 	tm, _ := srv.terms.get(first)
 	waitFor(t, "program running", tm.busy)
+	// 閉じる前に聞くと、同じ理由が返り、何も閉じない
+	if got := closeCheck(t, c, id); got != "running" {
+		t.Errorf("closeCheck = %q", got)
+	}
 	err := c.Call(ctx, "workspace.close", map[string]any{"id": id}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)
@@ -323,6 +327,31 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	}
 	if listWS(t, c).find(id) != nil {
 		t.Error("force did not close")
+	}
+}
+
+// closeCheck は workspace.closeCheck の返事の理由。
+func closeCheck(t *testing.T, c *rpc.Conn, id string) string {
+	t.Helper()
+	var r struct{ Reason string }
+	if err := c.Call(context.Background(), "workspace.closeCheck", map[string]any{"id": id}, &r); err != nil {
+		t.Fatalf("workspace.closeCheck: %v", err)
+	}
+	return r.Reason
+}
+
+// 何も動いていなければ、workspace.closeCheck は理由を返さず、閉じもしない。無いワークスペースは not_found。
+func TestWorkspaceCloseCheck(t *testing.T) {
+	_, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	id, _ := createWS(t, c)
+	waitFor(t, "the shell is idle", func() bool { return closeCheck(t, c, id) == "" })
+	if listWS(t, c).find(id) == nil {
+		t.Error("closeCheck closed the workspace")
+	}
+	err := c.Call(context.Background(), "workspace.closeCheck", map[string]any{"id": "nope"}, nil)
+	if !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("err = %v", err)
 	}
 }
 

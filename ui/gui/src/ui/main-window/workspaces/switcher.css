@@ -250,6 +250,10 @@
   border-color: var(--state-danger);
   background: color-mix(in srgb, var(--state-danger) 12%, transparent);
 }
+.switcher-cols .switch-tabs .tab-row[data-confirming][data-selected] {
+  --row-bg: color-mix(in srgb, var(--state-danger) 12%, var(--gh-bg-side));
+  border-color: var(--state-danger);
+}
 /* 今いるタブ（を持つワークスペースの行）は、塗らずに左端の緑の帯で示す。右のタブの行の帯は sidebar.css の .tab-row[data-current] */
 .switch-row[data-current] {
   box-shadow: inset 5px 0 0 var(--gh-green);

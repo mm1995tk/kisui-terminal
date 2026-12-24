@@ -53,7 +53,7 @@ export const Primary: Story = {
 /** 消す・終わらせる・捨てる主の操作。置き方は Primary と同じ。 */
 export const Danger: Story = {
   args: { variant: "danger" },
-  render: (args) => <Button {...args}>{T("closeUnsaved.yes")}</Button>,
+  render: (args) => <Button {...args}>{T("closeCard.yes.discard")}</Button>,
 };
 
 /** 今は押せない（押しても何も起きない）。 */

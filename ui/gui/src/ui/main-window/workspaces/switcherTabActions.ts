@@ -39,11 +39,22 @@ export function createSwitcherTabActions(args: {
     (RowEdit & { key: string }) | undefined
   >();
   const stop = () => setEditing(undefined);
+  /** 閉じようとしている、選んでいたタブ key と、閉じたあとに選ぶタブ next */
+  let closing: { key: string; next: string } | undefined;
 
   // 名前を変えているタブが、Workspace switcher の外の理由（閉じた・移したなど）で右の列から消えたら、やめる
   createEffect(() => {
     const e = editing();
     if (e && !args.tabs().some((t) => t.key === e.key)) stop();
+  });
+
+  // 選んでいたタブが閉じたら、選びを隣のタブに移す（閉じてよいかを聞いている間は、そのタブを選んだままにする）
+  createEffect(() => {
+    const keys = args.tabs().map((t) => t.key);
+    if (!closing || keys.includes(closing.key)) return;
+    const { next } = closing;
+    closing = undefined;
+    if (keys.includes(next)) args.pickTab(next);
   });
 
   return {
@@ -71,14 +82,13 @@ export function createSwitcherTabActions(args: {
         args.focusList();
       }
     },
-    /** タブの行の ✕・x：確かめずに閉じる。選んでいるタブを閉じるときは、選びを隣のタブに移す */
+    /** タブの行の ✕・x：そのタブを選んで閉じる（失うものがあれば、呼んだ側がその行の中で聞く）。閉じたら、選びを隣のタブに移す */
     close(gws: string, key: string) {
       args.clearRowState();
       stop();
-      if (args.selectedTab()?.key === key) {
-        const next = nextTabAfterClose(args.tabs(), key);
-        if (next !== undefined) args.pickTab(next);
-      }
+      const next = nextTabAfterClose(args.tabs(), key);
+      closing = next === undefined ? undefined : { key, next };
+      args.pickTab(key);
       args.close(gws, key);
       args.focusList();
     },

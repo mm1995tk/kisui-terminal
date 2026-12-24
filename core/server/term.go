@@ -843,6 +843,8 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		Data   string  `json:"data"`
 		Path   *string `json:"path"`  // term.cd
 		Shell  *string `json:"shell"` // term.restart：始めるシェル（shell.go）
+		// KeepRunning は、プログラムが動いていれば閉じずに断る印（term.close。人に確かめてから、この印を外して送り直す）
+		KeepRunning bool `json:"keepRunning"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
@@ -859,6 +861,9 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		res, err = m.restart(t, p.Shell)
 		return res, err, true
 	case "term.close":
+		if p.KeepRunning && t.busy() {
+			return nil, busyError(reasonRunning), true
+		}
 		ss.srv.ws.closeTerminal(t.id)
 		return struct{}{}, nil, true
 	case "term.resize":
@@ -885,7 +890,7 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		// シェルでないプログラム（vim・REPL・確認待ちなど）が前面にいるときは、打った文字がそのプログラムへの入力になる
 		if t.busy() {
 			e := rpc.Errorf(rpc.CodeBusy, "a program is running in the terminal: %s", t.id)
-			e.Data, _ = json.Marshal(map[string]any{"reason": "running"})
+			e.Data, _ = json.Marshal(map[string]any{"reason": reasonRunning})
 			return nil, e, true
 		}
 		ptmx, _ := t.proc()
