@@ -47,8 +47,6 @@ Files and folders matched by `.gitignore` are shown dimmed. They get no Git stat
 | `Tab` | Move to CHANGES (in diff mode); otherwise back to the editor |
 | `?` | Show the list of these keys at the bottom right of the screen. `Esc` or `?` closes it |
 
-Inside kisui-terminal, when kisui-terminal shows the file tree itself, its own `?` list appears instead.
-
 You can also copy the path of the current file by clicking the copy icon at the start of the title row of the editor (the header row in diff mode). It copies the relative path, as `Space b y` does. After the copy, the icon turns green with a check for a moment. With `file-icons = false`, the word `copy` stands in for the icon and changes to `copied`.
 
 ### Opening as a preview

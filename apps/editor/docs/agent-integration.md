@@ -165,7 +165,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 - 印の行は、見せるたびにその時のバッファで決めます（`agent.PlaceMark`）。覚えた行にまだ同じ本文があればその行、無ければ近くの同じ本文の行、どこにも無ければ覚えた行の番号です。ファイルを保存したとき、本文の見つかった行を新しい番号として書き戻します（`settleMarks`）。
 - 普通のエディタでは、`BuildTextPane` が印の行の下に一言の行（`core.PaneLine.Note`）をはさみます。行と画面の行がずれるので、スクロールの上限（`agent.MaxScrollNotes`）・カーソルを見える所に保つ処理（`keepCursorAboveNotes`）・マウスとポップアップの位置（`TextLineAt` / `TextRowOf`）は、はさんだ行を数えます。差分では、`gitdiff.View.Build`（core/internal/feature/gitdiff）が表示行に一言の行（`gitdiff.Row.Note`）を入れるので、スクロールやマウスの処理はそのまま使えます。分割の差分の左側は空の行（`Blank`）です。
 - 印のある行は `screen.Mark{Kind: MarkNote}` を持ち、TUI は行番号の左に `◆` を `mark` の色で描きます。一言の行は `mark.bg` の地に `mark` の色の字です。
-- CHANGES の行の印の数は `ChangeRow.Marks`、kisui-terminal に送る一覧では `ctl.DiffFile.Marks`（JSON は `marks`）です。取り決めに項目を足しただけなので、版は上げません（kisui-terminal の側は mm1995tk/kisui-terminal#584）。
+- CHANGES の行の印の数は `ChangeRow.Marks` です。
 - カーソルが印の行にあるとき、差分モードでは下のキーの行（`DiffHelp`）に、差分モードの外では状態行の文の欄（ほかの文が無いとき）に、印のキーの案内を出します。
 
 ### 決めうちした点

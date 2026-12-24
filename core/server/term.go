@@ -1015,9 +1015,15 @@ func hasControlChar(s string) bool {
 	return false
 }
 
-// cdInput は term.cd がシェルに打つ文字。path は 1 語になるように引用する（bash・zsh・fish で同じ意味の書き方）。打ちかけの行に続けて実行されないよう、行末へ行って行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
+// cdInput は term.cd がシェルに打つ文字。打ちかけの行に続けて実行されないよう、行末へ行って行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
 func cdInput(path string) []byte {
-	return []byte("\x05\x15cd -- '" + strings.ReplaceAll(path, "'", `'\''`) + "'\r")
+	return []byte("\x05\x15cd -- " + quoteWord(path) + "\r")
+}
+
+// quoteWord は s を、bash・zsh・fish のどれでも元の s の 1 語になる形に引用する。単引用符で囲み、' と \ は、二重引用符で書いて
+// 外に出す（fish は、単引用符の中の \' と \\ をエスケープとして読む）。
+func quoteWord(s string) string {
+	return "'" + strings.NewReplacer("'", `'"'"'`, `\`, `'"\\"'`).Replace(s) + "'"
 }
 
 func (t *terminal) isAlive() bool {
