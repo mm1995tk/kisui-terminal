@@ -252,7 +252,8 @@ func (p *Proxy) serveOuter(w http.ResponseWriter, r *http.Request) {
 		p.connect(w, r)
 		return
 	}
-	if !r.URL.IsAbs() || r.URL.Scheme != "http" || r.URL.Host == "" {
+	// WebKitGTK は、ws:// の WebSocket を、CONNECT でなく ws: の絶対 URL で頼む
+	if (r.URL.Scheme != "http" && r.URL.Scheme != "ws") || r.URL.Host == "" {
 		http.Error(w, "kisui proxy: this is an HTTP proxy; set it as the proxy of your program (HTTPS_PROXY, HTTP_PROXY)", http.StatusBadRequest)
 		return
 	}

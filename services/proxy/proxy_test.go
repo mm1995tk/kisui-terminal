@@ -468,6 +468,31 @@ func TestConnectWithAnotherProtocolIsOnlyRelayed(t *testing.T) {
 }
 
 // クエリは、解釈できない形（`;`・正しくない `%`）でも、クライアントが送ったまま行き先に届く。
+// WebKitGTK は、ws:// の WebSocket を、CONNECT でなく `GET ws://…` で頼む。
+func TestWebSocketAsAnAbsoluteURL(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Upgrade", "websocket")
+		w.Header().Set("Connection", "Upgrade")
+		w.WriteHeader(http.StatusSwitchingProtocols)
+	}))
+	defer up.Close()
+	_, _, _, addr := startProxy(t, nil)
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	host := strings.TrimPrefix(up.URL, "http://")
+	fmt.Fprintf(c, "GET ws://%s/ws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", host, host)
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Errorf("status = %d, want 101", resp.StatusCode)
+	}
+}
+
 func TestQueryReachesTheUpstreamAsSent(t *testing.T) {
 	var got string
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
