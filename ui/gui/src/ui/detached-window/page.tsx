@@ -484,8 +484,9 @@ export function DetachedWindowPage(props: {
           detached
           onDetach={() => void os.request("attach").catch(() => {})}
           onFocusPane={(id) => {
-            tabPanes.focusPane(id);
+            // 先に Dialog を閉じる（閉じると、開く前にフォーカスがあった所へ戻る）
             closeDialog();
+            tabPanes.focusPane(id);
           }}
           onResize={() => {
             closeDialog();

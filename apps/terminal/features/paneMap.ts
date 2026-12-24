@@ -42,7 +42,7 @@ export interface PaneMapPort {
   /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
   splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
   swapPane: (id: string, dir: Direction) => boolean;
-  /** 閉じる。"asked" なら、App の Pane を閉じてよいか確かめている（キーはもうそこに向けた）。人に聞く文が見えるように、Dialog は閉じる */
+  /** 閉じる。"asked" なら、App の Pane を閉じてよいか確かめている。人に聞く文が見えて、答えられるように、Dialog を閉じてその Pane にキーを向ける */
   closePane: (id: string) => PaneClosed;
   setZoom: () => unknown;
   canZoom: () => boolean;

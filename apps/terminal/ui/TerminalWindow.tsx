@@ -112,7 +112,7 @@ export function TerminalWindow(props: {
     const closed = props.panes.closePane(id);
     if (closed) acted = true;
     // App のペインを閉じてよいか、人に聞くことがある。この Dialog が開いたままだと、聞く文が後ろに隠れ、キーも届かない
-    if (closed === "asked") props.onCancel(acted);
+    if (closed === "asked") props.onFocusPane(id);
   }
 
   /** 選んでいるペイン id の dir の側に、what を足す。 */
