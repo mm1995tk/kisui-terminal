@@ -217,8 +217,8 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		return r, err
 	}
 	switch rq.Cmd {
-	case "open":
-		if panecmd.HasScheme(rq.Target) { // URL は欄にせず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
+	case "open", "open-text":
+		if rq.Cmd == "open" && panecmd.HasScheme(rq.Target) { // URL は欄にせず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
 			id, err := s.ws.openURL(wsID, rq.Target)
 			return panecmd.Reply{
 				ID:     id,
@@ -232,7 +232,11 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 				Result: nil,
 			}, err
 		}
-		e, err := paneTarget(rq.Target)
+		target := paneTarget
+		if rq.Cmd == "open-text" {
+			target = textTarget
+		}
+		e, err := target(rq.Target)
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
@@ -448,6 +452,9 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := w.srv.needWindow(); err != nil {
+		return "", err
+	}
 	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
 	terms := w.srv.terms
 	terms.nameMu.Lock()
@@ -457,7 +464,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	target, sdir, err := w.planSplit(wsID, rq.Pane, rq.Dir)
+	place, err := w.planSplit(wsID, rq.Pane, rq.Dir)
 	if err != nil {
 		return "", err
 	}
@@ -467,6 +474,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 		ancestors = w.srv.childAncestors(from)
 	}
 	t, err := terms.start(termStart{
+		id:         "",
 		cols:       80,
 		rows:       24,
 		dir:        dir,
@@ -477,11 +485,12 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 		ancestors:  ancestors,
 		shell:      "",
 		keepOnExit: false,
+		proxy:      false,
 	})
 	if err != nil {
 		return "", err
 	}
-	w.placePane(wsID, target, sdir, t.id)
+	w.placePane(wsID, t.id, place)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
 	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
 	return t.id, nil

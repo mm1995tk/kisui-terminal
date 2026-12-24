@@ -1,19 +1,20 @@
 # リリースの流れ
 
-kisui-terminal は、同じリポジトリの shijimi-editor（shj）とは別の版・別のタイミングでリリースします。shijimi-editor のリリースは [apps/shijimi-editor/docs/releasing.md](../apps/shijimi-editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
+kisui-terminal のリリースは、同じコミットの shijimi-editor（shj）も一緒に、npm と shj だけの Release に出します。版は別です。shj の版と npm のことは [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
 
 ## 版
 
 - 版は `ui/gui/src-tauri/Cargo.toml` の `version` です。0.x の間は、利用者から見える機能が増えたか破壊的な変更があれば minor、それ以外は patch を上げます。
-- 版は PR では上げません。Actions の「リリース」（`release.yml`）が、入力 `bump`（`patch`・`minor`・`major`）の桁を上げます（`gh workflow run release.yml --ref main -f bump=<桁> -f ref=<コミット>`）。`ref` のコミットの `Cargo.toml` の `version` と `Cargo.lock` の kisui-terminal の行を書き換えたコミットを作ってタグ `v<版>` を打ち、そのコミットを main に取り込んで（`ref` が main の先頭なら早送り、main が進んでいればマージのコミット）、main とタグを一緒に push します。上げた版のタグがもうあれば止まります。
+- 版は PR では上げません。Actions の「リリース」（`release.yml`）が、入力 `bump`（`patch`・`minor`・`major`）の桁を上げます（`gh workflow run release.yml --ref main -f bump=<桁> -f shj_bump=<桁> -f ref=<コミット>`）。`ref` のコミットの `Cargo.toml` の `version` と `Cargo.lock` の kisui-terminal の行を書き換えたコミットを作ってタグ `v<版>` を打ち、そのコミットを main に取り込んで（`ref` が main の先頭なら早送り、main が進んでいればマージのコミット）、main とタグを一緒に push します。上げた版のタグがもうあれば止まります。
+- 入力 `shj_bump` は、一緒に出す shj の版の桁です。kisui-terminal の `bump` とは別に、shj の変更だけを見て決めます（決め方は [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) の「桁の決め方」）。shj が前のリリースから変わっていなければ使いません。
 - ワークフロー全体を再実行すると、版をもう 1 つ上げます。ビルドが落ちたときは、落ちたジョブだけを再実行します。
 - Release のタグは `v<版>` で、GitHub の「Latest」の印が付きます。
 
 ## 同梱する shj
 
-- 同梱する shj は、kisui-terminal と同じコミットの `apps/shijimi-editor/` から作ります。shijimi-editor のリリース（`shj-v<版>`）を待たず、kisui と必ず同じ版の取り決めで動きます。
-- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/shijimi-editor/packaging/build-shj.sh` が作ります。
-- 出る版は `apps/shijimi-editor/ui/internal/buildinfo/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版を書きます。
+- 同梱する shj は、kisui-terminal と同じコミットの `apps/editor/` から作ります。同じコミットなので、kisui と必ず同じ版の取り決めで動きます。
+- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/editor/packaging/build-shj.sh` が作ります。
+- 出る版は `apps/editor/ui/internal/buildinfo/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版を書きます。
 
 ## 上がるもの（`build.yml`）
 
@@ -28,7 +29,7 @@ macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い
 ## nightly 版
 
 - release-gate が毎日、診断を終えた main のコミットを入力 `ref` で渡して `nightly.yml` を起動し、pre-release `nightly`（毎回作り直します）に、`kisui-terminal-nightly` の `.dmg`（macOS の Apple シリコンだけ。nightly の AppImage は作りません）・`latest.json`、`kisui-nightly-<os>-<cpu>` と `shj-nightly-<os>-<cpu>`、`SHA256SUMS` を置きます。
-- 版は `<Cargo.toml の version>-nightly.<yyyymmdd>.g<sha>` です（sha の前の `g` は、sha が数字だけで 0 から始まっても semver になるようにするため）。同梱する shj は、同じコミットから作った `shj-nightly` です。
+- 版は `<Cargo.toml の version>-nightly.<yyyymmdd>.g<sha>` です（sha の前の `g` は、sha が数字だけで 0 から始まっても semver になるようにするため）。同梱する shj は、同じコミットから作った `shj-nightly` です。shj だけの nightly（npm と pre-release `shj-nightly`）も、同じ `nightly.yml` が出します。
 - 前の nightly から出すコミットが変わらなければ何もしません（`gh workflow run nightly.yml -f ref=<今の nightly のコミット> -f force=true` で作り直せます）。
 - nightly 版の自動更新の確認先は `https://github.com/mm1995tk/kisui-terminal/releases/download/nightly/latest.json` です（`ui/gui/src-tauri/tauri.nightly.conf.json`）。
 

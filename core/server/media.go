@@ -130,6 +130,9 @@ func sameKindExtra(st *wsState, kind string) string {
 // そうでなければその shj が開かせたもの（shj が終わると消える）。欄は種類ごとにワークスペースに 1 つで、
 // 開いてあれば（どちらが開いたものでも）その場所で新しいものと入れ替える（開くたびに増えないように）。
 func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, error) {
+	if err := w.srv.needWindow(); err != nil {
+		return "", err
+	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	w.mu.Lock()
@@ -144,11 +147,8 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	}
 	old := sameKindExtra(st, e.Kind)
 	w.mu.Unlock()
-	// 入れ替えでなければ、新しい欄を足す場所を決める（小さすぎれば断る）
-	var target, dir string
-	if old == "" {
-		var err error
-		if target, dir, err = w.planSplit(wsID, "", ""); err != nil {
+	if old == "" { // 入れ替えなら、欄は増えない
+		if _, err := w.planSplit(wsID, "", ""); err != nil {
 			return "", err
 		}
 	}
@@ -170,13 +170,12 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	} else {
 		st.extras = append(st.extras, e)
 	}
+	w.mu.Unlock()
 	if old != "" {
-		st.layout = layoutReplace(st.layout, old, e.ID)
-		w.mu.Unlock()
-	} else {
-		w.mu.Unlock()
-		w.placePane(wsID, target, dir, e.ID)
+		w.srv.texts.close(old)
 	}
+	// 入れ替えでなければ、場所は Window が決める
+	w.placePane(wsID, e.ID, panePlace{Target: "", Dir: "", Replaces: old})
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
 	if claim == nil {   // 欄の中から開いたもの（kisui open）は、いつも出す
 		w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
@@ -197,6 +196,7 @@ func (w *wsManager) closeExtra(wsID, id string) {
 		}
 	}
 	w.mu.Unlock()
+	w.srv.texts.close(id)
 	w.recompute()
 }
 

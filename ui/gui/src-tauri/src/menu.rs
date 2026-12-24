@@ -107,19 +107,19 @@ enum CloseAction {
 /// - Main Window（と、フォーカスのある Window が分からないとき）：画面に任せる。
 /// - Detached Window：Window を丸ごと閉じない（閉じるとタブも閉じる。何を閉じるかは、移すタブの種類ごとに決める。#606）。
 ///   Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。
-///   Terminal tab を持つ Window（`holds_terminal`）は、その Window の画面に任せる（キーを向けているペインを閉じる。
+///   Terminal tab を持つ Window と、種類の違う Pane を並べた Window（`has_panes`）は、その Window の画面に任せる（キーを向けているペインを閉じる。
 ///   Main Window の Cmd+W と同じ。#609）。ほかは何もしない。
 /// - ほかの Window（クリップボードの履歴の Window）：その Window を閉じる。
 fn close_action(
     focused: Option<&str>,
     is_detached: impl FnOnce(&str) -> bool,
-    holds_terminal: impl FnOnce(&str) -> bool,
+    has_panes: impl FnOnce(&str) -> bool,
 ) -> CloseAction {
     match focused {
         None => CloseAction::AskMain,
         Some(l) => match Caller::of(l, is_detached) {
             Caller::Main => CloseAction::AskMain,
-            Caller::Detached if holds_terminal(l) => CloseAction::AskDetached,
+            Caller::Detached if has_panes(l) => CloseAction::AskDetached,
             Caller::Detached => CloseAction::Nothing,
             Caller::Other => CloseAction::CloseWindow,
         },
@@ -138,7 +138,7 @@ pub fn on_close<R: Runtime>(app: &AppHandle<R>) {
     let action = close_action(
         focused.as_ref().map(|w| w.label()),
         |l| is_detached(app, l),
-        |l| crate::detached_term::holds_terminal(app, l),
+        |l| crate::detached_term::has_panes(app, l),
     );
     match action {
         CloseAction::AskMain => {
@@ -208,17 +208,32 @@ mod tests {
             },
         )
         .unwrap();
-        let holds = |l: &str| {
-            matches!(
-                d.held(l),
-                Some(crate::detached_window::Held::Terminal { .. })
-            )
-        };
+        let has_panes = |l: &str| crate::detached_term::can_close_pane(&d.held(l));
         assert_eq!(
-            close_action(Some(&label), |l| d.contains(l), holds),
+            close_action(Some(&label), |l| d.contains(l), has_panes),
             CloseAction::AskDetached
         );
     }
+
+    /// 種類の違う Pane を並べた Window も同じ（#753）。Database tab だけの Window では、何もしない。
+    #[test]
+    fn close_in_a_detached_window_with_mixed_panes_is_left_to_its_screen() {
+        use crate::detached_window::Held;
+        let d = DetachedWindows::default();
+        let label = d.reserve();
+        let has_panes = |l: &str| crate::detached_term::can_close_pane(&d.held(l));
+        d.hold(&label, Held::Database("d1".into())).unwrap();
+        assert_eq!(
+            close_action(Some(&label), |l| d.contains(l), has_panes),
+            CloseAction::Nothing
+        );
+        d.hold(&label, Held::Browser("t1".into())).unwrap();
+        assert_eq!(
+            close_action(Some(&label), |l| d.contains(l), has_panes),
+            CloseAction::AskDetached
+        );
+    }
+
     #[test]
     fn close_closes_the_other_windows() {
         let d = DetachedWindows::default();

@@ -11,7 +11,7 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Session } from "../sessions/session.ts";
-import type { TermGroup } from "../terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { shjPaneOf, type AskPrimaryShj } from "../workspaces/primaryShj.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import { afterChangesKey } from "./handover.ts";

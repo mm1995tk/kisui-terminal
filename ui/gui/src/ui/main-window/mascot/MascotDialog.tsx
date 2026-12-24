@@ -20,7 +20,7 @@ import {
   CardText,
 } from "../../components/Card.tsx";
 import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { moveRow, pickerKey } from "../../../features/sessions/machineList.ts";
 import type { MascotListing } from "../../../features/mascot/mascot.ts";
 

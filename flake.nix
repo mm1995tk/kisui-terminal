@@ -49,10 +49,10 @@
             builtins.substring 0 8 (self.lastModifiedDate or "00000000")
           }.g${commit}";
 
-          # shj（apps/shijimi-editor/）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
+          # shj（apps/editor/。入り口は cmd/shj）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
           mkShijimiEditor =
             channel:
-            import ./apps/shijimi-editor/packaging/nix/shijimi-editor.nix {
+            import ./apps/editor/packaging/nix/shijimi-editor.nix {
               inherit
                 pkgs
                 go
@@ -64,11 +64,17 @@
           shijimiEditorDrv = mkShijimiEditor "";
           shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
-          # kisui のソース。apps/shijimi-editor/ を除くので、shj のコードを import するとビルドが落ち、
+          # kisui のソース。shj（apps/editor/ と、入り口の cmd/shj・cmd/shijimi）を除くので、shj のコードを import するとビルドが落ち、
           # shj だけを変えても kisui は作り直さない
           kisuiSrc = pkgs.lib.fileset.toSource {
             root = ./.;
-            fileset = pkgs.lib.fileset.difference ./. ./apps/shijimi-editor;
+            fileset = pkgs.lib.fileset.difference ./. (
+              pkgs.lib.fileset.unions [
+                ./apps/editor
+                ./cmd/shj
+                ./cmd/shijimi
+              ]
+            );
           };
 
           # golangci-lint run（.golangci.yml）。依存は go test と同じく gomod2nix が用意したものを使う
@@ -244,7 +250,7 @@
           checks = {
             formatting = treefmtEval.config.build.check self;
             lint = mkLint kisuiDrv "kisui-lint" "./...";
-            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/shijimi-editor/...";
+            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
               inherit pkgs self system;
@@ -307,7 +313,7 @@
                 runHook preCheck
                 export HOME="$TMPDIR/home"
                 mkdir -p "$HOME"
-                go test ./apps/shijimi-editor/...
+                go test ./apps/editor/... ./cmd/...
                 runHook postCheck
               '';
             });
@@ -319,6 +325,6 @@
     // {
       homeManagerModules.default = import ./packaging/nix/home-manager-module.nix self;
       homeManagerModules.kisui-terminal = self.homeManagerModules.default;
-      homeManagerModules.shijimi-editor = import ./apps/shijimi-editor/packaging/nix/home-manager-module.nix self;
+      homeManagerModules.shijimi-editor = import ./apps/editor/packaging/nix/home-manager-module.nix self;
     };
 }

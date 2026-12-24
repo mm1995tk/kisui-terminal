@@ -1,6 +1,6 @@
 // ワークスペースの中のタブの行（ターミナルのタブ・ブラウザのタブ・DB のタブ）。サイドバーの帯と、Workspace switcher（ui/main-window/workspaces/SwitcherParts.tsx）が使う。
 import { T } from "../../../../i18n/index.ts";
-import { Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 
 import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
 import { startDrag } from "../drag.ts";
@@ -85,7 +85,7 @@ function TabLines(props: { t: TabItem }): JSX.Element {
   return (
     <>
       <span class="tab-l1">
-        <TabIcon t={t()} />
+        <For each={t().members ?? [t()]}>{(m) => <TabIcon t={m} />}</For>
         <Show when={t().incognito}>
           <span class="tab-incognito">{T("sidebar.incognito")}</span>
         </Show>

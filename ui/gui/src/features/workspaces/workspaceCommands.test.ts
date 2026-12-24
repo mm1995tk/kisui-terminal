@@ -52,6 +52,7 @@ const row = (
     band: { focused },
     tabs: {
       shown,
+      active: shown,
       focused,
       items: items.map(([key, title]) => ({ key, title })),
     },
@@ -390,6 +391,7 @@ describe("kisui workspace close（今いる Workspace）", () => {
         ...rows[3].tabs,
         focused: true,
         shown: termKey("dev-vm", "wdev2"),
+        active: termKey("dev-vm", "wdev2"),
       },
     } as Row;
     const { run, calls } = setup({ rows });

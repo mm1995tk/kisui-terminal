@@ -1,6 +1,7 @@
 // `kisui proxy panel・close・stop・hold`（#517）：Pane の中のコマンドが Window に頼む、Tab をプロキシに通す操作（proxy.*）。
 // commands/windowRun.ts の受け持ちの表を作る。行うことはキー操作の Command（proxy.panel・proxy.close・proxy.stop・proxy.hold）と
-// 同じで、違いは、相手の Tab を引数（`kisui tab` と同じ id か名前）で指すことと、hold を入れるかやめるかを引数で決めること。
+// 同じで、違いは、相手の Tab を引数（`kisui tab` と同じ id か名前）で指すこと（Terminal tab は、その中の通しているペインか、最後に使った
+// ペインが相手。controller.ts の subjectOf）と、hold を入れるかやめるかを引数で決めること。
 // キーを動かす（パネルに向ける・ターミナルに戻す）のは、指した Tab が今出している Tab のときだけ（controller.ts の *Of）。
 // 画面にも Tauri にも触らない。
 //
@@ -78,14 +79,14 @@ export function createProxyCommands(deps: {
   }
 
   /** controller の操作 f を、できなかった理由を受け取りながら行う。できなかったら、その理由で断る。 */
-  async function attempt(
-    f: (fail: ProxyFail) => boolean | Promise<boolean>,
-  ): Promise<void> {
+  async function attempt<R>(
+    f: (fail: ProxyFail) => Promise<R | undefined>,
+  ): Promise<R> {
     let why: Problem | undefined;
     const ok = await f((p) => {
       why ??= p;
     });
-    if (ok) return;
+    if (ok) return ok;
     if (!why) throw new WindowCommandError(T("proxyCli.err.busy"));
     // 見出しが「プロキシを使えない」だけのものは、理由だけを出す
     throw new WindowCommandError(
@@ -117,8 +118,11 @@ export function createProxyCommands(deps: {
     "proxy.panel": {
       run: async (args) => {
         const { e, s } = resolve(args);
-        await attempt((fail) => deps.proxy.openPanelOf(s, fail));
-        return stateOf(e, s);
+        // 通すターミナルを足したら、足したペインの状態を返す
+        return stateOf(
+          e,
+          await attempt((fail) => deps.proxy.openPanelOf(s, fail)),
+        );
       },
     },
 

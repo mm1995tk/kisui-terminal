@@ -1,4 +1,4 @@
-// Detached Window に置いた Terminal tab の中継（features/terminal/detachedRelay.ts）の、殻とのやりとりの本物（#609）。
+// Detached Window に置いた Terminal tab の中継（apps/terminal/features/detachedRelay.ts）の、殻とのやりとりの本物（#609）。
 // Tauri の殻（src-tauri/src/detached_term.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Terminal tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
@@ -11,33 +11,43 @@ import type {
   DetachedTermOs,
   FromDetached,
   Refused,
+  RelayTab,
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
-} from "../../features/terminal/detachedRelay.ts";
+} from "#apps/terminal/features/detachedRelay.ts";
 
-/** Window `label`（この画面の Detached Window のラベル）の DetachedTermOs。 */
-export function tauriDetachedTerm(label: string): DetachedTermOs {
+/** Window `label`（この画面の Detached Window のラベル）にある Terminal tab `tab` の DetachedTermOs。 */
+export function tauriDetachedTerm(
+  label: string,
+  { machine, workspace }: RelayTab,
+): DetachedTermOs {
   return {
-    send: (messages) => invoke<Refused[]>("detached_term_send", { messages }),
+    send: (messages) =>
+      invoke<Refused[]>("detached_term_send", { machine, workspace, messages }),
     onMessages: (h) =>
-      listen<ToDetached[]>("detached-window-term", (e) => h(e.payload), {
-        target: label,
-      }),
+      listen<RelayTab & { messages: ToDetached[] }>(
+        "detached-window-term",
+        ({ payload: p }) => {
+          // 同じ Window に並べた、ほかの Terminal tab のもの
+          if (p.machine !== machine || p.workspace !== workspace) return;
+          h(p.messages);
+        },
+        { target: label },
+      ),
     onHeld: (h) =>
       listen("detached-window-term-held", () => h(), { target: label }),
-    onClosePane: (h) =>
-      listen("detached-window-close-pane", () => h(), { target: label }),
   };
 }
 
 /** Main Window の画面の TermRelayOs。 */
 export const tauriTermRelay: TermRelayOs = {
-  deliver: (label, messages) =>
-    invoke("detached_term_deliver", { label, messages }),
-  closeWindow: (label) => invoke("detached_window_close", { label }),
+  deliver: (label, { machine, workspace }, messages) =>
+    invoke("detached_term_deliver", { label, machine, workspace, messages }),
+  release: ({ machine, workspace }) =>
+    invoke("term_attach", { machine, workspace }),
   onFromDetached: (h) =>
-    listen<{ label: string; messages: FromDetached[] }>(
+    listen<RelayTab & { label: string; messages: FromDetached[] }>(
       "term-from-detached",
       (e) => h(e.payload),
     ),

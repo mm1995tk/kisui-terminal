@@ -1,31 +1,31 @@
-name: shijimi-editor の nightly 版を配る
+name: shijimi-editor の nightly 版を配る（nightly.yml が呼ぶ）
 
-# main のコミットから、shijimi-editor（shj）だけの nightly 版を配る。kisui-terminal の nightly（nightly.yml）とは別のもの。
-# 定時では動かさない。毎日、release-gate（AGENTS.md の「リリース」）が診断を終えたコミットを入力 ref に渡して起動する。
-# ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
+# main のコミットから、shijimi-editor（shj）だけの nightly 版を配る。kisui-terminal の nightly（nightly.yml）が、
+# 同じコミットを渡して呼ぶ。単独では動かさない。コミットが main と diagnosed ブランチの上にあること（診断を終えたもの）は、
+# nightly.yml の check が確かめる。
 #
-# - npm：apps/shijimi-editor/packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は
+# - npm：apps/editor/packaging/npm/pack.sh で作った tarball を publish する。shijimi-editor-<os>-<cpu>（安定版と共有）は
 #   dist-tag `nightly` で、`latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる。
 #   dist-tag `nightly` は使わない。
 # - GitHub：`shj-nightly` という名前の pre-release を 1 つ持ち、毎回その assets（shj-nightly-<os>-<cpu>）と
 #   本文（版・コミット・日付）を差し替える（`nightly` は kisui-terminal の pre-release）。
-# - 前の nightly と同じコミットか、その間に shj の中身（apps/shijimi-editor/ と go.mod）が変わっていなければ何もしない
-#   （workflow_dispatch の force で作り直せる）。
+# - 前の nightly と同じコミットか、その間に shj の中身（apps/editor/・cmd/shj と go.mod）が変わっていなければ何もしない
+#   （nightly.yml の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/shijimi-editor/ui/internal/buildinfo/VERSION で、書き換えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/ui/internal/buildinfo/VERSION で、書き換えない。
 # shj-vX.Y.Z のタグは打たない（pre-release が持つタグ `shj-nightly` だけを、そのコミットに付け直す）。
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      force:
-        description: "前の nightly からコミットが無くても作り直す"
-        type: boolean
-        default: false
       ref:
-        description: "配るコミット（main と diagnosed ブランチの上のもの。診断を終えたコミットだけを出せる）"
+        description: "配るコミット（nightly.yml が確かめたもの）"
         type: string
         required: true
+      force:
+        description: "前の nightly から変わっていなくても作り直す"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,61 +39,25 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
-      sha: ${{ steps.target.outputs.sha }}
       skip: ${{ steps.ver.outputs.skip }}
     steps:
-      - name: main 以外では実行しない
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::main ブランチで実行してください（現在: $GITHUB_REF）"
-          exit 1
-
       - uses: actions/checkout@v7.0.1
         with:
-          # 入力 ref のコミットが main の上にあるかを確かめるため、履歴を全部取る
+          ref: ${{ inputs.ref }}
+          # 前の nightly のコミットと比べるため、履歴を全部取る
           fetch-depth: 0
           persist-credentials: false
-
-      - name: 配るコミットに移る
-        id: target
-        env:
-          REF: ${{ inputs.ref }}
-        run: |
-          if [ -z "$REF" ]; then
-            echo "::error::入力 ref に出すコミットを渡してください。診断（release-gate）を終えたコミットだけを出せます。急ぐときは release-gate の朝を回してください"
-            exit 1
-          fi
-          if ! target=$(git rev-parse --verify --quiet "$REF^{commit}"); then
-            echo "::error::コミット $REF が見つかりません"
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$target" origin/main; then
-            echo "::error::$target は main の上のコミットではありません"
-            exit 1
-          fi
-          # 脆弱性診断（skill release-gate）を終えたコミットだけを出す。diagnosed は release-gate だけが進める
-          if ! git merge-base --is-ancestor "$target" origin/diagnosed; then
-            echo "::error::$target はまだ脆弱性診断を終えていません（diagnosed ブランチに含まれていない）。release-gate の朝を回してください"
-            exit 1
-          fi
-          git switch -q --detach "$target"
-          echo "sha=$target" >> "$GITHUB_OUTPUT"
 
       - name: 版を決める
         id: ver
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
-          SHA: ${{ steps.target.outputs.sha }}
+          SHA: ${{ inputs.ref }}
         run: |
-          base=$(cat apps/shijimi-editor/ui/internal/buildinfo/VERSION)
+          base=$(cat apps/editor/ui/internal/buildinfo/VERSION)
           if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::apps/shijimi-editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
-            exit 1
-          fi
-          # 最初に配る前の準備が終わっていなければ止める（npm の登録が無いまま、途中まで配らないため）
-          if ! git rev-parse --verify --quiet "refs/tags/shj-v$base^{commit}" >/dev/null; then
-            echo "::error::タグ shj-v$base がありません。配り始める前の準備が終わっていません（apps/shijimi-editor/docs/releasing.md の「最初の 1 回」）"
+            echo "::error::apps/editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
             exit 1
           fi
           # 日付はコミットの日付（UTC）。Nix の nightly の版（lastModifiedDate）と同じ付け方
@@ -107,7 +71,7 @@ jobs:
           prev=$(gh release view shj-nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null \
             | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p' || true)
           if [ "$FORCE" != "true" ] && [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null \
-            && git diff --quiet "$prev" "$SHA" -- apps/shijimi-editor go.mod go.sum; then
+            && git diff --quiet "$prev" "$SHA" -- apps/editor cmd/shj cmd/shijimi go.mod go.sum; then
             echo "前の nightly（$prev）から shj の中身が変わっていないので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -123,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ needs.check.outputs.sha }}
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # go と node は devShell のもの（手元と同じ）
       - uses: cachix/install-nix-action@v32.1.0
@@ -131,8 +95,8 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          nix develop --command apps/shijimi-editor/packaging/build-shj.sh nightly "$RUNNER_TEMP/shj"
-          nix develop --command apps/shijimi-editor/packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
+          nix develop --command apps/editor/packaging/build-shj.sh nightly "$RUNNER_TEMP/shj"
+          nix develop --command apps/editor/packaging/npm/pack.sh "$VERSION" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -148,7 +112,7 @@ jobs:
     permissions:
       contents: read
       # npm の Trusted Publishing（OIDC）に使う。トークンは Secrets に置かない。
-      # npm 側で、このリポジトリのこの workflow（shijimi-editor-nightly.yml）を shijimi-editor-nightly と shijimi-editor-<os>-<cpu> の
+      # npm 側で、このリポジトリの nightly.yml（npm は呼ぶ側のファイル名を見る）を shijimi-editor-nightly と shijimi-editor-<os>-<cpu> の
       # Trusted Publisher に登録しておく
       id-token: write
     steps:
@@ -204,7 +168,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
-          SHA: ${{ needs.check.outputs.sha }}
+          SHA: ${{ inputs.ref }}
         run: |
           cd "$RUNNER_TEMP"
           mkdir assets

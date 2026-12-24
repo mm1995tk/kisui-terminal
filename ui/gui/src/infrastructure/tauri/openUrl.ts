@@ -2,8 +2,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import type { OpenUrlExternally } from "../../features/terminal/urlOpen.ts";
+import type { OpenUrlExternally } from "../../features/urlOpen.ts";
 
-/** OpenUrlExternally（features/terminal/urlOpen.ts）の本物。 */
+/** OpenUrlExternally（features/urlOpen.ts）の本物。 */
 export const openUrlExternally: OpenUrlExternally = (target, url) =>
   invoke("open_url_external", { target, url });

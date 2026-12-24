@@ -28,6 +28,13 @@ func runOpen(args []string) int {
 		inPane = true
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
+	// --text is the prototype of the editor's screen (core/server/textview.go): it
+	// is not in the help, and shows any text file in a pane to read.
+	cmd := "open"
+	if i := slices.Index(args, "--text"); i >= 0 {
+		cmd = "open-text"
+		args = slices.Delete(slices.Clone(args), i, i+1)
+	}
 	if len(args) != 1 || args[0] == "" {
 		fmt.Fprintln(os.Stderr, dict.Current().OpenUsage())
 		return 2
@@ -38,12 +45,12 @@ func runOpen(args []string) int {
 		return 1
 	}
 	target := args[0]
-	if !panecmd.HasScheme(target) {
+	if cmd == "open-text" || !panecmd.HasScheme(target) {
 		if target, err = filepath.Abs(target); err != nil {
 			fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 			return 1
 		}
-		if !inPane {
+		if !inPane && cmd == "open" {
 			if seq, ok := inlineImage(int(os.Stdout.Fd()), target); ok {
 				if _, err := os.Stdout.Write(seq); err != nil {
 					fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
@@ -54,7 +61,7 @@ func runOpen(args []string) int {
 		}
 	}
 	if _, err := pane.Do(panecmd.Request{
-		Cmd:        "open",
+		Cmd:        cmd,
 		Target:     target,
 		Pane:       "",
 		Token:      "",

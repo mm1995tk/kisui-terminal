@@ -107,8 +107,8 @@ func (d Dict) ProxyPanelUsage() string {
 		cmd:  "proxy panel",
 		args: {argTab},
 		note: {
-			ja: "<tab> は Terminal tab か Browser tab。kisui tab list に出る id か名前で指す。まだ通していなければ通し始める。キーをパネルに向けるのは、その Tab を出しているときだけ",
-			en: "<tab> is a terminal tab or a browser tab, by the id kisui tab list prints or its name; a tab that is not yet on the proxy starts; the keys go to the panel only when the tab is shown",
+			ja: "<tab> は Terminal tab か Browser tab。kisui tab list に出る id か名前で指す。まだ通していなければ通し始める（Terminal tab では、プロキシに通すペインを足す）。キーをパネルに向けるのは、その Tab を出しているときだけ",
+			en: "<tab> is a terminal tab or a browser tab, by the id kisui tab list prints or its name; a tab that is not yet on the proxy starts (a terminal tab gets a new pane on the proxy); the keys go to the panel only when the tab is shown",
 		},
 	})
 }

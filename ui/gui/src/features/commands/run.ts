@@ -4,29 +4,35 @@
 import { T } from "../../i18n/index.ts";
 
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import type { Bookmarks } from "../browser/bookmarksStore.ts";
-import type { Downloads } from "../browser/downloads.ts";
-import type { BrowserOs } from "../browser/os.ts";
-import type { Pages } from "../browser/pages.ts";
-import { isNewTab } from "../browser/newTab.ts";
-import { showTab, type BrowserTab } from "../browser/tabs.ts";
-import type { BrowserTabs } from "../browser/tabsStore.ts";
-import { loginRefusal, NEEDS_PAGE, type BrowserOp } from "../browser/window.ts";
-import type { DbTabs } from "../db/controller.ts";
+import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
+import type { Downloads } from "#apps/browser/features/downloads.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { Pages } from "#apps/browser/features/pages.ts";
+import { isNewTab } from "#apps/browser/features/newTab.ts";
+import { showTab, type BrowserTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import {
+  loginRefusal,
+  NEEDS_PAGE,
+  type BrowserOp,
+} from "#apps/browser/features/window.ts";
+import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
-import type { Terminals } from "../terminal/controller.ts";
-import type { Direction } from "../terminal/grid.ts";
-import { focusLastNotified } from "../terminal/lastNotified.ts";
+import type { Terminals } from "#apps/terminal/features/controller.ts";
+import type { Direction } from "#base/panes/tree.ts";
+import { focusLastNotified } from "#apps/terminal/features/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/rows.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
+import type { Beside } from "#apps/terminal/features/paneMap.ts";
+import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
@@ -120,9 +126,16 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** 今出している Tab に、種類の違う Pane を並べる */
+  beside: { port: Pick<Beside, "add"> };
   /** タブを Detached Window へ移す・戻す（#614） */
   detach: Pick<Detach, "toggle" | "reveal" | "shown">;
   terminals: Terminals;
+  /** 今出している Tab の Pane（種類の違う Pane を並べた Tab も） */
+  tabPanes: Pick<
+    TabPanes,
+    "shown" | "move" | "swap" | "split" | "close" | "setZoom"
+  >;
   browserTabs: BrowserTabs;
   pages: Pages;
   db: Pick<
@@ -176,7 +189,14 @@ export function createCommandRunner(deps: {
     navPage,
     stopPage,
   } = deps.pages;
-  const { zoomed, termGroup, newTerminal, setZoom } = deps.terminals;
+  const { tabPanes } = deps;
+  /** 今の Pane の隣にターミナルを足す。種類の違う Pane を並べた Tab では、ページや DB の隣にも足せる。 */
+  function split(dir: SplitDir) {
+    const t = tabPanes.shown();
+    return t?.mixed && t.active !== undefined
+      ? deps.beside.port.add("terminal", dir, t.active)
+      : tabPanes.split(dir);
+  }
   const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
     deps.tabs;
   const { setTabs } = deps.browserTabs;
@@ -277,8 +297,8 @@ export function createCommandRunner(deps: {
       // 閉じる・名前を変えるは、タブ共通の処理（tab.close・tab.rename と同じ）。ブラウザのタブを出しているときだけ動かす
       // （設定の Shortcut に書いた人の設定を壊さないために残したコマンド。#459）
       case "browser.close":
-        // 出していたタブを閉じたら、キーをターミナル（次に出すタブ）に向ける（closeTabRow）
-        if (currentTab()) closeCurrentTab();
+        // ほかの Pane と並べているページなら、そのページだけを閉じる
+        if (currentTab()) tabPanes.close();
         return;
       case "browser.rename":
         if (currentTab()) deps.tabs.renameCurrentTab();
@@ -320,27 +340,40 @@ export function createCommandRunner(deps: {
    */
   function runCommand(c: Command) {
     const f = focus();
+    // 種類の違う Pane を並べた Tab なら、どの Pane も見えているので、ペインの操作は、そのまま今の Pane に行う
+    const mixed = tabPanes.shown()?.mixed !== undefined;
     if (isBrowserCommand(c.id)) {
       runBrowser(c.id);
       return;
     }
     // ターミナルのタブが無いワークスペース（ブラウザのタブだけ・空）には、ペインが無い（focus が null）
-    if (c.id.startsWith("pane.") && currentGws() && !f) {
+    if (c.id.startsWith("pane.") && !mixed && currentGws() && !f) {
       cannot(T("cannot.pane.none.title"), T("cannot.pane.none.text"));
       return;
     }
     // フォーカスしている Terminal tab を Detached Window に出している間は、Main Window からはそのペインが見えない。
     // ペインの操作（Cmd+W・Cmd+D・リサイズモードなど）は、見えないペインを動かさないよう止めて、Detached Window を前に出す
     // （その Window で、同じ操作ができる。#614）
-    if (c.id.startsWith("pane.") && f && deps.terminals.termDetached()) {
+    if (
+      c.id.startsWith("pane.") &&
+      !mixed &&
+      f &&
+      deps.terminals.termDetached()
+    ) {
       deps.detach.reveal(termRef(f));
       return;
+    }
+    // 種類の違う Pane を並べた Tab を Detached Window に出している間も同じ（#753）
+    if (c.id.startsWith("pane.") && mixed) {
+      const t = deps.detach.shown();
+      if (t && deps.detach.reveal(t)) return;
     }
     // ページのタブ（ブラウザのタブ・DB のタブ）を出している間のペインの操作は、まずグリッドに戻す（見えないペインは動かさない）。
     // ペインを閉じる（Cmd+W・設定の Shortcut の pane.close）は、戻すだけで閉じない（どのペインが閉じるか見えないまま閉じないため）
     if (
       c.id.startsWith("pane.") &&
       c.id !== "pane.resize" &&
+      !mixed &&
       f &&
       (shownBrowserTab() || deps.db.shownDbTab())
     ) {
@@ -352,21 +385,21 @@ export function createCommandRunner(deps: {
     switch (c.id) {
       case "pane.focus":
         // 隠している間は、隣の欄が見えないので移らない
-        if (!zoomed() && termGroup()?.move(c.arg as Direction)) focusTerminal();
+        tabPanes.move(c.arg as Direction);
         break;
       case "pane.swap":
         // 隠している間は、隣の欄が見えないので入れ替えない。フォーカスは今の欄についていく
-        if (!zoomed()) termGroup()?.swap(c.arg as Direction);
+        if (!tabPanes.shown()?.zoomed) tabPanes.swap(c.arg as Direction);
         break;
       case "pane.split":
-        newTerminal(c.arg as SplitDir);
+        void split(c.arg as SplitDir);
         break;
       case "pane.close":
         // どの欄も閉じられる。最後のターミナルなら、serve がタブごと閉じる
-        termGroup()?.closeActive();
+        tabPanes.close();
         break;
       case "pane.zoom":
-        setZoom();
+        tabPanes.setZoom();
         break;
       case "pane.resize":
         // 入る・出るの両方（Cmd+R / Ctrl+Shift+R）
@@ -529,6 +562,9 @@ export function createCommandRunner(deps: {
         deps.tabs.openTabMove();
         break;
       case "tab.window": {
+        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（Main Window からは Pane が見えない）
+        const shown = mixed ? deps.detach.shown() : undefined;
+        if (shown && deps.detach.reveal(shown)) break;
         // 今出しているタブの種類の Dialog を開く。ターミナルのタブの Dialog を、DB・ブラウザのタブやタブの無い所で開かない（種類ごとに、その種類の Dialog だけ）
         const kind = shownKind();
         if (!kind)

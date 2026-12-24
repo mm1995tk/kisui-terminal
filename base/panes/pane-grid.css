@@ -1,0 +1,71 @@
+/* Pane の並び（PaneGrid.tsx。F1・F4）。Pane は分割の木（tree.ts）の通りに、地（--color-ground）の上に絶対位置で置く。
+   枠は、どの種類の Pane も同じ（pane.css）。Pane の間はすき間（--pane-gap）で、Pane border のつまみ（.pane-bar）はそこに置き、
+   中身の上には重ねない。タブ（見出しの帯）は作らない。置き場所と外側のすき間は、置く側が決める */
+.pane-grid {
+  position: relative;
+  /* 自分だけの重なりの順をつくる。Pane border のつまみ（.pane-bar、z-index 5）が外の順に混ざると、DB のタブ・ブラウザのページ・
+     空のワークスペースの画面（z-index 4）の上に、分割の線が Dialog の端まで突き出る（#420） */
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: 0;
+  background: var(--color-ground);
+}
+
+/* Pane どうしの Pane border のつまみ（#18）。当たりはすき間いっぱい。ふだんは線を引かず（境目はすき間で分かる）、ポインタを乗せている間・
+   ドラッグ中・リサイズモードで選んだ Pane border は、真ん中の線をマシンの色（--machine-color。ui/main-window/layout.tsx が .app に
+   入れる）で光らせる */
+.pane-bar {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.pane-bar::before {
+  position: absolute;
+  content: "";
+  border-radius: 2px;
+}
+
+.pane-bar[data-dir="right"] {
+  cursor: col-resize;
+}
+
+.pane-bar[data-dir="right"]::before {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+}
+
+.pane-bar[data-dir="down"] {
+  cursor: row-resize;
+}
+
+.pane-bar[data-dir="down"]::before {
+  left: 0;
+  right: 0;
+  top: calc(50% - 2px);
+  height: 4px;
+}
+
+.pane-bar:hover::before,
+.pane-bar[data-lit]::before {
+  background: var(--machine-color, var(--gh-accent-text));
+}
+
+/* フォーカスしている Pane のほかを隠しているとき、隠している数を右上に小さく出す */
+.pane-others {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--gh-text-muted);
+  pointer-events: none;
+}
+
+/* Tab を切り替えた直後、前の Tab の Pane を残している間（createHold.ts）は、前の Tab の Pane border を見せるだけで、押せない
+   （押すと .pane-grid に当たり、今の Pane にキーを向ける） */
+.pane-bar[data-leaving] {
+  pointer-events: none;
+}

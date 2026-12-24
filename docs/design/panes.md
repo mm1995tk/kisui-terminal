@@ -1,0 +1,114 @@
+# Pane の土台と App（`base/`）
+
+Tab の中に、種類の違うもの（ターミナル・動画・ブラウザのページ・DB…）を、同じ枠と同じすき間で並べるための決まり（#753）。
+
+## 言葉
+
+- **Pane**：Tab の中を分けた四角 1 つ。
+- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB。
+- **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
+
+## 依存の向き
+
+```text
+起動の入り口（ui/gui/src/index.tsx と、そこから組み立てる画面）
+    │            │
+    ▼            ▼
+   App ────▶  base/
+```
+
+- `base/` は App を知らない。`base/` の外のコードを読まない（`base/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
+- App は `base/` の取り決め（`base/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
+- 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
+- 画面のコードからは `#base/…` で読む（`package.json` の `imports`）。
+
+## `base/panes/` の中
+
+| ファイル                        | 受け持つこと                                                               |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）   |
+| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない |
+| `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                      |
+| `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
+| `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
+| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら、今の Pane に向け直す                      |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                        |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                   |
+| `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
+
+## App を Pane に入れる
+
+`PaneContent` を 1 つ作り、`PaneGrid` の `tab.panes` に渡す（`tab` は、Tab 1 つ分の Pane・分割の木・キーを向けている Pane）。
+
+```tsx
+const pane: PaneContent = {
+  id: "t1", // Tab の中で重ならない id。分割の木の葉と同じ
+  drawsLater: true, // 最初の画面が出るまで時間がかかるなら真（view.onDrawn を呼ぶ）
+  layers: ["http"], // 傍受できる通信の層（無ければ書かない。browser-and-proxy.md の「傍受する通信の層」）
+  render: (view) => (
+    <div
+      class="pane"
+      style={view.place()}
+      hidden={view.hidden()}
+      data-active={view.active() ? "" : undefined}
+      onMouseDown={view.onFocus}
+    >
+      …
+    </div>
+  ),
+};
+```
+
+- 要素にはクラス `pane` と `view.place()` を付ける。枠・角の丸み・すき間・Focus frame は土台が決めるので、App は書かない。
+- 要素の `position` は `absolute` にする（場所は、並び全体に対する割合で渡る）。
+- 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
+- `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
+- **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
+
+別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
+
+App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
+
+## 1 つの Tab に並べる
+
+種類やマシンの違う Pane（ターミナル・ブラウザのページ・DB）を、1 つの Tab に並べる（#753）。記録と計算は `ui/gui/src/features/workspaces/` にある。
+
+### 記録（`mixed.ts`）
+
+- ワークスペースの記録（`Gws.tabs`）は、ターミナルのタブ・ブラウザのタブ・DB のタブを、1 つずつ持つ。ここでは、これを**中身**と呼ぶ。
+- 2 つ以上の中身を 1 つの Tab に並べたら、その組を `Gws.mixed` に足す。組が持つのは、id・分割の木・ユーザーが付けた名前。
+- 木の葉は、Window の中で重ならないキーにする。ターミナルの Pane は `paneKey(マシン, タブ, Pane)`、ページは `browserKey`、DB は `dbKey`。
+- 何が並んでいるかは、木だけから決まる。中身が 1 つになったら、組は無くなり、ふつうの Tab に戻る。記録を書き換えるたびに `tidy` が合わせる。
+- 中身を 1 つずつ残すのは、組を知らない版の kisui が読んでも、中身を失わないため。その版では、中身が別々の Tab に見える。
+
+### 木の持ち主
+
+- 並べていないターミナルのタブの木は、`apps/terminal/features/layouts.ts` の `MachineLayouts` が持つ。
+- 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
+- 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
+
+### 画面とコマンド（`tabPanes.ts`）
+
+`createTabPanes` が、今出している Tab の Pane を、種類によらない 1 つの形にする。画面（`ContentArea.tsx`）・Pane のコマンド・リサイズモード・`kisui pane` は、これだけを使う。
+
+- キーを向けている Pane は、今までの記録から決まる。ページのタブを出していればそのページ、そうでなければ、最後に使ったターミナルのタブの Pane。
+- Sidebar では 1 行になる。名前は、付けていなければ中身の名前を「 + 」でつなぐ。✕ と `tab.close` は中身を全部閉じ、`pane.close` は今の Pane だけを閉じる。
+- `kisui tab list` は、中身を 1 つずつ出す（中のプログラムが指すのは、今までどおり 1 つの中身のため）。
+- マシンにつながっていないターミナルのタブの場所には、そのことを伝える Pane を 1 つ出す。
+
+### 並べる・外す（`beside.ts`）
+
+ペインの Dialog（`TerminalWindow.tsx`）が使う。
+
+- 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
+- ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。
+- 外した中身は、元の Tab のすぐ下の Tab になる。ターミナルのタブは、分けた Pane ごと外れる。
+- Detached Window に出しているタブとは並べない。
+
+### Detached Window
+
+並べた Tab は、中身を全部、1 つの Detached Window へ移す。並びの持ち主は Main Window の画面のままで、Detached Window の画面は、渡された並びを同じ土台で描き、変えた並びを Main Window の画面に渡す（[detached-window.md](detached-window.md) の「種類の違う Pane を並べた Tab を移す」）。
+
+### ページを押したとき
+
+ブラウザのページは OS の WebView なので、押すとキーがページに移り、画面には何も届かない。ページに入れたスクリプト（`browser_keys.js`）が、キーが来たことを殻に知らせ、画面がキーを向けている Pane をそのページにする（`browser-focus`）。知らせは、ほかの知らせと同じく nonce で守る。知らせが届く前にキーが画面に戻っていれば、捨てる。

@@ -13,6 +13,10 @@ import { browserStore } from "./infrastructure/storage/localStorage.ts";
 import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
+import {
+  tauriDetachedTab,
+  tauriTabRelay,
+} from "./infrastructure/tauri/detachedTab.ts";
 import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
 import { tauriRestoreDetached } from "./infrastructure/tauri/restoreDetached.ts";
 import {
@@ -23,7 +27,7 @@ import {
   tauriDetachedTerm,
   tauriTermRelay,
 } from "./infrastructure/tauri/detachedTerm.ts";
-import type { DetachedTermOs } from "./features/terminal/detachedRelay.ts";
+import type { DetachedWindowOs } from "./ui/detached-window/page.tsx";
 import {
   tauriDbRelay,
   tauriDetachedDb,
@@ -41,8 +45,13 @@ import { applyScale } from "./infrastructure/tauri/scale.ts";
 import { tauriShell } from "./infrastructure/tauri/shell.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
 import { tauriUpdates } from "./infrastructure/tauri/updates.ts";
-import { uiLanguage, windowLabel } from "./infrastructure/tauri/window.ts";
+import {
+  configPaneGap,
+  uiLanguage,
+  windowLabel,
+} from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
+import { setPaneGap } from "#base/panes/gap.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 
@@ -74,30 +83,36 @@ document.documentElement.lang = lang();
 
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
+if (label !== POPUP_LABEL) {
+  // Pane を並べる画面のすき間（設定の [gui.panes] gap）。書いていない・読めないなら、元の値のまま
+  try {
+    const gap = await configPaneGap();
+    if (gap !== null) setPaneGap(gap, document.documentElement);
+  } catch (e) {
+    console.error("could not read gui.panes.gap", e);
+  }
+}
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
   // 持つので、記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるタブについて殻に頼むことだけ
   // （Terminal tab は、Main Window の画面に中継してもらう）
-  let term: DetachedTermOs | undefined;
+  const os: DetachedWindowOs = {
+    // どの中身が、どの場所にあるか（Main Window の画面が渡す）
+    tab: tauriDetachedTab(label),
+    page: tauriDetachedPage(label),
+    db: (tab) => tauriDetachedDb(label, tab),
+    request: tauriDetachedRequest(),
+  };
   try {
     // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めなければ、Terminal tab は描かない（ページは出せる）
     await init();
-    term = tauriDetachedTerm(label);
+    os.term = (tab) => tauriDetachedTerm(label, tab);
   } catch (e) {
     console.error("detached window: cannot load the terminal", e);
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
-  const page = tauriDetachedPage(label);
-  // Database tab は、Main Window の画面が渡す状態を描き、操作を渡す
-  const db = tauriDetachedDb(label);
-  const request = tauriDetachedRequest();
-  render(
-    () => (
-      <DetachedWindowPage page={page} term={term} db={db} request={request} />
-    ),
-    root,
-  );
+  render(() => <DetachedWindowPage os={os} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない
@@ -120,6 +135,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     shell: tauriShell,
     termRelay: tauriTermRelay,
     dbRelay: tauriDbRelay,
+    tabRelay: tauriTabRelay,
     detach: tauriDetach,
     restoreDetached: tauriRestoreDetached,
     store: browserStore(),
