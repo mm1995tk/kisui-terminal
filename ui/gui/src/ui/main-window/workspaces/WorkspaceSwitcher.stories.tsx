@@ -146,6 +146,8 @@ const meta = {
     // アプリと同じ決まりで名前を確かめる（長すぎる・制御文字を含む名前は、入力欄の下に理由が出る）
     onRename: fn((_gws: string, name: string) => nameErrorText(name)),
     onClose: fn(),
+    onAskAnswer: fn(),
+    onAskCancel: fn(),
     tabRenameInit: () => ({ current: "", auto: "" }),
     onTabRename: fn((_gws: string, _key: string, name: string) =>
       nameErrorText(name),
@@ -179,6 +181,32 @@ export const Default: Story = {};
 /** 右の列（タブ）にキーを置いたとき。Key footer はタブの行だけになり Default より低くなるが、一覧の欄の上端と高さは Default と同じ（動くのは Dialog の下端だけ）。 */
 export const TabColumn: Story = {
   args: { initialCol: "tab" },
+};
+
+/** ワークスペースを閉じてよいかを、その行で聞いているとき（x）。失うものの文は Key footer の上に出る。 */
+export const AskCloseWorkspace: Story = {
+  args: {
+    asking: {
+      place: "switcher",
+      gws: "g1",
+      name: "kisui-terminal",
+      loss: "running",
+    },
+  },
+};
+
+/** タブを閉じてよいかを、その行で聞いているとき（タブの列の x。失うものがあるタブだけ）。 */
+export const AskCloseTab: Story = {
+  args: {
+    initialCol: "tab",
+    asking: {
+      place: "switcher",
+      gws: "g1",
+      key: "t1",
+      name: "zsh",
+      loss: "unsaved",
+    },
+  },
 };
 
 /** タブが 1 つも無いワークスペースを選んでいるとき。 */

@@ -176,7 +176,7 @@ export function createCommandRunner(deps: {
     stepWs,
     moveWs,
     newWorkspace,
-    closeWorkspace,
+    askCloseWorkspace,
     openWorkspaceRename,
   } = deps.workspaces;
   const {
@@ -524,7 +524,7 @@ export function createCommandRunner(deps: {
         break;
       case "workspace.close": {
         const g = currentGws();
-        if (g) void closeWorkspace(g.id);
+        if (g) void askCloseWorkspace(g.id);
         break;
       }
       case "workspace.rename": {

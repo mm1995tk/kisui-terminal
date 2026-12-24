@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo, Workspace } from "#gui/infrastructure/rpc/protocol.ts";
-import { TermGroup, TermGroups, type TermLayout } from "./group.ts";
+import {
+  type RunningPane,
+  TermGroup,
+  TermGroups,
+  type TermLayout,
+} from "./group.ts";
 import { exitedNotice, type TermPort, type TermSink } from "./link.ts";
 
 function alive(termId: string): TermInfo {
@@ -498,7 +503,7 @@ describe("TermGroup", () => {
     assert.equal(told, 1);
   });
 
-  it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", () => {
+  it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", async () => {
     const f = fakePort();
     f.handlers["extra.close"] = () => ({});
     f.handlers["term.close"] = () => ({});
@@ -542,6 +547,7 @@ describe("TermGroup", () => {
     g.update(layout(["t2"]));
     assert.deepEqual(g.paneIds, before.ids);
     assert.equal(g.closeActive(), true); // 次は、ターミナルを閉じる
+    await tick();
     assert.deepEqual(ids(g), ["t1"]);
 
     // ターミナルの無い App は出さない
@@ -736,7 +742,7 @@ describe("TermGroup", () => {
     assert.equal(g.active?.id, "t2");
     assert.deepEqual(
       f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
-      [{ termId: "t1" }],
+      [{ termId: "t1", keepRunning: true }],
     );
     // term.close の結果が workspace.changed で届く前の一覧に t1 が残っていても、並べ直さない
     g.update(layout(["t2"]));
@@ -755,10 +761,68 @@ describe("TermGroup", () => {
     await tick();
     assert.deepEqual(
       f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
-      [{ termId: "t1" }],
+      [{ termId: "t1", keepRunning: true }],
     );
     assert.deepEqual(ids(g), ["t1"], "ターミナルの無いタブを出さない");
     assert.equal(g.active?.id, "t1");
+  });
+
+  it("closeActive：プログラムが動いていると serve が断ったら、欄を残して人に確かめる。閉じると決めたら、keepRunning を付けずに送り直す", async () => {
+    const f = fakePort();
+    let running = true;
+    f.handlers["term.close"] = (p) => {
+      if (running && p.keepRunning)
+        throw new RpcError({
+          code: ErrorCode.Busy,
+          message: "busy",
+          data: { reason: "running" },
+        });
+      return {};
+    };
+    const asked: RunningPane[] = [];
+    const kept: string[] = [];
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), titles: { t1: "build" } },
+      () => {},
+      undefined,
+      undefined,
+      (why) => kept.push(why),
+      (p) => asked.push(p),
+    );
+    bindAll(g);
+    await tick();
+    f.calls.length = 0;
+    assert.equal(g.closeActive(), true);
+    g.closeActive(); // 返事を待つ間に押しても、もう一度は送らない
+    await tick();
+    assert.deepEqual(ids(g), ["t1", "t2"], "聞いている間は残す");
+    assert.deepEqual(
+      asked.map((p) => p.title),
+      ["build"],
+    );
+    asked[0].close();
+    await tick();
+    assert.deepEqual(ids(g), ["t2"]);
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
+      [{ termId: "t1", keepRunning: true }, { termId: "t1" }],
+    );
+    // onRunning を渡さなければ、確かめずに閉じる
+    const plain = new TermGroup(f.port, layout(["t2"]), () => {});
+    assert.equal(plain.closeActive(), true);
+    await tick();
+    assert.deepEqual(ids(plain), ["t2"]);
+    // 頼みが届かなかったら、欄を残して伝える
+    running = false;
+    await g.add("right", "t2");
+    f.handlers["term.close"] = () => {
+      throw new Error("not connected");
+    };
+    g.closePane("t2");
+    await tick();
+    assert.ok(ids(g).includes("t2"));
+    assert.deepEqual(kept, ["failed"]);
   });
 
   // ターミナルのタブの Dialog（リーダーの a。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
@@ -815,8 +879,10 @@ describe("TermGroup", () => {
     assert.equal(g.activatePane("nope"), false);
     // 閉じる：どの欄も閉じられる。今使っていない欄を閉じても、今使っている欄は変わらない
     assert.equal(g.closePane("t2"), true);
+    await tick();
     assert.deepEqual(ids(g), ["t1", "t10"]);
     assert.equal(g.closePane("t1"), true);
+    await tick();
     assert.deepEqual(ids(g), ["t10"]);
     assert.equal(g.activeId, "x1");
     assert.equal(g.closePane("x1"), true);

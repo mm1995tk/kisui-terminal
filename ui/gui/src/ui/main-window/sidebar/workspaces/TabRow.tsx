@@ -7,6 +7,9 @@ import { startDrag } from "../drag.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
 import { Grip, Nf, titleIfClipped } from "./parts.tsx";
+import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
+import { closeLossText } from "../../../modules/closing/closeLossText.ts";
+import { ConfirmBelow } from "../../../components/ConfirmInline.tsx";
 import { InlineInput } from "../../../components/InlineInput.tsx";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
@@ -191,6 +194,12 @@ export function TabRow(props: {
   edit?: { current: string; auto: string; error?: string };
   onRenameSubmit?: (name: string) => void;
   onRenameCancel?: (byKey: boolean) => void;
+  /** 閉じてよいかを、この行で聞いているなら、その問い（行のすぐ下に出す） */
+  asking?: CloseAsk;
+  /** 問いが自分でフォーカスを取って y・n を受けるか（キーを受ける一覧が無いサイドバー） */
+  askTakesFocus?: boolean;
+  onAskAnswer?: (yes: boolean) => void;
+  onAskLeave?: () => void;
 }): JSX.Element {
   const t = () => props.t;
   return (
@@ -205,6 +214,7 @@ export function TabRow(props: {
       data-current={props.current ? "" : undefined}
       data-selected={props.selected ? "" : undefined}
       data-held={props.held ? "" : undefined}
+      data-confirming={props.asking ? "" : undefined}
     >
       <div class="tab-line">
         <Grip onGrab={props.onGrab} />
@@ -259,6 +269,20 @@ export function TabRow(props: {
           </button>
         </div>
       </div>
+      <Show when={props.asking}>
+        {(a) => (
+          <ConfirmBelow
+            ask={T("confirm.close")}
+            label={T("confirm.closeLabel", { name: a().name })}
+            note={closeLossText(a().loss)}
+            yes={T("confirm.keys.close")}
+            takeFocus={props.askTakesFocus}
+            onYes={() => props.onAskAnswer?.(true)}
+            onNo={() => props.onAskAnswer?.(false)}
+            onLeave={() => props.onAskLeave?.()}
+          />
+        )}
+      </Show>
     </li>
   );
 }

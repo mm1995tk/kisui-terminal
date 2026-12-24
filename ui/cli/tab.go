@@ -113,8 +113,8 @@ func runTabRename(args []string) int {
 }
 
 // runTabClose is "kisui tab close [--force] <tab>": close the tab. A terminal
-// tab with a running program is refused, and closed with --force (the window
-// does not ask).
+// tab with a running program and a database tab with SQL that has not been run
+// are refused, and closed with --force (the window does not ask).
 func runTabClose(args []string) int {
 	return runTabTo(args, dict.Dict.TabCloseUsage, "close", "tab.close", []string{"--force"}, 1, func(rq map[string]any, f flags) bool {
 		if f.on["--force"] {

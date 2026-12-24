@@ -39,6 +39,7 @@ import {
   nameErrorText,
   refKey,
   type GwsState,
+  type BrowserRef,
 } from "#gui/features/workspaces/model.ts";
 import type { Row } from "#gui/features/workspaces/rows.ts";
 import type { Tabs } from "#gui/features/workspaces/tabs/controller.ts";
@@ -175,7 +176,7 @@ export function createBrowserCommands(deps: {
   function resolve(
     args: Record<string, unknown>,
     c: WindowCaller,
-  ): { e: TabEntry; t: BrowserTab } {
+  ): { e: TabEntry; ref: BrowserRef; t: BrowserTab } {
     // 手元の PC の Pane と、許している Machine の Pane には、先に断る。許していない Machine の Pane には、届く Tab を探して、
     // Browser tab でないと断ってから断る（自分の Terminal tab を指されても、内蔵ブラウザを使っているかを教えない）
     if (c.from === LOCAL || deps.granted(c.from)) needEnabled();
@@ -193,7 +194,7 @@ export function createBrowserCommands(deps: {
     needEnabled();
     const t = untrack(deps.browserTabs.tabs).tabs.find((x) => x.id === e.id);
     if (!t) throw new WindowCommandError(T("tabCli.err.noTab", { tab }));
-    return { e, t };
+    return { e, ref: e.ref, t };
   }
 
   /**
@@ -273,9 +274,9 @@ export function createBrowserCommands(deps: {
     "browser.close": {
       remote: true,
       run: (args, c) => {
-        const { e } = resolve(args, c);
+        const { e, ref } = resolve(args, c);
         // 違う種類の Pane と並べていても、指したページだけを閉じる
-        deps.tabs.closeContent(e.ref);
+        deps.tabs.closeContent(ref);
         return { id: e.id };
       },
     },

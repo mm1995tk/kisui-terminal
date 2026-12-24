@@ -4,6 +4,7 @@ import {
   createMemo,
   createSignal,
   For,
+  onCleanup,
   Show,
   type JSX,
 } from "solid-js";
@@ -12,7 +13,12 @@ import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { startDrag } from "../sidebar/drag.ts";
 import type { Row } from "../../../features/workspaces/rows.ts";
 import { type RowEdit, SwitcherRow, SwitcherTabs } from "./SwitcherParts.tsx";
-import { ModalCard, CardTitle } from "../../components/Card.tsx";
+import {
+  askedIn,
+  type CloseAsk,
+} from "../../../features/workspaces/closeAsk.ts";
+import { closeLossText } from "../../modules/closing/closeLossText.ts";
+import { ModalCard, CardText, CardTitle } from "../../components/Card.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { InlineInput } from "../../components/InlineInput.tsx";
@@ -63,7 +69,7 @@ const tabId = (key: string) => `switcher-tab-${key}`;
  * DB に決めると、Dialog を閉じて、接続を選ぶ Dialog を出す（呼んだ側）。メニューが開いている間のキーは、メニュー（PopupMenu）が受ける（Esc はメニューだけを閉じる。Dialog は閉じない）。
  * タブの列の m で、選んでいるタブをキーでつかみ、別のワークスペースへ移す（#332。switcherHold.ts）。つかむとキーは左側の列へ移り、j k で移す先を選ぶと、右の列がそのワークスペースのタブに替わって、つかんだタブが一番後ろに出る。
  * 右の列で j k を押すと入る位置を 1 つずつ動かし、Enter か m で、見えている位置に落とす（onTabMove。ドラッグと同じ）。Esc で、つかんだときのワークスペースと位置に戻す（Dialog は閉じない）。つかんでいる間は、ほかのキーは効かない。
- * 名前を変えるのは、行の中の入力欄（サイドバーの帯と同じ。変換を確定する Enter では決めない）。閉じるのは、y / n で確かめてから。
+ * 名前を変えるのは、行の中の入力欄（サイドバーの帯と同じ。変換を確定する Enter では決めない）。閉じるのは、タブがあるワークスペースと、失うものがあるタブだけ、その行の中で y / n で確かめてから。
  */
 export function WorkspaceSwitcher(props: {
   /** 開いたときにキーを置く列（既定は左のワークスペース。タブが無いワークスペースでは左のまま） */
@@ -95,8 +101,14 @@ export function WorkspaceSwitcher(props: {
   renameInit: (gws: string) => { current: string; auto: string } | undefined;
   /** 入力欄で名前を決めた。断られたら、その理由を返す（入力欄は開けたまま） */
   onRename: (gws: string, name: string) => string | undefined;
-  /** 閉じることを確かめた（Dialog は開けたまま。閉じられなければ、呼んだ側が理由を出す） */
+  /** ワークスペースを閉じる（x・✕）。タブがあれば、呼んだ側が asking を渡し、その行の中で聞く。Dialog は開けたまま */
   onClose: (gws: string) => void;
+  /** 閉じてよいかを、行の中で聞いているもの（key があればタブの行、無ければワークスペースの行） */
+  asking?: CloseAsk;
+  /** 問いに答えた（y・n・Esc と、行のボタン） */
+  onAskAnswer: (yes: boolean) => void;
+  /** 聞くのをやめる（ほかの行を選んだ・ほかの操作を始めた・Dialog を閉じた） */
+  onAskCancel: () => void;
   /** タブの名前を変える入力欄を開くときの、今の名前と、空にしたときの名前（タブが無ければ undefined） */
   tabRenameInit: (
     gws: string,
@@ -104,7 +116,7 @@ export function WorkspaceSwitcher(props: {
   ) => { current: string; auto: string } | undefined;
   /** タブの入力欄で名前を決めた。断られたら、その理由を返す（入力欄は開けたまま） */
   onTabRename: (gws: string, key: string, name: string) => string | undefined;
-  /** タブを閉じる（x・✕。確かめずに閉じ、プログラムが動いているターミナルのタブだけ、呼んだ側が確認を出す。Dialog は開けたまま） */
+  /** タブを閉じる（x・✕。失うものがあるときだけ、呼んだ側が asking を渡す。Dialog は開けたまま） */
   onTabClose: (gws: string, key: string) => void;
   /** タブを 1 つ下・上へ並べ替える（タブの列の J K） */
   onTabReorder: (gws: string, key: string, dir: "up" | "down") => void;
@@ -136,11 +148,21 @@ export function WorkspaceSwitcher(props: {
     return i >= 0 ? i : Math.min(prev, Math.max(0, props.rows.length - 1));
   }, 0);
   const selected = (): Row | undefined => props.rows[index()];
-  // 名前を変えている行と、閉じる確認をしている行（どちらも、その行のワークスペースの id。ほかの行を選んだら、やめる）
+  // 名前を変えている行（その行のワークスペースの id。ほかの行を選んだら、やめる）
   const [editing, setEditing] = createSignal<
     (RowEdit & { gws: string }) | undefined
   >();
-  const [confirming, setConfirming] = createSignal<string | undefined>();
+  /** 閉じてよいかを聞いているもの。その行が Workspace switcher に見えている間だけ（見えないまま、キーが効かなくならないように） */
+  const asking = () => {
+    const a = props.asking;
+    if (!a) return undefined;
+    if (a.key === undefined)
+      return props.rows.some((r) => r.gws === a.gws) ? a : undefined;
+    return selected()?.gws === a.gws && tabs().some((t) => t.key === a.key)
+      ? a
+      : undefined;
+  };
+  onCleanup(() => props.onAskCancel());
   // 左側の列の一番下に、新しいワークスペースの名前の入力欄を出している間（auto は空にしたときの番号の名前、error は断られた理由）
   const [creating, setCreating] = createSignal<
     { auto: string; error?: string } | undefined
@@ -181,11 +203,9 @@ export function WorkspaceSwitcher(props: {
     () => right.querySelector(".tab-row[data-held]"),
   );
 
-  // 確認や入力欄を出している行が、Workspace switcher の外の理由（マシンが切れて記録から外れたなど）で消えたら、やめる（確認が見えないまま、キーが効かなくならないように）
+  // 入力欄を出している行が、Workspace switcher の外の理由（マシンが切れて記録から外れたなど）で消えたら、やめる
   createEffect(() => {
     const has = (g: string) => props.rows.some((r) => r.gws === g);
-    const c = confirming();
-    if (c !== undefined && !has(c)) setConfirming(undefined);
     const e = editing();
     if (e && !has(e.gws)) setEditing(undefined);
   });
@@ -194,7 +214,7 @@ export function WorkspaceSwitcher(props: {
   function select(gws: string | undefined) {
     if (gws !== sel()) {
       setEditing(undefined);
-      setConfirming(undefined);
+      props.onAskCancel();
       newTab.stop();
       tabActions.stop();
     }
@@ -203,7 +223,7 @@ export function WorkspaceSwitcher(props: {
   /** 入力欄・確認を全部やめる（どれかを始める前に呼び、ほかのものを残さない） */
   function resetInputs() {
     setEditing(undefined);
-    setConfirming(undefined);
+    props.onAskCancel();
     setCreating(undefined);
     hold.stop();
     newTab.stop();
@@ -252,7 +272,7 @@ export function WorkspaceSwitcher(props: {
       activeCol() === "ws" &&
       selected()?.gws === r.gws &&
       !editing() &&
-      confirming() === undefined
+      asking() === undefined
     ) {
       props.onGo(r);
       return;
@@ -286,14 +306,13 @@ export function WorkspaceSwitcher(props: {
     select(r.gws);
     toWs();
     resetInputs();
-    setConfirming(r.gws);
+    props.onClose(r.gws);
     focusList();
   }
-  /** 閉じる確認に答えた（キーでも、行のボタンでも） */
-  function answerClose(gws: string, yes: boolean) {
-    setConfirming(undefined);
+  /** 閉じてよいかの問いに答えた（キーでも、行のボタンでも） */
+  function answerAsk(yes: boolean) {
     focusList();
-    if (yes) props.onClose(gws);
+    props.onAskAnswer(yes);
   }
   /** 左側の列の一番下に、名前の入力欄を出す（n・「ワークスペースを作る」）。ほかの入力欄・確認はやめる */
   function startCreate() {
@@ -404,12 +423,11 @@ export function WorkspaceSwitcher(props: {
     }
     // 作るタブの種類のメニューが開いている間は、キーはメニューが受ける（PopupMenu。ここには届かない）
     if (newTab.choosing()) return;
-    const c = confirming();
-    if (c !== undefined) {
-      // 閉じる確認の間は y / n / Esc だけ（Esc は、Dialog ではなく確認をやめる）
+    if (asking()) {
+      // 聞いている間は y / n / Esc だけ（Esc は、Dialog ではなく問いをやめる）
       takeConfirmKey(e, {
-        yes: () => answerClose(c, true),
-        no: () => answerClose(c, false),
+        yes: () => answerAsk(true),
+        no: () => answerAsk(false),
       });
       return;
     }
@@ -524,7 +542,7 @@ export function WorkspaceSwitcher(props: {
     if (newTab.creating()) return { mode: "typing", newTab: true };
     if (editing() || creating() || tabActions.editing())
       return { mode: "typing", newTab: false };
-    if (confirming() !== undefined) return { mode: "confirm" };
+    if (asking()) return { mode: "confirm" };
     if (activeCol() === "tab" && selectedTab()) return { mode: "tab" };
     return { mode: "ws", hasWs: selected() !== undefined };
   };
@@ -535,7 +553,25 @@ export function WorkspaceSwitcher(props: {
       closeOnOutside
       onCancel={props.onCancel}
       header={<CardTitle>{T("switcher.title")}</CardTitle>}
-      footer={<KeyFooter rows={switcherFooter(footerState())} />}
+      footer={
+        <KeyFooter
+          note={
+            // ワークスペースの行には、失うものの文を置く幅が無いので、ここに出す（タブの行は、行のすぐ下に出る）
+            <Show
+              when={
+                asking()?.key === undefined && closeLossText(asking()?.loss)
+              }
+            >
+              {(n) => (
+                <CardText role="alert" class="confirm-note">
+                  {n()}
+                </CardText>
+              )}
+            </Show>
+          }
+          rows={switcherFooter(footerState())}
+        />
+      }
     >
       <div class="machine-dialog switcher">
         <div
@@ -577,7 +613,7 @@ export function WorkspaceSwitcher(props: {
                     row={r}
                     selected={index() === i()}
                     edit={editing()?.gws === r.gws ? editing() : undefined}
-                    confirming={confirming() === r.gws}
+                    confirming={askedIn(asking(), r.gws) !== undefined}
                     heldFrom={hold.held()?.from === r.gws}
                     dropHere={
                       !!hold.held() &&
@@ -589,7 +625,7 @@ export function WorkspaceSwitcher(props: {
                     onGrab={(e) => grab(e, r.gws)}
                     onRename={() => startRename(r)}
                     onClose={() => startClose(r)}
-                    onConfirm={(yes) => answerClose(r.gws, yes)}
+                    onConfirm={answerAsk}
                     onRenameSubmit={submitRename}
                     onRenameCancel={(byKey) => {
                       setEditing(undefined);
@@ -644,6 +680,8 @@ export function WorkspaceSwitcher(props: {
                   onGrab={grabTab}
                   onRename={tabActions.start}
                   onClose={tabActions.close}
+                  asking={asking()}
+                  onAskAnswer={answerAsk}
                   editKey={tabActions.editing()?.key}
                   edit={tabActions.editing()}
                   onRenameSubmit={tabActions.submit}

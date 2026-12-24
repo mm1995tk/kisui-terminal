@@ -197,6 +197,8 @@ export function createTabCommands(deps: {
     | "moveTabByStep"
     | "moveTabToWorkspace"
   >;
+  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
+  hasUnrunSql(id: string): boolean;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、移す先にしない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -313,6 +315,11 @@ export function createTabCommands(deps: {
         const e = resolve(args, c);
         const force = argFlag(args, "force");
         if (e.ref.kind !== "term") {
+          if (e.ref.kind === "db" && !force && deps.hasUnrunSql(e.ref.id))
+            throw new WindowCommandError(
+              T("tabCli.err.sql", { tab: e.name }),
+              CODE_BUSY,
+            );
           // 違う種類の Pane と並べていても、指した中身だけを閉じる
           deps.tabs.closeContent(e.ref);
           return { id: e.id };

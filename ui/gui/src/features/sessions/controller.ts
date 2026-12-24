@@ -20,7 +20,7 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
-import { TermGroups } from "#apps/terminal/features/group.ts";
+import { TermGroups, type RunningPane } from "#apps/terminal/features/group.ts";
 import {
   LayoutRecords,
   MachineLayouts,
@@ -142,6 +142,8 @@ export function createSessions(deps: {
   const layouts = new Map<string, MachineLayouts<SessionState>>();
   const [asks, setAsks] = createSignal<AskpassRequest[]>([]);
   // リモートを足す Dialog を出しているか。足すためにつないでいる最中のマシン、足せなかった理由
+  // 閉じてよいかを聞いている、プログラムが動いているペイン（無ければ null）
+  const [closingPane, setClosingPane] = createSignal<RunningPane | null>(null);
   const [adding, setAdding] = createSignal(false);
   const [addPending, setAddPending] = createSignal<Machine | null>(null);
   const [addError, setAddError] = createSignal<string | undefined>();
@@ -227,6 +229,7 @@ export function createSessions(deps: {
           title: T("pane.kept.title"),
           error: T(`pane.kept.${why}`),
         }),
+      (p) => setClosingPane(p),
     );
     termGroups.set(target, group);
     /** 一覧（ペインの並びは、手元の木に差し替えたもの）を、ペインと画面に渡す */
@@ -568,6 +571,13 @@ export function createSessions(deps: {
     states,
     /** マシンごとの、kisui serve のワークスペースの一覧 */
     workspaces,
+    closingPane,
+    /** ペインを閉じてよいかの問い（closingPane）に答えた */
+    answerClosePane(yes: boolean) {
+      const p = untrack(closingPane);
+      setClosingPane(null);
+      if (yes) p?.close();
+    },
     termGroups,
     /** マシン target の、ペインの並びの持ち主（つないでいなければ undefined）。Detached Window の画面からの頼みも、ここを通す */
     layoutsOf: (target: string) => layouts.get(target),

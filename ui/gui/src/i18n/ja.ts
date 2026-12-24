@@ -356,16 +356,34 @@ export const ja: Record<Key, string> = {
   "confirm.closeLabel": "{name} を閉じますか。y：閉じる、n：やめる",
   "confirm.delete": "消しますか？",
   "confirm.deleteLabel": "{name} を消しますか。y：消す、n：やめる",
+  "confirm.remove": "外しますか？",
+  "confirm.removeLabel": "{name} を一覧から外しますか。y：外す、n：やめる",
   "confirm.keys.close": "close",
   "confirm.keys.delete": "delete",
+  "confirm.keys.remove": "remove",
   "confirm.keys.no": "keep",
   "confirm.foot.asking": "確認中",
-  "closeTab.label": "タブを閉じるか",
-  "closeTab.title": "End the running programs?",
-  "closeTab.unsaved":
-    "ターミナルのタブ {name} のアプリに、保存していない変更があります。閉じると失われ、動いているプログラムも終わります。",
-  "closeTab.text":
-    "ターミナルのタブ {name} でプログラムが動いています。閉じると、ターミナルを終わらせます。",
+  "closeCard.workspace": "Close the workspace?",
+  "closeCard.tab": "Close the tab?",
+  "closeCard.pane": "Close the pane?",
+  "closeCard.running": "End the running programs?",
+  "closeCard.unsaved": "Discard unsaved changes?",
+  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.yes": "Close",
+  "closeCard.yes.end": "End them and close",
+  "closeCard.yes.discard": "Discard and close",
+  "closeCard.text": "{name} の中のタブを全部閉じ、ターミナルも終わらせます。",
+  "closeCard.running.unnamed":
+    "このペインでプログラムが動いています。閉じると、プログラムも終わります。",
+  "closeCard.running.text":
+    "{name} でプログラムが動いています。閉じると、プログラムも終わります。",
+  "closeCard.unsaved.text":
+    "{name} のアプリに、保存していない変更があります。閉じると変更は消え、動いているプログラムも終わります。",
+  "closeCard.sql.text":
+    "{name} に、まだ実行していない SQL があります。閉じると消えます。",
+  "closeLoss.running": "動いているプログラムも終わります",
+  "closeLoss.unsaved": "保存していない変更が消えます",
+  "closeLoss.sql": "まだ実行していない SQL が消えます",
   "transfer.kind.regular": "ファイル",
   "transfer.kind.directory": "ディレクトリ",
   "transfer.kind.symlink": "リンク",
@@ -883,6 +901,8 @@ export const ja: Record<Key, string> = {
     "「{name}」という名前か id の Workspace がありません",
   "tabCli.err.unsaved":
     "Tab「{tab}」のアプリに、保存していない変更があるので、閉じませんでした。kisui tab close --force で、変更を捨てて閉じます。",
+  "tabCli.err.sql":
+    "Tab「{tab}」に、まだ実行していない SQL があるので、閉じませんでした。kisui tab close --force で、SQL を捨てて閉じます。",
   "tabCli.err.running":
     "Tab「{tab}」でプログラムが動いているので、閉じませんでした。kisui tab close --force で、プログラムを終わらせて閉じます。",
   "tabCli.err.askEach":
@@ -931,6 +951,8 @@ export const ja: Record<Key, string> = {
     "Workspace「{name}」には、{from} の Pane から届かない Tab があるので、閉じませんでした。Workspace を閉じると、中の Tab が全部閉じます。Window で閉じるよう、ユーザーに頼んでください。",
   "wsCli.err.unsaved":
     "Workspace「{name}」のアプリに、保存していない変更があるので、閉じませんでした。kisui workspace close --force で、変更を捨てて、Workspace と中の Tab を閉じます。",
+  "wsCli.err.sql":
+    "Workspace「{name}」の Database tab に、まだ実行していない SQL があるので、閉じませんでした。kisui workspace close --force で、SQL を捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
   "wsCli.err.closeFocus":
@@ -1018,15 +1040,6 @@ export const ja: Record<Key, string> = {
   "update.later": "Later",
   "update.busy": "更新しています…",
   "update.install": "Update and restart",
-  "closeWorkspace.label": "ワークスペースを閉じるか",
-  "closeWorkspace.title": "End the running programs?",
-  "closeWorkspace.unsaved":
-    "{name} のアプリに、保存していない変更があります。閉じると失われ、動いているプログラムも終わります。",
-  "closeUnsaved.title": "Discard unsaved changes?",
-  "closeUnsaved.yes": "Discard and close",
-  "closeWorkspace.text":
-    "{name} のターミナルでプログラムが動いています。閉じると、ターミナルを全部終わらせます。開いているファイルは保存してから閉じます。",
-  "closeWorkspace.yes": "End them and close",
   "askpass.label": "ssh question",
   "askpass.machine": "接続の行き先",
   "askpass.prompt": "ssh が出した文（つなぎ先のサーバーが決められます）",
