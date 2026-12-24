@@ -212,8 +212,7 @@ export const ja: Record<Key, string> = {
   "err.workspace.close": "{name} を閉じられませんでした",
   "err.workspace.rename": "{machine} のタブの名前を変えられませんでした",
   "err.cd.send": "ターミナルに cd を送れませんでした: {error}",
-  "err.cd.running":
-    "ターミナルでプログラムが動いているので、cd しませんでした。終わらせてからもう一度試してください。",
+  "err.cd.running": "cd しません：プログラムの実行中",
   "err.url.open": "URL を開けませんでした",
   "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
