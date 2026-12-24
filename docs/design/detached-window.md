@@ -195,7 +195,7 @@ App のペイン（`docs/design/gui-protocol.md` の「App のペイン」）も
 
 Main Window と違うところ：
 
-- URL は開けない（ブラウザを開くのは Main Window の画面だけ。App には理由を返す）。
+- URL は開けない（ブラウザを開くのは Main Window の画面だけ）。App の頼みなら App に理由を返し、人がリンクを押したときは、ペインの下に少しの間だけ理由を出す。
 - 隣のターミナルは、Main Window と同じものを使う（App の Pane を下に分けて足したものを、`state` の `places` で見つける）。ただし、この Window で足すターミナルに、App の環境変数は付かない（下の「殻が確かめること」のとおり、`term.create` の `env` は書けない）。`shj` のコマンドは、ワークスペースのリンクで App に届く。
 - 部品の大きさなどの記録（境目の位置）は、読みも書きもしない。
 

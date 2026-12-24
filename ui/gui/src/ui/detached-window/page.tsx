@@ -66,9 +66,9 @@ import { TerminalEnvContext } from "#apps/terminal/ui/env.ts";
 import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
-import { AppPane } from "../modules/apps/AppPane.tsx";
 import type { AppOutside, AppViews } from "../modules/apps/view.ts";
 import { DbPane } from "./DbPane.tsx";
+import { DetachedAppPane } from "./DetachedAppPane.tsx";
 import {
   DETACHED_MENU_HEIGHT,
   DetachedLeaderMenu,
@@ -158,7 +158,7 @@ export function DetachedWindowPage(props: {
           titleOf: (id) => term.group()?.titles[id],
           renderExtra: ({ pane, view }) =>
             pane.kind === "app" ? (
-              <AppPane
+              <DetachedAppPane
                 pane={pane}
                 port={term.appPort(pane.id)}
                 views={props.appViews}
@@ -193,15 +193,16 @@ export function DetachedWindowPage(props: {
     ),
   );
   /**
-   * マシン target のタブ ws の App のペイン pane が、この画面に頼むこと。places は、そのタブに足したペインの場所。URL を開くのは Main Window の画面だけなので、断る。
-   * 足すターミナルに環境変数を渡すことも、殻が通さない（detached_term.rs）ので、渡さない。境目の位置は記録しない
+   * マシン target のタブ ws の App のペイン pane が、この画面に頼むこと（URL を開くことは、DetachedAppPane が受ける）。places は、
+   * そのタブに足したペインの場所。足すターミナルに環境変数を渡すことは、殻が通さない（detached_term.rs）ので、渡さない。境目の位置は
+   * 記録しない
    */
   function outsideOf(
     target: string,
     ws: WorkspaceId,
     pane: string,
     places: () => Readonly<Record<string, PanePlace>> | undefined,
-  ): AppOutside {
+  ): Omit<AppOutside, "openUrl"> {
     const terminal = createAppTerminal({
       pane,
       group: () => groupOf(target, ws),
@@ -221,7 +222,6 @@ export function DetachedWindowPage(props: {
           .write({ kind: "text", text })
           .catch(() => {}),
       copied: () => {},
-      openUrl: () => Promise.reject(new Error(T("app.detachedUrl"))),
       terminal: (act, text) => void terminal(act, text),
       store: undefined,
     };
