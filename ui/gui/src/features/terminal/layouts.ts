@@ -201,11 +201,14 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
       if (ids.length === 0) return undefined;
       tree = { pane: ids[0]! };
     }
-    const placed = new Set(layoutPanes(tree));
-    for (const id of ids) {
-      if (placed.has(id)) continue;
+    // 分ける相手も増えたペインなら、相手を先に置く
+    let rest = ids.filter((id) => !layoutPanes(tree).includes(id));
+    while (rest.length > 0) {
+      const id =
+        rest.find((x) => !rest.includes(w.places?.[x]?.target ?? "")) ??
+        rest[0]!;
       tree = this.place(tree, id, w, ids, now);
-      placed.add(id);
+      rest = rest.filter((x) => x !== id);
     }
     return reconcileLayout(tree, ids);
   }
@@ -228,7 +231,9 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     const placed = layoutPanes(next);
     if (placed.includes(id)) return next;
     const live = placed.filter((x) => ids.includes(x));
-    return reconcileLayout(next, [...live, id]) ?? next;
+    return (
+      reconcileLayout(next, [...live, id], (x) => this.sizes.get(x)) ?? next
+    );
   }
 
   /**
@@ -244,6 +249,8 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   ): PaneLayout {
     // 同じ場所で開き直して、id だけが替わった（動画のペインなど）
     const before = this.servedTrees.get(ws);
+    // 木が前と変わらないなら、kisui serve は木を持っていない（前の版が残した木を渡し続けているだけ）
+    if (before && JSON.stringify(before) === JSON.stringify(now)) return tree;
     const gone =
       before &&
       layoutPanes(tree).find(

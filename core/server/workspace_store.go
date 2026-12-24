@@ -207,8 +207,8 @@ func loadState(path string) ([]savedWS, error) {
 }
 
 // restore は保存していたワークスペースを同じ id で作り直す。Serve が接続を受ける前に 1 回だけ呼ぶ。
-// ペインそれぞれで、保存した cwd（もう無ければ start_dir）から、保存したシェル（無ければこのマシンの既定）を始め、
-// 保存した配置に並べる。版 1 のファイル（ペインが無く、フォルダだけ）は、そのフォルダでペイン 1 つを始める。
+// ペインそれぞれで、保存した cwd（もう無ければ start_dir）から、保存したシェル（無ければこのマシンの既定）を始める
+// （並びは、同じ id で Window が覚えている）。版 1 のファイル（ペインが無く、フォルダだけ）は、そのフォルダでペイン 1 つを始める。
 func (w *wsManager) restore() {
 	path := w.srv.opts.StatePath
 	if path == "" {
@@ -234,11 +234,11 @@ func (w *wsManager) restore() {
 	w.mu.Lock()
 	w.restoring = false
 	w.mu.Unlock()
-	w.recomputeLocked() // 足したペインと配置を一覧に入れて、保存する
+	w.recomputeLocked() // 足したペインを一覧に入れて、保存する
 }
 
 // restoreWorkspace は、保存していたワークスペース x を同じ id で作り直す：ペインそれぞれで、保存したときと同じ id のシェルを始め、
-// 配置とフォーカスを入れる。同じ id を使えなかったペイン（id の形が違う・重なっている）は、振った id に付け替える。
+// フォーカスと、前の版が残した配置を入れる。同じ id を使えなかったペイン（id の形が違う・重なっている）は、振った id に付け替える。
 // recomputeMu を持って呼ぶ（restore の途中）。
 // 作れなければ、ログに書いて、そのワークスペースを戻さない。
 func (w *wsManager) restoreWorkspace(x savedWS) {

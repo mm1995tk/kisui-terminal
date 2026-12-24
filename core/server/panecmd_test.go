@@ -300,6 +300,10 @@ func TestPaneCmdOpen(t *testing.T) {
 	if len(got) != 3 || got[2].ID != r.ID || got[2].Kind != "pdf" || got[2].MIME != "application/pdf" {
 		t.Fatalf("extras after the sniffed pdf: %+v", got)
 	}
+	// Window は、入れ替えた欄を同じ場所に置く
+	if p := listWS(t, c).find(id).Places[r.ID]; p != (panePlace{Target: "", Dir: "", Replaces: ids[pdf]}) {
+		t.Errorf("place of the replaced pane: %+v", p)
+	}
 
 	// shj が開かせた同じ種類の欄とも入れ替わり、shj が終わっても欄の中から開いたものは残る。
 	r0, conn := announceShj(t, sock, ctl.PrimaryHello{

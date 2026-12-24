@@ -277,6 +277,9 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
+	if _, err := w.planSplit(wsID, "", ""); err != nil {
+		return "", err
+	}
 	// shj が足すペインは、その shj が動いているペインが作ったペインとして数える（panereach.go）
 	t, err := w.srv.terms.start(termStart{
 		id:         "",

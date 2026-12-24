@@ -270,6 +270,52 @@ describe("MachineLayouts：ペインを足す", () => {
     );
   });
 
+  it("動画などのペインを分けて足したターミナルは、相手を先に置いてから、その隣に入る", () => {
+    const { m } = setup();
+    m.list([ws("w1", ["t1"])]);
+    const w = {
+      ...ws("w1", ["t1", "t2"], undefined, ["x1"]),
+      places: { t2: { target: "x1", dir: "up" as const } },
+    };
+    assert.deepEqual(
+      layoutOf(m.list([w])),
+      right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
+    );
+  });
+
+  it("前の版が残した木に同じ id があっても、場所の決まっていないペインは自動の場所に入る", () => {
+    const { m } = setup();
+    const old = right(leaf("t1"), leaf("x1"));
+    m.list([ws("w1", ["t1", "t2"], old)]);
+    assert.deepEqual(
+      layoutOf(m.list([ws("w1", ["t1", "t2"], old, ["x1"])])),
+      right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
+    );
+  });
+
+  it("自動の場所が小さすぎれば、分けられるペインのうち一番大きいものを分ける。どれも分けられなければ、最後のペイン", async () => {
+    for (const [sizes, want] of [
+      [
+        { t1: [100, 40], t2: [30, 9] },
+        right(right(leaf("t1"), leaf("t3")), leaf("t2")),
+      ],
+      [
+        { t1: [30, 24], t2: [30, 9] },
+        right(down(leaf("t1"), leaf("t3")), leaf("t2")),
+      ],
+      [
+        { t1: [30, 9], t2: [30, 9] },
+        right(leaf("t1"), down(leaf("t2"), leaf("t3"))),
+      ],
+    ] as const) {
+      const { m } = setup();
+      m.list([ws("w1", ["t1", "t2"])]);
+      for (const [termId, [cols, rows]] of Object.entries(sizes))
+        await m.request("term.resize", { termId, cols, rows });
+      assert.deepEqual(layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])])), want);
+    }
+  });
+
   it("places の replaces は、同じ場所で入れ替える。相手がもう木に無ければ、自動の場所に入れる", () => {
     const { m } = setup();
     m.list([ws("w1", ["t1"], right(leaf("x1"), leaf("t1"), 0.3), ["x1"])]);

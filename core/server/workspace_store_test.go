@@ -177,6 +177,10 @@ func TestRestoredPaneIDs(t *testing.T) {
 	if got := l.find("w3").Layout; got != nil {
 		t.Errorf("the old layout of w3: %s", got)
 	}
+	waitFor(t, "the old layout stays in the file", func() bool {
+		l, err := loadState(state)
+		return err == nil && len(l) == 3 && l[1].Layout != nil && l[2].Layout == nil
+	})
 	if id := createTerm(t, c, map[string]any{"workspaceId": "w1"}); id != "t11" {
 		t.Errorf("a new pane: %s", id)
 	}

@@ -77,15 +77,32 @@ func (w *wsManager) checkSplit(target, dir string) error {
 	return nil
 }
 
+// checkRoom は、wsID のワークスペースに、分けられる欄が 1 つでもあるか（場所を Window が決める欄を足すとき）。
+// どの欄も、右にも下にも分けられなければ断る。
+func (w *wsManager) checkRoom(wsID string) error {
+	w.mu.Lock()
+	x := w.list[wsID]
+	w.mu.Unlock()
+	if x == nil || len(x.Extras) > 0 {
+		return nil
+	}
+	for _, id := range x.Terms {
+		if w.checkSplit(id, dirRight) == nil || w.checkSplit(id, dirDown) == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: every pane of the tab is too small to split (at least %d columns or %d rows must be left)", errTooSmall, minSplitCols, minSplitRows)
+}
+
 // planSplit は recomputeMu を持って呼ぶ。wsID のワークスペースに足す新しい欄の場所を確かめる。
-// target が空なら、場所は Window が決める。最小の大きさを下回るなら断る。
+// target が空なら、場所は Window が決める（checkRoom）。最小の大きさを下回るなら断る。
 func (w *wsManager) planSplit(wsID, target, dir string) (panePlace, error) {
 	none := panePlace{Target: "", Dir: "", Replaces: ""}
 	if !w.has(wsID) {
 		return none, fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
 	if target == "" {
-		return none, nil
+		return none, w.checkRoom(wsID)
 	}
 	if !validSplitDir(dir) {
 		return none, fmt.Errorf("%w: %q", errBadDir, dir)

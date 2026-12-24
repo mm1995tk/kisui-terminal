@@ -147,6 +147,11 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 	}
 	old := sameKindExtra(st, e.Kind)
 	w.mu.Unlock()
+	if old == "" { // 入れ替えなら、欄は増えない
+		if _, err := w.planSplit(wsID, "", ""); err != nil {
+			return "", err
+		}
+	}
 	w.mu.Lock()
 	if w.reg[wsID] != st || (claim != nil && !st.has(claim)) || sameKindExtra(st, e.Kind) != old {
 		w.mu.Unlock()

@@ -599,7 +599,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	var st handoverState
 	data := `{"version":1,"terms":[{"id":"t1","workspace":"w1","primary":true,"keepOnExit":true,"cols":80,"rows":24}],
-		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
+		"workspaces":[{"id":"w1","seq":1,"primary":"t1","root":"/x","kind":"git","layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}},"shj":{"socket":"/run/a.sock","pid":11,"panes":["t2"],"extras":[]}}]}`
 	if err := json.Unmarshal([]byte(data), &st); err != nil {
 		t.Fatal(err)
 	}
@@ -699,6 +699,16 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	if c := x.shjIn("t1"); c == nil || c.PID != 11 || !slices.Equal(c.panes, []string{"t2"}) {
 		t.Errorf("the shj of the pane that was the first: %+v", c)
+	}
+	// 並びを serve が持っていた版の木は、そのまま Window に渡し、次の serve にも渡す
+	const layout = `{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}}`
+	if got := string(buildWorkspaces([]*wsState{x}, nil, "/")["w1"].Layout); got != layout {
+		t.Errorf("the layout for the window: %s", got)
+	}
+	var next handoverState
+	s.collectWorkspaces(&next)
+	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
+		t.Errorf("the layout for the next serve: %+v", next.Workspaces)
 	}
 }
 

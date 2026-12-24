@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -73,20 +77,84 @@ func TestTermSplitPlaces(t *testing.T) {
 	waitFor(t, "the places of closed panes are forgotten", func() bool { return len(places()) == 0 })
 }
 
-// ペインを足す頼みは、並びを持つ Window への頼みなので、Window がつながっていなければ、ペインを作らずに断る。
-func TestSplitNeedsWindow(t *testing.T) {
-	srv, sock := start(t)
+// 場所を Window が決めるペイン（kisui open・shj のペイン）は、どのペインも右にも下にも分けられないときだけ断る。
+func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
-	_, first := createWS(t, c)
-	token := termToken(t, srv, first)
-	c.Close()
-	waitFor(t, "the window is gone", func() bool { return srv.needWindow() != nil })
-	var rq panecmd.Request
-	rq.Cmd, rq.Dir, rq.Pane, rq.Token = "split", "right", first, token
-	if r := paneCmdDo(t, sock, rq); r.OK || r.Code != panecmd.CodeNoWindow {
-		t.Errorf("split without a window: %+v", r)
+	id, first := createWS(t, c)
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11, Protocol: 0, Root: ""}); !r.OK {
+		t.Fatalf("hello: %+v", r)
+	}
+	png := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(png, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resize := func(cols, rows int) {
+		if err := c.Call(context.Background(), "term.resize", map[string]any{"termId": first, "cols": cols, "rows": rows}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	split := func() ctl.PaneReply { return paneDo(t, sock, shjPane("split", first, 11, "")) }
+	resize(39, 9)
+	for name, r := range map[string]ctl.PaneReply{"split": split(), "open": paneDo(t, sock, shjPane("open", first, 11, png))} {
+		if r.OK || !strings.Contains(r.Error, "too small") {
+			t.Errorf("%s in a small tab: %+v", name, r)
+		}
+	}
+	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh"}, nil); !isCode(err, rpc.CodeBusy) {
+		t.Errorf("term.create without split in a small tab: %v", err)
 	}
 	if n := srv.terms.count(); n != 1 {
 		t.Errorf("%d terminals", n)
+	}
+	resize(39, 10) // 下には分けられる
+	if r := split(); !r.OK {
+		t.Errorf("split when there is room below: %+v", r)
+	}
+}
+
+// shjPane は、ペイン term で動く shj（pid）の頼み。path は "open" で開くファイル。
+func shjPane(op, term string, pid int, path string) ctl.PaneRequest {
+	kind := ""
+	if op == "open" {
+		kind = "image"
+	}
+	return ctl.PaneRequest{Op: op, TermID: term, PID: pid, ID: "", Cwd: "", Kind: kind, Path: path, URL: "", Env: nil, Text: "", Enter: false, N: 0}
+}
+
+// ペインを足す頼みは、並びを持つ Window への頼みなので、Window がつながっていなければ、ペインを作らずに断る。
+func TestSplitNeedsWindow(t *testing.T) {
+	t.Setenv("HOME", normalizePath(t.TempDir()))
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	id, first := createWS(t, c)
+	if r, _ := announceShj(t, sock, ctl.PrimaryHello{TermID: first, Socket: "/run/a.sock", PID: 11, Protocol: 0, Root: ""}); !r.OK {
+		t.Fatalf("hello: %+v", r)
+	}
+	png := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(png, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := termToken(t, srv, first)
+	c.Close()
+	waitFor(t, "the window is gone", func() bool { return srv.needWindow() != nil })
+	for _, cmd := range []string{"split", "open"} {
+		var rq panecmd.Request
+		rq.Cmd, rq.Dir, rq.Pane, rq.Token = cmd, "right", first, token
+		if cmd == "open" {
+			rq.Dir, rq.Target = "", png
+		}
+		if r := paneCmdDo(t, sock, rq); r.OK || r.Code != panecmd.CodeNoWindow {
+			t.Errorf("%s without a window: %+v", cmd, r)
+		}
+		if r := paneDo(t, sock, shjPane(cmd, first, 11, png)); r.OK || !strings.Contains(r.Error, errNoWindow.Error()) {
+			t.Errorf("%s of shj without a window: %+v", cmd, r)
+		}
+	}
+	srv.ws.mu.Lock()
+	defer srv.ws.mu.Unlock()
+	if x := srv.ws.list[id]; len(x.Terms) != 1 || len(x.Extras) != 0 {
+		t.Errorf("panes: %v %v", x.Terms, x.Extras)
 	}
 }
