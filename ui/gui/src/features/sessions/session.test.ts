@@ -194,7 +194,7 @@ function fakeShell(opts: {
           }
           break;
         }
-        case "tree.watch":
+        case "app.send":
         case "gws.set":
           reply({});
           break;
@@ -754,7 +754,7 @@ describe("shj の欄（#553）", () => {
     await s.close();
   });
 
-  it("shj が欄を出した・隠した知らせを渡す（pane.show・pane.hide）", async () => {
+  it("欄を出した知らせを渡す（pane.show）。中身が無ければ捨てる", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -767,94 +767,13 @@ describe("shj の欄（#553）", () => {
       method: "pane.show",
       params: { workspaceId: "w1", termId: "t2" },
     });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "pane.hide",
-      params: { workspaceId: "w1" },
-    });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "pane.hide",
-      params: { workspaceId: "w1", termId: "t3" },
-    });
     f.emit(id, { jsonrpc: "2.0", method: "pane.show", params: {} });
     await settle();
-    assert.deepEqual(got, [
-      { kind: "show", workspaceId: "w1", termId: "t2" },
-      { kind: "hide", workspaceId: "w1" },
-      { kind: "hide", workspaceId: "w1", termId: "t3" },
-    ]);
+    assert.deepEqual(got, [{ kind: "show", workspaceId: "w1", termId: "t2" }]);
     await s.close();
   });
 
-  it("ファイルエクスプローラへのフォーカスの頼みを渡す（explorer.focus）。workspaceId が無ければ捨てる", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "explorer.focus",
-      params: { workspaceId: "w1" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "explorer.focus", params: {} });
-    await settle();
-    assert.deepEqual(got, [{ kind: "explorer", workspaceId: "w1" }]);
-    await s.close();
-  });
-
-  it("explorer.focus の start（shj の起動直後）は start 付きで渡す", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "explorer.focus",
-      params: { workspaceId: "w1", start: true },
-    });
-    await settle();
-    assert.deepEqual(got, [
-      { kind: "explorer", workspaceId: "w1", start: true },
-    ]);
-    await s.close();
-  });
-
-  it("CHANGES へのフォーカスの頼み（changes.focus）と「コピーしました」の頼み（toast.copied）を渡す。workspaceId が無ければ捨てる", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "changes.focus",
-      params: { workspaceId: "w1" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "changes.focus", params: {} });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "toast.copied",
-      params: { workspaceId: "w1" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "toast.copied", params: {} });
-    await settle();
-    assert.deepEqual(got, [
-      { kind: "changes", workspaceId: "w1" },
-      { kind: "copied", workspaceId: "w1" },
-    ]);
-    await s.close();
-  });
-
-  it("shj が動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
+  it("動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
     const f = fakeShell({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
@@ -972,43 +891,6 @@ describe("入れている最中に切る", () => {
   });
 });
 
-describe("Session のツリー", () => {
-  it("request は今の接続に送り、tree.changed と git.changed はつなぎ直しても届く", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    await assert.rejects(
-      s.request("tree.watch", { workspaceId: "w", paths: [] }),
-    );
-    const trees: string[][] = [];
-    const gits: number[] = [];
-    s.onTreeChanged((n) => trees.push(n.paths));
-    s.onGitChanged((n) => gits.push(n.rev));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    assert.deepEqual(
-      await s.request("tree.watch", { workspaceId: "w-A", paths: [""] }),
-      {},
-    );
-    f.emit(connectedId(f), {
-      jsonrpc: "2.0",
-      method: "tree.changed",
-      params: { workspaceId: "w-A", paths: [""], rev: 2 },
-    });
-    f.drop(connectedId(f));
-    await waitFor(s, (st) => st.kind === "reconnecting");
-    await waitFor(s, (st) => st.kind === "connected");
-    f.emit(connectedId(f), {
-      jsonrpc: "2.0",
-      method: "git.changed",
-      params: { workspaceId: "w-A", rev: 5 },
-    });
-    await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(trees, [[""]]);
-    assert.deepEqual(gits, [5]);
-    await s.close();
-  });
-});
-
 describe("新しい版の kisui serve への切り替え（#8）", () => {
   const attach: AttachInfo = {
     executable: "/opt/kisui-2/kisui",
@@ -1066,7 +948,11 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     assert.match(st.handoverError ?? "", /exec format error/);
     // 古い serve のまま使える
     assert.deepEqual(
-      await s.request("tree.watch", { workspaceId: "w-A", paths: [""] }),
+      await s.request("app.send", {
+        workspaceId: "w-A",
+        id: "a",
+        messages: [],
+      }),
       {},
     );
     // 切れてつなぎ直しても、もう一度は頼まない
@@ -1331,15 +1217,21 @@ describe("Session：マシンのターミナルの始め方（始めるフォル
     });
     await c.s.request("term.create", { workspaceId: "w", cols: 80, rows: 24 });
     await c.s.request("term.restart", { termId: "t1" });
-    // シェルを始めない要求には付けない（返事は待たない。偽の殻は tree.watch に答える）
-    await c.s.request("tree.watch", { workspaceId: "w", paths: [] } as never);
+    // シェルを始めない要求には付けない
+    await c.s.request("app.send", {
+      workspaceId: "w-A",
+      id: "a",
+      messages: [],
+    });
     assert.deepEqual(c.params("term.create"), [
       { shell: "/bin/fish", workspaceId: "w", cols: 80, rows: 24 },
     ]);
     assert.deepEqual(c.params("term.restart"), [
       { shell: "/bin/fish", termId: "t1" },
     ]);
-    assert.deepEqual(c.params("tree.watch"), [{ workspaceId: "w", paths: [] }]);
+    assert.deepEqual(c.params("app.send"), [
+      { workspaceId: "w-A", id: "a", messages: [] },
+    ]);
     await c.s.close();
   });
 

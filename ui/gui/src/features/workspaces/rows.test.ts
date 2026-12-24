@@ -28,12 +28,10 @@ import {
   type Row,
   stepRow,
   rowNear,
-  gwsOfShjFocus,
-  gwsWithoutShjFocus,
-  shownIsPage,
+  gwsOfServeFocus,
+  gwsWithoutServeFocus,
   focusedRow,
   unsetTitle,
-  type BandTabs,
 } from "./rows.ts";
 import { setLang } from "../../i18n/index.ts";
 
@@ -239,27 +237,6 @@ describe("band", () => {
     assert.equal(b.root, "");
   });
 
-  it("サイドバーが相手にする shj（primaryShj）があるときだけ showTree が true（ツリーを出す）", () => {
-    assert.equal(band(ws({ id: "a", root: "/x" }), true).showTree, false);
-    assert.equal(
-      band(ws({ id: "a", root: "/x", primaryShj: null }), true).showTree,
-      false,
-    );
-    const on = ws({
-      id: "a",
-      root: "/x",
-      primaryShj: { pane: "p", socket: "/s", pid: 1 },
-    });
-    assert.equal(band(on, true).showTree, true);
-    assert.equal(
-      band(
-        ws({ id: "u", primaryShj: { pane: "p", socket: "/s", pid: 1 } }),
-        true,
-      ).showTree,
-      true,
-    );
-  });
-
   it("同じフォルダの 2 つ目からは番号を付けて見分ける", () => {
     const g = buildSidebar(
       ["a"],
@@ -374,7 +351,7 @@ describe("buildSidebar", () => {
   });
 });
 
-describe("gwsOfShjFocus（今いるワークスペースが無いときに入る先）", () => {
+describe("gwsOfServeFocus（今いるワークスペースが無いときに入る先）", () => {
   const state: GwsState = {
     list: [
       {
@@ -393,21 +370,21 @@ describe("gwsOfShjFocus（今いるワークスペースが無いときに入る
     ],
   };
 
-  it("shj のフォーカスのターミナルのタブを持つワークスペースと、そのタブ（マシンの順で最初のもの）", () => {
-    assert.deepEqual(gwsOfShjFocus(state, { a: null, b: "y" }), {
+  it("kisui serve のフォーカスのターミナルのタブを持つワークスペースと、そのタブ（マシンの順で最初のもの）", () => {
+    assert.deepEqual(gwsOfServeFocus(state, { a: null, b: "y" }), {
       gws: state.list[1],
       term: { target: "b", ws: "y" },
     });
-    assert.equal(gwsOfShjFocus(state, { a: "x", b: "y" })?.gws.id, "g1");
+    assert.equal(gwsOfServeFocus(state, { a: "x", b: "y" })?.gws.id, "g1");
   });
 
   it("どのワークスペースにも入っていない・フォーカスが無ければ undefined", () => {
-    assert.equal(gwsOfShjFocus(state, { a: "gone", b: null }), undefined);
-    assert.equal(gwsOfShjFocus(state, {}), undefined);
+    assert.equal(gwsOfServeFocus(state, { a: "gone", b: null }), undefined);
+    assert.equal(gwsOfServeFocus(state, {}), undefined);
   });
 });
 
-describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いときに入る先）", () => {
+describe("gwsWithoutServeFocus（kisui serve のフォーカスがどこにも無いときに入る先）", () => {
   const up: SessionState = { kind: "connected", hello: {} as never };
   const lists = {
     a: [ws({ id: "a1", root: "/a" })],
@@ -417,7 +394,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
   it("フォーカスが無いマシンだけなら、並びで最初の行と、そのタブに入る", () => {
     const rows = rowsOf(["a", "b"], lists, null, { states: { a: up, b: up } });
     assert.deepEqual(
-      gwsWithoutShjFocus(
+      gwsWithoutServeFocus(
         rows,
         [
           { health: "up", focusKnown: true },
@@ -449,7 +426,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
       states: { b: up },
     });
     assert.deepEqual(
-      gwsWithoutShjFocus(
+      gwsWithoutServeFocus(
         rows,
         [
           { health: "down", focusKnown: false },
@@ -464,7 +441,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
   it("つながる途中のマシンや、フォーカスを尋ね終えていないマシンがあるうちは待つ。失敗・切断したマシンは待たない", () => {
     const rows = rowsOf(["a", "b"], lists, null, { states: { a: up } });
     assert.equal(
-      gwsWithoutShjFocus(
+      gwsWithoutServeFocus(
         rows,
         [
           { health: "up", focusKnown: true },
@@ -475,7 +452,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
       "wait",
     );
     assert.equal(
-      gwsWithoutShjFocus(
+      gwsWithoutServeFocus(
         rows,
         [
           { health: "up", focusKnown: false },
@@ -486,7 +463,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
       "wait",
     );
     assert.deepEqual(
-      gwsWithoutShjFocus(
+      gwsWithoutServeFocus(
         rows,
         [
           { health: "up", focusKnown: true },
@@ -501,7 +478,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
   it("マシン以外に待つものがあるうち（つなぎを始め終えていない・ブラウザのタブを読み終えていない）は待つ", () => {
     const rows = rowsOf(["a"], { a: lists.a }, null, { states: { a: up } });
     assert.equal(
-      gwsWithoutShjFocus(rows, [{ health: "up", focusKnown: true }], false),
+      gwsWithoutServeFocus(rows, [{ health: "up", focusKnown: true }], false),
       "wait",
     );
   });
@@ -509,7 +486,7 @@ describe("gwsWithoutShjFocus（shj のフォーカスがどこにも無いとき
   it("つながっている行が無ければ undefined", () => {
     const rows = rowsOf(["a"], { a: lists.a }, null, {});
     assert.equal(
-      gwsWithoutShjFocus(rows, [{ health: "down", focusKnown: false }], true),
+      gwsWithoutServeFocus(rows, [{ health: "down", focusKnown: false }], true),
       undefined,
     );
   });
@@ -722,7 +699,6 @@ describe("gwsRows", () => {
     assert.equal(r.machine, "");
     assert.equal(r.band.title, "調べもの");
     assert.equal(r.band.focused, true);
-    assert.equal(r.band.showTree, false);
     assert.deepEqual(
       r.tabs.items.map((i) => [i.kind, i.closable]),
       [
@@ -835,7 +811,6 @@ describe("gwsRows", () => {
     assert.ok(rows.every(isTermless));
     const r = rows[1];
     assert.equal(r.band.focused, true);
-    assert.equal(r.band.showTree, false);
     assert.deepEqual(r.tabs.items, []);
     assert.equal(r.tabs.shown, "");
     assert.equal(r.tabs.focused, true);
@@ -964,26 +939,6 @@ describe("stepRow（キーで移る）", () => {
   });
 });
 
-describe("shownIsPage（ファイルツリーと CHANGES を隠すか）", () => {
-  const item = (key: string, kind: "term" | "browser") =>
-    ({ key, kind }) as unknown as BandTabs["items"][number];
-  const tabs = (shown: string): BandTabs => ({
-    items: [item("t", "term"), item("b", "browser")],
-    shown,
-    active: shown,
-    focused: true,
-  });
-  it("ターミナルのタブを出している間は隠さない", () => {
-    assert.equal(shownIsPage(tabs("t")), false);
-  });
-  it("ブラウザのタブを出している間は隠す", () => {
-    assert.equal(shownIsPage(tabs("b")), true);
-  });
-  it("出しているタブのキーが items に無ければ隠さない", () => {
-    assert.equal(shownIsPage(tabs("x")), false);
-  });
-});
-
 describe("tabToReveal（#284）", () => {
   const snap = (gws: string, keys: string[], shown: string) => ({
     gws,
@@ -1105,10 +1060,8 @@ describe("DB のタブの行（#347）", () => {
   it("出しているタブ：views が DB のタブならそれ。ターミナルのタブが無いワークスペースは DB のタブ", () => {
     const r = rows({ g1: "d1" });
     assert.equal(r[0].tabs.shown, dbKey("d1"));
-    assert.equal(shownIsPage(r[0].tabs), true);
     assert.equal(r[1].tabs.shown, dbKey("d2"));
     const t = rows({})[0];
     assert.equal(t.tabs.shown, termKey("a", "a1"));
-    assert.equal(shownIsPage(t.tabs), false);
   });
 });

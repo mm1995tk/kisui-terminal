@@ -1,22 +1,12 @@
 // メインウィンドウの中で、キーの行き先を移す（表示用の状態）。
 // - 今使っているペイン（ターミナル。内蔵ブラウザのタブを出していればそのページ、DB のタブなら SQL の入力欄）へ。
-// - サイドバーのファイルツリー・CHANGES へ（shj の Space e・Space g c。閉じているサイドバーは先に開く）。
 // - 内蔵ブラウザのページにキーがあるときに押したリーダー・Shortcut のあと、ページへ戻す。
 // 向ける先の要素は、描いた部品（PaneGrid・UrlBar・FindBar）が渡す関数で受け取る。
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
-import type {
-  Workspace,
-  WorkspaceId,
-} from "../../infrastructure/rpc/protocol.ts";
+import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { WindowEls } from "./els.ts";
-import { changesRow } from "./sidebar/changes/changesFocus.ts";
-import {
-  currentFileRow,
-  explorerRow,
-  startFocusStep,
-} from "./sidebar/file-tree/explorerFocus.ts";
 import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { refocusAfterGone, type KeyPlace } from "./goneTabFocus.ts";
 
@@ -32,8 +22,6 @@ export function createFocus(deps: {
   /** いま居るワークスペースの id（無ければ null）。起動して最初に入ったときに、ターミナルにキーを向ける（#596） */
   currentId: Accessor<string | null>;
   workspaces: Accessor<Record<string, Workspace[]>>;
-  /** ツリーの中身が変わるたびに進む数 */
-  treeVersion: Accessor<number>;
   /** 今のワークスペースで出しているブラウザのタブ（ターミナルのタブを出していれば undefined） */
   shownBrowserTab: Accessor<{ id: string } | undefined>;
   /** 出しているブラウザのタブが、新しいタブのページ（#238。子の webview は無く、検索欄を画面が描く）か */
@@ -42,22 +30,11 @@ export function createFocus(deps: {
   shownDbTab: Accessor<unknown>;
   /** 空のワークスペース（#307）を選んでいて、タブが無いことを伝える画面を出しているか */
   emptyShown: Accessor<boolean>;
-  sidebarOpen: Accessor<boolean>;
-  changeSidebarOpen: (open: boolean) => void;
   resizeMode: Accessor<boolean>;
   /** リーダーに入っているか */
   inLeader: () => boolean;
 }) {
-  const {
-    els,
-    focus,
-    workspaces,
-    treeVersion,
-    shownBrowserTab,
-    sidebarOpen,
-    changeSidebarOpen,
-    resizeMode,
-  } = deps;
+  const { els, focus, workspaces, shownBrowserTab, resizeMode } = deps;
   // キーを向ける関数。描いた部品が渡す（無くなったら undefined）
   let focusActivePane: (() => void) | undefined;
   let focusFind: (() => void) | undefined;
@@ -66,77 +43,6 @@ export function createFocus(deps: {
   let focusEmpty: (() => void) | undefined;
   let focusProxy: (() => void) | undefined;
 
-  /** shj の Space e：フォーカスしているワークスペースなら、サイドバーのファイルツリーにキーを向ける。 */
-  function focusExplorer(target: string, id: WorkspaceId) {
-    const f = untrack(focus);
-    if (!f || f.target !== target || f.id !== id) return;
-    focusInSidebar(() => explorerRow(els.nav));
-    // shj が出しているファイルの上のフォルダを開いたばかりなら、その行はまだ届いていない。
-    // 届いて描かれたら、そこへ向け直す
-    if (!currentFileRow(els.nav)) waitCurrentRow(target, id);
-  }
-  /**
-   * Space e のあと、shj が出しているファイルの行が描かれるのを少しのあいだ待つ。
-   * キーを打った・押した・時間が過ぎたら捨てる（利用者が動かしたキーを取り上げない）。
-   */
-  let currentWait: { target: string; id: WorkspaceId; off: () => void } | null =
-    null;
-  function cancelCurrentWait() {
-    currentWait?.off();
-    currentWait = null;
-  }
-  function waitCurrentRow(target: string, id: WorkspaceId) {
-    cancelCurrentWait();
-    const stopInput = watchUserInput(() => cancelCurrentWait());
-    const timer = window.setTimeout(() => cancelCurrentWait(), 3000);
-    currentWait = {
-      target,
-      id,
-      off: () => {
-        stopInput();
-        window.clearTimeout(timer);
-      },
-    };
-  }
-  function retryCurrentRow() {
-    const w = currentWait;
-    if (!w) return;
-    const f = untrack(focus);
-    if (!f || f.target !== w.target || f.id !== w.id)
-      return cancelCurrentWait();
-    queueMicrotask(() => {
-      if (currentWait !== w) return;
-      const row = currentFileRow(els.nav);
-      if (!row) return;
-      cancelCurrentWait();
-      row.focus();
-      row.scrollIntoView({ block: "nearest" });
-    });
-  }
-  /**
-   * サイドバーの中の行（ツリー・CHANGES）にキーを向ける。閉じているサイドバーは、先に開く（隠れたままでは、キーの行き先が見えない）。
-   * 開いた直後は画面（display）がまだ変わっていないことがあるので、向けるのは画面が変わったあとにする。
-   */
-  function focusInSidebar(rowOf: () => HTMLElement | null | undefined) {
-    const go = () => {
-      const row = rowOf();
-      row?.focus();
-      row?.scrollIntoView({ block: "nearest" });
-    };
-    if (untrack(sidebarOpen)) go();
-    else {
-      changeSidebarOpen(true);
-      queueMicrotask(go);
-    }
-  }
-  /**
-   * shj が引数なしで起動した直後の、ツリーへのフォーカスの頼み（explorer.focus の start）。
-   * 起動した直後は、ツリーの行がまだ届いていなかったり、cd したフォルダへの切り替え（1 秒おきに見る）でツリーが
-   * 捨てられて取り直されたりする。そこで頼みを少しのあいだ覚え、ツリーの行が描かれるたびに、ツリーにキーが無ければ向け直す。
-   * キーを打った・押した・別のワークスペースに移った・時間が過ぎたら捨てる。
-   */
-  let startFocus: { target: string; id: WorkspaceId; off: () => void } | null =
-    null;
   /** 利用者のキー・ポインタの入力を見張る（起動の直後の自動のフォーカスを、入力で取り消すため）。返す関数でやめる。 */
   function watchUserInput(cb: () => void): () => void {
     window.addEventListener("keydown", cb, true);
@@ -145,56 +51,6 @@ export function createFocus(deps: {
       window.removeEventListener("keydown", cb, true);
       window.removeEventListener("pointerdown", cb, true);
     };
-  }
-  function cancelStartFocus() {
-    startFocus?.off();
-    startFocus = null;
-  }
-  function requestStartFocus(target: string, id: WorkspaceId) {
-    const f = untrack(focus);
-    if (!f || f.target !== target || f.id !== id) return;
-    // 閉じているサイドバーは、起動した直後の自動のフォーカスでは開かない（開けるのは、利用者がツリーへ移る操作だけ）
-    if (!untrack(sidebarOpen)) return;
-    cancelStartFocus();
-    const stopInput = watchUserInput(() => cancelStartFocus());
-    const timer = window.setTimeout(() => cancelStartFocus(), 3000);
-    startFocus = {
-      target,
-      id,
-      off: () => {
-        stopInput();
-        window.clearTimeout(timer);
-      },
-    };
-    retryStartFocus();
-  }
-  function retryStartFocus() {
-    const p = startFocus;
-    if (!p) return;
-    const f = untrack(focus);
-    const step = startFocusStep({
-      stillFocused: !!f && f.target === p.target && f.id === p.id,
-      sidebarOpen: untrack(sidebarOpen),
-      keyInTree: !!els.nav?.contains(document.activeElement),
-      hasRow: explorerRow(els.nav) !== null,
-    });
-    if (step === "drop") cancelStartFocus();
-    else if (step === "focus") focusExplorer(p.target, p.id);
-  }
-  createEffect(() => {
-    treeVersion();
-    workspaces();
-    focus();
-    untrack(retryStartFocus);
-    untrack(retryCurrentRow);
-  });
-  onCleanup(cancelStartFocus);
-  onCleanup(cancelCurrentWait);
-  /** shj の Space g c・cmd.diffchanges：フォーカスしているワークスペースなら、サイドバーの CHANGES にキーを向ける。 */
-  function focusChanges(target: string, id: WorkspaceId) {
-    const f = untrack(focus);
-    if (!f || f.target !== target || f.id !== id) return;
-    focusInSidebar(() => changesRow(els.nav));
   }
 
   /** 描かれるのを待って向ける。まず microtask で向け、キーが届かなかった（reached が false）ら、2 フレーム後にもう一度向ける。 */
@@ -248,7 +104,7 @@ export function createFocus(deps: {
           document.querySelector("dialog[open]")
         )
           return;
-        // 押した操作がキーをほかへ向けた（名前の入力欄・ファイルツリーなど）ときは、戻さない
+        // 押した操作がキーをほかへ向けた（名前の入力欄・サイドバーなど）ときは、戻さない
         if (document.activeElement !== was) return;
         focusTerminal();
       }),
@@ -323,7 +179,7 @@ export function createFocus(deps: {
             focusTerminal();
             return "done";
           }
-          // キーが body にある（誰も向けていない）あいだだけ向ける。ツリーなど、ほかの自動のフォーカスが先に向けたなら、取り返さない
+          // キーが body にある（誰も向けていない）あいだだけ向ける。ほかの自動のフォーカスが先に向けたなら、取り返さない
           const a = document.activeElement;
           if (a && a !== document.body) return "done";
           focusActivePane?.();
@@ -336,9 +192,6 @@ export function createFocus(deps: {
 
   return {
     focusTerminal,
-    focusExplorer,
-    focusChanges,
-    requestStartFocus,
     /** ページから押したときに覚えた「キーを戻す先」を捨てる（押した操作がキーをほかへ向けるとき） */
     forgetPageReturn() {
       pageReturn = undefined;

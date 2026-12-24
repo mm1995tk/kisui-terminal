@@ -148,7 +148,6 @@ describe("重なるものの印（#439）", () => {
     for (const rel of [
       "notifications/Notices.tsx",
       "../modules/popup-menu/PopupMenu.tsx",
-      "sidebar/file-tree/TreeMenu.tsx",
       "commands/LeaderMenu.tsx",
       "../../../../../apps/browser/ui/FindBar.tsx",
       "notifications/CopiedToast.tsx",

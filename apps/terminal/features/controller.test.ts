@@ -1,4 +1,4 @@
-// フォーカスしているペインだけを出す（Cmd+Shift+Enter・shj の頼み）の決まり（#551）と、App のペインの隣のターミナルを確かめる。
+// フォーカスしているペインだけを出す（Cmd+Shift+Enter）の決まり（#551）と、App のペインの隣のターミナルを確かめる。
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
@@ -29,7 +29,6 @@ const ws = (over: Partial<Workspace> = {}): Workspace => ({
   kind: "git",
   name: "repo",
   terms: ["t1", "t2"],
-  primaryShj: null,
   ...over,
 });
 
@@ -91,7 +90,7 @@ function setup(first: Workspace, real?: TermGroup) {
 }
 
 describe("フォーカスしているペインだけを出す", () => {
-  it("shj が動いていなくても隠せる。キーを向けているペインは変えない", () => {
+  it("ほかのペインを隠しても、キーを向けているペインは変えない", () => {
     const { terminals, group, dispose } = setup(ws());
     group.activate("t2");
     assert.equal(terminals.canZoomWs("local", "w1"), true);
@@ -138,34 +137,6 @@ describe("フォーカスしているペインだけを出す", () => {
     setWorkspaces({ local: [ws()] });
     await settle();
     assert.equal(terminals.zoomed(), false);
-    dispose();
-  });
-
-  it("shj が端末のコマンドのペインを隠したら、その shj のペインにキーを向けて、そのペインだけを出す", () => {
-    const { terminals, group, focused, dispose } = setup(ws());
-    terminals.paneHide("local", "w1", "t2");
-    assert.equal(group.activeId, "t2");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(focused(), 1);
-    // すでに隠していても、出すペインを替えて、キーを向け直す
-    terminals.paneHide("local", "w1", "t1");
-    assert.equal(group.activeId, "t1");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(focused(), 2);
-    // もう無いペインなら何もしない
-    terminals.setZoom(false);
-    terminals.paneHide("local", "w1", "t9");
-    assert.equal(terminals.zoomed(), false);
-    assert.equal(group.activeId, "t1");
-    dispose();
-  });
-
-  it("ペインを知らせない頼みは、キーを向けているペインだけを出す", () => {
-    const { terminals, group, dispose } = setup(ws());
-    group.activate("t2");
-    terminals.paneHide("local", "w1");
-    assert.equal(group.activeId, "t2");
-    assert.equal(terminals.zoomed(), true);
     dispose();
   });
 });

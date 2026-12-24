@@ -465,7 +465,7 @@ export function createTabPanes(deps: {
     split,
     close,
     cells,
-    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（shj の頼みと `kisui pane zoom`）。組でなければ undefined */
+    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（`kisui pane zoom` など）。組でなければ undefined */
     mixedZoom: (
       target: string,
       ws: WorkspaceId,

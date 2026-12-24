@@ -1,9 +1,8 @@
-// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。ファイルツリーと CHANGES）。
+// Workspace band 1 つ。ヘッダー（BandHeader.tsx）と、中のタブの行（TabRow.tsx）、その下の部分（../Panes.tsx。キーを向けている Pane の App が出すもの）。
 import { T } from "../../../../i18n/index.ts";
 import { createEffect, For, on, Show, type JSX } from "solid-js";
 
 import {
-  shownIsPage,
   tabToReveal,
   type Row,
   type TabsSnapshot,
@@ -44,9 +43,8 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
     const r = props.renaming;
     return r && r.gws === props.row.gws ? r : undefined;
   };
-  // shj が動いているとき（#284）と、キーを向けている Pane の App が出すものがある間は、段に分ける
-  const appShown = () => appSideShown(props, b().focused);
-  const sections = () => b().focused && (b().showTree || appShown());
+  // キーを向けている Pane の App が出すものがある間は、段に分ける（#284）
+  const sections = () => appSideShown(props, b().focused);
   let tabRows!: HTMLUListElement;
   revealTabs(
     () => tabRows,
@@ -63,13 +61,10 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
       style={{ "--machine-color": props.row.color }}
       data-focused={b().focused ? "" : undefined}
       data-sections={sections() ? "" : undefined}
-      data-panes-hidden={
-        sections() && shownIsPage(tabs()) && !appShown() ? "" : undefined
-      }
       data-health={props.row.health}
     >
       <BandHeader {...props} editing={editing()} />
-      {/* 断られた理由は、帯の下に流れで置く（下のツリーが押し下がる）。重ねると、箱の overflow: clip（#170）で切り取られる */}
+      {/* 断られた理由は、帯の下に流れで置く（下の行が押し下がる）。重ねると、箱の overflow: clip（#170）で切り取られる */}
       <Show when={editing()?.error}>
         {(e) => (
           <div class="band-rename-error" role="alert">

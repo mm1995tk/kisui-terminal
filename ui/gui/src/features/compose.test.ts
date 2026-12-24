@@ -1,6 +1,6 @@
 // 機能の持ち物のつなぎ（compose.ts）を、偽の殻（kisui serve の代わり）で動かして確かめる（#313）。
 // 動きは機能ごとの controller に分かれているので、controller の境目をまたぐ流れ
-// （接続の知らせ → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面）が、つないだあとも通ることを見る。
+// （接続の知らせ → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、ペインの中のコマンドの頼み → 画面）が、つないだあとも通ることを見る。
 // 画面（.tsx）は node --test では描けないので、画面の側に頼むこと（FeatureUi）は、呼ばれたことを覚えるだけの偽物にする。
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -112,7 +112,6 @@ function fakeShell(
     kind: null,
     name: null,
     terms: [`t-${id}`],
-    primaryShj: null,
     extras: [],
   });
   const serveOf = (target: string): Serve => {
@@ -396,7 +395,6 @@ function fakeShell(
         }
         case "session.ping":
         case "session.bye":
-        case "tree.watch":
           reply({});
           break;
         default:
@@ -553,12 +551,7 @@ function start(opts: {
     focusTerminal: () => void ui.push("focusTerminal"),
     forgetPageReturn: () => void ui.push("forgetPageReturn"),
     revealSidebar: () => void ui.push("revealSidebar"),
-    restoreTreeScroll: () => void ui.push("restoreTreeScroll"),
     focusFind: () => void ui.push("focusFind"),
-    requestStartFocus: (t, id) => void ui.push(`requestStartFocus ${t} ${id}`),
-    focusExplorer: (t, id) => void ui.push(`focusExplorer ${t} ${id}`),
-    focusChanges: (t, id) => void ui.push(`focusChanges ${t} ${id}`),
-    showCopied: (t, id) => void ui.push(`showCopied ${t} ${id}`),
     copyToClipboard: async (text) => void ui.push(`copy ${text}`),
     showScale: (v) => void ui.push(`showScale ${v}`),
     showToast: (text) => void ui.push(`toast ${text}`),
@@ -1457,31 +1450,17 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.browserTabs.tabs().tabs.length, 0);
   });
 
-  it("shj の頼み（ツリーへ・CHANGES へ・URL を開く）を、受け持つ所へ渡す", async () => {
-    const { f, ui, serve } = start({
+  it("ペインの中のコマンドの、URL を開く頼みを、受け持つ所へ渡す", async () => {
+    const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
     });
     await settle();
-    ui.length = 0;
-    serve(LOCAL).notify("explorer.focus", { workspaceId: "a" });
-    serve(LOCAL).notify("explorer.focus", { workspaceId: "a", start: true });
-    serve(LOCAL).notify("changes.focus", { workspaceId: "a" });
-    serve(LOCAL).notify("toast.copied", { workspaceId: "a" });
     serve(LOCAL).notify("browser.open", {
       workspaceId: "a",
       url: "https://example.com/x",
     });
     await settle();
-    assert.deepEqual(
-      ui.filter((u) => /Explorer|StartFocus|Changes|Copied/.test(u)),
-      [
-        `focusExplorer ${LOCAL} a`,
-        `requestStartFocus ${LOCAL} a`,
-        `focusChanges ${LOCAL} a`,
-        `showCopied ${LOCAL} a`,
-      ],
-    );
     // 内蔵ブラウザを使っているので、そのワークスペースの新しいタブで開く
     assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/x");
   });

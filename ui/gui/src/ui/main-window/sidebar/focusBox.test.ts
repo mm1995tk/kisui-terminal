@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 // DOM を立てるテストの道具は無いので、CSS と TSX の文面で、フォーカスしているワークスペースの箱（#170）の決まりを確かめる。
 const css = readFileSync(new URL("./sidebar.css", import.meta.url), "utf8");
-// サイドバーの部品のソース。上から、一覧 → 帯のヘッダー → ファイルツリーと CHANGES の段 → 帯 → タブの行 → 小さな部品の順につなぐ
+// サイドバーの部品のソース。上から、一覧 → 帯のヘッダー → App が描く場所 → 帯 → タブの行 → 小さな部品の順につなぐ
 // （下のテストが、部品の並びの中の位置で確かめるため）
 const tsx = [
   "./Sidebar.tsx",
@@ -88,17 +88,7 @@ test("ヘッダーとコンテンツの境目に太い線があり、マシン�
   assert.doesNotMatch(rule(".band-item"), /border-left|machine-color/);
 });
 
-test("shj が動いているときは、タブの段の下に、ファイルツリーの段と CHANGES を別の段で出す（#284）", () => {
-  const panes = tsx.slice(
-    tsx.indexOf("function Panes"),
-    tsx.indexOf("function BandItem"),
-  );
-  assert.ok(panes.indexOf("<TreeView") < panes.indexOf("<ChangesView"));
-  // ファイルツリーは、スクロールする段（.tree-section）の中。CHANGES はその外（段の下）
-  assert.ok(panes.indexOf("tree-section") < panes.indexOf("<TreeView"));
-  assert.ok(
-    panes.indexOf("<TreeView") < panes.lastIndexOf("</div>\n      <Show"),
-  );
+test("App が出すものがあるときは、タブの段の下に、App が描く場所を別の段で出す（#284）", () => {
   const item = tsx.slice(
     tsx.indexOf("function BandItem"),
     tsx.indexOf("export function TabRow"),
@@ -106,7 +96,6 @@ test("shj が動いているときは、タブの段の下に、ファイルツ�
   // タブの行の中には開かない。タブの段（ul.tab-rows）の次の兄弟として出す
   assert.doesNotMatch(item, /<TabRow[\s\S]*<Panes[\s\S]*<\/TabRow>/);
   assert.match(item, /<\/ul>\s*<Show when=\{sections\(\)\}>\s*<Panes /);
-  assert.match(rule(".tree-section"), /overflow-y: auto;/);
   assert.match(
     rule(".band-item[data-sections] > .tab-rows"),
     /overflow-y: auto;/,
@@ -130,39 +119,14 @@ test("断られた理由は流れの中に置き、箱の clip で切り取ら�
   assert.ok(tsx.indexOf('class="band-rename-error"') > slotEnd);
 });
 
-test("段の区切り（タブとツリー・ツリーと CHANGES）は、見出しの下の線と同じ 2px の濃い線に、真ん中の短い棒を足した 1 種類（#303）", () => {
-  const changes = readFileSync(
-    new URL("./changes/changes.css", import.meta.url),
-    "utf8",
-  );
+test("段の区切りは、見出しの下の線と同じ 2px の濃い線に、真ん中の短い棒を足したもの（#303）", () => {
   assert.match(
-    rule(".tree-section"),
-    /border-top: 2px solid var\(--color-border-strong\);/,
+    css,
+    /\n\.app-side \{[^}]*border-top: 2px solid var\(--color-border-strong\);/,
   );
+  // 棒は、つまみにポインタが乗ったときだけではなく、いつも見せる
   assert.match(
-    changes,
-    /\.changes \{[^}]*border-top: 2px solid var\(--color-border-strong\);/,
-  );
-  // 棒は 2 つの境目で同じ（accent。つまみにポインタが乗ったときだけではなく、いつも見せる）
-  assert.match(
-    rule(".tabs-resizer::after,\n.changes-resizer::after"),
+    rule(".tabs-resizer::after"),
     /background: var\(--color-accent\);/,
-  );
-});
-
-test("App が出すものがある間は、ファイルツリーの場所を App に渡し、ファイルツリーと CHANGES は外さずに隠す", () => {
-  // 見えなくするのは CSS（外さないので、開いているフォルダ・選んでいる行は残る）
-  assert.match(
-    rule(".panes[data-app] > .tree-section,\n.panes[data-app] > .changes"),
-    /display: none;/,
-  );
-  // shj が動いていなくても、App が出すものがあれば段に分け、タブの段の下に場所を出す
-  const item = tsx.slice(
-    tsx.indexOf("function BandItem"),
-    tsx.indexOf("export function TabRow"),
-  );
-  assert.match(
-    item,
-    /sections\(\) && shownIsPage\(tabs\(\)\) && !appShown\(\)/,
   );
 });

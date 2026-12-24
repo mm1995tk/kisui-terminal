@@ -5,7 +5,6 @@ import { borderToward } from "#base/panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
   applyMove,
-  changesMax,
   clampBorder,
   directionOf,
   nextBorder,
@@ -18,7 +17,6 @@ import {
   rightMinWidth,
   sidebarMax,
   sizeOf,
-  TREE_RESERVE_HEIGHT,
   withoutSize,
   withSize,
 } from "./panes.ts";
@@ -204,36 +202,7 @@ describe("サイドバーの開け閉め", () => {
   });
 });
 
-describe("ファイルツリーと CHANGES の境目（#152）", () => {
-  it("CHANGES の高さは 44px 以上（上限は Dialog の高さで決まる）で、決めていなければ 143px", () => {
-    assert.equal(sizeOf({}, "changes"), 143);
-    assert.equal(clampBorder("changes", 10), 44);
-    assert.equal(clampBorder("changes", 9999), 9999);
-    assert.equal(clampBorder("changes", 9999, 300), 300);
-  });
-
-  it("1 回のキーで 1 行（22px）動き、端を超えない。戻すと元の高さ", () => {
-    assert.equal(sizeOf(applyMove({}, "changes", 22), "changes"), 165);
-    assert.equal(
-      sizeOf(applyMove({ changes: 50 }, "changes", -22), "changes"),
-      44,
-    );
-    const s = withSize({ sidebar: 280 }, "changes", 200);
-    assert.deepEqual(withoutSize(s, "changes"), { sidebar: 280 });
-  });
-
-  it("覚えて読み戻す。範囲外の値は捨てる", () => {
-    const s = memory();
-    saveSizes(s, { sidebar: 280, changes: 200 });
-    assert.deepEqual(loadSizes(s), { sidebar: 280, changes: 200 });
-    assert.deepEqual(
-      loadSizes(memory({ "shijimi.paneSizes": '{"changes":5}' })),
-      {},
-    );
-  });
-});
-
-describe("タブの段とファイルツリーの境目（#284）", () => {
+describe("タブの段とその下の境目（#284）", () => {
   it("高さの上限は 10〜90% に収め、決めていなければ 40%。設定の値があればそれが元の大きさ", () => {
     assert.equal(sizeOf({}, "tabs"), 40);
     assert.equal(sizeOf({}, "tabs", 25), 25);
@@ -247,8 +216,8 @@ describe("タブの段とファイルツリーの境目（#284）", () => {
     assert.equal(sizeOf(applyMove({}, "tabs", 5), "tabs"), 45);
     assert.equal(sizeOf(applyMove({ tabs: 12 }, "tabs", -5), "tabs"), 10);
     assert.equal(sizeOf(applyMove({ tabs: 88 }, "tabs", 5), "tabs"), 90);
-    const s = withSize({ changes: 200 }, "tabs", 70);
-    assert.deepEqual(withoutSize(s, "tabs"), { changes: 200 });
+    const s = withSize({ sidebar: 280 }, "tabs", 70);
+    assert.deepEqual(withoutSize(s, "tabs"), { sidebar: 280 });
     assert.equal(sizeOf(withoutSize(s, "tabs"), "tabs", 25), 25);
   });
 
@@ -332,30 +301,19 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
     assert.equal(sidebarMax(0, 7, gap), 200);
   });
 
-  it("CHANGES の高さは、ファイルツリーなどに最低の高さが残るところまで（Dialog の高さの半分で止まらない）", () => {
-    assert.equal(changesMax(1000), 1000 - TREE_RESERVE_HEIGHT);
-    assert.ok(changesMax(1000) > 500);
-    assert.equal(changesMax(100), 44);
-  });
-
-  it("Window を小さくしたとき、覚えた幅・高さはその Window の上限に収まる", () => {
+  it("Window を小さくしたとき、覚えた幅はその Window の上限に収まる", () => {
     const wide = withSize({}, "sidebar", 1200, sidebarMax(2000, 7, gap));
     assert.equal(sizeOf(wide, "sidebar"), 1200);
     // Dialog が狭くなった後に動かすと、その Dialog の上限から動く
     const max = sidebarMax(800, 7, gap);
     assert.equal(sizeOf(applyMove(wide, "sidebar", 20, max), "sidebar"), max);
-    const tall = withSize({}, "changes", 700, changesMax(1000));
-    assert.equal(
-      sizeOf(applyMove(tall, "changes", 22, changesMax(600)), "changes"),
-      changesMax(600),
-    );
   });
 
   it("覚えておいた大きな値は捨てない", () => {
     const s = memory({
-      "shijimi.paneSizes": JSON.stringify({ sidebar: 1200, changes: 700 }),
+      "shijimi.paneSizes": JSON.stringify({ sidebar: 1200, tabs: 80 }),
     });
-    assert.deepEqual(loadSizes(s), { sidebar: 1200, changes: 700 });
+    assert.deepEqual(loadSizes(s), { sidebar: 1200, tabs: 80 });
   });
 });
 

@@ -111,10 +111,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/modules/commands/KeyListDialog.module.css",
       "ui/main-window/notifications/CopiedToast.module.css",
       "ui/main-window/notifications/ScaleToast.module.css",
-      "ui/main-window/sidebar/changes/changes.css",
-      // その場の入力欄（.inline-* の規則だけを持ち、置き場のツリー・サイドバー・Workspace switcher の規則と重ならない）
+      // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
       "ui/components/inline-input.css",
-      "ui/main-window/sidebar/file-tree/tree.css",
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
       "ui/modules/popup-menu/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
@@ -168,13 +166,7 @@ describe("メインウィンドウの CSS の並び", () => {
     const files: Record<string, string> = {};
     for (const f of cssOrder("ui/main-window/page.tsx"))
       if (!f.endsWith(".module.css")) files[f] = readFileSync(urlOf(f), "utf8");
-    // 既に 2 つのファイルにまたがっているもの。足さない（別の Issue で分ける）
-    const known = new Set([
-      // ::after の棒を、sidebar.css と changes.css の両方が書いている（どちらも .changes-resizer::after）
-      "changes-resizer",
-    ]);
-    const shared = [...sharedClasses(files)].filter(([c]) => !known.has(c));
-    assert.deepEqual(shared, []);
+    assert.deepEqual([...sharedClasses(files)], []);
   });
 
   it("2 つのファイルが同じクラス名を飾っていると見つける", () => {
