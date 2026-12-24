@@ -173,6 +173,24 @@ func (s *mySession) Query(ctx context.Context, query string, o QueryOptions) (*R
 	return finish(config.DBMySQL, given, o, col.res), nil
 }
 
+// Settle commits also when no transaction is open: the server does nothing
+// then, and the driver does not tell which it is.
+func (s *mySession) Settle(ctx context.Context) error {
+	for _, q := range []string{"COMMIT", "UNLOCK TABLES"} {
+		if _, err := s.conn.ExecContext(ctx, q); err != nil {
+			return myError(err)
+		}
+	}
+	return nil
+}
+
+func (s *mySession) Ping(ctx context.Context) error {
+	if err := s.conn.PingContext(ctx); err != nil {
+		return myError(err)
+	}
+	return nil
+}
+
 // myQuoteIdent quotes a name for MySQL (`…`, with ` inside doubled).
 func myQuoteIdent(name string) string {
 	return "`" + strings.ReplaceAll(name, "`", "``") + "`"

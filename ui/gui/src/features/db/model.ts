@@ -168,6 +168,8 @@ export function queryFailure(e: unknown): QueryFailure {
     if (e.code === ErrorCode.DbError) {
       const d = (e.data ?? {}) as Partial<DbErrorData>;
       if (d.kind === "cancelled") return { kind: "cancelled" };
+      if (d.kind === "login_closed")
+        return { kind: "error", message: T("db.err.loginClosed") };
       return {
         kind: "error",
         message: e.reason,

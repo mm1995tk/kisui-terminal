@@ -97,6 +97,30 @@ func wrapSQL(kind, sql string, offset, limit, orderBy int, desc bool) (string, e
 	return fmt.Sprintf("SELECT * FROM (\n%s\n) AS %s%s LIMIT %d OFFSET %d", s.body, wrapAlias, order, limit, offset), nil
 }
 
+// KeepsState is true for a statement that is run for what it leaves in the
+// session: a SET (a variable or a setting), or a MySQL SELECT ... INTO @name.
+// Without the session, a MySQL variable is NULL in the next statement, which
+// then finds no rows and gives no error.
+func KeepsState(kind, sql string) bool {
+	if scan(kind, sql).first == "set" {
+		return true
+	}
+	if kind != config.DBMySQL {
+		return false
+	}
+	prev := ""
+	for i := 0; ; {
+		tok, next, ok := nextToken(kind, sql, i)
+		if !ok {
+			return false
+		}
+		if prev == "into" && tok == "@" {
+			return true
+		}
+		prev, i = tok, next
+	}
+}
+
 // quoted is the token nextToken gives for a quoted string or name.
 const quoted = "\x00"
 

@@ -42,7 +42,8 @@ const dbMaxRunning = 8
 // dbManager は db.* の要求が使うもの。DB への接続そのものは core/db が受け持ち、ここは
 // 「どの接続か」「パスワードはどれか」「動いている SQL はどれか」「どの SQL を実行したか（履歴）」だけを持つ。
 //
-// DB のログインは持ち続けない。db.query の 1 回ごとにログインし、終わったら切る（理由は core/db の説明）。
+// DB のログインは、ふつうは持ち続けない。db.query の 1 回ごとにログインし、終わったら切る（理由は core/db の説明）。
+// 例外は、SET を実行した DB のタブ（dbtab.go）。
 // 覚えるのは、Window から渡されて通ったパスワードだけ（passwords の中。メモリだけで、ファイルにも引き継ぎにも渡さない）。
 // 覚えているのは、渡した Window（持ち主の接続）がつながっている間だけ：その接続が切れたとき・別の接続が持ち主になったときに
 // 全部忘れる（Server.forgetDBPasswords）。Window は自分のメモリにも覚えていて、つなぎ直したら db.remember で渡し直す。
@@ -60,6 +61,10 @@ type dbManager struct {
 	running map[*dbRun]struct{}
 	// elevations は、時間を決めて強めている権限（#383。dbelevate.go）。メモリだけに持つ。
 	elevations map[dbElevKey]dbElevation
+	// tabs は、ログインを残している DB のタブ（タブの id → ログイン。dbtab.go）。
+	tabs map[string]*dbTab
+	// tabIdle は、残したログインを、次の文が来ないまま持っておく時間。
+	tabIdle time.Duration
 }
 
 // dbRun は動いている db.query の 1 つ。
@@ -75,6 +80,8 @@ func newDBManager(opts Options) *dbManager {
 		history:    &db.History{Dir: opts.DBHistoryDir},
 		running:    map[*dbRun]struct{}{},
 		elevations: map[dbElevKey]dbElevation{},
+		tabs:       map[string]*dbTab{},
+		tabIdle:    dbTabIdle,
 		now:        opts.Now,
 		mu:         sync.Mutex{},
 	}
@@ -184,9 +191,9 @@ func (m *dbManager) cancel(id string) bool {
 	return false
 }
 
-// run は c に password でログインして、そのログインで f を呼ぶ（終われば切る）。src は password の出どころで、
+// run は c に password でログインして、そのログインで f を呼ぶ（終われば切る。f が keep を返したら、切るのは f の側）。src は password の出どころで、
 // Window から渡されて通ったものは覚え（remember を呼ぶ）、覚えていて断られたものは忘れる。
-func (m *dbManager) run(ctx context.Context, c config.DBLogin, password string, src db.Source, remember func(), f func(db.Session) error) error {
+func (m *dbManager) run(ctx context.Context, c config.DBLogin, password string, src db.Source, remember func(), f func(db.Session) (keep bool, err error)) error {
 	sess, err := db.Open(ctx, c, password)
 	if err != nil {
 		if e, ok := errors.AsType[*db.Error](err); ok && e.Kind == db.KindAuth && src.Typed() {
@@ -194,11 +201,17 @@ func (m *dbManager) run(ctx context.Context, c config.DBLogin, password string, 
 		}
 		return err
 	}
-	defer sess.Close()
+	keep := false
+	defer func() {
+		if !keep {
+			sess.Close()
+		}
+	}()
 	if src == db.SourceRequest {
 		remember()
 	}
-	return f(sess)
+	keep, err = f(sess)
+	return err
 }
 
 // rememberDBPassword は、Window の接続 from が渡したパスワードを覚える。from が今の持ち主でなければ覚えない：
@@ -216,8 +229,10 @@ func (s *Server) rememberDBPassword(from *session, c config.DBLogin, password st
 
 // forgetDBPasswords は、Window で打って覚えたパスワードを全部忘れる。持ち主の接続が切れたときと、別の接続が持ち主に
 // なったときに、mu を持ったまま呼ぶ（持ち主が替わるのと同時に忘れる）。キーチェーンとファイルのパスワードには触らない。
+// そのパスワードで通ったログインを新しい持ち主に使わせないように、DB のタブに残したログインも切る。
 func (s *Server) forgetDBPasswords() {
 	s.db.passwords.ForgetAll()
+	s.db.dropTabs()
 }
 
 // dbLogin は db.query と db.schema の共通の引数。
@@ -234,6 +249,8 @@ type dbLogin struct {
 	// from は、この要求を送った Window の接続（ペインの中のコマンド kisui db の頼みでは nil）。渡されて通ったパスワードは、
 	// from が持ち主の間だけ覚える（Server.rememberDBPassword）。
 	from *session
+	// tab は、DB のタブの文か（dbtab.go）。nil なら、文が終わればログインを切る。
+	tab *dbTabUse
 }
 
 // dbActor は要求の actor を読む。知らない値は、人として通さずに断る（invalid_params）。
@@ -288,6 +305,28 @@ func (s *Server) dbWith(ctx context.Context, p dbLogin, what string, run bool, f
 		return err
 	}
 	defer done()
+	if p.tab != nil {
+		t, err := m.useTab(ctx, p.tab, c)
+		if err != nil {
+			return err
+		}
+		if t != nil {
+			defer m.leaveTab(p.tab.id, t)
+			err := f(ctx, conf, t.sess)
+			if serr := t.sess.Settle(context.WithoutCancel(ctx)); serr != nil {
+				m.dropTab(p.tab.id, t)
+				if err == nil {
+					err = serr
+				}
+			}
+			if err != nil {
+				s.log.Info(what+" failed", "connection", c.Name, "variant", c.Variant, "actor", actor)
+				return dbQueryError(ctx, err, db.SourceMemory)
+			}
+			p.tab.kept = true
+			return nil
+		}
+	}
 	password, src, err := m.passwords.Find(ctx, c, p.Password)
 	if err != nil {
 		if c.AgentUser {
@@ -296,7 +335,17 @@ func (s *Server) dbWith(ctx context.Context, p dbLogin, what string, run bool, f
 		return errPasswordRequired("missing", "", "a password is required for the connection "+conf.Label())
 	}
 	remember := func() { s.rememberDBPassword(p.from, c, password) }
-	err = m.run(ctx, c, password, src, remember, func(sess db.Session) error { return f(ctx, conf, sess) })
+	err = m.run(ctx, c, password, src, remember, func(sess db.Session) (keep bool, err error) {
+		if err := f(ctx, conf, sess); err != nil || p.tab == nil || !db.KeepsState(c.Kind, p.tab.sql) {
+			return false, err
+		}
+		if err := sess.Settle(context.WithoutCancel(ctx)); err != nil {
+			return false, err
+		}
+		// 取り消された（タブを閉じた）ものは残さない。
+		p.tab.kept = ctx.Err() == nil && s.keepTab(p.from, p.tab.id, c, sess)
+		return p.tab.kept, nil
+	})
 	if err != nil {
 		// SQL とパスワードはログに書かない。
 		s.log.Info(what+" failed", "connection", c.Name, "variant", c.Variant, "actor", actor)
@@ -341,6 +390,8 @@ func (ss *session) dbRequest(ctx context.Context, req *rpc.Message) (any, error)
 		return ss.dbElevateReq(req)
 	case "db.elevateEnd":
 		return ss.dbElevateEndReq(req)
+	case "db.releaseLogin":
+		return ss.dbReleaseLoginReq(req)
 	case "db.remember":
 		return ss.dbRememberReq(req)
 	}
@@ -450,8 +501,12 @@ type dbQueryParams struct {
 	// Rerun は、前に実行した SQL を読み直すだけの実行（ページ・並べ替え・並べ替えをやめる）。履歴に残さない。
 	Rerun bool `json:"rerun"`
 	// Schema は、スキーマを書かない名前を先に探すスキーマ（#378。DB のタブで選んだもの）。省くか "" なら、DB の既定のまま。
-	// ログインは 1 つの文ごとなので、実行のたびに設定する（core/db の QueryOptions.Schema）。
+	// ログインはふつう 1 つの文ごとなので、実行のたびに付けて送られる（core/db の QueryOptions.Schema）。
 	Schema string `json:"schema"`
+	// Tab は、文を実行する DB のタブの id（Window が付ける）。付いていれば、SET を実行したあとのログインを、同じタブの次の文のために
+	// 残す（dbtab.go）。LoginKept は、前の文の結果の loginKept が真だった印：残したはずのログインがもう無ければ、実行せずに断る。
+	Tab       string `json:"tab"`
+	LoginKept bool   `json:"loginKept"`
 }
 
 // dbQueryReq は db.query：接続に SQL を 1 つ実行して結果を返す。結果の形は db.Result。
@@ -461,6 +516,10 @@ func (ss *session) dbQueryReq(ctx context.Context, req *rpc.Message) (any, error
 		return nil, invalidParams(err)
 	}
 	p.from = ss
+	// 人の文だけ。エージェントのログインは、いつも文ごと。
+	if p.Tab != "" && p.Actor != string(config.DBAgent) {
+		p.tab = &dbTabUse{id: p.Tab, expected: p.LoginKept, sql: p.SQL, kept: false}
+	}
 	return ss.srv.dbQuery(ctx, p)
 }
 
@@ -509,6 +568,7 @@ func (s *Server) dbQuery(ctx context.Context, p dbQueryParams) (*db.Result, erro
 	if err != nil {
 		return nil, err
 	}
+	res.LoginKept = p.tab != nil && p.tab.kept
 	return res, nil
 }
 

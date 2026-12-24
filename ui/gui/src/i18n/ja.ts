@@ -1441,6 +1441,8 @@ export const ja: Record<Key, string> = {
   "db.err.password": "パスワードが通りませんでした。",
   "db.err.denied":
     "この接続の権限では、ここから SQL を実行できません。権限は、そのマシンの設定（human-permission）で決まります。",
+  "db.err.loginClosed":
+    "SET の値を持っていた DB へのログインが切れたので、この SQL は実行していません。SET から実行し直してください。",
   "db.elapsed.ms": "{n} ms",
   "db.elapsed.s": "{n} 秒",
   "db.summary.rows": "{n} 行",

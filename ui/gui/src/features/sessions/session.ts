@@ -151,6 +151,7 @@ export type DbMethod =
   | "db.connections"
   | "db.query"
   | "db.cancel"
+  | "db.releaseLogin"
   | "db.schema"
   | "db.structure"
   | "db.history"
