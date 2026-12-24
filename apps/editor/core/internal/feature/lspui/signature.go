@@ -4,8 +4,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // SigHelp is the signature help popup and the count that tells a stale reply.
@@ -84,72 +82,13 @@ func (sh *SigHelp) Close() {
 	sh.seq++
 }
 
-// Overlay is the open popup as a popup.Overlay.
-func (sh *SigHelp) Overlay() popup.Overlay { return sh.popup.Overlay() }
-
-// Overlay is the popup as a popup.Overlay: one line, the signature with the
-// active parameter in its own span, anchored at the cursor. It changes
-// nothing. Drawing it as cells is drawSignature's work.
-func (s *SignaturePopup) Overlay() popup.Overlay {
-	pane := ""
-	var at *buffer.Pos
-	if s.buf != nil {
-		cur := s.buf.Cur
-		pane, at = s.buf.Path, &cur
-	}
-	h := s.Help
+// Parts is the signature of the open popup, cut around the parameter that is
+// being typed (all of it is before when there is none).
+func (sh *SigHelp) Parts() (before, param, after string) {
+	h := sh.popup.Help
 	rs := []rune(h.Label)
-	pre, hi, post := rs, []rune(nil), []rune(nil)
-	if h.ParamStart >= 0 && h.ParamEnd <= len(rs) && h.ParamStart < h.ParamEnd {
-		pre, hi, post = rs[:h.ParamStart], rs[h.ParamStart:h.ParamEnd], rs[h.ParamEnd:]
+	if h.ParamStart < 0 || h.ParamEnd > len(rs) || h.ParamStart >= h.ParamEnd {
+		return h.Label, "", ""
 	}
-	var spans []style.Span
-	for _, sp := range []style.Span{{
-		Text:      string(pre),
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}, {
-		Text:      string(hi),
-		Style:     style.StylePaletteHi,
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}, {
-		Text:      string(post),
-		Style:     "",
-		Bg:        "",
-		Bold:      false,
-		Italic:    false,
-		Underline: false,
-		Strike:    false,
-		Link:      "",
-	}} {
-		if sp.Text != "" {
-			spans = append(spans, sp)
-		}
-	}
-	ln := style.Line{
-		No:    0,
-		Spans: spans,
-	}
-	return popup.Overlay{
-		Kind:   popup.OverlaySignature,
-		Lines:  []style.Line{ln},
-		Pane:   pane,
-		At:     at,
-		Title:  msg.Msg{Key: "", Args: nil},
-		Items:  nil,
-		Active: 0,
-		Field:  nil,
-		View:   nil,
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
+	return string(rs[:h.ParamStart]), string(rs[h.ParamStart:h.ParamEnd]), string(rs[h.ParamEnd:])
 }

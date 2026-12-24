@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/clipboard"
@@ -1089,36 +1088,6 @@ func (a *Core) pasteSystem(after bool) []Effect {
 		return a.edited(t, helix.Put(t.Buf, s, after))
 	}
 	return nil
-}
-
-// MenuOverlay is a menu of key items titled title (the guide of the Space tree
-// or the `?` list of a place), as a popup.Overlay. Each Item has the
-// translated label in Label and the key, as KeyName shows it, in Detail. It has no
-// place in a pane (the drawer puts it in a corner). It changes nothing.
-// Drawing it as cells is drawMenu's work.
-func MenuOverlay(title msg.Msg, items []KeyItem) popup.Overlay {
-	var out []popup.Item
-	for _, it := range items {
-		out = append(out, popup.Item{
-			Label:   msg.T(it.Label),
-			Detail:  msg.S(KeyName(it.Key)),
-			Group:   it.Group,
-			Kind:    msg.Msg{Key: "", Args: nil},
-			Matched: nil,
-		})
-	}
-	return popup.Overlay{
-		Kind:   popup.OverlayMenu,
-		Title:  title,
-		Pane:   "",
-		At:     nil,
-		Lines:  nil,
-		Items:  out,
-		Active: 0,
-		Field:  nil,
-		View:   nil,
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
 }
 
 // KeyTableLabels is the key of every label and heading in the Space tree and

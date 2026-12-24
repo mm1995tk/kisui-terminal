@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // The base and the head commit of a pull request number their lines apart.
@@ -32,10 +33,10 @@ func prSidesApp(t *testing.T, split bool) (*Core, *Tab, *DiffView) {
 	return a, tb, a.DiffFor(tb)
 }
 
-// A card hangs where the mark of its thread is: a thread of the base in the
-// pane of the base, on its line there, not on the line of the file that has
-// the same number.
-func TestCardOverlayOfBaseThread(t *testing.T) {
+// A card hangs where the mark of its thread is, on a row of the diff: a thread of
+// the base in the pane of the base, on its line there, not on the line of the
+// file that has the same number.
+func TestCardOfBaseThread(t *testing.T) {
 	a, tb, _ := prSidesApp(t, true)
 	thread := prdata.Thread{
 		ID:       "L10",
@@ -60,17 +61,13 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 	}
 	same := &thread2
 	at := func(th *prdata.Thread) string {
-		prCard := PrCard{
-			Thread:    th,
-			Path:      "a.txt",
-			ByPointer: false,
-			At:        nil,
+		a.ShowCard(th, tb.Path(), false)
+		p := popupNamed(t, a, view.PopupCard)
+		at, ok := p.At.(view.AtText)
+		if !ok {
+			return "-"
 		}
-		ov := a.CardOverlay(&prCard, 40, 4)
-		if ov.At == nil {
-			return ov.Pane + " -"
-		}
-		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Row)
+		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
 	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
 		H:      10,
@@ -92,20 +89,19 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 	if base == file {
 		t.Fatalf("the pane of the base has the ID of the file's: %q", base)
 	}
-	if got, want := at(del), base+" 9"; got != want {
+	if got, want := at(del), base+" 11"; got != want {
 		t.Errorf("side by side, deleted line: %q, want %q", got, want)
 	}
-	if got, want := at(same), base+" 6"; got != want {
+	if got, want := at(same), base+" 8"; got != want {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
-	// one pane: on the line of the file that shows the same line; a deleted
-	// line is no line of the file
+	// one pane: on the row that shows the line, a deleted one too
 	a.Gd.Split = false
 	a.DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
 	}
-	if got, want := at(del), file+" -"; got != want {
+	if got, want := at(del), file+" 11"; got != want {
 		t.Errorf("unified, deleted line: %q, want %q", got, want)
 	}
 }

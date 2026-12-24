@@ -39,9 +39,9 @@ func PopupPos(a Area, w, cx, cy int, box []string) (x, y int) {
 	return x, BelowOrAbove(a.Y, a.H, cy, cy, len(box))
 }
 
-// SignaturePos puts the box on the row above the cursor, or below it when the
-// cursor is on the top row of the area a.
-func SignaturePos(a Area, w, cx, cy int, box []string) (x, y int) {
+// AbovePos places box above the cell (cx, cy), or below it when there is no room
+// for it in the area a of a screen w cells wide.
+func AbovePos(a Area, w, cx, cy int, box []string) (x, y int) {
 	x = core.Clamp(cx, a.X, max(a.X, w-BoxWidth(box)))
 	y = cy - len(box)
 	if y < a.Y {
@@ -53,18 +53,6 @@ func SignaturePos(a Area, w, cx, cy int, box []string) (x, y int) {
 // Centered is where box stands in the middle of the area a.
 func Centered(a Area, box []string) (x, y int) {
 	return a.X + max(0, (a.W-BoxWidth(box))/2), a.Y + max(0, (a.H-len(box))/2)
-}
-
-// MenuOver draws the menu ov (Menu) over the bottom-right corner of the area
-// a of rows.
-func MenuOver(rows []string, ov core.Overlay, a Area) []string {
-	box := Menu(ov, a.W, a.H)
-	if box == nil {
-		return rows
-	}
-	x := a.X + a.W - ansi.StringWidth(box[0])
-	y := a.Y + a.H - len(box)
-	return core.OverlayCells(rows, box, x, max(0, y))
 }
 
 // DiffGeomIn is where the parts of a diff view are in the area a: the change

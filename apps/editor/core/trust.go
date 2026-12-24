@@ -3,7 +3,6 @@ package core
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/trust"
 )
 
@@ -102,9 +101,6 @@ func (a *Core) trustCommand() []Effect {
 	}
 	return a.trustDid(a.Trust.Command(a.build().Config, a.Root))
 }
-
-// TrustOverlay is the question whether to trust the folder.
-func (a *Core) TrustOverlay() popup.Overlay { return a.Trust.Overlay(a.Root, a.text) }
 
 // gitRestricted reports whether the git of the folder runs restricted: then
 // only the git that reads runs.

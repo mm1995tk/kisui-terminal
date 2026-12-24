@@ -198,9 +198,10 @@ func (a *Core) statusCursor() statusCursorPart {
 
 // statusMsg is the message of the status line and whether it is an error.
 func (a *Core) statusMsg() (msg.Msg, bool) {
+	_, _, ask := a.asked()
 	switch {
-	case a.ConfirmOverlay() != nil:
-		// the confirmation is an Overlay, drawn over the status line
+	case ask:
+		// the question takes the place of the message (statusBar)
 	case !a.Status.Msg.IsZero():
 		return a.Status.Msg, a.Status.Err
 	case a.Gd.PrShown() && !a.Review.Sync.Text().IsZero():

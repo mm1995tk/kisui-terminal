@@ -122,10 +122,10 @@ func (a *Core) SearchCaret() (x, y int, ok bool) { return a.Search.Caret() }
 // SearchGeom is where the parts of the search window are on screen.
 func (a *Core) SearchGeom() SearchGeom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
 
-// FitSearch brings the window, while it is open, up to date for the frame about
+// fitSearch brings the window, while it is open, up to date for the frame about
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
-func (a *Core) FitSearch() {
+func (a *Core) fitSearch() {
 	if !a.Search.Open {
 		return
 	}

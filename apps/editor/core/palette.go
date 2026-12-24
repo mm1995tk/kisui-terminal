@@ -101,8 +101,8 @@ func (a *Core) paletteInput(in keys.Event) []Effect {
 // PaletteWidth is the width of the palette window.
 func (a *Core) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
 
-// FitPalette filters the palette's list and sizes its input, while it is open.
-func (a *Core) FitPalette() {
+// fitPalette filters the palette's list and sizes its input, while it is open.
+func (a *Core) fitPalette() {
 	if a.Pal.Open {
 		a.Pal.Fit(a.paletteCommands(), a.PaletteWidth())
 	}

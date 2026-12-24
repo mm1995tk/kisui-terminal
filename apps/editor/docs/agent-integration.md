@@ -121,7 +121,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 
 - `shj point <path> <行>[-<終わりの行>] [一言]` は、制御用ソケットに `{cmd: "point", path: <絶対パス>, line: "35-37", text: <一言>}` を送ります。制御用ソケットは版を付けない決まりなので、版は上げません。
 - shj はファイルを開き（差分モードの CHANGES にあるファイルは、その差分を開いて右側の行を指す）、カーソルを先頭の行へ移し、範囲が見えるようにスクロールし、行を 3 秒だけ黄色にし、行の下に吹き出しで一言を出します。キーの行き先（フォーカス）は変えません。
-- 作りは `core/point.go`（ファイルを開いてカーソルを動かす所）と `core/internal/feature/agent/point.go`（指している所と吹き出し）です。指している所は `Core.Agent.Point`（`agent.Pointing`。`Pointer`：ファイル・行・一言・吹き出しの見出しと下の案内・色が付いているか・吹き出しが出ているか）で、`pointAt` がそこへ移して出します。色が消えるのは `StartTimer` の `PointFade` です（通し番号で古いものを捨てます）。行の地は `core.PaneLine.Point`、吹き出しは `core.OverlayPoint` で、TUI は `ui/tui/point_draw.go` で描きます。
+- 作りは `core/point.go`（ファイルを開いてカーソルを動かす所）と `core/internal/feature/agent/point.go`（指している所と吹き出し）です。指している所は `Core.Agent.Point`（`agent.Pointing`。`Pointer`：ファイル・行・一言・吹き出しの見出しと下の案内・色が付いているか・吹き出しが出ているか）で、`pointAt` がそこへ移して出します。色が消えるのは `StartTimer` の `PointFade` です（通し番号で古いものを捨てます）。行の地は `core.PaneLine.Point`、吹き出しは `Core.Popups` の `point` で、TUI では `ui/tui/popups.go`（`bubbleBox`）が置く場所を決めます。
 - ツアー（#698）は、止まる所ごとに `Pointer` の見出し（`Tour 2/5`）と下の案内（`n next  p prev  q end`）を替え、色を消さない（`pointAt` の `fade` を 0）で同じ `pointAt` を呼べば、同じ吹き出しと黄色で出せます。
 
 ### 決めうちした点

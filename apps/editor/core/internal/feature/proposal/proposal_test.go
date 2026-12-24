@@ -92,14 +92,14 @@ func TestScroll(t *testing.T) {
 }
 
 func TestBox(t *testing.T) {
-	for w, want := range map[int]int{10: 30, 100: 80, 300: 140} {
-		if got := Width(w); got != want {
-			t.Errorf("Width(%d) = %d, want %d", w, got, want)
-		}
-	}
 	for h, want := range map[int]int{3: 4, 30: 26} {
 		if got := Height(h); got != want {
 			t.Errorf("Height(%d) = %d, want %d", h, got, want)
+		}
+	}
+	for h, want := range map[int]int{3: 1, 4: 1, 26: 23} {
+		if got := BodyRows(h); got != want {
+			t.Errorf("BodyRows(%d) = %d, want %d", h, got, want)
 		}
 	}
 }

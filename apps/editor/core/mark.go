@@ -26,9 +26,9 @@ func (a *Core) marksOn(t *Tab) map[int]string {
 	return a.marks().NotesOn(t.Buf.Path, t.Buf.Lines)
 }
 
-// HasNoteRow reports whether the editor shows a note row under line of t (in
+// hasNoteRow reports whether the editor shows a note row under line of t (in
 // the plain editor and in the diff view alike, right under the line).
-func (a *Core) HasNoteRow(t *Tab, line int) bool {
+func (a *Core) hasNoteRow(t *Tab, line int) bool {
 	_, ok := a.marksOn(t)[line]
 	return ok
 }

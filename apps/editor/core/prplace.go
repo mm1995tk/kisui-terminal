@@ -3,9 +3,9 @@ package core
 import (
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // prplace.go is the one place that says which line of which side of a pull
@@ -111,35 +111,21 @@ func (a *Core) CursorOnThread(t *Tab, th *prdata.Thread) bool {
 	return slices.ContainsFunc(a.cursorRowLines(t), th.MarkAt)
 }
 
-// markPlace is where the mark of thread th is in the panes of t, the tab of
-// its file: the Pane, and the line of that Pane's buffer. Side by side, a
-// thread on the base is in the pane of the base, at its line of the base. In
-// one pane it is at the line of the file that shows the same line (an
-// unchanged one); a deleted line is no line of that pane's buffer, and has no
-// place (at is nil).
-func (a *Core) markPlace(t *Tab, th *prdata.Thread) (pane string, at *buffer.Pos) {
-	pane = t.Path()
-	if th.File || th.Outdated {
-		return pane, nil
-	}
-	if _, last, ok := th.Lines.On(prline.Head); ok {
-		pos := buffer.Pos{Row: last - 1, Col: 0}
-		return pane, &pos
-	}
-	_, last, ok := th.Lines.On(prline.Base)
+// markAt is where the mark of thread th is in the panes of t, the tab of its
+// file. Side by side, a thread on the base is in the pane of the base; in one
+// pane it is on the row that shows the line of the base, a deleted one too. ok is
+// false when no row has the mark.
+func (a *Core) markAt(t *Tab, th *prdata.Thread) (at view.AtText, ok bool) {
 	dv := a.DiffOf(t)
-	if !ok || dv == nil {
-		return pane, nil
+	if th.File || th.Outdated || dv == nil {
+		return at, false
 	}
-	if dv.TwoPanes() {
-		pos2 := buffer.Pos{Row: last - 1, Col: 0}
-		return basePaneID(t.Buf.Path), &pos2
+	idx, ok := dv.RowOf(th.Lines.End())
+	id := t.Path()
+	if th.Lines.Side() == prline.Base && dv.TwoPanes() {
+		id = basePaneID(id)
 	}
-	if idx, ok := dv.RowOf(th.Lines.End()); ok && dv.Rows[idx].New >= 0 {
-		pos3 := buffer.Pos{Row: dv.Rows[idx].New, Col: 0}
-		return pane, &pos3
-	}
-	return pane, nil
+	return view.AtText{ID: id, Row: idx, Rows: 1, Col: 0, Above: false}, ok
 }
 
 // basePaneID is the ID of the Pane that shows the base of the file at path

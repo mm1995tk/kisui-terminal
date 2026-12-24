@@ -11,7 +11,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // pull is pull request num on host ("" is GitHub).
@@ -484,14 +483,16 @@ func TestCardScroll(t *testing.T) {
 	s := reviewing()
 	s.open(thread("T", head(3), "x"), "a.go")
 	c := s.Card
-	rows := make([]style.Line, 10)
 	c.ScrollBy(-1)
-	if ov := c.Overlay(rows, 20, 4, "p", nil); ov.View.Top != 0 || len(ov.Lines) != 4 || ov.View.Total != 10 {
-		t.Errorf("the top: %+v", ov.View)
+	if top, rows := c.InView(10, 4); top != 0 || rows != 4 {
+		t.Errorf("the top: %d rows from %d", rows, top)
 	}
 	c.ScrollBy(99)
-	if ov := c.Overlay(rows, 20, 4, "p", nil); ov.View.Top != 6 || ov.Lines[0].No != 6 || c.scroll != 99 {
-		t.Errorf("past the end: %+v, scroll %d", ov.View, c.scroll)
+	if top, rows := c.InView(10, 4); top != 6 || rows != 4 || c.scroll != 99 {
+		t.Errorf("past the end: %d rows from %d, scroll %d", rows, top, c.scroll)
+	}
+	if top, rows := c.InView(3, 4); top != 0 || rows != 3 {
+		t.Errorf("all of it fits: %d rows from %d", rows, top)
 	}
 	c.Fit(10, 4)
 	if c.scroll != 6 {

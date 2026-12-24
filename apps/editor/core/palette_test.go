@@ -56,7 +56,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Label:  msg.Msg{Key: "", Args: nil},
 		Detail: msg.Msg{Key: "", Args: nil},
 	}}, nil)
-	a.FitPalette()
+	a.fitPalette()
 	for _, c := range []struct {
 		key  keys.Key
 		want int

@@ -44,6 +44,28 @@ func (a *App) renderPreview(t *core.Tab, w, h int) []string {
 	return rows
 }
 
+// boxOf is the popup called name as the frame shows it now.
+func boxOf(t *testing.T, a *App, name core.PopupName) draw.Box {
+	t.Helper()
+	b, ok := a.popup(name, a.layout())
+	if !ok {
+		t.Fatalf("no popup called %s on the screen", name)
+	}
+	return b
+}
+
+// boxText is the text in the popup b.
+func boxText(t *testing.T, b draw.Box) (text core.Text) {
+	t.Helper()
+	for _, v := range b.Of.Body {
+		if text, ok := v.(core.Text); ok {
+			return text
+		}
+	}
+	t.Fatalf("no text in %+v", b.Of)
+	return text
+}
+
 // renderStatus is the status line.
 func (a *App) renderStatus() string {
 	foot := a.core.Screen(a.room(a.layout())).Foot

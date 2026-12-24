@@ -190,7 +190,7 @@ func TestApplySuggestion(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.core.Review.Card = &prCard
 	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
@@ -210,7 +210,7 @@ func TestApplySuggestion(t *testing.T) {
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.core.Review.Card = &prCard2
 	a.core.HandleKey(textKey("s"))
@@ -683,25 +683,6 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	}
 }
 
-func TestComposerOverlay(t *testing.T) {
-	a, _ := prApp(t)
-	a.core.Review.Compose(core.MsgS("title"), "", []string{"x"}, nil)
-	a.core.Review.Composer.Ta.SetValue("# 見出し\n本文")
-	ov := a.core.ComposerOverlay(30, 5)
-	if ov.Kind != core.OverlayReviewCard || tr(ov.Title) != "title" || ov.Compose.Text != "# 見出し\n本文" {
-		t.Fatalf("overlay = %+v", ov)
-	}
-	if ov.Compose.Cursor != (core.Pos{Row: 1, Col: 2}) || ov.Compose.PreviewLabel.IsZero() || len(ov.Lines) == 0 || len(ov.Lines) > 4 {
-		t.Errorf("compose = %+v, %d preview rows", ov.Compose, len(ov.Lines))
-	}
-	if tr(ov.Hint) != i18n.T("rv.hint.inputsugg") {
-		t.Errorf("hint = %q", ov.Hint)
-	}
-	if ov = a.core.ComposerOverlay(30, 0); !ov.Compose.PreviewLabel.IsZero() || len(ov.Lines) != 0 {
-		t.Errorf("no room for a preview: %+v", ov)
-	}
-}
-
 func TestCheckoutPRStashes(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	info := core.PrInfo{
@@ -788,16 +769,16 @@ func TestReviewPRURLCommands(t *testing.T) {
 func TestComposerDrawsCaret(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Review.Compose(core.MsgS("t"), "", nil, nil)
-	a.core.Review.Composer.Ta.SetWidth(20)
+	input := func() string { return boxOf(t, a, core.PopupComposer).Rows[1] } // its first row
 	st := draw.InputStyleOn(theme.CPaletteBg)
 	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }
 	// empty: on the placeholder's first character
-	if rows := draw.ComposerRows(a.core.Review.Composer.Ta); !strings.Contains(rows[0], caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
-		t.Errorf("no caret on the placeholder: %q", rows[0])
+	if row := input(); !strings.Contains(row, caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
+		t.Errorf("no caret on the placeholder: %q", row)
 	}
 	a.core.Review.Composer.Ta.InsertString("日本語")
-	if rows := draw.ComposerRows(a.core.Review.Composer.Ta); !strings.Contains(rows[0], caret(" ")) || ansi.Strip(rows[0]) != "日本語 " {
-		t.Errorf("no caret after the text: %q", rows[0])
+	if row := input(); !strings.Contains(row, caret(" ")) || !strings.HasPrefix(ansi.Strip(row), "│ 日本語 ") {
+		t.Errorf("no caret after the text: %q", row)
 	}
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyLeft,
@@ -807,7 +788,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if rows := draw.ComposerRows(a.core.Review.Composer.Ta); !strings.Contains(rows[0], caret("語")) {
-		t.Errorf("no caret on 語: %q", rows[0])
+	if row := input(); !strings.Contains(row, caret("語")) {
+		t.Errorf("no caret on 語: %q", row)
 	}
 }

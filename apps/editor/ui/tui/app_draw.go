@@ -13,10 +13,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
-func (a *App) renderFind(w int) string {
-	return draw.Find(*a.core.Find.State(), draw.ViewField(&a.core.Find.Input, draw.InputStyleOn(theme.CPaletteBg)), w)
-}
-
 // editW is the width of the text of the editor: the editor area without the
 // scroll bar in its last column (the diff view has its change bar there too).
 // Zero while the Markdown preview fills the area.
@@ -68,7 +64,7 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 
 // room is the room layout l has for the parts of the screen.
 func (a *App) room(l layout) core.Room {
-	other := core.PaneRoom{Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0}}
+	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0}}
 	if l.split {
 		other = a.paneRoom(a.core.OtherTab(), l.otherLayout())
 	}
@@ -81,7 +77,7 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 	if t.IsText() {
 		cols, preview = a.editW(t, l), a.previewW(t, l)
 	}
-	return core.PaneRoom{Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l)}
+	return core.PaneRoom{Width: l.rightW, Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l)}
 }
 
 // drawPane draws v, what the pane of t shows, in the pane layout l gives the
@@ -92,12 +88,18 @@ func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []strin
 	rows = append(rows, draw.Bar(headOf(v), l.rightW))
 	if a.core.Find.Open {
 		if current {
-			rows = append(rows, a.renderFind(l.rightW))
+			rows = append(rows, a.findBar(l))
 		} else {
 			rows = append(rows, theme.StTabBar.Render(strings.Repeat(" ", l.rightW)))
 		}
 	}
 	return append(rows, a.drawBody(t, v, l, l.rightW)...)
+}
+
+// findBar is the open find bar over the pane that layout l gives the focus to.
+func (a *App) findBar(l layout) string {
+	b, _ := a.popup(core.PopupFind, l)
+	return strings.Join(b.Rows, "")
 }
 
 // headOf is the bar above v.
@@ -109,6 +111,8 @@ func headOf(v core.View) core.Bar {
 		return v.Head
 	case core.Split:
 		return v.Head
+	case core.List:
+		// it has no bar
 	}
 	return core.NoBar()
 }
@@ -124,7 +128,7 @@ func (a *App) drawBody(t *core.Tab, v core.View, l layout, w int) []string {
 			firstW, sep = a.editAreaW(t, l), a.separator(l, core.ResizePreview)
 		case core.BorderDiff:
 			firstW, sep = a.dvGeom(l).LeftW, a.separator(l, core.ResizeDiff)
-		case core.BorderSide, core.BorderTree, core.BorderPanes:
+		case core.BorderSide, core.BorderTree, core.BorderPanes, core.BorderSearch:
 			// not in a pane
 		}
 		out, end := a.drawBody(t, v.First, l, firstW), l.editH
@@ -146,6 +150,8 @@ func (a *App) drawBody(t *core.Tab, v core.View, l layout, w int) []string {
 			a.markPreview(t, v, rows, w)
 		}
 		return rows
+	case core.List:
+		// in popups only
 	}
 	return nil
 }
@@ -160,7 +166,7 @@ func (a *App) drawSide(v core.View, l layout) []string {
 		files, _ := v.First.(core.Tree)
 		changes, _ := v.Second.(core.Tree)
 		return append(draw.Tree(files, l.sideW, h, false), draw.Tree(changes, l.sideW, below, a.borderLit(l, core.ResizeExplorer))...)
-	case core.Text:
+	case core.Text, core.List:
 		// the side bar has trees only
 	}
 	return nil
@@ -178,7 +184,8 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	l := a.layout()
 
-	screen := a.core.Screen(a.room(l))
+	room := a.room(l)
+	screen, popups := a.core.Screen(room), a.core.Popups(room)
 
 	right := make([]string, 0, l.bodyH)
 	if v, ok := screen.Main.(core.Split); ok && v.Border == core.BorderPanes {
@@ -223,69 +230,16 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = append(rows, draw.Bar(b, a.w))
 	}
 
-	// the bubble of an agent's pointing, under the lines it points at
-	if box, x, y, ok := a.pointBox(l); ok {
-		rows = core.OverlayCells(rows, box, x, y)
-	}
-
-	// popups anchored at the cursor
-	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.LspUI.Hover.Open()) {
-		cx, cy := a.popupAnchor(t, l)
-		var box []string
-		if a.core.Completing() {
-			box = draw.Completion(a.core.LspUI.Comp.Overlay(max(3, l.editH/2)))
-			x, y := draw.PopupPos(l.editArea(), a.w, cx, cy, box)
-			rows = core.OverlayCells(rows, box, x, y)
-		} else if x, y, ok := a.hoverPos(l); ok {
-			rows = core.OverlayCells(rows, a.hoverBox(l), x, y)
+	for _, p := range popups {
+		switch p.Name {
+		case core.PopupFind, core.PopupCmdline, core.PopupConfirm:
+			// on a row of the frame, not over it: drawPane, below, and the status line
+		case core.PopupPoint, core.PopupCompletion, core.PopupHover, core.PopupSignature, core.PopupCard, core.PopupComposer, core.PopupMenu,
+			core.PopupPalette, core.PopupSearch, core.PopupContext, core.PopupProposal, core.PopupKeys, core.PopupTrust:
+			if b, ok := a.drawPopup(p, l); ok {
+				rows = core.OverlayCells(rows, b.Rows, b.X, b.Y)
+			}
 		}
-	}
-
-	if st := a.core.SignatureTab(); st != nil {
-		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
-			box := draw.Signature(a.core.LspUI.Sig.Overlay(), max(10, a.w-l.rightX))
-			x, y := draw.SignaturePos(l.editArea(), a.w, cx, cy, box)
-			rows = core.OverlayCells(rows, box, x, y)
-		}
-	}
-
-	if a.core.CardOpen() {
-		if box, x, y := a.cardBox(l); box != nil {
-			rows = core.OverlayCells(rows, box, x, y)
-		}
-	}
-	if a.core.Composing() {
-		box, x, y := a.composerBox(l)
-		rows = core.OverlayCells(rows, box, x, y)
-	}
-
-	rows = a.renderSpaceMenu(rows, l)
-
-	if a.core.Pal.Open {
-		pw := a.core.PaletteWidth()
-		box := draw.Palette(a.core.Pal.Overlay(), &a.core.Pal.Input, pw)
-		rows = core.OverlayCells(rows, box, (a.w-pw)/2, 1)
-	}
-
-	if a.core.Search.Open {
-		g := a.core.SearchGeom()
-		rows = core.OverlayCells(rows, draw.Search(a.core.Search, a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
-	}
-
-	if a.core.Agent.Context != nil {
-		rows = draw.Context(rows, a.core.Agent.Context, a.core.ScreenW(), a.core.ScreenH())
-	}
-	if a.core.Proposals.Len() > 0 {
-		p, w := a.core.Proposals.First(), core.ProposalWidth(a.w)
-		box := draw.Proposal(p, a.core.Rel(p.Path), a.core.Proposals.Len(), w, a.core.ProposalH())
-		rows = core.OverlayCells(rows, box, (a.w-w)/2, 1)
-	}
-	rows = a.renderKeyHelp(rows, l)
-
-	if a.core.Trust.Ask != nil {
-		tw := min(72, a.w)
-		box := draw.Trust(a.core.TrustOverlay(), tw, len(rows))
-		rows = core.OverlayCells(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
 	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
@@ -293,85 +247,13 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = core.OverlayCells(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
-	if a.core.Cmd.Open {
-		rows = append(rows, draw.Cmdline(*a.core.Cmd.State(), draw.ViewField(a.core.Cmd.Field(), draw.InputStyleOn(theme.CEditorBg)), a.core.ScreenW()))
-	} else {
-		rows = append(rows, draw.Bar(status, a.w))
+	last := draw.Bar(status, a.w)
+	if i := slices.IndexFunc(popups, func(p core.Popup) bool { return p.Name == core.PopupCmdline }); i >= 0 {
+		last = draw.InputRow(popups[i], a.w)
 	}
+	rows = append(rows, last)
 
 	return strings.Join(rows, "\n"), a.caretCursor(l)
-}
-
-// hoverPos is the screen position of the hover popup's top-left corner.
-func (a *App) hoverPos(l layout) (x, y int, ok bool) {
-	t := a.core.CurText()
-	if t == nil || a.core.FullPreview(t) {
-		return 0, 0, false
-	}
-	if a.core.LspUI.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
-		x, y = draw.Centered(l.editArea(), a.hoverBox(l))
-		return x, y, true
-	}
-	cx, cy := a.popupAnchor(t, l)
-	x, y = draw.PopupPos(l.editArea(), a.w, cx, cy, a.hoverBox(l))
-	return x, y, true
-}
-
-// hoverView lays out the current hover text for layout l. The box height is
-// capped to the larger free side of the cursor so it never overflows.
-func (a *App) hoverView(l layout) core.HoverView {
-	normalW := min(80, l.rightW-2)
-	if a.core.LspUI.Hover.Zoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
-		return a.hview.get(a.core.LspUI.Hover.Text, a.core.LspUI.Hover.Diagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
-	}
-	h := l.editH * 2 / 3
-	if t := a.core.CurText(); t != nil {
-		_, cy := a.popupAnchor(t, l)
-		below := l.editY + l.editH - (cy + 1)
-		above := cy - l.editY
-		h = min(h, max(below, above))
-	}
-	return a.hview.get(a.core.LspUI.Hover.Text, a.core.LspUI.Hover.Diagnostics(), normalW, max(h, 6), false)
-}
-
-// hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
-// a long hover (gopls sends hundreds of lines for a large struct, each one
-// highlighted and wrapped), and a frame and every mouse event lay the popup
-// out several times, so a long hover made the editor lag. The code's styles
-// come from the theme, so a new theme lays it out again.
-type hoverViewCache struct {
-	text       string
-	diags      []core.HoverDiag
-	boxW, boxH int
-	fill       bool
-	gen        int // core.ThemeGen it was laid out with
-	v          core.HoverView
-	ok         bool
-}
-
-func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int, fill bool) core.HoverView {
-	if !c.ok || c.text != text || !slices.Equal(c.diags, diags) || c.boxW != boxW || c.boxH != boxH || c.fill != fill || c.gen != core.ThemeGen() {
-		*c = hoverViewCache{text: text, diags: diags, boxW: boxW, boxH: boxH, fill: fill, gen: core.ThemeGen(), v: core.NewHoverView(text, diags, boxW, boxH, fill), ok: true}
-	}
-	return c.v
-}
-
-// hoverOverlay is the open hover popup as a core.HoverOverlay, hanging from the
-// character it describes: the pointer's for a hover it triggered, the cursor's
-// otherwise. Drawing it as cells is draw.Hover's work.
-func (a *App) hoverOverlay(l layout) core.HoverOverlay {
-	ov := a.hoverView(l).Overlay(a.core.LspUI.Hover.Scroll, a.core.LspUI.Hover.Focus(), a.core.LspUI.Hover.Copied())
-	if t := a.core.CurText(); t != nil {
-		ov.Pane = t.Path()
-		at := a.core.LspUI.Anchor(t.Buf)
-		ov.At = &at
-	}
-	return ov
-}
-
-// hoverBox is the hover popup as a box of cells.
-func (a *App) hoverBox(l layout) []string {
-	return draw.Hover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)), a.core.Cfg.Editor.FileIcons)
 }
 
 // fit brings the state that depends on the window size and on what is open
@@ -382,13 +264,7 @@ func (a *App) hoverBox(l layout) []string {
 // the state.
 func (a *App) fit() {
 	if !a.core.LspUI.Hover.Open() && !a.hsel.dragging {
-		a.hsel = hoverSel{
-			text:     "",
-			dragging: false,
-			on:       false,
-			a:        core.HoverPt{Row: 0, Col: 0},
-			b:        core.HoverPt{Row: 0, Col: 0},
-		} // a popup that opens again starts without the old selection
+		a.hsel = noHoverSel() // a popup that opens again starts without the old selection
 	}
 	// Key releases let Ctrl+D / Ctrl+U scroll only while held. Some terminals
 	// (herdr 0.9.5) then drop text committed by an IME, so they are asked
@@ -401,15 +277,6 @@ func (a *App) fit() {
 		return
 	}
 	l := a.layout()
-	if a.core.LspUI.Hover.Open() {
-		v := a.hoverView(l)
-		if a.core.LspUI.Hover.TakeFollow() { // Tab moved to a section: bring its heading into view
-			if r := v.SectionRow(a.core.LspUI.Hover.Focus()); r < a.core.LspUI.Hover.Scroll || r >= a.core.LspUI.Hover.Scroll+v.Height {
-				a.core.LspUI.Hover.SetTop(r)
-			}
-		}
-		a.core.LspUI.Hover.SetTop(core.Clamp(a.core.LspUI.Hover.Scroll, 0, v.MaxScroll())) // ScrollHover does not know the popup's size
-	}
 	// The panes: a tab's diff view and Markdown preview are made here, and
 	// the scroll of a pane that is not being edited follows its cursor in the
 	// width it has now.
@@ -430,20 +297,14 @@ func (a *App) fit() {
 	if t := a.core.CurText(); t != nil {
 		a.core.FitCursor(t, a.editW(t, l), l.editH)
 	}
-	a.core.FitPalette()
-	a.core.FitSearch()
-	a.core.FitContext(a.h)
 	if a.areas.showTerm {
 		a.term.Fit(l.fullW, l.panelH)
 	}
-	a.core.Find.Fit(draw.FindInputCells(l.rightW))
-	a.core.Cmd.Fit(a.w)
 	if a.core.SideVisible() {
 		a.core.FitSide(l.bodyH)
 	}
-	a.core.FitProposals()
-	a.fitCard(l)
-	a.fitComposer(l)
+	a.core.FitPopups(a.room(l))
+	a.sendPopupImages(l)
 	a.fitPaneImages(l)
 }
 
@@ -476,14 +337,8 @@ func (a *App) fitPaneImages(l layout) {
 			a.sendImagePane(p.t, p.l.rightW, p.l.editH)
 		case p.t.Kind() == core.TabText:
 			if pw := a.previewW(p.t, p.l); pw > 0 {
-				a.sendMdImages(a.core.BuildPreviewPane(p.t, pw, p.l.editH).Preview.Images, pw)
+				a.sendTextImages(core.TextImages(a.core.BuildPreviewPane(p.t, pw, p.l.editH).Preview.Images), pw)
 			}
 		}
 	}
-}
-
-// popupAnchor is the cell a popup hangs from: the pointer for a hover it
-// triggered, the cursor otherwise.
-func (a *App) popupAnchor(t *core.Tab, l layout) (x, y int) {
-	return a.posScreen(t, l, a.core.LspUI.Anchor(t.Buf))
 }

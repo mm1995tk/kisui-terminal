@@ -215,7 +215,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			Thread:    p,
 			Path:      p.Path,
 			ByPointer: false,
-			At:        nil,
+			OnMark:    false,
 		}
 		a.Review.Card = &c
 	}
@@ -286,7 +286,7 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
 	}
-	a.FitPalette() // as drawing the list does
+	a.fitPalette() // as drawing the list does
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyDown,
 		Mod:         0,

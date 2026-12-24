@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/trust"
 )
 
@@ -104,10 +105,8 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 		t.Fatal("opened or fetched before the answer")
 	}
 	var lines []string
-	for _, l := range a.TrustOverlay().Lines {
-		for _, s := range l.Spans {
-			lines = append(lines, s.Text)
-		}
+	for _, l := range popupText(t, popupNamed(t, a, view.PopupTrust)).Lines {
+		lines = append(lines, spansText(l.Spans))
 	}
 	if all := strings.Join(lines, "\n"); !strings.Contains(all, "trust.pr.fetch") || strings.Contains(all, "trust.restricted") {
 		t.Fatalf("the question does not explain the fetch:\n%s", all)

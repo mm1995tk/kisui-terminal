@@ -17,11 +17,10 @@ func sendImage(v *core.ImageView, w, h int) {
 	sendPixels(v, pw, ph, cols, rows)
 }
 
-// sendMdImages sends the images of a Markdown document drawn w cells wide
-// (draw.MdRows) to the terminal.
-func (a *App) sendMdImages(images []core.PreviewImage, w int) {
+// sendTextImages sends the images of a text drawn w cells wide to the terminal.
+func (a *App) sendTextImages(images []core.TextImage, w int) {
 	for _, im := range images {
-		sendImage(a.core.Previews.Image(im.Image.Blob), max(0, w-im.Col), im.Rows)
+		sendImage(a.core.Previews.Image(im.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 

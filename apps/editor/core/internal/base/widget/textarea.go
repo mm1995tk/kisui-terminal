@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
 )
 
 // textAreaRows is how many rows of text a TextArea shows at once.
@@ -14,7 +15,7 @@ const textAreaRows = 6
 
 // TextArea is the multi-line input of the review comment editor. The core
 // edits and wraps it, so every UI gets the same keys and the same text; a UI
-// only draws Rows and the cursor cell (CursorCell) in its own way, or draws
+// only draws the rows (Shown) and the cursor cell (CursorCell) in its own way, or draws
 // the text itself from Value, Line and Column.
 type TextArea struct {
 	lines [][]rune
@@ -355,21 +356,34 @@ func (t *TextArea) fix() {
 	t.top = clamp(t.top, 0, max(0, len(ss)-textAreaRows))
 }
 
-// Rows is the text as it shows: textAreaRows wrapped rows from the first one
-// in view, the last ones empty when the text is shorter.
-func (t *TextArea) Rows() []string {
+// Rows is how many rows it shows at once.
+func (t *TextArea) Rows() int { return textAreaRows }
+
+// Shown is the part of Value (runes) on each wrapped row in view, from the first
+// one; fewer than Rows when the text is shorter.
+func (t *TextArea) Shown() []textline.Cols {
+	start := make([]int, len(t.lines)) // where each line begins in Value
+	for i := 1; i < len(t.lines); i++ {
+		start[i] = start[i-1] + len(t.lines[i-1]) + 1
+	}
 	ss := t.segs()
-	out := make([]string, textAreaRows)
-	for i := range out {
-		if k := t.top + i; k < len(ss) {
-			s := ss[k]
-			out[i] = string(t.lines[s.line][s.from:s.to])
-		}
+	var out []textline.Cols
+	for _, s := range ss[t.top:min(len(ss), t.top+textAreaRows)] {
+		out = append(out, textline.Cols{Start: start[s.line] + s.from, End: start[s.line] + s.to})
 	}
 	return out
 }
 
-// CursorCell is the cursor's cell inside Rows.
+// Cursor is the place of the cursor in Value, in runes.
+func (t *TextArea) Cursor() int {
+	n := t.col
+	for _, l := range t.lines[:t.row] {
+		n += len(l) + 1
+	}
+	return n
+}
+
+// CursorCell is the cursor's cell inside the rows in view (Shown).
 func (t *TextArea) CursorCell() (x, y int, ok bool) {
 	ss := t.segs()
 	i := t.cursorSeg(ss)

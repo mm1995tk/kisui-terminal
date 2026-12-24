@@ -1,0 +1,490 @@
+package core
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
+)
+
+// popupRoom is a room with space for the popups that hang in the text.
+func popupRoom() Room {
+	r := testRoom(false)
+	r.Main.Rows = 26
+	return r
+}
+
+// popupNames is the names of what is over the screen, from the bottom.
+func popupNames(a *Core) []view.PopupName {
+	var names []view.PopupName
+	for _, p := range a.Popups(popupRoom()) {
+		names = append(names, p.Name)
+	}
+	return names
+}
+
+// popupNamed is the popup called name, which has to be open.
+func popupNamed(t *testing.T, a *Core, name view.PopupName) (p view.Popup) {
+	t.Helper()
+	for _, p := range a.Popups(popupRoom()) {
+		if p.Name == name {
+			return p
+		}
+	}
+	t.Fatalf("no popup called %s: %v", name, popupNames(a))
+	return p
+}
+
+// popupText is the first text in the body of p.
+func popupText(t *testing.T, p view.Popup) (text view.Text) {
+	t.Helper()
+	for _, v := range p.Body {
+		if text, ok := v.(view.Text); ok {
+			return text
+		}
+	}
+	t.Fatalf("no text in %+v", p)
+	return text
+}
+
+// popupList is the first list in the body of p.
+func popupList(t *testing.T, p view.Popup) (list view.List) {
+	t.Helper()
+	for _, v := range p.Body {
+		if list, ok := v.(view.List); ok {
+			return list
+		}
+	}
+	t.Fatalf("no list in %+v", p)
+	return list
+}
+
+// popupCore is a core on a.txt with a few lines, in insert mode.
+func popupCore(t *testing.T) *Core {
+	t.Helper()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(file, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := newTestCore(t, dir, file, 100, 30)
+	resized(a, 100, 30)
+	a.Focus, a.Helix.Mode = FocusEditor, ModeInsert
+	return a
+}
+
+// nasty is words with what a terminal must not get as it is.
+const nasty = "あ\x1b[31m\x07b"
+
+// openers opens each popup, with words that the program did not write where it has
+// some.
+func openers() map[view.PopupName]func(a *Core) {
+	complete := func(a *Core) {
+		b := a.CurText().Buf
+		b.Cur = buffer.Pos{Row: 0, Col: 3}
+		items := []lspdata.CompletionItem{}
+		for _, l := range []string{"one", "one" + nasty} {
+			items = append(items, lspdata.CompletionItem{
+				Label: l, Detail: nasty, Kind: 3, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
+			})
+		}
+		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
+	}
+	return map[view.PopupName]func(a *Core){
+		view.PopupFind: func(a *Core) { a.OpenFind(a.CurText()); a.Find.Input.SetValue("tw") },
+		view.PopupPoint: func(a *Core) {
+			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
+				panic(r.Error)
+			}
+		},
+		view.PopupCompletion: complete,
+		view.PopupHover: func(a *Core) {
+			a.LspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
+		},
+		view.PopupSignature: func(a *Core) {
+			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
+			a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+		},
+		view.PopupMenu: func(a *Core) { a.Helix.Mode, a.Helix.Pending = ModeNormal, " " },
+		view.PopupPalette: func(a *Core) {
+			a.Pal.Pick(msg.S(nasty), []PaletteItem{{Label: msg.S("a.txt"), Detail: msg.S(nasty)}, {Label: msg.S(nasty), Detail: msg.S("")}}, nil)
+			a.fitPalette()
+		},
+		view.PopupSearch: func(a *Core) {
+			for _, e := range a.OpenSearchArgs("two => 2", true) {
+				a.HandleEvent(e.(RunSearch).Run())
+			}
+			a.fitSearch()
+		},
+		view.PopupContext: func(a *Core) {
+			c := agent.Context{Text: "a.txt:1\n\tx" + nasty + "\n", Scroll: 0}
+			a.Agent.Context = &c
+		},
+		view.PopupProposal: func(a *Core) {
+			a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
+		},
+		view.PopupKeys: func(a *Core) {
+			a.SetSide(true)
+			a.SetFocus(FocusExplorer)
+			a.HandleKey(textKey("?"))
+		},
+		view.PopupTrust: func(a *Core) {
+			a.Trust.AskForPR()
+		},
+		view.PopupCmdline: func(a *Core) {
+			a.Helix.Mode = ModeNormal
+			a.HandleKey(textKey("/"))
+		},
+		view.PopupConfirm: func(a *Core) {
+			yesNo := YesNo{Prompt: msg.S(nasty), yes: nil, no: nil}
+			a.Confirm = &yesNo
+		},
+		view.PopupComposer: func(a *Core) {
+			a.Review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+		},
+		view.PopupCard: func(a *Core) {
+			thread := prdata.Thread{
+				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
+				File: false, Resolved: false, Outdated: false, Pending: false,
+			}
+			a.ShowCard(&thread, a.CurText().Path(), false)
+		},
+	}
+}
+
+// Every popup is data that another process can draw: it has a place, it can be
+// written as JSON, no value in it is code, and its words have no control
+// character left.
+func TestPopupsAreData(t *testing.T) {
+	open := openers()
+	names := []view.PopupName{
+		view.PopupFind, view.PopupPoint, view.PopupCompletion, view.PopupHover, view.PopupSignature, view.PopupCard, view.PopupComposer, view.PopupMenu,
+		view.PopupPalette, view.PopupSearch, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline, view.PopupConfirm,
+	}
+	if len(open) != len(names) {
+		t.Fatalf("%d ways to open %d popups", len(open), len(names))
+	}
+	for _, name := range names {
+		a := popupCore(t)
+		open[name](a)
+		a.FitPopups(popupRoom())
+		if got := popupNames(a); !slices.Equal(got, []view.PopupName{name}) {
+			t.Errorf("%s: open are %v", name, got)
+			continue
+		}
+		p := popupNamed(t, a, name)
+		if p.At == nil || p.Title == "" && len(p.Fields) == 0 && len(p.Body) == 0 {
+			t.Errorf("%s: %+v", name, p)
+		}
+		if _, err := json.Marshal(p); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		walkData(t, string(name), reflect.ValueOf(p))
+	}
+}
+
+// walkData checks each value in v, which is at path.
+func walkData(t *testing.T, path string, v reflect.Value) {
+	t.Helper()
+	is := func(kinds ...reflect.Kind) bool { return slices.Contains(kinds, v.Kind()) }
+	switch {
+	case is(reflect.Func, reflect.Chan, reflect.Map, reflect.UnsafePointer):
+		t.Errorf("%s is a %s", path, v.Kind())
+	case is(reflect.String):
+		control := func(r rune) bool { return r < 0x20 || r >= 0x7f && r <= 0x9f }
+		if strings.ContainsFunc(strings.ReplaceAll(v.String(), "\n", ""), control) {
+			t.Errorf("%s has a control character: %q", path, v.String())
+		}
+	case is(reflect.Pointer, reflect.Interface):
+		if !v.IsNil() {
+			walkData(t, path, v.Elem())
+		}
+	case is(reflect.Struct):
+		for i := range v.NumField() {
+			walkData(t, path+"."+v.Type().Field(i).Name, v.Field(i))
+		}
+	case is(reflect.Slice, reflect.Array):
+		for i := range v.Len() {
+			walkData(t, path, v.Index(i))
+		}
+	}
+}
+
+// The popups come from the bottom to the top, whatever order they were opened in.
+func TestPopupsFromTheBottom(t *testing.T) {
+	a := popupCore(t)
+	open := openers()
+	for _, name := range []view.PopupName{view.PopupConfirm, view.PopupTrust, view.PopupProposal, view.PopupSearch, view.PopupPalette, view.PopupCard, view.PopupPoint, view.PopupHover, view.PopupFind} {
+		open[name](a)
+	}
+	want := []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust, view.PopupConfirm}
+	if got := popupNames(a); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// Of the popups at the word being typed the list of candidates wins, then the
+// hover, then the signature.
+func TestPopupsAtTheCursor(t *testing.T) {
+	a := popupCore(t)
+	open := openers()
+	open[view.PopupSignature](a)
+	cur := a.CursorAt(a.CurText())
+	cur.Above = true
+	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
+		t.Errorf("the signature is above the cursor: %+v", got.At)
+	}
+	a.LspUI.Hover.Show("text", nil)
+	if got := popupNames(a); !slices.Equal(got, []view.PopupName{view.PopupHover}) {
+		t.Errorf("a hover and a signature: %v", got)
+	}
+	open[view.PopupCompletion](a)
+	if got := popupNames(a); !slices.Equal(got, []view.PopupName{view.PopupCompletion}) {
+		t.Errorf("and the candidates: %v", got)
+	}
+	list := popupList(t, popupNamed(t, a, view.PopupCompletion))
+	if len(list.Items) != 2 || list.Active != 0 || list.Items[0].Kind != "func" || spansText(list.Items[0].Label) != "one" {
+		t.Errorf("list = %+v", list)
+	}
+}
+
+func TestSignaturePopupMarksTheParameter(t *testing.T) {
+	a := popupCore(t)
+	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
+	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
+	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
+		t.Fatalf("spans = %+v", sp)
+	}
+}
+
+// A hover has a heading for each section, with a button for it and one that
+// copies it, and a rule between two. It hangs from what it describes, also after
+// the file got shorter, and from nothing while it is zoomed.
+func TestHoverPopup(t *testing.T) {
+	a := popupCore(t)
+	long := "```go\nfunc f()\n```\n---\n" + strings.Repeat("line\n\n", 30)
+	a.LspUI.Hover.Show(long, nil)
+	pos := buffer.Pos{Row: 2, Col: 3}
+	a.LspUI.Hover.At = &pos
+	p := popupNamed(t, a, view.PopupHover)
+	text := popupText(t, p)
+	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "hover.keys()" {
+		t.Errorf("popup = %+v", p)
+	}
+	if len(text.Lines) != text.View.Rows || text.View.Total <= text.View.Rows {
+		t.Fatalf("view = %+v, %d lines", text.View, len(text.Lines))
+	}
+	link := func(ss []style.Span) string { return ss[0].Link }
+	head := text.Lines[0]
+	if link(head.Spans) != view.ActionPrefix+PressHoverSection+"0" || link(head.Right) != view.ActionPrefix+PressHoverCopy+"0" || !head.Spans[1].Bold {
+		t.Errorf("first heading = %+v", head)
+	}
+	if second := text.Lines[3]; !text.Lines[2].Rule || len(second.Right) != 1 || second.Spans[1].Bold {
+		t.Errorf("rule and second heading = %+v", text.Lines[2:4])
+	}
+	a.Press(PressHoverSection + "1")
+	if a.LspUI.Hover.Focus() != 1 {
+		t.Errorf("the button of a heading left section %d the current one", a.LspUI.Hover.Focus())
+	}
+	b := a.CurText().Buf
+	b.Lines, b.Cur = b.Lines[:1], buffer.Pos{Row: 0, Col: 0}
+	if at, ok := popupNamed(t, a, view.PopupHover).At.(view.AtText); !ok || at.Row != 0 {
+		t.Errorf("the file got shorter: %+v", at)
+	}
+	a.LspUI.Hover.At = nil
+	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.CurText()) {
+		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
+	}
+	a.LspUI.Hover.ToggleZoom()
+	if at := popupNamed(t, a, view.PopupHover).At; at != (view.AtPlace{Place: view.PlaceMiddle}) {
+		t.Errorf("zoomed: %+v", at)
+	}
+}
+
+func TestPalettePopup(t *testing.T) {
+	a := popupCore(t)
+	a.Commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), run: nil}}
+	a.Pal.Show(a.Root, ">")
+	a.HandlePaste(keys.Paste{Content: "qt"})
+	a.fitPalette()
+	p := popupNamed(t, a, view.PopupPalette)
+	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
+		t.Errorf("field = %+v", f)
+	}
+	list := popupList(t, p)
+	if len(list.Items) != 1 || list.Active != 0 || spansText(list.Items[0].Detail) != "Ctrl+Q" {
+		t.Fatalf("list = %+v", list)
+	}
+	var hit []string
+	for _, s := range list.Items[0].Label {
+		if s.Style == style.StylePaletteHi {
+			hit = append(hit, s.Text)
+		}
+	}
+	if spansText(list.Items[0].Label) != "Quit" || !slices.Equal(hit, []string{"Q", "t"}) {
+		t.Errorf("label = %+v, what matched %q", list.Items[0].Label, hit)
+	}
+
+	a.Pal.Ask(msg.S("名前"), "x", func(string) []Effect { return nil })
+	if p := popupNamed(t, a, view.PopupPalette); p.Fields[0].Label != " 名前: " || len(p.Body) != 0 {
+		t.Errorf("a question = %+v", p)
+	}
+}
+
+func TestSpaceMenuPopup(t *testing.T) {
+	a := popupCore(t)
+	openers()[view.PopupMenu](a)
+	_, items, ok := a.SpaceMenu()
+	if !ok {
+		t.Fatal("no guide after Space")
+	}
+	list := popupList(t, popupNamed(t, a, view.PopupMenu))
+	if len(list.Items) != len(items) || list.Flow != view.FlowGrid || list.Active != -1 {
+		t.Fatalf("list = %+v", list)
+	}
+	for i, it := range list.Items {
+		if it.Key != KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label+"()" {
+			t.Errorf("item %d = %+v, want %+v", i, it, items[i])
+		}
+	}
+}
+
+// The lines of a proposal say what they are with their marks, and are numbered as
+// the text they are in.
+func TestProposalPopup(t *testing.T) {
+	a := popupCore(t)
+	a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
+	a.Proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
+	p := popupNamed(t, a, view.PopupProposal)
+	if p.Title != "idep.title(a.txt)idep.waiting(1)" {
+		t.Errorf("title = %q", p.Title)
+	}
+	text := popupText(t, p)
+	var got []string
+	for _, l := range text.Lines {
+		sign := " "
+		switch {
+		case l.HasMark(style.MarkAdded):
+			sign = "+"
+		case l.HasMark(style.MarkDeleted):
+			sign = "-"
+		}
+		got = append(got, fmt.Sprintf("%d%s%s", l.No, sign, spansText(l.Spans)))
+	}
+	if want := []string{"-1 @@ -1,3 +1,3 @@", "0 one", "1-two", "1+2", "2 three"}; !slices.Equal(got, want) || text.Side != view.SideUnified {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
+
+// The search window has its inputs, its conditions with their state, what was
+// found with the match marked, and the file around the selected line.
+func TestSearchPopup(t *testing.T) {
+	a := popupCore(t)
+	openers()[view.PopupSearch](a)
+	a.Search.CaseSens = true
+	p := popupNamed(t, a, view.PopupSearch)
+	if len(p.Fields) != NumFields || p.Fields[FQuery].Text != "two" || len(p.Body) != 4 {
+		t.Fatalf("popup = %+v", p)
+	}
+	conditions := popupList(t, p)
+	if conditions.Items[0].Toggle != view.ToggleOn || conditions.Items[1].Toggle != view.ToggleOff || conditions.Flow != view.FlowLine {
+		t.Errorf("conditions = %+v", conditions)
+	}
+	sides, ok := p.Body[2].(view.Split)
+	if !ok {
+		t.Fatalf("body = %+v", p.Body[2])
+	}
+	found, file := sides.First.(view.List), sides.Second.(view.Text)
+	if len(found.Items) != 1 || found.Items[0].Mark != ">" || spansText(found.Items[0].Label) != "a.txt:2" {
+		t.Fatalf("found = %+v", found)
+	}
+	if d := found.Items[0].Detail; len(d) != 1 || d[0].Text != "two" || d[0].Bg != style.StyleMatch {
+		t.Errorf("the match = %+v", d)
+	}
+	if len(file.Lines) < 4 || !file.Lines[2].HasMark(style.MarkDeleted) || !file.Lines[3].HasMark(style.MarkAdded) || spansText(file.Lines[3].Spans) != "2" {
+		t.Errorf("file = %+v", file.Lines)
+	}
+	a.Search.Res.Hits = nil
+	sides, _ = popupNamed(t, a, view.PopupSearch).Body[2].(view.Split)
+	if sides.First.(view.List).Empty == "" || sides.Second.(view.Text).Edit != nil {
+		t.Errorf("nothing found: %+v", sides)
+	}
+}
+
+// A search can match where there is no character, as "^" does: a span with no
+// text says where.
+func TestHitSpans(t *testing.T) {
+	line := []rune("\ta b")
+	got := func(hits [][2]int, from int) string {
+		out := ""
+		for _, s := range hitSpans(line, nil, hits, from) {
+			if s.Bg == style.StyleMatch {
+				out += "[" + s.Text + "]"
+			} else {
+				out += s.Text
+			}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		hits [][2]int
+		from int
+		want string
+	}{
+		{hits: nil, from: 0, want: " a b"},
+		{hits: [][2]int{{1, 2}, {3, 4}}, from: 1, want: "[a] [b]"},
+		{hits: [][2]int{{0, 0}}, from: 0, want: "[] a b"},
+		{hits: [][2]int{{4, 4}}, from: 1, want: "a b[]"},
+	} {
+		if g := got(c.hits, c.from); g != c.want {
+			t.Errorf("%v from %d: %q, want %q", c.hits, c.from, g, c.want)
+		}
+	}
+}
+
+func TestContextPopupScrolls(t *testing.T) {
+	a := popupCore(t)
+	c := agent.Context{Text: strings.Repeat("line\n", 200), Scroll: 1000}
+	a.Agent.Context = &c
+	a.fitContext()
+	text := popupText(t, popupNamed(t, a, view.PopupContext))
+	if vw := text.View; vw.Total != 200 || vw.Top != 200-vw.Rows || len(text.Lines) != vw.Rows || text.Lines[0].No != vw.Top {
+		t.Errorf("view = %+v, %d lines", text.View, len(text.Lines))
+	}
+}
+
+// The comment editor has a preview only where there is room under its input.
+func TestComposerPopup(t *testing.T) {
+	a := popupCore(t)
+	openers()[view.PopupComposer](a)
+	r := popupRoom()
+	a.FitPopups(r)
+	f := popupNamed(t, a, view.PopupComposer).Fields[0]
+	if f.Rows != a.Review.Composer.Ta.Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+		t.Errorf("field = %+v", f)
+	}
+	for rows, preview := range map[int]bool{9: false, 30: true} {
+		r.Main.Rows = rows
+		ps := a.Popups(r)
+		if got := len(ps[0].Body) > 0; got != preview {
+			t.Errorf("%d rows: preview %v", rows, got)
+		}
+	}
+}

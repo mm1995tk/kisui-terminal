@@ -236,7 +236,7 @@ func TestProposalKeysScroll(t *testing.T) {
 		"new_file_contents": strings.Repeat("y\n", 30)})
 	scroll := func(ks ...string) int {
 		pressKeys(a, ks...)
-		a.FitProposals()
+		a.fitProposals()
 		return a.Proposals.First().Scroll
 	}
 	if got := scroll("k"); got != 0 {
@@ -246,7 +246,7 @@ func TestProposalKeysScroll(t *testing.T) {
 		t.Errorf("scroll = %d", got)
 	}
 	a.Proposals.Scroll(99)
-	if got, want := scroll("j"), len(a.Proposals.First().Lines)-(a.ProposalH()-3); got != want {
+	if got, want := scroll("j"), len(a.Proposals.First().Lines)-a.proposalRows(); got != want {
 		t.Errorf("at the end: %d, want %d", got, want)
 	}
 }

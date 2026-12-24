@@ -12,12 +12,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // The pointing of an agent (shj point, #697): lines of a file lit in yellow
@@ -212,70 +209,17 @@ func pointLines(text string, w int) [][]rune {
 	return out
 }
 
-// Overlay is the bubble of the pointing as an Overlay w cells wide (its
-// border included), with at most rows lines of text: a text longer than that
-// ends in "…".
-func (pg *Pointing) Overlay(w, rows int) popup.Overlay {
-	p := pg.cur
-	if p == nil {
-		return popup.Overlay{
-			Kind:   popup.OverlayPoint,
-			Pane:   "",
-			At:     nil,
-			Title:  msg.Msg{Key: "", Args: nil},
-			Lines:  nil,
-			Items:  nil,
-			Active: 0,
-			Field:  nil,
-			View:   nil,
-			Hint:   msg.Msg{Key: "", Args: nil},
-		}
+// Shown is the lines of text in the bubble of p, w cells wide: at most rows of
+// them, and a text longer than that ends in "…".
+func (p Pointer) Shown(w, rows int) []string {
+	lines := BubbleLines(p.Text, w)
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, string(l))
 	}
-	tw := TextW(w)
-	lines := BubbleLines(p.Text, tw)
-	rows = max(1, rows)
-	cut := len(lines) > rows
-	if cut {
-		lines = lines[:rows]
+	if rows = max(1, rows); len(out) > rows {
+		out = out[:rows]
+		out[rows-1] = ansi.Truncate(out[rows-1]+" …", w, "…")
 	}
-	pos := buffer.Pos{Row: p.End + 1, Col: 0}
-	viewport := style.Viewport{
-		Rows:  len(lines),
-		Cols:  tw,
-		Total: len(lines),
-		Top:   0,
-		Left:  0,
-	}
-	var out []style.Line
-	for i, l := range lines {
-		s := string(l)
-		if cut && i == len(lines)-1 {
-			s = ansi.Truncate(s+" …", tw, "…")
-		}
-		out = append(out, style.Line{
-			No: i,
-			Spans: []style.Span{{
-				Text:      s,
-				Style:     "",
-				Bg:        "",
-				Bold:      false,
-				Italic:    false,
-				Underline: false,
-				Strike:    false,
-				Link:      "",
-			}},
-		})
-	}
-	return popup.Overlay{
-		Kind:   popup.OverlayPoint,
-		Pane:   p.Path,
-		At:     &pos,
-		Title:  p.Title,
-		Lines:  out,
-		Items:  nil,
-		Active: 0,
-		Field:  nil,
-		View:   &viewport,
-		Hint:   p.Hint,
-	}
+	return out
 }

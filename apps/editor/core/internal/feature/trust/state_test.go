@@ -243,17 +243,17 @@ func TestRestrictIfNeeded(t *testing.T) {
 }
 
 // The question names the folder and its parent, and the answers are in order.
-func TestOverlay(t *testing.T) {
+func TestQuestion(t *testing.T) {
 	s, root := opened(t, true)
 	s.AskIfRestricted()
-	ov := s.Overlay(root, msg.Msg.String)
-	if len(ov.Items) != NumChoices || ov.Active != ChoiceThis {
-		t.Fatalf("items = %d, active = %d", len(ov.Items), ov.Active)
+	q := s.Question(root)
+	if len(q.Choices) != NumChoices || q.Sel != ChoiceThis {
+		t.Fatalf("choices = %d, sel = %d", len(q.Choices), q.Sel)
 	}
-	if got := ov.Lines[0].Spans[0].Text; got != root {
-		t.Fatalf("path = %q", got)
+	if got := q.Lines[0]; got.Text.String() != root || !got.Note {
+		t.Fatalf("path = %+v", got)
 	}
-	if got := ov.Items[ChoiceParent].Label.String(); !strings.Contains(got, filepath.Dir(root)) {
+	if got := q.Choices[ChoiceParent].String(); !strings.Contains(got, filepath.Dir(root)) {
 		t.Fatalf("parent = %q", got)
 	}
 }

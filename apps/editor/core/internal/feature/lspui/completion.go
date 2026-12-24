@@ -6,8 +6,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 )
 
 // CompletionPopup is the open completion list.
@@ -179,37 +177,16 @@ var completionKinds = map[int]string{
 	9: "module", 10: "prop", 12: "value", 13: "enum", 14: "keyword", 15: "snippet", 21: "const", 22: "struct", 25: "type",
 }
 
-// Overlay is the completion list as a popup.Overlay: the candidates in view
-// (maxH of them at most, ten at most, scrolled so that the selected one shows)
-// with Active the selected one among them, anchored at the cursor. It changes
-// nothing. Drawing it as cells is drawCompletion's work.
-func (c *CompletionPopup) Overlay(maxH int) popup.Overlay {
-	cands, sel, at := c.Items, c.Sel, c.Buf.Cur
-	n := min(len(cands), maxH, 10)
-	start := 0
-	if sel >= n {
-		start = sel - n + 1
-	}
-	var items []popup.Item
-	for _, it := range cands[start : start+n] {
-		items = append(items, popup.Item{
-			Label:   msg.S(it.Label),
-			Detail:  msg.S(it.Detail),
-			Kind:    msg.S(completionKinds[it.Kind]),
-			Matched: nil,
-			Group:   false,
-		})
-	}
-	return popup.Overlay{
-		Kind:   popup.OverlayCompletion,
-		Pane:   c.Buf.Path,
-		At:     &at,
-		Active: sel - start,
-		Title:  msg.Msg{Key: "", Args: nil},
-		Lines:  nil,
-		Items:  items,
-		Field:  nil,
-		View:   nil,
-		Hint:   msg.Msg{Key: "", Args: nil},
-	}
+// maxShown is the most candidates shown at once.
+const maxShown = 10
+
+// InView is the candidates shown when there is room for h of them: those from
+// top on, so that the selected one is among them.
+func (c *CompletionPopup) InView(h int) (top int, items []lspdata.CompletionItem) {
+	n := min(len(c.Items), h, maxShown)
+	top = max(0, c.Sel-n+1)
+	return top, c.Items[top : top+n]
 }
+
+// KindName is the short name of an LSP CompletionItemKind, "" when it has none.
+func KindName(kind int) string { return completionKinds[kind] }

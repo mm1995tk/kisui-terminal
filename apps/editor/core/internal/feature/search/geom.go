@@ -6,7 +6,7 @@ type Geom struct {
 	Inner        int // cells between its borders
 	Lw, Rw       int // the matched lines and the preview
 	Bl, Br       int // the left and the right input field
-	bodyH        int // rows of the matched lines and the preview
+	BodyH        int // rows of the matched lines and the preview
 }
 
 // GeomOn is where the parts of the search window are on a screen of w by h
@@ -29,7 +29,7 @@ func GeomOn(w, h int) Geom {
 		Rw:    inner - 1 - lw,
 		Bl:    bl,
 		Br:    avail - 1 - bl,
-		bodyH: max(1, ph-fixedRows),
+		BodyH: max(1, ph-fixedRows),
 	}
 }
 
@@ -47,7 +47,7 @@ func (g Geom) fieldW(i int) int {
 // file of the preview is up to the caller (Unread, SetView). Drawing only
 // reads them.
 func (p *Panel) Fit(g Geom) {
-	p.BodyH = g.bodyH
+	p.BodyH = g.BodyH
 	p.rect = [4]int{g.X, g.Y, g.Pw, g.ph}
 	// View() is one cell wider than Width when the cursor sits at the end.
 	for i := range p.In {
@@ -56,10 +56,10 @@ func (p *Panel) Fit(g Geom) {
 	if p.Cursor < p.Scroll {
 		p.Scroll = p.Cursor
 	}
-	if p.Cursor >= p.Scroll+g.bodyH {
-		p.Scroll = p.Cursor - g.bodyH + 1
+	if p.Cursor >= p.Scroll+g.BodyH {
+		p.Scroll = p.Cursor - g.BodyH + 1
 	}
-	p.Scroll = min(max(p.Scroll, 0), max(0, len(p.Res.Hits)-g.bodyH))
+	p.Scroll = min(max(p.Scroll, 0), max(0, len(p.Res.Hits)-g.BodyH))
 }
 
 // Unread is the file of the selected line while the preview does not have it
@@ -95,12 +95,4 @@ func (p *Panel) Caret() (x, y int, ok bool) {
 		x += p.In[p.Field].Caret()
 	}
 	return x, y, true
-}
-
-// Click is a press on the screen cell (x, y): outside the window it closes.
-func (p *Panel) Click(x, y int) {
-	r := p.rect
-	if x < r[0] || x >= r[0]+r[2] || y < r[1] || y >= r[1]+r[3] {
-		p.Close()
-	}
 }

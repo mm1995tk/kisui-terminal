@@ -19,9 +19,7 @@ const (
 	StyleLineNo     = style.StyleLineNo
 	StyleBorder     = style.StyleBorder
 	StyleDim        = style.StyleDim
-	StylePaletteHi  = style.StylePaletteHi
 	StyleGitRenamed = style.StyleGitRenamed
-	StyleHoverHead  = style.StyleHoverHead
 	StyleMdH1       = style.StyleMdH1
 	StyleMdCode     = style.StyleMdCode
 	StyleMdCodeBg   = style.StyleMdCodeBg
@@ -29,6 +27,7 @@ const (
 	StyleMark       = style.StyleMark
 	StyleAccent     = style.StyleAccent
 	StyleStatusFg   = style.StyleStatusFg
+	StyleMatch      = style.StyleMatch
 )
 
 // The marks beside the line numbers.

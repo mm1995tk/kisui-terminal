@@ -14,6 +14,7 @@ const diffContext = 3
 // Line is a line of a proposal's diff.
 type Line struct {
 	Kind byte // ' ', '+', '-' or '@'
+	No   int  // the line (0-based) of the new text, or of the old one for '-'; -1 for '@'
 	Text msg.Msg
 }
 
@@ -40,26 +41,27 @@ func UnifiedDiff(oldText, newText string) []Line {
 		oEnd := min(len(old), last.OldEnd+diffContext)
 		nStart := first.NewStart - (first.OldStart - oStart)
 		nEnd := last.NewEnd + (oEnd - last.OldEnd)
-		out = append(out, Line{Kind: '@', Text: msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
-		o := oStart
+		out = append(out, Line{Kind: '@', No: -1, Text: msg.S(fmt.Sprintf("@@ -%d,%d +%d,%d @@", oStart+1, oEnd-oStart, nStart+1, nEnd-nStart))})
+		o, n := oStart, nStart
+		same := func(end int) {
+			for ; o < end; o, n = o+1, n+1 {
+				out = append(out, Line{Kind: ' ', No: n, Text: msg.S(old[o])})
+			}
+		}
 		for _, b := range blocks[i : j+1] {
-			for ; o < b.OldStart; o++ {
-				out = append(out, Line{Kind: ' ', Text: msg.S(old[o])})
-			}
+			same(b.OldStart)
 			for ; o < b.OldEnd; o++ {
-				out = append(out, Line{Kind: '-', Text: msg.S(old[o])})
+				out = append(out, Line{Kind: '-', No: o, Text: msg.S(old[o])})
 			}
-			for n := b.NewStart; n < b.NewEnd; n++ {
-				out = append(out, Line{Kind: '+', Text: msg.S(cur[n])})
+			for ; n < b.NewEnd; n++ {
+				out = append(out, Line{Kind: '+', No: n, Text: msg.S(cur[n])})
 			}
 		}
-		for ; o < oEnd; o++ {
-			out = append(out, Line{Kind: ' ', Text: msg.S(old[o])})
-		}
+		same(oEnd)
 		i = j + 1
 	}
 	if len(out) == 0 {
-		out = append(out, Line{Kind: ' ', Text: msg.T("idep.nochange")})
+		out = append(out, Line{Kind: ' ', No: 0, Text: msg.T("idep.nochange")})
 	}
 	return out
 }

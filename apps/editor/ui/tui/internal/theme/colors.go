@@ -6,7 +6,7 @@ package theme
 var (
 	CEditorBg, CEditorFg, CSideBg, CSideFg, CTabBarBg, CTabInact, CTabInactFg string
 	CAccent, CLineNo, CLineNoCur, CCurLine, CSelection, CMatch, CBorder       string
-	CPaletteBg, CListSel, CListSelUnf, CDirty, CError                         string
+	CPaletteBg, CListSel, CListSelUnf, CDirty                                 string
 	CIndentGuide, CIndentGuideCur                                             string
 )
 
@@ -17,7 +17,7 @@ var (
 )
 
 // The hover box's colors.
-var CHoverBg, CHoverFg, CHoverBorder, CHoverRule string
+var CHoverBg, CHoverFg, CHoverBorder string
 
 // The pointing of an agent (shj point): the band and the bubble's border, and
 // the background of the lines.

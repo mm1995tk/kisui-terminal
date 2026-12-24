@@ -33,7 +33,8 @@ var enter = key(keys.KeyEnter, 0)
 // listed is the labels of the rows shown.
 func listed(s *State) []string {
 	var out []string
-	for _, it := range s.Overlay().Items {
+	_, items, _ := s.InView()
+	for _, it := range items {
 		out = append(out, it.Label.String())
 	}
 	return out

@@ -86,12 +86,12 @@ type HoverCopiedFade struct{ copied lspui.Copied }
 
 func (HoverCopiedFade) isEvent() {}
 
-// CopyHoverSection copies section i of the hover popup (the copy icon of a
+// copyHoverSection copies section i of the hover popup (the copy icon of a
 // heading copies its section). Its icon shows the copy for a moment.
-func (a *Core) CopyHoverSection(i int) []Effect { return a.lspDid(a.LspUI.Hover.Copy(i)) }
+func (a *Core) copyHoverSection(i int) []Effect { return a.lspDid(a.LspUI.Hover.Copy(i)) }
 
 // CopyHover copies the current section of the popup (y).
-func (a *Core) CopyHover() []Effect { return a.CopyHoverSection(a.LspUI.Hover.Focus()) }
+func (a *Core) CopyHover() []Effect { return a.copyHoverSection(a.LspUI.Hover.Focus()) }
 
 // OpenHoverLink opens a link of the popup that was clicked.
 func (a *Core) OpenHoverLink(url string) { a.openURL(url) }

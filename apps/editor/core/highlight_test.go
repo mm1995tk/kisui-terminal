@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/gitdiff"
 )
 
@@ -153,12 +154,14 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 		Indent: 0,
 		Dim:    false,
 		Point:  false,
+		Right:  nil,
+		Rule:   false,
 		Note:   "",
 	}, "//foo")
 
 	var hover []string
-	v := NewHoverView("```go\ntype T struct {\n\tX int //foo\n}\n```", nil, 80, 20, false)
-	for _, l := range v.Overlay(0, -1, -1).Lines {
+	a.LspUI.Hover.Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
+	for _, l := range popupText(t, popupNamed(t, a, view.PopupHover)).Lines {
 		var text string
 		for _, sp := range l.Spans {
 			if strings.Contains(sp.Text, "//foo") && sp.Style != com {

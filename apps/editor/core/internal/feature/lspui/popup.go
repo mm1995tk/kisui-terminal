@@ -1,13 +1,14 @@
 package lspui
 
 import (
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/theme"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.
@@ -20,18 +21,22 @@ type WordSpan struct{ Row, Start, End int }
 // NewWordSpan is the word of line row from column start up to end.
 func NewWordSpan(row, start, end int) WordSpan { return WordSpan{Row: row, Start: start, End: end} }
 
+// ScreenPt is a screen cell.
+type ScreenPt struct{ X, Y int }
+
 // HoverPopup is the hover popup of the language server: its text, where it
 // hangs from, how it is scrolled, and the pointer that opens it.
 type HoverPopup struct {
 	Text   string
 	Scroll int
-	sec    hoverState     // the popup's diagnostics, current section and zoom
-	At     *buffer.Pos    // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	Word   WordSpan       // word the pointer's pending or open hover belongs to
-	Cell   popup.ScreenPt // last cell the pointer rested on without a button
-	pos    buffer.Pos     // the character under that cell (posOK: there is one)
+	sec    hoverState  // the popup's diagnostics, current section and zoom
+	At     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
+	Word   WordSpan    // word the pointer's pending or open hover belongs to
+	Cell   ScreenPt    // last cell the pointer rested on without a button
+	pos    buffer.Pos  // the character under that cell (posOK: there is one)
 	posOK  bool
 	Seq    int // bumped on every input; stale dwell timers and replies are dropped
+	laid   laidHover
 }
 
 // newHoverPopup is a closed popup that the pointer has not rested on.
@@ -51,12 +56,49 @@ func newHoverPopup() HoverPopup {
 		},
 		At:    nil,
 		Word:  WordSpan{Row: 0, Start: 0, End: 0},
-		Cell:  popup.ScreenPt{X: 0, Y: 0},
+		Cell:  ScreenPt{X: 0, Y: 0},
 		pos:   buffer.Pos{Row: 0, Col: 0},
 		posOK: false,
 		Seq:   0,
+		laid: laidHover{
+			text: "", diags: nil, boxW: 0, boxH: 0, fill: false, gen: 0,
+			v:  HoverView{lines: nil, secs: nil, secRow: nil, fill: false, Width: 0, Height: 0},
+			ok: false,
+		},
 	}
 }
+
+// laidHover is the last layout of the popup and what it was made of. Laying out
+// is slow for a long hover (gopls sends hundreds of lines for a large struct,
+// each one highlighted and wrapped), and every frame and mouse event asks for
+// the layout. The code's styles come from the theme, so a new theme (gen) lays
+// it out again.
+type laidHover struct {
+	text       string
+	diags      []HoverDiag
+	boxW, boxH int
+	fill       bool
+	gen        int
+	v          HoverView
+	ok         bool
+}
+
+// View is the open popup laid out in a box of at most boxW x boxH cells, or, when
+// it is zoomed, of just that size (NewHoverView).
+func (hp *HoverPopup) View(boxW, boxH int) HoverView {
+	l, diags, fill, gen := &hp.laid, hp.sec.diags, hp.sec.zoom, theme.Gen()
+	if !l.ok || l.text != hp.Text || !slices.Equal(l.diags, diags) || l.boxW != boxW || l.boxH != boxH || l.fill != fill || l.gen != gen {
+		*l = laidHover{
+			text: hp.Text, diags: diags, boxW: boxW, boxH: boxH, fill: fill, gen: gen,
+			v: NewHoverView(hp.Text, diags, boxW, boxH, fill), ok: true,
+		}
+	}
+	return l.v
+}
+
+// SelText is the text that the selection from a to b covers in the popup as it
+// was laid out last (HoverView.SelText).
+func (hp *HoverPopup) SelText(a, b HoverPt) string { return hp.laid.v.SelText(a, b) }
 
 // hoverState is what the hover popup keeps besides its text: the diagnostics
 // at its place, the section the keys act on, and whether it is zoomed.
@@ -130,9 +172,9 @@ func (hp *HoverPopup) Copied() int { return hp.sec.copied - 1 }
 // Zoomed reports whether the popup is zoomed (z).
 func (hp *HoverPopup) Zoomed() bool { return hp.sec.zoom }
 
-// TakeFollow reports, once, that the focus moved to another section, so
-// that the UI brings its heading into view.
-func (hp *HoverPopup) TakeFollow() bool {
+// takeFollow reports, once, that the focus moved to another section, so
+// that its heading is brought into view.
+func (hp *HoverPopup) takeFollow() bool {
 	f := hp.sec.follow
 	hp.sec.follow = false
 	return f
@@ -187,12 +229,20 @@ func (hp *HoverPopup) CopiedFaded(c Copied) {
 // back into view when it went out.
 func (hp *HoverPopup) ToggleZoom() { hp.sec.zoom, hp.sec.follow = !hp.sec.zoom, true }
 
-// SetTop scrolls the hover popup to row n.
-func (hp *HoverPopup) SetTop(n int) { hp.Scroll = n }
+// Fit scrolls the popup, laid out as v, so that a section just moved to has its
+// heading in view, and keeps the scroll inside the rows.
+func (hp *HoverPopup) Fit(v HoverView) {
+	if hp.takeFollow() {
+		if r := v.SectionRow(hp.sec.focus); r < hp.Scroll || r >= hp.Scroll+v.Height {
+			hp.Scroll = r
+		}
+	}
+	hp.Scroll = clamp(hp.Scroll, 0, v.MaxScroll())
+}
 
-// ScrollBy scrolls the hover popup by d rows. How far it can go depends on
-// the popup's size on the UI's screen, so the UI keeps the scroll inside the
-// rows (HoverPopup.SetTop) when it fits the popup.
+// ScrollBy scrolls the hover popup by d rows. How far it can go depends on the
+// room the popup has, so the scroll is kept inside the rows when the popup is
+// fitted to it (Fit).
 func (hp *HoverPopup) ScrollBy(d int) { hp.Scroll = max(0, hp.Scroll+d) }
 
 // ByPointer reports whether the open hover popup was opened by the
@@ -211,14 +261,14 @@ func (hp *HoverPopup) StaleMouse() {
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (hp *HoverPopup) PointerMoved() {
 	hp.StaleMouse()
-	hp.Cell = popup.ScreenPt{X: -1, Y: -1}
+	hp.Cell = ScreenPt{X: -1, Y: -1}
 	hp.posOK = false
 	hp.Close()
 }
 
 // RestedOn reports whether the pointer rested on the cell pt last time, and
 // remembers pt as the cell it rests on.
-func (hp *HoverPopup) RestedOn(pt popup.ScreenPt) bool {
+func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
 	if pt == hp.Cell {
 		return true
 	}

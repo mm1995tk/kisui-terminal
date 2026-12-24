@@ -211,11 +211,8 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	l := a.layout()
 	left10 := a.core.Review.Threads[1]
 	boxAt := func() (x, y int) {
-		rows, x, y := a.cardBox(l)
-		if rows == nil {
-			t.Fatal("no card")
-		}
-		return x, y
+		b := boxOf(t, a, core.PopupCard)
+		return b.X, b.Y
 	}
 	// the cursor on right line 10: the card of the thread of left line 10 is not hung there
 	tb.Buf.SetCursor(9, 0, false)
@@ -223,13 +220,13 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		Thread:    left10,
 		Path:      "a.txt",
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	a.core.Review.Card = &prCard
 	if a.core.CursorOnThread(tb, left10) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
-	rows, _, _ := a.cardBox(l)
+	rows := boxOf(t, a, core.PopupCard).Rows
 	wx, wy := draw.PopupPos(l.editArea(), a.w, l.rightX, l.editY, rows)
 	if x, y := boxAt(); x != wx || y != wy {
 		t.Errorf("card of left line 10 with the cursor on right line 10 is at %d,%d; want the corner %d,%d", x, y, wx, wy)
@@ -247,7 +244,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		t.Fatalf("card = %+v", a.core.Review.Card)
 	}
 	cx, cy := a.cursorScreen(tb, l)
-	rows, _, _ = a.cardBox(l)
+	rows = boxOf(t, a, core.PopupCard).Rows
 	wx, wy = draw.PopupPos(l.editArea(), a.w, max(cx-4, l.rightX), cy, rows)
 	if x, y := boxAt(); x != wx || y != wy || !a.core.CursorOnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)

@@ -12,10 +12,10 @@ func BgFg(bg, fg string) lipgloss.Style {
 }
 
 var (
-	StSide, StSeparator, StSeparatorLit, StPanelBordLit, StTabBar, StLineNo    lipgloss.Style
-	StEmpty, StFind, StFindLabel, StPanelTitle, StPanelTab, StPanel            lipgloss.Style
-	StPanelDim, StPanelCmd, StPanelBord, StPalette, StPaletteSel, StPaletteDim lipgloss.Style
-	StPaletteHi, StPaletteHiS, StPaletteBox                                    lipgloss.Style
+	StSide, StSeparator, StSeparatorLit, StPanelBordLit, StTabBar, StLineNo lipgloss.Style
+	StEmpty, StFindLabel, StPanelTitle, StPanelTab, StPanel                 lipgloss.Style
+	StPanelCmd, StPanelBord, StPalette, StPaletteSel, StPaletteDim          lipgloss.Style
+	StPaletteHi, StPaletteBox                                               lipgloss.Style
 )
 
 // rebuildStyles recreates every precomputed style from the current colors.
@@ -29,13 +29,11 @@ func rebuildStyles(t *core.Theme) {
 	StLineNo = BgFg(CEditorBg, CLineNo)
 	StEmpty = BgFg(CEditorBg, CEditorFg)
 
-	StFind = BgFg(CPaletteBg, CEditorFg)
 	StFindLabel = BgFg(CPaletteBg, t.Heading)
 
 	StPanelTitle = BgFg(CEditorBg, t.PanelTitle).Bold(true)
 	StPanelTab = BgFg(CEditorBg, t.PanelTitle).Underline(true)
 	StPanel = BgFg(CEditorBg, CEditorFg)
-	StPanelDim = BgFg(CEditorBg, CLineNo)
 	StPanelCmd = BgFg(CEditorBg, t.PanelCmd)
 	StPanelBord = BgFg(CEditorBg, CBorder)
 	StPanelBordLit = BgFg(CEditorBg, CAccent).Bold(true)
@@ -44,6 +42,5 @@ func rebuildStyles(t *core.Theme) {
 	StPaletteSel = BgFg(CListSel, t.Strong)
 	StPaletteDim = BgFg(CPaletteBg, CLineNo)
 	StPaletteHi = BgFg(CPaletteBg, t.PaletteHi).Bold(true)
-	StPaletteHiS = BgFg(CListSel, t.PaletteHi).Bold(true)
 	StPaletteBox = BgFg(CPaletteBg, CAccent)
 }

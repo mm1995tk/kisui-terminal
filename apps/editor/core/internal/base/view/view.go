@@ -1,7 +1,8 @@
 // Package view は、画面に出すものの形を持つ。
 //
-// 画面のデータは、機能ごとではなく形ごとに分ける。形は 3 つ：行の並び（Text）、入れ子の項目（Tree）、2 つに分けた
-// 場所（Split）。上下に付く 1 行の帯（見出し・状態行）は Bar。
+// 画面のデータは、機能ごとではなく形ごとに分ける。形は 4 つ：行の並び（Text）、入れ子の項目（Tree）、項目の並び
+// （List）、2 つに分けた場所（Split）。上下に付く 1 行の帯（見出し・状態行）は Bar、画面に重ねて出すものは、中身を
+// これらの形で持つ Popup。
 // UI（ui/tui と、GUI に渡す口）は形を描くだけで、何の機能かは知らなくてよい。形を足すと、View で場合を分けて
 // いる所の全部が golangci-lint（gochecksumtype）で止まる。
 //
@@ -30,9 +31,10 @@ type View interface{ isView() }
 
 func (Text) isView()  {}
 func (Tree) isView()  {}
+func (List) isView()  {}
 func (Split) isView() {}
 
-// Text は行の並び：エディタの本文、差分の片側、Markdown のプレビュー、画像、最初の画面。
+// Text は行の並び：エディタの本文、差分の片側、Markdown のプレビュー、画像、最初の画面、ポップアップの文章。
 type Text struct {
 	ID    string          // 何の文章か（ファイルのパスなど）。UI がスクロールの位置を覚えるのに使う
 	Head  Bar             // 上の見出しの行
@@ -145,6 +147,7 @@ const (
 	BorderPanes   Border = "panes"   // 2 つに分けた編集の区画の間（左右）
 	BorderPreview Border = "preview" // 本文とプレビューの間（左右）
 	BorderDiff    Border = "diff"    // 差分の左右の間（左右）
+	BorderSearch  Border = "search"  // 検索に合った行と、そのファイルの間（左右）。動かせない
 )
 
 // Down reports whether b は上下に分ける境目か（そうでなければ左右）。
@@ -201,7 +204,7 @@ func Row(bg style.Style, left ...style.Span) Bar {
 	return Bar{Left: left, Short: nil, Tail: nil, Right: nil, Bg: bg, Shrink: -1, Give: GiveNone}
 }
 
-// Screen は画面の全体。重ねて出すもの（ポップアップ）と、下のターミナルのパネルは入らない。
+// Screen は画面の全体。重ねて出すもの（Popup）と、下のターミナルのパネルは入らない。
 type Screen struct {
 	Head []Bar // 上の帯（差分モードの、比べているもの）
 	Side View  // サイドバー。無ければ nil

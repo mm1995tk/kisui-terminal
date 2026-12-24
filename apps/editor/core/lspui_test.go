@@ -73,10 +73,10 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
 	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
-	if a.SignatureTab() != a.CurText() {
+	if !a.sigVisible() {
 		t.Fatal("no signature")
 	}
-	if pressKeys(a, ")"); a.SignatureTab() != nil {
+	if pressKeys(a, ")"); a.sigVisible() {
 		t.Error("the signature stays after the call was closed")
 	}
 }

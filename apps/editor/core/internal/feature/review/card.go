@@ -4,12 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/popup"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 )
 
 // Card is a thread shown like a hover popup. It takes the keys while open.
@@ -17,8 +14,8 @@ type Card struct {
 	Thread    *prdata.Thread
 	Path      string
 	scroll    int
-	ByPointer bool            // opened by resting the pointer: it takes no keys, like a hover
-	At        *popup.ScreenPt // the marker it hangs from when the mouse opened it
+	ByPointer bool // opened by resting the pointer: it takes no keys, like a hover
+	OnMark    bool // opened from the mark of its thread with the pointer: it hangs there, not from the cursor
 }
 
 // open shows thread t of file p as a card.
@@ -28,20 +25,20 @@ func (s *State) open(t *prdata.Thread, p string) {
 		Path:      p,
 		scroll:    0,
 		ByPointer: false,
-		At:        nil,
+		OnMark:    false,
 	}
 	s.Card = &card
 }
 
-// OpenAt shows thread t of file p as a card that hangs from the screen cell
-// at; byPointer says the pointer's hover opened it.
-func (s *State) OpenAt(t *prdata.Thread, p string, at popup.ScreenPt, byPointer bool) {
+// OpenOnMark shows thread t of file p as a card that hangs from the mark of the
+// thread; byPointer says the pointer's hover opened it.
+func (s *State) OpenOnMark(t *prdata.Thread, p string, byPointer bool) {
 	card := Card{
 		Thread:    t,
 		Path:      p,
 		scroll:    0,
 		ByPointer: byPointer,
-		At:        &at,
+		OnMark:    true,
 	}
 	s.Card = &card
 }
@@ -102,39 +99,12 @@ func (c *Card) Fit(n, maxH int) { c.scroll = c.top(n, maxH) }
 // top is the first of the n rows of the card in view, when at most maxH are.
 func (c *Card) top(n, maxH int) int { return max(0, min(c.scroll, n-min(n, maxH))) }
 
-// Overlay is the card, whose rows are lines, with those in view when scrolled
-// by its scroll: at most maxH of them, w cells wide, with View telling where
-// they are among all of them. It hangs on at (nil: none) in the pane pane.
-func (c *Card) Overlay(lines []style.Line, w, maxH int, pane string, at *buffer.Pos) popup.Overlay {
-	top, h := c.top(len(lines), maxH), min(len(lines), maxH)
-	view := style.Viewport{
-		Top:   top,
-		Rows:  h,
-		Cols:  w,
-		Total: len(lines),
-		Left:  0,
-	}
-	var shown []style.Line
-	for i, l := range lines[top : top+h] {
-		l.No = top + i
-		shown = append(shown, l)
-	}
-	return popup.Overlay{
-		Kind:   popup.OverlayReviewCard,
-		View:   &view,
-		Hint:   c.hint(),
-		Pane:   pane,
-		At:     at,
-		Title:  msg.Msg{Key: "", Args: nil},
-		Lines:  shown,
-		Items:  nil,
-		Active: 0,
-		Field:  nil,
-	}
-}
+// InView is the rows in view of the n rows of the card, when at most maxH are:
+// rows of them from top on.
+func (c *Card) InView(n, maxH int) (top, rows int) { return c.top(n, maxH), min(n, maxH) }
 
-// hint lists the card's keys.
-func (c *Card) hint() msg.Msg {
+// Hint lists the card's keys.
+func (c *Card) Hint() msg.Msg {
 	t := c.Thread
 	if t.Pending {
 		return msg.T("rv.hint.own")

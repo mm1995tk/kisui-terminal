@@ -3,8 +3,6 @@ package tui
 import (
 	"unicode/utf8"
 
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
@@ -122,18 +120,12 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		// A heading takes the press: its copy icon copies the section, the
 		// rest of it makes the section the current one. The matching release
 		// must not close the hover.
-		if bx, by, ok := a.hoverPos(l); ok && !a.hsel.dragging {
-			v := a.hoverView(l)
-			if sec, ok := v.HeadAt(y-by, a.core.LspUI.Hover.Scroll); ok && x-bx >= 0 && x-bx < v.Width+4 {
+		if b, ok := a.popup(core.PopupHover, l); ok && !a.hsel.dragging {
+			if action := b.Action(x, y); action != "" {
 				if msg.Action != mouse.Press {
 					return nil
 				}
-				// the icon: the last cells of the text, where drawHoverHead puts it
-				if c := x - bx - 2; c >= v.Width-draw.HoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
-					return a.core.CopyHoverSection(sec)
-				}
-				a.core.LspUI.Hover.FocusSection(sec)
-				return nil
+				return a.core.Press(action)
 			}
 		}
 		if a.hoverSelect(l, msg, x, y) {
@@ -141,16 +133,10 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		}
 	}
 	if msg.Action == mouse.Press {
-		a.hsel = hoverSel{
-			text:     "",
-			dragging: false,
-			on:       false,
-			a:        core.HoverPt{Row: 0, Col: 0},
-			b:        core.HoverPt{Row: 0, Col: 0},
-		} // a press the popup does not take: whatever was selected is gone
+		a.hsel = noHoverSel() // a press the popup does not take: whatever was selected is gone
 	}
 	if a.core.Review.Card != nil && msg.Action == mouse.Press {
-		if box, bx, by := a.cardBox(l); box != nil && x >= bx && y >= by && y < by+len(box) && x < bx+ansi.StringWidth(box[0]) {
+		if b, ok := a.popup(core.PopupCard, l); ok && b.Has(x, y) {
 			if wheel != 0 {
 				a.core.Review.Card.ScrollBy(wheel)
 			}
@@ -269,7 +255,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 						return nil
 					}
 					if th := a.markerAt(l, x, y); th != nil {
-						a.core.ShowCard(th, t.Buf.Path, x, y, false)
+						a.showCard(th, t, x, y, false)
 						return nil
 					}
 					// the base side: the cursor moves there and selects, and it cannot change
@@ -280,7 +266,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 				}
 				a.core.SetDiffSide(false)
 				if th := a.markerAt(l, x, y); th != nil {
-					a.core.ShowCard(th, t.Buf.Path, x, y, false)
+					a.showCard(th, t, x, y, false)
 					return nil
 				}
 			} else if t.Md.Mode != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
@@ -362,14 +348,14 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	if th := a.markerAt(l, x, y); th != nil && a.core.Cfg.Editor.MouseHover && a.core.Focus == core.FocusEditor && !a.core.HoverBlocked() && a.areas.resizing == core.ResizeNone {
 		// resting on a comment marker shows its thread
 		if !a.core.CardOnThread(th) {
-			a.core.ShowCard(th, a.core.CurText().Buf.Path, x, y, true)
+			a.showCard(th, a.core.CurText(), x, y, true)
 			a.core.LspUI.Hover.Close()
 		}
 		return nil
 	}
 	if a.core.PointerCard() {
 		// like a hover, it stays while the pointer reads it, and closes when it leaves
-		if box, bx, by := a.cardBox(l); box == nil || x < bx || y < by || y >= by+len(box) || x >= bx+ansi.StringWidth(box[0]) {
+		if b, ok := a.popup(core.PopupCard, l); !ok || !b.Has(x, y) {
 			a.core.Review.CloseCard()
 		}
 	}
@@ -428,16 +414,8 @@ func (a *App) mouseWord(l layout, pt core.ScreenPt) (core.Pos, core.WordSpan, bo
 
 // inHoverBox reports whether pt is on the open hover popup.
 func (a *App) inHoverBox(l layout, pt core.ScreenPt) bool {
-	x, y, ok := a.hoverPos(l)
-	if !ok {
-		return false
-	}
-	box := a.hoverBox(l)
-	bw := 0
-	for _, s := range box {
-		bw = max(bw, ansi.StringWidth(s))
-	}
-	return pt.X >= x && pt.X < x+bw && pt.Y >= y && pt.Y < y+len(box)
+	b, ok := a.popup(core.PopupHover, l)
+	return ok && b.Has(pt.X, pt.Y)
 }
 
 func (a *App) searchMouse(msg mouse.Event) []core.Effect {
@@ -450,8 +428,11 @@ func (a *App) searchMouse(msg mouse.Event) []core.Effect {
 	case mouse.WheelDown:
 		a.core.Search.Move(3)
 	case mouse.Left:
-		x, y := a.screenCell(a.layout(), msg)
-		a.core.Search.Click(x, y)
+		l := a.layout()
+		x, y := a.screenCell(l, msg)
+		if b, ok := a.popup(core.PopupSearch, l); ok && !b.Has(x, y) {
+			a.core.Search.Close()
+		}
 	case mouse.None, mouse.Middle, mouse.Right, mouse.WheelLeft, mouse.WheelRight, mouse.Other:
 		// nothing to do
 	}
@@ -488,47 +469,33 @@ func (a *App) hoverSelect(l layout, msg mouse.Event, x, y int) (handled bool) {
 			return false
 		}
 		if !a.core.LspUI.Hover.Open() || !a.hoverSelLive() {
-			a.hsel = hoverSel{
-				text:     "",
-				dragging: false,
-				on:       false,
-				a:        core.HoverPt{Row: 0, Col: 0},
-				b:        core.HoverPt{Row: 0, Col: 0},
-			}
+			a.hsel = noHoverSel()
 			return true
 		}
-		bx, by, ok := a.hoverPos(l)
+		b, ok := a.popup(core.PopupHover, l)
 		if !ok {
-			a.hsel = hoverSel{
-				text:     "",
-				dragging: false,
-				on:       false,
-				a:        core.HoverPt{Row: 0, Col: 0},
-				b:        core.HoverPt{Row: 0, Col: 0},
-			}
+			a.hsel = noHoverSel()
 			return true
 		}
-		v := a.hoverView(l)
-		a.hsel.b = v.PointAt(x-bx, y-by, a.core.LspUI.Hover.Scroll)
+		a.hsel.b = hoverPt(b, x, y)
 		a.hsel.on = a.hsel.a != a.hsel.b
 		if msg.Action == mouse.Release {
 			a.hsel.dragging = false
-			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
+			if s := a.core.LspUI.Hover.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
 				a.core.CopyText(s)
 				a.core.Status.Info("app.hoverselcopied", utf8.RuneCountInString(s))
 				a.SelectionCopied()
-			} else if url := v.LinkAt(x-bx, y-by, a.core.LspUI.Hover.Scroll); !a.hsel.on && url != "" { // a click on a link opens it
+			} else if url := b.Link(x, y); !a.hsel.on && url != "" { // a click on a link opens it
 				a.core.OpenHoverLink(url)
 			}
 		}
 		return true
 	}
-	if msg.Action == mouse.Press && msg.Button == mouse.Left && a.core.LspUI.Hover.Open() && a.inHoverBox(l, core.ScreenPt{X: x, Y: y}) {
-		bx, by, ok := a.hoverPos(l)
-		if !ok {
-			return false
-		}
-		p := a.hoverView(l).PointAt(x-bx, y-by, a.core.LspUI.Hover.Scroll)
+	if msg.Action != mouse.Press || msg.Button != mouse.Left || !a.core.LspUI.Hover.Open() {
+		return false
+	}
+	if b, ok := a.popup(core.PopupHover, l); ok && b.Has(x, y) {
+		p := hoverPt(b, x, y)
 		a.hsel = hoverSel{
 			text:     a.core.LspUI.Hover.Text,
 			dragging: true,
@@ -539,6 +506,12 @@ func (a *App) hoverSelect(l layout, msg mouse.Event, x, y int) (handled bool) {
 		return true
 	}
 	return false
+}
+
+// hoverPt is the cell of the text of the hover popup b under the screen cell (x, y).
+func hoverPt(b draw.Box, x, y int) core.HoverPt {
+	row, col := b.TextPos(x, y)
+	return core.HoverPt{Row: row, Col: col}
 }
 
 // previewOrigin is the screen cell of the first column of the text of t's

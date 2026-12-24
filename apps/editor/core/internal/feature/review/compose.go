@@ -4,7 +4,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
@@ -82,22 +81,15 @@ func (c *Composer) Hint() msg.Msg {
 	return msg.T("rv.hint.input")
 }
 
-// Compose はコメントの編集（返信・コメント・レビューの本文）の入力欄。core.ComposerOverlay の Lines は、その本文を
-// Markdown として描いたもの（プレビュー）になる。
-type Compose struct {
-	Text         string
-	Cursor       buffer.Pos // 入力欄の中の行と桁（rune）
-	PreviewLabel msg.Msg    // プレビューの見出し。置き場所が無いときは空
-}
-
-// Input is the text and the cursor of the comment editor as it is drawn, with
-// the label of the preview when there is room for one.
-func (c *Composer) Input(preview bool) Compose {
-	label := msg.Msg{Key: "", Args: nil}
-	if preview {
-		label = msg.T("rv.preview")
+// ComposerSize is the content width of the comment editor in an area areaW x
+// areaH, whose input is input rows high, and the rows its preview has with its
+// heading; 0 when there is no room for one.
+func ComposerSize(areaW, areaH, input int) (cols, previewRows int) {
+	w := min(96, areaW-2)
+	if w < 24 {
+		w = max(10, areaW)
 	}
-	return Compose{Text: c.Ta.Value(), Cursor: buffer.Pos{Row: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: label}
+	return w - 4, min(max(0, areaH-(input+2)-1), 12) // the borders of the input, and the bottom one
 }
 
 // ---- writing a comment ----

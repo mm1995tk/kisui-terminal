@@ -109,6 +109,8 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 			Indent: 0,
 			Dim:    false,
 			Point:  false,
+			Right:  nil,
+			Rule:   false,
 			Note:   "",
 		}
 		return ansi.Strip(draw.Text(textOf(10, core.SideNone, l), 20, 1, nil)[0])

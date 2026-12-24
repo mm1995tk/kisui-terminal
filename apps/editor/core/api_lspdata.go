@@ -8,7 +8,6 @@ import (
 // The values of the language servers that appear in the state the UIs read.
 type (
 	CompletionItem = lspdata.CompletionItem
-	SignatureHelp  = lspdata.SignatureHelp
 	// Severity is how serious a diagnostic is.
 	Severity = lspdata.Severity
 )

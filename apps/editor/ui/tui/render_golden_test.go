@@ -265,11 +265,11 @@ func TestLineStates(t *testing.T) {
 	if s.Mode != "NOR" || tr(s.Msg) != "失敗" || !s.MsgErr || tr(s.Position) != "1:2" {
 		t.Errorf("status = %+v", s)
 	}
-	if a.core.Cmd.State() != nil || a.core.Find.State() != nil {
-		t.Error("lines are not open")
+	if ps := a.core.Popups(a.room(a.layout())); len(ps) != 0 {
+		t.Errorf("lines are open: %+v", ps)
 	}
 	keys(a, "/", "w", "q")
-	if c := a.core.Cmd.State(); c == nil || tr(c.Prefix) != "/" || c.Text != "wq" || c.Cursor != 2 {
-		t.Errorf("cmdline = %+v", c)
+	if f := boxOf(t, a, core.PopupCmdline).Of.Fields[0]; f.Label != "/" || f.Text != "wq" || f.Cursor != 2 {
+		t.Errorf("command line = %+v", f)
 	}
 }

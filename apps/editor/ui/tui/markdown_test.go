@@ -475,7 +475,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 func testMd(src string, w int, o core.MdOpts) []string {
 	doc := coretest.RenderMarkdown(src, w, o)
 	noImage := func(string) *core.ImageView { return nil }
-	return draw.MdRows(doc.Lines, 0, doc.Images, w, noImage)
+	return mdRows(doc, w, noImage)
 }
 
 // testMedia draws the rows of m as lines of w cells.
@@ -495,7 +495,17 @@ func (a *App) testMedia(m *core.MdMedia, w int) []string {
 		Copy:    nil,
 		Details: nil,
 	}
-	return draw.MdRows(doc.Lines, 0, doc.Images, w, a.core.Previews.Image)
+	return mdRows(doc, w, a.core.Previews.Image)
+}
+
+// mdRows draws all of doc, as a text that is only read.
+func mdRows(doc core.MdDoc, w int, img draw.ImageOf) []string {
+	text := textOf(0, core.SideNone)
+	text.Edit, text.Images = nil, core.TextImages(doc.Images)
+	for i, l := range doc.Lines {
+		text.Lines = append(text.Lines, coretest.PlainLine(i, l.Spans))
+	}
+	return draw.Text(text, w, len(doc.Lines), img)
 }
 
 func TestRenderMarkdownWidth(t *testing.T) {

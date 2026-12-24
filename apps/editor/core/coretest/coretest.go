@@ -6,6 +6,7 @@ package coretest
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
 )
 
@@ -18,3 +19,7 @@ func SyncWith(root, oid string) prdata.Sync { return prdata.SyncWith(root, oid) 
 func RenderMarkdown(src string, w int, o core.MdOpts) core.MdDoc {
 	return markdown.Render(src, w, o)
 }
+
+// PlainLine is row no of a text that is only read: spans and nothing beside them
+// (textline.Plain).
+func PlainLine(no int, spans []core.Span) core.PaneLine { return textline.Plain(no, spans) }

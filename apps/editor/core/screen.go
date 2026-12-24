@@ -14,11 +14,13 @@ import (
 )
 
 // screen.go turns the state into the shapes the UIs draw (package view): the
-// panes of the editor here, the rows above and below them in screenbars.go and
-// the side bar in screenside.go. A UI draws the shapes and knows no feature.
+// panes of the editor here, the rows above and below them in screenbars.go, the
+// side bar in screenside.go and what is over them in popups.go. A UI draws the
+// shapes and knows no feature.
 
 // PaneRoom is the room a UI has for one pane of the editor, in cells.
 type PaneRoom struct {
+	Width       int      // the whole pane: the text, the scroll bar and the preview
 	Cols        int      // the text with its line numbers; 0 while a full preview hides it
 	Rows        int      // the rows of text
 	PreviewCols int      // the text of the Markdown preview; 0 = none is shown
