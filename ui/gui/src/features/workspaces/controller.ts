@@ -28,6 +28,12 @@ import {
   type CloseForce,
   type CloseRefusal,
 } from "../sessions/closing.ts";
+import {
+  CLOSE_CHECK_MS,
+  worstOf,
+  type AskPlace,
+  type CloseAsk,
+} from "./closeAsk.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
@@ -116,6 +122,8 @@ export function createWorkspaces(deps: {
   micAlways?: (target: string) => boolean;
   /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
   detached?: (ref: TabRef) => boolean;
+  /** DB のタブ id に、まだ実行していない SQL があるか（ワークスペースを閉じる問いに添える）。渡さなければ、無い */
+  hasUnrunSql?: (id: string) => boolean;
 }) {
   const { store, setFocusError, focusTerminal, closeTabView } = deps;
   const {
@@ -364,28 +372,102 @@ export function createWorkspaces(deps: {
   /** 人が、マシンにワークスペース（ターミナルのタブ）を 1 つ作る（createMachineWorkspaceBy）。 */
   const createMachineWorkspace = createMachineWorkspaceBy.bind(null, "user");
 
-  // 閉じる前に確認している（プログラムが動いている・保存していない App がある）ワークスペース
-  const [confirmClose, setConfirmClose] = createSignal<{
-    gws: string;
-    name: string;
-    reason: CloseRefusal;
-  } | null>(null);
+  // 閉じてよいかを聞いているワークスペース
+  const [confirmClose, setConfirmClose] = createSignal<CloseAsk | null>(null);
+  /** 聞いた回数。失うものを調べている間に、聞くのをやめた・別のものを聞いたら、前の分は捨てる */
+  let asks = 0;
+  // 聞いているワークスペースが、ほかの理由で無くなったら、聞くのをやめる
+  createEffect(() => {
+    const c = confirmClose();
+    if (!c || gws().list.some((g) => g.id === c.gws)) return;
+    cancelClose();
+    // 帯の中の問いに向いていたキーを、ペインに戻す
+    if (c.place === "sidebar") focusTerminal();
+  });
+  /** 聞くのをやめる。 */
+  function cancelClose() {
+    asks++;
+    setConfirmClose(null);
+  }
 
   /**
-   * 帯の [×]。GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。
-   * プログラムが動いている・保存していない App があると断られるので、確認の Dialog を出す（force は Dialog で閉じると決めたとき。残りのタブは Dialog の後に続ける）。
+   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中のタブが 1 つでもあれば
+   * 聞き、タブの無いワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
+   * 何を失うかも一緒に聞く。答えは answerClose。
+   */
+  async function askCloseWorkspace(gid: string, place: AskPlace = "dialog") {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    if (!g) return;
+    cancelClose();
+    if (g.tabs.length === 0) {
+      await closeWorkspace(gid, false, place);
+      return;
+    }
+    const turn = asks;
+    const checks = termsOf(g).flatMap((r) =>
+      states()[r.target]?.kind === "connected"
+        ? [sessions()[r.target]!.closeCheck(r.ws)]
+        : [],
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const lost = worstOf(
+      await Promise.race([
+        Promise.all(checks),
+        new Promise<never[]>((done) => {
+          timer = setTimeout(() => done([]), CLOSE_CHECK_MS);
+        }),
+      ]),
+    );
+    clearTimeout(timer);
+    if (turn !== asks || !untrack(gws).list.some((x) => x.id === gid)) return;
+    const sql = g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql?.(r.id));
+    setConfirmClose({
+      place,
+      gws: gid,
+      name: displayName(g),
+      loss: lost ?? (sql ? "sql" : undefined),
+    });
+  }
+
+  /** 閉じてよいかの問い（confirmClose）に答えた。確かめたこと（loss）までは、終わらせて閉じる。 */
+  function answerClose(yes: boolean) {
+    const c = untrack(confirmClose);
+    cancelClose();
+    if (!c) return;
+    // 帯の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）
+    if (c.place === "sidebar") focusTerminal();
+    if (yes)
+      void closeWorkspace(
+        c.gws,
+        c.loss === "running" || c.loss === "unsaved" ? c.loss : false,
+        c.place,
+      );
+  }
+
+  /**
+   * GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。人には先に聞く（askCloseWorkspace）。
+   * 聞いていないこと（プログラムが動いている・保存していない App がある）で断られたら、place で聞き直す（force は、聞いたこと。残りのタブは答えの後に続ける）。
    * マシンにつながっていないタブは、閉じられないので記録から外すだけ（マシンのワークスペースは残り、つながったらまた新しいワークスペースになる）。
    * 中のタブを全部閉じたら、ワークスペースを並びから外す（タブを閉じるだけではワークスペースは残るので。空のワークスペースもこれで閉じる。#307）。
    * 今いるワークスペースを閉じたら、サイドバーの 1 列で隣のワークスペース（マシンが違ってもよい）に移る。
    */
-  async function closeWorkspace(gid: string, force: CloseForce = false) {
+  async function closeWorkspace(
+    gid: string,
+    force: CloseForce = false,
+    place: AskPlace = "dialog",
+  ) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     setFocusError(null);
     try {
       const done = await closeWorkspaceNow(gid, force);
       if (done === "running" || done === "unsaved")
-        setConfirmClose({ gws: gid, name: displayName(g), reason: done });
+        setConfirmClose({
+          place,
+          gws: gid,
+          name: displayName(g),
+          loss: done,
+        });
     } catch (e) {
       setFocusError({
         title: T("err.workspace.close", { name: displayName(g) }),
@@ -395,7 +477,7 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * ワークスペース gid を、確認の Dialog を出さずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
+   * ワークスペース gid を、人に聞かずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
    * CLI の `kisui workspace close`（#512）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。ワークスペースがもう無ければ "gone"。
    */
@@ -872,9 +954,11 @@ export function createWorkspaces(deps: {
     switchWorkspace,
     createWorkspace,
     createMachineWorkspace,
-    /** 閉じる前に確認している（プログラムが動いている）ワークスペース */
+    /** 閉じてよいかを聞いているワークスペース（無ければ null） */
     confirmClose,
-    cancelClose: () => setConfirmClose(null),
+    cancelClose,
+    askCloseWorkspace,
+    answerClose,
     closeWorkspace,
     closeWorkspaceNow,
     moveWorkspace,

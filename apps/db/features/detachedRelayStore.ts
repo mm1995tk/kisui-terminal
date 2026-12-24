@@ -30,9 +30,10 @@ export function createDbRelay(deps: {
   askedTab: () => string | undefined;
   /**
    * Database tab を閉じる。利用者が Detached Window を閉じようとしたときに呼ぶ（Detached Window を閉じると、そのタブも閉じる）。
+   * 書きかけの SQL があれば、渡す側が Main Window で確認の Dialog を出す。返す値は、タブがもう無いか（確認を待っているときは false）。
    * 渡さなければ、閉じようとしても何もしない。
    */
-  closeTab?: (tab: string) => void;
+  closeTab?: (tab: string) => boolean;
 }) {
   const { os, tabs } = deps;
   // Detached Window にあるタブが変わったら進める（DbRelay は signal ではない）
@@ -103,8 +104,8 @@ export function createDbRelay(deps: {
         await os.onCloseRequested((e) => {
           // タブを閉じてから、Window から外す（殻が Window を閉じる）。DbRelay がその Window を覚えているかは見ない：この画面が
           // 読み込み直されたあとは、DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
-          closeTab(e.tab);
-          os.release(e.tab).catch(() => {});
+          // 確認を待っている間は、Window を残す（閉じると決めて、タブが無くなったら、DbRelay が外す）
+          if (closeTab(e.tab)) os.release(e.tab).catch(() => {});
         }),
       );
     if (disposed) listening.forEach((f) => f());

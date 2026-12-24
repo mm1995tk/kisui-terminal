@@ -873,6 +873,9 @@ func TestUnsavedApp(t *testing.T) {
 	w.send(unsavedNow(true))
 	w.waitReplies(1)
 	refused("workspace.close", closeWS(false))
+	if got := closeCheck(t, w.c, w.ws); got != "unsaved" {
+		t.Errorf("closeCheck = %q", got)
+	}
 	refused("extra.close", closePane(false))
 
 	// 最後のターミナルが終わっても、App の横に新しいシェルが始まる

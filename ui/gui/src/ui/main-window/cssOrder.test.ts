@@ -112,6 +112,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/notifications/CopiedToast.module.css",
       "ui/main-window/notifications/ScaleToast.module.css",
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
+      // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む。サイドバーのタブの行から
+      "ui/components/confirm.css",
       "ui/components/inline-input.css",
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
       "ui/modules/popup-menu/popup-menu.css",
@@ -120,8 +122,6 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/components/key-footer.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
       "ui/components/button.css",
-      // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む
-      "ui/components/confirm.css",
       "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
