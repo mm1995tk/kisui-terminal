@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-kisui-terminal は、[shijimi-editor](apps/shijimi-editor/) と強く連携する、ターミナル中心の作業環境です。Window をペインに分け、ペインにターミナル（その中で `shj`）・動画・画像・PDF・ファイルツリーを置きます。名前の汽水は、しじみがすむ場所です。
+kisui-terminal は、[shijimi-editor](apps/editor/) と強く連携する、ターミナル中心の作業環境です。Window をペインに分け、ペインにターミナル（その中で `shj`）・動画・画像・PDF・ファイルツリーを置きます。名前の汽水は、しじみがすむ場所です。
 
-shijimi-editor とは別のアプリで、版もリリースも別です（ソースはどちらもこのリポジトリにあり、shijimi-editor は [`apps/shijimi-editor/`](apps/shijimi-editor/) にあります）。組み合わせを確かめた版の `shj` を同梱し、ペインの中のターミナルでは同梱の `shj` を先に使います（自分で入れた `shj` は、kisui-terminal の外では今まで通り使われます）。kisui-terminal と `shj` のやりとりの取り決めは [docs/protocol.md](docs/protocol.md) にあり、コードは共有しません。
+shijimi-editor とは別のアプリで、版もリリースも別です（ソースはどちらもこのリポジトリにあり、shijimi-editor は [`apps/editor/`](apps/editor/) にあります）。組み合わせを確かめた版の `shj` を同梱し、ペインの中のターミナルでは同梱の `shj` を先に使います（自分で入れた `shj` は、kisui-terminal の外では今まで通り使われます）。kisui-terminal と `shj` のやりとりの取り決めは [docs/protocol.md](docs/protocol.md) にあり、コードは共有しません。
 
 ## 入れ方
 
