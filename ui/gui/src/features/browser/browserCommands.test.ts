@@ -78,7 +78,7 @@ function setup(
       tabs: () => ({ tabs: [{ ...page, ...opts.tab }, fresh], views: {} }),
     },
     tabs: {
-      closeTabRow: (gid, key) => calls.push(["close", gid, key]),
+      closeContent: (ref) => calls.push(["close", ref]),
       setTabName: async (gid, key, name) => {
         calls.push(["rename", gid, key, name]);
       },
@@ -214,7 +214,7 @@ describe("kisui browser の受け持ち", () => {
     assert.deepEqual(calls, [
       ["nav", "tpage", "reload"],
       ["nav", "tpage", "back"],
-      ["close", "gaaaaaaaaaa", browserKey("tpage")],
+      ["close", { kind: "browser", id: "tpage" }],
       ["rename", "gaaaaaaaaaa", browserKey("tpage"), "x"],
     ]);
   });

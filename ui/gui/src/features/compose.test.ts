@@ -1092,6 +1092,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.tabs.confirmCloseTab(), null);
   });
 
+  it("つながっていないマシンのターミナルと並べた Tab も、行を押すと開き、並んでいるページにキーを向ける（#753）", async () => {
+    const { f, g, page, leaf, first } = await mixedStart();
+    const key = f.workspaces.rows()[0].tabs.items[0].key;
+    f.tabPanes.activate(leaf(first));
+    f.tabs.stepTab("next");
+    await settle();
+    await f.sessions.disconnect(LOCAL);
+    await settle();
+    f.tabs.selectTab(g, key);
+    await settle();
+    assert.equal(f.pages.shownBrowserTab()?.id, page);
+  });
+
   it("内蔵ブラウザ：ブラウザのタブの Dialog の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {
     const { f, browserCalls } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },

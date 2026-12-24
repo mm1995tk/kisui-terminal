@@ -190,10 +190,16 @@ export function createTabs(deps: {
     const m = g && key !== undefined ? mixedOf(g, key) : undefined;
     if (m) lastIn.set(m.id, key!);
   });
-  /** Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。 */
+  /**
+   * Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。つながっていないマシンのターミナルには
+   * 移れないので、並べているページがあれば、そちらにする。
+   */
   const landIn = (d: DisplayTab): TabRef => {
     const last = d.mixed && lastIn.get(d.mixed.id);
-    return d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const want = d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const offline = (r: TabRef) =>
+      r.kind === "term" && untrack(states)[r.target]?.kind !== "connected";
+    return offline(want) ? (d.refs.find((r) => !offline(r)) ?? want) : want;
   };
 
   /** サイドバーのタブの行を押した。そのワークスペースでそのタブを出し、キーをそのタブに向ける。 */

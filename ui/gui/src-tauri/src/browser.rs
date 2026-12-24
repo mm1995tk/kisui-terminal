@@ -2205,8 +2205,11 @@ mod tests {
     // キーの中身は、先に取っておいた getter だけで読む。受けたイベント（ev）から直接読むのは、差し替えられない isTrusted だけ
     #[test]
     fn script_reads_keys_through_saved_getters() {
-        assert_eq!(KEY_SCRIPT.matches("ev.").count(), 1);
         assert!(KEY_SCRIPT.contains("ev.isTrusted"));
+        assert_eq!(
+            KEY_SCRIPT.matches("ev.").count(),
+            KEY_SCRIPT.matches("ev.isTrusted").count()
+        );
         for name in [
             "key",
             "code",
