@@ -11,6 +11,7 @@ package server
 // シェルの cwd は 1 秒に 1 回読む（poll）。フォーカスを移すか、そのペインが別のプロジェクトへ cd すると、フォルダが切り替わる。
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -57,8 +58,10 @@ type wsInfo struct {
 	Extras []extraPane `json:"extras"`
 	// Titles は欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る
 	Titles map[string]string `json:"titles,omitempty"`
-	// Layout は欄の配置（分割の木。layout.go）。葉は terms・extras の id。
-	Layout *layoutNode `json:"layout"`
+	// Places は、足した欄を Window がどこに置くか（欄の id -> 場所。place.go）。場所の決まっている欄だけ入る
+	Places map[string]panePlace `json:"places,omitempty"`
+	// Layout は、欄の並びを serve が持っていた版が残した分割の木（place.go の oldLayout）。無ければ省く
+	Layout json.RawMessage `json:"layout,omitempty"`
 
 	root string // Folder の値。未定なら ""
 	seq  int    // 作った順
@@ -82,8 +85,9 @@ type wsState struct {
 	shjs []*paneShj
 	// linked は、リンク（ctl.GUILinkPath）を向けている shj（wsState.relink）。無ければ nil。w.mu で守る
 	linked *paneShj
-	extras []extraPane // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
-	layout *layoutNode // 欄の配置。recompute のたびに、いまある欄に合わせる
+	extras []extraPane          // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る（shj が終わっても消えない）
+	places map[string]panePlace // 足した欄を Window がどこに置くか（wsInfo.Places）。w.mu で守る。無くなった欄の分は recompute が忘れる
+	layout json.RawMessage      // 並びを serve が持っていた版が残した分割の木（wsInfo.Layout）。作ったあとは変えない
 }
 
 type wsManager struct {
@@ -285,6 +289,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		shjs:      nil,
 		linked:    nil,
 		extras:    nil,
+		places:    nil,
 		layout:    nil,
 	}
 	w.mu.Unlock()
@@ -389,6 +394,7 @@ func (w *wsManager) recomputeLocked() {
 	for _, st := range w.reg {
 		c := *st
 		c.extras = slices.Clone(c.extras)
+		c.places = maps.Clone(c.places)
 		c.shjs = make([]*paneShj, len(st.shjs))
 		for i, shj := range st.shjs {
 			cp := *shj // File は後から変わるので、写しを渡す
@@ -406,7 +412,7 @@ func (w *wsManager) recomputeLocked() {
 			if c := st.relink(x.Shj); c != nil {
 				links = append(links, c)
 			}
-			st.layout = x.Layout
+			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
 			if _, ok := x.cwds[st.focusTerm]; !ok {
@@ -461,7 +467,8 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 			Shj:      nil,
 			focusShj: nil,
 			Titles:   nil,
-			Layout:   nil,
+			Places:   nil,
+			Layout:   st.layout,
 			root:     "",
 		}
 		x.Extras = append(x.Extras, st.allExtras()...)
@@ -486,17 +493,19 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 			x.Titles[tid] = name
 		}
 	}
-	layouts := map[string]*layoutNode{}
-	for _, st := range states {
-		layouts[st.id] = st.layout
-	}
-	for id, x := range next {
+	for _, x := range next {
 		slices.SortFunc(x.Terms, func(a, b string) int { return termIDNum(a) - termIDNum(b) })
-		live := slices.Clone(x.Terms)
-		for _, e := range x.Extras {
-			live = append(live, e.ID)
+	}
+	for _, st := range states {
+		x := next[st.id]
+		for id, p := range st.places {
+			if x.hasPane(id) {
+				if x.Places == nil {
+					x.Places = map[string]panePlace{}
+				}
+				x.Places[id] = p
+			}
 		}
-		x.Layout = layoutReconcile(layouts[id], live)
 	}
 	for _, st := range states {
 		fillFolder(next[st.id], st, home)
@@ -504,18 +513,23 @@ func buildWorkspaces(states []*wsState, terms []*terminal, home string) map[stri
 	return next
 }
 
-// fillFolder は、一覧のワークスペース x（ペインと配置は入れてある）に、フォーカスしているペイン（Focused）と、
+// hasPane は、id がこのワークスペースの欄（ターミナルでも、ターミナルでない欄でも）か。
+func (x *wsInfo) hasPane(id string) bool {
+	return slices.Contains(x.Terms, id) || slices.ContainsFunc(x.Extras, func(e extraPane) bool { return e.ID == id })
+}
+
+// fillFolder は、一覧のワークスペース x（ペインは入れてある）に、フォーカスしているペイン（Focused）と、
 // サイドバーが相手にする shj（Shj）、その元のペインのシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
 // 元のペインは、フォーカスしているペイン（focusSource）。そこに shj が無ければ、ツリーの shj（treeShj）の動いているペイン（#578）。
 // フォルダも shj も、同じ 1 つのターミナルのペインから求める（サイドバーの File tree の根と、開く相手の shj がずれないように）。
 // その shj が開いたフォルダを名乗っていれば（paneShj.Root）、シェルの cwd の代わりにそれから求める（`shj coneko-term` のように
 // 引数でフォルダを渡したとき、shj が開いたフォルダと File tree の根を合わせる）。cwd が分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
-	if slices.Contains(layoutPanes(x.Layout), st.focus) {
+	if x.hasPane(st.focus) {
 		x.Focused = st.focus
 	}
 	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
-	src := focusSource(st.focusTerm, x.Layout, isTerm)
+	src := focusSource(st.focusTerm, x.Terms, isTerm)
 	x.focusShj = st.shjFor(src)
 	x.Shj = x.focusShj
 	if x.Shj == nil {
@@ -598,7 +612,7 @@ func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq <
 
 func wsEqual(a, b *wsInfo) bool {
 	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha && shjEq(a.Shj, b.Shj) &&
-		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && layoutEqual(a.Layout, b.Layout)
+		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && maps.Equal(a.Places, b.Places) && bytes.Equal(a.Layout, b.Layout)
 }
 
 func ptrEq(a, b *string) bool {
@@ -722,7 +736,7 @@ func busyError(reason string) *rpc.Error {
 // workspaceRequest は workspace.* のうち返事のあるもの。
 func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "layout.resize", "layout.swap", "pane.focus", "pane.cwd":
+	case "workspace.list", "workspace.create", "workspace.close", "workspace.focus", "workspace.rename", "pane.focus", "pane.cwd":
 	default:
 		return nil, nil, false
 	}
@@ -768,12 +782,6 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		return map[string]any{"id": id, "termId": termID}, nil, true
 	}
 	switch req.Method {
-	case "layout.resize":
-		res, err := ss.layoutResize(req)
-		return res, err, true
-	case "layout.swap":
-		res, err := ss.layoutSwapRequest(req)
-		return res, err, true
 	case "pane.focus":
 		res, err := ss.paneFocusRequest(req)
 		return res, err, true
@@ -840,48 +848,4 @@ func shjEq(a, b *paneShj) bool {
 		return a == b
 	}
 	return a.Pane == b.Pane && a.Socket == b.Socket && a.PID == b.PID && a.File == b.File && diffEq(a.Diff, b.Diff) && a.wsID == b.wsID
-}
-
-// layoutResize は layout.resize（Pane border の割合を変える）。
-func (ss *session) layoutResize(req *rpc.Message) (any, error) {
-	var lp struct {
-		WorkspaceID string   `json:"workspaceId"`
-		Pane        string   `json:"pane"`
-		Ratio       *float64 `json:"ratio"`
-	}
-	if err := json.Unmarshal(req.Params, &lp); err != nil || lp.Ratio == nil || lp.Pane == "" {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "workspaceId, pane and ratio are required")
-	}
-	r, err := ss.srv.ws.resizeBorder(lp.WorkspaceID, lp.Pane, *lp.Ratio)
-	switch {
-	case err == nil:
-		return map[string]any{"ratio": r}, nil
-	case errors.Is(err, errNoWorkspace), errors.Is(err, errNoBorder):
-		return nil, rpc.Errorf(rpc.CodeNotFound, "%v", err)
-	case errors.Is(err, errTooSmall):
-		return nil, rpc.Errorf(rpc.CodeBusy, "%v", err)
-	}
-	return nil, rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
-}
-
-// layoutSwapRequest は layout.swap（2 つのペインの場所を入れ替える）。
-func (ss *session) layoutSwapRequest(req *rpc.Message) (any, error) {
-	var sp struct {
-		WorkspaceID string `json:"workspaceId"`
-		Pane        string `json:"pane"`
-		Other       string `json:"other"`
-	}
-	if err := json.Unmarshal(req.Params, &sp); err != nil || sp.Pane == "" || sp.Other == "" {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "workspaceId, pane and other are required")
-	}
-	err := ss.srv.ws.swapPanes(sp.WorkspaceID, sp.Pane, sp.Other)
-	switch {
-	case err == nil:
-		return struct{}{}, nil
-	case errors.Is(err, errNoWorkspace), errors.Is(err, errNoPane):
-		return nil, rpc.Errorf(rpc.CodeNotFound, "%v", err)
-	case errors.Is(err, errBadSwap):
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
-	}
-	return nil, rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
 }

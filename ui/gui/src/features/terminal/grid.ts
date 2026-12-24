@@ -51,14 +51,45 @@ function prune(
   return a === n.a && b === n.b ? n : { ...n, a, b };
 }
 
-/** 自動で足すときに分ける欄と向き（最後の葉。深さが偶数なら右、奇数なら下）。 */
-function autoTarget(n: PaneLayout): { target: string; dir: TreeDir } {
+/** 大きさ size の欄を dir に分けても、最小の大きさ（MIN_COLS 列・MIN_ROWS 行）を下回らないか。大きさが分からなければ true。 */
+function fits(size: ReturnType<PaneSize>, dir: TreeDir): boolean {
+  if (!size) return true;
+  return dir === "right"
+    ? Math.floor(size.cols / 2) >= MIN_COLS
+    : Math.floor(size.rows / 2) >= MIN_ROWS;
+}
+
+/**
+ * 自動で足すときに分ける欄と向き：最後の葉。深さが偶数なら右、奇数なら下。それでは小さくなりすぎるなら、大きさの分かっている欄のうち、
+ * 分けられる一番大きいもの（文字の幅は高さの半分ほどなので、列が行の 2 倍以上なら右、そうでなければ下を先に見る）。
+ * どれも分けられなければ、最後の葉のまま。
+ */
+function autoTarget(
+  tree: PaneLayout,
+  sizeOf: PaneSize,
+): { target: string; dir: TreeDir } {
   let depth = 0;
+  let n = tree;
   while (!("pane" in n)) {
     n = n.b;
     depth++;
   }
-  return { target: n.pane, dir: depth % 2 === 0 ? "right" : "down" };
+  const last = { target: n.pane, dir: depth % 2 === 0 ? "right" : "down" } as {
+    target: string;
+    dir: TreeDir;
+  };
+  if (fits(sizeOf(last.target), last.dir)) return last;
+  let best: { target: string; dir: TreeDir; area: number } | undefined;
+  for (const target of layoutPanes(tree)) {
+    const size = sizeOf(target);
+    if (!size) continue;
+    const dirs: TreeDir[] =
+      size.cols >= size.rows * 2 ? ["right", "down"] : ["down", "right"];
+    const dir = dirs.find((d) => fits(size, d));
+    const area = size.cols * size.rows;
+    if (dir && (!best || area > best.area)) best = { target, dir, area };
+  }
+  return best ?? last;
 }
 
 /** 木 n を、n と id の 2 つの節に替える。右・下なら id が b（右・下）、左・上なら id が a（左・上）。 */
@@ -170,13 +201,15 @@ export function readLayout(v: unknown): PaneLayout | undefined {
 export function reconcileLayout(
   layout: PaneLayout | undefined,
   ids: readonly string[],
+  /** 欄の大きさ（自動の場所を選ぶのに使う。渡さなければ、大きさを見ない） */
+  sizeOf: PaneSize = () => undefined,
 ): PaneLayout | undefined {
   const live = new Set(ids);
   let n = prune(layout, live, new Set());
   for (const id of ids) {
     if (!n) n = { pane: id };
     else if (!layoutPanes(n).includes(id)) {
-      const t = autoTarget(n);
+      const t = autoTarget(n, sizeOf);
       n = splitPane(n, t.target, id, t.dir);
     }
   }

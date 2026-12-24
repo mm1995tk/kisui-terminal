@@ -410,7 +410,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
 	m.srv.ws.recomputeMu.Lock()
 	defer m.srv.ws.recomputeMu.Unlock()
-	target, sdir, perr := m.srv.ws.planSplit(p.WorkspaceID, want.Target, want.Dir)
+	place, perr := m.srv.ws.planSplit(p.WorkspaceID, want.Target, want.Dir)
 	if perr != nil {
 		code := rpc.CodeBusy
 		switch {
@@ -442,7 +442,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		return nil, err
 	}
 	m.srv.ws.rememberShell(p.WorkspaceID, p.Shell)
-	m.srv.ws.placePane(p.WorkspaceID, target, sdir, t.id)
+	m.srv.ws.placePane(p.WorkspaceID, t.id, place)
 	m.srv.ws.recomputeLocked()
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -750,7 +750,7 @@ type termCreateParams struct {
 	// Shell は始めるシェル（shell.go）。無ければ、ワークスペースが覚えているシェル
 	Shell *string           `json:"shell"`
 	Env   map[string]string `json:"env"`
-	// Split は足す場所。無ければ自動（layout.go の autoTarget）
+	// Split は足す場所。無ければ Window が決める
 	Split *splitParams `json:"split,omitempty"`
 	// Dir は始めるフォルダ（Workspace context のパスを、今のタブのペインで開く。#610。CapTermCreateDir）。あれば、分けるペインの cwd を
 	// 使わず、このフォルダでだけ始める。~ と ~/x はこのマシンのホーム。絶対パスのフォルダでなければ、ペインを足さずに断る

@@ -138,6 +138,7 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 			Shell:     x.shell,
 			Gws:       x.gws,
 			Layout:    x.layout,
+			Places:    maps.Clone(x.places),
 			Extras:    slices.Clone(x.extras),
 			Primary:   "",
 			Shj:       nil,

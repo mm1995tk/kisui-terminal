@@ -272,10 +272,12 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	if fi, err := os.Stat(rq.Cwd); err == nil && fi.IsDir() && rq.Cwd != "" {
 		dir = rq.Cwd
 	}
+	if err := w.srv.needWindow(); err != nil {
+		return "", err
+	}
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	target, sdir, err := w.planSplit(wsID, "", "")
-	if err != nil {
+	if _, err := w.planSplit(wsID, "", ""); err != nil {
 		return "", err
 	}
 	// shj が足すペインは、その shj が動いているペインが作ったペインとして数える（panereach.go）
@@ -304,7 +306,6 @@ func (w *wsManager) splitPane(claim *paneShj, wsID string, rq ctl.PaneRequest) (
 	}
 	claim.panes = append(claim.panes, t.id)
 	w.mu.Unlock()
-	w.placePane(wsID, target, sdir, t.id)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
 	w.notifyFacing(claim, "pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
 	return t.id, nil

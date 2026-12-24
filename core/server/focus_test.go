@@ -205,29 +205,16 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 func TestFocusSource(t *testing.T) {
 	terms := map[string]bool{"t1": true, "t2": true, "t3": true}
 	isTerm := func(id string) bool { return terms[id] }
-	tree := &layoutNode{
-		Dir:   dirRight,
-		Ratio: 0.5,
-		A:     leaf("x1"),
-		B: &layoutNode{
-			Dir:   dirDown,
-			Ratio: 0.5,
-			A:     leaf("t3"),
-			B:     leaf("t1"),
-			Pane:  "",
-		},
-		Pane: "",
-	}
 	for _, tc := range []struct {
 		name, focus, want string
-		layout            *layoutNode
+		terms             []string
 	}{
-		{"the focused terminal", "t2", "t2", tree},
-		{"nothing told: the first terminal of the layout", "", "t3", tree},
-		{"the focused pane is gone", "t9", "t3", tree},
-		{"no terminal", "", "", leaf("x1")},
+		{"the focused terminal", "t2", "t2", []string{"t1", "t2"}},
+		{"nothing told: the first terminal", "", "t1", []string{"t1", "t2"}},
+		{"the focused pane is gone", "t9", "t3", []string{"t3"}},
+		{"no terminal", "", "", nil},
 	} {
-		if got := focusSource(tc.focus, tc.layout, isTerm); got != tc.want {
+		if got := focusSource(tc.focus, tc.terms, isTerm); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -257,43 +244,11 @@ func TestLoadStateVersions(t *testing.T) {
 		"relative cwd":     `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1","cwd":"a"}]}]}`,
 		"pane without id":  `{"version":2,"workspaces":[{"id":"w1","panes":[{"cwd":"/a"}]}]}`,
 		"same pane twice":  `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1"},{"id":"t1"}]}]}`,
-		"broken layout":    `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1"}],"layout":{"dir":"right"}}]}`,
 		"unknown property": `{"version":2,"workspaces":[{"id":"w1","nope":1}]}`,
 	} {
 		if _, err := load(bad); err == nil {
 			t.Errorf("%s: read without an error", name)
 		}
-	}
-}
-
-func TestLayoutRemap(t *testing.T) {
-	tree := &layoutNode{
-		Dir:   dirRight,
-		Ratio: 0.3,
-		A:     leaf("t1"),
-		B: &layoutNode{
-			Dir:   dirDown,
-			Ratio: 0.6,
-			A:     leaf("t4"),
-			B:     leaf("t7"),
-			Pane:  "",
-		},
-		Pane: "",
-	}
-	got := layoutRemap(tree, map[string]string{"t1": "t2", "t7": "t3"})
-	want := &layoutNode{
-		Dir:   dirRight,
-		Ratio: 0.3,
-		A:     leaf("t2"),
-		B:     leaf("t3"),
-		Pane:  "",
-	}
-	if !layoutEqual(got, want) {
-		g, _ := json.Marshal(got)
-		t.Errorf("remap: %s", g)
-	}
-	if layoutRemap(tree, nil) != nil || layoutRemap(nil, map[string]string{"t1": "t2"}) != nil {
-		t.Error("remap of nothing must be nil")
 	}
 }
 

@@ -5,6 +5,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"slices"
@@ -278,10 +279,8 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			extras:    slices.Clone(hw.Extras),
 			shjs:      nil,
 			linked:    nil,
-			layout:    nil,
-		}
-		if validLayout(hw.Layout) {
-			x.layout = hw.Layout
+			places:    maps.Clone(hw.Places),
+			layout:    oldLayout(hw.Layout),
 		}
 		shjs := hw.Shjs
 		if len(shjs) == 0 && hw.Shj != nil { // #551 より前の serve（版 1）から：連携は、そのときのプライマリターミナルの shj だけ

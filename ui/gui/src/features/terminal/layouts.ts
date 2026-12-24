@@ -6,7 +6,8 @@
 // - 画面のほかの部分は、これまでどおり Workspace.layout を読み、layout.resize・layout.swap を頼む。MachineLayouts が、
 //   ワークスペースの一覧の layout を手元の木に差し替え、並びへの頼みをここで済ませる（kisui serve には送らない）。Detached Window の
 //   画面からの頼みも、中継（detachedRelay.ts）がここに渡すので、木を変えるのは Main Window の画面だけになる。
-// - ペインを足す・分けられるかを確かめるのは kisui serve のまま。足したペインは、kisui serve が置いた場所に合わせて手元の木に入れる。
+// - ペインを足す・分けられるかを確かめるのは kisui serve のまま。足したペインの場所は、頼まれたとおりに
+//   Workspace.places で届く。
 //
 // DOM を使わないので node --test で確かめられる。
 
@@ -124,7 +125,7 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
   private served?: readonly Workspace[];
   /** 今の木（一覧にあるタブの分） */
   private trees = new Map<WorkspaceId, PaneLayout>();
-  /** 前に届いた一覧の、kisui serve の木（同じ場所での入れ替えを見分けるのに使う） */
+  /** 前に届いた一覧の、kisui serve の木（oldPlace が使う） */
   private servedTrees = new Map<WorkspaceId, PaneLayout | undefined>();
   /** 返した一覧の項目（届いた項目も木も変わらなければ、同じものを返す） */
   private made = new Map<WorkspaceId, { from: Workspace; to: Workspace }>();
@@ -195,28 +196,61 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     let tree = this.trees.get(w.id) ?? this.records.get(this.target, w.id);
     // 記録が無い（前の版の並び）・記録のペインが 1 つも無い（kisui serve が別の id で作り直した）なら、kisui serve の木を引き取る
     if (!tree || !layoutPanes(tree).some((id) => ids.includes(id))) tree = now;
-    if (!tree) return reconcileLayout(undefined, ids);
-    const placed = new Set(layoutPanes(tree));
-    for (const id of ids) {
-      if (placed.has(id)) continue;
-      tree = this.place(tree, id, ids, this.servedTrees.get(w.id), now);
-      placed.add(id);
+    // どちらも無い（別の PC で作られたタブなど）なら、最初のペインから順に、頼まれた場所へ足していく
+    if (!tree) {
+      if (ids.length === 0) return undefined;
+      tree = { pane: ids[0]! };
+    }
+    // 分ける相手も増えたペインなら、相手を先に置く
+    let rest = ids.filter((id) => !layoutPanes(tree).includes(id));
+    while (rest.length > 0) {
+      const id =
+        rest.find((x) => !rest.includes(w.places?.[x]?.target ?? "")) ??
+        rest[0]!;
+      tree = this.place(tree, id, w, ids, now);
+      rest = rest.filter((x) => x !== id);
     }
     return reconcileLayout(tree, ids);
   }
 
-  /**
-   * 木に無いペイン id を、kisui serve が置いた場所に合わせて足す。before と now は、kisui serve の前の木と今の木
-   * （手元の木とは、入れ替えた・割合を変えた分が違う）。場所が分からなければ、足さずに返す（reconcileLayout が自動の場所に足す）。
-   */
+  /** 木に無いペイン id を足す。頼まれた場所が分からない・その相手がもう木に無いなら、自動の場所に足す（grid.ts の reconcileLayout）。 */
   private place(
     tree: PaneLayout,
     id: string,
+    w: Workspace,
     ids: readonly string[],
-    before: PaneLayout | undefined,
+    now: PaneLayout | undefined,
+  ): PaneLayout {
+    const p = w.places?.[id];
+    let next: PaneLayout;
+    if (!p) next = this.oldPlace(tree, id, w.id, ids, now);
+    else if (p.replaces !== undefined) next = replacePane(tree, p.replaces, id);
+    else if (p.target !== undefined && p.dir !== undefined)
+      next = splitPanes(tree, [p.target], id, p.dir);
+    else next = tree;
+    const placed = layoutPanes(next);
+    if (placed.includes(id)) return next;
+    const live = placed.filter((x) => ids.includes(x));
+    return (
+      reconcileLayout(next, [...live, id], (x) => this.sizes.get(x)) ?? next
+    );
+  }
+
+  /**
+   * 並びを kisui serve が持っている版（#747 より前。Workspace.places を送らない）が置いた場所に、足したペイン id を入れる。
+   * 場所が分からなければ同じ木を返す。now は、kisui serve の今の木（手元の木とは、入れ替えた・割合を変えた分が違う）。
+   */
+  private oldPlace(
+    tree: PaneLayout,
+    id: string,
+    ws: WorkspaceId,
+    ids: readonly string[],
     now: PaneLayout | undefined,
   ): PaneLayout {
     // 同じ場所で開き直して、id だけが替わった（動画のペインなど）
+    const before = this.servedTrees.get(ws);
+    // 木が前と変わらないなら、kisui serve は木を持っていない（前の版が残した木を渡し続けているだけ）
+    if (before && JSON.stringify(before) === JSON.stringify(now)) return tree;
     const gone =
       before &&
       layoutPanes(tree).find(
@@ -225,9 +259,10 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
           JSON.stringify(replacePane(before, x, id)) === JSON.stringify(now),
       );
     if (gone !== undefined) return replacePane(tree, gone, id);
-    // 分けて足した：kisui serve の木でのきょうだいが、分けた相手。一度に 2 つ以上増えていることがあるので、
+    // 分けて足した：木でのきょうだいが、分けた相手。一度に 2 つ以上増えていることがあるので、
     // まだ手元の木に無いほかのペインは、無いものとして見る
-    const known = layoutPanes(tree);
+    const known = layoutPanes(tree).filter((x) => ids.includes(x));
+    const kept = reconcileLayout(tree, known) ?? tree;
     const at = besidePanes(
       reconcileLayout(
         now,
@@ -235,7 +270,7 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
       ),
       id,
     );
-    return at ? splitPanes(tree, at.panes, id, at.dir) : tree;
+    return at ? splitPanes(kept, at.panes, id, at.dir) : tree;
   }
 
   /** 木を手元で変えたあと、記録と画面に反映する。 */

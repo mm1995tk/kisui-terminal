@@ -125,6 +125,18 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     );
   });
 
+  it("記録も木も無くても、足した場所（places）が届いていれば、そのとおりに並べる", () => {
+    const { m } = setup();
+    const w = {
+      ...ws("w1", ["t1", "t2", "t3"]),
+      places: { t3: { target: "t1", dir: "left" as const } },
+    };
+    assert.deepEqual(
+      layoutOf(m.list([w])),
+      right(right(leaf("t3"), leaf("t1")), leaf("t2")),
+    );
+  });
+
   it("記録のペインが 1 つも残っていなければ（別の id で作り直された）、kisui serve の木を引き取り直す", () => {
     const mem = memory({
       [LAYOUTS_KEY]: JSON.stringify({
@@ -214,10 +226,114 @@ describe("MachineLayouts：並びへの頼み", () => {
   });
 });
 
+describe("MachineLayouts：接続を外したあと", () => {
+  it("待っていた Pane border の割合を、画面に知らせない", async () => {
+    const { m, shown } = setup();
+    m.list([ws("w1", ["t1", "t2"], right(leaf("t1"), leaf("t2")))]);
+    const done = m.request("layout.resize", {
+      workspaceId: "w1",
+      pane: "t2",
+      ratio: 0.3,
+    });
+    m.dispose();
+    await done;
+    assert.deepEqual(shown, []);
+  });
+});
+
 describe("MachineLayouts：ペインを足す", () => {
   const before = right(leaf("t1"), leaf("t2"), 0.3);
 
-  it("左・上に分けて足したペインは、左・上に入る", () => {
+  it("足したペインは、Workspace.places の相手と向きに入る。続けて足した分も同じ。並びの順には左右されない", () => {
+    const { m } = setup();
+    m.list([ws("w1", ["t1", "t2"], before)]);
+    void m.request("layout.swap", {
+      workspaceId: "w1",
+      pane: "t1",
+      other: "t2",
+    });
+    const w = {
+      ...ws("w1", ["t1", "t2", "t3", "t4", "t5"]),
+      places: {
+        t3: { target: "t1", dir: "up" as const },
+        t4: { target: "t3", dir: "right" as const },
+      },
+    };
+    // t5 は場所が決まっていないので、最後のペインを分けて入れる
+    assert.deepEqual(
+      layoutOf(m.list([w])),
+      right(
+        leaf("t2"),
+        down(right(leaf("t3"), leaf("t4")), right(leaf("t1"), leaf("t5"))),
+        0.3,
+      ),
+    );
+  });
+
+  it("動画などのペインを分けて足したターミナルは、相手を先に置いてから、その隣に入る", () => {
+    const { m } = setup();
+    m.list([ws("w1", ["t1"])]);
+    const w = {
+      ...ws("w1", ["t1", "t2"], undefined, ["x1"]),
+      places: { t2: { target: "x1", dir: "up" as const } },
+    };
+    assert.deepEqual(
+      layoutOf(m.list([w])),
+      right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
+    );
+  });
+
+  it("前の版が残した木に同じ id があっても、場所の決まっていないペインは自動の場所に入る", () => {
+    const { m } = setup();
+    const old = right(leaf("t1"), leaf("x1"));
+    m.list([ws("w1", ["t1", "t2"], old)]);
+    assert.deepEqual(
+      layoutOf(m.list([ws("w1", ["t1", "t2"], old, ["x1"])])),
+      right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
+    );
+  });
+
+  it("自動の場所が小さすぎれば、分けられるペインのうち一番大きいものを分ける。どれも分けられなければ、最後のペイン", async () => {
+    for (const [sizes, want] of [
+      [
+        { t1: [100, 40], t2: [30, 9] },
+        right(right(leaf("t1"), leaf("t3")), leaf("t2")),
+      ],
+      [
+        { t1: [30, 24], t2: [30, 9] },
+        right(down(leaf("t1"), leaf("t3")), leaf("t2")),
+      ],
+      [
+        { t1: [30, 9], t2: [30, 9] },
+        right(leaf("t1"), down(leaf("t2"), leaf("t3"))),
+      ],
+    ] as const) {
+      const { m } = setup();
+      m.list([ws("w1", ["t1", "t2"])]);
+      for (const [termId, [cols, rows]] of Object.entries(sizes))
+        await m.request("term.resize", { termId, cols, rows });
+      assert.deepEqual(layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])])), want);
+    }
+  });
+
+  it("places の replaces は、同じ場所で入れ替える。相手がもう木に無ければ、自動の場所に入れる", () => {
+    const { m } = setup();
+    m.list([ws("w1", ["t1"], right(leaf("x1"), leaf("t1"), 0.3), ["x1"])]);
+    const next = (id: string, replaces: string) => ({
+      ...ws("w1", ["t1"], undefined, [id]),
+      places: { [id]: { replaces } },
+    });
+    assert.deepEqual(
+      layoutOf(m.list([next("x2", "x1")])),
+      right(leaf("x2"), leaf("t1"), 0.3),
+    );
+    assert.deepEqual(
+      layoutOf(m.list([next("x4", "x3")])),
+      right(leaf("t1"), leaf("x4")),
+    );
+  });
+
+  it("前の版の kisui serve（places を送らない）が、左・上に分けて足したペインは、左・上に入る", () => {
     for (const [tree, want] of [
       [
         right(leaf("t1"), right(leaf("t3"), leaf("t2")), 0.3),
@@ -237,7 +353,7 @@ describe("MachineLayouts：ペインを足す", () => {
     }
   });
 
-  it("足したペインは、手元の木でも、kisui serve が分けた相手の同じ向きに入る", () => {
+  it("前の版の kisui serve が足したペインは、手元の木でも、分けた相手の同じ向きに入る", () => {
     const { m } = setup();
     m.list([ws("w1", ["t1", "t2"], before)]);
     // 手元では入れ替えてあるので、kisui serve の木とは並びが違う
@@ -253,7 +369,7 @@ describe("MachineLayouts：ペインを足す", () => {
     );
   });
 
-  it("2 つ以上まとめて増えていても、それぞれ分けた相手の隣に入る", () => {
+  it("前の版の kisui serve で、2 つ以上まとめて増えていても、それぞれ分けた相手の隣に入る", () => {
     const [t1, t2, t3, t4, x1] = ["t1", "t2", "t3", "t4", "x1"].map(leaf);
     for (const served of [
       right(down(t1!, right(t3!, t4!)), t2!, 0.3), // t1 を分けて t3、t3 を分けて t4
@@ -270,7 +386,21 @@ describe("MachineLayouts：ペインを足す", () => {
     }
   });
 
-  it("動画などのペインを同じ場所で開き直したら（id が替わる）、手元でも同じ場所で入れ替える", () => {
+  it("前の版の kisui serve で、まとめて閉じて、さらに増えていても、分けた相手の隣に入る", () => {
+    const { m } = setup();
+    const [t0, t1, t2, t3, t4, t5] = ["t0", "t1", "t2", "t3", "t4", "t5"].map(
+      leaf,
+    );
+    const was = right(right(right(t4!, t2!), down(t0!, t3!)), t1!);
+    m.list([ws("w1", ["t0", "t1", "t2", "t3", "t4"], was)]);
+    const now = right(right(t4!, t3!), t5!);
+    assert.deepEqual(
+      layoutOf(m.list([ws("w1", ["t3", "t4", "t5"], now)])),
+      now,
+    );
+  });
+
+  it("前の版の kisui serve が、動画などのペインを同じ場所で開き直したら（id が替わる）、手元でも同じ場所で入れ替える", () => {
     const { m } = setup();
     const at = (x: string) => right(leaf(x), leaf("t1"), 0.3);
     m.list([ws("w1", ["t1"], at("x1"), ["x1"])]);

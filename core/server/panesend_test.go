@@ -582,8 +582,8 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	if _, err := srv.terms.get(foo); err == nil {
 		t.Fatal("the pane is still there")
 	}
-	if l := listWS(t, c).find(ws2).Layout; l.Pane != p2 {
-		t.Fatalf("layout after close: %+v", l)
+	if l := listWS(t, c).find(ws2).Terms; !slices.Equal(l, []string{p2}) {
+		t.Fatalf("panes after close: %+v", l)
 	}
 	if _, err := srv.terms.find("foo"); !errors.Is(err, errNoSuchPane) {
 		t.Fatalf("the name of a closed pane: %v", err)
