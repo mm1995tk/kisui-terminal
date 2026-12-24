@@ -62,7 +62,8 @@ func SpansOf(line []rune, lc []string) []style.Span {
 	var spans []style.Span
 	start := 0
 	for i := 1; i <= len(line); i++ {
-		if i < len(line) && styleAt(lc, i) == styleAt(lc, start) {
+		// comparing the colors first spares looking up the name of each rune's
+		if i < len(line) && (colorAt(lc, i) == colorAt(lc, start) || styleAt(lc, i) == styleAt(lc, start)) {
 			continue
 		}
 		spans = append(spans, style.Span{
@@ -80,9 +81,11 @@ func SpansOf(line []rune, lc []string) []style.Span {
 	return spans
 }
 
-func styleAt(lc []string, i int) style.Style {
+func styleAt(lc []string, i int) style.Style { return theme.SyntaxStyle(colorAt(lc, i)) }
+
+func colorAt(lc []string, i int) string {
 	if i < len(lc) {
-		return theme.SyntaxStyle(lc[i])
+		return lc[i]
 	}
 	return ""
 }

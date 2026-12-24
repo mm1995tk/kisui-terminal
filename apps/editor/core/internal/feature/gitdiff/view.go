@@ -368,6 +368,23 @@ func (dv *View) NearestOld(r int) int {
 	return 0
 }
 
+// NearestNew is NearestOld for the working tree side; -1 when no row has a line
+// there.
+func (dv *View) NearestNew(r int) int {
+	r = clamp(r, 0, len(dv.Rows)-1)
+	for i := r; i >= 0 && i < len(dv.Rows); i++ {
+		if n := dv.Rows[i].New; n >= 0 {
+			return n
+		}
+	}
+	for i := r; i >= 0; i-- {
+		if n := dv.Rows[i].New; n >= 0 {
+			return n
+		}
+	}
+	return -1
+}
+
 // FirstChange is where the first change is: line is its line of the buffer (the
 // line after it when it only deletes lines), and row the first display row of
 // it. ok is false when nothing changed.

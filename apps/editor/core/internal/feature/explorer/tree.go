@@ -250,8 +250,15 @@ func (t *Tree) PeekSelected() []Outcome {
 // second press of a double click. The tree takes the keys, unless the editor
 // shows the file and takes them.
 func (t *Tree) Click(y int, double bool) []Outcome {
-	row := y + t.Scroll
-	if y < 0 || row >= len(t.Flat) {
+	if y < 0 {
+		return []Outcome{Focus{}}
+	}
+	return t.ClickNode(y+t.Scroll, double)
+}
+
+// ClickNode is Click on the node that is row row of the whole tree.
+func (t *Tree) ClickNode(row int, double bool) []Outcome {
+	if row < 0 || row >= len(t.Flat) {
 		return []Outcome{Focus{}}
 	}
 	t.Sel = row

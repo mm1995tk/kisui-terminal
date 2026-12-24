@@ -311,30 +311,21 @@ func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 	if t == nil {
 		return false
 	}
-	if dv := a.core.DiffFor(t); dv != nil {
-		return a.diffMouseToCursor(t, dv, l, row, col, extend)
-	}
 	// row and col count from the pane's corner; the text starts below the title
-	// (and the find bar).
-	body := row - (l.editY - l.top)
-	col = min(col, a.editW(t, l)-1)
-	b := t.Buf
-	if body < 0 {
-		b.MoveLines(-1, extend)
-	} else if body >= l.editH {
-		b.MoveLines(1, extend)
+	// (and the find bar), after the line numbers of its side.
+	left := core.GutterWidth(t.Buf)
+	if dv := a.core.DiffFor(t); dv != nil {
+		if a.core.DiffLeft(t) != nil {
+			left = core.GutterWidthFor(len(dv.OldIdx))
+		} else {
+			left += a.dvGeom(l).RightX - l.rightX
+		}
 	}
-	r, note := a.core.TextLineAt(t, core.Clamp(body, 0, max(0, l.editH-1)))
-	onText := body >= 0 && body < l.editH && !note && r < len(b.Lines) && col >= core.GutterWidth(b) // before r is kept in the file: below its end is not text
-	r = min(r, max(0, len(b.Lines)-1))
-	vis := max(0, col-core.GutterWidth(b)) + b.ScrollCol
-	if extend {
-		b.SetCursorDrag(r, vis)
-	} else {
-		b.StartDrag(r, vis)
+	if col -= left; col >= 0 {
+		col += t.Buf.ScrollCol
 	}
-	a.core.FollowCursor()
-	return onText
+	a.pushSizes() // another pane can have the focus since the last message
+	return a.core.PointAt(a.core.TextTop(t)+row-(l.editY-l.top), col, extend)
 }
 
 // passiveMotion handles pointer movement with no button held. It never moves

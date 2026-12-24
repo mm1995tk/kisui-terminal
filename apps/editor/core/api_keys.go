@@ -56,5 +56,8 @@ const (
 	KeySpace     = keys.KeySpace
 )
 
+// KeyNamed is the code of the key called name (Key.Keystroke writes the names).
+func KeyNamed(name string) (code rune, ok bool) { return keys.Named(name) }
+
 // Typed returns the text a key press types, or "" for keys that type nothing.
 func Typed(k Key) string { return keys.Typed(k) }

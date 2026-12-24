@@ -114,11 +114,11 @@ func TestGutterWidthDiffClick(t *testing.T) {
 	l := a.layout()
 	g := a.dvGeom(l)
 	row, left := g.Top-l.top, g.RightX-l.rightX
-	a.diffMouseToCursor(tb, dv, l, row, left+3+3, false) // the 4th cell of the text: "d"
+	a.mouseToCursor(l, row, left+3+3, false) // the 4th cell of the text: "d"
 	if got := tb.Buf.Cur; got != (core.Pos{Row: 0, Col: 3}) {
 		t.Errorf("cursor = %+v, want col 3", got)
 	}
-	a.diffMouseToCursor(tb, dv, l, row, left+2, false) // the space after the number
+	a.mouseToCursor(l, row, left+2, false) // the space after the number
 	if got := tb.Buf.Cur; got.Col != 0 {
 		t.Errorf("cursor = %+v, want col 0", got)
 	}
