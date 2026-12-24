@@ -101,7 +101,6 @@ export function UrlBar(props: {
         aria-label={T("urlBar.label")}
         placeholder={T("urlBar.placeholder")}
         aria-invalid={invalid()}
-        title={invalid() ? T("urlBar.invalid") : undefined}
         value={draft() ?? props.url}
         onFocus={(e) => e.currentTarget.select()}
         onInput={(e) => {
@@ -127,6 +126,12 @@ export function UrlBar(props: {
       />
       <Show when={props.proxied}>
         <ProxyMark />
+      </Show>
+      <Show when={invalid()}>
+        {/* 入力欄の下の行に出す。バーが高くなった分、ページは下がる */}
+        <span class="url-error" role="alert">
+          {T("urlBar.invalid")}
+        </span>
       </Show>
       <Show when={props.loading !== undefined}>
         {/* URL バーの下の端の線（ページには重ねず、バーの中に収める） */}

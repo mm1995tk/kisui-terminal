@@ -42,6 +42,13 @@ describe("Workspace switcher のキー", () => {
     });
   });
 
+  it("g G・Home End で、端の行へ", () => {
+    for (const k of ["g", "Home"])
+      assert.deepEqual(switcherKey(key(k)), { kind: "move", to: "first" });
+    for (const k of ["G", "End"])
+      assert.deepEqual(switcherKey(key(k)), { kind: "move", to: "last" });
+  });
+
   it("h l と矢印の左右で、キーが効く列を移る", () => {
     for (const k of ["h", "ArrowLeft"])
       assert.deepEqual(switcherKey(key(k)), { kind: "col", to: "ws" });

@@ -581,7 +581,7 @@
 /* キーのある行 */
 .ed-tree[data-focused] .ed-side-row[data-selected] {
   background: var(--gh-bg-selected);
-  outline: 1px solid var(--machine-color, var(--color-accent));
+  outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
 

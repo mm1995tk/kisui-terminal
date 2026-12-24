@@ -210,7 +210,6 @@ export function NewTabPage(props: {
           aria-label={T("newTab.search")}
           placeholder={T("urlBar.placeholder")}
           aria-invalid={invalid()}
-          title={invalid() ? T("urlBar.invalid") : undefined}
           value={query()}
           onFocus={() => setSel(-1)}
           onInput={(e) => {
@@ -225,6 +224,11 @@ export function NewTabPage(props: {
             onSearchKey(k);
           }}
         />
+        <Show when={invalid()}>
+          <p class="url-error" role="alert">
+            {T("urlBar.invalid")}
+          </p>
+        </Show>
         <p class="newtab-hint">{T("newTab.hint")}</p>
         <h2 class="newtab-heading">{T("newTab.bookmarks")}</h2>
         <Show

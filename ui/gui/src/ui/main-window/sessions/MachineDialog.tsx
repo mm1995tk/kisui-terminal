@@ -38,6 +38,8 @@ function MachineRowItem(props: {
   id: string;
   selected: boolean;
   onPick: () => void;
+  /** ダブルクリックした（Enter と同じ） */
+  onOpen: () => void;
   /** 名前を変えている行なら、断られた理由（無ければ ""）。変えていなければ undefined */
   editError?: string;
   onRenameSubmit: (name: string) => void;
@@ -56,6 +58,7 @@ function MachineRowItem(props: {
       data-confirming={props.confirming ? "" : undefined}
       title={r().title || undefined}
       onClick={props.onPick}
+      onDblClick={props.onOpen}
     >
       <span class="state-dot" data-health={r().health} aria-hidden="true" />
       <Show
@@ -170,6 +173,23 @@ export function MachineDialog(props: {
     wasRenaming = now;
   });
 
+  /** 選んでいるマシンへの操作。始めた（呼んだ側に渡した）ら true。できなければ理由を出し、外すのは先に聞く */
+  function act(action: Exclude<MachineAction, "add">): boolean {
+    const r = sel.selected();
+    if (!r) return false;
+    const why = canDo(r, action, props.hasWorkspace);
+    if (why) {
+      setNote(why);
+      return false;
+    }
+    if (action === "remove") {
+      setAsking(r.target);
+      return false;
+    }
+    props.onAct(action, r);
+    return true;
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     // 名前の入力欄の中のキーは、入力欄が受ける
     if (e.target instanceof HTMLInputElement) return;
@@ -192,20 +212,8 @@ export function MachineDialog(props: {
     } else if (k.action === "add") {
       props.onAdd();
     } else {
-      const r = sel.selected();
-      if (!r) return;
-      const why = canDo(r, k.action, props.hasWorkspace);
-      if (why) {
-        setNote(why);
-        return;
-      }
-      if (k.action === "remove") {
-        setAsking(r.target);
-        return;
-      }
       // Workspace switcher を開く Enter を、ほかのキーの受け手に届かせない（開いた Dialog の作成の確定まで伝わらないように）
-      if (k.action === "newTab") e.stopPropagation();
-      props.onAct(k.action, r);
+      if (act(k.action) && k.action === "newTab") e.stopPropagation();
     }
   }
 
@@ -213,9 +221,10 @@ export function MachineDialog(props: {
     <ModalCard
       label={T("machineDialog.label")}
       width={640}
+      closeOnOutside={!props.renaming}
       onCancel={props.onCancel}
       footer={
-        // 今効く操作（Enter a n d x r t のうち、選んでいるマシンにできるもの。machineFooter.ts）
+        // 今効く操作（Enter a r d x c t のうち、選んでいるマシンにできるもの。machineFooter.ts）
         <KeyFooter
           note={
             <Show when={note()}>
@@ -265,6 +274,12 @@ export function MachineDialog(props: {
                       // 聞いている間に別の行を押したら、問いをやめてその行を選ぶ
                       if (asking() !== target) setAsking(undefined);
                       sel.pick(i());
+                    }}
+                    onOpen={() => {
+                      if (props.renaming?.target === target || removing())
+                        return;
+                      setNote(undefined);
+                      act("newTab");
                     }}
                     confirming={removing()?.target === target}
                     onConfirm={(yes) => answerRemove(r(), yes)}

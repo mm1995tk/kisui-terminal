@@ -38,6 +38,7 @@ export function DbExportDialog(props: {
   return (
     <ModalCard
       label={T("db.export.label")}
+      closeOnOutside
       width={480}
       onCancel={props.onCancel}
       header={
