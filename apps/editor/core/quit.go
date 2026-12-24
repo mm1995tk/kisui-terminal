@@ -2,23 +2,9 @@ package core
 
 import "github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 
-// closeAsk is where the questions before losing unsaved changes stand: the
-// next quit or close goes ahead when it was already asked once.
-type closeAsk struct {
-	quit    bool   // quitting was asked about
-	tab     bool   // closing the tab was asked about
-	asked   bool   // CloseTab asked the question during this key
-	outside *YesNo // the question of AskQuit, which is before every other one and takes the keys from everything
-}
-
 // Quit ends the program, asking first when files have unsaved changes.
 func (a *Core) Quit() []Effect {
-	if d := a.dirtyCount(); d > 0 && !a.closing.quit {
-		a.closing.quit = true
-		a.Status.Msg, a.Status.Err = msg.T("app.quitunsaved", d), true
-		return nil
-	}
-	return a.leave()
+	return a.leaveOrAsk("app.quitunsaved", "confirm.quit")
 }
 
 // AskQuit ends the program for something outside of the editor: the pane it is
@@ -26,19 +12,19 @@ func (a *Core) Quit() []Effect {
 // Asking again leaves the question as it is: the person may not have seen it, so
 // only an answer in the editor loses the changes.
 func (a *Core) AskQuit() []Effect {
-	a.closing.quit = false
+	return a.leaveOrAsk("app.closeask", "confirm.close")
+}
+
+// leaveOrAsk ends the program, asking question first when files have unsaved
+// changes; discard says what y does.
+func (a *Core) leaveOrAsk(question, discard string) []Effect {
 	n := a.dirtyCount()
 	if n == 0 {
 		return a.leave()
 	}
-	question := YesNo{Prompt: msg.T("app.closeask", n), yes: a.leave, no: func() []Effect { return nil }}
-	a.closing.outside = &question
+	yesNo := YesNo{Prompt: msg.T(question, n), Yes: msg.T(discard), No: msg.T("confirm.edit"), yes: a.leave, no: nothing}
+	a.leaving = &yesNo
 	return nil
-}
-
-// quitChoices is what the keys of confirmKeys do for AskQuit.
-func quitChoices() []msg.Msg {
-	return []msg.Msg{msg.T("quit.choice.discard"), msg.T("quit.choice.keep")}
 }
 
 // leave ends the program and its terminal, whatever is not saved.

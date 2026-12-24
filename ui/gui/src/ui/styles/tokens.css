@@ -54,6 +54,12 @@
   --button-primary-bg-hover: var(--gh-btn-primary-hover);
   /* 主ボタンの字 */
   --button-primary-text: var(--gh-on-accent);
+  /* 消す・終わらせる・捨てるボタンの地 */
+  --button-danger-bg: var(--gh-btn-danger);
+  /* ポインタが乗った、消すボタンの地 */
+  --button-danger-bg-hover: var(--gh-btn-danger-hover);
+  /* 消すボタンの字 */
+  --button-danger-text: var(--gh-on-accent);
 
   /* == 状態（意味は docs/design/design-system.md の「状態」） == */
 

@@ -2,26 +2,20 @@
 // 出るのは、人がそのマシンに時間を決めて許している間（マシンのダイアログの p）だけ。決まりは features/sessions/paneApproval.ts。
 //
 // - ペインを作る頼み：動かすコマンド・フォルダ・名前・入れるワークスペースを、省かずに全部見せる。選ぶのは
-//   「Deny」「Allow, ask each time」（作ったペインへの操作も毎回聞く）「Allow, do not ask for this pane」（以後聞かない）。
-// - 「毎回聞く」ペインへの操作（send・keys・read・close）：送る字・押すキーを全部見せる。選ぶのは「Deny」「Allow」。
-// 「Deny」を最初のボタンにして、開いたときのフォーカスを置く（急いで Enter を押しても、何も許さない）。Esc も断り。
+//   断る（n）・「Allow, ask each time」（y。作ったペインへの操作も毎回聞く）・「Allow, do not ask for this pane」（a。以後聞かない）。
+// - 「毎回聞く」ペインへの操作（send・keys・read・close）：送る字・押すキーを全部見せる。選ぶのは、断る（n）・「Allow」（y）。
+// 答えるキーは ConfirmCard.tsx。
 // どのマシンの頼みか（Dialog が知っている名前）は、そのマシンが決めた字（コマンド・名前・送る字）とは別の所に出す。
 import { T } from "../../../i18n/index.ts";
-import { For, Match, Show, Switch, type JSX } from "solid-js";
+import { Match, Show, Switch, type JSX } from "solid-js";
 
 import {
   canAllowPaneApproval,
   currentPaneApproval,
   type PaneApproval,
 } from "../../../features/sessions/paneApproval.ts";
-import { Button } from "../../components/Button.tsx";
-import {
-  ModalCard,
-  CardBody,
-  CardTitle,
-  CardText,
-  CardActions,
-} from "../../components/Card.tsx";
+import { CardText } from "../../components/Card.tsx";
+import { ConfirmCard } from "../../components/ConfirmCard.tsx";
 
 /** 見出しと中身の 1 組（中身は、そのマシンが決めた字。等幅で、折り返して全部出す）。 */
 function Item(props: { label: string; value: string }): JSX.Element {
@@ -103,72 +97,46 @@ export function PaneApprovalDialog(props: {
   return (
     <Show when={currentPaneApproval()} keyed>
       {(ask) => {
-        const deny = () =>
-          ask.kind === "open" ? ask.resolve("deny") : ask.resolve(false);
         const machine = props.machineOf(ask.from);
         return (
-          <ModalCard
+          <ConfirmCard
             label={T("paneApproval.label")}
-            onCancel={deny}
-            header={
-              <CardTitle>
-                {ask.kind === "open"
-                  ? T("paneApproval.title.open")
-                  : T("paneApproval.title.op")}
-              </CardTitle>
+            title={T(
+              ask.kind === "open"
+                ? "paneApproval.title.open"
+                : "paneApproval.title.op",
+            )}
+            yes={T(
+              ask.kind === "open"
+                ? "paneApproval.allowAsk"
+                : "paneApproval.allow",
+            )}
+            no={T("confirm.deny")}
+            always={
+              ask.kind === "open" ? T("paneApproval.allowQuiet") : undefined
             }
-            footer={
-              <CardActions>
-                {/* 最初のボタン（開いたときにフォーカスが来る）は「Deny」 */}
-                <Button onClick={deny}>{T("paneApproval.deny")}</Button>
-                <Show
-                  when={ask.kind === "open" ? ask : undefined}
-                  fallback={
-                    <Button
-                      disabled={!canAllowPaneApproval()}
-                      onClick={() => ask.kind === "op" && ask.resolve(true)}
-                    >
-                      {T("paneApproval.allow")}
-                    </Button>
-                  }
-                >
-                  {(open) => (
-                    <For
-                      each={
-                        [
-                          ["allow-ask", "paneApproval.allowAsk"],
-                          ["allow", "paneApproval.allowQuiet"],
-                        ] as const
-                      }
-                    >
-                      {([d, label]) => (
-                        <Button
-                          disabled={!canAllowPaneApproval()}
-                          onClick={() => open().resolve(d)}
-                        >
-                          {T(label)}
-                        </Button>
-                      )}
-                    </For>
-                  )}
-                </Show>
-              </CardActions>
+            asked
+            canAllow={canAllowPaneApproval()}
+            onYes={() =>
+              ask.kind === "open" ? ask.resolve("allow-ask") : ask.resolve(true)
+            }
+            onAlways={() => ask.kind === "open" && ask.resolve("allow")}
+            onNo={() =>
+              ask.kind === "open" ? ask.resolve("deny") : ask.resolve(false)
             }
           >
-            <CardBody>
-              <CardText>
-                {ask.kind === "open"
-                  ? T("paneApproval.lead.open", { machine })
-                  : T("paneApproval.lead.op", { machine, pane: ask.pane })}
-              </CardText>
-              {ask.kind === "open" ? (
-                <OpenBody ask={ask} />
-              ) : (
-                <OpBody ask={ask} />
-              )}
-              <CardText>{T("paneApproval.note")}</CardText>
-            </CardBody>
-          </ModalCard>
+            <CardText>
+              {ask.kind === "open"
+                ? T("paneApproval.lead.open", { machine })
+                : T("paneApproval.lead.op", { machine, pane: ask.pane })}
+            </CardText>
+            {ask.kind === "open" ? (
+              <OpenBody ask={ask} />
+            ) : (
+              <OpBody ask={ask} />
+            )}
+            <CardText>{T("paneApproval.note")}</CardText>
+          </ConfirmCard>
         );
       }}
     </Show>

@@ -154,7 +154,7 @@ export const ConfirmRemoveMemo: Story = {
   },
 };
 
-/** 消すかを聞いている間に別の行を押しても、選び直さない（赤い行と問いは、y で消える項目の行に出したまま）。 */
+/** 消すかを聞いている間に別の行を押すと、問いをやめてその行を選ぶ。 */
 export const ConfirmRemoveClickOther: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.keyboard("d");

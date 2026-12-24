@@ -390,7 +390,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 | `getOpenEditors` / `getWorkspaceFolders` | 開いているファイル / ルート |
 | `getDiagnostics` | LSP の診断（URI 省略で全ファイル） |
 | `openFile` | ファイルを開く（`startText` / `endText` で範囲選択） |
-| `openDiff` | 変更を差分で表示。**Enter で承認、Esc で却下**。ファイルは承認後に Claude Code が書き込みます |
+| `openDiff` | 変更を差分で表示。**`y` で承認、`n` か `Esc` で却下**。ファイルは承認後に Claude Code が書き込みます |
 | `closeAllDiffTabs` / `close_tab` | 待っている差分を却下して閉じる |
 | `checkDocumentDirty` / `saveDocument` | 未保存の確認 / 保存 |
 

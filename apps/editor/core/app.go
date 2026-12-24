@@ -72,7 +72,7 @@ type Core struct {
 	Review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
 	Status   StatusMsg // the message of the status line
-	closing  closeAsk  // the questions before quitting or closing a tab with unsaved changes (quit.go)
+	leaving  *YesNo    // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
 	Follow   bool      // scroll to the cursor on next render
 	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
@@ -193,7 +193,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		Proposals: proposal.State{},
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
-		closing:   closeAsk{quit: false, tab: false, asked: false, outside: nil},
+		leaving:   nil,
 		Follow:    false,
 		LineFlip:  false,
 		Previews: markdown.State{
