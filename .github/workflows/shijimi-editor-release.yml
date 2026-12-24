@@ -64,7 +64,7 @@ jobs:
           ref: shj-v${{ inputs.version }}
           persist-credentials: false
       # go と node は devShell のもの（手元と同じ）
-      - uses: cachix/install-nix-action@v32.1.0
+      - uses: cachix/install-nix-action@v32.1.1
       - name: パッケージを作る
         env:
           NEXT: ${{ inputs.version }}
