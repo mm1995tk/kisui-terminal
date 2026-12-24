@@ -42,6 +42,26 @@ export interface PaneMapPort {
   closePane: (id: string) => boolean;
   setZoom: () => unknown;
   canZoom: () => boolean;
+  /** 種類の違う Pane を並べる・外す。渡さなければできない（Detached Window） */
+  beside?: Beside;
+}
+
+/** 選んだ Pane の隣に足すもの。tab は、同じワークスペースの別のタブ（選ぶ Dialog を出す）。 */
+export type What = "terminal" | "browser" | "incognito" | "db" | "tab";
+
+/** 種類の違う Pane を、1 つの Tab に並べる・外す操作（workspaces/beside.ts）。 */
+export interface Beside {
+  /** 足せるもの（内蔵ブラウザを使わないときは、ブラウザが無い） */
+  kinds: readonly What[];
+  /**
+   * id の dir の側に、what を足してキーを向ける。足せたら、足した Pane の id。db と tab は、どれにするかを選ぶ Dialog を出すので、
+   * 呼ぶ前に、開いている Dialog を閉じる（足すのは選んだあとで、ここでは undefined を返す）
+   */
+  add: (what: What, dir: SplitDir, id: string) => Promise<string | undefined>;
+  /** id を、自分だけのタブに出せるか（種類の違う Pane と並んでいるか） */
+  canLeave: (id: string) => boolean;
+  /** id を、自分だけのタブに出す */
+  leave: (id: string) => boolean;
 }
 
 /** 地図の元になる、ターミナルのタブのペインの並び（TermGroup が満たす）。 */

@@ -34,8 +34,10 @@ import {
   dbRefParams,
   dbTabsOf,
   newDbTabId,
+  refKey,
   shownDb,
   type DbRef,
+  type GwsState,
   type TabRef,
 } from "../workspaces/model.ts";
 import { statementsToRun } from "./statements.ts";
@@ -112,10 +114,15 @@ export type DbTabs = ReturnType<typeof createDbTabs>;
 
 export type { DbResultTab, DbRun, RunInto } from "./results.ts";
 
+/** 足したタブ（key）を、ワークスペースの記録の中で、出している Tab に並べる書き換え（workspaces/beside.ts）。 */
+type PlaceTab = (s: GwsState, key: string) => GwsState;
+
 /** 接続を選ぶ Dialog（Workspace switcher の、作るタブの種類の「DB」）に出すもの。 */
 export interface DbPicker {
   /** 開いたタブを足すワークスペース */
   gws: string;
+  /** 足したタブを、出している Tab に並べる（無ければ、自分だけの Tab にする） */
+  place?: PlaceTab;
   /** まだ答えていないマシンがある */
   loading: boolean;
   choices: DbChoice[];
@@ -818,8 +825,9 @@ export function createDbTabs(deps: {
   /**
    * 接続を選ぶ Dialog を出す（Workspace switcher の、作るタブの種類（リーダーの n）の「DB」・サイドバーの「+」のメニューの「DB」）。選んだ接続のタブを、ワークスペース gid
    * （省くと今のワークスペース）に足す。Window がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
+   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）。
    */
-  function openPicker(gid?: string) {
+  function openPicker(gid?: string, place?: PlaceTab) {
     const g = gid ?? untrack(currentGws)?.id;
     if (!g) {
       cannot(T("cannot.db.title"), T("cannot.db.noWorkspace"));
@@ -834,6 +842,7 @@ export function createDbTabs(deps: {
       if (gen !== pickerGen) return;
       setPicker({
         gws: g,
+        ...(place ? { place } : {}),
         loading: pending.size > 0,
         ...collectConnections(list),
       });
@@ -877,7 +886,7 @@ export function createDbTabs(deps: {
     config: deps.configDb,
     refresh: () => {
       const p = untrack(picker);
-      if (p) openPicker(p.gws);
+      if (p) openPicker(p.gws, p.place);
     },
   });
 
@@ -887,6 +896,7 @@ export function createDbTabs(deps: {
     target: string,
     name: string,
     variant?: string,
+    place: PlaceTab = (s) => s,
   ): DbRef {
     const ref: DbRef = {
       kind: "db",
@@ -895,7 +905,7 @@ export function createDbTabs(deps: {
       connection: name,
       ...(variant ? { variant } : {}),
     };
-    setGws((s) => addDb(s, gid, ref));
+    setGws((s) => place(addDb(s, gid, ref), refKey(ref)));
     deps.activateTab(gid, ref);
     return ref;
   }
@@ -906,7 +916,7 @@ export function createDbTabs(deps: {
     pickerGen++;
     setPicker(null);
     if (!p) return;
-    addTab(p.gws, c.target, c.connection.name, c.connection.variant);
+    addTab(p.gws, c.target, c.connection.name, c.connection.variant, p.place);
   }
 
   /**

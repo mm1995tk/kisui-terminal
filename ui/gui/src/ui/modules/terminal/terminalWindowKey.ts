@@ -1,4 +1,4 @@
-// ターミナルのタブの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
+// ペインの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "../../../features/commands/ime.ts";
@@ -7,6 +7,7 @@ import {
   placeItem,
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
+import type { What } from "../../../features/terminal/paneMap.ts";
 import type { Direction } from "#base/panes/tree.ts";
 import { T } from "../../../i18n/index.ts";
 
@@ -16,8 +17,10 @@ export type TerminalWindowKey =
   | { kind: "select"; dir: Direction }
   /** 選んでいるペインにフォーカスを移して、Dialog を閉じる */
   | { kind: "focus" }
-  /** 選んでいるペインを分ける（向きを待つ間のキーに替わる。splitDirKey） */
+  /** 選んでいるペインを分ける（足すものと向きを待つ間のキーに替わる。splitDirKey） */
   | { kind: "split" }
+  /** 選んでいるペインを、自分だけのタブに出す（種類の違うペインと並んでいるとき） */
+  | { kind: "leave" }
   /** 選んでいるペインを、その向きの隣と入れ替える */
   | { kind: "swap"; dir: Direction }
   /** 選んでいるペインを閉じる */
@@ -74,6 +77,8 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
       return e.shiftKey ? null : { kind: "focus" };
     case "s":
       return { kind: "split" };
+    case "o":
+      return { kind: "leave" };
     case "x":
       return { kind: "close" };
     case "z":
@@ -88,20 +93,38 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
   return null;
 }
 
+/** 足すものの字。作るタブの種類（Workspace switcher の「＋」のメニュー）と同じ字で、別のタブは m（move）。 */
+const WHAT: Readonly<Record<string, What>> = {
+  t: "terminal",
+  b: "browser",
+  B: "incognito",
+  d: "db",
+  m: "tab",
+};
+const WHAT_KEYS = Object.keys(WHAT);
+
 /** 分ける向きを待つ間（`s` のあと）のキーが表す動き。 */
 export type SplitDirKey =
+  /** 足すものを決める（向きを待つのは続く） */
+  | { kind: "what"; what: What }
   /** その向きに分ける */
   | { kind: "dir"; dir: Direction }
   /** 分けるのをやめる（Dialog は閉じない） */
   | { kind: "cancel" };
 
 /**
- * 分ける向きを待つ間のキー。向き（h j k l・矢印）と、やめる（Esc）だけで、ほかは受けない。
- * Alt・Cmd・Ctrl・Shift を重ねたものと、変換中のキー（変換を取り消す Esc を含む）も受けない。
+ * 分ける向きを待つ間のキー。向き（h j k l・矢印）と、足すもの（kinds にあるものの字）と、やめる（Esc）だけで、ほかは受けない。
+ * Alt・Cmd・Ctrl を重ねたものと、変換中のキー（変換を取り消す Esc を含む）も受けない。Shift は、字で見分ける（B）。
  */
-export function splitDirKey(e: KeyLike): SplitDirKey | null {
+export function splitDirKey(
+  e: KeyLike,
+  kinds: readonly What[] = [],
+): SplitDirKey | null {
   if (isComposingKey(e)) return null;
-  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+  if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  const what = Object.hasOwn(WHAT, e.key) ? WHAT[e.key] : undefined;
+  if (what) return kinds.includes(what) ? { kind: "what", what } : null;
+  if (e.shiftKey) return null;
   if (e.key === "Escape") return { kind: "cancel" };
   const dir = dirOf(e.key);
   return dir ? { kind: "dir", dir } : null;
@@ -111,6 +134,10 @@ export function splitDirKey(e: KeyLike): SplitDirKey | null {
 export interface TerminalWindowState {
   /** 分ける向きを待っているか（`s` のあと） */
   splitting: boolean;
+  /** 分けるときに足せるもの（空なら、ターミナルだけ） */
+  kinds: readonly What[];
+  /** 選んでいるペインを、自分だけのタブに出せるか */
+  canLeave: boolean;
   /** ペインを出せない間か */
   empty: boolean;
   /** 選んでいるペインに、入れ替えられる隣があるか */
@@ -126,7 +153,7 @@ export interface TerminalWindowState {
 /**
  * Dialog の Key footer（共通フッタ）に出す、今効く操作。「選んでいるペイン」と「このタブ」の 2 行。
  * 効かない操作は出さない。どの Dialog でも同じ意味のキー（h j k l・Enter・Esc・`?`）は出さない（意味が変わる、分ける向きを待つ間を除く）。
- * - splitting：分ける向きを待っている間。向きと、やめる Esc だけ（`?` は効かないので出さない）
+ * - splitting：分ける向きを待っている間。足すものと、向きと、やめる Esc だけ（`?` は効かないので出さない）
  * - empty：ペインを出せない間。効く操作は無いので、見出しだけ
  * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の termWindow）から引く（placeItem）。terminalWindowKey.test.ts が、出す操作を判定が受けることと、
  * 表の操作がどれも、どこかの状態で Key footer に出ることを確かめる。
@@ -134,6 +161,20 @@ export interface TerminalWindowState {
 export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
   if (!s.empty && s.splitting)
     return [
+      ...(s.kinds.length > 0
+        ? [
+            {
+              title: T("termWindow.foot.what"),
+              items: WHAT_KEYS.filter((k) => s.kinds.includes(WHAT[k])).map(
+                (k) => ({
+                  keys: [k],
+                  label: T(`termWindow.keys.what.${WHAT[k]}`),
+                  probes: [k],
+                }),
+              ),
+            },
+          ]
+        : []),
       {
         title: T("termWindow.foot.split"),
         items: [
@@ -160,6 +201,7 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
       items: [
         ...on(live, item("s", "termWindow.keys.split")),
         ...on(live && s.swappable, item("H J K L", "termWindow.keys.swap")),
+        ...on(live && s.canLeave, item("o", "termWindow.keys.leave")),
         ...on(live, item("x", "termWindow.keys.close")),
       ],
     },

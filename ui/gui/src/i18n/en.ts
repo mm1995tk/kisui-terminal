@@ -33,6 +33,11 @@ export const en = {
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
+  "cannot.beside.title": "Cannot place it side by side",
+  "cannot.beside.detached":
+    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, a, d).",
+  "cannot.beside.noTab":
+    "This workspace has no other tab that can be placed side by side.",
   "cannot.detach.title": "Cannot move this tab",
   "cannot.detach.noTab":
     "No tab is shown. Press n after the leader to create one.",
@@ -627,7 +632,7 @@ export const en = {
   "switcher.foot.typing": "Typing a name",
   "switcher.holding": "Moving {title}",
   "switcher.dropHere": "goes to the end →",
-  "termWindow.label": "Panes of this terminal tab",
+  "termWindow.label": "Panes of this tab",
   "termWindow.title": "Panes",
   "termWindow.empty":
     "The panes of this tab cannot be shown because its machine is not connected.",
@@ -641,6 +646,13 @@ export const en = {
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
   "termWindow.keys.split": "split",
+  "termWindow.keys.leave": "own tab",
+  "termWindow.keys.what.terminal": "terminal",
+  "termWindow.keys.what.browser": "browser",
+  "termWindow.keys.what.incognito": "incognito",
+  "termWindow.keys.what.db": "DB",
+  "termWindow.keys.what.tab": "another tab",
+  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
@@ -654,9 +666,20 @@ export const en = {
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "Selected pane",
-  "termWindow.foot.tab": "This terminal tab",
+  "termWindow.foot.tab": "This tab",
   "termWindow.foot.split": "Split direction",
+  "termWindow.foot.what": "What to open",
   "termWindow.note.split": "Choose the direction to split with h j k l.",
+  "termWindow.note.split.what":
+    "Opens {what} next to the pane. Choose the direction with h j k l.",
+  "termWindow.what.terminal": "a terminal",
+  "termWindow.what.browser": "a browser page",
+  "termWindow.what.incognito": "an incognito browser page",
+  "termWindow.what.db": "a database",
+  "termWindow.what.tab": "another tab",
+  "besidePick.label": "Tab to show here",
+  "besidePick.title": "Show which tab here?",
+  "besidePick.foot": "Tab to show here",
   "resizeBar.title.panes": "Resize mode",
   "resizeBar.title.sidebar": "Sidebar resize",
   "resizeBar.title.tree": "Resize",
@@ -670,17 +693,22 @@ export const en = {
   "resizeBar.what.sidebar": "the sidebar width and the border below the tabs",
   "resizeBar.what.tree": "the border between the file tree and CHANGES",
   "resizeBar.noChanges": "CHANGES is not shown, so there is no border to move.",
+  "termWindow.note.leave":
+    "This pane is not next to a different kind of pane, so it cannot be moved out.",
   "termWindow.note.resize":
     "This tab has only one pane, so there is no border to move.",
   "termWindow.note.zoom":
     "This tab has only one pane, so there is no pane to hide.",
-  "place.termWindow.title": "Terminal tab dialog",
+  "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "Opened with a in the leader while a terminal tab is shown. Select a pane on the map, then act on it.",
+    "Opened with a in the leader while a terminal has the keys. In a browser page or a database, press a again after the leader and a. Select a pane on the map, then act on it.",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
-    "Split the selected pane (then h j k l for the direction)",
+    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
+  "place.termWindow.leave":
+    "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
+  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",

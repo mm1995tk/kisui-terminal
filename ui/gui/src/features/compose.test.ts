@@ -436,6 +436,7 @@ function fakeBrowser(
     loadTabs: async () => stored,
     saveTabs: async () => {},
     onTabPage: off,
+    onTabFocus: off,
     onTabTitle: off,
     onTabFavicon: off,
     onTabKey: off,
@@ -1011,6 +1012,71 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(g().mixed, undefined);
     assert.equal(displayTabs(g()).length, 2);
     assert.deepEqual(f.tabPanes.shown()?.tree, { pane: leaf(first) });
+  });
+
+  it("ペインの Dialog で、ターミナルの隣にブラウザのページを、その隣にターミナルを足す（#753）", async () => {
+    const { f, serve } = start({ browser: true });
+    await settle();
+    const first = f.workspaces.focus()!.id;
+    const one = paneKey(LOCAL, first, `t-${first}`);
+    const { port } = f.beside;
+    const page = await port.add("browser", "right", one);
+    await settle();
+    assert.equal(page, browserKey(f.pages.shownBrowserTab()!.id));
+    assert.deepEqual(f.tabPanes.shown()?.tree, {
+      dir: "right",
+      ratio: 0.5,
+      a: { pane: one },
+      b: { pane: page },
+    });
+    // ページの隣に足すターミナルは、同じマシンの新しいタブ。ページを開いたタブのフォルダで始める
+    const added = await port.add("terminal", "down", page!);
+    await settle();
+    const ws = serve(LOCAL).workspaces.at(-1)!.id;
+    assert.notEqual(ws, first);
+    assert.equal(serve(LOCAL).created.at(-1)?.from, first);
+    const leaf = paneKey(LOCAL, ws, `t-${ws}`);
+    assert.equal(added, leaf);
+    assert.equal(f.tabPanes.shown()?.active, leaf);
+    assert.deepEqual(f.tabPanes.shown()?.tree, {
+      dir: "right",
+      ratio: 0.5,
+      a: { pane: one },
+      b: { dir: "down", ratio: 0.5, a: { pane: page }, b: { pane: leaf } },
+    });
+    assert.equal(f.workspaces.rows()[0].tabs.items.length, 1);
+  });
+
+  it("別のタブを選んで隣に出し、自分だけのタブに戻す（#753）", async () => {
+    const { f, g, first, second, plain, page, leaf } = await mixedStart();
+    const { port } = f.beside;
+    // 選べるのは、今出していないタブ
+    await port.add("tab", "left", browserKey(page));
+    assert.deepEqual(
+      f.beside.choices().map((t) => t.key),
+      [termKey(LOCAL, plain)],
+    );
+    f.beside.choose(termKey(LOCAL, plain));
+    await settle();
+    assert.equal(f.beside.picking(), null);
+    assert.equal(f.tabPanes.shown()?.active, leaf(plain));
+    assert.equal(f.tabPanes.shown()?.refs.length, 4);
+    // もう選べるタブが無い
+    await port.add("tab", "left", browserKey(page));
+    assert.equal(f.beside.picking(), null);
+    // 出しても、今の Tab を出したまま。キーは残りの Pane に向く
+    assert.equal(port.canLeave(leaf(plain)), true);
+    assert.equal(port.leave(leaf(plain)), true);
+    await settle();
+    assert.deepEqual(
+      f.tabPanes.shown()?.refs.map((r) => (r.kind === "term" ? r.ws : r.id)),
+      [first, page, second],
+    );
+    assert.notEqual(f.tabPanes.shown()?.active, leaf(plain));
+    assert.equal(
+      displayTabs(f.workspaces.gws().list.find((x) => x.id === g)!).length,
+      2,
+    );
   });
 
   it("サイドバーの行の ✕ は、並べた中身を全部閉じ、隣の Tab を出す（#753）", async () => {

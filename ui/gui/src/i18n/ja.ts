@@ -35,6 +35,11 @@ export const ja: Record<Key, string> = {
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
+  "cannot.beside.title": "並べられません",
+  "cannot.beside.detached":
+    "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの a、d）。",
+  "cannot.beside.noTab":
+    "このワークスペースには、並べられるほかのタブがありません。",
   "cannot.detach.title": "このタブは移せません",
   "cannot.detach.noTab":
     "タブを出していません。タブは、リーダーの n で作れます。",
@@ -627,7 +632,7 @@ export const ja: Record<Key, string> = {
   "switcher.foot.typing": "名前を入力中",
   "switcher.holding": "{title} を移しています",
   "switcher.dropHere": "ここの一番後ろに入る →",
-  "termWindow.label": "このターミナルのタブのペイン",
+  "termWindow.label": "このタブのペイン",
   "termWindow.title": "Panes",
   "termWindow.empty":
     "このタブのマシンにつながっていないので、ペインを出せません。",
@@ -641,6 +646,13 @@ export const ja: Record<Key, string> = {
   "termWindow.focused": "フォーカス中",
   "termWindow.hidden": "隠している",
   "termWindow.keys.split": "split",
+  "termWindow.keys.leave": "own tab",
+  "termWindow.keys.what.terminal": "terminal",
+  "termWindow.keys.what.browser": "browser",
+  "termWindow.keys.what.incognito": "incognito",
+  "termWindow.keys.what.db": "DB",
+  "termWindow.keys.what.tab": "another tab",
+  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
@@ -654,9 +666,20 @@ export const ja: Record<Key, string> = {
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "選んでいるペイン",
-  "termWindow.foot.tab": "このターミナルのタブ",
+  "termWindow.foot.tab": "このタブ",
   "termWindow.foot.split": "分ける向き",
+  "termWindow.foot.what": "隣に出すもの",
   "termWindow.note.split": "分ける向きを h j k l で選びます。",
+  "termWindow.note.split.what":
+    "{what}を隣に出します。向きを h j k l で選びます。",
+  "termWindow.what.terminal": "ターミナル",
+  "termWindow.what.browser": "ブラウザ",
+  "termWindow.what.incognito": "シークレットのブラウザ",
+  "termWindow.what.db": "DB",
+  "termWindow.what.tab": "別のタブ",
+  "besidePick.label": "隣に出すタブ",
+  "besidePick.title": "Show which tab here?",
+  "besidePick.foot": "隣に出すタブ",
   "resizeBar.title.panes": "Resize mode",
   "resizeBar.title.sidebar": "Sidebar resize",
   "resizeBar.title.tree": "Resize",
@@ -670,17 +693,22 @@ export const ja: Record<Key, string> = {
   "resizeBar.what.sidebar": "サイドバーの幅と、タブの段の境目",
   "resizeBar.what.tree": "ファイルツリーと CHANGES の境目",
   "resizeBar.noChanges": "CHANGES が出ていないので、動かせる境目がありません。",
+  "termWindow.note.leave":
+    "このペインは、違う種類のペインと並んでいないので、外に出せません。",
   "termWindow.note.resize":
     "このタブのペインは 1 つだけなので、動かせる境目がありません。",
   "termWindow.note.zoom":
     "このタブのペインは 1 つだけなので、隠すペインがありません。",
-  "place.termWindow.title": "Terminal tab dialog",
+  "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "ターミナルのタブを出しているときに、リーダーの a で開きます。地図でペインを選んでから操作します。",
+    "ターミナルを使っているときに、リーダーの a で開きます。ブラウザと DB では、リーダーの a のあとに a を押します。地図でペインを選んでから操作します。",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
-    "Split the selected pane (then h j k l for the direction)",
+    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
+  "place.termWindow.leave":
+    "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
+  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",

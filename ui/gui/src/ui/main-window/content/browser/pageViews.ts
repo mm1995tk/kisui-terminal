@@ -92,6 +92,7 @@ export function createPageViews(props: {
     | "moveTab"
     | "openTab"
     | "showTabView"
+    | "onTabFocus"
     | "zoomTab"
   >;
   /** 開いているタブ全部（無くなったタブの webview を壊すため） */
@@ -100,6 +101,8 @@ export function createPageViews(props: {
   shown: () => readonly BrowserTab[];
   /** shown のうち、キーを向けているタブの id（ページのほかの Pane にキーがあれば undefined） */
   active: () => string | undefined;
+  /** 出しているタブ id のページに、キーが来た（ページを押した） */
+  onPageFocus: (id: string) => void;
   /** 画面全体の大きさ（webview の zoom。CSS ピクセルを論理ピクセルにする） */
   zoom: () => number;
   /** ページにキーがあっても受けるキー（リーダーと Shortcut） */
@@ -570,7 +573,19 @@ export function createPageViews(props: {
       }
     };
     raf = requestAnimationFrame(tick);
+    // ページを押すと、キーは OS がページに移し、画面には何も届かない。殻の知らせで、キーを向けている Pane を合わせる。
+    // 届くまでの間に、キーが画面（ターミナルなど）に移っていたら、古い知らせなので捨てる
+    let offFocus: (() => void) | undefined;
+    void props.os
+      .onTabFocus(({ tab }) => {
+        if (!document.hasFocus() && isShown(tab)) props.onPageFocus(tab);
+      })
+      .then((off) => {
+        if (disposed) off();
+        else offFocus = off;
+      });
     onCleanup(() => {
+      offFocus?.();
       disposed = true;
       native = false;
       setFrost(false);

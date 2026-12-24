@@ -4,6 +4,7 @@ import {
   selectedPane,
   type PaneCell,
   type PaneMapPort,
+  type What,
 } from "../../../features/terminal/paneMap.ts";
 import type { Direction } from "#base/panes/tree.ts";
 import { T } from "../../../i18n/index.ts";
@@ -47,8 +48,9 @@ function kindLabel(kind: PaneCell["kind"]): string {
 }
 
 /**
- * ターミナルのタブの Dialog（リーダーの `a`。#457）。今のターミナルのタブのペインを、画面と同じ配置の地図として並べ、
- * 1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・閉じる・フォーカスしているペインだけを出す・リサイズモードに入る）。
+ * ペインの Dialog（ターミナルでは、リーダーの `a`。ブラウザと DB では、その Dialog の `a`。#457・#753）。今のタブのペインを、画面と同じ配置の
+ * 地図として並べ、1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・自分だけのタブに出す・閉じる・フォーカスしているペインだけを
+ * 出す・リサイズモードに入る）。分けるときは、足すもの（ターミナル・ブラウザ・DB・別のタブ）を選べる。
  * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
  * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `t` `n`）。
  * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
@@ -78,8 +80,8 @@ export function TerminalWindow(props: {
   // 選んでいるペイン。選んでいたペインが無くなったら（閉じた・シェルが終わった）、今フォーカスがあるペインを選び直す
   const [want, setWant] = createSignal<string>();
   const selected = () => selectedPane(cells(), want());
-  // 分ける向きを待っているか（s のあと）
-  const [splitting, setSplitting] = createSignal(false);
+  // 分ける向きを待っている間（s のあと）、足すもの。待っていなければ undefined
+  const [adding, setAdding] = createSignal<What>();
   // できなかった理由（隠せるペインが無い、など）と、次に押すキーの案内。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;
@@ -92,7 +94,9 @@ export function TerminalWindow(props: {
     const id = selected();
     const c = cells().find((x) => x.id === id);
     return terminalWindowFooter({
-      splitting: splitting(),
+      splitting: adding() !== undefined,
+      kinds: props.panes.beside?.kinds ?? [],
+      canLeave: id !== undefined && !!props.panes.beside?.canLeave(id),
       empty: cells().length === 0,
       swappable:
         id !== undefined &&
@@ -107,24 +111,46 @@ export function TerminalWindow(props: {
     if (props.panes.closePane(id)) acted = true;
   }
 
+  /** 選んでいるペイン id の dir の側に、what を足す。 */
+  function split(what: What, dir: Direction, id: string) {
+    const { beside } = props.panes;
+    // 接続や別のタブを選ぶ Dialog が出るので、先に閉じる（選んだあとは、足したペインにキーが向く）
+    if (beside && (what === "db" || what === "tab")) {
+      props.onCancel(acted);
+      void beside.add(what, dir, id);
+      return;
+    }
+    acted = true;
+    // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
+    void (
+      beside ? beside.add(what, dir, id) : props.panes.splitPane(dir, id)
+    ).then((added) => {
+      if (added !== undefined) setWant(added);
+    });
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     const id = selected();
     // ペインを出せない間は、Esc（ModalCard）だけ
     if (id === undefined) return;
-    if (splitting()) {
-      const k = splitDirKey(e);
+    const what = adding();
+    if (what !== undefined) {
+      const k = splitDirKey(e, props.panes.beside?.kinds);
       if (!k) return;
       // Esc は、分けるのをやめるだけ（Dialog は閉じない。ModalCard に渡さない）
       e.preventDefault();
-      setSplitting(false);
-      setNote(undefined);
-      if (k.kind === "dir") {
-        acted = true;
-        // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
-        void props.panes.splitPane(k.dir, id).then((added) => {
-          if (added !== undefined) setWant(added);
-        });
+      if (k.kind === "what") {
+        setAdding(k.what);
+        setNote(
+          T("termWindow.note.split.what", {
+            what: T(`termWindow.what.${k.what}`),
+          }),
+        );
+        return;
       }
+      setAdding(undefined);
+      setNote(undefined);
+      if (k.kind === "dir") split(what, k.dir, id);
       return;
     }
     const k = terminalWindowKey(e);
@@ -141,13 +167,18 @@ export function TerminalWindow(props: {
         props.onFocusPane(id);
         break;
       case "split":
-        setSplitting(true);
+        setAdding("terminal");
         setNote(T("termWindow.note.split"));
         break;
       case "swap":
         // 場所だけが替わり、選んでいるペイン（id）はそのまま
         setWant(id);
         if (props.panes.swapPane(id, k.dir)) acted = true;
+        break;
+      case "leave":
+        if (props.panes.beside?.canLeave(id)) {
+          if (props.panes.beside.leave(id)) acted = true;
+        } else setNote(T("termWindow.note.leave"));
         break;
       case "close":
         close(id);
@@ -184,7 +215,7 @@ export function TerminalWindow(props: {
           note={
             <Show when={note()}>
               {(n) => (
-                <CardText role={splitting() ? "status" : "alert"}>
+                <CardText role={adding() !== undefined ? "status" : "alert"}>
                   {n()}
                 </CardText>
               )}
@@ -231,7 +262,7 @@ export function TerminalWindow(props: {
                 }}
                 onClick={() => {
                   setNote(undefined);
-                  setSplitting(false);
+                  setAdding(undefined);
                   setWant(c.id);
                 }}
                 onDblClick={() => props.onFocusPane(c.id)}

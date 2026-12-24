@@ -22,6 +22,8 @@ export type BrowserWindowKey =
   | { kind: "run" }
   /** 字で、その操作を行う */
   | { kind: "op"; op: BrowserOp }
+  /** このタブのペインの Dialog に替える（隣に並べる・入れ替える・閉じる。#753） */
+  | { kind: "panes" }
   /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す） */
   | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
@@ -51,6 +53,8 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
       return e.shiftKey ? null : { kind: "select", step: -1 };
     case "Enter":
       return e.shiftKey ? null : { kind: "run" };
+    case "a":
+      return { kind: "panes" };
     case "d":
       return { kind: "detach" };
     case "?":
@@ -103,6 +107,7 @@ export function browserWindowFooter(
           "bookmarks",
           "devtools",
         ]),
+        placeItem("browserWindow", "a", T("tabWindow.keys.panes")),
         ...(tab.page
           ? [
               placeItem(

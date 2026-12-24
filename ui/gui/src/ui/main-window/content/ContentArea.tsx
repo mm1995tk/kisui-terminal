@@ -130,6 +130,7 @@ export function ContentArea(props: {
         tabs: () => props.browserTabs.tabs().tabs,
         shown: visiblePages,
         active: () => pages.shownBrowserTab()?.id,
+        onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
         zoom: () => props.scale(),
         keys: () => interceptKeys(IS_MAC),
         resolve: pages.resolveFor,

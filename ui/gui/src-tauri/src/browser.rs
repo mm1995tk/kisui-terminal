@@ -123,6 +123,8 @@ const EVENT_TITLE: &str = "browser-title";
 const EVENT_POPUP: &str = "browser-popup";
 /// ページが自分を閉じた。タブを持っていた Detached Window が閉じたときも送る（画面は、どちらもタブを閉じる）。
 const EVENT_CLOSED: &str = "browser-closed";
+/// ページにキーが来た（押した・画面がキーを向けた。#753）。
+const EVENT_FOCUS: &str = "browser-focus";
 /// タブを持つ Window が替わった（Detached Window へ移した・Main Window へ戻した。#608）。Main Window の画面に送る。
 const EVENT_DETACHED: &str = "browser-detached";
 /// Detached Window の画面に送る知らせ（名前は `detached-window-` で始める。docs/design/detached-window.md）。
@@ -181,6 +183,11 @@ struct PopupEvent {
 
 #[derive(Serialize, Clone)]
 struct ClosedEvent {
+    tab: String,
+}
+
+#[derive(Serialize, Clone)]
+struct FocusEvent {
     tab: String,
 }
 
@@ -553,8 +560,18 @@ fn accept_key(
 
 /// ページのスクリプトが知らせた「Esc が押された」（`kisui-key://esc`。nonce が合うもの）か（browser_keys.js）。
 fn is_escape_notice(u: &Url, nonce: &str) -> bool {
+    is_notice(u, "esc", nonce)
+}
+
+/// ページのスクリプトが知らせた「ページにキーが来た」（`kisui-key://focus`。nonce が合うもの）か（browser_keys.js）。
+fn is_focus_notice(u: &Url, nonce: &str) -> bool {
+    is_notice(u, "focus", nonce)
+}
+
+/// `kisui-key://<what>` の知らせで、nonce が合うものか。
+fn is_notice(u: &Url, what: &str, nonce: &str) -> bool {
     u.scheme() == KEY_SCHEME
-        && u.host_str() == Some("esc")
+        && u.host_str() == Some(what)
         && !nonce.is_empty()
         && u.query_pairs().any(|(k, v)| k == "n" && v == nonce)
 }
@@ -692,6 +709,11 @@ fn on_new_window(
                 crate::browser_progress::Escape { tab },
             );
         });
+    } else if is_focus_notice(&u, nonce) {
+        // ページにキーが来た（browser_keys.js）。1 つの Tab にページとほかの Pane を並べていれば、画面が、キーを向けている Pane を
+        // このページにする（#753）。並べているのは Main Window の画面なので、そこへ送る
+        let tab = tab.to_string();
+        std::thread::spawn(move || tell_main(&app, EVENT_FOCUS, FocusEvent { tab }));
     } else if passkey::is_request(&u, nonce) {
         // ページがパスキーを求めた（browser_passkey_tell.js）。今の URL が許可サイトなら、外のブラウザで開く（passkey.rs）
         let lbl = label(tab);
@@ -2273,6 +2295,17 @@ mod tests {
             "abc"
         ));
         assert!(!is_escape_notice(&u("https://esc/?n=abc"), "abc"));
+    }
+
+    // ページにキーが来た知らせ（#753）は、nonce が合うものだけ受ける。Esc の知らせとは別
+    #[test]
+    fn focus_notices_need_the_nonce() {
+        let u = |s: &str| Url::parse(s).unwrap();
+        assert!(is_focus_notice(&u("kisui-key://focus?n=abc"), "abc"));
+        assert!(!is_focus_notice(&u("kisui-key://focus?n=abd"), "abc"));
+        assert!(!is_focus_notice(&u("kisui-key://focus?n="), ""));
+        assert!(!is_focus_notice(&u("kisui-key://esc?n=abc"), "abc"));
+        assert!(!is_escape_notice(&u("kisui-key://focus?n=abc"), "abc"));
     }
 
     // ページが自分を閉じた知らせは、nonce が合うものだけ受ける

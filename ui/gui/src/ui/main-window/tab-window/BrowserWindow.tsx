@@ -57,6 +57,8 @@ export function BrowserWindow(props: {
   run: (tab: string, op: BrowserOp) => void;
   /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
   onDetach: () => void;
+  /** このタブのペインの Dialog に替える（`a`） */
+  onPanes: () => void;
   /**
    * 閉じる。refocus なら、閉じたあと、今のページにキーを向け直す（操作をしたあと）。
    * refocus でなければ、開く前にキーがあった所に戻る（何もせずに Esc。キーをほかへ向ける操作も、その先が自分でキーを取る）
@@ -127,6 +129,9 @@ export function BrowserWindow(props: {
       }
       case "op":
         run(k.op);
+        break;
+      case "panes":
+        props.onPanes();
         break;
       case "detach": {
         // 新しいタブのページ（ページがまだ無い）は、移せない
