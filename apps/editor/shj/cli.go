@@ -19,7 +19,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/start"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/textview"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/caret"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
@@ -39,9 +38,6 @@ func Main() {
 			setLangFromConfig(dir)
 			cli.Help()
 			return
-		}
-		if arg == textViewArg {
-			os.Exit(runTextView(os.Args[2:]))
 		}
 		if ctlclient.IsSubcommand(arg) {
 			setLangFromConfig(dir)
@@ -144,32 +140,6 @@ func Main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-}
-
-// textViewArg starts the UI without a screen (ui/textview). It is not in the
-// help: kisui-terminal runs it for its prototype of the editor's screen.
-const textViewArg = "--text-view"
-
-// runTextView shows the one file of args on stdin and stdout, and returns the
-// exit code.
-func runTextView(args []string) int {
-	if len(args) != 1 {
-		return 2
-	}
-	// The language and the theme are the user's, as in the editor. A mistake in
-	// the settings does not stop a file from being shown.
-	cfg, _ := core.LoadConfig(filepath.Dir(args[0]), start.ConfigOptions())
-	cli.SetLangFrom(cfg)
-	guides := true
-	if cfg != nil {
-		core.UseTheme(cfg.Editor.Theme)
-		guides = cfg.Editor.IndentGuides
-	}
-	if err := textview.Serve(args[0], guides, os.Stdin, os.Stdout, cli.ErrText); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	return 0
 }
 
 // quitOnHangup quits p when the process gets SIGHUP (a closed terminal or pane).

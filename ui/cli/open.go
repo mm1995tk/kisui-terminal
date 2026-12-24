@@ -28,16 +28,15 @@ func runOpen(args []string) int {
 		inPane = true
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
-	// --app shows an app of kisui (cmd/kisui) in a pane, and --text the prototype
-	// of the editor's screen (core/server/textview.go), which shows any text file to
-	// read. Neither is in the help.
+	// --app shows an app of kisui (cmd/kisui) in a pane. --text is an older name of
+	// --app editor. Neither is in the help.
 	cmd, app := "open", ""
 	if i := slices.Index(args, "--app"); i >= 0 && i+1 < len(args) {
 		cmd, app = "open-app", args[i+1]
 		args = slices.Delete(slices.Clone(args), i, i+2)
 	}
 	if i := slices.Index(args, "--text"); i >= 0 {
-		cmd = "open-text"
+		cmd, app = "open-app", "editor"
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
 	if len(args) != 1 || args[0] == "" {

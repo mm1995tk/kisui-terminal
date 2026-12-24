@@ -130,7 +130,9 @@ func TestTheme(t *testing.T) {
 	defer core.ActivateTheme(was)
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
 	before := string(w.last["colors"])
-	core.UseTheme("light-plus")
+	other := *was
+	other.EditorBg = "#123456"
+	core.ActivateTheme(&other)
 	if got := next(t, s, w, "colors"); got == "" || got == before {
 		t.Error("the colors of the new theme are not sent")
 	}

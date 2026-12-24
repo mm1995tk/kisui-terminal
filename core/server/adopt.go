@@ -283,6 +283,14 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 	return nil
 }
 
+// knownExtras は、extras のうち、この serve が知っている種類のもの。
+func knownExtras(extras []extraPane) []extraPane {
+	return slices.DeleteFunc(slices.Clone(extras), func(e extraPane) bool {
+		_, file := fileKinds[e.Kind]
+		return !file && e.Kind != kindApp
+	})
+}
+
 // adoptWorkspaces はワークスペースと、連携している shj を作り直す。
 func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
@@ -296,7 +304,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			label:     hw.Label,
 			shell:     hw.Shell,
 			gws:       hw.Gws,
-			extras:    slices.Clone(hw.Extras),
+			extras:    knownExtras(hw.Extras),
 			shjs:      nil,
 			linked:    nil,
 			places:    maps.Clone(hw.Places),
@@ -326,7 +334,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 				Root:    shjRoot(hs.Root),
 				wsID:    hw.ID,
 				panes:   slices.Clone(hs.Panes),
-				extras:  slices.Clone(hs.Extras),
+				extras:  knownExtras(hs.Extras),
 				askedAt: time.Time{},
 			}
 			x.shjs = append(x.shjs, c)

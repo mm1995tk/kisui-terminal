@@ -30,7 +30,7 @@ const mediaChunk = 4 << 20
 // extraPane はターミナルでない欄。GUI へは Workspace.extras で届く。
 type extraPane struct {
 	ID string `json:"id"`
-	// Kind は欄の種類："video"・"image"・"pdf"（fileKinds）と、"text"（textview.go）、"app"（apps.go）。
+	// Kind は欄の種類："video"・"image"・"pdf"（fileKinds）と、"app"（apps.go）。
 	Kind string `json:"kind"`
 	// App は、動かす App の名前（"app" だけ）。
 	App string `json:"app,omitempty"`
@@ -181,9 +181,6 @@ func (w *wsManager) addExtra(wsID string, claim *paneShj, e extraPane) (string, 
 		st.extras = append(st.extras, e)
 	}
 	w.mu.Unlock()
-	if old != "" {
-		w.srv.texts.close(old)
-	}
 	// 入れ替えでなければ、場所は Window が決める
 	w.placePane(wsID, e.ID, panePlace{Target: "", Dir: "", Replaces: old})
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
@@ -206,7 +203,6 @@ func (w *wsManager) closeExtra(wsID, id string) {
 		}
 	}
 	w.mu.Unlock()
-	w.srv.texts.close(id)
 	w.srv.apps.close(id)
 	w.recompute()
 }

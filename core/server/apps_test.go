@@ -314,9 +314,6 @@ func TestAppPane(t *testing.T) {
 		t.Error("a path in a folder that does not exist opened")
 	}
 	file := startApp(t, w, openPane)
-	if err := w.c.Call(context.Background(), "text.open", map[string]any{"workspaceId": w.ws, "id": w.id}, nil); !isCode(err, rpc.CodeNotFound) {
-		t.Errorf("text.open of an app: %v", err)
-	}
 	pid := w.open().PID
 	if r := w.open(); r.PID != pid || r.Received != 0 {
 		t.Errorf("app.open again: %+v, want pid %d", r, pid)

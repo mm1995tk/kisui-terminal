@@ -692,7 +692,6 @@ func (w *wsManager) closeLocked(id string) {
 	delete(w.reg, id)
 	w.mu.Unlock()
 	for _, e := range extras {
-		w.srv.texts.close(e.ID)
 		w.srv.apps.close(e.ID)
 	}
 	w.recomputeLocked()
