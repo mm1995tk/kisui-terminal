@@ -103,9 +103,14 @@ class AppLink {
 
   stop(): void {
     if (this.phase === "ended") return;
-    // app.open の返事を待っているなら、番号が分かってからやめる（open）
-    if (this.phase === "up") this.leave(this.view);
+    if (this.phase === "up") {
+      this.flush(); // 同じ処理の中で send されたものは、まだ送っていない
+      this.leave(this.view);
+    }
+    // app.open の返事を待っているなら、番号が分かってから、送ってやめる（open）
+    const unsent = this.phase === "opening" ? this.pending : [];
     this.finish();
+    this.pending = unsent;
   }
 
   send(messages: readonly unknown[]): void {
@@ -154,8 +159,17 @@ class AppLink {
         this.end({ code: -1, error: e.reason });
       return;
     }
-    if (this.isEnded()) return this.leave(r.view);
     if (op !== this.op) return;
+    if (this.isEnded()) {
+      // 返事を待っている間にやめた（stop）
+      this.settle(r);
+      const messages = this.pending;
+      if (messages.length > 0)
+        // 断られても、もう送り直さない
+        this.s.request("app.send", { ...this.at, messages }).catch(() => {});
+      this.leave(r.view);
+      return;
+    }
     this.view = r.view;
     this.settle(r);
     this.phase = "up";

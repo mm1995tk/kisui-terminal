@@ -28,7 +28,7 @@ export interface AppPort {
   start(handlers: AppHandlers): () => void;
   /**
    * App に送る。App には、送った順に届く。つながる前・切れている間に送ったものは、つながってから届く
-   * （切れている間に App が終わっていたら捨てる）
+   * （切れている間に App が終わっていたら捨てる）。送ってすぐ見るのをやめても届くが、切れている間にやめたら捨てる
    */
   send(messages: readonly unknown[]): void;
 }
