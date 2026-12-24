@@ -7,7 +7,7 @@ import { createBorderDrag } from "./createBorderDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
 import { paneGap } from "./gap.ts";
-import { barPlace, panePlace } from "./place.ts";
+import { barPlace, isBehind, panePlace } from "./place.ts";
 import {
   layoutBars,
   layoutRects,
@@ -66,9 +66,10 @@ export function PaneGrid(props: {
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
   const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
+  const behind = (p: PaneContent) => isBehind(props.tab, props.behind, p);
   /** Pane p を持つ Tab（出している Tab が先） */
   const tabOf = (p: PaneContent): PaneTab =>
-    !props.behind || props.tab.panes.includes(p) ? props.tab : props.behind;
+    behind(p) ? props.behind! : props.tab;
   const visible = (p: PaneContent) => {
     const t = tabOf(p);
     return !t.zoomed || p.id === t.active;
@@ -86,12 +87,12 @@ export function PaneGrid(props: {
   // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
   const place = (p: PaneContent): Record<string, string> => {
     const t = tabOf(p);
-    return t === props.tab
-      ? panePlace(rects(), p.id, t.zoomed, paneGap())
-      : {
+    return behind(p)
+      ? {
           ...panePlace(behindRects(), p.id, t.zoomed, paneGap()),
           visibility: "hidden",
-        };
+        }
+      : panePlace(rects(), p.id, t.zoomed, paneGap());
   };
 
   // Tab を切り替えた直後、新しい Pane が描けるまで、前の Tab の Pane を前の位置・見た目のまま残す（createHold.ts）
@@ -101,7 +102,7 @@ export function PaneGrid(props: {
       place: place(p),
       hidden: !visible(p),
       active: p.id === props.tab.active,
-      behind: tabOf(p) !== props.tab,
+      behind: behind(p),
     }),
     seen: (v) => !v.behind,
     frame: () => ({

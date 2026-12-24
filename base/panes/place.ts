@@ -9,6 +9,16 @@ const MIN_GRIP = 6;
 
 const pct = (v: number) => `${v * 100}%`;
 
+/**
+ * Pane p が、見せずに描いたまま残している Tab（behind）のものか。出している Tab（tab）にもあれば、そちらのものとする。
+ * Tab のオブジェクトどうしは比べない（使う側が、読むたびに新しいオブジェクトを作って渡すことがある）。
+ */
+export const isBehind = <P>(
+  tab: { panes: readonly P[] },
+  behind: { panes: readonly P[] } | undefined,
+  p: P,
+): boolean => behind !== undefined && !tab.panes.includes(p);
+
 /** Pane id の場所（親の中の割合 rects と、すき間 gap から）。zoomed の間は、どの Pane も全体に広げる。 */
 export function panePlace(
   rects: ReadonlyMap<string, Rect>,

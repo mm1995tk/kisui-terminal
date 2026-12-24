@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { barPlace, draggedRatio, panePlace } from "./place.ts";
+import { barPlace, draggedRatio, isBehind, panePlace } from "./place.ts";
 import { layoutBars, layoutRects, type PaneLayout } from "./tree.ts";
 
 /** 左に a、右の上に b、右の下に c。 */
@@ -45,6 +45,20 @@ describe("panePlace", () => {
     assert.deepEqual(panePlace(one, "a", false, 8), { inset: "0" });
     assert.deepEqual(panePlace(rects, "b", true, 8), { inset: "0" });
     assert.deepEqual(panePlace(rects, "x", false, 8), { display: "none" });
+  });
+});
+
+describe("isBehind", () => {
+  const [a, b] = [{ id: "a" }, { id: "b" }];
+
+  it("残している Tab が無ければ、どの Pane も出している Tab のもの（Tab を読むたびに作り直して渡しても）", () => {
+    assert.equal(isBehind({ panes: [a] }, undefined, a), false);
+    assert.equal(isBehind({ panes: [] }, undefined, a), false);
+  });
+
+  it("残している Tab だけにある Pane は、見せない。両方にあれば見せる", () => {
+    assert.equal(isBehind({ panes: [a] }, { panes: [b] }, b), true);
+    assert.equal(isBehind({ panes: [a] }, { panes: [a, b] }, a), false);
   });
 });
 
