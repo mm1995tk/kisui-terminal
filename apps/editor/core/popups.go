@@ -1,0 +1,358 @@
+package core
+
+import (
+	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/agent"
+)
+
+// popups.go turns what is open over the screen into view.Popup: the small ones
+// here, those of the language servers in popupslsp.go, of the review of a pull
+// request in popupsreview.go, and the search window in popupssearch.go.
+
+// Popups is what is over the screen now, in the room r, from the bottom to the
+// top.
+func (a *Core) Popups(r Room) []view.Popup {
+	var out []view.Popup
+	add := func(p view.Popup, ok bool) {
+		if ok {
+			out = append(out, p)
+		}
+	}
+	add(a.findPopup())
+	add(a.pointPopup(r.Main))
+	add(a.completionPopup(r.Main))
+	add(a.hoverPopup(r.Main))
+	add(a.signaturePopup())
+	add(a.cardPopup(r.Main))
+	add(a.composerPopup(r.Main))
+	add(a.keysPopup(view.PopupMenu, a.SpaceMenu))
+	add(a.palettePopup())
+	add(a.searchPopup())
+	add(a.contextPopup())
+	add(a.proposalPopup())
+	add(a.keysPopup(view.PopupKeys, a.KeyHelp))
+	add(a.trustPopup())
+	add(a.cmdlinePopup())
+	add(a.confirmPopup())
+	return out
+}
+
+// FitPopups brings the state of the open popups that depends on the room they
+// have up to date for the frame about to be drawn: their scrolls, the widths of
+// their inputs, and what the search window previews.
+func (a *Core) FitPopups(r Room) {
+	a.fitHover(r.Main)
+	a.fitPalette()
+	a.fitSearch()
+	a.fitContext()
+	a.fitFind(r.Main.Width)
+	a.Cmd.Fit(a.ScreenW())
+	a.fitProposals()
+	a.fitReview(r.Main)
+}
+
+// ---- where a popup hangs ----
+
+// textAt is where the character at p of t's buffer is in the text that the pane
+// of t shows.
+func (a *Core) textAt(t *Tab, p buffer.Pos) view.AtText {
+	row := p.Row + a.under(t).In(0, p.Row)
+	if dv := a.DiffOf(t); dv != nil && len(dv.NewIdx) > 0 {
+		row = dv.NewIdx[min(p.Row, len(dv.NewIdx)-1)]
+	}
+	return view.AtText{ID: t.Path(), Row: row, Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
+}
+
+// CursorAt is where the cursor is in the texts that the pane of t shows: in that
+// of the base while it is on the left side of a diff.
+func (a *Core) CursorAt(t *Tab) view.AtText {
+	lt, dv := a.DiffLeft(t), a.DiffOf(t)
+	if lt == nil || dv == nil || len(dv.OldIdx) == 0 {
+		return a.textAt(t, t.Buf.Cur)
+	}
+	cur := lt.Buf.Cur
+	return view.AtText{
+		ID: basePaneID(t.Path()), Row: dv.OldIdx[min(cur.Row, len(dv.OldIdx)-1)], Rows: 1,
+		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
+	}
+}
+
+// TextTop is the row at the top of the view of the text of t, counted as
+// AtText.Row is.
+func (a *Core) TextTop(t *Tab) int {
+	if dv := a.DiffOf(t); dv != nil {
+		return dv.Start(t.Buf.ScrollRow)
+	}
+	_, top := a.TextBarRows(t)
+	return top
+}
+
+// ---- the parts of a popup ----
+
+// readText is a text that is only read, with nothing beside its lines: rows of
+// them are in view, cols cells wide (0 = the lines are not cut to a width), from
+// line top of total on.
+func readText(id string, lines []textline.Line, top, rows, cols, total int) view.Text {
+	return view.Text{
+		ID:     id,
+		Head:   view.NoBar(),
+		View:   style.Viewport{Top: top, Rows: rows, Cols: cols, Left: 0, Total: total},
+		Lines:  lines,
+		Edit:   nil,
+		Side:   view.SideNone,
+		Dim:    false,
+		Images: nil,
+		Bar:    nil,
+	}
+}
+
+// field is the input f with label before it.
+func (a *Core) field(f *widget.InputField, label string) view.Field {
+	return view.Field{
+		Label:       label,
+		Text:        f.Value(),
+		Cursor:      f.Position(),
+		Placeholder: a.say(f.Placeholder),
+		Focused:     f.Focused(),
+		Rows:        1,
+		Cols:        max(0, f.Width),
+		Shown:       []textline.Cols{f.Shown()},
+	}
+}
+
+// keyList is items as a list of keys and what they do.
+func (a *Core) keyList(items []KeyItem, flow view.Flow) view.List {
+	out := make([]view.Item, len(items))
+	for i, it := range items {
+		out[i] = view.Item{
+			Key: KeyName(it.Key), Mark: "", Label: []style.Span{view.Say(a.say(msg.T(it.Label)), "")}, Detail: nil, Kind: "",
+			Group: it.Group, Toggle: view.ToggleNone,
+		}
+	}
+	return view.List{Items: out, Active: -1, Top: 0, Total: len(out), Flow: flow, Empty: ""}
+}
+
+// expandTabs is s with spaces for its tabs.
+func expandTabs(s string) string { return strings.ReplaceAll(s, "\t", "    ") }
+
+// ---- the popups ----
+
+// findPopup is the find bar.
+func (a *Core) findPopup() (p view.Popup, ok bool) {
+	if !a.Find.Open {
+		return p, false
+	}
+	return view.Popup{
+		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "",
+		Fields: []view.Field{a.field(&a.Find.Input, a.say(findLabel()))}, Body: nil, Hint: a.say(findHint()),
+	}, true
+}
+
+// cmdlinePopup is the command line.
+func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
+	if !a.Cmd.Open {
+		return p, false
+	}
+	return view.Popup{
+		Name: view.PopupCmdline, At: view.AtPlace{Place: view.PlaceFoot}, Title: "",
+		Fields: []view.Field{a.field(&a.Cmd.input, a.say(a.Cmd.prefix()))}, Body: nil, Hint: "",
+	}, true
+}
+
+// confirmPopup is the question asked on the status line. Its list is the keys
+// that answer it, when they are not the key that asked.
+func (a *Core) confirmPopup() (p view.Popup, ok bool) {
+	question, yesNo, ok := a.asked()
+	if !ok {
+		return p, false
+	}
+	var body []view.View
+	if yesNo {
+		answer := func(key string) view.Item {
+			return view.Item{Key: key, Mark: "", Label: nil, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
+		}
+		body = []view.View{view.List{Items: []view.Item{answer("y"), answer("n")}, Active: -1, Top: 0, Total: 2, Flow: view.FlowLine, Empty: ""}}
+	}
+	return view.Popup{Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question), Fields: nil, Body: body, Hint: ""}, true
+}
+
+// keysPopup is the list of keys that open gives: the guide of the Space tree, or
+// the keys of the place that has them.
+func (a *Core) keysPopup(name view.PopupName, open func() (msg.Msg, []KeyItem, bool)) (p view.Popup, ok bool) {
+	title, items, ok := open()
+	if !ok || len(items) == 0 {
+		return p, false
+	}
+	return view.Popup{
+		Name: name, At: view.AtPlace{Place: view.PlaceCorner}, Title: a.say(title), Fields: nil,
+		Body: []view.View{a.keyList(items, view.FlowGrid)}, Hint: "",
+	}, true
+}
+
+// pointPopup is the bubble of the pointing, under the lines it points at.
+func (a *Core) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
+	t := a.CurText()
+	rows := a.BubbleRows(t)
+	if rows == 0 {
+		return p, false
+	}
+	start, end, _ := a.PointBubble(t)
+	at := a.textAt(t, buffer.Pos{Row: start, Col: 0})
+	at.Rows += a.textAt(t, buffer.Pos{Row: end, Col: 0}).Row - at.Row
+	if a.hasNoteRow(t, end) {
+		at.Rows++ // the note row of the last line
+	}
+	cur := a.Agent.Point.Cur()
+	cols := agent.TextW(r.Cols)
+	var lines []textline.Line
+	for i, s := range cur.Shown(cols, rows-2) { // without the borders
+		lines = append(lines, textline.Plain(i, []style.Span{view.Say(s, "")}))
+	}
+	return view.Popup{
+		Name: view.PopupPoint, At: at, Title: a.say(cur.Title), Fields: nil,
+		Body: []view.View{readText("", lines, 0, len(lines), cols, len(lines))}, Hint: a.say(cur.Hint),
+	}, true
+}
+
+// palettePopup is the palette. A question it asks has no list.
+func (a *Core) palettePopup() (p view.Popup, ok bool) {
+	if !a.Pal.Open {
+		return p, false
+	}
+	var body []view.View
+	if a.Pal.Prompt.IsZero() {
+		top, rows, total := a.Pal.InView()
+		items := make([]view.Item, len(rows))
+		for i, r := range rows {
+			items[i] = a.paletteItem(r, top+i == a.Pal.Sel)
+		}
+		body = []view.View{view.List{Items: items, Active: a.Pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
+	}
+	return view.Popup{
+		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "",
+		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: "",
+	}, true
+}
+
+func (a *Core) paletteItem(r PaletteItem, selected bool) view.Item {
+	label := a.text(r.Label)
+	hit := map[int]bool{}
+	for _, m := range r.Matched(label) {
+		hit[m] = true
+	}
+	var spans []style.Span
+	rs := []rune(cells.Visible(label)) // one rune for each one of label
+	for i := 0; i < len(rs); {
+		j := i
+		for j < len(rs) && hit[j] == hit[i] {
+			j++
+		}
+		if hit[i] {
+			spans = append(spans, view.Loud(string(rs[i:j]), style.StylePaletteHi))
+		} else {
+			spans = append(spans, view.Say(string(rs[i:j]), ""))
+		}
+		i = j
+	}
+	var detail []style.Span
+	if d := a.say(r.Detail); d != "" && d != "." {
+		detail = []style.Span{view.Say(d, besideStyle(selected))}
+	}
+	return view.Item{Key: "", Mark: "", Label: spans, Detail: detail, Kind: "", Group: false, Toggle: view.ToggleNone}
+}
+
+// besideStyle is the color of what is beside the words an item of a list is
+// about.
+func besideStyle(selected bool) style.Style {
+	if selected {
+		return style.StyleListSubSel
+	}
+	return style.StyleLineNo
+}
+
+// contextPopup is the text to paste to an agent.
+func (a *Core) contextPopup() (p view.Popup, ok bool) {
+	c := a.Agent.Context
+	if c == nil {
+		return p, false
+	}
+	all, rows := c.Lines(), a.contextRows()
+	end := min(len(all), c.Scroll+rows)
+	var lines []textline.Line
+	for i, l := range all[c.Scroll:end] {
+		lines = append(lines, textline.Plain(c.Scroll+i, []style.Span{view.Say(cells.Visible(expandTabs(l)), "")}))
+	}
+	return view.Popup{
+		Name: view.PopupContext, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("ctx.title")), Fields: nil,
+		Body: []view.View{readText("", lines, c.Scroll, rows, 0, len(all))}, Hint: "",
+	}, true
+}
+
+// proposalPopup is the change an agent asks to make, as a diff in one text.
+func (a *Core) proposalPopup() (p view.Popup, ok bool) {
+	pr := a.Proposals.First()
+	if pr == nil {
+		return p, false
+	}
+	rows := a.proposalRows()
+	var lines []textline.Line
+	for _, l := range pr.Lines[pr.Scroll:min(len(pr.Lines), pr.Scroll+rows)] {
+		span := view.Say(expandTabs(a.say(l.Text)), "")
+		var marks []style.Mark
+		switch l.Kind {
+		case '+':
+			marks = []style.Mark{{Kind: style.MarkAdded, Style: style.StyleDiffAddSign}}
+		case '-':
+			marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
+		case '@':
+			span.Style = style.StyleLineNo
+		}
+		line := textline.Plain(l.No, []style.Span{span})
+		line.Marks = marks
+		lines = append(lines, line)
+	}
+	text := readText(pr.Path, lines, pr.Scroll, rows, 0, len(pr.Lines))
+	text.Side = view.SideUnified
+	title := a.say(msg.T("idep.title", a.Rel(pr.Path)))
+	if n := a.Proposals.Len(); n > 1 {
+		title += a.say(msg.T("idep.waiting", n-1))
+	}
+	return view.Popup{Name: view.PopupProposal, At: view.AtPlace{Place: view.PlaceTop}, Title: title, Fields: nil, Body: []view.View{text}, Hint: ""}, true
+}
+
+// trustPopup is the question whether to trust the folder: what it means, and the
+// answers.
+func (a *Core) trustPopup() (p view.Popup, ok bool) {
+	if a.Trust.Ask == nil {
+		return p, false
+	}
+	q := a.Trust.Question(a.Root)
+	lines := make([]textline.Line, len(q.Lines))
+	for i, l := range q.Lines {
+		st := style.Style("")
+		if l.Note {
+			st = style.StyleLineNo
+		}
+		lines[i] = textline.Plain(i, []style.Span{view.Say(a.say(l.Text), st)})
+	}
+	answers := make([]view.Item, len(q.Choices))
+	for i, c := range q.Choices {
+		answers[i] = view.Item{Key: "", Mark: "", Label: []style.Span{view.Say(a.say(c), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
+	}
+	return view.Popup{
+		Name: view.PopupTrust, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("trust.title")), Fields: nil,
+		Body: []view.View{
+			readText("", lines, 0, len(lines), 0, len(lines)),
+			view.List{Items: answers, Active: q.Sel, Top: 0, Total: len(answers), Flow: view.FlowRows, Empty: ""},
+		},
+		Hint: a.say(msg.T("trust.hint")),
+	}, true
+}

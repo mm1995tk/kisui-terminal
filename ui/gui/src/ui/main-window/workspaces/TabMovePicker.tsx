@@ -7,7 +7,7 @@ import type { Row } from "../../../features/workspaces/rows.ts";
 import { ModalCard, CardTitle } from "../../components/Card.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
-import { openKeyList } from "../commands/KeyListDialog.tsx";
+import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 
 const rowId = (i: number) => `tab-move-row-${i}`;
 

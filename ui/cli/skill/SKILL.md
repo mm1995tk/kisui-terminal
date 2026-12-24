@@ -504,11 +504,11 @@ kisui machine terminal local --unset-shell
 
 ### kisui proxy: send a tab through the proxy of the window
 
-The window can send a terminal tab or a browser tab through its proxy, which records the HTTP and HTTPS exchanges of that tab in the proxy panel, and can hold its requests before they go out. These commands do what the proxy keys do, on the tab you point at. `<tab>` is the id or the name of a terminal tab or a browser tab, as for `kisui tab` (a database tab is refused). For a terminal tab, the panes opened after the proxy started use it (the environment variables are set in them); a browser tab reloads its page through the proxy. They work only in a pane of the user's computer (a pane on a remote machine is refused) and need the window. The keys of the window move to the panel (or back to the terminal) only when the tab is the one shown. kisui-terminal asks the user for no confirmation: use them when the user asks, or on the tabs you opened for the work. `kisui proxy` without one of these words is another thing: it runs a proxy by itself in your terminal.
+The window can send one pane (a terminal or a browser page) through its proxy, which records the HTTP and HTTPS exchanges of that pane in the proxy panel, and can hold its requests before they go out. These commands do what the proxy keys do, on the tab you point at. `<tab>` is the id or the name of a terminal tab or a browser tab, as for `kisui tab` (a database tab is refused). In a terminal tab the commands act on the pane that is on the proxy, or on the pane used last when none is. A running shell cannot be sent through the proxy, so `kisui proxy panel` adds a terminal pane on the proxy below it (the environment variables are set there); a browser tab reloads its page through the proxy. They work only in a pane of the user's computer (a pane on a remote machine is refused) and need the window. The keys of the window move to the panel (or back to the terminal) only when the tab is the one shown. kisui-terminal asks the user for no confirmation: use them when the user asks, or on the tabs you opened for the work. `kisui proxy` without one of these words is another thing: it runs a proxy by itself in your terminal.
 
 ### kisui proxy panel <tab>
 
-Open the proxy panel of the tab, and send the tab through the proxy if it is not yet.
+Open the proxy panel of the tab. If no pane of a terminal tab is on the proxy yet, a new pane that is on it is added; a browser tab starts going through the proxy.
 
 ```sh
 kisui proxy panel 'api server'
@@ -524,7 +524,7 @@ Stop sending the tab through the proxy (its panel closes too). A tab that is not
 
 ### kisui proxy hold [--off] <tab>
 
-Hold the requests of the tab before they go out, so that the user can forward, change or drop each in the panel (it opens). `--off` stops holding; while held requests wait in the panel, it is refused (the user forwards, changes or drops them there). The tab must be on the proxy (`kisui proxy panel` first). Holding stops every request of that tab until the user acts on it, so use it only when the user asks.
+Hold the requests of the pane before they go out, so that the user can forward, change or drop each in the panel (it opens). `--off` stops holding; while held requests wait in the panel, it is refused (the user forwards, changes or drops them there). The tab must be on the proxy (`kisui proxy panel` first). Holding stops every request of that pane until the user acts on it, so use it only when the user asks.
 
 ### The window itself: sidebar, display size, notices, character
 

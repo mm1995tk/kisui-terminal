@@ -1,7 +1,7 @@
 // サイドバーの zoom（sidebar.css の .sidebar の zoom: 0.84）の中で、画面の値と CSS の値を混ぜないための見張り（決まりは cssZoom.ts の頭のコメント）。
 // #709・#721 で同じ混ざりを 2 回直したので、3 回目を入れないよう、ソースの文面を読んで確かめる（動かさずに読む。architecture.test.ts と同じ）。
 //
-// 見る範囲（sidebar/ の下の .ts・.tsx。テストと stories は除く）:
+// 見る範囲（sidebar/ と、サイドバーに出す DB の木 apps/db/ui/tree/ の下の .ts・.tsx。テストと stories は除く）:
 //   A. 画面の値を読む（getBoundingClientRect・clientX/Y・pageX/Y・screenX/Y）ファイルは、cssZoom.ts を import している。
 //   B. style に位置・大きさ・transform を書く行（`.style.left = …`・`style={{ top: … }}` など）は、
 //      その行に cssZoom.ts の関数があるか、「zoom-outside:」のコメントが同じ行か直前の 6 行以内にある。
@@ -18,15 +18,23 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { appFiles } from "#apps/testFiles.ts";
+
 const root = new URL("./", import.meta.url);
 
-const files = readdirSync(root, { recursive: true, encoding: "utf8" })
-  .map((f) => f.replaceAll("\\", "/"))
-  .filter((f) => /\.tsx?$/.test(f) && !/\.(test|stories)\.tsx?$/.test(f))
-  .sort();
+const sources = new Map(
+  readdirSync(root, { recursive: true, encoding: "utf8" })
+    .map((f) => f.replaceAll("\\", "/"))
+    .sort()
+    .map((f): [string, URL] => [f, new URL(f, root)])
+    .concat([...appFiles(/^ui\/tree\//)])
+    .filter(([f]) => /\.tsx?$/.test(f) && !/\.(test|stories)\.tsx?$/.test(f)),
+);
+const files = [...sources.keys()];
 
 const READS_SCREEN = /\bgetBoundingClientRect\b|\b(?:client|page|screen)[XY]\b/;
-const IMPORTS_CSS_ZOOM = /\bfrom\s+"(?:\.\.?\/)+cssZoom\.ts"/;
+const IMPORTS_CSS_ZOOM =
+  /\bfrom\s+"(?:(?:\.\.?\/)+|#gui\/ui\/main-window\/sidebar\/|#gui\/ui\/components\/)cssZoom\.ts"/;
 const CSS_ZOOM_FN =
   /\b(?:screenToCss|cssToScreen|cssHeight|effectiveZoom|multiplyZooms)\b/;
 const OUTSIDE = /zoom-outside:/;
@@ -40,7 +48,7 @@ const WRITES_STYLE = new RegExp(
 const CLEARS_ONLY = /=\s*(?:""|''|null)\s*;?\s*$/;
 
 function sourceOf(f: string): string {
-  return readFileSync(new URL(f, root), "utf8");
+  return readFileSync(sources.get(f)!, "utf8");
 }
 
 /** B に当たる行（style に位置・大きさ・transform を書いていて、変換も印も無い行）を「ファイル:行」で返す。 */
@@ -62,6 +70,7 @@ describe("サイドバーの zoom の中で、画面の値と CSS の値を混�
   it("sidebar/ の .ts・.tsx を読んでいる", () => {
     assert.ok(files.includes("drag.ts"));
     assert.ok(files.includes("Sidebar.tsx"));
+    assert.ok(files.includes("apps/db/ui/tree/DbTree.tsx"));
   });
 
   it("A: 画面の値を読むファイルは cssZoom.ts を import している（zoom の外に出すなら zoom-outside: の印）", () => {

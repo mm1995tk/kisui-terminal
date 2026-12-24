@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { Session } from "../sessions/session.ts";
-import type { TermGroup } from "../terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { createPrimaryShj, shjPaneOf } from "./primaryShj.ts";
 
 const ws = (over: Partial<Workspace> = {}): Workspace => ({

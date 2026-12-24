@@ -7,6 +7,8 @@
 
 import type { JSX } from "solid-js";
 
+import type { Layer } from "./layer.ts";
+
 /** Pane に入れるもの 1 つ。同じ Pane には、いつも同じオブジェクトを渡す（別のオブジェクトを渡すと、作り直す）。 */
 export interface PaneContent {
   /** Tab の中で重ならない id。分割の木（tree.ts）の葉と同じ */
@@ -21,6 +23,8 @@ export interface PaneContent {
    * 前の Tab の Pane のうち真のものを、前の場所に残す（空の Pane を見せない）
    */
   readonly drawsLater?: boolean;
+  /** 傍受できる、この Pane の通信の層。省くと、傍受できる通信は無い */
+  readonly layers?: readonly Layer[];
 }
 
 /** 土台が、Pane の中身に渡すもの。 */

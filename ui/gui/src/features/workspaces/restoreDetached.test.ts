@@ -20,6 +20,7 @@ const S_DB: SavedTab = { kind: "db", id: "db1" };
 function view(over: Partial<RestoreView> = {}): RestoreView {
   return {
     tabs: () => [BROWSER, TERM, DB],
+    members: (t) => [t],
     browser: true,
     browserReady: () => true,
     browserUrl: () => "https://example.com/",
@@ -119,5 +120,36 @@ describe("前の起動で Detached Window にあったタブを開き直す（#6
     await new Promise((res) => setTimeout(res, 0));
     r.run();
     assert.deepEqual(calls, ["drop gone", "open term", "open db", "drop db1"]);
+  });
+});
+
+describe("1 つの Tab に並べていた中身を、一緒に開き直す（#753）", () => {
+  const members = () => [TERM, BROWSER];
+
+  it("全部が開き直せるようになるまで待ち、1 つでも開き直せなければ、どれも開き直さない", () => {
+    const step = (over: Partial<RestoreView>) =>
+      restoreStep(S_BROWSER, view({ members, ...over })).kind;
+    assert.equal(step({}), "open");
+    assert.equal(step({ serveWorkspaces: () => undefined }), "wait");
+    assert.equal(step({ serveWorkspaces: () => [] }), "drop");
+  });
+
+  it("中身ごとに覚えていても、移すのは 1 回だけ", async () => {
+    const opened: TabRef[] = [];
+    const dropped: SavedTab[] = [];
+    const r = new DetachedRestorer({
+      os: {
+        saved: async () => [S_TERM, S_BROWSER],
+        drop: async (t) => void dropped.push(t),
+      },
+      view: view({ members }),
+      open: async (t) => void opened.push(t),
+      onChange: () => r.run(),
+    });
+    await r.load();
+    await new Promise((f) => setTimeout(f, 0));
+    r.run();
+    assert.deepEqual(opened, [TERM]);
+    assert.deepEqual(dropped, []);
   });
 });

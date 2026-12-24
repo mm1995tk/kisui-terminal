@@ -34,7 +34,10 @@ import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
 // 順は、キーの一覧 → トースト → サイドバー → Workspace switcher → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
-import { KeyListDialog, openKeyList } from "./commands/KeyListDialog.tsx";
+import {
+  KeyListDialog,
+  openKeyList,
+} from "../modules/commands/KeyListDialog.tsx";
 import {
   CopiedToast,
   copiedNotice,
@@ -55,7 +58,7 @@ import {
   openClipboardHistory,
 } from "./clipboard/ClipboardHistoryDialog.tsx";
 import { LeaderMenu } from "./commands/LeaderMenu.tsx";
-import { BookmarkDialog } from "./content/browser/BookmarkDialog.tsx";
+import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import type { WindowEls } from "./els.ts";
 import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
 import { MicDialog } from "./mic/MicDialog.tsx";
@@ -70,7 +73,7 @@ import { createPaneResize } from "./paneResize.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
-import { DbDialogs } from "./db/DbDialogs.tsx";
+import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
 import { FileTreeDialogs } from "./sidebar/file-tree/FileTreeDialogs.tsx";
 import { TabWindows } from "./tab-window/TabWindows.tsx";
@@ -208,8 +211,11 @@ function MainWindow(props: {
     workspaceContext,
     downloads,
     tabs,
+    tabPanes,
+    beside,
     scale,
     proxy,
+    detach,
     mic,
     commands,
   } = createFeatures({
@@ -270,17 +276,19 @@ function MainWindow(props: {
   // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
-  const termLayout = () =>
-    terminals.zoomed() ? undefined : terminals.termLayout();
+  const termLayout = () => {
+    const t = tabPanes.shown();
+    if (t?.mixed) return t.zoomed ? undefined : t.tree;
+    return terminals.zoomed() ? undefined : terminals.termLayout();
+  };
   const resize = createPaneResize({
     store: ports.store,
     tabsHeight: props.tabsHeight,
     els,
     focus: workspaces.focus,
     rows: workspaces.rows,
-    termGroup: terminals.termGroup,
+    tabPanes,
     termLayout,
-    termBars: terminals.termBars,
     changesOf: changes.changesOf,
     walking: workspaces.walking,
     dbShown: () => db.shownDbTab() !== undefined,
@@ -340,6 +348,7 @@ function MainWindow(props: {
     shownBrowserTab: pages.shownBrowserTab,
     shownDbTab: db.shownDbTab,
     termGroup: terminals.termGroup,
+    mixedShown: () => tabPanes.shown()?.mixed !== undefined,
     runCommand: commands.runCommand,
     endWalk: workspaces.endWalk,
     focusUi,
@@ -448,6 +457,9 @@ function MainWindow(props: {
           browser={browser}
           empty={workspaces.currentEmpty()}
           terminals={terminals}
+          tabPanes={tabPanes}
+          detached={(r) => detach?.isDetached(r) ?? false}
+          focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}
           db={db}
@@ -493,7 +505,8 @@ function MainWindow(props: {
           setTabWindow(undefined);
           if (refocus) focusTerminal();
         }}
-        terminals={terminals}
+        tabPanes={tabPanes}
+        beside={beside}
         accent={sessions.colors()[terminals.termTarget() ?? ""]}
         onResizeMode={() => resize.enterResize("panes")}
         db={db}

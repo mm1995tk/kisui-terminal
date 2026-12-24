@@ -17,7 +17,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                     | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`i18n/i18n.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                       | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`content/browser/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`apps/browser/ui/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                            | 未確認   |
 
 点検した対象と、していない対象：
@@ -54,18 +54,18 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 - **再現する操作**：リーダー `m`・`w`・`o B`（#459 からは、ブラウザのタブでリーダー `a` → `B`）・`y`・`t m`（#454 からはリーダーに無い。設定の Shortcut の `tab.moveTo`）・`c s` で、それぞれの Dialog を開いて Key footer を見比べる。
 - **利用者への影響**：同じ「選ぶ・決める・やめる」が、Dialog ごとに違う場所・違う字・違う順で出る。操作の多い Dialog ではヒントが 2〜3 行になり、基本の操作が埋もれる。
 - **そろえ方**（4.7 の決まり。#487 で変えた）：#306 では、Key footer（共通フッタ）には基本操作だけを、どの Dialog でも同じ順・同じ字で出し、詳しい操作は `?` で出すとした。#487 で、Key footer に今効く操作を全部、何に効くかの見出し付きの行で出し、どの Dialog でも同じキーは出さない決まりに変えた。`?` の一覧は、その Dialog のキーだけを出す。
-- **根拠**：`ui/components/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`ui/main-window/commands/KeyListDialog.tsx`。
+- **根拠**：`ui/components/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`ui/modules/commands/KeyListDialog.tsx`。
 - **優先度**：中。
 
 まだ文のままのヒント（そろえていない。5 章の案 G）：
 
-| 所                                      | 今の出し方                                                         | 根拠                                                     |
-| --------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
-| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `content/browser/FindBar.tsx` の `find.hint`             |
-| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `content/browser/NewTabPage.tsx` の `newTab.hint`        |
-| リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/AddMachine.tsx`                                |
-| キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
-| 確認の Dialog・ssh の質問・ファイル転送 | ボタンだけ（`Enter`・`Esc` の案内は無い）                          | 4.4 の決まりどおり。意図した差                           |
+| 所                                      | 今の出し方                                                         | 根拠                                                                |
+| --------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/FindBar.tsx` の `find.hint`                        |
+| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/NewTabPage.tsx` の `newTab.hint`                   |
+| リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/AddMachine.tsx`                                           |
+| キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `ui/modules/commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
+| 確認の Dialog・ssh の質問・ファイル転送 | ボタンだけ（`Enter`・`Esc` の案内は無い）                          | 4.4 の決まりどおり。意図した差                                      |
 
 ### 3.2 入力エラーと失敗の色（未確定）
 
@@ -88,7 +88,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | マシンを一覧から外す         | マシンのダイアログの `d`・見出しのメニュー                                                                  | 聞かずに外す（接続は切るが、マシン側の kisui serve とタブは残る）                        | `features/sessions/controller.ts` の `removeFromSidebar`                                     |
 | マシンを切る                 | マシンのダイアログの `x`・右下の知らせ                                                                      | 聞かずに切る（つなぎ直せる）                                                             | 同上の `disconnect`                                                                          |
 | ファイル・フォルダを削除する | ファイルツリーの `d`・メニュー                                                                              | 確認の Dialog（フォルダは「中身も消える。元に戻せない」と出す）                          | `sidebar/file-tree/TreeDialogs.tsx`                                                          |
-| ブックマークを消す           | ブックマークの一覧の Ctrl+D                                                                                 | 聞かずに消す                                                                             | `features/browser/bookmarksStore.ts`                                                         |
+| ブックマークを消す           | ブックマークの一覧の Ctrl+D                                                                                 | 聞かずに消す                                                                             | `apps/browser/features/bookmarksStore.ts`                                                    |
 
 - **再現する操作**：タブが 2 つあるワークスペースを、サイドバーの ✕ と、Workspace switcher の `x` で閉じて比べる。
 - **利用者への影響**：同じワークスペースを閉じるのに、入口で確認の回数が違う。サイドバーの ✕ は、押し違いでタブをまとめて閉じる（シェルだけなら確認なし）。

@@ -166,6 +166,7 @@ func TestShellOfWorkspace(t *testing.T) {
 		keepOnExit: false,
 		name:       "",
 		ancestors:  nil,
+		proxy:      false,
 	})
 	if err != nil {
 		t.Fatal(err)

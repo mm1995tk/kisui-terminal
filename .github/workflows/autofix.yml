@@ -1,6 +1,6 @@
 name: LSP のヒントの自動修正を当てる
 
-# kisui と shj（apps/shijimi-editor/）の両方を直す。
+# kisui と shj（apps/editor/）の両方を直す。
 # scripts/autofix.sh（gopls のヒントのクイックフィックス・使われていない import の削除・
 # clippy の機械で当てられる提案・Nix の使われていない let の削除・整形）を main で動かし、直したものがあれば、
 # nix flake check が通ったときだけ main に commit して push する。

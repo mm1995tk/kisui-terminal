@@ -1,9 +1,10 @@
-// プロキシのパネル（#409）。今出しているタブ（ターミナルのタブ・内蔵ブラウザのタブ）の通信の一覧（FlowList.tsx）と、
+// プロキシのパネル（#409）。今の Tab の、通している Pane（ターミナル・内蔵ブラウザのページ）1 つの通信の一覧（FlowList.tsx）と、
 // 選んだ通信の中身（FlowDetail.tsx）を、グリッドの場所の右側に出す。何を出すか・操作の中身は features/proxy/controller.ts。
 // 要求を止めるのを入れていれば（#411）、止めている要求を選んだときに、流す・書き換える・捨てるの並びを中身の上に出す。
 // ここは、枠と、キーの受け口を持つ。キーがパネルにある間のキーは、場所のキー（features/proxy/keys.ts。`?` の一覧は placeKeys.ts の proxy）。
-import { onCleanup, Show, type JSX } from "solid-js";
+import { For, onCleanup, Show, type JSX } from "solid-js";
 
+import type { Layer } from "#base/panes/layer.ts";
 import { isHelpKey } from "../../../../features/commands/placeKeys.ts";
 import type {
   ProxyPanelState,
@@ -23,11 +24,22 @@ import { PanelBar } from "./PanelBar.tsx";
 import { RequestEditor } from "./RequestEditor.tsx";
 import styles from "./ProxyPanel.module.css";
 
+/** 層の切り替えのボタンの字と説明。 */
+const LAYER_TEXT = {
+  http: { name: "proxy.layer.http", hint: "proxy.layer.http.hint" },
+  sql: { name: "proxy.layer.sql", hint: "proxy.layer.later" },
+  tcp: { name: "proxy.layer.tcp", hint: "proxy.layer.later" },
+} as const;
+
 /** プロキシのパネル。 */
 export function ProxyPanel(props: {
   panel: ProxyPanelState;
   /** タブのマシンの名前（ターミナルのタブのとき、どのマシンのプロキシかを出す） */
   machine: string;
+  /** この Pane の、傍受できる通信の層（base/panes/app.ts の PaneContent.layers） */
+  layers: readonly Layer[];
+  /** 層の傍受を切り替える */
+  onLayer: (layer: Layer) => void;
   onSelect: (id: number) => void;
   onStep: (to: "next" | "prev" | "first" | "last") => void;
   onSide: (side?: ProxySide) => void;
@@ -104,6 +116,7 @@ export function ProxyPanel(props: {
     else if (k === "side") props.onSide();
     else if (k === "edit") props.onEdit();
     else if (k === "hold") props.onHold();
+    else if (k === "http") props.onLayer("http");
     else if (k === "forward" || k === "drop") props.onRelease(k);
     else props.onStep(k);
   }
@@ -135,10 +148,26 @@ export function ProxyPanel(props: {
                 {T("proxy.hold.count", { count: heldCount() })}
               </span>
             </Show>
+            <For each={props.layers}>
+              {(l) => (
+                <button
+                  type="button"
+                  class={styles.layerButton}
+                  tabIndex={-1}
+                  aria-pressed={props.panel.scope.layers.includes(l)}
+                  title={T(LAYER_TEXT[l].hint)}
+                  onClick={() => props.onLayer(l)}
+                >
+                  {T(LAYER_TEXT[l].name)}
+                </button>
+              )}
+            </For>
             <button
               type="button"
               class={styles.holdButton}
               tabIndex={-1}
+              // 記録していない間は、要求を止められない
+              disabled={props.panel.scope.layers.length === 0}
               aria-pressed={props.panel.scope.holding}
               title={T("proxy.hold.hint")}
               onClick={() => props.onHold()}
@@ -153,7 +182,13 @@ export function ProxyPanel(props: {
       <FlowList
         flows={props.panel.scope.flows}
         selected={props.panel.selected}
-        empty={term() ? T("proxy.empty.term") : T("proxy.empty.browser")}
+        empty={
+          props.panel.scope.layers.length === 0
+            ? T("proxy.empty.off")
+            : term()
+              ? T("proxy.empty.term")
+              : T("proxy.empty.browser")
+        }
         onSelect={props.onSelect}
       />
       <div class={styles.detail}>
@@ -248,6 +283,12 @@ export function ProxyPanel(props: {
                       label: props.panel.scope.holding
                         ? T("proxy.hint.holdOff")
                         : T("proxy.hint.hold"),
+                    },
+                    {
+                      keys: ["t"],
+                      label: props.panel.scope.layers.includes("http")
+                        ? T("proxy.hint.httpOff")
+                        : T("proxy.hint.http"),
                     },
                     { keys: ["?"], label: T("basic.help") },
                     { keys: ["Esc"], label: T("proxy.hint.back") },

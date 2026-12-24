@@ -14,12 +14,12 @@ import {
   formatDuration,
   formatSize,
   oldestHeld,
+  paneScope,
   parseHeaders,
   scopeKey,
   statusKind,
   statusText,
   stepSelection,
-  wsScope,
 } from "./model.ts";
 
 const flow = (id: number, over: Partial<ProxyFlow> = {}): ProxyFlow => ({
@@ -138,9 +138,9 @@ describe("プロキシの通信の一覧", () => {
   });
 
   it("scope の名前は、kisui serve との取り決めの形", () => {
-    assert.equal(wsScope("w3"), "ws:w3");
+    assert.equal(paneScope("t3"), "pane:t3");
     assert.equal(browserScope("tabc"), "browser:tabc");
-    assert.notEqual(scopeKey("@local", "ws:w1"), scopeKey("host", "ws:w1"));
+    assert.notEqual(scopeKey("@local", "pane:t1"), scopeKey("host", "pane:t1"));
   });
 });
 

@@ -1,0 +1,109 @@
+package core
+
+import (
+	"path/filepath"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/palette"
+)
+
+// Palette is the palette (core/internal/feature/palette) with what follows its
+// answer. The palette says which row was picked or what was entered; what that
+// means is known to who opened it, so it is kept here beside the state.
+type Palette struct {
+	palette.State
+
+	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
+	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
+	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
+}
+
+func newPalette(text func(msg.Msg) string) *Palette {
+	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil, onWanted: nil}
+	return &p
+}
+
+// Show opens the palette on the files under root and the commands, with initial
+// typed in: Space f, or with ">" the command palette.
+func (p *Palette) Show(root, initial string) []Effect {
+	p.State.Show(root, initial)
+	return nil
+}
+
+// Ask opens the palette as a question; onSubmit receives what is entered.
+func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Effect) []Effect {
+	p.State.Ask(prompt, initial)
+	p.onSubmit = onSubmit
+	return nil
+}
+
+// Pick opens the palette as a list to pick from; onPick receives the index into
+// items.
+func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Effect) []Effect {
+	p.State.Pick(title, items)
+	p.OnPick = onPick
+	return nil
+}
+
+// pickLive is Pick for a list that a language server filters (paletteDid,
+// lspui.Relist): onWanted asks it for the rows that match the input.
+func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted func(lspui.SymbolsWanted) []Effect) []Effect {
+	p.State.PickLive(title)
+	p.OnPick, p.onWanted = onPick, onWanted
+	return nil
+}
+
+// paletteDid does what the outcomes of the palette ask of the editor.
+func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
+	var effs []Effect
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case palette.Picked:
+			if a.Pal.OnPick != nil {
+				effs = append(effs, a.Pal.OnPick(o.Index)...)
+			}
+		case palette.Answered:
+			if a.Pal.onSubmit != nil {
+				effs = append(effs, a.Pal.onSubmit(o.Text)...)
+			}
+		case palette.Open:
+			a.pushJump()
+			if a.OpenFile(filepath.Join(a.Root, o.File)) {
+				effs = append(effs, a.SetFocus(FocusEditor)...)
+			}
+		case palette.Run:
+			effs = append(effs, a.Commands[o.Index].run(a)...)
+		case palette.Line:
+			effs = append(effs, a.ExecCommand(o.Text)...)
+		case palette.Typed:
+			effs = append(effs, a.lspDid(a.LspUI.Symbols.Typed())...)
+		}
+	}
+	return effs
+}
+
+// paletteCommands is the commands as the palette lists them.
+func (a *Core) paletteCommands() []palette.Command {
+	cmds := make([]palette.Command, len(a.Commands))
+	for i, c := range a.Commands {
+		cmds[i] = palette.Command{Name: c.Name, Key: c.Key}
+	}
+	return cmds
+}
+
+// paletteInput passes a key or a paste to the open palette.
+func (a *Core) paletteInput(in keys.Event) []Effect {
+	return a.paletteDid(a.Pal.Take(a.pasted(in), a.paletteCommands()))
+}
+
+// PaletteWidth is the width of the palette window.
+func (a *Core) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
+
+// fitPalette filters the palette's list and sizes its input, while it is open.
+func (a *Core) fitPalette() {
+	if a.Pal.Open {
+		a.Pal.Fit(a.paletteCommands(), a.PaletteWidth())
+	}
+}

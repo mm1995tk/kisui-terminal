@@ -121,6 +121,34 @@ function mapPanes(
   return a === n.a && b === n.b ? n : { ...n, a, b };
 }
 
+/** 欄の id を f で付け替えた木（形と割合は同じ）。どれも替わらなければ同じ木。 */
+export function renamePanes(
+  n: PaneLayout,
+  f: (id: string) => string,
+): PaneLayout {
+  return mapPanes(n, (x) => {
+    const id = f(x.pane);
+    return id === x.pane ? x : { pane: id };
+  });
+}
+
+/** 欄 id の場所に、木 sub を入れた木。id が無ければ同じ木。 */
+export function graftPane(
+  n: PaneLayout,
+  id: string,
+  sub: PaneLayout,
+): PaneLayout {
+  return mapPanes(n, (x) => (x.pane === id ? sub : x));
+}
+
+/** 木を、keep の欄だけにしたもの（外した欄は隣が埋める）。1 つも残らなければ undefined。どれも外さなければ同じ木。 */
+export function keepPanes(
+  n: PaneLayout | undefined,
+  keep: (id: string) => boolean,
+): PaneLayout | undefined {
+  return prune(n, new Set(layoutPanes(n).filter(keep)), new Set());
+}
+
 /** 欄 target を dir に分けて、欄 id を足した木。target が無ければ同じ木。 */
 export function splitPane(
   n: PaneLayout,

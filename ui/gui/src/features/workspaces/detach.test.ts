@@ -13,12 +13,19 @@ function setup(
   held: Record<string, string>,
   connected = true,
   pageReady: () => Promise<boolean> = async () => true,
+  members: (t: TabRef) => TabRef[] = (t) => [t],
+  fails?: TabRef["kind"],
 ) {
   const calls: string[] = [];
   const cannot: string[] = [];
   const os: DetachOs = {
-    detach: async (t) => void calls.push(`detach ${t.kind}`),
+    detach: async (t, into) => {
+      calls.push(`detach ${t.kind}${into ? ` into ${into}` : ""}`);
+      if (t.kind === fails) throw new Error("no page");
+      return into ?? "detached-9";
+    },
     attach: async (t) => void calls.push(`attach ${t.kind}`),
+    closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
     onRequest: async () => () => {},
   };
@@ -26,6 +33,9 @@ function setup(
     createDetach({
       os,
       holder: (t) => held[t.kind],
+      members,
+      tabs: () => [],
+      closeTabs: () => {},
       tabOf: () => undefined,
       shown: () => undefined,
       connected: () => connected,
@@ -61,6 +71,66 @@ describe("タブを Detached Window へ移す・戻す（#614）", () => {
     assert.deepEqual(calls, ["focus detached-1"]);
     assert.equal(d.isDetached(TERM), true);
     assert.equal(d.isDetached(BROWSER), false);
+  });
+});
+
+describe("種類の違う Pane を並べた Tab を移す・戻す（#753）", () => {
+  const DB: TabRef = {
+    kind: "db",
+    id: "d1",
+    target: "@local",
+    connection: "c",
+  };
+  const together = () => [TERM, DB, BROWSER];
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("最初の中身で作った Window に、残りも入れる。移せないことのあるブラウザのページから移す", async () => {
+    const { d, calls } = setup({}, true, undefined, together);
+    d.toggle(TERM);
+    await settle();
+    assert.deepEqual(calls, [
+      "detach browser",
+      "detach term into detached-9",
+      "detach db into detached-9",
+    ]);
+  });
+
+  it("途中で移せなければ、移した分を戻す", async () => {
+    const { d, calls } = setup({}, true, undefined, together, "db");
+    d.toggle(TERM);
+    await settle();
+    assert.deepEqual(calls, [
+      "detach browser",
+      "detach term into detached-9",
+      "detach db into detached-9",
+      "attach browser",
+      "attach term",
+    ]);
+  });
+
+  it("どれを選んでいても、全部を戻す", async () => {
+    const all = { term: "detached-1", db: "detached-1", browser: "detached-1" };
+    const { d, calls } = setup(all, true, undefined, together);
+    d.toggle(DB);
+    await settle();
+    assert.deepEqual(calls, ["attach term", "attach db", "attach browser"]);
+  });
+});
+
+describe("中身の一部だけが Detached Window にある Tab（マシンの接続を外した。#753）", () => {
+  const together = () => [TERM, BROWSER];
+
+  it("持たれていない中身を選んでいても、残りを戻す・Window を前に出す", async () => {
+    const { d, calls } = setup(
+      { browser: "detached-1" },
+      true,
+      undefined,
+      together,
+    );
+    assert.equal(d.reveal(TERM), true);
+    d.toggle(TERM);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(calls, ["focus detached-1", "attach browser"]);
   });
 });
 

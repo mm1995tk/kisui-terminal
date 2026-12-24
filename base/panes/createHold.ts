@@ -29,6 +29,8 @@ export interface Hold<L, V, F> {
 export function createHold<L, V, F>(deps: {
   links: Accessor<readonly L[]>;
   view: (link: L, index: number) => V;
+  /** この見た目のペインが、見えているか。見えていないペインは残さず、描けるのも待たない。省くと、どれも見えている */
+  seen?: (view: V) => boolean;
   frame: Accessor<F>;
 }): Hold<L, V, F> {
   // 最初の画面を描けたペイン
@@ -47,7 +49,14 @@ export function createHold<L, V, F>(deps: {
       const next = views();
       const frame = deps.frame();
       const d = drawn();
-      const held = heldCells(prev.held, prev.views, next, (l) => d.has(l));
+      const seen = deps.seen ?? (() => true);
+      const ready = (l: L) => {
+        const v = next.get(l);
+        return d.has(l) || (v !== undefined && !seen(v));
+      };
+      const held = heldCells(prev.held, prev.views, next, ready).filter((h) =>
+        seen(h.view),
+      );
       return {
         views: next,
         frame,

@@ -351,7 +351,8 @@
   color: var(--state-warning);
 }
 /* ボタン（.button）と同じ形を小さく */
-.holdButton {
+.holdButton,
+.layerButton {
   height: 28px;
   padding: 0 var(--space-12);
   border: 1px solid var(--button-border);
@@ -362,11 +363,17 @@
   font-weight: var(--button-weight);
   cursor: pointer;
 }
-.holdButton:hover {
+.holdButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.holdButton:hover:not(:disabled),
+.layerButton:hover {
   background: var(--button-bg-hover);
   border-color: var(--button-border-hover);
 }
-.holdButton[aria-pressed="true"] {
+.holdButton[aria-pressed="true"],
+.layerButton[aria-pressed="true"] {
   border-color: var(--state-warning);
   color: var(--state-warning);
 }

@@ -3,7 +3,7 @@
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
 
-import type { BrowserOs } from "../../features/browser/os.ts";
+import type { BrowserOs } from "#apps/browser/features/os.ts";
 import {
   afterKeyUp,
   IDLE,
@@ -17,7 +17,7 @@ import {
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
-import type { TermGroup } from "../../features/terminal/group.ts";
+import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";
@@ -42,6 +42,8 @@ export function createGuiKeys(deps: {
   shownDbTab: Accessor<unknown>;
   /** フォーカスしているワークスペースのターミナル */
   termGroup: () => TermGroup | undefined;
+  /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
+  mixedShown: () => boolean;
   runCommand: (c: Command) => void;
   /** リーダーを閉じた（続けてワークスペースを移る間は出さずにいたファイルツリーを出す） */
   endWalk: () => void;
@@ -54,6 +56,16 @@ export function createGuiKeys(deps: {
     deps;
   const api = deps.shell;
   const { focusTerminal, returnToPageLater } = deps.focusUi;
+  /**
+   * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、
+   * 見えないペインを閉じない
+   */
+  const closesPane = (at: EventTarget | null) => {
+    const mixed = deps.mixedShown();
+    if (!mixed && (shownBrowserTab() || deps.shownDbTab())) return false;
+    const card = els.main?.querySelector(":scope > .pane-grid");
+    return closeTarget(at, card, mixed || !!termGroup()) === "pane";
+  };
   // リーダー（Cmd+K / Ctrl+Shift+K）の状態。入っている間は、次に押せるキーの一覧を出す（LeaderMenu）
   let router: RouterState = IDLE;
   const setRouter = (next: RouterState) => {
@@ -69,19 +81,13 @@ export function createGuiKeys(deps: {
   // 何を受けるかは、コマンドの表（commands.ts）が決める。リーダーに入っていないときは、その表のキーに当たるものだけを受け、
   // ほかのキーは今までどおりターミナル（shj やシェル）に届く
   const onGuiKey = (e: KeyboardEvent) => {
-    // 隣へ移るのは、ターミナルを並べていて、キーがターミナルに向いているときだけ
-    const card = els.main?.querySelector(":scope > .pane-grid");
     const routed = route(router, e, {
       mac: IS_MAC,
       dialogOpen: !!document.querySelector("dialog[open]"),
       resizeMode: resizeMode(),
       // Cmd+W（Mac）は、キーがターミナルの欄（画像・動画・PDF の欄を含む）に向いているときか、どこにも向いていないときに、
       // 今の欄だけを閉じる。どちらでも、アプリの Window は閉じない（#83）
-      // ページのタブ（ブラウザのタブ・DB のタブ）を出している間は、見えないペインを閉じない
-      inPane:
-        !shownBrowserTab() &&
-        !deps.shownDbTab() &&
-        closeTarget(e.target, card, !!termGroup()) === "pane",
+      inPane: closesPane(e.target),
       // 内蔵ブラウザのタブを出している間は、Cmd+R / Ctrl+Shift+R を読み込み直しにする
       browser: !!shownBrowserTab(),
     });
@@ -155,11 +161,12 @@ export function createGuiKeys(deps: {
       offs.push(
         await api.onCloseRequest(() => {
           // ページのタブ（内蔵ブラウザのタブ・DB のタブ）を出している間は、見えないペインも Dialog も閉じない
-          if (untrack(shownBrowserTab) || untrack(deps.shownDbTab)) return;
-          const card = els.main?.querySelector(":scope > .pane-grid");
           if (
-            closeTarget(document.activeElement, card, !!termGroup()) === "pane"
-          ) {
+            !untrack(deps.mixedShown) &&
+            (untrack(shownBrowserTab) || untrack(deps.shownDbTab))
+          )
+            return;
+          if (untrack(() => closesPane(document.activeElement))) {
             runCommand({ id: "pane.close" });
           } else {
             void api.windowClose?.();

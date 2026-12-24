@@ -7,7 +7,7 @@ import type { Row } from "../../../features/workspaces/rows.ts";
 // CSS を持つ部品の import は、この順（CHANGES → ツリー → DB の木）を変えない（理由は ../page.tsx）
 import { ChangesView } from "./changes/ChangesView.tsx";
 import { TreeView } from "./file-tree/TreeView.tsx";
-import { DbTree } from "./db-tree/DbTree.tsx";
+import { DbTree } from "#apps/db/ui/tree/DbTree.tsx";
 import { dbTreeTabOf, type Handlers } from "./handlers.ts";
 
 /**

@@ -1,0 +1,103 @@
+package core
+
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
+)
+
+// fitReview keeps the scroll of the open review card inside its rows in the room
+// r (the keys scroll it without an upper bound), and gives the text of the
+// comment editor its width.
+func (a *Core) fitReview(r PaneRoom) {
+	if cols, maxH, ok := review.Size(r.Width, r.Rows); ok && a.CardOpen() {
+		c := a.Review.Card
+		c.Fit(len(a.cardDoc(c, cols).Lines), maxH)
+	}
+	if a.Composing() {
+		ta := a.Review.Composer.Ta
+		cols, _ := review.ComposerSize(r.Width, r.Rows, ta.Rows())
+		ta.SetWidth(cols)
+	}
+}
+
+// cardPopup is the open review card: the thread as Markdown. It hangs from the
+// mark that opened it, or from the cursor when that is on the line of the thread,
+// on its side of the diff.
+func (a *Core) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
+	if !a.CardOpen() {
+		return p, false
+	}
+	cols, maxH, ok := review.Size(r.Width, r.Rows)
+	if !ok {
+		return p, false
+	}
+	c := a.Review.Card
+	doc := a.cardDoc(c, cols)
+	top, rows := c.InView(len(doc.Lines), maxH)
+	lines := doc.Lines[top : top+rows]
+	for i := range lines {
+		lines[i].No = top + i
+	}
+	text := readText(c.Thread.ID, plainLines(lines), top, rows, cols, len(doc.Lines))
+	text.Images = TextImages(imagesIn(doc.Images, top, top+rows))
+	return view.Popup{Name: view.PopupCard, At: a.cardAt(c), Title: "", Fields: nil, Body: []view.View{text}, Hint: a.say(c.Hint())}, true
+}
+
+// cardAt is where the review card c hangs.
+func (a *Core) cardAt(c *review.Card) view.Anchor {
+	if t := a.CurText(); t != nil && t.Path() != "" && a.RepoPath(t.Path()) == c.Path {
+		if at, ok := a.markAt(t, c.Thread); ok && c.OnMark {
+			return at
+		}
+		if a.CursorOnThread(t, c.Thread) {
+			return a.CursorAt(t)
+		}
+	}
+	return view.AtPlace{Place: view.PlaceHead}
+}
+
+// imagesIn is the images that have a row among the rows [from, to).
+func imagesIn(images []markdown.PreviewImage, from, to int) []markdown.PreviewImage {
+	var out []markdown.PreviewImage
+	for _, im := range images {
+		if im.Row < to && im.Row+im.Rows > from {
+			out = append(out, im)
+		}
+	}
+	return out
+}
+
+// composerPopup is the comment editor, with a preview of the comment while there
+// is room for one.
+func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
+	if !a.Composing() {
+		return p, false
+	}
+	c := a.Review.Composer
+	cols, rows := review.ComposerSize(r.Width, r.Rows, c.Ta.Rows())
+	var body []view.View
+	if rows > 0 {
+		lines, images := a.composerPreview(c.Ta.Value(), cols, rows-1) // its heading takes a row
+		text := readText("", plainLines(lines), 0, len(lines), cols, len(lines))
+		text.Head = view.Caption(style.StyleEditorBg, view.Say(a.say(msg.T("rv.preview")), style.StyleLineNo))
+		text.Images = TextImages(images)
+		body = []view.View{text}
+	}
+	return view.Popup{
+		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: a.say(c.Title),
+		Fields: []view.Field{{
+			Label:       "",
+			Text:        c.Ta.Value(),
+			Cursor:      c.Ta.Cursor(),
+			Placeholder: a.say(msg.T("rv.markdownok")),
+			Focused:     true,
+			Rows:        c.Ta.Rows(),
+			Cols:        cols,
+			Shown:       c.Ta.Shown(),
+		}},
+		Body: body, Hint: a.say(c.Hint()),
+	}, true
+}
