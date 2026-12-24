@@ -37,6 +37,7 @@ let
       ../../base
       # Tab に並べる App（apps/editor は Go なので入れない）
       ../../apps/architecture.test.ts
+      ../../apps/testFiles.ts
       ../../apps/browser
       ../../apps/db
       ../../apps/media
