@@ -34,7 +34,7 @@ import { Foot } from "./Foot.tsx";
 import { offerSide } from "./offerSide.ts";
 import { MainArea } from "./Panes.tsx";
 import { PopupLayer } from "./PopupLayer.tsx";
-import { keepFocus, pressed } from "./press.ts";
+import { keepFocus, noWebMenu, pressed } from "./press.ts";
 import { OuterSide, SideArea } from "./SideArea.tsx";
 import { SpanMaker } from "./spans.ts";
 import { SplitPane } from "./SplitPane.tsx";
@@ -227,6 +227,7 @@ function Screen(
         ref={root}
         style={vars()}
         onMouseDown={keepFocus}
+        onContextMenu={noWebMenu}
       >
         <For each={shapes.head()}>{(b) => <BarView bar={b} />}</For>
         <div class="ed-mid" ref={mid}>
