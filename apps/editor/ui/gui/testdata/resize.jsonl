@@ -1,0 +1,18 @@
+{"from":"shj","message":{"t":"hello","v":1}}
+{"from":"shj","message":{"t":"title","path":"a.txt","dirty":false}}
+{"from":"shj","message":{"t":"head","bars":[]}}
+{"from":"shj","message":{"t":"side","view":{"kind":"tree","key":"files","head":{"left":[{"s":" EXPLORER: 001","fg":"side.title","b":true}],"bg":"side.bg","shrink":0},"focused":false,"guides":true,"glyphs":true}}}
+{"from":"shj","message":{"t":"nodes","key":"files","parts":[{"nodes":[{"depth":0,"fold":"closed","icon":{"s":" ","fg":"#7aa2c8","b":true},"label":{"s":"d","b":true}},{"depth":0,"icon":{"s":" ","fg":"#a0a0a0"},"label":{"s":"a.txt"},"selected":true,"current":true},{"depth":0,"icon":{"s":" ","fg":"#519aba"},"label":{"s":"b.md"}}]}]}}
+{"from":"shj","message":{"t":"main","view":{"kind":"text","key":"0.text","id":"/work/a.txt","head":{"left":[{"s":" 󰄷","fg":"dim","do":"copy-path"},{"s":" a.txt   ","fg":"strong","bg":"editor.bg"}],"bg":"tab.bg","shrink":-1},"edit":{"row":0,"no":0,"lit":true,"focused":true,"numbers":9,"color":"cursor","cursors":[{"row":0,"col":0,"w":1}]},"bar":{}}}}
+{"from":"shj","message":{"t":"lines","key":"0.text","id":"/work/a.txt","total":9,"wide":22,"from":0,"parts":[{"lines":[{"no":0,"w":12,"t":[{"s":"package main"}]},{"no":1,"w":0},{"no":2,"w":13,"t":[{"s":"func main() {"}]},{"no":3,"w":21,"t":[{"s":"    println(\"あいう\")"}],"g":[0]},{"no":4,"w":22,"t":[{"s":"    for i := range 3 {"}],"g":[0]},{"no":5,"w":18,"t":[{"s":"        println(i)"}],"g":[0,4]},{"no":6,"w":5,"t":[{"s":"    }"}],"g":[0]},{"no":7,"w":1,"t":[{"s":"}"}]},{"no":8,"w":0}]}]}}
+{"from":"shj","message":{"t":"scroll","key":"0.text","top":0,"left":0,"n":1}}
+{"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":" ","fg":"status.fg"}],"right":[{"s":"1:1   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}]}}
+{"from":"shj","message":{"t":"popups","popups":[]}}
+{"from":"window","message":{"t":"key","press":{"code":"l","shifted":"","base":"","text":"l","mods":[],"repeat":false}}}
+{"from":"shj","message":{"t":"borders","borders":{"side":0.21666666666666667}}}
+{"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":"    Resize: ←→↑↓ borders of the focused pane / \u003c \u003e preview / = defaults / Esc to finish","fg":"status.fg"}],"right":[{"s":"1:1   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}]}}
+{"from":"window","message":{"t":"key","press":{"code":"=","shifted":"","base":"","text":"=","mods":[],"repeat":false}}}
+{"from":"shj","message":{"t":"borders","borders":{"diff":0,"panes":0,"preview":0,"side":0,"tree":0}}}
+{"from":"window","message":{"t":"key","press":{"code":"esc","shifted":"","base":"","text":"","mods":[],"repeat":false}}}
+{"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":" ","fg":"status.fg"}],"right":[{"s":"1:1   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}]}}
+{"from":"shj","message":{"t":"terminal","do":"toggle"}}

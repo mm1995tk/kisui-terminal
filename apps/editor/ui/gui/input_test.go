@@ -1,0 +1,235 @@
+package gui
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	goimage "image"
+	"image/png"
+
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+)
+
+// open starts a session on a.txt of a folder of files, with a window that has
+// its first frame.
+func open(t *testing.T, files map[string]string) (*Session, *window) {
+	t.Helper()
+	dir := folder(t, files)
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	w := newWindow()
+	w.take(t, s.frame())
+	return s, w
+}
+
+// next is the last message of kind in the next frame, "" when there is none.
+func next(t *testing.T, s *Session, w *window, kind string) string {
+	t.Helper()
+	w.take(t, s.frame())
+	if name, _, _ := strings.Cut(kind, " "); !has(w.kinds, name) {
+		return ""
+	}
+	return string(w.last[kind])
+}
+
+func TestTypedText(t *testing.T) {
+	s, _ := open(t, map[string]string{"a.txt": "\n"})
+	press(s, "i")
+	send(s, `{"t":"text","text":"é"}`, `{"t":"text","text":"日本"}`, `{"t":"text","text":"j\nk"}`, `{"t":"paste","text":"!"}`, `{"t":"text","text":""}`)
+	if got := s.core.CurText().Buf.Text(); got != "é日本j\nk!\n" {
+		t.Errorf("typed %q", got)
+	}
+}
+
+func TestKeyOf(t *testing.T) {
+	k, ok := keyOf(keyPress{Code: "a", Shifted: "A", Base: "a", Text: "", Mods: []string{"ctrl", "shift"}, Repeat: true})
+	if want := (core.Key{Code: 'a', ShiftedCode: 'A', BaseCode: 'a', Text: "", Mod: core.ModCtrl | core.ModShift, Repeat: true}); !ok || k != want {
+		t.Errorf("%v %v, want %v", k, ok, want)
+	}
+	if _, ok := keyOf(keyPress{Code: "AudioVolumeUp", Shifted: "", Base: "", Text: "", Mods: nil, Repeat: false}); ok {
+		t.Error("a key with no name is taken")
+	}
+}
+
+// A press in the other pane gives it the keys, and moves its cursor.
+func TestPressInTheOtherPane(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": numbered(9)})
+	s.apply(s.core.SplitOpen)
+	press(s, "esc")
+	w.take(t, s.frame())
+	if _, ok := w.lines["1.text"]; !ok {
+		t.Fatalf("no second pane: %v", w.lines)
+	}
+	if s.core.Tabs.Side() != 1 {
+		t.Fatal("the new pane does not have the keys")
+	}
+	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
+	if at := s.core.CurText().Buf.Cur; s.core.Tabs.Side() != 0 || at.Row != 4 || at.Col != 2 {
+		t.Errorf("the keys are in pane %d, at %v", s.core.Tabs.Side(), at)
+	}
+	w.take(t, s.frame())
+	w.same(t, s, "after the press")
+}
+
+// The borders are the window's: the keys of the resize mode ask it to move them.
+func TestResizeKeys(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# b\n"})
+	shares := func() map[core.Border]float64 {
+		var m bordersMsg
+		if text := next(t, s, w, "borders"); text != "" {
+			if err := json.Unmarshal([]byte(text), &m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return m.Borders
+	}
+	s.apply(s.core.StartResize)
+	press(s, "l")
+	if got := shares(); len(got) != 1 || got[core.BorderSide] != 26.0/120 {
+		t.Errorf("right moves %v, want the side bar to 26 of 120", got)
+	}
+	press(s, "down")
+	if got := shares(); got != nil {
+		t.Errorf("down moves %v, with no border below", got)
+	}
+	press(s, "=")
+	if got := shares(); len(got) != 5 || got[core.BorderSide] != 0 {
+		t.Errorf("= gives %v", got)
+	}
+	press(s, "esc", "l")
+	if got := shares(); got != nil {
+		t.Errorf("after esc a key moves %v", got)
+	}
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.md")); return nil })
+	s.apply(s.core.TogglePreview)
+	s.apply(s.core.StartResize)
+	press(s, "h")
+	if got := shares(); got[core.BorderPreview] >= 0.5 || got[core.BorderPreview] < 0.4 {
+		t.Errorf("left moves %v, want the preview wider", got)
+	}
+}
+
+func TestOpenURL(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	s.OpenURL(core.URLToOpen{URL: "https://example.com", CopyIfNot: true})
+	if got := next(t, s, w, "openUrl"); !strings.Contains(got, "https://example.com") {
+		t.Errorf("asked %q", got)
+	}
+	send(s, `{"t":"opened","error":"no browser"}`, `{"t":"opened","error":"asked by nobody"}`)
+	if got := next(t, s, w, "copy"); !strings.Contains(got, "https://example.com") {
+		t.Errorf("one that does not open is not copied: %q", got)
+	}
+}
+
+func TestTheme(t *testing.T) {
+	was := core.CurTheme()
+	defer core.ActivateTheme(was)
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	before := string(w.last["colors"])
+	core.UseTheme("light-plus")
+	if got := next(t, s, w, "colors"); got == "" || got == before {
+		t.Error("the colors of the new theme are not sent")
+	}
+}
+
+func TestImage(t *testing.T) {
+	var b bytes.Buffer
+	if err := png.Encode(&b, goimage.NewRGBA(goimage.Rect(0, 0, 4, 2))); err != nil {
+		t.Fatal(err)
+	}
+	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
+	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{},"cellW":8.2,"cellH":17}`)
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "p.png")); return nil })
+	blob := ""
+	until(t, s, func() bool {
+		w.take(t, s.frame())
+		var m struct {
+			View struct {
+				Images []struct {
+					Blob string `json:"blob"`
+				} `json:"images"`
+			} `json:"view"`
+		}
+		w.get(t, "main", &m)
+		if len(m.View.Images) == 0 {
+			return false
+		}
+		blob = m.View.Images[0].Blob
+		return true
+	})
+	send(s, `{"t":"blob","blob":"`+blob+`"}`)
+	var got imageMsg
+	until(t, s, func() bool { return len(s.said) > 0 })
+	if err := json.Unmarshal([]byte(next(t, s, w, "image")), &got); err != nil {
+		t.Fatal(err)
+	}
+	data, err := base64.StdEncoding.DecodeString(got.Data)
+	if err != nil || got.Blob != blob {
+		t.Fatalf("%q, %v", got.Blob, err)
+	}
+	im, err := png.Decode(bytes.NewReader(data))
+	if err != nil || im.Bounds().Dx() != 4 {
+		t.Errorf("the image is %v, %v", im, err)
+	}
+	send(s, `{"t":"blob","blob":"none"}`)
+	if got := next(t, s, w, "image"); !strings.Contains(got, `"data":""`) {
+		t.Errorf("an image that is not there is %q", got)
+	}
+}
+
+// A drag past the end of the preview scrolls it, and what it selects is copied.
+func TestDragInThePreview(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})
+	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "b.md")); return nil })
+	s.apply(s.core.TogglePreview)
+	w.take(t, s.frame())
+	send(s, `{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`)
+	for range 3 {
+		send(s, `{"t":"drag","key":"0.preview","row":200,"col":3}`)
+		if got := next(t, s, w, "scroll 0.preview"); got == "" {
+			t.Errorf("a drag past the end does not scroll: %v", w.kinds)
+		}
+	}
+	send(s, `{"t":"release","key":"0.preview","row":4,"col":4}`)
+	if got := next(t, s, w, "copy"); !strings.Contains(got, `"words\n\nwords"`) || !slices.Contains(w.kinds, "copied") {
+		t.Errorf("copied %q, told %v", got, w.kinds)
+	}
+}
+
+func TestTerminal(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "x\n"})
+	for _, c := range []struct {
+		do   func()
+		want string
+	}{
+		{do: s.TermToggle, want: `{"t":"terminal","do":"toggle"}`},
+		{do: func() { s.ShowTerm(true) }, want: `{"t":"terminal","do":"show"}`},
+		{do: func() { s.ShowTerm(false) }, want: `{"t":"terminal","do":"hide"}`},
+		{do: func() { s.TermRun("go test") }, want: `{"t":"terminal","do":"run","text":"go test"}`},
+		{do: func() { s.TermPaste("x") }, want: `{"t":"terminal","do":"paste","text":"x"}`},
+	} {
+		c.do()
+		if got := next(t, s, w, "terminal"); got != c.want {
+			t.Errorf("%s, want %s", got, c.want)
+		}
+	}
+}
+
+// A window with no room yet is told nothing of the text, and one of a cell does
+// not stop the editor.
+func TestSmallWindow(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": numbered(50)})
+	send(s, `{"t":"size","cols":0,"rows":0,"main":{"cols":0,"rows":0},"side":{"cols":0,"rows":0},"borders":{}}`)
+	press(s, "j")
+	if b := s.frame(); len(b) > 0 {
+		t.Errorf("a window with no room is sent %s", b)
+	}
+	send(s, `{"t":"size","cols":3,"rows":2,"main":{"cols":1,"rows":1},"side":{"cols":1,"rows":1},"borders":{}}`)
+	press(s, "G", "i", "x", "esc")
+	w.take(t, s.frame())
+	w.same(t, s, "in a window of a cell")
+}

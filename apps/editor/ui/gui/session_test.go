@@ -1,0 +1,268 @@
+package gui
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+)
+
+// numbered is n lines of text.
+func numbered(n int) string {
+	var sb strings.Builder
+	for i := range n {
+		fmt.Fprintf(&sb, "line %d\n", i)
+	}
+	return sb.String()
+}
+
+// Whatever is typed and scrolled, a window that puts the messages together shows
+// what one that begins now is shown.
+func TestWindowShowsWhatIsThere(t *testing.T) {
+	dir := folder(t, map[string]string{
+		"a.go": "package a\n\nfunc f() {\n\tif true {\n\t\treturn\n\t}\n}\n" + strings.Repeat("// あいう\n\nvar x = 1\n", 60),
+		"b.md": "# Title\n\n" + strings.Repeat("some words\n\n", 80), "d/c.txt": numbered(300),
+	})
+	gitInit(t, dir)
+	for _, f := range []struct{ name, text string }{{name: "d/c.txt", text: "changed\n" + numbered(200) + "more\n" + numbered(80)}, {name: "new.txt", text: "x\n"}} {
+		if err := os.WriteFile(filepath.Join(dir, f.name), []byte(f.text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for seed := range uint64(6) {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			r := rand.New(rand.NewPCG(seed, 1))
+			s := newTestSession(t, dir, filepath.Join(dir, []string{"a.go", "b.md", "d/c.txt"}[seed%3]))
+			w := newWindow()
+			w.take(t, s.frame())
+			if seed >= 3 {
+				s.apply(s.core.ToggleGitDiff)
+				until(t, s, func() bool { return !s.core.Gd.Loading })
+			}
+			keys := []string{
+				"j", "j", "k", "w", "x", "d", "u", "o", "i", "a", "esc", "enter", "あ", "}", "tab", "down", "up", "pgdown", "pgup", "G", "g", "e", "v", "p", "y", "/", "n", "space",
+				"backspace", "left", "right",
+			}
+			for i := range 400 {
+				what := ""
+				switch n := r.IntN(10); {
+				case n < 7:
+					k := keys[r.IntN(len(keys))]
+					what = "key " + k
+					press(s, k)
+				case n == 7:
+					var held []string
+					for k := range s.texts {
+						held = append(held, k)
+					}
+					top := r.IntN(300)
+					for _, k := range held {
+						what = fmt.Sprint("scroll ", k, top)
+						send(s, fmt.Sprintf(`{"t":"hold","key":%q,"from":%d,"to":%d}`, k, max(0, top-50), top+90), fmt.Sprintf(`{"t":"view","key":%q,"top":%d,"left":0}`, k, top))
+					}
+				case n == 8:
+					what = "press"
+					send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":%d,"col":%d,"clicks":%d}`, r.IntN(60), r.IntN(20)-2, 1+r.IntN(2)),
+						fmt.Sprintf(`{"t":"drag","key":"0.text","row":%d,"col":%d}`, r.IntN(60), r.IntN(20)), `{"t":"release"}`)
+				default:
+					what = "node"
+					send(s, fmt.Sprintf(`{"t":"node","key":"files","row":%d,"clicks":%d}`, r.IntN(5), 1+r.IntN(2)))
+				}
+				if s.leaving {
+					t.Fatal("the editor closed")
+				}
+				w.take(t, s.frame())
+				w.same(t, s, fmt.Sprintf("after %d, %s", i, what))
+			}
+		})
+	}
+}
+
+func gitInit(t testing.TB, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	for _, args := range [][]string{{"-c", "init.defaultBranch=main", "init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+}
+
+// The window keeps the scroll: what it says about it brings no scroll back, and
+// the editor scrolls it only when it moves the view itself.
+func TestScrollIsTheWindows(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": numbered(500)})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	w := newWindow()
+	w.take(t, s.frame())
+	if !has(w.kinds, "scroll") {
+		t.Fatalf("the first frame does not say where the text is: %v", w.kinds)
+	}
+	send(s, `{"t":"hold","key":"0.text","from":0,"to":300}`)
+	w.take(t, s.frame())
+	if len(w.lines["0.text"]) != 300 {
+		t.Fatalf("the window holds %d lines", len(w.lines["0.text"]))
+	}
+	for top := range 200 {
+		send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":%d,"left":%d}`, top, top%7))
+		if w.take(t, s.frame()); len(w.kinds) > 0 {
+			t.Fatalf("scrolling to %d sends %v", top, w.kinds)
+		}
+	}
+	press(s, "j") // the cursor is far above
+	w.take(t, s.frame())
+	var m scrollMsg
+	if w.get(t, "scroll 0.text", &m); !has(w.kinds, "scroll") || m.Top != 0 {
+		t.Errorf("a key that moves the cursor scrolls to %+v", m)
+	}
+	// What the window said before it had that scroll is old.
+	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":150,"left":0,"n":%d}`, m.N-1))
+	if w.take(t, s.frame()); s.core.CurText().Buf.ScrollRow != 0 {
+		t.Error("an old place moved the text")
+	}
+	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":0,"left":0,"n":%d}`, m.N))
+	if w.take(t, s.frame()); has(w.kinds, "scroll") {
+		t.Errorf("the place it was scrolled to sends %v", w.kinds)
+	}
+}
+
+// A line typed at the top of a file sends that line, and says of the others that
+// their numbers moved.
+func TestAnEditSendsWhatChanged(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": numbered(1000)})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
+	w := newWindow()
+	s.frame()
+	s.forget()
+	s.frame()
+	press(s, "O")
+	b := s.frame()
+	if len(b) > 2500 {
+		t.Errorf("a new line sends %d bytes:\n%s", len(b), b)
+	}
+	w.lines["0.text"] = nil
+	var m linesMsg
+	for l := range strings.Lines(string(b)) {
+		if strings.HasPrefix(l, `{"t":"lines"`) {
+			if err := json.Unmarshal([]byte(l), &m); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(m.Parts) != 2 || len(m.Parts[0].Lines) != 1 || m.Parts[1].Row != 0 || m.Parts[1].Shift != 1 || m.Total != 1002 {
+		t.Errorf("parts = %+v of %d", m.Parts, m.Total)
+	}
+}
+
+// Closing asks about a file that is not saved, and the second time closes.
+func TestCloseAsks(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": "a\n"})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	press(s, "i", "x", "esc")
+	send(s, `{"t":"close"}`)
+	w := newWindow()
+	w.take(t, s.frame())
+	if s.leaving || !strings.Contains(string(w.last["foot"]), "nsaved") {
+		t.Fatalf("leaving %v, foot %s", s.leaving, w.last["foot"])
+	}
+	if send(s, `{"t":"close"}`); !s.leaving {
+		t.Error("the second close does not close it")
+	}
+}
+
+// Serve talks over a pipe from the first message to the end of the program.
+func TestServe(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": "a\n"})
+	in, window := io.Pipe()
+	shown, out := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, filepath.Join(dir, "a.txt"), build()) }, in, out)
+		out.Close()
+	}()
+	say := func(l string) {
+		if _, err := io.WriteString(window, l+"\n"); err != nil {
+			t.Error(err)
+		}
+	}
+	say(`{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36}}`)
+	say(`{"t":"attach"}`)
+	say(`not a message`)
+	say(`{"t":"later"}`)
+	say(`{"t":"do","do":"copy-path"}`)
+	r := bufio.NewReader(shown)
+	first, copied := "", false
+	for {
+		l, err := r.ReadString('\n')
+		if err != nil {
+			break
+		}
+		if first == "" {
+			first = l
+		}
+		if strings.HasPrefix(l, `{"t":"copy","text":"a`) && !copied {
+			copied = true
+			go say(`{"t":"close"}`)
+		}
+	}
+	if err := <-done; err != nil || first != "{\"t\":\"hello\",\"v\":1}\n" || !copied {
+		t.Errorf("err %v, first %q, copied %v", err, first, copied)
+	}
+}
+
+// The end of the input ends the session, and what keeps the core from starting is
+// told as it is.
+func TestServeEnds(t *testing.T) {
+	dir := folder(t, map[string]string{"a.txt": "a\n"})
+	err := Serve(func(p core.Port) (*core.Core, error) { return core.New(p, dir, "", build()) }, strings.NewReader(`{"t":"attach"}`), io.Discard)
+	if err != nil {
+		t.Error(err)
+	}
+	bad := errors.New("bad settings")
+	if err := Serve(func(core.Port) (*core.Core, error) { return nil, bad }, strings.NewReader(""), io.Discard); !errors.Is(err, bad) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// A key in a long file, from the message to the bytes of the frame.
+func BenchmarkTyping(b *testing.B) {
+	var text strings.Builder
+	text.WriteString("package a\n")
+	for i := range 3300 {
+		fmt.Fprintf(&text, "\nfunc f%d(a, b int) string {\n\treturn fmt.Sprint(a, b, \"some words\", %d)\n}", i, i)
+	}
+	dir := folder(b, map[string]string{"a.go": text.String()})
+	s := newTestSession(b, dir, filepath.Join(dir, "a.go"))
+	until(b, s, func() bool { return s.core.CurText().Hl.Colors(s.core.CurText().Buf) != nil })
+	press(s, "4", "0", "0", "0", "G", "i")
+	s.frame()
+	send(s, `{"t":"hold","key":"0.text","from":3800,"to":4200}`)
+	s.frame()
+	n, frames := 0, time.Duration(0)
+	for i := 0; b.Loop(); i++ {
+		press(s, string(rune('a'+i%26)))
+		start := time.Now()
+		n += len(s.frame())
+		frames += time.Since(start)
+		for len(s.events) > 0 {
+			(<-s.events)()
+		}
+	}
+	b.ReportMetric(float64(n)/float64(b.N), "bytes/key")
+	b.ReportMetric(float64(frames.Microseconds())/float64(b.N), "us/frame")
+}

@@ -83,11 +83,27 @@ type nodePart struct {
 }
 
 // scrollMsg asks the window to scroll the text Key to the row Top and the column Left.
+// N counts these messages of the session, from 1; the window gives it back in
+// view (request.N).
 type scrollMsg struct {
 	T    string `json:"t"` // scroll
 	Key  string `json:"key"`
 	Top  int    `json:"top"`
 	Left int    `json:"left"`
+	N    int    `json:"n"`
+}
+
+// bordersMsg asks the window to move the borders to these shares of their first
+// parts (0: where the window puts it by itself): the person moves them with the
+// keys. The window answers with a size.
+type bordersMsg struct {
+	T       string                  `json:"t"` // borders
+	Borders map[core.Border]float64 `json:"borders"`
+}
+
+// copiedMsg says that text selected with the pointer was copied, for a notice.
+type copiedMsg struct {
+	T string `json:"t"` // copied
 }
 
 // textMsg is text for something outside the screen: for the clipboard (copy),
@@ -184,11 +200,12 @@ type cell struct {
 
 // area is a run of text, from a cell up to another that is not in it.
 type area struct {
-	From place `json:"from"`
-	To   place `json:"to"`
+	From point `json:"from"`
+	To   point `json:"to"`
 }
 
-type place struct {
+// point is a cell of a text.
+type point struct {
 	Row int `json:"row"`
 	Col int `json:"col"`
 }
@@ -231,6 +248,7 @@ type line struct {
 	Rule   bool       `json:"rule,omitempty"`  // a line across the width
 	Note   string     `json:"note,omitempty"`  // the row is a note on the line above it
 	Cut    bool       `json:"cut,omitempty"`   // the end of the line is left out
+	Fixed  bool       `json:"fixed,omitempty"` // the number is No + 1 also among relative ones
 }
 
 type sign struct {
@@ -351,14 +369,19 @@ type request struct {
 	Main    extent                  `json:"main"`
 	Side    extent                  `json:"side"`
 	Borders map[core.Border]float64 `json:"borders"`
+	// The pixels of a cell, which the rows of an image follow from. 0: not told.
+	CellW float64 `json:"cellW"`
+	CellH float64 `json:"cellH"`
 
 	// hold: the window wants to hold the rows [From, To) of the text Key.
-	// view: the text Key is scrolled to the row Top and the column Left.
+	// view: the text Key is scrolled to the row Top and the column Left, after the
+	// scroll N (0: not told). One from before the last scroll is dropped.
 	Key  string `json:"key"`
 	From int    `json:"from"`
 	To   int    `json:"to"`
 	Top  int    `json:"top"`
 	Left int    `json:"left"`
+	N    int    `json:"n"`
 
 	// key, keyup: a key. text: typed text (an IME's too). paste: pasted text.
 	Press keyPress `json:"press"`
@@ -366,7 +389,8 @@ type request struct {
 
 	// press, drag, release, rest: the pointer on the text Key, at Row and Col
 	// (both may be outside it in a drag). rest is the pointer that moves with no
-	// button, and leave that it is on no text any more.
+	// button, and leave that it is on no text any more. With Name and no Key,
+	// press, drag and release are on the text of the popup Name.
 	// node: a press on the node Row of the tree Key.
 	// item: a press on the item Row of the list of the popup Name.
 	// dismiss: a press outside the popup Name that closes it.
