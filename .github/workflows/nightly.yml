@@ -8,7 +8,8 @@ name: nightly 版を配る
 #   （0408254 など）に semver の決まりに反し、Tauri が版を読めなくなるのを避けるため（git describe と同じ付け方）。
 #   Cargo.toml は書き換えず、v<版> のタグも打たない
 #   （pre-release が持つタグ nightly だけを、そのコミットに付け直す）。
-# - 同梱する shj は、同じコミットの apps/editor/ から作った shj-nightly。shj だけの nightly は shijimi-editor-nightly.yml。
+# - 同梱する shj は、同じコミットの apps/editor/ から作った shj-nightly。同じコミットの shj を、shj だけの nightly としても一緒に配る
+#   （shijimi-editor-nightly.yml。shj の中身が前の nightly から変わっていなければ飛ばす）。
 # - 前の nightly から出すコミットが変わらなければ何もしない（workflow_dispatch の force で作り直せる）。
 
 on:
@@ -110,3 +111,15 @@ jobs:
       channel: nightly
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN_RELEASE }}
+
+  # shj だけの nightly。kisui-terminal のビルドとは別に進み、片方が落ちてももう片方は出る
+  shj:
+    needs: check
+    permissions:
+      contents: write
+      # npm の Trusted Publishing（OIDC）。npm が見るワークフローの名前は、呼ぶ側のこのファイル
+      id-token: write
+    uses: ./.github/workflows/shijimi-editor-nightly.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+      force: ${{ inputs.force }}

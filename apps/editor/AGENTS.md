@@ -51,7 +51,7 @@ nix fmt                                       # must leave no changes
 
 ## Releasing
 
-- Before you release shj (run `shijimi-editor-release.yml` or `shijimi-editor-nightly.yml`), read [docs/releasing.md](docs/releasing.md) and follow it. A stable release is made from a commit that has been out as a nightly for at least 3 days, not from the latest `main`.
+- shj is released together with kisui-terminal, from the same commit, by `nightly.yml` and `release.yml`. Read [docs/releasing.md](docs/releasing.md) before you run either: how to choose the version of shj (the input `shj_bump`) is there.
 - The tags and the branch of shj carry its name (`shj-v<version>`, `shj-nightly`, `shj-release`), because `v<version>` and `nightly` are kisui-terminal's. A Release of shj never gets the "Latest" mark: the updater of kisui-terminal follows it.
 - The version is in `ui/internal/buildinfo/VERSION` and nowhere else. Only the release workflow raises it.
 - The rest (the input `ref`, the `diagnosed` branch, what to do when a request and the procedure disagree) is in [AGENTS.md of the repository](../../AGENTS.md).
