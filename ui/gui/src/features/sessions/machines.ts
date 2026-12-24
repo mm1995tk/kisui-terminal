@@ -305,6 +305,7 @@ export function paneRelayAllowed(
  * 例外：`kisui workspace context`（#613）は、この決まりを使わない。頼んだ Machine の Terminal tab が入っているワークスペースの
  * Workspace context（手元の PC に覚えたもの）を、リモートの Machine の Pane も、許し無しで読む。`kisui workspace context add` は、
  * 同じワークスペースに、どの Machine の Pane の頼みも、毎回人に聞いてから足す（理由と決まりは workspace-context/contextCommands.ts）。
+ * `kisui global-context`（#736）も同じで、読めるのは、ワークスペースに Terminal tab のあるどの Machine の Pane からも。
  */
 export function windowReachAllowed(
   list: Machine[],

@@ -192,7 +192,7 @@ func (d Dict) WorkspaceContextUsage() string {
 }
 
 // WorkspaceContextHeader is the heading row of the table that "kisui
-// workspace context" writes to stdout.
+// workspace context" and "kisui global-context" write to stdout.
 func (d Dict) WorkspaceContextHeader() []string {
 	return d.columns(
 		same("KIND"),
@@ -203,8 +203,8 @@ func (d Dict) WorkspaceContextHeader() []string {
 }
 
 // WorkspaceContextUnlisted is after the ssh destination in the column
-// MACHINE of the table of "kisui workspace context", for a folder on a
-// Machine that is no longer in the Window.
+// MACHINE of the table of "kisui workspace context" and "kisui
+// global-context", for a folder on a Machine that is no longer in the Window.
 func (d Dict) WorkspaceContextUnlisted() string {
 	return d.pick({
 		ja: "（一覧に無い）",
@@ -214,8 +214,8 @@ func (d Dict) WorkspaceContextUnlisted() string {
 
 // WorkspaceContextFromPage is in front of a title that was taken from the
 // web page, not written by a person: in the column TITLE of the table of
-// "kisui workspace context", and in the line that "kisui workspace context
-// add" writes.
+// "kisui workspace context" and "kisui global-context", and in the line that
+// the "add" of each writes.
 func (d Dict) WorkspaceContextFromPage() string {
 	return d.pick({
 		ja: "［ページの題］",
@@ -274,7 +274,7 @@ func (d Dict) WorkspaceContextAddHad(workspace, item string) string {
 }
 
 // WorkspaceContextAddNotFolder is the reason, on stderr after "kisui
-// workspace context add: ", when the path is not a folder of this machine.
+// workspace context add: " or "kisui global-context add: ", when the path is not a folder of this machine.
 // path is what was given.
 func (d Dict) WorkspaceContextAddNotFolder(path string, why error) string {
 	return d.pick({

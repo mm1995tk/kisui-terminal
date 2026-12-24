@@ -66,3 +66,20 @@
   color: var(--state-danger);
   font-size: var(--text-label);
 }
+/* 区画の見出し（このワークスペース・Global context。#736）。2 つ目の区画の上に線を引く */
+.section {
+  padding: var(--space-6) var(--space-8) 0;
+  color: var(--card-muted);
+  font-size: var(--text-label);
+  list-style: none;
+}
+.section:not(:first-child) {
+  margin-top: var(--space-6);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--card-border);
+}
+/* 項目の無い区画の「まだ何も登録していません」。見出しと左をそろえる */
+.none {
+  padding: var(--space-6) var(--space-8);
+  text-align: left;
+}

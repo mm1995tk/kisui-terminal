@@ -199,7 +199,7 @@ func TestPrintableContext(t *testing.T) {
 	}
 
 	var table, js strings.Builder
-	if err := writeWorkspaceContext(&table, out); err != nil {
+	if err := writeContextItems(&table, out.Items); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeWorkspaceContextJSON(&js, out); err != nil {
@@ -223,7 +223,7 @@ func TestPrintableContext(t *testing.T) {
 
 	// a path whose machine is not in the machine list any more is marked
 	var gone strings.Builder
-	if err := writeWorkspaceContext(&gone, contextOutput{Items: []contextInfo{{
+	if err := writeContextItems(&gone, []contextInfo{{
 		Kind:      "path",
 		Machine:   "gone-vm",
 		Path:      "/srv/old",
@@ -231,7 +231,7 @@ func TestPrintableContext(t *testing.T) {
 		Title:     "",
 		TitleFrom: "",
 		URL:       "",
-	}}, Workspace: contextWorkspace{ID: "", Name: ""}, Omitted: 0}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(gone.String(), "gone-vm "+dict.Current().WorkspaceContextUnlisted()) {
@@ -305,7 +305,7 @@ func TestContextTitleFromPage(t *testing.T) {
 	if !strings.Contains(js.String(), `"titleFrom": "page"`) || strings.Count(js.String(), "titleFrom") != 1 {
 		t.Errorf("the JSON marks only the title from the page: %s", js.String())
 	}
-	if err := writeWorkspaceContext(&table, out); err != nil {
+	if err := writeContextItems(&table, out.Items); err != nil {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimRight(table.String(), "\n"), "\n")

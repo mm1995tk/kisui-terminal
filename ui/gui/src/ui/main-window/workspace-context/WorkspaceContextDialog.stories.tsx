@@ -52,6 +52,11 @@ const meta = {
       { kind: "memo", id: "m0123456789abcdef", title: "Release steps" },
       { kind: "memo", id: "mfedcba9876543210", title: "" },
     ],
+    globalItems: [
+      { kind: "url", url: "https://example.com/rules", title: "Team rules" },
+      { kind: "path", machine: "dev.example", path: "/srv/samples", title: "" },
+      { kind: "memo", id: "m00112233445566aa", title: "How I work" },
+    ],
     failed: false,
     machines: [
       { target: "@local", label: "Local" },
@@ -90,10 +95,12 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** まだ何も登録していない。 */
-export const Empty: Story = { args: { items: [] } };
+export const Empty: Story = { args: { items: [], globalItems: [] } };
 
 /** 読めなかった。 */
-export const Failed: Story = { args: { items: undefined, failed: true } };
+export const Failed: Story = {
+  args: { items: undefined, globalItems: undefined, failed: true },
+};
 
 /** URL を直す（`e`）。足すのと同じ入力欄に、今の URL と題を入れて出す。Enter で一覧の同じ場所に覚える。 */
 export const EditUrl: Story = {
@@ -112,7 +119,7 @@ export const EditPath: Story = {
 /** メモを直す（`e`）。題の入力欄に今の題を入れて出し、Enter で題を覚えて $EDITOR で書き始める。 */
 export const EditMemo: Story = {
   play: async () => {
-    await userEvent.keyboard("Gke");
+    await userEvent.keyboard("jjjjjje");
   },
 };
 
@@ -129,7 +136,7 @@ export const PreviewPending: Story = {
     }),
   },
   play: async () => {
-    await userEvent.keyboard("Gk{Enter}eam");
+    await userEvent.keyboard("jjjjjj{Enter}eam");
   },
 };
 
@@ -143,7 +150,7 @@ export const ConfirmRemove: Story = {
 /** メモを消す（`d`）。書いた中身のファイルも消えることを、Key footer の上に出す。 */
 export const ConfirmRemoveMemo: Story = {
   play: async () => {
-    await userEvent.keyboard("Gkd");
+    await userEvent.keyboard("jjjjjjd");
   },
 };
 
@@ -154,5 +161,31 @@ export const ConfirmRemoveClickOther: Story = {
     const rows =
       canvasElement.ownerDocument.querySelectorAll('[role="option"]');
     await userEvent.click(rows[2]!);
+  },
+};
+
+/** Global context（#736）の項目を選んだところ。できる操作は、ワークスペースの項目と同じ。 */
+export const GlobalSelected: Story = {
+  args: {
+    items: [
+      { kind: "url", url: "https://example.com/design", title: "Design doc" },
+    ],
+  },
+  play: async () => {
+    await userEvent.keyboard("j");
+  },
+};
+
+/** Global context の項目を消す（`d`）。すべてのワークスペースから消えることを、Key footer の上に出す。 */
+export const ConfirmRemoveGlobal: Story = {
+  play: async () => {
+    await userEvent.keyboard("Gd");
+  },
+};
+
+/** Global context に足す（`A`）。どちらに足すかを、Key footer の見出しに出す。 */
+export const AddGlobal: Story = {
+  play: async () => {
+    await userEvent.keyboard("A");
   },
 };

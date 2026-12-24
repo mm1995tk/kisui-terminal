@@ -16,6 +16,11 @@
 //! ファイルそのものが読めない・JSON でない・版が違うときは、空にせずに断る（`read`）。パスが今もフォルダかは、ここでは確かめない
 //! （開くときに、そのマシンの `kisui serve` が確かめる）。
 //!
+//! Global context（#736）は、どのワークスペースにも属さず、どのワークスペースからも読むもの。別のファイル（`global-context.json`）に、
+//! 同じ形で覚える（ワークスペースの id の所に `global` だけを書く）。項目の決まり・片付け・控えのファイルは同じ。ファイルを分けて
+//! あるので、Global context を知らない前の版の Window が Workspace context を書き直しても、消えない。メモのフォルダも分ける
+//! （`global-context-memos`。片方の項目を消したときに、もう片方のメモのファイルを消さないように）。
+//!
 //! メモ（#612）は Markdown のファイルで、同じデータのフォルダの `workspace-context-memos/<id>.md` に置く（フォルダは 0700、ファイルは 0600）。
 //! 項目はメモを id（`m` と 16 進の 16 字）で指し、パスを持たない（ファイルの場所は id から決まる）。保存ファイルを手で書き換えても、
 //! 手元の PC のほかのファイルを指せないようにするため。メモのファイルを開くときは、id の形・普通のファイルであること
@@ -42,6 +47,12 @@ use crate::context_rule::{fix_title, fix_url, name_problem, path_problem, Proble
 const FILE: &str = "workspace-context.json";
 /// メモのフォルダ（覚えるファイルと同じフォルダの中）。
 const MEMO_DIR: &str = "workspace-context-memos";
+/// Global context を覚えるファイル（FILE と同じフォルダの中）。
+const GLOBAL_FILE: &str = "global-context.json";
+/// Global context のメモのフォルダ。
+const GLOBAL_MEMO_DIR: &str = "global-context-memos";
+/// Global context を、ワークスペースの id の代わりに指す名前（画面の items.ts の GLOBAL と同じ。ワークスペースの id の形ではない）。
+const GLOBAL: &str = "global";
 /// メモのファイルの大きさの上限（バイト）。超えるファイルは開かない。
 const MAX_MEMO: u64 = 1024 * 1024;
 /// 覚えるファイルの形式の版（2 でメモを足した。古い版の Window は 2 のファイルを読まずに断るので、メモの項目を消さない）。
@@ -108,11 +119,35 @@ struct LoadedFile {
 /// 読んで・書き換えて・書く間、ほかの書き込みを待たせる（2 つの書き込みが、互いの分を消さないように）。
 static WRITING: Mutex<()> = Mutex::new(());
 
-fn path(app: &AppHandle) -> Result<PathBuf, String> {
+/// workspace（ワークスペースの id か GLOBAL）の項目を覚えるファイル。
+fn path(app: &AppHandle, workspace: &str) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()
-        .map(|d| d.join(FILE))
+        .map(|d| d.join(file_name(workspace)))
         .map_err(|e| e.to_string())
+}
+
+/// workspace（ワークスペースの id か GLOBAL）の項目を覚えるファイルの名前。
+fn file_name(workspace: &str) -> &'static str {
+    if workspace == GLOBAL {
+        GLOBAL_FILE
+    } else {
+        FILE
+    }
+}
+
+/// path が、Global context を覚えるファイルか。
+fn is_global(path: &Path) -> bool {
+    path.file_name().is_some_and(|n| n == GLOBAL_FILE)
+}
+
+/// ファイル path に書いてよい id か（Global context のファイルは GLOBAL だけ、ほかはワークスペースの id だけ）。
+fn valid_id(path: &Path, id: &str) -> bool {
+    if is_global(path) {
+        id == GLOBAL
+    } else {
+        valid_workspace(id)
+    }
 }
 
 /// Window のワークスペースの id の形か（`g` と英数字 10 字。画面の `newGwsId` が振る形）。
@@ -280,10 +315,10 @@ impl Tidied {
 /// - 直せる項目（URL・題の空白）は直す。直した結果、同じワークスペースの前の項目と同じものになったら、後ろを外す。
 /// - 題（か、その出どころの印）だけが合わない項目は、題を外して残す（前の版で覚えた項目と、メモのファイルを失わないため）。
 /// - ほかの合わない項目・項目として読めないもの・id の形が違うワークスペースの分・数の上限を超えた分は外す。
-fn tidy(f: LoadedFile) -> Tidied {
+fn tidy(f: LoadedFile, valid_id: impl Fn(&str) -> bool) -> Tidied {
     let mut out = Tidied::default();
     for (id, raw) in f.workspaces {
-        let whole = if !valid_workspace(&id) {
+        let whole = if !valid_id(&id) {
             Some("workspace")
         } else if out.stored.len() >= MAX_WORKSPACES {
             Some("limit")
@@ -361,7 +396,13 @@ fn valid_memo_id(id: &str) -> bool {
 
 /// メモのフォルダ（覚えるファイル `path` と同じフォルダの中）。
 fn memo_dir(path: &Path) -> PathBuf {
-    path.parent().unwrap_or(Path::new(".")).join(MEMO_DIR)
+    path.parent()
+        .unwrap_or(Path::new("."))
+        .join(if is_global(path) {
+            GLOBAL_MEMO_DIR
+        } else {
+            MEMO_DIR
+        })
 }
 
 /// メモ id のファイル（id は確かめてあるもの）。
@@ -460,7 +501,7 @@ pub fn read(path: &Path) -> Result<Tidied, String> {
             f.version
         ));
     }
-    Ok(tidy(f))
+    Ok(tidy(f, |id| valid_id(path, id)))
 }
 
 /// 覚える（自分だけが読めるファイル。書きかけを残さないよう、別の名前に書いてから置き換える）。
@@ -597,7 +638,18 @@ pub fn load_settled(path: &Path) -> Result<Loaded, String> {
     })
 }
 
-/// ワークスペース workspace の項目を items に置き換えて覚える（空なら、そのワークスペースの分を消す）。
+/// 2 つのファイルを読んだ答えを、1 つにまとめる（id は重ならない。控えのファイルは、どちらも同じ）。
+fn merge(mut a: Loaded, b: Loaded) -> Loaded {
+    a.workspaces.extend(b.workspaces);
+    a.tidy.fixed += b.tidy.fixed;
+    a.tidy.dropped += b.tidy.dropped;
+    a.tidy.untitled += b.tidy.untitled;
+    a.tidy.dropped_file = a.tidy.dropped_file.or(b.tidy.dropped_file);
+    a.pending |= b.pending;
+    a
+}
+
+/// ワークスペース workspace（Global context のファイルでは GLOBAL）の項目を items に置き換えて覚える（空なら、そのワークスペースの分を消す）。
 /// ほかのワークスペースの分は、ファイルから読み直して片付けたものを残す。items に正しい形でないものがあれば、
 /// 何も書かずに断る（ここでは直さない）。今のファイルを読めないとき（`read` が断るとき）も、何も書かずに断る。
 /// 読んだファイルに片付けるものがあれば、外したものを先に控えに書く。控えが書けなければ、何も書かずに断る
@@ -606,7 +658,7 @@ pub fn load_settled(path: &Path) -> Result<Loaded, String> {
 /// このワークスペースから外れ、ほかのどのワークスペースからも指されなくなったメモのファイルを消す
 /// （片付けで外した項目のメモのファイルは消さない）。
 pub fn replace(path: &Path, workspace: &str, items: Vec<Item>) -> Result<TidyReport, String> {
-    if !valid_workspace(workspace) {
+    if !valid_id(path, workspace) {
         return Err("invalid workspace".into());
     }
     if items.len() > MAX_ITEMS {
@@ -841,15 +893,18 @@ fn open_memo_for(
     }
 }
 
-/// 覚えた Workspace context（片付けたあとの一覧と、片付けの数）。片付けが要るときはファイルに書くので、
+/// 覚えた Workspace context と Global context（id が GLOBAL）。片付けたあとの一覧と、片付けの数。片付けが要るときはファイルに書くので、
 /// メインのスレッドを止めない形にする。
 #[tauri::command(async)]
 pub fn workspace_context_load(app: AppHandle, webview: Webview) -> Result<Loaded, String> {
     from_main(&webview)?;
-    load_settled(&path(&app)?)
+    Ok(merge(
+        load_settled(&path(&app, "")?)?,
+        load_settled(&path(&app, GLOBAL)?)?,
+    ))
 }
 
-/// ワークスペース 1 つの Workspace context を覚える（そのワークスペースの分を丸ごと置き換える）。
+/// ワークスペース 1 つの Workspace context か、Global context（workspace が GLOBAL）を覚える（その分を丸ごと置き換える）。
 /// 答えは、覚える前に読んだファイルの片付けの数。
 #[tauri::command(async)]
 pub fn workspace_context_save(
@@ -859,7 +914,7 @@ pub fn workspace_context_save(
     items: Vec<Item>,
 ) -> Result<TidyReport, String> {
     from_main(&webview)?;
-    replace(&path(&app)?, &workspace, items)
+    replace(&path(&app, &workspace)?, &workspace, items)
 }
 
 /// `workspace_context_fix` の答え：直した項目か、直せない所と理由。
@@ -880,19 +935,24 @@ pub fn workspace_context_fix(webview: Webview, item: Item) -> Result<Fixed, Stri
     })
 }
 
-/// Workspace context のメモ id を書く・プレビューするのに、手元のマシンのペインで動かすもの（#612）。
+/// ワークスペース workspace の Workspace context か、Global context（workspace が GLOBAL）のメモ id を書く・プレビューするのに、手元のマシンのペインで動かすもの（#612）。
 #[tauri::command(async)]
 pub fn workspace_context_memo(
     app: AppHandle,
     webview: Webview,
+    workspace: String,
     id: String,
     mode: MemoMode,
 ) -> Result<MemoOpen, String> {
     from_main(&webview)?;
     let cfg = crate::config::load_default()?;
-    open_memo_for(&path(&app)?, &id, mode, cfg.memo_preview.as_deref(), || {
-        local_editor(cfg.local_terminal.shell.as_deref())
-    })
+    open_memo_for(
+        &path(&app, &workspace)?,
+        &id,
+        mode,
+        cfg.memo_preview.as_deref(),
+        || local_editor(cfg.local_terminal.shell.as_deref()),
+    )
 }
 
 #[cfg(test)]
@@ -955,6 +1015,41 @@ mod tests {
         let got = load(&p).unwrap();
         assert_eq!(got.get(WS), None);
         assert_eq!(got.get(WS2), Some(&two));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_global_context_is_kept_apart_from_the_workspaces() {
+        let d = temp_dir("global");
+        let p = d.join(file_name(WS));
+        let g = d.join(file_name(GLOBAL));
+        assert_ne!(p, g);
+        let id = "m0123456789abcdef";
+        let mine = vec![url("https://example.com/", "mine"), memo(id, "")];
+        let all = vec![url("https://example.com/", "all"), memo(id, "")];
+        replace(&p, WS, mine.clone()).unwrap();
+        replace(&g, GLOBAL, all.clone()).unwrap();
+        // 互いのファイルに、互いの id は書けない
+        assert!(replace(&p, GLOBAL, all.clone()).is_err());
+        assert!(replace(&g, WS, mine.clone()).is_err());
+        let got = merge(load_settled(&p).unwrap(), load_settled(&g).unwrap());
+        assert_eq!(got.workspaces.get(WS), Some(&mine));
+        assert_eq!(got.workspaces.get(GLOBAL), Some(&all));
+        assert!(!got.pending);
+        // 片方の項目を全部消しても、もう片方の項目とメモのファイルは残る
+        replace(&p, WS, Vec::new()).unwrap();
+        assert!(!memo_file(&memo_dir(&p), id).exists());
+        assert!(memo_file(&memo_dir(&g), id).exists());
+        assert_eq!(load(&g).unwrap().get(GLOBAL), Some(&all));
+        // 手で書き換えたファイルの、違う id の分は外す
+        write_file(
+            &g,
+            &format!(r#"{{"{WS}":[{{"kind":"url","url":"https://a.example/"}}]}}"#),
+        );
+        let l = merge(load_settled(&p).unwrap(), load_settled(&g).unwrap());
+        assert!(l.workspaces.is_empty());
+        assert_eq!(l.tidy.dropped, 1);
+        assert!(l.tidy.dropped_file.is_some());
         let _ = fs::remove_dir_all(&d);
     }
 

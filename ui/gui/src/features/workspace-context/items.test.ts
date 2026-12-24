@@ -491,7 +491,11 @@ describe("一覧の Dialog のキー", () => {
       kind: "action",
       action: "remove",
     });
-    assert.deepEqual(contextKey(key("a")), { kind: "add" });
+    assert.deepEqual(contextKey(key("a")), {
+      kind: "add",
+      scope: "workspace",
+    });
+    assert.deepEqual(contextKey(key("A")), { kind: "add", scope: "global" });
     assert.deepEqual(contextKey(key("?", { shiftKey: true })), {
       kind: "help",
     });
@@ -728,7 +732,14 @@ describe("メモ（#612）", () => {
       action: "edit",
     });
     assert.equal(contextKey(key("r")), null);
-    assert.deepEqual(contextKey(key("m")), { kind: "addMemo" });
+    assert.deepEqual(contextKey(key("m")), {
+      kind: "addMemo",
+      scope: "workspace",
+    });
+    assert.deepEqual(contextKey(key("M")), {
+      kind: "addMemo",
+      scope: "global",
+    });
     assert.equal(contextKey(key("m", { ctrlKey: true })), null);
     assert.equal(memoViewKey(key("e")), "edit");
     assert.equal(memoViewKey(key("e", { metaKey: true })), null);

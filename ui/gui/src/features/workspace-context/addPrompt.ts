@@ -1,4 +1,4 @@
-// `kisui workspace context add` の頼みを、許すかを人に聞く列。頼みが重なったら 1 つずつ順に出す（列は askQueue.ts。clipboard/clipboardPrompt.ts と同じ）。
+// `kisui workspace context add`・`kisui global-context add` の頼みを、許すかを人に聞く列。頼みが重なったら 1 つずつ順に出す（列は askQueue.ts。clipboard/clipboardPrompt.ts と同じ）。
 // そのたびに聞き、答えを覚えない（人が中身を見て許したものだけが Workspace context に入るように）。
 // 画面に出すのは ui/main-window/workspace-context/ContextAddDialog.tsx。画面にも Tauri にも触らない。
 import { createAskQueue, type Asked, type Asking } from "../askQueue.ts";
@@ -10,8 +10,8 @@ export interface ContextAddAsk {
   machine: string;
   /** 頼んだ Pane の Terminal tab の、Sidebar の名前 */
   tab: string;
-  /** 足す先のワークスペースの、画面に出す名前 */
-  workspace: string;
+  /** 足す先のワークスペースの、画面に出す名前。Global context に足すなら undefined（#736） */
+  workspace: string | undefined;
   /** 足すもの（パスの machine は、頼んだ Machine の CLI での名前。パスの Machine は、いつも頼んだ Machine） */
   item: ContextInfo;
 }

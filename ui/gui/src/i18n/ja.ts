@@ -941,7 +941,9 @@ export const ja: Record<Key, string> = {
     "{from} の Pane が Workspace を表示するのは、Window のキーが今 {from} の Terminal tab に向いていて、その Workspace が {from} の Terminal tab を表示しているときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーの行き先が変わってしまいます。Workspace を表示するよう、ユーザーに頼んでください。",
   "contextCli.err.noWorkspace":
     "この Pane の Terminal tab が、Window のどの Workspace にも入っていないので、読める Workspace context がありません。",
-  "contextCli.err.read": "Workspace context を読めませんでした：{error}",
+  "contextCli.err.noWorkspaceGlobal":
+    "この Pane の Terminal tab は、Window のどのワークスペースにも入っていないので、Global context を使えません。",
+  "contextCli.err.read": "{context} を読めませんでした：{error}",
   "contextCli.err.noWorkspaceAdd":
     "この Pane の Terminal tab は、Window のどのワークスペースにも入っていないので、足す先の Workspace context がありません。",
   "contextCli.err.machine":
@@ -949,11 +951,15 @@ export const ja: Record<Key, string> = {
   "contextCli.err.busy":
     "この Machine から足す頼みを、もう人に聞いているところなので、足しませんでした。聞いている分に答えが出てから、もう一度頼んでください。",
   "contextCli.err.denied":
-    "kisui-terminal で許されなかったので、Workspace context に何も足しませんでした",
+    "kisui-terminal で許されなかったので、{context} に何も足しませんでした",
   "contextAsk.label": "Workspace context に足す",
   "contextAsk.title": "Add to the Workspace context?",
   "contextAsk.lead":
     "{machine} の Terminal tab「{tab}」の Pane の中のコマンド（kisui workspace context add）が、ワークスペース「{workspace}」の Workspace context に、下のものを足そうとしています。足したものは、あとでコーディングエージェントが作業の資料として読むことがあります。頼んだ覚えがなければ許さないでください。",
+  "contextAsk.global.label": "Global context に足す",
+  "contextAsk.global.title": "Add to the Global context?",
+  "contextAsk.global.lead":
+    "{machine} の Terminal tab「{tab}」の Pane の中のコマンド（kisui global-context add）が、Global context に、下のものを足そうとしています。足したものは、すべてのワークスペースのコーディングエージェントが、作業の資料として読むことがあります。頼んだ覚えがなければ許さないでください。",
   "contextAsk.field.machine": "頼んだ Machine",
   "contextAsk.field.tab": "頼んだ Terminal tab",
   "contextAsk.field.workspace": "ワークスペース",
@@ -1118,7 +1124,7 @@ export const ja: Record<Key, string> = {
     "ワークスペースがありません。Workspace context は、ワークスペースごとに持ちます。",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "リーダーの r で開く Workspace context の一覧（今のワークスペースに登録した URL とフォルダ）の中だけで効くキーです。",
+    "リーダーの r で開く Workspace context の一覧（今のワークスペースと Global context に登録した URL・フォルダ・メモ）の中だけで効くキーです。",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1132,10 +1138,19 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
+  "place.workspaceContext.addGlobal":
+    "Add a URL or a folder to the Global context",
+  "place.workspaceContext.addGlobalMemo":
+    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
-    "ワークスペース {name} に登録した URL・フォルダ・メモです。このワークスペースのどのマシンのエージェントも読めるので、秘密（パスワード・トークン・署名付きの URL）は書かないでください。",
+    "ワークスペース {name} で使う URL・フォルダ・メモです。どのマシンのエージェントも読めるので、秘密（パスワード・トークン・署名付きの URL）は書かないでください。",
+  "workspaceContext.name.workspace": "Workspace context",
+  "workspaceContext.name.global": "Global context",
+  "workspaceContext.section.workspace": "このワークスペース（{name}）",
+  "workspaceContext.section.global":
+    "Global context（どのワークスペースからも読める）",
   "workspaceContext.list": "Workspace context の項目",
   "workspaceContext.kind.url": "URL",
   "workspaceContext.kind.path": "フォルダ",
@@ -1148,13 +1163,14 @@ export const ja: Record<Key, string> = {
   "workspaceContext.memo.lead":
     "メモの題を入れてください。Enter で登録し、この PC の新しいターミナルのタブで $EDITOR が開きます。Esc でやめます。",
   "workspaceContext.machineGone": "{machine}（マシンの一覧にありません）",
-  "workspaceContext.empty.none":
-    "まだ何も登録していません。a で URL かフォルダを、m でメモを足せます。",
+  "workspaceContext.empty.none": "まだ何も登録していません",
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
   "workspaceContext.confirmRemove": "消しますか？",
   "workspaceContext.confirmRemoveLabel":
     "{name} を消しますか。y：消す、n：やめる",
+  "workspaceContext.confirmRemoveGlobal":
+    "すべてのワークスペースから消えます。",
   "workspaceContext.confirmRemoveMemo": "書いた中身のファイルも消えます。",
   "workspaceContext.keys.open": "open",
   "workspaceContext.keys.pane": "open in pane",
@@ -1168,7 +1184,10 @@ export const ja: Record<Key, string> = {
   "workspaceContext.keys.confirmYes": "delete",
   "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "選んでいる項目",
-  "workspaceContext.foot.list": "一覧",
+  "workspaceContext.foot.workspace": "このワークスペース",
+  "workspaceContext.foot.global": "Global context",
+  "workspaceContext.foot.addingGlobal": "Global context に足す項目を入力中",
+  "workspaceContext.foot.addingGlobalMemo": "Global context に足すメモを入力中",
   "workspaceContext.foot.adding": "項目を入力中",
   "workspaceContext.foot.confirming": "項目を消すかの確認中",
   "workspaceContext.foot.addingMemo": "メモを入力中",
@@ -1218,8 +1237,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.err.noMachine": "フォルダのあるマシンを選んでください",
   "workspaceContext.err.full":
     "1 つのワークスペースに登録できるのは {max} 個までです。先にどれかを消してください。",
-  "workspaceContext.err.save":
-    "Workspace context を保存できませんでした：{error}",
+  "workspaceContext.err.save": "{context} を保存できませんでした：{error}",
   "workspaceContext.err.gone": "そのワークスペースは、もう閉じられています",
   "workspaceContext.err.private":
     "シークレットのタブの URL は、Workspace context に足しません",

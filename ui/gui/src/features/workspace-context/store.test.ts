@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
-import type { ContextItem } from "./items.ts";
+import { GLOBAL, type ContextItem } from "./items.ts";
 import type { Looking, WorkspaceContextOs } from "./store.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -252,7 +252,7 @@ describe("Workspace context の持ち物", () => {
           });
         saved[gid] = [...items];
       },
-      memo: async (id) => {
+      memo: async (_workspace, id) => {
         opened.push(id);
         return { kind: "run", argv: ["/bin/vi"], closeOnExit: true };
       },
@@ -304,7 +304,7 @@ describe("Workspace context の持ち物", () => {
         saves++;
         saved[gid] = [...items];
       },
-      memo: async (id) => {
+      memo: async (_workspace, id) => {
         opened.push(id);
         return { kind: "run", argv: ["/bin/vi"], closeOnExit: true };
       },
@@ -345,7 +345,7 @@ describe("Workspace context の持ち物", () => {
       load: async () => ({ workspaces: { [GID]: [M, N] } }),
       fix: fakeFix,
       save: async () => {},
-      memo: (id, mode) => {
+      memo: (_workspace, id, mode) => {
         asked.push(`${id} ${mode}`);
         return new Promise((r) => {
           answer = r;
@@ -684,7 +684,7 @@ describe("Workspace context のメモ（#612）", () => {
   it("メモを足すと覚え、手元のマシンのペインで $EDITOR を動かす（一覧は閉じる）", async () => {
     const fake = slowOs([A]);
     const asked: [string, string][] = [];
-    fake.os.memo = async (id, mode) => {
+    fake.os.memo = async (_workspace, id, mode) => {
       asked.push([id, mode]);
       return {
         kind: "run",
@@ -870,5 +870,61 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     assert.deepEqual(await first, { kind: "done" });
     assert.deepEqual(ran, []);
     assert.notEqual(ctx.dialog(), null);
+  });
+});
+
+describe("Global context（#736）", () => {
+  it("足す・直す・消すは、ワークスペースの項目に触れずに、Global context だけを変える", async () => {
+    const fake = slowOs([A]);
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    assert.deepEqual(ctx.globalItems(), []);
+    // 同じ URL を、両方に登録できる
+    assert.deepEqual(await ctx.add(A, "global"), { item: A });
+    assert.deepEqual(await ctx.add(B, "global"), { item: B });
+    assert.deepEqual(await ctx.replace(A, C, "global"), { item: C });
+    assert.equal(await ctx.remove(B, "global"), undefined);
+    assert.deepEqual(ctx.items(), [A]);
+    assert.deepEqual(ctx.globalItems(), [C]);
+    assert.deepEqual(fake.saved, { [GID]: [A], [GLOBAL]: [C] });
+  });
+
+  it("メモは、Global context のメモとして殻に頼む", async () => {
+    const fake = slowOs([]);
+    const asked: [string, string][] = [];
+    fake.os.memo = async (workspace, _id, mode) => {
+      asked.push([workspace, mode]);
+      return mode === "edit"
+        ? { kind: "run", argv: ["/bin/vi"], closeOnExit: true }
+        : { kind: "text", text: "x" };
+    };
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    await ctx.addMemo("手順", "global");
+    const memo = fake.saved[GLOBAL]?.[0];
+    assert.equal(memo?.kind, "memo");
+    assert.deepEqual(fake.saved[GID], []);
+    // 書き始めると、一覧は閉じる
+    ctx.openDialog();
+    await settle();
+    await ctx.openMemo(memo!, "preview", "global");
+    assert.deepEqual(asked, [
+      [GLOBAL, "edit"],
+      [GLOBAL, "preview"],
+    ]);
+  });
+
+  it("覚えられなければ、Global context と分かる理由を返す", async () => {
+    const fake = slowOs([]);
+    fake.os.save = async () => {
+      throw new Error("disk");
+    };
+    const ctx = start(fake.os);
+    ctx.openDialog();
+    await settle();
+    const r = await ctx.add(A, "global");
+    assert.match(r && "error" in r ? r.error : "", /Global context.*disk/);
   });
 });

@@ -1,4 +1,4 @@
-// `kisui workspace context add` が Workspace context に足そうとしたとき、許すかを人に聞く Dialog。決まりは
+// `kisui workspace context add` が Workspace context に、`kisui global-context add` が Global context（#736）に足そうとしたとき、許すかを人に聞く Dialog。決まりは
 // features/workspace-context/addPrompt.ts と contextCommands.ts。毎回聞き、答えを覚えない。
 // 頼んだ Machine と Terminal tab の名前、足す先のワークスペース、足すもの（題・URL、または Machine とパス）を、省かずに全部出す
 // （等幅で折り返す。足すものの字の検査は聞く前に済んでいて、Machine・Terminal tab・ワークスペースの名前は、出してはいけない字を含めば id に代えてある。contextCommands.ts）。頼みが重なったら 1 つずつ出し、後ろで待っている数を出す。
@@ -39,7 +39,10 @@ function Fields(props: { ask: ContextAddAsk }): JSX.Element {
     <dl class="approval-items">
       <Item label={T("contextAsk.field.machine")} value={a().machine} />
       <Item label={T("contextAsk.field.tab")} value={a().tab} />
-      <Item label={T("contextAsk.field.workspace")} value={a().workspace} />
+      {/* Global context に足すときは、足す先が見出しで決まっているので、欄を出さない */}
+      <Show when={a().workspace}>
+        {(w) => <Item label={T("contextAsk.field.workspace")} value={w()} />}
+      </Show>
       <Item
         label={T("contextAsk.field.title")}
         value={item().title || T("contextAsk.noTitle")}
@@ -69,10 +72,22 @@ export function ContextAddDialog(): JSX.Element {
     <Show when={currentContextAdd()} keyed>
       {(ask) => (
         <ModalCard
-          label={T("contextAsk.label")}
+          label={T(
+            ask.workspace === undefined
+              ? "contextAsk.global.label"
+              : "contextAsk.label",
+          )}
           focusSelf
           onCancel={() => ask.resolve(false)}
-          header={<CardTitle>{T("contextAsk.title")}</CardTitle>}
+          header={
+            <CardTitle>
+              {T(
+                ask.workspace === undefined
+                  ? "contextAsk.global.title"
+                  : "contextAsk.title",
+              )}
+            </CardTitle>
+          }
           footer={
             <CardActions>
               <Button onClick={() => ask.resolve(false)}>
@@ -90,11 +105,16 @@ export function ContextAddDialog(): JSX.Element {
         >
           <CardBody>
             <CardText>
-              {T("contextAsk.lead", {
-                machine: ask.machine,
-                tab: ask.tab,
-                workspace: ask.workspace,
-              })}
+              {ask.workspace === undefined
+                ? T("contextAsk.global.lead", {
+                    machine: ask.machine,
+                    tab: ask.tab,
+                  })
+                : T("contextAsk.lead", {
+                    machine: ask.machine,
+                    tab: ask.tab,
+                    workspace: ask.workspace,
+                  })}
             </CardText>
             <Fields ask={ask} />
             <Show when={waitingContextAdds() > 0}>
