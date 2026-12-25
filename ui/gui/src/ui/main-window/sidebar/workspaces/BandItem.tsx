@@ -43,12 +43,12 @@ function revealTabs(
 export function BandItem(props: Handlers & { row: Row }): JSX.Element {
   const b = () => props.row.band;
   const tabs = () => props.row.tabs;
-  /** ヘッダーのボタン。選んでいる間は、同じ操作を Workspace switcher に渡す（名前を押すとワークスペースの一覧、「+」は空のタブを足す） */
+  /** ヘッダーのボタン。選んでいる間は、同じ操作を Workspace switcher に渡す（名前を押すとワークスペースの一覧を出し、出していればやめる、「+」は空のタブを足す） */
   const headerActions = (): Partial<Handlers> => {
     const p = switcher();
     if (!p) return {};
     return {
-      onSwitch: p.toWs,
+      onSwitch: p.pressTitle,
       onAddTab: p.newTab,
       onRenameWorkspace: () => p.startRename(props.row),
       onClose: () => p.startClose(props.row),

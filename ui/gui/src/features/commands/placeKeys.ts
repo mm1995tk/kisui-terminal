@@ -281,6 +281,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "End",
       ]),
       row("h / ←", T("place.switcherTabs.toWorkspaces"), ["h", "ArrowLeft"]),
+      row("l / →", T("place.switcherTabs.hideWorkspaces"), ["l", "ArrowRight"]),
       row("Enter", T("place.switcherTabs.show")),
       row("1-9", T("place.switcherTabs.number"), DIGITS),
       row("n", T("place.switcherTabs.new")),

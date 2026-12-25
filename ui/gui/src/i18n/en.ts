@@ -192,7 +192,8 @@ export const en = {
   "place.switcher.lead":
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
   "place.switcher.nextPrev": "Select the next / previous workspace",
-  "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
+  "place.switcher.toTabs":
+    "Close the workspace column and move to the tabs (when there are tabs)",
   "place.switcher.go": "Switch to the selected workspace",
   "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
@@ -207,6 +208,8 @@ export const en = {
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
   "place.switcherTabs.toWorkspaces":
     "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.hideWorkspaces":
+    "Close the workspace column (if it is shown)",
   "place.switcherTabs.show": "Show the selected tab",
   "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
@@ -612,6 +615,8 @@ export const en = {
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
   "switcher.keys.toWs": "workspaces",
+  "switcher.keys.toTabs": "tabs",
+  "switcher.keys.hideWs": "hide workspaces",
   "switcher.keys.newTab": "new tab",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",

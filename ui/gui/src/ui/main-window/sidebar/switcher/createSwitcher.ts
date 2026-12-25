@@ -1,7 +1,7 @@
 // Workspace switcher（リーダーの w・t）の状態と動き：選んでいる行・キーの効く列・名前を変える・閉じる・並べ替える・タブをつかんで移す。
 // サイドバーの中で選ぶ。並びは、左がワークスペース、右がタブ：
 // - t：タブの一覧はサイドバーのその場のまま、キーだけを移す。ワークスペースの一覧は出さない。
-// - w（と、タブの一覧で h）：サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る（wsShown）。
+// - w（と、タブの一覧で h）：サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る（wsShown）。l で、t の形に戻る。
 // 選んでいる間だけある持ち物で、始めるたびに作る（createSwitching.ts）。描くのは ../Sidebar.tsx（ずらす。slide.ts）・../workspaces/BandItem.tsx（タブ）・
 // WorkspaceColumn.tsx（ワークスペース）・SwitcherFooter.tsx（Key footer）。要素は bind… で受け取る。
 // キーは switcherKey.ts、決まりは docs/key-design.md。
@@ -121,11 +121,17 @@ export function createSwitcher(props: SwitcherProps) {
   // キーが効いている列と、右の列で選んでいるタブ（switcherColumns.ts）
   const { tabs, activeCol, selectedTab, toWs, toTabs, moveTab, pickTab } =
     createSwitcherColumns(selected, props.start);
-  // ワークスペースの一覧は、一度出したら、選び終えるまで出しておく（列を戻るたびに出たり消えたりしない）
+  // ワークスペースの一覧は、一度出したら、l で閉じるか、選び終えるまで出しておく（タブを作る・落とすなどで、キーがタブの列へ移っても消えない）
   const [wsShown, setWsShown] = createSignal(activeCol() === "ws");
   createEffect(() => {
     if (activeCol() === "ws") setWsShown(true);
   });
+  /** ワークスペースの一覧を閉じて、タブの一覧だけの形（t）に戻す（l）。選んでいるワークスペースは変えない。タブが無ければ、キーを移す所が無いので閉じない */
+  function hideWs() {
+    if (tabs().length === 0) return;
+    toTabs();
+    setWsShown(false);
+  }
   // キーでつかんでいるタブ（m）と、入る位置（switcherHold.ts）
   const hold = createSwitcherHold();
   // つかんでいるタブが、Workspace switcher の外の理由（閉じた・移したなど）でつかんだときのワークスペースから消えたら、やめる
@@ -213,6 +219,16 @@ export function createSwitcher(props: SwitcherProps) {
     select(r.gws);
     toWs();
     if (!editing()) focusList();
+  }
+  /** 見出しの、ワークスペースの名前（⇄）を押した：一覧を出す。出していれば、選ぶのをやめる（Esc と同じ） */
+  function pressTitle() {
+    // つかんでいる間は、キーで決める（押しても何もしない）
+    if (hold.held()) return;
+    if (wsShown()) props.onCancel();
+    else {
+      toWs();
+      focusList();
+    }
   }
   /** ワークスペースの行をダブルクリックした：開く（Enter と同じ）。名前を変えている間・閉じてよいかを聞いている間は開かない。 */
   function openRow(r: Row) {
@@ -382,7 +398,7 @@ export function createSwitcher(props: SwitcherProps) {
         break;
       case "col":
         if (k.to === "ws") toWs();
-        else toTabs();
+        else hideWs();
         break;
       case "go": {
         const r = selected();
@@ -490,7 +506,11 @@ export function createSwitcher(props: SwitcherProps) {
     if (asking()) return { mode: "confirm" };
     if (activeCol() === "tab" && selectedTab())
       return { mode: "tab", wsShown: wsShown() };
-    return { mode: "ws", hasWs: selected() !== undefined };
+    return {
+      mode: "ws",
+      hasWs: selected() !== undefined,
+      hasTabs: tabs().length > 0,
+    };
   };
 
   return {
@@ -514,6 +534,7 @@ export function createSwitcher(props: SwitcherProps) {
     heldItems,
     tabActions,
     newTab,
+    pressTitle,
     pressRow,
     openRow,
     openTab,
