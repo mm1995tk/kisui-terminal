@@ -148,7 +148,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // Workspace context の一覧（リーダーの r。#607）。判定は features/workspace-context/items.ts の contextKey
+  // Workspace context と Global context の一覧（リーダーの r・g。#607・#736）。足す a m は、選んでいる行の区画に足す。判定は features/workspace-context/items.ts の contextKey
   workspaceContext: {
     title: T("place.workspaceContext.title"),
     lead: T("place.workspaceContext.lead"),
@@ -176,9 +176,6 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),
       row("m", T("place.workspaceContext.addMemo")),
-      // Global context（どのワークスペースからも読む項目。#736）に足す
-      row("A", T("place.workspaceContext.addGlobal")),
-      row("M", T("place.workspaceContext.addGlobalMemo")),
       row("d", T("place.workspaceContext.remove")),
       row("Esc", T("place.row.close"), []),
       row("?", T("place.row.keyList")),
@@ -318,7 +315,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("?", T("place.row.keyList")),
     ],
   },
-  // ターミナルのタブの Dialog（リーダーの a。#457）。判定は apps/terminal/ui/terminalWindowKey.ts の terminalWindowKey
+  // ペインの Dialog（リーダーの p。#457）。判定は apps/terminal/ui/terminalWindowKey.ts の terminalWindowKey
   // （表のキーを判定が受けることは、terminalWindowKey.test.ts が確かめる）
   termWindow: {
     title: T("place.termWindow.title"),
@@ -375,8 +372,6 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("h", T("place.dbWindow.history")),
       row("p", T("place.dbWindow.elevate")),
       row("P", T("place.dbWindow.elevateEnd")),
-      row("a", T("place.row.panes")),
-      row("d", T("place.dbWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],
@@ -409,11 +404,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("e", T("leader.browser.external")),
       row("s", T("leader.browser.login")),
       row("/", T("leader.browser.find")),
+      row("+ =", T("leader.browser.zoomIn"), ["+", "="]),
+      row("-", T("leader.browser.zoomOut")),
+      row("0", T("leader.browser.zoomReset")),
       row("b", T("leader.browser.bookmark")),
       row("B", T("leader.browser.bookmarks")),
       row("i", T("leader.browser.devtools")),
-      row("a", T("place.row.panes")),
-      row("d", T("place.browserWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],

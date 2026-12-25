@@ -185,7 +185,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 ### 共通フッタ（`KeyFooter`）
 
 - **目的**：Dialog の Key footer に、その Dialog で今効く操作を全部、何に効くかの見出し付きの行で出す。キーを覚えなくても、`?` を開かなくても、次に何ができるかが分かるようにする（#487）。決まりの全部は [ui-ux-review.md](ui-ux-review.md) の 4.7。
-- **使う場面**：キーで一覧を動かす Dialog（マシンのダイアログ・Workspace switcher・タブの Dialog・一覧から選ぶ Dialog・ブックマークの一覧）。`ModalCard` の `footer` に渡す。
+- **使う場面**：キーで一覧を動かす Dialog（マシンのダイアログ・Workspace switcher・ペインの Dialog・App の Dialog・一覧から選ぶ Dialog・ブックマークの一覧）。`ModalCard` の `footer` に渡す。
 - **使わない場面**：確かめる Dialog（`ConfirmCard`）と、入力して送る Dialog（DB の権限を強める Dialog など。ボタンが案内を兼ねる。`CardActions` だけを置く）。ペイン（動画・画像。Key footer が無いので `?` だけ）。
 - **出すもの**：
   - 今効く操作だけ。効かない操作は出さない。選んでいる行・効いている列・Dialog の状態が変わると、中身が変わる。
@@ -200,7 +200,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。
 - **Dialog の枠を自分で持つ中身**（履歴の一覧 `HistoryPanel`。外から開く小さな Window にも出る）は、`CardFooter` の中に `KeyHints` を自分で置く（「コピーしました」の知らせの入れ物と一緒に）。
-- **組み合わせの例**：`main-window/workspaces/WorkspaceSwitcher`（行。列と状態で替わる）、`main-window/tab-window/DbWindow`・`BrowserWindow`・`TerminalWindow`（知らせと 2 行。ターミナルのタブの Dialog は、分ける向きを待つ間だけ別の 1 行）、`main-window/sessions/MachineDialog`（知らせと 2 行。名前を打つ間は見出しだけ）、`main-window/content/browser/BookmarkDialog`（1 行）、選ぶだけの小さな Dialog（`MachinePicker`・`TabMovePicker`・`WorkspaceKindPicker`・`MascotDialog`・`DbConnectionPicker`・`DbExportDialog`。見出しだけの 1 行）。
+- **組み合わせの例**：`main-window/workspaces/WorkspaceSwitcher`（行。列と状態で替わる）、`main-window/tab-window/DbWindow`・`BrowserWindow`・`TerminalWindow`（知らせと 2 行。ペインの Dialog は、分ける向きを待つ間だけ別の 1 行）、`main-window/sessions/MachineDialog`（知らせと 2 行。名前を打つ間は見出しだけ）、`main-window/content/browser/BookmarkDialog`（1 行）、選ぶだけの小さな Dialog（`MachinePicker`・`TabMovePicker`・`WorkspaceKindPicker`・`MascotDialog`・`DbConnectionPicker`・`DbExportDialog`。見出しだけの 1 行）。
 
 ## 組み合わせの例
 

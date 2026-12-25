@@ -43,8 +43,9 @@ export type CommandId =
   | "tab.nth"
   | "tab.rename"
   | "tab.moveTo"
-  | "tab.window"
+  | "tab.panes"
   | "tab.detach"
+  | "app.window"
   | "machine.dialog"
   | "clipboard.history"
   | "workspaceContext.open"
@@ -69,6 +70,9 @@ export type CommandId =
   | "browser.bookmark"
   | "browser.bookmarks"
   | "browser.find"
+  | "browser.zoomIn"
+  | "browser.zoomOut"
+  | "browser.zoomReset"
   | "browser.copyUrl"
   | "browser.devtools"
   | "browser.login"
@@ -102,8 +106,16 @@ export interface Shortcut {
   other?: string;
 }
 
+/**
+ * リーダーの 1 段目の層：操作の相手。画面の場所（サイドバー・グリッド）では分けない。
+ * window は kisui の Window、workspace は今のワークスペースとその中のタブの一覧、tab は今のタブとその中のペインの並び、app はキーを向けているペインの中身。
+ */
+export type Layer = "window" | "workspace" | "tab" | "app";
+
 interface Common {
   label: string;
+  /** 操作の相手（1 段目だけ）。案内と `?` の一覧で、層の見出しを付けて並べる */
+  layer?: Layer;
   /** リーダーの案内（LeaderMenu.tsx）に出さない OS。`?` の一覧には、どの OS でも出す */
   hideInMenuOn?: "mac";
 }
@@ -183,7 +195,7 @@ export const LEADER_SHORTCUT: Shortcut = {
 /**
  * リーダーの木に載せず、設定の `[gui.shortcuts]` からだけ使えるコマンド（#296）。
  * ワークスペースの操作は、リーダーの `w` で開く Dialog（WorkspaceSwitcher.tsx）に集めた。ここのコマンドは、Dialog を開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
- * ペインの操作（分ける・入れ替える・閉じる・隠す・リサイズモード）は、リーダーの `a` で開くターミナルのタブの Dialog（TerminalWindow.tsx）に集めた（#457）。
+ * ペインの操作（分ける・入れ替える・閉じる・隠す・リサイズモード）は、リーダーの `p` で開くペインの Dialog（TerminalWindow.tsx）に集めた。
  * そのうち、よく使う直接の操作は、既定の Shortcut を持ったままここに残す（Cmd+D など。shortcut）。
  * 木の外なので、リーダーの案内には出ない。`?` の一覧には、Shortcut（既定か、設定で足したもの）があるものだけを、木のあとに並べる（helpRows）。
  */
@@ -199,7 +211,7 @@ const SHORTCUT_ONLY: Leaf[] = [
   leaf("", T("leader.ws.new"), { id: "workspace.new" }),
   leaf("", T("leader.ws.close"), { id: "workspace.close" }),
   leaf("", T("leader.ws.rename"), { id: "workspace.rename" }),
-  // ペインの操作。ターミナルのタブの Dialog（リーダーの `a`）の中のキーでするので、木には載せない（#457）。
+  // ペインの操作。ペインの Dialog（リーダーの `p`）の中のキーでするので、木には載せない（#457）。
   // 分ける（右・下）・閉じる・隠す・リサイズモードは、ターミナルの習慣に合わせた既定の Shortcut を残す
   leaf(
     "",
@@ -213,7 +225,7 @@ const SHORTCUT_ONLY: Leaf[] = [
     { id: "pane.split", arg: "down" },
     { shortcut: { mac: "Cmd+Shift+D", other: "Ctrl+Shift+E" } },
   ),
-  // 隣のペインへ移る。ペインの移動は、Actions for this tab（リーダーの `a`）の中の `h`・`j`・`k`・`l` でする。続けて押したい人が、自分で Shortcut を足す
+  // 隣のペインへ移る。ペインの移動は、ペインの Dialog（リーダーの `p`）の中の `h`・`j`・`k`・`l` でする。続けて押したい人が、自分で Shortcut を足す
   ...(["left", "down", "up", "right"] as const).map((dir) =>
     leaf(
       "",
@@ -299,9 +311,9 @@ const SHORTCUT_ONLY: Leaf[] = [
 /**
  * SHORTCUT_ONLY と同じ扱いで、内蔵ブラウザを有効にしたときだけ使えるコマンド（設定の [gui.browser] enabled。setBrowserEnabled）。
  * ブラウザのタブを作るのは、空のタブ（リーダーの `n`）の中からする（#456）。
- * ページへの操作は、リーダーの `a` で開くブラウザのタブの Dialog（BrowserWindow.tsx）の中のキーでするので、木には載せない（#459。#459 までは `o` のグループ）。
+ * ページへの操作は、リーダーの `a` で開くブラウザの Dialog（BrowserWindow.tsx）の中のキーでするので、木には載せない（#459）。
  * 閉じる・名前を変えるは、Workspace switcher（リーダーの `t`）のタブ共通の操作。browser.close・browser.rename は、設定の Shortcut に書いた人の設定を壊さないよう残す。
- * 読み込み直す・ページ内検索は、ブラウザを出している間だけ効く既定の Shortcut を持ったまま残す（ターミナルにキーが無い間だけなので、シェル・shj とぶつからない）。
+ * 読み込み直す・ページ内検索・ページの大きさは、ブラウザを出している間だけ効く既定の Shortcut を持ったまま残す（ターミナルにキーが無い間だけなので、シェル・shj とぶつからない）。
  */
 const SHORTCUT_ONLY_BROWSER: Leaf[] = [
   leaf("", T("leader.browser.new"), { id: "browser.new" }),
@@ -339,6 +351,32 @@ const SHORTCUT_ONLY_BROWSER: Leaf[] = [
       shortcutInBrowser: true,
     },
   ),
+  // ページの大きさ。画面全体の大きさ（scale）と同じ Shortcut を、ブラウザを出している間はページに使う（ふつうのブラウザと同じ習慣）
+  leaf(
+    "",
+    T("leader.browser.zoomIn"),
+    { id: "browser.zoomIn" },
+    {
+      repeat: true,
+      shortcut: { mac: "Cmd+=", other: "Ctrl+=" },
+      shortcutInBrowser: true,
+    },
+  ),
+  leaf(
+    "",
+    T("leader.browser.zoomOut"),
+    { id: "browser.zoomOut" },
+    { repeat: true, shortcut: { mac: "Cmd+-" }, shortcutInBrowser: true },
+  ),
+  leaf(
+    "",
+    T("leader.browser.zoomReset"),
+    { id: "browser.zoomReset" },
+    {
+      shortcut: { mac: "Cmd+0", other: "Ctrl+0" },
+      shortcutInBrowser: true,
+    },
+  ),
   leaf("", T("leader.browser.copyUrl"), { id: "browser.copyUrl" }),
   leaf("", T("leader.browser.devtools"), { id: "browser.devtools" }),
   // #276。パスキーを待たずに、外のブラウザでログインして Cookie を戻す
@@ -346,105 +384,126 @@ const SHORTCUT_ONLY_BROWSER: Leaf[] = [
   leaf("", T("leader.browser.rename"), { id: "browser.rename" }),
 ];
 
+/** nodes に、案内と `?` の一覧で見出しにする層を付ける。 */
+function inLayer(layer: Layer, nodes: Node[]): Node[] {
+  return nodes.map((n) => ({ ...n, layer }));
+}
+
 /**
- * リーダーの木。1 段目から下へ。
+ * リーダーの木。1 段目から下へ。1 段目は、操作の相手（層。Layer）ごとに並べる。操作を足すときは、画面のどこに出るかでなく、何に対する操作かで層を選ぶ
+ * （サイドバーの幅は Window、サイドバーに出ているタブの一覧はワークスペース、ファイルツリーは App の操作）。
  * URL のヒントモードに入るキー（#51）は、その Issue が、ここに葉を足して入れる。足すまでは、案内にも出ない。
  * 画像のペインの拡大・縮小（#93）は、リーダーに載せない場所のキー（docs/key-design.md の 5 章。#115 で作る定義）に足す。
  * 文は i18n の表から引く（言語は起動時に決まるので、この木は言語を選んだあとに読み込む）。
  */
 export const LEADER: Node[] = [
-  // Workspace switcher を開く。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、この Dialog の中のキーでする（#296）
-  leaf(
-    "w",
-    T("leader.ws.switch"),
-    { id: "workspace.switch" },
-    { shortcut: { mac: "Cmd+Shift+W", other: "Ctrl+Shift+W" } },
-  ),
-  // Workspace switcher を、右のタブの列にキーを置いて開く。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、この Dialog の中のキーでする（#454）
-  leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
-  // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（placeKeys.ts の emptyTab）
-  leaf("n", T("leader.tab.create"), { id: "tab.create" }),
-  leaf("m", T("leader.machine"), { id: "machine.dialog" }),
-  // 今出しているタブの種類ごとの Dialog を開く（#457。ターミナルのタブなら、ペインを選んで操作する Dialog。DB のタブなら、結果のタブを選んで操作する Dialog（#458）。
-  // ブラウザのタブなら、ページの状態を見て、ページへの操作を選ぶ Dialog（#459））。どの種類の Dialog を開くかは、押したときに出しているタブで決まる（tabWindow.ts の shownTabKind）
-  leaf(
-    "a",
-    T("leader.tab.window"),
-    { id: "tab.window" },
-    { shortcut: { mac: "Cmd+Shift+P", other: "Ctrl+Shift+P" } },
-  ),
-  // 今出しているタブを、別の Window（Detached Window。#606）へ移す。もう Detached Window にあるタブなら、Main Window へ戻す
-  // （同じ操作で行き来する。#614。detach の d）。Detached Window でも同じキー（DETACHED_LEADER）で、そのタブを Main Window へ戻す
-  leaf("d", T("leader.tab.detach"), { id: "tab.detach" }),
-  // プロキシ（#409。今のタブの HTTP・HTTPS の通信を記録して見る。pro**x**y の x。p は #457 までペインのグループだった字）。パネルの中だけで使う操作は、場所のキー（placeKeys.ts の proxy）
-  group("x", T("leader.proxy.group"), [
-    leaf("p", T("leader.proxy.panel"), { id: "proxy.panel" }),
-    leaf("c", T("leader.proxy.close"), { id: "proxy.close" }),
-    leaf("s", T("leader.proxy.stop"), { id: "proxy.stop" }),
-    // 要求を、行き先に送る前に止める・止めるのをやめる（#411。intercept の i）
-    leaf("i", T("leader.proxy.hold"), { id: "proxy.hold" }),
-  ]),
-  // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（placeKeys.ts の workspaceContext）
-  leaf("r", T("leader.workspaceContext"), { id: "workspaceContext.open" }),
-  // 今見ているものを、入力せずに今のワークスペースの Workspace context に足す（#610。Browser tab ならそのページの URL、Terminal tab なら
-  // キーを向けているペインの作業ディレクトリとマシン）。一覧を開く r の Shift（登録する register の R）
-  leaf("R", T("leader.workspaceContext.addCurrent"), {
-    id: "workspaceContext.addCurrent",
-  }),
-  leaf("b", T("leader.sidebar"), { id: "sidebar.toggle" }),
-  // サイドバーの幅（h l）と、タブの段とその下の欄の境目（j k）を動かすリサイズモード（#706）。b の Shift
-  leaf("B", T("leader.sidebar.resize"), { id: "sidebar.resize" }),
-  leaf(
-    "y",
-    T("leader.clipboard"),
-    { id: "clipboard.history" },
-    { shortcut: { mac: "Cmd+Shift+H", other: "Ctrl+Shift+H" } },
-  ),
-  // Mac は Cmd+= / Cmd+- / Cmd+0 が共通の操作なので、案内には出さない。Linux は Ctrl+- が端末の Ctrl+_ と同じ信号で Shortcut が無く、
-  // `v -` しか小さくするキーが無いので出す。`?` の一覧には、どの OS でも出す
-  group(
-    "v",
-    T("leader.scale.group"),
-    [
-      leaf(
-        ["+", "="],
-        T("leader.scale.in"),
-        { id: "scale", arg: "in" },
-        { repeat: true, shortcut: { mac: "Cmd+=", other: "Ctrl+=" } },
-      ),
-      // Linux の Ctrl+- は端末の C-_（shj の挿入モードのコメントの切り替え、シェルの undo）と同じ符号なので、Shortcut にしない
-      leaf(
-        "-",
-        T("leader.scale.out"),
-        { id: "scale", arg: "out" },
-        { repeat: true, shortcut: { mac: "Cmd+-" } },
-      ),
-      leaf(
-        "0",
-        T("leader.scale.reset"),
-        { id: "scale", arg: "reset" },
-        { shortcut: { mac: "Cmd+0", other: "Ctrl+0" } },
-      ),
-    ],
-    "mac",
-  ),
-  // Notice（info の `i`）
-  group("i", T("leader.notice.group"), [
-    leaf("u", T("leader.notice.update"), { id: "notice.update" }),
-    leaf("d", T("leader.notice.dismiss"), { id: "notice.dismiss" }),
-    leaf("g", T("leader.notice.focusNotified"), {
-      id: "notice.focusNotified",
+  ...inLayer("window", [
+    leaf("b", T("leader.sidebar"), { id: "sidebar.toggle" }),
+    // サイドバーの幅（h l）と、タブの段とその下の欄の境目（j k）を動かすリサイズモード（#706）。b の Shift
+    leaf("B", T("leader.sidebar.resize"), { id: "sidebar.resize" }),
+    leaf("m", T("leader.machine"), { id: "machine.dialog" }),
+    // Global context（#736）。r と同じ Dialog を、Global context の行を選んで開く
+    leaf("g", T("leader.globalContext"), {
+      id: "workspaceContext.open",
+      arg: "global",
     }),
-    leaf("o", T("leader.notice.openDownload"), { id: "notice.openDownload" }),
-    leaf("f", T("leader.notice.revealDownload"), {
-      id: "notice.revealDownload",
+    leaf(
+      "y",
+      T("leader.clipboard"),
+      { id: "clipboard.history" },
+      { shortcut: { mac: "Cmd+Shift+H", other: "Ctrl+Shift+H" } },
+    ),
+    // 画面全体の大きさ。ページの大きさは、ブラウザの Dialog（browser.zoomIn など）。
+    // Mac は Cmd+= / Cmd+- / Cmd+0 が共通の操作なので、案内には出さない。Linux は Ctrl+- が端末の Ctrl+_ と同じ信号で Shortcut が無く、
+    // `v -` しか小さくするキーが無いので出す。`?` の一覧には、どの OS でも出す
+    group(
+      "v",
+      T("leader.scale.group"),
+      [
+        leaf(
+          ["+", "="],
+          T("leader.scale.in"),
+          { id: "scale", arg: "in" },
+          { repeat: true, shortcut: { mac: "Cmd+=", other: "Ctrl+=" } },
+        ),
+        // Linux の Ctrl+- は端末の C-_（shj の挿入モードのコメントの切り替え、シェルの undo）と同じ符号なので、Shortcut にしない
+        leaf(
+          "-",
+          T("leader.scale.out"),
+          { id: "scale", arg: "out" },
+          { repeat: true, shortcut: { mac: "Cmd+-" } },
+        ),
+        leaf(
+          "0",
+          T("leader.scale.reset"),
+          { id: "scale", arg: "reset" },
+          { shortcut: { mac: "Cmd+0", other: "Ctrl+0" } },
+        ),
+      ],
+      "mac",
+    ),
+    // Notice（info の `i`）
+    group("i", T("leader.notice.group"), [
+      leaf("u", T("leader.notice.update"), { id: "notice.update" }),
+      leaf("d", T("leader.notice.dismiss"), { id: "notice.dismiss" }),
+      leaf("g", T("leader.notice.focusNotified"), {
+        id: "notice.focusNotified",
+      }),
+      leaf("o", T("leader.notice.openDownload"), { id: "notice.openDownload" }),
+      leaf("f", T("leader.notice.revealDownload"), {
+        id: "notice.revealDownload",
+      }),
+    ]),
+    group("c", T("leader.mascot.group"), [
+      leaf("s", T("leader.mascot.select"), { id: "mascot.select" }),
+      leaf("r", T("leader.mascot.reload"), { id: "mascot.reload" }),
+    ]),
+    leaf("?", T("help.keys"), { id: "help.keys" }),
+  ]),
+  ...inLayer("workspace", [
+    // Workspace switcher を開く。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、この Dialog の中のキーでする（#296）
+    leaf(
+      "w",
+      T("leader.ws.switch"),
+      { id: "workspace.switch" },
+      { shortcut: { mac: "Cmd+Shift+W", other: "Ctrl+Shift+W" } },
+    ),
+    // Workspace switcher を、右のタブの列にキーを置いて開く。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、この Dialog の中のキーでする（#454）
+    leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
+    // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（placeKeys.ts の emptyTab）
+    leaf("n", T("leader.tab.create"), { id: "tab.create" }),
+    // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（placeKeys.ts の workspaceContext）
+    leaf("r", T("leader.workspaceContext"), { id: "workspaceContext.open" }),
+    // 今見ているものを、入力せずに今のワークスペースの Workspace context に足す（#610。Browser tab ならそのページの URL、Terminal tab なら
+    // キーを向けているペインの作業ディレクトリとマシン）。一覧を開く r の Shift（登録する register の R）
+    leaf("R", T("leader.workspaceContext.addCurrent"), {
+      id: "workspaceContext.addCurrent",
     }),
   ]),
-  group("c", T("leader.mascot.group"), [
-    leaf("s", T("leader.mascot.select"), { id: "mascot.select" }),
-    leaf("r", T("leader.mascot.reload"), { id: "mascot.reload" }),
+  ...inLayer("tab", [
+    // 今出しているタブのペインの Dialog。どの App にキーがあっても、同じ Dialog を開く
+    leaf(
+      "p",
+      T("leader.tab.panes"),
+      { id: "tab.panes" },
+      { shortcut: { mac: "Cmd+Shift+P", other: "Ctrl+Shift+P" } },
+    ),
+    // 今出しているタブを、別の Window（Detached Window。#606）へ移す。もう Detached Window にあるタブなら、Main Window へ戻す
+    // （同じ操作で行き来する。#614。detach の d）。Detached Window でも同じキー（detachedLeader）で、そのタブを Main Window へ戻す
+    leaf("d", T("leader.tab.detach"), { id: "tab.detach" }),
   ]),
-  leaf("?", T("help.keys"), { id: "help.keys" }),
+  ...inLayer("app", [
+    // キーを向けているペインの App の Dialog。Dialog の無い App（ターミナルなど）では、案内に出さない（menuRows の hidden）
+    leaf("a", T("leader.app.window"), { id: "app.window" }),
+    // プロキシ（#409。キーを向けているペインの HTTP・HTTPS の通信を記録して見る。pro**x**y の x）。パネルの中だけで使う操作は、場所のキー（placeKeys.ts の proxy）
+    group("x", T("leader.proxy.group"), [
+      leaf("p", T("leader.proxy.panel"), { id: "proxy.panel" }),
+      leaf("c", T("leader.proxy.close"), { id: "proxy.close" }),
+      leaf("s", T("leader.proxy.stop"), { id: "proxy.stop" }),
+      // 要求を、行き先に送る前に止める・止めるのをやめる（#411。intercept の i）
+      leaf("i", T("leader.proxy.hold"), { id: "proxy.hold" }),
+    ]),
+  ]),
 ];
 
 /**
@@ -453,20 +512,22 @@ export const LEADER: Node[] = [
  * - `w` `t`（ワークスペースやタブを切り替える）は、Main Window を前に出して、そこで Workspace switcher を開く。
  * - `n` は、Main Window を前に出して、そこに空のタブを作る。
  * - `d` は、このタブを Main Window へ戻す。
- * - `a` は、Terminal tab のペインの Dialog（Actions for this tab）。ペインを移る・入れ替える・リサイズモードに入るのも、ここのキーでする。
- *   ほかの種類のタブ（Browser tab・Database tab）の Dialog は、この Window には無い（actions が false）。
+ * - `p` は、ペインの Dialog。ペインを移る・入れ替える・リサイズモードに入るのも、ここのキーでする。
+ *   並べていない Browser tab・Database tab では出さない（panes が false）。App の Dialog（`a`）は、この Window には無い。
  * 動かすのは Detached Window の画面の側で、コマンドの id は Main Window と同じものを使う。
  * 文は i18n の表から引く（言語は起動時に決まる）。
  */
-export function detachedLeader(actions: boolean): Node[] {
+export function detachedLeader(panes: boolean): Node[] {
   return [
-    leaf("w", T("leader.ws.switch"), { id: "workspace.switch" }),
-    leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
-    leaf("n", T("leader.tab.create"), { id: "tab.create" }),
-    ...(actions
-      ? [leaf("a", T("leader.tab.window"), { id: "tab.window" })]
-      : []),
-    leaf("d", T("leader.tab.attach"), { id: "tab.detach" }),
+    ...inLayer("workspace", [
+      leaf("w", T("leader.ws.switch"), { id: "workspace.switch" }),
+      leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
+      leaf("n", T("leader.tab.create"), { id: "tab.create" }),
+    ]),
+    ...inLayer("tab", [
+      ...(panes ? [leaf("p", T("leader.tab.panes"), { id: "tab.panes" })] : []),
+      leaf("d", T("leader.tab.attach"), { id: "tab.detach" }),
+    ]),
   ];
 }
 
@@ -554,30 +615,49 @@ export interface MenuRow {
   keys: string;
   label: string;
   group: boolean;
+  /** この行から始まる層の見出し（1 段目で、層が替わる最初の行だけ） */
+  heading?: string;
+}
+
+/** 層の見出し。 */
+function layerTitle(layer: Layer): string {
+  return T(`leader.layer.${layer}`);
 }
 
 /**
  * 案内に出す行。この OS で出さないもの（hideInMenuOn）は除き、range が同じ葉の並びは 1 行にまとめる。
  * `?` の一覧（helpRows）は、この OS で出さないものも含めて全部出す（range のまとめ方は同じ）。
+ * hidden が真を返すコマンドの葉も除く（今は動かない操作。Dialog の無い App での `a`）。押したときの動きは変えない。
  */
 export function menuRows(
   path: Path,
   mac: boolean,
   root: Node[] = LEADER,
+  hidden: (run: Command) => boolean = () => false,
 ): MenuRow[] {
   const out: MenuRow[] = [];
   let lastRange: string | undefined;
+  let layer: Layer | undefined;
+  const add = (n: Node, row: MenuRow) => {
+    out.push(
+      n.layer && n.layer !== layer
+        ? { ...row, heading: layerTitle(n.layer) }
+        : row,
+    );
+    layer = n.layer;
+  };
   for (const n of childrenAt(path, root) ?? []) {
     if (mac && n.hideInMenuOn === "mac") continue;
+    if (n.type === "leaf" && hidden(n.run)) continue;
     const range = n.type === "leaf" ? n.range : undefined;
     if (range) {
       if (lastRange !== range.keys)
-        out.push({ keys: range.keys, label: range.label, group: false });
+        add(n, { keys: range.keys, label: range.label, group: false });
       lastRange = range.keys;
       continue;
     }
     lastRange = undefined;
-    out.push({ keys: nodeKeys(n), label: n.label, group: n.type === "group" });
+    add(n, { keys: nodeKeys(n), label: n.label, group: n.type === "group" });
   }
   return out;
 }
@@ -980,10 +1060,12 @@ export function afterKeyUp(state: RouterState): RouterState {
 
 /** 一覧の 1 行。 */
 export interface HelpRow {
-  /** リーダーを押してから押すキー（"v" "+ ="）。木の外の操作（Shortcut だけの操作）の行は [] */
+  /** リーダーを押してから押すキー（"v" "+ ="）。見出しの行と、木の外の操作（Shortcut だけの操作）の行は [] */
   path: string[];
   label: string;
   group: boolean;
+  /** 見出しの行（層の名前か「Shortcuts only」。押すキーは無い） */
+  heading?: boolean;
   /** この OS の Shortcut（Cmd+D など）。無ければ undefined */
   shortcut?: string;
   depth: number;
@@ -993,12 +1075,35 @@ export interface HelpRow {
  * 木を上から順に平らにした一覧。設定で足した Shortcut は、そのコマンドの最初の行に添える。
  * 案内（menuRows）と同じく、range が同じ葉の並び（`h` `j` `k` `l` など）は 1 行にまとめる（キーは `h|j|k|l`）。
  * まとめた行の Shortcut は、葉ごとの Shortcut に、どのキーのものかを添えて並べる。
+ * 1 段目は、層ごとに見出しの行を付けて並べる。
  * 木のあとに、木の外の操作のうち Shortcut（既定か、設定で足したもの）があるものを、見出しの行を付けて並べる
  * （ペインを分ける Cmd+D など。リーダーのあとに押すキーは無いので、path は []）。
  */
 export function helpRows(mac: boolean): HelpRow[] {
   const used = new Set<string>();
-  const out = rowsOf(mac, LEADER, [], used);
+  const out: HelpRow[] = [];
+  let layer: Layer | undefined;
+  let nodes: Node[] = [];
+  const flush = () => {
+    if (layer && nodes.length > 0)
+      out.push(
+        {
+          path: [],
+          label: layerTitle(layer),
+          group: true,
+          heading: true,
+          depth: 0,
+        },
+        ...rowsOf(mac, nodes, [], used),
+      );
+    nodes = [];
+  };
+  for (const n of LEADER) {
+    if (n.layer !== layer) flush();
+    layer = n.layer;
+    nodes.push(n);
+  }
+  flush();
   const outside = outsideLeaves().flatMap((n): HelpRow[] => {
     const shortcut = shortcutsFor(n, mac, used).join(", ");
     return shortcut
@@ -1007,7 +1112,13 @@ export function helpRows(mac: boolean): HelpRow[] {
   });
   if (outside.length > 0)
     out.push(
-      { path: [], label: T("leader.direct.group"), group: true, depth: 0 },
+      {
+        path: [],
+        label: T("leader.direct.group"),
+        group: true,
+        heading: true,
+        depth: 0,
+      },
       ...outside,
     );
   return out;

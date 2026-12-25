@@ -1,6 +1,7 @@
-// Workspace context の一覧の Dialog（リーダーの `r`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
+// Workspace context と Global context の一覧の Dialog（リーダーの `r`・`g`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
 // 項目は 2 つの区画に分ける：今のワークスペースのものと、Global context（どのワークスペースにも属さず、どのワークスペースからも読む。#736）。
-// 選ぶ・開く・直す・消すは、どちらの区画でも同じ。足すキーは、ワークスペースが a m、Global context が A M。
+// `r` はワークスペースの行、`g` は Global context の行を選んで開く。選ぶ・開く・直す・消すは、どちらの区画でも同じ。足す a m は、選んでいる行の区画に足す
+// （空の区画には、選べる行を 1 つ出す）。
 // j k / ↓ ↑ で選び、Enter で開く（URL はそのワークスペースの新しい Browser tab、パスはそのマシンの新しい Terminal tab）、
 // p でパスを今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ。#610）、o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
 // e で直す（URL とパスは、足すのと同じ入力欄に今のものを入れて出す。場所は変えない）。
@@ -41,6 +42,11 @@ import {
   type ContextOpen,
   type ContextScope,
 } from "../../../features/workspace-context/items.ts";
+import {
+  contextLines,
+  type ContextLine,
+  type ContextRow as Row,
+} from "../../../features/workspace-context/lines.ts";
 import type {
   ContextMachineChoice,
   MemoShown,
@@ -62,12 +68,6 @@ import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
 
 const rowId = (i: number) => `workspace-context-row-${i}`;
-
-/** 一覧の 1 行（どの区画の、どの項目か）。同じ URL を両方の区画に登録できるので、項目だけでは行が決まらない */
-interface Row {
-  scope: ContextScope;
-  item: ContextItem;
-}
 
 const sameRow = (a: Row, b: Row): boolean =>
   a.scope === b.scope && sameItem(a.item, b.item);
@@ -391,6 +391,8 @@ export function WorkspaceContextDialog(props: {
   items: readonly ContextItem[] | undefined;
   /** Global context の項目（足した順。undefined は読み込み中） */
   globalItems: readonly ContextItem[] | undefined;
+  /** 初めに選んでおく区画 */
+  start: ContextScope;
   failed: boolean;
   /** パスのマシンに選べるもの */
   machines: readonly ContextMachineChoice[];
@@ -430,7 +432,8 @@ export function WorkspaceContextDialog(props: {
   ) => Promise<string | undefined>;
   onCancel: () => void;
 }): JSX.Element {
-  const [sel, setSel] = createSignal(0);
+  /** 選んでいる行の番号。まだ選んでいなければ undefined（start の区画の最初の行） */
+  const [sel, setSel] = createSignal<number | undefined>();
   /** 今出しているもの（一覧・消す問い・メモの中身・入力欄のどれか 1 つ） */
   const [view, setView] = createSignal<DialogView>({ kind: "list" });
   /**
@@ -463,10 +466,19 @@ export function WorkspaceContextDialog(props: {
   ): Row[] => (items ?? []).map((item) => ({ scope, item }));
   const mine = createMemo(() => rowsOf("workspace", props.items));
   const global = createMemo(() => rowsOf("global", props.globalItems));
-  /** 選べる行（上の区画から順に） */
-  const shown = createMemo(() => [...mine(), ...global()]);
-  const index = () => Math.max(0, Math.min(sel(), shown().length - 1));
-  const selected = (): Row | undefined => shown()[index()];
+  /** 選べる行と、区画ごとの最初の行の番号 */
+  const lines = createMemo(() =>
+    contextLines(props.items ?? [], props.globalItems ?? []),
+  );
+  const shown = () => lines().all;
+  const index = () =>
+    Math.min(sel() ?? lines().from[props.start], shown().length - 1);
+  const selected = (): ContextLine => shown()[index()];
+  /** 選んでいる項目の行（空の区画を選んでいれば undefined） */
+  const selectedRow = (): Row | undefined => {
+    const l = selected();
+    return l.item && l;
+  };
   /** 出しているものの種類が kind のときだけ、そのもの（DialogView）を返す。違えば false（Show・Match の when に使う） */
   const when = <K extends DialogView["kind"]>(kind: K) => {
     const v = view();
@@ -483,7 +495,7 @@ export function WorkspaceContextDialog(props: {
 
   /** 項目を選ぶ（足した・直した項目。見つからなければ選び直さない） */
   function select(row: Row) {
-    const at = shown().findIndex((x) => sameRow(x, row));
+    const at = shown().findIndex((x) => x.item && sameRow(x, row));
     if (at >= 0) setSel(at);
   }
 
@@ -572,9 +584,9 @@ export function WorkspaceContextDialog(props: {
       else
         show({
           kind: k.kind === "add" ? "adding" : "addingMemo",
-          scope: k.scope,
+          scope: selected().scope,
         });
-    } else act(k.action, selected());
+    } else act(k.action, selectedRow());
   }
 
   /**
@@ -601,7 +613,8 @@ export function WorkspaceContextDialog(props: {
   // 聞いている間に、消す項目が一覧から無くなった（ほかから消された）ら、問いをやめて一覧に戻る
   createEffect(() => {
     const r = removingRow();
-    if (r && !shown().some((x) => sameRow(x, r))) show({ kind: "list" });
+    if (r && !shown().some((x) => x.item && sameRow(x, r)))
+      show({ kind: "list" });
   });
 
   const emptyText = () =>
@@ -622,7 +635,17 @@ export function WorkspaceContextDialog(props: {
       <For
         each={rows()}
         fallback={
-          <li class={`card-empty ${styles.none}`}>
+          <li
+            id={rowId(from())}
+            class={`card-row ${styles.none}`}
+            role="option"
+            aria-selected={index() === from() ? "true" : "false"}
+            onClick={() => {
+              if (removingRow()) show({ kind: "list" });
+              setSel(from());
+              setNote(undefined);
+            }}
+          >
             {T("workspaceContext.empty.none")}
           </li>
         }
@@ -693,8 +716,8 @@ export function WorkspaceContextDialog(props: {
           }
           rows={contextDialogFooter({
             mode: view().kind,
-            selected: selected()?.item,
-            scope: addingTo(),
+            selected: selected().item,
+            scope: addingTo() ?? selected().scope,
             cannotDo: props.cannotDo,
           })}
         />
@@ -794,7 +817,9 @@ export function WorkspaceContextDialog(props: {
           tabIndex={0}
           role="listbox"
           aria-label={T("workspaceContext.list")}
-          aria-activedescendant={selected() ? rowId(index()) : undefined}
+          aria-activedescendant={
+            props.items && props.globalItems ? rowId(index()) : undefined
+          }
           onKeyDown={onKeyDown}
           ref={(el) => {
             queueMicrotask(() => el.focus());
@@ -807,12 +832,12 @@ export function WorkspaceContextDialog(props: {
             {section(
               T("workspaceContext.section.workspace", { name: props.name }),
               mine,
-              () => 0,
+              () => lines().from.workspace,
             )}
             {section(
               T("workspaceContext.section.global"),
               global,
-              () => mine().length,
+              () => lines().from.global,
             )}
           </Show>
         </ul>

@@ -39,6 +39,22 @@
   padding: 0;
   list-style: none;
 }
+/* 層（操作の相手）の見出し */
+.heading {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
+.heading:first-child {
+  margin-top: 0;
+}
+/* 案内はスクロールできない（押せない）ので、低い Window では、行が入りきるように見出しを出さない */
+@media (max-height: 640px) {
+  .heading {
+    display: none;
+  }
+}
 .row {
   display: contents;
 }

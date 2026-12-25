@@ -12,7 +12,7 @@ describe("Detached Window のコマンドを、Main Window への頼みにする
   });
 
   it("この Window でする操作や、ほかのコマンドは頼まない", () => {
-    assert.equal(requestOf({ id: "tab.window" }), undefined);
+    assert.equal(requestOf({ id: "tab.panes" }), undefined);
     assert.equal(requestOf({ id: "pane.close" }), undefined);
   });
 });

@@ -637,8 +637,9 @@ function start(opts: {
     openMachines: () => void ui.push("openMachines"),
     openWorkspaceSwitcher: (start) =>
       void ui.push(`openWorkspaceSwitcher ${start}`),
-    openTabWindow: (kind) => {
-      ui.push(`openTabWindow ${kind}`);
+    openPanes: () => void ui.push("openPanes"),
+    openAppWindow: (kind) => {
+      ui.push(`openAppWindow ${kind}`);
       return true;
     },
     openClipboardHistory: () => void ui.push("openClipboardHistory"),
@@ -1485,7 +1486,12 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     it("空のタブに Pane の操作は無い。閉じる操作は、聞かずにタブを閉じ、前のターミナルに戻る", async () => {
       const { f, g, ui } = await emptyStart();
       ui.length = 0;
-      for (const id of ["tab.window", "tab.detach", "pane.resize"] as const) {
+      for (const id of [
+        "tab.panes",
+        "app.window",
+        "tab.detach",
+        "pane.resize",
+      ] as const) {
         const before = f.focusError();
         f.commands.runCommand({ id });
         assert.notEqual(f.focusError(), before, id);
@@ -1856,7 +1862,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.notEqual(f.focusError(), null);
     // ターミナルは Window に無くても、Tab 全体を Window のものとして扱う（Cmd+W で、見えないターミナルを閉じない）
     f.tabPanes.activate(one);
-    for (const id of ["tab.window", "pane.close"] as const) {
+    for (const id of ["tab.panes", "app.window", "pane.close"] as const) {
       ui.length = 0;
       f.commands.runCommand({ id });
       await settle();

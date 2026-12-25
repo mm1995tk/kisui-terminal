@@ -29,16 +29,22 @@ export const en = {
   "leader.tab.nth": "Go to number {n} from the top",
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
-  "leader.tab.window": "Actions for this tab",
+  "leader.tab.panes": "Panes of this tab",
+  "leader.app.window": "Actions for this app",
+  "leader.layer.window": "Window",
+  "leader.layer.workspace": "Workspace",
+  "leader.layer.tab": "Tab",
+  "leader.layer.app": "App",
+  "leader.globalContext": "Global context",
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
   "cannot.beside.title": "Cannot place it side by side",
   "cannot.beside.detached":
-    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, a, d).",
+    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, d).",
   "cannot.leave.title": "Cannot move the pane to its own tab",
   "cannot.leave.detached":
-    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader a, d).",
+    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader, d).",
   "cannot.beside.noTab":
     "This workspace has no other tab that can be placed side by side.",
   "cannot.detach.title": "Cannot move this tab",
@@ -49,8 +55,10 @@ export const en = {
   "err.detach": "Could not move the tab to a Detached Window",
   "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "This tab has no dialog",
-  "cannot.tabWindow.noTab":
+  "cannot.appWindow.title": "This app has no dialog",
+  "cannot.appWindow.text": "Press p after the leader for the panes.",
+  "cannot.tabPanes.title": "No panes here",
+  "cannot.tabPanes.noTab":
     "No tab is shown. Press n after the leader to create one.",
   "cannot.pane.none.title": "No panes here",
   "cannot.pane.none.text":
@@ -81,6 +89,9 @@ export const en = {
   "leader.browser.bookmark": "Bookmark this page",
   "leader.browser.bookmarks": "Bookmarks",
   "leader.browser.find": "Find in page",
+  "leader.browser.zoomIn": "Larger page",
+  "leader.browser.zoomOut": "Smaller page",
+  "leader.browser.zoomReset": "Original page size",
   "leader.browser.copyUrl": "Copy the URL",
   "leader.browser.devtools": "Open DevTools",
   "leader.browser.login": "Log in from the external browser",
@@ -631,17 +642,12 @@ export const en = {
   "termWindow.keys.what.incognito": "incognito",
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
-  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
   "termWindow.keys.detach": "detach",
   "termWindow.keys.attach": "attach",
-  "dbWindow.keys.detach": "detach",
-  "dbWindow.keys.attach": "attach",
-  "browserWindow.keys.detach": "detach",
-  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "Selected pane",
@@ -677,22 +683,17 @@ export const en = {
     "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "Opened with a in the leader while a terminal has the keys. In a browser page or a database, press a again after the leader and a. Select a pane on the map, then act on it.",
+    "Opened with p in the leader, whichever app has the keys. Select a pane on the map, then act on it.",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
-  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.dbWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.browserWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
@@ -731,7 +732,7 @@ export const en = {
   "dbWindow.note.notRunning": "No SQL is running.",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
-    "Opened with a in the leader while a database tab is shown. Select a result tab, then act on it, or act on the whole tab.",
+    "Opened with a in the leader while a database pane has the keys. Select a result tab, then act on it, or act on the whole tab.",
   "place.dbWindow.select": "Select the next or previous result tab",
   "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
@@ -758,6 +759,9 @@ export const en = {
   "browserWindow.keys.external": "external browser",
   "browserWindow.keys.login": "login",
   "browserWindow.keys.find": "find",
+  "browserWindow.keys.zoomIn": "larger",
+  "browserWindow.keys.zoomOut": "smaller",
+  "browserWindow.keys.zoomReset": "original size",
   "browserWindow.keys.bookmark": "bookmark",
   "browserWindow.keys.bookmarks": "bookmarks",
   "browserWindow.keys.devtools": "DevTools",
@@ -772,10 +776,11 @@ export const en = {
   "browserWindow.why.noPage": "No page is open in this tab yet",
   "browserWindow.why.noBack": "Nothing to go back to",
   "browserWindow.why.noForward": "Nothing to go forward to",
+  "browserWindow.why.notZoomed": "Already at the original size",
   "browserWindow.why.notLoading": "The page is not loading",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
-    "Opened with a in the leader while a browser tab is shown. Shows the state of the page; select an action and press Enter, or press its key.",
+    "Opened with a in the leader while a browser pane has the keys. Shows the state of the page; select an action and press Enter, or press its key.",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
@@ -1140,7 +1145,7 @@ export const en = {
     "There is no workspace. A Workspace context belongs to a workspace.",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "Keys in the Workspace context list (r in the leader): the URLs, folders and memos registered to this workspace and to the Global context.",
+    "Keys in the list opened with r and g in the leader: the URLs, folders and memos registered to this workspace and to the Global context. r starts on the rows of the workspace, g on those of the Global context, and adding goes to the side of the selected row.",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1154,10 +1159,6 @@ export const en = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
-  "place.workspaceContext.addGlobal":
-    "Add a URL or a folder to the Global context",
-  "place.workspaceContext.addGlobalMemo":
-    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":

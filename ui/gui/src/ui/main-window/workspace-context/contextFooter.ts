@@ -1,6 +1,5 @@
 // Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。#607）の Key footer（共通フッタ）に出す、今効く操作。
-// 「選んでいる項目」の行（Enter p o w e y d のうち、選んでいる項目に今できるもの）、「このワークスペース」の行（a m）、
-// 「Global context」の行（A M。#736）。
+// 「選んでいる項目」の行（Enter p o w e y d のうち、選んでいる項目に今できるもの）と、選んでいる行の区画（「このワークスペース」か「Global context」）に足す行（a m）。
 // メモ（#612）の中身を一覧の中に出している間は、そのメモを書く e だけ。
 // 効かない操作（cannotDo が理由を返すもの）は出さない：パスは OS のブラウザでは開けず、マシンがつながっていない・
 // 古い kisui serve のマシンのパスは、開く操作を出さない。今のタブのペインで開く操作（p。#610）は、今出している Terminal tab と
@@ -51,7 +50,7 @@ export function contextDialogFooter(s: {
     | "confirming"
     | "viewing";
   selected: ContextItem | undefined;
-  /** 足す入力欄（adding・addingMemo）に打っているものを、どこに足すか */
+  /** 足す先の区画：一覧では選んでいる行の区画、足す入力欄（adding・addingMemo）では打っているものを足す先 */
   scope?: ContextScope;
   cannotDo: (item: ContextItem, action: ContextAction) => string | null;
 }): FooterRow[] {
@@ -100,17 +99,14 @@ export function contextDialogFooter(s: {
   return [
     { title: T("workspaceContext.foot.selected"), items },
     {
-      title: T("workspaceContext.foot.workspace"),
+      title: T(
+        s.scope === "global"
+          ? "workspaceContext.foot.global"
+          : "workspaceContext.foot.workspace",
+      ),
       items: [
         placeItem("workspaceContext", "a", T("workspaceContext.keys.add")),
         placeItem("workspaceContext", "m", T("workspaceContext.keys.addMemo")),
-      ],
-    },
-    {
-      title: T("workspaceContext.foot.global"),
-      items: [
-        placeItem("workspaceContext", "A", T("workspaceContext.keys.add")),
-        placeItem("workspaceContext", "M", T("workspaceContext.keys.addMemo")),
       ],
     },
   ];

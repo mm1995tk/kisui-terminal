@@ -130,7 +130,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 - 記録は、ワークスペースの記録（`Gws.tabs`）の 1 つ。持つのは id と、選んだマシン・付けた名前（どちらも無ければ省く）。手元だけに保存し、`kisui serve` は知らない。空のタブを知らない版の kisui は、記録を読むときに捨てる。
 - 種類を選ぶと、その種類の Pane を作り、作れたら、空のタブを同じ場所でその種類のタブに替える（`fillEmpty`）。作れなかった・選ぶ Dialog をやめたときは、空のタブのまま残る。
 - 最後の Pane を閉じたタブは、空のタブには戻らず、閉じる。
-- Pane が無い間は、Pane の操作・タブの Dialog・Detached Window へ移すことはできない（理由を出す）。ほかのタブの隣に並べる候補にも出ない。
+- Pane が無い間は、Pane の操作・ペインの Dialog・App の Dialog・Detached Window へ移すことはできない（理由を出す）。ほかのタブの隣に並べる候補にも出ない。
 - タブの行には、マシンの名前を書かない。ターミナルと DB のタブは、アイコンの色がマシンの色で、つながっていない間は丸が付く。名前は、ツールチップと、ペインの Dialog に出る。
 
 ## 1 つの Tab に並べる
@@ -162,7 +162,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`TerminalWindow.tsx`）が使う。
+ペインの Dialog（`TerminalWindow.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。
