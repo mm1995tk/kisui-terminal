@@ -88,6 +88,7 @@ async function setup({ native = false } = {}) {
   /** 殻から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
+  const [shown, setShown] = createSignal<readonly string[]>(["b1"]);
   const tab: BrowserTab = {
     id: "b1",
     target: "local",
@@ -95,6 +96,7 @@ async function setup({ native = false } = {}) {
     url: "http://example.com/",
     title: "",
   };
+  const tabs = [tab, { ...tab, id: "b2" }];
   const done = () => Promise.resolve();
   const { views, dispose } = createRoot((dispose) => ({
     dispose,
@@ -123,8 +125,8 @@ async function setup({ native = false } = {}) {
         },
         zoomTab: done,
       },
-      tabs: () => [tab],
-      shown: () => [tab],
+      tabs: () => tabs,
+      shown: () => tabs.filter((t) => shown().includes(t.id)),
       active,
       onPageFocus: (id) => pressed.push(id),
       zoom: () => 1,
@@ -163,6 +165,7 @@ async function setup({ native = false } = {}) {
     pressed,
     tell: (id: string) => tell(id),
     setActive,
+    setShown,
     tick,
     painted,
     shows,
@@ -334,6 +337,36 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
     await s.tick();
     assert.deepEqual(s.shows, [false, true]);
+    s.dispose();
+  });
+
+  it("重なるものが消えるのと同時に、隠れていたページを見せ直しても、描かれるまでは前に出さない", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    await s.tick();
+    // 隠れたページを、画面を前に出したまま、すぐに見せ直す
+    s.views.setArea("b2", {
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 400,
+      }),
+      querySelector: () => null,
+    } as unknown as HTMLElement);
+    s.setShown(["b1", "b2"]);
+    await s.tick();
+    await s.tick();
+    s.setShown(["b1"]);
+    await s.tick();
+    s.layers.length = 0;
+    page.floats = [];
+    s.setShown(["b2"]);
+    for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
+    assert.equal(s.layers.includes("pages"), false);
+    await s.painted();
+    assert.equal(s.layers.at(-1), "pages");
     s.dispose();
   });
 });

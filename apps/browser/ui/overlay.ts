@@ -69,7 +69,9 @@ export function createLinger(): (on: boolean) => boolean {
       left = PAINT_FRAMES;
       return true;
     }
-    return left > 0 && left-- > 0;
+    if (left === 0) return false;
+    left -= 1;
+    return true;
   };
 }
 

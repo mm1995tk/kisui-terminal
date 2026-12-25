@@ -593,6 +593,8 @@ export function createPageViews(props: {
       const pages: string[] = [];
       const hiding = new Map<string, HiddenBy>();
       let floating = false;
+      // 見せ直したページがあると、place が front を忘れるので、先に見ておく
+      const uiInFront = front === "ui";
       for (const tab of shown) {
         const r = place(tab, floats, modal);
         if (r.page) pages.push(tab.id);
@@ -603,7 +605,7 @@ export function createPageViews(props: {
       }
       // 画面を前に出している間に重なるものが消えたら、消えた画面が描かれるまで待ってから、ページを前に戻す
       const lingering = floatLingers(floating);
-      if (front === "ui") floating = lingering;
+      if (uiInFront) floating = lingering;
       floatingNow = floating;
       setHidden((was) =>
         was.size === hiding.size &&

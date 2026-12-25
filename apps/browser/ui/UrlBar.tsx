@@ -138,7 +138,7 @@ export function UrlBar(props: {
           </span>
         </Show>
         <Show when={invalid()}>
-          {/* 入力欄の下の行に出す。バーが高くなった分、ページは下がる */}
+          {/* 入力欄の下の行に出す（低い Pane では欄の右。browser.css）。バーが高くなった分、ページは下がる */}
           <span class="url-error" role="alert">
             {T("urlBar.invalid")}
           </span>
