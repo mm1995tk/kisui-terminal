@@ -204,6 +204,8 @@ export function createWorkspaceContext(deps: {
     id: string;
     name: string;
     machine: string;
+    /** 初めに選んでおく区画（リーダーの r はワークスペース、g は Global context） */
+    start: ContextScope;
   } | null>(null);
 
   /** 一覧の Dialog を開いた・閉じた回数。殻の答えを待つ間に、開いていた Dialog が閉じた（開き直した）かを、openMemo が見分ける */
@@ -570,8 +572,8 @@ export function createWorkspaceContext(deps: {
     cannotDo: (item: ContextItem, action: ContextAction) =>
       blocked(item, action, paneMachine()),
     addCurrent,
-    /** 一覧の Dialog を出す（リーダーの `r`）。今いるワークスペースのものを出し、開くたびに読み直す。ワークスペースが無ければ、できないことを伝える */
-    openDialog() {
+    /** 一覧の Dialog を出す（リーダーの `r`・`g`）。今いるワークスペースのものと Global context を並べ、start の区画を選んでおく。開くたびに読み直す。ワークスペースが無ければ、できないことを伝える */
+    openDialog(start: ContextScope = "workspace") {
       const g = deps.current();
       if (!g) {
         deps.cannot(
@@ -581,7 +583,7 @@ export function createWorkspaceContext(deps: {
         return;
       }
       shown++;
-      setDialog(g);
+      setDialog({ ...g, start });
       read().catch(() => {});
     },
     closeDialog,

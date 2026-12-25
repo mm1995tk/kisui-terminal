@@ -1,4 +1,4 @@
-// ブラウザのタブの Dialog（リーダーの `a`。#459）に並べる、ページへの操作の行。Dialog の画面は apps/browser/ui/BrowserWindow.tsx。
+// ブラウザの Dialog（リーダーの `a`。#459）に並べる、ページへの操作の行。Dialog の画面は apps/browser/ui/BrowserWindow.tsx。
 // Dialog は、ブラウザのタブ 1 つ（とそのページ）を対象にし、今の状態（題・URL・読み込み・シークレット・履歴の有無）を見せて、
 // そのページへの操作を 1 行ずつ並べる。今できない操作は、行にその理由を出す（押してから知るのでなく、先に見せる）。
 // 操作そのものは features/commands/run.ts の runBrowserOn が行う（リーダーの Shortcut・設定の Shortcut の browser.* と同じ処理）。
@@ -20,6 +20,9 @@ export type BrowserOp =
   | "external"
   | "login"
   | "find"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset"
   | "bookmark"
   | "bookmarks"
   | "devtools";
@@ -33,6 +36,9 @@ export const NEEDS_PAGE: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
   "external",
   "login",
   "find",
+  "zoomIn",
+  "zoomOut",
+  "zoomReset",
   "bookmark",
   "devtools",
 ]);
@@ -65,6 +71,9 @@ export const BROWSER_WINDOW_ORDER: readonly {
   { op: "external", key: "e", label: "leader.browser.external" },
   { op: "login", key: "s", label: "leader.browser.login" },
   { op: "find", key: "/", label: "leader.browser.find" },
+  { op: "zoomIn", key: "+", label: "leader.browser.zoomIn" },
+  { op: "zoomOut", key: "-", label: "leader.browser.zoomOut" },
+  { op: "zoomReset", key: "0", label: "leader.browser.zoomReset" },
   { op: "bookmark", key: "b", label: "leader.browser.bookmark" },
   { op: "bookmarks", key: "B", label: "leader.browser.bookmarks" },
   { op: "devtools", key: "i", label: "leader.browser.devtools" },
@@ -78,6 +87,10 @@ export function whyNot(t: BrowserTab, op: BrowserOp): string | undefined {
       return t.history?.back ? undefined : T("browserWindow.why.noBack");
     case "forward":
       return t.history?.forward ? undefined : T("browserWindow.why.noForward");
+    case "zoomReset":
+      return t.zoom === undefined || t.zoom === 1
+        ? T("browserWindow.why.notZoomed")
+        : undefined;
     case "stop":
       return t.loading ? undefined : T("browserWindow.why.notLoading");
     case "login":

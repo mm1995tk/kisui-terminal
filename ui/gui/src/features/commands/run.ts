@@ -55,8 +55,13 @@ export interface CommandUi {
   openMachines(): void;
   /** Workspace switcher を出す（リーダーの w は ws、t は tab、n は newTab） */
   openWorkspaceSwitcher(start: SwitcherStart): void;
-  /** 今出しているタブの種類 kind の Dialog を出す（リーダーの a。#457。Dialog を出し分けるのは ui/main-window/tab-window/TabWindows.tsx） */
-  openTabWindow(kind: TabKind): void;
+  /** 今出しているタブのペインの Dialog を出す（リーダーの p） */
+  openPanes(): void;
+  /**
+   * キーを向けているペインの App の Dialog を出す（リーダーの a）。kind は、そのペインの種類。Dialog の無い App なら、出さずに false
+   * （どの App に Dialog があるかは、画面の表が持つ。ui/main-window/tab-window/appWindows.tsx）
+   */
+  openAppWindow(kind: TabKind): boolean;
   /** クリップボードの履歴の Dialog を出す */
   openClipboardHistory(): void;
   /** キャラクターを選ぶ Dialog（リーダーの c s）を出す */
@@ -102,6 +107,9 @@ const PAGE_OPS: Record<
   "browser.external": "external",
   "browser.bookmark": "bookmark",
   "browser.find": "find",
+  "browser.zoomIn": "zoomIn",
+  "browser.zoomOut": "zoomOut",
+  "browser.zoomReset": "zoomReset",
   "browser.copyUrl": "copyUrl",
   "browser.devtools": "devtools",
   "browser.login": "login",
@@ -257,6 +265,15 @@ export function createCommandRunner(deps: {
       case "find":
         openFind(t);
         break;
+      case "zoomIn":
+        changePageZoom(t, "in");
+        break;
+      case "zoomOut":
+        changePageZoom(t, "out");
+        break;
+      case "zoomReset":
+        changePageZoom(t, "reset");
+        break;
       case "copyUrl":
         void ui.copyToClipboard(t.url);
         break;
@@ -315,7 +332,7 @@ export function createCommandRunner(deps: {
 
   /**
    * 今出しているタブの種類（無ければ undefined）。リーダーの a で開く Dialog の種類を決めるのも、
-   * 出している Dialog を閉じるか（タブの種類が変わったか）を画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
+   * 出している Dialog を閉じるか（種類が変わったか）と、リーダーの案内に a を出すかを画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
    */
   const shownKind = (): TabKind | undefined =>
     currentTabKind({
@@ -561,18 +578,20 @@ export function createCommandRunner(deps: {
       case "tab.moveTo":
         deps.tabs.openTabMove();
         break;
-      case "tab.window": {
+      case "tab.panes": {
+        const t = deps.detach.shown();
+        if (!t) cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
+        // Detached Window に出しているタブのペインは、その Window にある（Main Window では、見えないペインを操作しない。#614）
+        else if (!deps.detach.reveal(t)) ui.openPanes();
+        break;
+      }
+      case "app.window": {
         // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（Main Window からは Pane が見えない）
         const shown = mixed ? deps.detach.shown() : undefined;
         if (shown && deps.detach.reveal(shown)) break;
-        // 今出しているタブの種類の Dialog を開く。ターミナルのタブの Dialog を、DB・ブラウザのタブやタブの無い所で開かない（種類ごとに、その種類の Dialog だけ）
         const kind = shownKind();
-        if (!kind)
-          cannot(T("cannot.tabWindow.title"), T("cannot.tabWindow.noTab"));
-        // Detached Window に出している Terminal tab の Dialog は、その Window にある（Main Window では、見えないペインを操作しない。#614）
-        else if (kind === "terminal" && f && deps.terminals.termDetached())
-          deps.detach.reveal(termRef(f));
-        else ui.openTabWindow(kind);
+        if (!kind || !ui.openAppWindow(kind))
+          cannot(T("cannot.appWindow.title"), T("cannot.appWindow.text"));
         break;
       }
       case "tab.detach": {
@@ -595,21 +614,19 @@ export function createCommandRunner(deps: {
         ui.openClipboardHistory();
         break;
       case "workspaceContext.open":
-        // 今のワークスペースの Workspace context の一覧（#607）。ワークスペースが無ければ、できないことを伝える
-        deps.workspaceContext.openDialog();
+        // 今のワークスペースの Workspace context と、Global context の一覧（#607・#736）。ワークスペースが無ければ、できないことを伝える
+        deps.workspaceContext.openDialog(
+          c.arg === "global" ? "global" : "workspace",
+        );
         break;
       case "workspaceContext.addCurrent":
         // 今見ているもの（Browser tab のページの URL・今のペインの作業ディレクトリとマシン）を、入力せずに足す（#610）。
         // 足せなければ、理由を伝える
         void deps.workspaceContext.addCurrent();
         break;
-      case "scale": {
-        // ブラウザを出している間は、ページの表示の大きさ（#205）。画面全体の大きさは、グリッドに戻してから変える
-        const t = shownBrowserTab();
-        if (t) changePageZoom(t, c.arg as ScaleAction);
-        else changeScale(c.arg as ScaleAction);
+      case "scale":
+        changeScale(c.arg as ScaleAction);
         break;
-      }
       case "notice.update":
         // 「新しい版があります」の「更新して再起動」。`kisui update` と同じく調べ直してから入れるので、「あとで」で
         // 知らせを閉じていても効く。新しい版が無いときだけ断る

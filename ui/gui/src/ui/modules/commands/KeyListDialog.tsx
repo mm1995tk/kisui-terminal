@@ -107,7 +107,10 @@ export function KeyListDialog(): JSX.Element {
                   {(r) => (
                     <div
                       class={styles.row}
-                      classList={{ [styles.groupRow]: r.group }}
+                      classList={{
+                        [styles.groupRow]: r.group && !r.heading,
+                        [styles.headingRow]: r.heading,
+                      }}
                       role="row"
                     >
                       <span class={styles.keys} role="cell">
@@ -118,7 +121,7 @@ export function KeyListDialog(): JSX.Element {
                         style={{ "padding-left": `${r.depth * 12}px` }}
                       >
                         {r.label}
-                        {r.group ? " ›" : ""}
+                        {r.group && !r.heading ? " ›" : ""}
                       </span>
                       <span class={styles.shortcut} role="cell">
                         {r.shortcut ?? ""}

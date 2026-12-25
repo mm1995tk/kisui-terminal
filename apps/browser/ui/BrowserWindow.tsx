@@ -32,8 +32,14 @@ import styles from "./BrowserWindow.module.css";
 
 const rowId = (op: BrowserOp) => `browser-window-op-${op}`;
 
-/** 行ったあと、Dialog を開いたままにする操作（戻る・進む。続けて押せる。どこへ移ったかは上の題と URL に出る）。 */
-const STAYS: ReadonlySet<BrowserOp> = new Set<BrowserOp>(["back", "forward"]);
+/** 行ったあと、Dialog を開いたままにする操作（続けて押せる）。戻る・進むは移った先が上の題と URL に、ページの大きさは上の印に出る。 */
+const STAYS: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
+  "back",
+  "forward",
+  "zoomIn",
+  "zoomOut",
+  "zoomReset",
+]);
 /** キーをページ以外へ向ける操作（URL バー・検索の欄・ブックマークの一覧）。閉じたあと、ページにキーを戻さない。 */
 const MOVES_FOCUS: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
   "url",
@@ -45,8 +51,8 @@ const MOVES_FOCUS: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
  * ブラウザのタブの Dialog（リーダーの `a`。#459）。開いたときに出していたブラウザのタブ 1 つ（とそのページ）の状態
  * （題・URL・シークレット・読み込み中・読み込めなかった・通信を記録中・表示の大きさ）と、そのページへの操作を 1 行ずつ出す。
  * 今できない操作は、行にその理由を出して薄くする（選ぶときは飛ばす。字を押すと、Dialog の下に理由を出す）。
- * 行を選んで Enter か、行の字で行う。戻る・進むは Dialog を開いたまま（続けて押せる）、ほかは Dialog を閉じてから行う。
- * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `n` `t`）。
+ * 行を選んで Enter か、行の字で行う。戻る・進むとページの大きさは Dialog を開いたまま（続けて押せる）、ほかは Dialog を閉じてから行う。
+ * タブの操作は、ここには置かない（作る・閉じる・名前を変えるは Workspace switcher、ペインの並びは リーダーの `p`、別の Window へ移すのは リーダーの `d`）。
  * 操作はいつも、開いたときのタブに行う。出しているタブがそれでなくなったら（閉じた・ほかのタブに替わった）、Dialog を閉じる。
  * キーは browserWindowKey.ts、行と理由は apps/browser/features/window.ts、決まりは docs/key-design.md。
  * 行を 1 回押すと選ぶだけで、ダブルクリックでその操作を行う（Enter と同じ）。
@@ -56,10 +62,6 @@ export function BrowserWindow(props: {
   shown: () => BrowserTab | undefined;
   /** ブラウザのタブ tab（id）のページに、操作 op を行う（features/commands/run.ts の runBrowserOn） */
   run: (tab: string, op: BrowserOp) => void;
-  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
-  onDetach: () => void;
-  /** このタブのペインの Dialog に替える（`a`） */
-  onPanes: () => void;
   /**
    * 閉じる。refocus なら、閉じたあと、今のページにキーを向け直す（操作をしたあと）。
    * refocus でなければ、開く前にキーがあった所に戻る（何もせずに Esc。キーをほかへ向ける操作も、その先が自分でキーを取る）
@@ -136,20 +138,6 @@ export function BrowserWindow(props: {
       case "op":
         run(k.op);
         break;
-      case "panes":
-        props.onPanes();
-        break;
-      case "detach": {
-        // 新しいタブのページ（ページがまだ無い）は、移せない
-        const t = tab();
-        if (t && isNewTab(t)) {
-          setNote(T("browserWindow.why.noPage"));
-          break;
-        }
-        props.onClose(false);
-        props.onDetach();
-        break;
-      }
       case "help":
         openKeyList("browserWindow");
         break;
@@ -193,10 +181,7 @@ export function BrowserWindow(props: {
               {(n) => <CardText role="alert">{n()}</CardText>}
             </Show>
           }
-          rows={browserWindowFooter(rows(), {
-            page: !!tab() && !isNewTab(tab()!),
-            detached: !!tab()?.detached,
-          })}
+          rows={browserWindowFooter(rows())}
         />
       }
     >

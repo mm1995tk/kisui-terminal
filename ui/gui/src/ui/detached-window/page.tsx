@@ -8,7 +8,7 @@
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
 // - DB は、Main Window の画面が持つ中身を描く（DbPane.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
-// そこで行う）・タブを Main Window へ戻す・ペインの操作（Actions for this tab）をする（keys.ts・DetachedLeaderMenu.tsx）。
+// そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。
 // ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモードは、Main Window と同じ Shortcut（detachedKeys.ts）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
@@ -291,7 +291,7 @@ export function DetachedWindowPage(props: {
     const t = shown();
     return !!t && (!!t.mixed || t.refs[0].kind === "term");
   };
-  // ペインの Dialog（リーダーの a）が出ているか
+  // ペインの Dialog（リーダーの p）が出ているか
   const [dialog, setDialog] = createSignal(false);
   const closeDialog = () => {
     setDialog(false);

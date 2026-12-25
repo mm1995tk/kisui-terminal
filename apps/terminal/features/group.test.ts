@@ -825,7 +825,7 @@ describe("TermGroup", () => {
     assert.deepEqual(kept, ["failed"]);
   });
 
-  // ターミナルのタブの Dialog（リーダーの a。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
+  // ペインの Dialog（リーダーの p。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
   it("欄を id で指して操作する：隣を調べる・active にする・分ける・入れ替える・閉じる。今使っている欄は、指した操作のほかでは動かない", async () => {
     const f = fakePort();
     const video = {

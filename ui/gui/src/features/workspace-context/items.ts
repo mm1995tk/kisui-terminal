@@ -654,8 +654,9 @@ export function cannotDo(
 export type ContextKey =
   | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   | { kind: "action"; action: ContextAction }
-  | { kind: "add"; scope: ContextScope }
-  | { kind: "addMemo"; scope: ContextScope }
+  /** 選んでいる行の区画に足す */
+  | { kind: "add" }
+  | { kind: "addMemo" }
   | { kind: "help" };
 
 /**
@@ -700,13 +701,9 @@ export function contextKey(e: KeyLike): ContextKey | null {
     case "d":
       return { kind: "action", action: "remove" };
     case "a":
-      return { kind: "add", scope: "workspace" };
+      return { kind: "add" };
     case "m":
-      return { kind: "addMemo", scope: "workspace" };
-    case "A":
-      return { kind: "add", scope: "global" };
-    case "M":
-      return { kind: "addMemo", scope: "global" };
+      return { kind: "addMemo" };
     case "?":
       return { kind: "help" };
   }

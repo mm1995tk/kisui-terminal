@@ -24,7 +24,6 @@ import {
   setUserShortcuts,
 } from "../../features/commands/commands.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
-import type { TabKind } from "../../features/commands/tabWindow.ts";
 import { placeOf } from "../../features/commands/placeKeys.ts";
 import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
@@ -78,7 +77,8 @@ import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
 import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
-import { TabWindows } from "./tab-window/TabWindows.tsx";
+import { TabWindows, type OpenTabWindow } from "./tab-window/TabWindows.tsx";
+import { appWindowOf } from "./tab-window/appWindows.tsx";
 import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
 import { ContextAddDialog } from "./workspace-context/ContextAddDialog.tsx";
 
@@ -192,8 +192,8 @@ function MainWindow(props: {
   const [mascotPicking, setMascotPicking] = createSignal(false);
   // Workspace switcher（リーダーの w・t・n）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも、マシンのダイアログの Enter からも開く）
   const [wsSwitcher, setWsSwitcher] = createSignal<SwitcherOpen | undefined>();
-  // 今出しているタブの種類ごとの Dialog（リーダーの a）を出しているか（出していれば、その種類）
-  const [tabWindow, setTabWindow] = createSignal<TabKind | undefined>();
+  // ペインの Dialog（リーダーの p）か、App の Dialog（リーダーの a）を出しているか（出していれば、どれか）
+  const [tabWindow, setTabWindow] = createSignal<OpenTabWindow | undefined>();
 
   // ---- 機能の持ち物（features/）。画面の側ですること（下で作る resize・focusUi・notices）は、呼ばれたときに引く ----
   const {
@@ -257,7 +257,12 @@ function MainWindow(props: {
       },
       openMachines: () => setMachinesOpen(true),
       openWorkspaceSwitcher: (start) => setWsSwitcher(start),
-      openTabWindow: (kind) => setTabWindow(kind),
+      openPanes: () => setTabWindow("panes"),
+      openAppWindow: (kind) => {
+        if (!appWindowOf(kind)) return false;
+        setTabWindow(kind);
+        return true;
+      },
       openClipboardHistory,
       openMascotPicker: () => setMascotPicking(true),
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
@@ -510,6 +515,7 @@ function MainWindow(props: {
             name={d.name}
             items={workspaceContext.items()}
             globalItems={workspaceContext.globalItems()}
+            start={d.start}
             failed={workspaceContext.failed()}
             machines={workspaceContext.machines()}
             defaultMachine={d.machine}
@@ -539,7 +545,10 @@ function MainWindow(props: {
       <Show when={resize.resizeBarState()}>
         {(s) => <ResizeBar state={s()} overPage={!!pages.shownBrowserTab()} />}
       </Show>
-      <LeaderMenu mascot={mascot} />
+      <LeaderMenu
+        mascot={mascot}
+        appWindow={() => !!appWindowOf(commands.shownTabKind())}
+      />
       <KeyListDialog />
       <Notices notices={notices()}>
         <UpdateBar updates={updates} />

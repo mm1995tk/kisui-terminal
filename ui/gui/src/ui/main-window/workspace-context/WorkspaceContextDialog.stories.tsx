@@ -57,6 +57,7 @@ const meta = {
       { kind: "path", machine: "dev.example", path: "/srv/samples", title: "" },
       { kind: "memo", id: "m00112233445566aa", title: "How I work" },
     ],
+    start: "workspace",
     failed: false,
     machines: [
       { target: "@local", label: "Local" },
@@ -96,6 +97,14 @@ export const Default: Story = {};
 
 /** まだ何も登録していない。 */
 export const Empty: Story = { args: { items: [], globalItems: [] } };
+
+/** リーダーの `g` で開いたところ。Global context の最初の行を選んでいて、a m は Global context に足す。 */
+export const Global: Story = { args: { start: "global" } };
+
+/** Global context が空のとき。空の行を選んでいるので、a m で足せる。 */
+export const GlobalEmpty: Story = {
+  args: { start: "global", globalItems: [] },
+};
 
 /** 読めなかった。 */
 export const Failed: Story = {
@@ -183,7 +192,7 @@ export const ConfirmRemoveGlobal: Story = {
   },
 };
 
-/** Global context に足す（`A`）。どちらに足すかを、Key footer の見出しに出す。 */
+/** Global context に足す（Global context の行で `a`）。どちらに足すかを、Key footer の見出しに出す。 */
 export const AddGlobal: Story = {
   play: async () => {
     await userEvent.keyboard("A");

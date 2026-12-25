@@ -152,7 +152,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`TerminalWindow.tsx`）が使う。
+ペインの Dialog（`TerminalWindow.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。

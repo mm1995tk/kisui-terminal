@@ -1,4 +1,4 @@
-// 組み合わせの例：ターミナルのタブの Dialog（TerminalWindow.tsx。リーダーの a。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 組み合わせの例：ペインの Dialog（TerminalWindow.tsx。リーダーの p。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // ペインの並びは見本のデータ（下の panes）で、分ける・入れ替える・閉じるなどの操作は Actions に出るだけ（地図は変わらない）。
 // 選ぶ（h j k l・クリック）・分ける向きを待つ（s）・`?` は、そのまま動く。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";

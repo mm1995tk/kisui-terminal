@@ -1,4 +1,4 @@
-// ペインの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
+// ペインの Dialog（リーダーの `p`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "#gui/features/commands/ime.ts";
@@ -59,7 +59,7 @@ const SWAP: Readonly<Record<string, Direction>> = {
 
 /**
  * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶ向きは、リーダーの 1 段目・Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
+ * 選ぶ向きは、Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。
  */
 export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {

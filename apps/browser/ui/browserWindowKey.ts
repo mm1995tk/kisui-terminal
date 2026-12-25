@@ -21,18 +21,15 @@ export type BrowserWindowKey =
   | { kind: "run" }
   /** 字で、その操作を行う */
   | { kind: "op"; op: BrowserOp }
-  /** このタブのペインの Dialog に替える（隣に並べる・入れ替える・閉じる。#753） */
-  | { kind: "panes" }
-  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す） */
-  | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
-/** 字 → 操作。字は Dialog の行の字（apps/browser/features/window.ts の BROWSER_WINDOW_ORDER）から作り、戻る・進むに矢印を足す（URL バーのボタンと同じ向き）。 */
+/** 字 → 操作。字は Dialog の行の字（apps/browser/features/window.ts の BROWSER_WINDOW_ORDER）から作り、戻る・進むに矢印を（URL バーのボタンと同じ向き）、大きくするに `=`（Shift なしの `+`）を足す。 */
 const OPS: Readonly<Record<string, BrowserOp>> = {
   ...Object.fromEntries(BROWSER_WINDOW_ORDER.map((r) => [r.key, r.op])),
   ArrowLeft: "back",
   ArrowRight: "forward",
+  "=": "zoomIn",
 };
 
 /**
@@ -58,10 +55,6 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
       return { kind: "edge", to: "last" };
     case "Enter":
       return e.shiftKey ? null : { kind: "run" };
-    case "a":
-      return { kind: "panes" };
-    case "d":
-      return { kind: "detach" };
     case "?":
       return { kind: "help" };
   }
@@ -81,8 +74,6 @@ export function browserWindowKey(e: KeyLike): BrowserWindowKey | null {
  */
 export function browserWindowFooter(
   rows: readonly BrowserWindowRow[],
-  /** page：ページがある（新しいタブのページは、Detached Window へ移せない）。detached：Detached Window にある（`d` の名前が、戻す操作になる） */
-  tab: { page: boolean; detached: boolean } = { page: true, detached: false },
 ): FooterRow[] {
   const items = (ops: readonly BrowserOp[]) =>
     rows
@@ -102,31 +93,18 @@ export function browserWindowFooter(
     },
     {
       title: T("browserWindow.foot.page"),
-      items: [
-        ...items([
-          "copyUrl",
-          "external",
-          "login",
-          "find",
-          "bookmark",
-          "bookmarks",
-          "devtools",
-        ]),
-        placeItem("browserWindow", "a", T("tabWindow.keys.panes")),
-        ...(tab.page
-          ? [
-              placeItem(
-                "browserWindow",
-                "d",
-                T(
-                  tab.detached
-                    ? "browserWindow.keys.attach"
-                    : "browserWindow.keys.detach",
-                ),
-              ),
-            ]
-          : []),
-      ],
+      items: items([
+        "copyUrl",
+        "external",
+        "login",
+        "find",
+        "zoomIn",
+        "zoomOut",
+        "zoomReset",
+        "bookmark",
+        "bookmarks",
+        "devtools",
+      ]),
     },
   ];
 }
@@ -142,6 +120,9 @@ const FOOTER_KEYS: Readonly<Record<BrowserOp, string>> = {
   external: "e",
   login: "s",
   find: "/",
+  zoomIn: "+ =",
+  zoomOut: "-",
+  zoomReset: "0",
   bookmark: "b",
   bookmarks: "B",
   devtools: "i",
