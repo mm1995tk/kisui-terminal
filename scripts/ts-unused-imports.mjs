@@ -9,16 +9,16 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import getExePath from "../node_modules/typescript/lib/getExePath.js";
 
-const exe = getExePath();
+// 公開の入口（bin/tsc）から動かす。lib/ の中のモジュールは、版が上がると呼び方が変わる
+const tsc = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
 const configs = process.argv.slice(2);
 const root = process.cwd();
 
 // 直す対象: 各 tsconfig.json の中の、このリポジトリのファイル（node_modules と .d.ts を除く）
 const files = new Set();
 for (const config of configs) {
-  const out = execFileSync(exe, ["-p", config, "--listFilesOnly"], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, [tsc, "-p", config, "--listFilesOnly"], { encoding: "utf8" });
   for (const f of out.split("\n").map((l) => l.trim())) {
     if (!f || f.includes("/node_modules/") || f.endsWith(".d.ts")) continue;
     const abs = path.resolve(f);
@@ -26,7 +26,7 @@ for (const config of configs) {
   }
 }
 
-const server = spawn(exe, ["--lsp", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
+const server = spawn(process.execPath, [tsc, "--lsp", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
 let buf = Buffer.alloc(0);
 let nextId = 0;
 const pending = new Map();
