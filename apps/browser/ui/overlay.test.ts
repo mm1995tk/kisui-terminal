@@ -51,7 +51,7 @@ describe("内蔵ブラウザのページを置く場所", () => {
     );
   });
 
-  it("Pane がもともと低いだけなら、その高さで出す。URL バーの下に何も入らなければ隠す", () => {
+  it("Pane がもともと低いだけなら、その高さで出す。URL バーの下に文字 1 行ほども入らなければ隠す", () => {
     const low = { ...area, h: 140 };
     assert.deepEqual(pageBounds(low, [], false, 36), {
       x: 300,
@@ -63,6 +63,9 @@ describe("内蔵ブラウザのページを置く場所", () => {
     // 低い Pane に Notice が重なったら隠す（ページが、Notice に押されてもっと低くならないように）
     const notice = { x: 784, y: 100, w: 400, h: 40 };
     assert.equal(pageBounds(low, [notice], false, 36), null);
+    const strip = { ...area, h: 44 };
+    assert.equal(pageBounds(strip, [], false, 36), null);
+    assert.equal(noRoom(strip, 36), true);
     const none = { ...area, h: 30 };
     assert.equal(pageBounds(none, [], false, 36), null);
     assert.equal(noRoom(none, 36), true);

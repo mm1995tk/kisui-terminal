@@ -6,7 +6,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  /* 上下の余白は付けない（付けると、余白の分より低くならず、低い Pane で下の Pane に重なる） */
+  padding: 0 24px;
   background: var(--color-bg);
 }
 .browser-area[hidden] {
@@ -107,7 +108,14 @@
 }
 
 /* ページの上の端の URL バー（#232。UrlBar.tsx）。ページはその下まで下がる（data-overlay-top） */
+.url-bar-pane {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
 .url-bar {
+  pointer-events: auto;
   position: absolute;
   top: 0;
   left: 0;
@@ -174,6 +182,26 @@
   color: var(--state-danger);
   font-size: var(--text-caption);
   overflow-wrap: anywhere;
+}
+/* Pane が低くて、ページを出せないこと（UrlBar.tsx の tooLow）。URL の欄の右に、バーの高さを変えずに出す */
+.url-bar-note {
+  flex: 2 1 0;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 次の行が入らないほど低い Pane では、開けなかった理由も、URL の欄の右に出す */
+@container (max-height: 72px) {
+  .url-bar .url-error {
+    flex: 2 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* 新しいタブのページ（#238。NewTabPage.tsx）。ブラウザを出す場所を覆い、検索欄とブックマークのタイルを出す */

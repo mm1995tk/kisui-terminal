@@ -31,6 +31,7 @@ import {
   insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
+  createLinger,
   noRoom,
   pageBounds,
   placeIn,
@@ -167,6 +168,9 @@ export function createPageViews(props: {
   /** 見回り（tick）が最後に見た、浮かべるものがページに重なっているか（重なっている間は、ページにキーを向けない） */
   let floatingNow = false;
   let layerBusy = false;
+  // 消えた画面が描かれるまで、ダイアログと浮かべるものを、まだ出ているものとして扱う（overlay.ts の PAINT_FRAMES）
+  const modalLingers = createLinger();
+  const floatLingers = createLinger();
   /** releaseLayer のたびに増やす（頼んでいる間に放した古い答えを捨てる） */
   let layerGen = 0;
 
@@ -584,16 +588,22 @@ export function createPageViews(props: {
         return;
       }
       const floats = floatRects();
-      const modal = modalOpen();
+      const open = modalOpen();
+      const modal = modalLingers(open);
       const pages: string[] = [];
       const hiding = new Map<string, HiddenBy>();
       let floating = false;
       for (const tab of shown) {
         const r = place(tab, floats, modal);
         if (r.page) pages.push(tab.id);
-        if (r.hiddenBy) hiding.set(tab.id, r.hiddenBy);
+        // ダイアログが閉じたら、ページを見せるのを待つ間に、隠している理由は出さない
+        if (r.hiddenBy && (open || !modal || r.hiddenBy === "low"))
+          hiding.set(tab.id, r.hiddenBy);
         floating ||= r.floating;
       }
+      // 画面を前に出している間に重なるものが消えたら、消えた画面が描かれるまで待ってから、ページを前に戻す
+      const lingering = floatLingers(floating);
+      if (front === "ui") floating = lingering;
       floatingNow = floating;
       setHidden((was) =>
         was.size === hiding.size &&

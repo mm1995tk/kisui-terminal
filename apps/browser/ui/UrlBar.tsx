@@ -32,6 +32,8 @@ export function UrlBar(props: {
   onStop: () => void;
   /** このページの通信を記録しているか（プロキシに通している） */
   proxied?: boolean;
+  /** Pane が低くて、ページを出せないか（出せないことを、バーの中に出す） */
+  tooLow?: boolean;
   /** 入力欄にキーを向ける関数を受け取る（ブラウザのタブの Dialog の u） */
   focusRef: (focus: () => void) => void;
 }): JSX.Element {
@@ -73,78 +75,87 @@ export function UrlBar(props: {
   );
 
   return (
-    <div class="url-bar" data-overlay-top role="search">
-      {navButton(
-        T("leader.browser.back"),
-        "←",
-        () => props.onNav("back"),
-        props.canGoBack,
-      )}
-      {navButton(
-        T("leader.browser.forward"),
-        "→",
-        () => props.onNav("forward"),
-        props.canGoForward,
-      )}
-      {props.loading === undefined
-        ? navButton(T("leader.browser.reload"), "↻", () =>
-            props.onNav("reload"),
-          )
-        : navButton(T("leader.browser.stop"), "×", props.onStop)}
-      <input
-        ref={input}
-        class="url-bar-input"
-        type="text"
-        inputmode="url"
-        spellcheck={false}
-        autocomplete="off"
-        aria-label={T("urlBar.label")}
-        placeholder={T("urlBar.placeholder")}
-        aria-invalid={invalid()}
-        value={draft() ?? props.url}
-        onFocus={(e) => e.currentTarget.select()}
-        onInput={(e) => {
-          setDraft(e.currentTarget.value);
-          setInvalid(false);
-        }}
-        onBlur={() => {
-          setDraft(null);
-          setInvalid(false);
-        }}
-        onKeyDown={(e) => {
-          if (isComposingKey(e)) return;
-          if (isCancelKey(e)) {
-            e.preventDefault();
+    // 外側は Pane と同じ大きさ。Pane が低いときの並べ方（browser.css の @container）の、高さの測り元
+    <div class="url-bar-pane">
+      <div class="url-bar" data-overlay-top role="search">
+        {navButton(
+          T("leader.browser.back"),
+          "←",
+          () => props.onNav("back"),
+          props.canGoBack,
+        )}
+        {navButton(
+          T("leader.browser.forward"),
+          "→",
+          () => props.onNav("forward"),
+          props.canGoForward,
+        )}
+        {props.loading === undefined
+          ? navButton(T("leader.browser.reload"), "↻", () =>
+              props.onNav("reload"),
+            )
+          : navButton(T("leader.browser.stop"), "×", props.onStop)}
+        <input
+          ref={input}
+          class="url-bar-input"
+          type="text"
+          inputmode="url"
+          spellcheck={false}
+          autocomplete="off"
+          aria-label={T("urlBar.label")}
+          placeholder={T("urlBar.placeholder")}
+          aria-invalid={invalid()}
+          value={draft() ?? props.url}
+          onFocus={(e) => e.currentTarget.select()}
+          onInput={(e) => {
+            setDraft(e.currentTarget.value);
+            setInvalid(false);
+          }}
+          onBlur={() => {
             setDraft(null);
             setInvalid(false);
-            props.onCancel();
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      />
-      <Show when={props.proxied}>
-        <ProxyMark />
-      </Show>
-      <Show when={invalid()}>
-        {/* 入力欄の下の行に出す。バーが高くなった分、ページは下がる */}
-        <span class="url-error" role="alert">
-          {T("urlBar.invalid")}
-        </span>
-      </Show>
-      <Show when={props.loading !== undefined}>
-        {/* URL バーの下の端の線（ページには重ねず、バーの中に収める） */}
-        <div
-          class="url-bar-progress"
-          role="progressbar"
-          aria-label={T("urlBar.loading")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={props.loading}
-          style={{ width: `${Math.max(props.loading ?? 0, 8)}%` }}
+          }}
+          onKeyDown={(e) => {
+            if (isComposingKey(e)) return;
+            if (isCancelKey(e)) {
+              e.preventDefault();
+              setDraft(null);
+              setInvalid(false);
+              props.onCancel();
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              submit();
+            }
+          }}
         />
-      </Show>
+        <Show when={props.proxied}>
+          <ProxyMark />
+        </Show>
+        <Show when={props.tooLow && !invalid()}>
+          {/* Pane が低いと、バーの下に文を出す所が無いので、バーの中に出す */}
+          <span class="url-bar-note" role="status" title={T("browser.tooLow")}>
+            {T("browser.tooLow")}
+          </span>
+        </Show>
+        <Show when={invalid()}>
+          {/* 入力欄の下の行に出す。バーが高くなった分、ページは下がる */}
+          <span class="url-error" role="alert">
+            {T("urlBar.invalid")}
+          </span>
+        </Show>
+        <Show when={props.loading !== undefined}>
+          {/* URL バーの下の端の線（ページには重ねず、バーの中に収める） */}
+          <div
+            class="url-bar-progress"
+            role="progressbar"
+            aria-label={T("urlBar.loading")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={props.loading}
+            style={{ width: `${Math.max(props.loading ?? 0, 8)}%` }}
+          />
+        </Show>
+      </div>
     </div>
   );
 }
