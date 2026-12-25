@@ -252,6 +252,12 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
     }
   });
 
+  it("a は、Detached Window に出しているタブでも、状態を持つ Main Window で開く", () => {
+    const { seen, runCommand } = setupWindows({ db: true, detached: true });
+    runCommand({ id: "app.window" });
+    assert.deepEqual(seen, ["open db"]);
+  });
+
   it("a は、Dialog の無い App（ターミナル）と、タブの無い所では、開かずに p を案内する", () => {
     for (const shown of [{ terminal: true }, {}]) {
       const { seen, runCommand } = setupWindows(shown);

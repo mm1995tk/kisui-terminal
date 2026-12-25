@@ -586,19 +586,18 @@ export function createCommandRunner(deps: {
         deps.tabs.openTabMove();
         break;
       case "tab.panes": {
+        const kind = shownKind();
         const t = deps.detach.shown();
-        if (shownKind() === "empty")
+        if (kind === "empty")
           cannot(T("cannot.tabPanes.title"), T("cannot.pane.emptyTab"));
-        else if (!t)
+        else if (!kind)
           cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
         // Detached Window に出しているタブのペインは、その Window にある（Main Window では、見えないペインを操作しない。#614）
-        else if (!deps.detach.reveal(t)) ui.openPanes();
+        else if (!t || !deps.detach.reveal(t)) ui.openPanes();
         break;
       }
       case "app.window": {
-        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（Main Window からは Pane が見えない）
-        const shown = mixed ? deps.detach.shown() : undefined;
-        if (shown && deps.detach.reveal(shown)) break;
+        // App の Dialog は、状態を持つ Main Window に出す。タブを Detached Window に出していても同じ
         const kind = shownKind();
         if (kind === "empty")
           cannot(T("cannot.appWindow.title"), T("cannot.pane.emptyTab"));

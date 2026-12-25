@@ -42,6 +42,11 @@ import {
   type ContextOpen,
   type ContextScope,
 } from "../../../features/workspace-context/items.ts";
+import {
+  contextLines,
+  type ContextLine,
+  type ContextRow as Row,
+} from "../../../features/workspace-context/lines.ts";
 import type {
   ContextMachineChoice,
   MemoShown,
@@ -63,14 +68,6 @@ import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
 
 const rowId = (i: number) => `workspace-context-row-${i}`;
-
-/** 一覧の 1 行（どの区画の、どの項目か）。同じ URL を両方の区画に登録できるので、項目だけでは行が決まらない */
-interface Row {
-  scope: ContextScope;
-  item: ContextItem;
-}
-/** 選べる行。空の区画は、項目の無い行を 1 つ持つ（そこを選んで a m で足せるように） */
-type Line = Row | { scope: ContextScope; item?: undefined };
 
 const sameRow = (a: Row, b: Row): boolean =>
   a.scope === b.scope && sameItem(a.item, b.item);
@@ -469,20 +466,14 @@ export function WorkspaceContextDialog(props: {
   ): Row[] => (items ?? []).map((item) => ({ scope, item }));
   const mine = createMemo(() => rowsOf("workspace", props.items));
   const global = createMemo(() => rowsOf("global", props.globalItems));
-  /** 区画 1 つの、選べる行 */
-  const linesOf = (scope: ContextScope, rows: Row[]): Line[] =>
-    rows.length > 0 ? rows : [{ scope }];
-  /** 選べる行（上の区画から順に） */
-  const shown = createMemo((): Line[] => [
-    ...linesOf("workspace", mine()),
-    ...linesOf("global", global()),
-  ]);
+  /** 選べる行と、区画ごとの最初の行の番号 */
+  const lines = createMemo(() =>
+    contextLines(props.items ?? [], props.globalItems ?? []),
+  );
+  const shown = () => lines().all;
   const index = () =>
-    Math.min(
-      sel() ?? shown().findIndex((x) => x.scope === props.start),
-      shown().length - 1,
-    );
-  const selected = (): Line => shown()[index()];
+    Math.min(sel() ?? lines().from[props.start], shown().length - 1);
+  const selected = (): ContextLine => shown()[index()];
   /** 選んでいる項目の行（空の区画を選んでいれば undefined） */
   const selectedRow = (): Row | undefined => {
     const l = selected();
@@ -841,12 +832,12 @@ export function WorkspaceContextDialog(props: {
             {section(
               T("workspaceContext.section.workspace", { name: props.name }),
               mine,
-              () => 0,
+              () => lines().from.workspace,
             )}
             {section(
               T("workspaceContext.section.global"),
               global,
-              () => mine().length,
+              () => lines().from.global,
             )}
           </Show>
         </ul>

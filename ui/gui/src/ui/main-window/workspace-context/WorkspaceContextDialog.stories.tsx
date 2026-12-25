@@ -101,6 +101,9 @@ export const Empty: Story = { args: { items: [], globalItems: [] } };
 /** リーダーの `g` で開いたところ。Global context の最初の行を選んでいて、a m は Global context に足す。 */
 export const Global: Story = { args: { start: "global" } };
 
+/** ワークスペースの側だけが空のとき。空の行にも番号があるので、`j` で Global context の最初の行へ移る。 */
+export const WorkspaceEmpty: Story = { args: { items: [] } };
+
 /** Global context が空のとき。空の行を選んでいるので、a m で足せる。 */
 export const GlobalEmpty: Story = {
   args: { start: "global", globalItems: [] },
@@ -194,7 +197,8 @@ export const ConfirmRemoveGlobal: Story = {
 
 /** Global context に足す（Global context の行で `a`）。どちらに足すかを、Key footer の見出しに出す。 */
 export const AddGlobal: Story = {
+  args: { start: "global" },
   play: async () => {
-    await userEvent.keyboard("A");
+    await userEvent.keyboard("a");
   },
 };
