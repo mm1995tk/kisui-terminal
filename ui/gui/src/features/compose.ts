@@ -383,6 +383,7 @@ export function createFeatures(deps: {
     sessions,
     workspaces,
     tabs,
+    browserTabs,
     db,
     browser,
   });

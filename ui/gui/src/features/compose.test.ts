@@ -35,8 +35,16 @@ const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { addDb, browserKey, dbKey, gwsOfTerm, refKey, termKey, termsOf } =
-  await import("./workspaces/model.ts");
+const {
+  addDb,
+  browserKey,
+  dbKey,
+  emptyKey,
+  gwsOfTerm,
+  refKey,
+  termKey,
+  termsOf,
+} = await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
 const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
@@ -1421,6 +1429,57 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal("from" in serve("host1").created[0]!, false);
       assert.equal(f.workspaces.focus()?.target, "host1");
       assert.equal(g().tabs.length, 2);
+    });
+
+    it("初めから選んであるマシンが切れても、ほかのマシンに替えず、手元の PC に作らない", async () => {
+      const { f, g } = await emptyStart({
+        serves: {
+          [LOCAL]: { ids: ["a"], focus: "a" },
+          host1: { ids: ["r"], focus: "r" },
+        },
+      });
+      f.sessions.openAdd();
+      f.sessions.submitAdd("host1", "");
+      await settle();
+      await f.tabs.newTerminalTabOn(g().id, "host1");
+      await settle();
+      f.commands.runCommand({ id: "tab.create" });
+      const id = f.tabs.shownEmptyTab()!.id;
+      assert.equal(f.emptyTabs.machineOf(id)?.target, "host1");
+      f.sessions.disconnect("host1");
+      await settle();
+      const m = f.emptyTabs.machineOf(id);
+      assert.deepEqual([m?.target, m?.up], ["host1", false]);
+      const before = g().tabs.length;
+      await f.emptyTabs.fill(id, "terminal");
+      await settle();
+      assert.equal(g().tabs.length, before);
+      assert.notEqual(f.focusError(), null);
+    });
+
+    it("DB の接続を選ぶ間に別のワークスペースへ移しても、選ぶと移した先で DB のタブを出す", async () => {
+      const { f, g, id } = await emptyStart({
+        serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      });
+      const home = g().id;
+      f.workspaces.setGws((s) => ({
+        list: [...s.list, { id: "g-other", name: "other", num: 9, tabs: [] }],
+      }));
+      await f.emptyTabs.fill(id, "db");
+      assert.ok(f.tabs.moveTabToWorkspace(emptyKey(id), "g-other"));
+      await settle();
+      f.db.choose({
+        target: LOCAL,
+        connection: { name: "main" },
+      } as Parameters<typeof f.db.choose>[0]);
+      await settle();
+      assert.equal(g().id, "g-other");
+      assert.notEqual(g().id, home);
+      assert.deepEqual(
+        g().tabs.map((t) => t.kind),
+        ["db"],
+      );
+      assert.notEqual(f.db.shownDbTab(), undefined);
     });
 
     it("空のタブに Pane の操作は無い。閉じる操作は、聞かずにタブを閉じ、前のターミナルに戻る", async () => {

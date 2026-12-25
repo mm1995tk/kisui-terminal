@@ -32,6 +32,7 @@ import {
   dbRefLabel,
   dbRefParams,
   dbTabsOf,
+  gwsOfTab,
   newDbTabId,
   refKey,
   shownDb,
@@ -955,7 +956,9 @@ export function createDbTabs(deps: {
       ...(variant ? { variant } : {}),
     };
     setGws((s) => place(addDb(s, gid, ref), refKey(ref)));
-    deps.activateTab(gid, ref);
+    // 選んでいる間に、替える空のタブが別のワークスペースへ移っていれば、place がそこへ入れている
+    const home = gwsOfTab(untrack(gws), refKey(ref))?.id ?? gid;
+    deps.activateTab(home, ref);
     return ref;
   }
 
