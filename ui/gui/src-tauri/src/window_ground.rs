@@ -4,6 +4,11 @@
 //! - WebView の CSS（`backdrop-filter`）は、Window の後ろのデスクトップをぼかせない。そこで、面の後ろに OS の view を置く：
 //!   macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API。
 //! - 重なりは、下から「リキッドグラスの view → 画面（メインの webview）か、内蔵ブラウザのページ」。view は、いつもいちばん下に入れる。
+//! - リキッドグラスの view は、面の形に丸く切る入れ物に入れ、入れ物より大きくする。使うのは、ぼかしだけ。view が自分の縁に描く光と影は、
+//!   入れ物の外になり、出ない（縁の光は、画面が描く。glass.css）。理由は 2 つ：
+//!   - 縁の光は、後ろの絵が替わっても、前の絵から作ったものが残ることがある（タブを替えると、面の縁に灰色の線が残った）。
+//!   - この view の大きさを変えるのは重く、Window の大きさを変える間、毎コマ変えると、内蔵ブラウザのページの描き直しが遅れて、
+//!     ページの端に白い隙間が見える。大きめに作っておき、足りなくなったときだけ `STEP` 刻みで変える。
 //! - 面の場所は、画面が測って渡す（`window_plates`）。Window の中の座標への直し方と、Window の形が変わったときの追従は、
 //!   内蔵ブラウザのページと同じ（browser_frame.rs）。
 //! - フルスクリーンでは、後ろにデスクトップが無い（macOS は、黒い地の上に Window を置く）。画面は、出入りの知らせ
@@ -48,7 +53,7 @@ const MAX_PLATES: usize = 8;
 /// この Window の地の決まりを答え、フルスクリーンの出入りを知らせ始める。画面が、起動のときに 1 度だけ呼ぶ。
 #[tauri::command]
 pub fn window_ground(app: AppHandle, webview: Webview) -> Result<Ground, String> {
-    crate::caller::from_app_screen(&webview)?;
+    crate::caller::from_ground_screen(&webview)?;
     #[cfg(target_os = "macos")]
     {
         let fullscreen = webview.window().is_fullscreen().unwrap_or(false);
@@ -130,6 +135,12 @@ pub fn valid_radius(r: f64) -> Result<f64, String> {
     }
 }
 
+/// `n` を下回らない、いちばん小さい `step` の倍数。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn stepped(n: f64, step: f64) -> f64 {
+    (n / step).ceil() * step
+}
+
 /// Window の端から `margin` 空けて、面を 1 つ敷く（クリップボードの履歴の Window。clipboard_popup.rs）。`r` は角の丸み。
 #[cfg(target_os = "macos")]
 pub fn fill(webview: &Webview, r: f64, margin: f64) -> tauri::Result<()> {
@@ -156,7 +167,9 @@ mod mac {
         NSVisualEffectView, NSWindowDidExitFullScreenNotification, NSWindowOrderingMode,
         NSWindowWillEnterFullScreenNotification,
     };
-    use objc2_foundation::{NSInsetRect, NSNotification, NSNotificationCenter};
+    use objc2_foundation::{
+        NSInsetRect, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize,
+    };
     use tauri::{AppHandle, Emitter};
 
     use crate::browser_frame::{self, Placement};
@@ -170,6 +183,11 @@ mod mac {
     fn key(label: &str, i: usize) -> String {
         format!("plate {label} {i}")
     }
+
+    /// リキッドグラスの view を、入れ物の外へはみ出させる幅（点）。view が縁に描く光と影が、入れ物の中に入らない広さ。
+    const BLEED: f64 = 32.0;
+    /// リキッドグラスの view の大きさの刻み（点）。
+    const STEP: f64 = 256.0;
 
     pub fn place(label: &str, screen: &NSView, mtm: MainThreadMarker, places: &[Placement]) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
@@ -198,7 +216,7 @@ mod mac {
         browser_frame::set_screen(label, screen);
         for (i, (v, p)) in views.iter().zip(places).enumerate() {
             round(v, p.r);
-            browser_frame::place_view(&key(label, i), label, v, *p);
+            browser_frame::place_view(&key(label, i), label, v, *p, Some(fit));
         }
     }
 
@@ -217,31 +235,33 @@ mod mac {
         let Some(parent) = (unsafe { screen.superview() }) else {
             return;
         };
-        // リキッドグラスの view は、自分の丸い角の外にも、薄い影を描く。丸く切る入れ物に入れて、外には何も描かせない
-        // （影は、画面が余白に描く）
-        let clip = NSView::new(mtm);
-        browser_frame::round_corners(&clip, r, browser_frame::Corners::All);
         let v = plate(mtm);
         round(&v, r);
-        clip.setFrame(NSInsetRect(parent.bounds(), margin, margin));
-        v.setFrame(clip.bounds());
-        for view in [&*clip, &*v] {
-            view.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewWidthSizable
-                    | NSAutoresizingMaskOptions::ViewHeightSizable,
-            );
-        }
-        clip.addSubview(&v);
-        parent.addSubview_positioned_relativeTo(&clip, NSWindowOrderingMode::Below, None);
+        v.setFrame(NSInsetRect(parent.bounds(), margin, margin));
+        fit(&v);
+        v.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        parent.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
     }
 
-    /// リキッドグラスの view を作る。明るさは、Window の外観（Mac のライト・ダーク）に付いて変わる。
+    /// 面 1 つの view を作る：丸く切る入れ物と、その中のリキッドグラスの view。明るさは、Window の外観（Mac のライト・ダーク）に
+    /// 付いて変わる。
     fn plate(mtm: MainThreadMarker) -> Retained<NSView> {
+        let clip = NSView::new(mtm);
+        clip.setAutoresizesSubviews(false);
+        clip.addSubview(&blur(mtm));
+        clip
+    }
+
+    fn blur(mtm: MainThreadMarker) -> Retained<NSView> {
         // macOS 26 より前には、クラスが無い
         if AnyClass::get(c"NSGlassEffectView").is_some() {
             let v = NSGlassEffectView::new(mtm);
             // 後ろの形と色が、よく透ける方
             v.setStyle(NSGlassEffectViewStyle::Clear);
+            v.setCornerRadius(0.0);
             return Retained::into_super(v);
         }
         let v = NSVisualEffectView::new(mtm);
@@ -253,15 +273,32 @@ mod mac {
         Retained::into_super(v)
     }
 
-    fn round(v: &NSView, r: f64) {
-        match v.downcast_ref::<NSVisualEffectView>() {
-            Some(v) => browser_frame::round_corners(v, r, browser_frame::Corners::All),
-            None if AnyClass::get(c"NSGlassEffectView").is_some() => {
-                if let Some(g) = v.downcast_ref::<NSGlassEffectView>() {
-                    g.setCornerRadius(r);
-                }
+    /// 面 `plate` の角を丸める。
+    fn round(plate: &NSView, r: f64) {
+        browser_frame::round_corners(plate, r, browser_frame::Corners::All);
+        for v in plate.subviews() {
+            if v.downcast_ref::<NSVisualEffectView>().is_some() {
+                browser_frame::round_corners(&v, r, browser_frame::Corners::All);
             }
-            None => {}
+        }
+    }
+
+    /// 中の view の大きさを、面 `plate` の今の大きさに合わせる。
+    fn fit(plate: &NSView) {
+        let b = plate.bounds();
+        for v in plate.subviews() {
+            let want = if v.downcast_ref::<NSVisualEffectView>().is_some() {
+                b
+            } else {
+                let over = |n: f64| super::stepped(n + 2.0 * BLEED, STEP);
+                NSRect::new(
+                    NSPoint::new(-BLEED, -BLEED),
+                    NSSize::new(over(b.size.width), over(b.size.height)),
+                )
+            };
+            if v.frame() != want {
+                v.setFrame(want);
+            }
         }
     }
 
@@ -307,5 +344,12 @@ mod tests {
         assert_eq!(valid_radius(0.0), Ok(0.0));
         assert!(valid_radius(-1.0).is_err());
         assert!(valid_radius(f64::NAN).is_err());
+    }
+
+    #[test]
+    fn the_blur_changes_its_size_only_in_steps() {
+        assert_eq!(stepped(256.0, 256.0), 256.0);
+        assert_eq!(stepped(256.5, 256.0), 512.0);
+        assert_eq!(stepped(500.0, 256.0), 512.0);
     }
 }

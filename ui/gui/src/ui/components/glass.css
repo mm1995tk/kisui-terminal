@@ -41,17 +41,20 @@ html[data-ground-tone="light"] [data-glass="plate"] {
     linear-gradient(var(--glass-face) 0 0),
     linear-gradient(var(--glass-veil-on-light) 0 0);
 }
-/* デスクトップが透けて見える Window では、ぼかしと縁の光は、後ろに敷いた OS のリキッドグラスが描く（window_ground.rs）。
+/* デスクトップが透けて見える Window では、ぼかしは、後ろに敷いた OS のリキッドグラスが描く（window_ground.rs）。縁の光は、ここで描く。
+   面の外へ広がる影は、Window の端で切れて見えるので、付けない。縁の外側の線も、灰色の線に見えないように、画像の上より薄くする。
    画像を敷く Window では、ぼかした画像を面の後ろに敷く（modules/window-ground/） */
 html[data-ground="desktop"] [data-glass="plate"] {
   background:
     linear-gradient(var(--glass-tone, transparent) 0 0),
     linear-gradient(var(--glass-veil-on-any) 0 0);
-  box-shadow: none;
+  box-shadow:
+    var(--shadow-glass-edge),
+    0 0 0 0.5px color-mix(in srgb, var(--glass-edge-out) 35%, transparent);
 }
 /* 1 枚だけを浮かせて出す Window（クリップボードの履歴）では、Window の影を使わず、まわりの余白に自分で影を描く */
 html[data-ground="desktop"] .history-popup[data-glass="plate"] {
-  box-shadow: var(--shadow-glass-float);
+  box-shadow: var(--shadow-glass-edge), var(--shadow-glass-float);
 }
 
 [data-glass="float"] {

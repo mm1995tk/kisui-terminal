@@ -22,6 +22,9 @@ function Plate(props: { name: "sidebar" | "grid" }): JSX.Element {
   );
 }
 
+/** Window の大きさが変わり終わったと見るまでの時間（ミリ秒） */
+const SETTLE_MS = 150;
+
 export function WindowGround(props: {
   /** 地の持ち主（ground.ts）。Tauri の外（Storybook）では渡さない */
   ground?: Ground;
@@ -49,7 +52,11 @@ export function WindowGround(props: {
     }
     const z = props.zoom?.() ?? 1;
     const plates = [...root.querySelectorAll<HTMLElement>("[data-plate]")];
+    /** 送ってある面の、Window の 4 辺からの余白 */
+    let margins = "";
+    /** 送ってある場所そのもの */
     let sent = "";
+    let later: number | undefined;
     const measure = () => {
       const list = plates.flatMap((el) => {
         const r = el.getBoundingClientRect();
@@ -63,15 +70,37 @@ export function WindowGround(props: {
           fixed: el.dataset.plate === "sidebar",
         };
       });
-      const now = JSON.stringify([list, window.innerWidth, window.innerHeight]);
+      const [vw, vh] = [window.innerWidth * z, window.innerHeight * z];
+      const now = JSON.stringify([list, vw, vh]);
+      window.clearTimeout(later);
       if (now === sent) return;
-      sent = now;
-      send(list, z);
+      const deliver = () => {
+        sent = now;
+        send(list, z);
+      };
+      const kept = JSON.stringify(
+        list.map((p) =>
+          [p.x, p.y, p.fixed ? p.w : vw - p.x - p.w, vh - p.y - p.h, p.r].map(
+            Math.round,
+          ),
+        ),
+      );
+      if (kept !== margins) {
+        margins = kept;
+        deliver();
+        return;
+      }
+      // Window の大きさだけが変わった。面は、殻が余白を保って伸び縮みさせている（browser_frame.rs）ので、変わる間は送らず、
+      // 落ち着いてから 1 回だけ送る。毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる
+      later = window.setTimeout(deliver, SETTLE_MS);
     };
     // 面の位置が変わるときは、いつもどれかの面の大きさか、Window の大きさが変わる
     const watch = new ResizeObserver(measure);
     for (const el of [root, ...plates]) watch.observe(el);
-    onCleanup(() => watch.disconnect());
+    onCleanup(() => {
+      watch.disconnect();
+      window.clearTimeout(later);
+    });
   });
 
   return (

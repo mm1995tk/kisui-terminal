@@ -163,7 +163,7 @@ pub fn place(
                 mac::Corners::All
             };
             mac::round_corners(cv, p.r, corners);
-            mac::place(&tab, &label, cv, p);
+            mac::place(&tab, &label, cv, p, None);
         }
         None => mac::log_skipped("the page's view was not found"),
     })
@@ -231,6 +231,9 @@ mod mac {
 
     use super::{excess, page_in_window, Excess, Placement, WindowRect};
 
+    /// view の枠を変えた後にすること（中身の大きさを、自分で決める view だけ）。
+    pub type Moved = Option<fn(&NSView)>;
+
     /// 置いているページ 1 つ。
     struct Page {
         view: Retained<NSView>,
@@ -239,6 +242,7 @@ mod mac {
         place: Placement,
         /// 画面が場所を測ったときの、画面の view の余白（次に画面が測るまで、変わらないものとして使う）
         excess: Excess,
+        moved: Moved,
     }
 
     #[derive(Default)]
@@ -295,7 +299,7 @@ mod mac {
     }
 
     /// ページの view を、画面 `label` が測った場所に置き、覚える。
-    pub fn place(tab: &str, label: &str, view: &NSView, p: Placement) {
+    pub fn place(tab: &str, label: &str, view: &NSView, p: Placement, moved: Moved) {
         // ページを動かすのは、ここだけにする（wry は、親の大きさが変わると上の端に付いて動くようにしている）
         view.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
         let Some(screen) = PLACED.with(|pl| pl.borrow().screens.get(label).cloned()) else {
@@ -323,7 +327,7 @@ mod mac {
         };
         let e = kept.unwrap_or_else(|| excess(area.w, area.h, &p));
         log_place(area, &p, e, &screen);
-        apply(view, area, e, &p);
+        apply(view, area, e, &p, moved);
         PLACED.with(|pl| {
             pl.borrow_mut().pages.insert(
                 tab.to_string(),
@@ -332,6 +336,7 @@ mod mac {
                     screen: label.to_string(),
                     place: p,
                     excess: e,
+                    moved,
                 },
             );
         });
@@ -345,7 +350,7 @@ mod mac {
         Bottom,
     }
 
-    /// view の角を、半径 `r` で丸めて切る。
+    /// view の角を、半径 `r` で丸めて切る。もうその形なら、何もしない（場所が届くたびに呼ばれる）。
     pub fn round_corners(view: &NSView, r: f64, corners: Corners) {
         view.setWantsLayer(true);
         // SAFETY: メインスレッドで、生きている view の layer（CALayer）を読み、公開の値を変えるだけ
@@ -362,9 +367,19 @@ mod mac {
                 Corners::Bottom if flipped => 0b1100,
                 Corners::Bottom => 0b0011,
             };
+            // 角が全部丸い view（面と、Detached Window のページ）は、丸みが 0 でも、枠で切る（面の中の view は、枠より大きい）
+            let clip = r > 0.0 || corners == Corners::All;
+            let had: (usize, f64, bool) = (
+                msg_send![&*layer, maskedCorners],
+                msg_send![&*layer, cornerRadius],
+                msg_send![&*layer, masksToBounds],
+            );
+            if had == (mask, r, clip) {
+                return;
+            }
             let _: () = msg_send![&*layer, setMaskedCorners: mask];
             let _: () = msg_send![&*layer, setCornerRadius: r];
-            let _: () = msg_send![&*layer, setMasksToBounds: r > 0.0];
+            let _: () = msg_send![&*layer, setMasksToBounds: clip];
         }
     }
 
@@ -397,7 +412,7 @@ mod mac {
                 else {
                     continue;
                 };
-                apply(&page.view, area, page.excess, &page.place);
+                apply(&page.view, area, page.excess, &page.place, page.moved);
             }
         });
     }
@@ -416,7 +431,7 @@ mod mac {
     }
 
     /// ページの view の枠を決めて当てる。Window に載っていない view（閉じたあとなど）には何もしない。
-    fn apply(view: &NSView, area: WindowRect, e: Excess, p: &Placement) {
+    fn apply(view: &NSView, area: WindowRect, e: Excess, p: &Placement, moved: Moved) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { view.superview() }) else {
             return;
@@ -428,6 +443,9 @@ mod mac {
         );
         if view.frame() != want {
             view.setFrame(want);
+            if let Some(moved) = moved {
+                moved(view);
+            }
         }
     }
 
