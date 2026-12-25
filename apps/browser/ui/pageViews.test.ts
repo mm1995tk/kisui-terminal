@@ -14,6 +14,7 @@ registerHooks({
 });
 const { createRoot, createSignal } = await import("solid-js");
 const { createPageViews } = await import("./pageViews.ts");
+const { PAINT_FRAMES } = await import("./overlay.ts");
 
 class El {
   blur() {
@@ -79,12 +80,15 @@ afterEach(() => {
 async function setup({ native = false } = {}) {
   /** 殻に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
   const layers: string[] = [];
+  /** 殻に頼んだ、ページの見せる・隠す */
+  const shows: boolean[] = [];
   const focused: string[] = [];
   /** 画面に伝わった、押したページ */
   const pressed: string[] = [];
   /** 殻から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
+  const [shown, setShown] = createSignal<readonly string[]>(["b1"]);
   const tab: BrowserTab = {
     id: "b1",
     target: "local",
@@ -92,6 +96,7 @@ async function setup({ native = false } = {}) {
     url: "http://example.com/",
     title: "",
   };
+  const tabs = [tab, { ...tab, id: "b2" }];
   const done = () => Promise.resolve();
   const { views, dispose } = createRoot((dispose) => ({
     dispose,
@@ -110,15 +115,18 @@ async function setup({ native = false } = {}) {
         },
         moveTab: done,
         openTab: done,
-        showTabView: done,
+        showTabView: (_id, visible) => {
+          shows.push(visible);
+          return done();
+        },
         onTabFocus: (h) => {
           tell = (tab) => h({ tab });
           return Promise.resolve(() => {});
         },
         zoomTab: done,
       },
-      tabs: () => [tab],
-      shown: () => [tab],
+      tabs: () => tabs,
+      shown: () => tabs.filter((t) => shown().includes(t.id)),
       active,
       onPageFocus: (id) => pressed.push(id),
       zoom: () => 1,
@@ -141,10 +149,15 @@ async function setup({ native = false } = {}) {
     frames.splice(0).forEach((f) => f());
     await new Promise((r) => setTimeout(r));
   };
+  /** 消えたものが描かれるまで待ち、その次の見回りまで進める。 */
+  const painted = async () => {
+    for (let i = 0; i <= PAINT_FRAMES; i++) await tick();
+  };
   await tick();
   await tick();
   focused.length = 0;
   layers.length = 0;
+  shows.length = 0;
   return {
     views,
     layers,
@@ -152,7 +165,10 @@ async function setup({ native = false } = {}) {
     pressed,
     tell: (id: string) => tell(id),
     setActive,
+    setShown,
     tick,
+    painted,
+    shows,
     dispose,
   };
 }
@@ -165,7 +181,7 @@ describe("ページにキーを向ける", () => {
     s.views.focusPage("b1");
     assert.deepEqual(s.focused, []);
     page.dialog = false;
-    await s.tick();
+    await s.painted();
     assert.deepEqual(s.focused, ["b1"]);
     s.dispose();
   });
@@ -234,7 +250,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     assert.equal(dataset.pagesFront, undefined);
     assert.equal(dataset.pageOverlay, "");
     page.hold = false;
-    await s.tick();
+    await s.painted();
     assert.deepEqual(s.layers, ["ui", "pages"]);
     assert.equal(dataset.pagesFront, "");
     assert.equal(dataset.pageOverlay, undefined);
@@ -279,6 +295,78 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     page.dialog = true;
     await s.tick();
     assert.equal(s.views.statusOf("b1").hiddenBy, "covered");
+    s.dispose();
+  });
+
+  it("重なるものが消えても、消えた画面が描かれるまでは、ページを前に戻さない", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui"]);
+    page.floats = [];
+    for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
+    assert.deepEqual(s.layers, ["ui"]);
+    assert.equal(dataset.pageOverlay, "");
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui", "pages"]);
+    s.dispose();
+  });
+
+  it("描かれるのを待つ間に、また重なるものが出たら、画面を前に出したままにする", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    await s.tick();
+    page.floats = [];
+    await s.tick();
+    page.floats = [menu];
+    await s.painted();
+    assert.deepEqual(s.layers, ["ui"]);
+    s.dispose();
+  });
+
+  it("Dialog を閉じても、消えた画面が描かれるまでは、ページを見せない。隠している理由も出さない", async () => {
+    const s = await setup({ native: true });
+    page.dialog = true;
+    await s.tick();
+    assert.deepEqual(s.shows, [false]);
+    page.dialog = false;
+    for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
+    assert.deepEqual(s.shows, [false]);
+    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
+    await s.tick();
+    assert.deepEqual(s.shows, [false, true]);
+    s.dispose();
+  });
+
+  it("重なるものが消えるのと同時に、隠れていたページを見せ直しても、描かれるまでは前に出さない", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    await s.tick();
+    // 隠れたページを、画面を前に出したまま、すぐに見せ直す
+    s.views.setArea("b2", {
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 400,
+      }),
+      querySelector: () => null,
+    } as unknown as HTMLElement);
+    s.setShown(["b1", "b2"]);
+    await s.tick();
+    await s.tick();
+    s.setShown(["b1"]);
+    await s.tick();
+    s.layers.length = 0;
+    page.floats = [];
+    s.setShown(["b2"]);
+    for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
+    assert.equal(s.layers.includes("pages"), false);
+    await s.painted();
+    assert.equal(s.layers.at(-1), "pages");
     s.dispose();
   });
 });
