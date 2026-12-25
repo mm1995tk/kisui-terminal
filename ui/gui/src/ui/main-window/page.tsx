@@ -424,6 +424,7 @@ function MainWindow(props: {
       content={
         <ContentArea
           ref={(el) => (els.main = el)}
+          movePagesRef={(move) => (els.movePagesAhead = move)}
           browser={browser}
           empty={workspaces.currentEmpty()}
           terminals={terminals}

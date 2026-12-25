@@ -85,6 +85,9 @@ export interface PageStatus {
   hiddenBy: HiddenBy | undefined;
 }
 
+/** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。殻が答えなくても、画面は変える */
+export const AHEAD_MS = 100;
+
 /** createPageViews が返す持ち物。 */
 export type PageViews = ReturnType<typeof createPageViews>;
 
@@ -164,6 +167,8 @@ export function createPageViews(props: {
   /** 出したらキーを向けるタブ（作っている途中・隠している間に頼まれた） */
   let wantFocus: string | null = null;
   let disposed = false;
+  /** 画面の並びが変わる前に、ページだけを先に動かしているか（moveAhead）。その間、見回りはページを動かさない */
+  let ahead = false;
 
   /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。殻が答える）。分かるまでは false（縮めて避ける） */
   let native = false;
@@ -573,7 +578,7 @@ export function createPageViews(props: {
       return hiding;
     }
     const wasHidden = v.shown === null;
-    if (!samePlace(v.shown, b)) {
+    if (!ahead && !samePlace(v.shown, b)) {
       void moveTab(tab.id, b).catch(() => {});
       v.shown = b;
     }
@@ -590,6 +595,39 @@ export function createPageViews(props: {
         wantFocus = tab.id;
     }
     return { page: true, floating };
+  }
+
+  /**
+   * 画面の並びを、change で変える。その前に、出しているページを、変えた後の場所へ動かしておく。ページは画面とは別の webview で、
+   * 動かすのは殻に頼むので、並びが変わってから頼むと、済むまでの 1〜3 コマ、出てきたもの（サイドバー）にページが重なる。
+   * preview は、変えた後の並びにして、元に戻す関数を返す（描かれる前に戻す）。
+   */
+  async function moveAhead(preview: () => () => void, change: () => void) {
+    const opened = untrack(props.shown).filter((t) => {
+      const v = views.get(t.id);
+      return !t.detached && v?.state === "open" && v.shown !== null;
+    });
+    if (ahead || opened.length === 0) {
+      change();
+      return;
+    }
+    const undo = preview();
+    const places = opened.map((t) => bounds(t.id, floatRects(), modalOpen()).b);
+    undo();
+    ahead = true;
+    const moves = opened.flatMap((t, i) => {
+      const v = views.get(t.id);
+      const b = places[i];
+      if (!v || !b || samePlace(v.shown, b)) return [];
+      v.shown = b;
+      return moveTab(t.id, b).catch(() => {});
+    });
+    await Promise.race([
+      Promise.all(moves),
+      new Promise((r) => setTimeout(r, AHEAD_MS)),
+    ]);
+    ahead = false;
+    if (!disposed) change();
   }
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
@@ -681,6 +719,7 @@ export function createPageViews(props: {
       else areas.delete(id);
     },
     focusPage,
+    moveAhead,
     /** タブ id のページの様子（案内の文に使う） */
     statusOf(id: string): PageStatus {
       viewsVersion();

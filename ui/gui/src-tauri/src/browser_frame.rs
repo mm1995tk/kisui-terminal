@@ -26,6 +26,10 @@
 //! - ページの角（Main Window では、URL バーのある上を除いた、下の 2 つの角）は、画面が渡した半径（`Placement::r`）で丸める
 //!   （Pane の角に沿わせる）。
 //!
+//! - Window の大きさを変える間、ページの中身は、枠より 1〜2 コマ遅れて描かれる（WebKit は、ページを別のプロセスで描く）。まだ描かれて
+//!   いない所には、WebKit が塗る地（ライトでは白、ダークでは黒）が見える。そこが目立たないように、ページの中身の後ろに、
+//!   ページの地と同じ色の view を敷く（`mac::back`）。
+//!
 //! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
 //!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
@@ -163,7 +167,8 @@ pub fn place(
                 mac::Corners::All
             };
             mac::round_corners(cv, p.r, corners);
-            mac::place(&tab, &label, cv, p, None);
+            mac::back(cv);
+            mac::place(&tab, &label, cv, p, Some(mac::tint_back));
         }
         None => mac::log_skipped("the page's view was not found"),
     })
@@ -225,9 +230,15 @@ mod mac {
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::MainThreadOnly;
     use objc2::{msg_send, Message};
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification};
-    use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
+    use objc2_app_kit::{
+        NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification, NSWindowOrderingMode,
+    };
+    use objc2_foundation::{
+        NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString,
+    };
+    use objc2_web_kit::WKWebView;
 
     use super::{excess, page_in_window, Excess, Placement, WindowRect};
 
@@ -340,6 +351,50 @@ mod mac {
                 },
             );
         });
+    }
+
+    /// ページの中身の後ろに敷く view の名前。
+    const BACK: &str = "kisui-page-back";
+
+    /// ページ（WKWebView）の中身の後ろに敷いてある view。
+    fn backing(page: &NSView) -> Option<Retained<NSView>> {
+        page.subviews().iter().find(|v| {
+            // SAFETY: `-[NSView identifier]` の型どおりに呼ぶ
+            let id: Option<Retained<NSString>> = unsafe { msg_send![&**v, identifier] };
+            id.is_some_and(|id| id.to_string() == BACK)
+        })
+    }
+
+    /// ページの中身の後ろに、ページの地と同じ色の view を敷く（まだ無ければ）。
+    pub fn back(page: &NSView) {
+        if backing(page).is_none() {
+            let v = NSView::new(page.mtm());
+            // SAFETY: `-[NSView setIdentifier:]` の型どおりに呼ぶ
+            let _: () = unsafe { msg_send![&*v, setIdentifier: &*NSString::from_str(BACK)] };
+            v.setWantsLayer(true);
+            v.setFrame(page.bounds());
+            v.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            page.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
+        }
+        tint_back(page);
+    }
+
+    /// 後ろの view の色を、今のページの地の色に合わせる。
+    pub fn tint_back(page: &NSView) {
+        let (Some(wk), Some(v)) = (page.downcast_ref::<WKWebView>(), backing(page)) else {
+            return;
+        };
+        // SAFETY: メインスレッドで、生きている view の公開の値を読み、layer（CALayer）の公開の値を変えるだけ
+        unsafe {
+            let color = wk.underPageBackgroundColor();
+            let layer: Option<Retained<AnyObject>> = msg_send![&*v, layer];
+            if let Some(layer) = layer {
+                let _: () = msg_send![&*layer, setBackgroundColor: &*color.CGColor()];
+            }
+        }
     }
 
     /// 丸める角。
