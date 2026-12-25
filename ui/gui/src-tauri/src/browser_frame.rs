@@ -153,6 +153,7 @@ pub fn place(
         None => mac::log_skipped("the screen's view was not found"),
     })
     .map_err(|e| e.to_string())?;
+    crate::window_ground::nudge(app, screen);
     let (tab, label) = (tab.to_string(), screen.to_string());
     v.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
         Some((cv, _)) => {
@@ -162,7 +163,9 @@ pub fn place(
             } else {
                 mac::Corners::All
             };
-            mac::round_corners(cv, p.r, corners);
+            if !crate::window_ground::trying("noround") {
+                mac::round_corners(cv, p.r, corners);
+            }
             mac::place(&tab, &label, cv, p, None);
         }
         None => mac::log_skipped("the page's view was not found"),

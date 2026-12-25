@@ -25,6 +25,35 @@ use tauri::{AppHandle, Webview};
 #[cfg(target_os = "macos")]
 const EVENT_FULLSCREEN: &str = "window-fullscreen";
 
+/// 確認用（main には入れない）：環境変数 `KISUI_TRY`（`,` 区切り）に、`name` があるか。
+pub fn trying(name: &str) -> bool {
+    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    NAMES
+        .get_or_init(|| {
+            let v = std::env::var("KISUI_TRY").unwrap_or_default();
+            eprintln!("kisui-terminal: KISUI_TRY={v}");
+            v.split(',').map(|s| s.trim().to_string()).collect()
+        })
+        .iter()
+        .any(|n| n == name)
+}
+
+/// 確認用：ページを出した少し後に、面を描き直させる。
+#[cfg(target_os = "macos")]
+pub fn nudge(app: &AppHandle, label: &str) {
+    if !trying("nudge") {
+        return;
+    }
+    let (app, label) = (app.clone(), label.to_string());
+    std::thread::spawn(move || {
+        for _ in 0..2 {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            let label = label.clone();
+            let _ = app.run_on_main_thread(move || mac::nudge(&label));
+        }
+    });
+}
+
 /// Window の地の決まり。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Ground {
@@ -190,6 +219,9 @@ mod mac {
     const STEP: f64 = 256.0;
 
     pub fn place(label: &str, screen: &NSView, mtm: MainThreadMarker, places: &[Placement]) {
+        if super::trying("noglass") {
+            return;
+        }
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { screen.superview() }) else {
             return;
@@ -227,6 +259,9 @@ mod mac {
         };
         // 8 ビットの色で 0 に丸められない、いちばん薄い濃さ
         window.setBackgroundColor(Some(&NSColor::colorWithWhite_alpha(1.0, 1.0 / 255.0)));
+        if super::trying("noshadow") {
+            window.setHasShadow(false);
+        }
         window.invalidateShadow();
     }
 
@@ -257,7 +292,7 @@ mod mac {
 
     fn blur(mtm: MainThreadMarker) -> Retained<NSView> {
         // macOS 26 より前には、クラスが無い
-        if AnyClass::get(c"NSGlassEffectView").is_some() {
+        if AnyClass::get(c"NSGlassEffectView").is_some() && !super::trying("effect") {
             let v = NSGlassEffectView::new(mtm);
             // 後ろの形と色が、よく透ける方
             v.setStyle(NSGlassEffectViewStyle::Clear);
@@ -273,10 +308,25 @@ mod mac {
         Retained::into_super(v)
     }
 
+    pub fn nudge(label: &str) {
+        PLATES.with(|p| {
+            for v in p.borrow().get(label).into_iter().flatten() {
+                for v in v.subviews() {
+                    v.setAlphaValue(if v.alphaValue() == 1.0 { 0.99 } else { 1.0 });
+                }
+            }
+        });
+    }
+
     /// 面 `plate` の角を丸める。
     fn round(plate: &NSView, r: f64) {
         browser_frame::round_corners(plate, r, browser_frame::Corners::All);
         for v in plate.subviews() {
+            if super::trying("osedge") {
+                if let Some(g) = v.downcast_ref::<NSGlassEffectView>() {
+                    g.setCornerRadius(r);
+                }
+            }
             if v.downcast_ref::<NSVisualEffectView>().is_some() {
                 browser_frame::round_corners(&v, r, browser_frame::Corners::All);
             }
@@ -290,9 +340,15 @@ mod mac {
             let want = if v.downcast_ref::<NSVisualEffectView>().is_some() {
                 b
             } else {
-                let over = |n: f64| super::stepped(n + 2.0 * BLEED, STEP);
+                let bleed = if super::trying("osedge") { 0.0 } else { BLEED };
+                let step = if super::trying("everyframe") || bleed == 0.0 {
+                    1.0
+                } else {
+                    STEP
+                };
+                let over = |n: f64| super::stepped(n + 2.0 * bleed, step);
                 NSRect::new(
-                    NSPoint::new(-BLEED, -BLEED),
+                    NSPoint::new(-bleed, -bleed),
                     NSSize::new(over(b.size.width), over(b.size.height)),
                 )
             };

@@ -1403,6 +1403,7 @@ pub fn browser_visible(
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     if visible {
+        crate::window_ground::nudge(&app, MAIN);
         v.show().map_err(|e| e.to_string())
     } else {
         v.hide().map_err(|e| e.to_string())?;
