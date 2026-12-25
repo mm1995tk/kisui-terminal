@@ -224,7 +224,10 @@ function MainWindow(props: {
     browser,
     mac: IS_MAC,
     ui: {
-      focusTerminal: () => focusUi.focusTerminal(),
+      // Workspace switcher の中で、出しているタブを閉じたときなどは、キーを Workspace switcher に置いたままにする
+      focusTerminal: () => {
+        if (!switching.isOpen()) focusUi.focusTerminal();
+      },
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       revealSidebar: () => {
         if (!untrack(resize.sidebarOpen)) resize.changeSidebarOpen(true);
@@ -327,7 +330,12 @@ function MainWindow(props: {
     shownEmptyTab: tabs.shownEmptyTab,
     termGroup: terminals.termGroup,
     mixedShown: () => tabPanes.shown()?.mixed !== undefined,
-    runCommand: commands.runCommand,
+    runCommand: (c) => {
+      // Workspace switcher を開いている間のリーダーと Shortcut：ほかの操作は、閉じてからする
+      if (c.id !== "workspace.switch" && c.id !== "help.keys")
+        switching.leave();
+      return commands.runCommand(c);
+    },
     touched: lastTab.touched,
     endWalk: workspaces.endWalk,
     focusUi,

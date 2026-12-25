@@ -34,7 +34,7 @@ function BandRenameInput(
 
 /**
  * フォーカスしているワークスペースが無いとき（1 つも無いときなど）のヘッダー。Workspace switcher を開くボタンと、「+ ワークスペースを作る」だけを置く。
- * ワークスペースが 1 つも無ければ、ポップアップを開くボタンは出さない（開いても何も無い）。
+ * ワークスペースが 1 つも無ければ、そのボタンは出さない（開いても何も無い）。
  */
 export function EmptyHeader(props: {
   onSwitch?: () => void;

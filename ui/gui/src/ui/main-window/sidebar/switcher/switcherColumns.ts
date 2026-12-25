@@ -5,7 +5,7 @@ import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
 import { moveRow } from "../../../../features/sessions/machineList.ts";
 
 /** キーが効いている列（左がワークスペース、右がそのタブ） */
-export type Col = "ws" | "tab";
+type Col = "ws" | "tab";
 
 /**
  * 列とタブの選択を持つ。selected は、左で選んでいるワークスペース。

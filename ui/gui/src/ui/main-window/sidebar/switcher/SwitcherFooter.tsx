@@ -8,6 +8,7 @@ import type { Switcher } from "./createSwitcher.ts";
 import { switcherFooter } from "./switcherKey.ts";
 import "./switcher.css";
 
+/** サイドバーの下の端に重ねる Key footer。 */
 export function SwitcherFooter(props: { switcher: Switcher }): JSX.Element {
   const ask = () => props.switcher.asking();
   return (

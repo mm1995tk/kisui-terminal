@@ -58,6 +58,10 @@ export function createSwitching(deps: {
   switcher: Accessor<Switcher | undefined>;
   /** 開く（w は ws、t は tab）。もう開いていれば、キーをその列へ移す */
   open: (start: SwitcherStart) => void;
+  /** 開いているか */
+  isOpen: () => boolean;
+  /** 開いていれば、何も選ばずに閉じて、キーを開く前の所へ戻す */
+  leave: () => void;
 } {
   const { workspaces, tabs, asks, focusUi } = deps;
   const [opened, setOpened] = createSignal<{
@@ -144,6 +148,10 @@ export function createSwitching(deps: {
 
   return {
     switcher,
+    isOpen: () => untrack(opened) !== undefined,
+    leave() {
+      if (untrack(opened)) cancel();
+    },
     open(start) {
       const now = untrack(switcher);
       if (now) {

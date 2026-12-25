@@ -30,7 +30,9 @@ import {
 } from "./switcherHold.ts";
 import { startTabDrag } from "./tabMoveDrag.ts";
 
+/** ワークスペースの行の要素の id（aria-activedescendant が指す） */
 export const rowId = (i: number) => `switcher-row-${i}`;
+/** タブの行の要素の id（aria-activedescendant が指す） */
 export const tabId = (key: string) => `switcher-tab-${key}`;
 
 /** createSwitcher が返すもの */
@@ -533,8 +535,6 @@ export function createSwitcher(props: SwitcherProps) {
       tabActions.stop();
       if (byKey) focusList();
     },
-    /** 名前を打っているか（この間は、外を押すと入力欄だけが閉じる） */
-    typing: () => !!(editing() || creating() || tabActions.editing()),
     grab,
     grabTab,
     onKeyDown,

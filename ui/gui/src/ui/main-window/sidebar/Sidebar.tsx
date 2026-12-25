@@ -184,13 +184,14 @@ export function Sidebar(
           </Show>
         </nav>
       </div>
-      <Show when={slide.shown()}>
+      {/* 戻る途中で開き直したら、前の持ち物で描いたものを残さず、作り直す（keyed） */}
+      <Show when={slide.shown()} keyed>
         {(s) => (
           <div class="switcher-layer" inert={!props.switcher}>
-            <Show when={s().wsShown()}>
-              <WorkspaceColumn switcher={s()} />
+            <Show when={s.wsShown()}>
+              <WorkspaceColumn switcher={s} />
             </Show>
-            <SwitcherFooter switcher={s()} />
+            <SwitcherFooter switcher={s} />
           </div>
         )}
       </Show>
