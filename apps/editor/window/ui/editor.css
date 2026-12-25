@@ -908,6 +908,12 @@
   text-overflow: ellipsis;
 }
 
+/* 桁の数が決まっている文章は、shj がその桁に折り返して渡すので、ここでは切らない。切ると、幅いっぱいの行が、字の幅の端数の誤差で
+   はみ出したことになり、終わりの字が「…」に替わる。字の箱より広いアイコンも欠ける */
+.ed-popup-text[data-fit] :is(.ed-popup-line, .ed-row) {
+  overflow: visible;
+}
+
 .ed-lead {
   flex: none;
   color: var(--ed-lineno);
@@ -1088,11 +1094,6 @@
   right: -1ch;
   left: -1ch;
   background: var(--ed-accent);
-}
-
-.ed-frame[data-name="hover"] .ed-popup-row[data-rule] > .ed-popup-line,
-.ed-frame[data-name="hover"] .ed-popup-row[data-rule] .ed-row {
-  overflow: visible;
 }
 
 .ed-frame[data-name="hover"] .ed-hint {
