@@ -154,20 +154,8 @@ const meta = {
     ),
     onTabClose: fn(),
     onTabReorder: fn(),
-    // つながっているマシン（アプリでは、マシンを選ぶ Dialog と同じ creatable()）
-    machines: [
-      { target: "local", label: "local", color: MACHINES.local.color },
-      { target: "devbox", label: "devbox", color: MACHINES.devbox.color },
-    ],
-    // n か右の列の「＋」で作るタブの種類を選ぶ間にし、ターミナルに決めて、名前とマシンを入れて Enter。アプリと同じ決まりで名前を確かめ、作れたら新しいタブの key を返す（rows は呼んだ側のものなので、Dialog には足されない）
-    onCreateTab: fn((_gws: string, _machine: string, name: string) => {
-      const error = nameErrorText(name);
-      return error ? { error } : { key: Promise.resolve(undefined) };
-    }),
-    onNewBrowserTab: fn(() => undefined),
-    onNewDbTab: fn(),
-    browser: true,
-    onNoMachine: fn(),
+    // rows は呼んだ側のものなので、作ったタブは Dialog には足されない
+    onNewTab: fn(() => undefined),
     onCancel: fn(),
   },
 } satisfies Meta<typeof WorkspaceSwitcher>;
@@ -212,16 +200,6 @@ export const AskCloseTab: Story = {
 /** タブが 1 つも無いワークスペースを選んでいるとき。 */
 export const NoTabs: Story = {
   args: { rows: [row("g1", "scratch", MACHINES.local, [], { focused: true })] },
-};
-
-/** 内蔵ブラウザが無効のとき。作るタブの種類（n・N・「＋」）のメニューに、ブラウザとシークレットが無い（Terminal `t`・Database `d` だけ）。 */
-export const BrowserDisabled: Story = {
-  args: { browser: false, initialNewTab: true },
-};
-
-/** リーダーの n で開いたとき。右の列にキーを置き、「＋」の下に作るタブの種類のメニューを開いている（右端をそろえる。各項目の右に `t`・`b`・`B`・`d`）。項目を押すか、字か ↑↓ と Enter で決める。Esc はメニューだけを閉じる。Key footer は、枠の無い「choose kind」のヒントだけ。 */
-export const NewTab: Story = {
-  args: { initialCol: "tab", initialNewTab: true },
 };
 
 /** ワークスペースが 1 つも無いとき。 */
@@ -272,18 +250,9 @@ export const Many: Story = {
   args: { rows: MANY_ROWS },
 };
 
-/** 一覧の下の方のワークスペースが今いるワークスペースのときに、リーダーの n で開いたとき（#679）。開いた直後に一覧がその行までスクロールするが、作るタブの種類のメニューは開いたまま。 */
-export const NewTabOnLowerWorkspace: Story = {
-  args: {
-    rows: manyRows(MANY_NAMES.length - 1),
-    initialCol: "tab",
-    initialNewTab: true,
-  },
-  play: async ({ canvasElement }) => {
-    await new Promise((r) => setTimeout(r, 300));
-    const menu = canvasElement.ownerDocument.querySelector('[role="menu"]');
-    if (!menu) throw new Error("作るタブの種類のメニューが閉じている");
-  },
+/** 一覧の下の方のワークスペースが今いるワークスペースのとき。開いた直後に、一覧がその行までスクロールする。 */
+export const LowerWorkspace: Story = {
+  args: { rows: manyRows(MANY_NAMES.length - 1) },
 };
 
 /** タブの列で、今いるタブとは別のタブにカーソルを移したとき（#547）。カーソルのタブは青い塗り。今いるタブと、それを持つワークスペースの行は、緑の帯だけ。 */

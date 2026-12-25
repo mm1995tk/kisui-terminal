@@ -51,6 +51,7 @@ import {
   createDetachedTab,
   type DetachedTabOs,
 } from "../../features/workspaces/detachedTabScreen.ts";
+import { labelOf } from "../../features/sessions/machines.ts";
 import { paneKey } from "../../features/workspaces/mixed.ts";
 import { browserKey, dbKey, termKey } from "../../features/workspaces/model.ts";
 import {
@@ -281,6 +282,8 @@ export function DetachedWindowPage(props: {
     },
     splitTerminal,
     closePage: tab.closePage,
+    // マシンに付けた名前は Main Window が持つので、ここでは行き先を出す
+    labelOf: (target) => labelOf([], target),
     focusTerminal: () => queueMicrotask(focusActive),
   });
   const resize = createDetachedPanes({ panes: tabPanes, focusActive });

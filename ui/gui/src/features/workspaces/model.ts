@@ -2,9 +2,9 @@
 //
 // 各マシンの kisui serve が持つ「ワークスペース」（ターミナルのペイン・フォルダ・名前を持つもの）は、
 // ここでは「ターミナルのタブ」1 つになる。GUI のワークスペースは、マシンをまたいで、ターミナルのタブと内蔵ブラウザのタブと
-// DB のタブ（#347）を束ねる。ターミナルのタブでないもの（ブラウザのタブと DB のタブ）を、ここでは「ページのタブ」と呼ぶ：
+// DB のタブ（#347）と、まだ Pane の無い空のタブを束ねる。ターミナルのタブでないもの（ブラウザ・DB・空のタブ）を、ここでは「ページのタブ」と呼ぶ：
 // 選ぶと、グリッドの場所すべてがそのタブの画面になる。ワークスペースごとにどのページのタブを出しているかは、
-// apps/browser/features/tabs.ts の views が、タブの id で持つ（ブラウザのタブと DB のタブの id は重ならない。newDbTabId）。
+// apps/browser/features/tabs.ts の views が、タブの id で持つ（ページのタブの id は、種類をまたいで重ならない。newDbTabId・newEmptyTabId）。
 // ターミナルのタブは 1 つも無くてよい（ブラウザのタブだけのワークスペース。#257）。タブが 1 つも無くてもよい（空のワークスペース。#307）。
 // 最後のタブを閉じても、ワークスペースは残す（名前・id・並び順を保つ）。並びから外すのは、ワークスペースを閉じる操作（removeGws）だけ。
 // 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（置き場は webview の localStorage）。
@@ -27,10 +27,13 @@ import {
 import {
   browserKey,
   dbKey,
+  emptyKey,
   refKey,
   termKey,
+  termOfKey,
   type BrowserRef,
   type DbRef,
+  type EmptyRef,
   type PageRef,
   type TabRef,
   type TermRef,
@@ -76,6 +79,13 @@ const isTerm = (r: TabRef): r is TermRef => r.kind === "term";
 /** 新しい DB のタブの id（ブラウザのタブの id（newTabId。"t" で始まる）と重ならないよう、"db" で始める）。 */
 export function newDbTabId(random: () => number = Math.random): string {
   let s = "db";
+  for (let i = 0; i < 12; i++) s += Math.floor(random() * 36).toString(36);
+  return s;
+}
+
+/** 新しい空のタブの id（ブラウザのタブ（"t"）・DB のタブ（"db"）の id と重ならないよう、"e" で始める）。 */
+export function newEmptyTabId(random: () => number = Math.random): string {
+  let s = "e";
   for (let i = 0; i < 12; i++) s += Math.floor(random() * 36).toString(36);
   return s;
 }
@@ -333,7 +343,7 @@ export function shownTabKey(
 }
 
 /**
- * サイドバーに出ているタブ（タブの操作のコマンドが数える並び。tab.nth・tab.move）。ターミナルのタブと DB のタブは全部。
+ * サイドバーに出ているタブ（タブの操作のコマンドが数える並び。tab.nth・tab.move）。ブラウザのタブのほかは全部。
  * ブラウザのタブは、タブがまだあるもの（hasBrowser）だけ（内蔵ブラウザを無効にしたあとも記録は残るが、サイドバーには出ない）。
  */
 export function visibleTabs(
@@ -395,9 +405,9 @@ export function setActiveTerm(
 }
 
 /**
- * ワークスペース g が今出しているページのタブ（ブラウザのタブか DB のタブ）。view は、ワークスペースが出すと覚えているページのタブの id
+ * ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）。view は、ワークスペースが出すと覚えているページのタブの id
  * （apps/browser/features/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
- * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（DB のタブは、記録にあればある）。
+ * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（ほかのページのタブは、記録にあればある）。
  * 画面に出すページ（apps/browser/features/pages.ts・apps/db/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
  */
 export function shownPage(
@@ -407,7 +417,9 @@ export function shownPage(
 ): PageRef | undefined {
   const pages = g.tabs.filter(
     (r): r is PageRef =>
-      r.kind === "db" || (r.kind === "browser" && hasBrowser(r.id)),
+      r.kind === "db" ||
+      r.kind === "empty" ||
+      (r.kind === "browser" && hasBrowser(r.id)),
   );
   const v = view === undefined ? undefined : pages.find((r) => r.id === view);
   if (v) return v;
@@ -423,6 +435,16 @@ export function shownBrowserId(
 ): string | undefined {
   const p = shownPage(g, view, hasBrowser);
   return p?.kind === "browser" ? p.id : undefined;
+}
+
+/** ワークスペース g が今出している空のタブ（shownPage が空のタブのとき）。引数は shownPage と同じ。 */
+export function shownEmpty(
+  g: Gws,
+  view: string | undefined,
+  hasBrowser: (id: string) => boolean,
+): EmptyRef | undefined {
+  const p = shownPage(g, view, hasBrowser);
+  return p?.kind === "empty" ? p : undefined;
 }
 
 /** ワークスペース g が今出している DB のタブ（shownPage が DB のタブのとき）。引数は shownPage と同じ。 */
@@ -477,7 +499,7 @@ export function addBrowser(s: GwsState, id: string, tab: string): GwsState {
 }
 
 /**
- * ターミナルのタブを、ワークスペース id の一番後ろに足す（「+」のメニューの「ターミナル」）。足したタブを最後に使っていたタブにする
+ * ターミナルのタブを、ワークスペース id の一番後ろに足す。足したタブを最後に使っていたタブにする
  * （activate が false なら、最後に使っていたタブは変えない。ほかにターミナルのタブが無ければ、足したタブになる。`kisui pane open`）。
  * そのタブがもう同じワークスペースにあれば何もしない。作った直後にマシンの一覧の知らせが先に届いて、別のワークスペースとして入ってしまっていたら、
  * そこから外してこちらに入れる（そのワークスペースが空になれば、並びから外す）。
@@ -531,6 +553,61 @@ export function removeDb(s: GwsState, tab: string): GwsState {
     ...x,
     tabs: x.tabs.filter((r) => !(r.kind === "db" && r.id === tab)),
   }));
+}
+
+/** 空のタブ tab を、ワークスペース id の一番後ろに足す（その id のタブがすでにどこかにあれば何もしない）。 */
+export function addEmptyTab(s: GwsState, id: string, tab: EmptyRef): GwsState {
+  if (gwsOfTab(s, refKey(tab))) return s;
+  return update(s, id, (g) => ({ ...g, tabs: [...g.tabs, tab] }));
+}
+
+/** 空のタブ id の記録。無ければ undefined。 */
+export function emptyTabOf(s: GwsState, id: string): EmptyRef | undefined {
+  for (const g of s.list)
+    for (const r of g.tabs) if (r.kind === "empty" && r.id === id) return r;
+  return undefined;
+}
+
+/** 空のタブを外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
+export function removeEmptyTab(s: GwsState, id: string): GwsState {
+  const g = gwsOfTab(s, emptyKey(id));
+  if (!g) return s;
+  return update(s, g.id, (x) => ({
+    ...x,
+    tabs: x.tabs.filter((r) => !(r.kind === "empty" && r.id === id)),
+  }));
+}
+
+/** 空のタブ id の Pane を作るマシンを target にする。 */
+export function setEmptyTarget(
+  s: GwsState,
+  id: string,
+  target: string,
+): GwsState {
+  const g = gwsOfTab(s, emptyKey(id));
+  if (!g || emptyTabOf(s, id)?.target === target) return s;
+  return update(s, g.id, (x) => ({
+    ...x,
+    tabs: x.tabs.map((r) =>
+      r.kind === "empty" && r.id === id ? { ...r, target } : r,
+    ),
+  }));
+}
+
+/**
+ * 空のタブ id を、足したばかりのタブ key（refKey）に替える：key を空のタブの場所へ動かし、空のタブを外す。空のタブに付けた名前は、
+ * ページのタブなら引き継ぐ（ターミナルのタブの名前はマシンが持つので、作るときに渡す）。
+ * 作るのを待つ間に、空のタブが閉じられていたら、key は足した場所のまま。別のワークスペースへ動かされていたら、そこへ入れる。
+ */
+export function fillEmpty(s: GwsState, id: string, key: string): GwsState {
+  const home = gwsOfTab(s, emptyKey(id));
+  const empty = emptyTabOf(s, id);
+  if (!home || !empty || !gwsOfTab(s, key)) return s;
+  let next = moveTabTo(s, key, home.id, emptyKey(id)) ?? s;
+  next = removeEmptyTab(next, id);
+  if (empty.name) next = renamePage(next, key, empty.name);
+  const t = termOfKey(key);
+  return t ? setActiveTerm(next, t.target, t.ws) : next;
 }
 
 /** 記録にある DB のタブ全部（ワークスペースの並び・タブの並びの順）。 */
@@ -838,6 +915,15 @@ export function parseGws(v: unknown): GwsState {
             : {}),
           ...(typeof r.name === "string" && r.name ? { name: r.name } : {}),
         };
+      else if (r.kind === "empty" && typeof r.id === "string")
+        ref = {
+          kind: "empty",
+          id: r.id,
+          ...(typeof r.target === "string" && r.target
+            ? { target: r.target }
+            : {}),
+          ...(typeof r.name === "string" && r.name ? { name: r.name } : {}),
+        };
       if (!ref || seen.has(refKey(ref))) continue;
       seen.add(refKey(ref));
       tabs.push(ref);
@@ -882,7 +968,7 @@ export function renameBrowser(
   return renamePage(s, browserKey(tab), name);
 }
 
-/** ページのタブ（ブラウザのタブか DB のタブ。key は refKey）に名前を付ける。空にすると、自動の名前（ページの題・接続の名前）に戻る。 */
+/** ページのタブ（ブラウザ・DB・空のタブ。key は refKey）に名前を付ける。空にすると、自動の名前（ページの題・接続の名前など）に戻る。 */
 export function renamePage(s: GwsState, key: string, name: string): GwsState {
   const g = gwsOfTab(s, key);
   if (!g) return s;

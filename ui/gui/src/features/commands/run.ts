@@ -33,15 +33,15 @@ import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
 import type { Beside } from "#apps/terminal/features/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
+import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。
- * newTab は、tab と同じ列で、作るタブの種類を選ぶ間にしておく（n。#456）。
  */
-export type SwitcherStart = "ws" | "tab" | "newTab";
+export type SwitcherStart = "ws" | "tab";
 
 /** コマンドが、画面の側に頼むこと（Dialog を出す・キーを向ける）。 */
 export interface CommandUi {
@@ -53,7 +53,7 @@ export interface CommandUi {
   toggleSidebarResize(): void;
   /** マシンのダイアログ（リーダーの m）を出す */
   openMachines(): void;
-  /** Workspace switcher を出す（リーダーの w は ws、t は tab、n は newTab） */
+  /** Workspace switcher を出す（リーダーの w は ws、t は tab） */
   openWorkspaceSwitcher(start: SwitcherStart): void;
   /** 今出しているタブのペインの Dialog を出す（リーダーの p） */
   openPanes(): void;
@@ -134,6 +134,8 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** 空のタブを作る */
+  emptyTabs: Pick<EmptyTabs, "open">;
   /** 今出している Tab に、種類の違う Pane を並べる */
   beside: { port: Pick<Beside, "add"> };
   /** タブを Detached Window へ移す・戻す（#614） */
@@ -205,8 +207,7 @@ export function createCommandRunner(deps: {
       ? deps.beside.port.add("terminal", dir, t.active)
       : tabPanes.split(dir);
   }
-  const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
-    deps.tabs;
+  const { newBrowserTab, addTerminalTab, closeCurrentTab, stepTab } = deps.tabs;
   const { setTabs } = deps.browserTabs;
   const { openTabDevtools, startPasskeyLogin } = deps.os;
   const { bookmarkPage } = deps.bookmarks;
@@ -338,6 +339,7 @@ export function createCommandRunner(deps: {
     currentTabKind({
       shownBrowserTab,
       shownDbTab: deps.db.shownDbTab,
+      shownEmptyTab: deps.tabs.shownEmptyTab,
       focus,
     });
 
@@ -361,6 +363,12 @@ export function createCommandRunner(deps: {
     const mixed = tabPanes.shown()?.mixed !== undefined;
     if (isBrowserCommand(c.id)) {
       runBrowser(c.id);
+      return;
+    }
+    // 空のタブには、まだペインが無い。ペインを閉じる（Cmd+W）は、空のタブを閉じる
+    if (c.id.startsWith("pane.") && shownKind() === "empty") {
+      if (c.id === "pane.close") tabPanes.close();
+      else cannot(T("cannot.pane.none.title"), T("cannot.pane.emptyTab"));
       return;
     }
     // ターミナルのタブが無いワークスペース（ブラウザのタブだけ・空）には、ペインが無い（focus が null）
@@ -535,9 +543,7 @@ export function createCommandRunner(deps: {
         newWorkspace();
         break;
       case "workspace.switch":
-        ui.openWorkspaceSwitcher(
-          c.arg === "tab" || c.arg === "newTab" ? c.arg : "ws",
-        );
+        ui.openWorkspaceSwitcher(c.arg === "tab" ? "tab" : "ws");
         break;
       case "workspace.close": {
         const g = currentGws();
@@ -549,16 +555,17 @@ export function createCommandRunner(deps: {
         if (g) openWorkspaceRename(g.id);
         break;
       }
-      case "tab.new":
-      case "tab.newPick": {
+      case "tab.create": {
+        // 空のタブを作る。中に作る Pane の種類は、そのタブで選ぶ。ワークスペースが無ければ、先に作れるように Workspace switcher を出す
         const g = currentGws();
-        if (g)
-          void addWorkspaceTab(
-            g.id,
-            c.id === "tab.new" ? "terminal" : "terminal.pick",
-          );
+        if (g) deps.emptyTabs.open(g.id);
+        else ui.openWorkspaceSwitcher("ws");
         break;
       }
+      case "tab.new":
+      case "tab.newPick":
+        void addTerminalTab(c.id === "tab.newPick");
+        break;
       case "tab.close":
         closeCurrentTab();
         break;
@@ -580,7 +587,10 @@ export function createCommandRunner(deps: {
         break;
       case "tab.panes": {
         const t = deps.detach.shown();
-        if (!t) cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
+        if (shownKind() === "empty")
+          cannot(T("cannot.tabPanes.title"), T("cannot.pane.emptyTab"));
+        else if (!t)
+          cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
         // Detached Window に出しているタブのペインは、その Window にある（Main Window では、見えないペインを操作しない。#614）
         else if (!deps.detach.reveal(t)) ui.openPanes();
         break;
@@ -590,7 +600,9 @@ export function createCommandRunner(deps: {
         const shown = mixed ? deps.detach.shown() : undefined;
         if (shown && deps.detach.reveal(shown)) break;
         const kind = shownKind();
-        if (!kind || !ui.openAppWindow(kind))
+        if (kind === "empty")
+          cannot(T("cannot.appWindow.title"), T("cannot.pane.emptyTab"));
+        else if (!kind || !ui.openAppWindow(kind))
           cannot(T("cannot.appWindow.title"), T("cannot.appWindow.text"));
         break;
       }

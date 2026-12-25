@@ -391,15 +391,15 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中のタブが 1 つでもあれば
-   * 聞き、タブの無いワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
+   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中に Pane が 1 つでもあれば
+   * 聞き、Pane が 1 つも無い（タブが無い・空のタブだけの）ワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
    * 何を失うかも一緒に聞く。答えは answerClose。
    */
   async function askCloseWorkspace(gid: string, place: AskPlace = "dialog") {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     cancelClose();
-    if (g.tabs.length === 0) {
+    if (g.tabs.every((r) => r.kind === "empty")) {
       await closeWorkspace(gid, false, place);
       return;
     }

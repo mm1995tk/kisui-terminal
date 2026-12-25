@@ -2,7 +2,11 @@
 import { T } from "../../../../i18n/index.ts";
 import { For, Show, type JSX } from "solid-js";
 
-import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
+import type {
+  Health,
+  TabItem,
+  TabItemKind,
+} from "../../../../features/workspaces/rows.ts";
 import { startDrag } from "../drag.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
@@ -56,31 +60,56 @@ export function grabTab(
   });
 }
 
-/** タブのアイコン（ブラウザのタブは favicon、無ければ種類のアイコン）。 */
+/** 種類のアイコン */
+const KIND_ICON: Readonly<Record<TabItemKind, string>> = {
+  term: ICON.terminal,
+  browser: ICON.globe,
+  db: ICON.database,
+  empty: ICON.emptyTab,
+};
+
+/**
+ * タブのアイコン（ブラウザのタブは favicon、無ければ種類のアイコン）。マシンの中で動くもの（ターミナル・DB）は、マシンの色で出し、
+ * つながっていなければ、すぐ右に丸を付ける（マシンの名前は、行のツールチップと、ペインの Dialog で見られる）。
+ */
 function TabIcon(props: { t: TabItem }): JSX.Element {
   return (
-    <Show
-      when={props.t.favicon}
-      fallback={
-        <Nf
-          class="tab-icon"
-          c={
-            props.t.kind === "term"
-              ? ICON.terminal
-              : props.t.kind === "db"
-                ? ICON.database
-                : ICON.globe
-          }
-        />
-      }
-    >
-      {(src) => <img class="tab-icon tab-favicon" src={src()} alt="" />}
-    </Show>
+    <>
+      <Show
+        when={props.t.favicon}
+        fallback={
+          <Nf
+            class="tab-icon"
+            style={{ "--tab-icon-color": props.t.machine?.color }}
+            c={KIND_ICON[props.t.kind]}
+          />
+        }
+      >
+        {(src) => <img class="tab-icon tab-favicon" src={src()} alt="" />}
+      </Show>
+      <Show when={props.t.machine?.health !== "up" && props.t.machine}>
+        {(m) => (
+          <span
+            class="health"
+            data-health={m().health}
+            role="img"
+            aria-label={T("sidebar.machineHealth", {
+              machine: m().name,
+              health: healthLabel(m().health),
+            })}
+            title={T("sidebar.machineHealth", {
+              machine: m().name,
+              health: healthLabel(m().health),
+            })}
+          />
+        )}
+      </Show>
+    </>
   );
 }
 
 /**
- * ふだんの行のボタンの中身。1 行目にアイコン・名前・マシンの札。2 行目は、ブラウザのタブは URL、DB のタブは接続の名前、
+ * ふだんの行のボタンの中身。1 行目にアイコンと名前。2 行目は、ブラウザのタブは URL、DB のタブは接続の名前、
  * ターミナルのタブは出さない（フォルダの行も git の行も出さない。#550・#564）。
  */
 function TabLines(props: { t: TabItem }): JSX.Element {
@@ -109,27 +138,6 @@ function TabLines(props: { t: TabItem }): JSX.Element {
           </span>
         </Show>
         <span class="tab-title">{t().title}</span>
-        <Show when={t().machine}>
-          {(m) => (
-            <span
-              class="tab-machine"
-              style={{ color: m().color }}
-              title={T("sidebar.machineHealth", {
-                machine: m().name,
-                health: healthLabel(m().health),
-              })}
-            >
-              <Nf c={ICON.machine} />
-              <span
-                class="health"
-                data-health={m().health}
-                role="img"
-                aria-label={healthLabel(m().health)}
-              />
-              <span class="tab-machine-name">{m().name}</span>
-            </span>
-          )}
-        </Show>
       </span>
       <Show when={t().path}>
         <span class="tab-l2">

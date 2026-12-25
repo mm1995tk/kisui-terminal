@@ -24,6 +24,7 @@ import {
   setUserShortcuts,
 } from "../../features/commands/commands.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
+import type { SwitcherStart } from "../../features/commands/run.ts";
 import { placeOf } from "../../features/commands/placeKeys.ts";
 import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
@@ -45,10 +46,7 @@ import {
 } from "./notifications/CopiedToast.tsx";
 import { ScaleToast, showScale } from "./notifications/ScaleToast.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
-import {
-  WorkspaceDialogs,
-  type SwitcherOpen,
-} from "./workspaces/WorkspaceDialogs.tsx";
+import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
 import { APP_VIEWS } from "./content/apps/registry.ts";
@@ -190,8 +188,8 @@ function MainWindow(props: {
   const [machinesOpen, setMachinesOpen] = createSignal(false);
   // キャラクターを選ぶ Dialog（リーダーの c s）を出しているか
   const [mascotPicking, setMascotPicking] = createSignal(false);
-  // Workspace switcher（リーダーの w・t・n）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも、マシンのダイアログの Enter からも開く）
-  const [wsSwitcher, setWsSwitcher] = createSignal<SwitcherOpen | undefined>();
+  // Workspace switcher（リーダーの w・t）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも開く）
+  const [wsSwitcher, setWsSwitcher] = createSignal<SwitcherStart | undefined>();
   // ペインの Dialog（リーダーの p）か、App の Dialog（リーダーの a）を出しているか（出していれば、どれか）
   const [tabWindow, setTabWindow] = createSignal<OpenTabWindow | undefined>();
 
@@ -211,6 +209,7 @@ function MainWindow(props: {
     workspaceContext,
     downloads,
     tabs,
+    emptyTabs,
     tabPanes,
     beside,
     scale,
@@ -306,12 +305,13 @@ function MainWindow(props: {
     shownBrowserTab: pages.shownBrowserTab,
     newTabShown: () => pages.newTabPageId() !== undefined,
     shownDbTab: db.shownDbTab,
+    shownEmptyTab: tabs.shownEmptyTab,
     emptyShown: workspaces.currentEmpty,
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
   /**
-   * 新しいタブのページを出しているなら、検索欄にキーを向ける（#545）。Workspace switcher・「+」のメニューを閉じたあとは、
+   * 新しいタブのページを出しているなら、検索欄にキーを向ける（#545）。Workspace switcher を閉じたあとは、
    * Dialog が戻す先の要素より後にしたいので、描いたあとに向ける。
    */
   const focusNewTabPage = (onlyIfChanged = false) =>
@@ -345,6 +345,7 @@ function MainWindow(props: {
     resizeKey: resize.resizeKey,
     shownBrowserTab: pages.shownBrowserTab,
     shownDbTab: db.shownDbTab,
+    shownEmptyTab: tabs.shownEmptyTab,
     termGroup: terminals.termGroup,
     mixedShown: () => tabPanes.shown()?.mixed !== undefined,
     runCommand: commands.runCommand,
@@ -389,10 +390,7 @@ function MainWindow(props: {
           }
           onTabRenameSubmit={(name) => void tabs.submitTabRename(name)}
           onTabRenameCancel={tabs.cancelTabRename}
-          onAddTab={(gid, what) =>
-            void tabs.addWorkspaceTab(gid, what).then(() => focusNewTabPage())
-          }
-          browser={browser}
+          onAddTab={emptyTabs.open}
           onTabMove={tabs.moveTabBefore}
           appSide={appSide}
           onClose={(gid) => {
@@ -425,6 +423,7 @@ function MainWindow(props: {
           empty={workspaces.currentEmpty()}
           terminals={terminals}
           tabPanes={tabPanes}
+          emptyTabs={emptyTabs}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
           discardAsked={asks.discarding()}
@@ -452,21 +451,21 @@ function MainWindow(props: {
         hasWorkspace={() => !!workspaces.currentGws()}
         onMicForget={(target) => mic.forget(target)}
         onNewTab={(target) => {
-          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスを戻す先が、Workspace switcher を閉じたときの戻り先になる）
+          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスが戻るより後に、空のタブへキーを向ける）
           setMachinesOpen(false);
-          setWsSwitcher({ terminalOn: target });
+          const g = workspaces.currentGws();
+          if (g) emptyTabs.open(g.id, target);
         }}
       />
       <WorkspaceDialogs
         workspaces={workspaces}
         tabs={tabs}
+        emptyTabs={emptyTabs}
         switcherOpen={wsSwitcher()}
         onCloseSwitcher={() => {
           setWsSwitcher(undefined);
           focusNewTabPage(true);
         }}
-        colors={sessions.colors()}
-        browser={props.browser}
       />
       <TabWindows
         open={tabWindow()}

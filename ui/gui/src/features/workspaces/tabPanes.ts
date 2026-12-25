@@ -99,7 +99,9 @@ export function createTabPanes(deps: {
     dir: SplitDir,
     opts?: { proxy?: boolean },
   ) => Promise<string | undefined>;
-  /** ページのタブ（ブラウザ・DB）を閉じる */
+  /** マシンの名前 */
+  labelOf: (target: string) => string;
+  /** ページのタブ（ブラウザ・DB・空のタブ）を閉じる */
   closePage: (ref: PageRef) => void;
   /** キーを向けている Pane にキーを向ける */
   focusTerminal: () => void;
@@ -424,22 +426,44 @@ export function createTabPanes(deps: {
   /** ペインの Dialog に出す、今出している Tab の Pane の地図。 */
   const cells = (): PaneCell[] => {
     const t = shown();
-    if (!t?.tree) return [];
+    // 空のタブには、まだ Pane が無い
+    if (!t?.tree || t.refs[0]?.kind === "empty") return [];
     const rects = layoutRects(t.tree);
     const known = new Map(
       t.refs.flatMap(
-        (r): [string, Pick<PaneCell, "kind" | "app" | "title" | "file">][] => {
+        (
+          r,
+        ): [
+          string,
+          Pick<PaneCell, "kind" | "app" | "title" | "file" | "machine">,
+        ][] => {
+          if (r.kind === "empty") return [];
           if (r.kind === "term")
             return paneCells(deps.groupOf(r.target, r.ws), false).map((c) => [
               paneKey(r.target, r.ws, c.id),
-              { kind: c.kind, app: c.app, title: c.title, file: c.file },
+              {
+                kind: c.kind,
+                app: c.app,
+                title: c.title,
+                file: c.file,
+                machine: deps.labelOf(r.target),
+              },
             ]);
           const title =
             r.name ??
             (r.kind === "db"
               ? dbRefLabel(r)
               : tabs().tabs.find((b) => b.id === r.id)?.title);
-          return [[refKey(r), { kind: r.kind, title: title || undefined }]];
+          return [
+            [
+              refKey(r),
+              {
+                kind: r.kind,
+                title: title || undefined,
+                ...(r.kind === "db" ? { machine: deps.labelOf(r.target) } : {}),
+              },
+            ],
+          ];
         },
       ),
     );

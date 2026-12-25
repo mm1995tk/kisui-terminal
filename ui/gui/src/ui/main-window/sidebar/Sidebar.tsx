@@ -1,10 +1,10 @@
 // 左の一覧（D1）：GUI のワークスペース（features/workspaces/model.ts。#231）のうち、フォーカスしているものだけを出す（#283）。マシンの見出しは無い。
 // ほかのワークスペースへ移るのは、ヘッダーの名前を押して開く切り替えのポップアップ（リーダーの w。ui/main-window/workspaces/WorkspaceSwitcher.tsx）。並べ替えもそこでする。
 // 一覧の並び順はユーザーが並べた順。ヘッダーの名前の右に切り替えの印（⇄）を出す。
-// 帯には、そのワークスペースが今出しているターミナルのタブのマシンの名前と接続の状態（丸）を小さく出す。つながっていないマシンのタブは、最後に分かった名前で薄く出す。
+// タブの行に、マシンの名前は書かない（マシンは Pane ごとに決まる）。つながっていないマシンのタブは、最後に分かった名前で薄く出す。
 // フォーカスしている帯の下には、Pane の App が出すもの（ファイルの木・スキーマの木など。base/panes/app.ts の PaneSidebar）を出す。無ければ帯だけ。
 // スクロールしても、上にフォーカスしている帯を固定する（D3）。
-// マシンごとの色（D4）は帯の --machine-color に入れ、タブの行のマシンの札とフォーカスの輪郭に使う。
+// マシンごとの色（D4）は帯の --machine-color に入れ、フォーカスの輪郭に使う。
 // ヘッダーの [×] は、押すと onClose を呼ぶ（ワークスペースを閉じる。中のターミナルのタブも閉じる。確認の Dialog は ui/main-window/workspaces/WorkspaceDialogs.tsx が出す）。
 // フォーカスしているワークスペースが無いとき（1 つも無いときなど）は、切り替えのポップアップを開くボタンと「+ ワークスペースを作る」（onNew。どのマシンに作るかは features/workspaces/controller.ts が決め、Dialog で選ばせる）だけを出す。
 // マシンの操作（足す・名前を変える・外す・切る・つなぎ直す）は、サイドバーではなくマシンのダイアログ（リーダーの m）にある。
@@ -12,7 +12,7 @@
 // 呼ぶ側（ui/main-window/page.tsx）が renaming を渡すと、ヘッダーの名前がその場で入力欄になる（Enter で onRenameSubmit、Esc・フォーカスが外れたら onRenameCancel）。
 // 帯はヘッダー（名前と切り替え・「+」・鉛筆・✕）とコンテンツ（タブの行。ターミナルのタブも内蔵ブラウザ（#202）のタブも、開いた順に 1 つの並びで）に分ける（#234）。
 // タブの行を押すと onTab、行の ✕ で onTabClose、鉛筆で onTabRename。タブを出していれば、その行を光らせる。
-// ヘッダーの「+」は小さなメニューを出し、選んだものを onAddTab に渡す（ターミナル（マシンを選ぶ）・ブラウザ・DB）。
+// ヘッダーの「+」は onAddTab を呼ぶ（空のタブを作って出す。中に作る Pane の種類とマシンは、そのタブで選ぶ）。
 // App が出すものがあるときは、ヘッダーの下を「タブ」と「App が出すもの」の 2 段に分け、段ごとにその中だけでスクロールする（#284）。
 // タブの段の高さには上限（設定の [gui.sidebar] tabs-height）があり、タブが少なければ中身の高さまで縮める。境目のドラッグかリサイズモードで動かしたら、その値をタブの段の高さにする（#634）。App が出すものが無ければ、段に分けず、タブがサイドバーの高さを全部使う。
 // タブを足した・出しているタブが替わったら、その行が見える所までタブの段をスクロールする。
@@ -30,15 +30,11 @@ import {
 } from "solid-js";
 
 import { focusedRow, type Row } from "../../../features/workspaces/rows.ts";
-import type { NewTabKind } from "../../../features/workspaces/tabs/controller.ts";
 import { BandItem } from "./workspaces/BandItem.tsx";
 import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { appSideShown, handlers, type Handlers } from "./handlers.ts";
-import { newTabMenuItems } from "../workspaces/newTabKey.ts";
 import { PopupMenu } from "../../modules/popup-menu/PopupMenu.tsx";
 import "./sidebar.css";
-
-export type { NewTabKind };
 
 /**
  * 左の一覧。フォーカスしている Workspace band だけを出し、帯の名前を押すと onSwitch を呼ぶ。
@@ -63,15 +59,6 @@ export function Sidebar(
   } | null>(null);
   const openBandMenu = props.onRenameWorkspace
     ? (gws: string, x: number, y: number) => setBandMenu({ gws, x, y })
-    : undefined;
-  // ヘッダーの「+」のメニュー。閉じ方は帯のメニューと同じ
-  const [addMenu, setAddMenu] = createSignal<{
-    gws: string;
-    x: number;
-    y: number;
-  } | null>(null);
-  const openAddMenu = props.onAddTab
-    ? (gws: string, x: number, y: number) => setAddMenu({ gws, x, y })
     : undefined;
   const focused = createMemo(() => focusedRow(props.rows));
   // App が出すものがある間は、タブとその下の 2 段に分ける（#284・#374）
@@ -148,10 +135,7 @@ export function Sidebar(
         >
           {(f) => (
             <ul class="bands">
-              <BandItem
-                row={f().row}
-                {...handlers(props, openBandMenu, openAddMenu)}
-              />
+              <BandItem row={f().row} {...handlers(props, openBandMenu)} />
             </ul>
           )}
         </Show>
@@ -169,23 +153,6 @@ export function Sidebar(
               },
             ]}
             onClose={() => setBandMenu(null)}
-          />
-        )}
-      </Show>
-      <Show when={addMenu()} keyed>
-        {(m) => (
-          <PopupMenu
-            x={m.x}
-            y={m.y}
-            label={T("sidebar.addTab")}
-            items={newTabMenuItems(!!props.browser, (what) =>
-              // ターミナルは、どのマシンに作るかを選ぶ Dialog を出す
-              props.onAddTab?.(
-                m.gws,
-                what === "terminal" ? "terminal.pick" : what,
-              ),
-            )}
-            onClose={() => setAddMenu(null)}
           />
         )}
       </Show>

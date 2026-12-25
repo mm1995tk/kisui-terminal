@@ -11,7 +11,6 @@ import {
   type FooterRow,
 } from "../../../features/commands/placeKeys.ts";
 import { T } from "../../../i18n/index.ts";
-import { NEW_TAB_KIND_KEYS, type NewTabChoice } from "./newTabKey.ts";
 
 /** Dialog の中のキーが表す動き。 */
 export type SwitcherKey =
@@ -23,9 +22,9 @@ export type SwitcherKey =
   | { kind: "go" }
   /** 選んでいる行（ワークスペースかタブ）を 1 つ下・上へ並べ替える */
   | { kind: "reorder"; dir: "up" | "down" }
-  /** 作る（ワークスペースの列ならワークスペース、タブの列ならタブ。タブは、作るタブの種類を選ぶ間にする） */
+  /** 作る（ワークスペースの列ならワークスペース、タブの列ならタブ。タブは、空のタブ） */
   | { kind: "new" }
-  /** 選んでいるワークスペースにタブを作る（どちらの列でも。作るタブの種類を選ぶ間にする。タブの無いワークスペースでも使える） */
+  /** 選んでいるワークスペースに空のタブを作る（どちらの列でも。タブの無いワークスペースでも使える） */
   | { kind: "newTab" }
   /** 選んでいる行（ワークスペースかタブ）の名前を変える */
   | { kind: "rename" }
@@ -39,7 +38,7 @@ export type SwitcherKey =
 /**
  * Dialog の中のキー（打った文字で絞り込む入力欄は無いので、字をそのまま使える。Esc は ModalCard が取り消しに使う）。
  * マシンを選ぶ Dialog と同じ動かし方（j k・矢印・g G・Home End・Ctrl+J / Ctrl+K・Enter）に、列を移る（h l・矢印の左右）と、並べ替え（J K）と、ワークスペースを作る・名前を変える・閉じる（n r x）と、タブを作る（N）を足した。
- * 並べ替え・名前を変える・閉じる・作る（n）は、効いている列の選んでいる行（ワークスペースかタブ）に効く（n は、ワークスペースの列ならワークスペース、タブの列ならタブを作る）。N は、どちらの列でも、選んでいるワークスペースにタブを作る。タブを作るときは、作るタブの種類を選ぶ間にする（キーは newTabKey.ts）。閉じるときは、失うものがあれば、その行で y / n で確かめる。
+ * 並べ替え・名前を変える・閉じる・作る（n）は、効いている列の選んでいる行（ワークスペースかタブ）に効く（n は、ワークスペースの列ならワークスペース、タブの列ならタブを作る）。N は、どちらの列でも、選んでいるワークスペースにタブを作る。閉じるときは、失うものがあれば、その行で y / n で確かめる。
  * Alt・Cmd・Ctrl を重ねたものは受けない（Ctrl+J・Ctrl+K を除く）。変換中のキーも受けない。
  */
 export function switcherKey(e: KeyLike): SwitcherKey | null {
@@ -135,10 +134,8 @@ export function holdKey(e: KeyLike): HoldKey | null {
 export type SwitcherState =
   /** タブをつかんでいる（m のあと） */
   | { mode: "hold" }
-  /** 作るタブの種類のメニューが開いている。kinds は選べる種類 */
-  | { mode: "kinds"; kinds: readonly NewTabChoice[] }
-  /** 名前を打っている。newTab はターミナルのタブを作る欄か（マシンを替えられる。ほかはワークスペース・タブの名前） */
-  | { mode: "typing"; newTab: boolean }
+  /** ワークスペースかタブの名前を打っている */
+  | { mode: "typing" }
   /** ワークスペースを閉じるか確かめている（y / n） */
   | { mode: "confirm" }
   /** タブの列にキーがあり、タブを選んでいる */
@@ -156,10 +153,8 @@ export function switcherFooter(s: SwitcherState): FooterRow[] {
   switch (s.mode) {
     case "hold":
       return holdRows();
-    case "kinds":
-      return kindRows(s.kinds);
     case "typing":
-      return typingRows(s.newTab);
+      return typingRows();
     case "confirm":
       return confirmFooter(T("confirm.keys.close"));
     case "tab":
@@ -186,36 +181,9 @@ function holdRows(): FooterRow[] {
   ];
 }
 
-/** 作るタブの種類のメニューが開いている間。種類の字は、1 つの項目にまとめる（メニューの項目の右にも出ている）。Esc は、メニューが受けてメニューだけを閉じるので、ここには出さない。 */
-function kindRows(kinds: readonly NewTabChoice[]): FooterRow[] {
-  const letters = kinds.map((k) => NEW_TAB_KIND_KEYS[k]);
-  return [
-    {
-      title: T("switcher.foot.kinds"),
-      items: [
-        {
-          keys: letters,
-          label: T("switcher.keys.chooseKind"),
-          probes: letters,
-        },
-      ],
-    },
-  ];
-}
-
-/** 名前を打っている間。決める Enter・やめる Esc は、どの Dialog の入力欄でも同じなので出さない。ターミナルのタブを作る欄だけ、マシンを替えられる。 */
-function typingRows(newTab: boolean): FooterRow[] {
-  return [
-    {
-      title: T("switcher.foot.typing"),
-      items: newTab
-        ? [
-            item(["Tab"], "switcher.keys.machine", ["Tab"]),
-            item(["↓"], "switcher.keys.machineList", ["ArrowDown"]),
-          ]
-        : [],
-    },
-  ];
+/** 名前を打っている間。決める Enter・やめる Esc は、どの Dialog の入力欄でも同じなので、見出しだけを出す。 */
+function typingRows(): FooterRow[] {
+  return [{ title: T("switcher.foot.typing"), items: [] }];
 }
 
 /** タブの列（選んでいるタブへの操作）。項目は `?` の一覧の表 switcherTabs から引く。 */
@@ -259,7 +227,7 @@ function wsRows(hasWs: boolean): FooterRow[] {
   ];
 }
 
-/** `?` の一覧の表に無い状態（つかんでいる間・確かめている間・入力欄）の項目。probes はその状態の判定が受けるはずのキー */
+/** `?` の一覧の表に無い状態（つかんでいる間・確かめている間）の項目。probes はその状態の判定が受けるはずのキー */
 function item(
   keys: string[],
   label: Label,

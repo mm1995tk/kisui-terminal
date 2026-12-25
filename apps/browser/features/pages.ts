@@ -271,7 +271,7 @@ export function createPages(deps: {
     return tab.id;
   }
   /**
-   * 新しいタブのページのタブを開く（Workspace switcher の、作るタブの種類（リーダーの n）の「ブラウザ」「シークレット」と、「+」のメニューの「ブラウザ」。#238）。URL は聞かず、URL が空のタブ（newTab.ts）を
+   * 新しいタブのページのタブを開く（空のタブ（リーダーの n）の「ブラウザ」「シークレット」。#238）。URL は聞かず、URL が空のタブ（newTab.ts）を
    * 足して出す。検索欄とブックマークの中身は NewTabPage が描く（出たら検索欄にキーがある）。今のタブの URL の書き換えは、ページの上の URL バー（#232）
    */
   function openNewTab(

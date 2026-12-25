@@ -37,6 +37,19 @@ export interface DbRef {
   name?: string;
 }
 
+/**
+ * 空のタブ 1 つ：まだ Pane の無いタブ。中に作る Pane の種類を選ぶと、同じ場所で、その種類のタブに替わる（model.ts の fillEmpty）。
+ * この種類を知らない版の kisui は、記録を読むときに捨てる（中身が無いので、失うものは無い）。
+ */
+export interface EmptyRef {
+  kind: "empty";
+  id: string;
+  /** Pane を作るマシンとして選んだもの（ssh の行き先か `@local`）。選んでいなければ省く（ワークスペースで最後に使ったマシンになる） */
+  target?: string;
+  /** タブにつけた名前（無ければ省く。Pane を作ると、その種類のタブの名前になる） */
+  name?: string;
+}
+
 /** 画面に出す接続の名前：変種があれば `接続 (変種)`、無ければ接続の名前。 */
 export function dbLabel(connection: string, variant?: string): string {
   return variant ? `${connection} (${variant})` : connection;
@@ -57,10 +70,10 @@ export function dbRefParams(r: Pick<DbRef, "connection" | "variant">): {
     : { connection: r.connection };
 }
 
-export type TabRef = TermRef | BrowserRef | DbRef;
+export type TabRef = TermRef | BrowserRef | DbRef | EmptyRef;
 
 /** ページのタブ（ターミナルのタブでないもの。選ぶとグリッドの場所すべてがその画面になる）。 */
-export type PageRef = BrowserRef | DbRef;
+export type PageRef = BrowserRef | DbRef | EmptyRef;
 
 /** ターミナルのタブ（マシンと、そのマシンのワークスペース）を指すキー。 */
 export const termKey = (target: string, ws: WorkspaceId): string =>
@@ -81,10 +94,26 @@ export const browserKey = (id: string): string => JSON.stringify(["b", id]);
 /** DB のタブ（id）を指すキー。 */
 export const dbKey = (id: string): string => JSON.stringify(["d", id]);
 
-/** タブを指すキー（サイドバーの行・出しているタブの印）。termKey・browserKey・dbKey と同じ形。 */
-export const refKey = (r: TabRef): string =>
-  r.kind === "browser"
-    ? browserKey(r.id)
-    : r.kind === "db"
-      ? dbKey(r.id)
-      : termKey(r.target, r.ws);
+/** 空のタブ（id）を指すキー。 */
+export const emptyKey = (id: string): string => JSON.stringify(["e", id]);
+
+/** ページのタブの id を指しうるキー（種類が分からないとき。id は種類をまたいで重ならない）。 */
+export const pageKeys = (id: string): string[] => [
+  browserKey(id),
+  dbKey(id),
+  emptyKey(id),
+];
+
+/** タブを指すキー（サイドバーの行・出しているタブの印）。termKey・browserKey・dbKey・emptyKey と同じ形。 */
+export function refKey(r: TabRef): string {
+  switch (r.kind) {
+    case "term":
+      return termKey(r.target, r.ws);
+    case "browser":
+      return browserKey(r.id);
+    case "db":
+      return dbKey(r.id);
+    case "empty":
+      return emptyKey(r.id);
+  }
+}

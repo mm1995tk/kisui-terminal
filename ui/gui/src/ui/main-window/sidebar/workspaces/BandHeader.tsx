@@ -124,6 +124,7 @@ export function BandHeader(
         onContextMenu={(e) => {
           if (!props.onBandMenu) return;
           e.preventDefault();
+          // zoom-outside: 右クリックのメニュー（.popup-menu）は .sidebar の外に出るので、画面の値のまま渡す
           props.onBandMenu(props.row.gws, e.clientX, e.clientY);
         }}
       >
@@ -147,18 +148,13 @@ export function BandHeader(
         >
           {(r) => <BandRenameInput {...props} edit={r()} />}
         </Show>
-        <Show when={props.onAddMenu}>
+        <Show when={props.onAddTab}>
           <button
             type="button"
             class="band-btn band-add"
-            aria-haspopup="menu"
             aria-label={T("sidebar.addTabTo", { title: b().title })}
             title={T("sidebar.addTab")}
-            onClick={(e) => {
-              // zoom-outside: 画面の位置は、.sidebar の外に出るメニューにそのまま渡す
-              const r = e.currentTarget.getBoundingClientRect();
-              props.onAddMenu?.(props.row.gws, r.left, r.bottom);
-            }}
+            onClick={() => props.onAddTab?.(props.row.gws)}
           >
             <Nf c={ICON.plus} />
           </button>

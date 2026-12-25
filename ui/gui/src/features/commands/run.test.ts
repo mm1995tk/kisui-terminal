@@ -28,6 +28,7 @@ function setup(tab: { id: string } | undefined) {
       cannot: (title: string) => void seen.push(`cannot ${title}`),
     }),
     tabs: stub(),
+    emptyTabs: stub(),
     tabPanes: stub(),
     beside: stub(),
     detach: stub(),
@@ -173,6 +174,7 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
           void seen.push(`cannot ${title} / ${text}`),
       }),
       tabs: stub(),
+      emptyTabs: stub(),
       tabPanes: stub(),
       beside: stub(),
       detach: stub({

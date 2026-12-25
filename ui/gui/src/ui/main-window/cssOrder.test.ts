@@ -140,6 +140,8 @@ describe("メインウィンドウの CSS の並び", () => {
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
+      // 空のタブの画面（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/main-window/content/EmptyTab.module.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbTabView.module.css",
       // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）

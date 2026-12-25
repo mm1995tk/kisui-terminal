@@ -159,6 +159,7 @@ function setup(tree?: PaneLayout) {
         return "t3";
       },
       closePage: (ref: PageRef) => void calls.push(`closePage ${ref.id}`),
+      labelOf: (target) => target,
       focusTerminal: () => void calls.push("focus"),
     });
   });

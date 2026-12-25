@@ -532,7 +532,7 @@ div.band-main {
   margin-right: 46px;
   font-size: 12px;
 }
-/* 1 行目が狭いときは、マシンの名前、印の字の順に「…」で切り、タブの名前は初めの数文字ぶんを残す。種類の印とマイクの印は縮めない。
+/* 1 行目が狭いときは、印の字を「…」で切り、タブの名前は初めの数文字ぶんを残す。種類の印とマイクの印は縮めない。
    それでも入りきらない分は、鉛筆と ✕ に重ならないよう、手前で切る */
 button.tab-main > .tab-l1 {
   overflow-x: clip;
@@ -544,10 +544,11 @@ button.tab-main > .tab-l1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--tab-icon-color。TabRow.tsx） */
 .tab-icon {
   width: 14px;
   text-align: center;
-  color: var(--sidebar-muted);
+  color: var(--tab-icon-color, var(--sidebar-muted));
 }
 /* ページの favicon（#237）。地球のアイコンと同じ幅に収める */
 .tab-favicon {
@@ -555,30 +556,11 @@ button.tab-main > .tab-l1 {
   height: 14px;
   object-fit: contain;
 }
-/* マシンの札（アイコン・つながりの丸・マシン名をマシンの色で）。名前が長ければ札を縮める。行が狭ければ、ほかの印より先に、
-   アイコンと丸だけになるまで縮める */
-.tab-machine {
-  /* 印の字は、この札を縮めきるまで 1px も縮めない（少しでも縮むと「…」になる） */
-  flex: 0 100000 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 20px;
-  max-width: 45%;
-  overflow: hidden;
-  font-size: 10px;
-  letter-spacing: 0.02em;
-}
-.tab-machine .health {
+/* マシンにつながっていないタブの、アイコンのすぐ右の丸。つながっていれば出さない */
+.tab-l1 .health {
   width: 6px;
   height: 6px;
   border-radius: 3px;
-}
-.tab-machine-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* 2 行目（ブラウザのタブの URL・DB のタブの接続の名前。ターミナルのタブには出さない）は横幅いっぱいに使い、切れるときは「…」で切る */
 .tab-l2 {
@@ -621,7 +603,7 @@ button.tab-main > .tab-l1 {
   font-size: 9px;
   line-height: 13px;
 }
-/* つながっていないマシンのタブは、文字を薄くする（マシンの札の丸は「切れている」色のまま） */
+/* つながっていないマシンのタブは、文字を薄くする（アイコンの右の丸は「切れている」色のまま） */
 .tab-row[data-health="down"] .tab-title,
 .tab-row[data-health="down"] .tab-icon,
 .tab-row[data-health="down"] .tab-l2 {
