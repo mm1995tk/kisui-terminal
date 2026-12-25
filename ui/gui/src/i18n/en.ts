@@ -1052,6 +1052,8 @@ export const en = {
     "Could not open {url}. You can edit the URL with a u in the leader.",
   "browser.hidden":
     "The page is hidden while a dialog, notice or guide is shown",
+  "browser.tooLow":
+    "The pane is too low to show the page. Make the pane taller to see it",
   "browser.detached": "This page is shown in a Detached Window",
   "browser.loadFailed.title": "Could not open this page",
   "browser.loadFailed.retry": "Try again",
