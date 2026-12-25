@@ -7,7 +7,7 @@
   <meta name="description" content="ターミナルで動く統合開発環境。VS Code に似た画面で、Helix 風のモード付きのキーで編集できます。LSP、差分モード、Markdown プレビュー、ターミナルパネルを備えています。">
   <meta property="og:title" content="shijimi-editor">
   <meta property="og:description" content="ターミナルで動く統合開発環境。">
-  <meta property="og:image" content="https://mm1995tk.github.io/shijimi-editor/images/diff.png">
+  <meta property="og:image" content="https://mm1995tk.github.io/kisui-terminal/shijimi-editor/images/diff.png">
   <link rel="icon" href="../manual/assets/icon.png">
   <link rel="alternate" hreflang="en" href="../">
   <link rel="stylesheet" href="../style.css">
@@ -18,7 +18,7 @@
       <a class="brand" href="./"><img src="../manual/assets/icon.png" alt="">shijimi-editor</a>
       <nav>
         <a href="../manual/ja/">説明書</a>
-        <a class="hide-narrow" href="https://github.com/mm1995tk/shijimi-editor">GitHub</a>
+        <a class="hide-narrow" href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor">GitHub</a>
         <a href="../" hreflang="en">English</a>
       </nav>
     </div>
@@ -32,7 +32,7 @@
         <div class="actions">
           <a class="button primary" href="#install">インストール</a>
           <a class="button" href="../manual/ja/">説明書を読む</a>
-          <a class="button" href="https://github.com/mm1995tk/shijimi-editor">GitHub</a>
+          <a class="button" href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor">GitHub</a>
         </div>
       </div>
     </section>
@@ -141,9 +141,9 @@
     <section class="install" id="install">
       <div class="wrap">
         <h2>インストール</h2>
-<pre><code>nix run github:mm1995tk/shijimi-editor/release   # すぐに動かす
-nix profile install github:mm1995tk/shijimi-editor/release
-go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest
+<pre><code>nix run github:mm1995tk/kisui-terminal/shj-release#shijimi-editor   # すぐに動かす
+nix profile install github:mm1995tk/kisui-terminal/shj-release#shijimi-editor
+go install github.com/mm1995tk/kisui-terminal/cmd/shj@shj-release
 npm install -g shijimi-editor   # Linux と、Apple シリコンの macOS</code></pre>
         <p>入れたら、プロジェクトで <code>shj</code> を実行します。詳しくは説明書の<a href="../manual/ja/install/">インストールと起動</a>を見てください。画面の文言を日本語にするには、<code>config.toml</code> に <code>ui-language = "ja"</code> と書きます。</p>
       </div>
@@ -152,7 +152,7 @@ npm install -g shijimi-editor   # Linux と、Apple シリコンの macOS</code>
 
   <footer>
     <div class="wrap">
-      shijimi-editor は MIT ライセンスのオープンソースです。<a href="https://github.com/mm1995tk/shijimi-editor">GitHub のソース</a>
+      shijimi-editor は MIT ライセンスのオープンソースです。<a href="https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor">GitHub のソース</a>
     </div>
   </footer>
 </body>

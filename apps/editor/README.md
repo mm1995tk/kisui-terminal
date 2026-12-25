@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. Editing is Helix-style modal editing. The command is `shj`.
 
-Home page: <https://mm1995tk.github.io/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
+Home page: <https://mm1995tk.github.io/kisui-terminal/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
 
 The UI is in English by default. To switch it to Japanese, set `ui-language = "ja"` in `config.toml` (see [UI language](#ui-language)).
 
@@ -24,17 +24,17 @@ The UI is in English by default. To switch it to Japanese, set `ui-language = "j
 
 ## Installation
 
-> The source of shijimi-editor moved from the repository mm1995tk/shijimi-editor to this one (`apps/editor/` in mm1995tk/kisui-terminal). The nightly comes from here. The latest stable release is still the one of the old repository; the next one will come from here.
+> shijimi-editor used to be the repository mm1995tk/shijimi-editor. If you installed it from there: npm needs nothing. With Nix, change the input to `github:mm1995tk/kisui-terminal/shj-release` and the package to `shijimi-editor` (`shijimi-editor-nightly` for the nightly). With `go install`, use the path below. The old ones stay at v0.13.0.
 
 ```sh
-nix run github:mm1995tk/shijimi-editor/release   # run it right away
-nix profile install github:mm1995tk/shijimi-editor/release
-go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest      # installs the shj command
-go install github.com/mm1995tk/shijimi-editor/cmd/shijimi@latest  # installs the same thing as shijimi
-npm install -g shijimi-editor                                     # installs both shj and shijimi (Linux, and macOS on Apple silicon)
+nix run github:mm1995tk/kisui-terminal/shj-release#shijimi-editor   # run it right away
+nix profile install github:mm1995tk/kisui-terminal/shj-release#shijimi-editor
+go install github.com/mm1995tk/kisui-terminal/cmd/shj@shj-release      # installs the shj command
+go install github.com/mm1995tk/kisui-terminal/cmd/shijimi@shj-release  # installs the same thing as shijimi
+npm install -g shijimi-editor                                          # installs both shj and shijimi (Linux, and macOS on Apple silicon)
 ```
 
-All of them get the latest release: the Nix commands follow the `release` branch, `go install` takes the newest tag, and npm takes the binaries published at release time. The same binaries are also attached to each [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) as `shj-<os>-<cpu>` (`shj-linux-x64`, `shj-linux-arm64` and `shj-darwin-arm64`; macOS on Intel is not supported). Unreleased changes on `main` are not included.
+All of them get the latest release: the Nix commands and `go install` follow the `shj-release` branch, and npm takes the binaries published at release time. The same binaries are also attached to each [GitHub Release](https://github.com/mm1995tk/kisui-terminal/releases?q=shj-v) whose tag starts with `shj-v`, as `shj-<os>-<cpu>` (`shj-linux-x64`, `shj-linux-arm64` and `shj-darwin-arm64`; macOS on Intel is not supported). Unreleased changes on `main` are not included.
 
 To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`shj-nightly` pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/shj-nightly) as `shj-nightly-<os>-<cpu>`.
 
@@ -59,7 +59,7 @@ For a pull request on Forgejo or Gitea you need [tea](https://gitea.com/gitea/te
 "code.example.com" = "forgejo"
 ```
 
-Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
+Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
 
 ### kisui-terminal
 
@@ -172,12 +172,12 @@ timeout = 1000            # milliseconds
 
 ### home-manager
 
-Import the flake's `homeManagerModules.default`. `settings` is written to `~/.config/shijimi-editor/` as `config.toml`, and `languages` as `languages.toml`.
+Import `homeManagerModules.shijimi-editor` of the flake of kisui-terminal, whose repository holds shijimi-editor too. `settings` is written to `~/.config/shijimi-editor/` as `config.toml`, and `languages` as `languages.toml`.
 
 ```nix
 {
-  # inputs.shijimi.url = "github:mm1995tk/shijimi-editor/release";
-  imports = [ inputs.shijimi.homeManagerModules.default ];
+  # inputs.kisui-terminal.url = "github:mm1995tk/kisui-terminal/shj-release";
+  imports = [ inputs.kisui-terminal.homeManagerModules.shijimi-editor ];
   programs.shijimi-editor = {
     enable = true;
     settings = { editor.line-number = "relative"; };
@@ -442,7 +442,7 @@ cmux (macOS only; `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) also works, wit
 
 ## Editing the manual and the home page
 
-The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. On GitHub Pages the home page is at the root and the manual under `/manual/`. To preview the manual locally, run in `apps/editor/`:
+The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. When you push to `main`, GitHub Actions publishes both to GitHub Pages: the home page at `/kisui-terminal/shijimi-editor/` and the manual under its `manual/`. To preview the manual locally, run in `apps/editor/`:
 
 ```sh
 pip install -r website/manual/requirements.txt

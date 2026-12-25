@@ -4,7 +4,7 @@
 
 ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
-ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
+ホームページ: <https://mm1995tk.github.io/kisui-terminal/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
 
 ## 機能
 
@@ -22,17 +22,17 @@
 
 ## インストール
 
-> shijimi-editor のソースは、リポジトリ mm1995tk/shijimi-editor からここ（mm1995tk/kisui-terminal の `apps/editor/`）に移りました。nightly 版はここから出ます。最新の安定版は、まだ元のリポジトリのもので、次の安定版からここで出ます。
+> shijimi-editor は、前はリポジトリ mm1995tk/shijimi-editor にありました。そこから入れている場合：npm はそのままで大丈夫です。Nix は、入力を `github:mm1995tk/kisui-terminal/shj-release` に、パッケージを `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）に変えてください。`go install` は下のパスを使ってください。元のほうは v0.13.0 のまま止まります。
 
 ```sh
-nix run github:mm1995tk/shijimi-editor/release   # その場で起動
-nix profile install github:mm1995tk/shijimi-editor/release
-go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest      # shj コマンドとして入れる
-go install github.com/mm1995tk/shijimi-editor/cmd/shijimi@latest  # 同じものを shijimi コマンドとして入れる
-npm install -g shijimi-editor                                     # shj と shijimi の両方を入れる（Linux と、Apple シリコンの macOS）
+nix run github:mm1995tk/kisui-terminal/shj-release#shijimi-editor   # その場で起動
+nix profile install github:mm1995tk/kisui-terminal/shj-release#shijimi-editor
+go install github.com/mm1995tk/kisui-terminal/cmd/shj@shj-release      # shj コマンドとして入れる
+go install github.com/mm1995tk/kisui-terminal/cmd/shijimi@shj-release  # 同じものを shijimi コマンドとして入れる
+npm install -g shijimi-editor                                          # shj と shijimi の両方を入れる（Linux と、Apple シリコンの macOS）
 ```
 
-どれも最新のリリースを入れます。Nix のコマンドは `release` ブランチを、`go install` は一番新しいタグを、npm はリリースのときに publish したバイナリを取ります。同じバイナリを `shj-<os>-<cpu>`（`shj-linux-x64`・`shj-linux-arm64`・`shj-darwin-arm64`。Intel の macOS には対応していません）として各 [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) にも置いています。`main` のリリース前の変更は入りません。
+どれも最新のリリースを入れます。Nix のコマンドと `go install` は `shj-release` ブランチを、npm はリリースのときに publish したバイナリを取ります。同じバイナリを `shj-<os>-<cpu>`（`shj-linux-x64`・`shj-linux-arm64`・`shj-darwin-arm64`。Intel の macOS には対応していません）として、タグが `shj-v` で始まる各 [GitHub Release](https://github.com/mm1995tk/kisui-terminal/releases?q=shj-v) にも置いています。`main` のリリース前の変更は入りません。
 
 `main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別で、設定の `[experimental]`（試している途中の機能）が既定で有効です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [`shj-nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/shj-nightly) にも置いています。
 
@@ -57,7 +57,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 "code.example.com" = "forgejo"
 ```
 
-それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/kisui-terminal/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
@@ -170,12 +170,12 @@ timeout = 1000            # ミリ秒
 
 ### home-manager
 
-flake の `homeManagerModules.default` を読み込みます。`settings` が `config.toml`、`languages` が `languages.toml` として `~/.config/shijimi-editor/` に書き出されます。
+kisui-terminal の flake（リポジトリに shijimi-editor も入っています）の `homeManagerModules.shijimi-editor` を読み込みます。`settings` が `config.toml`、`languages` が `languages.toml` として `~/.config/shijimi-editor/` に書き出されます。
 
 ```nix
 {
-  # inputs.shijimi.url = "github:mm1995tk/shijimi-editor/release";
-  imports = [ inputs.shijimi.homeManagerModules.default ];
+  # inputs.kisui-terminal.url = "github:mm1995tk/kisui-terminal/shj-release";
+  imports = [ inputs.kisui-terminal.homeManagerModules.shijimi-editor ];
   programs.shijimi-editor = {
     enable = true;
     settings = { editor.line-number = "relative"; };
@@ -440,7 +440,7 @@ cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも�
 
 ## 説明書とホームページの編集
 
-説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。GitHub Pages では、ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには、`apps/editor/` で次を実行します。
+説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。`main` に push すると GitHub Actions が両方を GitHub Pages に公開します。ホームページは `/kisui-terminal/shijimi-editor/` に、説明書はその `manual/` の下に置きます。説明書を手元で確認するには、`apps/editor/` で次を実行します。
 
 ```sh
 pip install -r website/manual/requirements.txt
