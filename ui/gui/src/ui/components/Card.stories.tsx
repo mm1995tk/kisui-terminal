@@ -63,7 +63,7 @@ export const FocusSelf: Story = {
   args: { focusSelf: true },
 };
 
-/** 打ちかけの入力が無い Dialog（Workspace switcher）。幅を広げ、外を押しても閉じる。 */
+/** 打ちかけの入力が無い Dialog。幅を広げ、外を押しても閉じる。 */
 export const WideCloseOnOutside: Story = {
   args: { width: 880, closeOnOutside: true },
 };

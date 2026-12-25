@@ -1,8 +1,8 @@
-// Workspace switcher（WorkspaceSwitcher.tsx）の右の列のタブの操作：名前を変える入力欄の状態と、閉じるときの選び直し。
+// Workspace switcher（createSwitcher.ts）の右の列のタブの操作：名前を変える入力欄の状態と、閉じるときの選び直し。
 import { createEffect, createSignal } from "solid-js";
 
-import type { Row, TabItem } from "../../../features/workspaces/rows.ts";
-import type { RowEdit } from "./SwitcherParts.tsx";
+import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
+import type { RowEdit } from "./WorkspaceColumn.tsx";
 
 /** タブ key を閉じたあとに選ぶタブ（隣のタブ、無ければ前のタブ。ほかにタブが無ければ undefined）。 */
 export function nextTabAfterClose(

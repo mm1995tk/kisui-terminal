@@ -30,7 +30,7 @@ describe("一覧の Dialog のスクロール", () => {
       const name = base + e.name;
       if (e.isDirectory())
         Object.assign(out, sources(new URL(`${e.name}/`, dir), `${name}/`));
-      else if (/\.tsx$/.test(e.name))
+      else if (/\.tsx?$/.test(e.name) && !e.name.endsWith(".test.ts"))
         out[name] = readFileSync(new URL(e.name, dir), "utf8");
     }
     return out;
@@ -47,7 +47,7 @@ describe("一覧の Dialog のスクロール", () => {
       "main-window/sessions/MachinePicker.tsx",
       "main-window/sessions/MachineDialog.tsx",
       "main-window/workspaces/TabMovePicker.tsx",
-      "main-window/workspaces/WorkspaceSwitcher.tsx",
+      "main-window/sidebar/switcher/createSwitcher.ts",
       "apps/db/ui/DbConnectionPicker.tsx",
       "apps/db/ui/DbHistoryDialog.tsx",
       "main-window/mascot/MascotDialog.tsx",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { Row, TabItem } from "../../../features/workspaces/rows.ts";
+import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
 import { createSwitcherColumns } from "./switcherColumns.ts";
 
 const tab = (key: string): TabItem => ({ key, title: key }) as TabItem;

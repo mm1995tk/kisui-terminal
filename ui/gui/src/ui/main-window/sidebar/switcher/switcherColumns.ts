@@ -1,8 +1,8 @@
-// Workspace switcher（WorkspaceSwitcher.tsx）の 2 つの列：キーが効いている列と、右の列で選んでいるタブ。
+// Workspace switcher（createSwitcher.ts）の 2 つの列：キーが効いている列と、右の列で選んでいるタブ。
 import { createMemo, createSignal, untrack } from "solid-js";
 
-import type { Row, TabItem } from "../../../features/workspaces/rows.ts";
-import { moveRow } from "../../../features/sessions/machineList.ts";
+import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
+import { moveRow } from "../../../../features/sessions/machineList.ts";
 
 /** キーが効いている列（左がワークスペース、右がそのタブ） */
 export type Col = "ws" | "tab";

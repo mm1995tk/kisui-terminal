@@ -35,6 +35,14 @@
   font-size: 13px;
 }
 
+/* 一覧の入れ物。Workspace switcher（switcher/switcher.css）で、これを右へずらす */
+.sidebar-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 /* 一覧と「+ ワークスペースを作る」の中身を 84% で描く（幅は .sidebar-column のまま）。
    メニュー（modules/popup-menu/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
 .sidebar {
@@ -367,7 +375,7 @@
 div.band-main {
   cursor: default;
 }
-/* 名前のボタンは押すと切り替えのポップアップを開く。名前の右に ⇄ を置き、右の「+」・鉛筆・✕とは右の線で区切る */
+/* 名前のボタンは押すと Workspace switcher を開く。名前の右に ⇄ を置き、右の「+」・鉛筆・✕とは右の線で区切る */
 .band-switch {
   gap: 6px;
   border-right: 1px solid var(--gh-border-strong);

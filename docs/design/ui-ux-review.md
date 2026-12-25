@@ -13,11 +13,11 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 比べる条件         | コードで確かめたこと                                                                                                                                                              | 実行画面 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | 通常の表示         | 3 章の各項目                                                                                                                                                                      | 未確認   |
-| 狭いウィンドウ     | Dialog は左右 16px をあけて縮む（`card.css` の `.card-modal`）。ヒントは項目ごとに折り返す（`key-hints.css`）。Workspace switcher は幅 640px より狭くならない（`switcher.css`）   | 未確認   |
+| 狭いウィンドウ     | Dialog は左右 16px をあけて縮む（`card.css` の `.card-modal`）。ヒントは項目ごとに折り返す（`key-hints.css`）。Workspace switcher の `w` は、右のタブを Window の右の端までに縮める（`switcher.css`）   | 未確認   |
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                     | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`i18n/i18n.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                       | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`apps/browser/ui/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                            | 未確認   |
 
 点検した対象と、していない対象：
@@ -131,7 +131,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 所                                                          | 1 回押す                       | 決める                   |
 | ----------------------------------------------------------- | ------------------------------ | ------------------------ |
 | サイドバーのタブの行                                        | 開く（移る）                   | —                        |
-| 一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher | 選ぶだけ                       | ダブルクリックか `Enter` |
+| 一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher のワークスペースの行 | 選ぶだけ                       | ダブルクリックか `Enter` |
 | ブックマークの一覧・クリップボードの履歴                    | 選ぶだけ（フォルダは開け閉め） | ダブルクリックか `Enter` |
 
 - **意図した差**：サイドバーとツリーは、いつも出ている「移るための一覧」で、押せばすぐ移る。Dialog は、選んでから決める（選んだ行に操作のキーが効くため）。
@@ -289,7 +289,7 @@ Dialog でない所（ペイン）：
 
 ## 6. 実行画面で確かめる手順
 
-macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/sessions/MachineDialog`・`main-window/workspaces/WorkspaceSwitcher`・`main-window/tab-window/DbWindow`・`main-window/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
+macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/sessions/MachineDialog`・`main-window/sidebar/WorkspaceSwitcher`・`main-window/tab-window/DbWindow`・`main-window/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
 
 Key footer と `?`（4.7）：
 

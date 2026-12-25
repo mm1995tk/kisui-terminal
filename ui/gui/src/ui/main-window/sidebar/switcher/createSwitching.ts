@@ -1,0 +1,165 @@
+// Workspace switcher（リーダーの w・t）を開く・閉じる。選んでいる間の持ち物（createSwitcher.ts）を、開くたびに作り、閉じたら捨てる。
+// Dialog ではなくサイドバーの中に出すので、キーの行き先と、外を押したときに閉じることは、ここで決める：
+// - やめたら（Esc）、開く前の所へキーを戻す。選んだら、選んだタブの Pane へ向ける。
+// - 外を押した・ほかの操作がキーをほかへ向けたら、キーはそのままにして閉じる。`?` の一覧などの Dialog が上に出ている間は閉じない。
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  untrack,
+  type Accessor,
+} from "solid-js";
+
+import type { SwitcherStart } from "../../../../features/commands/run.ts";
+import type { CloseAsks } from "../../../../features/workspaces/closeAsk.ts";
+import type { Workspaces } from "../../../../features/workspaces/controller.ts";
+import type { EmptyTabs } from "../../../../features/workspaces/emptyTabs.ts";
+import type { Tabs } from "../../../../features/workspaces/tabs/controller.ts";
+import type { FocusUi } from "../../focus.ts";
+import { createSwitcher, type Switcher } from "./createSwitcher.ts";
+
+/**
+ * 押した所・キーの移った先 to が、Workspace switcher の外か。上に出ている Dialog の中は、外としない。
+ * サイドバーの中でも、Pane の App が出すもの（ファイルの木など）は、自分でキーを受けるので外とする。
+ */
+const isOutside = (to: EventTarget | null) =>
+  to instanceof Element &&
+  (!to.closest(".sidebar-column, dialog") || !!to.closest(".panes"));
+
+/** Workspace switcher を開く・閉じる操作と、開いている間の持ち物を作る。 */
+export function createSwitching(deps: {
+  workspaces: Pick<
+    Workspaces,
+    | "rows"
+    | "goRow"
+    | "reorder"
+    | "dropBefore"
+    | "createEmptyWorkspace"
+    | "newWorkspaceAuto"
+    | "renameInit"
+    | "renameWorkspace"
+    | "askCloseWorkspace"
+  >;
+  tabs: Pick<
+    Tabs,
+    | "selectTab"
+    | "moveTabBefore"
+    | "tabRenameInit"
+    | "renameTab"
+    | "closeTabRow"
+    | "moveTabByStep"
+  >;
+  emptyTabs: Pick<EmptyTabs, "add">;
+  asks: Pick<CloseAsks, "at" | "answer" | "cancel">;
+  focusUi: Pick<FocusUi, "focusTerminal" | "hasPageReturn">;
+}): {
+  /** 開いている間の持ち物。開いていなければ undefined */
+  switcher: Accessor<Switcher | undefined>;
+  /** 開く（w は ws、t は tab）。もう開いていれば、キーをその列へ移す */
+  open: (start: SwitcherStart) => void;
+} {
+  const { workspaces, tabs, asks, focusUi } = deps;
+  const [opened, setOpened] = createSignal<{
+    start: SwitcherStart;
+    /** 開く前に、キーがあった所。内蔵ブラウザのページにあったか、どこにも無ければ undefined */
+    back: HTMLElement | undefined;
+  }>();
+  const close = () => setOpened(undefined);
+
+  /** 選んだ。選んだタブの Pane へキーを向ける（ワークスペースを移り終えてから向け直すのは、移る側がする） */
+  function choose(go: () => void) {
+    close();
+    go();
+    focusUi.focusTerminal();
+  }
+  function cancel() {
+    const back = untrack(opened)?.back;
+    close();
+    if (back?.isConnected) back.focus({ preventScroll: true });
+    else focusUi.focusTerminal();
+  }
+
+  const switcher = createMemo(() => {
+    const o = opened();
+    if (!o) return undefined;
+    return untrack(() =>
+      createSwitcher({
+        start: o.start,
+        get rows() {
+          return workspaces.rows();
+        },
+        onGo: (r) => choose(() => workspaces.goRow(r)),
+        onTab: (gid, key) => choose(() => tabs.selectTab(gid, key)),
+        onReorder: workspaces.reorder,
+        onDrop: workspaces.dropBefore,
+        onTabMove: (key, gid, before) => tabs.moveTabBefore(gid, key, before),
+        onCreate: workspaces.createEmptyWorkspace,
+        createInit: workspaces.newWorkspaceAuto,
+        renameInit: workspaces.renameInit,
+        onRename: workspaces.renameWorkspace,
+        onClose: (gid) => void workspaces.askCloseWorkspace(gid, "switcher"),
+        get asking() {
+          return asks.at("switcher");
+        },
+        onAskAnswer: (yes) => asks.answer("switcher", yes),
+        onAskCancel: asks.cancel,
+        tabRenameInit: tabs.tabRenameInit,
+        onTabRename: tabs.renameTab,
+        onTabClose: (gid, key) => tabs.closeTabRow(gid, key, "switcher"),
+        onTabReorder: tabs.moveTabByStep,
+        onNewTab: (gid) => deps.emptyTabs.add(gid),
+        onCancel: cancel,
+      }),
+    );
+  });
+
+  // 閉じた後に、失うものを調べた返事が届いたら、聞く所が無いので、聞くのをやめる
+  createEffect(() => {
+    if (asks.at("switcher") && !opened()) asks.cancel();
+  });
+  createEffect(() => {
+    if (!opened()) return;
+    const leave = (e: Event) => {
+      if (isOutside(e.target)) close();
+    };
+    // 内蔵ブラウザのページ（子の webview）を押すと、画面にはキーが外れた知らせだけが来る（ほかのアプリに切り替えただけなら、キーは持ったまま）
+    // 画面の中で移る途中も activeElement は body になるので、移る先が無いときだけ、移り終えてから見る
+    const toPage = (e: FocusEvent) => {
+      if (e.relatedTarget) return;
+      setTimeout(() => {
+        if (!document.hasFocus() && document.activeElement === document.body)
+          close();
+      });
+    };
+    window.addEventListener("pointerdown", leave, true);
+    document.addEventListener("focusin", leave);
+    document.addEventListener("focusout", toPage);
+    onCleanup(() => {
+      window.removeEventListener("pointerdown", leave, true);
+      document.removeEventListener("focusin", leave);
+      document.removeEventListener("focusout", toPage);
+    });
+  });
+
+  return {
+    switcher,
+    open(start) {
+      const now = untrack(switcher);
+      if (now) {
+        if (start === "ws") now.toWs();
+        else now.toTabs();
+        now.focusList();
+        return;
+      }
+      const at = document.activeElement;
+      const back =
+        at instanceof HTMLElement &&
+        at !== document.body &&
+        !focusUi.hasPageReturn()
+          ? at
+          : undefined;
+      setOpened({ start, back });
+    },
+  };
+}

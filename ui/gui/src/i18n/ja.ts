@@ -194,7 +194,8 @@ export const ja: Record<Key, string> = {
     "左のワークスペースの列にキーがある間に効くキーです。行の左端のつかむ所をドラッグしても並べ替えられます。",
   "place.switcher.nextPrev": "Select the next / previous workspace",
   "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
     "Create an empty tab in the selected workspace (choose what to open after you go to it)",
@@ -205,8 +206,10 @@ export const ja: Record<Key, string> = {
   "place.switcherTabs.lead":
     "右のタブの列にキーがある間に効くキーです。タブの行のつかむ所をドラッグして、左のワークスペースの上へ運んでも移せます。",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
     "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
@@ -607,6 +610,7 @@ export const ja: Record<Key, string> = {
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
   "switcher.keys.newTab": "new tab",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
@@ -616,10 +620,8 @@ export const ja: Record<Key, string> = {
   "switcher.keys.holdCancel": "put back",
   "switcher.foot.ws": "ワークスペース",
   "switcher.foot.tab": "タブ",
-  "switcher.foot.window": "このダイアログ",
   "switcher.foot.hold": "タブを移す",
   "switcher.foot.typing": "名前を入力中",
-  "switcher.holding": "{title} を移しています",
   "switcher.dropHere": "ここの一番後ろに入る →",
   "termWindow.label": "このタブのペイン",
   "termWindow.title": "Panes",

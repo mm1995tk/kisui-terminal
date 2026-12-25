@@ -35,8 +35,7 @@
 
 /* 真ん中に出すもの。上から 120px（モック）、狭い画面では左右 16px あける。
    Dialog の高さは、ここと下の .card-content だけで決める（#524）：Dialog は中身の高さ（fit-content）で、max-height を超える分は
-   .card-content だけが縮んでスクロールする。中の部品は高さの決め方を持たない（.card-content の子は縮まない）。
-   高さを固定する Dialog（Workspace switcher。switcher.css）だけが、height を書き替える */
+   .card-content だけが縮んでスクロールする。中の部品は高さの決め方を持たない（.card-content の子は縮まない） */
 .card-modal {
   height: fit-content;
   width: 560px;
@@ -90,8 +89,7 @@
   /* 一覧のスクロールは、行の入れ物（.card-rows）か、収まらないときのこの段（.card-content）のどちらか。選んだ行の枠（outline）を、どちらでも切らない */
   scroll-padding: var(--space-4) 0;
 }
-/* 中身の中の部品は縮めない。Dialog に収まらない分は .card-content がスクロールする。
-   :where で強さを 0 にしてあるので、高さを固定した Dialog の中で縮める部品（.switcher）は、ふつうの class の規則で書き替えられる */
+/* 中身の中の部品は縮めない。Dialog に収まらない分は .card-content がスクロールする */
 :where(.card-content > *) {
   flex: none;
 }

@@ -118,11 +118,12 @@ describe("メインウィンドウの CSS の並び", () => {
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
       "ui/modules/popup-menu/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
-      // Dialog の Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Dialog が読む KeyFooter から
+      // Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Workspace switcher が読む KeyFooter から
       "ui/components/key-footer.css",
+      // Workspace switcher。サイドバーの中に出すので、サイドバーの規則に重ねる
+      "ui/main-window/sidebar/switcher/switcher.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
       "ui/components/button.css",
-      "ui/main-window/workspaces/switcher.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
       "#base/panes/pane.css",

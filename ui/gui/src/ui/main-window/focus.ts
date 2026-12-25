@@ -78,7 +78,7 @@ export function createFocus(deps: {
       return;
     }
     // 足した Pane が開くのを待つ（作ったばかりのワークスペースは、描かれるまでもう少しかかる。新しいタブのページは、
-    // Workspace switcher などの Dialog が閉じるのも待つ）
+    // Dialog が閉じるのも待つ）
     focusWhenDrawn(
       () => focusActivePane?.(),
       () => {

@@ -1,7 +1,7 @@
 // 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media/features/media.ts・apps/media/ui/imageView.ts・
-// features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/workspaces/switcherKey.ts・
+// features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
 // ui/main-window/tab-window/terminalWindowKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
@@ -56,6 +56,9 @@ const row = (
   label: string,
   probes: readonly string[] = [keys],
 ): PlaceKeyRow => ({ keys, label, probes });
+
+/** 番号のキー（Workspace switcher で、番号の行を開く） */
+const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /**
  * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media/features/media.ts など）で、
@@ -230,7 +233,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.picker.cancel"), []),
     ],
   },
-  // Workspace switcher（リーダーの w）のワークスペースの列。判定は ui/main-window/workspaces/switcherKey.ts の switcherKey
+  // Workspace switcher（リーダーの w・t）のワークスペースの列。判定は ui/main-window/sidebar/switcher/switcherKey.ts の switcherKey
   // （表のキーを判定が受けることは、switcherKey.test.ts が確かめる）
   switcher: {
     title: T("place.switcher.title"),
@@ -250,16 +253,17 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       ]),
       row("l / →", T("place.switcher.toTabs"), ["l", "ArrowRight"]),
       row("Enter", T("place.switcher.go")),
+      row("1-9", T("place.switcher.number"), DIGITS),
       row("n", T("place.switcher.new")),
       row("N", T("place.switcher.newTab")),
       row("r", T("place.row.rename")),
       row("x", T("place.switcher.close")),
       row("J K", T("place.switcher.reorder"), ["J", "K"]),
       row("?", T("place.row.keyList")),
-      row("Esc", T("place.row.close"), []),
+      row("Esc", T("place.picker.cancel"), ["Escape"]),
     ],
   },
-  // 同じ Dialog のタブの列
+  // 同じ Workspace switcher のタブの列
   switcherTabs: {
     title: T("place.switcherTabs.title"),
     lead: T("place.switcherTabs.lead"),
@@ -278,13 +282,14 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       ]),
       row("h / ←", T("place.switcherTabs.toWorkspaces"), ["h", "ArrowLeft"]),
       row("Enter", T("place.switcherTabs.show")),
+      row("1-9", T("place.switcherTabs.number"), DIGITS),
       row("n", T("place.switcherTabs.new")),
       row("r", T("place.row.rename")),
       row("x", T("place.switcherTabs.close")),
       row("J K", T("place.switcherTabs.reorder"), ["J", "K"]),
       row("m", T("place.switcherTabs.hold")),
       row("?", T("place.row.keyList")),
-      row("Esc", T("place.row.close"), []),
+      row("Esc", T("place.picker.cancel"), ["Escape"]),
     ],
   },
   // 空のタブ（リーダーの n）を出している間。判定は ui/main-window/content/emptyTabKey.ts の emptyTabKey
@@ -551,8 +556,8 @@ export function placeKeys(): Record<Place, PlaceKeys> {
 }
 
 /**
- * 真ん中に出す Dialog（ModalCard）の場所。Dialog が出ている間はリーダーに入れないので、
- * `?` の一覧は、リーダーの木を出さずに、その Dialog のキーだけを出す（KeyListDialog.tsx）。
+ * 真ん中に出す Dialog（ModalCard）と、Workspace switcher の場所。
+ * `?` の一覧は、リーダーの木を出さずに、そこのキーだけを出す（KeyListDialog.tsx）。
  */
 const WINDOW_PLACES = new Set<Place>([
   "machines",

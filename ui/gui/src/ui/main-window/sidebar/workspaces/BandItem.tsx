@@ -8,6 +8,8 @@ import {
   type TabsSnapshot,
 } from "../../../../features/workspaces/rows.ts";
 import { appSideShown, type Handlers } from "../handlers.ts";
+import { tabId } from "../switcher/createSwitcher.ts";
+import { numberAt } from "../switcher/switcherKey.ts";
 import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
 import { ConfirmBelow } from "../../../components/ConfirmInline.tsx";
@@ -41,13 +43,35 @@ function revealTabs(
 export function BandItem(props: Handlers & { row: Row }): JSX.Element {
   const b = () => props.row.band;
   const tabs = () => props.row.tabs;
+  /** ヘッダーのボタン。選んでいる間は、同じ操作を Workspace switcher に渡す（名前を押すとワークスペースの一覧、「+」は空のタブを足す） */
+  const headerActions = (): Partial<Handlers> => {
+    const p = switcher();
+    if (!p) return {};
+    return {
+      onSwitch: p.toWs,
+      onAddTab: p.newTab,
+      onRenameWorkspace: () => p.startRename(props.row),
+      onClose: () => p.startClose(props.row),
+      onBandMenu: undefined,
+    };
+  };
   // この帯の名前をその場で変えているときだけ、その内容
   const editing = () => {
     const r = props.renaming;
     return r && r.gws === props.row.gws ? r : undefined;
   };
   // Pane の App が出すものがある間は、段に分ける（#284）
-  const sections = () => appSideShown(props, b().focused);
+  const sections = () =>
+    appSideShown(props, b().focused || props.switcher !== undefined);
+  // サイドバーの中で選んでいる間（リーダーの t・w）は、行の操作は Workspace switcher が受ける
+  const switcher = () => props.switcher;
+  /** 出すタブの行。タブをつかんで移している間は、入る位置に入れたもの */
+  const items = () => switcher()?.heldItems() ?? tabs().items;
+  /** 選んでいる間に名前を変えているタブが key なら、入力欄の状態 */
+  const switcherEdit = (key: string) => {
+    const e = switcher()?.tabActions.editing();
+    return e?.key === key ? e : undefined;
+  };
   let tabRows!: HTMLUListElement;
   revealTabs(
     () => tabRows,
@@ -66,7 +90,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
       data-sections={sections() ? "" : undefined}
       data-health={props.row.health}
     >
-      <BandHeader {...props} editing={editing()} />
+      <BandHeader {...props} {...headerActions()} editing={editing()} />
       {/* 断られた理由は、帯の下に流れで置く（下の行が押し下がる）。重ねると、箱の overflow: clip（#170）で切り取られる */}
       <Show when={editing()?.error}>
         {(e) => (
@@ -75,7 +99,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
           </div>
         )}
       </Show>
-      <Show when={askedIn(props.asking, props.row.gws)}>
+      <Show when={!switcher() && askedIn(props.asking, props.row.gws)}>
         {(a) => (
           <div class="band-ask">
             <ConfirmBelow
@@ -98,43 +122,87 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
       >
         {/* 行はタブのキーで対応づける。タブの行のデータは、マシンの状態・フォルダ・ページの題などが変わるたびに作り直されるので、
             データのオブジェクトで対応づけると、名前を打っている入力欄ごと作り直されてしまう */}
-        <For each={tabs().items.map((t) => t.key)}>
-          {(key) => (
-            <Show when={tabs().items.find((t) => t.key === key)}>
+        <For each={items().map((t) => t.key)}>
+          {(key, i) => (
+            <Show when={items().find((t) => t.key === key)}>
               {(t) => (
                 <TabRow
                   t={t()}
                   shown={tabs().shown === key}
                   current={tabs().shown === key && tabs().focused}
-                  onTab={() => props.onTab?.(props.row.gws, key)}
-                  onClose={() => props.onTabClose?.(props.row.gws, key)}
+                  id={switcher() ? tabId(key) : undefined}
+                  selected={
+                    !switcher()?.hold.held() &&
+                    switcher()?.selectedTab()?.key === key
+                  }
+                  held={switcher()?.hold.held()?.tab.key === key}
+                  number={
+                    switcher()?.numbered() === "tab" ? numberAt(i()) : undefined
+                  }
+                  onTab={() =>
+                    (switcher()?.openTab ?? props.onTab)?.(props.row.gws, key)
+                  }
+                  onClose={() =>
+                    (switcher()?.tabActions.close ?? props.onTabClose)?.(
+                      props.row.gws,
+                      key,
+                    )
+                  }
                   onRename={
                     props.onTabRename
-                      ? () => props.onTabRename?.(props.row.gws, key)
+                      ? () =>
+                          (switcher()?.tabActions.start ?? props.onTabRename)?.(
+                            props.row.gws,
+                            key,
+                          )
                       : undefined
                   }
                   onGrab={
                     props.onTabMove
-                      ? (e) => grabTab(e, props.row.gws, key, props.onTabMove!)
+                      ? (e) => {
+                          const p = switcher();
+                          // ワークスペースの一覧が出ていれば、別のワークスペースへも落とせる
+                          if (p?.wsShown()) p.grabTab(e, key);
+                          else grabTab(e, props.row.gws, key, props.onTabMove!);
+                        }
                       : undefined
                   }
                   edit={
-                    props.tabRenaming?.gws === props.row.gws &&
-                    props.tabRenaming.key === key
-                      ? props.tabRenaming
-                      : undefined
+                    switcher()
+                      ? switcherEdit(key)
+                      : props.tabRenaming?.gws === props.row.gws &&
+                          props.tabRenaming.key === key
+                        ? props.tabRenaming
+                        : undefined
                   }
-                  asking={askedIn(props.asking, props.row.gws, key)}
-                  askTakesFocus
-                  onAskAnswer={(yes) => props.onAskAnswer?.(yes)}
+                  asking={askedIn(
+                    switcher() ? switcher()?.asking() : props.asking,
+                    props.row.gws,
+                    key,
+                  )}
+                  askTakesFocus={!switcher()}
+                  onAskAnswer={(yes) =>
+                    (switcher()?.answerAsk ?? props.onAskAnswer)?.(yes)
+                  }
                   onAskLeave={() => props.onAskLeave?.()}
-                  onRenameSubmit={(name) => props.onTabRenameSubmit?.(name)}
-                  onRenameCancel={(byKey) => props.onTabRenameCancel?.(byKey)}
+                  onRenameSubmit={(name) =>
+                    (
+                      switcher()?.tabActions.submit ?? props.onTabRenameSubmit
+                    )?.(name)
+                  }
+                  onRenameCancel={(byKey) =>
+                    (switcher()?.cancelTabRename ?? props.onTabRenameCancel)?.(
+                      byKey,
+                    )
+                  }
                 />
               )}
             </Show>
           )}
         </For>
+        <Show when={switcher() && items().length === 0}>
+          <li class="switcher-no-tabs">{T("switcher.noTabs")}</li>
+        </Show>
       </ul>
       <Show when={sections()}>
         <Panes {...props} />
