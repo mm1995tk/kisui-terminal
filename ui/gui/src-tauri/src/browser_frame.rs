@@ -26,6 +26,10 @@
 //! - ページの角（Main Window では、URL バーのある上を除いた、下の 2 つの角）は、画面が渡した半径（`Placement::r`）で丸める
 //!   （Pane の角に沿わせる）。
 //!
+//! - Window の大きさを変える間、ページの中身は、枠より 1〜2 コマ遅れて描かれる（WebKit は、ページを別のプロセスで描く）。まだ描かれて
+//!   いない所には、WebKit が塗る地（ライトでは白、ダークでは黒）が見える。そこが目立たないように、ページの中身の後ろに、
+//!   ページの地と同じ色の view を敷く（`mac::back`）。
+//!
 //! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
 //!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
@@ -166,7 +170,8 @@ pub fn place(
             if !crate::window_ground::trying("noround") {
                 mac::round_corners(cv, p.r, corners);
             }
-            mac::place(&tab, &label, cv, p, None);
+            mac::back(cv);
+            mac::place(&tab, &label, cv, p, Some(mac::tint_back));
         }
         None => mac::log_skipped("the page's view was not found"),
     })
@@ -228,9 +233,16 @@ mod mac {
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::MainThreadOnly;
     use objc2::{msg_send, Message};
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification};
-    use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
+    use objc2_app_kit::{
+        NSAutoresizingMaskOptions, NSColor, NSView, NSViewFrameDidChangeNotification,
+        NSWindowOrderingMode,
+    };
+    use objc2_foundation::{
+        NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString,
+    };
+    use objc2_web_kit::WKWebView;
 
     use super::{excess, page_in_window, Excess, Placement, WindowRect};
 
@@ -343,6 +355,133 @@ mod mac {
                 },
             );
         });
+    }
+
+    /// ページの中身の後ろに敷く view の名前。
+    const BACK: &str = "kisui-page-back";
+
+    /// ページ（WKWebView）の中身の後ろに敷いてある view。
+    fn backing(page: &NSView) -> Option<Retained<NSView>> {
+        page.subviews().iter().find(|v| {
+            // SAFETY: `-[NSView identifier]` の型どおりに呼ぶ
+            let id: Option<Retained<NSString>> = unsafe { msg_send![&**v, identifier] };
+            id.is_some_and(|id| id.to_string() == BACK)
+        })
+    }
+
+    /// ページの中身の後ろに、ページの地と同じ色の view を敷く（まだ無ければ）。
+    pub fn back(page: &NSView) {
+        if backing(page).is_none() {
+            let v = NSView::new(page.mtm());
+            // SAFETY: `-[NSView setIdentifier:]` の型どおりに呼ぶ
+            let _: () = unsafe { msg_send![&*v, setIdentifier: &*NSString::from_str(BACK)] };
+            v.setWantsLayer(true);
+            v.setFrame(page.bounds());
+            v.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            page.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
+        }
+        tint_back(page);
+    }
+
+    thread_local! {
+        /// 確認用：ページの枠の、少し前からの大きさ
+        static SIZES: RefCell<Vec<(std::time::Instant, NSSize)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// 確認用：広げた分を、3 コマほど遅れて見せる（中身が描かれるのを待つ）。
+    fn late(page: &NSView) {
+        const WAIT: std::time::Duration = std::time::Duration::from_millis(50);
+        let now = std::time::Instant::now();
+        let size = page.bounds().size;
+        let shown = SIZES.with(|s| {
+            let mut s = s.borrow_mut();
+            s.push((now, size));
+            while s.len() > 1 && now - s[1].0 >= WAIT {
+                s.remove(0);
+            }
+            s[0].1
+        });
+        // SAFETY: CALayer の公開の決まりどおりに作り、使う
+        unsafe {
+            let Some(class) = objc2::runtime::AnyClass::get(c"CALayer") else {
+                return;
+            };
+            let layer: Option<Retained<AnyObject>> = msg_send![page, layer];
+            let Some(layer) = layer else { return };
+            let mask: Retained<AnyObject> = msg_send![class, layer];
+            let r = NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(size.width.min(shown.width), size.height.min(shown.height)),
+            );
+            let _: () = msg_send![&*mask, setFrame: r];
+            let _: () = msg_send![&*mask, setBackgroundColor: &*NSColor::blackColor().CGColor()];
+            let _: () = msg_send![&*layer, setMask: &*mask];
+        }
+        let page = page.retain();
+        let block = RcBlock::new(move |_: NonNull<AnyObject>| {
+            let last = SIZES.with(|s| s.borrow().last().is_none_or(|l| l.0 <= now));
+            if last {
+                SIZES.with(|s| s.borrow_mut().clear());
+                // SAFETY: メインスレッドで、生きている view の layer から、外すだけ
+                unsafe {
+                    let layer: Option<Retained<AnyObject>> = msg_send![&*page, layer];
+                    if let Some(layer) = layer {
+                        let none: Option<&AnyObject> = None;
+                        let _: () = msg_send![&*layer, setMask: none];
+                    }
+                }
+            }
+        });
+        // SAFETY: メインスレッドの run loop に、1 回だけのタイマーを足す。大きさを変えている間も動くように、common の mode に入れる
+        unsafe {
+            let timer: Retained<AnyObject> = msg_send![
+                objc2::runtime::AnyClass::get(c"NSTimer").unwrap(),
+                timerWithTimeInterval: 0.06f64, repeats: false, block: &*block
+            ];
+            let rl: Retained<AnyObject> = msg_send![
+                objc2::runtime::AnyClass::get(c"NSRunLoop").unwrap(),
+                mainRunLoop
+            ];
+            let mode = NSString::from_str("kCFRunLoopCommonModes");
+            let _: () = msg_send![&*rl, addTimer: &*timer, forMode: &*mode];
+        }
+    }
+
+    /// 後ろの view の色を、今のページの地の色に合わせる。
+    pub fn tint_back(page: &NSView) {
+        let (Some(wk), Some(v)) = (page.downcast_ref::<WKWebView>(), backing(page)) else {
+            return;
+        };
+        use crate::window_ground::trying;
+        // SAFETY: メインスレッドで、生きている view の公開の値を読み、layer（CALayer）の公開の値を変えるだけ
+        unsafe {
+            if trying("underpage") {
+                wk.setUnderPageBackgroundColor(Some(&NSColor::greenColor()));
+            }
+            v.setHidden(trying("noback"));
+            let color = if trying("mark") {
+                NSColor::greenColor()
+            } else {
+                wk.underPageBackgroundColor()
+            };
+            if trying("layerbg") {
+                let layer: Option<Retained<AnyObject>> = msg_send![page, layer];
+                if let Some(layer) = layer {
+                    let _: () =
+                        msg_send![&*layer, setBackgroundColor: &*NSColor::greenColor().CGColor()];
+                }
+            }
+            if trying("late") {
+                late(page);
+            }
+            let layer: Option<Retained<AnyObject>> = msg_send![&*v, layer];
+            if let Some(layer) = layer {
+                let _: () = msg_send![&*layer, setBackgroundColor: &*color.CGColor()];
+            }
+        }
     }
 
     /// 丸める角。

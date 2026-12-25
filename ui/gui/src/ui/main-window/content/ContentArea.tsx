@@ -61,6 +61,7 @@ import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
+import type { WindowEls } from "../els.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { EmptyTab } from "./EmptyTab.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
@@ -72,6 +73,8 @@ import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 export function ContentArea(props: {
   /** ペインの要素を受け取る */
   ref: (el: HTMLDivElement) => void;
+  /** 内蔵ブラウザのページを、画面の並びが変わるより先に動かす関数を受け取る */
+  movePagesRef: (move: NonNullable<WindowEls["movePagesAhead"]>) => void;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
   /** 空のワークスペース（タブが 1 つも無い。#307）を選んでいるか。タブが無いことを伝える画面を出す */
@@ -174,6 +177,10 @@ export function ContentArea(props: {
         ground: () => props.ground(),
       })
     : undefined;
+  if (pageViews)
+    props.movePagesRef((preview, change) => {
+      void pageViews.moveAhead(preview, change);
+    });
 
   // ---- Pane の中身（App ごとの描き方）----
   const pageContents = createMemo(
