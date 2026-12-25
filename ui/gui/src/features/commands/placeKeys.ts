@@ -25,6 +25,7 @@ export type Place =
   | "dbPicker"
   | "switcher"
   | "switcherTabs"
+  | "emptyTab"
   | "termWindow"
   | "dbWindow"
   | "browserWindow"
@@ -287,6 +288,34 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("m", T("place.switcherTabs.hold")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
+    ],
+  },
+  // 空のタブ（リーダーの n）を出している間。判定は ui/main-window/content/emptyTabKey.ts の emptyTabKey
+  // （表のキーを判定が受けることは、emptyTabKey.test.ts が確かめる）
+  emptyTab: {
+    title: T("place.emptyTab.title"),
+    lead: T("place.emptyTab.lead"),
+    rows: [
+      row("j k / ↓ ↑", T("place.emptyTab.nextPrev"), [
+        "j",
+        "k",
+        "ArrowDown",
+        "ArrowUp",
+      ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
+      row("Enter", T("place.emptyTab.open")),
+      row("t", T("place.emptyTab.terminal")),
+      row("b", T("place.emptyTab.browser")),
+      row("B", T("place.emptyTab.incognito")),
+      row("d", T("place.emptyTab.db")),
+      row("Tab / Shift+Tab", T("place.emptyTab.machine"), ["Tab"]),
+      row("x", T("place.emptyTab.close")),
+      row("?", T("place.row.keyList")),
     ],
   },
   // ターミナルのタブの Dialog（リーダーの a。#457）。判定は apps/terminal/ui/terminalWindowKey.ts の terminalWindowKey
@@ -672,6 +701,7 @@ const PLACES = new Set<string>([
   "image",
   "machines",
   "db",
+  "emptyTab",
   "dbResult",
   "dbTree",
   "proxy",

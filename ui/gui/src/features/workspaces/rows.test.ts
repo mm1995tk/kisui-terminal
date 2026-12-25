@@ -529,7 +529,7 @@ describe("gwsRows", () => {
     );
   });
 
-  it("ターミナルのタブの行：マシンの札。フォルダの行も git の行も出さず（#550）、フォルダはツールチップで見られる。ターミナルのタブが 2 つ以上なら ✕ を出す", () => {
+  it("ターミナルのタブの行：フォルダの行も git の行も出さず（#550）、マシンとフォルダはツールチップで見られる。ターミナルのタブが 2 つ以上なら ✕ を出す", () => {
     const l = {
       a: [
         ws({
@@ -563,8 +563,8 @@ describe("gwsRows", () => {
     assert.deepEqual(
       r.tabs.items.map((i) => [i.path, i.tip, i.closable]),
       [
-        ["", "/home/u/src/x", true],
-        ["", "/tmp/y", true],
+        ["", "a：/home/u/src/x", true],
+        ["", "a：/tmp/y", true],
       ],
     );
     assert.deepEqual(r.tabs.items[0].machine, {
@@ -1037,7 +1037,7 @@ describe("DB のタブの行（#347）", () => {
     });
   }
 
-  it("名前は接続の名前（付けた名前があればそれで、2 行目に接続の名前）。マシンの札は接続を書いたマシン", () => {
+  it("名前は接続の名前（付けた名前があればそれで、2 行目に接続の名前）。マシンは接続を書いたマシン", () => {
     const item = rows({})[0].tabs.items[1];
     assert.equal(item.kind, "db");
     assert.equal(item.key, dbKey("d1"));

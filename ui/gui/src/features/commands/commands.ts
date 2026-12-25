@@ -34,6 +34,7 @@ export type CommandId =
   | "workspace.close"
   | "workspace.rename"
   | "workspace.move"
+  | "tab.create"
   | "tab.new"
   | "tab.newPick"
   | "tab.close"
@@ -277,7 +278,7 @@ const SHORTCUT_ONLY: Leaf[] = [
   ),
   leaf("", T("leader.tab.rename"), { id: "tab.rename" }),
   leaf("", T("leader.tab.moveTo"), { id: "tab.moveTo" }),
-  // DB のタブを作る。リーダーの `n` で開く Workspace switcher の、作るタブの種類からするので、木には載せない（#456）
+  // DB のタブを作る。リーダーの `n` で作る空のタブの中からするので、木には載せない（#456）
   leaf("", T("leader.db.open"), { id: "db.open" }),
   // DB のタブの操作。リーダーの `a` で開く DB のタブの Dialog（DbWindow.tsx）の中のキーでするので、木には載せない（#458）。
   // 設定の Shortcut に書いている人の設定を壊さないよう、また Dialog を開かずに 1 回で動かしたい人のために残す。DB のタブを出していなければ動かない（run.ts）
@@ -297,7 +298,7 @@ const SHORTCUT_ONLY: Leaf[] = [
 
 /**
  * SHORTCUT_ONLY と同じ扱いで、内蔵ブラウザを有効にしたときだけ使えるコマンド（設定の [gui.browser] enabled。setBrowserEnabled）。
- * ブラウザのタブを作るのは、Workspace switcher の、作るタブの種類からする（#456）。
+ * ブラウザのタブを作るのは、空のタブ（リーダーの `n`）の中からする（#456）。
  * ページへの操作は、リーダーの `a` で開くブラウザのタブの Dialog（BrowserWindow.tsx）の中のキーでするので、木には載せない（#459。#459 までは `o` のグループ）。
  * 閉じる・名前を変えるは、Workspace switcher（リーダーの `t`）のタブ共通の操作。browser.close・browser.rename は、設定の Shortcut に書いた人の設定を壊さないよう残す。
  * 読み込み直す・ページ内検索は、ブラウザを出している間だけ効く既定の Shortcut を持ったまま残す（ターミナルにキーが無い間だけなので、シェル・shj とぶつからない）。
@@ -361,11 +362,8 @@ export const LEADER: Node[] = [
   ),
   // Workspace switcher を、右のタブの列にキーを置いて開く。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、この Dialog の中のキーでする（#454）
   leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
-  // Workspace switcher を、作るタブの種類を選ぶ間にして開く。ターミナル・ブラウザ・DB のどのタブを作るのも、ここから（#456）
-  leaf("n", T("leader.tab.create"), {
-    id: "workspace.switch",
-    arg: "newTab",
-  }),
+  // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（placeKeys.ts の emptyTab）
+  leaf("n", T("leader.tab.create"), { id: "tab.create" }),
   leaf("m", T("leader.machine"), { id: "machine.dialog" }),
   // 今出しているタブの種類ごとの Dialog を開く（#457。ターミナルのタブなら、ペインを選んで操作する Dialog。DB のタブなら、結果のタブを選んで操作する Dialog（#458）。
   // ブラウザのタブなら、ページの状態を見て、ページへの操作を選ぶ Dialog（#459））。どの種類の Dialog を開くかは、押したときに出しているタブで決まる（tabWindow.ts の shownTabKind）
@@ -452,7 +450,8 @@ export const LEADER: Node[] = [
 /**
  * Detached Window（タブを 1 つ表示する別の Window。#606）のリーダーの木（#614）。Main Window のリーダー（LEADER）と同じキーで、
  * その Window にあるタブに行える操作だけを並べる。Detached Window には、ワークスペースの一覧もサイドバーも無いので：
- * - `w` `t` `n`（ワークスペースやタブを切り替える・作る）は、Main Window を前に出して、そこで Workspace switcher を開く。
+ * - `w` `t`（ワークスペースやタブを切り替える）は、Main Window を前に出して、そこで Workspace switcher を開く。
+ * - `n` は、Main Window を前に出して、そこに空のタブを作る。
  * - `d` は、このタブを Main Window へ戻す。
  * - `a` は、Terminal tab のペインの Dialog（Actions for this tab）。ペインを移る・入れ替える・リサイズモードに入るのも、ここのキーでする。
  *   ほかの種類のタブ（Browser tab・Database tab）の Dialog は、この Window には無い（actions が false）。
@@ -463,10 +462,7 @@ export function detachedLeader(actions: boolean): Node[] {
   return [
     leaf("w", T("leader.ws.switch"), { id: "workspace.switch" }),
     leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
-    leaf("n", T("leader.tab.create"), {
-      id: "workspace.switch",
-      arg: "newTab",
-    }),
+    leaf("n", T("leader.tab.create"), { id: "tab.create" }),
     ...(actions
       ? [leaf("a", T("leader.tab.window"), { id: "tab.window" })]
       : []),

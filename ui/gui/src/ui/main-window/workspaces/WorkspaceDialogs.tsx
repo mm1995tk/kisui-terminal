@@ -6,6 +6,7 @@ import { createEffect, Show, type JSX } from "solid-js";
 import { T } from "../../../i18n/index.ts";
 import type { SwitcherStart } from "../../../features/commands/run.ts";
 import type { Workspaces } from "../../../features/workspaces/controller.ts";
+import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
 import type { Tabs } from "../../../features/workspaces/tabs/controller.ts";
 import { MachinePicker } from "../sessions/MachinePicker.tsx";
 import { closeAsks } from "../../../features/workspaces/closeAsk.ts";
@@ -14,26 +15,14 @@ import { WorkspaceKindPicker } from "./WorkspaceKindPicker.tsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.tsx";
 import { TabMovePicker } from "./TabMovePicker.tsx";
 
-/**
- * Workspace switcher を開いたときの初めの状態。リーダーの w・t・n（SwitcherStart）と、
- * マシンのダイアログの Enter（terminalOn。今のワークスペースで、そのマシンを設定したターミナルのタブを作る行を出しておく。#461）。
- */
-export type SwitcherOpen = SwitcherStart | { terminalOn: string };
-
-const terminalOn = (o: SwitcherOpen | undefined): string | undefined =>
-  typeof o === "object" ? o.terminalOn : undefined;
-
 /** ワークスペースとタブにかかわる Dialog をまとめて出す。出していない Dialog は何も描かない。 */
 export function WorkspaceDialogs(props: {
   workspaces: Workspaces;
   tabs: Tabs;
-  /** Workspace switcher を出しているか（出していれば、開いたときの初めの状態。リーダーの w は ws、t は tab、n は newTab。マシンのダイアログの Enter は terminalOn） */
-  switcherOpen: SwitcherOpen | undefined;
+  emptyTabs: Pick<EmptyTabs, "add">;
+  /** Workspace switcher を出しているか（出していれば、開いたときの初めの状態。リーダーの w は ws、t は tab） */
+  switcherOpen: SwitcherStart | undefined;
   onCloseSwitcher: () => void;
-  /** マシンの色（マシンの名前 → 色。タブを作る行のマシンに付ける） */
-  colors: Record<string, string>;
-  /** 内蔵ブラウザが有効か（無効なら、Workspace switcher の、作るタブの種類に、ブラウザとシークレットが無い） */
-  browser: boolean;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const {
@@ -56,16 +45,12 @@ export function WorkspaceDialogs(props: {
     currentTarget,
     createWorkspace,
     gws,
-    cannot,
   } = props.workspaces;
   const {
     selectTab,
     pickingFor,
     closeTabMachinePicker,
     newTerminalTab,
-    createNamedTerminalTab,
-    openNewBrowserTabIn,
-    openDbPickerIn,
     moveTabBefore,
     tabRenameInit,
     renameTab,
@@ -97,9 +82,7 @@ export function WorkspaceDialogs(props: {
       </Show>
       <Show when={props.switcherOpen}>
         <WorkspaceSwitcher
-          initialCol={props.switcherOpen === "ws" ? "ws" : "tab"}
-          initialNewTab={props.switcherOpen === "newTab"}
-          initialTerminal={terminalOn(props.switcherOpen)}
+          initialCol={props.switcherOpen}
           rows={rows()}
           onGo={(r) => {
             closeSwitcher();
@@ -124,22 +107,7 @@ export function WorkspaceDialogs(props: {
           onTabRename={renameTab}
           onTabClose={(gid, key) => closeTabRow(gid, key, "switcher")}
           onTabReorder={moveTabByStep}
-          machines={creatable().map((m) => ({
-            target: m.target,
-            label: m.label,
-            color: props.colors[m.target] ?? "",
-          }))}
-          onCreateTab={createNamedTerminalTab}
-          onNewBrowserTab={openNewBrowserTabIn}
-          onNewDbTab={(gid) => {
-            // 接続を選ぶ Dialog は別の Dialog なので、Workspace switcher は閉じる（選んだ接続のタブは、選んでいたワークスペースに入る）
-            closeSwitcher();
-            openDbPickerIn(gid);
-          }}
-          browser={props.browser}
-          onNoMachine={() =>
-            cannot(T("cannot.workspace.title"), T("cannot.workspace.text"))
-          }
+          onNewTab={(gid) => props.emptyTabs.add(gid)}
           onCancel={closeSwitcher}
         />
       </Show>

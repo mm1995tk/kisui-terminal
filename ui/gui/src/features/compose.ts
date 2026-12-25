@@ -100,6 +100,7 @@ import {
   setSharedTree,
   sharedTree,
 } from "./workspaces/mixed.ts";
+import { createEmptyTabs } from "./workspaces/emptyTabs.ts";
 import { createBeside } from "./workspaces/beside.ts";
 import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
@@ -377,6 +378,14 @@ export function createFeatures(deps: {
     revealSidebar: () => ui.revealSidebar(),
     revealDetached: (ref) => void detachMade()?.reveal(ref),
   });
+  // 空のタブを作り、中に作る Pane の種類とマシンを選ぶ
+  const emptyTabs = createEmptyTabs({
+    sessions,
+    workspaces,
+    tabs,
+    db,
+    browser,
+  });
   // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
   const tabPanes = createTabPanes({
     workspaces,
@@ -389,6 +398,7 @@ export function createFeatures(deps: {
     },
     splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
     closePage: (ref) => void tabs.closePage(ref),
+    labelOf: sessions.labelOf,
     focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
@@ -470,6 +480,7 @@ export function createFeatures(deps: {
     const kind = currentTabKind({
       shownBrowserTab: pages.shownBrowserTab,
       shownDbTab: db.shownDbTab,
+      shownEmptyTab: tabs.shownEmptyTab,
       focus: workspaces.focus,
     });
     if (!g || !kind) return undefined;
@@ -478,7 +489,7 @@ export function createFeatures(deps: {
         ? pages.shownBrowserTab()?.id
         : kind === "db"
           ? db.shownDbTab()?.id
-          : undefined;
+          : tabs.shownEmptyTab()?.id;
     return g.tabs.find((r) =>
       kind === "terminal"
         ? r.kind === "term" && r.target === f?.target && r.ws === f.id
@@ -500,12 +511,14 @@ export function createFeatures(deps: {
         shown: shownTab,
         connected: (r) =>
           r.kind === "browser" ||
-          sessions.states()[r.target]?.kind === "connected",
+          (r.kind !== "empty" &&
+            sessions.states()[r.target]?.kind === "connected"),
         activate: (r) => {
           const g = gwsOfTab(workspaces.gws(), refKey(r));
           if (g) tabs.activateTab(g.id, r);
         },
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
+        newTab: () => commands.runCommand({ id: "tab.create" }),
         report: setFocusError,
         cannot: workspaces.cannot,
         pageReady: (r) => pages.whenPage(r.id),
@@ -567,7 +580,7 @@ export function createFeatures(deps: {
   });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
-   * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
+   * ページのタブ（ブラウザ・DB・空のタブ）を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
     { gid: string; target: string; ws: WorkspaceId } | undefined => {
@@ -576,6 +589,7 @@ export function createFeatures(deps: {
     const kind = currentTabKind({
       shownBrowserTab: pages.shownBrowserTab,
       shownDbTab: db.shownDbTab,
+      shownEmptyTab: tabs.shownEmptyTab,
       focus: workspaces.focus,
     });
     return g && f && kind === "terminal"
@@ -720,6 +734,7 @@ export function createFeatures(deps: {
   const commands = createCommandRunner({
     workspaces,
     tabs,
+    emptyTabs,
     tabPanes,
     beside,
     terminals,
@@ -857,6 +872,7 @@ export function createFeatures(deps: {
     workspaceContext,
     downloads,
     tabs,
+    emptyTabs,
     tabPanes,
     beside,
     scale,

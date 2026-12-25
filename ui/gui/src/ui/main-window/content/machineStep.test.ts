@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { firstMachine, machineIndex, stepMachine } from "./newTabMachine.ts";
+import { firstMachine, machineIndex, stepMachine } from "./machineStep.ts";
 
-describe("タブを作る行の、選んでいるマシン", () => {
+describe("選んでいるマシンを、target で動かす", () => {
   const ts = ["local", "devbox", "gpu"];
 
   it("target から位置を求める。候補に無ければ先頭、候補が 0 件でも 0", () => {

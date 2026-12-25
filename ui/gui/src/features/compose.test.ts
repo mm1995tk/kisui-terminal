@@ -35,7 +35,7 @@ const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const { addDb, browserKey, dbKey, gwsOfTerm, termKey, termsOf } =
+const { addDb, browserKey, dbKey, gwsOfTerm, refKey, termKey, termsOf } =
   await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
@@ -1149,12 +1149,12 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     {
       name: "ターミナルのタブを足す",
       b: false,
-      act: ({ f }) => f.tabs.addWorkspaceTab(localGws(f, "b").id, "terminal"),
+      act: ({ f }) => f.tabs.newTerminalTabOn(localGws(f, "b").id, LOCAL),
     },
     {
-      name: "ブラウザのタブを足す",
+      name: "空のタブを足す",
       b: true,
-      act: ({ f }) => f.tabs.addWorkspaceTab(localGws(f, "b").id, "browser"),
+      act: ({ f }) => f.emptyTabs.open(localGws(f, "b").id),
     },
   ];
 
@@ -1321,15 +1321,155 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     }
   });
 
-  it("Workspace switcher の名前の欄で作るタブは、フォーカスしているペインの cwd を求める（#558）", async () => {
+  describe("空のタブ", () => {
+    /** 空のタブ 1 つを、新しいタブのコマンドで作って出した所 */
+    async function emptyStart(opts: Parameters<typeof start>[0] = {}) {
+      const x = start({
+        serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+        ...opts,
+      });
+      await settle();
+      const g = () => x.f.workspaces.currentGws()!;
+      x.f.commands.runCommand({ id: "tab.create" });
+      await settle();
+      return { ...x, g, id: x.f.tabs.shownEmptyTab()!.id };
+    }
+
+    it("新しいタブは、空のタブを作って出すだけで、マシンには何も作らない。ターミナルを選ぶと、同じタブがターミナルになる", async () => {
+      const { f, g, id, serve } = await emptyStart();
+      assert.deepEqual(
+        g().tabs.map((t) => t.kind),
+        ["term", "empty"],
+      );
+      assert.equal(serve(LOCAL).created.length, 0);
+      assert.equal(f.commands.shownTabKind(), "empty");
+      // 押し続けても、1 つだけ作る
+      void f.emptyTabs.fill(id, "terminal");
+      await f.emptyTabs.fill(id, "terminal");
+      await settle();
+      assert.equal(serve(LOCAL).created.length, 1);
+      // 同じマシンなので、使っていたペインのフォルダで始める
+      assert.equal(serve(LOCAL).created[0]?.from, "a");
+      const added = serve(LOCAL).workspaces[1]!.id;
+      assert.deepEqual(g().tabs.map(refKey), [
+        termKey(LOCAL, "a"),
+        termKey(LOCAL, added),
+      ]);
+      assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: added });
+      assert.equal(f.tabs.shownEmptyTab(), undefined);
+    });
+
+    it("ブラウザを選ぶと、同じ場所でブラウザのタブになる", async () => {
+      const { f, g, id } = await emptyStart({ browser: true });
+      f.emptyTabs.add(g().id);
+      await f.emptyTabs.fill(id, "browser");
+      await settle();
+      assert.deepEqual(
+        g().tabs.map((t) => t.kind),
+        ["term", "browser", "empty"],
+      );
+      const b = g().tabs[1]!;
+      assert.equal(b.kind === "browser" && b.id, f.pages.shownBrowserTab()?.id);
+    });
+
+    it("DB は、接続を選ぶ Dialog を出し、選ぶと DB のタブになる。やめると、空のタブのまま", async () => {
+      const { f, g, id } = await emptyStart();
+      await f.emptyTabs.fill(id, "db");
+      assert.notEqual(f.db.picker(), null);
+      f.db.closePicker();
+      assert.equal(f.tabs.shownEmptyTab()?.id, id);
+      await f.emptyTabs.fill(id, "db");
+      f.db.choose({
+        target: LOCAL,
+        connection: { name: "main" },
+      } as Parameters<typeof f.db.choose>[0]);
+      await settle();
+      assert.deepEqual(
+        g().tabs.map((t) => t.kind),
+        ["term", "db"],
+      );
+    });
+
+    it("Pane のマシンは、使っていたターミナルのマシン。替えると、そのマシンに作る。作れなければ、空のタブのまま", async () => {
+      const { f, g, id, serve } = await emptyStart({
+        serves: {
+          [LOCAL]: { ids: ["a"], focus: "a" },
+          host1: { ids: ["r"], focus: "r" },
+        },
+      });
+      f.sessions.openAdd();
+      f.sessions.submitAdd("host1", "");
+      await settle();
+      assert.equal(f.emptyTabs.machineOf(id)?.target, LOCAL);
+      assert.deepEqual(
+        f.emptyTabs.machines().map((m) => m.target),
+        [LOCAL, "host1"],
+      );
+      f.emptyTabs.setMachine(id, "gone");
+      // つながっていないマシンを、黙ってほかのマシンに替えない
+      assert.deepEqual(
+        [f.emptyTabs.machineOf(id)?.target, f.emptyTabs.machineOf(id)?.up],
+        ["gone", false],
+      );
+      await f.emptyTabs.fill(id, "terminal");
+      assert.notEqual(f.focusError(), null);
+      assert.equal(f.tabs.shownEmptyTab()?.id, id);
+      f.emptyTabs.setMachine(id, "host1");
+      await f.emptyTabs.fill(id, "terminal");
+      await settle();
+      assert.equal(serve("host1").created.length, 1);
+      assert.equal("from" in serve("host1").created[0]!, false);
+      assert.equal(f.workspaces.focus()?.target, "host1");
+      assert.equal(g().tabs.length, 2);
+    });
+
+    it("空のタブに Pane の操作は無い。閉じる操作は、聞かずにタブを閉じ、前のターミナルに戻る", async () => {
+      const { f, g, ui } = await emptyStart();
+      ui.length = 0;
+      for (const id of ["tab.window", "tab.detach", "pane.resize"] as const) {
+        const before = f.focusError();
+        f.commands.runCommand({ id });
+        assert.notEqual(f.focusError(), before, id);
+      }
+      assert.deepEqual(ui, []);
+      f.commands.runCommand({ id: "pane.close" });
+      await settle();
+      assert.deepEqual(
+        g().tabs.map((t) => t.kind),
+        ["term"],
+      );
+      assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
+    });
+
+    it("終えて開き直しても、空のタブと、付けた名前と、選んだマシンは残る", async () => {
+      const store = memoryStore();
+      const { f, id, quit } = await emptyStart({ store });
+      f.emptyTabs.setMachine(id, LOCAL);
+      f.commands.runCommand({ id: "tab.rename" });
+      f.tabs.submitTabRename("あとで");
+      await settle();
+      quit();
+      const again = start({
+        serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+        store,
+      });
+      await settle();
+      assert.deepEqual(again.f.workspaces.currentGws()!.tabs[1], {
+        kind: "empty",
+        id,
+        target: LOCAL,
+        name: "あとで",
+      });
+    });
+  });
+
+  it("空のタブのワークスペースに足すターミナルのタブは、今のマシンなら、フォーカスしているペインの cwd を求める（#558）", async () => {
     const { f, serve } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
     });
     await settle();
     const gid = f.workspaces.currentGws()!.id;
-    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "");
-    assert.ok("key" in made);
-    await made.key;
+    await f.tabs.newTerminalTabOn(gid, LOCAL);
     await settle();
     assert.equal(serve(LOCAL).created.at(-1)?.from, "a");
   });
@@ -1341,9 +1481,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     const gid = f.workspaces.currentGws()!.id;
     // 偽の kisui serve は workspace.rename を断る
-    const made = f.tabs.createNamedTerminalTab(gid, LOCAL, "名前");
-    assert.ok("key" in made);
-    await made.key;
+    await f.tabs.newTerminalTabOn(gid, LOCAL, "名前");
     await settle();
     const added = serve(LOCAL).workspaces[1]!.id;
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: added });
@@ -1357,7 +1495,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     });
     await settle();
     const gid = f.workspaces.currentGws()!.id;
-    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await f.tabs.newTerminalTabOn(gid, LOCAL);
     await settle();
     assert.equal(serve(LOCAL).workspaces.length, 2);
     const added = serve(LOCAL).workspaces[1]!.id;
@@ -1397,7 +1535,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     });
     await settle();
     const gid = f.workspaces.currentGws()!.id;
-    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await f.tabs.newTerminalTabOn(gid, LOCAL);
     await settle();
     const b = serve(LOCAL).workspaces[1]!.id;
     // 書く前に出していたのは、並びで最初のタブ a（閉じたタブの隣の b ではない）
@@ -1474,7 +1612,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     });
     await settle();
     const gid = f.workspaces.currentGws()!.id;
-    await f.tabs.addWorkspaceTab(gid, "terminal");
+    await f.tabs.newTerminalTabOn(gid, LOCAL);
     await settle();
     f.tabs.selectTab(gid, termKey(LOCAL, "a"));
     await settle();
@@ -1571,13 +1709,13 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const { f, serve } = x;
     const g = f.workspaces.currentGws()!.id;
     const first = f.workspaces.focus()!.id;
-    f.tabs.addWorkspaceTab(g, "terminal");
+    f.tabs.newTerminalTabOn(g, LOCAL);
     await settle();
     const second = f.workspaces.focus()!.id;
-    f.tabs.addWorkspaceTab(g, "terminal");
+    f.tabs.newTerminalTabOn(g, LOCAL);
     await settle();
     const plain = f.workspaces.focus()!.id;
-    f.tabs.addWorkspaceTab(g, "browser");
+    f.tabs.newBrowserTab(f.workspaces.currentGws()!);
     await settle();
     const page = f.pages.shownBrowserTab()!.id;
     const leaf = (ws: string) => paneKey(LOCAL, ws, `t-${ws}`);
@@ -2106,7 +2244,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/x");
   });
 
-  it("名前の欄で今のタブと別のマシンを選ぶと、そのマシンのフォルダは使わず from を付けない（#558）", async () => {
+  it("今のタブと別のマシンにターミナルのタブを足すと、そのマシンのフォルダは使わず from を付けない（#558）", async () => {
     const { f, serve } = start({
       serves: {
         [LOCAL]: { ids: ["a"], focus: "a" },
@@ -2118,9 +2256,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.sessions.submitAdd("host1", "");
     await settle();
     const gid = f.workspaces.currentGws()!.id;
-    const made = f.tabs.createNamedTerminalTab(gid, "host1", "");
-    assert.ok("key" in made);
-    await made.key;
+    await f.tabs.newTerminalTabOn(gid, "host1");
     await settle();
     assert.equal("from" in serve("host1").created.at(-1)!, false);
     assert.equal(serve("host1").created.length, 1);
@@ -2389,7 +2525,6 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "machine.dialog" });
     f.commands.runCommand({ id: "workspace.switch" });
     f.commands.runCommand({ id: "workspace.switch", arg: "tab" });
-    f.commands.runCommand({ id: "workspace.switch", arg: "newTab" });
     f.commands.runCommand({ id: "sidebar.toggle" });
     f.commands.runCommand({ id: "sidebar.resize" });
     f.commands.runCommand({ id: "pane.resize" });
@@ -2398,7 +2533,6 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       "openMachines",
       "openWorkspaceSwitcher ws",
       "openWorkspaceSwitcher tab",
-      "openWorkspaceSwitcher newTab",
       "toggleSidebar",
       "toggleSidebarResize",
       "toggleResizeMode",

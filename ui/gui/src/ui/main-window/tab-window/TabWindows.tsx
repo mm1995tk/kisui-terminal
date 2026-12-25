@@ -16,7 +16,10 @@ import {
 } from "solid-js";
 
 import type { PaneMapPort } from "#apps/terminal/features/paneMap.ts";
-import type { TabKind } from "../../../features/commands/tabWindow.ts";
+import type {
+  TabKind,
+  TabWindowKind,
+} from "../../../features/commands/tabWindow.ts";
 import type { BesideTab } from "../../../features/workspaces/beside.ts";
 import { refKey } from "../../../features/workspaces/model.ts";
 import {
@@ -32,7 +35,7 @@ import { BrowserWindow } from "#apps/browser/ui/BrowserWindow.tsx";
 /** タブの種類ごとの Dialog を出す。出していなければ（open が undefined）何も描かない。 */
 export function TabWindows(props: {
   /** 出している Dialog の種類（リーダーの `a` を押したときに出していたタブの種類）。出していなければ undefined */
-  open: TabKind | undefined;
+  open: TabWindowKind | undefined;
   /** 今出しているタブの種類（Dialog を出している間に変わったら、Dialog を閉じる） */
   shown: TabKind | undefined;
   /** Dialog を閉じる。refocus なら、閉じたあと、今のタブの今の場所（ペイン・SQL の入力欄）にキーを向け直す */

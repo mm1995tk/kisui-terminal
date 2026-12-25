@@ -9,17 +9,19 @@ import (
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// "kisui tab": the tabs of the window (terminal tabs, browser tabs and
-// database tabs), which the window owns. Each command asks the window
-// (window.go). <tab> is the id of a tab ("kisui tab list" prints it) or its
-// name; a name that two tabs have is refused, with the ids to use instead.
+// "kisui tab": the tabs of the window (terminal tabs, browser tabs, database
+// tabs, and tabs with no pane yet), which the window owns. Each command asks
+// the window (window.go). <tab> is the id of a tab ("kisui tab list" prints
+// it) or its name; a name that two tabs have is refused, with the ids to use
+// instead.
 
 // tabInfo is one tab in the answer to "tab.list". "kisui tab list --json"
 // prints these as they are, so the names of the fields are what an agent reads.
 type tabInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Kind is "terminal", "browser" or "database".
+	// Kind is "terminal", "browser", "database", or "empty" (a tab with no
+	// pane yet).
 	Kind string `json:"kind"`
 	// Workspace and WorkspaceName are the id and the name of the workspace of
 	// the window that holds the tab ("--workspace" takes either).

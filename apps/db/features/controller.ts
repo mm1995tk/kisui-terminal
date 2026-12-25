@@ -119,7 +119,7 @@ export type { DbResultTab, DbRun, RunInto } from "./results.ts";
 /** 足したタブ（key）を、ワークスペースの記録の中で、出している Tab に並べる書き換え（workspaces/beside.ts）。 */
 type PlaceTab = (s: GwsState, key: string) => GwsState;
 
-/** 接続を選ぶ Dialog（Workspace switcher の、作るタブの種類の「DB」）に出すもの。 */
+/** 接続を選ぶ Dialog（空のタブの「DB」）に出すもの。 */
 export interface DbPicker {
   /** 開いたタブを足すワークスペース */
   gws: string;
@@ -872,9 +872,9 @@ export function createDbTabs(deps: {
   let pickerGen = 0;
 
   /**
-   * 接続を選ぶ Dialog を出す（Workspace switcher の、作るタブの種類（リーダーの n）の「DB」・サイドバーの「+」のメニューの「DB」）。選んだ接続のタブを、ワークスペース gid
+   * 接続を選ぶ Dialog を出す（空のタブ（リーダーの n）の「DB」）。選んだ接続のタブを、ワークスペース gid
    * （省くと今のワークスペース）に足す。Window がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
-   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）。
+   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）か、空のタブと替える（workspaces/emptyTabs.ts）。
    */
   function openPicker(gid?: string, place?: PlaceTab) {
     const g = gid ?? untrack(currentGws)?.id;

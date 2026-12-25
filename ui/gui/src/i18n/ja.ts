@@ -57,6 +57,8 @@ export const ja: Record<Key, string> = {
   "cannot.pane.none.title": "ここにはペインがありません",
   "cannot.pane.none.text":
     "このワークスペースにはターミナルのタブが無いので、ペインがありません。ターミナルのタブは、リーダーの n で作れます。",
+  "cannot.pane.emptyTab":
+    "空のタブには、まだペインがありません。先に、開くものを選んでください。",
   "leader.machine": "Open the machine list",
   "leader.pane.split.left": "Split to the left",
   "leader.pane.split.down": "Split downward",
@@ -143,7 +145,7 @@ export const ja: Record<Key, string> = {
   "place.machines.terminal":
     "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
+    "Create an empty tab in the current workspace, with the selected machine chosen for its pane",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "候補・履歴の一覧の中だけで効くキーです。",
@@ -184,7 +186,7 @@ export const ja: Record<Key, string> = {
   "place.switcher.go": "Switch to the selected workspace and close the dialog",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
-    "Create a tab in the selected workspace (shows the list of kinds to choose from)",
+    "Create an empty tab in the selected workspace (choose what to open after you go to it)",
   "place.switcher.close":
     "Close the selected workspace (y closes, n or Esc cancels)",
   "place.switcher.reorder": "Move the selected workspace down / up by one",
@@ -195,7 +197,7 @@ export const ja: Record<Key, string> = {
   "place.switcherTabs.toWorkspaces": "Move to the workspace column",
   "place.switcherTabs.show": "Show the selected tab and close the dialog",
   "place.switcherTabs.new":
-    "Create a tab (shows the list of kinds to choose from)",
+    "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
   "place.switcherTabs.reorder": "Move the selected tab down / up by one",
   "place.switcherTabs.hold":
@@ -337,8 +339,6 @@ export const ja: Record<Key, string> = {
   "sidebar.closeTab": "Close tab",
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "{title} にタブを足す",
-  "sidebar.addTerminal": "Terminal",
-  "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
@@ -593,28 +593,20 @@ export const ja: Record<Key, string> = {
   "switcher.empty": "ワークスペースはありません",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTab.incognito": "Private browser",
-  "switcher.newTabPlaceholder": "タブの名前（空ならフォルダ名）",
-  "switcher.newTab.machineGone":
-    "{machine} の接続が切れました。Tab でほかのマシンを選ぶか、つなぎ直してください。",
-  "switcher.keys.machine": "machine",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
   "switcher.keys.newTab": "new tab",
-  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
   "switcher.keys.new": "new workspace",
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
-  "switcher.keys.machineList": "machine list",
   "switcher.foot.ws": "ワークスペース",
   "switcher.foot.tab": "タブ",
   "switcher.foot.window": "このダイアログ",
   "switcher.foot.hold": "タブを移す",
-  "switcher.foot.kinds": "作るタブ",
   "switcher.foot.typing": "名前を入力中",
   "switcher.holding": "{title} を移しています",
   "switcher.dropHere": "ここの一番後ろに入る →",
@@ -1306,15 +1298,36 @@ export const ja: Record<Key, string> = {
   "emptyWorkspace.title": "このワークスペースにはタブがありません",
   "emptyWorkspace.text":
     "ワークスペースを閉じるまで、名前と並び順は残ります。タブを足すと、ここで作業を始められます。",
-  "emptyWorkspace.addTerminal": "New terminal tab",
-  "emptyWorkspace.addBrowser": "New browser tab",
   "emptyWorkspace.closeWorkspace":
     "Close this workspace (from the workspace switcher; confirm with y)",
   "emptyWorkspace.plus": "サイドバーの「+」からもタブを足せます。",
-  "emptyWorkspace.addDb": "Open a database tab",
+  // ---- 空のタブ ----
+  "emptyTab.name": "空のタブ",
+  "emptyTab.title": "このタブで開くものを選んでください",
+  "emptyTab.kind.terminal": "Terminal",
+  "emptyTab.kind.browser": "Browser",
+  "emptyTab.kind.incognito": "Private browser",
+  "emptyTab.kind.db": "Database",
+  "emptyTab.machine": "マシン",
+  "emptyTab.machineGone":
+    "{machine} の接続が切れました。ほかのマシンを選ぶか、つなぎ直してください。",
+  "emptyTab.keys.close": "close tab",
+  "emptyTab.keys.help": "key list",
+  "place.emptyTab.title": "Empty tab",
+  "place.emptyTab.lead":
+    "空のタブを出している間に効くキーです。選んだ種類のペインが、このタブにできます。",
+  "place.emptyTab.nextPrev": "Select the next / previous kind",
+  "place.emptyTab.open": "Open the selected kind",
+  "place.emptyTab.terminal": "Open a terminal",
+  "place.emptyTab.browser": "Open a browser page",
+  "place.emptyTab.incognito": "Open a private browser page",
+  "place.emptyTab.db": "Open a database (choose a connection)",
+  "place.emptyTab.machine":
+    "Switch to the next / previous machine (when two or more are connected)",
+  "place.emptyTab.close": "Close this tab",
   // ---- DB のタブ（#347）----
   "leader.db.open": "Open a database tab",
-  "sidebar.addDb": "Database",
+  "termTab.tip": "{machine}：{folder}",
   "dbTab.tip": "{machine} の {connection}",
   "place.db.title": "Database tab",
   "place.db.lead":
