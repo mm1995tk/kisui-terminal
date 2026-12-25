@@ -314,7 +314,7 @@ export function createWorkspaces(deps: {
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
+   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（空のタブの「ターミナル」・`tab.new`）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
    * by は、人が作るのか、アプリが自分で作るのか（arrival）。
    */
   async function createMachineWorkspaceBy(

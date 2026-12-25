@@ -54,7 +54,6 @@ export function EmptyTab(props: {
   const { view } = props;
   let list!: HTMLDivElement;
   const [at, setAt] = createSignal(0);
-  const [listOpen, setListOpen] = createSignal(false);
   onMount(() => view.focusRef(() => list.focus()));
   onCleanup(() => view.focusRef(undefined));
 
@@ -108,8 +107,9 @@ export function EmptyTab(props: {
       onFocusIn={view.onFocus}
       onMouseDown={(e) => {
         // 画面のどこを押しても、キーは種類の一覧に置く
+        // （マシンの一覧と、開け閉めするボタンは、自分で受ける。ほかを押すと一覧は閉じる）
         e.preventDefault();
-        if (!listOpen()) list.focus();
+        if (!(e.target as Element).closest(`.${styles.pick}`)) list.focus();
       }}
     >
       <div class={styles.scroll}>
@@ -143,54 +143,13 @@ export function EmptyTab(props: {
               )}
             </For>
           </div>
-          <Show when={canPick() && props.machine}>
-            {(m) => (
-              <div class={styles.machine}>
-                <span class={styles.text}>{T("emptyTab.machine")}</span>
-                <span class={styles.pick}>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-haspopup="listbox"
-                    aria-expanded={listOpen() ? "true" : "false"}
-                    onClick={() => {
-                      const open = !listOpen();
-                      setListOpen(open);
-                      if (!open) list.focus();
-                    }}
-                  >
-                    <MachineDot machine={m()} />
-                    <span>{m().label}</span>
-                    <span class={styles.caret} aria-hidden="true">
-                      ▾
-                    </span>
-                  </button>
-                  <Show when={listOpen()}>
-                    <MachineList
-                      machines={props.machines}
-                      selected={m().target}
-                      onChoose={(t) => {
-                        props.onMachine(t);
-                        list.focus();
-                      }}
-                      onClose={(byKey) => {
-                        setListOpen(false);
-                        if (byKey) list.focus();
-                      }}
-                    />
-                  </Show>
-                </span>
-                <Kbd>Tab</Kbd>
-              </div>
-            )}
-          </Show>
-          <Show when={props.machine && !props.machine.up && props.machine}>
-            {(m) => (
-              <p class={styles.gone} role="alert">
-                {T("emptyTab.machineGone", { machine: m().label })}
-              </p>
-            )}
-          </Show>
+          <MachineField
+            machines={props.machines}
+            machine={props.machine}
+            canPick={canPick()}
+            onMachine={props.onMachine}
+            focusKinds={() => list.focus()}
+          />
           <KeyHints
             items={[
               { keys: ["x"], label: T("emptyTab.keys.close") },
@@ -200,5 +159,70 @@ export function EmptyTab(props: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Pane を作るマシンの欄：替える先があるときだけ、マシンの名前（押すと一覧）を出す。選んだマシンが切れていれば、その文も出す。 */
+function MachineField(props: {
+  machines: readonly MachineChoice[];
+  machine: MachineChoice | undefined;
+  /** 替える先のマシンがあるか */
+  canPick: boolean;
+  onMachine: (target: string) => void;
+  /** キーを種類の一覧に戻す */
+  focusKinds: () => void;
+}): JSX.Element {
+  /** マシンの一覧を開いているか */
+  const [open, setOpen] = createSignal(false);
+  return (
+    <>
+      <Show when={props.canPick && props.machine}>
+        {(m) => (
+          <div class={styles.machine}>
+            <span class={styles.text}>{T("emptyTab.machine")}</span>
+            <span class={styles.pick}>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-haspopup="listbox"
+                aria-expanded={open() ? "true" : "false"}
+                onClick={() => {
+                  if (open()) props.focusKinds();
+                  else setOpen(true);
+                }}
+              >
+                <MachineDot machine={m()} />
+                <span>{m().label}</span>
+                <span class={styles.caret} aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+              <Show when={open()}>
+                <MachineList
+                  machines={props.machines}
+                  selected={m().target}
+                  onChoose={(t) => {
+                    props.onMachine(t);
+                    props.focusKinds();
+                  }}
+                  onClose={(byKey) => {
+                    setOpen(false);
+                    if (byKey) props.focusKinds();
+                  }}
+                />
+              </Show>
+            </span>
+            <Kbd>Tab</Kbd>
+          </div>
+        )}
+      </Show>
+      <Show when={props.machine && !props.machine.up && props.machine}>
+        {(m) => (
+          <p class={styles.gone} role="alert">
+            {T("emptyTab.machineGone", { machine: m().label })}
+          </p>
+        )}
+      </Show>
+    </>
   );
 }

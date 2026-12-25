@@ -7,16 +7,19 @@
 // - マシンは Pane ごとに決まる。空のタブで選んだマシンは、これから作る Pane のもので、タブのものではない。
 //
 // 画面にも Tauri にも触らない。
-import { batch, untrack } from "solid-js";
+import { batch, createEffect, untrack } from "solid-js";
 
 import type { What } from "#apps/terminal/features/paneMap.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { Sessions } from "../sessions/controller.ts";
+import { LOCAL } from "../sessions/shell.ts";
 import { T } from "../../i18n/index.ts";
 import type { Workspaces } from "./controller.ts";
 import {
   addEmptyTab,
   browserKey,
+  browserOriginOf,
   emptyKey,
   emptyTabOf,
   fillEmpty,
@@ -25,6 +28,7 @@ import {
   repTerm,
   setEmptyTarget,
   type EmptyRef,
+  type Gws,
 } from "./model.ts";
 import type { Tabs } from "./tabs/controller.ts";
 
@@ -51,8 +55,13 @@ export function createEmptyTabs(deps: {
   >;
   tabs: Pick<
     Tabs,
-    "activateTab" | "newTerminalTabOn" | "newBrowserTab" | "closePage"
+    | "activateTab"
+    | "newTerminalTabOn"
+    | "newBrowserTab"
+    | "closePage"
+    | "shownEmptyTab"
   >;
+  browserTabs: Pick<BrowserTabs, "tabs">;
   db: Pick<DbTabs, "openPicker">;
   /** 内蔵ブラウザを使えるか */
   browser: boolean;
@@ -65,15 +74,18 @@ export function createEmptyTabs(deps: {
     : ["terminal", "db"];
 
   /**
-   * ワークスペース gid の一番後ろに、空のタブを足す（出すタブは変えない）。target は、Pane を作るマシンとして選んでおくもの。
+   * ワークスペース gid の一番後ろに、空のタブを足す（出すタブは変えない）。target は、Pane を作るマシンとして選んでおくもの
+   * （省くと defaultMachine。ここで決めて記録に入れるので、あとでそのマシンが切れても、ほかのマシンに替わらない）。
    * 足したタブの key を返す。ワークスペースが無ければ undefined。
    */
   function add(gid: string, target?: string): string | undefined {
-    if (!untrack(gws).list.some((g) => g.id === gid)) return undefined;
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    if (!g) return undefined;
+    const machine = target ?? untrack(() => defaultMachine(g)?.target);
     const ref: EmptyRef = {
       kind: "empty",
       id: newEmptyTabId(),
-      ...(target === undefined ? {} : { target }),
+      ...(machine === undefined ? {} : { target: machine }),
     };
     setGws((s) => addEmptyTab(s, gid, ref));
     return emptyKey(ref.id);
@@ -99,23 +111,45 @@ export function createEmptyTabs(deps: {
   const machines = (): MachineChoice[] =>
     deps.workspaces.creatable().map((m) => choiceOf(m.target));
 
+  /** ワークスペース g に足すブラウザのタブの、ふだんの「開いたところ」。 */
+  const usualOrigin = (g: Gws) =>
+    browserOriginOf(
+      g,
+      deps.browserTabs.tabs().tabs,
+      deps.workspaces.currentTarget() ?? LOCAL,
+    );
+
   /**
-   * 空のタブ id の Pane を作るマシン。選んだマシンがあれば、切れていてもそれ（黙ってほかのマシンに替えない）。選んでいなければ、
-   * そのワークスペースで最後に使ったターミナルのマシン、無ければ今いるマシン、それも無ければ最初のつながっているマシン。
-   * つながっているマシンが 1 つも無ければ undefined。
+   * ワークスペース g の空のタブに、初めに選んでおくマシン。つながっているもののうち、g で最後に使ったターミナルのマシン、無ければ
+   * g のブラウザのタブと同じマシン、今いるマシン、それも無ければ最初のもの。つながっているマシンが 1 つも無ければ undefined。
    */
-  function machineOf(id: string): MachineChoice | undefined {
-    const chosen = emptyTabOf(gws(), id)?.target;
-    if (chosen !== undefined) return choiceOf(chosen);
+  function defaultMachine(g: Gws): MachineChoice | undefined {
     const all = machines();
-    const g = gwsOfTab(gws(), emptyKey(id));
     const up = (t: string) => all.some((m) => m.target === t);
     const want = [
-      g && repTerm(g, deps.workspaces.focus(), up)?.target,
+      repTerm(g, deps.workspaces.focus(), up)?.target,
+      usualOrigin(g).target,
       deps.workspaces.currentTarget(),
     ].find((t) => t != null && up(t));
     return all.find((m) => m.target === want) ?? all[0];
   }
+
+  /**
+   * 空のタブ id の Pane を作るマシン。決めてあれば、切れていてもそれ（黙ってほかのマシンに替えない）。つながっているマシンが無いときに
+   * 作ったタブは、まだ決めていないので undefined（つながると、下の createEffect が決める）。
+   */
+  function machineOf(id: string): MachineChoice | undefined {
+    const chosen = emptyTabOf(gws(), id)?.target;
+    return chosen === undefined ? undefined : choiceOf(chosen);
+  }
+
+  createEffect(() => {
+    const ref = deps.tabs.shownEmptyTab();
+    if (!ref || ref.target !== undefined) return;
+    const g = gwsOfTab(gws(), emptyKey(ref.id));
+    const m = g && defaultMachine(g);
+    if (m) setMachine(ref.id, m.target);
+  });
 
   /** 空のタブ id の Pane を作るマシンを選ぶ。 */
   const setMachine = (id: string, target: string): void =>
@@ -157,11 +191,13 @@ export function createEmptyTabs(deps: {
     }
     if (!deps.browser) return;
     batch(() => {
-      // 開いたところ（リモートの localhost をどのマシンの中継で開くか）は、選んだマシン。選んでいなければ、ふだんの決め方
+      // 開いたところ（リモートの localhost をどのマシンの中継で開くか）は、選んだマシン。ふだんの決め方と同じマシンなら、それに合わせる
       const tab = deps.tabs.newBrowserTab(
         g,
         kind === "incognito",
-        ref.target === undefined ? undefined : { target: ref.target, ws: "" },
+        !m || m.target === untrack(() => usualOrigin(g)).target
+          ? undefined
+          : { target: m.target, ws: "" },
       );
       setGws((s) => fillEmpty(s, id, browserKey(tab)));
     });
