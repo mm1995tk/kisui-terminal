@@ -262,6 +262,8 @@ export function createPageViews(props: {
     }
     layerBusy = true;
     const gen = layerGen;
+    // 前に戻すと頼んだら、済む前から印を付ける（済むまでの間に動かし始めると、途中でページが上に出る）
+    if (!floating) setPagesFront(true);
     Promise.all(todo.map((id) => layerTab(id, floating)))
       .then(() => {
         if (gen !== layerGen) return;
@@ -273,7 +275,7 @@ export function createPageViews(props: {
           for (const id of todo) inFront.add(id);
         }
         setFrost(floating);
-        setPagesFront(!floating);
+        if (floating) setPagesFront(false);
         cutGround(ids);
         // 画面を前に出した（キーも画面に向いた）あと、ページを前に戻すとき、画面のどこにもキーが無ければ、ページに戻す
         if (!floating && wantFocus === null && nothingFocused())
