@@ -1,7 +1,7 @@
 // `kisui workspace`（#512）：Pane の中のコマンドが Window に頼む、Workspace の一覧と操作（new・rename・close・move・show）。
 // commands/windowRun.ts の受け持ちの表を作る。行うことは、キー操作の Command（workspace.new・workspace.rename・workspace.close・
 // workspace.move と、workspace.step・workspace.nth・workspace.last の行き先）と同じで、違いは、相手の Workspace を引数（id か名前）で
-// 指すことと、Dialog を出さないこと。Dialog を開くだけの workspace.switch は CLI にしない。画面にも Tauri にも触らない。
+// 指すことと、Dialog を出さないこと。画面で選ぶだけの workspace.switch は CLI にしない。画面にも Tauri にも触らない。
 //
 // 届く範囲：Workspace は Machine をまたいで Tab を束ねるので、Tab ごとに決める（sessions/machines.ts の windowReachAllowed。`kisui tab` と同じ）。
 //   - Machine from の Pane に見える・指せる Workspace は、届く Tab を 1 つでも持つものと、Tab の無いもの。Tab の数は、届く Tab だけを数える。

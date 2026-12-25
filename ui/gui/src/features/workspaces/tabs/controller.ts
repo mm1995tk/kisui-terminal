@@ -1,8 +1,15 @@
-// ワークスペースの中のタブ（ターミナルのタブ・ブラウザのタブ・DB のタブ）の、追加・削除・並び順・選択・名前の変更。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。
+// ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・削除・並び順・選択・名前の変更。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
 // 画面にも Tauri にも触らない。
 import { T } from "../../../i18n/index.ts";
-import { batch, createEffect, createSignal, on, untrack } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  untrack,
+} from "solid-js";
 
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
@@ -35,6 +42,7 @@ import {
   browserOriginOf,
   dbKey,
   dropTerm,
+  emptyKey,
   gwsOfBrowser,
   gwsOfDb,
   gwsOfTab,
@@ -45,9 +53,11 @@ import {
   refKey,
   removeBrowser,
   removeDb,
+  removeEmptyTab,
   renamePage,
   repTerm,
   setActiveTerm,
+  shownEmpty,
   shownPage,
   shownTabKey,
   steppableTabs,
@@ -55,10 +65,10 @@ import {
   termsOf,
   visibleTabs,
   dbRefLabel,
-  type BrowserRef,
-  type DbRef,
+  type EmptyRef,
   type Gws,
   type GwsState,
+  type PageRef,
   type TabRef,
 } from "../model.ts";
 import {
@@ -72,10 +82,6 @@ import {
 } from "../mixed.ts";
 import { band, unsetTitle, type Step } from "../rows.ts";
 
-/** 「+」のメニューで選べるタブの種類。incognito は、シークレットのブラウザのタブ。 */
-export type NewTabKind =
-  "terminal" | "terminal.pick" | "browser" | "incognito" | "db";
-
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;
 
@@ -86,7 +92,7 @@ export function createTabs(deps: {
   browserTabs: BrowserTabs;
   pages: Pick<Pages, "shownBrowserTab" | "openNewTab" | "openUrlTab">;
   /** DB のタブ（#347） */
-  db: Pick<DbTabs, "shownDbTab" | "openPicker" | "hasUnrunSql">;
+  db: Pick<DbTabs, "shownDbTab" | "hasUnrunSql">;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -144,7 +150,24 @@ export function createTabs(deps: {
     setGws((x) => removeDb(x, id));
     if (g && next) activateTab(g.id, next);
   }
-  /** ワークスペース g が今出しているページのタブ（ブラウザのタブか DB のタブ）の id（ターミナルのタブを出していれば undefined。model.ts の shownPage）。 */
+  /** 空のタブを閉じる。出していたタブなら、同じワークスペースの次のタブ（無ければ前のタブ）を出す。 */
+  function removeEmpty(id: string) {
+    const g = gwsOfTab(untrack(gws), emptyKey(id));
+    const next = g && shownIdOf(g) === id ? after(g, emptyKey(id)) : undefined;
+    setTabs((s) => dropView(s, id));
+    setGws((x) => removeEmptyTab(x, id));
+    if (g && next) activateTab(g.id, next);
+  }
+  /** 今いるワークスペースで出している空のタブ。ほかのタブを出していれば undefined。 */
+  const shownEmptyTab = createMemo((): EmptyRef | undefined => {
+    const g = currentGws();
+    if (!g) return undefined;
+    const t = tabs();
+    return shownEmpty(g, t.views[g.id], (id) =>
+      t.tabs.some((x) => x.id === id),
+    );
+  });
+  /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。model.ts の shownPage）。 */
   function shownIdOf(g: Gws): string | undefined {
     const t = untrack(tabs);
     return shownPage(g, t.views[g.id], (id) => t.tabs.some((x) => x.id === id))
@@ -308,7 +331,13 @@ export function createTabs(deps: {
   }
 
   /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
-  function closeContent(ref: BrowserRef | DbRef) {
+  function closeContent(ref: PageRef) {
+    if (ref.kind === "empty") {
+      const shown = shownEmptyTab()?.id === ref.id;
+      removeEmpty(ref.id);
+      if (shown) focusTerminal();
+      return;
+    }
     if (ref.kind === "db") {
       const shown = deps.db.shownDbTab()?.id === ref.id;
       removeDbTab(ref.id);
@@ -454,6 +483,8 @@ export function createTabs(deps: {
       };
     if (ref.kind === "db")
       return { current: ref.name ?? "", auto: dbRefLabel(ref) };
+    if (ref.kind === "empty")
+      return { current: ref.name ?? "", auto: T("emptyTab.name") };
     const w = untrack(workspaces)[ref.target]?.find((x) => x.id === ref.ws);
     return {
       current: w?.label ?? "",
@@ -543,7 +574,7 @@ export function createTabs(deps: {
     if (byKey) focusTerminal();
   }
 
-  // タブを足すマシンを選んでいる Dialog（「+」のメニューの「ターミナル（マシンを選ぶ）」）。足すワークスペースの id
+  // タブを足すマシンを選んでいる Dialog（コマンド tab.newPick）。足すワークスペースの id
   const [pickingFor, setPickingFor] = createSignal<string | null>(null);
 
   /**
@@ -566,31 +597,22 @@ export function createTabs(deps: {
   }
 
   /**
-   * 「+」のメニューで選んだタブを、ワークスペース gid に足す。選んでいないワークスペースなら、先にそこへ移ってから動く。
-   * 中身は newTerminalTab・newBrowserTab で、キーを付けるとき（#235）もこの 2 つを使う。
+   * コマンド tab.new・tab.newPick：今いるワークスペースに、ターミナルのタブをすぐに足す。pick なら、マシンを選ぶ Dialog を出す。
+   * そうでなければ、今のターミナルのタブと同じマシンとフォルダで始める（無ければ、同じマシンにする元のタブが無いので、マシンを選ぶ）。
    */
-  async function addWorkspaceTab(gid: string, what: NewTabKind) {
-    const g = untrack(gws).list.find((x) => x.id === gid);
+  async function addTerminalTab(pick: boolean): Promise<void> {
+    const g = untrack(currentGws);
     if (!g) return;
-    // 今のタブは、フォーカスが移る前に 1 回だけ決める（待ったあとに読み直さない）
-    const s = startFrom(g);
-    const inside = untrack(currentGws)?.id === gid;
-    if (!inside) {
-      if (s) await switchWorkspace(s.target, s.from);
-      else showGws(gid);
-    }
-    if (what === "browser" || what === "incognito")
-      newBrowserTab(g, what === "incognito");
-    else if (what === "db") deps.db.openPicker(gid);
-    // ターミナルのタブが無いワークスペースには、同じマシン・フォルダにする元のタブが無いので、マシンを選ぶ（tab.newPick と同じ）
-    else if (what === "terminal.pick" || !s) void newTerminalTab(gid);
-    else void newTerminalTab(gid, s.target, s.dir, undefined, s.from);
+    const s = pick ? undefined : startFrom(g);
+    if (s) await newTerminalTab(g.id, s.target, s.dir, undefined, s.from);
+    else await newTerminalTab(g.id);
   }
 
   /**
    * ワークスペース gid にターミナルのタブを足す。target があればそのマシンに、無ければマシンを選ぶ Dialog を出して、選んだマシンに。
    * from（今のタブ）があれば、そのフォーカスしているペインの cwd で、無ければ dir のフォルダで始める。どちらも無ければ、マシンの start_dir で始まる（マシンを選ぶときは、別のマシンのフォルダは使えない）。
-   * name があれば（Workspace switcher の入力欄）、その名前にする。作ったタブの key を返す（作れなければ undefined）。
+   * name があれば、その名前にする。place は、足した記録と、そのタブの key を受けて、置く場所を変える（省くと、一番後ろ）。
+   * 作ったタブの key を返す（作れなければ undefined）。
    */
   async function newTerminalTab(
     gid: string,
@@ -598,6 +620,7 @@ export function createTabs(deps: {
     dir?: string,
     name?: string,
     from?: WorkspaceId,
+    place: (s: GwsState, key: string) => GwsState = (s) => s,
   ): Promise<string | undefined> {
     if (target === undefined) {
       if (creatable().length === 0)
@@ -610,7 +633,7 @@ export function createTabs(deps: {
       target,
       "err.tab.add",
       (id) => {
-        setGws((x) => addTerm(x, gid, target, id));
+        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id)));
         setTabs((t) => showTab(t, gid, null));
       },
       dir,
@@ -813,35 +836,21 @@ export function createTabs(deps: {
   }
 
   /**
-   * Workspace switcher の「タブを作る」入力欄で決めた：ワークスペース gid の machine に、name の名前のターミナルのタブを作る（空ならマシンの自動の名前）。
-   * 名前の決まりに合わなければ、何も作らず理由を返す。作れたら、作ったタブの key（作れなければ undefined）を、待てる形で返す。
+   * ワークスペース gid に、マシン machine のターミナルのタブを足す（空のタブで「ターミナル」を選んだとき）。name と place は
+   * newTerminalTab と同じ。今のターミナルのタブと同じマシンなら、フォーカスしているペインの cwd で始める（#558）。別のマシンのフォルダは
+   * 使えない。
    */
-  function createNamedTerminalTab(
+  function newTerminalTabOn(
     gid: string,
     machine: string,
-    name: string,
-  ): { error: string } | { key: Promise<string | undefined> } {
-    const bad = nameErrorText(name);
-    if (bad) return { error: bad };
-    // 今のターミナルのタブと同じマシンなら、「+」のメニューと同じく、フォーカスしているペインの cwd で始める（#558）。別のマシンのフォルダは使えない
+    name?: string,
+    place?: (s: GwsState, key: string) => GwsState,
+  ): Promise<string | undefined> {
     const g = untrack(gws).list.find((x) => x.id === gid);
     const st = g ? startFrom(g) : undefined;
-    if (st && st.target === machine)
-      return { key: newTerminalTab(gid, machine, st.dir, name, st.from) };
-    return { key: newTerminalTab(gid, machine, undefined, name) };
-  }
-
-  /**
-   * Workspace switcher の、作るタブの種類の「ブラウザ」「シークレット」：ワークスペース gid に、新しいタブのページのブラウザのタブ（incognito ならシークレットのタブ）を開く（今いるワークスペースは変えない）。
-   * 開いたタブの key を返す（ワークスペースが無ければ undefined）。
-   */
-  function openNewBrowserTabIn(
-    gid: string,
-    incognito = false,
-  ): string | undefined {
-    const g = untrack(gws).list.find((x) => x.id === gid);
-    if (!g) return undefined;
-    return browserKey(newBrowserTab(g, incognito));
+    return st && st.target === machine
+      ? newTerminalTab(gid, machine, st.dir, name, st.from, place)
+      : newTerminalTab(gid, machine, undefined, name, undefined, place);
   }
 
   /** ワークスペース g にブラウザのタブを足す（新しいタブのページを出す。incognito ならシークレットのタブ。browser.new・browser.incognito と同じ）。 */
@@ -900,12 +909,14 @@ export function createTabs(deps: {
   /** ブラウザのタブ id のタブがまだあるか（サイドバーに出るか）。 */
   const hasBrowserTab = (id: string) => tabs().tabs.some((t) => t.id === id);
 
-  /** 今出しているタブの key（refKey）。ブラウザのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ。無ければ undefined。 */
+  /** 今出しているタブの key（refKey）。ページのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ。無ければ undefined。 */
   function currentTabKey(): string | undefined {
     const b = shownBrowserTab();
     if (b) return browserKey(b.id);
     const d = deps.db.shownDbTab();
     if (d) return dbKey(d.id);
+    const e = shownEmptyTab();
+    if (e) return emptyKey(e.id);
     // キーで移っている途中（返事が返るまで focus() が前のまま）は、向かっている先から数える（続けて押せるように）
     const f = deps.workspaces.heading() ?? untrack(focus);
     return f ? termKey(f.target, f.id) : undefined;
@@ -1051,6 +1062,8 @@ export function createTabs(deps: {
   }
 
   return {
+    /** 今いるワークスペースで出している空のタブ（出していなければ undefined） */
+    shownEmptyTab,
     removeTab,
     activateTab,
     selectTab,
@@ -1076,15 +1089,12 @@ export function createTabs(deps: {
     /** タブを足すマシンを選んでいる途中の、足す先のワークスペースの id（無ければ null） */
     pickingFor,
     closeTabMachinePicker: () => setPickingFor(null),
-    addWorkspaceTab,
+    addTerminalTab,
     newTerminalTab,
     newTerminalTabAt,
     newTerminalTabBeside,
     newCommandTabAt,
-    createNamedTerminalTab,
-    openNewBrowserTabIn,
-    /** Workspace switcher の、作るタブの種類の「DB」：接続を選ぶ Dialog を出す。選んだ接続のタブは、ワークスペース gid に入る（今いるワークスペースは、選ぶまで変えない） */
-    openDbPickerIn: (gid: string) => deps.db.openPicker(gid),
+    newTerminalTabOn,
     newBrowserTab,
     newBrowserTabAt,
     browserOrigin,

@@ -61,6 +61,7 @@ function setup() {
       connected: () => true,
       activate: () => {},
       openSwitcher: () => {},
+      newTab: () => {},
       report: () => {},
       cannot: () => {},
     }),

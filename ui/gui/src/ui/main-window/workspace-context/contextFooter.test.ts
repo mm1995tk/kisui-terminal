@@ -64,12 +64,22 @@ const footer = (
 ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-  it("URL には Enter o w e y d を、このワークスペースの行に a m を、Global context の行に A M を出す", () => {
+  it("URL には Enter o w e y d を、このワークスペースの行に a m を出す。Global context の行を選んでいれば、足す先は Global context", () => {
     assert.deepEqual(shown(footer(url)), [
       ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
       ["This workspace", ["a", "m"]],
-      ["Global context", ["A", "M"]],
     ]);
+    assert.deepEqual(
+      shown(
+        contextDialogFooter({
+          mode: "list",
+          selected: url,
+          scope: "global",
+          cannotDo: can,
+        }),
+      )[1],
+      ["Global context", ["a", "m"]],
+    );
   });
 
   it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
@@ -113,7 +123,6 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     assert.deepEqual(shown(footer(undefined)), [
       ["Selected item", []],
       ["This workspace", ["a", "m"]],
-      ["Global context", ["A", "M"]],
     ]);
   });
 

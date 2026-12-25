@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { confirmKey } from "../../components/confirmKey.ts";
-import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { popupMenuKey } from "../../modules/popup-menu/popupMenuKey.ts";
-import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
+import { confirmKey } from "../../../components/confirmKey.ts";
+import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
 import {
   COMMON_KEYS,
   placeKeys,
   type FooterRow,
-} from "../../../features/commands/placeKeys.ts";
+} from "../../../../features/commands/placeKeys.ts";
 import {
   holdKey,
+  numberAt,
   switcherFooter,
   switcherKey,
   type SwitcherState,
@@ -61,11 +60,25 @@ describe("Workspace switcher のキー", () => {
     assert.equal(switcherKey(key("l", { keyCode: 229 })), null);
   });
 
-  it("Enter で開く。Tab と 1〜9 は受けない（j k で選ぶ）", () => {
+  it("Enter で開き、Esc でやめる。Tab は受けない", () => {
     assert.deepEqual(switcherKey(key("Enter")), { kind: "go" });
+    assert.deepEqual(switcherKey(key("Escape")), { kind: "cancel" });
+    assert.equal(switcherKey(key("Escape", { isComposing: true })), null);
     assert.equal(switcherKey(key("Tab")), null);
-    assert.equal(switcherKey(key("1")), null);
-    assert.equal(switcherKey(key("9")), null);
+  });
+
+  it("1〜9 で、その番号の行を開く。0 と、修飾キーを重ねたもの・変換中は受けない", () => {
+    assert.deepEqual(switcherKey(key("1")), { kind: "number", n: 1 });
+    assert.deepEqual(switcherKey(key("9")), { kind: "number", n: 9 });
+    assert.equal(switcherKey(key("0")), null);
+    assert.equal(switcherKey(key("1", { metaKey: true })), null);
+    assert.equal(switcherKey(key("1", { isComposing: true })), null);
+  });
+
+  it("番号は、上から 9 行目までに付く", () => {
+    assert.equal(numberAt(0), 1);
+    assert.equal(numberAt(8), 9);
+    assert.equal(numberAt(9), undefined);
   });
 
   it("n は作り、r は名前を変え、x は閉じる", () => {
@@ -76,7 +89,7 @@ describe("Workspace switcher のキー", () => {
     assert.equal(switcherKey(key("n", { metaKey: true })), null);
   });
 
-  it("N（Shift+n）は、どちらの列でもタブを作る（作るタブの種類を選ぶ間にする）。Cmd・Ctrl・Alt を重ねたものと変換中のキーは受けない", () => {
+  it("N（Shift+n）は、どちらの列でも空のタブを作る。Cmd・Ctrl・Alt を重ねたものと変換中のキーは受けない", () => {
     assert.deepEqual(switcherKey(key("N", { shiftKey: true })), {
       kind: "newTab",
     });
@@ -110,34 +123,25 @@ describe("Workspace switcher のキー", () => {
   });
 });
 
-describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）", () => {
-  const all = newTabKinds(true);
+describe("Key footer（共通フッタ）の今効く操作（#487）", () => {
   const states: SwitcherState[] = [
     { mode: "hold" },
-    { mode: "kinds", kinds: all },
-    { mode: "kinds", kinds: newTabKinds(false) },
-    { mode: "typing", newTab: true },
-    { mode: "typing", newTab: false },
+    { mode: "typing" },
     { mode: "confirm" },
-    { mode: "tab" },
-    { mode: "ws", hasWs: true },
-    { mode: "ws", hasWs: false },
+    { mode: "tab", wsShown: true },
+    { mode: "tab", wsShown: false },
+    { mode: "ws", hasWs: true, hasTabs: true },
+    { mode: "ws", hasWs: true, hasTabs: false },
+    { mode: "ws", hasWs: false, hasTabs: false },
   ];
   /** その状態でキーを受ける判定 */
   const judge = (s: SwitcherState) => (k: KeyLike) => {
     switch (s.mode) {
       case "hold":
         return holdKey(k);
-      case "kinds":
-        // 種類の字は、メニュー（PopupMenu）が受ける。実際にメニューの項目が持つ字（newTabMenuItems）を、popupMenuKey に通す
-        return popupMenuKey(
-          k,
-          newTabMenuItems(s.kinds.includes("browser"), () => {}).map(
-            (i) => i.key,
-          ),
-        );
       case "typing":
-        return newTabInputKey(k);
+        // 字は入力欄に入る（Key footer に操作を出さない）
+        return null;
       case "confirm":
         return confirmKey(k);
       default:
@@ -161,10 +165,13 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
         }
   });
 
-  it("`?` の一覧の表の操作は、どれも、ワークスペースの列かタブの列の Key footer に出る（`?` を開かなくても分かる）。どこでも同じキーは除く", () => {
+  it("`?` の一覧の表の操作は、どれも、ワークスペースの列かタブの列の Key footer に出る（`?` を開かなくても分かる）。どこでも同じキーと、行の右に出ている番号は除く", () => {
     const onFooter = new Set(
       (
-        [{ mode: "tab" }, { mode: "ws", hasWs: true }] as SwitcherState[]
+        [
+          { mode: "tab", wsShown: true },
+          { mode: "ws", hasWs: true, hasTabs: true },
+        ] as SwitcherState[]
       ).flatMap((s) =>
         switcherFooter(s).flatMap((r) => r.items.flatMap((i) => i.probes)),
       ),
@@ -172,36 +179,40 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     for (const place of ["switcher", "switcherTabs"] as const)
       for (const r of placeKeys()[place].rows)
         for (const p of r.probes)
-          if (!COMMON_KEYS.has(p)) assert.ok(onFooter.has(p), `${place}: ${p}`);
+          if (!COMMON_KEYS.has(p) && !/^[1-9]$/.test(p))
+            assert.ok(onFooter.has(p), `${place}: ${p}`);
   });
 
-  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる間：つかんでいる間・種類を選ぶ間・マシンの一覧を開く ↓ を除く）", () => {
-    for (const s of states.filter(
-      (s) =>
-        s.mode !== "hold" &&
-        s.mode !== "kinds" &&
-        !(s.mode === "typing" && s.newTab),
-    ))
+  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間と、ワークスペースの一覧を出す h・閉じる l を除く）", () => {
+    const columns = new Set(["h", "l", "ArrowLeft", "ArrowRight"]);
+    for (const s of states.filter((s) => s.mode !== "hold"))
       for (const r of switcherFooter(s))
         for (const i of r.items)
           for (const p of i.probes)
-            assert.ok(!COMMON_KEYS.has(p), `${s.mode}: ${p}`);
+            assert.ok(columns.has(p) || !COMMON_KEYS.has(p), `${s.mode}: ${p}`);
   });
 
-  it("ワークスペースの列：ワークスペースへの操作と、この Dialog の操作（ワークスペースを作る）の 2 行。ワークスペースが無ければ、1 行目は見出しだけ", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: true })), [
-      ["Workspace", ["N", "r", "x", "J K"]],
-      ["Dialog", ["n"]],
-    ]);
-    assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: false })), [
-      ["Workspace", []],
-      ["Dialog", ["n"]],
-    ]);
+  it("ワークスペースの列：1 行。ワークスペースが無ければ作る操作だけ、タブが無ければ一覧を閉じる l は出さない", () => {
+    assert.deepEqual(
+      shown(switcherFooter({ mode: "ws", hasWs: true, hasTabs: true })),
+      [["Workspace", ["N", "r", "x", "J K", "n", "l"]]],
+    );
+    assert.deepEqual(
+      shown(switcherFooter({ mode: "ws", hasWs: true, hasTabs: false })),
+      [["Workspace", ["N", "r", "x", "J K", "n"]]],
+    );
+    assert.deepEqual(
+      shown(switcherFooter({ mode: "ws", hasWs: false, hasTabs: false })),
+      [["Workspace", ["n"]]],
+    );
   });
 
-  it("タブの列：選んでいるタブへの操作の 1 行", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "tab" })), [
-      ["Tab", ["r", "x", "J K", "m", "n"]],
+  it("タブの列：1 行。ワークスペースの一覧をまだ出していなければ出す h、出していれば閉じる l も出す", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: true })), [
+      ["Tab", ["r", "x", "J K", "m", "n", "l"]],
+    ]);
+    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: false })), [
+      ["Tab", ["r", "x", "J K", "m", "n", "h"]],
     ]);
   });
 
@@ -212,28 +223,9 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     assert.equal(holdKey(key("?", { shiftKey: true })), null);
   });
 
-  it("作るタブの種類のメニューが開いている間は、種類の字を 1 つの項目（choose kind）にまとめる。押せるボタンは出さない", () => {
-    assert.deepEqual(
-      switcherFooter({ mode: "kinds", kinds: all }).map((r) => [
-        r.title,
-        r.items.map((i) => [i.keys.join(" "), i.label]),
-      ]),
-      [["New tab", [["t b B d", "choose kind"]]]],
-    );
-    assert.deepEqual(
-      switcherFooter({ mode: "kinds", kinds: newTabKinds(false) }).map((r) =>
-        r.items.map((i) => i.keys.join(" ")),
-      ),
-      [["t d"]],
-    );
-  });
-
-  it("名前を打っている間は見出しだけ。ターミナルのタブを作る欄では、マシンを替える Tab・↓ を出す", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "typing", newTab: false })), [
+  it("名前を打っている間は見出しだけ", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "typing" })), [
       ["Typing a name", []],
-    ]);
-    assert.deepEqual(shown(switcherFooter({ mode: "typing", newTab: true })), [
-      ["Typing a name", ["Tab", "↓"]],
     ]);
   });
 

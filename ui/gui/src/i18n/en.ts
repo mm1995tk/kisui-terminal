@@ -29,16 +29,22 @@ export const en = {
   "leader.tab.nth": "Go to number {n} from the top",
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
-  "leader.tab.window": "Actions for this tab",
+  "leader.tab.panes": "Panes of this tab",
+  "leader.app.window": "Actions for this app",
+  "leader.layer.window": "Window",
+  "leader.layer.workspace": "Workspace",
+  "leader.layer.tab": "Tab",
+  "leader.layer.app": "App",
+  "leader.globalContext": "Global context",
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
   "cannot.beside.title": "Cannot place it side by side",
   "cannot.beside.detached":
-    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, a, d).",
+    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, d).",
   "cannot.leave.title": "Cannot move the pane to its own tab",
   "cannot.leave.detached":
-    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader a, d).",
+    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader, d).",
   "cannot.beside.noTab":
     "This workspace has no other tab that can be placed side by side.",
   "cannot.detach.title": "Cannot move this tab",
@@ -49,12 +55,16 @@ export const en = {
   "err.detach": "Could not move the tab to a Detached Window",
   "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "This tab has no dialog",
-  "cannot.tabWindow.noTab":
+  "cannot.appWindow.title": "This app has no dialog",
+  "cannot.appWindow.text": "Press p after the leader for the panes.",
+  "cannot.tabPanes.title": "No panes here",
+  "cannot.tabPanes.noTab":
     "No tab is shown. Press n after the leader to create one.",
   "cannot.pane.none.title": "No panes here",
   "cannot.pane.none.text":
     "This workspace has no terminal tabs, so it has no panes. Open a terminal tab with n in the leader.",
+  "cannot.pane.emptyTab":
+    "This tab has no pane yet. Choose what to open in it first.",
   "leader.machine": "Open the machine list",
   "leader.pane.split.left": "Split to the left",
   "leader.pane.split.down": "Split downward",
@@ -79,6 +89,9 @@ export const en = {
   "leader.browser.bookmark": "Bookmark this page",
   "leader.browser.bookmarks": "Bookmarks",
   "leader.browser.find": "Find in page",
+  "leader.browser.zoomIn": "Larger page",
+  "leader.browser.zoomOut": "Smaller page",
+  "leader.browser.zoomReset": "Original page size",
   "leader.browser.copyUrl": "Copy the URL",
   "leader.browser.devtools": "Open DevTools",
   "leader.browser.login": "Log in from the external browser",
@@ -142,7 +155,7 @@ export const en = {
   "place.machines.terminal":
     "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
+    "Create an empty tab in the current workspace, with the selected machine chosen for its pane",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "Keys that work only inside a candidate or history list.",
@@ -179,11 +192,13 @@ export const en = {
   "place.switcher.lead":
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
   "place.switcher.nextPrev": "Select the next / previous workspace",
-  "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.toTabs":
+    "Close the workspace column and move to the tabs (when there are tabs)",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
-    "Create a tab in the selected workspace (shows the list of kinds to choose from)",
+    "Create an empty tab in the selected workspace (choose what to open after you go to it)",
   "place.switcher.close":
     "Close the selected workspace (y closes, n or Esc cancels)",
   "place.switcher.reorder": "Move the selected workspace down / up by one",
@@ -191,10 +206,14 @@ export const en = {
   "place.switcherTabs.lead":
     "Keys that work while the right (tab) column has the keys. You can also drag a tab row by its grip over a workspace on the left to move it there.",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.hideWorkspaces":
+    "Close the workspace column (if it is shown)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
-    "Create a tab (shows the list of kinds to choose from)",
+    "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
   "place.switcherTabs.reorder": "Move the selected tab down / up by one",
   "place.switcherTabs.hold":
@@ -334,8 +353,6 @@ export const en = {
   "sidebar.closeTab": "Close tab",
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "Add a tab to {title}",
-  "sidebar.addTerminal": "Terminal",
-  "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",
   "err.tab.add": "Could not add a terminal tab on {machine}",
@@ -594,30 +611,23 @@ export const en = {
   "switcher.empty": "No workspaces",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTab.incognito": "Private browser",
-  "switcher.newTabPlaceholder": "Tab name (empty: folder name)",
-  "switcher.newTab.machineGone":
-    "{machine} is no longer connected. Choose another machine with Tab, or reconnect it.",
-  "switcher.keys.machine": "machine",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
+  "switcher.keys.toTabs": "tabs",
+  "switcher.keys.hideWs": "hide workspaces",
   "switcher.keys.newTab": "new tab",
-  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
   "switcher.keys.new": "new workspace",
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
-  "switcher.keys.machineList": "machine list",
   "switcher.foot.ws": "Workspace",
   "switcher.foot.tab": "Tab",
-  "switcher.foot.window": "Dialog",
   "switcher.foot.hold": "Moving a tab",
-  "switcher.foot.kinds": "New tab",
   "switcher.foot.typing": "Typing a name",
-  "switcher.holding": "Moving {title}",
   "switcher.dropHere": "goes to the end →",
   "termWindow.label": "Panes of this tab",
   "termWindow.title": "Panes",
@@ -639,17 +649,12 @@ export const en = {
   "termWindow.keys.what.incognito": "incognito",
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
-  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
   "termWindow.keys.detach": "detach",
   "termWindow.keys.attach": "attach",
-  "dbWindow.keys.detach": "detach",
-  "dbWindow.keys.attach": "attach",
-  "browserWindow.keys.detach": "detach",
-  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "Selected pane",
@@ -685,22 +690,17 @@ export const en = {
     "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "Opened with a in the leader while a terminal has the keys. In a browser page or a database, press a again after the leader and a. Select a pane on the map, then act on it.",
+    "Opened with p in the leader, whichever app has the keys. Select a pane on the map, then act on it.",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
-  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.dbWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.browserWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
@@ -739,7 +739,7 @@ export const en = {
   "dbWindow.note.notRunning": "No SQL is running.",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
-    "Opened with a in the leader while a database tab is shown. Select a result tab, then act on it, or act on the whole tab.",
+    "Opened with a in the leader while a database pane has the keys. Select a result tab, then act on it, or act on the whole tab.",
   "place.dbWindow.select": "Select the next or previous result tab",
   "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
@@ -766,6 +766,9 @@ export const en = {
   "browserWindow.keys.external": "external browser",
   "browserWindow.keys.login": "login",
   "browserWindow.keys.find": "find",
+  "browserWindow.keys.zoomIn": "larger",
+  "browserWindow.keys.zoomOut": "smaller",
+  "browserWindow.keys.zoomReset": "original size",
   "browserWindow.keys.bookmark": "bookmark",
   "browserWindow.keys.bookmarks": "bookmarks",
   "browserWindow.keys.devtools": "DevTools",
@@ -780,10 +783,11 @@ export const en = {
   "browserWindow.why.noPage": "No page is open in this tab yet",
   "browserWindow.why.noBack": "Nothing to go back to",
   "browserWindow.why.noForward": "Nothing to go forward to",
+  "browserWindow.why.notZoomed": "Already at the original size",
   "browserWindow.why.notLoading": "The page is not loading",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
-    "Opened with a in the leader while a browser tab is shown. Shows the state of the page; select an action and press Enter, or press its key.",
+    "Opened with a in the leader while a browser pane has the keys. Shows the state of the page; select an action and press Enter, or press its key.",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
@@ -1053,6 +1057,8 @@ export const en = {
     "Could not open {url}. You can edit the URL with a u in the leader.",
   "browser.hidden":
     "The page is hidden while a dialog, notice or guide is shown",
+  "browser.tooLow":
+    "The pane is too low to show the page. Make the pane taller to see it",
   "browser.detached": "This page is shown in a Detached Window",
   "browser.loadFailed.title": "Could not open this page",
   "browser.loadFailed.retry": "Try again",
@@ -1148,7 +1154,7 @@ export const en = {
     "There is no workspace. A Workspace context belongs to a workspace.",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "Keys in the Workspace context list (r in the leader): the URLs, folders and memos registered to this workspace and to the Global context.",
+    "Keys in the list opened with r and g in the leader: the URLs, folders and memos registered to this workspace and to the Global context. r starts on the rows of the workspace, g on those of the Global context, and adding goes to the side of the selected row.",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1162,10 +1168,6 @@ export const en = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
-  "place.workspaceContext.addGlobal":
-    "Add a URL or a folder to the Global context",
-  "place.workspaceContext.addGlobalMemo":
-    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
@@ -1312,15 +1314,36 @@ export const en = {
   "emptyWorkspace.title": "This workspace has no tabs",
   "emptyWorkspace.text":
     "Its name and place in the list stay until you close the workspace. Add a tab to start working here.",
-  "emptyWorkspace.addTerminal": "New terminal tab",
-  "emptyWorkspace.addBrowser": "New browser tab",
   "emptyWorkspace.closeWorkspace":
     "Close this workspace (from the workspace switcher; confirm with y)",
   "emptyWorkspace.plus": "You can also add a tab with the + in the sidebar.",
-  "emptyWorkspace.addDb": "Open a database tab",
+  // ---- 空のタブ ----
+  "emptyTab.name": "Empty tab",
+  "emptyTab.title": "Choose what to open in this tab",
+  "emptyTab.kind.terminal": "Terminal",
+  "emptyTab.kind.browser": "Browser",
+  "emptyTab.kind.incognito": "Private browser",
+  "emptyTab.kind.db": "Database",
+  "emptyTab.machine": "Machine",
+  "emptyTab.machineGone":
+    "{machine} is no longer connected. Choose another machine, or reconnect it.",
+  "emptyTab.keys.close": "close tab",
+  "emptyTab.keys.help": "key list",
+  "place.emptyTab.title": "Empty tab",
+  "place.emptyTab.lead":
+    "Keys that work while an empty tab is shown. The kind you choose opens as a pane in this tab.",
+  "place.emptyTab.nextPrev": "Select the next / previous kind",
+  "place.emptyTab.open": "Open the selected kind",
+  "place.emptyTab.terminal": "Open a terminal",
+  "place.emptyTab.browser": "Open a browser page",
+  "place.emptyTab.incognito": "Open a private browser page",
+  "place.emptyTab.db": "Open a database (choose a connection)",
+  "place.emptyTab.machine":
+    "Switch to the next / previous machine (when two or more are connected)",
+  "place.emptyTab.close": "Close this tab",
   // ---- DB のタブ（#347）----
   "leader.db.open": "Open a database tab",
-  "sidebar.addDb": "Database",
+  "termTab.tip": "{machine}: {folder}",
   "dbTab.tip": "{connection} on {machine}",
   "place.db.title": "Database tab",
   "place.db.lead":

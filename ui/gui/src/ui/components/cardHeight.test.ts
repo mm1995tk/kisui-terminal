@@ -92,12 +92,12 @@ describe("Dialog の高さの決め方", () => {
     );
   });
 
-  it("Dialog の高さを書き替えるのは、高さを固定する Workspace switcher だけ", () => {
+  it("Dialog の高さを、ほかの CSS は書き替えない", () => {
     const owners = Object.entries(files)
       .filter(([name]) => name !== "components/card.css")
       .filter(([, css]) => /\.card-(modal|content)\b/.test(css))
       .map(([name]) => name);
-    assert.deepEqual(owners, ["main-window/workspaces/switcher.css"]);
+    assert.deepEqual(owners, []);
   });
 
   it("中身の直下の一覧だけは縮む（一覧が Dialog の高さを使い切るとき、一覧の中だけがスクロールする。#524）", () => {

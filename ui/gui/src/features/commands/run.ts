@@ -33,15 +33,15 @@ import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
 import type { Beside } from "#apps/terminal/features/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
+import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command, CommandId } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。
- * newTab は、tab と同じ列で、作るタブの種類を選ぶ間にしておく（n。#456）。
  */
-export type SwitcherStart = "ws" | "tab" | "newTab";
+export type SwitcherStart = "ws" | "tab";
 
 /** コマンドが、画面の側に頼むこと（Dialog を出す・キーを向ける）。 */
 export interface CommandUi {
@@ -53,10 +53,15 @@ export interface CommandUi {
   toggleSidebarResize(): void;
   /** マシンのダイアログ（リーダーの m）を出す */
   openMachines(): void;
-  /** Workspace switcher を出す（リーダーの w は ws、t は tab、n は newTab） */
+  /** Workspace switcher を出す（リーダーの w は ws、t は tab） */
   openWorkspaceSwitcher(start: SwitcherStart): void;
-  /** 今出しているタブの種類 kind の Dialog を出す（リーダーの a。#457。Dialog を出し分けるのは ui/main-window/tab-window/TabWindows.tsx） */
-  openTabWindow(kind: TabKind): void;
+  /** 今出しているタブのペインの Dialog を出す（リーダーの p） */
+  openPanes(): void;
+  /**
+   * キーを向けているペインの App の Dialog を出す（リーダーの a）。kind は、そのペインの種類。Dialog の無い App なら、出さずに false
+   * （どの App に Dialog があるかは、画面の表が持つ。ui/main-window/tab-window/appWindows.tsx）
+   */
+  openAppWindow(kind: TabKind): boolean;
   /** クリップボードの履歴の Dialog を出す */
   openClipboardHistory(): void;
   /** キャラクターを選ぶ Dialog（リーダーの c s）を出す */
@@ -102,6 +107,9 @@ const PAGE_OPS: Record<
   "browser.external": "external",
   "browser.bookmark": "bookmark",
   "browser.find": "find",
+  "browser.zoomIn": "zoomIn",
+  "browser.zoomOut": "zoomOut",
+  "browser.zoomReset": "zoomReset",
   "browser.copyUrl": "copyUrl",
   "browser.devtools": "devtools",
   "browser.login": "login",
@@ -126,6 +134,8 @@ export type CommandRunner = ReturnType<typeof createCommandRunner>;
 export function createCommandRunner(deps: {
   workspaces: Workspaces;
   tabs: Tabs;
+  /** 空のタブを作る */
+  emptyTabs: Pick<EmptyTabs, "open">;
   /** 今出している Tab に、種類の違う Pane を並べる */
   beside: { port: Pick<Beside, "add"> };
   /** タブを Detached Window へ移す・戻す（#614） */
@@ -197,8 +207,7 @@ export function createCommandRunner(deps: {
       ? deps.beside.port.add("terminal", dir, t.active)
       : tabPanes.split(dir);
   }
-  const { newBrowserTab, addWorkspaceTab, closeCurrentTab, stepTab } =
-    deps.tabs;
+  const { newBrowserTab, addTerminalTab, closeCurrentTab, stepTab } = deps.tabs;
   const { setTabs } = deps.browserTabs;
   const { openTabDevtools, startPasskeyLogin } = deps.os;
   const { bookmarkPage } = deps.bookmarks;
@@ -256,6 +265,15 @@ export function createCommandRunner(deps: {
         break;
       case "find":
         openFind(t);
+        break;
+      case "zoomIn":
+        changePageZoom(t, "in");
+        break;
+      case "zoomOut":
+        changePageZoom(t, "out");
+        break;
+      case "zoomReset":
+        changePageZoom(t, "reset");
         break;
       case "copyUrl":
         void ui.copyToClipboard(t.url);
@@ -315,12 +333,13 @@ export function createCommandRunner(deps: {
 
   /**
    * 今出しているタブの種類（無ければ undefined）。リーダーの a で開く Dialog の種類を決めるのも、
-   * 出している Dialog を閉じるか（タブの種類が変わったか）を画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
+   * 出している Dialog を閉じるか（種類が変わったか）と、リーダーの案内に a を出すかを画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
    */
   const shownKind = (): TabKind | undefined =>
     currentTabKind({
       shownBrowserTab,
       shownDbTab: deps.db.shownDbTab,
+      shownEmptyTab: deps.tabs.shownEmptyTab,
       focus,
     });
 
@@ -344,6 +363,12 @@ export function createCommandRunner(deps: {
     const mixed = tabPanes.shown()?.mixed !== undefined;
     if (isBrowserCommand(c.id)) {
       runBrowser(c.id);
+      return;
+    }
+    // 空のタブには、まだペインが無い。ペインを閉じる（Cmd+W）は、空のタブを閉じる
+    if (c.id.startsWith("pane.") && shownKind() === "empty") {
+      if (c.id === "pane.close") tabPanes.close();
+      else cannot(T("cannot.pane.none.title"), T("cannot.pane.emptyTab"));
       return;
     }
     // ターミナルのタブが無いワークスペース（ブラウザのタブだけ・空）には、ペインが無い（focus が null）
@@ -518,9 +543,7 @@ export function createCommandRunner(deps: {
         newWorkspace();
         break;
       case "workspace.switch":
-        ui.openWorkspaceSwitcher(
-          c.arg === "tab" || c.arg === "newTab" ? c.arg : "ws",
-        );
+        ui.openWorkspaceSwitcher(c.arg === "tab" ? "tab" : "ws");
         break;
       case "workspace.close": {
         const g = currentGws();
@@ -532,16 +555,17 @@ export function createCommandRunner(deps: {
         if (g) openWorkspaceRename(g.id);
         break;
       }
-      case "tab.new":
-      case "tab.newPick": {
+      case "tab.create": {
+        // 空のタブを作る。中に作る Pane の種類は、そのタブで選ぶ。ワークスペースが無ければ、先に作れるように Workspace switcher を出す
         const g = currentGws();
-        if (g)
-          void addWorkspaceTab(
-            g.id,
-            c.id === "tab.new" ? "terminal" : "terminal.pick",
-          );
+        if (g) deps.emptyTabs.open(g.id);
+        else ui.openWorkspaceSwitcher("ws");
         break;
       }
+      case "tab.new":
+      case "tab.newPick":
+        void addTerminalTab(c.id === "tab.newPick");
+        break;
       case "tab.close":
         closeCurrentTab();
         break;
@@ -561,18 +585,26 @@ export function createCommandRunner(deps: {
       case "tab.moveTo":
         deps.tabs.openTabMove();
         break;
-      case "tab.window": {
-        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（Main Window からは Pane が見えない）
+      case "tab.panes": {
+        const kind = shownKind();
+        const t = deps.detach.shown();
+        if (kind === "empty")
+          cannot(T("cannot.tabPanes.title"), T("cannot.pane.emptyTab"));
+        else if (!kind)
+          cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
+        // Detached Window に出しているタブのペインは、その Window にある（Main Window では、見えないペインを操作しない。#614）
+        else if (!t || !deps.detach.reveal(t)) ui.openPanes();
+        break;
+      }
+      case "app.window": {
+        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（どの Pane にキーがあるかは、その Window で見る。#753）
         const shown = mixed ? deps.detach.shown() : undefined;
         if (shown && deps.detach.reveal(shown)) break;
-        // 今出しているタブの種類の Dialog を開く。ターミナルのタブの Dialog を、DB・ブラウザのタブやタブの無い所で開かない（種類ごとに、その種類の Dialog だけ）
         const kind = shownKind();
-        if (!kind)
-          cannot(T("cannot.tabWindow.title"), T("cannot.tabWindow.noTab"));
-        // Detached Window に出している Terminal tab の Dialog は、その Window にある（Main Window では、見えないペインを操作しない。#614）
-        else if (kind === "terminal" && f && deps.terminals.termDetached())
-          deps.detach.reveal(termRef(f));
-        else ui.openTabWindow(kind);
+        if (kind === "empty")
+          cannot(T("cannot.appWindow.title"), T("cannot.pane.emptyTab"));
+        else if (!kind || !ui.openAppWindow(kind))
+          cannot(T("cannot.appWindow.title"), T("cannot.appWindow.text"));
         break;
       }
       case "tab.detach": {
@@ -595,21 +627,19 @@ export function createCommandRunner(deps: {
         ui.openClipboardHistory();
         break;
       case "workspaceContext.open":
-        // 今のワークスペースの Workspace context の一覧（#607）。ワークスペースが無ければ、できないことを伝える
-        deps.workspaceContext.openDialog();
+        // 今のワークスペースの Workspace context と、Global context の一覧（#607・#736）。ワークスペースが無ければ、できないことを伝える
+        deps.workspaceContext.openDialog(
+          c.arg === "global" ? "global" : "workspace",
+        );
         break;
       case "workspaceContext.addCurrent":
         // 今見ているもの（Browser tab のページの URL・今のペインの作業ディレクトリとマシン）を、入力せずに足す（#610）。
         // 足せなければ、理由を伝える
         void deps.workspaceContext.addCurrent();
         break;
-      case "scale": {
-        // ブラウザを出している間は、ページの表示の大きさ（#205）。画面全体の大きさは、グリッドに戻してから変える
-        const t = shownBrowserTab();
-        if (t) changePageZoom(t, c.arg as ScaleAction);
-        else changeScale(c.arg as ScaleAction);
+      case "scale":
+        changeScale(c.arg as ScaleAction);
         break;
-      }
       case "notice.update":
         // 「新しい版があります」の「更新して再起動」。`kisui update` と同じく調べ直してから入れるので、「あとで」で
         // 知らせを閉じていても効く。新しい版が無いときだけ断る

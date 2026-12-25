@@ -10,6 +10,7 @@ import {
   OVERLAY_SELECTORS,
   PAGE_INSET,
   MIN_HEIGHT,
+  noRoom,
   OVERLAY_GAP,
   pageBounds,
   placeIn,
@@ -43,8 +44,31 @@ describe("内蔵ブラウザのページを置く場所", () => {
       w: 900,
       h: 600 - OVERLAY_GAP - 36,
     });
-    // 低くなりすぎれば隠す
-    assert.equal(pageBounds({ ...area, h: 200 }, [], false, 100), null);
+    // 重なるものを避けて低くなりすぎれば隠す
+    assert.equal(
+      pageBounds(area, [{ x: 784, y: 150, w: 400, h: 600 }], false, 36),
+      null,
+    );
+  });
+
+  it("Pane がもともと低いだけなら、その高さで出す。URL バーの下に文字 1 行ほども入らなければ隠す", () => {
+    const low = { ...area, h: 140 };
+    assert.deepEqual(pageBounds(low, [], false, 36), {
+      x: 300,
+      y: 36,
+      w: 900,
+      h: 104,
+    });
+    assert.equal(noRoom(low, 36), false);
+    // 低い Pane に Notice が重なったら隠す（ページが、Notice に押されてもっと低くならないように）
+    const notice = { x: 784, y: 100, w: 400, h: 40 };
+    assert.equal(pageBounds(low, [notice], false, 36), null);
+    const strip = { ...area, h: 44 };
+    assert.equal(pageBounds(strip, [], false, 36), null);
+    assert.equal(noRoom(strip, 36), true);
+    const none = { ...area, h: 30 };
+    assert.equal(pageBounds(none, [], false, 36), null);
+    assert.equal(noRoom(none, 36), true);
   });
 
   it("ダイアログが出ている間は隠す", () => {

@@ -49,7 +49,7 @@ function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
 }
 
 /**
- * ペインの Dialog（ターミナルでは、リーダーの `a`。ブラウザと DB では、その Dialog の `a`。#457・#753）。今のタブのペインを、画面と同じ配置の
+ * ペインの Dialog（リーダーの `p`。どの App にキーがあっても同じ。#457・#753）。今のタブのペインを、画面と同じ配置の
  * 地図として並べ、1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・自分だけのタブに出す・閉じる・フォーカスしているペインだけを
  * 出す・リサイズモードに入る）。分けるときは、足すもの（ターミナル・ブラウザ・DB・別のタブ）を選べる。
  * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
@@ -278,6 +278,9 @@ export function TerminalWindow(props: {
                   </span>
                   <Show when={c.title !== undefined || c.file !== undefined}>
                     <span class={styles.kind}>{kindLabel(c)}</span>
+                  </Show>
+                  <Show when={c.machine}>
+                    {(m) => <span class={styles.kind}>{m()}</span>}
                   </Show>
                   <span class={styles.marks}>
                     <Show when={c.active}>

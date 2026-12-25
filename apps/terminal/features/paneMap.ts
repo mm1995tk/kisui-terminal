@@ -1,4 +1,4 @@
-// ターミナルのタブの Dialog（リーダーの `a`。#457）に出す、ペインの地図。
+// ペインの Dialog（リーダーの `p`。#457）に出す、ペインの地図。
 // 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（base/panes/tree.ts の layoutRects）で並べる。
 // Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
 // DOM を使わないので node --test で確かめられる。
@@ -26,6 +26,8 @@ export interface PaneCell {
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
   file?: string;
+  /** ペインが動いているマシンの名前。無ければ（ブラウザのページ・Detached Window）undefined */
+  machine?: string;
   /** 位置。タブの場所の左上を原点にした割合（0〜1） */
   rect: Rect;
   /** キーを向けているペイン */
@@ -52,6 +54,15 @@ export interface PaneMapPort {
 
 /** 選んだ Pane の隣に足すもの。tab は、同じワークスペースの別のタブ（選ぶ Dialog を出す）。 */
 export type What = "terminal" | "browser" | "incognito" | "db" | "tab";
+
+/** 足すものを決める字。ペインの Dialog で隣に足すときも、空のタブで Pane の種類を選ぶとき（workspaces/emptyTabs.ts）も同じ。 */
+export const WHAT_KEYS: Readonly<Record<What, string>> = {
+  terminal: "t",
+  browser: "b",
+  incognito: "B",
+  db: "d",
+  tab: "m",
+};
 
 /** 種類の違う Pane を、1 つの Tab に並べる・外す操作（workspaces/beside.ts）。 */
 export interface Beside {

@@ -19,9 +19,8 @@ import type { BrowserTab } from "#apps/browser/features/tabs.ts";
 import { tabTitle } from "#apps/browser/features/tabs.ts";
 import {
   autoName,
-  browserKey,
-  dbKey,
   displayName,
+  pageKeys,
   refKey,
   repTerm,
   shownPage,
@@ -30,6 +29,7 @@ import {
   dbRefLabel,
   type BrowserRef,
   type DbRef,
+  type EmptyRef,
   type Gws,
   type GwsState,
   type TabRef,
@@ -297,7 +297,7 @@ export interface Row {
   target: string;
   /** マシンの名前（行の隅に小さく出す） */
   machine: string;
-  /** マシンの色（D4）。タブの行のマシンの札などに使う */
+  /** マシンの色（D4）。タブの行のアイコンなどに使う */
   color: string;
   health: Health;
   band: Band;
@@ -305,11 +305,14 @@ export interface Row {
   tabs: BandTabs;
 }
 
-/** 帯の下に並べるタブの行（ターミナルのタブもブラウザのタブも DB のタブも）。 */
+/** タブの行の種類。empty は、まだ Pane の無い空のタブ */
+export type TabItemKind = TabRef["kind"];
+
+/** 帯の下に並べるタブの行（ターミナルのタブもブラウザのタブも DB のタブも、空のタブも）。 */
 export interface TabItem {
   /** タブを指すキー（features/workspaces/model.ts の refKey） */
   key: string;
-  kind: "term" | "browser" | "db";
+  kind: TabItemKind;
   /** タブの名前 */
   title: string;
   /**
@@ -318,7 +321,7 @@ export interface TabItem {
    * タブの決まった持ち物ではない。フォルダはツールチップ tip で見られる）
    */
   path: string;
-  /** ツールチップ（ブラウザのタブは URL、ターミナルのタブはフォルダ、DB のタブは接続の名前とマシン） */
+  /** ツールチップ（ブラウザのタブは URL、ターミナルのタブはマシンとフォルダ、DB のタブは接続の名前とマシン） */
   tip: string;
   /** シークレットのタブか */
   incognito: boolean;
@@ -328,7 +331,10 @@ export interface TabItem {
   mic?: boolean;
   /** ブラウザのタブのページの favicon（#237。PNG の data: URL）。無ければ地球のアイコン */
   favicon?: string;
-  /** ターミナルのタブ・DB のタブのマシン（札に出す。ブラウザのタブは undefined） */
+  /**
+   * ターミナルのタブ・DB のタブのマシン（ブラウザのタブ・空のタブは undefined）。マシンは Pane ごとに決まるので、タブの行には名前を
+   * 書かない。アイコンの色と、つながっていないときの丸に使う。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
+   */
   machine?: { name: string; color: string; health: Health };
   /** ターミナルのタブ・DB のタブのマシンとのつながり（ブラウザのタブは undefined）。"down" の行は薄く出す */
   health?: Health;
@@ -405,12 +411,7 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
           );
     const made = new Map<string, TabItem>();
     for (const r of g.tabs) {
-      const item =
-        r.kind === "term"
-          ? termItem(r, ctx)
-          : r.kind === "db"
-            ? dbItem(r, ctx)
-            : browserItem(r, ctx);
+      const item = itemOf(r, ctx);
       if (item)
         made.set(
           item.key,
@@ -520,37 +521,46 @@ function bandOf(g: Gws, rep: TermRef, focused: boolean, ctx: RowContext): Band {
   };
 }
 
+/** タブ 1 つの行。出せないタブ（もう無いブラウザのタブ）は undefined。 */
+function itemOf(r: TabRef, ctx: RowContext): TabItem | undefined {
+  switch (r.kind) {
+    case "term":
+      return termItem(r, ctx);
+    case "db":
+      return dbItem(r, ctx);
+    case "browser":
+      return browserItem(r, ctx);
+    case "empty":
+      return emptyItem(r);
+  }
+}
+
 /** ターミナルのタブの行。名前はマシンの一覧にあればその名前、無ければ最後に分かった名前。 */
 function termItem(r: TermRef, ctx: RowContext): TabItem {
   const tw = ctx.workspaces[r.target]?.find((x) => x.id === r.ws);
   const health = ctx.healthOf(r.target);
+  const machine = ctx.labelOf(r.target);
   return {
     key: refKey(r),
     kind: "term",
     title: tw ? band(tw, false).title : r.title || unsetTitle(),
     path: "",
-    tip: tw?.folder ?? "",
+    tip: tw?.folder
+      ? T("termTab.tip", { machine, folder: tw.folder })
+      : machine,
     incognito: false,
     ...(ctx.proxiedTerm?.(r.target, r.ws) ? { proxied: true } : {}),
     ...(ctx.micTerm?.(r.target, r.ws) ? { mic: true } : {}),
-    machine: {
-      name: ctx.labelOf(r.target),
-      color: ctx.colorOf(r.target),
-      health,
-    },
+    machine: { name: machine, color: ctx.colorOf(r.target), health },
     health,
     term: { target: r.target, ws: r.ws },
     closable: true,
   };
 }
 
-/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ中身の名前をつなげたもの。マシンの札は、中身のマシンが 1 つのときだけ出す。 */
+/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ中身の名前をつなげたもの。マシンは中身がそれぞれ持つ。薄く出すのは、どの中身もつながっていないときだけ。 */
 function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
   const [first] = members;
-  const machines = members.flatMap((m) => m.machine ?? []);
-  const one = machines.every((m) => m.name === machines[0]?.name)
-    ? machines[0]
-    : undefined;
   return {
     key: first.key,
     kind: first.kind,
@@ -564,7 +574,9 @@ function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
     ...(members.some((m) => m.mic) ? { mic: true } : {}),
     // 一部だけが Detached Window に残っていることもある。そのときも、Tab 全体を「出している」と扱う（detach.ts の isDetached と同じ）
     ...(members.some((m) => m.detached) ? { detached: true } : {}),
-    ...(one ? { machine: one, health: one.health } : {}),
+    ...(members.every((m) => m.health === "down")
+      ? { health: "down" as const }
+      : {}),
     members,
     closable: true,
   };
@@ -589,8 +601,20 @@ function browserItem(r: BrowserRef, ctx: RowContext): TabItem | undefined {
   };
 }
 
+/** 空のタブの行。名前は、付けた名前、無ければ「空のタブ」。 */
+const emptyItem = (r: EmptyRef): TabItem => ({
+  key: refKey(r),
+  kind: "empty",
+  tab: r.id,
+  title: r.name || T("emptyTab.name"),
+  path: "",
+  tip: "",
+  incognito: false,
+  closable: true,
+});
+
 /**
- * DB のタブの行（#347）。名前は、付けた名前、無ければ接続の名前（環境の変種があれば `接続 (変種)`）。マシンの札は、接続を書いたマシン（そのマシンの kisui serve が DB につなぐ）。
+ * DB のタブの行（#347）。名前は、付けた名前、無ければ接続の名前（環境の変種があれば `接続 (変種)`）。マシンは、接続を書いたマシン（そのマシンの kisui serve が DB につなぐ）。
  * 名前を付けたときは、2 行目に接続の名前を出す。
  */
 function dbItem(r: DbRef, ctx: RowContext): TabItem {
@@ -617,7 +641,7 @@ function shownKey(
   items: readonly TabItem[],
 ): string {
   if (view !== undefined)
-    for (const k of [browserKey(view), dbKey(view)])
+    for (const k of pageKeys(view))
       if (items.some((i) => i.key === k)) return k;
   return termKey(rep.target, rep.ws);
 }

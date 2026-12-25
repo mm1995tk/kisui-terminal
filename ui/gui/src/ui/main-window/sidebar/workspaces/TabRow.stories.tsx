@@ -1,4 +1,4 @@
-// サイドバーのタブの行（TabRow.tsx）を、サイドバーの幅ごとに、付くことのある印とマシンの札を並べて出す。
+// サイドバーのタブの行（TabRow.tsx）を、サイドバーの幅ごとに、付くことのある印を並べて出す。
 // 行（TabItem）は見本のデータ。アプリでは features/workspaces/rows.ts の gwsRows が作る。
 import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -27,13 +27,17 @@ const item = (key: string, more: Partial<TabItem>): TabItem => ({
 });
 
 /** 種類の違う Pane（ターミナル・ブラウザ・DB）を並べた Tab の行。 */
-const mixed = (key: string, more: Partial<TabItem>): TabItem =>
+const mixed = (
+  key: string,
+  machine: TabItem["machine"],
+  more: Partial<TabItem> = {},
+): TabItem =>
   item(key, {
     title: "kisui-terminal + Example Domain + app",
     members: [
-      item(`${key}1`, {}),
+      item(`${key}1`, { machine }),
       item(`${key}2`, { kind: "browser" }),
-      item(`${key}3`, { kind: "db" }),
+      item(`${key}3`, { kind: "db", machine }),
     ],
     ...more,
   });
@@ -55,11 +59,12 @@ function rows(): TabItem[] {
       detached: true,
       proxied: true,
     }),
-    mixed("g", { machine: local }),
-    mixed("h", { machine: long }),
-    mixed("i", { machine: local, detached: true }),
-    mixed("j", {
-      machine: long,
+    item("k", { machine: machine("devbox", "down"), health: "down" }),
+    item("l", { kind: "empty", title: T("emptyTab.name") }),
+    mixed("g", local),
+    mixed("h", long),
+    mixed("i", local, { detached: true }),
+    mixed("j", long, {
       incognito: true,
       detached: true,
       proxied: true,
@@ -102,7 +107,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** いちばん狭くしたサイドバーと、元の幅。印がいくつ付いても、マシンの札と鉛筆・✕ が重ならない */
+/** いちばん狭くしたサイドバーと、元の幅。印がいくつ付いても、名前と鉛筆・✕ が重ならない */
 export const Marks: Story = {
   render: () => (
     <div style={{ display: "flex", gap: "32px" }}>

@@ -31,6 +31,8 @@ import {
   insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
+  createLinger,
+  noRoom,
   pageBounds,
   placeIn,
   type Bounds,
@@ -66,12 +68,15 @@ function placeOf(b: Bounds, zoom: number): Placement {
 const nothingFocused = () =>
   document.activeElement === null || document.activeElement === document.body;
 
+/** ページを隠している理由。covered は、Dialog などを上に出している。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
+export type HiddenBy = "covered" | "low";
+
 /** ページ 1 つの、画面に伝える様子。 */
 export interface PageStatus {
   /** 子の webview の様子（まだ作り始めていなければ undefined） */
   view: View["state"] | undefined;
-  /** Dialog の間などで、ページを隠しているか */
-  hidden: boolean;
+  /** ページを隠している理由（隠していなければ undefined） */
+  hiddenBy: HiddenBy | undefined;
 }
 
 /** createPageViews が返す持ち物。 */
@@ -141,7 +146,10 @@ export function createPageViews(props: {
   /** 出しているタブの枠の要素（BrowserPane.tsx） */
   const areas = new Map<string, HTMLElement>();
   const views = new Map<string, View>();
-  const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
+  /** 隠しているページと、その理由 */
+  const [hidden, setHidden] = createSignal<ReadonlyMap<string, HiddenBy>>(
+    new Map(),
+  );
   // webview の様子が変わるたびに進める（views は signal ではない。案内の文に使う）
   const [viewsVersion, setViewsVersion] = createSignal(0);
   const refreshStatus = () => setViewsVersion((v) => v + 1);
@@ -160,6 +168,9 @@ export function createPageViews(props: {
   /** 見回り（tick）が最後に見た、浮かべるものがページに重なっているか（重なっている間は、ページにキーを向けない） */
   let floatingNow = false;
   let layerBusy = false;
+  // 消えた画面が描かれるまで、ダイアログと浮かべるものを、まだ出ているものとして扱う（overlay.ts の PAINT_FRAMES）
+  const modalLingers = createLinger();
+  const floatLingers = createLinger();
   /** releaseLayer のたびに増やす（頼んでいる間に放した古い答えを捨てる） */
   let layerGen = 0;
 
@@ -170,14 +181,15 @@ export function createPageViews(props: {
   };
 
   /**
-   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか。
+   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか
+   * （これから重なるもの（data-overlay-hold）があるときも、重なっているものとする）。隠すなら、その理由も返す。
    * 重ねられる OS では、浮かべるものでページを縮めない（重なっているかだけ返す）。
    */
   function bounds(
     id: string,
     floats: readonly Bounds[],
     modal: boolean,
-  ): { b: Placement | null; floating: boolean } {
+  ): { b: Placement | null; floating: boolean; hiddenBy?: HiddenBy } {
     const areaRect = areaOf(id);
     if (!areaRect) return { b: null, floating: false };
     const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
@@ -186,12 +198,16 @@ export function createPageViews(props: {
     const b = pageBounds(areaRect, native ? [] : floats, modal, top);
     return {
       b: b && placeOf(b, props.zoom()),
-      floating: native && b !== null && floatsOver(areaRect, floats),
+      floating:
+        native && b !== null && (holding() || floatsOver(areaRect, floats)),
+      hiddenBy: b ? undefined : noRoom(areaRect, top) ? "low" : "covered",
     };
   }
 
   const floatRects = () =>
     [...document.querySelectorAll(OVERLAY_SELECTORS.float)].map(rectOf);
+  const holding = () =>
+    document.querySelectorAll(OVERLAY_SELECTORS.hold).length > 0;
   const modalOpen = () => document.querySelector("dialog[open]") !== null;
 
   /** 画面を前に出している間だけ、ページの場所を透かして、すりガラスの色をかぶせる（browser.css） */
@@ -201,11 +217,23 @@ export function createPageViews(props: {
     else delete root.dataset.pageOverlay;
   }
 
+  /**
+   * ページが画面より前にある間、印を付ける。ページの上へ動かすものは、これが消えてから動かし始める
+   * （Workspace switcher。ui/main-window/sidebar/switcher/slide.ts）
+   */
+  function setPagesFront(on: boolean) {
+    const root = document.documentElement;
+    if (on) root.dataset.pagesFront = "";
+    else delete root.dataset.pagesFront;
+  }
+
+  const frosted = () =>
+    document.documentElement.dataset.pageOverlay !== undefined;
+
   /** 透かしている間、ページのまわりの地に、ページ ids の所だけ穴を空ける */
   function cutGround(ids: readonly string[]) {
     const el = props.ground();
-    if (!el || document.documentElement.dataset.pageOverlay === undefined)
-      return;
+    if (!el || !frosted()) return;
     const path = groundPath(
       rectOf(el),
       ids.flatMap((id) => areaOf(id) ?? []),
@@ -214,8 +242,9 @@ export function createPageViews(props: {
   }
 
   /**
-   * 前に出す層を、floating に合わせる。ids は、今見せているページ（1 つ以上）。殻の切り替えが済んでから、見た目（透かし）を替える
-   * （先に替えると、切り替わるまでの間、ページの場所が空いて見える）。
+   * 前に出す層を、floating に合わせる。ids は、今見せているページ（1 つ以上）。画面が前にある間は、
+   * いつも透かしておく（透かしていない画面が前にあると、その間、ページの場所が空いて見える）。画面を前に出すときは、透かして
+   * から次のフレームで殻に頼み、ページを前に戻すときは、殻の切り替えが済んでから透かしをやめる。
    */
   function setLayer(ids: readonly string[], floating: boolean) {
     if (!native || layerBusy) return;
@@ -225,9 +254,20 @@ export function createPageViews(props: {
         ? []
         : ids.slice(0, 1)
       : ids.filter((id) => !inFront.has(id));
-    if (todo.length === 0) return;
+    if (todo.length === 0) {
+      // 透かしただけで、画面を前に出す前に、重なるものが無くなった
+      if (!floating) setFrost(false);
+      return;
+    }
+    if (floating && !frosted()) {
+      setFrost(true);
+      cutGround(ids);
+      return;
+    }
     layerBusy = true;
     const gen = layerGen;
+    // 前に戻すと頼んだら、済む前から印を付ける（済むまでの間に動かし始めると、途中でページが上に出る）
+    if (!floating) setPagesFront(true);
     Promise.all(todo.map((id) => layerTab(id, floating)))
       .then(() => {
         if (gen !== layerGen) return;
@@ -239,6 +279,7 @@ export function createPageViews(props: {
           for (const id of todo) inFront.add(id);
         }
         setFrost(floating);
+        if (floating) setPagesFront(false);
         cutGround(ids);
         // 画面を前に出した（キーも画面に向いた）あと、ページを前に戻すとき、画面のどこにもキーが無ければ、ページに戻す
         if (!floating && wantFocus === null && nothingFocused())
@@ -256,6 +297,7 @@ export function createPageViews(props: {
     floatingNow = false;
     layerGen++;
     setFrost(false);
+    setPagesFront(false);
   }
 
   function hide(id: string, v: View) {
@@ -480,19 +522,19 @@ export function createPageViews(props: {
     } else wantFocus = id; // 重ねている間とリーダーの間は、重なりが消える・リーダーを出るのを待ち、見回りが向けられるようになってから向ける
   }
 
-  /** 見回りの 1 つ分：タブ tab のページを、枠に合わせて置く。page は置いて見せているか、floating は浮かべるものが重なっているか。 */
+  /** 見回りの 1 つ分：タブ tab のページを、枠に合わせて置く。page は置いて見せているか、floating は浮かべるものが重なっているか、hiddenBy は隠している理由。 */
   function place(
     tab: BrowserTab,
     floats: readonly Bounds[],
     modal: boolean,
-  ): { page: boolean; floating: boolean; hidden: boolean } {
-    const none = { page: false, floating: false, hidden: false };
+  ): { page: boolean; floating: boolean; hiddenBy?: HiddenBy } {
+    const none = { page: false, floating: false };
     // 新しいタブのページ（URL が空。#238）は、画面（NewTabPage）が描く。webview は、何かを開いて URL が決まってから作る。
     // Detached Window にあるタブ（#608）は、ページがこの Window に無い。案内だけ出す。
     // 枠がまだ描かれていなければ、次の見回りで置く
     if (isNewTab(tab) || tab.detached || !areas.has(tab.id)) return none;
-    const { b, floating } = bounds(tab.id, floats, modal);
-    const hiding = { ...none, hidden: b === null };
+    const { b, floating, hiddenBy } = bounds(tab.id, floats, modal);
+    const hiding = { ...none, hiddenBy };
     const v = views.get(tab.id);
     // 開けなかったタブは、URL を書き換えたら（URL バー）・プロキシを替えたら、作り直す
     if (
@@ -526,7 +568,7 @@ export function createPageViews(props: {
       )
         wantFocus = tab.id;
     }
-    return { page: true, floating, hidden: false };
+    return { page: true, floating };
   }
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
@@ -546,21 +588,30 @@ export function createPageViews(props: {
         return;
       }
       const floats = floatRects();
-      const modal = modalOpen();
+      const open = modalOpen();
+      const modal = modalLingers(open);
       const pages: string[] = [];
-      const hiding: string[] = [];
+      const hiding = new Map<string, HiddenBy>();
       let floating = false;
+      // 見せ直したページがあると、place が front を忘れるので、先に見ておく
+      const uiInFront = front === "ui";
       for (const tab of shown) {
         const r = place(tab, floats, modal);
         if (r.page) pages.push(tab.id);
-        if (r.hidden) hiding.push(tab.id);
+        // ダイアログが閉じたら、ページを見せるのを待つ間に、隠している理由は出さない
+        if (r.hiddenBy && (open || !modal || r.hiddenBy === "low"))
+          hiding.set(tab.id, r.hiddenBy);
         floating ||= r.floating;
       }
+      // 画面を前に出している間に重なるものが消えたら、消えた画面が描かれるまで待ってから、ページを前に戻す
+      const lingering = floatLingers(floating);
+      if (uiInFront) floating = lingering;
       floatingNow = floating;
       setHidden((was) =>
-        was.size === hiding.length && hiding.every((id) => was.has(id))
+        was.size === hiding.size &&
+        [...hiding].every(([id, by]) => was.get(id) === by)
           ? was
-          : new Set(hiding),
+          : hiding,
       );
       if (pages.length === 0) {
         releaseLayer();
@@ -594,6 +645,7 @@ export function createPageViews(props: {
       disposed = true;
       native = false;
       setFrost(false);
+      setPagesFront(false);
       cancelAnimationFrame(raf);
       for (const [id, v] of views)
         if (v.state === "open") void closeTabView(id).catch(() => {});
@@ -611,7 +663,7 @@ export function createPageViews(props: {
     /** タブ id のページの様子（案内の文に使う） */
     statusOf(id: string): PageStatus {
       viewsVersion();
-      return { view: views.get(id)?.state, hidden: hidden().has(id) };
+      return { view: views.get(id)?.state, hiddenBy: hidden().get(id) };
     },
   };
 }

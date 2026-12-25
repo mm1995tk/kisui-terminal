@@ -7,6 +7,19 @@ import { UrlBar } from "./UrlBar.tsx";
 const meta = {
   title: "main-window/content/browser/UrlBar",
   component: UrlBar,
+  // バーは、Pane（位置の決まった枠）の上の端に付く
+  decorators: [
+    (Story, ctx) => (
+      <div
+        style={{
+          position: "relative",
+          height: `${ctx.parameters.paneHeight ?? 120}px`,
+        }}
+      >
+        <Story />
+      </div>
+    ),
+  ],
   args: {
     url: "https://example.com/docs",
     onSubmit: fn(),
@@ -33,4 +46,17 @@ export const Rejected: Story = {
     await userEvent.clear(input);
     await userEvent.type(input, "ftp://example.com{Enter}");
   },
+};
+
+/** Pane が低くて、ページを出せないところ。理由をバーの中に出す。 */
+export const TooLow: Story = {
+  args: { tooLow: true },
+  parameters: { paneHeight: 40 },
+};
+
+/** 低い Pane で、開けないものを打ったところ。理由は、下の行でなく欄の右に出る。 */
+export const RejectedInLowPane: Story = {
+  ...Rejected,
+  args: { tooLow: true },
+  parameters: { paneHeight: 40 },
 };

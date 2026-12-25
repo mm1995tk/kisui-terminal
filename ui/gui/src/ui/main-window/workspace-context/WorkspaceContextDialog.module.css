@@ -1,4 +1,4 @@
-/* Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。リーダーの r。#607）。カードと一覧の行（.card-rows・.card-row）は card.css。
+/* Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。リーダーの r・g。#607）。カードと一覧の行（.card-rows・.card-row）は card.css。
    行は、種類の札・題（無ければ URL かパス）・右に薄く実際の URL か、マシンとパス。 */
 
 /* 一覧は Dialog の高さの半分まで。超える分は一覧の中でスクロールする（ブックマークの一覧と同じ） */
@@ -47,8 +47,10 @@
   padding-top: var(--space-8);
   border-top: 1px solid var(--card-border);
 }
-/* 項目の無い区画の「まだ何も登録していません」。見出しと左をそろえる */
+/* 項目の無い区画の「まだ何も登録していません」（選べる。a m で足す先になる）。見出しと左をそろえる */
 .none {
+  color: var(--card-muted);
+  cursor: default;
   padding: var(--space-6) var(--space-8);
   text-align: left;
 }

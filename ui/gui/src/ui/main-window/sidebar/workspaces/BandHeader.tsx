@@ -33,8 +33,8 @@ function BandRenameInput(
 }
 
 /**
- * フォーカスしているワークスペースが無いとき（1 つも無いときなど）のヘッダー。切り替えのポップアップを開くボタンと、「+ ワークスペースを作る」だけを置く。
- * ワークスペースが 1 つも無ければ、ポップアップを開くボタンは出さない（開いても何も無い）。
+ * フォーカスしているワークスペースが無いとき（1 つも無いときなど）のヘッダー。Workspace switcher を開くボタンと、「+ ワークスペースを作る」だけを置く。
+ * ワークスペースが 1 つも無ければ、そのボタンは出さない（開いても何も無い）。
  */
 export function EmptyHeader(props: {
   onSwitch?: () => void;
@@ -49,6 +49,7 @@ export function EmptyHeader(props: {
           class="band-btn-wide band-switch"
           aria-haspopup="dialog"
           title={switchTip()}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => props.onSwitch?.()}
         >
           <span class="band-title">{T("sidebar.noFocus")}</span>
@@ -104,7 +105,7 @@ function SwitchIcon(): JSX.Element {
 
 /**
  * 帯のヘッダー（名前と切り替え・「+」・鉛筆・✕）。上に固定する。
- * 名前のボタンは、押すと切り替えのポップアップを開く（名前の右に ⇄。名前から ⇄ までが 1 つのボタンで、右の「+」・鉛筆・✕とは線で区切る）。
+ * 名前のボタンは、押すと Workspace switcher を開く（名前の右に ⇄。名前から ⇄ までが 1 つのボタンで、右の「+」・鉛筆・✕とは線で区切る）。
  * ヘッダーは行にして、ボタンを並べる。名前を変えている間は、名前のボタンの所が入力欄の div になる（ボタンの中に入力欄もボタンも置けない）。
  */
 export function BandHeader(
@@ -124,6 +125,7 @@ export function BandHeader(
         onContextMenu={(e) => {
           if (!props.onBandMenu) return;
           e.preventDefault();
+          // zoom-outside: 右クリックのメニュー（.popup-menu）は .sidebar の外に出るので、画面の値のまま渡す
           props.onBandMenu(props.row.gws, e.clientX, e.clientY);
         }}
       >
@@ -138,6 +140,8 @@ export function BandHeader(
                 title: b().title,
               })}
               title={switchTip()}
+              // 押してもキーを奪わない（閉じたときに、キーを開く前の所へ戻せるように）
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => props.onSwitch?.()}
             >
               <span class="band-title">{b().title}</span>
@@ -147,18 +151,13 @@ export function BandHeader(
         >
           {(r) => <BandRenameInput {...props} edit={r()} />}
         </Show>
-        <Show when={props.onAddMenu}>
+        <Show when={props.onAddTab}>
           <button
             type="button"
             class="band-btn band-add"
-            aria-haspopup="menu"
             aria-label={T("sidebar.addTabTo", { title: b().title })}
             title={T("sidebar.addTab")}
-            onClick={(e) => {
-              // zoom-outside: 画面の位置は、.sidebar の外に出るメニューにそのまま渡す
-              const r = e.currentTarget.getBoundingClientRect();
-              props.onAddMenu?.(props.row.gws, r.left, r.bottom);
-            }}
+            onClick={() => props.onAddTab?.(props.row.gws)}
           >
             <Nf c={ICON.plus} />
           </button>

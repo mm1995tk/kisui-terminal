@@ -13,11 +13,11 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 比べる条件         | コードで確かめたこと                                                                                                                                                              | 実行画面 |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | 通常の表示         | 3 章の各項目                                                                                                                                                                      | 未確認   |
-| 狭いウィンドウ     | Dialog は左右 16px をあけて縮む（`card.css` の `.card-modal`）。ヒントは項目ごとに折り返す（`key-hints.css`）。Workspace switcher は幅 640px より狭くならない（`switcher.css`）   | 未確認   |
+| 狭いウィンドウ     | Dialog は左右 16px をあけて縮む（`card.css` の `.card-modal`）。ヒントは項目ごとに折り返す（`key-hints.css`）。Workspace switcher の `w` は、右のタブを Window の右の端までに縮める（`switcher.css`）   | 未確認   |
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                     | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`i18n/i18n.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                       | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマーク・Workspace switcher）が出ている間は、ページは隠れる（`apps/browser/ui/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                            | 未確認   |
 
 点検した対象と、していない対象：
@@ -131,7 +131,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 所                                                          | 1 回押す                       | 決める                   |
 | ----------------------------------------------------------- | ------------------------------ | ------------------------ |
 | サイドバーのタブの行                                        | 開く（移る）                   | —                        |
-| 一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher | 選ぶだけ                       | ダブルクリックか `Enter` |
+| 一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher のワークスペースの行 | 選ぶだけ                       | ダブルクリックか `Enter` |
 | ブックマークの一覧・クリップボードの履歴                    | 選ぶだけ（フォルダは開け閉め） | ダブルクリックか `Enter` |
 
 - **意図した差**：サイドバーとツリーは、いつも出ている「移るための一覧」で、押せばすぐ移る。Dialog は、選んでから決める（選んだ行に操作のキーが効くため）。
@@ -162,7 +162,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 
 ### 3.10 選ぶ行を動かすキー（対応済み）
 
-- 字を打つ入力欄が無い一覧は、どれも `j` `k`・矢印・`g` `G`・`Home` `End` を受ける（一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher の 2 つの列・Workspace context・DB のタブとブラウザのタブの Dialog・DB の木・プロキシのパネル）。打って絞り込む一覧（ブックマーク・履歴）は、字を入力に使うので、矢印と Ctrl+J / Ctrl+K だけ。
+- 字を打つ入力欄が無い一覧は、どれも `j` `k`・矢印・`g` `G`・`Home` `End` を受ける（一覧から選ぶ Dialog・マシンのダイアログ・Workspace switcher の 2 つの列・Workspace context・DB のタブとブラウザの Dialog・DB の木・プロキシのパネル）。打って絞り込む一覧（ブックマーク・履歴）は、字を入力に使うので、矢印と Ctrl+J / Ctrl+K だけ。
 
 ## 4. 共通ルール
 
@@ -218,11 +218,11 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 Dialog（真ん中に出す `ModalCard`）のうち、キーで一覧を動かすものが対象。キーを覚えなくても、次に何ができるかが Key footer で分かるようにする（#487。それまでは、Key footer に基本操作だけを出し、詳しい操作は `?` の一覧に任せていた）。
 
 1. **今効く操作は、全部 Key footer（共通フッタ）に出す。** Key footer に出すのは、その Dialog だけの操作のうち、今効くもの。効かない操作は出さない（理由も出さない）。選んでいる行・効いている列・Dialog の状態（名前を打っている・確かめている・つかんでいるなど）が変わると、中身が変わる。右に列を足したり、Dialog を大きくしたりはしない。
-2. **何に効くかで行を分け、行の頭に見出しを付ける。** 例：DB のタブの Dialog は「選んでいるタブ」と「この DB のタブ」の 2 行。見出しは説明の文なので、日本語の Dialog では日本語。行の中の操作の名前（`rename`・`close` など）は、ほかの操作の名前と同じく、日本語の Dialog でも英語（AGENTS.md の「UI strings of the window」。i18n のキーは `<Dialog>.keys.<名前>`、見出しは `<Dialog>.foot.<名前>`）。
-3. **どの Dialog でも同じ意味のキーは出さない。** 選ぶ `j` `k`・列を移る `h` `l`・矢印・決める `Enter`・やめる／閉じる `Esc`・`?`・Ctrl+J / Ctrl+K（`features/commands/placeKeys.ts` の `COMMON_KEYS`）。例外は、キーの意味が変わる間だけ出す（マシンのダイアログの `Enter`＝選んだマシンでターミナルのタブを作り始める（選ぶ Dialog の「決める」ではなく、この Dialog だけの操作）、Workspace switcher でタブをつかんでいる間の `j` `k` `h` `l` `Enter` `Esc`、ターミナルのタブを作る欄でマシンの一覧を開く `↓`）。同じ字が、その Dialog では別の操作のとき（DB のタブの Dialog の `h` は履歴）も出す。
+2. **何に効くかで行を分け、行の頭に見出しを付ける。** 例：DB の Dialog は「選んでいるタブ」と「この DB のタブ」の 2 行。見出しは説明の文なので、日本語の Dialog では日本語。行の中の操作の名前（`rename`・`close` など）は、ほかの操作の名前と同じく、日本語の Dialog でも英語（AGENTS.md の「UI strings of the window」。i18n のキーは `<Dialog>.keys.<名前>`、見出しは `<Dialog>.foot.<名前>`）。
+3. **どの Dialog でも同じ意味のキーは出さない。** 選ぶ `j` `k`・列を移る `h` `l`・矢印・決める `Enter`・やめる／閉じる `Esc`・`?`・Ctrl+J / Ctrl+K（`features/commands/placeKeys.ts` の `COMMON_KEYS`）。例外は、キーの意味が変わる間だけ出す（マシンのダイアログの `Enter`＝選んだマシンでターミナルのタブを作り始める（選ぶ Dialog の「決める」ではなく、この Dialog だけの操作）、Workspace switcher でタブをつかんでいる間の `j` `k` `h` `l` `Enter` `Esc` と、ワークスペースの一覧を出す `h`・閉じる `l`、ターミナルのタブを作る欄でマシンの一覧を開く `↓`）。同じ字が、その Dialog では別の操作のとき（DB の Dialog の `h` は履歴）も出す。
 4. **`?` の一覧への案内は、Key footer に出さない。** `?` の一覧（`KeyListDialog`）は残す。役割は、その Dialog のキーの全部の表：今は効かない操作、どの Dialog でも同じキー、同じ操作の別のキー（矢印・Ctrl+J / Ctrl+K・`g` `G`）を含めて、1 か所で見る所。Key footer で足りるので、案内はしない（`?` を押せば出る）。`?` の一覧は、その Dialog のキーだけを出す（Dialog が出ている間は、リーダーに入れないため）。
-5. **Key footer はいつも出す（出たり消えたりしない）。** Dialog だけの操作が無い間（名前を打っている間など）は、行の見出しだけを出す。DB のタブの Dialog は、結果のタブが無い間、操作の無い「選んでいるタブ」の行を出さず、「この DB のタブ」の行だけを出す（#526。この Dialog は、この行にいつも操作がある）。
-6. **選ぶ間の選択肢は、操作の場所のすぐ近くのメニューに出す。** Workspace switcher で作るタブの種類を選ぶ間は、タブの列の「+」のすぐ下に、サイドバーの Workspace band の「+」と同じ形のメニューを、右端をそろえて出す。各項目の右にキー（`t`・`b`・`B`・`d`）を `Kbd` で出し、項目を押す・字を押す・`↑` `↓` で選んで `Enter` のどれでも決まる（マウスだけ・キーだけで終わる。混ぜないと終われない作りにしない）。`Esc` とメニューの外を押すのは、メニューだけを閉じる。Key footer には押せるボタンを出さず、ほかの状態と同じ枠の無いヒントだけを出す。
+5. **Key footer はいつも出す（出たり消えたりしない）。** Dialog だけの操作が無い間（名前を打っている間など）は、行の見出しだけを出す。DB の Dialog は、結果のタブが無い間、操作の無い「選んでいるタブ」の行を出さず、「この DB のタブ」の行だけを出す（#526。この Dialog は、この行にいつも操作がある）。
+6. **選ぶ間の選択肢は、選ぶ場所の中に、字のキーを添えて並べる。** 作るペインの種類は、空のタブの画面に並べる（各項目の右にキー `t`・`b`・`B`・`d` を `Kbd` で出す）。項目を 1 回押す・字を押す・`j` `k` で選んで `Enter` のどれでも決まる（マウスだけ・キーだけで終わる。混ぜないと終われない作りにしない）。Key footer には押せるボタンを出さず、ほかの状態と同じ枠の無いヒントだけを出す。
 7. **案内と、実際に効くキーを合わせる。** Key footer の項目は、`?` の一覧の表（`placeKeys()`）の行から作る（`placeItem`。出すキーと、判定に通すキーを表から引く）。表に無い状態のキー（つかんでいる間など）は、その状態の判定に通すキーを項目に書く。テストが、Key footer に出す項目を、その状態の Dialog の判定が受けることと、表の操作が（どの Dialog でも同じキーを除き）どれも、どこかの状態で Key footer に出ることを確かめる。
 8. **字を打つ Dialog では、`?` は絞り込みが空の間だけ効く。** 打っている途中の `?` は、探す字として入力欄に入る。日本語の変換中のキーでは、`?` も動かさない。名前の入力欄を開いている間も同じ（`?` は名前の字）。
 9. **`?` の一覧を閉じると、元の所へ戻る。** 下の Dialog は出したままなので、選んでいた行・打ちかけの入力はそのまま残り、フォーカスは `?` を押す前にあった所（一覧か入力欄）へ戻る。
@@ -234,19 +234,18 @@ Dialog（真ん中に出す `ModalCard`）のうち、キーで一覧を動か�
 
 Dialog ごとの Key footer（この形にした Dialog）：
 
-| Dialog                                                      | 状態                                   | Key footer（行の見出し：操作）                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Workspace switcher（リーダー `w`）                          | ワークスペースの列                     | ワークスペース：`N` new tab・`r` rename・`x` close・`J` `K` reorder（ワークスペースが無ければ見出しだけ）／この Dialog：`n` new workspace                                                                                                                                                                                            |
-| 同上                                                        | タブの列                               | タブ：`r` rename・`x` close・`J` `K` reorder・`m` grab to move・`n` new tab                                                                                                                                                                                                                                                          |
-| 同上                                                        | タブをつかんでいる間                   | タブを移す：`j` `k` where・`h` `l` column・`Enter` drop・`Esc` put back                                                                                                                                                                                                                                                              |
-| 同上                                                        | 作るタブの種類のメニューが開いている間 | 作るタブ：`t` `b` `B` `d` choose kind（内蔵ブラウザが無効なら `t` `d`。種類は「+」の下のメニューに出る）                                                                                                                                                                                                                             |
-| 同上                                                        | 名前を打っている間                     | 名前を入力中（見出しだけ。ターミナルのタブを作る欄では `Tab` machine・`↓` machine list）                                                                                                                                                                                                                                             |
-| 同上                                                        | ワークスペースを閉じるか確かめる間     | ワークスペース：`y` close・`n` keep                                                                                                                                                                                                                                                                                                  |
-| DB のタブの Dialog（DB のタブでリーダー `a`）               | いつも                                 | 選んでいるタブ：`x` close・`s` data / structure（木で選んだテーブル）・`f` `b` page（結果が出たとき）・`e` export（書き出せる行があるとき）。結果のタブが無ければこの行は出さない／この DB のタブ：`c` cancel SQL（実行中）・`t` schema tree・`r` reload・`h` history・`p` elevate・`P` end elevation（強めているとき）              |
-| ターミナルのタブの Dialog（ターミナルのタブでリーダー `a`） | いつも                                 | 選んでいるペイン：`s` split・`H` `J` `K` `L` swap（入れ替えられる隣があるとき）・`x` close／このターミナルのタブ：`z` zoom（ペインが 2 つ以上あるとき）・`r` resize                                                                                                                                                                  |
-| 同上                                                        | 分ける向きを待つ間                     | 分ける向き：`h` `j` `k` `l` split direction・`Esc` cancel（意味が変わるので出す）                                                                                                                                                                                                                                                    |
-| 同上                                                        | ペインを出せない間                     | 見出しだけ（選んでいるペイン・このターミナルのタブ）                                                                                                                                                                                                                                                                                 |
-| ブラウザのタブの Dialog（ブラウザのタブでリーダー `a`）     | いつも                                 | 移動：`h` back・`l` forward（行き先があるとき。この Dialog では `h` `l` は列でなく戻る・進む）・`r` reload・`c` stop loading（読み込み中）・`u` edit URL／このページ：`y` copy URL・`e` external browser・`s` login・`/` find・`b` bookmark・`B` bookmarks・`i` DevTools（今できる操作だけ。新しいタブのページでは `u` と `B` だけ） |
+| Dialog                                            | 状態                               | Key footer（行の見出し：操作）                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace switcher（リーダー `w`）                | ワークスペースの列                 | ワークスペース：`N` new tab・`r` rename・`x` close・`J` `K` reorder（ワークスペースが無ければ見出しだけ）・`n` new workspace・`l` tabs（一覧を閉じて、タブの列へ。タブが無ければ出さない）                                                                                                                                                                                                                   |
+| 同上                                              | タブの列                           | タブ：`r` rename・`x` close・`J` `K` reorder・`m` grab to move・`n` new tab・`h` workspaces（ワークスペースの一覧を出していなければ）か `l` hide workspaces（出していれば）                                                                                                                                                                                                                                                                                 |
+| 同上                                              | タブをつかんでいる間               | タブを移す：`j` `k` where・`h` `l` column・`Enter` drop・`Esc` put back                                                                                                                                                                                                                                                                                     |
+| 同上                                              | 名前を打っている間                 | 名前を入力中（見出しだけ）                                                                                                                                                                                                                                                                                                                                  |
+| 同上                                              | ワークスペースを閉じるか確かめる間 | ワークスペース：`y` close・`n` keep                                                                                                                                                                                                                                                                                                                         |
+| DB の Dialog（DB のタブでリーダー `a`）           | いつも                             | 選んでいるタブ：`x` close・`s` data / structure（木で選んだテーブル）・`f` `b` page（結果が出たとき）・`e` export（書き出せる行があるとき）。結果のタブが無ければこの行は出さない／この DB のタブ：`c` cancel SQL（実行中）・`t` schema tree・`r` reload・`h` history・`p` elevate・`P` end elevation（強めているとき）                                     |
+| ペインの Dialog（リーダー `p`）                   | いつも                             | 選んでいるペイン：`s` split・`H` `J` `K` `L` swap（入れ替えられる隣があるとき）・`x` close／このタブ：`z` zoom（ペインが 2 つ以上あるとき）・`r` resize                                                                                                                                                                                                     |
+| 同上                                              | 分ける向きを待つ間                 | 分ける向き：`h` `j` `k` `l` split direction・`Esc` cancel（意味が変わるので出す）                                                                                                                                                                                                                                                                           |
+| 同上                                              | ペインを出せない間                 | 見出しだけ（選んでいるペイン・このターミナルのタブ）                                                                                                                                                                                                                                                                                                        |
+| ブラウザの Dialog（ブラウザのタブでリーダー `a`） | いつも                             | 移動：`h` back・`l` forward（行き先があるとき。この Dialog では `h` `l` は列でなく戻る・進む）・`r` reload・`c` stop loading（読み込み中）・`u` edit URL／このページ：`y` copy URL・`e` external browser・`s` login・`/` find・`b` bookmark・`B` bookmarks・`i` DevTools・`+` `-` `0` page size（今できる操作だけ。新しいタブのページでは `u` と `B` だけ） |
 
 Dialog ごとの Key footer（#489。一覧から選ぶ Dialog・ダイアログ）：
 
@@ -290,16 +289,16 @@ Dialog でない所（ペイン）：
 
 ## 6. 実行画面で確かめる手順
 
-macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/sessions/MachineDialog`・`main-window/workspaces/WorkspaceSwitcher`・`main-window/tab-window/DbWindow`・`main-window/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
+macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/sessions/MachineDialog`・`main-window/sidebar/WorkspaceSwitcher`・`main-window/tab-window/DbWindow`・`main-window/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
 
 Key footer と `?`（4.7）：
 
 1. リーダー `m`。Key footer が「`j` `k` 選ぶ・`?` キーの一覧・`Esc` 閉じる」だけ（閉じるボタンは無い）。2 行目のマシンを選び、`?`。マシンのダイアログのキーだけの一覧が出て、その Key footer には `Esc` 閉じるのヒントだけがある（閉じるボタンは無い）。`Esc`。一覧だけが閉じ、2 行目が選ばれたまま、`j` `k` が効く。
-2. リーダー `w`。Key footer が「ワークスペース」と「この Dialog」の 2 行で、`Enter`・`Esc`・`j` `k`・`?` は出ない。`l` でタブの列へ。Key footer が「タブ」の 1 行（`r` `x` `J` `K` `m` `n`）に替わる。`?`。タブの列のキー、ワークスペースの列のキーの順に出る。`Esc` のあと、選んでいたタブのまま。`n`（タブの列）で、Key footer が「作るタブ」の行になり、`t` `b` `B` `d` のボタンと `Esc` が出る。ボタンを押しても、字を押しても決まる。右の列に一覧は出ない。
+2. リーダー `w`。Key footer が「ワークスペース」と「この Dialog」の 2 行で、`Enter`・`Esc`・`j` `k`・`?` は出ない。`l` でタブの列へ。Key footer が「タブ」の 1 行（`r` `x` `J` `K` `m` `n`）に替わる。`?`。タブの列のキー、ワークスペースの列のキーの順に出る。`Esc` のあと、選んでいたタブのまま。`n`（タブの列）で、右の列の一番下に空のタブが足されて、選ばれる。`Enter` で、そのタブの画面に、開くものの一覧が出る。
 3. Workspace switcher で `r`（名前の入力欄）。Key footer が「名前を入力中」の見出しだけになる（消えない）。`?` を打つと、名前に `?` の字が入る（一覧は出ない）。`Esc` で入力をやめる。
 4. Workspace switcher のタブの列で `m`。Key footer が「タブを移す」の行（`j` `k` where・`h` `l` column・`Enter` drop・`Esc` put back）になり、`?` は何もしない。
    4a. リーダーの `a`（DB のタブを出しているとき）。Key footer が「選んでいるタブ」と「この DB のタブ」の 2 行。結果のタブが無いときは 1 行目を出さず（2 行目だけ）、SQL を実行すると「選んでいるタブ」の行が `x` などと共に出る。実行中だけ `c` が、権限を強めている間だけ `P` が出る。
-5. リーダー `c s`、設定の Shortcut の `tab.moveTo`（タブを移す先を選ぶ Dialog）、サイドバーの帯の「+」のメニューの、マシンを選ぶターミナル（つながっているマシンが 2 つ以上のとき）。どれも Key footer が「選ぶ・（Enter の字）・キーの一覧・やめる」で、`?` で「一覧から選ぶ Dialog」のキーが出る。
+5. リーダー `c s`、設定の Shortcut の `tab.moveTo`（タブを移す先を選ぶ Dialog）・`tab.newPick`（マシンを選ぶ Dialog。つながっているマシンが 2 つ以上のとき）。どれも Key footer が「選ぶ・（Enter の字）・キーの一覧・やめる」で、`?` で「一覧から選ぶ Dialog」のキーが出る。
 6. ブラウザのタブでリーダー `a` → `B`。Key footer に `?` が出ている。字を 1 つ打つと、Key footer から `?` が消え、`?` を打つと入力欄に入る。字を消すと `?` が戻り、`?` でブックマークの一覧のキーが出る。`Esc` のあと、入力欄にフォーカスが戻る。
 7. リーダー `y`。入力欄の下にあった 1 文が無くなり、Key footer に「`↓` `↑` 選ぶ・`Enter` 貼る・`?`・`Esc` 閉じる」。Shift+Enter で、Key footer が「コピーしました」に替わってから閉じる。履歴が空のときも、Key footer が出る。
 8. Option+Space（Linux は Alt+Space）で外から開く履歴。Key footer が Window の下の端にあり、`?` は出ない。履歴が空でも下の端にある。

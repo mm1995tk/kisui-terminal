@@ -1,4 +1,4 @@
-// サイドバーを狭くしても、タブの行の 1 行目（名前・印・マシンの札）が、右に重ねて置く鉛筆と ✕ に潜らないこと。
+// サイドバーを狭くしても、タブの行の 1 行目（名前と印）が、右に重ねて置く鉛筆と ✕ に潜らないこと。
 // DOM を立てるテストの道具は無いので、CSS の文面で確かめる。見た目は TabRow.stories.tsx で見る。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,13 +18,8 @@ function rules(selector: string): string {
 }
 
 describe("狭いサイドバーのタブの行", () => {
-  it("マシンの札と、題の前の札は、縮んで字を切る（縮まないと、鉛筆と ✕ に重なる）", () => {
-    for (const s of [
-      ".tab-machine",
-      ".tab-incognito",
-      ".tab-detached",
-      ".tab-proxied",
-    ]) {
+  it("題の前の札は、縮んで字を切る（縮まないと、鉛筆と ✕ に重なる）", () => {
+    for (const s of [".tab-incognito", ".tab-detached", ".tab-proxied"]) {
       const r = rules(s);
       assert.doesNotMatch(r, /flex: none/, s);
       assert.match(r, /flex: 0 \d+ auto/, s);

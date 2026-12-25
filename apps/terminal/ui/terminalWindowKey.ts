@@ -1,10 +1,10 @@
-// ペインの Dialog（リーダーの `a`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
+// ペインの Dialog（リーダーの `p`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "#gui/features/commands/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
-import type { What } from "../features/paneMap.ts";
+import { WHAT_KEYS, type What } from "../features/paneMap.ts";
 import type { Direction } from "#base/panes/tree.ts";
 import { T } from "#gui/i18n/index.ts";
 
@@ -59,7 +59,7 @@ const SWAP: Readonly<Record<string, Direction>> = {
 
 /**
  * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶ向きは、リーダーの 1 段目・Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
+ * 選ぶ向きは、Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。
  */
 export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
@@ -90,15 +90,10 @@ export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
   return null;
 }
 
-/** 足すものの字。作るタブの種類（Workspace switcher の「＋」のメニュー）と同じ字で、別のタブは m（move）。 */
-const WHAT: Readonly<Record<string, What>> = {
-  t: "terminal",
-  b: "browser",
-  B: "incognito",
-  d: "db",
-  m: "tab",
-};
-const WHAT_KEYS = Object.keys(WHAT);
+/** 字 → 足すもの（paneMap.ts の WHAT_KEYS の逆） */
+const WHAT = new Map(
+  (Object.entries(WHAT_KEYS) as [What, string][]).map(([w, k]) => [k, w]),
+);
 
 /** 分ける向きを待つ間（`s` のあと）のキーが表す動き。 */
 export type SplitDirKey =
@@ -119,7 +114,7 @@ export function splitDirKey(
 ): SplitDirKey | null {
   if (isComposingKey(e)) return null;
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
-  const what = Object.hasOwn(WHAT, e.key) ? WHAT[e.key] : undefined;
+  const what = WHAT.get(e.key);
   if (what) return kinds.includes(what) ? { kind: "what", what } : null;
   if (e.shiftKey) return null;
   if (e.key === "Escape") return { kind: "cancel" };
@@ -162,13 +157,13 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
         ? [
             {
               title: T("termWindow.foot.what"),
-              items: WHAT_KEYS.filter((k) => s.kinds.includes(WHAT[k])).map(
-                (k) => ({
+              items: [...WHAT]
+                .filter(([, what]) => s.kinds.includes(what))
+                .map(([k, what]) => ({
                   keys: [k],
-                  label: T(`termWindow.keys.what.${WHAT[k]}`),
+                  label: T(`termWindow.keys.what.${what}`),
                   probes: [k],
-                }),
-              ),
+                })),
             },
           ]
         : []),

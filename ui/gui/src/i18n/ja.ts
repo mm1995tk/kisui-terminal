@@ -31,16 +31,22 @@ export const ja: Record<Key, string> = {
   "leader.tab.nth": "Go to number {n} from the top",
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
-  "leader.tab.window": "Actions for this tab",
+  "leader.tab.panes": "Panes of this tab",
+  "leader.app.window": "Actions for this app",
+  "leader.layer.window": "Window",
+  "leader.layer.workspace": "Workspace",
+  "leader.layer.tab": "Tab",
+  "leader.layer.app": "App",
+  "leader.globalContext": "Global context",
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
   "cannot.beside.title": "並べられません",
   "cannot.beside.detached":
-    "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの a、d）。",
+    "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの d）。",
   "cannot.leave.title": "タブに出せません",
   "cannot.leave.detached":
-    "別の Window に出しているタブのペインは、分けられません。先に Main Window へ戻してください（リーダーの a、d）。",
+    "別の Window に出しているタブのペインは、分けられません。先に Main Window へ戻してください（リーダーの d）。",
   "cannot.beside.noTab":
     "このワークスペースには、並べられるほかのタブがありません。",
   "cannot.detach.title": "このタブは移せません",
@@ -51,12 +57,16 @@ export const ja: Record<Key, string> = {
   "err.detach": "タブを Detached Window に移せませんでした",
   "err.attach": "タブを Main Window に戻せませんでした",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "このタブのダイアログはありません",
-  "cannot.tabWindow.noTab":
+  "cannot.appWindow.title": "この App の Dialog はありません",
+  "cannot.appWindow.text": "ペインの操作は、リーダーの p で開きます。",
+  "cannot.tabPanes.title": "ペインがありません",
+  "cannot.tabPanes.noTab":
     "タブを出していません。タブは、リーダーの n で作れます。",
   "cannot.pane.none.title": "ここにはペインがありません",
   "cannot.pane.none.text":
     "このワークスペースにはターミナルのタブが無いので、ペインがありません。ターミナルのタブは、リーダーの n で作れます。",
+  "cannot.pane.emptyTab":
+    "空のタブには、まだペインがありません。先に、開くものを選んでください。",
   "leader.machine": "Open the machine list",
   "leader.pane.split.left": "Split to the left",
   "leader.pane.split.down": "Split downward",
@@ -81,6 +91,9 @@ export const ja: Record<Key, string> = {
   "leader.browser.bookmark": "Bookmark this page",
   "leader.browser.bookmarks": "Bookmarks",
   "leader.browser.find": "Find in page",
+  "leader.browser.zoomIn": "Larger page",
+  "leader.browser.zoomOut": "Smaller page",
+  "leader.browser.zoomReset": "Original page size",
   "leader.browser.copyUrl": "Copy the URL",
   "leader.browser.devtools": "Open DevTools",
   "leader.browser.login": "Log in from the external browser",
@@ -143,7 +156,7 @@ export const ja: Record<Key, string> = {
   "place.machines.terminal":
     "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
+    "Create an empty tab in the current workspace, with the selected machine chosen for its pane",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "候補・履歴の一覧の中だけで効くキーです。",
@@ -180,11 +193,13 @@ export const ja: Record<Key, string> = {
   "place.switcher.lead":
     "左のワークスペースの列にキーがある間に効くキーです。行の左端のつかむ所をドラッグしても並べ替えられます。",
   "place.switcher.nextPrev": "Select the next / previous workspace",
-  "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.toTabs":
+    "Close the workspace column and move to the tabs (when there are tabs)",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
-    "Create a tab in the selected workspace (shows the list of kinds to choose from)",
+    "Create an empty tab in the selected workspace (choose what to open after you go to it)",
   "place.switcher.close":
     "Close the selected workspace (y closes, n or Esc cancels)",
   "place.switcher.reorder": "Move the selected workspace down / up by one",
@@ -192,10 +207,14 @@ export const ja: Record<Key, string> = {
   "place.switcherTabs.lead":
     "右のタブの列にキーがある間に効くキーです。タブの行のつかむ所をドラッグして、左のワークスペースの上へ運んでも移せます。",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.hideWorkspaces":
+    "Close the workspace column (if it is shown)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
-    "Create a tab (shows the list of kinds to choose from)",
+    "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
   "place.switcherTabs.reorder": "Move the selected tab down / up by one",
   "place.switcherTabs.hold":
@@ -337,8 +356,6 @@ export const ja: Record<Key, string> = {
   "sidebar.closeTab": "Close tab",
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "{title} にタブを足す",
-  "sidebar.addTerminal": "Terminal",
-  "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
@@ -593,30 +610,23 @@ export const ja: Record<Key, string> = {
   "switcher.empty": "ワークスペースはありません",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTab.incognito": "Private browser",
-  "switcher.newTabPlaceholder": "タブの名前（空ならフォルダ名）",
-  "switcher.newTab.machineGone":
-    "{machine} の接続が切れました。Tab でほかのマシンを選ぶか、つなぎ直してください。",
-  "switcher.keys.machine": "machine",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
+  "switcher.keys.toTabs": "tabs",
+  "switcher.keys.hideWs": "hide workspaces",
   "switcher.keys.newTab": "new tab",
-  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
   "switcher.keys.new": "new workspace",
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
-  "switcher.keys.machineList": "machine list",
   "switcher.foot.ws": "ワークスペース",
   "switcher.foot.tab": "タブ",
-  "switcher.foot.window": "このダイアログ",
   "switcher.foot.hold": "タブを移す",
-  "switcher.foot.kinds": "作るタブ",
   "switcher.foot.typing": "名前を入力中",
-  "switcher.holding": "{title} を移しています",
   "switcher.dropHere": "ここの一番後ろに入る →",
   "termWindow.label": "このタブのペイン",
   "termWindow.title": "Panes",
@@ -638,17 +648,12 @@ export const ja: Record<Key, string> = {
   "termWindow.keys.what.incognito": "incognito",
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
-  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
   "termWindow.keys.detach": "detach",
   "termWindow.keys.attach": "attach",
-  "dbWindow.keys.detach": "detach",
-  "dbWindow.keys.attach": "attach",
-  "browserWindow.keys.detach": "detach",
-  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "選んでいるペイン",
@@ -684,22 +689,17 @@ export const ja: Record<Key, string> = {
     "このタブのペインは 1 つだけなので、隠すペインがありません。",
   "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "ターミナルを使っているときに、リーダーの a で開きます。ブラウザと DB では、リーダーの a のあとに a を押します。地図でペインを選んでから操作します。",
+    "リーダーの p で開きます。どの App にキーがあっても同じです。地図でペインを選んでから操作します。",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
-  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.dbWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.browserWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "この DB のタブの結果のタブ",
@@ -738,7 +738,7 @@ export const ja: Record<Key, string> = {
   "dbWindow.note.notRunning": "実行している SQL はありません。",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
-    "DB のタブを出しているときに、リーダーの a で開きます。結果のタブを選んでから操作するか、タブ全体に操作します。",
+    "DB のペインにキーがあるときに、リーダーの a で開きます。結果のタブを選んでから操作するか、タブ全体に操作します。",
   "place.dbWindow.select": "Select the next or previous result tab",
   "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
@@ -765,6 +765,9 @@ export const ja: Record<Key, string> = {
   "browserWindow.keys.external": "external browser",
   "browserWindow.keys.login": "login",
   "browserWindow.keys.find": "find",
+  "browserWindow.keys.zoomIn": "larger",
+  "browserWindow.keys.zoomOut": "smaller",
+  "browserWindow.keys.zoomReset": "original size",
   "browserWindow.keys.bookmark": "bookmark",
   "browserWindow.keys.bookmarks": "bookmarks",
   "browserWindow.keys.devtools": "DevTools",
@@ -779,10 +782,11 @@ export const ja: Record<Key, string> = {
   "browserWindow.why.noPage": "まだページがありません",
   "browserWindow.why.noBack": "戻る先がありません",
   "browserWindow.why.noForward": "進む先がありません",
+  "browserWindow.why.notZoomed": "元の大きさです",
   "browserWindow.why.notLoading": "読み込み中ではありません",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
-    "ブラウザのタブを出しているときに、リーダーの a で開きます。ページの状態を見て、操作を選んで Enter を押すか、その字を押します。",
+    "ブラウザのペインにキーがあるときに、リーダーの a で開きます。ページの状態を見て、操作を選んで Enter を押すか、その字を押します。",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
@@ -1050,6 +1054,8 @@ export const ja: Record<Key, string> = {
     "{url} を開けませんでした。リーダーの a u で URL を書き換えられます",
   "browser.hidden":
     "ダイアログ・Notice・案内を出している間は、ページを隠しています",
+  "browser.tooLow":
+    "ペインが低すぎて、ページを出せません。ペインを高くすると出ます",
   "browser.detached": "このページは Detached Window に出しています",
   "browser.loadFailed.title": "このページを開けませんでした",
   "browser.loadFailed.retry": "Try again",
@@ -1144,7 +1150,7 @@ export const ja: Record<Key, string> = {
     "ワークスペースがありません。Workspace context は、ワークスペースごとに持ちます。",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "リーダーの r で開く Workspace context の一覧（今のワークスペースと Global context に登録した URL・フォルダ・メモ）の中だけで効くキーです。",
+    "リーダーの r と g で開く一覧（今のワークスペースと Global context に登録した URL・フォルダ・メモ）の中だけで効くキーです。r はワークスペース、g は Global context の行から始まり、足すキーは、選んでいる行の側に足します。",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1158,10 +1164,6 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
-  "place.workspaceContext.addGlobal":
-    "Add a URL or a folder to the Global context",
-  "place.workspaceContext.addGlobalMemo":
-    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
@@ -1306,15 +1308,36 @@ export const ja: Record<Key, string> = {
   "emptyWorkspace.title": "このワークスペースにはタブがありません",
   "emptyWorkspace.text":
     "ワークスペースを閉じるまで、名前と並び順は残ります。タブを足すと、ここで作業を始められます。",
-  "emptyWorkspace.addTerminal": "New terminal tab",
-  "emptyWorkspace.addBrowser": "New browser tab",
   "emptyWorkspace.closeWorkspace":
     "Close this workspace (from the workspace switcher; confirm with y)",
   "emptyWorkspace.plus": "サイドバーの「+」からもタブを足せます。",
-  "emptyWorkspace.addDb": "Open a database tab",
+  // ---- 空のタブ ----
+  "emptyTab.name": "空のタブ",
+  "emptyTab.title": "このタブで開くものを選んでください",
+  "emptyTab.kind.terminal": "Terminal",
+  "emptyTab.kind.browser": "Browser",
+  "emptyTab.kind.incognito": "Private browser",
+  "emptyTab.kind.db": "Database",
+  "emptyTab.machine": "マシン",
+  "emptyTab.machineGone":
+    "{machine} の接続が切れました。ほかのマシンを選ぶか、つなぎ直してください。",
+  "emptyTab.keys.close": "close tab",
+  "emptyTab.keys.help": "key list",
+  "place.emptyTab.title": "Empty tab",
+  "place.emptyTab.lead":
+    "空のタブを出している間に効くキーです。選んだ種類のペインが、このタブにできます。",
+  "place.emptyTab.nextPrev": "Select the next / previous kind",
+  "place.emptyTab.open": "Open the selected kind",
+  "place.emptyTab.terminal": "Open a terminal",
+  "place.emptyTab.browser": "Open a browser page",
+  "place.emptyTab.incognito": "Open a private browser page",
+  "place.emptyTab.db": "Open a database (choose a connection)",
+  "place.emptyTab.machine":
+    "Switch to the next / previous machine (when two or more are connected)",
+  "place.emptyTab.close": "Close this tab",
   // ---- DB のタブ（#347）----
   "leader.db.open": "Open a database tab",
-  "sidebar.addDb": "Database",
+  "termTab.tip": "{machine}：{folder}",
   "dbTab.tip": "{machine} の {connection}",
   "place.db.title": "Database tab",
   "place.db.lead":

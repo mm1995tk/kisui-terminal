@@ -101,7 +101,7 @@ describe("分ける向きを待つ間のキー（s のあと）", () => {
     assert.equal(splitDirKey(key("Escape", { keyCode: 229 })), null);
   });
 
-  it("足すものを、作るタブの種類と同じ字で決める。足せないものの字は受けない", () => {
+  it("足すものを、空のタブと同じ字で決める。足せないものの字は受けない", () => {
     const kinds = ["terminal", "browser", "incognito", "db", "tab"] as const;
     const what = (k: string) =>
       splitDirKey(key(k, { shiftKey: k === "B" }), kinds);

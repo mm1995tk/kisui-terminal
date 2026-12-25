@@ -3,7 +3,7 @@
 複数のモニターで、片方に Browser tab、もう片方に Terminal tab を出して作業できるように、タブを 1 つ、別の OS の Window に移して表示する。その設計（#606）。
 
 - 最初に開いた Window が **Main Window**。Tab を 1 つだけ表示する別の Window（並べた Pane は全部出す）が **Detached Window**（用語は [glossary.md](../glossary.md)）。
-- 「Actions for this tab」の Dialog（コード上の名前は `tab-window` / `tab.window`）とは別のもの。取り違えないよう、Detached Window のコードの名前には `detached` を使う。
+- ペインの Dialog・App の Dialog（コード上の置き場は `tab-window`）とは別のもの。取り違えないよう、Detached Window のコードの名前には `detached` を使う。
 
 ## 今あるもの（土台）と、これから足すもの
 
@@ -88,14 +88,14 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 
 ## 利用者に見える操作（#614）
 
-- **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`a` の Dialog（ターミナル・ブラウザ・DB）の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
+- **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`p` の Dialog の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
 - **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。種類の違う Pane を並べた Tab の行には、中身が 1 つでも Detached Window にあれば付ける。
 - **選ぶと前に出る**：Main Window で、Detached Window にあるタブを選ぶと（行を押す・順に回る・`kisui tab show` など、どの道でも。同じタブをもう一度押したときも）、その Window を前に出す。`kisui tab show` など Pane の中から来る道は、今までの `keysMayMove` の確かめを通ったときだけ動くので、Window を前に出すのも同じ確かめの内側（Pane の中のプログラムが、許されていないのに Window を動かすことはない）。
-- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` `n` は Main Window を前に出して Workspace switcher を開き、`a` はターミナルのタブのペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
+- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` は Main Window を前に出して Workspace switcher を開き、`n` は Main Window を前に出して空のタブを作り、`p` はペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
 - **Detached Window の画面から Main Window への頼み**：殻の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。殻が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
 - **前に出すのは、出しているタブが替わったとき全般**：Detached Window を前に出すのは、人がタブを選んだときに限らない。出しているタブが、Detached Window にあるタブに替わったときは、替わった道（行を押す・`kisui tab show`・出していたタブが閉じて次のタブに移った、など）によらず前に出す。出しているタブが替わること自体は、今までも、閉じたあとに次のタブへキーが移る動きとして起きていて、前に出すのは、その結果の見える所を見せるだけにした。Window を動かす新しい口は増やしていない（Pane の中のプログラムからは、`keysMayMove` を通る `kisui tab show` などで出しているタブが替わったときだけ前に出る。タブの移す・戻すは、これまでどおりできない）。人がほかのアプリで作業している間に前に出る場合があるのは、分かった上で受け入れた（出しているタブが替わった Window を見せないほうが、迷子になりやすい）。
 - **Detached Window を閉じる**：そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる（土台）。
-- **Main Window のペインの操作**：選んでいるのが Detached Window にあるターミナルのタブのとき、`pane.*`（Cmd+W・Cmd+D・リサイズモードなど）と `a` のターミナルのタブの Dialog は、Main Window の（見えていない）ペインには何もせず、その Window を前に出す。転送はしない（どのペインを閉じるかの判断を、見ている Window に任せる）。ブラウザのタブ・DB のタブの Dialog は、状態を Main Window が持つので、移していても開く。
+- **Main Window のペインの操作**：選んでいるのが Detached Window にあるターミナルのタブのとき、`pane.*`（Cmd+W・Cmd+D・リサイズモードなど）と `p` のペインの Dialog は、Main Window の（見えていない）ペインには何もせず、その Window を前に出す。転送はしない（どのペインを閉じるかの判断を、見ている Window に任せる）。ブラウザと DB の Dialog（`a`）は、状態を Main Window が持つので、移していても開く。
 
 ## Window の動き
 
@@ -337,7 +337,7 @@ tauri の権限（`capabilities/detached-window.json`）は変えない（知ら
 - `kisui db propose`：今までどおり Main Window の画面が受け、入力欄が空でなければ上書きを Main Window の Dialog で聞く。
 - どちらも、聞く相手のタブが Detached Window にあれば、Main Window の画面が `main_window_focus` で Main Window を前に出し、答え終えたら `detached_window_focus` でその Detached Window を前に戻す（結果はそこに出る）。書いた SQL は、上の `sql` で Detached Window の入力欄に届く。
 - `agent-permission` と、権限を時間を決めて強める操作：決めるのは `kisui serve` で、Window の側の動きは変わらない。強めている権限の字は、`head` で Detached Window の見出しにも出る。
-- スキーマとテーブルの木（サイドバー）・DB のタブの Dialog（書き出し・履歴・権限を強める）は Main Window にあり、Detached Window にあるタブにも効く（状態の持ち主が同じなので、結果は Detached Window に届く）。
+- スキーマとテーブルの木（サイドバー）・DB の Dialog（書き出し・履歴・権限を強める）は Main Window にあり、Detached Window にあるタブにも効く（状態の持ち主が同じなので、結果は Detached Window に届く）。
 
 ### Main Window の側
 
@@ -353,7 +353,7 @@ tauri の権限（`capabilities/detached-window.json`）は変えない（知ら
 ### まだ無いもの
 
 - 利用者に見える、移す・戻す操作と、Main Window のタブの一覧の印。
-- Detached Window でのリーダーと、DB のタブの Dialog（Actions for this tab）。
+- Detached Window でのリーダーと、DB の Dialog。
 
 開発のときは、Main Window の DevTools（debug のビルド）から呼ぶ。
 

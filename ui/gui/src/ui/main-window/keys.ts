@@ -40,6 +40,8 @@ export function createGuiKeys(deps: {
   shownBrowserTab: Accessor<unknown>;
   /** 今のワークスペースで出している DB のタブ（#347。出していなければ undefined） */
   shownDbTab: Accessor<unknown>;
+  /** 今のワークスペースで出している空のタブ（出していなければ undefined） */
+  shownEmptyTab: Accessor<unknown>;
   /** フォーカスしているワークスペースのターミナル */
   termGroup: () => TermGroup | undefined;
   /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
@@ -60,13 +62,14 @@ export function createGuiKeys(deps: {
   const { returnToPageLater } = deps.focusUi;
   /**
    * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、
-   * 見えないペインを閉じない
+   * 見えないペインを閉じない。空のタブを出している間は、そのタブを閉じる
    */
   const closesPane = (at: EventTarget | null) => {
     const mixed = deps.mixedShown();
     if (!mixed && (shownBrowserTab() || deps.shownDbTab())) return false;
     const card = els.main?.querySelector(":scope > .pane-grid");
-    return closeTarget(at, card, mixed || !!termGroup()) === "pane";
+    const pane = mixed || !!deps.shownEmptyTab() || !!termGroup();
+    return closeTarget(at, card, pane) === "pane";
   };
   // リーダー（Cmd+K / Ctrl+Shift+K）の状態。入っている間は、次に押せるキーの一覧を出す（LeaderMenu）
   let router: RouterState = IDLE;

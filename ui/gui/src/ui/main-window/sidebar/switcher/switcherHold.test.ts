@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { TabItem } from "../../../features/workspaces/rows.ts";
+import type { TabItem } from "../../../../features/workspaces/rows.ts";
 import {
   type Hold,
   dropTarget,

@@ -314,7 +314,7 @@ export function createWorkspaces(deps: {
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
+   * ワークスペースを作る（リーダーの w の Workspace switcher の n）・ターミナルのタブを足す（空のタブの「ターミナル」・`tab.new`）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
    * by は、人が作るのか、アプリが自分で作るのか（arrival）。
    */
   async function createMachineWorkspaceBy(
@@ -391,15 +391,15 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中のタブが 1 つでもあれば
-   * 聞き、タブの無いワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
+   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中に Pane が 1 つでもあれば
+   * 聞き、Pane が 1 つも無い（タブが無い・空のタブだけの）ワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
    * 何を失うかも一緒に聞く。答えは answerClose。
    */
   async function askCloseWorkspace(gid: string, place: AskPlace = "dialog") {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     cancelClose();
-    if (g.tabs.length === 0) {
+    if (g.tabs.every((r) => r.kind === "empty")) {
       await closeWorkspace(gid, false, place);
       return;
     }
@@ -776,13 +776,13 @@ export function createWorkspaces(deps: {
     return true;
   }
 
-  // ワークスペースを作るマシンを選んでいる Dialog（リーダーの w の Dialog の n）
+  // ワークスペースを作るマシンを選んでいる Dialog（リーダーの w の Workspace switcher の n）
   const [pickingMachine, setPickingMachine] = createSignal(false);
-  // ワークスペースの種類（ターミナルかブラウザか）を選んでいる Dialog（リーダーの w の Dialog の n。内蔵ブラウザを有効にしているとき）
+  // ワークスペースの種類（ターミナルかブラウザか）を選んでいる Dialog（リーダーの w の Workspace switcher の n。内蔵ブラウザを有効にしているとき）
   const [pickingKind, setPickingKind] = createSignal(false);
 
   /**
-   * リーダーの w の Dialog の n。内蔵ブラウザを有効にしていれば、先にターミナルかブラウザかを選ぶ（#257）。無効なら、ターミナルのワークスペースを作る。
+   * リーダーの w の Workspace switcher の n。内蔵ブラウザを有効にしていれば、先にターミナルかブラウザかを選ぶ（#257）。無効なら、ターミナルのワークスペースを作る。
    */
   function newWorkspace() {
     if (deps.browser) setPickingKind(true);
@@ -858,7 +858,7 @@ export function createWorkspaces(deps: {
   } | null>(null);
   const [wsRenameError, setWsRenameError] = createSignal<string | undefined>();
 
-  /** 帯の名前をその場で変える入力欄を開く（帯の鉛筆・メニュー、リーダーの w の Dialog の r は行の中で変える。workspace.rename）。gid は GUI のワークスペースの id。 */
+  /** 帯の名前をその場で変える入力欄を開く（帯の鉛筆・メニュー、リーダーの w の Workspace switcher の r は行の中で変える。workspace.rename）。gid は GUI のワークスペースの id。 */
   function openWorkspaceRename(gid: string) {
     const g = gws().list.find((x) => x.id === gid);
     if (!g) return;
@@ -1008,7 +1008,7 @@ export function createWorkspaces(deps: {
       const next = moveBefore(untrack(gws), gid, before);
       if (next) setGws(next);
     },
-    /** ワークスペースを作るマシンを選んでいる途中か（リーダーの w の Dialog の n） */
+    /** ワークスペースを作るマシンを選んでいる途中か（リーダーの w の Workspace switcher の n） */
     pickingMachine,
     closeMachinePicker: () => setPickingMachine(false),
     /** ワークスペースの種類（ターミナルかブラウザか）を選んでいる途中か */
