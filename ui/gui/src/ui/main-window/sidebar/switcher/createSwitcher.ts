@@ -126,6 +126,12 @@ export function createSwitcher(props: SwitcherProps) {
   createEffect(() => {
     if (activeCol() === "ws") setWsShown(true);
   });
+  // ワークスペースを閉じてよいかの問いは、一覧の行に出る。失うものを調べている間に l で一覧を閉じていたら、また出す
+  // （出さないと、何を閉じるのか見えないまま y を受けてしまう）
+  createEffect(() => {
+    const a = asking();
+    if (a && a.key === undefined) toWs();
+  });
   /** ワークスペースの一覧を閉じて、タブの一覧だけの形（t）に戻す（l）。選んでいるワークスペースは変えない。タブが無ければ、キーを移す所が無いので閉じない */
   function hideWs() {
     if (tabs().length === 0) return;
