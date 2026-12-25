@@ -49,6 +49,10 @@ html[data-ground="desktop"] [data-glass="plate"] {
     linear-gradient(var(--glass-veil-on-any) 0 0);
   box-shadow: none;
 }
+/* 1 枚だけを浮かせて出す Window（クリップボードの履歴）では、Window の影を使わず、まわりの余白に自分で影を描く */
+html[data-ground="desktop"] .history-popup[data-glass="plate"] {
+  box-shadow: var(--shadow-glass-float);
+}
 
 [data-glass="float"] {
   border-radius: var(--radius-plate);
@@ -84,6 +88,19 @@ html[data-appearance="light"] [data-glass] [style*="--machine-color"],
 html[data-appearance="light"] [data-glass][style*="--machine-color"] {
   --machine-ink: oklch(
     from var(--machine-color) var(--glass-ink-lightness) calc(c * 1.5) h
+  );
+}
+
+/* 外から来た色の字（エディタのテーマの、git の状態の色など）は、--tint に入れ、--tint-ink で描く。明るい面の上では暗く、
+   暗い面の上では明るくして、透けた壁紙の上でも読めるようにする */
+[data-glass] [style*="--tint"] {
+  --tint-ink: oklch(
+    from var(--tint) max(l, var(--glass-ink-lightness-dark)) calc(c * 0.6) h
+  );
+}
+html[data-appearance="light"] [data-glass] [style*="--tint"] {
+  --tint-ink: oklch(
+    from var(--tint) var(--glass-ink-lightness) calc(c * 1.5) h
   );
 }
 

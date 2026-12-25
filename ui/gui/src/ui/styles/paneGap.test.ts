@@ -41,4 +41,8 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
     Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]),
     PANE_RADIUS + PLATE_PAD,
   );
+  assert.equal(
+    px("--popup-margin"),
+    `${Number(/const MARGIN: f64 = ([1-9][\d.]*);/.exec(rust)?.[1])}px`,
+  );
 });

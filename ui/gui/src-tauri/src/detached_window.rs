@@ -317,7 +317,7 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
     let builder = builder.focused(place.is_none());
     // 地も Main Window と同じ（main.rs の context）：macOS は透かし、ほかの OS は画面が出るまで暗い色
     #[cfg(target_os = "macos")]
-    let builder = builder.transparent(true).shadow(false);
+    let builder = builder.transparent(true);
     #[cfg(not(target_os = "macos"))]
     let builder = builder.background_color(BACKGROUND);
     let _window = builder

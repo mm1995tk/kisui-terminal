@@ -2,7 +2,7 @@
 // 色は、shj のテーマではなく kisui の色にし、git の状態の色だけをテーマから取る。
 
 import { iconFor } from "../features/fileIcons.ts";
-import type { TreeNode, TreeView } from "../features/wire.ts";
+import type { Span, TreeNode, TreeView } from "../features/wire.ts";
 import { colorOf, type SpanMaker } from "./spans.ts";
 import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
 
@@ -47,6 +47,13 @@ function fileIcon(node: TreeNode): Element {
   return svg("ed-side-icon", icon.viewBox, icon.body);
 }
 
+/** 色を、サイドバーの面の上で読める明るさに直す（glass.css の --tint-ink）ため、color ではなく --tint に入れる。 */
+function tint<E extends HTMLElement>(e: E, color: string | undefined): E {
+  e.style.color = "";
+  if (color) e.style.setProperty("--tint", color);
+  return e;
+}
+
 /** 項目 1 つの要素。 */
 export function sideRow(
   node: TreeNode,
@@ -69,19 +76,22 @@ export function sideRow(
   if (view.menu) {
     // ファイルツリー：名前の色は git の状態
     row.append(fileIcon(node));
-    row.style.color = colorOf(spans.colors, node.label.fg) ?? "";
     if (node.label.fg === "dim") row.dataset.dim = "";
+    else tint(row, colorOf(spans.colors, node.label.fg));
   }
   row.append(el("ed-side-name", node.label.s));
-  if (node.mark?.s.trim()) row.append(...spans.all([node.mark]));
-  const marks = spans.all(right);
+  const tinted = (list: readonly Span[]) =>
+    spans.all(list).map((e) => tint(e, e.style.color));
+  if (node.mark?.s.trim()) row.append(...tinted([node.mark]));
+  const marks = tinted(right);
   // ファイルツリーの git の状態と、変更の一覧の種類は、右端にそろえる 1 字
   if (view.menu) for (const m of marks) m.classList.add("ed-side-letter");
   row.append(...marks);
   if (!view.menu && node.icon) {
-    const letter = spans.make({ ...node.icon, s: node.icon.s.trim() });
-    letter.classList.add("ed-side-letter");
-    row.append(letter);
+    for (const letter of tinted([{ ...node.icon, s: node.icon.s.trim() }])) {
+      letter.classList.add("ed-side-letter");
+      row.append(letter);
+    }
   }
   return row;
 }

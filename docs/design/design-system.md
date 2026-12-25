@@ -169,7 +169,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
 - **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
 - **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
-  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしと縁は OS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。画面は面の場所を測って渡すだけ。Window の影は付けない（透ける Window の影は、見えている形から作られ、面の縁に暗い線が出るため。クリップボードの履歴の Window だけは、丸い角の形の影を付ける）。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしと縁は OS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。画面は面の場所を測って渡すだけ。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。

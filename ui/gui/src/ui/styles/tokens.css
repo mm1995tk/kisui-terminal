@@ -189,6 +189,8 @@
 
   /* Window の端と、面の間。すき間の設定（--pane-gap）がこれより狭ければ、それに合わせる。panes.ts の WINDOW_EDGE と同じ */
   --window-edge: min(4px, var(--pane-gap));
+  /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。殻の clipboard_popup.rs の MARGIN と同じ */
+  --popup-margin: 48px;
   /* サイドバーの面と、グリッドの面の間。panes.ts の PLATE_BETWEEN と同じ */
   --plate-between: var(--space-6);
   /* グリッドの面の縁と、中の Pane の間。panes.ts の PLATE_PAD と同じ */
@@ -262,8 +264,10 @@
   --glass-current: color-mix(in srgb, var(--color-ink) 11%, transparent);
   /* 今いるもの（今のタブ）の、行の左端の印 */
   --glass-mark: light-dark(#0f5323, #7ee787);
-  /* 明るい面の上で、マシンの色（colors.ts）を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色のアイコンも 3 倍ほどの明るさの差になる */
-  --glass-ink-lightness: 0.4;
+  /* 明るい面の上で、マシンの色（colors.ts）などの色の付いた字を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色も 3 倍以上の明るさの差になる */
+  --glass-ink-lightness: 0.35;
+  /* 同じく、暗い面の上で描くときの、いちばん暗い明るさ */
+  --glass-ink-lightness-dark: 0.92;
 
   /* == Pane == */
 
@@ -273,9 +277,9 @@
   --pane-page-inset: 1px;
   /* Pane の影。グリッドの面の上に、わずかに浮かせる */
   --shadow-pane: 0 0 0 0.5px var(--glass-edge-out), 0 1px 4px rgb(0 0 0 / 18%);
-  /* キーを向けている Pane の影。まわりを青く光らせる */
+  /* キーを向けている Pane の影。まわりを青く光らせる。ぼけた端が、グリッドの面（--plate-pad）の外に出ない広さにする */
   --shadow-pane-focus:
-    0 0 0 2px rgb(88 166 255 / 40%), 0 2px 12px rgb(0 0 0 / 24%);
+    0 0 0 2px rgb(88 166 255 / 40%), 0 1px 4px rgb(0 0 0 / 28%);
   /* キーを向けている Pane の縁の線（Focus frame） */
   --pane-focus-line: var(--gh-accent-text);
   /* Pane の上の縁の、細い光 */

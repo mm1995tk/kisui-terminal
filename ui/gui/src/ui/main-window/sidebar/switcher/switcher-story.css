@@ -34,6 +34,8 @@
   border-color: var(--color-accent);
 }
 .story-pane {
+  /* キーを向けている印は、本体と同じ枠（layout.css）だけにする */
+  outline: none;
   position: absolute;
   box-sizing: border-box;
   padding: 0 12px;

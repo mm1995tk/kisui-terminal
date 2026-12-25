@@ -8,8 +8,9 @@
 //!   内蔵ブラウザのページと同じ（browser_frame.rs）。
 //! - フルスクリーンでは、後ろにデスクトップが無い（macOS は、黒い地の上に Window を置く）。画面は、出入りの知らせ
 //!   （`window-fullscreen`）を受けて、画像を敷いた地に替え、面を 1 つも渡さない。
-//! - 透かす Window（Main Window と Detached Window）には、影を付けない（`shadow: false`）。透ける Window の影は、AppKit が見えている形から
-//!   作るので、面の縁に沿って暗い線が出る（ページを出すと形が作り直され、線が出た）。浮いて見せる影は、リキッドグラスの view が描く。
+//! - 透ける Window の影は、AppKit が見えている形から作る。何も塗らないと、面の形の影が、面と面の間や Window の端のすき間に入り、
+//!   面の縁に沿って暗い線が出る。そこで、Window 全体に、目に見えない濃さの地を塗り、影を Window の形にする（`solid_shape`）。
+//!   クリップボードの履歴の Window は、余白に自分で影を描くので、塗らず、Window の影も使わない（clipboard_popup.rs）。
 //! - macOS のほかは、Window を透かさない。画面は、いつも画像を敷く。
 
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,9 @@ pub fn window_ground(app: AppHandle, webview: Webview) -> Result<Ground, String>
         webview
             .with_webview(move |pv| {
                 if let Some((v, _)) = crate::browser::wk_webview(&pv) {
+                    if label != crate::clipboard_popup::LABEL {
+                        mac::solid_shape(v);
+                    }
                     mac::watch_fullscreen(app, label, v);
                 }
             })
@@ -126,12 +130,12 @@ pub fn valid_radius(r: f64) -> Result<f64, String> {
     }
 }
 
-/// Window いっぱいに、面を 1 つ敷く（クリップボードの履歴の Window。clipboard_popup.rs）。`r` は角の丸み。
+/// Window の端から `margin` 空けて、面を 1 つ敷く（クリップボードの履歴の Window。clipboard_popup.rs）。`r` は角の丸み。
 #[cfg(target_os = "macos")]
-pub fn fill(webview: &Webview, r: f64) -> tauri::Result<()> {
+pub fn fill(webview: &Webview, r: f64, margin: f64) -> tauri::Result<()> {
     webview.with_webview(move |pv| {
         if let Some((v, mtm)) = crate::browser::wk_webview(&pv) {
-            mac::fill(v, mtm, r);
+            mac::fill(v, mtm, r, margin);
         }
     })
 }
@@ -147,12 +151,12 @@ mod mac {
     use objc2::runtime::AnyClass;
     use objc2::MainThreadMarker;
     use objc2_app_kit::{
-        NSAutoresizingMaskOptions, NSGlassEffectView, NSGlassEffectViewStyle, NSView,
+        NSAutoresizingMaskOptions, NSColor, NSGlassEffectView, NSGlassEffectViewStyle, NSView,
         NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
         NSVisualEffectView, NSWindowDidExitFullScreenNotification, NSWindowOrderingMode,
         NSWindowWillEnterFullScreenNotification,
     };
-    use objc2_foundation::{NSNotification, NSNotificationCenter};
+    use objc2_foundation::{NSInsetRect, NSNotification, NSNotificationCenter};
     use tauri::{AppHandle, Emitter};
 
     use crate::browser_frame::{self, Placement};
@@ -196,24 +200,30 @@ mod mac {
             round(v, p.r);
             browser_frame::place_view(&key(label, i), label, v, *p);
         }
-        // 影は、見えている形から作られる。画面が形を決めた後に、作り直させる（影のあるクリップボードの履歴の Window）
-        if let Some(w) = screen.window() {
-            w.invalidateShadow();
-        }
     }
 
-    pub fn fill(screen: &NSView, mtm: MainThreadMarker, r: f64) {
+    /// Window 全体に、目に見えない濃さの地を塗る。影の形が、面の形ではなく Window の形になる（このファイルの先頭）。
+    pub fn solid_shape(screen: &NSView) {
+        let Some(window) = screen.window() else {
+            return;
+        };
+        // 8 ビットの色で 0 に丸められない、いちばん薄い濃さ
+        window.setBackgroundColor(Some(&NSColor::colorWithWhite_alpha(1.0, 1.0 / 255.0)));
+        window.invalidateShadow();
+    }
+
+    pub fn fill(screen: &NSView, mtm: MainThreadMarker, r: f64, margin: f64) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { screen.superview() }) else {
             return;
         };
-        // リキッドグラスの view は、自分の丸い角の外にも、薄い影を描く。Window と同じ大きさなので、外の影が Window の四角い端で切れて
-        // 見える。丸く切る入れ物に入れて、外には何も描かせない（Window の影は、AppKit が見えている形から作る）
+        // リキッドグラスの view は、自分の丸い角の外にも、薄い影を描く。丸く切る入れ物に入れて、外には何も描かせない
+        // （影は、画面が余白に描く）
         let clip = NSView::new(mtm);
         browser_frame::round_corners(&clip, r, browser_frame::Corners::All);
         let v = plate(mtm);
         round(&v, r);
-        clip.setFrame(parent.bounds());
+        clip.setFrame(NSInsetRect(parent.bounds(), margin, margin));
         v.setFrame(clip.bounds());
         for view in [&*clip, &*v] {
             view.setAutoresizingMask(

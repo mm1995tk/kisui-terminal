@@ -265,7 +265,6 @@ fn context() -> tauri::Context<tauri::Wry> {
     for w in &mut ctx.config_mut().app.windows {
         w.transparent = true;
         w.background_color = None;
-        w.shadow = false;
     }
     ctx
 }

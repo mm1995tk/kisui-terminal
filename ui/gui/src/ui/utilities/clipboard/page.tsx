@@ -44,6 +44,12 @@ export function ClipboardUtilityPage(props: {
   };
   window.addEventListener("keydown", onKeyDown);
   onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+  // カードのまわりの透けた余白（macOS）を押したら、外を押したのと同じに、隠す
+  const onMouseDown = (e: MouseEvent) => {
+    if (!(e.target as Element).closest(".history-popup")) dismiss();
+  };
+  window.addEventListener("mousedown", onMouseDown);
+  onCleanup(() => window.removeEventListener("mousedown", onMouseDown));
 
   return (
     <Show when={shown()} keyed>

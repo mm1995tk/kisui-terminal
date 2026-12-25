@@ -66,7 +66,7 @@ function Sample(props: { token: Token }): JSX.Element {
         style={{ width: v, height: "12px", background: "var(--color-accent)" }}
       />
     );
-  if (n.endsWith("-blur") || n.endsWith("-weight") || n.endsWith("-lightness"))
+  if (n.endsWith("-blur") || n.endsWith("-weight") || n.includes("-lightness"))
     return <span />;
   if (n === "--state-disabled-opacity")
     return (

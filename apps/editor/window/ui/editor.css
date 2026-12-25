@@ -578,7 +578,16 @@
   background: var(--state-selected-bg);
 }
 
-/* キーのある行。ほかの一覧でキーで選んでいる行（glass.css）と同じ、青い面に白い字。名前の色（git の状態。style 属性）も白にそろえる */
+/* git の状態・増減・変更の種類の色。テーマの色を、面の上で読める明るさに直して使う（glass.css） */
+.ed-side-row[style*="--tint"],
+.ed-side-row [style*="--tint"] {
+  color: var(--tint-ink);
+}
+.ed-side-row[data-dim] {
+  color: var(--sidebar-muted);
+}
+
+/* キーのある行。ほかの一覧でキーで選んでいる行（glass.css）と同じ、青い面に白い字。git の状態などの色も白にそろえる */
 .ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] {
   --sidebar-text: var(--state-select-text);
   background: var(--state-select-face);
@@ -621,14 +630,15 @@
   text-overflow: ellipsis;
 }
 
-/* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類。色はテーマ（ダーク）のものなので、明るい面の上では暗くする */
+/* 種類の絵は、暗い地に合わせた色なので、明るい面の上では暗くする */
 html[data-appearance="light"]
   .ed-outer
   .ed-side-row:not(.ed-tree[data-focused] [data-selected])
-  :is(.ed-side-name ~ *, .ed-side-icon) {
+  .ed-side-icon {
   filter: brightness(0.6) saturate(1.4);
 }
 
+/* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類 */
 .ed-side-name ~ * {
   flex: none;
   margin-left: 6px;
