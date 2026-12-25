@@ -107,6 +107,8 @@ export function createDetach(deps: {
   closeTabs: (refs: readonly TabRef[]) => void;
   /** Workspace switcher を出す（Detached Window で、ワークスペースやタブを切り替える操作をした） */
   openSwitcher: (start: SwitcherStart) => void;
+  /** 今いるワークスペースに空のタブを作って出す（Detached Window で、タブを作る操作をした） */
+  newTab: () => void;
   /** できなかったことの知らせ（見出しと本文） */
   report: (p: Problem) => void;
   /**
@@ -166,6 +168,10 @@ export function createDetach(deps: {
 
   /** タブ tab を Detached Window へ移す。 */
   function detach(tab: TabRef): void {
+    if (tab.kind === "empty") {
+      deps.cannot(T("cannot.detach.title"), T("cannot.pane.emptyTab"));
+      return;
+    }
     if (
       deps.members(tab).some((r) => r.kind !== "browser" && !deps.connected(r))
     ) {
@@ -240,8 +246,10 @@ export function createDetach(deps: {
       },
       (now, was) => {
         const label = windowToRaise(now, was, quiet);
-        // 開き直しの印は、出しているタブとして 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）
-        if (now !== was) quiet.delete(now.split("\n")[0]);
+        // 開き直しの印は、出しているタブの Window として 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）。
+        // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
+        const [key, held] = now.split("\n");
+        if (now !== was && held) quiet.delete(key);
         if (label) os.focusWindow(label).catch(() => {});
       },
     ),
@@ -303,7 +311,7 @@ export function createDetach(deps: {
           deps.openSwitcher("tab");
           return;
         case "newTab":
-          deps.openSwitcher("newTab");
+          deps.newTab();
           return;
       }
     });
@@ -313,8 +321,8 @@ export function createDetach(deps: {
 
   return {
     holder,
-    /** タブが Detached Window にあるか（タブの一覧の印） */
-    isDetached: (tab: TabRef): boolean => holder(tab) !== undefined,
+    /** タブ（種類の違う Pane を並べた Tab なら、並べている中身のどれか）が Detached Window にあるか */
+    isDetached: (tab: TabRef): boolean => windowOf(tab) !== undefined,
     detach,
     detachNew,
     restore,

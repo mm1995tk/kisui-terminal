@@ -62,33 +62,6 @@ func TestFindRoot(t *testing.T) {
 	}
 }
 
-func TestWorkspaceIDAndBranch(t *testing.T) {
-	if workspaceID("/a/b") != workspaceID("/a/b") || workspaceID("/a/b") == workspaceID("/a/c") {
-		t.Error("workspaceID is not stable or not distinct")
-	}
-	d := t.TempDir()
-	mkdir(t, d, ".git")
-	os.WriteFile(filepath.Join(d, ".git", "HEAD"), []byte("ref: refs/heads/feat/x\n"), 0o644)
-	if b := gitBranch(d); b != "feat/x" {
-		t.Errorf("branch %q", b)
-	}
-	os.WriteFile(filepath.Join(d, ".git", "HEAD"), []byte("0123456789abcdef\n"), 0o644)
-	if b := gitBranch(d); b != "0123456" {
-		t.Errorf("detached %q", b)
-	}
-	// worktree: .git ファイルが gitdir を指す
-	wt := t.TempDir()
-	gd := mkdir(t, d, "wtgit")
-	os.WriteFile(filepath.Join(gd, "HEAD"), []byte("ref: refs/heads/wt\n"), 0o644)
-	os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+gd+"\n"), 0o644)
-	if b := gitBranch(wt); b != "wt" {
-		t.Errorf("worktree branch %q", b)
-	}
-	if b := gitBranch(t.TempDir()); b != "" {
-		t.Errorf("no git: %q", b)
-	}
-}
-
 func TestGitHead(t *testing.T) {
 	const full = "9e11274aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const other = "bbbbbbbcccccccccccccccccccccccccccccccc"
@@ -117,12 +90,9 @@ func TestGitHead(t *testing.T) {
 	// コミットがまだ無いブランチは sha なし
 	head(gd, "ref: refs/heads/unborn")
 	want(d, "unborn", "")
-	// detached HEAD はブランチなしで sha だけ（gitBranch は今までどおり sha を返す）
+	// detached HEAD はブランチなしで sha だけ
 	head(gd, full)
 	want(d, "", "9e11274")
-	if b := gitBranch(d); b != "9e11274" {
-		t.Errorf("gitBranch detached %q", b)
-	}
 	// worktree: HEAD は gitdir、ref は commondir（共通の .git）にある
 	wt := t.TempDir()
 	wgd := mkdir(t, gd, "worktrees/wt")

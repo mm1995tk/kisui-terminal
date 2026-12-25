@@ -277,7 +277,7 @@ Space menu operations and hover:
 | `save_as` | `Space b a` | Ask for a path and save the file there |
 | `new_file` | `Space b n` | Ask for a name and create a file (`:new` takes the name as an argument) |
 | `send_to_agent` | `Space a` | Send the current context to the agent |
-| `focus_file_tree` | `Space e` | Move to the file tree (also asks the GUI for it; `:tree` does not) |
+| `focus_file_tree` | `Space e` | Move to the file tree |
 | `toggle_diff_pr` | `Space g p` | Open diff mode against the PR base, or reload it if it is already open (`Space g q` closes it) |
 | `focus_changes` | `Space g c` | Move to CHANGES |
 | `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | Comment on lines / on the file / open the thread |

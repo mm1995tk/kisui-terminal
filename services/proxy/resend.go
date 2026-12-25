@@ -112,7 +112,13 @@ func (p *Proxy) prepare(r Resend, orig Body) (*http.Request, string, error) {
 			return nil, "", invalid("the place to connect to must be host:port")
 		}
 	}
-	if p.isSelf(withPort(u)) || (host != "" && p.isSelf(withPortOf(host, u.Scheme))) {
+	if l := p.loop.Load(); l != nil && dial == "" {
+		// リモートのマシンのループバックは、このマシンの同じポートではなく、中継につなぐ（loopback.go）
+		if dial, err = l.dialFor(withPort(u)); err != nil {
+			return nil, "", invalid("%v", err)
+		}
+	}
+	if (dial == "" && p.isSelf(withPort(u))) || (host != "" && p.isSelf(withPortOf(host, u.Scheme))) {
 		return nil, "", invalid("the request points at this proxy itself")
 	}
 	if dial != "" && p.isSelf(dial) {
@@ -159,11 +165,14 @@ func (p *Proxy) sendRecorded(req *http.Request, dial string, from int64) (Summar
 		out.Header["User-Agent"] = []string{""}
 	}
 	ex := &exchange{
-		scheme:   req.URL.Scheme,
-		host:     req.URL.Host,
-		dial:     dial,
-		flow:     f,
-		bodyKept: false,
+		scheme:     req.URL.Scheme,
+		host:       req.URL.Host,
+		dial:       dial,
+		refused:    nil,
+		cookieHost: "",
+		fromAlias:  false,
+		flow:       f,
+		bodyKept:   false,
 	}
 	out = out.WithContext(context.WithValue(ctx, exchangeKey, ex))
 	go func() {

@@ -38,15 +38,12 @@ func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		switch o := o.(type) {
 		case gitdiff.Opened:
 			a.Review.Show(a.Gd.Pr)
-			if a.Focus == FocusChanges && !a.ChangesListShown() {
-				a.Focus = FocusEditor // the list went to the GUI
-			}
 			a.SetSide(true)
 			a.Follow = true
 		case gitdiff.Closed:
 			a.Review.CloseCard()
 			if a.Focus == FocusChanges {
-				a.Focus = a.explorerFocus()
+				a.Focus = FocusExplorer
 			}
 			a.Follow = true
 		case gitdiff.Crossed:
@@ -228,8 +225,12 @@ func (a *Core) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	}
 	yesNo := YesNo{
 		Prompt: prompt,
+		Yes:    msg.T("confirm.open"),
+		No:     msg.T("confirm.keep"),
 		yes:    open,
 		no:     stay,
+
+		discards: false,
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -257,8 +258,12 @@ func (a *Core) switchToPR(o gitdiff.Switch) []Effect {
 	}
 	yesNo := YesNo{
 		Prompt: msg.T("gd.askstash"),
+		Yes:    msg.T("confirm.stash"),
+		No:     msg.T("confirm.stay"),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, o.Right) },
 		no:     func() []Effect { a.Status.Info("gd.cancelswitch", pr.Number); return nil },
+
+		discards: false,
 	}
 	a.Confirm = &yesNo
 	return nil
@@ -582,11 +587,18 @@ func lineOfRow(under hang.Rows, n, r int) int {
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
 func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
+	top := dv.Start(t.Buf.ScrollRow)
+	return a.buildDiffPanes(t, dv, g, o, RowRange{From: top, To: top + g.H})
+}
+
+// buildDiffPanes is BuildDiffPanes with the display rows in hold for the lines
+// of its Panes.
+func (a *Core) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold RowRange) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
-	start := dv.Start(b.ScrollRow)
+	start := hold.From
 	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
-		diffInfo := gitdiff.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		diffInfo := gitdiff.DiffInfo{Side: side, Top: dv.Start(b.ScrollRow), Rows: len(dv.Rows), Hunks: dv.Hunks}
 		return &diffInfo
 	}
 
@@ -631,7 +643,7 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pa
 	}
 	notes := a.marksOn(t)
 	topOld := true
-	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {
+	for i := 0; start+i < min(hold.To, len(dv.Rows)); i++ {
 		r := dv.Rows[start+i]
 		if topOld && r.Old >= 0 {
 			leftTop, topOld = r.Old, false
@@ -774,14 +786,6 @@ func (a *Core) afterSave() []Effect {
 func (a *Core) focusChangesList() []Effect {
 	if !a.Gd.On {
 		return a.ToggleGitDiff()
-	}
-	if a.ChangesListInGUI() {
-		// The list is the GUI's: ask it for the focus. When it cannot (a kisui from
-		// before the request), there is no list of ours to move to.
-		if a.GUI.focusChanges != nil {
-			_ = a.GUI.focusChanges()
-		}
-		return nil
 	}
 	a.SetSide(true)
 	return a.SetFocus(FocusChanges)

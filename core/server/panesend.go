@@ -24,6 +24,7 @@ var (
 	errNoKeys      = errors.New("no key to send")
 	errTooManyKeys = errors.New("too many keys")
 	errUnknownKey  = errors.New("unknown key")
+	errPaneUnsaved = errors.New("the app shown in the pane has unsaved changes")
 	errPaneEnded   = errors.New("the program of the pane has ended")
 )
 
@@ -131,11 +132,15 @@ func (t *terminal) typeIn(chunks [][]byte) error {
 	return nil
 }
 
-// closeByName は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。
+// closeByName は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
+// その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
 func (w *wsManager) closeByName(target string) (string, error) {
 	t, err := w.srv.terms.find(target)
 	if err != nil {
 		return "", err
+	}
+	if w.coverUnsaved(t.id) {
+		return "", fmt.Errorf("%w: %s", errPaneUnsaved, t.id)
 	}
 	w.closeTerminal(t.id) // workspace.changed で GUI に届き、ペインが消える
 	return t.id, nil

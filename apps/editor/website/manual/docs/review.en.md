@@ -366,8 +366,6 @@ In a folder that is not trusted, only the requests to the API (`tea api`) run, w
 | `Esc` | To the editor |
 | `?` | Show the list of the CHANGES keys at the bottom right of the screen. `Esc` or `?` closes it |
 
-Inside kisui-terminal, when kisui-terminal shows CHANGES itself, its own `?` list appears instead.
-
 ## Mouse
 
 - Clicking a folder row in CHANGES toggles it (`▾` when open, `▸` when closed). The open/closed state is kept across list refreshes and base switches.

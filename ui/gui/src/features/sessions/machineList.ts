@@ -69,8 +69,7 @@ export function machineRows(
 }
 
 /**
- * ダイアログの中の操作。newTab は、選んだマシンを設定したターミナルのタブ作成を、Workspace switcher で始める（Enter。#461）。
- * ここではタブを作らない。名前を打って決めるのは、Workspace switcher のタブを作る行（#456 と同じ行）。
+ * ダイアログの中の操作。newTab は、今のワークスペースに空のタブを作り、選んだマシンを、そのタブの中に作る Pane のマシンにしておく（Enter。#461）。
  * terminal は、選んだマシンの新しいターミナルが始まるフォルダとシェルを変える Dialog を出す（t。#485。termDefaults.ts）。
  * grant は、選んだマシンのペインに、手元の PC のペインの操作を、時間を決めて許す Dialog を出す（p。paneGrant.ts）。
  * grantEnd は、その許可を時間の前に終える（P）。DB の権限の引き上げ（DB のタブの Dialog の p と P）と同じキー。
@@ -123,13 +122,13 @@ export function machineKey(e: KeyLike): MachineKey | null {
       return { kind: "move", to: "last" };
     case "a":
       return { kind: "action", action: "add" };
-    case "n":
+    case "r":
       return { kind: "action", action: "rename" };
     case "d":
       return { kind: "action", action: "remove" };
     case "x":
       return { kind: "action", action: "disconnect" };
-    case "r":
+    case "c":
       return { kind: "action", action: "reconnect" };
     case "t":
       return { kind: "action", action: "terminal" };
@@ -184,7 +183,7 @@ export function canDo(
 ): string | null {
   switch (action) {
     case "newTab":
-      // つながっていないマシンを、黙ってほかのマシンに替えない（タブを作る行の候補は、つながっているマシンだけ）
+      // つながっていないマシンを、黙ってほかのマシンに替えない（空のタブで選べるのも、つながっているマシンだけ）
       // r でつなぎ直せるときだけ r を案内する（つないでいる最中・待つだけのときは、r も断られる）
       if (row.health !== "up")
         return row.retry

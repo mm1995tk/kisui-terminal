@@ -59,7 +59,7 @@ type textPart struct {
 	Buf      *buffer.Buffer
 	Hl       *syntax.Highlighter
 	Lang     *config.Language
-	AutoVer  int  // buffer version an auto-save timer was last scheduled for
+	AutoVer  int  // buffer version an auto-save timer was last scheduled for, or noTimer
 	conflict bool // changed on disk while holding unsaved edits (already reported)
 
 	lspOn tabLSP // the language servers the tab is open on

@@ -1,0 +1,57 @@
+/* 確かめる問い（行の中の ConfirmInline.tsx）。値は ui/styles/tokens.css の役割から選ぶ */
+
+/* 確かめている行。選んでいる行の地と枠を、壊す操作の色に変える */
+:is(.card-rows) [data-confirming] {
+  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
+}
+:is(.card-rows) [data-confirming][aria-selected="true"] {
+  outline-color: var(--state-danger);
+}
+.confirm-inline {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  margin-left: auto;
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+.confirm-inline-ask {
+  color: var(--state-danger);
+}
+.confirm-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-4);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.confirm-inline-btn:hover {
+  background: var(--state-hover-bg);
+}
+.confirm-inline-btn[data-answer="yes"] {
+  color: var(--state-danger);
+}
+/* 行の下や Key footer の上に添える、消すと一緒に起きること（「書いた中身のファイルも消えます」） */
+.confirm-note {
+  color: var(--state-danger);
+  font-size: var(--text-label);
+}
+/* 幅の狭い行のすぐ下に出す問い（ConfirmBelow）。文が収まらなければ折り返す。地と枠は、置く行の側が付ける */
+.confirm-below {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  outline: none;
+}
+.confirm-below .confirm-inline {
+  flex-wrap: wrap;
+  margin-left: 0;
+}

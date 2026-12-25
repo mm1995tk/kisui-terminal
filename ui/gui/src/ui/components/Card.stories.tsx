@@ -1,6 +1,6 @@
 // 真ん中に出す Dialog の枠（Card.tsx の ModalCard）を、アプリと同じ部品・CSS・字・翻訳で出す（#315）。
 // 中は Dialog の 3 つの段（header の見出し・中身・footer の基本操作のキー）だけ。中身のある Dialog の例は、
-// main-window/ の Dialog の stories（CloseWorkspaceCard・InstallCard）。
+// main-window/ の Dialog の stories（modules/closing の CloseCard・main-window/sessions の InstallCard）。
 // 使い方の決まりは docs/design/design-system.md の「Dialog の枠」。
 import { For, type ComponentProps } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -43,7 +43,7 @@ const meta = {
         <For each={Array.from({ length: args.lines ?? 1 }, (_, i) => i + 1)}>
           {(i) => (
             <CardText>
-              {T("closeWorkspace.text", { name: `workspace-${i}` })}
+              {T("closeCard.unsaved.text", { name: `workspace-${i}` })}
             </CardText>
           )}
         </For>
@@ -63,7 +63,7 @@ export const FocusSelf: Story = {
   args: { focusSelf: true },
 };
 
-/** 打ちかけの入力が無い Dialog（Workspace switcher）。幅を広げ、外を押しても閉じる。 */
+/** 打ちかけの入力が無い Dialog。幅を広げ、外を押しても閉じる。 */
 export const WideCloseOnOutside: Story = {
   args: { width: 880, closeOnOutside: true },
 };

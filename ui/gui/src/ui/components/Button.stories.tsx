@@ -18,7 +18,10 @@ const meta = {
   title: "components/Button",
   args: { onClick: fn() },
   argTypes: {
-    variant: { control: "inline-radio", options: ["secondary", "primary"] },
+    variant: {
+      control: "inline-radio",
+      options: ["secondary", "primary", "danger"],
+    },
     type: { control: "inline-radio", options: ["button", "submit"] },
   },
   // Dialog の下の並び（.card-actions）と同じ地と余白で出す
@@ -45,6 +48,12 @@ export const Secondary: Story = {};
 export const Primary: Story = {
   args: { variant: "primary" },
   render: (args) => <Button {...args}>{T("addMachine.add")}</Button>,
+};
+
+/** 消す・終わらせる・捨てる主の操作。置き方は Primary と同じ。 */
+export const Danger: Story = {
+  args: { variant: "danger" },
+  render: (args) => <Button {...args}>{T("closeCard.yes.discard")}</Button>,
 };
 
 /** 今は押せない（押しても何も起きない）。 */

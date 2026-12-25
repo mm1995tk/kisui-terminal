@@ -61,17 +61,6 @@ func (a *Core) OpenFile(path string) bool {
 			a.reveal(abs)
 			return false
 		}
-		if kind := MediaKind(abs); kind != "" {
-			if v, isV := a.port.(PaneOpener); isV {
-				if ok, err := v.OpenMedia(kind, abs); ok {
-					if err != nil {
-						a.Status.Fail(err)
-						return false
-					}
-					return true
-				}
-			}
-		}
 		if picture.Readable(abs) {
 			a.addTab(NewImageTab(picture.Load(abs)))
 			a.reveal(abs)
@@ -136,29 +125,44 @@ func (a *Core) KeepTransients() {
 	}
 }
 
-// CloseTab closes the current tab; force closes it without asking about unsaved
-// changes.
+// CloseTab closes the current tab, asking first when it has unsaved changes;
+// force closes it without asking.
 func (a *Core) CloseTab(force bool) []Effect {
 	t := a.curTab()
 	if t == nil {
 		return nil
 	}
-	if !force && t.dirty() && !a.closing.tab {
-		a.closing.tab = true
-		a.closing.asked = true
-		a.Status.Msg, a.Status.Err = msg.T("app.closeunsaved"), true
+	if force || !t.dirty() {
+		return a.closeTab(t)
+	}
+	yesNo := YesNo{
+		Prompt: msg.T("app.closeunsaved", a.Rel(t.Path())),
+		Yes:    msg.T("confirm.close"),
+		No:     msg.T("confirm.edit"),
+		yes:    func() []Effect { return a.closeTab(t) },
+		no:     nothing,
+
+		discards: true,
+	}
+	a.Confirm = &yesNo
+	return nil
+}
+
+// closeTab closes t, whatever is not saved. t may be gone, or not be shown, by
+// the time the question of CloseTab is answered.
+func (a *Core) closeTab(t *Tab) []Effect {
+	if !a.Tabs.Has(t) {
 		return nil
 	}
-	a.closing.tab = false
 	a.release(t)
-	a.Tabs.Close()
+	a.Tabs.Close(t)
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if a.single {
 		return a.Quit()
 	}
 	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
-		a.Focus = a.explorerFocus()
+		a.Focus = FocusExplorer
 	}
 	return nil
 }
@@ -176,13 +180,12 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 		}
 	}
 	if !force && n > 0 {
-		a.Status.Fail(msg.Err("app.closeunsavedn", n))
+		a.refuse("app.closeunsavedn", n)
 		return nil
 	}
 	for _, t := range a.Tabs.CloseAllBut(keep) {
 		a.release(t)
 	}
-	a.closing.tab = false
 	a.LspUI.Comp = nil
 	a.Helix.Mode = ModeNormal
 	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {

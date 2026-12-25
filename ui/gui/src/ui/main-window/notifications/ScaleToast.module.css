@@ -4,10 +4,10 @@
   top: 16px;
   right: 16px;
   padding: 10px 20px;
-  border-radius: 8px;
-  background: var(--gh-bg-hover);
-  border: 1px solid var(--gh-border);
-  color: var(--gh-text-strong);
+  border-radius: var(--radius-8);
+  background: var(--state-hover-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-strong);
   font-size: 20px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;

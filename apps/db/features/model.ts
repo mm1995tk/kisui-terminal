@@ -241,6 +241,14 @@ export class PasswordCancelled extends Error {
   }
 }
 
+/** 聞かずに送った要求（見えているだけの Pane の一覧）に、パスワードが要った。 */
+export class PasswordNeeded extends Error {
+  constructor() {
+    super("password needed");
+    this.name = "PasswordNeeded";
+  }
+}
+
 /**
  * send（password を付けて要求を送る。undefined なら付けない）を呼ぶ。kisui serve が password_required を返したら、
  * ask でパスワードを聞いて、それを付けて送り直す（DB が断った rejected なら、また聞く）。ask の第 2 引数は、キーチェーンか
@@ -299,9 +307,10 @@ function failedAfterLogin(e: unknown): boolean {
   return (e.data as Partial<DbErrorData> | undefined)?.kind === "query";
 }
 
-/** 木のペインの一覧を聞けなかった理由の文（PasswordCancelled はパスワードを入れなかった、それ以外は queryFailure の分け方）。 */
+/** 木のペインの一覧を聞けなかった理由の文（PasswordCancelled はパスワードを入れなかった、PasswordNeeded はまだ聞いていない、それ以外は queryFailure の分け方）。 */
 export function catalogError(e: unknown): string {
   if (e instanceof PasswordCancelled) return T("db.tree.passwordCancelled");
+  if (e instanceof PasswordNeeded) return T("db.tree.passwordNeeded");
   const f = queryFailure(e);
   switch (f.kind) {
     case "error":

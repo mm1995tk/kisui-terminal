@@ -15,6 +15,7 @@ import {
 import { Dynamic } from "solid-js/web";
 
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
+import type { SidebarHost } from "#base/panes/createPaneSides.ts";
 import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
 import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
@@ -25,11 +26,13 @@ import {
   browserKey,
   dbKey,
   dbLabel,
+  emptyKey,
   termKey,
   type TabRef,
 } from "../../../features/workspaces/model.ts";
 import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
 import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
+import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
 import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import {
@@ -47,7 +50,7 @@ import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
 import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
-// CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
+// CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → 空のタブ → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
 import { BrowserPane } from "#apps/browser/ui/BrowserPane.tsx";
 import { createPageViews } from "#apps/browser/ui/pageViews.ts";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
@@ -55,9 +58,12 @@ import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
-import { TextView } from "./text/TextView.tsx";
+import { AppPane } from "../../modules/apps/AppPane.tsx";
+import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
+import { EmptyTab } from "./EmptyTab.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
@@ -72,8 +78,14 @@ export function ContentArea(props: {
   terminals: Terminals;
   /** 今出している Tab の Pane */
   tabPanes: TabPanes;
+  /** 空のタブに Pane を作る操作 */
+  emptyTabs: EmptyTabs;
   /** タブを Detached Window に出しているか */
   detached: (ref: TabRef) => boolean;
+  /** App のペインを描く部品（App の名前 → 部品） */
+  appViews: AppViews;
+  /** 保存していないものを捨てて閉じてよいかを、聞いている間か */
+  discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
@@ -85,6 +97,8 @@ export function ContentArea(props: {
   labelOf: (target: string) => string;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
+  /** Pane の中身がサイドバーに出すものの置き場 */
+  sidebar: SidebarHost;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
@@ -92,8 +106,8 @@ export function ContentArea(props: {
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
-  const { terminals, tabPanes, pages, db } = props;
-  const { groupOf, termDetached, readExtra, textPort } = terminals;
+  const { terminals, tabPanes, emptyTabs, pages, db } = props;
+  const { groupOf, termDetached, readExtra, appPort, appTerminal } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
@@ -106,9 +120,26 @@ export function ContentArea(props: {
     copied: () => copiedNotice.show(),
     cellWidth: reportTermCellWidth,
   };
+  /** マシン target のタブ ws の App のペイン pane（ターミナルの場所に出していれば、そのターミナル）が、この画面に頼むこと */
+  const outsideOf = (
+    target: string,
+    ws: WorkspaceId,
+    pane: string,
+  ): AppOutside => ({
+    copy: (text) =>
+      void ports.clipboard.write({ kind: "text", text }).catch(() => {}),
+    copied: () => copiedNotice.show(),
+    openUrl: async (url, by) =>
+      by === "app"
+        ? pages.openUrlChecked(target, url, ws)
+        : pages.openUrlFor(target, url, ws),
+    terminal: (act, text, env) =>
+      appTerminal({ target, ws, pane }, act, text, env),
+    store: ports.store,
+  });
   let ground: HTMLDivElement | undefined;
   /** 今の Tab に並んでいる、ページのタブの id */
-  const shownIds = (kind: "browser" | "db") =>
+  const shownIds = (kind: "browser" | "db" | "empty") =>
     (tabPanes.shown()?.refs ?? []).flatMap((r) =>
       r.kind === kind ? r.id : [],
     );
@@ -175,8 +206,35 @@ export function ContentArea(props: {
             when={!db.detachedOf(id)}
             fallback={<NotePane view={view} text={T("db.detached")} />}
           >
-            <DbPane id={id} view={view} db={db} labelOf={props.labelOf} />
+            <DbPane
+              id={id}
+              view={view}
+              db={db}
+              labelOf={props.labelOf}
+              onLeaveSide={focusTerminal}
+            />
           </Show>
+        ),
+      }),
+    ),
+  );
+  /** 空のタブに出す画面（まだ中身が無いので、中に作る Pane の種類を選ばせる） */
+  const emptyContents = createMemo(
+    mapArray(
+      () => shownIds("empty"),
+      (id): PaneContent => ({
+        id: emptyKey(id),
+        render: (view) => (
+          <EmptyTab
+            view={view}
+            kinds={emptyTabs.kinds}
+            machines={emptyTabs.machines()}
+            machine={emptyTabs.machineOf(id)}
+            onMachine={(target) => emptyTabs.setMachine(id, target)}
+            onMake={(kind) => void emptyTabs.fill(id, kind)}
+            onClose={() => emptyTabs.close(id)}
+            onHelp={() => openKeyList("emptyTab")}
+          />
         ),
       }),
     ),
@@ -192,18 +250,19 @@ export function ContentArea(props: {
         keyOf: (id) => paneKey(target, ws, id),
         titleOf: (id) => group()?.titles[id],
         proxied: (id) => props.proxy.isProxiedPane(target, id),
+        coverOf: (id) => group()?.coverOf(id),
         onUrl: pages.openUrl,
         renderExtra: ({ pane, view, onClose, onLeave }) =>
-          pane.kind === "text" ? (
-            <TextView
+          pane.kind === "app" ? (
+            <AppPane
               pane={pane}
-              port={textPort(target, ws, pane)}
-              active={view.active()}
-              hidden={view.hidden()}
-              place={view.place()}
-              onFocus={view.onFocus}
+              port={appPort(target, ws, pane)}
+              views={props.appViews}
+              view={view}
+              outside={outsideOf(target, ws, pane.over ?? pane.id)}
+              discardAsked={props.discardAsked}
               onClose={onClose}
-              focusRef={view.focusRef}
+              closeRef={(close) => group()?.setCloser(pane.id, close)}
             />
           ) : (
             <Dynamic
@@ -276,7 +335,7 @@ export function ContentArea(props: {
       },
     ),
   );
-  /** ターミナルのタブだけの Tab でないもの（ブラウザのタブ・DB のタブ・種類の違う Pane を並べた Tab）。ターミナルのタブを出していれば undefined */
+  /** ターミナルのタブだけの Tab でないもの（ブラウザのタブ・DB のタブ・空のタブ・種類の違う Pane を並べた Tab）。ターミナルのタブを出していれば undefined */
   const otherTab = createMemo((): PaneTab | undefined => {
     const t = tabPanes.shown();
     if (!t || (!t.mixed && t.refs[0].kind === "term")) return undefined;
@@ -288,6 +347,7 @@ export function ContentArea(props: {
       ),
       ...pageContents(),
       ...dbContents(),
+      ...emptyContents(),
       ...offline(),
     ];
     return {
@@ -340,6 +400,7 @@ export function ContentArea(props: {
           litBorder={props.litSplit}
           onActivate={(id) => void tabPanes.activate(id)}
           focusRef={(f) => props.focusUi.setPaneFocus(f)}
+          sidebar={props.sidebar}
         />
       </TerminalEnvContext.Provider>
       <Show when={props.proxy.panel()}>
@@ -369,7 +430,6 @@ export function ContentArea(props: {
       <Show when={props.empty}>
         <EmptyWorkspace
           leader={leaderKeyName(IS_MAC)}
-          browser={props.browser}
           focusRef={(f) => props.focusUi.setEmptyFocus(f)}
         />
       </Show>
@@ -397,6 +457,8 @@ function DbPane(props: {
   db: DbTabs;
   /** マシンの名前 */
   labelOf: (target: string) => string;
+  /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
+  onLeaveSide: () => void;
 }): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { id, db, view } = props;
@@ -439,6 +501,29 @@ function DbPane(props: {
         onView={(v) => void db.showView(id, v)}
         focusRef={view.focusRef}
       />
+      <Show when={view.sidebar}>
+        {(sidebar) => (
+          <DbSide
+            sidebar={sidebar()}
+            tree={{
+              get catalog() {
+                return db.catalogOf(id);
+              },
+              get expanded() {
+                return db.expandedOf(id);
+              },
+              onToggle: (node, open) => db.toggleNode(id, node, open),
+              onPreview: (schema, table) => db.previewTable(id, schema, table),
+              get chosenSchema() {
+                return db.defaultSchemaOf(id);
+              },
+              onSchema: (option) => db.setDefaultSchema(id, option),
+              onReload: () => void db.reloadCatalog(id),
+              onLeave: () => props.onLeaveSide(),
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }

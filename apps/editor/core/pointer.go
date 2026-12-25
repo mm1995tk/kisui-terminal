@@ -1,0 +1,273 @@
+package core
+
+import (
+	"cmp"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+)
+
+// pointer.go is what the pointer and the scroll of a UI do to a text. A place is
+// a display row of the whole text, counted as AtText.Row is, and a column of its
+// text: 0 is the left end of the line however far the view is scrolled sideways,
+// and it is negative over the line numbers, -1 beside the text.
+
+// ScrollText puts display row row of the text of t at the top of its view, and
+// column col at its left, or as near as its lines allow. The view does not
+// follow the cursor for it.
+func (a *Core) ScrollText(t *Tab, row, col int) {
+	if !t.IsText() {
+		return
+	}
+	b := t.Buf
+	b.ScrollCol = max(0, col)
+	if dv := a.DiffFor(t); dv != nil {
+		dv.SetTop(b, row, diffRows(a.EditRows()))
+		return
+	}
+	line, _ := a.under(t).LineAt(0, max(0, row))
+	b.ScrollRow = Clamp(line, 0, len(b.Lines)-1)
+}
+
+// ScrollPreview puts row row of the Markdown preview of t at the top of its view.
+func (a *Core) ScrollPreview(t *Tab, row int) { t.Md.Top = max(0, row) }
+
+// PlaceOf is where the character at p is in the text of t, or when base is set,
+// where the character at p of the base is in the text beside it.
+func (a *Core) PlaceOf(t *Tab, base bool, p buffer.Pos) view.AtText {
+	dv := a.DiffOf(t)
+	if !base || dv == nil || dv.Left == nil || len(dv.OldIdx) == 0 {
+		return a.textAt(t, p)
+	}
+	return view.AtText{
+		ID: basePaneID(t.Path()), Row: dv.OldIdx[min(p.Row, len(dv.OldIdx)-1)], Rows: 1,
+		Col: buffer.VisualCol(dv.Left.Buf.Lines[p.Row], p.Col), Above: false,
+	}
+}
+
+// PressText is a left press on the current text at row and col, on the base side
+// of its diff when base is set: the cursor goes there, and a drag (DragText) may
+// follow. word also selects the word there, if the pointer is on text. A press on
+// the mark of a review thread opens the thread, and begins no drag.
+func (a *Core) PressText(base bool, row, col int, word bool) (effs []Effect, drag bool) {
+	t := a.CurText()
+	if t == nil {
+		return nil, false
+	}
+	if a.DiffFileOf(t) != nil {
+		if !base {
+			a.SetDiffSide(false)
+		}
+		if th := a.threadAt(t, base, row, col); th != nil {
+			a.ShowCard(th, t.Buf.Path, false)
+			return nil, false
+		}
+		// the base side: the cursor moves there and selects, and it cannot change
+		if base && !a.SetDiffSide(true) {
+			return nil, false
+		}
+	}
+	a.CloseCompletion()
+	if onText := a.PointAt(row, col, false); onText && word {
+		a.SelectWordAtPointer()
+	}
+	return a.SetFocus(FocusEditor), true
+}
+
+// threadAt is the review thread whose mark is at row and col of the diff of t,
+// nil when there is none. The mark is in the first cell of the line numbers.
+func (a *Core) threadAt(t *Tab, base bool, row, col int) *PrThread {
+	dv := a.DiffFor(t)
+	if dv == nil || !a.Gd.PrShown() {
+		return nil
+	}
+	lines := len(t.Buf.Lines)
+	if base {
+		lines = len(dv.OldIdx)
+	}
+	if col > -GutterWidthFor(lines) {
+		return nil
+	}
+	if ts := a.RowThreads(t, row, base && dv.TwoPanes()); len(ts) > 0 {
+		return ts[0]
+	}
+	return nil
+}
+
+// PointAt moves the cursor of the current text, on the side of its diff that it
+// is on, to row and col, or extends the selection to it (a drag). A drag to a row
+// out of view moves it by a line and to the edge of the view. A press is where it
+// says also when that is out of view: a UI that scrolls by itself can be further
+// than the core knows. It reports whether the pointer is on text: a cell of a
+// line, not the line numbers, the space past the last line, a row that has no line
+// there, or in a drag one out of view.
+func (a *Core) PointAt(row, col int, extend bool) (onText bool) {
+	t := a.CurText()
+	if t == nil {
+		return false
+	}
+	b, textW := t.Buf, a.TextCols()-GutterWidth(t.Buf)
+	dv, left := a.DiffFor(t), a.DiffLeft(t)
+	if left != nil {
+		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.OldIdx))
+	}
+	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
+	if extend {
+		top, rows := a.TextTop(t), max(1, a.EditRows())
+		at = Clamp(row, top, top+rows-1)
+		if row != at {
+			b.MoveLines(cmp.Compare(row, at), true)
+		}
+	}
+	line, ok := a.lineAt(t, at)
+	if line < 0 {
+		return false
+	}
+	switch {
+	case extend:
+		b.SetCursorDrag(line, Clamp(col, first, first+max(0, textW-1)))
+	case col < 0: // the line numbers
+		b.StartDrag(line, first)
+	default:
+		b.StartDrag(line, col)
+	}
+	a.FollowCursor()
+	return row == at && ok && col >= 0
+}
+
+// lineAt is the line that display row row of t shows, on the side of its diff
+// that the cursor is on. ok is false when the row has none there, and line the
+// one it stands for: the next line, or the last one (-1: there is none).
+func (a *Core) lineAt(t *Tab, row int) (line int, ok bool) {
+	dv := a.DiffFor(t)
+	if dv == nil {
+		n := len(t.Buf.Lines)
+		l, under := a.under(t).LineAt(0, row)
+		return min(l, n-1), !under && l < n
+	}
+	if a.DiffLeft(t) != nil {
+		return dv.NearestOld(row), dv.HasOld(row)
+	}
+	return dv.NearestNew(row), dv.HasNew(row)
+}
+
+// RestOnText is the pointer moving over the current text with no button held, at
+// row and col, on the base side of its diff when base is set. It never moves the
+// cursor: it starts the wait for the hover of the word there, shows the thread
+// whose mark it rests on, and closes what the pointer opened and left.
+func (a *Core) RestOnText(base bool, row, col int) []Effect {
+	t := a.CurText()
+	if t == nil || !a.Cfg.Editor.MouseHover || a.HoverBlocked() {
+		return nil
+	}
+	if a.Focus != FocusEditor { // the keys belong to something else: a popup must not open over them
+		if a.LspUI.Hover.ByPointer() {
+			a.LspUI.Hover.Close()
+		}
+		return nil
+	}
+	if a.DiffFileOf(t) != nil {
+		if th := a.threadAt(t, base, row, col); th != nil {
+			if !a.CardOnThread(th) {
+				a.ShowCard(th, t.Buf.Path, true)
+				a.LspUI.Hover.Close()
+			}
+			return nil
+		}
+	}
+	if a.PointerCard() {
+		a.Review.CloseCard()
+	}
+	if a.LspUI.Hover.RestedOn(ScreenPt{X: col, Y: row}) {
+		return nil
+	}
+	pos, word, ok := a.wordAt(t, row, col)
+	return a.PointerRests(pos, word, ok, false)
+}
+
+// wordAt is the character at row and col of t and its word. ok is false outside
+// the text of a plain editor, past the end of a line too.
+func (a *Core) wordAt(t *Tab, row, col int) (pos buffer.Pos, word WordSpan, ok bool) {
+	if a.DiffFor(t) != nil || col < 0 || row < 0 {
+		return pos, word, false
+	}
+	line, on := a.lineAt(t, row)
+	if !on {
+		return pos, word, false
+	}
+	text := t.Buf.Lines[line]
+	if col >= buffer.VisualCol(text, len(text)) {
+		return pos, word, false
+	}
+	pos = buffer.Pos{Row: line, Col: buffer.ColFromVisual(text, col)}
+	start, end := buffer.WordRange(text, pos.Col)
+	return pos, NewWordSpan(line, start, end), true
+}
+
+// PressElsewhere closes what a press outside it closes: the hover popup and the
+// review card. A UI calls it before it does what the press is on.
+func (a *Core) PressElsewhere() {
+	a.Review.CloseCard()
+	a.LspUI.Hover.PointerMoved()
+}
+
+// Dismiss is a press outside the popup called name, which closes it if it is one
+// that a press closes.
+func (a *Core) Dismiss(name PopupName) {
+	switch name {
+	case PopupHover, PopupCard:
+		a.PressElsewhere()
+	case PopupCompletion:
+		a.CloseCompletion()
+	case PopupPalette:
+		a.Pal.Close()
+	case PopupSearch:
+		a.Search.Close()
+	case PopupFind, PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline, PopupConfirm:
+		// closed with the keys
+	}
+}
+
+// PressItem is a press on an item of a list of the popup called name: list is
+// the place of the list among those of the popup, row that of the item in all
+// of the list. It does what choosing the item with the keys does. A line of the
+// search is only selected, so that the file beside it shows it; pressing the
+// selected one opens it.
+func (a *Core) PressItem(name PopupName, list, row int) []Effect {
+	switch name {
+	case PopupCompletion:
+		if a.Completing() && a.LspUI.Comp.Select(row) {
+			return a.lspDid(a.LspUI.AcceptCompletion())
+		}
+	case PopupPalette:
+		if a.Pal.Open {
+			return a.paletteDid(a.Pal.Choose(row))
+		}
+	case PopupSearch:
+		return a.pressSearch(list, row)
+	case PopupConfirm:
+		if keys := confirmKeys(); a.yesNo() != nil && row >= 0 && row < len(keys) {
+			return a.handleConfirmKey(keys[row])
+		}
+	case PopupFind, PopupPoint, PopupHover, PopupSignature, PopupCard, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline:
+		// chosen with the keys
+	}
+	return nil
+}
+
+// ScrollPopup is the wheel over the popup called name, by rows.
+func (a *Core) ScrollPopup(name PopupName, by int) {
+	switch name {
+	case PopupHover:
+		a.LspUI.Hover.ScrollBy(by)
+	case PopupCard:
+		if a.Review.Card != nil {
+			a.Review.Card.ScrollBy(by)
+		}
+	case PopupSearch:
+		a.Search.Move(by)
+	case PopupCompletion, PopupPalette, PopupFind, PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys,
+		PopupTrust, PopupCmdline, PopupConfirm:
+		// moved with the keys
+	}
+}

@@ -6,8 +6,10 @@
 // 画面にも Tauri にも触らない。殻とのやりとりは、受け取った DetachedTermOs で行う。
 import { createSignal, onCleanup, onMount } from "solid-js";
 
+import { createAppPort } from "#gui/features/apps/link.ts";
+import type { AppPort } from "#gui/features/apps/port.ts";
 import { DetachedTermClient, type DetachedTermOs } from "./detachedRelay.ts";
-import { TermGroup } from "./group.ts";
+import { TermGroup, type KeptReason, type RunningPane } from "./group.ts";
 
 /** createDetachedTerminal が返す持ち物。 */
 export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
@@ -19,6 +21,10 @@ export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
 export function createDetachedTerminal(deps: {
   os: DetachedTermOs;
   client?: DetachedTermClient;
+  /** ターミナルでないペインを閉じられなかった（TermGroup の onKept） */
+  onKept?: (why: KeptReason) => void;
+  /** 閉じようとしたターミナルで、プログラムが動いている（TermGroup の onRunning） */
+  onRunning?: (pane: RunningPane) => void;
 }) {
   const client = deps.client ?? new DetachedTermClient(deps.os);
   // ペインの並びが変わったら進める（TermGroup は signal ではない）
@@ -46,8 +52,14 @@ export function createDetachedTerminal(deps: {
       }
       group = {
         id: w.id,
-        terms: new TermGroup(client, w, changed, (m) =>
-          console.warn(`[detached terminal] ${m}`),
+        terms: new TermGroup(
+          client,
+          w,
+          changed,
+          (m) => console.warn(`[detached terminal] ${m}`),
+          undefined,
+          deps.onKept,
+          deps.onRunning,
         ),
       };
       changed();
@@ -72,6 +84,9 @@ export function createDetachedTerminal(deps: {
       void version();
       return group?.terms;
     },
+    /** この Window のタブの、App のペイン id の App とやりとりする口 */
+    appPort: (id: string): AppPort =>
+      createAppPort(client.apps, { workspaceId: group?.id ?? "", id }),
     /** タブのマシンに、Main Window の画面がつながっているか */
     connected,
   };

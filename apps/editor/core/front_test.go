@@ -54,6 +54,7 @@ func (f *testFront) TermKey(k keys.Key)        { f.termKeys = append(f.termKeys,
 func (f *testFront) TermToggle()               { f.termToggled++ }
 func (f *testFront) TermRun(line string)       { f.termRuns = append(f.termRuns, line) }
 func (f *testFront) TermPaste(s string)        { f.termPasted = append(f.termPasted, s) }
+func (f *testFront) TermCd(string)             {}
 func (f *testFront) TermClose()                { f.termClosed = true }
 func (f *testFront) ImageClosed(uint32)        {}
 func (f *testFront) StartResize()              { f.resize = true; f.push() }

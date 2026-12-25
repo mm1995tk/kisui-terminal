@@ -32,18 +32,10 @@ var (
 	isRemoteSession = core.IsRemoteSession
 )
 
-// OpenURL opens u and tells the core how it went (core.OpenURLResult). In the
-// primary terminal of a GUI workspace it asks the GUI, which opens the URL in the
-// browser of the machine it runs on (the editor may run on another machine, over
-// SSH, where a browser opened here would not appear on the user's screen).
-// Elsewhere it uses the opener of this machine, and over SSH it does not try.
+// OpenURL opens u with the opener of this machine and tells the core how it went
+// (core.OpenURLResult). Over SSH a browser opened here would not appear on the
+// user's screen, so it does not try.
 func (a *App) OpenURL(u core.URLToOpen) {
-	if g := a.mux.gui; g != nil {
-		a.later = append(a.later, func() tea.Msg {
-			return core.OpenURLResult{Asked: u, Err: g.OpenBrowser(u.URL)}
-		})
-		return
-	}
 	a.later = append(a.later, func() tea.Msg {
 		if isRemoteSession() {
 			return core.OpenURLResult{Asked: u, Err: core.ErrRemoteSession}
@@ -122,6 +114,10 @@ func (a *App) TermPaste(s string) {
 	}
 	a.termStarted(a.term.Paste(s))
 }
+
+// TermCd does nothing: only the menu of the file tree asks for it (core.NodeCd),
+// which a terminal does not have.
+func (a *App) TermCd(string) {}
 
 // TermToggle is the toggle of Ctrl+`, Space t and :sh for the multiplexer pane
 // (the core asks only when Layout.TermInPane is set).

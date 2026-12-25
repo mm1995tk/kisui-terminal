@@ -117,6 +117,16 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     );
   });
 
+  it("ターミナルの場所に出す App（over）は、並びに足さない", () => {
+    const { m } = setup();
+    const w = ws("w1", ["t1", "t2"], undefined, ["x1", "x2"]);
+    w.extras![0]!.over = "t2";
+    assert.deepEqual(
+      layoutOf(m.list([w])),
+      layoutOf(setup().m.list([ws("w1", ["t1", "t2"], undefined, ["x2"])])),
+    );
+  });
+
   it("記録も木も無ければ、自動の場所に並べる", () => {
     const { m } = setup();
     assert.deepEqual(

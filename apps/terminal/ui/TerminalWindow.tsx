@@ -14,6 +14,7 @@ import {
   CardText,
   CardTitle,
 } from "#gui/ui/components/Card.tsx";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import "#gui/ui/components/card.css";
 import {
@@ -28,7 +29,7 @@ const cellId = (id: string) => `terminal-window-pane-${id}`;
 const pct = (v: number) => `${v * 100}%`;
 
 /** ペインの種類の名前。 */
-function kindLabel(kind: PaneCell["kind"]): string {
+function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
   switch (kind) {
     case "terminal":
       return T("termWindow.kind.terminal");
@@ -38,8 +39,8 @@ function kindLabel(kind: PaneCell["kind"]): string {
       return T("termWindow.kind.image");
     case "pdf":
       return T("termWindow.kind.pdf");
-    case "text":
-      return T("termWindow.kind.text");
+    case "app":
+      return T("termWindow.kind.app", { app: app ?? "" });
     case "browser":
       return T("termWindow.kind.browser");
     case "db":
@@ -48,10 +49,11 @@ function kindLabel(kind: PaneCell["kind"]): string {
 }
 
 /**
- * ペインの Dialog（ターミナルでは、リーダーの `a`。ブラウザと DB では、その Dialog の `a`。#457・#753）。今のタブのペインを、画面と同じ配置の
+ * ペインの Dialog（リーダーの `p`。どの App にキーがあっても同じ。#457・#753）。今のタブのペインを、画面と同じ配置の
  * 地図として並べ、1 つを選んで操作する（フォーカスを移す・分ける・隣と入れ替える・自分だけのタブに出す・閉じる・フォーカスしているペインだけを
  * 出す・リサイズモードに入る）。分けるときは、足すもの（ターミナル・ブラウザ・DB・別のタブ）を選べる。
  * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
+ * App のペインを閉じるときだけは、閉じる（保存していないものを、App がペインの中で確かめる）。
  * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `t` `n`）。
  * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
  */
@@ -108,7 +110,10 @@ export function TerminalWindow(props: {
   });
 
   function close(id: string) {
-    if (props.panes.closePane(id)) acted = true;
+    const closed = props.panes.closePane(id);
+    if (closed) acted = true;
+    // App のペインを閉じてよいか、人に聞くことがある。この Dialog が開いたままだと、聞く文が後ろに隠れ、キーも届かない
+    if (closed === "asked") props.onFocusPane(id);
   }
 
   /** 選んでいるペイン id の dir の側に、what を足す。 */
@@ -269,19 +274,20 @@ export function TerminalWindow(props: {
               >
                 <div class={styles.pane}>
                   <span class={styles.name}>
-                    {c.title ?? c.file ?? kindLabel(c.kind)}
+                    {c.title ?? c.file ?? kindLabel(c)}
                   </span>
                   <Show when={c.title !== undefined || c.file !== undefined}>
-                    <span class={styles.kind}>{kindLabel(c.kind)}</span>
+                    <span class={styles.kind}>{kindLabel(c)}</span>
+                  </Show>
+                  <Show when={c.machine}>
+                    {(m) => <span class={styles.kind}>{m()}</span>}
                   </Show>
                   <span class={styles.marks}>
                     <Show when={c.active}>
-                      <span class={styles.mark} data-focused="">
-                        {T("termWindow.focused")}
-                      </span>
+                      <Badge kind="active">{T("termWindow.focused")}</Badge>
                     </Show>
                     <Show when={c.hidden}>
-                      <span class={styles.mark}>{T("termWindow.hidden")}</span>
+                      <Badge>{T("termWindow.hidden")}</Badge>
                     </Show>
                   </span>
                 </div>

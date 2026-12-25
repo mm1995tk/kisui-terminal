@@ -60,7 +60,7 @@ export function BrowserPane(props: {
     if (s.view === "opening")
       return T("browser.opening", { url: props.tab.url });
     if (s.view === "failed") return T("browser.failed", { url: props.tab.url });
-    return s.hidden ? T("browser.hidden") : "";
+    return s.hiddenBy === "covered" ? T("browser.hidden") : "";
   };
   return (
     <div
@@ -127,6 +127,7 @@ export function BrowserPane(props: {
               focusUi.focusTerminal();
             }}
             proxied={props.proxied}
+            tooLow={status().hiddenBy === "low"}
             focusRef={(f) => focusUi.setUrlBarFocus(id, f)}
           />
         }

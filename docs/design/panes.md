@@ -5,7 +5,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 ## 言葉
 
 - **Pane**：Tab の中を分けた四角 1 つ。
-- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB。
+- **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB、別のプロセスの App（下の「App を別のプロセスで動かす」）。
 - **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
 
 ## 依存の向き
@@ -31,7 +31,8 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 | `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                      |
 | `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
 | `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
-| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら、今の Pane に向け直す                      |
+| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
+| `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか                     |
 | `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                        |
 | `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                   |
 | `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
@@ -65,9 +66,72 @@ const pane: PaneContent = {
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
 - **中身は別のプロセスにあってよい。** 土台が受け取るのは四角の要素だけで、中身をどこから取るかは App が決める。ターミナルは、`kisui serve` のプロセスから届く出力を描く。
 
+### 枠とキーの行き先をそろえる
+
+Focus frame の出ている Pane と、打った字の行き先は、いつも同じにする。
+
+- Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`createPaneFocus.ts` の `holdKeys`。Dialog が開くときに、キーを向けている Pane を覚える）。開く前にキーがあった要素が消えていたときも、今の Pane に向ける。サイドバーから開いた Dialog は、Pane が替わっていてもサイドバーに戻す。
+- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/pageKeys.ts`）。
+- 今の Pane の中身がまだキーを受けないとき（ページを開いている途中など）は、前の Pane からキーを外す。打った字が、枠の無い Pane に入ることは無い。
+- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/pageViews.ts`）。
+
+### サイドバーに出す
+
+App は、ファイルツリーやテーブルの木のような「中身を選ぶもの」を、サイドバーのタブの一覧の下に出せる。場所と、タブの一覧との境目は kisui が持ち、何を出すか・中のキー・押したときの動きは App が決める。kisui の側のコードは、何が出ているかを知らない。
+
+口は `view.sidebar`（`base/panes/app.ts` の `PaneSidebar`）。サイドバーの無い画面（Detached Window）では `undefined` なので、App は同じものを Pane の中に描く。
+
+| 口               | 使い方                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `offer({focus})` | 出すものがある間、渡しておく。`focus` は、出しているものにキーを向ける関数。無くなったら `offer(undefined)` |
+| `place()`        | 描く場所の要素。この Pane のものを出す番で、サイドバーが開いている間だけある。Solid の `Portal` で描く      |
+| `closed()`       | サイドバーを閉じているか。`place()` が無いだけなら、ほかの Pane のものが出ているだけのこともある            |
+| `open()`         | 閉じているサイドバーを開く。App のキーで、サイドバーの中へ移ったときに呼ぶ                                  |
+
+- 出るのは、同じ Tab の中の 1 つの Pane のもの。キーを向けている Pane に出すものがあれば、それ。無ければ（ターミナルなど）、最後に出していたもののまま。エディタの隣のターミナルへ移っても、ファイルツリーは消えない。
+- 出すものを持つ別の Pane や、別の Tab に移ると消えるので、続きから見せたいもの（スクロールの位置など）は、App の Pane の側で覚える。
+- サイドバーを閉じたら、キーを中に残さない。出している要素がフォーカスを持つ App（DB の木）では、閉じるときに kisui がフォーカスを Pane へ戻すので、App は何もしなくてよい。フォーカスは Pane の中に置いたまま、キーの行き先を App が決めるもの（エディタ）は、`closed()` が真の間、キーを Pane の中のものに向ける。別の Pane へ移っただけなら `closed()` は偽のままなので、戻ったときに続きから使える。
+- 場所の要素は、入れた要素をいっぱいに広げる。中のスクロールは App が受け持つ。
+
+例：`apps/db/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/window/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
+
+### App を別のプロセスで動かす
+
+Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイルの別のプロセスで動かす。画面を描く Window のコードとは、JSON のメッセージでやりとりする（[gui-protocol.md](gui-protocol.md) の「App のペイン」）。`apps/<名前>/` に置き、2 か所に登録する。
+
+| 登録する所                                                          | 書くこと                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------- |
+| `cmd/kisui/main.go` の `apps`                                       | 名前 → `apps/<名前>/app` の `Run`                    |
+| `ui/gui/src/ui/main-window/content/apps/registry.ts` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
+
+```text
+cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
+    │
+    ▼
+ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、メッセージの中身は読まない
+```
+
+- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/shj/deps_test.go` が見張る。
+- App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
+- 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
+- 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
+- コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。シェルをフォルダへ移す頼み（`cd`）は、シェルのほかのプログラムが前面で動いていれば断られ、理由が App に返るので、App が人に見せる（Main Window でも Detached Window でも同じ）。
+- App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
+- Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App は、保存していないものがあれば、Pane の中で人に確かめる（画面は、その Pane にキーを向け、開いているペインの Dialog を閉じる）。頼みは、人の答えではない：確かめている間にまた頼まれても、閉じずに聞いたままにする。App が終わる（終了コード 0）と、Pane が閉じる。App とまだつながっていなくて聞けない間は、`kisui serve` が確かめ、保存していないものがあれば閉じない。画面は、閉じなかったことを知らせ（Main Window は右下の知らせ、Detached Window は下の短い知らせ）、Pane を戻し、人がほかへ移っていなければキーも戻す。頼んでも返事が無いときだけ、確かめずに閉じる。Tab ごと・ワークスペースごと閉じるときは、保存していないものがあれば `kisui serve` が断り（`workspace.close` の `busy`）、画面が人に確かめてから閉じる（聞く所は [ui-ux-review.md](ui-ux-review.md) の 3.3）。それを聞いている間は、描く component に `discardAsked` で伝え、App はその間、自動で保存しない（捨てると答えたものが残らないように）。`kisui tab close` と `kisui workspace close` は、`--force` が無ければ、閉じずに理由を出す。
+
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
 
 App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
+
+## 空のタブ
+
+新しいタブは、Pane の無い**空のタブ**として作る。Pane の種類とマシンは、Pane ごとに決まるので、タブを作るときには聞かず、中に Pane を作るときに選ぶ。記録と操作は `ui/gui/src/features/workspaces/`（`refs.ts` の `EmptyRef`・`emptyTabs.ts`）、画面は `ui/gui/src/ui/main-window/content/EmptyTab.tsx` にある。
+
+- 記録は、ワークスペースの記録（`Gws.tabs`）の 1 つ。持つのは id と、選んだマシン・付けた名前（どちらも無ければ省く）。手元だけに保存し、`kisui serve` は知らない。空のタブを知らない版の kisui は、記録を読むときに捨てる。
+- 種類を選ぶと、その種類の Pane を作り、作れたら、空のタブを同じ場所でその種類のタブに替える（`fillEmpty`）。作れなかった・選ぶ Dialog をやめたときは、空のタブのまま残る。
+- 最後の Pane を閉じたタブは、空のタブには戻らず、閉じる。
+- Pane が無い間は、Pane の操作・ペインの Dialog・App の Dialog・Detached Window へ移すことはできない（理由を出す）。ほかのタブの隣に並べる候補にも出ない。
+- タブの行には、マシンの名前を書かない。ターミナルと DB のタブは、アイコンの色がマシンの色で、つながっていない間は丸が付く。名前は、ツールチップと、ペインの Dialog に出る。
 
 ## 1 つの Tab に並べる
 
@@ -98,7 +162,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`TerminalWindow.tsx`）が使う。
+ペインの Dialog（`TerminalWindow.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。

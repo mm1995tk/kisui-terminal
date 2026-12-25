@@ -54,6 +54,12 @@
   --button-primary-bg-hover: var(--gh-btn-primary-hover);
   /* 主ボタンの字 */
   --button-primary-text: var(--gh-on-accent);
+  /* 消す・終わらせる・捨てるボタンの地 */
+  --button-danger-bg: var(--gh-btn-danger);
+  /* ポインタが乗った、消すボタンの地 */
+  --button-danger-bg-hover: var(--gh-btn-danger-hover);
+  /* 消すボタンの字 */
+  --button-danger-text: var(--gh-on-accent);
 
   /* == 状態（意味は docs/design/design-system.md の「状態」） == */
 
@@ -73,9 +79,9 @@
   --state-disabled-opacity: 0.5;
   /* 成功：済んだ・できた（意味だけを先に決めた。まだ使う部品は無い） */
   --state-success: var(--gh-green);
-  /* 警告：続けられるが気をつける。今は Dialog のエラーの字もこの色（未確定。design-system.md） */
+  /* 警告：続けられるが気をつける */
   --state-warning: var(--gh-yellow);
-  /* 失敗：できなかった・壊す操作（意味だけを先に決めた。まだ使う部品は無い） */
+  /* 失敗：できなかった・受け付けられなかった・壊す操作 */
   --state-danger: var(--gh-red);
 
   /* == コードの色付け（DB のタブの SQL の入力欄。#682） == */

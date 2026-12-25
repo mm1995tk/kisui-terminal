@@ -28,6 +28,7 @@ import "../../components/card.css";
 import {
   CardBody,
   CardFooter,
+  CardHeader,
   CardText,
   CardTitle,
 } from "../../components/Card.tsx";
@@ -126,8 +127,10 @@ export function HistoryPanel(props: {
 
   return (
     <>
-      <CardBody>
+      <CardHeader>
         <CardTitle>{T("history.label")}</CardTitle>
+      </CardHeader>
+      <CardBody>
         <Input
           type="text"
           placeholder={T("history.filterPlaceholder")}

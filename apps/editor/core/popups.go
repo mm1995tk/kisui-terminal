@@ -105,6 +105,7 @@ func readText(id string, lines []textline.Line, top, rows, cols, total int) view
 		ID:     id,
 		Head:   view.NoBar(),
 		View:   style.Viewport{Top: top, Rows: rows, Cols: cols, Left: 0, Total: total},
+		From:   top,
 		Lines:  lines,
 		Edit:   nil,
 		Side:   view.SideNone,
@@ -168,20 +169,21 @@ func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
 }
 
 // confirmPopup is the question asked on the status line. Its list is the keys
-// that answer it, when they are not the key that asked.
+// that answer it and what they do.
 func (a *Core) confirmPopup() (p view.Popup, ok bool) {
-	question, yesNo, ok := a.asked()
-	if !ok {
+	question := a.yesNo()
+	if question == nil {
 		return p, false
 	}
-	var body []view.View
-	if yesNo {
-		answer := func(key string) view.Item {
-			return view.Item{Key: key, Mark: "", Label: nil, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
-		}
-		body = []view.View{view.List{Items: []view.Item{answer("y"), answer("n")}, Active: -1, Top: 0, Total: 2, Flow: view.FlowLine, Empty: ""}}
+	does := []msg.Msg{question.Yes, question.No}
+	items := make([]view.Item, len(does))
+	for i, key := range confirmKeys() {
+		items[i] = view.Item{Key: key, Mark: "", Label: []style.Span{view.Say(a.say(does[i]), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
 	}
-	return view.Popup{Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question), Fields: nil, Body: body, Hint: ""}, true
+	return view.Popup{
+		Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question.Prompt), Fields: nil,
+		Body: []view.View{view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}}, Hint: "",
+	}, true
 }
 
 // keysPopup is the list of keys that open gives: the guide of the Space tree, or
@@ -296,10 +298,12 @@ func (a *Core) contextPopup() (p view.Popup, ok bool) {
 	}, true
 }
 
-// proposalPopup is the change an agent asks to make, as a diff in one text.
+// proposalPopup is the change an agent asks to make, as a diff in one text. It
+// waits while a y/n question is open: that question gets the keys (HandleKey),
+// and the same y would seem to accept the change.
 func (a *Core) proposalPopup() (p view.Popup, ok bool) {
 	pr := a.Proposals.First()
-	if pr == nil {
+	if pr == nil || a.yesNo() != nil {
 		return p, false
 	}
 	rows := a.proposalRows()

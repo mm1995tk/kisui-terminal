@@ -7,9 +7,9 @@ package server
 // fd 3 で渡す。その上で次の順に話す（1 通は 4 バイトの長さ + JSON。fd は SCM_RIGHTS）。
 //
 //  1. 新 → 古：hello（話せる手順の版の一覧）。起動できなければ error
-//  2. 古：仕事を止めて状態を固める（freeze）。GUI の要求・shj の名乗りと欄の頼み・見回りを止め、
-//     待ち受けと shj の接続と PTY の読みを、読みの期限で止める
-//  3. 古 → 新：state（ワークスペース・欄・画面の書き出し・リング・shj の接続の読みかけ）と fd
+//  2. 古：仕事を止めて状態を固める（freeze）。GUI の要求・ペインの中のコマンドの頼み・見回りを止め、
+//     待ち受けと PTY の読みを、読みの期限で止める
+//  3. 古 → 新：state（ワークスペース・欄・画面の書き出し・リング）と fd
 //  4. 新 → 古：ready（自分の pid）。作れなければ error
 //  5. 古 → 新：go。古い serve はここで引き継いだことにして、以後は何もしない（GUI の接続を閉じて終わる）
 //
@@ -31,7 +31,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -56,7 +55,7 @@ const (
 	handoverHelloTimeout = 30 * time.Second
 	// handoverReadyTimeout は、状態を送ってから ready を待つ時間（この間 GUI の要求は待たされる）。
 	handoverReadyTimeout = 60 * time.Second
-	// handoverPauseTimeout は、PTY と shj の接続の読みが止まるのを待つ時間。
+	// handoverPauseTimeout は、PTY の読みが止まるのを待つ時間。
 	handoverPauseTimeout = 5 * time.Second
 	// maxHandoverFrame は 1 通の上限。
 	maxHandoverFrame = 1 << 30
@@ -86,6 +85,8 @@ type handoverMsg struct {
 	PID      int            `json:"pid,omitempty"`
 	Error    string         `json:"error,omitempty"`
 	State    *handoverState `json:"state,omitempty"`
+	// Accepts は、hello で新しい serve が知らせる、版を上げずに足した項目のうち、受け取れるもの（acceptsApps）。古い版は送らない
+	Accepts []string `json:"accepts,omitempty"`
 }
 
 // handoverState は古い serve から新しい serve へ渡す状態。fd は、state の後に送る fd の並びの位置。
@@ -106,12 +107,14 @@ type handoverState struct {
 	Focus         string         `json:"focus,omitempty"`
 	Terms         []handoverTerm `json:"terms"`
 	Workspaces    []handoverWS   `json:"workspaces"`
-	Links         []handoverLink `json:"links"`
+	Links         []handoverLink `json:"links,omitempty"`
 	// Proxy はプロキシの待ち受け口（#409）。足した項目で、版は上げない（無ければ、プロキシを動かしていない）
-	Proxy   []handoverProxy              `json:"proxy,omitempty"`
-	Tree    map[string]map[string]string `json:"tree,omitempty"`
-	TreeRev int64                        `json:"treeRev"`
-	GitRev  int64                        `json:"gitRev"`
+	Proxy []handoverProxy `json:"proxy,omitempty"`
+	// Apps は動いている App（apphandover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
+	Apps []handoverApp `json:"apps,omitempty"`
+	// AppRuns は、App のペインが無くなるのを待っているプログラム（apprun.go）。足した項目で、版は上げない。Apps と同じく、受け取れない
+	// serve には引き継がない
+	AppRuns []handoverAppRun `json:"appRuns,omitempty"`
 }
 
 type handoverTerm struct {
@@ -143,49 +146,23 @@ type handoverWS struct {
 	Seq int    `json:"seq"`
 	// Focus・FocusTerm は、フォーカスしているペインと、最後にフォーカスしていたターミナルのペイン（wsState.focus・focusTerm）。
 	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
-	Focus     string `json:"focus,omitempty"`
-	FocusTerm string `json:"focusTerm,omitempty"`
-	Label     string `json:"label,omitempty"` // ユーザーがつけた名前（wsState.label）。古い serve は送らない
-	Shell     string `json:"shell,omitempty"` // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
-	Gws       gwsRef `json:"gws,omitzero"`    // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
-	// Primary と Shj は、版 1 のものを読むためだけにある（この serve は渡さない）。Primary は、そのときのプライマリターミナルの id。
-	// Shj は、プライマリターミナルで連携している shj：#551 より前の serve は、連携をワークスペースに 1 つ（プライマリターミナルの
-	// shj）だけ持っていたので、Shjs が無いときに、ペインが Primary の shj として読む
-	Primary string       `json:"primary,omitempty"`
-	Shj     *handoverShj `json:"shj,omitempty"`
-	// Shjs は、ペインごとの連携している shj（名乗った順。wsState.shjs）
-	Shjs   []handoverShj `json:"shjs,omitempty"`
-	Extras []extraPane   `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
+	Focus     string      `json:"focus,omitempty"`
+	FocusTerm string      `json:"focusTerm,omitempty"`
+	Label     string      `json:"label,omitempty"`  // ユーザーがつけた名前（wsState.label）。古い serve は送らない
+	Shell     string      `json:"shell,omitempty"`  // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
+	Gws       gwsRef      `json:"gws,omitzero"`     // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
+	Extras    []extraPane `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
+	// AppPaths は、App のペインの id ごとの PATH（extraPane.EnvPath）。足した項目で、版は上げない
+	AppPaths map[string]string `json:"appPaths,omitempty"`
 	// Layout は、欄の並びを serve が持っていた版（#747 より前）の分割の木（place.go の oldLayout）
 	Layout json.RawMessage `json:"layout,omitempty"`
 	// Places は、足した欄を Window がどこに置くか（wsState.places）。#747 より前の serve は送らない
 	Places map[string]panePlace `json:"places,omitempty"`
 }
 
-type handoverShj struct {
-	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（版 1 の handoverWS.Primary のペイン）
-	Pane string `json:"pane,omitempty"`
-	// Linked は、リンク（ctl.GUILinkPath）をこの shj に向けているか（wsState.linked）
-	Linked bool             `json:"linked,omitempty"`
-	Socket string           `json:"socket"`
-	PID    int              `json:"pid"`
-	File   string           `json:"file,omitempty"`
-	Diff   *ctl.PrimaryDiff `json:"diff,omitempty"`
-	// Git は shj が知らせた git status（paneShj.Git）。古い serve は送らない（次の知らせまで印が無い）
-	Git *ctl.PrimaryGit `json:"git,omitempty"`
-	// Root は shj が開いたフォルダ（paneShj.Root）。古い serve は送らない（サイドバーのフォルダはシェルの cwd から求める）
-	Root   string      `json:"root,omitempty"`
-	Panes  []string    `json:"panes"`
-	Extras []extraPane `json:"extras"`
-}
-
-// handoverLink は名乗った shj の接続。Pending は古い serve が読んだが、まだ行として扱っていない分。
+// handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（adoptPrimary が閉じる）。この serve は渡さない。
 type handoverLink struct {
-	Workspace string `json:"workspace"`
-	// Pane は、その shj が動いているペイン（ターミナルの id）。#551 より前の serve は送らない（版 1 の handoverWS.Primary のペイン）
-	Pane    string `json:"pane,omitempty"`
-	FD      int    `json:"fd"`
-	Pending []byte `json:"pending,omitempty"`
+	FD int `json:"fd"`
 }
 
 func (s *Server) isHandedOver() bool {
@@ -235,7 +212,7 @@ func (s *Server) leave() {
 		if p != nil {
 			p.ln.Close()
 			p.mu.Lock()
-			for c := range p.links {
+			for c := range p.conns {
 				c.Close()
 			}
 			p.mu.Unlock()
@@ -245,7 +222,9 @@ func (s *Server) leave() {
 				ptmx.Close()
 			}
 		}
-		s.proxy.shutdown() // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
+		s.dropApps()
+		s.proxy.shutdown()  // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
+		s.apps.waitEnding() // ペインを閉じた App は渡していない。終わるまで見届ける
 		s.wg.Wait()
 		s.log.Info("handed over")
 	})
@@ -372,7 +351,7 @@ func (s *Server) transfer(succ *successor, ver int) (int, error) {
 
 // sendState は止めた状態と fd を送り、新しい serve の ready を待って、その pid を返す。
 func (s *Server) sendState(succ *successor, ver int) (int, error) {
-	st, fds, err := s.collect(ver)
+	st, fds, err := s.collect(ver, succ.accepts)
 	if err != nil {
 		return 0, handoverError(s, "collect the state", err)
 	}
@@ -383,6 +362,7 @@ func (s *Server) sendState(succ *successor, ver int) (int, error) {
 		Versions: nil,
 		PID:      0,
 		Error:    "",
+		Accepts:  nil,
 	}); err != nil {
 		return 0, handoverError(s, "send the state", err)
 	}
@@ -399,7 +379,7 @@ func (s *Server) sendState(succ *successor, ver int) (int, error) {
 	return ready.PID, nil
 }
 
-// commit は引き継いだことにする。以後、古い serve は PTY も shj の接続も読まない。opMu の書きロックを離す。
+// commit は引き継いだことにする。以後、古い serve は PTY を読まない。opMu の書きロックを離す。
 func (s *Server) commit(ho *handoverRun, succ *successor) {
 	s.mu.Lock()
 	s.handedOver = true
@@ -411,6 +391,7 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 		PID:      0,
 		Error:    "",
 		State:    nil,
+		Accepts:  nil,
 	})
 	succ.conn.Close()
 	go func() { _ = succ.cmd.Wait() }() // 新しい serve は setsid してある。終わったら刈り取るだけ
@@ -448,29 +429,19 @@ func pickVersion(theirs []int) int {
 type successor struct {
 	cmd  *exec.Cmd
 	conn *net.UnixConn
+	// accepts は、新しい serve が受け取れるもの（negotiate で決まる）
+	accepts []string
 }
 
 // startSuccessor は exe を `serve --handover` で起動し、socketpair の片方を fd 3 で渡す。
 // 新しい serve は GUI から切り離す（setsid。標準入出力は /dev/null。ログは自分のファイルへ）。
 // 標準エラー出力をパイプにしないのは、古い serve が終わったあとに書かれて新しい serve が死なないように。
 func startSuccessor(exe string, env []string) (*successor, error) {
-	syscall.ForkLock.RLock()
-	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-	if err == nil {
-		syscall.CloseOnExec(pair[0])
-		syscall.CloseOnExec(pair[1])
-	}
-	syscall.ForkLock.RUnlock()
+	c, theirs, err := socketpair("handover")
 	if err != nil {
 		return nil, err
 	}
-	mine, theirs := os.NewFile(uintptr(pair[0]), "handover"), os.NewFile(uintptr(pair[1]), "handover")
 	defer theirs.Close()
-	c, err := net.FileConn(mine)
-	mine.Close()
-	if err != nil {
-		return nil, err
-	}
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	if err != nil {
 		c.Close()
@@ -486,7 +457,7 @@ func startSuccessor(exe string, env []string) (*successor, error) {
 		c.Close()
 		return nil, err
 	}
-	return &successor{cmd: cmd, conn: c.(*net.UnixConn)}, nil
+	return &successor{cmd: cmd, conn: c, accepts: nil}, nil
 }
 
 // negotiate は新しい serve の hello を待ち、使う版を決める。
@@ -508,9 +479,11 @@ func (succ *successor) negotiate() (int, error) {
 			Versions: nil,
 			PID:      0,
 			State:    nil,
+			Accepts:  nil,
 		})
 		return 0, err
 	}
+	succ.accepts = hello.Accepts
 	return ver, nil
 }
 
@@ -537,5 +510,6 @@ func RefuseHandover(f *os.File, err error) {
 		Versions: nil,
 		PID:      0,
 		State:    nil,
+		Accepts:  nil,
 	})
 }

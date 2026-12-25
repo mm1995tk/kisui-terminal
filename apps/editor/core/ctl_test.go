@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/diff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 )
 
 func ctlCall(a *Core, r ctl.Request) ctl.Response {
@@ -104,8 +102,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.Tabs.All()) != 1 || a.closing.tab {
-		t.Errorf("tab lost or confirmClose left on: tabs=%d confirm=%v", len(a.Tabs.All()), a.closing.tab)
+	if len(a.Tabs.All()) != 1 || a.yesNo() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.Tabs.All()), a.yesNo())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -162,206 +160,20 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}
 }
 
-func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "s",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); r.OK {
-		t.Error("refused outside diff mode")
-	}
-	a.Gd.On, a.Gd.Base = true, BaseHead
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "s",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); r.OK {
-		t.Error("refused when the shj shows the list itself")
-	}
-	a.GUI.SetChanges(true)
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "space",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); !r.OK || !a.GUI.changesSpace {
-		t.Errorf("space: %+v", r)
-	}
-	// The next key is the Space's, with the keys of any editor.
-	f := filepath.Join(a.Root, "t.txt")
-	os.WriteFile(f, []byte("x\n"), 0o644)
-	if !a.OpenFile(f) {
-		t.Fatal("open")
-	}
-	before := a.CurText().Buf.Cur
-	a.HandleKey(keys.Key{
-		Code:        'w',
-		Text:        "w",
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Mod:         0,
-		Repeat:      false,
-	})
-	if !a.GUI.changesSpace || a.Helix.Pending != "space w" {
-		t.Errorf("after w: changesSpace=%v pending=%q", a.GUI.changesSpace, a.Helix.Pending)
-	}
-	if !a.GUI.changesSpace {
-		t.Error("Space w waits for one more key")
-	}
-	a.HandleKey(keys.Key{
-		Code:        'l',
-		Text:        "l",
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Mod:         0,
-		Repeat:      false,
-	})
-	if a.GUI.changesSpace || a.Helix.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
-		t.Errorf("after l: changesSpace=%v pending=%q", a.GUI.changesSpace, a.Helix.Pending)
-	}
-	a.Helix.Pending = ""
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "r",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); !r.OK {
-		t.Errorf("r: %+v", r)
-	}
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "j",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); r.OK {
-		t.Error("a key the GUI handles itself must be refused")
-	}
-}
-
-func TestSpaceGCAsksTheGUIChanges(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	calls := 0
-	a.GUI.SetFocusChanges(func() error { calls++; return nil })
-	a.Gd.On, a.Gd.Base = true, BaseHead
-	a.GUI.SetChanges(true)
-	a.SpaceMode("g", "c")
-	a.focusChangesList()
-	if calls != 2 || a.Focus == FocusChanges {
-		t.Errorf("calls=%d focus=%v", calls, a.Focus)
-	}
-	// The diff mode against a pull request keeps the shj's own list.
-	a.Gd.Base = BasePR
-	a.SpaceMode("g", "c")
-	if calls != 2 || a.Focus != FocusChanges {
-		t.Errorf("PR: calls=%d focus=%v", calls, a.Focus)
-	}
-}
-
-func TestChangesOfThePRGoToTheGUIOnlyWhenItAnswersChangesPR(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	a.Gd.On, a.Gd.Base = true, BasePR
-	a.GUI.SetChanges(true)
-	if !a.ChangesListShown() || a.ChangesListInGUI() {
-		t.Error("a kisui without changesPR: the shj shows the PR list itself")
-	}
-	if d, _ := a.ChangesReport(); d != nil {
-		t.Errorf("reported to a kisui without changesPR: %+v", d)
-	}
-	a.GUI.SetChangesPR(true)
-	if a.ChangesListShown() || !a.ChangesListInGUI() {
-		t.Error("changesPR: the GUI has the PR list")
-	}
-	d, _ := a.ChangesReport()
-	if d == nil || d.Base != ctl.BasePR {
-		t.Fatalf("PR report: %+v", d)
-	}
-	a.Gd.Files = []*diff.File{{
-		NewPath: "a.txt",
-		OldPath: "",
-		Status:  "",
-		Hunks:   nil,
-		Added:   0,
-		Deleted: 0,
-	}, {
-		NewPath: "b.txt",
-		OldPath: "",
-		Status:  "",
-		Hunks:   nil,
-		Added:   0,
-		Deleted: 0,
-	}}
-	a.Review.Viewed = map[string]bool{"a.txt": true}
-	d, _ = a.ChangesReport()
-	if len(d.Files) != 2 || !d.Files[0].Viewed || d.Files[1].Viewed {
-		t.Errorf("PR report viewed: %+v", d.Files)
-	}
-	a.Gd.Base = BaseHead
-	if d, _ := a.ChangesReport(); d == nil || d.Base != "" || d.Files[0].Viewed {
-		t.Errorf("HEAD report: %+v", d)
-	}
-}
-
-func TestCtlDiffKeepsThePRMode(t *testing.T) {
+// Closing the file of single-file mode quits, which asks about another file with
+// unsaved changes. An agent does not leave that question to the person.
+func TestCtlExecLeavesNoQuestion(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("1\n"), 0o644)
-	a := newCoreAt(dir, "")
-	a.GUI.SetChanges(true)
-	a.GUI.SetChangesPR(true)
-	a.Gd.On, a.Gd.Base = true, BasePR
-	// A file of the list opens with the PR mode kept.
-	in := filepath.Join(a.GitTopDir(), "a.txt")
-	a.Gd.ByAbs = map[string]*diff.File{in: {
-		NewPath: "a.txt",
-		Status:  "modified",
-		OldPath: "",
-		Hunks:   nil,
-		Added:   0,
-		Deleted: 0,
-	}}
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "diff",
-		Path:  in,
-		Op:    "",
-		Line:  "",
-		Text:  "",
-		Stops: nil,
-	}); !r.OK || !a.Gd.On || a.Gd.Base != BasePR {
-		t.Fatalf("from the list: %+v on=%v base=%q", r, a.Gd.On, a.Gd.Base)
+	files := writeFiles(t, dir, "a.txt", "b.txt")
+	a, err := newSingleCore(files[0])
+	if err != nil {
+		t.Fatal(err)
 	}
-	// shj diff (no path) is a diff against HEAD.
-	a.Gd.ByAbs = nil
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "diff",
-		Op:    "",
-		Path:  "",
-		Line:  "",
-		Text:  "",
-		Stops: nil,
-	}); !r.OK || a.Gd.Base != BaseHead {
-		t.Fatalf("shj diff: %+v base=%q", r, a.Gd.Base)
-	}
-	a.Gd.On, a.Gd.Base = true, BasePR
-	if r := ctlCall(a, ctl.Request{
-		Cmd:   "changes-key",
-		Line:  "space",
-		Op:    "",
-		Path:  "",
-		Text:  "",
-		Stops: nil,
-	}); !r.OK {
-		t.Errorf("changes-key space in PR mode: %+v", r)
+	defer a.Close()
+	a.CurText().Buf.Insert("x")
+	a.OpenFile(files[1])
+	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
+	if r.OK || a.yesNo() != nil || a.port.(*testFront).exited {
+		t.Errorf("answer %+v, asked %v", r, a.yesNo())
 	}
 }

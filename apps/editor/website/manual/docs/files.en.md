@@ -17,13 +17,13 @@
 | `Space b a` | Save to another path |
 | `Space b S` | Save all |
 
-**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
+**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. While the editor asks whether to discard the changes, it does not save them; it does once you choose to keep them. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
 
 ## File tree
 
 `Space w b` toggles it. `Space e` moves focus to it, with its cursor on the file being edited.
 
-A `shj` run in a pane of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Space e` moves focus to that tree (`:tree` moves focus to CHANGES in [diff mode](review.md) and to the editor otherwise). The left side shows only the CHANGES list, and only in diff mode (`Space w b` toggles it). The sidebar of kisui-terminal shows the tree of the `shj` in the pane that has the focus. When that `shj` ends, the tree goes away and only the machine and the workspace remain.
+The editor in a pane of [kisui-terminal](https://github.com/mm1995tk/kisui-terminal) shows the file tree and CHANGES in the sidebar of kisui-terminal, with the same keys. A `shj` in a terminal shows them in its own screen, in kisui-terminal too.
 
 The sort order is: folders starting with a dot, other folders, files starting with a dot, other files. Within each group, names are sorted by letters, ignoring case.
 
@@ -40,14 +40,12 @@ Files and folders matched by `.gitignore` are shown dimmed. They get no Git stat
 | `a` / `n` | New file |
 | `A` / `N` | New folder |
 | `r` | Rename |
-| `d` / `Delete` | Delete |
+| `d` / `Delete` | Delete. The status line asks first: `y` deletes, `n` or `Esc` keeps it |
 | `y` / `Y` | Copy the relative / absolute path of the selected item ("File: Copy relative path" and "File: Copy absolute path" in the command palette use the file of the current tab) |
 | `R` | Refresh the tree |
 | `Esc` / `q` | Back to the editor |
 | `Tab` | Move to CHANGES (in diff mode); otherwise back to the editor |
 | `?` | Show the list of these keys at the bottom right of the screen. `Esc` or `?` closes it |
-
-Inside kisui-terminal, when kisui-terminal shows the file tree itself, its own `?` list appears instead.
 
 You can also copy the path of the current file by clicking the copy icon at the start of the title row of the editor (the header row in diff mode). It copies the relative path, as `Space b y` does. After the copy, the icon turns green with a check for a moment. With `file-icons = false`, the word `copy` stands in for the icon and changes to `copied`.
 

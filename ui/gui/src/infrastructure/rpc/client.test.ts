@@ -101,12 +101,12 @@ describe("要求と応答の対応", () => {
 
   it("要求の形は JSON-RPC 2.0", () => {
     const { c, t } = setup();
-    void c.request("tree.watch", { workspaceId: "w1", paths: ["", "src"] });
+    void c.request("workspace.rename", { id: "w1", name: "a" });
     assert.deepEqual(t.sent[0], {
       jsonrpc: "2.0",
       id: t.sent[0].id,
-      method: "tree.watch",
-      params: { workspaceId: "w1", paths: ["", "src"] },
+      method: "workspace.rename",
+      params: { id: "w1", name: "a" },
     });
   });
 });
@@ -115,11 +115,11 @@ describe("通知", () => {
   it("通知を種類ごとに受け取り、外すと届かない", () => {
     const { c } = setup();
     const got: unknown[] = [];
-    const off = c.on("pane.hide", (p) => got.push(p));
+    const off = c.on("pane.show", (p) => got.push(p));
     c.feed(
       line({
         jsonrpc: "2.0",
-        method: "pane.hide",
+        method: "pane.show",
         params: { workspaceId: "hi" },
       }),
     );
@@ -127,7 +127,7 @@ describe("通知", () => {
     c.feed(
       line({
         jsonrpc: "2.0",
-        method: "pane.hide",
+        method: "pane.show",
         params: { workspaceId: "later" },
       }),
     );
@@ -146,14 +146,14 @@ describe("通知", () => {
   it("受け取る側が例外を投げても、続きの通知を処理する", () => {
     const { c, discards } = setup();
     const got: string[] = [];
-    c.on("pane.hide", () => {
+    c.on("pane.show", () => {
       throw new Error("boom");
     });
     c.on("notify", (p) => got.push(p.text));
     c.feed(
       line({
         jsonrpc: "2.0",
-        method: "pane.hide",
+        method: "pane.show",
         params: { workspaceId: "w1" },
       }),
     );

@@ -44,7 +44,7 @@ Some of what a folder holds is used just by opening it: the project's settings i
 
 - **Trust**: the folder opens as usual. Trusting a folder trusts the folders under it too.
 - **Trust parent folder**: trusts the folder above it, so every project in it (for example `~/src`) opens without asking.
-- **Don't trust** (or `esc`): the folder opens in Restricted Mode, and you are asked again the next time it opens.
+- **Don't trust** (or `esc`): the folder opens in Restricted Mode, and you are asked again the next time it opens. This row is picked at first, so an `Enter` pressed right away trusts nothing.
 
 In Restricted Mode, the status line says `Restricted Mode`, and:
 
@@ -103,13 +103,14 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 | Value | Meaning |
 | --- | --- |
-| `"auto"` (default) | The innermost multiplexer that shijimi runs in. In a terminal pane of kisui-terminal, its panes (every value except `"none"` means this there). Otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds; with none, the terminal panel is used |
+| `"auto"` (default) | The innermost multiplexer that shijimi runs in. It follows the parent processes of shijimi and takes the first multiplexer it finds; with none, or in a terminal of kisui-terminal, the terminal panel is used |
 | `"herdr"` | herdr (needs `HERDR_ENV=1`) |
 | `"tmux"` | tmux 3.1 or later (needs `TMUX`) |
 | `"zellij"` | zellij 0.44 or later (needs `ZELLIJ`) |
 | `"cmux"` | cmux on macOS (needs `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID`). It cannot hide the pane |
-| `"gui"` | The panes of kisui-terminal (only for the editor that runs in a terminal pane of a kisui-terminal workspace; elsewhere the terminal panel is used) |
 | `"none"` | Always the terminal panel, even inside a multiplexer |
+
+A name is used only when shijimi runs inside that multiplexer, which it finds the same way as `"auto"`. One that kisui-terminal was started from does not count, although its variables are set.
 
 ## Example config.toml
 
@@ -138,7 +139,7 @@ exclude = ["*.lock", "dist/**"]
 include = []
 
 [terminal]
-multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui" / "none"
+multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "none"
 
 
 # Effective only in ~/.config/shijimi-editor/config.toml

@@ -22,7 +22,7 @@ The keys that shijimi handles are:
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+Q` | Quit shijimi |
+| `Ctrl+Q` | Quit shijimi. With unsaved files, the status line asks first: `y` discards them and quits, `n` or `Esc` goes on editing |
 | ``Ctrl+` `` | Close the terminal |
 
 There is one terminal. For several, use a multiplexer such as herdr or tmux. When the shell exits, the panel closes, and the next time you open it a new shell starts.
@@ -66,26 +66,7 @@ When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `
 
 ### In kisui-terminal
 
-In the editor that runs in a terminal pane of a kisui-terminal workspace (in any pane), kisui-terminal itself is the multiplexer. The terminal commands then open another terminal of the same workspace, which kisui-terminal shows beside the pane of the editor, and move the focus to it. The keys and commands are the same as above, with these differences:
-
-- The second ``Ctrl+` `` hides every terminal pane but the one the editor runs in (the same as `Ctrl+Shift+M` in kisui-terminal), and the next one shows them again and moves the focus to the pane. You can have up to 6 terminals in a workspace, the pane included.
-- The pane starts in the root of the workspace, with the same environment variables as the other multiplexers.
-- When shijimi-editor quits, the panes it opened are closed. If you type `exit` in the pane, kisui-terminal closes it and the next ``Ctrl+` `` opens a new one.
-- The text that the commands send to the pane (`:sh <command>`, `Space a`) is written to the terminal as it is. The lines kept for the failed command are taken from the output kisui-terminal has kept, so they can differ a little from the screen.
-- `"auto"` chooses kisui-terminal even when `kisui serve` was started inside tmux; set `[terminal]` `multiplexer = "none"` to keep the terminal panel there too.
-- In kisui-terminal, `[terminal]` `multiplexer` other than `"none"` (for example `"herdr"` left over from using shijimi-editor in another terminal) is read as `"auto"`: kisui-terminal is used. When the editor keeps the terminal panel because of `"none"` or `[experimental]` `multiplexer = false`, the status bar says so.
-
-### Videos, images and PDFs in kisui-terminal
-
-A terminal cannot play a video, but kisui-terminal can. In the editor that runs in a terminal pane of a kisui-terminal workspace, opening a video file (pressing it in kisui-terminal's file tree, `Space f`, the command palette and so on) does not read it as text. kisui-terminal opens a video pane beside the terminals and plays it there. This works for a file on another machine too: the video travels over the same ssh connection as kisui-terminal.
-
-- The extensions are `.mp4`, `.m4v`, `.mov`, `.webm`, `.ogv` and `.mkv`. Which of them play depends on the codecs of kisui-terminal's web view; a video that cannot be played says so in the pane.
-- The pane is one of the terminals' cells (up to 6 cells in a workspace, the terminals and the panes included). It is not a tab. A workspace has one video pane: opening another video replaces it. Opening a video moves the keys to the pane.
-- The video is fetched in full before it plays, so a video of more than 512 MiB is not opened (the pane says so).
-- Keys, while the keys are in the pane: Space or `k` plays and pauses, `←` and `→` seek 5 seconds, `j` and `l` 10 seconds, `m` mutes. kisui-terminal's own keys (`Ctrl+Shift+arrows`, `Ctrl+Shift+M`, `Cmd+W` on a Mac) work as in the terminals.
-- Close the pane with the × in its title, or with `Cmd+W` on a Mac. It also closes when the editor quits.
-- Images and PDFs take the same road and open in a pane too (every way of opening a file does, as with a video: the file tree, `Space f`, the command palette and so on). The image extensions are `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.webp` and `.avif`; the PDF extension is `.pdf`. A workspace has one pane of each kind: opening another file of the same kind replaces it. The size limits and the keys inside a pane are kisui-terminal's business. When a pane cannot be opened (a file over the limit, for example), the status line says why. `.tif` and `.tiff` images are still shown inside the editor.
-- The editor outside kisui-terminal uses no panes: images are shown inside the editor as before, and a PDF is opened like any other file.
+In a terminal of kisui-terminal, shijimi works as it does in any other terminal: the terminal commands use the terminal panel. A multiplexer that kisui-terminal was started from is not used.
 
 ## Environment variables
 

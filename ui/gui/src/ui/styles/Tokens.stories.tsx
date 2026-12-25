@@ -47,7 +47,7 @@ function Sample(props: { token: Token }): JSX.Element {
   if (n.startsWith("--leading-"))
     return (
       <p style={{ margin: 0, "max-width": "260px", "line-height": v }}>
-        {T("closeWorkspace.text", { name: "kisui-terminal" })}
+        {T("closeCard.unsaved.text", { name: "kisui-terminal" })}
       </p>
     );
   if (n.startsWith("--shadow-"))

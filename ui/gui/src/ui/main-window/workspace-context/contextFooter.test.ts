@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
+import { confirmKey } from "../../components/confirmKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,
@@ -9,7 +10,6 @@ import {
 } from "../../../features/commands/placeKeys.ts";
 import {
   cannotDo,
-  contextConfirmKey,
   contextKey,
   type ContextItem,
   type ContextMachine,
@@ -64,12 +64,22 @@ const footer = (
 ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-  it("URL には Enter o w e y d を、このワークスペースの行に a m を、Global context の行に A M を出す", () => {
+  it("URL には Enter o w e y d を、このワークスペースの行に a m を出す。Global context の行を選んでいれば、足す先は Global context", () => {
     assert.deepEqual(shown(footer(url)), [
       ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
       ["This workspace", ["a", "m"]],
-      ["Global context", ["A", "M"]],
     ]);
+    assert.deepEqual(
+      shown(
+        contextDialogFooter({
+          mode: "list",
+          selected: url,
+          scope: "global",
+          cannotDo: can,
+        }),
+      )[1],
+      ["Global context", ["a", "m"]],
+    );
   });
 
   it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
@@ -113,7 +123,6 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     assert.deepEqual(shown(footer(undefined)), [
       ["Selected item", []],
       ["This workspace", ["a", "m"]],
-      ["Global context", ["A", "M"]],
     ]);
   });
 
@@ -133,16 +142,16 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
   });
 
-  it("消すかを聞いている間は y と n だけで、どちらも問いの判定（contextConfirmKey）が受ける", () => {
+  it("消すかを聞いている間は y と n だけで、どちらも問いの判定（confirmKey）が受ける", () => {
     const rows = contextDialogFooter({
       mode: "confirming",
       selected: memo,
       cannotDo: can,
     });
-    assert.deepEqual(shown(rows), [["Deleting an item", ["y", "n"]]]);
+    assert.deepEqual(shown(rows), [["Asking", ["y", "n"]]]);
     for (const i of rows[0]!.items)
       for (const p of i.probes)
-        assert.notEqual(contextConfirmKey(key(p)), null, `${i.label}: ${p}`);
+        assert.notEqual(confirmKey(key(p)), null, `${i.label}: ${p}`);
   });
 
   it("足す・直す入力欄に打っている間は、見出しだけ", () => {
@@ -185,8 +194,7 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
     for (const r of placeKeys().workspaceContext.rows)
       for (const p of r.probes)
-        if (!COMMON_KEYS.has(p) && !["g", "G", "Home", "End"].includes(p))
-          assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
+        if (!COMMON_KEYS.has(p)) assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
     assert.equal(out.size, 9);
   });
 });

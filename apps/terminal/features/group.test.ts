@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo, Workspace } from "#gui/infrastructure/rpc/protocol.ts";
-import { TermGroup, TermGroups, type TermLayout } from "./group.ts";
+import {
+  type RunningPane,
+  TermGroup,
+  TermGroups,
+  type TermLayout,
+} from "./group.ts";
 import { exitedNotice, type TermPort, type TermSink } from "./link.ts";
 
 function alive(termId: string): TermInfo {
@@ -307,6 +312,250 @@ describe("TermGroup", () => {
     );
   });
 
+  it("App が閉じる頼みを受けたら、こちらでは閉じない。返事が無ければ、確かめずに閉じる", () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+    );
+    let asks = 0;
+    g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
+    assert.equal(g.closePane("x1"), "asked");
+    assert.deepEqual(extraIds(g), ["x1"]);
+    assert.equal(f.calls.length, 0);
+    assert.equal(g.closePane("x1"), true);
+    assert.deepEqual(extraIds(g), []);
+    assert.equal(f.calls.at(-1)?.method, "extra.close");
+    assert.equal(f.calls.at(-1)?.params.force, true);
+  });
+
+  it("保存していないものがあって serve が閉じるのを断ったら、App の欄を戻して伝える", async () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => {
+      throw new RpcError({
+        code: ErrorCode.Busy,
+        message: "busy",
+        data: { reason: "unsaved" },
+      });
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    // 部品がまだ関数を渡していないときも、App につながる途中で聞けないときも
+    for (const closer of [undefined, () => "unready" as const]) {
+      // 閉じた App にキーが向いていて、返事を待つ間にほかの欄へ移らなければ、キーも戻す
+      for (const [from, to, after] of [
+        ["x1", undefined, "x1"],
+        ["x1", "t2", "t2"],
+        ["t1", undefined, "t1"],
+      ] as const) {
+        const told: string[] = [];
+        const g = new TermGroup(
+          f.port,
+          { ...layout(["t2"]), extras: [x1] },
+          () => {},
+          undefined,
+          undefined,
+          (why) => void told.push(why),
+        );
+        g.activatePane(from);
+        g.setCloser("x1", closer);
+        assert.equal(g.closePane("x1"), "asked");
+        assert.deepEqual(extraIds(g), []);
+        assert.equal(g.activeId, "t1");
+        if (to) g.activatePane(to);
+        await new Promise((done) => setImmediate(done));
+        assert.deepEqual(extraIds(g), ["x1"]);
+        assert.equal(g.activeId, after);
+        const close = f.calls.filter((c) => c.method === "extra.close").at(-1);
+        assert.equal(close?.params.force, undefined);
+        assert.deepEqual(told, ["unsaved"]);
+      }
+    }
+  });
+
+  it("接続が切れていて閉じる頼みが届かなかったら、欄を戻して伝える。欄がもう無いなら、外したままにする", async () => {
+    const f = fakePort();
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    for (const [error, ids, told] of [
+      [new Error("not connected"), ["x1"], ["failed"]],
+      [new RpcError({ code: ErrorCode.NotFound, message: "gone" }), [], []],
+    ] as const) {
+      f.handlers["extra.close"] = () => {
+        throw error;
+      };
+      const got: string[] = [];
+      const now = { ...layout(["t2"]), extras: [x1] };
+      const g = new TermGroup(
+        f.port,
+        now,
+        () => {},
+        undefined,
+        undefined,
+        (why) => void got.push(why),
+      );
+      g.setCloser("x1", () => "unready");
+      g.activatePane("x1");
+      g.closeActive();
+      await new Promise((done) => setImmediate(done));
+      g.update(now); // つなぎ直した
+      assert.deepEqual(extraIds(g), ids);
+      assert.deepEqual(got, told);
+    }
+  });
+
+  it("ターミナルの場所に出した App を続けて 2 回閉じても、返事が来るまで、そのターミナルは閉じない", async () => {
+    const f = fakePort();
+    let refuse = () => {};
+    f.handlers["extra.close"] = () =>
+      new Promise((_, no) => {
+        refuse = () =>
+          no(
+            new RpcError({
+              code: ErrorCode.Busy,
+              message: "busy",
+              data: { reason: "unsaved" },
+            }),
+          );
+      });
+    f.handlers["term.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+    );
+    g.setCloser("x1", () => "unready");
+    g.activate("t2");
+    assert.equal(g.closeActive(), "asked");
+    assert.equal(g.closeActive(), "asked");
+    refuse();
+    await new Promise((done) => setImmediate(done));
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.deepEqual(
+      f.calls.map((c) => c.method).filter((m) => m.endsWith(".close")),
+      ["extra.close"],
+    );
+  });
+
+  it("ターミナルの場所に出した App を閉じるのを断られたら、また同じ場所に出す", async () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => {
+      throw new RpcError({
+        code: ErrorCode.Busy,
+        message: "busy",
+        data: { reason: "unsaved" },
+      });
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    let told = 0;
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), extras: [x1] },
+      () => {},
+      undefined,
+      undefined,
+      () => told++,
+    );
+    g.closeExtra("x1");
+    assert.equal(g.coverOf("t2"), undefined);
+    await new Promise((done) => setImmediate(done));
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.deepEqual(extraIds(g), []);
+    assert.equal(told, 1);
+  });
+
+  it("ターミナルの場所に出す App は、並びもキーの行き先も変えない。閉じる操作は App だけを閉じ、ターミナルに戻る", async () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => ({});
+    f.handlers["term.close"] = () => ({});
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t2",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    let changes = 0;
+    const g = new TermGroup(f.port, layout(["t2"]), () => changes++);
+    g.activate("t2");
+    const before = { ids: g.paneIds, tree: g.layout, changes };
+    g.update({ ...layout(["t2"]), extras: [x1] });
+    assert.equal(changes, before.changes + 1);
+    assert.deepEqual(g.paneIds, before.ids);
+    assert.deepEqual(g.layout, before.tree);
+    assert.equal(g.activeId, "t2");
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.equal(g.coverOf("t1"), undefined);
+    g.update({ ...layout(["t2"]), extras: [{ ...x1 }] }); // 同じ一覧なら、作り直さない
+    assert.equal(g.coverOf("t2"), x1);
+    assert.equal(changes, before.changes + 1);
+
+    // App が受ければ、App が終わるまで出したまま
+    let asks = 0;
+    g.setCloser("x1", () => (++asks === 1 ? "asked" : "silent"));
+    assert.equal(g.closeActive(), "asked");
+    assert.equal(g.coverOf("t2")?.id, "x1");
+    assert.equal(g.closeActive(), true);
+    assert.equal(g.coverOf("t2"), undefined);
+    assert.deepEqual(f.calls.at(-1), {
+      method: "extra.close",
+      params: { workspaceId: "w1", id: "x1", force: true },
+    });
+    g.update({ ...layout(["t2"]), extras: [x1] }); // 返事の前に届いた古い一覧
+    assert.equal(g.coverOf("t2"), undefined);
+    g.update(layout(["t2"]));
+    assert.deepEqual(g.paneIds, before.ids);
+    assert.equal(g.closeActive(), true); // 次は、ターミナルを閉じる
+    await tick();
+    assert.deepEqual(ids(g), ["t1"]);
+
+    // ターミナルの無い App は出さない
+    g.update({ ...layout(), extras: [x1] });
+    assert.deepEqual(g.paneIds, ["t1"]);
+    assert.equal(g.coverOf("t2"), undefined);
+  });
+
   it("隣へ移るとき、ターミナルでない欄も木に入る。欄の数に上限は無い", async () => {
     const f = fakePort();
     const x1 = {
@@ -493,7 +742,7 @@ describe("TermGroup", () => {
     assert.equal(g.active?.id, "t2");
     assert.deepEqual(
       f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
-      [{ termId: "t1" }],
+      [{ termId: "t1", keepRunning: true }],
     );
     // term.close の結果が workspace.changed で届く前の一覧に t1 が残っていても、並べ直さない
     g.update(layout(["t2"]));
@@ -512,13 +761,71 @@ describe("TermGroup", () => {
     await tick();
     assert.deepEqual(
       f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
-      [{ termId: "t1" }],
+      [{ termId: "t1", keepRunning: true }],
     );
     assert.deepEqual(ids(g), ["t1"], "ターミナルの無いタブを出さない");
     assert.equal(g.active?.id, "t1");
   });
 
-  // ターミナルのタブの Dialog（リーダーの a。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
+  it("closeActive：プログラムが動いていると serve が断ったら、欄を残して人に確かめる。閉じると決めたら、keepRunning を付けずに送り直す", async () => {
+    const f = fakePort();
+    let running = true;
+    f.handlers["term.close"] = (p) => {
+      if (running && p.keepRunning)
+        throw new RpcError({
+          code: ErrorCode.Busy,
+          message: "busy",
+          data: { reason: "running" },
+        });
+      return {};
+    };
+    const asked: RunningPane[] = [];
+    const kept: string[] = [];
+    const g = new TermGroup(
+      f.port,
+      { ...layout(["t2"]), titles: { t1: "build" } },
+      () => {},
+      undefined,
+      undefined,
+      (why) => kept.push(why),
+      (p) => asked.push(p),
+    );
+    bindAll(g);
+    await tick();
+    f.calls.length = 0;
+    assert.equal(g.closeActive(), true);
+    g.closeActive(); // 返事を待つ間に押しても、もう一度は送らない
+    await tick();
+    assert.deepEqual(ids(g), ["t1", "t2"], "聞いている間は残す");
+    assert.deepEqual(
+      asked.map((p) => p.title),
+      ["build"],
+    );
+    asked[0].close();
+    await tick();
+    assert.deepEqual(ids(g), ["t2"]);
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === "term.close").map((c) => c.params),
+      [{ termId: "t1", keepRunning: true }, { termId: "t1" }],
+    );
+    // onRunning を渡さなければ、確かめずに閉じる
+    const plain = new TermGroup(f.port, layout(["t2"]), () => {});
+    assert.equal(plain.closeActive(), true);
+    await tick();
+    assert.deepEqual(ids(plain), ["t2"]);
+    // 頼みが届かなかったら、欄を残して伝える
+    running = false;
+    await g.add("right", "t2");
+    f.handlers["term.close"] = () => {
+      throw new Error("not connected");
+    };
+    g.closePane("t2");
+    await tick();
+    assert.ok(ids(g).includes("t2"));
+    assert.deepEqual(kept, ["failed"]);
+  });
+
+  // ペインの Dialog（リーダーの p。#457）は、今使っている欄ではなく、Dialog で選んだ欄に操作する
   it("欄を id で指して操作する：隣を調べる・active にする・分ける・入れ替える・閉じる。今使っている欄は、指した操作のほかでは動かない", async () => {
     const f = fakePort();
     const video = {
@@ -572,8 +879,10 @@ describe("TermGroup", () => {
     assert.equal(g.activatePane("nope"), false);
     // 閉じる：どの欄も閉じられる。今使っていない欄を閉じても、今使っている欄は変わらない
     assert.equal(g.closePane("t2"), true);
+    await tick();
     assert.deepEqual(ids(g), ["t1", "t10"]);
     assert.equal(g.closePane("t1"), true);
+    await tick();
     assert.deepEqual(ids(g), ["t10"]);
     assert.equal(g.activeId, "x1");
     assert.equal(g.closePane("x1"), true);

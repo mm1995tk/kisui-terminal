@@ -13,6 +13,7 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
+import { holdKeys } from "#base/panes/createPaneFocus.ts";
 import { isCancelKey } from "./cancelKey.ts";
 import "./card.css";
 
@@ -22,7 +23,7 @@ import "./card.css";
  * Esc の keydown は preventDefault する。しないと macOS の WKWebView が AppKit に渡し、
  * 全画面の Window では全画面まで解けてしまうため。
  * 出すのをやめたら close() し、開く前にフォーカスがあった要素へフォーカスを戻す
- * （DOM から外すだけでは close() を通らず、ブラウザが戻さないため）。
+ * （DOM から外すだけでは close() を通らず、ブラウザが戻さないため）。その間にキーを向ける Pane が替わっていたら、今の Pane に向ける（holdKeys）。
  * focusSelf なら、中のボタンや入力欄ではなく Dialog そのものにフォーカスを置く
  * （ユーザーの操作と関係なく開く Dialog で、打っていた Enter がボタンを押さないように）。
  *
@@ -36,7 +37,10 @@ export function ModalCard(props: {
   /** 幅（px）。省くとモックの 560px */
   width?: number;
   focusSelf?: boolean;
-  /** Dialog の外（暗くした背景）を押したら onCancel を呼ぶ。省くと呼ばない（打ちかけの入力を、押し違いで失わないため） */
+  /**
+   * Dialog の外（暗くした背景）を押したら onCancel を呼ぶ。打ちかけの入力が無い Dialog はどれも付ける。答えや入力を送る Dialog は
+   * 付けない（打ちかけの入力を、押し違いで失わないため）。入力欄を開いている間だけ止めるなら false を渡す（押した瞬間の値を見る）
+   */
   closeOnOutside?: boolean;
   /** 上に固定する見出し（ふつうは CardTitle）。省けるのは、中身が自分で見出しを描く Dialog だけ（履歴の一覧 HistoryPanel） */
   header?: JSX.Element;
@@ -60,6 +64,7 @@ export function ModalCard(props: {
     document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+  const takeKeys = holdKeys(before);
   // keydown で onCancel を呼んだ直後に cancel が来ても、二重に呼ばない。
   // keydown の既定動作（cancel）はマイクロタスクより後なので、戻すのは setTimeout で次のタスクまで待つ
   let handled = false;
@@ -83,6 +88,8 @@ export function ModalCard(props: {
   });
   // Solid は DOM から外す前に onCleanup を呼ぶので、ここで close() が効く
   onCleanup(() => {
+    // 開いている間に、キーを向ける Pane が替わった・前の要素が消えた。close() も前の要素へ戻すので、呼ばずに DOM から外れるのに任せる
+    if (takeKeys()) return;
     if (el.open) el.close();
     if (before?.isConnected) before.focus({ preventScroll: true });
   });
@@ -101,13 +108,14 @@ export function ModalCard(props: {
         props.onCancel();
       }}
       onPointerDown={(e) => {
-        downOnBackdrop = onBackdrop(e);
+        // 押した瞬間に決める（中の入力欄は、フォーカスが外れて閉じるので、離すときには「入力欄が無い」に変わっている）
+        downOnBackdrop = props.closeOnOutside === true && onBackdrop(e);
       }}
       onClick={(e) => {
         // 押し始めも離したのも背景のときだけ閉じる（Dialog の中でつかんだドラッグを、外で離したときに閉じない）
         const down = downOnBackdrop;
         downOnBackdrop = false;
-        if (props.closeOnOutside && down && onBackdrop(e)) props.onCancel();
+        if (down && onBackdrop(e)) props.onCancel();
       }}
       onCancel={(e) => {
         e.preventDefault();
@@ -116,7 +124,7 @@ export function ModalCard(props: {
       }}
     >
       <Show when={header()}>
-        <header class="card-header">{header()}</header>
+        <CardHeader>{header()}</CardHeader>
       </Show>
       <div class="card-content">{props.children}</div>
       <Show when={hasStatus()}>
@@ -136,6 +144,11 @@ export function ModalCard(props: {
 /** class を足す（部品の class の後ろに、呼ぶ側の class）。 */
 const withClass = (base: string, extra: string | undefined): string =>
   extra ? `${base} ${extra}` : base;
+
+/** 上に固定する見出しの段（下に 1px の線）。ModalCard は header をこれに入れる。自分で使うのは、CardFooter と同じ中身だけ。 */
+export function CardHeader(props: { children: JSX.Element }): JSX.Element {
+  return <header class="card-header">{props.children}</header>;
+}
 
 /**
  * 下に固定する段（上に 1px の線）。ModalCard は footer をこれに入れる。

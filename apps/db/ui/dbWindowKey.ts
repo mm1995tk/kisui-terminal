@@ -10,6 +10,8 @@ import { T } from "#gui/i18n/index.ts";
 export type DbWindowKey =
   /** 選ぶ結果のタブを、1 つ下（1）・上（-1）へ動かす */
   | { kind: "select"; step: 1 | -1 }
+  /** いちばん上（first）・下（last）の結果のタブを選ぶ */
+  | { kind: "edge"; to: "first" | "last" }
   /** 選んでいる結果のタブを出して、Dialog を閉じる */
   | { kind: "show" }
   /** 選んでいる結果のタブを閉じる */
@@ -32,16 +34,12 @@ export type DbWindowKey =
   | { kind: "elevate" }
   /** 強めている権限を全部元に戻す */
   | { kind: "elevateEnd" }
-  /** このタブのペインの Dialog に替える（隣に並べる・入れ替える・閉じる。#753） */
-  | { kind: "panes" }
-  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す） */
-  | { kind: "detach" }
   /** この Dialog のキーの一覧を出す（`?`） */
   | { kind: "help" };
 
 /**
  * Dialog の中のキー（字を打つ入力欄は無いので、字をそのまま使える。Esc は ModalCard が閉じるのに使う）。
- * 選ぶのは、ほかの Dialog と同じ j k（矢印も）。ほかの字は、#458 までのリーダーの `d` のグループの字を引き継ぐ（t r e h s x p P）。
+ * 選ぶのは、ほかの Dialog と同じ j k（矢印も）と、端の g G（Home End も）。ほかの字は、#458 までのリーダーの `d` のグループの字を引き継ぐ（t r e h s x p P）。
  * ページは、j k が選ぶになったので f b（forward・back。less・vim のページ送りの字）。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。Shift は、字で見分ける（P と ?）。
  */
@@ -55,6 +53,12 @@ export function dbWindowKey(e: KeyLike): DbWindowKey | null {
     case "k":
     case "ArrowUp":
       return e.shiftKey ? null : { kind: "select", step: -1 };
+    case "g":
+    case "Home":
+      return { kind: "edge", to: "first" };
+    case "G":
+    case "End":
+      return { kind: "edge", to: "last" };
     case "Enter":
       return e.shiftKey ? null : { kind: "show" };
     case "x":
@@ -79,10 +83,6 @@ export function dbWindowKey(e: KeyLike): DbWindowKey | null {
       return { kind: "elevate" };
     case "P":
       return { kind: "elevateEnd" };
-    case "a":
-      return { kind: "panes" };
-    case "d":
-      return { kind: "detach" };
     case "?":
       return { kind: "help" };
   }
@@ -103,8 +103,6 @@ export interface DbWindowState {
   running: boolean;
   /** 強めている権限があるか（元に戻せる） */
   elevated: boolean;
-  /** このタブが Detached Window にあるか（`d` の名前が、戻す操作になる） */
-  detached: boolean;
 }
 
 /**
@@ -137,8 +135,6 @@ export function dbWindowFooter(s: DbWindowState): FooterRow[] {
         item("h", "dbWindow.keys.history"),
         item("p", "dbWindow.keys.elevate"),
         ...on(s.elevated, item("P", "dbWindow.keys.elevateEnd")),
-        item("a", "tabWindow.keys.panes"),
-        item("d", s.detached ? "dbWindow.keys.attach" : "dbWindow.keys.detach"),
       ],
     },
   ];

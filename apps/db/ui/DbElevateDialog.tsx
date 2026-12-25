@@ -4,7 +4,6 @@
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
-import { basicHints } from "#gui/features/commands/placeKeys.ts";
 import {
   durationText,
   remainingText,
@@ -13,8 +12,10 @@ import {
 } from "../features/elevate.ts";
 import type { DbElevateAsk } from "../features/elevateController.ts";
 import { dbElevateKey } from "../features/keys.ts";
+import { Button } from "#gui/ui/components/Button.tsx";
 import "#gui/ui/components/card.css";
 import {
+  CardActions,
   CardBody,
   CardError,
   CardText,
@@ -22,7 +23,6 @@ import {
   ModalCard,
 } from "#gui/ui/components/Card.tsx";
 import { Field, Input } from "#gui/ui/components/Field.tsx";
-import { KeyHints } from "#gui/ui/components/KeyHints.tsx";
 
 /** 行の見出し：誰の権限か。 */
 const who = (actor: DbActor) =>
@@ -74,14 +74,16 @@ export function DbElevateDialog(props: {
         </Show>
       }
       footer={
-        <KeyHints
-          items={basicHints({
-            select: ["↓", "↑", "Ctrl+J", "Ctrl+K"],
-            decide: T("db.elevate.do"),
-            help: false,
-            end: "cancel",
-          })}
-        />
+        <CardActions>
+          <Button onClick={props.onCancel}>{T("button.cancel")}</Button>
+          <Button
+            variant="primary"
+            disabled={rows().length === 0}
+            onClick={submit}
+          >
+            {T("db.elevate.do")}
+          </Button>
+        </CardActions>
       }
     >
       <CardBody>
@@ -104,6 +106,7 @@ export function DbElevateDialog(props: {
                   // 入力欄からフォーカスを動かさない（押したあとも ↑ ↓ と Enter が効くように）
                   onMouseDown={(ev) => ev.preventDefault()}
                   onClick={() => setSel(i())}
+                  onDblClick={submit}
                 >
                   <span class="card-row-name">
                     {who(r.actor)}
@@ -129,7 +132,7 @@ export function DbElevateDialog(props: {
         </ul>
         <CardBody>
           <Field>
-            <span class="card-text">{T("db.elevate.time")}</span>
+            {T("db.elevate.time")}
             <Input
               type="text"
               autocomplete="off"

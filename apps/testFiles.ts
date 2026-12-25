@@ -3,9 +3,15 @@ import { readdirSync } from "node:fs";
 
 const root = new URL("./", import.meta.url);
 
-/** Window の画面のコードを持つ App のフォルダ（apps/editor は Go なので入れない）。足したら、package.json の test・tsconfig.json・
+/** Window の画面のコードを持つ App のフォルダ（apps/editor は Go で、画面のコードは window/ にまとめてある）。足したら、package.json の test・tsconfig.json・
  * flake-treefmt.nix・packaging/nix/kisui-terminal.nix の webSrc・.storybook/main.ts にも足す。 */
-export const APPS = ["browser", "db", "media", "terminal"] as const;
+export const APPS = [
+  "browser",
+  "db",
+  "editor/window",
+  "media",
+  "terminal",
+] as const;
 
 /** 名前が match に当たるファイル（根からの相対 `apps/…` → 場所）。 */
 export function appFiles(match: RegExp): Map<string, URL> {

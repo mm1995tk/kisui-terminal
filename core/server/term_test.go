@@ -491,6 +491,35 @@ func TestTermKeptPaneRestart(t *testing.T) {
 	})
 }
 
+// term.close の keepRunning は、プログラムが動いているペインを閉じずに、busy（理由は running）で断る。何も動いていなければ閉じる。
+func TestTermCloseKeepRunning(t *testing.T) {
+	srv, sock := startFast(t)
+	c, _ := termClient(t, sock)
+	ctx := context.Background()
+	id, first := createWS(t, c)
+	idle := createTerm(t, c, map[string]any{"workspaceId": id})
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
+	tm, _ := srv.terms.get(first)
+	waitFor(t, "program running", tm.busy)
+	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
+	if !isCode(err, rpc.CodeBusy) {
+		t.Fatalf("err = %v", err)
+	}
+	var d struct{ Reason string }
+	json.Unmarshal(err.(*rpc.Error).Data, &d)
+	if d.Reason != "running" || !tm.busy() {
+		t.Errorf("reason %q, busy %v", d.Reason, tm.busy())
+	}
+	other, _ := srv.terms.get(idle)
+	waitFor(t, "the other shell is idle", func() bool { return !other.busy() })
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
+		t.Errorf("close an idle pane: %v", err)
+	}
+	if err := c.Call(ctx, "term.close", map[string]any{"termId": first}, nil); err != nil {
+		t.Errorf("close without keepRunning: %v", err)
+	}
+}
+
 // どのペインも同じ扱い（#552）：最初に作ったペインのシェルが終わっても、ほかのペインがあればワークスペースは残り、
 // そのペインだけが閉じる。どのペインも term.close で閉じられ、最後のペインを閉じるとワークスペースが閉じる。
 func TestTermEveryPaneCloses(t *testing.T) {
@@ -585,5 +614,99 @@ func TestTermSplitErrorCodes(t *testing.T) {
 	}
 	if err := call(map[string]any{"target": first, "dir": "diagonal"}); !isCode(err, rpc.CodeInvalidParams) {
 		t.Errorf("bad dir: %v", err)
+	}
+}
+
+// 返事を待たずに 1 文字ずつ送っても、届いた順に PTY へ書く。入力を読まないターミナルがあっても、ほかのターミナルの入力は止まらない。
+func TestTermInputOrder(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	stuck, id := createTerm(t, c, nil), createTerm(t, c, nil)
+	ready := func(term, command string) {
+		t.Helper()
+		if err := c.Call(context.Background(), "term.input", map[string]any{"termId": term, "data": b64(command + "\n")}, nil); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the command to start", func() bool {
+			out, _ := nt.output(t, term)
+			return bytes.Contains(out, []byte("go:"))
+		})
+	}
+	ready(stuck, `stty -icanon -echo; printf 'go%s' :; sleep 60`)
+	file := filepath.Join(t.TempDir(), "typed")
+	ready(id, `stty -echo; printf 'go%s' :; head -n 1 > `+file+`; exit`)
+
+	want := strings.Repeat("0123456789", 60)
+	w := newRawClient(t, sock)
+	go func() { // 返事は読んで捨てる（読まないと、serve が返事を書けずに止まる）
+		for {
+			if _, err := w.codec.Read(); err != nil {
+				return
+			}
+		}
+	}()
+	input := func(term, data string) { w.request("term.input", map[string]any{"termId": term, "data": b64(data)}) }
+	input(stuck, strings.Repeat("x", 1<<20)) // PTY に入りきらない
+	for _, r := range want {
+		input(id, string(r))
+	}
+	input(id, "\n")
+	waitFor(t, "the line", func() bool {
+		b, _ := os.ReadFile(file)
+		return bytes.HasSuffix(b, []byte("\n"))
+	})
+	if b, _ := os.ReadFile(file); string(b) != want+"\n" {
+		t.Errorf("typed %q", b)
+	}
+}
+
+// rawClient は、返事を待たずに要求を送る Window。
+type rawClient struct {
+	t     *testing.T
+	codec rpc.Codec
+	id    int64
+}
+
+// newRawClient はつないで、session.hello を済ませる。
+func newRawClient(t *testing.T, sock string) *rawClient {
+	t.Helper()
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	client := rawClient{t: t, codec: rpc.JSON{MaxLine: 0}.NewCodec(conn, conn), id: 0}
+	w := &client
+	w.request("session.hello", hello(Protocol.Major))
+	w.wait()
+	return w
+}
+
+func (w *rawClient) request(method string, params any) {
+	w.t.Helper()
+	w.id++
+	b, err := json.Marshal(params)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.codec.Write(&rpc.Message{ID: rpc.IntID(w.id), Method: method, Params: b, Result: nil, Error: nil}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// wait は、最後に送った要求の返事まで読む。
+func (w *rawClient) wait() {
+	w.t.Helper()
+	for {
+		m, err := w.codec.Read()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		if m.IsResponse() && m.ID.String() == rpc.IntID(w.id).String() {
+			if m.Error != nil {
+				w.t.Fatal(m.Error)
+			}
+			return
+		}
 	}
 }

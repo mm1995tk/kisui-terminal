@@ -9,17 +9,19 @@ import (
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// "kisui tab": the tabs of the window (terminal tabs, browser tabs and
-// database tabs), which the window owns. Each command asks the window
-// (window.go). <tab> is the id of a tab ("kisui tab list" prints it) or its
-// name; a name that two tabs have is refused, with the ids to use instead.
+// "kisui tab": the tabs of the window (terminal tabs, browser tabs, database
+// tabs, and tabs with no pane yet), which the window owns. Each command asks
+// the window (window.go). <tab> is the id of a tab ("kisui tab list" prints
+// it) or its name; a name that two tabs have is refused, with the ids to use
+// instead.
 
 // tabInfo is one tab in the answer to "tab.list". "kisui tab list --json"
 // prints these as they are, so the names of the fields are what an agent reads.
 type tabInfo struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Kind is "terminal", "browser" or "database".
+	// Kind is "terminal", "browser", "database", or "empty" (a tab with no
+	// pane yet).
 	Kind string `json:"kind"`
 	// Workspace and WorkspaceName are the id and the name of the workspace of
 	// the window that holds the tab ("--workspace" takes either).
@@ -113,8 +115,8 @@ func runTabRename(args []string) int {
 }
 
 // runTabClose is "kisui tab close [--force] <tab>": close the tab. A terminal
-// tab with a running program is refused, and closed with --force (the window
-// does not ask).
+// tab with a running program and a database tab with SQL that has not been run
+// are refused, and closed with --force (the window does not ask).
 func runTabClose(args []string) int {
 	return runTabTo(args, dict.Dict.TabCloseUsage, "close", "tab.close", []string{"--force"}, 1, func(rq map[string]any, f flags) bool {
 		if f.on["--force"] {

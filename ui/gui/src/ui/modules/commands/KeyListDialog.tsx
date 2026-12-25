@@ -1,8 +1,8 @@
 // キーの一覧（`?`）。コマンドの表（commands.ts）と場所のキーの表（placeKeys.ts）から作るので、実際に受けるキーとずれない。
-// リーダーの `?` と、ペインの場所（ファイルツリー・CHANGES・動画・画像）の `?` は、全部のキーを出す
+// リーダーの `?` と、ペインの場所（動画・画像）の `?` は、全部のキーを出す
 // （左はリーダーを押してから押すキー、右はリーダーを通さずに 1 回で押せる Shortcut（この OS のもの）。場所のキーがあれば先に出す）。
-// Dialog（マシンのダイアログ・Workspace switcher・選ぶ Dialog・ブックマーク・履歴）の `?` は、その Dialog のキーだけを出す
-// （Dialog が出ている間は、リーダーに入れないため）。閉じると、下の Dialog の、開く前にフォーカスがあった所へ戻る（ModalCard）。
+// Workspace switcher と、Dialog（マシンのダイアログ・選ぶ Dialog・ブックマーク・履歴）の `?` は、そこのキーだけを出す。
+// 閉じると、開く前にフォーカスがあった所へ戻る（ModalCard）。
 import { T } from "../../../i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
@@ -71,6 +71,7 @@ export function KeyListDialog(): JSX.Element {
       <ModalCard
         label={T("keys.label")}
         width={640}
+        closeOnOutside
         onCancel={() => setOpened(false)}
         focusSelf
         header={<h1 class={styles.title}>{T("keys.label")}</h1>}
@@ -106,7 +107,10 @@ export function KeyListDialog(): JSX.Element {
                   {(r) => (
                     <div
                       class={styles.row}
-                      classList={{ [styles.groupRow]: r.group }}
+                      classList={{
+                        [styles.groupRow]: r.group && !r.heading,
+                        [styles.headingRow]: r.heading,
+                      }}
                       role="row"
                     >
                       <span class={styles.keys} role="cell">
@@ -117,7 +121,7 @@ export function KeyListDialog(): JSX.Element {
                         style={{ "padding-left": `${r.depth * 12}px` }}
                       >
                         {r.label}
-                        {r.group ? " ›" : ""}
+                        {r.group && !r.heading ? " ›" : ""}
                       </span>
                       <span class={styles.shortcut} role="cell">
                         {r.shortcut ?? ""}

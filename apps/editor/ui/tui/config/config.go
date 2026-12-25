@@ -13,16 +13,17 @@ import (
 // Name is the name of the section in core.Config.Value.
 const Name = "tui"
 
-// Multiplexers are the values of [terminal] multiplexer.
+// Multiplexers are the values of [terminal] multiplexer. "gui" names nothing that
+// the editor can use: it is taken so that a config.toml that has it is still
+// read, and the built-in terminal stays.
 var Multiplexers = []string{"auto", "herdr", "tmux", "zellij", "cmux", "gui", "none"}
 
 // Terminal is the [terminal] section of config.toml.
 type Terminal struct {
 	// Multiplexer is the multiplexer whose panes replace the built-in terminal
 	// while Experimental.Multiplexer is on: "auto" (the innermost one the
-	// editor runs in; in the GUI's primary terminal, the GUI), "herdr", "tmux",
-	// "zellij", "cmux", "gui" (the panes of the GUI, for the shj of its primary
-	// terminal) or "none" (always the built-in terminal).
+	// editor runs in), "herdr", "tmux", "zellij", "cmux", or "none" (always the
+	// built-in terminal).
 	Multiplexer string
 }
 

@@ -1,4 +1,4 @@
-// タブの段とファイルツリーの境目（#634）。アプリと同じ CSS（sidebar.css）と同じクラス名の並びで出す。
+// タブの段とその下の境目（#634）。アプリと同じ CSS（sidebar.css）と同じクラス名の並びで出す。
 // 境目を動かす前は、--tabs-h（元は 40%）を上限に、タブの段が中身の高さまで縮む。
 // 境目を動かしたら（main.app の data-tabs-fixed）、その高さをタブの段の高さそのものにする（タブが少なければ下が空く）。ダブルクリックで動かす前に戻す。
 import { createSignal, For, type JSX } from "solid-js";
@@ -112,7 +112,7 @@ function Column(props: {
                     onDblClick={() => setPct(undefined)}
                   />
                 </div>
-                <div class="tree-section">
+                <div class="app-side">
                   <ul
                     style={{
                       margin: "0",

@@ -23,6 +23,8 @@ _: {
       "apps/browser/**/*.tsx"
       "apps/db/**/*.ts"
       "apps/db/**/*.tsx"
+      "apps/editor/window/**/*.ts"
+      "apps/editor/window/**/*.tsx"
       "apps/media/**/*.ts"
       "apps/media/**/*.tsx"
       "apps/terminal/**/*.ts"

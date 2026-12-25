@@ -2,7 +2,7 @@ package server
 
 import "sync"
 
-// pauser は、読みの goroutine（PTY の pump と、名乗った shj の接続の読み）を引き継ぎ（handover.go）のために
+// pauser は、読みの goroutine（PTY の pump）を引き継ぎ（handover.go）のために
 // 止める仕組み。止める側は request で頼んでから読みの期限を過去にし、parked を待つ。読みの側は期限切れで park を
 // 呼んで止まり、release されたら読み直す。読みが終わった goroutine は end で、待っている側を起こす。
 type pauser struct {

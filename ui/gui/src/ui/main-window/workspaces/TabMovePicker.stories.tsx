@@ -28,7 +28,6 @@ function row(gws: string, title: string, tabs: number): Row {
       num: "",
       root: `~/workspaces/${title}`,
       focused: false,
-      showTree: false,
     },
     tabs: {
       items: Array.from({ length: tabs }, (_, i) => ({

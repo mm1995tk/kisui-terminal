@@ -61,7 +61,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README にあります。`shj` は、そのターミナルの中でも、ほかのターミナルと同じに動きます。
 
 ## 使い方
 
@@ -70,11 +70,14 @@ shj            # カレントディレクトリを開く
 shj ./src      # ディレクトリを開く
 shj main.go    # ファイルだけを編集する（単体編集モード。$EDITOR 向け）
 shj --preview notes.md   # Markdown のファイルをプレビュー付きで開く
+shj --tui      # kisui-terminal の中でも、ターミナルの中で動かす
 ```
 
 `shj` の代わりに `shijimi` と打っても同じです（Nix で入れたときは両方入ります）。
 
 ファイルを渡すと単体編集モードになります。ファイルツリー・LSP・ターミナル・差分モードを起動せず、`Ctrl+Q` か `Space q q` で閉じると終了します（詳しくは[インストールと起動](website/manual/docs/install.ja.md)）。`--preview` を付けると、開いた直後に Markdown のプレビューを横に出します（Markdown 以外のファイルは普通に開きます）。`-` で始まるファイル名は `--` の後ろに書きます（`shj -- -x.md`）。知らないオプションはエラーです。
+
+kisui-terminal のペインで `shj` と打つと、そのペインにエディタが開きます。ターミナルの代わりに kisui-terminal の Window がエディタを描き、閉じるとターミナルに戻ります。`shj` は閉じるまで待つので、`$EDITOR` としても使えます（`EDITOR=shj git commit`）。環境変数とフォルダは、そのターミナルのものです。`shj --tui` と打つと、ほかの端末と同じように、ターミナルの中で動きます。ペインの中の tmux・screen・zellij・herdr でも、ターミナルの中で動きます。
 
 ## 設定
 
@@ -387,7 +390,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 | `getOpenEditors` / `getWorkspaceFolders` | 開いているファイル / ルート |
 | `getDiagnostics` | LSP の診断（URI 省略で全ファイル） |
 | `openFile` | ファイルを開く（`startText` / `endText` で範囲選択） |
-| `openDiff` | 変更を差分で表示。**Enter で承認、Esc で却下**。ファイルは承認後に Claude Code が書き込みます |
+| `openDiff` | 変更を差分で表示。**`y` で承認、`n` か `Esc` で却下**。ファイルは承認後に Claude Code が書き込みます |
 | `closeAllDiffTabs` / `close_tab` | 待っている差分を却下して閉じる |
 | `checkDocumentDirty` / `saveDocument` | 未保存の確認 / 保存 |
 
@@ -419,7 +422,7 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 
 ターミナルマルチプレクサの中で shijimi を動かしていて、`config.toml` の `[experimental]` の `multiplexer` が `true`（既定値は nightly 版が `true`、安定版が `false`。古いキー `herdr` も同じキーとして読みます）で、そのマルチプレクサに対応しているとき、``Ctrl+` ``・`Space t`・`:sh`・`:sh <コマンド>`・`:run`・`:!` はターミナルパネルの代わりにマルチプレクサのペインを使います。ペインの中で動かしたエージェントの状態検出・通知・復元はマルチプレクサに任せられます。
 
-どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます。値は `"auto"`（既定）・`"herdr"`・`"tmux"`・`"zellij"`・`"cmux"`・`"gui"`・`"none"` です。`"auto"` は、kisui-terminal のターミナルのペインでは kisui-terminal のペインを使い（マニュアル参照）、それ以外は shijimi の親プロセスをたどり、最初に見つかったマルチプレクサ（入れ子のときは一番内側。たとえば herdr の中の tmux なら tmux）を使います。見つからなければターミナルパネルです。`"none"` はいつもターミナルパネルを使います。今は herdr・tmux・zellij・cmux（macOS だけ）と kisui-terminal に対応しています。対応するマルチプレクサが無いとき、または `multiplexer = false` のときは、今までどおりターミナルパネルを使います。
+どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます。値は `"auto"`（既定）・`"herdr"`・`"tmux"`・`"zellij"`・`"cmux"`・`"none"` です。`"auto"` は、shijimi の親プロセスをたどり、最初に見つかったマルチプレクサ（入れ子のときは一番内側。たとえば herdr の中の tmux なら tmux）を使います。見つからないときと、kisui-terminal のターミナルの中では、ターミナルパネルです。`"none"` はいつもターミナルパネルを使います。今は herdr・tmux・zellij・cmux（macOS だけ）に対応しています。対応するマルチプレクサが無いとき、または `multiplexer = false` のときは、今までどおりターミナルパネルを使います。
 
 この節の以降は [herdr](https://herdr.dev)（`HERDR_ENV=1`）の説明です。tmux は最後に書きます。
 

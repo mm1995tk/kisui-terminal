@@ -2,15 +2,18 @@
 // マシンを足す・名前を変える・外す・切る・つなぎ直す（今すぐつなぐ）・ターミナルの始め方を変えるを、キーで行う。
 // Enter は、選んだマシンを設定したターミナルのタブ作成を、Workspace switcher で始める（#461。Dialog を開くのは呼んだ側）。
 // 足す Dialog と、ターミナルの始め方（始めるフォルダとシェル）を変える Dialog は、これを出したまま、その上に出す（呼んだ側。SessionDialogs.tsx）。
-// 名前は、選んだ行をその場で入力欄にして変える。
+// 名前は、選んだ行をその場で入力欄にして変える。外すのは、選んだ行の中で確かめてから（ConfirmInline.tsx）。
 // キーの決まりは machineList.ts と docs/key-design.md。
 import { createScrollSelected } from "../../components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 
+import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
 import { ModalCard, CardTitle, CardText } from "../../components/Card.tsx";
+import { ConfirmInline } from "../../components/ConfirmInline.tsx";
+import { takeConfirmKey } from "../../components/confirmKey.ts";
 import { machineDialogFooter } from "./machineFooter.ts";
 import {
   canDo,
@@ -35,10 +38,15 @@ function MachineRowItem(props: {
   id: string;
   selected: boolean;
   onPick: () => void;
+  /** ダブルクリックした（Enter と同じ） */
+  onOpen: () => void;
   /** 名前を変えている行なら、断られた理由（無ければ ""）。変えていなければ undefined */
   editError?: string;
   onRenameSubmit: (name: string) => void;
   onRenameCancel: (byKey: boolean) => void;
+  /** 外すかを聞いている行か */
+  confirming: boolean;
+  onConfirm: (yes: boolean) => void;
 }): JSX.Element {
   const r = () => props.row;
   return (
@@ -47,8 +55,10 @@ function MachineRowItem(props: {
       class="card-row machine-row"
       role="option"
       aria-selected={props.selected ? "true" : "false"}
+      data-confirming={props.confirming ? "" : undefined}
       title={r().title || undefined}
       onClick={props.onPick}
+      onDblClick={props.onOpen}
     >
       <span class="state-dot" data-health={r().health} aria-hidden="true" />
       <Show
@@ -71,32 +81,45 @@ function MachineRowItem(props: {
           </Show>
         </span>
       </Show>
-      <span class="card-row-state">
-        <span role="status">{r().status}</span>
-        <Show when={r().countdown}>
-          {(c) => (
-            <span aria-hidden="true">
-              {T("machineDialog.countdownSep")}
-              {c()}
+      <Show
+        when={!props.confirming}
+        fallback={
+          <ConfirmInline
+            ask={T("confirm.remove")}
+            label={T("confirm.removeLabel", { name: r().label })}
+            yes={T("confirm.keys.remove")}
+            onYes={() => props.onConfirm(true)}
+            onNo={() => props.onConfirm(false)}
+          />
+        }
+      >
+        <span class="card-row-state">
+          <span role="status">{r().status}</span>
+          <Show when={r().countdown}>
+            {(c) => (
+              <span aria-hidden="true">
+                {T("machineDialog.countdownSep")}
+                {c()}
+              </span>
+            )}
+          </Show>
+        </span>
+        <Show when={r().grant}>
+          {(time) => (
+            <span class="card-row-state machine-row-grant" role="status">
+              {T("machineDialog.granted", { time: time() })}
             </span>
           )}
         </Show>
-      </span>
-      <Show when={r().grant}>
-        {(time) => (
-          <span class="card-row-state machine-row-grant" role="status">
-            {T("machineDialog.granted", { time: time() })}
+        <Show when={r().micAlways}>
+          <span class="card-row-state machine-row-grant">
+            {T("machineDialog.micAlways")}
           </span>
-        )}
-      </Show>
-      <Show when={r().micAlways}>
-        <span class="card-row-state machine-row-grant">
-          {T("machineDialog.micAlways")}
+        </Show>
+        <span class="card-row-state machine-row-count">
+          {T("machineDialog.terminalTabs", { n: r().terminalTabs })}
         </span>
       </Show>
-      <span class="card-row-state machine-row-count">
-        {T("machineDialog.terminalTabs", { n: r().terminalTabs })}
-      </span>
     </li>
   );
 }
@@ -114,7 +137,7 @@ export function MachineDialog(props: {
   onAdd: () => void;
   /** 今のワークスペースがあるか（無ければ Enter のタブ作成は始めず、理由を出す） */
   hasWorkspace: boolean;
-  /** 選んだマシンへの操作。できると確かめたあとで呼ぶ */
+  /** 選んだマシンへの操作。できると確かめたあとで呼ぶ（外すは、人に確かめたあと） */
   onAct: (action: Exclude<MachineAction, "add">, row: MachineRow) => void;
   /** 名前を変えている行（無ければ null か undefined） */
   renaming?: MachineRename | null;
@@ -127,6 +150,15 @@ export function MachineDialog(props: {
   const sel = createRowSelection(() => props.rows, props.initial);
   const [note, setNote] = createSignal<string | undefined>();
   let list: HTMLUListElement | undefined;
+  /** 外すかを聞いているマシン（一覧から消えたら、聞くのをやめる） */
+  const [asking, setAsking] = createSignal<string | undefined>();
+  const removing = () => props.rows.find((r) => r.target === asking());
+  /** 外すかの問いに答えた（キーでも、行のボタンでも） */
+  function answerRemove(r: MachineRow, yes: boolean) {
+    setAsking(undefined);
+    list?.focus();
+    if (yes) props.onAct("remove", r);
+  }
 
   createScrollSelected(
     () => sel.index(),
@@ -141,9 +173,34 @@ export function MachineDialog(props: {
     wasRenaming = now;
   });
 
+  /** 選んでいるマシンへの操作。始めた（呼んだ側に渡した）ら true。できなければ理由を出し、外すのは先に聞く */
+  function act(action: Exclude<MachineAction, "add">): boolean {
+    const r = sel.selected();
+    if (!r) return false;
+    const why = canDo(r, action, props.hasWorkspace);
+    if (why) {
+      setNote(why);
+      return false;
+    }
+    if (action === "remove") {
+      setAsking(r.target);
+      return false;
+    }
+    props.onAct(action, r);
+    return true;
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     // 名前の入力欄の中のキーは、入力欄が受ける
     if (e.target instanceof HTMLInputElement) return;
+    const asked = removing();
+    if (asked) {
+      takeConfirmKey(e, {
+        yes: () => answerRemove(asked, true),
+        no: () => answerRemove(asked, false),
+      });
+      return;
+    }
     const k = machineKey(e);
     if (!k) return;
     e.preventDefault();
@@ -155,16 +212,8 @@ export function MachineDialog(props: {
     } else if (k.action === "add") {
       props.onAdd();
     } else {
-      const r = sel.selected();
-      if (!r) return;
-      const why = canDo(r, k.action, props.hasWorkspace);
-      if (why) {
-        setNote(why);
-        return;
-      }
       // Workspace switcher を開く Enter を、ほかのキーの受け手に届かせない（開いた Dialog の作成の確定まで伝わらないように）
-      if (k.action === "newTab") e.stopPropagation();
-      props.onAct(k.action, r);
+      if (act(k.action) && k.action === "newTab") e.stopPropagation();
     }
   }
 
@@ -172,20 +221,25 @@ export function MachineDialog(props: {
     <ModalCard
       label={T("machineDialog.label")}
       width={640}
+      closeOnOutside={!props.renaming}
       onCancel={props.onCancel}
       footer={
-        // 今効く操作（Enter a n d x r t のうち、選んでいるマシンにできるもの。machineFooter.ts）
+        // 今効く操作（Enter a r d x c t のうち、選んでいるマシンにできるもの。machineFooter.ts）
         <KeyFooter
           note={
             <Show when={note()}>
               {(n) => <CardText role="alert">{n()}</CardText>}
             </Show>
           }
-          rows={machineDialogFooter({
-            renaming: !!props.renaming,
-            selected: sel.selected(),
-            hasWorkspace: props.hasWorkspace,
-          })}
+          rows={
+            removing()
+              ? confirmFooter(T("confirm.keys.remove"))
+              : machineDialogFooter({
+                  renaming: !!props.renaming,
+                  selected: sel.selected(),
+                  hasWorkspace: props.hasWorkspace,
+                })
+          }
         />
       }
       header={<CardTitle>{T("machineDialog.label")}</CardTitle>}
@@ -216,7 +270,19 @@ export function MachineDialog(props: {
                     row={r()}
                     id={rowId(i())}
                     selected={sel.index() === i()}
-                    onPick={() => sel.pick(i())}
+                    onPick={() => {
+                      // 聞いている間に別の行を押したら、問いをやめてその行を選ぶ
+                      if (asking() !== target) setAsking(undefined);
+                      sel.pick(i());
+                    }}
+                    onOpen={() => {
+                      if (props.renaming?.target === target || removing())
+                        return;
+                      setNote(undefined);
+                      act("newTab");
+                    }}
+                    confirming={removing()?.target === target}
+                    onConfirm={(yes) => answerRemove(r(), yes)}
                     editError={
                       props.renaming?.target === target
                         ? (props.renaming.error ?? "")

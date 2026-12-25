@@ -10,7 +10,12 @@
 //     ページはすりガラス越しに見え、重なっている間は操作できない。Notice は閉じるまで残るので、閉じるまでページを操作できない。#439）。
 //     ほかの OS は、ページの下の端をそれの上の端まで上げて避ける（縦だけ縮める。横に縮めると、ページの組み直しで文の折り返しが
 //     変わり、読んでいた所を見失うため）。縮めると低くなりすぎる（MIN_HEIGHT より低い）ときは隠す。
+//     Pane がもともと低いだけなら、隠さずに、その高さで出す（MIN_ROOM より低ければ隠して、理由を URL バーに出す）。
+//   - これからページの上に動いてくるもの（data-overlay-hold。Workspace switcher が開いてから閉じ終わるまで）：macOS では、重なる
+//     前から画面を前に出しておく（重なってから出すと、出し終わるまでの間、動いているものの上にページが見える）。ほかの OS は見ない。
 //   - 上の端のもの（data-overlay-top。URL バー。#232）：ページの上の端を下げる。
+// - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
+//   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
 import type { Bounds, Placement } from "../features/os.ts";
 
@@ -22,6 +27,8 @@ export const OVERLAY_SELECTORS = {
   float: "[data-overlay]",
   /** ページの上の端を下げる */
   top: "[data-overlay-top]",
+  /** まだ重なっていなくても、画面をページより前に出しておく（macOS だけ） */
+  hold: "[data-overlay-hold]",
 } as const;
 
 /** 重なるものとページの間に空ける幅。 */
@@ -40,11 +47,40 @@ export const insidePane = (pane: Bounds): Bounds => ({
   h: Math.max(0, pane.h - PAGE_INSET),
 });
 
-/** これより低くなるなら、ページを隠す。 */
+/** 重なるものを避けて縮めると、これより低くなるなら、ページを隠す（Pane がもともと低いだけなら隠さない）。 */
 export const MIN_HEIGHT = 120;
+
+/**
+ * URL バーの下に残る高さがこれより低ければ、ページを出さない（文字 1 行ほど。出しても帯にしか見えず、出せない理由も読めない）。
+ */
+export const MIN_ROOM = 24;
+
+/** 画面から物を消したあと、消えた画面が描かれるまで待つフレームの数。 */
+export const PAINT_FRAMES = 2;
+
+/**
+ * 上に出ていたものが消えてから PAINT_FRAMES フレームの間、まだ出ているものとして扱うための数え役。フレームごとに 1 回、
+ * 今出ているか（on）を渡す。まだ出ているとして扱うなら true。
+ */
+export function createLinger(): (on: boolean) => boolean {
+  let left = 0;
+  return (on) => {
+    if (on) {
+      left = PAINT_FRAMES;
+      return true;
+    }
+    if (left === 0) return false;
+    left -= 1;
+    return true;
+  };
+}
 
 const overlaps = (a: Bounds, b: Bounds) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Pane の中に、ページを出せる高さが残らないか（URL バーの下が MIN_ROOM より低い）。 */
+export const noRoom = (area: Bounds, top = 0): boolean =>
+  area.w <= 0 || area.h - Math.max(0, top) < MIN_ROOM;
 
 /**
  * ページを置く四角。隠すなら null。area はページを出す場所（グリッドの場所）、overlays は上に出ているもの、
@@ -56,7 +92,7 @@ export function pageBounds(
   modal: boolean,
   top = 0,
 ): Bounds | null {
-  if (modal || area.w <= 0 || area.h <= 0) return null;
+  if (modal || noRoom(area, top)) return null;
   let bottom = area.y + area.h;
   for (const o of overlays) {
     if (o.w <= 0 || o.h <= 0 || !overlaps(area, o)) continue;
@@ -64,7 +100,7 @@ export function pageBounds(
   }
   const y = area.y + Math.max(0, top);
   const h = bottom - y;
-  if (h < Math.min(MIN_HEIGHT, area.h)) return null;
+  if (h < Math.min(MIN_HEIGHT, area.y + area.h - y)) return null;
   return { x: area.x, y, w: area.w, h };
 }
 

@@ -9,7 +9,7 @@ const config: StorybookConfig = {
   // stories は部品の隣に置く（docs/design/frontend-structure.md の「部品をどこに置くか」）
   stories: [
     "../ui/gui/src/**/*.stories.tsx",
-    "../apps/{browser,db,media,terminal}/**/*.stories.tsx",
+    "../apps/{browser,db,editor/window,media,terminal}/**/*.stories.tsx",
   ],
   // 外のサービスに使い方を送らない
   core: { disableTelemetry: true },

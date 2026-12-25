@@ -43,6 +43,7 @@ export function BesidePicker(props: {
   return (
     <ModalCard
       label={T("besidePick.label")}
+      closeOnOutside
       width={560}
       onCancel={props.onCancel}
       header={<CardTitle>{T("besidePick.title")}</CardTitle>}

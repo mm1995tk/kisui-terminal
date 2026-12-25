@@ -14,12 +14,7 @@ import {
   type GwsState,
   type TabRef,
 } from "#gui/features/workspaces/model.ts";
-import {
-  isProposeEnter,
-  PROPOSE_ENTER_GUARD_MS,
-  proposeTab,
-  replaceable,
-} from "./propose.ts";
+import { proposeTab, replaceable } from "./propose.ts";
 import { createDbPropose } from "./proposeController.ts";
 
 const dbTab = (
@@ -71,46 +66,6 @@ describe("入力欄の SQL を聞かずに替えてよいか", () => {
     assert.equal(replaceable(" \n\t", "SELECT 1"), true);
     assert.equal(replaceable("SELECT 1", "SELECT 1"), true);
     assert.equal(replaceable("SELECT 2", "SELECT 1"), false);
-  });
-});
-
-describe("上書きを聞く Dialog の Enter", () => {
-  const ev = (key: string, extra: object = {}) => ({
-    key,
-    ctrlKey: false,
-    altKey: false,
-    metaKey: false,
-    shiftKey: false,
-    ...extra,
-  });
-  const late = PROPOSE_ENTER_GUARD_MS;
-
-  it("修飾キーの無い Enter だけを受ける", () => {
-    assert.equal(isProposeEnter(ev("Enter"), late, false), true);
-    assert.equal(isProposeEnter(ev("y"), late, false), false);
-    assert.equal(isProposeEnter(ev("Escape"), late, false), false);
-    for (const mod of ["ctrlKey", "metaKey", "altKey", "shiftKey"])
-      assert.equal(
-        isProposeEnter(ev("Enter", { [mod]: true }), late, false),
-        false,
-      );
-  });
-
-  it("開いた直後・押しっぱなし・変換の確定・ボタンの上の Enter は受けない", () => {
-    assert.equal(isProposeEnter(ev("Enter"), late - 1, false), false);
-    assert.equal(
-      isProposeEnter(ev("Enter", { repeat: true }), late, false),
-      false,
-    );
-    assert.equal(
-      isProposeEnter(ev("Enter", { isComposing: true }), late, false),
-      false,
-    );
-    assert.equal(
-      isProposeEnter(ev("Enter", { keyCode: 229 }), late, false),
-      false,
-    );
-    assert.equal(isProposeEnter(ev("Enter"), late, true), false);
   });
 });
 

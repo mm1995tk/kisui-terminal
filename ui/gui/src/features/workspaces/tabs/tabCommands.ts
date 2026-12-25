@@ -42,11 +42,12 @@ import type { Tabs } from "./controller.ts";
 export interface TabInfo {
   id: string;
   name: string;
-  kind: "terminal" | "browser" | "database";
+  /** empty は、まだ Pane の無い空のタブ */
+  kind: "terminal" | "browser" | "database" | "empty";
   /** Tab が入っている Workspace の id と名前 */
   workspace: string;
   workspaceName: string;
-  /** Terminal tab の Machine の名前（`--machine` で選ぶ名前）。Browser tab と Database tab は local */
+  /** Terminal tab の Machine の名前（`--machine` で選ぶ名前）。ほかの Tab は local */
   machine: string;
   /** その Workspace が今表示している Tab */
   shown?: true;
@@ -56,13 +57,13 @@ export interface TabInfo {
 
 /** 指せる Tab 1 つ（Sidebar に出ている Tab）。 */
 export interface TabEntry {
-  /** CLI で指す id。Terminal tab は Machine のワークスペースの id、Browser tab と Database tab はその Tab の id */
+  /** CLI で指す id。Terminal tab は Machine のワークスペースの id、ほかの Tab はその Tab の id */
   id: string;
   /** Sidebar に出ている名前 */
   name: string;
   /** Tab が入っている Workspace */
   gws: Gws;
-  /** Tab の Machine（ssh の行き先。手元の PC は LOCAL）。Browser tab と Database tab は LOCAL */
+  /** Tab の Machine（ssh の行き先。手元の PC は LOCAL）。ほかの Tab は LOCAL */
   target: string;
   ref: TabRef;
   /** その Workspace が今表示している Tab か */
@@ -75,6 +76,7 @@ const KIND = {
   term: "terminal",
   browser: "browser",
   db: "database",
+  empty: "empty",
 } as const;
 
 /** Sidebar の行 rows から、指せる Tab を並びの順に作る（Sidebar に出ていない Workspace と Tab は入らない）。 */
@@ -197,6 +199,8 @@ export function createTabCommands(deps: {
     | "moveTabByStep"
     | "moveTabToWorkspace"
   >;
+  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
+  hasUnrunSql(id: string): boolean;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、移す先にしない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -313,6 +317,11 @@ export function createTabCommands(deps: {
         const e = resolve(args, c);
         const force = argFlag(args, "force");
         if (e.ref.kind !== "term") {
+          if (e.ref.kind === "db" && !force && deps.hasUnrunSql(e.ref.id))
+            throw new WindowCommandError(
+              T("tabCli.err.sql", { tab: e.name }),
+              CODE_BUSY,
+            );
           // 違う種類の Pane と並べていても、指した中身だけを閉じる
           deps.tabs.closeContent(e.ref);
           return { id: e.id };
@@ -323,11 +332,13 @@ export function createTabCommands(deps: {
         const r = await deps.tabs.closeTermTabNow(
           e.ref.target,
           e.ref.ws,
-          force,
+          force && "unsaved",
         );
-        if (r === "running")
+        if (r === "running" || r === "unsaved")
           throw new WindowCommandError(
-            T("tabCli.err.running", { tab: e.name }),
+            T(r === "running" ? "tabCli.err.running" : "tabCli.err.unsaved", {
+              tab: e.name,
+            }),
             CODE_BUSY,
           );
         return { id: e.id };

@@ -90,7 +90,7 @@ export function DbPane(props: {
         )}
       </Show>
       <Show when={copyFailed()}>
-        <p class="detached-db-note" role="alert">
+        <p class="detached-note" role="alert">
           {T("db.detachedCopyFailed")}
         </p>
       </Show>

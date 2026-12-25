@@ -38,6 +38,7 @@ export function WorkspaceKindPicker(props: {
   return (
     <ModalCard
       label={T("kindPicker.label")}
+      closeOnOutside
       width={560}
       onCancel={props.onCancel}
       footer={<KeyFooter rows={pickOnlyRows(T("kindPicker.foot.kind"))} />}

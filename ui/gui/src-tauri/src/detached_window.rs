@@ -41,7 +41,8 @@ const CLOSE_OP: &str = "close";
 /// Detached Window の画面が頼める操作（`detached_request` の `op`）。引数は取らない：どのタブについてかは、頼んだ Window が持っている
 /// タブで決まる（画面から相手のタブを受け取らない）。
 /// - `attach`：このタブを Main Window へ戻す（Detached Window は閉じる）。
-/// - `workspace`・`tab`・`newTab`：Workspace switcher を、Main Window で開く（Detached Window でワークスペースやタブを切り替える操作）。
+/// - `workspace`・`tab`：Workspace switcher を、Main Window で開く（Detached Window でワークスペースやタブを切り替える操作）。
+/// - `newTab`：Main Window に、空のタブを作る。
 const REQUESTS: &[&str] = &["attach", "workspace", "tab", "newTab"];
 /// 作るときの大きさ（論理ピクセル）。
 const WIDTH: f64 = 1000.0;

@@ -1,6 +1,7 @@
-// Workspace context の一覧の Dialog（リーダーの `r`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
+// Workspace context と Global context の一覧の Dialog（リーダーの `r`・`g`。#607）。今のワークスペースに登録した URL と、フォルダへのパスを並べる。
 // 項目は 2 つの区画に分ける：今のワークスペースのものと、Global context（どのワークスペースにも属さず、どのワークスペースからも読む。#736）。
-// 選ぶ・開く・直す・消すは、どちらの区画でも同じ。足すキーは、ワークスペースが a m、Global context が A M。
+// `r` はワークスペースの行、`g` は Global context の行を選んで開く。選ぶ・開く・直す・消すは、どちらの区画でも同じ。足す a m は、選んでいる行の区画に足す
+// （空の区画には、選べる行を 1 つ出す）。
 // j k / ↓ ↑ で選び、Enter で開く（URL はそのワークスペースの新しい Browser tab、パスはそのマシンの新しい Terminal tab）、
 // p でパスを今出している Terminal tab のペインを分けて開く（そのタブのマシンのパスだけ。#610）、o で URL を OS のブラウザで開く、y で URL かパスをコピーする、a で足す、d で消す（y / n で確かめる）。
 // e で直す（URL とパスは、足すのと同じ入力欄に今のものを入れて出す。場所は変えない）。
@@ -23,9 +24,9 @@ import {
   type JSX,
 } from "solid-js";
 
+import { takeConfirmKey } from "../../components/confirmKey.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
-  contextConfirmKey,
   contextEntryKey,
   contextKey,
   itemFromEntry,
@@ -41,6 +42,11 @@ import {
   type ContextOpen,
   type ContextScope,
 } from "../../../features/workspace-context/items.ts";
+import {
+  contextLines,
+  type ContextLine,
+  type ContextRow as Row,
+} from "../../../features/workspace-context/lines.ts";
 import type {
   ContextMachineChoice,
   MemoShown,
@@ -54,19 +60,14 @@ import {
   CardTitle,
 } from "../../components/Card.tsx";
 import { Field, Input } from "../../components/Field.tsx";
+import { Badge } from "../../components/Badge.tsx";
 import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
+import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";
 
 const rowId = (i: number) => `workspace-context-row-${i}`;
-
-/** 一覧の 1 行（どの区画の、どの項目か）。同じ URL を両方の区画に登録できるので、項目だけでは行が決まらない */
-interface Row {
-  scope: ContextScope;
-  item: ContextItem;
-}
 
 const sameRow = (a: Row, b: Row): boolean =>
   a.scope === b.scope && sameItem(a.item, b.item);
@@ -123,7 +124,7 @@ function targetText(
 
 /**
  * 一覧の 1 行（種類の札・題（無ければ URL かパス）・実際の URL か、マシンとパス）。
- * 消すかを聞いている間（removing）は、行を赤くし、右に問いとキーの y・n を出す（何を消すかを、その行の上で見せる）。
+ * 消すかを聞いている間（removing）は、行を赤くし、右に問いを出す（ConfirmInline。何を消すかを、その行の上で見せる）。
  */
 function ContextRow(props: {
   item: ContextItem;
@@ -133,6 +134,8 @@ function ContextRow(props: {
   machineOf: (target: string) => ContextMachine | undefined;
   onPick: () => void;
   onOpen: () => void;
+  /** 消すかの問いに、マウスで答えた */
+  onConfirm: (yes: boolean) => void;
 }): JSX.Element {
   const it = () => props.item;
   const target = () => targetText(it(), props.machineOf);
@@ -142,12 +145,12 @@ function ContextRow(props: {
       class={`card-row ${styles.row}`}
       role="option"
       aria-selected={props.selected ? "true" : "false"}
-      data-removing={props.removing ? "" : undefined}
+      data-confirming={props.removing ? "" : undefined}
       title={[it().title, itemText(it())].filter(Boolean).join("\n")}
       onClick={props.onPick}
       onDblClick={props.onOpen}
     >
-      <span class={styles.kind}>
+      <Badge>
         {T(
           it().kind === "url"
             ? "workspaceContext.kind.url"
@@ -155,21 +158,21 @@ function ContextRow(props: {
               ? "workspaceContext.kind.memo"
               : "workspaceContext.kind.path",
         )}
-      </span>
+      </Badge>
       <span class="card-row-name">{it().title || itemText(it())}</span>
       <Show when={target()}>
         <span class={`card-row-state ${styles.target}`}>{target()}</span>
       </Show>
       <Show when={props.removing}>
-        <span
-          class={styles.ask}
-          role="alert"
-          aria-label={T("workspaceContext.confirmRemoveLabel", {
+        <ConfirmInline
+          ask={T("confirm.delete")}
+          label={T("confirm.deleteLabel", {
             name: it().title || itemText(it()),
           })}
-        >
-          {T("workspaceContext.confirmRemove")} <Kbd>y</Kbd> <Kbd>n</Kbd>
-        </span>
+          yes={T("confirm.keys.delete")}
+          onYes={() => props.onConfirm(true)}
+          onNo={() => props.onConfirm(false)}
+        />
       </Show>
     </li>
   );
@@ -388,6 +391,8 @@ export function WorkspaceContextDialog(props: {
   items: readonly ContextItem[] | undefined;
   /** Global context の項目（足した順。undefined は読み込み中） */
   globalItems: readonly ContextItem[] | undefined;
+  /** 初めに選んでおく区画 */
+  start: ContextScope;
   failed: boolean;
   /** パスのマシンに選べるもの */
   machines: readonly ContextMachineChoice[];
@@ -427,7 +432,8 @@ export function WorkspaceContextDialog(props: {
   ) => Promise<string | undefined>;
   onCancel: () => void;
 }): JSX.Element {
-  const [sel, setSel] = createSignal(0);
+  /** 選んでいる行の番号。まだ選んでいなければ undefined（start の区画の最初の行） */
+  const [sel, setSel] = createSignal<number | undefined>();
   /** 今出しているもの（一覧・消す問い・メモの中身・入力欄のどれか 1 つ） */
   const [view, setView] = createSignal<DialogView>({ kind: "list" });
   /**
@@ -460,10 +466,19 @@ export function WorkspaceContextDialog(props: {
   ): Row[] => (items ?? []).map((item) => ({ scope, item }));
   const mine = createMemo(() => rowsOf("workspace", props.items));
   const global = createMemo(() => rowsOf("global", props.globalItems));
-  /** 選べる行（上の区画から順に） */
-  const shown = createMemo(() => [...mine(), ...global()]);
-  const index = () => Math.max(0, Math.min(sel(), shown().length - 1));
-  const selected = (): Row | undefined => shown()[index()];
+  /** 選べる行と、区画ごとの最初の行の番号 */
+  const lines = createMemo(() =>
+    contextLines(props.items ?? [], props.globalItems ?? []),
+  );
+  const shown = () => lines().all;
+  const index = () =>
+    Math.min(sel() ?? lines().from[props.start], shown().length - 1);
+  const selected = (): ContextLine => shown()[index()];
+  /** 選んでいる項目の行（空の区画を選んでいれば undefined） */
+  const selectedRow = (): Row | undefined => {
+    const l = selected();
+    return l.item && l;
+  };
   /** 出しているものの種類が kind のときだけ、そのもの（DialogView）を返す。違えば false（Show・Match の when に使う） */
   const when = <K extends DialogView["kind"]>(kind: K) => {
     const v = view();
@@ -480,7 +495,7 @@ export function WorkspaceContextDialog(props: {
 
   /** 項目を選ぶ（足した・直した項目。見つからなければ選び直さない） */
   function select(row: Row) {
-    const at = shown().findIndex((x) => sameRow(x, row));
+    const at = shown().findIndex((x) => x.item && sameRow(x, row));
     if (at >= 0) setSel(at);
   }
 
@@ -530,18 +545,22 @@ export function WorkspaceContextDialog(props: {
     else show({ kind: "confirming", row });
   }
 
+  /** 消すかの問いに答えた（キーでも、行のボタンでも） */
+  function answerRemove(row: Row, yes: boolean) {
+    show({ kind: "list" });
+    if (yes)
+      void wait(() => props.onRemove(row.item, row.scope)).then((why) => {
+        if (why) setNote(why);
+      });
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     const v = view();
     if (v.kind === "confirming") {
-      // 聞いている間は、y と n だけを受ける（Esc は Dialog が受けて、やめる）
-      const k = contextConfirmKey(e);
-      if (!k) return;
-      e.preventDefault();
-      show({ kind: "list" });
-      if (k === "yes")
-        void wait(() => props.onRemove(v.row.item, v.row.scope)).then((why) => {
-          if (why) setNote(why);
-        });
+      takeConfirmKey(e, {
+        yes: () => answerRemove(v.row, true),
+        no: () => answerRemove(v.row, false),
+      });
       return;
     }
     const k = contextKey(e);
@@ -565,9 +584,9 @@ export function WorkspaceContextDialog(props: {
       else
         show({
           kind: k.kind === "add" ? "adding" : "addingMemo",
-          scope: k.scope,
+          scope: selected().scope,
         });
-    } else act(k.action, selected());
+    } else act(k.action, selectedRow());
   }
 
   /**
@@ -594,7 +613,8 @@ export function WorkspaceContextDialog(props: {
   // 聞いている間に、消す項目が一覧から無くなった（ほかから消された）ら、問いをやめて一覧に戻る
   createEffect(() => {
     const r = removingRow();
-    if (r && !shown().some((x) => sameRow(x, r))) show({ kind: "list" });
+    if (r && !shown().some((x) => x.item && sameRow(x, r)))
+      show({ kind: "list" });
   });
 
   const emptyText = () =>
@@ -615,7 +635,17 @@ export function WorkspaceContextDialog(props: {
       <For
         each={rows()}
         fallback={
-          <li class={`card-empty ${styles.none}`}>
+          <li
+            id={rowId(from())}
+            class={`card-row ${styles.none}`}
+            role="option"
+            aria-selected={index() === from() ? "true" : "false"}
+            onClick={() => {
+              if (removingRow()) show({ kind: "list" });
+              setSel(from());
+              setNote(undefined);
+            }}
+          >
             {T("workspaceContext.empty.none")}
           </li>
         }
@@ -634,14 +664,17 @@ export function WorkspaceContextDialog(props: {
               })()}
               machineOf={props.machineOf}
               onPick={() => {
-                // 聞いている間は、選んでいる行を替えない（問いは消す項目の行に出したまま）
-                if (view().kind === "confirming") return;
+                // 聞いている間に別の行を押したら、問いをやめてその行を選ぶ
+                const asked = removingRow();
+                if (asked && sameRow(asked, row)) return;
+                if (asked) show({ kind: "list" });
                 setSel(at());
                 setNote(undefined);
               }}
               onOpen={() => {
                 if (view().kind !== "confirming") act("open", row);
               }}
+              onConfirm={(yes) => answerRemove(row, yes)}
             />
           );
         }}
@@ -653,6 +686,7 @@ export function WorkspaceContextDialog(props: {
     <ModalCard
       label={T("workspaceContext.title")}
       width={640}
+      closeOnOutside={!typing()}
       onCancel={cancel}
       header={<CardTitle>{T("workspaceContext.title")}</CardTitle>}
       status={
@@ -665,13 +699,13 @@ export function WorkspaceContextDialog(props: {
           note={
             <>
               <Show when={removingRow()?.scope === "global"}>
-                <CardText role="alert" class={styles.askNote}>
+                <CardText role="alert" class="confirm-note">
                   {T("workspaceContext.confirmRemoveGlobal")}
                 </CardText>
               </Show>
               <Show when={removingRow()?.item.kind === "memo"}>
                 {/* メモは、書いた中身のファイルも消えることを出す（#612）。問いとキーは、消す行の右と Key footer に出す */}
-                <CardText role="alert" class={styles.askNote}>
+                <CardText role="alert" class="confirm-note">
                   {T("workspaceContext.confirmRemoveMemo")}
                 </CardText>
               </Show>
@@ -682,8 +716,8 @@ export function WorkspaceContextDialog(props: {
           }
           rows={contextDialogFooter({
             mode: view().kind,
-            selected: selected()?.item,
-            scope: addingTo(),
+            selected: selected().item,
+            scope: addingTo() ?? selected().scope,
             cannotDo: props.cannotDo,
           })}
         />
@@ -783,7 +817,9 @@ export function WorkspaceContextDialog(props: {
           tabIndex={0}
           role="listbox"
           aria-label={T("workspaceContext.list")}
-          aria-activedescendant={selected() ? rowId(index()) : undefined}
+          aria-activedescendant={
+            props.items && props.globalItems ? rowId(index()) : undefined
+          }
           onKeyDown={onKeyDown}
           ref={(el) => {
             queueMicrotask(() => el.focus());
@@ -796,12 +832,12 @@ export function WorkspaceContextDialog(props: {
             {section(
               T("workspaceContext.section.workspace", { name: props.name }),
               mine,
-              () => 0,
+              () => lines().from.workspace,
             )}
             {section(
               T("workspaceContext.section.global"),
               global,
-              () => mine().length,
+              () => lines().from.global,
             )}
           </Show>
         </ul>

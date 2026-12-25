@@ -1,42 +1,65 @@
 # kisui-terminal と shj の通信の取り決め
 
-kisui-terminal（`kisui`）と、ペインの中で動く shj は、版がずれることがある。この文書は、2 つのアプリのあいだの通信の取り決めと、その版の決まりを定める。2 つのアプリ専用の取り決めで、一般的な API ではない。機能は遠慮なく足してよい。
+kisui-terminal（`kisui`）と、そのターミナルの中で動く shj は、版がずれることがある（リモートや、別に入れた shj）。この文書は、2 つのプログラムのあいだの通信の取り決めと、その版の決まりを定める。2 つのプログラム専用の取り決めで、一般的な API ではない。
 
-プロトコル専用のリポジトリは作らない。取り決めは持ち主の側に文書として置く（shj → kisui の持ち主は kisui-terminal なので、この文書はここにある。kisui → shj の側は [apps/editor/docs/design/kisui-shj-protocol.md](../apps/editor/docs/design/kisui-shj-protocol.md)）。Go の型を共有するための別のパッケージも作らない。型は両方が自分の側に持ち、取り決めだけでつながる。ソースは同じリポジトリにあるが、リモートや別に入れた shj では版がずれるので、この決まりは変わらない。
+プロトコル専用のリポジトリや、Go の型を共有するためのパッケージは作らない。型は両方が自分の側に持ち（kisui の側は `core/ctl/ctl.go`、shj の側は `apps/editor/core/internal/base/ctl/ctl.go`）、取り決めだけでつながる。
 
-## 2 本の取り決めと持ち主
+kisui の Window に shj の画面を描く App（エディタ）は、`kisui` の実行ファイルの中で動くので、版はずれない。その通信はこの文書では扱わない（[design/panes.md](design/panes.md)、[apps/editor/docs/design/gui-screen.md](../apps/editor/docs/design/gui-screen.md)）。
 
-| 向き | 内容 | 持ち主 | 版 |
-| --- | --- | --- | --- |
-| shj → kisui | ペインで名乗る `PrimaryHello` / `PrimaryReply`（#551 から、kisui はどのペインの shj の名乗りも受ける。前はプライマリのペインだけ。受ける側の決まりだけが変わり、項目は変えないので版は上げない。名前の `Primary` はそのまま）、開いているファイルと差分モードの変更の一覧（`diff`）を知らせる `PrimaryFile`（`PrimaryReply` の `changes` で、kisui が一覧を出せると shj に知らせる。#19）、ペインを開く `PaneRequest` / `PaneReply`（`op: "explorer"` で GUI のファイルエクスプローラに、`op: "changes"` でサイドバーの CHANGES にフォーカスを頼む。`op: "copied"` で、shj の中でマウスで選んだ文をコピーしたとき GUI の「コピーしました」を出させる。値の追加なので版は上げない。古い kisui は断り、shj が自分で出す。#14・#45・#703）、環境変数 `SHIJIMI_GUI_PRIMARY` / `SHIJIMI_GUI_WORKSPACE`、ソケット `serve-primary.rpc` | kisui-terminal | あり（下） |
-| kisui → shj | shj の操作用のソケット（`GUILinkPath` のリンク先）に送る命令（サイドバーの CHANGES で選んだファイルの差分は、既にある `{cmd: "diff", path}`。#19。CHANGES の s・r・R・x・Space・: は新しい命令 `{cmd: "changes-key", line}`。#45。x は shijimi-editor#654） | shijimi-editor | なし |
+## 今ある取り決め
 
-型と定数は、kisui の側が `core/ctl/ctl.go`、shj の側が `apps/editor/core/internal/base/ctl/ctl.go`（同じ内容の写し）。ペインを開く `op: "open"` の `kind` は `"video"`・`"image"`・`"pdf"`（`path` は絶対パスのファイル。拡張子と大きさの上限は kisui が決める）と `"browser"`（`url`。ペインは作らず、GUI が手元のブラウザで開く。内蔵ブラウザ（#202）を有効にしていればワークスペースの新しいタブ、無効なら外部ブラウザ（#203）。もとは内蔵ブラウザのペインで開く意味だったが、#96 で外部ブラウザに変え、#203 で上のように変えた。どちらも GUI の中の開き方の変更で、項目は変えないので版は上げない。返事の `id` は空）。`image` と `pdf` は #15 で足した（項目の値の追加なので版は上げない。知らない `kind` を断る古い kisui には、shj が「開けない」と状態行に出す）。HEAD との差分モードの変更の一覧（`PrimaryFile.diff`、`PrimaryReply.changes`）は #19 で足した（これも項目の追加だけなので版は上げない。新しい shj が古い kisui に当たったときは、`changes` が返事に無いので、shj が自分の左に CHANGES を出す）。PR との差分モード（`Space g`）の一覧は #46 で足した：`PrimaryDiff.base`（`"pr"`。無いときは HEAD）と、返事の `PrimaryReply.changesPR`。shj は `changesPR` が返事にあるときだけ PR モードの一覧を送り、無ければ（古い kisui）今まで通り自分の左に出す。項目の追加だけなので版は上げない。その各ファイルの viewed の状態は #78 で足した `DiffFile.viewed`（bool。`base` が `"pr"` のときだけ入る。無ければ viewed でない。これも項目の追加だけなので版は上げない）。差分モードの右側（`PrimaryDiff.right`。`"head"` は HEAD、無いときと知らない値は作業ツリー。`base` が `"pr"` のときだけ `"head"` になる）は shijimi-editor#654 で足した。PR の base ← HEAD の組み合わせを知らせる。項目の追加だけで、`base` の意味（左側）は変わらないので版は上げない（古い kisui は右側を見ずに「PR」と出す）。CHANGES で比べるものを切り替える `x` は、kisui → shj の `changes-key` の値を足したもの（古い shj は断り、GUI はその文を出す）。ファイルツリーの git の印（`PrimaryFile.git`。`{status: {絶対パス: "XY"}, ignored: [絶対パス]}`。`XY` は `git status --porcelain` の 2 文字）は shijimi-editor 側の対の変更で足した。kisui はこれで印を出し、自分では git を動かさない。shj の制限モード（`PrimaryFile.restricted`、shijimi-editor#693）もあわせて写した（kisui は今は使わない）。どちらも項目の追加なので版は上げない（古い shj からは `git` が来ないので、ファイルツリーに印が出ない）。各ファイルの Mark（エージェントが `shj mark` で行に付ける「後で見て」の印。shijimi-editor#699）の数は #584 で足した `DiffFile.marks`（整数。0 なら省く。HEAD でも PR でも入る）。kisui はサイドバーの CHANGES のファイルの行に紫の `◆n` で出す。Mark が増えたり消えたりすると、shj が `PrimaryFile` の行を送り直す。項目の追加だけなので版は上げない（古い kisui は無視し、古い shj からは来ないので何も出ない）。shj が開いたフォルダ（`PrimaryHello.root`。絶対パス。`shj coneko-term` の引数のフォルダ、引数が無ければ起動した場所）は、`shj <フォルダ>` で開いたのにサイドバーの File tree の根がシェルの cwd のままになる不具合を直すために足した。kisui はそのペインに shj がいる間、サイドバーのフォルダをシェルの cwd でなくこれから求める。項目の追加だけなので版は上げない（古い shj からは来ないので、今まで通りシェルの cwd から求める）。詳しい動きは [design/gui-protocol.md](design/gui-protocol.md) の「プライマリの shj」。
+ターミナルで `shj` と打つと、shj は、その場所にエディタの App を出すよう kisui に頼む（下の「ターミナルの場所に App を出す」）。頼まない・断られたときは、kisui の外と同じにターミナルの中で動く：自分のファイルツリーと変更の一覧を出し、内蔵ターミナルを使う。
 
-## shj → kisui の版
+| もの                                   | 内容                                                                                                                                                                          | 持ち主         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| 環境変数 `SHIJIMI_GUI_PRIMARY`         | `kisui serve` が、始めるすべてのターミナルに渡す。値はそのターミナルの id。shj は、起動したら自分の環境から消す（shj が始めるプログラムは、そのターミナルのものではないため） | kisui-terminal |
+| 環境変数 `SHIJIMI_GUI_WORKSPACE`       | `kisui serve` が、始めるすべてのターミナルに渡す。値はワークスペースの id。`shj diff` などのコマンドが、そのワークスペースのエディタを探すのに使う（`GUILinkPath` のリンク）  | kisui-terminal |
+| ソケット `serve-primary.rpc`           | `kisui serve` が、ターミナルの中のプログラムの頼みを受ける。1 つの接続で 1 つの頼み（1 行の JSON）を受ける                                                                    | kisui-terminal |
+| shj の操作用のソケット（`<pid>.sock`） | `shj diff`・`shj exec` などのコマンドと、エージェントの skill が使う命令（`ctl.Request`）                                                                                     | shijimi-editor |
 
-- shj は `PrimaryHello` の `protocol` に、自分が話す版（`ctl.PrimaryProtocol`）を入れる。今は 1。
-- `kisui` は受ける版の範囲（`server.MinPrimaryProtocol` 〜 `server.MaxPrimaryProtocol`）を持つ。今は 0〜1。
-- **版のない `PrimaryHello`（この版より前の shj）は版 0 として受ける。**
-- 範囲の外なら、`kisui` は名乗りを断る。返事は `{ok: false, error, code: "version", min, max}`（`min`・`max` は `kisui` が受ける範囲）。`ok: false` で接続を閉じるのは、ほかの断り方と同じ。
-- 断られた shj は、名乗れなかった shj と同じに動く（ツリーを出し、ペインは内蔵のターミナルを使う）。状態行に「kisui-terminal と shj の版が合わない」と出す（`gui.protocol`）。
-- 古い `kisui` は知らない項目を無視するので、新しい shj の名乗りは版を見ずに受けられる。そのため、版の範囲で守れるのは「新しい `kisui` が古い shj を断る」向きと「新しい shj が、範囲を知っている `kisui` に断られる」向きに限る。
+`serve-primary.rpc` に来た行は、次のように分ける。
 
-### 版を上げる決まり
+| 行              | 扱い                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `cmd` がある    | ペインの中のコマンド（`kisui open`・`kisui pane` など。[design/gui-protocol.md](design/gui-protocol.md) の「ペインの中のコマンド」） |
+| `op` が `"app"` | ターミナルの場所に App を出す頼み（下）                                                                                              |
+| ほか            | 断る。返事は `{"ok": false, "error": "…"}` で、接続を閉じる                                                                          |
 
-- 項目を足すだけなら上げない。受け取る側は、知らない項目を無視する。足した項目を相手が知らなくても動くようにする。
-- 項目の意味を変える、または消すときだけ上げる。上げたら、`kisui` が受ける範囲（Min / Max）を決めて、その版の違いをこの文書に残す。
-- 版は shj 側の `ctl.PrimaryProtocol` と、`kisui` 側の範囲の上限（`MaxPrimaryProtocol`）を同時に見直す。
+## ターミナルの場所に App を出す
 
-## kisui → shj
+ペインで `shj` と打ったとき、shj は自分の画面を出す前に、kisui に「このターミナルの場所に App を出して」と頼む。受けられたら、エディタは kisui の App（`editor`）が動かし、shj は閉じるのを待つだけになる。詳しい動きは [design/gui-protocol.md](design/gui-protocol.md) の「ターミナルの場所に出す App」。
 
-shj の一般の操作の仕組み（skill や herdr の連携も使う）なので、shijimi-editor が持ち主で、今は版を付けない。足すのは新しい命令（`cmd`）で、知らない命令は shj がエラーで返す。意味を変える・消す必要が出たら、そのときに版を足す。
+`serve-primary.rpc` に専用の接続を 1 本開き、1 行ずつ（どれも JSON）やりとりする。
 
-kisui が今送るのは `diff`・`changes-key` などで、エージェントが使う命令（`point`・`tour`・`mark`。shijimi-editor#700・#703・#705）は送らない。それでも `ctl.Request` の項目（`op`・`text`・`stops` と `TourStop`）は、写しを shj の側とそろえておくために `core/ctl/ctl.go` に写してある。
+| 向き        | 行                                         | 意味                                                                                                                                                                                      |
+| ----------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shj → kisui | `{op: "app", termId, app, args, cwd, env}` | `termId` は `SHIJIMI_GUI_PRIMARY` の値、`app` は App の名前、`args` は引数（`shj` に渡されたまま）、`cwd` は絶対パス、`env` は環境変数の全部（`"NAME=値"`。`SHIJIMI_GUI_PRIMARY` は除く） |
+| kisui → shj | `{ok: true}` か `{ok: false, error}`       | `ok: false` なら接続を閉じる。shj は、いつものようにターミナルの中で動く                                                                                                                  |
+| kisui → shj | `{exit, error?}`                           | App が終わり、ターミナルに戻した。`exit` は終了コード、`error` は 0 でないときの標準エラー出力。書いたあと接続を閉じる                                                                    |
 
-## 版の履歴
+- kisui は、つないだプロセスの pid を OS に聞き（名乗らせない。Linux は `SO_PEERCRED`、macOS は `LOCAL_PEERPID`）、そのセッション（`getsid`）が `termId` のターミナルのシェルのものでなければ断る。ペインの中で開いた別の端末（`script`・Neovim の中のターミナル・PTY でコマンドを走らせるコーディングエージェント）で打った `shj` は、環境変数を受け継いでいても、その端末の中で動く。
+- shj が接続を切ったら（shj が終わったら）、kisui は App を終わらせる。
+- `args`・`cwd`・`env` のどれかが UTF-8 でなければ、JSON では送れない（別の文字に変わる）ので、shj は頼まずに、ターミナルの中で動く。
+- この頼みを知らない古い kisui は `{ok: false, error}` を返すので、shj はターミナルの中で動く。古い shj は頼まないので、新しい kisui でも今までどおりターミナルの中で動く。
+- App の名前と引数の決まりは、App（`editor` なら shj の引数）が持つ。App の側が古くて引数を知らなければ、App が 0 でない `exit` と理由で終わり、shj がそれを出す。
 
-| 版 | 内容 |
-| --- | --- |
-| 0 | 版のない名乗り。`PrimaryHello` は `termId`・`socket`・`pid` |
-| 1 | `PrimaryHello` に `protocol` を足した。`PrimaryReply` に `code`・`min`・`max` を足した（項目の追加だけで、意味は 0 と同じ） |
+## 版の決まり
+
+- 項目や命令を足すだけなら、版は付けない。受け取る側は、知らない項目を無視し、知らない命令を断る。足した側は、断られても動くようにする。
+- すでにある項目の意味を変えるときは、新しい名前で足す。
+
+## なくしたもの
+
+shj が自分のターミナルで動いていることを kisui に名乗り、kisui がサイドバーにその shj のファイルツリーと変更の一覧を出す取り決めがあった。サイドバーには、フォーカスしているペインの App が自分のものを出す（[design/panes.md](design/panes.md) の「サイドバーに出す」）ので、この取り決めは無くした。
+
+| 版         | 内容                                                                                                                                                                                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0          | 版のない名乗り。`{termId, socket, pid}`                                                                                                                                                                                                                                      |
+| 1          | 名乗りに `protocol`、返事に `code`・`min`・`max` を足した                                                                                                                                                                                                                    |
+| （終わり） | 名乗りを受けない。名乗りに続く知らせ（開いているファイル・変更の一覧・git の状態）と、ペインの頼み（`op` が `split`・`show`・`hide`・`send`・`close`・`alive`・`tail`・`open`・`explorer`・`changes`・`copied`。`app` は残る）、kisui から shj への `changes-key` も無くした |
+
+版がずれたときの動き：
+
+- **古い shj と新しい kisui**：古い shj は名乗るが、kisui は `{"ok": false, "error": "…"}` で断る。古い shj は、名乗れなかったときの決まりのとおり、kisui の外と同じに動く。返事に `code` は入れない（`"version"` を入れると、古い shj が「版が合わない」と出し、直し方の無い知らせになるため）。
+- **新しい shj と古い kisui**：新しい shj は名乗らず、App を出す頼みも断られるので、ターミナルの中で動く。古い kisui のサイドバーには、ツリーが出ない。
+- **動いたままの古い shj と、新しい版に入れ替わった `kisui serve`**：引き継いだ名乗りの接続を閉じる。その shj は、起動し直すまで自分のツリーを出さない。

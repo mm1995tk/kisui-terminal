@@ -95,9 +95,10 @@ func TestKeysMoveTheChoice(t *testing.T) {
 		key  string
 		want int
 	}{
-		{key: "j", want: ChoiceParent},
-		{key: "tab", want: ChoiceNot},
-		{key: "down", want: ChoiceThis},
+		{key: "j", want: ChoiceThis},
+		{key: "tab", want: ChoiceParent},
+		{key: "down", want: ChoiceNot},
+		{key: "ctrl+j", want: ChoiceThis},
 		{key: "k", want: ChoiceNot},
 		{key: "x", want: ChoiceNot},
 		{key: "up", want: ChoiceParent},
@@ -113,8 +114,8 @@ func TestTrustTheFolderOrItsParent(t *testing.T) {
 		keys   []string
 		parent bool
 	}{
-		{keys: []string{"enter"}, parent: false},
-		{keys: []string{"j", "enter"}, parent: true},
+		{keys: []string{"j", "enter"}, parent: false},
+		{keys: []string{"k", "enter"}, parent: true},
 	} {
 		s, root := opened(t, true)
 		s.AskIfRestricted()
@@ -139,7 +140,7 @@ func TestTrustThatCannotBeKept(t *testing.T) {
 	}
 	t.Setenv("XDG_STATE_HOME", file) // no folder can be made in it
 	s.AskIfRestricted()
-	outs := press(s, root, "enter")
+	outs := press(s, root, "j", "enter")
 	if len(outs) != 2 {
 		t.Fatalf("got %#v", outs)
 	}
@@ -153,7 +154,7 @@ func TestTrustThatCannotBeKept(t *testing.T) {
 // Don't trust: the question of a folder that opened restricted leaves it so,
 // and the one of :trust puts the folder in restricted mode.
 func TestDontTrust(t *testing.T) {
-	for _, no := range [][]string{{"esc"}, {"ctrl+c"}, {"k", "enter"}} {
+	for _, no := range [][]string{{"esc"}, {"ctrl+c"}, {"enter"}} {
 		s, root := opened(t, true)
 		s.AskIfRestricted()
 		same(t, press(s, root, no...))
@@ -187,6 +188,11 @@ func TestCommandInATrustedFolder(t *testing.T) {
 // as it is, and it is not asked again until the folder is trusted.
 func TestAskForPR(t *testing.T) {
 	s, root := opened(t, false)
+	s.AskForPR()
+	same(t, press(s, root, "enter"), OpenPR{}) // right away: Don't trust is picked at first
+	is(t, s, root, false, extcmd.Guard)
+
+	s, root = opened(t, false)
 	if !s.AsksForPR(root) {
 		t.Fatal("would fetch without asking")
 	}
@@ -205,7 +211,7 @@ func TestAskForPR(t *testing.T) {
 	if s.Ask.Reason != OnCommand {
 		t.Errorf("question = %+v", s.Ask)
 	}
-	same(t, press(s, root, "enter"), Trusted{Dir: root, Err: nil}, OpenPR{})
+	same(t, press(s, root, "j", "enter"), Trusted{Dir: root, Err: nil}, OpenPR{})
 	if s.AsksForPR(root) || GitRestricted(root) {
 		t.Error("still restricted after Trust")
 	}
@@ -247,7 +253,7 @@ func TestQuestion(t *testing.T) {
 	s, root := opened(t, true)
 	s.AskIfRestricted()
 	q := s.Question(root)
-	if len(q.Choices) != NumChoices || q.Sel != ChoiceThis {
+	if len(q.Choices) != NumChoices || q.Sel != ChoiceNot {
 		t.Fatalf("choices = %d, sel = %d", len(q.Choices), q.Sel)
 	}
 	if got := q.Lines[0]; got.Text.String() != root || !got.Note {

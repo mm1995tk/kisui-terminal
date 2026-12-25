@@ -654,8 +654,9 @@ export function cannotDo(
 export type ContextKey =
   | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   | { kind: "action"; action: ContextAction }
-  | { kind: "add"; scope: ContextScope }
-  | { kind: "addMemo"; scope: ContextScope }
+  /** 選んでいる行の区画に足す */
+  | { kind: "add" }
+  | { kind: "addMemo" }
   | { kind: "help" };
 
 /**
@@ -700,27 +701,12 @@ export function contextKey(e: KeyLike): ContextKey | null {
     case "d":
       return { kind: "action", action: "remove" };
     case "a":
-      return { kind: "add", scope: "workspace" };
+      return { kind: "add" };
     case "m":
-      return { kind: "addMemo", scope: "workspace" };
-    case "A":
-      return { kind: "add", scope: "global" };
-    case "M":
-      return { kind: "addMemo", scope: "global" };
+      return { kind: "addMemo" };
     case "?":
       return { kind: "help" };
   }
-  return null;
-}
-
-/**
- * 消してよいかを聞いている間のキー。y は消す、n はやめる（Esc も、ModalCard を通ってやめる）。ほかのキーは受けない
- * （聞いている間に、ほかの操作をしない）。
- */
-export function contextConfirmKey(e: KeyLike): "yes" | "no" | null {
-  if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey) return null;
-  if (e.key === "y") return "yes";
-  if (e.key === "n") return "no";
   return null;
 }
 

@@ -7,7 +7,6 @@ import type { KeyLike } from "../commands/guiKeys.ts";
 import {
   addItem,
   cannotDo,
-  contextConfirmKey,
   contextEntryKey,
   contextKey,
   fixedFrom,
@@ -491,11 +490,8 @@ describe("一覧の Dialog のキー", () => {
       kind: "action",
       action: "remove",
     });
-    assert.deepEqual(contextKey(key("a")), {
-      kind: "add",
-      scope: "workspace",
-    });
-    assert.deepEqual(contextKey(key("A")), { kind: "add", scope: "global" });
+    assert.deepEqual(contextKey(key("a")), { kind: "add" });
+    assert.deepEqual(contextKey(key("A")), null);
     assert.deepEqual(contextKey(key("?", { shiftKey: true })), {
       kind: "help",
     });
@@ -509,14 +505,6 @@ describe("一覧の Dialog のキー", () => {
     assert.equal(contextKey(key("Enter", { isComposing: true })), null);
     assert.equal(contextKey(key("Enter", { keyCode: 229 })), null);
     assert.equal(contextKey(key("x")), null);
-  });
-
-  it("消すかを聞いている間は、y と n だけを受ける", () => {
-    assert.equal(contextConfirmKey(key("y")), "yes");
-    assert.equal(contextConfirmKey(key("n")), "no");
-    for (const k of ["Enter", "d", "j", "a"])
-      assert.equal(contextConfirmKey(key(k)), null, k);
-    assert.equal(contextConfirmKey(key("y", { ctrlKey: true })), null);
   });
 
   it("足す入力欄は、修飾キーの無い Enter（変換の確定ではないもの）で登録する", () => {
@@ -732,14 +720,8 @@ describe("メモ（#612）", () => {
       action: "edit",
     });
     assert.equal(contextKey(key("r")), null);
-    assert.deepEqual(contextKey(key("m")), {
-      kind: "addMemo",
-      scope: "workspace",
-    });
-    assert.deepEqual(contextKey(key("M")), {
-      kind: "addMemo",
-      scope: "global",
-    });
+    assert.deepEqual(contextKey(key("m")), { kind: "addMemo" });
+    assert.deepEqual(contextKey(key("M")), null);
     assert.equal(contextKey(key("m", { ctrlKey: true })), null);
     assert.equal(memoViewKey(key("e")), "edit");
     assert.equal(memoViewKey(key("e", { metaKey: true })), null);

@@ -54,17 +54,22 @@ export type RestoreStep =
 const WAIT: RestoreStep = { kind: "wait" };
 const DROP: RestoreStep = { kind: "drop" };
 
-/** タブを、殻が覚える形にする。 */
-const savedOf = (r: TabRef): SavedTab =>
-  r.kind === "term"
-    ? { kind: "term", machine: r.target, workspace: r.ws }
-    : { kind: r.kind, id: r.id };
+/** タブを、殻が覚える形にする。空のタブは、Detached Window に出せないので、覚えることが無い（空の並び）。 */
+function savedOf(r: TabRef): SavedTab[] {
+  if (r.kind === "empty") return [];
+  return r.kind === "term"
+    ? [{ kind: "term", machine: r.target, workspace: r.ws }]
+    : [{ kind: r.kind, id: r.id }];
+}
 
 /** 覚えていたタブ saved を、今の様子 v で、どうするか決める。並べている中身があれば、全部が開き直せるようになるまで待つ。 */
 export function restoreStep(saved: SavedTab, v: RestoreView): RestoreStep {
   const step = stepOne(saved, v);
   if (step.kind !== "open") return step;
-  const rest = v.members(step.tab).map((r) => stepOne(savedOf(r), v));
+  const rest = v
+    .members(step.tab)
+    .flatMap(savedOf)
+    .map((s) => stepOne(s, v));
   return (
     rest.find((s) => s.kind === "drop") ??
     rest.find((s) => s.kind === "wait") ??
@@ -106,6 +111,8 @@ function stepOne(saved: SavedTab, v: RestoreView): RestoreStep {
     }
     case "db":
       return v.connected(tab.target) ? { kind: "open", tab } : WAIT;
+    case "empty":
+      return DROP;
     case "term":
       // つながっていて、一覧にあることは上で確かめた
       return { kind: "open", tab };
@@ -164,7 +171,7 @@ export class DetachedRestorer {
         continue;
       }
       // 並べている中身は、一緒に移る
-      const together = this.deps.view.members(step.tab).map(savedOf);
+      const together = this.deps.view.members(step.tab).flatMap(savedOf);
       for (const t of together) this.busy.add(savedKey(t));
       this.deps.open(step.tab).then(
         // 殻は、Window を作るときに覚えていたものを使い終えている

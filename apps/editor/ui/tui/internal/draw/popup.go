@@ -55,8 +55,13 @@ func Popup(p core.Popup, r Room) []string {
 		return []string{InputRow(p, r.Area.W)}
 	case core.PopupCmdline:
 		return []string{InputRow(p, r.W)}
-	case core.PopupConfirm:
-		// the status line asks it
+	case core.PopupConfirm: // the status line asks it, and this is what answers it
+		list, _ := p.Body[0].(core.List)
+		w := 1 // a cell after the last one
+		for i, it := range list.Items {
+			w += keyCells(i, it)
+		}
+		return []string{keyRow(list, min(w, r.W))}
 	}
 	return nil
 }
@@ -82,7 +87,9 @@ func (r Room) Place(pl core.Place, name core.PopupName, rows []string) (x, y int
 	case core.PlaceCorner:
 		return a.X + a.W - w, max(0, a.Y+a.H-n)
 	case core.PlaceFoot:
-		// handled after the switch
+		if name == core.PopupConfirm {
+			return 0, max(0, r.H-1-n) // on the question
+		}
 	}
 	return 0, r.H - 1
 }

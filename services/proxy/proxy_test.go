@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -24,6 +25,13 @@ import (
 // startProxy は、テスト用の認証局とプロキシを動かす。upstream は行き先の証明書を確かめる認証局（nil なら OS のもの）。
 func startProxy(t *testing.T, upstream *x509.CertPool) (*Proxy, *Store, *CA, string) {
 	t.Helper()
+	return startProxyWithHosts(t, upstream, nil)
+}
+
+// startProxyWithHosts は、startProxy の、行き先の名前を hosts（名前 → IP アドレス）のとおりに引くもの（nil なら OS に引かせる）。
+// hosts に無い名前は、localhost のほかは引けない。
+func startProxyWithHosts(t *testing.T, upstream *x509.CertPool, hosts map[string]string) (*Proxy, *Store, *CA, string) {
+	t.Helper()
 	ca, err := LoadOrCreateCA(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +43,20 @@ func startProxy(t *testing.T, upstream *x509.CertPool) (*Proxy, *Store, *CA, str
 		RootCAs: upstream,
 		Log:     nil,
 	})
+	if hosts != nil {
+		p.connectTo = func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			if ip := hosts[host]; ip != "" {
+				addr = net.JoinHostPort(ip, port)
+			} else if host != "localhost" && net.ParseIP(host) == nil {
+				return nil, &net.OpError{Op: "dial", Net: network, Source: nil, Addr: nil, Err: &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}}
+			}
+			return d.DialContext(ctx, network, addr)
+		}
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -468,6 +490,31 @@ func TestConnectWithAnotherProtocolIsOnlyRelayed(t *testing.T) {
 }
 
 // クエリは、解釈できない形（`;`・正しくない `%`）でも、クライアントが送ったまま行き先に届く。
+// WebKitGTK は、ws:// の WebSocket を、CONNECT でなく `GET ws://…` で頼む。
+func TestWebSocketAsAnAbsoluteURL(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Upgrade", "websocket")
+		w.Header().Set("Connection", "Upgrade")
+		w.WriteHeader(http.StatusSwitchingProtocols)
+	}))
+	defer up.Close()
+	_, _, _, addr := startProxy(t, nil)
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	host := strings.TrimPrefix(up.URL, "http://")
+	fmt.Fprintf(c, "GET ws://%s/ws HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n", host, host)
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusSwitchingProtocols {
+		t.Errorf("status = %d, want 101", resp.StatusCode)
+	}
+}
+
 func TestQueryReachesTheUpstreamAsSent(t *testing.T) {
 	var got string
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

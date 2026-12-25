@@ -32,14 +32,17 @@ import {
   dbRefLabel,
   dbRefParams,
   dbTabsOf,
+  gwsOfTab,
   newDbTabId,
   refKey,
   shownDb,
+  shownTabKey,
   type DbRef,
   type GwsState,
   type TabRef,
 } from "#gui/features/workspaces/model.ts";
-import { statementsToRun } from "./statements.ts";
+import { displayTabOf } from "#gui/features/workspaces/mixed.ts";
+import { splitStatements, statementsToRun } from "./statements.ts";
 import {
   activeTab,
   closeTab,
@@ -61,6 +64,7 @@ import {
   loadDrafts,
   newQueryId,
   PasswordCancelled,
+  PasswordNeeded,
   withPassword,
   queryFailure,
   saveDrafts,
@@ -116,7 +120,7 @@ export type { DbResultTab, DbRun, RunInto } from "./results.ts";
 /** 足したタブ（key）を、ワークスペースの記録の中で、出している Tab に並べる書き換え（workspaces/beside.ts）。 */
 type PlaceTab = (s: GwsState, key: string) => GwsState;
 
-/** 接続を選ぶ Dialog（Workspace switcher の、作るタブの種類の「DB」）に出すもの。 */
+/** 接続を選ぶ Dialog（空のタブの「DB」）に出すもの。 */
 export interface DbPicker {
   /** 開いたタブを足すワークスペース */
   gws: string;
@@ -177,6 +181,18 @@ export function createDbTabs(deps: {
     return shownDb(g, t.views[g.id], (id) => t.tabs.some((x) => x.id === id));
   });
 
+  /** 今出している Tab に並んでいる DB のタブ（キーを向けていない Pane も。サイドバーの木は、どの Pane にキーがあっても出る） */
+  const visibleDbTabs = createMemo((): readonly DbRef[] => {
+    const g = currentGws();
+    if (!g) return [];
+    const t = tabs();
+    const key = shownTabKey(g, t.views[g.id], (id) =>
+      t.tabs.some((x) => x.id === id),
+    );
+    const shown = key === undefined ? undefined : displayTabOf(g, key);
+    return shown?.refs.filter((r) => r.kind === "db") ?? [];
+  });
+
   /** 記録にある DB のタブ（id → タブ）。 */
   const refs = createMemo(
     () => new Map(dbTabsOf(gws()).map((r) => [r.id, r] as const)),
@@ -193,6 +209,22 @@ export function createDbTabs(deps: {
   function setDraft(id: string, sql: string) {
     if ((untrack(drafts)[id] ?? "") === sql) return;
     writeDrafts({ ...untrack(drafts), [id]: sql });
+  }
+
+  /** タブ id で、Window を開いてから実行できた文（送る前にやめた文・失敗した文は、直して使うことがあるので入れない） */
+  const ran = new Map<string, Set<string>>();
+  /**
+   * タブ id の入力欄に、まだ実行できていない文があるか（タブを閉じると失うもの。実行した文は履歴に残る）。コメントだけの文は数えない。
+   */
+  function hasUnrunSql(id: string): boolean {
+    const sql = untrack(drafts)[id] ?? "";
+    const done = ran.get(id);
+    return (
+      !done?.has(sql.trim()) &&
+      splitStatements(sql, { mysql: kinds.get(id) === "mysql" }).some(
+        (s) => !done?.has(s.text.trim()),
+      )
+    );
   }
 
   // ---- 結果のタブと実行中の印 ----
@@ -346,11 +378,13 @@ export function createDbTabs(deps: {
    * それを付けて送り直す（DB が断ったら、また聞く）。聞く Dialog をやめたら PasswordCancelled を投げる。
    * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（model.ts の withPassword）。
    * SQL の実行（run）が使う。スキーマの一覧（#348）のような、ほかの db.* の要求も、これで送れば同じ流れになる。
+   * ask が false なら、人に聞く代わりに PasswordNeeded を投げる（人の操作と関係なく送る要求）。
    */
   async function request<M extends DbMethod>(
     ref: DbRef,
     method: M,
     params: Requests[M]["params"],
+    ask = true,
   ): Promise<Requests[M]["result"]> {
     return withPassword(
       (password) =>
@@ -360,7 +394,10 @@ export function createDbTabs(deps: {
             ? params
             : ({ ...params, password } as Requests[M]["params"]),
         ),
-      (reason, source) => askPassword(ref, reason, source),
+      (reason, source) =>
+        ask
+          ? askPassword(ref, reason, source)
+          : Promise.reject(new PasswordNeeded()),
       keeperOf(ref),
     );
   }
@@ -611,6 +648,7 @@ export function createDbTabs(deps: {
       // タブを閉じたあとに SET の結果が返ったら、残ったログインをすぐ切る
       logins.done(id, ref.target, page, result);
       if (!refOf(id)) releaseLogin(id);
+      else ran.set(id, (ran.get(id) ?? new Set()).add(page.sql.trim()));
       if (!mine()) return "gone";
       setRun(id, (r) =>
         updateTab(r, tab, (t) => settleTab(t, { result, page })),
@@ -740,6 +778,14 @@ export function createDbTabs(deps: {
     sessionFor,
     request,
     shownDbTab,
+    visibleDbTabs,
+    machineOf: ({ target }) => {
+      const st = states()[target];
+      if (st?.kind === "connected") return "up";
+      return st?.kind === "connecting" && st.reason === undefined
+        ? "starting"
+        : "down";
+    },
     runPreview: (id, sql, label) => {
       const table = chosen?.id === id ? chosen.table : undefined;
       chosen = undefined;
@@ -784,22 +830,21 @@ export function createDbTabs(deps: {
     fail: cannot,
     focusTerminal,
   });
-  // 出している DB のタブの接続で、今強めている権限を kisui serve に聞く：出す接続が替わったときと、そのマシンに
-  // つながった・切れたとき（kisui serve が止まる・引き継がれると、強めた状態は無くなる）
-  const shownConnection = createMemo(() => {
-    const t = shownDbTab();
-    if (!t) return undefined;
-    return JSON.stringify([
-      t.target,
-      t.connection,
-      t.variant ?? "",
-      states()[t.target]?.kind === "connected",
-    ]);
-  });
+  // 出している DB のタブ（キーを向けていない Pane も。見出しに出す）の接続で、今強めている権限を kisui serve に聞く：出す接続が
+  // 替わったときと、そのマシンにつながった・切れたとき（kisui serve が止まる・引き継がれると、強めた状態は無くなる）
+  const shownConnections = createMemo(() =>
+    JSON.stringify(
+      visibleDbTabs().map((t) => [
+        t.target,
+        t.connection,
+        t.variant ?? "",
+        states()[t.target]?.kind === "connected",
+      ]),
+    ),
+  );
   createEffect(
-    on(shownConnection, () => {
-      const t = untrack(shownDbTab);
-      if (t) void elevator.refreshElevation(t);
+    on(shownConnections, () => {
+      for (const t of untrack(visibleDbTabs)) void elevator.refreshElevation(t);
     }),
   );
 
@@ -828,9 +873,9 @@ export function createDbTabs(deps: {
   let pickerGen = 0;
 
   /**
-   * 接続を選ぶ Dialog を出す（Workspace switcher の、作るタブの種類（リーダーの n）の「DB」・サイドバーの「+」のメニューの「DB」）。選んだ接続のタブを、ワークスペース gid
+   * 接続を選ぶ Dialog を出す（空のタブ（リーダーの n）の「DB」）。選んだ接続のタブを、ワークスペース gid
    * （省くと今のワークスペース）に足す。Window がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
-   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）。
+   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）か、空のタブと替える（workspaces/emptyTabs.ts）。
    */
   function openPicker(gid?: string, place?: PlaceTab) {
     const g = gid ?? untrack(currentGws)?.id;
@@ -911,7 +956,9 @@ export function createDbTabs(deps: {
       ...(variant ? { variant } : {}),
     };
     setGws((s) => place(addDb(s, gid, ref), refKey(ref)));
-    deps.activateTab(gid, ref);
+    // 選んでいる間に、替える空のタブが別のワークスペースへ移っていれば、place がそこへ入れている
+    const home = gwsOfTab(untrack(gws), refKey(ref))?.id ?? gid;
+    deps.activateTab(home, ref);
     return ref;
   }
 
@@ -980,6 +1027,7 @@ export function createDbTabs(deps: {
         queuedSteps.delete(id);
         stopped.delete(id);
         kinds.delete(id);
+        ran.delete(id);
         releaseLogin(id);
         const q = all[id].running;
         if (q) cancelQuery(q);
@@ -1018,6 +1066,7 @@ export function createDbTabs(deps: {
     /** タブ id の入力欄の SQL */
     draftOf: (id: string): string => drafts()[id] ?? "",
     setDraft,
+    hasUnrunSql,
     /** タブ id の結果のタブ・実行中の印・間違い */
     runOf,
     run,

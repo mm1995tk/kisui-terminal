@@ -1,11 +1,14 @@
-// フォーカスしているペインだけを出す（Cmd+Shift+Enter・shj の頼み）の決まりを確かめる（#551）。
+// フォーカスしているペインだけを出す（Cmd+Shift+Enter）の決まり（#551）と、App のペインの隣のターミナルを確かめる。
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
+import { T } from "#gui/i18n/index.ts";
+import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
-import type { TermGroup, TermGroups } from "./group.ts";
+import { TermGroup, type TermGroups } from "./group.ts";
+import type { TermPort } from "./link.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
 registerHooks({
@@ -28,7 +31,6 @@ const ws = (over: Partial<Workspace> = {}): Workspace => ({
   kind: "git",
   name: "repo",
   terms: ["t1", "t2"],
-  primaryShj: null,
   ...over,
 });
 
@@ -51,7 +53,7 @@ function fakeGroup(ids: string[]) {
   return g;
 }
 
-function setup(first: Workspace) {
+function setup(first: Workspace, real?: TermGroup) {
   const group = fakeGroup(["t1", "t2"]);
   const [workspaces, setWorkspaces] = createSignal<Record<string, Workspace[]>>(
     { local: [first] },
@@ -68,7 +70,9 @@ function setup(first: Workspace) {
           "local",
           {
             get: (id: string) =>
-              id === "w1" ? (group as unknown as TermGroup) : undefined,
+              id === "w1"
+                ? (real ?? (group as unknown as TermGroup))
+                : undefined,
           } as unknown as TermGroups,
         ],
       ]),
@@ -88,7 +92,7 @@ function setup(first: Workspace) {
 }
 
 describe("フォーカスしているペインだけを出す", () => {
-  it("shj が動いていなくても隠せる。キーを向けているペインは変えない", () => {
+  it("ほかのペインを隠しても、キーを向けているペインは変えない", () => {
     const { terminals, group, dispose } = setup(ws());
     group.activate("t2");
     assert.equal(terminals.canZoomWs("local", "w1"), true);
@@ -137,32 +141,216 @@ describe("フォーカスしているペインだけを出す", () => {
     assert.equal(terminals.zoomed(), false);
     dispose();
   });
+});
 
-  it("shj が端末のコマンドのペインを隠したら、その shj のペインにキーを向けて、そのペインだけを出す", () => {
-    const { terminals, group, focused, dispose } = setup(ws());
-    terminals.paneHide("local", "w1", "t2");
-    assert.equal(group.activeId, "t2");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(focused(), 1);
-    // すでに隠していても、出すペインを替えて、キーを向け直す
-    terminals.paneHide("local", "w1", "t1");
-    assert.equal(group.activeId, "t1");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(focused(), 2);
-    // もう無いペインなら何もしない
-    terminals.setZoom(false);
-    terminals.paneHide("local", "w1", "t9");
+describe("App のペインの隣のターミナル", () => {
+  it("最初の頼みで下に分けて足し、次からは同じものを使う。隠すと、App のペインだけを出す", async () => {
+    const calls: { method: string; params: any }[] = [];
+    let next = 1;
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        return (
+          method === "term.create" ? { termId: `t${++next}`, pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const w = ws({ terms: [], extras: [x1] });
+    const group = new TermGroup(
+      port,
+      { id: "w1", terms: ["t1"], extras: [x1] },
+      () => {},
+    );
+    group.activateExtra("x1");
+    const { terminals, dispose } = setup(w, group);
+    const at = { target: "local", ws: "w1", pane: "x1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    await terminals.appTerminal(at, "hide", ""); // まだ無いものは隠さない
     assert.equal(terminals.zoomed(), false);
+    // 続けて頼んでも、足すのは 1 つ
+    await Promise.all([
+      terminals.appTerminal(at, "run", "make", { SOCKET: "/s" }),
+      terminals.appTerminal(at, "paste", "x"),
+    ]);
+    assert.deepEqual(
+      sent("term.create").map((p) => [p.split, p.env]),
+      [[{ target: "x1", dir: "down" }, { SOCKET: "/s" }]],
+    );
+    assert.deepEqual(
+      sent("term.input").map((p) => [p.termId, atob(p.data)]),
+      [
+        ["t2", "make\r"],
+        ["t2", "x"],
+      ],
+    );
+    assert.equal(group.activeId, "t2");
+
+    group.activateExtra("x1");
+    await terminals.appTerminal(at, "toggle", "");
+    assert.equal(terminals.zoomed(), true);
+    assert.equal(group.activeId, "x1");
+    await terminals.appTerminal(at, "toggle", "");
+    assert.equal(terminals.zoomed(), false);
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 1);
+    dispose();
+
+    // Window を作り直しても、App のペインを下に分けたターミナルを、また使う
+    const again = setup(
+      ws({
+        terms: ["t1", "t2"],
+        extras: [x1],
+      }),
+      new TermGroup(
+        port,
+        {
+          id: "w1",
+          terms: ["t1", "t2"],
+          extras: [x1],
+          places: { t2: { target: "x1", dir: "down" } },
+        },
+        () => {},
+      ),
+    );
+    await again.terminals.appTerminal(at, "run", "ls");
+    assert.equal(sent("term.create").length, 1);
+    assert.deepEqual(sent("term.input").at(-1)?.termId, "t2");
+    again.dispose();
+  });
+
+  it("ターミナルの場所に出した App は、そのターミナルを下に分ける。人が前に分けたターミナルは、出すだけで、打ち込まない", async () => {
+    const calls: { method: string; params: any }[] = [];
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        return (
+          method === "term.create" ? { termId: "t3", pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      over: "t1",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const group = new TermGroup(
+      port,
+      {
+        id: "w1",
+        terms: ["t1", "t2"],
+        extras: [x1],
+        places: { t2: { target: "t1", dir: "down" } },
+      },
+      () => {},
+    );
+    const { terminals, dispose } = setup(
+      ws({
+        terms: ["t1", "t2"],
+        extras: [x1],
+      }),
+      group,
+    );
+    const at = { target: "local", ws: "w1", pane: "t1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    await terminals.appTerminal(at, "show", "");
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 0);
+    await terminals.appTerminal(at, "run", "make");
+    assert.deepEqual(
+      sent("term.create").map((p) => p.split),
+      [{ target: "t1", dir: "down" }],
+    );
+    assert.deepEqual(
+      sent("term.input").map((p) => p.termId),
+      ["t3"],
+    );
+    await terminals.appTerminal(at, "hide", "");
+    assert.equal(terminals.zoomed(), true);
     assert.equal(group.activeId, "t1");
     dispose();
   });
 
-  it("ペインを知らせない頼みは、キーを向けているペインだけを出す", () => {
-    const { terminals, group, dispose } = setup(ws());
-    group.activate("t2");
-    terminals.paneHide("local", "w1");
+  it("App が頼む cd は、シェルが前面にいるときだけ打つ。断られたら、キーを移さず、理由を持って失敗する", async () => {
+    const calls: { method: string; params: any }[] = [];
+    /** term.cd を断る回数 */
+    let refuse = 0;
+    const port: TermPort = {
+      async request(method, params) {
+        calls.push({ method, params });
+        if (method === "term.cd" && refuse > 0) {
+          refuse--;
+          throw new RpcError({
+            code: ErrorCode.Busy,
+            message: "a program is running in the terminal: t2",
+            data: { reason: "running" },
+          });
+        }
+        return (
+          method === "term.create" ? { termId: "t2", pid: 1 } : {}
+        ) as never;
+      },
+      ackTerm() {},
+    };
+    const x1 = {
+      id: "x1",
+      kind: "app",
+      app: "editor",
+      path: "/a",
+      mime: "",
+      size: 0,
+    } as const;
+    const group = new TermGroup(
+      port,
+      { id: "w1", terms: ["t1"], extras: [x1] },
+      () => {},
+    );
+    group.activateExtra("x1");
+    const { terminals, dispose } = setup(
+      ws({ terms: [], extras: [x1] }),
+      group,
+    );
+    const at = { target: "local", ws: "w1", pane: "x1" };
+    const sent = (m: string) =>
+      calls.filter((c) => c.method === m).map((c) => c.params);
+
+    // 足したばかりのシェルが、設定ファイルのコマンドを動かしている間は待つ
+    refuse = 1;
+    await terminals.appTerminal(at, "cd", "/a/it's");
+    const cd = { termId: "t2", path: "/a/it's" };
+    assert.deepEqual(sent("term.cd"), [cd, cd]);
     assert.equal(group.activeId, "t2");
-    assert.equal(terminals.zoomed(), true);
+
+    group.activateExtra("x1");
+    refuse = 1;
+    await assert.rejects(terminals.appTerminal(at, "cd", "/b"), {
+      message: T("err.cd.running"),
+    });
+    assert.equal(sent("term.cd").length, 3);
+    assert.equal(group.activeId, "x1");
+
+    // 断られたあとの頼みは、続けて行う
+    await terminals.appTerminal(at, "cd", "/b");
+    assert.equal(group.activeId, "t2");
+    assert.equal(sent("term.create").length, 1);
+    assert.deepEqual(sent("term.input"), []);
     dispose();
   });
 });

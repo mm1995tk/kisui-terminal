@@ -17,7 +17,7 @@ import {
 import type { ProxyDraft } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "../../../components/Button.tsx";
-import { KeyHints } from "../../../components/KeyHints.tsx";
+import { Kbd, KeyHints } from "../../../components/KeyHints.tsx";
 import { FlowDetail } from "./FlowDetail.tsx";
 import { FlowList } from "./FlowList.tsx";
 import { PanelBar } from "./PanelBar.tsx";
@@ -212,15 +212,18 @@ export function ProxyPanel(props: {
                       actions={
                         <>
                           <Button onClick={() => props.onRelease("drop")}>
+                            <Kbd>d</Kbd>
                             {T("proxy.held.drop")}
                           </Button>
                           <Button onClick={props.onEdit}>
+                            <Kbd>e</Kbd>
                             {T("proxy.held.edit")}
                           </Button>
                           <Button
                             variant="primary"
                             onClick={() => props.onRelease("forward")}
                           >
+                            <Kbd>f</Kbd>
                             {T("proxy.held.forward")}
                           </Button>
                         </>

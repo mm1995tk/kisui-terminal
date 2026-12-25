@@ -1,6 +1,6 @@
 // フォーカスしているワークスペースのターミナルのペイン（F1・F4）の持ち物と操作。
 // マシンごと・ワークスペースごとのターミナル（TermGroups。作るのは features/sessions/controller.ts）のうち、フォーカスしているものを出す。
-// フォーカスしているペインだけを出す（Ctrl+Shift+M）・shj の頼みでペインを出す・ペインを分けて足す、を受け持つ。
+// フォーカスしているペインだけを出す（Ctrl+Shift+M）・ペインの中のコマンドの頼みでペインを出す・ペインを分けて足す、を受け持つ。
 // 画面にも Tauri にも触らない。キーをターミナルに向けるのは、受け取った focusTerminal に頼む。
 import { T } from "#gui/i18n/index.ts";
 import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
@@ -13,8 +13,10 @@ import type {
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
-import type { TextPort } from "#gui/features/text-view/port.ts";
+import { createAppPort } from "#gui/features/apps/link.ts";
+import type { AppPort, AppTerminalAct } from "#gui/features/apps/port.ts";
 import type { WorkspaceFocus } from "#gui/features/workspaces/rows.ts";
+import { createAppTerminal } from "./appTerminal.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 
 /** createTerminals が返す持ち物。 */
@@ -62,7 +64,6 @@ export function createTerminals(deps: {
   };
   // フォーカスしているペインだけを出しているワークスペース（マシンとワークスペースの組）。GUI だけで持つ。隠した欄のターミナルは止めない。
   // 出すのは、その時々のキーを向けているペイン（TermGroup の active。ターミナルでも、ターミナルでないペインでも）。
-  // shj が動いているかには依らない（#551）
   const [zoomedWs, setZoomedWs] = createSignal<
     ReadonlyMap<string, { target: string; id: WorkspaceId }>
   >(new Map());
@@ -72,7 +73,8 @@ export function createTerminals(deps: {
   const canZoomWs = (target: string, id: WorkspaceId) => {
     if (deps.mixedZoom?.(target, id)) return true;
     const w = workspaces()[target]?.find((x) => x.id === id);
-    return !!w && 1 + w.terms.length + (w.extras?.length ?? 0) > 1;
+    const extras = w?.extras?.filter((x) => x.over === undefined) ?? [];
+    return !!w && 1 + w.terms.length + extras.length > 1;
   };
   /** ワークスペース（target, id）が、フォーカスしているペインだけを出しているか */
   const isZoomed = (target: string, id: WorkspaceId) =>
@@ -120,22 +122,7 @@ export function createTerminals(deps: {
     const f = focus();
     return f ? zoomWs(f.target, f.id, on) : false;
   }
-  /**
-   * shj が端末のコマンドの欄を隠した（muxBackend の hide）。その shj のペイン（termId）にキーを向けて、
-   * そのペインだけを出す（termId が無ければ、キーを向けているペインのまま）。
-   */
-  function paneHide(target: string, id: WorkspaceId, termId?: string) {
-    const g = termGroups.get(target)?.get(id);
-    if (g) {
-      if (termId !== undefined && !g.activate(termId)) return; // そのペインはもう無い
-    }
-    const was = isZoomed(target, id);
-    // 隠し始めたときは、zoomWs がキーを向け直す。すでに隠していた・隠せない（ペインが 1 つ）ときは、ここで向け直す
-    if (zoomWs(target, id, true) && !was) return;
-    const f = untrack(focus);
-    if (f && f.target === target && f.id === id) focusTerminal();
-  }
-  /** shj が端末のコマンドで欄を出した（muxBackend の show・split）。隠していれば戻し、その欄にキーを向ける。 */
+  /** ペインの中のコマンド（`kisui pane split` など）が欄を出した。隠していれば戻し、その欄にキーを向ける。 */
   function paneShow(target: string, id: WorkspaceId, termId: string) {
     zoomWs(target, id, false);
     termGroups.get(target)?.get(id)?.activate(termId);
@@ -146,11 +133,8 @@ export function createTerminals(deps: {
   const termExtras = () => termGroup()?.extras ?? [];
   const termLayout = () => termGroup()?.layout;
   const termActiveExtra = () => termGroup()?.activeExtra;
-  // shj が動画などの欄を出した回数（ツリーで押したファイルの返事で、動画の欄から奪い返さないため）
-  let extraShown = 0;
-  /** shj が動画の欄を出した（#555）。隠していれば戻し、その欄にキーを向ける。 */
+  /** 動画などの欄が出た（`kisui open`。#555）。隠していれば戻し、その欄にキーを向ける。 */
   function paneShowExtra(target: string, id: WorkspaceId, extraId: string) {
-    extraShown++;
     zoomWs(target, id, false);
     termGroups.get(target)?.get(id)?.activateExtra(extraId);
     const f = untrack(focus);
@@ -175,31 +159,13 @@ export function createTerminals(deps: {
     };
   }
 
-  /** マシン target のタブ workspaceId の、文字のペイン（試作）の行をもらう口。 */
-  function textPort(
+  /** マシン target のタブ workspaceId の、App のペインの App とやりとりする口。 */
+  function appPort(
     target: string,
     workspaceId: WorkspaceId,
     pane: ExtraPane,
-  ): TextPort {
-    const s = sessions()[target];
-    const ask = () => {
-      if (!s) throw new Error(T("status.disconnected"));
-      return { s, at: { workspaceId, id: pane.id } };
-    };
-    return {
-      open: async () => {
-        const { s, at } = ask();
-        return s.request("text.open", at);
-      },
-      lines: async (from, to) => {
-        const { s, at } = ask();
-        return s.request("text.lines", { ...at, from, to });
-      },
-      onChanged: (handler) =>
-        s?.onTextChanged((n) => {
-          if (n.workspaceId === workspaceId && n.id === pane.id) handler();
-        }) ?? (() => {}),
-    };
+  ): AppPort {
+    return createAppPort(sessions()[target], { workspaceId, id: pane.id });
   }
 
   /**
@@ -209,7 +175,7 @@ export function createTerminals(deps: {
   async function splitPane(
     dir: SplitDir,
     at: { target: string; ws: WorkspaceId; pane: string },
-    opts?: { proxy?: boolean },
+    opts?: { proxy?: boolean; env?: Readonly<Record<string, string>> },
   ): Promise<string | undefined> {
     // 隠している欄があれば先に戻す（足した欄が見えないままになるため）
     zoomWs(at.target, at.ws, false);
@@ -218,6 +184,32 @@ export function createTerminals(deps: {
     if (!g || !(await g.add(dir, at.pane, opts))) return undefined;
     focusTerminal();
     return g.activeId;
+  }
+
+  /** App のペイン（マシン・タブ・ペイン）ごとの、隣のターミナル（appTerminal.ts） */
+  const appTerms = new Map<string, ReturnType<typeof createAppTerminal>>();
+  /** マシン at.target のタブ at.ws の App のペイン at.pane が、隣のターミナルに頼むこと（ui/modules/apps/view.ts の AppOutside）。at.pane は、ターミナルの場所に出している App なら、そのターミナル */
+  function appTerminal(
+    at: { target: string; ws: WorkspaceId; pane: string },
+    act: AppTerminalAct,
+    text: string,
+    env?: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    const { target, ws, pane } = at;
+    const key = JSON.stringify([target, ws, pane]);
+    let ask = appTerms.get(key);
+    if (!ask) {
+      ask = createAppTerminal({
+        pane,
+        group: () => groupOf(target, ws),
+        zoomed: () => isZoomed(target, ws),
+        zoom: () => void zoomWs(target, ws, true),
+        show: (id) => paneShow(target, ws, id),
+        split: (env) => splitPane("down", { target, ws, pane }, { env }),
+      });
+      appTerms.set(key, ask);
+    }
+    return ask(act, text, env);
   }
 
   /**
@@ -253,12 +245,10 @@ export function createTerminals(deps: {
     zoomWs,
     setZoom,
     paneShow,
-    paneHide,
     paneShowExtra,
-    /** shj が動画などのペインを出した回数（ツリーで押したファイルの返事で、動画のペインから奪い返さないため） */
-    extraShown: () => extraShown,
     readExtra,
-    textPort,
+    appPort,
+    appTerminal,
     splitPane,
     openPaneIn,
   };

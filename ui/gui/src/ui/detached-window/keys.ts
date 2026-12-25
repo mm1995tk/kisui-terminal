@@ -27,7 +27,7 @@ export interface TabControl {
   resizing: () => boolean;
   /** リサイズモードで key（apps/terminal/features/resizeKeys.ts の resizeKeyName の名前）を押した */
   resizeKey: (key: string) => void;
-  /** ペインの Dialog（Actions for this tab）を開けるか（ターミナルのタブ・種類の違う Pane を並べた Tab。開けなければ、リーダーの `a` が出ない） */
+  /** ペインの Dialog を開けるか（ターミナルのタブ・種類の違う Pane を並べた Tab。開けなければ、リーダーの `p` が出ない） */
   hasPanes: () => boolean;
   /** ペインの Dialog を開く */
   openWindow: () => void;
@@ -38,8 +38,9 @@ export interface TabControl {
 /** コマンドを、Main Window への頼みにする（この Window でする操作は、頼まない）。 */
 export function requestOf(c: Command): DetachedRequest | undefined {
   if (c.id === "tab.detach") return "attach";
+  if (c.id === "tab.create") return "newTab";
   if (c.id !== "workspace.switch") return undefined;
-  return c.arg === "tab" ? "tab" : c.arg === "newTab" ? "newTab" : "workspace";
+  return c.arg === "tab" ? "tab" : "workspace";
 }
 
 /**
@@ -58,7 +59,7 @@ export function createDetachedKeys(deps: {
   const tree = (): Node[] => detachedLeader(c.hasPanes());
 
   function run(command: Command) {
-    if (command.id === "tab.window") {
+    if (command.id === "tab.panes") {
       c.openWindow();
       return;
     }

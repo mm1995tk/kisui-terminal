@@ -3,8 +3,6 @@ package server
 // ワークスペースのルート探しと、シェルの cwd の取得。設計は docs/design/gui-protocol.md の「ワークスペース」。
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,25 +46,6 @@ func normalizePath(p string) string {
 		return r
 	}
 	return p
-}
-
-// workspaceID はルートのパス（正規化済み）から作る。
-func workspaceID(root string) string {
-	h := sha256.Sum256([]byte(root))
-	return "w" + hex.EncodeToString(h[:6])
-}
-
-// gitBranch は root の .git から今のブランチ名を読む（git は呼ばない）。
-// detached HEAD なら先頭 7 文字のコミット。分からなければ ""。
-func gitBranch(root string) string {
-	branch, sha, ok := gitHead(root)
-	if !ok {
-		return ""
-	}
-	if branch == "" {
-		return sha
-	}
-	return branch
 }
 
 // shortSHALen は帯に出す short sha の長さ。

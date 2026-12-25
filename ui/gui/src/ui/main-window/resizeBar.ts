@@ -35,16 +35,6 @@ export function resizeBarContent(s: ResizeBarState): {
         exit,
       ],
     };
-  if (s.scope === "tree")
-    return {
-      title: T("resizeBar.title.tree"),
-      what: T("resizeBar.what.tree"),
-      hints: [
-        { keys: ["j", "k"], label: T("resizeBar.keys.move") },
-        reset,
-        exit,
-      ],
-    };
   return {
     title: T("resizeBar.title.panes"),
     what: T("resizeBar.what.panes"),

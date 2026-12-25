@@ -28,11 +28,15 @@ func runOpen(args []string) int {
 		inPane = true
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
-	// --text is the prototype of the editor's screen (core/server/textview.go): it
-	// is not in the help, and shows any text file in a pane to read.
-	cmd := "open"
+	// --app shows an app of kisui (cmd/kisui) in a pane. --text is an older name of
+	// --app editor. Neither is in the help.
+	cmd, app := "open", ""
+	if i := slices.Index(args, "--app"); i >= 0 && i+1 < len(args) {
+		cmd, app = "open-app", args[i+1]
+		args = slices.Delete(slices.Clone(args), i, i+2)
+	}
 	if i := slices.Index(args, "--text"); i >= 0 {
-		cmd = "open-text"
+		cmd, app = "open-app", "editor"
 		args = slices.Delete(slices.Clone(args), i, i+1)
 	}
 	if len(args) != 1 || args[0] == "" {
@@ -45,7 +49,7 @@ func runOpen(args []string) int {
 		return 1
 	}
 	target := args[0]
-	if cmd == "open-text" || !panecmd.HasScheme(target) {
+	if cmd != "open" || !panecmd.HasScheme(target) {
 		if target, err = filepath.Abs(target); err != nil {
 			fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 			return 1
@@ -60,6 +64,10 @@ func runOpen(args []string) int {
 			}
 		}
 	}
+	var env []string
+	if p, ok := os.LookupEnv("PATH"); ok && cmd == "open-app" {
+		env = []string{"PATH=" + p} // the app runs the tools (git, language servers) that this shell finds
+	}
 	if _, err := pane.Do(panecmd.Request{
 		Cmd:        cmd,
 		Target:     target,
@@ -68,9 +76,9 @@ func runOpen(args []string) int {
 		Dir:        "",
 		Argv:       nil,
 		Cwd:        "",
-		Env:        nil,
+		Env:        env,
 		Title:      "",
-		Name:       "",
+		Name:       app,
 		To:         "",
 		Text:       "",
 		Keys:       nil,

@@ -34,7 +34,6 @@ type App struct {
 	quitting    bool         // tea.Quit was returned (see exit)
 	later       []tea.Cmd    // work the core asked for through the Port, started by the next effectCmd
 
-	report fileReport // the file the primary shj reports to kisui-terminal (SetFileReporter)
 }
 
 // New creates the app rooted at dir, optionally opening file. A mistake in a
@@ -73,10 +72,8 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 			cfg:        nil,
 			id:         "",
 			visible:    false,
-			offTold:    false,
 			newBackend: nil,
 			parents:    nil,
-			gui:        nil,
 		},
 		ptr: pointerState{
 			capture:    0,
@@ -95,12 +92,6 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 		askReleases: false,
 		quitting:    false,
 		later:       nil,
-		report: fileReport{to: nil, last: core.PrimaryFile{
-			File:       "",
-			Diff:       nil,
-			Restricted: false,
-			Git:        nil,
-		}, done: false},
 	}
 	a := &app
 	c, err := newCore(a)

@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/ide"
 )
 
@@ -109,14 +110,10 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if done || a.Proposals.Len() != 1 {
 		t.Fatalf("done=%v props=%d", done, a.Proposals.Len())
 	}
-	a.Update(keys.Key{
-		Code:        keys.KeyEnter,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Mod:         0,
-		Repeat:      false,
-	})
+	if pressKeys(a, "enter"); a.Proposals.Len() != 1 || len(ch) != 0 {
+		t.Fatal("Enter answered")
+	}
+	pressKeys(a, "y")
 	r := <-ch
 	if len(r.Content) != 2 || r.Content[0].Text != "FILE_SAVED" || r.Content[1].Text != "one\n2\nthree\n" {
 		t.Fatalf("reply = %+v", r)
@@ -147,6 +144,26 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("rejected diff wrote the file: %q", b)
+	}
+}
+
+// A y/n question gets the keys before a proposal, so the proposal is not shown
+// until the question is answered: a y meant for the proposal cannot answer it.
+func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
+	a, f := ideApp(t)
+	question := YesNo{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: func() []Effect { return nil }, discards: false}
+	a.Confirm = &question
+	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
+	if _, ok := a.proposalPopup(); ok {
+		t.Error("the proposal is shown over the question")
+	}
+	pressKeys(a, "n")
+	if _, ok := a.proposalPopup(); !ok || a.Confirm != nil {
+		t.Fatalf("after the answer: shown %v, question %v", ok, a.Confirm)
+	}
+	pressKeys(a, "y")
+	if r := <-ch; r.Content[0].Text != "FILE_SAVED" {
+		t.Errorf("reply = %+v", r)
 	}
 }
 

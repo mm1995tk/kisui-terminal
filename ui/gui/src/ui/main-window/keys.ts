@@ -1,4 +1,4 @@
-// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー、ファイルツリーから端末へ戻るキー。
+// メインウィンドウが受けるキー（入力）。リーダー（Cmd+K / Ctrl+Shift+K）と Shortcut、リサイズモードのキー。
 // 何を受けるかは、コマンドの表（features/commands/commands.ts）が決める。受けたコマンドを動かすのは runCommand（features/commands/run.ts）。
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
@@ -17,12 +17,12 @@ import {
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
+import { isOperationKey } from "../../features/workspaces/lastTab.ts";
 import type { TermGroup } from "#apps/terminal/features/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";
 import { resizeAction, resizeKeyName } from "./panes.ts";
-import { isLeaveExplorerKey } from "./sidebar/file-tree/explorerFocus.ts";
 
 /** createGuiKeys が返すもの。 */
 export type GuiKeys = ReturnType<typeof createGuiKeys>;
@@ -40,37 +40,42 @@ export function createGuiKeys(deps: {
   shownBrowserTab: Accessor<unknown>;
   /** 今のワークスペースで出している DB のタブ（#347。出していなければ undefined） */
   shownDbTab: Accessor<unknown>;
+  /** 今のワークスペースで出している空のタブ（出していなければ undefined） */
+  shownEmptyTab: Accessor<unknown>;
   /** フォーカスしているワークスペースのターミナル */
   termGroup: () => TermGroup | undefined;
   /** 種類の違う Pane を並べた Tab を出しているか（どの Pane も見えている） */
   mixedShown: () => boolean;
   runCommand: (c: Command) => void;
-  /** リーダーを閉じた（続けてワークスペースを移る間は出さずにいたファイルツリーを出す） */
+  /** 人が何か操作した（キーを打った・画面を押した・スクロールした） */
+  touched: () => void;
+  /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
     FocusUi,
-    "focusTerminal" | "hasPageReturn" | "markPageReturn" | "returnToPageLater"
+    "hasPageReturn" | "markPageReturn" | "returnToPageLater"
   >;
 }) {
   const { els, resizeMode, resizeKey, shownBrowserTab, termGroup, runCommand } =
     deps;
   const api = deps.shell;
-  const { focusTerminal, returnToPageLater } = deps.focusUi;
+  const { returnToPageLater } = deps.focusUi;
   /**
    * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、
-   * 見えないペインを閉じない
+   * 見えないペインを閉じない。空のタブを出している間は、そのタブを閉じる
    */
   const closesPane = (at: EventTarget | null) => {
     const mixed = deps.mixedShown();
     if (!mixed && (shownBrowserTab() || deps.shownDbTab())) return false;
     const card = els.main?.querySelector(":scope > .pane-grid");
-    return closeTarget(at, card, mixed || !!termGroup()) === "pane";
+    const pane = mixed || !!deps.shownEmptyTab() || !!termGroup();
+    return closeTarget(at, card, pane) === "pane";
   };
   // リーダー（Cmd+K / Ctrl+Shift+K）の状態。入っている間は、次に押せるキーの一覧を出す（LeaderMenu）
   let router: RouterState = IDLE;
   const setRouter = (next: RouterState) => {
     if (next.leader !== router.leader) setLeaderPath(next.leader, next.escaped);
-    // リーダーを閉じたら、続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す
+    // リーダーを閉じたら、続けて移る間は隠していた、App がサイドバーに出すものを出す
     if (!next.leader) deps.endWalk();
     const left = router.leader !== null && next.leader === null;
     router = next;
@@ -81,6 +86,7 @@ export function createGuiKeys(deps: {
   // 何を受けるかは、コマンドの表（commands.ts）が決める。リーダーに入っていないときは、その表のキーに当たるものだけを受け、
   // ほかのキーは今までどおりターミナル（shj やシェル）に届く
   const onGuiKey = (e: KeyboardEvent) => {
+    if (isOperationKey(e, IS_MAC)) deps.touched();
     const routed = route(router, e, {
       mac: IS_MAC,
       dialogOpen: !!document.querySelector("dialog[open]"),
@@ -106,17 +112,6 @@ export function createGuiKeys(deps: {
       if (!e.repeat || resizeAction(rname).kind !== "exit") resizeKey(rname);
       return;
     }
-    // ファイルツリーから端末へ戻る（Esc・Ctrl+E）。メニューや Dialog の中の Esc には触らない
-    if (
-      isLeaveExplorerKey(e) &&
-      e.target instanceof Element &&
-      els.nav?.contains(e.target) &&
-      e.target.closest(".tree-row")
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      focusTerminal();
-    }
   };
   const onGuiKeyUp = () => setRouter(afterKeyUp(router));
   // Dialog を離れたり、画面を押したりしたら、リーダーを出る（キーが向く先が変わるため）
@@ -127,6 +122,11 @@ export function createGuiKeys(deps: {
   window.addEventListener("keyup", onGuiKeyUp, true);
   window.addEventListener("blur", leaveLeader);
   window.addEventListener("pointerdown", leaveLeader, true);
+  window.addEventListener("pointerdown", deps.touched, true);
+  window.addEventListener("wheel", deps.touched, {
+    capture: true,
+    passive: true,
+  });
   // await の後は Owner が無いので、onCleanup は先に登録する
   const offs: (() => void)[] = [];
   onCleanup(() => {
@@ -134,11 +134,14 @@ export function createGuiKeys(deps: {
     window.removeEventListener("keyup", onGuiKeyUp, true);
     window.removeEventListener("blur", leaveLeader);
     window.removeEventListener("pointerdown", leaveLeader, true);
+    window.removeEventListener("pointerdown", deps.touched, true);
+    window.removeEventListener("wheel", deps.touched, true);
     offs.forEach((f) => f());
   });
 
   /** ページにキーがあったときに押されたキー（リーダー・Shortcut と、リーダーに入ったあと画面に移るまでのキー）。 */
   function onPageKey(e: KeyLike) {
+    deps.touched();
     deps.focusUi.markPageReturn();
     const routed = route(router, e, {
       mac: IS_MAC,

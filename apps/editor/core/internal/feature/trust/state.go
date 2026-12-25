@@ -62,10 +62,12 @@ func Open(o config.Options, root string) State {
 }
 
 // ask opens the question for reason. A question already open stays as it is
-// (with its reason and what waits for it): one question at a time.
+// (with its reason and what waits for it): one question at a time. The row
+// picked at first is Don't trust, so that an Enter pressed before the question
+// is read trusts nothing.
 func (s *State) ask(reason Reason) {
 	if s.Ask == nil {
-		q := Ask{Sel: 0, Reason: reason, prWaits: false}
+		q := Ask{Sel: ChoiceNot, Reason: reason, prWaits: false}
 		s.Ask = &q
 	}
 }

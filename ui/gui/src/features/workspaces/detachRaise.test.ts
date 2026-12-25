@@ -29,6 +29,8 @@ function setup() {
   const [record, setRecord] = createSignal<readonly TabRef[]>([]);
   const os: DetachOs = {
     detach: async () => {
+      // 殻の知らせは、頼んだあとで届く
+      await Promise.resolve();
       const label = `detached-${++next}`;
       setHolder(label);
       return label;
@@ -44,27 +46,29 @@ function setup() {
       return () => {};
     },
   };
+  const [shown, setShown] = createSignal<TabRef>(BROWSER);
   const { d, dispose } = createRoot((dispose) => ({
     d: createDetach({
       os,
-      holder: () => holder(),
+      holder: (t) => (t === BROWSER ? holder() : undefined),
       members: (t) => [t],
       tabs: record,
       closeTabs: (refs) =>
         void calls.push(`close ${refs.map((t) => t.kind).join(" ")}`),
       tabOf: () => BROWSER,
-      shown: () => BROWSER,
+      shown,
       pageReady: async () => true,
       connected: () => true,
       activate: () => {},
       openSwitcher: () => {},
+      newTab: () => {},
       report: () => {},
       cannot: () => {},
     }),
     dispose,
   }));
   const ask = (e: DetachedAskEvent) => request?.(e);
-  return { d, calls, dispose, ask, setRecord };
+  return { d, calls, dispose, ask, setRecord, setShown };
 }
 
 describe("開き直したタブの Window を前に出さない（つなぎ目。#616）", () => {
@@ -91,6 +95,22 @@ describe("開き直したタブの Window を前に出さない（つなぎ目�
     d.detach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(calls, ["focus detached-2"]);
+    dispose();
+  });
+});
+
+describe("開き直しの途中で、そのタブが出た（起動したときに選んでいたタブに戻った。lastTab.ts）", () => {
+  it("その Window を前に出さない。あとで選び直したときは、前に出す", async () => {
+    const OTHER: TabRef = { kind: "db", id: "d", target: "x", connection: "c" };
+    const { d, calls, dispose, setShown } = setup();
+    setShown(OTHER);
+    const done = d.restore(BROWSER);
+    setShown(BROWSER);
+    await done;
+    assert.deepEqual(calls, []);
+    setShown(OTHER);
+    setShown(BROWSER);
+    assert.deepEqual(calls, ["focus detached-1"]);
     dispose();
   });
 });

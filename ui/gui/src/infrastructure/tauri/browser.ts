@@ -13,7 +13,7 @@ import type {
 
 /** BrowserOs の本物。殻の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
 export const tauriBrowser: BrowserOs = {
-  openTab: (tab, url, keys, incognito, b, proxy, proxyCa) =>
+  openTab: (tab, url, keys, incognito, b, proxy, proxyCa, proxyLoopback) =>
     invoke("browser_open", {
       tab,
       url,
@@ -21,6 +21,7 @@ export const tauriBrowser: BrowserOs = {
       incognito,
       proxy: proxy ?? null,
       proxyCa: proxyCa ?? null,
+      proxyLoopback: proxyLoopback ?? null,
       ...b,
     }),
   resolveTabUrl: (target, url) =>

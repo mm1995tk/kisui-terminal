@@ -1,4 +1,4 @@
-/* Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。リーダーの r。#607）。カードと一覧の行（.card-rows・.card-row）は card.css。
+/* Workspace context の一覧の Dialog（WorkspaceContextDialog.tsx。リーダーの r・g。#607）。カードと一覧の行（.card-rows・.card-row）は card.css。
    行は、種類の札・題（無ければ URL かパス）・右に薄く実際の URL か、マシンとパス。 */
 
 /* 一覧は Dialog の高さの半分まで。超える分は一覧の中でスクロールする（ブックマークの一覧と同じ） */
@@ -10,17 +10,6 @@
 }
 .row {
   cursor: default;
-}
-/* 種類の札（URL・Folder） */
-.kind {
-  flex: none;
-  padding: 0 var(--space-6);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-4);
-  color: var(--card-muted);
-  font-size: var(--text-label);
-  font-weight: var(--weight-regular);
-  white-space: nowrap;
 }
 /* 実際の URL・マシンとパス。長ければ末尾を省く（全部は行の title に出す） */
 .target {
@@ -46,26 +35,6 @@
 .memo:focus {
   outline: none;
 }
-/* 消すかを聞いている行。選んでいる行の地と枠を、壊す操作の色（--state-danger）に変える */
-.row[data-removing] {
-  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
-  outline-color: var(--state-danger);
-}
-/* 消す行の右の問いとキー（y・n） */
-.ask {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-4);
-  margin-left: auto;
-  color: var(--state-danger);
-  font-size: var(--text-label);
-}
-/* メモを消すとき、Key footer の上に出す「中身のファイルも消える」 */
-.askNote {
-  color: var(--state-danger);
-  font-size: var(--text-label);
-}
 /* 区画の見出し（このワークスペース・Global context。#736）。2 つ目の区画の上に線を引く */
 .section {
   padding: var(--space-6) var(--space-8) 0;
@@ -78,8 +47,10 @@
   padding-top: var(--space-8);
   border-top: 1px solid var(--card-border);
 }
-/* 項目の無い区画の「まだ何も登録していません」。見出しと左をそろえる */
+/* 項目の無い区画の「まだ何も登録していません」（選べる。a m で足す先になる）。見出しと左をそろえる */
 .none {
+  color: var(--card-muted);
+  cursor: default;
   padding: var(--space-6) var(--space-8);
   text-align: left;
 }

@@ -1,4 +1,4 @@
-// ターミナルのタブの Dialog（リーダーの `a`。#457）に出す、ペインの地図。
+// ペインの Dialog（リーダーの `p`。#457）に出す、ペインの地図。
 // 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（base/panes/tree.ts の layoutRects）で並べる。
 // Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
 // DOM を使わないので node --test で確かめられる。
@@ -13,16 +13,21 @@ import {
   type Rect,
   type SplitDir,
 } from "#base/panes/tree.ts";
+import type { PaneClosed } from "./group.ts";
 
 /** 地図の 1 つのペイン。 */
 export interface PaneCell {
   id: string;
   /** ターミナルか、ターミナルでないペインの種類。browser・db は、ターミナルと並べたページと DB（workspaces/tabPanes.ts） */
   kind: "terminal" | ExtraPane["kind"] | "browser" | "db";
+  /** App のペインで動いている App の名前 */
+  app?: string;
   /** ペインの名前（kisui pane title。ページは題、DB は接続の名前）。無ければ undefined */
   title?: string;
   /** ターミナルでないペインが出しているファイルの名前（パスの最後の部分） */
   file?: string;
+  /** ペインが動いているマシンの名前。無ければ（ブラウザのページ・Detached Window）undefined */
+  machine?: string;
   /** 位置。タブの場所の左上を原点にした割合（0〜1） */
   rect: Rect;
   /** キーを向けているペイン */
@@ -39,7 +44,8 @@ export interface PaneMapPort {
   /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
   splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
   swapPane: (id: string, dir: Direction) => boolean;
-  closePane: (id: string) => boolean;
+  /** 閉じる。"asked" なら、App の Pane を閉じてよいか確かめている。人に聞く文が見えて、答えられるように、Dialog を閉じてその Pane にキーを向ける */
+  closePane: (id: string) => PaneClosed;
   setZoom: () => unknown;
   canZoom: () => boolean;
   /** 種類の違う Pane を並べる・外す。渡さなければできない（Detached Window） */
@@ -48,6 +54,15 @@ export interface PaneMapPort {
 
 /** 選んだ Pane の隣に足すもの。tab は、同じワークスペースの別のタブ（選ぶ Dialog を出す）。 */
 export type What = "terminal" | "browser" | "incognito" | "db" | "tab";
+
+/** 足すものを決める字。ペインの Dialog で隣に足すときも、空のタブで Pane の種類を選ぶとき（workspaces/emptyTabs.ts）も同じ。 */
+export const WHAT_KEYS: Readonly<Record<What, string>> = {
+  terminal: "t",
+  browser: "b",
+  incognito: "B",
+  db: "d",
+  tab: "m",
+};
 
 /** 種類の違う Pane を、1 つの Tab に並べる・外す操作（workspaces/beside.ts）。 */
 export interface Beside {
@@ -71,6 +86,8 @@ export interface PaneSource {
   readonly layout: PaneLayout | undefined;
   readonly titles: Readonly<Record<string, string>>;
   readonly activeId: string | undefined;
+  /** ターミナル id の場所に出している App */
+  coverOf(id: string): ExtraPane | undefined;
 }
 
 /** パスの最後の部分（ファイルの名前）。 */
@@ -108,9 +125,16 @@ export function paneCells(
       hidden: zoomed && cell.id !== g.activeId,
     });
   };
-  for (const l of g.list) push({ id: l.id, kind: "terminal" });
+  for (const l of g.list) {
+    const x = g.coverOf(l.id);
+    push(
+      x
+        ? { id: l.id, kind: x.kind, app: x.app, file: baseName(x.path) }
+        : { id: l.id, kind: "terminal" },
+    );
+  }
   for (const x of g.extras)
-    push({ id: x.id, kind: x.kind, file: baseName(x.path) });
+    push({ id: x.id, kind: x.kind, app: x.app, file: baseName(x.path) });
   return out;
 }
 

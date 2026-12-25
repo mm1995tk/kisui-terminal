@@ -20,7 +20,7 @@ shijimi は Claude Code の IDE 連携プロトコルに対応しています。
 | `getOpenEditors` / `getWorkspaceFolders` | 開いているファイル / ルート |
 | `getDiagnostics` | LSP の診断。URI を省略すると全ファイル |
 | `openFile` | ファイルを開く。`startText` / `endText` で範囲を選択 |
-| `openDiff` | 変更を差分で表示する。**Enter で承認、Esc で却下** |
+| `openDiff` | 変更を差分で表示する。**`y` で承認、`n` か `Esc` で却下** |
 | `closeAllDiffTabs` / `close_tab` | 待っている差分を却下して閉じる |
 | `checkDocumentDirty` / `saveDocument` | 未保存かどうかの確認 / 保存 |
 
@@ -135,7 +135,7 @@ shj mark clear [パス]      # 全部、または 1 ファイルの印を消す
 ```
 
 - 印のある行は、行番号の左に紫の `◆` が出て、行のすぐ下に一言の行が 1 行はさまります（紫の文字、薄い紫の地）。はさんだ行には行番号が無く、カーソルも止まりません。分割の差分では、反対の側に空の行をはさんで高さを揃えます。
-- CHANGES の一覧には、印のあるファイルの行に印の数（`◆2`。増減の数の左）が出ます。kisui-terminal のサイドバーの CHANGES にも出ます。
+- CHANGES の一覧には、印のあるファイルの行に印の数（`◆2`。増減の数の左）が出ます。
 - カーソルが印の行にあるときは、下のキーの行（差分モードの外では状態行）に `]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list` が出ます。
 - キー:
 

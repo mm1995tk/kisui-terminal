@@ -30,7 +30,7 @@ func IsSubcommand(arg string) bool {
 }
 
 // FindSocket returns the socket shj talks to: in a terminal of a GUI workspace
-// (SHIJIMI_GUI_WORKSPACE) whose primary terminal runs a shj, that shj's socket;
+// (SHIJIMI_GUI_WORKSPACE) that has an editor linked, that editor's socket;
 // otherwise SHIJIMI_SOCKET when it is set; otherwise, inside a herdr workspace, the link of the pane HERDR_PANE_ID or
 // the only live link of the workspace; otherwise the only live socket of this
 // user. Sockets that do not accept a connection (left behind by an editor that
@@ -76,9 +76,9 @@ func FindSocket() (string, error) {
 	return "", fmt.Errorf(i18n.T("ctl.ambiguous"), core.EnvSocket, len(live), core.EnvSocket)
 }
 
-// guiPrimarySocket returns the link to the shj in the primary terminal of this
-// terminal's GUI workspace, or "" when this is not a GUI terminal or that shj
-// is not running (the link is missing or dangling).
+// guiPrimarySocket returns the link to the editor of this terminal's GUI
+// workspace, or "" when this is not a GUI terminal or no editor is linked (the
+// link is missing or dangling).
 func guiPrimarySocket() string {
 	ws := os.Getenv(core.EnvGUIWorkspace)
 	if ws == "" {

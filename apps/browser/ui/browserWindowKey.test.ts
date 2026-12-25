@@ -22,6 +22,13 @@ const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
 });
 
 describe("ブラウザのタブの Dialog のキー（#459）", () => {
+  it("g G・Home End で、端の行を選ぶ", () => {
+    for (const k of ["g", "Home"])
+      assert.deepEqual(browserWindowKey(key(k)), { kind: "edge", to: "first" });
+    for (const k of ["G", "End"])
+      assert.deepEqual(browserWindowKey(key(k)), { kind: "edge", to: "last" });
+  });
+
   it("j k と ↓ ↑ で選ぶ行を動かし、Enter で行う", () => {
     for (const k of ["j", "ArrowDown"])
       assert.deepEqual(browserWindowKey(key(k)), { kind: "select", step: 1 });
@@ -55,8 +62,8 @@ describe("ブラウザのタブの Dialog のキー（#459）", () => {
       );
   });
 
-  it("タブを作る・閉じる・名前を変える・移すキーは持たない（Workspace switcher がする）", () => {
-    for (const k of ["n", "N", "x", "R", "m", "t", "Tab", "1"])
+  it("タブの操作（作る・閉じる・名前を変える・移す・ペインの並び・別の Window へ移す）のキーは持たない（Workspace switcher と、リーダーの p・d がする）", () => {
+    for (const k of ["a", "d", "p", "n", "N", "x", "R", "m", "t", "Tab", "1"])
       assert.equal(browserWindowKey(key(k)), null, k);
   });
 
@@ -93,12 +100,9 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   });
   const shown = (rows: FooterRow[]) =>
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
-  const footer = (t: BrowserTab) =>
-    browserWindowFooter(browserWindowRows(t), {
-      page: !isNewTab(t),
-      detached: !!t.detached,
-    });
+  const footer = (t: BrowserTab) => browserWindowFooter(browserWindowRows(t));
   const full = tab({
+    zoom: 1.2,
     history: { back: true, forward: true },
     loading: { progress: 50 },
   });
@@ -106,7 +110,7 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
   it("全部効くときは、移動の行と、このページの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(footer(full)), [
       ["Navigate", ["h", "l", "r", "c", "u"]],
-      ["This page", ["y", "e", "s", "/", "b", "B", "i", "a", "d"]],
+      ["This page", ["y", "e", "s", "/", "+", "-", "0", "b", "B", "i"]],
     ]);
   });
 
@@ -123,31 +127,27 @@ describe("browserWindowFooter（Dialog の Key footer の今効く操作。#488�
         "external browser",
         "login",
         "find",
+        "larger",
+        "smaller",
+        "original size",
         "bookmark",
         "bookmarks",
         "DevTools",
-        "panes",
-        "detach",
       ],
     );
   });
 
-  it("Detached Window にあるページでは、d は戻す操作の名前で出る", () => {
-    const items = footer(tab({ detached: "detached-1" }))[1].items;
-    assert.equal(items.at(-1)?.label, "attach");
-  });
-
-  it("今できない操作は出さない（履歴が無ければ h l、読み込み中でなければ c、シークレットなら s）", () => {
+  it("今できない操作は出さない（履歴が無ければ h l、読み込み中でなければ c、シークレットなら s、元の大きさなら 0）", () => {
     assert.deepEqual(shown(footer(tab({ incognito: true }))), [
       ["Navigate", ["r", "u"]],
-      ["This page", ["y", "e", "/", "b", "B", "i", "a", "d"]],
+      ["This page", ["y", "e", "/", "+", "-", "b", "B", "i"]],
     ]);
   });
 
   it("新しいタブのページは、ページが無いので、URL を打つ u と、ブックマークの一覧 B だけ", () => {
     assert.deepEqual(shown(footer(tab({ url: NEW_TAB_URL }))), [
       ["Navigate", ["u"]],
-      ["This page", ["B", "a"]],
+      ["This page", ["B"]],
     ]);
   });
 

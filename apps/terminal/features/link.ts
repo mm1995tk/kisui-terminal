@@ -18,8 +18,8 @@
 //   ターミナルのタブ（serve のワークスペース）ごと閉じる。#453）ので、ここでは知らせも出さず、何も待たない。
 //   ターミナルが serve から無くなったと分かったら（term.attach などが not_found）、Enter にも応えない。
 //   欄は、ワークスペースの一覧から消えたときに TermGroup が外す。
-// - 終わっても serve にターミナルが残るのは、kisui pane open のコマンドが終わったとき（出力を読めるように、serve が
-//   ペインごとの印で残す）。このときだけ知らせを出して、Enter で term.restart する（そのペインの最後の cwd、
+// - 終わっても serve にターミナルが残るのは、kisui pane open のコマンドが終わったとき（出力を読めるように）と、
+//   保存していないもののある App の横に、代わりのシェルを始められないとき（serve がペインごとの印で残す）。このときだけ知らせを出して、Enter で term.restart する（そのペインの最後の cwd、
 //   分からなければ start_dir でシェルが始まる。termId はそのまま）。
 //
 // DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。
@@ -155,7 +155,7 @@ export class TermLink {
   input(data: Uint8Array): void {
     const id = this.termId;
     if (this.exited) {
-      // 残った欄（kisui pane open のコマンドが終わった）だけ、Enter で新しいシェルを開く
+      // serve が残した欄だけ、Enter で新しいシェルを開く
       if (!this.gone && data.includes(13)) void this.restart();
       return;
     }
@@ -163,6 +163,14 @@ export class TermLink {
     this.port
       .request("term.input", { termId: id, data: encodeBase64(data) })
       .catch((e) => this.failed("term.input", id, e));
+  }
+
+  /**
+   * シェルに、フォルダ path へ移ってもらう。打ちかけの行は消える。シェルのほかのプログラムが前面にいるなどで断られたら、何も打たずに
+   * 投げる（term.cd。理由は cdRefusal）。
+   */
+  async cd(path: string): Promise<void> {
+    await this.port.request("term.cd", { termId: this.termId, path });
   }
 
   /** shj からの通知。 */
@@ -233,7 +241,7 @@ export class TermLink {
     if (r === "missing") this.markExited(true);
   }
 
-  /** コマンドが終わって残った欄。term.restart で同じ termId に新しいシェルを始める。 */
+  /** serve が、終わっても残した欄。term.restart で同じ termId に新しいシェルを始める。 */
   private async restart(): Promise<void> {
     if (this.restarting) return;
     this.restarting = true;

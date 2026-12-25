@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
@@ -18,17 +17,6 @@ func (a *Core) handleCtl(m CtlCall) []Effect {
 	switch m.Req.Cmd {
 	case "diff":
 		resp = CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
-		f := a.Gd.ByAbs[m.Req.Path]
-		if m.Req.Path != "" && a.ChangesListInGUI() && !a.Gd.Loading && f != nil {
-			// A file of the list (the GUI sidebar shows it): open it as the list does,
-			// also when it is deleted (nothing to open then). The mode stays, the PR
-			// one too; any other request (shj diff) is a diff against HEAD.
-			if a.Gd.Base == BaseHead {
-				cmd = a.diffWithHead() // refreshes, as before
-			}
-			cmd = Batch(cmd, a.OpenChange(f))
-			break
-		}
 		cmd = a.diffWithHead()
 		if m.Req.Path != "" {
 			if !a.OpenFile(m.Req.Path) {
@@ -38,8 +26,7 @@ func (a *Core) handleCtl(m CtlCall) []Effect {
 			cmd = Batch(cmd, a.SetFocus(FocusEditor))
 		}
 	case "open":
-		// What the GUI file tree asks for when a file is pressed: open the file
-		// (an absolute path) and give the keys to the editor.
+		// Open the file (an absolute path) and give the keys to the editor.
 		if !filepath.IsAbs(m.Req.Path) {
 			resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 			break
@@ -53,8 +40,6 @@ func (a *Core) handleCtl(m CtlCall) []Effect {
 		cmd = a.SetFocus(FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
-	case "changes-key":
-		resp, cmd = a.ctlChangesKey(m.Req.Line)
 	case "point":
 		resp, cmd = a.ctlPoint(m.Req)
 	case "tour":
@@ -65,37 +50,6 @@ func (a *Core) handleCtl(m CtlCall) []Effect {
 		resp = CtlAnswer{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd), OK: false, Message: msg.Msg{Key: "", Args: nil}}
 	}
 	return append([]Effect{ReplyCtl{To: m.Reply, Resp: resp}}, cmd...)
-}
-
-// ctlChangesKey handles a key the GUI pressed in its CHANGES list that only
-// the shj can act on (s, r, R, x, Space and ":"): it is handled as if it was
-// pressed with the focus on our own list. It is refused unless the GUI shows
-// the list (the diff mode, with the GUI listing the changes of its base).
-func (a *Core) ctlChangesKey(line string) (CtlAnswer, []Effect) {
-	var k keys.Key
-	switch line {
-	case "s", "r", "R", "x", ":":
-		k = keys.Key{
-			Code:        rune(line[0]),
-			Text:        line,
-			ShiftedCode: 0,
-			BaseCode:    0,
-			Mod:         0,
-			Repeat:      false,
-		}
-	case "space":
-	default:
-		return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("changes-key " + line), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	if !a.ChangesListInGUI() {
-		return CtlAnswer{Error: msg.T("ctl.nochangeslist"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	a.GUI.changesSpace = false
-	if line == "space" {
-		a.GUI.changesSpace = true
-		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
-	}
-	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.handleChangesKey(k)
 }
 
 // ReviewToRoot turns a repository-relative review path into one relative to
@@ -154,10 +108,16 @@ func (a *Core) ctlExec(line string) (CtlAnswer, []Effect) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
 	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
+	before, refused := a.yesNo(), a.closing.refused
 	cmd := a.ExecCommand(line)
-	a.tellRefused() // now, not at the end of the round: the answer says it
-	// Only a key press clears this, so it must not carry over to a person.
-	a.closing.tab = false
+	a.tellRefused()             // now, not at the end of the round: the answer says it
+	a.closing.refused = refused // an agent that is refused is not a person who chooses
+	if q := a.yesNo(); q != nil && q != before {
+		// a question that the person did not ask for: an answer to it would be
+		// taken for theirs
+		a.answered()
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+	}
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.Cmd.close()

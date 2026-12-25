@@ -20,7 +20,7 @@ shijimi supports Claude Code's IDE integration protocol, the same protocol used 
 | `getOpenEditors` / `getWorkspaceFolders` | Open files / roots |
 | `getDiagnostics` | LSP diagnostics. All files if the URI is omitted |
 | `openFile` | Open a file. Select a range with `startText` / `endText` |
-| `openDiff` | Show a change as a diff. **Enter approves, Esc rejects** |
+| `openDiff` | Show a change as a diff. **`y` approves, `n` or `Esc` rejects** |
 | `closeAllDiffTabs` / `close_tab` | Reject and close pending diffs |
 | `checkDocumentDirty` / `saveDocument` | Check whether there are unsaved changes / save |
 
@@ -135,7 +135,7 @@ shj mark clear [path]      # remove all the marks, or those of one file
 ```
 
 - A line with a mark has a purple `◆` left of its line number, and its text on a row of its own right under it (purple text on a light purple background). The row has no line number and the cursor does not stop on it. In a split diff, the other side gets an empty row there so that the two sides stay level.
-- The CHANGES list shows how many marks each file has (`◆2`, left of the numbers of added and deleted lines). The CHANGES of kisui-terminal's sidebar shows them too.
+- The CHANGES list shows how many marks each file has (`◆2`, left of the numbers of added and deleted lines).
 - When the cursor is on a line with a mark, the row of keys at the foot (the status line outside diff mode) shows `]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list`.
 - The keys:
 

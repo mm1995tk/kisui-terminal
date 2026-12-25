@@ -1,7 +1,7 @@
 // `kisui workspace`（#512）：Pane の中のコマンドが Window に頼む、Workspace の一覧と操作（new・rename・close・move・show）。
 // commands/windowRun.ts の受け持ちの表を作る。行うことは、キー操作の Command（workspace.new・workspace.rename・workspace.close・
 // workspace.move と、workspace.step・workspace.nth・workspace.last の行き先）と同じで、違いは、相手の Workspace を引数（id か名前）で
-// 指すことと、Dialog を出さないこと。Dialog を開くだけの workspace.switch は CLI にしない。画面にも Tauri にも触らない。
+// 指すことと、Dialog を出さないこと。画面で選ぶだけの workspace.switch は CLI にしない。画面にも Tauri にも触らない。
 //
 // 届く範囲：Workspace は Machine をまたいで Tab を束ねるので、Tab ごとに決める（sessions/machines.ts の windowReachAllowed。`kisui tab` と同じ）。
 //   - Machine from の Pane に見える・指せる Workspace は、届く Tab を 1 つでも持つものと、Tab の無いもの。Tab の数は、届く Tab だけを数える。
@@ -68,6 +68,8 @@ export function createWorkspaceCommands(deps: {
     | "goRow"
   >;
   tabs: Pick<Tabs, "activateTab">;
+  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
+  hasUnrunSql(id: string): boolean;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、指せない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -199,10 +201,23 @@ export function createWorkspaceCommands(deps: {
           throw new WindowCommandError(
             T("wsCli.err.closeFocus", { from: labelOf(c.from) }),
           );
-        const r = await deps.workspaces.closeWorkspaceNow(g.id, force);
-        if (r === "running")
+        if (
+          !force &&
+          g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql(r.id))
+        )
           throw new WindowCommandError(
-            T("wsCli.err.running", { name: displayName(g) }),
+            T("wsCli.err.sql", { name: displayName(g) }),
+            CODE_BUSY,
+          );
+        const r = await deps.workspaces.closeWorkspaceNow(
+          g.id,
+          force && "unsaved",
+        );
+        if (r === "running" || r === "unsaved")
+          throw new WindowCommandError(
+            T(r === "running" ? "wsCli.err.running" : "wsCli.err.unsaved", {
+              name: displayName(g),
+            }),
             CODE_BUSY,
           );
         return { id: g.id };

@@ -14,7 +14,6 @@ import {
   untrack,
 } from "solid-js";
 
-import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {
   Workspace,
   WorkspaceId,
@@ -24,6 +23,17 @@ import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
+import {
+  closeRefusal,
+  type CloseForce,
+  type CloseRefusal,
+} from "../sessions/closing.ts";
+import {
+  CLOSE_CHECK_MS,
+  worstOf,
+  type AskPlace,
+  type CloseAsk,
+} from "./closeAsk.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
@@ -66,8 +76,8 @@ import { loadOrder } from "./order.ts";
 import {
   band,
   buildSidebar,
-  gwsOfShjFocus,
-  gwsWithoutShjFocus,
+  gwsOfServeFocus,
+  gwsWithoutServeFocus,
   gwsRows,
   health,
   isTermless,
@@ -77,6 +87,11 @@ import {
   type Step,
   type WorkspaceFocus,
 } from "./rows.ts";
+
+/** 今いる所を決めたのは、人か、アプリか（createWorkspaces の arrival）。 */
+export interface Arrival {
+  by: "user" | "app";
+}
 
 /** createWorkspaces が返す持ち物。 */
 export type Workspaces = ReturnType<typeof createWorkspaces>;
@@ -107,6 +122,8 @@ export function createWorkspaces(deps: {
   micAlways?: (target: string) => boolean;
   /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
   detached?: (ref: TabRef) => boolean;
+  /** DB のタブ id に、まだ実行していない SQL があるか（ワークスペースを閉じる問いに添える）。渡さなければ、無い */
+  hasUnrunSql?: (id: string) => boolean;
 }) {
   const { store, setFocusError, focusTerminal, closeTabView } = deps;
   const {
@@ -118,7 +135,7 @@ export function createWorkspaces(deps: {
     fixedOf,
     colors,
     statusOf,
-    shjFocuses,
+    serveFocuses,
     connectsBegun,
   } = deps.sessions;
   const { tabs, tabsReady, setTabs } = deps.browserTabs;
@@ -148,8 +165,8 @@ export function createWorkspaces(deps: {
   );
   /**
    * いま居る GUI のワークスペースの id（#307）。今いるワークスペースは、これだけで決まる（ターミナルのタブの有無によらない）。
-   * 変わるのは、ユーザーが移ったとき（帯・キー・タブを選ぶ。ターミナルのタブなら shj が受け付けたあと）と、
-   * 今のワークスペースが無くなったとき（閉じた・起動した直後で、まだ無い）だけ。タブを閉じても、shj のフォーカスが変わっても移らない
+   * 変わるのは、ユーザーが移ったとき（帯・キー・タブを選ぶ。ターミナルのタブなら kisui serve が受け付けたあと）と、
+   * 今のワークスペースが無くなったとき（閉じた・起動した直後で、まだ無い）だけ。タブを閉じても、kisui serve のフォーカスが変わっても移らない
    */
   const [currentId, setCurrentId] = createSignal<string | null>(null);
   /** GUI がフォーカスしているワークスペース */
@@ -171,9 +188,29 @@ export function createWorkspaces(deps: {
     null,
     { equals: (a, b) => a?.target === b?.target && a?.id === b?.id },
   );
-  /** ワークスペース gid に入る。term を渡せば、そのターミナルのタブを最後に使ったものにする（focus がそれになる）。 */
-  function enter(gid: string, term?: { target: string; ws: WorkspaceId }) {
+  /**
+   * 今いる所を最後に決めたのは、人（サイドバー・キー・Dialog・`kisui` コマンド）か、アプリ（起動した直後に、kisui serve のフォーカスや並びの
+   * 最初へ入る・一覧が空のマシンにワークスペースを作って入る）か。まだ決めていなければ undefined。決めるたびに新しい値になる。
+   * 人のときは、移り終える前（kisui serve の返事を待つ前）に変わる。アプリが入った所は仮のもので、起動する前に選んでいたタブに
+   * 戻ってよい（lastTab.ts）
+   */
+  const [arrival, setArrival] = createSignal<Arrival | undefined>();
+  const arrive = (by: Arrival["by"]) => setArrival({ by });
+  /**
+   * ワークスペース gid に入る。term を渡せば、そのターミナルのタブを最後に使ったものにする（focus がそれになる）。
+   * 今いる所に入り直すだけなら、人が選んだことにはしない（出ている Pane にキーが向いただけでも、ここを通る。tabPanes.ts の activate）。
+   */
+  function enter(
+    gid: string,
+    term?: { target: string; ws: WorkspaceId },
+    by: Arrival["by"] = "user",
+  ) {
+    const f = untrack(focus);
+    const stays =
+      untrack(currentId) === gid &&
+      (!term || (f?.target === term.target && f.id === term.ws));
     batch(() => {
+      if (by === "app" || !stays) arrive(by);
       if (term) setGws((x) => setActiveTerm(x, term.target, term.ws));
       setCurrentId(gid);
     });
@@ -183,30 +220,17 @@ export function createWorkspaces(deps: {
   let switching = false;
   /** 移している途中の行き先（switching の間だけ。マシンのワークスペースの key。termKey） */
   let switchingTo: string | undefined;
-  // workspace.step で続けて移っている間か（リーダーを閉じるまで）。この間はファイルツリーと CHANGES を出さず、
+  // workspace.step で続けて移っている間か（リーダーを閉じるまで）。この間は App がサイドバーに出すものを隠し、
   // 1 つ移るごとにサイドバーが伸び縮みしないようにする（#140）
   const [walking, setWalking] = createSignal(false);
 
-  /** ワークスペースのフォルダ。フォルダ未定なら null、ワークスペースが分からなければ undefined。 */
-  function folderOf(
-    target: string,
-    id: WorkspaceId,
-  ): string | null | undefined {
-    return workspaces()[target]?.find((w) => w.id === id)?.folder;
-  }
-
-  /** ワークスペースのフォルダ（未定・分からなければ undefined）。 */
-  function rootOf(target: string, id: WorkspaceId): string | undefined {
-    return folderOf(target, id) ?? undefined;
-  }
-
   /**
-   * shj のフォーカスを GUI のフォーカスに合わせ直す（食い違うと、そのワークスペースのファイルや CHANGES の操作が無視される）。
+   * kisui serve のフォーカスを GUI のフォーカスに合わせ直す。
    * GUI のフォーカスのマシンへ、今のワークスペースを workspace.focus で送り直す。送るのは、
    * inFlightTo を渡したときは、それ（捨てた移動の行き先のマシン）が GUI のフォーカスのマシンのとき
-   * （返事がまだなので、shj のフォーカスは知っているものと違わない）。渡さないときは、知っている shj のフォーカスが違うとき。
+   * （返事がまだなので、kisui serve のフォーカスは知っているものと違わない）。渡さないときは、知っている kisui serve のフォーカスが違うとき。
    */
-  function resyncShjFocus(inFlightTo?: string) {
+  function resyncServeFocus(inFlightTo?: string) {
     const f = focus();
     const fs = f ? sessions()[f.target] : undefined;
     if (!f || !fs) return;
@@ -223,12 +247,17 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * shj に workspace.focus を送り、受け付けられたら GUI のフォーカスも移す。移れなければ、理由を知らせる。
+   * kisui serve に workspace.focus を送り、受け付けられたら GUI のフォーカスも移す。移れなければ、理由を知らせる。
    * 出ている知らせは消さない（ほかの操作の続きで移るときに、その操作が出した知らせを残すため）。
    */
-  async function moveFocus(target: string, id: WorkspaceId) {
+  async function moveFocus(
+    target: string,
+    id: WorkspaceId,
+    by: Arrival["by"] = "user",
+  ) {
     const s = sessions()[target];
     if (!s) return;
+    if (by === "user") arrive(by);
     const seq = ++focusSeq; // 続けて押したら、最後に押したものだけを使う
     switching = true;
     switchingTo = termKey(target, id);
@@ -238,12 +267,12 @@ export function createWorkspaces(deps: {
       switching = false;
       // そのターミナルのタブを持つ GUI のワークスペースに入り、そのタブを出す（右のペインは focus から決まる）
       const g = gwsOfTerm(untrack(gws), target, id);
-      if (g) enter(g.id, { target, ws: id });
+      if (g) enter(g.id, { target, ws: id }, by);
     } catch (e) {
       if (seq !== focusSeq) return;
       switching = false;
       // フォーカスしているワークスペースを閉じた返事を待つあいだに押して失敗した、など
-      resyncShjFocus();
+      resyncServeFocus();
       setFocusError({
         title: T("err.workspace.focus", { machine: labelOf(target) }),
         error: e instanceof Error ? e.message : String(e),
@@ -275,9 +304,9 @@ export function createWorkspaces(deps: {
    * 見出しの [+]。フォルダ未定のワークスペースを作ってフォーカスし、そのターミナルにキーを向ける。
    * フォルダは、そのターミナルで cd すると決まる。
    */
-  function createWorkspace(target: string) {
+  function createWorkspace(target: string, by: Arrival["by"] = "user") {
     // 新しいワークスペースは、ターミナルのタブ 1 つを持って、並びの一番下に入る
-    return createMachineWorkspace(target, "err.workspace.create", (id) =>
+    return createMachineWorkspaceBy(by, target, "err.workspace.create", (id) =>
       setGws((g) => addWorkspace(g, target, id)),
     );
   }
@@ -285,9 +314,11 @@ export function createWorkspaces(deps: {
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Dialog の n）・ターミナルのタブを足す（「+」・t n）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
+   * ワークスペースを作る（リーダーの w の Workspace switcher の n）・ターミナルのタブを足す（空のタブの「ターミナル」・`tab.new`）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
+   * by は、人が作るのか、アプリが自分で作るのか（arrival）。
    */
-  async function createMachineWorkspace(
+  async function createMachineWorkspaceBy(
+    by: Arrival["by"],
     target: string,
     errKey: "err.workspace.create" | "err.tab.add",
     place: (id: WorkspaceId) => void,
@@ -300,6 +331,7 @@ export function createWorkspaces(deps: {
   ): Promise<WorkspaceId | undefined> {
     const s = sessions()[target];
     if (!s) return undefined;
+    if (by === "user") arrive(by);
     setFocusError(null);
     try {
       const { id } = argv
@@ -325,7 +357,7 @@ export function createWorkspaces(deps: {
       if (!untrack(workspaces)[target]?.some((w) => w.id === id))
         justCreated.add(termKey(target, id));
       place(id);
-      await moveFocus(target, id); // 名前を付けられなかった知らせは、移ったあとも残す
+      await moveFocus(target, id, by); // 名前を付けられなかった知らせは、移ったあとも残す
       if (focus()?.id === id) focusTerminal();
       return id;
     } catch (e) {
@@ -337,26 +369,105 @@ export function createWorkspaces(deps: {
     }
   }
 
-  // 閉じる前に確認している（プログラムが動いている）ワークスペース
-  const [confirmClose, setConfirmClose] = createSignal<{
-    gws: string;
-    name: string;
-  } | null>(null);
+  /** 人が、マシンにワークスペース（ターミナルのタブ）を 1 つ作る（createMachineWorkspaceBy）。 */
+  const createMachineWorkspace = createMachineWorkspaceBy.bind(null, "user");
+
+  // 閉じてよいかを聞いているワークスペース
+  const [confirmClose, setConfirmClose] = createSignal<CloseAsk | null>(null);
+  /** 聞いた回数。失うものを調べている間に、聞くのをやめた・別のものを聞いたら、前の分は捨てる */
+  let asks = 0;
+  // 聞いているワークスペースが、ほかの理由で無くなったら、聞くのをやめる
+  createEffect(() => {
+    const c = confirmClose();
+    if (!c || gws().list.some((g) => g.id === c.gws)) return;
+    cancelClose();
+    // 帯の中の問いに向いていたキーを、ペインに戻す
+    if (c.place === "sidebar") focusTerminal();
+  });
+  /** 聞くのをやめる。 */
+  function cancelClose() {
+    asks++;
+    setConfirmClose(null);
+  }
 
   /**
-   * 帯の [×]。GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。
-   * プログラムが動いていれば断られるので、確認の Dialog を出す（force は Dialog で「終わらせて閉じる」を押したとき。残りのタブは Dialog の後に続ける）。
+   * ワークスペースを閉じてよいかを place で聞く（帯の ✕・Workspace switcher の x・Command workspace.close）。中に Pane が 1 つでもあれば
+   * 聞き、Pane が 1 つも無い（タブが無い・空のタブだけの）ワークスペースは聞かずに閉じる。1 回で済むように、動いているプログラムと保存していないものを先に調べて、
+   * 何を失うかも一緒に聞く。答えは answerClose。
+   */
+  async function askCloseWorkspace(gid: string, place: AskPlace = "dialog") {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    if (!g) return;
+    cancelClose();
+    if (g.tabs.every((r) => r.kind === "empty")) {
+      await closeWorkspace(gid, false, place);
+      return;
+    }
+    const turn = asks;
+    const checks = termsOf(g).flatMap((r) =>
+      states()[r.target]?.kind === "connected"
+        ? [sessions()[r.target]!.closeCheck(r.ws)]
+        : [],
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const lost = worstOf(
+      await Promise.race([
+        Promise.all(checks),
+        new Promise<never[]>((done) => {
+          timer = setTimeout(() => done([]), CLOSE_CHECK_MS);
+        }),
+      ]),
+    );
+    clearTimeout(timer);
+    if (turn !== asks || !untrack(gws).list.some((x) => x.id === gid)) return;
+    const sql = g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql?.(r.id));
+    setConfirmClose({
+      place,
+      gws: gid,
+      name: displayName(g),
+      loss: lost ?? (sql ? "sql" : undefined),
+    });
+  }
+
+  /** 閉じてよいかの問い（confirmClose）に答えた。確かめたこと（loss）までは、終わらせて閉じる。 */
+  function answerClose(yes: boolean) {
+    const c = untrack(confirmClose);
+    cancelClose();
+    if (!c) return;
+    // 帯の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）
+    if (c.place === "sidebar") focusTerminal();
+    if (yes)
+      void closeWorkspace(
+        c.gws,
+        c.loss === "running" || c.loss === "unsaved" ? c.loss : false,
+        c.place,
+      );
+  }
+
+  /**
+   * GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。人には先に聞く（askCloseWorkspace）。
+   * 聞いていないこと（プログラムが動いている・保存していない App がある）で断られたら、place で聞き直す（force は、聞いたこと。残りのタブは答えの後に続ける）。
    * マシンにつながっていないタブは、閉じられないので記録から外すだけ（マシンのワークスペースは残り、つながったらまた新しいワークスペースになる）。
    * 中のタブを全部閉じたら、ワークスペースを並びから外す（タブを閉じるだけではワークスペースは残るので。空のワークスペースもこれで閉じる。#307）。
    * 今いるワークスペースを閉じたら、サイドバーの 1 列で隣のワークスペース（マシンが違ってもよい）に移る。
    */
-  async function closeWorkspace(gid: string, force = false) {
+  async function closeWorkspace(
+    gid: string,
+    force: CloseForce = false,
+    place: AskPlace = "dialog",
+  ) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     setFocusError(null);
     try {
-      if ((await closeWorkspaceNow(gid, force)) === "running")
-        setConfirmClose({ gws: gid, name: displayName(g) });
+      const done = await closeWorkspaceNow(gid, force);
+      if (done === "running" || done === "unsaved")
+        setConfirmClose({
+          place,
+          gws: gid,
+          name: displayName(g),
+          loss: done,
+        });
     } catch (e) {
       setFocusError({
         title: T("err.workspace.close", { name: displayName(g) }),
@@ -366,14 +477,14 @@ export function createWorkspaces(deps: {
   }
 
   /**
-   * ワークスペース gid を、確認の Dialog を出さずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
-   * CLI の `kisui workspace close`（#512）が使う。プログラムが動いていて force でなければ、閉じずに "running" を返す（Dialog を出すかは
+   * ワークスペース gid を、人に聞かずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
+   * CLI の `kisui workspace close`（#512）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。ワークスペースがもう無ければ "gone"。
    */
   async function closeWorkspaceNow(
     gid: string,
-    force: boolean,
-  ): Promise<"closed" | "running" | "gone"> {
+    force: CloseForce,
+  ): Promise<"closed" | CloseRefusal | "gone"> {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return "gone";
     const wasCurrent = untrack(currentId) === gid;
@@ -399,11 +510,8 @@ export function createWorkspaces(deps: {
           if (untrack(currentId) === gid) setCurrentId(next?.gws ?? null);
         });
       } catch (e) {
-        const d =
-          e instanceof RpcError && e.code === ErrorCode.Busy
-            ? (e.data as { reason?: string } | undefined)
-            : undefined;
-        if (d?.reason === "running" && !force) return "running";
+        const refused = closeRefusal(e, force);
+        if (refused) return refused;
         throw e;
       }
     } finally {
@@ -476,15 +584,18 @@ export function createWorkspaces(deps: {
     if (deps.browser && !tabsReady()) return;
     const r = rows().find(isTermless);
     setLanding(null);
-    if (r) untrack(() => showGws(r.gws));
-    else untrack(() => void createWorkspace(target));
+    if (r) untrack(() => showGws(r.gws, "app"));
+    else untrack(() => void createWorkspace(target, "app"));
   });
-  /** ターミナルのタブを持たないワークスペースへ移る（ブラウザのタブがあればそのページに、空ならタブが無いことを伝える画面にキーを向ける）。shj には何も送らない。 */
-  function showGws(gid: string) {
+  /** ターミナルのタブを持たないワークスペースへ移る（ブラウザのタブがあればそのページに、空ならタブが無いことを伝える画面にキーを向ける）。kisui serve には何も送らない。 */
+  function showGws(gid: string, by: Arrival["by"] = "user") {
     // 行に出ないワークスペース（内蔵ブラウザを使わないときの、ブラウザのタブの記録だけのもの）へは移らない
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (g && termsOf(g).length === 0 && !landable(g)) return;
-    setCurrentId(gid);
+    batch(() => {
+      arrive(by);
+      setCurrentId(gid);
+    });
     focusTerminal();
   }
   /** サイドバーの行 r のワークスペースへ移る。ターミナルのタブがあればそのタブ、無ければブラウザのタブのページ。 */
@@ -555,21 +666,21 @@ export function createWorkspaces(deps: {
         );
   });
   /**
-   * 今のワークスペースが無いとき（起動した直後・閉じて移り先も無いとき）は、shj のフォーカスのターミナルのタブを持つワークスペースに入る。
-   * 記録が読めた・一覧の知らせで整理が済んだ（gws が変わった）・shj のフォーカスが分かった（shjFocusChanged）たびに試す。
+   * 今のワークスペースが無いとき（起動した直後・閉じて移り先も無いとき）は、kisui serve のフォーカスのターミナルのタブを持つワークスペースに入る。
+   * 記録が読めた・一覧の知らせで整理が済んだ（gws が変わった）・kisui serve のフォーカスが分かった（serveFocusChanged）たびに試す。
    * 今のワークスペースがあるうちは、何もしない
    */
-  function adoptShjFocus() {
+  function adoptServeFocus() {
     const id = untrack(currentId);
     const list = untrack(gws);
     if (id !== null && list.list.some((g) => g.id === id)) return;
-    const hit = gwsOfShjFocus(list, shjFocuses());
+    const hit = gwsOfServeFocus(list, serveFocuses());
     if (hit) {
-      enter(hit.gws.id, hit.term);
+      enter(hit.gws.id, hit.term, "app");
       return;
     }
-    // どのマシンの shj もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
-    const first = gwsWithoutShjFocus(
+    // どのマシンの kisui serve もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
+    const first = gwsWithoutServeFocus(
       untrack(rows),
       Object.entries(untrack(sessions)).map(([t, s]) => ({
         health: health(untrack(states)[t]),
@@ -579,14 +690,14 @@ export function createWorkspaces(deps: {
       // ブラウザのタブだけのワークスペースの行が無いので、並びの最初を取り違えないように待つ
       untrack(connectsBegun) && !(deps.browser && !untrack(tabsReady)),
     );
-    if (first && first !== "wait") enter(first.gws, first.term);
+    if (first && first !== "wait") enter(first.gws, first.term, "app");
     else if (id !== null) setCurrentId(null);
   }
-  createEffect(on(gws, () => adoptShjFocus()));
+  createEffect(on(gws, () => adoptServeFocus()));
   // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す（ブラウザのタブを読み終えたときも）
-  createEffect(on([states, connectsBegun, tabsReady], () => adoptShjFocus()));
-  // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの shj のフォーカスも合わせる
-  // （食い違うと、そのワークスペースのファイルや CHANGES の操作が無視される）。移る途中（switching）は、その返事に任せる
+  createEffect(on([states, connectsBegun, tabsReady], () => adoptServeFocus()));
+  // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの kisui serve のフォーカスも合わせる
+  // 。移る途中（switching）は、その返事に任せる
   createEffect(
     on(focus, (f) => {
       if (!f || switching) return;
@@ -614,7 +725,7 @@ export function createWorkspaces(deps: {
 
   /**
    * キーでワークスペースを移る（設定の Shortcut の workspace.step）。移ったら、そのワークスペースの欄にキーを向ける
-   * （shj が動いているワークスペースなら、shj にキーが届く）。
+   * （kisui serve が動いているワークスペースなら、kisui serve にキーが届く）。
    */
   async function goWorkspace(target: string, id: WorkspaceId) {
     // 返事を待つあいだに続けて押されたら、ここを起点に次を決める（focus() はまだ前のまま）
@@ -665,13 +776,13 @@ export function createWorkspaces(deps: {
     return true;
   }
 
-  // ワークスペースを作るマシンを選んでいる Dialog（リーダーの w の Dialog の n）
+  // ワークスペースを作るマシンを選んでいる Dialog（リーダーの w の Workspace switcher の n）
   const [pickingMachine, setPickingMachine] = createSignal(false);
-  // ワークスペースの種類（ターミナルかブラウザか）を選んでいる Dialog（リーダーの w の Dialog の n。内蔵ブラウザを有効にしているとき）
+  // ワークスペースの種類（ターミナルかブラウザか）を選んでいる Dialog（リーダーの w の Workspace switcher の n。内蔵ブラウザを有効にしているとき）
   const [pickingKind, setPickingKind] = createSignal(false);
 
   /**
-   * リーダーの w の Dialog の n。内蔵ブラウザを有効にしていれば、先にターミナルかブラウザかを選ぶ（#257）。無効なら、ターミナルのワークスペースを作る。
+   * リーダーの w の Workspace switcher の n。内蔵ブラウザを有効にしていれば、先にターミナルかブラウザかを選ぶ（#257）。無効なら、ターミナルのワークスペースを作る。
    */
   function newWorkspace() {
     if (deps.browser) setPickingKind(true);
@@ -747,7 +858,7 @@ export function createWorkspaces(deps: {
   } | null>(null);
   const [wsRenameError, setWsRenameError] = createSignal<string | undefined>();
 
-  /** 帯の名前をその場で変える入力欄を開く（帯の鉛筆・メニュー、リーダーの w の Dialog の r は行の中で変える。workspace.rename）。gid は GUI のワークスペースの id。 */
+  /** 帯の名前をその場で変える入力欄を開く（帯の鉛筆・メニュー、リーダーの w の Workspace switcher の r は行の中で変える。workspace.rename）。gid は GUI のワークスペースの id。 */
   function openWorkspaceRename(gid: string) {
     const g = gws().list.find((x) => x.id === gid);
     if (!g) return;
@@ -807,49 +918,47 @@ export function createWorkspaces(deps: {
     // （ブラウザのタブを読み終えたら、そこへ移る。上の effect）
     if (ws.length === 0) {
       if (untrack(gws).list.some(landable)) setLanding(target);
-      else void createWorkspace(target);
+      else void createWorkspace(target, "app");
     }
   }
 
   /**
-   * マシンの shj のフォーカスが分かった・変わった。今いるワークスペースが無いときだけ（起動した直後）、そのタブのワークスペースに入る。
+   * マシンの kisui serve のフォーカスが分かった・変わった。今いるワークスペースが無いときだけ（起動した直後）、そのタブのワークスペースに入る。
    * 今いるワークスペースがあれば移らない（GUI のワークスペースを決めるのは GUI。#307）
    */
-  function shjFocusChanged() {
-    adoptShjFocus();
+  function serveFocusChanged() {
+    adoptServeFocus();
   }
 
   return {
     /** GUI のフォーカス（今いるワークスペースで出すターミナルのタブ。無ければ null） */
     focus,
-    /** workspace.focus の返事を待っている（ワークスペースを移している途中）か */
-    isSwitching: () => switching,
     /** ワークスペースを移している途中なら、その行き先のターミナルのタブの key（termKey。途中でなければ undefined） */
     switchingTo: () => (switching ? switchingTo : undefined),
     /**
      * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
-     * shj のフォーカスが GUI のフォーカスと違えば、送り直す
+     * kisui serve のフォーカスが GUI のフォーカスと違えば、送り直す
      */
     cancelSwitch: () => {
       if (!switching) return;
       focusSeq++;
       switching = false;
       switchingTo = undefined;
-      resyncShjFocus();
+      resyncServeFocus();
     },
     /** workspace.step で続けて移っている間か（リーダーを閉じるまで） */
     walking,
-    /** リーダーを閉じた。続けて移る間は出さずにいたファイルツリーを、行き先のワークスペースの分だけ出す */
+    /** リーダーを閉じた。続けて移る間は隠していた、App がサイドバーに出すものを出す */
     endWalk: () => setWalking(false),
-    folderOf,
-    rootOf,
     focusWorkspace,
     switchWorkspace,
     createWorkspace,
     createMachineWorkspace,
-    /** 閉じる前に確認している（プログラムが動いている）ワークスペース */
+    /** 閉じてよいかを聞いているワークスペース（無ければ null） */
     confirmClose,
-    cancelClose: () => setConfirmClose(null),
+    cancelClose,
+    askCloseWorkspace,
+    answerClose,
     closeWorkspace,
     closeWorkspaceNow,
     moveWorkspace,
@@ -860,8 +969,12 @@ export function createWorkspaces(deps: {
     /** いま居る GUI のワークスペースの id（無ければ null）。今いるワークスペースはこれだけで決まる（#307） */
     currentId,
     currentGws,
-    /** ワークスペース gid に入る（term を渡せば、そのターミナルのタブを出す）。shj には、focus が変われば合わせる */
+    /** ワークスペース gid に入る（term を渡せば、そのターミナルのタブを出す）。kisui serve には、focus が変われば合わせる */
     enter,
+    /** 今いる所を最後に決めたのは、人か、アプリか（まだ決めていなければ undefined） */
+    arrival,
+    /** 今いるワークスペースの中で、人がページのタブを選んだ（kisui serve を通らない移り方） */
+    chosen: () => arrive("user"),
     /** いま居るのが、タブが 1 つも無い空のワークスペースか */
     currentEmpty,
     showGws,
@@ -895,7 +1008,7 @@ export function createWorkspaces(deps: {
       const next = moveBefore(untrack(gws), gid, before);
       if (next) setGws(next);
     },
-    /** ワークスペースを作るマシンを選んでいる途中か（リーダーの w の Dialog の n） */
+    /** ワークスペースを作るマシンを選んでいる途中か（リーダーの w の Workspace switcher の n） */
     pickingMachine,
     closeMachinePicker: () => setPickingMachine(false),
     /** ワークスペースの種類（ターミナルかブラウザか）を選んでいる途中か */
@@ -924,6 +1037,6 @@ export function createWorkspaces(deps: {
     submitWorkspaceRename,
     cancelWorkspaceRename,
     firstList,
-    shjFocusChanged,
+    serveFocusChanged,
   };
 }

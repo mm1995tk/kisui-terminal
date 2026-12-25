@@ -628,10 +628,10 @@ func cardTable() areaTable {
 func proposalTable() areaTable {
 	return areaTable{title: "areakey.proposal.title", rows: []keyNode{
 		{
-			key:   "enter",
-			also:  []string{"y"},
+			key:   "y",
 			label: "areakey.proposal.accept",
 			run:   func(a *Core) []Effect { a.decided(a.Proposals.Accept()); return nil },
+			also:  nil,
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -640,8 +640,8 @@ func proposalTable() areaTable {
 			title: "",
 		},
 		{
-			key:   "esc",
-			also:  []string{"ctrl+c", "n", "q"},
+			key:   "n",
+			also:  []string{"esc", "ctrl+c", "q"},
 			label: "areakey.proposal.reject",
 			run:   func(a *Core) []Effect { a.decided(a.Proposals.Reject()); return nil },
 			when:  0,
@@ -936,13 +936,15 @@ func (a *Core) areaItems(ar Area) []KeyItem {
 // AreaNone when that is not a place with its own keys.
 func (a *Core) activeArea() Area {
 	switch {
+	case a.leaving != nil:
+		return AreaNone
 	case a.Search.Open:
 		return AreaSearch
 	case a.Pal.Open || a.Review.Composer != nil || a.Confirm != nil:
 		return AreaNone
 	case a.Proposals.Len() > 0:
 		return AreaProposal
-	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode() || a.GUI.changesSpace:
+	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode():
 		return AreaNone
 	case a.Review.Card != nil && !a.Review.Card.ByPointer:
 		return AreaCard
@@ -1045,7 +1047,7 @@ func (a *Core) treeCopyPath(abs bool) []Effect {
 
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *Core) treeNext() []Effect {
-	if a.ChangesListShown() {
+	if a.Gd.On {
 		return a.SetFocus(FocusChanges)
 	}
 	if len(a.Tabs.All()) > 0 {

@@ -129,7 +129,9 @@ describe("ui/gui/src の配置と依存の向き", () => {
     assert.deepEqual(
       violations(
         (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
-        (t) => t.startsWith("#apps/") && !/^#apps\/\w+\/features\//.test(t),
+        (t) =>
+          t.startsWith("#apps/") &&
+          !/^#apps\/(\w+|editor\/window)\/features\//.test(t),
       ),
       [],
     );

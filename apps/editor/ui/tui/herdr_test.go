@@ -61,6 +61,7 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 		return nil
 	}
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "herdr"
+	a.mux.parents = fakeChain("shj", "zsh", "herdr", "systemd")
 	return a, f
 }
 
@@ -216,6 +217,22 @@ func TestMuxUnsupportedFallsBack(t *testing.T) {
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "tmux"
 	if a.muxOn() || !strings.Contains(tr(a.core.Status.Msg), "tmux") {
 		t.Fatalf("expected the built-in terminal and a message: %q", a.core.Status.Msg)
+	}
+}
+
+// A multiplexer named in the configuration is used only when the editor runs in
+// it: the one that kisui-terminal was started from left its environment
+// variables, but not a pane.
+func TestMuxNamedOutsideKisui(t *testing.T) {
+	a, f := herdrApp(t)
+	a.mux.parents = fakeChain("shj", "zsh", "kisui", "herdr", "systemd")
+	if a.muxOn() || len(f.calls) != 0 || !strings.Contains(tr(a.core.Status.Msg), "herdr") {
+		t.Fatalf("expected the built-in terminal and a message: %q", a.core.Status.Msg)
+	}
+	a.mux.resolved = false
+	a.mux.parents = fakeChain("shj", "zsh", "tmux: server", "herdr", "kisui", "systemd")
+	if !a.muxOn() || a.mux.b.Name() != "herdr" {
+		t.Fatal("herdr inside kisui-terminal must be used, also around another one")
 	}
 }
 

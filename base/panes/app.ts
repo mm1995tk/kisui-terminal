@@ -43,4 +43,33 @@ export interface PaneView {
   focusRef(focus: (() => void) | undefined): void;
   /** 最初の画面が出た（drawsLater の Pane だけが呼ぶ） */
   onDrawn(): void;
+  /** サイドバーに出す口。サイドバーの無い画面では undefined（App は、同じものを Pane の中に描く） */
+  readonly sidebar?: PaneSidebar;
+}
+
+/**
+ * Pane の中身が、サイドバーのタブの一覧の下に、自分のもの（ファイルの木など）を出す口。
+ * サイドバーに出るのは 1 つの Pane のもので、キーを向けている Pane のものを先にする（createPaneSides.ts）。何を出すかも、中のキーと押したときの動きも、App が決める。
+ */
+export interface PaneSidebar {
+  /** 出すものがある間は、それを渡す。無くなったら（Pane が無くなるときも）undefined を渡す */
+  offer(side: PaneSide | undefined): void;
+  /**
+   * 描く場所の要素。出している間（この Pane のものを出す番で、サイドバーが開いている間）だけある。
+   * App は、ここに自分の部品を描く（Solid の Portal）。要素の中のスクロールは、App が受け持つ
+   */
+  place(): HTMLElement | undefined;
+  /**
+   * サイドバーを閉じているか（どの Pane のものを出す番かには依らない）。閉じている間は、中のものにキーを残さない。中の要素が
+   * フォーカスを持っていれば、閉じるときに kisui が Pane へ戻す。キーの行き先を App が自分で持つなら、これを見て Pane の中へ移す
+   */
+  closed(): boolean;
+  /** 閉じているサイドバーを開く（App のキーで、サイドバーの中へ移ったとき） */
+  open(): void;
+}
+
+/** App がサイドバーに出しているもの。 */
+export interface PaneSide {
+  /** キーを、サイドバーに出しているものに向ける。サイドバーが開いてから呼ぶ */
+  focus(): void;
 }

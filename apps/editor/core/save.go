@@ -106,10 +106,16 @@ func (a *Core) saveTo(t *Tab, v string) []Effect {
 	return cmd
 }
 
+// noTimer is the Tab.AutoVer of a tab whose timer fired without saving, so that
+// ScheduleAutoSave starts another. No buffer has it as its version.
+const noTimer = -1
+
 // ScheduleAutoSave starts a timer for every named tab edited since the last
-// call. The timer is ignored if the buffer changed again before it fires.
+// call. The timer is ignored if the buffer changed again before it fires. While
+// the person is asked about discarding the changes none is started, and the first
+// call after they are kept makes up for it.
 func (a *Core) ScheduleAutoSave() []Effect {
-	if !a.Cfg.Editor.AutoSave {
+	if !a.Cfg.Editor.AutoSave || a.mayDiscard() {
 		return nil
 	}
 	var effs []Effect
@@ -125,6 +131,12 @@ func (a *Core) ScheduleAutoSave() []Effect {
 
 func (a *Core) handleAutoSave(m AutoSaveDue) []Effect {
 	t := m.tab
+	if a.mayDiscard() {
+		if t.AutoVer == m.ver {
+			t.AutoVer = noTimer
+		}
+		return nil
+	}
 	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.Tabs.All(), t) {
 		return nil
 	}

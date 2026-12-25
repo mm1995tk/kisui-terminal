@@ -18,7 +18,9 @@ ldflags() {
   if [ -n "$(git -C "$root" status --porcelain)" ]; then
     commit="$commit-dirty"
   fi
-  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=$channel"
+  # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
+  local editor=github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo
+  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=$base_version -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=$channel -X $editor.Commit=$commit -X $editor.Channel=$channel"
 }
 
 # shj_name VERSION OS CPU: the name of the shj that apps/editor/packaging/build-shj.sh

@@ -393,6 +393,27 @@ export function createProxy(deps: {
     return session;
   }
 
+  /** ブラウザのタブ id の localhost が指すマシン（手元か、ワークスペースのリモートのマシンか）。 */
+  const loopbackOf = (id: string) =>
+    (untrack(tabs).tabs.find((t) => t.id === id)?.target ?? LOCAL) === LOCAL
+      ? "local"
+      : "remote";
+
+  /**
+   * ブラウザのページの単位 scope に、リモートのマシンの localhost のポート port が、手元の 127.0.0.1 の local に中継されて
+   * いることを伝える（features/pages.ts の resolveFor）。伝えられなければ、理由で断る。
+   */
+  async function relayLoopback(scope: string, port: number, local: number) {
+    const session = untrack(deps.sessions.sessions)[LOCAL];
+    if (!session)
+      throw new Error(
+        T("cannot.proxy.disconnected", {
+          machine: deps.sessions.labelOf(LOCAL),
+        }),
+      );
+    await session.request("proxy.relay", { scope, port, local });
+  }
+
   /** Pane s を通し始める。始められたら true。ターミナルは、通すものとして作ったものだけ。 */
   async function start(s: ProxySubject, fail: ProxyFail): Promise<boolean> {
     const key = scopeKey(s.target, s.scope);
@@ -404,7 +425,9 @@ export function createProxy(deps: {
     try {
       const r = await session.request(
         "proxy.start",
-        s.kind === "term" ? { termId: s.term } : { scope: s.scope },
+        s.kind === "term"
+          ? { termId: s.term }
+          : { scope: s.scope, loopback: loopbackOf(s.browserTab) },
       );
       batch(() => {
         setScopes((all) => ({
@@ -422,7 +445,12 @@ export function createProxy(deps: {
         if (s.kind === "browser")
           setTabs((t) =>
             updateTab(t, s.browserTab, {
-              proxy: { scope: r.scope, port: r.port, ca: r.caCert },
+              proxy: {
+                scope: r.scope,
+                port: r.port,
+                ca: r.caCert,
+                loopback: r.loopback,
+              },
             }),
           );
       });
@@ -1118,6 +1146,7 @@ export function createProxy(deps: {
     openPanel,
     closePanel,
     stopCurrent,
+    relayLoopback,
     subjectOf,
     openPanelOf,
     closePanelOf,

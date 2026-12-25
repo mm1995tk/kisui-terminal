@@ -32,6 +32,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	a.syncHeads()
 	a.leaveReadOnly()
 	a.tellRefused()
+	a.settleRefusal()
 	a.SyncLSP()
 	a.NotifySelection()
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())
@@ -94,15 +95,6 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 // region.
 func (a *Core) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	// The question "discard and close?" is answered by asking to close again, by
-	// any key that does it (Space b d, or a key the user bound to :bc). It ends
-	// with the first key that neither asks again nor continues a Space sequence.
-	a.closing.asked = false
-	defer func() {
-		if !a.closing.asked && key != "q" && key != "esc" && !a.Helix.InSpaceTree() {
-			a.closing.tab = false
-		}
-	}()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.LspUI.Sig.Close()
@@ -115,15 +107,15 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if c := a.Review.Card; c != nil && c.ByPointer {
 		a.Review.CloseCard() // the same for a comment card the pointer opened
 	}
-	if key != "ctrl+q" {
-		a.closing.quit = false
-	}
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
 		a.keyHelp = AreaNone
 	}
 
+	if a.leaving != nil {
+		return a.handleConfirmKey(key)
+	}
 	if a.Trust.Ask != nil {
 		return a.handleTrustKey(key)
 	}
@@ -157,21 +149,6 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		}
 		a.port.ResizeKey(key)
 		return nil
-	}
-	if a.GUI.changesSpace {
-		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
-		a.GUI.changesSpace = false
-		if key == "esc" {
-			a.Helix.Pending = ""
-			return nil
-		}
-		if !a.Helix.InSpaceTree() {
-			a.Helix.Pending = " "
-		}
-		cmd := a.spaceKey(key)
-		// A group of the Space tree waits for one more key, which follows the same way.
-		a.GUI.changesSpace = a.Helix.InSpaceTree()
-		return cmd
 	}
 	if a.Review.Card != nil {
 		if cmd, handled := a.handleCardKey(in); handled {
@@ -253,18 +230,14 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if a.GUI.treeHidden {
-			// The keys stay in the editor with no tab to show: the Space leader works
-			// here as it does in the tree.
-			if a.Helix.InSpaceTree() {
-				return a.spaceKey(key)
-			}
-			if key == "space" {
-				a.Helix.Pending = " "
-				return nil
-			}
+		// The first screen: its keys are those of the Space tree.
+		if a.Helix.InSpaceTree() {
+			return a.spaceKey(key)
 		}
-		if key == "esc" || key == "tab" || key == "space" {
+		switch key {
+		case "space":
+			a.Helix.Pending = " "
+		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
 		}

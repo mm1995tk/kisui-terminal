@@ -25,6 +25,24 @@ type PaneRoom struct {
 	Rows        int      // the rows of text
 	PreviewCols int      // the text of the Markdown preview; 0 = none is shown
 	Diff        DiffGeom // the parts of the diff view
+
+	// Hold and HoldPreview are the rows of the text and of its preview to make,
+	// for a UI that scrolls by itself and holds rows around those in view. With
+	// none, the rows in view are made.
+	Hold, HoldPreview RowRange
+}
+
+// RowRange is the display rows [From, To) of a text.
+type RowRange struct{ From, To int }
+
+// orView is r within the total rows of a text, or without any row, the rows in
+// view: rows of them from top on.
+func (r RowRange) orView(top, rows, total int) RowRange {
+	if r.From >= r.To {
+		return RowRange{From: top, To: top + rows}
+	}
+	from := Clamp(r.From, 0, total)
+	return RowRange{From: from, To: Clamp(r.To, from, total)}
 }
 
 // Room is the room a UI has for the parts of the screen, in cells.
@@ -33,6 +51,7 @@ type Room struct {
 	Other    PaneRoom // the other one while the editor is split
 	Split    bool     // the editor is wide enough for two panes and has them
 	SideRows int      // the height of the side bar
+	Whole    bool     // the trees have all their nodes, for a UI that scrolls them by itself
 }
 
 // Screen is what is on the screen now, except the popups over it and the
@@ -40,7 +59,7 @@ type Room struct {
 func (a *Core) Screen(r Room) view.Screen {
 	return view.Screen{
 		Head: a.headBars(),
-		Side: a.sideView(r.SideRows),
+		Side: a.sideView(r),
 		Main: a.mainView(r),
 		Foot: a.footBars(),
 	}
@@ -117,14 +136,16 @@ func editOf(p Pane, o EditorOpts, lit bool) *view.Edit {
 // textView is the text of t with nothing beside it.
 func (a *Core) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Text {
 	o := a.EditorOpts(t, focused)
-	p := BuildTextPane(t, r.Cols, r.Rows, o.PaneOpts)
 	total, top := a.TextBarRows(t) // with the rows that hang under the lines
+	hold := r.Hold.orView(top, r.Rows, total)
+	p := buildTextPane(t, r.Cols, r.Rows, o.PaneOpts, hold)
 	vw := p.Viewport
 	vw.Top, vw.Total = top, total
 	return view.Text{
 		ID:     p.ID,
 		Head:   head,
 		View:   vw,
+		From:   hold.From,
 		Lines:  p.Lines,
 		Edit:   editOf(p, o, true),
 		Side:   view.SideNone,
@@ -143,7 +164,8 @@ func scrollOf(vw style.Viewport, marks []view.Stripe, dim bool) *view.Scroll {
 // with the deleted lines among the others.
 func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.View {
 	o := a.EditorOpts(t, focused)
-	panes := a.BuildDiffPanes(t, dv, r.Diff, o.PaneOpts)
+	hold := r.Hold.orView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows))
+	panes := a.buildDiffPanes(t, dv, r.Diff, o.PaneOpts, hold)
 	onLeft := a.DiffLeft(t) != nil
 	marked := a.CommentMark(t)
 	side := func(p Pane, left bool, head view.Bar) view.Text {
@@ -153,7 +175,7 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 		vw.Top, vw.Total = p.Diff.Top, p.Diff.Rows
 		if marked != nil {
 			for i := range p.Lines {
-				if marked(p.Diff.Top+i, left) && !p.Lines[i].Blank {
+				if marked(hold.From+i, left) && !p.Lines[i].Blank {
 					p.Lines[i].Marks = append(p.Lines[i].Marks, style.Mark{Kind: style.MarkThread, Style: style.StyleGitRenamed})
 				}
 			}
@@ -166,6 +188,7 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 			ID:     p.ID,
 			Head:   head,
 			View:   vw,
+			From:   hold.From,
 			Lines:  p.Lines,
 			Edit:   editOf(p, so, left == onLeft),
 			Side:   p.Diff.Side,
@@ -195,15 +218,21 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 // previewView is the Markdown preview of t.
 func (a *Core) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
 	p := a.BuildPreviewPane(t, r.PreviewCols, r.Rows)
+	from, rows := p.Viewport.Top, *p.Preview
+	if h := r.HoldPreview; h.From < h.To {
+		h = h.orView(0, 0, p.Viewport.Total)
+		from, rows = h.From, a.Previews.Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
+	}
 	return view.Text{
 		ID:     p.ID,
 		Head:   head,
 		View:   p.Viewport,
-		Lines:  plainLines(p.Preview.Lines),
+		From:   from,
+		Lines:  plainLines(rows.Lines),
 		Edit:   nil,
 		Side:   view.SideNone,
 		Dim:    false,
-		Images: TextImages(p.Preview.Images),
+		Images: TextImages(rows.Images),
 		Bar:    scrollOf(p.Viewport, nil, false),
 	}
 }
@@ -241,6 +270,7 @@ func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 		ID:     p.ID,
 		Head:   a.titleBar(a.TitleOf(t), current),
 		View:   p.Viewport,
+		From:   0,
 		Lines:  lines,
 		Edit:   nil,
 		Side:   view.SideNone,
@@ -278,6 +308,7 @@ func (a *Core) welcomeView(r PaneRoom) view.Text {
 		ID:     "",
 		Head:   a.titleBar(nil, true),
 		View:   style.Viewport{Top: 0, Rows: r.Rows, Cols: r.Cols, Left: 0, Total: r.Rows},
+		From:   0,
 		Lines:  lines,
 		Edit:   nil,
 		Side:   view.SideNone,

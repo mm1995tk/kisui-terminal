@@ -14,8 +14,8 @@ export const ICON = {
   link: "",
   /** nf-fa-folder：フォルダのパス */
   folder: "",
-  /** nf-fa-desktop：マシン */
-  machine: "",
+  /** nf-fa-square_o：空のタブ（まだ Pane が無い） */
+  emptyTab: "\uf096",
   /** nf-fa-plus：タブを足す */
   plus: "",
   /** nf-fa-pencil：名前を変える */

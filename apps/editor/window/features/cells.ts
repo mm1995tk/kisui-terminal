@@ -1,0 +1,146 @@
+// 文字の並びを、桁の幅に合わせて描ける区間に分ける。幅は、shj の数え方の表（widths.json。shj のテストが書き出す）で数える。
+// タブは shj が空白に直してから渡すので、ここには来ない。
+
+import widths from "../../core/internal/base/cells/widths.json" with { type: "json" };
+import type { Span } from "./wire.ts";
+
+/**
+ * 区間の種類。
+ * - plain：等幅の字にある文字。そのまま並べれば、1 文字が 1 桁の幅になる
+ * - wide：送り幅が 1em の全角の文字。字の間を足して、1 文字を 2 桁の幅にする
+ * - box：等幅の字に無い文字 1 つ（絵文字・アイコン・記号・結合した字）。送り幅が分からないので、w 桁の箱に入れる
+ */
+export interface Run {
+  kind: "plain" | "wide" | "box";
+  s: string;
+  /** 幅（桁） */
+  w: number;
+}
+
+const ASCII = /^[\x20-\x7e]*$/;
+/** JetBrains Mono（同梱の 4 つの太さと斜体の全部）にあり、1 桁の幅で並ぶ文字。無い文字は代わりの字で出て、幅が分からない。 */
+export const PLAIN =
+  /^[\x20-\x7e\xa0-\xac\xae-\u0131\u0134-\u017f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03cf\u0401-\u040c\u040e-\u044f\u0451-\u045c\u045e\u045f\u0490-\u0493\u1ea0-\u1ef9\u2010\u2013\u2014\u2016\u2018-\u2022\u2024\u2026\u2030\u2032-\u2034\u2039\u203a\u203c-\u203f\u2190-\u2193\u2500-\u259f]$/;
+/** 送り幅が 1em の、全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、1em でないので入れない。 */
+export const FULL =
+  /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe61\ufe63-\ufe6f\uff00-\uff5a\uff5c\uff5e-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
+
+/** "300-36f" の形（16 進）の範囲の並びを、始めと終わりの並びにする。 */
+const ranges = (list: readonly string[]) =>
+  list.map((r) => {
+    const [from, to = from] = r.split("-").map((x) => parseInt(x, 16));
+    return [from!, to!] as const;
+  });
+const ZERO = ranges(widths.zero);
+const WIDE = ranges(widths.wide);
+
+/** 範囲の並び list（小さい順）に、c があるか。 */
+function within(
+  list: readonly (readonly [number, number])[],
+  c: number,
+): boolean {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [from, to] = list[mid]!;
+    if (c < from) hi = mid - 1;
+    else if (c > to) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
+
+const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** 見た目の 1 文字 g の、種類と幅。幅は先頭の字で決まり、すぐ後ろの U+FE0F（絵文字で見せる印）があれば 2 桁。 */
+function kindOf(g: string): { kind: Run["kind"]; w: number } {
+  if (PLAIN.test(g)) return { kind: "plain", w: 1 };
+  const c = g.codePointAt(0)!;
+  const rest = g.slice(c > 0xffff ? 2 : 1);
+  if (rest.startsWith("\ufe0f")) return { kind: "box", w: 2 };
+  if (within(WIDE, c)) return { kind: FULL.test(g) ? "wide" : "box", w: 2 };
+  return within(ZERO, c) ? { kind: "plain", w: 0 } : { kind: "box", w: 1 };
+}
+
+/** s を区間に分ける。 */
+export function runsOf(s: string): Run[] {
+  if (ASCII.test(s)) return s ? [{ kind: "plain", s, w: s.length }] : [];
+  const out: Run[] = [];
+  for (const { segment: g } of segments.segment(s)) {
+    const { kind, w } = kindOf(g);
+    const last = out.at(-1);
+    if (last?.kind === kind && kind !== "box") {
+      last.s += g;
+      last.w += w;
+    } else out.push({ kind, s: g, w });
+  }
+  return out;
+}
+
+/** s の幅（桁）。 */
+export function widthOf(s: string): number {
+  if (ASCII.test(s)) return s.length;
+  let w = 0;
+  for (const { segment: g } of segments.segment(s)) w += kindOf(g).w;
+  return w;
+}
+
+/** 並び spans の幅（桁）。 */
+export function spansWidth(spans: readonly Span[] | null | undefined): number {
+  let w = 0;
+  for (const s of spans ?? []) w += s.w ?? widthOf(s.s);
+  return w;
+}
+
+/** s の先頭から w 桁に入る分。入りきらないときは tail を付け、合わせて w 桁に収める。 */
+export function cut(s: string, w: number, tail = ""): string {
+  if (widthOf(s) <= w) return s;
+  const room = w - widthOf(tail);
+  if (room < 0) return "";
+  let out = "";
+  let used = 0;
+  for (const { segment: g } of segments.segment(s)) {
+    used += kindOf(g).w;
+    if (used > room) break;
+    out += g;
+  }
+  return out + tail;
+}
+
+/** s の終わりから w 桁に入る分。入りきらないときは head を前に付ける。 */
+export function cutStart(s: string, w: number, head: string): string {
+  if (widthOf(s) <= w) return s;
+  const gs = [...segments.segment(s)].map((x) => x.segment);
+  let used = widthOf(head);
+  let at = gs.length;
+  while (at > 0) {
+    used += kindOf(gs[at - 1]!).w;
+    if (used > w) break;
+    at--;
+  }
+  return head + gs.slice(at).join("");
+}
+
+/** 行の文字の並び spans の、桁 col から始まる文字。無いか、文字の途中なら空（文字は先頭の桁に描いてある）。 */
+export function charAt(
+  spans: readonly Span[] | null | undefined,
+  col: number,
+): string {
+  let at = 0;
+  for (const span of spans ?? []) {
+    const w = span.w ?? widthOf(span.s);
+    if (at + w <= col) {
+      at += w;
+      continue;
+    }
+    if (span.w !== undefined) return at === col ? span.s : "";
+    if (ASCII.test(span.s)) return span.s[col - at] ?? "";
+    for (const { segment: g } of segments.segment(span.s)) {
+      const gw = kindOf(g).w;
+      if (col < at + gw) return at === col ? g : "";
+      at += gw;
+    }
+  }
+  return "";
+}

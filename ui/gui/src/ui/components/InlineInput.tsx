@@ -1,8 +1,9 @@
-// その場の入力欄。一覧の行の名前を、Dialog を出さずにその行の中で入力欄にして変える（ワークスペース・タブ・マシンの名前、ファイルツリーの名前）。
+// その場の入力欄。一覧の行の名前を、Dialog を出さずにその行の中で入力欄にして変える（ワークスペース・タブ・マシンの名前）。
 // Enter で onSubmit、Esc で onCancel(true)、フォーカスが外れたら onCancel(false)。断られたら、呼んだ側が error を渡し、入力欄は開けたままにする。
 // キーは入力欄の外に伝えない（一覧のキー j・k などが、打った字で動かないように）。リーダーのキーは window で先に受けるので、そのまま効く。
 import { Show, type JSX } from "solid-js";
 
+import { focusLeft } from "./focusLeft.ts";
 import { inlineKeyAction } from "./inlineInputKeys.ts";
 import "./inline-input.css";
 
@@ -47,9 +48,10 @@ export function InlineInput(props: {
           if (a === "submit") props.onSubmit(e.currentTarget.value);
           else props.onCancel(true);
         }}
-        onBlur={() => {
-          // ほかのアプリに切り替えただけ（Dialog が外れた）では、打ちかけの名前を消さない
-          if (document.hasFocus()) props.onCancel(false);
+        onBlur={(e) => {
+          // ほかのアプリに切り替えただけでは、打ちかけの名前を消さない（フォーカスは欄に残っていて、戻ると続きを打てる）。
+          // 内蔵ブラウザのページを押したときは、ほかの所を押したときと同じく閉じる
+          if (focusLeft(e.currentTarget)) props.onCancel(false);
         }}
         ref={(el) =>
           // リーダーの後でターミナルにフォーカスが戻るのと競らないよう、1 拍置いて取る

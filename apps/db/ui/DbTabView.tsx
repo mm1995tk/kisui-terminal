@@ -2,7 +2,7 @@
 // Main Window と、Detached Window（#611。ui/detached-window/DbPane.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は apps/db/features/controller.ts が持ち、ここは出すことと入力だけ。
-// スキーマとテーブルの木は、Main Window のサイドバーのファイルツリーの場所に出す（#348・#374。apps/db/ui/tree/DbTree.tsx）。
+// スキーマとテーブルの木は、Main Window のサイドバーに出す（#348・#374。apps/db/ui/tree/DbTree.tsx）。
 import { T } from "#gui/i18n/index.ts";
 import {
   createEffect,

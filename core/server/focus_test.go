@@ -7,9 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -41,16 +39,14 @@ func TestHelloHasPaneFocus(t *testing.T) {
 	}
 }
 
-// 2 つのペインが別々のリポジトリにいるとき、フォルダ（File tree の根・名前）は、フォーカスしているペインのものになる。
-// pane.focus でフォーカスを移すと、返事の前に workspace.changed で切り替わり、ツリーも新しいフォルダのものを返す。
+// 2 つのペインが別々のリポジトリにいるとき、フォルダは、フォーカスしているペインのものになる。
+// pane.focus でフォーカスを移すと、返事の前に workspace.changed で切り替わる。
 func TestFolderFollowsFocusedPane(t *testing.T) {
 	needCwd(t)
 	home := normalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	repo, _ := project(t)
 	repo2, sub2 := project(t)
-	write(t, filepath.Join(repo, "one.txt"), "1")
-	write(t, filepath.Join(repo2, "two.txt"), "2")
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -82,14 +78,6 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 	if !told {
 		t.Error("no workspace.changed with the folder of the focused pane")
 	}
-	var l tList
-	if err := call(t, c, "tree.list", map[string]any{"workspaceId": id, "path": ""}, &l); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(names(l), "two.txt") || slices.Contains(names(l), "one.txt") {
-		t.Errorf("tree of the focused pane: %v", names(l))
-	}
-
 	// フォーカスしていないペインの cd は、フォルダを変えない
 	cd(t, c, first, home)
 	waitCwd(t, srv, first, home)
@@ -252,103 +240,6 @@ func TestLoadStateVersions(t *testing.T) {
 	}
 }
 
-// ツリーの「ここへ移動」（term.cd に workspaceId を付ける）は、フォーカスしているターミナルのペインに打つ。
-// そのシェルが cd して、フォルダが切り替わる。
-func TestTermCdGoesToFocusedPane(t *testing.T) {
-	needCwd(t)
-	home := normalizePath(t.TempDir())
-	t.Setenv("HOME", home)
-	repo, sub := project(t)
-	srv, sock := startFast(t)
-	c, _ := termClient(t, sock)
-	id, first := createWS(t, c)
-	split := createTerm(t, c, map[string]any{"workspaceId": id})
-	focusPane(t, c, id, split)
-	if err := call(t, c, "term.cd", map[string]any{"termId": first, "workspaceId": id, "path": sub}, nil); err != nil {
-		t.Fatal(err)
-	}
-	waitCwd(t, srv, split, sub)
-	waitFor(t, "folder", func() bool { return folderOfWS(t, c, id) == repo })
-	if got := termCwd(t, srv, first); got != home {
-		t.Errorf("the first moved to %q", got)
-	}
-	if err := call(t, c, "term.cd", map[string]any{"termId": first, "workspaceId": "wnone", "path": sub}, nil); rpcCode(err) != rpc.CodeNotFound {
-		t.Errorf("term.cd with a missing workspace: %v", err)
-	}
-}
-
-// フォーカスを移してフォルダが替わると、git の印は移った先のリポジトリのものだけになる。前のフォルダとの差は、
-// git.changed でも tree.changed でも送らない（Window は workspace.changed でフォルダが替わったのを知り、取り直す）。
-func TestGitMarksAndWatchFollowFocusedPane(t *testing.T) {
-	needCwd(t)
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	repo := func(file string) string {
-		root := normalizePath(t.TempDir())
-		gitInit(t, root)
-		write(t, filepath.Join(root, file), "1")
-		write(t, filepath.Join(root, "dir-of-"+file, "x"), "1")
-		gitDo(t, root, "add", ".")
-		gitDo(t, root, "commit", "-qm", "init")
-		write(t, filepath.Join(root, file), "2")
-		return root
-	}
-	repoA, repoB := repo("a.txt"), repo("b.txt")
-	srv, sock := startFast(t)
-	c, nt := termClient(t, sock)
-	id, first := createWS(t, c)
-	split := createTerm(t, c, map[string]any{"workspaceId": id})
-	cd(t, c, first, repoA)
-	cd(t, c, split, repoB)
-	waitCwd(t, srv, first, repoA)
-	waitCwd(t, srv, split, repoB)
-	fakeShjGit(t, sock, first, repoA)
-	fakeShjGit(t, sock, split, repoB)
-	focusPane(t, c, id, first)
-	waitFor(t, "folder a", func() bool { return folderOfWS(t, c, id) == repoA })
-
-	type status struct {
-		Marks map[string]string `json:"marks"`
-	}
-	marksOf := func() map[string]string {
-		t.Helper()
-		var st status
-		if err := call(t, c, "git.status", map[string]any{"workspaceId": id}, &st); err != nil {
-			t.Fatal(err)
-		}
-		return st.Marks
-	}
-	waitFor(t, "marks of the first repository", func() bool { m := marksOf(); return len(m) == 1 && m["a.txt"] == "M" })
-	// ルートを見張らせる（2 つのリポジトリは、ルートの中身が違う）
-	if err := call(t, c, "tree.watch", map[string]any{"workspaceId": id, "paths": []string{""}}, nil); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(150 * time.Millisecond)
-	git, tree := len(nt.all("git.changed")), len(nt.all("tree.changed"))
-
-	// フォーカスを移す。見回り（ツリー 20ms・git 50ms）が何度か回る間、差は送られない
-	focusPane(t, c, id, split)
-	time.Sleep(300 * time.Millisecond)
-	if n := len(nt.all("git.changed")); n != git {
-		t.Errorf("git.changed was sent for the change of the folder (x%d)", n-git)
-	}
-	if n := len(nt.all("tree.changed")); n != tree {
-		t.Errorf("tree.changed was sent for the change of the folder (x%d)", n-tree)
-	}
-	if m := marksOf(); len(m) != 1 || m["b.txt"] != "M" {
-		t.Errorf("marks after moving the focus: %v", m)
-	}
-	// 移った先の変化は、今までどおり届く（見張りは新しいフォルダを基準にしている）
-	write(t, filepath.Join(repoB, "new.txt"), "")
-	waitFor(t, "tree.changed in the new folder", func() bool { return len(nt.all("tree.changed")) > tree })
-	waitFor(t, "git.changed in the new folder", func() bool { return len(nt.all("git.changed")) > git })
-
-	// 戻しても同じ
-	focusPane(t, c, id, first)
-	if m := marksOf(); len(m) != 1 || m["a.txt"] != "M" {
-		t.Errorf("marks after moving the focus back: %v", m)
-	}
-}
-
 // pane.cwd は、頼んだペインのシェルの今の cwd を、見回りを待たずに答える（#610）。pane が無ければ、フォーカスしているペイン。
 // 無いペイン・別のワークスペースのペイン・無いワークスペースは not_found（ほかのペインの cwd では答えない）。
 func TestPaneCwd(t *testing.T) {
@@ -415,51 +306,9 @@ func TestPaneCwd(t *testing.T) {
 	}
 }
 
-// シェルの cwd の外のフォルダを開いた shj（`shj coneko-term` のように引数でフォルダを渡したもの）が名乗ると、フォルダ（File tree の根）は
-// shj が開いたフォルダになる。shj が終われば、シェルの cwd に戻る。Root を送らない古い shj では cwd のまま。
-func TestFolderFollowsShjRoot(t *testing.T) {
-	needCwd(t)
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	parent := normalizePath(t.TempDir())
-	repo, _ := project(t)
-	srv, sock := startFast(t)
-	c, _ := termClient(t, sock)
-	id, first := createWS(t, c)
-	cd(t, c, first, parent)
-	waitCwd(t, srv, first, parent)
-	waitFor(t, "folder of the shell", func() bool { return folderOfWS(t, c, id) == parent })
-
-	r, old := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/old.sock",
-		PID:      10,
-		Protocol: 0,
-		Root:     "",
-	})
-	if !r.OK {
-		t.Fatalf("reply: %+v", r)
+func rpcCode(err error) int {
+	if e, ok := err.(*rpc.Error); ok {
+		return e.Code
 	}
-	if f := folderOfWS(t, c, id); f != parent {
-		t.Errorf("a shj without root changed the folder: %s", f)
-	}
-	old.Close()
-	waitFor(t, "old shj gone", func() bool { return primaryShjOf(t, c, id) == nil })
-
-	r, conn := announceShj(t, sock, ctl.PrimaryHello{
-		TermID:   first,
-		Socket:   "/run/a.sock",
-		PID:      11,
-		Root:     repo,
-		Protocol: 0,
-	})
-	if !r.OK {
-		t.Fatalf("reply: %+v", r)
-	}
-	x := listWS(t, c).find(id)
-	if x.Folder == nil || *x.Folder != repo || x.Kind == nil || *x.Kind != "git" {
-		t.Fatalf("folder with the shj: %v kind %v", x.Folder, x.Kind)
-	}
-
-	conn.Close()
-	waitFor(t, "folder back to the shell", func() bool { return folderOfWS(t, c, id) == parent })
+	return 0
 }

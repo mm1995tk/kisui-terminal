@@ -29,16 +29,22 @@ export const en = {
   "leader.tab.nth": "Go to number {n} from the top",
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
-  "leader.tab.window": "Actions for this tab",
+  "leader.tab.panes": "Panes of this tab",
+  "leader.app.window": "Actions for this app",
+  "leader.layer.window": "Window",
+  "leader.layer.workspace": "Workspace",
+  "leader.layer.tab": "Tab",
+  "leader.layer.app": "App",
+  "leader.globalContext": "Global context",
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
   "cannot.beside.title": "Cannot place it side by side",
   "cannot.beside.detached":
-    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, a, d).",
+    "This tab is in its own window, so no other pane can be added to it. Move it back to the Main Window first (leader, d).",
   "cannot.leave.title": "Cannot move the pane to its own tab",
   "cannot.leave.detached":
-    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader a, d).",
+    "The panes of a tab that is in its own window cannot be split off. Bring it back to the main window first (leader, d).",
   "cannot.beside.noTab":
     "This workspace has no other tab that can be placed side by side.",
   "cannot.detach.title": "Cannot move this tab",
@@ -49,12 +55,16 @@ export const en = {
   "err.detach": "Could not move the tab to a Detached Window",
   "err.attach": "Could not move the tab back to the Main Window",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "This tab has no dialog",
-  "cannot.tabWindow.noTab":
+  "cannot.appWindow.title": "This app has no dialog",
+  "cannot.appWindow.text": "Press p after the leader for the panes.",
+  "cannot.tabPanes.title": "No panes here",
+  "cannot.tabPanes.noTab":
     "No tab is shown. Press n after the leader to create one.",
   "cannot.pane.none.title": "No panes here",
   "cannot.pane.none.text":
     "This workspace has no terminal tabs, so it has no panes. Open a terminal tab with n in the leader.",
+  "cannot.pane.emptyTab":
+    "This tab has no pane yet. Choose what to open in it first.",
   "leader.machine": "Open the machine list",
   "leader.pane.split.left": "Split to the left",
   "leader.pane.split.down": "Split downward",
@@ -79,6 +89,9 @@ export const en = {
   "leader.browser.bookmark": "Bookmark this page",
   "leader.browser.bookmarks": "Bookmarks",
   "leader.browser.find": "Find in page",
+  "leader.browser.zoomIn": "Larger page",
+  "leader.browser.zoomOut": "Smaller page",
+  "leader.browser.zoomReset": "Original page size",
   "leader.browser.copyUrl": "Copy the URL",
   "leader.browser.devtools": "Open DevTools",
   "leader.browser.login": "Log in from the external browser",
@@ -110,31 +123,10 @@ export const en = {
   "shortcut.err.leader": "Same as the leader key",
   "shortcut.err.noCommand": "There is no command {command}",
   "shortcut.err.twice": "The same key is written twice",
-  "place.tree.title": "File tree",
-  "place.tree.lead": "Keys that work only inside the file tree.",
   "place.row.nextPrev": "Next / previous row",
   "place.row.firstLast": "First / last row",
-  "place.row.open": "Open",
-  "place.row.closeParent": "Close / go to the parent folder",
-  "place.row.openToggle": "Open / expand and collapse",
-  "place.tree.newFile": "New file",
-  "place.tree.newFolder": "New folder",
   "place.row.rename": "Rename",
-  "place.tree.delete": "Delete",
-  "place.tree.copyRel": "Copy the relative path",
-  "place.tree.copyAbs": "Copy the absolute path",
-  "place.tree.copyName": "Copy the name",
-  "place.tree.cd": "cd in the terminal",
-  "place.tree.menu": "Open the menu",
-  "place.row.backEditor": "Back to the editor",
   "place.row.keyList": "Key list",
-  "place.row.resizeTree": "Resize the file tree and CHANGES",
-  "place.changes.lead": "Keys that work only inside CHANGES.",
-  "place.changes.layout": "Switch between side by side and one column",
-  "place.changes.reload": "Reload",
-  "place.changes.sides":
-    "Switch what is compared (PR base ← working tree, PR base ← HEAD, HEAD ← working tree)",
-  "place.changes.toTree": "Move to the file tree",
   "place.video.title": "Video",
   "place.video.lead": "Keys that work only inside a video.",
   "place.video.play": "Play / pause",
@@ -163,7 +155,7 @@ export const en = {
   "place.machines.terminal":
     "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
+    "Create an empty tab in the current workspace, with the selected machine chosen for its pane",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "Keys that work only inside a candidate or history list.",
@@ -195,16 +187,18 @@ export const en = {
   "place.dbPicker.open": "Open a DB tab on the selected connection",
   "place.dbPicker.add": "Add a connection to this PC",
   "place.dbPicker.edit": "Edit the selected connection",
-  "place.dbPicker.remove": "Remove the selected connection",
+  "place.dbPicker.remove": "Delete the selected connection",
   "place.switcher.title": "Workspace switcher: workspace column",
   "place.switcher.lead":
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
   "place.switcher.nextPrev": "Select the next / previous workspace",
-  "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.toTabs":
+    "Close the workspace column and move to the tabs (when there are tabs)",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
-    "Create a tab in the selected workspace (shows the list of kinds to choose from)",
+    "Create an empty tab in the selected workspace (choose what to open after you go to it)",
   "place.switcher.close":
     "Close the selected workspace (y closes, n or Esc cancels)",
   "place.switcher.reorder": "Move the selected workspace down / up by one",
@@ -212,10 +206,14 @@ export const en = {
   "place.switcherTabs.lead":
     "Keys that work while the right (tab) column has the keys. You can also drag a tab row by its grip over a workspace on the left to move it there.",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.hideWorkspaces":
+    "Close the workspace column (if it is shown)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
-    "Create a tab (shows the list of kinds to choose from)",
+    "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
   "place.switcherTabs.reorder": "Move the selected tab down / up by one",
   "place.switcherTabs.hold":
@@ -230,13 +228,10 @@ export const en = {
   "err.workspace.create": "Could not create a workspace on {machine}",
   "err.workspace.close": "Could not close {name}",
   "err.workspace.rename": "Could not rename the tab on {machine}",
-  "err.file.open": "Could not open the file",
-  "err.diff.show": "Could not show the diff",
-  "err.changes.op": "The CHANGES operation failed",
-  "err.cd.send": "Could not send cd to the terminal",
-  "err.cd.running":
-    "A program is running in the terminal. Finish it and try again.",
+  "err.cd.send": "Could not send cd to the terminal: {error}",
+  "err.cd.running": "No cd: a program is running",
   "err.url.open": "Could not open the URL",
+  "err.url.scheme": "Only http and https URLs can be opened: {url}",
   "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
@@ -283,13 +278,12 @@ export const en = {
     "Files downloaded in the built-in browser appear in the notice at the bottom right.",
   "err.machine.connect": "Could not connect to {machine}\n{message}",
   "err.machine.usedByOther": "{machine} is used by another kisui-terminal",
-  "err.machine.notConnected": "Not connected to {machine}",
   "notice.shortcuts.title": "The shortcut settings have mistakes",
   "notice.shortcuts.text":
     "Only the shortcuts with mistakes are ignored. The others work.",
   "notice.localMachine.title": "The machine name local is reserved",
   "notice.localMachine.text":
-    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of config.toml for a machine set there, or with n in the machine dialog ({leader} m) for the others.",
+    "In kisui pane --machine, local always means this computer, so --machine cannot choose {machines}. Give it another name: in [[gui.machines]] of config.toml for a machine set there, or with r in the machine dialog ({leader} m) for the others.",
   "notice.allowPaneTo.title": "Some allow_pane_to entries name no machine",
   "notice.allowPaneTo.text":
     "No machine has these names, so they allow nothing. Write the name of a machine ([[gui.machines]] name, or the ssh destination when it has no name), or local for this computer.",
@@ -298,7 +292,7 @@ export const en = {
     "These entries are public suffixes (names under which anyone can have a subdomain, such as .com or .github.io), so they would copy the cookies of other people's sites too. kisui-terminal does not use them; the other entries work.",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m opens the machine dialog; select this machine with j / k, then r to reconnect or x to disconnect",
+    "{leader} m opens the machine dialog; select this machine with j / k, then c to reconnect or x to disconnect",
   "notice.machine.failed": "Cannot connect to {machine}",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -306,9 +300,6 @@ export const en = {
   "notice.superseded.title": "{machine} moved to another kisui-terminal",
   "notice.superseded.text":
     'The work on {machine} moved to another kisui-terminal that connected later. It is not reconnected automatically, so that the two do not fight over it. "Reconnect" brings it back here and disconnects the other kisui-terminal. ({keys})',
-  "dialog.tree.newFile": "New file",
-  "dialog.tree.newDir": "New folder",
-  "dialog.tree.newPath": "New path (from the workspace folder)",
   "status.attempt": " (attempt {n})",
   "status.connectFailed": "Could not connect{attempt}",
   "status.retryNow": "Retrying in {n}s",
@@ -346,8 +337,6 @@ export const en = {
   "sidebar.renameBand": "Rename {title}",
   "sidebar.closeBand": "Close {title}",
   "sidebar.closeWorkspace": "Close workspace",
-  "sidebar.files": "Files of {title}",
-  "sidebar.changes": "Changes of {title}",
   "sidebar.switchWorkspace": "Switch workspace ({leader}, then w)",
   "sidebar.switchWorkspaceFrom": "{title}: switch workspace",
   "sidebar.noFocus": "No workspace selected",
@@ -364,15 +353,52 @@ export const en = {
   "sidebar.closeTab": "Close tab",
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "Add a tab to {title}",
-  "sidebar.addTerminal": "Terminal",
-  "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",
   "err.tab.add": "Could not add a terminal tab on {machine}",
-  "closeTab.label": "Close the tab?",
-  "closeTab.title": "End the running programs?",
-  "closeTab.text":
-    "A program is running in the terminal tab {name}. Closing it ends the terminal.",
+  "app.detachedUrl":
+    "This window cannot open it in a browser. Move the tab back to the main window to open it.",
+  "pane.kept.title": "The pane was not closed",
+  "pane.kept.unsaved":
+    "It has unsaved changes. Close it once more, and the pane asks what to do with them.",
+  "pane.kept.failed":
+    "The machine did not answer. Try again once the window is connected.",
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui/components/confirmKey.ts）----
+  "confirm.no": "Cancel",
+  "confirm.deny": "Do not allow",
+  "confirm.close": "Close?",
+  "confirm.closeLabel": "Close {name}? y: close, n: keep",
+  "confirm.delete": "Delete?",
+  "confirm.deleteLabel": "Delete {name}? y: delete, n: keep",
+  "confirm.remove": "Remove?",
+  "confirm.removeLabel": "Remove {name} from the list? y: remove, n: keep",
+  "confirm.keys.close": "close",
+  "confirm.keys.delete": "delete",
+  "confirm.keys.remove": "remove",
+  "confirm.keys.no": "keep",
+  "confirm.foot.asking": "Asking",
+  "closeCard.workspace": "Close the workspace?",
+  "closeCard.tab": "Close the tab?",
+  "closeCard.pane": "Close the pane?",
+  "closeCard.running": "End the running programs?",
+  "closeCard.unsaved": "Discard unsaved changes?",
+  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.yes": "Close",
+  "closeCard.yes.end": "End them and close",
+  "closeCard.yes.discard": "Discard and close",
+  "closeCard.text":
+    "Closing {name} closes all its tabs and ends their terminals.",
+  "closeCard.running.unnamed":
+    "A program is running in this pane. Closing it ends the program.",
+  "closeCard.running.text":
+    "A program is running in {name}. Closing it ends the program.",
+  "closeCard.unsaved.text":
+    "An app in {name} has unsaved changes. Closing it loses them, and ends any running programs.",
+  "closeCard.sql.text":
+    "{name} has SQL that has not been run. Closing it loses the SQL.",
+  "closeLoss.running": "This also ends the running programs",
+  "closeLoss.unsaved": "Unsaved changes will be lost",
+  "closeLoss.sql": "SQL that has not been run will be lost",
   "transfer.kind.regular": "file",
   "transfer.kind.directory": "directory",
   "transfer.kind.symlink": "link",
@@ -394,7 +420,6 @@ export const en = {
   "transfer.read.itemSize": "{path} ({kind}, {size})",
   "transfer.read.list": "Files to send",
   "transfer.read.total": "{files} files, {size} in total",
-  "transfer.deny": "Do not allow",
   "mic.label": "Microphone",
   "mic.title": "Use the microphone?",
   "mic.ask":
@@ -404,7 +429,6 @@ export const en = {
     "If you allow it, the sound of the microphone goes to {machine} only while it records. While it records, the tab shows MIC.",
   "mic.alwaysNote":
     'With "Always allow on {machine}", you are not asked again on {machine}. Undo it in the Machine Dialog.',
-  "mic.deny": "Do not allow",
   "mic.once": "Allow once",
   "mic.always": "Always allow on {machine}",
   "mic.err.unavailable": "this window cannot record from a microphone",
@@ -456,16 +480,6 @@ export const en = {
     "The downloaded executable is used only after its SHA-256 is checked; if it does not match, it is not installed. The kisui on PATH is left alone.",
   "installCard.no": "Do not install",
   "installCard.yes": "Install",
-  "tree.mark.M": "modified",
-  "tree.mark.A": "added",
-  "tree.mark.D": "deleted",
-  "tree.mark.R": "renamed",
-  "tree.mark.?": "untracked",
-  "tree.mark.U": "conflict",
-  "tree.mark.children": "contains changes",
-  "tree.mark.ignored": "ignored",
-  "tree.truncated": "… (entries after the first 5000 are not shown)",
-  "tree.symlink": "Symbolic link",
   "history.label": "Clipboard history",
   "history.filterPlaceholder": "Type to filter",
   "history.filter": "Filter",
@@ -510,7 +524,7 @@ export const en = {
   "err.term.shell":
     "The shell {shell} is not a file that can be run on that machine. Fix the shell of that machine in the machine dialog (t), or in the config file (shell).",
   "machine.cant.newTab.down":
-    "{label} is not connected, so a tab cannot be created on it. Reconnect it with r",
+    "{label} is not connected, so a tab cannot be created on it. Reconnect it with c",
   "machine.cant.newTab.pending":
     "{label} is connecting right now, so a tab cannot be created on it yet. Press Enter once it is connected",
   "machine.cant.newTab.noWorkspace":
@@ -557,11 +571,11 @@ export const en = {
     "Not shown this time: {machines}. kisui-terminal tries again at the next start. You can also write them in [[gui.machines]] of config.local.toml yourself.",
   "machine.move.skipped.title":
     "Some machines added in the window were not moved to config.local.toml",
-  "treeMenu.copy-name": "Copy the name",
-  "treeMenu.copy-relative": "Copy the relative path",
-  "treeMenu.copy-absolute": "Copy the absolute path",
-  "treeMenu.new-file": "New file",
-  "treeMenu.new-dir": "New folder",
+  "treeMenu.copyName": "Copy the name",
+  "treeMenu.copyRel": "Copy the relative path",
+  "treeMenu.copyAbs": "Copy the absolute path",
+  "treeMenu.newFile": "New file",
+  "treeMenu.newDir": "New folder",
   "treeMenu.rename": "Rename",
   "treeMenu.delete": "Delete",
   "treeMenu.cd": "cd here in the terminal",
@@ -576,14 +590,6 @@ export const en = {
     'A command in a pane of the tab "{tab}" on this machine (kisui clipboard history) is trying to read the clipboard history: the text copied before, which can include passwords. If you did not ask for it, do not allow it.',
   "clipboardAsk.history.range":
     "It gets every text kept in the history (up to the last 20), each in full.",
-  "changes.status.added": "added",
-  "changes.status.deleted": "deleted",
-  "changes.status.renamed": "renamed",
-  "changes.status.binary": "binary",
-  "changes.status.modified": "modified",
-  "changes.err.notFound":
-    "It is not in the list (the change is done, or diff mode was closed)",
-  "changes.err.diff": "Could not show the diff of {path} ({why})",
   "history.ago.now": "just now",
   "history.ago.minutes": "{n} min ago",
   "history.ago.hours": "{n} h ago",
@@ -605,33 +611,23 @@ export const en = {
   "switcher.empty": "No workspaces",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTab.incognito": "Private browser",
-  "switcher.newTabPlaceholder": "Tab name (empty: folder name)",
-  "switcher.newTab.machineGone":
-    "{machine} is no longer connected. Choose another machine with Tab, or reconnect it.",
-  "switcher.keys.machine": "machine",
-  "switcher.confirmClose": "Close {title}? y: close, n: cancel",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
+  "switcher.keys.toTabs": "tabs",
+  "switcher.keys.hideWs": "hide workspaces",
   "switcher.keys.newTab": "new tab",
-  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
   "switcher.keys.new": "new workspace",
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
-  "switcher.keys.machineList": "machine list",
-  "switcher.keys.confirmYes": "close",
-  "switcher.keys.confirmNo": "keep",
   "switcher.foot.ws": "Workspace",
   "switcher.foot.tab": "Tab",
-  "switcher.foot.window": "Dialog",
   "switcher.foot.hold": "Moving a tab",
-  "switcher.foot.kinds": "New tab",
   "switcher.foot.typing": "Typing a name",
-  "switcher.holding": "Moving {title}",
   "switcher.dropHere": "goes to the end →",
   "termWindow.label": "Panes of this tab",
   "termWindow.title": "Panes",
@@ -639,7 +635,7 @@ export const en = {
     "The panes of this tab cannot be shown because its machine is not connected.",
   "termWindow.kind.terminal": "Terminal",
   "termWindow.kind.video": "Video",
-  "termWindow.kind.text": "Text",
+  "termWindow.kind.app": "App ({app})",
   "termWindow.kind.image": "Image",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "Browser",
@@ -653,17 +649,12 @@ export const en = {
   "termWindow.keys.what.incognito": "incognito",
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
-  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
   "termWindow.keys.detach": "detach",
   "termWindow.keys.attach": "attach",
-  "dbWindow.keys.detach": "detach",
-  "dbWindow.keys.attach": "attach",
-  "browserWindow.keys.detach": "detach",
-  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "Selected pane",
@@ -683,7 +674,6 @@ export const en = {
   "besidePick.foot": "Tab to show here",
   "resizeBar.title.panes": "Resize mode",
   "resizeBar.title.sidebar": "Sidebar resize",
-  "resizeBar.title.tree": "Resize",
   "resizeBar.keys.move": "move",
   "resizeBar.keys.width": "width",
   "resizeBar.keys.tabsHeight": "tabs height",
@@ -692,8 +682,6 @@ export const en = {
   "resizeBar.keys.exit": "exit",
   "resizeBar.what.panes": "the borders between the panes of this tab",
   "resizeBar.what.sidebar": "the sidebar width and the border below the tabs",
-  "resizeBar.what.tree": "the border between the file tree and CHANGES",
-  "resizeBar.noChanges": "CHANGES is not shown, so there is no border to move.",
   "termWindow.note.leave":
     "This pane is not next to a different kind of pane, so it cannot be moved out.",
   "termWindow.note.resize":
@@ -702,22 +690,17 @@ export const en = {
     "This tab has only one pane, so there is no pane to hide.",
   "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "Opened with a in the leader while a terminal has the keys. In a browser page or a database, press a again after the leader and a. Select a pane on the map, then act on it.",
+    "Opened with p in the leader, whichever app has the keys. Select a pane on the map, then act on it.",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
-  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.dbWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.browserWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "Result tabs of this database tab",
@@ -736,7 +719,7 @@ export const en = {
   "dbWindow.foot.tab": "This DB tab",
   "dbPicker.keys.add": "add",
   "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "remove",
+  "dbPicker.keys.remove": "delete",
   "dbPicker.foot.selected": "Selected connection",
   "dbPicker.foot.list": "Connections of this PC",
   "dbWindow.offline": "Not connected",
@@ -756,7 +739,7 @@ export const en = {
   "dbWindow.note.notRunning": "No SQL is running.",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
-    "Opened with a in the leader while a database tab is shown. Select a result tab, then act on it, or act on the whole tab.",
+    "Opened with a in the leader while a database pane has the keys. Select a result tab, then act on it, or act on the whole tab.",
   "place.dbWindow.select": "Select the next or previous result tab",
   "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
@@ -783,6 +766,9 @@ export const en = {
   "browserWindow.keys.external": "external browser",
   "browserWindow.keys.login": "login",
   "browserWindow.keys.find": "find",
+  "browserWindow.keys.zoomIn": "larger",
+  "browserWindow.keys.zoomOut": "smaller",
+  "browserWindow.keys.zoomReset": "original size",
   "browserWindow.keys.bookmark": "bookmark",
   "browserWindow.keys.bookmarks": "bookmarks",
   "browserWindow.keys.devtools": "DevTools",
@@ -797,10 +783,11 @@ export const en = {
   "browserWindow.why.noPage": "No page is open in this tab yet",
   "browserWindow.why.noBack": "Nothing to go back to",
   "browserWindow.why.noForward": "Nothing to go forward to",
+  "browserWindow.why.notZoomed": "Already at the original size",
   "browserWindow.why.notLoading": "The page is not loading",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
-    "Opened with a in the leader while a browser tab is shown. Shows the state of the page; select an action and press Enter, or press its key.",
+    "Opened with a in the leader while a browser pane has the keys. Shows the state of the page; select an action and press Enter, or press its key.",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
@@ -810,11 +797,7 @@ export const en = {
   "kindPicker.title": "What do you want to create the workspace with?",
   "kindPicker.terminal": "Terminal",
   "kindPicker.browser": "Browser",
-  "deleteDialog.label": "Confirm deletion",
   "deleteDialog.title": "Delete {path}?",
-  "deleteDialog.dir":
-    "Everything in the folder is deleted too. This cannot be undone.",
-  "deleteDialog.file": "This cannot be undone.",
   "deleteDialog.yes": "Delete",
   "newTab.name": "New tab",
   "newTab.title": "New tab",
@@ -884,7 +867,6 @@ export const en = {
   "paneApproval.op.close": "Close it (what runs in it ends)",
   "paneApproval.note":
     "The command, the names and the text were chosen on that machine. The name of the machine above is the one this window knows.",
-  "paneApproval.deny": "Deny",
   "paneApproval.allow": "Allow",
   "paneApproval.allowQuiet": "Allow, do not ask for this pane",
   "paneApproval.allowAsk": "Allow, ask each time",
@@ -921,6 +903,10 @@ export const en = {
   "tabCli.err.ambiguous":
     '{count} tabs have the name or id "{tab}"; point at one of them by its id ({ids}; kisui tab list prints them)',
   "tabCli.err.noWorkspace": 'No workspace has the name or id "{name}"',
+  "tabCli.err.unsaved":
+    'An app in the tab "{tab}" has unsaved changes, so it was not closed. kisui tab close --force discards them and closes the tab.',
+  "tabCli.err.sql":
+    'The tab "{tab}" has SQL that has not been run, so it was not closed. kisui tab close --force discards it and closes the tab.',
   "tabCli.err.running":
     'A program is running in the tab "{tab}", so it was not closed. kisui tab close --force ends the program and closes the tab.',
   "tabCli.err.askEach":
@@ -966,6 +952,10 @@ export const en = {
     '{count} workspaces have the name or id "{name}"; point at one of them by its id ({ids}; kisui workspace list prints them)',
   "wsCli.err.closeReach":
     'The workspace "{name}" has tabs that the panes of {from} may not reach, so it was not closed. Closing a workspace closes all its tabs. Ask the user to close it in the window.',
+  "wsCli.err.unsaved":
+    'An app in the workspace "{name}" has unsaved changes, so it was not closed. kisui workspace close --force discards them and closes the workspace and its tabs.',
+  "wsCli.err.sql":
+    'A database tab of the workspace "{name}" has SQL that has not been run, so it was not closed. kisui workspace close --force discards it and closes the workspace and its tabs.',
   "wsCli.err.running":
     'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
   "wsCli.err.closeFocus":
@@ -1039,8 +1029,13 @@ export const en = {
   "file.fetchFailed": "Could not fetch the {what}: {reason}",
   "file.wrongType":
     "Cannot open the {what}: the file is not of a type this pane shows ({path})",
-  "text.meter":
-    "{fps} updates/s, longest {worst} ms, blank {blank}, fetch {fetch} ms",
+  "app.failed": "{app} stopped unexpectedly.",
+  "editor.label": "Editor",
+  "editor.popup": "Editor popup",
+  "editor.version":
+    "The editor on this machine is a different version from this app. Update kisui on the machine, then close this pane and open the file again.",
+  "editor.reconnecting": "Reconnecting…",
+  "button.restartApp": "Restart",
   "video.closePane": "Close the video pane",
   "video.unsupported":
     "This video cannot be played (the format is not supported)",
@@ -1052,11 +1047,6 @@ export const en = {
   "update.later": "Later",
   "update.busy": "Updating…",
   "update.install": "Update and restart",
-  "closeWorkspace.label": "Close the workspace?",
-  "closeWorkspace.title": "End the running programs?",
-  "closeWorkspace.text":
-    "A program is running in a terminal of {name}. Closing ends all its terminals. Open files are saved before closing.",
-  "closeWorkspace.yes": "End them and close",
   "askpass.label": "ssh question",
   "askpass.machine": "Connecting to",
   "askpass.prompt": "Text from ssh (the server you connect to can choose it)",
@@ -1067,6 +1057,8 @@ export const en = {
     "Could not open {url}. You can edit the URL with a u in the leader.",
   "browser.hidden":
     "The page is hidden while a dialog, notice or guide is shown",
+  "browser.tooLow":
+    "The pane is too low to show the page. Make the pane taller to see it",
   "browser.detached": "This page is shown in a Detached Window",
   "browser.loadFailed.title": "Could not open this page",
   "browser.loadFailed.retry": "Try again",
@@ -1099,10 +1091,6 @@ export const en = {
   "clipboardAsk.other.kind": "other types",
   "clipboardAsk.join": ", ",
   "clipboardAsk.none": "(none given)",
-  "tree.err.denied": "It points outside the workspace",
-  "tree.err.notFound": "Not found",
-  "tree.err.invalid": "It is not a file",
-  "tree.err.open": "Could not open {path} ({why})",
   "rename.err.tooLongMax": "The name is too long (at most {max} characters)",
   "rename.err.tooLong": "The name is too long",
   "rename.err.control":
@@ -1125,7 +1113,7 @@ export const en = {
   "sidebar.noFolder": "(no folder yet)",
   "sidebar.noGit": "no git",
   "terminal.commandExited":
-    "[The command has exited. Press Enter to open a shell]",
+    "[The command or shell has exited. Press Enter to open a shell]",
   "toast.copied": "Copied",
   "toast.workspaceContext.added": "Added to the Workspace context: {what}",
   "toast.workspaceContext.had": "Already in the Workspace context: {what}",
@@ -1166,7 +1154,7 @@ export const en = {
     "There is no workspace. A Workspace context belongs to a workspace.",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "Keys in the Workspace context list (r in the leader): the URLs, folders and memos registered to this workspace and to the Global context.",
+    "Keys in the list opened with r and g in the leader: the URLs, folders and memos registered to this workspace and to the Global context. r starts on the rows of the workspace, g on those of the Global context, and adding goes to the side of the selected row.",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1180,10 +1168,6 @@ export const en = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
-  "place.workspaceContext.addGlobal":
-    "Add a URL or a folder to the Global context",
-  "place.workspaceContext.addGlobalMemo":
-    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
@@ -1209,8 +1193,6 @@ export const en = {
   "workspaceContext.empty.none": "Nothing is registered yet",
   "workspaceContext.empty.loading": "Loading…",
   "workspaceContext.empty.failed": "Could not read the Workspace context",
-  "workspaceContext.confirmRemove": "Delete?",
-  "workspaceContext.confirmRemoveLabel": "Delete {name}? y: delete, n: cancel",
   "workspaceContext.confirmRemoveGlobal": "It is deleted from every workspace.",
   "workspaceContext.confirmRemoveMemo":
     "Its file, with the text you wrote, is deleted too.",
@@ -1223,8 +1205,6 @@ export const en = {
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
   "workspaceContext.keys.addMemo": "add memo",
-  "workspaceContext.keys.confirmYes": "delete",
-  "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "Selected item",
   "workspaceContext.foot.workspace": "This workspace",
   "workspaceContext.foot.global": "Global context",
@@ -1232,7 +1212,6 @@ export const en = {
   "workspaceContext.foot.addingGlobalMemo":
     "Adding a memo to the Global context",
   "workspaceContext.foot.adding": "Adding an item",
-  "workspaceContext.foot.confirming": "Deleting an item",
   "workspaceContext.foot.addingMemo": "Adding a memo",
   "workspaceContext.foot.editing": "Editing an item",
   "workspaceContext.foot.editingMemo": "Editing a memo",
@@ -1329,24 +1308,42 @@ export const en = {
   "find.placeholder": "Find in page",
   "find.notFound": "Not found",
   "find.hint": "Enter next · Shift+Enter previous · Esc close",
-  "changes.viewed": "Viewed",
-  "changes.marks": "Marks left by an agent: {n}",
-  "changes.empty": "No changes",
   "keyspec.err": "Cannot read the key: {key}",
   "machineDialog.countdownSep": " · ",
   "boot.error": "Could not load the terminal component (coneko-term): {error}",
   "emptyWorkspace.title": "This workspace has no tabs",
   "emptyWorkspace.text":
     "Its name and place in the list stay until you close the workspace. Add a tab to start working here.",
-  "emptyWorkspace.addTerminal": "New terminal tab",
-  "emptyWorkspace.addBrowser": "New browser tab",
   "emptyWorkspace.closeWorkspace":
     "Close this workspace (from the workspace switcher; confirm with y)",
   "emptyWorkspace.plus": "You can also add a tab with the + in the sidebar.",
-  "emptyWorkspace.addDb": "Open a database tab",
+  // ---- 空のタブ ----
+  "emptyTab.name": "Empty tab",
+  "emptyTab.title": "Choose what to open in this tab",
+  "emptyTab.kind.terminal": "Terminal",
+  "emptyTab.kind.browser": "Browser",
+  "emptyTab.kind.incognito": "Private browser",
+  "emptyTab.kind.db": "Database",
+  "emptyTab.machine": "Machine",
+  "emptyTab.machineGone":
+    "{machine} is no longer connected. Choose another machine, or reconnect it.",
+  "emptyTab.keys.close": "close tab",
+  "emptyTab.keys.help": "key list",
+  "place.emptyTab.title": "Empty tab",
+  "place.emptyTab.lead":
+    "Keys that work while an empty tab is shown. The kind you choose opens as a pane in this tab.",
+  "place.emptyTab.nextPrev": "Select the next / previous kind",
+  "place.emptyTab.open": "Open the selected kind",
+  "place.emptyTab.terminal": "Open a terminal",
+  "place.emptyTab.browser": "Open a browser page",
+  "place.emptyTab.incognito": "Open a private browser page",
+  "place.emptyTab.db": "Open a database (choose a connection)",
+  "place.emptyTab.machine":
+    "Switch to the next / previous machine (when two or more are connected)",
+  "place.emptyTab.close": "Close this tab",
   // ---- DB のタブ（#347）----
   "leader.db.open": "Open a database tab",
-  "sidebar.addDb": "Database",
+  "termTab.tip": "{machine}: {folder}",
   "dbTab.tip": "{connection} on {machine}",
   "place.db.title": "Database tab",
   "place.db.lead":
@@ -1378,7 +1375,7 @@ export const en = {
   "cannot.dbTree.text": "Show a database tab first.",
   "place.dbTree.title": "Schema tree of a database tab",
   "place.dbTree.lead":
-    "Keys in the schema tree in the sidebar, which takes the place of the file tree while a database tab is shown. Choosing a table runs SELECT * on it (first 100 rows).",
+    "Keys in the schema tree in the sidebar, which is there while a database tab is shown. Choosing a table runs SELECT * on it (first 100 rows).",
   "place.dbTree.expand": "Open the branch (or go into it)",
   "place.dbTree.collapse": "Close the branch (or go up)",
   "place.dbTree.enter": "Open or close a schema, show the rows of a table",
@@ -1413,6 +1410,8 @@ export const en = {
   "db.tree.truncated": "The list is cut because there are too many columns.",
   "db.tree.passwordCancelled":
     "The list was not loaded because the password was not given. Press Reload to try again.",
+  "db.tree.passwordNeeded":
+    "The list is not loaded yet because it needs a password. Go to this database pane or press Reload to be asked for it.",
   "cannot.db.noWorkspace": "There is no workspace to open it in.",
   "db.picker.label": "Database connections",
   "db.picker.title": "Choose a connection",
@@ -1425,15 +1424,14 @@ export const en = {
   "db.picker.failed": "{machine}: could not get the connections ({error})",
   "dbConn.title.add": "Add a connection",
   "dbConn.title.edit": "Edit connection",
-  "dbConn.title.remove": "Remove connection",
   "dbConn.save": "Save",
-  "dbConn.remove": "Remove",
   "dbConn.lead":
     "This is written to config.local.toml of this PC (not to config.toml). The password is not written: it is asked when you connect. Write variants and permissions in the settings file.",
+  "dbConn.removeVariants": "All the variants of {name} are deleted together. ",
   "dbConn.removeLead":
-    "Remove {name} from config.local.toml of this PC? DB tabs open on it can no longer run SQL.",
+    "It is deleted from config.local.toml of this PC. DB tabs open on it can no longer run SQL.",
   "dbConn.removeLeadOverride":
-    "Remove {name} from config.local.toml of this PC? It goes back to the connection of the same name in config.toml.",
+    "It is deleted from config.local.toml of this PC. It goes back to the connection of the same name in config.toml.",
   "dbConn.mark.local": "in config.local.toml",
   "dbConn.field.name": "Name",
   "dbConn.field.kind": "Kind",
@@ -1765,9 +1763,9 @@ export const en = {
     "Hold the requests of this tab before they are sent, to forward, edit or drop each one (i)",
   "proxy.hold.count": "Holding requests · {count} held",
   "proxy.held.note": "Held: this request has not been sent yet.",
-  "proxy.held.forward": "Forward (f)",
-  "proxy.held.edit": "Edit (e)",
-  "proxy.held.drop": "Drop (d)",
+  "proxy.held.forward": "Forward",
+  "proxy.held.edit": "Edit",
+  "proxy.held.drop": "Drop",
   "proxy.edited": "Edited in the panel before it was sent",
   "proxy.body.unread":
     "The body has not been read while the request is held (its size is unknown, or it is larger than the record keeps). It is sent as it is.",
@@ -1779,7 +1777,7 @@ export const en = {
   "proxy.hint.http": "record HTTP",
   "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
-  "proxy.edit.forward": "Forward ({key})",
+  "proxy.edit.forward": "Forward",
   "proxy.edit.body.unread":
     "The body of the held request has not been read (its size is unknown, or it is larger than the record keeps), so it cannot be edited here. It is sent as it is.",
   "cannot.proxy.noDetail":
@@ -1799,7 +1797,7 @@ export const en = {
     "The body is compressed ({size}); it is sent as it was.",
   "proxy.edit.body.cut":
     "Only the beginning of the body ({size}) was kept, so it cannot be sent as it was. The body you write here is sent.",
-  "proxy.edit.send": "Send ({key})",
+  "proxy.edit.send": "Send",
   "proxy.edit.sending": "Sending…",
   "proxy.edit.cancel": "Cancel",
   "proxy.edit.badHeader":

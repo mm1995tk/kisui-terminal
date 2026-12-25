@@ -28,19 +28,6 @@
   flex-wrap: wrap;
   gap: var(--space-4);
 }
-.mark {
-  padding: 0 var(--space-6);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-4);
-  color: var(--card-muted);
-  font-size: var(--text-label);
-  font-weight: var(--weight-regular);
-  white-space: nowrap;
-}
-/* 読み込めなかった：知らせの色 */
-.mark[data-alert] {
-  color: var(--state-danger);
-}
 
 /* 一覧の入れ物。キーはここで受ける（選んでいる行は aria-activedescendant） */
 .list:focus {

@@ -22,7 +22,7 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import { showTab, showView } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { TermGroup } from "#apps/terminal/features/group.ts";
+import type { PaneClosed, TermGroup } from "#apps/terminal/features/group.ts";
 import {
   paneCells,
   type PaneCell,
@@ -99,7 +99,9 @@ export function createTabPanes(deps: {
     dir: SplitDir,
     opts?: { proxy?: boolean },
   ) => Promise<string | undefined>;
-  /** ページのタブ（ブラウザ・DB）を閉じる */
+  /** マシンの名前 */
+  labelOf: (target: string) => string;
+  /** ページのタブ（ブラウザ・DB・空のタブ）を閉じる */
   closePage: (ref: PageRef) => void;
   /** キーを向けている Pane にキーを向ける */
   focusTerminal: () => void;
@@ -404,8 +406,11 @@ export function createTabPanes(deps: {
     return added === undefined ? undefined : paneKey(p.target, p.ws, added);
   }
 
-  /** Pane leaf（省くと、キーを向けている Pane）を閉じる。ターミナルはシェルを終わらせ、ページはそのタブを閉じる。Pane が無ければ false。 */
-  function close(leaf = untrack(shown)?.active): boolean {
+  /**
+   * Pane leaf（省くと、キーを向けている Pane）を閉じる。ターミナルはシェルを終わらせ、ページはそのタブを閉じる。Pane が無ければ false。
+   * App の Pane を閉じてよいか確かめているなら、そこにキーを向けて "asked"（PaneClosed）。
+   */
+  function close(leaf = untrack(shown)?.active): PaneClosed {
     const ref = leaf === undefined ? undefined : untrack(() => refOf(leaf));
     if (leaf === undefined || !ref) return false;
     if (ref.kind !== "term") {
@@ -413,28 +418,52 @@ export function createTabPanes(deps: {
       return true;
     }
     const x = inGroup(leaf);
-    return x ? x.group.closePane(x.pane) : false;
+    const closed = x ? x.group.closePane(x.pane) : false;
+    if (closed === "asked") focusPane(leaf);
+    return closed;
   }
 
   /** ペインの Dialog に出す、今出している Tab の Pane の地図。 */
   const cells = (): PaneCell[] => {
     const t = shown();
-    if (!t?.tree) return [];
+    // 空のタブには、まだ Pane が無い
+    if (!t?.tree || t.refs[0]?.kind === "empty") return [];
     const rects = layoutRects(t.tree);
     const known = new Map(
       t.refs.flatMap(
-        (r): [string, Pick<PaneCell, "kind" | "title" | "file">][] => {
+        (
+          r,
+        ): [
+          string,
+          Pick<PaneCell, "kind" | "app" | "title" | "file" | "machine">,
+        ][] => {
+          if (r.kind === "empty") return [];
           if (r.kind === "term")
             return paneCells(deps.groupOf(r.target, r.ws), false).map((c) => [
               paneKey(r.target, r.ws, c.id),
-              { kind: c.kind, title: c.title, file: c.file },
+              {
+                kind: c.kind,
+                app: c.app,
+                title: c.title,
+                file: c.file,
+                machine: deps.labelOf(r.target),
+              },
             ]);
           const title =
             r.name ??
             (r.kind === "db"
               ? dbRefLabel(r)
               : tabs().tabs.find((b) => b.id === r.id)?.title);
-          return [[refKey(r), { kind: r.kind, title: title || undefined }]];
+          return [
+            [
+              refKey(r),
+              {
+                kind: r.kind,
+                title: title || undefined,
+                ...(r.kind === "db" ? { machine: deps.labelOf(r.target) } : {}),
+              },
+            ],
+          ];
         },
       ),
     );
@@ -465,7 +494,7 @@ export function createTabPanes(deps: {
     split,
     close,
     cells,
-    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（shj の頼みと `kisui pane zoom`）。組でなければ undefined */
+    /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（`kisui pane zoom` など）。組でなければ undefined */
     mixedZoom: (
       target: string,
       ws: WorkspaceId,

@@ -66,6 +66,10 @@ type TerminalPort interface {
 	TermRun(line string)
 	// TermPaste sends s to the shell without a trailing Enter.
 	TermPaste(s string)
+	// TermCd takes the shell to the folder dir. Unlike TermRun, whose line the
+	// person chose, it types nothing into a program that is running there, which
+	// it tells the person instead, and drops a line typed halfway.
+	TermCd(dir string)
 	// TermClose ends the shell of the terminal panel, and the pane a UI made for
 	// it.
 	TermClose()
@@ -113,6 +117,7 @@ func (nopPort) TermToggle()               {}
 func (nopPort) TermKey(keys.Key)          {}
 func (nopPort) TermRun(string)            {}
 func (nopPort) TermPaste(string)          {}
+func (nopPort) TermCd(string)             {}
 func (nopPort) TermClose()                {}
 func (nopPort) ImageClosed(uint32)        {}
 func (nopPort) SetPalette(*Theme)         {}

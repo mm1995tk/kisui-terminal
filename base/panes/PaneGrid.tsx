@@ -3,11 +3,12 @@
 import { createMemo, For, Index, onCleanup, Show, type JSX } from "solid-js";
 
 import type { PaneContent, PaneView } from "./app.ts";
+import { createPaneSides, type SidebarHost } from "./createPaneSides.ts";
 import { createBorderDrag } from "./createBorderDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
 import { paneGap } from "./gap.ts";
-import { barPlace, isBehind, panePlace } from "./place.ts";
+import { barPlace, isBehind, OTHERS_HEIGHT, panePlace } from "./place.ts";
 import {
   layoutBars,
   layoutRects,
@@ -53,6 +54,8 @@ export function PaneGrid(props: {
   litBorder?: string;
   /** キーを向けている Pane に、キーを向ける関数を受け取る */
   focusRef?: (focusActive: () => void) => void;
+  /** Pane の中身がサイドバーに出すものの置き場。サイドバーの無い画面では渡さない */
+  sidebar?: SidebarHost;
 }): JSX.Element {
   let el!: HTMLElement;
   const grid = () => el;
@@ -63,6 +66,14 @@ export function PaneGrid(props: {
     active: () => props.tab.active,
   });
   props.focusRef?.(focus.focusActive);
+  const host = props.sidebar;
+  const sides =
+    host &&
+    createPaneSides(
+      host,
+      () => props.tab.active,
+      () => props.tab.panes.map((p) => p.id),
+    );
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
   const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
@@ -108,6 +119,7 @@ export function PaneGrid(props: {
     frame: () => ({
       bars: bars(),
       split: !props.tab.zoomed && total() > 1,
+      hidden: props.tab.zoomed && total() > 1 ? total() - 1 : 0,
     }),
   });
   const plain = () => all().filter((p) => !p.drawsLater);
@@ -122,6 +134,7 @@ export function PaneGrid(props: {
     },
     focusRef: (f) => focus.register(p, f),
     onDrawn: () => markDrawn(p, true),
+    sidebar: sides?.of(p.id),
   });
 
   return (
@@ -160,9 +173,13 @@ export function PaneGrid(props: {
           />
         )}
       </Index>
-      <Show when={props.tab.zoomed && total() > 1}>
-        <p class="pane-others" role="status">
-          {props.othersText(total() - 1)}
+      <Show when={frame().hidden}>
+        <p
+          class="pane-others"
+          role="status"
+          style={{ "line-height": `${OTHERS_HEIGHT}px` }}
+        >
+          {props.othersText(frame().hidden)}
         </p>
       </Show>
     </section>

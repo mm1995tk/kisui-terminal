@@ -17,7 +17,7 @@ import {
 import type { TermLink, TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
 import { ProxyMark } from "#gui/ui/components/ProxyMark.tsx";
-import { registerPasteTarget } from "./pasteTarget.ts";
+import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
 import {
@@ -37,7 +37,7 @@ import { rememberNotified } from "../features/lastNotified.ts";
 import "#base/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
-import { throttle } from "./throttle.ts";
+import { throttle } from "#gui/ui/components/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;
@@ -373,7 +373,8 @@ export function TerminalView(props: {
           </Show>
         </div>
       </Show>
-      <div class="terminal-host" ref={host} />
+      {/* coneko-term の、打ったものを受ける見えない textarea がこの中に入る */}
+      <div class="terminal-host" ref={host} data-keys-only="" />
     </div>
   );
 }

@@ -249,6 +249,8 @@ A password is never written in `config.toml`; a `password` key is reported as a 
 
 The window asks for a password when none of these has one, and when the database refuses the one found in the keychain or in a file (the window says where it was found). The password you type then is tried, and once it works it is used before the one found, so you are asked once until you close the window. This is how a connection works when `~/.my.cnf` has a `password` written for another server. When the database refuses a password you typed, it is forgotten and the window asks again. A connection whose password is found and works never asks.
 
+The window reads the list of tables of every database pane in the tab you look at, without a click, also when it opens again with the tabs you had. Only the pane the keys are on asks for a password by itself. A pane beside it says in the sidebar that it needs one, and asks when you go to that pane or press Reload, so that opening the window again does not show one dialog after another.
+
 **How long a typed password is kept.** Until you close the window, and only in memory:
 
 - `kisui serve` keeps a typed password only while the window that typed it is connected. It forgets every typed password when that window goes away (you close it, or the connection to the machine drops), and when another window takes over that `kisui serve`.

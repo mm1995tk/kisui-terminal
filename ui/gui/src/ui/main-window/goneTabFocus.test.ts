@@ -18,7 +18,7 @@ describe("refocusAfterGone", () => {
   it("前のタブがまだあれば（ユーザーが移った）、向け直さない", () => {
     assert.equal(refocusAfterGone(f("a"), f("b"), there, "terminal"), false);
   });
-  it("キーが Dialog・ファイルツリー・ブラウザのタブの URL 欄やページにあれば、横取りしない", () => {
+  it("キーが Dialog・サイドバー・ブラウザのタブの URL 欄やページにあれば、横取りしない", () => {
     assert.equal(refocusAfterGone(f("a"), f("b"), gone, "other"), false);
   });
   it("フォーカスが変わっていない・前が無ければ、何もしない", () => {

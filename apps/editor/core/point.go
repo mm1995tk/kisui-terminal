@@ -79,8 +79,8 @@ func (a *Core) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 	if err != nil || st.IsDir() {
 		return p, msg.T("ctl.point.nofile", rel)
 	}
-	if picture.Readable(p.Path) || MediaKind(p.Path) != "" {
-		return p, msg.T("ctl.cantopen").Add(rel) // OpenFile would show it as a picture, not lines
+	if picture.Readable(p.Path) || isMedia(p.Path) {
+		return p, msg.T("ctl.cantopen").Add(rel) // it has no lines to point at
 	}
 	open := a.openTab(p.Path)
 	if st.Size() > maxOpenSize && open == nil {

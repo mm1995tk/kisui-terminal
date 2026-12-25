@@ -47,9 +47,9 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if a.StatusOf().Restricted.IsZero() {
 		t.Fatal("the status line does not say restricted mode")
 	}
-	pressKeys(a, "j") // the question has the keys
+	pressKeys(a, "k") // the question has the keys
 	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trust.ChoiceParent {
-		t.Fatal("j did not move to the next answer")
+		t.Fatal("k did not move to the answer above")
 	}
 	pressKeys(a, "k", "enter")
 	if a.Trust.Restricted || a.Trust.Ask != nil {
@@ -70,7 +70,7 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
-	pressKeys(a, "esc")
+	pressKeys(a, "enter") // right away: Don't trust is picked at first
 	if !a.Trust.Restricted || a.Trust.Ask != nil {
 		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
 	}
@@ -105,14 +105,14 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	dir := projectWithConfig(t)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
 	a := newCoreAt(dir, "")
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if got := a.Search.In[FExclude].Value(); got != "vendor/**" {
 		t.Fatalf("exclude = %q", got)
 	}
 	bad := projectWithConfig(t)
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
 	b := newCoreAt(bad, "")
-	pressKeys(b, "enter")
+	pressKeys(b, "j", "enter")
 	if !b.Status.Err || !strings.Contains(b.text(b.Status.Msg), "config.toml") {
 		t.Fatalf("msg = %q, err = %v", b.text(b.Status.Msg), b.Status.Err)
 	}
@@ -178,7 +178,7 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	if !a.Trust.Restricted || a.Trust.Ask == nil || a.Cfg.Editor.LineNumber != "absolute" {
 		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
 	}
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if a.Trust.Restricted || a.Cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
 	}
@@ -202,7 +202,7 @@ func TestTrustCommandAsks(t *testing.T) {
 		t.Fatalf("git stash: err = %v", err)
 	}
 	a.ExecCommand("trust")
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if !trust.IsTrusted(a.build().Config, dir) || a.Trust.Restricted {
 		t.Fatal("not trusted")
 	}
@@ -248,7 +248,7 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 		return a
 	}
 	a := open("[search]\nexclude = [\"*.log\"]\n")
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if a.Status.Msg.Key != "trust.trusted" || a.Status.Msg.Args[0] != a.Root || a.Status.Err {
 		t.Errorf("trusted: status %+v", a.Status)
 	}
@@ -262,7 +262,7 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 
 	// a mistake in the project's settings is not hidden by the answer
 	a = open("[search]\nexclude = 1\n")
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if a.Status.Msg.Key != "config.err.reload" || !a.Status.Err || a.Trust.Restricted {
 		t.Errorf("with a mistake: status %+v", a.Status)
 	}
@@ -274,7 +274,7 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_STATE_HOME", file)
-	pressKeys(a, "enter")
+	pressKeys(a, "j", "enter")
 	if a.Status.Msg.Key != "trust.err.save" || !a.Status.Err || a.Trust.Restricted {
 		t.Errorf("not kept: status %+v", a.Status)
 	}

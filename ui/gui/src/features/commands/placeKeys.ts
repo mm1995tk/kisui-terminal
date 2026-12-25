@@ -1,11 +1,11 @@
-// 場所のキー（docs/key-design.md の 5 章）の定義。ファイルツリー・CHANGES・動画のペイン・画像のペイン・Dialog（ダイアログ）の
+// 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
-// 実際にキーを受ける判定は、場所ごとのファイル（features/file-tree/keys.ts・features/changes/keys.ts・apps/media/features/media.ts・apps/media/ui/imageView.ts・
-// features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/workspaces/switcherKey.ts・
+// 実際にキーを受ける判定は、場所ごとのファイル（apps/media/features/media.ts・apps/media/ui/imageView.ts・
+// features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
 // ui/main-window/tab-window/terminalWindowKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
-// まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴・DB の権限を強める Dialog）は、基本操作の並びを basicHints で出す。
+// まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
 // DOM には触らない（node --test で確かめられる）。
 
@@ -15,8 +15,6 @@ import { lang, T, type Lang } from "../../i18n/index.ts";
 
 /** キーがそれぞれに決まっている場所。 */
 export type Place =
-  | "tree"
-  | "changes"
   | "video"
   | "image"
   | "machines"
@@ -27,6 +25,7 @@ export type Place =
   | "dbPicker"
   | "switcher"
   | "switcherTabs"
+  | "emptyTab"
   | "termWindow"
   | "dbWindow"
   | "browserWindow"
@@ -58,72 +57,14 @@ const row = (
   probes: readonly string[] = [keys],
 ): PlaceKeyRow => ({ keys, label, probes });
 
+/** 番号のキー（Workspace switcher で、番号の行を開く） */
+const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
 /**
- * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（features/file-tree/keys.ts など）で、
+ * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media/features/media.ts など）で、
  * placeKeys.test.ts が、表のキーを判定が受けることを確かめる。
  */
 const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
-  tree: {
-    title: T("place.tree.title"),
-    lead: T("place.tree.lead"),
-    rows: [
-      row("j k / ↓ ↑", T("place.row.nextPrev"), [
-        "j",
-        "k",
-        "ArrowDown",
-        "ArrowUp",
-      ]),
-      row("g G / Home End", T("place.row.firstLast"), [
-        "g",
-        "G",
-        "Home",
-        "End",
-      ]),
-      row("l / →", T("place.row.open"), ["l", "ArrowRight"]),
-      row("h / ←", T("place.row.closeParent"), ["h", "ArrowLeft"]),
-      row("Enter Space", T("place.row.openToggle"), ["Enter", " "]),
-      row("a n", T("place.tree.newFile"), ["a", "n"]),
-      row("A N", T("place.tree.newFolder"), ["A", "N"]),
-      row("r", T("place.row.rename"), ["r"]),
-      row("d Delete", T("place.tree.delete"), ["d", "Delete"]),
-      row("y", T("place.tree.copyRel"), ["y"]),
-      row("Y", T("place.tree.copyAbs"), ["Y"]),
-      row("c", T("place.tree.copyName"), ["c"]),
-      row("m", T("place.tree.cd"), ["m"]),
-      row(". / Menu", T("place.tree.menu"), [".", "ContextMenu"]),
-      row("S", T("place.row.resizeTree"), ["S"]),
-      row("Esc / Ctrl+E", T("place.row.backEditor"), []),
-      row("?", T("place.row.keyList"), ["?"]),
-    ],
-  },
-  changes: {
-    title: "CHANGES",
-    lead: T("place.changes.lead"),
-    rows: [
-      row("j k / ↓ ↑", T("place.row.nextPrev"), [
-        "j",
-        "k",
-        "ArrowDown",
-        "ArrowUp",
-      ]),
-      row("g G / Home End", T("place.row.firstLast"), [
-        "g",
-        "G",
-        "Home",
-        "End",
-      ]),
-      row("l / →", T("place.row.open"), ["l", "ArrowRight"]),
-      row("h / ←", T("place.row.closeParent"), ["h", "ArrowLeft"]),
-      row("Enter o", T("place.row.openToggle"), ["Enter", "o"]),
-      row("s", T("place.changes.layout"), ["s"]),
-      row("x", T("place.changes.sides"), ["x"]),
-      row("r R", T("place.changes.reload"), ["r", "R"]),
-      row("Tab", T("place.changes.toTree"), ["Tab"]),
-      row("S", T("place.row.resizeTree"), ["S"]),
-      row("Esc q", T("place.row.backEditor"), ["Escape", "q"]),
-      row("?", T("place.row.keyList"), ["?"]),
-    ],
-  },
   video: {
     title: T("place.video.title"),
     lead: T("place.video.lead"),
@@ -174,10 +115,10 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       ]),
       row("Enter", T("place.machines.newTab")),
       row("a", T("place.machines.add"), ["a"]),
-      row("n", T("place.machines.rename"), ["n"]),
+      row("r", T("place.machines.rename"), ["r"]),
       row("d", T("place.machines.remove"), ["d"]),
       row("x", T("place.machines.disconnect"), ["x"]),
-      row("r", T("place.machines.reconnect"), ["r"]),
+      row("c", T("place.machines.reconnect"), ["c"]),
       row("t", T("place.machines.terminal"), ["t"]),
       row("p", T("place.machines.grant"), ["p"]),
       row("P", T("place.machines.grantEnd"), ["P"]),
@@ -210,7 +151,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // Workspace context の一覧（リーダーの r。#607）。判定は features/workspace-context/items.ts の contextKey
+  // Workspace context と Global context の一覧（リーダーの r・g。#607・#736）。足す a m は、選んでいる行の区画に足す。判定は features/workspace-context/items.ts の contextKey
   workspaceContext: {
     title: T("place.workspaceContext.title"),
     lead: T("place.workspaceContext.lead"),
@@ -238,9 +179,6 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("y", T("place.workspaceContext.copy")),
       row("a", T("place.workspaceContext.add")),
       row("m", T("place.workspaceContext.addMemo")),
-      // Global context（どのワークスペースからも読む項目。#736）に足す
-      row("A", T("place.workspaceContext.addGlobal")),
-      row("M", T("place.workspaceContext.addGlobalMemo")),
       row("d", T("place.workspaceContext.remove")),
       row("Esc", T("place.row.close"), []),
       row("?", T("place.row.keyList")),
@@ -295,7 +233,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.picker.cancel"), []),
     ],
   },
-  // Workspace switcher（リーダーの w）のワークスペースの列。判定は ui/main-window/workspaces/switcherKey.ts の switcherKey
+  // Workspace switcher（リーダーの w・t）のワークスペースの列。判定は ui/main-window/sidebar/switcher/switcherKey.ts の switcherKey
   // （表のキーを判定が受けることは、switcherKey.test.ts が確かめる）
   switcher: {
     title: T("place.switcher.title"),
@@ -307,18 +245,25 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("l / →", T("place.switcher.toTabs"), ["l", "ArrowRight"]),
       row("Enter", T("place.switcher.go")),
+      row("1-9", T("place.switcher.number"), DIGITS),
       row("n", T("place.switcher.new")),
       row("N", T("place.switcher.newTab")),
       row("r", T("place.row.rename")),
       row("x", T("place.switcher.close")),
       row("J K", T("place.switcher.reorder"), ["J", "K"]),
       row("?", T("place.row.keyList")),
-      row("Esc", T("place.row.close"), []),
+      row("Esc", T("place.picker.cancel"), ["Escape"]),
     ],
   },
-  // 同じ Dialog のタブの列
+  // 同じ Workspace switcher のタブの列
   switcherTabs: {
     title: T("place.switcherTabs.title"),
     lead: T("place.switcherTabs.lead"),
@@ -329,18 +274,54 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("h / ←", T("place.switcherTabs.toWorkspaces"), ["h", "ArrowLeft"]),
+      row("l / →", T("place.switcherTabs.hideWorkspaces"), ["l", "ArrowRight"]),
       row("Enter", T("place.switcherTabs.show")),
+      row("1-9", T("place.switcherTabs.number"), DIGITS),
       row("n", T("place.switcherTabs.new")),
       row("r", T("place.row.rename")),
       row("x", T("place.switcherTabs.close")),
       row("J K", T("place.switcherTabs.reorder"), ["J", "K"]),
       row("m", T("place.switcherTabs.hold")),
       row("?", T("place.row.keyList")),
-      row("Esc", T("place.row.close"), []),
+      row("Esc", T("place.picker.cancel"), ["Escape"]),
     ],
   },
-  // ターミナルのタブの Dialog（リーダーの a。#457）。判定は apps/terminal/ui/terminalWindowKey.ts の terminalWindowKey
+  // 空のタブ（リーダーの n）を出している間。判定は ui/main-window/content/emptyTabKey.ts の emptyTabKey
+  // （表のキーを判定が受けることは、emptyTabKey.test.ts が確かめる）
+  emptyTab: {
+    title: T("place.emptyTab.title"),
+    lead: T("place.emptyTab.lead"),
+    rows: [
+      row("j k / ↓ ↑", T("place.emptyTab.nextPrev"), [
+        "j",
+        "k",
+        "ArrowDown",
+        "ArrowUp",
+      ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
+      row("Enter", T("place.emptyTab.open")),
+      row("t", T("place.emptyTab.terminal")),
+      row("b", T("place.emptyTab.browser")),
+      row("B", T("place.emptyTab.incognito")),
+      row("d", T("place.emptyTab.db")),
+      row("Tab / Shift+Tab", T("place.emptyTab.machine"), ["Tab"]),
+      row("x", T("place.emptyTab.close")),
+      row("?", T("place.row.keyList")),
+    ],
+  },
+  // ペインの Dialog（リーダーの p。#457）。判定は apps/terminal/ui/terminalWindowKey.ts の terminalWindowKey
   // （表のキーを判定が受けることは、terminalWindowKey.test.ts が確かめる）
   termWindow: {
     title: T("place.termWindow.title"),
@@ -380,6 +361,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("Enter", T("place.dbWindow.show")),
       row("x", T("place.dbWindow.close")),
       row("s", T("place.dbWindow.view")),
@@ -391,8 +378,6 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("h", T("place.dbWindow.history")),
       row("p", T("place.dbWindow.elevate")),
       row("P", T("place.dbWindow.elevateEnd")),
-      row("a", T("place.row.panes")),
-      row("d", T("place.dbWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],
@@ -409,6 +394,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
         "ArrowDown",
         "ArrowUp",
       ]),
+      row("g G / Home End", T("place.row.firstLast"), [
+        "g",
+        "G",
+        "Home",
+        "End",
+      ]),
       row("Enter", T("place.browserWindow.run")),
       row("h / ←", T("leader.browser.back"), ["h", "ArrowLeft"]),
       row("l / →", T("leader.browser.forward"), ["l", "ArrowRight"]),
@@ -419,11 +410,12 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("e", T("leader.browser.external")),
       row("s", T("leader.browser.login")),
       row("/", T("leader.browser.find")),
+      row("+ =", T("leader.browser.zoomIn"), ["+", "="]),
+      row("-", T("leader.browser.zoomOut")),
+      row("0", T("leader.browser.zoomReset")),
       row("b", T("leader.browser.bookmark")),
       row("B", T("leader.browser.bookmarks")),
       row("i", T("leader.browser.devtools")),
-      row("a", T("place.row.panes")),
-      row("d", T("place.browserWindow.detach")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.row.close"), []),
     ],
@@ -565,8 +557,8 @@ export function placeKeys(): Record<Place, PlaceKeys> {
 }
 
 /**
- * 真ん中に出す Dialog（ModalCard）の場所。Dialog が出ている間はリーダーに入れないので、
- * `?` の一覧は、リーダーの木を出さずに、その Dialog のキーだけを出す（KeyListDialog.tsx）。
+ * 真ん中に出す Dialog（ModalCard）と、Workspace switcher の場所。
+ * `?` の一覧は、リーダーの木を出さずに、そこのキーだけを出す（KeyListDialog.tsx）。
  */
 const WINDOW_PLACES = new Set<Place>([
   "machines",
@@ -608,7 +600,7 @@ export interface FooterRow {
 }
 
 /**
- * どの Dialog でも同じ意味のキー（選ぶ j k・列を移る h l・矢印・決める Enter・やめる／閉じる Esc・`?` の一覧・Ctrl+J / Ctrl+K）。
+ * どの Dialog でも同じ意味のキー（選ぶ j k・端の行 g G・列を移る h l・矢印・決める Enter・やめる／閉じる Esc・`?` の一覧・Ctrl+J / Ctrl+K）。
  * Dialog の Key footer には出さない（意味が変わる間を除く）。`?` の一覧（placeKeys()）には出す。
  */
 export const COMMON_KEYS: ReadonlySet<string> = new Set([
@@ -620,6 +612,10 @@ export const COMMON_KEYS: ReadonlySet<string> = new Set([
   "ArrowUp",
   "ArrowLeft",
   "ArrowRight",
+  "g",
+  "G",
+  "Home",
+  "End",
   "Enter",
   "Escape",
   "?",
@@ -703,12 +699,11 @@ export function listStep(e: KeyLike): 1 | -1 | 0 {
 }
 
 const PLACES = new Set<string>([
-  "tree",
-  "changes",
   "video",
   "image",
   "machines",
   "db",
+  "emptyTab",
   "dbResult",
   "dbTree",
   "proxy",

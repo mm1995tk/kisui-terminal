@@ -25,10 +25,26 @@ const why = (t: BrowserTab) =>
   Object.fromEntries(browserWindowRows(t).map((r) => [r.key, r.why ?? ""]));
 
 describe("ブラウザのタブの Dialog の行（#459）", () => {
-  it("行は o のグループの字を引き継ぎ、上から 戻る・進む・読み込み直す・止める・URL・コピー・外部・ログイン・検索・足す・一覧・開発者ツール", () => {
+  it("行は o のグループの字を引き継ぎ、上から 戻る・進む・読み込み直す・止める・URL・コピー・外部・ログイン・検索・ページの大きさ・足す・一覧・開発者ツール", () => {
     assert.deepEqual(
       browserWindowRows(tab()).map((r) => r.key),
-      ["h", "l", "r", "c", "u", "y", "e", "s", "/", "b", "B", "i"],
+      [
+        "h",
+        "l",
+        "r",
+        "c",
+        "u",
+        "y",
+        "e",
+        "s",
+        "/",
+        "+",
+        "-",
+        "0",
+        "b",
+        "B",
+        "i",
+      ],
     );
   });
 
@@ -37,8 +53,10 @@ describe("ブラウザのタブの Dialog の行（#459）", () => {
     assert.equal(w.h, T("browserWindow.why.noBack"));
     assert.equal(w.l, T("browserWindow.why.noForward"));
     assert.equal(w.c, T("browserWindow.why.notLoading"));
-    for (const k of ["r", "u", "y", "e", "s", "/", "b", "B", "i"])
+    assert.equal(w["0"], T("browserWindow.why.notZoomed"));
+    for (const k of ["r", "u", "y", "e", "s", "/", "+", "-", "b", "B", "i"])
       assert.equal(w[k], "", k);
+    assert.equal(why(tab({ zoom: 1.5 }))["0"], "");
   });
 
   it("履歴があれば戻る・進むができ、読み込み中なら止められる", () => {

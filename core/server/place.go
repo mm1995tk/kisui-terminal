@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -83,7 +84,7 @@ func (w *wsManager) checkRoom(wsID string) error {
 	w.mu.Lock()
 	x := w.list[wsID]
 	w.mu.Unlock()
-	if x == nil || len(x.Extras) > 0 {
+	if x == nil || slices.ContainsFunc(x.Extras, func(e extraPane) bool { return e.Over == "" }) {
 		return nil
 	}
 	for _, id := range x.Terms {
@@ -141,7 +142,7 @@ func oldLayout(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// needWindow は、Window がつながっていなければ、その理由のエラー。ペインを足す頼み（kisui pane split・kisui open・shj の頼み）は、
+// needWindow は、Window がつながっていなければ、その理由のエラー。ペインを足す頼み（kisui pane split・kisui open）は、
 // 並びを持つ Window への頼みなので、つながっていなければ、ペインを作らずに断る。
 func (s *Server) needWindow() error {
 	s.mu.Lock()

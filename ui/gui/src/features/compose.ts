@@ -3,7 +3,7 @@
 // 先に作る側には、後で作る側を呼ぶ関数を渡す（呼ばれるのは、全部を作り終えたあと）。
 // 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（ui/main-window/page.tsx）が渡す。
 // ここには動きを書かない。画面にも Tauri にも触らない。
-import { createSignal, untrack } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
 
 import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
@@ -26,8 +26,8 @@ import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
 import { createDownloads } from "#apps/browser/features/downloads.ts";
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import { createPages } from "#apps/browser/features/pages.ts";
+import { showTab } from "#apps/browser/features/tabs.ts";
 import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import { createChanges } from "./changes/controller.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "#apps/db/features/controller.ts";
@@ -35,7 +35,6 @@ import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
 import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
 import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
 import type { SaveTextFile } from "#apps/db/features/export.ts";
-import { createFileTree } from "./file-tree/controller.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
 import { createMascotStore } from "./mascot/mascotStore.ts";
@@ -84,7 +83,6 @@ import {
   createRestoreDetached,
   type RestoreDetachedOs,
 } from "./workspaces/restoreDetached.ts";
-import { createPrimaryShj } from "./workspaces/primaryShj.ts";
 import { layoutPanes } from "#base/panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
@@ -102,7 +100,9 @@ import {
   setSharedTree,
   sharedTree,
 } from "./workspaces/mixed.ts";
+import { createEmptyTabs } from "./workspaces/emptyTabs.ts";
 import { createBeside } from "./workspaces/beside.ts";
+import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createDbCommands } from "#apps/db/features/dbCommands.ts";
@@ -157,18 +157,8 @@ export interface FeatureUi {
   forgetPageReturn(): void;
   /** 閉じているサイドバーを開ける */
   revealSidebar(): void;
-  /** ツリーの描き直しのあとで、スクロールの位置を top に戻す */
-  restoreTreeScroll(top: number): void;
   /** ページ内検索の欄の入力欄にキーを向ける */
   focusFind(): void;
-  /** shj が引数なしで起動した直後の、ツリーへのフォーカスの頼み */
-  requestStartFocus(target: string, id: WorkspaceId): void;
-  /** サイドバーのファイルツリーにキーを向ける */
-  focusExplorer(target: string, id: WorkspaceId): void;
-  /** サイドバーの CHANGES にキーを向ける */
-  focusChanges(target: string, id: WorkspaceId): void;
-  /** shj がマウスで選んだ文をコピーした：「コピーしました」を出す（ペインの shj の頼み。#703） */
-  showCopied(target: string, id: WorkspaceId): void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
   copyToClipboard(text: string): Promise<void>;
   /** 変えた大きさを少しの間見せる */
@@ -227,10 +217,9 @@ export function createFeatures(deps: {
     localTerminal: deps.localTerminal,
     report: (p) => setFocusError(p),
     hooks: {
-      treeChanged: () => fileTree.changed(),
       termChanged: () => terminals.changed(),
       firstList: (target, list) => workspaces.firstList(target, list),
-      shjFocus: () => workspaces.shjFocusChanged(),
+      serveFocus: () => workspaces.serveFocusChanged(),
       termRemote: (t, ws) => termRelay?.holder(t, ws) !== undefined,
       sharedTrees: {
         get: (t, ws) => sharedTree(untrack(workspaces.gws), t, ws),
@@ -243,13 +232,6 @@ export function createFeatures(deps: {
           {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
-            requestStartFocus: (t, id) => ui.requestStartFocus(t, id),
-            focusExplorer: (t, id) => {
-              fileTree.revealCurrent(t, id);
-              ui.focusExplorer(t, id);
-            },
-            focusChanges: (t, id) => ui.focusChanges(t, id),
-            showCopied: (t, id) => ui.showCopied(t, id),
             openUrlFor: pages.openUrlFor,
             checkNow: updates.checkNow,
             openTab: (t, rq) => openTab(t, rq),
@@ -261,7 +243,6 @@ export function createFeatures(deps: {
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
             micStart: (t, ev, link) => mic.start(t, ev, link),
             micStop: (t, id) => mic.stop(t, id),
-            paneHide: terminals.paneHide,
           },
           target,
           ev,
@@ -318,6 +299,7 @@ export function createFeatures(deps: {
     micTerm: (target, ws) => mic.recording(target, ws),
     micAlways: (target) => mic.alwaysAllowed(target),
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
+    hasUnrunSql: (id) => db.hasUnrunSql(id),
   });
   const db = createDbTabs({
     store,
@@ -354,40 +336,6 @@ export function createFeatures(deps: {
   });
   // 許可が終わったら（時間が来た・途中で終えた）、そのマシンの、聞いている途中の頼みを断る
   onPaneGrantEnd(cancelPaneApprovalsFrom);
-  const askPrimaryShj = createPrimaryShj({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    isSwitching: workspaces.isSwitching,
-    extraShown: terminals.extraShown,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
-  const fileTree = createFileTree({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    trees: sessions.trees,
-    focus: workspaces.focus,
-    folderOf: workspaces.folderOf,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    askPrimaryShj,
-    copyToClipboard: (text) => ui.copyToClipboard(text),
-    restoreScroll: (top) => ui.restoreTreeScroll(top),
-    setFocusError,
-  });
-  const changes = createChanges({
-    sessions: sessions.sessions,
-    workspaces: sessions.workspaces,
-    focus: workspaces.focus,
-    rootOf: workspaces.rootOf,
-    walking: workspaces.walking,
-    isSwitching: workspaces.isSwitching,
-    askPrimaryShj,
-    termGroup: terminals.termGroup,
-    focusTerminal,
-    setFocusError,
-  });
   const pages = createPages({
     os: ports.browser,
     browser,
@@ -396,6 +344,8 @@ export function createFeatures(deps: {
     workspaces,
     openUrlExternally: ports.openUrl,
     removeTab: (id, back) => tabs.removeTab(id, back),
+    relayToProxy: async (scope, port, local) =>
+      untrack(proxyMade)?.relayLoopback(scope, port, local),
     setFocusError,
     focusTerminal,
     forgetPageReturn,
@@ -428,6 +378,15 @@ export function createFeatures(deps: {
     revealSidebar: () => ui.revealSidebar(),
     revealDetached: (ref) => void detachMade()?.reveal(ref),
   });
+  // 空のタブを作り、中に作る Pane の種類とマシンを選ぶ
+  const emptyTabs = createEmptyTabs({
+    sessions,
+    workspaces,
+    tabs,
+    browserTabs,
+    db,
+    browser,
+  });
   // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
   const tabPanes = createTabPanes({
     workspaces,
@@ -439,7 +398,8 @@ export function createFeatures(deps: {
       set: (t, ws, on) => void terminals.zoomWs(t, ws, on),
     },
     splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
-    closePage: (ref) => tabs.closeContent(ref),
+    closePage: (ref) => void tabs.closePage(ref),
+    labelOf: sessions.labelOf,
     focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
@@ -477,8 +437,12 @@ export function createFeatures(deps: {
         showView: (id, view) => void db.showView(id, view),
       },
       askedTab: () => db.passwordAsk()?.tab ?? db.proposeAsk()?.tab,
-      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。聞くことは無い）
-      closeTab: (id) => tabs.closeDbTab(id),
+      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。書きかけの SQL があれば確認の Dialog）
+      closeTab: (id) => {
+        const ref = dbRef(id);
+        if (ref) void tabs.closePage(ref);
+        return !dbRef(id);
+      },
     });
   // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、種類ごとの中継（Terminal tab・Database tab）と、
   // ページの記録（Browser tab）が知っている
@@ -494,6 +458,12 @@ export function createFeatures(deps: {
     return (g && displayTabOf(g, refKey(r))?.refs) ?? [r];
   };
   // Detached Window に出している Tab の並び（#753）。持ち主は Main Window の画面のまま
+  // Detached Window の操作で、閉じてよいかを聞く Dialog を出したら、Main Window を前に出す（Dialog は Main Window に出る）
+  createEffect(() => {
+    const c = tabs.confirmCloseTab();
+    if (c?.place === "dialog" && c.refs.some((r) => holderOf(r) !== undefined))
+      ports.dbRelay?.focusMain().catch(() => {});
+  });
   if (ports.tabRelay)
     createTabRelay({
       os: ports.tabRelay,
@@ -502,8 +472,31 @@ export function createFeatures(deps: {
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
       setTree: (id, tree) =>
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
-      closePage: (ref) => tabs.closeContent(ref),
+      closePage: (ref) => void tabs.closePage(ref),
     });
+  /** 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ） */
+  const shownTab = (): TabRef | undefined => {
+    const g = workspaces.currentGws();
+    const f = workspaces.focus();
+    const kind = currentTabKind({
+      shownBrowserTab: pages.shownBrowserTab,
+      shownDbTab: db.shownDbTab,
+      shownEmptyTab: tabs.shownEmptyTab,
+      focus: workspaces.focus,
+    });
+    if (!g || !kind) return undefined;
+    const id =
+      kind === "browser"
+        ? pages.shownBrowserTab()?.id
+        : kind === "db"
+          ? db.shownDbTab()?.id
+          : tabs.shownEmptyTab()?.id;
+    return g.tabs.find((r) =>
+      kind === "terminal"
+        ? r.kind === "term" && r.target === f?.target && r.ws === f.id
+        : r.kind === kind && r.id === id,
+    );
+  };
   const detach = ports.detach
     ? createDetach({
         os: ports.detach,
@@ -516,36 +509,17 @@ export function createFeatures(deps: {
             .gws()
             .list.flatMap((g) => g.tabs)
             .find((r) => holderOf(r) === label),
-        // 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）
-        shown: () => {
-          const g = workspaces.currentGws();
-          const f = workspaces.focus();
-          const kind = currentTabKind({
-            shownBrowserTab: pages.shownBrowserTab,
-            shownDbTab: db.shownDbTab,
-            focus: workspaces.focus,
-          });
-          if (!g || !kind) return undefined;
-          const id =
-            kind === "browser"
-              ? pages.shownBrowserTab()?.id
-              : kind === "db"
-                ? db.shownDbTab()?.id
-                : undefined;
-          return g.tabs.find((r) =>
-            kind === "terminal"
-              ? r.kind === "term" && r.target === f?.target && r.ws === f.id
-              : r.kind === kind && r.id === id,
-          );
-        },
+        shown: shownTab,
         connected: (r) =>
           r.kind === "browser" ||
-          sessions.states()[r.target]?.kind === "connected",
+          (r.kind !== "empty" &&
+            sessions.states()[r.target]?.kind === "connected"),
         activate: (r) => {
           const g = gwsOfTab(workspaces.gws(), refKey(r));
           if (g) tabs.activateTab(g.id, r);
         },
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
+        newTab: () => commands.runCommand({ id: "tab.create" }),
         report: setFocusError,
         cannot: workspaces.cannot,
         pageReady: (r) => pages.whenPage(r.id),
@@ -578,9 +552,36 @@ export function createFeatures(deps: {
         await restoreDetach.restore(tab);
       },
     });
+  // 選んでいるターミナルのタブを覚え、起動したときに戻る（ssh の先のタブは、マシンにつながって一覧に出てから）
+  const lastTab = createLastTab({
+    store,
+    gws: workspaces.gws,
+    currentGws: workspaces.currentGws,
+    arrival: workspaces.arrival,
+    shown: shownTab,
+    lastTerm: () => {
+      const f = workspaces.focus();
+      return f ? { target: f.target, ws: f.id } : undefined;
+    },
+    listOf: (target) =>
+      sessions.states()[target]?.kind === "connected"
+        ? sessions.workspaces()[target]?.map((w) => w.id)
+        : undefined,
+    known: (target) =>
+      !sessions.connectsBegun() || sessions.targets().includes(target),
+    answering: () =>
+      sessions.asks().length > 0 || sessions.installing() !== undefined,
+    show: (gid, t) => {
+      // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
+      workspaces.cancelSwitch();
+      browserTabs.setTabs((s) => showTab(s, gid, null));
+      workspaces.enter(gid, t, "app");
+      focusTerminal();
+    },
+  });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
-   * Browser tab・Database tab を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
+   * ページのタブ（ブラウザ・DB・空のタブ）を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
    */
   const shownTerminalTab = ():
     { gid: string; target: string; ws: WorkspaceId } | undefined => {
@@ -589,6 +590,7 @@ export function createFeatures(deps: {
     const kind = currentTabKind({
       shownBrowserTab: pages.shownBrowserTab,
       shownDbTab: db.shownDbTab,
+      shownEmptyTab: tabs.shownEmptyTab,
       focus: workspaces.focus,
     });
     return g && f && kind === "terminal"
@@ -733,6 +735,7 @@ export function createFeatures(deps: {
   const commands = createCommandRunner({
     workspaces,
     tabs,
+    emptyTabs,
     tabPanes,
     beside,
     terminals,
@@ -765,6 +768,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       rows: workspaces.rows,
       tabs,
+      hasUnrunSql: db.hasUnrunSql,
       browser,
       granted: paneGrantActive,
       anyAskEach,
@@ -775,6 +779,7 @@ export function createFeatures(deps: {
       rows: workspaces.rows,
       workspaces,
       tabs,
+      hasUnrunSql: db.hasUnrunSql,
       browser,
       granted: paneGrantActive,
       anyAskEach,
@@ -862,19 +867,19 @@ export function createFeatures(deps: {
     termRelay,
     browserTabs,
     workspaces,
-    fileTree,
-    changes,
     pages,
     db,
     bookmarks,
     workspaceContext,
     downloads,
     tabs,
+    emptyTabs,
     tabPanes,
     beside,
     scale,
     proxy,
     detach,
+    lastTab,
     mic,
     commands,
   };

@@ -34,9 +34,8 @@ import (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type Core struct {
-	sizes  Sizes    // the sizes the UI last gave (SetSizes)
-	layout Layout   // the regions the UI last said it shows (SetLayout)
-	GUI    GUIFront // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
+	sizes  Sizes  // the sizes the UI last gave (SetSizes)
+	layout Layout // the regions the UI last said it shows (SetLayout)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
@@ -73,7 +72,8 @@ type Core struct {
 	Review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
 	Status   StatusMsg // the message of the status line
-	closing  closeAsk  // the questions before quitting or closing a tab with unsaved changes (quit.go)
+	leaving  *YesNo    // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
+	closing  closeAsk  // what else auto-save waits for before unsaved changes are lost (quit.go)
 	Follow   bool      // scroll to the cursor on next render
 	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
@@ -167,14 +167,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		GUI: GUIFront{
-			treeHidden:    false,
-			changes:       false,
-			changesPR:     false,
-			focusExplorer: nil,
-			focusChanges:  nil,
-			changesSpace:  false,
-		},
 		keyHelp:  0,
 		releases: false,
 		Tabs:     panes.State[*Tab]{},
@@ -202,7 +194,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		Proposals: proposal.State{},
 		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
-		closing:   closeAsk{quit: false, tab: false, asked: false},
+		leaving:   nil,
+		closing:   closeAsk{refused: "", window: false, left: false},
 		Follow:    false,
 		LineFlip:  false,
 		Previews: markdown.State{

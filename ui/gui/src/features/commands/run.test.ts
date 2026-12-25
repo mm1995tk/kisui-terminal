@@ -28,6 +28,7 @@ function setup(tab: { id: string } | undefined) {
       cannot: (title: string) => void seen.push(`cannot ${title}`),
     }),
     tabs: stub(),
+    emptyTabs: stub(),
     tabPanes: stub(),
     beside: stub(),
     detach: stub(),
@@ -156,14 +157,16 @@ describe("db.elevate・db.elevateEnd（権限を時間を決めて強める・�
   });
 });
 
-describe("tab.window（今出しているタブの種類の Dialog を開く。リーダーの a。#457・#458・#459）", () => {
-  /** 出しているタブ（shown）を決めて、コマンドを動かす道具を作る。 */
-  function setupTabWindow(shown: {
+describe("tab.panes（ペインの Dialog。リーダーの p）と app.window（App の Dialog。リーダーの a）", () => {
+  /** 出しているタブ（shown）を決めて、コマンドを動かす道具を作る。Dialog があるのは windows の種類だけ。 */
+  function setupWindows(shown: {
     browser?: boolean;
     db?: boolean;
     terminal?: boolean;
+    detached?: boolean;
   }) {
     const seen: string[] = [];
+    const windows = ["browser", "db"];
     const run = createCommandRunner({
       workspaces: stub({
         focus: () => (shown.terminal ? { target: "local", id: "w1" } : null),
@@ -171,9 +174,17 @@ describe("tab.window（今出しているタブの種類の Dialog を開く。�
           void seen.push(`cannot ${title} / ${text}`),
       }),
       tabs: stub(),
+      emptyTabs: stub(),
       tabPanes: stub(),
       beside: stub(),
-      detach: stub(),
+      detach: stub({
+        shown: () =>
+          shown.browser || shown.db || shown.terminal ? "tab" : undefined,
+        reveal: () => {
+          if (shown.detached) seen.push("reveal");
+          return !!shown.detached;
+        },
+      }),
       terminals: stub(),
       browserTabs: stub(),
       pages: stub({
@@ -192,43 +203,68 @@ describe("tab.window（今出しているタブの種類の Dialog を開く。�
       showToast: () => undefined,
       focusTerminal: () => undefined,
       ui: stub({
-        openTabWindow: (kind: string) => void seen.push(`open ${kind}`),
+        openPanes: () => void seen.push("open panes"),
+        openAppWindow: (kind: string) => {
+          if (!windows.includes(kind)) return false;
+          seen.push(`open ${kind}`);
+          return true;
+        },
       }),
     });
     return { seen, runCommand: run.runCommand };
   }
-  it("ターミナルのタブを出していれば、ターミナルのタブの Dialog を開く", () => {
-    const { seen, runCommand } = setupTabWindow({ terminal: true });
-    runCommand({ id: "tab.window" });
-    assert.deepEqual(seen, ["open terminal"]);
-  });
 
-  it("DB のタブを出している間は、裏にターミナルのタブがあっても、DB のタブの Dialog を開く（#458）", () => {
-    for (const shown of [{ db: true, terminal: true }, { db: true }]) {
-      const { seen, runCommand } = setupTabWindow(shown);
-      runCommand({ id: "tab.window" });
-      assert.deepEqual(seen, ["open db"]);
-    }
-  });
-
-  it("ブラウザのタブを出している間は、裏にターミナル・DB のタブがあっても、ブラウザのタブの Dialog を開く（#459）", () => {
+  it("p は、どの種類のペインにキーがあっても、ペインの Dialog を 1 回で開く", () => {
     for (const shown of [
+      { terminal: true },
       { browser: true, terminal: true },
-      { browser: true, db: true },
       { browser: true },
+      { db: true },
     ]) {
-      const { seen, runCommand } = setupTabWindow(shown);
-      runCommand({ id: "tab.window" });
-      assert.deepEqual(seen, ["open browser"]);
+      const { seen, runCommand } = setupWindows(shown);
+      runCommand({ id: "tab.panes" });
+      assert.deepEqual(seen, ["open panes"]);
     }
   });
 
-  it("タブを出していなければ、Dialog を開かず、その旨を伝える", () => {
-    const { seen, runCommand } = setupTabWindow({});
-    runCommand({ id: "tab.window" });
-    assert.deepEqual(seen, [
-      "cannot This tab has no dialog / " +
+  it("p は、Detached Window に出しているタブなら、その Window を前に出す。タブを出していなければ、その旨を伝える", () => {
+    const out = setupWindows({ browser: true, detached: true });
+    out.runCommand({ id: "tab.panes" });
+    assert.deepEqual(out.seen, ["reveal"]);
+    const none = setupWindows({});
+    none.runCommand({ id: "tab.panes" });
+    assert.deepEqual(none.seen, [
+      "cannot No panes here / " +
         "No tab is shown. Press n after the leader to create one.",
     ]);
+  });
+
+  it("a は、裏にほかの種類のタブがあっても、キーを向けている App の Dialog を開く（#458・#459）", () => {
+    for (const [shown, kind] of [
+      [{ db: true, terminal: true }, "db"],
+      [{ db: true }, "db"],
+      [{ browser: true, terminal: true }, "browser"],
+      [{ browser: true, db: true }, "browser"],
+    ] as const) {
+      const { seen, runCommand } = setupWindows(shown);
+      runCommand({ id: "app.window" });
+      assert.deepEqual(seen, [`open ${kind}`]);
+    }
+  });
+
+  it("a は、Detached Window に出している、並べていないタブなら、状態を持つ Main Window で開く", () => {
+    const { seen, runCommand } = setupWindows({ db: true, detached: true });
+    runCommand({ id: "app.window" });
+    assert.deepEqual(seen, ["open db"]);
+  });
+
+  it("a は、Dialog の無い App（ターミナル）と、タブの無い所では、開かずに p を案内する", () => {
+    for (const shown of [{ terminal: true }, {}]) {
+      const { seen, runCommand } = setupWindows(shown);
+      runCommand({ id: "app.window" });
+      assert.deepEqual(seen, [
+        "cannot This app has no dialog / Press p after the leader for the panes.",
+      ]);
+    }
   });
 });

@@ -8,14 +8,11 @@ describe("Detached Window のコマンドを、Main Window への頼みにする
     assert.equal(requestOf({ id: "tab.detach" }), "attach");
     assert.equal(requestOf({ id: "workspace.switch" }), "workspace");
     assert.equal(requestOf({ id: "workspace.switch", arg: "tab" }), "tab");
-    assert.equal(
-      requestOf({ id: "workspace.switch", arg: "newTab" }),
-      "newTab",
-    );
+    assert.equal(requestOf({ id: "tab.create" }), "newTab");
   });
 
   it("この Window でする操作や、ほかのコマンドは頼まない", () => {
-    assert.equal(requestOf({ id: "tab.window" }), undefined);
+    assert.equal(requestOf({ id: "tab.panes" }), undefined);
     assert.equal(requestOf({ id: "pane.close" }), undefined);
   });
 });

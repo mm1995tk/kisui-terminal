@@ -1,4 +1,4 @@
-// 組み合わせの例：ターミナルのタブの Dialog（TerminalWindow.tsx。リーダーの a。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 組み合わせの例：ペインの Dialog（TerminalWindow.tsx。リーダーの p。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // ペインの並びは見本のデータ（下の panes）で、分ける・入れ替える・閉じるなどの操作は Actions に出るだけ（地図は変わらない）。
 // 選ぶ（h j k l・クリック）・分ける向きを待つ（s）・`?` は、そのまま動く。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -13,6 +13,7 @@ import { TerminalWindow } from "./TerminalWindow.tsx";
 /** 左にターミナル、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
 const source: PaneSource = {
   list: [{ id: "t1" }, { id: "t2" }, { id: "t3" }],
+  coverOf: () => undefined,
   extras: [
     {
       id: "x1",
@@ -42,11 +43,71 @@ const source: PaneSource = {
   activeId: "t2",
 };
 
-/** 見本のペインの並びを返す、Tab の Pane の操作（PaneMapPort）の代わり。 */
-const panes = (zoomed: boolean, canZoom = true) => ({
-  panes: () => paneCells(source, zoomed),
+/** 左に、上下に何段も分けた低いペイン、右の上に細い 4 つ、右の下に低くて細い 4 つ。 */
+const small: PaneSource = {
+  list: ["a", "b", "c", "e", "f", "g", "h", "i", "j", "k"].map((id) => ({
+    id,
+  })),
+  coverOf: () => undefined,
+  extras: [
+    {
+      id: "d",
+      kind: "video",
+      path: "/home/user/clips/demo.mp4",
+      mime: "video/mp4",
+      size: 1,
+    },
+  ],
+  layout: {
+    dir: "right",
+    ratio: 0.5,
+    a: {
+      dir: "down",
+      ratio: 0.5,
+      a: {
+        dir: "down",
+        ratio: 0.5,
+        a: { pane: "a" },
+        b: { pane: "b" },
+      },
+      b: {
+        dir: "down",
+        ratio: 0.5,
+        a: { pane: "c" },
+        b: {
+          dir: "down",
+          ratio: 0.5,
+          a: { pane: "d" },
+          b: { pane: "e" },
+        },
+      },
+    },
+    b: {
+      dir: "down",
+      ratio: 0.6,
+      a: {
+        dir: "right",
+        ratio: 0.5,
+        a: { dir: "right", ratio: 0.5, a: { pane: "f" }, b: { pane: "g" } },
+        b: { pane: "h" },
+      },
+      b: {
+        dir: "down",
+        ratio: 0.5,
+        a: { dir: "right", ratio: 0.5, a: { pane: "i" }, b: { pane: "j" } },
+        b: { pane: "k" },
+      },
+    },
+  },
+  titles: { a: "dev server", e: "logs", f: "tests", i: "build and watch" },
+  activeId: "c",
+};
+
+/** 見本のペインの並び source を返す、Tab の Pane の操作（PaneMapPort）の代わり。 */
+const panes = (zoomed: boolean, canZoom = true, from = source) => ({
+  panes: () => paneCells(from, zoomed),
   paneNeighbor: (id: string, dir: Parameters<typeof neighbor>[2]) =>
-    neighbor(layoutRects(source.layout), id, dir),
+    neighbor(layoutRects(from.layout), id, dir),
   splitPane: fn(async () => undefined),
   swapPane: fn(() => true),
   closePane: fn(() => true),
@@ -79,6 +140,16 @@ type Story = StoryObj<typeof meta>;
 
 /** 4 つのペイン。開いたときは、フォーカスがあるペイン（dev server）を選んでいる。 */
 export const Panes: Story = {};
+
+/** 何段も分けて、箱が低い・細いとき。題は、どの箱でも字の上下が切れない。 */
+export const Small: Story = {
+  args: { panes: panes(false, true, small) },
+};
+
+/** 同じ並びで、フォーカスしている低くて細いペインだけを出している間（ほかの全部に、隠れている印が付く）。 */
+export const SmallHidden: Story = {
+  args: { panes: panes(true, true, { ...small, activeId: "i" }) },
+};
 
 /** フォーカスしているペインだけを出している間。隠れているペインも地図に出し、印を付ける。 */
 export const Hidden: Story = {

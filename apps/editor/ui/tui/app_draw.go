@@ -64,12 +64,16 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 
 // room is the room layout l has for the parts of the screen.
 func (a *App) room(l layout) core.Room {
-	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0}}
+	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0},
+		Hold: noRows, HoldPreview: noRows}
 	if l.split {
 		other = a.paneRoom(a.core.OtherTab(), l.otherLayout())
 	}
-	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH}
+	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH, Whole: false}
 }
+
+// noRows asks for the rows in view.
+var noRows = core.RowRange{From: 0, To: 0}
 
 // paneRoom is the room layout l has for t in its focused pane.
 func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
@@ -77,7 +81,8 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 	if t.IsText() {
 		cols, preview = a.editW(t, l), a.previewW(t, l)
 	}
-	return core.PaneRoom{Width: l.rightW, Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l)}
+	return core.PaneRoom{Width: l.rightW, Cols: cols, Rows: l.editH, PreviewCols: preview, Diff: a.dvGeom(l),
+		Hold: noRows, HoldPreview: noRows}
 }
 
 // drawPane draws v, what the pane of t shows, in the pane layout l gives the
@@ -232,10 +237,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	for _, p := range popups {
 		switch p.Name {
-		case core.PopupFind, core.PopupCmdline, core.PopupConfirm:
+		case core.PopupFind, core.PopupCmdline:
 			// on a row of the frame, not over it: drawPane, below, and the status line
 		case core.PopupPoint, core.PopupCompletion, core.PopupHover, core.PopupSignature, core.PopupCard, core.PopupComposer, core.PopupMenu,
-			core.PopupPalette, core.PopupSearch, core.PopupContext, core.PopupProposal, core.PopupKeys, core.PopupTrust:
+			core.PopupPalette, core.PopupSearch, core.PopupContext, core.PopupProposal, core.PopupKeys, core.PopupTrust, core.PopupConfirm:
 			if b, ok := a.drawPopup(p, l); ok {
 				rows = core.OverlayCells(rows, b.Rows, b.X, b.Y)
 			}
@@ -300,7 +305,7 @@ func (a *App) fit() {
 	if a.areas.showTerm {
 		a.term.Fit(l.fullW, l.panelH)
 	}
-	if a.core.SideVisible() {
+	if a.core.SideShown() {
 		a.core.FitSide(l.bodyH)
 	}
 	a.core.FitPopups(a.room(l))

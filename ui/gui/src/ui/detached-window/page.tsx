@@ -4,11 +4,11 @@
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
 // ページ（#608）・DB（#611）を、Main Window と同じ土台（base/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
 // - ターミナルは、Main Window と同じ部品（apps/terminal/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
-//   ターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
+//   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
 // - DB は、Main Window の画面が持つ中身を描く（DbPane.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
-// そこで行う）・タブを Main Window へ戻す・ペインの操作（Actions for this tab）をする（keys.ts・DetachedLeaderMenu.tsx）。
+// そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。
 // ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモードは、Main Window と同じ Shortcut（detachedKeys.ts）。
 // タブを持っていない Window では、何も出さない（地の色だけ）。
 //
@@ -32,6 +32,7 @@ import {
 import type { PaneContent } from "#base/panes/app.ts";
 import { PaneGrid } from "#base/panes/PaneGrid.tsx";
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
+import { pageTookKeys } from "#apps/browser/ui/pageKeys.ts";
 import { IS_MAC, type KeyLike } from "../../features/commands/guiKeys.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import {
@@ -43,30 +44,40 @@ import type {
   DetachedTermOs,
   RelayTab,
 } from "#apps/terminal/features/detachedRelay.ts";
+import { createAppTerminal } from "#apps/terminal/features/appTerminal.ts";
 import { createDetachedTerminal } from "#apps/terminal/features/detachedTerminal.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";
 import {
   createDetachedTab,
   type DetachedTabOs,
 } from "../../features/workspaces/detachedTabScreen.ts";
+import { labelOf } from "../../features/sessions/machines.ts";
 import { paneKey } from "../../features/workspaces/mixed.ts";
 import { browserKey, dbKey, termKey } from "../../features/workspaces/model.ts";
 import {
   createTabPanes,
   paneMapOf,
 } from "../../features/workspaces/tabPanes.ts";
-import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
+import type {
+  SplitDir,
+  WorkspaceId,
+} from "../../infrastructure/rpc/protocol.ts";
 import { T } from "../../i18n/index.ts";
 import { TerminalEnvContext } from "#apps/terminal/ui/env.ts";
 import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
+import type { AppOutside, AppViews } from "../modules/apps/view.ts";
+import type { RunningPane } from "#apps/terminal/features/group.ts";
+import { CloseCard } from "../modules/closing/CloseCard.tsx";
 import { DbPane } from "./DbPane.tsx";
+import { DetachedAppPane } from "./DetachedAppPane.tsx";
 import {
   DETACHED_MENU_HEIGHT,
   DetachedLeaderMenu,
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
+import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
@@ -117,12 +128,16 @@ function focusWhenShown(shown: () => boolean, tryFocus: () => boolean): void {
 /** Detached Window の中身。 */
 export function DetachedWindowPage(props: {
   os: DetachedWindowOs;
+  /** App の名前 → 描く部品 */
+  appViews: AppViews;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { os } = props;
   let root!: HTMLElement;
   let ground!: HTMLDivElement;
   const tab = createDetachedTab({ os: os.tab });
+  /** できなかったことの知らせ（少しの間だけ、Window の下に出す） */
+  const { note, tell } = createNote();
 
   // ---- 中身（種類ごと）----
   const keysOf = (kind: "term" | "db" | "browser") => () =>
@@ -135,6 +150,13 @@ export function DetachedWindowPage(props: {
             ? termKey(r.target, r.ws)
             : r.id,
       );
+  // 閉じてよいかを聞いている、プログラムが動いているペイン（無ければ null）
+  const [closingPane, setClosingPane] = createSignal<RunningPane | null>(null);
+  const answerClosePane = (yes: boolean) => {
+    const p = closingPane();
+    setClosingPane(null);
+    if (yes) p?.close();
+  };
   /** この Window にある Terminal tab（termKey は同じ間、同じもの） */
   const terminals = createMemo(
     mapArray(
@@ -143,23 +165,38 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
+          onKept: (why) =>
+            tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
+          onRunning: setClosingPane,
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
           titleOf: (id) => term.group()?.titles[id],
-          // ターミナルでないペインの中身は、この Window ではまだ描けない
-          renderExtra: ({ view }) => (
-            <div
-              class="pane detached-extra"
-              role="status"
-              hidden={view.hidden()}
-              data-active={view.active() ? "" : undefined}
-              style={view.place()}
-              onMouseDown={view.onFocus}
-            >
-              {T("terminal.detachedPane")}
-            </div>
-          ),
+          coverOf: (id) => term.group()?.coverOf(id),
+          renderExtra: ({ pane, view, onClose }) =>
+            pane.kind === "app" ? (
+              <DetachedAppPane
+                pane={pane}
+                port={term.appPort(pane.id)}
+                views={props.appViews}
+                view={view}
+                outside={outsideOf(target, ws, pane.over ?? pane.id)}
+                onClose={onClose}
+                closeRef={(close) => term.group()?.setCloser(pane.id, close)}
+              />
+            ) : (
+              // ほかの、ターミナルでないペインの中身は、この Window ではまだ描けない
+              <div
+                class="pane detached-extra"
+                role="status"
+                hidden={view.hidden()}
+                data-active={view.active() ? "" : undefined}
+                style={view.place()}
+                onMouseDown={view.onFocus}
+              >
+                {T("terminal.detachedPane")}
+              </div>
+            ),
           onCloseExtra: (id) => term.group()?.closeExtra(id),
           onLeaveExtra: () => focusActive(),
         });
@@ -173,6 +210,38 @@ export function DetachedWindowPage(props: {
       },
     ),
   );
+  /**
+   * マシン target のタブ ws の App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）が、この画面に頼むこと
+   * （URL を開くことは、DetachedAppPane が受ける）。足すターミナルに環境変数を渡すことは、殻が通さない（detached_term.rs）ので、
+   * 渡さない。境目の位置は記録しない
+   */
+  function outsideOf(
+    target: string,
+    ws: WorkspaceId,
+    pane: string,
+  ): Omit<AppOutside, "openUrl"> {
+    const terminal = createAppTerminal({
+      pane,
+      group: () => groupOf(target, ws),
+      zoomed: () => zoom() && canZoom(target, ws),
+      zoom: () => void tabPanes.setZoom(true),
+      show: (id) => {
+        tabPanes.setZoom(false);
+        groupOf(target, ws)?.activate(id);
+        focusActive();
+      },
+      split: () => splitTerminal({ target, ws, pane }, "down"),
+    });
+    return {
+      copy: (text) =>
+        void detachedTerminalEnv.clipboard
+          .write({ kind: "text", text })
+          .catch(() => {}),
+      copied: () => {},
+      terminal: (act, text) => terminal(act, text),
+      store: undefined,
+    };
+  }
   const groupOf = (target: string, ws: WorkspaceId) =>
     terminals()
       .find((t) => t.target === target && t.ws === ws)
@@ -188,6 +257,17 @@ export function DetachedWindowPage(props: {
     const g = groupOf(target, ws);
     return !!g && g.list.length + g.extras.length > 1;
   };
+  async function splitTerminal(
+    at: { target: string; ws: WorkspaceId; pane: string },
+    dir: SplitDir,
+  ): Promise<string | undefined> {
+    // 隠しているペインがあれば先に戻す（足したペインが見えないままになるため）
+    tabPanes.setZoom(false);
+    const g = groupOf(at.target, at.ws);
+    if (!g || !(await g.add(dir, at.pane))) return undefined;
+    focusActive();
+    return g.activeId;
+  }
   const tabPanes = createTabPanes({
     workspaces: tab.workspaces,
     browserTabs: tab.browserTabs,
@@ -200,15 +280,10 @@ export function DetachedWindowPage(props: {
         focusActive();
       },
     },
-    splitTerminal: async (at, dir) => {
-      // 隠しているペインがあれば先に戻す（足したペインが見えないままになるため）
-      tabPanes.setZoom(false);
-      const g = groupOf(at.target, at.ws);
-      if (!g || !(await g.add(dir, at.pane))) return undefined;
-      focusActive();
-      return g.activeId;
-    },
+    splitTerminal,
     closePage: tab.closePage,
+    // マシンに付けた名前は Main Window が持つので、ここでは行き先を出す
+    labelOf: (target) => labelOf([], target),
     focusTerminal: () => queueMicrotask(focusActive),
   });
   const resize = createDetachedPanes({ panes: tabPanes, focusActive });
@@ -219,7 +294,7 @@ export function DetachedWindowPage(props: {
     const t = shown();
     return !!t && (!!t.mixed || t.refs[0].kind === "term");
   };
-  // ペインの Dialog（リーダーの a）が出ているか
+  // ペインの Dialog（リーダーの p）が出ているか
   const [dialog, setDialog] = createSignal(false);
   const closeDialog = () => {
     setDialog(false);
@@ -360,7 +435,8 @@ export function DetachedWindowPage(props: {
       }),
       // ページを押した。キーはもうページにある
       os.page.onPageFocus((id) => {
-        if (keys.leader() === null) tabPanes.activate(browserKey(id));
+        if (keys.leader() === null && pageTookKeys())
+          tabPanes.activate(browserKey(id));
       }),
       // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
       // 次のキーもこの画面で受けるので、キーを Pane に戻すのは出たあと
@@ -412,14 +488,20 @@ export function DetachedWindowPage(props: {
           {T("terminal.detachedResize")}
         </p>
       </Show>
+      <Show when={note()}>
+        <p class="detached-note" role="alert">
+          {note()}
+        </p>
+      </Show>
       <Show when={dialog() && hasPanes()}>
         <TerminalWindow
           panes={paneMap}
           detached
           onDetach={() => void os.request("attach").catch(() => {})}
           onFocusPane={(id) => {
-            tabPanes.focusPane(id);
+            // 先に Dialog を閉じる（閉じると、開く前にフォーカスがあった所へ戻る）
             closeDialog();
+            tabPanes.focusPane(id);
           }}
           onResize={() => {
             closeDialog();
@@ -427,6 +509,17 @@ export function DetachedWindowPage(props: {
           }}
           onCancel={closeDialog}
         />
+      </Show>
+      <Show when={closingPane()} keyed>
+        {(p) => (
+          <CloseCard
+            what="pane"
+            name={p.title}
+            loss="running"
+            onYes={() => answerClosePane(true)}
+            onNo={() => answerClosePane(false)}
+          />
+        )}
       </Show>
       <DetachedLeaderMenu path={keys.leader()} tree={keys.tree()} />
     </>

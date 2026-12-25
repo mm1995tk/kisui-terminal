@@ -5,6 +5,7 @@ import { init } from "coneko-term";
 import { render } from "solid-js/web";
 import "./ui/styles/theme.css";
 import "./ui/styles/tokens.css";
+import "./ui/styles/focus.css";
 import "./ui/styles/fonts.ts";
 import { POPUP_LABEL } from "./features/clipboard/history.ts";
 import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
@@ -54,6 +55,7 @@ import type { Ports } from "./ui/ports.ts";
 import { setPaneGap } from "#base/panes/gap.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
+import { watchWebMenu } from "./ui/components/webMenu.ts";
 
 // dragDropEnabled: false なので、OS からのドロップは WebView に届く。受け付けた欄（TerminalView）が止めなかった
 // ドロップは、既定の動き（落とされた URL に画面が置き換わる）にならないよう、ここで断る
@@ -68,6 +70,9 @@ for (const type of ["dragover", "drop"]) {
 
 // すべての入力欄で、先頭の字の大文字化・自動修正・スペルチェックを切る（#481）
 watchTextInputs(document);
+
+// 右クリックで、WebView のメニュー（「再読み込み」など）を出さない。入力欄と、選んである字の上では出す
+watchWebMenu(window);
 
 const root = document.getElementById("root")!;
 
@@ -112,7 +117,10 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     console.error("detached window: cannot load the terminal", e);
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
-  render(() => <DetachedWindowPage os={os} />, root);
+  // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
+  const { APP_VIEWS } =
+    await import("./ui/main-window/content/apps/registry.ts");
+  render(() => <DetachedWindowPage os={os} appViews={APP_VIEWS} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない

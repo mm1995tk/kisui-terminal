@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/search"
@@ -183,30 +182,6 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	a.CloseTab(true)
 	if len(a.Tabs.All()) != 0 || a.Cur() != nil {
 		t.Errorf("tabs left: %d", len(a.Tabs.All()))
-	}
-}
-
-// The GUI is told the right side when it is HEAD.
-func TestChangesReportRight(t *testing.T) {
-	a, file := sidesApp(t)
-	a.SetTreeHidden(true)
-	a.GUI.SetChanges(true)
-	a.GUI.SetChangesPR(true)
-	a.SetLayout(Layout{
-		SideShown:     true,
-		TermShown:     false,
-		ExplorerShare: 0,
-		ResizeMode:    false,
-		TermInPane:    false,
-	})
-	if d, _ := a.ChangesReport(); d == nil || d.Base != ctl.BasePR || d.Right != "" {
-		t.Fatalf("PR <- work: %+v", d)
-	}
-	a.CycleSides()
-	loadSides(a)
-	d, _ := a.ChangesReport()
-	if d == nil || d.Base != ctl.BasePR || d.Right != ctl.RightHead || d.Selected != file {
-		t.Errorf("PR <- HEAD: %+v", d)
 	}
 }
 

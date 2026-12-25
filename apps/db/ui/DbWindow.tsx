@@ -27,6 +27,7 @@ import {
   CardTitle,
   ModalCard,
 } from "#gui/ui/components/Card.tsx";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { dbWindowFooter, dbWindowKey } from "./dbWindowKey.ts";
@@ -81,7 +82,6 @@ export function DbWindow(props: {
     | "openHistory"
     | "openElevate"
     | "endElevation"
-    | "detachedOf"
   >;
   /** マシンの名前 */
   labelOf: (target: string) => string;
@@ -91,10 +91,6 @@ export function DbWindow(props: {
   mac: boolean;
   /** サイドバーのスキーマの木にキーを向ける（Dialog は閉じてから呼ぶ） */
   onFocusTree: () => void;
-  /** このタブを、Detached Window へ移す（Detached Window にあるなら、Main Window へ戻す。Dialog は閉じてから呼ぶ。#614） */
-  onDetach: () => void;
-  /** このタブのペインの Dialog に替える（`a`） */
-  onPanes: () => void;
   /**
    * 閉じる。refocus なら、閉じたあと、SQL の入力欄にキーを向け直す（Enter・何か操作をしたあと。開く前の所が、閉じた結果のタブのことがあるため）。
    * refocus でなければ、開く前にキーがあった所に戻る（何もせずに Esc。ほかの Dialog に替わるときも、その Dialog が自分でキーを取る）
@@ -164,6 +160,9 @@ export function DbWindow(props: {
       case "select":
         setWant(stepResult(rows(), selected(), k.step));
         break;
+      case "edge":
+        setWant(rows().at(k.to === "first" ? 0 : -1)?.id);
+        break;
       case "show": {
         const tab = pick();
         if (tab !== undefined) showAndClose(tab);
@@ -230,13 +229,6 @@ export function DbWindow(props: {
         acted = true;
         void props.db.endElevation(id);
         break;
-      case "panes":
-        props.onPanes();
-        break;
-      case "detach":
-        props.onClose(false);
-        props.onDetach();
-        break;
       case "help":
         openKeyList("dbWindow");
         break;
@@ -254,7 +246,6 @@ export function DbWindow(props: {
       exportable: isExportable(t?.result),
       running: run().running !== undefined,
       elevated: id !== undefined && props.db.elevatedOf(id).length > 0,
-      detached: id !== undefined && props.db.detachedOf(id),
     });
   });
 
@@ -293,12 +284,7 @@ export function DbWindow(props: {
             <div class={styles.status} role="status">
               <For each={status()}>
                 {(s) => (
-                  <span
-                    class={styles.mark}
-                    data-alert={s.alert ? "" : undefined}
-                  >
-                    {s.text}
-                  </span>
+                  <Badge kind={s.alert ? "alert" : undefined}>{s.text}</Badge>
                 )}
               </For>
             </div>
@@ -386,18 +372,14 @@ function ResultRow(props: {
         <span class={styles.title}>{props.row.name}</span>
         <span class={styles.marks}>
           <Show when={props.row.shown}>
-            <span class={styles.mark} data-shown="">
-              {T("dbWindow.shown")}
-            </span>
+            <Badge kind="active">{T("dbWindow.shown")}</Badge>
           </Show>
           <Show when={props.row.preview}>
-            <span class={styles.mark}>{T("dbWindow.preview")}</span>
+            <Badge>{T("dbWindow.preview")}</Badge>
           </Show>
-          <Show when={props.row.table}>
-            {(t) => <span class={styles.mark}>{t()}</span>}
-          </Show>
+          <Show when={props.row.table}>{(t) => <Badge>{t()}</Badge>}</Show>
           <Show when={props.row.structure}>
-            <span class={styles.mark}>{T("db.view.structure")}</span>
+            <Badge>{T("db.view.structure")}</Badge>
           </Show>
         </span>
       </span>

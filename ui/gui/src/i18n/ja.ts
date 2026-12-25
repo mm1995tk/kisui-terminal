@@ -31,16 +31,22 @@ export const ja: Record<Key, string> = {
   "leader.tab.nth": "Go to number {n} from the top",
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
-  "leader.tab.window": "Actions for this tab",
+  "leader.tab.panes": "Panes of this tab",
+  "leader.app.window": "Actions for this app",
+  "leader.layer.window": "Window",
+  "leader.layer.workspace": "Workspace",
+  "leader.layer.tab": "Tab",
+  "leader.layer.app": "App",
+  "leader.globalContext": "Global context",
   "leader.tab.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "leader.tab.attach": "Move this tab back to the Main Window",
   "cannot.beside.title": "並べられません",
   "cannot.beside.detached":
-    "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの a、d）。",
+    "別の Window に出しているタブには、ほかのペインを並べられません。先に Main Window へ戻してください（リーダーの d）。",
   "cannot.leave.title": "タブに出せません",
   "cannot.leave.detached":
-    "別の Window に出しているタブのペインは、分けられません。先に Main Window へ戻してください（リーダーの a、d）。",
+    "別の Window に出しているタブのペインは、分けられません。先に Main Window へ戻してください（リーダーの d）。",
   "cannot.beside.noTab":
     "このワークスペースには、並べられるほかのタブがありません。",
   "cannot.detach.title": "このタブは移せません",
@@ -51,12 +57,16 @@ export const ja: Record<Key, string> = {
   "err.detach": "タブを Detached Window に移せませんでした",
   "err.attach": "タブを Main Window に戻せませんでした",
   "leader.direct.group": "Shortcuts only",
-  "cannot.tabWindow.title": "このタブのダイアログはありません",
-  "cannot.tabWindow.noTab":
+  "cannot.appWindow.title": "この App の Dialog はありません",
+  "cannot.appWindow.text": "ペインの操作は、リーダーの p で開きます。",
+  "cannot.tabPanes.title": "ペインがありません",
+  "cannot.tabPanes.noTab":
     "タブを出していません。タブは、リーダーの n で作れます。",
   "cannot.pane.none.title": "ここにはペインがありません",
   "cannot.pane.none.text":
     "このワークスペースにはターミナルのタブが無いので、ペインがありません。ターミナルのタブは、リーダーの n で作れます。",
+  "cannot.pane.emptyTab":
+    "空のタブには、まだペインがありません。先に、開くものを選んでください。",
   "leader.machine": "Open the machine list",
   "leader.pane.split.left": "Split to the left",
   "leader.pane.split.down": "Split downward",
@@ -81,6 +91,9 @@ export const ja: Record<Key, string> = {
   "leader.browser.bookmark": "Bookmark this page",
   "leader.browser.bookmarks": "Bookmarks",
   "leader.browser.find": "Find in page",
+  "leader.browser.zoomIn": "Larger page",
+  "leader.browser.zoomOut": "Smaller page",
+  "leader.browser.zoomReset": "Original page size",
   "leader.browser.copyUrl": "Copy the URL",
   "leader.browser.devtools": "Open DevTools",
   "leader.browser.login": "Log in from the external browser",
@@ -111,31 +124,10 @@ export const ja: Record<Key, string> = {
   "shortcut.err.leader": "リーダーのキーと同じです",
   "shortcut.err.noCommand": "コマンド {command} はありません",
   "shortcut.err.twice": "同じキーを 2 回書いています",
-  "place.tree.title": "File tree",
-  "place.tree.lead": "ファイルツリーの中だけで効くキーです。",
   "place.row.nextPrev": "Next / previous row",
   "place.row.firstLast": "First / last row",
-  "place.row.open": "Open",
-  "place.row.closeParent": "Close / go to the parent folder",
-  "place.row.openToggle": "Open / expand and collapse",
-  "place.tree.newFile": "New file",
-  "place.tree.newFolder": "New folder",
   "place.row.rename": "Rename",
-  "place.tree.delete": "Delete",
-  "place.tree.copyRel": "Copy the relative path",
-  "place.tree.copyAbs": "Copy the absolute path",
-  "place.tree.copyName": "Copy the name",
-  "place.tree.cd": "cd in the terminal",
-  "place.tree.menu": "Open the menu",
-  "place.row.backEditor": "Back to the editor",
   "place.row.keyList": "Key list",
-  "place.row.resizeTree": "Resize the file tree and CHANGES",
-  "place.changes.lead": "CHANGES の中だけで効くキーです。",
-  "place.changes.layout": "Switch between side by side and one column",
-  "place.changes.reload": "Reload",
-  "place.changes.sides":
-    "Switch what is compared (PR base ← working tree, PR base ← HEAD, HEAD ← working tree)",
-  "place.changes.toTree": "Move to the file tree",
   "place.video.title": "Video",
   "place.video.lead": "動画の中だけで効くキーです。",
   "place.video.play": "Play / pause",
@@ -164,7 +156,7 @@ export const ja: Record<Key, string> = {
   "place.machines.terminal":
     "Terminal settings: the start folder and the shell of new terminals (a machine from the config file cannot be changed)",
   "place.machines.newTab":
-    "Start a terminal tab on the selected machine in the current workspace (opens the Workspace switcher; the tab is created when you confirm its name)",
+    "Create an empty tab in the current workspace, with the selected machine chosen for its pane",
   "place.row.close": "Close",
   "place.list.title": "Candidate / history list",
   "place.list.lead": "候補・履歴の一覧の中だけで効くキーです。",
@@ -196,16 +188,18 @@ export const ja: Record<Key, string> = {
   "place.dbPicker.open": "Open a DB tab on the selected connection",
   "place.dbPicker.add": "Add a connection to this PC",
   "place.dbPicker.edit": "Edit the selected connection",
-  "place.dbPicker.remove": "Remove the selected connection",
+  "place.dbPicker.remove": "Delete the selected connection",
   "place.switcher.title": "Workspace switcher: workspace column",
   "place.switcher.lead":
     "左のワークスペースの列にキーがある間に効くキーです。行の左端のつかむ所をドラッグしても並べ替えられます。",
   "place.switcher.nextPrev": "Select the next / previous workspace",
-  "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.toTabs":
+    "Close the workspace column and move to the tabs (when there are tabs)",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
-    "Create a tab in the selected workspace (shows the list of kinds to choose from)",
+    "Create an empty tab in the selected workspace (choose what to open after you go to it)",
   "place.switcher.close":
     "Close the selected workspace (y closes, n or Esc cancels)",
   "place.switcher.reorder": "Move the selected workspace down / up by one",
@@ -213,10 +207,14 @@ export const ja: Record<Key, string> = {
   "place.switcherTabs.lead":
     "右のタブの列にキーがある間に効くキーです。タブの行のつかむ所をドラッグして、左のワークスペースの上へ運んでも移せます。",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.hideWorkspaces":
+    "Close the workspace column (if it is shown)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
-    "Create a tab (shows the list of kinds to choose from)",
+    "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
   "place.switcherTabs.reorder": "Move the selected tab down / up by one",
   "place.switcherTabs.hold":
@@ -232,13 +230,10 @@ export const ja: Record<Key, string> = {
   "err.workspace.create": "{machine} にワークスペースを作れませんでした",
   "err.workspace.close": "{name} を閉じられませんでした",
   "err.workspace.rename": "{machine} のタブの名前を変えられませんでした",
-  "err.file.open": "ファイルを開けませんでした",
-  "err.diff.show": "差分を出せませんでした",
-  "err.changes.op": "CHANGES の操作ができませんでした",
-  "err.cd.send": "ターミナルに cd を送れませんでした",
-  "err.cd.running":
-    "ターミナルでプログラムが動いています。終わらせてからもう一度試してください。",
+  "err.cd.send": "ターミナルに cd を送れませんでした: {error}",
+  "err.cd.running": "cd しません：プログラムの実行中",
   "err.url.open": "URL を開けませんでした",
+  "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
@@ -285,13 +280,12 @@ export const ja: Record<Key, string> = {
     "内蔵ブラウザでダウンロードすると、右下の Notice に出ます。",
   "err.machine.connect": "{machine} につなげませんでした\n{message}",
   "err.machine.usedByOther": "{machine} は別の kisui-terminal が使っています",
-  "err.machine.notConnected": "{machine} につながっていません",
   "notice.shortcuts.title": "ショートカットの設定に間違いがあります",
   "notice.shortcuts.text":
     "間違いのあるショートカットだけを使いません。ほかは効きます。",
   "notice.localMachine.title": "マシンの名前 local は予約語です",
   "notice.localMachine.text":
-    "kisui pane の --machine では、local は常に手元の PC を指すので、{machines} を --machine で選べません。別の名前を付けてください。config.toml で決めたマシンは config.toml の [[gui.machines]] で、ほかのマシンはマシンのダイアログ（{leader} m）の n で変えます。",
+    "kisui pane の --machine では、local は常に手元の PC を指すので、{machines} を --machine で選べません。別の名前を付けてください。config.toml で決めたマシンは config.toml の [[gui.machines]] で、ほかのマシンはマシンのダイアログ（{leader} m）の r で変えます。",
   "notice.allowPaneTo.title":
     "allow_pane_to に、どのマシンの名前でもない項目があります",
   "notice.allowPaneTo.text":
@@ -301,7 +295,7 @@ export const ja: Record<Key, string> = {
     "次の項目は公開サフィックス（.com・.github.io のように、誰でもその下にサブドメインを持てる名前）で、他人のサイトの Cookie まで写す対象になるため使いません。ほかの項目は使います。",
   "button.disconnect": "Disconnect",
   "notice.machine.keys":
-    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、r でつなぎ直す、x で切る",
+    "{leader} m でマシンのダイアログを開き、このマシンを j・k で選んで、c でつなぎ直す、x で切る",
   "notice.machine.failed": "{machine} につながりません",
   "button.reconnect": "Reconnect",
   "notice.superseded.titleBy":
@@ -309,9 +303,6 @@ export const ja: Record<Key, string> = {
   "notice.superseded.title": "{machine} は別の kisui-terminal に移りました",
   "notice.superseded.text":
     "{machine} の作業は、あとからつないだ別の kisui-terminal に移りました。取り合いにならないよう、自動ではつなぎ直しません。「つなぎ直す」を押すとこちらに戻し、あちらの kisui-terminal が切れます。（{keys}）",
-  "dialog.tree.newFile": "New file",
-  "dialog.tree.newDir": "New folder",
-  "dialog.tree.newPath": "新しいパス（ワークスペースのフォルダから）",
   "status.attempt": "（{n} 回目）",
   "status.connectFailed": "つなげませんでした{attempt}",
   "status.retryNow": "{n} 秒後にもう一度",
@@ -349,8 +340,6 @@ export const ja: Record<Key, string> = {
   "sidebar.renameBand": "{title} の名前を変える",
   "sidebar.closeBand": "{title} を閉じる",
   "sidebar.closeWorkspace": "Close workspace",
-  "sidebar.files": "{title} のファイル",
-  "sidebar.changes": "{title} の変更",
   "sidebar.switchWorkspace": "ワークスペースを切り替える（{leader} の後に w）",
   "sidebar.switchWorkspaceFrom": "{title}：ワークスペースを切り替える",
   "sidebar.noFocus": "ワークスペースを選んでいません",
@@ -367,15 +356,51 @@ export const ja: Record<Key, string> = {
   "sidebar.closeTab": "Close tab",
   "sidebar.addTab": "Add a tab",
   "sidebar.addTabTo": "{title} にタブを足す",
-  "sidebar.addTerminal": "Terminal",
-  "sidebar.addBrowser": "Browser",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
-  "closeTab.label": "タブを閉じるか",
-  "closeTab.title": "End the running programs?",
-  "closeTab.text":
-    "ターミナルのタブ {name} でプログラムが動いています。閉じると、ターミナルを終わらせます。",
+  "app.detachedUrl":
+    "この Window からは、ブラウザで開けません。Tab を Main Window に戻すと開けます。",
+  "pane.kept.title": "ペインを閉じませんでした",
+  "pane.kept.unsaved":
+    "保存していない変更があります。もう一度閉じると、どうするかをペインの中で確かめます。",
+  "pane.kept.failed":
+    "マシンから返事がありません。つながってから、もう一度閉じてください。",
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui/components/confirmKey.ts）----
+  "confirm.no": "Cancel",
+  "confirm.deny": "Do not allow",
+  "confirm.close": "閉じますか？",
+  "confirm.closeLabel": "{name} を閉じますか。y：閉じる、n：やめる",
+  "confirm.delete": "消しますか？",
+  "confirm.deleteLabel": "{name} を消しますか。y：消す、n：やめる",
+  "confirm.remove": "外しますか？",
+  "confirm.removeLabel": "{name} を一覧から外しますか。y：外す、n：やめる",
+  "confirm.keys.close": "close",
+  "confirm.keys.delete": "delete",
+  "confirm.keys.remove": "remove",
+  "confirm.keys.no": "keep",
+  "confirm.foot.asking": "確認中",
+  "closeCard.workspace": "Close the workspace?",
+  "closeCard.tab": "Close the tab?",
+  "closeCard.pane": "Close the pane?",
+  "closeCard.running": "End the running programs?",
+  "closeCard.unsaved": "Discard unsaved changes?",
+  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.yes": "Close",
+  "closeCard.yes.end": "End them and close",
+  "closeCard.yes.discard": "Discard and close",
+  "closeCard.text": "{name} の中のタブを全部閉じ、ターミナルも終わらせます。",
+  "closeCard.running.unnamed":
+    "このペインでプログラムが動いています。閉じると、プログラムも終わります。",
+  "closeCard.running.text":
+    "{name} でプログラムが動いています。閉じると、プログラムも終わります。",
+  "closeCard.unsaved.text":
+    "{name} のアプリに、保存していない変更があります。閉じると変更は消え、動いているプログラムも終わります。",
+  "closeCard.sql.text":
+    "{name} に、まだ実行していない SQL があります。閉じると消えます。",
+  "closeLoss.running": "動いているプログラムも終わります",
+  "closeLoss.unsaved": "保存していない変更が消えます",
+  "closeLoss.sql": "まだ実行していない SQL が消えます",
   "transfer.kind.regular": "ファイル",
   "transfer.kind.directory": "ディレクトリ",
   "transfer.kind.symlink": "リンク",
@@ -397,7 +422,6 @@ export const ja: Record<Key, string> = {
   "transfer.read.itemSize": "{path}（{kind}、{size}）",
   "transfer.read.list": "送るファイルの一覧",
   "transfer.read.total": "ファイル {files} 件、合計 {size}",
-  "transfer.deny": "Do not allow",
   "mic.label": "Microphone",
   "mic.title": "Use the microphone?",
   "mic.ask":
@@ -407,7 +431,6 @@ export const ja: Record<Key, string> = {
     "許すと、録音している間だけマイクの音を {machine} に送ります。録っている間は、タブに MIC の印が出ます。",
   "mic.alwaysNote":
     "「Always allow on {machine}」を選ぶと、次からは {machine} では聞きません。Machine Dialog で取り消せます。",
-  "mic.deny": "Do not allow",
   "mic.once": "Allow once",
   "mic.always": "Always allow on {machine}",
   "mic.err.unavailable": "この Window はマイクで録れません",
@@ -458,16 +481,6 @@ export const ja: Record<Key, string> = {
     "取った実行ファイルは SHA-256 を確かめてから使い、合わなければ入れません。PATH の kisui には触りません。",
   "installCard.no": "Do not install",
   "installCard.yes": "Install",
-  "tree.mark.M": "変更",
-  "tree.mark.A": "追加",
-  "tree.mark.D": "削除",
-  "tree.mark.R": "名前変更",
-  "tree.mark.?": "追跡していない",
-  "tree.mark.U": "衝突",
-  "tree.mark.children": "中に変更あり",
-  "tree.mark.ignored": "無視",
-  "tree.truncated": "…（5000 件より先は出していません）",
-  "tree.symlink": "シンボリックリンク",
   "history.label": "Clipboard history",
   "history.filterPlaceholder": "文字を打って絞り込む",
   "history.filter": "絞り込み",
@@ -511,7 +524,7 @@ export const ja: Record<Key, string> = {
   "err.term.shell":
     "シェル {shell} は、そのマシンで実行できるファイルではありません。マシンのダイアログ（t）か設定ファイル（shell）で、そのマシンのシェルを直してください。",
   "machine.cant.newTab.down":
-    "{label} はつながっていないので、タブを作れません（r でつなぎ直せます）",
+    "{label} はつながっていないので、タブを作れません（c でつなぎ直せます）",
   "machine.cant.newTab.pending":
     "{label} は今つないでいる最中なので、まだタブを作れません。つながってから Enter を押してください",
   "machine.cant.newTab.noWorkspace":
@@ -557,11 +570,11 @@ export const ja: Record<Key, string> = {
     "今回は出していません：{machines}。次に起動したときに、また移します。config.local.toml の [[gui.machines]] に自分で書いてもかまいません。",
   "machine.move.skipped.title":
     "ウィンドウで足したマシンのうち、config.local.toml に移さなかったものがあります",
-  "treeMenu.copy-name": "Copy the name",
-  "treeMenu.copy-relative": "Copy the relative path",
-  "treeMenu.copy-absolute": "Copy the absolute path",
-  "treeMenu.new-file": "New file",
-  "treeMenu.new-dir": "New folder",
+  "treeMenu.copyName": "Copy the name",
+  "treeMenu.copyRel": "Copy the relative path",
+  "treeMenu.copyAbs": "Copy the absolute path",
+  "treeMenu.newFile": "New file",
+  "treeMenu.newDir": "New folder",
   "treeMenu.rename": "Rename",
   "treeMenu.delete": "Delete",
   "treeMenu.cd": "cd here in the terminal",
@@ -576,14 +589,6 @@ export const ja: Record<Key, string> = {
     "この PC の Tab「{tab}」の Pane の中のコマンド（kisui clipboard history）が、クリップボードの履歴（前にコピーした文字。パスワードが入っていることもあります）を読もうとしています。頼んだ覚えがなければ許さないでください。",
   "clipboardAsk.history.range":
     "履歴に残っている文（新しいものから最大 20 件）を、それぞれ全部渡します。",
-  "changes.status.added": "追加",
-  "changes.status.deleted": "削除",
-  "changes.status.renamed": "名前変更",
-  "changes.status.binary": "バイナリ",
-  "changes.status.modified": "変更",
-  "changes.err.notFound":
-    "一覧にありません（変更が済んだか、差分モードを閉じました）",
-  "changes.err.diff": "{path} の差分を出せませんでした（{why}）",
   "history.ago.now": "たった今",
   "history.ago.minutes": "{n} 分前",
   "history.ago.hours": "{n} 時間前",
@@ -605,33 +610,23 @@ export const ja: Record<Key, string> = {
   "switcher.empty": "ワークスペースはありません",
   "switcher.new": "New workspace",
   "switcher.newTab": "New tab",
-  "switcher.newTab.incognito": "Private browser",
-  "switcher.newTabPlaceholder": "タブの名前（空ならフォルダ名）",
-  "switcher.newTab.machineGone":
-    "{machine} の接続が切れました。Tab でほかのマシンを選ぶか、つなぎ直してください。",
-  "switcher.keys.machine": "machine",
-  "switcher.confirmClose": "{title} を閉じますか。y：閉じる、n：やめる",
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
+  "switcher.keys.toTabs": "tabs",
+  "switcher.keys.hideWs": "hide workspaces",
   "switcher.keys.newTab": "new tab",
-  "switcher.keys.chooseKind": "choose kind",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
   "switcher.keys.reorder": "reorder",
   "switcher.keys.new": "new workspace",
   "switcher.keys.hold": "grab to move",
   "switcher.keys.holdCancel": "put back",
-  "switcher.keys.machineList": "machine list",
-  "switcher.keys.confirmYes": "close",
-  "switcher.keys.confirmNo": "keep",
   "switcher.foot.ws": "ワークスペース",
   "switcher.foot.tab": "タブ",
-  "switcher.foot.window": "このダイアログ",
   "switcher.foot.hold": "タブを移す",
-  "switcher.foot.kinds": "作るタブ",
   "switcher.foot.typing": "名前を入力中",
-  "switcher.holding": "{title} を移しています",
   "switcher.dropHere": "ここの一番後ろに入る →",
   "termWindow.label": "このタブのペイン",
   "termWindow.title": "Panes",
@@ -639,7 +634,7 @@ export const ja: Record<Key, string> = {
     "このタブのマシンにつながっていないので、ペインを出せません。",
   "termWindow.kind.terminal": "ターミナル",
   "termWindow.kind.video": "動画",
-  "termWindow.kind.text": "文字",
+  "termWindow.kind.app": "App（{app}）",
   "termWindow.kind.image": "画像",
   "termWindow.kind.pdf": "PDF",
   "termWindow.kind.browser": "ブラウザ",
@@ -653,17 +648,12 @@ export const ja: Record<Key, string> = {
   "termWindow.keys.what.incognito": "incognito",
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
-  "tabWindow.keys.panes": "panes",
   "termWindow.keys.swap": "swap",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
   "termWindow.keys.detach": "detach",
   "termWindow.keys.attach": "attach",
-  "dbWindow.keys.detach": "detach",
-  "dbWindow.keys.attach": "attach",
-  "browserWindow.keys.detach": "detach",
-  "browserWindow.keys.attach": "attach",
   "termWindow.keys.splitDir": "split direction",
   "termWindow.keys.splitCancel": "cancel",
   "termWindow.foot.pane": "選んでいるペイン",
@@ -683,7 +673,6 @@ export const ja: Record<Key, string> = {
   "besidePick.foot": "隣に出すタブ",
   "resizeBar.title.panes": "Resize mode",
   "resizeBar.title.sidebar": "Sidebar resize",
-  "resizeBar.title.tree": "Resize",
   "resizeBar.keys.move": "move",
   "resizeBar.keys.width": "width",
   "resizeBar.keys.tabsHeight": "tabs height",
@@ -692,8 +681,6 @@ export const ja: Record<Key, string> = {
   "resizeBar.keys.exit": "exit",
   "resizeBar.what.panes": "このタブのペインどうしの境目",
   "resizeBar.what.sidebar": "サイドバーの幅と、タブの段の境目",
-  "resizeBar.what.tree": "ファイルツリーと CHANGES の境目",
-  "resizeBar.noChanges": "CHANGES が出ていないので、動かせる境目がありません。",
   "termWindow.note.leave":
     "このペインは、違う種類のペインと並んでいないので、外に出せません。",
   "termWindow.note.resize":
@@ -702,22 +689,17 @@ export const ja: Record<Key, string> = {
     "このタブのペインは 1 つだけなので、隠すペインがありません。",
   "place.termWindow.title": "Panes dialog",
   "place.termWindow.lead":
-    "ターミナルを使っているときに、リーダーの a で開きます。ブラウザと DB では、リーダーの a のあとに a を押します。地図でペインを選んでから操作します。",
+    "リーダーの p で開きます。どの App にキーがあっても同じです。地図でペインを選んでから操作します。",
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
     "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
-  "place.row.panes": "Switch to the panes of this tab",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.dbWindow.detach":
-    "Move this tab to a Detached Window / back to the Main Window",
-  "place.browserWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
   "dbWindow.label": "この DB のタブの結果のタブ",
@@ -736,7 +718,7 @@ export const ja: Record<Key, string> = {
   "dbWindow.foot.tab": "この DB のタブ",
   "dbPicker.keys.add": "add",
   "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "remove",
+  "dbPicker.keys.remove": "delete",
   "dbPicker.foot.selected": "選んでいる接続",
   "dbPicker.foot.list": "この PC の接続",
   "dbWindow.offline": "つながっていません",
@@ -756,7 +738,7 @@ export const ja: Record<Key, string> = {
   "dbWindow.note.notRunning": "実行している SQL はありません。",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
-    "DB のタブを出しているときに、リーダーの a で開きます。結果のタブを選んでから操作するか、タブ全体に操作します。",
+    "DB のペインにキーがあるときに、リーダーの a で開きます。結果のタブを選んでから操作するか、タブ全体に操作します。",
   "place.dbWindow.select": "Select the next or previous result tab",
   "place.dbWindow.show": "Show the selected result tab and close the dialog",
   "place.dbWindow.close":
@@ -783,6 +765,9 @@ export const ja: Record<Key, string> = {
   "browserWindow.keys.external": "external browser",
   "browserWindow.keys.login": "login",
   "browserWindow.keys.find": "find",
+  "browserWindow.keys.zoomIn": "larger",
+  "browserWindow.keys.zoomOut": "smaller",
+  "browserWindow.keys.zoomReset": "original size",
   "browserWindow.keys.bookmark": "bookmark",
   "browserWindow.keys.bookmarks": "bookmarks",
   "browserWindow.keys.devtools": "DevTools",
@@ -797,10 +782,11 @@ export const ja: Record<Key, string> = {
   "browserWindow.why.noPage": "まだページがありません",
   "browserWindow.why.noBack": "戻る先がありません",
   "browserWindow.why.noForward": "進む先がありません",
+  "browserWindow.why.notZoomed": "元の大きさです",
   "browserWindow.why.notLoading": "読み込み中ではありません",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
-    "ブラウザのタブを出しているときに、リーダーの a で開きます。ページの状態を見て、操作を選んで Enter を押すか、その字を押します。",
+    "ブラウザのペインにキーがあるときに、リーダーの a で開きます。ページの状態を見て、操作を選んで Enter を押すか、その字を押します。",
   "place.browserWindow.select":
     "Select the next or previous action (skips the ones that cannot be done now)",
   "place.browserWindow.run": "Do the selected action",
@@ -810,10 +796,7 @@ export const ja: Record<Key, string> = {
   "kindPicker.title": "What do you want to create the workspace with?",
   "kindPicker.terminal": "Terminal",
   "kindPicker.browser": "Browser",
-  "deleteDialog.label": "削除の確認",
   "deleteDialog.title": "Delete {path}?",
-  "deleteDialog.dir": "フォルダの中身も全部消えます。元には戻せません。",
-  "deleteDialog.file": "元には戻せません。",
   "deleteDialog.yes": "Delete",
   "newTab.name": "新しいタブ",
   "newTab.title": "New tab",
@@ -883,7 +866,6 @@ export const ja: Record<Key, string> = {
   "paneApproval.op.close": "閉じる（中で動いているものは終わります）",
   "paneApproval.note":
     "コマンド・名前・字は、そのマシンが決めたものです。上のマシンの名前は、このウィンドウが知っている名前です。",
-  "paneApproval.deny": "Deny",
   "paneApproval.allow": "Allow",
   "paneApproval.allowQuiet": "Allow, do not ask for this pane",
   "paneApproval.allowAsk": "Allow, ask each time",
@@ -921,6 +903,10 @@ export const ja: Record<Key, string> = {
     "「{tab}」という名前か id の Tab が {count} つあります。id で指してください（{ids}。kisui tab list に出ます）",
   "tabCli.err.noWorkspace":
     "「{name}」という名前か id の Workspace がありません",
+  "tabCli.err.unsaved":
+    "Tab「{tab}」のアプリに、保存していない変更があるので、閉じませんでした。kisui tab close --force で、変更を捨てて閉じます。",
+  "tabCli.err.sql":
+    "Tab「{tab}」に、まだ実行していない SQL があるので、閉じませんでした。kisui tab close --force で、SQL を捨てて閉じます。",
   "tabCli.err.running":
     "Tab「{tab}」でプログラムが動いているので、閉じませんでした。kisui tab close --force で、プログラムを終わらせて閉じます。",
   "tabCli.err.askEach":
@@ -967,6 +953,10 @@ export const ja: Record<Key, string> = {
     "「{name}」という名前か id の Workspace が {count} つあります。id で指してください（{ids}。kisui workspace list に出ます）",
   "wsCli.err.closeReach":
     "Workspace「{name}」には、{from} の Pane から届かない Tab があるので、閉じませんでした。Workspace を閉じると、中の Tab が全部閉じます。Window で閉じるよう、ユーザーに頼んでください。",
+  "wsCli.err.unsaved":
+    "Workspace「{name}」のアプリに、保存していない変更があるので、閉じませんでした。kisui workspace close --force で、変更を捨てて、Workspace と中の Tab を閉じます。",
+  "wsCli.err.sql":
+    "Workspace「{name}」の Database tab に、まだ実行していない SQL があるので、閉じませんでした。kisui workspace close --force で、SQL を捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
   "wsCli.err.closeFocus":
@@ -1037,8 +1027,13 @@ export const ja: Record<Key, string> = {
   "file.fetchFailed": "{what}を取れませんでした：{reason}",
   "file.wrongType":
     "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
-  "text.meter":
-    "更新 {fps} 回/秒・最長 {worst} ms・空白 {blank} 回・取り寄せ {fetch} ms",
+  "app.failed": "{app} が途中で終わりました。",
+  "editor.label": "エディタ",
+  "editor.popup": "エディタのポップアップ",
+  "editor.version":
+    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、このペインを閉じて開き直してください。",
+  "editor.reconnecting": "再接続中…",
+  "button.restartApp": "Restart",
   "video.closePane": "動画のペインを閉じる",
   "video.unsupported": "この動画は再生できません（形式に対応していません）",
   "video.loading": "動画を取っています… {percent}%",
@@ -1049,11 +1044,6 @@ export const ja: Record<Key, string> = {
   "update.later": "Later",
   "update.busy": "更新しています…",
   "update.install": "Update and restart",
-  "closeWorkspace.label": "ワークスペースを閉じるか",
-  "closeWorkspace.title": "End the running programs?",
-  "closeWorkspace.text":
-    "{name} のターミナルでプログラムが動いています。閉じると、ターミナルを全部終わらせます。開いているファイルは保存してから閉じます。",
-  "closeWorkspace.yes": "End them and close",
   "askpass.label": "ssh question",
   "askpass.machine": "接続の行き先",
   "askpass.prompt": "ssh が出した文（つなぎ先のサーバーが決められます）",
@@ -1064,6 +1054,8 @@ export const ja: Record<Key, string> = {
     "{url} を開けませんでした。リーダーの a u で URL を書き換えられます",
   "browser.hidden":
     "ダイアログ・Notice・案内を出している間は、ページを隠しています",
+  "browser.tooLow":
+    "ペインが低すぎて、ページを出せません。ペインを高くすると出ます",
   "browser.detached": "このページは Detached Window に出しています",
   "browser.loadFailed.title": "このページを開けませんでした",
   "browser.loadFailed.retry": "Try again",
@@ -1096,10 +1088,6 @@ export const ja: Record<Key, string> = {
   "clipboardAsk.other.kind": "ほかの種類",
   "clipboardAsk.join": "、",
   "clipboardAsk.none": "（指定なし）",
-  "tree.err.denied": "ワークスペースの外を指しています",
-  "tree.err.notFound": "見つかりません",
-  "tree.err.invalid": "ファイルではありません",
-  "tree.err.open": "{path} を開けませんでした（{why}）",
   "rename.err.tooLongMax": "名前が長すぎます（{max} 文字まで）",
   "rename.err.tooLong": "名前が長すぎます",
   "rename.err.control": "名前に改行などの制御文字は使えません",
@@ -1121,7 +1109,7 @@ export const ja: Record<Key, string> = {
   "sidebar.noFolder": "（フォルダ未定）",
   "sidebar.noGit": "git なし",
   "terminal.commandExited":
-    "[コマンドが終わりました。Enter でシェルを開きます]",
+    "[コマンドかシェルが終わりました。Enter でシェルを開きます]",
   "toast.copied": "コピーしました",
   "toast.workspaceContext.added": "Workspace context に足しました: {what}",
   "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",
@@ -1162,7 +1150,7 @@ export const ja: Record<Key, string> = {
     "ワークスペースがありません。Workspace context は、ワークスペースごとに持ちます。",
   "place.workspaceContext.title": "Workspace context",
   "place.workspaceContext.lead":
-    "リーダーの r で開く Workspace context の一覧（今のワークスペースと Global context に登録した URL・フォルダ・メモ）の中だけで効くキーです。",
+    "リーダーの r と g で開く一覧（今のワークスペースと Global context に登録した URL・フォルダ・メモ）の中だけで効くキーです。r はワークスペース、g は Global context の行から始まり、足すキーは、選んでいる行の側に足します。",
   "place.workspaceContext.open":
     "Open: a URL in a new browser tab of this workspace (the OS browser when the built-in browser is off), a folder in a new terminal tab on its machine, a memo in its preview",
   "place.workspaceContext.pane":
@@ -1176,10 +1164,6 @@ export const ja: Record<Key, string> = {
   "place.workspaceContext.add": "Add a URL or a folder",
   "place.workspaceContext.addMemo":
     "Add a memo (Markdown) and start editing it",
-  "place.workspaceContext.addGlobal":
-    "Add a URL or a folder to the Global context",
-  "place.workspaceContext.addGlobalMemo":
-    "Add a memo to the Global context and start editing it",
   "place.workspaceContext.remove": "Delete the selected item",
   "workspaceContext.title": "Workspace context",
   "workspaceContext.lead":
@@ -1204,9 +1188,6 @@ export const ja: Record<Key, string> = {
   "workspaceContext.empty.none": "まだ何も登録していません",
   "workspaceContext.empty.loading": "読み込んでいます…",
   "workspaceContext.empty.failed": "Workspace context を読めませんでした",
-  "workspaceContext.confirmRemove": "消しますか？",
-  "workspaceContext.confirmRemoveLabel":
-    "{name} を消しますか。y：消す、n：やめる",
   "workspaceContext.confirmRemoveGlobal":
     "すべてのワークスペースから消えます。",
   "workspaceContext.confirmRemoveMemo": "書いた中身のファイルも消えます。",
@@ -1219,15 +1200,12 @@ export const ja: Record<Key, string> = {
   "workspaceContext.keys.remove": "delete",
   "workspaceContext.keys.add": "add",
   "workspaceContext.keys.addMemo": "add memo",
-  "workspaceContext.keys.confirmYes": "delete",
-  "workspaceContext.keys.confirmNo": "cancel",
   "workspaceContext.foot.selected": "選んでいる項目",
   "workspaceContext.foot.workspace": "このワークスペース",
   "workspaceContext.foot.global": "Global context",
   "workspaceContext.foot.addingGlobal": "Global context に足す項目を入力中",
   "workspaceContext.foot.addingGlobalMemo": "Global context に足すメモを入力中",
   "workspaceContext.foot.adding": "項目を入力中",
-  "workspaceContext.foot.confirming": "項目を消すかの確認中",
   "workspaceContext.foot.addingMemo": "メモを入力中",
   "workspaceContext.foot.editing": "項目を直す入力中",
   "workspaceContext.foot.editingMemo": "メモを直す入力中",
@@ -1323,9 +1301,6 @@ export const ja: Record<Key, string> = {
   "find.placeholder": "ページ内を検索",
   "find.notFound": "見つかりません",
   "find.hint": "Enter で次・Shift+Enter で前・Esc で閉じる",
-  "changes.viewed": "確認済み",
-  "changes.marks": "エージェントが付けた「後で見て」の印：{n} 個",
-  "changes.empty": "変更はありません",
   "keyspec.err": "キーの書き方が読めません: {key}",
   "machineDialog.countdownSep": "・",
   "boot.error":
@@ -1333,15 +1308,36 @@ export const ja: Record<Key, string> = {
   "emptyWorkspace.title": "このワークスペースにはタブがありません",
   "emptyWorkspace.text":
     "ワークスペースを閉じるまで、名前と並び順は残ります。タブを足すと、ここで作業を始められます。",
-  "emptyWorkspace.addTerminal": "New terminal tab",
-  "emptyWorkspace.addBrowser": "New browser tab",
   "emptyWorkspace.closeWorkspace":
     "Close this workspace (from the workspace switcher; confirm with y)",
   "emptyWorkspace.plus": "サイドバーの「+」からもタブを足せます。",
-  "emptyWorkspace.addDb": "Open a database tab",
+  // ---- 空のタブ ----
+  "emptyTab.name": "空のタブ",
+  "emptyTab.title": "このタブで開くものを選んでください",
+  "emptyTab.kind.terminal": "Terminal",
+  "emptyTab.kind.browser": "Browser",
+  "emptyTab.kind.incognito": "Private browser",
+  "emptyTab.kind.db": "Database",
+  "emptyTab.machine": "マシン",
+  "emptyTab.machineGone":
+    "{machine} の接続が切れました。ほかのマシンを選ぶか、つなぎ直してください。",
+  "emptyTab.keys.close": "close tab",
+  "emptyTab.keys.help": "key list",
+  "place.emptyTab.title": "Empty tab",
+  "place.emptyTab.lead":
+    "空のタブを出している間に効くキーです。選んだ種類のペインが、このタブにできます。",
+  "place.emptyTab.nextPrev": "Select the next / previous kind",
+  "place.emptyTab.open": "Open the selected kind",
+  "place.emptyTab.terminal": "Open a terminal",
+  "place.emptyTab.browser": "Open a browser page",
+  "place.emptyTab.incognito": "Open a private browser page",
+  "place.emptyTab.db": "Open a database (choose a connection)",
+  "place.emptyTab.machine":
+    "Switch to the next / previous machine (when two or more are connected)",
+  "place.emptyTab.close": "Close this tab",
   // ---- DB のタブ（#347）----
   "leader.db.open": "Open a database tab",
-  "sidebar.addDb": "Database",
+  "termTab.tip": "{machine}：{folder}",
   "dbTab.tip": "{machine} の {connection}",
   "place.db.title": "Database tab",
   "place.db.lead":
@@ -1373,7 +1369,7 @@ export const ja: Record<Key, string> = {
   "cannot.dbTree.text": "先に DB のタブを出してください。",
   "place.dbTree.title": "Schema tree of a database tab",
   "place.dbTree.lead":
-    "サイドバーのスキーマの木（DB のタブを出している間、ファイルツリーの場所に出る）のキー。テーブルを選ぶと、その中身（先頭の 100 行）を SELECT * で見ます。",
+    "サイドバーのスキーマの木（DB のタブを出している間に出る）のキー。テーブルを選ぶと、その中身（先頭の 100 行）を SELECT * で見ます。",
   "place.dbTree.expand": "Open the branch (or go into it)",
   "place.dbTree.collapse": "Close the branch (or go up)",
   "place.dbTree.enter": "Open or close a schema, show the rows of a table",
@@ -1408,6 +1404,8 @@ export const ja: Record<Key, string> = {
   "db.tree.truncated": "列が多すぎるので、一覧を途中で切っています。",
   "db.tree.passwordCancelled":
     "パスワードを入れなかったので、一覧を読んでいません。「読み直す」でもう一度試せます。",
+  "db.tree.passwordNeeded":
+    "パスワードが要るので、まだ一覧を読んでいません。この DB のペインに移るか「読み直す」を押すと、聞きます。",
   "cannot.db.noWorkspace": "開く先のワークスペースがありません。",
   "db.picker.label": "DB の接続",
   "db.picker.title": "Choose a connection",
@@ -1420,15 +1418,14 @@ export const ja: Record<Key, string> = {
   "db.picker.failed": "{machine}：接続の一覧を取れませんでした（{error}）",
   "dbConn.title.add": "Add a connection",
   "dbConn.title.edit": "Edit connection",
-  "dbConn.title.remove": "Remove connection",
   "dbConn.save": "Save",
-  "dbConn.remove": "Remove",
   "dbConn.lead":
     "この PC の config.local.toml に書きます（config.toml には書きません）。パスワードは書きません。つなぐときに聞きます。環境の変種と権限は、設定ファイルに書きます。",
+  "dbConn.removeVariants": "{name} の変種が、全部一緒に消えます。",
   "dbConn.removeLead":
-    "{name} を、この PC の config.local.toml から消しますか。この接続で開いている DB のタブは、SQL を実行できなくなります。",
+    "この PC の config.local.toml から消えます。この接続で開いている DB のタブは、SQL を実行できなくなります。",
   "dbConn.removeLeadOverride":
-    "{name} を、この PC の config.local.toml から消しますか。config.toml の同じ名前の接続に戻ります。",
+    "この PC の config.local.toml から消えます。config.toml の同じ名前の接続に戻ります。",
   "dbConn.mark.local": "config.local.toml で登録",
   "dbConn.field.name": "名前",
   "dbConn.field.kind": "種類",
@@ -1755,9 +1752,9 @@ export const ja: Record<Key, string> = {
     "このタブの要求を、送る前に止めて、1 つずつ流す・書き換える・捨てる（i）",
   "proxy.hold.count": "要求を止めています · {count} 件",
   "proxy.held.note": "止めています。この要求は、まだ送っていません。",
-  "proxy.held.forward": "Forward (f)",
-  "proxy.held.edit": "Edit (e)",
-  "proxy.held.drop": "Drop (d)",
+  "proxy.held.forward": "Forward",
+  "proxy.held.edit": "Edit",
+  "proxy.held.drop": "Drop",
   "proxy.edited": "送る前に、パネルで書き換えたもの",
   "proxy.body.unread":
     "止めている間、本文は読んでいません（大きさが分からないか、記録に残せる大きさを超えています）。そのまま送ります。",
@@ -1769,7 +1766,7 @@ export const ja: Record<Key, string> = {
   "proxy.hint.http": "record HTTP",
   "proxy.hint.httpOff": "stop HTTP",
   "proxy.edit.heldTitle": "Edit and forward #{id}",
-  "proxy.edit.forward": "Forward ({key})",
+  "proxy.edit.forward": "Forward",
   "proxy.edit.body.unread":
     "止めている要求の本文は読んでいない（大きさが分からないか、記録に残せる大きさを超えています）ので、ここでは書き換えられません。そのまま送ります。",
   "cannot.proxy.noDetail":
@@ -1789,7 +1786,7 @@ export const ja: Record<Key, string> = {
     "本文は圧縮されています（{size}）。元のまま送ります。",
   "proxy.edit.body.cut":
     "本文は先頭だけを残しているので（{size}）、元のままでは送れません。ここに書いた本文を送ります。",
-  "proxy.edit.send": "Send ({key})",
+  "proxy.edit.send": "Send",
   "proxy.edit.sending": "送っています…",
   "proxy.edit.cancel": "Cancel",
   "proxy.edit.badHeader":

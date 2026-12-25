@@ -63,7 +63,7 @@ Every other host is taken as GitHub. The differences on GitLab and on Forgejo ar
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/terminal/).
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs and browser pages in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README. `shj` works in a terminal of it as it does in any other terminal.
 
 ## Usage
 
@@ -72,11 +72,14 @@ shj            # open the current directory
 shj ./src      # open a directory
 shj main.go    # edit just one file (single-file mode, for $EDITOR)
 shj --preview notes.md   # open a Markdown file with the preview shown
+shj --tui      # in kisui-terminal, stay in the terminal
 ```
 
 `shijimi` works the same as `shj` (installing with Nix gives you both).
 
 Given a file, shj starts in single-file mode. It does not start the file tree, LSP, terminal or diff mode, and exits when you close it with `Ctrl+Q` or `Space q q` (see [Installation and startup](website/manual/docs/install.en.md) in the manual). `--preview` shows the Markdown preview beside the file as it opens (a file that is not Markdown opens as usual). A file name that begins with `-` goes after `--` (`shj -- -x.md`); an unknown option is an error.
+
+In a pane of kisui-terminal, `shj` opens the editor in that pane: the window of kisui-terminal draws it in place of the terminal, and the terminal comes back when you close it. `shj` waits until then, so it works as `$EDITOR` too (`EDITOR=shj git commit`), with the environment variables and the folder of that terminal. `shj --tui` keeps the editor in the terminal, as everywhere else; so do tmux, screen, zellij and herdr inside a pane.
 
 ## Settings
 
@@ -389,7 +392,7 @@ Tools the agent can use:
 | `getOpenEditors` / `getWorkspaceFolders` | The open files / the roots |
 | `getDiagnostics` | LSP diagnostics (all files if the URI is omitted) |
 | `openFile` | Open a file (select a range with `startText` / `endText`) |
-| `openDiff` | Show a change as a diff. **Enter approves and Esc rejects.** Claude Code writes the file after you approve |
+| `openDiff` | Show a change as a diff. **`y` approves, and `n` or `Esc` rejects.** Claude Code writes the file after you approve |
 | `closeAllDiffTabs` / `close_tab` | Reject and close the diffs that are waiting |
 | `checkDocumentDirty` / `saveDocument` | Check for unsaved changes / save |
 
@@ -421,7 +424,7 @@ When the first argument is `diff` / `exec` / `point` / `tour` / `mark` / `skill`
 
 When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` in `config.toml` (the default is `true` in the nightly build and `false` in the stable build; the old key `herdr` is read as the same key) and the multiplexer is supported, ``Ctrl+` ``, `Space t`, `:sh`, `:sh <command>`, `:run` and `:!` use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run in the pane, notifies you and restores them.
 
-Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"`, `"gui"` or `"none"`. `"auto"` takes the panes of kisui-terminal in a terminal pane of kisui-terminal (see the manual); otherwise it follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, cmux (macOS only) and kisui-terminal are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
+Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"` or `"none"`. `"auto"` follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, or in a terminal of kisui-terminal, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, and cmux (macOS only) are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
 
 The rest of this section describes [herdr](https://herdr.dev) (`HERDR_ENV=1`); tmux is described at the end.
 

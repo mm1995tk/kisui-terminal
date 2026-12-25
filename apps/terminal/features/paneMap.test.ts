@@ -13,6 +13,7 @@ const video = {
 
 /** t1 | (t2 の下に x1) と並ぶターミナルのタブ。 */
 const source = (over: Partial<PaneSource> = {}): PaneSource => ({
+  coverOf: () => undefined,
   list: [{ id: "t1" }, { id: "t2" }],
   extras: [video],
   layout: {
@@ -74,6 +75,22 @@ describe("paneCells（ターミナルのタブの Dialog に出すペインの�
 
   it("ペインを出せない（つながっていない）ときは空", () => {
     assert.deepEqual(paneCells(undefined, false), []);
+    const over = source({
+      coverOf: (id) =>
+        id === "t1"
+          ? {
+              id: "x9",
+              kind: "app",
+              app: "editor",
+              over: "t1",
+              path: "/w/project",
+              mime: "",
+              size: 0,
+            }
+          : undefined,
+    });
+    const cell = paneCells(over, false).find((c) => c.id === "t1");
+    assert.deepEqual([cell?.kind, cell?.file], ["app", "project"]);
   });
 });
 

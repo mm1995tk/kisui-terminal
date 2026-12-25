@@ -1,4 +1,4 @@
-// 内蔵ブラウザの「新しいタブのページ」（#238）。Workspace switcher の、作るタブの種類（リーダーの n）の「ブラウザ」「シークレット」と、「+」のメニューの「ブラウザ」で開いたタブの、まだ何も開いていない間の中身。
+// 内蔵ブラウザの「新しいタブのページ」（#238）。空のタブ（リーダーの n）の「ブラウザ」「シークレット」で開いたタブの、まだ何も開いていない間の中身。
 // 検索欄（打ったものは URL バーと同じ決まりで、URL なら開き、そうでなければ Google で探す。tabs.ts の urlOrSearch）と、ブックマークの一覧を出す。
 // webview は作らず、画面（DOM）が描く。出たら検索欄にキーがある。キーだけで使える：打つとブックマークを絞り込み、`↓` `↑`（Ctrl+J / Ctrl+K）で選び、
 // `Enter` で選んだブックマークか打ったものを開く。ブックマークはマウスで押して開いてもよい。
@@ -28,6 +28,7 @@ import {
   type NewTabKey,
 } from "../features/newTab.ts";
 import { urlOrSearch } from "../features/tabs.ts";
+import { Badge } from "#gui/ui/components/Badge.tsx";
 import "./browser.css";
 
 /** ブックマークが 1 つも出ないときの文（読めなかった・読み込み中・まだ無い・絞り込みに合わない）。 */
@@ -101,9 +102,7 @@ function BookmarkTiles(props: {
                     {r.bookmark.title || r.bookmark.url}
                   </span>
                   <Show when={r.bookmark.source === "firefox"}>
-                    <span class="bookmark-source">
-                      {T("bookmarks.firefox")}
-                    </span>
+                    <Badge>{T("bookmarks.firefox")}</Badge>
                   </Show>
                 </span>
                 <span class="newtab-tile-url">{r.bookmark.url}</span>
@@ -210,7 +209,6 @@ export function NewTabPage(props: {
           aria-label={T("newTab.search")}
           placeholder={T("urlBar.placeholder")}
           aria-invalid={invalid()}
-          title={invalid() ? T("urlBar.invalid") : undefined}
           value={query()}
           onFocus={() => setSel(-1)}
           onInput={(e) => {
@@ -225,6 +223,11 @@ export function NewTabPage(props: {
             onSearchKey(k);
           }}
         />
+        <Show when={invalid()}>
+          <p class="url-error" role="alert">
+            {T("urlBar.invalid")}
+          </p>
+        </Show>
         <p class="newtab-hint">{T("newTab.hint")}</p>
         <h2 class="newtab-heading">{T("newTab.bookmarks")}</h2>
         <Show

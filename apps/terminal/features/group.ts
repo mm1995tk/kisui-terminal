@@ -10,6 +10,8 @@
 //   （ターミナル 1 つの流量制御・取り直し・作り直しは TermLink（link.ts）がする）。
 // - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
+// - ターミナルの場所に出す App（ExtraPane.over。そのターミナルで `shj` と打ったとき）は、並びに入れない。並びの上ではそのターミナルの
+//   ままで（id・場所・キーの行き先・割合）、画面がターミナルの代わりに App を描く（coverOf）。閉じる操作は、App を閉じる。
 // - マシンの全ワークスペースの組は TermGroups が持つ。
 //
 // DOM を使わないので node --test で確かめられる。
@@ -17,11 +19,15 @@
 import type {
   ExtraPane,
   PaneLayout,
+  PanePlace,
   SplitDir,
   TermId,
   Workspace,
   WorkspaceId,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import type { CloseAnswer } from "#gui/features/apps/port.ts";
+import { closeRefusal } from "#gui/features/sessions/closing.ts";
+import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
 import {
   borderToward,
@@ -39,10 +45,35 @@ import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "terms"> &
-  Partial<Pick<Workspace, "extras" | "layout" | "titles" | "focused">>;
+  Partial<
+    Pick<Workspace, "extras" | "layout" | "titles" | "places" | "focused">
+  >;
 
 function sameExtra(a: ExtraPane, b: ExtraPane): boolean {
-  return a.id === b.id && a.kind === b.kind && a.path === b.path;
+  return (
+    a.id === b.id &&
+    a.kind === b.kind &&
+    a.app === b.app &&
+    a.path === b.path &&
+    a.over === b.over
+  );
+}
+
+/**
+ * 欄を閉じる操作の結果。false：その欄が無い。true：閉じた。"asked"：App の欄を、閉じてよいか確かめている。保存していないものがあれば、
+ * App が自分の欄の中で人に確かめるか、（まだ App と話せないときは）kisui serve が断って onKept で伝える。呼んだ側は、その欄と
+ * 知らせが見えるように、開いている Dialog を閉じて、その欄にキーを向ける
+ */
+export type PaneClosed = boolean | "asked";
+
+/** 欄を閉じられなかった（まだある）理由。unsaved：保存していないものがあるので、kisui serve が断った。failed：頼みが届かなかった（接続が切れているなど） */
+export type KeptReason = "unsaved" | "failed";
+
+/** プログラムが動いているので、閉じる前に人に確かめるターミナルの欄。close は、終わらせて閉じる（人が閉じると決めたとき） */
+export interface RunningPane {
+  /** 欄の名前（付いていれば） */
+  title?: string;
+  close: () => void;
 }
 
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */
@@ -51,16 +82,22 @@ export class TermGroup {
   private readonly wsId: WorkspaceId;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
+  private readonly onKept: (why: KeptReason) => void;
+  private readonly onRunning: (pane: RunningPane) => void;
   private links: TermLink[] = [];
   private current?: TermLink;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
+  /** term.close の返事を待っているターミナル（プログラムが動いていると断られることがあるので、返事が来るまで欄を外さない） */
+  private readonly closeAsked = new Set<TermId>();
   /** 届いた欄の配置（Workspace.layout。layouts.ts の木） */
   private givenLayout?: PaneLayout;
   private layoutKey = "";
   /** 欄の名前（Workspace.titles） */
   private titleMap: Readonly<Record<string, string>> = {};
   private titleKey = "";
+  /** 足したペインの場所（Workspace.places） */
+  private placeMap: Readonly<Record<string, PanePlace>> = {};
   private cache?: {
     ids: string;
     src?: PaneLayout;
@@ -75,10 +112,16 @@ export class TermGroup {
   private readonly resizeQueued = new Map<string, number>();
   /** ターミナルでない欄（動画。#555）。並べるのはターミナルの後ろ */
   private extraList: ExtraPane[] = [];
+  /** ターミナルの場所に出している App（ターミナルの id -> App の欄） */
+  private coverMap: ReadonlyMap<TermId, ExtraPane> = new Map();
   /** キーを向けているターミナルでない欄の id。ターミナルを使っているときは undefined */
   private extraCurrent?: string;
   /** こちらから extra.close を送った欄。shj の一覧から消えるまで、並べ直さない */
   private readonly closingExtras = new Set<string>();
+  /** extra.close の返事を待っている App が出ていたターミナル（ターミナルの id -> App の欄の id）。返事が来るまで、App が残るかが分からないので、このターミナルは閉じない */
+  private readonly uncovering = new Map<TermId, string>();
+  /** 閉じる頼みを先に受ける関数（setCloser） */
+  private readonly closers = new Map<string, () => CloseAnswer>();
   /**
    * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
    * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
@@ -100,10 +143,16 @@ export class TermGroup {
     onError: (message: string) => void = () => {},
     /** このタブを、別の画面（Detached Window の画面）が描いているか。下の「別の画面が描いている間」 */
     remote: () => boolean = () => false,
+    /** ターミナルでない欄を閉じられなかった（欄は元に戻した）。人に伝える */
+    onKept: (why: KeptReason) => void = () => {},
+    /** 閉じようとしたターミナルで、プログラムが動いている（まだ閉じていない）。人に確かめる。渡さなければ、確かめずに閉じる */
+    onRunning: (pane: RunningPane) => void = (p) => p.close(),
   ) {
     this.port = port;
     this.wsId = layout.id;
     this.remote = remote;
+    this.onKept = onKept;
+    this.onRunning = onRunning;
     this.onChange = onChange;
     this.onError = onError;
     this.update(layout, false);
@@ -158,6 +207,11 @@ export class TermGroup {
     return this.extraList.find((x) => x.id === this.extraCurrent);
   }
 
+  /** ターミナル id の場所に出している App。出していなければ undefined。 */
+  coverOf(id: string): ExtraPane | undefined {
+    return this.coverMap.get(id);
+  }
+
   /** 欄の id（ターミナル、ターミナルでない欄の順）。 */
   get paneIds(): string[] {
     return [...this.links.map((l) => l.id), ...this.extraList.map((x) => x.id)];
@@ -166,6 +220,11 @@ export class TermGroup {
   /** 欄の名前（kisui pane title。欄の id -> 名前）。名前のある欄だけ入る。 */
   get titles(): Readonly<Record<string, string>> {
     return this.titleMap;
+  }
+
+  /** 足したペイン id の場所（どのペインを、どの向きに分けたか）。分からなければ undefined */
+  placeOf(id: string): PanePlace | undefined {
+    return this.placeMap[id];
   }
 
   /** 欄の配置（分割の木）。届いた木を、いまある欄に合わせたもの。 */
@@ -245,14 +304,30 @@ export class TermGroup {
       this.titleKey = tk;
       this.titleMap = layout.titles ?? {};
     }
+    this.placeMap = layout.places ?? {};
     const wantX = layout.extras ?? [];
     for (const id of this.closingExtras)
       if (!wantX.some((x) => x.id === id)) this.closingExtras.delete(id);
     // 変わっていない欄は同じ物のまま残す（動画の欄を作り直して、取り直さないため）
-    const nextX = wantX
+    const old = [...this.extraList, ...this.coverMap.values()];
+    const kept = wantX
       .filter((x) => !this.closingExtras.has(x.id))
-      .map((x) => this.extraList.find((o) => sameExtra(o, x)) ?? x);
+      .map((x) => old.find((o) => sameExtra(o, x)) ?? x);
+    const nextX = kept.filter((x) => x.over === undefined);
+    // 場所のターミナルがもう無いもの（serve が閉じるまでの間）は出さない
+    const nextC = new Map(
+      kept.flatMap((x) =>
+        x.over !== undefined && next.some((l) => l.id === x.over)
+          ? [[x.over, x] as const]
+          : [],
+      ),
+    );
+    const sameC =
+      nextC.size === this.coverMap.size &&
+      [...nextC].every(([id, x]) => this.coverMap.get(id) === x);
+    this.coverMap = nextC;
     const sameX =
+      sameC &&
       nextX.length === this.extraList.length &&
       nextX.every((x, i) => x === this.extraList[i]);
     const same =
@@ -296,10 +371,13 @@ export class TermGroup {
   async add(
     dir: SplitDir = "right",
     target: string | undefined = this.activeId,
-    { proxy = false }: { proxy?: boolean } = {},
+    {
+      proxy = false,
+      env,
+    }: { proxy?: boolean; env?: Readonly<Record<string, string>> } = {},
   ): Promise<boolean> {
     try {
-      await this.create(dir, target, undefined, proxy);
+      await this.create(dir, target, undefined, proxy, env);
       return true;
     } catch (e) {
       this.onError(`term.create: ${e instanceof Error ? e.message : e}`);
@@ -327,6 +405,7 @@ export class TermGroup {
     target: string | undefined,
     startDir?: string,
     proxy = false,
+    env?: Readonly<Record<string, string>>,
   ): Promise<void> {
     const r = await this.port.request("term.create", {
       workspaceId: this.wsId,
@@ -335,6 +414,7 @@ export class TermGroup {
       ...(target ? { split: { target, dir } } : {}),
       ...(startDir === undefined ? {} : { dir: startDir }),
       ...(proxy ? { proxy } : {}),
+      ...(env ? { env } : {}),
     });
     // workspace.changed が先に届いていれば、もう並んでいる
     let l = this.links.find((x) => x.id === r.termId);
@@ -366,17 +446,54 @@ export class TermGroup {
     return true;
   }
 
+  /**
+   * ターミナルでない欄 id を閉じる頼みを、先に受ける関数を決める（App が、保存していないものを確かめるため）。"asked" を返したら、
+   * こちらでは閉じない（App が終わると、serve が欄を閉じる）。undefined を渡すと外す。
+   */
+  setCloser(id: string, close: (() => CloseAnswer) | undefined): void {
+    if (close) this.closers.set(id, close);
+    else this.closers.delete(id);
+  }
+
   /** ターミナルでない欄を閉じる（欄の閉じるボタン・Cmd+W）。shj には extra.close を送る。 */
-  closeExtra(id: string): void {
-    const i = this.extraList.findIndex((x) => x.id === id);
-    if (i < 0) return;
+  closeExtra(id: string): PaneClosed {
+    const cover = [...this.coverMap].find(([, x]) => x.id === id);
+    const x = cover?.[1] ?? this.extraList.find((x) => x.id === id);
+    if (!x) return false;
+    const answer = this.closers.get(id)?.();
+    if (answer === "asked") return answer;
+    const active = this.extraCurrent === id;
     this.extraList = this.extraList.filter((x) => x.id !== id);
+    this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
     this.closingExtras.add(id);
+    if (cover) this.uncovering.set(cover[0], id);
+    if (active) this.extraCurrent = undefined;
+    /** 代わりにキーを向ける欄 */
+    const next = this.activeId;
     this.port
-      .request("extra.close", { workspaceId: this.wsId, id })
-      .catch(() => {});
-    if (this.extraCurrent === id) this.extraCurrent = undefined;
+      // App に頼んでも返事が無いときだけ、保存していないものがあっても閉じる。App にまだ聞けないときは、serve が確かめる
+      .request("extra.close", {
+        workspaceId: this.wsId,
+        id,
+        ...(answer === "silent" ? { force: true } : {}),
+      })
+      .catch((e: unknown) => {
+        if (e instanceof RpcError && e.code === ErrorCode.NotFound) return; // 欄はもう無い
+        // 閉じられなかった（保存していないものがあると断られた・接続が切れていた）ら、欄を戻す
+        this.closingExtras.delete(id);
+        if (cover) this.coverMap = new Map([...this.coverMap, cover]);
+        else if (!this.extraList.some((x) => x.id === id))
+          this.extraList = [...this.extraList, x];
+        // キーも戻す。その間に人がほかの欄へ移っていれば、そのまま
+        if (active && this.activeId === next) this.extraCurrent = id;
+        this.changed();
+        this.onKept(
+          closeRefusal(e, false) === "unsaved" ? "unsaved" : "failed",
+        );
+      })
+      .finally(() => cover && this.uncovering.delete(cover[0]));
     this.changed();
+    return x.kind === "app" && answer !== "silent" ? "asked" : true;
   }
 
   /** termId の欄を active にする（shj が欄を出した。#553）。無ければ false。 */
@@ -508,23 +625,26 @@ export class TermGroup {
       });
   }
 
-  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。閉じる欄が無ければ false。閉じたら true。 */
-  closeActive(): boolean {
+  /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。 */
+  closeActive(): PaneClosed {
     const id = this.activeId;
     return id !== undefined && this.closePane(id);
   }
 
   /**
    * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
-   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。その欄が無ければ false。閉じたら true。
+   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。
+   * App を出しているターミナルの欄なら、App だけを閉じて、ターミナルに戻る。
    */
-  closePane(id: string): boolean {
-    if (this.extraList.some((x) => x.id === id)) {
-      this.closeExtra(id);
-      return true;
-    }
+  closePane(id: string): PaneClosed {
+    const cover = this.coverMap.get(id);
+    if (cover) return this.closeExtra(cover.id);
+    if (this.extraList.some((x) => x.id === id)) return this.closeExtra(id);
     const l = this.links.find((x) => x.id === id);
     if (!l) return false;
+    const leaving = this.uncovering.get(l.id);
+    if (leaving !== undefined && this.closingExtras.has(leaving))
+      return "asked";
     this.closeTerm(l);
     return true;
   }
@@ -533,10 +653,39 @@ export class TermGroup {
     return new TermLink(this.port, id, this.onError);
   }
 
-  /** ターミナルの欄を閉じる（term.close）。返事を待たずに、欄を外して並び直す。 */
-  private closeTerm(l: TermLink): void {
+  /**
+   * ターミナルの欄を閉じる（term.close）。プログラムが動いていれば、閉じずに、人に確かめてもらう（onRunning）。
+   * force は、確かめたあと（動いていても閉じる）。返事が来たら欄を外して並び直す。待たずに外すと、断られたときに、
+   * 欄が消えてまた出て、動いているプログラムの画面の大きさも変わってしまう。
+   */
+  private closeTerm(l: TermLink, force = false): void {
+    if (!this.links.includes(l) || this.closeAsked.has(l.id)) return;
+    this.closeAsked.add(l.id);
+    this.port
+      .request("term.close", {
+        termId: l.id,
+        ...(force ? {} : { keepRunning: true }),
+      })
+      .then(
+        () => this.dropTerm(l),
+        (e: unknown) => {
+          this.closeAsked.delete(l.id); // onRunning の中から、すぐ閉じ直せるように
+          if (closeRefusal(e, force && "running") === "running")
+            this.onRunning({
+              title: this.titles[l.id],
+              close: () => this.closeTerm(l, true),
+            });
+          else if (e instanceof RpcError && e.code === ErrorCode.NotFound)
+            this.dropTerm(l); // もう無い
+          else this.onKept("failed");
+        },
+      )
+      .finally(() => this.closeAsked.delete(l.id));
+  }
+
+  /** 閉じたターミナルの欄を外して並び直す（serve の一覧から消えるのを待たない）。 */
+  private dropTerm(l: TermLink): void {
     if (!this.links.includes(l)) return;
-    this.port.request("term.close", { termId: l.id }).catch(() => {});
     // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
     // （ターミナルの無いタブを、一瞬でも出さない）
     if (this.links.length === 1) return;
@@ -555,6 +704,8 @@ export class TermGroups {
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly remote: (id: WorkspaceId) => boolean;
+  private readonly onKept: (why: KeptReason) => void;
+  private readonly onRunning?: (pane: RunningPane) => void;
   private readonly groups = new Map<WorkspaceId, TermGroup>();
 
   constructor(
@@ -563,8 +714,14 @@ export class TermGroups {
     onError: (message: string) => void = () => {},
     /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
     remote: (id: WorkspaceId) => boolean = () => false,
+    /** ターミナルでない欄を閉じられなかった（TermGroup の onKept） */
+    onKept: (why: KeptReason) => void = () => {},
+    /** 閉じようとしたターミナルで、プログラムが動いている（TermGroup の onRunning） */
+    onRunning?: (pane: RunningPane) => void,
   ) {
     this.port = port;
+    this.onKept = onKept;
+    this.onRunning = onRunning;
     this.onChange = onChange;
     this.onError = onError;
     this.remote = remote;
@@ -591,8 +748,14 @@ export class TermGroups {
       else {
         this.groups.set(
           w.id,
-          new TermGroup(this.port, w, this.onChange, this.onError, () =>
-            this.remote(w.id),
+          new TermGroup(
+            this.port,
+            w,
+            this.onChange,
+            this.onError,
+            () => this.remote(w.id),
+            this.onKept,
+            this.onRunning,
           ),
         );
         changed = true;

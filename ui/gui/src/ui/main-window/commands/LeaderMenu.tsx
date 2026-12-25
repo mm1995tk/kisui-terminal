@@ -6,11 +6,13 @@ import { T } from "../../../i18n/index.ts";
 import { batch, createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import {
+  LEADER,
   leaderKeyName,
   menuRows,
   type Path,
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
+import { Kbd } from "../../components/KeyHints.tsx";
 import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
 import type { CloseReason } from "../../../features/mascot/mascot.ts";
@@ -36,6 +38,8 @@ export { leaderPath, setLeaderPath };
 export function LeaderMenu(props: {
   /** 案内を運ぶキャラクターの持ち物 */
   mascot: MascotStore;
+  /** キーを向けているペインの App に Dialog があるか（無ければ、案内に `a` を出さない） */
+  appWindow: () => boolean;
 }): JSX.Element {
   let menuEl: HTMLDivElement | undefined;
   const open = createMemo(() => leaderPath() !== null);
@@ -49,7 +53,13 @@ export function LeaderMenu(props: {
       />
       <Show when={leaderPath()}>
         {(path) => {
-          const rows = () => menuRows(path(), IS_MAC);
+          const rows = () =>
+            menuRows(
+              path(),
+              IS_MAC,
+              LEADER,
+              (c) => c.id === "app.window" && !props.appWindow(),
+            );
           return (
             <div
               ref={(e) => (menuEl = e)}
@@ -64,13 +74,20 @@ export function LeaderMenu(props: {
               <ul class={styles.rows}>
                 <For each={rows()}>
                   {(n) => (
-                    <li class={styles.row}>
-                      <kbd class={styles.key}>{n.keys}</kbd>
-                      <span classList={{ [styles.group]: n.group }}>
-                        {n.label}
-                        {n.group ? " ›" : ""}
-                      </span>
-                    </li>
+                    <>
+                      <Show when={n.heading}>
+                        {(h) => <li class={styles.heading}>{h()}</li>}
+                      </Show>
+                      <li class={styles.row}>
+                        <span class={styles.key}>
+                          <Kbd>{n.keys}</Kbd>
+                        </span>
+                        <span classList={{ [styles.group]: n.group }}>
+                          {n.label}
+                          {n.group ? " ›" : ""}
+                        </span>
+                      </li>
+                    </>
                   )}
                 </For>
               </ul>

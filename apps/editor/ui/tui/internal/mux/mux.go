@@ -1,5 +1,4 @@
-// Package mux drives the terminal multiplexers (herdr, tmux, zellij, cmux, and
-// the GUI of kisui-terminal) that the terminal commands of the editor can use
+// Package mux drives the terminal multiplexers (herdr, tmux, zellij, cmux) that the terminal commands of the editor can use
 // instead of the built-in terminal panel.
 package mux
 
@@ -36,8 +35,6 @@ func Usable(kind string) bool {
 		return os.Getenv(envZellij) != ""
 	case "cmux":
 		return CmuxGOOS == cmuxOS && os.Getenv(EnvCmuxWorkspace) != "" && os.Getenv(EnvCmuxSurface) != ""
-	case "gui":
-		return true // makeBackend has it only for the primary shj
 	}
 	return true
 }

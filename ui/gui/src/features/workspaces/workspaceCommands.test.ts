@@ -89,7 +89,7 @@ function setup(
     granted?: boolean;
     askEach?: boolean;
     down?: string[];
-    close?: "closed" | "running";
+    close?: "closed" | "running" | "unsaved";
     rows?: Row[];
   } = {},
 ) {
@@ -113,6 +113,7 @@ function setup(
     browser: true,
     granted: () => opts.granted === true,
     anyAskEach: () => opts.askEach === true,
+    hasUnrunSql: () => false,
     workspaces: {
       closeWorkspaceNow: async (gid, force) => {
         calls.push(["close", gid, force]);
@@ -287,6 +288,7 @@ describe("kisui workspace rename", () => {
       browser: true,
       granted: () => false,
       anyAskEach: () => false,
+      hasUnrunSql: () => false,
       workspaces: {} as never,
       tabs: {} as never,
     });
@@ -326,7 +328,7 @@ describe("kisui workspace close", () => {
     await run("workspace.close", { workspace: "review", force: true });
     assert.deepEqual(calls, [
       ["close", "gcccccccccc", false],
-      ["close", "gbbbbbbbbbb", true],
+      ["close", "gbbbbbbbbbb", "unsaved"],
     ]);
   });
 

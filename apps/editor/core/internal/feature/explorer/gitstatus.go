@@ -2,12 +2,8 @@ package explorer
 
 import (
 	"path/filepath"
-	"reflect"
-	"slices"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/worktree"
 )
@@ -18,8 +14,6 @@ import (
 func (t *Tree) LoadGitStatus() {
 	t.Git = map[string]string{}
 	t.ignored = map[string]bool{}
-	var report *ctl.PrimaryGit
-	defer func() { t.setReport(report) }()
 	topDir, err := worktree.Top(t.root.Path)
 	if err != nil {
 		return
@@ -33,9 +27,6 @@ func (t *Tree) LoadGitStatus() {
 			return
 		}
 	}
-	primaryGit := ctl.PrimaryGit{Status: map[string]string{}, Ignored: nil}
-	report = &primaryGit
-	budget := maxGitBytes
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {
 		p := parts[i]
@@ -47,17 +38,8 @@ func (t *Tree) LoadGitStatus() {
 			i++ // the original path follows
 		}
 		if xy == "!!" {
-			abs := filepath.Join(topDir, strings.TrimSuffix(path, "/"))
-			t.ignored[abs] = true
-			if n := jsonLen(abs); len(report.Ignored) < maxGitMarks && budget >= n {
-				budget -= n
-				report.Ignored = append(report.Ignored, abs)
-			}
+			t.ignored[filepath.Join(topDir, strings.TrimSuffix(path, "/"))] = true
 			continue
-		}
-		if abs := filepath.Join(topDir, path); len(report.Status) < maxGitMarks && budget >= jsonLen(abs) {
-			budget -= jsonLen(abs)
-			report.Status[abs] = xy
 		}
 		letter := "M"
 		switch {
@@ -79,45 +61,3 @@ func (t *Tree) LoadGitStatus() {
 		}
 	}
 }
-
-// maxGitMarks is how many entries each part of ctl.PrimaryGit has at most,
-// like maxDiffFiles for the list of changes.
-const maxGitMarks = 5000
-
-// maxGitBytes is how many bytes the paths of ctl.PrimaryGit take in JSON at
-// most in all, so that the line stays far under its limit however long the
-// paths are.
-const maxGitBytes = 1 << 20
-
-// jsonLen is at most how many bytes s takes as a JSON string: a byte that JSON
-// escapes (a control character, ", \, <, > and &, or one that is not UTF-8)
-// takes up to 6.
-func jsonLen(s string) int {
-	n := 2
-	for i := 0; i < len(s); {
-		r, size := utf8.DecodeRuneInString(s[i:])
-		switch {
-		case r == utf8.RuneError && size == 1, r < 0x20, r == '"', r == '\\', r == '<', r == '>', r == '&', r == 0x2028, r == 0x2029:
-			n += 6
-		default:
-			n += size
-		}
-		i += size
-	}
-	return n
-}
-
-// setReport keeps the status for a GUI, and the value already kept when the
-// status is the same.
-func (t *Tree) setReport(r *ctl.PrimaryGit) {
-	if r != nil {
-		slices.Sort(r.Ignored)
-	}
-	if !reflect.DeepEqual(r, t.report) {
-		t.report = r
-	}
-}
-
-// GitReport is the git status of the folder of the tree for a GUI, or nil when
-// the folder is not in a git repository.
-func (t *Tree) GitReport() *ctl.PrimaryGit { return t.report }

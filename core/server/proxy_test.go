@@ -26,12 +26,13 @@ import (
 const handoverProxyDirEnv = "KISUI_SERVER_TEST_PROXY_DIR"
 
 type proxyStarted struct {
-	Scope  string          `json:"scope"`
-	TermID string          `json:"termId"`
-	Port   int             `json:"port"`
-	Layers []string        `json:"layers"`
-	CACert string          `json:"caCert"`
-	Flows  []proxy.Summary `json:"flows"`
+	Scope    string          `json:"scope"`
+	TermID   string          `json:"termId"`
+	Port     int             `json:"port"`
+	Layers   []string        `json:"layers"`
+	CACert   string          `json:"caCert"`
+	Loopback string          `json:"loopback"`
+	Flows    []proxy.Summary `json:"flows"`
 }
 
 // startProxyServe は、プロキシの認証局をテストのフォルダに置く serve を動かす。roots は行き先を確かめる認証局。
@@ -590,5 +591,53 @@ func TestProxyStartReturnsTheCACertificate(t *testing.T) {
 	scopes := proxyScopes(t, c)
 	if len(scopes) != 1 || scopes[0].CACert != string(want) {
 		t.Fatalf("proxy.list: %+v", scopes)
+	}
+}
+
+// 内蔵ブラウザのページの scope は、頼まれたときだけループバックの別名を返す。リモートのマシンのものは、中継したポートだけにつなぐ。
+func TestProxyLoopback(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Host) }))
+	defer up.Close()
+	upURL, _ := url.Parse(up.URL)
+	var local int
+	if _, err := fmt.Sscan(upURL.Port(), &local); err != nil {
+		t.Fatal(err)
+	}
+	_, sock, _ := startProxyServe(t, nil)
+	c := helloed(t, sock)
+	ctx := context.Background()
+
+	if r := proxyStart(t, c, map[string]any{"scope": "browser:old"}); r.Loopback != "" {
+		t.Errorf("an alias nobody asked for: %+v", r)
+	}
+	relay := map[string]any{"scope": "browser:old", "port": 3000, "local": local}
+	if err := c.Call(ctx, "proxy.relay", relay, nil); err == nil {
+		t.Error("a relay for a scope without the alias")
+	}
+	if err := c.Call(ctx, "proxy.start", map[string]any{"scope": "browser:x", "loopback": "other"}, nil); err == nil {
+		t.Error("an unknown loopback was accepted")
+	}
+
+	r := proxyStart(t, c, map[string]any{"scope": "browser:b1", "loopback": "remote"})
+	if !strings.HasSuffix(r.Loopback, ".localhost") {
+		t.Fatalf("loopback = %q", r.Loopback)
+	}
+	relay["scope"] = "browser:b1"
+	if err := c.Call(ctx, "proxy.relay", relay, nil); err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", r.Port)})}, Timeout: 10 * time.Second}
+	resp, err := client.Get("http://" + r.Loopback + ":3000/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(body) != "localhost:3000" {
+		t.Errorf("the server saw %q", body)
+	}
+	flows := proxyStart(t, c, map[string]any{"scope": "browser:b1", "loopback": "remote"}).Flows
+	if len(flows) != 1 || flows[0].Host != "localhost:3000" || flows[0].Path != "/a" {
+		t.Errorf("flows = %+v", flows)
 	}
 }

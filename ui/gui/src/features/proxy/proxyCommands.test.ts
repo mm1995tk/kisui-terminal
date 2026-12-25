@@ -68,6 +68,7 @@ function setup(opts: { fail?: string; held?: number } = {}) {
         browserTab: ref.id,
       };
     }
+    if (ref.kind !== "term") return undefined;
     return termSubject(ref.ws, `t-${ref.ws}`);
   };
   const termSubject = (ws: string, term: string): ProxySubject => ({
