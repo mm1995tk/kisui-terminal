@@ -40,6 +40,12 @@ const tick = () => frames.splice(0).forEach((f) => f());
 const settle = () => new Promise((r) => setTimeout(r));
 const opened = () => ({ wsShown: () => true }) as unknown as Switcher;
 
+/** ワークスペースの一覧を、途中で閉じられるもの */
+function foldable() {
+  const [ws, setWs] = createSignal(true);
+  return { p: { wsShown: ws } as unknown as Switcher, setWs };
+}
+
 function setup() {
   const [switcher, setSwitcher] = createSignal<Switcher>();
   /** 描くもの（<Show keyed> が見る値）の移り変わり */
@@ -119,6 +125,56 @@ describe("サイドバーをずらす段階", () => {
     s.set(opened());
     for (let i = 0; i < 11; i++) tick();
     assert.equal(s.slide.phase(), "ws");
+    s.dispose();
+  });
+
+  it("一覧だけを閉じたら（l）、戻り終わるまで一覧を描いておき、グリッドに重なる印も残す", async () => {
+    const s = setup();
+    const { p, setWs } = foldable();
+    s.set(p);
+    tick();
+    setWs(false);
+    assert.equal(s.slide.phase(), "tab");
+    assert.equal(s.slide.wsDrawn(), true);
+    assert.equal(s.slide.covers(), true);
+    finish.forEach((f) => f());
+    await settle();
+    assert.equal(s.slide.phase(), "tab");
+    assert.equal(s.slide.wsDrawn(), false);
+    assert.equal(s.slide.covers(), false);
+    // 選ぶのは続いている（作り直さない）
+    assert.deepEqual(s.shown, [undefined, p]);
+    s.dispose();
+  });
+
+  it("一覧だけを閉じて戻る途中に、また出したら、前の戻り終わりで一覧を消さない", async () => {
+    const s = setup();
+    const { p, setWs } = foldable();
+    s.set(p);
+    tick();
+    setWs(false);
+    setWs(true);
+    tick();
+    finish.forEach((f) => f());
+    await settle();
+    assert.equal(s.slide.phase(), "ws");
+    assert.equal(s.slide.wsDrawn(), true);
+    s.dispose();
+  });
+
+  it("一覧だけを閉じて戻る途中に選び終えたら、戻り終わるまで出したままにする", async () => {
+    const s = setup();
+    const { p, setWs } = foldable();
+    s.set(p);
+    tick();
+    setWs(false);
+    s.set(undefined);
+    assert.equal(s.slide.phase(), "leaving");
+    assert.equal(s.slide.wsDrawn(), true);
+    finish.forEach((f) => f());
+    await settle();
+    assert.equal(s.slide.phase(), undefined);
+    assert.equal(s.slide.wsDrawn(), false);
     s.dispose();
   });
 });

@@ -190,7 +190,7 @@ export function Sidebar(
       <Show when={slide.shown()} keyed>
         {(s) => (
           <div class="switcher-layer" inert={!props.switcher}>
-            <Show when={s.wsShown()}>
+            <Show when={slide.wsDrawn()}>
               <WorkspaceColumn switcher={s} />
             </Show>
             <SwitcherFooter switcher={s} />

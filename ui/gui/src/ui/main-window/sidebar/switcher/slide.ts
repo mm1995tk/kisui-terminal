@@ -1,5 +1,5 @@
 // Workspace switcher で、サイドバーの中身（.sidebar-tabs）を右へずらす・元の所へ戻す動きの段階。見た目と速さは switcher.css。
-// - tab：その場のまま。
+// - tab：その場のまま（ワークスペースの一覧だけを閉じて、元の所へ戻る間も）。
 // - ws：右隣（グリッドの上）へずれて、空いた所にワークスペースの一覧が出ている。
 // - leaving：選び終えて、元の所へ戻る間。
 // 開く動きは閉じる動きの逆回し：どちらも、同じ要素の同じ transition で動く。
@@ -21,6 +21,15 @@ const MAX_WAIT_FRAMES = 10;
 const pagesInFront = () =>
   document.documentElement.dataset.pagesFront !== undefined;
 
+/** 今出しているもの。 */
+interface Held {
+  p: Switcher;
+  /** 選び終えて、元の所へ戻る途中か */
+  leaving: boolean;
+  /** ワークスペースの一覧：open は出している、folding は一覧だけを閉じて（l）元の所へ戻る途中。undefined は出していない */
+  ws: "open" | "folding" | undefined;
+}
+
 /** サイドバーの、ずらす動きの状態を作る。 */
 export function createSwitcherSlide(deps: {
   switcher: () => Switcher | undefined;
@@ -29,23 +38,30 @@ export function createSwitcherSlide(deps: {
 }) {
   /** 右へずらしたか。ワークスペースの一覧を描き終えた次のフレームで true にする（描く処理と重なると、動きの初めのコマが飛ぶ） */
   const [slid, setSlid] = createSignal(false);
-  /** 戻り終わったもの */
-  const [returned, setReturned] = createSignal<Switcher>();
+  /** 元の所へ戻り終わったもの（戻る途中の held の値そのもの） */
+  const [returned, setReturned] = createSignal<Held>();
   /**
-   * 今出しているものと、それが戻る途中か。選び終えてから戻り終わるまでは、選び終えたものを出したままにする
+   * 今出しているもの。選び終えても、一覧だけを閉じても、戻り終わるまでは、出していたものを出したままにする
    * （1 つの値にまとめて、間に「何も出していない」時を作らない。作ると、一覧が作り直されて、薄くなる動きをせずに消える）
    */
-  const held = createMemo<{ p: Switcher; leaving: boolean } | undefined>(
-    (prev) => {
-      const p = deps.switcher();
-      const done = returned();
-      if (p) return { p, leaving: false };
-      if (!prev || prev.p === done) return undefined;
-      return prev.leaving || untrack(slid)
-        ? { p: prev.p, leaving: true }
+  const held = createMemo<Held | undefined>((prev) => {
+    const p = deps.switcher();
+    const done = prev !== undefined && prev === returned();
+    if (!p) {
+      if (!prev || (prev.leaving && done)) return undefined;
+      if (prev.leaving) return prev;
+      return untrack(slid) || prev.ws === "folding"
+        ? { ...prev, leaving: true }
         : undefined;
-    },
-  );
+    }
+    if (p.wsShown()) return { p, leaving: false, ws: "open" };
+    if (prev?.p === p && !prev.leaving) {
+      if (prev.ws === "folding" && !done) return prev;
+      if (prev.ws === "open" && untrack(slid))
+        return { ...prev, ws: "folding" };
+    }
+    return { p, leaving: false, ws: undefined };
+  });
   let frame = 0;
   onCleanup(() => cancelAnimationFrame(frame));
 
@@ -77,12 +93,12 @@ export function createSwitcherSlide(deps: {
   // 戻り終わるのを待つ。動いていなければ（動きを減らす設定・ずれる前にやめた）、すぐ終わる
   createEffect(() => {
     const h = held();
-    if (!h?.leaving) return;
+    if (!h || (!h.leaving && h.ws !== "folding")) return;
     const running = deps
       .tabs()
       .getAnimations()
       .map((a) => a.finished);
-    void Promise.allSettled(running).then(() => setReturned(() => h.p));
+    void Promise.allSettled(running).then(() => setReturned(h));
   });
 
   return {
@@ -91,14 +107,16 @@ export function createSwitcherSlide(deps: {
       const h = held();
       if (!h) return undefined;
       if (h.leaving) return "leaving";
-      return slid() ? "ws" : "tab";
+      return h.ws === "open" && slid() ? "ws" : "tab";
     },
     /** ワークスペースの一覧と Key footer を出すための持ち物（戻る間は、選び終えたもの） */
     shown: () => held()?.p,
+    /** ワークスペースの一覧を描いておくか（閉じたあとも、戻り終わるまでは、薄くして消すために描いておく） */
+    wsDrawn: () => held()?.ws !== undefined,
     /** グリッドの上に重なるか（ずれ始める前から、戻り終わるまで） */
     covers: () => {
       const h = held();
-      return h !== undefined && (h.leaving || h.p.wsShown());
+      return h !== undefined && (h.leaving || h.ws !== undefined);
     },
   };
 }

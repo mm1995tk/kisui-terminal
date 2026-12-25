@@ -49,6 +49,7 @@ export function EmptyHeader(props: {
           class="band-btn-wide band-switch"
           aria-haspopup="dialog"
           title={switchTip()}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => props.onSwitch?.()}
         >
           <span class="band-title">{T("sidebar.noFocus")}</span>
@@ -139,6 +140,8 @@ export function BandHeader(
                 title: b().title,
               })}
               title={switchTip()}
+              // 押してもキーを奪わない（閉じたときに、キーを開く前の所へ戻せるように）
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => props.onSwitch?.()}
             >
               <span class="band-title">{b().title}</span>
