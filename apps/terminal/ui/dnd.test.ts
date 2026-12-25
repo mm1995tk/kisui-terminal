@@ -45,20 +45,21 @@ describe("resolveRequest", () => {
     { mime: "text/plain", read: async () => new Uint8Array() },
   ];
   it("番号は 1 始まり", () => {
-    const r = resolveRequest({ type: "data", index: 1 }, items);
+    const r = resolveRequest({ drop: 1, type: "data", index: 1 }, items);
     assert.equal(r.kind, "data");
-    assert.deepEqual(resolveRequest({ type: "data", index: 2 }, items), {
-      kind: "error",
-      error: "ENOENT",
-    });
+    assert.deepEqual(
+      resolveRequest({ drop: 1, type: "data", index: 2 }, items),
+      { kind: "error", error: "ENOENT" },
+    );
   });
   it("ディレクトリや遠くの項目は断る。close は答えない", () => {
     assert.deepEqual(
-      resolveRequest({ type: "entry", index: 1, subIndex: 1 }, items),
+      resolveRequest({ drop: 1, type: "entry", index: 1, subIndex: 1 }, items),
       { kind: "error", error: "EINVAL" },
     );
-    assert.deepEqual(resolveRequest({ type: "dirClose", handle: 2 }, items), {
-      kind: "none",
-    });
+    assert.deepEqual(
+      resolveRequest({ drop: 1, type: "dirClose", handle: 2 }, items),
+      { kind: "none" },
+    );
   });
 });
