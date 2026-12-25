@@ -60,7 +60,8 @@ export function BrowserPane(props: {
     if (s.view === "opening")
       return T("browser.opening", { url: props.tab.url });
     if (s.view === "failed") return T("browser.failed", { url: props.tab.url });
-    return s.hidden ? T("browser.hidden") : "";
+    if (s.hiddenBy === "low") return T("browser.tooLow");
+    return s.hiddenBy ? T("browser.hidden") : "";
   };
   return (
     <div

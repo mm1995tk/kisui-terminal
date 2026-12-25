@@ -22,12 +22,24 @@ class El {
 }
 const body = new El();
 /** 画面の代わり。dialog は、Dialog が出ているか。hasFocus は、キーが（ページでなく）画面にあるか */
-const page = { body, activeElement: body, dialog: false, hasFocus: true };
+const page = {
+  body,
+  activeElement: body,
+  dialog: false,
+  hasFocus: true,
+  /** 浮かべるもの（data-overlay）の四角と、これから重なるもの（data-overlay-hold）があるか */
+  floats: [] as { left: number; top: number; width: number; height: number }[],
+  hold: false,
+};
+let dataset: Record<string, string> = {};
 let frames: (() => void)[] = [];
 
 beforeEach(() => {
   frames = [];
   page.dialog = false;
+  page.floats = [];
+  page.hold = false;
+  dataset = {};
   page.hasFocus = true;
   page.activeElement = body;
   Object.assign(globalThis, {
@@ -39,9 +51,14 @@ beforeEach(() => {
         return page.activeElement;
       },
       hasFocus: () => page.hasFocus,
-      documentElement: { dataset: {} },
+      documentElement: { dataset },
       querySelector: () => (page.dialog ? new El() : null),
-      querySelectorAll: () => [],
+      querySelectorAll: (sel: string) =>
+        sel === "[data-overlay-hold]"
+          ? page.hold
+            ? [new El()]
+            : []
+          : page.floats.map((r) => ({ getBoundingClientRect: () => r })),
     },
     requestAnimationFrame: (f: () => void) => frames.push(f),
     cancelAnimationFrame: () => {},
@@ -58,8 +75,10 @@ afterEach(() => {
     delete (globalThis as Record<string, unknown>)[k];
 });
 
-/** ページ b1 を出し、開き終えるまで進める。 */
-async function setup() {
+/** ページ b1 を出し、開き終えるまで進める。native は、画面をページより前に出せる OS（macOS）か */
+async function setup({ native = false } = {}) {
+  /** 殻に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
+  const layers: string[] = [];
   const focused: string[] = [];
   /** 画面に伝わった、押したページ */
   const pressed: string[] = [];
@@ -80,12 +99,15 @@ async function setup() {
       os: {
         closeTabView: done,
         discardTabView: done,
-        enableOverlay: () => Promise.resolve(false),
+        enableOverlay: () => Promise.resolve(native),
         focusTab: (id) => {
           focused.push(id);
           return done();
         },
-        layerTab: done,
+        layerTab: (_id, overlay) => {
+          layers.push(overlay ? "ui" : "pages");
+          return done();
+        },
         moveTab: done,
         openTab: done,
         showTabView: done,
@@ -122,8 +144,10 @@ async function setup() {
   await tick();
   await tick();
   focused.length = 0;
+  layers.length = 0;
   return {
     views,
+    layers,
     focused,
     pressed,
     tell: (id: string) => tell(id),
@@ -189,6 +213,72 @@ describe("ページを押した知らせ", () => {
     s.tell("b2");
     assert.deepEqual(s.pressed, []);
     assert.equal(page.activeElement, terminal);
+    s.dispose();
+  });
+});
+
+describe("ページの上に重ねる（画面をページより前に出す OS）", () => {
+  const menu = { left: 100, top: 300, width: 200, height: 80 };
+
+  it("これから重なるものがあれば、重なる前から画面を前に出し、無くなったらページを前に戻す", async () => {
+    const s = await setup({ native: true });
+    assert.equal(dataset.pagesFront, "");
+    page.hold = true;
+    // 先に透かす（透かしていない画面が前に出ると、ページの場所が空いて見える）
+    await s.tick();
+    assert.deepEqual(s.layers, []);
+    assert.equal(dataset.pageOverlay, "");
+    assert.equal(dataset.pagesFront, "");
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui"]);
+    assert.equal(dataset.pagesFront, undefined);
+    assert.equal(dataset.pageOverlay, "");
+    page.hold = false;
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui", "pages"]);
+    assert.equal(dataset.pagesFront, "");
+    assert.equal(dataset.pageOverlay, undefined);
+    s.dispose();
+  });
+
+  it("透かしただけで重なるものが無くなったら、画面を前に出さずに透かしをやめる", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    page.floats = [];
+    await s.tick();
+    assert.deepEqual(s.layers, []);
+    assert.equal(dataset.pageOverlay, undefined);
+    s.dispose();
+  });
+
+  it("リーダーの案内が消えるのと同時に、これから重なるものが出たら、間でページを前に出さない", async () => {
+    const s = await setup({ native: true });
+    page.floats = [menu];
+    await s.tick();
+    await s.tick();
+    page.floats = [];
+    page.hold = true;
+    await s.tick();
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui"]);
+    s.dispose();
+  });
+
+  it("ほかの OS では、まだ重なっていないものでページを動かさない", async () => {
+    const s = await setup();
+    page.hold = true;
+    await s.tick();
+    assert.deepEqual(s.layers, []);
+    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
+    s.dispose();
+  });
+
+  it("隠している理由を伝える：Dialog の間は covered", async () => {
+    const s = await setup();
+    page.dialog = true;
+    await s.tick();
+    assert.equal(s.views.statusOf("b1").hiddenBy, "covered");
     s.dispose();
   });
 });

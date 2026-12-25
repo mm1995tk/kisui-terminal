@@ -143,6 +143,8 @@ export function Sidebar(
       // 選んでいる間は、グリッドの上に重なる（ずらす .sidebar-tabs も、閉じているサイドバーも）。
       // 内蔵ブラウザのページが隠さないように、両方に印を付ける（apps/browser/ui/overlay.ts）
       data-overlay={slide.phase() && ""}
+      // ずれて重なるときは、重なる前から、画面をページより前に出しておいてもらう
+      data-overlay-hold={slide.covers() ? "" : undefined}
       data-switching={slide.phase()}
       data-col={props.switcher?.activeCol()}
       tabIndex={props.switcher ? -1 : undefined}

@@ -133,6 +133,18 @@
   border-radius: 8px 0 0 8px;
   cursor: pointer;
 }
+/* 閉じる確認の間、サイドバーが狭くて問いが名前の右に収まらなければ、問いを名前の下に折り返す */
+.switch-row[data-confirming] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.switch-row[data-confirming] .card-row-name {
+  flex: 1 1 64px;
+}
+.switch-row[data-confirming] .confirm-inline {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
 .switch-row[data-dragging] {
   z-index: 2;
   background: var(--card-row-active);
