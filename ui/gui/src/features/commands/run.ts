@@ -597,7 +597,9 @@ export function createCommandRunner(deps: {
         break;
       }
       case "app.window": {
-        // App の Dialog は、状態を持つ Main Window に出す。タブを Detached Window に出していても同じ
+        // 種類の違う Pane を並べた Tab を Detached Window に出していれば、その Window を前に出す（どの Pane にキーがあるかは、その Window で見る。#753）
+        const shown = mixed ? deps.detach.shown() : undefined;
+        if (shown && deps.detach.reveal(shown)) break;
         const kind = shownKind();
         if (kind === "empty")
           cannot(T("cannot.appWindow.title"), T("cannot.pane.emptyTab"));

@@ -252,7 +252,7 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
     }
   });
 
-  it("a は、Detached Window に出しているタブでも、状態を持つ Main Window で開く", () => {
+  it("a は、Detached Window に出している、並べていないタブなら、状態を持つ Main Window で開く", () => {
     const { seen, runCommand } = setupWindows({ db: true, detached: true });
     runCommand({ id: "app.window" });
     assert.deepEqual(seen, ["open db"]);
