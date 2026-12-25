@@ -1,0 +1,51 @@
+/* WorkspaceSwitcher.stories.tsx だけの見た目（アプリには入らない） */
+.switcher-story {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.switcher-story-window {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.switcher-story-keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.switcher-story-keys button {
+  min-width: 40px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-8);
+  background: var(--button-bg);
+  color: var(--color-text-strong);
+  font: 500 14px var(--font-ui);
+  touch-action: manipulation;
+}
+.switcher-story-keys button[data-lead] {
+  border-color: var(--color-accent);
+}
+.story-pane {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 12px/1.6 var(--font-mono);
+  white-space: pre;
+}
+.story-tree {
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  color: var(--gh-text);
+  font: 13px/1.8 var(--font-ui);
+}

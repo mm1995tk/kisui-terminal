@@ -602,7 +602,7 @@ describe("Shortcut（リーダーを通さずに 1 回で押せるキー）", ()
       id: "clipboard.history",
     });
     assert.deepEqual(cmd(MAC, key("w", "m", "KeyW")), { id: "pane.close" });
-    // Cmd+1〜9 は無い（ワークスペースは、リーダーの w の Dialog で選ぶ。#296）
+    // Cmd+1〜9 は無い（ワークスペースは、リーダーの w の Workspace switcher で選ぶ。#296）
     assert.equal(cmd(MAC, key("1", "m", "Digit1")), null);
     assert.equal(cmd(MAC, key("9", "m", "Digit9")), null);
     assert.equal(cmd(MAC, key("0", "m", "Digit0")) !== null, true);

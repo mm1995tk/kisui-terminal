@@ -1,6 +1,8 @@
 // 帯とタブの行が共に使う小さな部品（絵の字・つかむ所・切れた名前のツールチップ）。
 import type { JSX } from "solid-js";
 
+import { Kbd } from "../../../components/KeyHints.tsx";
+
 /**
  * 切れているときだけ、その部分の全文を title に出す。切れていなければ title を外し、帯のフルパス（親の title）を出す。
  * 切れているかは、マウスが乗った時に調べる（幅はサイドバーを動かすと変わるので、描いた時には決めない）。
@@ -49,5 +51,14 @@ export function Grip(props: {
       aria-hidden="true"
       onPointerDown={(e) => props.onGrab?.(e)}
     />
+  );
+}
+
+/** Workspace switcher で、行の右に出す番号のキー。行の高さも中身の幅も変えないよう、鉛筆と ✕ の場所に重ねる。 */
+export function RowNumber(props: { n: number }): JSX.Element {
+  return (
+    <span class="row-number">
+      <Kbd>{String(props.n)}</Kbd>
+    </span>
   );
 }

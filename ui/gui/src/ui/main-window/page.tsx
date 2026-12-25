@@ -24,7 +24,6 @@ import {
   setUserShortcuts,
 } from "../../features/commands/commands.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
-import type { SwitcherStart } from "../../features/commands/run.ts";
 import { placeOf } from "../../features/commands/placeKeys.ts";
 import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
@@ -34,7 +33,7 @@ import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
-// 順は、キーの一覧 → トースト → サイドバー → Workspace switcher → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
+// 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
 import {
   KeyListDialog,
   openKeyList,
@@ -70,6 +69,7 @@ import { createNotices } from "./notifications/notices.ts";
 import { UpdateBar } from "./notifications/UpdateBar.tsx";
 import { createPaneResize } from "./paneResize.ts";
 import { createAppSide } from "./sidebar/appSide.ts";
+import { createSwitching } from "./sidebar/switcher/createSwitching.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
@@ -188,8 +188,6 @@ function MainWindow(props: {
   const [machinesOpen, setMachinesOpen] = createSignal(false);
   // キャラクターを選ぶ Dialog（リーダーの c s）を出しているか
   const [mascotPicking, setMascotPicking] = createSignal(false);
-  // Workspace switcher（リーダーの w・t）を出しているか（出していれば、開いたときの初めの状態。サイドバーの見出しからも開く）
-  const [wsSwitcher, setWsSwitcher] = createSignal<SwitcherStart | undefined>();
   // ペインの Dialog（リーダーの p）か、App の Dialog（リーダーの a）を出しているか（出していれば、どれか）
   const [tabWindow, setTabWindow] = createSignal<OpenTabWindow | undefined>();
 
@@ -226,7 +224,10 @@ function MainWindow(props: {
     browser,
     mac: IS_MAC,
     ui: {
-      focusTerminal: () => focusUi.focusTerminal(),
+      // Workspace switcher の中で、出しているタブを閉じたときなどは、キーを Workspace switcher に置いたままにする
+      focusTerminal: () => {
+        if (!switching.isOpen()) focusUi.focusTerminal();
+      },
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       revealSidebar: () => {
         if (!untrack(resize.sidebarOpen)) resize.changeSidebarOpen(true);
@@ -255,7 +256,7 @@ function MainWindow(props: {
         resize.enterResize("sidebar");
       },
       openMachines: () => setMachinesOpen(true),
-      openWorkspaceSwitcher: (start) => setWsSwitcher(start),
+      openWorkspaceSwitcher: (start) => switching.open(start),
       openPanes: () => setTabWindow("panes"),
       openAppWindow: (kind) => {
         if (!appWindowOf(kind)) return false;
@@ -310,25 +311,6 @@ function MainWindow(props: {
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
-  /**
-   * 新しいタブのページを出しているなら、検索欄にキーを向ける（#545）。Workspace switcher を閉じたあとは、
-   * Dialog が戻す先の要素より後にしたいので、描いたあとに向ける。
-   */
-  const focusNewTabPage = (onlyIfChanged = false) =>
-    requestAnimationFrame(() => {
-      const now = pages.newTabPageId();
-      if (now === undefined) return;
-      // Workspace switcher を閉じたとき、開いている間に新しいタブのページを出したのでなければ、Dialog が戻した先（サイドバーなど）に残す
-      if (onlyIfChanged && now === newTabAtSwitcherOpen) return;
-      focusUi.focusTerminal();
-    });
-  // Workspace switcher を開いたときに出していた新しいタブのページ
-  let newTabAtSwitcherOpen: string | undefined;
-  createEffect(
-    on(wsSwitcher, (open, prev) => {
-      if (open && !prev) newTabAtSwitcherOpen = untrack(pages.newTabPageId);
-    }),
-  );
   const notices = createNotices({
     shortcutProblems: props.shortcutProblems,
     passkeyRejected: props.passkeyRejected,
@@ -348,7 +330,12 @@ function MainWindow(props: {
     shownEmptyTab: tabs.shownEmptyTab,
     termGroup: terminals.termGroup,
     mixedShown: () => tabPanes.shown()?.mixed !== undefined,
-    runCommand: commands.runCommand,
+    runCommand: (c) => {
+      // Workspace switcher を開いている間のリーダーと Shortcut：ほかの操作は、閉じてからする
+      if (c.id !== "workspace.switch" && c.id !== "help.keys")
+        switching.leave();
+      return commands.runCommand(c);
+    },
     touched: lastTab.touched,
     endWalk: workspaces.endWalk,
     focusUi,
@@ -356,6 +343,14 @@ function MainWindow(props: {
 
   // 閉じてよいかを聞いているもの
   const asks = closeAsks(workspaces, tabs);
+  // Workspace switcher（リーダーの w・t）
+  const switching = createSwitching({
+    workspaces,
+    tabs,
+    emptyTabs,
+    asks,
+    focusUi,
+  });
 
   return (
     <MainWindowLayout
@@ -375,8 +370,9 @@ function MainWindow(props: {
         <Sidebar
           rows={workspaces.rows()}
           onNew={workspaces.newWorkspace}
-          // ヘッダーの名前を押すと、ワークスペースを切り替えるポップアップ（リーダーの w）を開く
-          onSwitch={() => setWsSwitcher("ws")}
+          // ヘッダーの名前を押すと、Workspace switcher（リーダーの w）を開く
+          onSwitch={() => switching.open("ws")}
+          switcher={switching.switcher()}
           onTab={tabs.selectTab}
           onTabClose={(gid, key) => {
             asks.cancel(); // 別の行で聞いていたら、やめる
@@ -457,16 +453,7 @@ function MainWindow(props: {
           if (g) emptyTabs.open(g.id, target);
         }}
       />
-      <WorkspaceDialogs
-        workspaces={workspaces}
-        tabs={tabs}
-        emptyTabs={emptyTabs}
-        switcherOpen={wsSwitcher()}
-        onCloseSwitcher={() => {
-          setWsSwitcher(undefined);
-          focusNewTabPage(true);
-        }}
-      />
+      <WorkspaceDialogs workspaces={workspaces} tabs={tabs} asks={asks} />
       <TabWindows
         open={tabWindow()}
         shown={commands.shownTabKind()}

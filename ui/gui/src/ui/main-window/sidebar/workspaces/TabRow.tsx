@@ -1,4 +1,4 @@
-// ワークスペースの中のタブの行（ターミナルのタブ・ブラウザのタブ・DB のタブ）。サイドバーの帯と、Workspace switcher（ui/main-window/workspaces/SwitcherParts.tsx）が使う。
+// ワークスペースの中のタブの行（ターミナルのタブ・ブラウザのタブ・DB のタブ）。サイドバーの帯が使う（Workspace switcher を開いている間も、同じ行）。
 import { T } from "../../../../i18n/index.ts";
 import { For, Show, type JSX } from "solid-js";
 
@@ -10,7 +10,7 @@ import type {
 import { startDrag } from "../drag.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
-import { Grip, Nf, titleIfClipped } from "./parts.tsx";
+import { Grip, Nf, RowNumber, titleIfClipped } from "./parts.tsx";
 import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
 import { ConfirmBelow } from "../../../components/ConfirmInline.tsx";
@@ -187,15 +187,15 @@ export function TabRow(props: {
   /** 出しているタブで、そのワークスペースにフォーカスしているか（強く光らせる） */
   current: boolean;
   onTab: () => void;
-  /** ダブルクリックした（切り替えの Dialog だけ。サイドバーは 1 回押すと出す） */
-  onOpen?: () => void;
-  /** 切り替えの Dialog で、キーで選んでいる行か（印は switcher.css） */
+  /** Workspace switcher で、キーで選んでいる行か（印は switcher.css） */
   selected?: boolean;
-  /** 切り替えの Dialog で、キーでつかんで移しているタブか（印は switcher.css） */
+  /** Workspace switcher で、キーでつかんで移しているタブか（印は switcher.css） */
   held?: boolean;
-  /** li の id（Dialog の aria-activedescendant が指す） */
+  /** Workspace switcher で、行の右に出す番号（押すとその行へ移るキー）。マウスを乗せると、番号の代わりに鉛筆と ✕ を出す */
+  number?: number;
+  /** li の id（Workspace switcher の aria-activedescendant が指す） */
   id?: string;
-  /** 省くと ✕ を出さない（切り替えの Dialog の右のタブの一覧） */
+  /** 省くと ✕ を出さない */
   onClose?: () => void;
   onRename?: () => void;
   /** つかむ所を押した（ドラッグで並べ替える）。省くと動かせない */
@@ -223,6 +223,7 @@ export function TabRow(props: {
       data-shown={props.shown ? "" : undefined}
       data-current={props.current ? "" : undefined}
       data-selected={props.selected ? "" : undefined}
+      data-numbered={props.number !== undefined ? "" : undefined}
       data-held={props.held ? "" : undefined}
       data-confirming={props.asking ? "" : undefined}
     >
@@ -237,7 +238,6 @@ export function TabRow(props: {
               title={t().tip || undefined}
               aria-current={props.current ? "page" : undefined}
               onClick={() => props.onTab()}
-              onDblClick={() => props.onOpen?.()}
             >
               <TabLines t={t()} />
             </button>
@@ -252,6 +252,7 @@ export function TabRow(props: {
             />
           )}
         </Show>
+        <Show when={props.number}>{(n) => <RowNumber n={n()} />}</Show>
         <div class="tab-actions">
           <button
             type="button"

@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { confirmKey } from "../../components/confirmKey.ts";
-import type { KeyLike } from "../../../features/commands/guiKeys.ts";
+import { confirmKey } from "../../../components/confirmKey.ts";
+import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
 import {
   COMMON_KEYS,
   placeKeys,
   type FooterRow,
-} from "../../../features/commands/placeKeys.ts";
+} from "../../../../features/commands/placeKeys.ts";
 import {
   holdKey,
+  numberAt,
   switcherFooter,
   switcherKey,
   type SwitcherState,
@@ -59,11 +60,25 @@ describe("Workspace switcher のキー", () => {
     assert.equal(switcherKey(key("l", { keyCode: 229 })), null);
   });
 
-  it("Enter で開く。Tab と 1〜9 は受けない（j k で選ぶ）", () => {
+  it("Enter で開き、Esc でやめる。Tab は受けない", () => {
     assert.deepEqual(switcherKey(key("Enter")), { kind: "go" });
+    assert.deepEqual(switcherKey(key("Escape")), { kind: "cancel" });
+    assert.equal(switcherKey(key("Escape", { isComposing: true })), null);
     assert.equal(switcherKey(key("Tab")), null);
-    assert.equal(switcherKey(key("1")), null);
-    assert.equal(switcherKey(key("9")), null);
+  });
+
+  it("1〜9 で、その番号の行を開く。0 と、修飾キーを重ねたもの・変換中は受けない", () => {
+    assert.deepEqual(switcherKey(key("1")), { kind: "number", n: 1 });
+    assert.deepEqual(switcherKey(key("9")), { kind: "number", n: 9 });
+    assert.equal(switcherKey(key("0")), null);
+    assert.equal(switcherKey(key("1", { metaKey: true })), null);
+    assert.equal(switcherKey(key("1", { isComposing: true })), null);
+  });
+
+  it("番号は、上から 9 行目までに付く", () => {
+    assert.equal(numberAt(0), 1);
+    assert.equal(numberAt(8), 9);
+    assert.equal(numberAt(9), undefined);
   });
 
   it("n は作り、r は名前を変え、x は閉じる", () => {
@@ -108,12 +123,13 @@ describe("Workspace switcher のキー", () => {
   });
 });
 
-describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）", () => {
+describe("Key footer（共通フッタ）の今効く操作（#487）", () => {
   const states: SwitcherState[] = [
     { mode: "hold" },
     { mode: "typing" },
     { mode: "confirm" },
-    { mode: "tab" },
+    { mode: "tab", wsShown: true },
+    { mode: "tab", wsShown: false },
     { mode: "ws", hasWs: true },
     { mode: "ws", hasWs: false },
   ];
@@ -148,10 +164,13 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
         }
   });
 
-  it("`?` の一覧の表の操作は、どれも、ワークスペースの列かタブの列の Key footer に出る（`?` を開かなくても分かる）。どこでも同じキーは除く", () => {
+  it("`?` の一覧の表の操作は、どれも、ワークスペースの列かタブの列の Key footer に出る（`?` を開かなくても分かる）。どこでも同じキーと、行の右に出ている番号は除く", () => {
     const onFooter = new Set(
       (
-        [{ mode: "tab" }, { mode: "ws", hasWs: true }] as SwitcherState[]
+        [
+          { mode: "tab", wsShown: true },
+          { mode: "ws", hasWs: true },
+        ] as SwitcherState[]
       ).flatMap((s) =>
         switcherFooter(s).flatMap((r) => r.items.flatMap((i) => i.probes)),
       ),
@@ -159,31 +178,35 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     for (const place of ["switcher", "switcherTabs"] as const)
       for (const r of placeKeys()[place].rows)
         for (const p of r.probes)
-          if (!COMMON_KEYS.has(p)) assert.ok(onFooter.has(p), `${place}: ${p}`);
+          if (!COMMON_KEYS.has(p) && !/^[1-9]$/.test(p))
+            assert.ok(onFooter.has(p), `${place}: ${p}`);
   });
 
-  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間を除く）", () => {
-    for (const s of states.filter((s) => s.mode !== "hold"))
+  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間と、ワークスペースの一覧を出していない間の h を除く）", () => {
+    for (const s of states.filter(
+      (s) => s.mode !== "hold" && !(s.mode === "tab" && !s.wsShown),
+    ))
       for (const r of switcherFooter(s))
         for (const i of r.items)
           for (const p of i.probes)
             assert.ok(!COMMON_KEYS.has(p), `${s.mode}: ${p}`);
   });
 
-  it("ワークスペースの列：ワークスペースへの操作と、この Dialog の操作（ワークスペースを作る）の 2 行。ワークスペースが無ければ、1 行目は見出しだけ", () => {
+  it("ワークスペースの列：1 行。ワークスペースが無ければ、作る操作だけ", () => {
     assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: true })), [
-      ["Workspace", ["N", "r", "x", "J K"]],
-      ["Dialog", ["n"]],
+      ["Workspace", ["N", "r", "x", "J K", "n"]],
     ]);
     assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: false })), [
-      ["Workspace", []],
-      ["Dialog", ["n"]],
+      ["Workspace", ["n"]],
     ]);
   });
 
-  it("タブの列：選んでいるタブへの操作の 1 行", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "tab" })), [
+  it("タブの列：1 行。ワークスペースの一覧をまだ出していなければ、出せる h も出す", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: true })), [
       ["Tab", ["r", "x", "J K", "m", "n"]],
+    ]);
+    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: false })), [
+      ["Tab", ["r", "x", "J K", "m", "n", "h"]],
     ]);
   });
 

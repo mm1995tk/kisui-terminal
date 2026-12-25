@@ -193,7 +193,8 @@ export const en = {
     "Keys that work while the left (workspace) column has the keys. You can also reorder by dragging the grip at the left of a row.",
   "place.switcher.nextPrev": "Select the next / previous workspace",
   "place.switcher.toTabs": "Move to the tab column (when there are tabs)",
-  "place.switcher.go": "Switch to the selected workspace and close the dialog",
+  "place.switcher.go": "Switch to the selected workspace",
+  "place.switcher.number": "Switch to the workspace with that number",
   "place.switcher.new": "Create a workspace",
   "place.switcher.newTab":
     "Create an empty tab in the selected workspace (choose what to open after you go to it)",
@@ -204,8 +205,10 @@ export const en = {
   "place.switcherTabs.lead":
     "Keys that work while the right (tab) column has the keys. You can also drag a tab row by its grip over a workspace on the left to move it there.",
   "place.switcherTabs.nextPrev": "Select the next / previous tab",
-  "place.switcherTabs.toWorkspaces": "Move to the workspace column",
-  "place.switcherTabs.show": "Show the selected tab and close the dialog",
+  "place.switcherTabs.toWorkspaces":
+    "Move to the workspace column (shows it if it is not shown yet)",
+  "place.switcherTabs.show": "Show the selected tab",
+  "place.switcherTabs.number": "Show the tab with that number",
   "place.switcherTabs.new":
     "Create an empty tab (choose what to open after you show it)",
   "place.switcherTabs.close": "Close the selected tab",
@@ -608,6 +611,7 @@ export const en = {
   "switcher.keys.holdMove": "where",
   "switcher.keys.holdCols": "column",
   "switcher.keys.holdDrop": "drop",
+  "switcher.keys.toWs": "workspaces",
   "switcher.keys.newTab": "new tab",
   "switcher.keys.rename": "rename",
   "switcher.keys.close": "close",
@@ -617,10 +621,8 @@ export const en = {
   "switcher.keys.holdCancel": "put back",
   "switcher.foot.ws": "Workspace",
   "switcher.foot.tab": "Tab",
-  "switcher.foot.window": "Dialog",
   "switcher.foot.hold": "Moving a tab",
   "switcher.foot.typing": "Typing a name",
-  "switcher.holding": "Moving {title}",
   "switcher.dropHere": "goes to the end →",
   "termWindow.label": "Panes of this tab",
   "termWindow.title": "Panes",

@@ -1,18 +1,19 @@
-// Workspace switcher（WorkspaceSwitcher.tsx。リーダーの w）の右の列のタブの行を、つかむ所からのドラッグで動かす（#308）。
+// Workspace switcher（createSwitcher.ts。リーダーの w）の右の列のタブの行を、つかむ所からのドラッグで動かす（#308）。
 // 同じワークスペースの中での並べ替えと、別のワークスペースへの移動を、同じドラッグでする。
-// サイドバーの行の並べ替え（../sidebar/drag.ts）は「1 つの列の中で、行がよけて場所を空ける」作りで、つかんだ行が列の中に居続けることを前提にしている。
+// サイドバーの行の並べ替え（../drag.ts）は「1 つの列の中で、行がよけて場所を空ける」作りで、つかんだ行が列の中に居続けることを前提にしている。
 // ここでは、ドラッグ中に右の列が別のワークスペースのタブに替わる（つかんだ行は列から居なくなる）ので、別の作りにした：
 // つかんだ行の写し（ゴースト）がポインタについて動き、入る位置には線を出す。行はよけない。
-// - 左のワークスペースの行の上へ来たら onOver を呼ぶ（Dialog がその行を選び、右の列がそのワークスペースのタブに替わる）。
+// - 左のワークスペースの行の上へ来たら onOver を呼ぶ（Workspace switcher がその行を選び、右の列がそのワークスペースのタブに替わる）。
 // - 右の列の上で離すと、線の位置（ポインタの高さより下にある最初の行の前。無ければ一番後ろ）に入る。空のワークスペースでは一番後ろ（＝最初）。
 // - 左の行の上で離すと、そのワークスペースの一番後ろに入る。
-// - それ以外の所で離す・Esc・Dialog からフォーカスが外れたら、やめる（onCancel）。
+// - それ以外の所で離す・Esc・Window からフォーカスが外れたら、やめる（onCancel）。
 // 並びそのものは持たない（落とし先を呼ぶ側に返し、features/workspaces/tabs/controller.ts の moveTab が動かして覚える）。
 // 落とし先を決めるのは、DOM を使わない関数（workspaceAt・dropTarget・insertBefore。node --test で確かめられる）。
 // DOM を触るのは、行を測る measure*・結果を画面に出す show*・イベントを受け持つ startTabDrag。
 
-import { isComposingKey } from "../../../features/commands/ime.ts";
-import { DRAG_THRESHOLD, edgeScroll } from "../sidebar/drag.ts";
+import { isComposingKey } from "../../../../features/commands/ime.ts";
+import { effectiveZoom } from "../../cssZoom.ts";
+import { DRAG_THRESHOLD, edgeScroll } from "../drag.ts";
 
 /** 右の列の 1 行（key は行を指すもの、top・bottom は画面での上端・下端）。 */
 export interface InsertItem {
@@ -60,7 +61,7 @@ export interface TabDragSpec {
   onOver: (gws: string) => void;
   /** 落とした（ワークスペース gws の、before のタブの前。一番後ろなら null） */
   onDrop: (gws: string, before: string | null) => void;
-  /** やめた（Esc・落とせない所で離した・Dialog からフォーカスが外れた） */
+  /** やめた（Esc・落とせない所で離した・Window からフォーカスが外れた） */
   onCancel: () => void;
 }
 
@@ -175,24 +176,19 @@ function showMarks(
 function showLine(line: HTMLElement, right: Box, y: number | null) {
   line.style.display = y === null ? "none" : "";
   if (y === null) return;
+  // zoom-outside: 線は body の直下に置くので、画面の値のまま書く
   line.style.left = `${right.left}px`;
   line.style.width = `${right.right - right.left}px`;
   line.style.top = `${y}px`;
 }
 
-/**
- * 写しと線を置く親。Dialog（showModal した dialog）は一番上の層に出るので、body に置いたものは Dialog の下に隠れる。Dialog の中に置く
- * （position: fixed なので、Dialog の overflow では切られない）。
- */
-const layerOf = (el: HTMLElement): HTMLElement =>
-  el.closest<HTMLElement>("dialog") ?? document.body;
-
-/** つかんだ行の写し。ポインタについて動く。右の列と同じ見た目になるよう、同じクラスの箱に入れる。 */
-function makeGhost(row: HTMLElement, layer: HTMLElement): HTMLElement {
+/** つかんだ行の写し。ポインタについて動く。元の行と同じ大きさになるよう、行の zoom（sidebar.css の .sidebar）を掛ける。 */
+function makeGhost(row: HTMLElement): HTMLElement {
   const rect = row.getBoundingClientRect();
   const box = document.createElement("div");
-  box.className = "switch-tabs tab-drag-ghost";
+  box.className = "tab-drag-ghost";
   box.setAttribute("aria-hidden", "true");
+  // zoom-outside: 写しの箱は body の直下に置くので、画面の値のまま書く（zoom は中の一覧に掛ける）
   box.style.width = `${rect.width}px`;
   box.style.setProperty(
     "--machine-color",
@@ -200,18 +196,20 @@ function makeGhost(row: HTMLElement, layer: HTMLElement): HTMLElement {
   );
   const ul = document.createElement("ul");
   ul.className = "tab-rows";
+  ul.style.zoom = String(effectiveZoom(row));
+  ul.style.padding = "0";
   ul.appendChild(row.cloneNode(true));
   box.appendChild(ul);
-  layer.appendChild(box);
+  document.body.appendChild(box);
   return box;
 }
 
 /** 入る位置の線。画面に固定して重ね、ポインタは通す。 */
-function makeLine(layer: HTMLElement): HTMLElement {
+function makeLine(): HTMLElement {
   const l = document.createElement("div");
   l.className = "tab-drag-line";
   l.setAttribute("aria-hidden", "true");
-  layer.appendChild(l);
+  document.body.appendChild(l);
   return l;
 }
 
@@ -237,6 +235,7 @@ export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
   // 印と線を、いまのポインタの位置に合わせる。行は作り直されることがあるので、毎回いまの DOM から引き直す
   const update = () => {
     if (!ghost || !line) return;
+    // zoom-outside: 写しは body の直下にある
     ghost.style.left = `${x - grab.x}px`;
     ghost.style.top = `${y - grab.y}px`;
     const over = measureOver(spec.left, x, y);
@@ -279,9 +278,8 @@ export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
     if (!active) {
       if (Math.hypot(x - startX, y - startY) < DRAG_THRESHOLD) return;
       active = true;
-      const layer = layerOf(spec.right);
-      ghost = makeGhost(spec.row, layer);
-      line = makeLine(layer);
+      ghost = makeGhost(spec.row);
+      line = makeLine();
       document.body.style.cursor = "grabbing";
     }
     update();

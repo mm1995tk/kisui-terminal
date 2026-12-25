@@ -1,37 +1,23 @@
-import { T } from "../../../i18n/index.ts";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-  type JSX,
-} from "solid-js";
+// Workspace switcher（リーダーの w・t）の状態と動き：選んでいる行・キーの効く列・名前を変える・閉じる・並べ替える・タブをつかんで移す。
+// サイドバーの中で選ぶ。並びは、左がワークスペース、右がタブ：
+// - t：タブの一覧はサイドバーのその場のまま、キーだけを移す。ワークスペースの一覧は出さない。
+// - w（と、タブの一覧で h）：サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る（wsShown）。
+// 選んでいる間だけある持ち物で、始めるたびに作る（createSwitching.ts）。描くのは ../Sidebar.tsx（ずらす。slide.ts）・../workspaces/BandItem.tsx（タブ）・
+// WorkspaceColumn.tsx（ワークスペース）・SwitcherFooter.tsx（Key footer）。要素は bind… で受け取る。
+// キーは switcherKey.ts、決まりは docs/key-design.md。
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 
-import { createScrollSelected } from "../../components/scrollSelected.ts";
-import { startDrag } from "../sidebar/drag.ts";
-import type { Row } from "../../../features/workspaces/rows.ts";
-import { type RowEdit, SwitcherRow, SwitcherTabs } from "./SwitcherParts.tsx";
-import {
-  askedIn,
-  type CloseAsk,
-} from "../../../features/workspaces/closeAsk.ts";
-import { closeLossText } from "../../modules/closing/closeLossText.ts";
-import { ModalCard, CardText, CardTitle } from "../../components/Card.tsx";
-import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
-import { InlineInput } from "../../components/InlineInput.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
-import { takeConfirmKey } from "../../components/confirmKey.ts";
-import { moveRow } from "../../../features/sessions/machineList.ts";
-import {
-  holdKey,
-  switcherFooter,
-  switcherKey,
-  type SwitcherState,
-} from "./switcherKey.ts";
-import { createSwitcherColumns, type Col } from "./switcherColumns.ts";
+import { createScrollSelected } from "../../../components/scrollSelected.ts";
+import { startDrag } from "../drag.ts";
+import type { Row } from "../../../../features/workspaces/rows.ts";
+import type { RowEdit } from "./WorkspaceColumn.tsx";
+import type { SwitcherStart } from "../../../../features/commands/run.ts";
+import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
+import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
+import { takeConfirmKey } from "../../../components/confirmKey.ts";
+import { moveRow } from "../../../../features/sessions/machineList.ts";
+import { holdKey, switcherKey, type SwitcherState } from "./switcherKey.ts";
+import { createSwitcherColumns } from "./switcherColumns.ts";
 import { createSwitcherTabActions } from "./switcherTabActions.ts";
 import {
   createSwitcherHold,
@@ -43,35 +29,24 @@ import {
   type Hold,
 } from "./switcherHold.ts";
 import { startTabDrag } from "./tabMoveDrag.ts";
-import "./switcher.css";
 
-const rowId = (i: number) => `switcher-row-${i}`;
-const tabId = (key: string) => `switcher-tab-${key}`;
+/** ワークスペースの行の要素の id（aria-activedescendant が指す） */
+export const rowId = (i: number) => `switcher-row-${i}`;
+/** タブの行の要素の id（aria-activedescendant が指す） */
+export const tabId = (key: string) => `switcher-tab-${key}`;
 
-/**
- * Workspace switcher（リーダーの `w`。#282・#296）。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、すべてここでする。
- * Dialog の大きさはメインのウィンドウの 60%（幅も高さも。switcher.css）に固定し、中身の数では伸び縮みしない。
- * 左に全ワークスペース（サイドバーと同じ並び）、右に左で選んでいる行のタブの一覧だけを出す（左右は半分ずつ。選んでいる行と右の列は 1 枚につなげて見せる）。
- * キーは 1 つの列にだけ効く（col。左がワークスペース、右がタブ）。h l で列を移り、j k でその列の選ぶ行を動かし、Enter で開く。
- * キーは switcherKey.ts、決まりは docs/key-design.md。行を 1 回押すと選ぶだけで、ダブルクリックで開く（Enter と同じ）。
- * 行の左端のつかむ所からのドラッグで並べ替える（サイドバーの帯と同じ drag.ts。並びを覚えるのは呼んだ側）。
- * 右のタブの行を開くと、そのワークスペースのそのタブへ移る。移ったあとに Dialog を閉じるのは、呼んだ側（出すのをやめる）。
- * 右のタブの行のつかむ所からのドラッグで、タブを並べ替える・別のワークスペースへ移す（#308。tabMoveDrag.ts）。ドラッグ中に左の行の上へ来ると、
- * 右の列がそのワークスペースのタブに替わり、落とした位置に入る（左の行の上で落とすと、一番後ろに入る。空のワークスペースにも落とせる）。
- * 右の列の上の「＋」か、タブの列の n か、N（どちらの列でも）で、選んでいるワークスペースに空のタブを作り、右の列でそれを選ぶ（Dialog は閉じない）。
- * 中に作る Pane の種類とマシンは、そのタブを出してから選ぶ（content/EmptyTab.tsx）。
- * タブの列の m で、選んでいるタブをキーでつかみ、別のワークスペースへ移す（#332。switcherHold.ts）。つかむとキーは左側の列へ移り、j k で移す先を選ぶと、右の列がそのワークスペースのタブに替わって、つかんだタブが一番後ろに出る。
- * 右の列で j k を押すと入る位置を 1 つずつ動かし、Enter か m で、見えている位置に落とす（onTabMove。ドラッグと同じ）。Esc で、つかんだときのワークスペースと位置に戻す（Dialog は閉じない）。つかんでいる間は、ほかのキーは効かない。
- * 名前を変えるのは、行の中の入力欄（サイドバーの帯と同じ。変換を確定する Enter では決めない）。閉じるのは、タブがあるワークスペースと、失うものがあるタブだけ、その行の中で y / n で確かめてから。
- */
-export function WorkspaceSwitcher(props: {
-  /** 開いたときにキーを置く列（既定は左のワークスペース。タブが無いワークスペースでは左のまま） */
-  initialCol?: Col;
+/** createSwitcher が返すもの */
+export type Switcher = ReturnType<typeof createSwitcher>;
+
+/** 呼んだ側から受け取るもの。 */
+export interface SwitcherProps {
+  /** 開いたときにキーを置く列（w は ws、t は tab。タブが無いワークスペースでは、t でも左のワークスペース） */
+  start: SwitcherStart;
   /** サイドバーの行（GUI のワークスペース 1 つが 1 行）。並びは、ユーザーが並べた順 */
   rows: readonly Row[];
-  /** 左の行を開いた（ワークスペースの列の Enter・行のダブルクリック） */
+  /** 左の行を開いた（ワークスペースの列の Enter・番号・行のダブルクリック） */
   onGo: (row: Row) => void;
-  /** 右のタブの行を開いた（タブの列の Enter・行のダブルクリック） */
+  /** 右のタブの行を開いた（タブの列の Enter・番号・行を押した） */
   onTab: (gws: string, key: string) => void;
   /** 1 つ下・上へ並べ替える（J K） */
   onReorder: (gws: string, dir: "up" | "down") => void;
@@ -79,7 +54,7 @@ export function WorkspaceSwitcher(props: {
   onDrop: (gws: string, before: string | null) => void;
   /** 右のタブの行をつかんで落とした（タブ key を、ワークスペース gws の before のタブの前へ。一番後ろなら null。別のワークスペースへも移せる） */
   onTabMove: (key: string, gws: string, before: string | null) => void;
-  /** 名前の入力欄で名前を決めた（空なら番号の名前）。タブの無い空のワークスペースを作って id を返す。名前が断られたら、その理由を返す（入力欄は開けたまま。Dialog は閉じない） */
+  /** 名前の入力欄で名前を決めた（空なら番号の名前）。タブの無い空のワークスペースを作って id を返す。名前が断られたら、その理由を返す（入力欄は開けたまま。Workspace switcher は閉じない） */
   onCreate: (name: string) => { id: string } | { error: string };
   /** 作る入力欄を開くときの、空にしたときの番号の名前 */
   createInit: () => string;
@@ -87,13 +62,13 @@ export function WorkspaceSwitcher(props: {
   renameInit: (gws: string) => { current: string; auto: string } | undefined;
   /** 入力欄で名前を決めた。断られたら、その理由を返す（入力欄は開けたまま） */
   onRename: (gws: string, name: string) => string | undefined;
-  /** ワークスペースを閉じる（x・✕）。タブがあれば、呼んだ側が asking を渡し、その行の中で聞く。Dialog は開けたまま */
+  /** ワークスペースを閉じる（x・✕）。タブがあれば、呼んだ側が asking を渡し、その行の中で聞く。Workspace switcher は開けたまま */
   onClose: (gws: string) => void;
   /** 閉じてよいかを、行の中で聞いているもの（key があればタブの行、無ければワークスペースの行） */
   asking?: CloseAsk;
   /** 問いに答えた（y・n・Esc と、行のボタン） */
   onAskAnswer: (yes: boolean) => void;
-  /** 聞くのをやめる（ほかの行を選んだ・ほかの操作を始めた・Dialog を閉じた） */
+  /** 聞くのをやめる（ほかの行を選んだ・ほかの操作を始めた・選び終えた） */
   onAskCancel: () => void;
   /** タブの名前を変える入力欄を開くときの、今の名前と、空にしたときの名前（タブが無ければ undefined） */
   tabRenameInit: (
@@ -102,14 +77,18 @@ export function WorkspaceSwitcher(props: {
   ) => { current: string; auto: string } | undefined;
   /** タブの入力欄で名前を決めた。断られたら、その理由を返す（入力欄は開けたまま） */
   onTabRename: (gws: string, key: string, name: string) => string | undefined;
-  /** タブを閉じる（x・✕。失うものがあるときだけ、呼んだ側が asking を渡す。Dialog は開けたまま） */
+  /** タブを閉じる（x・✕。失うものがあるときだけ、呼んだ側が asking を渡す。Workspace switcher は開けたまま） */
   onTabClose: (gws: string, key: string) => void;
   /** タブを 1 つ下・上へ並べ替える（タブの列の J K） */
   onTabReorder: (gws: string, key: string, dir: "up" | "down") => void;
-  /** 空のタブを作る（n・N・「＋」）。作ったタブの key を返す。Dialog は閉じない */
+  /** 空のタブを作る（n・N・「＋」）。作ったタブの key を返す。Workspace switcher は閉じない */
   onNewTab: (gws: string) => string | undefined;
+  /** 選ぶのをやめた（Esc） */
   onCancel: () => void;
-}): JSX.Element {
+}
+
+/** Workspace switcher 1 回分の状態と操作を作る。 */
+export function createSwitcher(props: SwitcherProps) {
   // 選んでいるのは位置ではなくワークスペース。並べ替えても、同じワークスペースを選び続ける
   const [sel, setSel] = createSignal<string | undefined>(
     (props.rows.find((r) => r.band.focused) ?? props.rows[0])?.gws,
@@ -141,7 +120,12 @@ export function WorkspaceSwitcher(props: {
   >();
   // キーが効いている列と、右の列で選んでいるタブ（switcherColumns.ts）
   const { tabs, activeCol, selectedTab, toWs, toTabs, moveTab, pickTab } =
-    createSwitcherColumns(selected, props.initialCol);
+    createSwitcherColumns(selected, props.start);
+  // ワークスペースの一覧は、一度出したら、選び終えるまで出しておく（列を戻るたびに出たり消えたりしない）
+  const [wsShown, setWsShown] = createSignal(activeCol() === "ws");
+  createEffect(() => {
+    if (activeCol() === "ws") setWsShown(true);
+  });
   // キーでつかんでいるタブ（m）と、入る位置（switcherHold.ts）
   const hold = createSwitcherHold();
   // つかんでいるタブが、Workspace switcher の外の理由（閉じた・移したなど）でつかんだときのワークスペースから消えたら、やめる
@@ -157,20 +141,21 @@ export function WorkspaceSwitcher(props: {
     const r = selected();
     return h && r ? holdItems(r.tabs.items, h, hold.pos()) : undefined;
   };
-  let list!: HTMLUListElement;
-  let right!: HTMLDivElement;
-  let root!: HTMLDivElement;
+  // 描いた側（view）が渡す要素
+  let list: HTMLUListElement | undefined;
+  let right: HTMLElement | undefined;
+  let root: HTMLElement | undefined;
 
   // 選ぶ行が見える所へ（一覧に収まらないと、一覧がスクロールする）
   createScrollSelected(index, (i) => document.getElementById(rowId(i)));
   createScrollSelected(
     () => selectedTab() ?? null,
-    () => right.querySelector(".tab-row[data-selected]"),
+    () => right?.querySelector(".tab-row[data-selected]"),
   );
   // つかんでいる間は、つかんだタブ（入る位置）が見える所へ（移す先や入る位置を動かしたとき）
   createScrollSelected(
     () => (hold.held() ? [sel(), hold.pos()] : undefined),
-    () => right.querySelector(".tab-row[data-held]"),
+    () => right?.querySelector(".tab-row[data-held]"),
   );
 
   // 入力欄を出している行が、Workspace switcher の外の理由（マシンが切れて記録から外れたなど）で消えたら、やめる
@@ -197,8 +182,8 @@ export function WorkspaceSwitcher(props: {
     hold.stop();
     tabActions.stop();
   }
-  /** Dialog のキーが届く所（2 つの列を囲む入れ物）にフォーカスを戻す（ボタンや入力欄を使ったあと） */
-  const focusList = () => root.focus();
+  /** キーを受ける所（サイドバーの要素）にフォーカスを戻す（ボタンや入力欄を使ったあと） */
+  const focusList = () => root?.focus({ preventScroll: true });
   // 右の列のタブの操作（switcherTabActions.ts）。選ぶワークスペースを変えたら、名前を変えているタブはやめる
   const tabActions = createSwitcherTabActions({
     tabs,
@@ -233,14 +218,7 @@ export function WorkspaceSwitcher(props: {
   function openRow(r: Row) {
     if (!hold.held() && !editing() && asking() === undefined) props.onGo(r);
   }
-  /** タブの行を押した：選ぶだけ（出すのは openTab）。 */
-  function pressTab(gws: string, key: string) {
-    if (hold.held()) return;
-    resetInputs();
-    pickTab(key);
-    focusList();
-  }
-  /** タブの行をダブルクリックした：出す（Enter と同じ）。 */
+  /** タブの行を押した：出す（ふだんのサイドバーと同じく、1 回で）。 */
   function openTab(gws: string, key: string) {
     if (!hold.held()) props.onTab(gws, key);
   }
@@ -272,7 +250,7 @@ export function WorkspaceSwitcher(props: {
     resetInputs();
     setCreating({ auto: props.createInit() });
   }
-  /** 入力欄で名前を決めた。作れたら、作ったワークスペースを選ぶ（Dialog は閉じない）。断られたら、理由を出して入力欄は開けたまま */
+  /** 入力欄で名前を決めた。作れたら、作ったワークスペースを選ぶ（Workspace switcher は閉じない）。断られたら、理由を出して入力欄は開けたまま */
   function submitCreate(name: string) {
     const c = creating();
     if (!c) return;
@@ -317,7 +295,7 @@ export function WorkspaceSwitcher(props: {
     // 落としたタブを選んだまま、タブの列へ（移した結果が見える。今いるワークスペースは変えない）
     pickTab(h.tab.key);
   }
-  /** やめて、つかんだときのワークスペースとタブに戻す（Dialog は閉じない） */
+  /** やめて、つかんだときのワークスペースとタブに戻す（Workspace switcher は閉じない） */
   function cancelHold(h: Hold) {
     hold.stop();
     select(h.from);
@@ -327,7 +305,7 @@ export function WorkspaceSwitcher(props: {
   function onHoldKey(e: KeyboardEvent, h: Hold) {
     const k = holdKey(e);
     if (!k) {
-      // ほかのキーは何もしない（Dialog も閉じない）。Tab と、修飾キー付きのキーは、そのまま通す
+      // ほかのキーは何もしない。Tab と、修飾キー付きのキーは、そのまま通す
       if (e.key !== "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey)
         e.preventDefault();
       return;
@@ -365,6 +343,18 @@ export function WorkspaceSwitcher(props: {
     }
   }
 
+  /** 効いている列の、上から n 番目の行を開く（Enter と同じ）。その行が無ければ何もしない */
+  function openNumber(n: number) {
+    if (activeCol() === "ws") {
+      const r = props.rows[n - 1];
+      if (r) openRow(r);
+      return;
+    }
+    const r = selected();
+    const t = r?.tabs.items[n - 1];
+    if (r && t) openTab(r.gws, t.key);
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     // 名前を変える入力欄の中のキーは、入力欄が受ける（j や n を打てるように）
     if (e.target instanceof HTMLInputElement) return;
@@ -374,7 +364,7 @@ export function WorkspaceSwitcher(props: {
       return;
     }
     if (asking()) {
-      // 聞いている間は y / n / Esc だけ（Esc は、Dialog ではなく問いをやめる）
+      // 聞いている間は y / n / Esc だけ（Esc は、選ぶのではなく問いをやめる）
       takeConfirmKey(e, {
         yes: () => answerAsk(true),
         no: () => answerAsk(false),
@@ -435,6 +425,12 @@ export function WorkspaceSwitcher(props: {
       case "hold":
         if (inTabs) startHold();
         break;
+      case "number":
+        openNumber(k.n);
+        break;
+      case "cancel":
+        props.onCancel();
+        break;
       // 効いている列のキーを先に、もう片方の列のキーを後に出す
       case "help":
         openKeyList(
@@ -446,13 +442,14 @@ export function WorkspaceSwitcher(props: {
 
   /** つかむ所を押した。左の一覧の行を、真ん中の高さで比べて、落とした先の行の前へ動かす。 */
   function grab(e: PointerEvent, gws: string) {
-    if (hold.held()) return;
+    const el = list;
+    if (hold.held() || !el) return;
     startDrag(e, {
-      scroller: list,
+      scroller: el,
       self: gws,
       rows: () =>
-        [...list.querySelectorAll<HTMLElement>("li.switch-row[data-gws]")].map(
-          (el) => ({ key: el.dataset.gws!, el, ref: el }),
+        [...el.querySelectorAll<HTMLElement>("li.switch-row[data-gws]")].map(
+          (r) => ({ key: r.dataset.gws!, el: r, ref: r }),
         ),
       onDrop: (before) => props.onDrop(gws, before),
     });
@@ -468,7 +465,7 @@ export function WorkspaceSwitcher(props: {
     const row = (e.currentTarget as HTMLElement).closest<HTMLElement>(
       "li.tab-row",
     );
-    if (from === undefined || !row) return;
+    if (from === undefined || !row || !list || !right) return;
     startTabDrag(e, {
       row,
       self: key,
@@ -485,163 +482,73 @@ export function WorkspaceSwitcher(props: {
     });
   }
 
-  /** Key footer を決める、Dialog の今の状態（キーを受ける判定の順と同じ。つかんでいる → 名前を打っている → 確かめている → 列） */
+  /** Key footer を決める、今の状態（キーを受ける判定の順と同じ。つかんでいる → 名前を打っている → 確かめている → 列） */
   const footerState = (): SwitcherState => {
     if (hold.held()) return { mode: "hold" };
     if (editing() || creating() || tabActions.editing())
       return { mode: "typing" };
     if (asking()) return { mode: "confirm" };
-    if (activeCol() === "tab" && selectedTab()) return { mode: "tab" };
+    if (activeCol() === "tab" && selectedTab())
+      return { mode: "tab", wsShown: wsShown() };
     return { mode: "ws", hasWs: selected() !== undefined };
   };
 
-  return (
-    <ModalCard
-      label={T("switcher.label")}
-      // 名前を打っている間は、外を押すと入力欄だけが閉じる
-      closeOnOutside={!(editing() || creating() || tabActions.editing())}
-      onCancel={props.onCancel}
-      header={<CardTitle>{T("switcher.title")}</CardTitle>}
-      footer={
-        <KeyFooter
-          note={
-            // ワークスペースの行には、失うものの文を置く幅が無いので、ここに出す（タブの行は、行のすぐ下に出る）
-            <Show
-              when={
-                asking()?.key === undefined && closeLossText(asking()?.loss)
-              }
-            >
-              {(n) => (
-                <CardText role="alert" class="confirm-note">
-                  {n()}
-                </CardText>
-              )}
-            </Show>
-          }
-          rows={switcherFooter(footerState())}
-        />
-      }
-    >
-      <div class="machine-dialog switcher">
-        <div
-          class="switcher-cols"
-          role="group"
-          aria-label={T("switcher.title")}
-          data-holding={hold.held() ? "" : undefined}
-          aria-activedescendant={
-            activeCol() === "tab"
-              ? tabId(hold.held()?.tab.key ?? selectedTab()?.key ?? "")
-              : selected()
-                ? rowId(index())
-                : undefined
-          }
-          data-col={activeCol()}
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          ref={(el) => {
-            root = el;
-            queueMicrotask(() => el.focus());
-          }}
-        >
-          <div class="switcher-left">
-            <ul
-              class="card-rows switch-rows"
-              role="listbox"
-              aria-label={T("switcher.title")}
-              ref={(el) => (list = el)}
-            >
-              <For each={props.rows}>
-                {(r, i) => (
-                  <SwitcherRow
-                    id={rowId(i())}
-                    row={r}
-                    selected={index() === i()}
-                    edit={editing()?.gws === r.gws ? editing() : undefined}
-                    confirming={askedIn(asking(), r.gws) !== undefined}
-                    heldFrom={hold.held()?.from === r.gws}
-                    dropHere={
-                      !!hold.held() &&
-                      activeCol() === "ws" &&
-                      index() === i() &&
-                      hold.held()?.from !== r.gws
-                    }
-                    onPress={() => pressRow(r)}
-                    onOpen={() => openRow(r)}
-                    onGrab={(e) => grab(e, r.gws)}
-                    onRename={() => startRename(r)}
-                    onClose={() => startClose(r)}
-                    onConfirm={answerAsk}
-                    onRenameSubmit={submitRename}
-                    onRenameCancel={(byKey) => {
-                      setEditing(undefined);
-                      if (byKey) focusList();
-                    }}
-                  />
-                )}
-              </For>
-              <Show when={props.rows.length === 0 && !creating()}>
-                <li class="card-empty">{T("switcher.empty")}</li>
-              </Show>
-              <Show when={creating()}>
-                {(c) => (
-                  <li class="card-row switch-row switch-create">
-                    <InlineInput
-                      value=""
-                      label={T("sidebar.nameLabel")}
-                      placeholder={T("sidebar.namePlaceholder", {
-                        auto: c().auto,
-                      })}
-                      error={c().error}
-                      onSubmit={submitCreate}
-                      onCancel={(byKey) => {
-                        setCreating(undefined);
-                        if (byKey) focusList();
-                      }}
-                    />
-                  </li>
-                )}
-              </Show>
-            </ul>
-            <button
-              type="button"
-              class="switch-new"
-              tabIndex={-1}
-              onClick={startCreate}
-            >
-              <span>+ {T("switcher.new")}</span>
-              <Kbd>n</Kbd>
-            </button>
-          </div>
-          <div class="switcher-right" ref={right}>
-            <Show when={selected()}>
-              {(r) => (
-                <SwitcherTabs
-                  row={r()}
-                  items={heldItems()}
-                  holding={hold.held()?.tab}
-                  selectedKey={hold.held() ? undefined : selectedTab()?.key}
-                  rowId={tabId}
-                  onTab={pressTab}
-                  onTabOpen={openTab}
-                  onGrab={grabTab}
-                  onRename={tabActions.start}
-                  onClose={tabActions.close}
-                  asking={asking()}
-                  onAskAnswer={answerAsk}
-                  editKey={tabActions.editing()?.key}
-                  edit={tabActions.editing()}
-                  onRenameSubmit={tabActions.submit}
-                  onRenameCancel={(byKey) => {
-                    tabActions.stop();
-                    if (byKey) focusList();
-                  }}
-                  onNewTab={newTab}
-                />
-              )}
-            </Show>
-          </div>
-        </div>
-      </div>
-    </ModalCard>
-  );
+  return {
+    rows: () => props.rows,
+    index,
+    selected,
+    editing,
+    asking,
+    creating,
+    activeCol,
+    wsShown,
+    selectedTab,
+    /** 番号を出して、番号のキーが効く列（名前を打っている間・確かめている間・つかんでいる間は無し） */
+    numbered: () => {
+      const m = footerState().mode;
+      return m === "tab" || m === "ws" ? activeCol() : undefined;
+    },
+    toWs,
+    toTabs,
+    hold,
+    heldItems,
+    tabActions,
+    newTab,
+    pressRow,
+    openRow,
+    openTab,
+    startRename,
+    startClose,
+    answerAsk,
+    startCreate,
+    submitCreate,
+    cancelCreate(byKey: boolean) {
+      setCreating(undefined);
+      if (byKey) focusList();
+    },
+    submitRename,
+    cancelRename(byKey: boolean) {
+      setEditing(undefined);
+      if (byKey) focusList();
+    },
+    cancelTabRename(byKey: boolean) {
+      tabActions.stop();
+      if (byKey) focusList();
+    },
+    grab,
+    grabTab,
+    onKeyDown,
+    focusList,
+    footerState,
+    /** aria-activedescendant（キーで選んでいる行の id） */
+    activeId: () =>
+      activeCol() === "tab"
+        ? tabId(hold.held()?.tab.key ?? selectedTab()?.key ?? "")
+        : selected()
+          ? rowId(index())
+          : undefined,
+    bindList: (el: HTMLUListElement | undefined) => (list = el),
+    bindTabs: (el: HTMLElement | undefined) => (right = el),
+    bindRoot: (el: HTMLElement | undefined) => (root = el),
+  };
 }

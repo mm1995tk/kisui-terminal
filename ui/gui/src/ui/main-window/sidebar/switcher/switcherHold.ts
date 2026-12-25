@@ -1,10 +1,10 @@
-// Workspace switcher（WorkspaceSwitcher.tsx）で、キーでタブをつかんで別のワークスペースへ移す間の状態（m → j k h l → Enter。#332）。
+// Workspace switcher（createSwitcher.ts）で、キーでタブをつかんで別のワークスペースへ移す間の状態（m → j k h l → Enter。#332）。
 // つかんでいる間は、並びを変えない。右の列に「つかんだタブが入る位置」を出して見せるだけで、落とすと初めて、呼んだ側が動かす（ドラッグと同じ onTabMove）。
 // 位置の計算は DOM も Solid も使わない関数（node --test で確かめる）。
 
 import { createSignal } from "solid-js";
 
-import type { TabItem } from "../../../features/workspaces/rows.ts";
+import type { TabItem } from "../../../../features/workspaces/rows.ts";
 
 /** つかんでいるタブ。from・index は、つかんだときのワークスペースと位置（やめたら・元に戻ったら、ここへ戻す）。 */
 export interface Hold {

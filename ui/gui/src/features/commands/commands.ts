@@ -194,7 +194,7 @@ export const LEADER_SHORTCUT: Shortcut = {
 
 /**
  * リーダーの木に載せず、設定の `[gui.shortcuts]` からだけ使えるコマンド（#296）。
- * ワークスペースの操作は、リーダーの `w` で開く Dialog（WorkspaceSwitcher.tsx）に集めた。ここのコマンドは、Dialog を開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
+ * ワークスペースの操作は、リーダーの `w` で始める Workspace switcher（ui/main-window/sidebar/switcher/）に集めた。ここのコマンドは、それを開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
  * ペインの操作（分ける・入れ替える・閉じる・隠す・リサイズモード）は、リーダーの `p` で開くペインの Dialog（TerminalWindow.tsx）に集めた。
  * そのうち、よく使う直接の操作は、既定の Shortcut を持ったままここに残す（Cmd+D など。shortcut）。
  * 木の外なので、リーダーの案内には出ない。`?` の一覧には、Shortcut（既定か、設定で足したもの）があるものだけを、木のあとに並べる（helpRows）。
@@ -461,14 +461,14 @@ export const LEADER: Node[] = [
     leaf("?", T("help.keys"), { id: "help.keys" }),
   ]),
   ...inLayer("workspace", [
-    // Workspace switcher を開く。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、この Dialog の中のキーでする（#296）
+    // Workspace switcher を、ワークスペースの一覧から始める。ワークスペースの操作（移る・作る・名前を変える・閉じる・並べ替える）は、その中のキーでする（#296）
     leaf(
       "w",
       T("leader.ws.switch"),
       { id: "workspace.switch" },
       { shortcut: { mac: "Cmd+Shift+W", other: "Ctrl+Shift+W" } },
     ),
-    // Workspace switcher を、右のタブの列にキーを置いて開く。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、この Dialog の中のキーでする（#454）
+    // Workspace switcher を、サイドバーのタブの一覧から始める。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、その中のキーでする（#454）
     leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
     // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（placeKeys.ts の emptyTab）
     leaf("n", T("leader.tab.create"), { id: "tab.create" }),

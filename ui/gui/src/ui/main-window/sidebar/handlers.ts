@@ -1,10 +1,11 @@
 // サイドバーの部品が、外（ui/main-window/page.tsx）へ頼むこと。Sidebar が受け取り、帯・タブの行に渡す。
 import type { AppSide } from "./appSide.ts";
+import type { Switcher } from "./switcher/createSwitcher.ts";
 import type { CloseAsk } from "../../../features/workspaces/closeAsk.ts";
 
 /** サイドバーの部品が外へ頼む処理と、外から受け取る値。どれも省ける（省いた操作は出さない）。 */
 export interface Handlers {
-  /** ヘッダーの名前を押した（ワークスペースを切り替えるポップアップを開く） */
+  /** ヘッダーの名前を押した（Workspace switcher を開く） */
   onSwitch?: () => void;
   /** タブの行を押した（gws は GUI のワークスペースの id、key は TabItem.key） */
   onTab?: (gws: string, key: string) => void;
@@ -58,6 +59,8 @@ export interface Handlers {
   onTabsResizeReset?: () => void;
   /** Pane の App が、サイドバーに出すものの置き場 */
   appSide?: Pick<AppSide, "shown" | "setPlace">;
+  /** Workspace switcher（リーダーの w・t）を開いている間の持ち物。開いていなければ undefined */
+  switcher?: Switcher;
 }
 
 /** 子に渡す処理だけを取り出す（getter にして、props の追跡を保つ）。 */
@@ -67,6 +70,9 @@ export function handlers(
 ): Handlers {
   return {
     onBandMenu,
+    get switcher() {
+      return props.switcher;
+    },
     get onAddTab() {
       return props.onAddTab;
     },

@@ -37,13 +37,14 @@ ui/gui/src/
       sidebar/
         Sidebar.tsx
         workspaces/         # Workspace band と、中のタブの行
+        switcher/           # Workspace switcher（サイドバーの中で選ぶ。リーダーの w・t）
         appSide.ts          # App がサイドバーに出すものの置き場（panes.md の「サイドバーに出す」）
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
         apps/registry.ts    # App の名前 → 画面の部品（App を足すときに直すのはここ）
       sessions/             # 接続先を足す・管理する・認証の Dialog
-      workspaces/           # Workspace switcher、作る・閉じるときの Dialog
+      workspaces/           # 作る・閉じる・タブを移すときの Dialog
       tab-window/           # ペインの Dialog（リーダーの p）と、App の Dialog（リーダーの a）。どの App に、どの Dialog があるかの表（Dialog は `apps/` の中）
       clipboard/            # メインウィンドウの中の履歴の Dialog・読み取りの許可の確認
       workspace-context/    # Workspace context の Dialog（リーダーの r・g。#607）と、kisui workspace context add を許すかを聞く Dialog
@@ -126,7 +127,7 @@ apps/
 ## 部品をどこに置くか
 
 - 部品、専用の CSS、表示用の状態、テスト、Storybook の stories は、使う所の近くに置く（同じフォルダ）。stories の足し方は [storybook.md](storybook.md)。
-- 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーと Workspace switcher が使う。
+- 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーが、ふだんも Workspace switcher（`sidebar/switcher/`）を開いている間も使う。
 - 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `ui/modules/` に置く。機能の分け方をそのまま `ui/modules/` に写さない。
 - 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui/components/`、共通の色・余白・字は `ui/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
 - スクロールの位置・キーの行き先・Dialog や欄の開閉のような表示用の状態は、画面の近く（`ui/`）に残す。機能の規則を画面の部品に戻さない。
@@ -194,7 +195,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | ブラウザのページ                | `apps/browser/ui/`                                   | `apps/browser/features/`                                                                               | `BrowserOs`                                       |
 | プロキシのパネル                | `content/proxy/`                                     | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |
 | マシンのダイアログ・足す Dialog | `sessions/`                                          | `sessions/`                                                                                            | `ShellApi`                                        |
-| Workspace switcher              | `workspaces/`                                        | `workspaces/`                                                                                          | `KeyValueStore`                                   |
+| Workspace switcher              | `workspaces/`                                        | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
 | リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`              | `commands/`                                                                                            | —                                                 |
 | ペインの Dialog                 | `tab-window/`                                        | `commands/`（種類の決め方）・`apps/terminal/features/`（ペインの地図と操作）                           | `ShellApi`（kisui serve へ）                      |
 | App の Dialog（DB）             | `tab-window/`                                        | `commands/`（種類の決め方）・`apps/db/features/`（結果のタブの行と、タブの操作）                       | `ShellApi`（kisui serve へ）                      |

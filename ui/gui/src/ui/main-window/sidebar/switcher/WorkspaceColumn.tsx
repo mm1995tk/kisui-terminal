@@ -1,20 +1,17 @@
-// Workspace switcher（WorkspaceSwitcher.tsx）の部品：左の 1 行と、右のタブの一覧。状態は持たない。
-import { T } from "../../../i18n/index.ts";
-import { For, Show, type JSX } from "solid-js";
+// Workspace switcher（リーダーの w）のワークスペースの一覧：サイドバーの中身が右へずれて空いた所に出す、ワークスペースの一覧。状態は持たない（createSwitcher.ts）。
+import { T } from "../../../../i18n/index.ts";
+import { For, onCleanup, Show, type JSX } from "solid-js";
 
-import { ICON } from "../sidebar/icons.ts";
-import type {
-  Health,
-  Row,
-  TabItem,
-} from "../../../features/workspaces/rows.ts";
-import { InlineInput } from "../../components/InlineInput.tsx";
-import {
-  askedIn,
-  type CloseAsk,
-} from "../../../features/workspaces/closeAsk.ts";
-import { ConfirmInline } from "../../components/ConfirmInline.tsx";
-import { TabRow } from "../sidebar/workspaces/TabRow.tsx";
+import { ICON } from "../icons.ts";
+import type { Health, Row } from "../../../../features/workspaces/rows.ts";
+import { InlineInput } from "../../../components/InlineInput.tsx";
+import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
+import { ConfirmInline } from "../../../components/ConfirmInline.tsx";
+import { Kbd } from "../../../components/KeyHints.tsx";
+import { RowNumber } from "../workspaces/parts.tsx";
+import { rowId, type Switcher } from "./createSwitcher.ts";
+import { numberAt } from "./switcherKey.ts";
+import "./switcher.css";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
 
@@ -94,7 +91,7 @@ function RowActions(props: {
  * 名前を変えている間は名前の所が入力欄になり、閉じる確認の間は鉛筆と ✕ の所に問いが出て、行が赤くなる。
  * 1 回押すと選び（onPress）、ダブルクリックで開く（onOpen）。
  */
-export function SwitcherRow(props: {
+function SwitcherRow(props: {
   id: string;
   row: Row;
   selected: boolean;
@@ -104,6 +101,8 @@ export function SwitcherRow(props: {
   heldFrom?: boolean;
   /** タブをつかんでいる間、移す先に選んでいる行か（「ここの一番後ろに入る →」を出す） */
   dropHere?: boolean;
+  /** 行の右に出す番号（押すとその行へ移るキー） */
+  number?: number;
   /** 押した（選ぶ） */
   onPress: () => void;
   /** ダブルクリックした（開く。Enter と同じ） */
@@ -130,6 +129,7 @@ export function SwitcherRow(props: {
       data-current={r().band.focused ? "" : undefined}
       data-held-from={props.heldFrom ? "" : undefined}
       data-confirming={props.confirming ? "" : undefined}
+      data-numbered={props.number !== undefined ? "" : undefined}
       aria-selected={props.selected ? "true" : "false"}
       onPointerDown={(e) => {
         fromGrip = e.target instanceof Element && !!e.target.closest(".grip");
@@ -184,6 +184,7 @@ export function SwitcherRow(props: {
           />
         )}
       </Show>
+      <Show when={props.number}>{(n) => <RowNumber n={n()} />}</Show>
       <RowActions
         row={r()}
         editing={!!props.edit}
@@ -197,107 +198,77 @@ export function SwitcherRow(props: {
 }
 
 /**
- * 右の列：上に選んでいるワークスペースのタブの数、その下にタブの行（サイドバーの TabRow）。行のつかむ所からのドラッグで、タブを移す（tabMoveDrag.ts）。
- * 余白は取らず、列いっぱいに使う（枠と地の色は、列の入れ物 .switcher-right が持つ）。
- * 上の右端に、タブを作る「＋」を置く。押すと、空のタブを作る。
+ * ワークスペースの列：見出しと、全ワークスペースの行と、その下の「ワークスペースを作る」（押すと、一覧の下端が名前の入力欄になる）。
+ * 状態と操作は createSwitcher.ts が持つ。
  */
-export function SwitcherTabs(props: {
-  row: Row;
-  /** 出すタブ（省くと row のタブ。キーでつかんでいる間は、つかんだタブを入る位置に入れたもの） */
-  items?: readonly TabItem[];
-  /** キーでつかんで移しているタブ（つかんでいる間だけ。見出しはタブの数の代わりに「〈名前〉を移しています」になり、ほかのタブは薄くなる） */
-  holding?: Pick<TabItem, "key" | "title">;
-  /** キーで選んでいるタブの key（そのワークスペースに無ければ、どれも選ばない） */
-  selectedKey?: string;
-  /** タブの行の id を、key から作る（Dialog の aria-activedescendant が指す） */
-  rowId?: (key: string) => string;
-  /** タブの行を押した（選ぶ） */
-  onTab: (gws: string, key: string) => void;
-  /** タブの行をダブルクリックした（出す。Enter と同じ） */
-  onTabOpen?: (gws: string, key: string) => void;
-  /** タブの行のつかむ所を押した。省くと動かせない */
-  onGrab?: (e: PointerEvent, key: string) => void;
-  /** タブの行の鉛筆（r と同じ）・✕（x と同じ）を押した */
-  onRename?: (gws: string, key: string) => void;
-  onClose?: (gws: string, key: string) => void;
-  /** 閉じてよいかを聞いているもの（このワークスペースのタブなら、その行に出す） */
-  asking?: CloseAsk;
-  onAskAnswer?: (yes: boolean) => void;
-  /** 名前を変えているタブ（その行の 1 行目が入力欄になる）と、入力欄の決定・やめる */
-  editKey?: string;
-  edit?: RowEdit;
-  onRenameSubmit?: (name: string) => void;
-  onRenameCancel?: (byKey: boolean) => void;
-  /** 「＋」（n と同じ）を押した */
-  onNewTab?: () => void;
-}): JSX.Element {
-  const r = () => props.row;
+export function WorkspaceColumn(props: { switcher: Switcher }): JSX.Element {
+  // 部品は作り直さないので、持ち物は 1 回だけ取り出す
+  const s = props.switcher;
+  const held = () => s.hold.held();
+  onCleanup(() => s.bindList(undefined));
   return (
-    <div
-      class="switch-tabs"
-      data-holding={props.holding ? "" : undefined}
-      style={{ "--machine-color": r().color }}
-    >
-      <div class="switch-tabs-head">
-        <Show
-          when={props.holding}
-          fallback={
-            <span>{T("switcher.tabCount", { n: r().tabs.items.length })}</span>
-          }
-        >
-          {(h) => (
-            <span class="switch-holding">
-              {T("switcher.holding", { title: h().title })}
-            </span>
-          )}
-        </Show>
-        <span class="switch-tabs-btns">
-          <button
-            type="button"
-            class="switch-btn"
-            tabIndex={-1}
-            aria-label={T("switcher.newTab")}
-            title={`${T("switcher.newTab")} (n)`}
-            onClick={() => props.onNewTab?.()}
-          >
-            <span class="nf" aria-hidden="true">
-              {ICON.plus}
-            </span>
-          </button>
-        </span>
-      </div>
+    <div class="card switcher-rows">
+      <div class="switcher-title">{T("switcher.title")}</div>
       <ul
-        class="tab-rows"
-        aria-label={T("sidebar.tabsOf", { title: r().band.title })}
+        class="card-rows"
+        role="listbox"
+        aria-label={T("switcher.title")}
+        ref={(el) => s.bindList(el)}
       >
-        <For each={props.items ?? r().tabs.items}>
-          {(t) => (
-            <TabRow
-              t={t}
-              shown={r().tabs.shown === t.key}
-              current={r().tabs.shown === t.key && r().tabs.focused}
-              selected={props.selectedKey === t.key}
-              held={props.holding?.key === t.key}
-              id={props.rowId?.(t.key)}
-              onTab={() => props.onTab(r().gws, t.key)}
-              onOpen={() => props.onTabOpen?.(r().gws, t.key)}
-              onRename={() => props.onRename?.(r().gws, t.key)}
-              onClose={() => props.onClose?.(r().gws, t.key)}
-              edit={props.editKey === t.key ? props.edit : undefined}
-              onRenameSubmit={props.onRenameSubmit}
-              onRenameCancel={props.onRenameCancel}
-              asking={askedIn(props.asking, r().gws, t.key)}
-              onAskAnswer={props.onAskAnswer}
-              onGrab={
-                props.onGrab ? (e) => props.onGrab?.(e, t.key) : undefined
+        <For each={s.rows()}>
+          {(r, i) => (
+            <SwitcherRow
+              id={rowId(i())}
+              row={r}
+              selected={s.index() === i()}
+              edit={s.editing()?.gws === r.gws ? s.editing() : undefined}
+              confirming={askedIn(s.asking(), r.gws) !== undefined}
+              heldFrom={held()?.from === r.gws}
+              dropHere={
+                !!held() &&
+                s.activeCol() === "ws" &&
+                s.index() === i() &&
+                held()?.from !== r.gws
               }
+              number={s.numbered() === "ws" ? numberAt(i()) : undefined}
+              onPress={() => s.pressRow(r)}
+              onOpen={() => s.openRow(r)}
+              onGrab={(e) => s.grab(e, r.gws)}
+              onRename={() => s.startRename(r)}
+              onClose={() => s.startClose(r)}
+              onConfirm={s.answerAsk}
+              onRenameSubmit={s.submitRename}
+              onRenameCancel={s.cancelRename}
             />
           )}
         </For>
+        <Show when={s.rows().length === 0 && !s.creating()}>
+          <li class="card-empty">{T("switcher.empty")}</li>
+        </Show>
+        <Show when={s.creating()}>
+          {(c) => (
+            <li class="card-row switch-row switch-create">
+              <InlineInput
+                value=""
+                label={T("sidebar.nameLabel")}
+                placeholder={T("sidebar.namePlaceholder", { auto: c().auto })}
+                error={c().error}
+                onSubmit={s.submitCreate}
+                onCancel={s.cancelCreate}
+              />
+            </li>
+          )}
+        </Show>
       </ul>
-      <Show when={r().tabs.items.length === 0}>
-        <p class="card-empty">{T("switcher.noTabs")}</p>
-      </Show>
+      <button
+        type="button"
+        class="switch-new"
+        tabIndex={-1}
+        onClick={() => s.startCreate()}
+      >
+        <span>+ {T("switcher.new")}</span>
+        <Kbd>n</Kbd>
+      </button>
     </div>
   );
 }
