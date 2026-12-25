@@ -41,6 +41,7 @@ import "./sidebar.css";
 import { SwitcherFooter } from "./switcher/SwitcherFooter.tsx";
 import { createSwitcherSlide } from "./switcher/slide.ts";
 import { WorkspaceColumn } from "./switcher/WorkspaceColumn.tsx";
+import { glass } from "../../components/Glass.tsx";
 
 /**
  * 左の一覧。フォーカスしている Workspace band だけを出し、帯の名前を押すと onSwitch を呼ぶ。
@@ -140,6 +141,7 @@ export function Sidebar(
   return (
     <div
       class="sidebar-column"
+      {...glass("on")}
       // 選んでいる間は、グリッドの上に重なる（ずらす .sidebar-tabs も、閉じているサイドバーも）。
       // 内蔵ブラウザのページが隠さないように、両方に印を付ける（apps/browser/ui/overlay.ts）
       data-overlay={slide.phase() && ""}

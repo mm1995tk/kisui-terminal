@@ -14,8 +14,11 @@ import {
   resizeKeyName,
   saveSidebarOpen,
   saveSizes,
+  PLATE_BETWEEN,
+  PLATE_PAD,
   rightMinWidth,
   sidebarMax,
+  WINDOW_EDGE,
   sizeOf,
   withoutSize,
   withSize,
@@ -234,27 +237,30 @@ describe("タブの段とその下の境目（#284）", () => {
 
 describe("Dialog の大きさで決まる上限（#501）", () => {
   // ペインのすき間
-  const gap = 8;
-  // 右の欄の左右の端のすき間
-  const edges = gap * 2;
+  const gap = 6;
+  // 2 枚の面のまわりの余白：Window の左右の端・面の間・グリッドの面の中の左右
+  const edges = WINDOW_EDGE * 2 + PLATE_BETWEEN + PLATE_PAD * 2;
 
   it("サイドバーの幅は、右のターミナルが 20 列残るところまで広げられる（640px で止まらない）", () => {
-    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 12px を足した 152px。右の欄の両端にすき間が付く
-    assert.equal(rightMinWidth(7, gap), 152 + edges);
-    assert.equal(sidebarMax(2000, 7, gap), 2000 - 152 - edges);
+    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 32px を足した 172px。面のまわりの余白が付く
+    assert.equal(rightMinWidth(7, gap), 172 + edges);
+    assert.equal(sidebarMax(2000, 7, gap), 2000 - 172 - edges);
     assert.ok(sidebarMax(2000, 7, gap) > 640);
     // 字が広ければ、残す幅も広がる
     assert.equal(sidebarMax(2000, 8, gap), 2000 - rightMinWidth(8, gap));
     // Window の幅の半分の制限は無い
     assert.ok(sidebarMax(1000, 7, gap) > 500);
-    // すき間が無ければ、ターミナルの幅だけ
-    assert.equal(rightMinWidth(7, 0), 152);
+    // すき間が無ければ、Window の端の余白も無い（面の間と、面の中の余白は残る）
+    assert.equal(rightMinWidth(7, 0), 172 + PLATE_BETWEEN + PLATE_PAD * 2);
   });
 
   it("プロキシのパネルを開いている間は、パネルを引いたあとのターミナルが 20 列残る", () => {
-    // 20 列 152px。パネルは右の欄の 45%（いちばん狭くて 280px）で、ターミナルとの間にすき間がある
-    assert.equal(rightMinWidth(7, gap, true), 152 + gap + 280 + edges);
-    assert.equal(sidebarMax(2000, 7, gap, true), 2000 - 440 - edges);
+    // 20 列 172px。パネルは右の欄の 45%（いちばん狭くて 280px）で、ターミナルとの間にすき間がある
+    assert.equal(rightMinWidth(7, gap, true), 172 + gap + 280 + edges);
+    assert.equal(
+      sidebarMax(2000, 7, gap, true),
+      2000 - (172 + gap + 280) - edges,
+    );
     // 広い欄では 45% のほうが効き、残る 55% が 20 列以上になる
     const inner = rightMinWidth(30, gap, true) - edges;
     assert.ok(inner * 0.55 - gap >= rightMinWidth(30, gap) - edges);
@@ -269,26 +275,26 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
       a: pane("a"),
       b: pane("b"),
     });
-    // 1 ペインは 152px。均等な 2 ペインは 152 × 2 に、ペインの間のすき間を足す
-    const two = 152 * 2 + gap;
+    // 1 ペインは 172px。均等な 2 ペインは 172 × 2 に、ペインの間のすき間を足す
+    const two = 172 * 2 + gap;
     assert.equal(rightMinWidth(7, gap, false, split(0.5)), two + edges);
     assert.equal(
       sidebarMax(2000, 7, gap, false, split(0.5)),
       2000 - two - edges,
     );
     // 0.7 : 0.3 は、狭い 0.3 の側で決まる
-    const uneven = Math.ceil((152 + gap / 2) / 0.3);
+    const uneven = Math.ceil((172 + gap / 2) / 0.3);
     assert.equal(rightMinWidth(7, gap, false, split(0.7)), uneven + edges);
     assert.ok(uneven > two);
     // 上下に分けるだけなら、幅は 1 ペインぶん
     assert.equal(
       rightMinWidth(7, gap, false, { ...split(0.5), dir: "down" }),
-      152 + edges,
+      172 + edges,
     );
     // プロキシのパネルの分を足す（パネルは 280px 以上で、残るのは右の欄の 55% 以下）
     assert.equal(
       rightMinWidth(7, gap, true, split(0.5)),
-      two + gap + 280 + edges,
+      Math.ceil((two + gap) / 0.55) + edges,
     );
     assert.equal(
       rightMinWidth(7, gap, true, split(0.3)),

@@ -43,6 +43,7 @@ mod ssh_config;
 mod transfer;
 mod update;
 mod version;
+mod window_ground;
 mod workspace_context;
 
 use std::path::PathBuf;
@@ -149,6 +150,18 @@ fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
     Ok(config::pane_gap_default())
 }
 
+/// フルスクリーンの Window（macOS のほかは、いつも）に敷く画像（設定ファイルの `[gui.window] image`）の中身。書いていなければ空
+/// （画面が、kisui-terminal に付いている絵を敷く）。
+#[tauri::command(async)]
+fn window_image(webview: tauri::Webview) -> Result<tauri::ipc::Response, String> {
+    caller::from_app_screen(&webview)?;
+    let bytes = match config::window_image_default() {
+        Some(path) => config::read_window_image(&path)?,
+        None => Vec::new(),
+    };
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// kisui につなぐ。`target` は ssh のホスト名か `@local`。`id` は画面側が決める（イベントの宛先）。
 /// メインスレッドの外で動かす。「ローカル」は、ログインシェルが PATH を答えるのを待つことがある（locate.rs）
 #[tauri::command(async)]
@@ -240,12 +253,18 @@ fn askpass_reply(
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
 /// いるので、release では、メイン Window（kisui-terminal の画面）の DevTools を切る（タブのページだけで使う。browser.rs の tab_builder）。
+/// macOS では、Window を透かす（後ろのデスクトップを見せる。window_ground.rs）。
 fn context() -> tauri::Context<tauri::Wry> {
     #[allow(unused_mut)]
     let mut ctx = tauri::generate_context!();
     #[cfg(not(debug_assertions))]
     for w in &mut ctx.config_mut().app.windows {
         w.devtools = Some(false);
+    }
+    #[cfg(target_os = "macos")]
+    for w in &mut ctx.config_mut().app.windows {
+        w.transparent = true;
+        w.background_color = None;
     }
     ctx
 }
@@ -398,6 +417,9 @@ fn main() {
             list_ssh_hosts,
             ui_language,
             pane_gap,
+            window_ground::window_ground,
+            window_ground::window_plates,
+            window_image,
             mascot::mascot_load,
             mascot::mascot_reload,
             mascot::mascot_commit,

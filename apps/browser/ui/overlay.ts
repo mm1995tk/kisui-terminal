@@ -17,6 +17,8 @@
 // - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
 //   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
+import { paneRadius } from "#base/panes/gap.ts";
+import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import type { Bounds, Placement } from "../features/os.ts";
 
 export type { Bounds, Placement };
@@ -34,10 +36,18 @@ export const OVERLAY_SELECTORS = {
 /** 重なるものとページの間に空ける幅。 */
 export const OVERLAY_GAP = 8;
 /**
- * ページと、ページを出す場所の左右と下の端の間に空ける幅。ページ（子の webview）の角は四角いので、この分だけ内側に置いて、
- * Pane の丸い角（--pane-radius。いちばん大きくて 8px）と縁の線から、はみ出さないようにする。上は URL バーが間に入る。
+ * ページと、ページを出す場所の左右と下の端の間に空ける幅。上は URL バーが間に入る。
+ * macOS は、ページ（子の webview）の角を Pane の角に沿って丸められる（pageRadius）ので、縁の線の分だけ空ける。ほかの OS は
+ * 角が四角いままなので、Pane の丸い角（いちばん大きくて 18px）からはみ出さないように、内側に置く。
+ * CSS の --pane-page-inset には、起動のときに同じ値を入れる（index.tsx。CSS に書いてあるのは macOS の値）。
  */
-export const PAGE_INSET = 4;
+export const pageInset = (mac: boolean): number => (mac ? 1 : 6);
+/** この OS での pageInset。 */
+export const PAGE_INSET = pageInset(IS_MAC);
+
+/** ページの角の丸み（CSS ピクセル）。Pane の角と、角の中心をそろえる。丸められない OS では 0。 */
+export const pageRadius = (mac = IS_MAC): number =>
+  mac ? Math.max(0, paneRadius() - pageInset(mac)) : 0;
 
 /** Pane の四角 pane の中で、ページを出せる場所。 */
 export const insidePane = (pane: Bounds): Bounds => ({
@@ -105,20 +115,39 @@ export function pageBounds(
 }
 
 /**
- * 画面をページより前に出している間の、地の形（CSS の clip-path）。ground（地の要素の四角）から、ページの枠 pages の所だけを
- * くり抜く（くり抜いた所から、後ろのページが見える）。角の丸い枠の角からは見えないように、PAGE_INSET だけ内側をくり抜く。
+ * 画面をページより前に出している間の、地の形（CSS の clip-path）。ground（地の要素の四角）から、ページの四角 pages の所だけを
+ * くり抜く（くり抜いた所から、後ろのページが見える）。r は、ページの下の 2 つの角の丸み。top は、上の 2 つの角の丸み
+ * （URL バーの無い Detached Window のページだけ）。
  */
-export function groundPath(ground: Bounds, pages: readonly Bounds[]): string {
+export function groundPath(
+  ground: Bounds,
+  pages: readonly Bounds[],
+  r = 0,
+  top = 0,
+): string {
   const rect = (x: number, y: number, w: number, h: number) =>
     `M${x} ${y}h${w}v${h}h${-w}z`;
-  const holes = pages.map((p) =>
-    rect(
-      p.x - ground.x,
-      p.y - ground.y + PAGE_INSET,
-      p.w,
-      Math.max(0, p.h - PAGE_INSET),
-    ),
-  );
+  const arc = (c: number, dx: number, dy: number) =>
+    c > 0 ? `a${c} ${c} 0 0 1 ${dx} ${dy}` : "";
+  const hole = (p: Bounds) => {
+    const x = p.x - ground.x;
+    const y = p.y - ground.y;
+    const max = Math.min(p.w, p.h) / 2;
+    const [t, b] = [Math.min(top, max), Math.min(r, max)];
+    if (t <= 0 && b <= 0) return rect(x, y, p.w, p.h);
+    return [
+      `M${x + t} ${y}h${p.w - 2 * t}`,
+      arc(t, t, t),
+      `v${p.h - t - b}`,
+      arc(b, -b, b),
+      `h${2 * b - p.w}`,
+      arc(b, -b, -b),
+      `v${t + b - p.h}`,
+      arc(t, t, -t),
+      "z",
+    ].join("");
+  };
+  const holes = pages.map(hole);
   return `path(evenodd, "${[rect(0, 0, ground.w, ground.h), ...holes].join("")}")`;
 }
 
@@ -136,17 +165,19 @@ export function toLogical(b: Bounds, zoom: number): Bounds {
 
 /**
  * 殻に渡す、ページを置く場所。四角 `b`（CSS ピクセル）と、それを測ったときの viewport の大きさ（CSS ピクセル）を、
- * Window の論理ピクセルにする。viewport の大きさも渡すのは、殻が、viewport が Window のどこにあるかを決めるため（#442）。
+ * Window の論理ピクセルにする。r は、ページの角の丸み（CSS ピクセル）。viewport の大きさも渡すのは、殻が、viewport が Window のどこにあるかを決めるため（#442）。
  */
 export function placeIn(
   b: Bounds,
   viewport: { w: number; h: number },
   zoom: number,
+  r = 0,
 ): Placement {
   return {
     ...toLogical(b, zoom),
     vw: Math.round(viewport.w * zoom),
     vh: Math.round(viewport.h * zoom),
+    r: r * zoom,
   };
 }
 

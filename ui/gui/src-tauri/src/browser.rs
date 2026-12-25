@@ -1216,6 +1216,7 @@ pub async fn browser_open(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     from_main(&webview)?;
     if !valid_tab(&tab) {
@@ -1230,7 +1231,10 @@ pub async fn browser_open(
     {
         return Err("invalid name for the loopback".into());
     }
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let first = parse_url(&url)?;
     // macOS：通していたタブを、通さずに作り直す（通すのをやめた・kisui serve が止まった）なら、そのタブを元にした
     // データストアを忘れる（browser_capture.rs）。閉じたときに忘れるのは下のタブが全部閉じたときだけなので、そこから
@@ -1374,9 +1378,13 @@ pub fn browser_bounds(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, MAIN, at)
@@ -1694,9 +1702,13 @@ pub fn detached_browser_bounds(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     let label = from_detached(&webview)?;
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let v = held_page(&app, &label, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, &label, at)?;
     v.show().map_err(|e| e.to_string())

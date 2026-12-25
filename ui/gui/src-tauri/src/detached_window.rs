@@ -48,6 +48,7 @@ const REQUESTS: &[&str] = &["attach", "workspace", "tab", "newTab"];
 const WIDTH: f64 = 1000.0;
 const HEIGHT: f64 = 700.0;
 /// 地の色（tauri.conf.json の Main Window と同じ。画面が描くまでの間に見える）。
+#[cfg(not(target_os = "macos"))]
 const BACKGROUND: tauri::window::Color = tauri::window::Color(0x0d, 0x11, 0x17, 0xff);
 /// 画面の読み込みが終わらなくても Window を出すまでの時間（main.rs の SHOW_MAIN_WINDOW_DEADLINE と同じ考え）。
 const SHOW_DEADLINE: Duration = Duration::from_secs(3);
@@ -314,11 +315,14 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
     // 開き直す Window は、出たときにキーを取らない（#616）。Linux では、見せたあとで Main Window にキーを返しても、ウィンドウ
     // マネージャーがあとから新しい Window にキーを渡すことがあるので、作るときに決めておく（macOS は `show` で Main Window に返す）
     let builder = builder.focused(place.is_none());
+    // 地も Main Window と同じ（main.rs の context）：macOS は透かし、ほかの OS は画面が出るまで暗い色
+    #[cfg(target_os = "macos")]
+    let builder = builder.transparent(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.background_color(BACKGROUND);
     let _window = builder
-        // Main Window と同じ（tauri.conf.json）：OS からのドロップは画面が受ける。地は暗い色
+        // Main Window と同じ（tauri.conf.json）：OS からのドロップは画面が受ける
         .disable_drag_drop_handler()
-        .background_color(BACKGROUND)
-        .theme(Some(tauri::Theme::Dark))
         // 内蔵ブラウザのために tauri の feature `devtools` を入れている（#205）。kisui-terminal の画面では、release では使わせない
         .devtools(cfg!(debug_assertions))
         .visible(false)

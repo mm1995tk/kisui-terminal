@@ -6,6 +6,7 @@ import type { UrlClick } from "coneko-term";
 import type { PaneContent, PaneView } from "#base/panes/app.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import type { TermLink } from "../features/link.ts";
+import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { T } from "#gui/i18n/index.ts";
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
 import { CoverableTerminal } from "./CoverableTerminal.tsx";
@@ -39,9 +40,11 @@ export const othersText = (n: number): string =>
 export function terminalPanes(deps: {
   /** ペイン id の、並べる Tab の中でのキー（分割の木の葉）。省くと id のまま */
   keyOf?: (id: string) => string;
-  /** ペイン id の名前（kisui pane title）。ペインの上の細い帯に出す */
+  /** このタブのマシン。ペインの上の帯に出す（見分ける相手がいなければ undefined） */
+  machine: () => PaneMachine | undefined;
+  /** ペイン id の名前（kisui pane title）。ペインの上の帯に出す */
   titleOf: (id: string) => string | undefined;
-  /** ペイン id の通信を記録しているか（プロキシに通している印を、ペインの上の細い帯に出す） */
+  /** ペイン id の通信を記録しているか（プロキシに通している印を、ペインの上の帯に出す） */
   proxied?: (id: string) => boolean;
   /** ターミナル id の場所に出している App（TermGroup.coverOf） */
   coverOf: (id: string) => ExtraPane | undefined;
@@ -68,6 +71,7 @@ export function terminalPanes(deps: {
       <CoverableTerminal
         link={link}
         view={view}
+        machine={deps.machine()}
         name={deps.titleOf(link.id)}
         proxied={deps.proxied?.(link.id)}
         onUrl={deps.onUrl}

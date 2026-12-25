@@ -172,6 +172,10 @@ fn show(app: &AppHandle) {
     platform::focus(&w);
 }
 
+/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。tokens.test.ts が確かめる）。
+#[cfg(target_os = "macos")]
+const CARD_RADIUS: f64 = 24.0;
+
 /// Window を作る（隠したまま）。
 fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
@@ -194,7 +198,13 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // macOS：画面の大きさを、tauri ではなく AppKit で Window に合わせる。カーソルのある画面に出すので、倍率の違う画面へ
     // 移ることがあり、tauri の当て直しでは大きさがずれる（main.rs の fill_window）
     #[cfg(target_os = "macos")]
-    crate::fill_window(app, LABEL)?;
+    {
+        crate::fill_window(app, LABEL)?;
+        // カードの後ろにも、Main Window の面と同じリキッドグラスを敷く
+        if let Some(screen) = app.get_webview(LABEL) {
+            crate::window_ground::fill(&screen, CARD_RADIUS)?;
+        }
+    }
     platform::make_panel(&w);
     let app = app.clone();
     w.on_window_event(move |e| match e {

@@ -1,40 +1,59 @@
-/* 配色（GitHub Dark で固定。テーマを選ぶ設定は無い）。GUI の色はここで決め、各 CSS は変数で使う。
-   元は shijimi-editor の core/theme.go の GithubDark。shj と kisui で同じ色に見えるようにそろえる。
+/* 配色（生の色）。GUI の色はここで決め、各 CSS は tokens.css の役割の名前で使う。
+   Mac のライト・ダークの設定に付いて変わる：light-dark(ライトの色, ダークの色)。ダークは GitHub Dark、ライトは GitHub Light。
+   ダークの元は shijimi-editor の core/theme.go の GithubDark。shj と kisui で同じ色に見えるようにそろえる。
    端末の背景・文字・16 色は apps/terminal/ui/theme.ts（xterm 風の canvas は CSS の変数を読めないため別に持つ）。 */
+
+/* どちらの色を使うかは、要素の color-scheme で決まる。Pane の中身（ターミナル・DB・エディタなど）は、いつもダーク。
+   Pane の上の端の帯と、Pane の中から重ねて出すもの（Dialog・メニュー）は、Window と同じ。
+   --app-scheme は、Storybook が片方に固定するためのもの（アプリは変えない） */
 :root {
-  --gh-bg: #0d1117; /* エディタ・端末の地。tauri.conf.json の backgroundColor と index.html にも同じ値 */
-  --gh-bg-side: #010409; /* サイドバー */
-  --gh-bg-raised: #161b22; /* 帯・カード・パレット */
-  --gh-bg-hover: #21262d;
-  --gh-bg-field: #0d1117;
-  --gh-bg-selected: #1f3a5f;
-  --gh-border: #30363d;
-  --gh-border-strong: #484f58;
-  --gh-text: #c9d1d9;
-  --gh-text-strong: #f0f6fc;
-  --gh-text-muted: #8b949e;
-  --gh-text-dim: #6e7681;
-  --gh-accent: #1f6feb;
-  --gh-accent-text: #58a6ff;
-  --gh-accent-hover: #388bfd;
+  --app-scheme: light dark;
+  color-scheme: var(--app-scheme);
+}
+.pane {
+  color-scheme: dark;
+}
+[data-glass] {
+  color-scheme: var(--app-scheme);
+}
+
+:root {
+  --gh-bg: light-dark(
+    #ffffff,
+    #0d1117
+  ); /* エディタ・端末の地。tauri.conf.json の backgroundColor と index.html にも同じ値 */
+  --gh-bg-raised: light-dark(#f6f8fa, #161b22); /* 帯・カード・パレット */
+  --gh-bg-field: light-dark(#ffffff, #0d1117);
+  --gh-bg-selected: light-dark(#ddf4ff, #1f3a5f);
+  --gh-border: light-dark(#d1d9e0, #30363d);
+  --gh-border-strong: light-dark(#afb8c1, #484f58);
+  --gh-text: light-dark(#25292e, #c9d1d9);
+  --gh-text-strong: light-dark(#1f2328, #f0f6fc);
+  --gh-text-muted: light-dark(#59636e, #8b949e);
+  --gh-text-dim: light-dark(#6e7781, #6e7681);
+  --gh-accent: light-dark(#0969da, #1f6feb);
+  --gh-accent-text: light-dark(#0969da, #58a6ff);
   --gh-on-accent: #ffffff;
-  --gh-btn-primary: #238636; /* 主ボタンの地（GitHub の緑のボタン） */
-  --gh-btn-primary-hover: #2ea043;
-  --gh-btn-danger: #b62324; /* 消す・終わらせるボタンの地（GitHub の赤いボタン） */
-  --gh-btn-danger-hover: #da3633;
-  --gh-green: #3fb950;
-  --gh-yellow: #e3b341;
-  --gh-red: #f85149;
-  --gh-red-soft: #ff7b72;
-  --gh-purple: #bc8cff; /* Mark（エージェントが shj mark で行に付ける「後で見て」の印）。shj の GithubDark の Mark と同じ */
+  --gh-blue: #0a5cd6; /* 主ボタンと、キーで選んでいる行の面（macOS の選択の青） */
+  --gh-blue-hover: #1f6de6;
+  --gh-btn-danger: #c4312f; /* 消す・終わらせるボタンの地 */
+  --gh-btn-danger-hover: #d64541;
+  --gh-green: light-dark(#1a7f37, #3fb950);
+  --gh-yellow: light-dark(#9a6700, #e3b341);
+  --gh-red: light-dark(#cf222e, #f85149);
+  --gh-red-soft: light-dark(#a40e26, #ff7b72);
+  --gh-purple: light-dark(
+    #8250df,
+    #bc8cff
+  ); /* Mark（エージェントが shj mark で行に付ける「後で見て」の印）。shj の GithubDark の Mark と同じ */
   /* コードの色付け（GitHub Dark の構文の色。DB のタブの SQL の入力欄。#682） */
-  --gh-syntax-keyword: #ff7b72;
-  --gh-syntax-string: #a5d6ff;
-  --gh-syntax-number: #79c0ff;
-  --gh-syntax-comment: #8b949e;
-  --gh-syntax-type: #ffa657;
+  --gh-syntax-keyword: light-dark(#cf222e, #ff7b72);
+  --gh-syntax-string: light-dark(#0a3069, #a5d6ff);
+  --gh-syntax-number: light-dark(#0550ae, #79c0ff);
+  --gh-syntax-comment: light-dark(#59636e, #8b949e);
+  --gh-syntax-type: light-dark(#953800, #ffa657);
   /* ファイルエクスプローラのインデントの縦線。Pane border より明るくして見えるようにする */
-  --gh-indent-guide: #484f58;
+  --gh-indent-guide: light-dark(#d1d9e0, #484f58);
   /* 等幅の字。ターミナルと同じ並び（monoFont.ts の MONO_FONT_FAMILY。monoFont.test.ts が同じか確かめる）。
      JetBrains Mono に無い Nerd Font の字（プロンプトの U+E0A0 など）も、ターミナルと同じに出る */
   --gh-mono:

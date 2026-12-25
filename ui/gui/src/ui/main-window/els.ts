@@ -6,4 +6,6 @@ export interface WindowEls {
   nav?: HTMLElement;
   /** 右のペイン（ターミナルのグリッドとブラウザのページを出す所） */
   main?: HTMLDivElement;
+  /** Window の地（modules/window-ground/） */
+  ground?: HTMLElement;
 }

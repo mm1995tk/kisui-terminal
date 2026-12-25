@@ -3,40 +3,51 @@
    data-switching="ws"：サイドバーの中身（.sidebar-tabs）が右隣へずれてグリッドの上に重なり、空いた所にワークスペースの一覧（.switcher-rows）が出る。
    data-switching="leaving"：選び終えて、元の所へ戻る間。 */
 .app > .sidebar-column[data-switching] {
-  /* ずれる距離（右の縁の線の上まで） */
-  --switcher-shift: calc(var(--sidebar-w-eff, 300px) - 1px);
-  /* 動きの長さと、速さの変わり方。ずれる・薄くなる・高さが変わるの全部が、開くときも閉じるときも、これで動く */
-  --switcher-move: 250ms ease-in-out;
-  position: relative;
   z-index: 20;
 }
 .app > .sidebar-column[data-switching]:focus {
   outline: none;
+}
+/* ワークスペースの一覧が出ている間は、奥にある面として暗くし、手前へ動くタブの一覧と見分ける */
+.app > .sidebar-column:has(.switcher-rows) {
+  background: var(--glass-far);
+}
+.app > .sidebar-column[data-switching="ws"] {
+  border-radius: var(--radius-plate) 0 0 var(--radius-plate);
 }
 /* 閉じているサイドバー（リーダーの b）は、選ぶ間だけ、グリッドの上に重ねて出す（グリッドの幅は変えない） */
 .app[data-sidebar="closed"] .sidebar-column[data-switching] {
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
+  background: var(--glass-solid);
   box-shadow: var(--shadow-raised);
 }
+.app[data-sidebar="closed"] .sidebar-column:has(.switcher-rows) {
+  background:
+    linear-gradient(var(--glass-far) 0 0),
+    linear-gradient(var(--glass-solid) 0 0);
+}
 
-/* ずらす。開くときと閉じるときで、向きだけが逆の、同じ動きをする */
+/* ずらす。開くときと閉じるときで、向きだけが逆の、同じ動きをする。動いて Pane の上に重なるので、透けない色にする */
 .sidebar-column[data-switching] > .sidebar-tabs {
   position: relative;
   z-index: 2;
-  background: var(--gh-bg-side);
   transition:
     transform var(--switcher-move),
+    border-radius var(--switcher-move),
     box-shadow var(--switcher-move);
+}
+.sidebar-column:has(.switcher-rows) > .sidebar-tabs {
+  background: var(--glass-solid);
+  box-shadow: var(--shadow-glass-edge);
 }
 .sidebar-column[data-switching="ws"] > .sidebar-tabs {
   /* Window が狭ければ、右に少し残る幅まで */
-  width: min(100%, calc(100vw - var(--switcher-shift) - var(--space-8)));
-  box-shadow:
-    1px 0 0 var(--gh-border-strong),
-    24px 0 24px -12px rgb(0 0 0 / 50%);
-  transform: translateX(var(--switcher-shift));
+  width: min(100%, calc(100vw - var(--sidebar-w-eff, 300px) - var(--space-12)));
+  border-radius: 0 var(--radius-plate) var(--radius-plate) 0;
+  box-shadow: var(--shadow-glass-edge), var(--shadow-raised);
+  transform: translateX(var(--sidebar-w-eff, 300px));
 }
 /* ずれる間に、Pane の App が出すもの（ファイルの木など）を薄くして消し、戻る間に、薄い所から出す。
    display: none にすると中のスクロールの位置が消えるので、使わない */
@@ -78,32 +89,21 @@
   inset: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
   pointer-events: none;
 }
 .switcher-layer > * {
   pointer-events: auto;
 }
+/* 薄くしたり出したりせず、いつもタブの一覧の下に置いておく。動く縁を、目で追えるようにする */
 .switcher-rows {
   position: relative;
   z-index: 1;
   flex: 1;
   min-height: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--gh-bg-raised);
   /* サイドバーのほかの行と同じ大きさで描く */
-  zoom: 0.84;
-  opacity: 0;
-  transition: opacity var(--switcher-move);
-}
-.sidebar-column[data-switching="ws"] .switcher-rows {
-  opacity: 1;
-}
-/* 動きを減らす設定では、動かさずに切り替える */
-@media (prefers-reduced-motion: reduce) {
-  .app > .sidebar-column[data-switching] {
-    --switcher-move: 0s;
-  }
+  zoom: 0.92;
 }
 /* ワークスペースの一覧の見出し。隣の Workspace band と同じ高さにそろえる */
 .switcher-title {
@@ -112,26 +112,29 @@
   display: flex;
   align-items: center;
   height: var(--band-height);
-  padding: 0 10px;
-  border-bottom: 2px solid var(--gh-border-strong);
+  padding: 6px 10px 2px 18px;
   font-weight: 600;
 }
 .switcher-rows > .card-rows {
   /* 「ワークスペースを作る」は、最後の行のすぐ下に置く */
   flex: 0 1 auto;
-  /* 選んでいる行が、右のタブの一覧とつながって見えるよう、右の余白は取らない */
-  padding: 8px 0 4px 8px;
+  gap: 3px;
+  padding: 4px 8px 4px;
 }
 
-/* ワークスペースの行：つかむ所・マシンの色の丸・名前・鉛筆と ✕（どの行にもいつも出す） */
+/* ワークスペースの行：つかむ所・マシンの色の丸・名前・鉛筆と ✕（鉛筆と ✕ は、選んでいる行と、マウスを乗せた行だけ） */
 .switch-row {
   position: relative;
   gap: 8px;
-  padding: 8px 8px 8px 2px;
-  border: 1px solid transparent;
-  border-right: 0;
-  border-radius: 8px 0 0 8px;
+  /* タブの行と同じ高さ */
+  min-height: 48px;
+  padding: 4px 8px 4px 2px;
+  border-radius: var(--row-radius);
   cursor: pointer;
+}
+.switch-row .card-row-name {
+  padding-left: 2px;
+  font-size: 14px;
 }
 /* 閉じる確認の間、サイドバーが狭くて問いが名前の右に収まらなければ、問いを名前の下に折り返す */
 .switch-row[data-confirming] {
@@ -147,7 +150,7 @@
 }
 .switch-row[data-dragging] {
   z-index: 2;
-  background: var(--card-row-active);
+  background: var(--glass-solid);
   box-shadow: var(--shadow-raised);
   cursor: grabbing;
 }
@@ -175,11 +178,11 @@
   width: 10px;
   height: 10px;
   border-radius: 5px;
-  border: 1px solid var(--machine-color);
-  background: var(--machine-color);
+  border: 1px solid var(--machine-ink);
+  background: var(--machine-ink);
 }
 .switch-dot[data-health="pending"] {
-  background: color-mix(in srgb, var(--machine-color) 40%, transparent);
+  background: color-mix(in srgb, var(--machine-ink) 40%, transparent);
 }
 .switch-dot[data-health="down"] {
   background: transparent;
@@ -194,7 +197,7 @@
   margin: 4px 0 8px 8px;
   padding: 10px 8px;
   border: 1px dashed var(--card-field-border);
-  border-radius: 8px;
+  border-radius: var(--row-radius);
   background: transparent;
   color: var(--card-muted);
   text-align: left;
@@ -214,67 +217,55 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-6);
   background: transparent;
   color: var(--card-muted);
   font-size: 12px;
   cursor: pointer;
+}
+.switch-row:not([aria-selected="true"], :hover) .switch-btn {
+  visibility: hidden;
 }
 .switch-btn:hover {
   background: var(--card-row-active);
   color: var(--card-text);
 }
 
-/* 選んでいる行。ワークスペースの行は、右のタブの一覧と同じ地の色・同じ枠の線にして、1 枚につなげる（右の枠は付けない）。
-   card.css の選んだ行の見た目（地の色と outline）は使わない */
-.switcher-rows .switch-row[aria-selected="true"] {
-  border-color: var(--gh-border-strong);
-  background: var(--gh-bg-side);
-  outline: none;
-}
-/* キーの効く列で選んでいる行だけを、青い塗りと枠で示す。閉じてよいかを聞いている行は、それより優先して赤くする */
-.sidebar-column[data-col="tab"][data-switching] .tab-row[data-selected] {
-  --row-bg: var(--gh-bg-selected);
-  border-color: var(--gh-accent);
-}
-.sidebar-column[data-switching] .tab-row[data-confirming] {
-  --row-bg: color-mix(in srgb, var(--state-danger) 12%, var(--gh-bg-side));
-  border-color: var(--state-danger);
-}
-.sidebar-column[data-col="ws"]
+/* 選んでいる行。キーの効く列で選んでいる行の青い面と、閉じてよいかを聞いている行の赤い面は glass.css。
+   キーが隣の列にあるときのワークスペースの行は、青くせずに、わずかに明るくする */
+.sidebar-column:not([data-col="ws"])
   .switcher-rows
-  .switch-row[aria-selected="true"] {
-  border-color: var(--gh-accent);
-  background: var(--gh-bg-selected);
-}
-.sidebar-column[data-switching]
-  .switcher-rows
-  .switch-row[data-confirming][aria-selected] {
-  border-color: var(--state-danger);
-  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
+  .switch-row[aria-selected="true"]:not([data-confirming]) {
+  background: var(--state-selected-bg);
 }
 
-/* キーでタブをつかんでいる間（m。switcherHold.ts）。つかんだタブは、点線の枠と色の付いた地で、少し右に寄せて出し、ほかのタブは薄くする */
+/* キーでタブをつかんでいる間（m。switcherHold.ts）。つかんだタブは、青い面（glass.css）に点線の枠を付け、少し右に寄せて出し、ほかのタブは薄くする */
 .sidebar-column[data-switching]:has(.tab-row[data-held])
   .tab-row:not([data-held]) {
   opacity: 0.5;
 }
 .sidebar-column[data-switching] .tab-row[data-held] {
-  --row-bg: color-mix(in srgb, var(--gh-accent) 18%, var(--gh-bg-side));
   margin-left: 12px;
-  border-color: var(--gh-accent);
-  border-style: dashed;
+  outline: 1px dashed var(--state-select-line);
+  outline-offset: -2px;
 }
 
-/* 今いるタブ（を持つワークスペースの行）は、塗らずに左端の緑の帯で示す。右のタブの行の帯は sidebar.css の .tab-row[data-current] */
-.switch-row[data-current] {
-  box-shadow: inset 5px 0 0 var(--gh-green);
+/* 今いるタブを持つワークスペースの行の、左端の緑の短い棒。タブの行の棒（sidebar.css）と同じ */
+.switch-row[data-current]::before {
+  content: "";
+  position: absolute;
+  top: 30%;
+  bottom: 30%;
+  left: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--glass-mark);
 }
 
 /* 選んでいるワークスペースにタブが無いとき */
 .switcher-no-tabs {
   padding: 10px 8px;
-  color: var(--gh-text-muted);
+  color: var(--color-text-muted);
 }
 
 /* 番号のキー。鉛筆と ✕ の所に重ね、マウスを乗せたら鉛筆と ✕ に替える */
@@ -315,19 +306,17 @@
 /* タブの行のドラッグ（tabMoveDrag.ts。#308）。つかんだ行の写しがポインタについて動き、入る位置に線を出す。
    写しと線は body に置き、画面に固定する。ポインタは通す（下の行を調べるため） */
 .tab-drag-ghost {
-  --sidebar-text: var(--gh-text);
-  --sidebar-muted: var(--gh-text-muted);
-  --band-hover: var(--gh-bg-hover);
-  --health-up: var(--gh-green);
-  --health-pending: var(--gh-yellow);
-  --health-down: var(--gh-text-dim);
-  --row-bg: var(--gh-bg-side);
-  --row-shown-bg: var(--gh-bg-side);
+  --sidebar-text: var(--color-text);
+  --sidebar-muted: var(--color-text-muted);
+  --band-hover: transparent;
+  --row-radius: calc(var(--radius-18) / 0.92);
   position: fixed;
   z-index: 21;
+  border-radius: calc(var(--row-radius) * 0.92);
+  background: var(--glass-solid);
   box-shadow: var(--shadow-raised);
   color: var(--sidebar-text);
-  font-size: 13px;
+  font-size: var(--text-body);
   pointer-events: none;
 }
 .tab-drag-line {
@@ -336,7 +325,7 @@
   height: 2px;
   margin-top: -1px;
   border-radius: 1px;
-  background: var(--gh-accent);
+  background: var(--color-accent-text);
   pointer-events: none;
 }
 /* つかんだ行の元の場所は、薄くする */
@@ -361,26 +350,17 @@
   outline: 1px dashed var(--card-field-border);
   outline-offset: -2px;
 }
-/* 帯は box-shadow で描くので、同じ行の別の box-shadow（落とす先の枠・つかんだ行の影）は、帯と並べて書き直す */
-.switch-row[data-current][data-drop-target] {
-  box-shadow:
-    inset 5px 0 0 var(--gh-green),
-    inset 0 0 0 1px var(--card-accent);
-}
-.switch-row[data-current][data-dragging] {
-  box-shadow:
-    inset 5px 0 0 var(--gh-green),
-    var(--shadow-raised);
-}
-
 /* Key footer。サイドバーの下の端に重ねる（タブの一覧の高さは変えない） */
 .switcher-footer {
   position: relative;
   z-index: 3;
   flex: none;
   margin-top: auto;
-  border-width: 1px 0 0;
-  border-radius: 0;
+  border-top: 1px solid var(--glass-line);
+  /* 下のタブの行が透けないようにする */
+  background:
+    linear-gradient(var(--glass-far) 0 0),
+    linear-gradient(var(--glass-solid) 0 0);
   animation: switcher-appear var(--switcher-move);
 }
 .sidebar-column[data-switching="leaving"] .switcher-footer {
@@ -397,10 +377,6 @@
 .sidebar-column[data-switching="tab"] .sidebar:not([data-sections]) {
   padding-bottom: 96px;
   scroll-padding-bottom: 96px;
-}
-/* キーがサイドバーにある間は、Pane の Focus frame を消す */
-.app:has(> .sidebar-column[data-switching]) .pane[data-active]::after {
-  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 .switcher-footer .card-body {
   padding: var(--space-8) var(--space-10);

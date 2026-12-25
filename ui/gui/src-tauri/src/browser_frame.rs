@@ -23,6 +23,11 @@
 //!   余白と取り違えないように）。
 //! - ページの view は、AppKit に動かさせない（自動リサイズを切る）。ページを動かすのは、ここだけ。
 //!
+//! - ページの角（Main Window では、URL バーのある上を除いた、下の 2 つの角）は、画面が渡した半径（`Placement::r`）で丸める
+//!   （Pane の角に沿わせる）。
+//!
+//! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
+//!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
 
 use tauri::{AppHandle, Webview};
@@ -37,6 +42,10 @@ pub struct Placement {
     pub h: f64,
     pub vw: f64,
     pub vh: f64,
+    /// 角の丸み（macOS だけ）。`new` は 0 にする
+    pub r: f64,
+    /// Window の幅が変わっても、幅を保つか（サイドバーの面）。`new` は false にする
+    pub fixed_w: bool,
 }
 
 impl Placement {
@@ -53,6 +62,8 @@ impl Placement {
             h: h.max(1.0),
             vw,
             vh,
+            r: 0.0,
+            fixed_w: false,
         })
     }
 }
@@ -107,10 +118,15 @@ fn page_in_window(view: WindowRect, e: Excess, p: &Placement) -> WindowRect {
     let (area_w, area_h) = (view.w - e.right, view.h - e.top);
     let (left, top) = (p.x, p.y);
     let (right, bottom) = (p.vw - p.x - p.w, p.vh - p.y - p.h);
+    let w = if p.fixed_w {
+        p.w
+    } else {
+        area_w - left - right
+    };
     WindowRect {
         x: view.x + left,
         y: view.y + bottom,
-        w: (area_w - left - right).max(1.0),
+        w: w.max(1.0),
         h: (area_h - top - bottom).max(1.0),
     }
 }
@@ -139,7 +155,16 @@ pub fn place(
     .map_err(|e| e.to_string())?;
     let (tab, label) = (tab.to_string(), screen.to_string());
     v.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
-        Some((cv, _)) => mac::place(&tab, &label, cv, p),
+        Some((cv, _)) => {
+            // Main Window のページの上には、URL バーがある。Detached Window のページは、Pane いっぱいに出す
+            let corners = if label == crate::caller::MAIN {
+                mac::Corners::Bottom
+            } else {
+                mac::Corners::All
+            };
+            mac::round_corners(cv, p.r, corners);
+            mac::place(&tab, &label, cv, p);
+        }
         None => mac::log_skipped("the page's view was not found"),
     })
     .map_err(|e| e.to_string())
@@ -156,6 +181,12 @@ pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Resu
     v.set_size(LogicalSize::new(p.w, p.h))
         .map_err(|e| e.to_string())
 }
+
+/// 画面が測った場所に、webview でない view を置く（Window の地のリキッドグラスの view。window_ground.rs）。
+#[cfg(target_os = "macos")]
+pub(crate) use mac::{
+    forget as forget_view, place as place_view, round_corners, set_screen, Corners,
+};
 
 /// 閉じた Window の画面を忘れる（macOS。その画面を基準に置いていたページも忘れる）。
 pub fn forget_screen(app: &AppHandle, screen: &str) {
@@ -193,8 +224,8 @@ mod mac {
 
     use block2::RcBlock;
     use objc2::rc::Retained;
-    use objc2::runtime::NSObjectProtocol;
-    use objc2::Message;
+    use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::{msg_send, Message};
     use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification};
     use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
 
@@ -246,7 +277,7 @@ mod mac {
 
     /// view の枠が変わったら、ページを置き直す。見張りは、アプリが終わるまで外さない（Main Window の画面の view はアプリと
     /// 同じだけ生きる。Detached Window の画面の view は Window と一緒に無くなり、そのあと知らせは来ない。見張りの小さな
-    /// ブロックが、Browser tab を置いた Detached Window 1 つにつき 2 つ残る）。
+    /// ブロックが、Detached Window 1 つにつき 2 つ残る）。
     fn watch(view: &NSView) {
         view.setPostsFrameChangedNotifications(true);
         let block = RcBlock::new(|_: NonNull<NSNotification>| follow());
@@ -304,6 +335,37 @@ mod mac {
                 },
             );
         });
+    }
+
+    /// 丸める角。
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Corners {
+        All,
+        /// 下の 2 つ（上には URL バーがある、内蔵ブラウザのページ）
+        Bottom,
+    }
+
+    /// view の角を、半径 `r` で丸めて切る。
+    pub fn round_corners(view: &NSView, r: f64, corners: Corners) {
+        view.setWantsLayer(true);
+        // SAFETY: メインスレッドで、生きている view の layer（CALayer）を読み、公開の値を変えるだけ
+        unsafe {
+            let layer: Option<Retained<AnyObject>> = msg_send![view, layer];
+            let Some(layer) = layer else {
+                return;
+            };
+            // CACornerMask：1 が (minX, minY)、2 が (maxX, minY)、4 が (minX, maxY)、8 が (maxX, maxY)。
+            // 上下がひっくり返った layer（WKWebView は flipped な view）では、下が maxY
+            let flipped: bool = msg_send![&*layer, contentsAreFlipped];
+            let mask: usize = match corners {
+                Corners::All => 0b1111,
+                Corners::Bottom if flipped => 0b1100,
+                Corners::Bottom => 0b0011,
+            };
+            let _: () = msg_send![&*layer, setMaskedCorners: mask];
+            let _: () = msg_send![&*layer, setCornerRadius: r];
+            let _: () = msg_send![&*layer, setMasksToBounds: r > 0.0];
+        }
     }
 
     /// 閉じたタブのページを忘れる（view を放し、もう置き直さない）。
@@ -495,6 +557,20 @@ mod tests {
         let r = page_in_window(rect(0.0, 0.0, 1300.0, 878.0), e, &p);
         assert_eq!(r, rect(300.0, 60.0, 1000.0, 750.0));
         assert_eq!(878.0 - (r.y + r.h), 28.0 + 40.0);
+    }
+
+    #[test]
+    fn a_plate_that_keeps_its_width_follows_only_the_height() {
+        // サイドバーの面。Window が横に 100、縦に 50 大きくなっても、幅は変わらず、高さだけ伸びる
+        let p = Placement {
+            fixed_w: true,
+            ..at(4.0, 4.0, 300.0, 792.0, 1200.0, 800.0)
+        };
+        let e = excess(1200.0, 800.0, &p);
+        assert_eq!(
+            page_in_window(rect(0.0, 0.0, 1300.0, 850.0), e, &p),
+            rect(4.0, 4.0, 300.0, 842.0)
+        );
     }
 
     #[test]

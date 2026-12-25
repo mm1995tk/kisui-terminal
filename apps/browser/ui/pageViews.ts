@@ -34,6 +34,7 @@ import {
   createLinger,
   noRoom,
   pageBounds,
+  pageRadius,
   placeIn,
   type Bounds,
   type Placement,
@@ -61,7 +62,12 @@ function rectOf(el: Element): Bounds {
 
 /** 四角（rectOf で測ったもの）を、殻に渡す場所にする。四角を数えた viewport の、今の大きさを添える */
 function placeOf(b: Bounds, zoom: number): Placement {
-  return placeIn(b, { w: window.innerWidth, h: window.innerHeight }, zoom);
+  return placeIn(
+    b,
+    { w: window.innerWidth, h: window.innerHeight },
+    zoom,
+    pageRadius(),
+  );
 }
 
 /** 画面（メインの webview）のどこにもキーが無いか。 */
@@ -129,7 +135,7 @@ export function createPageViews(props: {
    * 作ったら隠す。作り終えた・作れなかったことは、出したタブと同じく onOpened・onFailed で知らせる
    */
   prepare: () => readonly string[];
-  /** ページのまわりの地の要素（ContentArea.tsx の .page-ground）。画面をページの前に出す間だけ見え、ページの所だけ穴を空ける */
+  /** Window の地の要素（modules/window-ground/）。画面をページの前に出す間、ページの所だけ穴を空ける */
   ground: () => HTMLElement | undefined;
 }) {
   const {
@@ -180,6 +186,14 @@ export function createPageViews(props: {
     return el && insidePane(rectOf(el));
   };
 
+  /** タブ id の Pane の、URL バーの分だけページの上の端を下げる高さ */
+  function topOf(id: string, area: Bounds): number {
+    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
+    if (!bar) return 0;
+    const r = rectOf(bar);
+    return r.y + r.h - area.y;
+  }
+
   /**
    * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか
    * （これから重なるもの（data-overlay-hold）があるときも、重なっているものとする）。隠すなら、その理由も返す。
@@ -192,9 +206,7 @@ export function createPageViews(props: {
   ): { b: Placement | null; floating: boolean; hiddenBy?: HiddenBy } {
     const areaRect = areaOf(id);
     if (!areaRect) return { b: null, floating: false };
-    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
-    const barRect = bar ? rectOf(bar) : null;
-    const top = barRect ? barRect.y + barRect.h - areaRect.y : 0;
+    const top = topOf(id, areaRect);
     const b = pageBounds(areaRect, native ? [] : floats, modal, top);
     return {
       b: b && placeOf(b, props.zoom()),
@@ -214,7 +226,11 @@ export function createPageViews(props: {
   function setFrost(on: boolean) {
     const root = document.documentElement;
     if (on) root.dataset.pageOverlay = "";
-    else delete root.dataset.pageOverlay;
+    else {
+      delete root.dataset.pageOverlay;
+      // 地に空けた穴を、ふさぐ
+      props.ground()?.style.removeProperty("clip-path");
+    }
   }
 
   /**
@@ -236,7 +252,12 @@ export function createPageViews(props: {
     if (!el || !frosted()) return;
     const path = groundPath(
       rectOf(el),
-      ids.flatMap((id) => areaOf(id) ?? []),
+      ids.flatMap((id) => {
+        const area = areaOf(id);
+        // 浮かべるものでは縮めない（重ねられる OS だけが、地をくり抜く）
+        return (area && pageBounds(area, [], false, topOf(id, area))) ?? [];
+      }),
+      pageRadius(),
     );
     if (el.style.clipPath !== path) el.style.clipPath = path;
   }

@@ -3,13 +3,16 @@
 import { T } from "../../../i18n/index.ts";
 import type { JSX } from "solid-js";
 
+import { WindowGround } from "../../modules/window-ground/WindowGround.tsx";
+import { glass } from "../../components/Glass.tsx";
 import "../../components/card.css";
 import { CardBody, CardTitle, CardError } from "../../components/Card.tsx";
 
 export function ConfigError(props: { message: string }): JSX.Element {
   return (
     <main class="config-error" role="alert" aria-label="shijimi-editor">
-      <div class="card config-error-card">
+      <WindowGround bare />
+      <div class="card config-error-card" {...glass("float")}>
         <CardBody>
           <CardTitle>{T("configError.title")}</CardTitle>
           <CardError>{props.message}</CardError>

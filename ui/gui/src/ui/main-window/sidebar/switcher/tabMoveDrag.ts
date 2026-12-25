@@ -187,6 +187,8 @@ function makeGhost(row: HTMLElement): HTMLElement {
   const rect = row.getBoundingClientRect();
   const box = document.createElement("div");
   box.className = "tab-drag-ghost";
+  // 字の色を、元の行（リキッドグラスの面の上）と同じにする
+  Object.assign(box.dataset, { glass: "on" });
   box.setAttribute("aria-hidden", "true");
   // zoom-outside: 写しの箱は body の直下に置くので、画面の値のまま書く（zoom は中の一覧に掛ける）
   box.style.width = `${rect.width}px`;

@@ -9,6 +9,8 @@ import {
   mayFocusPage,
   OVERLAY_SELECTORS,
   PAGE_INSET,
+  pageInset,
+  pageRadius,
   MIN_HEIGHT,
   noRoom,
   OVERLAY_GAP,
@@ -106,15 +108,16 @@ describe("内蔵ブラウザのページを置く場所", () => {
     });
   });
 
-  it("殻に渡す場所は、四角と viewport の大きさ（どちらも論理ピクセル）", () => {
+  it("殻に渡す場所は、四角と viewport の大きさと角の丸み（どれも論理ピクセル）", () => {
     assert.deepEqual(placeIn(area, { w: 1200, h: 800 }, 1), {
       ...area,
       vw: 1200,
       vh: 800,
+      r: 0,
     });
     assert.deepEqual(
-      placeIn({ x: 100, y: 10, w: 200, h: 100 }, { w: 960, h: 640 }, 1.25),
-      { x: 125, y: 13, w: 250, h: 125, vw: 1200, vh: 800 },
+      placeIn({ x: 100, y: 10, w: 200, h: 100 }, { w: 960, h: 640 }, 1.25, 16),
+      { x: 125, y: 13, w: 250, h: 125, vw: 1200, vh: 800, r: 20 },
     );
   });
 });
@@ -127,6 +130,17 @@ describe("Pane の枠の中で、ページを出せる場所", () => {
       w: 400 - PAGE_INSET * 2,
       h: 300 - PAGE_INSET,
     });
+  });
+
+  it("CSS が塗ったままにする縁の太さと同じ", () => {
+    const css = readFileSync(
+      new URL("../../../ui/gui/src/ui/styles/tokens.css", import.meta.url),
+      "utf8",
+    );
+    assert.equal(
+      /--pane-page-inset:\s*(\d+)px;/.exec(css)?.[1],
+      String(pageInset(true)),
+    );
   });
 
   it("狭くても、幅と高さは負にならない", () => {
@@ -189,14 +203,31 @@ describe("画面をページより前に出している間の、ページのま�
   });
 
   it("並んだページの所を、地の左上から数えた場所で 1 つずつくり抜く", () => {
-    const y = 8 + PAGE_INSET;
-    const h = 784 - PAGE_INSET;
     assert.equal(
       groundPath(ground, [
-        { x: 308, y: 8, w: 438, h: 784 },
-        { x: 754, y: 8, w: 438, h: 784 },
+        { x: 308, y: 42, w: 438, h: 745 },
+        { x: 754, y: 42, w: 438, h: 745 },
       ]),
-      `path(evenodd, "M0 0h900v800h-900zM8 ${y}h438v${h}h-438zM454 ${y}h438v${h}h-438z")`,
+      'path(evenodd, "M0 0h900v800h-900zM8 42h438v745h-438zM454 42h438v745h-438z")',
     );
+  });
+
+  it("ページの角が丸ければ、その角に沿ってくり抜く（URL バーの下では、下の 2 つだけ）", () => {
+    const page = { x: 310, y: 40, w: 100, h: 60 };
+    assert.equal(
+      groundPath(ground, [page], 10),
+      'path(evenodd, "M0 0h900v800h-900zM10 40h100v50a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-50z")',
+    );
+    assert.equal(
+      groundPath(ground, [page], 10, 10),
+      'path(evenodd, "M0 0h900v800h-900zM20 40h80a10 10 0 0 1 10 10v40a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-40a10 10 0 0 1 10 -10z")',
+    );
+  });
+
+  it("ページの角は、Pane の角と中心がそろう。丸められない OS では、四角いまま内側に置く", () => {
+    assert.equal(pageRadius(true), 17);
+    assert.equal(pageRadius(false), 0);
+    // 四角い角が、Pane の丸い角（18px）からはみ出さない
+    assert.ok(pageInset(false) >= 18 * (1 - Math.SQRT1_2));
   });
 });

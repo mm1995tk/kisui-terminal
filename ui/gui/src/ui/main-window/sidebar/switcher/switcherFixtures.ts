@@ -25,14 +25,18 @@ const item = (
   ...more,
 });
 
-const term = (key: string, title: string, m: Machine, h: Health = "up") =>
-  item(key, "term", title, { machine: { ...m, health: h }, health: h });
-const page = (key: string, title: string, url: string) =>
+export const term = (
+  key: string,
+  title: string,
+  m: Machine,
+  h: Health = "up",
+) => item(key, "term", title, { machine: { ...m, health: h }, health: h });
+export const page = (key: string, title: string, url: string) =>
   item(key, "browser", title, { path: url });
-const db = (key: string, title: string, conn: string, m: Machine) =>
+export const db = (key: string, title: string, conn: string, m: Machine) =>
   item(key, "db", title, { path: conn, machine: { ...m, health: "up" } });
 /** 種類の違う Pane を並べた Tab */
-const mixed = (key: string, title: string, members: TabItem[]) =>
+export const mixed = (key: string, title: string, members: TabItem[]) =>
   item(key, "term", title, { members, machine: members[0]?.machine });
 
 /** 空のタブ */

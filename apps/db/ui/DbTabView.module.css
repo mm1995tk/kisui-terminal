@@ -3,43 +3,33 @@
   position: absolute;
   inset: 0;
   display: flex;
-  background: var(--color-bg);
+  flex-direction: column;
   color: var(--color-text);
   font-family: var(--font-ui);
   font-size: var(--text-body);
   line-height: var(--leading-text);
 }
 
-/* SQL の入力欄と結果の表 */
+/* SQL の入力欄と結果の表。上の帯（PaneHead）は地を透かすので、地はここで塗る */
 .query {
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   padding: var(--space-12);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-}
-
-.title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-muted);
+  background: var(--color-bg);
 }
 
 /* 権限を時間を決めて強めている間の印（#383。誰の権限を、何に、残りどれだけ）。見落とさないよう、注意の色で出す */
 .elevated {
-  flex: none;
-  margin-left: auto;
-  padding: var(--space-2) var(--space-8);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 var(--space-8);
   border: 1px solid var(--state-warning);
   border-radius: var(--radius-4);
   color: var(--state-warning);
@@ -85,7 +75,7 @@
 }
 .sqlResizer:hover::after,
 .sqlResizer[data-dragging]::after {
-  background: var(--machine-color, var(--gh-accent-text));
+  background: var(--machine-color, var(--color-accent-text));
 }
 
 .sql:focus-within {

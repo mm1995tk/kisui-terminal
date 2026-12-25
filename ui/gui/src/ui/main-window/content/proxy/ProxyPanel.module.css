@@ -1,6 +1,6 @@
 /* プロキシのパネル（#409。ProxyPanel.tsx）。グリッドの場所の右側に出し、タブの画面（ターミナル・ページ）は左に縮む
    （縮める規則は layout.css と browser.css の .main[data-proxy-panel]）。上に通信の一覧、下に選んだ通信の中身。
-   見た目（#425）は、Dialog のカード（card.css）とボタン（button.css）の決まりに寄せる。パネルを地から浮かせた面（surface）にし、
+   見た目（#425）は、Dialog のカード（card.css）とボタン（button.css）の決まりに寄せる。パネルは Pane と同じ枠にし、
    見出しはカードの見出しの大きさ、一覧と中身は角の丸い枠に入れる。値は ui/styles/tokens.css の役割だけを使う。 */
 .root {
   position: absolute;
@@ -18,9 +18,8 @@
   /* 一覧の列を狭いときにやめる（下の @container）ための、パネルの幅の測り元 */
   container-type: inline-size;
   overflow: hidden;
-  /* Pane の枠（base/panes/pane.css）と同じ角で、すき間を空けて並ぶ */
+  /* 角・影と、いつもダークの色は、Pane の枠（base/panes/pane.css の .pane）と同じ。すき間を空けて並ぶ */
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--pane-radius);
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-ui);
@@ -235,7 +234,7 @@
 .tab {
   height: 28px;
   padding: 0 var(--space-12);
-  border: 1px solid var(--button-border);
+  border: 0;
   border-radius: 0;
   background: var(--button-bg);
   color: var(--color-text);
@@ -244,19 +243,14 @@
   cursor: pointer;
 }
 .tab:first-child {
-  border-radius: var(--radius-6) 0 0 var(--radius-6);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 .tab:last-child {
-  border-left: 0;
-  border-radius: 0 var(--radius-6) var(--radius-6) 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 .tab[aria-selected="true"] {
-  border-color: var(--state-focus-ring);
-  background: var(--state-selected-bg);
-  color: var(--color-text-strong);
-}
-.tab:last-child[aria-selected="true"] {
-  border-left: 1px solid var(--state-focus-ring);
+  background: var(--state-select-face);
+  color: var(--state-select-text);
 }
 
 .content {
@@ -355,8 +349,8 @@
 .layerButton {
   height: 28px;
   padding: 0 var(--space-12);
-  border: 1px solid var(--button-border);
-  border-radius: var(--radius-6);
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--button-bg);
   color: var(--color-text);
   font: inherit;
@@ -370,11 +364,10 @@
 .holdButton:hover:not(:disabled),
 .layerButton:hover {
   background: var(--button-bg-hover);
-  border-color: var(--button-border-hover);
 }
 .holdButton[aria-pressed="true"],
 .layerButton[aria-pressed="true"] {
-  border-color: var(--state-warning);
+  box-shadow: inset 0 0 0 1px var(--state-warning);
   color: var(--state-warning);
 }
 

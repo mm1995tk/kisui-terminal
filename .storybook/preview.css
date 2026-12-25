@@ -1,11 +1,16 @@
-/* story を出す枠の地と字。アプリのメインウィンドウの layout.css（body）と同じく、ui/styles/tokens.css の役割で決める */
-:root {
-  color-scheme: dark;
+/* story を出す枠の地と字。字は、アプリのメインウィンドウの layout.css（body）と同じ。地は、アプリのフルスクリーンと同じ画像
+   （リキッドグラスの面の透け方が分かるように）。明るさは道具の「Appearance」で替える（preview.tsx が data-appearance を付ける） */
+html[data-appearance="light"] {
+  --app-scheme: light;
+}
+html[data-appearance="dark"] {
+  --app-scheme: dark;
 }
 
 body {
   margin: 0;
   font: var(--text-body) var(--font-ui);
   color: var(--color-text);
-  background: var(--color-bg);
+  min-height: 100vh;
+  background: var(--ground-image) center / cover fixed;
 }

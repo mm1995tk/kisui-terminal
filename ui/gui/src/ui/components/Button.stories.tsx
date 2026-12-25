@@ -7,6 +7,7 @@ import { fn } from "storybook/test";
 
 import { T } from "../../i18n/index.ts";
 import { Button } from "./Button.tsx";
+import { glass } from "./Glass.tsx";
 // 並び（.card-actions）とカードの地は card.css（アプリでは Card.tsx・Notices.tsx が読む）
 import "./card.css";
 import { CardActions } from "./Card.tsx";
@@ -27,7 +28,7 @@ const meta = {
   // Dialog の下の並び（.card-actions）と同じ地と余白で出す
   decorators: [
     (Story) => (
-      <div class="card">
+      <div class="card" {...glass("float")}>
         <CardActions>
           <Story />
         </CardActions>

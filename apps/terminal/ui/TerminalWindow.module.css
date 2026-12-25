@@ -41,11 +41,13 @@
 .cell:hover > .pane {
   background: var(--card-row-active);
 }
-/* 選んでいるペイン：一覧の選んでいる行（.card-row）と同じ色の枠 */
+/* 選んでいるペイン：一覧の選んでいる行と同じ青い面（glass.css が .cell に描く） */
+.cell {
+  border-radius: var(--radius-8);
+}
 .cell[aria-selected="true"] > .pane {
-  border-color: var(--state-selected-outline);
-  outline: 1px solid var(--state-selected-outline);
-  background: var(--state-selected-bg);
+  border-color: transparent;
+  background: transparent;
 }
 /* 隠しているペインは薄くする（選んだら、枠は選んでいるペインのもの） */
 .cell[data-hidden] > .pane {
@@ -136,4 +138,50 @@
   .cell .pane .marks > * {
     border-width: 0;
   }
+}
+
+/* 足す Pane を動かすマシン（分ける向きを待っている間） */
+.machines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+}
+.machinesTitle {
+  color: var(--card-muted);
+  font-size: var(--text-caption);
+}
+.machine {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  max-width: 100%;
+  padding: var(--space-4) var(--space-10);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.machine::before {
+  box-sizing: border-box;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--machine-ink);
+  border-radius: 50%;
+  content: "";
+}
+.machine[aria-checked="true"] {
+  border-color: var(--machine-ink);
+  background: color-mix(in srgb, var(--machine-ink) 16%, transparent);
+  color: var(--machine-ink);
+  font-weight: var(--weight-strong);
+}
+.machine[aria-checked="true"]::before {
+  background: var(--machine-ink);
 }

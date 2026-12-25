@@ -501,7 +501,6 @@
 .ed-outer {
   overflow: hidden;
   color: var(--sidebar-text);
-  background: var(--sidebar-bg);
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
@@ -520,8 +519,8 @@
 
 /* 境目は、タブの一覧との境目と同じ形 */
 .ed-outer .ed-split[data-down] > .ed-border {
-  height: 2px;
-  background: var(--color-border-strong);
+  height: 1px;
+  background: var(--glass-line);
 }
 
 .ed-outer .ed-border::after {
@@ -551,7 +550,7 @@
 }
 
 .ed-outer .ed-scroll::-webkit-scrollbar-thumb {
-  background: var(--gh-border-strong);
+  background: var(--color-border-strong);
   border-radius: 2px;
 }
 
@@ -562,27 +561,32 @@
   height: 22px;
   padding: 0 8px;
   overflow: hidden;
+  border-radius: var(--radius-6);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .ed-side-row:hover {
-  background: var(--gh-bg-raised);
+  background: var(--state-hover-bg);
 }
 
 .ed-side-row[data-selected] {
-  background: var(--gh-bg-raised);
+  background: var(--state-hover-bg);
 }
 
 .ed-side-row[data-current] {
-  background: var(--gh-bg-selected);
+  background: var(--state-selected-bg);
 }
 
-/* キーのある行 */
-.ed-tree[data-focused] .ed-side-row[data-selected] {
-  background: var(--gh-bg-selected);
-  outline: 1px solid var(--state-focus-ring);
-  outline-offset: -1px;
+/* キーのある行。ほかの一覧でキーで選んでいる行（glass.css）と同じ、青い面に白い字。名前の色（git の状態。style 属性）も白にそろえる */
+.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] {
+  --sidebar-text: var(--state-select-text);
+  background: var(--state-select-face);
+  color: var(--state-select-text);
+}
+.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] .ed-side-name,
+.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] .ed-side-name ~ * {
+  color: var(--state-select-text) !important;
 }
 
 /* 縦線は、親フォルダの矢印の真ん中に引く */
@@ -590,7 +594,7 @@
   flex: 0 0 8px;
   align-self: stretch;
   margin-left: 8px;
-  border-left: 1px solid var(--gh-indent-guide);
+  border-left: 1px solid var(--color-guide);
 }
 
 .ed-side-chevron {
@@ -617,7 +621,14 @@
   text-overflow: ellipsis;
 }
 
-/* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類 */
+/* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類。色はテーマ（ダーク）のものなので、明るい面の上では暗くする */
+html[data-appearance="light"]
+  .ed-outer
+  .ed-side-row:not(.ed-tree[data-focused] [data-selected])
+  :is(.ed-side-name ~ *, .ed-side-icon) {
+  filter: brightness(0.6) saturate(1.4);
+}
+
 .ed-side-name ~ * {
   flex: none;
   margin-left: 6px;
@@ -655,8 +666,8 @@
   position: absolute;
   inset: 0 4px auto 0;
   z-index: 1;
-  background: var(--gh-bg-raised);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  background: var(--glass-solid);
+  box-shadow: var(--shadow-sticky);
 }
 
 /* == 入力欄 == */

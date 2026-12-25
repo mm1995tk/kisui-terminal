@@ -190,7 +190,14 @@ mod tests {
     #[test]
     fn every_command_checks_its_caller() {
         // Detached Window の画面からも呼べる命令
-        const APP_SCREEN: &[&str] = &["ui_language", "pane_gap"];
+        const APP_SCREEN: &[&str] = &[
+            "ui_language",
+            "pane_gap",
+            // Window の地（どの Window も、自分の地と面を決める）
+            "window_ground",
+            "window_plates",
+            "window_image",
+        ];
         // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。Browser tab のページ #608 と、
         // Terminal tab の中継の頼み #609）
         const DETACHED: &[&str] = &[

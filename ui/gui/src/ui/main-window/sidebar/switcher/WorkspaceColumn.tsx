@@ -11,6 +11,7 @@ import { Kbd } from "../../../components/KeyHints.tsx";
 import { RowNumber } from "../workspaces/parts.tsx";
 import { rowId, type Switcher } from "./createSwitcher.ts";
 import { numberAt } from "./switcherKey.ts";
+import { glass } from "../../../components/Glass.tsx";
 import "./switcher.css";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
@@ -207,7 +208,7 @@ export function WorkspaceColumn(props: { switcher: Switcher }): JSX.Element {
   const held = () => s.hold.held();
   onCleanup(() => s.bindList(undefined));
   return (
-    <div class="card switcher-rows">
+    <div class="card switcher-rows" {...glass("on")}>
       <div class="switcher-title">{T("switcher.title")}</div>
       <ul
         class="card-rows"

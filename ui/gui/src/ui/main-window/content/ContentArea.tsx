@@ -41,6 +41,7 @@ import {
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
+import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { Terminals } from "#apps/terminal/features/controller.ts";
 import { T } from "../../../i18n/index.ts";
@@ -95,6 +96,8 @@ export function ContentArea(props: {
   proxy: Proxy;
   /** マシンの名前 */
   labelOf: (target: string) => string;
+  /** Pane の上の端の帯に出すマシン（マシンが「ローカル」だけなら undefined） */
+  machineOf: (target: string) => PaneMachine | undefined;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
   /** Pane の中身がサイドバーに出すものの置き場 */
@@ -103,6 +106,8 @@ export function ContentArea(props: {
   litSplit: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
   scale: () => number;
+  /** Window の地の要素（modules/window-ground/） */
+  ground: () => HTMLElement | undefined;
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
@@ -137,7 +142,6 @@ export function ContentArea(props: {
       appTerminal({ target, ws, pane }, act, text, env),
     store: ports.store,
   });
-  let ground: HTMLDivElement | undefined;
   /** 今の Tab に並んでいる、ページのタブの id */
   const shownIds = (kind: "browser" | "db" | "empty") =>
     (tabPanes.shown()?.refs ?? []).flatMap((r) =>
@@ -167,7 +171,7 @@ export function ContentArea(props: {
         onFailed: pages.pageFailed,
         leaderOpen: () => leaderPath() !== null,
         prepare: pages.preparing,
-        ground: () => ground,
+        ground: () => props.ground(),
       })
     : undefined;
 
@@ -188,6 +192,7 @@ export function ContentArea(props: {
                 views={pageViews!}
                 bookmarks={props.bookmarks}
                 proxied={props.proxy.isProxiedPage(id)}
+                machine={props.machineOf(tab().target)}
                 focusUi={props.focusUi}
               />
             )}
@@ -210,7 +215,7 @@ export function ContentArea(props: {
               id={id}
               view={view}
               db={db}
-              labelOf={props.labelOf}
+              machineOf={props.machineOf}
               onLeaveSide={focusTerminal}
             />
           </Show>
@@ -248,6 +253,7 @@ export function ContentArea(props: {
       const group = () => groupOf(target, ws);
       const contents = terminalPanes({
         keyOf: (id) => paneKey(target, ws, id),
+        machine: () => props.machineOf(target),
         titleOf: (id) => group()?.titles[id],
         proxied: (id) => props.proxy.isProxiedPane(target, id),
         coverOf: (id) => group()?.coverOf(id),
@@ -389,7 +395,6 @@ export function ContentArea(props: {
       }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
-      <div class="page-ground" ref={ground} />
       <TerminalEnvContext.Provider value={terminalEnv}>
         <PaneGrid
           label={T("terminal.label")}
@@ -455,8 +460,8 @@ function DbPane(props: {
   id: string;
   view: PaneView;
   db: DbTabs;
-  /** マシンの名前 */
-  labelOf: (target: string) => string;
+  /** 帯に出すマシン（ContentArea の machineOf） */
+  machineOf: (target: string) => PaneMachine | undefined;
   /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
   onLeaveSide: () => void;
 }): JSX.Element {
@@ -474,7 +479,7 @@ function DbPane(props: {
     >
       <DbTabView
         connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
-        machine={props.labelOf(ref()?.target ?? "")}
+        machine={props.machineOf(ref()?.target ?? "")}
         mac={IS_MAC}
         sql={db.draftOf(id)}
         onSql={(sql) => db.setDraft(id, sql)}

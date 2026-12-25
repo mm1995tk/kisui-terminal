@@ -13,12 +13,7 @@ import {
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
 import type { Placement } from "#apps/browser/features/os.ts";
 import { samePlace } from "#apps/browser/features/placement.ts";
-import {
-  groundPath,
-  PAGE_INSET,
-  placeIn,
-  type Bounds,
-} from "#apps/browser/ui/overlay.ts";
+import { groundPath, placeIn, type Bounds } from "#apps/browser/ui/overlay.ts";
 import { releaseScreenKeys } from "#apps/browser/ui/pageKeys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
@@ -31,6 +26,8 @@ export type DetachedPages = ReturnType<typeof createDetachedPages>;
 interface Area {
   /** 今、ページを出す四角（出さない間は undefined） */
   rect: () => Bounds | undefined;
+  /** ページの角の丸み（CSS ピクセル） */
+  radius: () => number;
   /** 殻に渡した場所。隠していれば null、まだ何も渡していなければ undefined */
   placed?: Placement | null;
   /** これより前には、置き直さない（置けなかったあと） */
@@ -66,7 +63,12 @@ export function createDetachedPages(deps: {
   function place(id: string, a: Area, now: number): Bounds | undefined {
     const rect = a.rect();
     const at = rect
-      ? placeIn(rect, { w: window.innerWidth, h: window.innerHeight }, 1)
+      ? placeIn(
+          rect,
+          { w: window.innerWidth, h: window.innerHeight },
+          1,
+          a.radius(),
+        )
       : null;
     if (a.placed !== undefined && samePlace(a.placed, at)) return rect;
     if (now < a.retryAt) return rect;
@@ -92,13 +94,18 @@ export function createDetachedPages(deps: {
       raf = requestAnimationFrame(tick);
       const rects = [...areas].flatMap(([id, a]) => place(id, a, now) ?? []);
       const el = deps.ground();
-      if (!el || document.documentElement.dataset.pageOverlay === undefined)
+      if (!el) return;
+      if (document.documentElement.dataset.pageOverlay === undefined) {
+        el.style.removeProperty("clip-path");
         return;
+      }
+      const radius = Math.max(0, ...[...areas.values()].map((a) => a.radius()));
       const r = el.getBoundingClientRect();
       const path = groundPath(
         { x: r.left, y: r.top, w: r.width, h: r.height },
-        // groundPath は、上の端（URL バーの下）を PAGE_INSET だけ残す。この Window には URL バーが無いので、ページの上の端からくり抜く
-        rects.map((b) => ({ ...b, y: b.y - PAGE_INSET, h: b.h + PAGE_INSET })),
+        rects,
+        radius,
+        radius,
       );
       if (el.style.clipPath !== path) el.style.clipPath = path;
     });
@@ -159,8 +166,8 @@ export function createDetachedPages(deps: {
     any: () => count() > 0,
     canFloat,
     /** タブ id のページを、rect の四角に出し始める。返す関数で、やめる。 */
-    add(id: string, rect: Area["rect"]): () => void {
-      areas.set(id, { rect, retryAt: 0 });
+    add(id: string, rect: Area["rect"], radius: Area["radius"]): () => void {
+      areas.set(id, { rect, radius, retryAt: 0 });
       setCount(areas.size);
       return () => {
         areas.delete(id);

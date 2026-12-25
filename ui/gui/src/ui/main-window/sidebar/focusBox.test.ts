@@ -26,47 +26,36 @@ function rule(selector: string): string {
   return css.slice(css.indexOf("{", start), css.indexOf("}", start));
 }
 
-test("帯は平ら（li）で、枠・角の丸み・周りの余白が無く、フォーカスしていると見出しの色が変わる（#297）", () => {
+test("帯は平ら（li）で、枠・地の色・角の丸み・周りの余白が無い（#297。面はリキッドグラスの 1 枚だけ）", () => {
   assert.match(tsx, /<li\s+class="band-item"[^>]*data-focused=/);
   assert.doesNotMatch(
     rule(".band-item"),
-    /^\s*(border|border-radius|margin|overflow)\s*:/m,
+    /^\s*(border|border-radius|background|margin|overflow)\s*:/m,
   );
-  assert.match(rule(".band-item[data-focused]"), /--head-bg: /);
-  assert.doesNotMatch(rule(".band-item[data-focused]"), /^\s*border/m);
-});
-
-test("箱の色は --gh-* だけで、黄色とマシンの色は使わない", () => {
-  const box = rule(".band-item[data-focused]");
-  assert.doesNotMatch(box, /yellow|machine-color/);
-});
-
-test("選んでも帯の位置と高さが変わらない：フォーカスの規則は色だけを変え、余白・枠の太さ・高さ・字の太さは変えない（#234）", () => {
-  const box = rule(".band-item[data-focused]");
-  assert.doesNotMatch(
-    box,
-    /^\s*(margin|padding|border|border-width|height|font-weight|display)\s*:/m,
-  );
-  // 固定するヘッダーも、固定していないヘッダーと同じ高さ（規則を分けない）
+  // フォーカスで、帯の位置と高さを変えない（#234）
+  assert.doesNotMatch(css, /\.band-item\[data-focused\]/);
   assert.doesNotMatch(rule(".band-slot[data-sticky]"), /height|padding|margin/);
   assert.doesNotMatch(css, /\.band\[aria-current="true"\] \{/);
 });
 
-test("鉛筆・✕・「+」はいつも出す（#258）。つかむ所と押せないボタンは、出ていないときも場所を空ける（opacity か visibility で隠し、display で消さない）", () => {
-  // どの規則も、鉛筆・✕・「+」（.band-btn / .band-close / .band-add / .band-edit / .tab-edit）を opacity: 0 で隠さない
-  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g))
-    if (/band-btn|band-close|band-add|band-edit|tab-edit/.test(m[1]!))
-      assert.doesNotMatch(m[2]!, /opacity: 0;/, `${m[1]!.trim()} が隠している`);
-  // visibility: hidden で隠すのは、押せないボタン（data-off）だけ
-  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g))
-    if (/visibility: hidden/.test(m[2]!))
-      assert.match(
-        m[1]!,
-        /\[data-off\]/,
-        `${m[1]!.trim()} が visibility: hidden`,
-      );
+test("鉛筆・✕ は、今のタブ・選んでいる行・マウスを乗せた行だけに出す。出ていないときも場所を空ける（visibility で隠し、display で消さない）", () => {
+  const hiding = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) =>
+    /visibility: hidden/.test(m[2]!),
+  );
+  assert.deepEqual(
+    hiding.map((m) =>
+      m[1]!
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .trim()
+        .replace(/\s+/g, " "),
+    ),
+    [
+      ".tab-row:not([data-current], [data-selected]) .tab-line:not(:hover, :focus-within) .tab-actions",
+      ".band-btn[data-off]",
+    ],
+  );
+  // つかむ所は、いつも場所を空ける
   assert.match(rule(".grip"), /opacity: 0;/);
-  assert.match(rule(".band-btn[data-off]"), /visibility: hidden;/);
   for (const sel of [".grip", ".band-btn[data-off]"])
     assert.doesNotMatch(rule(sel), /display: none/);
   // つかむ所の幅は 6px
@@ -80,12 +69,15 @@ test("帯は overflow の入れ物を作らない（hidden / auto は中の stic
 test("切り替えのボタンは、名前から ⇄ までが 1 つで、「n / N」と ▾ は出さない（#297）", () => {
   assert.match(tsx, /<SwitchIcon \/>/);
   assert.doesNotMatch(tsx, /band-pos|ICON\.down/);
-  assert.match(rule(".band-switch"), /border-right: 1px solid/);
 });
 
-test("ヘッダーとコンテンツの境目に太い線があり、マシンの色の縦線は無い（#234）", () => {
-  assert.match(rule(".band-slot"), /border-bottom: 2px solid/);
-  assert.doesNotMatch(rule(".band-item"), /border-left|machine-color/);
+test("行は囲まず、空白だけで区切る。マシンの色の縦線は無い（#234）", () => {
+  for (const sel of [".band-slot", ".band-item", ".tab-row"])
+    assert.doesNotMatch(
+      rule(sel),
+      /border(-(top|right|bottom|left))?:|machine-color/,
+    );
+  assert.match(css, /\n\.tab-rows \{[^}]*gap: 3px;/);
 });
 
 test("App が出すものがあるときは、タブの段の下に、App が描く場所を別の段で出す（#284）", () => {
@@ -119,10 +111,10 @@ test("断られた理由は流れの中に置き、箱の clip で切り取ら�
   assert.ok(tsx.indexOf('class="band-rename-error"') > slotEnd);
 });
 
-test("段の区切りは、見出しの下の線と同じ 2px の濃い線に、真ん中の短い棒を足したもの（#303）", () => {
+test("段の区切りは、目立たない細い線に、真ん中の短い棒を足したもの（#303）", () => {
   assert.match(
     css,
-    /\n\.app-side \{[^}]*border-top: 2px solid var\(--color-border-strong\);/,
+    /\n\.app-side \{[^}]*border-top: 1px solid var\(--glass-line\);/,
   );
   // 棒は、つまみにポインタが乗ったときだけではなく、いつも見せる
   assert.match(

@@ -14,6 +14,7 @@ import {
   CardError,
   CardActions,
 } from "../../components/Card.tsx";
+import { glass } from "../../components/Glass.tsx";
 
 /** 知らせ 1 つ。 */
 export interface Notice {
@@ -42,7 +43,12 @@ export function Notices(props: {
     <div class="card-notices" data-overlay="">
       <For each={props.notices}>
         {(n) => (
-          <aside class="card card-notice" role="alert" aria-label={n.title}>
+          <aside
+            class="card card-notice"
+            {...glass("float")}
+            role="alert"
+            aria-label={n.title}
+          >
             <CardBody>
               <CardTitle level={2}>{n.title}</CardTitle>
               <Show when={n.text}>

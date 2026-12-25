@@ -31,6 +31,7 @@ import type { ConfigMachine } from "../../features/sessions/machines.ts";
 import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
 import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
+import { paneMachine } from "../../features/sessions/paneMachine.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
 // 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
@@ -311,6 +312,11 @@ function MainWindow(props: {
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
+  createEffect(() => {
+    const error = ports.ground.imageError();
+    if (error !== undefined)
+      setFocusError({ title: T("notice.windowImage.title"), error });
+  });
   const notices = createNotices({
     shortcutProblems: props.shortcutProblems,
     passkeyRejected: props.passkeyRejected,
@@ -364,6 +370,9 @@ function MainWindow(props: {
       litSidebar={resize.lit("sidebar")}
       litTabs={resize.lit("tabs")}
       machineColor={sessions.colors()[workspaces.focus()?.target ?? ""]}
+      ground={ports.ground}
+      zoom={scale.scale}
+      groundRef={(el) => (els.ground = el)}
       onSidebarResize={(e) => resize.dragBorder("sidebar", e)}
       onSidebarResizeReset={() => resize.resetSize("sidebar")}
       sidebar={
@@ -429,11 +438,13 @@ function MainWindow(props: {
           db={db}
           proxy={proxy}
           labelOf={sessions.labelOf}
+          machineOf={(target) => paneMachine(sessions, target)}
           bookmarks={bookmarks}
           focusUi={focusUi}
           sidebar={appSide.host}
           litSplit={resize.litSplit()}
           scale={scale.scale}
+          ground={() => els.ground}
           setFocusError={setFocusError}
         />
       }

@@ -42,7 +42,8 @@
   flex-direction: column;
   gap: 8px;
   padding-bottom: 4px;
-  background: var(--card-bg);
+  background: var(--glass-float-face-dense);
+  border-radius: var(--radius-8);
 }
 .row {
   display: grid;
@@ -58,7 +59,7 @@
 }
 .keys {
   white-space: nowrap;
-  color: var(--gh-accent-text);
+  color: var(--color-accent-text);
   font-family: var(--font-mono);
   font-size: var(--text-caption);
 }

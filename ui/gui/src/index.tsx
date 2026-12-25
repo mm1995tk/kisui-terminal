@@ -53,6 +53,9 @@ import {
 } from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
 import { setPaneGap } from "#base/panes/gap.ts";
+import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
+import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
+import { startWindowGround } from "./ui/modules/window-ground/ground.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 import { watchWebMenu } from "./ui/components/webMenu.ts";
@@ -96,7 +99,16 @@ if (label !== POPUP_LABEL) {
   } catch (e) {
     console.error("could not read gui.panes.gap", e);
   }
+  document.documentElement.style.setProperty(
+    "--pane-page-inset",
+    `${PAGE_INSET}px`,
+  );
 }
+/** Window の地（後ろのデスクトップか画像）を決め、外観（ライト・ダーク）を画面に伝える */
+const ground = await startWindowGround(
+  tauriWindowGround(label ?? ""),
+  label !== POPUP_LABEL,
+);
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
@@ -108,6 +120,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     page: tauriDetachedPage(label),
     db: (tab) => tauriDetachedDb(label, tab),
     request: tauriDetachedRequest(),
+    ground,
   };
   try {
     // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めなければ、Terminal tab は描かない（ページは出せる）
@@ -123,9 +136,10 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   render(() => <DetachedWindowPage os={os} appViews={APP_VIEWS} />, root);
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
-  // 履歴の一覧だけを出す（ターミナルは使わない）。Dialog は透明で、カードの丸い角の外は地を塗らない
+  // 履歴の一覧だけを出す（ターミナルは使わない）。Window は透明で、カードの丸い角の外は地を塗らない
   document.documentElement.style.background = "transparent";
-  document.body.style.background = "transparent";
+  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui/components/glass.css）
+  if (!ground.desktop()) document.documentElement.dataset.ground = "none";
   const { ClipboardUtilityPage } =
     await import("./ui/utilities/clipboard/page.tsx");
   render(
@@ -133,6 +147,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
       <ClipboardUtilityPage
         os={tauriClipboardPopup}
         list={listClipboardHistory}
+        desktop={ground.desktop()}
       />
     ),
     root,
@@ -160,6 +175,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     updates: tauriUpdates,
     exportFile: tauriExportFile,
     dbConfig: tauriDbConfig,
+    ground,
   };
   // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めないと Dialog が真っ白になるので、理由を出す
   try {

@@ -1,9 +1,10 @@
-/* Detached Window のリーダーの案内（DetachedLeaderMenu.tsx。#614）。Window の下に 1 行 */
+/* Detached Window のリーダーの案内（DetachedLeaderMenu.tsx。#614）。Window の下に 1 行。面は glass.css。
+   高さと下の余白は DETACHED_MENU_HEIGHT と合わせる */
 .detached-menu {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: var(--space-8);
+  right: var(--space-8);
+  bottom: var(--space-8);
   z-index: 10;
   box-sizing: border-box;
   height: 36px;
@@ -14,9 +15,6 @@
   overflow: hidden;
   white-space: nowrap;
   font-size: var(--text-caption);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
 }
 
 .detached-menu-row {

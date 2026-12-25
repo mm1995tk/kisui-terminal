@@ -2,6 +2,7 @@
 // 言語は上の道具の「Language」で en と ja を切り替える。
 import { FORCE_REMOUNT } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
+import { createEffect } from "solid-js";
 import { createDecorator, type Preview } from "storybook-solidjs-vite";
 
 import { isLang, lang, setLang } from "../ui/gui/src/i18n/index.ts";
@@ -9,6 +10,7 @@ import "../ui/gui/src/ui/styles/theme.css";
 import "../ui/gui/src/ui/styles/tokens.css";
 import "../ui/gui/src/ui/styles/focus.css";
 import "../ui/gui/src/ui/styles/fonts.ts";
+import "../ui/gui/src/ui/modules/window-ground/window-ground.css";
 import "./preview.css";
 
 // 文（T）は、部品を作ったときの言語で引く（アプリでは起動のあとに言語は変わらない）。
@@ -23,8 +25,31 @@ const withLang = createDecorator((Story, context) => {
   return Story();
 });
 
+// 外観（ライト・ダーク）。アプリでは Mac の設定に付いて変わる（ui/modules/window-ground/ground.ts）
+const withAppearance = createDecorator((Story, context) => {
+  createEffect(() => {
+    const root = document.documentElement;
+    root.dataset.appearance = context.globals.appearance as string;
+    root.dataset.ground = "image";
+    root.dataset.groundTone = root.dataset.appearance;
+  });
+  return Story();
+});
+
 const preview: Preview = {
   globalTypes: {
+    appearance: {
+      description: "light / dark",
+      toolbar: {
+        title: "Appearance",
+        icon: "mirror",
+        items: [
+          { value: "dark", title: "Dark" },
+          { value: "light", title: "Light" },
+        ],
+        dynamicTitle: true,
+      },
+    },
     lang: {
       description: "ui-language",
       toolbar: {
@@ -38,8 +63,8 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { lang: "en" },
-  decorators: [withLang],
+  initialGlobals: { lang: "en", appearance: "dark" },
+  decorators: [withLang, withAppearance],
   parameters: {
     // 地はアプリと同じ（preview.css）。Storybook の背景の切り替えは使わない
     backgrounds: { disable: true },

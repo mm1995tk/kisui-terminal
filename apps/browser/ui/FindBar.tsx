@@ -8,6 +8,7 @@ import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
 import { isCancelKey } from "#gui/ui/components/cancelKey.ts";
 import { usePorts } from "#gui/ui/ports.ts";
+import { glass } from "#gui/ui/components/Glass.tsx";
 import "./browser.css";
 
 /** 打ち終えるのを待つ時間（ミリ秒）。打つたびにページで探さないように。 */
@@ -61,6 +62,7 @@ export function FindBar(props: {
   return (
     <div
       class="find-bar"
+      {...glass("float", "small")}
       data-overlay=""
       role="search"
       aria-label={T("find.label")}

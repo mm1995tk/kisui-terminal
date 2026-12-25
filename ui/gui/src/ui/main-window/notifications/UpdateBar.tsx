@@ -16,6 +16,7 @@ import {
   CardError,
   CardActions,
 } from "../../components/Card.tsx";
+import { glass } from "../../components/Glass.tsx";
 
 export function UpdateBar(props: { updates: Updates }): JSX.Element {
   const u = props.updates;
@@ -26,6 +27,7 @@ export function UpdateBar(props: { updates: Updates }): JSX.Element {
       {(info) => (
         <aside
           class="card card-notice"
+          {...glass("float")}
           role="status"
           aria-label={T("update.label")}
         >

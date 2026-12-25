@@ -12,6 +12,7 @@ export function samePlace(a: Placement | null, b: Placement | null): boolean {
     a.w === b.w &&
     a.h === b.h &&
     a.vw === b.vw &&
+    a.r === b.r &&
     a.vh === b.vh
   );
 }

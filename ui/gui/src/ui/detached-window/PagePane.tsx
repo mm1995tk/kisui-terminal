@@ -3,7 +3,11 @@
 import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
 
 import type { PaneView } from "#base/panes/app.ts";
-import { PAGE_INSET, type Bounds } from "#apps/browser/ui/overlay.ts";
+import {
+  PAGE_INSET,
+  pageRadius,
+  type Bounds,
+} from "#apps/browser/ui/overlay.ts";
 import type { DetachedPages } from "./pages.ts";
 
 /** 内蔵ブラウザのタブ id のページを出す Pane。 */
@@ -31,7 +35,7 @@ export function PagePane(props: {
     };
   };
   onMount(() => {
-    onCleanup(pages.add(id, rect));
+    onCleanup(pages.add(id, rect, () => (props.alone() ? 0 : pageRadius())));
     view.focusRef(() => pages.focus(id));
     onCleanup(() => view.focusRef(undefined));
   });

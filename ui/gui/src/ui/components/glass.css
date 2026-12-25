@@ -1,0 +1,162 @@
+/* リキッドグラスの面（Glass.tsx）。実装はここだけ。どの画面も、要素に data-glass を付けて使い、面・縁・影・字の色を自分では書かない。
+   値は ui/styles/tokens.css の --glass-*。使い分けは docs/design/design-system.md の「リキッドグラス」。
+   - plate：地に敷く面（サイドバー・グリッド）。後ろのデスクトップ（か画像）が透ける。中身は上に重ねて置く
+   - float：重ねて出す面（Dialog・メニュー・案内・知らせ・トースト）
+   - on：plate の上に置く中身（サイドバーの一覧・Pane の上の端の帯）。自分では面を描かない */
+
+/* どの面の上でも同じ：字・線・入力欄の色を、面の上で読める色に替える（中の部品は、いつもの役割の名前で書いたまま） */
+[data-glass] {
+  --color-text: var(--glass-text);
+  --color-text-strong: var(--glass-text);
+  --color-text-muted: var(--glass-text-muted);
+  --color-text-dim: var(--glass-text-muted);
+  --color-border: color-mix(in srgb, var(--color-ink) 14%, transparent);
+  --color-border-strong: color-mix(in srgb, var(--color-ink) 26%, transparent);
+  --color-guide: var(--glass-line);
+  --color-field: var(--glass-field);
+  --color-surface: transparent;
+  --connection-down: var(--glass-text-muted);
+  --state-danger: var(--glass-danger);
+  color: var(--glass-text);
+}
+
+/* 敷く面と重ねる面 */
+[data-glass="plate"],
+[data-glass="float"] {
+  box-sizing: border-box;
+  border: 0;
+}
+[data-glass="plate"] {
+  border-radius: var(--radius-plate);
+  background:
+    linear-gradient(var(--glass-tone, transparent) 0 0),
+    linear-gradient(var(--glass-face) 0 0),
+    linear-gradient(var(--glass-veil-on-dark) 0 0);
+  box-shadow: var(--shadow-glass-edge), var(--shadow-glass);
+}
+html[data-ground-tone="light"] [data-glass="plate"] {
+  background:
+    linear-gradient(var(--glass-tone, transparent) 0 0),
+    linear-gradient(var(--glass-face) 0 0),
+    linear-gradient(var(--glass-veil-on-light) 0 0);
+}
+/* デスクトップが透けて見える Window では、ぼかしと縁の光は、後ろに敷いた OS のリキッドグラスが描く（window_ground.rs）。
+   画像を敷く Window では、ぼかした画像を面の後ろに敷く（modules/window-ground/） */
+html[data-ground="desktop"] [data-glass="plate"] {
+  background:
+    linear-gradient(var(--glass-tone, transparent) 0 0),
+    linear-gradient(var(--glass-veil-on-any) 0 0);
+  box-shadow: none;
+}
+
+[data-glass="float"] {
+  border-radius: var(--radius-plate);
+  background: var(--glass-float-face);
+  box-shadow: var(--shadow-glass-edge), var(--shadow-glass-float);
+  -webkit-backdrop-filter: var(--glass-float-blur);
+  backdrop-filter: var(--glass-float-blur);
+}
+/* 小さい面（メニュー・トースト・1 行の案内） */
+[data-glass="float"][data-size="small"] {
+  border-radius: var(--radius-14);
+}
+/* 内蔵ブラウザのページ（別の webview）と、ほかのアプリは、CSS ではぼかせない。上に重ねている間は、透けないようにする */
+html:is([data-page-overlay], [data-ground="none"]) [data-glass="float"] {
+  background: var(--glass-float-face-dense);
+}
+
+/* 敷く面の上に置く中身。字が、後ろの明るい所に重なっても読めるようにする */
+[data-glass="on"] {
+  text-shadow: var(--glass-text-shadow);
+}
+html[data-appearance="light"] [data-glass="on"] {
+  text-shadow: none;
+}
+
+/* マシンの色で字や丸を描くときは、--machine-color ではなく --machine-ink を使う。明るい面の上では、暗くして読めるようにする */
+[data-glass] [style*="--machine-color"],
+[data-glass][style*="--machine-color"] {
+  --machine-ink: var(--machine-color);
+}
+html[data-appearance="light"] [data-glass] [style*="--machine-color"],
+html[data-appearance="light"] [data-glass][style*="--machine-color"] {
+  --machine-ink: color-mix(
+    in srgb,
+    var(--machine-color) 62%,
+    var(--glass-shade)
+  );
+}
+
+/* 選んでいる行・確かめている行では、丸は元の色、字はほかの字と同じ白 */
+html[data-appearance]
+  [data-glass]
+  :is([aria-selected="true"], [data-confirming])
+  [style*="--machine-color"] {
+  --machine-ink: var(--machine-color);
+}
+html[data-appearance]
+  [data-glass]
+  :is([aria-selected="true"], [data-confirming])
+  .card-row-state[style*="--machine-color"] {
+  --machine-ink: var(--state-select-text);
+}
+
+/* == 行の面。キーで選んでいる行（listbox の option・キーのある tree の treeitem・開いているメニューの項目）は、どの面の上でも、青い面に白い字。確かめている行（閉じる・消す）は、それより優先して赤い面 == */
+:is(
+  [data-glass]
+    [role="listbox"]
+    [role="option"]:not(.switch-row)[aria-selected="true"],
+  [data-glass] [role="tree"]:focus [role="treeitem"][aria-selected="true"],
+  .sidebar-column[data-col="tab"][data-switching] .tab-row[data-selected],
+  .sidebar-column[data-col="ws"]
+    .switcher-rows
+    .switch-row[aria-selected="true"],
+  .sidebar-column .tab-row[data-held],
+  .popup-menu-item:focus
+):not([data-confirming]) {
+  --row-face: var(--state-select-face);
+}
+:is(
+  [data-glass] .card-rows [data-confirming],
+  .tab-row[data-confirming],
+  .switcher-rows .switch-row[data-confirming],
+  .band-ask
+) {
+  --row-face: var(--state-confirm-face);
+  --state-danger: var(--state-confirm-line);
+  box-shadow: inset 0 0 0 1px var(--state-confirm-line);
+}
+:is(
+  [data-glass]
+    [role="listbox"]
+    [role="option"]:not(.switch-row)[aria-selected="true"],
+  [data-glass] [role="tree"]:focus [role="treeitem"][aria-selected="true"],
+  .sidebar-column[data-col="tab"][data-switching] .tab-row[data-selected],
+  .sidebar-column[data-col="ws"]
+    .switcher-rows
+    .switch-row[aria-selected="true"],
+  .sidebar-column .tab-row[data-held],
+  .popup-menu-item:focus,
+  [data-glass] .card-rows [data-confirming],
+  .tab-row[data-confirming],
+  .switcher-rows .switch-row[data-confirming],
+  .band-ask
+) {
+  --color-text: var(--state-select-text);
+  --color-text-strong: var(--state-select-text);
+  --color-text-muted: var(--state-select-text-muted);
+  --color-text-dim: var(--state-select-text-muted);
+  --color-accent-text: var(--state-select-text);
+  --color-border: var(--state-select-line);
+  --color-border-strong: var(--state-select-line);
+  --card-text: var(--state-select-text);
+  --card-muted: var(--state-select-text-muted);
+  --sidebar-text: var(--state-select-text);
+  --sidebar-muted: var(--state-select-text-muted);
+  --glass-mark: var(--state-select-text);
+  /* 青い面・赤い面は、ライトでもダークでも同じ色なので、上に置く状態の丸なども、いつもダークの色にする */
+  color-scheme: dark;
+  outline: none;
+  background: var(--row-face);
+  color: var(--state-select-text);
+}

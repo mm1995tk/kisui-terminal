@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { fromAlias, portOfUrl, toAlias } from "./loopback.ts";
+import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
 
 /** プロキシ（Go）と同じ例。 */
 const cases = JSON.parse(
@@ -33,6 +33,13 @@ describe("ループバックの別名", () => {
       "http://localhost:3000/a?b=1#c",
     );
     assert.equal(fromAlias(url, []), url);
+  });
+
+  it("ループバックの URL かを見分ける", () => {
+    for (const [original] of cases.aliases)
+      assert.equal(isLoopback(original), true, original);
+    for (const url of ["https://example.com/", "about:blank", "", "not a url"])
+      assert.equal(isLoopback(url), false, url);
   });
 
   it("省いたポートは、既定のポート", () => {

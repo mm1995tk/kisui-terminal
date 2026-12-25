@@ -8,6 +8,7 @@ import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { isComposingKey } from "#gui/features/commands/ime.ts";
 import { dbHistoryKey } from "../../features/keys.ts";
+import { glass } from "#gui/ui/components/Glass.tsx";
 import styles from "./DbTree.module.css";
 
 /** 選択肢の字（null は「DB の既定」） */
@@ -98,12 +99,17 @@ export function DbSchemaPicker(props: {
       />
       <Show
         when={shown().length > 0}
-        fallback={<p class={styles.note}>{T("db.schemaPicker.noMatch")}</p>}
+        fallback={
+          <p class={styles.note} {...glass("float", "small")}>
+            {T("db.schemaPicker.noMatch")}
+          </p>
+        }
       >
         <ul
           id="db-schema-picker-list"
           ref={list}
           class={styles.pickerList}
+          {...glass("float", "small")}
           role="listbox"
           aria-label={T("db.schemaPicker.list")}
         >

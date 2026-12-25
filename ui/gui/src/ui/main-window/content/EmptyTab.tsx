@@ -24,7 +24,7 @@ import { ICON } from "../sidebar/icons.ts";
 import { emptyTabKey } from "./emptyTabKey.ts";
 import styles from "./EmptyTab.module.css";
 import { MachineDot, MachineList } from "./MachineList.tsx";
-import { stepMachine } from "./machineStep.ts";
+import { stepMachine } from "../../../features/sessions/machineStep.ts";
 
 const KIND_ICON: Readonly<Record<NewPaneKind, string>> = {
   terminal: ICON.terminal,

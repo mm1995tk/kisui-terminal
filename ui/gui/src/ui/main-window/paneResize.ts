@@ -30,6 +30,7 @@ import {
   sizeOf,
   withoutSize,
   withSize,
+  WINDOW_EDGE,
   type Border,
   type PaneSizes,
 } from "./panes.ts";
@@ -284,14 +285,15 @@ export function createPaneResize(deps: {
   function dragBorder(border: "sidebar", e: PointerEvent) {
     const box = els.app;
     if (e.button !== 0 || !box) return;
-    // つまみは Pane border の右の隙間にあるので、つかんだ位置と Pane border の差を覚えて、動かし始めに Pane border が跳ねないようにする
-    // （Pane border の位置は、覚えた値ではなく画面に出ているつまみの左端から取る。Window が狭いと CSS が幅を縮めているため）
+    // つまみはサイドバーの面の右の隙間にあるので、つかんだ位置と面の右の端の差を覚えて、動かし始めに面が跳ねないようにする
+    // （面の端の位置は、覚えた値ではなく画面に出ているつまみの左端から取る。Window が狭いと CSS が幅を縮めているため）
     const grab =
       e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left;
+    const edge = Math.min(WINDOW_EDGE, paneGap());
     trackPointer(border, e, (ev) => {
       const r = box.getBoundingClientRect();
       changeSizes(
-        withSize(sizes(), border, ev.clientX - r.left - grab, maxOf()),
+        withSize(sizes(), border, ev.clientX - r.left - edge - grab, maxOf()),
       );
     });
   }

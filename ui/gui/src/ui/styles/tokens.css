@@ -5,11 +5,11 @@
 :root {
   /* == 色：地と字と縁 == */
 
-  /* Dialog の地。ターミナルとエディタの地と同じ */
+  /* 地の上に薄く重ねる色のもと（ライトは黒、ダークは白）。color-mix で薄めて使う */
+  --color-ink: light-dark(#000000, #ffffff);
+  /* 地。ターミナルとエディタの地と同じ */
   --color-bg: var(--gh-bg);
-  /* Pane を並べる地（Pane のすき間に見える）。サイドバーの地と同じ */
-  --color-ground: var(--gh-bg-side);
-  /* 地から浮かせるもの（カード・知らせ）の地 */
+  /* Pane の中で、地から浮かせるもの（カード）の地 */
   --color-surface: var(--gh-bg-raised);
   /* 入力欄と、等幅で出す長いエラーの地 */
   --color-field: var(--gh-bg-field);
@@ -17,41 +17,45 @@
   --color-border: var(--gh-border);
   /* 押せるもの・入力欄の縁 */
   --color-border-strong: var(--gh-border-strong);
-  /* Dialog の地の上の本文 */
+  /* その地の上の本文 */
   --color-text: var(--gh-text);
-  /* カードの中の字と見出し */
+  /* 面の上の字と、見出し */
   --color-text-strong: var(--gh-text-strong);
   /* 補いの字（入力欄のラベル・説明・状態） */
   --color-text-muted: var(--gh-text-muted);
+  /* アイコン・リンク・印の青い字 */
+  --color-accent-text: var(--gh-accent-text);
+  /* 入れ子を示す縦線 */
+  --color-guide: var(--gh-indent-guide);
+  /* 動画の後ろの地 */
+  --color-video-bg: #000000;
+  /* PDF の後ろの地（紙の色） */
+  --color-paper-bg: #ffffff;
   /* さらに退いた字。未接続の丸の縁 */
   --color-text-dim: var(--gh-text-dim);
-  /* 主の操作（主ボタン）の地 */
+  /* 印の青（つまみの棒・進み具合の線・チェックの印） */
   --color-accent: var(--gh-accent);
-  /* 主ボタンにポインタが乗ったときの地 */
-  --color-accent-hover: var(--gh-accent-hover);
   /* accent の地の上の字 */
   --color-on-accent: var(--gh-on-accent);
   /* 真ん中の Dialog の後ろを暗くする幕 */
-  --color-backdrop: rgba(11, 12, 15, 0.6);
-  /* 後ろを触れたまま重ねるもの（右下の知らせ）の影 */
-  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --color-backdrop: light-dark(rgb(20 26 40 / 26%), rgb(11 12 15 / 44%));
+  /* つかんで持ち上げたもの・Pane の中で重ねるものの影 */
+  --shadow-raised: 0 8px 24px light-dark(rgb(0 0 0 / 24%), rgb(0 0 0 / 50%));
+  /* スクロールする中身の上に固定したものの、下に落とす影 */
+  --shadow-sticky: 0 6px 8px -4px light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%));
 
-  /* == ボタン（GitHub のボタンに合わせる） == */
+  /* == ボタン（両端の丸い形。色は macOS に合わせる） == */
 
-  /* ボタンの地 */
-  --button-bg: var(--gh-bg-hover);
+  /* ボタンの地。後ろの色がわずかに透ける */
+  --button-bg: color-mix(in srgb, var(--color-ink) 12%, transparent);
   /* ポインタが乗ったボタンの地 */
-  --button-bg-hover: var(--gh-border);
-  /* ボタンの縁。地からうっすら浮かせる */
-  --button-border: rgba(240, 246, 252, 0.1);
-  /* ポインタが乗ったボタンの縁 */
-  --button-border-hover: var(--gh-text-muted);
+  --button-bg-hover: color-mix(in srgb, var(--color-ink) 18%, transparent);
   /* ボタンの字の太さ */
   --button-weight: 500;
   /* 主ボタンの地 */
-  --button-primary-bg: var(--gh-btn-primary);
+  --button-primary-bg: var(--gh-blue);
   /* ポインタが乗った主ボタンの地 */
-  --button-primary-bg-hover: var(--gh-btn-primary-hover);
+  --button-primary-bg-hover: var(--gh-blue-hover);
   /* 主ボタンの字 */
   --button-primary-text: var(--gh-on-accent);
   /* 消す・終わらせる・捨てるボタンの地 */
@@ -64,17 +68,29 @@
   /* == 状態（意味は docs/design/design-system.md の「状態」） == */
 
   /* hover：押せるものの上にポインタがある */
-  --state-hover-bg: var(--gh-bg-hover);
+  --state-hover-bg: color-mix(in srgb, var(--color-ink) 9%, transparent);
   /* フォーカス：キーの行き先を示す枠の色 */
-  --state-focus-ring: var(--gh-accent);
+  --state-focus-ring: var(--color-accent);
   /* キーボードで移ったフォーカス（focus-visible）の枠の太さ */
   --state-focus-ring-width: 2px;
   /* その枠と部品の間 */
   --state-focus-ring-offset: 2px;
-  /* 選択：Dialog の一覧で選んでいる行の地 */
-  --state-selected-bg: var(--gh-bg-hover);
-  /* 選択：Dialog の一覧で選んでいる行の枠 */
+  /* 選択：操作の対象として選んでいるが、キーは今その一覧に無い行の地 */
+  --state-selected-bg: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  /* 選択：選んでいるものを囲む線（Pane の中の一覧・選択肢） */
   --state-selected-outline: var(--gh-accent);
+  /* 選択：キーで選んでいる行の面。上の字は --state-select-text */
+  --state-select-face: var(--gh-blue);
+  /* 選択：その面の上の字 */
+  --state-select-text: var(--gh-on-accent);
+  /* 選択：その面の上の、補いの字 */
+  --state-select-text-muted: rgb(255 255 255 / 84%);
+  /* 選択：その面の上の、縁の線 */
+  --state-select-line: rgb(255 255 255 / 50%);
+  /* 確かめている行（閉じる・消す）の面。上の字は --state-select-text */
+  --state-confirm-face: #6b2a35;
+  /* 確かめている行の縁の線と、その上の「消す」の字 */
+  --state-confirm-line: #ffb3ad;
   /* 無効・処理中：押せないものの濃さ */
   --state-disabled-opacity: 0.5;
   /* 成功：済んだ・できた（意味だけを先に決めた。まだ使う部品は無い） */
@@ -152,19 +168,129 @@
 
   /* == 角の丸み（名前の数は px） == */
 
+  /* 押せる小さい部品で、両端を丸くするもの（ボタン・URL の欄） */
+  --radius-pill: 999px;
   /* キーの印 */
   --radius-4: 4px;
   /* 小さいアイコンのボタン */
   --radius-6: 6px;
-  /* ボタン・入力欄・行 */
+  /* 入力欄・Dialog の行 */
   --radius-8: 8px;
-  /* カード */
+  /* Pane の中のカード・枠 */
   --radius-12: 12px;
+  /* 浮かべる小さい面（メニュー・トースト） */
+  --radius-14: 14px;
+  /* 面の中に置くもの（Pane と、サイドバーの行） */
+  --radius-18: 18px;
+  /* 外の面（サイドバー・グリッド・Dialog）。中に置くものの丸みに、面の中の余白を足して、2 つの角の中心をそろえる */
+  --radius-plate: calc(var(--radius-18) + var(--plate-pad));
 
-  /* == Pane の並び == */
+  /* == Window の余白 == */
 
-  /* Pane どうしと、Pane と Window の端の間のすき間。設定の [gui.panes] gap で変わる（base/panes/gap.ts） */
-  --pane-gap: var(--space-8);
-  /* Pane の角の丸み。すき間がこれより狭いときは、すき間と同じ（0 なら角を丸めない） */
-  --pane-radius: min(var(--radius-8), var(--pane-gap));
+  /* Window の端と、面の間。すき間の設定（--pane-gap）がこれより狭ければ、それに合わせる。panes.ts の WINDOW_EDGE と同じ */
+  --window-edge: min(4px, var(--pane-gap));
+  /* サイドバーの面と、グリッドの面の間。panes.ts の PLATE_BETWEEN と同じ */
+  --plate-between: var(--space-6);
+  /* グリッドの面の縁と、中の Pane の間。panes.ts の PLATE_PAD と同じ */
+  --plate-pad: var(--space-6);
+  /* Pane どうしの間。設定の [gui.panes] gap で変わる（base/panes/gap.ts） */
+  --pane-gap: var(--space-6);
+
+  /* == リキッドグラスの面（ui/components/Glass.tsx・glass.css） == */
+
+  /* 面の色。後ろの色のまま、白をわずかに重ねる */
+  --glass-face: rgb(255 255 255 / 13%);
+  /* 後ろの明るさが面の字と近いときに、字が読めるように重ねる色。どちらを使うかは glass.css（後ろが明るいとき） */
+  --glass-veil-on-light: light-dark(
+    rgb(255 255 255 / 26%),
+    rgb(16 24 38 / 66%)
+  );
+  /* 同じく、後ろが暗いとき */
+  --glass-veil-on-dark: light-dark(rgb(255 255 255 / 54%), transparent);
+  /* 同じく、後ろの明るさが分からないとき（デスクトップが透けて見える Window） */
+  --glass-veil-on-any: light-dark(rgb(255 255 255 / 40%), rgb(20 23 36 / 42%));
+  /* グリッドの面に重ねる色。中の Pane を引き立てる */
+  --glass-well: light-dark(rgb(30 40 66 / 14%), rgb(6 7 20 / 24%));
+  /* 面の後ろに敷く画像のぼかし（modules/window-ground/）。形の境目が、面の中でも見分けられる弱さ */
+  --glass-blur: blur(5px) saturate(1.15);
+  /* 上下の縁の、細い明るい線 */
+  --glass-edge-line: light-dark(rgb(255 255 255 / 92%), rgb(198 203 255 / 72%));
+  /* その線から、面の内側へ消える光 */
+  --glass-edge-fade: light-dark(rgb(255 255 255 / 40%), rgb(198 203 255 / 30%));
+  /* 面の外側の、細い暗い線 */
+  --glass-edge-out: light-dark(rgb(20 30 50 / 34%), rgb(4 5 14 / 55%));
+  /* 縁の光（上の 2 つを、上下の縁に引いたもの） */
+  --shadow-glass-edge:
+    inset 0 0.5px 0 var(--glass-edge-line),
+    inset 0 1px 3px -0.5px var(--glass-edge-fade),
+    inset 0 -0.5px 0 var(--glass-edge-line),
+    inset 0 -1px 3px -0.5px var(--glass-edge-fade);
+  /* 面を地から浮かせる影 */
+  --shadow-glass:
+    0 0 0 0.5px var(--glass-edge-out), 0 2px 10px rgb(0 0 0 / 14%);
+  /* 重ねて出す面（Dialog・メニュー・案内・知らせ）の色。下の字と混ざらないように、敷く面より濃い */
+  --glass-float-face: light-dark(rgb(244 246 250 / 76%), rgb(44 47 62 / 72%));
+  /* 同じく、後ろをぼかせない所（内蔵ブラウザのページの上） */
+  --glass-float-face-dense: light-dark(
+    rgb(244 246 250 / 95%),
+    rgb(44 47 62 / 95%)
+  );
+  /* 重ねて出す面の後ろのぼかし */
+  --glass-float-blur: blur(22px) saturate(1.5);
+  /* 重ねて出す面の影 */
+  --shadow-glass-float:
+    0 0 0 0.5px var(--glass-edge-out), 0 10px 34px rgb(0 0 0 / 34%);
+  /* 動いて Pane の上に重なる面（Workspace switcher のタブの一覧）の、不透明な色 */
+  --glass-solid: light-dark(#dfe5ec, #41435a);
+  /* 奥にある面（Workspace switcher のワークスペースの一覧）に重ねる色 */
+  --glass-far: light-dark(rgb(40 60 90 / 16%), rgb(0 0 0 / 22%));
+  /* 面の上の字 */
+  --glass-text: light-dark(rgb(0 0 0 / 90%), rgb(255 255 255 / 96%));
+  /* 面の上の、補いの字 */
+  --glass-text-muted: light-dark(rgb(0 0 0 / 68%), rgb(255 255 255 / 82%));
+  /* 面の上の白い字の影。明るい所に重なっても、形が残るようにする（ダークのときだけ） */
+  --glass-text-shadow: 0 0.5px 1.5px rgb(8 10 24 / 40%);
+  /* 面の上の、失敗・消すの字 */
+  --glass-danger: light-dark(#b3261e, #ffb3ad);
+  /* 面の中を分ける、目立たない線 */
+  --glass-line: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  /* 面の上の入力欄の地 */
+  --glass-field: light-dark(rgb(255 255 255 / 62%), rgb(0 0 0 / 30%));
+  /* 今いるもの（今のタブ）の行の地 */
+  --glass-current: color-mix(in srgb, var(--color-ink) 11%, transparent);
+  /* 今いるもの（今のタブ）の、行の左端の印 */
+  --glass-mark: light-dark(#1a7f37, #7ee787);
+  /* 明るい面の上で、マシンの色を読めるように暗くするときに混ぜる色 */
+  --glass-shade: #000000;
+
+  /* == Pane == */
+
+  /* Pane の角の丸み。すき間が無ければ丸めない */
+  --pane-radius: min(var(--radius-18), calc(var(--pane-gap) * 9));
+  /* Pane の縁と、その中の内蔵ブラウザのページの間。ページの角を丸められない OS では、overlay.ts が広げる */
+  --pane-page-inset: 1px;
+  /* Pane の影。グリッドの面の上に、わずかに浮かせる */
+  --shadow-pane: 0 0 0 0.5px var(--glass-edge-out), 0 1px 4px rgb(0 0 0 / 18%);
+  /* キーを向けている Pane の影。まわりを青く光らせる */
+  --shadow-pane-focus:
+    0 0 0 2px rgb(88 166 255 / 40%), 0 2px 12px rgb(0 0 0 / 24%);
+  /* キーを向けている Pane の縁の線（Focus frame） */
+  --pane-focus-line: var(--gh-accent-text);
+  /* Pane の上の縁の、細い光 */
+  --shadow-pane-rim: inset 0 0.5px 0 var(--glass-edge-fade);
+
+  /* == Pane の上部（マシンの名前・URL を出す帯） == */
+
+  /* 帯の高さ。低い Pane では細くする（% は Pane の高さ） */
+  --pane-head-h: clamp(26px, 20%, 34px);
+  /* 帯の地。グリッドの面を、少しだけ明るくする */
+  --pane-head-face: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
+  /* 帯の下の縁の線 */
+  --shadow-pane-head: inset 0 -1px 0
+    color-mix(in srgb, var(--color-ink) 7%, transparent);
+  /* 帯の上の入力欄の地 */
+  --pane-head-field: light-dark(rgb(255 255 255 / 42%), rgb(0 0 0 / 22%));
+  /* 帯の上の入力欄の縁 */
+  --shadow-pane-head-field: 0 0 0 0.5px
+    color-mix(in srgb, var(--color-ink) 16%, transparent);
 }
