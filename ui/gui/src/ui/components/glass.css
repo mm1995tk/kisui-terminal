@@ -16,6 +16,7 @@
   --color-field: var(--glass-field);
   --color-surface: transparent;
   --connection-down: var(--glass-text-muted);
+  --color-accent-text: var(--glass-accent-text);
   --state-danger: var(--glass-danger);
   color: var(--glass-text);
 }
@@ -73,17 +74,16 @@ html[data-appearance="light"] [data-glass="on"] {
   text-shadow: none;
 }
 
-/* マシンの色で字や丸を描くときは、--machine-color ではなく --machine-ink を使う。明るい面の上では、暗くして読めるようにする */
+/* マシンの色で字や丸を描くときは、--machine-color ではなく --machine-ink を使う。明るい面の上では、色合いを残したまま暗く、濃くして、
+   読めて見分けも付くようにする */
 [data-glass] [style*="--machine-color"],
 [data-glass][style*="--machine-color"] {
   --machine-ink: var(--machine-color);
 }
 html[data-appearance="light"] [data-glass] [style*="--machine-color"],
 html[data-appearance="light"] [data-glass][style*="--machine-color"] {
-  --machine-ink: color-mix(
-    in srgb,
-    var(--machine-color) 62%,
-    var(--glass-shade)
+  --machine-ink: oklch(
+    from var(--machine-color) var(--glass-ink-lightness) calc(c * 1.5) h
   );
 }
 

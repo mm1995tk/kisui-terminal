@@ -53,11 +53,19 @@ html[data-ground="desktop"] .window-ground-blur {
   filter: var(--glass-blur);
 }
 
+/* サイドバーの面を、右へ余分に伸ばす分。幅そのもの（--sidebar-w-eff）を動かすと、ドラッグで幅を変える間、動きが毎回やり直しになって
+   面が付いてこないので、動かすのは伸ばす分だけにする */
+@property --plate-extend {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Main Window。サイドバーの幅（--sidebar-w-eff）と開閉は、.app にある */
 .app > .window-ground > [data-at="sidebar"] {
   right: auto;
-  width: var(--sidebar-w-eff);
-  transition: width var(--switcher-move);
+  width: calc(var(--sidebar-w-eff) + var(--plate-extend));
+  transition: --plate-extend var(--switcher-move);
 }
 .app > .window-ground > [data-at="grid"] {
   --plate-x: calc(
@@ -74,5 +82,5 @@ html[data-ground="desktop"] .window-ground-blur {
 .app:has(> .sidebar-column[data-switching="ws"])
   > .window-ground
   > [data-at="sidebar"] {
-  width: calc(var(--sidebar-w-eff) + var(--radius-plate));
+  --plate-extend: var(--radius-plate);
 }

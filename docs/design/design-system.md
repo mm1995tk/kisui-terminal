@@ -91,7 +91,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - 補いの字（ラベル・説明・状態の文）は `--color-text-muted`。さらに退かせるもの（未接続）だけ `--color-text-dim`。
 - 面の上では、同じ名前が、面の上で読める色に替わる（`glass.css` が替える）。部品は、面の上に出るかどうかを気にせず、同じ名前で書く。
 - `--color-accent` は印（つまみの棒・進み具合の線・チェックの印）と Focus frame にだけ使う。強調したいだけの字には使わない。
-- マシンの色（`--machine-color`。`colors.ts` が決め、画面が style で入れる）は、どのマシンのものかを表す。状態の色としては使わない。面の上に字や丸を描くときは、`--machine-ink` で読む（明るい面の上では、読めるように暗くした色になる）。
+- マシンの色（`--machine-color`。`colors.ts` が決め、画面が style で入れる）は、どのマシンのものかを表す。状態の色としては使わない。面の上に字や丸を描くときは、`--machine-ink` で読む（明るい面の上では、色合いを残したまま、読めるように暗く濃くした色になる）。
 
 ### 余白・角
 
@@ -169,7 +169,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
 - **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
 - **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
-  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしと縁は OS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。画面は面の場所を測って渡すだけ。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしと縁は OS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。画面は面の場所を測って渡すだけ。Window の影は付けない（透ける Window の影は、見えている形から作られ、面の縁に暗い線が出るため。クリップボードの履歴の Window だけは、丸い角の形の影を付ける）。
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。

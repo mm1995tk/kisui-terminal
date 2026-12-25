@@ -179,7 +179,7 @@
 .machine[aria-checked="true"] {
   border-color: var(--machine-ink);
   background: color-mix(in srgb, var(--machine-ink) 16%, transparent);
-  color: var(--machine-ink);
+  color: var(--color-text-strong);
   font-weight: var(--weight-strong);
 }
 .machine[aria-checked="true"]::before {

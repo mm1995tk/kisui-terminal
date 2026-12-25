@@ -8,6 +8,8 @@
 //!   内蔵ブラウザのページと同じ（browser_frame.rs）。
 //! - フルスクリーンでは、後ろにデスクトップが無い（macOS は、黒い地の上に Window を置く）。画面は、出入りの知らせ
 //!   （`window-fullscreen`）を受けて、画像を敷いた地に替え、面を 1 つも渡さない。
+//! - 透かす Window（Main Window と Detached Window）には、影を付けない（`shadow: false`）。透ける Window の影は、AppKit が見えている形から
+//!   作るので、面の縁に沿って暗い線が出る（ページを出すと形が作り直され、線が出た）。浮いて見せる影は、リキッドグラスの view が描く。
 //! - macOS のほかは、Window を透かさない。画面は、いつも画像を敷く。
 
 use serde::{Deserialize, Serialize};
@@ -194,6 +196,10 @@ mod mac {
             round(v, p.r);
             browser_frame::place_view(&key(label, i), label, v, *p);
         }
+        // 影は、見えている形から作られる。画面が形を決めた後に、作り直させる（影のあるクリップボードの履歴の Window）
+        if let Some(w) = screen.window() {
+            w.invalidateShadow();
+        }
     }
 
     pub fn fill(screen: &NSView, mtm: MainThreadMarker, r: f64) {
@@ -201,14 +207,22 @@ mod mac {
         let Some(parent) = (unsafe { screen.superview() }) else {
             return;
         };
+        // リキッドグラスの view は、自分の丸い角の外にも、薄い影を描く。Window と同じ大きさなので、外の影が Window の四角い端で切れて
+        // 見える。丸く切る入れ物に入れて、外には何も描かせない（Window の影は、AppKit が見えている形から作る）
+        let clip = NSView::new(mtm);
+        browser_frame::round_corners(&clip, r, browser_frame::Corners::All);
         let v = plate(mtm);
         round(&v, r);
-        v.setFrame(parent.bounds());
-        v.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-        parent.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
+        clip.setFrame(parent.bounds());
+        v.setFrame(clip.bounds());
+        for view in [&*clip, &*v] {
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+        }
+        clip.addSubview(&v);
+        parent.addSubview_positioned_relativeTo(&clip, NSWindowOrderingMode::Below, None);
     }
 
     /// リキッドグラスの view を作る。明るさは、Window の外観（Mac のライト・ダーク）に付いて変わる。

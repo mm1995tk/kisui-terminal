@@ -66,6 +66,10 @@
   margin: calc(-1 * var(--space-16));
   padding: var(--space-16);
 }
+/* 知らせが無い間は、場所を取らない（padding の分だけ残ると、内蔵ブラウザのページの上に何か重なっていると見なされ、ページを操作できない） */
+.card-notices:not(:has(> *)) {
+  display: none;
+}
 
 /* Dialog（ModalCard）の 4 つの段（見出し・中身・status・Key footer）。中身以外は動かず、中身だけがスクロールする。
    段の境目には、カードの縁と同じ色の 1px の線を引く（GitHub の Dialog と同じ）。

@@ -152,6 +152,15 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     ),
     root,
   );
+  // 面は殻が敷いてある（window_ground.rs の fill）ので、渡すものは無い。カードを描き終えた形から、Window の影を作り直させる
+  if (ground.desktop())
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        ground
+          .plates([], window.innerWidth, window.innerHeight)
+          .catch((e) => console.error("could not refresh the shadow", e)),
+      ),
+    );
 } else {
   // メインウィンドウが外に頼むことの本物
   const ports: Ports = {

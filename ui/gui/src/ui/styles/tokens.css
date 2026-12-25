@@ -208,7 +208,7 @@
   /* 同じく、後ろが暗いとき */
   --glass-veil-on-dark: light-dark(rgb(255 255 255 / 54%), transparent);
   /* 同じく、後ろの明るさが分からないとき（デスクトップが透けて見える Window） */
-  --glass-veil-on-any: light-dark(rgb(255 255 255 / 40%), rgb(20 23 36 / 42%));
+  --glass-veil-on-any: light-dark(rgb(255 255 255 / 56%), rgb(20 23 36 / 58%));
   /* グリッドの面に重ねる色。中の Pane を引き立てる */
   --glass-well: light-dark(rgb(30 40 66 / 14%), rgb(6 7 20 / 24%));
   /* 面の後ろに敷く画像のぼかし（modules/window-ground/）。形の境目が、面の中でも見分けられる弱さ */
@@ -251,7 +251,9 @@
   /* 面の上の白い字の影。明るい所に重なっても、形が残るようにする（ダークのときだけ） */
   --glass-text-shadow: 0 0.5px 1.5px rgb(8 10 24 / 40%);
   /* 面の上の、失敗・消すの字 */
-  --glass-danger: light-dark(#b3261e, #ffb3ad);
+  --glass-danger: light-dark(#8c1d18, #ffb3ad);
+  /* 面の上の、アイコン・リンク・印の青い字 */
+  --glass-accent-text: light-dark(#0b3f88, #58a6ff);
   /* 面の中を分ける、目立たない線 */
   --glass-line: color-mix(in srgb, var(--color-ink) 22%, transparent);
   /* 面の上の入力欄の地 */
@@ -259,9 +261,9 @@
   /* 今いるもの（今のタブ）の行の地 */
   --glass-current: color-mix(in srgb, var(--color-ink) 11%, transparent);
   /* 今いるもの（今のタブ）の、行の左端の印 */
-  --glass-mark: light-dark(#1a7f37, #7ee787);
-  /* 明るい面の上で、マシンの色を読めるように暗くするときに混ぜる色 */
-  --glass-shade: #000000;
+  --glass-mark: light-dark(#0f5323, #7ee787);
+  /* 明るい面の上で、マシンの色（colors.ts）を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色のアイコンも 3 倍ほどの明るさの差になる */
+  --glass-ink-lightness: 0.4;
 
   /* == Pane == */
 

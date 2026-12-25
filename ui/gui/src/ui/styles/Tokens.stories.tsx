@@ -66,7 +66,8 @@ function Sample(props: { token: Token }): JSX.Element {
         style={{ width: v, height: "12px", background: "var(--color-accent)" }}
       />
     );
-  if (n.endsWith("-blur") || n.endsWith("-weight")) return <span />;
+  if (n.endsWith("-blur") || n.endsWith("-weight") || n.endsWith("-lightness"))
+    return <span />;
   if (n === "--state-disabled-opacity")
     return (
       <div style={{ ...box, background: "var(--color-accent)", opacity: v }} />

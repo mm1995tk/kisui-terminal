@@ -527,23 +527,18 @@ button.tab-main > .tab-l1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--tab-icon-color。TabRow.tsx） */
+/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--machine-color。TabRow.tsx）。明るさは glass.css が決める */
 .tab-icon {
   width: 16px;
   text-align: center;
   font-size: 15px;
-  color: var(--tab-icon-color, var(--sidebar-muted));
+  color: var(--sidebar-muted);
 }
-/* マシンの色は、明るい面の上では暗くして、形が読めるようにする。青い面・赤い面の行では、字と同じ白 */
-html[data-appearance="light"] .tab-icon {
-  color: color-mix(
-    in srgb,
-    var(--tab-icon-color, var(--sidebar-muted)) 62%,
-    var(--glass-shade)
-  );
+.tab-icon[style*="--machine-color"] {
+  color: var(--machine-ink);
 }
-html[data-appearance="light"]
-  :is(
+/* 青い面・赤い面の行では、字と同じ白 */
+:is(
     .sidebar-column[data-col="tab"] .tab-row[data-selected],
     .tab-row[data-confirming]
   )

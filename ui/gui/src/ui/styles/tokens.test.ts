@@ -33,9 +33,10 @@ const readRoot = (f: string) => readFileSync(new URL(f, root), "utf8");
 const code = (css: string) =>
   css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)/g, "url()");
 
-/** 直に書いた色：#…・rgb() などの関数・色の名前（white など。transparent と currentColor は色を決めないので除く） */
+/** 直に書いた色：#…・rgb() などの関数・色の名前（white など。transparent と currentColor は色を決めないので除く。
+    ほかの値から作る色（`oklch(from var(--…) …)`）も、直に書いた色ではない） */
 const RAW_COLOR =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\(|(?<![\w-])(?:white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|silver|navy|teal|gold|crimson|tomato|whitesmoke|gainsboro)(?![\w-])/gi;
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\((?!\s*from var\()|(?<![\w-])(?:white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|silver|navy|teal|gold|crimson|tomato|whitesmoke|gainsboro)(?![\w-])/gi;
 /** CSS の規則の中の、直に書いた色（値の所だけを見る。セレクタの #id などは見ない） */
 const rawColors = (css: string): string[] =>
   [...code(css).matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)].flatMap((m) =>
@@ -94,7 +95,7 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
   it("直に書いた色を見つける", () => {
     assert.deepEqual(
       rawColors(
-        "/* #fff */ #id { color: #FFF; background: url(a.png) rgb(0 0 0 / 5%); border-color: white; outline-color: transparent }",
+        "/* #fff */ #id { color: #FFF; background: url(a.png) rgb(0 0 0 / 5%); border-color: white; outline-color: transparent; fill: oklch(from var(--a) 0.4 c h) }",
       ),
       ["color: #FFF", "background: rgb(", "border-color: white"],
     );

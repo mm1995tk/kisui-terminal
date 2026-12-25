@@ -168,6 +168,7 @@ fn show(app: &AppHandle) {
         place(&w);
         let _ = w.emit_to(LABEL, EVENT_SHOWN, ());
         let _ = w.show();
+        platform::refresh_shadow(&w);
     }
     platform::focus(&w);
 }
@@ -360,6 +361,14 @@ mod platform {
         })
     }
 
+    /// 影を、今見えている形（丸い角のカード）から作り直させる。画面が描く前の四角い形の影が残ると、角の外に四角い跡が見える。
+    pub fn refresh_shadow(w: &WebviewWindow) {
+        let Ok(ptr) = w.ns_window() else { return };
+        // SAFETY: ns_window は、この Window の生きている NSWindow を指す。メインスレッドで使う
+        let win: &NSWindow = unsafe { &*ptr.cast::<NSWindow>() };
+        win.invalidateShadow();
+    }
+
     /// Window を NSPanel（NonactivatingPanel）に替え、全画面のアプリの上にも出せるようにする（#196）。
     /// tauri（tao）が作るのは NSWindow なので、実行時に NSPanel の子クラスへ替える。メインスレッドで呼ぶ。
     ///
@@ -482,6 +491,8 @@ mod platform {
     }
 
     pub fn make_panel(_w: &WebviewWindow) {}
+
+    pub fn refresh_shadow(_w: &WebviewWindow) {}
 
     pub fn remember_front_app() {}
 
