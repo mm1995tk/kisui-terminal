@@ -230,14 +230,11 @@ mod mac {
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObjectProtocol};
-    use objc2::MainThreadOnly;
-    use objc2::{msg_send, Message};
+    use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly, Message};
     use objc2_app_kit::{
         NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification, NSWindowOrderingMode,
     };
-    use objc2_foundation::{
-        NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize, NSString,
-    };
+    use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
     use objc2_web_kit::WKWebView;
 
     use super::{excess, page_in_window, Excess, Placement, WindowRect};
@@ -353,47 +350,80 @@ mod mac {
         });
     }
 
-    /// ページの中身の後ろに敷く view の名前。
-    const BACK: &str = "kisui-page-back";
+    define_class!(
+        /// ページ（WKWebView）の中身の後ろに敷く view。いつも、ページの地と同じ色で塗る。
+        ///
+        /// 色は、AppKit が塗り直しを頼んできたとき（`updateLayer`）に決める。このときだけ、色を決めるのに使われる外観（ライト・ダーク）が、
+        /// view の今の外観とそろう。ほかのときに決めると、アプリを起動したときの外観の色になる。外観が替わったときも、AppKit が頼んでくる。
+        // SAFETY: NSView に、子クラスの決まりは無い。Drop は実装していない
+        #[unsafe(super(NSView))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "KisuiPageBack"]
+        struct PageBack;
 
-    /// ページ（WKWebView）の中身の後ろに敷いてある view。
-    fn backing(page: &NSView) -> Option<Retained<NSView>> {
-        page.subviews().iter().find(|v| {
-            // SAFETY: `-[NSView identifier]` の型どおりに呼ぶ
-            let id: Option<Retained<NSString>> = unsafe { msg_send![&**v, identifier] };
-            id.is_some_and(|id| id.to_string() == BACK)
-        })
+        impl PageBack {
+            #[unsafe(method(wantsUpdateLayer))]
+            fn wants_update_layer(&self) -> bool {
+                true
+            }
+
+            #[unsafe(method(updateLayer))]
+            fn update_layer(&self) {
+                // SAFETY: メインスレッドで、生きている view の親と公開の値を読み、layer（CALayer）の公開の値を変えるだけ
+                unsafe {
+                    let Some(page) = self.superview() else {
+                        return;
+                    };
+                    let layer: Option<Retained<AnyObject>> = msg_send![self, layer];
+                    if let (Some(wk), Some(layer)) = (page.downcast_ref::<WKWebView>(), layer) {
+                        let color = wk.underPageBackgroundColor().CGColor();
+                        let _: () = msg_send![&*layer, setBackgroundColor: &*color];
+                    }
+                }
+            }
+
+            #[unsafe(method(viewDidChangeEffectiveAppearance))]
+            fn appearance_changed(&self) {
+                // SAFETY: 型どおりに、親のクラスのものを呼ぶ
+                let _: () = unsafe { msg_send![super(self), viewDidChangeEffectiveAppearance] };
+                self.setNeedsDisplay(true);
+            }
+        }
+    );
+
+    impl PageBack {
+        fn new(mtm: MainThreadMarker) -> Retained<Self> {
+            // SAFETY: `-[NSView init]` の型どおりに呼ぶ
+            unsafe { msg_send![Self::alloc(mtm), init] }
+        }
+    }
+
+    /// ページの中身の後ろに敷いてある view。
+    fn backing(page: &NSView) -> Option<Retained<PageBack>> {
+        page.subviews()
+            .iter()
+            .find_map(|v| v.downcast::<PageBack>().ok())
     }
 
     /// ページの中身の後ろに、ページの地と同じ色の view を敷く（まだ無ければ）。
     pub fn back(page: &NSView) {
-        if backing(page).is_none() {
-            let v = NSView::new(page.mtm());
-            // SAFETY: `-[NSView setIdentifier:]` の型どおりに呼ぶ
-            let _: () = unsafe { msg_send![&*v, setIdentifier: &*NSString::from_str(BACK)] };
-            v.setWantsLayer(true);
-            v.setFrame(page.bounds());
-            v.setAutoresizingMask(
-                NSAutoresizingMaskOptions::ViewWidthSizable
-                    | NSAutoresizingMaskOptions::ViewHeightSizable,
-            );
-            page.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
+        if backing(page).is_some() {
+            return;
         }
-        tint_back(page);
+        let v = PageBack::new(page.mtm());
+        v.setWantsLayer(true);
+        v.setFrame(page.bounds());
+        v.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        page.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
     }
 
-    /// 後ろの view の色を、今のページの地の色に合わせる。
+    /// 後ろの view を、今のページの地の色で塗り直させる（ページを動かしたとき。ページの地の色は、読み込むたびに変わる）。
     pub fn tint_back(page: &NSView) {
-        let (Some(wk), Some(v)) = (page.downcast_ref::<WKWebView>(), backing(page)) else {
-            return;
-        };
-        // SAFETY: メインスレッドで、生きている view の公開の値を読み、layer（CALayer）の公開の値を変えるだけ
-        unsafe {
-            let color = wk.underPageBackgroundColor();
-            let layer: Option<Retained<AnyObject>> = msg_send![&*v, layer];
-            if let Some(layer) = layer {
-                let _: () = msg_send![&*layer, setBackgroundColor: &*color.CGColor()];
-            }
+        if let Some(v) = backing(page) {
+            v.setNeedsDisplay(true);
         }
     }
 
