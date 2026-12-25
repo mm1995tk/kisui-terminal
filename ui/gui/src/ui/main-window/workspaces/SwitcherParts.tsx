@@ -15,7 +15,6 @@ import {
 } from "../../../features/workspaces/closeAsk.ts";
 import { ConfirmInline } from "../../components/ConfirmInline.tsx";
 import { TabRow } from "../sidebar/workspaces/TabRow.tsx";
-import { type MachineChoice, SwitcherNewTab } from "./SwitcherNewTab.tsx";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
 
@@ -200,7 +199,7 @@ export function SwitcherRow(props: {
 /**
  * 右の列：上に選んでいるワークスペースのタブの数、その下にタブの行（サイドバーの TabRow）。行のつかむ所からのドラッグで、タブを移す（tabMoveDrag.ts）。
  * 余白は取らず、列いっぱいに使う（枠と地の色は、列の入れ物 .switcher-right が持つ）。
- * 上の右端に、タブを作る「＋」を置く。押すと、作るタブの種類のメニューをそのすぐ下に開く（呼んだ側が出す。もう 1 回押すと閉じる）。ターミナルに決めると、タブの行の一番下に、タブを作る行（newTab）が出る。
+ * 上の右端に、タブを作る「＋」を置く。押すと、空のタブを作る。
  */
 export function SwitcherTabs(props: {
   row: Row;
@@ -231,16 +230,6 @@ export function SwitcherTabs(props: {
   onRenameCancel?: (byKey: boolean) => void;
   /** 「＋」（n と同じ）を押した */
   onNewTab?: () => void;
-  /** 「＋」のボタン（作るタブの種類のメニューを、そのすぐ下に出す） */
-  newTabButton?: (el: HTMLButtonElement) => void;
-  /** タブを作る行（SwitcherNewTab）。出している間だけ渡す */
-  newTab?: {
-    machines: readonly MachineChoice[];
-    initial: string;
-    error?: string;
-    onSubmit: (name: string, machine: string) => void;
-    onCancel: (byKey: boolean) => void;
-  };
 }): JSX.Element {
   const r = () => props.row;
   return (
@@ -267,8 +256,6 @@ export function SwitcherTabs(props: {
             type="button"
             class="switch-btn"
             tabIndex={-1}
-            ref={(el) => props.newTabButton?.(el)}
-            aria-haspopup="menu"
             aria-label={T("switcher.newTab")}
             title={`${T("switcher.newTab")} (n)`}
             onClick={() => props.onNewTab?.()}
@@ -307,24 +294,8 @@ export function SwitcherTabs(props: {
             />
           )}
         </For>
-        <Show when={props.newTab}>
-          {(c) => (
-            <li class="tab-row switch-newtab">
-              <div class="tab-line">
-                <SwitcherNewTab
-                  machines={c().machines}
-                  initial={c().initial}
-                  placeholder={T("switcher.newTabPlaceholder")}
-                  error={c().error}
-                  onSubmit={c().onSubmit}
-                  onCancel={c().onCancel}
-                />
-              </div>
-            </li>
-          )}
-        </Show>
       </ul>
-      <Show when={r().tabs.items.length === 0 && !props.newTab}>
+      <Show when={r().tabs.items.length === 0}>
         <p class="card-empty">{T("switcher.noTabs")}</p>
       </Show>
     </div>

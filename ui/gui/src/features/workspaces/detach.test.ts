@@ -41,6 +41,7 @@ function setup(
       connected: () => connected,
       activate: () => {},
       openSwitcher: () => {},
+      newTab: () => {},
       report: () => {},
       cannot: (title) => void cannot.push(title),
       pageReady,

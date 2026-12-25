@@ -1,0 +1,152 @@
+/* 空のタブ（EmptyTab.tsx）を出している間の、右のペインの中身。位置と大きさは、Pane の土台（PaneGrid.tsx）が決める */
+.tab {
+  position: absolute;
+  display: flex;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--leading-text);
+}
+.tab[hidden] {
+  display: none;
+}
+
+/* Window が低くて入りきらなければ、枠は動かさず、この中だけでスクロールする */
+.scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: var(--space-16);
+  overflow-y: auto;
+}
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+}
+.title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-strong);
+}
+.text {
+  color: var(--color-text-muted);
+}
+
+/* 種類の一覧 */
+.kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* キーは一覧に置く。選んでいる行（.kind[data-selected]）で分かるので、一覧の枠は出さない */
+.kinds:focus {
+  outline: none;
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  cursor: pointer;
+}
+.kind[data-selected] {
+  border-color: var(--state-selected-outline);
+  background: var(--state-selected-bg);
+}
+.icon {
+  width: 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-strong);
+}
+
+/* Pane を作るマシン */
+.machine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.pick {
+  position: relative;
+  min-width: 0;
+}
+.pick > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 100%;
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.pick > button:hover,
+.pick > button[aria-expanded="true"] {
+  border-color: var(--color-accent);
+}
+.caret {
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+}
+.dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--machine-color);
+  border-radius: 50%;
+}
+.dot[data-up] {
+  background: var(--machine-color);
+}
+/* 一覧は、ボタンの上に開く（画面の下の端にあっても、切れないように） */
+.machines {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + var(--space-4));
+  left: 0;
+  min-width: 180px;
+  max-height: 200px;
+  margin: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.machines:focus {
+  outline: none;
+}
+.machines li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-4);
+  cursor: pointer;
+}
+.machines li[aria-selected="true"] {
+  background: var(--state-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--state-selected-outline);
+}
+.gone {
+  margin: 0;
+  color: var(--state-warning);
+}

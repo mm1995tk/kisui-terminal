@@ -103,6 +103,11 @@ export function createPaneResize(deps: {
       setFocusBar(undefined);
     }),
   );
+  // 動かせる境目が無くなったら（空のタブやほかのタブへ移った）出る。境目の無い所で、キーを受けたままにしない
+  createEffect(() => {
+    if (resizeScope() === "panes" && termBars().length === 0)
+      setResizeScope(null);
+  });
   /**
    * リサイズモードに入る。動かせる境目が無ければ入らずに false（panes はペインどうしの境目が無いとき、
    * sidebar はサイドバーを閉じているとき）。

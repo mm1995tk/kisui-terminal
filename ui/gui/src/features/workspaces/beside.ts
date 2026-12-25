@@ -162,7 +162,7 @@ export function createBeside(deps: {
     const out = new Set(g?.tabs.filter(deps.detached).map(refKey));
     return (workspaces.rows().find((r) => r.gws === g?.id)?.tabs.items ?? [])
       .flatMap((t) => t.members ?? [t])
-      .filter((t) => !here.has(t.key) && !out.has(t.key));
+      .filter((t) => t.kind !== "empty" && !here.has(t.key) && !out.has(t.key));
   }
 
   /** 選ぶ Dialog で中身 key を決めた：頼まれた場所に並べて、キーを向ける。 */

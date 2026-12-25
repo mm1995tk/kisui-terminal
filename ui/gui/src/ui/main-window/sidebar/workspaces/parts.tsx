@@ -18,9 +18,17 @@ export function titleIfClipped(
 }
 
 /** 絵の字（Nerd Fonts）。読み上げには出さない。 */
-export function Nf(props: { c: string; class?: string }): JSX.Element {
+export function Nf(props: {
+  c: string;
+  class?: string;
+  style?: JSX.CSSProperties;
+}): JSX.Element {
   return (
-    <span class={`nf ${props.class ?? ""}`} aria-hidden="true">
+    <span
+      class={`nf ${props.class ?? ""}`}
+      style={props.style}
+      aria-hidden="true"
+    >
       {props.c}
     </span>
   );

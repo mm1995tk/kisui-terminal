@@ -38,8 +38,9 @@ export interface TabControl {
 /** コマンドを、Main Window への頼みにする（この Window でする操作は、頼まない）。 */
 export function requestOf(c: Command): DetachedRequest | undefined {
   if (c.id === "tab.detach") return "attach";
+  if (c.id === "tab.create") return "newTab";
   if (c.id !== "workspace.switch") return undefined;
-  return c.arg === "tab" ? "tab" : c.arg === "newTab" ? "newTab" : "workspace";
+  return c.arg === "tab" ? "tab" : "workspace";
 }
 
 /**

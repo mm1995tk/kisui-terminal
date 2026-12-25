@@ -28,6 +28,8 @@ export function createFocus(deps: {
   newTabShown: Accessor<boolean>;
   /** 今のワークスペースで出している DB のタブ（#347。出していなければ undefined） */
   shownDbTab: Accessor<unknown>;
+  /** 今のワークスペースで出している空のタブ（出していなければ undefined） */
+  shownEmptyTab: Accessor<unknown>;
   /** 空のワークスペース（#307）を選んでいて、タブが無いことを伝える画面を出しているか */
   emptyShown: Accessor<boolean>;
   resizeMode: Accessor<boolean>;
@@ -170,10 +172,11 @@ export function createFocus(deps: {
         },
         onUserInput: watchUserInput,
         tryFocus: () => {
-          // ブラウザのタブ・DB のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
+          // ブラウザのタブ・DB のタブ・空のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
           if (
             untrack(shownBrowserTab) ||
             untrack(deps.shownDbTab) ||
+            untrack(deps.shownEmptyTab) ||
             untrack(deps.emptyShown)
           ) {
             focusTerminal();

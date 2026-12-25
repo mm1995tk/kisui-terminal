@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { shownTabKind } from "./tabWindow.ts";
 
 describe("shownTabKind（今出しているタブの種類）", () => {
-  const none = { browser: false, db: false, terminal: false };
+  const none = { browser: false, db: false, empty: false, terminal: false };
 
   it("ターミナルのタブだけを出していれば terminal", () => {
     assert.equal(shownTabKind({ ...none, terminal: true }), "terminal");
@@ -12,12 +12,13 @@ describe("shownTabKind（今出しているタブの種類）", () => {
 
   it("ページのタブを出している間は、裏にターミナルのタブがあっても、ページのタブの種類", () => {
     assert.equal(
-      shownTabKind({ browser: true, db: false, terminal: true }),
+      shownTabKind({ ...none, browser: true, terminal: true }),
       "browser",
     );
+    assert.equal(shownTabKind({ ...none, db: true, terminal: true }), "db");
     assert.equal(
-      shownTabKind({ browser: false, db: true, terminal: true }),
-      "db",
+      shownTabKind({ ...none, empty: true, terminal: true }),
+      "empty",
     );
     assert.equal(shownTabKind({ ...none, browser: true }), "browser");
     assert.equal(shownTabKind({ ...none, db: true }), "db");

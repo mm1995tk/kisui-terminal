@@ -3,8 +3,6 @@ import { describe, it } from "node:test";
 
 import { confirmKey } from "../../components/confirmKey.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { popupMenuKey } from "../../modules/popup-menu/popupMenuKey.ts";
-import { newTabInputKey, newTabKinds, newTabMenuItems } from "./newTabKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,
@@ -76,7 +74,7 @@ describe("Workspace switcher のキー", () => {
     assert.equal(switcherKey(key("n", { metaKey: true })), null);
   });
 
-  it("N（Shift+n）は、どちらの列でもタブを作る（作るタブの種類を選ぶ間にする）。Cmd・Ctrl・Alt を重ねたものと変換中のキーは受けない", () => {
+  it("N（Shift+n）は、どちらの列でも空のタブを作る。Cmd・Ctrl・Alt を重ねたものと変換中のキーは受けない", () => {
     assert.deepEqual(switcherKey(key("N", { shiftKey: true })), {
       kind: "newTab",
     });
@@ -111,13 +109,9 @@ describe("Workspace switcher のキー", () => {
 });
 
 describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）", () => {
-  const all = newTabKinds(true);
   const states: SwitcherState[] = [
     { mode: "hold" },
-    { mode: "kinds", kinds: all },
-    { mode: "kinds", kinds: newTabKinds(false) },
-    { mode: "typing", newTab: true },
-    { mode: "typing", newTab: false },
+    { mode: "typing" },
     { mode: "confirm" },
     { mode: "tab" },
     { mode: "ws", hasWs: true },
@@ -128,16 +122,9 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     switch (s.mode) {
       case "hold":
         return holdKey(k);
-      case "kinds":
-        // 種類の字は、メニュー（PopupMenu）が受ける。実際にメニューの項目が持つ字（newTabMenuItems）を、popupMenuKey に通す
-        return popupMenuKey(
-          k,
-          newTabMenuItems(s.kinds.includes("browser"), () => {}).map(
-            (i) => i.key,
-          ),
-        );
       case "typing":
-        return newTabInputKey(k);
+        // 字は入力欄に入る（Key footer に操作を出さない）
+        return null;
       case "confirm":
         return confirmKey(k);
       default:
@@ -175,13 +162,8 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
           if (!COMMON_KEYS.has(p)) assert.ok(onFooter.has(p), `${place}: ${p}`);
   });
 
-  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる間：つかんでいる間・種類を選ぶ間・マシンの一覧を開く ↓ を除く）", () => {
-    for (const s of states.filter(
-      (s) =>
-        s.mode !== "hold" &&
-        s.mode !== "kinds" &&
-        !(s.mode === "typing" && s.newTab),
-    ))
+  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間を除く）", () => {
+    for (const s of states.filter((s) => s.mode !== "hold"))
       for (const r of switcherFooter(s))
         for (const i of r.items)
           for (const p of i.probes)
@@ -212,28 +194,9 @@ describe("Dialog の Key footer（共通フッタ）の今効く操作（#487）
     assert.equal(holdKey(key("?", { shiftKey: true })), null);
   });
 
-  it("作るタブの種類のメニューが開いている間は、種類の字を 1 つの項目（choose kind）にまとめる。押せるボタンは出さない", () => {
-    assert.deepEqual(
-      switcherFooter({ mode: "kinds", kinds: all }).map((r) => [
-        r.title,
-        r.items.map((i) => [i.keys.join(" "), i.label]),
-      ]),
-      [["New tab", [["t b B d", "choose kind"]]]],
-    );
-    assert.deepEqual(
-      switcherFooter({ mode: "kinds", kinds: newTabKinds(false) }).map((r) =>
-        r.items.map((i) => i.keys.join(" ")),
-      ),
-      [["t d"]],
-    );
-  });
-
-  it("名前を打っている間は見出しだけ。ターミナルのタブを作る欄では、マシンを替える Tab・↓ を出す", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "typing", newTab: false })), [
+  it("名前を打っている間は見出しだけ", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "typing" })), [
       ["Typing a name", []],
-    ]);
-    assert.deepEqual(shown(switcherFooter({ mode: "typing", newTab: true })), [
-      ["Typing a name", ["Tab", "↓"]],
     ]);
   });
 

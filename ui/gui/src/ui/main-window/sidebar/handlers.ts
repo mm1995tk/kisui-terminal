@@ -1,7 +1,6 @@
 // サイドバーの部品が、外（ui/main-window/page.tsx）へ頼むこと。Sidebar が受け取り、帯・タブの行に渡す。
 import type { AppSide } from "./appSide.ts";
 import type { CloseAsk } from "../../../features/workspaces/closeAsk.ts";
-import type { NewTabKind } from "../../../features/workspaces/tabs/controller.ts";
 
 /** サイドバーの部品が外へ頼む処理と、外から受け取る値。どれも省ける（省いた操作は出さない）。 */
 export interface Handlers {
@@ -27,12 +26,8 @@ export interface Handlers {
   onTabRenameCancel?: (byKey?: boolean) => void;
   /** タブの行のつかむ所からドラッグして落とした（同じワークスペースの中だけ。before は、そのすぐ前のタブのキー。一番後ろなら null） */
   onTabMove?: (gws: string, key: string, before: string | null) => void;
-  /** ヘッダーの「+」のメニューで選んだ。選んでいないワークスペースなら、呼ぶ側が先にそのワークスペースに移る（features/workspaces/tabs/controller.ts の addWorkspaceTab） */
-  onAddTab?: (gws: string, kind: NewTabKind) => void;
-  /** 内蔵ブラウザを使えるか。使えなければ「+」のメニューに「ブラウザ」を出さない */
-  browser?: boolean;
-  /** 「+」を押した（Sidebar が内側に渡す。メニューは Sidebar が出す） */
-  onAddMenu?: (gws: string, x: number, y: number) => void;
+  /** ヘッダーの「+」を押した（空のタブを作って出す）。省くと「+」を出さない */
+  onAddTab?: (gws: string) => void;
   /** 帯の [×]（GUI のワークスペースを閉じる）。省くと出さない */
   onClose?: (gws: string) => void;
   /** 閉じてよいかを、サイドバーの行の中で聞いているもの（ワークスペースなら帯、key があればタブの行）。無ければ undefined か null */
@@ -69,13 +64,11 @@ export interface Handlers {
 export function handlers(
   props: Handlers,
   onBandMenu: Handlers["onBandMenu"] = props.onBandMenu,
-  onAddMenu: Handlers["onAddMenu"] = props.onAddMenu,
 ): Handlers {
   return {
     onBandMenu,
-    onAddMenu,
-    get browser() {
-      return props.browser;
+    get onAddTab() {
+      return props.onAddTab;
     },
     get onTabRename() {
       return props.onTabRename;

@@ -123,6 +123,16 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 
 App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
 
+## 空のタブ
+
+新しいタブは、Pane の無い**空のタブ**として作る。Pane の種類とマシンは、Pane ごとに決まるので、タブを作るときには聞かず、中に Pane を作るときに選ぶ。記録と操作は `ui/gui/src/features/workspaces/`（`refs.ts` の `EmptyRef`・`emptyTabs.ts`）、画面は `ui/gui/src/ui/main-window/content/EmptyTab.tsx` にある。
+
+- 記録は、ワークスペースの記録（`Gws.tabs`）の 1 つ。持つのは id と、選んだマシン・付けた名前（どちらも無ければ省く）。手元だけに保存し、`kisui serve` は知らない。空のタブを知らない版の kisui は、記録を読むときに捨てる。
+- 種類を選ぶと、その種類の Pane を作り、作れたら、空のタブを同じ場所でその種類のタブに替える（`fillEmpty`）。作れなかった・選ぶ Dialog をやめたときは、空のタブのまま残る。
+- 最後の Pane を閉じたタブは、空のタブには戻らず、閉じる。
+- Pane が無い間は、Pane の操作・タブの Dialog・Detached Window へ移すことはできない（理由を出す）。ほかのタブの隣に並べる候補にも出ない。
+- タブの行には、マシンの名前を書かない。ターミナルと DB のタブは、アイコンの色がマシンの色で、つながっていない間は丸が付く。名前は、ツールチップと、ペインの Dialog に出る。
+
 ## 1 つの Tab に並べる
 
 種類やマシンの違う Pane（ターミナル・ブラウザのページ・DB）を、1 つの Tab に並べる（#753）。記録と計算は `ui/gui/src/features/workspaces/` にある。

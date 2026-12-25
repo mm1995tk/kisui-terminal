@@ -6,7 +6,7 @@ import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 const meta = {
   title: "main-window/content/EmptyWorkspace",
   component: EmptyWorkspace,
-  args: { leader: "Cmd+K", browser: true },
+  args: { leader: "Cmd+K" },
   decorators: [
     (Story) => (
       <div style={{ position: "relative", height: "420px" }}>
@@ -19,8 +19,4 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 内蔵ブラウザを使うとき。ブラウザのタブを足すキーも出す。 */
-export const WithBrowser: Story = {};
-
-/** 内蔵ブラウザを使わないとき（設定の [gui.browser] enabled が false）。ターミナルのタブを足すキーだけ。 */
-export const WithoutBrowser: Story = { args: { browser: false } };
+export const Default: Story = {};

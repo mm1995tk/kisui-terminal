@@ -107,6 +107,8 @@ export function createDetach(deps: {
   closeTabs: (refs: readonly TabRef[]) => void;
   /** Workspace switcher を出す（Detached Window で、ワークスペースやタブを切り替える操作をした） */
   openSwitcher: (start: SwitcherStart) => void;
+  /** 今いるワークスペースに空のタブを作って出す（Detached Window で、タブを作る操作をした） */
+  newTab: () => void;
   /** できなかったことの知らせ（見出しと本文） */
   report: (p: Problem) => void;
   /**
@@ -166,6 +168,10 @@ export function createDetach(deps: {
 
   /** タブ tab を Detached Window へ移す。 */
   function detach(tab: TabRef): void {
+    if (tab.kind === "empty") {
+      deps.cannot(T("cannot.detach.title"), T("cannot.pane.emptyTab"));
+      return;
+    }
     if (
       deps.members(tab).some((r) => r.kind !== "browser" && !deps.connected(r))
     ) {
@@ -305,7 +311,7 @@ export function createDetach(deps: {
           deps.openSwitcher("tab");
           return;
         case "newTab":
-          deps.openSwitcher("newTab");
+          deps.newTab();
           return;
       }
     });

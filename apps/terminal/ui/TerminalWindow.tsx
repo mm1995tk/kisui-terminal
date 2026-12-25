@@ -279,6 +279,9 @@ export function TerminalWindow(props: {
                   <Show when={c.title !== undefined || c.file !== undefined}>
                     <span class={styles.kind}>{kindLabel(c)}</span>
                   </Show>
+                  <Show when={c.machine}>
+                    {(m) => <span class={styles.kind}>{m()}</span>}
+                  </Show>
                   <span class={styles.marks}>
                     <Show when={c.active}>
                       <Badge kind="active">{T("termWindow.focused")}</Badge>
