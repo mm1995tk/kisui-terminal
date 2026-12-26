@@ -13,24 +13,21 @@ import {
 /** コマを切り替えるかを確かめる間隔（ミリ秒） */
 const TICK_MS = 30;
 
-/** 案内（`menu`）を、サイドバーの右端にキャラクターの幅（`width`）を足した位置から今の位置まで運ぶときの、動かす距離（px） */
-export function carryDistance(menu: HTMLElement, width: number): number {
-  const sidebarRight =
-    document.querySelector(".sidebar-column")?.getBoundingClientRect().right ??
-    0;
-  return Math.max(
-    0,
-    menu.getBoundingClientRect().left - (sidebarRight + width),
-  );
+/**
+ * 案内とキャラクターが、画面の右端（`viewportWidth`）の外に全部隠れるまでの距離（px）。運ぶときはこの分だけ右から始め、
+ * 押していくときはこの分だけ右へ動かす。`left` は、止まっているときの案内の左端（キャラクターは案内の右にいる）
+ */
+export function outsideDistance(viewportWidth: number, left: number): number {
+  return Math.max(0, viewportWidth - left);
 }
 
 /**
- * 運ぶ動きを止めた時点で、キャラクターが運び終えた位置から左にずれていた距離（px。0 以下）。
+ * 運ぶ動きを止めた時点で、キャラクターが運び終えた位置から右にずれていた距離（px。0 以上）。
  * さようなら（startBye）を、今見えている位置で（移動せずに）始めるため、止めるときに覚えておく。
  */
 const leftover = new WeakMap<HTMLElement, number>();
 
-/** 速さ `speed`（px/秒）で運び始めて `elapsed` ミリ秒後に、運び終えた位置から左にずれている距離（px。0 以下）。速さが一定なので直線 */
+/** 速さ `speed`（px/秒）で運び始めて `elapsed` ミリ秒後に、運び終えた位置から右にずれている距離（px。0 以上）。速さが一定なので直線 */
 export function carryOffset(
   dx: number,
   elapsed: number,
@@ -38,21 +35,15 @@ export function carryOffset(
 ): number {
   const duration = travelDuration(dx, speed);
   if (duration <= 0) return 0;
-  const rest = Math.max(0, 1 - elapsed / duration);
-  return rest === 0 ? 0 : -dx * rest;
+  return dx * Math.max(0, 1 - elapsed / duration);
 }
 
-/** `el` を止めた時点の、運び終えた位置からのずれ（px。0 以下）を取り出す（無ければ 0）。取り出したら忘れる */
+/** `el` を止めた時点の、運び終えた位置からのずれ（px。0 以上）を取り出す（無ければ 0）。取り出したら忘れる */
 export function takeOffset(el: HTMLElement | undefined): number {
   if (!el) return 0;
   const v = leftover.get(el) ?? 0;
   leftover.delete(el);
   return v;
-}
-
-/** 押していくとき、案内とキャラクターを動かす距離（px）。どちらも画面の右端（`viewportWidth`）の外へ出きるまで。`left` は、2 つのうち左にあるほうの左端 */
-export function pushDistance(viewportWidth: number, left: number): number {
-  return Math.max(0, viewportWidth - left);
 }
 
 /**
@@ -90,24 +81,29 @@ export function startFrames(
  * 一息つく場面から始め、待ち時間（`restAfterMs`）が経つと休憩の具体を 1 つ選んで動かす（`random` は 0 以上 1 未満を返す）。
  * くり返さない具体は、最後のコマのあと一息つく場面に戻り、また待ってから選び直す（前と同じ具体になることもある）。
  * くり返す具体は、止めるまでくり返す。休憩の具体が無ければ、一息つく場面のまま。
+ * `onFrame` の `scene` は、そのコマの場面（絵の向きを決めるのに使う。mascot.ts の facesLeft）。
  */
 export function startRest(
   m: Pick<Mascot, "carry" | "sigh" | "rest" | "restAfterMs">,
-  onFrame: (frame: string) => void,
+  onFrame: (frame: string, scene: "sigh" | "rest") => void,
   random: () => number,
 ): () => void {
   let stopCurrent: () => void = () => {};
   let wait: ReturnType<typeof setTimeout> | undefined;
   const sigh = () => {
     stopCurrent();
-    stopCurrent = startFrames(restingScene(m), onFrame);
+    stopCurrent = startFrames(restingScene(m), (f) => onFrame(f, "sigh"));
     if (m.rest.length > 0) wait = setTimeout(rest, m.restAfterMs);
   };
   const rest = () => {
     const scene = pickVariant(m.rest, random());
     if (!scene) return;
     stopCurrent();
-    stopCurrent = startFrames(scene, onFrame, scene.loop ? undefined : sigh);
+    stopCurrent = startFrames(
+      scene,
+      (f) => onFrame(f, "rest"),
+      scene.loop ? undefined : sigh,
+    );
   };
   sigh();
   return () => {
@@ -155,7 +151,7 @@ function moveTogether(
 }
 
 /**
- * 案内とキャラクターを、`dx` だけ左から今の位置まで、運ぶ場面の速さで動かす。コマを `onFrame` に知らせ、着いたら `onDone` を呼ぶ。
+ * 案内とキャラクターを、`dx` だけ右から今の位置まで、運ぶ場面の速さで動かす。コマを `onFrame` に知らせ、着いたら `onDone` を呼ぶ。
  */
 export function startCarry(
   menu: HTMLElement,
@@ -169,7 +165,7 @@ export function startCarry(
   return moveTogether(
     menu,
     char,
-    [{ transform: `translateX(${-dx}px)` }, { transform: "none" }],
+    [{ transform: `translateX(${dx}px)` }, { transform: "none" }],
     { duration: travelDuration(dx, scene.speed), easing: "linear" },
     scene,
     onFrame,
@@ -219,7 +215,7 @@ export function startBye(
 }
 
 /**
- * 押していく: 案内（`menu`。閉じた後も残してある写し）とキャラクターを、今の位置（運ぶ途中なら `from`。0 以下）から `dist` だけ右へ、
+ * 押していく: 案内（`menu`。閉じた後も残してある写し）とキャラクターを、今の位置（運ぶ途中なら `from`。0 以上）から `dist` だけ右へ、
  * 場面 `scene` の速さで動かす。コマを `onFrame` に知らせ、動かし終えたら `onDone` を呼ぶ（止められたら呼ばない）。
  * 動かし終えたあとの片付け（写しを消す）は呼び出し側がする。
  */
