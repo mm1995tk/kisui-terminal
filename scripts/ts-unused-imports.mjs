@@ -81,6 +81,9 @@ await request("initialize", {
 });
 send({ method: "initialized", params: {} });
 
+// 当てる修正の種類。サーバーは、言語を足した名前（source.removeUnusedImports.ts）で返すことがある
+const KIND = "source.removeUnusedImports";
+
 let changed = 0;
 for (const file of [...files].sort()) {
   const uri = pathToFileURL(file).href;
@@ -101,14 +104,15 @@ for (const file of [...files].sort()) {
     (await request("textDocument/codeAction", {
       textDocument: { uri },
       range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      context: { diagnostics: [], only: ["source.removeUnusedImports"] },
+      context: { diagnostics: [], only: [KIND] },
     })) ?? [];
   send({ method: "textDocument/didClose", params: { textDocument: { uri } } });
-  const action = actions.find((a) => a.kind === "source.removeUnusedImports");
-  const edit = action?.edit;
+  const action = actions.find((a) => a.kind === KIND || a.kind?.startsWith(`${KIND}.`));
+  // 何も直さないまま成功に見えるのを防ぐ
+  if (!action) throw new Error(`${path.relative(root, file)}: 使われていない import があるのに、消す修正が返ってきません`);
   const edits = [
-    ...(edit?.changes?.[uri] ?? []),
-    ...(edit?.documentChanges ?? []).filter((c) => c.textDocument?.uri === uri).flatMap((c) => c.edits),
+    ...(action.edit?.changes?.[uri] ?? []),
+    ...(action.edit?.documentChanges ?? []).filter((c) => c.textDocument?.uri === uri).flatMap((c) => c.edits),
   ];
   if (edits.length === 0) continue;
   let out = text;
