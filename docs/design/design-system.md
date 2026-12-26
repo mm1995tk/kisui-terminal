@@ -110,7 +110,8 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
 - Pane の中身の地は、字の読みやすさのために、いつも不透明なダーク（`.pane` の `color-scheme: dark`）。ターミナルの配色がダークのため。
 - Pane の上の端の帯（Pane header。`ui/components/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空けて、リキッドグラスの面（`glass("bar")`）を描く。
-- 帯には、どのマシンの Pane かを、マシンの色の丸と名前で、いつも出す（ターミナルと DB。内蔵ブラウザは、`localhost` 系の URL のときだけ）。マシンが「ローカル」だけなら出さない（`features/sessions/paneMachine.ts`）。出すものが何も無いターミナルは、帯ごと出さない。
+- エディタの帯には、マシンの名前と並べて、開いているファイルの名前とコピーのボタンを出す（差分モードでは、比べているもの）。名前のためだけの行を、帯の下に重ねない。2 つに分けた編集の場所と、差分モードのファイル名は、どちらのものかが分かるように、それぞれの上に高さ 30px の行で出す（`apps/editor/window/ui/TitleLine.tsx`）。
+- 帯には、どのマシンの Pane かを、マシンの色の丸と名前で、いつも出す（ターミナル・DB・エディタ。内蔵ブラウザは、`localhost` 系の URL のときだけ）。マシンが「ローカル」だけなら出さない（`features/sessions/paneMachine.ts`）。出すものが何も無いターミナルは、帯ごと出さない。
 - 帯に置く部品（URL の欄・戻るなどのボタン・DB の Run）は、高さ 24px の、両端の丸い形にそろえる。帯の高さは `--pane-head-h`（低い Pane では細くなる）。
 - サイドバーの行は、高さをそろえ、線ではなく空白で区切る。タブの一覧と、App が描くものの間だけ、薄い線（`--glass-line`）を 1 本引く。鉛筆と × は、今のタブ・選んでいる行・ポインタの乗った行にだけ出す。
 - サイドバーに App が描くものは、ふつうはリキッドグラスの面の上に、ほかの一覧と同じ色で描く（DB のツリー）。**例外は shj のファイルツリーと変更の一覧**で、エディタの Pane と同じ、shj のテーマの色（`--ed-*`。GitHub Dark）で、地も透かさずに塗る。理由：エディタの続きとして読むもので、git の状態の色・選択・インデントの線が、本文と同じ見え方でないと見分けにくい。Mac の設定がライトでも、エディタの Pane と同じくダークのまま。色は shj から届くものだけを使い、`editor.css` にも直に書かない。自分の地を敷く App は、要素に `data-own-ground` を付ける。サイドバーは、それを面の中の角の丸い板として置き、線の代わりに板の縁で分ける（`sidebar.css` の `.app-side`）。
@@ -172,7 +173,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
 - **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
 - **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
-  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。大きさが変わる間、画面の描き直しは OS の view より少し遅れるので、殻は、描き直す前と後のどちらの面にも収まる所だけに view を置く（`browser_frame.rs`）。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（帯の分は `glass.css` が描く。`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。

@@ -190,6 +190,7 @@ export function DetachedWindowPage(props: {
                 port={term.appPort(pane.id)}
                 views={props.appViews}
                 view={view}
+                machine={tab.machineOf(target)}
                 outside={outsideOf(target, ws, pane.over ?? pane.id)}
                 onClose={onClose}
                 closeRef={(close) => term.group()?.setCloser(pane.id, close)}

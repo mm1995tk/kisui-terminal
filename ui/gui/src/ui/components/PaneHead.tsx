@@ -1,6 +1,6 @@
-// Pane の上の端の帯。どのマシンの Pane かを、マシンの色と名前で出す（ターミナルと DB）。名前を付けた Pane の名前と、通信を記録している印と、
+// Pane の上の端の帯。どのマシンの Pane かを、マシンの色と名前で出す（ターミナル・DB・エディタ）。名前を付けた Pane の名前と、通信を記録している印と、
 // Pane の種類ごとの操作（DB の Run）も、同じ帯に出す。出すものが無いターミナルでは、呼ぶ側が帯ごと出さない（TerminalView.tsx）。
-import { Show, type JSX } from "solid-js";
+import { children, Show, type JSX } from "solid-js";
 
 import { ProxyMark } from "./ProxyMark.tsx";
 import { glass } from "./Glass.tsx";
@@ -34,11 +34,14 @@ export function PaneHead(props: {
   machine?: Machine;
   /** Pane の名前（kisui pane title） */
   name?: string;
+  /** 名前の代わりに、残りの幅いっぱいに出すもの（エディタの、開いているファイルの行） */
+  body?: JSX.Element;
   /** 通信を記録しているか（プロキシに通している） */
   proxied?: boolean;
   /** 右の端に出すもの（印・ボタン） */
   children?: JSX.Element;
 }): JSX.Element {
+  const body = children(() => props.body);
   return (
     <div
       class="pane-head"
@@ -49,9 +52,16 @@ export function PaneHead(props: {
       }
     >
       <Show when={props.machine}>{(m) => <MachineMark machine={m()} />}</Show>
-      <span class="pane-head-name" title={props.name}>
-        {props.name}
-      </span>
+      <Show
+        when={body()}
+        fallback={
+          <span class="pane-head-name" title={props.name}>
+            {props.name}
+          </span>
+        }
+      >
+        {body()}
+      </Show>
       <Show when={props.proxied}>
         <ProxyMark />
       </Show>

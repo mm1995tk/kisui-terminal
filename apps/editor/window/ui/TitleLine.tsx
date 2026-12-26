@@ -1,0 +1,84 @@
+import { For, Show, type JSX } from "solid-js";
+
+import type { Bar, Span } from "../features/wire.ts";
+import { useEditorUi } from "./context.ts";
+import { colorOf } from "./spans.ts";
+
+/** Pane の上の端の帯の上での、字の役割。shj のテーマの色は、暗い地の上の色なので、帯の上では使わない。 */
+function toneOf(fg: string | undefined): string {
+  switch (fg) {
+    case "strong":
+      return "strong";
+    case "diff.add.sign":
+      return "added";
+    case "diff.del.sign":
+      return "deleted";
+    case "diag.warn":
+      return "warning";
+    default:
+      return "";
+  }
+}
+
+/**
+ * 本文の上の名前の行：ファイル名とコピーのボタン、差分の増減、差分モードの比べているもの。中身は shj の帯（Bar）で、桁ではなく、字の幅に
+ * 合わせて並べる。入りきらなければ、give が hide なら右側を出さず、それでも足りなければ、shrink が指すもの（無ければ、左側の最後のもの）を「…」で縮める。
+ */
+export function TitleLine(props: {
+  bar: Bar;
+  /** Pane の上の端の帯（PaneHead）の上に置くか。そうでなければ、本文の上に、shj のテーマの色の行として置く */
+  onHead?: boolean;
+}): JSX.Element {
+  const ui = useEditorUi();
+  const inkOf = (name: string | undefined) => colorOf(ui.spans().colors, name);
+  const shrink = () =>
+    props.bar.shrink >= 0
+      ? props.bar.shrink
+      : (props.bar.left?.length ?? 0) - 1;
+  const onPress = (e: PointerEvent) => {
+    const act = (e.target as HTMLElement).closest<HTMLElement>("[data-do]");
+    if (e.button === 0 && act) ui.send({ t: "do", do: act.dataset.do! });
+  };
+  const item = (s: Span, shrinks: boolean) => {
+    // 地の色のある太字は、差分モードの名前（DIFF・PR）の札。ほかの地の色は、今いる区画の名前の印
+    const badge = !!s.bg && !!s.b;
+    return (
+      <span
+        class={badge ? "ed-title-badge" : undefined}
+        data-tone={props.onHead && !badge ? toneOf(s.fg) : undefined}
+        data-do={s.do}
+        data-shrink={shrinks ? "" : undefined}
+        data-strong={s.b ? "" : undefined}
+        title={shrinks ? s.s.trim() : undefined}
+        style={{
+          color: props.onHead && !badge ? undefined : inkOf(s.fg),
+          background: badge ? inkOf(s.bg) : undefined,
+        }}
+      >
+        {s.s.trim()}
+      </span>
+    );
+  };
+  const items = (spans: Bar["left"] | undefined, shrink = -1) => (
+    <For each={(spans ?? []).map((s, i) => ({ s, i }))}>
+      {({ s, i }) => <Show when={s.s.trim()}>{item(s, i === shrink)}</Show>}
+    </For>
+  );
+  return (
+    <div
+      class="ed-title"
+      data-give={props.bar.give || undefined}
+      onPointerDown={onPress}
+    >
+      <div class="ed-title-part">
+        {items(props.bar.left, shrink())}
+        {items(props.bar.tail)}
+      </div>
+      <Show when={props.bar.right?.length}>
+        <div class="ed-title-part" data-right="">
+          {items(props.bar.right)}
+        </div>
+      </Show>
+    </div>
+  );
+}

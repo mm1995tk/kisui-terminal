@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { charAt, cut, cutStart, runsOf, spansWidth, widthOf } from "./cells.ts";
+import {
+  apart,
+  charAt,
+  cut,
+  cutStart,
+  runsOf,
+  spansWidth,
+  widthOf,
+} from "./cells.ts";
 
 describe("runsOf", () => {
   it("全角の並びは wide、等幅の字に無い記号は 1 文字ずつ箱にする", () => {
@@ -14,6 +22,16 @@ describe("runsOf", () => {
       { kind: "plain", s: "é", w: 1 },
     ]);
     assert.deepEqual(runsOf(""), []);
+  });
+
+  it("apart は、送り幅の違う全角の文字だけを、箱に分ける", () => {
+    assert.deepEqual(
+      apart(runsOf("a漢〇字"), (c) => c === "〇"),
+      runsOf("a漢").concat([
+        { kind: "box", s: "〇", w: 2 },
+        { kind: "wide", s: "字", w: 2 },
+      ]),
+    );
   });
 
   it("分解した形のアクセントとアイコンの字は 1 桁、色つきにした記号は 2 桁", () => {

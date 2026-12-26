@@ -22,11 +22,34 @@ type State[T comparable] struct {
 	// The file each pane showed before its current one (ga), and what cur was
 	// when Settle last looked.
 	prev, otherPrev, settled T
+
+	// The open files that had the focus, the last one at the end (Settle).
+	seen []T
 }
 
 // All is the open files, in the order they are listed. The caller does not
 // change it.
 func (s *State[T]) All() []T { return s.open }
+
+// Recent is the open files, the one that had the focus last first. Those that
+// never had it come after them as they are listed, and Cur is at the end.
+func (s *State[T]) Recent() []T {
+	out := make([]T, 0, len(s.open))
+	for _, t := range slices.Backward(s.seen) {
+		if t != s.cur {
+			out = append(out, t)
+		}
+	}
+	for _, t := range s.open {
+		if t != s.cur && !slices.Contains(s.seen, t) {
+			out = append(out, t)
+		}
+	}
+	if s.Has(s.cur) {
+		out = append(out, s.cur)
+	}
+	return out
+}
 
 // Cur is the file of the focused pane.
 func (s *State[T]) Cur() T { return s.cur }
@@ -99,6 +122,7 @@ func (s *State[T]) CloseAllBut(keep T) []T {
 		keep = none
 	}
 	s.open, s.cur, s.settled, s.prev = left, keep, keep, none
+	s.seen = slices.Clone(left)
 	s.onePane()
 	return closed
 }
@@ -106,6 +130,7 @@ func (s *State[T]) CloseAllBut(keep T) []T {
 // drop takes t out of the open files and of all that names it.
 func (s *State[T]) drop(t T) {
 	s.open = slices.DeleteFunc(s.open, func(o T) bool { return o == t })
+	s.seen = slices.DeleteFunc(s.seen, func(o T) bool { return o == t })
 	var none T
 	for _, p := range []*T{&s.cur, &s.other, &s.prev, &s.otherPrev, &s.settled} {
 		if *p == t {
@@ -198,7 +223,7 @@ func (s *State[T]) onePane() {
 // Settle is called after every event, when what it showed is known: a file
 // chosen that the other pane shows takes the focus to that pane, a split with
 // no file is dropped, and the file that was shown before the event is
-// remembered (Last).
+// remembered (Last, Recent).
 func (s *State[T]) Settle() {
 	var none T
 	if s.split && s.cur != none && s.cur == s.other {
@@ -218,5 +243,8 @@ func (s *State[T]) Settle() {
 			s.prev = s.settled
 		}
 		s.settled = s.cur
+	}
+	if n := len(s.seen); s.cur != none && (n == 0 || s.seen[n-1] != s.cur) {
+		s.seen = append(slices.DeleteFunc(s.seen, func(o T) bool { return o == s.cur }), s.cur)
 	}
 }

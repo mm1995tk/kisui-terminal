@@ -6,6 +6,7 @@ import {
   type JSX,
 } from "solid-js";
 
+import { halvesOf, headOf } from "../features/heads.ts";
 import {
   never,
   type SplitView,
@@ -13,9 +14,9 @@ import {
   type TreeView,
   type View,
 } from "../features/wire.ts";
-import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
 import { SplitPane } from "./SplitPane.tsx";
+import { TitleLine } from "./TitleLine.tsx";
 import { TextPane } from "./TextPane.tsx";
 import type { TextSurface } from "./textSurface.ts";
 import { TreePane } from "./TreePane.tsx";
@@ -80,16 +81,27 @@ function Halves(props: { view: SplitView }): JSX.Element {
 }
 
 /** 編集の区画 1 つ：見出しと中身。 */
-function Pane(props: { view: View; active: boolean }): JSX.Element {
+function Pane(props: {
+  view: View;
+  active: boolean;
+  /** 見出しを、上の端の帯に出しているか */
+  onTop?: boolean;
+}): JSX.Element {
   const ui = useEditorUi();
   let body!: HTMLDivElement;
   createEffect(() => {
     if (props.active) ui.setRegion(body);
   });
-  const head = () => (props.view.kind === "list" ? undefined : props.view.head);
+  const head = () => (props.onTop ? undefined : headOf(props.view));
   return (
     <div class="ed-column">
-      <Show when={head()}>{(h) => <BarView class="ed-head" bar={h()} />}</Show>
+      <Show when={head()}>
+        {(h) => (
+          <div class="ed-head" data-active={props.active ? "" : undefined}>
+            <TitleLine bar={h()} />
+          </div>
+        )}
+      </Show>
       <div
         class="ed-part"
         ref={body}
@@ -102,13 +114,16 @@ function Pane(props: { view: View; active: boolean }): JSX.Element {
 }
 
 /** 編集の場所。2 つに分けていれば、区画を 2 つ並べる。 */
-export function MainArea(props: { view: View }): JSX.Element {
-  const two = () => {
-    const v = props.view;
-    return v.kind === "split" && v.border === "panes" ? v : undefined;
-  };
+export function MainArea(props: {
+  view: View;
+  /** 1 つだけの区画の見出しを、上の端の帯に出しているか */
+  onTop: boolean;
+}): JSX.Element {
   return (
-    <Show when={two()} fallback={<Pane view={props.view} active />}>
+    <Show
+      when={halvesOf(props.view)}
+      fallback={<Pane view={props.view} active onTop={props.onTop} />}
+    >
       {(v) => (
         <SplitPane
           border="panes"

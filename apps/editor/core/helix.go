@@ -1,8 +1,6 @@
 package core
 
 import (
-	"slices"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
@@ -170,9 +168,10 @@ func (a *Core) loadKeymap() {
 	a.Status.Fail(msg.ErrOf(m))
 }
 
-// BufferPicker lists open tabs (Helix "Space b").
+// BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
+// current one at the end, so that Enter goes back to the file before.
 func (a *Core) BufferPicker() []Effect {
-	tabs := slices.Clone(a.Tabs.All())
+	tabs := a.Tabs.Recent()
 	items := make([]PaletteItem, len(tabs))
 	for i, t := range tabs {
 		label := t.Title()

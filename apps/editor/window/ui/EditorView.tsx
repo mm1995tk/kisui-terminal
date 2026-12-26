@@ -16,13 +16,16 @@ import {
   focusedText,
   type Shapes,
 } from "../features/store.ts";
+import { headsOf } from "../features/heads.ts";
 import { T } from "#gui/i18n/index.ts";
+import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
 import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { BarView } from "./BarView.tsx";
 import { EditorUiContext, type EditorUi } from "./context.ts";
+import { fitCell, measureCell, ROW_PX } from "./cellSize.ts";
 import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
 import { createComposing } from "./createComposing.ts";
@@ -42,23 +45,10 @@ import { keepFocus, pressed } from "./press.ts";
 import { OuterSide, SideArea } from "./SideArea.tsx";
 import { SpanMaker } from "./spans.ts";
 import { SplitPane } from "./SplitPane.tsx";
+import { TitleLine } from "./TitleLine.tsx";
 import type { Typing } from "./typing.ts";
 import { TypingField } from "./TypingField.tsx";
 import "./editor.css";
-
-/** 文章の行の高さ（px）。ターミナルの行と同じ。editor.css の --ed-row にも渡す。 */
-const ROW_PX = 14;
-
-/** 等幅の字の、半角 1 文字の幅（px）を測る。 */
-function measureCell(host: HTMLElement): Cell {
-  const el = document.createElement("span");
-  el.className = "ed-probe";
-  el.textContent = "0".repeat(100);
-  host.append(el);
-  const w = el.getBoundingClientRect().width / 100;
-  el.remove();
-  return { w: w || TERM_FONT_SIZE * 0.6, h: ROW_PX };
-}
 
 /** 色を、editor.css の読む変数（--ed-…）にする。 */
 function cssColors(colors: Shapes["colors"]): Record<string, string> {
@@ -79,9 +69,16 @@ export function EditorView(props: AppViewProps): JSX.Element {
   onMount(() => {
     // 字の幅を測るので、字を読み終えてから始める
     let gone = false;
-    onCleanup(() => (gone = true));
+    let stopFitting: (() => void) | undefined;
+    onCleanup(() => {
+      gone = true;
+      stopFitting?.();
+    });
     void monoFontsReady.then(() => {
-      if (!gone) setCell(measureCell(host));
+      if (gone) return;
+      const c = measureCell(host);
+      stopFitting = fitCell(host, c);
+      setCell(c);
     });
   });
   return (
@@ -118,6 +115,7 @@ function Screen(
 ): JSX.Element {
   const { port, cell, outside, sidebar } = props;
   let root!: HTMLDivElement;
+  let top!: HTMLDivElement;
   let mid!: HTMLDivElement;
   let foot: HTMLElement | undefined;
   /** kisui のサイドバーに出しているもの */
@@ -217,7 +215,8 @@ function Screen(
   const onPress = (e: PointerEvent) => pressed(e, popups(), ui);
 
   onMount(() => {
-    root.addEventListener("pointerdown", onPress, true);
+    for (const el of [top, root])
+      el.addEventListener("pointerdown", onPress, true);
     onCleanup(registerPasteTarget(root, (text) => typing.paste(text)));
     props.focusRef(() => typing.focus());
     onCleanup(() => props.focusRef(undefined));
@@ -233,8 +232,21 @@ function Screen(
   const vars = createMemo(() => cssColors(shapes.colors()));
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
   const inPane = () => (sidebar ? null : side());
+  const heads = createMemo(() => headsOf(shapes.head(), main()));
   return (
     <EditorUiContext.Provider value={ui}>
+      <div class="ed-top" ref={top} onMouseDown={keepFocus}>
+        <Show when={props.machine || heads().top}>
+          <PaneHead
+            machine={props.machine}
+            body={
+              <Show when={heads().top}>
+                {(b) => <TitleLine bar={b()} onHead />}
+              </Show>
+            }
+          />
+        </Show>
+      </div>
       <div
         class="ed-root"
         role="group"
@@ -243,7 +255,7 @@ function Screen(
         style={vars()}
         onMouseDown={keepFocus}
       >
-        <For each={shapes.head()}>{(b) => <BarView bar={b} />}</For>
+        <For each={heads().rest}>{(b) => <BarView bar={b} />}</For>
         <div class="ed-mid" ref={mid}>
           <SplitPane
             border="side"
@@ -251,7 +263,11 @@ function Screen(
             first={
               <Show when={inPane()}>{(v) => <SideArea view={v()} />}</Show>
             }
-            second={<Show when={main()}>{(v) => <MainArea view={v()} />}</Show>}
+            second={
+              <Show when={main()}>
+                {(v) => <MainArea view={v()} onTop={heads().sole} />}
+              </Show>
+            }
           />
         </div>
         <Foot

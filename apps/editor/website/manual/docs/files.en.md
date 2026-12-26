@@ -4,8 +4,8 @@
 
 | Method | Action |
 | --- | --- |
-| `Space f` | Quick Open. Type part of a file name and pick it |
-| `Space b b` | Pick from the list of open buffers |
+| `Space f` | Quick Open. Type part of a file name and pick it. Add `:line` or `:line:column` to open it there (for example `main.go:120`) |
+| `Space b b` | Pick from the list of open buffers, the one seen last first: the previous file is at the top, the current one at the bottom |
 | `Space b n` | New file (asks for a name) |
 | `Enter` in the file tree | Open the selected file |
 

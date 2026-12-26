@@ -19,14 +19,22 @@ import { fakeEditor, type Scene } from "./fakeEditor.ts";
 /** 返事が遅れる時間（ms）。ssh の先のマシンの往復より長くして、スクロールが返事を待たないことを見る。 */
 const DELAY_MS = 100;
 
-function Demo(props: { scene: () => Scene }): JSX.Element {
+const MACHINE = { label: "dev-vm", color: "#f59e0b" };
+
+function Demo(props: {
+  scene: () => Scene;
+  machine?: typeof MACHINE;
+}): JSX.Element {
   const port = fakeEditor(props.scene(), {
     delay: DELAY_MS,
     log: (m) =>
       window.dispatchEvent(new CustomEvent("editor-sent", { detail: m })),
   });
   return (
-    <div style={{ position: "relative", display: "flex", height: "100vh" }}>
+    <div
+      class="pane"
+      style={{ position: "relative", display: "flex", height: "100vh" }}
+    >
       <EditorView
         pane={{
           id: "x1",
@@ -45,6 +53,7 @@ function Demo(props: { scene: () => Scene }): JSX.Element {
           store: undefined,
         }}
         active
+        machine={props.machine}
         focusRef={() => {}}
         closeRef={() => {}}
         onTitle={() => {}}
@@ -53,9 +62,9 @@ function Demo(props: { scene: () => Scene }): JSX.Element {
   );
 }
 
-const meta: Meta<{ scene: () => Scene }> = {
+const meta: Meta<{ scene: () => Scene; machine?: typeof MACHINE }> = {
   title: "apps/editor/EditorView",
-  render: (args) => <Demo scene={args.scene} />,
+  render: (args) => <Demo scene={args.scene} machine={args.machine} />,
 };
 export default meta;
 
@@ -64,6 +73,12 @@ type Story = StoryObj<typeof meta>;
 export const Editing: Story = { args: { scene: () => editing() } };
 export const LongFile: Story = { args: { scene: () => long() } };
 export const SplitPanes: Story = { args: { scene: panes } };
+export const OnMachine: Story = {
+  args: { scene: () => editing(), machine: MACHINE },
+};
+export const DiffOnMachine: Story = {
+  args: { scene: () => diff(false), machine: MACHINE },
+};
 export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
 export const FindInTheLeftOfADiff: Story = { args: { scene: findInDiff } };
 export const DiffUnified: Story = { args: { scene: () => diff(true) } };

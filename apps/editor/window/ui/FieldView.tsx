@@ -2,6 +2,7 @@ import { createEffect, onCleanup, Show, type JSX } from "solid-js";
 
 import { fieldParts } from "../features/fieldParts.ts";
 import type { Field } from "../features/wire.ts";
+import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 
 /**
@@ -51,7 +52,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
       style={{
         height: `${props.field.rows * ui.cell.h}px`,
         // 終わりのカーソルの分、1 桁広くする
-        width: props.field.cols ? `${props.field.cols + 1}ch` : undefined,
+        width: props.field.cols ? inCols(props.field.cols + 1) : undefined,
       }}
     >
       <span ref={before} />

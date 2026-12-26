@@ -272,6 +272,7 @@ export function ContentArea(props: {
               port={appPort(target, ws, pane)}
               views={props.appViews}
               view={view}
+              machine={props.machineOf(target)}
               outside={outsideOf(target, ws, pane.over ?? pane.id)}
               discardAsked={props.discardAsked}
               onClose={onClose}

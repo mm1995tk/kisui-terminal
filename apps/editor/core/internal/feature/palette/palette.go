@@ -1,5 +1,5 @@
 // Package palette is the window that a line is typed into and a row chosen
-// from: files by name (Quick Open), the commands (">"), a line to go to (":"), a
+// from: files by name (Quick Open; "name:line" is a line of one), the commands (">"), a line to go to (":"), a
 // list to pick from, and a question to answer.
 package palette
 
@@ -175,8 +175,9 @@ func (s *State) submit() []Outcome {
 	v := s.Input.Value()
 	s.Close()
 	chosen := -1 // the index of the row in what it was listed from
+	at := place{line: 0, col: 0}
 	if s.Sel < len(s.items) {
-		chosen = s.items[s.Sel].index
+		chosen, at = s.items[s.Sel].index, s.items[s.Sel].at
 	}
 	switch {
 	case s.picking:
@@ -193,7 +194,7 @@ func (s *State) submit() []Outcome {
 		}
 	default:
 		if chosen >= 0 {
-			return []Outcome{Open{File: s.files[chosen]}}
+			return []Outcome{Open{File: s.files[chosen], Line: at.line, Col: at.col}}
 		}
 	}
 	return nil

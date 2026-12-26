@@ -108,6 +108,7 @@ fn place(webview: &Webview, plates: &[Plate], vw: f64, vh: f64) -> Result<(), St
             Ok(Placement {
                 r: valid_radius(p.r)?,
                 grow: p.grow.valid()?,
+                behind: true,
                 ..Placement::new(p.x, p.y, p.w, p.h, vw, vh)?
             })
         })

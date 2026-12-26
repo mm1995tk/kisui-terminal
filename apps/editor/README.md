@@ -244,8 +244,8 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 
 | Key | Action |
 | --- | --- |
-| `Space f` | Open a file |
-| `Space b` | Buffers and files: `b` open buffers, `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path |
+| `Space f` | Open a file (also at a line, as in `main.go:120`) |
+| `Space b` | Buffers and files: `b` open buffers (the one seen last first), `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path |
 | `Space /` | Search and replace in the whole project (floating window; see "Search in files") |
 | `Space e` | Go to the file tree |
 | `Space t` | Toggle the terminal |
