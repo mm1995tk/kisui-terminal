@@ -16,6 +16,8 @@ import {
 } from "#gui/ui/styles/monoFont.ts";
 import type { TermLink, TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
+import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
+import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
@@ -43,6 +45,9 @@ import { throttle } from "#gui/ui/components/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;
+
+/** 貼り付けのキー（Linux）。webview の既定の動きが `paste` イベントを出し、coneko-term が受けて貼る。 */
+const PASTE_KEY = parseSpec("Ctrl+Shift+V");
 
 /**
  * ターミナル 1 つの欄（F1）。coneko-term で描き、shj とのやりとりは TermLink に任せる。
@@ -112,6 +117,10 @@ export function TerminalView(props: {
     reset: () => term.reset(),
     drawn: markDrawn,
   };
+
+  // Linux の貼り付けのキーは、coneko-term に渡さない（渡すと、kitty のキーの方式を使うプログラムへキーとして送り、webview の貼り付けを止める）。
+  // macOS の Cmd+V は、coneko-term が元から送らない
+  term.attachCustomKeyEventHandler((e) => IS_MAC || !matchSpec(e, PASTE_KEY));
 
   // 入力は今つないでいる link に送る
   let current: TermLink | undefined;
