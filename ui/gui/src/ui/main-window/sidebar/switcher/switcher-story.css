@@ -55,5 +55,6 @@
   padding: 6px 8px;
   overflow: auto;
   color: var(--color-text);
+  background: var(--color-bg);
   font: 13px/1.8 var(--font-ui);
 }

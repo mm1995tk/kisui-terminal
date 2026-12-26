@@ -1,7 +1,6 @@
 // Workspace switcher（リーダーの w・t）の状態と動き：選んでいる行・キーの効く列・名前を変える・閉じる・並べ替える・タブをつかんで移す。
-// サイドバーの中で選ぶ。並びは、左がワークスペース、右がタブ：
-// - t：タブの一覧はサイドバーのその場のまま、キーだけを移す。ワークスペースの一覧は出さない。
-// - w（と、タブの一覧で h）：サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る（wsShown）。l で、t の形に戻る。
+// サイドバーの中で選ぶ。並びは、左がワークスペース、右がタブ。サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る。
+// w はワークスペースの列、t はタブの列にキーを置いて始める。h l は、2 つの列の間でキーを移すだけ。
 // 選んでいる間だけある持ち物で、始めるたびに作る（createSwitching.ts）。描くのは ../Sidebar.tsx（ずらす。slide.ts）・../workspaces/BandItem.tsx（タブ）・
 // WorkspaceColumn.tsx（ワークスペース）・SwitcherFooter.tsx（Key footer）。要素は bind… で受け取る。
 // キーは switcherKey.ts、決まりは docs/key-design.md。
@@ -121,23 +120,6 @@ export function createSwitcher(props: SwitcherProps) {
   // キーが効いている列と、右の列で選んでいるタブ（switcherColumns.ts）
   const { tabs, activeCol, selectedTab, toWs, toTabs, moveTab, pickTab } =
     createSwitcherColumns(selected, props.start);
-  // ワークスペースの一覧は、一度出したら、l で閉じるか、選び終えるまで出しておく（タブを作る・落とすなどで、キーがタブの列へ移っても消えない）
-  const [wsShown, setWsShown] = createSignal(activeCol() === "ws");
-  createEffect(() => {
-    if (activeCol() === "ws") setWsShown(true);
-  });
-  // ワークスペースを閉じてよいかの問いは、一覧の行に出る。失うものを調べている間に l で一覧を閉じていたら、また出す
-  // （出さないと、何を閉じるのか見えないまま y を受けてしまう）
-  createEffect(() => {
-    const a = asking();
-    if (a && a.key === undefined) toWs();
-  });
-  /** ワークスペースの一覧を閉じて、タブの一覧だけの形（t）に戻す（l）。選んでいるワークスペースは変えない。タブが無ければ、キーを移す所が無いので閉じない */
-  function hideWs() {
-    if (tabs().length === 0) return;
-    toTabs();
-    setWsShown(false);
-  }
   // キーでつかんでいるタブ（m）と、入る位置（switcherHold.ts）
   const hold = createSwitcherHold();
   // つかんでいるタブが、Workspace switcher の外の理由（閉じた・移したなど）でつかんだときのワークスペースから消えたら、やめる
@@ -226,15 +208,9 @@ export function createSwitcher(props: SwitcherProps) {
     toWs();
     if (!editing()) focusList();
   }
-  /** 見出しの、ワークスペースの名前（⇄）を押した：一覧を出す。出していれば、選ぶのをやめる（Esc と同じ） */
+  /** 見出しの、ワークスペースの名前（⇄）を押した：選ぶのをやめる（Esc と同じ）。つかんでいる間は、キーで決めるので、何もしない */
   function pressTitle() {
-    // つかんでいる間は、キーで決める（押しても何もしない）
-    if (hold.held()) return;
-    if (wsShown()) props.onCancel();
-    else {
-      toWs();
-      focusList();
-    }
+    if (!hold.held()) props.onCancel();
   }
   /** ワークスペースの行をダブルクリックした：開く（Enter と同じ）。名前を変えている間・閉じてよいかを聞いている間は開かない。 */
   function openRow(r: Row) {
@@ -404,7 +380,7 @@ export function createSwitcher(props: SwitcherProps) {
         break;
       case "col":
         if (k.to === "ws") toWs();
-        else hideWs();
+        else toTabs();
         break;
       case "go": {
         const r = selected();
@@ -510,13 +486,8 @@ export function createSwitcher(props: SwitcherProps) {
     if (editing() || creating() || tabActions.editing())
       return { mode: "typing" };
     if (asking()) return { mode: "confirm" };
-    if (activeCol() === "tab" && selectedTab())
-      return { mode: "tab", wsShown: wsShown() };
-    return {
-      mode: "ws",
-      hasWs: selected() !== undefined,
-      hasTabs: tabs().length > 0,
-    };
+    if (activeCol() === "tab" && selectedTab()) return { mode: "tab" };
+    return { mode: "ws", hasWs: selected() !== undefined };
   };
 
   return {
@@ -527,7 +498,6 @@ export function createSwitcher(props: SwitcherProps) {
     asking,
     creating,
     activeCol,
-    wsShown,
     selectedTab,
     /** 番号を出して、番号のキーが効く列（名前を打っている間・確かめている間・つかんでいる間は無し） */
     numbered: () => {

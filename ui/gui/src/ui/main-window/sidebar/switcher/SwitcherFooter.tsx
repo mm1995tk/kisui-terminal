@@ -1,4 +1,4 @@
-// Workspace switcher の Key footer。サイドバーの下の端（いつも同じ所）に、今キーの効く列の操作を出す。
+// Workspace switcher の Key footer。ワークスペースの一覧の下に、今キーの効く列の操作を出す。
 import { Show, type JSX } from "solid-js";
 
 import { CardText } from "../../../components/Card.tsx";
@@ -9,7 +9,7 @@ import { switcherFooter } from "./switcherKey.ts";
 import { glass } from "../../../components/Glass.tsx";
 import "./switcher.css";
 
-/** サイドバーの下の端に重ねる Key footer。 */
+/** ワークスペースの一覧の下に置く Key footer。 */
 export function SwitcherFooter(props: { switcher: Switcher }): JSX.Element {
   const ask = () => props.switcher.asking();
   return (

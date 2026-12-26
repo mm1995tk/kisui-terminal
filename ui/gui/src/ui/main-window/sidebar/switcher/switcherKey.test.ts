@@ -128,11 +128,9 @@ describe("Key footer（共通フッタ）の今効く操作（#487）", () => {
     { mode: "hold" },
     { mode: "typing" },
     { mode: "confirm" },
-    { mode: "tab", wsShown: true },
-    { mode: "tab", wsShown: false },
-    { mode: "ws", hasWs: true, hasTabs: true },
-    { mode: "ws", hasWs: true, hasTabs: false },
-    { mode: "ws", hasWs: false, hasTabs: false },
+    { mode: "tab" },
+    { mode: "ws", hasWs: true },
+    { mode: "ws", hasWs: false },
   ];
   /** その状態でキーを受ける判定 */
   const judge = (s: SwitcherState) => (k: KeyLike) => {
@@ -168,10 +166,7 @@ describe("Key footer（共通フッタ）の今効く操作（#487）", () => {
   it("`?` の一覧の表の操作は、どれも、ワークスペースの列かタブの列の Key footer に出る（`?` を開かなくても分かる）。どこでも同じキーと、行の右に出ている番号は除く", () => {
     const onFooter = new Set(
       (
-        [
-          { mode: "tab", wsShown: true },
-          { mode: "ws", hasWs: true, hasTabs: true },
-        ] as SwitcherState[]
+        [{ mode: "tab" }, { mode: "ws", hasWs: true }] as SwitcherState[]
       ).flatMap((s) =>
         switcherFooter(s).flatMap((r) => r.items.flatMap((i) => i.probes)),
       ),
@@ -183,36 +178,26 @@ describe("Key footer（共通フッタ）の今効く操作（#487）", () => {
             assert.ok(onFooter.has(p), `${place}: ${p}`);
   });
 
-  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間と、ワークスペースの一覧を出す h・閉じる l を除く）", () => {
-    const columns = new Set(["h", "l", "ArrowLeft", "ArrowRight"]);
+  it("ふだんは、どこでも同じキー（Enter・Esc・h j k l・矢印・`?`）を出さない（意味が変わる、つかんでいる間を除く）", () => {
     for (const s of states.filter((s) => s.mode !== "hold"))
       for (const r of switcherFooter(s))
         for (const i of r.items)
           for (const p of i.probes)
-            assert.ok(columns.has(p) || !COMMON_KEYS.has(p), `${s.mode}: ${p}`);
+            assert.ok(!COMMON_KEYS.has(p), `${s.mode}: ${p}`);
   });
 
-  it("ワークスペースの列：1 行。ワークスペースが無ければ作る操作だけ、タブが無ければ一覧を閉じる l は出さない", () => {
-    assert.deepEqual(
-      shown(switcherFooter({ mode: "ws", hasWs: true, hasTabs: true })),
-      [["Workspace", ["N", "r", "x", "J K", "n", "l"]]],
-    );
-    assert.deepEqual(
-      shown(switcherFooter({ mode: "ws", hasWs: true, hasTabs: false })),
-      [["Workspace", ["N", "r", "x", "J K", "n"]]],
-    );
-    assert.deepEqual(
-      shown(switcherFooter({ mode: "ws", hasWs: false, hasTabs: false })),
-      [["Workspace", ["n"]]],
-    );
-  });
-
-  it("タブの列：1 行。ワークスペースの一覧をまだ出していなければ出す h、出していれば閉じる l も出す", () => {
-    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: true })), [
-      ["Tab", ["r", "x", "J K", "m", "n", "l"]],
+  it("ワークスペースの列：1 行。ワークスペースが無ければ作る操作だけ", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: true })), [
+      ["Workspace", ["N", "r", "x", "J K", "n"]],
     ]);
-    assert.deepEqual(shown(switcherFooter({ mode: "tab", wsShown: false })), [
-      ["Tab", ["r", "x", "J K", "m", "n", "h"]],
+    assert.deepEqual(shown(switcherFooter({ mode: "ws", hasWs: false })), [
+      ["Workspace", ["n"]],
+    ]);
+  });
+
+  it("タブの列：1 行", () => {
+    assert.deepEqual(shown(switcherFooter({ mode: "tab" })), [
+      ["Tab", ["r", "x", "J K", "m", "n"]],
     ]);
   });
 

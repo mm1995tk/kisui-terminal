@@ -1,6 +1,6 @@
 // 左の一覧（D1）：GUI のワークスペース（features/workspaces/model.ts。#231）のうち、フォーカスしているものだけを出す（#283）。マシンの見出しは無い。
 // ほかのワークスペースへ移る・並べ替えるのは、Workspace switcher（リーダーの w・t か、ヘッダーの名前を押す。switcher/）。選んでいる間は、選んでいるワークスペースの Workspace band を出し、
-// w では中身（.sidebar-tabs）を右へずらして、空いた所にワークスペースの一覧を出す。
+// 中身（.sidebar-tabs）を右へずらして、空いた所にワークスペースの一覧を出す。
 // 一覧の並び順はユーザーが並べた順。ヘッダーの名前の右に切り替えの印（⇄）を出す。
 // タブの行に、マシンの名前は書かない（マシンは Pane ごとに決まる）。つながっていないマシンのタブは、最後に分かった名前で薄く出す。
 // フォーカスしている帯の下には、Pane の App が出すもの（ファイルの木・スキーマの木など。base/panes/app.ts の PaneSidebar）を出す。無ければ帯だけ。
@@ -145,8 +145,8 @@ export function Sidebar(
       // 選んでいる間は、グリッドの上に重なる（ずらす .sidebar-tabs も、閉じているサイドバーも）。
       // 内蔵ブラウザのページが隠さないように、両方に印を付ける（apps/browser/ui/overlay.ts）
       data-overlay={slide.phase() && ""}
-      // ずれて重なるときは、重なる前から、画面をページより前に出しておいてもらう
-      data-overlay-hold={slide.covers() ? "" : undefined}
+      // ずれて重なる前から、画面をページより前に出しておいてもらう
+      data-overlay-hold={slide.phase() && ""}
       data-switching={slide.phase()}
       data-col={props.switcher?.activeCol()}
       tabIndex={props.switcher ? -1 : undefined}
@@ -192,9 +192,7 @@ export function Sidebar(
       <Show when={slide.shown()} keyed>
         {(s) => (
           <div class="switcher-layer" inert={!props.switcher}>
-            <Show when={slide.wsDrawn()}>
-              <WorkspaceColumn switcher={s} />
-            </Show>
+            <WorkspaceColumn switcher={s} />
             <SwitcherFooter switcher={s} />
           </div>
         )}
