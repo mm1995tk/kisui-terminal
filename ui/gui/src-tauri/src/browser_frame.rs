@@ -50,6 +50,9 @@ pub struct Placement {
     pub r: f64,
     /// 画面の view の大きさが変わったときの変わり方。`new` は、4 辺からの余白を保つ形にする
     pub grow: Grow,
+    /// 画面の中身（DOM）の後ろに敷くものか（Window の地のリキッドグラスの view）。画面の描き直しが追いつくまで、画面の中身より
+    /// 外に出ないように置く（`behind_in_window`）。`new` は false にする
+    pub behind: bool,
 }
 
 /// 画面の view の大きさが変わったとき、置いたものの場所と大きさが、変わった分のどれだけの割合で変わるか。
@@ -99,6 +102,7 @@ impl Placement {
             vh,
             r: 0.0,
             grow: Grow::FILL,
+            behind: false,
         })
     }
 }
@@ -159,6 +163,44 @@ fn page_in_window(view: WindowRect, e: Excess, p: &Placement) -> WindowRect {
         y: view.y + area_h - top - h,
         w: w.max(1.0),
         h: h.max(1.0),
+    }
+}
+
+/// 画面の描き直しが、画面の view の大きさに遅れる時間の見積もり。WebKit は、大きさが変わると、画面を 1〜3 コマあとに描き直す。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const REDRAW: std::time::Duration = std::time::Duration::from_millis(60);
+
+/// 画面の中身の後ろに敷くもの（`Placement::behind`）の枠（Window の座標）。`recent` は、`REDRAW` の間に画面の view がとった大きさ。
+///
+/// 見えている画面の中身は、そのどれかの大きさで描いたもの。どの大きさで描いた中身の後ろにも収まるように、それぞれの枠の重なる所だけに
+/// 置く。大きさが変わる間、枠が中身より先に動いて、外にはみ出して見えないようにするため。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn behind_in_window(
+    view: WindowRect,
+    e: Excess,
+    p: &Placement,
+    recent: &[(f64, f64)],
+) -> WindowRect {
+    // 描き直す前の中身は、view の左上に付いたまま見えるので、上の端からの距離でそろえる
+    let top_of = |v: &WindowRect, r: &WindowRect| v.y + v.h - (r.y + r.h);
+    let now = page_in_window(view, e, p);
+    let (mut left, mut top) = (now.x, top_of(&view, &now));
+    let (mut right, mut bottom) = (now.x + now.w, top + now.h);
+    for &(w, h) in recent {
+        let was = WindowRect { w, h, ..view };
+        let r = page_in_window(was, e, p);
+        let t = top_of(&was, &r);
+        left = left.max(r.x);
+        top = top.max(t);
+        right = right.min(r.x + r.w);
+        bottom = bottom.min(t + r.h);
+    }
+    let h = (bottom - top).max(1.0);
+    WindowRect {
+        x: left,
+        y: view.y + view.h - top - h,
+        w: (right - left).max(1.0),
+        h,
     }
 }
 
@@ -253,6 +295,7 @@ mod mac {
     use std::collections::HashMap;
     use std::ptr::NonNull;
     use std::sync::Mutex;
+    use std::time::Instant;
 
     use block2::RcBlock;
     use objc2::rc::Retained;
@@ -264,7 +307,7 @@ mod mac {
     use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
     use objc2_web_kit::WKWebView;
 
-    use super::{excess, page_in_window, Excess, Placement, WindowRect};
+    use super::{behind_in_window, excess, page_in_window, Excess, Placement, WindowRect, REDRAW};
 
     /// view の枠を変えた後にすること（中身の大きさを、自分で決める view だけ）。
     pub type Moved = Option<fn(&NSView)>;
@@ -285,6 +328,31 @@ mod mac {
         /// 画面の webview のラベル（Main Window と、タブを置いた Detached Window）→ 画面の view
         screens: HashMap<String, Retained<NSView>>,
         pages: HashMap<String, Page>,
+        /// 画面の webview のラベル → 画面の view が近ごろとった大きさ（古い順。最後が今の大きさ）と、その大きさで
+        /// なくなった時刻（今の大きさなら None）
+        sizes: HashMap<String, Vec<(f64, f64, Option<Instant>)>>,
+    }
+
+    impl Placed {
+        /// 画面 `label` の view の今の枠を覚え、`REDRAW` の間にとった、ほかの大きさを答える。
+        fn recent(&mut self, label: &str, area: WindowRect) -> Vec<(f64, f64)> {
+            let now = Instant::now();
+            let sizes = self.sizes.entry(label.to_string()).or_default();
+            sizes.retain(|(_, _, end)| end.is_none_or(|t| now.duration_since(t) < REDRAW));
+            if sizes
+                .last()
+                .is_none_or(|s| (s.0, s.1) != (area.w, area.h) || s.2.is_some())
+            {
+                if let Some(last) = sizes.last_mut() {
+                    last.2.get_or_insert(now);
+                }
+                sizes.push((area.w, area.h, None));
+            }
+            sizes[..sizes.len() - 1]
+                .iter()
+                .map(|s| (s.0, s.1))
+                .collect()
+        }
     }
 
     thread_local! {
@@ -362,7 +430,8 @@ mod mac {
         };
         let e = kept.unwrap_or_else(|| excess(area.w, area.h, &p));
         log_place(area, &p, e, &screen);
-        apply(view, area, e, &p, moved);
+        let recent = PLACED.with(|pl| pl.borrow_mut().recent(label, area));
+        apply(view, area, e, &p, &recent, moved);
         PLACED.with(|pl| {
             pl.borrow_mut().pages.insert(
                 tab.to_string(),
@@ -509,6 +578,7 @@ mod mac {
         PLACED.with(|p| {
             let mut p = p.borrow_mut();
             p.screens.remove(label);
+            p.sizes.remove(label);
             p.pages.retain(|_, page| page.screen != label);
         });
     }
@@ -518,17 +588,36 @@ mod mac {
         // AppKit から呼ばれるので、ここで panic させない。アプリが終わるとき（覚えを片付けたあと）に呼ばれたら、何もしない
         let _ = PLACED.try_with(|p| {
             // 覚えを書き換えている最中に呼ばれたら、何もしない（書き換えた側が、そのあとで置く）
+            let areas: HashMap<String, (WindowRect, Vec<(f64, f64)>)> = {
+                let Ok(mut p) = p.try_borrow_mut() else {
+                    return;
+                };
+                let screens = p.screens.clone();
+                screens
+                    .iter()
+                    .filter_map(|(label, s)| {
+                        let area = frame_in_window(s)?;
+                        Some((label.clone(), (area, p.recent(label, area))))
+                    })
+                    .collect()
+            };
             let Ok(p) = p.try_borrow() else {
                 return;
             };
             // どの画面の枠が変わったかは見分けず、覚えているページを全部、それぞれの画面の今の枠で置き直す
             // （枠が変わっていないページは、apply が何もしない）
             for page in p.pages.values() {
-                let Some(area) = p.screens.get(&page.screen).and_then(|s| frame_in_window(s))
-                else {
+                let Some((area, recent)) = areas.get(&page.screen) else {
                     continue;
                 };
-                apply(&page.view, area, page.excess, &page.place, page.moved);
+                apply(
+                    &page.view,
+                    *area,
+                    page.excess,
+                    &page.place,
+                    recent,
+                    page.moved,
+                );
             }
         });
     }
@@ -546,13 +635,24 @@ mod mac {
         })
     }
 
-    /// ページの view の枠を決めて当てる。Window に載っていない view（閉じたあとなど）には何もしない。
-    fn apply(view: &NSView, area: WindowRect, e: Excess, p: &Placement, moved: Moved) {
+    /// ページの view の枠を決めて当てる。Window に載っていない view（閉じたあとなど）には何もしない。`recent` は `Placed::recent`。
+    fn apply(
+        view: &NSView,
+        area: WindowRect,
+        e: Excess,
+        p: &Placement,
+        recent: &[(f64, f64)],
+        moved: Moved,
+    ) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { view.superview() }) else {
             return;
         };
-        let r = page_in_window(area, e, p);
+        let r = if p.behind {
+            behind_in_window(area, e, p, recent)
+        } else {
+            page_in_window(area, e, p)
+        };
         let want = parent.convertRect_fromView(
             NSRect::new(NSPoint::new(r.x, r.y), NSSize::new(r.w, r.h)),
             None,
@@ -726,6 +826,39 @@ mod tests {
         assert_eq!(
             page_in_window(rect(0.0, 0.0, 1300.0, 850.0), e, &p),
             rect(809.0, 850.0 - 428.0 - 34.0, 487.0, 34.0)
+        );
+    }
+
+    #[test]
+    fn what_lies_behind_the_screen_stays_inside_what_is_still_drawn() {
+        // 左右に半分に分けた右の Pane の帯。Window が 1200×800 から 1300×850 へ広がった直後で、画面はまだ前の大きさで描いてある
+        let p = Placement {
+            grow: Grow {
+                x: 0.5,
+                y: 0.0,
+                w: 0.5,
+                h: 0.0,
+            },
+            behind: true,
+            ..at(759.0, 4.0, 437.0, 34.0, 1200.0, 800.0)
+        };
+        let e = excess(1200.0, 800.0, &p);
+        let wide = rect(0.0, 0.0, 1300.0, 850.0);
+        // 右の端は前の大きさのまま（1196）、左の端は今の大きさ（809）
+        assert_eq!(
+            behind_in_window(wide, e, &p, &[(1200.0, 800.0)]),
+            rect(809.0, 850.0 - 4.0 - 34.0, 387.0, 34.0)
+        );
+        // 描き直しが追いついたら、今の大きさの枠
+        assert_eq!(
+            behind_in_window(wide, e, &p, &[]),
+            page_in_window(wide, e, &p)
+        );
+        // 狭めるときは、今の大きさに収まる
+        let narrow = rect(0.0, 0.0, 1100.0, 800.0);
+        assert_eq!(
+            behind_in_window(narrow, e, &p, &[(1200.0, 800.0)]),
+            rect(759.0, 762.0, 337.0, 34.0)
         );
     }
 
