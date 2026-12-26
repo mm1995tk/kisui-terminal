@@ -12,7 +12,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { placeAt, spot } from "../features/geometry.ts";
+import { columnOf, placeAt, spot } from "../features/geometry.ts";
 import { hintParts, onRow, pressesThrough } from "../features/popups.ts";
 import type {
   AtText,
@@ -130,11 +130,13 @@ function Placed(props: { popup: Popup; children: JSX.Element }): JSX.Element {
   const ui = useEditorUi();
   const place = () =>
     props.popup.at.kind === "place" ? props.popup.at.place : "top";
-  // 編集の区画の中に置くものは、その区画の大きさの箱に入れる
+  // 編集の区画の中に置くものは、その区画の大きさの箱に入れる。検索の箱は、その中の検索している文章の上に置く
   const box = () => {
     const r = ["top", "full", "foot"].includes(place())
       ? ui.room()
-      : ui.region();
+      : props.popup.name === "find"
+        ? columnOf(ui.region(), ui.activeText()?.box())
+        : ui.region();
     return {
       left: `${r.left}px`,
       top: `${r.top}px`,

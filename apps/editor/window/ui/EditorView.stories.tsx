@@ -6,6 +6,7 @@ import { fn } from "storybook/test";
 import {
   diff,
   editing,
+  findInDiff,
   long,
   panes,
   POPUPS,
@@ -64,6 +65,7 @@ export const Editing: Story = { args: { scene: () => editing() } };
 export const LongFile: Story = { args: { scene: () => long() } };
 export const SplitPanes: Story = { args: { scene: panes } };
 export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
+export const FindInTheLeftOfADiff: Story = { args: { scene: findInDiff } };
 export const DiffUnified: Story = { args: { scene: () => diff(true) } };
 export const MarkdownPreview: Story = { args: { scene: preview } };
 

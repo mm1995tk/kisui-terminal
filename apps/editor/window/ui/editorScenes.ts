@@ -7,6 +7,7 @@ import type {
   PlaceName,
   Popup,
   Span,
+  SplitView,
   TreeNode,
   View,
 } from "../features/wire.ts";
@@ -873,6 +874,18 @@ export const POPUPS = {
   card,
   point,
 } satisfies Record<string, Popup>;
+
+/** 差分の左側（変更前）で、ファイル内検索をしているもの。 */
+export function findInDiff(): Scene {
+  const scene = diff(false);
+  const old = scene.texts["old"]!;
+  old.lines = lit(old.lines, "retries", 3);
+  return {
+    ...scene,
+    main: { ...(scene.main as SplitView), active: 0 },
+    popups: [find],
+  };
+}
 
 /** 本文の上に、ポップアップを 1 つ出したもの。 */
 export function withPopup(name: keyof typeof POPUPS): Scene {

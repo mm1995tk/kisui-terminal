@@ -177,6 +177,11 @@ export interface Box {
   bottom: number;
 }
 
+/** 区画の中身の場所 region のうち、文章 text の幅の分。上は、文章の上に空けている所から。 */
+export function columnOf(region: Box, text: Box | undefined): Box {
+  return text ? { ...region, left: text.left, right: text.right } : region;
+}
+
 /**
  * 文章の場所 at（避ける行の上端・下端と、文字の左端）に付ける、大きさ size のものの場所。above なら上に、そうでなければ下に置き、
  * 入らなければ反対側に置く。どちらにも入らなければ、広い側に、入る高さ（height）だけ出す。at の行には重ねない。
