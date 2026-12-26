@@ -71,6 +71,7 @@ func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
 		case palette.Open:
 			a.pushJump()
 			if a.OpenFile(filepath.Join(a.Root, o.File)) {
+				a.gotoPlace(a.CurText(), o.Line, o.Col)
 				effs = append(effs, a.SetFocus(FocusEditor)...)
 			}
 		case palette.Run:
@@ -82,6 +83,19 @@ func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
 		}
 	}
 	return effs
+}
+
+// gotoPlace puts the cursor of t on line and col, counted from 1 and kept in the
+// text. Without a line (0) it stays where it is.
+func (a *Core) gotoPlace(t *Tab, line, col int) {
+	if t == nil || line == 0 {
+		return
+	}
+	t.Buf.GotoLine(line)
+	if col > 0 {
+		t.Buf.Cur.Col = min(col-1, len(t.Buf.Lines[t.Buf.Cur.Row]))
+	}
+	a.Follow = true
 }
 
 // paletteCommands is the commands as the palette lists them.

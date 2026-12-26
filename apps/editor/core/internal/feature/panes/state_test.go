@@ -256,3 +256,47 @@ func TestPanesShowOpenFiles(t *testing.T) {
 		}
 	}
 }
+
+// Recent begins with the file seen before the current one, which is at the end.
+// All stays as the files were opened.
+func TestRecent(t *testing.T) {
+	recent := func(s *State[int], order ...int) {
+		t.Helper()
+		if got := s.Recent(); !slices.Equal(got, order) {
+			t.Errorf("recent %v, want %v", got, order)
+		}
+	}
+	show := func(s *State[int], t int) {
+		s.Show(t)
+		s.Settle()
+	}
+	s := opened(4)
+	recent(s, 3, 2, 1, 4)
+	show(s, 2)
+	recent(s, 4, 3, 1, 2)
+	show(s, 4)
+	recent(s, 2, 3, 1, 4)
+	want(t, s, []int{1, 2, 3, 4}, 4, 0, 0)
+
+	s.Close(2) // a closed file leaves the list
+	s.Settle()
+	recent(s, 3, 1, 4)
+	s.Add(5) // opened and gone from before anything was drawn
+	s.Add(6)
+	s.Settle()
+	recent(s, 4, 3, 1, 5, 6)
+
+	s.Split() // the pane on the right has the focus, and shows the file before
+	s.Settle()
+	recent(s, 6, 3, 1, 5, 4)
+	s.FocusSide(0)
+	s.Settle()
+	recent(s, 4, 3, 1, 5, 6)
+
+	s.CloseAllBut(3)
+	s.Settle()
+	recent(s, 3)
+	s.Close(3)
+	s.Settle()
+	recent(s)
+}

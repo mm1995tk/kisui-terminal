@@ -63,7 +63,7 @@ The right end of the heading shows the current pair. `DIFF` is `HEAD` ← workin
 
 When you open a file from CHANGES, the cursor is placed on the first changed line of the file.
 For a change that only removes lines, it is placed on the line after it.
-A file already open in a tab keeps its cursor position.
+The same goes for a file already open in a tab. `Ctrl+O` goes back to where the cursor was.
 
 In Helix mode, `Space g c` moves to CHANGES. From the file tree, `Tab` also moves there.
 

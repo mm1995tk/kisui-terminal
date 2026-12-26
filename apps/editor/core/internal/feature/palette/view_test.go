@@ -50,7 +50,7 @@ func TestLabel(t *testing.T) {
 }
 
 func TestMatchedCountsRunes(t *testing.T) {
-	it := Item{Label: msg.S("保存as"), Detail: msg.S(""), matched: []int{3, 6}, index: 0}
+	it := Item{Label: msg.S("保存as"), Detail: msg.S(""), matched: []int{3, 6}, index: 0, at: place{line: 0, col: 0}}
 	if got := it.Matched("保存as"); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("got %v, want [1 2]", got)
 	}

@@ -173,3 +173,34 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		t.Errorf("answer %q", got)
 	}
 }
+
+// Quick Open goes to the line and the column typed after the name, kept in the
+// text, also in a file that is open already. Without them the cursor stays.
+func TestQuickOpenAtALine(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n日本語\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newCoreAt(dir, "")
+	for _, c := range []struct {
+		typed string
+		want  buffer.Pos
+	}{
+		{typed: "a.txt:2", want: buffer.Pos{Row: 1, Col: 0}},
+		{typed: "a.txt:3:4", want: buffer.Pos{Row: 2, Col: 3}},
+		{typed: "a.txt", want: buffer.Pos{Row: 2, Col: 3}},
+		{typed: "a.txt:2:99", want: buffer.Pos{Row: 1, Col: 3}},
+		{typed: "a.txt:0:2", want: buffer.Pos{Row: 1, Col: 3}},
+		{typed: "a.txt:999", want: buffer.Pos{Row: 3, Col: 0}},
+	} {
+		a.Pal.Show(dir, "")
+		a.paletteInput(keys.Paste{Content: c.typed})
+		a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+		if tb := a.CurText(); tb == nil || tb.Buf.Cur != c.want {
+			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
+		}
+	}
+	if n := len(a.Tabs.All()); n != 1 {
+		t.Errorf("%d tabs", n)
+	}
+}
