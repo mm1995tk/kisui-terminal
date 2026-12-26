@@ -193,7 +193,7 @@
   /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。殻の clipboard_popup.rs の MARGIN と同じ */
   --popup-margin: 48px;
   /* サイドバーと Pane の間。境目だと分かるように、いつも Pane どうしの間より広くする。panes.ts の sidebarGap と同じ決まり */
-  --sidebar-gap: calc(var(--pane-gap) + var(--space-6));
+  --sidebar-gap: calc(var(--pane-gap) + var(--space-2));
   /* 面の縁と、中に置くものの間 */
   --plate-pad: var(--space-6);
   /* Pane どうしの間。設定の [gui.panes] gap で変わる（base/panes/gap.ts） */

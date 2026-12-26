@@ -104,7 +104,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 ### Window の余白と、面・Pane の並び
 
 - 左にサイドバーの面を 1 枚だけ敷き、右の Pane は、後ろの地（デスクトップか画像）の上に直接並べる。Pane をまとめる面や枠は敷かない。
-- 間の広さは、3 つの値だけで決める。Window の端が `--window-edge`（8px。すき間の設定が 4px より狭ければその 2 倍で、0 なら無し）、サイドバーと Pane の間が `--sidebar-gap`、Pane どうしの間が `--pane-gap`。サイドバーとの境目に線は引かず、`--sidebar-gap` を、いつも `--pane-gap` より 6px 広くして分ける。JS の計算（`ui/main-window/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
+- 間の広さは、3 つの値だけで決める。Window の端が `--window-edge`（8px。すき間の設定が 4px より狭ければその 2 倍で、0 なら無し）、サイドバーと Pane の間が `--sidebar-gap`（8px）、Pane どうしの間が `--pane-gap`（6px）。サイドバーとの境目に線は引かず、`--sidebar-gap` を、いつも `--pane-gap` より 2px 広くして分ける。JS の計算（`ui/main-window/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
 - `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`base/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
 - 角の丸みは、Pane（`--pane-radius`）と、隣に並ぶサイドバーの面（`--sidebar-radius`）で同じ。すき間が 2px より狭いとその分だけ小さくなり、0 なら丸めない。Dialog などの大きい面（`--radius-plate`）と、サイドバーの中に置く板は、「外の丸み＝中の丸み＋面の中の余白（`--plate-pad`）」で計算し、2 つの角の中心をそろえる。
 - 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
