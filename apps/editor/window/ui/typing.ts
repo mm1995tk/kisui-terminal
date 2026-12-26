@@ -19,8 +19,13 @@ export class Typing {
   /** 押したことを送ったキー（code ごと）。離したことを送るため */
   private readonly pressed = new Map<string, KeyPress>();
   private composing = false;
-  /** 変換の終わりを待たずに送った、打ちかけの字。WebView が後から入力欄に入れ直しても、もう 1 度は送らない */
-  private taken: string | undefined;
+  /** 終わった変換の字。入力欄に入るのを待っている間だけある */
+  private ended: string | undefined;
+  /**
+   * WebView を待たずに送った、打ちかけの字。WebView が後から入力欄に入れ直しても、もう 1 度は送らない。
+   * over は、変換が終わった知らせが来たか。来るまでに入力欄に入るものは、どれもこの変換のもの
+   */
+  private taken: { text: string; over: boolean } | undefined;
   private wasAt = "";
 
   constructor(
@@ -41,21 +46,24 @@ export class Typing {
     });
     el.addEventListener("compositionstart", () => {
       this.composing = true;
+      this.ended = undefined;
       this.taken = undefined;
       el.dataset.composing = "";
       this.fit();
       onCompose("on");
     });
-    el.addEventListener("compositionend", () => {
+    el.addEventListener("compositionend", (e) => {
       this.composing = false;
+      if (!this.taken) this.ended = e.data;
       delete el.dataset.composing;
       // 確定した字が入力欄に入るのは、この知らせの後のことがある
       setTimeout(() => {
         // もう次の変換が始まっていれば、続いているものとする
         if (this.composing) return;
         const sent = this.flush();
-        if (this.taken === undefined) onCompose(sent ? "sent" : "off");
-        this.taken = undefined;
+        this.ended = undefined;
+        if (this.taken) this.taken.over = true;
+        else onCompose(sent ? "sent" : "off");
       }, 0);
     });
     el.addEventListener("input", () => {
@@ -65,7 +73,7 @@ export class Typing {
     el.addEventListener("blur", () => {
       this.releaseAll();
       // ほかのアプリに切り替えただけなら、変換は戻ってから続けられる
-      if (this.composing && !this.focused) this.take();
+      if (this.composing && !this.focused) this.take(el.value);
     });
   }
 
@@ -84,21 +92,26 @@ export class Typing {
    *
    * 押しても入力欄はフォーカスを失わない（press.ts の keepFocus）ので、放っておくと変換が続く。すると、打つ相手の欄が閉じた後も、
    * 変換を確定するまで、キーを IME が受け続ける。IME に変換をやめさせるには、フォーカスを外す。
+   *
+   * 変換が終わった知らせと、字が入力欄に入るのは、押した知らせの前にも後にもなる（OS と IME による）。どの順でも、
+   * 字はここで送る。
    */
   settle(): void {
     if (this.composing) {
+      this.take(this.el.value);
       this.el.blur();
       this.focus();
-    } else if (this.taken === undefined) this.flush();
+    } else if (this.ended) this.take(this.el.value || this.ended);
+    else if (!this.taken || this.taken.over) this.flush();
   }
 
-  /** 打ちかけの字を送り、変換は終わったことにする。 */
-  private take(): void {
+  /** 打ちかけの字 text を送り、変換は終わったことにする。 */
+  private take(text: string): void {
     this.composing = false;
+    this.ended = undefined;
     delete this.el.dataset.composing;
     // 入力欄を空にするのは、WebView の変換が終わってから。先に空にすると、IME が次の変換を始めなくなる（WebKitGTK）
-    const text = this.el.value;
-    this.taken = text;
+    this.taken = { text, over: false };
     if (text) this.send({ t: "text", text });
     this.onCompose(text ? "sent" : "off");
   }
@@ -140,7 +153,9 @@ export class Typing {
     if (this.composing) return false;
     const text = this.el.value;
     this.el.value = "";
-    if (!text || text === this.taken) return false;
+    const { taken } = this;
+    if (!text || (taken && (!taken.over || text === taken.text))) return false;
+    this.ended = undefined;
     this.send({ t: "text", text });
     return true;
   }
@@ -155,7 +170,7 @@ export class Typing {
     e.preventDefault();
     // 確定した字がまだ入力欄に残っていれば、このキーより先に送る
     this.flush();
-    this.taken = undefined;
+    if (this.taken?.over) this.taken = undefined;
     this.pressed.set(e.code, press);
     this.send({ t: "key", press });
   }
