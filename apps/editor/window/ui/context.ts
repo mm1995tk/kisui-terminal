@@ -41,6 +41,8 @@ export interface EditorUi {
   /** 置いてある文章（key ごと）。増減すると変わる */
   text(key: string): PlacedText | undefined;
   place(key: string, t: PlacedText): () => void;
+  /** 今いる文章。差分では、左右のうちカーソルのある側 */
+  activeText: Accessor<PlacedText | undefined>;
   /** 文章 key の、前に出していた位置 */
   lastPosition(key: string): SavedScroll | undefined;
   /** ポップアップを置ける場所（状態行を除く） */
@@ -58,6 +60,8 @@ export interface EditorUi {
   nodesRev(key: string): number;
   /** 木 key の、前に出していた位置（px）。場所を移して作り直しても、続きを出すため */
   treeTops: Map<string, number>;
+  /** かな漢字変換の、打ちかけの字を出しているか。確定した字を shj が出すまで続く */
+  composing: Accessor<boolean>;
   /** キーを受けている入力欄のカーソルの要素（IME の窓を出す所） */
   setCaret(el: HTMLElement, on: boolean): void;
 }

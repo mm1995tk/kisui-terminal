@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  columnOf,
   barMarks,
   caretSpot,
   guideOn,
@@ -152,4 +153,11 @@ it("色の付いた行のインデントの線は、地からの離れ方を保�
   const editor = { bg: "#000000", fg: "#ffffff" };
   assert.equal(guideOn("#333333", "#000000", editor), "#333333");
   assert.equal(guideOn("#333333", "#005500", editor), "#337733");
+});
+
+it("検索の箱は、検索している文章の上に置く。文章の上に空けた所も使う", () => {
+  const region = { left: 200, top: 40, right: 1000, bottom: 700 };
+  const left = { left: 200, top: 106, right: 600, bottom: 700 };
+  assert.deepEqual(columnOf(region, left), { ...region, right: 600 });
+  assert.equal(columnOf(region, undefined), region);
 });

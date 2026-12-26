@@ -11,6 +11,7 @@ import {
 import type { Cell } from "../features/geometry.ts";
 import {
   activePane,
+  activeText,
   EditorStore,
   focusedText,
   type Shapes,
@@ -27,6 +28,7 @@ import { EditorUiContext, type EditorUi } from "./context.ts";
 import { fitCell, measureCell, ROW_PX } from "./cellSize.ts";
 import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
+import { createComposing } from "./createComposing.ts";
 import { createConnection } from "./createConnection.ts";
 import { createDiscardAsked } from "./createDiscardAsked.ts";
 import { createHeadRoom } from "./createHeadRoom.ts";
@@ -136,6 +138,11 @@ function Screen(
     focused: () => focusedText(activePane(main())),
     moveTo: (x, y) => typing.moveTo(x, y),
   });
+  const { composing, setCompose, came } = createComposing();
+  const activeShown = () => {
+    const key = activeText(main())?.key;
+    return key === undefined ? undefined : texts.text(key);
+  };
   const { moveAsked, ...borders } = createBorders(outside.store);
 
   const ui: EditorUi = {
@@ -153,7 +160,9 @@ function Screen(
     ...layout,
     ...borders,
     ...texts,
-    ...createHeadRoom(main, texts.text),
+    ...createHeadRoom(activeShown),
+    activeText: activeShown,
+    composing,
     imagesRev: shapes.imagesRev,
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),
@@ -191,6 +200,7 @@ function Screen(
     }
     takeShapes(ch);
     takeTexts(ch);
+    came();
     for (const o of ch.outside)
       doOutside(o, {
         outside,
@@ -281,7 +291,7 @@ function Screen(
             />
           )}
         </Show>
-        <TypingField ref={(t) => (typing = t)} />
+        <TypingField ref={(t) => (typing = t)} onCompose={setCompose} />
         <Show when={!up() && main()}>
           <div class="ed-down" role="status">
             {T("editor.reconnecting")}

@@ -95,7 +95,7 @@ The keys of the box are the same as in the window that searches the project.
 - You can also press the keys shown in the box with the mouse. A press outside the box stays at the current match and closes it.
 - The matches stay highlighted after you choose one. `Esc` or a change to the text puts them out, and `n` / `N` highlights them again.
 - A box with nothing typed shows what you searched for last. Press `Enter` or `↓` to search for it again with the same conditions.
-- In a diff, only the side that the cursor is on is searched.
+- In a diff, only the side that the cursor is on is searched. In the GUI the box is over that side too.
 
 ## Searching and replacing in the project
 

@@ -1,5 +1,6 @@
 import { createEffect, onCleanup, Show, type JSX } from "solid-js";
 
+import { fieldParts } from "../features/fieldParts.ts";
 import type { Field } from "../features/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
@@ -14,22 +15,8 @@ export function FieldView(props: { field: Field }): JSX.Element {
   let before!: HTMLSpanElement;
   let after!: HTMLSpanElement;
 
-  /** 文章を、カーソルの前・カーソルの文字・後に分ける。空なら、薄い文言の上にカーソルを出す。 */
-  const parts = () => {
-    const f = props.field;
-    const hint = f.text === "" && !!f.placeholder;
-    const chars = [...(hint ? f.placeholder! : f.text)];
-    const at = hint ? 0 : f.cursor;
-    const here = chars[at];
-    // 改行の上では、行の終わりに空白のカーソルを出す
-    const line = here === "\n";
-    return {
-      hint,
-      before: chars.slice(0, at).join(""),
-      here: here === undefined || line ? " " : here,
-      after: (line ? "\n" : "") + chars.slice(at + 1).join(""),
-    };
-  };
+  const parts = () =>
+    fieldParts(props.field, !!props.field.focused && ui.composing());
 
   createEffect(() => {
     const p = parts();
