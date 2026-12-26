@@ -376,18 +376,15 @@ func (a *Core) ToggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
 
 // ---- opening files from the list ----
 
-// OpenChange opens the changed file f in the diff view.
+// OpenChange opens the changed file f in the diff view, at its first change.
 func (a *Core) OpenChange(f *diff.File) []Effect { return a.diffDid(a.Gd.Choose(f)) }
 
 func (a *Core) openChosen(o gitdiff.Chosen) []Effect {
-	n := len(a.Tabs.All())
+	a.pushJump() // Ctrl+O goes back, also in a file that was open already
 	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
 		return nil
 	}
-	if len(a.Tabs.All()) > n {
-		// a file already open keeps where the cursor was
-		a.showFirstChange(a.CurText())
-	}
+	a.showFirstChange(a.CurText())
 	return a.SetFocus(FocusEditor)
 }
 
@@ -404,8 +401,7 @@ func (a *Core) showFirstChange(t *Tab) {
 		return
 	}
 	b := t.Buf
-	b.Anchor = nil
-	b.Cur = b.ClampPos(buffer.Pos{Row: line, Col: 0})
+	b.GotoLine(line + 1)
 	b.ScrollRow = min(dv.ScrollFor(row-3), a.maxScrollRow(t, a.EditRows()))
 	a.Follow = true
 }

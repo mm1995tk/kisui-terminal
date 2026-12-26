@@ -16,8 +16,12 @@ type Picked struct{ Index int }
 // Answered is what the person entered for a question (State.Ask).
 type Answered struct{ Text string }
 
-// Open is a file to show, relative to the root the palette was shown for.
-type Open struct{ File string }
+// Open is a file to show, relative to the root the palette was shown for. Line
+// and Col, counted from 1, are where to go in it; 0 when none was typed.
+type Open struct {
+	File      string
+	Line, Col int
+}
 
 // Run is the command the person chose, an index in the commands they were
 // listed from.

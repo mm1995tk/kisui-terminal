@@ -1,6 +1,7 @@
 package palette
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,7 +20,7 @@ func newState() *State {
 func rowsOf(labels ...string) []Item {
 	rows := make([]Item, len(labels))
 	for i, l := range labels {
-		rows[i] = Item{Label: msg.S(l), Detail: msg.S(""), matched: nil, index: 0}
+		rows[i] = Item{Label: msg.S(l), Detail: msg.S(""), matched: nil, index: 0, at: place{line: 0, col: 0}}
 	}
 	return rows
 }
@@ -71,13 +72,43 @@ func TestShowOpensAFile(t *testing.T) {
 	if got := listed(s); !slices.Equal(got, []string{"a.go", "b.go"}) {
 		t.Errorf("listed %v", got)
 	}
-	wantOutcomes(t, typeIn(s, "b.go", nil), Open{File: filepath.Join("sub", "b.go")})
+	wantOutcomes(t, typeIn(s, "b.go", nil), Open{File: filepath.Join("sub", "b.go"), Line: 0, Col: 0})
 	if s.Open {
 		t.Error("still open")
 	}
 
 	s.Show(root, "")
 	wantOutcomes(t, typeIn(s, "zzz", nil))
+}
+
+// A line, and a column, typed after the name go with the file that matches the
+// name. A name that has a ":" in it still matches as it is.
+func TestShowOpensAFileAtALine(t *testing.T) {
+	root := t.TempDir()
+	for _, f := range []string{"main.go", "odd:12.txt"} {
+		if err := os.WriteFile(filepath.Join(root, f), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		typed string
+		want  Open
+	}{
+		{typed: "main.go:120", want: Open{File: "main.go", Line: 120, Col: 0}},
+		{typed: "mago:120:8", want: Open{File: "main.go", Line: 120, Col: 8}},
+		{typed: " main.go:7: ", want: Open{File: "main.go", Line: 7, Col: 0}},
+		{typed: "main.go:", want: Open{File: "main.go", Line: 0, Col: 0}},
+		{typed: "main.go:99999999999999999999", want: Open{File: "main.go", Line: math.MaxInt, Col: 0}},
+		{typed: "odd:12", want: Open{File: "odd:12.txt", Line: 0, Col: 0}},
+		{typed: "odd:12.txt:3", want: Open{File: "odd:12.txt", Line: 3, Col: 0}},
+	} {
+		s := newState()
+		s.Show(root, "")
+		wantOutcomes(t, typeIn(s, c.typed, nil), c.want)
+	}
+	s := newState()
+	s.Show(root, "")
+	wantOutcomes(t, typeIn(s, "main.go:x", nil))
 }
 
 // ">" lists the commands and runs the one that matches, by its place among all.

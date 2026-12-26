@@ -443,10 +443,24 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 	if tb := open("del.txt"); tb.Buf.Cur.Row != 20 {
 		t.Errorf("del.txt: cur=%d", tb.Buf.Cur.Row)
 	}
-	// a file already open keeps its cursor
-	tb.Buf.Cur.Row = 5
-	if open("mod.txt"); tb.Buf.Cur.Row != 5 {
-		t.Errorf("reopened mod.txt: cur=%d", tb.Buf.Cur.Row)
+	// so does a file already open, and what is typed in it stays
+	tb.Buf.GotoLine(6)
+	tb.Buf.ScrollRow = 0
+	tb.Buf.Insert("typed ")
+	if open("mod.txt") != tb {
+		t.Error("mod.txt opened again")
+	}
+	a.render()
+	if tb.Buf.Cur.Row != 5 || !tb.Buf.Dirty || !strings.HasPrefix(string(tb.Buf.Lines[5]), "typed ") {
+		t.Errorf("edited mod.txt: cur=%d dirty=%v", tb.Buf.Cur.Row, tb.Buf.Dirty)
+	}
+	tb.Buf.Undo()
+	tb.Buf.GotoLine(80)
+	open("del.txt")
+	open("mod.txt")
+	a.render()
+	if tb.Buf.Cur.Row != 30 || tb.Buf.ScrollRow != 27 {
+		t.Errorf("reopened mod.txt: cur=%d scroll=%d", tb.Buf.Cur.Row, tb.Buf.ScrollRow)
 	}
 }
 

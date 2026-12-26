@@ -129,7 +129,7 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 
 | Group | Keys |
 | --- | --- |
-| `Space b` buffers and files | `b` list of open buffers, `s` save, `S` save all, `a` save as, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
+| `Space b` buffers and files | `b` list of open buffers (the one seen last first), `s` save, `S` save all, `a` save as, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
 | `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help, `R` restart the language server |
 | `Space k` marks | `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks ([Marks](agent.md#marks)) |
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |

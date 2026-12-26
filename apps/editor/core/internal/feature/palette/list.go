@@ -2,7 +2,9 @@ package palette
 
 import (
 	"io/fs"
+	"math"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -23,7 +25,12 @@ type Item struct {
 	Detail  msg.Msg
 	matched []int // byte offsets into Label of what matched
 	index   int   // its place in what it was listed from
+	at      place // where to go in it, for a file
 }
+
+// place is a line and a column typed after the name of a file, both counted from
+// 1; 0 is none.
+type place struct{ line, col int }
 
 // Command is a command as ">" lists it.
 type Command struct{ Name, Key msg.Msg }
@@ -69,7 +76,10 @@ func (s *State) filter(commands []Command) {
 	case strings.HasPrefix(v, ":"):
 		s.items = []Item{gotoLine(strings.TrimSpace(v[1:]))}
 	default:
-		s.items = s.matchingFiles(strings.TrimSpace(v))
+		s.items = s.matchingFiles(s.items[:0], strings.TrimSpace(v), place{line: 0, col: 0})
+		if name, at := cutPlace(strings.TrimSpace(v)); name != "" {
+			s.items = s.matchingFiles(s.items, name, at)
+		}
 	}
 	s.Sel = max(0, min(s.Sel, len(s.items)-1))
 }
@@ -97,7 +107,7 @@ func (s *State) matchingCommands(commands []Command, q string) []Item {
 	items := s.items[:0]
 	if q == "" {
 		for i, c := range commands {
-			items = append(items, Item{Label: c.Name, Detail: c.Key, matched: nil, index: i})
+			items = append(items, Item{Label: c.Name, Detail: c.Key, matched: nil, index: i, at: place{line: 0, col: 0}})
 		}
 		return items
 	}
@@ -107,23 +117,63 @@ func (s *State) matchingCommands(commands []Command, q string) []Item {
 	}
 	for _, m := range fuzzy.Find(q, names) {
 		c := commands[m.Index]
-		items = append(items, Item{Label: c.Name, Detail: c.Key, matched: m.MatchedIndexes, index: m.Index})
+		items = append(items, Item{Label: c.Name, Detail: c.Key, matched: m.MatchedIndexes, index: m.Index, at: place{line: 0, col: 0}})
 	}
 	return items
 }
 
-// matchingFiles is the files whose path matches q, the best first.
-func (s *State) matchingFiles(q string) []Item {
-	items := s.items[:0]
+// cutPlace splits what is typed for a file, "name:line" or "name:line:column",
+// into the name and the place. A ":" at the end, before the number is typed, is
+// no part of the name either. The name is empty when q has no such end.
+func cutPlace(q string) (name string, at place) {
+	m := placeEnd.FindStringSubmatchIndex(q)
+	if m == nil {
+		return "", place{line: 0, col: 0}
+	}
+	number := func(i int) int {
+		if m[i] < 0 {
+			return 0
+		}
+		n, err := strconv.Atoi(q[m[i]:m[i+1]])
+		if err != nil { // more than an int: past the end of any file
+			return math.MaxInt
+		}
+		return n
+	}
+	return strings.TrimSpace(q[:m[0]]), place{line: number(2), col: number(4)}
+}
+
+var placeEnd = regexp.MustCompile(`:(?:(\d+)(?::(\d+)?)?)?$`)
+
+// detail says where to go, as it was typed.
+func (p place) detail() msg.Msg {
+	switch {
+	case p.line == 0:
+		return msg.Msg{Key: "", Args: nil}
+	case p.col == 0:
+		return msg.S(":" + strconv.Itoa(p.line))
+	}
+	return msg.S(":" + strconv.Itoa(p.line) + ":" + strconv.Itoa(p.col))
+}
+
+// matchingFiles adds to items the files whose path matches q, the best first,
+// to be opened at at. Those that are in items already are left out.
+func (s *State) matchingFiles(items []Item, q string, at place) []Item {
 	if q == "" {
 		for i, f := range s.files[:min(len(s.files), maxListedFiles)] {
-			items = append(items, Item{Label: msg.S(filepath.Base(f)), Detail: msg.S(filepath.Dir(f)), matched: nil, index: i})
+			items = append(items, Item{Label: msg.S(filepath.Base(f)), Detail: msg.S(filepath.Dir(f)), matched: nil, index: i, at: place{line: 0, col: 0}})
 		}
 		return items
 	}
+	listed := map[int]bool{}
+	for _, it := range items {
+		listed[it.index] = true
+	}
 	found := fuzzy.Find(q, s.files)
 	for _, m := range found[:min(len(found), maxListedFiles)] {
-		items = append(items, Item{Label: msg.S(m.Str), Detail: msg.Msg{Key: "", Args: nil}, matched: m.MatchedIndexes, index: m.Index})
+		if !listed[m.Index] {
+			items = append(items, Item{Label: msg.S(m.Str), Detail: at.detail(), matched: m.MatchedIndexes, index: m.Index, at: at})
+		}
 	}
 	return items
 }
@@ -134,5 +184,5 @@ func gotoLine(v string) Item {
 	if n, err := strconv.Atoi(v); err == nil {
 		label = msg.Cat(strconv.Itoa(n), msg.T("palette.gotoline"))
 	}
-	return Item{Label: label, Detail: msg.Msg{Key: "", Args: nil}, matched: nil, index: -1}
+	return Item{Label: label, Detail: msg.Msg{Key: "", Args: nil}, matched: nil, index: -1, at: place{line: 0, col: 0}}
 }

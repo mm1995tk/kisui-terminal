@@ -4,6 +4,7 @@ import { cutStart, spansWidth, widthOf } from "../features/cells.ts";
 import { GROUP_MARK, keyGrid, leftOf } from "../features/popups.ts";
 import type { ListItem, ListView, PopupName } from "../features/wire.ts";
 import { scrollSelectedIntoView } from "#gui/ui/components/scrollSelected.ts";
+import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 import { Spans } from "./Spans.tsx";
 
@@ -114,7 +115,7 @@ function Found(props: { item: ListItem }): JSX.Element {
     place.textContent = `${(props.item.mark ?? "").padEnd(2)}${text}  `;
     const room = cols - widthOf(text) - 4;
     const left = leftOf(props.item.detail ?? [], Math.max(1, room));
-    host.style.setProperty("--ed-shift", `${-left}ch`);
+    host.style.setProperty("--ed-shift", inCols(-left));
   });
   return (
     <>
@@ -144,7 +145,7 @@ function KeyGrid(props: ListProps): JSX.Element {
       role="list"
       style={{
         "grid-template-rows": `repeat(${grid().rows}, ${ITEM_PX}px)`,
-        "grid-auto-columns": `${grid().cellW}ch`,
+        "grid-auto-columns": inCols(grid().cellW),
       }}
     >
       <For each={props.view.items}>
@@ -154,7 +155,7 @@ function KeyGrid(props: ListProps): JSX.Element {
             role="listitem"
             onPointerDown={(e) => pick(i(), e)}
           >
-            <span class="ed-key" style={{ width: `${grid().keyW + 1}ch` }}>
+            <span class="ed-key" style={{ width: inCols(grid().keyW + 1) }}>
               {it.key}
             </span>
             <span classList={{ "ed-dim": it.group }}>

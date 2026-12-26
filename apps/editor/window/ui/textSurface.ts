@@ -27,6 +27,7 @@ import type {
 import { TextScroll, type SavedScroll } from "../features/textScroll.ts";
 import type { Line, Place, TextView, ToEditor } from "../features/wire.ts";
 import { ChunkRows } from "./chunkRows.ts";
+import { inCols } from "./cellSize.ts";
 import {
   gutterEl,
   guideEls,
@@ -94,6 +95,10 @@ export class TextSurface {
   private readonly scroll: TextScroll;
   private raf = 0;
   private overlayRange = { from: 0, to: 0 };
+  /** 前に頼まれたときの、先頭の行とカーソルの行 */
+  private asked = { top: 0, row: -1 };
+  /** カーソルが、文章と一緒に動く代わりに、画面の同じ高さに留まっているか（Ctrl+D を押したままなど） */
+  private riding = false;
   private readonly holder = new Holder();
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly followers = new Set<() => void>();
@@ -259,7 +264,23 @@ export class TextSurface {
 
   /** shj に頼まれて、行 top・桁 left へ動かす。jump なら続けて動かさない（別の文章に替わったとき）。 */
   scrollTo(to: ScrollAsk, jump: boolean): void {
+    const row = this.view.edit?.row ?? -1;
+    const { asked } = this;
+    // カーソルと文章が同じ行数だけ動くなら、カーソルは画面の上では動かない。滑らかに動かす間も、そこに留める
+    this.riding = !jump && row >= 0 && row - asked.row === to.top - asked.top;
+    this.asked = { top: to.top, row };
     this.scroll.ask(to, jump);
+    this.ride();
+  }
+
+  /** 留まっているカーソルを、動いている途中の文章の上で、着いたときの高さに置く。 */
+  private ride(): void {
+    const by = this.riding ? -this.scroll.ahead : 0;
+    const at = by === 0 ? "" : `translateY(${by}px)`;
+    for (const el of [this.cursors, this.band, this.gutterBand])
+      if (el.style.transform !== at) el.style.transform = at;
+    // 番号は、下を流れる行番号と重なって読めないので、着くまで出さない
+    this.current.style.opacity = at && "0";
   }
 
   /** 動いていれば今の所で止め、まだ shj に知らせていない位置があれば、すぐ知らせる。 */
@@ -301,6 +322,7 @@ export class TextSurface {
   /** 見えている所が動いた。描き直し、付いて動くものに伝える。 */
   private moved(): void {
     const { top, left } = this.scroll.at;
+    this.ride();
     this.draw();
     this.vbar.place(top);
     this.hbar.place(left);
@@ -362,7 +384,7 @@ export class TextSurface {
     const gutter = gutterCols(edit);
     if (gutter !== size.gutter) {
       size.gutter = gutter;
-      this.els.body.style.setProperty("--ed-gutter", `${gutter}ch`);
+      this.els.body.style.setProperty("--ed-gutter", inCols(gutter));
       this.els.gutter.hidden = gutter === 0;
       this.sizeBody();
     }
@@ -532,7 +554,7 @@ export function imageEl(
   el.alt = "";
   el.style.top = `${im.row * cell.h}px`;
   el.style.height = `${im.rows * cell.h}px`;
-  el.style.left = `${im.col}ch`;
-  el.style.width = `calc(var(--ed-view, 100%) - ${im.col}ch)`;
+  el.style.left = inCols(im.col);
+  el.style.width = `calc(var(--ed-view, 100%) - ${inCols(im.col)})`;
   return el;
 }

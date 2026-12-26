@@ -89,6 +89,12 @@ export class TextScroll {
     return this.ease.active;
   }
 
+  /** 続けて動いている途中なら、着く所（px）までの残り。上へ動いていれば負の数。 */
+  get ahead(): number {
+    const goal = this.ease.goal ?? this.peer?.ease.goal;
+    return goal ? goal.top - this.pos.top : 0;
+  }
+
   /** これから見る行の位置（px）。 */
   get next(): number {
     return this.waiting?.to.top ?? this.pos.top;
@@ -205,6 +211,11 @@ export class TextScroll {
   /** 続けて動いている・行を待っているのをやめる。 */
   stop(): void {
     this.ease.cancel();
+    this.rest();
+  }
+
+  /** 行を待つのをやめる。 */
+  private rest(): void {
     clearTimeout(this.waiting?.timer);
     this.waiting = undefined;
   }
@@ -246,7 +257,8 @@ export class TextScroll {
   private go(): void {
     const w = this.waiting;
     if (!w) return;
-    this.stop();
+    // 動いている途中なら、その速さを ease が引き継ぐ
+    this.rest();
     this.drive(
       this.ease.start(performance.now(), this.both(), this.within(w.to), {
         height: this.height,

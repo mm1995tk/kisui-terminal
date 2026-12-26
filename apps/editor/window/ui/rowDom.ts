@@ -5,6 +5,7 @@ import { spansWidth } from "../features/cells.ts";
 import { guideOn, numberOf, type Cell } from "../features/geometry.ts";
 import type { Row } from "../features/store.ts";
 import type { DiffSide, Edit, Line, Mark } from "../features/wire.ts";
+import { inCols } from "./cellSize.ts";
 import { colorOf, type SpanMaker } from "./spans.ts";
 
 /** 行を描くのに要る、文章全体のこと。 */
@@ -24,8 +25,8 @@ const div = (cls: string) => {
 /** 桁 [from, to) を占める、高さ 1 行の四角。 */
 export function stripEl(cls: string, from: number, to: number): HTMLDivElement {
   const el = div(cls);
-  el.style.left = `${from}ch`;
-  el.style.width = `${to - from}ch`;
+  el.style.left = inCols(from);
+  el.style.width = inCols(to - from);
   return el;
 }
 
@@ -61,9 +62,9 @@ export function rowEl(line: Line, look: RowLook): HTMLDivElement {
   if (line.after) {
     const after = spans.make(line.after);
     after.classList.add("ed-after");
-    if (!/^\s/.test(line.after.s)) after.style.marginLeft = "3ch";
+    if (!/^\s/.test(line.after.s)) after.style.marginLeft = inCols(3);
     // 見えている幅で切る。文章の幅（横のスクロール）には数えない
-    after.style.setProperty("--ed-from", `${line.w}ch`);
+    after.style.setProperty("--ed-from", inCols(line.w));
     el.append(after);
   }
   if (line.right?.length) {
@@ -112,7 +113,7 @@ export function gutterEl(
       const tint = div("ed-tint");
       tint.style.top = top;
       tint.style.background = colorOf(spans.colors, bg) ?? "";
-      if (!tintsNumber(r.line, look.side)) tint.style.width = "1ch";
+      if (!tintsNumber(r.line, look.side)) tint.style.width = inCols(1);
       el.append(tint);
     }
     if (r.line.sign) {
@@ -167,7 +168,7 @@ export function guideEls(
     );
   return guideRuns(rows, color).map((g) => {
     const el = div("ed-guide");
-    el.style.left = `calc(${g.col}ch + 0.5ch - 0.5px)`;
+    el.style.left = `calc(${inCols(g.col + 0.5)} - 0.5px)`;
     el.style.top = `${g.from * look.cell.h}px`;
     el.style.height = `${(g.to - g.from) * look.cell.h}px`;
     el.style.background = g.color;
