@@ -33,8 +33,8 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 | `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
 | `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
 | `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか                     |
-| `pane.css`                      | どの Pane も同じ枠（角の丸み・縁の線・Focus frame）                        |
-| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）                                   |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク）                    |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                                |
 | `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
 
 ## App を Pane に入れる
@@ -61,6 +61,7 @@ const pane: PaneContent = {
 ```
 
 - 要素にはクラス `pane` と `view.place()` を付ける。枠・角の丸み・すき間・Focus frame は土台が決めるので、App は書かない。
+- 地の色は App が、中身の所に不透明に塗る（土台は塗らない。塗らない所は、後ろの地が透けて見える）。ターミナル・DB・内蔵ブラウザは、上の端の帯（`ui/components/PaneHead.tsx`）の所だけを塗らずに空ける。
 - 要素の `position` は `absolute` にする（場所は、並び全体に対する割合で渡る）。
 - 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。

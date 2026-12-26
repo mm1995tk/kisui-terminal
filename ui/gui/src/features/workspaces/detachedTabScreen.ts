@@ -49,6 +49,9 @@ export function createDetachedTab(deps: {
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const [gws, setGwsState] = createSignal<GwsState>(EMPTY_GWS);
   const [tabs, setTabs] = createSignal<TabsState>(EMPTY_TABS);
+  const [machines, setMachines] = createSignal<DetachedTabState["machines"]>(
+    {},
+  );
   const currentGws = (): Gws | undefined => gws().list[0];
   /** 最後に送った tree の seq */
   let seq = 0;
@@ -83,6 +86,7 @@ export function createDetachedTab(deps: {
         (r) => r.target === was?.term?.target && r.ws === was.term.ws,
       ) ?? terms[0];
     batch(() => {
+      setMachines(s.machines);
       setGwsState(
         tidy({
           list: [
@@ -155,6 +159,8 @@ export function createDetachedTab(deps: {
     browserTabs: { tabs, setTabs },
     /** 出している Tab の中身（まだ届いていなければ空） */
     refs: () => currentGws()?.tabs ?? [],
+    /** Pane の上の端の帯に出す、target のマシン（マシンが「ローカル」だけなら undefined） */
+    machineOf: (target: string) => machines()[target],
     /** ページの Pane を閉じてもらう */
     closePage: (ref: PageRef) =>
       out.push({ kind: "close", client: me, pane: refKey(ref) }),

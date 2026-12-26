@@ -1,12 +1,15 @@
 <!doctype html>
-<html lang="en" style="background: #0d1117; color-scheme: dark">
+<html
+  lang="en"
+  style="background: light-dark(#ffffff, #0d1117); color-scheme: light dark"
+>
   <head>
-    <!-- html / body のインラインの背景は、CSS（theme.css）の読み込み前に WebView の既定の白が見えるのを防ぐため。CSS に寄せない。値は ui/gui/src/ui/styles/startupBackground.test.ts が theme.css などと同じか確かめる -->
+    <!-- html / body のインラインの背景は、CSS（theme.css）の読み込み前に WebView の既定の白が見えるのを防ぐため。CSS に寄せない。Window の地が決まったら、ground.ts が消す。値は ui/gui/src/ui/styles/startupBackground.test.ts が theme.css などと同じか確かめる -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>kisui-terminal</title>
   </head>
-  <body style="background: #0d1117">
+  <body style="background: light-dark(#ffffff, #0d1117)">
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>

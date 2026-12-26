@@ -8,7 +8,11 @@
   justify-content: center;
   /* 上下の余白は付けない（付けると、余白の分より低くならず、低い Pane で下の Pane に重なる） */
   padding: 0 24px;
-  background: var(--color-bg);
+  /* URL バーの所だけ塗らずに空けて、後ろの面を透かす */
+  background: linear-gradient(
+    transparent var(--pane-head-h),
+    var(--color-bg) var(--pane-head-h)
+  );
 }
 .browser-area[hidden] {
   display: none;
@@ -66,15 +70,13 @@
 /* ページ内検索の欄（#205。FindBar.tsx）。ブラウザを出す場所の下の端に置き、ページの上に重なる（data-overlay） */
 .find-bar {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: var(--space-8);
+  right: var(--space-8);
+  bottom: var(--space-8);
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  padding: 6px 14px;
   font-size: var(--text-caption);
   color: var(--color-text-muted);
 }
@@ -107,26 +109,29 @@
   white-space: nowrap;
 }
 
-/* ページの上の端の URL バー（#232。UrlBar.tsx）。ページはその下まで下がる（data-overlay-top） */
+/* ページの上の端の URL バー（#232。UrlBar.tsx）。ページはその下まで下がる（data-overlay-top）。帯の見た目は
+   ui/components/pane-head.css */
 .url-bar-pane {
   position: absolute;
   inset: 0;
   container-type: size;
   pointer-events: none;
 }
-.url-bar {
+.url-bar-pane > .url-bar {
   pointer-events: auto;
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  display: flex;
   flex-wrap: wrap; /* 開けなかった理由（.url-error）は次の行 */
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  height: auto;
+  min-height: var(--pane-head-h);
+}
+/* 開けなかった理由を出して高くなった間は、地が途中で変わって見えないように、全部を塗る */
+.url-bar-pane > .url-bar:has(> .url-error) {
+  row-gap: 0;
+  padding-block: 5px;
+  background: var(--glass-solid);
 }
 /* 読み込み中の進み具合の線（#449）。バーの下の端に、バーの中だけで出す（ページはずらさず、重ねもしない） */
 .url-bar-progress {
@@ -140,11 +145,15 @@
 }
 .url-bar-button {
   flex: none;
-  padding: 2px 8px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-4);
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--text-input);
   cursor: pointer;
 }
@@ -153,26 +162,27 @@
   cursor: default;
 }
 .url-bar-button:hover:not(:disabled) {
-  background: var(--color-bg);
-  color: var(--color-text-strong);
+  background: var(--button-bg-hover);
 }
 .url-bar-input {
   flex: 1;
+  box-sizing: border-box;
   min-width: 0;
-  padding: 3px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-4);
-  background: var(--color-field);
-  color: var(--color-text-strong);
+  height: 24px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pane-head-field);
+  box-shadow: var(--shadow-pane-head-field);
+  color: var(--color-text);
   font: inherit;
-  font-size: var(--text-body);
+  font-size: var(--text-caption);
 }
 .url-bar-input:focus {
-  outline: 1px solid var(--state-focus-ring);
+  outline: 1.5px solid var(--pane-focus-line);
 }
 .url-bar-input[aria-invalid="true"] {
-  border-color: var(--state-danger);
-  outline-color: var(--state-danger);
+  outline: 1px solid var(--state-danger);
 }
 
 /* 打ったものを開けなかった理由。URL バーと新しいタブのページの入力欄のすぐ下 */
@@ -193,8 +203,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 細い Pane では、戻る・進む・読み込み直すを隠し、マシンの名前と URL を残す（操作はブラウザのタブの Dialog でできる） */
+@container (max-width: 300px) {
+  .url-bar-button {
+    display: none;
+  }
+}
+/* 帯が細くなる、低い Pane（--pane-head-h） */
+@container (max-height: 150px) {
+  .url-bar-input,
+  .url-bar-button {
+    height: 20px;
+  }
+}
 /* 次の行が入らないほど低い Pane では、開けなかった理由も、URL の欄の右に出す */
 @container (max-height: 72px) {
+  .url-bar-pane > .url-bar:has(> .url-error) {
+    padding-block: 0;
+  }
   .url-bar .url-error {
     flex: 2 1 0;
     min-width: 0;
@@ -321,7 +347,7 @@
    画面（メインの webview）をページの webview より前に出し、ページの場所の背景を塗らないで、ページが透けて見えるようにする。
    ページの上には、半透明の色をかぶせて、操作できないことが一目で分かるようにする（すりガラス）。ぼかし（NSVisualEffectView）はまだ試していない。
    CSS の backdrop-filter は、別の webview であるページをぼかせない（#255, #262）。
-   Pane の並びの地も透かし、ページの所だけをくり抜いた地（.page-ground）を後ろに敷く（すき間の色を変えない）。
+   Window の地（modules/window-ground/）は、ページの所だけをくり抜く（すき間と URL バーの色を変えない）。
    html と body には、起動時の白いチラつきを防ぐインラインの背景（index.html。#129）があり、インラインの指定は
    !important の無い規則に勝つ。!important で消さないと、ページの場所が背景の色で塗られ、ページが見えない（真っ黒になる）。
    startupBackground.test.ts が確かめる */
@@ -329,24 +355,20 @@ html[data-page-overlay],
 html[data-page-overlay] body {
   background: transparent !important;
 }
-html[data-page-overlay] .main,
-html[data-page-overlay] .pane-grid {
-  background: transparent;
-}
+/* ページのまわりの、Pane の左右と下の縁は、塗ったままにする（ページの所と URL バーの所だけ、後ろを透かす） */
 html[data-page-overlay] .browser-area {
-  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  --page-h: calc(100% - var(--pane-head-h));
+  --page-edge: linear-gradient(var(--color-bg), var(--color-bg));
+  --page-tint: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  background:
+    var(--page-edge) left bottom / var(--pane-page-inset) var(--page-h)
+      no-repeat,
+    var(--page-edge) right bottom / var(--pane-page-inset) var(--page-h)
+      no-repeat,
+    var(--page-edge) left bottom / 100% var(--pane-page-inset) no-repeat,
+    linear-gradient(var(--page-tint), var(--page-tint)) left bottom / 100%
+      var(--page-h) no-repeat;
 }
-/* 透かしている間の、Pane のまわりの地。ページの所だけくり抜く（pageViews.ts の cutGround） */
-.page-ground {
-  position: absolute;
-  inset: 0;
-  display: none;
-  background: var(--color-ground);
-}
-html[data-page-overlay] .page-ground {
-  display: block;
-}
-
 /* ブックマークのフォルダ（#275）。一覧のダイアログの行と、新しいタブのページの幅いっぱいの見出し */
 .bookmark-folder {
   font-weight: var(--weight-strong);

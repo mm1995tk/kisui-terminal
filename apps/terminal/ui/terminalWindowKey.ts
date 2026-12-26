@@ -99,13 +99,16 @@ const WHAT = new Map(
 export type SplitDirKey =
   /** 足すものを決める（向きを待つのは続く） */
   | { kind: "what"; what: What }
+  /** 足す Pane を動かすマシンを、次・前に替える（向きを待つのは続く） */
+  | { kind: "machine"; to: "next" | "prev" }
   /** その向きに分ける */
   | { kind: "dir"; dir: Direction }
   /** 分けるのをやめる（Dialog は閉じない） */
   | { kind: "cancel" };
 
 /**
- * 分ける向きを待つ間のキー。向き（h j k l・矢印）と、足すもの（kinds にあるものの字）と、やめる（Esc）だけで、ほかは受けない。
+ * 分ける向きを待つ間のキー。向き（h j k l・矢印）と、足すもの（kinds にあるものの字）と、足す Pane のマシン（Tab・Shift+Tab）と、
+ * やめる（Esc）だけで、ほかは受けない。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキー（変換を取り消す Esc を含む）も受けない。Shift は、字で見分ける（B）。
  */
 export function splitDirKey(
@@ -114,6 +117,8 @@ export function splitDirKey(
 ): SplitDirKey | null {
   if (isComposingKey(e)) return null;
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
+  if (e.key === "Tab")
+    return { kind: "machine", to: e.shiftKey ? "prev" : "next" };
   const what = WHAT.get(e.key);
   if (what) return kinds.includes(what) ? { kind: "what", what } : null;
   if (e.shiftKey) return null;
@@ -145,7 +150,8 @@ export interface TerminalWindowState {
 /**
  * Dialog の Key footer（共通フッタ）に出す、今効く操作。「選んでいるペイン」と「このタブ」の 2 行。
  * 効かない操作は出さない。どの Dialog でも同じ意味のキー（h j k l・Enter・Esc・`?`）は出さない（意味が変わる、分ける向きを待つ間を除く）。
- * - splitting：分ける向きを待っている間。足すものと、向きと、やめる Esc だけ（`?` は効かないので出さない）
+ * - splitting：分ける向きを待っている間。足すものと、向きと、やめる Esc だけ（`?` は効かないので出さない）。マシンを替える Tab は、
+ *   ここではなく、マシンの並びの横に出す（TerminalWindow.tsx）
  * - empty：ペインを出せない間。効く操作は無いので、見出しだけ
  * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の termWindow）から引く（placeItem）。terminalWindowKey.test.ts が、出す操作を判定が受けることと、
  * 表の操作がどれも、どこかの状態で Key footer に出ることを確かめる。
@@ -212,4 +218,17 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
       ],
     },
   ];
+}
+
+/**
+ * 分けて足す Pane のマシン。undefined なら、足す側のふだんの決め方に任せる。
+ * 人が選んだマシン（picked）は、選ぶ欄が消えても（そのマシンが切れて、つながっているマシンが 1 台になった）そのまま渡す。渡さないと、
+ * 黙って別のマシンで動く。渡せば、つながっていないことを足す側が伝える。
+ */
+export function splitTarget(
+  picked: string | undefined,
+  choosing: boolean,
+  own: string | undefined,
+): string | undefined {
+  return picked ?? (choosing ? own : undefined);
 }

@@ -1,0 +1,59 @@
+// Pane の上の端の帯。どのマシンの Pane かを、マシンの色と名前で出す（ターミナルと DB）。名前を付けた Pane の名前と、通信を記録している印と、
+// Pane の種類ごとの操作（DB の Run）も、同じ帯に出す。出すものが無いターミナルでは、呼ぶ側が帯ごと出さない（TerminalView.tsx）。
+import { Show, type JSX } from "solid-js";
+
+import { ProxyMark } from "./ProxyMark.tsx";
+import { glass } from "./Glass.tsx";
+import "./pane-head.css";
+
+/** 帯に出すマシン（features/sessions/paneMachine.ts が作る） */
+interface Machine {
+  /** マシンの名前 */
+  label: string;
+  /** マシンの色 */
+  color: string;
+}
+
+/** Pane のマシンの、色の丸と名前。ブラウザの URL バーにも出す（localhost を、そのマシンにつないでいるとき）。 */
+export function MachineMark(props: { machine: Machine }): JSX.Element {
+  return (
+    <span
+      class="pane-head-machine"
+      style={{ "--machine-color": props.machine.color }}
+      title={props.machine.label}
+    >
+      {props.machine.label}
+    </span>
+  );
+}
+
+/** Pane の上の端の帯。 */
+export function PaneHead(props: {
+  /** この Pane のマシン。見分ける相手がいない（マシンが 1 台だけ）なら undefined */
+  machine?: Machine;
+  /** Pane の名前（kisui pane title） */
+  name?: string;
+  /** 通信を記録しているか（プロキシに通している） */
+  proxied?: boolean;
+  /** 右の端に出すもの（印・ボタン） */
+  children?: JSX.Element;
+}): JSX.Element {
+  return (
+    <div
+      class="pane-head"
+      {...glass("on")}
+      style={
+        props.machine ? { "--machine-color": props.machine.color } : undefined
+      }
+    >
+      <Show when={props.machine}>{(m) => <MachineMark machine={m()} />}</Show>
+      <span class="pane-head-name" title={props.name}>
+        {props.name}
+      </span>
+      <Show when={props.proxied}>
+        <ProxyMark />
+      </Show>
+      {props.children}
+    </div>
+  );
+}

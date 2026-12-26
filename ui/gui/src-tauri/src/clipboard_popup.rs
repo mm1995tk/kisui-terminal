@@ -38,9 +38,16 @@ use crate::clipboard_history::ClipboardHistory;
 pub const LABEL: &str = "clipboard-history";
 /// Window を出し直したことを、Window の画面に知らせるイベント（画面は一覧を読み直し、絞り込みを空にする）。
 const EVENT_SHOWN: &str = "clipboard-history-shown";
-/// Window の大きさ（論理ピクセル）。
+/// カードの大きさ（論理ピクセル）。
 const WIDTH: f64 = 560.0;
 const HEIGHT: f64 = 440.0;
+/// カードのまわりの、透けた余白（論理ピクセル。tokens.css の `--popup-margin` と同じ。paneGap.test.ts が確かめる）。画面が、
+/// ここにカードの影を描く。Window の影（OS のもの）は使わない：Window の四角い端で切れた影が、カードの丸い角の外に四角く残るため。
+#[cfg(target_os = "macos")]
+const MARGIN: f64 = 48.0;
+/// macOS のほかは、Window いっぱいにカードを出す（重ね合わせの無い X11 では、透けた余白が黒く見える）。
+#[cfg(not(target_os = "macos"))]
+const MARGIN: f64 = 0.0;
 
 /// Window の状態。
 #[derive(Default)]
@@ -172,11 +179,16 @@ fn show(app: &AppHandle) {
     platform::focus(&w);
 }
 
+/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。tokens.test.ts が確かめる）。
+#[cfg(target_os = "macos")]
+const CARD_RADIUS: f64 = 24.0;
+
 /// Window を作る（隠したまま）。
 fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("クリップボードの履歴")
-        .inner_size(WIDTH, HEIGHT)
+        .inner_size(WIDTH + 2.0 * MARGIN, HEIGHT + 2.0 * MARGIN)
+        .shadow(false)
         .resizable(false)
         .decorations(false)
         // 角を丸く見せるため、Window は透明にして、画面側のカードが角を丸める（macOS は macOSPrivateApi が要る）
@@ -194,7 +206,13 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // macOS：画面の大きさを、tauri ではなく AppKit で Window に合わせる。カーソルのある画面に出すので、倍率の違う画面へ
     // 移ることがあり、tauri の当て直しでは大きさがずれる（main.rs の fill_window）
     #[cfg(target_os = "macos")]
-    crate::fill_window(app, LABEL)?;
+    {
+        crate::fill_window(app, LABEL)?;
+        // カードの後ろにも、Main Window の面と同じリキッドグラスを敷く
+        if let Some(screen) = app.get_webview(LABEL) {
+            crate::window_ground::fill(&screen, CARD_RADIUS, MARGIN)?;
+        }
+    }
     platform::make_panel(&w);
     let app = app.clone();
     w.on_window_event(move |e| match e {
@@ -237,7 +255,7 @@ fn hide(app: &AppHandle, to: Return) {
     });
 }
 
-/// Window を、マウスのある画面の、真ん中より少し上に置く。画面が分からなければ、今の画面の真ん中。
+/// カードが、マウスのある画面の、真ん中より少し上に来るように、Window を置く。画面が分からなければ、今の画面の真ん中。
 fn place(w: &WebviewWindow) {
     let monitor = w
         .cursor_position()
@@ -251,7 +269,9 @@ fn place(w: &WebviewWindow) {
     };
     let scale = m.scale_factor();
     let size = PhysicalSize::new((WIDTH * scale) as u32, (HEIGHT * scale) as u32);
-    let pos = upper_center(*m.position(), *m.size(), size);
+    let margin = (MARGIN * scale) as i32;
+    let card = upper_center(*m.position(), *m.size(), size);
+    let pos = PhysicalPosition::new(card.x - margin, card.y - margin);
     let _ = w.set_position(Position::Physical(pos));
 }
 

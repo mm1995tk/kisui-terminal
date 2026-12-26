@@ -22,6 +22,8 @@ export interface Bounds {
 export interface Placement extends Bounds {
   vw: number;
   vh: number;
+  /** ページの角の丸み（論理ピクセル。macOS だけ。ほかの OS は使わない） */
+  r: number;
 }
 
 /** ページが新しい Window を開いた知らせ（#204）。tab は殻が付けた新しいタブの id、opener は開いた元のタブ。 */

@@ -11,6 +11,7 @@ import type { PaneView } from "#base/panes/app.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { createDetachedDb } from "#apps/db/features/detachedDb.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
+import type { PaneMachine } from "../../features/sessions/paneMachine.ts";
 import { T } from "../../i18n/index.ts";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
 
@@ -18,6 +19,8 @@ import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
 export function DbPane(props: {
   os: DetachedDbOs;
   view: PaneView;
+  /** 接続のマシン（マシンが「ローカル」だけなら undefined） */
+  machine: PaneMachine | undefined;
 }): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { view } = props;
@@ -59,7 +62,7 @@ export function DbPane(props: {
         {(head) => (
           <DbTabView
             connection={head().connection}
-            machine={head().machine}
+            machine={props.machine}
             mac={IS_MAC}
             sql={db.sql()}
             onSql={(sql) => db.setSql(sql)}

@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import {
+  picksMachine,
   selectedPane,
   type PaneCell,
   type PaneMapPort,
@@ -15,10 +16,13 @@ import {
   CardTitle,
 } from "#gui/ui/components/Card.tsx";
 import { Badge } from "#gui/ui/components/Badge.tsx";
+import { Kbd } from "#gui/ui/components/KeyHints.tsx";
+import { stepMachine } from "#gui/features/sessions/machineStep.ts";
 import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import "#gui/ui/components/card.css";
 import {
   splitDirKey,
+  splitTarget,
   terminalWindowFooter,
   terminalWindowKey,
 } from "./terminalWindowKey.ts";
@@ -84,6 +88,23 @@ export function TerminalWindow(props: {
   const selected = () => selectedPane(cells(), want());
   // 分ける向きを待っている間（s のあと）、足すもの。待っていなければ undefined
   const [adding, setAdding] = createSignal<What>();
+  // 足す Pane を動かすマシンとして、人が選んだもの（分ける向きを待っている間）。選べるのは、つながっているマシンが 2 台以上あるとき
+  const [picked, setPicked] = createSignal<string>();
+  // 選んでいなければ、分ける Pane のマシン
+  const machine = () => {
+    const id = selected();
+    return (
+      picked() ??
+      (id === undefined ? undefined : props.panes.beside?.machineOf(id))
+    );
+  };
+  const machines = () => {
+    const what = adding();
+    const all = props.panes.beside?.machines() ?? [];
+    return what !== undefined && picksMachine(what) && all.length > 1
+      ? all
+      : [];
+  };
   // できなかった理由（隠せるペインが無い、など）と、次に押すキーの案内。次のキーで消す
   const [note, setNote] = createSignal<string>();
   let acted = false;
@@ -126,9 +147,12 @@ export function TerminalWindow(props: {
       return;
     }
     acted = true;
+    const target = splitTarget(picked(), machines().length > 0, machine());
     // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
     void (
-      beside ? beside.add(what, dir, id) : props.panes.splitPane(dir, id)
+      beside
+        ? beside.add(what, dir, id, target)
+        : props.panes.splitPane(dir, id)
     ).then((added) => {
       if (added !== undefined) setWant(added);
     });
@@ -144,6 +168,17 @@ export function TerminalWindow(props: {
       if (!k) return;
       // Esc は、分けるのをやめるだけ（Dialog は閉じない。ModalCard に渡さない）
       e.preventDefault();
+      if (k.kind === "machine") {
+        if (machines().length > 0)
+          setPicked(
+            stepMachine(
+              machines().map((x) => x.target),
+              machine(),
+              k.to,
+            ),
+          );
+        return;
+      }
       if (k.kind === "what") {
         setAdding(k.what);
         setNote(
@@ -153,9 +188,9 @@ export function TerminalWindow(props: {
         );
         return;
       }
+      if (k.kind === "dir") split(what, k.dir, id);
       setAdding(undefined);
       setNote(undefined);
-      if (k.kind === "dir") split(what, k.dir, id);
       return;
     }
     const k = terminalWindowKey(e);
@@ -173,6 +208,7 @@ export function TerminalWindow(props: {
         break;
       case "split":
         setAdding("terminal");
+        setPicked(undefined);
         setNote(T("termWindow.note.split"));
         break;
       case "swap":
@@ -218,13 +254,44 @@ export function TerminalWindow(props: {
       footer={
         <KeyFooter
           note={
-            <Show when={note()}>
-              {(n) => (
-                <CardText role={adding() !== undefined ? "status" : "alert"}>
-                  {n()}
-                </CardText>
-              )}
-            </Show>
+            <>
+              <Show when={note()}>
+                {(n) => (
+                  <CardText role={adding() !== undefined ? "status" : "alert"}>
+                    {n()}
+                  </CardText>
+                )}
+              </Show>
+              <Show when={machines().length > 0}>
+                <div
+                  class={styles.machines}
+                  role="radiogroup"
+                  aria-label={T("emptyTab.machine")}
+                >
+                  <span class={styles.machinesTitle}>
+                    {T("emptyTab.machine")}
+                  </span>
+                  <For each={machines()}>
+                    {(m) => (
+                      <button
+                        type="button"
+                        class={styles.machine}
+                        role="radio"
+                        tabIndex={-1}
+                        aria-checked={machine() === m.target ? "true" : "false"}
+                        style={{ "--machine-color": m.color }}
+                        // キーは地図に置いたままにする
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => setPicked(m.target)}
+                      >
+                        {m.label}
+                      </button>
+                    )}
+                  </For>
+                  <Kbd>Tab</Kbd>
+                </div>
+              </Show>
+            </>
           }
           rows={footer()}
         />

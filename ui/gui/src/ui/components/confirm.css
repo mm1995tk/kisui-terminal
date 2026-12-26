@@ -1,12 +1,6 @@
 /* 確かめる問い（行の中の ConfirmInline.tsx）。値は ui/styles/tokens.css の役割から選ぶ */
 
-/* 確かめている行。選んでいる行の地と枠を、壊す操作の色に変える */
-:is(.card-rows) [data-confirming] {
-  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
-}
-:is(.card-rows) [data-confirming][aria-selected="true"] {
-  outline-color: var(--state-danger);
-}
+/* 確かめている行の赤い面は glass.css（どの一覧でも同じ） */
 .confirm-inline {
   display: inline-flex;
   flex: none;

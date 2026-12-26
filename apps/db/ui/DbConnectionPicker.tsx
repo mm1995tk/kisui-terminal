@@ -229,7 +229,13 @@ export function DbConnectionPicker(props: {
                 <Show
                   when={removing() === c}
                   fallback={
-                    <span class="card-row-state" style={{ color: c.color }}>
+                    <span
+                      class="card-row-state"
+                      style={{
+                        "--machine-color": c.color,
+                        color: "var(--machine-ink)",
+                      }}
+                    >
                       {c.machine}
                     </span>
                   }

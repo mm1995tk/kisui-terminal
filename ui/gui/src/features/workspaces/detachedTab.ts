@@ -23,6 +23,7 @@ import {
 
 import { layoutPanes, readLayout, type PaneLayout } from "#base/panes/tree.ts";
 import { Batcher } from "../batcher.ts";
+import type { PaneMachine } from "../sessions/paneMachine.ts";
 import { mixedOf, type MixedTab } from "./mixed.ts";
 import { refKey, type Gws, type PageRef, type TabRef } from "./model.ts";
 
@@ -50,6 +51,8 @@ export interface DetachedTabState {
   mixed?: MixedTab;
   /** ブラウザのタブの id → ページの題（ペインの Dialog に出す） */
   titles: Record<string, string>;
+  /** 中身のマシンの、名前と色（Pane の上の端の帯に出す）。マシンが「ローカル」だけなら空 */
+  machines: Record<string, PaneMachine>;
 }
 
 /** Main Window の画面が、外（Tauri の殻）に頼むこと。 */
@@ -85,6 +88,8 @@ export function createTabRelay(deps: {
   holder: (tab: TabRef) => string | undefined;
   /** ブラウザのタブ id のページの題。signal として読める */
   titleOf: (id: string) => string | undefined;
+  /** Pane の上の端の帯に出すマシン（出さなければ undefined）。signal として読める */
+  machineOf: (target: string) => PaneMachine | undefined;
   /** 組 id の木を書き換える */
   setTree: (id: string, tree: PaneLayout) => void;
   /** ページのタブを閉じる */
@@ -128,6 +133,13 @@ export function createTabRelay(deps: {
           h.tabs.flatMap((r) =>
             r.kind === "browser" ? [[r.id, deps.titleOf(r.id) ?? ""]] : [],
           ),
+        ),
+        machines: Object.fromEntries(
+          h.tabs.flatMap((r) => {
+            if (r.kind !== "term" && r.kind !== "db") return [];
+            const m = deps.machineOf(r.target);
+            return m ? [[r.target, m]] : [];
+          }),
         ),
       };
       const key = JSON.stringify(state);

@@ -81,6 +81,9 @@ import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
+import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
+import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
+import { glass } from "../components/Glass.tsx";
 import "./detached-window.css";
 
 /** この画面が、外（Tauri の殻）に頼むこと。 */
@@ -95,6 +98,8 @@ export interface DetachedWindowOs {
   db: (tab: string) => DetachedDbOs;
   /** Main Window に頼む（リーダーの操作） */
   request: (op: DetachedRequest) => Promise<void>;
+  /** Window の地（後ろのデスクトップか画像と、リキッドグラスの面） */
+  ground: Ground;
 }
 
 /**
@@ -134,7 +139,7 @@ export function DetachedWindowPage(props: {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { os } = props;
   let root!: HTMLElement;
-  let ground!: HTMLDivElement;
+  let ground: HTMLDivElement | undefined;
   const tab = createDetachedTab({ os: os.tab });
   /** できなかったことの知らせ（少しの間だけ、Window の下に出す） */
   const { note, tell } = createNote();
@@ -171,6 +176,7 @@ export function DetachedWindowPage(props: {
         });
         const contents = terminalPanes({
           keyOf: (id) => paneKey(target, ws, id),
+          machine: () => tab.machineOf(target),
           titleOf: (id) => term.group()?.titles[id],
           coverOf: (id) => term.group()?.coverOf(id),
           renderExtra: ({ pane, view, onClose }) =>
@@ -282,8 +288,7 @@ export function DetachedWindowPage(props: {
     },
     splitTerminal,
     closePage: tab.closePage,
-    // マシンに付けた名前は Main Window が持つので、ここでは行き先を出す
-    labelOf: (target) => labelOf([], target),
+    labelOf: (target) => tab.machineOf(target)?.label ?? labelOf([], target),
     focusTerminal: () => queueMicrotask(focusActive),
   });
   const resize = createDetachedPanes({ panes: tabPanes, focusActive });
@@ -382,10 +387,19 @@ export function DetachedWindowPage(props: {
       ),
     })),
   );
+  /** DB のタブ id の接続のマシン */
+  const dbMachine = (id: string) =>
+    tab
+      .refs()
+      .flatMap((r) =>
+        r.kind === "db" && r.id === id ? (tab.machineOf(r.target) ?? []) : [],
+      )[0];
   const dbPanes = createMemo(
     mapArray(keysOf("db"), (id): PaneContent => ({
       id: dbKey(id),
-      render: (view) => <DbPane os={os.db(id)} view={view} />,
+      render: (view) => (
+        <DbPane os={os.db(id)} view={view} machine={dbMachine(id)} />
+      ),
     })),
   );
   const panes = createMemo(() => [
@@ -452,7 +466,11 @@ export function DetachedWindowPage(props: {
 
   return (
     <>
-      <div class="detached-ground" ref={ground} />
+      <WindowGround
+        ground={os.ground}
+        bare={pageOnly()}
+        ref={(el) => (ground = el)}
+      />
       <main
         class="detached-window"
         data-screen="detached-window"
@@ -484,12 +502,16 @@ export function DetachedWindowPage(props: {
         </TerminalEnvContext.Provider>
       </main>
       <Show when={resize.resizing()}>
-        <p class="detached-resize-hint" role="status">
+        <p
+          class="detached-resize-hint"
+          {...glass("float", "small")}
+          role="status"
+        >
           {T("terminal.detachedResize")}
         </p>
       </Show>
       <Show when={note()}>
-        <p class="detached-note" role="alert">
+        <p class="detached-note" {...glass("float", "small")} role="alert">
           {note()}
         </p>
       </Show>

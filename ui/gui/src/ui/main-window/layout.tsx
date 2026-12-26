@@ -12,6 +12,8 @@ import {
   rightMinWidth,
 } from "./panes.ts";
 import { paneGap } from "#base/panes/gap.ts";
+import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
+import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { termCellWidth } from "./termCell.ts";
 import "./layout.css";
 
@@ -41,6 +43,11 @@ export function MainWindowLayout(props: {
   onSidebarResize: (e: PointerEvent) => void;
   /** サイドバーの境目のつまみをダブルクリックした（幅を元に戻す） */
   onSidebarResizeReset: () => void;
+  /** Window の地（Tauri の外では無い）と、表示の倍率 */
+  ground?: Ground;
+  zoom?: () => number;
+  /** Window の地の要素を受け取る */
+  groundRef?: (el: HTMLElement) => void;
   sidebar: JSX.Element;
   content: JSX.Element;
   /** 上に重ねて出すもの（Dialog・知らせ・リーダーの案内） */
@@ -67,6 +74,12 @@ export function MainWindowLayout(props: {
           : {}),
       }}
     >
+      <WindowGround
+        sidebar
+        ground={props.ground}
+        zoom={props.zoom}
+        ref={props.groundRef}
+      />
       {props.sidebar}
       <div
         class="resizer"

@@ -290,6 +290,7 @@ export const ja: Record<Key, string> = {
     "allow_pane_to に、どのマシンの名前でもない項目があります",
   "notice.allowPaneTo.text":
     "この名前のマシンが無いので、何も許しません。マシンの名前（[[gui.machines]] の name、無ければ ssh の行き先）か、手元の PC を指す local を書いてください。",
+  "notice.windowImage.title": "[gui.window] image の画像を使えません",
   "notice.passkeySites.title": "passkey_sites に使えない項目があります",
   "notice.passkeySites.text":
     "次の項目は公開サフィックス（.com・.github.io のように、誰でもその下にサブドメインを持てる名前）で、他人のサイトの Cookie まで写す対象になるため使いません。ほかの項目は使います。",
@@ -693,7 +694,7 @@ export const ja: Record<Key, string> = {
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
-    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
+    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, Tab for the machine, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",

@@ -311,7 +311,7 @@ Detached Window の画面 ◀──detached-window-db── 殻（宛先とタ�
 | Detached → Main | `run`                                                                                 | 入力欄の字 `text` のうち `from`〜`to` を実行する。結果は `into`（`active`・`new`）の先                                                                 |
 | Detached → Main | `page`・`sort`・`cancel`・`result`・`stepResult`・`closeResult`・`keepResult`・`view` | 結果の場所の操作（`tab` は結果のタブの名前）                                                                                                           |
 | Main → Detached | `sql`                                                                                 | 入力欄の SQL と、受けた最後の `seq`                                                                                                                    |
-| Main → Detached | `head`                                                                                | 見出し：接続の名前・マシンの名前・今強めている権限                                                                                                     |
+| Main → Detached | `head`                                                                                | 見出し：接続の名前・今強めている権限・接続の種類                                                                                                         |
 | Main → Detached | `run`                                                                                 | 結果のタブと実行中の印・出している結果のタブのテーブルの構造。行は、出している結果のタブのものだけ（結果のタブを切り替えると、そのタブの行を渡し直す） |
 
 どれも `client` を付ける。
@@ -388,7 +388,7 @@ Detached Window の画面 ──detached_tab_send──▶ 殻（形を確かめ
 Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確かめる）◀──detached_tab_deliver── Main Window の画面
 ```
 
-- Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
+- Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
 - Detached Window の画面（`features/workspaces/detachedTabScreen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tabPanes.ts`）を使う。
 - Detached Window の画面から渡せるのは、次の 3 つだけ（殻の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
 

@@ -49,6 +49,8 @@ let
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む
       ../../ui/gui/src-tauri/tauri.conf.json
+      # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
+      ../../ui/gui/src-tauri/src/clipboard_popup.rs
       # infrastructure/tauri/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
       ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）

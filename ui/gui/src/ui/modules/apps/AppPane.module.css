@@ -37,7 +37,7 @@
 /* 理由は長いことがある（panic の全部）ので、ボタンの下に置く */
 .failed > pre {
   margin: var(--space-16) 0 0;
-  font-family: var(--gh-mono);
+  font-family: var(--font-mono);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

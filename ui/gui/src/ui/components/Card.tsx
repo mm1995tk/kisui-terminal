@@ -14,6 +14,7 @@ import {
 import { Dynamic } from "solid-js/web";
 
 import { holdKeys } from "#base/panes/createPaneFocus.ts";
+import { glass } from "./Glass.tsx";
 import { isCancelKey } from "./cancelKey.ts";
 import "./card.css";
 
@@ -97,6 +98,7 @@ export function ModalCard(props: {
     <dialog
       ref={el}
       class="card card-modal"
+      {...glass("float")}
       style={props.width ? { width: `${props.width}px` } : undefined}
       aria-label={props.label}
       tabIndex={props.focusSelf ? -1 : undefined}

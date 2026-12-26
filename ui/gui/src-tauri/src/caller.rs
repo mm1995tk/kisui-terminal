@@ -6,10 +6,11 @@
 //! - クリップボードの履歴の Window の画面（clipboard_popup.rs）。
 //! - 内蔵ブラウザのタブのページ（browser.rs。子の webview。ラベルは `browser-…`）。外のページなので、何も許さない。
 //!
-//! 検査は 3 つ。どの命令も、どれか（履歴の Window だけの命令は clipboard_popup.rs の `from_popup`）で確かめる。
+//! 検査は 4 つ。どの命令も、どれか（履歴の Window だけの命令は clipboard_popup.rs の `from_popup`）で確かめる。
 //! - `from_main`：Main Window の画面だけ。既定はこちら。
 //! - `from_app_screen`：Main Window と Detached Window の画面。Detached Window で要る命令だけに使う
 //!   （どれかは、下のテスト `every_command_checks_its_caller` の表にある）。
+//! - `from_ground_screen`：上の 2 つに、履歴の Window の画面を足したもの。地が透けるかを聞く命令（`window_ground`）だけに使う。
 //! - `from_detached`：Detached Window の画面だけ。その Window が今持っているタブについての命令に使う。呼んだ Window の
 //!   ラベルを返すので、命令はそのラベルから相手のタブを決める（画面からタブの id を受け取らない。#608・#609・#611）。
 //!
@@ -85,6 +86,20 @@ pub(crate) fn from_app_screen(w: &Webview) -> Result<(), String> {
     caller(w).app_screen()
 }
 
+/// ラベル `label` の、種類 `c` の webview が、自分で Window の地を決める画面（Main Window・Detached Window・履歴の Window）か。
+fn ground_screen(label: &str, c: Caller) -> Result<(), String> {
+    if label == crate::clipboard_popup::LABEL {
+        Ok(())
+    } else {
+        c.app_screen()
+    }
+}
+
+/// 命令を呼んだのが、自分で Window の地を決める画面か（子の webview ではないか）。
+pub(crate) fn from_ground_screen(w: &Webview) -> Result<(), String> {
+    ground_screen(w.label(), caller(w))
+}
+
 /// 命令を呼んだのが Detached Window の画面か。そうなら、その Window のラベル（殻が作って覚えているもの）を返す。
 pub(crate) fn from_detached(w: &Webview) -> Result<String, String> {
     caller(w).detached_only()?;
@@ -157,6 +172,28 @@ mod tests {
         }
     }
 
+    /// 地が透けるかは、履歴の Window の画面も聞ける。内蔵ブラウザのタブのページは、id が似ていても断る。
+    #[test]
+    fn only_our_own_screens_may_ask_about_the_ground() {
+        let d = DetachedWindows::default();
+        let detached = d.reserve();
+        let popup = crate::clipboard_popup::LABEL;
+        let ask = |label: &str| ground_screen(label, Caller::of(label, |l| d.contains(l)));
+        for label in [MAIN, detached.as_str(), popup] {
+            assert!(ask(label).is_ok(), "{label}");
+        }
+        for label in [
+            crate::browser::label("t1"),
+            crate::browser::label(popup),
+            crate::browser::label(MAIN),
+            format!("{popup}2"),
+            format!("{}999", crate::detached_window::LABEL_PREFIX),
+            String::new(),
+        ] {
+            assert!(ask(&label).is_err(), "{label}");
+        }
+    }
+
     /// ソースの中の命令（`#[tauri::command]` の付いた fn）の名前と、その本文。
     fn commands() -> BTreeMap<String, String> {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
@@ -190,7 +227,15 @@ mod tests {
     #[test]
     fn every_command_checks_its_caller() {
         // Detached Window の画面からも呼べる命令
-        const APP_SCREEN: &[&str] = &["ui_language", "pane_gap"];
+        const APP_SCREEN: &[&str] = &[
+            "ui_language",
+            "pane_gap",
+            // Window の地の面と画像
+            "window_plates",
+            "window_image",
+        ];
+        // 履歴の Window の画面からも呼べる命令（どの Window も、自分の地が透けるかを知る）
+        const GROUND: &[&str] = &["window_ground"];
         // Detached Window の画面だけが呼べる命令（その Window が今持っているタブについてのもの。Browser tab のページ #608 と、
         // Terminal tab の中継の頼み #609）
         const DETACHED: &[&str] = &[
@@ -218,6 +263,7 @@ mod tests {
             let checks: Vec<&str> = [
                 "from_main(&webview)",
                 "from_app_screen(&webview)",
+                "from_ground_screen(&webview)",
                 "from_detached(&webview)",
                 "from_popup(&webview)",
             ]
@@ -226,6 +272,8 @@ mod tests {
             .collect();
             let want = if APP_SCREEN.contains(&name.as_str()) {
                 "from_app_screen(&webview)"
+            } else if GROUND.contains(&name.as_str()) {
+                "from_ground_screen(&webview)"
             } else if DETACHED.contains(&name.as_str()) {
                 "from_detached(&webview)"
             } else if POPUP.contains(&name.as_str()) {
@@ -235,7 +283,7 @@ mod tests {
             };
             assert_eq!(checks, [want], "the caller check of the command {name}");
         }
-        for name in APP_SCREEN.iter().chain(DETACHED).chain(POPUP) {
+        for name in [APP_SCREEN, GROUND, DETACHED, POPUP].into_iter().flatten() {
             assert!(commands.contains_key(*name), "no command {name}");
         }
         // Main Window だけと決めた命令（#606）が、表から外れていないこと

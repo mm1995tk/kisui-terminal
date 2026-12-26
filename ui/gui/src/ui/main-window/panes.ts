@@ -62,13 +62,23 @@ function gridMinWidth(
   );
 }
 
+/** Window の端と、面の間（px）。すき間の設定がこれより狭ければ、それに合わせる（tokens.css の --window-edge）。 */
+export const WINDOW_EDGE = 4;
+/** サイドバーの面と、グリッドの面の間（px。tokens.css の --plate-between）。 */
+export const PLATE_BETWEEN = 6;
+/** グリッドの面の縁と、中の Pane の間（px。tokens.css の --plate-pad）。 */
+export const PLATE_PAD = 6;
+/** Window の幅のうち、サイドバーの幅にも、Pane を並べる場所にも入らない分（layout.css の余白）。 */
+const plateMargins = (gap: number): number =>
+  Math.min(WINDOW_EDGE, gap) * 2 + PLATE_BETWEEN + PLATE_PAD * 2;
+
 /** プロキシのパネルを開いている間、パネルが右の欄から取る幅（content/proxy/ProxyPanel.module.css・layout.css の --proxy-panel-w: clamp(280px, 45%, 70%)）の、いちばん狭い幅（px）。 */
 export const PROXY_PANEL_MIN_WIDTH = 280;
 /** 同じく、パネルが右の欄の幅に対して取る割合（ターミナルに残る割合は 1 から引く）。 */
 export const PROXY_PANEL_RATIO = 0.45;
 
 /**
- * 右の欄の、残したい幅（px）。ペイン 1 つずつが 20 列残る幅に、右の欄の端のすき間（左右に gap ずつ）を足す。
+ * サイドバーの幅のほかに、残したい幅（px）。ペイン 1 つずつが 20 列残る幅に、2 枚の面のまわりの余白を足す。
  * プロキシのパネルを開いている間は、パネルと、その左のすき間が右の欄の右を取るので、それを引いたあとのターミナルが 20 列残る幅にする。
  */
 export function rightMinWidth(
@@ -84,7 +94,7 @@ export function rightMinWidth(
         Math.ceil((term + gap) / (1 - PROXY_PANEL_RATIO)),
       )
     : term;
-  return inner + gap * 2;
+  return inner + plateMargins(gap);
 }
 
 /**

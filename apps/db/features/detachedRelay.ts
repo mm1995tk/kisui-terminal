@@ -60,8 +60,6 @@ export type FromDetachedDb = ({ kind: "hello" } | DbOp) & { client: string };
 export interface DbHead {
   /** 接続の名前（環境の変種があれば `接続 (変種)`） */
   connection: string;
-  /** マシンの名前 */
-  machine: string;
   /** この接続で今強めている権限の字（#383） */
   elevated: readonly string[];
   /** 接続の種類（SQL の入力欄の色付けと補完の予約語に使う。#682）。サイドバーの木がまだスキーマを読んでいなければ無い */
@@ -230,7 +228,6 @@ export class DetachedDbClient {
       case "head": {
         const head: DbHead = {
           connection: m.connection,
-          machine: m.machine,
           elevated: m.elevated,
           ...(m.dialect !== undefined ? { dialect: m.dialect } : {}),
         };

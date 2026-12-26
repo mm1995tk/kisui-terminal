@@ -5,7 +5,11 @@ import type { MachineChoice } from "../../../features/workspaces/emptyTabs.ts";
 import { T } from "../../../i18n/index.ts";
 import { machineListKey } from "./emptyTabKey.ts";
 import styles from "./EmptyTab.module.css";
-import { firstMachine, machineIndex, stepMachine } from "./machineStep.ts";
+import {
+  firstMachine,
+  machineIndex,
+  stepMachine,
+} from "../../../features/sessions/machineStep.ts";
 
 /**
  * マシンの一覧（マシンのボタンの上に開く）。開くと自分にフォーカスを取り、j k（↓ ↑）で選び、Enter か行を押して onChoose、Esc か、一覧の外へ

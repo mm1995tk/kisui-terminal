@@ -34,6 +34,7 @@ import {
   createLinger,
   noRoom,
   pageBounds,
+  pageRadius,
   placeIn,
   type Bounds,
   type Placement,
@@ -61,7 +62,12 @@ function rectOf(el: Element): Bounds {
 
 /** 四角（rectOf で測ったもの）を、殻に渡す場所にする。四角を数えた viewport の、今の大きさを添える */
 function placeOf(b: Bounds, zoom: number): Placement {
-  return placeIn(b, { w: window.innerWidth, h: window.innerHeight }, zoom);
+  return placeIn(
+    b,
+    { w: window.innerWidth, h: window.innerHeight },
+    zoom,
+    pageRadius(),
+  );
 }
 
 /** 画面（メインの webview）のどこにもキーが無いか。 */
@@ -78,6 +84,9 @@ export interface PageStatus {
   /** ページを隠している理由（隠していなければ undefined） */
   hiddenBy: HiddenBy | undefined;
 }
+
+/** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。殻が答えなくても、画面は変える */
+export const AHEAD_MS = 100;
 
 /** createPageViews が返す持ち物。 */
 export type PageViews = ReturnType<typeof createPageViews>;
@@ -129,7 +138,7 @@ export function createPageViews(props: {
    * 作ったら隠す。作り終えた・作れなかったことは、出したタブと同じく onOpened・onFailed で知らせる
    */
   prepare: () => readonly string[];
-  /** ページのまわりの地の要素（ContentArea.tsx の .page-ground）。画面をページの前に出す間だけ見え、ページの所だけ穴を空ける */
+  /** Window の地の要素（modules/window-ground/）。画面をページの前に出す間、ページの所だけ穴を空ける */
   ground: () => HTMLElement | undefined;
 }) {
   const {
@@ -158,6 +167,8 @@ export function createPageViews(props: {
   /** 出したらキーを向けるタブ（作っている途中・隠している間に頼まれた） */
   let wantFocus: string | null = null;
   let disposed = false;
+  /** 画面の並びが変わる前に、ページだけを先に動かしているか（moveAhead）。その間、見回りはページを動かさない */
+  let ahead = false;
 
   /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。殻が答える）。分かるまでは false（縮めて避ける） */
   let native = false;
@@ -180,6 +191,14 @@ export function createPageViews(props: {
     return el && insidePane(rectOf(el));
   };
 
+  /** タブ id の Pane の、URL バーの分だけページの上の端を下げる高さ */
+  function topOf(id: string, area: Bounds): number {
+    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
+    if (!bar) return 0;
+    const r = rectOf(bar);
+    return r.y + r.h - area.y;
+  }
+
   /**
    * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか
    * （これから重なるもの（data-overlay-hold）があるときも、重なっているものとする）。隠すなら、その理由も返す。
@@ -192,9 +211,7 @@ export function createPageViews(props: {
   ): { b: Placement | null; floating: boolean; hiddenBy?: HiddenBy } {
     const areaRect = areaOf(id);
     if (!areaRect) return { b: null, floating: false };
-    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
-    const barRect = bar ? rectOf(bar) : null;
-    const top = barRect ? barRect.y + barRect.h - areaRect.y : 0;
+    const top = topOf(id, areaRect);
     const b = pageBounds(areaRect, native ? [] : floats, modal, top);
     return {
       b: b && placeOf(b, props.zoom()),
@@ -214,7 +231,11 @@ export function createPageViews(props: {
   function setFrost(on: boolean) {
     const root = document.documentElement;
     if (on) root.dataset.pageOverlay = "";
-    else delete root.dataset.pageOverlay;
+    else {
+      delete root.dataset.pageOverlay;
+      // 地に空けた穴を、ふさぐ
+      props.ground()?.style.removeProperty("clip-path");
+    }
   }
 
   /**
@@ -236,7 +257,12 @@ export function createPageViews(props: {
     if (!el || !frosted()) return;
     const path = groundPath(
       rectOf(el),
-      ids.flatMap((id) => areaOf(id) ?? []),
+      ids.flatMap((id) => {
+        const area = areaOf(id);
+        // 浮かべるものでは縮めない（重ねられる OS だけが、地をくり抜く）
+        return (area && pageBounds(area, [], false, topOf(id, area))) ?? [];
+      }),
+      pageRadius(),
     );
     if (el.style.clipPath !== path) el.style.clipPath = path;
   }
@@ -552,7 +578,7 @@ export function createPageViews(props: {
       return hiding;
     }
     const wasHidden = v.shown === null;
-    if (!samePlace(v.shown, b)) {
+    if (!ahead && !samePlace(v.shown, b)) {
       void moveTab(tab.id, b).catch(() => {});
       v.shown = b;
     }
@@ -569,6 +595,39 @@ export function createPageViews(props: {
         wantFocus = tab.id;
     }
     return { page: true, floating };
+  }
+
+  /**
+   * 画面の並びを、change で変える。その前に、出しているページを、変えた後の場所へ動かしておく。ページは画面とは別の webview で、
+   * 動かすのは殻に頼むので、並びが変わってから頼むと、済むまでの 1〜3 コマ、出てきたもの（サイドバー）にページが重なる。
+   * preview は、変えた後の並びにして、元に戻す関数を返す（描かれる前に戻す）。
+   */
+  async function moveAhead(preview: () => () => void, change: () => void) {
+    const opened = untrack(props.shown).filter((t) => {
+      const v = views.get(t.id);
+      return !t.detached && v?.state === "open" && v.shown !== null;
+    });
+    if (ahead || opened.length === 0) {
+      change();
+      return;
+    }
+    const undo = preview();
+    const places = opened.map((t) => bounds(t.id, floatRects(), modalOpen()).b);
+    undo();
+    ahead = true;
+    const moves = opened.flatMap((t, i) => {
+      const v = views.get(t.id);
+      const b = places[i];
+      if (!v || !b || samePlace(v.shown, b)) return [];
+      v.shown = b;
+      return moveTab(t.id, b).catch(() => {});
+    });
+    await Promise.race([
+      Promise.all(moves),
+      new Promise((r) => setTimeout(r, AHEAD_MS)),
+    ]);
+    ahead = false;
+    if (!disposed) change();
   }
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
@@ -660,6 +719,7 @@ export function createPageViews(props: {
       else areas.delete(id);
     },
     focusPage,
+    moveAhead,
     /** タブ id のページの様子（案内の文に使う） */
     statusOf(id: string): PageStatus {
       viewsVersion();

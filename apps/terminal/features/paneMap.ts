@@ -64,6 +64,18 @@ export const WHAT_KEYS: Readonly<Record<What, string>> = {
   tab: "m",
 };
 
+/** 足す Pane を動かすマシンの候補 1 つ。 */
+export interface SplitMachine {
+  target: string;
+  label: string;
+  /** マシンの色（features/sessions/colors.ts） */
+  color: string;
+}
+
+/** 足すときにマシンを選べるもの。DB は接続で、別のタブはその中身で、マシンが決まっている。 */
+export const picksMachine = (what: What): boolean =>
+  what !== "db" && what !== "tab";
+
 /** 種類の違う Pane を、1 つの Tab に並べる・外す操作（workspaces/beside.ts）。 */
 export interface Beside {
   /** 足せるもの（内蔵ブラウザを使わないときは、ブラウザが無い） */
@@ -72,7 +84,17 @@ export interface Beside {
    * id の dir の側に、what を足してキーを向ける。足せたら、足した Pane の id。db と tab は、どれにするかを選ぶ Dialog を出すので、
    * 呼ぶ前に、開いている Dialog を閉じる（足すのは選んだあとで、ここでは undefined を返す）
    */
-  add: (what: What, dir: SplitDir, id: string) => Promise<string | undefined>;
+  add: (
+    what: What,
+    dir: SplitDir,
+    id: string,
+    /** 動かすマシン（picksMachine のものだけ）。省くと、id と同じマシン */
+    target?: string,
+  ) => Promise<string | undefined>;
+  /** 足す Pane を動かせるマシン（つながっているもの） */
+  machines: () => readonly SplitMachine[];
+  /** id のマシン。足すときに、初めに選んでおく */
+  machineOf: (id: string) => string | undefined;
   /** id を、自分だけのタブに出せるか（種類の違う Pane と並んでいるか） */
   canLeave: (id: string) => boolean;
   /** id を、自分だけのタブに出す */

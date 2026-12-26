@@ -52,6 +52,7 @@ import {
   mustAskEach,
 } from "./sessions/paneApproval.ts";
 import { onPaneGrantEnd, paneGrantActive } from "./sessions/paneGrant.ts";
+import { paneMachine } from "./sessions/paneMachine.ts";
 import { createPaneRelay } from "./sessions/paneRelay.ts";
 import { createWindowRun } from "./commands/windowRun.ts";
 import { createGlobalCommands } from "./commands/globalCommands.ts";
@@ -416,7 +417,6 @@ export function createFeatures(deps: {
           const ref = dbRef(id);
           return {
             connection: ref ? dbRefLabel(ref) : "",
-            machine: ref ? sessions.labelOf(ref.target) : "",
             elevated: db.elevatedOf(id),
             dialect: db.catalogOf(id).kind,
           };
@@ -470,6 +470,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       holder: holderOf,
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
+      machineOf: (target) => paneMachine(sessions, target),
       setTree: (id, tree) =>
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
       closePage: (ref) => void tabs.closePage(ref),
@@ -690,6 +691,7 @@ export function createFeatures(deps: {
   });
   // 今出している Tab に、種類の違う Pane を並べる・外す（ペインの Dialog。#753）
   const beside = createBeside({
+    sessions,
     workspaces,
     browserTabs,
     tabs,

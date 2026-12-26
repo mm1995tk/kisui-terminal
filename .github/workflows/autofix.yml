@@ -74,4 +74,11 @@ jobs:
             exit 0
           fi
           git commit -m "LSP のヒントの自動修正を当てる（scripts/autofix.sh）"
-          git push
+          status=0
+          scripts/push-with-rebase.sh || status=$?
+          # 直した所が main でも変わった日は、次の実行が新しい main を直すので、落とさない
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::直した所が main でも変わったので、今日は push しません"
+            exit 0
+          fi
+          exit "$status"

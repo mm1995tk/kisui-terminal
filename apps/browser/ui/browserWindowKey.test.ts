@@ -8,7 +8,7 @@ import {
   placeKeys,
   type FooterRow,
 } from "#gui/features/commands/placeKeys.ts";
-import { isNewTab, NEW_TAB_URL } from "../features/newTab.ts";
+import { NEW_TAB_URL } from "../features/newTab.ts";
 import type { BrowserTab } from "../features/tabs.ts";
 import { browserWindowFooter, browserWindowKey } from "./browserWindowKey.ts";
 

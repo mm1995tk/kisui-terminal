@@ -2,6 +2,7 @@
 import { For, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { popupMenuKey } from "./popupMenuKey.ts";
+import { glass } from "../../components/Glass.tsx";
 import "./popup-menu.css";
 
 /**
@@ -80,6 +81,7 @@ export function PopupMenu(props: {
   return (
     <div
       class="popup-menu"
+      {...glass("float", "small")}
       role="menu"
       data-overlay=""
       aria-label={props.label}

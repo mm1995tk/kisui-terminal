@@ -95,4 +95,4 @@ jobs:
             fi
           done
           git commit -m "$msg"
-          git push
+          scripts/push-with-rebase.sh

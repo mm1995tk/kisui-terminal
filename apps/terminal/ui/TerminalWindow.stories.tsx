@@ -7,6 +7,7 @@ import { fn, userEvent, waitFor } from "storybook/test";
 import { paneCells } from "../features/paneMap.ts";
 import type { PaneSource } from "../features/paneMap.ts";
 import { neighbor, layoutRects } from "#base/panes/tree.ts";
+import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { KeyListDialog } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { TerminalWindow } from "./TerminalWindow.tsx";
 
@@ -140,6 +141,31 @@ type Story = StoryObj<typeof meta>;
 
 /** 4 つのペイン。開いたときは、フォーカスがあるペイン（dev server）を選んでいる。 */
 export const Panes: Story = {};
+
+/** `s` のあと。つながっているマシンが 2 台以上あれば、足すペインのマシンも選べる（Tab・Shift+Tab か、押す）。 */
+export const SplitMachine: Story = {
+  args: {
+    panes: {
+      ...panes(false),
+      beside: {
+        kinds: ["terminal", "browser", "incognito", "db", "tab"],
+        add: fn(async () => undefined),
+        machines: () => [
+          { target: "@local", label: "MacBook", color: MACHINE_COLORS[0]! },
+          { target: "dev", label: "devbox", color: MACHINE_COLORS[1]! },
+          { target: "prod", label: "prod-web1", color: MACHINE_COLORS[4]! },
+        ],
+        machineOf: () => "dev",
+        canLeave: () => false,
+        leave: fn(() => false),
+      },
+    },
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByRole("dialog");
+    await userEvent.keyboard("s");
+  },
+};
 
 /** 何段も分けて、箱が低い・細いとき。題は、どの箱でも字の上下が切れない。 */
 export const Small: Story = {

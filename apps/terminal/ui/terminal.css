@@ -1,5 +1,4 @@
-/* ターミナルのペイン（F1）と、ターミナルでないペイン（動画・画像・PDF）。親 #271 のモック（案：フラットな一覧）の余白に合わせる
-   （色は theme.css の GitHub Dark）。並べ方・枠・Pane border は Pane の土台（base/panes/）が決める */
+/* ターミナルのペイン（F1）と、ターミナルでないペイン（動画・画像・PDF）。並べ方・枠・Pane border は Pane の土台（base/panes/）が決める */
 .terminal-cell {
   position: absolute;
   box-sizing: border-box;
@@ -7,9 +6,14 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  /* kitty × herdr に近い狭さ（#17） */
-  padding: 4px 4px;
-  background: var(--gh-bg);
+  background: var(--color-bg);
+}
+/* 上の端に帯（PaneHead）を出しているペインは、帯の所だけ塗らずに空けて、後ろの面を透かす */
+.terminal-cell:has(> .pane-head) {
+  background: linear-gradient(
+    transparent var(--pane-head-h),
+    var(--color-bg) var(--pane-head-h)
+  );
 }
 
 .terminal-cell[hidden] {
@@ -17,48 +21,33 @@
 }
 
 /* 最初の画面（kisui serve からの画面の状態）を書き終えるまで、ペインの中身は見せない（中身が空で、左上にカーソルだけが出るため）。
-   枠と地は先に出す。大きさを測れるように、場所は取ったままにする。キーを向けられるように visibility ではなく opacity で隠す */
+   枠・地・上の端の帯（どのマシンか）は先に出す。大きさを測れるように、場所は取ったままにする。キーを向けられるように visibility ではなく opacity で隠す */
 .terminal-cell[data-loading] {
   pointer-events: none;
 }
 
-.terminal-cell[data-loading] > * {
+.terminal-cell[data-loading] > :not(.pane-head) {
   opacity: 0;
 }
 
-/* 前のタブのペインを残している間は、枠と地も隠す（形の違う枠が、残したペインのすき間から見えるため） */
-.pane-grid[data-holding] > .terminal-cell[data-loading] {
+/* 前のタブのペインを残している間は、描けたものも含めて、枠と地も隠す（形の違う枠が、残したペインのすき間から見え、名前が、残した
+   ペインの帯に透けて重なるため） */
+.pane-grid[data-holding] > .terminal-cell:not([data-leaving]) {
   opacity: 0;
 }
 
 /* タブを切り替えた直後、新しいタブのペインが描けるまで残している前のタブのペイン（base/panes/createHold.ts）。新しいペインの上に重ねる */
 .terminal-cell[data-leaving] {
-  z-index: 1;
+  /* キーを向けている Pane（base/panes/pane.css の z-index 1）よりも上 */
+  z-index: 2;
   pointer-events: none;
-}
-
-/* 欄の名前（kisui pane title）。欄の上の細い帯。端末の字と同じ左端にそろえる */
-.terminal-head {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 0 0 6px;
-  font-size: 11px;
-  line-height: 16px;
-}
-.terminal-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--gh-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  user-select: none;
 }
 
 .terminal-host {
   flex: 1;
+  /* 字が Pane の丸い角（--pane-radius）にかからない余白。左右は styles/monoFont.ts の TERM_PADDING_X と同じ。
+     左端は、上の端の帯の字とそろえる */
+  margin: 8px 14px 10px;
   min-width: 0;
   overflow: hidden;
   min-height: 0;
@@ -71,6 +60,7 @@
 .video-cell {
   flex-direction: column;
   gap: 8px;
+  padding: 8px 14px 10px;
   outline: none;
 }
 
@@ -80,7 +70,7 @@
   gap: 8px;
   min-width: 0;
   font-size: 12px;
-  color: var(--gh-text-muted);
+  color: var(--color-text-muted);
 }
 
 .video-name {
@@ -99,14 +89,14 @@
   color: inherit;
   cursor: pointer;
   background: none;
-  border: 1px solid var(--gh-border);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
 }
 
 .video-close:hover,
 .video-close:focus-visible {
-  color: var(--gh-text);
-  border-color: var(--gh-text-muted);
+  color: var(--color-text);
+  border-color: var(--color-text-muted);
 }
 
 .video-body {
@@ -123,14 +113,14 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  background: #000;
+  background: var(--color-video-bg);
   object-fit: contain;
 }
 
 .video-note {
   margin: 0;
   font-size: 12px;
-  color: var(--gh-text-muted);
+  color: var(--color-text-muted);
 }
 
 /* 画像と PDF の欄（動画の欄と同じ見出しと本文を使う） */
@@ -165,5 +155,5 @@
   width: 100%;
   height: 100%;
   border: 0;
-  background: #fff;
+  background: var(--color-paper-bg);
 }

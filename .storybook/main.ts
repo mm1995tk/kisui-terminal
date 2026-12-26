@@ -4,6 +4,8 @@
 // ただし server・root・build は Storybook が自分の値に置き換える（tauri dev の固定ポート 1420 は使わない）。
 import type { StorybookConfig } from "storybook-solidjs-vite";
 
+import { CSS_TARGET } from "../vite.config.ts";
+
 const config: StorybookConfig = {
   framework: "storybook-solidjs-vite",
   // stories は部品の隣に置く（docs/design/frontend-structure.md の「部品をどこに置くか」）
@@ -13,6 +15,10 @@ const config: StorybookConfig = {
   ],
   // 外のサービスに使い方を送らない
   core: { disableTelemetry: true },
+  viteFinal: (config) => ({
+    ...config,
+    build: { ...config.build, cssTarget: CSS_TARGET },
+  }),
 };
 
 export default config;

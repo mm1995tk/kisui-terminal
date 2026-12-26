@@ -52,16 +52,19 @@ import {
   type CellRange,
 } from "../features/selection.ts";
 import type { SqlCompletionSource } from "../features/sqlCompletion.ts";
+import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { Button } from "#gui/ui/components/Button.tsx";
+import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";
 
 /** DB のタブの画面。 */
 export function DbTabView(props: {
-  /** 接続の名前（そのマシンの [[db.connections]] の name。環境の変種があれば `接続 (変種)`。t r で付けたタブの名前ではない）とマシン（読み上げと見出し） */
+  /** 接続の名前（そのマシンの [[db.connections]] の name。環境の変種があれば `接続 (変種)`。t r で付けたタブの名前ではない） */
   connection: string;
-  machine: string;
+  /** 接続のマシン（見分ける相手がいなければ undefined） */
+  machine: PaneMachine | undefined;
   /** macOS か（実行のキーの書き方と判定） */
   mac: boolean;
   /** 入力欄の SQL */
@@ -185,34 +188,28 @@ export function DbTabView(props: {
       aria-label={T("db.view.label", { connection: props.connection })}
       data-place="db"
     >
-      <div ref={query} class={styles.query}>
-        <div class={styles.head}>
-          <span class={styles.title}>
-            {T("dbTab.tip", {
-              connection: props.connection,
-              machine: props.machine,
-            })}
+      <PaneHead machine={props.machine} name={props.connection}>
+        <Show when={(props.elevated ?? []).length > 0}>
+          <span class={styles.elevated} role="status">
+            {(props.elevated ?? []).join(" · ")}
           </span>
-          <Show when={(props.elevated ?? []).length > 0}>
-            <span class={styles.elevated} role="status">
-              {(props.elevated ?? []).join(" · ")}
-            </span>
-          </Show>
-          <Show
-            when={props.run.running}
-            fallback={
-              <Button
-                variant="primary"
-                disabled={props.sql.trim() === ""}
-                onClick={() => runSelected()}
-              >
-                {T("db.view.run")}
-              </Button>
-            }
-          >
-            <Button onClick={props.onCancel}>{T("db.view.cancel")}</Button>
-          </Show>
-        </div>
+        </Show>
+        <Show
+          when={props.run.running}
+          fallback={
+            <Button
+              variant="primary"
+              disabled={props.sql.trim() === ""}
+              onClick={() => runSelected()}
+            >
+              {T("db.view.run")}
+            </Button>
+          }
+        >
+          <Button onClick={props.onCancel}>{T("db.view.cancel")}</Button>
+        </Show>
+      </PaneHead>
+      <div ref={query} class={styles.query}>
         <SqlEditor
           ref={(v) => (editor = v)}
           class={styles.sql}

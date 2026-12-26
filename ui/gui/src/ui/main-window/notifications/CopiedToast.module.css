@@ -8,10 +8,6 @@
   max-width: calc(100vw - 32px);
   overflow-wrap: anywhere;
   padding: 6px 14px;
-  border-radius: var(--radius-8);
-  background: var(--state-hover-bg);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-strong);
   pointer-events: none;
   z-index: 1000;
 }

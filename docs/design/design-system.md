@@ -15,6 +15,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | 共通の値                                 | `ui/styles/tokens.css`（読み取りは `tokens.ts`）                                                                       | `styles/Tokens`（色・状態・余白・字・角）                        |
 | 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                | `styles/Tokens/States`、`components/Button` の各状態             |
+| リキッドグラスの面                       | `ui/components/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                           | `components/Glass`                                               |
 | ボタン                                   | `ui/components/Button.tsx`・`button.css`                                                                               | `components/Button`                                              |
 | Dialog の枠と中の部分                    | `ui/components/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`   | `components/ModalCard`                                           |
 | 入力欄（形だけ）                         | `ui/components/Field.tsx` の `Field`・`Input`                                                                          | `components/Field`                                               |
@@ -43,17 +44,19 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | 右下の知らせ                             | `Notices.tsx`（`.card-notice`） | 知らせは Esc で閉じる Dialog ではない。閉じる操作の形は未確定                 |
 | サイドバーの帯・タブの行・境目           | `sidebar/`                      | 境目の見た目は #303 で決めた（`PaneBorder.stories.tsx`）。帯・タブの行は #311 |
 
-`tokens.css` の外の CSS（サイドバー・ツリー・ブラウザなど）は、まだパレット（`--gh-*`）を直に読む。その部品を直すときに、役割の名前に移す。
+どの画面の CSS も、色はここの名前で書く。直に書いた色とパレット（`--gh-*`）の直読みは、テストが止める（下の「テストが見張ること」。shj の画面 `apps/editor/` だけは別の配色で、対象の外）。
 
 ## 置き場
 
 | ファイル                                            | 持つもの                                                                                                                |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ui/styles/theme.css`                               | パレット（生の色。GitHub Dark）。`--gh-*`                                                                               |
+| `ui/styles/theme.css`                               | パレット（生の色。GitHub のライトとダーク）                                                                            |
 | `ui/styles/tokens.css`                              | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
 | `ui/styles/tokens.ts`                               | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
 | `ui/styles/Tokens.stories.tsx`                      | `tokens.css` の名前・値・説明を並べる                                                                                   |
 | `ui/styles/tokens.test.ts`                          | 下の「テストが見張ること」                                                                                              |
+| `ui/components/Glass.tsx`・`glass.css`              | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
+| `ui/modules/window-ground/`                         | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
 | `ui/components/Button.tsx`・`button.css`            | ボタン                                                                                                                  |
 | `ui/components/Card.tsx`・`card.css`                | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
 | `ui/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
@@ -75,30 +78,41 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 | 名前の頭        | 何に使うか                                                                                                           |
 | --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、主の操作（`accent`）、幕  |
-| `--shadow-`     | 後ろを触れたまま重ねるものの影                                                                                       |
+| `--color-`      | 地（`bg`・`surface`・`field`）、字（`text`・`text-strong`・`text-muted`・`text-dim`）、縁、印の青（`accent`）、幕    |
+| `--glass-`      | リキッドグラスの面（下の「リキッドグラス」）。読むのは `glass.css` と、面の中の行だけ                                |
+| `--button-`     | ボタンの地と字                                                                                                       |
+| `--shadow-`     | 影と、縁の光                                                                                                         |
 | `--state-`      | 状態（下の「状態」）                                                                                                 |
 | `--syntax-`     | コードの色付け（DB のタブの SQL の入力欄の予約語・文字列・数・コメント・型の名前、補完の候補の打った字と合った部分） |
 | `--connection-` | 接続の状態（状態の丸）                                                                                               |
 
-- Dialog の地（`--color-bg`）の上の本文は `--color-text`、カード（`--color-surface`）の中の字は `--color-text-strong`。
+- 色は、ライトとダークの 2 つを、`light-dark(ライト, ダーク)` で 1 つの値に書く。どちらを使うかは、その要素の `color-scheme` が決める。画面は OS の設定に合わせて切り替わり、Pane の中だけは、いつもダーク。部品の CSS に、ライト用の決まりを別に書かない。
+- Pane の地（`--color-bg`）の上の本文は `--color-text`、面の上の字は `--color-text-strong`。
 - 補いの字（ラベル・説明・状態の文）は `--color-text-muted`。さらに退かせるもの（未接続）だけ `--color-text-dim`。
-- `--color-accent` は主の操作の地と、Focus frame にだけ使う。強調したいだけの字には使わない。
-- マシンの色（`--machine-color`。`colors.ts` が決め、画面が style で入れる）は、どのマシンのものかを表す。状態の色としては使わない。
+- 面の上では、同じ名前が、面の上で読める色に替わる（`glass.css` が替える）。部品は、面の上に出るかどうかを気にせず、同じ名前で書く。
+- `--color-accent` は印（つまみの棒・進み具合の線・チェックの印）と Focus frame にだけ使う。強調したいだけの字には使わない。
+- マシンの色（`--machine-color`。`colors.ts` が決め、画面が style で入れる）は、どのマシンのものかを表す。状態の色としては使わない。面の上に字や丸を描くときは、`--machine-ink` で読む（明るい面の上では、色合いを残したまま、読めるように暗く濃くした色になる）。
 
 ### 余白・角
 
-- 余白は `--space-2`・`4`・`6`・`8`・`10`・`12`・`16`・`20`（数は px）から選ぶ。モックの寸法（px）とそのまま対応させるため、名前に数を入れた。
-- 角の丸みは `--radius-4`（キーの印・札・メニューの項目）・`6`（ボタン・小さいアイコンのボタン）・`8`（入力欄・行・メニューや案内のように浮かべる小さい箱）・`12`（カード）。
+- 余白は `--space-2`・`4`・`6`・`8`・`10`・`12`・`16`（数は px）から選ぶ。モックの寸法（px）とそのまま対応させるため、名前に数を入れた。
+- 角の丸みは `--radius-4`（キーの印）・`6`（小さいアイコンのボタン）・`8`（入力欄・Dialog の行）・`12`（Pane の中のカード）・`14`（小さい面）・`18`（Pane と、サイドバーの行）・`plate`（外の面と Dialog）・`pill`（ボタン・URL の欄。両端が丸い）。面の角は `glass.css` が決めるので、面を出す側は書かない。
 - Dialog の一覧の行の高さは 40px（`.card-row`）。名前が等幅の一覧も同じ。
 - ボタンの高さ（32px）・入力欄の高さ（40px）・Window の幅（560px）は、その部品の CSS に置く（ほかで使わないため）。
 
-### Pane の並び
+### Window の余白と、面・Pane の並び
 
-- Pane は、中で何が動いていても同じ枠（`base/panes/pane.css` の `.pane`）で、`--color-ground` の地の上に置く。縁は `--color-border` の 1px。2 つ以上並べている間、キーを向けている Pane に Focus frame（`--state-focus-ring`・`--state-focus-ring-width`）を引く。
-- Pane どうしの間と、Pane と Window の端の間は、同じ広さ（`--pane-gap`）を空ける。元の値は 8px で、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`base/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
-- 角の丸みは `--pane-radius`。`--radius-8` と `--pane-gap` の小さいほう（すき間が 0 なら丸めない。すき間が狭いのに角を丸めると、角に地の色の欠けが見えるため）。
-- 内蔵ブラウザのページは OS の WebView で、角を丸められない。Pane の左右と下の縁から 4px（`overlay.ts` の `PAGE_INSET`）内側に置き、丸い角の外に出ないようにする。
+- Window の中身は、2 枚の面に載せる。左がサイドバーの面、右がグリッドの面（中に Pane を敷き詰める）。2 枚の間に線は引かず、間を空けて分ける。
+- 間の広さは、4 つの値だけで決める。Window の端と面の間が `--window-edge`、2 枚の面の間が `--plate-between`、グリッドの面の縁と Pane の間が `--plate-pad`、Pane どうしの間が `--pane-gap`。JS の計算（`base/panes/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
+- `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`base/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
+- 角の丸みは、外の面が `--radius-plate`、中の Pane とサイドバーの行が `--radius-18`。外の丸みは「中の丸み＋面の中の余白」で計算し、2 つの角の中心をそろえる。すき間が 2px より狭いと、Pane の角（`--pane-radius`）はその分だけ小さくなり、0 なら丸めない。
+- 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
+- Pane の中身の地は、字の読みやすさのために、いつも不透明なダーク（`.pane` の `color-scheme: dark`）。ターミナルの配色がダークのため。
+- Pane の上の端の帯（Pane header。`ui/components/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空け、後ろのグリッドの面を見せる（`glass("on")`）。
+- 帯には、どのマシンの Pane かを、マシンの色の丸と名前で、いつも出す（ターミナルと DB。内蔵ブラウザは、`localhost` 系の URL のときだけ）。マシンが「ローカル」だけなら出さない（`features/sessions/paneMachine.ts`）。出すものが何も無いターミナルは、帯ごと出さない。
+- 帯に置く部品（URL の欄・戻るなどのボタン・DB の Run）は、高さ 24px の、両端の丸い形にそろえる。帯の高さは `--pane-head-h`（低い Pane では細くなる）。
+- サイドバーの行は、高さをそろえ、線ではなく空白で区切る。タブの一覧とファイルの一覧の間だけ、薄い線（`--glass-line`）を 1 本引く。鉛筆と × は、今のタブ・選んでいる行・ポインタの乗った行にだけ出す。
+- サイドバーの開け閉めは、開くときも閉じるときも `layout.css` の `--switcher-move`（400 ミリ秒）で動かす。動きを減らす設定の OS では動かさない。
 
 ### 字
 
@@ -114,7 +128,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | 状態       | 意味                                         | 今の見せ方（値）                                                                                                                  | 持つ部品（最初のセット）                                          |
 | ---------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 通常       | 押せる・読める                               | —                                                                                                                                 | ボタン                                                            |
-| hover      | 押せるものの上にポインタがある               | 地を `--state-hover-bg` に（主ボタンは `--color-accent-hover`）。押せないときは変えない                                           | ボタン                                                            |
+| hover      | 押せるものの上にポインタがある               | 地を `--state-hover-bg` に（ボタンは `--button-*-hover`）。押せないときは変えない                                           | ボタン                                                            |
 | フォーカス | キーの行き先                                 | キーボードで移ったときだけ（`:focus-visible`）枠 `--state-focus-ring`（太さ・間も `--state-focus-ring-*`）。入力欄は内側 1px の枠 | ボタン、Dialog の枠（focusSelf の Dialog そのものは枠を出さない） |
 | 選択       | 一覧の中で、操作の対象として選んでいる       | Dialog の一覧の行：地 `--state-selected-bg`、枠 `--state-selected-outline`、太字                                                  | （後に回した Dialog の一覧の行）                                  |
 | 無効       | 今は押せない                                 | 濃さ `--state-disabled-opacity`、ポインタは矢印                                                                                   | ボタン                                                            |
@@ -136,6 +150,30 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 新しく作る所では、この 4 つを別の値で表す。キーの行き先の枠に、マシンの色や接続の状態の色を使わない。
 
 ## 部品
+
+### リキッドグラス（`glass()`・`Glass`）
+
+- **目的**：サイドバー・グリッド・Dialog・メニュー・案内など、Pane の外にあるものを、どれも同じ面で見せる。面の色・縁の光・影・角の丸み・ぼかしと、面の上の字・線・行の色は、`glass.css` の 1 か所だけが決める。
+- **使い方**：要素に `{...glass("float")}` のように展開して付ける。箱がまだ無ければ `<Glass kind="float">`。面を出す側の CSS は、大きさと中の余白だけを書き、地・枠・影・角・ぼかしを書かない。
+- **種類**：
+
+| 種類               | 使う場面                                                                                             | 使わない場面                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `glass("plate")`   | Window に敷いて、ずっと出しておく面。サイドバーとグリッドの 2 枚と、クリップボードの履歴の小さい Window | 閉じたら消えるもの。面の中にもう 1 枚の面を重ねること     |
+| `glass("float")`   | 何かの上に重ねて出し、用が済めば消えるもの。Dialog・右下の知らせ・リーダーの案内板                   | 敷いたままのもの。Pane の中の一覧やカード                 |
+| `glass("float", "small")` | 同じく重ねて出すもののうち、行の少ない小さいもの。右クリックのメニュー・1 行の案内・トースト・ページ内検索 | 見出しや段のあるもの                            |
+| `glass("on")`      | `plate` の上に置く中身。サイドバーの一覧・Pane の上の端の帯。面は描かず、字と線の色だけを合わせる    | 地の無い所に、面の代わりに使うこと                        |
+
+- **使わない場面**：Pane の中身（ターミナル・ページ・DB の表・エディタ・プロキシの一覧）。中身は不透明な地で読ませる。Pane の中のカードは `--color-surface` と `--radius-12` で作る。
+- **新しいものを出すとき**：上の表で種類を選び、部品を付け、Storybook に見本を足す。種類が合わないときは、その画面の CSS に見た目を足さず、`Glass.tsx` に種類を足すか、この表を直す。
+- **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
+- **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
+- **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/src-tauri/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は面の場所を測って渡すだけ。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
+  - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
+  - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
+  - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。
+- **組み合わせの例**：`components/Glass`（種類ごと）、`main-window/commands/LeaderMenu`、`modules/popup-menu/PopupMenu`、`components/ModalCard`。
 
 ### ボタン（`Button`）
 
@@ -233,7 +271,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 | テスト                                                                                                                                                                                    | 見張ること                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。`card.css`・`button.css` が色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                            |
+| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。どの画面の CSS（`ui/gui/src/`・`base/`・`apps/`。`apps/editor/` を除く）も、tsx の style も、色を直に書かず、パレットを直に読まず、無い名前を読まない。面を描く値（`--glass-*` の面・`backdrop-filter`）を読むのは `glass.css` だけで、重ねて出すものは、どれも `glass()` を使う                                                                                            |
 | `ui/gui/src/ui/components/cardHeight.test.ts`                                                                                                                                             | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを、ほかの CSS が書き替えない。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している              |
 | `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                              | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                      |
 | `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/sidebar/switcher/switcherKey.test.ts`・`apps/db/ui/dbWindowKey.test.ts`・`apps/db/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |

@@ -34,18 +34,26 @@
   border-color: var(--color-accent);
 }
 .story-pane {
+  /* キーを向けている印は、本体と同じ枠（layout.css）だけにする */
+  outline: none;
   position: absolute;
   box-sizing: border-box;
-  padding: 10px 12px;
-  background: var(--color-bg);
+  padding: 0 12px;
+  background: linear-gradient(
+    transparent var(--pane-head-h),
+    var(--color-bg) var(--pane-head-h)
+  );
   color: var(--color-text);
   font: 12px/1.6 var(--font-mono);
   white-space: pre;
+}
+.story-pane > .pane-head {
+  margin: 0 -12px 8px;
 }
 .story-tree {
   margin: 0;
   padding: 6px 8px;
   overflow: auto;
-  color: var(--gh-text);
+  color: var(--color-text);
   font: 13px/1.8 var(--font-ui);
 }

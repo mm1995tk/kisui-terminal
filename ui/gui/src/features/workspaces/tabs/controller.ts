@@ -80,7 +80,7 @@ import {
   stepDisplay,
   type DisplayTab,
 } from "../mixed.ts";
-import { band, unsetTitle, type Step } from "../rows.ts";
+import { band, type Step } from "../rows.ts";
 
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;

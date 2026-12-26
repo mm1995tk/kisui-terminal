@@ -1,4 +1,4 @@
-/* 左の一覧（D1）。親 #271 のモック「案：フラットな一覧」の寸法に合わせる（色は theme.css の GitHub Dark）。
+/* 左の一覧（D1）。リキッドグラスの面（modules/window-ground/）の上に置く。面・縁・字の色は glass.css が決め、ここでは描かない。
    マシンごとの色（D4）は --machine-color。Sidebar.tsx が帯（.band-item）の style に入れる（決め方は colors.ts）。
    上下の固定（D3）は Sidebar.tsx の説明のとおり、sticky と要素の組み方で決める。
    一覧（.sidebar）はスクロールし、フォーカスしている Workspace band だけを出す（#283）。
@@ -8,31 +8,26 @@
    （接続中・再接続中は塗り、未接続は枠だけ。色は theme.css）。 */
 
 .sidebar-column {
-  --sidebar-bg: var(--gh-bg-side);
-  --sidebar-border: var(--gh-border);
-  --sidebar-text: var(--gh-text);
-  --sidebar-muted: var(--gh-text-muted);
-  --band-bg: var(--gh-bg-raised);
-  --band-hover: var(--gh-bg-hover);
-  --health-up: var(--gh-green);
-  --health-pending: var(--gh-yellow);
-  --health-down: var(--gh-text-dim);
-  --new-workspace-border: var(--gh-border-strong);
+  --sidebar-text: var(--color-text);
+  --sidebar-muted: var(--color-text-muted);
+  --band-hover: var(--state-hover-bg);
+  /* 行の角。見た目が Pane の角と同じになるように、一覧の倍率（zoom）で割る */
+  --row-radius: calc(var(--radius-18) / 0.92);
   /* 上に固定するものの高さ（D3） */
-  --band-height: 34px;
-  --sticky-shadow: rgba(0, 0, 0, 0.6);
+  --band-height: 42px;
 
   box-sizing: border-box;
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: none;
   width: var(--sidebar-w-eff, 300px);
   min-width: 0;
-  height: 100%;
-  background: var(--sidebar-bg);
-  border-right: 1px solid var(--sidebar-border);
+  margin: var(--window-edge) var(--plate-between) var(--window-edge)
+    var(--window-edge);
+  border-radius: var(--radius-plate);
   color: var(--sidebar-text);
-  font-size: 13px;
+  font-size: var(--text-body);
 }
 
 /* 一覧の入れ物。Workspace switcher（switcher/switcher.css）で、これを右へずらす */
@@ -41,12 +36,14 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-plate);
 }
 
-/* 一覧と「+ ワークスペースを作る」の中身を 84% で描く（幅は .sidebar-column のまま）。
+/* 一覧と「+ ワークスペースを作る」の中身を 92% で描く（幅は .sidebar-column のまま）。
    メニュー（modules/popup-menu/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
 .sidebar {
-  zoom: 0.84;
+  zoom: 0.92;
 }
 
 .sidebar {
@@ -63,7 +60,7 @@
 
 .sidebar::-webkit-scrollbar-thumb,
 .sidebar .tab-rows::-webkit-scrollbar-thumb {
-  background: var(--gh-border-strong);
+  background: var(--color-border-strong);
   border-radius: 2px;
 }
 
@@ -86,8 +83,8 @@
   gap: 8px;
   width: 100%;
   padding: 10px 8px;
-  border: 1px dashed var(--new-workspace-border);
-  border-radius: 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--row-radius);
   background: transparent;
   color: var(--sidebar-text);
   font: inherit;
@@ -102,22 +99,10 @@
   outline-offset: -1px;
 }
 
-/* Workspace band（li.band-item。#234）。平らな帯（枠・角の丸み・周りの余白は無い。#297）で、ヘッダー（.band-slot > .band）とコンテンツ（.tab-rows）に分ける。ヘッダーは字下げしない。タブの一覧は、角の丸みが見えるよう少し内側に入る。
-   フォーカスしている帯は見出しの色が明るい。
-   --region-bg は不透明な色にする（上下に固定した帯・フォルダの行の後ろが透けないように） */
+/* Workspace band（li.band-item。#234）。ヘッダー（.band-slot > .band）とコンテンツ（.tab-rows）に分ける。
+   枠も地の色も付けず、空白だけで区切る。ヘッダーは字下げしない。タブの一覧は、行の角の丸みが見えるよう少し内側に入る */
 .band-item {
-  --region-bg: var(--gh-bg-side);
-  --head-bg: var(--gh-bg-raised);
-  --head-border: var(--gh-border-strong);
-  --row-bg: var(--gh-bg-side);
-  --row-shown-bg: color-mix(
-    in srgb,
-    var(--gh-bg-raised) 70%,
-    var(--gh-bg-side)
-  );
-  --sidebar-bg: var(--region-bg);
   box-sizing: border-box;
-  background: var(--region-bg);
 }
 
 /* 2 段（#284）。一覧は縦に積む入れ物にして、帯を高さいっぱいに伸ばす。ヘッダーは固定の高さ、App が描く場所が残りを使う。
@@ -162,7 +147,7 @@
   flex-direction: column;
   min-height: 0;
 }
-/* 段の区切りは、見出しの下の線（.band-slot）と同じ 2px の濃い線に、真ん中の短い棒（accent。いつも見せる）を足したもの（#303）。
+/* 段の区切りは、目立たない細い線に、真ん中の短い棒（accent。いつも見せる）を足したもの（#303）。
    線は .app-side の border-top、棒はつまみの ::after */
 .tabs-resizer::after {
   content: "";
@@ -191,12 +176,12 @@
   cursor: row-resize;
   touch-action: none;
 }
-/* 線は .app-side の上の 2px（つまみの上から 3px〜5px）。棒はその真ん中 */
+/* 線は .app-side の上の 1px（つまみの上から 3px〜4px）。棒はその真ん中 */
 .tabs-resizer::after {
-  top: 2px;
+  top: 1.5px;
 }
 .app[data-lit-tabs] .tabs-resizer {
-  background: var(--machine-color, var(--gh-accent-text));
+  background: var(--machine-color, var(--color-accent-text));
 }
 /* 段に分けないとき、一覧がスクロールする。タブの行が上に固定したヘッダーに隠れないようにする */
 .sidebar:not([data-sections]) .tab-row {
@@ -209,15 +194,15 @@
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  border: 1px solid var(--health-down);
+  border: 1px solid var(--connection-down);
 }
 .health[data-health="up"] {
   border: 0;
-  background: var(--health-up);
+  background: var(--connection-up);
 }
 .health[data-health="pending"] {
   border: 0;
-  background: var(--health-pending);
+  background: var(--connection-pending);
 }
 
 .bands {
@@ -226,22 +211,20 @@
   list-style: none;
 }
 
-/* Nerd Fonts の絵の字（icons.ts）。JetBrains Mono → Symbols Nerd Font Mono の順（--gh-mono） */
+/* Nerd Fonts の絵の字（icons.ts）。JetBrains Mono → Symbols Nerd Font Mono の順（--font-mono） */
 .nf {
   flex: none;
-  font-family: var(--gh-mono);
+  font-family: var(--font-mono);
   font-style: normal;
   font-weight: 400;
   line-height: 1;
 }
 
-/* ヘッダー。開いているワークスペースのヘッダーは上に固定するので、不透明な背景を敷き、下に太い線を引いてコンテンツとの境目をはっきりさせる。
-   高さは --band-height で決め、ツリーのフォルダの行はその下から積む */
+/* ヘッダー。高さは --band-height で決め、ツリーのフォルダの行はその下から積む */
 .band-slot {
   box-sizing: border-box;
   height: var(--band-height);
-  background: var(--head-bg);
-  border-bottom: 2px solid var(--head-border);
+  padding: 6px 8px 2px 14px;
 }
 .band {
   box-sizing: border-box;
@@ -288,6 +271,7 @@
 .tab-row[data-dragging] {
   position: relative;
   z-index: 2;
+  background: var(--glass-solid);
   box-shadow: var(--shadow-raised);
   cursor: grabbing;
 }
@@ -320,7 +304,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-6);
   background: transparent;
   color: var(--sidebar-muted);
   font-size: 12px;
@@ -335,21 +319,14 @@
   outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
-/* 鉛筆・✕・「+」は、すべての帯とタブの行にいつも出す（#258）。選んでいない帯・行では少し控えめな色にし、選んでいる帯・行と、マウスを乗せた
-   帯・行（キーが向いているものも）で通常の色に戻す。押せない ✕ などは、見せずに場所だけ空ける（data-off） */
-.band-close,
-.band-add {
-  color: var(--gh-text-dim);
+/* タブの行の鉛筆と ✕ は、今のタブ・マウスを乗せた行・キーで選んでいる行・中にキーがある行だけに出す（ほかの行は、場所だけ空ける）。
+   押せない ✕ などは、いつも場所だけ空ける（data-off） */
+.tab-row:not([data-current], [data-selected])
+  .tab-line:not(:hover, :focus-within)
+  .tab-actions {
+  visibility: hidden;
 }
-.band:hover .band-btn,
-.band:focus-within .band-btn,
-.band[aria-current="true"] .band-btn,
-.tab-line:hover .band-btn,
-.tab-line:focus-within .band-btn,
-.tab-row[data-current] .band-btn {
-  color: var(--sidebar-muted);
-}
-/* ボタン自身にマウスを乗せたときの色。詳細度が上の帯・行の規則と同じなので、それらより後ろに置く */
+/* ボタン自身にマウスを乗せたときの色 */
 .band-btn:hover {
   color: var(--sidebar-text);
 }
@@ -375,11 +352,10 @@
 div.band-main {
   cursor: default;
 }
-/* 名前のボタンは押すと Workspace switcher を開く。名前の右に ⇄ を置き、右の「+」・鉛筆・✕とは右の線で区切る */
+/* 名前のボタンは押すと Workspace switcher を開く。名前の右に ⇄ を置く */
 .band-switch {
   gap: 6px;
-  border-right: 1px solid var(--gh-border-strong);
-  border-radius: 0;
+  border-radius: var(--radius-8);
 }
 .band-switch:hover {
   background: var(--band-hover);
@@ -396,9 +372,9 @@ div.band-main {
   width: 100%;
   height: var(--band-height);
   padding: 0 8px;
-  border: 1px solid var(--gh-border-strong);
-  border-radius: 6px;
-  background: var(--head-bg, var(--gh-bg-raised));
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--row-radius);
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
@@ -414,6 +390,7 @@ div.band-main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 14px;
   font-weight: 600;
 }
 /* 帯の名前をその場で変えて断られた理由。帯の下に流れで置き、全文を折り返して出す（字の色はその場の入力欄と同じ） */
@@ -421,28 +398,18 @@ div.band-main {
   margin: 0 8px 4px;
   padding: 4px 8px;
   border: 1px solid var(--state-danger);
-  border-radius: 4px;
-  background: var(--sidebar-bg, var(--gh-bg-side));
+  border-radius: var(--radius-8);
   color: var(--state-danger);
   font-size: 11px;
   overflow-wrap: anywhere;
   white-space: normal;
 }
-/* 帯のすぐ下の、ワークスペースを閉じてよいかの問い（ConfirmInline.tsx の ConfirmBelow）。断られた理由と同じ余白 */
+/* 帯のすぐ下の、ワークスペースを閉じてよいかの問い（ConfirmInline.tsx の ConfirmBelow）。赤い面は glass.css */
 .band-ask {
   flex: none;
   margin: 4px 8px;
-  border: 1px solid var(--state-danger);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--state-danger) 12%, transparent);
+  border-radius: var(--radius-12);
 }
-/* フォーカスしているワークスペース（#170）は、枠と見出しを明るくして示す（太さ・余白は変えない）。
-   黄色などの色は使わない */
-.band-item[data-focused] {
-  --head-bg: color-mix(in srgb, var(--gh-bg-raised) 55%, var(--gh-bg-hover));
-  --head-border: var(--gh-text-muted);
-}
-
 /* 上への固定（D3）。段に分けたとき（#284）は、ヘッダーはスクロールの外にいる */
 .band-slot[data-sticky] {
   position: sticky;
@@ -452,46 +419,53 @@ div.band-main {
 
 /* 固定されたものの境目に影を落とす（モックと同じ）。一番下に固定されたものの下に落とす */
 .sidebar [data-shadow] {
-  box-shadow: 0 6px 8px -4px var(--sticky-shadow);
+  box-shadow: var(--shadow-sticky);
+  /* 下を通る行の字が透けないようにする */
+  background: var(--glass-solid);
 }
 
-/* ヘッダーの下のコンテンツ：タブの行を、角の丸い枠のブロックにして、少しずつ間をあけて並べる */
+/* ヘッダーの下のコンテンツ：タブの行。行は囲まず、空白だけで区切る */
 .tab-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   margin: 0;
-  padding: 4px 6px 6px;
+  padding: 4px 8px 10px;
   list-style: none;
 }
 .tab-row {
-  --sidebar-bg: var(--row-bg);
   flex: none;
   overflow: clip;
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
-  background: var(--row-bg);
+  border-radius: var(--row-radius);
 }
-/* そのワークスペースで出しているタブ。今のワークスペースのものは、地の色も変える */
+/* そのワークスペースで出しているタブ */
 .tab-row[data-shown] {
-  --row-bg: var(--row-shown-bg);
+  background: var(--state-hover-bg);
 }
-/* 閉じてよいかを聞いているタブ。行の下に問い（ConfirmBelow）が出る。Workspace switcher のカーソルの青より優先する */
-.tab-row[data-confirming] {
-  --row-bg: color-mix(in srgb, var(--state-danger) 12%, var(--gh-bg-side));
-  border-color: var(--state-danger);
+/* 今いるタブは、わずかに明るい地と、行の左端の緑の短い棒で示す（青い塗りは Workspace switcher のカーソルが使う。#547） */
+.tab-row[data-current] {
+  background: var(--glass-current);
 }
-/* 今いるタブは塗らず、行の左端の緑の帯で示す（塗りは Workspace switcher のカーソルが使う。#547） */
-.tab-row[data-current] .tab-line {
-  box-shadow: inset 5px 0 0 var(--gh-green);
+.tab-row[data-current] .tab-title {
+  font-weight: 600;
+}
+.tab-row[data-current] .tab-line::before {
+  content: "";
+  position: absolute;
+  top: 30%;
+  bottom: 30%;
+  left: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--glass-mark);
 }
 /* 行の高さは、ターミナルのタブもブラウザのタブも同じ（2 行ぶん：1 行目と、URL か接続の名前の行）。1 行だけのタブは、真ん中にそろえる */
 .tab-line {
   /* 行の寸法の置き場。高さも、鉛筆と ✕ の位置も、ここから計算する */
-  --tab-l1-h: 22px;
+  --tab-l1-h: 20px;
   --tab-l-h: 16px;
-  --tab-gap: 3px;
-  --tab-pad-y: 8px;
+  --tab-gap: 0px;
+  --tab-pad-y: 6px;
   --tab-pad-x: 6px;
   --tab-body-h: calc(var(--tab-l1-h) + var(--tab-l-h) + var(--tab-gap));
   position: relative;
@@ -500,6 +474,7 @@ div.band-main {
   align-items: center;
   min-height: calc(var(--tab-pad-y) * 2 + var(--tab-body-h));
   padding: var(--tab-pad-y) var(--tab-pad-x) var(--tab-pad-y) 0;
+  border-radius: inherit;
 }
 .tab-line:hover {
   background: var(--band-hover);
@@ -535,10 +510,10 @@ div.band-main {
 .tab-l1 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: var(--tab-l1-h);
   margin-right: 46px;
-  font-size: 12px;
+  font-size: 14px;
 }
 /* 1 行目が狭いときは、印の字を「…」で切り、タブの名前は初めの数文字ぶんを残す。種類の印とマイクの印は縮めない。
    それでも入りきらない分は、鉛筆と ✕ に重ならないよう、手前で切る */
@@ -552,11 +527,23 @@ button.tab-main > .tab-l1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--tab-icon-color。TabRow.tsx） */
+/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--machine-color。TabRow.tsx）。明るさは glass.css が決める */
 .tab-icon {
-  width: 14px;
+  width: 16px;
   text-align: center;
-  color: var(--tab-icon-color, var(--sidebar-muted));
+  font-size: 15px;
+  color: var(--sidebar-muted);
+}
+.tab-icon[style*="--machine-color"] {
+  color: var(--machine-ink);
+}
+/* 青い面・赤い面の行では、字と同じ白 */
+:is(
+    .sidebar-column[data-col="tab"] .tab-row[data-selected],
+    .tab-row[data-confirming]
+  )
+  .tab-icon {
+  color: var(--sidebar-text);
 }
 /* ページの favicon（#237）。地球のアイコンと同じ幅に収める */
 .tab-favicon {
@@ -578,10 +565,10 @@ button.tab-main > .tab-l1 {
   min-width: 0;
   height: var(--tab-l-h);
   color: var(--sidebar-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .tab-l2 .nf {
-  width: 14px;
+  width: 16px;
   text-align: center;
 }
 .tab-text {
@@ -590,7 +577,7 @@ button.tab-main > .tab-l1 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--gh-mono);
+  font-family: var(--font-mono);
 }
 /* 題の前に置く小さな札（シークレット・Detached・プロキシ）。題が長くても縮めず、行が狭くて入りきらないときだけ、字を切る */
 .tab-incognito,
@@ -615,7 +602,7 @@ button.tab-main > .tab-l1 {
 .tab-row[data-health="down"] .tab-title,
 .tab-row[data-health="down"] .tab-icon,
 .tab-row[data-health="down"] .tab-l2 {
-  opacity: 0.55;
+  opacity: 0.7;
 }
 /* 鉛筆と ✕ は 1 行目の右に重ねるので、真ん中にそろえて 1 行目が下がった分だけ下げる。
    --tab-body-h は中身が入る高さ（.tab-line の先頭で定義）。行が 2 つなら 1 行目は上端にあり、1 つだけなら真ん中にある */
@@ -632,16 +619,19 @@ button.tab-main > .tab-l1 {
   min-width: 0;
   min-height: 0;
 }
+/* タブとの間に、目立たない細い線を 1 本だけ引く。左右は、面の角の丸みにかからないように空ける */
 .app-side {
   overflow: hidden;
-  border-top: 2px solid var(--color-border-strong);
+  margin: 0 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-line);
 }
 /* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る */
 .tab-detached {
   padding: 0 4px;
-  border: 1px solid var(--gh-accent-text);
+  border: 1px solid var(--color-accent-text);
   border-radius: 3px;
-  color: var(--gh-accent-text);
+  color: var(--color-accent-text);
   font-size: 9px;
   line-height: 13px;
 }
@@ -653,8 +643,8 @@ button.tab-main > .tab-l1 {
   gap: 3px;
   padding: 0 4px;
   border-radius: 3px;
-  background: var(--state-danger);
-  color: #fff;
+  background: var(--button-danger-bg);
+  color: var(--color-on-accent);
   font-size: 9px;
   font-weight: 700;
   line-height: 13px;
@@ -663,7 +653,7 @@ button.tab-main > .tab-l1 {
   width: 5px;
   height: 5px;
   border-radius: 3px;
-  background: #fff;
+  background: var(--color-on-accent);
   animation: tab-mic-blink 1.2s ease-in-out infinite;
 }
 @keyframes tab-mic-blink {

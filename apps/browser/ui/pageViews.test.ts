@@ -13,8 +13,8 @@ registerHooks({
     ),
 });
 const { createRoot, createSignal } = await import("solid-js");
-const { createPageViews } = await import("./pageViews.ts");
-const { PAINT_FRAMES } = await import("./overlay.ts");
+const { AHEAD_MS, createPageViews } = await import("./pageViews.ts");
+const { insidePane, PAINT_FRAMES } = await import("./overlay.ts");
 
 class El {
   blur() {
@@ -85,6 +85,12 @@ async function setup({ native = false } = {}) {
   const focused: string[] = [];
   /** 画面に伝わった、押したページ */
   const pressed: string[] = [];
+  /** 殻に頼んだ、ページの左の端 */
+  const moves: number[] = [];
+  /** 殻が、ページを動かし終えるまで待たせるもの */
+  const slow = { wait: Promise.resolve() };
+  /** ページの枠の左の端と幅 */
+  const area = { left: 0, width: 400 };
   /** 殻から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
@@ -113,7 +119,10 @@ async function setup({ native = false } = {}) {
           layers.push(overlay ? "ui" : "pages");
           return done();
         },
-        moveTab: done,
+        moveTab: (_id, b) => {
+          moves.push(b.x);
+          return slow.wait;
+        },
         openTab: done,
         showTabView: (_id, visible) => {
           shows.push(visible);
@@ -141,7 +150,7 @@ async function setup({ native = false } = {}) {
     }),
   }));
   views.setArea("b1", {
-    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
+    getBoundingClientRect: () => ({ ...area, top: 0, height: 400 }),
     querySelector: () => null,
   } as unknown as HTMLElement);
   /** 見回りを 1 回進める。 */
@@ -158,8 +167,12 @@ async function setup({ native = false } = {}) {
   focused.length = 0;
   layers.length = 0;
   shows.length = 0;
+  moves.length = 0;
   return {
     views,
+    moves,
+    slow,
+    area,
     layers,
     focused,
     pressed,
@@ -229,6 +242,56 @@ describe("ページを押した知らせ", () => {
     s.tell("b2");
     assert.deepEqual(s.pressed, []);
     assert.equal(page.activeElement, terminal);
+    s.dispose();
+  });
+});
+
+describe("画面の並びが変わる前に、ページを先に動かす", () => {
+  /** サイドバーが出て、枠が 300 右へ寄る */
+  const opening = (area: { left: number; width: number }) => {
+    const set = (left: number) =>
+      Object.assign(area, { left, width: 400 - left });
+    return { preview: () => (set(300), () => set(0)), change: () => set(300) };
+  };
+
+  it("殻が動かし終えてから、並びを変える。その間、見回りはページを戻さない", async () => {
+    const s = await setup();
+    const inset = insidePane({ x: 0, y: 0, w: 400, h: 400 }).x;
+    let moved = () => {};
+    s.slow.wait = new Promise((r) => (moved = r));
+    const { preview, change } = opening(s.area);
+    const all = s.views.moveAhead(preview, change);
+    assert.deepEqual(s.moves, [300 + inset]);
+    assert.equal(s.area.left, 0);
+    await s.tick();
+    assert.deepEqual(s.moves, [300 + inset]);
+    moved();
+    await all;
+    assert.equal(s.area.left, 300);
+    await s.tick();
+    assert.deepEqual(s.moves, [300 + inset]);
+    s.dispose();
+  });
+
+  it("殻が答えなくても、並びは変える", async () => {
+    const s = await setup();
+    s.slow.wait = new Promise(() => {});
+    const { preview, change } = opening(s.area);
+    const from = performance.now();
+    await s.views.moveAhead(preview, change);
+    assert.ok(performance.now() - from >= AHEAD_MS - 5);
+    assert.equal(s.area.left, 300);
+    s.dispose();
+  });
+
+  it("ページを出していなければ、すぐに変える", async () => {
+    const s = await setup();
+    s.setShown([]);
+    await s.tick();
+    const { preview, change } = opening(s.area);
+    void s.views.moveAhead(preview, change);
+    assert.equal(s.area.left, 300);
+    assert.deepEqual(s.moves, []);
     s.dispose();
   });
 });
