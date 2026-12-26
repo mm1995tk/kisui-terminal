@@ -93,3 +93,30 @@ func TestLooksOfLines(t *testing.T) {
 		}
 	}
 }
+
+// The window has an element for each mark: of a line that is cut it gets those on the
+// text that it has, and the match that the text is at, and matches that touch are one.
+func TestMatchesOfALongLine(t *testing.T) {
+	const n = 3 * maxRunes
+	line := func(every, now int) line {
+		var found []core.TextFound
+		for i := 0; i < n; i += every {
+			found = append(found, core.TextFound{Row: 0, Cols: core.Cols{Start: i, End: i + 1}, Now: i == now})
+		}
+		lm := maker(core.SideNone)
+		edit := core.TextEdit{
+			CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, Found: found,
+		}
+		lm.text.Edit = &edit
+		return lm.line(row(0, strings.Repeat("a", n)))
+	}
+	if got, want := line(1, 2).Marked, []mark{
+		{From: 0, To: 2, Color: core.StyleMatch}, {From: 2, To: 3, Color: core.StyleMatchNow}, {From: 3, To: maxRunes, Color: core.StyleMatch},
+	}; !slices.Equal(got, want) {
+		t.Errorf("each character: marked %v, want %v", got, want)
+	}
+	got := line(2, n-2).Marked
+	if last := (mark{From: n - 2, To: n - 1, Color: core.StyleMatchNow}); len(got) != maxRunes/2+1 || got[len(got)-1] != last {
+		t.Errorf("each other one: %d marks, the last %v", len(got), got[len(got)-1])
+	}
+}

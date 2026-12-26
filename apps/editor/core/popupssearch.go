@@ -2,7 +2,6 @@ package core
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
@@ -107,6 +106,11 @@ func (a *Core) searchStatus() style.Span {
 	return view.Say(said, "")
 }
 
+// hitRoom is how much of a line found is in the list on either side of its first match,
+// in runes: more than a row of the list has room for, as a UI moves the line so that this
+// match is seen. The rest of a line of megabytes is left out.
+const hitRoom = 1000
+
 // searchHits is the lines found. The detail of an item is the line without the
 // space it begins with, and its mark says that it is selected (">") or left out
 // of the replacement ("x").
@@ -130,12 +134,15 @@ func (a *Core) searchHits() view.List {
 		for lead < len(line) && (line[lead] == ' ' || line[lead] == '\t') {
 			lead++
 		}
+		end := len(line)
 		if len(h.Spans) > 0 {
-			lead = min(lead, h.Spans[0][0])
+			first := h.Spans[0][0]
+			lead = max(min(lead, first), first-hitRoom)
+			end = min(end, first+hitRoom)
 		}
 		items[i] = view.Item{
 			Key: "", Mark: mark, Label: []style.Span{view.Say(fmt.Sprintf("%s:%d", cells.Visible(a.Rel(h.Path)), h.Row+1), besideStyle(selected))},
-			Detail: hitSpans(line, nil, h.Spans, lead), Kind: "", Group: false, Toggle: view.ToggleNone,
+			Detail: hitSpans(line, nil, h.Spans, lead, end), Kind: "", Group: false, Toggle: view.ToggleNone,
 		}
 	}
 	empty := ""
@@ -167,12 +174,13 @@ func (a *Core) searchFile() view.Text {
 			colors = file.Colors[r]
 		}
 		if r != hit.Row {
-			lines = append(lines, textline.Plain(r, hitSpans(file.Lines[r], colors, nil, 0)))
+			lines = append(lines, textline.Plain(r, hitSpans(file.Lines[r], colors, nil, 0, len(file.Lines[r]))))
 			continue
 		}
-		lines = append(lines, textline.Plain(r, hitSpans(file.Lines[r], colors, hit.Spans, 0)))
+		lines = append(lines, textline.Plain(r, hitSpans(file.Lines[r], colors, hit.Spans, 0, len(file.Lines[r]))))
 		if replaced {
-			from, to := textline.Plain(r, hitSpans([]rune(hit.Line), nil, nil, 0)), textline.Plain(r, hitSpans([]rune(hit.New), nil, nil, 0))
+			was, will := []rune(hit.Line), []rune(hit.New)
+			from, to := textline.Plain(r, hitSpans(was, nil, nil, 0, len(was))), textline.Plain(r, hitSpans(will, nil, nil, 0, len(will)))
 			from.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
 			to.Marks = []style.Mark{{Kind: style.MarkAdded, Style: style.StyleDiffAddSign}}
 			lines = append(lines, from, to)
@@ -188,46 +196,47 @@ func (a *Core) searchFile() view.Text {
 	return text
 }
 
-// hitSpans is line from rune from on, colored by colors (as textline.Source takes
-// them), with the background of a match on the runes of hits. A hit with no
-// runes leaves a span with no text, and so does, without that background, the
-// place between two hits that touch. A tab is one space. The line can be shorter
-// than hits say: they are of the search, and the file may have changed since.
-func hitSpans(line []rune, colors []string, hits [][2]int, from int) []style.Span {
-	var in [][2]int // the hits in the part of the line that is shown
-	cuts := []int{from, len(line)}
-	for _, h := range hits {
-		if start, end := max(from, h[0]), min(h[1], len(line)); start < end || start == end && h[0] == h[1] {
-			in, cuts = append(in, [2]int{start, end}), append(cuts, start, end)
-		}
-	}
-	hits = in
-	slices.Sort(cuts)
+// hitSpans is the runes [from, to) of line, colored by colors (as textline.Source takes
+// them), with the background of a match on the runes of hits, which are in the order of
+// the line. A hit with no runes leaves a span with no text, and so does, without that
+// background, the place between two hits that touch. A tab is one space. The line can be
+// shorter than hits say: they are of the search, and the file may have changed since.
+func hitSpans(line []rune, colors []string, hits [][2]int, from, to int) []style.Span {
+	to = min(to, len(line))
 	var out []style.Span
-	for i, end := range cuts[1:] {
-		start := cuts[i]
-		hit := slices.ContainsFunc(hits, func(h [2]int) bool { return start >= h[0] && end <= h[1] })
-		if start == end {
-			said := i > 0 && cuts[i-1] == start
-			ends := slices.ContainsFunc(hits, func(h [2]int) bool { return h[0] < start && h[1] == start })
-			starts := slices.ContainsFunc(hits, func(h [2]int) bool { return h[0] == start && h[1] > start })
-			empty := slices.Contains(hits, [2]int{start, end})
-			if said || !empty && !(ends && starts) {
-				continue
-			}
-			hit = empty
-		}
-		spans := syntax.SpansOf(line[start:end], colors[min(start, len(colors)):])
-		if start == end {
-			spans = []style.Span{view.Say("", "")}
-		}
-		for _, s := range spans {
-			s.Text = cells.Visible(strings.ReplaceAll(s.Text, "\t", " "))
-			if hit {
-				s.Bg = style.StyleMatch
-			}
+	put := func(start, end int, bg style.Style) {
+		for _, s := range syntax.SpansOf(line[start:end], colors[min(start, len(colors)):]) {
+			s.Text, s.Bg = cells.Visible(strings.ReplaceAll(s.Text, "\t", " ")), bg
 			out = append(out, s)
 		}
+	}
+	none := func(bg style.Style) {
+		s := view.Say("", "")
+		s.Bg = bg
+		out = append(out, s)
+	}
+	at, touched := from, false // where out ends, and whether that is the end of a hit
+	for _, h := range hits {
+		start, end := max(from, h[0]), min(h[1], to)
+		empty := h[0] == h[1]
+		if start > end || start == end && !empty {
+			continue
+		}
+		switch {
+		case start > at:
+			put(at, start, "")
+		case touched && !empty:
+			none("")
+		}
+		if empty {
+			none(style.StyleMatch)
+		} else {
+			put(start, end, style.StyleMatch)
+		}
+		at, touched = end, !empty
+	}
+	if at < to {
+		put(at, to, "")
 	}
 	return out
 }

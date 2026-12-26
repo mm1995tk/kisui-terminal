@@ -13,6 +13,7 @@ type (
 	Bar    = view.Bar
 	// The parts of the shapes.
 	TextEdit  = view.Edit
+	TextFound = view.Found
 	TextImage = view.Image
 	Scroll    = view.Scroll
 	TreeNode  = view.Node
