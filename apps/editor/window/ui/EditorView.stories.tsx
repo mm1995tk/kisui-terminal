@@ -56,6 +56,7 @@ function Demo(props: {
         machine={props.machine}
         focusRef={() => {}}
         closeRef={() => {}}
+        onDrawn={() => {}}
         onTitle={() => {}}
       />
     </div>

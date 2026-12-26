@@ -8,9 +8,16 @@ import { createBorderDrag } from "./createBorderDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
 import { paneGap } from "./gap.ts";
-import { barPlace, isBehind, OTHERS_HEIGHT, panePlace } from "./place.ts";
+import {
+  barPlace,
+  behindOf,
+  keepOrder,
+  OTHERS_HEIGHT,
+  panePlace,
+} from "./place.ts";
 import {
   layoutBars,
+  layoutPanes,
   layoutRects,
   reconcileLayout,
   type PaneLayout,
@@ -41,9 +48,9 @@ export function PaneGrid(props: {
   tab: PaneTab;
   /**
    * 描いたまま見せずにおく、別の Tab（戻ったときに作り直さないため）。出しているときと同じ場所に置く
-   * （大きさが変わると、中のプログラムが描き直すため）
+   * （大きさが変わると、中のプログラムが描き直すため）。panes に無い Pane が layout にあれば、その場所は空けておく
    */
-  behind?: PaneTab;
+  behind?: readonly PaneTab[];
   /** zoomed の間、隠している Pane の数を伝える文 */
   othersText: (hidden: number) => string;
   /** Pane を押した・Pane がフォーカスを受けた */
@@ -76,11 +83,28 @@ export function PaneGrid(props: {
     );
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
-  const all = () => [...props.tab.panes, ...(props.behind?.panes ?? [])];
-  const behind = (p: PaneContent) => isBehind(props.tab, props.behind, p);
+  const behinds = createMemo(() =>
+    (props.behind ?? []).map((t) => ({
+      ...t,
+      rects: layoutRects(
+        reconcileLayout(t.layout, [
+          ...layoutPanes(t.layout),
+          ...t.panes.map((p) => p.id),
+        ]),
+      ),
+    })),
+  );
+  const all = createMemo<readonly PaneContent[]>(
+    (was) =>
+      keepOrder(was, [
+        ...props.tab.panes,
+        ...behinds().flatMap((t) => t.panes),
+      ]),
+    [],
+  );
+  const behind = (p: PaneContent) => behindOf(props.tab, behinds(), p);
   /** Pane p を持つ Tab（出している Tab が先） */
-  const tabOf = (p: PaneContent): PaneTab =>
-    behind(p) ? props.behind! : props.tab;
+  const tabOf = (p: PaneContent): PaneTab => behind(p) ?? props.tab;
   const visible = (p: PaneContent) => {
     const t = tabOf(p);
     return !t.zoomed || p.id === t.active;
@@ -92,28 +116,25 @@ export function PaneGrid(props: {
     );
   const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
   const rects = createMemo(() => layoutRects(treeOf(props.tab)));
-  const behindRects = createMemo(() =>
-    layoutRects(props.behind && treeOf(props.behind)),
-  );
   // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
   const place = (p: PaneContent): Record<string, string> => {
-    const t = tabOf(p);
-    return behind(p)
+    const b = behind(p);
+    return b
       ? {
-          ...panePlace(behindRects(), p.id, t.zoomed, paneGap()),
+          ...panePlace(b.rects, p.id, b.zoomed, paneGap()),
           visibility: "hidden",
         }
-      : panePlace(rects(), p.id, t.zoomed, paneGap());
+      : panePlace(rects(), p.id, props.tab.zoomed, paneGap());
   };
 
   // Tab を切り替えた直後、新しい Pane が描けるまで、前の Tab の Pane を前の位置・見た目のまま残す（createHold.ts）
-  const { cells, heldOf, holding, frame, markDrawn } = createHold({
+  const { cells, heldOf, holding, settled, frame, markDrawn } = createHold({
     links: () => all().filter((p) => p.drawsLater),
     view: (p: PaneContent) => ({
       place: place(p),
       hidden: !visible(p),
       active: p.id === props.tab.active,
-      behind: behind(p),
+      behind: behind(p) !== undefined,
     }),
     seen: (v) => !v.behind,
     frame: () => ({
@@ -127,7 +148,9 @@ export function PaneGrid(props: {
   const viewOf = (p: PaneContent): PaneView => ({
     active: () => heldOf(p)?.active ?? p.id === props.tab.active,
     hidden: () => heldOf(p)?.hidden ?? !visible(p),
+    behind: () => heldOf(p) === undefined && behind(p) !== undefined,
     leaving: () => heldOf(p) !== undefined,
+    settled,
     place: () => heldOf(p)?.place ?? place(p),
     onFocus: () => {
       if (!heldOf(p)) props.onActivate(p.id);

@@ -66,7 +66,7 @@ html[data-ground="desktop"] .window-ground-blur {
   display: none;
 }
 /* ワークスペースの一覧が出ている間は、右へ動いたタブの一覧（switcher.css）の下まで、サイドバーの面を伸ばす（右の丸い角を見せない） */
-.app:has(> .sidebar-column[data-switching="ws"])
+.app:has(> .sidebar-column[data-switching="open"])
   > .window-ground
   > [data-at="sidebar"] {
   --plate-extend: var(--sidebar-radius);

@@ -38,6 +38,7 @@ import { createSizeReport } from "./createSizeReport.ts";
 import { createTexts } from "./createTexts.ts";
 import { doOutside } from "./doOutside.ts";
 import { Foot } from "./Foot.tsx";
+import { onNextFrame } from "./nextFrame.ts";
 import { offerSide } from "./offerSide.ts";
 import { MainArea } from "./Panes.tsx";
 import { PopupLayer } from "./PopupLayer.tsx";
@@ -154,6 +155,7 @@ function Screen(
       outside.copied();
     },
     focus: () => typing.focus(),
+    settle: () => typing.settle(),
     openUrl: (url) => void outside.openUrl(url, "user").catch(() => {}),
     spans: createMemo(() => new SpanMaker(shapes.colors())),
     root: () => root,
@@ -188,6 +190,9 @@ function Screen(
 
   // ---- 届いたものを当てる ----
 
+  /** 編集の場所の形が初めて届いたら、それが描かれるときに、最初の画面が出たことを知らせる */
+  let cancelDrawn: (() => void) | undefined;
+  onCleanup(() => cancelDrawn?.());
   /** 持っていない行を使い回すように言われて、attach を送り直した */
   let lost = false;
   const take = (ms: readonly unknown[]) => {
@@ -210,6 +215,8 @@ function Screen(
         moveBorders: (asked) => moveAsked(asked, size.borders()),
       });
     caret.sync();
+    if (ch.shapes.main !== undefined)
+      cancelDrawn ??= onNextFrame(props.onDrawn);
   };
 
   const onPress = (e: PointerEvent) => pressed(e, popups(), ui);

@@ -6,13 +6,14 @@ const inside = (e: Event, selector: string) =>
   (e.target as HTMLElement).closest(selector) !== null;
 
 /**
- * 画面のどこかを押した。中の部品がそれを受ける前に、キーを受け直し、開いているポップアップ（popups）の外なら、閉じる頼みを送る。
+ * 画面のどこかを押した。中の部品がそれを受ける前に、変換している字を確定して送り、キーを受け直し、開いているポップアップ（popups）の外なら、閉じる頼みを送る。
  */
 export function pressed(
   e: PointerEvent,
   popups: readonly Popup[],
-  ui: Pick<EditorUi, "focus" | "send">,
+  ui: Pick<EditorUi, "focus" | "send" | "settle">,
 ): void {
+  ui.settle();
   if (!inside(e, ".ed-popup-text")) ui.focus();
   const name = popupToDismiss(popups);
   if (name && !inside(e, ".ed-popup")) ui.send({ t: "dismiss", name });

@@ -35,6 +35,9 @@ export interface MascotScene {
 
 /** キャラクター 1 つ分（Rust 側の `Character`）。無い場面は null か空の並び */
 export interface Mascot {
+  /** 顔を出す。右の端から出てきて、案内を引っ張り出し始めるまで。無ければ止まっているときの姿（restingScene）を使う */
+  peek: MascotScene | null;
+  /** 運ぶ。案内の左に立って、右の画面の外から引っ張り出す */
   carry: MascotScene;
   sigh: MascotScene | null;
   /** 休憩の具体。一息つく場面になってから `restAfterMs` 経つと、1 つをランダムに選んで動かす */
@@ -42,32 +45,12 @@ export interface Mascot {
   /** 一息つく場面になってから休憩に入るまでの待ち時間（ミリ秒） */
   restAfterMs: number;
   bye: MascotScene[];
-  /** 押していく。リーダーを Esc で閉じたとき、来た道を戻って、案内を右の画面の外まで持っていく。無ければ運ぶ場面を使う */
+  /** 押していく。リーダーを Esc で閉じたとき、案内を左から押して、右の画面の外まで持っていく。無ければ運ぶ場面を使う */
   push: MascotScene | null;
-}
-
-/** 場面の名前（`mascot.toml` の表の名前と同じ） */
-export type SceneName = "carry" | "sigh" | "rest" | "bye" | "push";
-
-/**
- * 場面 `scene` の絵を、左右反転して左向きに出すか。絵は右向きに描いてある。
- * 反転するのは、左へ歩く運ぶ場面だけ（右へ戻る「押していく」は、描いたまま）。止まっている場面の絵には字（「ふぅ」など）が
- * 入ることがあるので反転しない。一息つく場面が無く、運ぶ場面の 1 コマ目で止まるときは、急に振り向かないよう反転したままにする。
- */
-export function facesLeft(m: Pick<Mascot, "sigh">, scene: SceneName): boolean {
-  return scene === "carry" || (scene === "sigh" && m.sigh === null);
 }
 
 /** キャラクターの表示の高さ（px）。幅は画像の縦横比のまま */
 export const MASCOT_HEIGHT = 72;
-
-/** 運び終えたとき、案内の右端から画面の右端までを、キャラクターの幅の何倍空けるか。空けた所にキャラクターが立つ */
-const SPACE_PER_WIDTH = 1.25;
-
-/** 縦横比（幅 / 高さ）が `aspect` のキャラクターのために、案内の右に空ける幅（px） */
-export function mascotSpace(aspect: number): number {
-  return MASCOT_HEIGHT * aspect * SPACE_PER_WIDTH;
-}
 
 /** `distance`（px）を一定の速さ `speed`（px/秒）で動く時間（ミリ秒）。距離に比例する */
 export function travelDuration(distance: number, speed: number): number {
@@ -100,6 +83,13 @@ export function restingScene(m: Pick<Mascot, "carry" | "sigh">): MascotScene {
   return m.sigh ?? { ...m.carry, frames: [m.carry.frames[0]], loop: false };
 }
 
+/** 顔を出すときの姿。`[peek]` が無ければ、止まっているときの姿 */
+export function peekScene(
+  m: Pick<Mascot, "carry" | "sigh" | "peek">,
+): MascotScene {
+  return m.peek ?? restingScene(m);
+}
+
 /** 具体（さようなら・休憩）を 1 つ選ぶ（`random` は 0 以上 1 未満）。無ければ null */
 export function pickVariant(
   list: MascotScene[],
@@ -119,7 +109,7 @@ export function reducedMotion(): boolean {
 }
 
 /**
- * 読み込みとデコードを済ませたキャラクター。`aspect` は運ぶ場面の 1 コマ目の幅 / 高さで、運ぶ距離を決めるのに使う。
+ * 読み込みとデコードを済ませたキャラクター。`aspect` は運ぶ場面の 1 コマ目の幅 / 高さで、キャラクターの幅（画面の外に隠れる距離）を決めるのに使う。
  * `images` は、デコード済みのデータをブラウザが捨てないように、参照を持っておくためのもの。
  */
 export type LoadedMascot = Mascot & {
@@ -153,6 +143,7 @@ export function usableMascot(
   if (!carry) return null;
   const many = (list: MascotScene[]) => list.filter((s) => ok(s) !== null);
   return {
+    peek: ok(m.peek),
     carry,
     sigh: ok(m.sigh),
     rest: many(m.rest),
@@ -169,6 +160,7 @@ export function mapFrames(m: Mascot, f: (frame: string) => string): Mascot {
     frames: s.frames.map(f),
   });
   return {
+    peek: m.peek && scene(m.peek),
     carry: scene(m.carry),
     sigh: m.sigh && scene(m.sigh),
     rest: m.rest.map(scene),
@@ -185,7 +177,7 @@ async function decodeMascot(
 ): Promise<LoadedMascot | null> {
   const m = mapFrames(raw, (id) => os.frameUrl(id));
   const urls = new Set<string>();
-  for (const s of [m.carry, m.sigh, m.push, ...m.rest, ...m.bye]) {
+  for (const s of [m.peek, m.carry, m.sigh, m.push, ...m.rest, ...m.bye]) {
     for (const f of s?.frames ?? []) urls.add(f);
   }
   const decoded = new Map(
@@ -261,8 +253,8 @@ export type CloseReason = "escape" | "other";
 
 /**
  * 案内の開閉に応じて、キャラクターがすること。
- * - carry: 運ぶ。still: 動かさずに右下に出す（視差効果を減らすとき）
- * - push: 押していく（Esc で閉じたときだけ。来た道を戻って、案内を右の画面の外へ持っていく）
+ * - carry: 顔を出して、案内を運ぶ。still: 動かさずに右下に出す（視差効果を減らすとき）
+ * - push: 押していく（Esc で閉じたときだけ。案内を左から押して、右の画面の外へ持っていく）
  * - bye: さようなら（その場で 1 回再生して消える）。clear: その場ですぐ消す
  */
 export function nextAction(s: {

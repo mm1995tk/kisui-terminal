@@ -9,6 +9,9 @@ import type { JSX } from "solid-js";
 
 import type { Layer } from "./layer.ts";
 
+/** 最初の画面が出るのをこれ以上待たずに、Pane を見せる時間（ms）。中身が答えないまま、前の Tab の Pane を残し続けないように、onDrawn を呼ぶ側が使う。 */
+export const DRAWN_TIMEOUT_MS = 1000;
+
 /** Pane に入れるもの 1 つ。同じ Pane には、いつも同じオブジェクトを渡す（別のオブジェクトを渡すと、作り直す）。 */
 export interface PaneContent {
   /** Tab の中で重ならない id。分割の木（tree.ts）の葉と同じ */
@@ -20,7 +23,8 @@ export interface PaneContent {
   render(view: PaneView): JSX.Element;
   /**
    * 最初の画面が出るまで時間がかかるか。真なら、Tab を切り替えたとき、view.onDrawn が呼ばれるまで、
-   * 前の Tab の Pane のうち真のものを、前の場所に残す（空の Pane を見せない）
+   * 前の Tab の Pane のうち真のものを、前の場所に残す（空の Pane を見せない）。真なら、返す要素に data-later を付け、
+   * view.leaving() の間は data-leaving も付ける（pane-grid.css）
    */
   readonly drawsLater?: boolean;
   /** 傍受できる、この Pane の通信の層。省くと、傍受できる通信は無い */
@@ -33,8 +37,15 @@ export interface PaneView {
   active(): boolean;
   /** 隠すか（1 つの Pane だけを出している間の、ほかの Pane）。隠しても、中身は動かし続ける */
   hidden(): boolean;
+  /**
+   * 別の Tab を出している間、見せずに描いたまま残しているところか（PaneGrid の behind）。place() は visibility: hidden になる。
+   * 重い仕事（大きさに合わせ直すなど）は、偽に戻ったときにすればよい
+   */
+  behind(): boolean;
   /** 前の Tab の Pane を残しているところか（drawsLater）。残している間は、押せなくする */
   leaving(): boolean;
+  /** 出している Tab の Pane（drawsLater のもの）が、全部、最初の画面を出したか。見えないものの用意は、これが真になってから始める */
+  settled(): boolean;
   /** 場所（絶対位置の left・top・width・height か、inset） */
   place(): Record<string, string>;
   /** Pane を押した・Pane がフォーカスを受けた */

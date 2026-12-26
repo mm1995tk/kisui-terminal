@@ -196,6 +196,7 @@ function Demo(props: {
           active
           focusRef={() => {}}
           closeRef={() => {}}
+          onDrawn={() => {}}
           onTitle={() => {}}
         />
       </div>

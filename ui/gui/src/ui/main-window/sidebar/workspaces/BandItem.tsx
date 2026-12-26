@@ -43,7 +43,7 @@ function revealTabs(
 export function BandItem(props: Handlers & { row: Row }): JSX.Element {
   const b = () => props.row.band;
   const tabs = () => props.row.tabs;
-  /** ヘッダーのボタン。選んでいる間は、同じ操作を Workspace switcher に渡す（名前を押すとワークスペースの一覧を出し、出していればやめる、「+」は空のタブを足す） */
+  /** ヘッダーのボタン。選んでいる間は、同じ操作を Workspace switcher に渡す（名前を押すとやめる、「+」は空のタブを足す） */
   const headerActions = (): Partial<Handlers> => {
     const p = switcher();
     if (!p) return {};
@@ -161,8 +161,8 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
                     props.onTabMove
                       ? (e) => {
                           const p = switcher();
-                          // ワークスペースの一覧が出ていれば、別のワークスペースへも落とせる
-                          if (p?.wsShown()) p.grabTab(e, key);
+                          // 選んでいる間は、左の一覧の、別のワークスペースへも落とせる
+                          if (p) p.grabTab(e, key);
                           else grabTab(e, props.row.gws, key, props.onTabMove!);
                         }
                       : undefined

@@ -140,6 +140,8 @@ function Playground(props: {
     if (!place) return undefined;
     const pre = document.createElement("pre");
     pre.className = "story-tree";
+    // エディタのファイルツリーと同じく、自分の色の地を敷く
+    pre.dataset.ownGround = "";
     pre.tabIndex = 0;
     pre.textContent = FILES.join("\n");
     place.replaceChildren(pre);
@@ -225,10 +227,10 @@ type Story = StoryObj<typeof meta>;
 /** ふだん。サイドバーにはタブだけが出ている。下のボタンか、サイドバーの名前（⇄）から始める */
 export const Normal: Story = {};
 
-/** リーダーの t。タブの一覧は動かず、キーだけがサイドバーに移る。j k で選んで Enter、または番号で切り替える。Esc で戻る */
+/** リーダーの t。w と同じ形で、タブの列にキーを置いて始まる。j k で選んで Enter、または番号で切り替える。h でワークスペースの列へ。Esc で戻る */
 export const LeaderT: Story = { args: { start: "tab" } };
 
-/** リーダーの w。サイドバーの中身が右へずれてグリッドの上に重なり（ファイルの木などは隠す）、空いた所にワークスペースの一覧が出る。j k で選ぶと、右のタブが替わる */
+/** リーダーの w。ワークスペースの列にキーを置いて始まる。サイドバーの中身が右へずれてグリッドの上に重なり（ファイルの木などは隠す）、空いた所にワークスペースの一覧が出る。j k で選ぶと、右のタブが替わる */
 export const LeaderW: Story = { args: { start: "ws" } };
 
 /** タブが多くて段に収まらないワークスペースで w。ずれている間は、空いた分もタブが使う */

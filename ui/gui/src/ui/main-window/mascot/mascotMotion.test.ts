@@ -10,6 +10,7 @@ const scene = (
 ): MascotScene => ({ frames, frameMs: 100, loop: true, speed: 90, ...o });
 
 const mascot = (o: Partial<Mascot> = {}): Mascot => ({
+  peek: null,
   carry: scene(["w1", "w2"]),
   sigh: scene(["sigh"], { loop: false }),
   rest: [],
