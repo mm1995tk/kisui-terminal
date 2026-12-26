@@ -2,20 +2,20 @@
 
 ## Opening files
 
-| Method                   | Action                                           |
-| ------------------------ | ------------------------------------------------ |
-| `Space f`                | Quick Open. Type part of a file name and pick it |
-| `Space b b`              | Pick from the list of open buffers               |
-| `Space b n`              | New file (asks for a name)                       |
-| `Enter` in the file tree | Open the selected file                           |
+| Method | Action |
+| --- | --- |
+| `Space f` | Quick Open. Type part of a file name and pick it |
+| `Space b b` | Pick from the list of open buffers |
+| `Space b n` | New file (asks for a name) |
+| `Enter` in the file tree | Open the selected file |
 
 ## Saving
 
-| Method      | Action               |
-| ----------- | -------------------- |
-| `Ctrl+S`    | Save                 |
+| Method | Action |
+| --- | --- |
+| `Ctrl+S` | Save |
 | `Space b a` | Save to another path |
-| `Space b S` | Save all             |
+| `Space b S` | Save all |
 
 **Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. While the editor asks whether to discard the changes, it does not save them; it does once you choose to keep them. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
 
@@ -29,23 +29,23 @@ The sort order is: folders starting with a dot, other folders, files starting wi
 
 Files and folders matched by `.gitignore` are shown dimmed. They get no Git status letter (M / U / A).
 
-| Key                 | Action                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `j` / `k`           | Move down / up                                                                                                                                                            |
-| `Ctrl+D` / `Ctrl+U` | Half a screen down / up                                                                                                                                                   |
-| `g` / `G`           | First / last                                                                                                                                                              |
-| `Enter` / `o`       | Open the file and move to the editor. Toggle a folder                                                                                                                     |
-| `l`                 | Open the file as a preview (focus stays in the tree). Expand a folder                                                                                                     |
-| `h`                 | Collapse the folder. If already collapsed, go to the parent folder                                                                                                        |
-| `a` / `n`           | New file                                                                                                                                                                  |
-| `A` / `N`           | New folder                                                                                                                                                                |
-| `r`                 | Rename                                                                                                                                                                    |
-| `d` / `Delete`      | Delete. The status line asks first: `y` deletes, `n` or `Esc` keeps it                                                                                                    |
-| `y` / `Y`           | Copy the relative / absolute path of the selected item ("File: Copy relative path" and "File: Copy absolute path" in the command palette use the file of the current tab) |
-| `R`                 | Refresh the tree                                                                                                                                                          |
-| `Esc` / `q`         | Back to the editor                                                                                                                                                        |
-| `Tab`               | Move to CHANGES (in diff mode); otherwise back to the editor                                                                                                              |
-| `?`                 | Show the list of these keys at the bottom right of the screen. `Esc` or `?` closes it                                                                                     |
+| Key | Action |
+| --- | --- |
+| `j` / `k` | Move down / up |
+| `Ctrl+D` / `Ctrl+U` | Half a screen down / up |
+| `g` / `G` | First / last |
+| `Enter` / `o` | Open the file and move to the editor. Toggle a folder |
+| `l` | Open the file as a preview (focus stays in the tree). Expand a folder |
+| `h` | Collapse the folder. If already collapsed, go to the parent folder |
+| `a` / `n` | New file |
+| `A` / `N` | New folder |
+| `r` | Rename |
+| `d` / `Delete` | Delete. The status line asks first: `y` deletes, `n` or `Esc` keeps it |
+| `y` / `Y` | Copy the relative / absolute path of the selected item ("File: Copy relative path" and "File: Copy absolute path" in the command palette use the file of the current tab) |
+| `R` | Refresh the tree |
+| `Esc` / `q` | Back to the editor |
+| `Tab` | Move to CHANGES (in diff mode); otherwise back to the editor |
+| `?` | Show the list of these keys at the bottom right of the screen. `Esc` or `?` closes it |
 
 You can also copy the path of the current file by clicking the copy icon at the start of the title row of the editor (the header row in diff mode). It copies the relative path, as `Space b y` does. After the copy, the icon turns green with a check for a moment. With `file-icons = false`, the word `copy` stands in for the icon and changes to `copied`.
 
@@ -62,35 +62,35 @@ Clicking a file or pressing `l` opens it as a **preview**. A preview is not kept
 
 ### Git status markers
 
-| Character | Meaning                            |
-| --------- | ---------------------------------- |
-| `M`       | Modified                           |
-| `U`       | Untracked                          |
-| `A`       | Added (staged)                     |
-| `D`       | Deleted                            |
-| `R`       | Renamed                            |
-| `•`       | Folder that contains changed files |
+| Character | Meaning |
+| --- | --- |
+| `M` | Modified |
+| `U` | Untracked |
+| `A` | Added (staged) |
+| `D` | Deleted |
+| `R` | Renamed |
+| `•` | Folder that contains changed files |
 
 ## Searching in a file
 
-| Method    | Action                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------ |
+| Method | Action |
+| --- | --- |
 | `/` / `?` | Search forward / backward. Opens the find box. While you type text (Insert mode), press `Ctrl+F` |
-| `n` / `N` | Go to the next / previous match                                                                  |
-| `*`       | Search for the word under the cursor                                                             |
+| `n` / `N` | Go to the next / previous match |
+| `*` | Search for the word under the cursor |
 
 The find box is at the top right of the current pane in the GUI, and on the row above the text in the TUI. As you type, every match is highlighted and the cursor goes to the nearest match after it. The current match has a color of its own, and the box shows which match it is and how many there are, such as "3 / 12".
 
 The keys of the box are the same as in the window that searches the project.
 
-| Key                         | Action                                                                        |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `↑` `↓` / `Ctrl+K` `Ctrl+J` | Go to the previous / next match. Past the end it goes on from the other end   |
-| `Enter`                     | Stay at the current match and close the box. With no match the box stays open |
-| `Alt+C`                     | Match case                                                                    |
-| `Alt+W`                     | Whole word                                                                    |
-| `Alt+R`                     | Regular expression                                                            |
-| `Esc` / `Ctrl+C`            | Close the box and go back to where you were before the search                 |
+| Key | Action |
+| --- | --- |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` | Go to the previous / next match. Past the end it goes on from the other end |
+| `Enter` | Stay at the current match and close the box. With no match the box stays open |
+| `Alt+C` | Match case |
+| `Alt+W` | Whole word |
+| `Alt+R` | Regular expression |
+| `Esc` / `Ctrl+C` | Close the box and go back to where you were before the search |
 
 - You can also press the keys shown in the box with the mouse. A press outside the box stays at the current match and closes it.
 - The matches stay highlighted after you choose one. `Esc` or a change to the text puts them out, and `n` / `N` highlights them again.
@@ -114,19 +114,19 @@ When you change the conditions, it searches again automatically after a short de
 
 The bottom row of the window shows the keys you can use now (the keys that act on the selected line are left out while no line is selected). They come in the order `Enter`, `Tab`, `Esc`, replace, exclude, and when the row is too narrow, the ones that do not fit are left out. The keys of the toggles (`Alt+C` and so on) are shown in the toggles row, before each toggle. Pressing `?` in the window types it as text to search for.
 
-| Key                                         | Action                                                                                       |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `Tab` / `Shift+Tab`                         | Next / previous field                                                                        |
-| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | Select a matching line                                                                       |
-| `Enter`                                     | Open the selected line in its file                                                           |
-| `Ctrl+X` (`Alt+X`)                          | Exclude / include the selected line from the replacement. Excluded lines are marked with `x` |
-| `Alt+C`                                     | Match case                                                                                   |
-| `Alt+W`                                     | Match whole words                                                                            |
-| `Alt+R`                                     | Regular expression                                                                           |
-| `Alt+P`                                     | Preserve case when replacing                                                                 |
-| `Alt+1`                                     | Replace only the selected line (the panel stays open and moves to the next match)            |
-| `Alt+Enter`                                 | Replace all target lines                                                                     |
-| `Esc`                                       | Close                                                                                        |
+| Key | Action |
+| --- | --- |
+| `Tab` / `Shift+Tab` | Next / previous field |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` / `PgUp` `PgDn` | Select a matching line |
+| `Enter` | Open the selected line in its file |
+| `Ctrl+X` (`Alt+X`) | Exclude / include the selected line from the replacement. Excluded lines are marked with `x` |
+| `Alt+C` | Match case |
+| `Alt+W` | Match whole words |
+| `Alt+R` | Regular expression |
+| `Alt+P` | Preserve case when replacing |
+| `Alt+1` | Replace only the selected line (the panel stays open and moves to the next match) |
+| `Alt+Enter` | Replace all target lines |
+| `Esc` | Close |
 
 ### What is searched
 
