@@ -241,7 +241,7 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
   const edges = windowEdge(gap) * 2 + sidebarGap(gap);
 
   it("サイドバーと Pane の間は、すき間の設定を変えても、Pane どうしの間より広い", () => {
-    for (const g of [0, 6, 40]) assert.equal(sidebarGap(g), g + 6);
+    for (const g of [0, 6, 40]) assert.equal(sidebarGap(g), g + 2);
   });
 
   it("Window の端の余白は、すき間が無ければ無く、狭ければ 2 倍、ふつうは 8px で、広い設定でも増えない", () => {

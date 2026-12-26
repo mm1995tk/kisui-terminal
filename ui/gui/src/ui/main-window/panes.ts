@@ -68,7 +68,7 @@ function gridMinWidth(
  */
 export const windowEdge = (gap: number): number => Math.min(8, gap * 2);
 /** サイドバーと Pane の間（px）。Pane どうしのすき間 gap より、いつも同じだけ広い（tokens.css の --sidebar-gap）。 */
-export const sidebarGap = (gap: number): number => gap + 6;
+export const sidebarGap = (gap: number): number => gap + 2;
 /** Window の幅のうち、サイドバーの幅にも、Pane を並べる場所にも入らない分（layout.css・sidebar.css の余白）。 */
 const margins = (gap: number): number => windowEdge(gap) * 2 + sidebarGap(gap);
 
