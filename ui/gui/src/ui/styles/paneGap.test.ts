@@ -31,9 +31,9 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
   assert.equal(px("--space-8"), `${windowEdge(DEFAULT_PANE_GAP)}px`);
   assert.equal(
     value("--sidebar-gap"),
-    "calc(var(--pane-gap) + var(--space-6))",
+    "calc(var(--pane-gap) + var(--space-2))",
   );
-  assert.equal(px("--space-6"), `${sidebarGap(0)}px`);
+  assert.equal(px("--space-2"), `${sidebarGap(0)}px`);
   assert.equal(px("--radius-18"), `${PANE_RADIUS}px`);
   // 面の角は、Pane の角に、面の中の余白を足した値。クリップボードの履歴の Window の後ろに敷く面（殻）も同じ
   assert.equal(
