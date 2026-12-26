@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
 import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#base/panes/gap.ts";
-import { sidebarGap, WINDOW_EDGE } from "../main-window/panes.ts";
+import { sidebarGap, windowEdge } from "../main-window/panes.ts";
 import { parseTokens } from "./tokens.ts";
 
 const read = (rel: string) =>
@@ -26,8 +26,9 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
   };
   assert.equal(
     value("--window-edge"),
-    `min(${WINDOW_EDGE}px, var(--pane-gap))`,
+    "min(var(--space-8), calc(var(--pane-gap) * 2))",
   );
+  assert.equal(px("--space-8"), `${windowEdge(DEFAULT_PANE_GAP)}px`);
   assert.equal(
     value("--sidebar-gap"),
     "calc(var(--pane-gap) + var(--space-6))",

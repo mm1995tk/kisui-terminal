@@ -16,8 +16,8 @@ import {
   saveSizes,
   rightMinWidth,
   sidebarGap,
+  windowEdge,
   sidebarMax,
-  WINDOW_EDGE,
   sizeOf,
   withoutSize,
   withSize,
@@ -238,10 +238,17 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
   // ペインのすき間
   const gap = 6;
   // まわりの余白：Window の左右の端と、サイドバーと Pane の間
-  const edges = WINDOW_EDGE * 2 + sidebarGap(gap);
+  const edges = windowEdge(gap) * 2 + sidebarGap(gap);
 
   it("サイドバーと Pane の間は、すき間の設定を変えても、Pane どうしの間より広い", () => {
     for (const g of [0, 6, 40]) assert.equal(sidebarGap(g), g + 6);
+  });
+
+  it("Window の端の余白は、すき間が無ければ無く、狭ければ 2 倍、ふつうは 8px で、広い設定でも増えない", () => {
+    assert.deepEqual(
+      [0, 1, 3, 4, 6, 40].map((g) => windowEdge(g)),
+      [0, 2, 6, 8, 8, 8],
+    );
   });
 
   it("サイドバーの幅は、右のターミナルが 20 列残るところまで広げられる（640px で止まらない）", () => {
