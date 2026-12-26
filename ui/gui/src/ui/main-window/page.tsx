@@ -437,6 +437,9 @@ function MainWindow(props: {
           pages={pages}
           db={db}
           proxy={proxy}
+          connected={(target) =>
+            sessions.states()[target]?.kind === "connected"
+          }
           labelOf={sessions.labelOf}
           machineOf={(target) => paneMachine(sessions, target)}
           bookmarks={bookmarks}

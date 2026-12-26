@@ -1,7 +1,7 @@
-import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import type { PaneView } from "#base/panes/app.ts";
+import { DRAWN_TIMEOUT_MS, type PaneView } from "#base/panes/app.ts";
 import type {
   AppEnd,
   AppPort,
@@ -18,6 +18,7 @@ function NoView(props: AppViewProps): JSX.Element {
   onCleanup(
     props.port.start({ onUp() {}, onMessages() {}, onDown() {}, onExit() {} }),
   );
+  onMount(() => props.onDrawn());
   return null;
 }
 
@@ -55,12 +56,15 @@ export function AppPane(props: {
           if (end.code === 0) return;
           const had = cell.contains(document.activeElement);
           setFailed(end);
+          view.onDrawn();
           // 打っていた所が消えるので、キーをペインに残す
           if (had) cell.focus();
         },
       }),
     send: (messages) => port.send(messages),
   };
+  const late = setTimeout(() => view.onDrawn(), DRAWN_TIMEOUT_MS);
+  onCleanup(() => clearTimeout(late));
   const focus = () => (focusView ?? (() => cell.focus()))();
   view.focusRef(focus);
   onCleanup(() => view.focusRef(undefined));
@@ -70,6 +74,8 @@ export function AppPane(props: {
       style={view.place()}
       hidden={view.hidden()}
       data-active={view.active() ? "" : undefined}
+      data-later=""
+      data-leaving={view.leaving() ? "" : undefined}
       role="group"
       aria-label={title() || (pane.app ?? "")}
       tabindex="-1"
@@ -95,6 +101,7 @@ export function AppPane(props: {
               if (f && document.activeElement === cell) f();
             }}
             closeRef={(close) => props.closeRef?.(close)}
+            onDrawn={() => view.onDrawn()}
             onTitle={setTitle}
           />
         }

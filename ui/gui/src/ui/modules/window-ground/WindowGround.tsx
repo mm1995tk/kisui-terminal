@@ -29,7 +29,7 @@ function growthOf(bar: HTMLElement) {
   );
 }
 
-/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（apps/terminal/ui/terminal.css）。 */
+/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（base/panes/pane-grid.css）。 */
 function seen(bar: HTMLElement): boolean {
   const pane = bar.closest(".pane");
   return (

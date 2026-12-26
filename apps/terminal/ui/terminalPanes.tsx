@@ -89,6 +89,7 @@ export function terminalPanes(deps: {
     });
   const extra = contentsOf((pane: ExtraPane) => ({
     id: keyOf(pane.id),
+    drawsLater: pane.kind === "app",
     render: (view) => renderExtra(pane, view),
   }));
   return (links, extras) => [...links.map(terminal), ...extras.map(extra)];

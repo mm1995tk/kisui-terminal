@@ -4,15 +4,18 @@
 import { createMemo, createSignal, untrack, type Accessor } from "solid-js";
 
 import { heldCells, heldFrameOf, type Held } from "./hold.ts";
+import { keepOrder } from "./place.ts";
 
 /** createHold が返す持ち物。 */
 export interface Hold<L, V, F> {
-  /** 描くペイン。今のタブのペイン（先頭から links と同じ順）のあとに、残しているペイン */
+  /** 描くペイン（links と、残しているペイン）。もう描いているものの順は変えない（place.ts の keepOrder） */
   cells: Accessor<readonly L[]>;
   /** 残しているペインなら、外れたときの見た目。今のタブのペインなら undefined */
   heldOf: (link: L) => V | undefined;
   /** 前のタブのペインを残しているところか */
   holding: Accessor<boolean>;
+  /** 出しているタブのペインが、全部描けたか */
+  settled: Accessor<boolean>;
   /** ペインのまわり（Pane border のつまみ・並べているか）。残している間は、残し始めたときの前のタブのもの */
   frame: Accessor<F>;
   /**
@@ -23,20 +26,28 @@ export interface Hold<L, V, F> {
 }
 
 /**
- * 前のタブのペインを残す仕組みを作る。links は今のタブのペインの並び、view はそのペインの今の見た目、
+ * 前のタブのペインを残す仕組みを作る。links は描くペイン（見せずに描いておくものも含む）、view はそのペインの今の見た目、
  * frame はペインのまわりの今の見た目（残すときに、どちらもこの見た目のまま固める）。
  */
 export function createHold<L, V, F>(deps: {
   links: Accessor<readonly L[]>;
   view: (link: L, index: number) => V;
-  /** この見た目のペインが、見えているか。見えていないペインは残さず、描けるのも待たない。省くと、どれも見えている */
+  /** この見た目のペインが、出しているタブのものか。違うもの（見せずに描いておくペイン）は、描けるのを待たない。省くと、どれもそう */
   seen?: (view: V) => boolean;
   frame: Accessor<F>;
 }): Hold<L, V, F> {
   // 最初の画面を描けたペイン
   const [drawn, setDrawn] = createSignal<ReadonlySet<L>>(new Set());
+  const seen = deps.seen ?? (() => true);
+  /** 出しているタブのペイン。見せずに描いておくペインは入れない：出していたタブが、見せずに描いておくほうに回っても、残せるように */
   const views = createMemo(
-    () => new Map(deps.links().map((l, i): [L, V] => [l, deps.view(l, i)])),
+    () =>
+      new Map(
+        deps
+          .links()
+          .map((l, i): [L, V] => [l, deps.view(l, i)])
+          .filter(([, v]) => seen(v)),
+      ),
   );
   // 残すペインは、並びと同じ計算の中で決める（効果で後から足すと、For が前のペインを先に消してしまう）
   const holding = createMemo(
@@ -49,14 +60,7 @@ export function createHold<L, V, F>(deps: {
       const next = views();
       const frame = deps.frame();
       const d = drawn();
-      const seen = deps.seen ?? (() => true);
-      const ready = (l: L) => {
-        const v = next.get(l);
-        return d.has(l) || (v !== undefined && !seen(v));
-      };
-      const held = heldCells(prev.held, prev.views, next, ready).filter((h) =>
-        seen(h.view),
-      );
+      const held = heldCells(prev.held, prev.views, next, (l) => d.has(l));
       return {
         views: next,
         frame,
@@ -68,10 +72,15 @@ export function createHold<L, V, F>(deps: {
     { views: new Map(), frame: undefined, held: [], heldFrame: undefined },
   );
   const held = () => holding().held;
+  const cells = createMemo<readonly L[]>(
+    (was) => keepOrder(was, [...deps.links(), ...held().map((h) => h.link)]),
+    [],
+  );
   return {
-    cells: () => [...deps.links(), ...held().map((h) => h.link)],
+    cells,
     heldOf: (l) => held().find((h) => h.link === l)?.view,
     holding: () => held().length > 0,
+    settled: createMemo(() => [...views().keys()].every((l) => drawn().has(l))),
     frame: () => {
       const h = holding();
       return (h.heldFrame !== undefined ? h.heldFrame : h.frame) as F;

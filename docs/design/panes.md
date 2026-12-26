@@ -120,7 +120,14 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
 - Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App は、保存していないものがあれば、Pane の中で人に確かめる（画面は、その Pane にキーを向け、開いているペインの Dialog を閉じる）。頼みは、人の答えではない：確かめている間にまた頼まれても、閉じずに聞いたままにする。App が終わる（終了コード 0）と、Pane が閉じる。App とまだつながっていなくて聞けない間は、`kisui serve` が確かめ、保存していないものがあれば閉じない。画面は、閉じなかったことを知らせ（Main Window は右下の知らせ、Detached Window は下の短い知らせ）、Pane を戻し、人がほかへ移っていなければキーも戻す。頼んでも返事が無いときだけ、確かめずに閉じる。Tab ごと・ワークスペースごと閉じるときは、保存していないものがあれば `kisui serve` が断り（`workspace.close` の `busy`）、画面が人に確かめてから閉じる（聞く所は [ui-ux-review.md](ui-ux-review.md) の 3.3）。それを聞いている間は、描く component に `discardAsked` で伝え、App はその間、自動で保存しない（捨てると答えたものが残らないように）。`kisui tab close` と `kisui workspace close` は、`--force` が無ければ、閉じずに理由を出す。
 
-別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す（ブラウザや DB の Tab を出している間の、ターミナル）。
+### Tab の切り替えを速くする
+
+別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す。作り直すと、シェルの履歴（scrollback 5000 行）や App の画面を `kisui serve` から取り直すので、切り替えるたびに待つ。
+
+- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
+- 残した Pane は、`visibility: hidden` で、出しているときと同じ場所に置く。見えなくても出力を受けるので、ターミナルの通知や問い合わせへの返事は、出しているときと同じに働く。ターミナルは、残している間に大きさが変わったら、また見えるときに合わせる（長い履歴を折り返し直すのは重いので）。
+- Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
+- 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverableTerminal.tsx`）。
 
 App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
 
