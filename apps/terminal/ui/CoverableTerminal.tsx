@@ -1,4 +1,12 @@
-import { children, onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+  children,
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 import type { UrlClick } from "coneko-term";
 
 import type { PaneView } from "#base/panes/app.ts";
@@ -10,6 +18,9 @@ import { TerminalView } from "./TerminalView.tsx";
 /**
  * ターミナルのペイン。ターミナルの場所に App を出している間（ExtraPane.over）は、ターミナルの代わりに App を描く。
  * ターミナルは、外さずに同じ場所に隠しておく（大きさはペインに合い続け、戻ったときに、すぐ続きが見える）。キーは、出している方に向ける。
+ *
+ * 最初の画面が出たと知らせる（view.onDrawn）のは、見えている方が描けたとき。App を出して始まったペインでは、隠れているターミナルは
+ * 見えるものが全部描けてから作る：長い scrollback の書き出しが、同じ接続で先に届いて、見えるものを待たせないように。
  */
 export function CoverableTerminal(props: {
   link: TermLink;
@@ -30,23 +41,37 @@ export function CoverableTerminal(props: {
   view.focusRef(focus);
   onCleanup(() => view.focusRef(undefined));
 
+  /** ターミナルを作ったか。作ったら、ペインが無くなるまで外さない */
+  const [made, setMade] = createSignal(!props.cover);
+  const [coverDrawn, setCoverDrawn] = createSignal(false);
+  createEffect(() => {
+    if (!props.cover || (coverDrawn() && view.settled())) setMade(true);
+  });
+  /** ターミナルが、最初の画面を描けたか */
+  const [terminalDrawn, setTerminalDrawn] = createSignal(false);
   const terminal = children(() => (
-    <TerminalView
-      link={props.link}
-      active={view.active()}
-      hidden={view.hidden()}
-      leaving={view.leaving()}
-      place={
-        props.cover ? { ...view.place(), visibility: "hidden" } : view.place()
-      }
-      machine={props.machine}
-      name={props.name}
-      proxied={props.proxied}
-      onFocus={view.onFocus}
-      onUrl={props.onUrl}
-      focusRef={(f) => (focusTerminal = f)}
-      onDrawn={view.onDrawn}
-    />
+    <Show when={made()}>
+      <TerminalView
+        link={props.link}
+        active={view.active()}
+        hidden={view.hidden()}
+        behind={view.behind()}
+        leaving={view.leaving()}
+        place={
+          props.cover ? { ...view.place(), visibility: "hidden" } : view.place()
+        }
+        machine={props.machine}
+        name={props.name}
+        proxied={props.proxied}
+        onFocus={view.onFocus}
+        onUrl={props.onUrl}
+        focusRef={(f) => (focusTerminal = f)}
+        onDrawn={() => {
+          setTerminalDrawn(true);
+          if (!props.cover) view.onDrawn();
+        }}
+      />
+    </Show>
   ));
   /** drawn の中に、キーを向けているか */
   const typingIn = (drawn: ReturnType<typeof children>) =>
@@ -61,12 +86,17 @@ export function CoverableTerminal(props: {
       props.renderCover(p.pane, {
         ...view,
         focusRef: (f) => (focusCover = f),
-        onDrawn: () => {},
+        onDrawn: () => {
+          view.onDrawn();
+          setCoverDrawn(true);
+        },
       }),
     );
     onMount(() => typing && focus());
     onCleanup(() => {
       focusCover = undefined;
+      // App が描く前に無くなった。ターミナルがもう描けていれば、それを見せる
+      if (terminalDrawn()) view.onDrawn();
       if (typingIn(drawn)) queueMicrotask(focus);
     });
     return <>{drawn()}</>;

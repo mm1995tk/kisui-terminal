@@ -38,13 +38,11 @@ import { rememberNotified } from "../features/lastNotified.ts";
 import "#base/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
+import { DRAWN_TIMEOUT_MS } from "#base/panes/app.ts";
 import { throttle } from "#gui/ui/components/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;
-
-/** 最初の画面が届くのをこれ以上待たずに、ペインを見せる（ms）。kisui serve が答えないまま、前のタブのペインを残し続けないように。 */
-const DRAWN_TIMEOUT_MS = 1000;
 
 /**
  * ターミナル 1 つの欄（F1）。coneko-term で描き、shj とのやりとりは TermLink に任せる。
@@ -71,6 +69,11 @@ export function TerminalView(props: {
   onUrl?: (click: UrlClick) => void;
   /** この欄にキーを向ける関数を受け取る（欄が無くなるとき undefined で呼ぶ） */
   focusRef?: (focus: (() => void) | undefined) => void;
+  /**
+   * 別の Tab を出している間、見せずに描いたまま残しているところか（PaneGrid）。長い scrollback を折り返し直すのは重いので、
+   * 大きさには、また見えるときに合わせる
+   */
+  behind?: boolean;
   /** 前のタブのペインを、新しいタブのペインが描けるまで残しているところか（PaneGrid。新しいペインの上に重ね、押しても何もしない） */
   leaving?: boolean;
   /** 最初の画面を書き終えて、ペインを見せ始めた（kisui serve が答えないときは DRAWN_TIMEOUT_MS で見せる） */
@@ -131,7 +134,8 @@ export function TerminalView(props: {
     if (
       !shouldNotify(n.when, {
         windowFocused: document.hasFocus(),
-        cellVisible: !props.hidden,
+        // place は、別の Tab を出している間と、App の後ろに隠れている間、visibility: hidden になる
+        cellVisible: !props.hidden && props.place?.visibility !== "hidden",
         pageVisible: document.visibilityState === "visible",
       })
     )
@@ -298,7 +302,17 @@ export function TerminalView(props: {
     // ドラッグでサイドバーの幅を変えている間は毎フレーム大きさが変わる。そのたびに列の数を測り直して
     // shj に送ると、shj の描き直しが追いつかず、中身が空になる。間引いて、最後の大きさは必ず測る
     const refitThrottled = throttle(refit, REFIT_INTERVAL_MS);
-    const ro = new ResizeObserver(() => refitThrottled());
+    /** 別の Tab を出している間に、大きさが変わった */
+    let outdated = false;
+    const ro = new ResizeObserver(() => {
+      if (props.behind) outdated = true;
+      else refitThrottled();
+    });
+    createEffect(() => {
+      if (props.behind || !outdated) return;
+      outdated = false;
+      refitThrottled();
+    });
     onCleanup(() => {
       host.removeEventListener("mousedown", onPress, true);
       document.removeEventListener("mouseup", onRelease);
@@ -360,6 +374,7 @@ export function TerminalView(props: {
     <div
       class="pane terminal-cell"
       data-active={props.active ? "" : undefined}
+      data-later=""
       data-loading={drawn() ? undefined : ""}
       data-leaving={props.leaving ? "" : undefined}
       hidden={props.hidden}

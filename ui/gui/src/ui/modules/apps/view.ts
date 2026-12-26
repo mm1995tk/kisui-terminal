@@ -62,6 +62,11 @@ export interface AppViewProps {
    * 無いときだけ閉じる（kisui serve が確かめる）。部品が無くなるとき undefined を渡す
    */
   closeRef: (close: (() => CloseAnswer) | undefined) => void;
+  /**
+   * 最初の画面を描けたら呼ぶ（何度呼んでもよい）。それまでは、前に出していた Tab を見せておく。呼ばないと、DRAWN_TIMEOUT_MS
+   * （base/panes/app.ts）だけ待つ
+   */
+  onDrawn: () => void;
   /** ペインの名前（読み上げに使う） */
   onTitle: (title: string) => void;
 }
