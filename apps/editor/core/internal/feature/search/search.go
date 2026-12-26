@@ -113,6 +113,7 @@ func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
 	h = &hit
 	var sb strings.Builder
 	last := 0
+	cols := match.NewColumns(line)
 	for _, loc := range re.FindAllStringSubmatchIndex(line, -1) {
 		if loc[0] == loc[1] {
 			continue
@@ -130,7 +131,8 @@ func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
 		sb.WriteString(line[last:loc[0]])
 		sb.WriteString(repl)
 		last = loc[1]
-		h.Spans = append(h.Spans, [2]int{utf8.RuneCountInString(line[:loc[0]]), utf8.RuneCountInString(line[:loc[1]])})
+		start := cols.Of(loc[0])
+		h.Spans = append(h.Spans, [2]int{start, cols.Of(loc[1])})
 		h.Repls = append(h.Repls, repl)
 	}
 	if len(h.Spans) == 0 {

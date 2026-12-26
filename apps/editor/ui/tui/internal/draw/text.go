@@ -7,6 +7,7 @@ package draw
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
@@ -156,16 +157,15 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	}
 	found := p.FoundOn(pl, ld.diff)
 	matchBg := func(col int) string { // "" where nothing is found
-		for _, f := range found {
-			switch {
-			case col < f.Cols.Start || col >= f.Cols.End:
-			case f.Now:
-				return theme.CMatchNow
-			default:
-				return theme.CMatch
-			}
+		// asked for each cell up to the right end of the pane, of a line that may be long
+		i := sort.Search(len(found), func(i int) bool { return found[i].Cols.End > col })
+		switch {
+		case i == len(found) || col < found[i].Cols.Start:
+			return ""
+		case found[i].Now:
+			return theme.CMatchNow
 		}
-		return ""
+		return theme.CMatch
 	}
 	inSel := func(col int) bool {
 		at := core.Pos{Row: row, Col: col}

@@ -71,12 +71,19 @@ func (r runeCells) cell(i int) int {
 	return r.at[core.Clamp(i, 0, last)] + max(0, i-last)
 }
 
-// add adds the runes [from, to) in color to ms, unless they are no cell.
+// add adds the runes [from, to) in color to ms, unless they are no cell. What goes on
+// where the last of ms ends, in its color, is one with it: "." finds each character, and
+// the window has an element for each mark.
 func (r runeCells) add(ms []mark, from, to int, color core.Style) []mark {
-	if m := (mark{From: r.cell(from), To: r.cell(to), Color: color}); m.From < m.To {
-		return append(ms, m)
+	m := mark{From: r.cell(from), To: r.cell(to), Color: color}
+	switch last := len(ms) - 1; {
+	case m.From >= m.To:
+		return ms
+	case last >= 0 && ms[last].Color == color && ms[last].To == m.From:
+		ms[last].To = m.To
+		return ms
 	}
-	return ms
+	return append(ms, m)
 }
 
 // spans is the text of l, with spaces for its tabs and signs for its control
@@ -234,6 +241,9 @@ func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []mark {
 	}
 	if e := lm.text.Edit; e != nil {
 		for _, f := range e.FoundOn(l, lm.text.Side) {
+			if f.Cols.Start >= maxRunes && !f.Now {
+				continue // in the part of a long line that is cut
+			}
 			out = rs.add(out, f.Cols.Start, f.Cols.End, f.Style())
 		}
 	}

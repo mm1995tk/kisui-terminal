@@ -495,3 +495,16 @@ func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 		t.Fatal("a command in the repository's config ran")
 	}
 }
+
+func TestPlanHitInALongLineIsQuick(t *testing.T) {
+	const n = 300_000
+	o := Opts{Query: ".", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: true, KeepCase: false}
+	start := time.Now()
+	h := mustPlan(t, o, strings.Repeat("あb", n/2))
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("it took %v", took)
+	}
+	if last := [2]int{n - 1, n}; len(h.Spans) != n || h.Spans[n-1] != last {
+		t.Errorf("%d matches, the last %v", len(h.Spans), h.Spans[len(h.Spans)-1])
+	}
+}
