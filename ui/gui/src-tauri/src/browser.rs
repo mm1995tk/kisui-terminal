@@ -812,6 +812,12 @@ fn open_popup(
     };
     // WebKit に返す前（ページが読み込まれる前）に足す
     add_world_scripts(&v, world_scripts);
+    // これも返す前に頼む（後から頼むと、空の文書が白く描かれた後に届くことがある）。開いた元が about:blank に書き込む
+    // 小 Window では、中身に触らない
+    #[cfg(target_os = "macos")]
+    if matches!(u.scheme(), "http" | "https") {
+        blank_follows_appearance(&v);
+    }
     let Some(window) = app.get_webview_window(&lbl) else {
         let _ = v.close();
         let _ = holder.destroy();
@@ -823,16 +829,8 @@ fn open_popup(
     watch_native(app, &v, &id, proxied);
     crate::browser_swipe::enable(&v);
     let (app, opener, url) = (app.clone(), opener.to_string(), u.to_string());
-    // 開いた元が about:blank に書き込む小 Window では、中身に触らない
-    #[cfg(target_os = "macos")]
-    let waits = matches!(u.scheme(), "http" | "https");
     std::thread::spawn(move || {
-        // WebKit が webview を受け取ってから（この関数から戻ってから）、メインスレッドで動く
-        #[cfg(target_os = "macos")]
-        if waits {
-            blank_follows_appearance(&v);
-        }
-        // これも、WebKit が受け取ってから移す
+        // WebKit が webview を受け取ってから（この関数から戻ってから）移す
         if let Err(e) = v.reparent(&main) {
             eprintln!("kisui-terminal: cannot move the new tab into the window: {e}");
             if let Some(t) = app.try_state::<Tabs>() {
@@ -988,7 +986,7 @@ fn add_world_scripts(v: &Webview, scripts: Vec<PageScript>) {
 /// 見える）は、そのときの速さで変わる。`color-scheme` を付けると、描かれても今の外観の色になる。
 ///
 /// 読み込みが始まると、WebKit は応答が来るまで空の文書を描き直さない。だから、webview を作ったのと同じメインスレッドの処理の中で
-/// 呼ぶ。応答を待つ間に外観を替えたときは、ページが出るまで前の色のまま。
+/// 呼ぶ（WebKit は頼んだ順に受け取るので、最初に描く前に色が付く）。応答を待つ間に外観を替えたときは、ページが出るまで前の色のまま。
 #[cfg(target_os = "macos")]
 fn blank_follows_appearance(v: &Webview) {
     let r = v.with_webview(|pv| {
