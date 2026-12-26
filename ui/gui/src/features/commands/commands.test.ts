@@ -540,6 +540,7 @@ describe("リーダーを押したとき以外は、キーがターミナル（s
     ["Ctrl+/", key("/", "c", "Slash")],
     ["Ctrl+-（Linux で消した）", key("-", "c", "Minus")],
     ["Ctrl+Shift+V（貼り付け）", key("V", "cs", "KeyV")],
+    ["Ctrl+Shift+C（コピー）", key("C", "cs", "KeyC")],
     ["Cmd+Option+←（Mac で消した）", key("ArrowLeft", "ma")],
     ["Cmd+Option+→", key("ArrowRight", "ma")],
     ["Esc", key("Escape")],

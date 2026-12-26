@@ -48,6 +48,8 @@ const REFIT_INTERVAL_MS = 80;
 
 /** 貼り付けのキー（Linux）。webview の既定の動きが `paste` イベントを出し、coneko-term が受けて貼る。 */
 const PASTE_KEY = parseSpec("Ctrl+Shift+V");
+/** 選んである字をコピーするキー（Linux）。 */
+const COPY_KEY = parseSpec("Ctrl+Shift+C");
 
 /**
  * ターミナル 1 つの欄（F1）。coneko-term で描き、shj とのやりとりは TermLink に任せる。
@@ -118,9 +120,30 @@ export function TerminalView(props: {
     drawn: markDrawn,
   };
 
-  // Linux の貼り付けのキーは、coneko-term に渡さない（渡すと、kitty のキーの方式を使うプログラムへキーとして送り、webview の貼り付けを止める）。
+  /** 選んである字を OS のクリップボードへ入れる。何も選んでいなければ何もしない */
+  const copySelection = () => {
+    if (!term.hasSelection()) return;
+    const text = term.getSelection();
+    if (!text) return;
+    void env.clipboard.write({ kind: "text", text }).then(
+      () => env.copied(),
+      () => {},
+    );
+  };
+
+  // Linux の貼り付けとコピーのキーは、coneko-term に渡さない（渡すと、`CSI u` の形でプログラムへ送り、webview の貼り付けを止める）。
   // macOS の Cmd+V は、coneko-term が元から送らない
-  term.attachCustomKeyEventHandler((e) => IS_MAC || !matchSpec(e, PASTE_KEY));
+  term.attachCustomKeyEventHandler((e) => {
+    if (IS_MAC) return true;
+    if (matchSpec(e, COPY_KEY)) {
+      if (e.type === "keydown") {
+        e.preventDefault();
+        if (!e.repeat) copySelection();
+      }
+      return false;
+    }
+    return !matchSpec(e, PASTE_KEY);
+  });
 
   // 入力は今つないでいる link に送る
   let current: TermLink | undefined;
@@ -272,16 +295,7 @@ export function TerminalView(props: {
   const onRelease = () => {
     if (!selection.release()) return;
     // coneko-term も同じ mouseup で選択を確定するので、そのあとに読む
-    setTimeout(() => {
-      if (!term.hasSelection()) return;
-      const text = term.getSelection();
-      if (text) {
-        void env.clipboard.write({ kind: "text", text }).then(
-          () => env.copied(),
-          () => {},
-        );
-      }
-    }, 0);
+    setTimeout(copySelection, 0);
   };
 
   function refit() {
