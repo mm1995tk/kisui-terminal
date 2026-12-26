@@ -187,7 +187,8 @@ Detached Window（タブを 1 つ表示する別の Window）では、リーダ�
 
 次のキーは、ペインの中のプログラムか WebView に任せていて、kisui-terminal は割り当てを持たない。
 
-- ターミナルのペインの中の字・Ctrl・Alt のキー、貼り付け、マウスの報告：`coneko-term` が受けて（`apps/terminal/ui/TerminalView.tsx:88`）、バイト列にして shj やシェルへ送る。Mac の `Cmd+C` でのコピーはしない（選んで離すとコピーする。2.1 の表）。
+- ターミナルのペインの中の字・Ctrl・Alt のキー、貼り付け、マウスの報告：`coneko-term` が受けて（`apps/terminal/ui/TerminalView.tsx` の `createTerminal`）、バイト列にして shj やシェルへ送る。Mac の `Cmd+C` でのコピーはしない（選んで離すとコピーする。2.1 の表）。
+- ターミナルのペインの貼り付け（Mac は Cmd+V、Linux は Ctrl+Shift+V）：WebView の貼り付けに任せ、`coneko-term` が貼り付けた字をプログラムに送る。Linux の Ctrl+Shift+V は、kitty のキーの方式を使うプログラムの中でも貼り付けになるよう、`coneko-term` にキーとして渡さない（`TerminalView.tsx` の `PASTE_KEY`）。Linux の Ctrl+Shift+C は、コピーにならない（WebKitGTK がコピーに割り当てていない。選んで離すとコピーする。2.1 の表）。
 - Mac のターミナルのペインでは、Option を Alt として送る（`ESC` を前に付ける。kitty のキーの方式を使うプログラムには Alt の修飾として送る。`macOptionIsMeta`）。シェルの `Option+B` / `Option+F` が使える。shj など kitty のキーの方式を使うプログラムにも、Option+字のキー（`Ctrl+Option+D` / `Ctrl+Option+U` など）は、Option で変わった字（`∂` など）ではなく US 配列の字に Alt の修飾を付けて届く（coneko-term 0.1.16 から）。代わりに、Option で特殊な字（å・∂ など）は打てない。元に戻す設定は無い。Linux・Windows は元から Alt として送る。
 - 上の表に無い Ctrl・Cmd・Alt 付きのキー：全体のキーに当たらなければ、そのままペインに届く。
 
