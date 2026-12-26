@@ -1,12 +1,12 @@
-/* Detached Window の中身（page.tsx。#606）。Tab の Pane を、Window いっぱいに並べる。地と、まわりのすき間は Main Window と同じ */
+/* Detached Window の中身（page.tsx。#606）。Tab の Pane を、グリッドの面（modules/window-ground/）の中いっぱいに並べる。
+   面と、まわりの余白は Main Window と同じ */
 .detached-window {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  background: var(--color-ground);
-  border: var(--pane-gap) solid var(--color-ground);
+  border: calc(var(--window-edge) + var(--plate-pad)) solid transparent;
 }
 
 /* 内蔵ブラウザのページだけの Window。ページを Window いっぱいに出す */
@@ -17,6 +17,10 @@
 .detached-window > .pane-grid {
   flex: 1;
   min-height: 0;
+}
+/* すき間が 0 のときだけ、四角い Pane が面の丸い角からはみ出さないように切る */
+html[data-pane-flush] .detached-window:not([data-page-only]) > .pane-grid {
+  clip-path: inset(calc(-1 * var(--plate-pad)) round var(--radius-plate));
 }
 
 .detached-page,
@@ -35,26 +39,15 @@
   background: var(--color-bg);
 }
 
-/* 案内をページの上に重ねている間（macOS。pages.ts）：ページの所を透かし、ページの所だけをくり抜いた地を後ろに敷く */
-.detached-ground {
-  position: fixed;
-  inset: 0;
-  display: none;
-  background: var(--color-ground);
-}
-
-html[data-page-overlay] .detached-ground {
-  display: block;
-}
-
-html[data-page-overlay] .detached-window {
-  background: transparent;
-  border-color: transparent;
-}
-
-html[data-page-overlay] .detached-window > .pane-grid,
+/* 案内をページの上に重ねている間（macOS。pages.ts）は、ページの所を透かす。
+   ページのまわりの、Pane の縁は、塗ったままにする */
 html[data-page-overlay] .detached-page {
   background: transparent;
+  outline: var(--pane-page-inset) solid var(--color-bg);
+  outline-offset: calc(-1 * var(--pane-page-inset));
+}
+html[data-page-overlay] .detached-window[data-page-only] .detached-page {
+  outline: none;
 }
 
 /* ターミナルでないペイン（動画・画像・PDF）は、この Window ではまだ描けない。場所だけ取り、1 行で伝える */
@@ -84,10 +77,6 @@ html[data-page-overlay] .detached-page {
   margin: 0;
   padding: 6px 12px;
   font-size: var(--text-caption);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-8);
   transform: translateX(-50%);
 }
 
@@ -109,11 +98,7 @@ html[data-page-overlay] .detached-page {
   z-index: 5;
   transform: translateX(-50%);
   margin: 0;
-  padding: var(--space-4) var(--space-8);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-8);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: var(--space-4) var(--space-12);
   font-size: var(--text-caption);
   white-space: pre-line;
 }

@@ -41,6 +41,7 @@ import {
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
+import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { Terminals } from "#apps/terminal/features/controller.ts";
 import { T } from "../../../i18n/index.ts";
@@ -60,6 +61,7 @@ import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
+import type { WindowEls } from "../els.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { EmptyTab } from "./EmptyTab.tsx";
 import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
@@ -71,6 +73,8 @@ import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 export function ContentArea(props: {
   /** ペインの要素を受け取る */
   ref: (el: HTMLDivElement) => void;
+  /** 内蔵ブラウザのページを、画面の並びが変わるより先に動かす関数を受け取る */
+  movePagesRef: (move: NonNullable<WindowEls["movePagesAhead"]>) => void;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
   /** 空のワークスペース（タブが 1 つも無い。#307）を選んでいるか。タブが無いことを伝える画面を出す */
@@ -95,6 +99,8 @@ export function ContentArea(props: {
   proxy: Proxy;
   /** マシンの名前 */
   labelOf: (target: string) => string;
+  /** Pane の上の端の帯に出すマシン（マシンが「ローカル」だけなら undefined） */
+  machineOf: (target: string) => PaneMachine | undefined;
   bookmarks: Bookmarks;
   focusUi: FocusUi;
   /** Pane の中身がサイドバーに出すものの置き場 */
@@ -103,6 +109,8 @@ export function ContentArea(props: {
   litSplit: string | undefined;
   /** 画面全体の大きさ（webview の zoom） */
   scale: () => number;
+  /** Window の地の要素（modules/window-ground/） */
+  ground: () => HTMLElement | undefined;
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
@@ -137,7 +145,6 @@ export function ContentArea(props: {
       appTerminal({ target, ws, pane }, act, text, env),
     store: ports.store,
   });
-  let ground: HTMLDivElement | undefined;
   /** 今の Tab に並んでいる、ページのタブの id */
   const shownIds = (kind: "browser" | "db" | "empty") =>
     (tabPanes.shown()?.refs ?? []).flatMap((r) =>
@@ -167,9 +174,13 @@ export function ContentArea(props: {
         onFailed: pages.pageFailed,
         leaderOpen: () => leaderPath() !== null,
         prepare: pages.preparing,
-        ground: () => ground,
+        ground: () => props.ground(),
       })
     : undefined;
+  if (pageViews)
+    props.movePagesRef((preview, change) => {
+      void pageViews.moveAhead(preview, change);
+    });
 
   // ---- Pane の中身（App ごとの描き方）----
   const pageContents = createMemo(
@@ -188,6 +199,7 @@ export function ContentArea(props: {
                 views={pageViews!}
                 bookmarks={props.bookmarks}
                 proxied={props.proxy.isProxiedPage(id)}
+                machine={props.machineOf(tab().target)}
                 focusUi={props.focusUi}
               />
             )}
@@ -210,7 +222,7 @@ export function ContentArea(props: {
               id={id}
               view={view}
               db={db}
-              labelOf={props.labelOf}
+              machineOf={props.machineOf}
               onLeaveSide={focusTerminal}
             />
           </Show>
@@ -248,6 +260,7 @@ export function ContentArea(props: {
       const group = () => groupOf(target, ws);
       const contents = terminalPanes({
         keyOf: (id) => paneKey(target, ws, id),
+        machine: () => props.machineOf(target),
         titleOf: (id) => group()?.titles[id],
         proxied: (id) => props.proxy.isProxiedPane(target, id),
         coverOf: (id) => group()?.coverOf(id),
@@ -389,7 +402,6 @@ export function ContentArea(props: {
       }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
-      <div class="page-ground" ref={ground} />
       <TerminalEnvContext.Provider value={terminalEnv}>
         <PaneGrid
           label={T("terminal.label")}
@@ -455,8 +467,8 @@ function DbPane(props: {
   id: string;
   view: PaneView;
   db: DbTabs;
-  /** マシンの名前 */
-  labelOf: (target: string) => string;
+  /** 帯に出すマシン（ContentArea の machineOf） */
+  machineOf: (target: string) => PaneMachine | undefined;
   /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
   onLeaveSide: () => void;
 }): JSX.Element {
@@ -474,7 +486,7 @@ function DbPane(props: {
     >
       <DbTabView
         connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
-        machine={props.labelOf(ref()?.target ?? "")}
+        machine={props.machineOf(ref()?.target ?? "")}
         mac={IS_MAC}
         sql={db.draftOf(id)}
         onSql={(sql) => db.setDraft(id, sql)}

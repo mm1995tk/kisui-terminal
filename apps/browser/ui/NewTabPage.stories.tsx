@@ -2,11 +2,20 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
+import "#base/panes/pane.css";
 import { NewTabPage } from "./NewTabPage.tsx";
 
 const meta = {
   title: "main-window/content/browser/NewTabPage",
   component: NewTabPage,
+  // Pane の中に出す（Pane の中は、いつもダーク）
+  decorators: [
+    (Story) => (
+      <div class="pane" style={{ position: "relative", height: "560px" }}>
+        <Story />
+      </div>
+    ),
+  ],
   args: {
     incognito: false,
     own: [

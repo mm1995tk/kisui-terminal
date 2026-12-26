@@ -80,7 +80,7 @@ function TabIcon(props: { t: TabItem }): JSX.Element {
         fallback={
           <Nf
             class="tab-icon"
-            style={{ "--tab-icon-color": props.t.machine?.color }}
+            style={{ "--machine-color": props.t.machine?.color }}
             c={KIND_ICON[props.t.kind]}
           />
         }

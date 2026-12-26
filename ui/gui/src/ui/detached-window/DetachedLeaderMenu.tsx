@@ -13,10 +13,11 @@ import {
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { T } from "../../i18n/index.ts";
 import { Kbd } from "../components/KeyHints.tsx";
+import { glass } from "../components/Glass.tsx";
 import "./detached-menu.css";
 
 /** 案内の行の高さ（px。detached-menu.css の height と同じ） */
-export const DETACHED_MENU_HEIGHT = 36;
+export const DETACHED_MENU_HEIGHT = 36 + 8;
 
 /** リーダーの中のとき、次に押せるキーの一覧を出す。入っていなければ何も出さない。 */
 export function DetachedLeaderMenu(props: {
@@ -28,6 +29,7 @@ export function DetachedLeaderMenu(props: {
       {(path) => (
         <div
           class="detached-menu"
+          {...glass("float", "small")}
           data-overlay=""
           role="status"
           aria-label={T("leader.label")}

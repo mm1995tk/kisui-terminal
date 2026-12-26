@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
+import "#base/panes/pane.css";
 import { UrlBar } from "./UrlBar.tsx";
 
 const meta = {
@@ -11,6 +12,7 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <div
+        class="pane"
         style={{
           position: "relative",
           height: `${ctx.parameters.paneHeight ?? 120}px`,

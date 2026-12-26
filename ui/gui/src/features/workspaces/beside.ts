@@ -3,6 +3,8 @@
 // - 足すもの（What）は、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別の Tab の中身。
 // - ターミナルの Pane をターミナルに分けるときは、今までどおり、そのターミナルのタブを分ける（tabPanes の split）。ページや DB の隣に
 //   ターミナルを足すときは、同じマシンに新しいターミナルのタブを作って並べる。
+// - ターミナルとページは、足すときにマシンを選べる。ほかのマシンのターミナルは、そのマシンに新しいターミナルのタブを作って並べる（1 つの
+//   ターミナルのタブは、1 つのマシンのものなので、分けられない）。ページのマシンは、localhost 系の URL をどのマシンにつなぐか。
 // - Detached Window に出しているタブは、並べない（中身を描いているのが別の Window のため）。
 //
 // 画面にも Tauri にも触らない。
@@ -12,7 +14,14 @@ import { T } from "../../i18n/index.ts";
 import type { PaneLayout, SplitDir } from "#base/panes/tree.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
-import type { Beside, What } from "#apps/terminal/features/paneMap.ts";
+import {
+  picksMachine,
+  type Beside,
+  type SplitMachine,
+  type What,
+} from "#apps/terminal/features/paneMap.ts";
+import type { Sessions } from "../sessions/controller.ts";
+import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { Workspaces } from "./controller.ts";
 import {
   displayTabOf,
@@ -36,9 +45,13 @@ export type BesideTab = ReturnType<typeof createBeside>;
 
 /** 並べる・外す操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createBeside(deps: {
-  workspaces: Pick<Workspaces, "gws" | "setGws" | "currentGws" | "rows">;
+  sessions: Pick<Sessions, "colors" | "labelOf">;
+  workspaces: Pick<
+    Workspaces,
+    "gws" | "setGws" | "currentGws" | "rows" | "creatable"
+  >;
   browserTabs: Pick<BrowserTabs, "tabs">;
-  tabs: Pick<Tabs, "newBrowserTab" | "newTerminalTabBeside">;
+  tabs: Pick<Tabs, "newBrowserTab" | "newTerminalTabBeside" | "browserOrigin">;
   db: Pick<DbTabs, "openPicker">;
   tabPanes: Pick<
     TabPanes,
@@ -85,7 +98,9 @@ export function createBeside(deps: {
   }
 
   /** ページ ref のマシンと、そのページを開いたターミナルのタブ（あれば。新しいシェルを、同じフォルダで始めるため） */
-  function originOf(ref: TabRef) {
+  function originOf(
+    ref: TabRef,
+  ): { target: string; from?: WorkspaceId } | undefined {
     if (ref.kind === "term") return { target: ref.target, from: ref.ws };
     if (ref.kind === "db") return { target: ref.target };
     const t = untrack(deps.browserTabs.tabs).tabs.find((x) => x.id === ref.id);
@@ -94,19 +109,40 @@ export function createBeside(deps: {
     return { target: t.target, ...(has ? { from: t.workspace } : {}) };
   }
 
+  /** Pane を足せるマシン（つながっているもの。サイドバーの並びの順） */
+  const machines = (): SplitMachine[] =>
+    workspaces.creatable().map((m) => ({
+      target: m.target,
+      label: deps.sessions.labelOf(m.target),
+      color: deps.sessions.colors()[m.target] ?? "",
+    }));
+
+  /** Pane leaf のマシン */
+  function machineOf(leaf: string): string | undefined {
+    const ref = refAt(leaf);
+    return ref && originOf(ref)?.target;
+  }
+
   /**
    * 今出している Tab の Pane leaf の dir の側に、what を足してキーを向ける。足せたら、足した Pane のキー。DB と別の Tab の中身は、
-   * 選ぶ Dialog を出すだけで undefined を返す（選んだら足す）。
+   * 選ぶ Dialog を出すだけで undefined を返す（選んだら足す）。target は、足すターミナルかページのマシン（省くと、leaf に合わせる）。
    */
   async function add(
     what: What,
     dir: SplitDir,
     leaf: string,
+    target?: string,
   ): Promise<string | undefined> {
     const g = untrack(workspaces.currentGws);
     const ref = refAt(leaf);
     if (!g || !ref) return undefined;
-    if (what === "terminal" && paneOfKey(leaf))
+    const o = originOf(ref);
+    /** 選んだマシン。leaf と同じマシンなら、leaf のフォルダなどを引き継ぐ */
+    const on =
+      picksMachine(what) && target !== undefined && target !== o?.target
+        ? { target }
+        : o;
+    if (what === "terminal" && paneOfKey(leaf) && on === o)
       return tabPanes.split(dir, leaf);
     if (!allowed()) return undefined;
     // 1 つだけを出していれば、先に全部を戻す（足した Pane が見えないままになるため）
@@ -114,23 +150,29 @@ export function createBeside(deps: {
     const place = placing(g.id, ref, leaf, dir);
     switch (what) {
       case "terminal": {
-        const o = originOf(ref);
         const key =
-          o &&
+          on &&
           (await deps.tabs.newTerminalTabBeside(
             g.id,
-            o.target,
+            on.target,
             (s, k) => place(s, { pane: k }),
-            o.from,
+            on.from,
           ));
         return key === undefined ? undefined : shownLeaf(key);
       }
       case "browser":
       case "incognito": {
         if (!deps.browser) return undefined;
+        // マシンを選んでいなければ、ふだんの決め方（newBrowserTab）に任せる
+        const origin =
+          target === undefined ||
+          !on ||
+          deps.tabs.browserOrigin(g).target === on.target
+            ? undefined
+            : { target: on.target, ws: on.from ?? "" };
         return batch(() => {
           const key = browserKey(
-            deps.tabs.newBrowserTab(g, what === "incognito"),
+            deps.tabs.newBrowserTab(g, what === "incognito", origin),
           );
           workspaces.setGws((s) => place(s, { pane: key }));
           return key;
@@ -219,6 +261,8 @@ export function createBeside(deps: {
       ? ["terminal", "browser", "incognito", "db", "tab"]
       : ["terminal", "db", "tab"],
     add,
+    machines,
+    machineOf,
     canLeave,
     leave,
   };

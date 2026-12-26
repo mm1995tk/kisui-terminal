@@ -47,7 +47,8 @@ const {
 } = await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
-const { displayTabs, joinTab, paneKey } = await import("./workspaces/mixed.ts");
+const { displayTabs, joinTab, paneKey, paneOfKey } =
+  await import("./workspaces/mixed.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
 const PROXY = ["proxy", "proxy.pane"];
@@ -1925,6 +1926,78 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       b: { dir: "down", ratio: 0.5, a: { pane: page }, b: { pane: leaf } },
     });
     assert.equal(f.workspaces.rows()[0].tabs.items.length, 1);
+  });
+
+  /** 「ローカル」と dev の 2 台に、ターミナルのタブが 1 つずつ */
+  const TWO = {
+    serves: {
+      [LOCAL]: { ids: ["a"], focus: "a" },
+      dev: { ids: ["d"], focus: "d" },
+    },
+    machines: ["dev"],
+  };
+
+  it("隣に足すターミナルとページは、マシンを選べる。選ばなければ、その Pane と同じマシン", async () => {
+    const { f, serve } = start({ ...TWO, browser: true });
+    await settle();
+    f.tabs.selectTab(
+      gwsOfTerm(f.workspaces.gws(), LOCAL, "a")!.id,
+      termKey(LOCAL, "a"),
+    );
+    await settle();
+    const one = paneKey(LOCAL, "a", "t-a");
+    const { port } = f.beside;
+    assert.deepEqual(
+      port.machines().map((m) => [m.target, m.label]),
+      [LOCAL, "dev"].map((t) => [t, f.sessions.labelOf(t)]),
+    );
+    assert.equal(port.machineOf(one), LOCAL);
+    // 同じマシンを選んだら、選ばないときと同じで、ターミナルのタブを分ける
+    const ids = () => serve(LOCAL).workspaces.map((w) => w.id);
+    const before = ids();
+    const split = await port.add("terminal", "down", one, LOCAL);
+    await settle();
+    assert.equal(paneOfKey(split!)?.ws, "a");
+    assert.deepEqual(ids(), before);
+    // ほかのマシンは、そのマシンに作った新しいターミナルのタブを並べる。フォルダは引き継がない
+    const added = await port.add("terminal", "right", one, "dev");
+    await settle();
+    const ws = serve("dev").workspaces.at(-1)!.id;
+    assert.equal(added, paneKey("dev", ws, `t-${ws}`));
+    assert.equal(serve("dev").created.at(-1)?.from, undefined);
+    assert.equal(f.tabPanes.shown()?.active, added);
+    assert.equal(port.machineOf(added!), "dev");
+    // ページは、localhost 系の URL をつなぐ先が、選んだマシンになる
+    const page = (await port.add("browser", "down", one, "dev"))!;
+    await settle();
+    assert.equal(port.machineOf(page), "dev");
+    assert.equal(f.pages.shownBrowserTab()?.target, "dev");
+    const here = (await port.add("incognito", "down", added!, LOCAL))!;
+    await settle();
+    assert.equal(port.machineOf(here), LOCAL);
+  });
+
+  it("つながっていないマシンは、隣に足すマシンの候補に出ず、選んだ後に切れたら足さない", async () => {
+    const { f } = start(TWO);
+    await settle();
+    f.tabs.selectTab(
+      gwsOfTerm(f.workspaces.gws(), LOCAL, "a")!.id,
+      termKey(LOCAL, "a"),
+    );
+    await settle();
+    const one = paneKey(LOCAL, "a", "t-a");
+    await f.sessions.disconnect("dev");
+    await settle();
+    const { port } = f.beside;
+    assert.deepEqual(
+      port.machines().map((m) => m.target),
+      [LOCAL],
+    );
+    const tree = f.tabPanes.shown()?.tree;
+    assert.equal(await port.add("terminal", "right", one, "dev"), undefined);
+    await settle();
+    assert.deepEqual(f.tabPanes.shown()?.tree, tree);
+    assert.notEqual(f.focusError(), null);
   });
 
   it("別のタブを選んで隣に出し、自分だけのタブに戻す（#753）", async () => {

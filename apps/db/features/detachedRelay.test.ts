@@ -28,7 +28,7 @@ function fakeTabs(ids: string[]) {
   const tabs: DbRelayTabs = {
     exists: (t) => alive.has(t),
     sql: (t) => drafts[t] ?? "",
-    head: (t): DbHead => ({ connection: `c-${t}`, machine: "m", elevated: [] }),
+    head: (t): DbHead => ({ connection: `c-${t}`, elevated: [] }),
     run: (t) => runs[t] ?? EMPTY_RUN,
     structure: () => undefined,
     setDraft: (t, s) => {
@@ -311,18 +311,16 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
         kind: "head",
         client: "old",
         connection: "x",
-        machine: "m",
         elevated: [],
       },
       {
         kind: "head",
         client: "me",
         connection: "y",
-        machine: "m",
         elevated: [],
       },
     ]);
-    assert.deepEqual(heads, [{ connection: "y", machine: "m", elevated: [] }]);
+    assert.deepEqual(heads, [{ connection: "y", elevated: [] }]);
   });
 
   it("書いた分が全部届くまでは、返ってきた SQL で入力欄を戻さない", async () => {

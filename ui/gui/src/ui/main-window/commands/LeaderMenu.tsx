@@ -17,6 +17,7 @@ import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
 import type { CloseReason } from "../../../features/mascot/mascot.ts";
 import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
+import { glass } from "../../components/Glass.tsx";
 
 const [leaderPath, setPath] = createSignal<Path | null>(null);
 const [closedBy, setClosedBy] = createSignal<CloseReason>("other");
@@ -64,6 +65,7 @@ export function LeaderMenu(props: {
             <div
               ref={(e) => (menuEl = e)}
               class={styles.menu}
+              {...glass("float", "small")}
               data-overlay=""
               role="status"
               aria-label={T("leader.label")}

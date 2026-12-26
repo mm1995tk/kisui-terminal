@@ -6,9 +6,11 @@ import { onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { PaneView } from "#base/panes/app.ts";
 import type { Bookmarks } from "../features/bookmarksStore.ts";
 import { isCertReason, reasonKey } from "../features/loadError.ts";
+import { isLoopback } from "../features/loopback.ts";
 import { isNewTab } from "../features/newTab.ts";
 import type { Pages } from "../features/pages.ts";
 import type { BrowserTab } from "../features/tabs.ts";
+import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { T } from "#gui/i18n/index.ts";
 import { Button } from "#gui/ui/components/Button.tsx";
 import { FindBar } from "./FindBar.tsx";
@@ -27,6 +29,8 @@ export function BrowserPane(props: {
   bookmarks: Bookmarks;
   /** このページの通信を記録しているか（プロキシに通している） */
   proxied: boolean;
+  /** タブのマシン（見分ける相手がいなければ undefined）。localhost 系の URL を出している間だけ、URL バーに出す */
+  machine: PaneMachine | undefined;
   /** キーの行き先（Main Window の画面の focus.ts） */
   focusUi: {
     focusTerminal: () => void;
@@ -127,6 +131,7 @@ export function BrowserPane(props: {
               focusUi.focusTerminal();
             }}
             proxied={props.proxied}
+            machine={isLoopback(props.tab.url) ? props.machine : undefined}
             tooLow={status().hiddenBy === "low"}
             focusRef={(f) => focusUi.setUrlBarFocus(id, f)}
           />

@@ -6,13 +6,14 @@ import { KeyFooter } from "../../../components/KeyFooter.tsx";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
 import type { Switcher } from "./createSwitcher.ts";
 import { switcherFooter } from "./switcherKey.ts";
+import { glass } from "../../../components/Glass.tsx";
 import "./switcher.css";
 
 /** サイドバーの下の端に重ねる Key footer。 */
 export function SwitcherFooter(props: { switcher: Switcher }): JSX.Element {
   const ask = () => props.switcher.asking();
   return (
-    <div class="card switcher-footer">
+    <div class="card switcher-footer" {...glass("on")}>
       <KeyFooter
         note={
           // ワークスペースの行には、失うものの文を置く幅が無いので、ここに出す（タブの行は、行のすぐ下に出る）

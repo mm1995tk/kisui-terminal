@@ -5,6 +5,7 @@ import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import type { DbCatalog } from "#gui/infrastructure/rpc/protocol.ts";
+import { glass } from "#gui/ui/components/Glass.tsx";
 import { DbSchemaPicker } from "./DbSchemaPicker.tsx";
 import { DbTree } from "./DbTree.tsx";
 
@@ -45,8 +46,8 @@ function Frame(props: { catalog?: DbCatalog }): JSX.Element {
         width: "360px",
         height: "480px",
         display: "flex",
-        background: "var(--color-surface)",
       }}
+      {...glass("on")}
     >
       <DbTree
         catalog={{ catalog: props.catalog ?? CATALOG, kind: "postgres" }}

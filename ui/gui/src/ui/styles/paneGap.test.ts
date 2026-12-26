@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
-import { DEFAULT_PANE_GAP } from "#base/panes/gap.ts";
+import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#base/panes/gap.ts";
+import { PLATE_BETWEEN, PLATE_PAD, WINDOW_EDGE } from "../main-window/panes.ts";
 import { parseTokens } from "./tokens.ts";
 
 const read = (rel: string) =>
@@ -11,6 +12,37 @@ const read = (rel: string) =>
 it("すき間の元の値は、CSS と画面の計算で同じ", () => {
   const css = parseTokens(read("./tokens.css"));
   const value = (name: string) => css.find((t) => t.name === name)?.value;
-  assert.equal(value("--pane-gap"), "var(--space-8)");
-  assert.equal(value("--space-8"), `${DEFAULT_PANE_GAP}px`);
+  assert.equal(value("--pane-gap"), "var(--space-6)");
+  assert.equal(value("--space-6"), `${DEFAULT_PANE_GAP}px`);
+});
+
+it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で同じ", () => {
+  const css = parseTokens(read("./tokens.css"));
+  const value = (name: string) => css.find((t) => t.name === name)?.value;
+  const px = (name: string): string | undefined => {
+    const v = value(name);
+    const of = /^var\((--[\w-]+)\)$/.exec(v ?? "")?.[1];
+    return of ? px(of) : v;
+  };
+  assert.equal(
+    value("--window-edge"),
+    `min(${WINDOW_EDGE}px, var(--pane-gap))`,
+  );
+  assert.equal(px("--plate-between"), `${PLATE_BETWEEN}px`);
+  assert.equal(px("--plate-pad"), `${PLATE_PAD}px`);
+  assert.equal(px("--radius-18"), `${PANE_RADIUS}px`);
+  // 面の角は、Pane の角に、面の中の余白を足した値。クリップボードの履歴の Window の後ろに敷く面（殻）も同じ
+  assert.equal(
+    value("--radius-plate"),
+    "calc(var(--radius-18) + var(--plate-pad))",
+  );
+  const rust = read("../../../src-tauri/src/clipboard_popup.rs");
+  assert.equal(
+    Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]),
+    PANE_RADIUS + PLATE_PAD,
+  );
+  assert.equal(
+    px("--popup-margin"),
+    `${Number(/const MARGIN: f64 = ([1-9][\d.]*);/.exec(rust)?.[1])}px`,
+  );
 });

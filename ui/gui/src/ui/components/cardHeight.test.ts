@@ -149,3 +149,11 @@ describe("Dialog の status の段（できなかった理由・今の状態の�
     assert.deepEqual(bad, []);
   });
 });
+
+it("右下の知らせの入れ物は、知らせが無い間、場所を取らない（取ると、内蔵ブラウザのページの上に何か重なっていると見なされ、ページを操作できない）", () => {
+  const css = cssFiles(ui)["components/card.css"];
+  assert.equal(
+    declarations(css, ".card-notices:not(:has(> *))").get("display"),
+    "none",
+  );
+});

@@ -1,4 +1,4 @@
-/* ボタン（Button.tsx）。GitHub のボタンに合わせる：高さ 32px・角丸 6px・うっすらした縁・主ボタンは緑。
+/* ボタン（Button.tsx）。高さ 32px・両端の丸い形・縁の線は無し。主ボタンは青、ほかは後ろの色がわずかに透ける灰色。
    値は ui/styles/tokens.css の役割から選ぶ。状態の意味と使い分けは docs/design/design-system.md の「ボタン」。 */
 
 .button {
@@ -9,8 +9,8 @@
   /* 高さが決まっているので、字は折り返さない（狭い幅で 2 行になるとはみ出す） */
   white-space: nowrap;
   padding: 0 var(--space-16);
-  border: 1px solid var(--button-border);
-  border-radius: var(--radius-6);
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--button-bg);
   color: var(--color-text);
   font: inherit;
@@ -18,10 +18,9 @@
   cursor: pointer;
 }
 
-/* hover：押せるときだけ地と縁を変える */
+/* hover：押せるときだけ地を変える */
 .button:hover:not(:disabled) {
   background: var(--button-bg-hover);
-  border-color: var(--button-border-hover);
 }
 
 /* 主の操作。Dialog に 1 つ、並びの右端 */
@@ -31,7 +30,6 @@
 }
 .button[data-variant="primary"]:hover:not(:disabled) {
   background: var(--button-primary-bg-hover);
-  border-color: var(--button-border);
 }
 
 /* 主の操作のうち、消す・終わらせる・捨てるもの。置き方は primary と同じ */
@@ -41,7 +39,6 @@
 }
 .button[data-variant="danger"]:hover:not(:disabled) {
   background: var(--button-danger-bg-hover);
-  border-color: var(--button-border);
 }
 
 /* 字の前に出すキー（確かめる Dialog の y・n・a）。地の色が変わっても読めるように、字と同じ色にする */

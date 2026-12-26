@@ -24,11 +24,11 @@ npm run build-storybook    # 静的なビルド（storybook-static/。git には
 | ファイル                 | 持つもの                                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `.storybook/main.ts`     | 使う連携（`storybook-solidjs-vite`）、stories の場所（`ui/gui/src/` と、`apps/` の App の `*.stories.tsx`）、送信をやめる設定 |
-| `.storybook/preview.tsx` | アプリと同じ色（`ui/styles/theme.css`・`ui/styles/tokens.css`）と字（`ui/styles/fonts.ts`）を読む。言語の切り替え             |
-| `.storybook/preview.css` | story を出す枠の地と字（メインウィンドウの `layout.css` の `body` と同じく、`tokens.css` の役割で決める）                     |
+| `.storybook/preview.tsx` | アプリと同じ色（`ui/styles/theme.css`・`ui/styles/tokens.css`）と字（`ui/styles/fonts.ts`）を読む。言語の切り替えと、外観（Appearance。ライト・ダーク）の切り替え           |
+| `.storybook/preview.css` | story を出す枠の地と字（メインウィンドウと同じく、`tokens.css` の役割で決める）。後ろには、アプリが敷く画像を出す                     |
 
 Vite の設定は、根の `vite.config.ts` をそのまま読む（Solid の変換と、`@fontsource` の woff を落とす処理がアプリと同じになる）。
-アドオンは足していない。Storybook 10 の本体に、Controls・Actions・道具（言語の切り替えに使う）・表示幅の切り替えが入っている。
+アドオンは足していない。Storybook 10 の本体に、Controls・Actions・道具（言語と外観の切り替えに使う）・表示幅の切り替えが入っている。
 
 ## stories を足す
 

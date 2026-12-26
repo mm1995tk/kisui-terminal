@@ -16,15 +16,10 @@ body {
   overscroll-behavior: none;
 }
 
-/* ページ全体の土台。字と色はモックに合わせる（値は ui/styles/tokens.css の役割。字は fonts.ts で同梱したもの） */
-:root {
-  color-scheme: dark;
-}
-
+/* ページ全体の土台（値は ui/styles/tokens.css の役割。字は fonts.ts で同梱したもの）。地は塗らない（modules/window-ground/ が敷く） */
 body {
   font: var(--text-body) var(--font-ui);
   color: var(--color-text);
-  background: var(--color-bg);
 }
 
 button,
@@ -35,30 +30,39 @@ textarea {
 }
 
 a {
-  color: var(--gh-accent-text);
+  color: var(--color-accent-text);
 }
 
 .app {
   position: relative;
+  /* Window の地（window-ground。z-index -1）を、この中に閉じる */
+  isolation: isolate;
   display: flex;
   height: 100%;
   /* サイドバーの幅。ドラッグ・リサイズモード（panes.ts）で変えた値は --sidebar-w に入る。
      上限は、右のターミナルが 20 列残る幅まで（--term-min-w は layout.tsx が字の幅から入れる。panes.ts の sidebarMax と同じ決まり）。
      Window を小さくしたときは、覚えた幅がその Window の上限に収まる */
-  --right-min-w: var(--term-min-w, 144px);
+  --right-min-w: var(--term-min-w, 164px);
   --sidebar-w-eff: clamp(
     200px,
     var(--sidebar-w, 300px),
-    calc(100vw - var(--right-min-w, 144px))
+    calc(100vw - var(--right-min-w, 164px))
   );
-  /* サイドバーとの境目のつまみ（.resizer）の幅。サイドバーと右の欄の間に隙間は空けず、つまみは境目の真ん中に置く。
-     右の欄にかかる半分（2px）はすき間（--pane-gap）か、端末の内側の余白（terminal.css の 4px）の上だけで、字にはかからない */
-  --resizer-w: 4px;
+  /* Workspace switcher（sidebar/switcher/）の動きの長さと、速さの変わり方。ずれる・薄くなる・高さが変わる・後ろの面が伸びる
+     （modules/window-ground/）の全部が、開くときも閉じるときも、これで動く */
+  --switcher-move: 400ms ease-in-out;
+}
+
+/* 動きを減らす設定では、動かさずに切り替える */
+@media (prefers-reduced-motion: reduce) {
+  .app {
+    --switcher-move: 0s;
+  }
 }
 
 /* プロキシのパネルを開いている間は、パネルの分も右の欄に残す（panes.ts の rightMinWidth） */
 .app:has(> .main[data-proxy-panel]) {
-  --right-min-w: var(--right-min-w-proxy, 424px);
+  --right-min-w: var(--right-min-w-proxy, 444px);
 }
 
 .main {
@@ -66,22 +70,37 @@ a {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  /* Pane と Window の端の間のすき間。Pane どうしのすき間と同じ広さ・同じ地 */
-  background: var(--color-ground);
-  border: var(--pane-gap) solid var(--color-ground);
+  /* Window の端とグリッドの面の間と、面の中の余白。Pane の影をここに出すので、はみ出しを切らない */
+  border: calc(var(--window-edge) + var(--plate-pad)) solid transparent;
+  border-left-width: var(--plate-pad);
   display: flex;
   flex-direction: column;
 }
 
-/* Pane の並び（base/panes/）は右の欄いっぱいに広げる */
+.app[data-sidebar="closed"] > .main {
+  border-left-width: calc(var(--window-edge) + var(--plate-pad));
+}
+
+/* Pane の並び（base/panes/）は右の欄いっぱいに広げる。*/
 .main > .pane-grid {
   flex: 1;
   min-height: 0;
 }
+/* すき間が 0 のときだけ、四角い Pane が面の丸い角からはみ出さないように切る（いつも切ると、Pane の中から出すメニューも切れる） */
+html[data-pane-flush] .main > .pane-grid {
+  clip-path: inset(calc(-1 * var(--plate-pad)) round var(--radius-plate));
+}
 
-/* ブロックの Pane border（#526。panes.ts）。当たりは --resizer-w で、見える線は引かない（ブロックの縁の線のまま）。
-   ドラッグ中とリサイズモードで動かす Pane border は、マシンの色（--machine-color。layout.tsx が .app に入れる）で光らせる。
+/* キーがサイドバーにある間（Workspace switcher）は、キーを向けている Pane も、ほかの Pane と同じ見た目にする */
+.app:has(> .sidebar-column[data-switching]) .pane[data-active] {
+  box-shadow: var(--shadow-pane);
+}
+.app:has(> .sidebar-column[data-switching]) .pane[data-active]::after {
+  box-shadow: none;
+}
+
+/* サイドバーとの境目のつまみ（#526。panes.ts）。当たりは 2 枚の面の間いっぱいで、ふだんは線を引かない。
+   ドラッグ中とリサイズモードで動かすときは、マシンの色（--machine-color。layout.tsx が .app に入れる）で光らせる。
    サイドバーとの境目は .app の左から数えて置く */
 .resizer {
   position: absolute;
@@ -91,11 +110,15 @@ a {
 }
 
 .resizer[data-axis="x"] {
-  top: 0;
-  bottom: 0;
-  left: calc(var(--sidebar-w-eff) - var(--resizer-w) / 2);
-  width: var(--resizer-w);
+  top: calc(var(--window-edge) + var(--radius-plate));
+  bottom: calc(var(--window-edge) + var(--radius-plate));
+  left: calc(var(--window-edge) + var(--sidebar-w-eff));
+  width: var(--plate-between);
+  border-radius: var(--radius-4);
   cursor: col-resize;
+}
+.resizer[data-axis="x"]:hover:not([data-lit]) {
+  background: var(--glass-line);
 }
 
 /* サイドバーを閉じている間（リーダーの b）は、サイドバーと境目のつまみを出さず、右の欄を左端まで広げる。
@@ -106,7 +129,7 @@ a {
 }
 
 .resizer[data-lit] {
-  background: var(--machine-color, var(--gh-accent-text));
+  background: var(--machine-color, var(--color-accent-text));
 }
 
 /* プロキシのパネル（#409。content/proxy/ProxyPanel.module.css）を開いている間は、右のペインを左右に分ける：
@@ -137,9 +160,9 @@ a {
   justify-content: center;
   padding: 16px;
   font-size: 12px;
-  color: var(--gh-text-muted);
+  color: var(--color-text-muted);
   text-align: center;
-  background: var(--gh-bg);
+  background: var(--color-bg);
   outline: none;
 }
 
@@ -155,10 +178,7 @@ a {
   gap: var(--space-4);
   width: max-content;
   padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--machine-color, var(--gh-accent-text));
-  border-radius: var(--radius-8);
-  background: var(--color-surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  outline: 1px solid var(--machine-color, var(--color-accent-text));
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -166,7 +186,6 @@ a {
   left: 50%;
 }
 .resize-bar-head {
-  color: var(--gh-text);
   font-size: var(--text-caption);
 }
 .resize-bar-what {

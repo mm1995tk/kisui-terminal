@@ -2,6 +2,7 @@ import { children, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { UrlClick } from "coneko-term";
 
 import type { PaneView } from "#base/panes/app.ts";
+import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermLink } from "../features/link.ts";
 import { TerminalView } from "./TerminalView.tsx";
@@ -13,6 +14,7 @@ import { TerminalView } from "./TerminalView.tsx";
 export function CoverableTerminal(props: {
   link: TermLink;
   view: PaneView;
+  machine: PaneMachine | undefined;
   name: string | undefined;
   proxied: boolean | undefined;
   onUrl: ((click: UrlClick) => void) | undefined;
@@ -37,6 +39,7 @@ export function CoverableTerminal(props: {
       place={
         props.cover ? { ...view.place(), visibility: "hidden" } : view.place()
       }
+      machine={props.machine}
       name={props.name}
       proxied={props.proxied}
       onFocus={view.onFocus}

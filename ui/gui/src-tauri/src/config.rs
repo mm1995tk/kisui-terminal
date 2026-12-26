@@ -17,6 +17,7 @@
 //! `passkey_sites` に `.google.com`（先頭に `.`）の書き方で公開サフィックス（`.com`・`.github.io`）を書いた項目は、間違いにせず使わない
 //! （`passkey_rejected` に入れ、画面が Notice に出す。ほかの項目は使う）。
 //! `[gui.sidebar] tabs-height`（タブの段の高さの上限。サイドバーの高さに対する %。10〜90 の整数。#284）も、書いてあるファイルのものを使い、両方にあれば `config.local.toml` が勝つ。
+//! `[gui.window] image`（フルスクリーンの Window に敷く画像のファイル。`/` か `~/` で始まるパス）も、書いてあるファイルのものを使う。
 //! `[gui.panes] gap`（Pane どうしと、Pane と Window の端の間のすき間。px。0〜40 の整数）も、書いてあるファイルのものを使い、両方にあれば
 //! `config.local.toml` が勝つ。
 //! `[gui.context] preview`（Workspace context のメモをプレビューするコマンド。`glow {file}` のように書く。#612）も、書いてあるファイルのものを使い、
@@ -122,7 +123,19 @@ struct Gui {
     panes: Option<Panes>,
     /// Workspace context（#612）
     context: Option<Context>,
+    /// Window の地
+    window: Option<WindowGround>,
 }
+
+/// `[gui.window]`。
+#[derive(Deserialize)]
+struct WindowGround {
+    /// フルスクリーンの Window（macOS のほかは、いつも）に敷く画像のファイル。書いていなければ、kisui-terminal に付いている絵
+    image: Option<Spanned<String>>,
+}
+
+/// `[gui.window] image` の大きさの上限（バイト）。
+const MAX_WINDOW_IMAGE: u64 = 64 * 1024 * 1024;
 
 /// `[gui.context]`。
 #[derive(Deserialize)]
@@ -181,6 +194,9 @@ pub struct GuiConfig {
     /// Pane のすき間（`[gui.panes] gap`。px）。書いていなければ None。画面には命令 `pane_gap` で渡す（Detached Window の画面も使うため）
     #[serde(skip)]
     pub pane_gap: Option<u8>,
+    /// フルスクリーンの Window に敷く画像（`[gui.window] image`。書いたままのパス）。画面には命令 `window_image` で中身を渡す
+    #[serde(skip)]
+    pub window_image: Option<String>,
     /// 手元のマシンの、新しいターミナルが始まるフォルダとシェル（`[server] start_dir`・`[server] shell`）
     #[serde(rename = "localTerminal")]
     pub local_terminal: TermDefaults,
@@ -210,6 +226,7 @@ struct Parsed {
     shortcuts: Option<BTreeMap<String, String>>,
     sidebar_tabs_height: Option<u8>,
     pane_gap: Option<u8>,
+    window_image: Option<String>,
     /// `[server]` の `start_dir` と `shell`（使える形のものだけ）
     local_terminal: TermDefaults,
     /// `[gui.context] preview` を語に分けたもの
@@ -357,6 +374,9 @@ fn overlay(dir: &Path, files: [Result<Parsed, String>; 2]) -> Result<GuiConfig, 
                 if let Some(g) = p.pane_gap {
                     out.pane_gap = Some(g);
                 }
+                if let Some(i) = p.window_image {
+                    out.window_image = Some(i);
+                }
                 if let Some(w) = p.memo_preview {
                     out.memo_preview = Some(w);
                 }
@@ -489,6 +509,32 @@ pub fn ui_language(dir: &Path) -> &'static str {
 /// 間違いは、Main Window の画面が `config_gui` の返事で出す。
 pub fn pane_gap_default() -> Option<u8> {
     load_default().ok()?.pane_gap
+}
+
+/// フルスクリーンの Window に敷く画像のファイル（`[gui.window] image`。`~/` はホームのフォルダに直す）。書いていない・設定に
+/// 間違いがあるときは None。
+pub fn window_image_default() -> Option<PathBuf> {
+    let image = load_default().ok()?.window_image?;
+    match image.strip_prefix("~/") {
+        Some(rest) => env().1.map(|home| home.join(rest)),
+        None => Some(PathBuf::from(image)),
+    }
+}
+
+/// `[gui.window] image` のファイルを読む。普通のファイルでないもの・大きすぎるものは断る（画像として読めるかは、画面が確かめる）。
+pub fn read_window_image(path: &Path) -> Result<Vec<u8>, String> {
+    let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let meta = std::fs::metadata(path).map_err(|e| fail(&e))?;
+    if !meta.is_file() {
+        return Err(fail(&"not a file"));
+    }
+    if meta.len() > MAX_WINDOW_IMAGE {
+        return Err(fail(&format!(
+            "larger than {} MiB",
+            MAX_WINDOW_IMAGE / 1024 / 1024
+        )));
+    }
+    std::fs::read(path).map_err(|e| fail(&e))
 }
 
 /// 環境から設定のフォルダを決めて、画面の言葉を答える。フォルダが決まらなければ英語。
@@ -720,6 +766,10 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         Some(g) => Some(check_pane_gap(text, &g)?),
         None => None,
     };
+    let window_image = match gui.window.and_then(|w| w.image) {
+        Some(i) => Some(check_window_image(text, &i)?),
+        None => None,
+    };
     let machines = match gui.machines {
         Some(entries) => Some(check_machines(text, entries)?),
         None => None,
@@ -735,6 +785,7 @@ fn parse_all(text: &str) -> Result<Parsed, (Option<usize>, String)> {
         shortcuts,
         sidebar_tabs_height,
         pane_gap,
+        window_image,
         local_terminal,
         memo_preview,
     })
@@ -915,6 +966,19 @@ fn check_pane_gap(text: &str, g: &Spanned<i64>) -> Result<u8, (Option<usize>, St
                 PANE_GAP_RANGE.start(),
                 PANE_GAP_RANGE.end()
             ),
+        ))
+    }
+}
+
+/// `[gui.window] image` を確かめる（どのフォルダから数えるか決まらない、相対のパスは間違いにする）。
+fn check_window_image(text: &str, i: &Spanned<String>) -> Result<String, (Option<usize>, String)> {
+    let v = i.get_ref();
+    if v.starts_with('/') || v.starts_with("~/") {
+        Ok(v.clone())
+    } else {
+        Err((
+            Some(line_of(text, i.span().start)),
+            "gui.window.image: 画像のファイルを、/ か ~/ で始まるパスで書きます".into(),
         ))
     }
 }
@@ -1621,6 +1685,47 @@ mod tests {
                 "{bad}: {e}"
             );
         }
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    // [gui.window] image。書いていなければ None、config.local.toml が勝つ。相対のパスは間違い
+    #[test]
+    fn window_image() {
+        let d = temp_dir("window-image");
+        assert_eq!(load_gui(&d).unwrap().window_image, None);
+        fs::write(
+            d.join("config.toml"),
+            "[gui.window]\nimage = \"/a/b.png\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            load_gui(&d).unwrap().window_image.as_deref(),
+            Some("/a/b.png")
+        );
+        let local = d.join("config.local.toml");
+        fs::write(&local, "[gui.window]\nimage = \"~/c.jpg\"\n").unwrap();
+        assert_eq!(
+            load_gui(&d).unwrap().window_image.as_deref(),
+            Some("~/c.jpg")
+        );
+        for bad in ["\"\"", "\"c.jpg\"", "3"] {
+            fs::write(&local, format!("[gui.window]\nimage = {bad}\n")).unwrap();
+            let e = load_gui(&d).unwrap_err();
+            assert!(
+                e.starts_with(&format!("{}:2: ", local.display())),
+                "{bad}: {e}"
+            );
+        }
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_window_image_is_a_file_of_a_limited_size() {
+        let d = temp_dir("window-image-file");
+        fs::write(d.join("a.png"), b"abc").unwrap();
+        assert_eq!(read_window_image(&d.join("a.png")).unwrap(), b"abc");
+        assert!(read_window_image(&d).is_err());
+        assert!(read_window_image(&d.join("none.png")).is_err());
         let _ = fs::remove_dir_all(&d);
     }
 

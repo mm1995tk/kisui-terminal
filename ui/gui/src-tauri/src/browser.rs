@@ -812,6 +812,12 @@ fn open_popup(
     };
     // WebKit に返す前（ページが読み込まれる前）に足す
     add_world_scripts(&v, world_scripts);
+    // これも返す前に頼む（後から頼むと、空の文書が白く描かれた後に届くことがある）。開いた元が about:blank に書き込む
+    // 小 Window では、中身に触らない
+    #[cfg(target_os = "macos")]
+    if matches!(u.scheme(), "http" | "https") {
+        blank_follows_appearance(&v);
+    }
     let Some(window) = app.get_webview_window(&lbl) else {
         let _ = v.close();
         let _ = holder.destroy();
@@ -972,6 +978,47 @@ fn add_world_scripts(v: &Webview, scripts: Vec<PageScript>) {
         eprintln!("kisui-terminal: cannot add the page scripts: {e}");
     }
 }
+
+/// 最初のページの応答を待つ間の、空の文書の地の色を、今の外観（ライト・ダーク）に合わせる。
+///
+/// WebKit は、作ったばかりの webview に空の文書（`about:blank`）を持たせ、応答が来るまで出しておく。空の文書は、ダークに合うとは
+/// 言っていないので、ダークでも白く塗られる。それを描いてから読み込みが始まるか、描く前に始まるか（描かれず、WebKit の暗い地が
+/// 見える）は、そのときの速さで変わる。`color-scheme` を付けると、描かれても今の外観の色になる。
+///
+/// 読み込みが始まると、WebKit は応答が来るまで空の文書を描き直さない。だから、webview を作ったのと同じメインスレッドの処理の中で
+/// 呼ぶ（WebKit は頼んだ順に受け取るので、最初に描く前に色が付く）。応答を待つ間に外観を替えたときは、ページが出るまで前の色のまま。
+#[cfg(target_os = "macos")]
+fn blank_follows_appearance(v: &Webview) {
+    let r = v.with_webview(|pv| {
+        use objc2_foundation::NSString;
+        use objc2_web_kit::WKContentWorld;
+
+        // WKContentWorld は macOS 11 から
+        if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
+            return;
+        }
+        let Some((w, mtm)) = wk_webview(&pv) else {
+            return;
+        };
+        // SAFETY: メインスレッドで呼ぶ（mtm）。w は、with_webview の閉包の間は生きている WKWebView。答えは受けない
+        unsafe {
+            let world = WKContentWorld::worldWithName(&NSString::from_str(WORLD), mtm);
+            w.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
+                &NSString::from_str(BLANK_SCRIPT),
+                None,
+                &world,
+                None,
+            );
+        }
+    });
+    if let Err(e) = r {
+        eprintln!("kisui-terminal: cannot set the color of the blank page: {e}");
+    }
+}
+
+/// `blank_follows_appearance` のスクリプト。もう本当のページが出ていたら、何もしない。
+#[cfg(target_os = "macos")]
+const BLANK_SCRIPT: &str = r#"if (location.href === "about:blank") document.documentElement.style.colorScheme = "light dark";"#;
 
 /// Linux：WebKitGTK の world に、文書の始まりで動くスクリプトとして足す。
 #[cfg(target_os = "linux")]
@@ -1216,6 +1263,7 @@ pub async fn browser_open(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     from_main(&webview)?;
     if !valid_tab(&tab) {
@@ -1230,7 +1278,10 @@ pub async fn browser_open(
     {
         return Err("invalid name for the loopback".into());
     }
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let first = parse_url(&url)?;
     // macOS：通していたタブを、通さずに作り直す（通すのをやめた・kisui serve が止まった）なら、そのタブを元にした
     // データストアを忘れる（browser_capture.rs）。閉じたときに忘れるのは下のタブが全部閉じたときだけなので、そこから
@@ -1284,6 +1335,8 @@ pub async fn browser_open(
             .add_child(builder, pos, size)
             .map_err(|e| e.to_string())?;
         add_world_scripts(&v, world_scripts);
+        #[cfg(target_os = "macos")]
+        blank_follows_appearance(&v);
         Ok::<_, String>(v)
     })??;
     if holder.is_none() {
@@ -1374,9 +1427,13 @@ pub fn browser_bounds(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, MAIN, at)
@@ -1694,9 +1751,13 @@ pub fn detached_browser_bounds(
     h: f64,
     vw: f64,
     vh: f64,
+    r: f64,
 ) -> Result<(), String> {
     let label = from_detached(&webview)?;
-    let at = Placement::new(x, y, w, h, vw, vh)?;
+    let at = Placement {
+        r: crate::window_ground::valid_radius(r)?,
+        ..Placement::new(x, y, w, h, vw, vh)?
+    };
     let v = held_page(&app, &label, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, &label, at)?;
     v.show().map_err(|e| e.to_string())

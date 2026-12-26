@@ -123,7 +123,7 @@ export function ProxyPanel(props: {
 
   return (
     <div
-      class={styles.root}
+      class={`pane ${styles.root}`}
       ref={root}
       tabIndex={0}
       data-place="proxy"

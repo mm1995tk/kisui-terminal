@@ -1,0 +1,54 @@
+/* Pane の上の端の帯（PaneHead.tsx）。内蔵ブラウザの URL バー（apps/browser/ui/UrlBar.tsx）も、同じ帯に部品を並べたもの。
+   Pane の地を塗らずに空けた所に、後ろのグリッドの面（Glass の plate）が透けて見える。帯は、それを少し明るくするだけ。
+   字と線の色は、面の上に置く中身の決まり（glass.css の on）。値は ui/styles/tokens.css の --pane-head-*。 */
+.pane-head {
+  position: relative;
+  /* 帯の影を、中身の上に落とす */
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  gap: var(--space-10);
+  align-items: center;
+  height: var(--pane-head-h);
+  padding: 0 var(--space-8) 0 14px;
+  background: var(--pane-head-face);
+  box-shadow: var(--shadow-pane-head);
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* マシンの色の丸と名前。マシンの色は丸だけに使い、名前は、どのマシンでも同じ、読める色にする */
+.pane-head-machine {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+}
+.pane-head-machine::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--machine-ink);
+  content: "";
+}
+.pane-head-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+}
+
+/* 帯に置くボタン（DB の Run）。帯に収まる高さにする */
+.pane-head .button {
+  flex: none;
+  height: 24px;
+  padding: 0 14px;
+}

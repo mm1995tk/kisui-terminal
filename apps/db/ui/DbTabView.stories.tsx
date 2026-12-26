@@ -20,8 +20,10 @@ import type {
   DbCatalog,
   DbQueryResult,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { EditorView } from "@codemirror/view";
 import { openCompletion } from "./SqlEditor.tsx";
+import "#base/panes/pane.css";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** 文 sql の見本の結果（n は何番目に実行したか）。 */
@@ -124,10 +126,10 @@ function Demo(props: {
   }
   for (const s of props.first ?? []) exec(s, "new");
   return (
-    <div style={{ position: "relative", height: "560px" }}>
+    <div class="pane" style={{ position: "relative", height: "560px" }}>
       <DbTabView
         connection="app (local)"
-        machine="localhost"
+        machine={{ label: "devbox", color: MACHINE_COLORS[1]! }}
         mac={true}
         sql={sql()}
         onSql={setSql}

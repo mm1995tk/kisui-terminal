@@ -2,6 +2,7 @@ import { createSignal, Show } from "solid-js";
 
 import styles from "./ScaleToast.module.css";
 import { TimedNotice } from "./timedNotice.ts";
+import { glass } from "../../components/Glass.tsx";
 
 const [visible, setVisible] = createSignal(false);
 const [percent, setPercent] = createSignal(100);
@@ -29,6 +30,7 @@ export function ScaleToast(props: {
         class={
           props.overPage ? `${styles.toast} ${styles.overPage}` : styles.toast
         }
+        {...glass("float", "small")}
         role="status"
         data-overlay={props.overPage ? "" : undefined}
       >

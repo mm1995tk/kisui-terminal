@@ -106,6 +106,8 @@ describe("メインウィンドウの CSS の並び", () => {
     assert.deepEqual(cssOrder("ui/main-window/page.tsx"), [
       // キー操作のヒント（.key-hint・.kbd の規則だけを持ち、置き場の Dialog の規則と重ならない）。キーの一覧の Key footer が先に読む
       "ui/components/key-hints.css",
+      // リキッドグラスの面（data-glass を付けた要素の、面・縁・影・字の色）。面を使う部品は、これらを自分では書かない
+      "ui/components/glass.css",
       // カードの決まり（Dialog・知らせ）。常駐ツールの画面と共に使うので、ビルドでは別のファイルになる
       "ui/components/card.css",
       "ui/modules/commands/KeyListDialog.module.css",
@@ -124,6 +126,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/sidebar/switcher/switcher.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
       "ui/components/button.css",
+      // Window の地と、その上の 2 枚の面の場所（.window-ground* の規則だけを持つ）
+      "ui/modules/window-ground/window-ground.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
       "#base/panes/pane.css",
@@ -133,6 +137,8 @@ describe("メインウィンドウの CSS の並び", () => {
       // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
       "ui/components/badge.css",
       "ui/components/ProxyMark.module.css",
+      // Pane の上の端の帯（.pane-head* の規則だけを持つ）。URL バーも同じ帯で、帯と違う所は browser.css が「.x > .y」の形で上書きする
+      "ui/components/pane-head.css",
       "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "ui/styles/jetbrains-mono.css",

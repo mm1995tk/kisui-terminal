@@ -23,6 +23,15 @@
 //!   余白と取り違えないように）。
 //! - ページの view は、AppKit に動かさせない（自動リサイズを切る）。ページを動かすのは、ここだけ。
 //!
+//! - ページの角（Main Window では、URL バーのある上を除いた、下の 2 つの角）は、画面が渡した半径（`Placement::r`）で丸める
+//!   （Pane の角に沿わせる）。
+//!
+//! - Window の大きさを変える間、ページの中身は、枠より 1〜2 コマ遅れて描かれる（WebKit は、ページを別のプロセスで描く）。まだ描かれて
+//!   いない所には、WebKit が塗る地（ライトでは白、ダークでは黒）が見える。そこが目立たないように、ページの中身の後ろに、
+//!   ページの地と同じ色の view を敷く（`mac::back`）。
+//!
+//! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
+//!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
 
 use tauri::{AppHandle, Webview};
@@ -37,6 +46,10 @@ pub struct Placement {
     pub h: f64,
     pub vw: f64,
     pub vh: f64,
+    /// 角の丸み（macOS だけ）。`new` は 0 にする
+    pub r: f64,
+    /// Window の幅が変わっても、幅を保つか（サイドバーの面）。`new` は false にする
+    pub fixed_w: bool,
 }
 
 impl Placement {
@@ -53,6 +66,8 @@ impl Placement {
             h: h.max(1.0),
             vw,
             vh,
+            r: 0.0,
+            fixed_w: false,
         })
     }
 }
@@ -107,10 +122,15 @@ fn page_in_window(view: WindowRect, e: Excess, p: &Placement) -> WindowRect {
     let (area_w, area_h) = (view.w - e.right, view.h - e.top);
     let (left, top) = (p.x, p.y);
     let (right, bottom) = (p.vw - p.x - p.w, p.vh - p.y - p.h);
+    let w = if p.fixed_w {
+        p.w
+    } else {
+        area_w - left - right
+    };
     WindowRect {
         x: view.x + left,
         y: view.y + bottom,
-        w: (area_w - left - right).max(1.0),
+        w: w.max(1.0),
         h: (area_h - top - bottom).max(1.0),
     }
 }
@@ -139,7 +159,17 @@ pub fn place(
     .map_err(|e| e.to_string())?;
     let (tab, label) = (tab.to_string(), screen.to_string());
     v.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
-        Some((cv, _)) => mac::place(&tab, &label, cv, p),
+        Some((cv, _)) => {
+            // Main Window のページの上には、URL バーがある。Detached Window のページは、Pane いっぱいに出す
+            let corners = if label == crate::caller::MAIN {
+                mac::Corners::Bottom
+            } else {
+                mac::Corners::All
+            };
+            mac::round_corners(cv, p.r, corners);
+            mac::back(cv);
+            mac::place(&tab, &label, cv, p, Some(mac::tint_back));
+        }
         None => mac::log_skipped("the page's view was not found"),
     })
     .map_err(|e| e.to_string())
@@ -156,6 +186,12 @@ pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Resu
     v.set_size(LogicalSize::new(p.w, p.h))
         .map_err(|e| e.to_string())
 }
+
+/// 画面が測った場所に、webview でない view を置く（Window の地のリキッドグラスの view。window_ground.rs）。
+#[cfg(target_os = "macos")]
+pub(crate) use mac::{
+    forget as forget_view, place as place_view, round_corners, set_screen, Corners,
+};
 
 /// 閉じた Window の画面を忘れる（macOS。その画面を基準に置いていたページも忘れる）。
 pub fn forget_screen(app: &AppHandle, screen: &str) {
@@ -193,12 +229,18 @@ mod mac {
 
     use block2::RcBlock;
     use objc2::rc::Retained;
-    use objc2::runtime::NSObjectProtocol;
-    use objc2::Message;
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification};
+    use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly, Message};
+    use objc2_app_kit::{
+        NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification, NSWindowOrderingMode,
+    };
     use objc2_foundation::{NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
+    use objc2_web_kit::WKWebView;
 
     use super::{excess, page_in_window, Excess, Placement, WindowRect};
+
+    /// view の枠を変えた後にすること（中身の大きさを、自分で決める view だけ）。
+    pub type Moved = Option<fn(&NSView)>;
 
     /// 置いているページ 1 つ。
     struct Page {
@@ -208,6 +250,7 @@ mod mac {
         place: Placement,
         /// 画面が場所を測ったときの、画面の view の余白（次に画面が測るまで、変わらないものとして使う）
         excess: Excess,
+        moved: Moved,
     }
 
     #[derive(Default)]
@@ -246,7 +289,7 @@ mod mac {
 
     /// view の枠が変わったら、ページを置き直す。見張りは、アプリが終わるまで外さない（Main Window の画面の view はアプリと
     /// 同じだけ生きる。Detached Window の画面の view は Window と一緒に無くなり、そのあと知らせは来ない。見張りの小さな
-    /// ブロックが、Browser tab を置いた Detached Window 1 つにつき 2 つ残る）。
+    /// ブロックが、Detached Window 1 つにつき 2 つ残る）。
     fn watch(view: &NSView) {
         view.setPostsFrameChangedNotifications(true);
         let block = RcBlock::new(|_: NonNull<NSNotification>| follow());
@@ -264,7 +307,7 @@ mod mac {
     }
 
     /// ページの view を、画面 `label` が測った場所に置き、覚える。
-    pub fn place(tab: &str, label: &str, view: &NSView, p: Placement) {
+    pub fn place(tab: &str, label: &str, view: &NSView, p: Placement, moved: Moved) {
         // ページを動かすのは、ここだけにする（wry は、親の大きさが変わると上の端に付いて動くようにしている）
         view.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
         let Some(screen) = PLACED.with(|pl| pl.borrow().screens.get(label).cloned()) else {
@@ -292,7 +335,7 @@ mod mac {
         };
         let e = kept.unwrap_or_else(|| excess(area.w, area.h, &p));
         log_place(area, &p, e, &screen);
-        apply(view, area, e, &p);
+        apply(view, area, e, &p, moved);
         PLACED.with(|pl| {
             pl.borrow_mut().pages.insert(
                 tab.to_string(),
@@ -301,9 +344,128 @@ mod mac {
                     screen: label.to_string(),
                     place: p,
                     excess: e,
+                    moved,
                 },
             );
         });
+    }
+
+    define_class!(
+        /// ページ（WKWebView）の中身の後ろに敷く view。いつも、ページの地と同じ色で塗る。
+        ///
+        /// 色は、AppKit が塗り直しを頼んできたとき（`updateLayer`）に決める。このときだけ、色を決めるのに使われる外観（ライト・ダーク）が、
+        /// view の今の外観とそろう。ほかのときに決めると、アプリを起動したときの外観の色になる。外観が替わったときも、AppKit が頼んでくる。
+        // SAFETY: NSView に、子クラスの決まりは無い。Drop は実装していない
+        #[unsafe(super(NSView))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "KisuiPageBack"]
+        struct PageBack;
+
+        impl PageBack {
+            #[unsafe(method(wantsUpdateLayer))]
+            fn wants_update_layer(&self) -> bool {
+                true
+            }
+
+            #[unsafe(method(updateLayer))]
+            fn update_layer(&self) {
+                // SAFETY: メインスレッドで、生きている view の親と公開の値を読み、layer（CALayer）の公開の値を変えるだけ
+                unsafe {
+                    let Some(page) = self.superview() else {
+                        return;
+                    };
+                    let layer: Option<Retained<AnyObject>> = msg_send![self, layer];
+                    if let (Some(wk), Some(layer)) = (page.downcast_ref::<WKWebView>(), layer) {
+                        let color = wk.underPageBackgroundColor().CGColor();
+                        let _: () = msg_send![&*layer, setBackgroundColor: &*color];
+                    }
+                }
+            }
+
+            #[unsafe(method(viewDidChangeEffectiveAppearance))]
+            fn appearance_changed(&self) {
+                // SAFETY: 型どおりに、親のクラスのものを呼ぶ
+                let _: () = unsafe { msg_send![super(self), viewDidChangeEffectiveAppearance] };
+                self.setNeedsDisplay(true);
+            }
+        }
+    );
+
+    impl PageBack {
+        fn new(mtm: MainThreadMarker) -> Retained<Self> {
+            // SAFETY: `-[NSView init]` の型どおりに呼ぶ
+            unsafe { msg_send![Self::alloc(mtm), init] }
+        }
+    }
+
+    /// ページの中身の後ろに敷いてある view。
+    fn backing(page: &NSView) -> Option<Retained<PageBack>> {
+        page.subviews()
+            .iter()
+            .find_map(|v| v.downcast::<PageBack>().ok())
+    }
+
+    /// ページの中身の後ろに、ページの地と同じ色の view を敷く（まだ無ければ）。
+    pub fn back(page: &NSView) {
+        if backing(page).is_some() {
+            return;
+        }
+        let v = PageBack::new(page.mtm());
+        v.setWantsLayer(true);
+        v.setFrame(page.bounds());
+        v.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        page.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None);
+    }
+
+    /// 後ろの view を、今のページの地の色で塗り直させる（ページを動かしたとき。ページの地の色は、読み込むたびに変わる）。
+    pub fn tint_back(page: &NSView) {
+        if let Some(v) = backing(page) {
+            v.setNeedsDisplay(true);
+        }
+    }
+
+    /// 丸める角。
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Corners {
+        All,
+        /// 下の 2 つ（上には URL バーがある、内蔵ブラウザのページ）
+        Bottom,
+    }
+
+    /// view の角を、半径 `r` で丸めて切る。もうその形なら、何もしない（場所が届くたびに呼ばれる）。
+    pub fn round_corners(view: &NSView, r: f64, corners: Corners) {
+        view.setWantsLayer(true);
+        // SAFETY: メインスレッドで、生きている view の layer（CALayer）を読み、公開の値を変えるだけ
+        unsafe {
+            let layer: Option<Retained<AnyObject>> = msg_send![view, layer];
+            let Some(layer) = layer else {
+                return;
+            };
+            // CACornerMask：1 が (minX, minY)、2 が (maxX, minY)、4 が (minX, maxY)、8 が (maxX, maxY)。
+            // 上下がひっくり返った layer（WKWebView は flipped な view）では、下が maxY
+            let flipped: bool = msg_send![&*layer, contentsAreFlipped];
+            let mask: usize = match corners {
+                Corners::All => 0b1111,
+                Corners::Bottom if flipped => 0b1100,
+                Corners::Bottom => 0b0011,
+            };
+            // 角が全部丸い view（面と、Detached Window のページ）は、丸みが 0 でも、枠で切る（面の中の view は、枠より大きい）
+            let clip = r > 0.0 || corners == Corners::All;
+            let had: (usize, f64, bool) = (
+                msg_send![&*layer, maskedCorners],
+                msg_send![&*layer, cornerRadius],
+                msg_send![&*layer, masksToBounds],
+            );
+            if had == (mask, r, clip) {
+                return;
+            }
+            let _: () = msg_send![&*layer, setMaskedCorners: mask];
+            let _: () = msg_send![&*layer, setCornerRadius: r];
+            let _: () = msg_send![&*layer, setMasksToBounds: clip];
+        }
     }
 
     /// 閉じたタブのページを忘れる（view を放し、もう置き直さない）。
@@ -335,7 +497,7 @@ mod mac {
                 else {
                     continue;
                 };
-                apply(&page.view, area, page.excess, &page.place);
+                apply(&page.view, area, page.excess, &page.place, page.moved);
             }
         });
     }
@@ -354,7 +516,7 @@ mod mac {
     }
 
     /// ページの view の枠を決めて当てる。Window に載っていない view（閉じたあとなど）には何もしない。
-    fn apply(view: &NSView, area: WindowRect, e: Excess, p: &Placement) {
+    fn apply(view: &NSView, area: WindowRect, e: Excess, p: &Placement, moved: Moved) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { view.superview() }) else {
             return;
@@ -366,6 +528,9 @@ mod mac {
         );
         if view.frame() != want {
             view.setFrame(want);
+            if let Some(moved) = moved {
+                moved(view);
+            }
         }
     }
 
@@ -495,6 +660,20 @@ mod tests {
         let r = page_in_window(rect(0.0, 0.0, 1300.0, 878.0), e, &p);
         assert_eq!(r, rect(300.0, 60.0, 1000.0, 750.0));
         assert_eq!(878.0 - (r.y + r.h), 28.0 + 40.0);
+    }
+
+    #[test]
+    fn a_plate_that_keeps_its_width_follows_only_the_height() {
+        // サイドバーの面。Window が横に 100、縦に 50 大きくなっても、幅は変わらず、高さだけ伸びる
+        let p = Placement {
+            fixed_w: true,
+            ..at(4.0, 4.0, 300.0, 792.0, 1200.0, 800.0)
+        };
+        let e = excess(1200.0, 800.0, &p);
+        assert_eq!(
+            page_in_window(rect(0.0, 0.0, 1300.0, 850.0), e, &p),
+            rect(4.0, 4.0, 300.0, 842.0)
+        );
     }
 
     #[test]

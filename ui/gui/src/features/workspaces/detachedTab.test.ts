@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
+import type { PaneMachine } from "../sessions/paneMachine.ts";
 import type { GwsState, PageRef, TabRef } from "./model.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
@@ -36,8 +37,12 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-/** Main Window の画面の側と、Window d1 の画面の側を、偽の殻でつなぐ。held は、Window d1 が持つ中身。 */
-async function pair(held: TabRef[], mixed: boolean) {
+/** Main Window の画面の側と、Window d1 の画面の側を、偽の殻でつなぐ。held は、Window d1 が持つ中身。machines は、帯に出すマシン。 */
+async function pair(
+  held: TabRef[],
+  mixed: boolean,
+  machines: Record<string, PaneMachine> = {},
+) {
   const [gws, setGws] = createSignal<GwsState>({
     list: [
       {
@@ -70,6 +75,7 @@ async function pair(held: TabRef[], mixed: boolean) {
       holder: (t) =>
         inD1().some((x) => refKey(x) === refKey(t)) ? "d1" : undefined,
       titleOf: (id) => `title of ${id}`,
+      machineOf: (target) => machines[target],
       setTree: (id, tree) => setGws((s) => setMixedTree(s, id, tree)),
       closePage: (r) => void closed.push(r),
     });
@@ -113,11 +119,24 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
           tabs: [TERM, PAGE],
           mixed: { id: "m1", tree: TREE },
           titles: { b1: "title of b1" },
+          machines: {},
         },
       },
     ]);
     assert.deepEqual(p.screen.refs(), [TERM, PAGE]);
     assert.deepEqual(p.screen.workspaces.currentGws()?.mixed?.[0].tree, TREE);
+    p.dispose();
+  });
+
+  it("中身のマシンの名前と色を渡す（ページのマシンと、その Window に無いマシンは渡さない）", async () => {
+    const vm = { label: "VM", color: "#fff000" };
+    const p = await pair([PAGE], false, { vm });
+    assert.deepEqual(p.delivered.at(-1)?.state.machines, {});
+    assert.equal(p.screen.machineOf("vm"), undefined);
+    p.setInD1([PAGE, DB]);
+    await settle();
+    assert.deepEqual(p.delivered.at(-1)?.state.machines, { vm });
+    assert.deepEqual(p.screen.machineOf("vm"), vm);
     p.dispose();
   });
 

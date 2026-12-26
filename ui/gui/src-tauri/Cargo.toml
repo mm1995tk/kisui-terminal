@@ -57,11 +57,17 @@ objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
   "std",
   "libc",
+  # Window の地のリキッドグラス（window_ground.rs）。古い macOS では NSVisualEffectView
+  "NSColor",
+  "NSGlassEffectView",
+  "NSGraphics",
   "NSPanel",
   "NSPasteboard",
   "NSResponder",
   "NSView",
+  "NSVisualEffectView",
   "NSWindow",
+  "objc2-core-foundation",
 ] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
   "std",

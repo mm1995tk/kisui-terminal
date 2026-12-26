@@ -1,0 +1,86 @@
+/* Window の地（WindowGround.tsx）。後ろに見えるものと、その上の 2 枚の面。面の見た目は ui/components/glass.css が決め、ここは場所だけを決める。
+   余白は 4 つ：Window の端 --window-edge・2 枚の面の間 --plate-between・グリッドの面の中 --plate-pad・Pane どうしの間 --pane-gap。
+   角の丸みは 2 段：中に置くもの --radius-18 と、面 --radius-plate */
+.window-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  /* ぼかした画像を、Window と同じ大きさ（100cqw × 100cqh）にするため */
+  container-type: size;
+  pointer-events: none;
+}
+
+/* 敷く画像。設定に書いてあれば、起動のときに ground.ts が --ground-image を差し替える */
+:root {
+  --ground-image: url("./night.svg");
+}
+html[data-appearance="light"] {
+  --ground-image: url("./day.svg");
+}
+.window-ground-image {
+  position: absolute;
+  inset: 0;
+  background: var(--ground-image) center / cover;
+}
+html[data-ground="desktop"] .window-ground-image {
+  display: none;
+}
+
+/* 面と、その後ろに敷くぼかした画像の場所 */
+.window-ground > [data-at] {
+  --plate-x: var(--window-edge);
+  position: absolute;
+  inset: var(--window-edge) var(--window-edge) var(--window-edge) var(--plate-x);
+}
+.window-ground > [data-plate="grid"] {
+  --glass-tone: var(--glass-well);
+}
+/* ぼかした画像は、面の角の形に切り、画像そのものは、下の画像と同じ場所（Window いっぱい）に重ねる */
+.window-ground-blur {
+  overflow: hidden;
+  border-radius: var(--radius-plate);
+}
+html[data-ground="desktop"] .window-ground-blur {
+  display: none;
+}
+.window-ground-blur > .window-ground-image {
+  inset: auto;
+  top: calc(-1 * var(--window-edge));
+  left: calc(-1 * var(--plate-x));
+  width: 100cqw;
+  height: 100cqh;
+  filter: var(--glass-blur);
+}
+
+/* サイドバーの面を、右へ余分に伸ばす分。幅そのもの（--sidebar-w-eff）を動かすと、ドラッグで幅を変える間、動きが毎回やり直しになって
+   面が付いてこないので、動かすのは伸ばす分だけにする */
+@property --plate-extend {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Main Window。サイドバーの幅（--sidebar-w-eff）と開閉は、.app にある */
+.app > .window-ground > [data-at="sidebar"] {
+  right: auto;
+  width: calc(var(--sidebar-w-eff) + var(--plate-extend));
+  transition: --plate-extend var(--switcher-move);
+}
+.app > .window-ground > [data-at="grid"] {
+  --plate-x: calc(
+    var(--window-edge) + var(--sidebar-w-eff) + var(--plate-between)
+  );
+}
+.app[data-sidebar="closed"] > .window-ground > [data-at="sidebar"] {
+  display: none;
+}
+.app[data-sidebar="closed"] > .window-ground > [data-at="grid"] {
+  --plate-x: var(--window-edge);
+}
+/* ワークスペースの一覧が出ている間は、右へ動いたタブの一覧（switcher.css）の下まで、サイドバーの面を伸ばす（右の丸い角を見せない） */
+.app:has(> .sidebar-column[data-switching="ws"])
+  > .window-ground
+  > [data-at="sidebar"] {
+  --plate-extend: var(--radius-plate);
+}

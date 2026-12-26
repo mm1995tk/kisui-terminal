@@ -287,6 +287,7 @@ export const en = {
   "notice.allowPaneTo.title": "Some allow_pane_to entries name no machine",
   "notice.allowPaneTo.text":
     "No machine has these names, so they allow nothing. Write the name of a machine ([[gui.machines]] name, or the ssh destination when it has no name), or local for this computer.",
+  "notice.windowImage.title": "Could not use the [gui.window] image",
   "notice.passkeySites.title": "Some passkey_sites entries are not used",
   "notice.passkeySites.text":
     "These entries are public suffixes (names under which anyone can have a subdomain, such as .com or .github.io), so they would copy the cookies of other people's sites too. kisui-terminal does not use them; the other entries work.",
@@ -694,7 +695,7 @@ export const en = {
   "place.termWindow.select": "Select the neighbor pane",
   "place.termWindow.focus": "Focus the selected pane and close the dialog",
   "place.termWindow.split":
-    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, and h j k l for the direction)",
+    "Split the selected pane (then t b B d m for what to open, a terminal if omitted, Tab for the machine, and h j k l for the direction)",
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",

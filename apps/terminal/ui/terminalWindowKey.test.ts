@@ -114,6 +114,15 @@ describe("分ける向きを待つ間のキー（s のあと）", () => {
     assert.equal(splitDirKey(key("d", { ctrlKey: true }), kinds), null);
   });
 
+  it("Tab で足す Pane のマシンを次に、Shift+Tab で前に替える", () => {
+    assert.deepEqual(splitDirKey(key("Tab")), { kind: "machine", to: "next" });
+    assert.deepEqual(splitDirKey(key("Tab", { shiftKey: true })), {
+      kind: "machine",
+      to: "prev",
+    });
+    assert.equal(splitDirKey(key("Tab", { ctrlKey: true })), null);
+  });
+
   it("ほかのキーと、修飾キーを重ねたものは受けない", () => {
     for (const k of ["s", "x", "Enter", "?", "z"])
       assert.equal(splitDirKey(key(k)), null, k);

@@ -1,0 +1,28 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'>
+<defs>
+<linearGradient id='a' x1='0' y1='0' x2='1' y2='1'>
+<stop offset='0' stop-color='#1b1638'/>
+<stop offset='.5' stop-color='#54466b'/>
+<stop offset='1' stop-color='#1a1030'/>
+</linearGradient>
+<linearGradient id='b' x1='0' y1='0' x2='.8' y2='1'>
+<stop offset='0' stop-color='#3a2a55'/>
+<stop offset='1' stop-color='#150d2c'/>
+</linearGradient>
+<linearGradient id='c' x1='0' y1='0' x2='1' y2='.7'>
+<stop offset='0' stop-color='#1c2450'/>
+<stop offset='.6' stop-color='#343b70'/>
+<stop offset='1' stop-color='#0c1030'/>
+</linearGradient>
+<linearGradient id='d' x1='0' y1='0' x2='1' y2='1'>
+<stop offset='0' stop-color='#6e5a7c'/>
+<stop offset='1' stop-color='#2a2044'/>
+</linearGradient>
+</defs>
+<rect width='1600' height='1000' fill='url(#a)'/>
+<path d='M420 0C300 260 420 620 760 1000H1240C1420 700 1360 260 1120 0Z' fill='url(#b)' stroke='#5a56a0' stroke-width='2'/>
+<path d='M0 260C260 330 420 560 520 1000H0Z' fill='url(#c)' stroke='#6d74c4' stroke-width='2'/>
+<path d='M150 0C210 150 330 260 520 330C560 250 640 130 760 0Z' fill='url(#d)'/>
+<path d='M1600 180C1280 300 1080 620 1010 1000H1600Z' fill='url(#d)' stroke='#8d7bb0' stroke-width='2'/>
+<path d='M1600 520C1420 600 1290 780 1250 1000H1600Z' fill='url(#c)' stroke='#6d74c4' stroke-width='2'/>
+</svg>

@@ -51,6 +51,11 @@ function withHost(
   return u.href;
 }
 
+/** http(s) のループバックの URL か（どのマシンにつなぐかで、開くページが変わるもの）。 */
+export const isLoopback = (url: string): boolean =>
+  // base は、aliasOf がどのホストにも別名と取り違えない、使えないホスト名
+  toAlias(url, "x.invalid") !== url;
+
 /** ループバックの URL を、別名の URL にする。ほかの URL はそのまま返す。 */
 export const toAlias = (url: string, base: string): string =>
   withHost(url, (h) => aliasOf(h, base));

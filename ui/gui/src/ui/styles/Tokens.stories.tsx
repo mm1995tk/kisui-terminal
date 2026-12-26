@@ -10,6 +10,10 @@ import { parseTokens, type Token } from "./tokens.ts";
 
 const all = parseTokens(css);
 
+/** 広さを決める値（余白と、帯の高さ） */
+const LENGTHS =
+  /^--(?:window-edge|plate-|pane-(?:gap|page-inset|radius|head-h))/;
+
 /** 値の見本。名前の頭で、色・余白・字・角などを見分ける */
 function Sample(props: { token: Token }): JSX.Element {
   const n = props.token.name;
@@ -56,6 +60,14 @@ function Sample(props: { token: Token }): JSX.Element {
         style={{ ...box, background: "var(--color-surface)", "box-shadow": v }}
       />
     );
+  if (LENGTHS.test(n))
+    return (
+      <div
+        style={{ width: v, height: "12px", background: "var(--color-accent)" }}
+      />
+    );
+  if (n.endsWith("-blur") || n.endsWith("-weight") || n.includes("-lightness"))
+    return <span />;
   if (n === "--state-disabled-opacity")
     return (
       <div style={{ ...box, background: "var(--color-accent)", opacity: v }} />
@@ -93,7 +105,13 @@ function TokenTable(props: { prefixes: string[] }): JSX.Element {
   const resolved = (name: string) =>
     getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return (
-    <div style={{ padding: "var(--space-16)" }}>
+    <div
+      style={{
+        padding: "var(--space-16)",
+        background: "var(--color-bg)",
+        color: "var(--color-text)",
+      }}
+    >
       <For each={groups}>
         {(g) => (
           <section style={{ "margin-bottom": "var(--space-16)" }}>
@@ -156,9 +174,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 色の役割（地・字・縁・主の操作・幕・影）。パレット（theme.css）の上に名前を付けたもの。 */
+/** 色の役割（地・字・縁・印の青・幕・ボタン・影）。パレット（theme.css）の上に名前を付けたもの。 */
 export const Colors: Story = {
-  render: () => <TokenTable prefixes={["--color-", "--shadow-"]} />,
+  render: () => (
+    <TokenTable prefixes={["--color-", "--button-", "--shadow-"]} />
+  ),
 };
 
 /** 状態（hover・フォーカス・選択・無効と処理中・成功・警告・失敗）と、接続の状態。 */
@@ -166,9 +186,16 @@ export const States: Story = {
   render: () => <TokenTable prefixes={["--state-", "--connection-"]} />,
 };
 
-/** 余白の段。部品の余白はこの中から選ぶ。 */
+/** リキッドグラスの面の値と、Pane の値。面そのものは components/Glass。 */
+export const Glass: Story = {
+  render: () => <TokenTable prefixes={["--glass-", "--pane-"]} />,
+};
+
+/** 余白の段（部品の余白はこの中から選ぶ）と、Window の余白。 */
 export const Spacing: Story = {
-  render: () => <TokenTable prefixes={["--space-"]} />,
+  render: () => (
+    <TokenTable prefixes={["--space-", "--window-edge", "--plate-"]} />
+  ),
 };
 
 /** 字（字の並び・大きさ・太さ・行の高さ）。見本の文は story を出すときの言語で引く。 */

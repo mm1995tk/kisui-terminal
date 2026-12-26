@@ -16,7 +16,8 @@ import {
 } from "#gui/ui/styles/monoFont.ts";
 import type { TermLink, TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
-import { ProxyMark } from "#gui/ui/components/ProxyMark.tsx";
+import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
+import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
@@ -56,9 +57,11 @@ export function TerminalView(props: {
   active?: boolean;
   /** 隠すか。フォーカスしている欄だけを出しているときの、ほかの欄（隠しても中身は動き続ける） */
   hidden?: boolean;
-  /** 欄の名前（kisui pane title）。あれば欄の上に細い帯で出す */
+  /** 欄のマシン。あれば、欄の上の端の帯に、色と名前を出す */
+  machine?: PaneMachine;
+  /** 欄の名前（kisui pane title）。あれば同じ帯に出す */
   name?: string;
-  /** 欄の通信を記録しているか（プロキシに通している）。欄の上の細い帯に印を出す */
+  /** 欄の通信を記録しているか（プロキシに通している）。同じ帯に印を出す */
   proxied?: boolean;
   /** 欄の位置（分割の木から決めた、親の中の left・top・width・height） */
   place?: Record<string, string>;
@@ -362,16 +365,19 @@ export function TerminalView(props: {
       hidden={props.hidden}
       style={props.place}
       onFocusIn={() => props.onFocus?.()}
+      onMouseDown={(e) => {
+        // 上の端の帯と、端末のまわりの余白を押しても、この端末にキーを向ける（端末の中は、coneko-term が受ける）
+        if (host.contains(e.target as Node)) return;
+        e.preventDefault();
+        term.focus();
+      }}
     >
-      <Show when={props.name || props.proxied}>
-        <div class="terminal-head">
-          <span class="terminal-name" title={props.name}>
-            {props.name}
-          </span>
-          <Show when={props.proxied}>
-            <ProxyMark />
-          </Show>
-        </div>
+      <Show when={props.machine || props.name || props.proxied}>
+        <PaneHead
+          machine={props.machine}
+          name={props.name}
+          proxied={props.proxied}
+        />
       </Show>
       {/* coneko-term の、打ったものを受ける見えない textarea がこの中に入る */}
       <div class="terminal-host" ref={host} data-keys-only="" />
