@@ -29,6 +29,7 @@ func (a *Core) Apply(fn func() []Effect) []Effect {
 func (a *Core) round(effs []Effect) []Effect {
 	a.KeepTransients()
 	a.settlePanes()
+	a.findTab()
 	a.syncHeads()
 	a.leaveReadOnly()
 	a.tellRefused()
@@ -141,7 +142,7 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) })
 	}
 	if a.finding() {
-		return a.onSide(func(t *Tab) []Effect { return a.handleFindKey(t, in) })
+		return a.onSide(func(*Tab) []Effect { return a.handleFindKey(in) })
 	}
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {

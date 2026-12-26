@@ -34,29 +34,54 @@ func (a *Core) OpenFind(t *Tab, backward bool) []Effect {
 // finding reports whether the find box has the keys.
 func (a *Core) finding() bool { return a.Find.Open && a.Focus == FocusEditor }
 
-// handleFindKey handles a key while the find box has the keys, which searches t: a
-// key of its table (AreaFind), or one typed into it.
-func (a *Core) handleFindKey(t *Tab, in keys.Key) []Effect {
+// findTab is the tab whose text the open find box searches: the one that the cursor is
+// in, which may be another than the box was opened on, since a file is opened and closed
+// without a key or a press too (by another process, by an agent). It is nil when the box
+// is closed, and closes it when there is no text for it (an image, no tab). What reads
+// the box together with a text gets the text here.
+func (a *Core) findTab() *Tab {
+	if !a.Find.Open {
+		return nil
+	}
+	t := a.sideTab()
 	if !t.IsText() {
-		a.Find.Leave() // the text went away under it
+		a.Find.Close()
 		return nil
 	}
 	a.Find.On(t.Buf)
+	return t
+}
+
+// handleFindKey handles a key while the find box has the keys: a key of its table
+// (AreaFind), or one typed into it.
+func (a *Core) handleFindKey(in keys.Key) []Effect {
+	if a.findTab() == nil {
+		return nil
+	}
 	if effs, handled := a.areaKey(AreaFind, in.String()); handled {
 		return effs
 	}
-	return a.findInput(t, in)
+	return a.findInput(in)
 }
 
-// findInput passes a key or a paste to the find box, which searches t.
-func (a *Core) findInput(t *Tab, in keys.Event) []Effect {
-	a.Find.On(t.Buf)
+// findInput passes a key or a paste to the find box.
+func (a *Core) findInput(in keys.Event) []Effect {
+	t := a.findTab()
+	if t == nil {
+		return nil
+	}
 	return a.found(t, a.Find.Type(a.pasted(in)))
 }
 
 // inFind is what a key of the find box runs.
 func inFind(do func(x *find.Box) []find.Outcome) func(a *Core) []Effect {
-	return func(a *Core) []Effect { return a.found(a.sideTab(), do(&a.Find)) }
+	return func(a *Core) []Effect {
+		t := a.findTab()
+		if t == nil {
+			return nil
+		}
+		return a.found(t, do(&a.Find))
+	}
 }
 
 // found does what the outcomes of the find box, which searches t, ask of the editor.
@@ -110,10 +135,11 @@ func (a *Core) showHit(t *Tab, row int) {
 // LeaveFind closes the find box because the person goes on elsewhere: a press outside
 // it does what Enter does.
 func (a *Core) LeaveFind() []Effect {
-	if !a.Find.Open {
+	t := a.findTab()
+	if t == nil {
 		return nil
 	}
-	return a.found(a.sideTab(), a.Find.Leave())
+	return a.found(t, a.Find.Leave())
 }
 
 // ---- the matches in the text ----
@@ -241,8 +267,10 @@ func (a *Core) pressFind(list, row int) []Effect {
 	}
 	a.Focus = FocusEditor
 	key := lists[list][row].Key
-	return a.onSide(func(t *Tab) []Effect {
-		a.Find.On(t.Buf)
+	return a.onSide(func(*Tab) []Effect {
+		if a.findTab() == nil {
+			return nil
+		}
 		effs, _ := a.areaKey(AreaFind, key)
 		return effs
 	})

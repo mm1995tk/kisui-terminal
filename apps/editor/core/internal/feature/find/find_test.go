@@ -166,3 +166,33 @@ func TestLeave(t *testing.T) {
 		t.Errorf("at no match: %+v", d)
 	}
 }
+
+// Another text comes under the open box, and the text of the box changes: it is at a
+// match only if one is selected, and Enter goes to the one after the cursor.
+func TestOnAnotherText(t *testing.T) {
+	first, second := text("a a a"), text("b a a")
+	x := open(first, false, nil, "a")
+	follow(first, x.Move(1))
+	from := at(second, 0, 3)
+	x.On(second)
+	if x.At != -1 || second.Cur != from {
+		t.Fatalf("at match %d, the cursor at %v", x.At, second.Cur)
+	}
+	if d := follow(second, x.Decide()); d == nil || x.Open || d.From != from || second.SelectedText() != "a" || second.Cur.Col != 5 {
+		t.Errorf("Enter: %+v, open %v, the cursor at %v", d, x.Open, second.Cur)
+	}
+
+	at(first, 0, 0)
+	x = open(first, false, nil, "a")
+	follow(first, x.Move(-1))
+	x.On(first)
+	if x.At != 2 {
+		t.Errorf("on the same text: at match %d", x.At)
+	}
+	at(first, 0, 0)
+	first.Insert("a ")
+	x.On(first)
+	if x.At != -1 {
+		t.Errorf("after a change: at match %d", x.At)
+	}
+}
