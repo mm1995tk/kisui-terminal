@@ -12,11 +12,22 @@
 .ed-probe {
   font: var(--ed-font-size) / var(--ed-row) var(--ed-font);
   font-variant-ligatures: none;
+  /* 「り、」のような組で字を寄せると、後ろの桁がずれる */
+  font-kerning: none;
 }
 
 .ed-probe {
   position: absolute;
   visibility: hidden;
+  white-space: pre;
+}
+
+/* 置いたままにする .ed-probe の入れ物。外をスクロールさせない */
+.ed-probes {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .ed-root {
@@ -40,9 +51,14 @@
 
 /* == 文字 == */
 
-/* 送り幅が 1em の全角の 1 文字を、半角 2 つ分の幅にする */
+/* 全角の 1 文字を、半角 2 つ分の幅にする。足す字の間は、代わりに出る字の幅で変わるので、測って渡す（cellSize.ts）。
+   渡されない所（kisui のサイドバー）では、送り幅を 1em とみなす */
 .ed-wide {
-  letter-spacing: calc(2ch - 1em);
+  letter-spacing: var(--ed-wide-gap, calc(2ch - 1em));
+}
+
+.ed-bold > .ed-wide {
+  letter-spacing: var(--ed-wide-gap-bold, calc(2ch - 1em));
 }
 
 /* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる。
@@ -750,7 +766,7 @@
   padding: 0;
   overflow: hidden;
   font: inherit;
-  letter-spacing: calc(2ch - 1em);
+  letter-spacing: var(--ed-wide-gap, calc(2ch - 1em));
   color: var(--ed-editor-fg);
   white-space: pre;
   resize: none;

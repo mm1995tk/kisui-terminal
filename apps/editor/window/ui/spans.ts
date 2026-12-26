@@ -1,8 +1,9 @@
 // 色の付いた文字の並び（Span）の DOM を作る。スクロールの途中でも作るので、Solid の部品にせず、見た目ごとの見本の <span> を写して
 // （cloneNode）組み立てる。
 
-import { runsOf, type Run } from "../features/cells.ts";
+import { apart, runsOf, type Run } from "../features/cells.ts";
 import type { Span } from "../features/wire.ts";
+import { oddWidths } from "./cellSize.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */
 export function colorOf(
@@ -13,10 +14,14 @@ export function colorOf(
   return name.startsWith("#") ? name : colors[name];
 }
 
+let odd: ((c: string) => boolean) | undefined;
+
 /** s の文字を、幅の決まった区間に分けて el に入れる。 */
 function fill(el: HTMLElement, s: Span): void {
   const runs: Run[] =
-    s.w === undefined ? runsOf(s.s) : [{ kind: "box", s: s.s, w: s.w }];
+    s.w === undefined
+      ? apart(runsOf(s.s), (odd ??= oddWidths()))
+      : [{ kind: "box", s: s.s, w: s.w }];
   if (runs.every((r) => r.kind === "plain")) {
     el.textContent = s.s;
     return;
@@ -51,7 +56,10 @@ export class SpanMaker {
       const st = sample.style;
       st.color = colorOf(this.colors, s.fg) ?? "";
       st.background = colorOf(this.colors, s.bg) ?? "";
-      if (s.b) st.fontWeight = "700";
+      if (s.b) {
+        st.fontWeight = "700";
+        sample.className = "ed-bold";
+      }
       if (s.i) st.fontStyle = "italic";
       const line = [s.u && "underline", s.x && "line-through"].filter(Boolean);
       if (line.length > 0) st.textDecoration = line.join(" ");

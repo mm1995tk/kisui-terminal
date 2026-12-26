@@ -7,7 +7,7 @@ import type { Span } from "./wire.ts";
 /**
  * 区間の種類。
  * - plain：等幅の字にある文字。そのまま並べれば、1 文字が 1 桁の幅になる
- * - wide：送り幅が 1em の全角の文字。字の間を足して、1 文字を 2 桁の幅にする
+ * - wide：送り幅のそろった全角の文字。字の間を足して、1 文字を 2 桁の幅にする
  * - box：等幅の字に無い文字 1 つ（絵文字・アイコン・記号・結合した字）。送り幅が分からないので、w 桁の箱に入れる
  */
 export interface Run {
@@ -21,7 +21,7 @@ const ASCII = /^[\x20-\x7e]*$/;
 /** JetBrains Mono（同梱の 4 つの太さと斜体の全部）にあり、1 桁の幅で並ぶ文字。無い文字は代わりの字で出て、幅が分からない。 */
 export const PLAIN =
   /^[\x20-\x7e\xa0-\xac\xae-\u0131\u0134-\u017f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03cf\u0401-\u040c\u040e-\u044f\u0451-\u045c\u045e\u045f\u0490-\u0493\u1ea0-\u1ef9\u2010\u2013\u2014\u2016\u2018-\u2022\u2024\u2026\u2030\u2032-\u2034\u2039\u203a\u203c-\u203f\u2190-\u2193\u2500-\u259f]$/;
-/** 送り幅が 1em の、全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、1em でないので入れない。 */
+/** 代わりの字で出て、送り幅がそろう全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、幅が違うので入れない。 */
 export const FULL =
   /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe61\ufe63-\ufe6f\uff00-\uff5a\uff5c\uff5e-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
 
@@ -76,6 +76,26 @@ export function runsOf(s: string): Run[] {
     } else out.push({ kind, s: g, w });
   }
   return out;
+}
+
+/** 区間 runs の全角の並びから、送り幅が違う（odd）文字を、1 つずつの箱に分ける。 */
+export function apart(
+  runs: readonly Run[],
+  odd: (c: string) => boolean,
+): Run[] {
+  return runs.flatMap((r) => {
+    if (r.kind !== "wide") return [r];
+    const out: Run[] = [];
+    for (const c of r.s) {
+      const kind = odd(c) ? "box" : "wide";
+      const last = out.at(-1);
+      if (kind === "wide" && last?.kind === "wide") {
+        last.s += c;
+        last.w += 2;
+      } else out.push({ kind, s: c, w: 2 });
+    }
+    return out;
+  });
 }
 
 /** s の幅（桁）。 */
