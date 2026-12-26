@@ -103,6 +103,7 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 - 閉じる：`detached_window_close`（Main Window の画面だけ）。利用者が Window の閉じるボタンで閉じたときも含めて、閉じたら殻がラベルを忘れ、`detached-window-closed` を Main Window の画面に知らせる。タブを持ったまま閉じたら、そのタブも閉じる。
 - Window を探すのは `get_window`。tauri の `get_webview_window`・`webview_windows` は、webview が 1 つだけの Window しか返さないので、Browser tab のページ（子の webview）を置いた Window を見つけられない。
 - 前に出す：`detached_window_focus`（Main Window の画面だけ）。
+- 出てすぐに、キーが効く（macOS）：キーの行き先は、いつも画面かページの webview にする（`first_responder.rs`。Main Window も同じ）。tao は、Window を初めて見せたときと、フルスクリーンを出たときに、キーを画面にもページにも渡さない自分の view に、行き先を移すため。画面は、キーが来たら（`window` の `focus`）、キーを向けている Pane に向け直す。
 - Main Window が閉じたら、殻が Detached Window を全部閉じる（残るとアプリが終わらない）。
 - macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。Terminal tab を置いた Detached Window では、その Window の画面が、キーを向けているペインを閉じる（下の「Terminal tab を移す」）。ほかは、今は何もしない（Database tab を置いた Detached Window でも）。Browser tab を置いた Detached Window でも、何もしない（Main Window で Browser tab を出している間の Cmd+W が、何も閉じないのと同じ）。
 
@@ -126,6 +127,7 @@ Browser tab のページ（子の webview。`browser.rs`）を、Main Window か
 - **Detached Window の画面**は、ページを出す四角（ページだけの Window では画面いっぱい。並べているときは、その Pane の中）を測って `detached_browser_bounds` で殻に渡し（殻は置いて見せる）、`detached_browser_focus` でキーをページに向ける。隠すのは `detached_browser_hide`（1 つの Pane だけを出している間・Dialog の間）。どれもタブの id を受け取り、呼んだ Window が今持っているタブのページだけを動かす。画面が動き出す前にページが置かれることも、あとで置かれることもあるので、画面は動き出したときに 1 回置き、殻は置いたときに `detached-window-browser-held` を送る（画面はそれでもう 1 回置く）。
 - **置き場所**：決め方は Main Window と同じで、`browser_frame.rs` が受け持つ（[browser-and-proxy.md](browser-and-proxy.md) の「ページを置く座標」）。macOS は、ページごとに「どの Window の画面の view を基準にするか」を覚え、その view の枠が変わったら置き直す（Detached Window の大きさを変えると、ページも合う）。Linux は、画面が大きさの変化を見て置き直す。
 - **ページからの知らせ**は、全部の webview には送らない（`emit` を使わず `emit_to`）。
+  - ページの地の色も、そのタブを今持っている Window の画面にだけ送る（`browser-ground`・`detached-window-browser-ground`。[browser-and-proxy.md](browser-and-proxy.md) の「ページを置く座標」）。
   - キー（リーダーと Shortcut。`kisui-key:`）は、そのタブを今持っている Window の画面にだけ送り、キーもその画面に向ける。Main Window なら `browser-key`、Detached Window なら `detached-window-browser-key`。Detached Window の画面は、受けたキーを Detached Window のリーダー（下の「利用者に見える操作」）に渡し、リーダーに入らないキーなら、キーをページに戻す。Main Window の画面には届かないので、Detached Window のページで押したリーダーが、見えていない Main Window の操作を動かすことはない。
   - タブの状態（URL・題・読み込み中か・戻る先と進む先・favicon・読み込みの失敗・ページの Esc・ページが開いた新しい Window・ページが自分を閉じた）とダウンロードは、Main Window の画面にだけ送る。状態の持ち主が Main Window の画面だから（サイドバーのタブの行の題、覚えるタブの URL は、タブが Detached Window にある間も変わり続ける）。Detached Window の画面に URL バーなどを足すときは、上の「中継の形」のとおり、Main Window の画面から殻を通して渡す。
 - **ページが開く新しい Window**（`target=_blank`・`window.open`）は、開いた元が Detached Window にあっても、今までどおり Main Window のワークスペースのタブにする。

@@ -17,6 +17,10 @@
 //!   スレッド（`poll_history`。`watch_history` が始める）が一定の間隔で読み、変わったときだけ `browser-history` を送る（#450。URL バーの
 //!   ←・→ を押せない見た目にする）。読み込みを見る間だけでなく、`pushState` のように読み込みも題の変化も伴わない履歴の変化にも
 //!   追いつくため。タブごとに 1 本なので、読んだ順に送る。WebView が無くなったらやめる。
+//! - 同じスレッドで、ページの地の色（macOS の `underPageBackgroundColor`）も読み、変わったら、そのタブを今持っている Window の画面に
+//!   送る（`browser-ground`・`detached-window-browser-ground`）。Window の大きさを変える間、ページの枠が画面より 1 コマ遅れると、
+//!   ページの後ろの、画面の側の地が見える。そこを同じ色で塗るため。ページを置き直したら、もう一度送る（画面が、聞き始める前に
+//!   届いた分を取りこぼさないように。`resend_ground`）。
 //! - ページの Esc は、ページのスクリプトが「Esc が押された」とだけ殻に知らせる（browser_keys.js）。殻はそれを画面に
 //!   そのまま渡し、止めるかどうかは画面が決める（読み込み中のタブだけ止める）。
 
@@ -25,12 +29,15 @@ use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Emitter, Manager, Webview};
 
 /// 読み込み中か・進み具合が変わった知らせ（画面へ）。
 const EVENT_LOADING: &str = "browser-loading";
 /// 戻る先・進む先があるかの知らせ（画面へ）。
 const EVENT_HISTORY: &str = "browser-history";
+/// ページの地の色の知らせ（Main Window の画面へ・Detached Window の画面へ）。
+const EVENT_GROUND: &str = "browser-ground";
+const EVENT_DETACHED_GROUND: &str = "detached-window-browser-ground";
 /// ページで Esc が押された知らせ（画面へ）。
 pub const EVENT_ESCAPE: &str = "browser-escape";
 
@@ -59,6 +66,14 @@ struct History {
     forward: bool,
 }
 
+/// ページの地の色の知らせの中身。
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+struct Ground {
+    tab: String,
+    /// `#rrggbb`
+    color: String,
+}
+
 /// ページで Esc が押された知らせ（`browser-escape`）の中身。どのタブで押されたか。
 #[derive(Serialize, Clone, Debug)]
 pub struct Escape {
@@ -77,6 +92,8 @@ enum Sample {
         progress: u8,
         back: bool,
         forward: bool,
+        /// ページの地の色（`#rrggbb`）。読めない OS では None
+        ground: Option<String>,
     },
 }
 
@@ -186,6 +203,33 @@ fn emit_history(app: &AppHandle, tab: &str, back: bool, forward: bool) {
     );
 }
 
+/// 地の色を送ったタブ → 送った先の画面と、送った色。
+fn ground_sent() -> &'static Mutex<HashMap<String, (String, String)>> {
+    static SENT: OnceLock<Mutex<HashMap<String, (String, String)>>> = OnceLock::new();
+    SENT.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// タブのページを置き直した。地の色を、次に読んだときに、もう一度送る。
+pub fn resend_ground(tab: &str) {
+    lock(ground_sent()).remove(tab);
+}
+
+/// ページの地の色 `color` を、タブを今持っている Window の画面に送る（前と同じ画面に、同じ色を送ってあれば、送らない）。
+fn emit_ground(app: &AppHandle, tab: &str, color: String) {
+    let screen = crate::browser::screen_of(app, tab);
+    let now = (screen.clone(), color.clone());
+    if lock(ground_sent()).insert(tab.to_string(), now.clone()) == Some(now) {
+        return;
+    }
+    let event = if screen == crate::caller::MAIN {
+        EVENT_GROUND
+    } else {
+        EVENT_DETACHED_GROUND
+    };
+    let tab = tab.to_string();
+    let _ = app.emit_to(screen.as_str(), event, Ground { tab, color });
+}
+
 /// 履歴を見ているタブ。同じタブを 2 つ見ない（見張りが 2 本あると、読んだ順に送れない）。
 fn history_watched() -> &'static Mutex<std::collections::HashSet<String>> {
     static W: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
@@ -208,13 +252,22 @@ fn poll_history(app: &AppHandle, tab: &str) {
         match sample(app, tab) {
             Sample::Missing => {
                 lock(history_watched()).remove(tab);
+                resend_ground(tab);
                 return;
             }
             Sample::Busy => {}
-            Sample::Read { back, forward, .. } => {
+            Sample::Read {
+                back,
+                forward,
+                ground,
+                ..
+            } => {
                 if last != Some((back, forward)) {
                     last = Some((back, forward));
                     emit_history(app, tab, back, forward);
+                }
+                if let Some(color) = ground {
+                    emit_ground(app, tab, color);
                 }
             }
         }
@@ -246,6 +299,7 @@ fn read(pv: &tauri::webview::PlatformWebview) -> Sample {
         progress: percent(w.estimated_load_progress()),
         back: w.can_go_back(),
         forward: w.can_go_forward(),
+        ground: None,
     }
 }
 
@@ -269,7 +323,33 @@ fn read(pv: &tauri::webview::PlatformWebview) -> Sample {
         progress: percent(progress),
         back,
         forward,
+        ground: ground(w),
     }
+}
+
+/// ページの地の色（ページの中身の後ろに見える色。ページが決めていなければ、WebKit の地の色で、ライト・ダークで変わる）。
+#[cfg(target_os = "macos")]
+fn ground(w: &objc2_web_kit::WKWebView) -> Option<String> {
+    use objc2_app_kit::{NSAppearanceCustomization, NSColorSpace};
+
+    let color = std::cell::Cell::new(None);
+    let read = || {
+        // SAFETY: WKWebView の公開の値を読むだけ。メインスレッド
+        let c = unsafe { w.underPageBackgroundColor() }
+            .colorUsingColorSpace(&NSColorSpace::sRGBColorSpace());
+        color.set(c.map(|c| hex([c.redComponent(), c.greenComponent(), c.blueComponent()])));
+    };
+    // ライト・ダークで変わる色は、今の外観で決めさせる
+    w.effectiveAppearance()
+        .performAsCurrentDrawingAppearance(&block2::StackBlock::new(read));
+    color.take()
+}
+
+/// 色（0.0〜1.0 の赤・緑・青）を `#rrggbb` に。
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn hex(rgb: [f64; 3]) -> String {
+    let [r, g, b] = rgb.map(|n| (n.clamp(0.0, 1.0) * 255.0).round() as u8);
+    format!("#{r:02x}{g:02x}{b:02x}")
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -306,6 +386,12 @@ fn stop_native(_: &tauri::webview::PlatformWebview) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_color_is_written_as_the_screen_reads_it() {
+        assert_eq!(hex([1.0, 1.0, 1.0]), "#ffffff");
+        assert_eq!(hex([0.11, 0.0, 1.2]), "#1c00ff");
+    }
 
     #[test]
     fn percent_is_clamped() {

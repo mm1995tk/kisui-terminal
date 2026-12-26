@@ -162,6 +162,11 @@ export interface BrowserOs {
   onTabEscape(h: (e: { tab: string }) => void): Promise<Off>;
   /** ページにキーが来た（ページを押した・画面がキーを向けた。#753）。並べているほかの Pane から、キーの行き先の印を移すのに使う。 */
   onTabFocus(h: (e: { tab: string }) => void): Promise<Off>;
+  /**
+   * ページの地の色（ページの中身の後ろに見える色。CSS の色）。変わったときと、ページを置き直したあとに来る。macOS だけ。
+   * 画面は、ページの後ろを同じ色で塗る（ページの枠が画面より遅れて動いても、すき間に暗い地が見えないように）。
+   */
+  onTabGround(h: (e: { tab: string; color: string }) => void): Promise<Off>;
   /** ページの題が変わった。 */
   onTabTitle(h: (e: { tab: string; title: string }) => void): Promise<Off>;
   /**

@@ -93,6 +93,8 @@ async function setup({ native = false } = {}) {
   const area = { left: 0, width: 400 };
   /** 殻から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
+  /** 殻から、ページの地の色を知らせる */
+  let tellGround: (e: { tab: string; color: string }) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
   const [shown, setShown] = createSignal<readonly string[]>(["b1"]);
   const tab: BrowserTab = {
@@ -130,6 +132,10 @@ async function setup({ native = false } = {}) {
         },
         onTabFocus: (h) => {
           tell = (tab) => h({ tab });
+          return Promise.resolve(() => {});
+        },
+        onTabGround: (h) => {
+          tellGround = h;
           return Promise.resolve(() => {});
         },
         zoomTab: done,
@@ -177,6 +183,7 @@ async function setup({ native = false } = {}) {
     focused,
     pressed,
     tell: (id: string) => tell(id),
+    tellGround: (tab: string, color: string) => tellGround({ tab, color }),
     setActive,
     setShown,
     tick,
@@ -185,6 +192,29 @@ async function setup({ native = false } = {}) {
     dispose,
   };
 }
+
+describe("ページの地の色", () => {
+  it("ページを見せている間だけ伝える。Dialog で隠している間は伝えない（案内の文の後ろは、いつもの地）", async () => {
+    const s = await setup();
+    assert.equal(s.views.statusOf("b1").ground, undefined);
+    s.tellGround("b1", "#ffffff");
+    assert.equal(s.views.statusOf("b1").ground, "#ffffff");
+    page.dialog = true;
+    await s.tick();
+    assert.equal(s.views.statusOf("b1").ground, undefined);
+    page.dialog = false;
+    await s.painted();
+    assert.equal(s.views.statusOf("b1").ground, "#ffffff");
+    s.dispose();
+  });
+
+  it("まだ作っていないページの色は伝えない", async () => {
+    const s = await setup();
+    s.tellGround("b2", "#112233");
+    assert.equal(s.views.statusOf("b2").ground, undefined);
+    s.dispose();
+  });
+});
 
 describe("ページにキーを向ける", () => {
   it("Dialog の間に頼まれたら、閉じてページが出たときに向ける", async () => {

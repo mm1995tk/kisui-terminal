@@ -1,0 +1,17 @@
+/* どの Window の画面（Main Window・Detached Window・クリップボードの履歴）にも効く、字と入力欄の土台。値は tokens.css の役割、
+   字は fonts.ts で同梱したもの。index.tsx が最初に読む。Window ごとの割り付けは、それぞれの CSS（layout.css など）に書く */
+body {
+  font: var(--text-body) var(--font-ui);
+  color: var(--color-text);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: var(--color-accent-text);
+}

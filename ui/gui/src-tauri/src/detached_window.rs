@@ -331,7 +331,9 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
     // 失敗したら、作った Window を閉じてから返す。残すと、呼んだ側がラベルを忘れたあとも見えない Window が残り、
     // Main Window を閉じてもアプリが終わらない（close_all は覚えているラベルの Window だけを閉じる）
     #[cfg(target_os = "macos")]
-    if let Err(e) = crate::fill_window(app, label) {
+    if let Err(e) = crate::fill_window(app, label)
+        .and_then(|()| crate::first_responder::keep_in_web_view(app, label))
+    {
         let _ = _window.destroy();
         return Err(e);
     }

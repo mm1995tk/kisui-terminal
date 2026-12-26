@@ -15,6 +15,7 @@ import { T } from "#gui/i18n/index.ts";
 import { Button } from "#gui/ui/components/Button.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
+import { PageGround } from "./PageGround.tsx";
 import type { PageViews } from "./pageViews.ts";
 import { UrlBar } from "./UrlBar.tsx";
 import "#base/panes/pane.css";
@@ -66,6 +67,11 @@ export function BrowserPane(props: {
     if (s.view === "failed") return T("browser.failed", { url: props.tab.url });
     return s.hiddenBy === "covered" ? T("browser.hidden") : "";
   };
+  /** ページの後ろに塗る、ページの地の色。ここに案内を出している間は塗らない */
+  const ground = () =>
+    newTab() || props.tab.detached || props.tab.loadError
+      ? undefined
+      : status().ground;
   return (
     <div
       class="pane browser-area"
@@ -82,6 +88,7 @@ export function BrowserPane(props: {
         focusUi.focusTerminal();
       }}
     >
+      <PageGround color={ground()} bar />
       <Show
         when={props.tab.loadError}
         fallback={

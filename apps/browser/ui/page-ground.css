@@ -1,0 +1,20 @@
+/* 内蔵ブラウザのページのすぐ後ろの地（PageGround.tsx）。形は、ページ（overlay.ts の insidePane と pageRadius）と同じ */
+.page-ground {
+  position: absolute;
+  inset: var(--pane-page-inset);
+  border-radius: var(--pane-page-radius);
+  pointer-events: none;
+}
+.page-ground[data-bar] {
+  top: var(--pane-head-h);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.page-ground[data-alone] {
+  inset: 0;
+  border-radius: 0;
+}
+/* 画面をページの前に出している間（macOS）は、後ろのページを透かす */
+html[data-page-overlay] .page-ground {
+  display: none;
+}

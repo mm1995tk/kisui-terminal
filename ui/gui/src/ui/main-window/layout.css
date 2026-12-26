@@ -16,23 +16,6 @@ body {
   overscroll-behavior: none;
 }
 
-/* ページ全体の土台（値は ui/styles/tokens.css の役割。字は fonts.ts で同梱したもの）。地は塗らない（modules/window-ground/ が敷く） */
-body {
-  font: var(--text-body) var(--font-ui);
-  color: var(--color-text);
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-a {
-  color: var(--color-accent-text);
-}
-
 .app {
   position: relative;
   /* Window の地（window-ground。z-index -1）を、この中に閉じる */

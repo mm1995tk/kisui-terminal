@@ -526,6 +526,7 @@ function fakeBrowser(
       return () => void page.splice(page.indexOf(h), 1);
     },
     onTabFocus: off,
+    onTabGround: off,
     onTabTitle: off,
     onTabFavicon: off,
     onTabKey: off,

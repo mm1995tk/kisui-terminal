@@ -29,6 +29,8 @@ mod detached_window;
 mod download;
 mod export;
 mod favicon;
+#[cfg(target_os = "macos")]
+mod first_responder;
 mod install;
 mod locate;
 mod mascot;
@@ -390,7 +392,10 @@ fn main() {
             });
             // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_window）
             #[cfg(target_os = "macos")]
-            fill_window(app.handle(), caller::MAIN)?;
+            {
+                fill_window(app.handle(), caller::MAIN)?;
+                first_responder::keep_in_web_view(app.handle(), caller::MAIN)?;
+            }
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
             // 前の起動で Detached Window にあったタブと、その位置と大きさを読む（detached_place.rs。#616）
