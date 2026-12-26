@@ -32,12 +32,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 	case a.Cmd.Open:
 		return a.cmdlineInput(in)
 	case a.finding():
-		return a.onSide(func(t *Tab) []Effect {
-			if !t.IsText() {
-				return nil
-			}
-			return a.findInput(t, in)
-		})
+		return a.onSide(func(*Tab) []Effect { return a.findInput(in) })
 	case a.Focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.port.TermPaste(s)

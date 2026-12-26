@@ -43,7 +43,7 @@ func pressKeys(a *Core, ks ...string) {
 				Mod:         0,
 				Repeat:      false,
 			}
-		case "ctrl+c", "ctrl+k", "ctrl+q":
+		case "ctrl+c", "ctrl+k", "ctrl+o", "ctrl+q":
 			m = keys.Key{
 				Code:        rune(k[len(k)-1]),
 				ShiftedCode: 0,

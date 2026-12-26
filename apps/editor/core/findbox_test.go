@@ -2,6 +2,8 @@ package core
 
 import (
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -245,5 +247,154 @@ func TestFindBoxInADiff(t *testing.T) {
 	paste(a, "line")
 	if l, r := litOn(a, left), litOn(a, right); l != "" || r != "0:0-4* 1:0-4" {
 		t.Errorf("on the right: lit are %q, %q in the file", l, r)
+	}
+}
+
+// The text goes away under the open find box without a key or a press: another process
+// (the ctl) or an agent opens a file or closes the tab. The next press used to panic.
+func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
+	const pic = "x.png"
+	for _, c := range []struct {
+		what string
+		goes func(a *Core) []Effect
+	}{
+		{what: "an image in its place", goes: func(a *Core) []Effect { a.OpenFile(filepath.Join(a.Root, pic)); return nil }},
+		{what: "no tab left", goes: func(a *Core) []Effect { return a.closeTab(a.curTab()) }},
+	} {
+		for _, r := range []struct {
+			how string
+			run func(a *Core)
+		}{
+			{how: "in a message of its own", run: func(a *Core) { a.Apply(func() []Effect { return c.goes(a) }) }},
+			{how: "in the message of the press", run: func(a *Core) { c.goes(a) }},
+		} {
+			t.Run(c.what+", "+r.how, func(t *testing.T) {
+				a := newFindCore(t, "ab ab\n")
+				writePNG(t, filepath.Join(a.Root, pic))
+				pressKeys(a, "/", "a")
+				r.run(a)
+				if a.Cur().IsText() {
+					t.Fatal("setup: a text is shown")
+				}
+				a.PressElsewhere()
+				if a.Find.Open || a.Helix.Search != nil {
+					t.Errorf("open %v, looked for %+v", a.Find.Open, a.Helix.Search)
+				}
+			})
+		}
+	}
+}
+
+// A press on the box, a paste and a key find no text to search either.
+func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
+	for what, do := range map[string]func(a *Core){
+		"a press on the box": func(a *Core) { a.PressItem(PopupFind, findMovesAt, 0) },
+		"a paste":            func(a *Core) { paste(a, "b") },
+		"a key":              func(a *Core) { pressKeys(a, "b") },
+		"a key of the box":   func(a *Core) { pressKeys(a, "down") },
+		"Esc":                func(a *Core) { pressKeys(a, "esc") },
+		"Enter":              func(a *Core) { pressKeys(a, "enter") },
+	} {
+		t.Run(what, func(t *testing.T) {
+			a := newFindCore(t, "ab ab\n")
+			pressKeys(a, "/", "a")
+			a.closeTab(a.curTab())
+			a.Focus = FocusEditor
+			do(a)
+			if a.Find.Open {
+				t.Error("the box is open")
+			}
+		})
+	}
+}
+
+// Another text comes under the open find box: the box stays, as what is typed goes on
+// into it, and searches that one. Nothing of the first is left in it.
+func TestFindBoxWhenAnotherTextComes(t *testing.T) {
+	a := newFindCore(t, "ab\nab\nab\n")
+	first := a.CurText()
+	if err := os.WriteFile(filepath.Join(a.Root, "b.txt"), []byte("x\nab ab\nab ab\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pressKeys(a, "/", "a", "down")
+	if got := findSays(a); got != "find.count(2, 3)" {
+		t.Fatalf("setup: it says %q", got)
+	}
+	a.Apply(func() []Effect { a.OpenFile(filepath.Join(a.Root, "b.txt")); return nil })
+	second := a.CurText()
+	if got := findSays(a); got != "find.count(0, 4)" {
+		t.Errorf("it says %q", got)
+	}
+	if l, r := litOn(a, first), litOn(a, second); l != "" || r != "1:0-1 1:3-4 2:0-1 2:3-4" {
+		t.Errorf("lit are %q in the first, %q in the second", l, r)
+	}
+	if want := (buffer.Pos{Row: 0, Col: 0}); second.Buf.Cur != want {
+		t.Errorf("the cursor of the second went to %+v", second.Buf.Cur)
+	}
+	// Enter goes to a match in it, and Ctrl+O from there back to where it was
+	pressKeys(a, "enter")
+	if a.Find.Open || second.Buf.Cur != (buffer.Pos{Row: 1, Col: 1}) || litOn(a, second) != "1:0-1* 1:3-4 2:0-1 2:3-4" {
+		t.Errorf("Enter: open %v, the cursor at %+v, lit are %q", a.Find.Open, second.Buf.Cur, litOn(a, second))
+	}
+	pressKeys(a, "ctrl+o")
+	if a.CurText() != second || second.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) {
+		t.Errorf("Ctrl+O: at %+v of %s", a.CurText().Buf.Cur, a.CurText().Path())
+	}
+}
+
+// The text changes under the open find box (another process wrote the file): the count
+// is that of the text as it is.
+func TestFindBoxWhenItsTextChanges(t *testing.T) {
+	a := newFindCore(t, "ab\nab\nab\n")
+	tab := a.CurText()
+	pressKeys(a, "/", "a", "down", "down")
+	if got := findSays(a); got != "find.count(3, 3)" {
+		t.Fatalf("setup: it says %q", got)
+	}
+	if err := os.WriteFile(tab.Path(), []byte("ab\nx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.Apply(func() []Effect {
+		if err := tab.Buf.Reload(); err != nil {
+			t.Fatal(err)
+		}
+		return nil
+	})
+	if got := findSays(a); got != "find.count(0, 1)" {
+		t.Errorf("it says %q", got)
+	}
+}
+
+// Going into a diff, and to the other side of it, the box searches the side that the
+// cursor is on.
+func TestFindBoxWhenADiffComes(t *testing.T) {
+	a, right, left := shortenedApp(t)
+	a.Apply(func() []Effect { a.SetDiffSide(false); return nil })
+	pressKeys(a, "/")
+	paste(a, "line")
+	for _, c := range []struct {
+		onLeft bool
+		says   string
+	}{{onLeft: true, says: "9"}, {onLeft: false, says: "2"}} {
+		a.Apply(func() []Effect { a.SetDiffSide(c.onLeft); return nil })
+		if got := findSays(a); !strings.HasSuffix(got, ", "+c.says+")") {
+			t.Errorf("on the left %v: it says %q, want of %s", c.onLeft, got, c.says)
+		}
+		if l, r := litOn(a, left), litOn(a, right); (l != "") != c.onLeft || (r != "") == c.onLeft {
+			t.Errorf("on the left %v: lit are %q on the left, %q on the right", c.onLeft, l, r)
+		}
+	}
+	a.PressElsewhere()
+}
+
+func writePNG(t *testing.T, path string) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
 	}
 }

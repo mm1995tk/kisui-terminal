@@ -42,7 +42,8 @@ type Box struct {
 	At       int           // the place among its Hits of the match the text is at, -1 for none
 	backward bool          // it goes to the matches before the cursor
 
-	b    *buffer.Buffer // the text it was opened on
+	b    *buffer.Buffer // the text it is on
+	ver  int            // the version of it that At is of
 	from buffer.Spot    // where that was
 
 	last *match.Search // what was looked for before, for a box that nothing is typed in
@@ -55,7 +56,7 @@ func New() Box {
 	return Box{
 		Open: false, Input: in, Case: false, Word: false, Regex: false,
 		Search: match.New(match.Cond{Text: "", Case: false, Word: false, Regex: false}), At: -1, backward: false,
-		b: nil, from: buffer.Spot{}, last: nil,
+		b: nil, ver: 0, from: buffer.Spot{}, last: nil,
 	}
 }
 
@@ -66,7 +67,7 @@ func (x *Box) Show(b *buffer.Buffer, text string, backward bool, last *match.Sea
 		last = nil
 	}
 	x.Open, x.backward, x.last = true, backward, last
-	x.b, x.from = b, b.Spot()
+	x.b, x.ver, x.from = b, b.Version, b.Spot()
 	x.Input.Placeholder = msg.T("app.find")
 	if last != nil {
 		x.Input.Placeholder = msg.S(last.Cond.Text)
@@ -82,20 +83,24 @@ func (x *Box) cond() match.Cond {
 	return match.Cond{Text: x.Input.Value(), Case: x.Case, Word: x.Word, Regex: x.Regex}
 }
 
-// close closes the box.
-func (x *Box) close() {
+// Close closes the box where the text is, with nothing decided.
+func (x *Box) Close() {
 	x.Open = false
 	x.Input.Blur()
 	x.b, x.last = nil, nil
 }
 
 // On makes b the text that is searched, when another one is shown since the box was
-// opened.
+// opened. What the box says is of b as it is now: of another text, or after a change,
+// the match it was at is one only if b has it selected.
 func (x *Box) On(b *buffer.Buffer) {
+	if x.b == b && x.ver == b.Version {
+		return
+	}
 	if x.b != b {
 		x.b, x.from = b, b.Spot()
-		x.At = x.Search.Selected(b)
 	}
+	x.ver, x.At = b.Version, x.Search.Selected(b)
 }
 
 // Type passes a key or a paste to the input. Backspace in an empty one closes the
@@ -138,6 +143,11 @@ func (x *Box) reach(at int) []Outcome {
 	return []Outcome{Reached{Hit: x.Search.Hits(x.b)[at]}}
 }
 
+// next goes to the match after the cursor, or with backward to the one before it.
+func (x *Box) next(backward bool) []Outcome {
+	return x.reach(x.Search.Next(x.b, x.b.Cur, backward))
+}
+
 // Move goes to the next match (d 1) or to the one before it (d -1).
 func (x *Box) Move(d int) []Outcome {
 	if x.again() {
@@ -148,7 +158,7 @@ func (x *Box) Move(d int) []Outcome {
 	case n == 0:
 		return nil
 	case x.At < 0:
-		return x.reach(x.Search.Next(x.b, x.b.Cur, d < 0))
+		return x.next(d < 0)
 	}
 	return x.reach((min(x.At, n-1) + d + n) % n)
 }
@@ -175,20 +185,22 @@ func (x *Box) Decide() []Outcome {
 	}
 	switch {
 	case x.Input.Value() == "":
-		x.close()
+		x.Close()
 		return nil
-	case x.At < 0:
-		return nil
+	case x.At < 0: // at none yet, on a text that came under the box
+		if outs = x.next(x.backward); outs == nil {
+			return nil
+		}
 	}
 	outs = append(outs, Decided{Search: x.Search, Backward: x.backward, From: x.from.Cur()})
-	x.close()
+	x.Close()
 	return outs
 }
 
 // Cancel closes the box and brings the text back to where it was when it was opened.
 func (x *Box) Cancel() {
 	x.b.GoBack(x.from)
-	x.close()
+	x.Close()
 }
 
 // Leave closes the box because the person goes on elsewhere: the text stays where it
@@ -197,6 +209,6 @@ func (x *Box) Leave() []Outcome {
 	if x.At >= 0 {
 		return x.Decide()
 	}
-	x.close()
+	x.Close()
 	return nil
 }
