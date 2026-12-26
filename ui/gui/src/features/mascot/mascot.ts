@@ -42,12 +42,32 @@ export interface Mascot {
   /** 一息つく場面になってから休憩に入るまでの待ち時間（ミリ秒） */
   restAfterMs: number;
   bye: MascotScene[];
-  /** 押していく。リーダーを Esc で閉じたとき、案内を右へ押して画面の外まで持っていく。無ければ運ぶ場面を使う */
+  /** 押していく。リーダーを Esc で閉じたとき、来た道を戻って、案内を右の画面の外まで持っていく。無ければ運ぶ場面を使う */
   push: MascotScene | null;
+}
+
+/** 場面の名前（`mascot.toml` の表の名前と同じ） */
+export type SceneName = "carry" | "sigh" | "rest" | "bye" | "push";
+
+/**
+ * 場面 `scene` の絵を、左右反転して左向きに出すか。絵は右向きに描いてある。
+ * 反転するのは、左へ歩く運ぶ場面だけ（右へ戻る「押していく」は、描いたまま）。止まっている場面の絵には字（「ふぅ」など）が
+ * 入ることがあるので反転しない。一息つく場面が無く、運ぶ場面の 1 コマ目で止まるときは、急に振り向かないよう反転したままにする。
+ */
+export function facesLeft(m: Pick<Mascot, "sigh">, scene: SceneName): boolean {
+  return scene === "carry" || (scene === "sigh" && m.sigh === null);
 }
 
 /** キャラクターの表示の高さ（px）。幅は画像の縦横比のまま */
 export const MASCOT_HEIGHT = 72;
+
+/** 運び終えたとき、案内の右端から画面の右端までを、キャラクターの幅の何倍空けるか。空けた所にキャラクターが立つ */
+const SPACE_PER_WIDTH = 1.25;
+
+/** 縦横比（幅 / 高さ）が `aspect` のキャラクターのために、案内の右に空ける幅（px） */
+export function mascotSpace(aspect: number): number {
+  return MASCOT_HEIGHT * aspect * SPACE_PER_WIDTH;
+}
 
 /** `distance`（px）を一定の速さ `speed`（px/秒）で動く時間（ミリ秒）。距離に比例する */
 export function travelDuration(distance: number, speed: number): number {
@@ -242,7 +262,7 @@ export type CloseReason = "escape" | "other";
 /**
  * 案内の開閉に応じて、キャラクターがすること。
  * - carry: 運ぶ。still: 動かさずに右下に出す（視差効果を減らすとき）
- * - push: 押していく（Esc で閉じたときだけ。案内を右へ押して画面の外へ持っていく）
+ * - push: 押していく（Esc で閉じたときだけ。来た道を戻って、案内を右の画面の外へ持っていく）
  * - bye: さようなら（その場で 1 回再生して消える）。clear: その場ですぐ消す
  */
 export function nextAction(s: {
