@@ -1,5 +1,6 @@
 import { For, Show, type JSX } from "solid-js";
 
+import { titleParts } from "../features/titleParts.ts";
 import type { Bar, Span } from "../features/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { colorOf } from "./spans.ts";
@@ -46,7 +47,6 @@ export function TitleLine(props: {
       <span
         class={badge ? "ed-title-badge" : undefined}
         data-tone={props.onHead && !badge ? toneOf(s.fg) : undefined}
-        data-do={s.do}
         data-shrink={shrinks ? "" : undefined}
         data-strong={s.b ? "" : undefined}
         title={shrinks ? s.s.trim() : undefined}
@@ -60,8 +60,21 @@ export function TitleLine(props: {
     );
   };
   const items = (spans: Bar["left"] | undefined, shrink = -1) => (
-    <For each={(spans ?? []).map((s, i) => ({ s, i }))}>
-      {({ s, i }) => <Show when={s.s.trim()}>{item(s, i === shrink)}</Show>}
+    <For each={titleParts(spans ?? [], shrink)}>
+      {(p) => (
+        <Show
+          when={p.do}
+          fallback={<For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>}
+        >
+          <span
+            class="ed-title-button"
+            data-do={p.do}
+            data-shrink={p.items.some((i) => i.shrinks) ? "" : undefined}
+          >
+            <For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>
+          </span>
+        </Show>
+      )}
     </For>
   );
   return (
