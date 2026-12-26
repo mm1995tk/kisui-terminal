@@ -440,10 +440,14 @@ func (a *Core) DiffHelp() msg.Msg {
 	if a.Focus == FocusChanges {
 		return bases.Add(msg.T("gd.bar.list"))
 	}
+	side := msg.T("gd.side.editable")
 	if a.Gd.RightSide() == RightHead {
-		return bases.Add(msg.T("gd.side.readonly"), msg.T("gd.bar.click"))
+		side = msg.T("gd.side.readonly")
 	}
-	return bases.Add(msg.T("gd.side.editable"), msg.T("gd.bar.click"))
+	if f := a.DiffFileOf(a.Cur()); f == nil || DiffSingle(f) { // no diff, or one pane: there is no button to switch the layouts
+		return bases.Add(side, msg.T("gd.bar.click"))
+	}
+	return bases.Add(side, msg.T("gd.bar.split"), msg.T("gd.bar.click"))
 }
 
 // ---- per-tab diff view ----

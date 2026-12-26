@@ -43,8 +43,8 @@ func TestScreenOfAFile(t *testing.T) {
 	if text.ID != file || len(text.Lines) < 2 || spansText(text.Lines[1].Spans) != "two" || !text.Edit.Focused || !text.Edit.Lit {
 		t.Errorf("text = %+v, edit = %+v", text, text.Edit)
 	}
-	if b := text.Head.Left[0]; b.Link != view.ActionPrefix+PressCopyPath {
-		t.Errorf("the title does not begin with the button that copies the path: %+v", b)
+	if left := text.Head.Left; len(left) != 2 || left[0].Link != view.ActionPrefix+PressCopyPath || left[1].Link != left[0].Link {
+		t.Errorf("the title is not the icon and the name as one button that copies the path: %+v", left)
 	}
 	if files, ok := s.Side.(view.Tree); !ok || len(files.Nodes) != 1 || files.Nodes[0].Label.Text != "a.txt" || !files.Nodes[0].Current {
 		t.Errorf("side = %+v", s.Side)
@@ -66,6 +66,41 @@ func TestScreenOfTwoPanes(t *testing.T) {
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPanes || s.Active != a.Tabs.Side() {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
+	}
+}
+
+// A press on the heading of the other pane moves there, and copies the path of
+// the file in it, not of the one the editor was in.
+func TestPressTheNameInTheOtherPane(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"a.txt", "b.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
+	a.SetSizes(Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0})
+	a.SplitOpen()
+	a.ExecCommand("o b.txt")
+	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
+	if !ok || a.activePath() != filepath.Join(dir, "b.txt") {
+		t.Fatalf("main = %+v", a.Screen(testRoom(true)).Main)
+	}
+	other, ok := s.First.(view.Text)
+	if s.Active == 0 {
+		other, ok = s.Second.(view.Text)
+	}
+	if !ok {
+		t.Fatalf("split = %+v", s)
+	}
+	for _, b := range other.Head.Left {
+		if b.Link != view.ActionPrefix+PressCopyOther {
+			t.Errorf("not a button that copies the path of the other pane: %+v", b)
+		}
+	}
+	a.Press(PressCopyOther)
+	if a.Helix.Register != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
+		t.Errorf("copied %q, in %q", a.Helix.Register, a.activePath())
 	}
 }
 

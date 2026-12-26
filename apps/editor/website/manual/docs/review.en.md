@@ -73,7 +73,7 @@ Switch with any of these:
 
 - `s` in CHANGES
 - The command palette ("Diff: Toggle split / unified view")
-- Click the file name row above the diff (for a new file opened in a single editor there is nothing to switch to, so `[split ⇄ unified]` at the right of the row is not shown and clicking does nothing)
+- Click `[split ⇄ unified]` at the right of the file name row above the diff (it is not shown for a new file opened in a single editor, which has nothing to switch to)
 
 You can edit in Unified too. Deleted lines are interleaved as read-only lines.
 

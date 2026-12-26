@@ -446,8 +446,9 @@ func (a *App) searchMouse(msg mouse.Event) []core.Effect {
 	return nil
 }
 
-// copyButtonHit reports whether msg is a press on the copy icon at the start
-// of the title row of the current pane, or of the header of a diff.
+// copyButtonHit reports whether msg is a press on the copy icon or the name of
+// the file, at the start of the title row of the current pane or of the header
+// of a diff.
 func (a *App) copyButtonHit(l layout, msg mouse.Event) bool {
 	if msg.Row != 0 {
 		return false

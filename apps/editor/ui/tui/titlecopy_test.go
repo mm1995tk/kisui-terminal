@@ -41,8 +41,8 @@ func fadeOf(t *testing.T, effs []core.Effect) core.Event {
 	return nil
 }
 
-// The title row starts with the copy icon; pressing it copies the relative
-// path as :copy-rel does, and the icon shows the copy until the timer fires.
+// The title row starts with the copy icon and the name; pressing either copies
+// the relative path as :copy-rel does, and the icon shows the copy until the timer fires.
 func TestTitleCopyIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Cfg.Editor.FileIcons = true
@@ -52,11 +52,16 @@ func TestTitleCopyIcon(t *testing.T) {
 		t.Fatalf("title %q", row)
 	}
 	a.core.Helix.Register = ""
-	pressAt(a, l.rightX+l.rightW-2, l.top) // the right end: not the icon
-	pressAt(a, l.rightX+4, l.top)          // on the path: not the icon
+	pressAt(a, l.rightX+l.rightW-2, l.top) // the right end: neither
 	if a.core.Helix.Register != "" {
 		t.Fatalf("copied %q", a.core.Helix.Register)
 	}
+	pressAt(a, l.rightX+4, l.top) // on the name
+	if a.core.Helix.Register != "a.txt" {
+		t.Fatalf("a press on the name: clipboard %q", a.core.Helix.Register)
+	}
+	a.core.HandleEvent(fadeOf(t, pressAt(a, l.rightX+4, l.top)))
+	a.core.Helix.Register = ""
 	fade := fadeOf(t, pressAt(a, l.rightX+1, l.top))
 	if a.core.Helix.Register != "a.txt" {
 		t.Fatalf("clipboard %q", a.core.Helix.Register)
@@ -112,15 +117,15 @@ func TestTitleCopyWord(t *testing.T) {
 	}
 }
 
-// A buffer with no path has no icon, and the icon goes from a narrow pane
-// before the path is cut too short.
+// A buffer with no path has nothing to press, and the icon goes from a narrow
+// pane before the name is cut too short: the name alone is pressed there.
 func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 	for _, icons := range []bool{true, false} {
 		a := newTestApp(t, "one\n")
 		a.core.Cfg.Editor.FileIcons = icons
 		a.core.Cur().Buf.Path = ""
-		if bw := iconWidth(a.titleBar(a.core.Cur()), 40); bw != 0 {
-			t.Fatalf("icons=%v: no path but the icon is %d wide", icons, bw)
+		if bw := buttonWidth(a.titleBar(a.core.Cur()), 40); bw != 0 {
+			t.Fatalf("icons=%v: no path but the button is %d wide", icons, bw)
 		}
 		l := a.layout()
 		pressAt(a, l.rightX+1, l.top)
@@ -131,10 +136,16 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		b := newTestApp(t, "one\n")
 		b.core.Cfg.Editor.FileIcons = icons
 		title := b.titleBar(b.core.Cur())
-		bw := iconWidth(title, 100)
-		narrow := bw + draw.ButtonRoom
-		if bw == 0 || iconWidth(title, narrow) != bw || iconWidth(title, narrow-1) != 0 {
-			t.Fatalf("icons=%v: width %d, %d at %d", icons, bw, iconWidth(title, narrow-1), narrow-1)
+		icon, name := ansi.StringWidth(title.Left[0].Text), ansi.StringWidth(title.Left[1].Text)
+		narrow := icon + draw.ButtonRoom
+		if got := buttonWidth(title, 100); got != icon+name {
+			t.Fatalf("icons=%v: the button is %d wide, want %d and %d", icons, got, icon, name)
+		}
+		if got := draw.Bar(title, narrow); !strings.Contains(got, strings.TrimSpace(title.Left[0].Text)) {
+			t.Fatalf("icons=%v: no icon in %d cells: %q", icons, narrow, got)
+		}
+		if got := draw.Bar(title, narrow-1); strings.Contains(got, strings.TrimSpace(title.Left[0].Text)) || buttonWidth(title, narrow-1) == 0 {
+			t.Fatalf("icons=%v: in %d cells: %q", icons, narrow-1, got)
 		}
 		for _, w := range []int{narrow - 1, narrow} {
 			if got := ansi.StringWidth(b.renderTitle(b.core.Cur(), w)); got != w {
@@ -145,7 +156,7 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 }
 
 // In the diff mode the header, in the place of the title row, has the icon
-// before the name too, and a press outside it still switches the split.
+// before the name too, and a press outside the two still switches the split.
 func TestDiffHeaderCopyIcon(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.Cfg.Editor.FileIcons = true
@@ -155,15 +166,18 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatalf("header %q", head)
 	}
 	split := a.core.Gd.Split
-	pressAt(a, l.rightX+6, l.top) // on the name
+	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, "+")]), l.top) // on the count of the added lines
 	if a.core.Gd.Split == split {
-		t.Fatal("a press outside the icon must switch the split")
+		t.Fatal("a press outside the icon and the name must switch the split")
 	}
 	split = a.core.Gd.Split
 	a.core.Helix.Register = ""
-	pressAt(a, l.rightX+1, l.top) // on the icon
-	if a.core.Helix.Register == "" || a.core.Gd.Split != split {
-		t.Fatalf("clipboard %q split %v", a.core.Helix.Register, a.core.Gd.Split)
+	for _, x := range []int{1, 6} { // on the icon, on the name
+		a.core.Helix.Register = ""
+		pressAt(a, l.rightX+x, l.top)
+		if a.core.Helix.Register == "" || a.core.Gd.Split != split {
+			t.Fatalf("at %d: clipboard %q split %v", x, a.core.Helix.Register, a.core.Gd.Split)
+		}
 	}
 	head = ansi.Strip(diffHeader(a, l))
 	if !strings.HasPrefix(head, " "+core.GlyphCopied+" ") {
@@ -192,8 +206,8 @@ func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	}
 }
 
-// iconWidth is how many cells of bar, drawn w cells wide, copy the path.
-func iconWidth(bar core.Bar, w int) int {
+// buttonWidth is how many cells of bar, drawn w cells wide, copy the path.
+func buttonWidth(bar core.Bar, w int) int {
 	n := 0
 	for x := range w {
 		if draw.BarAction(bar, w, x) == core.PressCopyPath {

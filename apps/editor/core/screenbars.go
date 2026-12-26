@@ -22,8 +22,9 @@ const (
 
 // The operations of the buttons on the screen (view.Button).
 const (
-	PressCopyPath = "copy-path"  // copy the path of the file in the pane
-	PressSplit    = "diff-split" // switch the two layouts of the diff
+	PressCopyPath  = "copy-path"       // copy the path of the file in the pane
+	PressCopyOther = "copy-path-other" // move to the other pane, and copy the path of the file in it
+	PressSplit     = "diff-split"      // switch the two layouts of the diff
 
 	// These begin the operation; the number of the section follows.
 	PressHoverSection = "hover-section:" // make it the current section of the hover popup
@@ -35,6 +36,8 @@ func (a *Core) Press(action string) []Effect {
 	switch action {
 	case PressCopyPath:
 		return a.CopyActivePath()
+	case PressCopyOther:
+		return append(a.focusOtherPane(), a.CopyActivePath()...)
 	case PressSplit:
 		a.ToggleSplit()
 		return nil
@@ -61,18 +64,21 @@ func (a *Core) copyWords() (copyIt, copied string) {
 	return a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
 }
 
-// copyButton is the button that copies the path of title. It is as wide when it
-// shows a copy, so the path does not move. There is none when title has no path.
-func (a *Core) copyButton(title Title) []style.Span {
+// nameButton is the copy icon of title and name, the name of its file: one
+// button that copies the path by the operation action. The icon is as wide when
+// it shows a copy, so the name does not move. It is only name, which is no
+// button, when title has no path.
+func (a *Core) nameButton(title Title, name style.Span, action string) []style.Span {
 	if !title.Copy {
-		return nil
+		return []style.Span{name}
 	}
 	copyIt, copied := a.copyWords()
 	w := max(ansi.StringWidth(copyIt), ansi.StringWidth(copied))
+	icon := view.Say(cells.Fit(copyIt, w), style.StyleDim)
 	if title.Copied {
-		return []style.Span{view.Button(view.Say(cells.Fit(copied, w), style.StyleDiffAddSign), PressCopyPath)}
+		icon = view.Say(cells.Fit(copied, w), style.StyleDiffAddSign)
 	}
-	return []style.Span{view.Button(view.Say(cells.Fit(copyIt, w), style.StyleDim), PressCopyPath)}
+	return []style.Span{view.Button(icon, action), view.Button(name, action)}
 }
 
 // titleBar is the row above a pane: the path of the file in it (nil: none).
@@ -85,11 +91,11 @@ func (a *Core) titleBar(title *Title, current bool) view.Bar {
 	if title.Dirty {
 		mark = " ●"
 	}
-	name := view.On(view.Say(" "+cells.Visible(title.Text)+mark+" ", style.StyleStrong), style.StyleEditorBg)
+	name, action := view.On(view.Say(" "+cells.Visible(title.Text)+mark+" ", style.StyleStrong), style.StyleEditorBg), PressCopyPath
 	if !current {
-		name = view.On(view.Say(name.Text, style.StyleTabInactFg), style.StyleTabInact)
+		name, action = view.On(view.Say(name.Text, style.StyleTabInactFg), style.StyleTabInact), PressCopyOther
 	}
-	return view.Row(style.StyleTabBarBg, append(a.copyButton(*title), name)...)
+	return view.Row(style.StyleTabBarBg, a.nameButton(*title, name, action)...)
 }
 
 // diffBar is the row above a diff: the name of the file with what was added
@@ -110,14 +116,13 @@ func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	if title.ReadOnly { // the right side is HEAD
 		tag = a.say(msg.T("gd.readonlytag"))
 	}
-	left := a.copyButton(title)
+	left := a.nameButton(title, view.Loud(name, nameSt), PressCopyPath)
 	bar := view.Row(style.StyleTabBarBg, append(left,
-		view.Loud(name, nameSt),
 		view.Say(fmt.Sprintf("  +%d", title.Added), addSt),
 		view.Say(fmt.Sprintf(" -%d", title.Deleted), delSt),
 		view.Say(tag, style.StyleDim),
 	)...)
-	bar.Shrink = len(left) // the name gives way first
+	bar.Shrink = len(left) - 1 // the name gives way first
 	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
 	if !dv.Single { // one pane: there is nothing to switch
 		bar.Right = []style.Span{view.Button(view.Say(" "+a.say(msg.T("gd.splittoggle")), style.StyleDim), PressSplit)}
