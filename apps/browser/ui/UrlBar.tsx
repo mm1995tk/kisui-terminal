@@ -49,6 +49,8 @@ export function UrlBar(props: {
   const [invalid, setInvalid] = createSignal(false);
   /** 入力欄にキーがあるまま、ほかのアプリか Window に切り替えたか */
   let away = false;
+  /** 入力欄にキーが無いときに押して、まだ離していないか */
+  let pressed = false;
 
   props.focusRef(() => input.focus());
 
@@ -123,10 +125,25 @@ export function UrlBar(props: {
           placeholder={T("urlBar.placeholder")}
           aria-invalid={invalid()}
           value={draft() ?? props.url}
+          onMouseDown={(e) => {
+            pressed =
+              e.button === 0 &&
+              !e.ctrlKey &&
+              document.activeElement !== e.currentTarget;
+            // 1 回目で全部選んだあとの、2 回目。選んだものがあると、WebKit は押した所の語を選ばない
+            if (e.detail === 2) e.currentTarget.setSelectionRange(0, 0);
+          }}
           onFocus={(e) => {
-            // ほかのアプリから戻っただけなら、選び直さない（打ちかけの続きを打てる）
-            if (!away) e.currentTarget.select();
+            // ほかのアプリから戻っただけなら、選び直さない（打ちかけの続きを打てる）。押したときは、離してから選ぶ：ここで選んでも、
+            // WebKit がこのあと、押した所にカーソルを置いて外す
+            if (!away && !pressed) e.currentTarget.select();
             away = false;
+          }}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            // なぞって一部を選んだなら、そのまま。キーがもう欄にあるときに押したら、カーソルを動かすだけ
+            if (pressed && el.selectionStart === el.selectionEnd) el.select();
+            pressed = false;
           }}
           onInput={(e) => {
             setDraft(e.currentTarget.value);
@@ -134,6 +151,7 @@ export function UrlBar(props: {
           }}
           onBlur={(e) => {
             away = !focusLeft(e.currentTarget);
+            pressed = false;
             if (away) return;
             setDraft(null);
             setInvalid(false);
