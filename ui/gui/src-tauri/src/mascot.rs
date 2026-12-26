@@ -2,7 +2,7 @@
 //!
 //! 置き場は、設定のフォルダ（config.rs と同じ決まり）の下の `mascot/<キャラクターの名前>/`。
 //! 使うキャラクターは設定ファイルの `[gui] mascot = "<名前>"`（`config.toml` に `config.local.toml` を重ねたもの）。
-//! そのディレクトリの `mascot.toml` に、場面（運ぶ・一息つく・休憩・さようなら・押していく）ごとのコマの画像と時間を書く。
+//! そのディレクトリの `mascot.toml` に、場面（顔を出す・運ぶ・一息つく・休憩・さようなら・押していく）ごとのコマの画像と時間を書く。
 //! スキーマが決めるのは見た目だけ。いつどの場面になるかは画面（MascotCarrier.tsx）が決める。
 //!
 //! 画像のパスは、キャラクターのディレクトリの中だけ。`..`・絶対パス・途中か最後がシンボリックリンクのものは読まない
@@ -44,6 +44,7 @@ pub const DEFAULT_REST_AFTER_MS: u64 = 3000;
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 struct RawFile {
+    peek: Option<RawScene>,
     carry: Option<RawScene>,
     sigh: Option<RawScene>,
     rest: Option<RawGroup>,
@@ -91,7 +92,9 @@ pub struct Scene<P> {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Character<P> {
-    /// 運ぶ（必須）
+    /// 顔を出す。リーダーを開いたとき、右の端から出てきて、案内を引っ張り出し始めるまで
+    pub peek: Option<Scene<P>>,
+    /// 運ぶ（必須）。案内の左に立って、右の画面の外から引っ張り出す
     pub carry: Scene<P>,
     /// 一息つく
     pub sigh: Option<Scene<P>>,
@@ -101,7 +104,7 @@ pub struct Character<P> {
     pub rest_after_ms: u64,
     /// さようならの具体（画面が 1 つをランダムに選ぶ）
     pub bye: Vec<Scene<P>>,
-    /// 押していく。リーダーを Esc で閉じたとき、来た道を右へ戻って、案内を画面の外まで持っていく
+    /// 押していく。リーダーを Esc で閉じたとき、案内を左から押して、右の画面の外まで持っていく
     pub push: Option<Scene<P>>,
 }
 
@@ -115,6 +118,7 @@ impl<P> Character<P> {
             speed: s.speed,
         };
         Character {
+            peek: self.peek.map(&mut scene),
             carry: scene(self.carry),
             sigh: self.sigh.map(&mut scene),
             rest: self.rest.into_iter().map(&mut scene).collect(),
@@ -270,6 +274,7 @@ pub fn load_character(dir: &Path) -> Result<Character<PathBuf>, String> {
         })?;
     let sigh = raw.sigh.and_then(|s| scene(dir, s, &mut files));
     let push = raw.push.and_then(|s| scene(dir, s, &mut files));
+    let peek = raw.peek.and_then(|s| scene(dir, s, &mut files));
     let rest = raw.rest.unwrap_or_default();
     let rest_after_ms = rest.start_after_ms.unwrap_or(DEFAULT_REST_AFTER_MS);
     let rest = rest
@@ -285,6 +290,7 @@ pub fn load_character(dir: &Path) -> Result<Character<PathBuf>, String> {
         .filter_map(|s| scene(dir, s, &mut files))
         .collect();
     Ok(Character {
+        peek,
         carry,
         sigh,
         rest,
@@ -636,6 +642,7 @@ mod tests {
         assert_eq!(c.carry.frame_ms, 200);
         assert_eq!(c.carry.speed, 90.0);
         assert!(c.carry.loop_);
+        assert_eq!(c.peek, None);
         assert_eq!(c.sigh, None);
         assert_eq!(c.push, None);
         assert!(c.rest.is_empty() && c.bye.is_empty());
@@ -649,9 +656,14 @@ mod tests {
             "all",
             &[
                 "w1.png", "w2.png", "s.png", "c1.png", "c2.png", "wave.png", "door.png", "p.png",
+                "peek.png",
             ],
             r#"
 # コメントを書ける
+[peek]
+frames = ["peek.png"]
+frame-ms = 100
+
 [carry]
 frames = ["w1.png", "w2.png"]
 frame-ms = 150
@@ -679,6 +691,7 @@ unknown = 1
 "#,
         );
         let c = load_character(&d).unwrap();
+        assert_eq!(c.peek.as_ref().unwrap().frame_ms, 100);
         assert_eq!(c.carry.frame_ms, 150);
         assert_eq!(c.carry.speed, 120.5);
         assert!(!c.sigh.as_ref().unwrap().loop_);
@@ -718,7 +731,7 @@ unknown = 1
             &["a.png", "s.png"],
             "[carry]\nframes = [\"a.png\"]\n[sigh]\nframes = [\"s.png\", \"gone.png\"]\n\
              [[bye.variants]]\nframes = [\"text.png\"]\n[[bye.variants]]\nframes = [\"s.png\"]\n\
-             [push]\nframes = [\"a.png\"]\nspeed = 0\n[[rest.variants]]\nframes = []\n",
+             [push]\nframes = [\"a.png\"]\nspeed = 0\n[peek]\nframes = [\"gone.png\"]\n[[rest.variants]]\nframes = []\n",
         );
         fs::write(d.join("text.png"), b"not a png").unwrap();
         let c = load_character(&d).unwrap();
@@ -727,6 +740,7 @@ unknown = 1
         assert_eq!(c.bye.len(), 1);
         assert_eq!(c.bye[0].frames, vec![PathBuf::from("s.png")]);
         assert_eq!(c.push, None);
+        assert_eq!(c.peek, None);
         assert!(c.rest.is_empty());
         let _ = fs::remove_dir_all(&d);
     }

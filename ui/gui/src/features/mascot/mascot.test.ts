@@ -2,12 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  facesLeft,
   generationOf,
   mapFrames,
-  MASCOT_HEIGHT,
-  mascotSpace,
   nextAction,
+  peekScene,
   pickVariant,
   pushScene,
   playOnceDuration,
@@ -31,6 +29,7 @@ const scene = (
 });
 
 const mascot = (o: Partial<Mascot> = {}): Mascot => ({
+  peek: null,
   carry: scene(["w1", "w2", "w3", "w4"]),
   sigh: null,
   rest: [],
@@ -229,13 +228,15 @@ describe("nextAction", () => {
   });
 });
 
-/** Web Animations の代わり。`animate` で始めた動きと、止められたかを覚える */
-function fakeEl(left: number) {
+/** Web Animations の代わり。`animate` で始めた動きと、止められたかを覚える。動いている間は、`moved` だけ右にずれて見える */
+function fakeEl(left: number, moved = 0) {
   const el = {
     style: { transform: "" },
-    started: [] as { keyframes: { transform: string }[]; cancelled: boolean }[],
-    getBoundingClientRect: () => ({ left }),
-    animate(keyframes: { transform: string }[]) {
+    started: [] as { keyframes: Keyframe[]; cancelled: boolean }[],
+    getBoundingClientRect: () => ({
+      left: left + (el.started.some((a) => !a.cancelled) ? moved : 0),
+    }),
+    animate(keyframes: Keyframe[]) {
       const rec = { keyframes, cancelled: false };
       el.started.push(rec);
       return {
@@ -249,18 +250,18 @@ function fakeEl(left: number) {
 }
 const asEl = (e: unknown) => e as HTMLElement;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const offsetOf = (t: string) => Number(/-?[\d.]+/.exec(t)?.[0]);
 
 describe("運ぶ途中に閉じたとき", () => {
-  it("さようならは今見えている位置で（移動せずに）始める", async () => {
-    const { startCarry, startBye } =
+  /** 右に `moved` ずれて見えている間に止め、続けてさようならを始めたときの、キャラクター */
+  async function byeAt(moved: number) {
+    const { startBye, startCarry } =
       await import("../../ui/main-window/mascot/mascotMotion.ts");
-    const char = fakeEl(300);
+    const char = fakeEl(300, moved);
     const stopCarry = startCarry(
       asEl(fakeEl(0)),
       () => asEl(char),
-      1000,
-      scene(["w"]),
+      { dx: 1000, width: 72 },
+      { peek: scene(["peek"]), carry: scene(["w"]) },
       () => {},
       () => {},
     );
@@ -275,21 +276,18 @@ describe("運ぶ途中に閉じたとき", () => {
     );
     await wait(5);
     stopBye();
-    // 運び始めたばかり: ほぼ 1000（運び終えた位置の 1000px 右）に留まる
-    const at = offsetOf(char.style.transform);
-    assert.ok(at > 900 && at < 1000, `at=${at}`);
+    return char;
+  }
+
+  it("さようならは今見えている位置で（移動せずに）始める", async () => {
+    const char = await byeAt(640);
+    assert.equal(char.style.transform, "translateX(640px)");
     // さようならで動かない（新しいアニメーションを始めない）
     assert.equal(char.started.length, 1);
   });
 
   it("運び終えてから閉じたときは、運び終えた位置のまま", async () => {
-    const { carryOffset } =
-      await import("../../ui/main-window/mascot/mascotMotion.ts");
-    const d = travelDuration(1000, 90);
-    assert.equal(carryOffset(1000, d, 90), 0);
-    assert.equal(carryOffset(1000, d * 5, 90), 0);
-    assert.equal(carryOffset(1000, 0, 90), 1000);
-    assert.equal(carryOffset(1000, d / 2, 90), 500);
+    assert.equal((await byeAt(0)).style.transform, "translateX(0px)");
   });
 });
 
@@ -355,8 +353,8 @@ describe("止める関数は Web Animations も止める", () => {
     const stop = startCarry(
       asEl(menu),
       () => asEl(char),
-      1000,
-      scene(["w1", "w2"]),
+      { dx: 1000, width: 72 },
+      { peek: scene(["peek"]), carry: scene(["w1", "w2"]) },
       () => {},
       () => {},
     );
@@ -367,74 +365,81 @@ describe("止める関数は Web Animations も止める", () => {
     assert.equal(menu.started[0].cancelled, true);
     assert.equal(char.started[0].cancelled, true);
   });
-
-  it("運ぶ時間は、運ぶ場面の速さで決まる", async () => {
-    const { startCarry } =
-      await import("../../ui/main-window/mascot/mascotMotion.ts");
-    let done = 0;
-    startCarry(
-      asEl(fakeEl(0)),
-      () => asEl(fakeEl(0)),
-      10,
-      scene(["w"], { speed: 1000 }),
-      () => {},
-      () => done++,
-    );
-    await wait(60);
-    assert.equal(done, 1);
-  });
 });
 
 describe("運ぶ", () => {
-  it("動かす距離は、案内もキャラクターも画面の右端の外に隠れるまで", async () => {
+  it("動かす距離は、画面の右端の外に隠れるまで", async () => {
     const { outsideDistance } =
       await import("../../ui/main-window/mascot/mascotMotion.ts");
     assert.equal(outsideDistance(1000, 400), 600);
     assert.equal(outsideDistance(1000, 1200), 0);
   });
 
-  it("案内とキャラクターは、同じ動きで、右から今の位置まで進む", async () => {
-    const { startCarry } =
+  it("右の端から顔を出し、間を置いて、案内を今の位置まで引っ張り出す（案内とキャラクターは同じ動き）", async () => {
+    const { PAUSE_MS, PEEK_MS, startCarry } =
       await import("../../ui/main-window/mascot/mascotMotion.ts");
-    const menu = fakeEl(550);
-    const char = fakeEl(910);
+    const menu = fakeEl(624);
+    const char = fakeEl(552);
     const stop = startCarry(
       asEl(menu),
       () => asEl(char),
-      450,
-      scene(["w"]),
+      { dx: 376, width: 72 },
+      { peek: scene(["peek"]), carry: scene(["w"], { speed: 376 }) },
       () => {},
       () => {},
     );
     await wait(5);
     stop();
+    const total = PEEK_MS + PAUSE_MS + 1000;
     for (const el of [menu, char])
-      assert.deepEqual(el.started[0].keyframes, [
-        { transform: "translateX(450px)" },
-        { transform: "none" },
-      ]);
+      assert.deepEqual(
+        el.started[0].keyframes.map((k) => [k.transform, k.offset]),
+        [
+          // キャラクターも案内も、画面の外
+          ["translateX(448px)", 0],
+          // キャラクターだけが見える
+          ["translateX(376px)", PEEK_MS / total],
+          ["translateX(376px)", (PEEK_MS + PAUSE_MS) / total],
+          ["translateX(0)", 1],
+        ],
+      );
+  });
+
+  it("引っ張り始めるまでは顔を出す場面、そこからは運ぶ場面のコマを出し、運ぶ場面の速さで着く", async (t) => {
+    const { PAUSE_MS, PEEK_MS, startCarry } =
+      await import("../../ui/main-window/mascot/mascotMotion.ts");
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    const seen: string[] = [];
+    let done = 0;
+    startCarry(
+      asEl(fakeEl(0)),
+      () => asEl(fakeEl(0)),
+      { dx: 100, width: 72 },
+      { peek: scene(["peek"]), carry: scene(["w"], { speed: 200 }) },
+      (f) => seen.push(f),
+      () => done++,
+    );
+    t.mock.timers.tick(PEEK_MS + PAUSE_MS - 1);
+    assert.deepEqual(seen, ["peek"]);
+    t.mock.timers.tick(1);
+    assert.deepEqual(seen, ["peek", "w"]);
+    t.mock.timers.tick(499);
+    assert.equal(done, 0);
+    t.mock.timers.tick(1);
+    assert.equal(done, 1);
   });
 });
 
-describe("止まる位置", () => {
-  it("案内の右に、キャラクターの幅の 1.2〜1.5 倍を空ける（幅は縦横比で変わる）", () => {
-    for (const aspect of [0.5, 1, 1.4]) {
-      const ratio = mascotSpace(aspect) / (MASCOT_HEIGHT * aspect);
-      assert.ok(ratio >= 1.2 && ratio <= 1.5, `ratio=${ratio}`);
-    }
-  });
-});
-
-describe("facesLeft（絵は右向きに描いてある）", () => {
-  it("左へ歩く運ぶ場面だけを反転する。右へ戻る場面と、字が入ることのある止まった場面は反転しない", () => {
-    const m = mascot({ sigh: scene(["sigh"]) });
-    assert.equal(facesLeft(m, "carry"), true);
-    for (const s of ["sigh", "rest", "bye", "push"] as const)
-      assert.equal(facesLeft(m, s), false, s);
+describe("peekScene", () => {
+  it("`[peek]` があればそのまま使う", () => {
+    const peek = scene(["peek"]);
+    assert.equal(peekScene(mascot({ peek })), peek);
   });
 
-  it("一息つく場面が無く、運ぶ場面の 1 コマ目で止まるときは、反転したまま", () => {
-    assert.equal(facesLeft(mascot({ sigh: null }), "sigh"), true);
+  it("無ければ一息つく場面、それも無ければ運ぶ場面の 1 コマ目", () => {
+    const sigh = scene(["sigh"]);
+    assert.equal(peekScene(mascot({ sigh })), sigh);
+    assert.deepEqual(peekScene(mascot()).frames, ["w1"]);
   });
 });
 
@@ -449,7 +454,6 @@ describe("押していく", () => {
     startPush(
       asEl(menu),
       () => asEl(char),
-      0,
       10,
       scene(["p1", "p2"], { speed: 1000 }),
       (f) => frames.push(f),
@@ -464,24 +468,6 @@ describe("押していく", () => {
     assert.equal(done, 1);
   });
 
-  it("運ぶ途中から押すときは、今見えている位置から始める", async () => {
-    const { startPush } =
-      await import("../../ui/main-window/mascot/mascotMotion.ts");
-    const char = fakeEl(0);
-    const stop = startPush(
-      asEl(fakeEl(0)),
-      () => asEl(char),
-      300,
-      1000,
-      scene(["p"]),
-      () => {},
-      () => {},
-    );
-    await wait(5);
-    stop();
-    assert.equal(char.started[0].keyframes[0].transform, "translateX(300px)");
-  });
-
   it("止められたら（開き直した）、動きを止め、着いた知らせを出さない", async () => {
     const { startPush } =
       await import("../../ui/main-window/mascot/mascotMotion.ts");
@@ -491,7 +477,6 @@ describe("押していく", () => {
     const stop = startPush(
       asEl(menu),
       () => asEl(char),
-      0,
       1000,
       scene(["p"], { speed: 90 }),
       () => {},

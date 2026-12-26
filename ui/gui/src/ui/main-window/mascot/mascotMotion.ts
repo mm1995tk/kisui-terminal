@@ -13,10 +13,12 @@ import {
 /** コマを切り替えるかを確かめる間隔（ミリ秒） */
 const TICK_MS = 30;
 
-/**
- * 案内とキャラクターが、画面の右端（`viewportWidth`）の外に全部隠れるまでの距離（px）。運ぶときはこの分だけ右から始め、
- * 押していくときはこの分だけ右へ動かす。`left` は、止まっているときの案内の左端（キャラクターは案内の右にいる）
- */
+/** 顔を出すとき、画面の右端から出てくる時間（ミリ秒） */
+export const PEEK_MS = 250;
+/** 顔を出してから、案内を引っ張り出し始めるまでの間（ミリ秒） */
+export const PAUSE_MS = 300;
+
+/** 左端が `left` にあるものが、画面の右端（`viewportWidth`）の外に全部隠れるまでの距離（px） */
 export function outsideDistance(viewportWidth: number, left: number): number {
   return Math.max(0, viewportWidth - left);
 }
@@ -26,17 +28,6 @@ export function outsideDistance(viewportWidth: number, left: number): number {
  * さようなら（startBye）を、今見えている位置で（移動せずに）始めるため、止めるときに覚えておく。
  */
 const leftover = new WeakMap<HTMLElement, number>();
-
-/** 速さ `speed`（px/秒）で運び始めて `elapsed` ミリ秒後に、運び終えた位置から右にずれている距離（px。0 以上）。速さが一定なので直線 */
-export function carryOffset(
-  dx: number,
-  elapsed: number,
-  speed: number,
-): number {
-  const duration = travelDuration(dx, speed);
-  if (duration <= 0) return 0;
-  return dx * Math.max(0, 1 - elapsed / duration);
-}
 
 /** `el` を止めた時点の、運び終えた位置からのずれ（px。0 以上）を取り出す（無ければ 0）。取り出したら忘れる */
 export function takeOffset(el: HTMLElement | undefined): number {
@@ -81,29 +72,24 @@ export function startFrames(
  * 一息つく場面から始め、待ち時間（`restAfterMs`）が経つと休憩の具体を 1 つ選んで動かす（`random` は 0 以上 1 未満を返す）。
  * くり返さない具体は、最後のコマのあと一息つく場面に戻り、また待ってから選び直す（前と同じ具体になることもある）。
  * くり返す具体は、止めるまでくり返す。休憩の具体が無ければ、一息つく場面のまま。
- * `onFrame` の `scene` は、そのコマの場面（絵の向きを決めるのに使う。mascot.ts の facesLeft）。
  */
 export function startRest(
   m: Pick<Mascot, "carry" | "sigh" | "rest" | "restAfterMs">,
-  onFrame: (frame: string, scene: "sigh" | "rest") => void,
+  onFrame: (frame: string) => void,
   random: () => number,
 ): () => void {
   let stopCurrent: () => void = () => {};
   let wait: ReturnType<typeof setTimeout> | undefined;
   const sigh = () => {
     stopCurrent();
-    stopCurrent = startFrames(restingScene(m), (f) => onFrame(f, "sigh"));
+    stopCurrent = startFrames(restingScene(m), onFrame);
     if (m.rest.length > 0) wait = setTimeout(rest, m.restAfterMs);
   };
   const rest = () => {
     const scene = pickVariant(m.rest, random());
     if (!scene) return;
     stopCurrent();
-    stopCurrent = startFrames(
-      scene,
-      (f) => onFrame(f, "rest"),
-      scene.loop ? undefined : sigh,
-    );
+    stopCurrent = startFrames(scene, onFrame, scene.loop ? undefined : sigh);
   };
   sigh();
   return () => {
@@ -113,23 +99,21 @@ export function startRest(
 }
 
 /**
- * 案内（`menu`）とキャラクターを、同じ動き（`keyframes`）で `duration` ミリ秒かけて動かす。場面 `scene` のコマを `onFrame` に知らせ、
- * 動かし終えたら `onDone` を呼ぶ（止められたら呼ばない）。`beforeStop` は止めるとき、動きを取り消す前に呼ぶ。
- * `char` は、`onFrame` で描画が出るまで無いことがあるので、アニメーションを始めるときに取る。
+ * 案内（`menu`）とキャラクターを、同じ動き（`keyframes`）で `options.duration` ミリ秒かけて動かす。その間のコマは `play` が出す
+ * （止める関数を返す）。動かし終えたら `onDone` を呼ぶ（止められたら呼ばない）。
+ * `char` は、描画が出るまで無いことがあるので、アニメーションを始めるときに取る。
  */
 function moveTogether(
   menu: HTMLElement,
   char: () => HTMLElement | undefined,
   keyframes: Keyframe[],
   options: KeyframeAnimationOptions,
-  scene: MascotScene,
-  onFrame: (frame: string) => void,
+  play: () => () => void,
   onDone: () => void,
-  beforeStop?: () => void,
 ): () => void {
   const anims: Animation[] = [];
   let live = true;
-  const stopFrames = startFrames(scene, onFrame);
+  const stopFrames = play();
   queueMicrotask(() => {
     if (!live) return;
     for (const el of [menu, char()]) {
@@ -145,38 +129,69 @@ function moveTogether(
     live = false;
     stopFrames();
     clearTimeout(done);
-    beforeStop?.();
     for (const a of anims) a.cancel();
   };
 }
 
+/** 場面 `first` のコマを出し、`ms` ミリ秒後に場面 `next` のコマに替える */
+function playThen(
+  first: MascotScene,
+  ms: number,
+  next: MascotScene,
+  onFrame: (frame: string) => void,
+): () => void {
+  let stop = startFrames(first, onFrame);
+  const change = setTimeout(() => {
+    stop();
+    stop = startFrames(next, onFrame);
+  }, ms);
+  return () => {
+    clearTimeout(change);
+    stop();
+  };
+}
+
 /**
- * 案内とキャラクターを、`dx` だけ右から今の位置まで、運ぶ場面の速さで動かす。コマを `onFrame` に知らせ、着いたら `onDone` を呼ぶ。
+ * 運ぶ: キャラクター（案内の左隣にいて、幅は `width`）が、画面の右端から顔を出し、間を置いて、案内を今の位置まで引っ張り出す。
+ * `dx` は、案内が画面の外に全部隠れる距離。顔を出す間は場面 `peek`、引っ張る間は場面 `carry` のコマを `onFrame` に知らせ、
+ * 着いたら `onDone` を呼ぶ。引っ張る速さは、場面 `carry` の速さ。
  */
 export function startCarry(
   menu: HTMLElement,
   char: () => HTMLElement | undefined,
-  dx: number,
-  scene: MascotScene,
+  { dx, width }: { dx: number; width: number },
+  { peek, carry }: { peek: MascotScene; carry: MascotScene },
   onFrame: (frame: string) => void,
   onDone: () => void,
 ): () => void {
-  const t0 = performance.now();
-  return moveTogether(
+  const pullAt = PEEK_MS + PAUSE_MS;
+  const duration = pullAt + travelDuration(dx, carry.speed);
+  const hidden = `translateX(${dx + width}px)`;
+  const peeking = `translateX(${dx}px)`;
+  const stop = moveTogether(
     menu,
     char,
-    [{ transform: `translateX(${dx}px)` }, { transform: "none" }],
-    { duration: travelDuration(dx, scene.speed), easing: "linear" },
-    scene,
-    onFrame,
+    [
+      {
+        transform: hidden,
+        offset: 0,
+        easing: "cubic-bezier(0.2, 0.9, 0.3, 1)",
+      },
+      { transform: peeking, offset: PEEK_MS / duration },
+      { transform: peeking, offset: pullAt / duration },
+      { transform: "translateX(0)", offset: 1 },
+    ],
+    { duration, easing: "linear" },
+    () => playThen(peek, pullAt, carry, onFrame),
     onDone,
-    // 動きを止めると位置が元に戻るので、先に今の位置を覚える
-    () => {
-      const el = char();
-      if (el)
-        leftover.set(el, carryOffset(dx, performance.now() - t0, scene.speed));
-    },
   );
+  return () => {
+    // 動きを止めると、運び終えた位置に戻る。戻る前と後の差が、今見えている位置のずれ
+    const el = char();
+    const seen = el?.getBoundingClientRect().left ?? 0;
+    stop();
+    if (el) leftover.set(el, seen - el.getBoundingClientRect().left);
+  };
 }
 
 /**
@@ -215,14 +230,13 @@ export function startBye(
 }
 
 /**
- * 押していく: 案内（`menu`。閉じた後も残してある写し）とキャラクターを、今の位置（運ぶ途中なら `from`。0 以上）から `dist` だけ右へ、
- * 場面 `scene` の速さで動かす。コマを `onFrame` に知らせ、動かし終えたら `onDone` を呼ぶ（止められたら呼ばない）。
+ * 押していく: 案内（`menu`。閉じた後も残してある写し）とキャラクターを、今の位置から `dist` だけ右へ、場面 `scene` の速さで動かす。
+ * コマを `onFrame` に知らせ、動かし終えたら `onDone` を呼ぶ（止められたら呼ばない）。
  * 動かし終えたあとの片付け（写しを消す）は呼び出し側がする。
  */
 export function startPush(
   menu: HTMLElement,
   char: () => HTMLElement | undefined,
-  from: number,
   dist: number,
   scene: MascotScene,
   onFrame: (frame: string) => void,
@@ -231,17 +245,13 @@ export function startPush(
   return moveTogether(
     menu,
     char,
-    [
-      { transform: `translateX(${from}px)` },
-      { transform: `translateX(${dist}px)` },
-    ],
+    [{ transform: "none" }, { transform: `translateX(${dist}px)` }],
     {
-      duration: travelDuration(dist - from, scene.speed),
+      duration: travelDuration(dist, scene.speed),
       easing: "linear",
       fill: "forwards",
     },
-    scene,
-    onFrame,
+    () => startFrames(scene, onFrame),
     onDone,
   );
 }
