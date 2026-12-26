@@ -7,15 +7,7 @@
 // - 左のサイドバーに、Workspace band と中のタブ、キーを向けている Pane の App が出すもの（ファイルの木など）を出す（sidebar/）。
 // - 右のペインに、フォーカスしているワークスペースのターミナル（内蔵ブラウザのタブを出していればそのページ、DB のタブならその画面）を出す（content/）。
 // - Dialog（接続・ワークスペース・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
-import {
-  createEffect,
-  createSignal,
-  on,
-  onMount,
-  Show,
-  untrack,
-  type JSX,
-} from "solid-js";
+import { createSignal, onMount, Show, untrack, type JSX } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";

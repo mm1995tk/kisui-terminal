@@ -3,7 +3,6 @@
 // 何を出すかは features/workspaces/controller.ts と features/workspaces/tabs/controller.ts の状態で決まる。
 import { Show, type JSX } from "solid-js";
 
-import { T } from "../../../i18n/index.ts";
 import type { Workspaces } from "../../../features/workspaces/controller.ts";
 import type { Tabs } from "../../../features/workspaces/tabs/controller.ts";
 import { MachinePicker } from "../sessions/MachinePicker.tsx";

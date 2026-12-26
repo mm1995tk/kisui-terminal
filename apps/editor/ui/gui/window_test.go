@@ -225,23 +225,6 @@ func (w *window) get(t testing.TB, name string, to any) {
 	}
 }
 
-func (w *window) lineTexts(t testing.TB, key string) []string {
-	t.Helper()
-	var out []string
-	for _, l := range w.lines[key] {
-		var ln line
-		if err := json.Unmarshal(l, &ln); err != nil {
-			t.Fatal(err)
-		}
-		s := ""
-		for _, sp := range ln.Spans {
-			s += sp.Text
-		}
-		out = append(out, s)
-	}
-	return out
-}
-
 // same checks that w shows what a window that begins now is shown.
 func (w *window) same(t testing.TB, s *Session, what string) {
 	t.Helper()

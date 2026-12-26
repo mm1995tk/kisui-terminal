@@ -127,7 +127,7 @@ func (w *wsManager) persist() {
 
 // savedPanes は、ワークスペース st（一覧では x）の保存するペイン。保存するのは、ターミナルのペインの全部
 // 。w.mu を持って呼ぶ。
-func savedPanes(st *wsState, x *wsInfo) []savedPane {
+func savedPanes(_ *wsState, x *wsInfo) []savedPane {
 	var panes []savedPane
 	for _, id := range x.Terms {
 		cwd, ok := x.cwds[id]
