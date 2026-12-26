@@ -8,6 +8,7 @@ import {
   pageRadius,
   type Bounds,
 } from "#apps/browser/ui/overlay.ts";
+import { PageGround } from "#apps/browser/ui/PageGround.tsx";
 import type { DetachedPages } from "./pages.ts";
 
 /** 内蔵ブラウザのタブ id のページを出す Pane。 */
@@ -50,6 +51,11 @@ export function PagePane(props: {
       data-active={view.active() ? "" : undefined}
       style={view.place()}
       onMouseDown={view.onFocus}
-    />
+    >
+      <PageGround
+        color={props.covered() ? undefined : pages.ground(id)}
+        alone={props.alone()}
+      />
+    </div>
   );
 }

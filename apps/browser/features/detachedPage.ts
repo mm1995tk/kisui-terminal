@@ -29,6 +29,8 @@ export interface DetachedPageOs {
   focusPage(tab: string): Promise<void>;
   /** この Window にページが置かれた（殻が、ページを移し終えた・作り直した）。画面は、場所を測って置く。 */
   onPageHeld(h: () => void): Promise<Off>;
+  /** ページ tab の地の色（BrowserOs の onTabGround と同じ）。 */
+  onPageGround(h: (tab: string, color: string) => void): Promise<Off>;
   /** ページ tab にキーが来た（ページを押した）。 */
   onPageFocus(h: (tab: string) => void): Promise<Off>;
   /**

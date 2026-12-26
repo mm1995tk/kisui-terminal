@@ -58,7 +58,9 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
   "std",
   "libc",
   # Window の地のリキッドグラス（window_ground.rs）。古い macOS では NSVisualEffectView
+  "NSAppearance",
   "NSColor",
+  "NSColorSpace",
   "NSGlassEffectView",
   "NSGraphics",
   "NSPanel",

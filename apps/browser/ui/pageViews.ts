@@ -83,6 +83,8 @@ export interface PageStatus {
   view: View["state"] | undefined;
   /** ページを隠している理由（隠していなければ undefined） */
   hiddenBy: HiddenBy | undefined;
+  /** ページの地の色（CSS の色）。ページを見せていない間と、まだ分からない間は undefined */
+  ground: string | undefined;
 }
 
 /** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。殻が答えなくても、画面は変える */
@@ -108,6 +110,7 @@ export function createPageViews(props: {
     | "openTab"
     | "showTabView"
     | "onTabFocus"
+    | "onTabGround"
     | "zoomTab"
   >;
   /** 開いているタブ全部（無くなったタブの webview を壊すため） */
@@ -162,6 +165,10 @@ export function createPageViews(props: {
   // webview の様子が変わるたびに進める（views は signal ではない。案内の文に使う）
   const [viewsVersion, setViewsVersion] = createSignal(0);
   const refreshStatus = () => setViewsVersion((v) => v + 1);
+  /** ページの地の色（タブの id → 色） */
+  const [grounds, setGrounds] = createSignal<ReadonlyMap<string, string>>(
+    new Map(),
+  );
   const isShown = (id: string) =>
     untrack(() => props.shown().some((t) => t.id === id));
   /** 出したらキーを向けるタブ（作っている途中・隠している間に頼まれた） */
@@ -468,6 +475,11 @@ export function createPageViews(props: {
     for (const [id, v] of [...views]) {
       if (alive.has(id)) continue;
       views.delete(id);
+      setGrounds((was) => {
+        const now = new Map(was);
+        now.delete(id);
+        return now;
+      });
       if (v.state === "open") void closeTabView(id).catch(() => {});
       if (wantFocus === id) wantFocus = null;
     }
@@ -690,17 +702,22 @@ export function createPageViews(props: {
     };
     raf = requestAnimationFrame(tick);
     // ページを押すと、キーは OS がページに移し、画面には何も届かない。殻の知らせで、キーを向けている Pane を合わせる
-    let offFocus: (() => void) | undefined;
+    const offs: (() => void)[] = [];
+    const keep = (off: () => void) => (disposed ? off() : void offs.push(off));
     void props.os
       .onTabFocus(({ tab }) => {
         if (isShown(tab) && pageTookKeys()) props.onPageFocus(tab);
       })
-      .then((off) => {
-        if (disposed) off();
-        else offFocus = off;
-      });
+      .then(keep);
+    void props.os
+      .onTabGround(({ tab, color }) =>
+        setGrounds((was) =>
+          was.get(tab) === color ? was : new Map(was).set(tab, color),
+        ),
+      )
+      .then(keep);
     onCleanup(() => {
-      offFocus?.();
+      offs.forEach((off) => off());
       disposed = true;
       native = false;
       setFrost(false);
@@ -723,7 +740,11 @@ export function createPageViews(props: {
     /** タブ id のページの様子（案内の文に使う） */
     statusOf(id: string): PageStatus {
       viewsVersion();
-      return { view: views.get(id)?.state, hiddenBy: hidden().get(id) };
+      const view = views.get(id)?.state;
+      const hiddenBy = hidden().get(id);
+      const ground =
+        view === "open" && !hiddenBy ? grounds().get(id) : undefined;
+      return { view, hiddenBy, ground };
     },
   };
 }

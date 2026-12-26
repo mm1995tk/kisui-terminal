@@ -1436,6 +1436,7 @@ pub fn browser_bounds(
     };
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
+    crate::browser_progress::resend_ground(&tab);
     crate::browser_frame::place(&app, &v, &tab, MAIN, at)
 }
 
@@ -1760,6 +1761,7 @@ pub fn detached_browser_bounds(
     };
     let v = held_page(&app, &label, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, &label, at)?;
+    crate::browser_progress::resend_ground(&tab);
     v.show().map_err(|e| e.to_string())
 }
 

@@ -136,6 +136,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/browser/ui/browser.css",
       // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
       "ui/components/badge.css",
+      // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
+      "#apps/browser/ui/page-ground.css",
       "ui/components/ProxyMark.module.css",
       // Pane の上の端の帯（.pane-head* の規則だけを持つ）。URL バーも同じ帯で、帯と違う所は browser.css が「.x > .y」の形で上書きする
       "ui/components/pane-head.css",

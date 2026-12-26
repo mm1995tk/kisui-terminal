@@ -49,6 +49,10 @@ export function createDetachedPages(deps: {
   const [count, setCount] = createSignal(0);
   // 案内を重ねられるか（macOS）。答えが来るまでは、重ねられるものとして縮めない
   const [canFloat, setCanFloat] = createSignal(true);
+  /** ページの地の色（タブの id → CSS の色） */
+  const [grounds, setGrounds] = createSignal<ReadonlyMap<string, string>>(
+    new Map(),
+  );
   /** 出したらキーを向けるページ（Dialog の間などで、隠している間に頼まれた） */
   let wantFocus: string | undefined;
 
@@ -154,9 +158,19 @@ export function createDetachedPages(deps: {
           a.placed = undefined;
           a.retryAt = 0;
         }
-        // 前に来た新しいページの上に、画面を出し直す
+        // 前に来た新しいページの上に、画面を出し直す。案内が出ていなければ、キーを、向けている Pane に向け直す
+        // （隠れた・作り直されたページは、持っていたキーを失っている）
         if (deps.floating() && canFloat()) toFront();
+        else deps.onBack();
       })
+      .then((off) => (disposed ? off() : void offs.push(off)))
+      .catch((e) => console.error("detached window: cannot listen", e));
+    void os
+      .onPageGround((id, color) =>
+        setGrounds((was) =>
+          was.get(id) === color ? was : new Map(was).set(id, color),
+        ),
+      )
       .then((off) => (disposed ? off() : void offs.push(off)))
       .catch((e) => console.error("detached window: cannot listen", e));
   });
@@ -165,6 +179,8 @@ export function createDetachedPages(deps: {
     /** ページを 1 つ以上置いているか */
     any: () => count() > 0,
     canFloat,
+    /** タブ id のページの地の色（まだ分からなければ undefined） */
+    ground: (id: string) => grounds().get(id),
     /** タブ id のページを、rect の四角に出し始める。返す関数で、やめる。 */
     add(id: string, rect: Area["rect"], radius: Area["radius"]): () => void {
       areas.set(id, { rect, radius, retryAt: 0 });

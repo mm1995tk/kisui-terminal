@@ -19,6 +19,12 @@ export function tauriDetachedPage(label: string): DetachedPageOs {
     focusPage: (tab) => invoke("detached_browser_focus", { tab }),
     onPageHeld: (h) =>
       listen("detached-window-browser-held", () => h(), { target: label }),
+    onPageGround: (h) =>
+      listen<{ tab: string; color: string }>(
+        "detached-window-browser-ground",
+        (e) => h(e.payload.tab, e.payload.color),
+        { target: label },
+      ),
     onPageFocus: (h) =>
       listen<{ tab: string }>(
         "detached-window-browser-focus",
