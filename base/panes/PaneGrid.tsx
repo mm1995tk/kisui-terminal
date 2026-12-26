@@ -52,8 +52,8 @@ export function PaneGrid(props: {
   onBorder?: (key: string, ratio: number) => void;
   /** リサイズモードで選んでいる Pane border（key）。光らせる */
   litBorder?: string;
-  /** キーを向けている Pane に、キーを向ける関数を受け取る */
-  focusRef?: (focusActive: () => void) => void;
+  /** キーを向けている Pane に、キーを向ける関数を受け取る（向ける先がまだ無ければ、偽を返す） */
+  focusRef?: (focusActive: () => boolean) => void;
   /** Pane の中身がサイドバーに出すものの置き場。サイドバーの無い画面では渡さない */
   sidebar?: SidebarHost;
 }): JSX.Element {

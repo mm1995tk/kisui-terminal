@@ -49,6 +49,11 @@ export interface DetachedTabState {
   tabs: TabRef[];
   /** 2 つ以上並べているときの、組の木 */
   mixed?: MixedTab;
+  /**
+   * Main Window の画面で選んでいる中身（refKey。この Window に無ければ省く）。移したときに、選んでいた Pane へキーを向けるためのもの。
+   * どの Pane にキーを向けるかは Window ごとに持つので、移したあとに替わっても、これだけのために渡し直さない
+   */
+  active?: string;
   /** ブラウザのタブの id → ページの題（ペインの Dialog に出す） */
   titles: Record<string, string>;
   /** 中身のマシンの、名前と色（Pane の上の端の帯に出す）。マシンが「ローカル」だけなら空 */
@@ -72,6 +77,13 @@ function samePanes(a: PaneLayout, b: PaneLayout): boolean {
   return x.length === y.size && x.every((p) => y.has(p));
 }
 
+/** 1 つの Window が今持っている中身と、その組。g は、中身のあるワークスペース */
+interface Held {
+  g: Gws;
+  tabs: TabRef[];
+  mixed?: MixedTab;
+}
+
 interface Screen {
   client: string;
   seq: number;
@@ -86,6 +98,8 @@ export function createTabRelay(deps: {
   gws: () => { list: readonly Gws[] };
   /** タブを今持っている Detached Window のラベル（Main Window にあれば undefined）。signal として読める */
   holder: (tab: TabRef) => string | undefined;
+  /** ワークスペース g で選んでいる中身（refKey）。signal として読める */
+  selected: (g: Gws) => string | undefined;
   /** ブラウザのタブ id のページの題。signal として読める */
   titleOf: (id: string) => string | undefined;
   /** Pane の上の端の帯に出すマシン（出さなければ undefined）。signal として読める */
@@ -101,15 +115,15 @@ export function createTabRelay(deps: {
   const [version, setVersion] = createSignal(0);
 
   /** Window ごとの、今持っている中身と、その組。 */
-  function held(): Map<string, { tabs: TabRef[]; mixed?: MixedTab }> {
-    const out = new Map<string, { tabs: TabRef[]; mixed?: MixedTab }>();
+  function held(): Map<string, Held> {
+    const out = new Map<string, Held>();
     for (const g of deps.gws().list)
       for (const r of g.tabs) {
         const label = deps.holder(r);
         if (label === undefined) continue;
         const was = out.get(label);
         if (was) was.tabs.push(r);
-        else out.set(label, { tabs: [r], mixed: mixedOf(g, refKey(r)) });
+        else out.set(label, { g, tabs: [r], mixed: mixedOf(g, refKey(r)) });
       }
     return out;
   }
@@ -142,10 +156,13 @@ export function createTabRelay(deps: {
           }),
         ),
       };
+      const active = deps.selected(h.g);
       const key = JSON.stringify(state);
       if (key === s.sent) continue;
       s.sent = key;
-      s.out.push(state);
+      s.out.push(
+        h.tabs.some((r) => refKey(r) === active) ? { ...state, active } : state,
+      );
     }
   });
 

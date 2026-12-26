@@ -1,11 +1,12 @@
 // 内蔵ブラウザのページの上の端の URL バー（#232）。ブラウザのタブを出している間、今のページの URL（中継しているタブは中継前の元の URL）を出す。
-// 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。tabs.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す。
+// 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。tabs.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。
 // 上の端に置き、ページはその下に下がる（data-overlay-top。overlay.ts の OVERLAY_SELECTORS）。
 import { isComposingKey } from "#gui/features/commands/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import { isCancelKey } from "#gui/ui/components/cancelKey.ts";
+import { focusLeft } from "#gui/ui/components/focusLeft.ts";
 import { ProxyMark } from "#gui/ui/components/ProxyMark.tsx";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { MachineMark } from "#gui/ui/components/PaneHead.tsx";
@@ -46,6 +47,10 @@ export function UrlBar(props: {
   /** 打っている途中のもの。null なら書き換えていない（今の URL を出す） */
   const [draft, setDraft] = createSignal<string | null>(null);
   const [invalid, setInvalid] = createSignal(false);
+  /** 入力欄にキーがあるまま、ほかのアプリか Window に切り替えたか */
+  let away = false;
+  /** 入力欄にキーが無いときに押して、まだ離していないか */
+  let pressed = false;
 
   props.focusRef(() => input.focus());
 
@@ -120,12 +125,34 @@ export function UrlBar(props: {
           placeholder={T("urlBar.placeholder")}
           aria-invalid={invalid()}
           value={draft() ?? props.url}
-          onFocus={(e) => e.currentTarget.select()}
+          onMouseDown={(e) => {
+            pressed =
+              e.button === 0 &&
+              !e.ctrlKey &&
+              document.activeElement !== e.currentTarget;
+            // 1 回目で全部選んだあとの、2 回目。選んだものがあると、WebKit は押した所の語を選ばない
+            if (e.detail === 2) e.currentTarget.setSelectionRange(0, 0);
+          }}
+          onFocus={(e) => {
+            // ほかのアプリから戻っただけなら、選び直さない（打ちかけの続きを打てる）。押したときは、離してから選ぶ：ここで選んでも、
+            // WebKit がこのあと、押した所にカーソルを置いて外す
+            if (!away && !pressed) e.currentTarget.select();
+            away = false;
+          }}
+          onClick={(e) => {
+            const el = e.currentTarget;
+            // なぞって一部を選んだなら、そのまま。キーがもう欄にあるときに押したら、カーソルを動かすだけ
+            if (pressed && el.selectionStart === el.selectionEnd) el.select();
+            pressed = false;
+          }}
           onInput={(e) => {
             setDraft(e.currentTarget.value);
             setInvalid(false);
           }}
-          onBlur={() => {
+          onBlur={(e) => {
+            away = !focusLeft(e.currentTarget);
+            pressed = false;
+            if (away) return;
             setDraft(null);
             setInvalid(false);
           }}

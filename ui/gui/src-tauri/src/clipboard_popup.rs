@@ -380,9 +380,10 @@ mod platform {
     pub fn make_panel(w: &WebviewWindow) {
         let Ok(ptr) = w.ns_window() else { return };
         // SAFETY: ns_window は、この Window の生きている NSWindow を指す。メインスレッドで使う。tao が作る Window のクラスは
-        // NSWindow の子クラス `TaoWindow` で、替えると `TaoWindow` の ivar `focusable` と `sendEvent:` の上書きを失う。
-        // この Window には tao の `set_focusable` を呼ばないこと（ivar が無く panic する）。NSPanel は NSWindow に ivar を足さない
-        // ので、替えたあとの大きさは確保済みの大きさを超えない（下の debug_assert で確かめる）
+        // NSWindow の子クラス `TaoWindow` で、替えると `TaoWindow` の `focusable` の答え方と `sendEvent:` の上書きを失う。
+        // この Window に tao の `set_focusable` を呼んでも効かない。NSPanel は NSWindow に ivar を足さない
+        // ので、替えたあとの大きさは確保済みの大きさを超えない（下の debug_assert で確かめる）。
+        // この Window はアプリと同じだけ生きる。作ったときと違うクラスの後始末を動かさないよう、手放さない
         unsafe {
             debug_assert!(
                 panel_class().instance_size() <= (*ptr.cast::<AnyObject>()).class().instance_size()
@@ -390,6 +391,7 @@ mod platform {
             ffi::object_setClass(ptr.cast::<AnyObject>(), panel_class());
             let win: &NSWindow = &*ptr.cast::<NSWindow>();
             win.setStyleMask(win.styleMask() | NSWindowStyleMask::NonactivatingPanel);
+            std::mem::forget(objc2::Message::retain(win));
             let panel: &NSPanel = &*ptr.cast::<NSPanel>();
             panel.setFloatingPanel(true);
             panel.setHidesOnDeactivate(false);

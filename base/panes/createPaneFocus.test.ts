@@ -331,6 +331,20 @@ describe("createPaneFocus", () => {
     s.dispose();
   });
 
+  it("向ける先がまだ無ければ、偽を返す（呼んだ側が、あとでもう一度向ける）", async () => {
+    const a = pane("a");
+    const s = setup([a], "a");
+    assert.equal(s.focus.focusActive(), true);
+    // 並びは届いたが、Pane の中身が、キーを受ける関数をまだ渡していない
+    s.focus.register(a, undefined);
+    assert.equal(s.focus.focusActive(), false);
+    s.put(a);
+    assert.equal(s.focus.focusActive(), true);
+    await s.show([], undefined);
+    assert.equal(s.focus.focusActive(), false);
+    s.dispose();
+  });
+
   it("Pane が 1 つも無くなったら、何もしない", async () => {
     const s = setup([t1], "t1");
     assert.equal(await s.dialog(() => s.show([], undefined)), false);
