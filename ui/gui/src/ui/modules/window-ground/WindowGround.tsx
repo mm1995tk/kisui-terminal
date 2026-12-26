@@ -68,6 +68,10 @@ export function WindowGround(props: {
     let settled: number[] = [NaN];
     /** 送ってある場所そのもの */
     let sent = "";
+    /** 送ったあとに、Window の大きさが変わったか。殻が置き直しているので、同じ場所に戻っても、落ち着いたら送り直す */
+    let moved = false;
+    /** 送ったときの、Window の大きさ */
+    let sentSize = "";
     let later: number | undefined;
     const rectOf = (el: HTMLElement, top: boolean): PlateRect[] => {
       const r = el.getBoundingClientRect();
@@ -93,10 +97,12 @@ export function WindowGround(props: {
       const [vw, vh] = [window.innerWidth * z, window.innerHeight * z];
       const now = JSON.stringify([list, vw, vh]);
       window.clearTimeout(later);
-      if (now === sent) return;
+      if (now === sent && !moved) return;
       const kept = list.flatMap((p) => settledPlace(p, vw, vh));
       const deliver = () => {
         sent = now;
+        moved = false;
+        sentSize = `${vw} ${vh}`;
         settled = kept;
         send(list, z);
       };
@@ -104,11 +110,14 @@ export function WindowGround(props: {
         kept.length !== settled.length ||
         !kept.every((n, i) => Math.abs(n - settled[i]!) < 1)
       ) {
+        // 大きさも変わっているなら、殻は、画面の描き直しを待つ形（はみ出さない広さ）で置く。落ち着いたら、もう 1 回送る
+        const resized = sentSize !== `${vw} ${vh}`;
         deliver();
-        return;
+        if (!resized) return;
       }
       // Window の大きさだけが変わった。面は、殻が同じ割合で伸び縮みさせている（browser_frame.rs）ので、変わる間は送らず、
       // 落ち着いてから 1 回だけ送る。毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる
+      moved = true;
       later = window.setTimeout(deliver, SETTLE_MS);
     };
     // 面の位置が変わるときは、どれかの面の大きさか、Window の大きさか、Pane の場所（style）が変わる
