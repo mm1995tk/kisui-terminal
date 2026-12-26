@@ -2,12 +2,18 @@
 //
 // 全角の字は OS の代わりの字で出る。その送り幅は 1em と決まっていない（macOS の、システムの等幅の字に付いてくる日本語の字は 1em より狭い）。
 // 1em と決めて字の間を足すと、全角の 1 文字ごとに少しずつずれ、桁で置くカーソル・選択・印・マウスの当たりと合わなくなる。
+//
+// 桁の幅に、CSS の単位 ch は使わない。画面の大きさ（ページの zoom）を等倍から変えると、ch に倍率を 2 回掛ける WebKit があり（macOS の
+// WKWebView）、桁で置いたものが字からずれる。測った px は、どの WebKit でも 1 回だけ掛かる。
 
 import type { Cell } from "../features/geometry.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
 
 /** 文章の行の高さ（px）。ターミナルの行と同じ。editor.css の --ed-row にも渡す。 */
 export const ROW_PX = 14;
+
+/** n 桁の幅（CSS の長さ）。半角 1 文字の幅は、fitCell が測って --ed-ch に入れる。 */
+export const inCols = (n: number): string => `calc(${n} * var(--ed-ch))`;
 
 /** 全角の字の幅の基準にする字。 */
 const FULL_SAMPLE = "漢";
@@ -48,11 +54,13 @@ function measureGap(host: HTMLElement, weight: string): number | undefined {
 }
 
 /**
- * 全角の字の間を測って、editor.css の読む変数として host に付ける。字の幅が変わるたび（画面の大きさを変えたときなど）に、半角の幅 cell.w と
- * 一緒に測り直す。返す関数でやめる。
+ * 半角の幅 cell.w と、全角の字の間を、editor.css の読む変数として host に付ける。字の幅が変わるたび（画面の大きさを変えたときなど）に
+ * 測り直す。返す関数でやめる。
  */
 export function fitCell(host: HTMLElement, cell: Cell): () => void {
   const fit = () => {
+    cell.w = measureCell(host).w;
+    host.style.setProperty("--ed-ch", `${cell.w}px`);
     for (const [name, weight] of [
       ["--ed-wide-gap", "400"],
       ["--ed-wide-gap-bold", "700"],
@@ -61,9 +69,10 @@ export function fitCell(host: HTMLElement, cell: Cell): () => void {
       if (gap === undefined) return;
       host.style.setProperty(name, `${gap}px`);
     }
-    cell.w = measureCell(host).w;
   };
-  // 見張る字。置いたときにも 1 回知らせが来るので、最初の幅もそこで測る
+  // 桁で置くものを描く前に、測っておく
+  fit();
+  // 見張る字
   const watched = document.createElement("div");
   watched.className = "ed-probes";
   host.append(watched);

@@ -26,6 +26,7 @@ import {
 import type { Slice, Span, TreeNode, TreeView } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
 import { ChunkRows } from "./chunkRows.ts";
+import { inCols } from "./cellSize.ts";
 import { InSidebar, useEditorUi } from "./context.ts";
 import { SIDE_ROW_PX, sideRow } from "./sideRow.ts";
 import { Spans } from "./Spans.tsx";
@@ -71,7 +72,7 @@ function nodeEl(node: TreeNode, view: TreeView, spans: SpanMaker) {
   const label = node.label.fg;
   const fold = foldMark(node, view);
   const step = span("ed-step");
-  step.style.width = `${node.depth * 2}ch`;
+  step.style.width = inCols(node.depth * 2);
   if (view.guides) step.dataset.guides = "";
   el.append(
     span("ed-node-mark", ...spans.all([node.mark ?? { s: " " }])),

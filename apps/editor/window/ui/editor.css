@@ -56,11 +56,11 @@
 /* 全角の 1 文字を、半角 2 つ分の幅にする。足す字の間は、代わりに出る字の幅で変わるので、測って渡す（cellSize.ts）。
    渡されない所（kisui のサイドバー）では、送り幅を 1em とみなす */
 .ed-wide {
-  letter-spacing: var(--ed-wide-gap, calc(2ch - 1em));
+  letter-spacing: var(--ed-wide-gap, calc(2 * var(--ed-ch) - 1em));
 }
 
 .ed-bold > .ed-wide {
-  letter-spacing: var(--ed-wide-gap-bold, calc(2ch - 1em));
+  letter-spacing: var(--ed-wide-gap-bold, calc(2 * var(--ed-ch) - 1em));
 }
 
 /* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる。
@@ -68,7 +68,7 @@
 .ed-box {
   position: relative;
   display: inline-block;
-  width: 1ch;
+  width: var(--ed-ch);
   height: var(--ed-row);
   vertical-align: top;
   white-space: pre;
@@ -103,7 +103,7 @@
   position: relative;
   display: flex;
   flex: 1 1 0;
-  min-width: 10ch;
+  min-width: calc(10 * var(--ed-ch));
   min-height: calc(var(--ed-row) * 2);
   overflow: hidden;
 }
@@ -117,12 +117,12 @@
 }
 
 .ed-split[data-border="side"] > .ed-part:last-child {
-  min-width: 30ch;
+  min-width: calc(30 * var(--ed-ch));
 }
 
 /* 動かしていないサイドバーは、広い画面でも広がりすぎないようにする */
 .ed-split[data-border="side"]:not([data-moved]) > .ed-part:first-child {
-  flex-basis: clamp(18ch, var(--ed-share), 36ch);
+  flex-basis: clamp(18 * var(--ed-ch), var(--ed-share), 36 * var(--ed-ch));
 }
 
 .ed-split[data-alone] > :not(:last-child) {
@@ -324,7 +324,7 @@
 
 /* スクロールバーは、文字に重ねずに 1 桁空ける */
 .ed-text[data-bar] > .ed-scroll {
-  right: 1ch;
+  right: var(--ed-ch);
 }
 
 .ed-body {
@@ -429,7 +429,7 @@
 
 .ed-after {
   position: absolute;
-  max-width: calc(var(--ed-view) - var(--ed-gutter, 0ch) - var(--ed-from));
+  max-width: calc(var(--ed-view) - var(--ed-gutter, 0px) - var(--ed-from));
   overflow: hidden;
   text-overflow: ellipsis;
   opacity: 0.75;
@@ -464,7 +464,7 @@
 
 .ed-numbers {
   position: relative;
-  padding-right: 1ch;
+  padding-right: var(--ed-ch);
   white-space: pre;
   text-align: right;
 }
@@ -485,7 +485,7 @@
 /* 今の行の番号。並べて描いた番号の上に、明るい色で重ねる */
 .ed-current-number {
   position: absolute;
-  right: 1ch;
+  right: var(--ed-ch);
   height: var(--ed-row);
   color: var(--ed-lineno-current);
 }
@@ -503,7 +503,7 @@
   right: 0;
   bottom: 0;
   z-index: 1;
-  width: 1ch;
+  width: var(--ed-ch);
   cursor: default;
 }
 
@@ -578,7 +578,7 @@
 }
 
 .ed-node > .ed-node-mark {
-  width: 1ch;
+  width: var(--ed-ch);
 }
 
 .ed-node > .ed-node-label {
@@ -601,9 +601,10 @@
 .ed-step[data-guides] {
   background: repeating-linear-gradient(
     to right,
-    transparent 0 calc(0.5ch - 0.5px),
-    var(--ed-dim) calc(0.5ch - 0.5px) calc(0.5ch + 0.5px),
-    transparent calc(0.5ch + 0.5px) 2ch
+    transparent 0 calc(0.5 * var(--ed-ch) - 0.5px),
+    var(--ed-dim) calc(0.5 * var(--ed-ch) - 0.5px)
+      calc(0.5 * var(--ed-ch) + 0.5px),
+    transparent calc(0.5 * var(--ed-ch) + 0.5px) calc(2 * var(--ed-ch))
   );
 }
 
@@ -871,12 +872,12 @@
   left: 0;
   z-index: 10;
   box-sizing: border-box;
-  width: 2ch;
+  width: calc(2 * var(--ed-ch));
   height: var(--ed-row);
   padding: 0;
   overflow: hidden;
   font: inherit;
-  letter-spacing: var(--ed-wide-gap, calc(2ch - 1em));
+  letter-spacing: var(--ed-wide-gap, calc(2 * var(--ed-ch) - 1em));
   color: var(--ed-editor-fg);
   white-space: pre;
   resize: none;
@@ -944,7 +945,7 @@
 
 .ed-placed[data-place="full"] {
   align-items: stretch;
-  padding: var(--ed-row) 1ch;
+  padding: var(--ed-row) var(--ed-ch);
 }
 
 .ed-placed[data-place="head"] {
@@ -994,7 +995,7 @@
 }
 
 .ed-popup-title {
-  padding: 0 1ch 4px;
+  padding: 0 var(--ed-ch) 4px;
   overflow: hidden;
   color: var(--ed-palette-hi);
   text-overflow: ellipsis;
@@ -1003,14 +1004,14 @@
 
 .ed-popup-foot {
   display: flex;
-  gap: 2ch;
+  gap: calc(2 * var(--ed-ch));
   justify-content: space-between;
-  padding: 4px 1ch 0;
+  padding: 4px var(--ed-ch) 0;
   overflow: hidden;
 }
 
 .ed-popup-text > .ed-bar {
-  padding: 0 1ch;
+  padding: 0 var(--ed-ch);
 }
 
 .ed-popup-text {
@@ -1030,7 +1031,7 @@
   position: relative;
   display: flex;
   min-height: var(--ed-row);
-  padding: 0 1ch;
+  padding: 0 var(--ed-ch);
   isolation: isolate;
 }
 
@@ -1041,7 +1042,7 @@
 
 /* 合った所の四角は、文字と同じ左端から数える */
 .ed-popup-row > .ed-under-row > .ed-mark {
-  transform: translateX(1ch);
+  transform: translateX(var(--ed-ch));
 }
 
 .ed-popup-line {
@@ -1080,9 +1081,9 @@
 
 .ed-item {
   display: flex;
-  gap: 2ch;
+  gap: calc(2 * var(--ed-ch));
   height: 18px;
-  padding: 0 1ch;
+  padding: 0 var(--ed-ch);
   overflow: hidden;
   line-height: 18px;
   white-space: pre;
@@ -1147,7 +1148,7 @@
 }
 
 .ed-item-place {
-  margin-right: -2ch;
+  margin-right: calc(-2 * var(--ed-ch));
 }
 
 .ed-confirm .ed-key-item,
@@ -1165,8 +1166,8 @@
 .ed-grid {
   display: grid;
   grid-auto-flow: column;
-  column-gap: 2ch;
-  padding: 0 1ch;
+  column-gap: calc(2 * var(--ed-ch));
+  padding: 0 var(--ed-ch);
 }
 
 .ed-key-item {
@@ -1177,8 +1178,8 @@
 
 .ed-line {
   display: flex;
-  gap: 2ch;
-  padding: 0 1ch;
+  gap: calc(2 * var(--ed-ch));
+  padding: 0 var(--ed-ch);
   overflow: hidden;
 }
 
@@ -1199,19 +1200,19 @@
 /* -- 名前ごと -- */
 
 .ed-frame:is([data-name="palette"], [data-name="context"]) {
-  width: clamp(30ch, 60%, 100ch);
+  width: clamp(30 * var(--ed-ch), 60%, 100 * var(--ed-ch));
 }
 
 .ed-frame[data-name="proposal"] {
-  width: clamp(30ch, 80%, 140ch);
+  width: clamp(30 * var(--ed-ch), 80%, 140 * var(--ed-ch));
 }
 
 .ed-frame[data-name="trust"] {
-  width: min(84ch, 100%);
+  width: min(84 * var(--ed-ch), 100%);
 }
 
 .ed-frame[data-name="palette"] .ed-fields {
-  padding: 2px 1ch 6px;
+  padding: 2px var(--ed-ch) 6px;
 }
 
 .ed-frame[data-name="palette"] .ed-field-label {
@@ -1223,8 +1224,8 @@
 }
 
 .ed-frame[data-name="completion"] {
-  min-width: 24ch;
-  max-width: 64ch;
+  min-width: calc(24 * var(--ed-ch));
+  max-width: calc(64 * var(--ed-ch));
 }
 
 .ed-frame:is([data-name="hover"], [data-name="card"], [data-name="composer"]) {
@@ -1238,8 +1239,8 @@
 }
 
 .ed-frame[data-name="hover"] .ed-rule::before {
-  right: -1ch;
-  left: -1ch;
+  right: calc(-1 * var(--ed-ch));
+  left: calc(-1 * var(--ed-ch));
   background: var(--ed-accent);
 }
 
@@ -1248,7 +1249,7 @@
 }
 
 .ed-frame[data-name="hover"] .ed-hint > span + span {
-  margin-left: 2ch;
+  margin-left: calc(2 * var(--ed-ch));
 }
 
 .ed-hint b {
@@ -1265,11 +1266,11 @@
 }
 
 .ed-frame[data-name="composer"] .ed-fields {
-  padding: 0 1ch 4px;
+  padding: 0 var(--ed-ch) 4px;
 }
 
 .ed-frame[data-name="composer"] > .ed-hint {
-  padding: 2px 1ch;
+  padding: 2px var(--ed-ch);
   border-top: 1px solid var(--ed-accent);
 }
 
@@ -1305,7 +1306,7 @@
 
 .ed-frame[data-name="point"] > :is(.ed-popup-title, .ed-popup-foot) {
   position: absolute;
-  padding: 0 1ch;
+  padding: 0 var(--ed-ch);
 }
 
 .ed-frame[data-name="point"] > .ed-popup-title {
@@ -1333,14 +1334,14 @@
 .ed-frame[data-name="search"] > .ed-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 1ch;
-  padding: 6px 1ch;
+  gap: 8px var(--ed-ch);
+  padding: 6px var(--ed-ch);
 }
 
 .ed-boxed {
   position: relative;
   min-width: 0;
-  padding: 5px 1ch;
+  padding: 5px var(--ed-ch);
   border: 1px solid var(--ed-border);
   border-radius: var(--radius-4, 4px);
 }
@@ -1352,8 +1353,8 @@
 .ed-boxed-label {
   position: absolute;
   top: calc(var(--ed-row) / -2);
-  left: 1ch;
-  padding: 0 0.5ch;
+  left: var(--ed-ch);
+  padding: 0 calc(0.5 * var(--ed-ch));
   color: var(--ed-lineno);
   background: var(--ed-palette-bg);
 }
@@ -1404,7 +1405,7 @@
 }
 
 .ed-confirm .ed-key-item {
-  padding: 0 1ch;
+  padding: 0 var(--ed-ch);
   line-height: calc(var(--ed-row) + 6px);
   cursor: pointer;
 }

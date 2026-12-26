@@ -3,6 +3,7 @@ import { createEffect, createMemo, Show, type JSX } from "solid-js";
 import { leftOf } from "../features/popups.ts";
 import type { Line, TextView } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
+import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 import { rowEl, underEl, type RowLook } from "./rowDom.ts";
 import { imageEl } from "./textSurface.ts";
@@ -52,7 +53,7 @@ export function PopupText(props: { view: TextView }): JSX.Element {
             : `${sign || " "} `;
           el.append(lead);
         }
-        if (left > 0) text.style.marginLeft = `${-left}ch`;
+        if (left > 0) text.style.marginLeft = inCols(-left);
         const clip = document.createElement("div");
         clip.className = "ed-popup-line";
         clip.append(text);
@@ -78,7 +79,7 @@ export function PopupText(props: { view: TextView }): JSX.Element {
       data-fit={props.view.cols ? "" : undefined}
       // 左右に 1 桁ずつ空ける
       style={{
-        width: props.view.cols ? `${props.view.cols + 2}ch` : undefined,
+        width: props.view.cols ? inCols(props.view.cols + 2) : undefined,
       }}
     >
       <Show when={props.view.head}>{(h) => <BarView bar={h()} />}</Show>

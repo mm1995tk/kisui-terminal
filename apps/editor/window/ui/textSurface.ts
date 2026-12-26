@@ -27,6 +27,7 @@ import type {
 import { TextScroll, type SavedScroll } from "../features/textScroll.ts";
 import type { Line, Place, TextView, ToEditor } from "../features/wire.ts";
 import { ChunkRows } from "./chunkRows.ts";
+import { inCols } from "./cellSize.ts";
 import {
   gutterEl,
   guideEls,
@@ -383,7 +384,7 @@ export class TextSurface {
     const gutter = gutterCols(edit);
     if (gutter !== size.gutter) {
       size.gutter = gutter;
-      this.els.body.style.setProperty("--ed-gutter", `${gutter}ch`);
+      this.els.body.style.setProperty("--ed-gutter", inCols(gutter));
       this.els.gutter.hidden = gutter === 0;
       this.sizeBody();
     }
@@ -553,7 +554,7 @@ export function imageEl(
   el.alt = "";
   el.style.top = `${im.row * cell.h}px`;
   el.style.height = `${im.rows * cell.h}px`;
-  el.style.left = `${im.col}ch`;
-  el.style.width = `calc(var(--ed-view, 100%) - ${im.col}ch)`;
+  el.style.left = inCols(im.col);
+  el.style.width = `calc(var(--ed-view, 100%) - ${inCols(im.col)})`;
   return el;
 }

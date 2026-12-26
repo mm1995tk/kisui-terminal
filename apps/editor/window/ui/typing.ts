@@ -6,6 +6,7 @@
 import { widthOf } from "../features/cells.ts";
 import { toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../features/wire.ts";
+import { inCols } from "./cellSize.ts";
 import { isComposingKey } from "#gui/features/commands/ime.ts";
 
 export class Typing {
@@ -88,7 +89,7 @@ export class Typing {
   }
 
   private fit(): void {
-    this.el.style.width = `${Math.max(2, widthOf(this.el.value) + 1)}ch`;
+    this.el.style.width = inCols(Math.max(2, widthOf(this.el.value) + 1));
   }
 
   /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。 */
