@@ -75,6 +75,7 @@ export function PopupText(props: { view: TextView }): JSX.Element {
   return (
     <div
       class="ed-popup-text"
+      data-fit={props.view.cols ? "" : undefined}
       // 左右に 1 桁ずつ空ける
       style={{
         width: props.view.cols ? `${props.view.cols + 2}ch` : undefined,
