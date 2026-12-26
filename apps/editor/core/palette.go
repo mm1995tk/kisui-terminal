@@ -3,6 +3,7 @@ package core
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
@@ -91,9 +92,11 @@ func (a *Core) gotoPlace(t *Tab, line, col int) {
 	if t == nil || line == 0 {
 		return
 	}
-	t.Buf.GotoLine(line)
+	b := t.Buf
+	b.GotoLine(line)
 	if col > 0 {
-		t.Buf.Cur.Col = min(col-1, len(t.Buf.Lines[t.Buf.Cur.Row]))
+		row := b.Cur.Row
+		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
 	}
 	a.Follow = true
 }

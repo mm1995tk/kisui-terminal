@@ -204,3 +204,20 @@ func TestQuickOpenAtALine(t *testing.T) {
 		t.Errorf("%d tabs", n)
 	}
 }
+
+// The column asked for is also the one that moving up and down keeps.
+func TestQuickOpenKeepsTheColumn(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n日本語です\nabcdefghijkl\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newCoreAt(dir, "")
+	a.Pal.Show(dir, "")
+	a.paletteInput(keys.Paste{Content: "a.txt:2:4"})
+	a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+	b := a.CurText().Buf
+	b.MoveCursor(buffer.Down, false)
+	if want := (buffer.Pos{Row: 2, Col: 6}); b.Cur != want {
+		t.Errorf("after moving down: %v, want %v", b.Cur, want)
+	}
+}

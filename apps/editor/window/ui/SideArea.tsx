@@ -18,7 +18,7 @@ export function SideArea(props: { view: View }): JSX.Element {
 export function OuterSide(props: {
   place: HTMLElement;
   view: View | null;
-  /** 色（--ed-…）。Pane の要素の外に描くので、もう一度付ける */
+  /** 色と桁の幅（--ed-…）。Pane の要素の外に描くので、もう一度付ける */
   vars: Record<string, string>;
   ref: (el: HTMLElement) => void;
   /** 中を押した（部品が受けるより前） */
