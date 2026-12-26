@@ -282,7 +282,7 @@ function Screen(
             <OuterSide
               place={place}
               view={side()}
-              vars={vars()}
+              vars={{ ...vars(), "--ed-ch": `${cell.w}px` }}
               onPress={onPress}
               ref={(el) => {
                 outer = el;
