@@ -9,6 +9,7 @@ import type {
   CloseAnswer,
 } from "../../../features/apps/port.ts";
 import type { KeyValueStore } from "../../../features/keyValueStore.ts";
+import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 
 /** App が、置かれた画面に頼むこと。 */
@@ -43,6 +44,8 @@ export interface AppViewProps {
   port: AppPort;
   /** キーを向けているペインか */
   active: boolean;
+  /** この Pane のマシン。上の端の帯（PaneHead）に出す。見分ける相手がいない（マシンが 1 台だけ）なら undefined */
+  machine?: PaneMachine;
   outside: AppOutside;
   /**
    * 保存していないものを捨てて閉じてよいかを、この画面が利用者に聞いている間か（App の答えを待たずに、Tab やワークスペースごと閉じるとき）。

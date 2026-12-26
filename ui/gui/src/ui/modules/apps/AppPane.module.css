@@ -11,6 +11,14 @@
   outline: none;
 }
 
+/* 上の端に帯（PaneHead）を出しているペインは、帯の所だけ塗らずに空ける（帯が、自分で面を描く） */
+.app:has(:global(.pane-head)) {
+  background: linear-gradient(
+    transparent var(--pane-head-h),
+    var(--color-bg) var(--pane-head-h)
+  );
+}
+
 .app[hidden] {
   display: none;
 }

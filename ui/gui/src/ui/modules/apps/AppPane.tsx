@@ -30,6 +30,8 @@ export function AppPane(props: {
   port: AppPort;
   views: AppViews;
   view: PaneView;
+  /** AppViewProps の machine と同じ */
+  machine?: AppViewProps["machine"];
   outside: AppOutside;
   /** AppViewProps の discardAsked と同じ */
   discardAsked?: boolean;
@@ -83,6 +85,7 @@ export function AppPane(props: {
             pane={pane}
             port={watched}
             active={view.active()}
+            machine={props.machine}
             outside={props.outside}
             discardAsked={props.discardAsked}
             sidebar={view.sidebar}

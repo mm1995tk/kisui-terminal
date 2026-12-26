@@ -4,6 +4,7 @@
   position: relative;
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
@@ -36,6 +37,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   overflow: clip;
   color: var(--ed-editor-fg);
@@ -182,6 +184,114 @@
 .ed-bar[data-lit] * {
   color: var(--ed-status-fg) !important;
   background: var(--ed-accent) !important;
+}
+
+/* 本文の上の名前の行（TitleLine.tsx）。上の端の帯（PaneHead）の中か、区画の上に置く */
+.ed-top {
+  display: contents;
+}
+
+.ed-title {
+  display: flex;
+  flex: 1;
+  gap: 0 var(--space-12);
+  align-content: flex-start;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* 右側が入りきらなければ、次の段に送って隠す */
+.ed-title[data-give="hide"] {
+  flex-wrap: wrap;
+}
+
+.ed-title-part {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+}
+
+.ed-title-part[data-right] {
+  flex: none;
+}
+
+.ed-title-part > span {
+  flex: none;
+}
+
+.ed-title-part > [data-shrink] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-title-part > [data-strong] {
+  font-weight: var(--weight-strong);
+}
+
+.ed-title-part > .ed-title-badge {
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-pill);
+  line-height: 18px;
+}
+
+/* 押せる印。字の外まで当たる */
+.ed-title-part > [data-do] {
+  box-sizing: border-box;
+  min-width: 28px;
+  padding: 0 var(--space-8);
+  text-align: center;
+  border-radius: var(--radius-pill);
+}
+
+.ed-title-part > [data-do]:hover {
+  background: var(--button-bg-hover);
+}
+
+.ed-title-part > [data-tone] {
+  color: var(--color-text-muted);
+}
+
+.ed-title-part > [data-tone="strong"] {
+  color: var(--color-text);
+}
+
+.ed-title-part > [data-tone="added"] {
+  color: var(--glass-mark);
+}
+
+.ed-title-part > [data-tone="deleted"] {
+  color: var(--state-danger);
+}
+
+.ed-title-part > [data-tone="warning"] {
+  color: var(--state-warning);
+}
+
+/* 区画の上に置くとき（左右に分けた・差分モード） */
+.ed-head {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--space-8) 0 6px;
+  background: var(--ed-tab-bg);
+}
+
+.ed-head[data-active] {
+  background: var(--ed-editor-bg);
 }
 
 .ed-foot {

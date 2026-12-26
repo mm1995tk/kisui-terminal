@@ -15,7 +15,9 @@ import {
   focusedText,
   type Shapes,
 } from "../features/store.ts";
+import { headsOf } from "../features/heads.ts";
 import { T } from "#gui/i18n/index.ts";
+import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
 import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
@@ -40,6 +42,7 @@ import { keepFocus, pressed } from "./press.ts";
 import { OuterSide, SideArea } from "./SideArea.tsx";
 import { SpanMaker } from "./spans.ts";
 import { SplitPane } from "./SplitPane.tsx";
+import { TitleLine } from "./TitleLine.tsx";
 import type { Typing } from "./typing.ts";
 import { TypingField } from "./TypingField.tsx";
 import "./editor.css";
@@ -109,6 +112,7 @@ function Screen(
 ): JSX.Element {
   const { port, cell, outside, sidebar } = props;
   let root!: HTMLDivElement;
+  let top!: HTMLDivElement;
   let mid!: HTMLDivElement;
   let foot: HTMLElement | undefined;
   /** kisui のサイドバーに出しているもの */
@@ -199,7 +203,8 @@ function Screen(
   const onPress = (e: PointerEvent) => pressed(e, popups(), ui);
 
   onMount(() => {
-    root.addEventListener("pointerdown", onPress, true);
+    for (const el of [top, root])
+      el.addEventListener("pointerdown", onPress, true);
     onCleanup(registerPasteTarget(root, (text) => typing.paste(text)));
     props.focusRef(() => typing.focus());
     onCleanup(() => props.focusRef(undefined));
@@ -215,8 +220,21 @@ function Screen(
   const vars = createMemo(() => cssColors(shapes.colors()));
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
   const inPane = () => (sidebar ? null : side());
+  const heads = createMemo(() => headsOf(shapes.head(), main()));
   return (
     <EditorUiContext.Provider value={ui}>
+      <div class="ed-top" ref={top} onMouseDown={keepFocus}>
+        <Show when={props.machine || heads().top}>
+          <PaneHead
+            machine={props.machine}
+            body={
+              <Show when={heads().top}>
+                {(b) => <TitleLine bar={b()} onHead />}
+              </Show>
+            }
+          />
+        </Show>
+      </div>
       <div
         class="ed-root"
         role="group"
@@ -225,7 +243,7 @@ function Screen(
         style={vars()}
         onMouseDown={keepFocus}
       >
-        <For each={shapes.head()}>{(b) => <BarView bar={b} />}</For>
+        <For each={heads().rest}>{(b) => <BarView bar={b} />}</For>
         <div class="ed-mid" ref={mid}>
           <SplitPane
             border="side"
@@ -235,7 +253,13 @@ function Screen(
             }
             second={
               <Show when={main()}>
-                {(v) => <MainArea view={v()} find={row("find")} />}
+                {(v) => (
+                  <MainArea
+                    view={v()}
+                    onTop={heads().sole}
+                    find={row("find")}
+                  />
+                )}
               </Show>
             }
           />
