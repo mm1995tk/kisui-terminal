@@ -12,15 +12,23 @@ export const OTHERS_HEIGHT = 18;
 
 const pct = (v: number) => `${v * 100}%`;
 
-/**
- * Pane p が、見せずに描いたまま残している Tab（behind）のものか。出している Tab（tab）にもあれば、そちらのものとする。
- * Tab のオブジェクトどうしは比べない（使う側が、読むたびに新しいオブジェクトを作って渡すことがある）。
- */
-export const isBehind = <P>(
+/** 見せずに描いたまま残している Tab（behind）のうち、Pane p のあるもの。出している Tab（tab）にもあれば、そちらのものとして undefined。 */
+export const behindOf = <P, T extends { panes: readonly P[] }>(
   tab: { panes: readonly P[] },
-  behind: { panes: readonly P[] } | undefined,
+  behind: readonly T[],
   p: P,
-): boolean => behind !== undefined && !tab.panes.includes(p);
+): T | undefined =>
+  tab.panes.includes(p) ? undefined : behind.find((t) => t.panes.includes(p));
+
+/**
+ * 描く Pane の並び next を、前の並び was の順に合わせる：残るものは前の順のまま、増えたものは後ろに足す。
+ * 要素を並べ替えると、WebView が一度外して入れ直し、中のスクロールの位置とフォーカスが消えるため（場所は絶対位置で決まるので、
+ * 要素の順は見た目に関わらない）。重なったものは 1 つにする。
+ */
+export function keepOrder<P>(was: readonly P[], next: readonly P[]): P[] {
+  const live = new Set(next);
+  return [...new Set([...was.filter((p) => live.has(p)), ...next])];
+}
 
 /**
  * Pane id の場所（親の中の割合 rects と、すき間 gap から）。zoomed の間は、どの Pane も全体に広げる。ただし、隠している Pane の

@@ -1,10 +1,13 @@
 // 右のペイン。今の Tab の Pane（ターミナル・動画・画像・PDF・ブラウザのページ・DB）を、Pane の土台（base/panes/）で並べる。
 // どの種類の App を知っているのもここだけで、土台には PaneContent の形で渡す。
-// ブラウザのタブ・DB のタブを出している間も、ターミナルのペインは外さずに隠しておく（戻ったときに、すぐ続きが見える）。
+// 別の Tab を出している間も、最近出したターミナルのタブのペイン（ターミナルと App）は外さずに隠しておく（戻ったときに、すぐ続きが見える。
+// features/workspaces/recentTabs.ts）。
 // 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（EmptyWorkspace.tsx）で覆う。
 // プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左の Pane は縮む）。
 import {
+  createEffect,
   createMemo,
+  createSignal,
   mapArray,
   onCleanup,
   onMount,
@@ -32,6 +35,10 @@ import {
 } from "../../../features/workspaces/model.ts";
 import { leafRef, paneKey } from "../../../features/workspaces/mixed.ts";
 import type { WorkspaceFocus } from "../../../features/workspaces/rows.ts";
+import {
+  rememberTab,
+  type RecentTabs,
+} from "../../../features/workspaces/recentTabs.ts";
 import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
 import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
@@ -97,6 +104,8 @@ export function ContentArea(props: {
   db: DbTabs;
   /** プロキシのパネル（#409） */
   proxy: Proxy;
+  /** マシンにつながっているか */
+  connected: (target: string) => boolean;
   /** マシンの名前 */
   labelOf: (target: string) => string;
   /** Pane の上の端の帯に出すマシン（マシンが「ローカル」だけなら undefined） */
@@ -376,8 +385,8 @@ export function ContentArea(props: {
       zoomed: t.zoomed,
     };
   });
-  /** 出している Tab の裏で、描いたまま残すターミナルのタブ（出している Tab に並んでいれば、残すものは無い） */
-  const behind = createMemo((): PaneTab | undefined => {
+  /** 出している Tab の裏で、描いたまま残す、今いるワークスペースで最後に使ったターミナルのタブ（出している Tab に並んでいれば、残すものは無い） */
+  const lastTerminal = createMemo((): PaneTab | undefined => {
     const t = otherTab() && tabPanes.shown();
     const f = props.focus();
     return t &&
@@ -387,6 +396,39 @@ export function ContentArea(props: {
       )
       ? terminalTab()
       : undefined;
+  });
+  /** 最近出したターミナルのタブ */
+  const [recent, setRecent] = createSignal<RecentTabs>([]);
+  createEffect(() => {
+    const shown = tabPanes.shown()?.refs.find((r) => r.kind === "term");
+    const keep = (t: RecentTabs[number]) =>
+      props.connected(t.target) && groupOf(t.target, t.ws) !== undefined;
+    setRecent((was) => rememberTab(was, shown, keep));
+  });
+  /**
+   * 出している Tab の裏で、描いたまま残す Tab：lastTerminal と、最近出したターミナルのタブ。後のほうは、最初の画面が出るまで時間のかかる
+   * Pane（ターミナルと App）だけを残す：動画は、別の Tab へ移ったら止める。
+   */
+  const behind = createMemo((): PaneTab[] => {
+    const last = lastTerminal();
+    const kept = recent().flatMap((r): PaneTab[] => {
+      const t = tabPanes.tabWith(r.target, r.ws);
+      if (!t || t.key === tabPanes.shown()?.key || t.refs.some(props.detached))
+        return [];
+      return [
+        {
+          panes: t.refs.flatMap((x) =>
+            x.kind === "term"
+              ? terminalsOf(x.target, x.ws).filter((p) => p.drawsLater)
+              : [],
+          ),
+          layout: t.tree,
+          active: t.active,
+          zoomed: t.zoomed,
+        },
+      ];
+    });
+    return last ? [last, ...kept] : kept;
   });
   /** 今の Tab の Pane id の、傍受できる通信の層 */
   const layersOf = (id: string) =>

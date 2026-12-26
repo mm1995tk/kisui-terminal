@@ -4,8 +4,9 @@ import { describe, it } from "node:test";
 
 import {
   barPlace,
+  behindOf,
   draggedRatio,
-  isBehind,
+  keepOrder,
   OTHERS_HEIGHT,
   panePlace,
 } from "./place.ts";
@@ -60,17 +61,30 @@ describe("panePlace", () => {
   });
 });
 
-describe("isBehind", () => {
-  const [a, b] = [{ id: "a" }, { id: "b" }];
+describe("behindOf", () => {
+  const [a, b, c] = [{ id: "a" }, { id: "b" }, { id: "c" }];
 
   it("残している Tab が無ければ、どの Pane も出している Tab のもの（Tab を読むたびに作り直して渡しても）", () => {
-    assert.equal(isBehind({ panes: [a] }, undefined, a), false);
-    assert.equal(isBehind({ panes: [] }, undefined, a), false);
+    assert.equal(behindOf({ panes: [a] }, [], a), undefined);
+    assert.equal(behindOf({ panes: [] }, [], a), undefined);
   });
 
-  it("残している Tab だけにある Pane は、見せない。両方にあれば見せる", () => {
-    assert.equal(isBehind({ panes: [a] }, { panes: [b] }, b), true);
-    assert.equal(isBehind({ panes: [a] }, { panes: [a, b] }, a), false);
+  it("残している Tab だけにある Pane は、その Tab のもの。出している Tab にもあれば、出している Tab のもの", () => {
+    const behind = [{ panes: [b] }, { panes: [a, c] }];
+    assert.equal(behindOf({ panes: [a] }, behind, b), behind[0]);
+    assert.equal(behindOf({ panes: [a] }, behind, c), behind[1]);
+    assert.equal(behindOf({ panes: [a] }, behind, a), undefined);
+  });
+});
+
+describe("keepOrder", () => {
+  it("残るものは前の順のまま、増えたものは後ろに足し、重なったものは 1 つにする", () => {
+    assert.deepEqual(keepOrder(["a", "b", "c"], ["c", "d", "a", "d"]), [
+      "a",
+      "c",
+      "d",
+    ]);
+    assert.deepEqual(keepOrder([], ["b", "a"]), ["b", "a"]);
   });
 });
 

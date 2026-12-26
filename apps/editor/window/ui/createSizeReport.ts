@@ -26,11 +26,15 @@ export interface SizedEls {
   outer: HTMLElement | undefined;
 }
 
-/** region は今いる区画の中身の場所で、head はその上に空けている高さ。 */
+/**
+ * region は今いる区画の中身の場所で、head はその上に空けている高さ。outerWas は、前に測った outer の大きさ：kisui のサイドバーに、別の
+ * Pane のものが出ている間は測れないので、それを使う（知らせ直すと、また出したときに、行をもらい直すのを待つ）。
+ */
 function measure(
   { root, mid, outer }: SizedEls,
   region: Box,
   head: number,
+  outerWas: Measured["side"] | undefined,
 ): Measured {
   const middle = mid.getBoundingClientRect();
   const beside = mid.querySelector(".ed-side")?.getBoundingClientRect();
@@ -47,7 +51,11 @@ function measure(
           height: outer.offsetHeight,
           row: SIDE_ROW_PX,
         }
-      : { width: sideWidth, height: middle.height, row: NODE_PX },
+      : ((outer && outerWas) ?? {
+          width: sideWidth,
+          height: middle.height,
+          row: NODE_PX,
+        }),
   };
 }
 
@@ -67,8 +75,13 @@ export function createSizeReport(o: {
   restart(): void;
 } {
   const { layout, region, headRoom, shares, send } = o.ui;
-  const now = (): SizeMsg | undefined =>
-    sizeMsg(measure(o.els(), region(), headRoom()), shares(), o.ui.cell);
+  let outerWas: Measured["side"] | undefined;
+  const now = (): SizeMsg | undefined => {
+    const els = o.els();
+    const m = measure(els, region(), headRoom(), outerWas);
+    if (els.outer) outerWas = m.side;
+    return sizeMsg(m, shares(), o.ui.cell);
+  };
   const size = new SizeReport(send, o.attach);
   const report = throttle(() => {
     if (o.up()) size.tell(now());

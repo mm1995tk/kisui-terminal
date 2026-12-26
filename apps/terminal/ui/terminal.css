@@ -30,19 +30,6 @@
   opacity: 0;
 }
 
-/* 前のタブのペインを残している間は、描けたものも含めて、枠と地も隠す（形の違う枠が、残したペインのすき間から見え、名前が、残した
-   ペインの帯に透けて重なるため） */
-.pane-grid[data-holding] > .terminal-cell:not([data-leaving]) {
-  opacity: 0;
-}
-
-/* タブを切り替えた直後、新しいタブのペインが描けるまで残している前のタブのペイン（base/panes/createHold.ts）。新しいペインの上に重ねる */
-.terminal-cell[data-leaving] {
-  /* キーを向けている Pane（base/panes/pane.css の z-index 1）よりも上 */
-  z-index: 2;
-  pointer-events: none;
-}
-
 .terminal-host {
   flex: 1;
   /* 字が Pane の丸い角（--pane-radius）にかからない余白。左右は styles/monoFont.ts の TERM_PADDING_X と同じ。

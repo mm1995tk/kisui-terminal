@@ -78,3 +78,15 @@
 .pane-bar[data-leaving] {
   pointer-events: none;
 }
+
+/* その間、まだ描けていない新しい Pane は、枠と地も隠す（形の違う枠が、残した Pane のすき間から見え、名前が、残した Pane の帯に
+   透けて重なるため）。大きさを測れて、キーを向けられるように、visibility ではなく opacity で隠す */
+.pane-grid[data-holding] > .pane[data-later]:not([data-leaving]) {
+  opacity: 0;
+}
+
+/* 残している Pane は、新しい Pane の上に重ねる。キーを向けている Pane（pane.css の z-index 1）よりも上 */
+.pane-grid > .pane[data-leaving] {
+  z-index: 2;
+  pointer-events: none;
+}
