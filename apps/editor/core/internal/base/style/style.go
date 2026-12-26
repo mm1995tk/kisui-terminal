@@ -38,7 +38,8 @@ const (
 	StyleLineNoCur  Style = "lineno.current"
 	StyleCurLine    Style = "curline"
 	StyleSelection  Style = "selection"
-	StyleMatch      Style = "match"
+	StyleMatch      Style = "match"     // 検索に合った所
+	StyleMatchNow   Style = "match.now" // そのうち、今いる所
 	StyleIndent     Style = "indent.guide"
 	StyleIndentCur  Style = "indent.guide.cur"
 	StyleCursor     Style = "cursor"

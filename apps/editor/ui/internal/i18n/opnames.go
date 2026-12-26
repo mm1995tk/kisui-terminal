@@ -35,7 +35,7 @@ var operationNamePrefixes = []string{
 	"cmd.",          // the command palette: the names and the keys beside them
 	"gd.bar.",       // the key hints of diff mode
 	"rv.hint.",      // the key hints of a review card and of its input
-	"search.opt.",   // the toggles of the search window
+	"search.sign.",  // the signs of the conditions of a search
 	"trust.choice.", // the answers to the question whether to trust the folder
 	"confirm.",      // the answers to a question on the status line
 	"point.",        // the heading and the key hints of the bubble of a pointing (shj point)
@@ -80,7 +80,6 @@ var operationNameKeys = []string{
 	// the find box and the search window: headings, field labels, key hints
 	"app.find",
 	"app.findlabel",
-	"app.findhint",
 	"search.title",
 	"search.replace",
 	"search.include",

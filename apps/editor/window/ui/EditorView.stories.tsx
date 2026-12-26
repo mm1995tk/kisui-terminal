@@ -74,6 +74,7 @@ export const Completion = popup("completion");
 export const Hover = popup("hover");
 export const Signature = popup("signature");
 export const Palette = popup("palette");
+export const Find = popup("find");
 export const Search = popup("search");
 export const KeyList = popup("keys");
 export const Confirm = popup("confirm");

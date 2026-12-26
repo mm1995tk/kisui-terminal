@@ -32,7 +32,7 @@ func (t *Theme) Palette() style.Palette {
 
 		style.StyleEditorBg: t.EditorBg, style.StyleEditorFg: t.EditorFg,
 		style.StyleLineNo: t.LineNo, style.StyleLineNoCur: t.LineNoCur,
-		style.StyleCurLine: t.CurLine, style.StyleSelection: t.Selection, style.StyleMatch: t.Match,
+		style.StyleCurLine: t.CurLine, style.StyleSelection: t.Selection, style.StyleMatch: t.Match, style.StyleMatchNow: t.MatchNow,
 		style.StyleIndent: guide, style.StyleIndentCur: guideCur, style.StyleCursor: t.Cursor, style.StyleCursorFg: t.CursorFg,
 		style.StyleBorder: t.Border, style.StyleAccent: t.Accent, style.StyleDirty: t.Dirty,
 		style.StyleError: t.Error, style.StyleStrong: t.Strong, style.StyleDim: t.Dim,

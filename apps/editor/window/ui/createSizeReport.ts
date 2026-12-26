@@ -26,14 +26,19 @@ export interface SizedEls {
   outer: HTMLElement | undefined;
 }
 
-function measure({ root, mid, outer }: SizedEls, region: Box): Measured {
+/** region は今いる区画の中身の場所で、head はその上に空けている高さ。 */
+function measure(
+  { root, mid, outer }: SizedEls,
+  region: Box,
+  head: number,
+): Measured {
   const middle = mid.getBoundingClientRect();
   const beside = mid.querySelector(".ed-side")?.getBoundingClientRect();
   const sideWidth = beside?.width ?? 0;
   return {
     all: root.getBoundingClientRect(),
     middle,
-    region: region.bottom - region.top,
+    region: region.bottom - region.top - head,
     sideWidth,
     // offset… は、サイドバーを縮めて描く前の値
     side: outer?.isConnected
@@ -49,7 +54,10 @@ function measure({ root, mid, outer }: SizedEls, region: Box): Measured {
 /** 画面の大きさと境目の位置を、変わるたびに shj に知らせる。つながって最初に知らせた後に、attach を呼ぶ。 */
 export function createSizeReport(o: {
   els: () => SizedEls;
-  ui: Pick<EditorUi, "cell" | "layout" | "region" | "shares" | "send">;
+  ui: Pick<
+    EditorUi,
+    "cell" | "layout" | "region" | "headRoom" | "shares" | "send"
+  >;
   up: Accessor<boolean>;
   attach: () => void;
 }): {
@@ -58,15 +66,15 @@ export function createSizeReport(o: {
   /** つながった。大きさを知らせ直す */
   restart(): void;
 } {
-  const { layout, region, shares, send } = o.ui;
+  const { layout, region, headRoom, shares, send } = o.ui;
   const now = (): SizeMsg | undefined =>
-    sizeMsg(measure(o.els(), region()), shares(), o.ui.cell);
+    sizeMsg(measure(o.els(), region(), headRoom()), shares(), o.ui.cell);
   const size = new SizeReport(send, o.attach);
   const report = throttle(() => {
     if (o.up()) size.tell(now());
   }, SIZE_MS);
   onCleanup(() => report.cancel());
-  createEffect(on([layout, shares], () => report(), { defer: true }));
+  createEffect(on([layout, headRoom, shares], () => report(), { defer: true }));
   return {
     borders: () => now()?.borders ?? {},
     restart: () => {

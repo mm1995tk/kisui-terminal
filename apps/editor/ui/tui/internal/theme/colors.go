@@ -4,10 +4,10 @@ package theme
 
 // Palette colors. They are variables so Apply can swap them at runtime.
 var (
-	CEditorBg, CEditorFg, CSideBg, CSideFg, CTabBarBg, CTabInact, CTabInactFg string
-	CAccent, CLineNo, CLineNoCur, CCurLine, CSelection, CMatch, CBorder       string
-	CPaletteBg, CListSel, CListSelUnf, CDirty                                 string
-	CIndentGuide, CIndentGuideCur                                             string
+	CEditorBg, CEditorFg, CSideBg, CSideFg, CTabBarBg, CTabInact, CTabInactFg      string
+	CAccent, CLineNo, CLineNoCur, CCurLine, CSelection, CMatch, CMatchNow, CBorder string
+	CPaletteBg, CListSel, CListSelUnf, CDirty                                      string
+	CIndentGuide, CIndentGuideCur                                                  string
 )
 
 // Diff colors; set by Apply.

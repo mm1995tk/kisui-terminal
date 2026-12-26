@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 )
 
 // Typing in the search window waits, searches and takes the result, each step
@@ -37,7 +38,7 @@ func TestTypingInTheSearchWindowSearches(t *testing.T) {
 }
 
 // The line chosen after the query was emptied leaves nothing for `n` to look
-// for, and a regular expression leaves what was there.
+// for, a regular expression too, and the match is selected and shown.
 func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -47,11 +48,11 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	}{
 		{name: "a text", query: "needle", regex: false, want: "needle"},
 		{name: "emptied before the line was chosen", query: "", regex: false, want: ""},
-		{name: "a regular expression", query: "nee.le", regex: true, want: "before"},
+		{name: "a regular expression", query: "nee.le", regex: true, want: "nee.le"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
-			a.Helix.LastSearch = "before"
+			a.Helix.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
 			for _, e := range a.OpenSearchArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
@@ -65,8 +66,12 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.Search.Open || a.Helix.LastSearch != c.want {
-				t.Fatalf("open=%v LastSearch=%q", a.Search.Open, a.Helix.LastSearch)
+			if a.Search.Open || a.Helix.Search.Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", a.Search.Open, a.Helix.Search.Cond.Text)
+			}
+			b := a.CurText().Buf
+			if b.SelectedText() != "needle" || a.Helix.Lit(b) == nil {
+				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.Helix.Lit(b) != nil)
 			}
 		})
 	}

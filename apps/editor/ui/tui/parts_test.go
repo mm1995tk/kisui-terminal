@@ -89,7 +89,7 @@ func (a *App) drawLines(t *core.Tab, w, h int) []string {
 // it.
 func textOf(total int, side core.DiffSide, lines ...core.PaneLine) core.Text {
 	edit := core.TextEdit{
-		CurLine: -1, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: total, Query: "",
+		CurLine: -1, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: total, Found: nil,
 	}
 	return core.Text{
 		ID:     "",

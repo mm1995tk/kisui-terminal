@@ -6,44 +6,32 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/widget"
 )
 
 // CmdLine is the bottom command line: whether it is open, which line it is
-// ("/" or "?" search, "#" go to line, "s" select), what is typed, and where the
-// cursor was when it opened.
+// ("#" go to line, "s" select) and what is typed.
 type CmdLine struct {
 	Open  bool
 	kind  string
 	input widget.InputField
-	from  buffer.Pos
 }
 
-// openCmdLine opens the line of kind (see CmdLine.open) for the text the cursor
-// is in: in a diff, that of the side it is on.
+// openCmdLine opens the line of kind (see CmdLine.open).
 func (a *Core) openCmdLine(kind string) []Effect {
-	t := a.sideTab()
-	if t != nil && t.Kind() != TabText {
-		t = nil
-	}
-	return a.Cmd.open(kind, t)
+	a.Cmd.open(kind)
+	return nil
 }
 
-// open opens the line of kind (its first character; the rest is typed in
-// it). t is the file the cursor is in, nil when none.
-func (cl *CmdLine) open(kind string, t *Tab) []Effect {
+// open opens the line of kind (its first character; the rest is typed in it).
+func (cl *CmdLine) open(kind string) {
 	cl.Open = true
 	cl.kind = kind[:1]
 	cl.input.SetValue(kind[1:])
 	cl.input.CursorEnd()
-	if t != nil {
-		cl.from = t.Buf.Cur
-	}
 	cl.input.Focus()
-	return nil
 }
 
 func (cl *CmdLine) close() {
@@ -52,7 +40,7 @@ func (cl *CmdLine) close() {
 }
 
 // prefix is what the command line shows before the text: the key that
-// opened it ("/", "?", "s"), or the name of Go to line.
+// opened it ("s"), or the name of Go to line.
 func (cl *CmdLine) prefix() msg.Msg {
 	if cl.kind == "#" {
 		return msg.T("cmdline.goto")
@@ -78,15 +66,6 @@ func (a *Core) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 				return a.edited(t, a.Helix.SelectMatches(t.Buf, v))
 			}
 			return nil
-		}
-		if v != "" {
-			a.Helix.SearchFor(v, kind == "?")
-			if t.IsText() {
-				t.Buf.Cur = t.Buf.ClampPos(a.Cmd.from) // the text may have changed since the line opened
-				t.Buf.Anchor = nil
-				a.pushJumpIn(t)
-				return a.edited(t, a.Helix.Next(t.Buf, false))
-			}
 		}
 		return nil
 	case "backspace":

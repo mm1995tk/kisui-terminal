@@ -234,7 +234,7 @@ An image written alone on a line, `![alt](path)`, is shown as an image in the sa
 | `]d` `[d` | Next / previous diagnostic |
 | `]m` `[m` | Next / previous mark of an agent (`shj mark`), on into the next file |
 | `ga` | Go back and forth between the last file and this one |
-| `/` `?` `n` `N` `*` | Search |
+| `/` `?` `n` `N` `*` | Search in the file (`Ctrl+F` in Insert mode). The keys of the box it opens are those of the `Space /` window: `↑` `↓` go from match to match, `Alt+C` `Alt+W` `Alt+R` switch the conditions, `Enter` stays at the match, and `Esc` goes back to where you were. Every match is highlighted, and the box shows which one you are at. `Esc` also puts out the highlights after you choose a match |
 | `K` | Hover, in sections (diagnostics, signature, doc). While it is shown, `Tab` goes to the next section, `y` (or a heading's copy icon) copies the current one, `Ctrl+D` / `Ctrl+U` (`PgDn` / `PgUp`, wheel) scroll, and `z` shows it large |
 | `Ctrl+C` | Toggle a line comment |
 

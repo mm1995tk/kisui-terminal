@@ -107,7 +107,7 @@ func openers() map[view.PopupName]func(a *Core) {
 		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
 	}
 	return map[view.PopupName]func(a *Core){
-		view.PopupFind: func(a *Core) { a.OpenFind(a.CurText()); a.Find.Input.SetValue("tw") },
+		view.PopupFind: func(a *Core) { a.OpenFind(a.CurText(), false); a.Find.Input.SetValue("tw") },
 		view.PopupPoint: func(a *Core) {
 			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
@@ -149,7 +149,7 @@ func openers() map[view.PopupName]func(a *Core) {
 		},
 		view.PopupCmdline: func(a *Core) {
 			a.Helix.Mode = ModeNormal
-			a.HandleKey(textKey("/"))
+			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *Core) {
 			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}

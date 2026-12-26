@@ -13,6 +13,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/regular"
 )
@@ -30,6 +31,11 @@ type Opts struct {
 	Include, Exclude []string
 	CaseSens, Word   bool
 	Regex, KeepCase  bool
+}
+
+// cond is what the lines are searched for.
+func (o Opts) cond() match.Cond {
+	return match.Cond{Text: o.Query, Case: o.CaseSens, Word: o.Word, Regex: o.Regex}
 }
 
 // Hit is one matching line. All occurrences on the line are replaced
@@ -51,17 +57,6 @@ type Result struct {
 	Files     int
 	Truncated bool
 	Err       error
-}
-
-func (o Opts) compile() (*regexp.Regexp, error) {
-	pat := o.Query
-	if !o.Regex {
-		pat = regexp.QuoteMeta(pat)
-	}
-	if !o.CaseSens {
-		pat = "(?i)" + pat
-	}
-	return regexp.Compile(pat)
 }
 
 // preserveCase gives repl the letter case of matched: all upper, all lower or
@@ -103,21 +98,6 @@ func preserveCase(matched, repl string) string {
 	return repl
 }
 
-// isWordRune reports whether r is part of a word (Unicode-aware, unlike \b).
-func isWordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
-
-// wordBounded reports whether line[start:end] is not glued to a word character
-// on either side.
-func wordBounded(line string, start, end int) bool {
-	if r, n := utf8.DecodeLastRuneInString(line[:start]); n > 0 && isWordRune(r) {
-		return false
-	}
-	if r, n := utf8.DecodeRuneInString(line[end:]); n > 0 && isWordRune(r) {
-		return false
-	}
-	return true
-}
-
 // planHit finds the occurrences in one line and computes their replacements;
 // ok is false when the line does not match.
 func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
@@ -137,7 +117,7 @@ func planHit(re *regexp.Regexp, o Opts, line string) (h *Hit, ok bool) {
 		if loc[0] == loc[1] {
 			continue
 		}
-		if o.Word && !wordBounded(line, loc[0], loc[1]) {
+		if o.Word && !match.Bounded(line, loc[0], loc[1]) {
 			continue
 		}
 		repl := o.Repl
@@ -213,7 +193,7 @@ func Project(root string, o Opts, open map[string][]string, cancelled func() boo
 	if o.Query == "" {
 		return Result{Hits: nil, Files: 0, Truncated: false, Err: nil}
 	}
-	re, err := o.compile()
+	re, err := o.cond().Compile()
 	if err != nil {
 		return Result{Hits: nil, Files: 0, Truncated: false, Err: err}
 	}

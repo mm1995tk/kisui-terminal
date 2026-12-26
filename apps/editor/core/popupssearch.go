@@ -31,7 +31,7 @@ func (a *Core) searchPopup() (p view.Popup, ok bool) {
 	return view.Popup{
 		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T("search.title")), Fields: fields,
 		Body: []view.View{
-			a.searchToggles(),
+			a.toggleList(AreaSearch, []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}, true),
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
 			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: a.searchHits(), Second: a.searchFile(), Active: 0},
 			a.keyList(a.SearchKeys(), view.FlowLine),
@@ -53,7 +53,7 @@ func (a *Core) pressSearch(list, row int) []Effect {
 		return nil
 	}
 	switch list {
-	case searchTogglesAt: // in the order of searchToggles
+	case searchTogglesAt: // in the order of toggleRows
 		toggles := []func() []search.Outcome{s.ToggleCase, s.ToggleWord, s.ToggleRegex, s.ToggleKeepCase}
 		if row >= 0 && row < len(toggles) {
 			return a.searched(toggles[row]())
@@ -64,21 +64,22 @@ func (a *Core) pressSearch(list, row int) []Effect {
 	return nil
 }
 
-// searchToggles is the conditions of the search window that are on or off, each
-// with the key that switches it.
-func (a *Core) searchToggles() view.List {
-	s := a.Search
-	on := []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}
-	names := []string{"search.opt.case", "search.opt.word", "search.opt.regex", "search.opt.preserve"}
-	items := make([]view.Item, len(names))
-	for i, key := range searchToggleKeys() {
+// toggleList is the conditions of the search in the place ar (AreaSearch, AreaFind)
+// that are switched, each with the key that switches it: its sign ("[Aa]"), with named
+// its name too. on says which of them are on, in the order of toggleRows.
+func (a *Core) toggleList(ar Area, on []bool, named bool) view.List {
+	items := make([]view.Item, len(on))
+	for i, n := range toggleRows(ar) {
 		state := view.ToggleOff
 		if on[i] {
 			state = view.ToggleOn
 		}
+		label := a.say(searchSigns[n.label])
+		if named {
+			label += " " + a.say(msg.T(n.label))
+		}
 		items[i] = view.Item{
-			Key: KeyName(key), Mark: "", Label: []style.Span{view.Say(a.say(msg.T(names[i])), "")}, Detail: nil, Kind: "",
-			Group: false, Toggle: state,
+			Key: KeyName(n.key), Mark: "", Label: []style.Span{view.Say(label, "")}, Detail: nil, Kind: "", Group: false, Toggle: state,
 		}
 	}
 	return view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}
@@ -181,7 +182,7 @@ func (a *Core) searchFile() view.Text {
 	text.Head = view.Caption(style.StylePaletteBg, view.Loud(fmt.Sprintf(" %s:%d", cells.Visible(a.Rel(hit.Path)), hit.Row+1), style.StyleHeading))
 	edit := view.Edit{
 		CurLine: hit.Row, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false,
-		Numbers: len(file.Lines), Query: "",
+		Numbers: len(file.Lines), Found: nil,
 	}
 	text.Edit = &edit
 	return text

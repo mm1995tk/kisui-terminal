@@ -9,7 +9,7 @@ import (
 )
 
 // lineInput is a one-line text field: the text and the caret in it. It
-// replaces bubbles' textinput.Model (the find bar,
+// replaces bubbles' textinput.Model (the find box,
 // the ":" line, the palette and the search panel's fields) and reads Input, so
 // it does not depend on a terminal library or on cell widths. How wide it is,
 // which part of it is in view and how it is drawn are the TUI's

@@ -34,6 +34,9 @@ func (lm lineMaker) line(l core.PaneLine) line {
 	case l.Rule:
 		return between(l.No, "", "", true)
 	}
+	if e := lm.text.Edit; e != nil {
+		l.Spans = e.SpansOn(l, lm.text.Side)
+	}
 	spans, runes, cut := lm.spans(l)
 	no := l.No
 	bg, sg, fixed := lm.look(l)
@@ -229,10 +232,9 @@ func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []mark {
 			out = rs.add(out, w.Start, w.End, color)
 		}
 	}
-	if e := lm.text.Edit; e != nil && e.Query != "" {
-		q := []rune(strings.ToLower(e.Query))
-		for _, at := range core.MatchCols(rs.runes, q) {
-			out = rs.add(out, at, at+len(q), core.StyleMatch)
+	if e := lm.text.Edit; e != nil {
+		for _, f := range e.FoundOn(l, lm.text.Side) {
+			out = rs.add(out, f.Cols.Start, f.Cols.End, f.Style())
 		}
 	}
 	if lm.selected != nil {

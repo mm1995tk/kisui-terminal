@@ -16,6 +16,8 @@
 package view
 
 import (
+	"sort"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
@@ -59,13 +61,70 @@ type Edit struct {
 	Focused    bool         // キーを受けている。カーソルはこのときだけ描く
 	Relative   bool         // 行番号を CurLine からの差で出す
 	Numbers    int          // 行番号の一番大きい数（行番号の幅を決める）
-	Query      string       // 目立たせる文字列（検索中）。空なら無い
+	Found      []Found      // 検索に合った所。上から、左からの順
 }
 
 // Range は [Start, End) の範囲。
 type Range struct {
 	Start buffer.Pos
 	End   buffer.Pos
+}
+
+// Found は検索に合った所：行 Row の、rune の範囲 Cols。Now は、今いる一致（ほかと別の色にする）。
+type Found struct {
+	Row  int
+	Cols textline.Cols
+	Now  bool
+}
+
+// Style は f の地の色。
+func (f Found) Style() style.Style {
+	if f.Now {
+		return style.StyleMatchNow
+	}
+	return style.StyleMatch
+}
+
+// FoundOn は、差分の側 side の文章の行 l にある、検索に合った所を返す。1 つにまとめた差分の消えた行は、
+// 検索している文章の行ではないので、何も無い。
+func (e *Edit) FoundOn(l textline.Line, side Side) []Found {
+	if l.Blank || l.Note != "" || side == SideUnified && l.HasMark(style.MarkDeleted) {
+		return nil
+	}
+	from := sort.Search(len(e.Found), func(i int) bool { return e.Found[i].Row >= l.No })
+	to := sort.Search(len(e.Found), func(i int) bool { return e.Found[i].Row > l.No })
+	return e.Found[from:to]
+}
+
+// SpansOn は、差分の側 side の文章の行 l の文字を、検索に合った所だけ、その地の上で読める色にして返す。
+func (e *Edit) SpansOn(l textline.Line, side Side) []style.Span {
+	found := e.FoundOn(l, side)
+	if len(found) == 0 {
+		return l.Spans
+	}
+	var out []style.Span
+	at := 0
+	for _, s := range l.Spans {
+		rest := []rune(s.Text)
+		for len(rest) > 0 {
+			for len(found) > 0 && found[0].Cols.End <= at {
+				found = found[1:]
+			}
+			part, n := s, len(rest)
+			switch {
+			case len(found) == 0:
+			case at < found[0].Cols.Start:
+				n = min(n, found[0].Cols.Start-at)
+			default:
+				n = min(n, found[0].Cols.End-at)
+				part.Style = style.StyleStrong
+			}
+			part.Text = string(rest[:n])
+			out = append(out, part)
+			at, rest = at+n, rest[n:]
+		}
+	}
+	return out
 }
 
 // Side は差分の側。

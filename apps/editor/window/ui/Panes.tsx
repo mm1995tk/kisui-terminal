@@ -8,7 +8,6 @@ import {
 
 import {
   never,
-  type Popup,
   type SplitView,
   type TextView,
   type TreeView,
@@ -16,7 +15,6 @@ import {
 } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
-import { InputRow } from "./InputRow.tsx";
 import { SplitPane } from "./SplitPane.tsx";
 import { TextPane } from "./TextPane.tsx";
 import type { TextSurface } from "./textSurface.ts";
@@ -81,12 +79,8 @@ function Halves(props: { view: SplitView }): JSX.Element {
   );
 }
 
-/** 編集の区画 1 つ：見出し、検索バー（今いる区画だけ）、中身。 */
-function Pane(props: {
-  view: View;
-  active: boolean;
-  find: Popup | undefined;
-}): JSX.Element {
+/** 編集の区画 1 つ：見出しと中身。 */
+function Pane(props: { view: View; active: boolean }): JSX.Element {
   const ui = useEditorUi();
   let body!: HTMLDivElement;
   createEffect(() => {
@@ -96,10 +90,11 @@ function Pane(props: {
   return (
     <div class="ed-column">
       <Show when={head()}>{(h) => <BarView class="ed-head" bar={h()} />}</Show>
-      <Show when={props.active && props.find}>
-        {(p) => <InputRow popup={p()} />}
-      </Show>
-      <div class="ed-part" ref={body}>
+      <div
+        class="ed-part"
+        ref={body}
+        style={{ "padding-top": `${props.active ? ui.headRoom() : 0}px` }}
+      >
         <Shape view={props.view} />
       </div>
     </div>
@@ -107,36 +102,18 @@ function Pane(props: {
 }
 
 /** 編集の場所。2 つに分けていれば、区画を 2 つ並べる。 */
-export function MainArea(props: {
-  view: View;
-  find: Popup | undefined;
-}): JSX.Element {
+export function MainArea(props: { view: View }): JSX.Element {
   const two = () => {
     const v = props.view;
     return v.kind === "split" && v.border === "panes" ? v : undefined;
   };
   return (
-    <Show
-      when={two()}
-      fallback={<Pane view={props.view} active find={props.find} />}
-    >
+    <Show when={two()} fallback={<Pane view={props.view} active />}>
       {(v) => (
         <SplitPane
           border="panes"
-          first={
-            <Pane
-              view={v().first}
-              active={v().active === 0}
-              find={props.find}
-            />
-          }
-          second={
-            <Pane
-              view={v().second}
-              active={v().active === 1}
-              find={props.find}
-            />
-          }
+          first={<Pane view={v().first} active={v().active === 0} />}
+          second={<Pane view={v().second} active={v().active === 1} />}
         />
       )}
     </Show>

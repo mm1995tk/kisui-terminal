@@ -26,6 +26,7 @@ import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
 import { createConnection } from "./createConnection.ts";
 import { createDiscardAsked } from "./createDiscardAsked.ts";
+import { createHeadRoom } from "./createHeadRoom.ts";
 import { createLayout } from "./createLayout.ts";
 import { createShapes } from "./createShapes.ts";
 import { createSizeReport } from "./createSizeReport.ts";
@@ -154,6 +155,7 @@ function Screen(
     ...layout,
     ...borders,
     ...texts,
+    ...createHeadRoom(main, texts.text),
     imagesRev: shapes.imagesRev,
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),
@@ -216,7 +218,7 @@ function Screen(
     start({ up: size.restart, take, last: discard.last });
   });
 
-  const row = (name: "find" | "cmdline" | "confirm") =>
+  const row = (name: "cmdline" | "confirm") =>
     popups().find((p) => p.name === name);
   const vars = createMemo(() => cssColors(shapes.colors()));
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
@@ -239,11 +241,7 @@ function Screen(
             first={
               <Show when={inPane()}>{(v) => <SideArea view={v()} />}</Show>
             }
-            second={
-              <Show when={main()}>
-                {(v) => <MainArea view={v()} find={row("find")} />}
-              </Show>
-            }
+            second={<Show when={main()}>{(v) => <MainArea view={v()} />}</Show>}
           />
         </div>
         <Foot

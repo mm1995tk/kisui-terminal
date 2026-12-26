@@ -51,7 +51,7 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.splitfocus"), Key: msg.S("Space w h l w"), run: func(a *Core) []Effect { return a.focusOtherPane() }},
 		{Name: msg.T("cmd.splitclose"), Key: msg.S("Space w q o"), run: func(a *Core) []Effect { a.closeSplit(true); return nil }},
 		{Name: msg.T("cmd.find"), Key: msg.S("Ctrl+F / /"), run: func(a *Core) []Effect {
-			return a.openCmdLine("/")
+			return a.OpenFind(a.sideTab(), false)
 		}},
 		{Name: msg.T("cmd.goto"), Key: msg.T("cmd.goto.key"), run: func(a *Core) []Effect { return a.openCmdLine("#") }},
 		{Name: msg.T("cmd.back"), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *Core) []Effect { return a.jumpMove(a.Cur(), -1) }},
@@ -266,7 +266,6 @@ func (a *Core) ExecCommand(line string) []Effect {
 		prhost.UseSettings(cfg, a.build().Config)
 		a.port.ConfigRead(a.Cfg)
 		a.Commands = defaultCommands()
-		a.Find.Input.Placeholder = msg.T("app.find")
 		a.Lsp.Cfg = a.Cfg
 		a.Explorer.Icons = a.Cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.

@@ -145,7 +145,9 @@ func (a *Core) helixCommand(t *Tab, c helix.Command) []Effect {
 	case helix.FlipLineNumbers:
 		a.flipLineNumbers()
 	case helix.Find:
-		return a.OpenFind(t)
+		return a.OpenFind(t, false)
+	case helix.FindBackward:
+		return a.OpenFind(t, true)
 	case helix.PasteClipboard:
 		if s := a.pasteText(); s != "" {
 			t.Buf.InsertBlock(s)

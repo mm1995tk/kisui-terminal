@@ -1,0 +1,270 @@
+package core
+
+import (
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/find"
+)
+
+// The find box (core/internal/feature/find) in the editor: the keys it takes, what
+// the editor does about what happened in it, and the matches in the text.
+
+// OpenFind opens the find box on the text of t, to search towards its end, or with
+// backward towards its start. In insert mode the selected text is in it.
+func (a *Core) OpenFind(t *Tab, backward bool) []Effect {
+	if !t.IsText() {
+		return nil
+	}
+	a.Focus = FocusEditor
+	text := ""
+	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.Helix.Mode == ModeInsert {
+		text = t.Buf.SelectedText()
+	}
+	a.Find.Show(t.Buf, text, backward, a.Helix.Search)
+	return nil
+}
+
+// finding reports whether the find box has the keys.
+func (a *Core) finding() bool { return a.Find.Open && a.Focus == FocusEditor }
+
+// handleFindKey handles a key while the find box has the keys, which searches t: a
+// key of its table (AreaFind), or one typed into it.
+func (a *Core) handleFindKey(t *Tab, in keys.Key) []Effect {
+	if !t.IsText() {
+		a.Find.Leave() // the text went away under it
+		return nil
+	}
+	a.Find.On(t.Buf)
+	if effs, handled := a.areaKey(AreaFind, in.String()); handled {
+		return effs
+	}
+	return a.findInput(t, in)
+}
+
+// findInput passes a key or a paste to the find box, which searches t.
+func (a *Core) findInput(t *Tab, in keys.Event) []Effect {
+	a.Find.On(t.Buf)
+	return a.found(t, a.Find.Type(a.pasted(in)))
+}
+
+// inFind is what a key of the find box runs.
+func inFind(do func(x *find.Box) []find.Outcome) func(a *Core) []Effect {
+	return func(a *Core) []Effect { return a.found(a.sideTab(), do(&a.Find)) }
+}
+
+// found does what the outcomes of the find box, which searches t, ask of the editor.
+func (a *Core) found(t *Tab, outcomes []find.Outcome) []Effect {
+	var effs []Effect
+	for _, o := range outcomes {
+		switch o := o.(type) {
+		case find.Reached:
+			a.Helix.Reach(t.Buf, o.Hit)
+			a.showHit(t, o.Hit.Row)
+		case find.Decided:
+			a.pushJumpFrom(t, o.From)
+			a.Helix.SearchFor(o.Search, o.Backward)
+			effs = append(effs, a.edited(t, a.Helix.Found(t.Buf))...)
+		}
+	}
+	return effs
+}
+
+// underBox is the rows at the top of the text that a UI may have the find box over, in
+// a narrow pane too.
+const underBox = 9
+
+// showHit brings the line row of t, which a match is on, into view: to the middle when
+// it is out of it, or under the find box.
+func (a *Core) showHit(t *Tab, row int) {
+	a.Follow = true
+	file, rows := t, a.EditRows()
+	if t.leftOf != nil {
+		file = t.leftOf
+	}
+	b := file.Buf
+	away := func(at int) bool { return at < min(underBox, rows/2) || at >= rows }
+	dv := a.DiffFor(file)
+	if dv == nil {
+		if away(a.TextRowOf(t, row)) {
+			b.ScrollRow = max(0, row-rows/2)
+		}
+		return
+	}
+	// the view of a diff has rows of its own
+	at := dv.NewIdx
+	if t.leftOf != nil {
+		at = dv.OldIdx
+	}
+	if row < len(at) && away(at[row]-dv.Start(b.ScrollRow)) {
+		dv.SetTop(b, max(0, at[row]-rows/2), diffRows(rows))
+	}
+}
+
+// LeaveFind closes the find box because the person goes on elsewhere: a press outside
+// it does what Enter does.
+func (a *Core) LeaveFind() []Effect {
+	if !a.Find.Open {
+		return nil
+	}
+	return a.found(a.sideTab(), a.Find.Leave())
+}
+
+// ---- the matches in the text ----
+
+// foundIn is the matches on lines, which are of the text of t: those of the find box
+// while it is open, and of the last search while they are shown. Only the text that
+// the cursor is in has any.
+func (a *Core) foundIn(t *Tab, lines []textline.Line) []view.Found {
+	if t != a.sideTab() {
+		return nil
+	}
+	var s *match.Search
+	at := -1
+	if a.Find.Open {
+		s, at = a.Find.Search, a.Find.At
+	} else if s = a.Helix.Lit(t.Buf); s != nil {
+		at = s.Selected(t.Buf)
+	}
+	from, to := len(t.Buf.Lines), 0
+	for _, l := range lines {
+		if l.No >= 0 {
+			from, to = min(from, l.No), max(to, l.No+1)
+		}
+	}
+	if s == nil || from >= to {
+		return nil
+	}
+	hits := s.On(t.Buf, from, to)
+	now := match.Hit{Row: -1, Start: 0, End: 0}
+	if all := s.Hits(t.Buf); at >= 0 && at < len(all) {
+		now = all[at]
+	}
+	out := make([]view.Found, len(hits))
+	for i, h := range hits {
+		out[i] = view.Found{Row: h.Row, Cols: textline.Cols{Start: h.Start, End: h.End}, Now: h == now}
+	}
+	return out
+}
+
+// withoutFound is sel, the selections of a text, without the first one when it is the
+// match in found that the text is at: that has a color of its own.
+func withoutFound(sel []view.Range, found []view.Found) []view.Range {
+	for _, f := range found {
+		h := match.Hit{Row: f.Row, Start: f.Cols.Start, End: f.Cols.End}
+		if f.Now && len(sel) > 0 && sel[0].Start == h.From() && sel[0].End == h.To() {
+			sel[0] = view.Range{Start: h.To(), End: h.To()}
+		}
+	}
+	return sel
+}
+
+// ---- the box ----
+
+// The places of the lists of the find box among the lists of its body.
+const (
+	findTogglesAt = iota
+	findEndsAt
+	findMovesAt
+)
+
+// findLists is the keys of the find box, from its table, as it shows them: the
+// conditions, those that close it, and those that go from match to match.
+func (a *Core) findLists() [3][]KeyItem {
+	var out [3][]KeyItem
+	for _, it := range a.areaItems(AreaFind) {
+		switch it.Label {
+		case "areakey.up", "areakey.down":
+			out[findMovesAt] = append(out[findMovesAt], it)
+		case "areakey.find.go", "areakey.search.close":
+			out[findEndsAt] = append(out[findEndsAt], it)
+		default:
+			out[findTogglesAt] = append(out[findTogglesAt], it)
+		}
+	}
+	return out
+}
+
+// findPopup is the find box: what is typed, which match the text is at, and the keys.
+func (a *Core) findPopup() (p view.Popup, ok bool) {
+	if !a.Find.Open || !a.sideTab().IsText() {
+		return p, false
+	}
+	lists := a.findLists()
+	moves, ends := a.keyList(lists[findMovesAt], view.FlowLine), a.keyList(lists[findEndsAt], view.FlowLine)
+	for i := range moves.Items {
+		moves.Items[i].Label = nil // the arrows say it
+	}
+	on := []bool{a.Find.Case, a.Find.Word, a.Find.Regex}
+	return view.Popup{
+		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "",
+		Fields: []view.Field{a.field(&a.Find.Input, a.say(findLabel()))},
+		Body: []view.View{
+			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
+			a.toggleList(AreaFind, on, false),
+			ends,
+			moves,
+		},
+		Hint: "",
+	}, true
+}
+
+func findLabel() msg.Msg { return msg.T("app.findlabel") }
+
+// findStatus is what the find box says about its search: "3 / 12".
+func (a *Core) findStatus() style.Span {
+	s := a.Find.Search
+	switch {
+	case s.Err != nil:
+		return view.Say(cells.Visible(FirstLine(s.Err.Error())), style.StyleError)
+	case s.Cond.Text == "":
+		return view.Say("", "")
+	}
+	n := len(s.Hits(a.sideTab().Buf))
+	if n == 0 {
+		return view.Say(a.say(msg.T("find.none")), style.StyleError)
+	}
+	return view.Say(a.say(msg.T("find.count", a.Find.At+1, n)), "")
+}
+
+// pressFind is a press on the item row of the list at list of the find box.
+func (a *Core) pressFind(list, row int) []Effect {
+	lists := a.findLists()
+	if !a.Find.Open || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
+		return nil
+	}
+	a.Focus = FocusEditor
+	key := lists[list][row].Key
+	return a.onSide(func(t *Tab) []Effect {
+		a.Find.On(t.Buf)
+		effs, _ := a.areaKey(AreaFind, key)
+		return effs
+	})
+}
+
+// The least cells of the input of the find box when it is on a row of its own, and the
+// cells beside it for what the box says and its keys.
+const (
+	findInputMin = 20
+	findRoom     = 78
+)
+
+// fitFind sizes the input of the find box, which has w cells, while it is open.
+func (a *Core) fitFind(w int) {
+	if a.Find.Open {
+		w -= ansi.StringWidth(a.say(findLabel())) + 1
+		a.Find.Input.SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
+	}
+}
+
+// FindCaretCols is how far into the find box (its label, then what is typed) the
+// cursor is, in cells.
+func (a *Core) FindCaretCols() int {
+	return ansi.StringWidth(a.text(findLabel())) + a.Find.Input.Caret()
+}

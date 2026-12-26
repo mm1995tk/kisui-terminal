@@ -86,7 +86,7 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 }
 
 // drawPane draws v, what the pane of t shows, in the pane layout l gives the
-// focus to: the title row, the find bar when it is open (only the pane with
+// focus to: the title row, the find box when it is open (only the pane with
 // the focus, current, has it), and the body.
 func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []string {
 	rows := make([]string, 0, l.editH+2)
@@ -101,7 +101,7 @@ func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []strin
 	return append(rows, a.drawBody(t, v, l, l.rightW)...)
 }
 
-// findBar is the open find bar over the pane that layout l gives the focus to.
+// findBar is the open find box over the pane that layout l gives the focus to.
 func (a *App) findBar(l layout) string {
 	b, _ := a.popup(core.PopupFind, l)
 	return strings.Join(b.Rows, "")

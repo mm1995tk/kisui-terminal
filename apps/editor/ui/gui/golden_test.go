@@ -169,6 +169,11 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "find", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.keys("/", "p", "r")
+			// the next match, and the case told apart, with the pointer
+			sc.say(`{"t":"item","name":"find","list":2,"row":0,"clicks":1}`)
+			sc.say(`{"t":"item","name":"find","list":0,"row":0,"clicks":1}`)
+			sc.say(`{"t":"dismiss","name":"find"}`)
+			sc.keys("n", "esc")
 		}},
 		{name: "preview", file: "b.md", git: false, run: func(sc *scene) {
 			sc.s.apply(sc.s.core.TogglePreview)

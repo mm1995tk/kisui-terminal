@@ -154,7 +154,6 @@ func GutterWidth(b *buffer.Buffer) int { return GutterWidthFor(len(b.Lines)) }
 type EditorOpts struct {
 	PaneOpts
 	Focused  bool
-	Query    string
 	Cursor   style.Style // the color of the cursors, which is the mode's
 	Relative bool
 }
@@ -188,13 +187,6 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	var point *[2]int
 	if s, e, ok := a.pointLit(t); ok {
 		point = &[2]int{s, e}
-	}
-	query := ""
-	if a.Find.Open {
-		query = a.Find.Input.Value()
-	}
-	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
-		query = a.Cmd.input.Value()
 	}
 	cursor := style.StyleCursor
 	switch a.Helix.Mode {
@@ -231,7 +223,6 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		point:        point,
 		marks:        a.marksOn(t),
 		bubble:       a.bubbleRoom(t),
-		Query:        query,
 	}
 }
 

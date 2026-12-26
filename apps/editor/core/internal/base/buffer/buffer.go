@@ -1141,62 +1141,34 @@ func (b *Buffer) clamp() {
 	b.syncWant()
 }
 
-// ---- search ----
+// ---- coming back ----
 
-// Find returns the next match of query at or after from (wrapping around).
-// backward searches before from instead.
-func (b *Buffer) Find(query string, from Pos, backward bool) (Pos, bool) {
-	q := []rune(strings.ToLower(query))
-	if len(q) == 0 {
-		return Pos{Row: 0, Col: 0}, false
-	}
-	n := len(b.Lines)
-	for i := 0; i <= n; i++ {
-		var r int
-		if backward {
-			r = ((from.Row-i)%n + n) % n
-		} else {
-			r = (from.Row + i) % n
-		}
-		cols := MatchCols(b.Lines[r], q)
-		if backward {
-			for _, col := range slices.Backward(cols) {
-				if i > 0 || col < from.Col {
-					return Pos{Row: r, Col: col}, true
-				}
-			}
-		} else {
-			for _, c := range cols {
-				if i > 0 || c >= from.Col {
-					return Pos{Row: r, Col: c}, true
-				}
-			}
-		}
-	}
-	return Pos{Row: 0, Col: 0}, false
+// Spot is where a view of a text is: its cursors with what they select, and its
+// scroll.
+type Spot struct {
+	main     Range
+	extra    []Range
+	row, col int // of the scroll
+	ver      int // the version of the text
 }
 
-// MatchCols returns the start columns of case-insensitive matches of q
-// (already lower-cased) in line.
-func MatchCols(line, q []rune) []int {
-	if len(q) == 0 || len(q) > len(line) {
-		return nil
-	}
-	var out []int
-	for i := 0; i+len(q) <= len(line); i++ {
-		ok := true
-		for j, qr := range q {
-			if unicode.ToLower(line[i+j]) != qr {
-				ok = false
-				break
-			}
-		}
-		if ok {
-			out = append(out, i)
-			i += len(q) - 1
-		}
-	}
-	return out
+// Cur is where the main cursor is in s, and Start where what it selects begins.
+func (s Spot) Cur() Pos   { return s.main.Cur }
+func (s Spot) Start() Pos { return s.main.Start() }
+
+// Spot is where b is now.
+func (b *Buffer) Spot() Spot {
+	return Spot{main: b.primaryRange(), extra: b.Extra(), row: b.ScrollRow, col: b.ScrollCol, ver: b.Version}
+}
+
+// GoBack brings b back to s, a Spot of it. When the text has changed since, the
+// cursors are brought into it.
+func (b *Buffer) GoBack(s Spot) {
+	b.load(s.main)
+	b.extra = append([]Range(nil), s.extra...)
+	b.ScrollRow, b.ScrollCol = s.row, s.col
+	b.seen = s.ver
+	b.Settle()
 }
 
 // ---- helpers ----

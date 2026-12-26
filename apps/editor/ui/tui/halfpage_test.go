@@ -81,7 +81,7 @@ func TestKeyReleasesOnlyInNormalMode(t *testing.T) {
 	}
 	keys(a, "esc", "/")
 	if a.View().KeyboardEnhancements.ReportEventTypes {
-		t.Fatal("the command line should not ask for key releases")
+		t.Fatal("the find box should not ask for key releases")
 	}
 }
 

@@ -50,7 +50,8 @@ it("下の画面を押したら、一番上のポップアップを閉じる。�
     );
   assert.equal(dismissed(), undefined);
   assert.equal(dismissed("hover", "completion"), "completion");
-  // 帯の行に置くものと、押した所の印は、ポップアップの上にあっても数えない
-  assert.equal(dismissed("hover", "find", "point"), "hover");
+  assert.equal(dismissed("find"), "find");
+  // 状態行の所に置くものと、押した所の印は、ポップアップの上にあっても数えない
+  assert.equal(dismissed("hover", "cmdline", "point"), "hover");
   assert.equal(dismissed("hover", "trust"), undefined);
 });
