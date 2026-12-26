@@ -1,12 +1,12 @@
-/* Detached Window の中身（page.tsx。#606）。Tab の Pane を、グリッドの面（modules/window-ground/）の中いっぱいに並べる。
-   面と、まわりの余白は Main Window と同じ */
+/* Detached Window の中身（page.tsx。#606）。Tab の Pane を、Window の地（modules/window-ground/）の上に並べる。
+   まわりの余白は Main Window と同じ */
 .detached-window {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  border: calc(var(--window-edge) + var(--plate-pad)) solid transparent;
+  border: var(--window-edge) solid transparent;
 }
 
 /* 内蔵ブラウザのページだけの Window。ページを Window いっぱいに出す */
@@ -17,10 +17,6 @@
 .detached-window > .pane-grid {
   flex: 1;
   min-height: 0;
-}
-/* すき間が 0 のときだけ、四角い Pane が面の丸い角からはみ出さないように切る */
-html[data-pane-flush] .detached-window:not([data-page-only]) > .pane-grid {
-  clip-path: inset(calc(-1 * var(--plate-pad)) round var(--radius-plate));
 }
 
 .detached-page,

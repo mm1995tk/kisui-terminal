@@ -11,7 +11,7 @@ import { CardBody, CardTitle, CardError } from "../../components/Card.tsx";
 export function ConfigError(props: { message: string }): JSX.Element {
   return (
     <main class="config-error" role="alert" aria-label="shijimi-editor">
-      <WindowGround bare />
+      <WindowGround />
       <div class="card config-error-card" {...glass("float")}>
         <CardBody>
           <CardTitle>{T("configError.title")}</CardTitle>

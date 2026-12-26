@@ -1,7 +1,7 @@
-/* Pane の枠。Pane の中で何が動いていても同じ見た目にする：グリッドの面の上に、角の丸い板として敷き詰める。
+/* Pane の枠。Pane の中で何が動いていても同じ見た目にする：Window の地の上に、角の丸い板として敷き詰める。
    すき間は並べる側が空け、広さ・角の丸み・影は ui/styles/tokens.css の --pane-*・--shadow-pane* で決まる（すき間が 0 なら、丸めない）。
    縁の光と Focus frame は、中身（URL バーなど、端まで塗るもの）の上に重ねて描く。場所（position と大きさ）は、置く側が決める。
-   地の色は中身が塗る。上部に帯（ui/components/pane-head.css）を出す Pane は、帯の所だけ塗らずに空けて、後ろの面を透かす。 */
+   地の色は中身が塗る。上部に帯（ui/components/pane-head.css）を出す Pane は、帯の所だけ塗らずに空ける（帯が、自分でリキッドグラスの面を描く）。 */
 .pane {
   border-radius: var(--pane-radius);
   box-shadow: var(--shadow-pane);

@@ -8,6 +8,8 @@ import { Button } from "./Button.tsx";
 import "./card.css";
 import { Glass, glass, type GlassKind } from "./Glass.tsx";
 import { Kbd } from "./KeyHints.tsx";
+import { PaneHead } from "./PaneHead.tsx";
+import "#base/panes/pane.css";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 
 /** 面の中に置くものの見本：見出し・補いの字・キーの印・入力欄・選んでいる行・確かめている行・ボタン */
@@ -54,9 +56,34 @@ function PlateSample(): JSX.Element {
     <div
       style={{ position: "relative", height: "420px", isolation: "isolate" }}
     >
-      <WindowGround />
+      <WindowGround sidebar />
       <div class="card" {...glass("on")} style={{ "max-width": "480px" }}>
         <Inside />
+      </div>
+    </div>
+  );
+}
+
+/** 帯は、地の上に直接並ぶ Pane の、上の端にある */
+function BarSample(): JSX.Element {
+  return (
+    <div
+      style={{ position: "relative", height: "220px", isolation: "isolate" }}
+    >
+      <WindowGround />
+      <div
+        class="pane"
+        style={{
+          position: "absolute",
+          inset: "24px",
+          background:
+            "linear-gradient(transparent var(--pane-head-h), var(--color-bg) var(--pane-head-h))",
+        }}
+      >
+        <PaneHead
+          machine={{ label: "dev-vm", color: "var(--gh-purple)" }}
+          name="logs"
+        />
       </div>
     </div>
   );
@@ -79,10 +106,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 地に敷く面。サイドバーと、Pane を敷き詰めるグリッド。後ろの形が見える弱いぼかし */
+/** 地に敷く面。サイドバー。後ろの形が見える弱いぼかし */
 export const Plate: Story = {
   args: { kind: "plate" },
   render: () => <PlateSample />,
+};
+
+/** Pane の上の端の帯。面の色とぼかしは plate と同じ */
+export const Bar: Story = {
+  args: { kind: "bar" },
+  render: () => <BarSample />,
 };
 
 /** 重ねて出す面。Dialog・知らせ。下の字と混ざらないように、敷く面より濃い */

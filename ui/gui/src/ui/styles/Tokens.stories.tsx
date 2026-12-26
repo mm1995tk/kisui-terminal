@@ -12,7 +12,7 @@ const all = parseTokens(css);
 
 /** 広さを決める値（余白と、帯の高さ） */
 const LENGTHS =
-  /^--(?:window-edge|plate-|pane-(?:gap|page-inset|radius|head-h))/;
+  /^--(?:window-edge|sidebar-gap|plate-|pane-(?:gap|page-inset|radius|head-h))/;
 
 /** 値の見本。名前の頭で、色・余白・字・角などを見分ける */
 function Sample(props: { token: Token }): JSX.Element {
@@ -194,7 +194,9 @@ export const Glass: Story = {
 /** 余白の段（部品の余白はこの中から選ぶ）と、Window の余白。 */
 export const Spacing: Story = {
   render: () => (
-    <TokenTable prefixes={["--space-", "--window-edge", "--plate-"]} />
+    <TokenTable
+      prefixes={["--space-", "--window-edge", "--sidebar-gap", "--plate-"]}
+    />
   ),
 };
 

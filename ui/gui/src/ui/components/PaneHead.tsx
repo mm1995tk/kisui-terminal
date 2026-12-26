@@ -4,6 +4,7 @@ import { Show, type JSX } from "solid-js";
 
 import { ProxyMark } from "./ProxyMark.tsx";
 import { glass } from "./Glass.tsx";
+import { glassBarRef } from "./glassBars.ts";
 import "./pane-head.css";
 
 /** 帯に出すマシン（features/sessions/paneMachine.ts が作る） */
@@ -41,7 +42,8 @@ export function PaneHead(props: {
   return (
     <div
       class="pane-head"
-      {...glass("on")}
+      ref={glassBarRef}
+      {...glass("bar")}
       style={
         props.machine ? { "--machine-color": props.machine.color } : undefined
       }

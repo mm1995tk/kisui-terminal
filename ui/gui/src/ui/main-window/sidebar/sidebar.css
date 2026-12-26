@@ -23,9 +23,9 @@
   flex: none;
   width: var(--sidebar-w-eff, 300px);
   min-width: 0;
-  margin: var(--window-edge) var(--plate-between) var(--window-edge)
+  margin: var(--window-edge) var(--sidebar-gap) var(--window-edge)
     var(--window-edge);
-  border-radius: var(--radius-plate);
+  border-radius: var(--sidebar-radius);
   color: var(--sidebar-text);
   font-size: var(--text-body);
 }
@@ -37,7 +37,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--radius-plate);
+  border-radius: var(--sidebar-radius);
 }
 
 /* 一覧と「+ ワークスペースを作る」の中身を 92% で描く（幅は .sidebar-column のまま）。
@@ -625,6 +625,17 @@ button.tab-main > .tab-l1 {
   margin: 0 14px;
   padding-top: 8px;
   border-top: 1px solid var(--glass-line);
+}
+/* App が自分の色の地を敷くとき（data-own-ground。shj のファイルツリー）は、面の中に、角の丸い板として置く。線は引かず、板の縁で分ける。
+   余白と角の丸みは、一覧の倍率（zoom）で割る */
+.app-side:has([data-own-ground]) {
+  --inset: calc(var(--plate-pad) / 0.92);
+  margin: 8px var(--inset) var(--inset);
+  padding-top: 0;
+  border-top: 0;
+  border-radius: calc(
+    max(0px, var(--sidebar-radius) - var(--plate-pad)) / 0.92
+  );
 }
 /* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る */
 .tab-detached {

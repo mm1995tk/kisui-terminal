@@ -1,4 +1,4 @@
-/* Pane の並び（PaneGrid.tsx。F1・F4）。Pane は分割の木（tree.ts）の通りに、置く側が敷く面の上に絶対位置で置く。
+/* Pane の並び（PaneGrid.tsx。F1・F4）。Pane は分割の木（tree.ts）の通りに、Window の地の上に絶対位置で置く。
    枠は、どの種類の Pane も同じ（pane.css）。Pane の間はすき間（--pane-gap）で、Pane border のつまみ（.pane-bar）はそこに置き、
    中身の上には重ねない。タブ（見出しの帯）は作らない。置き場所と外側のすき間は、置く側が決める */
 .pane-grid {
@@ -52,13 +52,18 @@
   background: var(--machine-color, var(--color-accent-text));
 }
 
-/* フォーカスしている Pane のほかを隠しているとき、隠している数を、Pane の上に空けた行（place.ts の OTHERS_HEIGHT）の右端に小さく出す */
+/* フォーカスしている Pane のほかを隠しているとき、隠している数を、Pane の上に空けた行（place.ts の OTHERS_HEIGHT）の右端に小さく出す。
+   地の上に直接出るので、後ろに何が見えていても読めるように、Pane の上の縁に付けた、透けない小さい札にする */
 .pane-others {
   position: absolute;
   top: 0;
-  left: 10px;
-  right: 10px;
+  right: var(--radius-18);
+  max-width: calc(100% - 2 * var(--radius-18));
+  box-sizing: border-box;
   margin: 0;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-6) var(--radius-6) 0 0;
+  background: var(--glass-solid);
   overflow: hidden;
   text-align: right;
   text-overflow: ellipsis;

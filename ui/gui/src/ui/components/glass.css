@@ -1,8 +1,9 @@
 /* リキッドグラスの面（Glass.tsx）。実装はここだけ。どの画面も、要素に data-glass を付けて使い、面・縁・影・字の色を自分では書かない。
    値は ui/styles/tokens.css の --glass-*。使い分けは docs/design/design-system.md の「リキッドグラス」。
-   - plate：地に敷く面（サイドバー・グリッド）。後ろのデスクトップ（か画像）が透ける。中身は上に重ねて置く
+   - plate：地に敷く面（サイドバー）。後ろのデスクトップ（か画像）が透ける。中身は上に重ねて置く
+   - bar：Pane の上の端の帯。面の色は plate と同じで、縁の光と影は Pane の枠が描く
    - float：重ねて出す面（Dialog・メニュー・案内・知らせ・トースト）
-   - on：plate の上に置く中身（サイドバーの一覧・Pane の上の端の帯）。自分では面を描かない */
+   - on：plate の上に置く中身（サイドバーの一覧）。自分では面を描かない */
 
 /* どの面の上でも同じ：字・線・入力欄の色を、面の上で読める色に替える（中の部品は、いつもの役割の名前で書いたまま） */
 [data-glass] {
@@ -30,14 +31,12 @@
 [data-glass="plate"] {
   border-radius: var(--radius-plate);
   background:
-    linear-gradient(var(--glass-tone, transparent) 0 0),
     linear-gradient(var(--glass-face) 0 0),
     linear-gradient(var(--glass-veil-on-dark) 0 0);
   box-shadow: var(--shadow-glass-edge), var(--shadow-glass);
 }
 html[data-ground-tone="light"] [data-glass="plate"] {
   background:
-    linear-gradient(var(--glass-tone, transparent) 0 0),
     linear-gradient(var(--glass-face) 0 0),
     linear-gradient(var(--glass-veil-on-light) 0 0);
 }
@@ -45,9 +44,7 @@ html[data-ground-tone="light"] [data-glass="plate"] {
    面の外へ広がる影は、Window の端で切れて見えるので、付けない。縁の外側の線も、灰色の線に見えないように、画像の上より薄くする。
    画像を敷く Window では、ぼかした画像を面の後ろに敷く（modules/window-ground/） */
 html[data-ground="desktop"] [data-glass="plate"] {
-  background:
-    linear-gradient(var(--glass-tone, transparent) 0 0),
-    linear-gradient(var(--glass-veil-on-any) 0 0);
+  background: linear-gradient(var(--glass-veil-on-any) 0 0);
   box-shadow:
     var(--shadow-glass-edge),
     0 0 0 0.5px color-mix(in srgb, var(--glass-edge-out) 35%, transparent);
@@ -55,6 +52,52 @@ html[data-ground="desktop"] [data-glass="plate"] {
 /* 1 枚だけを浮かせて出す Window（クリップボードの履歴）では、Window の影を使わず、まわりの余白に自分で影を描く */
 html[data-ground="desktop"] .history-popup[data-glass="plate"] {
   box-shadow: var(--shadow-glass-edge), var(--shadow-glass-float);
+}
+
+/* 帯は、色の層（::after）の後ろに、画像を敷く Window では、ぼかした画像（::before）を敷く。画像は Window の地と同じ場所に重なる
+   （fixed）。デスクトップが透ける Window では、plate と同じく、後ろに敷いた OS のリキッドグラスがぼかす。
+   --glass-bar-tone は、いちばん上に重ねる色 */
+[data-glass="bar"] {
+  position: relative;
+  z-index: 1;
+}
+[data-glass="bar"]::before,
+[data-glass="bar"]::after {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+[data-glass="bar"]::before {
+  /* ぼかしの端が薄くならないように、外へ広げて描き、帯の形に切る */
+  inset: -16px;
+  clip-path: inset(16px);
+  background: var(--ground-image) center / cover fixed;
+  filter: var(--glass-blur);
+}
+html[data-ground="desktop"] [data-glass="bar"]::before {
+  display: none;
+}
+[data-glass="bar"]::after {
+  inset: 0;
+  background:
+    linear-gradient(var(--glass-bar-tone, var(--pane-head-face)) 0 0),
+    linear-gradient(var(--glass-well) 0 0),
+    linear-gradient(var(--glass-face) 0 0),
+    linear-gradient(var(--glass-veil-on-dark) 0 0);
+}
+html[data-ground-tone="light"] [data-glass="bar"]::after {
+  background:
+    linear-gradient(var(--glass-bar-tone, var(--pane-head-face)) 0 0),
+    linear-gradient(var(--glass-well) 0 0),
+    linear-gradient(var(--glass-face) 0 0),
+    linear-gradient(var(--glass-veil-on-light) 0 0);
+}
+html[data-ground="desktop"] [data-glass="bar"]::after {
+  background:
+    linear-gradient(var(--glass-bar-tone, var(--pane-head-face)) 0 0),
+    linear-gradient(var(--glass-well) 0 0),
+    linear-gradient(var(--glass-veil-on-any) 0 0);
 }
 
 [data-glass="float"] {
@@ -73,11 +116,12 @@ html:is([data-page-overlay], [data-ground="none"]) [data-glass="float"] {
   background: var(--glass-float-face-dense);
 }
 
-/* 敷く面の上に置く中身。字が、後ろの明るい所に重なっても読めるようにする */
-[data-glass="on"] {
+/* 敷く面の上に置く中身と、帯。字が、後ろの明るい所に重なっても読めるようにする */
+[data-glass="on"],
+[data-glass="bar"] {
   text-shadow: var(--glass-text-shadow);
 }
-html[data-appearance="light"] [data-glass="on"] {
+html[data-appearance="light"] :is([data-glass="on"], [data-glass="bar"]) {
   text-shadow: none;
 }
 
@@ -91,19 +135,6 @@ html[data-appearance="light"] [data-glass] [style*="--machine-color"],
 html[data-appearance="light"] [data-glass][style*="--machine-color"] {
   --machine-ink: oklch(
     from var(--machine-color) var(--glass-ink-lightness) calc(c * 1.5) h
-  );
-}
-
-/* 外から来た色の字（エディタのテーマの、git の状態の色など）は、--tint に入れ、--tint-ink で描く。明るい面の上では暗く、
-   暗い面の上では明るくして、透けた壁紙の上でも読めるようにする */
-[data-glass] [style*="--tint"] {
-  --tint-ink: oklch(
-    from var(--tint) max(l, var(--glass-ink-lightness-dark)) calc(c * 0.6) h
-  );
-}
-html[data-appearance="light"] [data-glass] [style*="--tint"] {
-  --tint-ink: oklch(
-    from var(--tint) var(--glass-ink-lightness) calc(c * 1.5) h
   );
 }
 

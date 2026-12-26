@@ -20,6 +20,4 @@ export const paneRadius = (): number => Math.min(PANE_RADIUS, gap * 9);
 export function setPaneGap(px: number, root: HTMLElement): void {
   gap = px;
   root.style.setProperty("--pane-gap", `${px}px`);
-  // すき間が無ければ、Pane は角が四角くなる。グリッドの面の丸い角からはみ出す分を切る（layout.css など）
-  root.toggleAttribute("data-pane-flush", px === 0);
 }

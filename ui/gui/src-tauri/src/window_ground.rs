@@ -1,5 +1,5 @@
 //! Window の地。Window を透かして後ろのデスクトップを見せ、画面の「リキッドグラスの面」（ui/gui/src/ui/components/Glass.tsx の
-//! plate）と同じ場所に、Apple のリキッドグラスの view を敷く。決まりは docs/design/design-system.md の「リキッドグラス」。
+//! plate と bar）と同じ場所に、Apple のリキッドグラスの view を敷く。決まりは docs/design/design-system.md の「リキッドグラス」。
 //!
 //! - WebView の CSS（`backdrop-filter`）は、Window の後ろのデスクトップをぼかせない。そこで、面の後ろに OS の view を置く：
 //!   macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API。
@@ -20,6 +20,8 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Webview};
+
+use crate::browser_frame::Grow;
 
 /// フルスクリーンに入る・出たことの知らせ（その Window の画面へ。中身は、フルスクリーンか）。
 #[cfg(target_os = "macos")]
@@ -43,12 +45,14 @@ pub struct Plate {
     pub h: f64,
     /// 角の丸み
     pub r: f64,
-    /// 幅を保つか（サイドバーの面。Window の幅が変わっても伸びない）
-    pub fixed: bool,
+    /// 丸い角が、上の 2 つだけか（Pane の上の端の帯）
+    pub top: bool,
+    /// Window の大きさが変わったときの変わり方
+    pub grow: Grow,
 }
 
-/// 1 つの Window に置ける面の数の上限（サイドバーとグリッドの 2 つ。余裕を見ておく）。
-const MAX_PLATES: usize = 8;
+/// 1 つの Window に置ける面の数の上限（サイドバーと、Pane の数だけの帯。余裕を見ておく）。
+const MAX_PLATES: usize = 128;
 
 /// この Window の地の決まりを答え、フルスクリーンの出入りを知らせ始める。画面が、起動のときに 1 度だけ呼ぶ。
 #[tauri::command]
@@ -103,16 +107,17 @@ fn place(webview: &Webview, plates: &[Plate], vw: f64, vh: f64) -> Result<(), St
         .map(|p| {
             Ok(Placement {
                 r: valid_radius(p.r)?,
-                fixed_w: p.fixed,
+                grow: p.grow.valid()?,
                 ..Placement::new(p.x, p.y, p.w, p.h, vw, vh)?
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
+    let tops: Vec<bool> = plates.iter().map(|p| p.top).collect();
     let label = webview.label().to_string();
     webview
         .with_webview(move |pv| {
             if let Some((v, mtm)) = crate::browser::wk_webview(&pv) {
-                mac::place(&label, v, mtm, &places);
+                mac::place(&label, v, mtm, &places, &tops);
             }
         })
         .map_err(|e| e.to_string())
@@ -122,6 +127,7 @@ fn place(webview: &Webview, plates: &[Plate], vw: f64, vh: f64) -> Result<(), St
 fn place(_: &Webview, plates: &[Plate], _: f64, _: f64) -> Result<(), String> {
     for p in plates {
         valid_radius(p.r)?;
+        p.grow.valid()?;
     }
     Ok(())
 }
@@ -185,7 +191,7 @@ mod mac {
     };
     use tauri::{AppHandle, Emitter};
 
-    use crate::browser_frame::{self, Placement};
+    use crate::browser_frame::{self, Corners, Placement};
 
     thread_local! {
         /// 画面の webview のラベル → その Window に敷いた view（面の順）。メインスレッドだけが触る
@@ -202,7 +208,14 @@ mod mac {
     /// リキッドグラスの view の大きさの刻み（点）。
     const STEP: f64 = 256.0;
 
-    pub fn place(label: &str, screen: &NSView, mtm: MainThreadMarker, places: &[Placement]) {
+    /// `tops` は、面ごとの、丸い角が上の 2 つだけか。
+    pub fn place(
+        label: &str,
+        screen: &NSView,
+        mtm: MainThreadMarker,
+        places: &[Placement],
+        tops: &[bool],
+    ) {
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         let Some(parent) = (unsafe { screen.superview() }) else {
             return;
@@ -228,7 +241,12 @@ mod mac {
         });
         browser_frame::set_screen(label, screen);
         for (i, (v, p)) in views.iter().zip(places).enumerate() {
-            round(v, p.r);
+            let corners = if tops.get(i) == Some(&true) {
+                Corners::Top
+            } else {
+                Corners::All
+            };
+            round(v, p.r, corners);
             browser_frame::place_view(&key(label, i), label, v, *p, Some(fit));
         }
     }
@@ -256,7 +274,7 @@ mod mac {
             return;
         };
         let v = plate(mtm);
-        round(&v, r);
+        round(&v, r, Corners::All);
         v.setFrame(NSInsetRect(parent.bounds(), margin, margin));
         fit(&v);
         v.setAutoresizingMask(
@@ -294,11 +312,11 @@ mod mac {
     }
 
     /// 面 `plate` の角を丸める。
-    fn round(plate: &NSView, r: f64) {
-        browser_frame::round_corners(plate, r, browser_frame::Corners::All);
+    fn round(plate: &NSView, r: f64, corners: Corners) {
+        browser_frame::round_corners(plate, r, corners);
         for v in plate.subviews() {
             if v.downcast_ref::<NSVisualEffectView>().is_some() {
-                browser_frame::round_corners(&v, r, browser_frame::Corners::All);
+                browser_frame::round_corners(&v, r, corners);
             }
         }
     }

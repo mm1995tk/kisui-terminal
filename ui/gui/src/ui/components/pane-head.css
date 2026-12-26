@@ -1,10 +1,7 @@
 /* Pane の上の端の帯（PaneHead.tsx）。内蔵ブラウザの URL バー（apps/browser/ui/UrlBar.tsx）も、同じ帯に部品を並べたもの。
-   Pane の地を塗らずに空けた所に、後ろのグリッドの面（Glass の plate）が透けて見える。帯は、それを少し明るくするだけ。
-   字と線の色は、面の上に置く中身の決まり（glass.css の on）。値は ui/styles/tokens.css の --pane-head-*。 */
+   Pane の地を塗らずに空けた所に、リキッドグラスの面（glass.css の bar）を描く。ここは、並べ方と大きさだけを決める。
+   値は ui/styles/tokens.css の --pane-head-*。 */
 .pane-head {
-  position: relative;
-  /* 帯の影を、中身の上に落とす */
-  z-index: 1;
   box-sizing: border-box;
   display: flex;
   flex: none;
@@ -12,7 +9,6 @@
   align-items: center;
   height: var(--pane-head-h);
   padding: 0 var(--space-8) 0 14px;
-  background: var(--pane-head-face);
   box-shadow: var(--shadow-pane-head);
   font-family: var(--font-ui);
   font-size: var(--text-caption);

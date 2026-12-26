@@ -158,7 +158,7 @@ describe("リキッドグラスの面は、ui/components/glass.css だけが描�
     }
   });
 
-  it("Dialog・メニュー・案内・知らせ・トースト・サイドバー・グリッドは、面の部品を使う", () => {
+  it("Dialog・メニュー・案内・知らせ・トースト・サイドバー・Pane の帯は、面の部品を使う", () => {
     for (const f of [
       "ui/gui/src/ui/components/Card.tsx",
       "ui/gui/src/ui/components/PaneHead.tsx",

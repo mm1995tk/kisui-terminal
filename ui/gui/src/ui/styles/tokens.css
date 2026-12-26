@@ -180,20 +180,20 @@
   --radius-12: 12px;
   /* 浮かべる小さい面（メニュー・トースト） */
   --radius-14: 14px;
-  /* 面の中に置くもの（Pane と、サイドバーの行） */
+  /* Pane と、サイドバーの行 */
   --radius-18: 18px;
-  /* 外の面（サイドバー・グリッド・Dialog）。中に置くものの丸みに、面の中の余白を足して、2 つの角の中心をそろえる */
+  /* Dialog などの大きい面。中に置くものの丸みに、面の中の余白を足して、2 つの角の中心をそろえる */
   --radius-plate: calc(var(--radius-18) + var(--plate-pad));
 
   /* == Window の余白 == */
 
-  /* Window の端と、面の間。すき間の設定（--pane-gap）がこれより狭ければ、それに合わせる。panes.ts の WINDOW_EDGE と同じ */
+  /* Window の端と、サイドバー・Pane の間。すき間の設定（--pane-gap）がこれより狭ければ、それに合わせる。panes.ts の WINDOW_EDGE と同じ */
   --window-edge: min(4px, var(--pane-gap));
   /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。殻の clipboard_popup.rs の MARGIN と同じ */
   --popup-margin: 48px;
-  /* サイドバーの面と、グリッドの面の間。panes.ts の PLATE_BETWEEN と同じ */
-  --plate-between: var(--space-6);
-  /* グリッドの面の縁と、中の Pane の間。panes.ts の PLATE_PAD と同じ */
+  /* サイドバーと Pane の間。境目だと分かるように、いつも Pane どうしの間より広くする。panes.ts の sidebarGap と同じ決まり */
+  --sidebar-gap: calc(var(--pane-gap) + var(--space-6));
+  /* 面の縁と、中に置くものの間 */
   --plate-pad: var(--space-6);
   /* Pane どうしの間。設定の [gui.panes] gap で変わる（base/panes/gap.ts） */
   --pane-gap: var(--space-6);
@@ -211,7 +211,7 @@
   --glass-veil-on-dark: light-dark(rgb(255 255 255 / 54%), transparent);
   /* 同じく、後ろの明るさが分からないとき（デスクトップが透けて見える Window） */
   --glass-veil-on-any: light-dark(rgb(255 255 255 / 56%), rgb(20 23 36 / 58%));
-  /* グリッドの面に重ねる色。中の Pane を引き立てる */
+  /* Pane の上の端の帯に重ねる色。まわりの地と、中身の間の暗さにする */
   --glass-well: light-dark(rgb(30 40 66 / 14%), rgb(6 7 20 / 24%));
   /* 面の後ろに敷く画像のぼかし（modules/window-ground/）。形の境目が、面の中でも見分けられる弱さ */
   --glass-blur: blur(5px) saturate(1.15);
@@ -264,22 +264,22 @@
   --glass-current: color-mix(in srgb, var(--color-ink) 11%, transparent);
   /* 今いるもの（今のタブ）の、行の左端の印 */
   --glass-mark: light-dark(#0f5323, #7ee787);
-  /* 明るい面の上で、マシンの色（colors.ts）などの色の付いた字を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色も 3 倍以上の明るさの差になる */
+  /* 明るい面の上で、マシンの色（colors.ts）の字を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色も 3 倍以上の明るさの差になる */
   --glass-ink-lightness: 0.35;
-  /* 同じく、暗い面の上で描くときの、いちばん暗い明るさ */
-  --glass-ink-lightness-dark: 0.92;
 
   /* == Pane == */
 
   /* Pane の角の丸み。すき間が無ければ丸めない */
   --pane-radius: min(var(--radius-18), calc(var(--pane-gap) * 9));
+  /* サイドバーの面の角の丸み。隣に並ぶ Pane と同じにする */
+  --sidebar-radius: var(--pane-radius);
   /* Pane の縁と、その中の内蔵ブラウザのページの間。ページの角を丸められない OS では、overlay.ts が広げる */
   --pane-page-inset: 1px;
   /* ページの角の丸み（Pane の角と、中心をそろえる）。apps/browser/ui/overlay.ts の pageRadius と同じ決まり */
   --pane-page-radius: max(0px, var(--pane-radius) - var(--pane-page-inset));
-  /* Pane の影。グリッドの面の上に、わずかに浮かせる */
+  /* Pane の影。地の上に、わずかに浮かせる */
   --shadow-pane: 0 0 0 0.5px var(--glass-edge-out), 0 1px 4px rgb(0 0 0 / 18%);
-  /* キーを向けている Pane の影。まわりを青く光らせる。ぼけた端が、グリッドの面（--plate-pad）の外に出ない広さにする */
+  /* キーを向けている Pane の影。まわりを青く光らせる。ぼけた端が、Window の端（--window-edge）で切れない広さにする */
   --shadow-pane-focus:
     0 0 0 2px rgb(88 166 255 / 40%), 0 1px 4px rgb(0 0 0 / 28%);
   /* キーを向けている Pane の縁の線（Focus frame） */
@@ -291,7 +291,7 @@
 
   /* 帯の高さ。低い Pane では細くする（% は Pane の高さ） */
   --pane-head-h: clamp(26px, 20%, 34px);
-  /* 帯の地。グリッドの面を、少しだけ明るくする */
+  /* 帯の地。面（glass.css の bar）を、少しだけ明るくする */
   --pane-head-face: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
   /* 帯の下の縁の線 */
   --shadow-pane-head: inset 0 -1px 0

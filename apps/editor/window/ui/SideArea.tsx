@@ -31,7 +31,12 @@ export function OuterSide(props: {
   });
   return (
     <Portal mount={props.place}>
-      <div class="ed-side ed-outer" ref={el} style={props.vars}>
+      <div
+        class="ed-side ed-outer"
+        data-own-ground=""
+        ref={el}
+        style={props.vars}
+      >
         <InSidebar.Provider value={true}>
           <Show when={props.view}>{(v) => <Shape view={v()} />}</Show>
         </InSidebar.Provider>

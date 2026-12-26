@@ -53,25 +53,21 @@ body {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  /* Window の端とグリッドの面の間と、面の中の余白。Pane の影をここに出すので、はみ出しを切らない */
-  border: calc(var(--window-edge) + var(--plate-pad)) solid transparent;
-  border-left-width: var(--plate-pad);
+  /* Window の端との間。サイドバーとの間は、サイドバーの側が空ける（sidebar.css）。Pane の影をここに出すので、はみ出しを切らない */
+  border: var(--window-edge) solid transparent;
+  border-left-width: 0;
   display: flex;
   flex-direction: column;
 }
 
 .app[data-sidebar="closed"] > .main {
-  border-left-width: calc(var(--window-edge) + var(--plate-pad));
+  border-left-width: var(--window-edge);
 }
 
 /* Pane の並び（base/panes/）は右の欄いっぱいに広げる。*/
 .main > .pane-grid {
   flex: 1;
   min-height: 0;
-}
-/* すき間が 0 のときだけ、四角い Pane が面の丸い角からはみ出さないように切る（いつも切ると、Pane の中から出すメニューも切れる） */
-html[data-pane-flush] .main > .pane-grid {
-  clip-path: inset(calc(-1 * var(--plate-pad)) round var(--radius-plate));
 }
 
 /* キーがサイドバーにある間（Workspace switcher）は、キーを向けている Pane も、ほかの Pane と同じ見た目にする */
@@ -82,7 +78,7 @@ html[data-pane-flush] .main > .pane-grid {
   box-shadow: none;
 }
 
-/* サイドバーとの境目のつまみ（#526。panes.ts）。当たりは 2 枚の面の間いっぱいで、ふだんは線を引かない。
+/* サイドバーとの境目のつまみ（#526。panes.ts）。当たりは、サイドバーと Pane の間いっぱいで、ふだんは線を引かない。
    ドラッグ中とリサイズモードで動かすときは、マシンの色（--machine-color。layout.tsx が .app に入れる）で光らせる。
    サイドバーとの境目は .app の左から数えて置く */
 .resizer {
@@ -93,10 +89,10 @@ html[data-pane-flush] .main > .pane-grid {
 }
 
 .resizer[data-axis="x"] {
-  top: calc(var(--window-edge) + var(--radius-plate));
-  bottom: calc(var(--window-edge) + var(--radius-plate));
+  top: calc(var(--window-edge) + var(--sidebar-radius));
+  bottom: calc(var(--window-edge) + var(--sidebar-radius));
   left: calc(var(--window-edge) + var(--sidebar-w-eff));
-  width: var(--plate-between);
+  width: var(--sidebar-gap);
   border-radius: var(--radius-4);
   cursor: col-resize;
 }

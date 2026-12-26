@@ -13,7 +13,7 @@
   background: var(--glass-far);
 }
 .app > .sidebar-column[data-switching="ws"] {
-  border-radius: var(--radius-plate) 0 0 var(--radius-plate);
+  border-radius: var(--sidebar-radius) 0 0 var(--sidebar-radius);
 }
 /* 閉じているサイドバー（リーダーの b）は、選ぶ間だけ、グリッドの上に重ねて出す（グリッドの幅は変えない） */
 .app[data-sidebar="closed"] .sidebar-column[data-switching] {
@@ -45,7 +45,7 @@
 .sidebar-column[data-switching="ws"] > .sidebar-tabs {
   /* Window が狭ければ、右に少し残る幅まで */
   width: min(100%, calc(100vw - var(--sidebar-w-eff, 300px) - var(--space-12)));
-  border-radius: 0 var(--radius-plate) var(--radius-plate) 0;
+  border-radius: 0 var(--sidebar-radius) var(--sidebar-radius) 0;
   box-shadow: var(--shadow-glass-edge), var(--shadow-raised);
   transform: translateX(var(--sidebar-w-eff, 300px));
 }

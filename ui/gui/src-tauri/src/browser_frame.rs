@@ -48,8 +48,39 @@ pub struct Placement {
     pub vh: f64,
     /// 角の丸み（macOS だけ）。`new` は 0 にする
     pub r: f64,
-    /// Window の幅が変わっても、幅を保つか（サイドバーの面）。`new` は false にする
-    pub fixed_w: bool,
+    /// 画面の view の大きさが変わったときの変わり方。`new` は、4 辺からの余白を保つ形にする
+    pub grow: Grow,
+}
+
+/// 画面の view の大きさが変わったとき、置いたものの場所と大きさが、変わった分のどれだけの割合で変わるか。
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
+pub struct Grow {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Grow {
+    /// 4 辺からの余白を保つ（内蔵ブラウザのページ）
+    const FILL: Grow = Grow {
+        x: 0.0,
+        y: 0.0,
+        w: 1.0,
+        h: 1.0,
+    };
+
+    /// 画面から来た割合を受ける。0〜1 でないものは断る。
+    pub fn valid(self) -> Result<Self, String> {
+        if [self.x, self.y, self.w, self.h]
+            .iter()
+            .all(|n| (0.0..=1.0).contains(n))
+        {
+            Ok(self)
+        } else {
+            Err("invalid growth".into())
+        }
+    }
 }
 
 impl Placement {
@@ -67,7 +98,7 @@ impl Placement {
             vw,
             vh,
             r: 0.0,
-            fixed_w: false,
+            grow: Grow::FILL,
         })
     }
 }
@@ -116,22 +147,18 @@ fn excess(view_w: f64, view_h: f64, p: &Placement) -> Excess {
 /// ページの枠（Window の座標）。`view` は画面の view の、今の枠（Window の座標）。`e` は、画面が場所を測ったときの余白。
 ///
 /// viewport は、`view` から余白（上・右）を除いた所。ページは、viewport の 4 辺から、画面が測った余白だけ内側。
-/// 画面が測ったあとで `view` の大きさが変わっていれば、ページは同じだけ伸び縮みする（4 辺の余白を保つ）。
+/// 画面が測ったあとで `view` の大きさが変わっていれば、変わった分を `p.grow` の割合で受ける（ページは、4 辺の余白を保って伸び縮みする）。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn page_in_window(view: WindowRect, e: Excess, p: &Placement) -> WindowRect {
-    let (area_w, area_h) = (view.w - e.right, view.h - e.top);
-    let (left, top) = (p.x, p.y);
-    let (right, bottom) = (p.vw - p.x - p.w, p.vh - p.y - p.h);
-    let w = if p.fixed_w {
-        p.w
-    } else {
-        area_w - left - right
-    };
+    let area_h = view.h - e.top;
+    let (dw, dh) = (view.w - e.right - p.vw, area_h - p.vh);
+    let (left, top) = (p.x + dw * p.grow.x, p.y + dh * p.grow.y);
+    let (w, h) = (p.w + dw * p.grow.w, p.h + dh * p.grow.h);
     WindowRect {
         x: view.x + left,
-        y: view.y + bottom,
+        y: view.y + area_h - top - h,
         w: w.max(1.0),
-        h: (area_h - top - bottom).max(1.0),
+        h: h.max(1.0),
     }
 }
 
@@ -431,6 +458,8 @@ mod mac {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Corners {
         All,
+        /// 上の 2 つ（Pane の上の端の帯の後ろに敷く、リキッドグラス）
+        Top,
         /// 下の 2 つ（上には URL バーがある、内蔵ブラウザのページ）
         Bottom,
     }
@@ -449,11 +478,13 @@ mod mac {
             let flipped: bool = msg_send![&*layer, contentsAreFlipped];
             let mask: usize = match corners {
                 Corners::All => 0b1111,
+                Corners::Top if flipped => 0b0011,
+                Corners::Top => 0b1100,
                 Corners::Bottom if flipped => 0b1100,
                 Corners::Bottom => 0b0011,
             };
-            // 角が全部丸い view（面と、Detached Window のページ）は、丸みが 0 でも、枠で切る（面の中の view は、枠より大きい）
-            let clip = r > 0.0 || corners == Corners::All;
+            // 面と、Detached Window のページは、丸みが 0 でも、枠で切る（面の中の view は、枠より大きい）
+            let clip = r > 0.0 || corners != Corners::Bottom;
             let had: (usize, f64, bool) = (
                 msg_send![&*layer, maskedCorners],
                 msg_send![&*layer, cornerRadius],
@@ -666,7 +697,10 @@ mod tests {
     fn a_plate_that_keeps_its_width_follows_only_the_height() {
         // サイドバーの面。Window が横に 100、縦に 50 大きくなっても、幅は変わらず、高さだけ伸びる
         let p = Placement {
-            fixed_w: true,
+            grow: Grow {
+                w: 0.0,
+                ..Grow::FILL
+            },
             ..at(4.0, 4.0, 300.0, 792.0, 1200.0, 800.0)
         };
         let e = excess(1200.0, 800.0, &p);
@@ -674,6 +708,33 @@ mod tests {
             page_in_window(rect(0.0, 0.0, 1300.0, 850.0), e, &p),
             rect(4.0, 4.0, 300.0, 842.0)
         );
+    }
+
+    #[test]
+    fn the_top_bar_of_a_pane_moves_by_the_share_of_the_pane() {
+        // 右の欄（左から 316）を左右に半分・上下に半分に分けた、右下の Pane の帯（高さ 34）。Window が横に 100、縦に 50 大きくなる
+        let p = Placement {
+            grow: Grow {
+                x: 0.5,
+                y: 0.5,
+                w: 0.5,
+                h: 0.0,
+            },
+            ..at(759.0, 403.0, 437.0, 34.0, 1200.0, 800.0)
+        };
+        let e = excess(1200.0, 800.0, &p);
+        assert_eq!(
+            page_in_window(rect(0.0, 0.0, 1300.0, 850.0), e, &p),
+            rect(809.0, 850.0 - 428.0 - 34.0, 487.0, 34.0)
+        );
+    }
+
+    #[test]
+    fn a_growth_is_a_share() {
+        assert!(Grow::FILL.valid().is_ok());
+        for x in [-0.1, 1.1, f64::NAN] {
+            assert!(Grow { x, ..Grow::FILL }.valid().is_err());
+        }
     }
 
     #[test]

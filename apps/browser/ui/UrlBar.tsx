@@ -12,6 +12,7 @@ import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { MachineMark } from "#gui/ui/components/PaneHead.tsx";
 import { urlOrSearch } from "../features/tabs.ts";
 import { glass } from "#gui/ui/components/Glass.tsx";
+import { glassBarRef } from "#gui/ui/components/glassBars.ts";
 import "./browser.css";
 
 /**
@@ -89,7 +90,8 @@ export function UrlBar(props: {
     <div class="url-bar-pane">
       <div
         class="pane-head url-bar"
-        {...glass("on")}
+        ref={glassBarRef}
+        {...glass("bar")}
         data-overlay-top
         role="search"
         style={
