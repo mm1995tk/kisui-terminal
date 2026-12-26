@@ -18,8 +18,13 @@ const title = (name: string, active = true): Bar => ({
   left: [
     { s: " ⧉ ", fg: "dim", do: "copypath" },
     active
-      ? { s: ` ${name}  `, fg: "strong", bg: "editor.bg" }
-      : { s: ` ${name}  `, fg: "tab.inactive.fg", bg: "tab.inactive" },
+      ? { s: ` ${name}  `, fg: "strong", bg: "editor.bg", do: "copypath" }
+      : {
+          s: ` ${name}  `,
+          fg: "tab.inactive.fg",
+          bg: "tab.inactive",
+          do: "copypath",
+        },
   ],
   bg: "tab.bg",
   shrink: 1,
@@ -208,7 +213,7 @@ const HEAD: Bar = {
 const diffBar: Bar = {
   left: [
     { s: " ⧉ ", fg: "dim", do: "copypath" },
-    { s: " core/config.go", fg: "strong", b: true },
+    { s: " core/config.go", fg: "strong", b: true, do: "copypath" },
     { s: "  +12", fg: "diff.add.sign" },
     { s: " -4", fg: "diff.del.sign" },
   ],

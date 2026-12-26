@@ -225,18 +225,18 @@
   flex: none;
 }
 
-.ed-title-part > span {
+.ed-title-part span {
   flex: none;
 }
 
-.ed-title-part > [data-shrink] {
+.ed-title-part [data-shrink] {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ed-title-part > [data-strong] {
+.ed-title-part [data-strong] {
   font-weight: var(--weight-strong);
 }
 
@@ -246,36 +246,39 @@
   line-height: 18px;
 }
 
-/* 押せる印。字の外まで当たる */
-.ed-title-part > [data-do] {
+/* 押せるもの。字の外まで当たる。コピーの印とファイル名は、まとめて 1 つ（features/titleParts.ts） */
+.ed-title-part > .ed-title-button {
   box-sizing: border-box;
+  display: flex;
+  gap: var(--space-16);
+  justify-content: center;
   min-width: 28px;
   padding: 0 var(--space-8);
-  text-align: center;
   border-radius: var(--radius-pill);
+  cursor: pointer;
 }
 
-.ed-title-part > [data-do]:hover {
+.ed-title-part > .ed-title-button:hover {
   background: var(--button-bg-hover);
 }
 
-.ed-title-part > [data-tone] {
+.ed-title-part [data-tone] {
   color: var(--color-text-muted);
 }
 
-.ed-title-part > [data-tone="strong"] {
+.ed-title-part [data-tone="strong"] {
   color: var(--color-text);
 }
 
-.ed-title-part > [data-tone="added"] {
+.ed-title-part [data-tone="added"] {
   color: var(--glass-mark);
 }
 
-.ed-title-part > [data-tone="deleted"] {
+.ed-title-part [data-tone="deleted"] {
   color: var(--state-danger);
 }
 
-.ed-title-part > [data-tone="warning"] {
+.ed-title-part [data-tone="warning"] {
   color: var(--state-warning);
 }
 
