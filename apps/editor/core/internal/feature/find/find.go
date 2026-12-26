@@ -62,6 +62,9 @@ func New() Box {
 // Show opens the box on b, with text in it. last is what was looked for before (nil:
 // nothing): it is looked for again when nothing is typed.
 func (x *Box) Show(b *buffer.Buffer, text string, backward bool, last *match.Search) {
+	if last != nil && last.Cond.Text == "" {
+		last = nil
+	}
 	x.Open, x.backward, x.last = true, backward, last
 	x.b, x.from = b, b.Spot()
 	x.Input.Placeholder = msg.T("app.find")

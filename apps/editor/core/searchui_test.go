@@ -69,6 +69,10 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 			if a.Search.Open || a.Helix.Search.Cond.Text != c.want {
 				t.Fatalf("open=%v for=%q", a.Search.Open, a.Helix.Search.Cond.Text)
 			}
+			if pressKeys(a, "/"); (a.Find.Input.Placeholder.Key == "app.find") != (c.want == "") {
+				t.Errorf("the empty find box shows %+v", a.Find.Input.Placeholder)
+			}
+			pressKeys(a, "esc")
 			b := a.CurText().Buf
 			if b.SelectedText() != "needle" || a.Helix.Lit(b) == nil {
 				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.Helix.Lit(b) != nil)

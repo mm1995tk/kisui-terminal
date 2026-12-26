@@ -41,7 +41,7 @@ func (s *State) Found(b *buffer.Buffer) []Outcome {
 // Next goes to the next match in b of the last search, or with opposite to the
 // one in the other direction.
 func (s *State) Next(b *buffer.Buffer, opposite bool) []Outcome {
-	if s.Search == nil {
+	if s.Search == nil || s.Search.Cond.Text == "" {
 		return nil
 	}
 	backward := opposite != s.searchBackward
