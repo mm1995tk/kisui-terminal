@@ -92,8 +92,7 @@ body {
   top: calc(var(--window-edge) + var(--sidebar-radius));
   bottom: calc(var(--window-edge) + var(--sidebar-radius));
   left: calc(var(--window-edge) + var(--sidebar-w-eff));
-  /* すき間を狭くする設定でも、つかめる幅を残す */
-  width: max(var(--sidebar-gap), var(--space-6));
+  width: var(--sidebar-gap);
   border-radius: var(--radius-4);
   cursor: col-resize;
 }
