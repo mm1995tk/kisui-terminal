@@ -3,7 +3,7 @@
 
 import { apart, runsOf, type Run } from "../features/cells.ts";
 import type { Span } from "../features/wire.ts";
-import { oddWidths } from "./cellSize.ts";
+import { inCols, oddWidths } from "./cellSize.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */
 export function colorOf(
@@ -33,7 +33,7 @@ function fill(el: HTMLElement, s: Span): void {
     }
     const part = document.createElement("span");
     part.className = r.kind === "wide" ? "ed-wide" : "ed-box";
-    if (r.kind === "box" && r.w !== 1) part.style.width = `${r.w}ch`;
+    if (r.kind === "box" && r.w !== 1) part.style.width = inCols(r.w);
     part.textContent = r.s;
     el.append(part);
   }
