@@ -250,7 +250,7 @@
 .ed-title-part > .ed-title-button {
   box-sizing: border-box;
   display: flex;
-  gap: var(--space-12);
+  gap: var(--space-16);
   justify-content: center;
   min-width: 28px;
   padding: 0 var(--space-8);
