@@ -659,9 +659,15 @@
   inset: 0 4px auto 0;
   z-index: 1;
   background: var(--ed-side-bg);
-  box-shadow:
-    0 1px 0 var(--ed-border),
-    var(--shadow-sticky);
+  box-shadow: var(--shadow-sticky);
+}
+
+.ed-side-stuck::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  content: "";
+  border-top: 1px solid var(--ed-border);
+  pointer-events: none;
 }
 
 /* いちばん下の 1 つは、次の項目に押し上げられて、上の行の下へ隠れる（--push。features/sticky.ts） */
