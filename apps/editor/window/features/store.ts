@@ -291,6 +291,14 @@ export function activePane(main: View | null): View | null {
   return main.active === 1 ? main.second : main.first;
 }
 
+/** v の中の、今いる文章。差分では、左右のうちカーソルのある側。 */
+export function activeText(v: View | null): TextView | undefined {
+  if (v?.kind !== "split") return v?.kind === "text" ? v : undefined;
+  const [here, other] =
+    v.active === 1 ? [v.second, v.first] : [v.first, v.second];
+  return activeText(here) ?? activeText(other);
+}
+
 /** v の中の、キーを受けている文章（カーソルを描くもの）。 */
 export function focusedText(v: View | null): TextView | undefined {
   if (!v) return undefined;

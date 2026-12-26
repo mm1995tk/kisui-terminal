@@ -14,7 +14,7 @@ func Apply(t *core.Theme) {
 	CEditorBg, CEditorFg, CSideBg, CSideFg = t.EditorBg, t.EditorFg, t.SideBg, t.SideFg
 	CTabBarBg, CTabInact, CTabInactFg = t.TabBarBg, t.TabInact, t.TabInactFg
 	CAccent, CLineNo, CLineNoCur, CCurLine = t.Accent, t.LineNo, t.LineNoCur, t.CurLine
-	CSelection, CMatch, CBorder = t.Selection, t.Match, t.Border
+	CSelection, CMatch, CMatchNow, CBorder = t.Selection, t.Match, t.MatchNow, t.Border
 	if CIndentGuide = t.IndentGuide; CIndentGuide == "" {
 		CIndentGuide = t.LineNo
 	}

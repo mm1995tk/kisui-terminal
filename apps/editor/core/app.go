@@ -3,7 +3,6 @@ package core
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
@@ -13,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/jumplist"
@@ -58,8 +58,8 @@ type Core struct {
 
 	Helix helix.State // the modal editing: the mode, the keys pending, the register and what "." repeats (helix.go)
 
-	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; cmdline.go)
-	Find FindBar // the find bar (Ctrl+F in insert mode; findbar.go)
+	Cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
+	Find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
 	LspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    snippet.State // the snippet of a completion being filled in
@@ -134,8 +134,6 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	prhost.UseSettings(cfg, o)
 	tree, focus, commands := startView(root, single)
 	tree.Icons = cfg.Editor.FileIcons
-	findInput := widget.NewInputField(0)
-	findInput.Placeholder = msg.T("app.find")
 	core := Core{
 		Root:     root,
 		Trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
@@ -149,8 +147,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Gd:       gitdiff.NewState(),
 		single:   single,
 		port:     portOrNop(p),
-		Find:     FindBar{Open: false, Input: findInput, origin: buffer.Pos{Row: 0, Col: 0}},
-		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{Row: 0, Col: 0}},
+		Find:     find.New(),
+		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
 		Commands: commands,
 		sizes: Sizes{
 			ScreenW:      0,
@@ -175,11 +173,11 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Confirm:  nil,
 		Review:   review.NewState(),
 		Helix: helix.State{
-			Mode:       ModeNormal,
-			Pending:    "",
-			Register:   "",
-			LastSearch: "",
-			Hold:       helix.Hold{Buf: nil, Keep: false, Seq: 0},
+			Mode:     ModeNormal,
+			Pending:  "",
+			Register: "",
+			Search:   nil,
+			Hold:     helix.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
 		LspUI: lspui.NewState(),
 		snip:  snippet.State{},

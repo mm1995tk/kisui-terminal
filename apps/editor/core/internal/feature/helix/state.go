@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 )
 
 // Mode is the Helix mode: normal, insert or select.
@@ -39,9 +40,10 @@ type State struct {
 	Mode           Mode
 	Pending        string // the keys typed of a command not finished yet; " " and "space x" are the Space tree
 	count          int
-	Register       string // what d, c and y took and p puts; a text copied anywhere in the editor goes here too
-	LastSearch     string // what n and N look for
+	Register       string        // what d, c and y took and p puts; a text copied anywhere in the editor goes here too
+	Search         *match.Search // what n and N look for; nil before the first search
 	searchBackward bool
+	lit            lit       // where its matches are shown
 	dot            dotRepeat // what "." repeats
 	Hold           Hold      // Ctrl+D / Ctrl+U scrolling while it is held
 }

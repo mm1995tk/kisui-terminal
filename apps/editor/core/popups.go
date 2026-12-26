@@ -146,17 +146,6 @@ func expandTabs(s string) string { return strings.ReplaceAll(s, "\t", "    ") }
 
 // ---- the popups ----
 
-// findPopup is the find bar.
-func (a *Core) findPopup() (p view.Popup, ok bool) {
-	if !a.Find.Open {
-		return p, false
-	}
-	return view.Popup{
-		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "",
-		Fields: []view.Field{a.field(&a.Find.Input, a.say(findLabel()))}, Body: nil, Hint: a.say(findHint()),
-	}, true
-}
-
 // cmdlinePopup is the command line.
 func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
 	if !a.Cmd.Open {

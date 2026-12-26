@@ -11,6 +11,7 @@ import {
 import type { Cell } from "../features/geometry.ts";
 import {
   activePane,
+  activeText,
   EditorStore,
   focusedText,
   type Shapes,
@@ -27,8 +28,10 @@ import { EditorUiContext, type EditorUi } from "./context.ts";
 import { fitCell, measureCell, ROW_PX } from "./cellSize.ts";
 import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
+import { createComposing } from "./createComposing.ts";
 import { createConnection } from "./createConnection.ts";
 import { createDiscardAsked } from "./createDiscardAsked.ts";
+import { createHeadRoom } from "./createHeadRoom.ts";
 import { createLayout } from "./createLayout.ts";
 import { createShapes } from "./createShapes.ts";
 import { createSizeReport } from "./createSizeReport.ts";
@@ -135,6 +138,11 @@ function Screen(
     focused: () => focusedText(activePane(main())),
     moveTo: (x, y) => typing.moveTo(x, y),
   });
+  const { composing, setCompose, came } = createComposing();
+  const activeShown = () => {
+    const key = activeText(main())?.key;
+    return key === undefined ? undefined : texts.text(key);
+  };
   const { moveAsked, ...borders } = createBorders(outside.store);
 
   const ui: EditorUi = {
@@ -152,6 +160,9 @@ function Screen(
     ...layout,
     ...borders,
     ...texts,
+    ...createHeadRoom(activeShown),
+    activeText: activeShown,
+    composing,
     imagesRev: shapes.imagesRev,
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),
@@ -189,6 +200,7 @@ function Screen(
     }
     takeShapes(ch);
     takeTexts(ch);
+    came();
     for (const o of ch.outside)
       doOutside(o, {
         outside,
@@ -215,7 +227,7 @@ function Screen(
     start({ up: size.restart, take, last: discard.last });
   });
 
-  const row = (name: "find" | "cmdline" | "confirm") =>
+  const row = (name: "cmdline" | "confirm") =>
     popups().find((p) => p.name === name);
   const vars = createMemo(() => cssColors(shapes.colors()));
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
@@ -253,13 +265,7 @@ function Screen(
             }
             second={
               <Show when={main()}>
-                {(v) => (
-                  <MainArea
-                    view={v()}
-                    onTop={heads().sole}
-                    find={row("find")}
-                  />
-                )}
+                {(v) => <MainArea view={v()} onTop={heads().sole} />}
               </Show>
             }
           />
@@ -285,7 +291,7 @@ function Screen(
             />
           )}
         </Show>
-        <TypingField ref={(t) => (typing = t)} />
+        <TypingField ref={(t) => (typing = t)} onCompose={setCompose} />
         <Show when={!up() && main()}>
           <div class="ed-down" role="status">
             {T("editor.reconnecting")}

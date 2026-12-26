@@ -19,7 +19,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 		t.Errorf("editor caret = (%d,%d,%v), want (%d,%d)", x, y, ok, want, wantY)
 	}
 
-	keys(a, "/", "wq")
+	keys(a, "%", "s", "wq")
 	if x, y, ok := a.caretPos(l); !ok || x != 3 || y != a.h-1 {
 		t.Errorf("cmdline caret = (%d,%d,%v), want (3,%d)", x, y, ok, a.h-1)
 	}
@@ -56,7 +56,7 @@ func TestCaretInSearchFields(t *testing.T) {
 	}
 }
 
-// The palette and the find bar put the caret right after their text too.
+// The palette and the find box put the caret right after their text too.
 func TestCaretInPaletteAndFind(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	check := func(name, text string) {
@@ -82,7 +82,7 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	check("palette", "日本語")
 	a.core.Pal.Open = false
 
-	a.core.OpenFind(a.core.Cur())
+	a.core.OpenFind(a.core.Cur(), false)
 	a.core.Find.Input.SetValue("日本語")
 	a.core.Find.Input.CursorEnd()
 	check("find", "日本語")

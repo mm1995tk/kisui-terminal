@@ -28,6 +28,7 @@ const (
 	StyleAccent        = style.StyleAccent
 	StyleStatusFg      = style.StyleStatusFg
 	StyleMatch         = style.StyleMatch
+	StyleMatchNow      = style.StyleMatchNow
 	StyleSideBg        = style.StyleSideBg
 	StylePointBg       = style.StylePointBg
 	StylePoint         = style.StylePoint

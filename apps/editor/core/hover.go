@@ -24,10 +24,10 @@ func (a *Core) hover(t *Tab) []Effect {
 }
 
 // HoverBlocked reports whether something that owns the keys is open (palette,
-// project search, context menu, command line, resize mode, agent proposal), so
+// project search, context menu, command line, find box, resize mode, agent proposal), so
 // a popup must not appear over it.
 func (a *Core) HoverBlocked() bool {
-	return a.Agent.Context != nil || a.overlayOpen() || a.Cmd.Open || a.InResizeMode() || a.Proposals.Len() > 0 || a.Review.Composer != nil || a.yesNo() != nil
+	return a.Agent.Context != nil || a.overlayOpen() || a.Cmd.Open || a.finding() || a.InResizeMode() || a.Proposals.Len() > 0 || a.Review.Composer != nil || a.yesNo() != nil
 }
 
 // PointerRests is the pointer resting on a cell of the editor, over the

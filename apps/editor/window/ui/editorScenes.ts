@@ -4,11 +4,14 @@ import type {
   Bar,
   Line,
   ListItem,
+  PlaceName,
   Popup,
   Span,
+  SplitView,
   TreeNode,
   View,
 } from "../features/wire.ts";
+import { widthOf } from "../features/cells.ts";
 import { code, editView, goFile, plain, type Scene } from "./fakeEditor.ts";
 
 const title = (name: string, active = true): Bar => ({
@@ -179,25 +182,10 @@ export function panes(): Scene {
       active: 0,
     },
     texts: {
-      main: { id: "a", lines: numbered(400) },
+      main: { id: "a", lines: lit(numbered(400), "retries", 3) },
       other: { id: "b", lines: numbered(60) },
     },
-    popups: [
-      {
-        name: "find",
-        at: { kind: "place", place: "head" },
-        fields: [
-          {
-            label: " Find: ",
-            text: "retries",
-            cursor: 7,
-            focused: true,
-            rows: 1,
-          },
-        ],
-        hint: "3/12  Enter: next  Esc: close ",
-      },
-    ],
+    popups: [find],
   };
 }
 
@@ -391,8 +379,7 @@ const label = (s: string, hit = ""): Span[] => {
 };
 const at = (row: number, col: number, above = false) =>
   ({ kind: "text", key: "main", row, rows: 1, col, above }) as const;
-const place = (p: "top" | "full" | "middle" | "bottom" | "corner" | "foot") =>
-  ({ kind: "place", place: p }) as const;
+const place = (p: PlaceName) => ({ kind: "place", place: p }) as const;
 
 const completion: Popup = {
   name: "completion",
@@ -632,6 +619,66 @@ const search: Popup = {
   ],
 };
 
+/** ファイル内検索。大文字と小文字を分けて、retries の 3 番目の一致にいる。 */
+const find: Popup = {
+  name: "find",
+  at: place("head"),
+  fields: [
+    { label: " Search: ", text: "retries", cursor: 7, focused: true, rows: 1 },
+  ],
+  body: [
+    { kind: "text", id: "", total: 1, lines: [plain(0, { s: "3 / 93" })] },
+    {
+      kind: "list",
+      active: -1,
+      top: 0,
+      total: 3,
+      flow: "line",
+      items: [
+        { key: "Alt+C", label: [{ s: "[Aa]" }], toggle: "on" },
+        { key: "Alt+W", label: [{ s: "[ab]" }], toggle: "off" },
+        { key: "Alt+R", label: [{ s: "[.*]" }], toggle: "off" },
+      ],
+    },
+    {
+      kind: "list",
+      active: -1,
+      top: 0,
+      total: 2,
+      flow: "line",
+      items: [
+        { key: "Enter", label: [{ s: "Go" }] },
+        { key: "Esc", label: [{ s: "Close" }] },
+      ],
+    },
+    {
+      kind: "list",
+      active: -1,
+      top: 0,
+      total: 2,
+      flow: "line",
+      items: [
+        { key: "↓", label: [] },
+        { key: "↑", label: [] },
+      ],
+    },
+  ],
+};
+
+/** lines の、word に合う所に色を付ける。now は、今いる一致が何番目か。 */
+function lit(lines: Line[], word: string, now: number): Line[] {
+  let n = 0;
+  return lines.map((l) => {
+    const text = (l.t ?? []).map((s) => s.s).join("");
+    const m = [...text.matchAll(new RegExp(word, "g"))].map((hit) => {
+      const from = widthOf(text.slice(0, hit.index));
+      const c = ++n === now ? "match.now" : "match";
+      return { from, to: from + widthOf(word), c };
+    });
+    return m.length ? { ...l, m } : l;
+  });
+}
+
 const KEYS =
   "f files,s search,g git…,d diagnostics,h hover,r rename,a code action,w save,q quit,b buffer…,o options…,t terminal,p pull request…".split(
     ",",
@@ -816,6 +863,7 @@ export const POPUPS = {
   hover,
   signature,
   palette,
+  find,
   search,
   keys,
   confirm,
@@ -827,12 +875,26 @@ export const POPUPS = {
   point,
 } satisfies Record<string, Popup>;
 
+/** 差分の左側（変更前）で、ファイル内検索をしているもの。 */
+export function findInDiff(): Scene {
+  const scene = diff(false);
+  const old = scene.texts["old"]!;
+  old.lines = lit(old.lines, "retries", 3);
+  return {
+    ...scene,
+    main: { ...(scene.main as SplitView), active: 0 },
+    popups: [find],
+  };
+}
+
 /** 本文の上に、ポップアップを 1 つ出したもの。 */
 export function withPopup(name: keyof typeof POPUPS): Scene {
   const scene = long(400);
   const popup = POPUPS[name];
+  const text = scene.texts["main"]!;
+  if (name === "find") text.lines = lit(text.lines, "retries", 3);
   if (name === "point")
-    scene.texts["main"]!.lines.splice(
+    text.lines.splice(
       4,
       0,
       ...Array.from({ length: 4 }, (): Line => ({ no: -1, w: 0 })),

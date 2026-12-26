@@ -34,7 +34,16 @@ func pressKeys(a *Core, ks ...string) {
 				Mod:         0,
 				Repeat:      false,
 			}
-		case "ctrl+c", "ctrl+q":
+		case "up", "down":
+			m = keys.Key{
+				Code:        map[string]rune{"up": keys.KeyUp, "down": keys.KeyDown}[k],
+				ShiftedCode: 0,
+				BaseCode:    0,
+				Text:        "",
+				Mod:         0,
+				Repeat:      false,
+			}
+		case "ctrl+c", "ctrl+k", "ctrl+q":
 			m = keys.Key{
 				Code:        rune(k[len(k)-1]),
 				ShiftedCode: 0,
@@ -106,7 +115,7 @@ func TestCmdline(t *testing.T) {
 		t.Fatal(": opened the command line")
 	}
 	a.Focus = FocusExplorer
-	a.Cmd.open("#", a.CurText()) // Go to line, from the palette, chosen while the tree has the focus
+	a.Cmd.open("#") // Go to line, from the palette, chosen while the tree has the focus
 	pressKeys(a, "3", "enter")
 	if b.Cur.Row != 2 {
 		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
@@ -172,7 +181,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
 		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.Follow }},
 		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.Follow }},
-		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *Core, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "/" }},
+		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *Core, _ *testFront) bool { return a.Find.Open }},
 		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *Core, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "s" }},
 		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *Core, _ *testFront) bool { return a.Pal.Open }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *Core, _ *testFront) bool {

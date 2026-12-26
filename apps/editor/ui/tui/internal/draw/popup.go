@@ -52,7 +52,7 @@ func Popup(p core.Popup, r Room) []string {
 	case core.PopupMenu, core.PopupKeys:
 		return keyGrid(p, r.Area.W, r.Area.H)
 	case core.PopupFind:
-		return []string{InputRow(p, r.Area.W)}
+		return []string{findRow(p, r.Area.W)}
 	case core.PopupCmdline:
 		return []string{InputRow(p, r.W)}
 	case core.PopupConfirm: // the status line asks it, and this is what answers it
@@ -179,17 +179,62 @@ func panel(p core.Popup, w, h int, m margins) []string {
 	return out
 }
 
-// InputRow draws p, an input on a row of its own, w cells wide: the label, the
-// input and the hint. The command line looks like the text it is under, and the
-// find bar like a panel.
+// InputRow draws p, the command line, on a row w cells wide: the label and the input.
 func InputRow(p core.Popup, w int) string {
-	label, text, bg := theme.StFindLabel, theme.StPalette, theme.CPaletteBg
-	if p.Name == core.PopupCmdline {
-		label, text, bg = theme.StPanel, theme.StPanel, theme.CEditorBg
-	}
 	f := p.Fields[0]
-	input := fieldRows(f, InputStyleOn(bg))[0]
-	return label.Render(f.Label) + theme.FitStyled(input, w-ansi.StringWidth(f.Label)-ansi.StringWidth(p.Hint), text) + text.Render(p.Hint)
+	input := fieldRows(f, InputStyleOn(theme.CEditorBg))[0]
+	return theme.StPanel.Render(f.Label) + theme.FitStyled(input, w-ansi.StringWidth(f.Label), theme.StPanel)
+}
+
+// findRow draws p, the find box, on a row w cells wide: the label and the input, and at
+// the right end the parts of its body that there is room for, the first ones first.
+func findRow(p core.Popup, w int) string {
+	f := p.Fields[0]
+	left := theme.StFindLabel.Render(f.Label) + fieldRows(f, InputStyleOn(theme.CPaletteBg))[0]
+	from, parts := findParts(p, w)
+	var right strings.Builder
+	for _, v := range parts {
+		switch v := v.(type) {
+		case core.Text:
+			right.WriteString(inkOn(theme.CPaletteBg).line(v.Lines[0], partCells(v), ""))
+		case core.List:
+			right.WriteString(keyRow(v, partCells(v)))
+		case core.Tree, core.Split:
+			// the box has none
+		}
+	}
+	return theme.FitStyled(left, from, theme.StPalette) + right.String()
+}
+
+// findParts is the parts of the body of p, the find box, that fit on its row, and the
+// cell where the first one begins.
+func findParts(p core.Popup, w int) (from int, parts []core.View) {
+	f := p.Fields[0]
+	from = w
+	for i, v := range p.Body {
+		n := partCells(v)
+		if from-n < ansi.StringWidth(f.Label)+f.Cols+1 {
+			break
+		}
+		from, parts = from-n, p.Body[:i+1]
+	}
+	return from, parts
+}
+
+// partCells is the width of v, a part of the find box, with a blank cell after it.
+func partCells(v core.View) int {
+	n := 1
+	switch v := v.(type) {
+	case core.Text:
+		n += spansWidth(v.Lines[0].Spans)
+	case core.List:
+		for i, it := range v.Items {
+			n += keyCells(i, it)
+		}
+	case core.Tree, core.Split:
+		// the box has none
+	}
+	return n
 }
 
 // ---- popups in a frame ----

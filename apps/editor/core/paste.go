@@ -31,6 +31,13 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 		return nil
 	case a.Cmd.Open:
 		return a.cmdlineInput(in)
+	case a.finding():
+		return a.onSide(func(t *Tab) []Effect {
+			if !t.IsText() {
+				return nil
+			}
+			return a.findInput(t, in)
+		})
 	case a.Focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.port.TermPaste(s)
@@ -42,13 +49,10 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 }
 
 // pasteInEditor takes a paste while the editor has the keys: it goes to the
-// find bar, or into the text of t in insert mode.
+// text of t in insert mode.
 func (a *Core) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
-	}
-	if a.Find.Open {
-		return a.findInputUpdate(t, in)
 	}
 	if t.Buf.Refuse() || a.Helix.Mode != ModeInsert {
 		return nil

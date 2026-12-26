@@ -1152,6 +1152,7 @@
 }
 
 .ed-confirm .ed-key-item,
+.ed-frame[data-name="find"] .ed-key-item,
 .ed-key-item[data-toggle] {
   cursor: pointer;
 }
@@ -1362,6 +1363,63 @@
 .ed-boxed[data-focused] > .ed-boxed-label {
   font-weight: 700;
   color: var(--ed-strong);
+}
+
+/* ファイル内検索。今いる区画の右上に、スクロールバーを空けて置く。1 行目に入力欄・何番目の一致か・前後の一致へ動く矢印、2 行目に条件と、決めるキー。狭い区画では折り返す */
+.ed-placed > .ed-frame[data-name="find"] {
+  flex-flow: row wrap;
+  gap: 4px var(--ed-ch);
+  align-items: center;
+  width: calc(60 * var(--ed-ch));
+  max-width: calc(100% - 2 * var(--ed-ch));
+  padding: 6px var(--ed-ch);
+  margin: 2px calc(2 * var(--ed-ch)) 0 auto;
+}
+
+.ed-frame[data-name="find"] > .ed-fields {
+  flex: 1 1 calc(24 * var(--ed-ch));
+  min-width: 0;
+}
+
+.ed-frame[data-name="find"] .ed-boxed {
+  padding: 3px var(--ed-ch);
+}
+
+.ed-frame[data-name="find"] > .ed-popup-text {
+  min-width: calc(9 * var(--ed-ch));
+  cursor: default;
+}
+
+.ed-frame[data-name="find"] .ed-popup-row {
+  padding: 0;
+}
+
+.ed-frame[data-name="find"] > .ed-line {
+  flex-wrap: wrap;
+  order: 1;
+  gap: 0 var(--ed-ch);
+  max-width: 100%;
+  padding: 0;
+}
+
+/* 前後の一致へ動く矢印 */
+.ed-frame[data-name="find"] > .ed-line:last-child {
+  order: 0;
+  gap: 0;
+}
+
+/* 決めるキー */
+.ed-frame[data-name="find"] > .ed-line:nth-last-child(2) {
+  margin-left: auto;
+}
+
+.ed-frame[data-name="find"] .ed-key-item {
+  padding: 0 calc(0.5 * var(--ed-ch));
+  border-radius: var(--radius-4, 4px);
+}
+
+.ed-frame[data-name="find"] .ed-key-item:hover {
+  background: var(--ed-list-selected-unfocused);
 }
 
 .ed-popup-split {

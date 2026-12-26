@@ -75,7 +75,27 @@ Clicking a file or pressing `l` opens it as a **preview**. A preview is not kept
 
 | Method | Action |
 | --- | --- |
-| `/` / `?` | Search forward / backward. `n` / `N` for next / previous |
+| `/` / `?` | Search forward / backward. Opens the find box. While you type text (Insert mode), press `Ctrl+F` |
+| `n` / `N` | Go to the next / previous match |
+| `*` | Search for the word under the cursor |
+
+The find box is at the top right of the current pane in the GUI, and on the row above the text in the TUI. As you type, every match is highlighted and the cursor goes to the nearest match after it. The current match has a color of its own, and the box shows which match it is and how many there are, such as "3 / 12".
+
+The keys of the box are the same as in the window that searches the project.
+
+| Key | Action |
+| --- | --- |
+| `↑` `↓` / `Ctrl+K` `Ctrl+J` | Go to the previous / next match. Past the end it goes on from the other end |
+| `Enter` | Stay at the current match and close the box. With no match the box stays open |
+| `Alt+C` | Match case |
+| `Alt+W` | Whole word |
+| `Alt+R` | Regular expression |
+| `Esc` / `Ctrl+C` | Close the box and go back to where you were before the search |
+
+- You can also press the keys shown in the box with the mouse. A press outside the box stays at the current match and closes it.
+- The matches stay highlighted after you choose one. `Esc` or a change to the text puts them out, and `n` / `N` highlights them again.
+- A box with nothing typed shows what you searched for last. Press `Enter` or `↓` to search for it again with the same conditions.
+- In a diff, only the side that the cursor is on is searched. In the GUI the box is over that side too.
 
 ## Searching and replacing in the project
 

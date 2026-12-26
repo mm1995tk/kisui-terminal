@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { activePane, EditorStore, focusedText } from "./store.ts";
+import { activePane, activeText, EditorStore, focusedText } from "./store.ts";
 import type { Edit, View } from "./wire.ts";
 
 const edit: Edit = {
@@ -175,4 +175,24 @@ it("今いる区画と、カーソルのある文章を引く", () => {
   assert.equal(activePane(diff), diff);
   assert.equal(focusedText(main)?.key, "new");
   assert.equal(focusedText(text("p")), undefined);
+});
+
+it("今いる文章を引く。差分では、カーソルのある側", () => {
+  const text = (key: string): View => ({ kind: "text", key, id: key });
+  const split = (border: "diff" | "panes", active: number, ...v: View[]) =>
+    ({ kind: "split", border, first: v[0]!, second: v[1]!, active }) as View;
+  const diff = (active: number) =>
+    split("diff", active, text("0.base"), text("0.text"));
+  assert.equal(activeText(diff(0))?.key, "0.base");
+  assert.equal(activeText(diff(1))?.key, "0.text");
+  assert.equal(
+    activeText(split("panes", 1, diff(0), text("1.text")))?.key,
+    "1.text",
+  );
+  assert.equal(
+    activeText(split("panes", 0, diff(0), text("1.text")))?.key,
+    "0.base",
+  );
+  assert.equal(activeText(text("k"))?.key, "k");
+  assert.equal(activeText(null), undefined);
 });

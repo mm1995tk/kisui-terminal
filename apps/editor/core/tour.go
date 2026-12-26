@@ -50,7 +50,7 @@ func (a *Core) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d))
 
 // tourHasKeys reports whether the tour takes n, p, q and ? now: a tour is
 // shown and the editor has the keys in Normal mode, with no key sequence
-// begun and the find bar closed.
+// begun and the find box closed.
 func (a *Core) tourHasKeys() bool {
 	return a.Agent.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
 		a.Helix.Mode == ModeNormal && !a.Helix.Begun() && !a.Find.Open

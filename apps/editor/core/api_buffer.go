@@ -22,6 +22,3 @@ func RuneWidth(r rune, vis int) int { return buffer.RuneWidth(r, vis) }
 
 // WordRange returns the range of the word at col in line.
 func WordRange(line []rune, col int) (int, int) { return buffer.WordRange(line, col) }
-
-// MatchCols returns the columns of the matches of q in line.
-func MatchCols(line, q []rune) []int { return buffer.MatchCols(line, q) }

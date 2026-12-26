@@ -6,6 +6,7 @@ import { fn } from "storybook/test";
 import {
   diff,
   editing,
+  findInDiff,
   long,
   panes,
   POPUPS,
@@ -79,6 +80,7 @@ export const DiffOnMachine: Story = {
   args: { scene: () => diff(false), machine: MACHINE },
 };
 export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
+export const FindInTheLeftOfADiff: Story = { args: { scene: findInDiff } };
 export const DiffUnified: Story = { args: { scene: () => diff(true) } };
 export const MarkdownPreview: Story = { args: { scene: preview } };
 
@@ -89,6 +91,7 @@ export const Completion = popup("completion");
 export const Hover = popup("hover");
 export const Signature = popup("signature");
 export const Palette = popup("palette");
+export const Find = popup("find");
 export const Search = popup("search");
 export const KeyList = popup("keys");
 export const Confirm = popup("confirm");

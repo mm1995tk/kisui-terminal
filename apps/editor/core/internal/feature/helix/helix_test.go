@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
@@ -26,7 +27,7 @@ func edit(text string) *editing {
 	b.SetCursor(0, 0, false)
 	e := editing{
 		keymap: keymap{normal: nil, sel: nil, insert: nil}, Mode: Normal, Pending: "", count: 0,
-		Register: "", LastSearch: "", searchBackward: false,
+		Register: "", Search: nil, searchBackward: false, lit: lit{doc: nil, ver: 0},
 		dot:  dotRepeat{last: nil, rec: nil, play: nil},
 		Hold: Hold{Buf: nil, dir: 0, ext: false, code: 0, Keep: false, Seq: 0},
 		b:    b, releases: false,
@@ -128,8 +129,8 @@ func TestKeysAskForWhatIsNotInTheBuffer(t *testing.T) {
 		{keys: "ctrl+c", want: do(ToggleComment)},
 		{keys: "z h", want: do(ScrollLeft)},
 		{keys: "alt+pgdown", want: do(ScrollRight)},
-		{keys: "/", want: []Outcome{Prompt{Kind: "/"}}},
-		{keys: "?", want: []Outcome{Prompt{Kind: "?"}}},
+		{keys: "/", want: do(Find)},
+		{keys: "?", want: do(FindBackward)},
 		{keys: "space f", want: []Outcome{SpaceKey{Key: "f"}}},
 		{keys: "i ctrl+x", want: []Outcome{Do{What: Complete}}},
 		{keys: "i f2", want: do(Rename)},
@@ -174,9 +175,9 @@ func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 	}
 	e.press("g", "g", "w")
 	at := e.b.Cur
-	same(t, "*", e.press("*"), follow, Leap{From: at}, said1("helix.search", "foo"))
-	same(t, "n", e.press("n"), follow, Leap{From: at}, follow)
-	e.SearchFor("bar", false)
+	same(t, "*", e.press("*"), follow, Leap{From: at}, Notice{Msg: msg.T("helix.found", "foo", 1, 9), Bad: false})
+	same(t, "n", e.press("n"), follow, Leap{From: at}, Notice{Msg: msg.T("helix.found", "foo", 2, 9), Bad: false}, follow)
+	e.SearchFor(looking("bar"), false)
 	at = e.b.Cur
 	same(t, "nothing found", e.press("n"), follow, Leap{From: at},
 		Notice{Msg: msg.T("app.notfound").Add("bar"), Bad: true})
@@ -323,9 +324,14 @@ func TestMatchTextObjectAtSeveralCursors(t *testing.T) {
 	}
 }
 
+// looking is a search for text as it is.
+func looking(text string) *match.Search {
+	return match.New(match.Cond{Text: text, Case: false, Word: false, Regex: false})
+}
+
 func TestSearchDirection(t *testing.T) {
 	e := edit("x\nx\nx\n")
-	e.SearchFor("x", true)
+	e.SearchFor(looking("x"), true)
 	e.b.SetCursor(1, 0, false)
 	e.press("n")
 	if e.b.Cur.Row != 0 {

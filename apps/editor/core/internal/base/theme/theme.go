@@ -21,11 +21,11 @@ type SyntaxColors struct {
 type Theme struct {
 	Name string
 
-	EditorBg, EditorFg, SideBg, SideFg, TabBarBg, TabInact, TabInactFg string
-	Accent, LineNo, LineNoCur, CurLine, Selection, Match, Border       string
-	PaletteBg, ListSel, ListSelUnf, Dirty, Error                       string
-	IndentGuide                                                        string // editor indent guides; "" = LineNo
-	IndentGuideCur                                                     string // the guide of the block of the cursor; "" = LineNo
+	EditorBg, EditorFg, SideBg, SideFg, TabBarBg, TabInact, TabInactFg     string
+	Accent, LineNo, LineNoCur, CurLine, Selection, Match, MatchNow, Border string
+	PaletteBg, ListSel, ListSelUnf, Dirty, Error                           string
+	IndentGuide                                                            string // editor indent guides; "" = LineNo
+	IndentGuideCur                                                         string // the guide of the block of the cursor; "" = LineNo
 
 	Strong      string // text on selections and active tabs
 	SubSel      string // secondary text on a selected list row

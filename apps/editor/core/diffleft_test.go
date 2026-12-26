@@ -38,9 +38,9 @@ func shortenedApp(t *testing.T) (a *Core, right, left *Tab) {
 	return a, right, left
 }
 
-// The lines typed at the bottom act on the side of the diff the cursor is on:
+// What is typed in the find box and in the line at the bottom acts on the side of the diff the cursor is on:
 // here the left one, which has lines that the file does not.
-func TestBottomLineOnTheLeftSide(t *testing.T) {
+func TestSearchOnTheLeftSide(t *testing.T) {
 	for _, c := range []struct {
 		what string
 		open func(a *Core)
@@ -55,7 +55,10 @@ func TestBottomLineOnTheLeftSide(t *testing.T) {
 		},
 		{
 			what: "search from the command palette",
-			open: func(a *Core) { a.openCmdLine("/") },
+			open: func(a *Core) {
+				i := slices.IndexFunc(a.Commands, func(c Command) bool { return c.Name.Key == "cmd.find" })
+				a.Commands[i].run(a)
+			},
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
 		},
@@ -74,7 +77,7 @@ func TestBottomLineOnTheLeftSide(t *testing.T) {
 	} {
 		a, right, left := shortenedApp(t)
 		c.open(a)
-		if !a.Cmd.Open {
+		if !a.Cmd.Open && !a.Find.Open {
 			t.Fatalf("%s: no line opened", c.what)
 		}
 		pressKeys(a, strings.Split(c.text, "")...)
@@ -96,8 +99,9 @@ func TestSearchInATextGotShorter(t *testing.T) {
 	b.Cur = buffer.Pos{Row: 3, Col: 2}
 	pressKeys(a, "/", "z")
 	b.Lines = b.Lines[:1]
+	b.Version++
 	b.Cur = b.ClampPos(b.Cur)
-	pressKeys(a, "enter", "x", "y")
+	pressKeys(a, "enter", "esc", "x", "y")
 	if got := a.Helix.Register; got != "one" {
 		t.Errorf("x y after the search copied %q", got)
 	}
@@ -290,11 +294,11 @@ func TestPasteOnTheLeftSide(t *testing.T) {
 	}
 }
 
-// What is pasted into the find bar is searched on the side the cursor is on, as
+// What is pasted into the find box is searched on the side the cursor is on, as
 // what is typed is.
 func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 	a, right, left := shortenedApp(t)
-	a.OpenFind(left)
+	a.OpenFind(left, false)
 	a.Update(keys.Paste{Content: "line 4"})
 	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
 		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)

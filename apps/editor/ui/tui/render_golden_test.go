@@ -203,7 +203,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
-		keys(a, "/", "w", "r", "i")
+		keys(a, "%", "s", "w", "r", "i")
 		if !a.core.Cmd.Open {
 			t.Fatal("the command line is not open")
 		}
@@ -212,10 +212,10 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur())...))
+		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur(), false)...))
 		keys(a, "f", "m", "t")
 		if !a.core.Find.Open {
-			t.Fatal("the find bar is not open")
+			t.Fatal("the find box is not open")
 		}
 		checkGolden(t, "find", a)
 	})
@@ -268,8 +268,8 @@ func TestLineStates(t *testing.T) {
 	if ps := a.core.Popups(a.room(a.layout())); len(ps) != 0 {
 		t.Errorf("lines are open: %+v", ps)
 	}
-	keys(a, "/", "w", "q")
-	if f := boxOf(t, a, core.PopupCmdline).Of.Fields[0]; f.Label != "/" || f.Text != "wq" || f.Cursor != 2 {
+	keys(a, "%", "s", "w", "q")
+	if f := boxOf(t, a, core.PopupCmdline).Of.Fields[0]; f.Label != "s" || f.Text != "wq" || f.Cursor != 2 {
 		t.Errorf("command line = %+v", f)
 	}
 }

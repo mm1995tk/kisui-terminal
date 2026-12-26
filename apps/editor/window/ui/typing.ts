@@ -8,6 +8,7 @@ import { toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../features/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { isComposingKey } from "#gui/features/commands/ime.ts";
+import type { Compose } from "./createComposing.ts";
 
 export class Typing {
   private readonly el: HTMLTextAreaElement;
@@ -22,6 +23,7 @@ export class Typing {
     el: HTMLTextAreaElement,
     mac: boolean,
     send: (m: ToEditor) => void,
+    onCompose: (at: Compose) => void,
   ) {
     this.el = el;
     this.mac = mac;
@@ -36,12 +38,16 @@ export class Typing {
       this.composing = true;
       el.dataset.composing = "";
       this.fit();
+      onCompose("on");
     });
     el.addEventListener("compositionend", () => {
       this.composing = false;
       delete el.dataset.composing;
       // 確定した字が入力欄に入るのは、この知らせの後のことがある
-      setTimeout(() => this.flush(), 0);
+      setTimeout(() => {
+        // もう次の変換が始まっていれば、続いているものとする
+        if (!this.composing) onCompose(this.flush() ? "sent" : "off");
+      }, 0);
     });
     el.addEventListener("input", () => {
       if (this.composing) this.fit();
@@ -92,12 +98,13 @@ export class Typing {
     this.el.style.width = inCols(Math.max(2, widthOf(this.el.value) + 1));
   }
 
-  /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。 */
-  private flush(): void {
-    if (this.composing) return;
+  /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。送ったかを返す。 */
+  private flush(): boolean {
+    if (this.composing) return false;
     const text = this.el.value;
     this.el.value = "";
     if (text) this.send({ t: "text", text });
+    return text !== "";
   }
 
   private keyDown(e: KeyboardEvent): void {

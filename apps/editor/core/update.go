@@ -140,6 +140,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if a.Cmd.Open {
 		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) })
 	}
+	if a.finding() {
+		return a.onSide(func(t *Tab) []Effect { return a.handleFindKey(t, in) })
+	}
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {
 			a.layout.ResizeMode = false
@@ -265,13 +268,5 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.dispatchEditorKey(t, in) })
-}
-
-// dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.
-func (a *Core) dispatchEditorKey(t *Tab, in keys.Key) []Effect {
-	if a.Find.Open {
-		return a.handleFindKey(t, in)
-	}
-	return a.HandleHelixKey(t, in)
+	return a.onSide(func(t *Tab) []Effect { return a.HandleHelixKey(t, in) })
 }

@@ -4,18 +4,44 @@ import (
 	"regexp"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
+// lit is the text whose matches are shown, as it was then: an edit puts them out.
+type lit struct {
+	doc *buffer.Doc
+	ver int
+}
+
 // SearchFor sets what n and N look for, and the direction n goes in.
-func (s *State) SearchFor(text string, backward bool) {
-	s.LastSearch, s.searchBackward = text, backward
+func (s *State) SearchFor(what *match.Search, backward bool) {
+	s.Search, s.searchBackward = what, backward
+}
+
+// Lit is what n and N look for while its matches in b are shown, nil while they are
+// not: from a search on, until Esc or an edit.
+func (s *State) Lit(b *buffer.Buffer) *match.Search {
+	if s.Search == nil || s.lit.doc != b.Doc || s.lit.ver != b.Version {
+		return nil
+	}
+	return s.Search
+}
+
+// Found shows the matches in b of what n and N look for, and says which one the
+// text is at.
+func (s *State) Found(b *buffer.Buffer) []Outcome {
+	s.lit = lit{doc: b.Doc, ver: b.Version}
+	if at := s.Search.Selected(b); at >= 0 {
+		return said(msg.T("helix.found", s.Search.Cond.Text, at+1, len(s.Search.Hits(b))))
+	}
+	return said(msg.T("helix.search", s.Search.Cond.Text))
 }
 
 // Next goes to the next match in b of the last search, or with opposite to the
 // one in the other direction.
 func (s *State) Next(b *buffer.Buffer, opposite bool) []Outcome {
-	if s.LastSearch == "" {
+	if s.Search == nil || s.Search.Cond.Text == "" {
 		return nil
 	}
 	backward := opposite != s.searchBackward
@@ -23,17 +49,21 @@ func (s *State) Next(b *buffer.Buffer, opposite bool) []Outcome {
 	if start, _, ok := b.Selection(); ok && backward {
 		from = start
 	}
-	p, ok := b.Find(s.LastSearch, from, backward)
-	if !ok {
-		return []Outcome{Notice{Msg: msg.T("app.notfound").Add(s.LastSearch), Bad: true}}
+	at := s.Search.Next(b, from, backward)
+	if at < 0 {
+		return []Outcome{Notice{Msg: msg.T("app.notfound").Add(s.Search.Cond.Text), Bad: true}}
 	}
-	end := buffer.Pos{Row: p.Row, Col: p.Col + len([]rune(s.LastSearch))}
+	s.Reach(b, s.Search.Hits(b)[at])
+	return append(s.Found(b), Follow{Cursor: true})
+}
+
+// Reach selects h in b, or in select mode extends the selection to it.
+func (s *State) Reach(b *buffer.Buffer, h match.Hit) {
 	if s.Mode == Select && b.Anchor != nil {
-		b.Cur = end
+		b.Cur = h.To()
 	} else {
-		b.SelectRange(p, end)
+		b.SelectRange(h.From(), h.To())
 	}
-	return []Outcome{Follow{Cursor: true}}
 }
 
 // SelectMatches turns the selections of b into one cursor per match of the
