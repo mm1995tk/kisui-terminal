@@ -9,16 +9,16 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import getExePath from "../node_modules/typescript/lib/getExePath.js";
 
-const exe = getExePath();
+// 公開の入口（bin/tsc）から動かす。lib/ の中のモジュールは、版が上がると呼び方が変わる
+const tsc = fileURLToPath(new URL("../node_modules/typescript/bin/tsc", import.meta.url));
 const configs = process.argv.slice(2);
 const root = process.cwd();
 
 // 直す対象: 各 tsconfig.json の中の、このリポジトリのファイル（node_modules と .d.ts を除く）
 const files = new Set();
 for (const config of configs) {
-  const out = execFileSync(exe, ["-p", config, "--listFilesOnly"], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, [tsc, "-p", config, "--listFilesOnly"], { encoding: "utf8" });
   for (const f of out.split("\n").map((l) => l.trim())) {
     if (!f || f.includes("/node_modules/") || f.endsWith(".d.ts")) continue;
     const abs = path.resolve(f);
@@ -26,7 +26,7 @@ for (const config of configs) {
   }
 }
 
-const server = spawn(exe, ["--lsp", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
+const server = spawn(process.execPath, [tsc, "--lsp", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
 let buf = Buffer.alloc(0);
 let nextId = 0;
 const pending = new Map();
@@ -81,6 +81,9 @@ await request("initialize", {
 });
 send({ method: "initialized", params: {} });
 
+// 当てる修正の種類。サーバーは、言語を足した名前（source.removeUnusedImports.ts）で返すことがある
+const KIND = "source.removeUnusedImports";
+
 let changed = 0;
 for (const file of [...files].sort()) {
   const uri = pathToFileURL(file).href;
@@ -101,14 +104,15 @@ for (const file of [...files].sort()) {
     (await request("textDocument/codeAction", {
       textDocument: { uri },
       range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      context: { diagnostics: [], only: ["source.removeUnusedImports"] },
+      context: { diagnostics: [], only: [KIND] },
     })) ?? [];
   send({ method: "textDocument/didClose", params: { textDocument: { uri } } });
-  const action = actions.find((a) => a.kind === "source.removeUnusedImports");
-  const edit = action?.edit;
+  const action = actions.find((a) => a.kind === KIND || a.kind?.startsWith(`${KIND}.`));
+  // 何も直さないまま成功に見えるのを防ぐ
+  if (!action) throw new Error(`${path.relative(root, file)}: 使われていない import があるのに、消す修正が返ってきません`);
   const edits = [
-    ...(edit?.changes?.[uri] ?? []),
-    ...(edit?.documentChanges ?? []).filter((c) => c.textDocument?.uri === uri).flatMap((c) => c.edits),
+    ...(action.edit?.changes?.[uri] ?? []),
+    ...(action.edit?.documentChanges ?? []).filter((c) => c.textDocument?.uri === uri).flatMap((c) => c.edits),
   ];
   if (edits.length === 0) continue;
   let out = text;
