@@ -17,7 +17,12 @@ import { PopupMenu } from "#gui/ui/modules/popup-menu/PopupMenu.tsx";
 import { planDraw } from "../features/drawPlan.ts";
 import { nodeMenu } from "../features/nodeMenu.ts";
 import { rowAt } from "../features/rowAt.ts";
-import { stickyRows } from "../features/sticky.ts";
+import {
+  ALIGNED_PX,
+  nearestRow,
+  stickyRows,
+  type Sticky,
+} from "../features/sticky.ts";
 import type { Slice, Span, TreeNode, TreeView } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
 import { ChunkRows } from "./chunkRows.ts";
@@ -28,6 +33,9 @@ import type { SpanMaker } from "./spans.ts";
 
 /** 木の行の高さ（px）。editor.css の .ed-node と同じ。 */
 export const NODE_PX = 18;
+
+/** スクロールが止まったと見るまでの時間（ミリ秒） */
+const REST_MS = 120;
 
 const span = (cls: string, ...children: Node[]) => {
   const el = document.createElement("span");
@@ -91,10 +99,13 @@ export function TreePane(props: {
   let selected = -1;
   const inSidebar = useContext(InSidebar);
   const rowPx = inSidebar ? SIDE_ROW_PX : NODE_PX;
-  /** 上に固定して出す親フォルダの行 */
-  const [stuck, setStuck] = createSignal<readonly number[]>([], {
-    equals: (a, b) => a.join() === b.join(),
-  });
+  /** 親フォルダを、上に固定して出すか */
+  const sticks = () => inSidebar && !!props.view.guides;
+  /** 上に固定して出す親フォルダ */
+  const [stuck, setStuck] = createSignal<Sticky>(
+    { rows: [], push: 0 },
+    { equals: (a, b) => a.push === b.push && a.rows.join() === b.rows.join() },
+  );
   const build = (n: TreeNode) =>
     (inSidebar ? sideRow : nodeEl)(n, props.view, ui.spans());
 
@@ -112,8 +123,7 @@ export function TreePane(props: {
     const draw = () => {
       const total = ui.store.nodes(key).length;
       if (height === 0 || total === 0) return;
-      if (inSidebar && props.view.guides)
-        setStuck(stickyRows(ui.store.nodes(key), top, rowPx));
+      if (sticks()) setStuck(stickyRows(ui.store.nodes(key), top, rowPx));
       if (rows.arrange(planDraw({ top, height, down }, total, rowPx)))
         raf ||= requestAnimationFrame(() => {
           raf = 0;
@@ -129,29 +139,55 @@ export function TreePane(props: {
       if (at < 0) return;
       const y = at * rowPx;
       // 固定して出している親フォルダの下に隠れないようにする
-      const over =
-        inSidebar && props.view.guides ? nodes[at]!.depth * rowPx : 0;
+      const over = sticks() ? nodes[at]!.depth * rowPx : 0;
       if (y < top + over) scroll.scrollTop = y - over;
-      else if (y + rowPx > top + height) scroll.scrollTop = y + rowPx - height;
+      else if (y + rowPx > top + height)
+        scroll.scrollTop = sticks()
+          ? Math.ceil((y + rowPx - height) / rowPx) * rowPx
+          : y + rowPx - height;
+      top = scroll.scrollTop;
+    };
+    /** 中身の高さを入れる。固定して出す木では、終わりまで動かしても、先頭が行の境目にそろう高さにする。 */
+    const fit = () => {
+      const all = ui.store.nodes(key).length * rowPx;
+      const more = all - height;
+      const tall =
+        sticks() && height > 0 && more > 0
+          ? height + Math.ceil(more / rowPx) * rowPx
+          : all;
+      body.style.height = `${tall}px`;
     };
     const update = () => {
-      const total = ui.store.nodes(key).length;
-      body.style.height = `${total * rowPx}px`;
-      rows.update(total);
+      fit();
+      rows.update(ui.store.nodes(key).length);
       reveal();
       draw();
+    };
+    /** スクロールが止まったら、先頭を行の境目にそろえる（固定した行のすぐ下で、字が切れたままにならないように）。 */
+    let resting: number | undefined;
+    const rest = () => {
+      window.clearTimeout(resting);
+      if (!sticks()) return;
+      resting = window.setTimeout(() => {
+        const to = nearestRow(top, rowPx);
+        if (Math.abs(to - top) <= ALIGNED_PX) return;
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        scroll.scrollTo({ top: to, behavior: still ? "auto" : "smooth" });
+      }, REST_MS);
     };
     const onScroll = () => {
       down = scroll.scrollTop > top;
       top = scroll.scrollTop;
       ui.treeTops.set(key, top);
       draw();
+      rest();
     };
     scroll.addEventListener("scroll", onScroll, { passive: true });
     const ro = new ResizeObserver(([e]) => {
       // 作り直したときは、前に見ていた所から始める
       const first = height === 0;
       height = e!.contentRect.height;
+      fit();
       if (first) scroll.scrollTop = ui.treeTops.get(key) ?? 0;
       top = scroll.scrollTop;
       reveal();
@@ -162,6 +198,7 @@ export function TreePane(props: {
       scroll.removeEventListener("scroll", onScroll);
       ro.disconnect();
       cancelAnimationFrame(raf);
+      window.clearTimeout(resting);
     });
     createEffect(on(() => ui.nodesRev(key), update));
     // 項目の描き方に関わるものが変わったら、作り直す
@@ -182,18 +219,18 @@ export function TreePane(props: {
     );
   });
 
+  /** 木の 1px が、画面の何 px か（サイドバーは縮めて描く）。 */
+  const scale = () =>
+    scroll.getBoundingClientRect().height / (scroll.offsetHeight || 1) || 1;
   /** 押した所の項目の番号。項目の無い所なら -1。 */
   const pressed = (e: MouseEvent): number => {
     const fixed = (e.target as HTMLElement).closest<HTMLElement>("[data-row]");
     if (fixed) return Number(fixed.dataset.row);
-    // 画面の値どうしの割合で数える（サイドバーは縮めて描くので、画面の行の高さは rowPx と違う）
-    const box = scroll.getBoundingClientRect();
-    const px = (rowPx * box.height) / (scroll.offsetHeight || 1);
     return rowAt(
       e.clientY,
-      box,
+      scroll.getBoundingClientRect(),
       body.getBoundingClientRect().top,
-      px,
+      rowPx * scale(),
       ui.store.nodes(key).length,
     );
   };
@@ -225,7 +262,7 @@ export function TreePane(props: {
   };
   const stuckNodes = createMemo(() => {
     ui.nodesRev(key);
-    return stuck().flatMap((row) => {
+    return stuck().rows.flatMap((row) => {
       const node = ui.store.nodes(key)[row];
       return node ? [{ row, node }] : [];
     });
@@ -261,7 +298,14 @@ export function TreePane(props: {
         <div class="ed-body" role="tree" ref={body} />
       </div>
       <Show when={stuckNodes().length > 0}>
-        <div class="ed-side-stuck" aria-hidden="true" onPointerDown={onPress}>
+        <div
+          class="ed-side-stuck"
+          aria-hidden="true"
+          style={{ "--push": `${stuck().push}px` }}
+          onPointerDown={onPress}
+          // 固定した行の上でも、木をスクロールできるようにする
+          onWheel={(e) => (scroll.scrollTop += e.deltaY / scale())}
+        >
           <For each={stuckNodes()}>
             {({ row, node }) => <div data-row={row}>{build(node)}</div>}
           </For>

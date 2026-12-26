@@ -8,7 +8,7 @@
   min-height: 0;
   background: var(--color-bg);
 }
-/* 上の端に帯（PaneHead）を出しているペインは、帯の所だけ塗らずに空けて、後ろの面を透かす */
+/* 上の端に帯（PaneHead）を出しているペインは、帯の所だけ塗らずに空ける（帯が、自分で面を描く） */
 .terminal-cell:has(> .pane-head) {
   background: linear-gradient(
     transparent var(--pane-head-h),

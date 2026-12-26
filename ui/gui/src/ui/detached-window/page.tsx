@@ -477,11 +477,7 @@ export function DetachedWindowPage(props: {
 
   return (
     <>
-      <WindowGround
-        ground={os.ground}
-        bare={pageOnly()}
-        ref={(el) => (ground = el)}
-      />
+      <WindowGround ground={os.ground} ref={(el) => (ground = el)} />
       <main
         class="detached-window"
         data-screen="detached-window"

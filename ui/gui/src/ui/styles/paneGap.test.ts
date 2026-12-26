@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
 import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#base/panes/gap.ts";
-import { PLATE_BETWEEN, PLATE_PAD, WINDOW_EDGE } from "../main-window/panes.ts";
+import { sidebarGap, WINDOW_EDGE } from "../main-window/panes.ts";
 import { parseTokens } from "./tokens.ts";
 
 const read = (rel: string) =>
@@ -28,8 +28,11 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
     value("--window-edge"),
     `min(${WINDOW_EDGE}px, var(--pane-gap))`,
   );
-  assert.equal(px("--plate-between"), `${PLATE_BETWEEN}px`);
-  assert.equal(px("--plate-pad"), `${PLATE_PAD}px`);
+  assert.equal(
+    value("--sidebar-gap"),
+    "calc(var(--pane-gap) + var(--space-6))",
+  );
+  assert.equal(px("--space-6"), `${sidebarGap(0)}px`);
   assert.equal(px("--radius-18"), `${PANE_RADIUS}px`);
   // 面の角は、Pane の角に、面の中の余白を足した値。クリップボードの履歴の Window の後ろに敷く面（殻）も同じ
   assert.equal(
@@ -39,7 +42,7 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
   const rust = read("../../../src-tauri/src/clipboard_popup.rs");
   assert.equal(
     Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]),
-    PANE_RADIUS + PLATE_PAD,
+    PANE_RADIUS + parseFloat(px("--plate-pad") ?? ""),
   );
   assert.equal(
     px("--popup-margin"),

@@ -495,12 +495,18 @@
 }
 
 /* == kisui のサイドバーに出したもの ==
-   行の高さ・字・余白・色は、サイドバーのほかの一覧にそろえる（--sidebar-… と --machine-color は、サイドバーが決める）。
-   git の状態と増減の色は、テーマのもの */
+   行の高さ・字・余白は、サイドバーのほかの一覧にそろえる。色は、エディタの Pane と同じく、いつも shj のテーマのもの（--ed-…）で、
+   地も透かさずに塗る（data-own-ground。形は sidebar.css の .app-side が決める）。面の上の字の決まり（glass.css）は使わない */
 
 .ed-outer {
+  --state-danger: var(--ed-error);
+  box-sizing: border-box;
+  padding: 4px 0;
   overflow: hidden;
-  color: var(--sidebar-text);
+  color: var(--ed-side-fg);
+  color-scheme: dark;
+  background: var(--ed-side-bg);
+  text-shadow: none;
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
@@ -517,11 +523,7 @@
   min-height: 44px;
 }
 
-/* 境目は、タブの一覧との境目と同じ形 */
-.ed-outer .ed-split[data-down] > .ed-border {
-  height: 1px;
-  background: var(--glass-line);
-}
+/* 境目には、タブの一覧との境目と同じ棒を足す */
 
 .ed-outer .ed-border::after {
   position: absolute;
@@ -531,7 +533,7 @@
   height: 4px;
   margin-left: -14px;
   content: "";
-  background: var(--color-accent);
+  background: var(--ed-accent);
   border-radius: var(--radius-4);
   pointer-events: none;
 }
@@ -550,7 +552,7 @@
 }
 
 .ed-outer .ed-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-border-strong);
+  background: var(--ed-diff-bar-view);
   border-radius: 2px;
 }
 
@@ -567,35 +569,23 @@
 }
 
 .ed-side-row:hover {
-  background: var(--state-hover-bg);
+  background: var(--ed-curline);
 }
 
+/* 選んでいる行と、エディタで開いている行 */
+.ed-side-row[data-current],
 .ed-side-row[data-selected] {
-  background: var(--state-hover-bg);
+  color: var(--ed-strong);
+  background: var(--ed-list-selected-unfocused);
 }
 
-.ed-side-row[data-current] {
-  background: var(--state-selected-bg);
+/* キーのある行 */
+.ed-tree[data-focused] .ed-side-row[data-selected] {
+  background: var(--ed-list-selected);
 }
 
-/* git の状態・増減・変更の種類の色。テーマの色を、面の上で読める明るさに直して使う（glass.css） */
-.ed-side-row[style*="--tint"],
-.ed-side-row [style*="--tint"] {
-  color: var(--tint-ink);
-}
 .ed-side-row[data-dim] {
-  color: var(--sidebar-muted);
-}
-
-/* キーのある行。ほかの一覧でキーで選んでいる行（glass.css）と同じ、青い面に白い字。git の状態などの色も白にそろえる */
-.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] {
-  --sidebar-text: var(--state-select-text);
-  background: var(--state-select-face);
-  color: var(--state-select-text);
-}
-.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] .ed-side-name,
-.ed-outer .ed-tree[data-focused] .ed-side-row[data-selected] .ed-side-name ~ * {
-  color: var(--state-select-text) !important;
+  color: var(--ed-dim);
 }
 
 /* 縦線は、親フォルダの矢印の真ん中に引く */
@@ -603,14 +593,14 @@
   flex: 0 0 8px;
   align-self: stretch;
   margin-left: 8px;
-  border-left: 1px solid var(--color-guide);
+  border-left: 1px solid var(--ed-indent-guide);
 }
 
 .ed-side-chevron {
   flex: 0 0 16px;
   width: 16px;
   fill: none;
-  stroke: var(--sidebar-text);
+  stroke: var(--ed-side-fg);
   stroke-width: 1.5;
 }
 
@@ -628,14 +618,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* 種類の絵は、暗い地に合わせた色なので、明るい面の上では暗くする */
-html[data-appearance="light"]
-  .ed-outer
-  .ed-side-row:not(.ed-tree[data-focused] [data-selected])
-  .ed-side-icon {
-  filter: brightness(0.6) saturate(1.4);
 }
 
 /* 名前の後ろ：git の状態、印の数、増減の行数、変更の種類 */
@@ -657,7 +639,7 @@ html[data-appearance="light"]
   justify-content: space-between;
   padding: 4px 8px 0;
   overflow: hidden;
-  color: var(--sidebar-muted);
+  color: var(--ed-side-title);
   font-weight: 600;
   font-size: 11px;
   line-height: 22px;
@@ -667,17 +649,29 @@ html[data-appearance="light"]
 
 .ed-side-empty {
   padding: 2px 8px;
-  color: var(--sidebar-muted);
+  color: var(--ed-side-title);
   font-size: 12px;
 }
 
-/* 中身をスクロールしている間、上に固定して出す親フォルダ */
+/* 中身をスクロールしている間、上に固定して出す親フォルダ。地は木と同じで、下の細い線と影で見分ける */
 .ed-side-stuck {
   position: absolute;
   inset: 0 4px auto 0;
   z-index: 1;
-  background: var(--glass-solid);
-  box-shadow: var(--shadow-sticky);
+  background: var(--ed-side-bg);
+  box-shadow:
+    0 1px 0 var(--ed-border),
+    var(--shadow-sticky);
+}
+
+/* いちばん下の 1 つは、次の項目に押し上げられて、上の行の下へ隠れる（--push。features/sticky.ts） */
+.ed-side-stuck > :last-child {
+  height: calc(22px - var(--push, 0px));
+  overflow: hidden;
+}
+
+.ed-side-stuck > :last-child > .ed-side-row {
+  transform: translateY(calc(-1 * var(--push, 0px)));
 }
 
 /* == 入力欄 == */

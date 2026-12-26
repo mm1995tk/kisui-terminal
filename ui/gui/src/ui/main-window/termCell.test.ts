@@ -11,10 +11,9 @@ import {
   MIN_TERM_COLS,
   PROXY_PANEL_MIN_WIDTH,
   PROXY_PANEL_RATIO,
-  PLATE_BETWEEN,
-  PLATE_PAD,
   rightMinWidth,
   WINDOW_EDGE,
+  sidebarGap,
   sidebarMax,
   TERM_CHROME_WIDTH,
 } from "./panes.ts";
@@ -111,9 +110,8 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
                 ] as const,
             ),
           )) {
-            // サイドバーの幅と、ペインを並べる場所のほかに、2 枚の面のまわりの余白がある（layout.css）
-            const margins =
-              Math.min(WINDOW_EDGE, gap) * 2 + PLATE_BETWEEN + PLATE_PAD * 2;
+            // サイドバーの幅と、ペインを並べる場所のほかに、まわりの余白がある（layout.css）
+            const margins = Math.min(WINDOW_EDGE, gap) * 2 + sidebarGap(gap);
             const rightPane =
               windowWidth -
               sidebarMax(windowWidth, cell, gap, proxyPanel, tree) -

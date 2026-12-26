@@ -14,9 +14,8 @@ import {
   resizeKeyName,
   saveSidebarOpen,
   saveSizes,
-  PLATE_BETWEEN,
-  PLATE_PAD,
   rightMinWidth,
+  sidebarGap,
   sidebarMax,
   WINDOW_EDGE,
   sizeOf,
@@ -238,11 +237,15 @@ describe("タブの段とその下の境目（#284）", () => {
 describe("Dialog の大きさで決まる上限（#501）", () => {
   // ペインのすき間
   const gap = 6;
-  // 2 枚の面のまわりの余白：Window の左右の端・面の間・グリッドの面の中の左右
-  const edges = WINDOW_EDGE * 2 + PLATE_BETWEEN + PLATE_PAD * 2;
+  // まわりの余白：Window の左右の端と、サイドバーと Pane の間
+  const edges = WINDOW_EDGE * 2 + sidebarGap(gap);
+
+  it("サイドバーと Pane の間は、すき間の設定を変えても、Pane どうしの間より広い", () => {
+    for (const g of [0, 6, 40]) assert.equal(sidebarGap(g), g + 6);
+  });
 
   it("サイドバーの幅は、右のターミナルが 20 列残るところまで広げられる（640px で止まらない）", () => {
-    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 32px を足した 172px。面のまわりの余白が付く
+    // 字の幅 7px：20 列は 140px に、余白とスクロールバーの 32px を足した 172px。まわりの余白が付く
     assert.equal(rightMinWidth(7, gap), 172 + edges);
     assert.equal(sidebarMax(2000, 7, gap), 2000 - 172 - edges);
     assert.ok(sidebarMax(2000, 7, gap) > 640);
@@ -250,8 +253,8 @@ describe("Dialog の大きさで決まる上限（#501）", () => {
     assert.equal(sidebarMax(2000, 8, gap), 2000 - rightMinWidth(8, gap));
     // Window の幅の半分の制限は無い
     assert.ok(sidebarMax(1000, 7, gap) > 500);
-    // すき間が無ければ、Window の端の余白も無い（面の間と、面の中の余白は残る）
-    assert.equal(rightMinWidth(7, 0), 172 + PLATE_BETWEEN + PLATE_PAD * 2);
+    // すき間が無ければ、Window の端の余白も無い（サイドバーとの間は残る）
+    assert.equal(rightMinWidth(7, 0), 172 + sidebarGap(0));
   });
 
   it("プロキシのパネルを開いている間は、パネルを引いたあとのターミナルが 20 列残る", () => {

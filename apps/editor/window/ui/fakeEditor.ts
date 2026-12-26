@@ -327,6 +327,31 @@ export function fakeEditor(
     if (text) insert(text);
   };
 
+  /** 閉じたフォルダの中身 */
+  const folded = new WeakMap<TreeNode, TreeNode[]>();
+  /** 木 key の項目を選ぶ。フォルダなら、開くか閉じる。 */
+  const pressNode = (key: string, row: number) => {
+    const all = scene.nodes?.[key];
+    const old = all?.[row];
+    if (!all || !old) return;
+    const node: TreeNode = { ...old, selected: true };
+    const next = all.map((n) => (n.selected ? { ...n, selected: false } : n));
+    let end = row + 1;
+    while (end < all.length && all[end]!.depth > old.depth) end++;
+    if (old.fold === "open") {
+      node.fold = "closed";
+      folded.set(node, next.slice(row + 1, end));
+      next.splice(row, end - row, node);
+    } else {
+      const inside = folded.get(old) ?? [];
+      if (old.fold === "closed" && inside.length > 0) node.fold = "open";
+      else if (old.fold) folded.set(node, inside);
+      next.splice(row, 1, node, ...(node.fold === "open" ? inside : []));
+    }
+    scene.nodes = { ...scene.nodes, [key]: next };
+    say({ t: "nodes", key, parts: [{ nodes: next }] });
+  };
+
   const receive = (m: ToEditor) => {
     o.log?.(m);
     switch (m.t) {
@@ -352,6 +377,8 @@ export function fakeEditor(
       case "press":
         if (m.key === "main") go(m.row, m.col);
         return;
+      case "node":
+        return pressNode(m.key, m.row);
       case "blob":
         return say({
           t: "image",

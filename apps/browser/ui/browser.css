@@ -131,7 +131,7 @@
 .url-bar-pane > .url-bar:has(> .url-error) {
   row-gap: 0;
   padding-block: 5px;
-  background: var(--glass-solid);
+  --glass-bar-tone: var(--glass-solid);
 }
 /* 読み込み中の進み具合の線（#449）。バーの下の端に、バーの中だけで出す（ページはずらさず、重ねもしない） */
 .url-bar-progress {

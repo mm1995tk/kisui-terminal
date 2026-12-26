@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { imageTypeOf, toneOf } from "./windowGround.ts";
+import {
+  barGrowth,
+  imageTypeOf,
+  settledPlace,
+  SIDEBAR_GROWTH,
+  toneOf,
+} from "./windowGround.ts";
+
+import { panePlace } from "#base/panes/place.ts";
+import { layoutRects } from "#base/panes/tree.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -23,5 +32,45 @@ describe("Window に敷く画像", () => {
     assert.equal(imageTypeOf(bytes("<svg xmlns=''/>")), "image/svg+xml");
     assert.equal(imageTypeOf(bytes("hello")), undefined);
     assert.equal(imageTypeOf(new Uint8Array()), undefined);
+  });
+});
+
+describe("Window の大きさが変わる間の、面の場所", () => {
+  // 左右に 3 対 7、右を上下に半分
+  const rects = layoutRects({
+    dir: "right",
+    ratio: 0.3,
+    a: { pane: "a" },
+    b: { dir: "down", ratio: 0.5, a: { pane: "b" }, b: { pane: "c" } },
+  });
+  const growthOf = (id: string, grid?: number) => {
+    const p = panePlace(rects, id, false, 6);
+    return barGrowth(
+      { left: p.left ?? "", top: p.top ?? "", width: p.width ?? "" },
+      grid,
+    );
+  };
+
+  it("Pane の帯は、Pane の割合で動いて伸び、高さは変わらない", () => {
+    assert.deepEqual(growthOf("a"), { x: 0, y: 0, w: 0.3, h: 0 });
+    assert.deepEqual(growthOf("c"), { x: 0.3, y: 0.5, w: 0.7, h: 0 });
+    // プロキシのパネルが、右の欄の 45% を取っている
+    assert.deepEqual(growthOf("c", 0.5), { x: 0.15, y: 0.5, w: 0.35, h: 0 });
+  });
+
+  it("1 つだけの Pane の帯は、変わった幅の全部を受ける", () => {
+    assert.deepEqual(barGrowth({ left: "0px", top: "0px", width: "" }), {
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 0,
+    });
+  });
+
+  it("Window の大きさだけが変わったら、変わらない数は同じ", () => {
+    const side = { x: 4, y: 4, w: 300, r: 18, top: false };
+    const at = (vw: number, vh: number) =>
+      settledPlace({ ...side, h: vh - 8, grow: SIDEBAR_GROWTH }, vw, vh);
+    assert.deepEqual(at(1200, 800), at(1500, 900));
   });
 });
