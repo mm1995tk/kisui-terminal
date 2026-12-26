@@ -126,6 +126,19 @@ fn place(_: &Webview, plates: &[Plate], _: f64, _: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// 閉じた Window `label` に敷いた面を手放す（macOS。手放さないと、Window を開け閉めするたびに view が残る）。
+pub fn forget(app: &AppHandle, label: &str) {
+    #[cfg(target_os = "macos")]
+    {
+        let label = label.to_string();
+        if let Err(e) = app.run_on_main_thread(move || mac::forget(&label)) {
+            eprintln!("kisui-terminal: cannot forget the window's plates: {e}");
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, label);
+}
+
 /// 画面から来た角の丸み。数でないもの・負の数は断る。
 pub fn valid_radius(r: f64) -> Result<f64, String> {
     if r.is_finite() && r >= 0.0 {
@@ -218,6 +231,13 @@ mod mac {
             round(v, p.r);
             browser_frame::place_view(&key(label, i), label, v, *p, Some(fit));
         }
+    }
+
+    /// 閉じた Window `label` に敷いた view を手放す。置いた場所の覚えは、browser_frame.rs の `forget_screen` が消す。
+    pub fn forget(label: &str) {
+        // 手放した view の後始末は、覚えを書き換え終わってから
+        let views = PLATES.with(|p| p.borrow_mut().remove(label));
+        drop(views);
     }
 
     /// Window 全体に、目に見えない濃さの地を塗る。影の形が、面の形ではなく Window の形になる（このファイルの先頭）。

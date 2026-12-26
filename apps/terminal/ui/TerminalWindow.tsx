@@ -22,6 +22,7 @@ import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
 import "#gui/ui/components/card.css";
 import {
   splitDirKey,
+  splitTarget,
   terminalWindowFooter,
   terminalWindowKey,
 } from "./terminalWindowKey.ts";
@@ -87,8 +88,16 @@ export function TerminalWindow(props: {
   const selected = () => selectedPane(cells(), want());
   // 分ける向きを待っている間（s のあと）、足すもの。待っていなければ undefined
   const [adding, setAdding] = createSignal<What>();
-  // 足す Pane を動かすマシン（分ける向きを待っている間）。選べるのは、つながっているマシンが 2 台以上あるとき
-  const [machine, setMachine] = createSignal<string>();
+  // 足す Pane を動かすマシンとして、人が選んだもの（分ける向きを待っている間）。選べるのは、つながっているマシンが 2 台以上あるとき
+  const [picked, setPicked] = createSignal<string>();
+  // 選んでいなければ、分ける Pane のマシン
+  const machine = () => {
+    const id = selected();
+    return (
+      picked() ??
+      (id === undefined ? undefined : props.panes.beside?.machineOf(id))
+    );
+  };
   const machines = () => {
     const what = adding();
     const all = props.panes.beside?.machines() ?? [];
@@ -138,7 +147,7 @@ export function TerminalWindow(props: {
       return;
     }
     acted = true;
-    const target = machines().length > 0 ? machine() : undefined;
+    const target = splitTarget(picked(), machines().length > 0, machine());
     // 足したペインを選ぶ（足せなかった理由は、右下の Notice に出る）
     void (
       beside
@@ -160,13 +169,14 @@ export function TerminalWindow(props: {
       // Esc は、分けるのをやめるだけ（Dialog は閉じない。ModalCard に渡さない）
       e.preventDefault();
       if (k.kind === "machine") {
-        setMachine((m) =>
-          stepMachine(
-            machines().map((x) => x.target),
-            m,
-            k.to,
-          ),
-        );
+        if (machines().length > 0)
+          setPicked(
+            stepMachine(
+              machines().map((x) => x.target),
+              machine(),
+              k.to,
+            ),
+          );
         return;
       }
       if (k.kind === "what") {
@@ -198,7 +208,7 @@ export function TerminalWindow(props: {
         break;
       case "split":
         setAdding("terminal");
-        setMachine(props.panes.beside?.machineOf(id));
+        setPicked(undefined);
         setNote(T("termWindow.note.split"));
         break;
       case "swap":
@@ -272,7 +282,7 @@ export function TerminalWindow(props: {
                         style={{ "--machine-color": m.color }}
                         // キーは地図に置いたままにする
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setMachine(m.target)}
+                        onClick={() => setPicked(m.target)}
                       >
                         {m.label}
                       </button>

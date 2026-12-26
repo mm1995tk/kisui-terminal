@@ -473,6 +473,7 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
         return;
     };
     crate::browser_frame::forget_screen(app, label);
+    crate::window_ground::forget(app, label);
     for h in held {
         match h {
             Held::Browser(tab) => crate::browser::on_holder_destroyed(app, &tab),
