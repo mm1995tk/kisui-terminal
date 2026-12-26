@@ -38,13 +38,7 @@ afterEach(() => {
 
 const tick = () => frames.splice(0).forEach((f) => f());
 const settle = () => new Promise((r) => setTimeout(r));
-const opened = () => ({ wsShown: () => true }) as unknown as Switcher;
-
-/** ワークスペースの一覧を、途中で閉じられるもの */
-function foldable() {
-  const [ws, setWs] = createSignal(true);
-  return { p: { wsShown: ws } as unknown as Switcher, setWs };
-}
+const opened = () => ({}) as unknown as Switcher;
 
 function setup() {
   const [switcher, setSwitcher] = createSignal<Switcher>();
@@ -79,14 +73,12 @@ describe("サイドバーをずらす段階", () => {
     const p = opened();
     s.set(p);
     tick();
-    assert.equal(s.slide.phase(), "ws");
+    assert.equal(s.slide.phase(), "open");
     s.set(undefined);
     assert.equal(s.slide.phase(), "leaving");
-    assert.equal(s.slide.covers(), true);
     finish.forEach((f) => f());
     await settle();
     assert.equal(s.slide.phase(), undefined);
-    assert.equal(s.slide.covers(), false);
     assert.deepEqual(s.shown, [undefined, p, undefined]);
     s.dispose();
   });
@@ -105,17 +97,16 @@ describe("サイドバーをずらす段階", () => {
     s.dispose();
   });
 
-  it("内蔵ブラウザのページが前にある間は、重なる印だけ付けて、後ろに回るまでずらさない", () => {
+  it("内蔵ブラウザのページが前にある間は、後ろに回るまでずらさない", () => {
     const s = setup();
     dataset.pagesFront = "";
     s.set(opened());
     tick();
     tick();
-    assert.equal(s.slide.phase(), "tab");
-    assert.equal(s.slide.covers(), true);
+    assert.equal(s.slide.phase(), "start");
     delete dataset.pagesFront;
     tick();
-    assert.equal(s.slide.phase(), "ws");
+    assert.equal(s.slide.phase(), "open");
     s.dispose();
   });
 
@@ -124,57 +115,15 @@ describe("サイドバーをずらす段階", () => {
     dataset.pagesFront = "";
     s.set(opened());
     for (let i = 0; i < 11; i++) tick();
-    assert.equal(s.slide.phase(), "ws");
+    assert.equal(s.slide.phase(), "open");
     s.dispose();
   });
 
-  it("一覧だけを閉じたら（l）、戻り終わるまで一覧を描いておき、グリッドに重なる印も残す", async () => {
+  it("ずれ始める前に選び終えたら、戻る動きを待たずに、すぐ消す", () => {
     const s = setup();
-    const { p, setWs } = foldable();
-    s.set(p);
-    tick();
-    setWs(false);
-    assert.equal(s.slide.phase(), "tab");
-    assert.equal(s.slide.wsDrawn(), true);
-    assert.equal(s.slide.covers(), true);
-    finish.forEach((f) => f());
-    await settle();
-    assert.equal(s.slide.phase(), "tab");
-    assert.equal(s.slide.wsDrawn(), false);
-    assert.equal(s.slide.covers(), false);
-    // 選ぶのは続いている（作り直さない）
-    assert.deepEqual(s.shown, [undefined, p]);
-    s.dispose();
-  });
-
-  it("一覧だけを閉じて戻る途中に、また出したら、前の戻り終わりで一覧を消さない", async () => {
-    const s = setup();
-    const { p, setWs } = foldable();
-    s.set(p);
-    tick();
-    setWs(false);
-    setWs(true);
-    tick();
-    finish.forEach((f) => f());
-    await settle();
-    assert.equal(s.slide.phase(), "ws");
-    assert.equal(s.slide.wsDrawn(), true);
-    s.dispose();
-  });
-
-  it("一覧だけを閉じて戻る途中に選び終えたら、戻り終わるまで出したままにする", async () => {
-    const s = setup();
-    const { p, setWs } = foldable();
-    s.set(p);
-    tick();
-    setWs(false);
+    s.set(opened());
     s.set(undefined);
-    assert.equal(s.slide.phase(), "leaving");
-    assert.equal(s.slide.wsDrawn(), true);
-    finish.forEach((f) => f());
-    await settle();
     assert.equal(s.slide.phase(), undefined);
-    assert.equal(s.slide.wsDrawn(), false);
     s.dispose();
   });
 });

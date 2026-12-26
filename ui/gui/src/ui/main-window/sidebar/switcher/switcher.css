@@ -1,6 +1,6 @@
 /* Workspace switcher（サイドバーの中でワークスペースとタブを選んでいる間。リーダーの w・t。createSwitcher.ts）の見た目。段階は slide.ts。カードと行は card.css、タブの行は sidebar.css。
-   data-switching="tab"：サイドバーの中身はその場のまま（ワークスペースの一覧を閉じたときは、元の所へ戻る間も）。
-   data-switching="ws"：サイドバーの中身（.sidebar-tabs）が右隣へずれてグリッドの上に重なり、空いた所にワークスペースの一覧（.switcher-rows）が出る。
+   data-switching="start"：選び始めて、ずれ始める前。
+   data-switching="open"：サイドバーの中身（.sidebar-tabs）が右隣へずれてグリッドの上に重なり、空いた所にワークスペースの一覧（.switcher-rows）が出る。
    data-switching="leaving"：選び終えて、元の所へ戻る間。 */
 .app > .sidebar-column[data-switching] {
   z-index: 20;
@@ -12,7 +12,7 @@
 .app > .sidebar-column:has(.switcher-rows) {
   background: var(--glass-far);
 }
-.app > .sidebar-column[data-switching="ws"] {
+.app > .sidebar-column[data-switching="open"] {
   border-radius: var(--sidebar-radius) 0 0 var(--sidebar-radius);
 }
 /* 閉じているサイドバー（リーダーの b）は、選ぶ間だけ、グリッドの上に重ねて出す（グリッドの幅は変えない） */
@@ -42,7 +42,7 @@
   background: var(--glass-solid);
   box-shadow: var(--shadow-glass-edge);
 }
-.sidebar-column[data-switching="ws"] > .sidebar-tabs {
+.sidebar-column[data-switching="open"] > .sidebar-tabs {
   /* Window が狭ければ、右に少し残る幅まで */
   width: min(100%, calc(100vw - var(--sidebar-w-eff, 300px) - var(--space-12)));
   border-radius: 0 var(--sidebar-radius) var(--sidebar-radius) 0;
@@ -57,7 +57,7 @@
     opacity var(--switcher-move),
     visibility 0s;
 }
-.sidebar-column[data-switching="ws"] .panes {
+.sidebar-column[data-switching="open"] .panes {
   visibility: hidden;
   opacity: 0;
   transition:
@@ -70,7 +70,7 @@
   transition: max-height var(--switcher-move);
 }
 .app
-  .sidebar-column[data-switching="ws"]
+  .sidebar-column[data-switching="open"]
   .band-item[data-sections]
   > .tab-rows {
   max-height: 100%;
@@ -83,7 +83,7 @@
   min-height: calc(var(--tabs-h, 40) * 1%);
 }
 
-/* ワークスペースの一覧と、下の端の Key footer。一覧は、ずれるサイドバーの中身の下に、Key footer は上に置く */
+/* ワークスペースの一覧と、下の端の Key footer。どちらも、ずれるサイドバーの中身の下に置く */
 .switcher-layer {
   position: absolute;
   inset: 0;
@@ -350,33 +350,16 @@
   outline: 1px dashed var(--card-field-border);
   outline-offset: -2px;
 }
-/* Key footer。サイドバーの下の端に重ねる（タブの一覧の高さは変えない） */
+/* Key footer。一覧と同じく、いつもタブの一覧の下に置いておく（ずれる間に、Pane の App の面の下の端を隠さない） */
 .switcher-footer {
   position: relative;
-  z-index: 3;
+  z-index: 1;
   flex: none;
   margin-top: auto;
   border-top: 1px solid var(--glass-line);
-  /* 下のタブの行が透けないようにする */
   background:
     linear-gradient(var(--glass-far) 0 0),
     linear-gradient(var(--glass-solid) 0 0);
-  animation: switcher-appear var(--switcher-move);
-}
-.sidebar-column[data-switching="leaving"] .switcher-footer {
-  opacity: 0;
-  animation: none;
-  transition: opacity var(--switcher-move);
-}
-@keyframes switcher-appear {
-  from {
-    opacity: 0;
-  }
-}
-/* 重ねた Key footer に、一番下のタブが隠れたままにならないようにする */
-.sidebar-column[data-switching="tab"] .sidebar:not([data-sections]) {
-  padding-bottom: 96px;
-  scroll-padding-bottom: 96px;
 }
 .switcher-footer .card-body {
   padding: var(--space-8) var(--space-10);
