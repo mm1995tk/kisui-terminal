@@ -13,6 +13,8 @@ mod browser_user_agent;
 mod caller;
 mod clipboard_history;
 mod clipboard_popup;
+#[cfg(target_os = "macos")]
+mod closed_window;
 mod config;
 mod config_db;
 mod config_list;
@@ -347,6 +349,8 @@ fn main() {
     // 自動更新（AppImage と .dmg の版だけ。update.rs）
     #[cfg(feature = "updater")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(closed_window::init());
     builder
         // リーダーの案内を運ぶキャラクターの画像（mascot.rs）。画面は `mascot_load` が付けた番号だけを渡す。
         // ファイルを読むので、メインスレッドの外で答える

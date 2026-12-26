@@ -5,8 +5,8 @@ import type { PaneContent } from "./app.ts";
 
 /** createPaneFocus が返す持ち物。 */
 export interface PaneFocus {
-  /** キーを向けている Pane の中身に、キーを向ける */
-  focusActive: () => void;
+  /** キーを向けている Pane の中身に、キーを向ける。中身がまだ、キーを受ける関数を渡していなければ、向けずに偽を返す */
+  focusActive: () => boolean;
   /** Pane の中身から、キーを受ける関数を受け取る。undefined で外す */
   register: (p: PaneContent, focus: (() => void) | undefined) => void;
   /** 並びの要素に付ける操作 */
@@ -60,11 +60,13 @@ export function createPaneFocus(deps: {
   let owed = false;
   const focusActive = () => {
     const p = deps.panes().find((x) => x.id === deps.active());
-    if (!p) return;
-    focusers.get(p)?.();
+    if (!p) return false;
+    const focus = focusers.get(p);
+    focus?.();
     // 中身がまだキーを受けない（ページを開いている途中など）なら、前の Pane からキーを外す。残すと、打った字が、枠の無い Pane に入る
     const el = document.activeElement;
     if (el instanceof HTMLElement && inOther(el)) el.blur();
+    return focus !== undefined;
   };
   const isLost = (el: Element | null) => !el || el === document.body;
   /**

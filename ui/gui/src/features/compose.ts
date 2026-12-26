@@ -20,6 +20,7 @@ import {
   gwsOfTab,
   gwsOfTerm,
   refKey,
+  shownTabKey,
   type TabRef,
 } from "./workspaces/model.ts";
 import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
@@ -469,6 +470,10 @@ export function createFeatures(deps: {
       os: ports.tabRelay,
       gws: workspaces.gws,
       holder: holderOf,
+      selected: (g) =>
+        shownTabKey(g, browserTabs.tabs().views[g.id], (id) =>
+          browserTabs.tabs().tabs.some((t) => t.id === id),
+        ),
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
       machineOf: (target) => paneMachine(sessions, target),
       setTree: (id, tree) =>

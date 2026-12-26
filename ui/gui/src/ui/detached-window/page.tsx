@@ -103,14 +103,18 @@ export interface DetachedWindowOs {
 }
 
 /**
- * 中身が出たら（shown が真になったら）、1 回だけ、キーを向けている Pane にキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
+ * 中身が出たら（shown が 0 でない数になったら。数が替わるたびに 1 回）、キーを向けている Pane にキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
  * 受けないので、向けられるまで 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の
  * 起動のときと同じ。startTerminalFocus）。tryFocus は、向けてみて、向け終えたかを返す関数。Solid の所有者の中で呼ぶ。
  */
-function focusWhenShown(shown: () => boolean, tryFocus: () => boolean): void {
+function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
   let stop: (() => void) | undefined;
+  let last = 0;
   createEffect(() => {
-    if (!shown() || stop) return;
+    const now = shown();
+    if (now === 0 || now === last) return;
+    last = now;
+    stop?.();
     stop = startTerminalFocus({
       nextFrame: (cb) => {
         const h = requestAnimationFrame(cb);
@@ -255,7 +259,7 @@ export function DetachedWindowPage(props: {
 
   // ---- Pane の操作（Main Window と同じもの）----
   /** キーを向けている Pane に、キーを向ける関数（PaneGrid から受け取る） */
-  let focusGrid: () => void = () => {};
+  let focusGrid: () => boolean = () => false;
   const focusActive = () => focusGrid();
   // ターミナルのタブだけのとき、キーを向けている Pane だけを出しているか（この画面だけで持つ。Main Window の同じ状態とは別）
   const [zoom, setZoom] = createSignal(false);
@@ -354,13 +358,16 @@ export function DetachedWindowPage(props: {
     return true;
   }
 
+  /** Window の下の端の案内（リーダーかリサイズモードの）が出ているか */
+  const hinting = () => keys.leader() !== null || resize.resizing();
+
   // ---- 内蔵ブラウザのページ ----
   const pages = createDetachedPages({
     os: os.page,
-    floating: () => keys.leader() !== null,
+    floating: hinting,
     ground: () => ground,
     onBack: () => {
-      if (keys.leader() === null && !dialog()) focusActive();
+      if (!hinting() && !dialog()) focusActive();
     },
   });
   const pageOnly = () => {
@@ -369,9 +376,7 @@ export function DetachedWindowPage(props: {
   };
   // ページの上に案内を重ねられない OS は、Main Window と同じく、案内の行の分だけ Pane の下の端を上げて避ける
   const reserved = () =>
-    keys.leader() !== null && pages.any() && !pages.canFloat()
-      ? DETACHED_MENU_HEIGHT
-      : 0;
+    hinting() && pages.any() && !pages.canFloat() ? DETACHED_MENU_HEIGHT : 0;
 
   const pagePanes = createMemo(
     mapArray(keysOf("browser"), (id): PaneContent => ({
@@ -412,12 +417,18 @@ export function DetachedWindowPage(props: {
   const isPage = (leaf: string | undefined) =>
     leaf !== undefined && pagePanes().some((p) => p.id === leaf);
   focusWhenShown(
-    () => panes().length > 0,
+    // Main Window で選んでいた中身が後から移ってきたら、もう一度向ける
+    () => (panes().length > 0 ? 1 + tab.arrived() : 0),
     () => {
       const a = document.activeElement;
       if (a && a !== document.body) return true;
-      focusActive();
-      return isPage(shown()?.active) || root.contains(document.activeElement);
+      // 並びが届いた直後は、Pane をまだ描いていないので、向ける先が無い。ページは、向けても document.activeElement に出ないので、
+      // 向けられたかで決める
+      const sent = focusActive();
+      return (
+        (sent && isPage(shown()?.active)) ||
+        root.contains(document.activeElement)
+      );
     },
   );
 

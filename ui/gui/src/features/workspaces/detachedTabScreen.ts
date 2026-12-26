@@ -52,6 +52,7 @@ export function createDetachedTab(deps: {
   const [machines, setMachines] = createSignal<DetachedTabState["machines"]>(
     {},
   );
+  const [arrived, setArrived] = createSignal(0);
   const currentGws = (): Gws | undefined => gws().list[0];
   /** 最後に送った tree の seq */
   let seq = 0;
@@ -74,18 +75,29 @@ export function createDetachedTab(deps: {
     out.push({ kind: "tree", client: me, seq, id: is.id, tree: is.tree });
   }
 
-  /** Main Window の画面が渡した並びにする。キーを向けている Pane は、まだあればそのまま。 */
+  /**
+   * Main Window の画面が渡した並びにする。キーを向けている Pane は、まだあればそのまま。Main Window で選んでいた中身が、この並びで
+   * 移ってきたなら、それにする。
+   */
   function receive(s: DetachedTabState): void {
     // 前の画面（読み込み直す前）宛て・自分の変えた分がまだ届いていない並びは捨てる（届いたら、もう一度返ってくる）
     if (s.client !== me || s.seq !== seq) return;
     const was = untrack(currentGws);
     const terms = s.tabs.flatMap((r) => (r.kind === "term" ? r : []));
     const pages = s.tabs.filter((r) => r.kind !== "term");
+    const came = s.tabs.find(
+      (r) =>
+        refKey(r) === s.active &&
+        !was?.tabs.some((x) => refKey(x) === s.active),
+    );
     const term =
+      terms.find((r) => r === came) ??
       terms.find(
         (r) => r.target === was?.term?.target && r.ws === was.term.ws,
-      ) ?? terms[0];
+      ) ??
+      terms[0];
     batch(() => {
+      if (came) setArrived((n) => n + 1);
       setMachines(s.machines);
       setGwsState(
         tidy({
@@ -103,7 +115,11 @@ export function createDetachedTab(deps: {
       );
       setTabs((t): TabsState => {
         // 出しているページが閉じたら、ターミナル。ターミナルが無ければ、残っているページ
-        const shown = t.views[HERE];
+        const shown = !came
+          ? t.views[HERE]
+          : came.kind === "term"
+            ? undefined
+            : came.id;
         const view = pages.some((r) => r.id === shown)
           ? shown
           : terms.length === 0
@@ -159,6 +175,8 @@ export function createDetachedTab(deps: {
     browserTabs: { tabs, setTabs },
     /** 出している Tab の中身（まだ届いていなければ空） */
     refs: () => currentGws()?.tabs ?? [],
+    /** Main Window で選んでいた中身が移ってきた回数（並べた中身は 1 つずつ移るので、選んでいたものが後から来ることがある） */
+    arrived,
     /** Pane の上の端の帯に出す、target のマシン（マシンが「ローカル」だけなら undefined） */
     machineOf: (target: string) => machines()[target],
     /** ページの Pane を閉じてもらう */

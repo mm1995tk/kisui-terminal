@@ -91,7 +91,7 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 - **移す・戻す**：リーダーの `d`（コマンド `tab.detach`）。Main Window にあるタブは移し、Detached Window にあるタブは戻す。`p` の Dialog の `d` も同じ。つながっていないマシンのターミナル・DB のタブと、ページがまだ無いブラウザのタブは移さない（理由を Notice に出す）。`kisui` コマンドと Pane の中のプログラムからは、移せない・戻せない。
 - **タブの一覧の印**：サイドバーと Workspace switcher のタブの行に「Detached」の印（`.tab-detached`）。種類の違う Pane を並べた Tab の行には、中身が 1 つでも Detached Window にあれば付ける。
 - **選ぶと前に出る**：Main Window で、Detached Window にあるタブを選ぶと（行を押す・順に回る・`kisui tab show` など、どの道でも。同じタブをもう一度押したときも）、その Window を前に出す。`kisui tab show` など Pane の中から来る道は、今までの `keysMayMove` の確かめを通ったときだけ動くので、Window を前に出すのも同じ確かめの内側（Pane の中のプログラムが、許されていないのに Window を動かすことはない）。
-- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` は Main Window を前に出して Workspace switcher を開き、`n` は Main Window を前に出して空のタブを作り、`p` はペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
+- **Detached Window のリーダー**：Main Window と同じキーで入る。`w` `t` は Main Window を前に出して Workspace switcher を開き、`n` は Main Window を前に出して空のタブを作り、`p` はペインの Dialog（Main Window と同じ部品を、この Window の中に開く）、`d` は戻す。ペインを移る・入れ替える・リサイズモードに入る操作は、この Dialog の中のキーでする。案内は Window の下の 1 行。リサイズモードの案内も、同じ所に出す。内蔵ブラウザのページの上では、macOS は、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。`from_detached`。引数は重ねるかどうかの真偽値だけで、相手のページは呼んだ Window が持つもの）。重ねる仕組みが無い OS は、Main Window の今の扱いに合わせ、ページの下の端を案内の行の分だけ上げる。リーダーを通さない Shortcut のうち、ペインを分ける・閉じる・隠す・リサイズモードは、その Window のターミナルが受ける。
 - **Detached Window の画面から Main Window への頼み**：殻の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。殻が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
 - **前に出すのは、出しているタブが替わったとき全般**：Detached Window を前に出すのは、人がタブを選んだときに限らない。出しているタブが、Detached Window にあるタブに替わったときは、替わった道（行を押す・`kisui tab show`・出していたタブが閉じて次のタブに移った、など）によらず前に出す。出しているタブが替わること自体は、今までも、閉じたあとに次のタブへキーが移る動きとして起きていて、前に出すのは、その結果の見える所を見せるだけにした。Window を動かす新しい口は増やしていない（Pane の中のプログラムからは、`keysMayMove` を通る `kisui tab show` などで出しているタブが替わったときだけ前に出る。タブの移す・戻すは、これまでどおりできない）。人がほかのアプリで作業している間に前に出る場合があるのは、分かった上で受け入れた（出しているタブが替わった Window を見せないほうが、迷子になりやすい）。
 - **Detached Window を閉じる**：そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる（土台）。
@@ -103,7 +103,8 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 - 閉じる：`detached_window_close`（Main Window の画面だけ）。利用者が Window の閉じるボタンで閉じたときも含めて、閉じたら殻がラベルを忘れ、`detached-window-closed` を Main Window の画面に知らせる。タブを持ったまま閉じたら、そのタブも閉じる。
 - Window を探すのは `get_window`。tauri の `get_webview_window`・`webview_windows` は、webview が 1 つだけの Window しか返さないので、Browser tab のページ（子の webview）を置いた Window を見つけられない。
 - 前に出す：`detached_window_focus`（Main Window の画面だけ）。
-- 出てすぐに、キーが効く（macOS）：キーの行き先は、いつも画面かページの webview にする（`first_responder.rs`。Main Window も同じ）。tao は、Window を初めて見せたときと、フルスクリーンを出たときに、キーを画面にもページにも渡さない自分の view に、行き先を移すため。画面は、キーが来たら（`window` の `focus`）、キーを向けている Pane に向け直す。
+- 出てすぐに、キーが効く（macOS）：キーの行き先は、いつも画面かページの webview にする（`first_responder.rs`。Main Window も同じ）。tao は、Window を初めて見せたときと、フルスクリーンを出たときに、キーを画面にもページにも渡さない自分の view に、行き先を移すため。画面は、キーが来たら（`window` の `focus`）、キーを向けている Pane に向け直す。画面が動き出す前にキーが来ていることもあるので、並びが届いたときにも向ける。並びが届いた直後は、Pane をまだ描いていないので、向けられるまで 1 フレームごとに試す（`page.tsx` の `focusWhenShown`）。
+- 閉じた Window の本体（macOS の NSWindow）は、閉じた知らせを片付け終えたら手放す（`closed_window.rs`）。tao は、0.37.1 まで本体を手放さず、閉じるたびに見えない Window が 1 つ残っていた。0.37.2 で直ったが、閉じた知らせが届く前に本体が無くなると、続けて作った Window が閉じたことにされることがある（tauri の #16717）ので、知らせを片付けるまでは持つ。
 - Main Window が閉じたら、殻が Detached Window を全部閉じる（残るとアプリが終わらない）。
 - macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。Terminal tab を置いた Detached Window では、その Window の画面が、キーを向けているペインを閉じる（下の「Terminal tab を移す」）。ほかは、今は何もしない（Database tab を置いた Detached Window でも）。Browser tab を置いた Detached Window でも、何もしない（Main Window で Browser tab を出している間の Cmd+W が、何も閉じないのと同じ）。
 
@@ -390,7 +391,7 @@ Detached Window の画面 ──detached_tab_send──▶ 殻（形を確かめ
 Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確かめる）◀──detached_tab_deliver── Main Window の画面
 ```
 
-- Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
+- Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）と、Main Window で選んでいる中身を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
 - Detached Window の画面（`features/workspaces/detachedTabScreen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tabPanes.ts`）を使う。
 - Detached Window の画面から渡せるのは、次の 3 つだけ（殻の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
 
@@ -402,7 +403,7 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 
 - どの Window からかは、殻が付けたラベルで決まる。Main Window の画面は、`tree` を、その Window に出している並びのもので、今と同じ Pane が並んでいるときだけ書く。`close` は、その Window が持つページだけを閉じる。
 - 動かしている Pane border を、古い並びで戻さない：Main Window の画面は、受けた最後の `seq` を付けて並びを返し、Detached Window の画面は、自分の変えた分がまだ届いていない並びを捨てる。
-- どの Pane にキーを向けているか・1 つの Pane だけを出しているかは、Window ごとに持つ。ページを押したことは、殻が、そのタブを今持っている Window の画面に知らせる（`detached-window-browser-focus`）。
+- どの Pane にキーを向けているか・1 つの Pane だけを出しているかは、Window ごとに持つ。移したときだけは、Main Window で選んでいた中身にキーを向ける（移してきた並びに、その中身が初めて入っていたとき）。ページを押したことは、殻が、そのタブを今持っている Window の画面に知らせる（`detached-window-browser-focus`）。
 
 ### まだ無いもの
 

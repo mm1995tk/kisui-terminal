@@ -1,6 +1,6 @@
 // Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、殻がこの Window に移した子の webview で、
 // 画面（DOM）の上に重なる。Pane の四角を測って殻に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
-// 案内（リーダーの案内）は、macOS ではページを縮めずに、画面をページより前に出して重ねる。重ねられない OS では、置く側（page.tsx）が
+// 案内（リーダーとリサイズモードの案内）は、macOS ではページを縮めずに、画面をページより前に出して重ねる。重ねられない OS では、置く側（page.tsx）が
 // 案内の分だけ Pane を縮める。
 import {
   createEffect,
@@ -37,7 +37,7 @@ interface Area {
 /** この Window のページの世話を始める。Solid の所有者の中で 1 回だけ呼ぶ。 */
 export function createDetachedPages(deps: {
   os: DetachedPageOs;
-  /** ページの上に重ねるもの（リーダーの案内）が出ているか */
+  /** ページの上に重ねるもの（リーダーかリサイズモードの案内）が出ているか */
   floating: Accessor<boolean>;
   /** ページのまわりの地の要素。画面をページの前に出す間だけ、ページの所に穴を空ける */
   ground: () => HTMLElement | undefined;
