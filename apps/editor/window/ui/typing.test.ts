@@ -12,8 +12,11 @@ function field() {
     focus: () => {
       page.activeElement = el;
     },
+    /** フォーカスが外れる前に、WebView がすること */
+    beforeBlur: () => {},
     blur: () => {
       page.activeElement = null;
+      el.beforeBlur();
       el.dispatchEvent(new Event("blur"));
     },
   });
@@ -141,6 +144,89 @@ describe("Typing", () => {
     mock.timers.tick(0);
     assert.deepEqual(f.sent, ["text 日本", "key j", "text 日本"]);
     assert.deepEqual(f.composed, ["on", "sent", "on", "sent"]);
+  });
+
+  // 変換が終わった知らせ（compositionend）と、字が入り直すこと（input）と、押した知らせの順は、OS と IME による
+  describe("変換している間に画面を押すと、字は押したことの前に 1 度だけ送る", () => {
+    type Step = "end" | "input" | "press" | "later";
+    const orders: { name: string; steps: Step[]; inBlur?: Step[] }[] = [
+      { name: "終わり → 入る → 押す", steps: ["end", "input", "press"] },
+      { name: "終わり → 押す → 入る", steps: ["end", "press", "input"] },
+      { name: "入る → 終わり → 押す", steps: ["input", "end", "press"] },
+      { name: "入る → 押す → 終わり", steps: ["input", "press", "end"] },
+      { name: "押す → 終わり → 入る", steps: ["press", "end", "input"] },
+      { name: "押す → 入る → 終わり", steps: ["press", "input", "end"] },
+      {
+        name: "押す → 終わり → 間を置いて入る",
+        steps: ["press", "end", "later", "input"],
+      },
+      {
+        name: "押す → 間を置いて終わる",
+        steps: ["press", "later", "input", "end"],
+      },
+      // macOS：フォーカスを外すと、外れた知らせより先に、変換が終わった知らせが来る
+      {
+        name: "押す（外す間に、終わり → 入る）",
+        steps: ["press"],
+        inBlur: ["end", "input"],
+      },
+      {
+        name: "押す（外す間に、入る → 終わり）",
+        steps: ["press"],
+        inBlur: ["input", "end"],
+      },
+      {
+        name: "押す（外す間に終わる）→ 入る",
+        steps: ["press", "input"],
+        inBlur: ["end"],
+      },
+    ];
+    for (const { name, steps, inBlur = [] } of orders)
+      it(name, () => {
+        const f = field();
+        const did: Record<Step, () => void> = {
+          end: () => f.on("compositionend", { data: "日本" }),
+          input: () => {
+            // 打ちかけの字を消してから、確定した字を入れる
+            for (const value of ["", "日本"]) {
+              f.el.value = value;
+              f.on("input");
+            }
+          },
+          press: () => {
+            f.typing.settle();
+            f.sent.push("press");
+          },
+          later: () => mock.timers.tick(0),
+        };
+        const run = (list: Step[]) => {
+          for (const step of list) did[step]();
+        };
+        f.el.beforeBlur = () => run(inBlur);
+        f.begin("日本");
+        run(steps);
+        mock.timers.tick(0);
+        f.key("j");
+        assert.deepEqual(f.sent, ["text 日本", "press", "key j"]);
+        assert.ok(f.typing.focused);
+        assert.ok(!("composing" in f.el.dataset));
+        // 同じ字を続けて変換しても、また送る
+        f.convert("日本");
+        mock.timers.tick(0);
+        assert.deepEqual(f.sent.slice(3), ["text 日本"]);
+      });
+  });
+
+  it("変換をやめたすぐ後に押しても、やめた字は送らない", () => {
+    const f = field();
+    f.begin("日本");
+    f.el.value = "";
+    f.on("input");
+    f.on("compositionend", { data: "" });
+    f.typing.settle();
+    mock.timers.tick(0);
+    assert.deepEqual(f.sent, []);
+    assert.deepEqual(f.composed, ["on", "off"]);
   });
 
   it("変換の終わりの知らせが来なくても、送った字を 2 度は送らない", () => {
