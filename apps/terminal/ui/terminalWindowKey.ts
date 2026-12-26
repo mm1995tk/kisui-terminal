@@ -219,3 +219,16 @@ export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
     },
   ];
 }
+
+/**
+ * 分けて足す Pane のマシン。undefined なら、足す側のふだんの決め方に任せる。
+ * 人が選んだマシン（picked）は、選ぶ欄が消えても（そのマシンが切れて、つながっているマシンが 1 台になった）そのまま渡す。渡さないと、
+ * 黙って別のマシンで動く。渡せば、つながっていないことを足す側が伝える。
+ */
+export function splitTarget(
+  picked: string | undefined,
+  choosing: boolean,
+  own: string | undefined,
+): string | undefined {
+  return picked ?? (choosing ? own : undefined);
+}

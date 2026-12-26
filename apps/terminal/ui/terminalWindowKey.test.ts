@@ -9,6 +9,7 @@ import {
 } from "#gui/features/commands/placeKeys.ts";
 import {
   splitDirKey,
+  splitTarget,
   terminalWindowFooter,
   terminalWindowKey,
   type TerminalWindowState,
@@ -256,4 +257,14 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
           assert.ok(probes.includes(p), `${r.keys}: ${p}`);
     for (const p of probes) assert.ok(!COMMON_KEYS.has(p), p);
   });
+});
+
+it("分ける：選んだマシンが切れて、選ぶ欄が消えても、別のマシンに替えない", () => {
+  assert.equal(splitTarget("devbox", false, "local"), "devbox");
+  assert.equal(splitTarget("devbox", true, "local"), "devbox");
+});
+
+it("分ける：マシンを選んでいなければ、分ける Pane のマシンか、ふだんの決め方", () => {
+  assert.equal(splitTarget(undefined, true, "local"), "local");
+  assert.equal(splitTarget(undefined, false, "local"), undefined);
 });
