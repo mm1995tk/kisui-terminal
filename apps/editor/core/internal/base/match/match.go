@@ -43,6 +43,24 @@ func Bounded(line string, start, end int) bool {
 	return true
 }
 
+// Columns gives the places in a line, in bytes, as runes. The places only go on, so that
+// all those of a line are found in one pass over it, however long it is and however many
+// there are.
+type Columns struct {
+	line    string
+	at, col int // the last place given, and its runes
+}
+
+// NewColumns is the Columns of line.
+func NewColumns(line string) Columns { return Columns{line: line, at: 0, col: 0} }
+
+// Of is the rune that the byte at is at. It is not before the at of the last call.
+func (c *Columns) Of(at int) int {
+	c.col += utf8.RuneCountInString(c.line[c.at:at])
+	c.at = at
+	return c.col
+}
+
 // finder finds a condition in a line. A text that is not a regular expression is
 // looked for rune by rune, which finds the same as its regular expression and is
 // quick enough to look through a large file at each key.
@@ -87,10 +105,11 @@ func fold(r rune) rune {
 func (f finder) in(line []rune, found func(start, end int)) {
 	if f.re != nil {
 		s := string(line)
+		cols := NewColumns(s)
 		for _, at := range f.re.FindAllStringIndex(s, -1) {
 			if at[0] < at[1] && (!f.cond.Word || Bounded(s, at[0], at[1])) {
-				start := utf8.RuneCountInString(s[:at[0]])
-				found(start, start+utf8.RuneCountInString(s[at[0]:at[1]]))
+				start := cols.Of(at[0])
+				found(start, cols.Of(at[1]))
 			}
 		}
 		return

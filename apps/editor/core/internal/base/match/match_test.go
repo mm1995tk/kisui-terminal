@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
@@ -143,5 +144,20 @@ func BenchmarkHits(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// A file of one line (a minified script) is looked through once, however many matches it
+// has: counting each from the start of the line took minutes here.
+func TestRegexInALongLineIsQuick(t *testing.T) {
+	const n = 300_000
+	b := text(strings.Repeat("あb", n/2))
+	start := time.Now()
+	hits := New(Cond{Text: ".", Case: false, Word: false, Regex: true}).Hits(b)
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("it took %v", took)
+	}
+	if last := (Hit{Row: 0, Start: n - 1, End: n}); len(hits) != n || hits[n-1] != last {
+		t.Errorf("%d matches, the last %+v", len(hits), hits[len(hits)-1])
 	}
 }
