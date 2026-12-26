@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/widget"
 )
@@ -311,7 +312,7 @@ func (p *Panel) Choose() []Outcome {
 		return nil
 	}
 	p.Close()
-	return []Outcome{Chosen{Path: h.Path, Row: h.Row, Col: h.Spans[0][0], Query: p.In[FQuery].Value(), Regex: p.Regex}}
+	return []Outcome{Chosen{Path: h.Path, Hit: match.Hit{Row: h.Row, Start: h.Spans[0][0], End: h.Spans[0][1]}, Cond: p.opts().cond()}}
 }
 
 // ---- replacing ----

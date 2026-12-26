@@ -45,9 +45,13 @@ export interface EditorUi {
   lastPosition(key: string): SavedScroll | undefined;
   /** ポップアップを置ける場所（状態行を除く） */
   room: Accessor<Box>;
-  /** 今いる区画の中身の場所（帯と検索バーを除く） */
+  /** 今いる区画の中身の場所（帯を除く） */
   region: Accessor<Box>;
   setRegion(el: HTMLElement): void;
+  /** 今いる区画の上に、重ねた箱の分だけ空けている高さ（px） */
+  headRoom: Accessor<number>;
+  /** 今いる区画の上に重ねた箱の、下の端まで（px）。閉じたら 0 */
+  setHeadBox(px: number): void;
   /** 画像が届くたびに変わる数 */
   imagesRev: Accessor<number>;
   /** 木 key の項目が変わるたびに変わる数 */

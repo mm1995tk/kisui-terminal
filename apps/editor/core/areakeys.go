@@ -6,12 +6,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/search"
 )
 
 // The keys of a place (the file tree, CHANGES, a review card, an agent's
-// proposed change, the search window) work only while that
+// proposed change, the search window, the find box) work only while that
 // place has them. Each place has one table of keyNode, the same rows as the
 // Space tree: the keys it accepts and its `?` list both come from that table,
 // so a row added here is listed and works, and a key that is not here is not
@@ -27,12 +28,13 @@ const (
 	AreaCard          // a review card
 	AreaProposal      // a change an agent proposes
 	AreaSearch        // the search window (no `?` list: it shows its keys at its foot)
+	AreaFind          // the find box (the same)
 	AreaTour          // a tour (shj tour), while the editor has the keys in Normal mode
 )
 
 // Areas is every place with its own keys.
 func Areas() []Area {
-	return []Area{AreaTree, AreaChanges, AreaCard, AreaProposal, AreaSearch, AreaTour}
+	return []Area{AreaTree, AreaChanges, AreaCard, AreaProposal, AreaSearch, AreaFind, AreaTour}
 }
 
 // areaTable is the table of a place: the heading of its `?` list and its rows.
@@ -87,6 +89,7 @@ func buildAreaTables() map[Area]areaTable {
 		AreaCard:     cardTable(),
 		AreaProposal: proposalTable(),
 		AreaSearch:   searchTable(),
+		AreaFind:     findTable(),
 		AreaTour:     tourTable(),
 	}
 }
@@ -684,11 +687,76 @@ func inSearch(do func(*search.Panel) []search.Outcome) func(*Core) []Effect {
 	return func(a *Core) []Effect { return a.searched(do(a.Search)) }
 }
 
+// searchDoes is what the keys that both searches have do in one of them.
+type searchDoes struct {
+	close, toggleCase, toggleWord, toggleRegex, down, up func(a *Core) []Effect
+	canMove                                              func(a *Core) bool
+}
+
+// bothSearches is the rows that the search window and the find box have both, so that
+// the same key does the same in the two.
+type bothSearches struct{ close, toggleCase, toggleWord, toggleRegex, down, up keyNode }
+
+func searchKeys(does searchDoes) bothSearches {
+	row := func(key string, also []string, label string, ok func(a *Core) bool, run func(a *Core) []Effect) keyNode {
+		return keyNode{key: key, also: also, label: label, run: run, ok: ok, when: 0, cmd: "", ex: "", rows: nil, title: ""}
+	}
+	return bothSearches{
+		close:       row("esc", []string{"ctrl+c"}, "areakey.search.close", nil, does.close),
+		toggleCase:  row("alt+c", nil, "areakey.search.case", nil, does.toggleCase),
+		toggleWord:  row("alt+w", nil, "areakey.search.word", nil, does.toggleWord),
+		toggleRegex: row("alt+r", nil, "areakey.search.regex", nil, does.toggleRegex),
+		down:        row("down", []string{"ctrl+j"}, "areakey.down", does.canMove, does.down),
+		up:          row("up", []string{"ctrl+k"}, "areakey.up", does.canMove, does.up),
+	}
+}
+
+// findTable is the table of the find box, which types every other key too.
+func findTable() areaTable {
+	both := searchKeys(searchDoes{
+		close:       func(a *Core) []Effect { a.Find.Cancel(); return nil },
+		toggleCase:  inFind((*find.Box).ToggleCase),
+		toggleWord:  inFind((*find.Box).ToggleWord),
+		toggleRegex: inFind((*find.Box).ToggleRegex),
+		canMove:     nil,
+		down:        inFind(func(x *find.Box) []find.Outcome { return x.Move(1) }),
+		up:          inFind(func(x *find.Box) []find.Outcome { return x.Move(-1) }),
+	})
+	return areaTable{rows: []keyNode{
+		both.down, both.up,
+		both.toggleCase, both.toggleWord, both.toggleRegex,
+		{
+			key:   "enter",
+			label: "areakey.find.go",
+			run:   inFind((*find.Box).Decide),
+			also:  nil,
+			when:  0,
+			ok:    nil,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
+		both.close,
+	},
+		title: "",
+	}
+}
+
 // searchTable is the table of the search window. The search window types every
 // other key into its fields, so it has no `?` row; the order is the order of
 // its foot, which drops the last rows that do not fit.
 func searchTable() areaTable {
 	hasHit := func(a *Core) bool { return a.Search.Cur() != nil }
+	both := searchKeys(searchDoes{
+		close:       func(a *Core) []Effect { a.Search.Close(); return nil },
+		toggleCase:  inSearch((*search.Panel).ToggleCase),
+		toggleWord:  inSearch((*search.Panel).ToggleWord),
+		toggleRegex: inSearch((*search.Panel).ToggleRegex),
+		canMove:     hasHit,
+		down:        func(a *Core) []Effect { a.Search.Move(1); return nil },
+		up:          func(a *Core) []Effect { a.Search.Move(-1); return nil },
+	})
 	return areaTable{rows: []keyNode{
 		{
 			key:   "enter",
@@ -714,18 +782,7 @@ func searchTable() areaTable {
 			rows:  nil,
 			title: "",
 		},
-		{
-			key:   "esc",
-			also:  []string{"ctrl+c"},
-			label: "areakey.search.close",
-			run:   func(a *Core) []Effect { a.Search.Close(); return nil },
-			when:  0,
-			ok:    nil,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
+		both.close,
 		{
 			key:   "alt+1",
 			label: "areakey.search.replaceone",
@@ -762,42 +819,9 @@ func searchTable() areaTable {
 			rows:  nil,
 			title: "",
 		},
-		{
-			key:   "alt+c",
-			label: "areakey.search.case",
-			run:   inSearch((*search.Panel).ToggleCase),
-			also:  nil,
-			when:  0,
-			ok:    nil,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
-		{
-			key:   "alt+w",
-			label: "areakey.search.word",
-			run:   inSearch((*search.Panel).ToggleWord),
-			also:  nil,
-			when:  0,
-			ok:    nil,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
-		{
-			key:   "alt+r",
-			label: "areakey.search.regex",
-			run:   inSearch((*search.Panel).ToggleRegex),
-			also:  nil,
-			when:  0,
-			ok:    nil,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
+		both.toggleCase,
+		both.toggleWord,
+		both.toggleRegex,
 		{
 			key:   "alt+p",
 			label: "areakey.search.preserve",
@@ -822,30 +846,8 @@ func searchTable() areaTable {
 			rows:  nil,
 			title: "",
 		},
-		{
-			key:   "down",
-			also:  []string{"ctrl+j"},
-			label: "areakey.down",
-			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.Move(1); return nil },
-			when:  0,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
-		{
-			key:   "up",
-			also:  []string{"ctrl+k"},
-			label: "areakey.up",
-			ok:    hasHit,
-			run:   func(a *Core) []Effect { a.Search.Move(-1); return nil },
-			when:  0,
-			cmd:   "",
-			ex:    "",
-			rows:  nil,
-			title: "",
-		},
+		both.down,
+		both.up,
 		{
 			key:   "pgdown",
 			label: "areakey.pagedown",
@@ -946,6 +948,8 @@ func (a *Core) activeArea() Area {
 		return AreaProposal
 	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode():
 		return AreaNone
+	case a.finding():
+		return AreaFind
 	case a.Review.Card != nil && !a.Review.Card.ByPointer:
 		return AreaCard
 	}
@@ -974,30 +978,34 @@ func (a *Core) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
 }
 
-// searchToggles is the labels of the rows of the search window that switch
-// its toggles, in the order of its toggles line. That line shows their keys
-// beside the toggles, so the foot leaves them out.
-var searchToggles = []string{"areakey.search.case", "areakey.search.word", "areakey.search.regex", "areakey.search.preserve"}
+// searchSigns is the signs of the conditions of the two searches, by the labels of the
+// rows that switch them. The line of the conditions shows their keys, so the foot of the
+// search window leaves them out.
+var searchSigns = map[string]msg.Msg{
+	"areakey.search.case":     msg.T("search.sign.case"),
+	"areakey.search.word":     msg.T("search.sign.word"),
+	"areakey.search.regex":    msg.T("search.sign.regex"),
+	"areakey.search.preserve": msg.T("search.sign.preserve"),
+}
 
 // SearchKeys is the keys of the search window usable now, in the order of its
-// foot, without those of the toggles (searchToggleKeys).
+// foot, without those of the conditions (toggleRows).
 func (a *Core) SearchKeys() []KeyItem {
 	var out []KeyItem
 	for _, it := range a.areaItems(AreaSearch) {
-		if !slices.Contains(searchToggles, it.Label) {
+		if _, toggle := searchSigns[it.Label]; !toggle {
 			out = append(out, it)
 		}
 	}
 	return out
 }
 
-// searchToggleKeys is the keys of the toggles of the search window (match
-// case, whole word, regex, preserve case), from its table.
-func searchToggleKeys() []string {
-	out := make([]string, len(searchToggles))
-	for _, n := range areaTables[AreaSearch].rows {
-		if i := slices.Index(searchToggles, n.label); i >= 0 {
-			out[i] = n.key
+// toggleRows is the rows of ar, one of the two searches, that switch its conditions.
+func toggleRows(ar Area) []keyNode {
+	var out []keyNode
+	for _, n := range areaTables[ar].rows {
+		if _, toggle := searchSigns[n.label]; toggle {
+			out = append(out, n)
 		}
 	}
 	return out

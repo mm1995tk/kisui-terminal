@@ -291,6 +291,12 @@ export function activePane(main: View | null): View | null {
   return main.active === 1 ? main.second : main.first;
 }
 
+/** v の中の、最初の文章（差分では左、プレビューのある画面では本文）。 */
+export function leadText(v: View | null): TextView | undefined {
+  if (v?.kind === "split") return leadText(v.first) ?? leadText(v.second);
+  return v?.kind === "text" ? v : undefined;
+}
+
 /** v の中の、キーを受けている文章（カーソルを描くもの）。 */
 export function focusedText(v: View | null): TextView | undefined {
   if (!v) return undefined;

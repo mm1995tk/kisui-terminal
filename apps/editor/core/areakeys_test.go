@@ -37,8 +37,8 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 				seen[k] = n
 			}
 		}
-		if wantHelp := ar != AreaSearch; help != wantHelp || (tbl.title != "") != wantHelp {
-			t.Errorf("area %d: ? row %v and heading %q, want both only outside the search window", ar, help, tbl.title)
+		if wantHelp := ar != AreaSearch && ar != AreaFind; help != wantHelp || (tbl.title != "") != wantHelp {
+			t.Errorf("area %d: ? row %v and heading %q, want both only outside the two searches", ar, help, tbl.title)
 		}
 	}
 }

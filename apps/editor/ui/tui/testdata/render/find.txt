@@ -1,5 +1,5 @@
  EXPLORER: 001      │ 󰄷 a.txt
-    a.txt          │ Find: fmt                                       Enter:next  ↑:prev  Esc:close
+    a.txt          │ Search: fmt                         1 / 3  Alt+C [Aa]  Alt+W [ab]  Alt+R [.*]
                     │  1 package main
                     │  2
                     │  3 import "fmt"

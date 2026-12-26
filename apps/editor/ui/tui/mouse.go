@@ -228,6 +228,14 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	}
 	double := msg.Clicks >= 2
 
+	if b, ok := a.popup(core.PopupFind, l); ok && msg.Region == mouse.RegionEditor && y == l.editY-1 {
+		if list, i, ok := b.FindItem(x); ok {
+			return a.core.PressItem(core.PopupFind, list, i)
+		}
+		return nil // on the rest of its row
+	}
+	a.core.LeaveFind()
+
 	if msg.Region == mouse.RegionEditor && a.copyButtonHit(l, msg) {
 		return a.core.CopyActivePath()
 	}
@@ -320,7 +328,7 @@ func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 		return false
 	}
 	// row and col count from the pane's corner; the text starts below the title
-	// (and the find bar), after the line numbers of its side.
+	// (and the find box), after the line numbers of its side.
 	left := core.GutterWidth(t.Buf)
 	if dv := a.core.DiffFor(t); dv != nil {
 		if a.core.DiffLeft(t) != nil {

@@ -38,6 +38,7 @@ export const COLORS: Readonly<Record<string, string>> = {
   curline: "#161b22",
   selection: "#264466",
   match: "#5a4a10",
+  "match.now": "#9e6a03",
   "indent.guide": "#30363d",
   "indent.guide.cur": "#6e7681",
   cursor: "#58a6ff",

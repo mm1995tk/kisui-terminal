@@ -29,9 +29,9 @@ export function pressesThrough(name: PopupName): boolean {
   }
 }
 
-/** 帯の行に置くもの（ほかのものに重ねて出さない）。 */
+/** 状態行の所に置くもの（ほかのものに重ねて出さない）。 */
 export function onRow(name: PopupName): boolean {
-  return name === "find" || name === "cmdline" || name === "confirm";
+  return name === "cmdline" || name === "confirm";
 }
 
 /** 下の画面を押したら閉じるポップアップ。一番上のものが、押したことを下に渡さないものなら無い（それの外を押したことは、PopupLayer が受ける）。 */

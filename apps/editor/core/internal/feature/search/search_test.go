@@ -48,7 +48,7 @@ func TestGlobMatcher(t *testing.T) {
 
 func mustPlan(t *testing.T, o Opts, line string) *Hit {
 	t.Helper()
-	re, err := o.compile()
+	re, err := o.cond().Compile()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func mustPlan(t *testing.T, o Opts, line string) *Hit {
 
 func noMatch(t *testing.T, o Opts, line string) {
 	t.Helper()
-	re, err := o.compile()
+	re, err := o.cond().Compile()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestSearchWordRegexKeepCase(t *testing.T) {
 		CaseSens: false,
 		Word:     false,
 		KeepCase: false,
-	}).compile(); err == nil {
+	}).cond().Compile(); err == nil {
 		t.Fatal("invalid regex must fail")
 	}
 }

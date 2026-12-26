@@ -113,22 +113,23 @@ func (a *Core) PaneView(t *Tab, r PaneRoom, current bool) view.View {
 }
 
 // editOf is what o and p say of the cursors, the selections and the line
-// numbers of a pane of text.
-func editOf(p Pane, o EditorOpts, lit bool) *view.Edit {
+// numbers of a pane of text, which is that of t.
+func (a *Core) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 	sel := make([]view.Range, len(p.Selections))
 	for i, s := range p.Selections {
 		sel[i] = view.Range(s)
 	}
+	found := a.foundIn(t, p.Lines)
 	edit := view.Edit{
 		CurLine:    p.CurLine,
 		Lit:        lit,
 		Cursors:    p.Cursors,
-		Selections: sel,
+		Selections: withoutFound(sel, found),
 		Cursor:     o.Cursor,
 		Focused:    o.Focused,
 		Relative:   o.Relative,
 		Numbers:    p.Viewport.Total,
-		Query:      o.Query,
+		Found:      found,
 	}
 	return &edit
 }
@@ -147,7 +148,7 @@ func (a *Core) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Te
 		View:   vw,
 		From:   hold.From,
 		Lines:  p.Lines,
-		Edit:   editOf(p, o, true),
+		Edit:   a.editOf(t, p, o, true),
 		Side:   view.SideNone,
 		Dim:    false,
 		Images: nil,
@@ -169,7 +170,10 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 	onLeft := a.DiffLeft(t) != nil
 	marked := a.CommentMark(t)
 	side := func(p Pane, left bool, head view.Bar) view.Text {
-		so := o
+		so, of := o, t
+		if left {
+			of = dv.Left
+		}
 		so.Focused = o.Focused && left == onLeft // the cursor is on one side only
 		vw := p.Viewport
 		vw.Top, vw.Total = p.Diff.Top, p.Diff.Rows
@@ -190,7 +194,7 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 			View:   vw,
 			From:   hold.From,
 			Lines:  p.Lines,
-			Edit:   editOf(p, so, left == onLeft),
+			Edit:   a.editOf(of, p, so, left == onLeft),
 			Side:   p.Diff.Side,
 			Dim:    p.Dim,
 			Images: nil,

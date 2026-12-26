@@ -153,19 +153,25 @@ func TestToggleComment(t *testing.T) {
 	}
 }
 
-func TestFindWraps(t *testing.T) {
+func TestGoBackToASpot(t *testing.T) {
 	b := fromText("foo\nbar foo\nbaz")
-	p, ok := b.Find("FOO", Pos{Row: 0, Col: 1}, false)
-	if !ok || p != (Pos{Row: 1, Col: 4}) {
-		t.Fatalf("find = %+v %v", p, ok)
+	b.SelectRange(Pos{Row: 1, Col: 0}, Pos{Row: 1, Col: 3})
+	b.CopySelection(1)
+	b.ScrollRow = 1
+	at := b.Spot()
+	if at.Cur() != b.Cur || at.Start() != *b.Anchor {
+		t.Fatalf("spot = %+v", at)
 	}
-	p, ok = b.Find("foo", Pos{Row: 2, Col: 0}, false)
-	if !ok || p != (Pos{Row: 0, Col: 0}) {
-		t.Fatalf("wrap = %+v %v", p, ok)
+	b.GotoLine(1)
+	b.ScrollRow = 0
+	b.GoBack(at)
+	if b.Cur != at.Cur() || b.Anchor == nil || *b.Anchor != at.Start() || len(b.Extra()) != 1 || b.ScrollRow != 1 {
+		t.Fatalf("cursor %+v, selection from %+v, %d more, scroll %d", b.Cur, b.Anchor, len(b.Extra()), b.ScrollRow)
 	}
-	p, ok = b.Find("foo", Pos{Row: 1, Col: 4}, true)
-	if !ok || p != (Pos{Row: 0, Col: 0}) {
-		t.Fatalf("backward = %+v %v", p, ok)
+	b.DeleteRange(Pos{Row: 0, Col: 1}, Pos{Row: 2, Col: 3}) // the lines of the spot are gone
+	b.GoBack(at)
+	if b.Text() != "f" || b.Cur.Row != 0 || b.Cur.Col > 1 || b.ScrollRow != 0 {
+		t.Fatalf("after an edit: cursor %+v, scroll %d", b.Cur, b.ScrollRow)
 	}
 }
 

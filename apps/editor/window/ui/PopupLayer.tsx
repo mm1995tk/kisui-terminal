@@ -142,8 +142,21 @@ function Placed(props: { popup: Popup; children: JSX.Element }): JSX.Element {
       height: `${r.bottom - r.top}px`,
     };
   };
+  let host!: HTMLDivElement;
+  onMount(() => {
+    if (props.popup.name !== "find") return;
+    const el = host.firstElementChild as HTMLElement;
+    const ro = new ResizeObserver(() =>
+      ui.setHeadBox(2 * el.offsetTop + el.offsetHeight),
+    );
+    ro.observe(el);
+    onCleanup(() => {
+      ro.disconnect();
+      ui.setHeadBox(0);
+    });
+  });
   return (
-    <div class="ed-placed" data-place={place()} style={box()}>
+    <div class="ed-placed" data-place={place()} style={box()} ref={host}>
       {props.children}
     </div>
   );
@@ -299,18 +312,20 @@ function Frame(props: {
   );
 }
 
-/** 入力欄。検索では 1 行に 2 つずつ、名前を枠に付けて並べる。 */
+/** 入力欄。検索では枠に入れる。全文検索は 1 行に 2 つずつ並べて、名前を枠に付ける。 */
 function Fields(props: { popup: Popup }): JSX.Element {
   return (
     <div class="ed-fields">
       <For each={props.popup.fields}>
         {(f) => (
           <Show
-            when={props.popup.name === "search"}
+            when={props.popup.name === "search" || props.popup.name === "find"}
             fallback={<LabeledField field={f} />}
           >
             <div class="ed-boxed" data-focused={f.focused ? "" : undefined}>
-              <span class="ed-boxed-label">{f.label}</span>
+              <Show when={props.popup.name === "search"}>
+                <span class="ed-boxed-label">{f.label}</span>
+              </Show>
               <FieldView field={f} />
             </div>
           </Show>

@@ -6,11 +6,15 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
 // Key handles a key pressed while on is shown and has the keys.
 func (s *State) Key(k keys.Key, on Shown) []Outcome {
+	if k.String() == "esc" {
+		s.lit = lit{doc: nil, ver: 0} // the matches of a search are not shown any more
+	}
 	if s.Mode == Insert {
 		return s.insertKey(k, on)
 	}
@@ -102,14 +106,16 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 		}
 
 	// --- search ---
-	case "/", "?":
-		return []Outcome{Prompt{Kind: key}}
+	case "/":
+		return do(Find)
+	case "?":
+		return do(FindBackward)
 	case "n", "N":
 		return append([]Outcome{Leap{From: b.Cur}}, s.Next(b, key == "N")...)
 	case "*":
 		if text := b.SelectedText(); text != "" && !strings.Contains(text, "\n") {
-			s.LastSearch = text
-			return append([]Outcome{Leap{From: b.Cur}}, said(msg.T("helix.search", text))...)
+			s.Search = match.New(match.Cond{Text: text, Case: false, Word: false, Regex: false})
+			return append([]Outcome{Leap{From: b.Cur}}, s.Found(b)...)
 		}
 
 	// --- prefixes ---

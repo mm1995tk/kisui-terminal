@@ -44,8 +44,8 @@ type Ex struct{ Line string }
 // SpaceKey is a key pressed while the Space tree waits for one.
 type SpaceKey struct{ Key string }
 
-// Prompt is the bottom command line to open: "/" and "?" search, "s" selects
-// the matches in the selection.
+// Prompt is the bottom command line to open: "s" selects the matches in the
+// selection.
 type Prompt struct{ Kind string }
 
 // Typed says that one character was typed at the cursor, which the completion
@@ -139,7 +139,8 @@ const (
 	ScrollLeft                     // scroll sideways by half a screen; the cursor stays
 	ScrollRight                    // the same to the right
 	FlipLineNumbers                // the line numbers the other way
-	Find                           // open the find bar
+	Find                           // open the find box
+	FindBackward                   // open it to search towards the start of the file
 	PasteClipboard                 // put the text of the system clipboard at the cursor
 )
 

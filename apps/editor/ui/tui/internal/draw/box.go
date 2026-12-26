@@ -75,6 +75,28 @@ func (b Box) Answer(x, y int) (i int, ok bool) {
 	return 0, false
 }
 
+// FindItem is the item of the find box b under the cell x of its row: the place of its
+// list among those of the box, and its own in the list; ok is false when there is none.
+func (b Box) FindItem(x int) (list, item int, ok bool) {
+	at, parts := findParts(b.Of, BoxWidth(b.Rows))
+	x -= b.X
+	for _, v := range parts {
+		l, isList := v.(core.List)
+		cell := at
+		for i, it := range l.Items {
+			from := cell + keyGap(i)
+			if cell += keyCells(i, it); x >= from && x < cell {
+				return list, i, true
+			}
+		}
+		at += partCells(v)
+		if isList {
+			list++
+		}
+	}
+	return 0, 0, false
+}
+
 // Link is the address of the link under the screen cell (x, y), "" when there is
 // none.
 func (b Box) Link(x, y int) string {

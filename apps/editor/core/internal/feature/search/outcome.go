@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
@@ -30,13 +31,11 @@ type Wanted struct {
 	cancelled func() bool // a newer search was started
 }
 
-// Chosen is the line to show in the editor. Query is what was searched for, a
-// regular expression when Regex is set.
+// Chosen is the match to show in the editor, and what was searched for.
 type Chosen struct {
-	Path     string
-	Row, Col int
-	Query    string
-	Regex    bool
+	Path string
+	Hit  match.Hit
+	Cond match.Cond
 }
 
 // Replace is the replacement the person asked for: open each file, make its

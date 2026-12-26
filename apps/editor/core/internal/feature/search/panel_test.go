@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
@@ -89,12 +90,12 @@ func TestPanelDropsAnOlderResult(t *testing.T) {
 
 func TestPanelChoosesALine(t *testing.T) {
 	p, root, _ := panelOver(t, map[string]string{"a.txt": "one\ntwo\nthree needle\n"}, "needle")
-	want := Chosen{Path: filepath.Join(root, "a.txt"), Row: 2, Col: 6, Query: "needle", Regex: false}
+	want := Chosen{Path: filepath.Join(root, "a.txt"), Hit: match.Hit{Row: 2, Start: 6, End: 12}, Cond: match.Cond{Text: "needle", Case: false, Word: false, Regex: false}}
 	if got := only[Chosen](t, p.Choose()); got != want || p.Open {
 		t.Fatalf("got %+v, open=%v", got, p.Open)
 	}
 	p.Regex = true
-	if got := only[Chosen](t, p.Choose()); !got.Regex {
+	if got := only[Chosen](t, p.Choose()); !got.Cond.Regex {
 		t.Fatalf("got %+v", got)
 	}
 }

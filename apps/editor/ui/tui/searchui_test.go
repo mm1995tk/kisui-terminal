@@ -152,7 +152,7 @@ func TestSearchPanelOpenHit(t *testing.T) {
 		Repeat:      false,
 	})
 	b := a.core.CurText().Buf
-	if a.core.Search.Open || b.Cur.Row != 2 || b.Cur.Col != 6 {
+	if a.core.Search.Open || b.Cur.Row != 2 || b.Cur.Col != 12 || b.SelectedText() != "needle" {
 		t.Fatalf("open=%v cur=%+v", a.core.Search.Open, b.Cur)
 	}
 }
@@ -245,5 +245,40 @@ func TestSearchKeysLine(t *testing.T) {
 		if shown == 0 || all != (shown == len(a.core.SearchKeys())) {
 			t.Errorf("%d cells: the foot is %q, %d whole keys of %q", w, foot, shown, line)
 		}
+	}
+}
+
+// The items of the find box can be pressed, and a press on the text closes it.
+func TestPressesOnTheFindRow(t *testing.T) {
+	a := newTestApp(t, "ab AB\nab\n")
+	a.core.Focus = core.FocusEditor
+	a.w = 140
+	keys(a, "/", "a", "b")
+	row := func() (string, int) {
+		y := a.layout().editY - 1
+		return ansi.Strip(strings.Split(a.render(), "\n")[y]), y
+	}
+	for _, c := range []struct{ press, says string }{
+		{press: "[Aa]", says: "1 / 2"},
+		{press: "Alt+C", says: "1 / 3"},
+		{press: "↓", says: "2 / 3"},
+		{press: "↑", says: "1 / 3"},
+	} {
+		s, y := row()
+		at := strings.Index(s, c.press)
+		if at < 0 {
+			t.Fatalf("no %s on %q", c.press, s)
+		}
+		pressAt(a, ansi.StringWidth(s[:at]), y)
+		if s, _ = row(); !strings.Contains(s, c.says) {
+			t.Errorf("after a press on %s: %q, want %s", c.press, s, c.says)
+		}
+	}
+	_, y := row()
+	if pressAt(a, a.layout().rightX+2, y); !a.core.Find.Open {
+		t.Error("a press on the input closed the box")
+	}
+	if pressAt(a, a.layout().rightX+8, y+2); a.core.Find.Open {
+		t.Error("a press on the text left the box open")
 	}
 }

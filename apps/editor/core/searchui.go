@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/search"
 )
@@ -38,11 +39,13 @@ func (a *Core) showChosen(c search.Chosen) []Effect {
 		return nil
 	}
 	if t := a.CurText(); t != nil {
-		t.Buf.GotoLine(c.Row + 1)
-		t.Buf.Cur.Col = min(c.Col, len(t.Buf.Lines[t.Buf.Cur.Row]))
-		if !c.Regex {
-			a.Helix.LastSearch = c.Query
-		}
+		t.Buf.GotoLine(c.Hit.Row + 1)
+		h := c.Hit // the file may have changed since it was found
+		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
+		h.Start = min(h.Start, h.End)
+		a.Helix.Reach(t.Buf, h)
+		a.Helix.SearchFor(match.New(c.Cond), false)
+		a.edited(t, a.Helix.Found(t.Buf))
 	}
 	a.Follow = true
 	return a.SetFocus(FocusEditor)

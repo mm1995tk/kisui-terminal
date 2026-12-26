@@ -204,9 +204,10 @@ func (a *Core) wordAt(t *Tab, row, col int) (pos buffer.Pos, word WordSpan, ok b
 	return pos, NewWordSpan(line, start, end), true
 }
 
-// PressElsewhere closes what a press outside it closes: the hover popup and the
-// review card. A UI calls it before it does what the press is on.
+// PressElsewhere closes what a press outside it closes: the hover popup, the find
+// box and the review card. A UI calls it before it does what the press is on.
 func (a *Core) PressElsewhere() {
+	a.LeaveFind()
 	a.Review.CloseCard()
 	a.LspUI.Hover.PointerMoved()
 }
@@ -215,7 +216,7 @@ func (a *Core) PressElsewhere() {
 // that a press closes.
 func (a *Core) Dismiss(name PopupName) {
 	switch name {
-	case PopupHover, PopupCard:
+	case PopupHover, PopupCard, PopupFind:
 		a.PressElsewhere()
 	case PopupCompletion:
 		a.CloseCompletion()
@@ -223,7 +224,7 @@ func (a *Core) Dismiss(name PopupName) {
 		a.Pal.Close()
 	case PopupSearch:
 		a.Search.Close()
-	case PopupFind, PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline, PopupConfirm:
+	case PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline, PopupConfirm:
 		// closed with the keys
 	}
 }
@@ -245,11 +246,13 @@ func (a *Core) PressItem(name PopupName, list, row int) []Effect {
 		}
 	case PopupSearch:
 		return a.pressSearch(list, row)
+	case PopupFind:
+		return a.pressFind(list, row)
 	case PopupConfirm:
 		if keys := confirmKeys(); a.yesNo() != nil && row >= 0 && row < len(keys) {
 			return a.handleConfirmKey(keys[row])
 		}
-	case PopupFind, PopupPoint, PopupHover, PopupSignature, PopupCard, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline:
+	case PopupPoint, PopupHover, PopupSignature, PopupCard, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys, PopupTrust, PopupCmdline:
 		// chosen with the keys
 	}
 	return nil

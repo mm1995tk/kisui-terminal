@@ -8,7 +8,7 @@ import (
 type PopupName string
 
 const (
-	PopupFind       PopupName = "find"       // 検索バー（Ctrl+F）
+	PopupFind       PopupName = "find"       // ファイル内の検索の箱（/・?・Ctrl+F）
 	PopupPoint      PopupName = "point"      // 指差し（shj point）とツアーの吹き出し
 	PopupCompletion PopupName = "completion" // 補完の候補
 	PopupHover      PopupName = "hover"      // ホバー
@@ -22,7 +22,7 @@ const (
 	PopupProposal   PopupName = "proposal"   // エージェントの変更の提案
 	PopupKeys       PopupName = "keys"       // 場所ごとのキーの一覧（?）
 	PopupTrust      PopupName = "trust"      // フォルダを信頼するか
-	PopupCmdline    PopupName = "cmdline"    // 下の入力行（"/" など）
+	PopupCmdline    PopupName = "cmdline"    // 下の入力行（"s" と行番号）
 	PopupConfirm    PopupName = "confirm"    // 状態行での確認。問いの文は状態行（Screen.Foot）が出し、答えの並びをここに持つ
 )
 

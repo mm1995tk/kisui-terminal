@@ -92,6 +92,7 @@ func TestPaletteFallbacks(t *testing.T) {
 		CurLine:        "",
 		Selection:      "",
 		Match:          "",
+		MatchNow:       "",
 		Border:         "",
 		PaletteBg:      "",
 		ListSel:        "",

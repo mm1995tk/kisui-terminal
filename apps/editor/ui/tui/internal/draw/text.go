@@ -63,7 +63,6 @@ type LineDrawer struct {
 	diff      core.DiffSide
 	gw, textW int
 	scrollCol int
-	q         []rune
 	hasSel    bool
 }
 
@@ -71,7 +70,6 @@ func NewLineDrawer(v core.Text, w int) LineDrawer {
 	gw := core.GutterWidthFor(v.Edit.Numbers)
 	return LineDrawer{
 		p: *v.Edit, diff: v.Side, gw: gw, textW: max(0, w-gw), scrollCol: v.View.Left,
-		q:      []rune(strings.ToLower(v.Edit.Query)),
 		hasSel: len(v.Edit.Selections) > 0 && v.Edit.Selections[0].Start != v.Edit.Selections[0].End,
 	}
 }
@@ -87,7 +85,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	if pl.Blank { // the room for the bubble of the pointing
 		return theme.StEmpty.Render(strings.Repeat(" ", ld.gw+ld.textW))
 	}
-	p, gw, textW, scrollCol, q, hasSel := ld.p, ld.gw, ld.textW, ld.scrollCol, ld.q, ld.hasSel
+	p, gw, textW, scrollCol, hasSel := ld.p, ld.gw, ld.textW, ld.scrollCol, ld.hasSel
 	row := pl.No
 	isCur := row == p.CurLine && p.Lit
 	lineBg := theme.CEditorBg
@@ -149,24 +147,25 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 	// the text of the line and the color of each rune ("" = none)
 	var line []rune
 	var lc []string
-	for _, sp := range pl.Spans {
+	for _, sp := range p.SpansOn(pl, ld.diff) {
 		c := core.StyleColor(sp.Style)
 		for _, r := range sp.Text {
 			line = append(line, r)
 			lc = append(lc, c)
 		}
 	}
-	var matchCols []int
-	if len(q) > 0 {
-		matchCols = core.MatchCols(line, q)
-	}
-	inMatch := func(col int) bool {
-		for _, m := range matchCols {
-			if col >= m && col < m+len(q) {
-				return true
+	found := p.FoundOn(pl, ld.diff)
+	matchBg := func(col int) string { // "" where nothing is found
+		for _, f := range found {
+			switch {
+			case col < f.Cols.Start || col >= f.Cols.End:
+			case f.Now:
+				return theme.CMatchNow
+			default:
+				return theme.CMatch
 			}
 		}
-		return false
+		return ""
 	}
 	inSel := func(col int) bool {
 		at := core.Pos{Row: row, Col: col}
@@ -227,11 +226,11 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 		return theme.GuideColor(bg)
 	}
 	cellBg := func(col int) string {
-		switch {
-		case inSel(col):
+		if inSel(col) {
 			return theme.CSelection
-		case inMatch(col):
-			return theme.CMatch
+		}
+		if bg := matchBg(col); bg != "" {
+			return bg
 		}
 		for _, m := range pl.Words {
 			if col >= m.Start && col < m.End {
