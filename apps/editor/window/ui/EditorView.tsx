@@ -154,6 +154,7 @@ function Screen(
       outside.copied();
     },
     focus: () => typing.focus(),
+    settle: () => typing.settle(),
     openUrl: (url) => void outside.openUrl(url, "user").catch(() => {}),
     spans: createMemo(() => new SpanMaker(shapes.colors())),
     root: () => root,
