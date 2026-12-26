@@ -3,7 +3,15 @@
 // 一覧は押せず、フォーカスも取らない。キーは押した瞬間にフォーカスがあったペインに向いたまま。
 // 実験的: 設定ファイルの `[gui] mascot` でキャラクターを選び、その `mascot.toml` が読めるときだけ、キャラクターが案内を運んでくる（MascotCarrier.tsx・docs/mascot.md）。
 import { T } from "../../../i18n/index.ts";
-import { batch, createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import {
+  batch,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  untrack,
+  type JSX,
+} from "solid-js";
 
 import {
   LEADER,
@@ -15,7 +23,10 @@ import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import { Kbd } from "../../components/KeyHints.tsx";
 import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
-import type { CloseReason } from "../../../features/mascot/mascot.ts";
+import {
+  mascotSpace,
+  type CloseReason,
+} from "../../../features/mascot/mascot.ts";
 import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
 import { glass } from "../../components/Glass.tsx";
 
@@ -24,7 +35,7 @@ const [closedBy, setClosedBy] = createSignal<CloseReason>("other");
 
 /**
  * リーダーに入っているときの木の中の位置（入っていなければ null）。キーの処理（ui/main-window/keys.ts）が書く。
- * 出るとき（`path` が null）は、`escaped`（Esc で出たか）で閉じ方も伝える（キャラクターが案内を押していくかを決める）。
+ * 出るとき（`path` が null）は、`escaped`（Esc で出たか）で閉じ方も伝える（キャラクターが案内を画面の外へ持っていくかを決める）。
  */
 function setLeaderPath(path: Path | null, escaped = false): void {
   batch(() => {
@@ -54,6 +65,8 @@ export function LeaderMenu(props: {
       />
       <Show when={leaderPath()}>
         {(path) => {
+          // キャラクターがいれば、立つ所を右に空ける。開いている間に絵を読み終えても、案内は動かさない
+          const mascot = untrack(props.mascot.mascot);
           const rows = () =>
             menuRows(
               path(),
@@ -66,6 +79,11 @@ export function LeaderMenu(props: {
               ref={(e) => (menuEl = e)}
               class={styles.menu}
               {...glass("float", "small")}
+              style={{
+                "--leader-menu-mascot": mascot
+                  ? `${mascotSpace(mascot.aspect)}px`
+                  : undefined,
+              }}
               data-overlay=""
               role="status"
               aria-label={T("leader.label")}

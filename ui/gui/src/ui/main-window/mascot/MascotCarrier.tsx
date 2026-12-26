@@ -13,8 +13,7 @@ import {
 
 import styles from "../commands/LeaderMenu.module.css";
 import {
-  carryDistance,
-  pushDistance,
+  outsideDistance,
   startBye,
   startCarry,
   startPush,
@@ -22,7 +21,9 @@ import {
   takeOffset,
 } from "./mascotMotion.ts";
 import {
+  facesLeft,
   MASCOT_HEIGHT,
+  mascotSpace,
   nextAction,
   pickVariant,
   pushScene,
@@ -30,6 +31,7 @@ import {
   restingScene,
   type CloseReason,
   type LoadedMascot,
+  type SceneName,
 } from "../../../features/mascot/mascot.ts";
 import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
 
@@ -37,8 +39,9 @@ import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
 const dialogOpen = () => !!document.querySelector("dialog[open]");
 
 /**
- * `open` が true の間、`menu`（案内の要素）を左端から今の位置まで押して運び、運び終えたら一息つく。
- * `Esc` で閉じたら、案内を右へ押して画面の外まで持っていく。それ以外の閉じ方では、その場でさようならを 1 回再生して消える
+ * `open` が true の間、`menu`（案内の要素）を右の画面の外から今の位置まで、左へ押して運び、運び終えたら一息つく。
+ * 止まっているときは、案内の右隣（画面の右端）にいる。案内の側（LeaderMenu.tsx）が、その分だけ右を空ける。
+ * `Esc` で閉じたら、来た道を戻って、案内を右の画面の外まで持っていく。それ以外の閉じ方では、その場でさようならを 1 回再生して消える
  * （ダイアログが開いたときは、すぐ消える）。
  */
 export function MascotCarrier(props: {
@@ -50,8 +53,14 @@ export function MascotCarrier(props: {
   store: MascotStore;
 }): JSX.Element {
   const mascot = props.store.mascot;
-  /** 今出しているコマの画像（null は出していない） */
-  const [frame, setFrame] = createSignal<string | null>(null);
+  /** 今出しているコマの画像と、左右を反転するか（null は出していない）。同じコマを知らされても、画像を差し替えない */
+  const [frame, setFrame] = createSignal<{ src: string; flip: boolean } | null>(
+    null,
+    { equals: (a, b) => a?.src === b?.src && a?.flip === b?.flip },
+  );
+  /** 場面 `scene` のコマを出す関数。絵の向きは、場面で決まる */
+  const show = (m: LoadedMascot, scene: SceneName) => (src: string) =>
+    setFrame({ src, flip: facesLeft(m, scene) });
   let charEl: HTMLDivElement | undefined;
   let stopTimers: () => void = () => {};
   /** 案内を運んでいる途中か（運び終える前）。この間に `Esc` で閉じたら、押していかずにすぐ消す */
@@ -76,21 +85,21 @@ export function MascotCarrier(props: {
 
   /** 一息つく（無ければ運ぶ場面の 1 コマ目で止まる）。しばらく経つと休憩の具体を動かす（startRest） */
   const rest = (m: LoadedMascot) => {
-    stopTimers = startRest(m, setFrame, Math.random);
+    stopTimers = startRest(m, (f, s) => show(m, s)(f), Math.random);
   };
 
-  /** 案内とキャラクターを、左端（サイドバーの右端）から今の位置まで動かす */
+  /** 案内とキャラクターを、右の画面の外から今の位置まで動かす */
   const carry = (m: LoadedMascot) => {
     const menu = props.menu();
     if (!menu) return;
-    const dx = carryDistance(menu, MASCOT_HEIGHT * m.aspect);
+    const { left } = menu.getBoundingClientRect();
     carrying = true;
     stopTimers = startCarry(
       menu,
       () => charEl,
-      dx,
+      outsideDistance(window.innerWidth, left),
       m.carry,
-      setFrame,
+      show(m, "carry"),
       () => {
         carrying = false;
         rest(m);
@@ -99,7 +108,7 @@ export function MascotCarrier(props: {
   };
 
   /**
-   * 案内を `Esc` で閉じたとき、案内を押して右の画面の外まで持っていく。閉じた案内の要素は消えるので、見た目の写しを残して動かす。
+   * 案内を `Esc` で閉じたとき、来た道を戻って、案内を右の画面の外まで持っていく。閉じた案内の要素は消えるので、見た目の写しを残して動かす。
    * 押していく場面が無ければ、運ぶ場面のコマを使う。写しは押し終えるか、止められる（開き直した）と消す。
    */
   const push = (m: LoadedMascot) => {
@@ -116,17 +125,14 @@ export function MascotCarrier(props: {
     ghost.removeAttribute("aria-label");
     ghost.setAttribute("aria-hidden", "true");
     document.body.appendChild(ghost);
-    const left = Math.min(
-      el.getBoundingClientRect().left,
-      ghost.getBoundingClientRect().left,
-    );
+    const { left } = ghost.getBoundingClientRect();
     const stop = startPush(
       ghost,
       () => charEl,
       from,
-      pushDistance(window.innerWidth, left),
+      outsideDistance(window.innerWidth, left),
       pushScene(m),
-      setFrame,
+      show(m, "push"),
       () => {
         ghost.remove();
         setFrame(null);
@@ -148,7 +154,7 @@ export function MascotCarrier(props: {
     stopTimers = startBye(
       () => charEl,
       scene,
-      setFrame,
+      show(m, "bye"),
       () => setFrame(null),
       dialogOpen,
     );
@@ -177,8 +183,8 @@ export function MascotCarrier(props: {
       if (action !== "bye" && action !== "push" && charEl)
         charEl.style.transform = "";
       if (action === "carry") carry(m);
-      // 視差効果を減らすとき: 動かさず、右下で一息つく場面の 1 コマ目に止まる
-      else if (action === "still") setFrame(restingScene(m).frames[0]);
+      // 視差効果を減らすとき: 動かさず、右下（案内の右隣）で一息つく場面の 1 コマ目に止まる
+      else if (action === "still") show(m, "sigh")(restingScene(m).frames[0]);
       else if (action === "push") push(m);
       else bye(m);
     }),
@@ -186,15 +192,23 @@ export function MascotCarrier(props: {
 
   return (
     <Show when={frame()}>
-      {(src) => (
+      {(shown) => (
         <div
           ref={(e) => (charEl = e)}
           class={styles.mascot}
           data-overlay=""
-          style={{ height: `${MASCOT_HEIGHT}px` }}
+          style={{
+            height: `${MASCOT_HEIGHT}px`,
+            "--leader-menu-mascot": `${mascotSpace(mascot()?.aspect ?? 1)}px`,
+          }}
           aria-hidden="true"
         >
-          <img src={src()} alt="" draggable={false} />
+          <img
+            src={shown().src}
+            data-flip={shown().flip ? "" : undefined}
+            alt=""
+            draggable={false}
+          />
         </div>
       )}
     </Show>
