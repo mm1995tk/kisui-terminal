@@ -187,8 +187,9 @@
 
   /* == Window の余白 == */
 
-  /* Window の端と、サイドバー・Pane の間。すき間の設定（--pane-gap）がこれより狭ければ、それに合わせる。panes.ts の WINDOW_EDGE と同じ */
-  --window-edge: min(4px, var(--pane-gap));
+  /* Window の端と、サイドバー・Pane の間。Pane どうしの間より広くする。すき間の設定（--pane-gap）が狭ければその 2 倍までで、0 なら無くす。
+     panes.ts の windowEdge と同じ決まり */
+  --window-edge: min(var(--space-8), calc(var(--pane-gap) * 2));
   /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。殻の clipboard_popup.rs の MARGIN と同じ */
   --popup-margin: 48px;
   /* サイドバーと Pane の間。境目だと分かるように、いつも Pane どうしの間より広くする。panes.ts の sidebarGap と同じ決まり */

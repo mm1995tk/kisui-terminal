@@ -62,13 +62,15 @@ function gridMinWidth(
   );
 }
 
-/** Window の端と、サイドバー・Pane の間（px）。すき間の設定がこれより狭ければ、それに合わせる（tokens.css の --window-edge）。 */
-export const WINDOW_EDGE = 4;
+/**
+ * Window の端と、サイドバー・Pane の間（px）。Pane どうしのすき間 gap より広く、Pane の並びを Window の縁から離す（tokens.css の --window-edge）。
+ * すき間を無くす設定なら、ここも無くなる。狭くする設定では、すき間の 2 倍までにする。
+ */
+export const windowEdge = (gap: number): number => Math.min(8, gap * 2);
 /** サイドバーと Pane の間（px）。Pane どうしのすき間 gap より、いつも同じだけ広い（tokens.css の --sidebar-gap）。 */
 export const sidebarGap = (gap: number): number => gap + 6;
 /** Window の幅のうち、サイドバーの幅にも、Pane を並べる場所にも入らない分（layout.css・sidebar.css の余白）。 */
-const margins = (gap: number): number =>
-  Math.min(WINDOW_EDGE, gap) * 2 + sidebarGap(gap);
+const margins = (gap: number): number => windowEdge(gap) * 2 + sidebarGap(gap);
 
 /** プロキシのパネルを開いている間、パネルが右の欄から取る幅（content/proxy/ProxyPanel.module.css・layout.css の --proxy-panel-w: clamp(280px, 45%, 70%)）の、いちばん狭い幅（px）。 */
 export const PROXY_PANEL_MIN_WIDTH = 280;

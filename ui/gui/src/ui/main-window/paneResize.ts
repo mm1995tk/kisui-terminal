@@ -30,7 +30,7 @@ import {
   sizeOf,
   withoutSize,
   withSize,
-  WINDOW_EDGE,
+  windowEdge,
   type Border,
   type PaneSizes,
 } from "./panes.ts";
@@ -305,7 +305,7 @@ export function createPaneResize(deps: {
     // （面の端の位置は、覚えた値ではなく画面に出ているつまみの左端から取る。Window が狭いと CSS が幅を縮めているため）
     const grab =
       e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left;
-    const edge = Math.min(WINDOW_EDGE, paneGap());
+    const edge = windowEdge(paneGap());
     trackPointer(border, e, (ev) => {
       const r = box.getBoundingClientRect();
       changeSizes(
