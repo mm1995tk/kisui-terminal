@@ -93,7 +93,7 @@ Mac の Cmd+W の補足（#111）：PDF のペインは iframe で、ペイン�
 
 ### 1.5 動画のペイン
 
-動画のペイン（`.video-cell`）にフォーカスがあるとき。`Ctrl`・`Alt`・`Cmd` を押したキーは受けない（全体のキーなどに回る）。
+動画のペインにフォーカスがあるとき。`Ctrl`・`Alt`・`Cmd` を押したキーは受けない（全体のキーなどに回る）。
 
 | どこで       | Mac のキー    | Linux のキー  | 動き                             | 定義の場所                                                           |
 | ------------ | ------------- | ------------- | -------------------------------- | -------------------------------------------------------------------- |
@@ -211,7 +211,7 @@ Detached Window（タブを 1 つ表示する別の Window）では、リーダ�
 | ターミナルのペイン                   | URL を Cmd+Shift+クリック（Mac）/ Ctrl+Shift+クリック（Linux）                      | Cmd+クリックと同じ（マウスの報告を有効にしたアプリが動いていても届く）                                                             | `features/urlOpen.ts`                                                                                                     |
 | ターミナルのペイン                   | URL を Cmd+Option+クリック（Mac）/ Ctrl+Alt+クリック（Linux）。Shift を足しても同じ | 内蔵ブラウザの有無にかかわらず、OS 既定のブラウザで開く（#203）                                                                    | `features/urlOpen.ts`                                                                                                     |
 | ターミナルのペイン                   | OS からテキストやファイルをドロップ                                                 | 受け付けているプログラムにだけ渡す（受け付けていなければ何もしない）。ほかのペイン・Dialog へのドロップは断る                      | `apps/terminal/ui/TerminalView.tsx:218`・`apps/terminal/ui/TerminalView.tsx:236`・`index.tsx:10`                          |
-| ペイン（ターミナル・動画・ファイル） | ペインを押す                                                                        | そのペインに GUI のフォーカスを移す                                                                                                | `apps/media/ui/VideoView.tsx:65`・`apps/media/ui/FileView.tsx:89`・`apps/terminal/ui/TerminalView.tsx:355`（`onFocusIn`） |
+| ペイン（ターミナル・動画・ファイル） | ペインを押す                                                                        | そのペインに GUI のフォーカスを移す                                                                                                | `ui/modules/apps/AppFrame.tsx`・`apps/terminal/ui/TerminalView.tsx:355`（`onFocusIn`） |
 
 ### 2.2 Pane border とリサイズ
 
@@ -242,8 +242,8 @@ Detached Window（タブを 1 つ表示する別の Window）では、リーダ�
 
 | どこで                            | 操作     | 動き                 | 定義の場所                       |
 | --------------------------------- | -------- | -------------------- | -------------------------------- |
-| 動画のペインの ×                  | クリック | 動画のペインを閉じる | `apps/media/ui/VideoView.tsx:76` |
-| ファイル（画像・PDF）のペインの × | クリック | ペインを閉じる       | `apps/media/ui/FileView.tsx:100` |
+| 動画のペインの ×                  | クリック | 動画のペインを閉じる | `apps/media/ui/FileBar.tsx` |
+| ファイル（画像・PDF）のペインの × | クリック | ペインを閉じる       | `apps/media/ui/FileBar.tsx` |
 
 動画のペインのシークバー・音量など、`<video>` の部品は WebView の既定の動き。
 

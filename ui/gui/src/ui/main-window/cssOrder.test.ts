@@ -150,7 +150,7 @@ describe("メインウィンドウの CSS の並び", () => {
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",
       // Tab に置く App の Pane の枠（CSS Modules なので、クラス名はほかと重ならない）
-      "ui/modules/apps/TabAppPane.module.css",
+      "ui/modules/apps/AppFrame.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // 空のタブの画面（CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/EmptyTab.module.css",
@@ -164,6 +164,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/db/ui/DbTabView.module.css",
       // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/tree/DbTree.module.css",
+      // 画像・動画・PDF のペイン（CSS Modules なので、クラス名はほかと重ならない）
+      "#apps/media/ui/media.module.css",
       // 設定の Dialog。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/settings/SettingsDialog.module.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）
