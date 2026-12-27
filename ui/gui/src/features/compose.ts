@@ -87,7 +87,7 @@ import {
   createRestoreDetached,
   type RestoreDetachedOs,
 } from "./workspaces/restoreDetached.ts";
-import { layoutPanes } from "#base/panes/tree.ts";
+import { layoutPanes } from "../panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
 import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";

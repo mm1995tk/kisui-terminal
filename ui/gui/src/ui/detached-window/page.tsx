@@ -2,7 +2,7 @@
 // 設計は docs/design/detached-window.md。Window を作る・閉じる・前に出すのは Tauri の側（detached_window.rs）。
 //
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
-// ページ（#608）・DB（#611）を、Main Window と同じ土台（base/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
+// ページ（#608）・DB（#611）を、Main Window と同じ土台（ui/gui/src/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
 // - ターミナルは、Main Window と同じ部品（apps/terminal/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
@@ -29,8 +29,8 @@ import {
   type JSX,
 } from "solid-js";
 
-import type { PaneContent } from "#base/panes/app.ts";
-import { PaneGrid } from "#base/panes/PaneGrid.tsx";
+import type { PaneContent } from "../../panes/app.ts";
+import { PaneGrid } from "../../panes/PaneGrid.tsx";
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
 import { pageTookKeys } from "#apps/browser/ui/pageKeys.ts";
 import { IS_MAC, type KeyLike } from "../../features/commands/guiKeys.ts";

@@ -11,7 +11,7 @@
 import { batch, createSignal, untrack } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
-import type { PaneLayout, SplitDir } from "#base/panes/tree.ts";
+import type { PaneLayout, SplitDir } from "../../panes/tree.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
 import {

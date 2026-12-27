@@ -26,7 +26,7 @@ export interface PlateRect {
 /** サイドバーの面。Window の高さにだけ付いて変わる。 */
 export const SIDEBAR_GROWTH: Growth = { x: 0, y: 0, w: 0, h: 1 };
 
-/** Pane の帯の面。Pane の場所（base/panes/place.ts の panePlace が作る CSS の値）の割合で決まる。grid は、Pane の並びが、Window の幅の変わった分のどれだけを受けるか。 */
+/** Pane の帯の面。Pane の場所（ui/gui/src/panes/place.ts の panePlace が作る CSS の値）の割合で決まる。grid は、Pane の並びが、Window の幅の変わった分のどれだけを受けるか。 */
 export function barGrowth(
   place: { left: string; top: string; width: string },
   grid = 1,
