@@ -21,8 +21,8 @@ var apps = cli.Apps{
 		Commands: db.Commands(),
 	},
 	"editor": {
-		Run: func(args []string, in io.Reader, out io.Writer) int {
-			return editor.Run(args, in, out, os.Stderr, server.AppUnsavedLine)
+		Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+			return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
 		},
 		Backend:  nil,
 		Commands: nil,

@@ -1002,6 +1002,8 @@ export interface Notifications {
     code: number;
     error: string;
   };
+  /** App が自分から終わり、入っている版で始め直した。pid は新しい App のもの。app.open し直して、全部をもらい直す */
+  "app.again": { workspaceId: WorkspaceId; id: string; pid: number };
   "term.output": { termId: TermId; seq: number; data: string };
   /** `code` は、`kisui serve` が引き継いだシェル（その子でない）では分からないので無い。 */
   "term.exit": { termId: TermId; code?: number; signal?: string };

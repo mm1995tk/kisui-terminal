@@ -55,7 +55,7 @@ func build() core.Build {
 func noHost() Host {
 	return Host{
 		Started: func(*core.Core, func(any)) func() { return func() {} }, Focused: func() {},
-		Unsaved: func(bool) []byte { return nil }, End: nil,
+		Unsaved: func(bool) []byte { return nil }, Again: nil, Left: nil, End: nil,
 	}
 }
 

@@ -24,12 +24,22 @@ import (
 // workspace of the pane.
 const EnvWorkspace = "KISUI_WORKSPACE"
 
+// Lines are the lines, with their line ends, that an App writes on out for the
+// terminal's server and not for the window.
+type Lines struct {
+	// Unsaved says whether there are changes that closing the pane would lose.
+	Unsaved func(on bool) []byte
+	// Again asks to start the App again, in the version that is installed by then,
+	// once it has ended, and to hand left to it.
+	Again func(left []byte) []byte
+}
+
 // Run shows the folder or the file that args name on in and out until the person
 // closes it or in ends, and returns the exit code. What keeps it from starting,
 // a mistake in the settings among others, is told on problems, and nothing on
-// out. unsaved is the line of out that says whether there are changes that
-// closing the pane would lose.
-func Run(args []string, in io.Reader, out, problems io.Writer, unsaved func(on bool) []byte) int {
+// out. left is what the editor whose place this one takes handed on (Lines.Again),
+// or nil.
+func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
 	a, err := start.Parse(args)
 	if err != nil {
 		cfg, _ := core.LoadConfig(".", start.ConfigOptions()) // for the language
@@ -51,7 +61,11 @@ func Run(args []string, in io.Reader, out, problems io.Writer, unsaved func(on b
 			return nil, err
 		}
 		root = dir
-		return core.New(p, dir, a.File, start.Build())
+		file := a.File
+		if left != nil {
+			file = "" // what was open is in left
+		}
+		return core.New(p, dir, file, start.Build())
 	}
 	link := linkIn("", "")
 	started := func(c *core.Core, send func(any)) func() {
@@ -71,7 +85,7 @@ func Run(args []string, in io.Reader, out, problems io.Writer, unsaved func(on b
 	end := make(chan os.Signal, 1)
 	signal.Notify(end, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(end)
-	host := gui.Host{Started: started, Focused: func() { link.take() }, Unsaved: unsaved, End: end}
+	host := gui.Host{Started: started, Focused: func() { link.take() }, Unsaved: lines.Unsaved, Again: lines.Again, Left: left, End: end}
 	if err := gui.Serve(open, in, out, host); err != nil {
 		fmt.Fprintln(problems, start.ErrText(err))
 		return 1

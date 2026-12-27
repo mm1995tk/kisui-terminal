@@ -27,6 +27,7 @@ func badProject(t *testing.T) (dir, file string) {
 func TestNewFailsOnConfigMistake(t *testing.T) {
 	dir, file := badProject(t)
 	testFront2 := testFront{
+		left:        nil,
 		c:           nil,
 		w:           0,
 		h:           0,

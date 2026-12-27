@@ -10,6 +10,7 @@ package server
 // 引き継ぎではその fd を渡す（apphandover.go）。
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -40,12 +41,14 @@ type appManager struct {
 	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
 	// leaving は、自分で終わって、まだペインの後片付け（app.finish）が済んでいない App。引き継ぎは、済むまで待つ
 	leaving map[*app]struct{}
-	runs    map[string]*appRun // App のペインが無くなるのを待っているプログラム（apprun.go）。ペインの id で持つ
-	closed  bool               // shutdown が始まった。以後は始めない
+	// left は、始め直すことを頼んで終わった App（AppAgainLine）が残したもの。次にそのペインの App を始めるときに渡す。ペインの id で持つ
+	left   map[string][]byte
+	runs   map[string]*appRun // App のペインが無くなるのを待っているプログラム（apprun.go）。ペインの id で持つ
+	closed bool               // shutdown が始まった。以後は始めない
 }
 
 func newAppManager(srv *Server) *appManager {
-	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, runs: map[string]*appRun{}, closed: false}
+	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, left: map[string][]byte{}, runs: map[string]*appRun{}, closed: false}
 }
 
 // open は、ペイン e の App を（動いていなければ始めて）返す。
@@ -93,6 +96,21 @@ func (m *appManager) unsavedIn(wsID string) bool {
 	return slices.ContainsFunc(m.all(), func(a *app) bool { return a.wsID == wsID && m.unsaved(a.id) })
 }
 
+// startAgain は、始め直すことを頼んで終わった a（AppAgainLine）のペインで、App を始め、Window に知らせる。ペインがもう無ければ、
+// 何もしない。
+func (m *appManager) startAgain(a *app) error {
+	e, ok := m.srv.ws.extraOf(a.wsID, a.id)
+	if !ok {
+		return nil
+	}
+	n, err := m.open(a.wsID, e)
+	if err != nil {
+		return err
+	}
+	m.srv.notifyOwner("app.again", map[string]any{"workspaceId": a.wsID, "id": a.id, "pid": n.process.Pid})
+	return nil
+}
+
 // start は、ペイン e の App のプロセスを始める。まだ読み書きはしない（app.run で始める）。
 func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	exe, err := executable()
@@ -116,7 +134,12 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 			l.Env = append(l.Env, "PATH="+e.EnvPath)
 		}
 	}
-	cmd := exec.Command(exe, append([]string{"app", e.App}, l.Args...)...)
+	args := append([]string{e.App}, l.Args...)
+	left, resumes := m.left[e.ID]
+	if resumes {
+		args = append([]string{AppResumeFlag}, args...)
+	}
+	cmd := exec.Command(exe, append([]string{"app"}, args...)...)
 	cmd.Dir = l.Dir
 	cmd.Env = append(slices.Clone(l.Env), "PWD="+l.Dir, EnvAppWorkspace+"="+wsID)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = theirs, theirs, stderr
@@ -127,7 +150,12 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 		return nil, err
 	}
 	m.srv.log.Info("app started", "app", e.App, "id", e.ID, "pid", cmd.Process.Pid, "workspace", wsID)
-	return newApp(m, wsID, e.ID, mine, stderr, cmd, cmd.Process), nil
+	a := newApp(m, wsID, e.ID, mine, stderr, cmd, cmd.Process)
+	if resumes {
+		delete(m.left, e.ID) // 渡すのは 1 度だけ。読めずに落ちる App も、もう一度始めれば動く
+		a.queue = append(bytes.Clone(left), '\n')
+	}
+	return a, nil
 }
 
 // close は、ペイン id の App を終わらせる（待たない）。ペインが無くなるのを待っているプログラムには、App が終わったら（app.finish）、
@@ -135,6 +163,7 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 func (m *appManager) close(id string) {
 	m.mu.Lock()
 	a, r := m.m[id], m.runs[id]
+	delete(m.left, id)
 	if a != nil {
 		m.closeLocked(a)
 	}
@@ -184,8 +213,8 @@ func (m *appManager) waitEnding() {
 	}
 }
 
-// ended は、App a が終わった。ペインを閉じて終わらせたもので（close のあとで）なければ true で、ペインの後片付けが済んだら settled を呼ぶ。
-func (m *appManager) ended(a *app) bool {
+// ended は、App a が code で終わった。ペインを閉じて終わらせたもので（close のあとで）なければ true で、ペインの後片付けが済んだら settled を呼ぶ。
+func (m *appManager) ended(a *app, code int) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.ending, a)
@@ -194,6 +223,9 @@ func (m *appManager) ended(a *app) bool {
 	}
 	delete(m.m, a.id)
 	m.leaving[a] = struct{}{}
+	if a.again != nil && code == 0 {
+		m.left[a.id] = a.again
+	}
 	return true
 }
 

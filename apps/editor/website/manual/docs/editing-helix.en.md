@@ -135,7 +135,9 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
 | `Space w` window | `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
 | `Space o` settings | `t` switch the theme, `r` reload the config files, `f` ask whether to trust the folder |
-| `Space q` quit | `q` quit (refuses while files have unsaved changes), `Q` quit without saving, `w` save all and quit |
+| `Space q` quit | `q` quit (refuses while files have unsaved changes), `Q` quit without saving, `w` save all and quit, `r` restart in the newest version (below) |
+
+`Space q r` is only in a pane of kisui-terminal. When you update kisui-terminal, an editor that is open goes on running as the version it was started in. `Space q r` replaces it with the version that is installed now, in the same pane. The open files, the cursor, the selection, the scroll position, the split, the file tree and diff mode come back. It refuses while files have unsaved changes or a review has comments you have not sent. The undo history does not come back, and a Claude Code connected to the editor has to be connected again.
 
 ## Insert mode
 

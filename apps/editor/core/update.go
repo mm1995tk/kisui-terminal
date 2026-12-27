@@ -8,7 +8,7 @@ import (
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
-// KeyReleased, ReleasesReported, Sizes, Layout), brings the state up to date (transients,
+// KeyReleased, ReleasesReported, RestartReported, Sizes, Layout), brings the state up to date (transients,
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
 func (a *Core) Update(msg any) []Effect {
@@ -45,6 +45,8 @@ func (a *Core) handle(msg any) []Effect {
 		return a.HandleEvent(msg)
 	case ReleasesReported:
 		a.releases = msg.On
+	case RestartReported:
+		a.restarts = msg.On
 	case KeyReleased:
 		a.Helix.Hold.Released(msg.Key)
 		a.lineFlipRelease(msg.Key)

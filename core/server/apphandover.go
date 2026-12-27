@@ -4,6 +4,7 @@ package server
 // 渡すので、メッセージは抜けず、途中で切れもしない。
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -35,6 +36,8 @@ type handoverApp struct {
 	ExitCode *int `json:"exitCode,omitempty"`
 	// Leaves は、App が自分から終わることを知らせた（app.leaves）
 	Leaves bool `json:"leaves,omitempty"`
+	// Again は、終わったら始め直すことを頼んだ App が残したもの（app.again）
+	Again json.RawMessage `json:"again,omitempty"`
 	// Gone は、プロセスがもう終わっている（残りを読んでいる途中）。新しい serve は、使い回されうる PID のプロセスに触らない
 	Gone bool `json:"gone,omitempty"`
 	// Unsaved は、保存していないものがある（app.unsaved）
@@ -84,14 +87,22 @@ func (m *appManager) unsettled() []*app {
 }
 
 // pauseApps は App の読み書きを止める。終わった App は、ペインを閉じ終えるまで待つ（ペインだけを次の serve に渡さないように）。
+// 待つ間に始め直した App（AppAgainLine）も止める。
 func (s *Server) pauseApps(undo *undoList) error {
-	for _, a := range s.apps.unsettled() {
-		undo.add(a.unfreeze)
-		if err := a.freeze(); err != nil {
-			return err
+	frozen := map[*app]bool{}
+	for {
+		rest := slices.DeleteFunc(s.apps.unsettled(), func(a *app) bool { return frozen[a] })
+		if len(rest) == 0 {
+			return nil
+		}
+		for _, a := range rest {
+			frozen[a] = true
+			undo.add(a.unfreeze)
+			if err := a.freeze(); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
 }
 
 // collectApps は、止めた App を渡す形にする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
@@ -104,7 +115,7 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 		h := handoverApp{
 			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
 			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode), Gone: isClosed(a.gone),
-			Unsaved: a.unsaved, Leaves: a.leaves,
+			Unsaved: a.unsaved, Leaves: a.leaves, Again: a.again,
 		}
 		a.mu.Unlock()
 		var err error
@@ -142,6 +153,7 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 		}
 		a := newApp(s.apps, h.Workspace, h.ID, conn, stderr, nil, p)
 		a.queue, a.partial, a.received, a.unsaved, a.leaves = h.Queue, h.Partial, h.Received, h.Unsaved, h.Leaves
+		a.again = h.Again
 		if h.ExitCode != nil {
 			a.exitCode = *h.ExitCode
 		}

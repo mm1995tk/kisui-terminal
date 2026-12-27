@@ -41,15 +41,16 @@ func TestRunApp(t *testing.T) {
 		return string(b)
 	}
 	os.Stdin, os.Stdout, os.Stderr = open("in", "{}\n"), open("out", ""), open("err", "")
-	installed = Apps{"noprogram": {Run: nil, Backend: nil, Commands: nil}, "cat": {Backend: nil, Commands: nil, Run: func(args []string, in io.Reader, out io.Writer) int {
+	installed = Apps{"noprogram": {Run: nil, Backend: nil, Commands: nil}, "cat": {Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		fmt.Println("a stray line")
 		if b, err := io.ReadAll(os.Stdin); err != nil || len(b) > 0 {
 			t.Errorf("os.Stdin has the messages: %q %v", b, err)
 		}
+		_, _ = out.Write(left)
 		_, _ = io.Copy(out, in)
 		return len(args)
 	}}}
-	if code := runApp("cat", []string{"a", "b", "c"}); code != 3 {
+	if code := runApp([]string{"cat", "a", "b", "c"}); code != 3 {
 		t.Errorf("exit code %d", code)
 	}
 	if got, want := read("out"), "{}\n"+server.AppExitLine(3); got != want {
@@ -58,10 +59,23 @@ func TestRunApp(t *testing.T) {
 	if got := read("err"); got != "a stray line\n" {
 		t.Errorf("stderr %q", got)
 	}
-	if code := runApp("noprogram", nil); code != 1 {
+	if code := runApp([]string{"noprogram"}); code != 1 {
 		t.Errorf("an app without a program: %d", code)
 	}
-	if code := runApp("nope", nil); code != 1 || !strings.Contains(read("err"), dict.Current().AppUnknown("nope")) {
+	// one that takes the place of another gets what that one left before the messages
+	installed["again"] = App{Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+		rest, _ := io.ReadAll(in)
+		fmt.Fprintf(out, "%q then %q, %q\n", left, rest, args)
+		return 0
+	}}
+	os.Stdin, os.Stdout = open("in", "{\"was\":1}\n{}\n"), open("out", "")
+	if code := runApp([]string{server.AppResumeFlag, "again", "a"}); code != 0 {
+		t.Errorf("exit code %d", code)
+	}
+	if got, want := read("out"), `"{\"was\":1}\n" then "{}\n", ["a"]`+"\n"+server.AppExitLine(0); got != want {
+		t.Errorf("an app that takes the place of another wrote %q, want %q", got, want)
+	}
+	if code := runApp([]string{"nope"}); code != 1 || !strings.Contains(read("err"), dict.Current().AppUnknown("nope")) {
 		t.Errorf("an unknown app: %d, stderr %q", code, read("err"))
 	}
 }
@@ -69,7 +83,7 @@ func TestRunApp(t *testing.T) {
 // What an App has reaches kisui: its commands are in the help after those of
 // kisui on the tabs, and only the ones with a program or a backend are listed.
 func TestAppsParts(t *testing.T) {
-	run := func([]string, io.Reader, io.Writer) int { return 0 }
+	run := func([]string, []byte, io.Reader, io.Writer) int { return 0 }
 	apps := Apps{
 		"b": {Run: run, Backend: nil, Commands: nil},
 		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, New: nil}, Commands: []subcommand.Command{

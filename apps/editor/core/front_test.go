@@ -23,6 +23,7 @@ type testFront struct {
 	selCopied   int
 	urls        []URLToOpen
 	exited      bool
+	left        []byte // what Restart was given
 	termKeys    []keys.Key
 	termRuns    []string
 	termPasted  []string
@@ -37,6 +38,7 @@ type testFront struct {
 func (f *testFront) WriteClipboard(s string) { f.clip = s }
 func (f *testFront) OpenURL(u URLToOpen)     { f.urls = append(f.urls, u) }
 func (f *testFront) Exit()                   { f.exited = true }
+func (f *testFront) Restart(left []byte)     { f.left = left }
 
 func (f *testFront) ShowSide(on bool) { f.side = on; f.push() }
 func (f *testFront) ShowTerm(on bool) {
@@ -136,6 +138,7 @@ func (f *testFront) editRows() int {
 func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 	t.Helper()
 	testFront2 := testFront{
+		left:        nil,
 		w:           w,
 		h:           h,
 		side:        true,
@@ -166,6 +169,7 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 // until a test sets one (resized).
 func newCoreAt(dir, file string) *Core {
 	testFront2 := testFront{
+		left:        nil,
 		side:        true,
 		c:           nil,
 		w:           0,
@@ -195,6 +199,7 @@ func newCoreAt(dir, file string) *Core {
 // newSingleCore is NewSingle's Core.
 func newSingleCore(file string) (*Core, error) {
 	testFront2 := testFront{
+		left:        nil,
 		c:           nil,
 		w:           0,
 		h:           0,

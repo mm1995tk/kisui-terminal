@@ -1171,6 +1171,20 @@ func (b *Buffer) GoBack(s Spot) {
 	b.Settle()
 }
 
+// Place puts the cursor of b at cur, with what it selects from anchor on (nil:
+// nothing), and its scroll at top and left. They may be from another time: what
+// is outside of the text is brought into it.
+func (b *Buffer) Place(cur Pos, anchor *Pos, top, left int) {
+	b.extra, b.Anchor = nil, nil
+	b.Cur = b.ClampPos(cur)
+	if anchor != nil {
+		a := b.ClampPos(*anchor)
+		b.Anchor = &a
+	}
+	b.syncWant()
+	b.ScrollRow, b.ScrollCol = clampInt(top, 0, len(b.Lines)-1), max(0, left)
+}
+
 // ---- helpers ----
 
 // NarrowAmbiguous has the characters of ambiguous width (→, …, ●, ※) measured as

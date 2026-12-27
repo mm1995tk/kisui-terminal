@@ -73,7 +73,7 @@ const METHODS: &[(&str, &[&str])] = &[
 /// Detached Window の画面が送れる、App のペインの知らせ。
 const APP_NOTES: &[&str] = &["app.ack", "app.leave"];
 /// Detached Window の画面に渡せる、App の通知。
-const APP_EVENTS: &[&str] = &["app.message", "app.exit"];
+const APP_EVENTS: &[&str] = &["app.message", "app.exit", "app.again"];
 
 /// Detached Window の画面に渡せる、ターミナルの通知。
 const EVENTS: &[&str] = &["term.output", "term.exit", "term.title"];
@@ -815,6 +815,10 @@ mod tests {
         let app = |method: &str, ws: &str, id: &str| json!({ "kind": "app", "method": method, "params": { "workspaceId": ws, "id": id } });
         assert_eq!(
             check_to_detached(&mut p, &app("app.message", "ws1", "x1")),
+            Ok(())
+        );
+        assert_eq!(
+            check_to_detached(&mut p, &app("app.again", "ws1", "x1")),
             Ok(())
         );
         for msg in [

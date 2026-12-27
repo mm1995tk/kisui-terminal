@@ -43,6 +43,7 @@ type Core struct {
 	Cfg      *config.Config
 	port     Port // the UI's side of what the core cannot do itself (New)
 	releases bool // the terminal reports key releases (the ReleasesReported input)
+	restarts bool // the UI can start the editor again (the RestartReported input)
 	Lsp      *lsp.Manager
 	Focus    Focus
 	Explorer *explorer.Tree // the file tree (explorer.go)
@@ -167,6 +168,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		},
 		keyHelp:  0,
 		releases: false,
+		restarts: false,
 		Tabs:     panes.State[*Tab]{},
 		jumps:    jumplist.List{},
 		Repo:     worktree.Repo{Top: "", Branch: ""},
