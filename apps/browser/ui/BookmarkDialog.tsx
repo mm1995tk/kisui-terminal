@@ -1,17 +1,17 @@
 // 内蔵ブラウザのブックマークの一覧（#205。ブラウザのタブの Dialog の B）。字を打って題か URL で絞り込み、Enter で今のワークスペースの新しいタブに開く。
 // Ctrl+D で、選んでいるものを、その行の中で確かめてから消す（ConfirmInline.tsx。聞いている間、入力欄は字を受けない）。キーの判定は bookmarks.ts の bookmarkKey、`?` の一覧の表は placeKeys.ts の bookmarks。
 // 見た目はクリップボードの履歴（ClipboardHistoryDialog.tsx）と同じカードの一覧。
-import { createScrollSelected } from "#gui/ui/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { leaderKeyName } from "#gui/features/commands/commands.ts";
-import { ModalCard, CardBody, CardTitle } from "#gui/ui/components/Card.tsx";
-import { ConfirmInline } from "#gui/ui/components/ConfirmInline.tsx";
-import { takeConfirmKey } from "#gui/ui/components/confirmKey.ts";
+import { ModalCard, CardBody, CardTitle } from "#ui-kit/components/Card.tsx";
+import { ConfirmInline } from "#ui-kit/components/ConfirmInline.tsx";
+import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
 import { confirmFooter } from "#gui/ui/modules/commands/confirmFooter.ts";
-import { Badge } from "#gui/ui/components/Badge.tsx";
-import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
 import { bookmarkDialogFooter, canDeleteRow } from "./bookmarkFooter.ts";
 import { moveSelection } from "#gui/features/clipboard/history.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
@@ -24,7 +24,7 @@ import {
   type FirefoxNode,
 } from "../features/bookmarkTree.ts";
 import "./browser.css";
-import { Input } from "#gui/ui/components/Field.tsx";
+import { Input } from "#ui-kit/components/Field.tsx";
 
 /** 一覧の 1 行（フォルダか、ブックマーク）。フォルダは深さだけ字下げする。 */
 function BookmarkDialogRow(props: {
@@ -55,6 +55,7 @@ function BookmarkDialogRow(props: {
             ask={T("confirm.delete")}
             label={T("confirm.deleteLabel", { name: name() })}
             yes={T("confirm.keys.delete")}
+            no={T("confirm.keys.no")}
             onYes={() => props.onConfirm(true)}
             onNo={() => props.onConfirm(false)}
           />

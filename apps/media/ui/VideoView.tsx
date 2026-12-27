@@ -1,4 +1,4 @@
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createEffect, Match, onCleanup, Switch, type JSX } from "solid-js";
 

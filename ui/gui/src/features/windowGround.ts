@@ -72,7 +72,7 @@ export interface WindowGroundOs {
   image: () => Promise<Uint8Array>;
 }
 
-/** 画像の明るさ。上に置く面の色の濃さを決める（ui/components/glass.css の data-ground-tone） */
+/** 画像の明るさ。上に置く面の色の濃さを決める（ui-kit/components/glass.css の data-ground-tone） */
 export type GroundTone = "light" | "dark";
 
 /** 画素（RGBA の並び）の平均の明るさから、画像が明るいか暗いかを決める。 */

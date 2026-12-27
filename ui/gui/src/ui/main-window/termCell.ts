@@ -7,7 +7,7 @@
 
 import { createSignal } from "solid-js";
 
-import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "../styles/monoFont.ts";
+import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 
 /** 測れないとき（canvas が無い環境）の、11px の等幅の字のおよその幅。 */
 const FALLBACK_CELL_WIDTH = 7;

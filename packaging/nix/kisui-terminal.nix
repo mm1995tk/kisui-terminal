@@ -33,6 +33,8 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
+      # App と Window の両方が使う、画面の部品と見た目
+      ../../ui-kit
       # Tab に並べる App（apps/db と apps/media と apps/terminal は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/testFiles.ts

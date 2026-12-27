@@ -6,7 +6,7 @@
 // 動きの中身は run.ts の runCommand が id で受ける。docs/key-design.md の表も一緒に直す。
 // DOM には触らない（node --test で確かめられる）。
 
-import { isComposingKey } from "./ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "./guiKeys.ts";
 import { T } from "../../i18n/index.ts";
 import {

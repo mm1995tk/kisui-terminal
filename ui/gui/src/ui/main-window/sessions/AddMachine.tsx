@@ -2,13 +2,13 @@
 // ssh の行き先は、~/.ssh/config のホストの候補から選ぶか、打って入れる（打った文字で候補を絞る）。
 // 名前は空なら ssh の行き先を使う。「足す」で ssh につなぎ、つながったら呼んだ側がマシンを保存して Dialog を閉じる。
 // つないでいる最中は入力を止めて状態を出し、つなげなければ理由を出して、直して足し直せるようにする。
-import { createScrollSelected } from "../../components/scrollSelected.ts";
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import type { SessionState } from "../../../features/sessions/session.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import {
   ModalCard,
   CardBody,
@@ -16,11 +16,11 @@ import {
   CardText,
   CardError,
   CardActions,
-} from "../../components/Card.tsx";
+} from "#ui-kit/components/Card.tsx";
 import { listStep } from "../../../features/commands/placeKeys.ts";
 import { filterCandidates } from "../../../features/sessions/machines.ts";
 import { stateLabel } from "../../../features/sessions/status.ts";
-import { Field, Input } from "../../components/Field.tsx";
+import { Field, Input } from "#ui-kit/components/Field.tsx";
 
 /** 行の id（入力欄の aria-activedescendant で、選んでいる行を読み上げに伝える）。 */
 const optionId = (i: number) => `add-machine-option-${i}`;

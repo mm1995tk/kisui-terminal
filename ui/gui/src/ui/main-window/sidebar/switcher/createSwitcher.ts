@@ -6,14 +6,14 @@
 // キーは switcherKey.ts、決まりは docs/key-design.md。
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 
-import { createScrollSelected } from "../../../components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { startDrag } from "../drag.ts";
 import type { Row } from "../../../../features/workspaces/rows.ts";
 import type { RowEdit } from "./WorkspaceColumn.tsx";
 import type { SwitcherStart } from "../../../../features/commands/run.ts";
 import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
-import { takeConfirmKey } from "../../../components/confirmKey.ts";
+import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
 import { moveRow } from "../../../../features/sessions/machineList.ts";
 import { holdKey, switcherKey, type SwitcherState } from "./switcherKey.ts";
 import { createSwitcherColumns } from "./switcherColumns.ts";

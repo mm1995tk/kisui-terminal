@@ -10,8 +10,8 @@ import {
   helpRows,
   leaderKeyName,
 } from "../../../features/commands/commands.ts";
-import { KeyHints } from "../../components/KeyHints.tsx";
-import { ModalCard } from "../../components/Card.tsx";
+import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
+import { ModalCard } from "#ui-kit/components/Card.tsx";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import {
   isWindowPlace,

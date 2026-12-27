@@ -10,9 +10,9 @@ import { describe, it } from "node:test";
 
 const src = new URL("../../", import.meta.url);
 
-/** ファイルの場所。file は ui/gui/src からの相対か、根の apps/ の中（package.json の imports の #apps/…）。 */
+/** ファイルの場所。file は ui/gui/src からの相対か、根の apps/・ui-kit/ の中（package.json の imports の #apps/…・#ui-kit/…）。 */
 const urlOf = (file: string): URL =>
-  file.startsWith("#apps/")
+  /^#(apps|ui-kit)\//.test(file)
     ? new URL(`../../../${file.slice(1)}`, src)
     : new URL(file, src);
 
@@ -24,7 +24,7 @@ export function runtimeImports(text: string): string[] {
   return out;
 }
 
-/** entry（ui/gui/src からの相対か、#apps/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
+/** entry（ui/gui/src からの相対か、#apps/…・#ui-kit/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
 function cssOrder(entry: string): string[] {
   const seen = new Set<string>();
   const css: string[] = [];
@@ -38,7 +38,7 @@ function cssOrder(entry: string): string[] {
     const url = urlOf(file);
     if (!/\.tsx?$/.test(file) || !existsSync(url)) return;
     for (const spec of runtimeImports(readFileSync(url, "utf8")))
-      if (spec.startsWith("#apps/")) visit(spec);
+      if (/^#(apps|ui-kit)\//.test(spec)) visit(spec);
       else if (spec.startsWith("#gui/")) visit(spec.slice("#gui/".length));
       else if (spec.startsWith("."))
         visit(path.normalize(path.join(path.dirname(file), spec)));
@@ -105,27 +105,27 @@ describe("メインウィンドウの CSS の並び", () => {
   it("page.tsx からたどった CSS の順は、決めた並びのとおり", () => {
     assert.deepEqual(cssOrder("ui/main-window/page.tsx"), [
       // キー操作のヒント（.key-hint・.kbd の規則だけを持ち、置き場の Dialog の規則と重ならない）。キーの一覧の Key footer が先に読む
-      "ui/components/key-hints.css",
+      "#ui-kit/components/key-hints.css",
       // リキッドグラスの面（data-glass を付けた要素の、面・縁・影・字の色）。面を使う部品は、これらを自分では書かない
-      "ui/components/glass.css",
+      "#ui-kit/components/glass.css",
       // カードの決まり（Dialog・知らせ）。常駐ツールの画面と共に使うので、ビルドでは別のファイルになる
-      "ui/components/card.css",
+      "#ui-kit/components/card.css",
       "ui/modules/commands/KeyListDialog.module.css",
       "ui/main-window/notifications/CopiedToast.module.css",
       "ui/main-window/notifications/ScaleToast.module.css",
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
       // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む。サイドバーのタブの行から
-      "ui/components/confirm.css",
-      "ui/components/inline-input.css",
+      "#ui-kit/components/confirm.css",
+      "#ui-kit/components/inline-input.css",
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
-      "ui/modules/popup-menu/popup-menu.css",
+      "#ui-kit/components/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
       // Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Workspace switcher が読む KeyFooter から
-      "ui/components/key-footer.css",
+      "#ui-kit/components/key-footer.css",
       // Workspace switcher。サイドバーの中に出すので、サイドバーの規則に重ねる
       "ui/main-window/sidebar/switcher/switcher.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
-      "ui/components/button.css",
+      "#ui-kit/components/button.css",
       // Window の地と、その上の 2 枚の面の場所（.window-ground* の規則だけを持つ）
       "ui/modules/window-ground/window-ground.css",
       "ui/main-window/layout.css",
@@ -135,17 +135,17 @@ describe("メインウィンドウの CSS の並び", () => {
       "panes/pane-grid.css",
       "#apps/browser/ui/browser.css",
       // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
-      "ui/components/badge.css",
+      "#ui-kit/components/badge.css",
       // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
       "#apps/browser/ui/page-ask.css",
       "#apps/browser/ui/page-ground.css",
-      "ui/components/ProxyMark.module.css",
+      "ui/modules/pane-head/ProxyMark.module.css",
       // Pane の上の端の帯（.pane-head* の規則だけを持つ）。URL バーも同じ帯で、帯と違う所は browser.css が「.x > .y」の形で上書きする
-      "ui/components/pane-head.css",
+      "ui/modules/pane-head/pane-head.css",
       "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
-      "ui/styles/jetbrains-mono.css",
-      "ui/styles/symbols-nerd-font.css",
+      "#ui-kit/styles/jetbrains-mono.css",
+      "#ui-kit/styles/symbols-nerd-font.css",
       "#apps/terminal/ui/terminal.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",

@@ -2,13 +2,13 @@
 // ブラウザを出す場所の下の端に置き、ページの上に重なる（data-overlay。overlay.ts の OVERLAY_SELECTORS）。
 // 字を打つたびに探し（今の所から探し直す）、Enter で次、Shift+Enter で前へ。端では折り返す。Esc で閉じ、キーをページに戻す。
 // 探すのは殻（browser.rs の browser_find。WebKit の window.find）で、見つけた所はページの選択になる。
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
-import { isCancelKey } from "#gui/ui/components/cancelKey.ts";
+import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
 import { usePorts } from "#gui/ui/ports.ts";
-import { glass } from "#gui/ui/components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 import "./browser.css";
 
 /** 打ち終えるのを待つ時間（ミリ秒）。打つたびにページで探さないように。 */

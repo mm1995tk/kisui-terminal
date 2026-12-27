@@ -6,7 +6,10 @@ import { proposeDimensions } from "coneko-term";
 
 import { layoutRects } from "../../panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
-import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
+import {
+  TERM_PADDING_X,
+  TERM_SCROLLBAR_WIDTH,
+} from "#ui-kit/styles/monoFont.ts";
 import {
   MIN_TERM_COLS,
   PROXY_PANEL_MIN_WIDTH,

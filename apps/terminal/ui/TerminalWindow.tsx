@@ -14,12 +14,12 @@ import {
   CardBody,
   CardText,
   CardTitle,
-} from "#gui/ui/components/Card.tsx";
-import { Badge } from "#gui/ui/components/Badge.tsx";
-import { Kbd } from "#gui/ui/components/KeyHints.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
 import { stepMachine } from "#gui/features/sessions/machineStep.ts";
-import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
-import "#gui/ui/components/card.css";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import "#ui-kit/components/card.css";
 import {
   splitDirKey,
   splitTarget,

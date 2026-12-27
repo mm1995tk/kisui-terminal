@@ -6,7 +6,7 @@
 // Shortcut・マシン・キャラクター・DB の接続の行は、Enter でそれぞれの Dialog を開く（呼んだ側）。
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import {
   placeItem,
   type FooterItem,
@@ -26,16 +26,16 @@ import {
   type Written,
 } from "../../../features/settings/settings.ts";
 import { T, type Key } from "../../../i18n/index.ts";
-import { Badge } from "../../components/Badge.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
 import {
   CardError,
   CardText,
   CardTitle,
   ModalCard,
-} from "../../components/Card.tsx";
-import { takeConfirmKey } from "../../components/confirmKey.ts";
-import { KeyFooter, type FooterRow } from "../../components/KeyFooter.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
+import { KeyFooter, type FooterRow } from "#ui-kit/components/KeyFooter.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import { SettingControl } from "./SettingControl.tsx";

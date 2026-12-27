@@ -1,4 +1,4 @@
-// 行の中で確かめている間（ui/components/ConfirmInline.tsx）の、Dialog の Key footer（共通フッタ）に出す操作。
+// 行の中で確かめている間（ui-kit/components/ConfirmInline.tsx）の、Dialog の Key footer（共通フッタ）に出す操作。
 import type { FooterRow } from "../../../features/commands/placeKeys.ts";
 import { T } from "../../../i18n/index.ts";
 

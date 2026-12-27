@@ -4,7 +4,7 @@
 // Cmd+` は macOS が使うので使わない。
 // DOM には触らない（node --test で確かめられる）。
 
-import type { ComposingKeyLike } from "./ime.ts";
+import type { ComposingKeyLike } from "#ui-kit/ime.ts";
 
 /** KeyboardEvent のうち、ここで使う項目。 */
 export interface KeyLike extends ComposingKeyLike {

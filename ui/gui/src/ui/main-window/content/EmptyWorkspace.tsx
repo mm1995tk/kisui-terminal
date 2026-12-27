@@ -5,7 +5,7 @@
 import { T } from "../../../i18n/index.ts";
 import { onCleanup, type JSX } from "solid-js";
 
-import { KeyHints } from "../../components/KeyHints.tsx";
+import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
 import "../../../panes/pane.css";
 import styles from "./EmptyWorkspace.module.css";
 

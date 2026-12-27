@@ -28,7 +28,7 @@ import {
   type NewTabKey,
 } from "../features/newTab.ts";
 import { urlOrSearch } from "../features/tabs.ts";
-import { Badge } from "#gui/ui/components/Badge.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
 import "./browser.css";
 
 /** ブックマークが 1 つも出ないときの文（読めなかった・読み込み中・まだ無い・絞り込みに合わない）。 */

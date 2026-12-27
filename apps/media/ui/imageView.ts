@@ -4,7 +4,7 @@
 // 場所のキーなので、リーダーの木（commands.ts）には載せない。`?` の一覧に出す行は placeKeys.ts の表にあり、
 // 受ける判定（imageKey）と合っているかは placeKeys.test.ts が確かめる。
 
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 
 /** 倍率の下限と上限（ペインに収めた大きさを 1 とする）。 */

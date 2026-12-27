@@ -1,4 +1,4 @@
-//! Window の地。Window を透かして後ろのデスクトップを見せ、画面の「リキッドグラスの面」（ui/gui/src/ui/components/Glass.tsx の
+//! Window の地。Window を透かして後ろのデスクトップを見せ、画面の「リキッドグラスの面」（ui-kit/components/Glass.tsx の
 //! plate と bar）と同じ場所に、Apple のリキッドグラスの view を敷く。決まりは docs/design/design-system.md の「リキッドグラス」。
 //!
 //! - WebView の CSS（`backdrop-filter`）は、Window の後ろのデスクトップをぼかせない。そこで、面の後ろに OS の view を置く：

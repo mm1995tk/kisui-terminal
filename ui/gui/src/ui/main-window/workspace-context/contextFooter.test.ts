@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { confirmKey } from "../../components/confirmKey.ts";
+import { confirmKey } from "#ui-kit/components/confirmKey.ts";
 import {
   COMMON_KEYS,
   placeKeys,

@@ -3,7 +3,7 @@
 // ターミナルにキーが無い場所なので、シェルや shj のキーとはぶつからない。
 
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { listStep } from "#gui/features/commands/placeKeys.ts";
 import type { DbTreeAction } from "./tree.ts";
 

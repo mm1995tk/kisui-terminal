@@ -2,7 +2,7 @@
 // コマンドの表（commands.ts）が、Shortcut を文字列で持ち、案内の表示と実際の判定の両方にこれを使う。
 // DOM には触らない（node --test で確かめられる）。
 
-import { isComposingKey } from "./ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../i18n/index.ts";
 import type { KeyLike } from "./guiKeys.ts";
 

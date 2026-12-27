@@ -21,6 +21,7 @@
     "apps/editor/window",
     "apps/media",
     "apps/terminal",
+    "ui-kit",
     "ui/gui/src",
     "vite.config.ts",
     ".storybook"

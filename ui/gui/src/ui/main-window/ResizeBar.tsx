@@ -2,9 +2,9 @@
 // 効かないキーは出さない（Key footer と同じ決まり）。中身の決まりは resizeBar.ts、見た目の決まりは layout.css の .resize-bar。
 import type { JSX } from "solid-js";
 
-import { KeyHints } from "../components/KeyHints.tsx";
+import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
 import { resizeBarContent, type ResizeBarState } from "./resizeBar.ts";
-import { glass } from "../components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 
 /**
  * Resize bar。overPage のときは、内蔵ブラウザのページ（子の webview）の上に重なる印（data-overlay）を付ける
