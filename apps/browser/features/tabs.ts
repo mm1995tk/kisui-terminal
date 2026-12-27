@@ -46,9 +46,15 @@ export interface BrowserTab {
    * 127.0.0.1 のポート）。あれば、画面はそのポートをプロキシにして webview を作る（このタブだけの、ディスクに残さないデータを使う）。
    * 書き換わったら、webview を作り直す。覚えない（再起動したら、通していないタブに戻る）。ca はプロキシの認証局の証明書（PEM）で、
    * タブはこれに連なる証明書だけを受け入れる。loopback は、localhost などのページを開くときの別名（loopback.ts。知らない
-   * kisui serve なら無く、別名を使わない）
+   * kisui serve なら無く、別名を使わない）。machine は、その別名が指すマシン（通し始めたときの、ページの localhost のマシン）
    */
-  proxy?: { scope: string; port: number; ca?: string; loopback?: string };
+  proxy?: {
+    scope: string;
+    port: number;
+    ca?: string;
+    loopback?: string;
+    machine: string;
+  };
   /**
    * ページの favicon（#237。殻が読んだ 32×32 の PNG の data: URL）。無ければ・読み込み中は無し（サイドバーは地球のアイコンを出す）。
    * 覚えない（シークレットのタブの favicon をディスクに残さないため。どのタブも、ページを読み込めばまた取れる）
@@ -322,13 +328,13 @@ export function newTabId(random: () => number = Math.random): string {
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 /** `javascript:` などの、// の無い scheme（`localhost:3000` のようにポートが続くものは除く）。 */
 const BARE_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
-/** scheme の無い入力が、localhost・127.0.0.1・[::1] で始まるか（http で開く）。 */
+/** scheme の無い入力が、localhost・`*.localhost`・127.0.0.1・[::1] で始まるか（http で開く）。 */
 const isLocalHost = (s: string) =>
-  /^(localhost|127\.0\.0\.1|\[::1\])(?=$|[:/?#])/i.test(s);
+  /^((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(?=$|[:/?#])/i.test(s);
 
 /**
  * URL の入力欄に打ったものを、開く URL にする。開けないもの（http と https 以外・host が無い・ユーザー名とパスワード入り・
- * 空白や制御文字を含む）は null。scheme を省くと https（localhost・127.0.0.1・[::1] は http）にする。
+ * 空白や制御文字を含む）は null。scheme を省くと https（localhost・`dev-vm.localhost`・127.0.0.1・[::1] は http）にする。
  */
 export function normalizeUrl(input: string): string | null {
   const s = input.trim();

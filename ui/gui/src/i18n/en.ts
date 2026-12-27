@@ -243,6 +243,10 @@ export const en = {
   "err.cd.running": "No cd: a program is running",
   "err.url.open": "Could not open the URL",
   "err.url.scheme": "Only http and https URLs can be opened: {url}",
+  "err.url.otherMachine":
+    "A program on a remote machine can open only the localhost of its own machine: {url}",
+  "err.url.proxyMachine":
+    "This tab is recording the traffic of its own machine, so it cannot open the localhost of another machine: {url} (open it in a new tab)",
   "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",

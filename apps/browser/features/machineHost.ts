@@ -1,0 +1,129 @@
+// ssh 先のマシンの localhost を、マシンの名前の付いたホスト（`http://dev-vm.localhost:3000/`）で指す決まり（設計は
+// docs/design/browser-and-proxy.md の「マシンの名前の付いた localhost」）。DOM も Tauri も使わない（node --test で確かめられる）。
+//
+// 人に見せる URL も、ページが実際に開く URL も、このホストにする（ポートだけは、手元の待ち受けのもの）。`.localhost` で終わる名前は、
+// OS がこのマシン自身につなぎ、WebView が localhost と同じく安全な文脈（secure context）として扱う。ホストがマシンごとに違うので、
+// Cookie と保存したデータも、マシンごとに分かれる。手元のマシンの localhost は、`localhost` のまま。
+
+import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { isLoopback } from "./loopback.ts";
+
+/** ホストに使うマシン 1 台。 */
+export interface NamedMachine {
+  target: string;
+  /** 画面に出す名前 */
+  label: string;
+}
+
+/** ホストに書くマシンの名前の長さの上限（ホストの 1 区切りは 63 字まで。重なりを分ける字を足せるように、短くする） */
+const MAX_NAME = 40;
+
+/** マシンの名前を、ホストの 1 区切りに書ける字（英小文字・数字・`-`）だけにする。書ける字が無ければ ""。 */
+const slug = (label: string): string =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, MAX_NAME)
+    .replace(/^-+|-+$/g, "");
+
+/** 行き先から決まる短い字（FNV-1a）。名前がほかのマシンと重なるときに、見分けるために足す。 */
+function mark(target: string): string {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(target))
+    h = Math.imul(h ^ b, 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** ssh 先のマシンの行き先 → ホストに書く名前。どの 2 台も、違う名前になる。 */
+export function hostNames(
+  machines: readonly NamedMachine[],
+): ReadonlyMap<string, string> {
+  const remote = machines.filter((m) => m.target !== LOCAL);
+  const slugs = remote.map((m) => slug(m.label));
+  return new Map(
+    remote.map((m, i) => {
+      const s = slugs[i]!;
+      const alone = s !== "" && slugs.filter((x) => x === s).length === 1;
+      return [m.target, alone ? s : `${s || "machine"}-${mark(m.target)}`];
+    }),
+  );
+}
+
+/** URL の指す所。 */
+export interface Place {
+  /** つなぐマシン */
+  target: string;
+  /** そのマシンから見た URL（`http://localhost:3000/`） */
+  url: string;
+  /** 人に見せる URL（`http://dev-vm.localhost:3000/`） */
+  shown: string;
+}
+
+/** `*.localhost` の、`.localhost` より前。`localhost` そのものは ""。ほかのホストは undefined。 */
+function sub(hostname: string): string | undefined {
+  const h = hostname.replace(/\.$/, "");
+  if (h === "localhost") return "";
+  return h.endsWith(".localhost")
+    ? h.slice(0, -".localhost".length)
+    : undefined;
+}
+
+/** `localhost` と同じ所を指す、アドレスのホスト（open_url.rs の reaches_localhost と同じ） */
+const SAME_AS_LOCALHOST: ReadonlySet<string> = new Set([
+  "127.0.0.1",
+  "0.0.0.0",
+  "[::1]",
+]);
+
+const withHost = (u: URL, hostname: string): string => {
+  const v = new URL(u);
+  v.hostname = hostname;
+  return v.href;
+};
+
+/**
+ * マシン target のタブで url を開くとき、どのマシンの、どの URL かを決める。
+ *   - `dev-vm.localhost`（その前に区切りがあってもよい）は、タブのマシンによらず、dev-vm の localhost。
+ *   - ほかの localhost 系は、タブのマシンのもの。ssh 先なら、マシンの名前を付けて見せる。
+ *   - localhost 系でない URL は、そのまま。
+ */
+export function placeOf(
+  target: string,
+  url: string,
+  names: ReadonlyMap<string, string>,
+): Place {
+  const asIs = { target, url, shown: url };
+  if (!isLoopback(url)) return asIs;
+  const u = new URL(url);
+  const before = sub(u.hostname);
+  if (before !== undefined && before !== "") {
+    const at = before.lastIndexOf(".") + 1;
+    const last = before.slice(at);
+    for (const [t, name] of names)
+      if (name === last)
+        return {
+          target: t,
+          url: withHost(u, `${before.slice(0, at)}localhost`),
+          shown: withHost(u, `${before}.localhost`),
+        };
+  }
+  const own = names.get(target);
+  if (own === undefined) return asIs;
+  if (before !== undefined)
+    return {
+      target,
+      url,
+      shown: withHost(
+        u,
+        `${before === "" ? "" : `${before}.`}${own}.localhost`,
+      ),
+    };
+  return SAME_AS_LOCALHOST.has(u.hostname)
+    ? { target, url, shown: withHost(u, `${own}.localhost`) }
+    : asIs;
+}
+
+/** 殻が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。 */
+export function openedAt(shown: string, opened: string): string {
+  return withHost(new URL(opened), new URL(shown).hostname);
+}

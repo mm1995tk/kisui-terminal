@@ -99,6 +99,11 @@ function setup(
       navPage: (id, a) => calls.push(["nav", id, a]),
       stopPage: (id) => calls.push(["stop", id]),
       hasPage: (t) => !opts.noView && t.id === "tpage",
+      isOthers: (from, url) =>
+        from !== LOCAL && url.includes("//other.localhost"),
+      openOutside: async (t, u) => {
+        calls.push(["external", t, u]);
+      },
       goToChecked: async (id, url) => {
         calls.push(["go", id, url]);
       },
@@ -121,9 +126,6 @@ function setup(
         calls.push(["login", id]);
         return opts.login ?? "opened";
       },
-    },
-    openUrlExternally: async (t, u) => {
-      calls.push(["external", t, u]);
     },
     granted: () => opts.granted === true,
     anyAskEach: () => opts.askEach === true,
@@ -365,6 +367,18 @@ describe("kisui browser の届く範囲", () => {
       );
     }
     assert.deepEqual(calls, []);
+  });
+
+  it("許している間でも、リモートの Machine の Pane は、ほかの Machine の localhost を開けない", async () => {
+    const { run, calls } = setup({ granted: true });
+    const url = "http://other.localhost:3000/";
+    await refusal(() => run("browser.new", { url }, "dev-vm", "wdev"));
+    await refusal(() =>
+      run("browser.url", { tab: "tpage", url }, "dev-vm", "wdev"),
+    );
+    assert.deepEqual(calls, []);
+    await run("browser.url", { tab: "tpage", url });
+    assert.deepEqual(calls, [["go", "tpage", url]]);
   });
 
   it("許している間は、リモートの Machine の Pane も届く", async () => {

@@ -131,7 +131,7 @@ describe("Dialog の上の印と見出し", () => {
             reason: "refused",
             detail: "",
           },
-          proxy: { scope: "s", port: 1 },
+          proxy: { scope: "s", port: 1, machine: "local" },
           zoom: 1.25,
         }),
       ),

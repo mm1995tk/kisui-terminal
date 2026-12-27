@@ -24,6 +24,7 @@ import {
 
 import type { Layer } from "../../panes/layer.ts";
 import { updateTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTab } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import {
   hasCapability,
@@ -160,6 +161,8 @@ export function createProxy(deps: {
     term: TermId;
   }) => Promise<TermId | undefined>;
   browserTabs: Pick<BrowserTabs, "tabs" | "setTabs">;
+  /** ブラウザのタブが今出しているページの、localhost の指すマシン */
+  machineOfPage: (tab: BrowserTab) => string;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -393,11 +396,11 @@ export function createProxy(deps: {
     return session;
   }
 
-  /** ブラウザのタブ id の localhost が指すマシン（手元か、ワークスペースのリモートのマシンか）。 */
-  const loopbackOf = (id: string) =>
-    (untrack(tabs).tabs.find((t) => t.id === id)?.target ?? LOCAL) === LOCAL
-      ? "local"
-      : "remote";
+  /** ブラウザのタブ id の localhost が指すマシン。 */
+  function machineOf(id: string): string {
+    const t = untrack(tabs).tabs.find((x) => x.id === id);
+    return t ? deps.machineOfPage(t) : LOCAL;
+  }
 
   /**
    * ブラウザのページの単位 scope に、リモートのマシンの localhost のポート port が、手元の 127.0.0.1 の local に中継されて
@@ -423,11 +426,15 @@ export function createProxy(deps: {
     starting.add(key);
     arriving.set(key, []);
     try {
+      const machine = s.kind === "term" ? s.target : machineOf(s.browserTab);
       const r = await session.request(
         "proxy.start",
         s.kind === "term"
           ? { termId: s.term }
-          : { scope: s.scope, loopback: loopbackOf(s.browserTab) },
+          : {
+              scope: s.scope,
+              loopback: machine === LOCAL ? "local" : "remote",
+            },
       );
       batch(() => {
         setScopes((all) => ({
@@ -450,6 +457,7 @@ export function createProxy(deps: {
                 port: r.port,
                 ca: r.caCert,
                 loopback: r.loopback,
+                machine,
               },
             }),
           );

@@ -245,6 +245,10 @@ export const ja: Record<Key, string> = {
   "err.cd.running": "cd しません：プログラムの実行中",
   "err.url.open": "URL を開けませんでした",
   "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
+  "err.url.otherMachine":
+    "リモートのマシンのプログラムが開けるのは、そのマシンの localhost だけです: {url}",
+  "err.url.proxyMachine":
+    "このタブは自分のマシンの通信を記録しているので、ほかのマシンの localhost は開けません: {url}（新しいタブで開いてください）",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",

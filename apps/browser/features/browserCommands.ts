@@ -30,10 +30,7 @@ import {
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import { windowReachAllowed } from "#gui/features/sessions/machines.ts";
 import { LOCAL } from "#gui/features/sessions/shell.ts";
-import {
-  isOpenableUrl,
-  type OpenUrlExternally,
-} from "#gui/features/urlOpen.ts";
+import { isOpenableUrl } from "#gui/features/urlOpen.ts";
 import {
   gwsOfTerm,
   nameErrorText,
@@ -107,11 +104,17 @@ export function createBrowserCommands(deps: {
     Tabs,
     "closeContent" | "setTabName" | "newBrowserTab" | "newBrowserTabAt"
   >;
-  pages: Pick<Pages, "navPage" | "stopPage" | "goToChecked" | "hasPage">;
+  pages: Pick<
+    Pages,
+    | "navPage"
+    | "stopPage"
+    | "goToChecked"
+    | "hasPage"
+    | "isOthers"
+    | "openOutside"
+  >;
   bookmarks: Pick<Bookmarks, "bookmarkPageChecked" | "readBookmarks">;
   os: Pick<BrowserOs, "findInTab" | "openTabDevtools" | "startPasskeyLogin">;
-  /** URL を手元の外部ブラウザで開く */
-  openUrlExternally: OpenUrlExternally;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
   granted(from: string): boolean;
   /** 手元の PC に、操作のたびに人に聞くと決めた Pane が 1 つでもあるか（paneApproval.ts） */
@@ -126,6 +129,12 @@ export function createBrowserCommands(deps: {
   function needEnabled() {
     if (!deps.browser)
       throw new WindowCommandError(T("browserCli.err.disabled"));
+  }
+
+  /** Machine from の Pane が、ほかの Machine の localhost を開こうとしたら断る。 */
+  function needOwnMachine(from: string, url: string) {
+    if (deps.pages.isOthers(from, url))
+      throw new WindowCommandError(T("err.url.otherMachine", { url }));
   }
 
   /** Machine from の Pane が、手元の PC の Browser tab に届かなければ断る。 */
@@ -207,6 +216,7 @@ export function createBrowserCommands(deps: {
     act: (
       t: BrowserTab,
       args: Record<string, unknown>,
+      from: string,
     ) => unknown | Promise<unknown>,
   ): WindowCommand {
     return {
@@ -221,7 +231,7 @@ export function createBrowserCommands(deps: {
           throw new WindowCommandError(
             T("browserCli.err.noView", { tab: e.name }),
           );
-        return (await act(t, args)) ?? { id: e.id };
+        return (await act(t, args, c.from)) ?? { id: e.id };
       },
     };
   }
@@ -244,12 +254,14 @@ export function createBrowserCommands(deps: {
           return { id: deps.tabs.newBrowserTab(g, priv, origin) };
         const url = checkUrl(raw);
         needNoAskEach(c);
+        needOwnMachine(c.from, url);
         return { id: await deps.tabs.newBrowserTabAt(g, url, priv, origin) };
       },
     },
 
-    "browser.url": pageCommand("url", true, async (t, args) => {
+    "browser.url": pageCommand("url", true, async (t, args, from) => {
       const url = checkUrl(argString(args, "url"));
+      needOwnMachine(from, url);
       await deps.pages.goToChecked(t.id, url);
       return undefined;
     }),
@@ -296,7 +308,7 @@ export function createBrowserCommands(deps: {
     "browser.external": pageCommand("external", true, async (t) => {
       if (!isOpenableUrl(t.url))
         throw new WindowCommandError(T("browserCli.err.url", { url: t.url }));
-      await deps.openUrlExternally(t.target, t.url);
+      await deps.pages.openOutside(t.target, t.url);
       return undefined;
     }),
 
