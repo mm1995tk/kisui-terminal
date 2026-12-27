@@ -229,6 +229,24 @@ export const CancelAfterSort: Story = {
   },
 };
 
+/** 「実行」をマウスで押しても、キーは SQL の入力欄にある：続けて Esc で取り消せて、取り消すボタンの後もそのまま打てる。 */
+export const CancelAfterRunButton: Story = {
+  args: { sql: "select pg_sleep(60)" },
+  play: async ({ canvas, userEvent }) => {
+    const run = () =>
+      userEvent.click(canvas.getByRole("button", { name: /Run/ }));
+    await run();
+    await canvas.findByText(T("db.view.running"));
+    await userEvent.keyboard("{Escape}");
+    await canvas.findByText(T("db.view.cancelled"));
+    await run();
+    await canvas.findByText(T("db.view.running"));
+    await userEvent.click(canvas.getByRole("button", { name: /Cancel/ }));
+    await canvas.findByText(T("db.view.cancelled"));
+    await waitFor(() => expect(canvas.getByRole("textbox")).toHaveFocus());
+  },
+};
+
 /** 文を 2 つ以上実行する：入力欄の全部を選んで Cmd+Enter。1 つ目は出しているタブに上書きし、残りは新しいタブに出る。 */
 export const Statements: Story = {
   args: {

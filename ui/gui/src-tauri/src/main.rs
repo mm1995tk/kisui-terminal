@@ -21,6 +21,7 @@ mod closed_window;
 mod config;
 mod config_db;
 mod config_list;
+mod config_settings;
 mod config_terminal;
 mod connection;
 mod context_rule;
@@ -57,7 +58,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, State, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
 
 use askpass::AskpassServer;
 use connection::Connections;
@@ -140,6 +141,68 @@ fn config_local_terminal_edit(
     config_terminal::edit_local(&dir, home.as_deref(), start_dir, shell)
 }
 
+/// 設定の画面（Cmd+,）に出す、2 つの設定ファイルに書いてある値と Shortcut。config_settings.rs。
+#[tauri::command(async)]
+fn config_settings(
+    webview: tauri::Webview,
+) -> Result<config_settings::Settings, config_settings::SettingError> {
+    crate::caller::from_main(&webview)?;
+    config_settings::read(&settings_dir()?)
+}
+
+/// 設定の画面で、設定 `id` を変える。`config.local.toml` に書き（`value` が無ければ、そこから消す）、書いたあとの `config_settings` と同じ形を返す。
+/// 書けたら、kisui-terminal のほかの画面（Detached Window）にも `setting-written` で名前を知らせる（読み直して、その場で効かせる）。
+/// 書けなければ `{ kind, detail }`（config_settings.rs の SettingError）。
+#[tauri::command(async)]
+fn config_setting_edit(
+    webview: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+    value: Option<config_settings::SettingValue>,
+) -> Result<config_settings::Settings, config_settings::SettingError> {
+    crate::caller::from_main(&webview)?;
+    let (_, home, _) = config::env();
+    let after = config_settings::write(&settings_dir()?, home.as_deref(), &id, value)?;
+    let _ = app.emit("setting-written", id);
+    Ok(after)
+}
+
+/// 設定の画面で、Shortcut `key` のコマンドを変える。`config.local.toml` の `[gui.shortcuts]` に書き（`command` が無ければ、そこから消す）、
+/// 書いたあとの `config_settings` と同じ形を返す。
+#[tauri::command(async)]
+fn config_shortcut_edit(
+    webview: tauri::Webview,
+    key: String,
+    command: Option<String>,
+) -> Result<config_settings::Settings, config_settings::SettingError> {
+    crate::caller::from_main(&webview)?;
+    config_settings::write_shortcut(&settings_dir()?, &key, command)
+}
+
+/// 設定の画面が読み書きする設定のフォルダ。
+fn settings_dir() -> Result<std::path::PathBuf, config_settings::SettingError> {
+    config::default_dir().ok_or_else(|| {
+        config_settings::SettingError::File(
+            "設定のフォルダが分かりません（$HOME がありません）".into(),
+        )
+    })
+}
+
+/// 選べる通知の音の名前（設定の画面）。
+#[tauri::command(async)]
+fn notification_sounds(webview: tauri::Webview) -> Result<Vec<String>, String> {
+    crate::caller::from_main(&webview)?;
+    Ok(config_settings::sounds(config::env().1.as_deref()))
+}
+
+/// kisui-terminal を再起動する（設定の画面。起動のときだけ読む設定を効かせる）。`kisui serve` は止まらない。
+#[tauri::command]
+fn app_restart(webview: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    crate::caller::from_main(&webview)?;
+    app.request_restart();
+    Ok(())
+}
+
 /// 画面の言葉（設定ファイルの `ui-language`。`"en"` か `"ja"`。無い・分からない値は `"en"`）。画面は起動時に 1 度だけ読む。
 /// kisui-terminal の画面（Main Window・Detached Window・クリップボードの履歴の Window）のどれもが呼ぶ。
 #[tauri::command]
@@ -150,7 +213,7 @@ fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
     Ok(config::ui_language_default())
 }
 
-/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は起動時に 1 度だけ読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
+/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は、起動のときと、設定の画面で変えたときに読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
 #[tauri::command]
 fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
     caller::from_app_screen(&webview)?;
@@ -443,6 +506,11 @@ fn main() {
             config_local_terminal_edit,
             config_db_connections,
             config_db_connection_edit,
+            config_settings,
+            config_setting_edit,
+            config_shortcut_edit,
+            notification_sounds,
+            app_restart,
             connect,
             send,
             disconnect,

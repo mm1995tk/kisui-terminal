@@ -48,6 +48,13 @@
 .card-modal::backdrop {
   background: var(--color-backdrop);
 }
+/* 別の Dialog を上に出している間。フォーカスが戻れるよう、外さずに見えなくする */
+.card-modal[data-behind] {
+  opacity: 0;
+}
+.card-modal[data-behind]::backdrop {
+  background: transparent;
+}
 
 /* 右下に積むもの（Notices.tsx） */
 .card-notices {

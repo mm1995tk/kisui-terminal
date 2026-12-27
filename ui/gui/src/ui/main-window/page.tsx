@@ -63,6 +63,7 @@ import { MicDialog } from "./mic/MicDialog.tsx";
 import { createFocus } from "./focus.ts";
 import { createGuiKeys } from "./keys.ts";
 import { MascotDialog } from "./mascot/MascotDialog.tsx";
+import { SettingsDialogs } from "./settings/SettingsDialogs.tsx";
 import { copyAndNotify } from "./notifications/copiedNotice.ts";
 import { Notices } from "./notifications/Notices.tsx";
 import { createNotices } from "./notifications/notices.ts";
@@ -170,7 +171,7 @@ function MainWindow(props: {
   /** 起動のときから右下に出しておく、できなかったこと（前の版のマシンの記録を移せなかった） */
   startupProblem?: Problem;
 }): JSX.Element {
-  // 設定は起動のときに 1 回読んだもので、出している間は変わらない
+  // 設定は起動のときに 1 回読んだもの。設定の Dialog（settings/）で変えたものだけが、あとから替わる
   const { ports, browser } = props;
   const els: WindowEls = {};
   const clipboard = new OsClipboard(
@@ -188,6 +189,8 @@ function MainWindow(props: {
   const [machinesOpen, setMachinesOpen] = createSignal(false);
   // キャラクターを選ぶ Dialog（リーダーの c s）を出しているか
   const [mascotPicking, setMascotPicking] = createSignal(false);
+  // タブの段の高さの上限の元の値（設定の Dialog で替わる）
+  const [tabsHeight, setTabsHeight] = createSignal(props.tabsHeight);
   // ペインの Dialog（リーダーの p）か、App の Dialog（リーダーの a）を出しているか（出していれば、どれか）
   const [tabWindow, setTabWindow] = createSignal<OpenTabWindow | undefined>();
 
@@ -197,6 +200,7 @@ function MainWindow(props: {
     setFocusError,
     updates,
     mascot,
+    settings,
     sessions,
     terminals,
     browserTabs,
@@ -237,6 +241,12 @@ function MainWindow(props: {
       showScale,
       showToast,
       focusProxyPanel: () => focusUi.focusProxyPanel(),
+      settingChanged: (id, value) => {
+        if (id !== "gui.sidebar.tabs-height") return;
+        setTabsHeight(typeof value === "number" ? value : undefined);
+        // 境目を動かして決めた高さがあると、変えた設定が見えないので、捨てる
+        resize.resetSize("tabs");
+      },
     },
     commandUi: {
       // Cmd+R / Ctrl+Shift+R：今のタブのペインどうしの境目を動かすリサイズモードに入る・出る。境目が無ければ入らずに伝える（#706）
@@ -265,6 +275,10 @@ function MainWindow(props: {
       },
       openClipboardHistory,
       openMascotPicker: () => setMascotPicking(true),
+      openSettings: () => {
+        // ほかの Dialog の上には重ねない（下の Dialog が透けて、字が読めない）。Shortcut は、Dialog を出していても届く
+        if (!document.querySelector("dialog[open]")) void settings.open();
+      },
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
       focusUrlBar: () => focusUi.focusUrlBar(),
       focusDbTree: () => appSide.focus(),
@@ -284,7 +298,7 @@ function MainWindow(props: {
   };
   const resize = createPaneResize({
     store: ports.store,
-    tabsHeight: props.tabsHeight,
+    tabsHeight,
     els,
     rows: workspaces.rows,
     tabPanes,
@@ -461,8 +475,9 @@ function MainWindow(props: {
         hasWorkspace={() => !!workspaces.currentGws()}
         onMicForget={(target) => mic.forget(target)}
         onNewTab={(target) => {
-          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスが戻るより後に、空のタブへキーを向ける）
+          // 先にマシンのダイアログを閉じる（閉じたときにフォーカスが戻るより後に、空のタブへキーを向ける）。設定の Dialog から開いていれば、それも閉じる
           setMachinesOpen(false);
+          settings.close();
           const g = workspaces.currentGws();
           if (g) emptyTabs.open(g.id, target);
         }}
@@ -498,6 +513,33 @@ function MainWindow(props: {
           onCancel={() => setMascotPicking(false)}
         />
       </Show>
+      <SettingsDialogs
+        settings={settings}
+        now={{
+          machines: () => workspaces.machineList().length,
+          mascot: mascot.mascot,
+          mascotName: () =>
+            mascot.list().then(
+              (l) => l.current ?? undefined,
+              () => undefined,
+            ),
+          dbConnections: async () => {
+            await db.loadLocal();
+            const l = db.localDb();
+            return l && l.local.length + l.fixed.length;
+          },
+        }}
+        covered={machinesOpen() || mascotPicking()}
+        onOpen={(d) => {
+          if (d === "machines") setMachinesOpen(true);
+          else if (d === "mascot") setMascotPicking(true);
+          else {
+            // 接続を選ぶと、そのタブに移る
+            settings.close();
+            db.openPicker();
+          }
+        }}
+      />
       <DbDialogs db={db} />
       <Show when={bookmarks.bookmarkDialog()}>
         <BookmarkDialog

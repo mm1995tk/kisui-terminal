@@ -43,6 +43,8 @@ export function ModalCard(props: {
    * 付けない（打ちかけの入力を、押し違いで失わないため）。入力欄を開いている間だけ止めるなら false を渡す（押した瞬間の値を見る）
    */
   closeOnOutside?: boolean;
+  /** この Dialog から開いた別の Dialog を上に出している。その間は見せない（透ける面が重なると、上の字が読みにくい）。閉じると、元の所に戻る */
+  behind?: boolean;
   /** 上に固定する見出し（ふつうは CardTitle）。省けるのは、中身が自分で見出しを描く Dialog だけ（履歴の一覧 HistoryPanel） */
   header?: JSX.Element;
   /** 下に固定するもの（ふつうは CardActions）。省くと出さない */
@@ -100,6 +102,7 @@ export function ModalCard(props: {
       class="card card-modal"
       {...glass("float")}
       style={props.width ? { width: `${props.width}px` } : undefined}
+      data-behind={props.behind ? "" : undefined}
       aria-label={props.label}
       tabIndex={props.focusSelf ? -1 : undefined}
       onKeyDown={(e) => {

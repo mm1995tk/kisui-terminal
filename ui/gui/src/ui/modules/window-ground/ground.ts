@@ -19,6 +19,8 @@ export interface WindowGround {
   plates: WindowGroundOs["plates"];
   /** 設定の画像を使えなかった理由（使えていれば undefined。いつもの絵を敷いている） */
   imageError: Accessor<string | undefined>;
+  /** 設定の画像を読み直して、敷き直す（設定の画面で変えたとき） */
+  reloadImage: () => Promise<void>;
 }
 
 /** 画像の中身を読み込み、CSS で使える URL と、明るさにする。描けなければ失敗する。 */
@@ -85,21 +87,26 @@ export async function startWindowGround(
       })
       .catch((e) => console.error("could not watch full screen", e));
 
+  /** 敷いている設定の画像（いつもの絵なら undefined） */
+  let url: string | undefined;
+  async function reloadImage() {
+    try {
+      const bytes = await os.image();
+      const image = bytes.length > 0 ? await readImage(bytes) : undefined;
+      if (url) URL.revokeObjectURL(url);
+      url = image?.url;
+      tone = image?.tone;
+      if (url) root.style.setProperty("--ground-image", `url("${url}")`);
+      else root.style.removeProperty("--ground-image");
+      showTone();
+      setImageError(undefined);
+    } catch (e) {
+      console.error("could not use gui.window.image", e);
+      setImageError(String(e));
+    }
+  }
   // 設定の画像は、読み終えてから替える（起動を待たせない）
-  if (withImage)
-    void os
-      .image()
-      .then(async (bytes) => {
-        if (bytes.length === 0) return;
-        const image = await readImage(bytes);
-        tone = image.tone;
-        root.style.setProperty("--ground-image", `url("${image.url}")`);
-        showTone();
-      })
-      .catch((e) => {
-        console.error("could not use gui.window.image", e);
-        setImageError(String(e));
-      });
+  if (withImage) void reloadImage();
 
-  return { desktop, plates: os.plates, imageError };
+  return { desktop, plates: os.plates, imageError, reloadImage };
 }

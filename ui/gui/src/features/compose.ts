@@ -72,6 +72,8 @@ import type { TermRelayOs } from "#apps/terminal/features/detachedRelay.ts";
 import { createTermRelay } from "#apps/terminal/features/detachedRelayStore.ts";
 import type { OpenUrlExternally } from "./urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
+import { createSettings, type SettingsOs } from "./settings/controller.ts";
+import type { SettingId, SettingValue } from "./settings/settings.ts";
 import { createWorkspaces } from "./workspaces/controller.ts";
 import {
   createDetach,
@@ -129,6 +131,8 @@ export interface FeaturePorts {
   mascot: MascotOs;
   /** 新しい版 */
   updates: UpdatesOs;
+  /** 設定の画面（設定ファイルの値を読む・config.local.toml に書く） */
+  settings: SettingsOs;
   /** DB のタブの結果の、ファイルへの書き出し（保存のダイアログ。#349） */
   exportFile: SaveTextFile;
   /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486） */
@@ -169,6 +173,8 @@ export interface FeatureUi {
   showToast(text: string): void;
   /** プロキシのパネル（#409）にキーを向ける */
   focusProxyPanel(): void;
+  /** 設定の画面で、設定 id の値が変わった（書いていなければ undefined） */
+  settingChanged(id: SettingId, value: SettingValue | undefined): void;
 }
 
 /** タブを Detached Window へ移す・戻す操作が無いとき（Tauri の無い所）の、コマンドの相手。 */
@@ -212,6 +218,12 @@ export function createFeatures(deps: {
   const [detachMade, setDetachMade] = createSignal<Detach | undefined>();
   const updates = createUpdates(ports.updates);
   const mascot = createMascotStore(ports.mascot);
+  const settings = createSettings({
+    os: ports.settings,
+    mac: deps.mac,
+    setFocusError: (p) => setFocusError(p),
+    changed: (id, value) => ui.settingChanged(id, value),
+  });
   const sessions = createSessions({
     api: ports.shell,
     store,
@@ -871,6 +883,7 @@ export function createFeatures(deps: {
     setFocusError,
     updates,
     mascot,
+    settings,
     sessions,
     terminals,
     termRelay,

@@ -126,6 +126,15 @@ export function DbTabView(props: {
     props.onRun(editor.state.doc.toString(), sel.from, sel.to, into);
   }
 
+  /**
+   * 上のボタン（実行・取り消し）を押した。押したボタンはもう片方と入れ替わって消えるので、キーを SQL の入力欄に戻す
+   * （実行した直後の Esc で取り消せて、続けて SQL を打てる）。
+   */
+  function press(run: () => void) {
+    editor?.focus();
+    run();
+  }
+
   function onKeyDown(e: KeyboardEvent) {
     const a = dbEditorKey(e, props.mac);
     if (!a) return;
@@ -200,13 +209,15 @@ export function DbTabView(props: {
             <Button
               variant="primary"
               disabled={props.sql.trim() === ""}
-              onClick={() => runSelected()}
+              onClick={() => press(() => runSelected())}
             >
               {T("db.view.run")}
             </Button>
           }
         >
-          <Button onClick={props.onCancel}>{T("db.view.cancel")}</Button>
+          <Button onClick={() => press(props.onCancel)}>
+            {T("db.view.cancel")}
+          </Button>
         </Show>
       </PaneHead>
       <div ref={query} class={styles.query}>

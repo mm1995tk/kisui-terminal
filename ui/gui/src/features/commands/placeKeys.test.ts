@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { bookmarkKey } from "#apps/browser/features/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
+import { settingsKey, shortcutsKey } from "../settings/keys.ts";
 import { contextKey } from "../workspace-context/items.ts";
 import { dbPickerKey } from "#apps/db/features/pickerKeys.ts";
 import {
@@ -71,6 +72,15 @@ describe("場所のキーの表は、その場所の判定と合っている", (
     for (const r of placeKeys().machines.rows)
       for (const p of r.probes)
         assert.notEqual(machineKey(ev(p)), null, `${r.keys}: ${p}`);
+  });
+
+  it("設定の Dialog と Shortcut の Dialog：表のキーは、どれも判定が受ける", () => {
+    for (const r of placeKeys().settings.rows)
+      for (const p of r.probes)
+        assert.notEqual(settingsKey(ev(p)), null, `${r.keys}: ${p}`);
+    for (const r of placeKeys().shortcuts.rows)
+      for (const p of r.probes)
+        assert.notEqual(shortcutsKey(ev(p)), null, `${r.keys}: ${p}`);
   });
 
   it("一覧から選ぶ Dialog：表のキーは、どれも判定が受ける", () => {
@@ -214,6 +224,8 @@ describe("isWindowPlace（`?` の一覧に、その Dialog のキーだけを出
   it("真ん中に出す Dialog は Dialog の場所、ペインの場所（リーダーが効く）は違う", () => {
     for (const p of [
       "machines",
+      "settings",
+      "shortcuts",
       "bookmarks",
       "picker",
       "dbPicker",

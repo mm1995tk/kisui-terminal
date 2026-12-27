@@ -640,6 +640,7 @@ function start(opts: {
     showScale: (v) => void ui.push(`showScale ${v}`),
     showToast: (text) => void ui.push(`toast ${text}`),
     focusProxyPanel: () => void ui.push("focusProxyPanel"),
+    settingChanged: () => void ui.push("settingChanged"),
   };
   const commandUi: CommandUi = {
     toggleResizeMode: () => void ui.push("toggleResizeMode"),
@@ -655,6 +656,7 @@ function start(opts: {
     },
     openClipboardHistory: () => void ui.push("openClipboardHistory"),
     openMascotPicker: () => void ui.push("openMascotPicker"),
+    openSettings: () => void ui.push("openSettings"),
     openKeyList: () => void ui.push("openKeyList"),
     focusUrlBar: () => void ui.push("focusUrlBar"),
     focusDbTree: () => void ui.push("focusDbTree"),
@@ -678,6 +680,13 @@ function start(opts: {
       list: async () => ({ root: "", current: null, entries: [] }),
       select: async () => {},
       frameUrl: (id) => id,
+    },
+    settings: {
+      read: async () => ({ values: {}, shortcuts: [] }),
+      write: async () => ({ values: {}, shortcuts: [] }),
+      writeShortcut: async () => ({ values: {}, shortcuts: [] }),
+      sounds: async () => [],
+      restart: async () => {},
     },
     exportFile: async () => null,
     // どのページがどの Window にあるかは、テストが detached で知らせる

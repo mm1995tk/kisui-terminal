@@ -60,6 +60,8 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "contextAsk.title",
   "contextAsk.global.title",
   "mascot.title",
+  "settings.title",
+  "settings.shortcuts.title",
   "workspaceContext.title",
   "workspaceContext.name.workspace",
   "workspaceContext.name.global",

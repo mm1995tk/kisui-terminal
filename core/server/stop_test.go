@@ -28,6 +28,11 @@ func (c *fakeClock) add(d time.Duration) {
 
 func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, string, chan struct{}) {
 	t.Helper()
+	return startIdleReading(t, idle, nil, clk)
+}
+
+func startIdleReading(t *testing.T, idle time.Duration, read func() (time.Duration, bool), clk *fakeClock) (*Server, string, chan struct{}) {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "shjsrv")
 	if err != nil {
 		t.Fatal(err)
@@ -44,6 +49,7 @@ func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, strin
 		StartDir:     "",
 		Shell:        "",
 		ReadDefaults: nil,
+		ReadIdleStop: read,
 		PaneReachAll: nil,
 		Apps:         nil,
 		StatePath:    "",
@@ -118,6 +124,34 @@ func TestIdleStopZeroNeverStops(t *testing.T) {
 	if srv.idleStopAt() != nil {
 		t.Fatal("idleStopAt must be null")
 	}
+}
+
+// 日数を設定で変えたら、serve を止めずに効く。読めない間は、最後に読めた値のまま。
+func TestIdleStopFollowsTheSettings(t *testing.T) {
+	const day = 24 * time.Hour
+	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
+	var mu sync.Mutex
+	idle, ok := time.Duration(0), true
+	set := func(d time.Duration, readable bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		idle, ok = d, readable
+	}
+	srv, _, done := startIdleReading(t, 7*day, func() (time.Duration, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		return idle, ok
+	}, clk)
+	clk.add(30 * day)
+	waitDone(t, done, false)
+	set(0, false)
+	if at := srv.idleStopAt(); at != nil {
+		t.Fatalf("unreadable: must keep 0: %v", at)
+	}
+	set(40*day, true)
+	waitDone(t, done, false)
+	set(3*day, true)
+	waitDone(t, done, true)
 }
 
 func TestShutdown(t *testing.T) {

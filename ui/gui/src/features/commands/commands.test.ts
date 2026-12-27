@@ -5,18 +5,21 @@ import { after, before, describe, it } from "node:test";
 import {
   afterKeyUp,
   childrenAt,
+  commandChoices,
   detachedLeader,
   helpRows,
   interceptKeys,
   IDLE,
   LEADER,
   leaderKeyName,
+  listShortcuts,
   menuRows,
   outsideLeaves,
   route,
   setBrowserEnabled,
   setUserShortcuts,
   shortcutCommand,
+  writeKey,
   type Command,
   type Env,
   type Node,
@@ -128,12 +131,13 @@ describe("コマンドの表", () => {
     }
   });
 
-  it("Linux の Shortcut は Ctrl+Shift+字か、何も奪わない Ctrl+= と Ctrl+0 だけ（Super・Ctrl 単独・Alt は使わない）", () => {
+  it("Linux の Shortcut は Ctrl+Shift+字か、何も奪わない Ctrl+=・Ctrl+0・Ctrl+, だけ（Super・Ctrl 単独・Alt は使わない）", () => {
     for (const { node } of leaves()) {
       const s = shortcutOn(node, LINUX);
       if (!s) continue;
       assert.ok(
-        /^Ctrl\+Shift\+[A-Z]$/.test(s) || s === "Ctrl+=" || s === "Ctrl+0",
+        /^Ctrl\+Shift\+[A-Z]$/.test(s) ||
+          ["Ctrl+=", "Ctrl+0", "Ctrl+,"].includes(s),
         s,
       );
     }
@@ -164,6 +168,7 @@ describe("コマンドの表", () => {
       "c",
       "c s",
       "c r",
+      ",",
       "?",
       "",
       "w",
@@ -251,7 +256,7 @@ describe("コマンドの表", () => {
     assert.deepEqual(
       [...layers],
       [
-        ["window", ["b", "B", "m", "g", "y", "v", "i", "c", "?"]],
+        ["window", ["b", "B", "m", "g", "y", "v", "i", "c", ",", "?"]],
         ["workspace", ["w", "t", "n", "r", "R"]],
         ["tab", ["p", "d"]],
         ["app", ["a", "x"]],
@@ -1107,8 +1112,7 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
         if (
           !s ||
           /^Ctrl\+Shift\+[A-Z]$/.test(s) ||
-          s === "Ctrl+=" ||
-          s === "Ctrl+0"
+          ["Ctrl+=", "Ctrl+0", "Ctrl+,"].includes(s)
         )
           continue;
         assert.equal(s, "Ctrl+F");
@@ -1410,5 +1414,132 @@ describe("Detached Window のリーダー（#614）", () => {
     assert.deepEqual(r.runs, []);
     assert.equal(r.passed.length, 1);
     assert.deepEqual(press(MAC, [LEADER_KEY(MAC)], ENV).state.leader, []);
+  });
+});
+
+describe("設定の画面の Shortcut の一覧", () => {
+  const ev = (key: string, code: string, extra: Partial<KeyLike> = {}) => ({
+    key,
+    code,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...extra,
+  });
+  const find = (key: string) => listShortcuts(MAC).find((s) => s.key === key);
+  const reset = () => {
+    setBrowserEnabled(false);
+    setUserShortcuts([], MAC);
+  };
+
+  it("既定のものと、設定で足したものを並べる。設定で消した既定のものは、消していると分かる", () => {
+    try {
+      setUserShortcuts(
+        [
+          { key: "Ctrl+Alt+N", command: "workspace.new", source: 0 },
+          { key: "Cmd+D", command: "none", source: 1 },
+        ],
+        MAC,
+      );
+      assert.equal(find("Cmd+,")?.command, "settings.open");
+      assert.equal(find("Cmd+,")?.source, undefined);
+      assert.equal(find("Ctrl+Alt+N")?.source, 0);
+      const off = listShortcuts(MAC).filter((s) => s.key === "Cmd+D");
+      assert.deepEqual(
+        off.map((s) => [s.command, s.source]),
+        [["none", 1]],
+      );
+      // 何を消しているかが分かる
+      assert.notEqual(off[0]?.label, "");
+    } finally {
+      reset();
+    }
+  });
+
+  it("ブラウザのときだけ別の操作になるキーも、1 行にまとめる", () => {
+    try {
+      setBrowserEnabled(true);
+      const keys = listShortcuts(MAC).map((s) => s.key);
+      assert.equal(new Set(keys).size, keys.length);
+      assert.match(find("Cmd+R")?.label ?? "", / \/ /);
+    } finally {
+      reset();
+    }
+  });
+
+  it("選べる操作の名前は、どれも設定に書ける", () => {
+    const list = commandChoices();
+    assert.deepEqual(
+      setUserShortcuts(
+        list.map((c, i) => ({
+          key: `Ctrl+Alt+${String.fromCharCode(0x4e00 + i)}`,
+          command: c.command,
+        })),
+        MAC,
+      ),
+      [],
+    );
+    reset();
+    assert.ok(list.every((c) => c.label !== ""));
+  });
+
+  it("押したキーを、設定の書き方にする", () => {
+    const key = (e: KeyLike) => writeKey(e, MAC);
+    assert.deepEqual(key(ev("D", "KeyD", { metaKey: true, shiftKey: true })), {
+      key: "Cmd+Shift+D",
+    });
+    // Option を押すと字が替わるキーは、物理キーの字にする
+    assert.deepEqual(key(ev("˜", "KeyN", { ctrlKey: true, altKey: true })), {
+      key: "Ctrl+Alt+N",
+    });
+    assert.deepEqual(key(ev(",", "Comma", { metaKey: true })), {
+      key: "Cmd+,",
+    });
+    assert.deepEqual(key(ev(" ", "Space", { ctrlKey: true })), {
+      key: "Ctrl+Space",
+    });
+    // Option+Space は、Mac では空白でない字になる
+    assert.deepEqual(key(ev("\u00a0", "Space", { altKey: true })), {
+      key: "Alt+Space",
+    });
+    // 字のまま打てるなら、物理キーの字（QWERTY の Q の所）でなく、その字
+    assert.deepEqual(key(ev("a", "KeyQ", { ctrlKey: true })), {
+      key: "Ctrl+A",
+    });
+    assert.equal(key(ev("Meta", "MetaLeft", { metaKey: true })), null);
+    assert.ok(key(ev("a", "KeyA"))?.error);
+    assert.ok(key(ev("k", "KeyK", { metaKey: true }))?.error, "リーダー");
+  });
+
+  it("+ と = は同じキー。付けた操作は、既定の Shortcut に勝つ", () => {
+    try {
+      for (const e of [
+        ev("+", "Equal", { metaKey: true, shiftKey: true }),
+        ev("=", "Equal", { metaKey: true }),
+      ]) {
+        reset();
+        const k = writeKey(e, MAC);
+        assert.deepEqual(k, { key: "Cmd+=" });
+        for (const written of [k?.key ?? "", "Cmd++", "Cmd+Shift++"]) {
+          setUserShortcuts([{ key: written, command: "tab.new" }], MAC);
+          assert.deepEqual(shortcutCommand(e, MAC), { id: "tab.new" }, written);
+        }
+      }
+    } finally {
+      reset();
+    }
+  });
+
+  it("設定に別の書き方で書いてあるキーは、その書き方のまま書く", () => {
+    try {
+      setUserShortcuts([{ key: "ctrl+alt+n", command: "tab.new" }], MAC);
+      assert.deepEqual(
+        writeKey(ev("n", "KeyN", { ctrlKey: true, altKey: true }), MAC),
+        { key: "ctrl+alt+n" },
+      );
+    } finally {
+      reset();
+    }
   });
 });

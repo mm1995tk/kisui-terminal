@@ -162,6 +162,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/editor/window/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/editor.css",
+      // 設定の Dialog。CSS Modules なので、クラス名はほかと重ならない
+      "ui/main-window/settings/SettingsDialog.module.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbProposeDialog.module.css",
       // ssh の質問の Dialog の、マシンの行と質問の文の枠。CSS Modules なので、クラス名はほかと重ならない
