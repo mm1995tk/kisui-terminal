@@ -65,7 +65,7 @@ func (t *terminal) collect(fds *fdList) (handoverTerm, error) {
 	if r := <-res; r.err == nil {
 		ht.Screen = r.data
 	} else {
-		t.mgr.srv.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
+		t.mgr.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
 	}
 	return ht, nil
 }
@@ -80,7 +80,7 @@ func (m *termManager) adopt(ht handoverTerm, ft *fdTable) (*terminal, error) {
 		mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd,
 		cols: ht.Cols, rows: ht.Rows, title: ht.Title, alive: ht.Alive,
 		ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
-		feed:    newScreenFeed(m.srv.log, ht.Rows, ht.Cols),
+		feed:    newScreenFeed(m.log, ht.Rows, ht.Cols),
 		ptmx:    nil,
 		cmd:     nil,
 		process: nil,
@@ -121,7 +121,7 @@ func (m *termManager) adopt(ht handoverTerm, ft *fdTable) (*terminal, error) {
 		t.feed.close()
 		return nil, err
 	}
-	t.ptmx = pollable(f, m.srv.log)
+	t.ptmx = pollable(f, m.log)
 	// このサーバーの子ではないので、合図は pid に送り、終わりは PTY の EOF のあとプロセスが無くなるので知る。
 	// Linux の os.FindProcess は pidfd を使うので、pid が使い回されても別のプロセスに合図しない。
 	if p, err := os.FindProcess(ht.PID); err == nil {

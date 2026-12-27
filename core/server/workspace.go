@@ -225,7 +225,7 @@ func (w *wsManager) firstDir(from, dir, startDir string) string {
 // tabCommand は、新しいワークスペースの最初のターミナルで動かすコマンド（空ならシェル）と、その環境変数（"NAME=value"）・名前、
 // ワークスペースが覚えるシェル（Window が渡したもの。書いた形のまま。空なら無し）。
 type tabCommand struct {
-	// paneID は、最初のターミナルの id（止まった serve のワークスペースを作り直すとき。termStart.id）。空なら新しい番号を振る
+	// paneID は、最初のターミナルの id（止まった serve のワークスペースを作り直すとき。paneStart.id）。空なら新しい番号を振る
 	paneID    string
 	argv, env []string
 	name      string
@@ -255,7 +255,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		layout:    nil,
 	}
 	w.mu.Unlock()
-	p, err := w.srv.terms.start(termStart{id: cmd.paneID, cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
+	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
 	if err != nil {
 		return "", "", err
 	}
@@ -333,7 +333,7 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 			return wsID, false
 		}
 	}
-	w.srv.terms.closeTerm(p.id)
+	w.srv.dropPane(p.id)
 	w.closeOver(p.id)
 	w.recomputeLocked()
 	return wsID, false
@@ -356,7 +356,7 @@ func (w *wsManager) replaceShell(p *pane) bool {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = w.startDir()
 	}
-	n, err := w.srv.terms.start(termStart{
+	n, err := w.srv.startPane(paneStart{
 		id: "", cols: st.cols, rows: st.rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
 	})
 	if err != nil {
@@ -644,7 +644,7 @@ func (w *wsManager) closeCheck(id string) (string, error) {
 
 // closeLocked は recomputeMu を持って呼ぶ。id のワークスペースのターミナルを全部終わらせ、ワークスペースを忘れて知らせる。
 func (w *wsManager) closeLocked(id string) {
-	w.srv.terms.closeWorkspace(id)
+	w.srv.closePanesIn(id)
 	w.srv.proxy.closeWorkspace(id)
 	w.mu.Lock()
 	var extras []extraPane

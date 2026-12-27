@@ -165,6 +165,33 @@ func (l *paneTable) close() []*pane {
 	return l.allLocked()
 }
 
+// closePanes は、serve を止めるときに、全部のペインの中のものを終わらせ、終わるのを待つ。
+func (s *Server) closePanes() {
+	for _, p := range s.panes.close() {
+		p.prog.discard()
+	}
+	s.terms.wg.Wait()
+}
+
+// program は、ペイン id の中で動くもの（termHost）。
+func (s *Server) program(id string) (program, error) {
+	p, err := s.panes.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return p.prog, nil
+}
+
+// programExited は、ペイン id の中の old のプロセスが終わったときに、中のものが呼ぶ（termHost）。
+func (s *Server) programExited(id string, old program, exit map[string]any) {
+	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
+	// （kisui pane open のコマンドのペインは残す）
+	s.ws.programExited(id, old)
+	s.notifyOwner("term.exit", exit)
+	s.ws.recompute()
+	s.log.Info("term exited", "termId", id, "code", exit["code"])
+}
+
 // stopping は、serve を止め始めたか（以後に終わるシェルは、止めるときに終わらせたもの）。
 func (l *paneTable) stopping() bool {
 	l.mu.Lock()

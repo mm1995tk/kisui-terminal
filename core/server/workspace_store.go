@@ -279,7 +279,7 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		ids[panes[0].ID] = first
 	}
 	for _, p := range panes[1:] {
-		n, err := w.srv.terms.start(termStart{
+		n, err := w.srv.startPane(paneStart{
 			id:         p.ID,
 			cols:       80,
 			rows:       24,

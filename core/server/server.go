@@ -212,12 +212,23 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		leaveOnce:  sync.Once{},
 	}
 	srv.panes = newPaneTable()
-	srv.terms = newTermManager(srv)
+	srv.terms = newTermManager(srv, srv.log)
 	srv.ws = newWSManager(srv)
 	srv.backends = newBackends(srv)
 	srv.proxy = newProxyManager(srv)
 	srv.apps = newAppManager(srv)
 	return srv
+}
+
+// notifyOwner は今の GUI に通知を送る。送れたら true。
+func (s *Server) notifyOwner(method string, params any) bool {
+	s.mu.Lock()
+	o := s.owner
+	s.mu.Unlock()
+	if o == nil {
+		return false
+	}
+	return o.conn.Notify(method, params) == nil
 }
 
 // ServerID はこのサーバーの 1 回の起動ごとの番号。引き継いだ serve は、前の serve の番号を受け継ぐ（状態が同じなので）。
@@ -296,7 +307,7 @@ func (s *Server) shutdown() {
 	s.proxy.shutdown()
 	s.apps.closeAll()
 	s.stopPrimary()
-	s.terms.shutdown()
+	s.closePanes()
 	s.apps.waitEnding()
 	s.wg.Wait()
 }

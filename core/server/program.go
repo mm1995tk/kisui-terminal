@@ -4,6 +4,8 @@ package server
 //
 // 本体は、中がターミナル（term.go）であることも、PTY やプロセスの持ち方も知らず、この口だけを使う。
 
+import "github.com/mm1995tk/kisui-terminal/core/internal/term"
+
 // program は、ペイン 1 つの中で動くもの。どの関数も、同時に呼ばれることがある。
 type program interface {
 	// state は今の様子（1 度のロックでまとめて読む）。
@@ -22,6 +24,9 @@ type program interface {
 	end()
 	// discard は、プロセスを終わらせて（待たない）、画面の状態も捨てる。ペインを閉じるときに呼び、以後は使わない。
 	discard()
+
+	// restart は、終わったあとに、同じ場所で o のプログラムを始める。paneTable.mu を持って呼ぶ。
+	restart(o term.Options) (programState, error)
 
 	programHandover
 }

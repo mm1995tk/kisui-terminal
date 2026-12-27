@@ -467,7 +467,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if from, err := panes.get(rq.Pane); err == nil {
 		ancestors = w.srv.childAncestors(from)
 	}
-	p, err := w.srv.terms.start(termStart{
+	p, err := w.srv.startPane(paneStart{
 		id:         "",
 		cols:       80,
 		rows:       24,
