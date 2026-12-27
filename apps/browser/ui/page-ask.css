@@ -1,4 +1,4 @@
-/* ページの問いの帯（PageAskBar.tsx）。ページの Pane の中の、URL バーのすぐ下に置く。ページは、この帯の下まで下がる */
+/* ページの問いの帯（PageAskBar.tsx）。ページを出す場所の上の端（Main Window では、URL バーのすぐ下）に置く。ページは、この帯の下まで下がる */
 .page-ask {
   position: absolute;
   top: 0;
@@ -18,10 +18,6 @@
   font-size: var(--text-body);
   text-align: left;
   outline: none;
-}
-.page-ask[data-bar] {
-  top: var(--pane-head-h);
-  max-height: calc(100% - var(--pane-head-h));
 }
 /* キーが向いている間（y・n が効く） */
 .page-ask:focus {

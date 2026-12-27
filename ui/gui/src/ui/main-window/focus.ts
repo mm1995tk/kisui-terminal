@@ -229,7 +229,7 @@ export function createFocus(deps: {
         else requestAnimationFrame(() => focusProxy?.());
       });
     },
-    /** ブラウザのタブ id の URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（BrowserPane。消えるときは undefined） */
+    /** ブラウザのタブ id の URL バー（新しいタブのページなら検索欄）にキーを向ける関数を受け取る（BrowserApp。消えるときは undefined） */
     setUrlBarFocus(id: string, f: (() => void) | undefined) {
       if (f) urlBars.set(id, f);
       else urlBars.delete(id);

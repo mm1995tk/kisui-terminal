@@ -1,4 +1,4 @@
-// 内蔵ブラウザのページ（#202）の、子の webview の置き場所の世話。画面の部品ではなく、BrowserPane.tsx が描く枠の四角に、
+// 内蔵ブラウザのページ（#202）の、子の webview の置き場所の世話。画面の部品ではなく、BrowserApp.tsx が描く、帯の下の四角に、
 // ページそのもの（Tauri の子の webview。browser.rs。外のサイトの多くは iframe に出せないため）を重ねて置く。
 // 1 つの Tab に、ページを 2 つ以上並べて出せる（1 ページ = 1 Pane）。
 // 子の webview は画面（DOM）より上に重なるので、ダイアログを出している間は隠し、ほかの重なるものは、それぞれが自分に付けた印
@@ -155,7 +155,7 @@ export function createPageViews(props: {
     showTabView,
     zoomTab,
   } = props.os;
-  /** 出しているタブの枠の要素（BrowserPane.tsx） */
+  /** 出しているタブの、ページを出す場所の要素（BrowserApp.tsx） */
   const areas = new Map<string, HTMLElement>();
   const views = new Map<string, View>();
   /** 隠しているページと、その理由 */
@@ -198,7 +198,7 @@ export function createPageViews(props: {
     return el && insidePane(rectOf(el));
   };
 
-  /** タブ id の Pane の、上の端に置いたもの（URL バー・ページの問いの帯）の分だけ、ページの上の端を下げる高さ */
+  /** タブ id の Pane の、上の端に置いたもの（ページの問いの帯）の分だけ、ページの上の端を下げる高さ */
   function topOf(id: string, area: Bounds): number {
     const bars = areas.get(id)?.querySelectorAll(OVERLAY_SELECTORS.top) ?? [];
     return Math.max(0, ...[...bars].map(rectOf).map((r) => r.y + r.h - area.y));
@@ -731,7 +731,7 @@ export function createPageViews(props: {
   });
 
   return {
-    /** タブ id の枠の要素を渡す（BrowserPane.tsx。枠が無くなったら undefined） */
+    /** タブ id の、ページを出す場所の要素を渡す（BrowserApp.tsx。無くなったら undefined） */
     setArea(id: string, el: HTMLElement | undefined) {
       if (el) areas.set(id, el);
       else areas.delete(id);

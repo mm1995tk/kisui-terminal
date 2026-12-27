@@ -133,19 +133,12 @@ describe("メインウィンドウの CSS の並び", () => {
       "panes/pane.css",
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
       "panes/pane-grid.css",
-      "#apps/browser/ui/browser.css",
-      // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
-      "#ui-kit/components/badge.css",
-      // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
-      "#apps/browser/ui/page-ask.css",
-      "#apps/browser/ui/page-ground.css",
-      "ui/modules/pane-head/ProxyMark.module.css",
-      // Pane の上の端の帯（.pane-head* の規則だけを持つ）。URL バーも同じ帯で、帯と違う所は browser.css が「.x > .y」の形で上書きする
-      "ui/modules/pane-head/pane-head.css",
-      "ui/main-window/commands/LeaderMenu.module.css",
       // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
       "#ui-kit/styles/jetbrains-mono.css",
       "#ui-kit/styles/symbols-nerd-font.css",
+      "ui/modules/pane-head/ProxyMark.module.css",
+      // Pane の上の端の帯（.pane-head* の規則だけを持つ）。開けなかった理由を出す間の URL バーの帯は、browser.css が「.x > .y」の形で上書きする
+      "ui/modules/pane-head/pane-head.css",
       "#apps/terminal/ui/terminal.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",
@@ -156,6 +149,12 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/content/EmptyTab.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
+      "#apps/browser/ui/browser.css",
+      // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
+      "#ui-kit/components/badge.css",
+      // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
+      "#apps/browser/ui/page-ask.css",
+      "#apps/browser/ui/page-ground.css",
       // App「editor」の画面に重ねて出すもの（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
@@ -166,6 +165,7 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/db/ui/tree/DbTree.module.css",
       // 画像・動画・PDF のペイン（CSS Modules なので、クラス名はほかと重ならない）
       "#apps/media/ui/media.module.css",
+      "ui/main-window/commands/LeaderMenu.module.css",
       // 設定の Dialog。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/settings/SettingsDialog.module.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）

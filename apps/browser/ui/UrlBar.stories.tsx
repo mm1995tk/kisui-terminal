@@ -2,27 +2,13 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
-import "#gui/panes/pane.css";
-import { UrlBar } from "./UrlBar.tsx";
+import { UrlBarPane } from "./storyFrame.tsx";
 
 const meta = {
   title: "main-window/content/browser/UrlBar",
-  component: UrlBar,
-  // バーは、Pane（位置の決まった枠）の上の端に付く
-  decorators: [
-    (Story, ctx) => (
-      <div
-        class="pane"
-        style={{
-          position: "relative",
-          height: `${ctx.parameters.paneHeight ?? 120}px`,
-        }}
-      >
-        <Story />
-      </div>
-    ),
-  ],
+  component: UrlBarPane,
   args: {
+    height: 120,
     url: "https://example.com/docs",
     onSubmit: fn(),
     onCancel: fn(),
@@ -33,7 +19,7 @@ const meta = {
     onStop: fn(),
     focusRef: fn(),
   },
-} satisfies Meta<typeof UrlBar>;
+} satisfies Meta<typeof UrlBarPane>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -57,13 +43,27 @@ export const Rejected: Story = {
 
 /** Pane が低くて、ページを出せないところ。理由をバーの中に出す。 */
 export const TooLow: Story = {
-  args: { tooLow: true },
-  parameters: { paneHeight: 40 },
+  args: { tooLow: true, height: 40 },
 };
 
 /** 低い Pane で、開けないものを打ったところ。理由は、下の行でなく欄の右に出る。 */
 export const RejectedInLowPane: Story = {
   ...Rejected,
-  args: { tooLow: true },
-  parameters: { paneHeight: 40 },
+  args: { tooLow: true, height: 40 },
+};
+
+/** 通信を記録しているページの、読み込みの途中。 */
+export const ProxiedLoading: Story = {
+  args: { proxied: true, loading: 40 },
+};
+
+/** 細い Pane。戻る・進む・読み込み直すのボタンを隠して、URL を残す。 */
+export const Narrow: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: "280px" }}>
+        <Story />
+      </div>
+    ),
+  ],
 };

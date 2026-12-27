@@ -178,7 +178,6 @@ describe("リキッドグラスの面は、ui-kit/components/glass.css だけが
       "ui/gui/src/ui/detached-window/DetachedLeaderMenu.tsx",
       "ui/gui/src/ui/utilities/clipboard/page.tsx",
       "apps/browser/ui/FindBar.tsx",
-      "apps/browser/ui/UrlBar.tsx",
     ])
       assert.match(readRoot(f), /\bglass\(|<Glass\b/, f);
   });

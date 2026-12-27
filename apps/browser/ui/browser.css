@@ -1,21 +1,19 @@
-/* 内蔵ブラウザのタブ 1 つの Pane（#202。BrowserPane.tsx）。場所は Pane の土台が決める。
+/* 内蔵ブラウザの Pane の枠（kisui の AppFrame.tsx が描く）。URL バーの並べ方（下の @container）の、大きさの測り元にする */
+[data-place="browser"] {
+  container-type: size;
+}
+/* 内蔵ブラウザのタブ 1 つの、帯の下の場所（#202。BrowserApp.tsx）。
    ページそのものは、この上に子の webview を重ねて出す（pageViews.ts）。ここに見えるのは、ページを開いている途中・隠している間の案内だけ */
 .browser-area {
   position: absolute;
+  inset: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   /* 上下の余白は付けない（付けると、余白の分より低くならず、低い Pane で下の Pane に重なる） */
   padding: 0 24px;
-  /* URL バーの所だけ塗らずに空けて、後ろの面を透かす */
-  background: linear-gradient(
-    transparent var(--pane-head-h),
-    var(--color-bg) var(--pane-head-h)
-  );
-}
-.browser-area[hidden] {
-  display: none;
+  background: var(--color-bg);
 }
 .browser-note {
   margin: 0;
@@ -26,7 +24,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ページの読み込みが、ページが出る前に失敗したときの表示（#432。BrowserPane.tsx）。ページは隠してあり、この箱が出る */
+/* ページの読み込みが、ページが出る前に失敗したときの表示（#432。BrowserApp.tsx）。ページは隠してあり、この箱が出る */
 .browser-load-error {
   display: flex;
   flex-direction: column;
@@ -109,27 +107,19 @@
   white-space: nowrap;
 }
 
-/* ページの上の端の URL バー（#232。UrlBar.tsx）。ページはその下まで下がる（data-overlay-top）。帯の見た目は
-   ui/modules/pane-head/pane-head.css */
-.url-bar-pane {
-  position: absolute;
-  inset: 0;
-  container-type: size;
-  pointer-events: none;
-}
-.url-bar-pane > .url-bar {
-  pointer-events: auto;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+/* URL バー（#232。UrlBar.tsx）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は ui/modules/pane-head/pane-head.css */
+.url-bar {
+  display: flex;
+  flex: 1;
   flex-wrap: wrap; /* 開けなかった理由（.url-error）は次の行 */
+  gap: 0 var(--space-10);
+  align-items: center;
+  min-width: 0;
+}
+/* 開けなかった理由を出す間は、帯を高くする。地が途中で変わって見えないように、全部を塗る */
+[data-place="browser"] > .pane-head:has(.url-error) {
   height: auto;
   min-height: var(--pane-head-h);
-}
-/* 開けなかった理由を出して高くなった間は、地が途中で変わって見えないように、全部を塗る */
-.url-bar-pane > .url-bar:has(> .url-error) {
-  row-gap: 0;
   padding-block: 5px;
   --glass-bar-tone: var(--glass-solid);
 }
@@ -218,7 +208,7 @@
 }
 /* 次の行が入らないほど低い Pane では、開けなかった理由も、URL の欄の右に出す */
 @container (max-height: 72px) {
-  .url-bar-pane > .url-bar:has(> .url-error) {
+  [data-place="browser"] > .pane-head:has(.url-error) {
     padding-block: 0;
   }
   .url-bar .url-error {
@@ -355,19 +345,15 @@ html[data-page-overlay],
 html[data-page-overlay] body {
   background: transparent !important;
 }
-/* ページのまわりの、Pane の左右と下の縁は、塗ったままにする（ページの所と URL バーの所だけ、後ろを透かす） */
+/* ページのまわりの、Pane の左右と下の縁は、塗ったままにする（ページの所だけ、後ろを透かす） */
 html[data-page-overlay] .browser-area {
-  --page-h: calc(100% - var(--pane-head-h));
   --page-edge: linear-gradient(var(--color-bg), var(--color-bg));
   --page-tint: color-mix(in srgb, var(--color-bg) 55%, transparent);
   background:
-    var(--page-edge) left bottom / var(--pane-page-inset) var(--page-h)
-      no-repeat,
-    var(--page-edge) right bottom / var(--pane-page-inset) var(--page-h)
-      no-repeat,
+    var(--page-edge) left bottom / var(--pane-page-inset) 100% no-repeat,
+    var(--page-edge) right bottom / var(--pane-page-inset) 100% no-repeat,
     var(--page-edge) left bottom / 100% var(--pane-page-inset) no-repeat,
-    linear-gradient(var(--page-tint), var(--page-tint)) left bottom / 100%
-      var(--page-h) no-repeat;
+    linear-gradient(var(--page-tint), var(--page-tint));
 }
 /* ブックマークのフォルダ（#275）。一覧のダイアログの行と、新しいタブのページの幅いっぱいの見出し */
 .bookmark-folder {

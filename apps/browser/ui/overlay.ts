@@ -13,7 +13,7 @@
 //     Pane がもともと低いだけなら、隠さずに、その高さで出す（MIN_ROOM より低ければ隠して、理由を URL バーに出す）。
 //   - これからページの上に動いてくるもの（data-overlay-hold。Workspace switcher が開いてから閉じ終わるまで）：macOS では、重なる
 //     前から画面を前に出しておく（重なってから出すと、出し終わるまでの間、動いているものの上にページが見える）。ほかの OS は見ない。
-//   - 上の端のもの（data-overlay-top。URL バー（#232）と、ページの問いの帯）：ページの上の端を下げる。
+//   - 上の端のもの（data-overlay-top。ページの問いの帯）：ページの上の端を下げる。
 // - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
 //   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
@@ -49,7 +49,7 @@ export const PAGE_INSET = pageInset(IS_MAC);
 export const pageRadius = (mac = IS_MAC): number =>
   mac ? Math.max(0, paneRadius() - pageInset(mac)) : 0;
 
-/** Pane の四角 pane の中で、ページを出せる場所。 */
+/** 四角 pane（Pane か、Pane の URL バーの下）の中で、ページを出せる場所。 */
 export const insidePane = (pane: Bounds): Bounds => ({
   x: pane.x + PAGE_INSET,
   y: pane.y,
@@ -88,13 +88,13 @@ export function createLinger(): (on: boolean) => boolean {
 const overlaps = (a: Bounds, b: Bounds) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Pane の中に、ページを出せる高さが残らないか（URL バーの下が MIN_ROOM より低い）。 */
+/** Pane の中に、ページを出せる高さが残らないか（上の端のものの下が MIN_ROOM より低い）。 */
 export const noRoom = (area: Bounds, top = 0): boolean =>
   area.w <= 0 || area.h - Math.max(0, top) < MIN_ROOM;
 
 /**
  * ページを置く四角。隠すなら null。area はページを出す場所（グリッドの場所）、overlays は上に出ているもの、
- * modal はダイアログが出ているか。top はページの上の端を下げる高さ（上の端の URL バー。#232）。
+ * modal はダイアログが出ているか。top はページの上の端を下げる高さ（上の端のページの問いの帯）。
  */
 export function pageBounds(
   area: Bounds,

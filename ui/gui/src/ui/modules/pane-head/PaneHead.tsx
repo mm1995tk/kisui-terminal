@@ -43,6 +43,8 @@ export function PaneHead(props: {
   body?: JSX.Element;
   /** 通信を記録しているか（プロキシに通している） */
   proxied?: boolean;
+  /** 場所ごと消すか */
+  hidden?: boolean;
   /** 右の端に出すもの（印・ボタン） */
   children?: JSX.Element;
 }): JSX.Element {
@@ -51,6 +53,7 @@ export function PaneHead(props: {
     <div
       class="pane-head"
       ref={glassBarRef}
+      hidden={props.hidden}
       {...glass("bar")}
       style={
         props.machine ? { "--machine-color": props.machine.color } : undefined

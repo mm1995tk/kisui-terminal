@@ -1,9 +1,15 @@
-// 内蔵ブラウザのタブ 1 つの Pane（#202）。枠・URL バー・新しいタブのページ・ページ内検索の欄・案内の文を描く。
-// ページそのものは、この枠の四角に、子の webview を重ねて出す（pageViews.ts）。ここに見えるのは、ページを開いている途中・
+// Main Window の Tab に置く内蔵ブラウザの App（#202）。Pane の上の端の帯に URL バーを、帯の下に、新しいタブのページ・ページ内検索の欄・
+// 案内の文を描く。ページそのものは、帯の下の四角に、子の webview を重ねて出す（pageViews.ts）。ここに見えるのは、ページを開いている途中・
 // 隠している間の案内だけ。
-import { onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+  createRenderEffect,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 
-import type { PaneView } from "#gui/panes/app.ts";
+import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
 import type { Bookmarks } from "../features/bookmarksStore.ts";
 import { isCertReason, reasonKey } from "../features/loadError.ts";
 import { isNewTab } from "../features/newTab.ts";
@@ -15,38 +21,64 @@ import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageAskBar } from "./PageAskBar.tsx";
 import { PageGround } from "./PageGround.tsx";
-import type { PageViews } from "./pageViews.ts";
+import { createPageViews, type PageViews } from "./pageViews.ts";
 import { UrlBar } from "./UrlBar.tsx";
-import "#gui/panes/pane.css";
 import "./browser.css";
 
-/** ブラウザのタブ 1 つの Pane。 */
-export function BrowserPane(props: {
-  tab: BrowserTab;
-  view: PaneView;
+/** Window が持っている、ブラウザの持ち物。どのタブの Pane にも同じものを渡す。 */
+interface Shared {
   pages: Pages;
-  views: PageViews;
   bookmarks: Bookmarks;
-  /** このページの通信を記録しているか（プロキシに通している） */
-  proxied: boolean;
   /** キーの行き先（Main Window の画面の focus.ts） */
   focusUi: {
     focusTerminal: () => void;
     setUrlBarFocus: (id: string, focus: (() => void) | undefined) => void;
     setFindFocus: (focus: () => void) => void;
   };
-}): JSX.Element {
+}
+
+/**
+ * 内蔵ブラウザの App と、その Window のページの置き場（pageViews.ts）を作る。Solid の所有者の中で 1 回だけ呼ぶ。
+ * views の口は createPageViews と同じ。
+ */
+export function createBrowserApp(
+  deps: Shared & {
+    views: Parameters<typeof createPageViews>[0];
+  },
+) {
+  const views = createPageViews(deps.views);
+  const tabOf = (id: string) => deps.views.tabs().find((t) => t.id === id);
+  return {
+    view: (props: TabAppProps): JSX.Element => (
+      <Show when={tabOf(props.id)}>
+        {(tab) => (
+          <BrowserTabView {...props} {...deps} views={views} tab={tab()} />
+        )}
+      </Show>
+    ),
+    /** ページを、画面の並びが変わるより先に動かす（pageViews.ts） */
+    moveAhead: views.moveAhead,
+  };
+}
+
+/** ブラウザのタブ 1 つ。 */
+function BrowserTabView(
+  props: Pick<TabAppProps, "bar" | "useBar" | "focusRef"> &
+    Shared & { tab: BrowserTab; views: PageViews },
+): JSX.Element {
   let el!: HTMLDivElement;
   // Pane が出ている間、タブは同じ（1 ページ = 1 Pane）
   const id = props.tab.id;
-  const { pages, views, focusUi, view } = props;
+  const { pages, views, focusUi } = props;
   const newTab = () => isNewTab(props.tab);
   const status = () => views.statusOf(id);
   /** 新しいタブのページの検索欄にキーを向ける関数 */
   let focusSearch: (() => void) | undefined;
+  // 新しいタブのページは、入力欄をページの中に出すので、帯を使わない
+  createRenderEffect(() => props.useBar(!newTab()));
   onMount(() => {
     views.setArea(id, el);
-    view.focusRef(() => {
+    props.focusRef(() => {
       if (newTab()) focusSearch?.();
       else {
         // 問いを出しているページは、問いにキーを向ける（ページは、答えるまで動かない）
@@ -57,7 +89,7 @@ export function BrowserPane(props: {
   });
   onCleanup(() => {
     views.setArea(id, undefined);
-    view.focusRef(undefined);
+    props.focusRef(undefined);
     focusUi.setUrlBarFocus(id, undefined);
   });
   const note = () => {
@@ -75,15 +107,10 @@ export function BrowserPane(props: {
       : status().ground;
   return (
     <div
-      class="pane browser-area"
+      class="browser-area"
       ref={el}
-      style={view.place()}
-      hidden={view.hidden()}
-      data-active={view.active() ? "" : undefined}
-      onFocusIn={view.onFocus}
       onMouseDown={(e) => {
-        view.onFocus();
-        // ページのまわり（枠の中の、ページの外）を押しても、キーの行き先を外さず、ページに向ける
+        // ページのまわり（ページの外）を押しても、キーの行き先を外さず、ページに向ける
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
         focusUi.focusTerminal();
@@ -124,6 +151,7 @@ export function BrowserPane(props: {
         when={newTab()}
         fallback={
           <UrlBar
+            bar={props.bar}
             url={props.tab.url}
             onSubmit={(url) => pages.submitUrlBar(id, url)}
             onCancel={() => focusUi.focusTerminal()}
@@ -138,7 +166,6 @@ export function BrowserPane(props: {
               pages.stopPage(id);
               focusUi.focusTerminal();
             }}
-            proxied={props.proxied}
             tooLow={status().hiddenBy === "low"}
             focusRef={(f) => focusUi.setUrlBarFocus(id, f)}
           />
@@ -160,7 +187,6 @@ export function BrowserPane(props: {
         {(ask) => (
           <PageAskBar
             ask={ask}
-            bar
             onAnswer={(a) => pages.answerAsk(id, a)}
             onGone={() => focusUi.focusTerminal()}
             focusRef={(f) => pages.setAskFocus(id, f)}

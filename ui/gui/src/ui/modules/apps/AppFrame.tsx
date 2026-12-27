@@ -10,6 +10,8 @@ import styles from "./AppFrame.module.css";
 export interface FrameApp {
   /** 帯の、App の部分の要素 */
   bar: HTMLElement;
+  /** 帯を出すかを替える（はじめは出している） */
+  useBar: (on: boolean) => void;
   /** この Pane にキーを向ける関数を渡す（部品が無くなるとき undefined を渡す） */
   focusRef: (focus: (() => void) | undefined) => void;
 }
@@ -24,6 +26,8 @@ export function AppFrame(props: {
   view: PaneView;
   /** 帯に出すマシン。見分ける相手がいなければ undefined */
   machine: PaneMachine | undefined;
+  /** 通信を記録しているか（帯に印を出す） */
+  proxied?: boolean;
   /** 帯の下に描く App。帯ができてから、1 回だけ呼ぶ */
   children: (app: FrameApp) => JSX.Element;
 }): JSX.Element {
@@ -32,6 +36,7 @@ export function AppFrame(props: {
   let frame!: HTMLDivElement;
   let focus: (() => void) | undefined;
   const [bar, setBar] = createSignal<HTMLElement>();
+  const [barUsed, setBarUsed] = createSignal(true);
   // App の iframe（PDF）の中を押すと、フォーカスは中の文書に移り、focusin も mousedown も来ない。window の blur で、iframe が新しい
   // フォーカスの持ち主なら、この Pane を今の Pane にする（Cmd+W が、違う Pane を閉じないように。#111）
   const onWindowBlur = () => {
@@ -55,12 +60,18 @@ export function AppFrame(props: {
         if (pressedBar(e, bar())) focus?.();
       }}
     >
-      <PaneHead machine={props.machine} appRef={setBar} />
+      <PaneHead
+        machine={props.machine}
+        proxied={props.proxied}
+        hidden={!barUsed()}
+        appRef={setBar}
+      />
       <div class={styles.body}>
         <Show when={bar()} keyed>
           {(el) =>
             props.children({
               bar: el,
+              useBar: setBarUsed,
               focusRef: (f) => {
                 focus = f;
                 view.focusRef(f);

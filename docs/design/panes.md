@@ -99,18 +99,20 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 
 ### Pane の上の端の帯
 
-Tab に置く App（`content/apps/registry.tsx` の `tabAppsOf` に登録したもの。今は DB）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
+Tab に置く App（`content/apps/registry.tsx` の `createTabApps` に登録したもの。DB と内蔵ブラウザ）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
 
-| 部分         | 描くもの                                                           | 描く人 |
-| ------------ | ------------------------------------------------------------------ | ------ |
-| kisui の部分 | 帯の面と高さ、マシンの色と名前、通信を記録している印               | kisui  |
-| App の部分   | 残りの幅の全部。DB なら、接続の名前・時間を決めて強めた権限・`Run`。画像・動画・PDF なら、ファイルの名前と × | App    |
+| 部分         | 描くもの                                                                                                                                 | 描く人 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| kisui の部分 | 帯の面と高さ、マシンの色と名前、通信を記録している印                                                                                     | kisui  |
+| App の部分   | 残りの幅の全部。DB なら、接続の名前・時間を決めて強めた権限・`Run`。内蔵ブラウザなら、URL バー。画像・動画・PDF なら、ファイルの名前と × | App    |
 
 - App は、受け取った要素（`TabAppProps`・`FileAppProps` の `bar`）に、自分の部品を Solid の `Portal` で描く。何が描かれているかを、kisui は知らない。
 - 狭い Pane では、先に App の部分が縮む。マシンの名前は、帯の 6 割までで「…」にする。
 - 帯のどこを押しても、その Pane にキーが向く。App の部分の部品（ボタンなど）は、押されたことを自分で受ける。
 - 別のプロセスで動く App（エディタ）も同じ形で、枠は `AppPane.tsx` が描く。出すものがあるかを `useBar` で知らせ、無く、マシンの名前も出さないなら、kisui は帯ごと出さない。
-- ターミナルと内蔵ブラウザの帯は、まだ App の側が `PaneHead` を使って描いている。順にこの形にする。
+- 帯に出すものが無い間、App は `useBar(false)` で帯ごと消せる（内蔵ブラウザの新しいタブのページ）。その間、帯の下の場所は Pane いっぱいに広がる。
+- 登録（`tabApp.ts` の `TabApp`）には、部品のほかに、傍受できる通信の層（`layers`。記録している間、kisui が帯に印を出す）と、Detached Window に出しているタブの Main Window の側の画面も自分で描くか（`drawsDetached`）を書く。
+- ターミナルの帯は、まだ App の側が `PaneHead` を使って描いている。次にこの形にする。
 
 ### App が kisui に知らせること
 
@@ -189,7 +191,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
 - 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverableTerminal.tsx`）。
 
-App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserPane.tsx`（ブラウザのページ）。
+App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserApp.tsx`（ブラウザのページ）。
 
 ## 空のタブ
 
