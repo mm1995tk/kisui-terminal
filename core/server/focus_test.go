@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -173,16 +175,13 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 	_, sub := project(t)
 	// 見回りを止めておく（起動のときの 1 回のあとは、ほぼ読まない）
 	srv, sock := startWith(t, func(o *Options) { o.CwdInterval = 1 << 40 })
-	c, _ := termClient(t, sock)
+	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
 	cd(t, c, first, sub)
-	tm, _ := srv.terms.get(first)
+	c.Call(context.Background(), "term.input", map[string]any{"termId": first, "data": b64("echo \"in $(pwd -P)\"\n")}, nil)
 	waitFor(t, "shell moved", func() bool {
-		tm.mu.Lock()
-		pid := tm.pid
-		tm.mu.Unlock()
-		d, _ := shellCwd(pid)
-		return d == sub
+		out, _ := nt.output(t, first)
+		return strings.Contains(string(out), "in "+sub+"\r\n")
 	})
 	a := createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": first, "dir": "right"}})
 	if got := termCwd(t, srv, a); got != sub {
@@ -288,23 +287,18 @@ func TestPaneCwd(t *testing.T) {
 	if _, err := cwd(map[string]any{"pane": first}); rpcCode(err) != rpc.CodeInvalidParams {
 		t.Errorf("without workspaceId: %v", err)
 	}
-	// シェルが動いているのに今読めないとき（ここでは、無いプロセスの番号にして読めなくする）は、前に読めた値では答えずに not_found
-	tm, err := srv.terms.get(first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tm.mu.Lock()
-	pid := tm.pid
-	tm.pid = 1 << 30
-	tm.mu.Unlock()
-	_, err = cwd(map[string]any{"workspaceId": id, "pane": first})
-	tm.mu.Lock()
-	tm.pid = pid
-	tm.mu.Unlock()
+	// シェルが動いているのに今読めないときは、前に読めた値では答えずに not_found
+	srv.swapProg(t, first, func(p apphost.Terminal) apphost.Terminal { return unreadableCwd{p} })
+	_, err := cwd(map[string]any{"workspaceId": id, "pane": first})
 	if rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("pane.cwd while the cwd cannot be read: %v", err)
 	}
 }
+
+// unreadableCwd は、シェルは動いているのに、cwd を OS から読めないターミナル。
+type unreadableCwd struct{ apphost.Terminal }
+
+func (u unreadableCwd) ReadCwd() (cwd string, now bool) { return u.State().Cwd, false }
 
 func rpcCode(err error) int {
 	if e, ok := err.(*rpc.Error); ok {

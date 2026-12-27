@@ -497,6 +497,8 @@ function fakeBrowser(
   /** 殻からの「ページを持つ Window が替わった」「閉じた」の受け手 */
   const detached: Parameters<BrowserOs["onTabDetached"]>[0][] = [];
   const closed: Parameters<BrowserOs["onTabClosed"]>[0][] = [];
+  /** 殻からの「ページが問いを出した」の受け手 */
+  const ask: Parameters<BrowserOs["onTabAsk"]>[0][] = [];
   const os: BrowserOs = {
     openTab: async () => {},
     // 殻は、リモートのマシンの localhost を、手元の待ち受けの URL に替えて返す
@@ -510,6 +512,8 @@ function fakeBrowser(
     goTab: async (tab, url) => void calls.push(`go ${tab} ${url}`),
     navTab: async (tab, action) => void calls.push(`nav ${tab} ${action}`),
     stopTab: async (tab) => void calls.push(`stop ${tab}`),
+    answerTab: async (tab, id, a) =>
+      void calls.push(`answer ${tab} ${id} ${a.ok} ${a.text} ${a.block}`),
     zoomTab: async () => {},
     findInTab: async () => false,
     openTabDevtools: async () => {},
@@ -556,6 +560,10 @@ function fakeBrowser(
       escape.push(h);
       return () => void escape.splice(escape.indexOf(h), 1);
     },
+    onTabAsk: async (h) => {
+      ask.push(h);
+      return () => void ask.splice(ask.indexOf(h), 1);
+    },
     onDownload: off,
     onCookieMismatch: off,
     openDownload: async () => {},
@@ -573,6 +581,7 @@ function fakeBrowser(
     history,
     detached,
     closed,
+    ask,
   };
 }
 
@@ -737,6 +746,7 @@ function start(opts: {
     history: browser.history,
     detached: browser.detached,
     closed: browser.closed,
+    pageAsk: browser.ask,
     context: context.saved,
   };
 }
@@ -2146,6 +2156,69 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // もう無いタブの知らせは、何も変えない
     for (const h of detached) h({ tab: "nope", label: "detached-1" });
     assert.equal(f.browserTabs.tabs().tabs.length, 1);
+  });
+
+  it("内蔵ブラウザ：ページの問い（confirm など）をタブに書き、人の答えだけを殻に返す。答えたら片付けて、キーをページに戻す", async () => {
+    const { f, browserCalls, pageAsk, detached, ui } = start({
+      serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    const ask = (id: number) => ({
+      id,
+      kind: "confirm" as const,
+      origin: "https://example.com",
+      message: "消しますか？",
+      text: "",
+      again: false,
+    });
+    const send = (a: ReturnType<typeof ask> | null, keys = false) => {
+      for (const h of pageAsk) h({ tab: tab.id, ask: a, keys });
+    };
+    const shown = () => f.pages.shownBrowserTab()?.ask;
+    let focused = 0;
+    f.pages.setAskFocus(tab.id, () => focused++);
+    browserCalls.length = 0;
+    ui.length = 0;
+
+    // ページがキーを持っていたときだけ、問いにキーを向ける。出しただけでは、何も答えない
+    send(ask(1));
+    assert.deepEqual(shown(), ask(1));
+    assert.equal(focused, 0);
+    send(ask(1), true);
+    assert.equal(focused, 1);
+    await settle();
+    assert.deepEqual(browserCalls, []);
+    // サイドバーの行に印が付く
+    const rowOf = () =>
+      f.workspaces
+        .rows()
+        .flatMap((r) => r.tabs.items)
+        .find((i) => i.tab === tab.id);
+    assert.equal(rowOf()?.pageAsk, true);
+
+    f.pages.answerAsk(tab.id, { ok: false, text: "", block: false });
+    assert.equal(shown(), undefined);
+    assert.equal(rowOf()?.pageAsk, undefined);
+    assert.deepEqual(browserCalls, [`answer ${tab.id} 1 false  false`]);
+    assert.deepEqual(ui, ["focusTerminal"]);
+    // もう出ていない問いには答えない（続けて押した 2 回目）
+    f.pages.answerAsk(tab.id, { ok: true, text: "", block: false });
+    assert.equal(browserCalls.length, 1);
+
+    // ページが替わった（殻が、問いは無くなったと知らせる）
+    send(ask(2));
+    send(null);
+    assert.equal(shown(), undefined);
+    // Detached Window へ移したら、Main Window には出さない
+    send(ask(3));
+    for (const h of detached) h({ tab: tab.id, label: "detached-1" });
+    assert.equal(shown(), undefined);
   });
 
   it("内蔵ブラウザ：タブを持っていた Detached Window が閉じた知らせ（「閉じた」）で、タブを閉じる (#608)", async () => {

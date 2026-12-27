@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -33,18 +34,17 @@ func fakeShell(t *testing.T, dir, name string) string {
 // shellOfTerm は、ターミナル id で動いているプログラムのパスと、その環境変数 SHELL（無ければ ""）。
 func shellOfTerm(t *testing.T, srv *Server, id string) (path, shellEnv string) {
 	t.Helper()
-	tm, err := srv.terms.get(id)
+	tm, err := srv.prog(id)
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-	for _, e := range tm.cmd.Env {
+	cmd := tm.(interface{ CmdForTest() *exec.Cmd }).CmdForTest()
+	for _, e := range cmd.Env {
 		if v, ok := strings.CutPrefix(e, "SHELL="); ok {
 			shellEnv = v // 後に書いたものが勝つ
 		}
 	}
-	return tm.cmd.Path, shellEnv
+	return cmd.Path, shellEnv
 }
 
 func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, first string, err error) {
@@ -154,7 +154,7 @@ func TestShellOfWorkspace(t *testing.T) {
 	is("workspace.create", first, one)
 	is("split without a shell", split(map[string]any{"workspaceId": id}), one)
 	// kisui pane split と同じ道（Window を通さない）
-	tm, err := srv.terms.start(termStart{
+	tm, err := srv.startPane(paneStart{
 		id:         "",
 		cols:       80,
 		rows:       24,

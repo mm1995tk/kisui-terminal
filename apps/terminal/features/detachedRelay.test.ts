@@ -18,6 +18,7 @@ import {
   type RelaySession,
   type ToDetached,
 } from "./detachedRelay.ts";
+import { TermGroup, type RunningPane } from "./group.ts";
 import { encodeBase64, TermLink, type TermSink } from "./link.ts";
 
 const enc = new TextEncoder();
@@ -669,6 +670,50 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       main.serve.calls.map((c) => c.method),
       ["term.attach", "term.list"],
     );
+  });
+
+  it("ターミナルのペインを閉じる：プログラムが動いていれば、閉じずに人に確かめ、閉じると決めたら閉じる", async () => {
+    const { main, client } = await fakePair();
+    main.serve.handlers["term.close"] = (p) =>
+      p.keepRunning
+        ? new RpcError({
+            code: ErrorCode.Busy,
+            message: "busy",
+            data: { reason: "running" },
+          })
+        : {};
+    const asked: RunningPane[] = [];
+    const kept: string[] = [];
+    const g = new TermGroup(
+      client,
+      { id: "w1", terms: ["t1", "t2"] },
+      () => {},
+      undefined,
+      undefined,
+      (why) => kept.push(why),
+      (p) => asked.push(p),
+    );
+    const closes = () =>
+      main.serve.calls
+        .filter((c) => c.method === "term.close")
+        .map((c) => c.params);
+    g.closePane("t1");
+    await settle();
+    assert.deepEqual(closes(), [{ termId: "t1", keepRunning: true }]);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(
+      g.list.map((l) => l.id),
+      ["t1", "t2"],
+      "聞いている間は残す",
+    );
+    asked[0].close();
+    await settle();
+    assert.deepEqual(closes().at(-1), { termId: "t1" });
+    assert.deepEqual(
+      g.list.map((l) => l.id),
+      ["t2"],
+    );
+    assert.deepEqual(kept, []);
   });
 });
 

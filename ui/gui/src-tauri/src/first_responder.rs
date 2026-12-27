@@ -25,6 +25,8 @@ pub fn keep_in_web_view(app: &AppHandle, label: &str) -> tauri::Result<()> {
     })
 }
 
+pub use mac::has_keys;
+
 mod mac {
     use std::ptr::NonNull;
 
@@ -85,6 +87,13 @@ mod mac {
             };
             std::mem::forget(token);
         }
+    }
+
+    /// webview `v` が、Window のキーの行き先か。
+    pub fn has_keys(v: &WKWebView) -> bool {
+        v.window()
+            .and_then(|w| web_view_in(w.firstResponder()))
+            .is_some_and(|r| std::ptr::eq(&*r, v))
     }
 
     /// メインスレッドの、後の順番で動かす。

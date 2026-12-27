@@ -142,47 +142,37 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 
 // collectTerms はターミナル（リング・画面の状態の書き出し・生きていれば PTY の master）。
 func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
-	s.terms.mu.Lock()
-	st.NextTerm = s.terms.next
-	s.terms.mu.Unlock()
-	for _, t := range s.terms.all() {
-		t.mu.Lock()
-		ht := handoverTerm{
-			ID:         t.id,
-			PID:        t.pid,
-			FD:         -1,
-			Cwd:        t.cwd,
-			Workspace:  t.wsID,
-			KeepOnExit: t.keepOnExit,
-			Token:      t.token,
-			Cols:       t.cols,
-			Rows:       t.rows,
-			Title:      t.title,
-			Name:       t.name,
-			Ancestors:  t.ancestors,
-			Alive:      t.alive,
-			Sent:       t.sent,
-			Acked:      t.acked,
-			RingStart:  0,
-			Ring:       nil,
-			Screen:     nil,
-		}
-		ht.RingStart, ht.Ring = t.ringBytes(t.oldest(), t.total)
-		ptmx := t.ptmx
-		res := t.feed.snapshot(snapshotScrollback)
-		t.mu.Unlock()
-		if ht.Alive {
+	s.panes.mu.Lock()
+	st.NextTerm = s.panes.next
+	s.panes.mu.Unlock()
+	for _, p := range s.panes.all() {
+		h, fd := p.prog.Collect(), -1
+		if h.PTY != nil {
 			var err error
-			if ht.FD, err = fds.add(ptmx); err != nil {
-				return fmt.Errorf("terminal %s: %w", t.id, err)
+			if fd, err = fds.add(h.PTY); err != nil {
+				return fmt.Errorf("terminal %s: %w", p.id, err)
 			}
 		}
-		if r := <-res; r.err == nil {
-			ht.Screen = r.data
-		} else {
-			s.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
-		}
-		st.Terms = append(st.Terms, ht)
+		st.Terms = append(st.Terms, handoverTerm{
+			ID:         p.id,
+			PID:        h.PID,
+			FD:         fd,
+			Cwd:        h.Cwd,
+			Workspace:  p.wsID,
+			KeepOnExit: p.keeps(),
+			Token:      p.token,
+			Cols:       h.Cols,
+			Rows:       h.Rows,
+			Title:      h.Title,
+			Name:       p.getName(),
+			Ancestors:  p.ancestors,
+			Alive:      h.Alive,
+			RingStart:  h.RingStart,
+			Ring:       h.Ring,
+			Sent:       h.Sent,
+			Acked:      h.Acked,
+			Screen:     h.Screen,
+		})
 	}
 	slices.SortFunc(st.Terms, func(a, b handoverTerm) int { return termIDNum(a.ID) - termIDNum(b.ID) })
 	return nil

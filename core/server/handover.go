@@ -55,8 +55,6 @@ const (
 	handoverHelloTimeout = 30 * time.Second
 	// handoverReadyTimeout は、状態を送ってから ready を待つ時間（この間 GUI の要求は待たされる）。
 	handoverReadyTimeout = 60 * time.Second
-	// handoverPauseTimeout は、PTY の読みが止まるのを待つ時間。
-	handoverPauseTimeout = 5 * time.Second
 	// maxHandoverFrame は 1 通の上限。
 	maxHandoverFrame = 1 << 30
 	// fdBatch は SCM_RIGHTS 1 回で送る fd の数。
@@ -123,7 +121,7 @@ type handoverTerm struct {
 	FD        int    `json:"fd"` // PTY の master。シェルが終わっていれば -1
 	Cwd       string `json:"cwd"`
 	Workspace string `json:"workspace"`
-	// KeepOnExit は terminal.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
+	// KeepOnExit は pane.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
 	// 版 1 の serve は、プライマリターミナルのコマンドにだけ付けて送る（印の意味は同じなので、そのまま読む）
 	KeepOnExit bool   `json:"keepOnExit,omitempty"`
 	Token      string `json:"token,omitempty"` // 欄の中のコマンドの秘密（panecmd）。無ければその欄から kisui open は使えない
@@ -217,10 +215,8 @@ func (s *Server) leave() {
 			}
 			p.mu.Unlock()
 		}
-		for _, t := range s.terms.all() {
-			if ptmx, _ := t.proc(); ptmx != nil {
-				ptmx.Close()
-			}
+		for _, p := range s.panes.all() {
+			p.prog.Release()
 		}
 		s.dropApps()
 		s.proxy.shutdown()  // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
@@ -402,13 +398,8 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 
 // reapShells は、渡した自分の子のシェルが終わったら刈り取る（このプロセスが残っている間、ゾンビにしないため）。
 func (s *Server) reapShells() {
-	for _, t := range s.terms.all() {
-		t.mu.Lock()
-		c, alive := t.cmd, t.alive
-		t.mu.Unlock()
-		if c != nil && alive {
-			go func() { _ = c.Wait() }()
-		}
+	for _, p := range s.panes.all() {
+		p.prog.Reap()
 	}
 }
 

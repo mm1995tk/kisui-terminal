@@ -456,11 +456,11 @@ func TestPaneRun(t *testing.T) {
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
-	tm, err := srv.terms.get(first)
+	p, err := srv.panes.get(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.terms.setName(tm, "foo"); err != nil {
+	if err := srv.panes.setName(p, "foo"); err != nil {
 		t.Fatal(err)
 	}
 	run := func(rq map[string]any) panecmd.Reply {

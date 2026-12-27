@@ -9,7 +9,7 @@ package server
 // 作った側のペインにだけ残す。[server] pane_reach = "all" で、そのマシンの全部のペインに届くように戻せる。
 //
 // 「作った」は、kisui pane split・kisui pane open（--machine で別のマシンに開いたものも）で足したペイン。
-// 作ったペインの系譜（作った側をさかのぼった並び）は、作るときに決めてターミナルが持つ（途中のペインが閉じても変わらない）。別のマシンのペインは、その serve の serverId で見分ける。
+// 作ったペインの系譜（作った側をさかのぼった並び）は、作るときに決めてペインが持つ（途中のペインが閉じても変わらない）。別のマシンのペインは、その serve の serverId で見分ける。
 
 import (
 	"errors"
@@ -36,20 +36,20 @@ func (s *Server) localOrigin(o paneOrigin) paneOrigin {
 	return o
 }
 
-// lineage は、ターミナル t が作るペインに持たせる系譜（t の系譜に t を足したもの）。外に渡す形で、この serve のペインには
+// lineage は、ペイン p が作るペインに持たせる系譜（p の系譜に p を足したもの）。外に渡す形で、この serve のペインには
 // serverId を付ける（別のマシンの serve が、どのマシンのペインかを見分けられるように）。
-func (s *Server) lineage(t *terminal) []paneOrigin {
-	out := make([]paneOrigin, 0, len(t.ancestors)+1)
-	for _, o := range t.ancestors {
+func (s *Server) lineage(p *pane) []paneOrigin {
+	out := make([]paneOrigin, 0, len(p.ancestors)+1)
+	for _, o := range p.ancestors {
 		if o.Server == "" {
 			o.Server = s.serverID
 		}
 		out = append(out, o)
 	}
-	return append(out, paneOrigin{Server: s.serverID, Pane: t.id})
+	return append(out, paneOrigin{Server: s.serverID, Pane: p.id})
 }
 
-// adoptLineage は、受け取った系譜を、ターミナルが持つ形（この serve のペインは Server が空）にする。
+// adoptLineage は、受け取った系譜を、ペインが持つ形（この serve のペインは Server が空）にする。
 // 形の合わないものは捨て、長すぎれば新しいほう（作った側に近いほう）を残す。
 func (s *Server) adoptLineage(in []paneOrigin) []paneOrigin {
 	var out []paneOrigin
@@ -71,8 +71,8 @@ func (s *Server) paneReachAll() bool {
 	return s.opts.PaneReachAll != nil && s.opts.PaneReachAll()
 }
 
-// canReach は、caller のペインの中のコマンドが、ターミナル t に届いてよいか。caller が t 自身か、t の系譜にあるとき。
-func (s *Server) canReach(caller paneOrigin, t *terminal) bool {
+// canReach は、caller のペインの中のコマンドが、ペイン p に届いてよいか。caller が p 自身か、p の系譜にあるとき。
+func (s *Server) canReach(caller paneOrigin, p *pane) bool {
 	if s.paneReachAll() {
 		return true
 	}
@@ -80,28 +80,28 @@ func (s *Server) canReach(caller paneOrigin, t *terminal) bool {
 	if caller.Pane == "" {
 		return false
 	}
-	if caller.Server == "" && caller.Pane == t.id {
+	if caller.Server == "" && caller.Pane == p.id {
 		return true
 	}
-	return slices.Contains(t.ancestors, caller)
+	return slices.Contains(p.ancestors, caller)
 }
 
-// childAncestors は、ターミナル t が作るペインが持つ系譜（t の系譜に t を足したもの。この serve から見た形）。
-func (s *Server) childAncestors(t *terminal) []paneOrigin {
-	return s.adoptLineage(s.lineage(t))
+// childAncestors は、ペイン p が作るペインが持つ系譜（p の系譜に p を足したもの。この serve から見た形）。
+func (s *Server) childAncestors(p *pane) []paneOrigin {
+	return s.adoptLineage(s.lineage(p))
 }
 
 // reachable は、caller のペインの中のコマンドが名前か id で指したペイン target を引く。届いてよいペインだけを返す。
 // 全部のペインに届いてよい設定でなければ、無いペインと届かないペインを同じ文で断る（届かないペインがあるかを教えない）。
-func (s *Server) reachable(caller paneOrigin, target string) (*terminal, error) {
-	t, err := s.terms.find(target)
+func (s *Server) reachable(caller paneOrigin, target string) (*pane, error) {
+	p, err := s.panes.find(target)
 	if s.paneReachAll() {
-		return t, err
+		return p, err
 	}
-	if err != nil || !s.canReach(caller, t) {
+	if err != nil || !s.canReach(caller, p) {
 		return nil, fmt.Errorf("%w: %q", errPaneOutOfReach, target)
 	}
-	return t, nil
+	return p, nil
 }
 
 // errPaneOutOfReach は、指したペインが、頼んだペインの届く範囲に無いとき（そういうペインが無いときも）。

@@ -68,7 +68,7 @@ func TestStartFailsForMissingShell(t *testing.T) {
 	}
 }
 
-// term is shared by the TUI and the GUI server, so it must not know either.
+// term knows neither the screen nor a front end.
 func TestNoTerminalDeps(t *testing.T) {
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
@@ -77,7 +77,7 @@ func TestNoTerminalDeps(t *testing.T) {
 	for dep := range strings.FieldsSeq(string(out)) {
 		for _, banned := range []string{"charm.land/", "github.com/charmbracelet/", "github.com/mm1995tk/shijimi-editor/"} {
 			if strings.HasPrefix(dep, banned) {
-				t.Errorf("core/internal/term depends on %s", dep)
+				t.Errorf("apps/terminal/core/term depends on %s", dep)
 			}
 		}
 	}

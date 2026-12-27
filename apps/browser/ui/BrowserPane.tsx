@@ -15,6 +15,7 @@ import { T } from "#gui/i18n/index.ts";
 import { Button } from "#gui/ui/components/Button.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
+import { PageAskBar } from "./PageAskBar.tsx";
 import { PageGround } from "./PageGround.tsx";
 import type { PageViews } from "./pageViews.ts";
 import { UrlBar } from "./UrlBar.tsx";
@@ -51,7 +52,11 @@ export function BrowserPane(props: {
     views.setArea(id, el);
     view.focusRef(() => {
       if (newTab()) focusSearch?.();
-      else views.focusPage(id);
+      else {
+        // 問いを出しているページは、問いにキーを向ける（ページは、答えるまで動かない）
+        pages.focusAsk(id);
+        views.focusPage(id);
+      }
     });
   });
   onCleanup(() => {
@@ -155,6 +160,17 @@ export function BrowserPane(props: {
             focusUi.setUrlBarFocus(id, f);
           }}
         />
+      </Show>
+      <Show when={!props.tab.detached && props.tab.ask} keyed>
+        {(ask) => (
+          <PageAskBar
+            ask={ask}
+            bar
+            onAnswer={(a) => pages.answerAsk(id, a)}
+            onGone={() => focusUi.focusTerminal()}
+            focusRef={(f) => pages.setAskFocus(id, f)}
+          />
+        )}
       </Show>
       <Show when={pages.findTab() === id}>
         <FindBar

@@ -23,10 +23,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
 const (
+	// ackWindow は、Window が app.ack で返した seq から先へ、App の出力を送ってよい量。
+	ackWindow = 256 << 10
 	// appGrace は、標準入力を閉じてから、終わらない App を止めるまで待つ時間。
 	appGrace = 3 * time.Second
 	// maxAppQueue は、App に書くのを待つ量の上限。超えた app.send は断る。
@@ -101,7 +104,7 @@ func (a *app) watch() {
 	if a.cmd != nil {
 		_ = a.cmd.Wait()
 	} else {
-		waitGone(a.process, 0)
+		handover.WaitGone(a.process, 0)
 	}
 	a.change(func() {
 		if a.cmd != nil {
@@ -125,10 +128,10 @@ func exitStatus(st *os.ProcessState) int {
 func (a *app) setDeadlines() {
 	var read, write time.Time
 	if a.frozen {
-		read, write = pastDeadline, pastDeadline
+		read, write = handover.PastDeadline, handover.PastDeadline
 	}
 	if isClosed(a.gone) && !a.draining {
-		read = pastDeadline
+		read = handover.PastDeadline
 	}
 	_ = a.conn.SetReadDeadline(read)
 	_ = a.conn.SetWriteDeadline(write)
@@ -433,7 +436,7 @@ func (a *app) wait() int {
 	if a.cmd != nil {
 		<-a.gone
 	} else if !leaves && !isClosed(a.gone) {
-		waitGone(a.process, 2*appGrace) // 引き継いだ App の watch は、間を空けて見ているので、ここで見る
+		handover.WaitGone(a.process, 2*appGrace) // 引き継いだ App の watch は、間を空けて見ているので、ここで見る
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()

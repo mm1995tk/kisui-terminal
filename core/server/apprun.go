@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
 
 // CapAppOver は、Window が session.hello の capabilities に入れる、ターミナルの場所に App を出せる（ExtraPane.over を知っている）印。
@@ -52,14 +53,14 @@ type appRun struct {
 	writeMu sync.Mutex // 頼みへの返事を書くまで、終わり方を書かせない
 
 	mu    sync.Mutex
-	ended bool // 読みが終わった（プログラムが終わったか、こちらが閉じた）。mu の中で pause.end を呼ぶ
-	pause pauser
+	ended bool // 読みが終わった（プログラムが終わったか、こちらが閉じた）。mu の中で pause.End を呼ぶ
+	pause handover.Pauser
 }
 
 func newAppRun(wsID, id string, conn net.Conn) *appRun {
 	return &appRun{
 		wsID: wsID, id: id, conn: conn, code: 0, reason: "", writeMu: sync.Mutex{},
-		mu: sync.Mutex{}, ended: false, pause: pauser{mu: sync.Mutex{}, pausing: false, parked: nil, resume: nil},
+		mu: sync.Mutex{}, ended: false, pause: handover.Pauser{},
 	}
 }
 
@@ -132,19 +133,17 @@ func launchEnv(env []string) []string {
 // c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
 func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
-	t, err := w.srv.terms.get(e.Over)
+	p, err := w.srv.panes.get(e.Over)
 	if err != nil {
 		return nil, err
 	}
-	t.mu.Lock()
-	wsID, alive, shell := t.wsID, t.alive, t.pid
-	t.mu.Unlock()
-	if !alive {
+	wsID, over := p.wsID, p.prog.State()
+	if !over.Alive {
 		return nil, errNotAPane
 	}
 	if sid, err := peerSession(c); err != nil {
 		return nil, fmt.Errorf("the session of the asking program: %w", err)
-	} else if sid != shell {
+	} else if sid != over.PID {
 		return nil, errOtherSession
 	}
 	w.recomputeMu.Lock()
@@ -187,7 +186,7 @@ func (s *Server) followAppRun(r *appRun) {
 	for {
 		_, err := r.conn.Read(buf) // プログラムは何も送らない。読めたものは捨てる
 		if errors.Is(err, os.ErrDeadlineExceeded) {
-			if !r.pause.park() {
+			if !r.pause.Park() {
 				_ = r.conn.SetReadDeadline(time.Time{}) // 止めるのをやめたあとに残った期限
 			}
 			continue
@@ -198,7 +197,7 @@ func (s *Server) followAppRun(r *appRun) {
 	}
 	r.mu.Lock()
 	r.ended = true
-	r.pause.end()
+	r.pause.End()
 	r.mu.Unlock()
 	// 引き継ぎの最中に切れたら、結果を待つ。渡したあとは、次の serve が片付ける。
 	s.opMu.RLock()
@@ -308,13 +307,13 @@ func (s *Server) pauseAppRuns(undo *undoList) error {
 			r.mu.Unlock()
 			continue
 		}
-		parked, release := r.pause.request(func() { _ = r.conn.SetReadDeadline(time.Time{}) })
+		parked, release := r.pause.Request(func() { _ = r.conn.SetReadDeadline(time.Time{}) })
 		r.mu.Unlock()
 		undo.add(release)
-		if err := r.conn.SetReadDeadline(pastDeadline); err != nil && !errors.Is(err, net.ErrClosed) {
+		if err := r.conn.SetReadDeadline(handover.PastDeadline); err != nil && !errors.Is(err, net.ErrClosed) {
 			return err
 		}
-		if !waitParked(parked, nil) {
+		if !handover.WaitParked(parked, nil) {
 			return errors.New("a program that waits for an app did not pause")
 		}
 	}

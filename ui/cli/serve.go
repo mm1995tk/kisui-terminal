@@ -103,6 +103,7 @@ func runServe(args []string) int {
 			return c.StartDir, c.Shell, err == nil
 		},
 		Apps:     installed.programs(),
+		Terminal: installed.terminal(),
 		Backends: installed.backends(),
 		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
 		PaneReachAll: func() bool {

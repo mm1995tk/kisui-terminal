@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // notes は届いた通知を溜める。
@@ -190,7 +191,7 @@ func TestTermInputOutputExitTitle(t *testing.T) {
 	if len(l.Terms) != 1 || l.Terms[0].TermID == id || !l.Terms[0].Alive || l.Terms[0].Cols != 80 {
 		t.Errorf("list: %+v", l)
 	}
-	if srv.terms.count() != 1 {
+	if srv.panes.count() != 1 {
 		t.Errorf("count")
 	}
 	err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("x")}, nil)
@@ -315,28 +316,12 @@ func TestTermShutdownHangsUpShells(t *testing.T) {
 	srv, sock := start(t)
 	c, _ := termClient(t, sock)
 	id := createTerm(t, c, nil)
-	tm, err := srv.terms.get(id)
+	tm, err := srv.prog(id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv.Close()
-	waitFor(t, "shell gone", func() bool { tm.mu.Lock(); defer tm.mu.Unlock(); return !tm.alive })
-}
-
-func TestOSCScan(t *testing.T) {
-	var o oscScan
-	for _, c := range []struct{ in, want string }{
-		{"abc\x1b]0;one\x07", "one"},
-		{"\x1b]2;tw", ""}, // 途中
-		{"o\x1b\\", "two"},
-		{"\x1b]133;D;0\x07", ""},
-		{"\x1b[31m\x1b]0;a\x01b\x07", "ab"},
-	} {
-		got, ok := o.feed([]byte(c.in))
-		if got != c.want || ok != (c.want != "") {
-			t.Errorf("feed(%q) = %q, %v; want %q", c.in, got, ok, c.want)
-		}
-	}
+	waitFor(t, "shell gone", func() bool { return !tm.State().Alive })
 }
 
 // リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
@@ -368,6 +353,31 @@ func TestTermResumesAfterOverflow(t *testing.T) {
 		}
 		return bytes.Contains(out, []byte("FIN"))
 	})
+}
+
+// リングが溢れても、ack が無ければ 256 KiB より先は送らない（送り続けると GUI に溜まり、打ったキーや ping の返事が遅れる）。
+// ack すれば、残っている先頭から（seq が飛んで）また 256 KiB だけ届き、GUI は欠けを知って取り直せる。
+func TestTermFlowControlSurvivesOverflow(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	id := createTerm(t, c, nil)
+	done := filepath.Join(t.TempDir(), "done")
+	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 16777216 /dev/zero; : > '" + done + "'\n")}, nil)
+	waitFor(t, "all output read by serve", func() bool { _, err := os.Stat(done); return err == nil })
+	time.Sleep(100 * time.Millisecond)
+	out, last := nt.output(t, id)
+	if last != ackWindow || len(out) != ackWindow {
+		t.Fatalf("sent %d bytes up to %d without ack, want %d", len(out), last, ackWindow)
+	}
+
+	c.Notify("term.ack", map[string]any{"termId": id, "seq": last})
+	waitFor(t, "output after the gap", func() bool { got, _ := nt.output(t, id); return len(got) >= 2*ackWindow })
+	time.Sleep(100 * time.Millisecond)
+	out, last = nt.output(t, id)
+	if len(out) != 2*ackWindow || last <= int64(len(out)) {
+		t.Errorf("sent %d bytes up to %d after one ack, want %d bytes and a gap", len(out), last, 2*ackWindow)
+	}
 }
 
 // workspace.create の closeOnExit（Workspace context のメモを書くエディタ）なら、argv のコマンドが終わると、シェルと同じに
@@ -405,7 +415,7 @@ func TestTermCloseOnExitCommand(t *testing.T) {
 // （ペインごとの印 keepOnExit）。term.restart で新しいシェルが始まり、termId はそのまま。始めたシェルが終わると、
 // 今度はワークスペースが閉じる。動いているプロセスには term.restart を送れない。
 func TestTermKeptPaneRestart(t *testing.T) {
-	_, sock := start(t)
+	srv, sock := start(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	hold := filepath.Join(t.TempDir(), "hold")
@@ -469,7 +479,10 @@ func TestTermKeptPaneRestart(t *testing.T) {
 	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, &r); err != nil || r.PID == 0 {
 		t.Fatalf("restart: %+v %v", r, err)
 	}
-	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("printf again-ok; exit 4\n")}, nil)
+	want := "again-ok <" + srv.primarySocketPath() + "," + first + "," + termToken(t, srv, first) + ">"
+	// 始め直したシェルにも、kisui のコマンド（kisui pane list など）が serve に話しかけるための環境変数を渡す
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64(
+		"printf 'again-ok <%s,%s,%s>' \"$" + panecmd.EnvSocket + "\" \"$" + panecmd.EnvPane + "\" \"$" + panecmd.EnvToken + "\"; exit 4\n")}, nil)
 	waitFor(t, "second exit", func() bool {
 		n := 0
 		for _, raw := range nt.all("term.exit") {
@@ -481,7 +494,7 @@ func TestTermKeptPaneRestart(t *testing.T) {
 		}
 		return n == 1
 	})
-	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte("again-ok")) {
+	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte(want)) {
 		t.Errorf("output after restart: %q", out)
 	}
 	// term.restart で始めたのはシェルなので、終わるとワークスペースが閉じる
@@ -499,19 +512,19 @@ func TestTermCloseKeepRunning(t *testing.T) {
 	id, first := createWS(t, c)
 	idle := createTerm(t, c, map[string]any{"workspaceId": id})
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(first)
-	waitFor(t, "program running", tm.busy)
+	tm, _ := srv.prog(first)
+	waitFor(t, "program running", tm.Busy)
 	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)
 	}
 	var d struct{ Reason string }
 	json.Unmarshal(err.(*rpc.Error).Data, &d)
-	if d.Reason != "running" || !tm.busy() {
-		t.Errorf("reason %q, busy %v", d.Reason, tm.busy())
+	if d.Reason != "running" || !tm.Busy() {
+		t.Errorf("reason %q, busy %v", d.Reason, tm.Busy())
 	}
-	other, _ := srv.terms.get(idle)
-	waitFor(t, "the other shell is idle", func() bool { return !other.busy() })
+	other, _ := srv.prog(idle)
+	waitFor(t, "the other shell is idle", func() bool { return !other.Busy() })
 	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
 		t.Errorf("close an idle pane: %v", err)
 	}

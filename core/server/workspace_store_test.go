@@ -54,13 +54,11 @@ func termAlive(t *testing.T, c *rpc.Conn, id string) bool {
 
 func termCwd(t *testing.T, srv *Server, id string) string {
 	t.Helper()
-	tm, err := srv.terms.get(id)
+	tm, err := srv.prog(id)
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-	return tm.cwd
+	return tm.State().Cwd
 }
 
 // ワークスペースを 2 つ作って止めると、次の起動で同じ id・並びで戻る。ペインそれぞれが、最後の cwd で動いていて
@@ -145,8 +143,8 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xb.Focused != xb.Terms[1] {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
-	if srv2.terms.count() != 3 {
-		t.Errorf("terminals: %d", srv2.terms.count())
+	if srv2.panes.count() != 3 {
+		t.Errorf("terminals: %d", srv2.panes.count())
 	}
 }
 

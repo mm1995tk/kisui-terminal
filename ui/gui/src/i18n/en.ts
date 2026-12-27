@@ -357,6 +357,9 @@ export const en = {
   "sidebar.detached": "Detached",
   "sidebar.detached.tip":
     "This tab is shown in a Detached Window. Selecting it brings that window to the front (leader d moves it back)",
+  "sidebar.pageAsk": "Question",
+  "sidebar.pageAsk.tip":
+    "The page is waiting for your answer (alert, confirm or prompt). It does not go on until you answer",
   "sidebar.proxied": "Proxy",
   "sidebar.proxied.tip":
     "A pane of this tab goes through the recording proxy (leader x s stops it)",
@@ -1069,6 +1072,12 @@ export const en = {
   "browser.tooLow":
     "The pane is too low to show the page. Make the pane taller to see it",
   "browser.detached": "This page is shown in a Detached Window",
+  "pageAsk.asks": "{from} asks:",
+  "pageAsk.says": "{from} says:",
+  "pageAsk.unknown": "This page",
+  "pageAsk.input": "Answer to the page",
+  "pageAsk.ok": "OK",
+  "pageAsk.block": "Stop questions",
   "browser.loadFailed.title": "Could not open this page",
   "browser.loadFailed.retry": "Try again",
   "browser.loadFailed.certNote":

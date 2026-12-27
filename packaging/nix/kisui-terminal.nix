@@ -35,7 +35,7 @@ let
       ../../ui/gui/src
       # Pane の土台（どの App でも使う画面の部品と規則）
       ../../base
-      # Tab に並べる App（apps/db と apps/media は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
+      # Tab に並べる App（apps/db と apps/media と apps/terminal は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/testFiles.ts
       ../../apps/browser
@@ -44,7 +44,7 @@ let
       ../../apps/editor/window
       ../../apps/editor/ui/gui/testdata
       (fs.fileFilter (f: !f.hasExt "go") ../../apps/media)
-      ../../apps/terminal
+      (fs.fileFilter (f: !(f.hasExt "go" || f.hasExt "wasm")) ../../apps/terminal)
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む
@@ -55,6 +55,8 @@ let
       ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../ui/gui/src-tauri/src/browser_keys.js
+      # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
+      ../../ui/gui/src-tauri/src/detached_term_methods.json
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる

@@ -1,7 +1,7 @@
 // Package server は画面を持たない常駐プロセス「kisui serve」の中身。
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
-// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
+// 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（panestart.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
 // pane.*（paneopen.go、panerelay.go、place.go）/ app.*（apps.go）と、
 // 差し込まれた App のもの（db.* など。backend.go）。
 package server
@@ -72,6 +72,8 @@ type Options struct {
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
 	CwdInterval time.Duration
 	Now         func() time.Time // nil なら time.Now。テストで差し替える
+	// Terminal は、ターミナルのペインの中のものを動かす側（apps/terminal）。必ず要る。
+	Terminal *apphost.TerminalSpec
 	// Backends は、差し込む App の裏の処理（backend.go）。
 	Backends []apphost.Spec
 	// ProxyCADir はプロキシ（proxy.*）の認証局を置くフォルダ（ProxyCADir()）。"" ならプロキシを動かせない。
@@ -96,7 +98,8 @@ type Server struct {
 	lastClient time.Time // 最後に GUI がつながっていた時刻。ゼロなら一度も無い
 	owner      *session  // いま受けつけている GUI（session.hello を済ませた最新の接続）。無ければ nil
 	wg         sync.WaitGroup
-	terms      *termManager
+	panes      *paneTable
+	terms      apphost.Terminals // 差し込まれたターミナル（Options.Terminal）
 	ws         *wsManager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
@@ -123,9 +126,15 @@ type Server struct {
 // ErrRunning はすでに別の kisui serve が動いているときのエラー。
 var ErrRunning = errors.New("kisui serve is already running")
 
+// errNoTerminal は、Options.Terminal が無いときのエラー。
+var errNoTerminal = errors.New("kisui serve needs Options.Terminal")
+
 // Listen はソケットを作って待ち受ける（0600）。同じ場所で別のサーバーが動いていれば ErrRunning。
 // 残っているだけの古いソケットは作り直す。
 func Listen(opts Options) (*Server, error) {
+	if opts.Terminal == nil {
+		return nil, errNoTerminal
+	}
 	if c, err := net.DialTimeout("unix", opts.SocketPath, time.Second); err == nil {
 		c.Close()
 		return nil, ErrRunning
@@ -199,6 +208,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		lastClient: time.Time{},
 		owner:      nil,
 		wg:         sync.WaitGroup{},
+		panes:      nil,
 		terms:      nil,
 		ws:         nil,
 		rev:        0,
@@ -214,12 +224,24 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		adopted:    nil,
 		leaveOnce:  sync.Once{},
 	}
-	srv.terms = newTermManager(srv)
+	srv.panes = newPaneTable()
+	srv.terms = opts.Terminal.New(terminalHost{s: srv})
 	srv.ws = newWSManager(srv)
 	srv.backends = newBackends(srv)
 	srv.proxy = newProxyManager(srv)
 	srv.apps = newAppManager(srv)
 	return srv
+}
+
+// notifyOwner は今の GUI に通知を送る。送れたら true。
+func (s *Server) notifyOwner(method string, params any) bool {
+	s.mu.Lock()
+	o := s.owner
+	s.mu.Unlock()
+	if o == nil {
+		return false
+	}
+	return o.conn.Notify(method, params) == nil
 }
 
 // ServerID はこのサーバーの 1 回の起動ごとの番号。引き継いだ serve は、前の serve の番号を受け継ぐ（状態が同じなので）。
@@ -298,7 +320,7 @@ func (s *Server) shutdown() {
 	s.proxy.shutdown()
 	s.apps.closeAll()
 	s.stopPrimary()
-	s.terms.shutdown()
+	s.closePanes()
 	s.apps.waitEnding()
 	s.wg.Wait()
 }
@@ -528,7 +550,7 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			LastClientAt: s.lastClientAt(),
 			IdleStopAt:   s.idleStopAt(),
 			Workspaces:   s.ws.count(),
-			Terminals:    s.terms.count(),
+			Terminals:    s.panes.count(),
 		}, nil
 	}
 	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)

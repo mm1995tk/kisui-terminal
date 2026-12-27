@@ -41,7 +41,7 @@ func TestRunApp(t *testing.T) {
 		return string(b)
 	}
 	os.Stdin, os.Stdout, os.Stderr = open("in", "{}\n"), open("out", ""), open("err", "")
-	installed = Apps{"noprogram": {Run: nil, Backend: nil, Commands: nil}, "cat": {Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+	installed = Apps{"noprogram": {Run: nil, Backend: nil, Terminal: nil, Commands: nil}, "cat": {Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		fmt.Println("a stray line")
 		if b, err := io.ReadAll(os.Stdin); err != nil || len(b) > 0 {
 			t.Errorf("os.Stdin has the messages: %q %v", b, err)
@@ -63,7 +63,7 @@ func TestRunApp(t *testing.T) {
 		t.Errorf("an app without a program: %d", code)
 	}
 	// one that takes the place of another gets what that one left before the messages
-	installed["again"] = App{Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+	installed["again"] = App{Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		rest, _ := io.ReadAll(in)
 		fmt.Fprintf(out, "%q then %q, %q\n", left, rest, args)
 		return 0
@@ -85,8 +85,8 @@ func TestRunApp(t *testing.T) {
 func TestAppsParts(t *testing.T) {
 	run := func([]string, []byte, io.Reader, io.Writer) int { return 0 }
 	apps := Apps{
-		"b": {Run: run, Backend: nil, Commands: nil},
-		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, Files: nil, New: nil}, Commands: []subcommand.Command{
+		"b": {Run: run, Backend: nil, Terminal: nil, Commands: nil},
+		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, Files: nil, New: nil}, Terminal: nil, Commands: []subcommand.Command{
 			{Name: "mine", Args: "", Help: dict.Dict.HelpServe, Run: func([]string) int { return 7 }, Sub: nil},
 		}},
 	}

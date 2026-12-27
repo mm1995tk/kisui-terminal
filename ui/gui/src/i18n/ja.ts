@@ -360,6 +360,9 @@ export const ja: Record<Key, string> = {
   "sidebar.detached": "Detached",
   "sidebar.detached.tip":
     "このタブは Detached Window に出しています。選ぶと、その Window が前に出ます（リーダーの d で戻す）",
+  "sidebar.pageAsk": "問い",
+  "sidebar.pageAsk.tip":
+    "ページが答えを待っています（alert・confirm・prompt）。答えるまで、ページは止まっています",
   "sidebar.proxied": "プロキシ",
   "sidebar.proxied.tip":
     "このタブに、記録するプロキシを通しているペインがあります（リーダーの x s でやめる）",
@@ -1066,6 +1069,12 @@ export const ja: Record<Key, string> = {
   "browser.tooLow":
     "ペインが低すぎて、ページを出せません。ペインを高くすると出ます",
   "browser.detached": "このページは Detached Window に出しています",
+  "pageAsk.asks": "{from} からの問い",
+  "pageAsk.says": "{from} からの知らせ",
+  "pageAsk.unknown": "このページ",
+  "pageAsk.input": "ページへの答え",
+  "pageAsk.ok": "OK",
+  "pageAsk.block": "Stop questions",
   "browser.loadFailed.title": "このページを開けませんでした",
   "browser.loadFailed.retry": "Try again",
   "browser.loadFailed.certNote":

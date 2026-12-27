@@ -133,7 +133,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は core/internal/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -265,7 +265,7 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db/... ./apps/media/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
+                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
@@ -288,11 +288,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした core/internal/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
+            # コミットした apps/terminal/core/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
-              if ! cmp ${emulatorWasm}/emulator.wasm ${./core/internal/emulator/emulator.wasm}; then
-                echo "core/internal/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+              if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/core/emulator/emulator.wasm}; then
+                echo "apps/terminal/core/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out

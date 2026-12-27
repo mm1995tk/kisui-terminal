@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/emulator"
 )
 
 // 本物のシェルが動く欄の幅を少しずつ狭めても、プロンプトの切れ端が残らないこと

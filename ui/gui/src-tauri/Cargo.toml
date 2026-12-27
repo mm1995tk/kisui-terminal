@@ -44,8 +44,9 @@ tauri-plugin-global-shortcut = "=2.4.1"
 rusqlite = { version = "=0.44.0", default-features = false, features = [
   "bundled",
 ] }
-# 結果の書き出しの「保存」のダイアログ（export.rs。DB のタブ。#349）。窓には権限を渡さず、Rust の側でだけ使う
-tauri-plugin-dialog = "=2.8.4"
+# 結果の書き出しの「保存」のダイアログ（export.rs。DB のタブ。#349）。tauri-plugin-dialog は使わない：どの WebView にもスクリプトを
+# 入れて、ページの alert と confirm を置き換え、内蔵ブラウザの confirm() がいつも「OK」になる（browser_dialog.rs）
+rfd = { version = "=0.17.2", default-features = false, features = ["gtk3"] }
 
 # クリップボードの履歴（clipboard_history.rs）。macOS は NSPasteboard の changeCount と型の一覧を見る。
 # 外から開く履歴の窓（clipboard_popup.rs）は、窓を NSPanel（NonactivatingPanel）に替えて、アプリを前に出さずに
@@ -118,6 +119,8 @@ x11rb = "=0.14.0"
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
 # favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
+# ページを画面の上に重ねる（browser_stage.rs）
+gtk = "=0.18.2"
 javascriptcore-rs = "=1.1.2"
 
 [features]

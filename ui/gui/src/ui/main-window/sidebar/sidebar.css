@@ -579,10 +579,11 @@ button.tab-main > .tab-l1 {
   white-space: nowrap;
   font-family: var(--font-mono);
 }
-/* 題の前に置く小さな札（シークレット・Detached・プロキシ）。題が長くても縮めず、行が狭くて入りきらないときだけ、字を切る */
+/* 題の前に置く小さな札（シークレット・Detached・プロキシ・ページの問い）。題が長くても縮めず、行が狭くて入りきらないときだけ、字を切る */
 .tab-incognito,
 .tab-detached,
-.tab-proxied {
+.tab-proxied,
+.tab-page-ask {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -671,6 +672,15 @@ button.tab-main > .tab-l1 {
   50% {
     opacity: 0.3;
   }
+}
+/* ページが問い（confirm() など）の答えを待っているタブの印。答えるまで、ページは止まっている */
+.tab-page-ask {
+  padding: 0 4px;
+  border: 1px solid var(--state-warning);
+  border-radius: 3px;
+  color: var(--state-warning);
+  font-size: 9px;
+  line-height: 13px;
 }
 /* プロキシ（#409）に通しているタブの印。パネルを閉じていても、通している間は出す */
 .tab-proxied {

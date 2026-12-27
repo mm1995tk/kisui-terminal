@@ -24,6 +24,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -176,7 +177,7 @@ func untilClosed(c net.Conn) (ctx context.Context, stop func()) {
 	}()
 	return ctx, func() {
 		// 読みを起こして見張りを終わらせる。書き（返事）の期限は変えない
-		_ = c.SetReadDeadline(pastDeadline)
+		_ = c.SetReadDeadline(handover.PastDeadline)
 		<-done
 		cancel()
 	}
@@ -199,25 +200,32 @@ func replyPaneCmd(c net.Conn, r panecmd.Reply) {
 // errNotAPane は、頼んだのがこの serve のターミナルの中でない（id か秘密が合わない）とき。
 var errNotAPane = errors.New("not in a pane of this kisui-terminal")
 
+// callingPane は、頼み rq の id と秘密が合う、生きているこの serve のターミナルのペイン。無ければ errNotAPane。
+func (s *Server) callingPane(rq panecmd.Request) (*pane, error) {
+	p, err := s.panes.get(rq.Pane)
+	if err != nil {
+		return nil, errNotAPane
+	}
+	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.prog.State().Alive || p.wsID == "" {
+		return nil, errNotAPane
+	}
+	return p, nil
+}
+
 // paneCmd は rq を行う。rq の id と秘密が、生きているこの serve のターミナルのものでなければ断る。
 func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
-	t, err := s.terms.get(rq.Pane)
+	p, err := s.callingPane(rq)
 	if err != nil {
-		return panecmd.Reply{}, errNotAPane
+		return panecmd.Reply{}, err
 	}
-	t.mu.Lock()
-	token, wsID, alive := t.token, t.wsID, t.alive
-	t.mu.Unlock()
-	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(rq.Token)) != 1 || !alive || wsID == "" {
-		return panecmd.Reply{}, errNotAPane
-	}
+	wsID := p.wsID
 	if rq.Machine != "" { // 別のマシンのペイン（--machine）は、手元の GUI に中継させる（panerelay.go）
-		return s.paneRelayStart(t, rq)
+		return s.paneRelayStart(p, rq)
 	}
 	if b := s.backendOf(rq.Cmd, "-"); b != nil { // kisui db など（backend.go）
 		return b.backendCmd(rq)
 	}
-	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: t.id, Server: ""}, t.id); ok {
+	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: p.id, Server: ""}, p.id); ok {
 		return r, err
 	}
 	switch rq.Cmd {
@@ -257,7 +265,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 			Result: nil,
 		}, err
 	case "open-tab":
-		return s.paneOpenStart(t, rq)
+		return s.paneOpenStart(p, rq)
 	case "split":
 		id, err := s.ws.splitFrom(wsID, rq)
 		return panecmd.Reply{
@@ -276,18 +284,18 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	case "mic": // Probe（Probe でないものは paneCmdConn が micConn に渡す）
 		return s.micProbe()
 	case "window":
-		return s.windowRunStart(t, wsID, rq)
+		return s.windowRunStart(p, wsID, rq)
 	case "title":
 		name, err := cleanPaneName(rq.Title)
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
-		if err := s.terms.setName(t, name); err != nil {
+		if err := s.panes.setName(p, name); err != nil {
 			return panecmd.Reply{}, err
 		}
 		s.ws.recompute() // workspace.changed で GUI に届く
 		return panecmd.Reply{
-			ID:     t.id,
+			ID:     p.id,
 			OK:     false,
 			Error:  "",
 			Code:   "",
@@ -333,16 +341,16 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, nil, false
 	}
-	// 相手を先に引いて、届いてよいかを確かめる。あとは id で指す（id の形の名前は付けられないので、同じペインに当たる）
-	t, err := s.reachable(caller, rq.To)
+	// 相手を先に引いて、届いてよいかを確かめる。あとは、そのペインに頼む
+	p, err := s.reachable(caller, rq.To)
 	if err != nil {
 		return panecmd.Reply{}, err, true
 	}
 	switch rq.Cmd {
 	case "read":
-		text, id, err := s.terms.readScreen(t.id, rq.Lines)
+		text, err := p.prog.ReadScreen(rq.Lines)
 		return panecmd.Reply{
-			ID:     id,
+			ID:     p.id,
 			Text:   text,
 			OK:     false,
 			Error:  "",
@@ -353,9 +361,9 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "send":
-		id, err := s.terms.sendText(t.id, rq.Text)
+		err := p.prog.SendText(rq.Text)
 		return panecmd.Reply{
-			ID:     id,
+			ID:     p.id,
 			OK:     false,
 			Error:  "",
 			Code:   "",
@@ -366,9 +374,9 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "keys":
-		id, err := s.terms.sendKeys(t.id, rq.Keys)
+		err := p.prog.SendKeys(rq.Keys)
 		return panecmd.Reply{
-			ID:     id,
+			ID:     p.id,
 			OK:     false,
 			Error:  "",
 			Code:   "",
@@ -379,9 +387,9 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	}
-	id, err := s.ws.closeByName(t.id)
+	err = s.ws.closePane(p)
 	return panecmd.Reply{
-		ID:     id,
+		ID:     p.id,
 		OK:     false,
 		Error:  "",
 		Code:   "",
@@ -443,10 +451,10 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 		return "", err
 	}
 	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
-	terms := w.srv.terms
-	terms.nameMu.Lock()
-	defer terms.nameMu.Unlock()
-	if err := terms.checkNameLocked(name, ""); err != nil {
+	panes := w.srv.panes
+	panes.nameMu.Lock()
+	defer panes.nameMu.Unlock()
+	if err := panes.checkNameLocked(name, ""); err != nil {
 		return "", err
 	}
 	w.recomputeMu.Lock()
@@ -457,10 +465,10 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	}
 	// 作ったペインには、打ったペインの系譜を持たせる（打ったペインから届くように。panereach.go）
 	var ancestors []paneOrigin
-	if from, err := terms.get(rq.Pane); err == nil {
+	if from, err := panes.get(rq.Pane); err == nil {
 		ancestors = w.srv.childAncestors(from)
 	}
-	t, err := terms.start(termStart{
+	p, err := w.srv.startPane(paneStart{
 		id:         "",
 		cols:       80,
 		rows:       24,
@@ -477,10 +485,10 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	w.placePane(wsID, t.id, place)
+	w.placePane(wsID, p.id, place)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": t.id})
-	return t.id, nil
+	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": p.id})
+	return p.id, nil
 }
 
 // validCommand は、新しいペインで動かすコマンド argv（空ならシェル。最初の語は絶対パス）と環境変数 env（"NAME=value"）を

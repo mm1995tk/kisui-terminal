@@ -75,7 +75,7 @@ func (w *wsManager) persist() {
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせている）は書かない。終わったペインを外した一覧で上書きすると、
 	// 次の起動でそのペインが戻らない
-	if w.srv.terms.stopping() {
+	if w.srv.panes.stopping() {
 		return
 	}
 	w.mu.Lock()
@@ -227,7 +227,7 @@ func (w *wsManager) restore() {
 	w.mu.Lock()
 	w.restoring = true
 	w.mu.Unlock()
-	w.srv.terms.reserveSaved(list)
+	w.srv.panes.reserveSaved(list)
 	for _, x := range list {
 		w.restoreWorkspace(x)
 	}
@@ -279,7 +279,7 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		ids[panes[0].ID] = first
 	}
 	for _, p := range panes[1:] {
-		t, err := w.srv.terms.start(termStart{
+		n, err := w.srv.startPane(paneStart{
 			id:         p.ID,
 			cols:       80,
 			rows:       24,
@@ -297,7 +297,7 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 			w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
 			continue
 		}
-		ids[p.ID] = t.id
+		ids[p.ID] = n.id
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()

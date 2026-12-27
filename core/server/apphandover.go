@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
 
 // acceptsApps は、handoverMsg.Accepts に入れる、動いている App（handoverState.Apps）を受け取れる印。
@@ -51,7 +53,7 @@ func (a *app) freeze() error {
 		a.setDeadlines()
 	})
 	late := false
-	t := time.AfterFunc(handoverPauseTimeout, func() { a.change(func() { late = true }) })
+	t := time.AfterFunc(handover.PauseTimeout, func() { a.change(func() { late = true }) })
 	defer t.Stop()
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -58,13 +58,12 @@ func validSplitDir(dir string) bool {
 // checkSplit は target を dir に分けてよいか。分けた後の欄が最小の大きさ（minSplitCols 列・minSplitRows 行）を
 // 下回るなら断る。大きさが分かるのはターミナルだけで、ターミナルでない欄は断らない。
 func (w *wsManager) checkSplit(target, dir string) error {
-	t, err := w.srv.terms.get(target)
+	p, err := w.srv.panes.get(target)
 	if err != nil {
 		return nil
 	}
-	t.mu.Lock()
-	cols, rows := t.cols, t.rows
-	t.mu.Unlock()
+	st := p.prog.State()
+	cols, rows := st.Cols, st.Rows
 	switch dir {
 	case dirRight, dirLeft:
 		if c := cols / 2; c < minSplitCols {

@@ -43,41 +43,9 @@ func focusSource(focusTerm string, terms []string, isTerm func(id string) bool) 
 	return ""
 }
 
-// readCwd はシェルの cwd を OS から読み、覚える（シェルが動いていて、読めたときだけ）。覚えている cwd を返す。
-func (t *terminal) readCwd() string {
-	cwd, _ := t.readCwdNow()
-	return cwd
-}
-
-// readCwdNow は readCwd と同じに読んで覚え、覚えている cwd と、それが今の値と言えるか（now）を返す。
-// now が false なのは、シェルが動いているのに、OS から読めなかったとき（返すのは、前に読めた値か、ペインを作ったときのフォルダ）。
-// シェルが動いていないペイン（コマンドが終わっても残したペイン）は、最後の cwd がそのペインの値なので true。
-func (t *terminal) readCwdNow() (cwd string, now bool) {
-	t.mu.Lock()
-	alive, pid, old := t.alive, t.pid, t.cwd
-	t.mu.Unlock()
-	if !alive {
-		return old, true
-	}
-	cwd, err := shellCwd(pid)
-	if err != nil || cwd == "" {
-		return old, false
-	}
-	if cwd == old {
-		return old, true
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	// 読んでいる間に term.restart で別のシェルになっていたら、そのシェルの始めのフォルダを上書きしない
-	if t.pid == pid {
-		t.cwd = cwd
-	}
-	return t.cwd, true
-}
-
 // focusTermOf は、ワークスペース wsID のフォーカスしているターミナルのペイン（focusSource）。ワークスペースが無ければ ok == false。
 // ターミナルが 1 つも無ければ nil。
-func (w *wsManager) focusTermOf(wsID string) (t *terminal, ok bool) {
+func (w *wsManager) focusTermOf(wsID string) (p *pane, ok bool) {
 	w.mu.Lock()
 	st := w.reg[wsID]
 	var focusTerm string
@@ -92,28 +60,23 @@ func (w *wsManager) focusTermOf(wsID string) (t *terminal, ok bool) {
 	if st == nil {
 		return nil, false
 	}
-	t, _ = w.termIn(wsID, focusSource(focusTerm, terms, func(id string) bool {
+	p, _ = w.termIn(wsID, focusSource(focusTerm, terms, func(id string) bool {
 		_, ok := w.termIn(wsID, id)
 		return ok
 	}))
-	return t, true
+	return p, true
 }
 
-// termIn は、ワークスペース wsID のターミナル id。無いか、別のワークスペースのものなら ok == false。
-func (w *wsManager) termIn(wsID, id string) (*terminal, bool) {
+// termIn は、ワークスペース wsID のターミナルのペイン id。無いか、別のワークスペースのものなら ok == false。
+func (w *wsManager) termIn(wsID, id string) (*pane, bool) {
 	if id == "" {
 		return nil, false
 	}
-	t, err := w.srv.terms.get(id)
-	if err != nil {
+	p, err := w.srv.panes.get(id)
+	if err != nil || p.wsID != wsID {
 		return nil, false
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.wsID != wsID {
-		return nil, false
-	}
-	return t, true
+	return p, true
 }
 
 // paneDir は、ワークスペース wsID で新しいシェルを始めるフォルダ：頼んだペイン pane のシェルの今の cwd（paneCwd）。
@@ -128,20 +91,20 @@ func (w *wsManager) paneDir(wsID, pane string) (dir string, ok bool) {
 	return w.startDir(), true
 }
 
-// paneCwd は、ワークスペース wsID のペイン pane のシェルの今の cwd（OS から読み直す）。pane がターミナルでない（動画など）・
+// paneCwd は、ワークスペース wsID のペイン id のシェルの今の cwd（OS から読み直す）。id のペインがターミナルでない（動画など）・
 // 無い（空も）・その cwd のフォルダがもう無いときは、フォーカスしているペイン（focusTermOf）の cwd。
 // それも使えない・ワークスペースが無いときは ""。
-func (w *wsManager) paneCwd(wsID, pane string) string {
+func (w *wsManager) paneCwd(wsID, id string) string {
 	focused, ok := w.focusTermOf(wsID)
 	if !ok {
 		return ""
 	}
-	asked, _ := w.termIn(wsID, pane)
-	for _, t := range []*terminal{asked, focused} {
-		if t == nil {
+	asked, _ := w.termIn(wsID, id)
+	for _, p := range []*pane{asked, focused} {
+		if p == nil {
 			continue
 		}
-		d := t.readCwd()
+		d, _ := p.prog.ReadCwd()
 		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
 			return d
 		}
@@ -159,18 +122,18 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 	if !ok {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", wsID)
 	}
-	t := focused
+	p := focused
 	if pane != "" {
-		if t, ok = w.termIn(wsID, pane); !ok {
+		if p, ok = w.termIn(wsID, pane); !ok {
 			return "", rpc.Errorf(rpc.CodeNotFound, "no such terminal pane: %s", pane)
 		}
 	}
-	if t == nil {
+	if p == nil {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
 	}
-	d, now := t.readCwdNow()
+	d, now := p.prog.ReadCwd()
 	if d == "" || !now {
-		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", t.id)
+		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", p.id)
 	}
 	return d, nil
 }
@@ -180,9 +143,9 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	t, isTerm := w.termIn(wsID, pane)
+	p, isTerm := w.termIn(wsID, pane)
 	if isTerm {
-		t.readCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
+		p.prog.ReadCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
 	}
 	w.mu.Lock()
 	st := w.reg[wsID]

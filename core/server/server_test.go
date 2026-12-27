@@ -6,9 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
+
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -43,6 +47,7 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
+		Terminal:     terminal.Terminal(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
@@ -58,6 +63,24 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 	go func() { srv.Serve(context.Background()); close(done) }()
 	t.Cleanup(func() { srv.Close(); <-done })
 	return srv, sock
+}
+
+// prog は、ペイン id の中で動くもの。
+func (s *Server) prog(id string) (apphost.Terminal, error) { return terminalHost{s: s}.Terminal(id) }
+
+// swapProg は、ペイン id の中で動くものを wrap が返すものに替える。
+func (s *Server) swapProg(t *testing.T, id string, wrap func(apphost.Terminal) apphost.Terminal) {
+	t.Helper()
+	s.panes.mu.Lock()
+	defer s.panes.mu.Unlock()
+	p := s.panes.list[id]
+	if p == nil {
+		t.Fatalf("no terminal %s", id)
+	}
+	s.panes.list[id] = &pane{
+		id: p.id, wsID: p.wsID, token: p.token, ancestors: p.ancestors, prog: wrap(p.prog),
+		mu: sync.Mutex{}, name: p.getName(), keepOnExit: p.keeps(), standIn: false,
+	}
 }
 
 func dial(t *testing.T, sock string) *rpc.Conn {
@@ -191,6 +214,7 @@ func TestAlreadyRunning(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
+		Terminal:     terminal.Terminal(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
@@ -223,6 +247,7 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
+		Terminal:     terminal.Terminal(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
