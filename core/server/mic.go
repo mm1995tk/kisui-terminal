@@ -3,7 +3,7 @@ package server
 // ssh 先のターミナルの中のプログラム（Claude Code の /voice）に、Window の動くコンピュータのマイクの音を渡す（#717）。
 // 設計は docs/design/gui-protocol.md の「マイク（kisui arecord）」。
 //
-// ターミナルの中の kisui arecord（PATH の arecord。shellinit/bin/arecord）が、serve-primary.rpc に cmd "mic" の頼みを送る。
+// ターミナルの中の kisui arecord（PATH の arecord。apps/terminal/core/shell/init/bin/arecord）が、serve-primary.rpc に cmd "mic" の頼みを送る。
 // serve は Window に mic.start {id, pane, workspaceId, program} を通知し、Window が mic.started {id, error} で答えるのを待つ
 // （Window はユーザーに許すかを聞くことがあるので、長く待つ）。許されたら OK の返事の 1 行を書き、そのあとは
 // Window の mic.data {id, data}（16kHz・16 bit・モノラルの raw を base64 にしたもの）の中身を、同じ接続にそのまま書き続ける。

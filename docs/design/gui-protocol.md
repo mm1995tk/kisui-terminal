@@ -334,7 +334,7 @@ P13-09（#385）で `Core` を `core` に移し、分割を終えた。`ui/tui` 
   - 頼んだペインが分からない（`split` の無い `term.create`）・ターミナルでないペイン（動画など）を分けるときは、フォーカスしているペインの cwd。
   - どれも、その cwd のフォルダがもう無ければ、そのマシンの `[server] start_dir`（無ければ `~`）。フォルダを指さずに作る新しいワークスペース（見出しの [+]）は、今までどおり `startDir` → `start_dir` → `~`。
 - **Window が決める、始めるフォルダとシェル（#485）**：新しいターミナルが始まるフォルダとシェルを、手元（GUI が動く PC）の設定だけで、マシンごとに決められる。リモートのマシンの設定ファイルは、だれも書き換えない。
-  - **設定**：リモートのマシンは手元の `[[gui.machines]]` の項目の `start_dir` と `shell`、手元のマシンは手元の `[server]` の `start_dir` と `shell`（手元の `kisui serve` も同じファイルを読む）。どちらも、そのマシンでのパス（絶対パスか、`~` で始まるパス。`~` はそのマシンのホームで、開くのはそのマシンの serve）。`shell` はシェルのファイルのパスだけで、引数は書けない（シェルの名前で起動の包み方を決めている（`core/server/shell_integration.go`）ので、引数を足す余地を作らない。足したいことは、シェルの起動ファイルに書ける）。
+  - **設定**：リモートのマシンは手元の `[[gui.machines]]` の項目の `start_dir` と `shell`、手元のマシンは手元の `[server]` の `start_dir` と `shell`（手元の `kisui serve` も同じファイルを読む）。どちらも、そのマシンでのパス（絶対パスか、`~` で始まるパス。`~` はそのマシンのホームで、開くのはそのマシンの serve）。`shell` はシェルのファイルのパスだけで、引数は書けない（シェルの名前で起動の包み方を決めている（`apps/terminal/core/shell/shell.go`）ので、引数を足す余地を作らない。足したいことは、シェルの起動ファイルに書ける）。
   - **渡し方**：GUI は、ターミナルを始める要求に付けて渡す。`workspace.create` の `startDir`・`shell`、`term.create`・`term.restart` の `shell`。GUI は、要求のたびに設定ファイルを読み直す（`[server]` を起動のときに 1 度だけ読む serve を止めずに、設定を変えた次のターミナルから効かせるため。読めない間は、最後に読めたものを使う）。書いていない項目は、空の文字列で渡す。実装は `ui/gui/src/features/sessions/termDefaults.ts`・`session.ts`、serve は `core/server/shell.go`。
   - **印**：受けられる serve は、`session.hello` の `capabilities` に `workspace.create.shell` を入れる。GUI は、この印の無い（古い）serve には `startDir` も `shell` も送らない（古い serve は今までどおりに始める）。
   - **フォルダの順**：`workspace.create` の `from`（今のタブ。そのフォーカスしているペインのシェルの cwd。#550）→ `dir`（その 1 回の指定。`kisui pane open` の打ったペインの cwd か `--cwd`。`from` を知らない古い serve のために、GUI が `from` と一緒に送る今のタブのフォルダ）→ `startDir`（Dialog の設定の、そのマシンの始めのフォルダ）→ そのマシンの `[server] start_dir` → `~`。前のものが無い・絶対パスのフォルダでないときに、次のものを使う（断らない。`dir` の今までの決まりと同じ）。
@@ -754,7 +754,7 @@ Dialog が選んだ Pane 1 つの HTTP・HTTPS の通信を、`kisui serve` が�
 
 ssh 先（マイクの無いマシン）のターミナルの中のプログラムが、Window の動くコンピュータのマイクで録音できるようにする。Claude Code の `/voice` が、Linux では PATH の `arecord`（alsa-utils）の標準出力から音を読むのを使う。
 
-- serve は、ターミナルのシェルの PATH に `arecord`（`core/server/shellinit/bin/arecord`。`pbcopy`・`pbpaste` と同じフォルダ）を置く。中身は `kisui arecord`。そのコンピュータに音のデバイスがあり（`/proc/asound/cards`）、本物の `arecord` も PATH にあれば、本物に任せる。
+- serve は、ターミナルのシェルの PATH に `arecord`（`apps/terminal/core/shell/init/bin/arecord`。`pbcopy`・`pbpaste` と同じフォルダ）を置く。中身は `kisui arecord`。そのコンピュータに音のデバイスがあり（`/proc/asound/cards`）、本物の `arecord` も PATH にあれば、本物に任せる。
 - `kisui arecord` は、Claude Code の呼び方だけに応える：`--version`（版の行を出して終了コード 0）、`-f S16_LE -r 16000 -c 1 -t raw /dev/null`（試し：マイクを頼める Window がつながっていれば 0、いなければ理由を標準エラーに書いて 1。何も録らない）、`-f S16_LE -r 16000 -c 1 -t raw -q -`（録音：16kHz・16 bit・モノラルの raw を標準出力に書き続け、SIGTERM か `-d` の秒数で止まる）。ほかの形式は断る。
 - `kisui arecord` は serve-primary.rpc に panecmd の `{cmd: "mic", probe?, program}` を送る（`program` は、`kisui arecord` を起動したプログラムの名前。Linux の `/proc/<親>/comm`。Window が聞くときに出す。ターミナルの中のプログラムが決める値なので、信じてよい名前ではない）。probe でなければ、serve は Window に `mic.start {id, pane, workspaceId, program}`（`workspaceId` はそのターミナルの Terminal tab）を通知し、Window の `mic.started {id, error?}` を待つ（ユーザーが Dialog に答えるのを待つので 2 分）。`error` があれば、その理由（code `declined`）を返事にする。無ければ OK の返事の 1 行を書き、そのあとは Window の `mic.data {id, data}`（16kHz・16 bit・モノラルの raw を base64 にしたもの）の中身を、同じ接続にそのまま書き続ける。
 - 終わり方：`kisui arecord` が止まって接続が切れたら、serve は Window に `mic.stop {id}` を通知する（Window はマイクを閉じる）。Window が `mic.stopped {id}` を送ったとき（マイクが使えなくなった）と、音が 5 秒届かないとき（Window が切れた）は、serve が接続を閉じる。

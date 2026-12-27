@@ -44,7 +44,7 @@ let
       ../../apps/editor/window
       ../../apps/editor/ui/gui/testdata
       (fs.fileFilter (f: !f.hasExt "go") ../../apps/media)
-      (fs.fileFilter (f: !(f.hasExt "go" || f.hasExt "wasm")) ../../apps/terminal)
+      (fs.fileFilter (f: !f.hasExt "go") (fs.difference ../../apps/terminal ../../apps/terminal/core))
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
       # startupBackground.test.ts が窓の背景色を読む

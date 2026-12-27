@@ -30,21 +30,14 @@ func fakeShell(t *testing.T, dir, name string) string {
 	return p
 }
 
-// shellOfTerm は、ターミナル id で動いているプログラムのパスと、その環境変数 SHELL（無ければ ""）。
-func shellOfTerm(t *testing.T, srv *Server, id string) (path, shellEnv string) {
+// shellOfTerm は、ターミナル id を始めるように頼んだシェルのパス。
+func shellOfTerm(t *testing.T, srv *Server, id string) string {
 	t.Helper()
 	tm, err := srv.prog(id)
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	o := tm.(*fakeTerm).opts
-	shellEnv = os.Getenv("SHELL")
-	for _, e := range o.Env {
-		if v, ok := strings.CutPrefix(e, "SHELL="); ok {
-			shellEnv = v // 後に書いたものが勝つ
-		}
-	}
-	return o.Shell, shellEnv
+	return tm.(*fakeTerm).opts.Shell
 }
 
 func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, first string, err error) {
@@ -122,8 +115,8 @@ func TestShellOfWorkspace(t *testing.T) {
 	ctx := context.Background()
 	is := func(what, term, want string) {
 		t.Helper()
-		if path, env := shellOfTerm(t, srv, term); path != want || env != want {
-			t.Errorf("%s: runs %q with SHELL=%q, want %q", what, path, env, want)
+		if path := shellOfTerm(t, srv, term); path != want {
+			t.Errorf("%s: runs %q, want %q", what, path, want)
 		}
 	}
 	split := func(params map[string]any) string {
@@ -226,8 +219,8 @@ func TestTermRestartWithShell(t *testing.T) {
 	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if path, env := shellOfTerm(t, srv, first); path != one || env != one {
-		t.Errorf("restart: runs %q with SHELL=%q, want %q", path, env, one)
+	if path := shellOfTerm(t, srv, first); path != one {
+		t.Errorf("restart: runs %q, want %q", path, one)
 	}
 }
 
@@ -275,7 +268,7 @@ func TestShellRestoredAfterShutdown(t *testing.T) {
 		if x == nil {
 			t.Fatalf("workspace %s is not restored", id)
 		}
-		if path, _ := shellOfTerm(t, srv2, x.Terms[0]); path != want {
+		if path := shellOfTerm(t, srv2, x.Terms[0]); path != want {
 			t.Errorf("workspace %s runs %q, want %q", id, path, want)
 		}
 	}
@@ -314,7 +307,7 @@ func TestMachineDefaultsAreReadAgain(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		shell, _ = shellOfTerm(t, srv, first)
+		shell = shellOfTerm(t, srv, first)
 		return folderOfWS(t, c, id), shell
 	}
 	if f, s := started(); f != work || s != own {
@@ -372,7 +365,7 @@ func TestServerShellThatCannotRun(t *testing.T) {
 		if err != nil {
 			t.Fatalf("shell %q: %v", asked, err)
 		}
-		got, _ := shellOfTerm(t, srv, first)
+		got := shellOfTerm(t, srv, first)
 		return got
 	}
 	warnings := func(path string) int {

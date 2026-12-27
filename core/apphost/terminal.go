@@ -54,12 +54,19 @@ type Terminals interface {
 
 // TerminalOptions は、ターミナルで動かすプログラムの始め方。
 type TerminalOptions struct {
-	Shell string   // 動かすプログラムのパス。空なら $SHELL（それも無ければ /bin/sh）
-	Args  []string // Shell の引数
-	Dir   string   // 始めるフォルダ。空なら serve のフォルダ
-	Env   []string // serve の環境変数と TERM のあとに足す KEY=value
-	Cols  int      // PTY の大きさ（1 以上）
+	Shell string    // 始めるシェルのパス。空なら $SHELL（それも無ければ /bin/sh）。どう始めるか（引数・起動ファイル）は、ターミナルの側が決める
+	Argv  []string  // 空でなければ、シェルの代わりに動かすコマンド
+	Dir   string    // 始めるフォルダ。空なら serve のフォルダ
+	Env   []string  // serve の環境変数と TERM のあとに足す KEY=value
+	Tools PaneTools // シェルから使えるようにするもの（Argv のコマンドには使わない）
+	Cols  int       // PTY の大きさ（1 以上）
 	Rows  int
+}
+
+// PaneTools は、ペインのシェルから使えるようにする、kisui と一緒に配ったプログラムの場所。
+type PaneTools struct {
+	ShjDir   string // shj のフォルダ。空なら無い
+	KisuiExe string // kisui の実行ファイル。空なら分からない（PATH の kisui を使う）
 }
 
 // Terminal は、ペイン 1 つの中で動くもの。どの関数も、同時に呼ばれることがある。

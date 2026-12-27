@@ -43,30 +43,21 @@ func isolateCache(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin:/bin")
 }
 
-func envValue(env []string, key string) string {
-	v := ""
-	for _, e := range env {
-		if x, ok := strings.CutPrefix(e, key+"="); ok {
-			v = x
-		}
-	}
-	return v
-}
-
-// 版を上げて serve が引き継いだあと、前から開いていたシェルの shj・pbcopy・pbpaste は新しい版を起動する。
+// 版を上げて serve が引き継いだあと、前から開いていたシェルの shj と kisui は新しい版を起動する。
 // 古い版のフォルダが消されても動く。
 func TestCurrentFollowsNewVersion(t *testing.T) {
 	isolateCache(t)
 	v1, v2 := fakeVersion(t, "v1"), fakeVersion(t, "v2")
 
 	useExecutable(t, filepath.Join(v1, "kisui"))
-	_, env := bundledShell("/bin/sh", nil)     // 古い版の serve が始めたシェル
-	cur, _, _ := strings.Cut(pathOf(env), ":") // sh は包まないので KISUI_SHJ_PATH_DIR は渡さない。PATH の先頭を見る
+	dirs := lookupPaneDirs() // 古い版の serve が始めたシェルに渡したもの
+	env := withKisuiPath(nil, dirs)
+	cur := dirs.kisuiDir
 	if cur == "" || strings.Contains(cur, v1) {
-		t.Fatalf("PATH = %q, want a folder independent of the version first", pathOf(env))
+		t.Fatalf("dir = %q, want a folder independent of the version", cur)
 	}
-	if got := envValue(env, envKisuiExe); got != filepath.Join(cur, "kisui") {
-		t.Fatalf("%s = %q", envKisuiExe, got)
+	if dirs.shjDir != cur || dirs.kisuiExe != filepath.Join(cur, "kisui") {
+		t.Fatalf("dirs = %+v", dirs)
 	}
 	if p := pathOf(env); strings.Contains(p, v1) || !strings.HasPrefix(p, cur+":") {
 		t.Fatalf("PATH = %q", p)
@@ -77,7 +68,7 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 
 	run := func() string {
 		t.Helper()
-		cmd := exec.Command("/bin/sh", "-c", "shj; printf x | pbcopy; pbpaste")
+		cmd := exec.Command("/bin/sh", "-c", "shj; kisui open")
 		cmd.Env = append(os.Environ(), env...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -85,7 +76,7 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 		}
 		return string(out)
 	}
-	if got, want := run(), "v1 shj\nv1 kisui clipboard copy\nv1 kisui clipboard paste\n"; got != want {
+	if got, want := run(), "v1 shj\nv1 kisui open\n"; got != want {
 		t.Fatalf("before handover: %q, want %q", got, want)
 	}
 
@@ -97,7 +88,7 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 	if err := os.RemoveAll(v1); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := run(), "v2 shj\nv2 kisui clipboard copy\nv2 kisui clipboard paste\n"; got != want {
+	if got, want := run(), "v2 shj\nv2 kisui open\n"; got != want {
 		t.Fatalf("after handover: %q, want %q", got, want)
 	}
 	// 向け直しの一時的な名前は残らない
@@ -135,11 +126,6 @@ func TestWithKisuiPathUsesCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if p := pathOf(withKisuiPath(nil, lookupPaneDirs())); p != cur+":/usr/bin:/bin" {
-		t.Fatalf("PATH = %q", p)
-	}
-	// bundledShell がもう一度足しても、PATH に 2 回は入らない
-	_, env := bundledShell("/bin/sh", withKisuiPath(nil, lookupPaneDirs()))
-	if p := pathOf(env); strings.Count(p, cur) != 1 {
 		t.Fatalf("PATH = %q", p)
 	}
 }
@@ -184,12 +170,8 @@ func TestCurrentRefusesUnsafeDir(t *testing.T) {
 			if _, err := pointCurrent(); err == nil {
 				t.Fatal("unsafe dir accepted")
 			}
-			_, env := bundledShell("/bin/sh", nil)
-			if got, _, _ := strings.Cut(pathOf(env), ":"); got != v1 {
-				t.Fatalf("PATH = %q, want %q first", pathOf(env), v1)
-			}
-			if got := envValue(env, envKisuiExe); got != filepath.Join(v1, "kisui") {
-				t.Fatalf("%s = %q", envKisuiExe, got)
+			if d := lookupPaneDirs(); d.kisuiDir != v1 || d.shjDir != v1 || d.kisuiExe != filepath.Join(v1, "kisui") {
+				t.Fatalf("dirs = %+v, want those of %q", d, v1)
 			}
 		})
 	}
@@ -234,9 +216,8 @@ func TestCurrentFixesGroupWritableDir(t *testing.T) {
 			t.Fatalf("%s: %v, want %v", p, fi.Mode().Perm(), want)
 		}
 	}
-	_, env := bundledShell("/bin/sh", nil)
-	if first, _, _ := strings.Cut(pathOf(env), ":"); first != cur {
-		t.Fatalf("PATH = %q, want %q first", pathOf(env), cur)
+	if d := lookupPaneDirs(); d.kisuiDir != cur || d.shjDir != cur {
+		t.Fatalf("dirs = %+v, want %q", d, cur)
 	}
 }
 

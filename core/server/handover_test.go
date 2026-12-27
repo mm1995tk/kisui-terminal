@@ -40,17 +40,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 4 && (os.Args[1] == askInTerm || os.Args[1] == askInNestedPTY) { // ターミナルの中のプログラム（apprun_test.go）
 		os.Exit(askFromTerm(os.Args[1], os.Args[2], os.Args[3]))
 	}
-	// 欄のシェルを始めると、起動ファイルの包みと pbcopy・pbpaste をキャッシュに書き出す（writeShellInit）。
-	// ユーザーのキャッシュに書かないよう、テストの間だけのフォルダに向ける（Linux。macOS は ~/Library/Caches のまま）。
-	cache, err := os.MkdirTemp("", "kisui-server-test-cache-*")
-	if err == nil {
-		os.Setenv("XDG_CACHE_HOME", cache)
-	}
-	code := m.Run()
-	if cache != "" {
-		os.RemoveAll(cache)
-	}
-	os.Exit(code)
+	os.Exit(m.Run())
 }
 
 // handoverChild は ui/cli の runServe の --handover と同じことをする。
