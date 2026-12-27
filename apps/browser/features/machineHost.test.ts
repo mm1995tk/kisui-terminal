@@ -2,7 +2,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { LOCAL } from "#gui/features/sessions/shell.ts";
-import { hostNames, openedAt, placeOf, shownOn } from "./machineHost.ts";
+import {
+  hostNames,
+  openedAt,
+  placeOf,
+  shownOn,
+  writtenNames,
+} from "./machineHost.ts";
 
 const names = hostNames([
   { target: LOCAL, label: "local" },
@@ -35,6 +41,15 @@ describe("hostNames", () => {
     // 足した名前が、前に並ぶマシンの名前と同じでも、重ならない
     const c = { target: "c", label: both.get("b")! };
     assert.equal(new Set(hostNames([c, a, b]).values()).size, 3);
+    // 殻に渡す名前は、どれも、読むときと同じマシンを指す
+    const three = hostNames([c, a, b]);
+    const written = writtenNames(three);
+    assert.equal(new Set(written.map((w) => w.name)).size, written.length);
+    for (const { name, target } of written)
+      assert.equal(
+        placeOf(LOCAL, `http://${name}.localhost:3000/`, three).target,
+        target,
+      );
     // 前のマシンを外したあとも、字を足した名前の URL が使える
     const url = `http://app.${both.get("b")}.localhost:3000/`;
     assert.deepEqual(placeOf(LOCAL, url, hostNames([b])), {

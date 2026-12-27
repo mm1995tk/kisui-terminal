@@ -311,6 +311,15 @@ impl Forwards {
         Ok(port)
     }
 
+    /// 手元の `port` が、`target` のマシンの中継の待ち受けか。
+    pub fn listens(&self, target: &str, port: u16) -> bool {
+        self.listeners
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|((t, _), l)| t == target && l.port == port)
+    }
+
     /// 全部の待ち受けと `kisui relay` を止める（アプリの終了時）。
     pub fn close_all(&self) {
         let all: Vec<Listener> = self

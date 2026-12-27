@@ -40,6 +40,7 @@ import {
   placeOf,
   shownOn,
   type NamedMachine,
+  writtenNames,
 } from "./machineHost.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
@@ -86,6 +87,7 @@ export function createPages(deps: {
   const { setFocusError, focusTerminal, removeTab } = deps;
   const {
     resolveTabUrl,
+    tellMachineHosts,
     closeTabView,
     goTab,
     navTab,
@@ -97,6 +99,7 @@ export function createPages(deps: {
     onTabLoadCleared,
     onTabLoading,
     onTabHistory,
+    onTabRefused,
     onTabEscape,
     onTabFavicon,
     onTabPopup,
@@ -215,6 +218,20 @@ export function createPages(deps: {
       ? known
       : hostNames([...untrack(deps.machines), { target, label: target }]);
   };
+  /** 殻に渡す、マシンの名前と、手元のマシンの別名の土台（変わったときだけ渡すよう、字にして比べる） */
+  const machineHosts = createMemo(() => {
+    const all = tabs().tabs;
+    const removed = [...new Set(all.map((t) => t.target))].map(namesWith);
+    const hosts = [names(), ...removed]
+      .flatMap(writtenNames)
+      .filter((h, i, list) => list.findIndex((x) => x.name === h.name) === i);
+    const local = all.flatMap(({ proxy }) =>
+      proxy?.loopback !== undefined && proxy.machine === LOCAL
+        ? [proxy.loopback]
+        : [],
+    );
+    return JSON.stringify([hosts, [...new Set(local)]]);
+  });
   /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
   const place = (target: string, url: string) =>
     placeOf(target, url, namesWith(target));
@@ -578,6 +595,10 @@ export function createPages(deps: {
   }
 
   if (deps.browser) {
+    createEffect(() => {
+      const [hosts, local] = JSON.parse(machineHosts());
+      void tellMachineHosts(hosts, local).catch(() => {});
+    });
     // await の後は Owner が無いので、onCleanup は先に登録する
     const offs: (() => void)[] = [];
     onCleanup(() => offs.forEach((f) => f()));
@@ -632,6 +653,13 @@ export function createPages(deps: {
               history: { back: e.back, forward: e.forward },
             }),
           ),
+        ),
+        // ページのリンクなどが、ほかのマシンの名前の付いた localhost を指していた。人が URL バーに打てば開ける
+        await onTabRefused((e) =>
+          setFocusError({
+            title: T("err.url.open"),
+            error: T("err.url.fromPage", { url: originalUrl(e.tab, e.url) }),
+          }),
         ),
         // ページで Esc が押された（#449）。読み込み中なら止める。読み込み中でなければ、ページが受けるだけ
         await onTabEscape((e) => stopPage(e.tab)),

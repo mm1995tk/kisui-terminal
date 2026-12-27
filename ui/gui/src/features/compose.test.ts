@@ -496,6 +496,12 @@ function fakeBrowser(
   /** 殻からの「読み込み中」「Esc が押された」の受け手 */
   const loading: Parameters<BrowserOs["onTabLoading"]>[0][] = [];
   const escape: Parameters<BrowserOs["onTabEscape"]>[0][] = [];
+  /** 殻からの「ページが開こうとした URL を断った」の受け手と、殻に渡したマシンの名前 */
+  const refused: Parameters<BrowserOs["onTabRefused"]>[0][] = [];
+  const machineHosts: {
+    hosts: Parameters<BrowserOs["tellMachineHosts"]>[0];
+    aliases: Parameters<BrowserOs["tellMachineHosts"]>[1];
+  }[] = [];
   const history: Parameters<BrowserOs["onTabHistory"]>[0][] = [];
   /** 殻からの「ページを持つ Window が替わった」「閉じた」の受け手 */
   const detached: Parameters<BrowserOs["onTabDetached"]>[0][] = [];
@@ -509,6 +515,8 @@ function fakeBrowser(
       target === LOCAL
         ? url
         : url.replace("//localhost:3000", "//127.0.0.1:23456"),
+    tellMachineHosts: async (hosts, aliases) =>
+      void machineHosts.push({ hosts, aliases }),
     moveTab: async () => {},
     showTabView: async () => {},
     focusTab: async () => {},
@@ -559,6 +567,10 @@ function fakeBrowser(
       history.push(h);
       return () => void history.splice(history.indexOf(h), 1);
     },
+    onTabRefused: async (h) => {
+      refused.push(h);
+      return () => void refused.splice(refused.indexOf(h), 1);
+    },
     onTabEscape: async (h) => {
       escape.push(h);
       return () => void escape.splice(escape.indexOf(h), 1);
@@ -578,6 +590,8 @@ function fakeBrowser(
     os,
     calls,
     page,
+    refused,
+    machineHosts,
     loadFailed,
     loading,
     escape,
@@ -748,6 +762,8 @@ function start(opts: {
     browserCalls: browser.calls,
     loadFailed: browser.loadFailed,
     page: browser.page,
+    refused: browser.refused,
+    machineHosts: browser.machineHosts,
     loading: browser.loading,
     escape: browser.escape,
     history: browser.history,
@@ -2439,7 +2455,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
   });
 
   it("ssh 先の localhost は、マシンの名前の付いた URL で開く", async () => {
-    const { f, serve, ui, browserCalls, page } = start({
+    const { f, serve, ui, browserCalls, page, refused, machineHosts } = start({
       serves: {
         [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY },
         dev: { ids: ["d"], focus: "d" },
@@ -2513,6 +2529,20 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       /only the localhost of its own machine/,
     );
     assert.equal(tabs().length, was + 1);
+    // ページの中のリンク：殻が断れるよう、名前を渡してある。断られたら、URL はそのままで、理由を出す
+    assert.ok(
+      machineHosts
+        .at(-1)
+        ?.hosts.some((h) => h.name === "dev" && h.target === "dev"),
+    );
+    const before = tabs().map((x) => x.url);
+    for (const h of refused)
+      h({ tab: tab.id, url: "http://dev.localhost:3000/" });
+    assert.match(f.focusError()?.error ?? "", /enter it in the URL bar/);
+    assert.deepEqual(
+      tabs().map((x) => x.url),
+      before,
+    );
   });
 
   it("内蔵ブラウザを使わないときは、ブラウザのタブを読まず、URL は外部ブラウザで開く", async () => {

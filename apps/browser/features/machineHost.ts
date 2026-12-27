@@ -71,6 +71,20 @@ function machineNamed(
     all.find(([target, name]) => marked(target, name) === written))?.[0];
 }
 
+/** マシンを指す名前の全部（machineNamed が読むもの）。同じ名前は 1 つだけ。 */
+export function writtenNames(
+  names: ReadonlyMap<string, string>,
+): { name: string; target: string }[] {
+  const all = [...names].flatMap(([target, name]) => [
+    name,
+    marked(target, name),
+  ]);
+  return [...new Set(all)].map((name) => ({
+    name,
+    target: machineNamed(name, names)!,
+  }));
+}
+
 /** URL の指す所。 */
 export interface Place {
   /** つなぐマシン */
