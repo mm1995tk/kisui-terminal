@@ -19,7 +19,12 @@ function rules(selector: string): string {
 
 describe("狭いサイドバーのタブの行", () => {
   it("題の前の札は、縮んで字を切る（縮まないと、鉛筆と ✕ に重なる）", () => {
-    for (const s of [".tab-incognito", ".tab-detached", ".tab-proxied"]) {
+    for (const s of [
+      ".tab-incognito",
+      ".tab-detached",
+      ".tab-proxied",
+      ".tab-page-ask",
+    ]) {
       const r = rules(s);
       assert.doesNotMatch(r, /flex: none/, s);
       assert.match(r, /flex: 0 \d+ auto/, s);

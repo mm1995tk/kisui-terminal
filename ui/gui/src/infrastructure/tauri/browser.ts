@@ -10,6 +10,7 @@ import type {
   DownloadDone,
   TabPopup,
 } from "#apps/browser/features/os.ts";
+import type { PageAskEvent } from "#apps/browser/features/pageAsk.ts";
 
 /** BrowserOs の本物。殻の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
 export const tauriBrowser: BrowserOs = {
@@ -32,6 +33,8 @@ export const tauriBrowser: BrowserOs = {
   goTab: (tab, url) => invoke("browser_go", { tab, url }),
   navTab: (tab, action) => invoke("browser_nav", { tab, action }),
   stopTab: (tab) => invoke("browser_stop", { tab }),
+  answerTab: (tab, id, { ok, text, block }) =>
+    invoke("browser_dialog_answer", { tab, id, ok, text, block }),
   zoomTab: (tab, zoom) => invoke("browser_zoom", { tab, zoom }),
   findInTab: (tab, text, mode) => invoke("browser_find", { tab, text, mode }),
   openTabDevtools: (tab) => invoke("browser_devtools", { tab }),
@@ -90,6 +93,7 @@ export const tauriBrowser: BrowserOs = {
     listen<{ tab: string; label: string | null }>("browser-detached", (e) =>
       h({ tab: e.payload.tab, label: e.payload.label }),
     ),
+  onTabAsk: (h) => listen<PageAskEvent>("browser-dialog", (e) => h(e.payload)),
   onDownload: (h) =>
     listen<DownloadDone>("browser-download", (e) => h(e.payload)),
   onCookieMismatch: (h) =>

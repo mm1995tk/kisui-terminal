@@ -13,7 +13,6 @@ package server
 // probe（cmd "mic" の Probe）は、Window がつながっているかだけを答える（Claude Code が /voice を有効にするときの試し）。
 
 import (
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -88,17 +87,11 @@ func (t *micTable) remove(id string) {
 // micPane は、頼みの id と秘密が生きているこの serve のターミナルのものなら、そのターミナルの id と、
 // それのあるワークスペース（Window の Terminal tab）の id を返す。
 func (s *Server) micPane(rq panecmd.Request) (pane, ws string, err error) {
-	t, err := s.terms.get(rq.Pane)
+	p, err := s.callingPane(rq)
 	if err != nil {
-		return "", "", errNotAPane
+		return "", "", err
 	}
-	t.mu.Lock()
-	token, wsID, alive := t.token, t.wsID, t.alive
-	t.mu.Unlock()
-	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(rq.Token)) != 1 || !alive || wsID == "" {
-		return "", "", errNotAPane
-	}
-	return t.id, wsID, nil
+	return p.id, p.wsID, nil
 }
 
 // micReady は、マイクを頼める Window（mic.start を受けられるもの）がつながっているか。

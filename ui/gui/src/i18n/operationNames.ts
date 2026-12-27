@@ -53,6 +53,8 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "paneApproval.allow",
   "paneApproval.allowQuiet",
   "paneApproval.allowAsk",
+  "pageAsk.ok",
+  "pageAsk.block",
   "clipboardAsk.title",
   "clipboardAsk.history.title",
   "contextAsk.title",

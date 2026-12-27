@@ -123,7 +123,7 @@ type handoverTerm struct {
 	FD        int    `json:"fd"` // PTY の master。シェルが終わっていれば -1
 	Cwd       string `json:"cwd"`
 	Workspace string `json:"workspace"`
-	// KeepOnExit は terminal.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
+	// KeepOnExit は pane.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
 	// 版 1 の serve は、プライマリターミナルのコマンドにだけ付けて送る（印の意味は同じなので、そのまま読む）
 	KeepOnExit bool   `json:"keepOnExit,omitempty"`
 	Token      string `json:"token,omitempty"` // 欄の中のコマンドの秘密（panecmd）。無ければその欄から kisui open は使えない

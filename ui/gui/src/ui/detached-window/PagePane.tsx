@@ -1,13 +1,16 @@
 // Detached Window の、内蔵ブラウザのページの Pane（#608・#753）。ページそのもの（子の webview）は pages.ts が、ここの四角に重ねる。
 // URL バーなどの部品は、まだ無い（Main Window にある）。
-import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
+import { createEffect, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import type { PaneView } from "#base/panes/app.ts";
 import {
+  MIN_ROOM,
+  OVERLAY_SELECTORS,
   PAGE_INSET,
   pageRadius,
   type Bounds,
 } from "#apps/browser/ui/overlay.ts";
+import { PageAskBar } from "#apps/browser/ui/PageAskBar.tsx";
 import { PageGround } from "#apps/browser/ui/PageGround.tsx";
 import type { DetachedPages } from "./pages.ts";
 
@@ -28,11 +31,16 @@ export function PagePane(props: {
     if (view.hidden() || props.covered()) return undefined;
     const r = el.getBoundingClientRect();
     const inset = props.alone() ? 0 : PAGE_INSET;
+    // ページの問いの帯が出ていれば、ページはその下から
+    const bar = el.querySelector(OVERLAY_SELECTORS.top);
+    const top = bar ? bar.getBoundingClientRect().bottom : r.top + inset;
+    const h = r.bottom - inset - top;
+    if (bar && h < MIN_ROOM) return undefined;
     return {
       x: r.left + inset,
-      y: r.top + inset,
+      y: top,
       w: Math.max(0, r.width - inset * 2),
-      h: Math.max(0, r.height - inset * 2),
+      h: Math.max(0, h),
     };
   };
   onMount(() => {
@@ -56,6 +64,16 @@ export function PagePane(props: {
         color={props.covered() ? undefined : pages.ground(id)}
         alone={props.alone()}
       />
+      <Show when={pages.ask(id)} keyed>
+        {(ask) => (
+          <PageAskBar
+            ask={ask}
+            onAnswer={(a) => pages.answerAsk(id, a)}
+            onGone={pages.askGone}
+            focusRef={(f) => pages.setAskFocus(id, f)}
+          />
+        )}
+      </Show>
     </div>
   );
 }

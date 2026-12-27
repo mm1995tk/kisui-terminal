@@ -190,7 +190,7 @@ func TestTermInputOutputExitTitle(t *testing.T) {
 	if len(l.Terms) != 1 || l.Terms[0].TermID == id || !l.Terms[0].Alive || l.Terms[0].Cols != 80 {
 		t.Errorf("list: %+v", l)
 	}
-	if srv.terms.count() != 1 {
+	if srv.panes.count() != 1 {
 		t.Errorf("count")
 	}
 	err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("x")}, nil)
