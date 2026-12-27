@@ -3,7 +3,6 @@ package server
 // 引き継ぎで、止めた状態を新しい serve に渡す形にする（handover.go の手順の 3）。
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"syscall"
@@ -146,43 +145,12 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	st.NextTerm = s.panes.next
 	s.panes.mu.Unlock()
 	for _, p := range s.panes.all() {
-		name, keep, t := p.getName(), p.keeps(), p.term
-		t.mu.Lock()
-		ht := handoverTerm{
-			ID:         t.id,
-			PID:        t.pid,
-			FD:         -1,
-			Cwd:        t.cwd,
-			Workspace:  p.wsID,
-			KeepOnExit: keep,
-			Token:      p.token,
-			Cols:       t.cols,
-			Rows:       t.rows,
-			Title:      t.title,
-			Name:       name,
-			Ancestors:  p.ancestors,
-			Alive:      t.alive,
-			Sent:       t.sent,
-			Acked:      t.acked,
-			RingStart:  0,
-			Ring:       nil,
-			Screen:     nil,
+		ht, err := p.prog.collect(fds)
+		if err != nil {
+			return err
 		}
-		ht.RingStart, ht.Ring = t.ringBytes(t.oldest(), t.total)
-		ptmx := t.ptmx
-		res := t.feed.snapshot(snapshotScrollback)
-		t.mu.Unlock()
-		if ht.Alive {
-			var err error
-			if ht.FD, err = fds.add(ptmx); err != nil {
-				return fmt.Errorf("terminal %s: %w", t.id, err)
-			}
-		}
-		if r := <-res; r.err == nil {
-			ht.Screen = r.data
-		} else {
-			s.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
-		}
+		ht.ID, ht.Workspace, ht.Token, ht.Ancestors = p.id, p.wsID, p.token, p.ancestors
+		ht.Name, ht.KeepOnExit = p.getName(), p.keeps()
 		st.Terms = append(st.Terms, ht)
 	}
 	slices.SortFunc(st.Terms, func(a, b handoverTerm) int { return termIDNum(a.ID) - termIDNum(b.ID) })

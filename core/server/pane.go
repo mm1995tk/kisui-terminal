@@ -1,12 +1,12 @@
 package server
 
-// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くターミナル（term.go）は、ここを知らない。
+// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くもの（program.go）は、ここを知らない。
 //
 // 本体が持つのは、どのタブ（ワークスペース）のペインか・名前・ペインの中のコマンドが名乗る秘密・作った側のペインの系譜・
 // 終わったときに閉じるかの印。ターミナルが持つのは、PTY・プロセス・出力・画面の状態・cwd など、中で動くもの。
 // ターミナルでない欄（extra.go）は、ワークスペースが持つ。
 //
-// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・terminal.mu。
+// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・program の中のロック。
 
 import (
 	"fmt"
@@ -25,12 +25,12 @@ type pane struct {
 	// ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。
 	// この serve のペインは Server が空。人が Window で開いたペインは空
 	ancestors []paneOrigin
-	term      *terminal // 中で動くターミナル
+	prog      program // 中で動くもの
 
 	mu   sync.Mutex
 	name string // ペインの名前（kisui pane title。空なら無い）。OSC のタイトル（terminal.title）とは別
 	// keepOnExit は、終わってもペインを閉じない印。動いているのが kisui pane open のコマンド（シェルではない）のペインに付く。
-	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false。
+	// 終わっても出力を残す（wsManager.programExited）。term.restart でシェルを始めたら false。
 	// 閉じると、保存していないもののある App ごとワークスペースが閉じてしまうペインにも付ける（wsManager.keepEnded）
 	keepOnExit bool
 	// standIn は、保存していないもののある App の横で、閉じたターミナルの代わりに始めたシェルか（wsManager.replaceShell）
@@ -163,6 +163,33 @@ func (l *paneTable) close() []*pane {
 	defer l.mu.Unlock()
 	l.closed = true
 	return l.allLocked()
+}
+
+// closePanes は、serve を止めるときに、全部のペインの中のものを終わらせ、終わるのを待つ。
+func (s *Server) closePanes() {
+	for _, p := range s.panes.close() {
+		p.prog.discard()
+	}
+	s.terms.wg.Wait()
+}
+
+// program は、ペイン id の中で動くもの（termHost）。
+func (s *Server) program(id string) (program, error) {
+	p, err := s.panes.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return p.prog, nil
+}
+
+// programExited は、ペイン id の中の old のプロセスが終わったときに、中のものが呼ぶ（termHost）。
+func (s *Server) programExited(id string, old program, exit map[string]any) {
+	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
+	// （kisui pane open のコマンドのペインは残す）
+	s.ws.programExited(id, old)
+	s.notifyOwner("term.exit", exit)
+	s.ws.recompute()
+	s.log.Info("term exited", "termId", id, "code", exit["code"])
 }
 
 // stopping は、serve を止め始めたか（以後に終わるシェルは、止めるときに終わらせたもの）。

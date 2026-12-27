@@ -516,7 +516,7 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 		},
 	}
 	srv.panes.mu.Lock()
-	srv.panes.list[tm.id] = &pane{id: tm.id, wsID: "", token: "", ancestors: nil, term: tm, mu: sync.Mutex{}, name: "", keepOnExit: false, standIn: false}
+	srv.panes.list[tm.id] = &pane{id: tm.id, wsID: "", token: "", ancestors: nil, prog: tm, mu: sync.Mutex{}, name: "", keepOnExit: false, standIn: false}
 	tm.startPump()
 	srv.panes.mu.Unlock()
 	waitFor(t, "exit", func() bool {

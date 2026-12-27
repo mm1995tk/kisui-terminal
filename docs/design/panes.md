@@ -137,6 +137,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。
 - App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
 - テストは、本物の `kisui serve` に差し込んで確かめる（`core/server/servertest`）。
+- ターミナルはまだ `core/server` の中にあり、ここには差し込んでいない。ただし、ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、中で動くもの（PTY・出力・画面。`term.go`）は分けてある。ペインの側は `program`（`program.go`）だけを、ターミナルの側は `termHost`（`term.go`）だけを使い、互いの中を触らない。
 
 ### Tab の切り替えを速くする
 
