@@ -5,7 +5,8 @@ import type { UrlClick } from "coneko-term";
 
 import type { PaneContent, PaneView } from "#gui/panes/app.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
-import type { TermLink } from "../features/link.ts";
+import type { PaneProgram } from "#gui/features/serve-panes/program.ts";
+import { TermLink } from "../features/link.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { T } from "#gui/i18n/index.ts";
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
@@ -59,27 +60,33 @@ export function terminalPanes(deps: {
   /** 画像のペインで Esc を押した（ターミナルへ戻る） */
   onLeaveExtra: () => void;
 }): (
-  links: readonly TermLink[],
+  links: readonly PaneProgram[],
   extras: readonly ExtraPane[],
 ) => PaneContent[] {
   const keyOf = deps.keyOf ?? ((id: string) => id);
-  const terminal = contentsOf((link: TermLink) => ({
-    id: keyOf(link.id),
-    drawsLater: true,
-    layers: ["http"],
-    render: (view) => (
-      <CoverableTerminal
-        link={link}
-        view={view}
-        machine={deps.machine()}
-        name={deps.titleOf(link.id)}
-        proxied={deps.proxied?.(link.id)}
-        onUrl={deps.onUrl}
-        cover={deps.coverOf(link.id)}
-        renderCover={renderExtra}
-      />
-    ),
-  }));
+  const terminal = contentsOf((program: PaneProgram) => {
+    // kisui は中身を見ずに渡してくるので、ここで自分の作ったものに戻す
+    if (!(program instanceof TermLink))
+      throw new Error(`not a terminal: ${program.id}`);
+    const link = program;
+    return {
+      id: keyOf(link.id),
+      drawsLater: true,
+      layers: ["http"],
+      render: (view) => (
+        <CoverableTerminal
+          link={link}
+          view={view}
+          machine={deps.machine()}
+          name={deps.titleOf(link.id)}
+          proxied={deps.proxied?.(link.id)}
+          onUrl={deps.onUrl}
+          cover={deps.coverOf(link.id)}
+          renderCover={renderExtra}
+        />
+      ),
+    };
+  });
   const renderExtra = (pane: ExtraPane, view: PaneView) =>
     deps.renderExtra({
       pane,

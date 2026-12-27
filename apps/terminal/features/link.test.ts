@@ -3,12 +3,12 @@ import { describe, it } from "node:test";
 
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo } from "#gui/infrastructure/rpc/protocol.ts";
+import type { TermPort } from "#gui/features/serve-panes/program.ts";
 import {
   decodeBase64,
   encodeBase64,
   exitedNotice,
   TermLink,
-  type TermPort,
   type TermSink,
 } from "./link.ts";
 

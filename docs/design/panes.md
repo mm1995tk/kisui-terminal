@@ -217,7 +217,8 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 
 ### 木の持ち主
 
-- 並べていないターミナルのタブの木は、`apps/terminal/features/layouts.ts` の `MachineLayouts` が持つ。
+- 並べていないターミナルのタブの木は、`ui/gui/src/features/serve-panes/layouts.ts` の `MachineLayouts` が持つ。
+- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`content/apps/registry.tsx`）の `newProgram` から受け取り、描く部品（`terminalPanes.tsx`）が自分のものに戻す。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 
@@ -232,7 +233,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`TerminalWindow.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
+ペインの Dialog（`PanesDialog.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。

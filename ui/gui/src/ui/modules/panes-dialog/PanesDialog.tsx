@@ -6,9 +6,9 @@ import {
   type PaneCell,
   type PaneMapPort,
   type What,
-} from "../features/paneMap.ts";
-import type { Direction } from "#gui/panes/tree.ts";
-import { T } from "#gui/i18n/index.ts";
+} from "../../../features/serve-panes/paneMap.ts";
+import type { Direction } from "../../../panes/tree.ts";
+import { T } from "../../../i18n/index.ts";
 import {
   ModalCard,
   CardBody,
@@ -17,16 +17,16 @@ import {
 } from "#ui-kit/components/Card.tsx";
 import { Badge } from "#ui-kit/components/Badge.tsx";
 import { Kbd } from "#ui-kit/components/KeyHints.tsx";
-import { stepMachine } from "#gui/features/sessions/machineStep.ts";
+import { stepMachine } from "../../../features/sessions/machineStep.ts";
 import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
 import "#ui-kit/components/card.css";
 import {
   splitDirKey,
   splitTarget,
-  terminalWindowFooter,
-  terminalWindowKey,
-} from "./terminalWindowKey.ts";
-import styles from "./TerminalWindow.module.css";
+  panesDialogFooter,
+  panesDialogKey,
+} from "./panesDialogKey.ts";
+import styles from "./PanesDialog.module.css";
 
 const DIRECTIONS: readonly Direction[] = ["left", "right", "up", "down"];
 const cellId = (id: string) => `terminal-window-pane-${id}`;
@@ -59,9 +59,9 @@ function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
  * Workspace switcher と同じく、選ぶだけでは実際のフォーカスは動かない。分ける・入れ替える・閉じる・隠すは押したときに行い、Dialog は開いたまま（結果が地図に出る）。
  * App のペインを閉じるときだけは、閉じる（保存していないものを、App がペインの中で確かめる）。
  * タブを作る・閉じる・名前を変える・移すは、ここには置かない（Workspace switcher。リーダーの `t` `n`）。
- * キーは terminalWindowKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
+ * キーは panesDialogKey.ts、決まりは docs/key-design.md。ペインを 1 回押すと選ぶだけで、ダブルクリックでフォーカスを移す（Enter と同じ）。
  */
-export function TerminalWindow(props: {
+export function PanesDialog(props: {
   /** 今出している Tab の Pane の操作 */
   panes: PaneMapPort;
   /** このタブが Detached Window にあるか（Detached Window の Dialog。`d` の名前が、戻す操作になる。#614） */
@@ -112,11 +112,11 @@ export function TerminalWindow(props: {
   // リサイズモードで動かせる境目があるか（見えているペインが 2 つ以上。隠している間は境目が無い。#706）
   const canResize = () => cells().filter((c) => !c.hidden).length > 1;
 
-  /** Key footer に出す、今効く操作（terminalWindowKey.ts の terminalWindowFooter） */
+  /** Key footer に出す、今効く操作（panesDialogKey.ts の panesDialogFooter） */
   const footer = createMemo(() => {
     const id = selected();
     const c = cells().find((x) => x.id === id);
-    return terminalWindowFooter({
+    return panesDialogFooter({
       splitting: adding() !== undefined,
       kinds: props.panes.beside?.kinds ?? [],
       canLeave: id !== undefined && !!props.panes.beside?.canLeave(id),
@@ -193,7 +193,7 @@ export function TerminalWindow(props: {
       setNote(undefined);
       return;
     }
-    const k = terminalWindowKey(e);
+    const k = panesDialogKey(e);
     if (!k) return;
     e.preventDefault();
     setNote(undefined);

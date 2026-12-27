@@ -13,16 +13,16 @@
 //
 // DOM を使わないので node --test で確かめられる。
 
-import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
+import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {
   PaneLayout,
   Requests,
   TermId,
   Workspace,
   WorkspaceId,
-} from "#gui/infrastructure/rpc/protocol.ts";
-import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
-import type { TermMethod } from "#gui/features/sessions/session.ts";
+} from "../../infrastructure/rpc/protocol.ts";
+import type { KeyValueStore } from "../keyValueStore.ts";
+import type { TermMethod } from "../sessions/session.ts";
 import {
   besidePanes,
   graftPane,
@@ -36,7 +36,7 @@ import {
   splitPanes,
   swapPanes,
   withRatio,
-} from "#gui/panes/tree.ts";
+} from "../../panes/tree.ts";
 
 /** 記録のキー。値は、マシンのつなぎ先 → kisui serve のワークスペースの id → 木 の JSON オブジェクト。 */
 export const LAYOUTS_KEY = "kisui-terminal.paneLayouts";

@@ -26,17 +26,14 @@
 
 import { T } from "#gui/i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
-import type { Requests, TermId } from "#gui/infrastructure/rpc/protocol.ts";
-import type { TermEvent, TermMethod } from "#gui/features/sessions/session.ts";
-
-/** shj とのやりとり（Session が持つ）。 */
-export interface TermPort {
-  request<M extends TermMethod>(
-    method: M,
-    params: Requests[M]["params"],
-  ): Promise<Requests[M]["result"]>;
-  ackTerm(termId: TermId, seq: number): void;
-}
+import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
+import type { TermEvent } from "#gui/features/sessions/session.ts";
+import {
+  DEFAULT_SIZE,
+  type NewProgram,
+  type PaneProgram,
+  type TermPort,
+} from "#gui/features/serve-panes/program.ts";
 
 /** 描く先（coneko-term）。 */
 export interface TermSink {
@@ -53,9 +50,6 @@ export interface TermSink {
   drawn?(): void;
 }
 
-/** 大きさが分からないうちの大きさ。 */
-export const DEFAULT_SIZE = { cols: 80, rows: 24 };
-
 /** 終わっても欄が残ったとき（kisui pane open のコマンドが終わった）に画面に出す知らせ。 */
 export const exitedNotice = (): string =>
   `\r\n${T("terminal.commandExited")}\r\n`;
@@ -65,7 +59,7 @@ export const exitedNotice = (): string =>
  * 欄に出すときに bind、外すときに unbind する。shj からの通知は handle に、つなぎ直したことは reconnected に渡す。
  * 流量制御・欠けの取り直し・つなぎ直しの決まりは、このファイルの先頭のとおり。
  */
-export class TermLink {
+export class TermLink implements PaneProgram {
   private readonly port: TermPort;
   private readonly onError: (message: string) => void;
   private sink?: TermSink;
@@ -395,3 +389,7 @@ export function decodeBase64(b64: string): Uint8Array {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
+
+/** kisui に登録する、ターミナルの作り方 */
+export const newTermLink: NewProgram = (port, id, onError) =>
+  new TermLink(port, id, onError);

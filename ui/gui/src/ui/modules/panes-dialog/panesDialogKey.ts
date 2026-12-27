@@ -1,15 +1,18 @@
-// ペインの Dialog（リーダーの `p`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
+// ペインの Dialog（リーダーの `p`。PanesDialog.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
-import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
-import { WHAT_KEYS, type What } from "../features/paneMap.ts";
-import type { Direction } from "#gui/panes/tree.ts";
-import { T } from "#gui/i18n/index.ts";
+import type { KeyLike } from "../../../features/commands/guiKeys.ts";
+import {
+  placeItem,
+  type FooterRow,
+} from "../../../features/commands/placeKeys.ts";
+import { WHAT_KEYS, type What } from "../../../features/serve-panes/paneMap.ts";
+import type { Direction } from "../../../panes/tree.ts";
+import { T } from "../../../i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */
-export type TerminalWindowKey =
+export type PanesDialogKey =
   /** 選ぶペインを、その向きの隣へ移す（隣が無ければ動かない） */
   | { kind: "select"; dir: Direction }
   /** 選んでいるペインにフォーカスを移して、Dialog を閉じる */
@@ -62,7 +65,7 @@ const SWAP: Readonly<Record<string, Direction>> = {
  * 選ぶ向きは、Workspace switcher と同じ h j k l（矢印も）。入れ替えは、Workspace switcher の並べ替え（J K）と同じく Shift を足した H J K L。
  * Alt・Cmd・Ctrl を重ねたものと、変換中のキーは受けない。
  */
-export function terminalWindowKey(e: KeyLike): TerminalWindowKey | null {
+export function panesDialogKey(e: KeyLike): PanesDialogKey | null {
   if (isComposingKey(e)) return null;
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
   const swap = SWAP[e.key];
@@ -128,7 +131,7 @@ export function splitDirKey(
 }
 
 /** Dialog の Key footer を決める、Dialog の今の状態。 */
-export interface TerminalWindowState {
+export interface PanesDialogState {
   /** 分ける向きを待っているか（`s` のあと） */
   splitting: boolean;
   /** 分けるときに足せるもの（空なら、ターミナルだけ） */
@@ -151,12 +154,12 @@ export interface TerminalWindowState {
  * Dialog の Key footer（共通フッタ）に出す、今効く操作。「選んでいるペイン」と「このタブ」の 2 行。
  * 効かない操作は出さない。どの Dialog でも同じ意味のキー（h j k l・Enter・Esc・`?`）は出さない（意味が変わる、分ける向きを待つ間を除く）。
  * - splitting：分ける向きを待っている間。足すものと、向きと、やめる Esc だけ（`?` は効かないので出さない）。マシンを替える Tab は、
- *   ここではなく、マシンの並びの横に出す（TerminalWindow.tsx）
+ *   ここではなく、マシンの並びの横に出す（PanesDialog.tsx）
  * - empty：ペインを出せない間。効く操作は無いので、見出しだけ
- * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の termWindow）から引く（placeItem）。terminalWindowKey.test.ts が、出す操作を判定が受けることと、
+ * ふだんの操作のキーと probes は `?` の一覧の表（placeKeys.ts の termWindow）から引く（placeItem）。panesDialogKey.test.ts が、出す操作を判定が受けることと、
  * 表の操作がどれも、どこかの状態で Key footer に出ることを確かめる。
  */
-export function terminalWindowFooter(s: TerminalWindowState): FooterRow[] {
+export function panesDialogFooter(s: PanesDialogState): FooterRow[] {
   if (!s.empty && s.splitting)
     return [
       ...(s.kinds.length > 0

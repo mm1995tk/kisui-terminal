@@ -19,7 +19,7 @@ import {
   type Beside,
   type SplitMachine,
   type What,
-} from "#apps/terminal/features/paneMap.ts";
+} from "../serve-panes/paneMap.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { Workspaces } from "./controller.ts";

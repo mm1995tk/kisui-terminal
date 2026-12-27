@@ -6,7 +6,7 @@
 // Pane にキーを向ける）、手元の PC のファイルを開くもの（notice.openDownload）、新しい版を入れて起動し直すもの（notice.update）がある。
 import { T } from "../../i18n/index.ts";
 import type { Downloads } from "#apps/browser/features/downloads.ts";
-import { focusLastNotified } from "#apps/terminal/features/lastNotified.ts";
+import { focusLastNotified } from "../serve-panes/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { Command } from "./commands.ts";
 import {

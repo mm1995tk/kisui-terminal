@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
-import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
-import type { Session, TermEvent } from "#gui/features/sessions/session.ts";
+import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
+import type { Session, TermEvent } from "../sessions/session.ts";
 import type {
   FromDetached,
   RelayTab,

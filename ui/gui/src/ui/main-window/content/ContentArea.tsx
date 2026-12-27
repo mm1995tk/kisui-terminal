@@ -42,7 +42,7 @@ import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
-import type { Terminals } from "#apps/terminal/features/controller.ts";
+import type { Terminals } from "../../../features/serve-panes/controller.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";

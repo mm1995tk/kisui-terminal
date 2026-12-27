@@ -1,11 +1,11 @@
 // App のペインの隣のターミナル：App（エディタなど）の頼みで出し、隠し、行を走らせる。Main Window と Detached Window の画面で使う。
-import type { AppTerminalAct } from "#gui/features/apps/port.ts";
-import { closeRefusal } from "#gui/features/sessions/closing.ts";
-import { T } from "#gui/i18n/index.ts";
-import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
-import { RpcError } from "#gui/infrastructure/rpc/message.ts";
+import type { AppTerminalAct } from "../apps/port.ts";
+import { closeRefusal } from "../sessions/closing.ts";
+import { T } from "../../i18n/index.ts";
+import type { TermId } from "../../infrastructure/rpc/protocol.ts";
+import { RpcError } from "../../infrastructure/rpc/message.ts";
 import type { TermGroup } from "./group.ts";
-import type { TermLink } from "./link.ts";
+import type { PaneProgram } from "./program.ts";
 
 /** 足したばかりのシェルが、設定ファイルのコマンドを終えるのを待つ間隔（ms）と回数。 */
 const START_WAIT_MS = 100;
@@ -15,7 +15,7 @@ const running = (e: unknown) => closeRefusal(e, false) === "running";
 
 /** ターミナル link のシェルに、フォルダ path へ移ってもらう。断られたら、人に見せる理由を持って投げる。 */
 async function cd(
-  link: TermLink | undefined,
+  link: PaneProgram | undefined,
   path: string,
   /** 足したばかりか */
   fresh: boolean,

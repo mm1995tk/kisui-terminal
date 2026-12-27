@@ -11,7 +11,7 @@ import type {
   AskTransfer,
   TransferOs,
 } from "#gui/features/file-transfer/transfer.ts";
-import type { ShowOsNotification } from "../features/notify.ts";
+import type { ShowOsNotification } from "#gui/features/osNotify.ts";
 
 /** ターミナルのペインが、置かれた画面に頼むこと。 */
 export interface TerminalEnv {

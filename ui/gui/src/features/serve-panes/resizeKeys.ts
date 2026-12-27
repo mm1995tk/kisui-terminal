@@ -2,10 +2,10 @@
 // Detached Window（Detached Window の画面の page.tsx。#614）の両方が使う。キーは TUI の ui/tui/resize.go と同じ。
 // DOM には触らない（node --test で確かめられる）。
 
-import { shortcutCommand } from "#gui/features/commands/commands.ts";
-import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
+import { shortcutCommand } from "../commands/commands.ts";
+import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
-import type { Direction } from "#gui/panes/tree.ts";
+import type { Direction } from "../../panes/tree.ts";
 
 /** リサイズモードのキーの動き。 */
 export type ResizeAction =

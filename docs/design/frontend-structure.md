@@ -69,11 +69,13 @@ ui/gui/src/
       clipboard-history/
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
         pasteTarget.ts      # 履歴から貼る先（ターミナルと App の画面が登録する）
+      panes-dialog/         # ペインの Dialog（ペインの名前・種類・マシンを見て、選ぶ・閉じる）
       pane-head/            # Pane の上の端の帯（マシンの色と名前・通信を記録している印）
   features/
     sessions/               # 接続（Session）、マシンの記録、接続の状態の文、CLI の `kisui machine` の受け持ち（`machineCommands.ts`）
     workspaces/             # GUI のワークスペース、フォーカス、サイドバーの行の組み立て、CLI の `kisui workspace` の受け持ち（`workspaceCommands.ts`）、CLI の `kisui pane focus` などの受け持ち（`paneCommands.ts`）
       tabs/                 # 中のタブ（ターミナル・ブラウザ・DB）の追加・削除・並び順・選択、CLI の `kisui tab` の受け持ち（`tabCommands.ts`）
+    serve-panes/            # kisui serve が持つペインの並び（分け方・フォーカス・名前・場所に重ねる App）と、Detached Window への中継。プログラムの中身は知らず、`program.ts` の `PaneProgram` で扱う
     proxy/                  # プロキシのパネル（#409）：Pane 1 つの通信を kisui serve のプロキシに通す、一覧と中身、CLI の `kisui proxy panel` などの受け持ち（`proxyCommands.ts`）
     apps/                   # App のプロセスとのやりとりの口（`port.ts` の `AppPort`。中身の形は App が決める）
     clipboard/              # クリップボードの読み取りの許可、履歴、CLI の `kisui clipboard history` の受け持ち（`historyCommand.ts`）
@@ -88,6 +90,7 @@ ui/gui/src/
     keyValueStore.ts        # 小さな記録の読み書きの受け口（機能をまたいで使う）
     urlOpen.ts              # URL のクリックの読み方と、開いてよい URL
     batcher.ts              # 殻への頼みを、順を保ってまとめて送る
+    osNotify.ts             # OS の通知を出してもらう口（機能をまたいで使う）
     problem.ts              # 「できなかったこと」の知らせの形（機能をまたいで使う）
   infrastructure/
     tauri/                  # TypeScript から Rust（ui/gui/src-tauri/）を呼ぶ受け口
@@ -122,7 +125,7 @@ Tab に並べる App のうち、Window の画面のコードを持つものは�
 
 ```text
 apps/
-  terminal/                 # ターミナルのペイン、並びの記録、Detached Window に置いたときの中継、ペインの Dialog
+  terminal/                 # ターミナルの出力と画面のつなぎ、ターミナルのペイン
   browser/                  # ブラウザのページの操作、ブックマーク、ダウンロード、URL バー、ページ内検索、新しいタブのページ、CLI の `kisui browser` の受け持ち
   db/                       # SQL の入力欄と結果、接続を選ぶ・足す、パスワードを聞く、スキーマの木、CLI の `kisui db open` などの受け持ち
   media/                    # 画像、動画、PDF
@@ -168,24 +171,24 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
   - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（殻への読み書き）は `ShellApi` で受け取る。
 - 外への頼みは、機能の近くにインターフェースを置き、`infrastructure/` がそれを満たす。本物を選んで渡すのは `index.tsx` だけ。
 
-| 頼むこと                                            | インターフェース（機能の近く）                                                                                               | 本物                                       |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 接続（ssh・kisui attach）と設定                     | `features/sessions/shell.ts` の `ShellApi`                                                                                   | `infrastructure/tauri/shell.ts`            |
-| 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                               | `infrastructure/storage/localStorage.ts`   |
-| 内蔵ブラウザのタブ                                  | `apps/browser/features/os.ts` の `BrowserOs`                                                                                 | `infrastructure/tauri/browser.ts`          |
-| Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/features/detachedPage.ts` の `DetachedPageOs`                                                                  | `infrastructure/tauri/detachedPage.ts`     |
-| Detached Window に置いた Terminal tab の中継        | `apps/terminal/features/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts`     |
-| OS のクリップボード                                 | `features/clipboard/clipboardBridge.ts` の `ClipboardOs`                                                                     | `infrastructure/tauri/clipboard.ts`        |
-| クリップボードの履歴・履歴の Dialog                 | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs`                                                | `infrastructure/tauri/clipboardHistory.ts` |
-| マイク（ssh 先の `kisui arecord` に音を渡す。#717） | `features/mic/mic.ts` の `MicCapture`                                                                                        | `infrastructure/audio/microphone.ts`       |
-| Workspace context の読み書き                        | `features/workspace-context/store.ts` の `WorkspaceContextOs`                                                                | `infrastructure/tauri/workspaceContext.ts` |
-| ターミナルのファイル転送                            | `features/file-transfer/transfer.ts` の `TransferOs`                                                                         | `infrastructure/tauri/transfer.ts`         |
-| OS の通知                                           | `apps/terminal/features/notify.ts` の `ShowOsNotification`                                                                   | `infrastructure/tauri/notify.ts`           |
-| 外部ブラウザ                                        | `features/urlOpen.ts` の `OpenUrlExternally`                                                                                 | `infrastructure/tauri/openUrl.ts`          |
-| 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                    | `infrastructure/tauri/scale.ts`            |
-| キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                    | `infrastructure/tauri/mascot.ts`           |
-| 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                   | `infrastructure/tauri/updates.ts`          |
-| 設定の画面（設定ファイルの値）                      | `features/settings/controller.ts` の `SettingsOs`                                                                            | `infrastructure/tauri/settings.ts`         |
+| 頼むこと                                            | インターフェース（機能の近く）                                                                                             | 本物                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 接続（ssh・kisui attach）と設定                     | `features/sessions/shell.ts` の `ShellApi`                                                                                 | `infrastructure/tauri/shell.ts`            |
+| 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                             | `infrastructure/storage/localStorage.ts`   |
+| 内蔵ブラウザのタブ                                  | `apps/browser/features/os.ts` の `BrowserOs`                                                                               | `infrastructure/tauri/browser.ts`          |
+| Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/features/detachedPage.ts` の `DetachedPageOs`                                                                | `infrastructure/tauri/detachedPage.ts`     |
+| Detached Window に置いた Terminal tab の中継        | `features/serve-panes/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts`     |
+| OS のクリップボード                                 | `features/clipboard/clipboardBridge.ts` の `ClipboardOs`                                                                   | `infrastructure/tauri/clipboard.ts`        |
+| クリップボードの履歴・履歴の Dialog                 | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs`                                              | `infrastructure/tauri/clipboardHistory.ts` |
+| マイク（ssh 先の `kisui arecord` に音を渡す。#717） | `features/mic/mic.ts` の `MicCapture`                                                                                      | `infrastructure/audio/microphone.ts`       |
+| Workspace context の読み書き                        | `features/workspace-context/store.ts` の `WorkspaceContextOs`                                                              | `infrastructure/tauri/workspaceContext.ts` |
+| ターミナルのファイル転送                            | `features/file-transfer/transfer.ts` の `TransferOs`                                                                       | `infrastructure/tauri/transfer.ts`         |
+| OS の通知                                           | `features/osNotify.ts` の `ShowOsNotification`                                                                             | `infrastructure/tauri/notify.ts`           |
+| 外部ブラウザ                                        | `features/urlOpen.ts` の `OpenUrlExternally`                                                                               | `infrastructure/tauri/openUrl.ts`          |
+| 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                  | `infrastructure/tauri/scale.ts`            |
+| キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                  | `infrastructure/tauri/mascot.ts`           |
+| 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                 | `infrastructure/tauri/updates.ts`          |
+| 設定の画面（設定ファイルの値）                      | `features/settings/controller.ts` の `SettingsOs`                                                                          | `infrastructure/tauri/settings.ts`         |
 
 `index.tsx` はこれらを `Ports`（`ui/ports.ts`。機能が使う分は `features/compose.ts` の `FeaturePorts`）にまとめて、メインウィンドウの `page.tsx` に渡す。`page.tsx` は機能の持ち物を作るときに引数で渡し、奥の部品（ターミナルのペインなど）には文脈（`usePorts()`）で配る。Tauri の無い所（テスト・Storybook。[storybook.md](storybook.md)）では、偽物を渡せば動かせる。
 
@@ -203,7 +206,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | `apps/browser/features/bookmarksStore.ts`・`downloads.ts`                                       | ブックマーク、ダウンロード                                                                                                                                                                           |
 | `apps/db/features/controller.ts`                                                                | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                                                   |
 | `features/proxy/controller.ts`                                                                  | 今の Pane をプロキシに通す・やめる、傍受する層を切り替える、パネルの開閉、通信の一覧と選んだ通信の中身（#409）、要求を書き換えて送り直す（#410）、要求を途中で止めて流す・書き換える・捨てる（#411） |
-| `apps/terminal/features/controller.ts`                                                          | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                                               |
+| `features/serve-panes/controller.ts`                                                            | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                                               |
 | `features/commands/run.ts`                                                                      | コマンドの表のコマンドを動かす（リーダーの葉と Shortcut）                                                                                                                                            |
 | `features/commands/windowRun.ts`                                                                | Window に頼む CLI（`kisui tab`・`kisui workspace`・`kisui browser`・`kisui machine`・`kisui pane focus` など）を、名前ごとの受け持ちに渡す（#511）                                                   |
 | `features/commands/globalCommands.ts`・`noticeCommands.ts`・`features/mascot/mascotCommands.ts` | Window 全体に効く Command の CLI（`kisui sidebar`・`kisui scale`、`kisui notice`、`kisui mascot`。#517）の受け持ち                                                                                   |
@@ -215,13 +218,13 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 画面                            | 部品（`apps/` のほかは `ui/main-window/` から）      | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
 | ------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
 | サイドバーの帯とタブの行        | `sidebar/workspaces/`                                | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`ShellApi`                       |
-| ターミナルのペイン              | `apps/terminal/ui/`・`apps/media/ui/`                | `apps/terminal/features/`・`clipboard/`・`file-transfer/`                                              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
+| ターミナルのペイン              | `apps/terminal/ui/`・`apps/media/ui/`                | `apps/terminal/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`                              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
 | ブラウザのページ                | `apps/browser/ui/`                                   | `apps/browser/features/`                                                                               | `BrowserOs`                                       |
 | プロキシのパネル                | `content/proxy/`                                     | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |
 | マシンのダイアログ・足す Dialog | `sessions/`                                          | `sessions/`                                                                                            | `ShellApi`                                        |
 | Workspace switcher              | `workspaces/`                                        | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
 | リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`              | `commands/`                                                                                            | —                                                 |
-| ペインの Dialog                 | `tab-window/`                                        | `commands/`（種類の決め方）・`apps/terminal/features/`（ペインの地図と操作）                           | `ShellApi`（kisui serve へ）                      |
+| ペインの Dialog                 | `ui/modules/panes-dialog/`                           | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `ShellApi`（kisui serve へ）                      |
 | App の Dialog（DB）             | `tab-window/`                                        | `commands/`（種類の決め方）・`apps/db/features/`（結果のタブの行と、タブの操作）                       | `ShellApi`（kisui serve へ）                      |
 | App の Dialog（ブラウザ）       | `tab-window/`                                        | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
 | クリップボードの履歴            | `clipboard/`、常駐ツールは `ui/utilities/clipboard/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |

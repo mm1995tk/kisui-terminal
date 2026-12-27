@@ -4,7 +4,7 @@
 import { createEffect, createMemo, on, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import type { PaneMapPort } from "#apps/terminal/features/paneMap.ts";
+import type { PaneMapPort } from "../../../features/serve-panes/paneMap.ts";
 import type { TabKind } from "../../../features/commands/tabWindow.ts";
 import type { BesideTab } from "../../../features/workspaces/beside.ts";
 import { refKey } from "../../../features/workspaces/model.ts";
@@ -12,7 +12,7 @@ import {
   paneMapOf,
   type TabPanes,
 } from "../../../features/workspaces/tabPanes.ts";
-import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
+import { PanesDialog } from "../../modules/panes-dialog/PanesDialog.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { appWindowOf, type AppWindowProps } from "./appWindows.tsx";
 import { BesidePicker } from "./BesidePicker.tsx";
@@ -66,7 +66,7 @@ export function TabWindows(
   return (
     <>
       <Show when={panesOpen()}>
-        <TerminalWindow
+        <PanesDialog
           panes={paneMap}
           accent={props.accent}
           onFocusPane={(id) => {

@@ -53,7 +53,7 @@ pub(crate) const EVENT_CLOSE_PANE: &str = "detached-window-close-pane";
 /// ペインの分割・フォーカスの移動・境目の移動・入れ替え・閉じるなど、そのタブの中で完結するものだけ。
 /// `term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは Main Window の画面が設定から付ける）。
 /// 画面が送る項目とずれると、画面は「もう無い」と断られたと受け取り、操作が黙って効かなくなる。同じ表を `detached_term_methods.json` にも
-/// 書き、ここのテストと、画面のテスト（`apps/terminal/features/detachedMethods.test.ts`）が、それぞれ自分の側と比べる。
+/// 書き、ここのテストと、画面のテスト（`ui/gui/src/features/serve-panes/detachedMethods.test.ts`）が、それぞれ自分の側と比べる。
 const METHODS: &[(&str, &[&str])] = &[
     ("term.attach", &["termId"]),
     ("term.close", &["termId", "keepRunning"]),

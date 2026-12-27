@@ -1,22 +1,6 @@
 import type { NotificationSupport, TerminalNotification } from "coneko-term";
 
-/** OS の通知に渡すもの。`silent` が真なら音を鳴らさない。 */
-export interface OsNotification {
-  title: string;
-  body?: string;
-  silent: boolean;
-}
-
-/**
- * OS の通知を出す。`onResponse` は押された・閉じられたのとき 1 回だけ呼ばれる。出せなければ例外。
- * `focus` が真なら、押されたとき殻が Window を前に出す。返す関数は、欄が無くなるときに呼ぶ（以後の返事を捨てる）。
- * 本物は infrastructure/tauri/notify.ts。
- */
-export type ShowOsNotification = (
-  n: OsNotification,
-  focus: boolean,
-  onResponse: (kind: "activated" | "closed") => void,
-) => Promise<() => void>;
+import type { OsNotification } from "#gui/features/osNotify.ts";
 
 /**
  * `p=?` への返事。押されたとき欄を前に出す（a=focus）と、押されたの返事（a=report）は 3 つの OS とも対応する。

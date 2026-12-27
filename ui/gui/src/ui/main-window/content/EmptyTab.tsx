@@ -10,7 +10,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { WHAT_KEYS } from "#apps/terminal/features/paneMap.ts";
+import { WHAT_KEYS } from "../../../features/serve-panes/paneMap.ts";
 import type { PaneView } from "../../../panes/app.ts";
 import "../../../panes/pane.css";
 import { moveRow } from "../../../features/sessions/machineList.ts";

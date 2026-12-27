@@ -7,8 +7,8 @@ import type {
   DetachedTermOs,
   FromDetached,
   ToDetached,
-} from "./detachedRelay.ts";
-import type { TermSink } from "./link.ts";
+} from "#gui/features/serve-panes/detachedRelay.ts";
+import { newTermLink, type TermLink, type TermSink } from "./link.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
 registerHooks({
@@ -19,8 +19,10 @@ registerHooks({
     ),
 });
 const { createRoot, createEffect } = await import("solid-js");
-const { createAppTerminal } = await import("./appTerminal.ts");
-const { createDetachedTerminal } = await import("./detachedTerminal.ts");
+const { createAppTerminal } =
+  await import("#gui/features/serve-panes/appTerminal.ts");
+const { createDetachedTerminal } =
+  await import("#gui/features/serve-panes/detachedTerminal.ts");
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
@@ -83,7 +85,10 @@ describe("createDetachedTerminal", () => {
     const shell = fakeOs();
     let versions = 0;
     const { term, dispose } = createRoot((dispose) => {
-      const term = createDetachedTerminal({ os: shell.os });
+      const term = createDetachedTerminal({
+        newProgram: newTermLink,
+        os: shell.os,
+      });
       createEffect(() => {
         void term.group();
         versions++;
@@ -116,7 +121,7 @@ describe("createDetachedTerminal", () => {
 
     // 出力は、つないだ画面に書き、書き終えたら term.ack を中継に渡す
     const s = sink();
-    g!.list[0]!.bind(s);
+    (g!.list[0] as TermLink).bind(s);
     await settle();
     shell.deliver({
       kind: "event",
@@ -169,7 +174,11 @@ describe("createDetachedTerminal", () => {
         },
       };
       const { term, dispose } = createRoot((dispose) => ({
-        term: createDetachedTerminal({ os, onKept: (why) => kept.push(why) }),
+        term: createDetachedTerminal({
+          newProgram: newTermLink,
+          os,
+          onKept: (why) => kept.push(why),
+        }),
         dispose,
       }));
       await settle();
@@ -208,7 +217,7 @@ describe("createDetachedTerminal", () => {
   it("Main Window で App のペインの隣に足したターミナルを見つけて、もう 1 つ足さずに使う", async () => {
     const shell = fakeOs();
     const { term, dispose } = createRoot((dispose) => ({
-      term: createDetachedTerminal({ os: shell.os }),
+      term: createDetachedTerminal({ newProgram: newTermLink, os: shell.os }),
       dispose,
     }));
     await settle();

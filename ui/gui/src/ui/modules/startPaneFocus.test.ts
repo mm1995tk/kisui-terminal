@@ -3,16 +3,16 @@ import { describe, it } from "node:test";
 
 import {
   START_FOCUS_MAX_FRAMES,
-  startTerminalFocus,
-  type StartTerminalFocusEnv,
-} from "./startTerminalFocus.ts";
+  startPaneFocus,
+  type StartPaneFocusEnv,
+} from "./startPaneFocus.ts";
 
 /** フレームと入力を手で進める env。 */
 function fakeEnv(results: Array<"done" | "retry">) {
   const queue: Array<() => void> = [];
   let input: (() => void) | undefined;
   let tries = 0;
-  const env: StartTerminalFocusEnv = {
+  const env: StartPaneFocusEnv = {
     nextFrame(cb) {
       queue.push(cb);
       return () => {
@@ -38,10 +38,10 @@ function fakeEnv(results: Array<"done" | "retry">) {
   };
 }
 
-describe("startTerminalFocus", () => {
+describe("startPaneFocus", () => {
   it("向けられたら 1 回で終わる", () => {
     const f = fakeEnv(["done"]);
-    startTerminalFocus(f.env);
+    startPaneFocus(f.env);
     assert.equal(f.tries(), 1);
     assert.equal(f.pending(), 0);
     assert.equal(f.listening(), false);
@@ -49,7 +49,7 @@ describe("startTerminalFocus", () => {
 
   it("ターミナルが開くまで、1 フレームごとに試す", () => {
     const f = fakeEnv(["retry", "retry", "done"]);
-    startTerminalFocus(f.env);
+    startPaneFocus(f.env);
     assert.equal(f.tries(), 1);
     f.frame();
     assert.equal(f.tries(), 2);
@@ -61,7 +61,7 @@ describe("startTerminalFocus", () => {
 
   it("待っている間に利用者が押したら、あとから向けない", () => {
     const f = fakeEnv(["retry", "done"]);
-    startTerminalFocus(f.env);
+    startPaneFocus(f.env);
     f.press();
     f.frame();
     assert.equal(f.tries(), 1);
@@ -71,7 +71,7 @@ describe("startTerminalFocus", () => {
 
   it("向けられないまま時間が過ぎたら、やめる", () => {
     const f = fakeEnv(["retry"]);
-    startTerminalFocus(f.env);
+    startPaneFocus(f.env);
     for (let i = 0; i < START_FOCUS_MAX_FRAMES + 5; i++) f.frame();
     assert.equal(f.tries(), START_FOCUS_MAX_FRAMES);
     assert.equal(f.listening(), false);
@@ -79,7 +79,7 @@ describe("startTerminalFocus", () => {
 
   it("返した関数で取り消せる", () => {
     const f = fakeEnv(["retry"]);
-    const stop = startTerminalFocus(f.env);
+    const stop = startPaneFocus(f.env);
     stop();
     f.frame();
     assert.equal(f.tries(), 1);
