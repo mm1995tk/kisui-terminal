@@ -313,7 +313,7 @@
 .ed-title-part > .ed-title-button {
   box-sizing: border-box;
   display: flex;
-  gap: var(--space-16);
+  gap: var(--space-6);
   justify-content: center;
   min-width: 28px;
   padding: 0 var(--space-8);
@@ -349,6 +349,12 @@
 
 .ed-title .ed-hint {
   font-family: var(--font-ui);
+}
+
+/* アイコンの字は、同じ行の字より低く描かれるので、字の高さの真ん中に上げる */
+.ed-title-part .ed-title-icon {
+  position: relative;
+  top: -1px;
 }
 
 .ed-title-part [data-tone] {

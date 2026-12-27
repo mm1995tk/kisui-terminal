@@ -5,17 +5,27 @@ import (
 	"io"
 	"os"
 
+	db "github.com/mm1995tk/kisui-terminal/apps/db/app"
 	editor "github.com/mm1995tk/kisui-terminal/apps/editor/app"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/ui/cli"
 )
 
-// apps are the apps that run in a pane, by the name in the window. This is the
-// only place of kisui that knows them: an app is one entry here, with the Run
-// of its package apps/<name>/app, and one component in the window.
+// apps are the Apps of kisui, by the name in the window. This is the only place
+// of kisui that knows them: an App is one entry here, with what its package
+// apps/<name>/app gives, and one component in the window.
 var apps = cli.Apps{
-	"editor": func(args []string, left []byte, in io.Reader, out io.Writer) int {
-		return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
+	"db": {
+		Run:      nil,
+		Backend:  db.Backend(),
+		Commands: db.Commands(),
+	},
+	"editor": {
+		Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+			return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
+		},
+		Backend:  nil,
+		Commands: nil,
 	},
 }
 

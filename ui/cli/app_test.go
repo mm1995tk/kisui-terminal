@@ -5,11 +5,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui app" gives the app the standard streams. The output has only what the
@@ -38,7 +41,7 @@ func TestRunApp(t *testing.T) {
 		return string(b)
 	}
 	os.Stdin, os.Stdout, os.Stderr = open("in", "{}\n"), open("out", ""), open("err", "")
-	installed = Apps{"cat": func(args []string, left []byte, in io.Reader, out io.Writer) int {
+	installed = Apps{"noprogram": {Run: nil, Backend: nil, Commands: nil}, "cat": {Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		fmt.Println("a stray line")
 		if b, err := io.ReadAll(os.Stdin); err != nil || len(b) > 0 {
 			t.Errorf("os.Stdin has the messages: %q %v", b, err)
@@ -46,7 +49,7 @@ func TestRunApp(t *testing.T) {
 		_, _ = out.Write(left)
 		_, _ = io.Copy(out, in)
 		return len(args)
-	}}
+	}}}
 	if code := runApp([]string{"cat", "a", "b", "c"}); code != 3 {
 		t.Errorf("exit code %d", code)
 	}
@@ -56,12 +59,15 @@ func TestRunApp(t *testing.T) {
 	if got := read("err"); got != "a stray line\n" {
 		t.Errorf("stderr %q", got)
 	}
+	if code := runApp([]string{"noprogram"}); code != 1 {
+		t.Errorf("an app without a program: %d", code)
+	}
 	// one that takes the place of another gets what that one left before the messages
-	installed["again"] = func(args []string, left []byte, in io.Reader, out io.Writer) int {
+	installed["again"] = App{Backend: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		rest, _ := io.ReadAll(in)
 		fmt.Fprintf(out, "%q then %q, %q\n", left, rest, args)
 		return 0
-	}
+	}}
 	os.Stdin, os.Stdout = open("in", "{\"was\":1}\n{}\n"), open("out", "")
 	if code := runApp([]string{server.AppResumeFlag, "again", "a"}); code != 0 {
 		t.Errorf("exit code %d", code)
@@ -71,6 +77,32 @@ func TestRunApp(t *testing.T) {
 	}
 	if code := runApp([]string{"nope"}); code != 1 || !strings.Contains(read("err"), dict.Current().AppUnknown("nope")) {
 		t.Errorf("an unknown app: %d, stderr %q", code, read("err"))
+	}
+}
+
+// What an App has reaches kisui: its commands are in the help after those of
+// kisui on the tabs, and only the ones with a program or a backend are listed.
+func TestAppsParts(t *testing.T) {
+	run := func([]string, []byte, io.Reader, io.Writer) int { return 0 }
+	apps := Apps{
+		"b": {Run: run, Backend: nil, Commands: nil},
+		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, New: nil}, Commands: []subcommand.Command{
+			{Name: "mine", Args: "", Help: dict.Dict.HelpServe, Run: func([]string) int { return 7 }, Sub: nil},
+		}},
+	}
+	if got := apps.programs(); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("programs: %v", got)
+	}
+	if got := apps.backends(); len(got) != 1 || got[0].Name != "a" {
+		t.Errorf("backends: %v", got)
+	}
+	all := withApps(apps)
+	at := slices.IndexFunc(all, func(c subcommand.Command) bool { return c.Name == "mine" })
+	if len(all) != len(commands)+1 || at < 0 || all[at+1].Name != afterApps {
+		t.Errorf("the command of an app is not before %q", afterApps)
+	}
+	if code := dispatch(all, "kisui", []string{"mine"}, io.Discard, io.Discard); code != 7 {
+		t.Errorf("exit code %d", code)
 	}
 }
 

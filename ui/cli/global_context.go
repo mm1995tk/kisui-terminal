@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui global-context": read the Global context (the URLs and the folder
@@ -33,22 +34,22 @@ type globalContextAddOutput struct {
 func runGlobalContext(args []string) int {
 	const name = "global-context"
 	usage := dict.Current().GlobalContextUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--json"})
-	if !ok || len(f.rest) != 0 {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.Rest) != 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	var out globalContextOutput
-	if code := windowRun(name, "global.context", map[string]any{}, &out); code != 0 {
+	if code := subcommand.WindowRun(name, "global.context", map[string]any{}, &out); code != 0 {
 		return code
 	}
 	out = printableGlobalContext(out)
 	var err error
-	if f.on["--json"] {
+	if f.On["--json"] {
 		err = writeContextJSON(os.Stdout, out)
 	} else {
 		err = writeContextItems(os.Stdout, out.Items)
@@ -57,7 +58,7 @@ func runGlobalContext(args []string) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError(name, err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError(name, err))
 		return 1
 	}
 	return 0
@@ -76,7 +77,7 @@ func printableGlobalContext(out globalContextOutput) globalContextOutput {
 func runGlobalContextAdd(args []string) int {
 	var out globalContextAddOutput
 	code := runContextAdd("global-context add", "global.context.add", dict.Current().GlobalContextAddUsage(), args, &out)
-	if code == 0 && !isHelp(args) {
+	if code == 0 && !subcommand.IsHelp(args) {
 		fmt.Println(globalContextAddText(out))
 	}
 	return code

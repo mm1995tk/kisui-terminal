@@ -1,9 +1,10 @@
 // Package config reads the settings of kisui from its own configuration
 // directory, `~/.config/kisui-terminal/` (`kisui-terminal-nightly/` for a
-// nightly kisui), from the files listed in files. kisui reads only its own
-// keys: [server] and ui-language (Load), and [[db.connections]] (LoadDB, in
-// db.go). The window reads [[gui.machines]] from the same files in the same
-// order (ui/gui/src-tauri/src/config.rs), and [server] start_dir and shell too,
+// nightly kisui), from the files listed in files. This package reads only the
+// keys of kisui itself: [server] and ui-language (Load). An App reads its own
+// keys from the same files (ReadFiles; apps/db/core/config). The window reads
+// [[gui.machines]] from the same files in the same order
+// (ui/gui/src-tauri/src/config.rs), and [server] start_dir and shell too,
 // to pass them to `kisui serve` with each new terminal. What the window
 // writes goes to config.local.toml, never to config.toml, so that config.toml
 // can be a read-only file (such as the one home-manager makes). The settings
@@ -70,8 +71,8 @@ type Problem struct {
 	Reason dict.Sentence
 }
 
-// with is a sentence that takes one argument, with the argument in it.
-func with[A any](sentence func(dict.Dict, A) string, a A) dict.Sentence {
+// With is a sentence that takes one argument, with the argument in it.
+func With[A any](sentence func(dict.Dict, A) string, a A) dict.Sentence {
 	return func(d dict.Dict) string { return sentence(d, a) }
 }
 
@@ -141,24 +142,46 @@ var files = []string{"config.toml", localFile}
 // kisui-terminal writes.
 const localFile = "config.local.toml"
 
+// File is one settings file as it was read.
+type File struct {
+	Path string
+	// Local is true for the file the window writes (config.local.toml).
+	Local bool
+	// Raw is what the file says; nil when it could not be read.
+	Raw map[string]any
+	// Problems are the mistakes that kept it from being read.
+	Problems []Problem
+}
+
+// ReadFiles reads the settings files of kisui-terminal's configuration
+// directory (UserDir) in the order they are applied. A file that does not
+// exist is left out.
+func ReadFiles(suffix string) []File {
+	dir, ok := UserDir(suffix)
+	if !ok {
+		return nil
+	}
+	var out []File
+	for _, name := range files {
+		path := filepath.Join(dir, name)
+		raw, probs, found := readTOML(path)
+		if found || len(probs) > 0 {
+			out = append(out, File{Path: path, Local: name == localFile, Raw: raw, Problems: probs})
+		}
+	}
+	return out
+}
+
 // Load reads kisui's settings from kisui-terminal's configuration directory
 // (UserDir), applying files in their order. The Settings are returned even
 // with an error, with what did read, so that the language of the messages is
 // the user's.
 func Load(suffix string) (*Settings, error) {
 	s := Default()
-	dir, ok := UserDir(suffix)
-	if !ok {
-		return s, nil
-	}
 	var probs []Problem
-	for _, name := range files {
-		path := filepath.Join(dir, name)
-		raw, ps, found := readTOML(path)
-		probs = append(probs, ps...)
-		if found {
-			probs = append(probs, s.merge(raw, path)...)
-		}
+	for _, f := range ReadFiles(suffix) {
+		probs = append(probs, f.Problems...)
+		probs = append(probs, s.merge(f.Raw, f.Path)...)
 	}
 	if len(probs) > 0 {
 		return s, &Error{Problems: probs}
@@ -181,7 +204,7 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 		if code, ok := v.(string); !ok {
 			bad("ui-language", dict.Dict.ConfigErrString)
 		} else if lang, ok := dict.ParseLang(code); !ok {
-			bad("ui-language", with(dict.Dict.ConfigErrOneOf, string(dict.En+", "+dict.Ja)))
+			bad("ui-language", With(dict.Dict.ConfigErrOneOf, string(dict.En+", "+dict.Ja)))
 		} else {
 			s.UILanguage = lang
 		}
@@ -196,7 +219,7 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 		return probs
 	}
 	if v, ok := t["idle_stop_days"]; ok {
-		if n, ok := integer(v); !ok {
+		if n, ok := Integer(v); !ok {
 			bad("server.idle_stop_days", dict.Dict.ConfigErrInt)
 		} else if n < 0 {
 			bad("server.idle_stop_days", dict.Dict.ConfigErrNonNegative)
@@ -211,7 +234,7 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 		} else if dir, ok := ExpandHome(str); !ok {
 			bad("server.start_dir", dict.Dict.ConfigErrAbsPath)
 		} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			bad("server.start_dir", with(dict.Dict.ConfigErrNotDir, dir))
+			bad("server.start_dir", With(dict.Dict.ConfigErrNotDir, dir))
 		} else {
 			s.StartDir = dir
 		}
@@ -232,7 +255,7 @@ func (s *Settings) merge(raw map[string]any, path string) []Problem {
 		if str, ok := v.(string); !ok {
 			bad("server.pane_reach", dict.Dict.ConfigErrString)
 		} else if str != PaneReachOwn && str != PaneReachAll {
-			bad("server.pane_reach", with(dict.Dict.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
+			bad("server.pane_reach", With(dict.Dict.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
 		} else {
 			s.PaneReach = str
 		}
@@ -263,11 +286,11 @@ func ShellPath(v string) (path string, err error) {
 	return p, nil
 }
 
-// integer is v as an integer: TOML decodes one as int64. A float64 with
+// Integer is v as an integer: TOML decodes one as int64. A float64 with
 // nothing after the point (such as 3.0) is taken too: earlier versions took
 // it (for config.nix, whose numbers come as float64), in config.toml as well,
 // and a file written so must keep working.
-func integer(v any) (int64, bool) {
+func Integer(v any) (int64, bool) {
 	switch n := v.(type) {
 	case int64:
 		return n, true
@@ -307,7 +330,7 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 		}
 		return nil, []Problem{{
 			File:   path,
-			Reason: with(dict.Dict.ConfigErrRead, err.Error()),
+			Reason: With(dict.Dict.ConfigErrRead, err.Error()),
 			Line:   0,
 			Key:    "",
 		}}, false
@@ -315,14 +338,14 @@ func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
 	if _, err := toml.Decode(string(data), &raw); err != nil {
 		p := Problem{
 			File:   path,
-			Reason: with(dict.Dict.ConfigErrSyntax, err.Error()),
+			Reason: With(dict.Dict.ConfigErrSyntax, err.Error()),
 			Line:   0,
 			Key:    "",
 		}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			p.Line = pe.Position.Line
 			if pe.Message != "" {
-				p.Reason = with(dict.Dict.ConfigErrSyntax, pe.Message)
+				p.Reason = With(dict.Dict.ConfigErrSyntax, pe.Message)
 			}
 		}
 		return nil, []Problem{p}, false
