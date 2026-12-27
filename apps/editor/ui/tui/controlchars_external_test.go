@@ -67,7 +67,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			}}})
 		}),
 		"palette item": badPopup(t, core.PopupPalette, func(a *App) {
-			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad)}}
+			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad), About: nil}}
 			a.core.Pal.Pick(core.MsgS("t"), items, func(int) []core.Effect { return nil })
 		}),
 		"review card": badPopup(t, core.PopupCard, func(a *App) {

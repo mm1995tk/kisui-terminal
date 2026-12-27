@@ -112,6 +112,7 @@ func readText(id string, lines []textline.Line, top, rows, cols, total int) view
 		Dim:    false,
 		Images: nil,
 		Bar:    nil,
+		Start:  nil,
 	}
 }
 
@@ -135,7 +136,7 @@ func (a *Core) keyList(items []KeyItem, flow view.Flow) view.List {
 	for i, it := range items {
 		out[i] = view.Item{
 			Key: KeyName(it.Key), Mark: "", Label: []style.Span{view.Say(a.say(msg.T(it.Label)), "")}, Detail: nil, Kind: "",
-			Group: it.Group, Toggle: view.ToggleNone,
+			Group: it.Group, Toggle: view.ToggleNone, About: nil,
 		}
 	}
 	return view.List{Items: out, Active: -1, Top: 0, Total: len(out), Flow: flow, Empty: ""}
@@ -152,8 +153,8 @@ func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
 		return p, false
 	}
 	return view.Popup{
-		Name: view.PopupCmdline, At: view.AtPlace{Place: view.PlaceFoot}, Title: "",
-		Fields: []view.Field{a.field(&a.Cmd.input, a.say(a.Cmd.prefix()))}, Body: nil, Hint: "",
+		Name: view.PopupCmdline, At: view.AtPlace{Place: view.PlaceFoot}, Title: "", More: "",
+		Fields: []view.Field{a.field(&a.Cmd.input, a.say(a.Cmd.prefix()))}, Body: nil, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -167,11 +168,11 @@ func (a *Core) confirmPopup() (p view.Popup, ok bool) {
 	does := []msg.Msg{question.Yes, question.No}
 	items := make([]view.Item, len(does))
 	for i, key := range confirmKeys() {
-		items[i] = view.Item{Key: key, Mark: "", Label: []style.Span{view.Say(a.say(does[i]), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
+		items[i] = view.Item{Key: key, Mark: "", Label: []style.Span{view.Say(a.say(does[i]), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone, About: nil}
 	}
 	return view.Popup{
-		Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question.Prompt), Fields: nil,
-		Body: []view.View{view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}}, Hint: "",
+		Name: view.PopupConfirm, At: view.AtPlace{Place: view.PlaceFoot}, Title: a.say(question.Prompt), More: "", Fields: nil,
+		Body: []view.View{view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}}, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -182,9 +183,13 @@ func (a *Core) keysPopup(name view.PopupName, open func() (msg.Msg, []KeyItem, b
 	if !ok || len(items) == 0 {
 		return p, false
 	}
+	from := noHint
+	if name == view.PopupMenu { // " Space w  Window"
+		from.Key, from.Name, _ = strings.Cut(strings.TrimSpace(a.say(title)), "  ")
+	}
 	return view.Popup{
-		Name: name, At: view.AtPlace{Place: view.PlaceCorner}, Title: a.say(title), Fields: nil,
-		Body: []view.View{a.keyList(items, view.FlowGrid)}, Hint: "",
+		Name: name, At: view.AtPlace{Place: view.PlaceCorner}, Title: a.say(title), More: "", Fields: nil,
+		Body: []view.View{a.keyList(items, view.FlowGrid)}, Hint: "", Keys: nil, From: from, Sections: nil,
 	}, true
 }
 
@@ -207,9 +212,10 @@ func (a *Core) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 	for i, s := range cur.Shown(cols, rows-2) { // without the borders
 		lines = append(lines, textline.Plain(i, []style.Span{view.Say(s, "")}))
 	}
+	keys := a.hintsIn(cur.Hint)
 	return view.Popup{
-		Name: view.PopupPoint, At: at, Title: a.say(cur.Title), Fields: nil,
-		Body: []view.View{readText("", lines, 0, len(lines), cols, len(lines))}, Hint: a.say(cur.Hint),
+		Name: view.PopupPoint, At: at, Title: a.say(cur.Title), More: "", Fields: nil,
+		Body: []view.View{readText("", lines, 0, len(lines), cols, len(lines))}, Hint: " " + hintLine(keys, keyThenName, "  ") + " ", Keys: keys, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -228,8 +234,8 @@ func (a *Core) palettePopup() (p view.Popup, ok bool) {
 		body = []view.View{view.List{Items: items, Active: a.Pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
 	}
 	return view.Popup{
-		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "",
-		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: "",
+		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "", More: "",
+		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -257,7 +263,7 @@ func (a *Core) paletteItem(r PaletteItem, selected bool) view.Item {
 	if d := a.say(r.Detail); d != "" && d != "." {
 		detail = []style.Span{view.Say(d, besideStyle(selected))}
 	}
-	return view.Item{Key: "", Mark: "", Label: spans, Detail: detail, Kind: "", Group: false, Toggle: view.ToggleNone}
+	return view.Item{Key: "", Mark: "", Label: spans, Detail: detail, Kind: "", Group: false, Toggle: view.ToggleNone, About: r.About}
 }
 
 // besideStyle is the color of what is beside the words an item of a list is
@@ -282,8 +288,8 @@ func (a *Core) contextPopup() (p view.Popup, ok bool) {
 		lines = append(lines, textline.Plain(c.Scroll+i, []style.Span{view.Say(cells.Visible(expandTabs(l)), "")}))
 	}
 	return view.Popup{
-		Name: view.PopupContext, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("ctx.title")), Fields: nil,
-		Body: []view.View{readText("", lines, c.Scroll, rows, 0, len(all))}, Hint: "",
+		Name: view.PopupContext, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("ctx.title")), More: "", Fields: nil,
+		Body: []view.View{readText("", lines, c.Scroll, rows, 0, len(all))}, Hint: "", Keys: a.hintsIn(msg.T("ctx.keys")), From: noHint, Sections: nil,
 	}, true
 }
 
@@ -314,11 +320,14 @@ func (a *Core) proposalPopup() (p view.Popup, ok bool) {
 	}
 	text := readText(pr.Path, lines, pr.Scroll, rows, 0, len(pr.Lines))
 	text.Side = view.SideUnified
-	title := a.say(msg.T("idep.title", a.Rel(pr.Path)))
+	waiting := ""
 	if n := a.Proposals.Len(); n > 1 {
-		title += a.say(msg.T("idep.waiting", n-1))
+		waiting = a.say(msg.T("idep.waiting", n-1))
 	}
-	return view.Popup{Name: view.PopupProposal, At: view.AtPlace{Place: view.PlaceTop}, Title: title, Fields: nil, Body: []view.View{text}, Hint: ""}, true
+	return view.Popup{
+		Name: view.PopupProposal, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("idep.title", a.Rel(pr.Path))), More: waiting, Fields: nil,
+		Body: []view.View{text}, Hint: "", Keys: a.hintsIn(msg.T("idep.keys")), From: noHint, Sections: nil,
+	}, true
 }
 
 // trustPopup is the question whether to trust the folder: what it means, and the
@@ -338,14 +347,15 @@ func (a *Core) trustPopup() (p view.Popup, ok bool) {
 	}
 	answers := make([]view.Item, len(q.Choices))
 	for i, c := range q.Choices {
-		answers[i] = view.Item{Key: "", Mark: "", Label: []style.Span{view.Say(a.say(c), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone}
+		answers[i] = view.Item{Key: "", Mark: "", Label: []style.Span{view.Say(a.say(c), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone, About: nil}
 	}
+	keys := a.hintsIn(msg.T("trust.hint"))
 	return view.Popup{
-		Name: view.PopupTrust, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("trust.title")), Fields: nil,
+		Name: view.PopupTrust, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("trust.title")), More: "", Fields: nil,
 		Body: []view.View{
 			readText("", lines, 0, len(lines), 0, len(lines)),
 			view.List{Items: answers, Active: q.Sel, Top: 0, Total: len(answers), Flow: view.FlowRows, Empty: ""},
 		},
-		Hint: a.say(msg.T("trust.hint")),
+		Hint: hintLine(keys, keyThenName, "   "), Keys: keys, From: noHint, Sections: nil,
 	}, true
 }

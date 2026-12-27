@@ -18,7 +18,7 @@ export type ShownShapes = {
 export function createShapes(): ShownShapes {
   const [colors, setColors] = createSignal<Shapes["colors"]>({});
   const [head, setHead] = createSignal<Shapes["head"]>([]);
-  const [foot, setFoot] = createSignal<Shapes["foot"]>([]);
+  const [foot, setFoot] = createSignal<Shapes["foot"]>({ bars: [] });
   const [side, setSide] = createSignal<Shapes["side"]>(null);
   const [main, setMain] = createSignal<Shapes["main"]>(null);
   const [popups, setPopups] = createSignal<Shapes["popups"]>([]);

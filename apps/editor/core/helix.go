@@ -1,9 +1,12 @@
 package core
 
 import (
+	"path/filepath"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/helix"
 )
 
@@ -168,6 +171,19 @@ func (a *Core) loadKeymap() {
 	a.Status.Fail(msg.ErrOf(m))
 }
 
+// aboutTab is what the row of t in the buffer picker is about.
+func (a *Core) aboutTab(t *Tab) *view.About {
+	if t.Path() == "" {
+		return nil
+	}
+	rel := cells.Visible(a.Rel(t.Path()))
+	dir := filepath.Dir(rel)
+	if dir == "." {
+		dir = ""
+	}
+	return view.AboutFile(rel, dir)
+}
+
 // BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
 func (a *Core) BufferPicker() []Effect {
@@ -181,6 +197,7 @@ func (a *Core) BufferPicker() []Effect {
 		items[i] = PaletteItem{
 			Label:  msg.S(label),
 			Detail: msg.S(cells.Visible(a.Rel(t.Path()))),
+			About:  a.aboutTab(t),
 		}
 	}
 	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {

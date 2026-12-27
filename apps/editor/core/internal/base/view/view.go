@@ -49,6 +49,13 @@ type Text struct {
 	Dim    bool    // 全体を灰色に落とす（差分で、HEAD が remote とずれているときの HEAD 側）
 	Images []Image // 行の上に置く画像。Row の小さい順で、重ならない
 	Bar    *Scroll // 右端のスクロールバー。nil なら出さない
+	Start  *Start  // ファイルを開く前の画面のとき、その中身。Lines は、これを行に並べたもの
+}
+
+// Start は、ファイルを開く前の画面：名前と、始めるときに使うキー。
+type Start struct {
+	Title string
+	Keys  []Hint
 }
 
 // Edit は、本文の Text が文字のほかに持つもの。
@@ -238,6 +245,15 @@ type Bar struct {
 	Bg     style.Style  // 地の色
 	Shrink int          // 先に縮める Left の位置。-1 なら無い
 	Give   Give         // 入りきらないときの Right の減らし方
+	Keys   []Hint       // Right がキーの案内なら、それと同じもの
+	Choice *Choice      // Right が切り替えのボタンなら、それと同じもの
+}
+
+// Choice は、名前を並べて 1 つを選ぶボタン（差分の split と unified）。
+type Choice struct {
+	Names []string
+	On    int    // 選んでいるもの
+	Press string // 押すと、次のものに替わる操作の名前
 }
 
 // Give は、入りきらないときの、右端のもの（Right）の減らし方。
@@ -264,7 +280,7 @@ func Caption(bg style.Style, s style.Span) Bar {
 
 // Row は、色 bg の帯に left を並べたもの。
 func Row(bg style.Style, left ...style.Span) Bar {
-	return Bar{Left: left, Short: nil, Tail: nil, Right: nil, Bg: bg, Shrink: -1, Give: GiveNone}
+	return Bar{Left: left, Short: nil, Tail: nil, Right: nil, Bg: bg, Shrink: -1, Give: GiveNone, Keys: nil, Choice: nil}
 }
 
 // Screen は画面の全体。重ねて出すもの（Popup）と、下のターミナルのパネルは入らない。

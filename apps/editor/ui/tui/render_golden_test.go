@@ -147,7 +147,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？ (y/n)"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing")}
+		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing")}
 		a.core.Confirm = &yesNo
 		checkGolden(t, "confirm", a)
 	})
@@ -181,7 +181,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク")}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}}}, func(int) []core.Effect { return nil })
+		a.core.Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク"), About: nil}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}, About: nil}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}, About: nil}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})

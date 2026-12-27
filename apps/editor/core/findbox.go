@@ -229,7 +229,7 @@ func (a *Core) findPopup() (p view.Popup, ok bool) {
 	}
 	on := []bool{a.Find.Case, a.Find.Word, a.Find.Regex}
 	return view.Popup{
-		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "",
+		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "", More: "",
 		Fields: []view.Field{a.field(&a.Find.Input, a.say(findLabel()))},
 		Body: []view.View{
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
@@ -237,7 +237,7 @@ func (a *Core) findPopup() (p view.Popup, ok bool) {
 			ends,
 			moves,
 		},
-		Hint: "",
+		Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 

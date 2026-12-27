@@ -3,6 +3,7 @@
 import type {
   Bar,
   Line,
+  Hint,
   ListItem,
   PlaceName,
   Popup,
@@ -209,11 +210,30 @@ const HEAD: Bar = {
     { s: "close", fg: "strong", b: true },
     { s: " " },
   ],
+  keys: [{ key: "Space g q", name: "close" }],
   bg: "tab.bg",
   shrink: 2,
   give: "hide",
 };
-const diffBar: Bar = {
+/** 比べている側がずれているときの注意 */
+const DRIFT: Bar = {
+  left: [
+    {
+      s: " ⚠ main は origin/main より 3 つ遅れています",
+      fg: "editor.bg",
+      b: true,
+    },
+  ],
+  bg: "diag.warn",
+  shrink: 0,
+};
+/** 差分モードの、下の行のキー */
+const DIFF_KEYS: Hint[] = [
+  { key: "Space g q", name: "close" },
+  { key: "Space g p", name: "compare with the PR base" },
+  { key: "Space g x", name: "switch what is compared" },
+];
+const diffBar = (on: number): Bar => ({
   left: [
     COPY,
     { s: " core/config.go", fg: "strong", b: true, do: "copypath" },
@@ -221,9 +241,10 @@ const diffBar: Bar = {
     { s: " -4", fg: "diff.del.sign" },
   ],
   right: [{ s: " [split ⇄ unified]", fg: "dim", do: "split" }],
+  choice: { names: ["split", "unified"], on, do: "split" },
   bg: "tab.bg",
   shrink: 1,
-};
+});
 
 /** 差分の行。左右に分けたものと、1 つにまとめたもの。 */
 function diffLines(n: number) {
@@ -274,10 +295,11 @@ export function diff(unified: boolean): Scene {
     return {
       side,
       nodes,
-      head: { t: "head", bars: [HEAD] },
+      head: { t: "head", bars: [HEAD, DRIFT] },
+      keys: DIFF_KEYS,
       main: editView({
         key: "main",
-        head: diffBar,
+        head: diffBar(1),
         side: "unified",
         bar: { marks: stripes },
         edit: { ...edit, row: 9, no: 8, cursors: [{ row: 9, col: 21, w: 1 }] },
@@ -288,10 +310,11 @@ export function diff(unified: boolean): Scene {
     side,
     nodes,
     head: { t: "head", bars: [HEAD] },
+    keys: DIFF_KEYS,
     main: {
       kind: "split",
       border: "diff",
-      head: diffBar,
+      head: diffBar(0),
       first: editView({
         key: "old",
         side: "old",
@@ -465,6 +488,57 @@ const hover: Popup = {
     },
   ],
   hint: "next: tab  copy: y  scroll: ^D/^U  zoom: z",
+  keys: [
+    { key: "tab", name: "next" },
+    { key: "y", name: "copy" },
+    { key: "^D/^U", name: "scroll" },
+    { key: "z", name: "zoom" },
+  ],
+  sections: [
+    {
+      title: "Diagnostic",
+      tag: { s: "Error", fg: "diag.error" },
+      current: true,
+      focus: "hover:0",
+      copy: "copy:0",
+      blocks: [{ lines: [[{ s: "undefined: parse" }]] }],
+    },
+    {
+      title: "Documentation",
+      focus: "hover:1",
+      copy: "copy:1",
+      copied: true,
+      blocks: [
+        {
+          code: true,
+          lines: [
+            code("func parse(data string, o Options) (Config, error)", 0).t!,
+          ],
+        },
+        ...Array.from({ length: 6 }, () => ({
+          lines: [
+            [
+              { s: "parse は設定の文章を読む。長い段落は、枠の幅で折り返す。" },
+              { s: "Options", fg: "hover.inline", bg: "hover.code.bg" },
+              { s: " を見よ。" },
+            ],
+          ],
+        })),
+        {
+          lines: [
+            [
+              {
+                s: "https://example.com/",
+                fg: "md.link",
+                u: true,
+                url: "https://example.com/",
+              },
+            ],
+          ],
+        },
+      ],
+    },
+  ],
 };
 
 const signature: Popup = {
@@ -487,32 +561,59 @@ const signature: Popup = {
   ],
 };
 
+/** 選ぶ画面の項目：操作・ファイル・記号・診断を 1 つずつと、何も分けていないもの。 */
+const pickItems: ListItem[] = [
+  {
+    label: label("Save", "Save"),
+    detail: [{ s: "Ctrl+S / Space b s", fg: "lineno" }],
+    about: { keys: true },
+  },
+  {
+    label: label("apps/editor/save_with_a_long_name.go", "save"),
+    about: { path: "apps/editor/save_with_a_long_name.go", lead: 12 },
+  },
+  {
+    label: [{ s: "autosave.go" }],
+    detail: [{ s: "core/feature", fg: "lineno" }],
+    about: { path: "core/feature/autosave.go", in: "core/feature" },
+  },
+  {
+    label: label("saveAll", "save"),
+    detail: [{ s: "func  Store  line 120", fg: "lineno" }],
+    about: { kind: "func", in: "Store", line: 120 },
+  },
+  {
+    label: label("core/save.go:12 undefined: save", "save"),
+    detail: [{ s: "error", fg: "lineno" }],
+    about: { path: "core/save.go", line: 12, grave: "error", lead: 16 },
+  },
+  { label: [{ s: "設定を保存" }], detail: [{ s: "3 日前", fg: "lineno" }] },
+];
 const palette: Popup = {
   name: "palette",
   at: place("top"),
-  fields: [{ label: "> ", text: "save", cursor: 4, focused: true, rows: 1 }],
+  fields: [{ label: " > ", text: "save", cursor: 4, focused: true, rows: 1 }],
   body: [
     {
       kind: "list",
       active: 1,
       top: 0,
-      total: 6,
-      items: [
-        "Save",
-        "Save as…",
-        "Save all",
-        "Copy the path to save",
-        "設定を保存 save",
-        "Toggle auto save",
-      ].map((s, i) => ({
-        label: label(s, i < 3 ? "Save" : "save"),
-        detail: [
-          {
-            s: i ? `Space b ${i}` : "Ctrl+S / Space b s",
-            fg: i === 1 ? "list.selected.sub" : "lineno",
-          },
-        ],
-      })),
+      total: pickItems.length,
+      items: pickItems,
+    },
+  ],
+};
+/** 選ぶ画面での問い */
+const ask: Popup = {
+  name: "palette",
+  at: place("top"),
+  fields: [
+    {
+      label: " New name > ",
+      text: "config.go",
+      cursor: 6,
+      focused: true,
+      rows: 1,
     },
   ],
 };
@@ -521,7 +622,7 @@ const found = (i: number): ListItem => ({
   mark: i === 1 ? ">" : i === 3 ? "x" : "",
   label: [
     {
-      s: `apps/editor/core/internal/feature/config${i}.go:${i * 13}`,
+      s: `apps/editor/core/internal/feature/config${Math.floor(i / 3)}.go:${i * 13 + 1}`,
       fg: i === 1 ? "list.selected.sub" : "lineno",
     },
   ],
@@ -530,6 +631,10 @@ const found = (i: number): ListItem => ({
     { s: "parse", bg: "match" },
     { s: "(data, Options{Strict: true})" },
   ],
+  about: {
+    path: `apps/editor/core/internal/feature/config${Math.floor(i / 3)}.go`,
+    line: i * 13 + 1,
+  },
 });
 const search: Popup = {
   name: "search",
@@ -692,9 +797,9 @@ const KEYS =
     ",",
   );
 const keys: Popup = {
-  name: "menu",
+  name: "keys",
   at: place("corner"),
-  title: " Space",
+  title: " Editor keys",
   body: [
     {
       kind: "list",
@@ -711,10 +816,16 @@ const keys: Popup = {
   ],
 };
 
+const menu: Popup = {
+  ...keys,
+  title: " Space g  Git",
+  from: { key: "Space g", name: "Git" },
+};
+
 const confirm: Popup = {
   name: "confirm",
   at: place("foot"),
-  title: "Discard the unsaved changes of config.go and close it? (y/n)",
+  title: "Discard the unsaved changes of config.go and close it?",
   body: [
     {
       kind: "list",
@@ -757,12 +868,22 @@ const trust: Popup = {
       items: [{ label: [{ s: "Trust" }] }, { label: [{ s: "Don't trust" }] }],
     },
   ],
-  hint: "↑↓ select   Enter choose   Esc Don't trust",
+  hint: "↑↓:select   Enter:choose   Esc:Don't trust",
+  keys: [
+    { key: "↑↓", name: "select" },
+    { key: "Enter", name: "choose" },
+    { key: "Esc", name: "Don't trust" },
+  ],
 };
 const proposal: Popup = {
   name: "proposal",
   at: place("top"),
-  title: "config.go の変更（y: apply / n: reject）",
+  title: " Agent change: config.go",
+  more: " 他 2 件待ち",
+  keys: [
+    { key: "y", name: "apply" },
+    { key: "n", name: "reject" },
+  ],
   body: [
     {
       kind: "text",
@@ -787,6 +908,24 @@ const proposal: Popup = {
     },
   ],
 };
+const context: Popup = {
+  name: "context",
+  at: place("top"),
+  title: "エージェントに渡す文章",
+  keys: [
+    { key: "Enter", name: "paste" },
+    { key: "Esc", name: "cancel" },
+  ],
+  body: [
+    {
+      kind: "text",
+      id: "",
+      top: 0,
+      total: 40,
+      lines: numbered(14),
+    },
+  ],
+};
 const composer: Popup = {
   name: "composer",
   at: place("bottom"),
@@ -800,7 +939,12 @@ const composer: Popup = {
       cols: 60,
     },
   ],
-  hint: " ^S send   esc cancel",
+  hint: " Ctrl+Enter:send  Enter:newline  Esc:cancel ",
+  keys: [
+    { key: "Ctrl+Enter", name: "send" },
+    { key: "Enter", name: "newline" },
+    { key: "Esc", name: "cancel" },
+  ],
   body: [
     {
       kind: "text",
@@ -846,13 +990,23 @@ const card: Popup = {
       ],
     },
   ],
-  hint: "r reply  R resolve",
+  hint: " r:reply  x:resolve  Esc:close ",
+  keys: [
+    { key: "r", name: "reply" },
+    { key: "x", name: "resolve" },
+    { key: "Esc", name: "close" },
+  ],
 };
 const point: Popup = {
   name: "point",
   at: at(3, 0),
   title: " Tour 2/5 ",
-  hint: " n: next ",
+  hint: " n:next  p:previous  Esc:close ",
+  keys: [
+    { key: "n", name: "next" },
+    { key: "p", name: "previous" },
+    { key: "Esc", name: "close" },
+  ],
   body: [
     {
       kind: "text",
@@ -871,13 +1025,16 @@ export const POPUPS = {
   hover,
   signature,
   palette,
+  ask,
   find,
   search,
   keys,
+  menu,
   confirm,
   cmdline,
   trust,
   proposal,
+  context,
   composer,
   card,
   point,
@@ -908,4 +1065,30 @@ export function withPopup(name: keyof typeof POPUPS): Scene {
       ...Array.from({ length: 4 }, (): Line => ({ no: -1, w: 0 })),
     );
   return { ...scene, popups: [popup] };
+}
+
+/** ファイルを開く前の画面。 */
+export function start(): Scene {
+  const keys: Hint[] = [
+    { key: "Space f", name: "Open file" },
+    { key: "Space /", name: "Search in files" },
+    { key: "Space e", name: "File tree" },
+    { key: "Space ?", name: "All commands" },
+  ];
+  return {
+    side: files(true),
+    nodes,
+    main: {
+      kind: "text",
+      key: "main",
+      id: "start",
+      start: { title: "shijimi", keys },
+    },
+    texts: {
+      main: {
+        id: "start",
+        lines: keys.map((k, i) => plain(i, { s: `  ${k.key}  ${k.name}` })),
+      },
+    },
+  };
 }

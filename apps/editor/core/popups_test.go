@@ -123,7 +123,7 @@ func openers() map[view.PopupName]func(a *Core) {
 		},
 		view.PopupMenu: func(a *Core) { a.Helix.Mode, a.Helix.Pending = ModeNormal, " " },
 		view.PopupPalette: func(a *Core) {
-			a.Pal.Pick(msg.S(nasty), []PaletteItem{{Label: msg.S("a.txt"), Detail: msg.S(nasty)}, {Label: msg.S(nasty), Detail: msg.S("")}}, nil)
+			a.Pal.Pick(msg.S(nasty), []PaletteItem{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
 			a.fitPalette()
 		},
 		view.PopupSearch: func(a *Core) {
@@ -379,7 +379,7 @@ func TestProposalPopup(t *testing.T) {
 	a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
 	a.Proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
-	if p.Title != "idep.title(a.txt)idep.waiting(1)" {
+	if p.Title != "idep.title(a.txt)" || p.More != "idep.waiting(1)" {
 		t.Errorf("title = %q", p.Title)
 	}
 	text := popupText(t, p)
@@ -530,5 +530,71 @@ func TestComposerPopup(t *testing.T) {
 		if got := len(ps[0].Body) > 0; got != preview {
 			t.Errorf("%d rows: preview %v", rows, got)
 		}
+	}
+}
+
+// The keys of a popup are beside its line of hints, and the sections of a hover
+// beside its text, not wrapped.
+func TestPopupsHaveTheirParts(t *testing.T) {
+	a := popupCore(t)
+	long := strings.Repeat("word ", 60)
+	a.LspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
+	p := popupNamed(t, a, view.PopupHover)
+	if len(p.Keys) != 1 || len(p.Sections) != 2 {
+		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
+	}
+	sig, doc := p.Sections[0], p.Sections[1]
+	if !sig.Current || doc.Current || doc.Copy != PressHoverCopy+"1" || doc.Focus != PressHoverSection+"1" {
+		t.Errorf("sections = %+v", p.Sections)
+	}
+	if len(sig.Blocks) != 1 || !sig.Blocks[0].Code || len(sig.Blocks[0].Lines) != 2 {
+		t.Errorf("signature = %+v", sig.Blocks)
+	}
+	if len(doc.Blocks) != 2 || doc.Blocks[0].Code || len(doc.Blocks[0].Lines) != 1 || spansText(doc.Blocks[0].Lines[0]) != long {
+		t.Errorf("doc = %+v", doc.Blocks)
+	}
+}
+
+func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
+	a := popupCore(t)
+	a.Commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Save as"), Key: msg.S(""), run: nil}}
+	if err := os.MkdirAll(filepath.Join(a.Root, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(a.Root, "sub", "b.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	about := func(typed string) []*view.About {
+		a.Pal.Show(a.Root, typed)
+		a.FitPopups(popupRoom())
+		p := popupNamed(t, a, view.PopupPalette)
+		var out []*view.About
+		for _, it := range p.Body[0].(view.List).Items {
+			out = append(out, it.About)
+		}
+		return out
+	}
+	if got := about(""); len(got) != 2 || got[0].Path != "a.txt" || got[0].In != "" || got[1].Path != "sub/b.txt" || got[1].In != "sub" {
+		t.Errorf("files = %+v", got)
+	}
+	if got := about("b.txt:3"); len(got) != 1 || got[0].Lead != len("sub/") || got[0].Line != 3 {
+		t.Errorf("a line of a file = %+v", got)
+	}
+	if got := about(">"); len(got) != 2 || !got[0].Keys || got[1] != nil {
+		t.Errorf("commands = %+v", got)
+	}
+}
+
+func TestStatusShown(t *testing.T) {
+	a := popupCore(t)
+	a.Status.InfoText(msg.S(" saved "))
+	s := a.StatusShown()
+	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
+		t.Errorf("status = %+v", s)
+	}
+	a.Helix.Mode = ModeNormal
+	pressKeys(a, " ")
+	if s = a.StatusShown(); s.Pending != "Space" {
+		t.Errorf("pending = %q", s.Pending)
 	}
 }
