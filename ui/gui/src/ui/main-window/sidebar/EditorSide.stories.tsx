@@ -1,6 +1,7 @@
 // エディタ（shj）が、サイドバーに出すファイルツリーと変更の一覧。色は、エディタの Pane と同じ、shj のテーマのもの。
 // Window の割り付け・サイドバー・エディタの画面は本物で、shj の返事（fakeEditor.ts）とタブだけが見本。
 // 項目を押すと、選んで、フォルダなら開け閉めする。
+import { NO_CONTEXT } from "../../../features/apps/context.ts";
 import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
@@ -185,6 +186,7 @@ function Demo(props: {
             size: 0,
           }}
           port={port}
+          context={() => NO_CONTEXT}
           outside={{
             copy: fn(),
             copied: fn(),

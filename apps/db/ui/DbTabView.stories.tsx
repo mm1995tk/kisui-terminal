@@ -26,6 +26,7 @@ import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { EditorView } from "@codemirror/view";
 import { openCompletion } from "./SqlEditor.tsx";
 import "#gui/panes/pane.css";
+import { NO_CONTEXT } from "#gui/features/apps/context.ts";
 import type { PaneView } from "#gui/panes/app.ts";
 import { TabAppPane } from "#gui/ui/modules/apps/TabAppPane.tsx";
 import { DbTabView } from "./DbTabView.tsx";
@@ -153,6 +154,7 @@ function Demo(props: {
         kind="db"
         id="d1"
         view={VIEW}
+        context={() => NO_CONTEXT}
         machine={{ label: "devbox", color: MACHINE_COLORS[1]! }}
         app={(app) => (
           <DbTabView

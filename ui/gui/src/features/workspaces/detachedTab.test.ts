@@ -1,5 +1,6 @@
 // Detached Window に出している Tab の並びの中継（detachedTab.ts）と、その画面の側（detachedTabScreen.ts）を、偽の殻でつないで確かめる（#753）。
 import assert from "node:assert/strict";
+import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
@@ -57,6 +58,7 @@ async function pair(
   });
   const [inD1, setInD1] = createSignal(held);
   const [chosen, setChosen] = createSignal(selected);
+  const [context, setContext] = createSignal<AppContext>(NO_CONTEXT);
   let toMain!: (e: { label: string; message: FromDetachedTab }) => void;
   let toD1!: (s: DetachedTabState) => void;
   const delivered: { label: string; state: DetachedTabState }[] = [];
@@ -82,6 +84,7 @@ async function pair(
       },
       titleOf: (id) => `title of ${id}`,
       machineOf: (target) => machines[target],
+      contextOf: () => context(),
       setTree: (id, tree) => setGws((s) => setMixedTree(s, id, tree)),
       closePage: (r) => void closed.push(r),
     });
@@ -107,6 +110,7 @@ async function pair(
     setGws,
     setInD1,
     setChosen,
+    setContext,
     screen,
     relay,
     delivered,
@@ -129,6 +133,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
           mixed: { id: "m1", tree: TREE },
           titles: { b1: "title of b1" },
           machines: {},
+          context: NO_CONTEXT,
         },
       },
     ]);
@@ -184,6 +189,20 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     await settle();
     assert.deepEqual(p.delivered.at(-1)?.state.machines, { vm });
     assert.deepEqual(p.screen.machineOf("vm"), vm);
+    p.dispose();
+  });
+
+  it("ワークスペースのコンテキストを渡し、替わるたびに渡し直す", async () => {
+    const p = await pair([DB], false);
+    assert.deepEqual(p.screen.context(), NO_CONTEXT);
+    const next: AppContext = {
+      workspace: "main",
+      items: [{ kind: "url", title: "Spec", url: "https://example.com/spec" }],
+      global: [],
+    };
+    p.setContext(next);
+    await settle();
+    assert.deepEqual(p.screen.context(), next);
     p.dispose();
   });
 

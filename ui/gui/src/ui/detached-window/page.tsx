@@ -195,6 +195,7 @@ export function DetachedWindowPage(props: {
                 view={view}
                 machine={tab.machineOf(target)}
                 outside={outsideOf(target, ws, pane.over ?? pane.id)}
+                context={tab.context}
                 onClose={onClose}
                 closeRef={(close) => term.group()?.setCloser(pane.id, close)}
               />
@@ -426,6 +427,7 @@ export function DetachedWindowPage(props: {
           kind="db"
           id={id}
           view={view}
+          context={tab.context}
           machine={dbMachine(id)}
         />
       ),

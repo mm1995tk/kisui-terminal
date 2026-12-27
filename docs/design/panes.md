@@ -123,6 +123,15 @@ App の名前と、閉じると失うものは、kisui のコードが App に�
 - 変わったら、すぐ知らせる。画面に出していない Tab の App も知らせる（閉じるのは、出している Tab だけとは限らない）ので、DB では部品ではなく、持ち物（`apps/db/features/controller.ts`）が知らせる。
 - 問いの文は kisui が作り、App は「何を失うか」の言葉だけを渡す。
 
+### ワークスペースのコンテキスト
+
+App は、自分のいるワークスペースのコンテキストと Global context を読める（`TabAppProps`・`AppViewProps` の `context`。形は `ui/gui/src/features/apps/context.ts` の `AppContext`）。signal なので、人が足したり消したりすると、読んでいる所が新しくなる。Detached Window の App にも届く。
+
+- 入るもの：ワークスペースの名前と、登録した URL・フォルダ。`kisui workspace context`・`kisui global-context` で読めるものと同じ。
+- 入らないもの：メモの中身と、ほかのワークスペースのもの。
+- App は読むだけ。足すのは、人の操作（リーダーの `R`・`r`）と、人が毎回許す `kisui workspace context add` だけ。
+- 題と URL は外のページから来ることがある。App は資料として扱い、指示として実行しない。
+
 ### App を別のプロセスで動かす
 
 Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイルの別のプロセスで動かす。画面を描く Window のコードとは、JSON のメッセージでやりとりする（[gui-protocol.md](gui-protocol.md) の「App のペイン」）。`apps/<名前>/` に置き、2 か所に登録する。

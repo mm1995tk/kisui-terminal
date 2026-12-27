@@ -108,6 +108,26 @@ function start(
 }
 
 describe("Workspace context の持ち物", () => {
+  it("itemsNow：最初に聞かれたときに読み始め、読めなくても、聞かれるたびには読み直さない（App に渡す）", async () => {
+    const ctx = start(slowOs([A]).os);
+    assert.deepEqual(ctx.itemsNow(GID), []);
+    await settle();
+    assert.deepEqual(ctx.itemsNow(GID), [A]);
+
+    let loads = 0;
+    const broken = start({
+      ...slowOs([A]).os,
+      load: () => {
+        loads++;
+        return Promise.reject(new Error("broken"));
+      },
+    });
+    broken.itemsNow(GID);
+    await settle();
+    assert.deepEqual(broken.itemsNow(GID), []);
+    assert.equal(loads, 1);
+  });
+
   it("w：URL を別の Window の Browser tab で開く。内蔵ブラウザが無効なら開かず、一覧にも出さない（#617）", async () => {
     const window = {
       can: true,

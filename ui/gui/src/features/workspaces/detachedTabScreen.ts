@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 
 import { EMPTY_TABS, type TabsState } from "#apps/browser/features/tabs.ts";
+import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { Batcher } from "../batcher.ts";
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
 import { tidy } from "./mixed.ts";
@@ -60,6 +61,7 @@ export function createDetachedTab(deps: {
   const [machines, setMachines] = createSignal<DetachedTabState["machines"]>(
     {},
   );
+  const [context, setContext] = createSignal<AppContext>(NO_CONTEXT);
   const [arrived, setArrived] = createSignal(0);
   const currentGws = (): Gws | undefined => gws().list[0];
   /** 最後に送った tree の seq */
@@ -107,6 +109,7 @@ export function createDetachedTab(deps: {
     batch(() => {
       if (came) setArrived((n) => n + 1);
       setMachines(s.machines);
+      setContext(s.context);
       setGwsState(
         tidy({
           list: [
@@ -200,6 +203,8 @@ export function createDetachedTab(deps: {
     arrived,
     /** Pane の上の端の帯に出す、target のマシン（マシンが「ローカル」だけなら undefined） */
     machineOf: (target: string) => machines()[target],
+    /** この Tab のいるワークスペースのコンテキスト（App に渡す） */
+    context,
     /** ページの Pane を閉じてもらう */
     closePage: (ref: PageRef) =>
       out.push({ kind: "close", client: me, pane: refKey(ref) }),

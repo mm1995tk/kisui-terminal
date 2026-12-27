@@ -17,6 +17,8 @@ export function TabAppPane(props: {
   kind: TabAppKind;
   id: string;
   view: PaneView;
+  /** TabAppProps の context と同じ */
+  context: TabAppProps["context"];
   /** 帯に出すマシン。見分ける相手がいなければ undefined */
   machine: PaneMachine | undefined;
 }): JSX.Element {
@@ -41,6 +43,7 @@ export function TabAppPane(props: {
               component={props.app}
               id={props.id}
               bar={el}
+              context={props.context}
               sidebar={view.sidebar}
               focusRef={view.focusRef}
             />

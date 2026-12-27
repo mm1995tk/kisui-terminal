@@ -46,6 +46,7 @@ import {
   leaderKeyName,
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
+import type { AppContext } from "../../../features/apps/context.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
@@ -96,6 +97,8 @@ export function ContentArea(props: {
   appViews: AppViews;
   /** Tab に置く App（種類 → 描く部品） */
   tabApps: TabApps;
+  /** Tab の中身（refKey）のいるワークスペースのコンテキスト。App に渡す */
+  contextOf: (key: string) => AppContext;
   /** 保存していないものを捨てて閉じてよいかを、聞いている間か */
   discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
@@ -247,6 +250,7 @@ export function ContentArea(props: {
                 kind={ref.kind}
                 id={ref.id}
                 view={view}
+                context={() => props.contextOf(key)}
                 machine={
                   "target" in ref && ref.target !== undefined
                     ? props.machineOf(ref.target)
@@ -303,6 +307,7 @@ export function ContentArea(props: {
               view={view}
               machine={props.machineOf(target)}
               outside={outsideOf(target, ws, pane.over ?? pane.id)}
+              context={() => props.contextOf(key)}
               discardAsked={props.discardAsked}
               onClose={onClose}
               closeRef={(close) => group()?.setCloser(pane.id, close)}

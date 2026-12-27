@@ -208,6 +208,9 @@ export function createWorkspaceContext(deps: {
     start: ContextScope;
   } | null>(null);
 
+  /** itemsNow のために読み始めたか（読めなかったときに、聞かれるたびに読み直さない） */
+  let asked = false;
+
   /** 一覧の Dialog を開いた・閉じた回数。殻の答えを待つ間に、開いていた Dialog が閉じた（開き直した）かを、openMemo が見分ける */
   let shown = 0;
 
@@ -590,6 +593,18 @@ export function createWorkspaceContext(deps: {
     add,
     addTo,
     fix,
+    /**
+     * ワークスペース gid（Global context は GLOBAL）の、今覚えている項目。signal として読めて、足す・消すたびに替わる（App に渡す。
+     * apps/context.ts）。まだ読んでいなければ、最初に聞かれたときに読み始める。読めない間は空
+     */
+    itemsNow(gid: string): readonly ContextItem[] {
+      const now = all();
+      if (!now && !asked) {
+        asked = true;
+        read().catch(() => {});
+      }
+      return now?.[gid] ?? [];
+    },
     /**
      * ワークスペース gid（Global context は GLOBAL）の項目を、覚えているファイルから読み直して返す（`kisui workspace context`。contextCommands.ts）。
      * 書き換え（足す・消す）の途中なら、済むのを待ってから読む。読めなければ断る（前に読んだものでは答えない）。

@@ -1,8 +1,9 @@
 // Tab に置く App の Pane の枠（TabAppPane.tsx）と、App の部品の間の取り決め（docs/design/panes.md の「Pane の上の端の帯」）。
 
-import type { Component } from "solid-js";
+import type { Accessor, Component } from "solid-js";
 
 import type { PaneSidebar } from "../../../panes/app.ts";
+import type { AppContext } from "../../../features/apps/context.ts";
 import type { PageRef } from "../../../features/workspaces/refs.ts";
 
 /** App の部品に渡すもの。部品は、帯の下の場所いっぱいに描く。 */
@@ -14,6 +15,8 @@ export interface TabAppProps {
    * App は、ここに自分の部品を描く（Solid の Portal）
    */
   bar: HTMLElement;
+  /** App のいるワークスペースのコンテキスト（読むだけ）。人が足す・消すたびに替わる */
+  context: Accessor<AppContext>;
   /** サイドバーに出す口。サイドバーの無い画面では undefined */
   sidebar: PaneSidebar | undefined;
   /** この Pane にキーを向ける関数を渡す（部品が無くなるとき undefined を渡す） */

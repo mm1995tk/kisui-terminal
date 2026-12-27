@@ -205,6 +205,15 @@ export function contextAddItem(
  */
 export const MAX_ASKING_PER_MACHINE = 3;
 
+/** Machine target の CLI での名前（Machine の一覧 machines に無ければ undefined）。 */
+export const cliNameOf = (
+  machines: Parameters<typeof machineCliName>[0],
+  target: string,
+): string | undefined =>
+  target === LOCAL || machines.some((m) => m.target === target)
+    ? machineCliName(machines, target)
+    : undefined;
+
 /** `kisui workspace context` と `kisui global-context` の受け持ちの表を作る。 */
 export function createContextCommands(deps: {
   sessions: Pick<Sessions, "machines">;
@@ -225,12 +234,8 @@ export function createContextCommands(deps: {
   tabName: (c: WindowCaller) => string | undefined;
 }): WindowCommandTable {
   /** Machine target の CLI での名前（今の Machine の一覧に無ければ undefined） */
-  const machineName = (t: string): string | undefined => {
-    const machines = untrack(deps.sessions.machines);
-    return t === LOCAL || machines.some((m) => m.target === t)
-      ? machineCliName(machines, t)
-      : undefined;
-  };
+  const machineName = (t: string) =>
+    cliNameOf(untrack(deps.sessions.machines), t);
   // Machine（ssh の行き先。手元の PC は LOCAL）ごとの、許すかを聞いて答えを待っている頼みの数
   const asking = new Map<string, number>();
   /**
