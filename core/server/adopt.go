@@ -220,15 +220,14 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 
 // adoptTerms はターミナルを作り直す。画面の状態は書き出しを新しいエミュレーターに書いて戻す。
 func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
-	m := s.terms
-	m.next = st.NextTerm
+	s.panes.next = st.NextTerm
 	for _, ht := range st.Terms {
 		if ht.Cols <= 0 || ht.Rows <= 0 || ht.RingStart < 0 || ht.RingStart+int64(len(ht.Ring)) < ht.RingStart {
 			return fmt.Errorf("terminal %s: bad state", ht.ID)
 		}
 		t := &terminal{
-			mgr: m, id: ht.ID, pid: ht.PID, cwd: ht.Cwd, wsID: ht.Workspace, keepOnExit: ht.KeepOnExit, standIn: false, token: ht.Token,
-			cols: ht.Cols, rows: ht.Rows, title: ht.Title, name: ht.Name, ancestors: ht.Ancestors, alive: ht.Alive,
+			mgr: s.terms, id: ht.ID, pid: ht.PID, cwd: ht.Cwd,
+			cols: ht.Cols, rows: ht.Rows, title: ht.Title, alive: ht.Alive,
 			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
 			feed:    newScreenFeed(s.log, ht.Rows, ht.Cols),
 			ptmx:    nil,
@@ -263,7 +262,11 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 			t.feed.write(ht.Screen)
 			t.modes.feed(ht.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
 		}
-		m.terms[t.id] = t // 失敗したときに dropAdopted が閉じられるよう、先に入れる
+		// 失敗したときに dropAdopted が閉じられるよう、先に入れる
+		s.panes.list[t.id] = &pane{
+			id: ht.ID, wsID: ht.Workspace, token: ht.Token, ancestors: ht.Ancestors, term: t,
+			mu: sync.Mutex{}, name: ht.Name, keepOnExit: ht.KeepOnExit, standIn: false,
+		}
 		if !ht.Alive {
 			continue
 		}
@@ -327,14 +330,13 @@ func (s *Server) adoptPrimary(st *handoverState, ft *fdTable) error {
 
 // startAdopted は引き継いだものを動かし始める（Serve から、接続を受ける前に呼ぶ）。
 func (s *Server) startAdopted(ad *adoption) {
-	m := s.terms
-	m.mu.Lock()
-	for _, t := range m.terms {
-		if t.isAlive() {
-			t.startPump()
+	s.panes.mu.Lock()
+	for _, p := range s.panes.list {
+		if p.term.isAlive() {
+			p.term.startPump()
 		}
 	}
-	m.mu.Unlock()
+	s.panes.mu.Unlock()
 	if ad.primaryLn != nil {
 		s.servePrimary(ad.primaryLn, ad.primaryPath)
 	} else {

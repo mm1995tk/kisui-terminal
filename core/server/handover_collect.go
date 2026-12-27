@@ -142,24 +142,25 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 
 // collectTerms はターミナル（リング・画面の状態の書き出し・生きていれば PTY の master）。
 func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
-	s.terms.mu.Lock()
-	st.NextTerm = s.terms.next
-	s.terms.mu.Unlock()
-	for _, t := range s.terms.all() {
+	s.panes.mu.Lock()
+	st.NextTerm = s.panes.next
+	s.panes.mu.Unlock()
+	for _, p := range s.panes.all() {
+		name, keep, t := p.getName(), p.keeps(), p.term
 		t.mu.Lock()
 		ht := handoverTerm{
 			ID:         t.id,
 			PID:        t.pid,
 			FD:         -1,
 			Cwd:        t.cwd,
-			Workspace:  t.wsID,
-			KeepOnExit: t.keepOnExit,
-			Token:      t.token,
+			Workspace:  p.wsID,
+			KeepOnExit: keep,
+			Token:      p.token,
 			Cols:       t.cols,
 			Rows:       t.rows,
 			Title:      t.title,
-			Name:       t.name,
-			Ancestors:  t.ancestors,
+			Name:       name,
+			Ancestors:  p.ancestors,
 			Alive:      t.alive,
 			Sent:       t.sent,
 			Acked:      t.acked,

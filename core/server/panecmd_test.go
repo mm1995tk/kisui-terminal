@@ -34,13 +34,11 @@ func paneCmdDo(t *testing.T, sock string, rq panecmd.Request) panecmd.Reply {
 
 func termToken(t *testing.T, srv *Server, id string) string {
 	t.Helper()
-	tm, err := srv.terms.get(id)
+	p, err := srv.panes.get(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-	return tm.token
+	return p.token
 }
 
 // どのターミナルにも、ソケット・id・秘密が渡る。秘密はターミナルごとに違う。
@@ -1138,7 +1136,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	}); r.OK || !strings.Contains(r.Error, "id") {
 		t.Fatalf("a name like an id: %+v", r)
 	}
-	before := len(srv.terms.all())
+	before := len(srv.panes.all())
 	for _, name := range []string{"foo", "t1", "a\nb"} {
 		if r := do2(panecmd.Request{
 			Cmd:        "split",
@@ -1171,7 +1169,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			t.Fatalf("split --name %q must be refused: %+v", name, r)
 		}
 	}
-	if n := len(srv.terms.all()); n != before {
+	if n := len(srv.panes.all()); n != before {
 		t.Fatalf("a refused split must not make a pane: %d -> %d", before, n)
 	}
 	r := do2(panecmd.Request{
@@ -1381,25 +1379,25 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	}
 
 	for target, want := range map[string]string{"foo": p2, "bar": bar, p1: p1} {
-		if got, err := srv.terms.find(target); err != nil || got.id != want {
+		if got, err := srv.panes.find(target); err != nil || got.id != want {
 			t.Errorf("find(%q) = %v %v, want %s", target, got, err, want)
 		}
 	}
-	if _, err := srv.terms.find("nope"); !errors.Is(err, errNoSuchPane) {
+	if _, err := srv.panes.find("nope"); !errors.Is(err, errNoSuchPane) {
 		t.Errorf("find of no pane: %v", err)
 	}
 	// 引き継ぎで受け取った名前は重なっていることがある。そのときは決めない
-	tm, _ := srv.terms.get(p1)
-	tm.mu.Lock()
-	tm.name = "bar"
-	tm.mu.Unlock()
-	if _, err := srv.terms.find("bar"); !errors.Is(err, errPaneAmbiguous) {
+	p, _ := srv.panes.get(p1)
+	p.mu.Lock()
+	p.name = "bar"
+	p.mu.Unlock()
+	if _, err := srv.panes.find("bar"); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that two panes have: %v", err)
 	}
-	tm.mu.Lock()
-	tm.name = bar // 古い版が付けた、別のペインの id の形の名前
-	tm.mu.Unlock()
-	if _, err := srv.terms.find(bar); !errors.Is(err, errPaneAmbiguous) {
+	p.mu.Lock()
+	p.name = bar // 古い版が付けた、別のペインの id の形の名前
+	p.mu.Unlock()
+	if _, err := srv.panes.find(bar); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that is the id of another pane: %v", err)
 	}
 }

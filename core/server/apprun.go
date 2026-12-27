@@ -132,12 +132,13 @@ func launchEnv(env []string) []string {
 // c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
 func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
-	t, err := w.srv.terms.get(e.Over)
+	p, err := w.srv.panes.get(e.Over)
 	if err != nil {
 		return nil, err
 	}
+	wsID, t := p.wsID, p.term
 	t.mu.Lock()
-	wsID, alive, shell := t.wsID, t.alive, t.pid
+	alive, shell := t.alive, t.pid
 	t.mu.Unlock()
 	if !alive {
 		return nil, errNotAPane

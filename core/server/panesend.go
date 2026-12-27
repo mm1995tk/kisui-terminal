@@ -3,7 +3,7 @@ package server
 // ほかのペインに文字・キーを送り、閉じる（kisui pane send / keys / close。#341）。設計は docs/design/gui-protocol.md の
 // 「ペインの中のコマンド」。
 //
-// 相手は名前か id で指す（termManager.find。このマシンのどのワークスペース・タブのペインでもよい）。フォーカスは移さない。
+// 相手は名前か id で指す（Server.reachable。このマシンのどのワークスペース・タブのペインでもよい）。フォーカスは移さない。
 // 送る文字とキーは、相手のプログラムが今どのモードか（bracketed paste・カーソルキーのアプリケーションモード）に合わせて
 // バイト列にする。モードは PTY の出力から拾う（modeScan）。
 
@@ -45,20 +45,16 @@ var sendWriteTimeout = 5 * time.Second // テストが短くする
 
 // sendText は kisui pane send。text を打ち、Enter を押す。相手のプログラムが bracketed paste を有効にしていれば、
 // 貼り付けとして送る（改行を含む文字が途中で実行されないように）。改行は Enter（CR）にする（貼り付けと同じ）。
-func (m *termManager) sendText(target, text string) (string, error) {
+func (t *terminal) sendText(text string) error {
 	if !utf8.ValidString(text) {
-		return "", errSendInvalid
+		return errSendInvalid
 	}
 	if len(text) > maxSendText {
-		return "", fmt.Errorf("%w (at most %d bytes)", errSendTooLong, maxSendText)
+		return fmt.Errorf("%w (at most %d bytes)", errSendTooLong, maxSendText)
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n") // CRLF の改行（Windows で作ったファイルなど）も改行として受ける
 	if hasControlChar(strings.NewReplacer("\n", "", "\t", "").Replace(text)) {
-		return "", errSendControl
-	}
-	t, err := m.find(target)
-	if err != nil {
-		return "", err
+		return errSendControl
 	}
 	text = strings.ReplaceAll(text, "\n", "\r")
 	t.inputMu.Lock()
@@ -75,25 +71,21 @@ func (m *termManager) sendText(target, text string) (string, error) {
 		}
 	}
 	chunks = append(chunks, []byte{'\r'})
-	return t.id, t.typeIn(chunks)
+	return t.typeIn(chunks)
 }
 
 // sendKeys は kisui pane keys。keys（keyBytes の名前）を順に押す。1 つでも知らない名前があれば、何も送らずに断る。
-func (m *termManager) sendKeys(target string, keys []string) (string, error) {
+func (t *terminal) sendKeys(keys []string) error {
 	if len(keys) == 0 {
-		return "", errNoKeys
+		return errNoKeys
 	}
 	if len(keys) > maxKeys {
-		return "", fmt.Errorf("%w (at most %d at a time)", errTooManyKeys, maxKeys)
+		return fmt.Errorf("%w (at most %d at a time)", errTooManyKeys, maxKeys)
 	}
 	for _, k := range keys {
 		if _, ok := keyBytes(k, false); !ok {
-			return "", fmt.Errorf("%w: %q (known keys: %s)", errUnknownKey, k, knownKeys)
+			return fmt.Errorf("%w: %q (known keys: %s)", errUnknownKey, k, knownKeys)
 		}
-	}
-	t, err := m.find(target)
-	if err != nil {
-		return "", err
 	}
 	t.inputMu.Lock()
 	defer t.inputMu.Unlock()
@@ -105,7 +97,7 @@ func (m *termManager) sendKeys(target string, keys []string) (string, error) {
 		b, _ := keyBytes(k, app)
 		chunks = append(chunks, b)
 	}
-	return t.id, t.typeIn(chunks)
+	return t.typeIn(chunks)
 }
 
 // typeIn は chunks を順に PTY に書く（間に sendGap を置く）。inputMu を持って呼ぶ。
@@ -132,18 +124,14 @@ func (t *terminal) typeIn(chunks [][]byte) error {
 	return nil
 }
 
-// closeByName は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
+// closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
 // その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
-func (w *wsManager) closeByName(target string) (string, error) {
-	t, err := w.srv.terms.find(target)
-	if err != nil {
-		return "", err
+func (w *wsManager) closePane(p *pane) error {
+	if w.coverUnsaved(p.id) {
+		return fmt.Errorf("%w: %s", errPaneUnsaved, p.id)
 	}
-	if w.coverUnsaved(t.id) {
-		return "", fmt.Errorf("%w: %s", errPaneUnsaved, t.id)
-	}
-	w.closeTerminal(t.id) // workspace.changed で GUI に届き、ペインが消える
-	return t.id, nil
+	w.closeTerminal(p.id) // workspace.changed で GUI に届き、ペインが消える
+	return nil
 }
 
 // fixedKeys は、モードによらないキーのバイト列。

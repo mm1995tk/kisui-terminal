@@ -49,68 +49,33 @@ const (
 )
 
 // termManager はサーバー全体のターミナル。
+// ペインの表は paneTable（pane.go）が持つ。
 // command-end（OSC 133;D）をサーバーで取り出さない理由は docs/design/gui-protocol.md の「ターミナル」を見る。
 type termManager struct {
-	srv   *Server
-	mu    sync.Mutex
-	next  int
-	terms map[string]*terminal
-	// nameMu は欄の名前を付ける操作を 1 つずつにする（名前が重ならないことを確かめてから付けるまでの間に、
-	// ほかの欄が同じ名前を取らないように。panename.go）。mu や terminal.mu を持ったまま取らない
-	nameMu sync.Mutex
-	wg     sync.WaitGroup
-	closed bool
+	srv *Server
+	wg  sync.WaitGroup
 }
 
 func newTermManager(s *Server) *termManager {
-	return &termManager{
-		srv:    s,
-		terms:  map[string]*terminal{},
-		mu:     sync.Mutex{},
-		next:   0,
-		nameMu: sync.Mutex{},
-		wg:     sync.WaitGroup{},
-		closed: false,
-	}
+	return &termManager{srv: s, wg: sync.WaitGroup{}}
 }
 
 // all は今あるターミナルを返す。
 func (m *termManager) all() []*terminal {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]*terminal, 0, len(m.terms))
-	for _, t := range m.terms {
-		out = append(out, t)
+	panes := m.srv.panes.all()
+	out := make([]*terminal, 0, len(panes))
+	for _, p := range panes {
+		out = append(out, p.term)
 	}
 	return out
 }
 
-func (m *termManager) count() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.terms)
-}
-
 // shutdown は全部のシェルに SIGHUP を送り、終わるのを待つ。
 func (m *termManager) shutdown() {
-	m.mu.Lock()
-	m.closed = true
-	var all []*terminal
-	for _, t := range m.terms {
-		all = append(all, t)
-	}
-	m.mu.Unlock()
-	for _, t := range all {
-		t.hangup()
+	for _, p := range m.srv.panes.close() {
+		p.term.hangup()
 	}
 	m.wg.Wait()
-}
-
-// stopping は shutdown が始まったか（以後に終わるシェルは、shutdown が終わらせたもの）。
-func (m *termManager) stopping() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.closed
 }
 
 type terminal struct {
@@ -127,31 +92,19 @@ type terminal struct {
 	// inputMu は kisui pane send / keys の入力を 1 つずつにする（2 つの頼みの文字とキーが混ざらないように）。
 	inputMu sync.Mutex
 
-	mu   sync.Mutex
-	cwd  string // シェルの今の cwd（workspace.go が更新）
-	wsID string // 属するワークスペース（作るときに決まり、cwd が変わっても変わらない）
-	// keepOnExit は、終わってもペインを閉じない印。動いているのが kisui pane open のコマンド（シェルではない）のペインに付く。
-	// 終わっても出力を残す（wsManager.termExited）。term.restart でシェルを始めたら false。
-	// 閉じると、保存していないもののある App ごとワークスペースが閉じてしまうペインにも付ける（wsManager.keepEnded）
-	keepOnExit bool
-	// standIn は、保存していないもののある App の横で、閉じたターミナルの代わりに始めたシェルか（wsManager.replaceShell）
-	standIn    bool
-	token      string // 欄の中のコマンド（kisui open など）が名乗る秘密（panecmd.EnvToken）。古い版から引き継いだターミナルでは空
+	mu         sync.Mutex
+	cwd        string // シェルの今の cwd（workspace.go が更新）
 	cols, rows int
 	title      string
-	name       string // 欄の名前（kisui pane title。空なら無い）。OSC のタイトル（title）とは別
-	// ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。作るときに決まり、変わらない。
-	// この serve のペインは Server が空。人が Window で開いたペインは空
-	ancestors []paneOrigin
-	alive     bool
-	ring      []byte // 循環バッファ。直近 ringSize バイトが入っている
-	total     int64  // これまでに読んだバイト数（seq）
-	sent      int64  // ここまで送った
-	acked     int64  // GUI が処理したと言ったところ
-	osc       oscScan
-	modes     modeScan    // 送り方に関わるモード（panesend.go）
-	feed      *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
-	base      int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
+	alive      bool
+	ring       []byte // 循環バッファ。直近 ringSize バイトが入っている
+	total      int64  // これまでに読んだバイト数（seq）
+	sent       int64  // ここまで送った
+	acked      int64  // GUI が処理したと言ったところ
+	osc        oscScan
+	modes      modeScan    // 送り方に関わるモード（panesend.go）
+	feed       *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
+	base       int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
 
 	pumpDone chan struct{} // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
 	pause    pauser        // 引き継ぎ（handover.go）のために pump を止める
@@ -185,11 +138,12 @@ func (t *terminal) ringAppend(b []byte) {
 	}
 }
 
-func (t *terminal) info() map[string]any {
+// info は term.list の 1 つ分。ワークスペースは本体のものなので、呼ぶ側が渡す。
+func (t *terminal) info(wsID string) map[string]any {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return map[string]any{
-		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": t.wsID,
+		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": wsID,
 		"title": t.title, "cols": t.cols, "rows": t.rows, "alive": t.alive,
 	}
 }
@@ -253,7 +207,7 @@ type termStart struct {
 	env        []string
 	wsID       string
 	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）
-	// keepOnExit は、終わってもペインを閉じず、出力を残す印（terminal.keepOnExit）。付けるのは呼ぶ側で、kisui pane open の
+	// keepOnExit は、終わってもペインを閉じず、出力を残す印（pane.keepOnExit）。付けるのは呼ぶ側で、kisui pane open の
 	// コマンドのペインだけ（wsManager.createLocked）。付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
 	keepOnExit bool
 	name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
@@ -263,30 +217,8 @@ type termStart struct {
 	proxy bool
 }
 
-// paneIDFor は、始めるターミナルの id と、その番号まで使ったあとの next。want が "t<番号>" の形で、まだ無ければ want、そうでなければ
-// 次の番号。mu を持って呼ぶ。
-func (m *termManager) paneIDFor(want string) (id string, next int) {
-	if n := termIDNum(want); n > 0 && want == fmt.Sprintf("t%d", n) && m.terms[want] == nil {
-		return want, max(m.next, n)
-	}
-	n := m.next + 1
-	return fmt.Sprintf("t%d", n), n
-}
-
-// reserveSaved は、保存していたペインの id の番号までを使ったことにする（作り直す前に呼ぶ）。id の無いペインに振る番号が、
-// 後で作り直すペインの id を取らないように。
-func (m *termManager) reserveSaved(list []savedWS) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, x := range list {
-		for _, p := range x.Panes {
-			m.next = max(m.next, termIDNum(p.ID))
-		}
-	}
-}
-
-// start はシェルを始めてターミナルを足す。ワークスペースの一覧は作り直さない（呼ぶ側がする）。
-func (m *termManager) start(a termStart) (*terminal, error) {
+// start はシェルを始めてターミナルのペインを足す。ワークスペースの一覧は作り直さない（呼ぶ側がする）。
+func (m *termManager) start(a termStart) (*pane, error) {
 	if fi, err := os.Stat(a.dir); err != nil || !fi.IsDir() {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cwd is not a directory: %s", a.dir)
 	}
@@ -294,17 +226,15 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	if sh == "" {
 		sh = m.srv.ws.rememberedShell(a.wsID)
 	}
-	m.mu.Lock()
-	if m.closed {
-		m.mu.Unlock()
-		return nil, rpc.Errorf(rpc.CodeBusy, "server is shutting down")
-	}
-	id, next := m.paneIDFor(a.id)
+	return m.srv.panes.add(a.id, func(id string) (*pane, error) { return m.startPane(id, sh, a) })
+}
+
+// startPane は、シェル sh（a.argv があれば、そのコマンド）を始めて、ペイン id を作る。paneTable.mu を持って呼ぶ（paneTable.add）。
+func (m *termManager) startPane(id, sh string, a termStart) (*pane, error) {
 	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す
 	// （頼まれた env を後ろに置くので、同じ名前は頼まれた方が勝つ）
 	if a.proxy {
 		if _, err := m.srv.proxy.start(paneScopePrefix+id, id); err != nil {
-			m.mu.Unlock()
 			return nil, err
 		}
 	}
@@ -325,7 +255,6 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）
 	token, err := newPaneToken()
 	if err != nil {
-		m.mu.Unlock()
 		return nil, rpc.Errorf(rpc.CodeInternalError, "pane token: %v", err)
 	}
 	env = append(slices.Clone(env),
@@ -344,15 +273,13 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 	}
 	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: a.dir, Env: env, Cols: a.cols, Rows: a.rows})
 	if err != nil {
-		m.mu.Unlock()
 		return nil, rpc.Errorf(rpc.CodeInternalError, "start shell: %v", err)
 	}
 	ptmx, cmd := pollable(sess.File(), m.srv.log), sess.Cmd()
-	m.next = next
 	t := &terminal{
 		mgr: m, id: id, pid: sess.Pid(),
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: a.cols, rows: a.rows, alive: true,
-		ring: make([]byte, ringSize), wsID: a.wsID, keepOnExit: a.keepOnExit, standIn: false, token: token, name: a.name, ancestors: a.ancestors,
+		ring:    make([]byte, ringSize),
 		feed:    newScreenFeed(m.srv.log, a.rows, a.cols),
 		sendMu:  sync.Mutex{},
 		inputMu: sync.Mutex{},
@@ -381,12 +308,13 @@ func (m *termManager) start(a termStart) (*terminal, error) {
 		},
 	}
 	t.cwd = normalizePath(a.dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
-	m.terms[t.id] = t
 	started = true
 	t.startPump()
-	m.mu.Unlock()
 	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
-	return t, nil
+	return &pane{
+		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, term: t,
+		mu: sync.Mutex{}, name: a.name, keepOnExit: a.keepOnExit, standIn: false,
+	}, nil
 }
 
 // startDirFor は、term.create で足すペインを始めるフォルダ。ワークスペースが無ければ not_found。
@@ -448,7 +376,7 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	if serr != nil {
 		return nil, serr
 	}
-	t, err := m.start(termStart{
+	n, err := m.start(termStart{
 		id:         "",
 		cols:       p.Cols,
 		rows:       p.Rows,
@@ -466,8 +394,9 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 		return nil, err
 	}
 	m.srv.ws.rememberShell(p.WorkspaceID, p.Shell)
-	m.srv.ws.placePane(p.WorkspaceID, t.id, place)
+	m.srv.ws.placePane(p.WorkspaceID, n.id, place)
 	m.srv.ws.recomputeLocked()
+	t := n.term
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return map[string]any{"termId": t.id, "pid": t.pid, "cwd": t.cwd}, nil
@@ -475,33 +404,27 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 
 // closeWorkspace はワークスペースのターミナルを全部終わらせて忘れる。
 func (m *termManager) closeWorkspace(wsID string) {
-	m.mu.Lock()
-	var mine []*terminal
-	for id, t := range m.terms {
-		t.mu.Lock()
-		own := t.wsID == wsID
-		t.mu.Unlock()
-		if own {
-			mine = append(mine, t)
-			delete(m.terms, id)
-		}
+	for _, p := range m.srv.panes.removeIn(wsID) {
+		m.forget(p)
 	}
-	m.mu.Unlock()
-	for _, t := range mine {
-		m.srv.proxy.closeTerm(t.id)
-		t.hangup()
-		t.mu.Lock()
-		t.alive = false
-		t.mu.Unlock()
-	}
+}
+
+// forget は、表から外したペイン p のターミナルを終わらせる。
+func (m *termManager) forget(p *pane) {
+	m.srv.proxy.closeTerm(p.id)
+	p.term.hangup()
+	p.term.mu.Lock()
+	p.term.alive = false
+	p.term.mu.Unlock()
 }
 
 // restart は、プロセスが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
 // そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
 // （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
-func (m *termManager) restart(t *terminal, shell *string) (any, error) {
+func (m *termManager) restart(p *pane, shell *string) (any, error) {
+	t, wsID, keep := p.term, p.wsID, p.keeps()
 	t.mu.Lock()
-	keep, alive, wsID, cols, rows, dir := t.keepOnExit, t.alive, t.wsID, t.cols, t.rows, t.cwd
+	alive, cols, rows, dir := t.alive, t.cols, t.rows, t.cwd
 	t.mu.Unlock()
 	if alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", t.id)
@@ -520,27 +443,28 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 	if serr != nil {
 		return nil, serr
 	}
-	m.mu.Lock()
-	if m.closed || m.terms[t.id] != t {
-		m.mu.Unlock()
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", t.id)
+	var cwd string
+	var pid int
+	if err := m.srv.panes.whileIn(p, func() error {
+		args, env := bundledShell(sh, shellEnv(sh, append(m.srv.proxy.envFor(t.id), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID)))
+		sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: dir, Env: env, Cols: cols, Rows: rows})
+		if err != nil {
+			return rpc.Errorf(rpc.CodeInternalError, "start shell: %v", err)
+		}
+		ptmx, cmd := pollable(sess.File(), m.srv.log), sess.Cmd()
+		t.mu.Lock()
+		t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
+		t.cwd = normalizePath(dir)
+		t.osc = oscScan{state: 0, buf: nil}
+		cwd, pid = t.cwd, t.pid
+		t.mu.Unlock()
+		// 始めたのはシェル。終わればペインを閉じる。alive のあとに外す（wsManager.termExited は、印・alive の順に見る）
+		p.setKeep(false)
+		t.startPump()
+		return nil
+	}); err != nil {
+		return nil, err
 	}
-	args, env := bundledShell(sh, shellEnv(sh, append(m.srv.proxy.envFor(t.id), ctl.EnvGUIPrimary+"="+t.id, ctl.EnvGUIWorkspace+"="+wsID)))
-	sess, err := term.Start(term.Options{Shell: sh, Args: args, Dir: dir, Env: env, Cols: cols, Rows: rows})
-	if err != nil {
-		m.mu.Unlock()
-		return nil, rpc.Errorf(rpc.CodeInternalError, "start shell: %v", err)
-	}
-	ptmx, cmd := pollable(sess.File(), m.srv.log), sess.Cmd()
-	t.mu.Lock()
-	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
-	t.keepOnExit = false // 始めたのはシェル。終わればペインを閉じる
-	t.cwd = normalizePath(dir)
-	t.osc = oscScan{state: 0, buf: nil}
-	cwd, pid := t.cwd, t.pid
-	t.mu.Unlock()
-	t.startPump()
-	m.mu.Unlock()
 	m.srv.ws.recomputeMu.Lock()
 	m.srv.ws.rememberShell(wsID, shell)
 	m.srv.ws.recomputeMu.Unlock()
@@ -549,16 +473,14 @@ func (m *termManager) restart(t *terminal, shell *string) (any, error) {
 }
 
 func (m *termManager) get(id string) (*terminal, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	t := m.terms[id]
-	if t == nil {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", id)
+	p, err := m.srv.panes.get(id)
+	if err != nil {
+		return nil, err
 	}
-	return t, nil
+	return p.term, nil
 }
 
-// startPump は今の PTY を読む pump を始める。m.mu を持って呼ぶ（shutdown の Wait より前に Add するため）。
+// startPump は今の PTY を読む pump を始める。paneTable.mu を持って呼ぶ（shutdown の Wait より前に Add するため）。
 func (t *terminal) startPump() {
 	t.mu.Lock()
 	ptmx, cmd, p := t.ptmx, t.cmd, t.process
@@ -823,15 +745,10 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		res, err = m.create(p)
 		return res, err, true
 	case "term.list":
-		m.mu.Lock()
-		all := make([]*terminal, 0, len(m.terms))
-		for _, t := range m.terms {
-			all = append(all, t)
-		}
-		m.mu.Unlock()
+		all := m.srv.panes.all()
 		list := make([]map[string]any, 0, len(all))
-		for _, t := range all {
-			list = append(list, t.info())
+		for _, p := range all {
+			list = append(list, p.term.info(p.wsID))
 		}
 		sortTerms(list)
 		return map[string]any{"terms": list}, nil, true
@@ -849,16 +766,17 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err), true
 	}
-	t, err := m.get(p.TermID)
+	pn, err := ss.srv.panes.get(p.TermID)
 	if err != nil {
 		return nil, err, true
 	}
+	t := pn.term
 	switch req.Method {
 	case "term.attach":
 		res, err = t.attach()
 		return res, err, true
 	case "term.restart":
-		res, err = m.restart(t, p.Shell)
+		res, err = m.restart(pn, p.Shell)
 		return res, err, true
 	case "term.close":
 		if p.KeepRunning && t.busy() {
@@ -1040,18 +958,9 @@ func (t *terminal) isAlive() bool {
 // closeTerm はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
 // ワークスペースの最後のターミナルかどうかは見ない（見るのは wsManager.closeTerminal）。
 func (m *termManager) closeTerm(id string) {
-	t, err := m.get(id)
-	if err != nil {
-		return
+	if p := m.srv.panes.remove(id); p != nil {
+		m.forget(p)
 	}
-	m.mu.Lock()
-	delete(m.terms, id)
-	m.mu.Unlock()
-	m.srv.proxy.closeTerm(id)
-	t.hangup()
-	t.mu.Lock()
-	t.alive = false
-	t.mu.Unlock()
 }
 
 // writeInput は GUI の入力（term.input・term.cd）を PTY に書く。書きの期限は *os.File に付くので、kisui pane send が

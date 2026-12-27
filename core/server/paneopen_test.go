@@ -96,13 +96,11 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	if err := c.Call(context.Background(), "workspace.create", map[string]any{"dir": p.Dir, "argv": p.Argv, "env": p.Env, "name": p.Name}, &created); err != nil {
 		t.Fatal(err)
 	}
-	tm, err := srv.terms.get(created.TermID)
+	pn, err := srv.panes.get(created.TermID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm.mu.Lock()
-	name, keep, dir := tm.name, tm.keepOnExit, tm.cwd
-	tm.mu.Unlock()
+	name, keep, dir := pn.getName(), pn.keeps(), pn.term.lastCwd()
 	if name != "reviewer" || !keep || dir != cwd {
 		t.Fatalf("the new tab: name %q keepOnExit %v cwd %q", name, keep, dir)
 	}
