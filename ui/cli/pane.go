@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // runPaneSplit is "kisui pane split --right|--down|--left|--up [--name <name>] [command ...]":
@@ -314,7 +314,7 @@ func writePaneList(w io.Writer, panes []panecmd.PaneInfo) error {
 		rows = append(rows, []string{mark, cell(p.ID), cell(p.Name), cell(p.Workspace + " " + p.WorkspaceName), cell(p.Tab + " " + p.TabName), cell(p.Cwd), cell(p.Title), cell(strings.Join(notes, ","))})
 	}
 	// the mark and the id are one space apart, the other columns two
-	_, err := io.WriteString(w, alignColumns(rows, 1))
+	_, err := io.WriteString(w, subcommand.AlignColumns(rows, 1))
 	return err
 }
 
@@ -331,39 +331,6 @@ func tableCell(s string) string {
 		return "-"
 	}
 	return s
-}
-
-// alignColumns writes rows as lines whose columns line up by the width on the
-// screen (a CJK character takes two columns; text/tabwriter counts one per
-// character). gaps[i] is the number of spaces after column i at its widest; a
-// column without one gets two. Spaces at the end of a line are dropped.
-func alignColumns(rows [][]string, gaps ...int) string {
-	var widths []int
-	for _, r := range rows {
-		for i, c := range r {
-			if i >= len(widths) {
-				widths = append(widths, 0)
-			}
-			widths[i] = max(widths[i], ansi.StringWidth(c))
-		}
-	}
-	var b strings.Builder
-	for _, r := range rows {
-		var line strings.Builder
-		for i, c := range r {
-			line.WriteString(c)
-			if i < len(r)-1 {
-				gap := 2
-				if i < len(gaps) {
-					gap = gaps[i]
-				}
-				line.WriteString(strings.Repeat(" ", widths[i]-ansi.StringWidth(c)+gap))
-			}
-		}
-		b.WriteString(strings.TrimRight(line.String(), " "))
-		b.WriteString("\n")
-	}
-	return b.String()
 }
 
 // runPaneSend is "kisui pane send <name|id> <text>": type the text in the pane

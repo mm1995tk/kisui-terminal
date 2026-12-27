@@ -142,7 +142,7 @@ export interface ExtraPane {
 }
 
 // ---- DB（MySQL / PostgreSQL） ----
-// capabilities に "db" がある kisui serve だけが受ける。Go の側は core/server/db.go と core/db。
+// capabilities に "db" がある kisui serve だけが受ける。Go の側は apps/db/core/backend/backend.go と apps/db/core/db。
 
 /**
  * db.connections が返す接続の 1 つ：kisui serve が動くマシンの設定の [[db.connections]]。パスワードは入らない。

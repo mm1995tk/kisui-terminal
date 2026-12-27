@@ -23,7 +23,7 @@ in
       gopls
       golangci-lint
       pkgs.git
-      # DB に接続するテスト（core/db/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
+      # DB に接続するテスト（apps/db/core/db/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
       pkgs.postgresql
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）

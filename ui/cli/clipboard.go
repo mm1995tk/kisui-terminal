@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 	"github.com/mm1995tk/kisui-terminal/ui/internal/kittyterm"
 )
 
@@ -140,12 +141,12 @@ const historyPreview = 100
 // window, which asks the user every time whether to let it read the history,
 // and takes it only from a pane of the computer it runs on.
 func runClipboardHistory(args []string) int {
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(dict.Current().ClipboardHistoryUsage())
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--json"})
-	if !ok || len(f.rest) != 0 {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.Rest) != 0 {
 		fmt.Fprintln(os.Stderr, dict.Current().ClipboardHistoryUsage())
 		return 2
 	}
@@ -153,7 +154,7 @@ func runClipboardHistory(args []string) int {
 		Entries []historyEntry `json:"entries"`
 	}
 	// the window asks a person, so "kisui serve" waits longer
-	if code := windowRunWith("clipboard history", panecmd.Request{
+	if code := subcommand.WindowRunWith("clipboard history", panecmd.Request{
 		Command:    "clipboard.history",
 		Long:       true,
 		Cmd:        "",
@@ -184,7 +185,7 @@ func runClipboardHistory(args []string) int {
 		return code
 	}
 	var err error
-	if f.on["--json"] {
+	if f.On["--json"] {
 		if out.Entries == nil {
 			out.Entries = []historyEntry{}
 		}
@@ -195,7 +196,7 @@ func runClipboardHistory(args []string) int {
 		err = writeHistory(os.Stdout, out.Entries)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError("clipboard history", err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError("clipboard history", err))
 		return 1
 	}
 	return 0
@@ -218,6 +219,6 @@ func writeHistory(w io.Writer, entries []historyEntry) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	_, err := io.WriteString(w, alignColumns(rows))
+	_, err := io.WriteString(w, subcommand.AlignColumns(rows))
 	return err
 }

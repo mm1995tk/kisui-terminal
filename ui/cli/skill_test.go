@@ -5,16 +5,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // walkCommands calls f with the words of each command that runs ("pane split").
-func walkCommands(cmds []command, prefix string, f func(path string, c command)) {
+func walkCommands(cmds []subcommand.Command, prefix string, f func(path string, c subcommand.Command)) {
 	for _, c := range cmds {
-		path := strings.TrimSpace(prefix + " " + c.name)
-		if c.run != nil {
+		path := strings.TrimSpace(prefix + " " + c.Name)
+		if c.Run != nil {
 			f(path, c)
 		}
-		walkCommands(c.sub, path, f)
+		walkCommands(c.Sub, path, f)
 	}
 }
 
@@ -24,13 +26,13 @@ func walkCommands(cmds []command, prefix string, f func(path string, c command))
 func TestSkillCoversCommands(t *testing.T) {
 	notForAgent := map[string]bool{"serve": true, "attach": true, "relay": true, "proxy": true, "skill install": true, "arecord": true}
 	text := string(skillMD)
-	walkCommands(commands, "", func(path string, c command) {
+	walkCommands(commands, "", func(path string, c subcommand.Command) {
 		if notForAgent[path] {
 			return
 		}
 		synopsis := "kisui " + path
-		if c.args != "" {
-			synopsis += " " + c.args
+		if c.Args != "" {
+			synopsis += " " + c.Args
 		}
 		if !strings.Contains(text, "### "+synopsis+"\n") {
 			t.Errorf("SKILL.md has no heading %q: add the usage of the new command (or list it in notForAgent)", "### "+synopsis)

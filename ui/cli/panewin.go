@@ -7,12 +7,13 @@ import (
 	"strconv"
 
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui pane focus|swap|zoom|resize": what the window does to the panes of its
 // terminal tabs (where the keys go, where a pane sits, which panes are shown,
 // how big they are). The window owns those, so each command asks the window
-// (window.go). The pane is pointed at as in "kisui pane send" (a name or an id;
+// (package subcommand). The pane is pointed at as in "kisui pane send" (a name or an id;
 // --machine for another machine).
 
 // paneDirs are the flags that name a direction.
@@ -20,9 +21,9 @@ var paneDirs = []string{"--right", "--down", "--left", "--up"}
 
 // paneDirOf is the direction ("right", "down", "left" or "up") that args chose
 // among paneDirs (ok is false when none or more than one is on).
-func paneDirOf(f flags) (dir string, ok bool) {
+func paneDirOf(f subcommand.Flags) (dir string, ok bool) {
 	for _, d := range paneDirs {
-		if f.on[d] {
+		if f.On[d] {
 			if dir != "" {
 				return "", false
 			}
@@ -40,16 +41,16 @@ const maxResizeSteps = 50
 // window shows the tab of the pane and turns the keys to the pane.
 func runPaneFocus(args []string) int {
 	usage := dict.Current().PaneFocusUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--machine"}, nil)
-	if !ok || len(f.rest) != 1 || f.rest[0] == "" {
+	f, ok := subcommand.ParseFlags(args, []string{"--machine"}, nil)
+	if !ok || len(f.Rest) != 1 || f.Rest[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	return windowRun("pane focus", "pane.focus", paneArgs(f, nil), nil)
+	return subcommand.WindowRun("pane focus", "pane.focus", paneArgs(f, nil), nil)
 }
 
 // runPaneSwap is "kisui pane swap [--machine <machine>] <name|id>
@@ -57,20 +58,20 @@ func runPaneFocus(args []string) int {
 // change places. The keys stay in the pane they were in.
 func runPaneSwap(args []string) int {
 	usage := dict.Current().PaneSwapUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--machine"}, paneDirs)
+	f, ok := subcommand.ParseFlags(args, []string{"--machine"}, paneDirs)
 	dir, dirOK := paneDirOf(f)
-	if !ok || !dirOK || len(f.rest) != 1 || f.rest[0] == "" {
+	if !ok || !dirOK || len(f.Rest) != 1 || f.Rest[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	var out struct {
 		Moved bool `json:"moved"`
 	}
-	if code := windowRun("pane swap", "pane.swap", paneArgs(f, map[string]any{"dir": dir}), &out); code != 0 {
+	if code := subcommand.WindowRun("pane swap", "pane.swap", paneArgs(f, map[string]any{"dir": dir}), &out); code != 0 {
 		return code
 	}
 	if !out.Moved { // the key does nothing either
@@ -84,16 +85,16 @@ func runPaneSwap(args []string) int {
 // toggles, as the key does).
 func runPaneZoom(args []string) int {
 	usage := dict.Current().PaneZoomUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--machine"}, nil)
-	if !ok || len(f.rest) != 1 || f.rest[0] == "" {
+	f, ok := subcommand.ParseFlags(args, []string{"--machine"}, nil)
+	if !ok || len(f.Rest) != 1 || f.Rest[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	return windowRun("pane zoom", "pane.zoom", paneArgs(f, nil), nil)
+	return subcommand.WindowRun("pane zoom", "pane.zoom", paneArgs(f, nil), nil)
 }
 
 // runPaneResize is "kisui pane resize [--machine <machine>] <name|id>
@@ -102,24 +103,24 @@ func runPaneZoom(args []string) int {
 // moves (2% of the split).
 func runPaneResize(args []string) int {
 	usage := dict.Current().PaneResizeUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--machine"}, paneDirs)
+	f, ok := subcommand.ParseFlags(args, []string{"--machine"}, paneDirs)
 	dir, dirOK := paneDirOf(f)
 	n := 0
-	if ok && len(f.rest) == 2 {
-		n, _ = strconv.Atoi(f.rest[1])
+	if ok && len(f.Rest) == 2 {
+		n, _ = strconv.Atoi(f.Rest[1])
 	}
-	if !ok || !dirOK || len(f.rest) != 2 || f.rest[0] == "" || n < 1 || n > maxResizeSteps || strconv.Itoa(n) != f.rest[1] {
+	if !ok || !dirOK || len(f.Rest) != 2 || f.Rest[0] == "" || n < 1 || n > maxResizeSteps || strconv.Itoa(n) != f.Rest[1] {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	var out struct {
 		Moved bool `json:"moved"`
 	}
-	if code := windowRun("pane resize", "pane.resize", paneArgs(f, map[string]any{"dir": dir, "steps": n}), &out); code != 0 {
+	if code := subcommand.WindowRun("pane resize", "pane.resize", paneArgs(f, map[string]any{"dir": dir, "steps": n}), &out); code != 0 {
 		return code
 	}
 	if !out.Moved { // the key does nothing either
@@ -130,12 +131,12 @@ func runPaneResize(args []string) int {
 
 // paneArgs is the arguments for the window of a command on a pane: the pane (the
 // first plain word), the machine when --machine is given, and extra.
-func paneArgs(f flags, extra map[string]any) map[string]any {
+func paneArgs(f subcommand.Flags, extra map[string]any) map[string]any {
 	rq := map[string]any{}
-	if len(f.rest) > 0 {
-		rq["pane"] = f.rest[0]
+	if len(f.Rest) > 0 {
+		rq["pane"] = f.Rest[0]
 	}
-	if m, ok := f.value["--machine"]; ok {
+	if m, ok := f.Value["--machine"]; ok {
 		rq["machine"] = m
 	}
 	maps.Copy(rq, extra)
