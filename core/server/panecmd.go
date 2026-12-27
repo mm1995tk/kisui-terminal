@@ -40,14 +40,18 @@ func newPaneToken() (string, error) {
 // paneDirs は、ペインに渡す kisui と shj の場所。
 type paneDirs struct {
 	kisuiDir string // PATH に足す kisui のフォルダ。空なら足さない
-	shjDir   string // PATH に足し、シェルの包みが入れ直す shj のフォルダ。空なら足さない
-	kisuiExe string // KISUI_EXE（pbcopy・pbpaste が呼ぶ kisui）。空なら渡さない
+	shjDir   string // シェルの PATH に足す shj のフォルダ（apphost.PaneTools）。空なら足さない
+	kisuiExe string // シェルの道具（pbcopy など）が呼ぶ kisui（apphost.PaneTools）。空なら渡さない
+}
+
+func (d paneDirs) tools() apphost.PaneTools {
+	return apphost.PaneTools{ShjDir: d.shjDir, KisuiExe: d.kisuiExe}
 }
 
 // lookupPaneDirs は、ペインに渡す kisui と shj の場所を決める（版によらないフォルダを向け直す）。
 // 版によらないフォルダ（current.go）を使えるなら、どれもそのフォルダ（版を上げたあとも今の版を起動する）。
 // 使えないとき（ほかのユーザーが書き換えられる場所にあるなど）は、版ごとのフォルダ。
-// 実行ファイルの名前が kisui でないとき（go test など）は、kisui のフォルダと KISUI_EXE は空。
+// 実行ファイルの名前が kisui でないとき（go test など）は、kisui のフォルダと実行ファイルは空。
 func lookupPaneDirs() paneDirs {
 	if cur, err := pointCurrent(); err == nil && cur != "" {
 		return paneDirs{kisuiDir: cur, shjDir: cur, kisuiExe: filepath.Join(cur, currentLinkKisui)}
@@ -65,7 +69,7 @@ func withKisuiPath(env []string, d paneDirs) []string {
 	if d.kisuiDir == "" {
 		return env
 	}
-	return prependPath(env, d.kisuiDir)
+	return apphost.PrependPath(env, d.kisuiDir)
 }
 
 // kisuiExecutable は、この kisui の実行ファイル（シンボリックリンクはたどる）。名前が kisui でないとき（go test など）は空。

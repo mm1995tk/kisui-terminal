@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -218,13 +217,4 @@ func usableDir(v string) string {
 		return ""
 	}
 	return dir
-}
-
-// shellEnv は、シェル sh を始めるときの環境変数。このマシンの $SHELL（無ければ /bin/sh）と違うシェルなら、SHELL をそのシェルにする
-// （中で動くプログラムが $SHELL で開くシェルを、設定したシェルに揃える）。
-func shellEnv(sh string, env []string) []string {
-	if sh == envShell() {
-		return env
-	}
-	return append(slices.Clip(env), "SHELL="+sh)
 }

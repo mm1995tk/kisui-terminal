@@ -1,4 +1,6 @@
-package server
+// Package shell は、ペインで始めるシェルの引数と環境変数を作る。ユーザーの起動ファイルのあとにも kisui の道具が使え、
+// プロンプトの印（OSC 133）が出るようにする。
+package shell
 
 import (
 	"embed"
@@ -8,6 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/term"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
 // envShjPathDir は、起動ファイルの包みに「同梱の shj のフォルダ」を渡す環境変数。
@@ -22,45 +27,41 @@ const envKisuiExe = "KISUI_EXE"
 // envOrigZDOTDIR は、zsh の元の ZDOTDIR（未設定なら空）。ZDOTDIR を kisui の包みに向けるので、元の値を預ける。
 const envOrigZDOTDIR = "KISUI_ORIG_ZDOTDIR"
 
-//go:embed shellinit
-var shellInit embed.FS
+//go:embed init
+var initFiles embed.FS
 
-// bundledShell は、ターミナルで起動するシェル sh の引数と環境変数を返す。
+// Command は、ターミナルで始めるシェル sh の引数と環境変数を返す。env は、kisui の環境変数に足す分。
 //
-// PATH の先頭に 2 つのフォルダを足す（その後ろに kisui のフォルダも足す。withKisuiPath）。
+// このマシンの $SHELL と違うシェルなら、SHELL をそのシェルにする（中で動くプログラムが $SHELL で開くシェルを、始めたシェルに揃える）。
+//
+// PATH の先頭に 2 つのフォルダを足す。
 //   - pbcopy・pbpaste（kisui clipboard copy / paste を呼ぶ小さなスクリプト）を書き出したフォルダ。
 //     シェルの alias でなく実行ファイルにするのは、スクリプトの中から呼ばれても動くように。
-//   - 版によらないフォルダ（current.go）。今の版の shj と kisui へのリンクを置く。
-//     使えないときは、同梱の shj のフォルダ（あれば）。
+//   - 同梱の shj のフォルダ（tools.ShjDir。あれば）。
 //
-// PATH の先頭に足す（prependPath）だけでは、シェルの起動ファイル（.zshrc・.zprofile・path_helper など）が
+// PATH の先頭に足すだけでは、シェルの起動ファイル（.zshrc・.zprofile・path_helper など）が
 // そのあと PATH を組み直して、別の shj や macOS の pbcopy が先になることがある。
 // そこで zsh・bash・fish は、ユーザーの起動ファイルを全部読んだあとでこれらのフォルダを
 // PATH の先頭に入れ直すように包んで起動する（kitty や Ghostty の shell integration と同じやり方）。
 // ユーザーの起動ファイルは書き換えず、今まで通り読まれる。
 // 対応しないシェル（sh など）や、包みを書き出せないときは、PATH に足すだけ。
-func bundledShell(sh string, env []string) (args, outEnv []string) {
-	return bundledShellWith(sh, env, lookupPaneDirs())
-}
-
-// bundledShellWith は bundledShell の、kisui と shj の場所（lookupPaneDirs）を受け取るもの。
-// 版によらないフォルダを使えるなら、版を上げて serve が引き継いだあとも、このシェルの shj・pbcopy・pbpaste は
-// 今の版の shj と kisui を起動する（古い版のフォルダが消されても動く）。
-func bundledShellWith(sh string, env []string, d paneDirs) (args, outEnv []string) {
-	root, werr := writeShellInit()
+func Command(sh string, env []string, tools apphost.PaneTools) (args, outEnv []string) {
+	if sh != term.DefaultShell() {
+		env = append(slices.Clone(env), "SHELL="+sh)
+	}
+	root, werr := writeInit()
 	var dirs []string // 包みに渡す、PATH の先頭に入れ直すフォルダ
-	env = withKisuiPath(env, d)
 	if werr == nil {
 		bin := filepath.Join(root, "bin")
-		env = prependPath(env, bin)
+		env = apphost.PrependPath(env, bin)
 		dirs = append(dirs, envBinPathDir+"="+bin)
 	}
-	if d.shjDir != "" {
-		env = prependPath(env, d.shjDir)
-		dirs = append(dirs, envShjPathDir+"="+d.shjDir)
+	if tools.ShjDir != "" {
+		env = apphost.PrependPath(env, tools.ShjDir)
+		dirs = append(dirs, envShjPathDir+"="+tools.ShjDir)
 	}
-	if d.kisuiExe != "" {
-		env = append(slices.Clone(env), envKisuiExe+"="+d.kisuiExe)
+	if tools.KisuiExe != "" {
+		env = append(slices.Clone(env), envKisuiExe+"="+tools.KisuiExe)
 	}
 	if len(dirs) == 0 {
 		return nil, env
@@ -99,16 +100,16 @@ func lookupEnv(env []string, key string) string {
 }
 
 // 書き出すファイル（embed 上の名前 -> 書き出し先）。embed はドットで始まるファイルを含められないので、名前を変える。
-var shellInitFiles = map[string]string{
-	"shellinit/zsh/zshenv":   "zsh/.zshenv",
-	"shellinit/zsh/zprofile": "zsh/.zprofile",
-	"shellinit/zsh/zshrc":    "zsh/.zshrc",
-	"shellinit/zsh/zlogin":   "zsh/.zlogin",
-	"shellinit/zsh/zlogout":  "zsh/.zlogout",
-	"shellinit/bash/bashrc":  "bash/bashrc",
-	"shellinit/bin/pbcopy":   "bin/pbcopy",
-	"shellinit/bin/pbpaste":  "bin/pbpaste",
-	"shellinit/bin/arecord":  "bin/arecord",
+var initPaths = map[string]string{
+	"init/zsh/zshenv":   "zsh/.zshenv",
+	"init/zsh/zprofile": "zsh/.zprofile",
+	"init/zsh/zshrc":    "zsh/.zshrc",
+	"init/zsh/zlogin":   "zsh/.zlogin",
+	"init/zsh/zlogout":  "zsh/.zlogout",
+	"init/bash/bashrc":  "bash/bashrc",
+	"init/bin/pbcopy":   "bin/pbcopy",
+	"init/bin/pbpaste":  "bin/pbpaste",
+	"init/bin/arecord":  "bin/arecord",
 }
 
 // fileMode は、書き出すファイル dst の許可。bin の下は実行ファイル。
@@ -119,16 +120,16 @@ func fileMode(dst string) fs.FileMode {
 	return 0o644
 }
 
-// writeShellInit は、起動ファイルの包みをユーザーのキャッシュのフォルダに書き出して、そのフォルダを返す。
+// writeInit は、起動ファイルの包みをユーザーのキャッシュのフォルダに書き出して、そのフォルダを返す。
 // 中身が同じなら書き直さない。kisui が同時に何個動いても壊れないよう、一時ファイルに書いて置き換える。
-func writeShellInit() (string, error) {
+func writeInit() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
 	root := filepath.Join(base, "kisui-terminal", "shell-integration")
-	for src, dst := range shellInitFiles {
-		data, err := fs.ReadFile(shellInit, src)
+	for src, dst := range initPaths {
+		data, err := fs.ReadFile(initFiles, src)
 		if err != nil {
 			return "", err
 		}

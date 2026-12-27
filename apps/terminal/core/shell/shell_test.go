@@ -1,4 +1,4 @@
-package server
+package shell
 
 import (
 	"fmt"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
 // writeShj は、dir に実行できる shj を置く。
@@ -24,15 +25,15 @@ func writeShj(t *testing.T, dir string) {
 	}
 }
 
-// runBundledShell は、bundledShell が作る引数と環境変数でシェル sh を対話シェルとして起動し、
+// runShell は、Command が作る引数と環境変数でシェル sh を対話シェルとして起動し、
 // コマンド script の出力を返す。ユーザーの起動ファイルは home の下にある。
-func runBundledShell(t *testing.T, sh, home, script string, extraEnv ...string) string {
+func runShell(t *testing.T, sh, home, script string, extraEnv ...string) string {
 	t.Helper()
 	path, err := exec.LookPath(sh)
 	if err != nil {
 		t.Skipf("%s is not installed", sh)
 	}
-	args, env := bundledShell(path, extraEnv)
+	args, env := Command(path, extraEnv, tools)
 	args = append(args, "-i", "-c", script)
 	cmd := exec.Command(path, args...)
 	cmd.Dir = home
@@ -44,6 +45,17 @@ func runBundledShell(t *testing.T, sh, home, script string, extraEnv ...string) 
 	return strings.TrimSpace(string(out))
 }
 
+// tools は、シェルに渡す道具（setupShellTest・withShj が決める）。
+var tools apphost.PaneTools
+
+// withShj は、このテストの間、シェルに渡す shj のフォルダを dir にする（空なら、同梱の shj が無い）。
+func withShj(t *testing.T, dir string) {
+	t.Helper()
+	old := tools
+	tools = apphost.PaneTools{ShjDir: dir, KisuiExe: ""}
+	t.Cleanup(func() { tools = old })
+}
+
 func setupShellTest(t *testing.T) (home, bundled, other string) {
 	t.Helper()
 	home = t.TempDir()
@@ -51,7 +63,7 @@ func setupShellTest(t *testing.T) (home, bundled, other string) {
 	other = filepath.Join(t.TempDir(), "old")
 	writeShj(t, bundled)
 	writeShj(t, other)
-	t.Setenv(EnvShjDir, bundled)
+	withShj(t, bundled)
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
@@ -71,11 +83,66 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
+func lastValue(env []string, key string) string {
+	v := ""
+	for _, e := range env {
+		if x, ok := strings.CutPrefix(e, key+"="); ok {
+			v = x // 後に書いたものが勝つ
+		}
+	}
+	return v
+}
+
+// 道具のフォルダを PATH の先頭に足す。もうあるものは 2 回入れない。
+func TestCommandPath(t *testing.T) {
+	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root, err := writeInit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(root, "bin") // pbcopy・pbpaste のフォルダ。shj の有無に関係なく足す
+	for _, c := range []struct {
+		name, shj string
+		env       []string
+		want      string
+	}{
+		{name: "no shj", shj: "", env: []string{"A=1"}, want: bin + ":/usr/bin:/bin"},
+		{name: "shj", shj: "/shj", env: []string{"A=1"}, want: "/shj:" + bin + ":/usr/bin:/bin"},
+		{name: "the PATH of the caller", shj: "/shj", env: []string{"PATH=/x"}, want: "/shj:" + bin + ":/x"},
+		{name: "already in the PATH", shj: "/shj", env: []string{"PATH=/shj:/x"}, want: "/shj:" + bin + ":/x"},
+	} {
+		n := len(c.env)
+		_, env := Command("/bin/sh", c.env, apphost.PaneTools{ShjDir: c.shj, KisuiExe: "/k/kisui"})
+		if got := lastValue(env, "PATH"); got != c.want {
+			t.Errorf("%s: PATH = %q, want %q", c.name, got, c.want)
+		}
+		if got := lastValue(env, envKisuiExe); got != "/k/kisui" {
+			t.Errorf("%s: %s = %q", c.name, envKisuiExe, got)
+		}
+		if len(c.env) != n {
+			t.Errorf("%s: the input env was modified", c.name)
+		}
+	}
+}
+
+// $SHELL と違うシェルを始めるときは、SHELL をそのシェルにする。
+func TestCommandSetsShell(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("SHELL", "/bin/sh")
+	for sh, want := range map[string]string{"/bin/sh": "", "/opt/own": "/opt/own"} {
+		if _, env := Command(sh, nil, apphost.PaneTools{ShjDir: "", KisuiExe: ""}); lastValue(env, "SHELL") != want {
+			t.Errorf("%s: SHELL = %q, want %q", sh, lastValue(env, "SHELL"), want)
+		}
+	}
+}
+
 func TestShellIntegrationZsh(t *testing.T) {
 	home, bundled, other := setupShellTest(t)
 	// ユーザーの .zshrc が PATH の先頭に別の shj を入れ、別名も定義する
 	writeFile(t, filepath.Join(home, ".zshrc"), "export PATH="+other+":$PATH\nalias hello='echo hi'\n")
-	got := runBundledShell(t, "zsh", home, "whence -p shj; alias hello; echo ZD=${ZDOTDIR-unset}")
+	got := runShell(t, "zsh", home, "whence -p shj; alias hello; echo ZD=${ZDOTDIR-unset}")
 	want := filepath.Join(bundled, "shj") + "\nhello='echo hi'\nZD=unset"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -87,7 +154,7 @@ func TestShellIntegrationZshZDOTDIR(t *testing.T) {
 	zd := filepath.Join(home, "zd")
 	writeFile(t, filepath.Join(zd, ".zshenv"), "export FROM_ENV=1\n")
 	writeFile(t, filepath.Join(zd, ".zshrc"), "export PATH="+other+":$PATH\n")
-	got := runBundledShell(t, "zsh", home, "whence -p shj; echo $FROM_ENV $ZDOTDIR", "ZDOTDIR="+zd)
+	got := runShell(t, "zsh", home, "whence -p shj; echo $FROM_ENV $ZDOTDIR", "ZDOTDIR="+zd)
 	want := filepath.Join(bundled, "shj") + "\n1 " + zd
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -97,7 +164,7 @@ func TestShellIntegrationZshZDOTDIR(t *testing.T) {
 func TestShellIntegrationBash(t *testing.T) {
 	home, bundled, other := setupShellTest(t)
 	writeFile(t, filepath.Join(home, ".bashrc"), "export PATH="+other+":$PATH\nhello() { echo hi; }\n")
-	got := runBundledShell(t, "bash", home, "type -P shj; hello")
+	got := runShell(t, "bash", home, "type -P shj; hello")
 	want := filepath.Join(bundled, "shj") + "\nhi"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -107,7 +174,7 @@ func TestShellIntegrationBash(t *testing.T) {
 func TestShellIntegrationFish(t *testing.T) {
 	home, bundled, other := setupShellTest(t)
 	writeFile(t, filepath.Join(home, ".config", "fish", "config.fish"), "set -gx PATH "+other+" $PATH\nfunction hello; echo hi; end\n")
-	got := runBundledShell(t, "fish", home, "command -s shj; hello")
+	got := runShell(t, "fish", home, "command -s shj; hello")
 	want := filepath.Join(bundled, "shj") + "\nhi"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -146,7 +213,7 @@ func TestShellIntegrationPbcopy(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/noShj=%v", sh, noShj), func(t *testing.T) {
 				home, _, other := setupShellTest(t)
 				if noShj {
-					t.Setenv(EnvShjDir, t.TempDir()) // shj の無いフォルダ
+					withShj(t, "")
 				}
 				setupClipboardTest(t, other)
 				line := "export PATH=" + other + ":$PATH\n"
@@ -154,7 +221,7 @@ func TestShellIntegrationPbcopy(t *testing.T) {
 					line = "set -gx PATH " + other + " $PATH\n"
 				}
 				writeFile(t, filepath.Join(home, file), line)
-				if got := runBundledShell(t, sh, home, script); got != want {
+				if got := runShell(t, sh, home, script); got != want {
 					t.Errorf("got %q, want %q", got, want)
 				}
 			})
@@ -164,9 +231,9 @@ func TestShellIntegrationPbcopy(t *testing.T) {
 
 func TestShellIntegrationPbcopyUnsupportedShell(t *testing.T) {
 	home, _, other := setupShellTest(t)
-	t.Setenv(EnvShjDir, t.TempDir())
+	withShj(t, "")
 	setupClipboardTest(t, other)
-	args, env := bundledShell("/bin/sh", nil)
+	args, env := Command("/bin/sh", nil, tools)
 	if args != nil {
 		t.Fatalf("args=%v", args)
 	}
@@ -189,7 +256,7 @@ func TestShellIntegrationPbcopyKisuiExe(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("#!/bin/sh\necho \"exe $*\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, env := bundledShell("/bin/sh", nil)
+	_, env := Command("/bin/sh", nil, tools)
 	cmd := exec.Command("/bin/sh", "-c", "pbpaste")
 	cmd.Dir = home
 	cmd.Env = append(os.Environ(), append(env, envKisuiExe+"="+exe)...)
@@ -206,7 +273,7 @@ func TestShellIntegrationPbcopyKisuiExe(t *testing.T) {
 func TestShellIntegrationPbcopyKisuiExeGone(t *testing.T) {
 	home, _, other := setupShellTest(t)
 	setupClipboardTest(t, other)
-	_, env := bundledShell("/bin/sh", nil)
+	_, env := Command("/bin/sh", nil, tools)
 	cmd := exec.Command("/bin/sh", "-c", "echo hi | pbcopy")
 	cmd.Dir = home
 	cmd.Env = append(os.Environ(), append(env, envKisuiExe+"="+filepath.Join(t.TempDir(), "kisui"))...)
@@ -221,8 +288,8 @@ func TestShellIntegrationPbcopyKisuiExeGone(t *testing.T) {
 
 func TestShellIntegrationUnsupportedShell(t *testing.T) {
 	_, bundled, _ := setupShellTest(t)
-	args, env := bundledShell("/bin/sh", nil)
-	if args != nil || pathOf(env) == "" || !strings.HasPrefix(pathOf(env), bundled) {
+	args, env := Command("/bin/sh", nil, tools)
+	if args != nil || lastValue(env, "PATH") == "" || !strings.HasPrefix(lastValue(env, "PATH"), bundled) {
 		t.Fatalf("args=%v env=%v", args, env)
 	}
 }
@@ -234,7 +301,7 @@ func TestShellIntegrationZshZDOTDIRFromZshenv(t *testing.T) {
 	writeFile(t, filepath.Join(home, ".zshenv"), "export ZDOTDIR="+zd+"\n")
 	writeFile(t, filepath.Join(home, ".zshrc"), "echo WRONG_HOME_ZSHRC\n")
 	writeFile(t, filepath.Join(zd, ".zshrc"), "export PATH="+other+":$PATH\nalias hello='echo hi'\n")
-	got := runBundledShell(t, "zsh", home, "whence -p shj; alias hello; echo ZD=$ZDOTDIR")
+	got := runShell(t, "zsh", home, "whence -p shj; alias hello; echo ZD=$ZDOTDIR")
 	want := filepath.Join(bundled, "shj") + "\nhello='echo hi'\nZD=" + zd
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -253,7 +320,7 @@ type ptyShell struct {
 	done chan struct{}
 }
 
-// startPTYShell は、bundledShell が作る引数と環境変数でシェル sh を、疑似端末の上の対話シェルとして起動する。
+// startPTYShell は、Command が作る引数と環境変数でシェル sh を、疑似端末の上の対話シェルとして起動する。
 // シェルが無いときは t.Skip する。
 func startPTYShell(t *testing.T, sh, home string, rows, cols int, on func([]byte)) *ptyShell {
 	t.Helper()
@@ -261,7 +328,7 @@ func startPTYShell(t *testing.T, sh, home string, rows, cols int, on func([]byte
 	if err != nil {
 		t.Skipf("%s is not installed", sh)
 	}
-	args, env := bundledShell(path, nil)
+	args, env := Command(path, nil, tools)
 	cmd := exec.Command(path, append(args, "-i")...)
 	cmd.Dir = home
 	cmd.Env = append(append(os.Environ(), env...), "TERM=xterm-256color")
@@ -337,10 +404,10 @@ func (s *ptyShell) settle(quiet time.Duration) {
 	}
 }
 
-// runBundledShellPTY は、シェル sh を疑似端末の上の対話シェルとして起動し、コマンド cmds を 1 行ずつ、
+// runShellPTY は、シェル sh を疑似端末の上の対話シェルとして起動し、コマンド cmds を 1 行ずつ、
 // 前のコマンドのあとのプロンプト（OSC 133 の A）が出てから打って、シェルが終わるまでの出力を返す。
 // A を出さない設定のときはプロンプトを見分けられないので、使わない。
-func runBundledShellPTY(t *testing.T, sh, home string, cmds ...string) string {
+func runShellPTY(t *testing.T, sh, home string, cmds ...string) string {
 	t.Helper()
 	s := startPTYShell(t, sh, home, 24, 80, nil)
 	for i, c := range cmds {
@@ -388,7 +455,7 @@ func TestShellIntegrationOSC133(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.sh, func(t *testing.T) {
 			home, _, _ := setupShellTest(t)
-			out := runBundledShellPTY(t, c.sh, home, "true", "(exit 3)")
+			out := runShellPTY(t, c.sh, home, "true", "(exit 3)")
 			got := osc133(out)
 			// exit を打ったあとの印は見ない
 			if len(got) < len(c.want) || strings.Join(got[:len(c.want)], " ") != strings.Join(c.want, " ") {
@@ -412,7 +479,7 @@ func TestShellIntegrationOSC133NotDoubled(t *testing.T) {
 		t.Run(fmt.Sprintf("%s-%d", c.sh, i), func(t *testing.T) {
 			home, _, _ := setupShellTest(t)
 			writeFile(t, filepath.Join(home, c.file), c.rc)
-			out := runBundledShellPTY(t, c.sh, home, "true", "true")
+			out := runShellPTY(t, c.sh, home, "true", "true")
 			if strings.Contains(out, "133;B") || strings.Contains(out, "133;C") || strings.Contains(out, "133;D") {
 				t.Fatalf("kisui added marks on top of the user's: %q", out)
 			}
@@ -436,7 +503,7 @@ func TestShellIntegrationOSC133BashPromptCommand(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home, _, _ := setupShellTest(t)
 			writeFile(t, filepath.Join(home, ".bashrc"), rc)
-			out := runBundledShellPTY(t, "bash", home, "true", "(exit 3)")
+			out := runShellPTY(t, "bash", home, "true", "(exit 3)")
 			if strings.Contains(out, "syntax error") || !strings.Contains(out, "UPC1") {
 				t.Fatalf("the user's PROMPT_COMMAND is broken: %q", out)
 			}

@@ -3,7 +3,6 @@ package cli
 import (
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -20,14 +19,6 @@ func goList(t *testing.T, args ...string) []string {
 	return strings.Fields(string(out))
 }
 
-// testedWith are the packages of the Apps that a test of the base may import, by
-// the package under test. Keep it empty but for what is on its way out: the test
-// runs a real shell with the prompt marks of core/server/shell_integration.go,
-// and goes to apps/terminal with that file.
-var testedWith = map[string][]string{
-	"github.com/mm1995tk/kisui-terminal/core/server": {appsPath + "terminal/core/emulator"},
-}
-
 // The tests of the base know no App either. What a test needs of an App is
 // played by a fake (core/server/faketerm_test.go); the real ones are tested with
 // the serve in cmd/kisui.
@@ -35,7 +26,7 @@ func TestTestsOfBaseKnowNoApp(t *testing.T) {
 	const format = `{{$p := .ImportPath}}{{range .TestImports}}{{$p}}={{.}}{{"\n"}}{{end}}{{range .XTestImports}}{{$p}}={{.}}{{"\n"}}{{end}}`
 	for _, line := range goList(t, "-f", format, "../../core/...", "../../dict/...", "../../services/...", "../../ui/...") {
 		pkg, dep, _ := strings.Cut(line, "=")
-		if strings.HasPrefix(dep, appsPath) && !slices.Contains(testedWith[pkg], dep) {
+		if strings.HasPrefix(dep, appsPath) {
 			t.Errorf("the tests of %s import %s", pkg, dep)
 		}
 	}

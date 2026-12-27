@@ -75,7 +75,7 @@ func (f *fakeTerms) Start(id string, o apphost.TerminalOptions) (apphost.Termina
 func (f *fakeTerms) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal, error) {
 	return &fakeTerm{
 		id: id, of: f, mu: sync.Mutex{}, st: h.TerminalState,
-		opts: apphost.TerminalOptions{Shell: "", Args: nil, Dir: "", Env: nil, Cols: 0, Rows: 0},
+		opts: apphost.TerminalOptions{Shell: "", Argv: nil, Dir: "", Env: nil, Tools: apphost.PaneTools{ShjDir: "", KisuiExe: ""}, Cols: 0, Rows: 0},
 		tty:  h.PTY, busy: false, keys: nil, screen: h.Ring, cmd: nil, ended: nil, pause: handover.Pauser{},
 	}, nil
 }
@@ -226,7 +226,11 @@ func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.TerminalState, er
 	if o.Shell == "" {
 		o.Shell = envShell()
 	}
-	cmd := exec.Command(o.Shell, o.Args...)
+	argv := o.Argv
+	if len(argv) == 0 {
+		argv = []string{o.Shell}
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = o.Dir, append(os.Environ(), o.Env...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = far, far, far
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

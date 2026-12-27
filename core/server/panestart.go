@@ -110,21 +110,15 @@ func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
 	}
 	env := s.paneEnv(id, a.wsID, token, a.env)
 	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）。
-	// 欄の中の shj は、kisui と一緒に配った shj を先に使う（PATH の先頭に足し、起動ファイルのあとにも入れ直す）
 	dirs := lookupPaneDirs()
-	var args []string
-	if len(a.argv) > 0 {
-		sh, args = a.argv[0], a.argv[1:]
-		env = withKisuiPath(env, dirs)
-	} else {
-		args, env = bundledShellWith(sh, shellEnv(sh, env), dirs)
-	}
-	t, err := s.terms.Start(id, apphost.TerminalOptions{Shell: sh, Args: args, Dir: a.dir, Env: env, Cols: a.cols, Rows: a.rows})
+	t, err := s.terms.Start(id, apphost.TerminalOptions{
+		Shell: sh, Argv: a.argv, Dir: a.dir, Env: withKisuiPath(env, dirs), Tools: dirs.tools(), Cols: a.cols, Rows: a.rows,
+	})
 	if err != nil {
 		return nil, err
 	}
 	started = true
-	s.log.Info("term created", "termId", id, "pid", t.State().PID, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
+	s.log.Info("term created", "termId", id, "pid", t.State().PID, "shell", sh, "command", len(a.argv) > 0, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return &pane{
 		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, prog: t,
 		mu: sync.Mutex{}, name: a.name, keepOnExit: a.keepOnExit, standIn: false,
@@ -251,9 +245,11 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 		return nil, serr
 	}
 	if err := s.panes.whileIn(p, func() error {
-		args, env := bundledShell(sh, shellEnv(sh, s.paneEnv(p.id, wsID, p.token, nil)))
+		dirs := lookupPaneDirs()
 		var err error
-		if st, err = p.prog.Restart(apphost.TerminalOptions{Shell: sh, Args: args, Dir: dir, Env: env, Cols: st.Cols, Rows: st.Rows}); err != nil {
+		if st, err = p.prog.Restart(apphost.TerminalOptions{
+			Shell: sh, Argv: nil, Dir: dir, Env: withKisuiPath(s.paneEnv(p.id, wsID, p.token, nil), dirs), Tools: dirs.tools(), Cols: st.Cols, Rows: st.Rows,
+		}); err != nil {
 			return err
 		}
 		// 始めたのはシェル。終わればペインを閉じる。alive のあとに外す（wsManager.programExited は、印・alive の順に見る）

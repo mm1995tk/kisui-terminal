@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,20 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
+
+// シェルを始めると、起動ファイルの包みと pbcopy・pbpaste をキャッシュに書き出す（shell.Command）。
+// ユーザーのキャッシュに書かないよう、テストの間だけのフォルダに向ける（Linux。macOS は ~/Library/Caches のまま）。
+func TestMain(m *testing.M) {
+	cache, err := os.MkdirTemp("", "kisui-terminal-test-cache-*")
+	if err == nil {
+		os.Setenv("XDG_CACHE_HOME", cache)
+	}
+	code := m.Run()
+	if cache != "" {
+		os.RemoveAll(cache)
+	}
+	os.Exit(code)
+}
 
 // host は、本体（core/server）の役。ペインの表と、Window に届いた term.output・term.title、ペインごとの term.exit を持つ。
 type host struct {
@@ -88,12 +103,18 @@ func (h *host) Exited(id string, _ apphost.Terminal, exit map[string]any) {
 	h.mu.Unlock()
 }
 
-// start は、/bin/sh をペイン id で始める（args があれば、その引数で）。
+// start は、/bin/sh をペイン id で始める（args があれば、その引数の sh のコマンド）。
 func (h *host) start(t *testing.T, id string, args ...string) *terminal {
 	t.Helper()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	x, err := h.mgr.Start(id, apphost.TerminalOptions{Shell: "/bin/sh", Args: args, Dir: t.TempDir(), Env: nil, Cols: 80, Rows: 24})
+	var argv []string
+	if len(args) > 0 {
+		argv = append([]string{"/bin/sh"}, args...)
+	}
+	x, err := h.mgr.Start(id, apphost.TerminalOptions{
+		Shell: "/bin/sh", Argv: argv, Dir: t.TempDir(), Env: nil, Tools: apphost.PaneTools{ShjDir: "", KisuiExe: ""}, Cols: 80, Rows: 24,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

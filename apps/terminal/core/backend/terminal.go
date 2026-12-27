@@ -31,6 +31,7 @@ import (
 	"github.com/creack/pty"
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/shell"
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/term"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
@@ -217,10 +218,24 @@ func (t *terminal) Busy() bool {
 	return pgrp != 0 && int(pgrp) != pid
 }
 
+// startProgram は、o のシェル（o.Argv があれば、そのコマンド）を新しい PTY で始める。
+func startProgram(o apphost.TerminalOptions) (*term.Session, error) {
+	run := term.Options{Shell: o.Shell, Args: nil, Dir: o.Dir, Env: o.Env, Cols: o.Cols, Rows: o.Rows}
+	if len(o.Argv) > 0 {
+		run.Shell, run.Args = o.Argv[0], o.Argv[1:]
+	} else {
+		if run.Shell == "" {
+			run.Shell = term.DefaultShell()
+		}
+		run.Args, run.Env = shell.Command(run.Shell, o.Env, o.Tools)
+	}
+	return term.Start(run)
+}
+
 // Start は o のプログラムを新しい PTY で始める。PTY の起動は apps/terminal/core/term が行い、読み出しと流量制御はここで持つ。
 // ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
 func (m *manager) Start(id string, o apphost.TerminalOptions) (apphost.Terminal, error) {
-	sess, err := term.Start(term.Options(o))
+	sess, err := startProgram(o)
 	if err != nil {
 		return nil, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}
@@ -258,7 +273,7 @@ func (m *manager) Start(id string, o apphost.TerminalOptions) (apphost.Terminal,
 
 // Restart は、終わったターミナルで o のプログラムを始める（出力と画面は続きから）。ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
 func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.TerminalState, error) {
-	sess, err := term.Start(term.Options(o))
+	sess, err := startProgram(o)
 	if err != nil {
 		return apphost.TerminalState{}, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}

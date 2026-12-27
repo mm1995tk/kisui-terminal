@@ -4,7 +4,7 @@ package cli
 // that has no microphone: it records from the microphone of the computer the
 // window runs on, through the "kisui serve" of the pane (core/server/mic.go,
 // #717). The arecord that kisui-terminal puts on the PATH of its terminals
-// (core/server/shellinit/bin/arecord) runs it, so that Claude Code's /voice
+// (apps/terminal/core/shell/init/bin/arecord) runs it, so that Claude Code's /voice
 // works in a terminal of a machine over ssh.
 //
 // It does only what Claude Code asks of arecord:
