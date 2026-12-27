@@ -12,14 +12,11 @@ import { POPUP_LABEL } from "./features/clipboard/history.ts";
 import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
 import { lang, setLang, T } from "./i18n/index.ts";
 import { browserStore } from "./infrastructure/storage/localStorage.ts";
-import { tauriBrowser } from "./infrastructure/tauri/browser.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
-import { tauriDbConfig } from "./infrastructure/tauri/dbConfig.ts";
 import {
   tauriDetachedTab,
   tauriTabRelay,
 } from "./infrastructure/tauri/detachedTab.ts";
-import { tauriDetachedPage } from "./infrastructure/tauri/detachedPage.ts";
 import { tauriRestoreDetached } from "./infrastructure/tauri/restoreDetached.ts";
 import {
   tauriDetach,
@@ -30,11 +27,6 @@ import {
   tauriTermRelay,
 } from "./infrastructure/tauri/detachedTerm.ts";
 import type { DetachedWindowOs } from "./ui/detached-window/page.tsx";
-import {
-  tauriDbRelay,
-  tauriDetachedDb,
-} from "./infrastructure/tauri/detachedDb.ts";
-import { tauriExportFile } from "./infrastructure/tauri/export.ts";
 import {
   listClipboardHistory,
   tauriClipboardPopup,
@@ -52,11 +44,15 @@ import {
   uiLanguage,
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
+import {
+  setAppStyles,
+  tauriDetachedTabApps,
+  tauriTabApps,
+} from "./registry/os.ts";
 import type { Ports } from "./ui/ports.ts";
 import { holdKeys } from "./panes/createPaneFocus.ts";
 import { DEFAULT_PANE_GAP, setPaneGap } from "./panes/gap.ts";
 import { setDialogKeys } from "#ui-kit/components/dialogKeys.ts";
-import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
 import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
 import { startWindowGround } from "./ui/modules/window-ground/ground.ts";
 import {
@@ -112,10 +108,7 @@ async function readPaneGap() {
 }
 if (label !== POPUP_LABEL) {
   await readPaneGap();
-  document.documentElement.style.setProperty(
-    "--pane-page-inset",
-    `${PAGE_INSET}px`,
-  );
+  setAppStyles(document.documentElement);
 }
 /** Window の地（後ろのデスクトップか画像）を決め、外観（ライト・ダーク）を画面に伝える */
 const ground = await startWindowGround(
@@ -136,8 +129,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   const os: DetachedWindowOs = {
     // どの中身が、どの場所にあるか（Main Window の画面が渡す）
     tab: tauriDetachedTab(label),
-    page: tauriDetachedPage(label),
-    db: (tab) => tauriDetachedDb(label, tab),
+    tabApps: tauriDetachedTabApps(label),
     request: tauriDetachedRequest(),
     ground,
   };
@@ -184,12 +176,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     detach: tauriDetach,
     restoreDetached: tauriRestoreDetached,
     store: browserStore(),
-    tabApps: {
-      browser: tauriBrowser,
-      saveFile: tauriExportFile,
-      dbConfig: tauriDbConfig,
-      dbRelay: tauriDbRelay,
-    },
+    tabApps: tauriTabApps,
     clipboard: tauriClipboard,
     clipboardHistory: listClipboardHistory,
     mic: microphone,

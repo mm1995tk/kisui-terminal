@@ -1,5 +1,5 @@
 // Main Window の画面の側の、Detached Window に置いた Database tab の中継（detachedRelay.ts の DbRelay）を、Database tab の
-// 持ち物（controller.ts）につなぐ（#611）。作るのは features/compose.ts。画面にも Tauri にも触らない。
+// 持ち物（controller.ts）につなぐ（#611）。作るのは、App の登録表 registry/tabApps.ts。画面にも Tauri にも触らない。
 import {
   createEffect,
   createSignal,

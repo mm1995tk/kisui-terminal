@@ -10,12 +10,12 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
-import type { Placement } from "#apps/browser/features/os.ts";
-import type { PageAnswer, PageAsk } from "#apps/browser/features/pageAsk.ts";
-import { samePlace } from "#apps/browser/features/placement.ts";
-import { groundPath, placeIn, type Bounds } from "#apps/browser/ui/overlay.ts";
-import { releaseScreenKeys } from "#apps/browser/ui/pageKeys.ts";
+import type { DetachedPageOs } from "../../features/detachedPage.ts";
+import type { Placement } from "../../features/os.ts";
+import type { PageAnswer, PageAsk } from "../../features/pageAsk.ts";
+import { samePlace } from "../../features/placement.ts";
+import { groundPath, placeIn, type Bounds } from "../overlay.ts";
+import { releaseScreenKeys } from "../pageKeys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;

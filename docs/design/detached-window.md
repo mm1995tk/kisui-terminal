@@ -452,10 +452,11 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 ## 画面のコードの置き場
 
 - `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui-kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
+- `ui/gui/src/registry/detached.tsx`：Detached Window に出す、内蔵ブラウザのページと DB のタブ。画面（`ui/detached-window/`）は、これを通してだけ App を使う。ページの部品は `apps/browser/ui/detached/`。
 - `ui/gui/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
-- `apps/browser/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `ui/gui/src/infrastructure/tauri/detachedPage.ts`。
+- `apps/browser/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `apps/browser/infrastructure/detachedPage.ts`。
 - `ui/gui/src/ui/modules/apps/servePanes.tsx`：`kisui serve` が持つペインを、Pane の土台に渡す形にする。枠と帯は `ProgramPane.tsx`、中を描くのは登録した App の部品（`apps/terminal/ui/TerminalView.tsx`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `programView.ts` の `ProgramOutside` で渡す。
 - `ui/gui/src/features/serve-panes/detachedTerminal.ts`・`detachedKeys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
 - `ui/gui/src/features/serve-panes/detachedRelay.ts`：Detached Window に置いた Terminal tab の中継。Detached Window の画面の側（`DetachedTermClient`）と、Main Window の画面の側（`TermRelay`）と、殻に頼むことの受け口（`DetachedTermOs`・`TermRelayOs`）。本物は `ui/gui/src/infrastructure/tauri/detachedTerm.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）。
 - `apps/db/ui/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`apps/db/ui/DetachedDbApp.tsx`）の両方が使う。
-- `apps/db/features/detachedRelay.ts`：Detached Window に置いた Database tab の中継。Detached Window の画面の側（`DetachedDbClient`）と、Main Window の画面の側（`DbRelay`）と、殻に頼むことの受け口（`DetachedDbOs`・`DbRelayOs`）。本物は `ui/gui/src/infrastructure/tauri/detachedDb.ts`。Main Window の画面の側を Database tab の持ち物につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）、Detached Window の画面の側の持ち物は `detachedDb.ts`。
+- `apps/db/features/detachedRelay.ts`：Detached Window に置いた Database tab の中継。Detached Window の画面の側（`DetachedDbClient`）と、Main Window の画面の側（`DbRelay`）と、殻に頼むことの受け口（`DetachedDbOs`・`DbRelayOs`）。本物は `apps/db/infrastructure/detachedDb.ts`。Main Window の画面の側を Database tab の持ち物につなぐのは `detachedRelayStore.ts`（`registry/tabApps.ts` が作る）、Detached Window の画面の側の持ち物は `detachedDb.ts`。

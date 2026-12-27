@@ -21,7 +21,7 @@
 //   ものを捨てる。Main Window の画面は、今の client でない操作を捨てる。
 //
 // DOM も Tauri も Solid も使わない。殻とのやりとりは受け口（DetachedDbOs・DbRelayOs）で受け取り、本物は
-// infrastructure/tauri/detachedDb.ts にある。
+// apps/db/infrastructure/detachedDb.ts にある。
 
 import { Batcher } from "#gui/features/batcher.ts";
 import type { DbRun, RunInto } from "./results.ts";

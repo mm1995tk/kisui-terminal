@@ -14,7 +14,7 @@ import type {
   FromDetachedDb,
   Refused,
   ToDetachedDb,
-} from "#apps/db/features/detachedRelay.ts";
+} from "../features/detachedRelay.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）にある Database tab `tab` の DetachedDbOs。 */
 export function tauriDetachedDb(label: string, tab: string): DetachedDbOs {

@@ -11,13 +11,14 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 ## 依存の向き
 
 ```text
-起動の入り口（ui/gui/src/index.tsx と、そこから組み立てる画面）
+起動の入り口（App の登録表 ui/gui/src/registry/ と、それを使う Window の画面）
     │            │
     ▼            ▼
    App ────▶  ui/gui/src/panes/
 ```
 
 - `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`ui/gui/src/panes/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
+- `ui/gui/src/` で App を知るのは、登録表 `registry/` だけ（`ui/gui/src/architecture.test.ts` が見張る）。
 - App は `ui/gui/src/panes/` の取り決め（`ui/gui/src/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
 - 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
 - App からは `#gui/panes/…` で読む（`package.json` の `imports`）。
@@ -99,7 +100,7 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 
 ### Pane の上の端の帯
 
-Tab に置く App（`content/apps/registry.tsx` の `createTabApps` に登録したもの。DB と内蔵ブラウザ）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
+Tab に置く App（`ui/gui/src/registry/views.tsx` の `createTabApps` に登録したもの。DB と内蔵ブラウザ）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
 
 | 部分         | 描くもの                                                                                                                                 | 描く人 |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -139,10 +140,10 @@ App は、自分のいるワークスペースのコンテキストと Global co
 
 Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイルの別のプロセスで動かす。画面を描く Window のコードとは、JSON のメッセージでやりとりする（[gui-protocol.md](gui-protocol.md) の「App のペイン」）。`apps/<名前>/` に置き、2 か所に登録する。
 
-| 登録する所                                                           | 書くこと                                             |
-| -------------------------------------------------------------------- | ---------------------------------------------------- |
-| `cmd/kisui/main.go` の `apps`                                        | 名前 → `Run`（`apps/<名前>/app` のもの）             |
-| `ui/gui/src/ui/main-window/content/apps/registry.tsx` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
+| 登録する所                                     | 書くこと                                             |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| `cmd/kisui/main.go` の `apps`                  | 名前 → `Run`（`apps/<名前>/app` のもの）             |
+| `ui/gui/src/registry/views.tsx` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
 
 ```text
 cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
@@ -218,7 +219,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 ### 木の持ち主
 
 - 並べていないターミナルのタブの木は、`ui/gui/src/features/serve-panes/layouts.ts` の `MachineLayouts` が持つ。
-- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`content/apps/registry.tsx`）の `PROGRAM_APP` から受け取り、描く部品（`TerminalView.tsx`）が自分のものに戻す。
+- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`ui/gui/src/registry/views.tsx`）の `PROGRAM_APP` から受け取り、描く部品（`TerminalView.tsx`）が自分のものに戻す。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 
@@ -233,7 +234,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`PanesDialog.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/ui/main-window/tab-window/appWindows.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
+ペインの Dialog（`PanesDialog.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `ui/gui/src/registry/views.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。

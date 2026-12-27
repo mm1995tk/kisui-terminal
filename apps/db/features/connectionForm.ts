@@ -46,7 +46,7 @@ export type DbConnectionEdit =
   | { kind: "update"; name: string; connection: DbConnectionFields }
   | { kind: "remove"; name: string };
 
-/** 殻に頼むこと（本物は infrastructure/tauri/dbConfig.ts）。 */
+/** 殻に頼むこと（本物は apps/db/infrastructure/dbConfig.ts）。 */
 export interface DbConfigFiles {
   list(): Promise<LocalDbConnections>;
   edit(e: DbConnectionEdit): Promise<LocalDbConnections>;
