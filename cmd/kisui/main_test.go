@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -173,7 +174,15 @@ func TestHandoverKeepsRealTerminal(t *testing.T) {
 	w.call(t, "server.handover", map[string]any{"executable": executable(t)}, &next)
 	t.Cleanup(func() {
 		_ = syscall.Kill(next.PID, syscall.SIGTERM)
-		servertest.WaitFor(t, "the end of the new serve", func() bool { return syscall.Kill(next.PID, 0) != nil })
+		// Not by its PID: it is a child of nobody here, and stays a zombie
+		// where the init of the container reaps nothing.
+		servertest.WaitFor(t, "the end of the new serve", func() bool {
+			c, err := net.Dial("unix", sock)
+			if err == nil {
+				_ = c.Close()
+			}
+			return err != nil
+		})
 	})
 
 	w2 := window{conn: nil, notes: nil, term: w.term}
