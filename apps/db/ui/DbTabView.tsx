@@ -296,6 +296,15 @@ function DataView(props: {
     const f = tab()?.failure;
     return f?.kind === "error" ? f : undefined;
   };
+  /**
+   * 見出しを押したときの動き（並べ替えられない結果・実行している間は undefined）。JSX の中に条件を書かない：Solid は JSX の条件を
+   * 読むたびに memo にするので、押したとき（持ち主の無い所）に読むと memo が消えずに残り、表を外した後に古い結果を読んで投げる
+   * （結果の場所が「実行中…」のまま止まる）。
+   */
+  const onSort = () => {
+    const r = tab()?.result;
+    return r && !busy() && sortable(r) ? props.onSort : undefined;
+  };
   return (
     <>
       <div
@@ -332,7 +341,7 @@ function DataView(props: {
                 mac={props.mac}
                 onCopy={props.onCopyCells}
                 sort={tab()?.page?.sort}
-                onSort={busy() || !sortable(r()) ? undefined : props.onSort}
+                onSort={onSort()}
                 tab={props.run.active}
               />
             )}
