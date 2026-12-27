@@ -9,8 +9,8 @@
 import type { Cell } from "../features/geometry.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
 
-/** 文章の行の高さ（px）。ターミナルの行と同じ。editor.css の --ed-row にも渡す。 */
-export const ROW_PX = 14;
+/** 文章の行の高さ（px）。editor.css の --ed-row にも渡す。 */
+export const ROW_PX = 17;
 
 /** n 桁の幅（CSS の長さ）。半角 1 文字の幅は、fitCell が測って --ed-ch に入れる。 */
 export const inCols = (n: number): string => `calc(${n} * var(--ed-ch))`;

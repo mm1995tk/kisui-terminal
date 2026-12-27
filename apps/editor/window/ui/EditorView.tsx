@@ -23,7 +23,6 @@ import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
-import { BarView } from "./BarView.tsx";
 import { EditorUiContext, type EditorUi } from "./context.ts";
 import { fitCell, measureCell, ROW_PX } from "./cellSize.ts";
 import { createBorders } from "./createBorders.ts";
@@ -37,7 +36,8 @@ import { createShapes } from "./createShapes.ts";
 import { createSizeReport } from "./createSizeReport.ts";
 import { createTexts } from "./createTexts.ts";
 import { doOutside } from "./doOutside.ts";
-import { Foot } from "./Foot.tsx";
+import { Caution } from "./Caution.tsx";
+import { FootArea } from "./StatusBar.tsx";
 import { onNextFrame } from "./nextFrame.ts";
 import { offerSide } from "./offerSide.ts";
 import { MainArea } from "./Panes.tsx";
@@ -137,7 +137,7 @@ function Screen(
     boxOf,
     text: texts.text,
     focused: () => focusedText(activePane(main())),
-    moveTo: (x, y) => typing.moveTo(x, y),
+    moveTo: (x, y, like) => typing.moveTo(x, y, like),
   });
   const { composing, setCompose, came } = createComposing();
   const activeShown = () => {
@@ -262,7 +262,7 @@ function Screen(
         style={vars()}
         onMouseDown={keepFocus}
       >
-        <For each={heads().rest}>{(b) => <BarView bar={b} />}</For>
+        <For each={heads().rest}>{(b) => <Caution bar={b} />}</For>
         <div class="ed-mid" ref={mid}>
           <SplitPane
             border="side"
@@ -277,8 +277,8 @@ function Screen(
             }
           />
         </div>
-        <Foot
-          bars={shapes.foot()}
+        <FootArea
+          foot={shapes.foot()}
           cmdline={row("cmdline")}
           confirm={row("confirm")}
           ref={(el) => (foot = el)}

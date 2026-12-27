@@ -43,6 +43,23 @@ export interface Bar {
   bg: Color;
   shrink: number;
   give?: Give;
+  /** right がキーの案内なら、それを分けたもの */
+  keys?: Slice<Hint>;
+  /** right が、押すと切り替わる印なら、それを分けたもの */
+  choice?: Choice;
+}
+
+/** キーと、それがすること。 */
+export interface Hint {
+  key?: string;
+  name: string;
+}
+
+/** names のうち、on 番目を選んでいる。どれを押しても、送る操作は do。 */
+export interface Choice {
+  names: readonly string[];
+  on: number;
+  do: string;
 }
 
 /** 差分のどちら側か。 */
@@ -166,6 +183,14 @@ export interface TextView {
   images?: Slice<Image>;
   /** ポップアップの中の文章の幅（桁）。無ければ、行の一番長いものに合わせる */
   cols?: number;
+  /** ファイルを開く前の画面。行（lines）と同じことを、分けたもの */
+  start?: Start;
+}
+
+/** ファイルを開く前の画面：名前と、始めるためのキー。 */
+export interface Start {
+  title: string;
+  keys: Slice<Hint>;
 }
 
 export type Fold = "" | "open" | "closed";
@@ -233,6 +258,27 @@ export interface ListItem {
   /** 次のキーを待つグループ */
   group?: boolean;
   toggle?: Toggle;
+  about?: About;
+}
+
+/** 診断の重さ。 */
+export type Grave = "" | "error" | "warning" | "info" | "hint";
+
+/** 項目の指すもの。項目の label と detail は、これを 1 行の文にしたもの。 */
+export interface About {
+  /** ファイル */
+  path?: string;
+  /** その中の行（1 から） */
+  line?: number;
+  /** 記号の種類（補完の kind と同じ名前） */
+  kind?: string;
+  grave?: Grave;
+  /** label の先頭の、場所を言う文字（コードポイント）の数 */
+  lead?: number;
+  /** 名前の隣に出すもの：フォルダ、囲んでいる型、行の中身 */
+  in?: string;
+  /** detail がキー */
+  keys?: boolean;
 }
 
 /** 項目の並び（ポップアップの中だけ）。items は、全部の total 個のうち top から。active は items の中の位置（無ければ -1）。 */
@@ -306,6 +352,64 @@ export interface Popup {
   fields?: Slice<Field>;
   body?: Slice<View>;
   hint?: string;
+  /** title の後ろに出すもの */
+  more?: string;
+  /** 効くキー。hint がキーの案内なら、それを分けたもの */
+  keys?: Slice<Hint>;
+  /** 一覧のキーの前に打ったキーと、それが開いたもの（キーの案内） */
+  from?: Hint;
+  /** ホバーの文章を、折り返さずに分けたもの */
+  sections?: Slice<Section>;
+}
+
+/** ホバーの 1 つの部分。 */
+export interface Section {
+  title: string;
+  /** 見出しの隣に出すもの（診断の重さ） */
+  tag?: Span;
+  /** キーが効く部分か */
+  current?: boolean;
+  /** 今コピーした */
+  copied?: boolean;
+  /** キーが効く部分にする操作と、コピーする操作（do） */
+  focus: string;
+  copy: string;
+  blocks: Slice<Block>;
+}
+
+/** コードの行か、1 つの段落。 */
+export interface Block {
+  code?: boolean;
+  lines: readonly Slice<Span>[];
+}
+
+/** 画面の下に出すもの。bars は、同じことを帯にしたもの。keys は差分モードのキーの行。古い shj は bars だけを送る。 */
+export interface Foot {
+  bars: Slice<Bar>;
+  keys?: Slice<Hint>;
+  status?: Status;
+}
+
+/** 状態行。そこで聞く問いは、ポップアップの confirm で届く。 */
+export interface Status {
+  mode?: string;
+  /** モードの色 */
+  color?: Color;
+  /** 打ちかけのキー */
+  pending?: string;
+  tour?: string;
+  /** フォルダと、今いる区画のこと */
+  marks?: Slice<string>;
+  branch?: string;
+  errors?: number;
+  warnings?: number;
+  msg?: string;
+  /** msg が、うまくいかなかったこと */
+  err?: boolean;
+  /** msg の代わりに出すキーの案内 */
+  keys?: Slice<Hint>;
+  /** 右端に出すもの */
+  facts?: Slice<string>;
 }
 
 // ---- 画面に届くもの ----
@@ -378,7 +482,7 @@ export type FromEditor =
   | { t: "hello"; v: number }
   | { t: "colors"; colors: Readonly<Record<string, string>> }
   | { t: "head"; bars: Slice<Bar> }
-  | { t: "foot"; bars: Slice<Bar> }
+  | ({ t: "foot" } & Foot)
   | { t: "side"; view: View | null }
   | { t: "main"; view: View | null }
   | { t: "popups"; popups: Slice<Popup> }

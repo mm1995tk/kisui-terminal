@@ -1,8 +1,7 @@
-import { createEffect, createMemo, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, type JSX } from "solid-js";
 
 import { leftOf } from "../features/popups.ts";
 import type { Line, TextView } from "../features/wire.ts";
-import { BarView } from "./BarView.tsx";
 import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 import { rowEl, underEl, type RowLook } from "./rowDom.ts";
@@ -15,7 +14,7 @@ function signOf(line: Line): string {
   return line.bg === "diff.del.bg" ? "-" : "";
 }
 
-/** ポップアップの中の文章。届いた行をそのまま並べる（スクロールは shj が持つ）。 */
+/** ポップアップの中の文章。届いた行をそのまま並べる（スクロールは shj が持つ）。見出しは、置く側が描く。 */
 export function PopupText(props: { view: TextView }): JSX.Element {
   const ui = useEditorUi();
   let host!: HTMLDivElement;
@@ -34,9 +33,10 @@ export function PopupText(props: { view: TextView }): JSX.Element {
       : 0;
     // 検索に合った所が見えるように、行をそろえてずらす
     const cols = Math.floor(host.clientWidth / ui.cell.w) - digits - 3;
-    const left = view.edit
-      ? Math.max(0, ...lines().map((l) => leftOf(l.t ?? [], cols)))
-      : 0;
+    const left =
+      view.edit && cols > 0
+        ? Math.max(0, ...lines().map((l) => leftOf(l.t ?? [], cols)))
+        : 0;
     host.replaceChildren(
       ...lines().map((line) => {
         const el = document.createElement("div");
@@ -49,7 +49,7 @@ export function PopupText(props: { view: TextView }): JSX.Element {
           const lead = document.createElement("span");
           lead.className = "ed-lead";
           lead.textContent = view.edit
-            ? `${(sign ? "" : String(line.no + 1)).padStart(digits)} ${sign || "│"} `
+            ? `${(sign ? "" : String(line.no + 1)).padStart(digits)} ${sign || " "} `
             : `${sign || " "} `;
           el.append(lead);
         }
@@ -75,14 +75,13 @@ export function PopupText(props: { view: TextView }): JSX.Element {
 
   return (
     <div
-      class="ed-popup-text"
+      class="ed-popup-text ed-mono"
       data-fit={props.view.cols ? "" : undefined}
       // 左右に 1 桁ずつ空ける
       style={{
         width: props.view.cols ? inCols(props.view.cols + 2) : undefined,
       }}
     >
-      <Show when={props.view.head}>{(h) => <BarView bar={h()} />}</Show>
       <div class="ed-popup-rows" ref={host} />
     </div>
   );

@@ -29,8 +29,8 @@ const cell = { w: 7, h: 14 };
 const port = { top: 140, left: 21, height: 700, width: 700, gutter: 6 };
 
 describe("行・桁と px", () => {
-  it("行番号の幅は、一番大きい番号の桁数 + 2", () => {
-    assert.equal(gutterCols(edit), 6);
+  it("行番号の幅は、一番大きい番号の桁数 + 5", () => {
+    assert.equal(gutterCols(edit), 9);
     assert.equal(gutterCols(undefined), 0);
   });
 

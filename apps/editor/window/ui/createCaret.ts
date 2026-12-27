@@ -22,8 +22,8 @@ export function createCaret(o: {
   text: EditorUi["text"];
   /** キーを受けている文章 */
   focused(): TextView | undefined;
-  /** 打つ所を、画面の左上から (x, y) px へ動かす */
-  moveTo(x: number, y: number): void;
+  /** 打つ所を、画面の左上から (x, y) px へ動かす。like があれば、字の大きさをその要素に合わせる */
+  moveTo(x: number, y: number, like?: HTMLElement): void;
 }): Caret {
   /** キーを受けている入力欄のカーソル。後のものほど上 */
   const fields: HTMLElement[] = [];
@@ -31,7 +31,7 @@ export function createCaret(o: {
     const field = fields.at(-1);
     if (field) {
       const b = o.boxOf(field);
-      o.moveTo(b.left, b.top);
+      o.moveTo(b.left, b.top, field);
       return;
     }
     const v = o.focused();

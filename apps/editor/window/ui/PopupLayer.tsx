@@ -3,31 +3,20 @@ import {
   createMemo,
   createSignal,
   For,
-  Index,
-  Match,
   onCleanup,
   onMount,
   Show,
-  Switch,
   type JSX,
 } from "solid-js";
 
 import { columnOf, placeAt, spot } from "../features/geometry.ts";
-import { hintParts, onRow, pressesThrough } from "../features/popups.ts";
-import type {
-  AtText,
-  ListView,
-  Popup,
-  PopupName,
-  SplitView,
-  TextView,
-  View,
-} from "../features/wire.ts";
+import { onRow, pressesThrough } from "../features/popups.ts";
+import type { AtText, Popup, PopupName } from "../features/wire.ts";
 import { T } from "#gui/i18n/index.ts";
+import { glass } from "#gui/ui/components/Glass.tsx";
 import { useEditorUi } from "./context.ts";
-import { FieldView, LabeledField } from "./FieldView.tsx";
-import { ListBody } from "./ListBody.tsx";
-import { PopupText } from "./PopupText.tsx";
+import { PopupBody } from "./popups/PopupBody.tsx";
+import "./popups/popups.css";
 
 /** 重ねて出すもの。後のものほど上に置く。 */
 export function PopupLayer(props: { popups: readonly Popup[] }): JSX.Element {
@@ -48,6 +37,18 @@ export function PopupLayer(props: { popups: readonly Popup[] }): JSX.Element {
       }}
     </For>
   );
+}
+
+/** ポインタの下の、中身のはみ出した入れ物が、ホイールの向きにまだ動けるか。 */
+function scrollsItself(e: WheelEvent): boolean {
+  const frame = e.currentTarget as HTMLElement;
+  let el = e.target as HTMLElement | null;
+  for (; el && el !== frame; el = el.parentElement) {
+    const room = el.scrollHeight - el.clientHeight;
+    if (room <= 1 || getComputedStyle(el).overflowY !== "auto") continue;
+    if (e.deltaY < 0 ? el.scrollTop > 0 : el.scrollTop < room - 1) return true;
+  }
+  return false;
 }
 
 /** ポップアップ 1 つ。枠と広さは名前で、置き方は at で決まる。 */
@@ -82,6 +83,7 @@ function PopupBox(props: { popup: Popup }): JSX.Element {
   };
   let rest = 0;
   const onWheel = (e: WheelEvent) => {
+    if (scrollsItself(e)) return;
     rest += e.deltaMode === 0 ? e.deltaY / ui.cell.h : e.deltaY;
     const by = Math.trunc(rest);
     rest -= by;
@@ -214,9 +216,11 @@ function Hung(props: {
       const x =
         box.left +
         (props.name === "card" ? Math.max(0, p.x - 4 * cell.w) : p.x);
+      // 広い側に入る高さまでにする。中身がはみ出せば、中でスクロールする
+      const most = Math.max(top - room.top, room.bottom - bottom);
+      el.style.setProperty("--ed-most", `${Math.floor(most)}px`);
       const at = placeAt({ x, top, bottom }, s, room, !!above);
       el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
-      el.style.height = `${Math.floor(at.height)}px`;
     };
     place();
     onCleanup(text.surface.follow(place));
@@ -269,7 +273,7 @@ function Bubble(props: { at: AtText; children: JSX.Element }): JSX.Element {
   );
 }
 
-/** 枠と中身。中身は、見出し・入力欄・形・案内の順に並べる。 */
+/** 枠。中身は、名前ごとの部品が描く。 */
 function Frame(props: {
   popup: Popup;
   onDown: (e: PointerEvent) => void;
@@ -278,12 +282,11 @@ function Frame(props: {
   onLeave: (e: PointerEvent) => void;
 }): JSX.Element {
   const { name } = props.popup;
-  const body = () => props.popup.body ?? [];
-  const text = () => body().find((v): v is TextView => v.kind === "text");
   return (
     <div
       class="ed-popup ed-frame"
       data-name={name}
+      {...glass("float", "small")}
       role={
         name === "completion" || name === "signature" ? undefined : "dialog"
       }
@@ -293,129 +296,7 @@ function Frame(props: {
       onWheel={props.onWheel}
       onPointerLeave={props.onLeave}
     >
-      <Show when={props.popup.title}>
-        <div class="ed-popup-title">{props.popup.title!.trim()}</div>
-      </Show>
-      <Show when={props.popup.fields?.length}>
-        <Fields popup={props.popup} />
-      </Show>
-      <Show when={name === "composer" && props.popup.hint}>
-        <div class="ed-hint">{props.popup.hint}</div>
-      </Show>
-      <Index each={body()}>
-        {(v, i) => (
-          <Part view={v()} name={name} index={listsIn(body().slice(0, i))} />
-        )}
-      </Index>
-      <Show when={name !== "composer" && (props.popup.hint || more(text()))}>
-        <Foot name={name} hint={props.popup.hint ?? ""} at={more(text())} />
-      </Show>
-    </div>
-  );
-}
-
-/** 入力欄。検索では枠に入れる。全文検索は 1 行に 2 つずつ並べて、名前を枠に付ける。 */
-function Fields(props: { popup: Popup }): JSX.Element {
-  return (
-    <div class="ed-fields">
-      <For each={props.popup.fields}>
-        {(f) => (
-          <Show
-            when={props.popup.name === "search" || props.popup.name === "find"}
-            fallback={<LabeledField field={f} />}
-          >
-            <div class="ed-boxed" data-focused={f.focused ? "" : undefined}>
-              <Show when={props.popup.name === "search"}>
-                <span class="ed-boxed-label">{f.label}</span>
-              </Show>
-              <FieldView field={f} />
-            </div>
-          </Show>
-        )}
-      </For>
-    </div>
-  );
-}
-
-/** 形の並び vs の中の、項目の並びの数。 */
-function listsIn(vs: readonly View[]): number {
-  let n = 0;
-  for (const v of vs) {
-    if (v.kind === "list") n++;
-    if (v.kind === "split") n += listsIn([v.first, v.second]);
-  }
-  return n;
-}
-
-/** 中の形 1 つ。index は、この前にある項目の並びの数。 */
-function Part(props: {
-  view: View;
-  name: PopupName;
-  index: number;
-}): JSX.Element {
-  return (
-    <Switch>
-      <Match when={props.view.kind === "text"}>
-        <PopupText view={props.view as TextView} />
-      </Match>
-      <Match when={props.view.kind === "list"}>
-        <ListBody
-          view={props.view as ListView}
-          name={props.name}
-          index={props.index}
-        />
-      </Match>
-      <Match when={props.view.kind === "split" && (props.view as SplitView)}>
-        {(v) => (
-          <div class="ed-popup-split">
-            <Part view={v().first} name={props.name} index={props.index} />
-            <Part
-              view={v().second}
-              name={props.name}
-              index={props.index + listsIn([v().first])}
-            />
-          </div>
-        )}
-      </Match>
-    </Switch>
-  );
-}
-
-/** 文章が長くて一部だけを出しているとき、どこを出しているか。全部出していれば空。 */
-function more(t: TextView | undefined): string {
-  const n = t?.lines?.length ?? 0;
-  const [top, total] = [t?.top ?? 0, t?.total ?? 0];
-  if (!t || total <= n) return "";
-  return `${top > 0 ? "↑ " : ""}${top + n}/${total}${top + n < total ? " ↓" : ""}`;
-}
-
-/** 下の案内と、文章のどこを出しているか。 */
-function Foot(props: {
-  name: PopupName;
-  hint: string;
-  at: string;
-}): JSX.Element {
-  return (
-    <div class="ed-popup-foot">
-      <Show
-        when={props.name === "hover"}
-        fallback={<span class="ed-hint">{props.hint}</span>}
-      >
-        <span class="ed-hint">
-          <For each={hintParts(props.hint)}>
-            {(p) => (
-              <span>
-                {p.name}
-                <Show when={p.key}>
-                  {": "}
-                  <b>{p.key}</b>
-                </Show>
-              </span>
-            )}
-          </For>
-        </span>
-      </Show>
-      <span class="ed-hint">{props.at}</span>
+      <PopupBody popup={props.popup} />
     </div>
   );
 }

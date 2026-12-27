@@ -60,9 +60,12 @@ export function rowEl(line: Line, look: RowLook): HTMLDivElement {
   if (line.cut) el.append("…");
   if (line.ul?.length) el.append(...marks("ed-ul", line.ul, spans));
   if (line.after) {
-    const after = spans.make(line.after);
+    // 色の付いた札にするので、文の先頭の印（●）は出さない
+    const after = spans.make({
+      ...line.after,
+      s: line.after.s.trim().replace(/^● /, ""),
+    });
     after.classList.add("ed-after");
-    if (!/^\s/.test(line.after.s)) after.style.marginLeft = inCols(3);
     // 見えている幅で切る。文章の幅（横のスクロール）には数えない
     after.style.setProperty("--ed-from", inCols(line.w));
     el.append(after);
@@ -76,12 +79,17 @@ export function rowEl(line: Line, look: RowLook): HTMLDivElement {
   return el;
 }
 
+/** 差分の左右をそろえるために空けた行か。 */
+const isFiller = (line: Line, side: DiffSide): boolean =>
+  line.no < 0 && line.bg === "side.bg" && (side === "old" || side === "new");
+
 /** 行の地と、検索に合った所・差分の変わった所。無ければ undefined。 */
 export function underEl(line: Line, look: RowLook): HTMLDivElement | undefined {
   const bg = line.note ? "mark.bg" : line.bg;
   if (!bg && !line.m?.length) return undefined;
   const el = div("ed-under-row");
-  el.style.background = colorOf(look.spans.colors, bg) ?? "";
+  if (isFiller(line, look.side)) el.classList.add("ed-filler");
+  else el.style.background = colorOf(look.spans.colors, bg) ?? "";
   el.append(...marks("ed-mark", line.m ?? [], look.spans));
   return el;
 }
@@ -109,7 +117,7 @@ export function gutterEl(
     if (!r) return;
     const top = `${i * cell.h}px`;
     const bg = r.line.note ? "mark.bg" : r.line.bg;
-    if (bg) {
+    if (bg && !isFiller(r.line, look.side)) {
       const tint = div("ed-tint");
       tint.style.top = top;
       tint.style.background = colorOf(spans.colors, bg) ?? "";

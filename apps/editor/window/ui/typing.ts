@@ -123,11 +123,12 @@ export class Typing {
   }
 
   /** 打ちかけの字と IME の窓を出す所（画面の左上から。px）。 */
-  moveTo(x: number, y: number): void {
+  moveTo(x: number, y: number, like?: HTMLElement): void {
     const at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     if (at === this.wasAt || this.composing) return;
     this.wasAt = at;
     this.el.style.transform = at;
+    this.el.style.font = like ? getComputedStyle(like).font : "";
     this.nudge();
   }
 
