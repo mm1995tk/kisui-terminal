@@ -4,6 +4,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { JSX } from "solid-js";
 import { fn } from "storybook/test";
 
+import type { PaneView } from "#gui/panes/app.ts";
+import { AppPane } from "#gui/ui/modules/apps/AppPane.tsx";
 import {
   diff,
   editing,
@@ -21,6 +23,19 @@ import { fakeEditor, type Scene } from "./fakeEditor.ts";
 /** 返事が遅れる時間（ms）。ssh の先のマシンの往復より長くして、スクロールが返事を待たないことを見る。 */
 const DELAY_MS = 100;
 
+/** 1 つだけ出している Pane */
+const VIEW: PaneView = {
+  active: () => true,
+  hidden: () => false,
+  behind: () => false,
+  leaving: () => false,
+  settled: () => true,
+  place: () => ({ inset: "0" }),
+  onFocus() {},
+  focusRef() {},
+  onDrawn() {},
+};
+
 const MACHINE = { label: "dev-vm", color: "#f59e0b" };
 
 function Demo(props: {
@@ -33,11 +48,8 @@ function Demo(props: {
       window.dispatchEvent(new CustomEvent("editor-sent", { detail: m })),
   });
   return (
-    <div
-      class="pane"
-      style={{ position: "relative", display: "flex", height: "100vh" }}
-    >
-      <EditorView
+    <div style={{ position: "relative", height: "100vh" }}>
+      <AppPane
         pane={{
           id: "x1",
           kind: "app",
@@ -47,6 +59,9 @@ function Demo(props: {
           size: 0,
         }}
         port={port}
+        views={{ editor: EditorView }}
+        view={VIEW}
+        machine={props.machine}
         context={() => NO_CONTEXT}
         outside={{
           copy: fn(),
@@ -55,12 +70,7 @@ function Demo(props: {
           terminal: fn(async () => {}),
           store: undefined,
         }}
-        active
-        machine={props.machine}
-        focusRef={() => {}}
-        closeRef={() => {}}
-        onDrawn={() => {}}
-        onTitle={() => {}}
+        onClose={() => {}}
       />
     </div>
   );

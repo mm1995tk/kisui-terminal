@@ -12,6 +12,7 @@ import { editing } from "#apps/editor/window/ui/editorScenes.ts";
 import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import { fakeEditor } from "#apps/editor/window/ui/fakeEditor.ts";
 import type { TreeNode, View } from "#apps/editor/window/features/wire.ts";
+import { AppPane } from "../../modules/apps/AppPane.tsx";
 import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
 import { MainWindowLayout } from "../layout.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -166,48 +167,39 @@ function Demo(props: {
   const editor: PaneContent = {
     id: "editor",
     render: (view) => (
-      <div
-        class="pane"
-        data-active=""
-        style={{
-          position: "absolute",
-          display: "flex",
-          "box-sizing": "border-box",
-          ...view.place(),
+      <AppPane
+        pane={{
+          id: "x1",
+          kind: "app",
+          app: "editor",
+          path: "/work/main.go",
+          mime: "",
+          size: 0,
         }}
-      >
-        <EditorView
-          pane={{
-            id: "x1",
-            kind: "app",
-            app: "editor",
-            path: "/work/main.go",
-            mime: "",
-            size: 0,
-          }}
-          port={port}
-          context={() => NO_CONTEXT}
-          outside={{
-            copy: fn(),
-            copied: fn(),
-            openUrl: fn(() => Promise.resolve()),
-            terminal: fn(async () => {}),
-            store: undefined,
-          }}
-          sidebar={{
+        port={port}
+        views={{ editor: EditorView }}
+        view={{
+          ...view,
+          active: () => true,
+          sidebar: {
             offer: () => {},
             place,
             closed: () => false,
             open: fn(),
             leave: fn(),
-          }}
-          active
-          focusRef={() => {}}
-          closeRef={() => {}}
-          onDrawn={() => {}}
-          onTitle={() => {}}
-        />
-      </div>
+          },
+        }}
+        machine={undefined}
+        context={() => NO_CONTEXT}
+        outside={{
+          copy: fn(),
+          copied: fn(),
+          openUrl: fn(() => Promise.resolve()),
+          terminal: fn(async () => {}),
+          store: undefined,
+        }}
+        onClose={() => {}}
+      />
     ),
   };
   const shell = (id: string): PaneContent => ({

@@ -1,4 +1,12 @@
-import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 import { Dynamic } from "solid-js/web";
 
 import { DRAWN_TIMEOUT_MS, type PaneView } from "../../../panes/app.ts";
@@ -7,10 +15,13 @@ import type {
   AppPort,
   CloseAnswer,
 } from "../../../features/apps/port.ts";
+import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 import { Button } from "#ui-kit/components/Button.tsx";
 import type { AppOutside, AppViewProps, AppViews } from "./view.ts";
+import { PaneHead } from "../pane-head/PaneHead.tsx";
+import { pressedBar } from "./barPress.ts";
 import styles from "./AppPane.module.css";
 
 /** 描く部品の無い App の代わり。App につなぐだけで、何も描かない（App は始まり、落ちればその理由が枠に出る）。 */
@@ -31,8 +42,8 @@ export function AppPane(props: {
   port: AppPort;
   views: AppViews;
   view: PaneView;
-  /** AppViewProps の machine と同じ */
-  machine?: AppViewProps["machine"];
+  /** 帯に出すマシン。見分ける相手がいなければ undefined */
+  machine: PaneMachine | undefined;
   outside: AppOutside;
   /** AppViewProps の context と同じ */
   context: AppViewProps["context"];
@@ -46,6 +57,16 @@ export function AppPane(props: {
   let cell!: HTMLDivElement;
   let focusView: (() => void) | undefined;
   const [failed, setFailed] = createSignal<AppEnd>();
+  const [bar, setBar] = createSignal<HTMLElement>();
+  /** App が、帯の自分の部分を使っているか */
+  const [barUsed, setBarUsed] = createSignal(false);
+  /** 上の端に帯を出すか。出すものが無ければ、帯ごと出さない */
+  const headed = createMemo(
+    () => !failed() && (props.machine !== undefined || barUsed()),
+  );
+  createEffect(() => {
+    if (!headed()) setBar(undefined);
+  });
   const [title, setTitle] = createSignal("");
   // 口とペインは、このペインが無くなるまで替わらない
   const { pane, port, view } = props;
@@ -84,7 +105,13 @@ export function AppPane(props: {
       ref={cell}
       onFocusIn={() => view.onFocus()}
       onPointerDown={() => view.onFocus()}
+      onMouseDown={(e) => {
+        if (pressedBar(e, bar())) focus();
+      }}
     >
+      <Show when={headed()}>
+        <PaneHead machine={props.machine} appRef={setBar} />
+      </Show>
       <Show
         when={failed()}
         fallback={
@@ -93,7 +120,8 @@ export function AppPane(props: {
             pane={pane}
             port={watched}
             active={view.active()}
-            machine={props.machine}
+            bar={bar}
+            useBar={setBarUsed}
             outside={props.outside}
             context={props.context}
             discardAsked={props.discardAsked}
@@ -117,6 +145,7 @@ export function AppPane(props: {
               onClick={() => {
                 // 押したボタンが消えるので、キーを新しい部品に渡せるようにする
                 cell.focus();
+                setBarUsed(false);
                 setFailed(undefined);
               }}
             >
