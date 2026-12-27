@@ -3,7 +3,6 @@ package server
 // 引き継ぎで、古い serve の仕事を止める（handover.go の手順の 2）。
 
 import (
-	"fmt"
 	"net"
 	"slices"
 	"time"
@@ -56,22 +55,11 @@ func (s *Server) pauseListeners(undo *undoList) error {
 	return nil
 }
 
-// pauseTerms は PTY を読む pump を止める。pump が無い（シェルが終わった）ターミナルはそのまま。
+// pauseTerms は、ペインの中のものの出力を読むのを止める。
 func (s *Server) pauseTerms(undo *undoList) error {
-	for _, t := range s.terms.all() {
-		t.mu.Lock()
-		done, ptmx := t.pumpDone, t.ptmx
-		t.mu.Unlock()
-		if done == nil || isClosed(done) {
-			continue
-		}
-		parked, release := t.pause.request(func() { _ = ptmx.SetReadDeadline(time.Time{}) })
-		undo.add(release)
-		if err := ptmx.SetReadDeadline(pastDeadline); err != nil {
-			return fmt.Errorf("terminal %s: %w", t.id, err)
-		}
-		if !waitParked(parked, done) {
-			return fmt.Errorf("terminal %s did not pause", t.id)
+	for _, p := range s.panes.all() {
+		if err := p.prog.freeze(undo); err != nil {
+			return err
 		}
 	}
 	return nil

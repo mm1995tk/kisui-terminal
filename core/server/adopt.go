@@ -218,67 +218,17 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	return srv, nil
 }
 
-// adoptTerms はターミナルを作り直す。画面の状態は書き出しを新しいエミュレーターに書いて戻す。
+// adoptTerms はペインと、その中のものを作り直す。
 func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 	s.panes.next = st.NextTerm
 	for _, ht := range st.Terms {
-		if ht.Cols <= 0 || ht.Rows <= 0 || ht.RingStart < 0 || ht.RingStart+int64(len(ht.Ring)) < ht.RingStart {
-			return fmt.Errorf("terminal %s: bad state", ht.ID)
-		}
-		t := &terminal{
-			mgr: s.terms, id: ht.ID, pid: ht.PID, cwd: ht.Cwd,
-			cols: ht.Cols, rows: ht.Rows, title: ht.Title, alive: ht.Alive,
-			ring: make([]byte, ringSize), base: ht.RingStart, total: ht.RingStart,
-			feed:    newScreenFeed(s.log, ht.Rows, ht.Cols),
-			ptmx:    nil,
-			cmd:     nil,
-			process: nil,
-			sendMu:  sync.Mutex{},
-			inputMu: sync.Mutex{},
-			mu:      sync.Mutex{},
-			sent:    0,
-			acked:   0,
-			osc:     oscScan{state: 0, buf: nil},
-			modes: modeScan{
-				state:          0,
-				priv:           false,
-				bad:            false,
-				params:         nil,
-				bracketedPaste: false,
-				appCursor:      false,
-			},
-			pumpDone: nil,
-			pause: pauser{
-				mu:      sync.Mutex{},
-				pausing: false,
-				parked:  nil,
-				resume:  nil,
-			},
-		}
-		t.ringAppend(ht.Ring)
-		t.sent = min(max(ht.Sent, t.base), t.total)
-		t.acked = min(max(ht.Acked, t.base), t.total)
-		if len(ht.Screen) > 0 {
-			t.feed.write(ht.Screen)
-			t.modes.feed(ht.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
-		}
-		// 失敗したときに dropAdopted が閉じられるよう、先に入れる
-		s.panes.list[t.id] = &pane{
-			id: ht.ID, wsID: ht.Workspace, token: ht.Token, ancestors: ht.Ancestors, term: t,
-			mu: sync.Mutex{}, name: ht.Name, keepOnExit: ht.KeepOnExit, standIn: false,
-		}
-		if !ht.Alive {
-			continue
-		}
-		f, err := ft.take(ht.FD, "/dev/ptmx")
+		t, err := s.terms.adopt(ht, ft)
 		if err != nil {
 			return fmt.Errorf("terminal %s: %w", ht.ID, err)
 		}
-		t.ptmx = pollable(f, s.log)
-		// このサーバーの子ではないので、合図は pid に送り、終わりは PTY の EOF のあとプロセスが無くなるので知る。
-		// Linux の os.FindProcess は pidfd を使うので、pid が使い回されても別のプロセスに合図しない。
-		if p, err := os.FindProcess(ht.PID); err == nil {
-			t.process = p
+		s.panes.list[ht.ID] = &pane{
+			id: ht.ID, wsID: ht.Workspace, token: ht.Token, ancestors: ht.Ancestors, prog: t,
+			mu: sync.Mutex{}, name: ht.Name, keepOnExit: ht.KeepOnExit, standIn: false,
 		}
 	}
 	return nil
@@ -332,8 +282,8 @@ func (s *Server) adoptPrimary(st *handoverState, ft *fdTable) error {
 func (s *Server) startAdopted(ad *adoption) {
 	s.panes.mu.Lock()
 	for _, p := range s.panes.list {
-		if p.term.isAlive() {
-			p.term.startPump()
+		if p.prog.state().alive {
+			p.prog.resume()
 		}
 	}
 	s.panes.mu.Unlock()
@@ -349,22 +299,19 @@ func (s *Server) startAdopted(ad *adoption) {
 	}
 	s.startAppRuns()
 	// 終わっているのに残っているペインは、残す印（keepOnExit）のあるものを除いて閉じる。この serve は、終わったペインを自分で
-	// 閉じる（termExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
+	// 閉じる（programExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
 	// つながっていない間に終わったものが残っていることがある
-	for _, t := range s.terms.all() {
-		if !t.isAlive() {
-			s.ws.termExited(t)
+	for _, p := range s.panes.all() {
+		if !p.prog.state().alive {
+			s.ws.programExited(p.id, p.prog)
 		}
 	}
 }
 
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。
 func (s *Server) dropAdopted() {
-	for _, t := range s.terms.all() {
-		t.feed.close()
-		if t.ptmx != nil {
-			t.ptmx.Close()
-		}
+	for _, p := range s.panes.all() {
+		p.prog.release()
 	}
 	s.ln.SetUnlinkOnClose(false)
 	s.ln.Close()

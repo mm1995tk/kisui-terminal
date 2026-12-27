@@ -100,7 +100,7 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name, keep, dir := pn.getName(), pn.keeps(), pn.term.lastCwd()
+	name, keep, dir := pn.getName(), pn.keeps(), pn.prog.state().cwd
 	if name != "reviewer" || !keep || dir != cwd {
 		t.Fatalf("the new tab: name %q keepOnExit %v cwd %q", name, keep, dir)
 	}

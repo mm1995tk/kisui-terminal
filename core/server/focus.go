@@ -43,45 +43,6 @@ func focusSource(focusTerm string, terms []string, isTerm func(id string) bool) 
 	return ""
 }
 
-// lastCwd は、覚えている cwd（OS からは読まない）。
-func (t *terminal) lastCwd() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.cwd
-}
-
-// readCwd はシェルの cwd を OS から読み、覚える（シェルが動いていて、読めたときだけ）。覚えている cwd を返す。
-func (t *terminal) readCwd() string {
-	cwd, _ := t.readCwdNow()
-	return cwd
-}
-
-// readCwdNow は readCwd と同じに読んで覚え、覚えている cwd と、それが今の値と言えるか（now）を返す。
-// now が false なのは、シェルが動いているのに、OS から読めなかったとき（返すのは、前に読めた値か、ペインを作ったときのフォルダ）。
-// シェルが動いていないペイン（コマンドが終わっても残したペイン）は、最後の cwd がそのペインの値なので true。
-func (t *terminal) readCwdNow() (cwd string, now bool) {
-	t.mu.Lock()
-	alive, pid, old := t.alive, t.pid, t.cwd
-	t.mu.Unlock()
-	if !alive {
-		return old, true
-	}
-	cwd, err := shellCwd(pid)
-	if err != nil || cwd == "" {
-		return old, false
-	}
-	if cwd == old {
-		return old, true
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	// 読んでいる間に term.restart で別のシェルになっていたら、そのシェルの始めのフォルダを上書きしない
-	if t.pid == pid {
-		t.cwd = cwd
-	}
-	return t.cwd, true
-}
-
 // focusTermOf は、ワークスペース wsID のフォーカスしているターミナルのペイン（focusSource）。ワークスペースが無ければ ok == false。
 // ターミナルが 1 つも無ければ nil。
 func (w *wsManager) focusTermOf(wsID string) (p *pane, ok bool) {
@@ -143,7 +104,7 @@ func (w *wsManager) paneCwd(wsID, id string) string {
 		if p == nil {
 			continue
 		}
-		d := p.term.readCwd()
+		d, _ := p.prog.readCwd()
 		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
 			return d
 		}
@@ -170,7 +131,7 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 	if p == nil {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
 	}
-	d, now := p.term.readCwdNow()
+	d, now := p.prog.readCwd()
 	if d == "" || !now {
 		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", p.id)
 	}
@@ -184,7 +145,7 @@ func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
 	defer w.recomputeMu.Unlock()
 	p, isTerm := w.termIn(wsID, pane)
 	if isTerm {
-		p.term.readCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
+		p.prog.readCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
 	}
 	w.mu.Lock()
 	st := w.reg[wsID]

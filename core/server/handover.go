@@ -217,10 +217,8 @@ func (s *Server) leave() {
 			}
 			p.mu.Unlock()
 		}
-		for _, t := range s.terms.all() {
-			if ptmx, _ := t.proc(); ptmx != nil {
-				ptmx.Close()
-			}
+		for _, p := range s.panes.all() {
+			p.prog.release()
 		}
 		s.dropApps()
 		s.proxy.shutdown()  // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
@@ -402,13 +400,8 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 
 // reapShells は、渡した自分の子のシェルが終わったら刈り取る（このプロセスが残っている間、ゾンビにしないため）。
 func (s *Server) reapShells() {
-	for _, t := range s.terms.all() {
-		t.mu.Lock()
-		c, alive := t.cmd, t.alive
-		t.mu.Unlock()
-		if c != nil && alive {
-			go func() { _ = c.Wait() }()
-		}
+	for _, p := range s.panes.all() {
+		p.prog.reap()
 	}
 }
 

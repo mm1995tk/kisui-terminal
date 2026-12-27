@@ -205,7 +205,7 @@ func (s *Server) callingPane(rq panecmd.Request) (*pane, error) {
 	if err != nil {
 		return nil, errNotAPane
 	}
-	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.term.isAlive() || p.wsID == "" {
+	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.prog.state().alive || p.wsID == "" {
 		return nil, errNotAPane
 	}
 	return p, nil
@@ -347,7 +347,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 	}
 	switch rq.Cmd {
 	case "read":
-		text, err := p.term.readScreen(rq.Lines)
+		text, err := p.prog.readScreen(rq.Lines)
 		return panecmd.Reply{
 			ID:     p.id,
 			Text:   text,
@@ -360,7 +360,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "send":
-		err := p.term.sendText(rq.Text)
+		err := p.prog.sendText(rq.Text)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,
@@ -373,7 +373,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "keys":
-		err := p.term.sendKeys(rq.Keys)
+		err := p.prog.sendKeys(rq.Keys)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,

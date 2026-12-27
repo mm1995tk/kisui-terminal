@@ -60,20 +60,10 @@ func newTermManager(s *Server) *termManager {
 	return &termManager{srv: s, wg: sync.WaitGroup{}}
 }
 
-// all は今あるターミナルを返す。
-func (m *termManager) all() []*terminal {
-	panes := m.srv.panes.all()
-	out := make([]*terminal, 0, len(panes))
-	for _, p := range panes {
-		out = append(out, p.term)
-	}
-	return out
-}
-
 // shutdown は全部のシェルに SIGHUP を送り、終わるのを待つ。
 func (m *termManager) shutdown() {
 	for _, p := range m.srv.panes.close() {
-		p.term.hangup()
+		p.prog.discard()
 	}
 	m.wg.Wait()
 }
@@ -138,14 +128,36 @@ func (t *terminal) ringAppend(b []byte) {
 	}
 }
 
-// info は term.list の 1 つ分。ワークスペースは本体のものなので、呼ぶ側が渡す。
-func (t *terminal) info(wsID string) map[string]any {
+func (t *terminal) state() programState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return map[string]any{
-		"termId": t.id, "pid": t.pid, "cwd": t.cwd, "workspaceId": wsID,
-		"title": t.title, "cols": t.cols, "rows": t.rows, "alive": t.alive,
+	return programState{alive: t.alive, pid: t.pid, cwd: t.cwd, title: t.title, cols: t.cols, rows: t.rows}
+}
+
+// readCwd はシェルの cwd を OS から読んで覚え（シェルが動いていて、読めたときだけ）、覚えている cwd と、それが今の値と言えるか（now）を返す。
+// now が false なのは、シェルが動いているのに、OS から読めなかったとき（返すのは、前に読めた値か、ペインを作ったときのフォルダ）。
+// シェルが動いていないペイン（コマンドが終わっても残したペイン）は、最後の cwd がそのペインの値なので true。
+func (t *terminal) readCwd() (cwd string, now bool) {
+	t.mu.Lock()
+	alive, pid, old := t.alive, t.pid, t.cwd
+	t.mu.Unlock()
+	if !alive {
+		return old, true
 	}
+	cwd, err := shellCwd(pid)
+	if err != nil || cwd == "" {
+		return old, false
+	}
+	if cwd == old {
+		return old, true
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	// 読んでいる間に term.restart で別のシェルになっていたら、そのシェルの始めのフォルダを上書きしない
+	if t.pid == pid {
+		t.cwd = cwd
+	}
+	return t.cwd, true
 }
 
 // proc は今のシェルの PTY とプロセス。term.restart で入れ替わる。
@@ -155,10 +167,13 @@ func (t *terminal) proc() (*os.File, *os.Process) {
 	return t.ptmx, t.process
 }
 
-// hangup は、忘れるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
-func (t *terminal) hangup() {
+// discard は、閉じるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
+func (t *terminal) discard() {
 	t.feed.close()
 	t.end()
+	t.mu.Lock()
+	t.alive = false
+	t.mu.Unlock()
 }
 
 // end はプロセスを終わらせる（待たない）。画面の状態は残る。
@@ -312,7 +327,7 @@ func (m *termManager) startPane(id, sh string, a termStart) (*pane, error) {
 	t.startPump()
 	m.srv.log.Info("term created", "termId", t.id, "pid", t.pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return &pane{
-		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, term: t,
+		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, prog: t,
 		mu: sync.Mutex{}, name: a.name, keepOnExit: a.keepOnExit, standIn: false,
 	}, nil
 }
@@ -396,10 +411,8 @@ func (m *termManager) create(p termCreateParams) (any, error) {
 	m.srv.ws.rememberShell(p.WorkspaceID, p.Shell)
 	m.srv.ws.placePane(p.WorkspaceID, n.id, place)
 	m.srv.ws.recomputeLocked()
-	t := n.term
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return map[string]any{"termId": t.id, "pid": t.pid, "cwd": t.cwd}, nil
+	st := n.prog.state()
+	return map[string]any{"termId": n.id, "pid": st.pid, "cwd": st.cwd}, nil
 }
 
 // closeWorkspace はワークスペースのターミナルを全部終わらせて忘れる。
@@ -409,20 +422,17 @@ func (m *termManager) closeWorkspace(wsID string) {
 	}
 }
 
-// forget は、表から外したペイン p のターミナルを終わらせる。
+// forget は、表から外したペイン p の中のものを終わらせる。
 func (m *termManager) forget(p *pane) {
 	m.srv.proxy.closeTerm(p.id)
-	p.term.hangup()
-	p.term.mu.Lock()
-	p.term.alive = false
-	p.term.mu.Unlock()
+	p.prog.discard()
 }
 
 // restart は、プロセスが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
 // そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
 // （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
-func (m *termManager) restart(p *pane, shell *string) (any, error) {
-	t, wsID, keep := p.term, p.wsID, p.keeps()
+func (m *termManager) restart(p *pane, t *terminal, shell *string) (any, error) {
+	wsID, keep := p.wsID, p.keeps()
 	t.mu.Lock()
 	alive, cols, rows, dir := t.alive, t.cols, t.rows, t.cwd
 	t.mu.Unlock()
@@ -458,7 +468,7 @@ func (m *termManager) restart(p *pane, shell *string) (any, error) {
 		t.osc = oscScan{state: 0, buf: nil}
 		cwd, pid = t.cwd, t.pid
 		t.mu.Unlock()
-		// 始めたのはシェル。終わればペインを閉じる。alive のあとに外す（wsManager.termExited は、印・alive の順に見る）
+		// 始めたのはシェル。終わればペインを閉じる。alive のあとに外す（wsManager.programExited は、印・alive の順に見る）
 		p.setKeep(false)
 		t.startPump()
 		return nil
@@ -477,7 +487,11 @@ func (m *termManager) get(id string) (*terminal, error) {
 	if err != nil {
 		return nil, err
 	}
-	return p.term, nil
+	t, ok := p.prog.(*terminal)
+	if !ok {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", id)
+	}
+	return t, nil
 }
 
 // startPump は今の PTY を読む pump を始める。paneTable.mu を持って呼ぶ（shutdown の Wait より前に Add するため）。
@@ -548,7 +562,7 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	t.flush() // 最後の出力が先に届くように
 	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
 	// （kisui pane open のコマンドのペインは残す）
-	t.mgr.srv.ws.termExited(t)
+	t.mgr.srv.ws.programExited(t.id, t)
 	t.mgr.srv.notifyOwner("term.exit", exit)
 	t.mgr.srv.ws.recompute()
 	t.mgr.srv.log.Info("term exited", "termId", t.id, "code", exit["code"])
@@ -748,7 +762,7 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		all := m.srv.panes.all()
 		list := make([]map[string]any, 0, len(all))
 		for _, p := range all {
-			list = append(list, p.term.info(p.wsID))
+			list = append(list, termInfo(p))
 		}
 		sortTerms(list)
 		return map[string]any{"terms": list}, nil, true
@@ -770,13 +784,16 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 	if err != nil {
 		return nil, err, true
 	}
-	t := pn.term
+	t, ok := pn.prog.(*terminal)
+	if !ok {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", p.TermID), true
+	}
 	switch req.Method {
 	case "term.attach":
 		res, err = t.attach()
 		return res, err, true
 	case "term.restart":
-		res, err = m.restart(pn, p.Shell)
+		res, err = m.restart(pn, t, p.Shell)
 		return res, err, true
 	case "term.close":
 		if p.KeepRunning && t.busy() {
@@ -843,6 +860,15 @@ func (ss *session) termNotify(req *rpc.Message) {
 	}
 	if t, err := ss.srv.terms.get(p.TermID); err == nil {
 		t.ack(p.Seq)
+	}
+}
+
+// termInfo は term.list の 1 つ分。
+func termInfo(p *pane) map[string]any {
+	st := p.prog.state()
+	return map[string]any{
+		"termId": p.id, "pid": st.pid, "cwd": st.cwd, "workspaceId": p.wsID,
+		"title": st.title, "cols": st.cols, "rows": st.rows, "alive": st.alive,
 	}
 }
 

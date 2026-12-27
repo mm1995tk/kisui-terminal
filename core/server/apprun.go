@@ -136,16 +136,13 @@ func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
 	if err != nil {
 		return nil, err
 	}
-	wsID, t := p.wsID, p.term
-	t.mu.Lock()
-	alive, shell := t.alive, t.pid
-	t.mu.Unlock()
-	if !alive {
+	wsID, over := p.wsID, p.prog.state()
+	if !over.alive {
 		return nil, errNotAPane
 	}
 	if sid, err := peerSession(c); err != nil {
 		return nil, fmt.Errorf("the session of the asking program: %w", err)
-	} else if sid != shell {
+	} else if sid != over.pid {
 		return nil, errOtherSession
 	}
 	w.recomputeMu.Lock()
