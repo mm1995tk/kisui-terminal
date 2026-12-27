@@ -6,13 +6,13 @@
 import type {
   ExtraPane,
   PaneLayout,
-} from "#gui/infrastructure/rpc/protocol.ts";
+} from "../../infrastructure/rpc/protocol.ts";
 import {
   layoutRects,
   type Direction,
   type Rect,
   type SplitDir,
-} from "#gui/panes/tree.ts";
+} from "../../panes/tree.ts";
 import type { PaneClosed } from "./group.ts";
 
 /** 地図の 1 つのペイン。 */

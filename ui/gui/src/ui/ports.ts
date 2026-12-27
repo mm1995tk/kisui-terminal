@@ -7,7 +7,7 @@ import type { FeaturePorts } from "../features/compose.ts";
 import type { ClipboardOs } from "../features/clipboard/clipboardBridge.ts";
 import type { TransferOs } from "../features/file-transfer/transfer.ts";
 import type { WindowGround } from "./modules/window-ground/ground.ts";
-import type { ShowOsNotification } from "#apps/terminal/features/notify.ts";
+import type { ShowOsNotification } from "../features/osNotify.ts";
 
 /** メインウィンドウが外に頼むこと。機能が使うもの（FeaturePorts）に、画面の部品が直に使うものを足す。 */
 export interface Ports extends FeaturePorts {

@@ -1,15 +1,15 @@
-// 組み合わせの例：ペインの Dialog（TerminalWindow.tsx。リーダーの p。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 組み合わせの例：ペインの Dialog（PanesDialog.tsx。リーダーの p。#457）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // ペインの並びは見本のデータ（下の panes）で、分ける・入れ替える・閉じるなどの操作は Actions に出るだけ（地図は変わらない）。
 // 選ぶ（h j k l・クリック）・分ける向きを待つ（s）・`?` は、そのまま動く。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, waitFor } from "storybook/test";
 
-import { paneCells } from "../features/paneMap.ts";
-import type { PaneSource } from "../features/paneMap.ts";
-import { neighbor, layoutRects } from "#gui/panes/tree.ts";
-import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
-import { KeyListDialog } from "#gui/ui/modules/commands/KeyListDialog.tsx";
-import { TerminalWindow } from "./TerminalWindow.tsx";
+import { paneCells } from "../../../features/serve-panes/paneMap.ts";
+import type { PaneSource } from "../../../features/serve-panes/paneMap.ts";
+import { neighbor, layoutRects } from "../../../panes/tree.ts";
+import { MACHINE_COLORS } from "../../../features/sessions/colors.ts";
+import { KeyListDialog } from "../commands/KeyListDialog.tsx";
+import { PanesDialog } from "./PanesDialog.tsx";
 
 /** 左にターミナル、右の上に名前を付けたターミナル、右の下に動画のペイン。 */
 const source: PaneSource = {
@@ -117,8 +117,8 @@ const panes = (zoomed: boolean, canZoom = true, from = source) => ({
 });
 
 const meta = {
-  title: "main-window/tab-window/TerminalWindow",
-  component: TerminalWindow,
+  title: "main-window/tab-window/PanesDialog",
+  component: PanesDialog,
   args: {
     panes: panes(false),
     accent: "#58a6ff",
@@ -130,11 +130,11 @@ const meta = {
   // `?` の一覧は、アプリと同じく、Dialog の上に重ねて出す
   render: (args) => (
     <>
-      <TerminalWindow {...args} />
+      <PanesDialog {...args} />
       <KeyListDialog />
     </>
   ),
-} satisfies Meta<typeof TerminalWindow>;
+} satisfies Meta<typeof PanesDialog>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

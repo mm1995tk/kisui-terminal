@@ -8,8 +8,8 @@
 /** 試すのをやめるまでのフレーム数（60fps でおよそ 10 秒）。 */
 export const START_FOCUS_MAX_FRAMES = 600;
 
-/** startTerminalFocus が画面に触れる口（フレーム・入力の見張り・ターミナルへの向け直し）。テストでは手で進める偽物を渡す。 */
-export interface StartTerminalFocusEnv {
+/** startPaneFocus が画面に触れる口（フレーム・入力の見張り・ターミナルへの向け直し）。テストでは手で進める偽物を渡す。 */
+export interface StartPaneFocusEnv {
   /** 次のフレームで cb を呼ぶ。返す関数で取り消す。 */
   nextFrame: (cb: () => void) => () => void;
   /** 利用者のキー・ポインタの入力を見張る。返す関数でやめる。 */
@@ -19,7 +19,7 @@ export interface StartTerminalFocusEnv {
 }
 
 /** 起動した直後のフォーカスを始める。返す関数で取り消す。 */
-export function startTerminalFocus(env: StartTerminalFocusEnv): () => void {
+export function startPaneFocus(env: StartPaneFocusEnv): () => void {
   let stopped = false;
   let cancelFrame: (() => void) | undefined;
   let frames = 0;

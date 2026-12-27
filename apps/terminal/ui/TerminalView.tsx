@@ -36,7 +36,7 @@ import {
   toOsNotification,
 } from "../features/notify.ts";
 import { useTerminalEnv } from "./env.ts";
-import { rememberNotified } from "../features/lastNotified.ts";
+import { rememberNotified } from "#gui/features/serve-panes/lastNotified.ts";
 import "#gui/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";

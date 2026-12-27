@@ -9,7 +9,7 @@ import {
   type Bar,
   type Direction,
   type PaneLayout,
-} from "#gui/panes/tree.ts";
+} from "../../panes/tree.ts";
 import {
   directionOf,
   nextBorder,

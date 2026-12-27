@@ -7,7 +7,7 @@ import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { WindowEls } from "./els.ts";
-import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
+import { startPaneFocus } from "../modules/startPaneFocus.ts";
 import { refocusAfterGone, type KeyPlace } from "./goneTabFocus.ts";
 
 /** createFocus が返す、キーの行き先を移す操作。 */
@@ -165,7 +165,7 @@ export function createFocus(deps: {
     on(deps.currentId, (id) => {
       if (id === null || startTermFocusDone) return;
       startTermFocusDone = true;
-      stopStartTermFocus = startTerminalFocus({
+      stopStartTermFocus = startPaneFocus({
         nextFrame: (cb) => {
           const h = requestAnimationFrame(cb);
           return () => cancelAnimationFrame(h);

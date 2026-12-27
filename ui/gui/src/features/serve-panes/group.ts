@@ -7,7 +7,7 @@
 //   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
 // - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
 //   （`exit`）、serve がその欄を閉じる（最後のターミナルなら、タブごと閉じる。#453。update() で合わせる）
-//   （ターミナル 1 つの流量制御・取り直し・作り直しは TermLink（link.ts）がする）。
+//   （ターミナル 1 つの流量制御・取り直し・作り直しは App の側（PaneProgram。program.ts）がする）。
 // - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
 // - ターミナルの場所に出す App（ExtraPane.over。そのターミナルで `shj` と打ったとき）は、並びに入れない。並びの上ではそのターミナルの
@@ -24,11 +24,11 @@ import type {
   TermId,
   Workspace,
   WorkspaceId,
-} from "#gui/infrastructure/rpc/protocol.ts";
-import type { CloseAnswer } from "#gui/features/apps/port.ts";
-import { closeRefusal } from "#gui/features/sessions/closing.ts";
-import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
-import type { TermEvent } from "#gui/features/sessions/session.ts";
+} from "../../infrastructure/rpc/protocol.ts";
+import type { CloseAnswer } from "../apps/port.ts";
+import { closeRefusal } from "../sessions/closing.ts";
+import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
+import type { TermEvent } from "../sessions/session.ts";
 import {
   borderToward,
   layoutBars,
@@ -40,8 +40,13 @@ import {
   withRatio,
   type Bar,
   type Direction,
-} from "#gui/panes/tree.ts";
-import { DEFAULT_SIZE, TermLink, type TermPort } from "./link.ts";
+} from "../../panes/tree.ts";
+import {
+  DEFAULT_SIZE,
+  type NewProgram,
+  type PaneProgram,
+  type TermPort,
+} from "./program.ts";
 
 /** ワークスペースのうち、ターミナルの並びを決める部分。 */
 export type TermLayout = Pick<Workspace, "id" | "terms"> &
@@ -79,13 +84,14 @@ export interface RunningPane {
 /** 1 つのワークスペースのターミナルの並びと、今使っている 1 つ（active）を持つ。並びか active が変わったら onChange を呼ぶ。 */
 export class TermGroup {
   private readonly port: TermPort;
+  private readonly newProgram: NewProgram;
   private readonly wsId: WorkspaceId;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly onKept: (why: KeptReason) => void;
   private readonly onRunning: (pane: RunningPane) => void;
-  private links: TermLink[] = [];
-  private current?: TermLink;
+  private links: PaneProgram[] = [];
+  private current?: PaneProgram;
   /** こちらから term.close を送ったターミナル。serve の一覧から消えるまで、並べ直さない */
   private readonly closing = new Set<TermId>();
   /** term.close の返事を待っているターミナル（プログラムが動いていると断られることがあるので、返事が来るまで欄を外さない） */
@@ -138,6 +144,7 @@ export class TermGroup {
 
   constructor(
     port: TermPort,
+    newProgram: NewProgram,
     layout: TermLayout,
     onChange: () => void,
     onError: (message: string) => void = () => {},
@@ -149,6 +156,7 @@ export class TermGroup {
     onRunning: (pane: RunningPane) => void = (p) => p.close(),
   ) {
     this.port = port;
+    this.newProgram = newProgram;
     this.wsId = layout.id;
     this.remote = remote;
     this.onKept = onKept;
@@ -193,7 +201,7 @@ export class TermGroup {
   }
 
   /** 並べるターミナル（並べる順。serve が作った順）。変えるたびに新しい配列にする。 */
-  get list(): readonly TermLink[] {
+  get list(): readonly PaneProgram[] {
     return this.links;
   }
 
@@ -256,7 +264,7 @@ export class TermGroup {
   }
 
   /** 今使っているターミナル（キーを向けるもの）。 */
-  get active(): TermLink | undefined {
+  get active(): PaneProgram | undefined {
     return this.current;
   }
 
@@ -286,7 +294,7 @@ export class TermGroup {
     const want = layout.terms;
     for (const id of this.closing)
       if (!want.includes(id)) this.closing.delete(id);
-    const next: TermLink[] = [];
+    const next: PaneProgram[] = [];
     for (const id of want) {
       if (this.closing.has(id)) continue;
       const old = this.links.find((l) => l.id === id);
@@ -649,8 +657,8 @@ export class TermGroup {
     return true;
   }
 
-  private newLink(id: TermId): TermLink {
-    return new TermLink(this.port, id, this.onError);
+  private newLink(id: TermId): PaneProgram {
+    return this.newProgram(this.port, id, this.onError);
   }
 
   /**
@@ -658,7 +666,7 @@ export class TermGroup {
    * force は、確かめたあと（動いていても閉じる）。返事が来たら欄を外して並び直す。待たずに外すと、断られたときに、
    * 欄が消えてまた出て、動いているプログラムの画面の大きさも変わってしまう。
    */
-  private closeTerm(l: TermLink, force = false): void {
+  private closeTerm(l: PaneProgram, force = false): void {
     if (!this.links.includes(l) || this.closeAsked.has(l.id)) return;
     this.closeAsked.add(l.id);
     this.port
@@ -684,7 +692,7 @@ export class TermGroup {
   }
 
   /** 閉じたターミナルの欄を外して並び直す（serve の一覧から消えるのを待たない）。 */
-  private dropTerm(l: TermLink): void {
+  private dropTerm(l: PaneProgram): void {
     if (!this.links.includes(l)) return;
     // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
     // （ターミナルの無いタブを、一瞬でも出さない）
@@ -701,6 +709,7 @@ export class TermGroup {
 /** 1 つのマシンの、ワークスペースごとの TermGroup。 */
 export class TermGroups {
   private readonly port: TermPort;
+  private readonly newProgram: NewProgram;
   private readonly onChange: () => void;
   private readonly onError: (message: string) => void;
   private readonly remote: (id: WorkspaceId) => boolean;
@@ -710,6 +719,7 @@ export class TermGroups {
 
   constructor(
     port: TermPort,
+    newProgram: NewProgram,
     onChange: () => void,
     onError: (message: string) => void = () => {},
     /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
@@ -720,6 +730,7 @@ export class TermGroups {
     onRunning?: (pane: RunningPane) => void,
   ) {
     this.port = port;
+    this.newProgram = newProgram;
     this.onKept = onKept;
     this.onRunning = onRunning;
     this.onChange = onChange;
@@ -750,6 +761,7 @@ export class TermGroups {
           w.id,
           new TermGroup(
             this.port,
+            this.newProgram,
             w,
             this.onChange,
             this.onError,

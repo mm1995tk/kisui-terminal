@@ -3,12 +3,9 @@
 // （ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモード）。キーの割り当ては commands.ts の Shortcut をそのまま使う
 // （Main Window と食い違わないように、ここに書き写さない）。リーダーは、Detached Window の画面のキーの処理が受ける（#614）。
 // DOM には触らない。
-import type { SplitDir } from "#gui/infrastructure/rpc/protocol.ts";
-import {
-  isLeaderKey,
-  shortcutCommand,
-} from "#gui/features/commands/commands.ts";
-import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
+import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
+import { isLeaderKey, shortcutCommand } from "../commands/commands.ts";
+import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 
 /** Detached Window の Terminal tab でできる操作。 */

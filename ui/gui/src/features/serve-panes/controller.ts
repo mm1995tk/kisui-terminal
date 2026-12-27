@@ -2,7 +2,7 @@
 // マシンごと・ワークスペースごとのターミナル（TermGroups。作るのは features/sessions/controller.ts）のうち、フォーカスしているものを出す。
 // フォーカスしているペインだけを出す（Ctrl+Shift+M）・ペインの中のコマンドの頼みでペインを出す・ペインを分けて足す、を受け持つ。
 // 画面にも Tauri にも触らない。キーをターミナルに向けるのは、受け取った focusTerminal に頼む。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../../i18n/index.ts";
 import { createEffect, createSignal, untrack, type Accessor } from "solid-js";
 
 import type {
@@ -11,11 +11,11 @@ import type {
   SplitDir,
   Workspace,
   WorkspaceId,
-} from "#gui/infrastructure/rpc/protocol.ts";
-import type { Session } from "#gui/features/sessions/session.ts";
-import { createAppPort } from "#gui/features/apps/link.ts";
-import type { AppPort, AppTerminalAct } from "#gui/features/apps/port.ts";
-import type { WorkspaceFocus } from "#gui/features/workspaces/rows.ts";
+} from "../../infrastructure/rpc/protocol.ts";
+import type { Session } from "../sessions/session.ts";
+import { createAppPort } from "../apps/link.ts";
+import type { AppPort, AppTerminalAct } from "../apps/port.ts";
+import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import { createAppTerminal } from "./appTerminal.ts";
 import type { TermGroup, TermGroups } from "./group.ts";
 

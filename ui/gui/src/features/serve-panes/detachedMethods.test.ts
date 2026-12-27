@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import type { Requests } from "#gui/infrastructure/rpc/protocol.ts";
+import type { Requests } from "../../infrastructure/rpc/protocol.ts";
 import type { RelayMethod } from "./detachedRelay.ts";
 
 /**
@@ -49,7 +49,7 @@ describe("Detached Window の画面が送る項目と、殻が通す項目", () 
     const shell = JSON.parse(
       readFileSync(
         new URL(
-          "../../../ui/gui/src-tauri/src/detached_term_methods.json",
+          "../../../src-tauri/src/detached_term_methods.json",
           import.meta.url,
         ),
         "utf8",

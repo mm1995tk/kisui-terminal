@@ -4,8 +4,10 @@ import { createBrowserApp } from "#apps/browser/ui/BrowserApp.tsx";
 import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import type { DbTabs } from "#apps/db/features/controller.ts";
 import { DbApp } from "#apps/db/ui/DbApp.tsx";
+import { newTermLink } from "#apps/terminal/features/link.ts";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
+import type { NewProgram } from "../../../../features/serve-panes/program.ts";
 import type { FileApps } from "../../../modules/apps/fileApp.ts";
 import type { TabApps } from "../../../modules/apps/tabApp.ts";
 import type { AppViews } from "../../../modules/apps/view.ts";
@@ -13,6 +15,9 @@ import type { WindowEls } from "../../els.ts";
 
 /** 別のプロセスで動く App。名前は、cmd/kisui/main.go の apps と同じにする */
 export const APP_VIEWS: AppViews = { editor: EditorView };
+
+/** kisui serve が動かす、ペインのプログラム（ターミナル） */
+export const newProgram: NewProgram = newTermLink;
 
 /** ファイルのペインを描く部品。種類は、kisui serve が覚えているペインの kind */
 export const FILE_APPS: FileApps = {

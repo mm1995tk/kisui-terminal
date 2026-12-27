@@ -3,7 +3,7 @@
 //
 // - sidebar：サイドバーとその右の境目（サイドバーの幅 px）。値は覚えておき、GUI を起動し直しても残す。
 // - tabs：サイドバーの中の、タブの段とその下の境目（#284）。決めるのはタブの段の高さ（サイドバーの高さに対する %）で、下へ動かすと高くなる。値は覚えておく。決めていなければ、元の大きさを上限に中身の高さまで縮む（#634）。元の大きさは設定の [gui.sidebar] tabs-height（無ければ 40）。
-// - 右の欄の中の、欄どうしの Pane border（#18）：割合は、Main Window の持つ分割の木にある（apps/terminal/features/layouts.ts）。ここは動かすキーだけを決める。
+// - 右の欄の中の、欄どうしの Pane border（#18）：割合は、Main Window の持つ分割の木にある（ui/gui/src/features/serve-panes/layouts.ts）。ここは動かすキーだけを決める。
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
 import {
@@ -188,7 +188,7 @@ export {
   resizeAction,
   resizeKeyName,
   type ResizeAction,
-} from "#apps/terminal/features/resizeKeys.ts";
+} from "../../features/serve-panes/resizeKeys.ts";
 
 /**
  * sizes の動きを当てる。max は今の画面で効く上限。

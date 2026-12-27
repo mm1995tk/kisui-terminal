@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
+import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import {
   COMMON_KEYS,
   placeKeys,
   type FooterRow,
-} from "#gui/features/commands/placeKeys.ts";
+} from "../../../features/commands/placeKeys.ts";
 import {
   splitDirKey,
   splitTarget,
-  terminalWindowFooter,
-  terminalWindowKey,
-  type TerminalWindowState,
-} from "./terminalWindowKey.ts";
+  panesDialogFooter,
+  panesDialogKey,
+  type PanesDialogState,
+} from "./panesDialogKey.ts";
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
   key: k,
@@ -35,54 +35,54 @@ describe("ターミナルのタブの Dialog のキー", () => {
   it("h j k l と矢印で、選ぶペインを隣へ移す", () => {
     for (const [letter, arrow, dir] of DIRS)
       for (const k of [letter, arrow])
-        assert.deepEqual(terminalWindowKey(key(k)), { kind: "select", dir });
+        assert.deepEqual(panesDialogKey(key(k)), { kind: "select", dir });
   });
 
   it("H J K L（Shift）で、選んでいるペインを隣と入れ替える", () => {
     for (const [letter, , dir] of DIRS)
       assert.deepEqual(
-        terminalWindowKey(key(letter.toUpperCase(), { shiftKey: true })),
+        panesDialogKey(key(letter.toUpperCase(), { shiftKey: true })),
         { kind: "swap", dir },
       );
     // Shift+矢印は受けない（入れ替えは字だけ）
-    assert.equal(terminalWindowKey(key("ArrowLeft", { shiftKey: true })), null);
+    assert.equal(panesDialogKey(key("ArrowLeft", { shiftKey: true })), null);
   });
 
   it("Enter はフォーカスを移して閉じ、s は分け、o は外に出し、x は閉じ、z は隠し、r はリサイズモード、? は一覧", () => {
-    assert.deepEqual(terminalWindowKey(key("Enter")), { kind: "focus" });
-    assert.deepEqual(terminalWindowKey(key("s")), { kind: "split" });
-    assert.deepEqual(terminalWindowKey(key("o")), { kind: "leave" });
-    assert.deepEqual(terminalWindowKey(key("x")), { kind: "close" });
-    assert.deepEqual(terminalWindowKey(key("z")), { kind: "zoom" });
-    assert.deepEqual(terminalWindowKey(key("r")), { kind: "resize" });
-    assert.deepEqual(terminalWindowKey(key("d")), { kind: "detach" });
-    assert.deepEqual(terminalWindowKey(key("?", { shiftKey: true })), {
+    assert.deepEqual(panesDialogKey(key("Enter")), { kind: "focus" });
+    assert.deepEqual(panesDialogKey(key("s")), { kind: "split" });
+    assert.deepEqual(panesDialogKey(key("o")), { kind: "leave" });
+    assert.deepEqual(panesDialogKey(key("x")), { kind: "close" });
+    assert.deepEqual(panesDialogKey(key("z")), { kind: "zoom" });
+    assert.deepEqual(panesDialogKey(key("r")), { kind: "resize" });
+    assert.deepEqual(panesDialogKey(key("d")), { kind: "detach" });
+    assert.deepEqual(panesDialogKey(key("?", { shiftKey: true })), {
       kind: "help",
     });
   });
 
   it("タブを作る・閉じる・名前を変える・移すキーは持たない（Workspace switcher がする）", () => {
     for (const k of ["n", "N", "R", "m", "Tab", "1"])
-      assert.equal(terminalWindowKey(key(k)), null, k);
-    assert.equal(terminalWindowKey(key("Enter", { shiftKey: true })), null);
+      assert.equal(panesDialogKey(key(k)), null, k);
+    assert.equal(panesDialogKey(key("Enter", { shiftKey: true })), null);
   });
 
   it("Ctrl・Alt・Cmd を重ねたものと、変換中のキーは受けない", () => {
     for (const k of ["h", "s", "x", "Enter", "H"]) {
-      assert.equal(terminalWindowKey(key(k, { ctrlKey: true })), null);
-      assert.equal(terminalWindowKey(key(k, { altKey: true })), null);
-      assert.equal(terminalWindowKey(key(k, { metaKey: true })), null);
-      assert.equal(terminalWindowKey(key(k, { isComposing: true })), null);
+      assert.equal(panesDialogKey(key(k, { ctrlKey: true })), null);
+      assert.equal(panesDialogKey(key(k, { altKey: true })), null);
+      assert.equal(panesDialogKey(key(k, { metaKey: true })), null);
+      assert.equal(panesDialogKey(key(k, { isComposing: true })), null);
     }
     // macOS：変換を確かめる Enter は isComposing が false で keyCode が 229
-    assert.equal(terminalWindowKey(key("Enter", { keyCode: 229 })), null);
+    assert.equal(panesDialogKey(key("Enter", { keyCode: 229 })), null);
   });
 
   it("`?` の一覧の表（placeKeys.ts の termWindow）のキーを、判定が受ける", () => {
     for (const r of placeKeys().termWindow.rows)
       for (const p of r.probes)
         assert.notEqual(
-          terminalWindowKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
+          panesDialogKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
           null,
           `${r.keys}: ${p}`,
         );
@@ -132,8 +132,8 @@ describe("分ける向きを待つ間のキー（s のあと）", () => {
   });
 });
 
-describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488）", () => {
-  const all: TerminalWindowState = {
+describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）", () => {
+  const all: PanesDialogState = {
     splitting: false,
     kinds: ["terminal", "browser", "incognito", "db", "tab"],
     canLeave: true,
@@ -147,25 +147,22 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
 
   it("全部効くときは、選んでいるペインの行と、このタブの行に、全部の操作を出す", () => {
-    assert.deepEqual(shown(terminalWindowFooter(all)), [
+    assert.deepEqual(shown(panesDialogFooter(all)), [
       ["Selected pane", ["s", "H J K L", "o", "x"]],
       ["This tab", ["z", "r", "d"]],
     ]);
   });
 
   it("Detached Window にあるタブでは、d は戻す操作の名前で出る", () => {
-    const items = terminalWindowFooter({ ...all, detached: true })[1].items;
+    const items = panesDialogFooter({ ...all, detached: true })[1].items;
     assert.deepEqual(items.at(-1)?.label, "attach");
-    assert.deepEqual(
-      terminalWindowFooter(all)[1].items.at(-1)?.label,
-      "detach",
-    );
+    assert.deepEqual(panesDialogFooter(all)[1].items.at(-1)?.label, "detach");
   });
 
   it("隣が無ければ H J K L を、隠せなければ z を出さない（x は、どのペインでも出す）", () => {
     assert.deepEqual(
       shown(
-        terminalWindowFooter({
+        panesDialogFooter({
           ...all,
           swappable: false,
           canZoom: false,
@@ -181,7 +178,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   it("動かせる境目が無ければ（ペインが 1 つ）r を出さない（#706）", () => {
     assert.deepEqual(
       shown(
-        terminalWindowFooter({
+        panesDialogFooter({
           ...all,
           swappable: false,
           canZoom: false,
@@ -197,30 +194,30 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
 
   it("分ける向きを待つ間は、足すものと、向きと、やめる Esc だけ。ターミナルしか足せなければ、向きと Esc だけ", () => {
     const split = { ...all, splitting: true };
-    assert.deepEqual(shown(terminalWindowFooter(split)), [
+    assert.deepEqual(shown(panesDialogFooter(split)), [
       ["What to open", ["t", "b", "B", "d", "m"]],
       ["Split direction", ["h j k l", "Esc"]],
     ]);
     assert.deepEqual(
-      shown(terminalWindowFooter({ ...split, kinds: ["terminal", "db"] }))[0],
+      shown(panesDialogFooter({ ...split, kinds: ["terminal", "db"] }))[0],
       ["What to open", ["t", "d"]],
     );
-    assert.deepEqual(shown(terminalWindowFooter({ ...split, kinds: [] })), [
+    assert.deepEqual(shown(panesDialogFooter({ ...split, kinds: [] })), [
       ["Split direction", ["h j k l", "Esc"]],
     ]);
   });
 
   it("違う種類のペインと並んでいなければ、o を出さない", () => {
-    assert.deepEqual(
-      shown(terminalWindowFooter({ ...all, canLeave: false }))[0],
-      ["Selected pane", ["s", "H J K L", "x"]],
-    );
+    assert.deepEqual(shown(panesDialogFooter({ ...all, canLeave: false }))[0], [
+      "Selected pane",
+      ["s", "H J K L", "x"],
+    ]);
   });
 
   it("ペインを出せない間は、効く操作が無いので、見出しだけ", () => {
     for (const splitting of [false, true])
       assert.deepEqual(
-        shown(terminalWindowFooter({ ...all, empty: true, splitting })),
+        shown(panesDialogFooter({ ...all, empty: true, splitting })),
         [
           ["Selected pane", []],
           ["This tab", []],
@@ -229,15 +226,15 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   });
 
   it("Key footer に出す操作は、どれも判定が受ける（案内と受けるキーがずれない）", () => {
-    for (const r of terminalWindowFooter(all))
+    for (const r of panesDialogFooter(all))
       for (const i of r.items)
         for (const p of i.probes)
           assert.notEqual(
-            terminalWindowKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
+            panesDialogKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
             null,
             `${i.keys}: ${p}`,
           );
-    for (const r of terminalWindowFooter({ ...all, splitting: true }))
+    for (const r of panesDialogFooter({ ...all, splitting: true }))
       for (const i of r.items)
         for (const p of i.probes)
           assert.notEqual(
@@ -248,7 +245,7 @@ describe("terminalWindowFooter（Dialog の Key footer の今効く操作。#488
   });
 
   it("`?` の一覧の表の操作は、どこでも同じキー（h j k l・Enter・Esc・`?`）を除き、どれも Key footer に出る。ふだんの Key footer には、どこでも同じキーを出さない", () => {
-    const probes = terminalWindowFooter(all).flatMap((r) =>
+    const probes = panesDialogFooter(all).flatMap((r) =>
       r.items.flatMap((i) => i.probes),
     );
     for (const r of placeKeys().termWindow.rows)

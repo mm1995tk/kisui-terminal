@@ -17,9 +17,12 @@ import {
   type RelayAppSession,
   type RelaySession,
   type ToDetached,
-} from "./detachedRelay.ts";
-import { TermGroup, type RunningPane } from "./group.ts";
-import { encodeBase64, TermLink, type TermSink } from "./link.ts";
+} from "#gui/features/serve-panes/detachedRelay.ts";
+import {
+  TermGroup,
+  type RunningPane,
+} from "#gui/features/serve-panes/group.ts";
+import { encodeBase64, newTermLink, TermLink, type TermSink } from "./link.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -686,6 +689,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     const kept: string[] = [];
     const g = new TermGroup(
       client,
+      newTermLink,
       { id: "w1", terms: ["t1", "t2"] },
       () => {},
       undefined,

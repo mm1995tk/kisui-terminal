@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { TabsState } from "#apps/browser/features/tabs.ts";
-import type { TermGroup } from "#apps/terminal/features/group.ts";
+import type { TermGroup } from "../serve-panes/group.ts";
 import { paneKey } from "./mixed.ts";
 import {
   browserKey,

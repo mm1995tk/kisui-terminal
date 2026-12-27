@@ -1,14 +1,15 @@
 // Detached Window の画面の、Terminal tab の持ち物（#609）。設計は docs/design/ の、Detached Window の文書の「Terminal tab を移す」。
 //
 // この Window にある Terminal tab のペイン（TermGroup）を、Main Window の画面から届くタブの状態で作り、保つ。kisui serve には
-// 自分ではつながず、中継（detachedRelay.ts の DetachedTermClient）に頼む。ターミナルの持ち物（TermGroup・TermLink）は、
+// 自分ではつながず、中継（detachedRelay.ts の DetachedTermClient）に頼む。ターミナルの持ち物（TermGroup・PaneProgram）は、
 // Main Window の画面と同じもの。
 // 画面にも Tauri にも触らない。殻とのやりとりは、受け取った DetachedTermOs で行う。
 import { createSignal, onCleanup, onMount } from "solid-js";
 
-import { createAppPort } from "#gui/features/apps/link.ts";
-import type { AppPort } from "#gui/features/apps/port.ts";
+import { createAppPort } from "../apps/link.ts";
+import type { AppPort } from "../apps/port.ts";
 import { DetachedTermClient, type DetachedTermOs } from "./detachedRelay.ts";
+import type { NewProgram } from "./program.ts";
 import { TermGroup, type KeptReason, type RunningPane } from "./group.ts";
 
 /** createDetachedTerminal が返す持ち物。 */
@@ -20,6 +21,8 @@ export type DetachedTerminal = ReturnType<typeof createDetachedTerminal>;
  */
 export function createDetachedTerminal(deps: {
   os: DetachedTermOs;
+  /** ペインのプログラムを受け持つものの作り方（App の登録表から） */
+  newProgram: NewProgram;
   client?: DetachedTermClient;
   /** ターミナルでないペインを閉じられなかった（TermGroup の onKept） */
   onKept?: (why: KeptReason) => void;
@@ -59,6 +62,7 @@ export function createDetachedTerminal(deps: {
         id: w.id,
         terms: new TermGroup(
           client,
+          deps.newProgram,
           w,
           changed,
           (m) => console.warn(`[detached terminal] ${m}`),

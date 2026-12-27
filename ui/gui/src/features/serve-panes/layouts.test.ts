@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
+import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {
   ExtraPane,
   PaneLayout,
   Workspace,
-} from "#gui/infrastructure/rpc/protocol.ts";
-import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
+} from "../../infrastructure/rpc/protocol.ts";
+import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   LayoutRecords,
   LAYOUTS_KEY,

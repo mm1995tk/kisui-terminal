@@ -70,9 +70,10 @@ import { createMachineCommands } from "./sessions/machineCommands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
 import { LOCAL, type ShellApi } from "./sessions/shell.ts";
-import { createTerminals } from "#apps/terminal/features/controller.ts";
-import type { TermRelayOs } from "#apps/terminal/features/detachedRelay.ts";
-import { createTermRelay } from "#apps/terminal/features/detachedRelayStore.ts";
+import type { NewProgram } from "./serve-panes/program.ts";
+import { createTerminals } from "./serve-panes/controller.ts";
+import type { TermRelayOs } from "./serve-panes/detachedRelay.ts";
+import { createTermRelay } from "./serve-panes/detachedRelayStore.ts";
 import type { OpenUrlExternally } from "./urlOpen.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createSettings, type SettingsOs } from "./settings/controller.ts";
@@ -203,6 +204,8 @@ export function createFeatures(deps: {
   browser: boolean;
   /** macOS か */
   mac: boolean;
+  /** ペインのプログラムを受け持つものの作り方（App の登録表から） */
+  newProgram: NewProgram;
   ui: FeatureUi;
   commandUi: CommandUi;
 }) {
@@ -232,6 +235,7 @@ export function createFeatures(deps: {
     store,
     config: deps.config,
     localTerminal: deps.localTerminal,
+    newProgram: deps.newProgram,
     report: (p) => setFocusError(p),
     hooks: {
       termChanged: () => terminals.changed(),

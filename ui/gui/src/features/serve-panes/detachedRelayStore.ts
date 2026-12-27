@@ -9,8 +9,8 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
-import type { Session } from "#gui/features/sessions/session.ts";
+import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
+import type { Session } from "../sessions/session.ts";
 import {
   TermRelay,
   type RelaySession,

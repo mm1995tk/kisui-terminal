@@ -18,7 +18,7 @@ import {
 } from "../../features/commands/guiKeys.ts";
 import type { ShellApi } from "../../features/sessions/shell.ts";
 import { isOperationKey } from "../../features/workspaces/lastTab.ts";
-import type { TermGroup } from "#apps/terminal/features/group.ts";
+import type { TermGroup } from "../../features/serve-panes/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";

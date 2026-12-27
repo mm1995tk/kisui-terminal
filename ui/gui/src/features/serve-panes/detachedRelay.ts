@@ -8,7 +8,7 @@
 //   Detached Window の画面（DetachedTermClient）──▶ 殻（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
 //   Detached Window の画面（DetachedTermClient）◀── 殻（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
 //
-// - Detached Window の画面は、ターミナルの持ち物（TermGroup・TermLink）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
+// - Detached Window の画面は、ターミナルの持ち物（TermGroup・PaneProgram）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
 //   DetachedTermClient が中継で満たす。
 // - 流量の調整は、端から端まで 1 本のまま：term.ack を送るのは、Detached Window の画面が出力を書き終えたときだけで、Main Window の
 //   画面は自分では返さない（渡すだけ）。画面が遅れると kisui serve が送るのを待つので、中継の途中に溜まる出力は、
@@ -21,27 +21,27 @@
 // DOM も Tauri も使わない。殻とのやりとりは受け口（DetachedTermOs・TermRelayOs）で受け取り、本物は
 // infrastructure/tauri/detachedTerm.ts にある。
 
-import { Batcher } from "#gui/features/batcher.ts";
+import { Batcher } from "../batcher.ts";
 import {
   ErrorCode,
   RpcError,
   type ErrorObject,
-} from "#gui/infrastructure/rpc/message.ts";
+} from "../../infrastructure/rpc/message.ts";
 import type {
   GuiNotifications,
   Requests,
   TermId,
   Workspace,
-} from "#gui/infrastructure/rpc/protocol.ts";
+} from "../../infrastructure/rpc/protocol.ts";
 import type {
   AppEvent,
   AppMethod,
   TermEvent,
   TermMethod,
-} from "#gui/features/sessions/session.ts";
-import type { AppSession } from "#gui/features/apps/link.ts";
+} from "../sessions/session.ts";
+import type { AppSession } from "../apps/link.ts";
 import type { TermLayout } from "./group.ts";
-import type { TermPort } from "./link.ts";
+import type { TermPort } from "./program.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -129,7 +129,7 @@ export interface DetachedTermState {
 }
 
 /**
- * Detached Window の画面の側の中継。ターミナルの持ち物（TermGroup・TermLink）が kisui serve に頼む口（TermPort）を、
+ * Detached Window の画面の側の中継。ターミナルの持ち物（TermGroup・PaneProgram）が kisui serve に頼む口（TermPort）を、
  * Main Window の画面への中継で満たす。start() のあと、タブの状態（onState）・ターミナルの通知（onEvent）・
  * つなぎ直し（onConnected）が届く。
  */
@@ -166,7 +166,7 @@ export class DetachedTermClient implements TermPort {
       async (batch) => {
         const refused = await os.send(batch);
         // 殻が断った要求（ほかのタブのもの・もう無いペインのもの）は、「無い」として返す
-        // （TermLink は、not_found を「ターミナルがもう無い」と扱う）
+        // （PaneProgram は、not_found を「ターミナルがもう無い」と扱う）
         for (const r of refused)
           if (r.id !== null)
             this.settle(r.id, {

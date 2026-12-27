@@ -8,8 +8,14 @@ import {
   TermGroup,
   TermGroups,
   type TermLayout,
-} from "./group.ts";
-import { exitedNotice, type TermPort, type TermSink } from "./link.ts";
+} from "#gui/features/serve-panes/group.ts";
+import type { TermPort } from "#gui/features/serve-panes/program.ts";
+import {
+  exitedNotice,
+  newTermLink,
+  type TermLink,
+  type TermSink,
+} from "./link.ts";
 
 function alive(termId: string): TermInfo {
   return {
@@ -91,7 +97,7 @@ function bindAll(g: TermGroup, sinks = new Map<unknown, TermSink>()) {
     if (sinks.has(l)) continue;
     const s = sink();
     sinks.set(l, s);
-    l.bind(s);
+    (l as TermLink).bind(s);
   }
   return sinks;
 }
@@ -108,7 +114,12 @@ const extraIds = (g: TermGroup): string[] => g.extras.map((x) => x.id);
 describe("TermGroup", () => {
   it("serve の並び（terms）のとおりに並べる。最初の active は最初のターミナル", () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     assert.deepEqual(ids(g), ["t1", "t2", "t3"]);
     assert.equal(g.active?.id, "t1");
     assert.deepEqual(f.calls, [], "作るのは serve。ここでは何も送らない");
@@ -116,7 +127,12 @@ describe("TermGroup", () => {
 
   it("キーを向けているペインを、serve に pane.focus で知らせる。移るたびに知らせ、同じペインは知らせ直さない", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     await tick();
     assert.deepEqual(
       f.focus,
@@ -150,6 +166,7 @@ describe("TermGroup", () => {
     const f = fakePort();
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2", "t3"]), focused: "t3" },
       () => {},
     );
@@ -165,6 +182,7 @@ describe("TermGroup", () => {
     };
     const g2 = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [video], focused: "x1" },
       () => {},
     );
@@ -172,6 +190,7 @@ describe("TermGroup", () => {
     // もう無いペインを覚えていたら、最初のターミナルから始めて、知らせ直す
     const g3 = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), focused: "t9" },
       () => {},
     );
@@ -182,7 +201,7 @@ describe("TermGroup", () => {
 
   it("serve の一覧のフォーカスが食い違っていたら（serve が忘れた・断られた）、知らせ直す", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     g.activate("t2");
     await tick();
     assert.deepEqual(f.focus, ["t1", "t2"]);
@@ -203,7 +222,12 @@ describe("TermGroup", () => {
   it("shj の一覧が変わったら合わせる。残るものは同じ TermLink のまま", () => {
     const f = fakePort();
     let changes = 0;
-    const g = new TermGroup(f.port, layout(["t2"]), () => changes++);
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2"]),
+      () => changes++,
+    );
     const before = [...g.list];
     g.update(layout(["t2"]));
     assert.equal(changes, 0, "同じなら通知しない");
@@ -221,7 +245,12 @@ describe("TermGroup", () => {
 
   it("最初のターミナルが閉じても（シェルが終わった・閉じた）、残りは同じ TermLink のまま並ぶ", () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     const t2 = g.list[1]!;
     g.update(layout(["t3"], "t2"));
     assert.deepEqual(ids(g), ["t2", "t3"]);
@@ -235,7 +264,12 @@ describe("TermGroup", () => {
 
   it("shj が出した欄（termId）を active にする。無ければ false", () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     assert.equal(g.activate("t3"), true);
     assert.equal(g.active?.id, "t3");
     assert.equal(g.activate("t9"), false);
@@ -254,6 +288,7 @@ describe("TermGroup", () => {
     } as const;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => changed++,
     );
@@ -292,6 +327,7 @@ describe("TermGroup", () => {
     } as const;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
     );
@@ -325,6 +361,7 @@ describe("TermGroup", () => {
     } as const;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
     );
@@ -367,6 +404,7 @@ describe("TermGroup", () => {
         const told: string[] = [];
         const g = new TermGroup(
           f.port,
+          newTermLink,
           { ...layout(["t2"]), extras: [x1] },
           () => {},
           undefined,
@@ -410,6 +448,7 @@ describe("TermGroup", () => {
       const now = { ...layout(["t2"]), extras: [x1] };
       const g = new TermGroup(
         f.port,
+        newTermLink,
         now,
         () => {},
         undefined,
@@ -452,6 +491,7 @@ describe("TermGroup", () => {
     } as const;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
     );
@@ -489,6 +529,7 @@ describe("TermGroup", () => {
     let told = 0;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
       undefined,
@@ -517,7 +558,12 @@ describe("TermGroup", () => {
       size: 0,
     } as const;
     let changes = 0;
-    const g = new TermGroup(f.port, layout(["t2"]), () => changes++);
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2"]),
+      () => changes++,
+    );
     g.activate("t2");
     const before = { ids: g.paneIds, tree: g.layout, changes };
     g.update({ ...layout(["t2"]), extras: [x1] });
@@ -567,6 +613,7 @@ describe("TermGroup", () => {
     } as const;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), extras: [x1] },
       () => {},
     );
@@ -586,7 +633,7 @@ describe("TermGroup", () => {
 
   it("足すと term.create（ワークスペースと分ける欄と向きを指して）で作って active にする。数に上限は無い", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(), () => {});
     assert.equal(await g.add("down"), true);
     assert.deepEqual(f.calls[0], {
       method: "term.create",
@@ -610,7 +657,7 @@ describe("TermGroup", () => {
 
   it("左と上にも分けられる（向きをそのまま term.create に渡す）", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(), () => {});
     assert.equal(await g.add("left"), true);
     assert.equal(await g.add("up"), true);
     assert.deepEqual(f.calls[0]!.params.split, { target: "t1", dir: "left" });
@@ -619,7 +666,7 @@ describe("TermGroup", () => {
 
   it("workspace.changed が term.create の返事より先に届いても、重ねて並べない", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(), () => {});
     f.handlers["term.create"] = () => {
       g.update(layout(["t10"])); // 通知が先
       return { termId: "t10", pid: 1, cwd: "/w" };
@@ -634,6 +681,7 @@ describe("TermGroup", () => {
     const errors: string[] = [];
     const g = new TermGroup(
       f.port,
+      newTermLink,
       layout(),
       () => {},
       (m) => errors.push(m),
@@ -647,7 +695,7 @@ describe("TermGroup", () => {
 
   it("矢印で隣へ移り、端では動かない", () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     assert.equal(g.move("right"), true);
     assert.equal(g.active?.id, "t2");
     assert.equal(g.move("right"), false);
@@ -657,7 +705,7 @@ describe("TermGroup", () => {
 
   it("隣と場所を入れ替える：隣の id を決めて layout.swap を送る。フォーカスは今の欄のまま。隣が無ければ何も送らない", () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     assert.equal(g.swap("right"), true);
     assert.deepEqual(f.calls.at(-1), {
       method: "layout.swap",
@@ -691,7 +739,12 @@ describe("TermGroup", () => {
 
   it("シェルが終わった欄は、serve が閉じる。こちらからは term.close を送らず、serve の一覧から消えたら外す", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     bindAll(g);
     await tick();
     g.setActive(1);
@@ -710,7 +763,12 @@ describe("TermGroup", () => {
 
   it("closeActive：欄を閉じて term.close を送り、隣が active になる。同じ id の term.exit が来ても二重に閉じない", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2", "t3"]), () => {});
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2", "t3"]),
+      () => {},
+    );
     bindAll(g);
     await tick();
     g.setActive(1);
@@ -731,7 +789,7 @@ describe("TermGroup", () => {
 
   it("closeActive：最初のターミナルも閉じられる。term.close の結果が一覧に届くまで、並べ直さない", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     bindAll(g);
     await tick();
     f.calls.length = 0;
@@ -753,7 +811,7 @@ describe("TermGroup", () => {
 
   it("closeActive：最後のターミナルを閉じると term.close を送る。欄は、serve がタブごと閉じて一覧から消えるまで出しておく", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(), () => {});
     bindAll(g);
     await tick();
     f.calls.length = 0;
@@ -783,6 +841,7 @@ describe("TermGroup", () => {
     const kept: string[] = [];
     const g = new TermGroup(
       f.port,
+      newTermLink,
       { ...layout(["t2"]), titles: { t1: "build" } },
       () => {},
       undefined,
@@ -809,7 +868,7 @@ describe("TermGroup", () => {
       [{ termId: "t1", keepRunning: true }, { termId: "t1" }],
     );
     // onRunning を渡さなければ、確かめずに閉じる
-    const plain = new TermGroup(f.port, layout(["t2"]), () => {});
+    const plain = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     assert.equal(plain.closeActive(), true);
     await tick();
     assert.deepEqual(ids(plain), ["t2"]);
@@ -851,7 +910,7 @@ describe("TermGroup", () => {
         },
       },
     };
-    const g = new TermGroup(f.port, tree, () => {});
+    const g = new TermGroup(f.port, newTermLink, tree, () => {});
     assert.equal(g.active?.id, "t1");
     // 隣は、指した欄から数える
     assert.deepEqual(g.neighborOf("right", "t2"), { from: "t2", to: "x1" });
@@ -892,7 +951,7 @@ describe("TermGroup", () => {
 
   it("コマンド（kisui pane open）が終わって serve が残した欄は、Enter で作り直せる", async () => {
     const f = fakePort();
-    const g = new TermGroup(f.port, layout(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, layout(["t2"]), () => {});
     const sinks = bindAll(g) as Map<unknown, TermSink & { text: string }>;
     await tick();
     g.handle({ method: "term.exit", params: { termId: "t1", code: 0 } });
@@ -919,7 +978,7 @@ describe("TermGroups", () => {
   it("ワークスペースごとに持ち、増えたら作り、消えたら忘れる。残るものは同じまま", () => {
     const f = fakePort();
     let changes = 0;
-    const gs = new TermGroups(f.port, () => changes++);
+    const gs = new TermGroups(f.port, newTermLink, () => changes++);
     gs.sync([ws("a", "t1")]);
     const a = gs.get("a")!;
     assert.equal(a.active?.id, "t1");
@@ -935,12 +994,12 @@ describe("TermGroups", () => {
 
   it("通知は termId が合うワークスペースの欄だけが受ける", async () => {
     const f = fakePort();
-    const gs = new TermGroups(f.port, () => {});
+    const gs = new TermGroups(f.port, newTermLink, () => {});
     gs.sync([ws("a", "t1"), ws("b", "t2")]);
     const sa = sink();
     const sb = sink();
-    gs.get("a")!.list[0]!.bind(sa);
-    gs.get("b")!.list[0]!.bind(sb);
+    (gs.get("a")!.list[0] as TermLink).bind(sa);
+    (gs.get("b")!.list[0] as TermLink).bind(sb);
     await tick();
     gs.handle({
       method: "term.output",
@@ -966,7 +1025,12 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
     const f = fakePort();
     f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
     let changes = 0;
-    const g = new TermGroup(f.port, split(["t2"]), () => changes++);
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      split(["t2"]),
+      () => changes++,
+    );
     assert.equal(g.setBorder("t2", 0.3), true);
     assert.equal((g.layout as { ratio: number }).ratio, 0.3, "送る前から出る");
     assert.equal(changes, 1);
@@ -992,7 +1056,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
         await new Promise<void>((r) => waits.push(r));
       return { ratio: params.ratio } as never;
     };
-    const g = new TermGroup(f.port, split(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, split(["t2"]), () => {});
     g.setBorder("t2", 0.3);
     g.setBorder("t2", 0.4);
     g.setBorder("t2", 0.45);
@@ -1012,7 +1076,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
   it("最小の大きさを下回る位置には動かさない。Pane border が無ければ false", async () => {
     const f = fakePort();
     f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
-    const g = new TermGroup(f.port, split(["t2"]), () => {});
+    const g = new TermGroup(f.port, newTermLink, split(["t2"]), () => {});
     g.setBorder("t2", 0.01); // 80 列の 2 枚：20 / 160 = 0.125
     assert.equal((g.layout as { ratio: number }).ratio, 0.125);
     assert.equal(g.setBorder("t9", 0.5), false);
@@ -1026,6 +1090,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
     const errors: string[] = [];
     const g = new TermGroup(
       f.port,
+      newTermLink,
       split(["t2"]),
       () => {},
       (m) => errors.push(m),
@@ -1039,7 +1104,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
     it("面した境界を、リサイズモードのキー 1 回分（2%）の回数分、その向きへ動かす", async () => {
       const f = fakePort();
       f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
-      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      const g = new TermGroup(f.port, newTermLink, split(["t2"]), () => {});
       assert.equal(g.resizeToward("t1", "right", 5), true);
       assert.ok(Math.abs((g.layout as { ratio: number }).ratio - 0.6) < 1e-9);
       assert.equal(g.resizeToward("t1", "left", 2), true);
@@ -1051,7 +1116,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
     it("端の欄は反対側の境界を動かす。その軸の境界が無ければ false", async () => {
       const f = fakePort();
       f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
-      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      const g = new TermGroup(f.port, newTermLink, split(["t2"]), () => {});
       assert.equal(g.resizeToward("t2", "right", 5), true);
       assert.ok(Math.abs((g.layout as { ratio: number }).ratio - 0.6) < 1e-9);
       assert.equal(g.resizeToward("t1", "down", 1), false);
@@ -1061,7 +1126,7 @@ describe("欄どうしの Pane border を動かす（#18）", () => {
     it("すでに最小の大きさなら、動かさず false", async () => {
       const f = fakePort();
       f.handlers["layout.resize"] = (p) => ({ ratio: p.ratio });
-      const g = new TermGroup(f.port, split(["t2"]), () => {});
+      const g = new TermGroup(f.port, newTermLink, split(["t2"]), () => {});
       g.setBorder("t2", 0.01); // 0.125 に収まる
       assert.equal(g.resizeToward("t1", "left", 3), false);
       await tick();
@@ -1073,7 +1138,12 @@ describe("欄の名前", () => {
   it("titles を持ち、変わったら onChange を呼ぶ", () => {
     const f = fakePort();
     let changes = 0;
-    const g = new TermGroup(f.port, layout(["t2"]), () => changes++);
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      layout(["t2"]),
+      () => changes++,
+    );
     assert.deepEqual(g.titles, {});
     g.update({ ...layout(["t2"]), titles: { t1: "build" } });
     assert.deepEqual(g.titles, { t1: "build" });
@@ -1093,6 +1163,7 @@ describe("TermGroup：別の画面（Detached Window の画面）がタブを描
     let changes = 0;
     const g = new TermGroup(
       f.port,
+      newTermLink,
       layout(["t2", "t3"]),
       () => changes++,
       () => {},
@@ -1126,6 +1197,7 @@ describe("TermGroup：別の画面（Detached Window の画面）がタブを描
     const remote = new Set<string>(["w1"]);
     const groups = new TermGroups(
       f.port,
+      newTermLink,
       () => {},
       () => {},
       (id) => remote.has(id),

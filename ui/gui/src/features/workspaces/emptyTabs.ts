@@ -9,7 +9,7 @@
 // 画面にも Tauri にも触らない。
 import { batch, createEffect, untrack } from "solid-js";
 
-import type { What } from "#apps/terminal/features/paneMap.ts";
+import type { What } from "../serve-panes/paneMap.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { Sessions } from "../sessions/controller.ts";

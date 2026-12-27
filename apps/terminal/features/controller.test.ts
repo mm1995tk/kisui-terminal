@@ -7,8 +7,9 @@ import { T } from "#gui/i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";
-import { TermGroup, type TermGroups } from "./group.ts";
-import type { TermPort } from "./link.ts";
+import { TermGroup, type TermGroups } from "#gui/features/serve-panes/group.ts";
+import type { TermPort } from "#gui/features/serve-panes/program.ts";
+import { newTermLink } from "./link.ts";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
 registerHooks({
@@ -19,7 +20,8 @@ registerHooks({
     ),
 });
 const { createRoot, createSignal } = await import("solid-js");
-const { createTerminals } = await import("./controller.ts");
+const { createTerminals } =
+  await import("#gui/features/serve-panes/controller.ts");
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
@@ -167,6 +169,7 @@ describe("App のペインの隣のターミナル", () => {
     const w = ws({ terms: [], extras: [x1] });
     const group = new TermGroup(
       port,
+      newTermLink,
       { id: "w1", terms: ["t1"], extras: [x1] },
       () => {},
     );
@@ -214,6 +217,7 @@ describe("App のペインの隣のターミナル", () => {
       }),
       new TermGroup(
         port,
+        newTermLink,
         {
           id: "w1",
           terms: ["t1", "t2"],
@@ -251,6 +255,7 @@ describe("App のペインの隣のターミナル", () => {
     } as const;
     const group = new TermGroup(
       port,
+      newTermLink,
       {
         id: "w1",
         terms: ["t1", "t2"],
@@ -319,6 +324,7 @@ describe("App のペインの隣のターミナル", () => {
     } as const;
     const group = new TermGroup(
       port,
+      newTermLink,
       { id: "w1", terms: ["t1"], extras: [x1] },
       () => {},
     );

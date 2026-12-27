@@ -20,12 +20,13 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
-import { TermGroups, type RunningPane } from "#apps/terminal/features/group.ts";
+import { TermGroups, type RunningPane } from "../serve-panes/group.ts";
 import {
   LayoutRecords,
   MachineLayouts,
   type SharedTrees,
-} from "#apps/terminal/features/layouts.ts";
+} from "../serve-panes/layouts.ts";
+import type { NewProgram } from "../serve-panes/program.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
@@ -83,6 +84,8 @@ export function createSessions(deps: {
   /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（起動のときに読んだもの） */
   localTerminal?: TermDefaults | null;
   hooks: SessionHooks;
+  /** ペインのプログラムを受け持つものの作り方（App の登録表から） */
+  newProgram: NewProgram;
   /** できなかったこと（マシンを外せなかった・保存していないものがあってペインを閉じなかった）の知らせ */
   report?: ReportProblem;
 }) {
@@ -221,6 +224,7 @@ export function createSessions(deps: {
     layouts.set(target, layout);
     const group = new TermGroups(
       layout,
+      deps.newProgram,
       () => hooks.termChanged(),
       (m) => console.warn(`[${target}] ${m}`),
       (ws) => hooks.termRemote?.(target, ws) ?? false,

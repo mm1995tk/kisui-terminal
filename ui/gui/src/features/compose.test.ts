@@ -8,6 +8,7 @@ import { afterEach, describe, it } from "node:test";
 
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import type { StoredTabs } from "#apps/browser/features/tabs.ts";
+import { newTermLink } from "#apps/terminal/features/link.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
@@ -723,6 +724,7 @@ function start(opts: {
       })),
       browser: opts.browser ?? false,
       mac: false,
+      newProgram: newTermLink,
       ui: featureUi,
       commandUi,
     });

@@ -150,9 +150,18 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
   // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
-  const { APP_VIEWS } =
+  const { APP_VIEWS, newProgram } =
     await import("./ui/main-window/content/apps/registry.tsx");
-  render(() => <DetachedWindowPage os={os} appViews={APP_VIEWS} />, root);
+  render(
+    () => (
+      <DetachedWindowPage
+        os={os}
+        appViews={APP_VIEWS}
+        newProgram={newProgram}
+      />
+    ),
+    root,
+  );
 } else if (label === POPUP_LABEL) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Window は透明で、カードの丸い角の外は地を塗らない

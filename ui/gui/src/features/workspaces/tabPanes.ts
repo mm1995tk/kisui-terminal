@@ -22,12 +22,12 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import { showTab, showView } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { PaneClosed, TermGroup } from "#apps/terminal/features/group.ts";
+import type { PaneClosed, TermGroup } from "../serve-panes/group.ts";
 import {
   paneCells,
   type PaneCell,
   type PaneMapPort,
-} from "#apps/terminal/features/paneMap.ts";
+} from "../serve-panes/paneMap.ts";
 import {
   borderToward,
   keepPanes,
@@ -509,7 +509,7 @@ export function createTabPanes(deps: {
   };
 }
 
-/** 今出している Tab の Pane の操作を、ペインの Dialog（apps/terminal/ui/TerminalWindow.tsx）に渡す形にしたもの。 */
+/** 今出している Tab の Pane の操作を、ペインの Dialog（ui/gui/src/ui/modules/panes-dialog/PanesDialog.tsx）に渡す形にしたもの。 */
 export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
   return {
     panes: t.cells,

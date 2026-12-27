@@ -38,14 +38,14 @@ import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import {
   detachedTabKey,
   type DetachedTabOp,
-} from "#apps/terminal/features/detachedKeys.ts";
-import { createDetachedPanes } from "#apps/terminal/features/detachedPanes.ts";
+} from "../../features/serve-panes/detachedKeys.ts";
+import { createDetachedPanes } from "../../features/serve-panes/detachedPanes.ts";
 import type {
   DetachedTermOs,
   RelayTab,
-} from "#apps/terminal/features/detachedRelay.ts";
-import { createAppTerminal } from "#apps/terminal/features/appTerminal.ts";
-import { createDetachedTerminal } from "#apps/terminal/features/detachedTerminal.ts";
+} from "../../features/serve-panes/detachedRelay.ts";
+import { createAppTerminal } from "../../features/serve-panes/appTerminal.ts";
+import { createDetachedTerminal } from "../../features/serve-panes/detachedTerminal.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";
 import {
   createDetachedTab,
@@ -65,11 +65,12 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import { T } from "../../i18n/index.ts";
 import { TerminalEnvContext } from "#apps/terminal/ui/env.ts";
-import { startTerminalFocus } from "#apps/terminal/ui/startTerminalFocus.ts";
+import { startPaneFocus } from "../modules/startPaneFocus.ts";
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
-import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
+import { PanesDialog } from "../modules/panes-dialog/PanesDialog.tsx";
 import type { AppOutside, AppViews } from "../modules/apps/view.ts";
-import type { RunningPane } from "#apps/terminal/features/group.ts";
+import type { RunningPane } from "../../features/serve-panes/group.ts";
+import type { NewProgram } from "../../features/serve-panes/program.ts";
 import { CloseCard } from "../modules/closing/CloseCard.tsx";
 import { DetachedDbApp } from "#apps/db/ui/DetachedDbApp.tsx";
 import { TabAppPane } from "../modules/apps/TabAppPane.tsx";
@@ -108,7 +109,7 @@ export interface DetachedWindowOs {
 /**
  * 中身が出たら（shown が 0 でない数になったら。数が替わるたびに 1 回）、キーを向けている Pane にキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
  * 受けないので、向けられるまで 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の
- * 起動のときと同じ。startTerminalFocus）。tryFocus は、向けてみて、向け終えたかを返す関数。Solid の所有者の中で呼ぶ。
+ * 起動のときと同じ。startPaneFocus）。tryFocus は、向けてみて、向け終えたかを返す関数。Solid の所有者の中で呼ぶ。
  */
 function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
   let stop: (() => void) | undefined;
@@ -118,7 +119,7 @@ function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
     if (now === 0 || now === last) return;
     last = now;
     stop?.();
-    stop = startTerminalFocus({
+    stop = startPaneFocus({
       nextFrame: (cb) => {
         const h = requestAnimationFrame(cb);
         return () => cancelAnimationFrame(h);
@@ -142,6 +143,8 @@ export function DetachedWindowPage(props: {
   os: DetachedWindowOs;
   /** App の名前 → 描く部品 */
   appViews: AppViews;
+  /** ペインのプログラムを受け持つものの作り方 */
+  newProgram: NewProgram;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { os } = props;
@@ -177,6 +180,7 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
+          newProgram: props.newProgram,
           onKept: (why) =>
             tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
           onRunning: setClosingPane,
@@ -563,7 +567,7 @@ export function DetachedWindowPage(props: {
         </p>
       </Show>
       <Show when={dialog() && hasPanes()}>
-        <TerminalWindow
+        <PanesDialog
           panes={paneMap}
           detached
           onDetach={() => void os.request("attach").catch(() => {})}
