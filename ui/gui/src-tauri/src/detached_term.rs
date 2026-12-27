@@ -52,9 +52,11 @@ pub(crate) const EVENT_CLOSE_PANE: &str = "detached-window-close-pane";
 /// Detached Window の画面が送れる要求と、それぞれに書ける項目。ここに無い要求・項目は断る。
 /// ペインの分割・フォーカスの移動・境目の移動・入れ替え・閉じるなど、そのタブの中で完結するものだけ。
 /// `term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは Main Window の画面が設定から付ける）。
+/// 画面が送る項目とずれると、画面は「もう無い」と断られたと受け取り、操作が黙って効かなくなる。同じ表を `detached_term_methods.json` にも
+/// 書き、ここのテストと、画面のテスト（`apps/terminal/features/detachedMethods.test.ts`）が、それぞれ自分の側と比べる。
 const METHODS: &[(&str, &[&str])] = &[
     ("term.attach", &["termId"]),
-    ("term.close", &["termId"]),
+    ("term.close", &["termId", "keepRunning"]),
     ("term.restart", &["termId"]),
     ("term.resize", &["termId", "cols", "rows"]),
     ("term.input", &["termId", "data"]),
@@ -649,6 +651,7 @@ mod tests {
             request("term.restart", json!({ "termId": "t1" })),
             request("term.cd", json!({ "termId": "t1", "path": "/" })),
             request("term.close", json!({ "termId": "t2" })),
+            request("term.close", json!({ "termId": "t2", "keepRunning": true })),
             request("term.list", json!({})),
             request(
                 "term.create",
@@ -699,6 +702,10 @@ mod tests {
             ),
             request("term.attach", json!({ "termId": "other" })),
             request("term.close", json!({ "termId": "other" })),
+            request(
+                "term.close",
+                json!({ "termId": "other", "keepRunning": true }),
+            ),
             request("term.restart", json!({ "termId": "other" })),
             request("term.cd", json!({ "termId": "other", "path": "/" })),
             // ターミナルでないペインは、ターミナルとしては指せない
@@ -913,6 +920,18 @@ mod tests {
             vec![output("t1"), state.clone(), output("t1"), output("t2")],
         );
         assert_eq!(pass, [state, output("t1")]);
+    }
+
+    /// 画面のテストが、送る項目と比べる表（`detached_term_methods.json`）と同じ。
+    #[test]
+    fn the_method_table_is_the_one_the_screen_checks() {
+        let shared: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(include_str!("detached_term_methods.json")).unwrap();
+        let ours: BTreeMap<String, Vec<String>> = METHODS
+            .iter()
+            .map(|(m, keys)| (m.to_string(), keys.iter().map(|k| k.to_string()).collect()))
+            .collect();
+        assert_eq!(ours, shared);
     }
 
     /// 中継できる要求の表に、シェル・環境変数を指定する項目と、タブの外に効く要求が入っていない。
