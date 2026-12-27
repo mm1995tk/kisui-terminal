@@ -17,6 +17,7 @@ import type { Pages } from "../features/pages.ts";
 import type { BrowserTab } from "../features/tabs.ts";
 import { T } from "#gui/i18n/index.ts";
 import { Button } from "#ui-kit/components/Button.tsx";
+import type { BrowserOs } from "../features/os.ts";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageAskBar } from "./PageAskBar.tsx";
@@ -35,6 +36,8 @@ interface Shared {
     setUrlBarFocus: (id: string, focus: (() => void) | undefined) => void;
     setFindFocus: (focus: () => void) => void;
   };
+  /** ページの中の字を探す（殻への頼み） */
+  findInTab: BrowserOs["findInTab"];
 }
 
 /**
@@ -64,7 +67,10 @@ export function createBrowserApp(
 /** ブラウザのタブ 1 つ。 */
 function BrowserTabView(
   props: Pick<TabAppProps, "bar" | "useBar" | "focusRef"> &
-    Shared & { tab: BrowserTab; views: PageViews },
+    Shared & {
+      tab: BrowserTab;
+      views: PageViews;
+    },
 ): JSX.Element {
   let el!: HTMLDivElement;
   // Pane が出ている間、タブは同じ（1 ページ = 1 Pane）
@@ -195,6 +201,7 @@ function BrowserTabView(
       </Show>
       <Show when={pages.findTab() === id}>
         <FindBar
+          findInTab={props.findInTab}
           tab={id}
           onClose={pages.closeFind}
           focusRef={(f) => focusUi.setFindFocus(f)}

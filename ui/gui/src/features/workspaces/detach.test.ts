@@ -27,6 +27,7 @@ function setup(
     attach: async (t) => void calls.push(`attach ${t.kind}`),
     closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
+    focusMain: async () => {},
     onRequest: async () => () => {},
   };
   const d = createRoot(() =>

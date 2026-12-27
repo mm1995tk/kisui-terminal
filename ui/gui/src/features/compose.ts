@@ -5,7 +5,6 @@
 // ここには動きを書かない。画面にも Tauri にも触らない。
 import { createEffect, createSignal, untrack } from "solid-js";
 
-import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import { askContextAdd } from "./workspace-context/addPrompt.ts";
 import { createContextCommands } from "./workspace-context/contextCommands.ts";
 import {
@@ -23,18 +22,10 @@ import {
   refKey,
   type TabRef,
 } from "./workspaces/model.ts";
-import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
-import { createDownloads } from "#apps/browser/features/downloads.ts";
-import type { BrowserOs } from "#apps/browser/features/os.ts";
-import { createPages } from "#apps/browser/features/pages.ts";
 import { createShownPages } from "./workspaces/shownPages.ts";
-import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
-import { createDbTabs } from "#apps/db/features/controller.ts";
-import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
-import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
-import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
-import type { SaveTextFile } from "#apps/db/features/export.ts";
+import type { PageTab } from "./apps/pageTabs.ts";
+import type { TabAppFeatures, TabAppSetup } from "./apps/tabApps.ts";
 import { createAppContexts } from "./apps/context.ts";
 import { createAppStates } from "./apps/states.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
@@ -111,10 +102,6 @@ import { createBeside } from "./workspaces/beside.ts";
 import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
-import { createBrowserKeyCommands } from "#apps/browser/features/keyCommands.ts";
-import { createDbKeyCommands } from "#apps/db/features/keyCommands.ts";
-import { createDbCommands } from "#apps/db/features/dbCommands.ts";
-import { createBrowserCommands } from "#apps/browser/features/browserCommands.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
 import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
@@ -125,8 +112,6 @@ export interface FeaturePorts {
   shell: ShellApi;
   /** 小さな記録の置き場（使えない環境では undefined。そのときは覚えない） */
   store: KeyValueStore | undefined;
-  /** 内蔵ブラウザのタブ */
-  browser: BrowserOs;
   /** 外部ブラウザ */
   openUrl: OpenUrlExternally;
   /** Window の中の画面全体の大きさ */
@@ -137,18 +122,12 @@ export interface FeaturePorts {
   updates: UpdatesOs;
   /** 設定の画面（設定ファイルの値を読む・config.local.toml に書く） */
   settings: SettingsOs;
-  /** DB のタブの結果の、ファイルへの書き出し（保存のダイアログ。#349） */
-  exportFile: SaveTextFile;
-  /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486） */
-  dbConfig: DbConfigFiles;
   /** クリップボードの履歴（Dialog と `kisui clipboard history`。#517） */
   clipboardHistory: ListClipboardHistory;
   /** マイク（ssh 先の `kisui arecord` に音を渡す。#717）。使えない環境では undefined */
   mic?: MicCapture;
   /** Detached Window に置いた Terminal tab の中継（#609）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   termRelay?: TermRelayOs;
-  /** Detached Window に置いた Database tab の中継（#611）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
-  dbRelay?: DbRelayOs;
   /** Detached Window に出している Tab の並びの中継（#753）。Tauri の無い所（テスト・Storybook）では渡さない（中継しない） */
   tabRelay?: TabRelayOs;
   /** タブを Detached Window へ移す・戻す（#614）。Tauri の無い所（テスト・Storybook）では渡さない（その操作はできない） */
@@ -189,11 +168,15 @@ const NO_DETACH: Pick<Detach, "toggle" | "reveal" | "shown"> = {
 };
 
 /** createFeatures が返す、メインウィンドウの機能の持ち物の全部。 */
-export type Features = ReturnType<typeof createFeatures>;
+export type Features<A extends TabAppFeatures> = ReturnType<
+  typeof createFeatures<A>
+>;
 
 /** メインウィンドウの機能の持ち物を全部作り、互いをつないで返す。Solid の所有者（コンポーネントか createRoot）の中で 1 回だけ呼ぶ。 */
-export function createFeatures(deps: {
+export function createFeatures<A extends TabAppFeatures>(deps: {
   ports: FeaturePorts;
+  /** Tab に置く App の作り方（App の登録表から） */
+  tabApps: TabAppSetup<A>;
   /** 手元の設定ファイルで決めたマシン */
   config: ConfigMachine[];
   /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（設定の [server] start_dir・shell。#485） */
@@ -209,7 +192,7 @@ export function createFeatures(deps: {
   ui: FeatureUi;
   commandUi: CommandUi;
 }) {
-  const { ports, browser, ui } = deps;
+  const { ports, browser, ui, tabApps: appSetup } = deps;
   const store = ports.store;
   // ワークスペースに移れなかった・ファイルを開けなかったなど、できなかったことの知らせ（見出しと本文）。無ければ null
   const [focusError, setFocusError] = createSignal<Problem | null>(
@@ -258,8 +241,8 @@ export function createFeatures(deps: {
             openTab: (t, rq) => openTab(t, rq),
             relay: (from, m, rq, by) => relay(from, m, rq, by),
             relayCancel: cancelPaneApproval,
-            dbPropose: (t, rq) => db.propose(t, rq),
-            dbProposeCancel: (t, id) => db.cancelPropose(t, id),
+            dbPropose: (t, rq) => apps.db.propose(t, rq),
+            dbProposeCancel: (t, id) => apps.db.cancelPropose(t, id),
             windowRun: (from, rq) => windowRun.run(from, rq),
             windowRunCancel: (from, id) => windowRun.cancel(from, id),
             micStart: (t, ev, link) => mic.start(t, ev, link),
@@ -294,10 +277,18 @@ export function createFeatures(deps: {
         return !gwsOfTerm(workspaces.gws(), machine, ws);
       },
     });
-  const browserTabs = createBrowserTabs({ os: ports.browser });
+  const { pageTabs } = appSetup;
   const shownPages = createShownPages({
-    hasBrowser: (id) => browserTabs.tabs().tabs.some((t) => t.id === id),
+    hasBrowser: (id) => pageTabs.list().some((t) => t.id === id),
   });
+  /** ワークスペースで出しているページのタブ。ほかのタブを出していれば undefined */
+  const shownPage = (): PageTab | undefined => {
+    const g = workspaces.currentGws();
+    const p = g && shownPages.pageOf(g);
+    return p?.kind === "browser"
+      ? pageTabs.list().find((t) => t.id === p.id)
+      : undefined;
+  };
   // ssh 先の `kisui arecord`（Claude Code の /voice）に、このコンピュータのマイクの音を渡す（#717）
   const mic = createMic({
     capture: ports.mic,
@@ -314,7 +305,7 @@ export function createFeatures(deps: {
     store,
     browser,
     sessions,
-    pageTabs: browserTabs,
+    pageTabs,
     shownPages,
     setFocusError,
     focusTerminal,
@@ -327,19 +318,27 @@ export function createFeatures(deps: {
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
     appStates,
   });
-  const db = createDbTabs({
+  // Tab に置く App（内蔵ブラウザ・DB）
+  const apps = appSetup.connect({
     store,
+    browser,
+    mac: deps.mac,
     sessions,
     workspaces,
     shownPages,
-    activateTab: (gid, ref) => tabs.activateTab(gid, ref),
+    tabs: () => tabs,
+    tabPanes: () => tabPanes,
+    relayToProxy: async (scope, port, local) =>
+      untrack(proxyMade)?.relayLoopback(scope, port, local),
+    tell: appStates.tell,
+    openUrlExternally: ports.openUrl,
+    setFocusError,
     focusTerminal,
-    saveFile: ports.exportFile,
-    copyToClipboard: (text) => ui.copyToClipboard(text),
-    showToast: (text) => ui.showToast(text),
-    configDb: ports.dbConfig,
-    tell: (id, m) => appStates.tell(dbKey(id), m),
+    forgetPageReturn,
+    ui,
+    commandUi: deps.commandUi,
   });
+  const { pages } = apps;
   createEffect(() =>
     appStates.keep(
       new Set(workspaces.gws().list.flatMap((g) => g.tabs.map(refKey))),
@@ -367,46 +366,10 @@ export function createFeatures(deps: {
   });
   // 許可が終わったら（時間が来た・途中で終えた）、そのマシンの、聞いている途中の頼みを断る
   onPaneGrantEnd(cancelPaneApprovalsFrom);
-  const pages = createPages({
-    os: ports.browser,
-    browser,
-    mac: deps.mac,
-    browserTabs,
-    shownPages,
-    workspaces,
-    machines: () =>
-      sessions
-        .targets()
-        .map((target) => ({ target, label: sessions.labelOf(target) })),
-    openUrlExternally: ports.openUrl,
-    removeTab: (id, back) => tabs.removeTab(id, back),
-    relayToProxy: async (scope, port, local) =>
-      untrack(proxyMade)?.relayLoopback(scope, port, local),
-    setFocusError,
-    focusTerminal,
-    forgetPageReturn,
-    focusFind: () => ui.focusFind(),
-    showScale: (v) => ui.showScale(v),
-  });
-  const bookmarks = createBookmarks({
-    os: ports.browser,
-    openTab: (url, title) => tabs.openBrowserTab(url, title),
-    newTabPageId: pages.newTabPageId,
-    showToast: (text) => ui.showToast(text),
-    setFocusError,
-    cannot: workspaces.cannot,
-    focusTerminal,
-  });
-  const downloads = createDownloads({
-    os: ports.browser,
-    browser,
-    setFocusError,
-  });
-  watchCookieMismatch({ os: ports.browser, browser, setFocusError });
   const tabs = createTabs({
     sessions,
     workspaces,
-    pageTabs: browserTabs,
+    pageTabs,
     shownPages,
     pages,
     appStates,
@@ -420,14 +383,14 @@ export function createFeatures(deps: {
     sessions,
     workspaces,
     tabs,
-    pageTabs: browserTabs,
-    db,
+    pageTabs,
+    db: apps.db,
     browser,
   });
   // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
   const tabPanes = createTabPanes({
     workspaces,
-    pageTabs: browserTabs,
+    pageTabs,
     shownPages,
     groupOf: terminals.groupOf,
     termZoom: {
@@ -441,55 +404,10 @@ export function createFeatures(deps: {
     appTitleOf: appStates.titleOf,
     focusTerminal,
   });
-  // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
-  const dbRef = (id: string) =>
-    dbTabsOf(workspaces.gws()).find((r) => r.id === id);
-  const dbRelay =
-    ports.dbRelay &&
-    createDbRelay({
-      os: ports.dbRelay,
-      tabs: {
-        exists: (id) => dbRef(id) !== undefined,
-        sql: (id) => db.draftOf(id),
-        head: (id) => {
-          const ref = dbRef(id);
-          return {
-            connection: ref ? dbRefLabel(ref) : "",
-            elevated: db.elevatedOf(id),
-            dialect: db.catalogOf(id).kind,
-          };
-        },
-        run: (id) => db.runOf(id),
-        // 出している結果のタブのテーブルの構造（Main Window の画面と同じ）
-        structure: (id) => db.structureOf(id),
-        setDraft: (id, sql) => db.setDraft(id, sql),
-        runSelection: (id, text, from, to, into) =>
-          void db.runSelection(id, text, from, to, into),
-        stepPage: (id, step) => void db.stepPage(id, step),
-        sortBy: (id, column) => void db.sortBy(id, column),
-        cancel: (id) => db.cancel(id),
-        showResult: (id, r) => db.showResult(id, r),
-        stepResultTab: (id, step) => void db.stepResultTab(id, step),
-        closeResult: (id, r) => void db.closeResult(id, r),
-        keepResult: (id, r) => db.keepResult(id, r),
-        showView: (id, view) => void db.showView(id, view),
-      },
-      askedTab: () => db.passwordAsk()?.tab ?? db.proposeAsk()?.tab,
-      // Detached Window を閉じると、そのタブも閉じる（Main Window でタブを閉じるときと同じ。書きかけの SQL があれば確認の Dialog）
-      closeTab: (id) => {
-        const ref = dbRef(id);
-        if (ref) void tabs.closePage(ref);
-        return !dbRef(id);
-      },
-    });
-  // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、種類ごとの中継（Terminal tab・Database tab）と、
-  // ページの記録（Browser tab）が知っている
+  // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、Terminal tab は中継が、
+  // ほかは App が知っている
   const holderOf = (r: TabRef): string | undefined =>
-    r.kind === "term"
-      ? termRelay?.holder(r.target, r.ws)
-      : r.kind === "db"
-        ? dbRelay?.holder(r.id)
-        : browserTabs.tabs().tabs.find((t) => t.id === r.id)?.detached;
+    r.kind === "term" ? termRelay?.holder(r.target, r.ws) : apps.holderOf(r);
   /** タブ r と、1 つの Tab に並べている中身（r も入る） */
   const membersOf = (r: TabRef): readonly TabRef[] => {
     const g = gwsOfTab(workspaces.gws(), refKey(r));
@@ -500,7 +418,7 @@ export function createFeatures(deps: {
   createEffect(() => {
     const c = tabs.confirmCloseTab();
     if (c?.place === "dialog" && c.refs.some((r) => holderOf(r) !== undefined))
-      ports.dbRelay?.focusMain().catch(() => {});
+      ports.detach?.focusMain().catch(() => {});
   });
   const tabRelay =
     ports.tabRelay &&
@@ -509,7 +427,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       holder: holderOf,
       selected: shownPages.keyOf,
-      titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
+      titleOf: (id) => pageTabs.list().find((t) => t.id === id)?.title,
       machineOf: (target) => paneMachine(sessions, target),
       contextOf: (key) => appContextOf(key),
       setTree: (id, tree) =>
@@ -568,9 +486,8 @@ export function createFeatures(deps: {
         tabs: () => workspaces.gws().list.flatMap((g) => g.tabs),
         members: membersOf,
         browser,
-        browserReady: browserTabs.tabsReady,
-        browserUrl: (id) =>
-          browserTabs.tabs().tabs.find((t) => t.id === id)?.url,
+        browserReady: pageTabs.ready,
+        browserUrl: (id) => pageTabs.list().find((t) => t.id === id)?.url,
         connected: (m) => sessions.states()[m]?.kind === "connected",
         serveWorkspaces: (m) => sessions.workspaces()[m]?.map((w) => w.id),
         holder: holderOf,
@@ -663,7 +580,7 @@ export function createFeatures(deps: {
       const id = await tabs.newBrowserTabAt(g, url);
       // 中継の用意を待つ間に別のワークスペースへ移ると、足したタブは出ておらず、ページは作られない（画面は出しているタブのページだけを作る）。
       // 待たずに、移さない理由を伝える（タブは、そのワークスペースに残る）
-      if (pages.shownBrowserTab()?.id !== id) {
+      if (shownPage()?.id !== id) {
         workspaces.cannot(
           T("cannot.detach.title"),
           T("workspaceContext.cant.windowNotShown"),
@@ -688,7 +605,7 @@ export function createFeatures(deps: {
       await terminals.openPaneIn(path);
     },
     looking: () => {
-      const page = pages.shownBrowserTab();
+      const page = shownPage();
       if (page)
         return {
           kind: "page",
@@ -724,9 +641,9 @@ export function createFeatures(deps: {
   const beside = createBeside({
     sessions,
     workspaces,
-    pageTabs: browserTabs,
+    pageTabs,
     tabs,
-    db,
+    db: apps.db,
     tabPanes,
     browser: deps.browser,
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
@@ -753,7 +670,7 @@ export function createFeatures(deps: {
       const g = terminals.groupOf(target, ws);
       return g && (await g.add("down", term, opts)) ? g.activeId : undefined;
     },
-    pageTabs: browserTabs,
+    pageTabs,
     machineOfPage: pages.machineOf,
     setFocusError,
     focusTerminal,
@@ -766,20 +683,6 @@ export function createFeatures(deps: {
     applyScale: ports.applyScale,
     showScale: (v) => ui.showScale(v),
   });
-  const browserKeys = createBrowserKeyCommands({
-    pages,
-    browserTabs,
-    bookmarks,
-    os: ports.browser,
-    currentGws: workspaces.currentGws,
-    newTab: (g, incognito) => void tabs.newBrowserTab(g, incognito),
-    closePane: () => void tabPanes.close(),
-    renameTab: tabs.renameCurrentTab,
-    cannot: workspaces.cannot,
-    setFocusError,
-    showToast: (text) => ui.showToast(text),
-    ui: deps.commandUi,
-  });
   const commands = createCommandRunner({
     workspaces,
     tabs,
@@ -788,17 +691,9 @@ export function createFeatures(deps: {
     beside,
     terminals,
     shownPages,
-    apps: {
-      browser: browserKeys.run,
-      db: createDbKeyCommands({
-        db,
-        cannot: workspaces.cannot,
-        focusAppSide: () => deps.commandUi.focusAppSide(),
-        focusTerminal,
-      }),
-    },
+    apps: apps.commands,
     workspaceContext,
-    downloads,
+    downloads: apps.downloads,
     updates,
     mascot,
     scale,
@@ -847,19 +742,7 @@ export function createFeatures(deps: {
       // 頼んだ Machine の Terminal tab から探す（手元の PC の Pane も、リモートの Machine の Pane も頼める）
       tabName: (c) => termTabName(c.from, c.tab),
     }),
-    createBrowserCommands({
-      sessions,
-      gws: workspaces.gws,
-      rows: workspaces.rows,
-      browser,
-      browserTabs,
-      tabs,
-      pages,
-      bookmarks,
-      os: ports.browser,
-      granted: paneGrantActive,
-      anyAskEach,
-    }),
+    ...apps.windowCommands(),
     createPaneCommands({
       sessions,
       termGroups: sessions.termGroups,
@@ -870,15 +753,6 @@ export function createFeatures(deps: {
       terminals,
       relay,
       granted: paneGrantActive,
-    }),
-    createDbCommands({
-      sessions,
-      gws: workspaces.gws,
-      rows: workspaces.rows,
-      browser,
-      db,
-      granted: paneGrantActive,
-      anyAskEach,
     }),
     // 手元の PC の Pane の頼みだけを受ける（Machine の設定を変え、接続を切れるので。machineCommands.ts）
     createMachineCommands({
@@ -891,7 +765,7 @@ export function createFeatures(deps: {
     createNoticeCommands({
       runCommand: (c) => commands.runCommand(c),
       updates,
-      downloads,
+      downloads: apps.downloads,
     }),
     createMascotCommands({ mascot }),
     createClipboardCommands({
@@ -919,14 +793,9 @@ export function createFeatures(deps: {
     sessions,
     terminals,
     termRelay,
-    browserTabs,
     shownPages,
     workspaces,
-    pages,
-    db,
-    bookmarks,
     workspaceContext,
-    downloads,
     tabs,
     emptyTabs,
     tabPanes,
@@ -937,6 +806,8 @@ export function createFeatures(deps: {
     lastTab,
     mic,
     commands,
-    browserKeys,
+    /** Tab に置く App（登録表が作ったもの） */
+    apps,
+    shownPage,
   };
 }

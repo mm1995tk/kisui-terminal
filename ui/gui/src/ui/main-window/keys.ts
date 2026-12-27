@@ -3,7 +3,7 @@
 // リーダーに入っている間は、次に押せるキーの一覧を出す（commands/LeaderMenu.tsx）。
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
 
-import type { BrowserOs } from "#apps/browser/features/os.ts";
+import type { TabAppFeatures } from "../../features/apps/tabApps.ts";
 import {
   afterKeyUp,
   IDLE,
@@ -32,7 +32,7 @@ export function createGuiKeys(deps: {
   els: WindowEls;
   shell: Pick<ShellApi, "onCloseRequest" | "windowClose">;
   /** ページにキーがあるときに押されたキーの知らせ（内蔵ブラウザを使わないなら undefined） */
-  onTabKey: BrowserOs["onTabKey"] | undefined;
+  onTabKey: TabAppFeatures["onPageKey"];
   resizeMode: Accessor<boolean>;
   /** リサイズモードで key（TUI と同じ名前。panes.ts）を押した */
   resizeKey: (key: string) => void;

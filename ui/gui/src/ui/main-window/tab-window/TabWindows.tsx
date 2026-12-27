@@ -1,5 +1,5 @@
 // 今出しているタブのペインの Dialog（リーダーの `p`）と、キーを向けているペインの App の Dialog（リーダーの `a`）を出す。
-// ペインの Dialog は、どの App にキーがあっても同じもの。App の Dialog は、種類ごとの表（appWindows.tsx）から引く。
+// ペインの Dialog は、どの App にキーがあっても同じもの。App の Dialog は、App の登録表（registry/views.tsx）から引く。
 // 開く・閉じるの状態を持つのは page.tsx、種類を決めるのは features/commands/tabWindow.ts。
 import { createEffect, createMemo, on, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
@@ -14,7 +14,7 @@ import {
 } from "../../../features/workspaces/tabPanes.ts";
 import { PanesDialog } from "../../modules/panes-dialog/PanesDialog.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
-import { appWindowOf, type AppWindowProps } from "./appWindows.tsx";
+import { appWindowOf, type AppWindowProps } from "../../../registry/views.tsx";
 import { BesidePicker } from "./BesidePicker.tsx";
 
 /** 出している Dialog。panes はペインの Dialog、ほかは、その種類のペインの App の Dialog。 */

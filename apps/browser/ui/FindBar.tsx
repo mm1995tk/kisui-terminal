@@ -7,7 +7,7 @@ import { T } from "#gui/i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
 import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
-import { usePorts } from "#gui/ui/ports.ts";
+import type { BrowserOs } from "../features/os.ts";
 import { glass } from "#ui-kit/components/Glass.tsx";
 import "./browser.css";
 
@@ -21,12 +21,14 @@ const TYPE_WAIT_MS = 120;
 export function FindBar(props: {
   /** 探すタブ */
   tab: string;
+  findInTab: BrowserOs["findInTab"];
   /** 閉じる（呼んだ側が、キーをページに戻す） */
   onClose: () => void;
   /** 入力欄にキーを向ける関数を受け取る（開いている間にもう一度 Cmd+F を押したとき） */
   focusRef: (focus: () => void) => void;
 }): JSX.Element {
-  const { findInTab } = usePorts().browser;
+  // 口は、出ている間、同じ
+  const { findInTab } = props;
   let input!: HTMLInputElement;
   const [query, setQuery] = createSignal("");
   const [found, setFound] = createSignal<boolean | undefined>();

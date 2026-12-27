@@ -150,8 +150,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
   // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
-  const { APP_VIEWS, PROGRAM_APP } =
-    await import("./ui/main-window/content/apps/registry.tsx");
+  const { APP_VIEWS, PROGRAM_APP } = await import("./registry/views.tsx");
   render(
     () => (
       <DetachedWindowPage os={os} appViews={APP_VIEWS} program={PROGRAM_APP} />
@@ -181,12 +180,16 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   const ports: Ports = {
     shell: tauriShell,
     termRelay: tauriTermRelay,
-    dbRelay: tauriDbRelay,
     tabRelay: tauriTabRelay,
     detach: tauriDetach,
     restoreDetached: tauriRestoreDetached,
     store: browserStore(),
-    browser: tauriBrowser,
+    tabApps: {
+      browser: tauriBrowser,
+      saveFile: tauriExportFile,
+      dbConfig: tauriDbConfig,
+      dbRelay: tauriDbRelay,
+    },
     clipboard: tauriClipboard,
     clipboardHistory: listClipboardHistory,
     mic: microphone,
@@ -198,8 +201,6 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     mascot: tauriMascot,
     updates: tauriUpdates,
     settings: tauriSettings,
-    exportFile: tauriExportFile,
-    dbConfig: tauriDbConfig,
     ground,
   };
   // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めないと Dialog が真っ白になるので、理由を出す

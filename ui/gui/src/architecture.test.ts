@@ -80,11 +80,19 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("ui/gui/src の直下に置くのは、起動の index.tsx だけ（ほかは ui・features・infrastructure・panes・i18n・assets のどれかに置く）", () => {
+  it("ui/gui/src の直下に置くのは、起動の index.tsx だけ（ほかは ui・features・registry・infrastructure・panes・i18n・assets のどれかに置く）", () => {
     const top = new Set(files.map((f) => f.split("/")[0]));
     assert.deepEqual(
       [...top].sort(),
-      ["features", "i18n", "index.tsx", "infrastructure", "panes", "ui"].sort(),
+      [
+        "features",
+        "i18n",
+        "index.tsx",
+        "infrastructure",
+        "panes",
+        "registry",
+        "ui",
+      ].sort(),
     );
   });
 

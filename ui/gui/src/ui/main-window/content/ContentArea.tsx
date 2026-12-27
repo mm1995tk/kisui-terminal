@@ -22,7 +22,7 @@ import type { PaneContent, PaneView } from "../../../panes/app.ts";
 import type { SidebarHost } from "../../../panes/createPaneSides.ts";
 import { PaneGrid, type PaneTab } from "../../../panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "../../../panes/tree.ts";
-import type { Pages } from "#apps/browser/features/pages.ts";
+import type { PagesPort } from "../../../features/apps/tabApps.ts";
 import {
   emptyKey,
   refKey,
@@ -95,7 +95,7 @@ export function ContentArea(props: {
   discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
-  pages: Pages;
+  pages: Pick<PagesPort, "openUrl" | "openUrlFor" | "openUrlChecked">;
   /** プロキシのパネル（#409） */
   proxy: Proxy;
   /** マシンにつながっているか */

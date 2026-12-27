@@ -164,6 +164,11 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/db/ui/DbTabView.module.css",
       // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/tree/DbTree.module.css",
+      // App が Main Window に出す Dialog：エージェントの SQL で上書きしてよいか（#382）・DB（#458）・ブラウザ（#459）。CSS Modules なので、
+      // クラス名はほかと重ならない
+      "#apps/db/ui/DbProposeDialog.module.css",
+      "#apps/db/ui/DbWindow.module.css",
+      "#apps/browser/ui/BrowserWindow.module.css",
       // ターミナルのペインの中（.terminal-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/terminal/ui/terminal.css",
       // 画像・動画・PDF のペイン（CSS Modules なので、クラス名はほかと重ならない）
@@ -171,15 +176,10 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/commands/LeaderMenu.module.css",
       // 設定の Dialog。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/settings/SettingsDialog.module.css",
-      // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）
-      "#apps/db/ui/DbProposeDialog.module.css",
       // ssh の質問の Dialog の、マシンの行と質問の文の枠。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/sessions/AskpassDialog.module.css",
-      // ターミナルのタブの Dialog（#457）と DB のタブの Dialog（#458）。CSS Modules なので、クラス名はほかと重ならない
+      // ペインの Dialog（#457）。CSS Modules なので、クラス名はほかと重ならない
       "ui/modules/panes-dialog/PanesDialog.module.css",
-      "#apps/db/ui/DbWindow.module.css",
-      // ブラウザのタブの Dialog（#459）。CSS Modules なので、クラス名はほかと重ならない
-      "#apps/browser/ui/BrowserWindow.module.css",
       // Workspace context の一覧の Dialog（#607）。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/workspace-context/WorkspaceContextDialog.module.css",
     ]);
