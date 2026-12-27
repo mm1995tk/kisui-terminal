@@ -2,7 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 
 import { textOf } from "../features/listParts.ts";
 import { listsOf } from "../features/popups.ts";
-import type { Foot, Popup, Status } from "../features/wire.ts";
+import type { Field, Foot, Popup, Status } from "../features/wire.ts";
 import { Kbd } from "#gui/ui/components/KeyHints.tsx";
 import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
@@ -18,12 +18,25 @@ export function FootArea(props: {
   confirm: Popup | undefined;
   ref: (el: HTMLElement) => void;
 }): JSX.Element {
+  const field = () => props.cmdline?.fields?.[0];
+  // 最後の帯が状態行。コマンド行を開いている間は、そこに入力欄を出す
+  const bars = () =>
+    field() ? props.foot.bars?.slice(0, -1) : props.foot.bars;
   return (
     <div class="ed-foot" ref={props.ref}>
       <Show
         when={props.foot.status}
         fallback={
-          <For each={props.foot.bars}>{(b) => <BarView bar={b} />}</For>
+          <>
+            <For each={bars()}>{(b) => <BarView bar={b} />}</For>
+            <Show when={field()}>
+              {(f) => (
+                <div class="ed-status">
+                  <CommandLine field={f()} />
+                </div>
+              )}
+            </Show>
+          </>
         }
       >
         {(status) => (
@@ -39,6 +52,16 @@ export function FootArea(props: {
       </Show>
       <Show when={props.confirm}>{(p) => <Ask popup={p()} />}</Show>
     </div>
+  );
+}
+
+/** コマンド行の入力欄と、その前の名前。 */
+function CommandLine(props: { field: Field }): JSX.Element {
+  return (
+    <>
+      <span class="ed-prompt">{props.field.label}</span>
+      <FieldView field={props.field} />
+    </>
   );
 }
 
@@ -105,12 +128,7 @@ function StatusBar(props: {
           </>
         }
       >
-        {(f) => (
-          <>
-            <span class="ed-prompt">{f().label}</span>
-            <FieldView field={f()} />
-          </>
-        )}
+        {(f) => <CommandLine field={f()} />}
       </Show>
     </div>
   );
