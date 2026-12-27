@@ -1,0 +1,72 @@
+// Main Window の Tab に置く DB の App（#347）。SQL の入力欄と結果（DbTabView.tsx）を Pane に、スキーマとテーブルの木を
+// サイドバーに出す（tree/DbSide.tsx）。中身（書きかけの SQL・結果・実行中の印）は features/controller.ts が持つ。
+import { Show, type JSX } from "solid-js";
+
+import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
+import { dbLabel } from "#gui/features/workspaces/model.ts";
+import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
+import type { DbTabs } from "../features/controller.ts";
+import { DbTabView } from "./DbTabView.tsx";
+import { DbSide } from "./tree/DbSide.tsx";
+
+/** DB のタブ 1 つ。 */
+export function DbApp(props: TabAppProps & { db: DbTabs }): JSX.Element {
+  // Pane が出ている間、タブは同じ
+  const { id, db } = props;
+  const ref = () => db.refOf(id);
+  return (
+    <>
+      <DbTabView
+        connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
+        bar={props.bar}
+        mac={IS_MAC}
+        sql={db.draftOf(id)}
+        onSql={(sql) => db.setDraft(id, sql)}
+        run={db.runOf(id)}
+        onRun={(text, from, to, into) =>
+          void db.runSelection(id, text, from, to, into)
+        }
+        onPage={(step) => void db.stepPage(id, step)}
+        onSort={(column) => void db.sortBy(id, column)}
+        onCancel={() => db.cancel(id)}
+        onCopyCells={db.copyCells}
+        onResult={(tab) => db.showResult(id, tab)}
+        onStepResult={(step) => db.stepResultTab(id, step)}
+        onCloseResult={(tab) => void db.closeResult(id, tab)}
+        onKeepResult={(tab) => db.keepResult(id, tab)}
+        elevated={db.elevatedOf(id)}
+        completion={{
+          dialect: db.catalogOf(id).kind ?? "postgres",
+          catalog: db.catalogOf(id).catalog,
+          defaultSchema:
+            db.defaultSchemaOf(id) ?? db.catalogOf(id).catalog?.defaultSchema,
+        }}
+        structure={db.structureOf(id)}
+        onView={(v) => void db.showView(id, v)}
+        focusRef={props.focusRef}
+      />
+      <Show when={props.sidebar}>
+        {(sidebar) => (
+          <DbSide
+            sidebar={sidebar()}
+            tree={{
+              get catalog() {
+                return db.catalogOf(id);
+              },
+              get expanded() {
+                return db.expandedOf(id);
+              },
+              onToggle: (node, open) => db.toggleNode(id, node, open),
+              onPreview: (schema, table) => db.previewTable(id, schema, table),
+              get chosenSchema() {
+                return db.defaultSchemaOf(id);
+              },
+              onSchema: (option) => db.setDefaultSchema(id, option),
+              onReload: () => void db.reloadCatalog(id),
+            }}
+          />
+        )}
+      </Show>
+    </>
+  );
+}

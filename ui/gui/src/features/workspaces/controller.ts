@@ -4,6 +4,7 @@
 // GUI のフォーカス（どのマシンの、どのワークスペースか）、ワークスペースを作る・閉じる・移る・並べ替える・名前を変える、を受け持つ。
 // 中のタブを足す・閉じる・選ぶのは tabs/controller.ts。
 // 画面にも Tauri にも触らない。キーをターミナルに向ける・サイドバーを開けるのは、受け取った関数に頼む。
+import type { AppStates } from "../apps/states.ts";
 import { T } from "../../i18n/index.ts";
 import {
   batch,
@@ -33,6 +34,7 @@ import {
   worstOf,
   type AskPlace,
   type CloseAsk,
+  heldIn,
 } from "./closeAsk.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
@@ -122,8 +124,8 @@ export function createWorkspaces(deps: {
   micAlways?: (target: string) => boolean;
   /** タブを、Detached Window に出しているか（#614。タブの行に印を出す）。渡さなければ、出していない */
   detached?: (ref: TabRef) => boolean;
-  /** DB のタブ id に、まだ実行していない SQL があるか（ワークスペースを閉じる問いに添える）。渡さなければ、無い */
-  hasUnrunSql?: (id: string) => boolean;
+  /** Tab に置いた App の知らせ。名前をタブの行に出し、失うものをワークスペースを閉じる問いに添える */
+  appStates: Pick<AppStates, "titleOf" | "lossOf">;
 }) {
   const { store, setFocusError, focusTerminal, closeTabView } = deps;
   const {
@@ -420,12 +422,12 @@ export function createWorkspaces(deps: {
     );
     clearTimeout(timer);
     if (turn !== asks || !untrack(gws).list.some((x) => x.id === gid)) return;
-    const sql = g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql?.(r.id));
+    const held = heldIn(g.tabs, deps.appStates);
     setConfirmClose({
       place,
       gws: gid,
       name: displayName(g),
-      loss: lost ?? (sql ? "sql" : undefined),
+      loss: lost ?? held,
     });
   }
 
@@ -616,6 +618,7 @@ export function createWorkspaces(deps: {
       labelOf,
       colorOf: (t) => colors()[t] ?? MACHINE_COLORS[0],
       healthOf: (t) => health(states()[t]),
+      appTitleOf: deps.appStates.titleOf,
       proxiedTerm: deps.proxiedTerm,
       micTerm: deps.micTerm,
       detached: deps.detached,

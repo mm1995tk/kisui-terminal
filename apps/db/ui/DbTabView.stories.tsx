@@ -26,7 +26,22 @@ import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { EditorView } from "@codemirror/view";
 import { openCompletion } from "./SqlEditor.tsx";
 import "#gui/panes/pane.css";
+import type { PaneView } from "#gui/panes/app.ts";
+import { TabAppPane } from "#gui/ui/modules/apps/TabAppPane.tsx";
 import { DbTabView } from "./DbTabView.tsx";
+
+/** 1 つだけ出している Pane */
+const VIEW: PaneView = {
+  active: () => true,
+  hidden: () => false,
+  behind: () => false,
+  leaving: () => false,
+  settled: () => true,
+  place: () => ({ inset: "0" }),
+  onFocus() {},
+  focusRef() {},
+  onDrawn() {},
+};
 
 /** 文 sql の見本の結果（n は何番目に実行したか）。 */
 function sampleResult(sql: string, n: number): DbQueryResult {
@@ -133,53 +148,65 @@ function Demo(props: {
   }
   for (const s of props.first ?? []) exec(s, "new");
   return (
-    <div class="pane" style={{ position: "relative", height: "560px" }}>
-      <DbTabView
-        connection="app (local)"
+    <div style={{ position: "relative", height: "560px" }}>
+      <TabAppPane
+        kind="db"
+        id="d1"
+        view={VIEW}
         machine={{ label: "devbox", color: MACHINE_COLORS[1]! }}
-        mac={true}
-        sql={sql()}
-        onSql={setSql}
-        run={run()}
-        onRun={(text, from, to, into) =>
-          exec(from === to ? text : text.slice(from, to), into)
-        }
-        onPage={fn()}
-        onSort={(column) =>
-          setRun((r) =>
-            updateTab(r, r.active ?? "", (t) => {
-              if (!t.page) return t;
-              const sort = nextSort(t.page.sort, column) ?? undefined;
-              return { ...t, page: sortedPage(t.page, sort) };
-            }),
-          )
-        }
-        onCancel={() =>
-          setRun(({ running, ...r }) =>
-            running
-              ? updateTab(r, running.tab, (t) =>
-                  settleTab(t, { failure: { kind: "cancelled" } }),
-                )
-              : r,
-          )
-        }
-        onCopyCells={fn()}
-        onResult={(tab) => setRun((r) => ({ ...r, active: tab }))}
-        onStepResult={(step) =>
-          setRun((r) => {
-            const to = stepTab(r, step);
-            return to === undefined ? r : { ...r, active: to };
-          })
-        }
-        onCloseResult={(tab) => setRun((r) => closeTab(r, tab))}
-        onKeepResult={(tab) => setRun((r) => keepTab(r, tab))}
-        completion={
-          props.schema
-            ? { dialect: "postgres", catalog: CATALOG, defaultSchema: "public" }
-            : { dialect: "postgres" }
-        }
-        structure={undefined}
-        onView={fn()}
+        app={(app) => (
+          <DbTabView
+            bar={app.bar}
+            connection="app (local)"
+            mac={true}
+            sql={sql()}
+            onSql={setSql}
+            run={run()}
+            onRun={(text, from, to, into) =>
+              exec(from === to ? text : text.slice(from, to), into)
+            }
+            onPage={fn()}
+            onSort={(column) =>
+              setRun((r) =>
+                updateTab(r, r.active ?? "", (t) => {
+                  if (!t.page) return t;
+                  const sort = nextSort(t.page.sort, column) ?? undefined;
+                  return { ...t, page: sortedPage(t.page, sort) };
+                }),
+              )
+            }
+            onCancel={() =>
+              setRun(({ running, ...r }) =>
+                running
+                  ? updateTab(r, running.tab, (t) =>
+                      settleTab(t, { failure: { kind: "cancelled" } }),
+                    )
+                  : r,
+              )
+            }
+            onCopyCells={fn()}
+            onResult={(tab) => setRun((r) => ({ ...r, active: tab }))}
+            onStepResult={(step) =>
+              setRun((r) => {
+                const to = stepTab(r, step);
+                return to === undefined ? r : { ...r, active: to };
+              })
+            }
+            onCloseResult={(tab) => setRun((r) => closeTab(r, tab))}
+            onKeepResult={(tab) => setRun((r) => keepTab(r, tab))}
+            completion={
+              props.schema
+                ? {
+                    dialect: "postgres",
+                    catalog: CATALOG,
+                    defaultSchema: "public",
+                  }
+                : { dialect: "postgres" }
+            }
+            structure={undefined}
+            onView={fn()}
+          />
+        )}
       />
     </div>
   );

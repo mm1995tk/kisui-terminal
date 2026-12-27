@@ -34,6 +34,11 @@ export function PaneHead(props: {
   machine?: Machine;
   /** Pane の名前（kisui pane title） */
   name?: string;
+  /**
+   * 帯の、App の部分の要素を受け取る。渡すと、残りの幅の全部を App に空け、名前は出さない（AppFrame.tsx）。
+   * 中に何を描くかは App が決める
+   */
+  appRef?: (el: HTMLElement) => void;
   /** 名前の代わりに、残りの幅いっぱいに出すもの（エディタの、開いているファイルの行） */
   body?: JSX.Element;
   /** 通信を記録しているか（プロキシに通している） */
@@ -53,14 +58,21 @@ export function PaneHead(props: {
     >
       <Show when={props.machine}>{(m) => <MachineMark machine={m()} />}</Show>
       <Show
-        when={body()}
+        when={props.appRef}
         fallback={
-          <span class="pane-head-name" title={props.name}>
-            {props.name}
-          </span>
+          <Show
+            when={body()}
+            fallback={
+              <span class="pane-head-name" title={props.name}>
+                {props.name}
+              </span>
+            }
+          >
+            {body()}
+          </Show>
         }
       >
-        {body()}
+        {(ref) => <div class="pane-head-app" ref={ref()} />}
       </Show>
       <Show when={props.proxied}>
         <ProxyMark />

@@ -16,6 +16,8 @@ export function createAppSide(deps: {
   openSidebar: () => void;
   /** ワークスペースを続けて移っている間か。この間は出さず、1 つ移るごとにサイドバーが伸び縮みしないようにする（#140） */
   walking: () => boolean;
+  /** 今の Pane にキーを戻す */
+  focusPane: () => void;
 }) {
   const [side, setSide] = createSignal<PaneSide>();
   const [el, setEl] = createSignal<HTMLElement>();
@@ -26,6 +28,7 @@ export function createAppSide(deps: {
     place: () => (deps.sidebarOpen() ? el() : undefined),
     closed: () => !deps.sidebarOpen(),
     open,
+    leave: deps.focusPane,
     onSide: (s) => setSide(s),
   };
   return {

@@ -1,30 +1,38 @@
-// Detached Window に置いた Database tab の Pane（#611・#753）。Main Window と同じ部品（apps/db/ui/DbTabView.tsx）で描く。
+// Detached Window に置いた DB の App（#611・#753）。Main Window と同じ部品（apps/db/ui/DbTabView.tsx）で描く。
 // 中身（書きかけの SQL・結果・実行中の印）は Main Window の画面が持ち、ここは Main Window の画面が渡す状態を描いて、操作を渡すだけ
 // （apps/db/features/detachedDb.ts）。kisui serve には、Main Window の画面がつなぐ。
 //
 // この Window でできるのは、DB のタブの画面でできること：SQL を書く・実行する・取り消す、結果のタブ・ページ・並べ替え・
 // データと Structure の切り替え、選んだセルのコピー。スキーマとテーブルの木・DB のタブの Dialog（書き出し・履歴・権限を強める）は
 // Main Window にある。パスワードなど人に聞く Dialog も Main Window に出る（Main Window が前に出る）。
-import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  Show,
+  type JSX,
+} from "solid-js";
 
-import type { PaneView } from "../../panes/app.ts";
-import { IS_MAC } from "../../features/commands/guiKeys.ts";
-import { createDetachedDb } from "#apps/db/features/detachedDb.ts";
-import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
-import type { PaneMachine } from "../../features/sessions/paneMachine.ts";
-import { T } from "../../i18n/index.ts";
-import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
+import type { FromApp } from "#gui/features/apps/states.ts";
+import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
+import { T } from "#gui/i18n/index.ts";
+import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
+import { createDetachedDb } from "../features/detachedDb.ts";
+import type { DetachedDbOs } from "../features/detachedRelay.ts";
+import { DbTabView } from "./DbTabView.tsx";
 
-/** Database tab 1 つの Pane。 */
-export function DbPane(props: {
-  os: DetachedDbOs;
-  view: PaneView;
-  /** 接続のマシン（マシンが「ローカル」だけなら undefined） */
-  machine: PaneMachine | undefined;
-}): JSX.Element {
-  // Pane が出ている間、タブは同じ
-  const { view } = props;
+/** Database tab 1 つ。 */
+export function DetachedDbApp(
+  props: TabAppProps & {
+    os: DetachedDbOs;
+    /** この App のことを、この Window に知らせる */
+    tell: (m: FromApp) => void;
+  },
+): JSX.Element {
   const db = createDetachedDb({ os: props.os });
+  createEffect(() =>
+    props.tell({ type: "title", title: db.head()?.connection ?? "" }),
+  );
 
   /** コピーできなかったことを少しの間だけ出す */
   const [copyFailed, setCopyFailed] = createSignal(false);
@@ -50,19 +58,12 @@ export function DbPane(props: {
   }
 
   return (
-    <div
-      class="pane detached-db"
-      hidden={view.hidden()}
-      data-active={view.active() ? "" : undefined}
-      style={view.place()}
-      onFocusIn={view.onFocus}
-      onMouseDown={view.onFocus}
-    >
+    <>
       <Show when={db.head()}>
         {(head) => (
           <DbTabView
             connection={head().connection}
-            machine={props.machine}
+            bar={props.bar}
             mac={IS_MAC}
             sql={db.sql()}
             onSql={(sql) => db.setSql(sql)}
@@ -88,7 +89,7 @@ export function DbPane(props: {
             completion={{ dialect: head().dialect ?? "postgres" }}
             structure={db.structure()}
             onView={(v) => db.op({ kind: "view", view: v })}
-            focusRef={view.focusRef}
+            focusRef={props.focusRef}
           />
         )}
       </Show>
@@ -97,6 +98,6 @@ export function DbPane(props: {
           {T("db.detachedCopyFailed")}
         </p>
       </Show>
-    </div>
+    </>
   );
 }

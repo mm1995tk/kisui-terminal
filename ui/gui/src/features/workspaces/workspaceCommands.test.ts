@@ -113,7 +113,7 @@ function setup(
     browser: true,
     granted: () => opts.granted === true,
     anyAskEach: () => opts.askEach === true,
-    hasUnrunSql: () => false,
+    appStates: { lossOf: () => undefined },
     workspaces: {
       closeWorkspaceNow: async (gid, force) => {
         calls.push(["close", gid, force]);
@@ -288,7 +288,7 @@ describe("kisui workspace rename", () => {
       browser: true,
       granted: () => false,
       anyAskEach: () => false,
-      hasUnrunSql: () => false,
+      appStates: { lossOf: () => undefined },
       workspaces: {} as never,
       tabs: {} as never,
     });

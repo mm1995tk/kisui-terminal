@@ -77,6 +77,8 @@ export interface PaneSidebar {
   closed(): boolean;
   /** 閉じているサイドバーを開く（App のキーで、サイドバーの中へ移ったとき） */
   open(): void;
+  /** サイドバーの中のものから、今の Pane へキーを戻す（出しているものの Pane とは限らない） */
+  leave(): void;
 }
 
 /** App がサイドバーに出しているもの。 */

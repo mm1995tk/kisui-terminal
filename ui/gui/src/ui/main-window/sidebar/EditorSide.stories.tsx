@@ -192,7 +192,13 @@ function Demo(props: {
             terminal: fn(async () => {}),
             store: undefined,
           }}
-          sidebar={{ offer: () => {}, place, closed: () => false, open: fn() }}
+          sidebar={{
+            offer: () => {},
+            place,
+            closed: () => false,
+            open: fn(),
+            leave: fn(),
+          }}
           active
           focusRef={() => {}}
           closeRef={() => {}}

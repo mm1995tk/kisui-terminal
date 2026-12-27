@@ -1,7 +1,11 @@
 // ワークスペース・タブを閉じる前に、人に確かめること。何を・なぜ・どこで聞くかを決める。聞く文と見た目は画面の側
 // （ui/main-window/workspaces/closeAskText.ts）、答えるキーは ui-kit/components/confirmKey.ts。
 // いつ聞くかの決まりは docs/design/ui-ux-review.md の 4.5。
+import { untrack } from "solid-js";
+
+import type { AppStates, Held } from "../apps/states.ts";
 import type { CloseRefusal } from "../sessions/closing.ts";
+import { refKey, type TabRef } from "./refs.ts";
 
 /**
  * 聞く所。閉じる操作をした行の中で聞く：sidebar（サイドバーの帯・タブの行）、switcher（Workspace switcher の行）。
@@ -9,8 +13,8 @@ import type { CloseRefusal } from "../sessions/closing.ts";
  */
 export type AskPlace = "sidebar" | "switcher" | "dialog";
 
-/** 閉じると一緒に失うもの。running・unsaved は CloseRefusal、sql は、書きかけの（まだ実行していない）SQL */
-export type CloseLoss = CloseRefusal | "sql";
+/** 閉じると一緒に失うもの。running・unsaved は kisui serve の答え（CloseRefusal）、Held は、Tab に置いた App が知らせたもの */
+export type CloseLoss = CloseRefusal | Held;
 
 /** 閉じてよいかを聞いているもの。key があればタブ（TabItem.key）、無ければワークスペース。gws はそのワークスペースの id */
 export interface CloseAsk {
@@ -29,6 +33,18 @@ export const askedIn = (
   key?: string,
 ): CloseAsk | undefined =>
   ask && ask.gws === gws && ask.key === key ? ask : undefined;
+
+/** タブの中身 refs の App が知らせた、閉じると失うもの（無ければ undefined）。いくつもあれば、最初のもの。 */
+export function heldIn(
+  refs: readonly TabRef[],
+  apps: Pick<AppStates, "lossOf">,
+): Held | undefined {
+  for (const r of refs) {
+    const held = untrack(() => apps.lossOf(refKey(r)));
+    if (held) return held;
+  }
+  return undefined;
+}
 
 /** 閉じる前に、失うものを聞く時間の上限（ミリ秒）。過ぎたら、失うものを言わずに聞く（y のあとで断られたら、もう一度聞く） */
 export const CLOSE_CHECK_MS = 400;

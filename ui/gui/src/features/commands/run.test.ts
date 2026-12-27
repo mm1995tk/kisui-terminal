@@ -63,7 +63,7 @@ function setup(tab: { id: string } | undefined) {
     setFocusError: () => undefined,
     showToast: () => undefined,
     focusTerminal: () => void seen.push("focusTerminal"),
-    ui: stub({ focusDbTree: () => void seen.push("focusDbTree") }),
+    ui: stub({ focusAppSide: () => void seen.push("focusAppSide") }),
   });
   return { seen, runCommand: run.runCommand };
 }
@@ -79,7 +79,7 @@ describe("db.tree（サイドバーの木にキーを向ける。#374）", () =>
     const { seen, runCommand } = setup({ id: "t1" });
     runCommand({ id: "db.tree" });
     runCommand({ id: "db.tree" });
-    assert.deepEqual(seen, ["focusDbTree", "focusDbTree"]);
+    assert.deepEqual(seen, ["focusAppSide", "focusAppSide"]);
   });
 
   it("db.refresh は木を読み直し、キーを入力欄に向ける（木にはキーを向けない）", () => {

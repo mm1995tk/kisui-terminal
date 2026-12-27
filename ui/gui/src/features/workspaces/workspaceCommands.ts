@@ -10,6 +10,8 @@
 //   - show は、その Workspace が表示している Tab へ人のキーを向ける。`tab.show` と同じく、リモートの Machine の Pane からは、
 //     許している間か、キーが今その Machine の Terminal tab に向いていて、行き先の Tab もその Machine の Terminal tab のときだけ通す。
 //   - new・rename・move は、Tab に触らない（rename は名前を全 Machine に知らせるだけ）。
+import { heldIn } from "./closeAsk.ts";
+import type { AppStates } from "../apps/states.ts";
 import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
@@ -68,8 +70,8 @@ export function createWorkspaceCommands(deps: {
     | "goRow"
   >;
   tabs: Pick<Tabs, "activateTab">;
-  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
-  hasUnrunSql(id: string): boolean;
+  /** Tab に置いた App の知らせ（閉じると失うもの。closeAsk.ts の heldIn） */
+  appStates: Pick<AppStates, "lossOf">;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、指せない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -201,12 +203,10 @@ export function createWorkspaceCommands(deps: {
           throw new WindowCommandError(
             T("wsCli.err.closeFocus", { from: labelOf(c.from) }),
           );
-        if (
-          !force &&
-          g.tabs.some((r) => r.kind === "db" && deps.hasUnrunSql(r.id))
-        )
+        const held = force ? undefined : heldIn(g.tabs, deps.appStates);
+        if (held)
           throw new WindowCommandError(
-            T("wsCli.err.sql", { name: displayName(g) }),
+            T("wsCli.err.held", { name: displayName(g), what: held.what }),
             CODE_BUSY,
           );
         const r = await deps.workspaces.closeWorkspaceNow(

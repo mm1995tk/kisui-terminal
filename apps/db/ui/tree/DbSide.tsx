@@ -5,10 +5,10 @@ import { Portal } from "solid-js/web";
 import type { PaneSidebar } from "#gui/panes/app.ts";
 import { DbTree, type DbTreeProps } from "./DbTree.tsx";
 
-/** 接続の木を、サイドバーに出す。 */
+/** 接続の木を、サイドバーに出す。Esc は、今の Pane にキーを戻す。 */
 export function DbSide(props: {
   sidebar: PaneSidebar;
-  tree: DbTreeProps;
+  tree: Omit<DbTreeProps, "onLeave">;
 }): JSX.Element {
   // Pane が出ている間、口は同じ
   const { sidebar } = props;
@@ -26,7 +26,7 @@ export function DbSide(props: {
     <Show when={sidebar.place()} keyed>
       {(place) => (
         <Portal mount={place}>
-          <DbTree {...props.tree} />
+          <DbTree {...props.tree} onLeave={() => sidebar.leave()} />
         </Portal>
       )}
     </Show>

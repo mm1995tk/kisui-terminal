@@ -5,4 +5,8 @@ import { T } from "../../../i18n/index.ts";
 /** 失うものの文（無ければ undefined）。 */
 export const closeLossText = (
   loss: CloseLoss | undefined,
-): string | undefined => loss && T(`closeLoss.${loss}`);
+): string | undefined =>
+  loss &&
+  (typeof loss === "object"
+    ? T("closeLoss.held", { what: loss.what })
+    : T(`closeLoss.${loss}`));

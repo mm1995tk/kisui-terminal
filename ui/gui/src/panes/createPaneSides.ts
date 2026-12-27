@@ -17,6 +17,8 @@ export interface SidebarHost {
   closed: Accessor<boolean>;
   /** 閉じているサイドバーを開く */
   open(): void;
+  /** 今の Pane にキーを戻す */
+  leave(): void;
   /** 出すものが替わった。無ければ undefined */
   onSide(side: PaneSide | undefined): void;
 }
@@ -63,6 +65,7 @@ export function createPaneSides(
       place: () => (shown() === id ? host.place() : undefined),
       closed: () => host.closed(),
       open: () => host.open(),
+      leave: () => host.leave(),
     }),
   };
 }

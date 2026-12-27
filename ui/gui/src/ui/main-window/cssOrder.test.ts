@@ -149,19 +149,21 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/terminal/ui/terminal.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",
+      // Tab に置く App の Pane の枠（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/modules/apps/TabAppPane.module.css",
       "ui/main-window/content/EmptyWorkspace.module.css",
       // 空のタブの画面（CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/EmptyTab.module.css",
-      // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
-      "#apps/db/ui/DbTabView.module.css",
-      // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
-      "#apps/db/ui/tree/DbTree.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
       // App「editor」の画面に重ねて出すもの（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/editor.css",
+      // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
+      "#apps/db/ui/DbTabView.module.css",
+      // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
+      "#apps/db/ui/tree/DbTree.module.css",
       // 設定の Dialog。CSS Modules なので、クラス名はほかと重ならない
       "ui/main-window/settings/SettingsDialog.module.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）

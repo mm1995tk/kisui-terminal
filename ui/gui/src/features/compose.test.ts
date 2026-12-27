@@ -659,7 +659,7 @@ function start(opts: {
     openSettings: () => void ui.push("openSettings"),
     openKeyList: () => void ui.push("openKeyList"),
     focusUrlBar: () => void ui.push("focusUrlBar"),
-    focusDbTree: () => void ui.push("focusDbTree"),
+    focusAppSide: () => void ui.push("focusAppSide"),
     forgetPageReturn: () => void ui.push("forgetPageReturn"),
     copyToClipboard: async (text) => void ui.push(`copy ${text}`),
     dismissLastNotice: () => void ui.push("dismissLastNotice"),
@@ -952,20 +952,30 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.db.setDraft("d1", "select 1;\n-- memo");
     f.db.setDraft("d2", "-- memo");
     await settle();
+    // 画面に出していないタブの App も、名前と失うものを知らせている
+    assert.equal(f.appStates.titleOf(dbKey("d1")), "main");
+    assert.equal(f.appStates.lossOf(dbKey("d2")), undefined);
     f.tabs.closeTabRow(gid, dbKey("d2"), "sidebar");
     assert.deepEqual(dbTabs(), ["d1"]);
     f.tabs.closeTabRow(gid, dbKey("d1"), "sidebar");
-    assert.equal(f.tabs.confirmCloseTab()?.loss, "sql");
+    assert.equal(
+      f.tabs.confirmCloseTab()?.loss,
+      f.appStates.lossOf(dbKey("d1")),
+    );
+    assert.ok(f.appStates.lossOf(dbKey("d1")));
     f.tabs.answerCloseTab(false);
     assert.deepEqual(dbTabs(), ["d1"]);
     // ワークスペースを閉じる問いにも添える
     await f.workspaces.askCloseWorkspace(gid);
-    assert.equal(f.workspaces.confirmClose()?.loss, "sql");
+    assert.equal(
+      f.workspaces.confirmClose()?.loss,
+      f.appStates.lossOf(dbKey("d1")),
+    );
     f.workspaces.cancelClose();
     // 失敗した文は、まだ実行していないものと同じ
     f.db.setDraft("d1", "select 1;\nnope");
     await f.db.runSelection("d1", "select 1;\nnope", 0, 14);
-    assert.equal(f.db.hasUnrunSql("d1"), true);
+    assert.ok(f.appStates.lossOf(dbKey("d1")));
     // 実行した文は履歴に残るので、聞かない
     f.db.setDraft("d1", "select 1;\n-- memo");
     f.tabs.closeTabRow(gid, dbKey("d1"));

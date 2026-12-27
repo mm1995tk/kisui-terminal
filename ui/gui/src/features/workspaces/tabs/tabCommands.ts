@@ -6,6 +6,8 @@
 // 届く範囲：どの Workspace の Tab にも届く（`[server] pane_reach` は関係しない）。どの Machine の Tab に届くかは、頼みを送ってきた
 // serve の Machine で決める（sessions/machines.ts の windowReachAllowed）。Browser tab と Database tab は、手元の PC の Tab として扱う。
 // 届かない Tab は、一覧に出さず、指されたら「無い」ときと同じ文で断る（リモートの Machine に、届かない Tab があるかを教えない）。
+import { heldIn } from "../closeAsk.ts";
+import type { AppStates } from "../../apps/states.ts";
 import { untrack, type Accessor } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
@@ -199,8 +201,8 @@ export function createTabCommands(deps: {
     | "moveTabByStep"
     | "moveTabToWorkspace"
   >;
-  /** DB のタブ id に、まだ実行していない SQL があるか（閉じる前に確かめること。closeAsk.ts の CloseLoss） */
-  hasUnrunSql(id: string): boolean;
+  /** Tab に置いた App の知らせ（閉じると失うもの。closeAsk.ts の heldIn） */
+  appStates: Pick<AppStates, "lossOf">;
   /** 内蔵ブラウザを使うか（使わなければ、Browser tab だけの Workspace は Sidebar に出ないので、移す先にしない） */
   browser: boolean;
   /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（paneGrant.ts） */
@@ -317,9 +319,10 @@ export function createTabCommands(deps: {
         const e = resolve(args, c);
         const force = argFlag(args, "force");
         if (e.ref.kind !== "term") {
-          if (e.ref.kind === "db" && !force && deps.hasUnrunSql(e.ref.id))
+          const held = force ? undefined : heldIn([e.ref], deps.appStates);
+          if (held)
             throw new WindowCommandError(
-              T("tabCli.err.sql", { tab: e.name }),
+              T("tabCli.err.held", { tab: e.name, what: held.what }),
               CODE_BUSY,
             );
           // 違う種類の Pane と並べていても、指した中身だけを閉じる

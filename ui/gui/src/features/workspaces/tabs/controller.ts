@@ -1,6 +1,8 @@
 // ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・削除・並び順・選択・名前の変更。
 // ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
 // 画面にも Tauri にも触らない。
+import { heldIn } from "../closeAsk.ts";
+import type { AppStates } from "../../apps/states.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   batch,
@@ -64,7 +66,6 @@ import {
   termKey,
   termsOf,
   visibleTabs,
-  dbRefLabel,
   type EmptyRef,
   type Gws,
   type GwsState,
@@ -92,7 +93,9 @@ export function createTabs(deps: {
   browserTabs: BrowserTabs;
   pages: Pick<Pages, "shownBrowserTab" | "openNewTab" | "openUrlTab">;
   /** DB のタブ（#347） */
-  db: Pick<DbTabs, "shownDbTab" | "hasUnrunSql">;
+  db: Pick<DbTabs, "shownDbTab">;
+  /** Tab に置いた App の知らせ（名前と、閉じると失うもの） */
+  appStates: Pick<AppStates, "titleOf" | "lossOf">;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -262,7 +265,7 @@ export function createTabs(deps: {
   async function closeAll(
     refs: readonly TabRef[],
     at: Pick<CloseAsk, "place" | "gws" | "key">,
-    sure: { force: CloseForce; sql: boolean } = { force: false, sql: false },
+    sure: { force: CloseForce; held: boolean } = { force: false, held: false },
   ) {
     const key = untrack(currentTabKey);
     const shown = refs.some((r) => refKey(r) === key);
@@ -271,11 +274,9 @@ export function createTabs(deps: {
       setConfirmCloseTab({ ...at, name, loss, refs, sure });
     setConfirmCloseTab(null);
     setFocusError(null);
-    if (
-      !sure.sql &&
-      refs.some((r) => r.kind === "db" && deps.db.hasUnrunSql(r.id))
-    ) {
-      ask("sql");
+    const held = sure.held ? undefined : heldIn(refs, deps.appStates);
+    if (held) {
+      ask(held);
       return;
     }
     try {
@@ -353,7 +354,7 @@ export function createTabs(deps: {
   const [confirmCloseTab, setConfirmCloseTab] = createSignal<
     | (CloseAsk & {
         refs: readonly TabRef[];
-        sure: { force: CloseForce; sql: boolean };
+        sure: { force: CloseForce; held: boolean };
       })
     | null
   >(null);
@@ -378,8 +379,8 @@ export function createTabs(deps: {
       void closeAll(
         c.refs,
         c,
-        c.loss === "sql"
-          ? { ...c.sure, sql: true }
+        typeof c.loss === "object"
+          ? { ...c.sure, held: true }
           : { ...c.sure, force: c.loss ?? c.sure.force },
       );
   }
@@ -482,7 +483,7 @@ export function createTabs(deps: {
         auto: untrack(tabs).tabs.find((t) => t.id === ref.id)?.title ?? "",
       };
     if (ref.kind === "db")
-      return { current: ref.name ?? "", auto: dbRefLabel(ref) };
+      return { current: ref.name ?? "", auto: deps.appStates.titleOf(key) };
     if (ref.kind === "empty")
       return { current: ref.name ?? "", auto: T("emptyTab.name") };
     const w = untrack(workspaces)[ref.target]?.find((x) => x.id === ref.ws);

@@ -23,6 +23,7 @@ import {
   type HelloResult,
   type Requests,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import type { FromApp } from "#gui/features/apps/states.ts";
 import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
@@ -165,8 +166,8 @@ export function createDbTabs(deps: {
   showToast: (text: string) => void;
   /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486。殻の config_db.rs） */
   configDb: DbConfigFiles;
-  /** DB のタブ id を、Detached Window に出しているか（#611）。渡さなければ、出していない */
-  detached?: (id: string) => boolean;
+  /** DB のタブ id のことを、kisui に知らせる */
+  tell: (id: string, m: FromApp) => void;
 }) {
   const { store, focusTerminal } = deps;
   const { sessions, states, targets, labelOf, colors } = deps.sessions;
@@ -209,6 +210,7 @@ export function createDbTabs(deps: {
   function setDraft(id: string, sql: string) {
     if ((untrack(drafts)[id] ?? "") === sql) return;
     writeDrafts({ ...untrack(drafts), [id]: sql });
+    tellHolds(id);
   }
 
   /** タブ id で、Window を開いてから実行できた文（送る前にやめた文・失敗した文は、直して使うことがあるので入れない） */
@@ -226,6 +228,24 @@ export function createDbTabs(deps: {
       )
     );
   }
+
+  /** タブ id を閉じると失うものを、kisui に知らせる。hasUnrunSql が見るもの（SQL・実行できた文・接続の種類）が変わるたびに呼ぶ */
+  const tellHolds = (id: string) =>
+    deps.tell(id, {
+      type: "holds",
+      holds: hasUnrunSql(id)
+        ? [{ name: T("db.unrun.name"), what: T("db.unrun") }]
+        : [],
+    });
+  createEffect(
+    on(refs, (now, was) => {
+      for (const [id, ref] of now) {
+        if (was?.has(id)) continue;
+        deps.tell(id, { type: "title", title: dbRefLabel(ref) });
+        tellHolds(id);
+      }
+    }),
+  );
 
   // ---- 結果のタブと実行中の印 ----
   // DB のタブごとに、結果のタブの列を持つ（#404。results.ts）。結果のタブ 1 つが、実行した文 1 つとその結果
@@ -503,7 +523,10 @@ export function createDbTabs(deps: {
         {},
       );
       const c = connectionOf(connections, ref);
-      if (c) kinds.set(id, c.kind);
+      if (c) {
+        kinds.set(id, c.kind);
+        tellHolds(id);
+      }
       return c?.kind;
     } catch {
       return undefined;
@@ -648,7 +671,10 @@ export function createDbTabs(deps: {
       // タブを閉じたあとに SET の結果が返ったら、残ったログインをすぐ切る
       logins.done(id, ref.target, page, result);
       if (!refOf(id)) releaseLogin(id);
-      else ran.set(id, (ran.get(id) ?? new Set()).add(page.sql.trim()));
+      else {
+        ran.set(id, (ran.get(id) ?? new Set()).add(page.sql.trim()));
+        tellHolds(id);
+      }
       if (!mine()) return "gone";
       setRun(id, (r) =>
         updateTab(r, tab, (t) => settleTab(t, { result, page })),
@@ -1061,12 +1087,9 @@ export function createDbTabs(deps: {
   return {
     shownDbTab,
     refOf,
-    /** DB のタブ id を、Detached Window に出しているか（#611）。出している間、Main Window はそのタブの画面を描かない。signal として読める */
-    detachedOf: (id: string): boolean => deps.detached?.(id) ?? false,
     /** タブ id の入力欄の SQL */
     draftOf: (id: string): string => drafts()[id] ?? "",
     setDraft,
-    hasUnrunSql,
     /** タブ id の結果のタブ・実行中の印・間違い */
     runOf,
     run,

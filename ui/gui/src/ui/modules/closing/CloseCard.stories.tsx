@@ -3,6 +3,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
+import { T } from "../../../i18n/index.ts";
 import { CloseCard } from "./CloseCard.tsx";
 
 const meta = {
@@ -30,9 +31,13 @@ export const Running: Story = {
 /** 保存していない変更のある App があるとき。 */
 export const Unsaved: Story = { args: { loss: "unsaved" } };
 
-/** 書きかけの SQL がある DB のタブを閉じるとき。 */
-export const Sql: Story = {
-  args: { what: "tab", name: "main", loss: "sql" },
+/** App が、閉じると失うものを知らせているとき（まだ実行していない SQL がある DB のタブ）。 */
+export const Held: Story = {
+  args: {
+    what: "tab",
+    name: "main",
+    loss: { name: T("db.unrun.name"), what: T("db.unrun") },
+  },
 };
 
 /** プログラムが動いているペイン（名前は付いていない）を閉じるとき。 */

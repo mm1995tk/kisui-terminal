@@ -397,7 +397,7 @@ export const en = {
   "closeCard.pane": "Close the pane?",
   "closeCard.running": "End the running programs?",
   "closeCard.unsaved": "Discard unsaved changes?",
-  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.held": "Discard the {what}?",
   "closeCard.yes": "Close",
   "closeCard.yes.end": "End them and close",
   "closeCard.yes.discard": "Discard and close",
@@ -409,11 +409,10 @@ export const en = {
     "A program is running in {name}. Closing it ends the program.",
   "closeCard.unsaved.text":
     "An app in {name} has unsaved changes. Closing it loses them, and ends any running programs.",
-  "closeCard.sql.text":
-    "{name} has SQL that has not been run. Closing it loses the SQL.",
+  "closeCard.held.text": "{name} has {what}. It is lost when you close.",
   "closeLoss.running": "This also ends the running programs",
   "closeLoss.unsaved": "Unsaved changes will be lost",
-  "closeLoss.sql": "SQL that has not been run will be lost",
+  "closeLoss.held": "{what} will be lost",
   "transfer.kind.regular": "file",
   "transfer.kind.directory": "directory",
   "transfer.kind.symlink": "link",
@@ -917,8 +916,8 @@ export const en = {
   "tabCli.err.noWorkspace": 'No workspace has the name or id "{name}"',
   "tabCli.err.unsaved":
     'An app in the tab "{tab}" has unsaved changes, so it was not closed. kisui tab close --force discards them and closes the tab.',
-  "tabCli.err.sql":
-    'The tab "{tab}" has SQL that has not been run, so it was not closed. kisui tab close --force discards it and closes the tab.',
+  "tabCli.err.held":
+    'The tab "{tab}" has {what}, so it was not closed. kisui tab close --force discards it and closes the tab.',
   "tabCli.err.running":
     'A program is running in the tab "{tab}", so it was not closed. kisui tab close --force ends the program and closes the tab.',
   "tabCli.err.askEach":
@@ -966,8 +965,8 @@ export const en = {
     'The workspace "{name}" has tabs that the panes of {from} may not reach, so it was not closed. Closing a workspace closes all its tabs. Ask the user to close it in the window.',
   "wsCli.err.unsaved":
     'An app in the workspace "{name}" has unsaved changes, so it was not closed. kisui workspace close --force discards them and closes the workspace and its tabs.',
-  "wsCli.err.sql":
-    'A database tab of the workspace "{name}" has SQL that has not been run, so it was not closed. kisui workspace close --force discards it and closes the workspace and its tabs.',
+  "wsCli.err.held":
+    'A tab of the workspace "{name}" has {what}, so it was not closed. kisui workspace close --force discards it and closes the workspace and its tabs.',
   "wsCli.err.running":
     'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
   "wsCli.err.closeFocus":
@@ -1532,7 +1531,8 @@ export const en = {
   "db.summary.truncatedCells": "some long values are cut",
   "db.summary.range": "rows {from}–{to}",
   "db.summary.more": "more rows on the next page",
-  "db.detached": "This tab is shown in a Detached Window",
+  "db.unrun.name": "unexecuted SQL",
+  "db.unrun": "SQL that has not been run",
   "db.detachedCopyFailed":
     "Could not copy. Move the tab back to the Main Window to copy.",
   "db.view.label": "Database tab: {connection}",
