@@ -22,6 +22,7 @@ import {
 } from "solid-js";
 
 import { layoutPanes, readLayout, type PaneLayout } from "../../panes/tree.ts";
+import type { AppContext } from "../apps/context.ts";
 import { Batcher } from "../batcher.ts";
 import type { PaneMachine } from "../sessions/paneMachine.ts";
 import { mixedOf, type MixedTab } from "./mixed.ts";
@@ -60,6 +61,8 @@ export interface DetachedTabState {
   titles: Record<string, string>;
   /** 中身のマシンの、名前と色（Pane の上の端の帯に出す）。マシンが「ローカル」だけなら空 */
   machines: Record<string, PaneMachine>;
+  /** その Tab のいるワークスペースのコンテキスト（App に渡す） */
+  context: AppContext;
 }
 
 /** Main Window の画面が、外（Tauri の殻）に頼むこと。 */
@@ -111,6 +114,8 @@ export function createTabRelay(deps: {
   titleOf: (id: string) => string | undefined;
   /** Pane の上の端の帯に出すマシン（出さなければ undefined）。signal として読める */
   machineOf: (target: string) => PaneMachine | undefined;
+  /** Tab の中身（refKey）のいるワークスペースのコンテキスト。signal として読める */
+  contextOf: (key: string) => AppContext;
   /** 組 id の木を書き換える */
   setTree: (id: string, tree: PaneLayout) => void;
   /** ページのタブを閉じる */
@@ -162,6 +167,7 @@ export function createTabRelay(deps: {
             return m ? [[r.target, m]] : [];
           }),
         ),
+        context: deps.contextOf(refKey(h.tabs[0]!)),
       };
       const active = deps.selected(h.g);
       const key = JSON.stringify(state);

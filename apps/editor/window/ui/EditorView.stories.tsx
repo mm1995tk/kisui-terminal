@@ -1,4 +1,5 @@
 // エディタの画面（EditorView.tsx）を、shj の代わり（fakeEditor.ts）につないで出す。本文は、矢印・Ctrl+D・Ctrl+U・字のキーで動く。
+import { NO_CONTEXT } from "#gui/features/apps/context.ts";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { JSX } from "solid-js";
 import { fn } from "storybook/test";
@@ -46,6 +47,7 @@ function Demo(props: {
           size: 0,
         }}
         port={port}
+        context={() => NO_CONTEXT}
         outside={{
           copy: fn(),
           copied: fn(),

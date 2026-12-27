@@ -207,6 +207,7 @@ function MainWindow(props: {
     workspaces,
     pages,
     db,
+    appContextOf,
     bookmarks,
     workspaceContext,
     downloads,
@@ -448,6 +449,7 @@ function MainWindow(props: {
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
           tabApps={tabApps}
+          contextOf={appContextOf}
           discardAsked={asks.discarding()}
           focus={workspaces.focus}
           browserTabs={browserTabs}

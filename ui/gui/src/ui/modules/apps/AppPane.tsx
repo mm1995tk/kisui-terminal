@@ -34,6 +34,8 @@ export function AppPane(props: {
   /** AppViewProps の machine と同じ */
   machine?: AppViewProps["machine"];
   outside: AppOutside;
+  /** AppViewProps の context と同じ */
+  context: AppViewProps["context"];
   /** AppViewProps の discardAsked と同じ */
   discardAsked?: boolean;
   /** ペインを閉じる（App が落ちたあとの「閉じる」） */
@@ -93,6 +95,7 @@ export function AppPane(props: {
             active={view.active()}
             machine={props.machine}
             outside={props.outside}
+            context={props.context}
             discardAsked={props.discardAsked}
             sidebar={view.sidebar}
             focusRef={(f) => {

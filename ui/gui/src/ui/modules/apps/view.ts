@@ -1,6 +1,6 @@
 // App のペインの枠（AppPane.tsx）と、App ごとの描く部品の間の取り決め。
 
-import type { Component } from "solid-js";
+import type { Accessor, Component } from "solid-js";
 
 import type { PaneSidebar } from "../../../panes/app.ts";
 import type {
@@ -8,6 +8,7 @@ import type {
   AppTerminalAct,
   CloseAnswer,
 } from "../../../features/apps/port.ts";
+import type { AppContext } from "../../../features/apps/context.ts";
 import type { KeyValueStore } from "../../../features/keyValueStore.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
@@ -47,6 +48,8 @@ export interface AppViewProps {
   /** この Pane のマシン。上の端の帯（PaneHead）に出す。見分ける相手がいない（マシンが 1 台だけ）なら undefined */
   machine?: PaneMachine;
   outside: AppOutside;
+  /** App のいるワークスペースのコンテキスト（読むだけ）。人が足す・消すたびに替わる */
+  context: Accessor<AppContext>;
   /**
    * 保存していないものを捨てて閉じてよいかを、この画面が利用者に聞いている間か（App の答えを待たずに、Tab やワークスペースごと閉じるとき）。
    * その間、App は自動で保存しない（捨てると答えたものが、ファイルに残らないように）

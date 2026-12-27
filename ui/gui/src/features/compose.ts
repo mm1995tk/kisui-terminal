@@ -37,6 +37,7 @@ import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
 import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
 import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
 import type { SaveTextFile } from "#apps/db/features/export.ts";
+import { createAppContexts } from "./apps/context.ts";
 import { createAppStates } from "./apps/states.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
@@ -500,6 +501,7 @@ export function createFeatures(deps: {
         ),
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
       machineOf: (target) => paneMachine(sessions, target),
+      contextOf: (key) => appContextOf(key),
       setTree: (id, tree) =>
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
       closePage: (ref) => void tabs.closePage(ref),
@@ -719,6 +721,12 @@ export function createFeatures(deps: {
     cannot: workspaces.cannot,
     focusTerminal,
   });
+  /** App に渡す、Tab の中身 key（refKey）のいるワークスペースのコンテキスト */
+  const appContextOf = createAppContexts({
+    sessions,
+    gws: workspaces.gws,
+    itemsNow: workspaceContext.itemsNow,
+  });
   // 今出している Tab に、種類の違う Pane を並べる・外す（ペインの Dialog。#753）
   const beside = createBeside({
     sessions,
@@ -896,6 +904,7 @@ export function createFeatures(deps: {
     mascot,
     settings,
     appStates,
+    appContextOf,
     sessions,
     terminals,
     termRelay,
