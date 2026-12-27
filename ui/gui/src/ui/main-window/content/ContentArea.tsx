@@ -14,6 +14,7 @@ import {
   Show,
   untrack,
   type Accessor,
+  type Component,
   type JSX,
 } from "solid-js";
 
@@ -50,9 +51,12 @@ import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
 import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
-// CSS を持つ部品の import は、この順（ターミナル → 空のワークスペース → 空のタブ → プロキシのパネル）を変えない（理由は page.tsx）
-import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
-import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
+// CSS を持つ部品の import は、この順（ペインの枠 → 空のワークスペース → 空のタブ → プロキシのパネル）を変えない（理由は page.tsx）
+import { othersText, servePanes } from "../../modules/apps/servePanes.tsx";
+import type {
+  ProgramOutside,
+  ProgramViewProps,
+} from "../../modules/apps/programView.ts";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
 import { FileAppPane } from "../../modules/apps/FileAppPane.tsx";
 import type { FileApps } from "../../modules/apps/fileApp.ts";
@@ -77,6 +81,8 @@ export function ContentArea(props: {
   emptyTabs: EmptyTabs;
   /** タブを Detached Window に出しているか */
   detached: (ref: TabRef) => boolean;
+  /** kisui serve が動かすプログラム（ターミナル）を描く部品 */
+  program: Component<ProgramViewProps>;
   /** App のペインを描く部品（App の名前 → 部品） */
   appViews: AppViews;
   /** ファイルのペインを描く部品（ファイルの種類 → 部品） */
@@ -110,7 +116,7 @@ export function ContentArea(props: {
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
   const ports = usePorts();
-  const terminalEnv: TerminalEnv = {
+  const programOutside: ProgramOutside = {
     clipboard: ports.clipboard,
     askClipboardRead,
     transfer: ports.transfer,
@@ -216,7 +222,9 @@ export function ContentArea(props: {
     let made = madePanes.get(key);
     if (!made) {
       const group = () => groupOf(target, ws);
-      const contents = terminalPanes({
+      const contents = servePanes({
+        program: props.program,
+        outside: programOutside,
         keyOf: (id) => paneKey(target, ws, id),
         machine: () => props.machineOf(target),
         titleOf: (id) => group()?.titles[id],
@@ -392,19 +400,17 @@ export function ContentArea(props: {
       }}
       data-proxy-panel={props.proxy.panel() ? "" : undefined}
     >
-      <TerminalEnvContext.Provider value={terminalEnv}>
-        <PaneGrid
-          label={T("terminal.label")}
-          tab={otherTab() ?? terminalTab()}
-          behind={behind()}
-          othersText={othersText}
-          onBorder={tabPanes.setBorder}
-          litBorder={props.litSplit}
-          onActivate={(id) => void tabPanes.activate(id)}
-          focusRef={(f) => props.focusUi.setPaneFocus(f)}
-          sidebar={props.sidebar}
-        />
-      </TerminalEnvContext.Provider>
+      <PaneGrid
+        label={T("terminal.label")}
+        tab={otherTab() ?? terminalTab()}
+        behind={behind()}
+        othersText={othersText}
+        onBorder={tabPanes.setBorder}
+        litBorder={props.litSplit}
+        onActivate={(id) => void tabPanes.activate(id)}
+        focusRef={(f) => props.focusUi.setPaneFocus(f)}
+        sidebar={props.sidebar}
+      />
       <Show when={props.proxy.panel()}>
         {(panel) => (
           <ProxyPanel

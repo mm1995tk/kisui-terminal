@@ -55,7 +55,7 @@ import {
   APP_VIEWS,
   createTabApps,
   FILE_APPS,
-  newProgram,
+  PROGRAM_APP,
 } from "./content/apps/registry.tsx";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
@@ -236,7 +236,7 @@ function MainWindow(props: {
     startupProblem: props.startupProblem,
     browser,
     mac: IS_MAC,
-    newProgram,
+    newProgram: PROGRAM_APP.create,
     ui: {
       // Workspace switcher の中で、出しているタブを閉じたときなどは、キーを Workspace switcher に置いたままにする
       focusTerminal: () => {
@@ -490,6 +490,7 @@ function MainWindow(props: {
           emptyTabs={emptyTabs}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
+          program={PROGRAM_APP.view}
           fileApps={FILE_APPS}
           tabApps={tabApps.apps}
           contextOf={appContextOf}

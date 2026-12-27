@@ -1,10 +1,9 @@
-import { createTerminal, type UrlClick } from "coneko-term";
+import { createTerminal } from "coneko-term";
 import {
   createEffect,
   createSignal,
   onCleanup,
   onMount,
-  Show,
   type JSX,
 } from "solid-js";
 
@@ -14,12 +13,11 @@ import {
   TERM_FONT_SIZE,
   TERM_SCROLLBAR_WIDTH,
 } from "#ui-kit/styles/monoFont.ts";
-import type { TermLink, TermSink } from "../features/link.ts";
+import { TermLink, type TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
-import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
-import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
+import type { ProgramViewProps } from "#gui/ui/modules/apps/programView.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
@@ -35,9 +33,7 @@ import {
   shouldNotify,
   toOsNotification,
 } from "../features/notify.ts";
-import { useTerminalEnv } from "./env.ts";
 import { rememberNotified } from "#gui/features/serve-panes/lastNotified.ts";
-import "#gui/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { DRAWN_TIMEOUT_MS } from "#gui/panes/app.ts";
@@ -55,38 +51,12 @@ const COPY_KEY = parseSpec("Ctrl+Shift+C");
  * ターミナル 1 つの欄（F1）。coneko-term で描き、shj とのやりとりは TermLink に任せる。
  * 大きさは欄に合わせ（term.fit）、変わったら term.resize を送る。並べ方は PaneGrid（F4）が決める。
  */
-export function TerminalView(props: {
-  /** 描くターミナル */
-  link: TermLink | undefined;
-  /** 今使っているターミナルか（F4。並べたときに印を付ける） */
-  active?: boolean;
-  /** 隠すか。フォーカスしている欄だけを出しているときの、ほかの欄（隠しても中身は動き続ける） */
-  hidden?: boolean;
-  /** 欄のマシン。あれば、欄の上の端の帯に、色と名前を出す */
-  machine?: PaneMachine;
-  /** 欄の名前（kisui pane title）。あれば同じ帯に出す */
-  name?: string;
-  /** 欄の通信を記録しているか（プロキシに通している）。同じ帯に印を出す */
-  proxied?: boolean;
-  /** 欄の位置（分割の木から決めた、親の中の left・top・width・height） */
-  place?: Record<string, string>;
-  /** 欄がフォーカスを受けた（押した・キーを向けた） */
-  onFocus?: () => void;
-  /** 画面の URL がクリックされた（波線は coneko-term が引く。開くかどうか・開く先は呼ぶ側が決める。#47） */
-  onUrl?: (click: UrlClick) => void;
-  /** この欄にキーを向ける関数を受け取る（欄が無くなるとき undefined で呼ぶ） */
-  focusRef?: (focus: (() => void) | undefined) => void;
-  /**
-   * 別の Tab を出している間、見せずに描いたまま残しているところか（PaneGrid）。長い scrollback を折り返し直すのは重いので、
-   * 大きさには、また見えるときに合わせる
-   */
-  behind?: boolean;
-  /** 前のタブのペインを、新しいタブのペインが描けるまで残しているところか（PaneGrid。新しいペインの上に重ね、押しても何もしない） */
-  leaving?: boolean;
-  /** 最初の画面を書き終えて、ペインを見せ始めた（kisui serve が答えないときは DRAWN_TIMEOUT_MS で見せる） */
-  onDrawn?: () => void;
-}): JSX.Element {
-  const env = useTerminalEnv();
+export function TerminalView(props: ProgramViewProps): JSX.Element {
+  // 登録（PROGRAM_APP）で自分が作ったものだけが届く
+  const { program, outside: env } = props;
+  if (!(program instanceof TermLink))
+    throw new Error(`not a terminal: ${program.id}`);
+  const link: TermLink = program;
   let host!: HTMLDivElement;
   const term = createTerminal({
     fontFamily: MONO_FONT_FAMILY,
@@ -103,13 +73,13 @@ export function TerminalView(props: {
   });
 
   // 最初の画面を書き終えたか。それまでの coneko-term は空（カーソルだけ）なので、ペインを見せない（PaneGrid が前のペインを残す）
-  const [drawn, setDrawn] = createSignal(false);
+  let drawn = false;
   let drawnTimer: ReturnType<typeof setTimeout> | undefined;
   const markDrawn = () => {
     clearTimeout(drawnTimer);
-    if (drawn()) return;
-    setDrawn(true);
-    props.onDrawn?.();
+    if (drawn) return;
+    drawn = true;
+    props.onDrawn();
   };
   onCleanup(() => clearTimeout(drawnTimer));
 
@@ -145,10 +115,8 @@ export function TerminalView(props: {
     return !matchSpec(e, PASTE_KEY);
   });
 
-  // 入力は今つないでいる link に送る
-  let current: TermLink | undefined;
   // キー・貼り付け・マウスの報告・問い合わせへの返事は、どれもバイト列で出てくる
-  term.onData((b) => current?.input(b));
+  term.onData((b) => link.input(b));
 
   // URL のクリック（cmd / ctrl の判定と開く先は urlOpen.ts と呼ぶ側）
   term.onUrlClick((c) => props.onUrl?.(c));
@@ -166,8 +134,7 @@ export function TerminalView(props: {
     if (
       !shouldNotify(n.when, {
         windowFocused: document.hasFocus(),
-        // place は、別の Tab を出している間と、App の後ろに隠れている間、visibility: hidden になる
-        cellVisible: !props.hidden && props.place?.visibility !== "hidden",
+        cellVisible: props.shown,
         pageVisible: document.visibilityState === "visible",
       })
     )
@@ -182,7 +149,7 @@ export function TerminalView(props: {
             if (kind === "activated") {
               // 欄を前に出す（Window は Rust 側が前に出す）。a=focus が無い通知は、欄を動かさない
               if (n.actions.focus) {
-                props.onFocus?.();
+                props.onFocus();
                 term.focus();
               }
               if (n.actions.report) term.notificationActivated(n.id);
@@ -194,7 +161,7 @@ export function TerminalView(props: {
         notifyCancels.add(cancel);
         // リーダーの i g で、この欄を前に出せるようにする（欄が無くなったら忘れる）
         const forget = rememberNotified(() => {
-          props.onFocus?.();
+          props.onFocus();
           term.focus();
         });
         notifyCancels.add(forget);
@@ -301,7 +268,7 @@ export function TerminalView(props: {
   function refit() {
     if (!host.isConnected || host.clientWidth === 0) return;
     term.fit();
-    current?.resize(term.cols(), term.rows());
+    link.resize(term.cols(), term.rows());
   }
 
   // 開いて欄に合わせ終えたか。それまでは link に大きさを送らず、bind もしない
@@ -313,7 +280,7 @@ export function TerminalView(props: {
     // （先に開くと代わりの字で測ってしまい、字の間が合わない）
     let disposed = false;
     let cellSub: { dispose: () => void } | undefined;
-    props.focusRef?.(() => term.focus());
+    props.focusRef(() => term.focus());
     onCleanup(registerPasteTarget(host, (text) => term.paste(text)));
     host.addEventListener("mousedown", onPress, true);
     document.addEventListener("mouseup", onRelease);
@@ -321,7 +288,7 @@ export function TerminalView(props: {
     host.addEventListener("dragover", onDragOver);
     host.addEventListener("dragleave", onDragLeave);
     host.addEventListener("drop", onDrop);
-    onCleanup(() => props.focusRef?.(undefined));
+    onCleanup(() => props.focusRef(undefined));
     // ドラッグでサイドバーの幅を変えている間は毎フレーム大きさが変わる。そのたびに列の数を測り直して
     // shj に送ると、shj の描き直しが追いつかず、中身が空になる。間引いて、最後の大きさは必ず測る
     const refitThrottled = throttle(refit, REFIT_INTERVAL_MS);
@@ -371,52 +338,25 @@ export function TerminalView(props: {
   });
 
   createEffect(() => {
-    const link = props.link;
     if (!opened()) return;
-    if (link === current) return;
-    current?.unbind();
-    current = link;
-    if (!link) {
-      term.reset();
-      markDrawn();
-      return;
-    }
     link.resize(term.cols(), term.rows());
-    clearTimeout(drawnTimer);
     drawnTimer = setTimeout(markDrawn, DRAWN_TIMEOUT_MS);
     link.bind(sink);
+    onCleanup(() => link.unbind());
   });
 
-  onCleanup(() => {
-    current?.unbind();
-    current = undefined;
-    term.dispose();
-  });
+  onCleanup(() => term.dispose());
 
   return (
     <div
-      class="pane terminal-cell"
-      data-active={props.active ? "" : undefined}
-      data-later=""
-      data-loading={drawn() ? undefined : ""}
-      data-leaving={props.leaving ? "" : undefined}
-      hidden={props.hidden}
-      style={props.place}
-      onFocusIn={() => props.onFocus?.()}
+      class="terminal-view"
       onMouseDown={(e) => {
-        // 上の端の帯と、端末のまわりの余白を押しても、この端末にキーを向ける（端末の中は、coneko-term が受ける）
+        // 端末のまわりの余白を押しても、この端末にキーを向ける（端末の中は、coneko-term が受ける）
         if (host.contains(e.target as Node)) return;
         e.preventDefault();
         term.focus();
       }}
     >
-      <Show when={props.machine || props.name || props.proxied}>
-        <PaneHead
-          machine={props.machine}
-          name={props.name}
-          proxied={props.proxied}
-        />
-      </Show>
       {/* coneko-term の、打ったものを受ける見えない textarea がこの中に入る */}
       <div class="terminal-host" ref={host} data-keys-only="" />
     </div>

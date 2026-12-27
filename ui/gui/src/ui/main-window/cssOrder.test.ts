@@ -133,13 +133,11 @@ describe("メインウィンドウの CSS の並び", () => {
       "panes/pane.css",
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
       "panes/pane-grid.css",
-      // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
-      "#ui-kit/styles/jetbrains-mono.css",
-      "#ui-kit/styles/symbols-nerd-font.css",
       "ui/modules/pane-head/ProxyMark.module.css",
       // Pane の上の端の帯（.pane-head* の規則だけを持つ）。開けなかった理由を出す間の URL バーの帯は、browser.css が「.x > .y」の形で上書きする
       "ui/modules/pane-head/pane-head.css",
-      "#apps/terminal/ui/terminal.css",
+      // kisui serve が動かすプログラム（ターミナル）のペインの枠（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/modules/apps/ProgramPane.module.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/AppPane.module.css",
       // Tab に置く App の Pane の枠（CSS Modules なので、クラス名はほかと重ならない）
@@ -155,6 +153,9 @@ describe("メインウィンドウの CSS の並び", () => {
       // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
       "#apps/browser/ui/page-ask.css",
       "#apps/browser/ui/page-ground.css",
+      // 字の定義（@font-face だけ）。起動のときに index.tsx が先に読むので、実際にはいちばん先に並ぶ
+      "#ui-kit/styles/jetbrains-mono.css",
+      "#ui-kit/styles/symbols-nerd-font.css",
       // App「editor」の画面に重ねて出すもの（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
@@ -163,6 +164,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/db/ui/DbTabView.module.css",
       // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/tree/DbTree.module.css",
+      // ターミナルのペインの中（.terminal-* の規則だけを持ち、ほかの CSS と規則が重ならない）
+      "#apps/terminal/ui/terminal.css",
       // 画像・動画・PDF のペイン（CSS Modules なので、クラス名はほかと重ならない）
       "#apps/media/ui/media.module.css",
       "ui/main-window/commands/LeaderMenu.module.css",
