@@ -4,7 +4,7 @@
 // - Pane は、Window の中で重ならないキー（mixed.ts の葉）で指す。
 // - 種類やマシンの違う Pane を並べた Tab（mixed.ts の組）の並びは、ワークスペースの記録（Gws.mixed）の木を、ここで書き換える。
 //   ターミナルのタブ 1 つだけの Tab の並びは、今までどおり TermGroup（terminal/group.ts）に頼む。
-// - キーを向けている Pane は、今までの記録から決まる：ページのタブを出していれば（browser/tabs.ts の views）そのページ、そうでなければ
+// - キーを向けている Pane は、今までの記録から決まる：ページのタブを出していれば（shownPages.ts）そのページ、そうでなければ
 //   最後に使ったターミナルのタブ（Gws.term）の、フォーカスしている Pane。
 //
 // 画面にも Tauri にも触らない。
@@ -20,7 +20,6 @@ import type {
   PaneLayout,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { showTab, showView } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { PaneClosed, TermGroup } from "../serve-panes/group.ts";
 import {
@@ -45,6 +44,7 @@ import {
   type SplitDir,
 } from "../../panes/tree.ts";
 import type { Workspaces } from "./controller.ts";
+import type { ShownPages } from "./shownPages.ts";
 import {
   displayTabOf,
   leafRef,
@@ -57,7 +57,6 @@ import {
 import {
   gwsOfTerm,
   refKey,
-  shownTabKey,
   termKey,
   type Gws,
   type PageRef,
@@ -83,7 +82,9 @@ export type TabPanes = ReturnType<typeof createTabPanes>;
 /** 今出している Tab の Pane の持ち物を作る。 */
 export function createTabPanes(deps: {
   workspaces: Pick<Workspaces, "gws" | "setGws" | "currentGws" | "enter">;
-  browserTabs: Pick<BrowserTabs, "tabs" | "setTabs">;
+  browserTabs: Pick<BrowserTabs, "tabs">;
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: Pick<ShownPages, "hasBrowser" | "keyOf" | "show">;
   /** ターミナルのタブの Pane の並び（つながっていなければ undefined） */
   groupOf: (target: string, ws: WorkspaceId) => TermGroup | undefined;
   /** ターミナルのタブ 1 つだけの Tab で、フォーカスしている Pane だけを出しているか・出す */
@@ -108,8 +109,9 @@ export function createTabPanes(deps: {
   focusTerminal: () => void;
 }) {
   const { gws, setGws, currentGws, enter } = deps.workspaces;
-  const { tabs, setTabs } = deps.browserTabs;
-  const hasBrowser = (id: string) => tabs().tabs.some((t) => t.id === id);
+  const { tabs } = deps.browserTabs;
+  const { shownPages } = deps;
+  const { hasBrowser } = shownPages;
 
   // ---- 動かしている Pane border（組の id と、Pane border の key → 割合）----
   const [moving, setMoving] = createSignal<{
@@ -213,7 +215,7 @@ export function createTabPanes(deps: {
   /** 今いるワークスペースで出している Tab。Tab が無ければ undefined。 */
   const shown = createMemo((): ShownTab | undefined => {
     const g = currentGws();
-    const key = g && shownTabKey(g, tabs().views[g.id], hasBrowser);
+    const key = g && shownPages.keyOf(g);
     return g && key !== undefined ? tabOf(g, key) : undefined;
   });
 
@@ -242,15 +244,11 @@ export function createTabPanes(deps: {
     const ref = untrack(() => refOf(leaf));
     if (!g || !ref) return false;
     if (ref.kind !== "term") {
-      setTabs((s) =>
-        ref.kind === "browser"
-          ? showTab(s, g.id, ref.id)
-          : showView(s, g.id, ref.id),
-      );
+      shownPages.show(g.id, ref);
       return true;
     }
     batch(() => {
-      setTabs((s) => showTab(s, g.id, null));
+      shownPages.show(g.id, null);
       enter(g.id, { target: ref.target, ws: ref.ws });
     });
     const x = inGroup(leaf);

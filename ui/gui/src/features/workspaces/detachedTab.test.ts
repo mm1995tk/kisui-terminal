@@ -145,27 +145,27 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
   it("Main Window で選んでいた中身に、キーを向ける（その Window に無い中身は渡さない）", async () => {
     const page = await pair([TERM, PAGE], true, {}, PAGE);
     assert.equal(page.delivered[0].state.active, browserKey("b1"));
-    assert.equal(page.screen.browserTabs.tabs().views["here"], "b1");
+    assert.equal(page.screen.shownPages.views()["here"], "b1");
     page.dispose();
 
     const term = await pair([TERM, PAGE], true, {}, TERM);
     assert.equal(term.delivered[0].state.active, refKey(TERM));
-    assert.equal(term.screen.browserTabs.tabs().views["here"], undefined);
+    assert.equal(term.screen.shownPages.views()["here"], undefined);
     term.dispose();
 
     const other = await pair([TERM, PAGE], true, {}, OTHER);
     assert.equal(other.delivered[0].state.active, undefined);
-    assert.equal(other.screen.browserTabs.tabs().views["here"], undefined);
+    assert.equal(other.screen.shownPages.views()["here"], undefined);
     other.dispose();
   });
 
   it("選んでいた中身が後から移ってきたら、それに向ける。移したあとに Main Window で選び直しても、渡さない", async () => {
     const p = await pair([PAGE], true, {}, TERM);
-    assert.equal(p.screen.browserTabs.tabs().views["here"], "b1");
+    assert.equal(p.screen.shownPages.views()["here"], "b1");
     assert.equal(p.screen.arrived(), 0);
     p.setInD1([PAGE, TERM]);
     await settle();
-    assert.equal(p.screen.browserTabs.tabs().views["here"], undefined);
+    assert.equal(p.screen.shownPages.views()["here"], undefined);
     assert.equal(p.screen.arrived(), 1);
 
     const n = p.delivered.length;
@@ -175,7 +175,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     // ほかの中身が増えて並びが届いても、この画面で向けている Pane のまま
     p.setInD1([PAGE, TERM, DB]);
     await settle();
-    assert.equal(p.screen.browserTabs.tabs().views["here"], undefined);
+    assert.equal(p.screen.shownPages.views()["here"], undefined);
     assert.equal(p.screen.arrived(), 1);
     p.dispose();
   });
@@ -248,7 +248,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
 
   it("ページだけの Window では、そのページにキーを向ける。中身が増えても、キーを向けている所は変えない", async () => {
     const p = await pair([PAGE], false);
-    const view = () => p.screen.browserTabs.tabs().views.here;
+    const view = () => p.screen.shownPages.views().here;
     assert.equal(view(), "b1");
     p.setInD1([TERM, PAGE]);
     await settle();
@@ -270,7 +270,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     assert.equal(p.relay.activeIn("d2"), undefined);
 
     // ターミナルの Pane を押した
-    p.screen.browserTabs.setTabs((s) => ({ ...s, views: {} }));
+    p.screen.shownPages.show("here", null);
     await settle();
     assert.deepEqual(p.relay.activeIn("d1"), TERM);
 

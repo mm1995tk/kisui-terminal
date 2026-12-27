@@ -21,6 +21,7 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import { NEW_TAB_URL } from "#apps/browser/features/newTab.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { ShownPages } from "./shownPages.ts";
 import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
@@ -106,6 +107,8 @@ export function createWorkspaces(deps: {
   browser: boolean;
   sessions: Sessions;
   browserTabs: BrowserTabs;
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: Pick<ShownPages, "views" | "show" | "drop">;
   /** ブラウザのタブのページ（子の webview）を壊す */
   closeTabView: (tab: string) => Promise<void>;
   /** できなかったことを知らせる */
@@ -534,6 +537,7 @@ export function createWorkspaces(deps: {
   function dropBrowserTab(id: string) {
     void closeTabView(id).catch(() => {});
     setTabs((t) => closeTab(t, id));
+    deps.shownPages.drop(id);
     setGws((x) => removeBrowser(x, id));
   }
 
@@ -614,7 +618,7 @@ export function createWorkspaces(deps: {
       focus: focus(),
       current: currentGws()?.id ?? "",
       browser: new Map(tabs().tabs.map((t) => [t.id, t])),
-      views: tabs().views,
+      views: deps.shownPages.views(),
       labelOf,
       colorOf: (t) => colors()[t] ?? MACHINE_COLORS[0],
       healthOf: (t) => health(states()[t]),
@@ -650,6 +654,7 @@ export function createWorkspaces(deps: {
     for (const id of r.close) {
       void closeTabView(id).catch(() => {});
       setTabs((t) => closeTab(t, id));
+      deps.shownPages.drop(id);
     }
   });
   // つながっているマシンそれぞれの kisui serve に、そのマシンのタブが入っているワークスペースの id と名前を知らせる（gws.set。
@@ -815,18 +820,15 @@ export function createWorkspaces(deps: {
     // batch で囲む（囲まないと、setTabs の直後に整理の effect が別の id でワークスペースを作る。#416）
     batch(() => {
       setTabs((s) =>
-        addTab(
-          s,
-          {
-            id,
-            target: untrack(currentTarget) ?? LOCAL,
-            workspace: "",
-            url: NEW_TAB_URL,
-            title: "",
-          },
-          gid,
-        ),
+        addTab(s, {
+          id,
+          target: untrack(currentTarget) ?? LOCAL,
+          workspace: "",
+          url: NEW_TAB_URL,
+          title: "",
+        }),
       );
+      deps.shownPages.show(gid, { kind: "browser", id });
       setGws((g) => addBrowserWorkspace(g, id, gid));
     });
     showGws(gid);

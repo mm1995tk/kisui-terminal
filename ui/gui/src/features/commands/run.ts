@@ -9,7 +9,7 @@ import type { Downloads } from "#apps/browser/features/downloads.ts";
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
 import { isNewTab } from "#apps/browser/features/newTab.ts";
-import { showTab, type BrowserTab } from "#apps/browser/features/tabs.ts";
+import type { BrowserTab } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import {
   loginRefusal,
@@ -17,6 +17,7 @@ import {
   type BrowserOp,
 } from "#apps/browser/features/window.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { ShownPages } from "../workspaces/shownPages.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Proxy } from "../proxy/controller.ts";
@@ -149,6 +150,8 @@ export function createCommandRunner(deps: {
     "shown" | "move" | "swap" | "split" | "close" | "setZoom"
   >;
   browserTabs: BrowserTabs;
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: Pick<ShownPages, "show">;
   pages: Pages;
   db: Pick<
     DbTabs,
@@ -210,7 +213,6 @@ export function createCommandRunner(deps: {
       : tabPanes.split(dir);
   }
   const { newBrowserTab, addTerminalTab, closeCurrentTab, stepTab } = deps.tabs;
-  const { setTabs } = deps.browserTabs;
   const { openTabDevtools, startPasskeyLogin } = deps.os;
   const { bookmarkPage } = deps.bookmarks;
   const { lastDownload, useDownload } = deps.downloads;
@@ -405,7 +407,7 @@ export function createCommandRunner(deps: {
       (shownBrowserTab() || deps.db.shownDbTab())
     ) {
       const g = currentGws();
-      if (g) setTabs((s) => showTab(s, g.id, null));
+      if (g) deps.shownPages.show(g.id, null);
       focusTerminal();
       if (c.id === "pane.close") return;
     }

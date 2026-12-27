@@ -20,11 +20,11 @@ import {
   EMPTY_GWS,
   refKey,
   setActiveTerm,
-  shownTabKey,
   type Gws,
   type GwsState,
   type PageRef,
 } from "./model.ts";
+import { createShownPages } from "./shownPages.ts";
 
 type Off = () => void;
 
@@ -58,6 +58,9 @@ export function createDetachedTab(deps: {
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const [gws, setGwsState] = createSignal<GwsState>(EMPTY_GWS);
   const [tabs, setTabs] = createSignal<TabsState>(EMPTY_TABS);
+  const shownPages = createShownPages({
+    hasBrowser: (id) => tabs().tabs.some((t) => t.id === id),
+  });
   const [machines, setMachines] = createSignal<DetachedTabState["machines"]>(
     {},
   );
@@ -124,44 +127,38 @@ export function createDetachedTab(deps: {
           ],
         }),
       );
-      setTabs((t): TabsState => {
-        // 出しているページが閉じたら、ターミナル。ターミナルが無ければ、残っているページ
-        const shown = !came
-          ? t.views[HERE]
-          : came.kind === "term"
-            ? undefined
-            : came.id;
-        const view = pages.some((r) => r.id === shown)
-          ? shown
-          : terms.length === 0
-            ? pages[0]?.id
-            : undefined;
-        return {
-          tabs: pages.flatMap((r) =>
-            r.kind === "browser"
-              ? {
-                  id: r.id,
-                  target: "",
-                  workspace: HERE,
-                  url: "",
-                  title: s.titles[r.id] ?? "",
-                }
-              : [],
-          ),
-          views: view === undefined ? EMPTY_TABS.views : { [HERE]: view },
-        };
+      setTabs({
+        tabs: pages.flatMap((r) =>
+          r.kind === "browser"
+            ? {
+                id: r.id,
+                target: "",
+                workspace: HERE,
+                url: "",
+                title: s.titles[r.id] ?? "",
+              }
+            : [],
+        ),
       });
+      // 出しているページが閉じたら、ターミナル。ターミナルが無ければ、残っているページ
+      const shown = !came
+        ? untrack(shownPages.views)[HERE]
+        : came.kind === "term"
+          ? undefined
+          : came.id;
+      shownPages.show(
+        HERE,
+        pages.find((r) => r.id === shown) ??
+          (terms.length === 0 ? pages[0] : undefined) ??
+          null,
+      );
     });
   }
 
   // キーを向けている中身が替わったら、Main Window の画面に知らせる（Main Window に戻したとき、続けてそこへキーを向ける）
   createEffect((was: string | undefined) => {
     const g = currentGws();
-    const key =
-      g &&
-      shownTabKey(g, tabs().views[HERE], (id) =>
-        tabs().tabs.some((t) => t.id === id),
-      );
+    const key = g && shownPages.keyOf(g);
     if (key !== undefined && key !== was)
       out.push({ kind: "active", client: me, pane: key });
     return key;
@@ -196,7 +193,8 @@ export function createDetachedTab(deps: {
         if (term) setGws((s) => setActiveTerm(s, term.target, term.ws));
       },
     },
-    browserTabs: { tabs, setTabs },
+    browserTabs: { tabs },
+    shownPages,
     /** 出している Tab の中身（まだ届いていなければ空） */
     refs: () => currentGws()?.tabs ?? [],
     /** Main Window で選んでいた中身が移ってきた回数（並べた中身は 1 つずつ移るので、選んでいたものが後から来ることがある） */

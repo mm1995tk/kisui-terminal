@@ -21,14 +21,13 @@ import {
   gwsOfTab,
   gwsOfTerm,
   refKey,
-  shownTabKey,
   type TabRef,
 } from "./workspaces/model.ts";
 import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
 import { createDownloads } from "#apps/browser/features/downloads.ts";
 import type { BrowserOs } from "#apps/browser/features/os.ts";
 import { createPages } from "#apps/browser/features/pages.ts";
-import { showTab } from "#apps/browser/features/tabs.ts";
+import { createShownPages } from "./workspaces/shownPages.ts";
 import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import { currentTabKind } from "./commands/tabWindow.ts";
@@ -295,6 +294,9 @@ export function createFeatures(deps: {
       },
     });
   const browserTabs = createBrowserTabs({ os: ports.browser });
+  const shownPages = createShownPages({
+    hasBrowser: (id) => browserTabs.tabs().tabs.some((t) => t.id === id),
+  });
   // ssh 先の `kisui arecord`（Claude Code の /voice）に、このコンピュータのマイクの音を渡す（#717）
   const mic = createMic({
     capture: ports.mic,
@@ -312,6 +314,7 @@ export function createFeatures(deps: {
     browser,
     sessions,
     browserTabs,
+    shownPages,
     closeTabView: ports.browser.closeTabView,
     setFocusError,
     focusTerminal,
@@ -328,7 +331,7 @@ export function createFeatures(deps: {
     store,
     sessions,
     workspaces,
-    browserTabs,
+    shownPages,
     activateTab: (gid, ref) => tabs.activateTab(gid, ref),
     focusTerminal,
     saveFile: ports.exportFile,
@@ -369,6 +372,7 @@ export function createFeatures(deps: {
     browser,
     mac: deps.mac,
     browserTabs,
+    shownPages,
     workspaces,
     machines: () =>
       sessions
@@ -403,6 +407,7 @@ export function createFeatures(deps: {
     sessions,
     workspaces,
     browserTabs,
+    shownPages,
     pages,
     db,
     appStates,
@@ -424,6 +429,7 @@ export function createFeatures(deps: {
   const tabPanes = createTabPanes({
     workspaces,
     browserTabs,
+    shownPages,
     groupOf: terminals.groupOf,
     termZoom: {
       zoomed: terminals.isZoomed,
@@ -503,10 +509,7 @@ export function createFeatures(deps: {
       os: ports.tabRelay,
       gws: workspaces.gws,
       holder: holderOf,
-      selected: (g) =>
-        shownTabKey(g, browserTabs.tabs().views[g.id], (id) =>
-          browserTabs.tabs().tabs.some((t) => t.id === id),
-        ),
+      selected: shownPages.keyOf,
       titleOf: (id) => browserTabs.tabs().tabs.find((t) => t.id === id)?.title,
       machineOf: (target) => paneMachine(sessions, target),
       contextOf: (key) => appContextOf(key),
@@ -615,7 +618,7 @@ export function createFeatures(deps: {
     show: (gid, t) => {
       // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
       workspaces.cancelSwitch();
-      browserTabs.setTabs((s) => showTab(s, gid, null));
+      shownPages.show(gid, null);
       workspaces.enter(gid, t, "app");
       focusTerminal();
     },
@@ -789,6 +792,7 @@ export function createFeatures(deps: {
     beside,
     terminals,
     browserTabs,
+    shownPages,
     pages,
     db,
     bookmarks,
@@ -917,6 +921,7 @@ export function createFeatures(deps: {
     terminals,
     termRelay,
     browserTabs,
+    shownPages,
     workspaces,
     pages,
     db,
