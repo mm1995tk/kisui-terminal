@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -276,7 +278,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //
 // GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
 // （workspaces.json）にも、終わったペインは戻らない。
-func (w *wsManager) programExited(id string, old program) {
+func (w *wsManager) programExited(id string, old apphost.Terminal) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	// ワークスペースを閉じている途中などで、すでに外されたペインのときは何もしない
@@ -286,7 +288,7 @@ func (w *wsManager) programExited(id string, old program) {
 	}
 	// alive: 終わったあと、ここに来る前に term.restart で新しいシェルが始まっていた（restart は alive にしてから印を外すので、
 	// 印を先に見る）
-	if p.keeps() || old.state().alive {
+	if p.keeps() || old.State().Alive {
 		return
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせた）なら何もしない。ここで閉じると、次の起動で作り直す
@@ -321,7 +323,7 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 	p.mu.Lock()
 	again := p.standIn && !p.keepOnExit
 	p.mu.Unlock()
-	again = again && !p.prog.state().alive
+	again = again && !p.prog.State().Alive
 	last := w.has(wsID) && !slices.ContainsFunc(w.srv.panes.in(wsID), func(o *pane) bool { return o != p })
 	if last {
 		if !w.srv.apps.unsavedIn(wsID) {
@@ -343,21 +345,21 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 // 残す。シェルは term.restart で始められる。
 func (w *wsManager) keepEnded(p *pane) {
 	p.setKeep(true)
-	if p.prog.state().alive {
-		p.prog.end()
+	if p.prog.State().Alive {
+		p.prog.End()
 	}
 }
 
 // replaceShell は recomputeMu を持って呼ぶ。ペイン p の代わりのシェルを、p の最後の cwd で、p と同じ場所に始める。
 // 始められなければ false。
 func (w *wsManager) replaceShell(p *pane) bool {
-	wsID, st := p.wsID, p.prog.state()
-	dir := st.cwd
+	wsID, st := p.wsID, p.prog.State()
+	dir := st.Cwd
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = w.startDir()
 	}
 	n, err := w.srv.startPane(paneStart{
-		id: "", cols: st.cols, rows: st.rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
+		id: "", cols: st.Cols, rows: st.Rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
 	})
 	if err != nil {
 		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
@@ -445,7 +447,7 @@ func buildWorkspaces(states []*wsState, panes []*pane, home string) map[string]*
 		next[st.id] = x
 	}
 	for _, p := range panes {
-		tid, name, cwd := p.id, p.getName(), p.prog.state().cwd
+		tid, name, cwd := p.id, p.getName(), p.prog.State().Cwd
 		x := next[p.wsID]
 		if x == nil {
 			continue
@@ -596,14 +598,14 @@ func (w *wsManager) watch(done <-chan struct{}) {
 // recompute が求めるので、cwd やブランチが変わっていれば、ここで workspace.changed になる。
 func (w *wsManager) poll() {
 	for _, p := range w.srv.panes.all() {
-		p.prog.readCwd()
+		p.prog.ReadCwd()
 	}
 	w.recompute()
 }
 
 // running はワークスペースのペインのうち、シェルのほかにプログラムが動いているもの。
 func (w *wsManager) running(id string) []*pane {
-	return slices.DeleteFunc(w.srv.panes.in(id), func(p *pane) bool { return !p.prog.busy() })
+	return slices.DeleteFunc(w.srv.panes.in(id), func(p *pane) bool { return !p.prog.Busy() })
 }
 
 // closeWorkspace は workspace.close。force でなければ、プログラムが動いているときに断る。保存していないもののある App がいれば、
@@ -694,7 +696,7 @@ const (
 	// reasonUnsaved は、保存していないもののある App がいる
 	reasonUnsaved = "unsaved"
 	// reasonRunning は、シェルのほかにプログラムが動いている
-	reasonRunning = "running"
+	reasonRunning = apphost.ReasonRunning
 )
 
 func busyError(reason string) *rpc.Error {
@@ -820,4 +822,17 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 	w.recomputeMu.Unlock()
 	rev := ss.srv.bumpRev()
 	return map[string]any{"rev": rev}, nil, true
+}
+
+// errPaneUnsaved は、保存していないものがあるので閉じるのを断る理由（errors.Is で見分けられる）。
+var errPaneUnsaved = errors.New("the app shown in the pane has unsaved changes")
+
+// closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
+// その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
+func (w *wsManager) closePane(p *pane) error {
+	if w.coverUnsaved(p.id) {
+		return fmt.Errorf("%w: %s", errPaneUnsaved, p.id)
+	}
+	w.closeTerminal(p.id) // workspace.changed で GUI に届き、ペインが消える
+	return nil
 }

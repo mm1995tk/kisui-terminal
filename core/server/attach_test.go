@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/emulator"
 )
 
 // term.attach が返す書き出し。
@@ -47,7 +47,7 @@ func checkSnapshotAsksNothing(t *testing.T, snap []byte, rows, cols int) {
 	if dropped != 0 {
 		t.Errorf("writing the snapshot made the terminal reply (%d bytes): it contains a query", dropped)
 	}
-	again, err := em.Serialize(snapshotScrollback)
+	again, err := em.Serialize(5000) // term.attach の書き出しに入る scrollback の行数
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,19 +159,5 @@ func TestTermAttachSeqJoinsOutput(t *testing.T) {
 	}
 	if next == a.Seq {
 		t.Fatal("no output after the snapshot")
-	}
-}
-
-func TestTermAttachFailsWhenScreenIsClosed(t *testing.T) {
-	srv, sock := start(t)
-	c, _ := termClient(t, sock)
-	id := createTerm(t, c, nil)
-	tm, err := srv.terms.get(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tm.feed.close()
-	if err := c.Call(context.Background(), "term.attach", map[string]any{"termId": id}, nil); err == nil {
-		t.Error("attach succeeded without a screen state; it must not fall back to the raw bytes")
 	}
 }

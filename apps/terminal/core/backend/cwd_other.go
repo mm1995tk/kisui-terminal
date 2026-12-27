@@ -1,6 +1,6 @@
 //go:build !linux && !darwin
 
-package server
+package backend
 
 // shellCwd はプロセス pid の cwd を読む。
 func shellCwd(pid int) (string, error) { return lsofCwd(pid) }

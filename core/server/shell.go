@@ -29,7 +29,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/term"
 )
 
 // CapCreateShell は session.hello の capabilities に入れる、workspace.create の startDir・shell と、term.create・term.restart の
@@ -104,7 +103,7 @@ func (s *Server) machineDefaults() (startDir, shell string) {
 func (s *Server) defaultShell() string {
 	_, sh := s.machineDefaults()
 	if sh == "" {
-		return term.DefaultShell()
+		return envShell()
 	}
 	path, err := config.ShellPath(sh)
 	d := &s.defaults
@@ -116,9 +115,17 @@ func (s *Server) defaultShell() string {
 	}
 	if d.warned != path { // 同じ間違いは 1 度だけ書く（ターミナルを始めるたびに書かない）
 		d.warned = path
-		s.log.Warn("[server] shell cannot be run; starting $SHELL instead", "shell", path, "instead", term.DefaultShell())
+		s.log.Warn("[server] shell cannot be run; starting $SHELL instead", "shell", path, "instead", envShell())
 	}
-	return term.DefaultShell()
+	return envShell()
+}
+
+// envShell は $SHELL。無ければ /bin/sh。
+func envShell() string {
+	if s := os.Getenv("SHELL"); s != "" {
+		return s
+	}
+	return "/bin/sh"
 }
 
 // shellError は、Window が渡したシェルが使えないときの返事。path は確かめたパス。
@@ -216,7 +223,7 @@ func usableDir(v string) string {
 // shellEnv は、シェル sh を始めるときの環境変数。このマシンの $SHELL（無ければ /bin/sh）と違うシェルなら、SHELL をそのシェルにする
 // （中で動くプログラムが $SHELL で開くシェルを、設定したシェルに揃える）。
 func shellEnv(sh string, env []string) []string {
-	if sh == term.DefaultShell() {
+	if sh == envShell() {
 		return env
 	}
 	return append(slices.Clip(env), "SHELL="+sh)

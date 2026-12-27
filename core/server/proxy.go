@@ -5,7 +5,7 @@ package server
 //
 // 通す単位（scope）ごとに、待ち受け口（127.0.0.1 の空いているポート）と記録を 1 つずつ持つ。
 //   - ターミナルのペイン：scope は "pane:<ターミナルの id>"。動いているシェルの環境変数は変えられないので、通すペインは、
-//     初めから通すものとして作る（term.create の proxy。term.go の start が、プロキシと認証局の環境変数を渡す）。
+//     初めから通すものとして作る（term.create の proxy。panestart.go の launchPane が、プロキシと認証局の環境変数を渡す）。
 //   - 内蔵ブラウザのページ：scope は Window が決めた名前。Window が、その待ち受け口をプロキシにした webview を作る。
 //
 // 傍受は、通信の層（layer）ごとに入れる・やめる。今あるのは HTTP（HTTPS を含む）だけ。どの層もやめた scope は、中身を見ず・

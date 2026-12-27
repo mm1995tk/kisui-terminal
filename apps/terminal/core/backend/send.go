@@ -1,9 +1,9 @@
-package server
+package backend
 
 // ほかのペインに文字・キーを送り、閉じる（kisui pane send / keys / close。#341）。設計は docs/design/gui-protocol.md の
 // 「ペインの中のコマンド」。
 //
-// 相手は名前か id で指す（Server.reachable。このマシンのどのワークスペース・タブのペインでもよい）。フォーカスは移さない。
+// 相手は名前か id で指す（core/server の Server.reachable。このマシンのどのワークスペース・タブのペインでもよい）。フォーカスは移さない。
 // 送る文字とキーは、相手のプログラムが今どのモードか（bracketed paste・カーソルキーのアプリケーションモード）に合わせて
 // バイト列にする。モードは PTY の出力から拾う（modeScan）。
 
@@ -24,7 +24,6 @@ var (
 	errNoKeys      = errors.New("no key to send")
 	errTooManyKeys = errors.New("too many keys")
 	errUnknownKey  = errors.New("unknown key")
-	errPaneUnsaved = errors.New("the app shown in the pane has unsaved changes")
 	errPaneEnded   = errors.New("the program of the pane has ended")
 )
 
@@ -43,9 +42,9 @@ const sendGap = 50 * time.Millisecond
 // sendWriteTimeout は、相手のプログラムが入力を読まずに PTY が詰まっているとき、書くのをあきらめるまでの時間。
 var sendWriteTimeout = 5 * time.Second // テストが短くする
 
-// sendText は kisui pane send。text を打ち、Enter を押す。相手のプログラムが bracketed paste を有効にしていれば、
+// SendText は kisui pane send。text を打ち、Enter を押す。相手のプログラムが bracketed paste を有効にしていれば、
 // 貼り付けとして送る（改行を含む文字が途中で実行されないように）。改行は Enter（CR）にする（貼り付けと同じ）。
-func (t *terminal) sendText(text string) error {
+func (t *terminal) SendText(text string) error {
 	if !utf8.ValidString(text) {
 		return errSendInvalid
 	}
@@ -74,8 +73,8 @@ func (t *terminal) sendText(text string) error {
 	return t.typeIn(chunks)
 }
 
-// sendKeys は kisui pane keys。keys（keyBytes の名前）を順に押す。1 つでも知らない名前があれば、何も送らずに断る。
-func (t *terminal) sendKeys(keys []string) error {
+// SendKeys は kisui pane keys。keys（keyBytes の名前）を順に押す。1 つでも知らない名前があれば、何も送らずに断る。
+func (t *terminal) SendKeys(keys []string) error {
 	if len(keys) == 0 {
 		return errNoKeys
 	}
@@ -121,16 +120,6 @@ func (t *terminal) typeIn(chunks [][]byte) error {
 			return fmt.Errorf("%w: %s", errPaneEnded, t.id)
 		}
 	}
-	return nil
-}
-
-// closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
-// その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
-func (w *wsManager) closePane(p *pane) error {
-	if w.coverUnsaved(p.id) {
-		return fmt.Errorf("%w: %s", errPaneUnsaved, p.id)
-	}
-	w.closeTerminal(p.id) // workspace.changed で GUI に届き、ペインが消える
 	return nil
 }
 

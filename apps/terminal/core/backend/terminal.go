@@ -1,4 +1,4 @@
-package server
+package backend
 
 // ターミナル管理と term.*。設計は docs/design/gui-protocol.md の 3 章「ターミナル」。
 //
@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -29,45 +30,51 @@ import (
 
 	"github.com/creack/pty"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/term"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/term"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
 
 const (
-	ringSize   = 1 << 20   // 1 ターミナルにつき溜めておく出力
-	ackWindow  = 256 << 10 // ack 済みの seq から先へ送ってよい量
-	chunkSize  = 32 << 10  // term.output 1 通の最大
-	maxTermDim = 1 << 12
-	maxTitle   = 256
+	ringSize  = 1 << 20   // 1 ターミナルにつき溜めておく出力
+	ackWindow = 256 << 10 // ack 済みの seq から先へ送ってよい量
+	chunkSize = 32 << 10  // term.output 1 通の最大
+	maxTitle  = 256
 
 	// snapshotScrollback は term.attach の書き出しに入れる scrollback の行数（GUI の coneko-term の scrollback と同じ）。
 	snapshotScrollback = 5000
 )
 
-// termHost は、ターミナルが使う本体（Server）の機能。
-type termHost interface {
-	// notifyOwner は今の Window に通知を送る。送れたら true。
-	notifyOwner(method string, params any) bool
-	// program は、ペイン id の中で動くもの。無ければ not_found。
-	program(id string) (program, error)
-	// programExited は、ペイン id の中の old のプロセスが終わったことを知らせる。exit は term.exit で Window に渡すもの。
-	programExited(id string, old program, exit map[string]any)
-}
-
-// termManager はサーバー全体のターミナル。ペインの表は本体（paneTable）が持つ。
+// manager はサーバー全体のターミナル。ペインの表は本体（core/server）が持つ。
 // command-end（OSC 133;D）をサーバーで取り出さない理由は docs/design/gui-protocol.md の「ターミナル」を見る。
-type termManager struct {
-	host termHost
+type manager struct {
+	host apphost.TerminalHost
 	log  *slog.Logger
 	wg   sync.WaitGroup // 動いている pump
 }
 
-func newTermManager(host termHost, log *slog.Logger) *termManager {
-	return &termManager{host: host, log: log, wg: sync.WaitGroup{}}
+// Spec は、kisui serve に差し込むもの。
+func Spec() apphost.TerminalSpec {
+	return apphost.TerminalSpec{
+		New: func(h apphost.TerminalHost) apphost.Terminals { return newManager(h) },
+		Prepare: func() { // wasm のコンパイルを済ませる
+			if em, err := emulator.New(1, 1); err == nil {
+				em.Close()
+			}
+		},
+	}
 }
 
+func newManager(host apphost.TerminalHost) *manager {
+	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}}
+}
+
+// Wait は、全部の pump が終わるのを待つ。
+func (m *manager) Wait() { m.wg.Wait() }
+
 type terminal struct {
-	mgr  *termManager
+	mgr  *manager
 	id   string
 	pid  int
 	ptmx *os.File
@@ -81,7 +88,7 @@ type terminal struct {
 	inputMu sync.Mutex
 
 	mu         sync.Mutex
-	cwd        string // シェルの今の cwd（workspace.go が更新）
+	cwd        string // シェルの今の cwd（ReadCwd が更新）
 	cols, rows int
 	title      string
 	alive      bool
@@ -90,12 +97,12 @@ type terminal struct {
 	sent       int64  // ここまで送った
 	acked      int64  // GUI が処理したと言ったところ
 	osc        oscScan
-	modes      modeScan    // 送り方に関わるモード（panesend.go）
+	modes      modeScan    // 送り方に関わるモード（send.go）
 	feed       *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
 	base       int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
 
-	pumpDone chan struct{} // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
-	pause    pauser        // 引き継ぎ（handover.go）のために pump を止める
+	pumpDone chan struct{}   // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
+	pause    handover.Pauser // 引き継ぎ（handover.go）のために pump を止める
 }
 
 // ringBytes は seq が [from, to) の範囲のバイト列を返す。from が捨てられた分なら残っている先頭から。
@@ -126,16 +133,16 @@ func (t *terminal) ringAppend(b []byte) {
 	}
 }
 
-func (t *terminal) state() programState {
+func (t *terminal) State() apphost.TerminalState {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return programState{alive: t.alive, pid: t.pid, cwd: t.cwd, title: t.title, cols: t.cols, rows: t.rows}
+	return apphost.TerminalState{Alive: t.alive, PID: t.pid, Cwd: t.cwd, Title: t.title, Cols: t.cols, Rows: t.rows}
 }
 
-// readCwd はシェルの cwd を OS から読んで覚え（シェルが動いていて、読めたときだけ）、覚えている cwd と、それが今の値と言えるか（now）を返す。
+// ReadCwd はシェルの cwd を OS から読んで覚え（シェルが動いていて、読めたときだけ）、覚えている cwd と、それが今の値と言えるか（now）を返す。
 // now が false なのは、シェルが動いているのに、OS から読めなかったとき（返すのは、前に読めた値か、ペインを作ったときのフォルダ）。
 // シェルが動いていないペイン（コマンドが終わっても残したペイン）は、最後の cwd がそのペインの値なので true。
-func (t *terminal) readCwd() (cwd string, now bool) {
+func (t *terminal) ReadCwd() (cwd string, now bool) {
 	t.mu.Lock()
 	alive, pid, old := t.alive, t.pid, t.cwd
 	t.mu.Unlock()
@@ -165,17 +172,17 @@ func (t *terminal) proc() (*os.File, *os.Process) {
 	return t.ptmx, t.process
 }
 
-// discard は、閉じるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
-func (t *terminal) discard() {
+// Discard は、閉じるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
+func (t *terminal) Discard() {
 	t.feed.close()
-	t.end()
+	t.End()
 	t.mu.Lock()
 	t.alive = false
 	t.mu.Unlock()
 }
 
-// end はプロセスを終わらせる（待たない）。画面の状態は残る。
-func (t *terminal) end() {
+// End はプロセスを終わらせる（待たない）。画面の状態は残る。
+func (t *terminal) End() {
 	ptmx, p := t.proc()
 	// SIGHUP を無視するシェルで shutdown が止まらないように、少し待って SIGKILL。
 	if p != nil {
@@ -186,9 +193,9 @@ func (t *terminal) end() {
 	ptmx.Close()
 }
 
-// busy は、シェルのほかにプログラムが前面で動いているか。PTY の前面のプロセスグループが、
+// Busy は、シェルのほかにプログラムが前面で動いているか。PTY の前面のプロセスグループが、
 // シェルのもの（シェルは自分の pid のグループを作る）と違えば動いている。
-func (t *terminal) busy() bool {
+func (t *terminal) Busy() bool {
 	t.mu.Lock()
 	alive, pid, ptmx := t.alive, t.pid, t.ptmx
 	t.mu.Unlock()
@@ -210,12 +217,12 @@ func (t *terminal) busy() bool {
 	return pgrp != 0 && int(pgrp) != pid
 }
 
-// start は o のプログラムを新しい PTY で始める。PTY の起動は core/internal/term が行い、読み出しと流量制御はここで持つ。
-// paneTable.mu を持って呼ぶ（startPump）。
-func (m *termManager) start(id string, o term.Options) (*terminal, error) {
-	sess, err := term.Start(o)
+// Start は o のプログラムを新しい PTY で始める。PTY の起動は apps/terminal/core/term が行い、読み出しと流量制御はここで持つ。
+// ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
+func (m *manager) Start(id string, o apphost.TerminalOptions) (apphost.Terminal, error) {
+	sess, err := term.Start(term.Options(o))
 	if err != nil {
-		return nil, rpc.Errorf(rpc.CodeInternalError, "start shell: %v", err)
+		return nil, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}
 	ptmx, cmd := pollable(sess.File(), m.log), sess.Cmd()
 	t := &terminal{
@@ -242,23 +249,18 @@ func (m *termManager) start(id string, o term.Options) (*terminal, error) {
 		},
 		base:     0,
 		pumpDone: nil,
-		pause: pauser{
-			mu:      sync.Mutex{},
-			pausing: false,
-			parked:  nil,
-			resume:  nil,
-		},
+		pause:    handover.Pauser{},
 	}
 	t.cwd = normalizePath(o.Dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	t.startPump()
 	return t, nil
 }
 
-// restart は、終わったターミナルで o のプログラムを始める（出力と画面は続きから）。paneTable.mu を持って呼ぶ（startPump）。
-func (t *terminal) restart(o term.Options) (programState, error) {
-	sess, err := term.Start(o)
+// Restart は、終わったターミナルで o のプログラムを始める（出力と画面は続きから）。ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
+func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.TerminalState, error) {
+	sess, err := term.Start(term.Options(o))
 	if err != nil {
-		return programState{}, rpc.Errorf(rpc.CodeInternalError, "start shell: %v", err)
+		return apphost.TerminalState{}, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}
 	ptmx, cmd := pollable(sess.File(), t.mgr.log), sess.Cmd()
 	t.mu.Lock()
@@ -266,24 +268,24 @@ func (t *terminal) restart(o term.Options) (programState, error) {
 	t.cwd = normalizePath(o.Dir)
 	t.osc = oscScan{state: 0, buf: nil}
 	t.mu.Unlock()
-	st := t.state() // 始めたときの様子（すぐに終わっても、始めたものの pid を返す）
+	st := t.State() // 始めたときの様子（すぐに終わっても、始めたものの pid を返す）
 	t.startPump()
 	return st, nil
 }
 
-func (m *termManager) get(id string) (*terminal, error) {
-	p, err := m.host.program(id)
+func (m *manager) get(id string) (*terminal, error) {
+	p, err := m.host.Terminal(id)
 	if err != nil {
 		return nil, err
 	}
 	t, ok := p.(*terminal)
 	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such terminal: %s", id)
+		return nil, apphost.Errorf(apphost.CodeNotFound, "no such terminal: %s", id)
 	}
 	return t, nil
 }
 
-// startPump は今の PTY を読む pump を始める。paneTable.mu を持って呼ぶ（shutdown の Wait より前に Add するため）。
+// startPump は今の PTY を読む pump を始める。ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（shutdown の Wait より前に Add するため）。
 func (t *terminal) startPump() {
 	t.mu.Lock()
 	ptmx, cmd, p := t.ptmx, t.cmd, t.process
@@ -313,13 +315,13 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 			}
 			t.mu.Unlock()
 			if changed {
-				t.mgr.host.notifyOwner("term.title", map[string]any{"termId": t.id, "title": title})
+				t.mgr.host.Notify("term.title", map[string]any{"termId": t.id, "title": title})
 			}
 			t.flush()
 		}
 		if err != nil {
 			if errors.Is(err, os.ErrDeadlineExceeded) {
-				t.pause.park()
+				t.pause.Park()
 				continue
 			}
 			break
@@ -337,7 +339,7 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	} else {
 		// 引き継いだシェルはこのサーバーの子ではないので、終了コードは分からない（code を省く）。
 		// PTY が閉じた（シェルとその子が端末を手放した）あと、プロセスが無くなるのを待つ。
-		waitGone(p, 0)
+		handover.WaitGone(p, 0)
 	}
 	ptmx.Close()
 	t.mu.Lock()
@@ -349,7 +351,7 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	}
 	t.mu.Unlock()
 	t.flush() // 最後の出力が先に届くように
-	t.mgr.host.programExited(t.id, t, exit)
+	t.mgr.host.Exited(t.id, t, exit)
 }
 
 // setWinsize は PTY の大きさを変える。pty.Setsize は Fd() で master を blocking にするので使わない。
@@ -372,20 +374,6 @@ func setWinsize(f *os.File, cols, rows int) error {
 		return errno
 	}
 	return nil
-}
-
-// waitGone は p が無くなる（終わって刈り取られる）まで待つ。limit が 0 でなければ、長くても limit まで。p が nil なら待たない。
-func waitGone(p *os.Process, limit time.Duration) {
-	if p == nil {
-		return
-	}
-	start := time.Now()
-	for d := 10 * time.Millisecond; limit == 0 || time.Since(start) < limit; d = min(d*2, time.Second) {
-		if err := p.Signal(syscall.Signal(0)); err != nil {
-			return
-		}
-		time.Sleep(d)
-	}
 }
 
 // pollable は PTY の master を、読みの期限（SetReadDeadline）で読みを止められるものにして返す。引き継ぎで pump を
@@ -445,7 +433,7 @@ func (t *terminal) flush() {
 		seq := from + int64(len(data))
 		id := t.id
 		t.mu.Unlock()
-		if !t.mgr.host.notifyOwner("term.output", map[string]any{
+		if !t.mgr.host.Notify("term.output", map[string]any{
 			"termId": id, "seq": seq, "data": base64.StdEncoding.EncodeToString(data),
 		}) {
 			return // つながっている GUI がいない。溜めたままにして、attach で取り直してもらう。
@@ -482,15 +470,15 @@ func (t *terminal) attach() (any, error) {
 	t.sendMu.Unlock()
 	r := <-res
 	if r.err != nil {
-		return nil, rpc.Errorf(rpc.CodeInternalError, "screen snapshot: %v", r.err)
+		return nil, apphost.Errorf(apphost.CodeInternalError, "screen snapshot: %v", r.err)
 	}
 	return map[string]any{
 		"seq": seq, "snapshot": base64.StdEncoding.EncodeToString(r.data), "cols": cols, "rows": rows,
 	}, nil
 }
 
-// request は term.* の要求のうち、ターミナルの中のもの（term.attach・resize・input・cd）を行う。
-func (m *termManager) request(method string, params json.RawMessage) (any, error) {
+// Request は term.* の要求のうち、ターミナルの中のもの（term.attach・resize・input・cd）を行う。
+func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 	var p struct {
 		TermID string  `json:"termId"`
 		Cols   int     `json:"cols"`
@@ -499,7 +487,7 @@ func (m *termManager) request(method string, params json.RawMessage) (any, error
 		Path   *string `json:"path"` // term.cd
 	}
 	if err := json.Unmarshal(params, &p); err != nil {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
+		return nil, apphost.Errorf(apphost.CodeInvalidParams, "invalid params: %v", err)
 	}
 	t, err := m.get(p.TermID)
 	if err != nil {
@@ -509,12 +497,12 @@ func (m *termManager) request(method string, params json.RawMessage) (any, error
 	case "term.attach":
 		return t.attach()
 	case "term.resize":
-		if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
-			return nil, rpc.Errorf(rpc.CodeInvalidParams, "cols and rows must be 1..%d", maxTermDim)
+		if p.Cols <= 0 || p.Rows <= 0 || p.Cols > apphost.MaxTerminalDim || p.Rows > apphost.MaxTerminalDim {
+			return nil, apphost.Errorf(apphost.CodeInvalidParams, "cols and rows must be 1..%d", apphost.MaxTerminalDim)
 		}
 		ptmx, _ := t.proc()
 		if err := setWinsize(ptmx, p.Cols, p.Rows); err != nil {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "terminal has exited: %s", t.id)
+			return nil, apphost.Errorf(apphost.CodeNotFound, "terminal has exited: %s", t.id)
 		}
 		t.mu.Lock()
 		t.cols, t.rows = p.Cols, p.Rows
@@ -523,39 +511,39 @@ func (m *termManager) request(method string, params json.RawMessage) (any, error
 		return struct{}{}, nil
 	case "term.cd":
 		if p.Path == nil {
-			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path is required")
+			return nil, apphost.Errorf(apphost.CodeInvalidParams, "path is required")
 		}
 		// 制御文字（行の編集や端末の行の規律が解釈する）を含むパスは、引用しても守れないので何も打たない
 		if hasControlChar(*p.Path) {
-			return nil, rpc.Errorf(rpc.CodeInvalidParams, "path contains control characters")
+			return nil, apphost.Errorf(apphost.CodeInvalidParams, "path contains control characters")
 		}
 		// シェルでないプログラム（vim・REPL・確認待ちなど）が前面にいるときは、打った文字がそのプログラムへの入力になる
-		if t.busy() {
-			e := rpc.Errorf(rpc.CodeBusy, "a program is running in the terminal: %s", t.id)
-			e.Data, _ = json.Marshal(map[string]any{"reason": reasonRunning})
+		if t.Busy() {
+			e := apphost.Errorf(apphost.CodeBusy, "a program is running in the terminal: %s", t.id)
+			e.Data, _ = json.Marshal(map[string]any{"reason": apphost.ReasonRunning})
 			return nil, e
 		}
 		ptmx, _ := t.proc()
 		if err := writeInput(ptmx, cdInput(*p.Path)); err != nil {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "terminal has exited: %s", t.id)
+			return nil, apphost.Errorf(apphost.CodeNotFound, "terminal has exited: %s", t.id)
 		}
 		return struct{}{}, nil
 	case "term.input":
 		b, err := base64.StdEncoding.DecodeString(p.Data)
 		if err != nil {
-			return nil, rpc.Errorf(rpc.CodeInvalidParams, "data is not base64: %v", err)
+			return nil, apphost.Errorf(apphost.CodeInvalidParams, "data is not base64: %v", err)
 		}
 		ptmx, _ := t.proc()
 		if err := writeInput(ptmx, b); err != nil {
-			return nil, rpc.Errorf(rpc.CodeNotFound, "terminal has exited: %s", t.id)
+			return nil, apphost.Errorf(apphost.CodeNotFound, "terminal has exited: %s", t.id)
 		}
 		return struct{}{}, nil
 	}
-	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", method)
+	return nil, apphost.Errorf(apphost.CodeMethodNotFound, "method not found: %s", method)
 }
 
-// notifyAck は term.ack を受ける。
-func (m *termManager) notifyAck(params json.RawMessage) {
+// Ack は term.ack を受ける。
+func (m *manager) Ack(params json.RawMessage) {
 	var p struct {
 		TermID string `json:"termId"`
 		Seq    int64  `json:"seq"`
@@ -662,7 +650,7 @@ func (t *terminal) isAlive() bool {
 }
 
 // writeInput は GUI の入力（term.input・term.cd）を PTY に書く。書きの期限は *os.File に付くので、kisui pane send が
-// 詰まった PTY のために付けた期限（panesend.go の typeIn）に、GUI の書きも当たることがある。そのときは書けなかった残りを
+// 詰まった PTY のために付けた期限（send.go の typeIn）に、GUI の書きも当たることがある。そのときは書けなかった残りを
 // 書き直し、前と同じく読まれるまで待つ（期限切れを「ターミナルが終わった」と取り違えない）。
 func writeInput(ptmx *os.File, b []byte) error {
 	for {
@@ -673,4 +661,13 @@ func writeInput(ptmx *os.File, b []byte) error {
 		b = b[n:]
 		time.Sleep(10 * time.Millisecond) // 期限が外れるまで（typeIn が書き終えるまで）回り続けないように
 	}
+}
+
+// normalizePath はシンボリックリンクをたどった絶対パスにする。できなければ Clean しただけ。
+func normalizePath(p string) string {
+	p = filepath.Clean(p)
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
 }

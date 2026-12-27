@@ -78,7 +78,7 @@ func (s *Server) paneOpenStart(p *pane, rq panecmd.Request) (panecmd.Reply, erro
 			return panecmd.Reply{}, fmt.Errorf("not a folder: %s", dir)
 		}
 	} else {
-		dir = p.prog.state().cwd
+		dir = p.prog.State().Cwd
 	}
 	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。panereach.go）
 	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(p)}

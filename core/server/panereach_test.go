@@ -303,7 +303,7 @@ func TestPaneReachOwn(t *testing.T) {
 		}
 	}
 	// 断った close で、ペインは閉じていない
-	if _, err := srv.terms.get(worker); err != nil {
+	if _, err := srv.prog(worker); err != nil {
 		t.Fatalf("worker was closed: %v", err)
 	}
 

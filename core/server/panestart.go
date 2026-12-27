@@ -1,7 +1,7 @@
 package server
 
 // ターミナルのペインを足す・始め直す・閉じる。どこに・どのシェルを・どの環境変数で始めるかは、ここ（本体）が決め、
-// PTY とプロセスは中のもの（program.go）が持つ。
+// PTY とプロセスは中のもの（apphost.Terminal。apps/terminal）が持つ。
 
 import (
 	"encoding/json"
@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/term"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -114,12 +114,12 @@ func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
 	} else {
 		args, env = bundledShellWith(sh, shellEnv(sh, env), dirs)
 	}
-	t, err := s.terms.start(id, term.Options{Shell: sh, Args: args, Dir: a.dir, Env: env, Cols: a.cols, Rows: a.rows})
+	t, err := s.terms.Start(id, apphost.TerminalOptions{Shell: sh, Args: args, Dir: a.dir, Env: env, Cols: a.cols, Rows: a.rows})
 	if err != nil {
 		return nil, err
 	}
 	started = true
-	s.log.Info("term created", "termId", id, "pid", t.state().pid, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
+	s.log.Info("term created", "termId", id, "pid", t.State().PID, "shell", sh, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return &pane{
 		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, prog: t,
 		mu: sync.Mutex{}, name: a.name, keepOnExit: a.keepOnExit, standIn: false,
@@ -146,8 +146,8 @@ func (s *Server) startDirFor(p termCreateParams, target string) (string, *rpc.Er
 
 // createPane は term.create。ワークスペースにターミナルのペインを足す。
 func (s *Server) createPane(p termCreateParams) (any, error) {
-	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > maxTermDim || p.Rows > maxTermDim {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cols and rows must be 1..%d", maxTermDim)
+	if p.Cols <= 0 || p.Rows <= 0 || p.Cols > apphost.MaxTerminalDim || p.Rows > apphost.MaxTerminalDim {
+		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cols and rows must be 1..%d", apphost.MaxTerminalDim)
 	}
 	var env []string
 	for k, v := range p.Env {
@@ -205,8 +205,8 @@ func (s *Server) createPane(p termCreateParams) (any, error) {
 	s.ws.rememberShell(p.WorkspaceID, p.Shell)
 	s.ws.placePane(p.WorkspaceID, n.id, place)
 	s.ws.recomputeLocked()
-	st := n.prog.state()
-	return map[string]any{"termId": n.id, "pid": st.pid, "cwd": st.cwd}, nil
+	st := n.prog.State()
+	return map[string]any{"termId": n.id, "pid": st.PID, "cwd": st.Cwd}, nil
 }
 
 // closePanesIn はワークスペースのターミナルを全部終わらせて忘れる。
@@ -219,16 +219,16 @@ func (s *Server) closePanesIn(wsID string) {
 // forget は、表から外したペイン p の中のものを終わらせる。
 func (s *Server) forget(p *pane) {
 	s.proxy.closeTerm(p.id)
-	p.prog.discard()
+	p.prog.Discard()
 }
 
 // restartPane は term.restart。プロセスが終わっても残したペイン（keepOnExit）に新しいシェルを始める（termId はそのまま）。フォルダは、
 // そのペインの最後の cwd。shell は Window が渡したシェル（nil なら渡していない。shell.go）。残したペインでなければ断る
 // （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
 func (s *Server) restartPane(p *pane, shell *string) (any, error) {
-	wsID, keep, st := p.wsID, p.keeps(), p.prog.state()
-	dir := st.cwd
-	if st.alive {
+	wsID, keep, st := p.wsID, p.keeps(), p.prog.State()
+	dir := st.Cwd
+	if st.Alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", p.id)
 	}
 	if !keep {
@@ -248,7 +248,7 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	if err := s.panes.whileIn(p, func() error {
 		args, env := bundledShell(sh, shellEnv(sh, append(s.proxy.envFor(p.id), ctl.EnvGUIPrimary+"="+p.id, ctl.EnvGUIWorkspace+"="+wsID)))
 		var err error
-		if st, err = p.prog.restart(term.Options{Shell: sh, Args: args, Dir: dir, Env: env, Cols: st.cols, Rows: st.rows}); err != nil {
+		if st, err = p.prog.Restart(apphost.TerminalOptions{Shell: sh, Args: args, Dir: dir, Env: env, Cols: st.Cols, Rows: st.Rows}); err != nil {
 			return err
 		}
 		// 始めたのはシェル。終わればペインを閉じる。alive のあとに外す（wsManager.programExited は、印・alive の順に見る）
@@ -260,8 +260,8 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	s.ws.recomputeMu.Lock()
 	s.ws.rememberShell(wsID, shell)
 	s.ws.recomputeMu.Unlock()
-	s.log.Info("term restarted", "termId", p.id, "pid", st.pid, "cwd", dir)
-	return map[string]any{"pid": st.pid, "cwd": st.cwd}, nil
+	s.log.Info("term restarted", "termId", p.id, "pid", st.PID, "cwd", dir)
+	return map[string]any{"pid": st.PID, "cwd": st.Cwd}, nil
 }
 
 // dropPane はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
@@ -274,10 +274,10 @@ func (s *Server) dropPane(id string) {
 
 // termInfo は term.list の 1 つ分。
 func termInfo(p *pane) map[string]any {
-	st := p.prog.state()
+	st := p.prog.State()
 	return map[string]any{
-		"termId": p.id, "pid": st.pid, "cwd": st.cwd, "workspaceId": p.wsID,
-		"title": st.title, "cols": st.cols, "rows": st.rows, "alive": st.alive,
+		"termId": p.id, "pid": st.PID, "cwd": st.Cwd, "workspaceId": p.wsID,
+		"title": st.Title, "cols": st.Cols, "rows": st.Rows, "alive": st.Alive,
 	}
 }
 
@@ -298,7 +298,7 @@ func termIDNum(id string) int {
 }
 
 // termRequest は term.* のうち返事のあるもの。ペインを足す・閉じる・始め直すのは本体が、ターミナルの中のことは
-// termManager が行う。扱わないメソッドは handled == false。
+// 差し込まれたターミナル（apphost.Terminals）が行う。扱わないメソッドは handled == false。
 func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
 	case "term.create", "term.list", "term.attach", "term.close", "term.restart", "term.resize", "term.input", "term.cd":
@@ -329,7 +329,7 @@ func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bo
 		res, err = s.termPaneRequest(req)
 		return res, err, true
 	}
-	res, err = s.terms.request(req.Method, req.Params)
+	res, err = s.terms.Request(req.Method, req.Params)
 	return res, err, true
 }
 
@@ -351,7 +351,7 @@ func (s *Server) termPaneRequest(req *rpc.Message) (any, error) {
 	if req.Method == "term.restart" {
 		return s.restartPane(p, q.Shell)
 	}
-	if q.KeepRunning && p.prog.busy() {
+	if q.KeepRunning && p.prog.Busy() {
 		return nil, busyError(reasonRunning)
 	}
 	s.ws.closeTerminal(p.id)
@@ -363,5 +363,5 @@ func (ss *session) termNotify(req *rpc.Message) {
 	if req.Method != "term.ack" || ss.isSuperseded() || ss.needHello() != nil {
 		return
 	}
-	ss.srv.terms.notifyAck(req.Params)
+	ss.srv.terms.Ack(req.Params)
 }

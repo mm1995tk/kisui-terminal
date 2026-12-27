@@ -55,8 +55,6 @@ const (
 	handoverHelloTimeout = 30 * time.Second
 	// handoverReadyTimeout は、状態を送ってから ready を待つ時間（この間 GUI の要求は待たされる）。
 	handoverReadyTimeout = 60 * time.Second
-	// handoverPauseTimeout は、PTY の読みが止まるのを待つ時間。
-	handoverPauseTimeout = 5 * time.Second
 	// maxHandoverFrame は 1 通の上限。
 	maxHandoverFrame = 1 << 30
 	// fdBatch は SCM_RIGHTS 1 回で送る fd の数。
@@ -218,7 +216,7 @@ func (s *Server) leave() {
 			p.mu.Unlock()
 		}
 		for _, p := range s.panes.all() {
-			p.prog.release()
+			p.prog.Release()
 		}
 		s.dropApps()
 		s.proxy.shutdown()  // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
@@ -401,7 +399,7 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 // reapShells は、渡した自分の子のシェルが終わったら刈り取る（このプロセスが残っている間、ゾンビにしないため）。
 func (s *Server) reapShells() {
 	for _, p := range s.panes.all() {
-		p.prog.reap()
+		p.prog.Reap()
 	}
 }
 

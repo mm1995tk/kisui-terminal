@@ -62,8 +62,8 @@ func (w *wsManager) checkSplit(target, dir string) error {
 	if err != nil {
 		return nil
 	}
-	st := p.prog.state()
-	cols, rows := st.cols, st.rows
+	st := p.prog.State()
+	cols, rows := st.Cols, st.Rows
 	switch dir {
 	case dirRight, dirLeft:
 		if c := cols / 2; c < minSplitCols {
