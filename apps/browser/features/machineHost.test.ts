@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { LOCAL } from "#gui/features/sessions/shell.ts";
-import { hostNames, openedAt, placeOf } from "./machineHost.ts";
+import { hostNames, openedAt, placeOf, shownOn } from "./machineHost.ts";
 
 const names = hostNames([
   { target: LOCAL, label: "local" },
@@ -93,6 +93,17 @@ describe("placeOf", () => {
         shown: url,
       });
   });
+});
+
+it("shownOn は、URL の区切りを、ほかのマシンの名前として読まない", () => {
+  assert.equal(
+    shownOn(DEV, "http://db.localhost:3000/", names),
+    "http://db.dev-vm.localhost:3000/",
+  );
+  assert.equal(
+    shownOn(LOCAL, "http://db.localhost:3000/", names),
+    "http://db.localhost:3000/",
+  );
 });
 
 it("openedAt は、手元の待ち受けの URL を、見せる URL と同じホストにする", () => {

@@ -103,6 +103,26 @@ const withHost = (u: URL, hostname: string): string => {
 };
 
 /**
+ * マシン target から見た URL url を、人に見せる形にする。ssh 先の localhost 系に、マシンの名前を付ける。url の中の区切りは、
+ * マシンの名前として読まない（`http://app.localhost/` は、app という名前のマシンがあっても、target のもの）。
+ */
+export function shownOn(
+  target: string,
+  url: string,
+  names: ReadonlyMap<string, string>,
+): string {
+  const own = names.get(target);
+  if (own === undefined || !isLoopback(url)) return url;
+  const u = new URL(url);
+  const before = sub(u.hostname);
+  if (before !== undefined)
+    return withHost(u, `${before === "" ? "" : `${before}.`}${own}.localhost`);
+  return SAME_AS_LOCALHOST.has(u.hostname)
+    ? withHost(u, `${own}.localhost`)
+    : url;
+}
+
+/**
  * マシン target のタブで url を開くとき、どのマシンの、どの URL かを決める。
  *   - `dev-vm.localhost`（その前に区切りがあってもよい）は、タブのマシンによらず、dev-vm の localhost。
  *   - ほかの localhost 系は、タブのマシンのもの。ssh 先なら、マシンの名前を付けて見せる。
@@ -113,37 +133,23 @@ export function placeOf(
   url: string,
   names: ReadonlyMap<string, string>,
 ): Place {
-  const asIs = { target, url, shown: url };
-  if (!isLoopback(url)) return asIs;
+  const here = { target, url, shown: shownOn(target, url, names) };
+  if (!isLoopback(url)) return here;
   const u = new URL(url);
   const before = sub(u.hostname);
   if (before !== undefined && before !== "") {
     const at = before.lastIndexOf(".") + 1;
     const named = machineNamed(before.slice(at), names);
-    if (named !== undefined)
+    if (named !== undefined) {
+      const inside = withHost(u, `${before.slice(0, at)}localhost`);
       return {
         target: named,
-        url: withHost(u, `${before.slice(0, at)}localhost`),
-        shown: withHost(
-          u,
-          `${before.slice(0, at)}${names.get(named)}.localhost`,
-        ),
+        url: inside,
+        shown: shownOn(named, inside, names),
       };
+    }
   }
-  const own = names.get(target);
-  if (own === undefined) return asIs;
-  if (before !== undefined)
-    return {
-      target,
-      url,
-      shown: withHost(
-        u,
-        `${before === "" ? "" : `${before}.`}${own}.localhost`,
-      ),
-    };
-  return SAME_AS_LOCALHOST.has(u.hostname)
-    ? { target, url, shown: withHost(u, `${own}.localhost`) }
-    : asIs;
+  return here;
 }
 
 /** 殻が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。 */

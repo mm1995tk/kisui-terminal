@@ -38,6 +38,7 @@ import {
   hostNames,
   openedAt,
   placeOf,
+  shownOn,
   type NamedMachine,
 } from "./machineHost.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
@@ -199,23 +200,22 @@ export function createPages(deps: {
   function originalUrl(tab: string, url: string): string {
     for (const [base, machine] of aliases) {
       const original = fromAlias(url, [base]);
-      if (original !== url) return place(machine, original).shown;
+      if (original !== url)
+        return shownOn(machine, original, namesWith(machine));
     }
     return unrelay(url, relays.get(tab));
   }
   const names = createMemo(() => hostNames(deps.machines()));
-  /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
-  const place = (target: string, url: string) => {
+  /** ホストに書くマシンの名前。設定から外したマシン target のタブでは、target も足す */
+  const namesWith = (target: string) => {
     const known = untrack(names);
-    return placeOf(
-      target,
-      url,
-      target === LOCAL || known.has(target)
-        ? known
-        : // 設定から外したマシンのタブ
-          hostNames([...untrack(deps.machines), { target, label: target }]),
-    );
+    return target === LOCAL || known.has(target)
+      ? known
+      : hostNames([...untrack(deps.machines), { target, label: target }]);
   };
+  /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
+  const place = (target: string, url: string) =>
+    placeOf(target, url, namesWith(target));
   /**
    * url が、マシン from の中のプログラムが指してはいけない、ほかのマシンの localhost か。ssh 先のマシンが指せる localhost は、自分のものだけ：
    * ほかのマシンの名前の付いた URL（true を返す）は断り、届かないはずのマシンのサービスに、この PC 越しに頼ませない。

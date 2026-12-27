@@ -2473,6 +2473,14 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     for (const h of page)
       h({ tab: tab.id, url: "http://kremote.localhost:3000/d", loading: true });
     assert.equal(shown(), "http://dev.localhost:3000/d");
+    // 区切りがマシンの名前と同じでも、記録しているマシンのもの
+    for (const h of page)
+      h({
+        tab: tab.id,
+        url: "http://dev.kremote.localhost:3000/e",
+        loading: true,
+      });
+    assert.equal(shown(), "http://dev.dev.localhost:3000/e");
     f.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     assert.equal(f.focusError(), null);
