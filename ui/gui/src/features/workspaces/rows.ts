@@ -15,8 +15,7 @@ import { LOCAL } from "../sessions/shell.ts";
 import { localLabel } from "../sessions/machines.ts";
 import type { SessionState } from "../sessions/session.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
-import type { BrowserTab } from "#apps/browser/features/tabs.ts";
-import { tabTitle } from "#apps/browser/features/tabs.ts";
+import type { PageTab } from "../apps/pageTabs.ts";
 import {
   autoName,
   displayName,
@@ -378,7 +377,9 @@ export interface RowContext {
    */
   current?: string;
   /** ブラウザのタブ（id → タブ）。内蔵ブラウザを使わなければ空 */
-  browser: ReadonlyMap<string, BrowserTab>;
+  browser: ReadonlyMap<string, PageTab>;
+  /** ブラウザのタブに、人が名前を付けていないときの名前 */
+  pageNameOf: (tab: PageTab) => string;
   /** ワークスペースの id → 出しているブラウザのタブの id */
   views: Readonly<Record<string, string>>;
   labelOf: (target: string) => string;
@@ -590,7 +591,7 @@ function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
 function browserItem(r: BrowserRef, ctx: RowContext): TabItem | undefined {
   const t = ctx.browser.get(r.id);
   if (!t) return undefined;
-  const title = tabTitle(t, r.name);
+  const title = r.name || ctx.pageNameOf(t);
   return {
     key: refKey(r),
     kind: "browser",

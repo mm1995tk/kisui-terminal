@@ -2,7 +2,7 @@
 // kisui serve のプロキシ（proxy.*）に通し、一覧と、選んだ通信の中身を持つ。
 // - 通すのは Pane 1 つずつ。1 つの Tab に Pane が並んでいても、通すと決めた Pane の通信だけが記録に出る。
 // - パネルを開くと、その Pane を通し始める。
-//   - ブラウザのページは、手元のマシンの kisui serve のプロキシに通す：タブに待ち受け口（BrowserTab.proxy）を書くと、画面
+//   - ブラウザのページは、手元のマシンの kisui serve のプロキシに通す：タブに待ち受け口（PageTab.proxy）を書くと、画面
 //     （pageViews）がその webview をプロキシ付きで作り直す（ページを読み直す）。
 //   - ターミナルは、動いているシェルをあとから通せない（プロキシを環境変数で渡すため）。通すものとして作ったターミナルでなければ、
 //     隣に、通すターミナルを足して、そのパネルを開く。
@@ -23,9 +23,7 @@ import {
 } from "solid-js";
 
 import type { Layer } from "../../panes/layer.ts";
-import { updateTab } from "#apps/browser/features/tabs.ts";
-import type { BrowserTab } from "#apps/browser/features/tabs.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { PageTab, PageTabs } from "../apps/pageTabs.ts";
 import {
   hasCapability,
   type ProxyFlow,
@@ -160,9 +158,9 @@ export function createProxy(deps: {
     ws: WorkspaceId;
     term: TermId;
   }) => Promise<TermId | undefined>;
-  browserTabs: Pick<BrowserTabs, "tabs" | "setTabs">;
+  pageTabs: Pick<PageTabs, "list" | "setProxy">;
   /** ブラウザのタブが今出しているページの、localhost の指すマシン */
-  machineOfPage: (tab: BrowserTab) => string;
+  machineOfPage: (tab: PageTab) => string;
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
@@ -174,7 +172,7 @@ export function createProxy(deps: {
   const { cannot } = deps.workspaces;
   /** キー操作のときの伝え先（画面の右下の知らせ） */
   const notice: ProxyFail = (p) => deps.setFocusError(p);
-  const { tabs, setTabs } = deps.browserTabs;
+  const { pageTabs } = deps;
   // 通している単位（scopeKey → 画面が持つ分）
   const [scopes, setScopes] = createSignal<Record<string, ProxyScopeState>>({});
   // パネルを開いている Pane（1 つの Tab に 1 つまで。openOnly）
@@ -240,7 +238,7 @@ export function createProxy(deps: {
     leaf: string | undefined,
   ): ProxySubject | undefined {
     if (ref?.kind === "browser") {
-      const b = tabs().tabs.find((t) => t.id === ref.id);
+      const b = pageTabs.list().find((t) => t.id === ref.id);
       return b && browserSubject(b);
     }
     if (ref?.kind !== "term" || leaf === undefined) return undefined;
@@ -362,9 +360,8 @@ export function createProxy(deps: {
         all.filter((s) => s.target !== target || s.scope !== scope),
       );
       if (target === LOCAL)
-        for (const t of untrack(tabs).tabs)
-          if (t.proxy?.scope === scope)
-            setTabs((s) => updateTab(s, t.id, { proxy: undefined }));
+        for (const t of untrack(pageTabs.list))
+          if (t.proxy?.scope === scope) pageTabs.setProxy(t.id, undefined);
     });
   }
 
@@ -398,7 +395,7 @@ export function createProxy(deps: {
 
   /** ブラウザのタブ id の localhost が指すマシン。 */
   function machineOf(id: string): string {
-    const t = untrack(tabs).tabs.find((x) => x.id === id);
+    const t = untrack(pageTabs.list).find((x) => x.id === id);
     return t ? deps.machineOfPage(t) : LOCAL;
   }
 
@@ -450,17 +447,13 @@ export function createProxy(deps: {
           },
         }));
         if (s.kind === "browser")
-          setTabs((t) =>
-            updateTab(t, s.browserTab, {
-              proxy: {
-                scope: r.scope,
-                port: r.port,
-                ca: r.caCert,
-                loopback: r.loopback,
-                machine,
-              },
-            }),
-          );
+          pageTabs.setProxy(s.browserTab, {
+            scope: r.scope,
+            port: r.port,
+            ca: r.caCert,
+            loopback: r.loopback,
+            machine,
+          });
       });
       return true;
     } catch (e) {
@@ -1043,7 +1036,7 @@ export function createProxy(deps: {
       const used =
         sc.termId !== undefined ||
         (target === LOCAL &&
-          untrack(tabs).tabs.some((t) => t.proxy?.scope === sc.scope));
+          untrack(pageTabs.list).some((t) => t.proxy?.scope === sc.scope));
       if (!used) {
         void session.request("proxy.stop", { scope: sc.scope }).catch(() => {});
         continue;
@@ -1098,8 +1091,9 @@ export function createProxy(deps: {
   // 閉じたブラウザのタブの単位を止める（どのタブも使わなくなったら）
   createEffect(() => {
     const used = new Set(
-      tabs()
-        .tabs.map((t) => t.proxy?.scope)
+      pageTabs
+        .list()
+        .map((t) => t.proxy?.scope)
         .filter((s) => s !== undefined),
     );
     for (const st of Object.values(untrack(scopes))) {
@@ -1148,7 +1142,7 @@ export function createProxy(deps: {
     /** ブラウザのタブ tab を通しているか（URL バーの札） */
     isProxiedPage: (tab: string) => {
       // 通しているページが開いた新しいタブは、元のタブの scope を使う
-      const b = tabs().tabs.find((t) => t.id === tab);
+      const b = pageTabs.list().find((t) => t.id === tab);
       return !!b && isOn(browserSubject(b));
     },
     openPanel,

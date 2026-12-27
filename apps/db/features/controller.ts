@@ -28,6 +28,7 @@ import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
+import type { PlaceTab } from "#gui/features/apps/tabPicker.ts";
 import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
 import {
   addDb,
@@ -116,9 +117,6 @@ import { createDbTree } from "./treeController.ts";
 export type DbTabs = ReturnType<typeof createDbTabs>;
 
 export type { DbResultTab, DbRun, RunInto } from "./results.ts";
-
-/** 足したタブ（key）を、ワークスペースの記録の中で、出している Tab に並べる書き換え（workspaces/beside.ts）。 */
-type PlaceTab = (s: GwsState, key: string) => GwsState;
 
 /** 接続を選ぶ Dialog（空のタブの「DB」）に出すもの。 */
 export interface DbPicker {

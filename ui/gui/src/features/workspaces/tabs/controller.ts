@@ -14,10 +14,7 @@ import {
 } from "solid-js";
 
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { Pages } from "#apps/browser/features/pages.ts";
-import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { PageOpener, PageTabs } from "../../apps/pageTabs.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
@@ -80,12 +77,10 @@ export type Tabs = ReturnType<typeof createTabs>;
 export function createTabs(deps: {
   sessions: Sessions;
   workspaces: Workspaces;
-  browserTabs: BrowserTabs;
+  pageTabs: Pick<PageTabs, "list" | "add" | "close">;
   /** ワークスペースごとに出しているページのタブ */
   shownPages: ShownPages;
-  pages: Pick<Pages, "shownBrowserTab" | "openNewTab" | "openUrlTab">;
-  /** DB のタブ（#347） */
-  db: Pick<DbTabs, "shownDbTab">;
+  pages: PageOpener;
   /** Tab に置いた App の知らせ（名前と、閉じると失うもの） */
   appStates: Pick<AppStates, "titleOf" | "lossOf">;
   setFocusError: ReportProblem;
@@ -117,9 +112,9 @@ export function createTabs(deps: {
     cannot,
     currentTarget,
   } = deps.workspaces;
-  const { tabs, setTabs } = deps.browserTabs;
+  const { pageTabs } = deps;
   const { shownPages } = deps;
-  const { shownBrowserTab, openNewTab } = deps.pages;
+  const { openNewTab } = deps.pages;
 
   /**
    * ブラウザのタブを閉じる。出していたタブなら、同じワークスペースの次のタブ（無ければ前のタブ）を出す
@@ -131,7 +126,7 @@ export function createTabs(deps: {
     const next =
       g && shownIdOf(g) === id ? after(g, browserKey(id), back) : undefined;
     // ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを伝える画面を出す）
-    setTabs((s) => closeTab(s, id));
+    pageTabs.close(id);
     shownPages.drop(id);
     setGws((x) => removeBrowser(x, id));
     if (g && next) activateTab(g.id, next);
@@ -317,21 +312,27 @@ export function createTabs(deps: {
     );
   }
 
+  /** 今いるワークスペースで、ページのタブ ref を出しているか */
+  const isShown = (ref: PageRef) => {
+    const g = currentGws();
+    return !!g && shownPages.pageOf(g)?.id === ref.id;
+  };
+
   /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
   function closeContent(ref: PageRef) {
     if (ref.kind === "empty") {
-      const shown = shownEmptyTab()?.id === ref.id;
+      const shown = isShown(ref);
       removeEmpty(ref.id);
       if (shown) focusTerminal();
       return;
     }
     if (ref.kind === "db") {
-      const shown = deps.db.shownDbTab()?.id === ref.id;
+      const shown = isShown(ref);
       removeDbTab(ref.id);
       if (shown) focusTerminal();
       return;
     }
-    const shown = shownBrowserTab()?.id === ref.id;
+    const shown = isShown(ref);
     removeTab(ref.id);
     if (shown) focusTerminal();
   }
@@ -466,7 +467,7 @@ export function createTabs(deps: {
     if (ref.kind === "browser")
       return {
         current: ref.name ?? "",
-        auto: untrack(tabs).tabs.find((t) => t.id === ref.id)?.title ?? "",
+        auto: untrack(pageTabs.list).find((t) => t.id === ref.id)?.title ?? "",
       };
     if (ref.kind === "db")
       return { current: ref.name ?? "", auto: deps.appStates.titleOf(key) };
@@ -866,7 +867,7 @@ export function createTabs(deps: {
   function browserOrigin(g: Gws): { target: string; ws: WorkspaceId } {
     return browserOriginOf(
       g,
-      untrack(tabs).tabs,
+      untrack(pageTabs.list),
       untrack(currentTarget) ?? LOCAL,
     );
   }
@@ -880,11 +881,13 @@ export function createTabs(deps: {
     const g = untrack(currentGws);
     if (!g) return false;
     const o = browserOrigin(g);
-    const id = newTabId();
     batch(() => {
-      setTabs((s) =>
-        addTab(s, { id, target: o.target, workspace: o.ws, url, title }),
-      );
+      const id = pageTabs.add({
+        target: o.target,
+        workspace: o.ws,
+        url,
+        title,
+      });
       shownPages.show(g.id, { kind: "browser", id });
       setGws((x) => addBrowser(x, g.id, id));
     });
@@ -892,16 +895,14 @@ export function createTabs(deps: {
   }
 
   /** ブラウザのタブ id のタブがまだあるか（サイドバーに出るか）。 */
-  const hasBrowserTab = (id: string) => tabs().tabs.some((t) => t.id === id);
+  const hasBrowserTab = (id: string) =>
+    pageTabs.list().some((t) => t.id === id);
 
   /** 今出しているタブの key（refKey）。ページのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ。無ければ undefined。 */
   function currentTabKey(): string | undefined {
-    const b = shownBrowserTab();
-    if (b) return browserKey(b.id);
-    const d = deps.db.shownDbTab();
-    if (d) return dbKey(d.id);
-    const e = shownEmptyTab();
-    if (e) return emptyKey(e.id);
+    const g = currentGws();
+    const page = g && shownPages.pageOf(g);
+    if (page) return refKey(page);
     // キーで移っている途中（返事が返るまで focus() が前のまま）は、向かっている先から数える（続けて押せるように）
     const f = deps.workspaces.heading() ?? untrack(focus);
     return f ? termKey(f.target, f.id) : undefined;

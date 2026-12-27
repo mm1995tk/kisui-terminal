@@ -12,8 +12,8 @@ import { batch, createSignal, untrack } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import type { PaneLayout, SplitDir } from "../../panes/tree.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { PageTabs } from "../apps/pageTabs.ts";
+import type { TabPicker } from "../apps/tabPicker.ts";
 import {
   picksMachine,
   type Beside,
@@ -50,9 +50,9 @@ export function createBeside(deps: {
     Workspaces,
     "gws" | "setGws" | "currentGws" | "rows" | "creatable"
   >;
-  browserTabs: Pick<BrowserTabs, "tabs">;
+  pageTabs: Pick<PageTabs, "list">;
   tabs: Pick<Tabs, "newBrowserTab" | "newTerminalTabBeside" | "browserOrigin">;
-  db: Pick<DbTabs, "openPicker">;
+  db: TabPicker;
   tabPanes: Pick<
     TabPanes,
     "shown" | "treeOf" | "split" | "setZoom" | "activate"
@@ -103,7 +103,7 @@ export function createBeside(deps: {
   ): { target: string; from?: WorkspaceId } | undefined {
     if (ref.kind === "term") return { target: ref.target, from: ref.ws };
     if (ref.kind === "db") return { target: ref.target };
-    const t = untrack(deps.browserTabs.tabs).tabs.find((x) => x.id === ref.id);
+    const t = untrack(deps.pageTabs.list).find((x) => x.id === ref.id);
     if (!t) return undefined;
     const has = gwsOfTerm(untrack(workspaces.gws), t.target, t.workspace);
     return { target: t.target, ...(has ? { from: t.workspace } : {}) };

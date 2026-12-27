@@ -12,6 +12,7 @@
 import { T } from "#gui/i18n/index.ts";
 import type { WorkspaceId } from "#gui/infrastructure/rpc/protocol.ts";
 import { SCALES } from "#gui/features/scale/scale.ts";
+import type { PageProxy } from "#gui/features/apps/pageTabs.ts";
 import type { LoadError } from "./loadError.ts";
 import { isNewTab } from "./newTab.ts";
 import type { PageAsk } from "./pageAsk.ts";
@@ -48,13 +49,7 @@ export interface BrowserTab {
    * タブはこれに連なる証明書だけを受け入れる。loopback は、localhost などのページを開くときの別名（loopback.ts。知らない
    * kisui serve なら無く、別名を使わない）。machine は、その別名が指すマシン（通し始めたときの、ページの localhost のマシン）
    */
-  proxy?: {
-    scope: string;
-    port: number;
-    ca?: string;
-    loopback?: string;
-    machine: string;
-  };
+  proxy?: PageProxy;
   /**
    * ページの favicon（#237。殻が読んだ 32×32 の PNG の data: URL）。無ければ・読み込み中は無し（サイドバーは地球のアイコンを出す）。
    * 覚えない（シークレットのタブの favicon をディスクに残さないため。どのタブも、ページを読み込めばまた取れる）

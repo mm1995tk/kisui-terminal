@@ -3,17 +3,29 @@
 // 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取る。
 import { createSignal, onCleanup, untrack } from "solid-js";
 
+import type { PageTabs } from "#gui/features/apps/pageTabs.ts";
 import type { BrowserOs } from "./os.ts";
-import { EMPTY_TABS, fromStored, toStored, type TabsState } from "./tabs.ts";
+import { NEW_TAB_URL } from "./newTab.ts";
+import {
+  addTab,
+  closeTab,
+  EMPTY_TABS,
+  fromStored,
+  newTabId,
+  tabTitle,
+  toStored,
+  updateTab,
+  type TabsState,
+} from "./tabs.ts";
 
 /** createBrowserTabs が返す持ち物。 */
 export type BrowserTabs = ReturnType<typeof createBrowserTabs>;
 
 /** ブラウザのタブの持ち物を作る。タブの中身を持ち、変わったら少し待ってから殻に覚えさせる。 */
 export function createBrowserTabs(deps: {
-  os: Pick<BrowserOs, "loadTabs" | "saveTabs">;
+  os: Pick<BrowserOs, "loadTabs" | "saveTabs" | "closeTabView">;
 }) {
-  const { loadTabs, saveTabs } = deps.os;
+  const { loadTabs, saveTabs, closeTabView } = deps.os;
   const [tabs, setTabsState] = createSignal<TabsState>(EMPTY_TABS);
   /** 覚えていたブラウザのタブを読み終えたか（読む前の空のまま、ワークスペースの記録からブラウザのタブを外さないため） */
   const [tabsReady, setTabsReady] = createSignal(false);
@@ -51,7 +63,25 @@ export function createBrowserTabs(deps: {
     setTabsReady(true);
   }
 
+  /** kisui（ワークスペース・タブ・プロキシ）に渡す口 */
+  const forKisui: PageTabs = {
+    list: () => tabs().tabs,
+    ready: tabsReady,
+    nameOf: (t) => tabTitle(t),
+    add: ({ target, workspace, url = NEW_TAB_URL, title = "" }) => {
+      const id = newTabId();
+      setTabs((s) => addTab(s, { id, target, workspace, url, title }));
+      return id;
+    },
+    close: (id) => {
+      void closeTabView(id).catch(() => {});
+      setTabs((s) => closeTab(s, id));
+    },
+    setProxy: (id, proxy) => setTabs((s) => updateTab(s, id, { proxy })),
+  };
+
   return {
+    ...forKisui,
     tabs,
     setTabs,
     /** 覚えていたブラウザのタブを読み終えたか */
