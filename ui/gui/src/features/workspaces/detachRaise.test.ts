@@ -56,6 +56,7 @@ function setup() {
       closeTabs: (refs) =>
         void calls.push(`close ${refs.map((t) => t.kind).join(" ")}`),
       tabOf: () => BROWSER,
+      activeIn: () => undefined,
       shown,
       pageReady: async () => true,
       connected: () => true,
@@ -153,5 +154,95 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
     ask(close);
     assert.deepEqual(calls, ["attach 1", "attach 2", "page b1"]);
     dispose();
+  });
+});
+
+describe("Detached Window の d で、ターミナルとページを並べた Tab を戻す", () => {
+  const TERM: TabRef = { kind: "term", target: "dev", ws: "1", title: "" };
+  const OTHER: TabRef = { kind: "browser", id: "b2" };
+
+  /** 殻と画面が順に受けたこと。before は、Main Window で出しているタブ、active は、Detached Window でキーを向けている中身 */
+  async function back(before: TabRef, active: TabRef | undefined) {
+    const calls: string[] = [];
+    const name = (t: TabRef) => (t === OTHER ? "other" : t.kind);
+    const [held, setHeld] = createSignal<readonly TabRef[]>([TERM, BROWSER]);
+    const [shown, setShown] = createSignal(before);
+    let request!: (e: DetachedAskEvent) => void;
+    const dispose = createRoot((dispose) => {
+      createDetach({
+        os: {
+          detach: async () => "d1",
+          attach: async (t) => {
+            // ページは、戻ったときに自分が向ける中身なら、自分にキーを向ける
+            calls.push(`attach ${name(t)} (${name(shown())})`);
+            setHeld((all) => all.filter((r) => r !== t));
+          },
+          closePage: async () => {},
+          focusWindow: async (l) => void calls.push(`raise ${l}`),
+          onRequest: async (h) => {
+            request = h;
+            return () => {};
+          },
+        },
+        holder: (t) => (held().includes(t) ? "d1" : undefined),
+        members: (t) => (t === OTHER ? [t] : [TERM, BROWSER]),
+        tabs: () => [TERM, BROWSER, OTHER],
+        closeTabs: () => {},
+        tabOf: () => held()[0],
+        activeIn: () => active,
+        shown,
+        pageReady: async () => true,
+        connected: () => true,
+        activate: (t) => {
+          calls.push(`activate ${name(t)}`);
+          setShown(t);
+        },
+        openSwitcher: () => {},
+        newTab: () => {},
+        report: () => {},
+        cannot: () => {},
+      });
+      return dispose;
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    calls.length = 0;
+    request({ label: "d1", op: "attach" });
+    await new Promise((r) => setTimeout(r, 0));
+    dispose();
+    return calls;
+  }
+
+  it("ページを使っていたら、ページにキーを向けて戻す", async () => {
+    assert.deepEqual(await back(BROWSER, BROWSER), [
+      "activate browser",
+      "attach term (browser)",
+      "attach browser (browser)",
+      "activate browser",
+    ]);
+  });
+
+  it("Main Window ではページを選んでいても、ターミナルを使っていたら、ページが戻る前にターミナルを選ぶ。Window は前に出さない", async () => {
+    assert.deepEqual(await back(BROWSER, TERM), [
+      "activate term",
+      "attach term (term)",
+      "attach browser (term)",
+      "activate term",
+    ]);
+  });
+
+  it("Main Window でほかの Tab を出していたら、戻し終えてから出す", async () => {
+    assert.deepEqual(await back(OTHER, BROWSER), [
+      "attach term (other)",
+      "attach browser (other)",
+      "activate browser",
+    ]);
+  });
+
+  it("使っていた中身が分からなければ、Window が持つ最初のタブを出す", async () => {
+    assert.deepEqual(await back(OTHER, undefined), [
+      "attach term (other)",
+      "attach browser (other)",
+      "activate term",
+    ]);
   });
 });

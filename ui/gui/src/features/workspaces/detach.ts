@@ -95,6 +95,8 @@ export function createDetach(deps: {
   members: (tab: TabRef) => readonly TabRef[];
   /** Detached Window（label）が今持っているタブ（2 つ以上なら最初のもの。無ければ undefined）。signal として読める */
   tabOf: (label: string) => TabRef | undefined;
+  /** Detached Window（label）の画面で、キーを向けているタブ（分からなければ undefined） */
+  activeIn: (label: string) => TabRef | undefined;
   /** 今出しているタブ（無ければ undefined）。signal として読める */
   shown: () => TabRef | undefined;
   /** タブがあるマシンにつながっているか（Terminal tab・Database tab。つながっていないタブは、移しても描けない） */
@@ -224,6 +226,33 @@ export function createDetach(deps: {
     else detach(tab);
   }
 
+  /** 画面の頼みで、中身を Main Window へ戻している途中の Window。出しているタブが替わっても、前に出さない */
+  const returning = new Set<string>();
+
+  /**
+   * Detached Window（label）の画面の頼みで、その Tab を Main Window へ戻し、出す。その画面でキーを向けていた中身に、続けてキーを向ける。
+   *
+   * Main Window でもう出している Tab なら、戻す前に、向ける中身を決めておく。ページは、戻って見えたときに、自分が向ける中身なら、自分に
+   * キーを向ける（pageViews.ts）。前に選んでいたページのまま戻すと、あとでターミナルを選んでも、キーはページに残る
+   * （画面の中の要素を選んでも、OS はページの webview からキーを移さない）
+   */
+  async function returnFrom(label: string): Promise<void> {
+    const tab = untrack(() => deps.activeIn(label) ?? deps.tabOf(label));
+    if (!tab) return;
+    const shown = untrack(deps.shown);
+    const here = untrack(() => deps.members(tab)).some(
+      (r) => shown && refKey(r) === refKey(shown),
+    );
+    returning.add(label);
+    try {
+      if (here) deps.activate(tab);
+      await moveBack(tab);
+    } finally {
+      returning.delete(label);
+    }
+    deps.activate(tab);
+  }
+
   /**
    * タブ tab が Detached Window にあれば、その Window を前に出す。Main Window でそのタブを選んだとき（サイドバー・Workspace switcher・
    * 順に回る・番号・`kisui tab show` など）に、画面が呼ぶ。Main Window にあれば何もしない（false）。
@@ -250,7 +279,8 @@ export function createDetach(deps: {
         // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
         const [key, held] = now.split("\n");
         if (now !== was && held) quiet.delete(key);
-        if (label) os.focusWindow(label).catch(() => {});
+        if (label && !returning.has(label))
+          os.focusWindow(label).catch(() => {});
       },
     ),
   );
@@ -293,13 +323,10 @@ export function createDetach(deps: {
   onMount(async () => {
     const off = await os.onRequest(({ label, op, tabs }) => {
       switch (op) {
-        case "attach": {
-          // どのタブかは、頼んだ Window が持っているタブで決まる（画面の言い分ではない）。戻したタブは、Main Window で見られるように出す
-          const tab = untrack(() => deps.tabOf(label));
-          if (!tab) return;
-          moveBack(tab).then(() => deps.activate(tab), fail(T("err.attach")));
+        case "attach":
+          // どの Tab かは、頼んだ Window が持っているタブで決まる（画面の言い分ではない）
+          returnFrom(label).catch(fail(T("err.attach")));
           return;
-        }
         case "close":
           // どのタブを閉じるかは、殻の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
           closeWindow(tabs ?? []);
