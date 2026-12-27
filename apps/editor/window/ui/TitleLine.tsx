@@ -1,7 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 
-import { titleParts } from "../features/titleParts.ts";
-import type { Bar, Span } from "../features/wire.ts";
+import { titleParts, type TitleItem } from "../features/titleParts.ts";
+import type { Bar } from "../features/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { colorOf } from "./spans.ts";
 
@@ -40,12 +40,12 @@ export function TitleLine(props: {
     const act = (e.target as HTMLElement).closest<HTMLElement>("[data-do]");
     if (e.button === 0 && act) ui.send({ t: "do", do: act.dataset.do! });
   };
-  const item = (s: Span, shrinks: boolean) => {
+  const item = ({ s, shrinks, icon }: TitleItem) => {
     // 地の色のある太字は、差分モードの名前（DIFF・PR）の札。ほかの地の色は、今いる区画の名前の印
     const badge = !!s.bg && !!s.b;
     return (
       <span
-        class={badge ? "ed-title-badge" : undefined}
+        class={badge ? "ed-title-badge" : icon ? "ed-title-icon" : undefined}
         data-tone={props.onHead && !badge ? toneOf(s.fg) : undefined}
         data-shrink={shrinks ? "" : undefined}
         data-strong={s.b ? "" : undefined}
@@ -62,16 +62,13 @@ export function TitleLine(props: {
   const items = (spans: Bar["left"] | undefined, shrink = -1) => (
     <For each={titleParts(spans ?? [], shrink)}>
       {(p) => (
-        <Show
-          when={p.do}
-          fallback={<For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>}
-        >
+        <Show when={p.do} fallback={<For each={p.items}>{item}</For>}>
           <span
             class="ed-title-button"
             data-do={p.do}
             data-shrink={p.items.some((i) => i.shrinks) ? "" : undefined}
           >
-            <For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>
+            <For each={p.items}>{item}</For>
           </span>
         </Show>
       )}

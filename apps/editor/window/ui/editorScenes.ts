@@ -14,9 +14,12 @@ import type {
 import { widthOf } from "../features/cells.ts";
 import { code, editView, goFile, plain, type Scene } from "./fakeEditor.ts";
 
+/** ファイル名の前の、コピーの印（core の GlyphCopy と同じ字）。 */
+const COPY: Span = { s: " \u{F0137}", fg: "dim", do: "copypath" };
+
 const title = (name: string, active = true): Bar => ({
   left: [
-    { s: " ⧉ ", fg: "dim", do: "copypath" },
+    COPY,
     active
       ? { s: ` ${name}  `, fg: "strong", bg: "editor.bg", do: "copypath" }
       : {
@@ -212,7 +215,7 @@ const HEAD: Bar = {
 };
 const diffBar: Bar = {
   left: [
-    { s: " ⧉ ", fg: "dim", do: "copypath" },
+    COPY,
     { s: " core/config.go", fg: "strong", b: true, do: "copypath" },
     { s: "  +12", fg: "diff.add.sign" },
     { s: " -4", fg: "diff.del.sign" },
