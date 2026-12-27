@@ -126,7 +126,7 @@ export function createFocus(deps: {
   // （消えた欄が持っていたキーが body に落ちたままにしない。goneTabFocus.ts）。
   // キーが最後に入ったのがターミナルの欄か（欄が消えても focusin は来ないので、body に落ちてもこれが残る）。
   // 内蔵ブラウザのページ（子の webview）に移ると、この画面の window に blur が来る
-  const inTerminal = (el: Element) => !!el.closest(".terminal-cell");
+  const inTerminal = (el: Element) => !!el.closest("[data-program]");
   let keyInTerminal = false;
   const onFocusIn = (e: FocusEvent) => {
     keyInTerminal = e.target instanceof Element && inTerminal(e.target);

@@ -150,15 +150,11 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   }
   const { DetachedWindowPage } = await import("./ui/detached-window/page.tsx");
   // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
-  const { APP_VIEWS, newProgram } =
+  const { APP_VIEWS, PROGRAM_APP } =
     await import("./ui/main-window/content/apps/registry.tsx");
   render(
     () => (
-      <DetachedWindowPage
-        os={os}
-        appViews={APP_VIEWS}
-        newProgram={newProgram}
-      />
+      <DetachedWindowPage os={os} appViews={APP_VIEWS} program={PROGRAM_APP} />
     ),
     root,
   );

@@ -59,12 +59,12 @@ ui/gui/src/
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
       page.tsx              # 入口。Main Window の画面が渡す並びのとおりに、Pane を並べる
       PagePane.tsx          # ブラウザのページの Pane
-      terminalEnv.ts        # ターミナルのペインに渡す、この画面でできること（TerminalEnv）
+      programOutside.ts     # ターミナルの部品に渡す、この画面でできること（ProgramOutside）
     utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
-      apps/                 # App のペインの枠（AppFrame・AppPane）と、App の画面の部品との取り決め（view.ts・tabApp.ts・fileApp.ts）
+      apps/                 # App のペインの枠（AppFrame・AppPane・ProgramPane）と、App の画面の部品との取り決め（view.ts・tabApp.ts・fileApp.ts・programView.ts）
       commands/             # キーの一覧（`?` の Dialog）
       clipboard-history/
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
@@ -125,7 +125,7 @@ Tab に並べる App のうち、Window の画面のコードを持つものは�
 
 ```text
 apps/
-  terminal/                 # ターミナルの出力と画面のつなぎ、ターミナルのペイン
+  terminal/                 # ターミナルの出力と画面のつなぎ、ターミナルのペインの中
   browser/                  # ブラウザのページの操作、ブックマーク、ダウンロード、URL バー、ページ内検索、新しいタブのページ、CLI の `kisui browser` の受け持ち
   db/                       # SQL の入力欄と結果、接続を選ぶ・足す、パスワードを聞く、スキーマの木、CLI の `kisui db open` などの受け持ち
   media/                    # 画像、動画、PDF

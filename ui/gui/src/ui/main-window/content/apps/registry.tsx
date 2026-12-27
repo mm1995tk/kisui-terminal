@@ -5,9 +5,10 @@ import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import type { DbTabs } from "#apps/db/features/controller.ts";
 import { DbApp } from "#apps/db/ui/DbApp.tsx";
 import { newTermLink } from "#apps/terminal/features/link.ts";
+import { TerminalView } from "#apps/terminal/ui/TerminalView.tsx";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
-import type { NewProgram } from "../../../../features/serve-panes/program.ts";
+import type { ProgramApp } from "../../../modules/apps/programView.ts";
 import type { FileApps } from "../../../modules/apps/fileApp.ts";
 import type { TabApps } from "../../../modules/apps/tabApp.ts";
 import type { AppViews } from "../../../modules/apps/view.ts";
@@ -17,7 +18,10 @@ import type { WindowEls } from "../../els.ts";
 export const APP_VIEWS: AppViews = { editor: EditorView };
 
 /** kisui serve が動かす、ペインのプログラム（ターミナル） */
-export const newProgram: NewProgram = newTermLink;
+export const PROGRAM_APP: ProgramApp = {
+  create: newTermLink,
+  view: TerminalView,
+};
 
 /** ファイルのペインを描く部品。種類は、kisui serve が覚えているペインの kind */
 export const FILE_APPS: FileApps = {

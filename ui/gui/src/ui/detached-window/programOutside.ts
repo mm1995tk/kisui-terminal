@@ -1,4 +1,4 @@
-// Detached Window の画面が、ターミナルのペイン（apps/terminal/ui/）に渡すもの（TerminalEnv。#609）。
+// Detached Window の画面が、プログラム（ターミナル）を描く部品に渡すもの（ProgramOutside。#609）。
 //
 // OS のクリップボード・ファイル転送・OS の通知の殻の命令と、人に聞く Dialog は、Main Window の画面だけのもの
 // （docs/design/detached-window.md）。この画面からは使わない：
@@ -6,14 +6,14 @@
 // - プログラムからのクリップボードの読み取り・ファイル転送は、聞かずに断る（聞く Dialog は Main Window にしか出せない）。
 // - OS の通知は出さない。
 // 貼り付け（Cmd+V など）は webview の貼り付けで、ターミナルの部品（coneko-term）が受けるので、ここには無い。
-import type { TerminalEnv } from "#apps/terminal/ui/env.ts";
+import type { ProgramOutside } from "../modules/apps/programView.ts";
 
 const no = (): Promise<never> =>
   Promise.reject(new Error("not available in a Detached Window"));
 const denied = () => ({ allowed: Promise.resolve(false), cancel: () => {} });
 
-/** Detached Window の画面の TerminalEnv。 */
-export const detachedTerminalEnv: TerminalEnv = {
+/** Detached Window の画面の ProgramOutside。 */
+export const detachedProgramOutside: ProgramOutside = {
   clipboard: {
     write: (plan) =>
       plan.kind === "text" ? navigator.clipboard.writeText(plan.text) : no(),

@@ -64,13 +64,12 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import { T } from "../../i18n/index.ts";
-import { TerminalEnvContext } from "#apps/terminal/ui/env.ts";
 import { startPaneFocus } from "../modules/startPaneFocus.ts";
-import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
+import { othersText, servePanes } from "../modules/apps/servePanes.tsx";
 import { PanesDialog } from "../modules/panes-dialog/PanesDialog.tsx";
 import type { AppOutside, AppViews } from "../modules/apps/view.ts";
 import type { RunningPane } from "../../features/serve-panes/group.ts";
-import type { NewProgram } from "../../features/serve-panes/program.ts";
+import type { ProgramApp } from "../modules/apps/programView.ts";
 import { CloseCard } from "../modules/closing/CloseCard.tsx";
 import { DetachedDbApp } from "#apps/db/ui/DetachedDbApp.tsx";
 import { TabAppPane } from "../modules/apps/TabAppPane.tsx";
@@ -84,7 +83,7 @@ import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
 import { createScreenFocus } from "./screenFocus.ts";
-import { detachedTerminalEnv } from "./terminalEnv.ts";
+import { detachedProgramOutside } from "./programOutside.ts";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 import { glass } from "#ui-kit/components/Glass.tsx";
@@ -143,8 +142,8 @@ export function DetachedWindowPage(props: {
   os: DetachedWindowOs;
   /** App の名前 → 描く部品 */
   appViews: AppViews;
-  /** ペインのプログラムを受け持つものの作り方 */
-  newProgram: NewProgram;
+  /** ペインのプログラム（ターミナル） */
+  program: ProgramApp;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { os } = props;
@@ -180,12 +179,14 @@ export function DetachedWindowPage(props: {
         const [, target, ws] = JSON.parse(key) as [string, string, WorkspaceId];
         const term = createDetachedTerminal({
           os: os.term!({ machine: target, workspace: ws }),
-          newProgram: props.newProgram,
+          newProgram: props.program.create,
           onKept: (why) =>
             tell(`${T("pane.kept.title")}\n${T(`pane.kept.${why}`)}`),
           onRunning: setClosingPane,
         });
-        const contents = terminalPanes({
+        const contents = servePanes({
+          program: props.program.view,
+          outside: detachedProgramOutside,
           keyOf: (id) => paneKey(target, ws, id),
           machine: () => tab.machineOf(target),
           titleOf: (id) => term.group()?.titles[id],
@@ -253,7 +254,7 @@ export function DetachedWindowPage(props: {
     });
     return {
       copy: (text) =>
-        void detachedTerminalEnv.clipboard
+        void detachedProgramOutside.clipboard
           .write({ kind: "text", text })
           .catch(() => {}),
       copied: () => {},
@@ -535,22 +536,20 @@ export function DetachedWindowPage(props: {
           focusActive();
         }}
       >
-        <TerminalEnvContext.Provider value={detachedTerminalEnv}>
-          <PaneGrid
-            label={T("terminal.label")}
-            tab={{
-              panes: panes(),
-              layout: shown()?.tree,
-              active: shown()?.active,
-              zoomed: shown()?.zoomed ?? false,
-            }}
-            othersText={othersText}
-            litBorder={resize.litBorder()}
-            onBorder={(k, r) => void tabPanes.setBorder(k, r)}
-            onActivate={(id) => void tabPanes.activate(id)}
-            focusRef={(f) => (focusGrid = f)}
-          />
-        </TerminalEnvContext.Provider>
+        <PaneGrid
+          label={T("terminal.label")}
+          tab={{
+            panes: panes(),
+            layout: shown()?.tree,
+            active: shown()?.active,
+            zoomed: shown()?.zoomed ?? false,
+          }}
+          othersText={othersText}
+          litBorder={resize.litBorder()}
+          onBorder={(k, r) => void tabPanes.setBorder(k, r)}
+          onActivate={(id) => void tabPanes.activate(id)}
+          focusRef={(f) => (focusGrid = f)}
+        />
       </main>
       <Show when={resize.resizing()}>
         <p

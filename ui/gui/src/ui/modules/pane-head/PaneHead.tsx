@@ -1,5 +1,5 @@
 // Pane の上の端の帯。どのマシンの Pane かを、マシンの色と名前で出す（ターミナル・DB・エディタ）。名前を付けた Pane の名前と、通信を記録している印と、
-// Pane の種類ごとの操作（DB の Run）も、同じ帯に出す。出すものが無いターミナルでは、呼ぶ側が帯ごと出さない（TerminalView.tsx）。
+// Pane の種類ごとの操作（DB の Run）も、同じ帯に出す。出すものが無いターミナルでは、呼ぶ側が帯ごと出さない（ui/modules/apps/ProgramPane.tsx）。
 import { children, Show, type JSX } from "solid-js";
 
 import { ProxyMark } from "./ProxyMark.tsx";

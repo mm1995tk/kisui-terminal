@@ -1,33 +1,10 @@
-/* ターミナルのペイン（F1）。並べ方・枠・Pane border は Pane の土台（ui/gui/src/panes/）が決める */
-.terminal-cell {
-  position: absolute;
-  box-sizing: border-box;
+/* ターミナルのペインの中（F1）。枠・地・上の端の帯は kisui（ui/gui/src/ui/modules/apps/ProgramPane.tsx）が描く */
+.terminal-view {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--color-bg);
-}
-/* 上の端に帯（PaneHead）を出しているペインは、帯の所だけ塗らずに空ける（帯が、自分で面を描く） */
-.terminal-cell:has(> .pane-head) {
-  background: linear-gradient(
-    transparent var(--pane-head-h),
-    var(--color-bg) var(--pane-head-h)
-  );
-}
-
-.terminal-cell[hidden] {
-  display: none;
-}
-
-/* 最初の画面（kisui serve からの画面の状態）を書き終えるまで、ペインの中身は見せない（中身が空で、左上にカーソルだけが出るため）。
-   枠・地・上の端の帯（どのマシンか）は先に出す。大きさを測れるように、場所は取ったままにする。キーを向けられるように visibility ではなく opacity で隠す */
-.terminal-cell[data-loading] {
-  pointer-events: none;
-}
-
-.terminal-cell[data-loading] > :not(.pane-head) {
-  opacity: 0;
 }
 
 .terminal-host {

@@ -112,7 +112,7 @@ Tab に置く App（`content/apps/registry.tsx` の `createTabApps` に登録し
 - 別のプロセスで動く App（エディタ）も同じ形で、枠は `AppPane.tsx` が描く。出すものがあるかを `useBar` で知らせ、無く、マシンの名前も出さないなら、kisui は帯ごと出さない。
 - 帯に出すものが無い間、App は `useBar(false)` で帯ごと消せる（内蔵ブラウザの新しいタブのページ）。その間、帯の下の場所は Pane いっぱいに広がる。
 - 登録（`tabApp.ts` の `TabApp`）には、部品のほかに、傍受できる通信の層（`layers`。記録している間、kisui が帯に印を出す）と、Detached Window に出しているタブの Main Window の側の画面も自分で描くか（`drawsDetached`）を書く。
-- ターミナルの帯は、まだ App の側が `PaneHead` を使って描いている。次にこの形にする。
+- ターミナルの枠と帯も kisui が描く（`ProgramPane.tsx`）。登録（`PROGRAM_APP`。形は `programView.ts` の `ProgramApp`）は、`kisui serve` とやりとりするものの作り方と、帯の下を描く部品の 2 つ。ターミナルは帯に何も描かないので、帯には kisui の部分と、`kisui pane title` で付けた名前だけを出し、どれも無ければ帯ごと出さない。最初の画面を描けるまで中身を隠すのも、前の Tab のペインを残すのも、枠がする。
 
 ### App が kisui に知らせること
 
@@ -189,9 +189,9 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
 - 残した Pane は、`visibility: hidden` で、出しているときと同じ場所に置く。見えなくても出力を受けるので、ターミナルの通知や問い合わせへの返事は、出しているときと同じに働く。ターミナルは、残している間に大きさが変わったら、また見えるときに合わせる（長い履歴を折り返し直すのは重いので）。
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
-- 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverableTerminal.tsx`）。
+- 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。
 
-App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserApp.tsx`（ブラウザのページ）。
+例：`ui/gui/src/ui/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserApp.tsx`（ブラウザのページ）。
 
 ## 空のタブ
 
@@ -218,7 +218,7 @@ App の例：`apps/terminal/ui/terminalPanes.tsx`（ターミナルと、動画�
 ### 木の持ち主
 
 - 並べていないターミナルのタブの木は、`ui/gui/src/features/serve-panes/layouts.ts` の `MachineLayouts` が持つ。
-- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`content/apps/registry.tsx`）の `newProgram` から受け取り、描く部品（`terminalPanes.tsx`）が自分のものに戻す。
+- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`content/apps/registry.tsx`）の `PROGRAM_APP` から受け取り、描く部品（`TerminalView.tsx`）が自分のものに戻す。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 
