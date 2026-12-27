@@ -15,7 +15,7 @@ const textIn = (p: Popup): TextView | undefined =>
 /** 桁でそろえることのない文。kisui のほかの画面と同じ字で、行は届いたまま並べる。 */
 function Prose(props: { view: TextView }): JSX.Element {
   return (
-    <div class="ed-popup-text ed-sentences">
+    <div class="ed-sentences ed-selectable">
       <For each={props.view.lines}>
         {(l) => (
           // shj の薄い字の色は、暗い地の上のもの。面の上の薄い字の色に替える

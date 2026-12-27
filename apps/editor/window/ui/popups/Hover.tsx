@@ -52,7 +52,7 @@ export function Hover(props: { popup: Popup }): JSX.Element {
 
   return (
     <>
-      <div class="ed-hover" ref={box} onScroll={onScroll}>
+      <div class="ed-hover ed-selectable" ref={box} onScroll={onScroll}>
         <For
           each={sections()}
           fallback={

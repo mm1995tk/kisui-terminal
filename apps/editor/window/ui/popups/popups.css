@@ -285,13 +285,17 @@
 
 /* == 文章（PopupText.tsx） == */
 
+/* ポインタで字を選べる所（../press.ts） */
+.ed-selectable {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .ed-popup-text {
   position: relative;
   box-sizing: content-box;
   max-width: 100%;
-  cursor: text;
-  user-select: text;
-  -webkit-user-select: text;
 }
 
 .ed-popup-rows {
@@ -464,9 +468,6 @@
   padding: var(--space-4) 0 var(--space-8);
   overflow: hidden auto;
   scrollbar-width: none;
-  cursor: text;
-  user-select: text;
-  -webkit-user-select: text;
 }
 
 .ed-hover::-webkit-scrollbar {

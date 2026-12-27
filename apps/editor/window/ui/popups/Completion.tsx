@@ -33,7 +33,7 @@ export function Signature(props: { popup: Popup }): JSX.Element {
     return v?.kind === "text" ? v.lines : [];
   };
   return (
-    <div class="ed-signature">
+    <div class="ed-signature ed-selectable">
       <For each={lines()}>{(l) => <Matched class="ed-line" spans={l.t} />}</For>
     </div>
   );
