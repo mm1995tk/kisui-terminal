@@ -39,7 +39,6 @@ import {
   newDbTabId,
   refKey,
   type DbRef,
-  type GwsState,
   type TabRef,
 } from "#gui/features/workspaces/model.ts";
 import { displayTabOf } from "#gui/features/workspaces/mixed.ts";

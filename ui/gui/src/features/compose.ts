@@ -13,9 +13,6 @@ import {
 } from "./workspace-context/store.ts";
 import { T } from "../i18n/index.ts";
 import {
-  dbKey,
-  dbRefLabel,
-  dbTabsOf,
   displayName,
   gwsOfTab,
   gwsOfTerm,

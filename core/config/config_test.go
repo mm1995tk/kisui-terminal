@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // userDir makes a fresh configuration directory and returns it.
@@ -256,10 +254,4 @@ func TestShjIsNotRead(t *testing.T) {
 	if s, err := Load(""); err != nil || s.UILanguage != "en" || s.IdleStopDays != 7 {
 		t.Fatalf("settings from shj: %+v, %v", s, err)
 	}
-}
-
-// says reports whether the reason of p is want.
-func says(p Problem, want dict.Sentence) bool {
-	d := dict.New(dict.En)
-	return p.Reason(d) == want(d)
 }

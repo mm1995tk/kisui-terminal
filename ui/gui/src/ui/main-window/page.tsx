@@ -9,7 +9,6 @@
 // - Dialog（接続・ワークスペース・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
 import {
   createEffect,
-  createMemo,
   createSignal,
   onMount,
   Show,
@@ -30,7 +29,6 @@ import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
 import type { ConfigMachine } from "../../features/sessions/machines.ts";
 import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
-import { browserKey } from "../../features/workspaces/model.ts";
 import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { paneMachine } from "../../features/sessions/paneMachine.ts";

@@ -24,7 +24,7 @@ import type { Beside } from "../serve-panes/paneMap.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
-import type { Command, CommandId } from "./commands.ts";
+import type { Command } from "./commands.ts";
 import { currentTabKind, type TabKind } from "./tabWindow.ts";
 
 /**
