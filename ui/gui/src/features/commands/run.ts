@@ -4,22 +4,10 @@
 import { T } from "../../i18n/index.ts";
 
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
-import type { Downloads } from "#apps/browser/features/downloads.ts";
-import type { BrowserOs } from "#apps/browser/features/os.ts";
-import type { Pages } from "#apps/browser/features/pages.ts";
-import { isNewTab } from "#apps/browser/features/newTab.ts";
-import type { BrowserTab } from "#apps/browser/features/tabs.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import {
-  loginRefusal,
-  NEEDS_PAGE,
-  type BrowserOp,
-} from "#apps/browser/features/window.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
+import type { AppCommand, AppCommandRunners } from "../apps/commands.ts";
+import type { DownloadNotices } from "../apps/downloads.ts";
 import type { ShownPages } from "../workspaces/shownPages.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
-import type { ReportProblem } from "../problem.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
@@ -83,41 +71,6 @@ export interface CommandUi {
   dismissLastNotice(): void;
 }
 
-/** 内蔵ブラウザのコマンドの名前（browser.*）。 */
-type BrowserCommandId = Extract<CommandId, `browser.${string}`>;
-
-/**
- * 今出しているブラウザのタブのページに行うコマンドと、その操作（ブラウザのタブの Dialog の操作と同じ）。
- * 作る・閉じる・名前を変える・ブックマークの一覧は、ページに行う操作ではないので、runBrowser が先に受ける。
- * browser.* のコマンドを足したら、ここか runBrowser の先に受ける側に足す（どちらにも無ければ型で分かる）。
- */
-const PAGE_OPS: Record<
-  Exclude<
-    BrowserCommandId,
-    | "browser.new"
-    | "browser.incognito"
-    | "browser.close"
-    | "browser.rename"
-    | "browser.bookmarks"
-  >,
-  BrowserOp
-> = {
-  "browser.url": "url",
-  "browser.back": "back",
-  "browser.forward": "forward",
-  "browser.reload": "reload",
-  "browser.stop": "stop",
-  "browser.external": "external",
-  "browser.bookmark": "bookmark",
-  "browser.find": "find",
-  "browser.zoomIn": "zoomIn",
-  "browser.zoomOut": "zoomOut",
-  "browser.zoomReset": "zoomReset",
-  "browser.copyUrl": "copyUrl",
-  "browser.devtools": "devtools",
-  "browser.login": "login",
-};
-
 /** フォーカスしている Terminal tab（マシンと、そのマシンのワークスペース）を指す、タブの記録の形。 */
 const termRef = (f: { target: string; id: string }): TermRef => ({
   kind: "term",
@@ -126,9 +79,11 @@ const termRef = (f: { target: string; id: string }): TermRef => ({
   title: "",
 });
 
-/** 内蔵ブラウザのコマンドか。 */
-const isBrowserCommand = (id: CommandId): id is BrowserCommandId =>
-  id.startsWith("browser.");
+/** App kind が受け持つコマンドか。 */
+const isAppCommand = <K extends keyof AppCommandRunners>(
+  c: Command,
+  kind: K,
+): c is AppCommand<K> => c.id.startsWith(`${kind}.`);
 
 /** createCommandRunner が返す持ち物。 */
 export type CommandRunner = ReturnType<typeof createCommandRunner>;
@@ -149,41 +104,23 @@ export function createCommandRunner(deps: {
     TabPanes,
     "shown" | "move" | "swap" | "split" | "close" | "setZoom"
   >;
-  browserTabs: BrowserTabs;
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "show">;
-  pages: Pages;
-  db: Pick<
-    DbTabs,
-    | "shownDbTab"
-    | "openPicker"
-    | "reloadCatalog"
-    | "openExport"
-    | "openHistory"
-    | "stepPage"
-    | "stepResultTab"
-    | "closeResult"
-    | "reloadStructure"
-    | "showView"
-    | "openElevate"
-    | "endElevation"
-  >;
-  bookmarks: Bookmarks;
+  shownPages: Pick<ShownPages, "show" | "pageOf">;
+  /** App が受け持つコマンド */
+  apps: AppCommandRunners;
   workspaceContext: Pick<WorkspaceContext, "openDialog" | "addCurrent">;
-  downloads: Downloads;
+  downloads: Pick<DownloadNotices, "lastDownload" | "useDownload">;
   updates: Updates;
   mascot: MascotStore;
   scale: Scale;
   proxy: Pick<Proxy, "openPanel" | "closePanel" | "stopCurrent" | "toggleHold">;
-  os: Pick<BrowserOs, "openTabDevtools" | "startPasskeyLogin">;
-  setFocusError: ReportProblem;
   /** 少しの間だけ出る短い知らせ */
   showToast: (text: string) => void;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
   ui: CommandUi;
 }) {
-  const { setFocusError, focusTerminal, ui, updates } = deps;
+  const { focusTerminal, ui, updates } = deps;
   const {
     focus,
     currentGws,
@@ -194,16 +131,6 @@ export function createCommandRunner(deps: {
     askCloseWorkspace,
     openWorkspaceRename,
   } = deps.workspaces;
-  const {
-    shownBrowserTab,
-    currentTab,
-    currentPage,
-    openPageOutside,
-    openFind,
-    changePageZoom,
-    navPage,
-    stopPage,
-  } = deps.pages;
   const { tabPanes } = deps;
   /** 今の Pane の隣にターミナルを足す。種類の違う Pane を並べた Tab では、ページや DB の隣にも足せる。 */
   function split(dir: SplitDir) {
@@ -212,140 +139,22 @@ export function createCommandRunner(deps: {
       ? deps.beside.port.add("terminal", dir, t.active)
       : tabPanes.split(dir);
   }
-  const { newBrowserTab, addTerminalTab, closeCurrentTab, stepTab } = deps.tabs;
-  const { openTabDevtools, startPasskeyLogin } = deps.os;
-  const { bookmarkPage } = deps.bookmarks;
+  const { addTerminalTab, closeCurrentTab, stepTab } = deps.tabs;
   const { lastDownload, useDownload } = deps.downloads;
   const { changeScale } = deps.scale;
 
-  /**
-   * パスキーを待たずに、タブのサイトを外のブラウザで開き、そのサイトのログインを待つ（#276。ブラウザのタブの Dialog の `s`・設定の Shortcut の browser.login）。
-   * 許可サイト（passkey_sites）か・シークレットのタブかは殻が決め、使えなければ理由を Notice に出す。
-   */
-  function loginExternally(tab: string, url: string) {
-    startPasskeyLogin(tab).then(
-      (r) => {
-        if (r === "opened") deps.showToast(T("toast.browser.login"));
-        else cannot(T("cannot.browser.login.title"), loginRefusal(r, url));
-      },
-      (e: unknown) =>
-        setFocusError({
-          title: T("cannot.browser.login.title"),
-          error: e instanceof Error ? e.message : String(e),
-        }),
-    );
-  }
-
-  /**
-   * ブラウザのタブ t のページに、操作 op を行う。設定の Shortcut（browser.*）と、ブラウザのタブの Dialog（リーダーの a。#459）の両方がここを通る
-   * （処理を 2 か所に書かない）。t を決めるのは呼ぶ側：Shortcut は今出しているタブ、Dialog は開いたときのタブ。
-   * ページが要る操作（NEEDS_PAGE）を新しいタブのページに頼まれたら、何もしない（Shortcut は currentPage が先に断り、Dialog は行に理由を出している）。
-   */
-  function browserOn(t: BrowserTab, op: BrowserOp) {
-    if (NEEDS_PAGE.has(op) && isNewTab(t)) return;
-    switch (op) {
-      case "url":
-        // ページから押したときに覚えた「戻す先」を捨てる（検索の欄と同じ。openFind）
-        ui.forgetPageReturn();
-        ui.focusUrlBar();
-        break;
-      case "back":
-      case "forward":
-      case "reload":
-        navPage(t.id, op);
-        break;
-      case "stop":
-        // 読み込み中でなければ何もしない（ページの Esc と同じ）
-        stopPage(t.id);
-        break;
-      case "external":
-        openPageOutside(t);
-        break;
-      case "bookmark":
-        bookmarkPage(t);
-        break;
-      case "bookmarks":
-        deps.bookmarks.openDialog();
-        break;
-      case "find":
-        openFind(t);
-        break;
-      case "zoomIn":
-        changePageZoom(t, "in");
-        break;
-      case "zoomOut":
-        changePageZoom(t, "out");
-        break;
-      case "zoomReset":
-        changePageZoom(t, "reset");
-        break;
-      case "copyUrl":
-        void ui.copyToClipboard(t.url);
-        break;
-      case "devtools":
-        openTabDevtools(t.id).catch((e: unknown) =>
-          setFocusError({
-            title: T("err.devtools"),
-            error: e instanceof Error ? e.message : String(e),
-          }),
-        );
-        break;
-      case "login":
-        loginExternally(t.id, t.url);
-        break;
-    }
-  }
-
-  /** ブラウザのタブ tab（id）のページに、操作 op を行う（ブラウザのタブの Dialog。#459）。タブがもう無ければ何もしない。 */
-  function runBrowserOn(tab: string, op: BrowserOp) {
-    const t = deps.browserTabs.tabs().tabs.find((x) => x.id === tab);
-    if (t) browserOn(t, op);
-  }
-
-  /**
-   * 内蔵ブラウザのコマンド（リーダーの木の外の browser.*。既定の Shortcut（読み込み直す・ページ内検索）と設定の Shortcut から来る。
-   * #459 までのリーダーの o のグループと、#456 までの o n・o N）。今出しているブラウザのタブに行う。
-   */
-  function runBrowser(id: BrowserCommandId) {
-    switch (id) {
-      case "browser.new":
-      case "browser.incognito": {
-        const g = currentGws();
-        if (!g)
-          cannot(T("cannot.browser.open.title"), T("cannot.browser.open.text"));
-        else newBrowserTab(g, id === "browser.incognito");
-        return;
-      }
-      // 閉じる・名前を変えるは、タブ共通の処理（tab.close・tab.rename と同じ）。ブラウザのタブを出しているときだけ動かす
-      // （設定の Shortcut に書いた人の設定を壊さないために残したコマンド。#459）
-      case "browser.close":
-        // ほかの Pane と並べているページなら、そのページだけを閉じる
-        if (currentTab()) tabPanes.close();
-        return;
-      case "browser.rename":
-        if (currentTab()) deps.tabs.renameCurrentTab();
-        return;
-      // ブックマークの一覧は、今のタブが無くても開ける（開くと、今のワークスペースの新しいタブに出る）
-      case "browser.bookmarks":
-        deps.bookmarks.openDialog();
-        return;
-    }
-    const op = PAGE_OPS[id];
-    const t = NEEDS_PAGE.has(op) ? currentPage() : currentTab();
-    if (t) browserOn(t, op);
-  }
+  /** 今いるワークスペースで出している、ページのタブ */
+  const shownPage = () => {
+    const g = currentGws();
+    return g && deps.shownPages.pageOf(g);
+  };
 
   /**
    * 今出しているタブの種類（無ければ undefined）。リーダーの a で開く Dialog の種類を決めるのも、
    * 出している Dialog を閉じるか（種類が変わったか）と、リーダーの案内に a を出すかを画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
    */
   const shownKind = (): TabKind | undefined =>
-    currentTabKind({
-      shownBrowserTab,
-      shownDbTab: deps.db.shownDbTab,
-      shownEmptyTab: deps.tabs.shownEmptyTab,
-      focus,
-    });
+    currentTabKind({ page: shownPage()?.kind, focus: focus() });
 
   /** キャラクターの読み直し・選び直しの結果。できなかったときは、その理由を伝える */
   function failed(f: Failure) {
@@ -365,8 +174,13 @@ export function createCommandRunner(deps: {
     const f = focus();
     // 種類の違う Pane を並べた Tab なら、どの Pane も見えているので、ペインの操作は、そのまま今の Pane に行う
     const mixed = tabPanes.shown()?.mixed !== undefined;
-    if (isBrowserCommand(c.id)) {
-      runBrowser(c.id);
+    // App が受け持つコマンド。ペインの操作の前の確かめ（下）は、かからない
+    if (isAppCommand(c, "browser")) {
+      deps.apps.browser(c);
+      return;
+    }
+    if (isAppCommand(c, "db")) {
+      deps.apps.db(c);
       return;
     }
     // 空のタブには、まだペインが無い。ペインを閉じる（Cmd+W）は、空のタブを閉じる
@@ -404,7 +218,7 @@ export function createCommandRunner(deps: {
       c.id !== "pane.resize" &&
       !mixed &&
       f &&
-      (shownBrowserTab() || deps.db.shownDbTab())
+      shownPage()
     ) {
       const g = currentGws();
       if (g) deps.shownPages.show(g.id, null);
@@ -434,102 +248,6 @@ export function createCommandRunner(deps: {
         // 入る・出るの両方（Cmd+R / Ctrl+Shift+R）
         ui.toggleResizeMode();
         break;
-      case "db.open":
-        deps.db.openPicker();
-        break;
-      case "db.tree":
-      case "db.refresh": {
-        // サイドバーの木（#348・#374）の操作：DB のタブを出している間だけ
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        // db.tree は木にキーを向ける（キーだけで j k と Enter に移れる。閉じているサイドバーは開く）。入力欄へは木の Esc で戻る
-        if (c.id === "db.tree") {
-          ui.focusAppSide();
-          break;
-        }
-        if (c.id === "db.refresh") {
-          void deps.db.reloadCatalog(tab.id);
-          // 選んだテーブルの構造（#379）も聞き直す
-          deps.db.reloadStructure(tab.id);
-        }
-        focusTerminal();
-        break;
-      }
-      case "db.export":
-      case "db.history": {
-        // 結果の書き出しと履歴の呼び出し（#349）：DB のタブを出している間だけ
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        if (c.id === "db.history") {
-          void deps.db.openHistory(tab.id);
-          break;
-        }
-        if (!deps.db.openExport(tab.id))
-          cannot(T("cannot.dbExport.title"), T("cannot.dbExport.text"));
-        break;
-      }
-      case "db.view": {
-        // 結果の場所の「データ」と「Structure」の切り替え（#379）：木でテーブルを選んだ DB のタブを出している間だけ
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        if (!deps.db.showView(tab.id))
-          cannot(T("cannot.dbView.title"), T("cannot.dbView.text"));
-        break;
-      }
-      case "db.elevate":
-      case "db.elevateEnd": {
-        // 権限を、時間を決めて強める・時間の前に戻す（#383）：DB のタブを出している間だけ。その接続（の変種）の権限に行う
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        if (c.id === "db.elevate") void deps.db.openElevate(tab.id);
-        else void deps.db.endElevation(tab.id);
-        break;
-      }
-      case "db.page": {
-        // 結果のページ送り（#373）：DB のタブを出している間だけ。実行している間に押した分は、結果が来てから順に送る（controller.ts の queuedSteps）
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        const step = c.arg === "prev" ? "prev" : "next";
-        const why = deps.db.stepPage(tab.id, step);
-        if (why === "none")
-          cannot(T("cannot.dbPage.title"), T("cannot.dbPage.none"));
-        else if (why === "edge")
-          cannot(
-            T("cannot.dbPage.title"),
-            T(
-              step === "next" ? "cannot.dbPage.noNext" : "cannot.dbPage.noPrev",
-            ),
-          );
-        break;
-      }
-      case "db.result":
-      case "db.closeResult": {
-        // 結果のタブ（#404）の切り替えと、閉じる：DB のタブを出している間だけ。端のタブ・タブが無いときは何もしない
-        const tab = deps.db.shownDbTab();
-        if (!tab) {
-          cannot(T("cannot.dbTree.title"), T("cannot.dbTree.text"));
-          break;
-        }
-        if (c.id === "db.result")
-          deps.db.stepResultTab(tab.id, c.arg === "prev" ? -1 : 1);
-        else deps.db.closeResult(tab.id);
-        break;
-      }
       case "workspace.nth":
         // サイドバーの上から順に（1 列の並びで）。足りなければ何もしない
         deps.workspaces.goNth(c.arg as number);
@@ -703,5 +421,5 @@ export function createCommandRunner(deps: {
     }
   }
 
-  return { runCommand, runBrowserOn, chooseMascot, shownTabKind: shownKind };
+  return { runCommand, chooseMascot, shownTabKind: shownKind };
 }

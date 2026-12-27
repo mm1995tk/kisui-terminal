@@ -1,6 +1,7 @@
 // 内蔵ブラウザのタブ（#202）が、外（Tauri の殻。src-tauri/src/browser.rs）に頼むこと。
 // 機能と画面はこの形だけを知る。本物は infrastructure/tauri/browser.ts にあり、index.tsx が渡す。
 
+import type { DownloadDone } from "#gui/features/apps/downloads.ts";
 import type { InterceptKey } from "#gui/features/commands/commands.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import type { Bookmark } from "./bookmarks.ts";
@@ -32,14 +33,6 @@ export interface TabPopup {
   opener: string;
   tab: string;
   url: string;
-}
-
-/** ダウンロードが終わった（#204。download.rs）。id は開く・表示するときの番号（保存できなかったときは 0）。 */
-export interface DownloadDone {
-  id: number;
-  name: string;
-  dir: string;
-  ok: boolean;
 }
 
 /** 知らせを聞くのをやめる関数。 */
