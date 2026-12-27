@@ -30,7 +30,6 @@ import { createPages } from "#apps/browser/features/pages.ts";
 import { createShownPages } from "./workspaces/shownPages.ts";
 import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
-import { currentTabKind } from "./commands/tabWindow.ts";
 import { createDbTabs } from "#apps/db/features/controller.ts";
 import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
 import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
@@ -112,6 +111,8 @@ import { createBeside } from "./workspaces/beside.ts";
 import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
+import { createBrowserKeyCommands } from "#apps/browser/features/keyCommands.ts";
+import { createDbKeyCommands } from "#apps/db/features/keyCommands.ts";
 import { createDbCommands } from "#apps/db/features/dbCommands.ts";
 import { createBrowserCommands } from "#apps/browser/features/browserCommands.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
@@ -515,27 +516,16 @@ export function createFeatures(deps: {
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
       closePage: (ref) => void tabs.closePage(ref),
     });
-  /** 今出しているタブ（種類の決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ） */
+  /** 今出しているタブ。ページのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ */
   const shownTab = (): TabRef | undefined => {
     const g = workspaces.currentGws();
     const f = workspaces.focus();
-    const kind = currentTabKind({
-      shownBrowserTab: pages.shownBrowserTab,
-      shownDbTab: db.shownDbTab,
-      shownEmptyTab: tabs.shownEmptyTab,
-      focus: workspaces.focus,
-    });
-    if (!g || !kind) return undefined;
-    const id =
-      kind === "browser"
-        ? pages.shownBrowserTab()?.id
-        : kind === "db"
-          ? db.shownDbTab()?.id
-          : tabs.shownEmptyTab()?.id;
-    return g.tabs.find((r) =>
-      kind === "terminal"
-        ? r.kind === "term" && r.target === f?.target && r.ws === f.id
-        : r.kind === kind && r.id === id,
+    if (!g) return undefined;
+    return (
+      shownPages.pageOf(g) ??
+      g.tabs.find(
+        (r) => r.kind === "term" && r.target === f?.target && r.ws === f.id,
+      )
     );
   };
   const detach = ports.detach
@@ -623,19 +613,13 @@ export function createFeatures(deps: {
   });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。
-   * ページのタブ（ブラウザ・DB・空のタブ）を出している間は、裏に Terminal tab が残っていても undefined（決め方は commands/tabWindow.ts の currentTabKind。コマンドの側と同じ）。
+   * ページのタブ（ブラウザ・DB・空のタブ）を出している間は、裏に Terminal tab が残っていても undefined。
    */
   const shownTerminalTab = ():
     { gid: string; target: string; ws: WorkspaceId } | undefined => {
     const g = workspaces.currentGws();
     const f = workspaces.focus();
-    const kind = currentTabKind({
-      shownBrowserTab: pages.shownBrowserTab,
-      shownDbTab: db.shownDbTab,
-      shownEmptyTab: tabs.shownEmptyTab,
-      focus: workspaces.focus,
-    });
-    return g && f && kind === "terminal"
+    return g && f && !shownPages.pageOf(g)
       ? { gid: g.id, target: f.target, ws: f.id }
       : undefined;
   };
@@ -782,6 +766,20 @@ export function createFeatures(deps: {
     applyScale: ports.applyScale,
     showScale: (v) => ui.showScale(v),
   });
+  const browserKeys = createBrowserKeyCommands({
+    pages,
+    browserTabs,
+    bookmarks,
+    os: ports.browser,
+    currentGws: workspaces.currentGws,
+    newTab: (g, incognito) => void tabs.newBrowserTab(g, incognito),
+    closePane: () => void tabPanes.close(),
+    renameTab: tabs.renameCurrentTab,
+    cannot: workspaces.cannot,
+    setFocusError,
+    showToast: (text) => ui.showToast(text),
+    ui: deps.commandUi,
+  });
   const commands = createCommandRunner({
     workspaces,
     tabs,
@@ -789,11 +787,16 @@ export function createFeatures(deps: {
     tabPanes,
     beside,
     terminals,
-    browserTabs,
     shownPages,
-    pages,
-    db,
-    bookmarks,
+    apps: {
+      browser: browserKeys.run,
+      db: createDbKeyCommands({
+        db,
+        cannot: workspaces.cannot,
+        focusAppSide: () => deps.commandUi.focusAppSide(),
+        focusTerminal,
+      }),
+    },
     workspaceContext,
     downloads,
     updates,
@@ -801,8 +804,6 @@ export function createFeatures(deps: {
     scale,
     proxy,
     detach: detach ?? NO_DETACH,
-    os: ports.browser,
-    setFocusError,
     showToast: (text) => ui.showToast(text),
     focusTerminal,
     ui: deps.commandUi,
@@ -936,5 +937,6 @@ export function createFeatures(deps: {
     lastTab,
     mic,
     commands,
+    browserKeys,
   };
 }

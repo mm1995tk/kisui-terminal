@@ -3,8 +3,12 @@
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, onCleanup, onMount } from "solid-js";
 
+import type {
+  DownloadDone,
+  DownloadNotices,
+} from "#gui/features/apps/downloads.ts";
 import type { ReportProblem } from "#gui/features/problem.ts";
-import type { BrowserOs, DownloadDone } from "./os.ts";
+import type { BrowserOs } from "./os.ts";
 
 /** createDownloads が返す持ち物。 */
 export type Downloads = ReturnType<typeof createDownloads>;
@@ -15,7 +19,7 @@ export function createDownloads(deps: {
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */
   browser: boolean;
   setFocusError: ReportProblem;
-}) {
+}): DownloadNotices {
   const { setFocusError } = deps;
   const { onDownload, openDownload, revealDownload } = deps.os;
   /** 知らせているダウンロード（古い順。多すぎるときは古いものから消す） */
@@ -24,7 +28,7 @@ export function createDownloads(deps: {
     setDownloads((l) => [...l, d].slice(-3));
   }
   const dropDownload = (d: DownloadDone) =>
-    setDownloads((l) => l.filter((x) => x !== d));
+    void setDownloads((l) => l.filter((x) => x !== d));
   /**
    * ダウンロードしたファイルを開く・フォルダを表示する。開けなければ知らせる。
    * 開けた・表示できたら true になる（CLI の `kisui notice open-download` が、できなかったことを返すため）。

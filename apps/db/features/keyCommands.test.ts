@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createDbKeyCommands } from "./keyCommands.ts";
+
+/** どの名前を引いても、何もしない関数を返す偽物（over は、その名前だけ差し替える）。 */
+function stub(over: Record<string, unknown> = {}): never {
+  return new Proxy(over, {
+    get: (t, k) => (k in t ? t[k as string] : () => undefined),
+  }) as never;
+}
+
+/** DB のタブを出しているか（tab）を決めて、コマンドを動かす道具を作る。 */
+function setup(tab: { id: string } | undefined) {
+  const seen: string[] = [];
+  const runCommand = createDbKeyCommands({
+    db: stub({
+      shownDbTab: () => tab,
+      reloadCatalog: (id: string) => void seen.push(`reload ${id}`),
+      reloadStructure: (id: string) => void seen.push(`reloadStructure ${id}`),
+      stepResultTab: (id: string, step: number) =>
+        void seen.push(`stepResultTab ${id} ${step}`),
+      closeResult: (id: string) => {
+        seen.push(`closeResult ${id}`);
+        return true;
+      },
+      openElevate: (id: string) => void seen.push(`openElevate ${id}`),
+      endElevation: (id: string) => void seen.push(`endElevation ${id}`),
+      showView: (id: string) => {
+        seen.push(`showView ${id}`);
+        return id === "t1";
+      },
+    }),
+    cannot: (title) => void seen.push(`cannot ${title}`),
+    focusTerminal: () => void seen.push("focusTerminal"),
+    focusAppSide: () => void seen.push("focusAppSide"),
+  });
+  return { seen, runCommand };
+}
+
+describe("db.tree（サイドバーの木にキーを向ける。#374）", () => {
+  it("DB のタブを出していなければ、キーを向けず、その旨を伝える", () => {
+    const { seen, runCommand } = setup(undefined);
+    runCommand({ id: "db.tree" });
+    assert.deepEqual(seen, ["cannot " + "No database tab is shown"]);
+  });
+
+  it("DB のタブを出していれば、続けて 2 回実行しても、2 回とも木にキーを向ける（出し隠しではない）", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.tree" });
+    runCommand({ id: "db.tree" });
+    assert.deepEqual(seen, ["focusAppSide", "focusAppSide"]);
+  });
+
+  it("db.refresh は木を読み直し、キーを入力欄に向ける（木にはキーを向けない）", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.refresh" });
+    assert.deepEqual(seen, [
+      "reload t1",
+      "reloadStructure t1",
+      "focusTerminal",
+    ]);
+  });
+});
+
+describe("db.view（結果の場所のデータと Structure の切り替え。#379）", () => {
+  it("DB のタブを出していなければ、切り替えず、その旨を伝える", () => {
+    const { seen, runCommand } = setup(undefined);
+    runCommand({ id: "db.view" });
+    assert.deepEqual(seen, ["cannot " + "No database tab is shown"]);
+  });
+
+  it("テーブルを選んだタブなら切り替える", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.view" });
+    assert.deepEqual(seen, ["showView t1"]);
+  });
+
+  it("テーブルを選んでいないタブ（切り替えが無い）なら、その旨を伝える", () => {
+    const { seen, runCommand } = setup({ id: "t2" });
+    runCommand({ id: "db.view" });
+    assert.deepEqual(seen, ["showView t2", "cannot " + "No table is chosen"]);
+  });
+});
+
+describe("db.result・db.closeResult（結果のタブの切り替えと、閉じる。#404）", () => {
+  it("DB のタブを出していなければ、何もせず、その旨を伝える", () => {
+    const { seen, runCommand } = setup(undefined);
+    runCommand({ id: "db.result", arg: "next" });
+    runCommand({ id: "db.closeResult" });
+    assert.deepEqual(seen, [
+      "cannot " + "No database tab is shown",
+      "cannot " + "No database tab is shown",
+    ]);
+  });
+
+  it("d ] は次、d [ は前の結果のタブへ", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.result", arg: "next" });
+    runCommand({ id: "db.result", arg: "prev" });
+    assert.deepEqual(seen, ["stepResultTab t1 1", "stepResultTab t1 -1"]);
+  });
+
+  it("d x は、出している結果のタブを閉じる", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.closeResult" });
+    assert.deepEqual(seen, ["closeResult t1"]);
+  });
+});
+
+describe("db.elevate・db.elevateEnd（権限を時間を決めて強める・元に戻す。#383）", () => {
+  it("DB のタブを出していなければ、何もせず、その旨を伝える", () => {
+    const { seen, runCommand } = setup(undefined);
+    runCommand({ id: "db.elevate" });
+    runCommand({ id: "db.elevateEnd" });
+    assert.deepEqual(seen, [
+      "cannot " + "No database tab is shown",
+      "cannot " + "No database tab is shown",
+    ]);
+  });
+
+  it("d p は出している DB のタブの接続の強める Dialog を出し、d P は元に戻す", () => {
+    const { seen, runCommand } = setup({ id: "t1" });
+    runCommand({ id: "db.elevate" });
+    runCommand({ id: "db.elevateEnd" });
+    assert.deepEqual(seen, ["openElevate t1", "endElevation t1"]);
+  });
+});

@@ -212,6 +212,7 @@ function MainWindow(props: {
     sessions,
     terminals,
     browserTabs,
+    browserKeys,
     workspaces,
     pages,
     db,
@@ -544,7 +545,7 @@ function MainWindow(props: {
         onFocusAppSide={() => appSide.focus()}
         onDetach={() => commands.runCommand({ id: "tab.detach" })}
         shownBrowserTab={pages.shownBrowserTab}
-        runBrowser={commands.runBrowserOn}
+        runBrowser={browserKeys.runBrowserOn}
       />
       <Show when={mascotPicking()}>
         <MascotDialog

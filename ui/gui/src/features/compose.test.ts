@@ -2107,8 +2107,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.notEqual(second.id, first.id);
     // 出しているのは 2 つ目（新しいタブのページ）。指した 1 つ目に行う
     browserCalls.length = 0;
-    f.commands.runBrowserOn(first.id, "reload");
-    f.commands.runBrowserOn(first.id, "back");
+    f.browserKeys.runBrowserOn(first.id, "reload");
+    f.browserKeys.runBrowserOn(first.id, "back");
     await settle();
     assert.deepEqual(browserCalls, [
       `nav ${first.id} reload`,
@@ -2116,8 +2116,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     ]);
     // ページの無いタブ（新しいタブのページ）と、無いタブには何もしない
     browserCalls.length = 0;
-    f.commands.runBrowserOn(second.id, "reload");
-    f.commands.runBrowserOn("gone", "reload");
+    f.browserKeys.runBrowserOn(second.id, "reload");
+    f.browserKeys.runBrowserOn("gone", "reload");
     await settle();
     assert.deepEqual(browserCalls, []);
   });
