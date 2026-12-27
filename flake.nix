@@ -263,7 +263,9 @@
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
-            lint = mkLint kisuiDrv "kisui-lint" "./apps/db/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
+            lint =
+              mkLint kisuiDrv "kisui-lint"
+                "./apps/db/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
