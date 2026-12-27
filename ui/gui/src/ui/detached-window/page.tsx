@@ -80,6 +80,7 @@ import { createDetachedKeys } from "./keys.ts";
 import { createNote } from "./note.ts";
 import { PagePane } from "./PagePane.tsx";
 import { createDetachedPages } from "./pages.ts";
+import { createScreenFocus } from "./screenFocus.ts";
 import { detachedTerminalEnv } from "./terminalEnv.ts";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
@@ -445,18 +446,30 @@ export function DetachedWindowPage(props: {
       e.stopPropagation();
     };
     // Window が前に出て、画面にキーが来たら、キーを向けている Pane に向ける（リーダー・Dialog・リサイズモードの間は、画面に残す）
-    const onFocus = () => {
-      if (keys.leader() !== null || dialog() || resize.resizing()) return;
-      focusActive();
-    };
+    const screen = createScreenFocus({
+      later: (cb, ms) => {
+        const h = setTimeout(cb, ms);
+        return () => clearTimeout(h);
+      },
+      held: () => hinting() || dialog(),
+      onPage: () => isPage(shown()?.active),
+      taken: () =>
+        !!document.activeElement && document.activeElement !== document.body,
+      focusActive,
+    });
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", screen.came);
+    window.addEventListener("blur", screen.left);
+    window.addEventListener("pointerdown", screen.pressed, true);
     const offs: (() => void)[] = [];
     let disposed = false;
     onCleanup(() => {
       disposed = true;
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", screen.came);
+      window.removeEventListener("blur", screen.left);
+      window.removeEventListener("pointerdown", screen.pressed, true);
+      screen.left();
       offs.forEach((f) => f());
     });
     void Promise.all([
