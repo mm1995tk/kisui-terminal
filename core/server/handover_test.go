@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/internal/term"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
@@ -48,7 +47,6 @@ func TestMain(m *testing.M) {
 		os.Setenv("XDG_CACHE_HOME", cache)
 	}
 	code := m.Run()
-	dbtest.Stop() // db_test.go が立てた DB のサーバー
 	if cache != "" {
 		os.RemoveAll(cache)
 	}
@@ -64,23 +62,21 @@ func handoverChild(sock string) int {
 	}
 	srv, err := Adopt(Options{
 		SocketPath: sock, Shj: Shj{Version: "v2", Commit: "def", Channel: "stable"},
-		CwdInterval:   20 * time.Millisecond,
-		ProxyCADir:    os.Getenv(handoverProxyDirEnv),
-		Logger:        nil,
-		IdleStop:      0,
-		IdleCheck:     0,
-		StartDir:      "",
-		Shell:         "",
-		ReadDefaults:  nil,
-		ReadIdleStop:  nil,
-		PaneReachAll:  nil,
-		Apps:          []string{fakeAppName},
-		StatePath:     "",
-		Now:           nil,
-		DBConnections: nil,
-		DBPasswords:   nil,
-		DBHistoryDir:  "",
-		ProxyRootCAs:  nil,
+		CwdInterval:  20 * time.Millisecond,
+		ProxyCADir:   os.Getenv(handoverProxyDirEnv),
+		Logger:       nil,
+		IdleStop:     0,
+		IdleCheck:    0,
+		StartDir:     "",
+		Shell:        "",
+		ReadDefaults: nil,
+		ReadIdleStop: nil,
+		PaneReachAll: nil,
+		Apps:         []string{fakeAppName},
+		StatePath:    "",
+		Now:          nil,
+		Backends:     nil,
+		ProxyRootCAs: nil,
 	}, f)
 	if err != nil {
 		return 1
@@ -611,25 +607,23 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	s := &Server{
 		opts: Options{
-			SocketPath:    "",
-			Shj:           Shj{Version: "", Commit: "", Channel: ""},
-			Logger:        nil,
-			IdleStop:      0,
-			IdleCheck:     0,
-			StartDir:      "",
-			Shell:         "",
-			ReadDefaults:  nil,
-			ReadIdleStop:  nil,
-			PaneReachAll:  nil,
-			Apps:          nil,
-			StatePath:     "",
-			CwdInterval:   0,
-			Now:           nil,
-			DBConnections: nil,
-			DBPasswords:   nil,
-			DBHistoryDir:  "",
-			ProxyCADir:    "",
-			ProxyRootCAs:  nil,
+			SocketPath:   "",
+			Shj:          Shj{Version: "", Commit: "", Channel: ""},
+			Logger:       nil,
+			IdleStop:     0,
+			IdleCheck:    0,
+			StartDir:     "",
+			Shell:        "",
+			ReadDefaults: nil,
+			ReadIdleStop: nil,
+			PaneReachAll: nil,
+			Apps:         nil,
+			StatePath:    "",
+			CwdInterval:  0,
+			Now:          nil,
+			Backends:     nil,
+			ProxyCADir:   "",
+			ProxyRootCAs: nil,
 		},
 		defaults: defaults{
 			mu:       sync.Mutex{},
@@ -673,12 +667,6 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			next:   0,
 			wait:   nil,
 		},
-		proposes: windowWaits[dbProposeResult]{
-			prefix: "",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
 		windowRuns: windowWaits[windowRunResult]{
 			prefix: "",
 			mu:     sync.Mutex{},
@@ -686,7 +674,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			wait:   nil,
 		},
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
-		db:         nil,
+		backends:   nil,
 		proxy:      nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,

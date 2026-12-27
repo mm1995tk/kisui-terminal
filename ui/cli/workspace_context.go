@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/contextrule"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui workspace context": read the Workspace context of the workspace of
@@ -136,22 +137,22 @@ func printableItems(items []contextInfo) (kept []contextInfo, dropped int) {
 // context of the workspace the terminal tab of this pane is in.
 func runWorkspaceContext(args []string) int {
 	usage := dict.Current().WorkspaceContextUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--json"})
-	if !ok || len(f.rest) != 0 {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.Rest) != 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	var out contextOutput
-	if code := windowRun("workspace context", "workspace.context", map[string]any{}, &out); code != 0 {
+	if code := subcommand.WindowRun("workspace context", "workspace.context", map[string]any{}, &out); code != 0 {
 		return code
 	}
 	out = printableContext(out)
 	var err error
-	if f.on["--json"] {
+	if f.On["--json"] {
 		err = writeWorkspaceContextJSON(os.Stdout, out)
 	} else {
 		err = writeContextItems(os.Stdout, out.Items)
@@ -160,7 +161,7 @@ func runWorkspaceContext(args []string) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError("workspace context", err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError("workspace context", err))
 		return 1
 	}
 	return 0
@@ -198,7 +199,7 @@ func writeContextItems(w io.Writer, items []contextInfo) error {
 		}
 		rows = append(rows, []string{tableCell(it.Kind), tableCell(shownContextTitle(it)), tableCell(machine), tableCell(where)})
 	}
-	_, err := io.WriteString(w, alignColumns(rows))
+	_, err := io.WriteString(w, subcommand.AlignColumns(rows))
 	return err
 }
 
@@ -285,7 +286,7 @@ func hasDotPart(p string) bool {
 func runWorkspaceContextAdd(args []string) int {
 	var out contextAddOutput
 	code := runContextAdd("workspace context add", "workspace.context.add", dict.Current().WorkspaceContextAddUsage(), args, &out)
-	if code == 0 && !isHelp(args) {
+	if code == 0 && !subcommand.IsHelp(args) {
 		fmt.Println(contextAddText(out))
 	}
 	return code
@@ -296,28 +297,28 @@ func runWorkspaceContextAdd(args []string) int {
 // words after "kisui", for the message of a failure. With --help it prints
 // usage and does not touch out. It returns the process exit code.
 func runContextAdd(name, command, usage string, args []string, out any) int {
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--title"}, nil)
-	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
+	f, ok := subcommand.ParseFlags(args, []string{"--title"}, nil)
+	if !ok || len(f.Rest) != 1 || strings.TrimSpace(f.Rest[0]) == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError(name, err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError(name, err))
 		return 1
 	}
 	home, _ := os.UserHomeDir()
-	rq, err := contextAddRequest(f.rest[0], f.value["--title"], cwd, home)
+	rq, err := contextAddRequest(f.Rest[0], f.Value["--title"], cwd, home)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError(name, err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError(name, err))
 		return 1
 	}
 	// the window asks a person, so "kisui serve" waits longer
-	return windowRunWith(name, panecmd.Request{
+	return subcommand.WindowRunWith(name, panecmd.Request{
 		Command:    command,
 		Long:       true,
 		Cmd:        "",

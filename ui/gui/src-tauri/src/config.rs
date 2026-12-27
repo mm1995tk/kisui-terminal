@@ -5,7 +5,7 @@
 //! `[[gui.machines]]` の一覧は、項目（マシン）ごとに重ねる。ssh の行き先（`ssh`）が同じ項目が両方にあれば、`config.local.toml` の項目が
 //! `config.toml` の項目に丸ごと代わる（項目の中のキーごとには重ねない。`config.toml` にだけ書いた `name` は引き継がない）。
 //! 片方にしかない項目は、どちらも残る。並びは `config.toml` の順で、そのあとに `config.local.toml` にだけある項目が続く。
-//! Window が `config.local.toml` に 1 件足しても、`config.toml` の一覧が隠れないようにするため（kisui の `core/config/db.go` の `[[db.connections]]` も、
+//! Window が `config.local.toml` に 1 件足しても、`config.toml` の一覧が隠れないようにするため（kisui の `apps/db/core/config/config.go` の `[[db.connections]]` も、
 //! 名前（`name`）ごとに同じように重ねる）。
 //! `config.local.toml` の空の一覧（`[gui] machines = []`）は、何も足さず、何も消さない。`config.toml` の項目を `config.local.toml` から消す書き方は無い。
 //! 重ねたあとの一覧で名前が重なったら、間違いにする（`config.local.toml` の行を指す）。どちらのファイルも無くてよい。

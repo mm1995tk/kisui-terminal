@@ -2,7 +2,8 @@
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
 // 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（term.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
-// pane.*（paneopen.go、panerelay.go、place.go）/ db.*（db.go）/ app.*（apps.go）。
+// pane.*（paneopen.go、panerelay.go、place.go）/ app.*（apps.go）と、
+// 差し込まれた App のもの（db.* など。backend.go）。
 package server
 
 import (
@@ -20,8 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
-	"github.com/mm1995tk/kisui-terminal/core/db"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -72,12 +72,8 @@ type Options struct {
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
 	CwdInterval time.Duration
 	Now         func() time.Time // nil なら time.Now。テストで差し替える
-	// DBConnections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら config.LoadDB。
-	DBConnections func() ([]config.DBConnection, []config.Problem)
-	// DBPasswords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
-	DBPasswords *db.Passwords
-	// DBHistoryDir は DB の接続ごとの SQL の履歴を置くフォルダ（DBHistoryDir()）。"" なら履歴を残さない。
-	DBHistoryDir string
+	// Backends は、差し込む App の裏の処理（backend.go）。
+	Backends []apphost.Spec
 	// ProxyCADir はプロキシ（proxy.*）の認証局を置くフォルダ（ProxyCADir()）。"" ならプロキシを動かせない。
 	ProxyCADir string
 	// ProxyRootCAs は、プロキシが行き先の証明書を確かめる認証局。nil なら OS のもの（テストで差し替える）。
@@ -108,10 +104,9 @@ type Server struct {
 	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
 	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
 	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
-	proposes   windowWaits[dbProposeResult]      // kisui db propose が GUI の答えを待っている（dbcmd.go）
 	windowRuns windowWaits[windowRunResult]      // Window に頼むコマンド（kisui tab など）が Window の答えを待っている（windowrun.go）
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
-	db         *dbManager                        // db.* の要求が使うもの（db.go）
+	backends   []*backend                        // 差し込まれた App の裏の処理（backend.go）
 	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
 	apps       *appManager                       // App のペインのプロセス（apps.go）
 
@@ -183,12 +178,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 			next:   0,
 			wait:   nil,
 		},
-		proposes: windowWaits[dbProposeResult]{
-			prefix: "d",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
 		windowRuns: windowWaits[windowRunResult]{
 			prefix: "x",
 			mu:     sync.Mutex{},
@@ -216,7 +205,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		stopping:   false,
 		primary:    nil,
 		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
-		db:         nil,
+		backends:   nil,
 		proxy:      nil,
 		apps:       nil,
 		opMu:       sync.RWMutex{},
@@ -227,7 +216,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	}
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
-	srv.db = newDBManager(opts)
+	srv.backends = newBackends(srv)
 	srv.proxy = newProxyManager(srv)
 	srv.apps = newAppManager(srv)
 	return srv
@@ -343,8 +332,7 @@ func (s *Server) accept(c net.Conn) {
 		ownerGone := s.owner == ss
 		if ownerGone {
 			s.owner = nil
-			// Window で打って覚えた DB のパスワードは、その Window がつながっている間だけのもの（db.go）
-			s.forgetDBPasswords()
+			s.backendsOwnerGone()
 		}
 		s.lastClient = s.now()
 		s.mu.Unlock()
@@ -454,9 +442,11 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		}
 		return ss.srv.handoverReq(req)
 	}
-	if isDBRequest(req) {
-		// 長くかかるので、読みロックの外で受ける（dbRequest の説明）。
-		return ss.dbRequest(ctx, req)
+	if !req.IsNotification() {
+		if b := ss.srv.backendOf(req.Method, "."); b != nil {
+			// 長くかかるので、読みロックの外で受ける（backendRequest の説明）。
+			return ss.backendRequest(ctx, b, req)
+		}
 	}
 	// 引き継ぎの間は待つ。引き継いだあとは何もしていないので、GUI は次の serve に送り直せる。
 	ss.srv.opMu.RLock()
@@ -476,8 +466,6 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.paneOpenedNotify(req.Params)
 		case "pane.relayed":
 			ss.paneRelayedNotify(req.Params)
-		case "db.proposed":
-			ss.dbProposedNotify(req.Params)
 		case "window.ran":
 			ss.windowRanNotify(req.Params)
 		case "app.ack", "app.leave":
@@ -488,6 +476,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			ss.micDataNotify(req.Params)
 		case "mic.stopped":
 			ss.micStoppedNotify(req.Params)
+		default:
+			ss.backendNotify(req)
 		}
 		return nil, nil // 知らない通知は無視する
 	}
@@ -598,9 +588,9 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 	if prev != nil {
 		sup = &Peer{Client: prev.client, ConnectedAt: prev.connectedAt}
 		prev.superseded = true
-		// 前の持ち主の Window で打って覚えた DB のパスワードを、新しい持ち主に使わせない（db.go）。この接続が要求を出せるように
-		// なる（下の ss.hello）より前に忘れる。
-		s.forgetDBPasswords()
+		// App が前の持ち主のために覚えたもの（DB のパスワードなど）を、新しい持ち主に使わせない。この接続が要求を出せるように
+		// なる（下の ss.hello）より前に忘れさせる。
+		s.backendsOwnerGone()
 	}
 	ss.client, ss.connectedAt = p.Client, now
 	ss.capabilities = cleanCapabilities(p.Capabilities)
@@ -626,7 +616,7 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 		ServerID:     s.serverID,
 		StartedAt:    s.startedAt,
 		Supersedes:   sup,
-		Capabilities: []string{CapHandover, CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold, CapProxyPane},
+		Capabilities: s.capabilities(),
 		Workspaces:   wsl,
 		Rev:          s.currentRev(),
 	}, nil

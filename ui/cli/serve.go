@@ -6,10 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
@@ -80,22 +78,17 @@ func runServe(args []string) int {
 	if err != nil {
 		logger.Warn("workspaces file", "err", err) // 一覧を保存も復元もしない
 	}
-	historyDir, err := server.DBHistoryDir()
-	if err != nil {
-		logger.Warn("db history", "err", err) // DB の SQL の履歴を残さない
-	}
 	proxyDir, err := server.ProxyCADir()
 	if err != nil {
 		logger.Warn("proxy", "err", err) // プロキシ（proxy.*）を動かせない
 	}
 	opts := server.Options{
-		StatePath:    statePath,
-		DBHistoryDir: historyDir,
-		ProxyCADir:   proxyDir,
-		SocketPath:   sock,
-		Shj:          server.Shj{Version: ver, Commit: commit, Channel: chName},
-		Logger:       logger,
-		IdleStop:     idle(cfg),
+		StatePath:  statePath,
+		ProxyCADir: proxyDir,
+		SocketPath: sock,
+		Shj:        server.Shj{Version: ver, Commit: commit, Channel: chName},
+		Logger:     logger,
+		IdleStop:   idle(cfg),
 		// [server] idle_stop_days も、使うたびに読み直す
 		ReadIdleStop: func() (time.Duration, bool) {
 			c, err := config.Load(buildinfo.Suffix())
@@ -109,18 +102,17 @@ func runServe(args []string) int {
 			c, err := config.Load(buildinfo.Suffix())
 			return c.StartDir, c.Shell, err == nil
 		},
-		Apps: slices.Sorted(maps.Keys(installed)),
+		Apps:     installed.programs(),
+		Backends: installed.backends(),
 		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
 		PaneReachAll: func() bool {
 			c, err := config.Load(buildinfo.Suffix())
 			return err == nil && c.PaneReach == config.PaneReachAll
 		},
-		IdleCheck:     0,
-		CwdInterval:   0,
-		Now:           nil,
-		DBConnections: nil,
-		DBPasswords:   nil,
-		ProxyRootCAs:  nil,
+		IdleCheck:    0,
+		CwdInterval:  0,
+		Now:          nil,
+		ProxyRootCAs: nil,
 	}
 	var srv *server.Server
 	if handover != nil {

@@ -23,6 +23,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -120,7 +121,7 @@ func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 	}
 	r, err := s.paneCmd(rq)
 	if l, ok := errors.AsType[*paneCmdLater](err); ok {
-		// kisui update・kisui pane open・kisui tab は GUI の答えを待ち、kisui db は DB につなぐ。どちらも長くかかることがあるので、
+		// kisui update・kisui pane open・kisui tab は GUI の答えを待ち、App のコマンド（kisui db など）は DB につなぐことなどがある。どちらも長くかかることがあるので、
 		// その間は読みロックを手放す（引き継ぎの書きロックが待っていても詰まらないように。GUI の答え update.result・
 		// pane.opened も読みロックを取る）
 		s.opMu.RUnlock()
@@ -147,6 +148,9 @@ func (s *Server) paneCmdConn(c net.Conn, line []byte) {
 		}
 		if e, ok := errors.AsType[*paneCmdError](err); ok {
 			r.Code = e.code
+		}
+		if e, ok := errors.AsType[*apphost.CommandError](err); ok {
+			r.Code = e.Code
 		}
 	}
 	replyPaneCmd(c, r)
@@ -210,8 +214,8 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	if rq.Machine != "" { // 別のマシンのペイン（--machine）は、手元の GUI に中継させる（panerelay.go）
 		return s.paneRelayStart(t, rq)
 	}
-	if isDBCmd(rq) { // kisui db（dbcmd.go）
-		return s.dbCmd(rq)
+	if b := s.backendOf(rq.Cmd, "-"); b != nil { // kisui db など（backend.go）
+		return b.backendCmd(rq)
 	}
 	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: t.id, Server: ""}, t.id); ok {
 		return r, err

@@ -604,7 +604,7 @@ func TestProxyLoopback(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, sock, _ := startProxyServe(t, nil)
-	c := helloed(t, sock)
+	c, _ := termClient(t, sock)
 	ctx := context.Background()
 
 	if r := proxyStart(t, c, map[string]any{"scope": "browser:old"}); r.Loopback != "" {
