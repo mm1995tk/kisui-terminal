@@ -51,6 +51,8 @@ export interface DetachOs {
   closePage(tab: BrowserRef): Promise<void>;
   /** Detached Window（label）を前に出す。 */
   focusWindow(label: string): Promise<void>;
+  /** Main Window を前に出す。 */
+  focusMain(): Promise<void>;
   /** Detached Window の画面の頼み。 */
   onRequest(h: (e: DetachedAskEvent) => void): Promise<Off>;
 }

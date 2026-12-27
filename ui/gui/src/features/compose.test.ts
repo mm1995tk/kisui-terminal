@@ -10,6 +10,7 @@ import type { BrowserOs } from "#apps/browser/features/os.ts";
 import type { StoredTabs } from "#apps/browser/features/tabs.ts";
 import { newTermLink } from "#apps/terminal/features/link.ts";
 import type { CommandUi } from "./commands/run.ts";
+import type { TabAppParts } from "../registry/tabApps.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
@@ -34,6 +35,7 @@ registerHooks({
 });
 const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
+const { tabAppSetup } = await import("../registry/tabApps.ts");
 const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
 const {
@@ -668,7 +670,6 @@ function start(opts: {
   const ports: FeaturePorts = {
     shell: shell.api,
     store,
-    browser: browser.os,
     openUrl: async (target, url) => {
       if (url.includes("unopenable")) throw "no browser"; // 殻の命令の失敗は文字列
       ui.push(`openUrl ${target} ${url}`);
@@ -689,34 +690,38 @@ function start(opts: {
       sounds: async () => [],
       restart: async () => {},
     },
-    exportFile: async () => null,
     // どのページがどの Window にあるかは、テストが detached で知らせる
     detach: {
       detach: async () => "detached-1",
       attach: async () => {},
       closePage: async () => {},
       focusWindow: async (label) => void ui.push(`focusWindow ${label}`),
+      focusMain: async () => {},
       onRequest: async () => () => {},
     },
     clipboardHistory: async () => [],
     workspaceContext: context.os,
-    dbConfig: {
-      list: async () => ({ local: [], fixed: [] }),
-      edit: async () => ({ local: [], fixed: [] }),
-    },
     updates: {
       check: async () => null,
       checkNow: async () => ({ status: "latest", current: "1" }) as never,
       install: async () => {},
     },
   };
-  let f!: Features;
+  let f!: Features<TabAppParts>;
   let quit!: () => void;
   createRoot((dispose) => {
     quit = dispose;
     disposers.push(dispose);
     f = createFeatures({
       ports,
+      tabApps: tabAppSetup({
+        browser: browser.os,
+        saveFile: async () => null,
+        dbConfig: {
+          list: async () => ({ local: [], fixed: [] }),
+          edit: async () => ({ local: [], fixed: [] }),
+        },
+      }),
       config: (opts.machines ?? []).map((ssh) => ({
         ssh,
         name: null,
@@ -951,8 +956,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         .list[0].tabs.flatMap((r) => (r.kind === "db" ? [r.id] : []));
     add("d1");
     add("d2");
-    f.db.setDraft("d1", "select 1;\n-- memo");
-    f.db.setDraft("d2", "-- memo");
+    f.apps.db.setDraft("d1", "select 1;\n-- memo");
+    f.apps.db.setDraft("d2", "-- memo");
     await settle();
     // 画面に出していないタブの App も、名前と失うものを知らせている
     assert.equal(f.appStates.titleOf(dbKey("d1")), "main");
@@ -975,11 +980,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     f.workspaces.cancelClose();
     // 失敗した文は、まだ実行していないものと同じ
-    f.db.setDraft("d1", "select 1;\nnope");
-    await f.db.runSelection("d1", "select 1;\nnope", 0, 14);
+    f.apps.db.setDraft("d1", "select 1;\nnope");
+    await f.apps.db.runSelection("d1", "select 1;\nnope", 0, 14);
     assert.ok(f.appStates.lossOf(dbKey("d1")));
     // 実行した文は履歴に残るので、聞かない
-    f.db.setDraft("d1", "select 1;\n-- memo");
+    f.apps.db.setDraft("d1", "select 1;\n-- memo");
     f.tabs.closeTabRow(gid, dbKey("d1"));
     assert.equal(f.tabs.confirmCloseTab(), null);
     assert.deepEqual(dbTabs(), []);
@@ -1084,8 +1089,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
 
   it("起動：つながるのを待つ間に、人が何か操作した・別のタブが選ばれたら、戻らない。そのとき出していたタブを覚える", async () => {
     for (const act of [
-      (x: Features) => x.lastTab.touched(),
-      (x: Features) =>
+      (x: Features<TabAppParts>) => x.lastTab.touched(),
+      (x: Features<TabAppParts>) =>
         x.tabs.selectTab(
           gwsOfTerm(x.workspaces.gws(), LOCAL, "b")!.id,
           termKey(LOCAL, "b"),
@@ -1112,7 +1117,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
   /** 「ローカル」の kisui serve がフォーカスを持たない（PC を起動し直した）。dev がつながる途中の間は、どのタブも出ない */
   const NO_FOCUS = { ids: ["a", "b"] };
   /** ターミナルのタブ ws を持つ「ローカル」のワークスペース */
-  const localGws = (f: Features, ws: string) =>
+  const localGws = (f: Features<TabAppParts>, ws: string) =>
     gwsOfTerm(f.workspaces.gws(), LOCAL, ws)!;
   /** 「ローカル」の Pane の中のコマンドが、Window に頼む */
   const ask = (
@@ -1234,7 +1239,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       (x: ReturnType<typeof start>) => ask(x, "tab.show", { tab: "a" }),
       // kisui open（ページは、今いるワークスペースのタブに出る）
       ({ f }: ReturnType<typeof start>) =>
-        f.pages.openUrlFor(LOCAL, "https://example.com/", "a"),
+        f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "a"),
     ]) {
       const { again } = await quitOnRemote();
       const x = again();
@@ -1263,7 +1268,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         f.workspaces.createEmptyWorkspace("x"),
       // kisui open（ページのタブを足すだけで、移らない）
       ({ f }: ReturnType<typeof start>) =>
-        f.pages.openUrlFor(LOCAL, "https://example.com/", "b"),
+        f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "b"),
       // kisui pane open（移らない）
       (x: ReturnType<typeof start>) =>
         x.serve(LOCAL).notify("pane.open", {
@@ -1342,7 +1347,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         const leaf = paneKey("dev", "d2", "t-d2");
         await f.beside.port.add("browser", "right", leaf);
         await settle();
-        const page = f.pages.shownBrowserTab()!.id;
+        const page = f.apps.pages.shownBrowserTab()!.id;
         assert.ok(f.tabs.moveTabToWorkspace(termKey(LOCAL, "a"), g));
         await settle();
         f.tabs.activateTab(
@@ -1411,20 +1416,23 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         ["term", "browser", "empty"],
       );
       const b = g().tabs[1]!;
-      assert.equal(b.kind === "browser" && b.id, f.pages.shownBrowserTab()?.id);
+      assert.equal(
+        b.kind === "browser" && b.id,
+        f.apps.pages.shownBrowserTab()?.id,
+      );
     });
 
     it("DB は、接続を選ぶ Dialog を出し、選ぶと DB のタブになる。やめると、空のタブのまま", async () => {
       const { f, g, id } = await emptyStart();
       await f.emptyTabs.fill(id, "db");
-      assert.notEqual(f.db.picker(), null);
-      f.db.closePicker();
+      assert.notEqual(f.apps.db.picker(), null);
+      f.apps.db.closePicker();
       assert.equal(f.tabs.shownEmptyTab()?.id, id);
       await f.emptyTabs.fill(id, "db");
-      f.db.choose({
+      f.apps.db.choose({
         target: LOCAL,
         connection: { name: "main" },
-      } as Parameters<typeof f.db.choose>[0]);
+      } as Parameters<typeof f.apps.db.choose>[0]);
       await settle();
       assert.deepEqual(
         g().tabs.map((t) => t.kind),
@@ -1502,10 +1510,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await f.emptyTabs.fill(id, "db");
       assert.ok(f.tabs.moveTabToWorkspace(emptyKey(id), "g-other"));
       await settle();
-      f.db.choose({
+      f.apps.db.choose({
         target: LOCAL,
         connection: { name: "main" },
-      } as Parameters<typeof f.db.choose>[0]);
+      } as Parameters<typeof f.apps.db.choose>[0]);
       await settle();
       assert.equal(g().id, "g-other");
       assert.notEqual(g().id, home);
@@ -1513,7 +1521,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         g().tabs.map((t) => t.kind),
         ["db"],
       );
-      assert.notEqual(f.db.shownDbTab(), undefined);
+      assert.notEqual(f.apps.db.shownDbTab(), undefined);
     });
 
     it("空のタブに Pane の操作は無い。閉じる操作は、聞かずにタブを閉じ、前のターミナルに戻る", async () => {
@@ -1740,11 +1748,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const gid = f.workspaces.currentGws()!.id;
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const page = f.pages.shownBrowserTab();
+    const page = f.apps.pages.shownBrowserTab();
     assert.ok(page);
     await f.tabs.newCommandTabAt(gid, LOCAL, ["/bin/vi"], true);
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.id, page.id);
+    assert.equal(f.apps.pages.shownBrowserTab()?.id, page.id);
     assert.equal(f.focusError(), null);
   });
 
@@ -1774,28 +1782,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       browser: true,
     });
     await settle();
-    assert.equal(f.browserTabs.tabsReady(), true);
-    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.browserTabs.tabsReady(), true);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab();
+    const tab = f.apps.pages.shownBrowserTab();
     assert.ok(tab, "ブラウザのタブが出ていない");
     // 新しいタブのページ（URL が空）。ワークスペースの並びにも入る
-    assert.equal(f.pages.newTabPageId(), tab.id);
+    assert.equal(f.apps.pages.newTabPageId(), tab.id);
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 2);
     assert.equal(f.tabs.currentTabKey()?.includes(tab.id), true);
     // URL を開くと、そのタブがページになる
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
-    assert.equal(f.pages.pageTabId(), tab.id);
-    assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/");
+    assert.equal(f.apps.pages.pageTabId(), tab.id);
+    assert.equal(f.apps.pages.shownBrowserTab()?.url, "https://example.com/");
     assert.ok(browserCalls.includes(`go ${tab.id} https://example.com/`));
     // ペインの操作は、まずターミナルのグリッドに戻す（見えないペインは動かさない）
     ui.length = 0;
     f.commands.runCommand({ id: "browser.close" });
     await settle();
-    assert.equal(f.pages.shownBrowserTab(), undefined);
-    assert.equal(f.browserTabs.tabs().tabs.length, 0);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 1);
     assert.ok(ui.includes("focusTerminal"));
   });
@@ -1815,7 +1823,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const plain = f.workspaces.focus()!.id;
     f.tabs.newBrowserTab(f.workspaces.currentGws()!);
     await settle();
-    const page = f.pages.shownBrowserTab()!.id;
+    const page = f.apps.pages.shownBrowserTab()!.id;
     const leaf = (ws: string) => paneKey(LOCAL, ws, `t-${ws}`);
     f.workspaces.setGws((s) =>
       joinTab(
@@ -1844,7 +1852,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "pane.focus", arg: "down" });
     assert.equal(f.tabPanes.shown()?.active, leaf(second));
     assert.equal(f.workspaces.focus()?.id, second);
-    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
     f.commands.runCommand({ id: "pane.focus", arg: "left" });
     assert.equal(f.workspaces.focus()?.id, first);
     // 隣の Tab へ移って戻ると、最後にキーを向けていた Pane に戻る
@@ -1864,9 +1872,9 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // ページを閉じると、並んでいる次の中身（下のターミナル）
     f.commands.runCommand({ id: "pane.close" });
     await settle();
-    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
     assert.equal(f.tabPanes.shown()?.refs.length, 2);
-    assert.ok(!f.browserTabs.tabs().tabs.some((t) => t.id === page));
+    assert.ok(!f.apps.browserTabs.tabs().tabs.some((t) => t.id === page));
     // シェルが終わって、Machine の側で消えた
     f.tabPanes.activate(leaf(second));
     local.workspaces = local.workspaces.filter((w) => w.id !== second);
@@ -1885,7 +1893,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const one = paneKey(LOCAL, ws, `t-${ws}`);
     const page = (await f.beside.port.add("browser", "right", one))!;
     await settle();
-    const tab = f.pages.shownBrowserTab()!.id;
+    const tab = f.apps.pages.shownBrowserTab()!.id;
     for (const h of detached) h({ tab, label: "detached-1" });
     await settle();
     const tree = f.tabPanes.shown()?.tree;
@@ -1909,7 +1917,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const items = () => f.workspaces.rows()[0].tabs.items;
     const marks = () => items().map((t) => t.detached ?? false);
     assert.deepEqual(marks(), [false, false]);
-    const page = f.pages.shownBrowserTab()!.id;
+    const page = f.apps.pages.shownBrowserTab()!.id;
     for (const h of detached) h({ tab: page, label: "detached-1" });
     assert.deepEqual(marks(), [true, false]);
     const row = items()[0].key;
@@ -1935,7 +1943,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const { port } = f.beside;
     const page = await port.add("browser", "right", one);
     await settle();
-    assert.equal(page, browserKey(f.pages.shownBrowserTab()!.id));
+    assert.equal(page, browserKey(f.apps.pages.shownBrowserTab()!.id));
     assert.deepEqual(f.tabPanes.shown()?.tree, {
       dir: "right",
       ratio: 0.5,
@@ -2003,7 +2011,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const page = (await port.add("browser", "down", one, "dev"))!;
     await settle();
     assert.equal(port.machineOf(page), "dev");
-    assert.equal(f.pages.shownBrowserTab()?.target, "dev");
+    assert.equal(f.apps.pages.shownBrowserTab()?.target, "dev");
     const here = (await port.add("incognito", "down", added!, LOCAL))!;
     await settle();
     assert.equal(port.machineOf(here), LOCAL);
@@ -2072,7 +2080,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       local.workspaces.map((w) => w.id),
       [plain],
     );
-    assert.equal(f.browserTabs.tabs().tabs.length, 0);
+    assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.tabPanes.shown()?.active, leaf(plain));
     assert.equal(f.tabs.confirmCloseTab(), null);
   });
@@ -2087,7 +2095,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.tabs.selectTab(g, key);
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.id, page);
+    assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
   });
 
   it("内蔵ブラウザ：ブラウザのタブの Dialog の操作（runBrowserOn）は、指したタブに行う。無いタブ・ページの無いタブには何もしない (#459)", async () => {
@@ -2098,17 +2106,17 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const first = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(first.id, "https://example.com/");
+    const first = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(first.id, "https://example.com/");
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const second = f.pages.shownBrowserTab()!;
+    const second = f.apps.pages.shownBrowserTab()!;
     assert.notEqual(second.id, first.id);
     // 出しているのは 2 つ目（新しいタブのページ）。指した 1 つ目に行う
     browserCalls.length = 0;
-    f.browserKeys.runBrowserOn(first.id, "reload");
-    f.browserKeys.runBrowserOn(first.id, "back");
+    f.apps.browserKeys.runBrowserOn(first.id, "reload");
+    f.apps.browserKeys.runBrowserOn(first.id, "back");
     await settle();
     assert.deepEqual(browserCalls, [
       `nav ${first.id} reload`,
@@ -2116,8 +2124,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     ]);
     // ページの無いタブ（新しいタブのページ）と、無いタブには何もしない
     browserCalls.length = 0;
-    f.browserKeys.runBrowserOn(second.id, "reload");
-    f.browserKeys.runBrowserOn("gone", "reload");
+    f.apps.browserKeys.runBrowserOn(second.id, "reload");
+    f.apps.browserKeys.runBrowserOn("gone", "reload");
     await settle();
     assert.deepEqual(browserCalls, []);
   });
@@ -2136,14 +2144,14 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 1);
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
+    const tab = f.apps.pages.shownBrowserTab()!;
     f.commands.runCommand({ id: "browser.rename" });
     await settle();
     assert.ok(f.tabs.renamingTab()?.key.includes(tab.id));
     f.tabs.cancelTabRename();
     f.commands.runCommand({ id: "browser.close" });
     await settle();
-    assert.equal(f.browserTabs.tabs().tabs.length, 0);
+    assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.workspaces.gws().list[0]!.tabs.length, 1);
   });
 
@@ -2155,19 +2163,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.detached, undefined);
     for (const h of detached) h({ tab: tab.id, label: "detached-1" });
-    assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
-    assert.equal(f.pages.shownBrowserTab()?.detached, "detached-1");
+    assert.equal(f.apps.pages.shownBrowserTab()?.id, tab.id);
+    assert.equal(f.apps.pages.shownBrowserTab()?.detached, "detached-1");
     for (const h of detached) h({ tab: tab.id, label: null });
-    assert.equal(f.pages.shownBrowserTab()?.id, tab.id);
-    assert.equal(f.pages.shownBrowserTab()?.detached, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.id, tab.id);
+    assert.equal(f.apps.pages.shownBrowserTab()?.detached, undefined);
     // もう無いタブの知らせは、何も変えない
     for (const h of detached) h({ tab: "nope", label: "detached-1" });
-    assert.equal(f.browserTabs.tabs().tabs.length, 1);
+    assert.equal(f.apps.browserTabs.tabs().tabs.length, 1);
   });
 
   it("内蔵ブラウザ：ページの問い（confirm など）をタブに書き、人の答えだけを殻に返す。答えたら片付けて、キーをページに戻す", async () => {
@@ -2178,8 +2186,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     const ask = (id: number) => ({
       id,
@@ -2192,9 +2200,9 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const send = (a: ReturnType<typeof ask> | null, keys = false) => {
       for (const h of pageAsk) h({ tab: tab.id, ask: a, keys });
     };
-    const shown = () => f.pages.shownBrowserTab()?.ask;
+    const shown = () => f.apps.pages.shownBrowserTab()?.ask;
     let focused = 0;
-    f.pages.setAskFocus(tab.id, () => focused++);
+    f.apps.pages.setAskFocus(tab.id, () => focused++);
     browserCalls.length = 0;
     ui.length = 0;
 
@@ -2214,13 +2222,13 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         .find((i) => i.tab === tab.id);
     assert.equal(rowOf()?.pageAsk, true);
 
-    f.pages.answerAsk(tab.id, { ok: false, text: "", block: false });
+    f.apps.pages.answerAsk(tab.id, { ok: false, text: "", block: false });
     assert.equal(shown(), undefined);
     assert.equal(rowOf()?.pageAsk, undefined);
     assert.deepEqual(browserCalls, [`answer ${tab.id} 1 false  false`]);
     assert.deepEqual(ui, ["focusTerminal"]);
     // もう出ていない問いには答えない（続けて押した 2 回目）
-    f.pages.answerAsk(tab.id, { ok: true, text: "", block: false });
+    f.apps.pages.answerAsk(tab.id, { ok: true, text: "", block: false });
     assert.equal(browserCalls.length, 1);
 
     // ページが替わった（殻が、問いは無くなったと知らせる）
@@ -2241,15 +2249,15 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     for (const h of detached) h({ tab: tab.id, label: "detached-1" });
     for (const h of closed) h({ tab: tab.id });
     await settle();
-    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
     assert.equal(
-      f.browserTabs.tabs().tabs.some((t) => t.id === tab.id),
+      f.apps.browserTabs.tabs().tabs.some((t) => t.id === tab.id),
       false,
     );
   });
@@ -2262,8 +2270,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     // 失敗していなければ、WebView の読み込み直し
     browserCalls.length = 0;
@@ -2275,11 +2283,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     for (const h of loadFailed)
       h({ tab: tab.id, url: failed, reason: "cert-untrusted", detail: "" });
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.loadError?.url, failed);
+    assert.equal(f.apps.pages.shownBrowserTab()?.loadError?.url, failed);
     // ブラウザのタブの Dialog の r・Cmd+R も、失敗の表示の「もう一度開く」（navPage）も、開けなかった URL を開く
     browserCalls.length = 0;
     f.commands.runCommand({ id: "browser.reload" });
-    f.pages.navPage(tab.id, "reload");
+    f.apps.pages.navPage(tab.id, "reload");
     await settle();
     assert.deepEqual(browserCalls, [
       `go ${tab.id} ${failed}`,
@@ -2287,7 +2295,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     ]);
     // 戻る・進むは、失敗していてもそのまま WebView に頼む
     browserCalls.length = 0;
-    f.pages.navPage(tab.id, "back");
+    f.apps.pages.navPage(tab.id, "back");
     await settle();
     assert.deepEqual(browserCalls, [`nav ${tab.id} back`]);
   });
@@ -2300,8 +2308,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     const send = (l: boolean, progress = 0) => {
       for (const h of loading) h({ tab: tab.id, loading: l, progress });
@@ -2315,17 +2323,17 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // 読み込み中は進み具合が入り、止めるとすぐ印が消える
     send(true, 30);
     await settle();
-    assert.deepEqual(f.pages.shownBrowserTab()?.loading, { progress: 30 });
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.loading, { progress: 30 });
     f.commands.runCommand({ id: "browser.stop" });
     await settle();
     assert.deepEqual(browserCalls, [`stop ${tab.id}`]);
-    assert.equal(f.pages.shownBrowserTab()?.loading, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.loading, undefined);
     // 「×」（stopPage）と Esc も同じ
     for (const via of ["button", "escape"]) {
       browserCalls.length = 0;
       send(true, 50);
       await settle();
-      if (via === "button") f.pages.stopPage(tab.id);
+      if (via === "button") f.apps.pages.stopPage(tab.id);
       else for (const h of escape) h({ tab: tab.id });
       await settle();
       assert.deepEqual(browserCalls, [`stop ${tab.id}`], via);
@@ -2334,7 +2342,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     send(true, 80);
     send(false);
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.loading, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.loading, undefined);
   });
 
   it("内蔵ブラウザ：戻る先・進む先の有無は、殻の知らせのとおりにタブに入る。開いた直後はどちらも無い (#450)", async () => {
@@ -2345,28 +2353,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.history, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.history, undefined);
     const send = (back: boolean, forward: boolean) => {
       for (const h of history) h({ tab: tab.id, back, forward });
     };
     send(true, false);
     await settle();
-    assert.deepEqual(f.pages.shownBrowserTab()?.history, {
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.history, {
       back: true,
       forward: false,
     });
     send(true, true);
     await settle();
-    assert.deepEqual(f.pages.shownBrowserTab()?.history, {
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.history, {
       back: true,
       forward: true,
     });
     send(false, true);
     await settle();
-    assert.deepEqual(f.pages.shownBrowserTab()?.history, {
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.history, {
       back: false,
       forward: true,
     });
@@ -2442,19 +2450,19 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.browserTabs.setTabs((x) => ({
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.browserTabs.setTabs((x) => ({
       ...x,
       tabs: x.tabs.map((t) => ({ ...t, target: LOCAL })),
     }));
     // 手元のタブからでも、名前で指せる
-    f.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/a");
+    f.apps.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/a");
     await settle();
     assert.equal(
       browserCalls.at(-1),
       `go ${tab.id} http://dev.localhost:23456/a`,
     );
-    const shown = () => f.pages.shownBrowserTab()?.url;
+    const shown = () => f.apps.pages.shownBrowserTab()?.url;
     assert.equal(shown(), "http://dev.localhost:3000/a");
     for (const h of page)
       h({ tab: tab.id, url: "http://dev.localhost:23456/b", loading: true });
@@ -2466,7 +2474,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // プロキシに通すと、出しているページのマシンのものだけを開ける
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    f.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/c");
+    f.apps.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/c");
     await settle();
     assert.equal(
       browserCalls.at(-1),
@@ -2483,15 +2491,15 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         loading: true,
       });
     assert.equal(shown(), "http://dev.dev.localhost:3000/e");
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     assert.equal(f.focusError(), null);
-    f.pages.submitUrlBar(tab.id, "http://localhost:3000/");
+    f.apps.pages.submitUrlBar(tab.id, "http://localhost:3000/");
     await settle();
     assert.match(f.focusError()?.error ?? "", /localhost of another machine/);
     f.setFocusError(null);
     // ssh 先のプログラムの頼み：自分の localhost は名前を付けて開き、ほかのマシンのものは断る
-    const tabs = () => f.browserTabs.tabs().tabs;
+    const tabs = () => f.apps.browserTabs.tabs().tabs;
     const was = tabs().length;
     serve("dev").notify("browser.open", {
       workspaceId: "d",
@@ -2501,7 +2509,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(tabs().at(-1)?.url, "http://dev.localhost:3000/");
     assert.equal(tabs().length, was + 1);
     await assert.rejects(
-      f.pages.openUrlChecked("other", "http://dev.localhost:3000/", "x"),
+      f.apps.pages.openUrlChecked("other", "http://dev.localhost:3000/", "x"),
       /only the localhost of its own machine/,
     );
     assert.equal(tabs().length, was + 1);
@@ -2512,17 +2520,17 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
     });
     await settle();
-    assert.equal(f.browserTabs.tabsReady(), false);
-    f.pages.openUrlFor(LOCAL, "https://example.com/", "a");
+    assert.equal(f.apps.browserTabs.tabsReady(), false);
+    f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "a");
     await settle();
     assert.ok(ui.includes(`openUrl ${LOCAL} https://example.com/`));
-    assert.equal(f.browserTabs.tabs().tabs.length, 0);
+    assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
   });
 
   it("URL を開けないとき、openUrlFor は画面に出し、openUrlChecked は画面に出さずに理由で断る", async () => {
     const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
     await settle();
-    const { openUrlFor, openUrlChecked } = f.pages;
+    const { openUrlFor, openUrlChecked } = f.apps.pages;
     await assert.rejects(
       openUrlChecked(LOCAL, "https://unopenable.example/", "a"),
       (e) => e === "no browser",
@@ -2551,7 +2559,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     });
     await settle();
     // 内蔵ブラウザを使っているので、そのワークスペースの新しいタブで開く
-    assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/x");
+    assert.equal(f.apps.pages.shownBrowserTab()?.url, "https://example.com/x");
   });
 
   it("今のタブと別のマシンにターミナルのタブを足すと、そのマシンのフォルダは使わず from を付けない（#558）", async () => {
@@ -3021,7 +3029,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     await f.beside.port.add("browser", "right", paneKey(LOCAL, "a", "t-a"));
     await settle();
-    const page = f.pages.shownBrowserTab()!;
+    const page = f.apps.pages.shownBrowserTab()!;
     assert.equal(f.tabPanes.shown()?.refs.length, 2);
     // ページで開く：ページだけが通る
     f.commands.runCommand({ id: "proxy.panel" });
@@ -3056,23 +3064,23 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
+    const tab = f.apps.pages.shownBrowserTab()!;
     const url = "http://localhost:3000/a.html?b=1";
-    f.pages.submitUrlBar(tab.id, url);
+    f.apps.pages.submitUrlBar(tab.id, url);
     await settle();
     // 通していない間は、URL を替えない
     assert.equal(browserCalls.at(-1), `go ${tab.id} ${url}`);
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
     assert.equal(
-      f.pages.shownBrowserTab()?.proxy?.loopback,
+      f.apps.pages.shownBrowserTab()?.proxy?.loopback,
       "klocal.localhost",
     );
-    f.pages.submitUrlBar(tab.id, url);
+    f.apps.pages.submitUrlBar(tab.id, url);
     await settle();
     const alias = "http://klocal.localhost:3000/a.html?b=1";
     assert.equal(browserCalls.at(-1), `go ${tab.id} ${alias}`);
-    assert.equal(f.pages.shownBrowserTab()?.url, url);
+    assert.equal(f.apps.pages.shownBrowserTab()?.url, url);
     // ページから届く URL は、元の URL に戻す。外のサイトは変えない
     for (const h of page)
       h({
@@ -3080,8 +3088,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         url: "http://klocal.localhost:3001/next",
         loading: true,
       });
-    assert.equal(f.pages.shownBrowserTab()?.url, "http://localhost:3001/next");
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    assert.equal(
+      f.apps.pages.shownBrowserTab()?.url,
+      "http://localhost:3001/next",
+    );
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     assert.equal(browserCalls.at(-1), `go ${tab.id} https://example.com/`);
     assert.deepEqual(serve(LOCAL).relayed, []);
@@ -3089,16 +3100,16 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "proxy.stop" });
     await settle();
     for (const h of page) h({ tab: tab.id, url: alias, loading: false });
-    assert.equal(f.pages.shownBrowserTab()?.url, url);
+    assert.equal(f.apps.pages.shownBrowserTab()?.url, url);
 
     // リモートのマシンのワークスペースのタブ
-    f.browserTabs.setTabs((s) => ({
+    f.apps.browserTabs.setTabs((s) => ({
       ...s,
       tabs: s.tabs.map((t) => ({ ...t, target: "host1" })),
     }));
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    f.pages.submitUrlBar(tab.id, url);
+    f.apps.pages.submitUrlBar(tab.id, url);
     await settle();
     assert.equal(
       browserCalls.at(-1),
@@ -3119,7 +3130,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
+    const tab = f.apps.pages.shownBrowserTab()!;
     const given = tab.proxy;
     assert.ok(given);
     assert.equal(f.proxy.isProxiedPage(tab.id), true);
@@ -3129,7 +3140,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.proxy.panel()?.scope.layers, []);
     assert.equal(f.proxy.isProxiedPage(tab.id), false);
     // ページは読み直さない（待ち受け口は同じ）
-    assert.deepEqual(f.pages.shownBrowserTab()?.proxy, given);
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.proxy, given);
     // 記録していない間は、要求を止められない
     f.commands.runCommand({ id: "proxy.hold" });
     await settle();
@@ -3139,13 +3150,13 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.proxy.panel()?.scope.layers, ["http"]);
     // ページが開いた新しいタブは、同じ scope を使う。そのタブにも印が出る
     const child = {
-      ...f.pages.shownBrowserTab()!,
+      ...f.apps.pages.shownBrowserTab()!,
       id: "tchild",
       opener: tab.id,
     };
-    f.browserTabs.setTabs((s) => ({ ...s, tabs: [...s.tabs, child] }));
+    f.apps.browserTabs.setTabs((s) => ({ ...s, tabs: [...s.tabs, child] }));
     assert.equal(f.proxy.isProxiedPage(child.id), true);
-    f.browserTabs.setTabs((s) => ({
+    f.apps.browserTabs.setTabs((s) => ({
       ...s,
       tabs: s.tabs.filter((x) => x.id !== child.id),
     }));
@@ -3156,7 +3167,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.commands.runCommand({ id: "proxy.close" });
     f.commands.runCommand({ id: "proxy.stop" });
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.proxy, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.proxy, undefined);
     assert.equal(serve(LOCAL).proxy.size, 0);
     assert.equal(f.focusError(), null);
   });
@@ -3264,15 +3275,15 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "browser.new" });
     await settle();
-    const tab = f.pages.shownBrowserTab()!;
-    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    const tab = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
     const scope = `browser:${tab.id}`;
     assert.deepEqual([...serve(LOCAL).proxy.keys()], [scope]);
     // タブは、プロキシの認証局の証明書を持つ（殻は、これに連なる証明書だけを受け入れる）
-    assert.deepEqual(f.pages.shownBrowserTab()?.proxy, {
+    assert.deepEqual(f.apps.pages.shownBrowserTab()?.proxy, {
       scope,
       port: 40000,
       ca: "CA",
@@ -3284,7 +3295,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const gid = f.workspaces.currentGws()!.id;
     f.tabs.goNthTab(0);
     await settle();
-    assert.equal(f.pages.shownBrowserTab(), undefined);
+    assert.equal(f.apps.pages.shownBrowserTab(), undefined);
     assert.equal(f.proxy.panel(), undefined);
     assert.equal(f.proxy.proxied(), false);
     f.tabs.goNthTab(1);
@@ -3308,10 +3319,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    assert.ok(f.pages.shownBrowserTab()?.proxy);
+    assert.ok(f.apps.pages.shownBrowserTab()?.proxy);
     f.commands.runCommand({ id: "proxy.stop" });
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.proxy, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.proxy, undefined);
     assert.equal(serve(LOCAL).proxy.size, 0);
     assert.equal(f.proxy.panel(), undefined);
   });
@@ -3409,11 +3420,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.commands.runCommand({ id: "proxy.panel" });
     await settle();
-    assert.ok(f.pages.shownBrowserTab()?.proxy);
+    assert.ok(f.apps.pages.shownBrowserTab()?.proxy);
     await f.sessions.disconnect(LOCAL);
     await settle();
     assert.notEqual(f.sessions.states()[LOCAL]?.kind, "connected");
-    assert.equal(f.pages.shownBrowserTab()?.proxy, undefined);
+    assert.equal(f.apps.pages.shownBrowserTab()?.proxy, undefined);
     assert.equal(f.proxy.panel(), undefined);
   });
   it("Workspace context（#607）：リーダーの r で今のワークスペースの一覧を開き、足す・消すと殻が覚える", async () => {
@@ -3469,7 +3480,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     on.f.workspaceContext.open(item);
     await settle();
     assert.equal(on.f.workspaceContext.dialog(), null);
-    assert.equal(on.f.pages.shownBrowserTab()?.url, item.url);
+    assert.equal(on.f.apps.pages.shownBrowserTab()?.url, item.url);
     assert.ok(
       on.f.workspaces
         .gws()
@@ -3648,7 +3659,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const gid = f.workspaces.currentGws()!.id;
     f.tabs.openBrowserTab("https://example.com/docs", "Docs");
     await settle();
-    assert.equal(f.pages.shownBrowserTab()?.url, "https://example.com/docs");
+    assert.equal(
+      f.apps.pages.shownBrowserTab()?.url,
+      "https://example.com/docs",
+    );
     f.workspaceContext.openDialog();
     assert.notEqual(
       f.workspaceContext.cannotDo(
@@ -3687,9 +3701,9 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const gid = f.workspaces.currentGws()!.id;
     f.commands.runCommand({ id: "browser.incognito" });
     await settle();
-    const t = f.pages.shownBrowserTab()!;
+    const t = f.apps.pages.shownBrowserTab()!;
     assert.equal(t.incognito, true);
-    f.browserTabs.setTabs((x) => ({
+    f.apps.browserTabs.setTabs((x) => ({
       ...x,
       tabs: x.tabs.map((y) =>
         y.id === t.id ? { ...y, url: "https://secret.example/" } : y,

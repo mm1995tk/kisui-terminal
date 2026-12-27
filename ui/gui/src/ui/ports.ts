@@ -3,6 +3,7 @@
 // （Tauri の無い所でも、偽物を渡せば部品を出せる）。
 import { createContext, useContext } from "solid-js";
 
+import type { TabAppsOs } from "../registry/tabApps.ts";
 import type { FeaturePorts } from "../features/compose.ts";
 import type { ClipboardOs } from "../features/clipboard/clipboardBridge.ts";
 import type { TransferOs } from "../features/file-transfer/transfer.ts";
@@ -11,6 +12,8 @@ import type { ShowOsNotification } from "../features/osNotify.ts";
 
 /** メインウィンドウが外に頼むこと。機能が使うもの（FeaturePorts）に、画面の部品が直に使うものを足す。 */
 export interface Ports extends FeaturePorts {
+  /** Tab に置く App（内蔵ブラウザ・DB）が頼むこと */
+  tabApps: TabAppsOs;
   /** OS のクリップボード */
   clipboard: ClipboardOs;
   /** ターミナルのファイル転送 */

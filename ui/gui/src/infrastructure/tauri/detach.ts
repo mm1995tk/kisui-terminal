@@ -26,6 +26,7 @@ export const tauriDetach: DetachOs = {
   },
   closePage: (tab) => invoke("browser_close", { tab: tab.id }),
   focusWindow: (label) => invoke("detached_window_focus", { label }),
+  focusMain: () => invoke("main_window_focus"),
   onRequest: (h) =>
     listen<DetachedAskEvent>("detached-request", (e) => h(e.payload)),
 };

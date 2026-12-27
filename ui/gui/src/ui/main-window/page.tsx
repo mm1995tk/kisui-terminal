@@ -51,12 +51,15 @@ import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
+import { tabAppSetup } from "../../registry/tabApps.ts";
 import {
   APP_VIEWS,
+  AppDialogs,
+  appWindowOf,
   createTabApps,
   FILE_APPS,
   PROGRAM_APP,
-} from "./content/apps/registry.tsx";
+} from "../../registry/views.tsx";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
 import {
@@ -64,7 +67,6 @@ import {
   openClipboardHistory,
 } from "./clipboard/ClipboardHistoryDialog.tsx";
 import { leaderPath, LeaderMenu } from "./commands/LeaderMenu.tsx";
-import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import type { WindowEls } from "./els.ts";
 import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
 import { MicDialog } from "./mic/MicDialog.tsx";
@@ -82,10 +84,8 @@ import { createSwitching } from "./sidebar/switcher/createSwitching.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
 import { ConfigError } from "./sessions/ConfigError.tsx";
-import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
 import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
 import { TabWindows, type OpenTabWindow } from "./tab-window/TabWindows.tsx";
-import { appWindowOf } from "./tab-window/appWindows.tsx";
 import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
 import { ContextAddDialog } from "./workspace-context/ContextAddDialog.tsx";
 
@@ -211,15 +211,11 @@ function MainWindow(props: {
     settings,
     sessions,
     terminals,
-    browserTabs,
-    browserKeys,
     workspaces,
-    pages,
-    db,
+    apps,
+    shownPage,
     appContextOf,
-    bookmarks,
     workspaceContext,
-    downloads,
     tabs,
     emptyTabs,
     tabPanes,
@@ -232,6 +228,7 @@ function MainWindow(props: {
     commands,
   } = createFeatures({
     ports,
+    tabApps: tabAppSetup(ports.tabApps),
     config: props.config,
     localTerminal: props.localTerminal,
     startupProblem: props.startupProblem,
@@ -329,48 +326,25 @@ function MainWindow(props: {
     focus: workspaces.focus,
     currentId: workspaces.currentId,
     workspaces: sessions.workspaces,
-    shownBrowserTab: pages.shownBrowserTab,
-    newTabShown: () => pages.newTabPageId() !== undefined,
-    shownDbTab: db.shownDbTab,
+    shownBrowserTab: shownPage,
+    newTabShown: () => shownPage()?.url === "",
+    shownDbTab: () => commands.shownTabKind() === "db",
     shownEmptyTab: tabs.shownEmptyTab,
     emptyShown: workspaces.currentEmpty,
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
   const tabApps = createTabApps({
-    db,
-    browser: browser
-      ? {
-          pages,
-          bookmarks,
-          focusUi,
-          views: {
-            os: ports.browser,
-            tabs: () => browserTabs.tabs().tabs,
-            shown: createMemo(() => {
-              // 1 つの Pane だけを出している間は、それだけ
-              const t = tabPanes.shown();
-              return (t?.refs ?? []).flatMap((r) =>
-                r.kind === "browser" &&
-                (!t?.zoomed || t.active === browserKey(r.id))
-                  ? (browserTabs.tabs().tabs.find((b) => b.id === r.id) ?? [])
-                  : [],
-              );
-            }),
-            active: () => pages.shownBrowserTab()?.id,
-            onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
-            zoom: scale.scale,
-            keys: () => interceptKeys(IS_MAC),
-            resolve: pages.resolveFor,
-            onError: (title, error) => setFocusError({ title, error }),
-            onOpened: pages.pageOpened,
-            onFailed: pages.pageFailed,
-            leaderOpen: () => leaderPath() !== null,
-            prepare: pages.preparing,
-            ground: () => els.ground,
-          },
-        }
-      : undefined,
+    apps,
+    os: ports.tabApps,
+    browser,
+    tabPanes,
+    focusUi,
+    setFocusError,
+    zoom: scale.scale,
+    keys: () => interceptKeys(IS_MAC),
+    leaderOpen: () => leaderPath() !== null,
+    ground: () => els.ground,
   });
   els.movePagesAhead = tabApps.movePagesAhead;
   createEffect(() => {
@@ -384,16 +358,16 @@ function MainWindow(props: {
     focusError,
     setFocusError,
     sessions,
-    downloads,
+    downloads: apps.downloads,
   });
   const keys = createGuiKeys({
     els,
     shell: ports.shell,
-    onTabKey: browser ? ports.browser.onTabKey : undefined,
+    onTabKey: apps.onPageKey,
     resizeMode: resize.resizeMode,
     resizeKey: resize.resizeKey,
-    shownBrowserTab: pages.shownBrowserTab,
-    shownDbTab: db.shownDbTab,
+    shownBrowserTab: shownPage,
+    shownDbTab: () => commands.shownTabKind() === "db",
     shownEmptyTab: tabs.shownEmptyTab,
     termGroup: terminals.termGroup,
     mixedShown: () => tabPanes.shown()?.mixed !== undefined,
@@ -497,7 +471,7 @@ function MainWindow(props: {
           contextOf={appContextOf}
           discardAsked={asks.discarding()}
           focus={workspaces.focus}
-          pages={pages}
+          pages={apps.pages}
           proxy={proxy}
           connected={(target) =>
             sessions.states()[target]?.kind === "connected"
@@ -538,14 +512,12 @@ function MainWindow(props: {
         beside={beside}
         accent={sessions.colors()[terminals.termTarget() ?? ""]}
         onResizeMode={() => resize.enterResize("panes")}
-        db={db}
+        apps={apps}
         labelOf={sessions.labelOf}
         connected={(t) => sessions.states()[t]?.kind === "connected"}
         mac={IS_MAC}
         onFocusAppSide={() => appSide.focus()}
         onDetach={() => commands.runCommand({ id: "tab.detach" })}
-        shownBrowserTab={pages.shownBrowserTab}
-        runBrowser={browserKeys.runBrowserOn}
       />
       <Show when={mascotPicking()}>
         <MascotDialog
@@ -567,11 +539,7 @@ function MainWindow(props: {
               (l) => l.current ?? undefined,
               () => undefined,
             ),
-          dbConnections: async () => {
-            await db.loadLocal();
-            const l = db.localDb();
-            return l && l.local.length + l.fixed.length;
-          },
+          dbConnections: apps.connectionCount,
         }}
         covered={machinesOpen() || mascotPicking()}
         onOpen={(d) => {
@@ -580,21 +548,11 @@ function MainWindow(props: {
           else {
             // 接続を選ぶと、そのタブに移る
             settings.close();
-            db.openPicker();
+            apps.db.openPicker();
           }
         }}
       />
-      <DbDialogs db={db} />
-      <Show when={bookmarks.bookmarkDialog()}>
-        <BookmarkDialog
-          own={bookmarks.bookmarks()}
-          firefox={bookmarks.firefoxBookmarks()}
-          failed={bookmarks.failed()}
-          onOpen={bookmarks.openBookmark}
-          onDelete={bookmarks.deleteBookmark}
-          onCancel={bookmarks.closeDialog}
-        />
-      </Show>
+      <AppDialogs apps={apps} />
       <Show when={workspaceContext.dialog()} keyed>
         {(d) => (
           <WorkspaceContextDialog
@@ -626,10 +584,10 @@ function MainWindow(props: {
       <ClipboardHistoryDialog />
       <TransferDialog />
       <MicDialog />
-      <CopiedToast overPage={!!pages.shownBrowserTab()} />
-      <ScaleToast overPage={!!pages.shownBrowserTab()} />
+      <CopiedToast overPage={!!shownPage()} />
+      <ScaleToast overPage={!!shownPage()} />
       <Show when={resize.resizeBarState()}>
-        {(s) => <ResizeBar state={s()} overPage={!!pages.shownBrowserTab()} />}
+        {(s) => <ResizeBar state={s()} overPage={!!shownPage()} />}
       </Show>
       <LeaderMenu
         mascot={mascot}

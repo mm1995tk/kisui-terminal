@@ -48,7 +48,7 @@ export interface CommandUi {
   openPanes(): void;
   /**
    * キーを向けているペインの App の Dialog を出す（リーダーの a）。kind は、そのペインの種類。Dialog の無い App なら、出さずに false
-   * （どの App に Dialog があるかは、画面の表が持つ。ui/main-window/tab-window/appWindows.tsx）
+   * （どの App に Dialog があるかは、App の登録表が持つ。registry/views.tsx）
    */
   openAppWindow(kind: TabKind): boolean;
   /** クリップボードの履歴の Dialog を出す */

@@ -41,6 +41,7 @@ function setup() {
     },
     closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
+    focusMain: async () => {},
     onRequest: async (h) => {
       request = h;
       return () => {};
@@ -179,6 +180,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
           },
           closePage: async () => {},
           focusWindow: async (l) => void calls.push(`raise ${l}`),
+          focusMain: async () => {},
           onRequest: async (h) => {
             request = h;
             return () => {};
