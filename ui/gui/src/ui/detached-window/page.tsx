@@ -293,6 +293,7 @@ export function DetachedWindowPage(props: {
   const tabPanes = createTabPanes({
     workspaces: tab.workspaces,
     browserTabs: tab.browserTabs,
+    shownPages: tab.shownPages,
     groupOf,
     termZoom: {
       zoomed: (t, ws) => zoom() && canZoom(t, ws),

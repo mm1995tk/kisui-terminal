@@ -34,6 +34,7 @@ function setup(tab: { id: string } | undefined) {
     detach: stub(),
     terminals: stub(),
     browserTabs: stub(),
+    shownPages: stub(),
     pages: stub(),
     db: stub({
       shownDbTab: () => tab,
@@ -187,6 +188,7 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
       }),
       terminals: stub(),
       browserTabs: stub(),
+      shownPages: stub(),
       pages: stub({
         shownBrowserTab: () => (shown.browser ? "b1" : undefined),
       }),

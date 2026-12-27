@@ -15,12 +15,12 @@ import {
   removeEmptyTab,
   renamePage,
   setEmptyTarget,
-  shownEmpty,
   termKey,
   type EmptyRef,
   type Gws,
   type GwsState,
   type TabRef,
+  shownPage,
 } from "./model.ts";
 
 const term = (id: string): TabRef => ({
@@ -110,10 +110,10 @@ describe("空のタブの記録", () => {
   it("出すと覚えている空のタブを出す。ターミナルのタブがあって、覚えていなければ出さない", () => {
     const g = gws("g1", [term("1"), empty("e1")]);
     const none = () => false;
-    assert.equal(shownEmpty(g, "e1", none)?.id, "e1");
-    assert.equal(shownEmpty(g, undefined, none), undefined);
+    assert.equal(shownPage(g, "e1", none)?.id, "e1");
+    assert.equal(shownPage(g, undefined, none), undefined);
     assert.equal(
-      shownEmpty(gws("g2", [empty("e2")]), undefined, none)?.id,
+      shownPage(gws("g2", [empty("e2")]), undefined, none)?.id,
       "e2",
     );
   });

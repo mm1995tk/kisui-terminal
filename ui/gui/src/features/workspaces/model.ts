@@ -4,7 +4,7 @@
 // ここでは「ターミナルのタブ」1 つになる。GUI のワークスペースは、マシンをまたいで、ターミナルのタブと内蔵ブラウザのタブと
 // DB のタブ（#347）と、まだ Pane の無い空のタブを束ねる。ターミナルのタブでないもの（ブラウザ・DB・空のタブ）を、ここでは「ページのタブ」と呼ぶ：
 // 選ぶと、グリッドの場所すべてがそのタブの画面になる。ワークスペースごとにどのページのタブを出しているかは、
-// apps/browser/features/tabs.ts の views が、タブの id で持つ（ページのタブの id は、種類をまたいで重ならない。newDbTabId・newEmptyTabId）。
+// shownPages.ts の Views が、タブの id で持つ（ページのタブの id は、種類をまたいで重ならない。newDbTabId・newEmptyTabId）。
 // ターミナルのタブは 1 つも無くてよい（ブラウザのタブだけのワークスペース。#257）。タブが 1 つも無くてもよい（空のワークスペース。#307）。
 // 最後のタブを閉じても、ワークスペースは残す（名前・id・並び順を保つ）。並びから外すのは、ワークスペースを閉じる操作（removeGws）だけ。
 // 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（置き場は webview の localStorage）。
@@ -404,7 +404,7 @@ export function setActiveTerm(
 
 /**
  * ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）。view は、ワークスペースが出すと覚えているページのタブの id
- * （apps/browser/features/tabs.ts の views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
+ * （shownPages.ts の Views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
  * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（ほかのページのタブは、記録にあればある）。
  * 画面に出すページ（apps/browser/features/pages.ts・apps/db/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
  */
@@ -423,36 +423,6 @@ export function shownPage(
   if (v) return v;
   if (termsOf(g).length > 0) return undefined;
   return pages[0];
-}
-
-/** ワークスペース g が今出しているブラウザのタブの id（shownPage がブラウザのタブのとき）。引数は shownPage と同じ。 */
-export function shownBrowserId(
-  g: Gws,
-  view: string | undefined,
-  hasBrowser: (id: string) => boolean,
-): string | undefined {
-  const p = shownPage(g, view, hasBrowser);
-  return p?.kind === "browser" ? p.id : undefined;
-}
-
-/** ワークスペース g が今出している空のタブ（shownPage が空のタブのとき）。引数は shownPage と同じ。 */
-export function shownEmpty(
-  g: Gws,
-  view: string | undefined,
-  hasBrowser: (id: string) => boolean,
-): EmptyRef | undefined {
-  const p = shownPage(g, view, hasBrowser);
-  return p?.kind === "empty" ? p : undefined;
-}
-
-/** ワークスペース g が今出している DB のタブ（shownPage が DB のタブのとき）。引数は shownPage と同じ。 */
-export function shownDb(
-  g: Gws,
-  view: string | undefined,
-  hasBrowser: (id: string) => boolean,
-): DbRef | undefined {
-  const p = shownPage(g, view, hasBrowser);
-  return p?.kind === "db" ? p : undefined;
 }
 
 /**

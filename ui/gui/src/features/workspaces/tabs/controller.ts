@@ -15,15 +15,7 @@ import {
 
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
-import {
-  addTab,
-  closeTab,
-  dropView,
-  moveView,
-  newTabId,
-  showTab,
-  showView,
-} from "#apps/browser/features/tabs.ts";
+import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import type { DbTabs } from "#apps/db/features/controller.ts";
 import type { ReportProblem } from "../../problem.ts";
@@ -36,6 +28,7 @@ import {
 } from "../../sessions/closing.ts";
 import type { AskPlace, CloseAsk, CloseLoss } from "../closeAsk.ts";
 import type { Workspaces } from "../controller.ts";
+import type { ShownPages } from "../shownPages.ts";
 import {
   addBrowser,
   addTerm,
@@ -59,9 +52,6 @@ import {
   renamePage,
   repTerm,
   setActiveTerm,
-  shownEmpty,
-  shownPage,
-  shownTabKey,
   steppableTabs,
   termKey,
   termsOf,
@@ -91,6 +81,8 @@ export function createTabs(deps: {
   sessions: Sessions;
   workspaces: Workspaces;
   browserTabs: BrowserTabs;
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: ShownPages;
   pages: Pick<Pages, "shownBrowserTab" | "openNewTab" | "openUrlTab">;
   /** DB のタブ（#347） */
   db: Pick<DbTabs, "shownDbTab">;
@@ -126,6 +118,7 @@ export function createTabs(deps: {
     currentTarget,
   } = deps.workspaces;
   const { tabs, setTabs } = deps.browserTabs;
+  const { shownPages } = deps;
   const { shownBrowserTab, openNewTab } = deps.pages;
 
   /**
@@ -139,6 +132,7 @@ export function createTabs(deps: {
       g && shownIdOf(g) === id ? after(g, browserKey(id), back) : undefined;
     // ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを伝える画面を出す）
     setTabs((s) => closeTab(s, id));
+    shownPages.drop(id);
     setGws((x) => removeBrowser(x, id));
     if (g && next) activateTab(g.id, next);
   }
@@ -149,7 +143,7 @@ export function createTabs(deps: {
   function removeDbTab(id: string) {
     const g = gwsOfDb(untrack(gws), id);
     const next = g && shownIdOf(g) === id ? after(g, dbKey(id)) : undefined;
-    setTabs((s) => dropView(s, id));
+    shownPages.drop(id);
     setGws((x) => removeDb(x, id));
     if (g && next) activateTab(g.id, next);
   }
@@ -157,7 +151,7 @@ export function createTabs(deps: {
   function removeEmpty(id: string) {
     const g = gwsOfTab(untrack(gws), emptyKey(id));
     const next = g && shownIdOf(g) === id ? after(g, emptyKey(id)) : undefined;
-    setTabs((s) => dropView(s, id));
+    shownPages.drop(id);
     setGws((x) => removeEmptyTab(x, id));
     if (g && next) activateTab(g.id, next);
   }
@@ -165,16 +159,12 @@ export function createTabs(deps: {
   const shownEmptyTab = createMemo((): EmptyRef | undefined => {
     const g = currentGws();
     if (!g) return undefined;
-    const t = tabs();
-    return shownEmpty(g, t.views[g.id], (id) =>
-      t.tabs.some((x) => x.id === id),
-    );
+    const p = shownPages.pageOf(g);
+    return p?.kind === "empty" ? p : undefined;
   });
   /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。model.ts の shownPage）。 */
   function shownIdOf(g: Gws): string | undefined {
-    const t = untrack(tabs);
-    return shownPage(g, t.views[g.id], (id) => t.tabs.some((x) => x.id === id))
-      ?.id;
+    return untrack(() => shownPages.pageOf(g))?.id;
   }
 
   /**
@@ -190,11 +180,7 @@ export function createTabs(deps: {
       toTerminal(gid, () => switchWorkspace(ref.target, ref.ws));
       return;
     }
-    setTabs((s) =>
-      ref.kind === "browser"
-        ? showTab(s, gid, ref.id)
-        : showView(s, gid, ref.id),
-    );
+    shownPages.show(gid, ref);
     if (inside) {
       deps.workspaces.chosen();
       focusTerminal();
@@ -214,7 +200,7 @@ export function createTabs(deps: {
   function toTerminal(gid: string, go: () => Promise<unknown>) {
     batch(() => {
       setHeading((n) => n + 1);
-      setTabs((s) => showTab(s, gid, null));
+      shownPages.show(gid, null);
     });
     void go().finally(() => setHeading((n) => n - 1));
   }
@@ -400,7 +386,7 @@ export function createTabs(deps: {
    * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
-   * 変わらず、出るものは記録から決まる（model.ts の passActiveTerm と shownBrowserId）。
+   * 変わらず、出るものは記録から決まる（model.ts の passActiveTerm と shownPage）。
    */
   async function closeTermTabNow(
     target: string,
@@ -635,7 +621,7 @@ export function createTabs(deps: {
       "err.tab.add",
       (id) => {
         setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id)));
-        setTabs((t) => showTab(t, gid, null));
+        shownPages.show(gid, null);
       },
       dir,
       name,
@@ -760,8 +746,8 @@ export function createTabs(deps: {
           if (back && shownKeyOf(g) !== refKey(back)) {
             if (back.kind === "term") {
               setGws((x) => setActiveTerm(x, back.target, back.ws));
-              setTabs((s) => showTab(s, g.id, null));
-            } else setTabs((s) => showView(s, g.id, back.id));
+              shownPages.show(g.id, null);
+            } else shownPages.show(g.id, back);
           }
           if (back && untrack(currentGws)?.id === g.id) focusTerminal();
         }
@@ -771,10 +757,7 @@ export function createTabs(deps: {
   );
   /** ワークスペース g が出しているタブの key（model.ts の shownTabKey）。 */
   function shownKeyOf(g: Gws): string | undefined {
-    const t = untrack(tabs);
-    return shownTabKey(g, t.views[g.id], (id) =>
-      t.tabs.some((x) => x.id === id),
-    );
+    return untrack(() => shownPages.keyOf(g));
   }
   /**
    * 閉じたコマンドのタブの前に出していたタブ ref へ戻る。今いるワークスペースなら、そのタブを出してキーを向ける（activateTab）。
@@ -793,8 +776,8 @@ export function createTabs(deps: {
     }
     if (ref.kind === "term") {
       setGws((x) => setActiveTerm(x, ref.target, ref.ws));
-      setTabs((s) => showTab(s, gid, null));
-    } else setTabs((s) => showView(s, gid, ref.id));
+      shownPages.show(gid, null);
+    } else shownPages.show(gid, ref);
   }
 
   /** newTerminalTabAt・newCommandTabAt の共通の部分。 */
@@ -824,7 +807,7 @@ export function createTabs(deps: {
         if (back !== undefined)
           returnOnClose.set(termKey(target, id), { gid, back });
         setGws((x) => addTerm(x, gid, target, id));
-        setTabs((t) => showTab(t, gid, null));
+        shownPages.show(gid, null);
       },
       undefined,
       undefined,
@@ -900,8 +883,9 @@ export function createTabs(deps: {
     const id = newTabId();
     batch(() => {
       setTabs((s) =>
-        addTab(s, { id, target: o.target, workspace: o.ws, url, title }, g.id),
+        addTab(s, { id, target: o.target, workspace: o.ws, url, title }),
       );
+      shownPages.show(g.id, { kind: "browser", id });
       setGws((x) => addBrowser(x, g.id, id));
     });
     return true;
@@ -985,30 +969,26 @@ export function createTabs(deps: {
       setGws(next);
       return true;
     }
-    const t = untrack(tabs);
-    const has = (id: string) => t.tabs.some((x) => x.id === id);
     // 種類の違う Pane を並べた Tab は、中身ごと移す。移動先では、最後にキーを向けていた中身にキーを向ける
-    const was = shownTabKey(from, t.views[from.id], has);
+    const was = shownKeyOf(from);
     const shownIn = d.refs.find((r) => refKey(r) === was);
     const show = mode === "go" || shownIn !== undefined;
     const ref = shownIn ?? landIn(d);
     // 移動先が出していたページのタブ（ターミナルのタブが無くて、覚えずに出していたものも）。移したタブを出さないなら、これを出し続ける
-    const destPage = shownPage(dest, t.views[to], has)?.id;
+    const destPage = shownIdOf(dest);
     batch(() => {
       setGws(
         show && ref.kind === "term"
           ? setActiveTerm(next, ref.target, ref.ws)
           : next,
       );
-      setTabs((v) =>
-        moveView(v, {
-          tab: ref.kind === "term" ? null : ref.id,
-          from: from.id,
-          to,
-          show,
-          destShown: destPage,
-        }),
-      );
+      shownPages.move({
+        tab: ref.kind === "term" ? null : ref.id,
+        from: from.id,
+        to,
+        show,
+        destShown: destPage,
+      });
       if (mode === "go")
         enter(
           to,

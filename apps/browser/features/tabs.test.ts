@@ -4,16 +4,11 @@ import { describe, it } from "node:test";
 import {
   addTab,
   closeTab,
-  dropView,
   EMPTY_TABS,
   fromStored,
-  moveView,
   newTabId,
   normalizeUrl,
   urlOrSearch,
-  shownTab,
-  showTab,
-  showView,
   tabTitle,
   toStored,
   updateTab,
@@ -30,110 +25,18 @@ const tab = (id: string, workspace = "w1", target = "@local"): BrowserTab => ({
   title: "",
 });
 
-/** ワークスペース g1 に a・b・c、g2 に d（どれも出していない）。 */
-function three(): TabsState {
-  let s = EMPTY_TABS;
-  for (const [t, g] of [
-    [tab("a"), "g1"],
-    [tab("b"), "g1"],
-    [tab("c"), "g1"],
-    [tab("d", "w2"), "g2"],
-  ] as const)
-    s = addTab(s, t, g);
-  return showTab(showTab(s, "g1", null), "g2", null);
-}
+/** a・b・c・d。 */
+const three = (): TabsState =>
+  [tab("a"), tab("b"), tab("c"), tab("d", "w2")].reduce(addTab, EMPTY_TABS);
 
 describe("内蔵ブラウザのタブ", () => {
-  it("足したタブをそのワークスペースで出す。ワークスペースが分からなければ、足すだけ", () => {
-    const s = addTab(EMPTY_TABS, tab("a"), "g1");
-    assert.equal(shownTab(s, "g1")?.id, "a");
-    assert.equal(shownTab(s, "g2"), undefined);
-    const t = addTab(EMPTY_TABS, tab("b"));
-    assert.equal(t.tabs.length, 1);
-    assert.deepEqual(t.views, {});
-  });
-
-  it("出すものを替える。ターミナルのタブ（null）に戻せる。無いタブは出さない", () => {
-    let s = showTab(three(), "g1", "b");
-    assert.equal(shownTab(s, "g1")?.id, "b");
-    // ほかのワークスペースの表示は変えない
-    assert.equal(shownTab(s, "g2"), undefined);
-    s = showTab(s, "g1", null);
-    assert.equal(shownTab(s, "g1"), undefined);
-    assert.equal(showTab(s, "g1", "nope"), s);
-    assert.equal(showTab(s, "g1", null), s);
-  });
-
-  it("タブを閉じると、そのタブを出していたワークスペースはターミナルのタブに戻る", () => {
-    let s = showTab(three(), "g1", "b");
-    s = closeTab(s, "b");
-    assert.equal(shownTab(s, "g1"), undefined);
+  it("閉じると外れる。無いタブなら、同じものを返す", () => {
+    const s = closeTab(three(), "b");
     assert.deepEqual(
       s.tabs.map((t) => t.id),
       ["a", "c", "d"],
     );
-    // 出していないタブを閉じても、表示は変えない
-    let t = showTab(three(), "g1", "a");
-    t = closeTab(t, "c");
-    assert.equal(shownTab(t, "g1")?.id, "a");
-    assert.equal(closeTab(t, "nope"), t);
-  });
-
-  it("ブラウザのタブを別のワークスペースへ移したら、移動元は出すのをやめ、show のときだけ移動先で出す。タブの中身は変えない（#308）", () => {
-    const s = showTab(three(), "g1", "b");
-    const shown = moveView(s, { tab: "b", from: "g1", to: "g2", show: true });
-    assert.equal(shownTab(shown, "g1"), undefined);
-    assert.equal(shownTab(shown, "g2")?.id, "b");
-    // タブの中身（開いたときのマシンとワークスペース・URL）と並びは同じもの
-    assert.equal(shown.tabs, s.tabs);
-    assert.deepEqual(toStored(shown), toStored(s));
-    const hidden = moveView(s, {
-      tab: "b",
-      from: "g1",
-      to: "g2",
-      show: false,
-    });
-    assert.equal(shownTab(hidden, "g1"), undefined);
-    assert.equal(shownTab(hidden, "g2"), undefined);
-    // 移動元が出していないタブを移しても、移動元の表示は変えない
-    assert.equal(
-      moveView(s, { tab: "a", from: "g1", to: "g2", show: false }),
-      s,
-    );
-  });
-
-  it("出さずに移すときは、移動先が出していたブラウザのタブを覚えさせる（覚えずに最初のタブを出していたワークスペースの先頭に入れても、出すタブが替わらない）", () => {
-    // g2 はブラウザのタブ d だけで、出すタブを覚えていない（最初のブラウザのタブ d を出している）
-    const s = three();
-    const z = moveView(s, {
-      tab: "a",
-      from: "g1",
-      to: "g2",
-      show: false,
-      destShown: "d",
-    });
-    assert.equal(shownTab(z, "g2")?.id, "d");
-    // ターミナルのタブを移したとき（tab が null）も同じ
-    const t = moveView(s, {
-      tab: null,
-      from: "g1",
-      to: "g2",
-      show: false,
-      destShown: "d",
-    });
-    assert.equal(shownTab(t, "g2")?.id, "d");
-    // 移動先がターミナルのタブを出していた（destShown が無い）なら、何も覚えさせない
-    assert.equal(
-      moveView(s, { tab: null, from: "g1", to: "g2", show: false }),
-      s,
-    );
-  });
-
-  it("ターミナルのタブを移して出すときは、移動先が覚えているブラウザのタブを外す。移動元の表示は変えない", () => {
-    const s = showTab(showTab(three(), "g1", "b"), "g2", "d");
-    const z = moveView(s, { tab: null, from: "g1", to: "g2", show: true });
-    assert.equal(shownTab(z, "g2"), undefined);
-    assert.equal(shownTab(z, "g1")?.id, "b");
+    assert.equal(closeTab(s, "nope"), s);
   });
 
   it("URL と題を書き換える。変わらなければ同じものを返す", () => {
@@ -191,13 +94,12 @@ describe("内蔵ブラウザのタブ", () => {
     assert.equal(tabTitle({ ...t, title: "" }), "a.example");
   });
 
-  it("覚える形に直して戻すと、タブが戻る。畳んだ印は殻に書かない。表示はターミナルから始める", () => {
-    const s = showTab(three(), "g1", "a");
+  it("覚える形に直して戻すと、タブが戻る。畳んだ印は殻に書かない", () => {
+    const s = three();
     const stored = toStored(s);
     assert.deepEqual(stored.collapsed, []);
     const back = fromStored(JSON.parse(JSON.stringify(stored)));
     assert.deepEqual(back.tabs, s.tabs);
-    assert.deepEqual(back.views, {});
   });
 
   it("表示の大きさ（#205）はタブごとに覚え、百分率で書く。元の大きさと選べない値は書かない・読まない", () => {
@@ -397,24 +299,5 @@ describe("URL バー（#232）：URL か検索語か", () => {
       "https://user:pw@a.example/",
     ])
       assert.equal(urlOrSearch(bad), null, JSON.stringify(bad));
-  });
-});
-
-describe("DB のタブを出す views（#347）", () => {
-  it("showView はブラウザのタブでない id（DB のタブ）も書ける。showTab は書かない", () => {
-    const s = three();
-    assert.equal(showTab(s, "g1", "db1"), s);
-    const v = showView(s, "g1", "db1");
-    assert.equal(v.views.g1, "db1");
-    assert.equal(shownTab(v, "g1"), undefined);
-    assert.equal(showView(v, "g1", "db1"), v);
-  });
-
-  it("dropView は、その id を出しているワークスペースをターミナルのタブに戻す。出していなければそのまま", () => {
-    const s = showView(showView(three(), "g1", "db1"), "g2", "d");
-    const d = dropView(s, "db1");
-    assert.deepEqual(d.views, { g2: "d" });
-    assert.equal(dropView(d, "db1"), d);
-    assert.equal(d.tabs, s.tabs);
   });
 });

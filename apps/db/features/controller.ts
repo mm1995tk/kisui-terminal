@@ -28,6 +28,7 @@ import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
+import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
 import {
   addDb,
   dbRefLabel,
@@ -36,8 +37,6 @@ import {
   gwsOfTab,
   newDbTabId,
   refKey,
-  shownDb,
-  shownTabKey,
   type DbRef,
   type GwsState,
   type TabRef,
@@ -147,13 +146,8 @@ export function createDbTabs(deps: {
   store: KeyValueStore | undefined;
   sessions: Sessions;
   workspaces: Workspaces;
-  /** ワークスペースごとに出しているタブの記録（ブラウザのタブの持ち物。ここでは、どれを出しているかだけを読む） */
-  browserTabs: {
-    tabs: () => {
-      tabs: readonly { id: string }[];
-      views: Readonly<Record<string, string>>;
-    };
-  };
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: Pick<ShownPages, "pageOf" | "keyOf">;
   /** ワークスペース gid のタブ ref を出す（features/workspaces/tabs/controller.ts の activateTab） */
   activateTab: (gid: string, ref: TabRef) => void;
   /** 今使っているペイン（DB のタブを出していれば SQL の入力欄）にキーを向ける */
@@ -172,24 +166,21 @@ export function createDbTabs(deps: {
   const { store, focusTerminal } = deps;
   const { sessions, states, targets, labelOf, colors } = deps.sessions;
   const { gws, setGws, currentGws, cannot } = deps.workspaces;
-  const { tabs } = deps.browserTabs;
+  const { shownPages } = deps;
 
   /** 今のワークスペースで出している DB のタブ。ほかのタブを出していれば undefined。 */
   const shownDbTab = createMemo(() => {
     const g = currentGws();
     if (!g) return undefined;
-    const t = tabs();
-    return shownDb(g, t.views[g.id], (id) => t.tabs.some((x) => x.id === id));
+    const p = shownPages.pageOf(g);
+    return p?.kind === "db" ? p : undefined;
   });
 
   /** 今出している Tab に並んでいる DB のタブ（キーを向けていない Pane も。サイドバーの木は、どの Pane にキーがあっても出る） */
   const visibleDbTabs = createMemo((): readonly DbRef[] => {
     const g = currentGws();
     if (!g) return [];
-    const t = tabs();
-    const key = shownTabKey(g, t.views[g.id], (id) =>
-      t.tabs.some((x) => x.id === id),
-    );
+    const key = shownPages.keyOf(g);
     const shown = key === undefined ? undefined : displayTabOf(g, key);
     return shown?.refs.filter((r) => r.kind === "db") ?? [];
   });

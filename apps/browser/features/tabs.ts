@@ -1,12 +1,12 @@
-// 内蔵ブラウザのタブ（#202）の、並びと、どれを出しているか。DOM も Tauri も使わない（node --test で確かめられる）。
+// 内蔵ブラウザのタブ（#202）の中身。DOM も Tauri も使わない（node --test で確かめられる）。
 //
 // タブは GUI のワークスペース（features/workspaces/model.ts）に属する。ワークスペースの中の並びは、ターミナルのタブと混ぜて features/workspaces/model.ts が持つ。
-// ここは、タブの中身（URL・題・表示の大きさ）と、ワークスペースごとに出しているタブ（views）を持つ。
+// ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shownPages.ts が持つ。
 // タブを選ぶと、グリッドの画面すべてがそのページになり、ターミナルのタブを選ぶと、ターミナルのグリッドになる。
 // タブは、開いたときのターミナルのタブのマシン（target）とワークスペース（workspace）を覚える（リモートの localhost の中継で使う。#203。
 // 持ち主のワークスペースが分からなくなったタブを、そのターミナルのタブのワークスペースに入れるのにも使う）。
 // 開いていたタブ（ワークスペースと URL）は、殻がデータのフォルダに覚える（browser.rs の StoredTabs と同じ形。畳んだ印は GUI のワークスペースが覚えるので、
-// collapsed は空で書く）。どれを出していたか（views）は覚えない（起動したときは、どのワークスペースもターミナルから始める）。
+// collapsed は空で書く）。
 // シークレットのタブ（#204）は覚えない（閉じるとログインが消え、再起動しても戻さない）。
 
 import { T } from "#gui/i18n/index.ts";
@@ -88,15 +88,10 @@ export interface BrowserTab {
   ask?: PageAsk;
 }
 
-/** タブ全部と、ワークスペースごとの表示。 */
+/** タブ全部。 */
 export interface TabsState {
   /** 開いた順 */
   tabs: readonly BrowserTab[];
-  /**
-   * ワークスペースの id（features/workspaces/model.ts）→ 出しているページのタブの id。無ければターミナルのタブを出している。
-   * ページのタブは、ブラウザのタブか DB のタブ（#347。id は "db" で始まり、ブラウザのタブの id と重ならない）。DB のタブを出すときは showView で書く
-   */
-  views: Readonly<Record<string, string>>;
 }
 
 /** 殻が覚える形（browser.rs の StoredTabs）。 */
@@ -115,96 +110,19 @@ export interface StoredTabs {
 }
 
 /** タブが 1 つも無い、初めの状態。 */
-export const EMPTY_TABS: TabsState = { tabs: [], views: {} };
+export const EMPTY_TABS: TabsState = { tabs: [] };
 
-/** ワークスペース gws で出しているタブ。ターミナルのタブを出していれば undefined。 */
-export function shownTab(s: TabsState, gws: string): BrowserTab | undefined {
-  const id = s.views[gws];
-  return id === undefined ? undefined : s.tabs.find((t) => t.id === id);
-}
+/** タブを足す。 */
+export const addTab = (s: TabsState, tab: BrowserTab): TabsState => ({
+  ...s,
+  tabs: [...s.tabs, tab],
+});
 
-/** ワークスペースで出すものを替える（null はターミナルのタブ）。 */
-export function showTab(
-  s: TabsState,
-  gws: string,
-  id: string | null,
-): TabsState {
-  if (id !== null && !s.tabs.some((t) => t.id === id)) return s;
-  return showView(s, gws, id);
-}
-
-/**
- * ワークスペースで出すものを、ページのタブ id に替える（null はターミナルのタブ）。id がブラウザのタブかは確かめない
- * （DB のタブ（#347）を出すときに使う。そのタブがあるかは、呼ぶ側が確かめる）。
- */
-export function showView(
-  s: TabsState,
-  gws: string,
-  id: string | null,
-): TabsState {
-  const views = { ...s.views };
-  if (id === null) {
-    if (!(gws in views)) return s;
-    delete views[gws];
-  } else {
-    if (views[gws] === id) return s;
-    views[gws] = id;
-  }
-  return { ...s, views };
-}
-
-/**
- * タブを、ワークスペース from から to へ移したときの、表示（views）の書き換え（#308。所属と並びは features/workspaces/model.ts の moveTabTo）。
- * tab は移したブラウザのタブの id。ターミナルのタブを移したときは null。
- * - from がそのブラウザのタブを出していたなら、出すのをやめる（from は、ターミナルのタブを出す。無ければ、残りの最初のブラウザのタブ）。
- * - show なら、to で移したタブを出す（ターミナルのタブなら、to が覚えているブラウザのタブを外す）。
- * - show でなければ、to が出しているものを変えない。destShown は、移す前に to が出していたブラウザのタブ（覚えずに出していたものも。
- *   ターミナルのタブを出していれば undefined）。それを覚えさせる。覚えさせないと、ブラウザのタブだけのワークスペースは
- *   「最初のブラウザのタブ」か、入ってきたターミナルのタブを出すので、先頭に入れたタブ・移したターミナルのタブに替わってしまう。
- * タブの中身（URL・開いたときのマシンとワークスペース）は変えない（リモートの localhost の中継元は、開いたときのマシンのまま）。
- * DB のタブ（#347）も、tab にその id を渡せば同じに動く（tab と destShown は、記録にあるページのタブだと呼ぶ側が確かめたもの）。
- */
-export function moveView(
-  s: TabsState,
-  p: {
-    tab: string | null;
-    from: string;
-    to: string;
-    show: boolean;
-    destShown?: string;
-  },
-): TabsState {
-  const left =
-    p.tab !== null && s.views[p.from] === p.tab ? showView(s, p.from, null) : s;
-  if (p.show) return showView(left, p.to, p.tab);
-  return p.destShown === undefined ? left : showView(left, p.to, p.destShown);
-}
-
-/** ページのタブ id を出しているワークスペースを、ターミナルのタブに戻す（DB のタブを閉じたとき。#347）。 */
-export function dropView(s: TabsState, id: string): TabsState {
-  if (!Object.values(s.views).includes(id)) return s;
-  return {
-    ...s,
-    views: Object.fromEntries(
-      Object.entries(s.views).filter(([, v]) => v !== id),
-    ),
-  };
-}
-
-/** タブを足し、ワークスペース gws でそれを出す（gws が分からなければ、足すだけ）。 */
-export function addTab(s: TabsState, tab: BrowserTab, gws?: string): TabsState {
-  const next = { ...s, tabs: [...s.tabs, tab] };
-  return gws === undefined ? next : showTab(next, gws, tab.id);
-}
-
-/**
- * タブを閉じる。出していたワークスペースは、ターミナルのタブに戻る（次に何を出すかは、閉じる前に呼ぶ側が決めて showTab で替える。
- * ふつうのブラウザで今のタブを閉じたときと同じに、同じワークスペースの次のタブを出す。features/workspaces/model.ts の after）。
- */
-export function closeTab(s: TabsState, id: string): TabsState {
-  if (!s.tabs.some((t) => t.id === id)) return s;
-  return { ...dropView(s, id), tabs: s.tabs.filter((t) => t.id !== id) };
-}
+/** タブを閉じる。 */
+export const closeTab = (s: TabsState, id: string): TabsState =>
+  s.tabs.some((t) => t.id === id)
+    ? { ...s, tabs: s.tabs.filter((t) => t.id !== id) }
+    : s;
 
 /** タブの URL・題・表示の大きさ・favicon・プロキシ・Detached Window にあるか・問いを書き換える（ページが変わった・通し始めた・やめた・移した・戻した・問いが出た）。同じなら s をそのまま返す。 */
 export function updateTab(
@@ -284,7 +202,7 @@ export function toStored(s: TabsState): StoredTabs {
   };
 }
 
-/** 殻が覚えていたもの。形の違うもの・重なりは捨てる。どれもターミナルのタブから始める。 */
+/** 殻が覚えていたもの。形の違うもの・重なりは捨てる。 */
 export function fromStored(v: unknown): TabsState {
   if (typeof v !== "object" || v === null) return EMPTY_TABS;
   const o = v as Partial<StoredTabs>;
@@ -309,7 +227,7 @@ export function fromStored(v: unknown): TabsState {
         ...zoomOf(t.zoom),
       });
   }
-  return { tabs, views: {} };
+  return { tabs };
 }
 
 /** 子の webview のラベルに使える id か（browser.rs の valid_tab と同じ）。 */

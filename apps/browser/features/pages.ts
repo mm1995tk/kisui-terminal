@@ -26,11 +26,11 @@ import {
   type OpenUrlExternally,
 } from "#gui/features/urlOpen.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
+import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
 import {
   addBrowser,
   gwsOfBrowser,
   gwsOfTerm,
-  shownBrowserId,
 } from "#gui/features/workspaces/model.ts";
 import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
 import { toLoadError } from "./loadError.ts";
@@ -63,6 +63,7 @@ export function createPages(deps: {
   /** macOS か（URL のクリックの修飾キーを決める） */
   mac: boolean;
   browserTabs: BrowserTabs;
+  shownPages: Pick<ShownPages, "pageOf" | "show">;
   workspaces: Workspaces;
   /** 設定に書いたマシン（URL のホストに書く名前を決める。machineHost.ts） */
   machines: () => readonly NamedMachine[];
@@ -105,15 +106,16 @@ export function createPages(deps: {
     answerTab,
   } = deps.os;
   const { tabs, setTabs } = deps.browserTabs;
+  const { shownPages } = deps;
   const { focus, gws, setGws, currentGws, cannot } = deps.workspaces;
   /** 今のワークスペースで出しているブラウザのタブ。ターミナルのタブを出していれば undefined。 */
   const shownBrowserTab = createMemo(() => {
     const g = currentGws();
     if (!deps.browser || !g) return undefined;
-    const id = shownBrowserId(g, tabs().views[g.id], (x) =>
-      tabs().tabs.some((t) => t.id === x),
-    );
-    return id === undefined ? undefined : tabs().tabs.find((t) => t.id === id);
+    const p = shownPages.pageOf(g);
+    return p?.kind === "browser"
+      ? tabs().tabs.find((t) => t.id === p.id)
+      : undefined;
   });
   /**
    * 出していなくても、今ページを作ってほしいタブの id（次の起動で Detached Window に開き直すタブ。#616）。画面（pageViews）が作り、
@@ -278,8 +280,11 @@ export function createPages(deps: {
     const gid = gwsOfTerm(untrack(gws), target, ws)?.id;
     // tabs と gws は batch でまとめて書き換える（#416。openNewTab の注を見る）
     batch(() => {
-      setTabs((s) => addTab(s, tab, gid));
-      if (gid) setGws((g) => addBrowser(g, gid, tab.id));
+      setTabs((s) => addTab(s, tab));
+      if (gid) {
+        shownPages.show(gid, { kind: "browser", id: tab.id });
+        setGws((g) => addBrowser(g, gid, tab.id));
+      }
     });
     const f = untrack(focus);
     if (gid && f && gwsOfTerm(untrack(gws), f.target, f.id)?.id === gid)
@@ -308,7 +313,8 @@ export function createPages(deps: {
     await resolveFor(tab, url);
     deps.forgetPageReturn();
     batch(() => {
-      setTabs((s) => addTab(s, tab, owner));
+      setTabs((s) => addTab(s, tab));
+      shownPages.show(owner, { kind: "browser", id: tab.id });
       setGws((g) => addBrowser(g, owner, tab.id));
     });
     return tab.id;
@@ -331,20 +337,19 @@ export function createPages(deps: {
     // 「持ち主の無いタブ」として新しいワークスペースに入れてしまう（ターミナルのタブが無いワークスペースでは workspace が空。#416）
     batch(() => {
       setTabs((s) =>
-        addTab(
-          s,
-          {
-            id,
-            target,
-            workspace: ws,
-            url: NEW_TAB_URL,
-            title: "",
-            ...(incognito ? { incognito: true } : {}),
-          },
-          gid,
-        ),
+        addTab(s, {
+          id,
+          target,
+          workspace: ws,
+          url: NEW_TAB_URL,
+          title: "",
+          ...(incognito ? { incognito: true } : {}),
+        }),
       );
-      if (gid) setGws((g) => addBrowser(g, gid, id));
+      if (gid) {
+        shownPages.show(gid, { kind: "browser", id });
+        setGws((g) => addBrowser(g, gid, id));
+      }
     });
     return id;
   }
@@ -377,8 +382,11 @@ export function createPages(deps: {
     };
     const gid = gwsOfBrowser(untrack(gws), from.id)?.id;
     batch(() => {
-      setTabs((s) => addTab(s, tab, gid));
-      if (gid) setGws((g) => addBrowser(g, gid, tab.id));
+      setTabs((s) => addTab(s, tab));
+      if (gid) {
+        shownPages.show(gid, { kind: "browser", id: tab.id });
+        setGws((g) => addBrowser(g, gid, tab.id));
+      }
     });
     if (gid && untrack(currentGws)?.id === gid) focusTerminal();
   }

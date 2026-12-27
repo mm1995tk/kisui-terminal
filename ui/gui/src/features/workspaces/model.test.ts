@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { moveView, type TabsState } from "#apps/browser/features/tabs.ts";
+import { moveIn } from "./shownPages.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   addBrowser,
@@ -10,7 +10,6 @@ import {
   addEmptyWorkspace,
   addTerm,
   addWorkspace,
-  shownBrowserId,
   after,
   autoName,
   browserKey,
@@ -60,7 +59,6 @@ import {
   repTerm,
   saveGws,
   setActiveTerm,
-  shownDb,
   shownPage,
   termKey,
   type Gws,
@@ -321,30 +319,21 @@ describe("ワークスペースの操作", () => {
     assert.equal(repTerm(r.list[1]), undefined);
   });
 
-  it("shownBrowserId：ターミナルのタブがあれば出しているブラウザのタブだけ。無ければ、出しているもの、なければ最初のブラウザのタブ（#257）", () => {
+  it("shownPage：ターミナルのタブがあれば出しているブラウザのタブだけ。無ければ、出しているもの、なければ最初のブラウザのタブ（#257）", () => {
     const all = () => true;
     const withTerm = addBrowser(two(), "g1", "t1").list[0];
-    assert.equal(shownBrowserId(withTerm, undefined, all), undefined);
-    assert.equal(shownBrowserId(withTerm, "t1", all), "t1");
-    assert.equal(
-      shownBrowserId(withTerm, "t1", () => false),
-      undefined,
-    );
+    assert.equal(shownPage(withTerm, undefined, all)?.id, undefined);
+    assert.equal(shownPage(withTerm, "t1", all)?.id, "t1");
+    assert.equal(shownPage(withTerm, "t1", () => false)?.id, undefined);
     let s = addBrowserWorkspace(two(), "a", "g9");
     s = addBrowser(s, "g9", "b");
     const only = s.list[2];
-    assert.equal(shownBrowserId(only, undefined, all), "a");
-    assert.equal(shownBrowserId(only, "b", all), "b");
+    assert.equal(shownPage(only, undefined, all)?.id, "a");
+    assert.equal(shownPage(only, "b", all)?.id, "b");
     // 出しているタブが無くなっていれば、残っている最初のもの。他のワークスペースのタブは出さない
-    assert.equal(
-      shownBrowserId(only, "a", (id) => id === "b"),
-      "b",
-    );
-    assert.equal(shownBrowserId(only, "t1", all), "a");
-    assert.equal(
-      shownBrowserId(only, undefined, () => false),
-      undefined,
-    );
+    assert.equal(shownPage(only, "a", (id) => id === "b")?.id, "b");
+    assert.equal(shownPage(only, "t1", all)?.id, "a");
+    assert.equal(shownPage(only, undefined, () => false)?.id, undefined);
   });
 
   it("ブラウザのタブだけのワークスペースを足せる（#257）。最後のブラウザのタブを外しても、空のまま残る（#307）", () => {
@@ -847,7 +836,7 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
   });
 });
 
-describe("タブを移したあとに、移動先が出すタブ（moveTabTo と apps/browser/features/tabs.ts の moveView）", () => {
+describe("タブを移したあとに、移動先が出すタブ（moveTabTo と shownPages.ts の moveIn）", () => {
   it("出していないブラウザのタブを、ブラウザのタブだけのワークスペースの先頭へ入れても、移動先が出すタブは替わらない", () => {
     // A = [ターミナルのタブ, b0]（ターミナルのタブを出している）、B = [b1]。出すタブは、どちらも覚えていない
     let s = addBrowser(
@@ -856,30 +845,25 @@ describe("タブを移したあとに、移動先が出すタブ（moveTabTo と
       "b0",
     );
     s = addBrowserWorkspace(s, "b1", "B");
-    const tab = (id: string) => ({
-      id,
-      target: "a",
-      workspace: "",
-      url: "",
-      title: "",
-    });
-    const t: TabsState = { tabs: [tab("b0"), tab("b1")], views: {} };
     const has = () => true;
-    const before = shownBrowserId(s.list[1], t.views.B, has);
+    const before = shownPage(s.list[1], undefined, has)?.id;
     assert.equal(before, "b1");
     const z = moveTabTo(s, browserKey("b0"), "B", browserKey("b1"))!;
-    const v = moveView(t, {
-      tab: "b0",
-      from: "A",
-      to: "B",
-      show: false,
-      destShown: before,
-    });
+    const v = moveIn(
+      {},
+      {
+        tab: "b0",
+        from: "A",
+        to: "B",
+        show: false,
+        destShown: before,
+      },
+    );
     assert.deepEqual(z.list[1].tabs.map(refKey), [
       browserKey("b0"),
       browserKey("b1"),
     ]);
-    assert.equal(shownBrowserId(z.list[1], v.views.B, has), "b1");
+    assert.equal(shownPage(z.list[1], v.B, has)?.id, "b1");
   });
 });
 
@@ -1162,9 +1146,6 @@ describe("DB のタブ（#347）", () => {
     assert.deepEqual(shownPage(g2, undefined, none), db("db2", "b", "dev"));
     assert.equal(shownTabKey(g1, "db1", none), dbKey("db1"));
     assert.equal(shownTabKey(g1, undefined, none), termKey("a", "w1"));
-    // DB のタブを出しているときは、ブラウザのタブは出していない
-    assert.equal(shownBrowserId(g1, "db1", none), undefined);
-    assert.equal(shownDb(g1, "db1", none)?.id, "db1");
   });
 
   it("ブラウザのタブより前にある DB のタブは、ターミナルのタブが無いワークスペースで先に出る", () => {
@@ -1209,9 +1190,8 @@ describe("DB のタブ（#347）", () => {
     const s = withDb();
     const next = moveTabTo(s, dbKey("db1"), "g2", null)!;
     assert.equal(gwsOfDb(next, "db1")?.id, "g2");
-    const v: TabsState = { tabs: [], views: { g1: "db1" } };
     assert.deepEqual(
-      moveView(v, { tab: "db1", from: "g1", to: "g2", show: true }).views,
+      moveIn({ g1: "db1" }, { tab: "db1", from: "g1", to: "g2", show: true }),
       { g2: "db1" },
     );
   });

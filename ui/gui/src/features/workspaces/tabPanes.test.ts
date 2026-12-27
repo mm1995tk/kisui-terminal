@@ -28,6 +28,7 @@ registerHooks({
 });
 const { createRoot, createSignal } = await import("solid-js");
 const { createTabPanes } = await import("./tabPanes.ts");
+const { createShownPages } = await import("./shownPages.ts");
 
 const leaf = (pane: string): PaneLayout => ({ pane });
 const right = (a: PaneLayout, b: PaneLayout, ratio = 0.5): PaneLayout => ({
@@ -117,7 +118,7 @@ function setup(tree?: PaneLayout) {
       },
     ],
   });
-  const [tabs, setTabs] = createSignal<TabsState>({
+  const [tabs] = createSignal<TabsState>({
     tabs: [
       {
         id: "b1",
@@ -127,7 +128,9 @@ function setup(tree?: PaneLayout) {
         title: "A",
       },
     ],
-    views: {},
+  });
+  const shownPages = createShownPages({
+    hasBrowser: (id) => tabs().tabs.some((t) => t.id === id),
   });
   const [version, bump] = createSignal(0, { equals: false });
   changed.run = () => void bump(0);
@@ -143,7 +146,8 @@ function setup(tree?: PaneLayout) {
           if (t) setGws((s) => setActiveTerm(s, t.target, t.ws));
         },
       },
-      browserTabs: { tabs, setTabs: setTabs as never },
+      browserTabs: { tabs },
+      shownPages,
       groupOf: (target, ws) => {
         version();
         return groups.get(termKey(target, ws)) as unknown as
@@ -165,7 +169,7 @@ function setup(tree?: PaneLayout) {
     });
   });
   const treeNow = () => gwsOfTab(gws(), termKey("dev", "w1"))?.mixed?.[0].tree;
-  return { panes, calls, groups, tabs, gws, treeNow, dispose };
+  return { panes, calls, groups, shownPages, gws, treeNow, dispose };
 }
 
 const MIXED = right(leaf(T1), {
@@ -207,14 +211,14 @@ describe("ふつうの Tab", () => {
 
 describe("種類の違う Pane を並べた Tab", () => {
   it("隣へ移ると、ページにも、別のマシンのターミナルにもキーが向く", () => {
-    const { panes, calls, tabs, gws, dispose } = setup(MIXED);
+    const { panes, calls, shownPages, gws, dispose } = setup(MIXED);
     assert.deepEqual(panes.shown()?.tree, MIXED);
     assert.equal(panes.move("right"), true);
     assert.equal(panes.shown()?.active, B);
-    assert.equal(tabs().views.g1, "b1");
+    assert.equal(shownPages.views().g1, "b1");
     assert.equal(panes.move("down"), true);
     assert.equal(panes.shown()?.active, T2);
-    assert.equal(tabs().views.g1, undefined);
+    assert.equal(shownPages.views().g1, undefined);
     assert.equal(panes.move("right"), true);
     assert.equal(panes.shown()?.active, X1);
     assert.deepEqual(gws().list[0].term, { target: "pc", ws: "w9" });
