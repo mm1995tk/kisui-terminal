@@ -22,10 +22,10 @@
 //! `config.local.toml` が勝つ。
 //! `[gui.context] preview`（Workspace context のメモをプレビューするコマンド。`glow {file}` のように書く。#612）も、書いてあるファイルのものを使い、
 //! 両方にあれば `config.local.toml` が勝つ。シェルを通さずに語に分け（[`split_words`]）、分けたあとで `{file}` をメモのファイルの絶対パスに
-//! 置き換える（workspace_context.rs）。読むのは手元のこの 2 つのファイルだけ（リモートのマシンの設定は読まない）。Window はこのキーを書かない。
+//! 置き換える（workspace_context.rs）。読むのは手元のこの 2 つのファイルだけ（リモートのマシンの設定は読まない）。
 //! `[gui.shortcuts]`（Shortcut。`"Ctrl+Shift+N" = "workspace.new"` のように、キー = コマンドの名前）は、キーごとに重ね、同じキーは `config.local.toml` が勝つ。
 //! キーの書き方とコマンドの名前が使えるかは、画面側が確かめる（間違いは Notice に出し、起動は止めない）。
-//! Window が設定を書くときは `config.local.toml` に書く（`config.toml` は home-manager が読み取り専用で置くことがある）。
+//! Window が設定を書くとき（設定の画面。config_settings.rs）は `config.local.toml` に書く（`config.toml` は home-manager が読み取り専用で置くことがある）。
 //! `[[gui.machines]]` の項目の `start_dir` と `shell`（そのマシンの新しいターミナルが始まるフォルダとシェル。#485）は、そのマシンでのパスで、
 //! 手元では有るかを確かめられないので、形だけを確かめる（`start_dir` は絶対パスか `~`・`~/…`、`shell` は絶対パスか `~/…`。制御文字は書けない）。
 //! 手元のマシンの分は `[server] start_dir` と `[server] shell`（kisui と同じ項目。`[server]` はキーごとに重ね、`config.local.toml` が勝つ）。

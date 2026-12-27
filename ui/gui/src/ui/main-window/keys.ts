@@ -96,6 +96,8 @@ export function createGuiKeys(deps: {
       inPane: closesPane(e.target),
       // 内蔵ブラウザのタブを出している間は、Cmd+R / Ctrl+Shift+R を読み込み直しにする
       browser: !!shownBrowserTab(),
+      // Shortcut にするキーを押すのを待っている間（settings/ShortcutsDialog.tsx）は、今の Shortcut を動かさずに Dialog に渡す
+      shortcuts: !document.querySelector("dialog[open] [data-takes-keys]"),
     });
     setRouter(routed.state);
     if (routed.consume) {

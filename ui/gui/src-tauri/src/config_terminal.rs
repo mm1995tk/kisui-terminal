@@ -18,7 +18,7 @@ use crate::config::{self, TermDefaults};
 use crate::config_list::EditError;
 
 /// `~`・`~/x` を `home` の下のパスにする（絶対パスはそのまま）。形は確かめてあること。
-fn expand(v: &str, home: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn expand(v: &str, home: Option<&Path>) -> Option<PathBuf> {
     match v.strip_prefix('~') {
         Some(rest) => Some(home?.join(rest.trim_start_matches('/'))),
         None => Some(PathBuf::from(v)),
@@ -26,7 +26,7 @@ fn expand(v: &str, home: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// 実行できるファイルか（リンクは先を見る）。
-fn runnable(p: &Path) -> bool {
+pub(crate) fn runnable(p: &Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else {
         return false;
     };

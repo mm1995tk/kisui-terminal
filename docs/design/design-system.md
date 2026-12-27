@@ -206,6 +206,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `width`：省くと 560px。キーの一覧・マシンの一覧は 640px。狭い画面では左右 16px をあけて縮む。
   - `focusSelf`：ユーザーの操作と関係なく開く Dialog（確認・ssh の質問・許可）。フォーカスを中のボタンではなく Dialog そのものに置き、打っていた Enter がボタンを押さないようにする。許すかを聞く Dialog は、さらに、出てから少しの間は許すボタンを押せなくする（`features/allowDelay.ts`）。
   - `closeOnOutside`：打ちかけの入力が無い Dialog（選ぶ・一覧を操作する・見るだけ）はどれも付け、外のクリックで閉じる。答えや入力を送る Dialog は付けない。中で入力欄を開いている間だけ止めるなら `false` を渡す。
+  - `behind`：この Dialog から開いた別の Dialog を、上に出している間だけ付ける（設定の Dialog から Shortcut の Dialog を開くなど）。透ける面が重なると上の字が読みにくいので、下の Dialog を見えなくする。上を閉じると、元の行に戻る。
   - `header`・`footer`・`status`：上と下に固定する段（下の「段」）。JSX をそのまま渡す。
 - **段**：`header`（見出し。ふつうは `CardTitle`）・中身（`children`）・`status`（できなかった理由と今の状態の文。省ける）・`footer`（ふつうは `CardActions`。キーの案内も置ける）。見出し・`status`・`footer` は動かず、Dialog の高さに収まらないときは中身だけがスクロールする。できなかった理由（`CardError`）と状態の文（`role="status"` の `CardText`）は、中身の一番下に置かず `status` に渡す（中身がスクロールしても見えたままにする。#524）。段の境目には、カードの縁と同じ色（`--color-border`）の 1px の線を、いつも引く。`footer` は省ける。`header` を省けるのは、中身が自分で見出しを描く Dialog（履歴の一覧 `HistoryPanel`）だけ。
 - **高さ**：Dialog の高さは `card.css` の `.card-modal` と `.card-content` だけで決める。Dialog は中身の高さ（`fit-content`）で、画面に収まらない（`max-height` を超える）ときは中身の段だけが縮んでスクロールする。中身の段の子（本文の塊など）は縮まないが、中身の直下の一覧（`.card-rows`）だけは縮み、一覧が Dialog の高さを使い切るときは一覧の中だけがスクロールする（中身が二重にスクロールしない）。Dialog ごとの CSS に、高さの決め方（`flex`・`min-height: 0` での縮め方）を書かない。（#524）

@@ -53,10 +53,14 @@ import {
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
-import { setPaneGap } from "#base/panes/gap.ts";
+import { DEFAULT_PANE_GAP, setPaneGap } from "#base/panes/gap.ts";
 import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
 import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
 import { startWindowGround } from "./ui/modules/window-ground/ground.ts";
+import {
+  onSettingWritten,
+  tauriSettings,
+} from "./infrastructure/tauri/settings.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
 import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
 import { watchWebMenu } from "./ui/components/webMenu.ts";
@@ -92,14 +96,17 @@ document.documentElement.lang = lang();
 
 // この画面が、どの Window の画面か（Window のラベルで見分ける）
 const label = windowLabel();
-if (label !== POPUP_LABEL) {
-  // Pane を並べる画面のすき間（設定の [gui.panes] gap）。書いていない・読めないなら、元の値のまま
+/** Pane を並べる画面のすき間（設定の [gui.panes] gap）を読んで決める。書いていなければ元の値にし、読めなければ替えない */
+async function readPaneGap() {
   try {
     const gap = await configPaneGap();
-    if (gap !== null) setPaneGap(gap, document.documentElement);
+    setPaneGap(gap ?? DEFAULT_PANE_GAP, document.documentElement);
   } catch (e) {
     console.error("could not read gui.panes.gap", e);
   }
+}
+if (label !== POPUP_LABEL) {
+  await readPaneGap();
   document.documentElement.style.setProperty(
     "--pane-page-inset",
     `${PAGE_INSET}px`,
@@ -110,6 +117,12 @@ const ground = await startWindowGround(
   tauriWindowGround(label ?? ""),
   label !== POPUP_LABEL,
 );
+// 設定の画面（Main Window の Cmd+,）で変えたものを、この Window にもすぐ効かせる
+if (label !== POPUP_LABEL)
+  void onSettingWritten((id) => {
+    if (id === "gui.panes.gap") void readPaneGap();
+    if (id === "gui.window.image") void ground.reloadImage();
+  }).catch((e) => console.error("could not watch the settings", e));
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
@@ -174,6 +187,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     applyScale,
     mascot: tauriMascot,
     updates: tauriUpdates,
+    settings: tauriSettings,
     exportFile: tauriExportFile,
     dbConfig: tauriDbConfig,
     ground,

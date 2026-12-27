@@ -92,6 +92,7 @@ export type CommandId =
   | "proxy.close"
   | "proxy.stop"
   | "proxy.hold"
+  | "settings.open"
   | "help.keys";
 
 /** コマンドと、その引数（向き・番号など）。 */
@@ -458,6 +459,13 @@ export const LEADER: Node[] = [
       leaf("s", T("leader.mascot.select"), { id: "mascot.select" }),
       leaf("r", T("leader.mascot.reload"), { id: "mascot.reload" }),
     ]),
+    // 設定の Dialog。字は Shortcut（Mac の、アプリの設定を開く共通のキー）と同じ
+    leaf(
+      ",",
+      T("leader.settings"),
+      { id: "settings.open" },
+      { shortcut: { mac: "Cmd+,", other: "Ctrl+," } },
+    ),
     leaf("?", T("help.keys"), { id: "help.keys" }),
   ]),
   ...inLayer("workspace", [
@@ -939,6 +947,90 @@ export function setUserShortcuts(list: UserShortcut[], mac: boolean): string[] {
   shortcutCache.clear();
   return problems;
 }
+
+/** 設定の画面（Shortcuts の Dialog）に並べる Shortcut 1 つ。 */
+export interface ListedShortcut {
+  /** 書いたとおりのキー */
+  key: string;
+  /** コマンドの名前。既定の Shortcut を消しているだけなら none */
+  command: string;
+  /** 操作の名前（`?` の一覧と同じ） */
+  label: string;
+  /** どこで決めたか。無ければ既定の Shortcut */
+  source?: number;
+}
+
+/** この OS の Shortcut を、既定のものと設定で足したものを合わせて並べる（既定のものが先）。 */
+export function listShortcuts(mac: boolean): ListedShortcut[] {
+  const leaves = leavesByName([...LEADER, ...outsideLeaves()]);
+  const label = (name: string) => leaves.get(name)?.label ?? "";
+  // 同じキーが、ブラウザを出している間だけ別の操作になるものは、1 行にまとめる（設定で同じキーを書くと、両方に代わるため）
+  const byDefault: { key: string; command: string; label: string }[] = [];
+  for (const e of collect([...LEADER, ...outsideLeaves()], mac, [])) {
+    const command = commandName(e.command);
+    const same = byDefault.find((d) => d.key === e.spec);
+    if (same) same.label += ` / ${label(command)}`;
+    else byDefault.push({ key: e.spec, command, label: label(command) });
+  }
+  return [
+    ...byDefault.filter(({ key }) => {
+      const spec = parseSpec(key);
+      return !userEntries.some((u) => sameSpec(u.spec, spec));
+    }),
+    ...userEntries.map((u) => {
+      const was = byDefault.find((d) => sameSpec(parseSpec(d.key), u.spec));
+      const name = u.name ?? "none";
+      return {
+        key: u.text,
+        command: name,
+        label: u.name ? label(u.name) : (was?.label ?? ""),
+        source: u.source,
+      };
+    }),
+  ];
+}
+
+/** Shortcut を付けられるコマンドの名前と、操作の名前。 */
+export function commandChoices(): { command: string; label: string }[] {
+  return [...leavesByName([...LEADER, ...outsideLeaves()])].map(
+    ([command, l]) => ({ command, label: l.label }),
+  );
+}
+
+/**
+ * 押したキーを、設定ファイルに書く書き方（"Cmd+Shift+D"）にする。修飾キーだけを押している間は null。
+ * Shortcut にできないキー（修飾キーが無い・リーダーと同じ）は、理由を error に入れて返す。
+ */
+export function writeKey(
+  e: KeyLike,
+  mac: boolean,
+): { key: string; error?: string } | null {
+  if (isComposingKey(e) || isModifierOnly(e)) return null;
+  const c = e.code ?? "";
+  // Option や Shift で字が替わるキーは、物理キーの字で書く
+  const letter = /^Key([A-Z])$/.exec(c)?.[1] ?? /^Digit(\d)$/.exec(c)?.[1];
+  const name = letter ?? (e.key === " " ? "Space" : e.key);
+  const key = [
+    e.metaKey && "Cmd",
+    e.ctrlKey && "Ctrl",
+    e.altKey && "Alt",
+    e.shiftKey && "Shift",
+    name.length === 1 ? name.toUpperCase() : name,
+  ]
+    .filter(Boolean)
+    .join("+");
+  let spec: KeySpec;
+  try {
+    spec = parseUserKey(key);
+  } catch (err) {
+    return { key, error: err instanceof Error ? err.message : String(err) };
+  }
+  if (isLeaderKey(e, mac)) return { key, error: T("shortcut.err.leader") };
+  // 設定に、同じキーを別の書き方（"ctrl+n"）で書いてあれば、その書き方で書く（2 つに分かれないように）
+  const same = userEntries.find((u) => sameSpec(u.spec, spec));
+  return { key: same?.text ?? key };
+}
+
 // ---- キーの受け方 ----
 
 /** キーを受ける状態。leader は、リーダーに入っているときの木の中の位置（入っていなければ null）。 */
@@ -969,7 +1061,7 @@ export interface Env {
   browser?: boolean;
   /** リーダーの木。省くと Main Window のもの（LEADER）。Detached Window は、その Window でできる操作だけの木（detachedLeader）を渡す */
   tree?: Node[];
-  /** 偽なら、リーダーを通さない Shortcut を受けない（リーダーのキーだけを受ける）。省くと受ける。Detached Window は、自分の Shortcut の受け方を持つ */
+  /** 偽なら、リーダーを通さない Shortcut を受けない（リーダーのキーだけを受ける）。省くと受ける。Detached Window は、自分の Shortcut の受け方を持つ。Main Window は、設定の画面で Shortcut にするキーを待つ間だけ偽にする */
   shortcuts?: boolean;
 }
 

@@ -66,6 +66,8 @@ export interface CommandUi {
   openClipboardHistory(): void;
   /** キャラクターを選ぶ Dialog（リーダーの c s）を出す */
   openMascotPicker(): void;
+  /** 設定の Dialog（Cmd+,・リーダーの `,`）を出す */
+  openSettings(): void;
   /** キーの一覧（`?`）を出す。フォーカスがある場所（ツリー・CHANGES・動画・画像）のキーも出す */
   openKeyList(): void;
   /** URL バー（新しいタブのページなら検索欄）にキーを向ける */
@@ -689,6 +691,9 @@ export function createCommandRunner(deps: {
         break;
       case "mascot.reload":
         void deps.mascot.reloadCurrent().then(failed);
+        break;
+      case "settings.open":
+        ui.openSettings();
         break;
       case "help.keys":
         ui.openKeyList();

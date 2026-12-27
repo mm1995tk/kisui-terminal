@@ -50,6 +50,7 @@ ui/gui/src/
       workspace-context/    # Workspace context の Dialog（リーダーの r・g。#607）と、kisui workspace context add を許すかを聞く Dialog
       file-transfer/
       mascot/
+      settings/             # 設定の Dialog（リーダーの `,`）と、その Shortcut の Dialog
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
       commands/             # リーダーの案内
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
@@ -77,6 +78,7 @@ ui/gui/src/
     workspace-context/      # Workspace context（#607）：ワークスペースごとの URL・パス・メモ（#612）の項目と決まり、足す・消す・開く・コピー、メモを書く・プレビューする、Dialog のキー、kisui workspace context（読む・人に聞いて足す）
     file-transfer/
     mascot/                 # キャラクター、CLI の `kisui mascot` の受け持ち（`mascotCommands.ts`）
+    settings/               # 設定の画面：変えられる設定の一覧と値の決まり、読み書き、中のキー
     updates/
     scale/                  # 表示の大きさ
     commands/               # コマンドの表（リーダーと Shortcut）、キーの書き方、コマンドを動かす、Window に頼む CLI の受け口（`windowRun.ts`。#511）、Window 全体に効く Command の CLI の受け持ち（`globalCommands.ts`・`noticeCommands.ts`）
@@ -162,6 +164,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                    | `infrastructure/tauri/scale.ts`            |
 | キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                    | `infrastructure/tauri/mascot.ts`           |
 | 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                   | `infrastructure/tauri/updates.ts`          |
+| 設定の画面（設定ファイルの値） | `features/settings/controller.ts` の `SettingsOs` | `infrastructure/tauri/settings.ts` |
 
 `index.tsx` はこれらを `Ports`（`ui/ports.ts`。機能が使う分は `features/compose.ts` の `FeaturePorts`）にまとめて、メインウィンドウの `page.tsx` に渡す。`page.tsx` は機能の持ち物を作るときに引数で渡し、奥の部品（ターミナルのペインなど）には文脈（`usePorts()`）で配る。Tauri の無い所（テスト・Storybook。[storybook.md](storybook.md)）では、偽物を渡せば動かせる。
 
