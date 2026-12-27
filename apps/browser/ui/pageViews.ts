@@ -198,12 +198,10 @@ export function createPageViews(props: {
     return el && insidePane(rectOf(el));
   };
 
-  /** タブ id の Pane の、URL バーの分だけページの上の端を下げる高さ */
+  /** タブ id の Pane の、上の端に置いたもの（URL バー・ページの問いの帯）の分だけ、ページの上の端を下げる高さ */
   function topOf(id: string, area: Bounds): number {
-    const bar = areas.get(id)?.querySelector(OVERLAY_SELECTORS.top);
-    if (!bar) return 0;
-    const r = rectOf(bar);
-    return r.y + r.h - area.y;
+    const bars = areas.get(id)?.querySelectorAll(OVERLAY_SELECTORS.top) ?? [];
+    return Math.max(0, ...[...bars].map(rectOf).map((r) => r.y + r.h - area.y));
   }
 
   /**
@@ -706,7 +704,10 @@ export function createPageViews(props: {
     const keep = (off: () => void) => (disposed ? off() : void offs.push(off));
     void props.os
       .onTabFocus(({ tab }) => {
-        if (isShown(tab) && pageTookKeys()) props.onPageFocus(tab);
+        if (!isShown(tab) || !pageTookKeys()) return;
+        props.onPageFocus(tab);
+        // 問いの答えを待っているページは動かないので、キーは問いに向ける（殻が、問いを出している画面に移す）
+        if (props.shown().some((t) => t.id === tab && t.ask)) focusPage(tab);
       })
       .then(keep);
     void props.os

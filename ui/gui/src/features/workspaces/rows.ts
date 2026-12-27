@@ -329,6 +329,8 @@ export interface TabItem {
   proxied?: boolean;
   /** ターミナルのタブで、ssh 先のプログラムが Window のマイクで録っているか（#717。録っている間 true。題の前に赤い札を出す） */
   mic?: boolean;
+  /** ブラウザのタブのページが、問い（`confirm()` など）の答えを待っている。題の前に札を出す */
+  pageAsk?: boolean;
   /** ブラウザのタブのページの favicon（#237。PNG の data: URL）。無ければ地球のアイコン */
   favicon?: string;
   /**
@@ -572,6 +574,7 @@ function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
     incognito: members.some((m) => m.incognito),
     ...(members.some((m) => m.proxied) ? { proxied: true } : {}),
     ...(members.some((m) => m.mic) ? { mic: true } : {}),
+    ...(members.some((m) => m.pageAsk) ? { pageAsk: true } : {}),
     // 一部だけが Detached Window に残っていることもある。そのときも、Tab 全体を「出している」と扱う（detach.ts の isDetached と同じ）
     ...(members.some((m) => m.detached) ? { detached: true } : {}),
     ...(members.every((m) => m.health === "down")
@@ -596,6 +599,7 @@ function browserItem(r: BrowserRef, ctx: RowContext): TabItem | undefined {
     tip: t.url,
     incognito: !!t.incognito,
     ...(t.proxy ? { proxied: true } : {}),
+    ...(t.ask ? { pageAsk: true } : {}),
     ...(t.favicon ? { favicon: t.favicon } : {}),
     closable: true,
   };

@@ -36,6 +36,7 @@ import { toLoadError } from "./loadError.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
 import type { BrowserOs, TabPopup } from "./os.ts";
+import { withOrigin, type PageAnswer, type PageAskEvent } from "./pageAsk.ts";
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
 import type { BrowserTabs } from "./tabsStore.ts";
@@ -90,6 +91,8 @@ export function createPages(deps: {
     onTabPopup,
     onTabClosed,
     onTabDetached,
+    onTabAsk,
+    answerTab,
   } = deps.os;
   const { tabs, setTabs } = deps.browserTabs;
   const { focus, gws, setGws, currentGws, cannot } = deps.workspaces;
@@ -360,6 +363,26 @@ export function createPages(deps: {
     if (shown) focusTerminal();
   }
 
+  // ---- ページの問い（alert()・confirm()・prompt()。pageAsk.ts） ----
+  /** 問いの帯にキーを向ける関数（タブの id →。画面（BrowserPane）が渡す） */
+  const askFocus = new Map<string, () => void>();
+  /** 問いが出た・無くなった。 */
+  function showAsk(e: PageAskEvent) {
+    const ask = e.ask
+      ? withOrigin(e.ask, (url) => originalUrl(e.tab, url))
+      : undefined;
+    setTabs((s) => updateTab(s, e.tab, { ask }));
+    if (ask && e.keys) askFocus.get(e.tab)?.();
+  }
+  /** タブ tab に出している問いに答え、キーをページに戻す（次の問いがあれば、殻がそれを送り、キーもそこへ向ける）。 */
+  function answerAsk(tab: string, answer: PageAnswer) {
+    const ask = untrack(tabs).tabs.find((t) => t.id === tab)?.ask;
+    if (!ask) return;
+    setTabs((s) => updateTab(s, tab, { ask: undefined }));
+    void answerTab(tab, ask.id, answer).catch(() => {});
+    focusTerminal();
+  }
+
   // ---- 内蔵ブラウザのページ内検索（#205）。出しているタブの下の端に、検索の欄を出す ----
   /** 検索の欄を出しているタブ。無ければ null */
   const [findTab, setFindTab] = createSignal<string | null>(null);
@@ -556,9 +579,14 @@ export function createPages(deps: {
         // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（pageViews）が、ページを置くかを決める
         await onTabDetached((e) =>
           setTabs((t) =>
-            updateTab(t, e.tab, { detached: e.label ?? undefined }),
+            updateTab(t, e.tab, {
+              detached: e.label ?? undefined,
+              // 問いは、ページを持つ Window が出す。移った先がページを置くと、殻がそこへ送り直す
+              ask: undefined,
+            }),
           ),
         ),
+        await onTabAsk(showAsk),
       );
     });
   }
@@ -604,6 +632,14 @@ export function createPages(deps: {
     goToChecked,
     navPage,
     stopPage,
+    answerAsk,
+    /** タブ tab の問いの帯に、キーを向ける関数を渡す（帯が無くなったら undefined） */
+    setAskFocus(tab: string, focus: (() => void) | undefined) {
+      if (focus) askFocus.set(tab, focus);
+      else askFocus.delete(tab);
+    },
+    /** タブ tab の問いの帯にキーを向ける。帯が無ければ何もしない */
+    focusAsk: (tab: string) => askFocus.get(tab)?.(),
     changePageZoom,
     openUrlFor,
     openUrlChecked,

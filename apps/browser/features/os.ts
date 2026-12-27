@@ -4,6 +4,7 @@
 import type { InterceptKey } from "#gui/features/commands/commands.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import type { Bookmark } from "./bookmarks.ts";
+import type { PageAnswer, PageAskEvent } from "./pageAsk.ts";
 import type { StoredTabs } from "./tabs.ts";
 
 /** 画面の中の四角（CSS ピクセル。左上が原点）。タブのページを重ねる場所に使う。 */
@@ -83,7 +84,7 @@ export interface BrowserOs {
   moveTab(tab: string, b: Placement): Promise<void>;
   /** タブを見せる・隠す（隠すと、キーは kisui-terminal の画面に戻る）。 */
   showTabView(tab: string, visible: boolean): Promise<void>;
-  /** タブのページにキーを向ける。 */
+  /** タブのページにキーを向ける。ページが問いの答えを待っている間は、殻はページでなく画面に向け、問いを送り直す（onTabAsk の keys）。 */
   focusTab(tab: string): Promise<void>;
   /** タブで URL を開く。 */
   goTab(tab: string, url: string): Promise<void>;
@@ -91,6 +92,10 @@ export interface BrowserOs {
   navTab(tab: string, action: "back" | "forward" | "reload"): Promise<void>;
   /** 読み込みを止める（#449）。ページは前のまま残る。 */
   stopTab(tab: string): Promise<void>;
+  /**
+   * ページの問い（onTabAsk で届いたもの）に答える。id がもう出ていない（ページが替わったなど）なら、何も起きず、今の問いがまた届く。
+   */
+  answerTab(tab: string, id: number, answer: PageAnswer): Promise<void>;
   /** ページの表示の大きさを変える（1 が元の大きさ。#205）。 */
   zoomTab(tab: string, zoom: number): Promise<void>;
   /**
@@ -186,6 +191,11 @@ export interface BrowserOs {
    * 閉じると、そこにあったページも壊れる）。どちらも、画面はタブを閉じる。
    */
   onTabClosed(h: (e: { tab: string }) => void): Promise<Off>;
+  /**
+   * ページが `alert()`・`confirm()`・`prompt()` を呼んだ・その問いが無くなった（答えた・ページが替わった。ask が null）。
+   * 答える（answerTab）まで、そのページは止まっている。1 つのページの問いは 1 つずつ来る。ページを置き直したときも、同じ問いがまた来る。
+   */
+  onTabAsk(h: (e: PageAskEvent) => void): Promise<Off>;
   /**
    * タブのページを持つ Window が替わった（#608）。label が Detached Window（タブを 1 つ表示する別の Window）のラベルなら、そこへ
    * 移った。null なら Main Window へ戻った。ページは作り直されない（殻が、子の webview をそのまま移す）。

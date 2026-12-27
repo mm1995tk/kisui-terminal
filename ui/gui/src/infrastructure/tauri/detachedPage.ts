@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
+import type { PageAskEvent } from "#apps/browser/features/pageAsk.ts";
 import type { KeyLike } from "../../features/commands/guiKeys.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）の DetachedPageOs。 */
@@ -17,6 +18,14 @@ export function tauriDetachedPage(label: string): DetachedPageOs {
     hidePage: (tab) => invoke("detached_browser_hide", { tab }),
     layerPages: (overlay) => invoke("detached_browser_layer", { overlay }),
     focusPage: (tab) => invoke("detached_browser_focus", { tab }),
+    answerPage: (tab, id, { ok, text, block }) =>
+      invoke("detached_browser_dialog_answer", { tab, id, ok, text, block }),
+    onPageAsk: (h) =>
+      listen<PageAskEvent>(
+        "detached-window-browser-dialog",
+        (e) => h(e.payload),
+        { target: label },
+      ),
     onPageHeld: (h) =>
       listen("detached-window-browser-held", () => h(), { target: label }),
     onPageGround: (h) =>

@@ -2,12 +2,14 @@
 //!
 //! Window（webview）にはファイルを書く権限を渡さない。画面が頼めるのは「この名前で、この文字を保存したい」だけで、
 //! 書く場所は、ユーザーがダイアログで選んだものに限る（画面はパスを渡せない）。
+//!
+//! ダイアログは rfd を直に使う。rfd を包んだ tauri-plugin-dialog は、どの WebView にもスクリプトを入れて、ページの `alert` と
+//! `confirm` を置き換える。内蔵ブラウザのページでは、`confirm` が問いを出さずに、いつも「OK」になっていた（browser_dialog.rs）。
 
 use std::fs;
 use std::path::Path;
 
 use tauri::{AppHandle, Manager};
-use tauri_plugin_dialog::DialogExt;
 
 /// 保存の既定のファイル名として使えない字（パスの区切りと、多くの OS でファイル名に使えない字・制御文字）を `_` にする。
 /// 空になったら `export` にする。
@@ -43,20 +45,22 @@ pub async fn export_save_text(
 ) -> Result<Option<String>, String> {
     crate::caller::from_main(&webview)?;
     let ext = extension.trim_start_matches('.').to_string();
-    let mut dialog = app
-        .dialog()
-        .file()
-        .set_file_name(clean_name(&default_name))
-        .add_filter(ext.to_uppercase(), &[ext.as_str()]);
-    if let Some(w) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&w);
-    }
-    let Some(picked) = dialog.blocking_save_file() else {
+    let main = app.clone();
+    // ダイアログは、メインスレッドで作る（答えを待つのは、メインスレッドの外）
+    let answer = crate::browser::on_main_thread(&app, move || {
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_file_name(clean_name(&default_name))
+            .add_filter(ext.to_uppercase(), &[ext.as_str()])
+            .set_can_create_directories(true);
+        if let Some(w) = main.get_webview_window(crate::caller::MAIN) {
+            dialog = dialog.set_parent(&w);
+        }
+        dialog.save_file()
+    })?;
+    let Some(picked) = answer.await else {
         return Ok(None);
     };
-    let path = picked
-        .into_path()
-        .map_err(|e| format!("could not use the chosen location: {e}"))?;
+    let path = picked.path().to_path_buf();
     write_text(&path, &text)?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }

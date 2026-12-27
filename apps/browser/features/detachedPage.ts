@@ -7,6 +7,7 @@
 
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import type { Placement } from "./os.ts";
+import type { PageAnswer, PageAskEvent } from "./pageAsk.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -25,8 +26,12 @@ export interface DetachedPageOs {
    * ページを前に出す。重ねられる OS（macOS）では true、ほかは何もせず false（画面は、ページの下の端を上げて避ける）。
    */
   layerPages(overlay: boolean): Promise<boolean>;
-  /** ページにキーを向ける。 */
+  /** ページにキーを向ける。ページが問いの答えを待っている間は、画面に向き、問いがまた届く（BrowserOs の focusTab と同じ）。 */
   focusPage(tab: string): Promise<void>;
+  /** ページの問いに答える（BrowserOs の answerTab と同じ）。 */
+  answerPage(tab: string, id: number, answer: PageAnswer): Promise<void>;
+  /** この Window にあるページが問いを出した・無くなった（BrowserOs の onTabAsk と同じ）。 */
+  onPageAsk(h: (e: PageAskEvent) => void): Promise<Off>;
   /** この Window にページが置かれた（殻が、ページを移し終えた・作り直した）。画面は、場所を測って置く。 */
   onPageHeld(h: () => void): Promise<Off>;
   /** ページ tab の地の色（BrowserOs の onTabGround と同じ）。 */

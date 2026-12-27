@@ -36,6 +36,7 @@
 //! ログイン（Cookie などのページのデータ）は、すべてのタブで 1 つを共有し、ディスクに残す。Linux はデータのフォルダの
 //! `browser/` に置く。macOS は WKWebView の既定の置き場（`~/Library/WebKit/<アプリの id>/` など。場所は OS が決める）を使う。
 //! シークレットのタブ（#204）は、タブごとに別の、ディスクに残さないデータを使う（tauri の `incognito`）。パスキーのスクリプトは入れない。
+//! ページの問い（`alert`・`confirm`・`prompt`）は browser_dialog.rs。
 //! 開いていたタブ（ワークスペースと URL）は、データのフォルダの `browser-tabs.json` に覚える（画面が書く。シークレットのタブは書かない）。
 //!
 //! #205：ページの表示の大きさ（`browser_zoom`。タブごとに、覚えるタブと一緒に覚える）、ページ内検索（`browser_find`）、
@@ -593,7 +594,7 @@ pub(crate) fn screen_of(app: &AppHandle, tab: &str) -> String {
 
 /// タブ `tab` が Main Window にあるか。Detached Window にあるタブを、Main Window の画面が置く・見せる・隠す・前に出す・
 /// キーを向けることは断る（Main Window の画面は、タブが移ったことを知らせで知るので、行き違いの頼みが届くことがある）。
-fn in_main(app: &AppHandle, tab: &str) -> Result<(), String> {
+pub(crate) fn in_main(app: &AppHandle, tab: &str) -> Result<(), String> {
     match detached_holder(app, tab) {
         None => Ok(()),
         Some(_) => Err("the tab is in a detached window".into()),
@@ -601,7 +602,7 @@ fn in_main(app: &AppHandle, tab: &str) -> Result<(), String> {
 }
 
 /// Detached Window `label` が今持っている Browser tab `tab` のページ。持っていない・ページがまだその Window に移っていないなら断る。
-fn held_page(app: &AppHandle, label: &str, tab: &str) -> Result<Webview, String> {
+pub(crate) fn held_page(app: &AppHandle, label: &str, tab: &str) -> Result<Webview, String> {
     let held = Held::Browser(tab.to_string());
     if !app
         .try_state::<DetachedWindows>()
@@ -617,7 +618,7 @@ fn held_page(app: &AppHandle, label: &str, tab: &str) -> Result<Webview, String>
 }
 
 /// 画面 `screen`（webview のラベル）にキーを向ける（子の webview にあったキーを、kisui-terminal の画面に戻す）。
-fn focus_screen(app: &AppHandle, screen: &str) {
+pub(crate) fn focus_screen(app: &AppHandle, screen: &str) {
     if let Some(m) = app.get_webview(screen) {
         let _ = m.set_focus();
     }
@@ -869,6 +870,7 @@ fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
             crate::download::watch(&app, &ctx);
         }
         crate::browser_load::watch(&app, &w, &tab, proxied);
+        crate::browser_dialog::watch(&app, &w, &tab);
         w.connect_close(move |_| tell_closed(&app, &tab));
     });
 }
@@ -1086,7 +1088,7 @@ fn add_to_world(_: &tauri::webview::PlatformWebview, _: &[PageScript]) -> bool {
 }
 
 /// メインスレッドで f を動かし、答えを待つ。
-fn on_main_thread<R: Send + 'static>(
+pub(crate) fn on_main_thread<R: Send + 'static>(
     app: &AppHandle,
     f: impl FnOnce() -> R + Send + 'static,
 ) -> Result<R, String> {
@@ -1136,6 +1138,7 @@ fn with_handlers(
                 crate::browser_progress::watch(&load_app, &load_tab);
                 // ページが替わった。前の読み込みの失敗は、もう無い（画面に片付けさせる。browser_load.rs）
                 crate::browser_load::clear_failure(&load_app, &load_tab);
+                crate::browser_dialog::forget(&load_app, &load_tab);
                 page.started();
             } else {
                 page.finished();
@@ -1294,6 +1297,9 @@ pub async fn browser_open(
     // browser_load.rs。#432）
     #[cfg(target_os = "macos")]
     crate::browser_load::install(&app).await;
+    // macOS：ページの問い（alert・confirm・prompt）の受け口も、同じ理由で、作る前に足す（browser_dialog.rs）
+    #[cfg(target_os = "macos")]
+    crate::browser_dialog::install(&app).await;
     let data = match proxy {
         Some(port) => captured_data(&app, &tab, port, proxy_ca.as_deref()).await?,
         None => tab_data(incognito),
@@ -1437,6 +1443,7 @@ pub fn browser_bounds(
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     crate::browser_progress::resend_ground(&tab);
+    crate::browser_dialog::resend(&app, &tab);
     crate::browser_frame::place(&app, &v, &tab, MAIN, at)
 }
 
@@ -1528,6 +1535,9 @@ pub fn browser_focus(app: AppHandle, webview: Webview, tab: String) -> Result<()
     from_main(&webview)?;
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
+    if crate::browser_dialog::take_keys(&app, &tab) {
+        return Ok(());
+    }
     v.set_focus().map_err(|e| e.to_string())
 }
 
@@ -1544,6 +1554,7 @@ pub fn browser_go(
     let u = parse_url(&url)?;
     // 次の読み込みを頼んだので、前の失敗の表示は片付ける（また失敗すれば出直す。browser_load.rs）
     crate::browser_load::clear_failure(&app, &tab);
+    crate::browser_dialog::leave(&app, &tab);
     crate::browser_progress::watch(&app, &tab);
     v.navigate(u).map_err(|e| e.to_string())
 }
@@ -1552,6 +1563,7 @@ pub fn browser_go(
 #[tauri::command]
 pub fn browser_stop(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
     from_main(&webview)?;
+    crate::browser_dialog::cancel(&app, &tab);
     crate::browser_progress::stop(&child(&app, &tab)?)
 }
 
@@ -1569,13 +1581,17 @@ pub fn browser_nav(
         // 戻る・進むは、頼んだ時点では失敗の表示を片付けない。行き先の履歴が無ければ何も起きず、片付けると、
         // 開けなかった URL が URL バーに残ったまま、失敗の前のページが出てしまう。履歴があれば別の項目に移るので、
         // ページが替わった知らせ（browser-page の loading）で片付く
-        "back" => v.eval("history.back()"),
-        "forward" => v.eval("history.forward()"),
+        "back" | "forward" => {
+            // 問いで止まっているページは、答えるまで動かない（browser_dialog.rs）
+            crate::browser_dialog::cancel(&app, &tab);
+            v.eval(format!("history.{action}()"))
+        }
         // 読み込みが失敗したままのタブの「読み込み直す」は、画面が開けなかった URL を browser_go で開き直す
         // （WebView の読み込み直しは、失敗の前のページを読み直す。apps/browser/features/pages.ts の navPage）
         "reload" => {
             // 次の読み込みを頼んだので、前の失敗の表示は片付ける（また失敗すれば出直す。browser_load.rs）
             crate::browser_load::clear_failure(&app, &tab);
+            crate::browser_dialog::leave(&app, &tab);
             crate::browser_progress::watch(&app, &tab);
             v.reload()
         }
@@ -1592,6 +1608,8 @@ fn forget_tab(app: &AppHandle, tabs: &Tabs, tab: &str) {
         crate::browser_capture::forget(app, &root);
     }
     tabs.remove(tab);
+    // 答えを待っている問いは、やめたことにする（browser_dialog.rs）
+    crate::browser_dialog::forget(app, tab);
     // macOS の、読み込みの失敗の知らせの先を忘れる（browser_load.rs）
     #[cfg(target_os = "macos")]
     crate::browser_load::unregister(app, tab);
@@ -1762,6 +1780,7 @@ pub fn detached_browser_bounds(
     let v = held_page(&app, &label, &tab)?;
     crate::browser_frame::place(&app, &v, &tab, &label, at)?;
     crate::browser_progress::resend_ground(&tab);
+    crate::browser_dialog::resend(&app, &tab);
     v.show().map_err(|e| e.to_string())
 }
 
@@ -1779,6 +1798,9 @@ pub fn detached_browser_hide(app: AppHandle, webview: Webview, tab: String) -> R
 pub fn detached_browser_focus(app: AppHandle, webview: Webview, tab: String) -> Result<(), String> {
     let label = from_detached(&webview)?;
     let v = held_page(&app, &label, &tab)?;
+    if crate::browser_dialog::take_keys(&app, &tab) {
+        return Ok(());
+    }
     v.set_focus().map_err(|e| e.to_string())
 }
 
