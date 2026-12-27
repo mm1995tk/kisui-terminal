@@ -2015,6 +2015,7 @@ dependencies = [
  "arboard",
  "block2",
  "core-foundation 0.10.1",
+ "gtk",
  "javascriptcore-rs",
  "libc",
  "notify-rust",
