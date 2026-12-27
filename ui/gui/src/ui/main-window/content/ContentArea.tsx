@@ -149,7 +149,7 @@ export function ContentArea(props: {
     );
 
   // ---- Pane の中身（App ごとの描き方）----
-  /** 今の Tab に並んでいる、登録した App（content/apps/registry.tsx） */
+  /** 今の Tab に並んでいる、登録した App（registry/views.tsx） */
   const shownApps = createMemo(
     () =>
       new Map(

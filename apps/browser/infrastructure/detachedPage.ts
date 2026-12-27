@@ -7,9 +7,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
-import type { PageAskEvent } from "#apps/browser/features/pageAsk.ts";
-import type { KeyLike } from "../../features/commands/guiKeys.ts";
+import type { DetachedPageOs } from "../features/detachedPage.ts";
+import type { PageAskEvent } from "../features/pageAsk.ts";
+import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）の DetachedPageOs。 */
 export function tauriDetachedPage(label: string): DetachedPageOs {

@@ -46,7 +46,7 @@ const GUI = "ui/gui/src/";
 const FEATURES = /^apps\/(\w+|editor\/window)\/features\//;
 
 describe("apps/ の依存の向き", () => {
-  it("どの App も、features/ と ui/ だけを持つ", () => {
+  it("どの App も、features/・ui/・infrastructure/ だけを持つ", () => {
     for (const app of APPS)
       assert.ok(
         [...sources.keys()].some((f) => f.startsWith(`apps/${app}/`)),
@@ -54,7 +54,10 @@ describe("apps/ の依存の向き", () => {
       );
     assert.deepEqual(
       [...sources.keys()].filter(
-        (f) => !/^apps\/(\w+|editor\/window)\/(features|ui)\//.test(f),
+        (f) =>
+          !/^apps\/(\w+|editor\/window)\/(features|ui|infrastructure)\//.test(
+            f,
+          ),
       ),
       [],
     );
@@ -70,12 +73,13 @@ describe("apps/ の依存の向き", () => {
     );
   });
 
-  it("App は、画面（ui/main-window・ui/detached-window・ui/utilities）と起動の index.tsx を読まない（共に使う部品は ui/modules か、根の ui-kit/ に置く）", () => {
+  it("App は、画面（ui/main-window・ui/detached-window・ui/utilities）・App の登録表（registry）・起動の index.tsx を読まない（共に使う部品は ui/modules か、根の ui-kit/ に置く）", () => {
     assert.deepEqual(
       violations(
         /./,
         (t) =>
           t === `${GUI}index.tsx` ||
+          t.startsWith(`${GUI}registry/`) ||
           t === `${GUI}ui/main-window` ||
           t.startsWith(`${GUI}ui/main-window/`) ||
           t.startsWith(`${GUI}ui/detached-window/`) ||
@@ -85,12 +89,28 @@ describe("apps/ の依存の向き", () => {
     );
   });
 
-  it("App は、外の実装（infrastructure/tauri・infrastructure/storage）と Tauri の API を読まない（受け口で受け取る）", () => {
+  it("App の features/ と ui/ は、外の実装（infrastructure）と Tauri の API を読まない（受け口で受け取る）", () => {
     assert.deepEqual(
       violations(
-        /./,
+        /^(?!apps\/\w+\/infrastructure\/)/,
         (t) =>
           t.startsWith("@tauri-apps/") ||
+          /^apps\/\w+\/infrastructure\//.test(t) ||
+          (t.startsWith(`${GUI}infrastructure/`) &&
+            !t.startsWith(`${GUI}infrastructure/rpc/`)),
+      ),
+      [],
+    );
+  });
+
+  it("App の infrastructure/ は、画面（ui/）と、kisui の外の実装を読まない", () => {
+    assert.deepEqual(
+      violations(
+        /^apps\/\w+\/infrastructure\//,
+        (t) =>
+          /^apps\/\w+\/ui\//.test(t) ||
+          t.startsWith("ui-kit/") ||
+          t.startsWith(`${GUI}ui/`) ||
           (t.startsWith(`${GUI}infrastructure/`) &&
             !t.startsWith(`${GUI}infrastructure/rpc/`)),
       ),

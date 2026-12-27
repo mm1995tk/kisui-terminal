@@ -2,16 +2,16 @@
 // URL バーなどの部品は、まだ無い（Main Window にある）。
 import { createEffect, onCleanup, onMount, Show, type JSX } from "solid-js";
 
-import type { PaneView } from "../../panes/app.ts";
+import type { PaneView } from "#gui/panes/app.ts";
 import {
   MIN_ROOM,
   OVERLAY_SELECTORS,
   PAGE_INSET,
   pageRadius,
   type Bounds,
-} from "#apps/browser/ui/overlay.ts";
-import { PageAskBar } from "#apps/browser/ui/PageAskBar.tsx";
-import { PageGround } from "#apps/browser/ui/PageGround.tsx";
+} from "../overlay.ts";
+import { PageAskBar } from "../PageAskBar.tsx";
+import { PageGround } from "../PageGround.tsx";
 import type { DetachedPages } from "./pages.ts";
 
 /** 内蔵ブラウザのタブ id のページを出す Pane。 */

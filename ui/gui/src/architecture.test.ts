@@ -96,7 +96,7 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("Tauri の API（@tauri-apps/*）を読むのは infrastructure/tauri だけ", () => {
+  it("Tauri の API（@tauri-apps/*）を読むのは infrastructure/tauri だけ（App の分は apps/<名前>/infrastructure）", () => {
     assert.deepEqual(
       violations(
         (f) => !f.startsWith("infrastructure/tauri/"),
@@ -106,13 +106,14 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("features は、画面（ui/）にも、外の実装（infrastructure/tauri・infrastructure/storage）にも依存しない", () => {
+  it("features は、画面（ui/）にも、App の登録表（registry/）にも、外の実装（infrastructure/tauri・infrastructure/storage）にも依存しない", () => {
     // kisui serve との取り決め（infrastructure/rpc。型・エラーコードと、輸送路を受け取って動くクライアント）だけは使ってよい
     assert.deepEqual(
       violations(
         inDir("features"),
         (t) =>
           t.startsWith("ui/") ||
+          t.startsWith("registry/") ||
           t === "index.tsx" ||
           (t.startsWith("infrastructure/") &&
             !t.startsWith("infrastructure/rpc/")),
@@ -133,13 +134,11 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("features と infrastructure は、App（apps/）の features/ だけを読む（画面の部品は読まない）", () => {
+  it("App（apps/）を読むのは、App の登録表（registry/）だけ（見本の *.stories.tsx は除く）", () => {
     assert.deepEqual(
       violations(
-        (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
-        (t) =>
-          t.startsWith("#apps/") &&
-          !/^#apps\/(\w+|editor\/window)\/features\//.test(t),
+        (f) => !inDir("registry")(f) && !f.endsWith(".stories.tsx"),
+        (t) => t.startsWith("#apps/"),
       ),
       [],
     );
@@ -252,6 +251,16 @@ describe("ui/gui/src の配置と依存の向き", () => {
       violations(
         (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
         (t) => t.startsWith("#ui-kit/") && t !== "#ui-kit/ime.ts",
+      ),
+      [],
+    );
+  });
+
+  it("App の、外への頼みの本物（apps/<名前>/infrastructure）を読むのは registry/os.ts だけ", () => {
+    assert.deepEqual(
+      violations(
+        (f) => f !== "registry/os.ts",
+        (t) => /^#apps\/[^/]+\/infrastructure\//.test(t),
       ),
       [],
     );

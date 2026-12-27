@@ -122,7 +122,7 @@ function toJson(r: DbQueryResult): string {
   return `[\n${rows.join(",\n")}\n]\n`;
 }
 
-/** 保存のダイアログを出して、選んだ場所に文字を書く（本物は infrastructure/tauri/export.ts）。やめたら null、書けたらそのパス。 */
+/** 保存のダイアログを出して、選んだ場所に文字を書く（本物は apps/db/infrastructure/export.ts）。やめたら null、書けたらそのパス。 */
 export type SaveTextFile = (o: {
   defaultName: string;
   extension: string;
