@@ -73,10 +73,26 @@ func (s *Server) startPane(a paneStart) (*pane, error) {
 	return s.panes.add(a.id, func(id string) (*pane, error) { return s.launchPane(id, sh, a) })
 }
 
+// paneEnv は、ペイン id で始めるプログラムに渡す環境変数。始めるとき（launchPane）と始め直すとき（restartPane）で同じものを渡す。
+// extra は term.create などで頼まれた分（同じ名前なら、プロキシの分より勝つ）。token は kisui のコマンドを通す秘密（pane.token）。
+func (s *Server) paneEnv(id, wsID, token string, extra []string) []string {
+	env := append(s.proxy.envFor(id), extra...)
+	// ペインの中の shj のために、すべての欄に渡す（docs/protocol.md。値はその欄の id。KISUI_PANE と同じ）。
+	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+id)
+	if wsID != "" {
+		// 同じワークスペースのどのターミナルの shj のコマンドも、そのワークスペースのエディタに届くように。
+		env = append(env, ctl.EnvGUIWorkspace+"="+wsID)
+	}
+	// 欄の中のコマンド（kisui open など。panecmd）が serve に話しかけるための、ソケット・ターミナルの id・秘密。
+	return append(env,
+		panecmd.EnvSocket+"="+s.primarySocketPath(),
+		panecmd.EnvPane+"="+id,
+		panecmd.EnvToken+"="+token)
+}
+
 // launchPane は、シェル sh（a.argv があれば、そのコマンド）を始めて、ペイン id を作る。paneTable.mu を持って呼ぶ（paneTable.add）。
 func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
-	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す
-	// （頼まれた env を後ろに置くので、同じ名前は頼まれた方が勝つ）
+	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す（paneEnv）
 	if a.proxy {
 		if _, err := s.proxy.start(paneScopePrefix+id, id); err != nil {
 			return nil, err
@@ -88,23 +104,12 @@ func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
 			s.proxy.closeTerm(id)
 		}
 	}()
-	env := append(s.proxy.envFor(id), a.env...)
-	// ペインの中の shj のために、すべての欄に渡す（docs/protocol.md。値はその欄の id。KISUI_PANE と同じ）。
-	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+id)
-	if a.wsID != "" {
-		// 同じワークスペースのどのターミナルの shj のコマンドも、そのワークスペースのエディタに届くように。
-		env = append(slices.Clone(env), ctl.EnvGUIWorkspace+"="+a.wsID)
-	}
-	// 欄の中のコマンド（kisui open など。panecmd）が serve に話しかけるための、ソケット・ターミナルの id・秘密。
-	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）
 	token, err := newPaneToken()
 	if err != nil {
 		return nil, rpc.Errorf(rpc.CodeInternalError, "pane token: %v", err)
 	}
-	env = append(slices.Clone(env),
-		panecmd.EnvSocket+"="+s.primarySocketPath(),
-		panecmd.EnvPane+"="+id,
-		panecmd.EnvToken+"="+token)
+	env := s.paneEnv(id, a.wsID, token, a.env)
+	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）。
 	// 欄の中の shj は、kisui と一緒に配った shj を先に使う（PATH の先頭に足し、起動ファイルのあとにも入れ直す）
 	dirs := lookupPaneDirs()
 	var args []string
@@ -246,7 +251,7 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 		return nil, serr
 	}
 	if err := s.panes.whileIn(p, func() error {
-		args, env := bundledShell(sh, shellEnv(sh, append(s.proxy.envFor(p.id), ctl.EnvGUIPrimary+"="+p.id, ctl.EnvGUIWorkspace+"="+wsID)))
+		args, env := bundledShell(sh, shellEnv(sh, s.paneEnv(p.id, wsID, p.token, nil)))
 		var err error
 		if st, err = p.prog.Restart(apphost.TerminalOptions{Shell: sh, Args: args, Dir: dir, Env: env, Cols: st.Cols, Rows: st.Rows}); err != nil {
 			return err
