@@ -404,7 +404,7 @@ export function createPages(deps: {
   }
 
   // ---- ページの問い（alert()・confirm()・prompt()。pageAsk.ts） ----
-  /** 問いの帯にキーを向ける関数（タブの id →。画面（BrowserPane）が渡す） */
+  /** 問いの帯にキーを向ける関数（タブの id →。画面（BrowserApp）が渡す） */
   const askFocus = new Map<string, () => void>();
   /** 問いが出た・無くなった。 */
   function showAsk(e: PageAskEvent) {

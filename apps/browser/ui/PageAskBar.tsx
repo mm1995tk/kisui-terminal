@@ -23,8 +23,6 @@ import "./page-ask.css";
 /** ページの問い 1 つの帯。問いが替わったら、作り直す（`<Show keyed>` で囲む）。 */
 export function PageAskBar(props: {
   ask: PageAsk;
-  /** 上に URL バーがあるか（Main Window）。無ければ、Pane の上の端に出す */
-  bar?: boolean;
   /** 答えた（片付けて、キーを Pane に戻すのは呼んだ側） */
   onAnswer: (answer: PageAnswer) => void;
   /** キーを持ったまま、答える前に帯が無くなった（ページが替わったなど。呼んだ側が、キーを Pane に戻す） */
@@ -95,7 +93,6 @@ export function PageAskBar(props: {
       class="page-ask"
       ref={el}
       data-overlay-top
-      data-bar={props.bar ? "" : undefined}
       role="alertdialog"
       aria-label={askedBy(ask)}
       aria-describedby={ask.message ? messageId : undefined}

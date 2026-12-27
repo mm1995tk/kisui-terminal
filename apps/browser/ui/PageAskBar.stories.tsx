@@ -3,29 +3,28 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, within } from "storybook/test";
 
-import "#gui/panes/pane.css";
 import { PageAskBar } from "./PageAskBar.tsx";
-import { UrlBar } from "./UrlBar.tsx";
+import { UrlBarPane } from "./storyFrame.tsx";
 
 const meta = {
   title: "main-window/content/browser/PageAskBar",
   component: PageAskBar,
   decorators: [
     (Story) => (
-      <div class="pane" style={{ position: "relative", height: "320px" }}>
-        <UrlBar
-          url="https://example.com/todos"
-          onSubmit={() => {}}
-          onCancel={() => {}}
-          onNav={() => {}}
-          canGoBack
-          canGoForward={false}
-          loading={undefined}
-          onStop={() => {}}
-          focusRef={() => {}}
-        />
+      <UrlBarPane
+        height={320}
+        url="https://example.com/todos"
+        onSubmit={() => {}}
+        onCancel={() => {}}
+        onNav={() => {}}
+        canGoBack
+        canGoForward={false}
+        loading={undefined}
+        onStop={() => {}}
+        focusRef={() => {}}
+      >
         <Story />
-      </div>
+      </UrlBarPane>
     ),
   ],
   args: {
@@ -37,7 +36,6 @@ const meta = {
       text: "",
       again: false,
     },
-    bar: true,
     onAnswer: fn(),
     onGone: fn(),
     focusRef: fn(),

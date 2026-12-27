@@ -1,17 +1,14 @@
 // 内蔵ブラウザのページの上の端の URL バー（#232）。ブラウザのタブを出している間、今のページの URL（中継しているタブは中継前の元の URL）を出す。
 // 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。tabs.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。
-// 上の端に置き、ページはその下に下がる（data-overlay-top。overlay.ts の OVERLAY_SELECTORS）。
+// Pane の上の端の帯の、App の部分に描く（帯の面と高さは kisui が描く。docs/design/panes.md の「Pane の上の端の帯」）。
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
+import { Portal } from "solid-js/web";
 
 import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
 import { focusLeft } from "#ui-kit/components/focusLeft.ts";
-import { ProxyMark } from "#gui/ui/modules/pane-head/ProxyMark.tsx";
-import "#gui/ui/modules/pane-head/pane-head.css";
 import { urlOrSearch } from "../features/tabs.ts";
-import { glass } from "#ui-kit/components/Glass.tsx";
-import { glassBarRef } from "#ui-kit/components/glassBars.ts";
 import "./browser.css";
 
 /**
@@ -19,6 +16,8 @@ import "./browser.css";
  * 開いたタブが替わるときは作り直す（打ちかけを持ち越さない）。
  */
 export function UrlBar(props: {
+  /** 帯の、App の部分の要素 */
+  bar: HTMLElement;
   /** 今のページの URL（元の URL） */
   url: string;
   /** 決めた。開く URL を渡す */
@@ -34,8 +33,6 @@ export function UrlBar(props: {
   loading: number | undefined;
   /** 読み込みを止める（ブラウザのタブの Dialog の c と同じ。読み込み中は、↻ が「×」になる） */
   onStop: () => void;
-  /** このページの通信を記録しているか（プロキシに通している） */
-  proxied?: boolean;
   /** Pane が低くて、ページを出せないか（出せないことを、バーの中に出す） */
   tooLow?: boolean;
   /** 入力欄にキーを向ける関数を受け取る（ブラウザのタブの Dialog の u） */
@@ -83,15 +80,8 @@ export function UrlBar(props: {
   );
 
   return (
-    // 外側は Pane と同じ大きさ。Pane が低いときの並べ方（browser.css の @container）の、高さの測り元
-    <div class="url-bar-pane">
-      <div
-        class="pane-head url-bar"
-        ref={glassBarRef}
-        {...glass("bar")}
-        data-overlay-top
-        role="search"
-      >
+    <Portal mount={props.bar}>
+      <div class="url-bar" role="search">
         {navButton(
           T("leader.browser.back"),
           "←",
@@ -164,9 +154,6 @@ export function UrlBar(props: {
             }
           }}
         />
-        <Show when={props.proxied}>
-          <ProxyMark />
-        </Show>
         <Show when={props.tooLow && !invalid()}>
           {/* Pane が低いと、バーの下に文を出す所が無いので、バーの中に出す */}
           <span class="url-bar-note" role="status" title={T("browser.tooLow")}>
@@ -192,6 +179,6 @@ export function UrlBar(props: {
           />
         </Show>
       </div>
-    </div>
+    </Portal>
   );
 }

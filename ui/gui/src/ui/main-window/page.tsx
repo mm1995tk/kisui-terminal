@@ -9,6 +9,7 @@
 // - Dialog（接続・ワークスペース・ブックマークなど）と、右下の知らせ・リーダーの案内を、上に重ねて出す。
 import {
   createEffect,
+  createMemo,
   createSignal,
   onMount,
   Show,
@@ -19,6 +20,7 @@ import {
 import { T } from "../../i18n/index.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
 import {
+  interceptKeys,
   setBrowserEnabled,
   setUserShortcuts,
 } from "../../features/commands/commands.ts";
@@ -28,12 +30,13 @@ import { createFeatures } from "../../features/compose.ts";
 import type { Problem } from "../../features/problem.ts";
 import type { ConfigMachine } from "../../features/sessions/machines.ts";
 import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
+import { browserKey } from "../../features/workspaces/model.ts";
 import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { paneMachine } from "../../features/sessions/paneMachine.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
-// 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → DB のタブ（cssOrder.test.ts が見張る）。
+// 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ターミナル → 空のワークスペース → 登録した App → リーダーの案内（cssOrder.test.ts が見張る）。
 import {
   KeyListDialog,
   openKeyList,
@@ -48,14 +51,18 @@ import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
-import { APP_VIEWS, FILE_APPS, tabAppsOf } from "./content/apps/registry.tsx";
+import {
+  APP_VIEWS,
+  createTabApps,
+  FILE_APPS,
+} from "./content/apps/registry.tsx";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
 import {
   ClipboardHistoryDialog,
   openClipboardHistory,
 } from "./clipboard/ClipboardHistoryDialog.tsx";
-import { LeaderMenu } from "./commands/LeaderMenu.tsx";
+import { leaderPath, LeaderMenu } from "./commands/LeaderMenu.tsx";
 import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import type { WindowEls } from "./els.ts";
 import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
@@ -291,7 +298,6 @@ function MainWindow(props: {
 
   // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
-  const tabApps = tabAppsOf({ db });
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
   const termLayout = () => {
     const t = tabPanes.shown();
@@ -328,6 +334,42 @@ function MainWindow(props: {
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
   });
+  const tabApps = createTabApps({
+    db,
+    browser: browser
+      ? {
+          pages,
+          bookmarks,
+          focusUi,
+          views: {
+            os: ports.browser,
+            tabs: () => browserTabs.tabs().tabs,
+            shown: createMemo(() => {
+              // 1 つの Pane だけを出している間は、それだけ
+              const t = tabPanes.shown();
+              return (t?.refs ?? []).flatMap((r) =>
+                r.kind === "browser" &&
+                (!t?.zoomed || t.active === browserKey(r.id))
+                  ? (browserTabs.tabs().tabs.find((b) => b.id === r.id) ?? [])
+                  : [],
+              );
+            }),
+            active: () => pages.shownBrowserTab()?.id,
+            onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
+            zoom: scale.scale,
+            keys: () => interceptKeys(IS_MAC),
+            resolve: pages.resolveFor,
+            onError: (title, error) => setFocusError({ title, error }),
+            onOpened: pages.pageOpened,
+            onFailed: pages.pageFailed,
+            leaderOpen: () => leaderPath() !== null,
+            prepare: pages.preparing,
+            ground: () => els.ground,
+          },
+        }
+      : undefined,
+  });
+  els.movePagesAhead = tabApps.movePagesAhead;
   createEffect(() => {
     const error = ports.ground.imageError();
     if (error !== undefined)
@@ -440,8 +482,6 @@ function MainWindow(props: {
       content={
         <ContentArea
           ref={(el) => (els.main = el)}
-          movePagesRef={(move) => (els.movePagesAhead = move)}
-          browser={browser}
           empty={workspaces.currentEmpty()}
           terminals={terminals}
           tabPanes={tabPanes}
@@ -449,11 +489,10 @@ function MainWindow(props: {
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
           fileApps={FILE_APPS}
-          tabApps={tabApps}
+          tabApps={tabApps.apps}
           contextOf={appContextOf}
           discardAsked={asks.discarding()}
           focus={workspaces.focus}
-          browserTabs={browserTabs}
           pages={pages}
           proxy={proxy}
           connected={(target) =>
@@ -461,13 +500,9 @@ function MainWindow(props: {
           }
           labelOf={sessions.labelOf}
           machineOf={(target) => paneMachine(sessions, target)}
-          bookmarks={bookmarks}
           focusUi={focusUi}
           sidebar={appSide.host}
           litSplit={resize.litSplit()}
-          scale={scale.scale}
-          ground={() => els.ground}
-          setFocusError={setFocusError}
         />
       }
     >

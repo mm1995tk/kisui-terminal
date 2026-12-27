@@ -2,7 +2,7 @@
 
 import type { Accessor, Component } from "solid-js";
 
-import type { PaneSidebar } from "../../../panes/app.ts";
+import type { PaneContent, PaneSidebar } from "../../../panes/app.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
 import type { PageRef } from "../../../features/workspaces/refs.ts";
 
@@ -15,6 +15,8 @@ export interface TabAppProps {
    * App は、ここに自分の部品を描く（Solid の Portal）
    */
   bar: HTMLElement;
+  /** 帯を出すかを替える（はじめは出している）。出さない間、帯の下の場所は Pane いっぱいに広がる */
+  useBar: (on: boolean) => void;
   /** App のいるワークスペースのコンテキスト（読むだけ）。人が足す・消すたびに替わる */
   context: Accessor<AppContext>;
   /** サイドバーに出す口。サイドバーの無い画面では undefined */
@@ -26,5 +28,14 @@ export interface TabAppProps {
 /** Tab の中身の種類。 */
 export type TabAppKind = PageRef["kind"];
 
-/** 種類 → App の部品。 */
-export type TabApps = Partial<Record<TabAppKind, Component<TabAppProps>>>;
+/** 登録する App 1 つ。 */
+export interface TabApp {
+  view: Component<TabAppProps>;
+  /** 傍受できる通信の層。持つ App の帯には、記録している間、印を出す */
+  layers?: PaneContent["layers"];
+  /** Detached Window に出しているタブの、Main Window の側の画面も、App が描くか。描かなければ、kisui が 1 行だけ出す */
+  drawsDetached?: boolean;
+}
+
+/** 種類 → App。 */
+export type TabApps = Partial<Record<TabAppKind, TabApp>>;

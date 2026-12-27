@@ -21,11 +21,8 @@ import type { PaneContent, PaneView } from "../../../panes/app.ts";
 import type { SidebarHost } from "../../../panes/createPaneSides.ts";
 import { PaneGrid, type PaneTab } from "../../../panes/PaneGrid.tsx";
 import { renamePanes, type PaneLayout } from "../../../panes/tree.ts";
-import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import {
-  browserKey,
   emptyKey,
   refKey,
   termKey,
@@ -40,13 +37,9 @@ import {
 import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
 import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import {
-  interceptKeys,
-  leaderKeyName,
-} from "../../../features/commands/commands.ts";
+import { leaderKeyName } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
-import type { ReportProblem } from "../../../features/problem.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { Terminals } from "#apps/terminal/features/controller.ts";
@@ -57,10 +50,7 @@ import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
 import { usePorts } from "../../ports.ts";
 import { copiedNotice } from "../notifications/CopiedToast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
-// CSS を持つ部品の import は、この順（ブラウザ → リーダーの案内 → ターミナル → 空のワークスペース → 空のタブ → DB のタブ → プロキシのパネル）を変えない（理由は page.tsx）
-import { BrowserPane } from "#apps/browser/ui/BrowserPane.tsx";
-import { createPageViews } from "#apps/browser/ui/pageViews.ts";
-import { leaderPath } from "../commands/LeaderMenu.tsx";
+// CSS を持つ部品の import は、この順（ターミナル → 空のワークスペース → 空のタブ → プロキシのパネル）を変えない（理由は page.tsx）
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
@@ -69,7 +59,6 @@ import type { FileApps } from "../../modules/apps/fileApp.ts";
 import { TabAppPane } from "../../modules/apps/TabAppPane.tsx";
 import type { TabApps } from "../../modules/apps/tabApp.ts";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
-import type { WindowEls } from "../els.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { EmptyTab } from "./EmptyTab.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
@@ -79,10 +68,6 @@ import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 export function ContentArea(props: {
   /** ペインの要素を受け取る */
   ref: (el: HTMLDivElement) => void;
-  /** 内蔵ブラウザのページを、画面の並びが変わるより先に動かす関数を受け取る */
-  movePagesRef: (move: NonNullable<WindowEls["movePagesAhead"]>) => void;
-  /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
-  browser: boolean;
   /** 空のワークスペース（タブが 1 つも無い。#307）を選んでいるか。タブが無いことを伝える画面を出す */
   empty: boolean;
   terminals: Terminals;
@@ -104,7 +89,6 @@ export function ContentArea(props: {
   discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
-  browserTabs: BrowserTabs;
   pages: Pages;
   /** プロキシのパネル（#409） */
   proxy: Proxy;
@@ -114,17 +98,11 @@ export function ContentArea(props: {
   labelOf: (target: string) => string;
   /** Pane の上の端の帯に出すマシン（マシンが「ローカル」だけなら undefined） */
   machineOf: (target: string) => PaneMachine | undefined;
-  bookmarks: Bookmarks;
   focusUi: FocusUi;
   /** Pane の中身がサイドバーに出すものの置き場 */
   sidebar: SidebarHost;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
   litSplit: string | undefined;
-  /** 画面全体の大きさ（webview の zoom） */
-  scale: () => number;
-  /** Window の地の要素（modules/window-ground/） */
-  ground: () => HTMLElement | undefined;
-  setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { terminals, tabPanes, emptyTabs, pages } = props;
@@ -158,68 +136,13 @@ export function ContentArea(props: {
       appTerminal({ target, ws, pane }, act, text, env),
     store: ports.store,
   });
-  /** 今の Tab に並んでいる、ページのタブの id */
-  const shownIds = (kind: "browser" | "empty") =>
+  /** 今の Tab に並んでいる、空のタブの id */
+  const emptyIds = () =>
     (tabPanes.shown()?.refs ?? []).flatMap((r) =>
-      r.kind === kind ? r.id : [],
+      r.kind === "empty" ? r.id : [],
     );
-  const tabOf = (id: string) =>
-    props.browserTabs.tabs().tabs.find((t) => t.id === id);
-  /** 今の Tab に出しているブラウザのタブ（ページ）。1 つの Pane だけを出している間は、それだけ */
-  const visiblePages = createMemo(() => {
-    const t = tabPanes.shown();
-    return shownIds("browser")
-      .filter((id) => !t?.zoomed || t.active === browserKey(id))
-      .flatMap((id) => tabOf(id) ?? []);
-  });
-  const pageViews = props.browser
-    ? createPageViews({
-        os: ports.browser,
-        tabs: () => props.browserTabs.tabs().tabs,
-        shown: visiblePages,
-        active: () => pages.shownBrowserTab()?.id,
-        onPageFocus: (id) => void tabPanes.activate(browserKey(id)),
-        zoom: () => props.scale(),
-        keys: () => interceptKeys(IS_MAC),
-        resolve: pages.resolveFor,
-        onError: (title, error) => props.setFocusError({ title, error }),
-        onOpened: pages.pageOpened,
-        onFailed: pages.pageFailed,
-        leaderOpen: () => leaderPath() !== null,
-        prepare: pages.preparing,
-        ground: () => props.ground(),
-      })
-    : undefined;
-  if (pageViews)
-    props.movePagesRef((preview, change) => {
-      void pageViews.moveAhead(preview, change);
-    });
 
   // ---- Pane の中身（App ごとの描き方）----
-  const pageContents = createMemo(
-    mapArray(
-      () => (props.browser ? shownIds("browser") : []),
-      (id): PaneContent => ({
-        id: browserKey(id),
-        layers: ["http"],
-        render: (view) => (
-          <Show when={tabOf(id)}>
-            {(tab) => (
-              <BrowserPane
-                tab={tab()}
-                view={view}
-                pages={pages}
-                views={pageViews!}
-                bookmarks={props.bookmarks}
-                proxied={props.proxy.isProxiedPage(id)}
-                focusUi={props.focusUi}
-              />
-            )}
-          </Show>
-        ),
-      }),
-    ),
-  );
   /** 今の Tab に並んでいる、登録した App（content/apps/registry.tsx） */
   const shownApps = createMemo(
     () =>
@@ -238,15 +161,17 @@ export function ContentArea(props: {
       (key): PaneContent => {
         // 出している間、種類・マシンは替わらない
         const ref = untrack(shownApps).get(key)!;
+        const app = props.tabApps[ref.kind]!;
         return {
           id: key,
+          layers: app.layers,
           render: (view) => (
             <Show
-              when={!props.detached(ref)}
+              when={app.drawsDetached || !props.detached(ref)}
               fallback={<NotePane view={view} text={T("terminal.detached")} />}
             >
               <TabAppPane
-                app={props.tabApps[ref.kind]!}
+                app={app.view}
                 kind={ref.kind}
                 id={ref.id}
                 view={view}
@@ -255,6 +180,9 @@ export function ContentArea(props: {
                   "target" in ref && ref.target !== undefined
                     ? props.machineOf(ref.target)
                     : undefined
+                }
+                proxied={
+                  app.layers !== undefined && props.proxy.isProxiedPage(ref.id)
                 }
               />
             </Show>
@@ -265,24 +193,21 @@ export function ContentArea(props: {
   );
   /** 空のタブに出す画面（まだ中身が無いので、中に作る Pane の種類を選ばせる） */
   const emptyContents = createMemo(
-    mapArray(
-      () => shownIds("empty"),
-      (id): PaneContent => ({
-        id: emptyKey(id),
-        render: (view) => (
-          <EmptyTab
-            view={view}
-            kinds={emptyTabs.kinds}
-            machines={emptyTabs.machines()}
-            machine={emptyTabs.machineOf(id)}
-            onMachine={(target) => emptyTabs.setMachine(id, target)}
-            onMake={(kind) => void emptyTabs.fill(id, kind)}
-            onClose={() => emptyTabs.close(id)}
-            onHelp={() => openKeyList("emptyTab")}
-          />
-        ),
-      }),
-    ),
+    mapArray(emptyIds, (id): PaneContent => ({
+      id: emptyKey(id),
+      render: (view) => (
+        <EmptyTab
+          view={view}
+          kinds={emptyTabs.kinds}
+          machines={emptyTabs.machines()}
+          machine={emptyTabs.machineOf(id)}
+          onMachine={(target) => emptyTabs.setMachine(id, target)}
+          onMake={(kind) => void emptyTabs.fill(id, kind)}
+          onClose={() => emptyTabs.close(id)}
+          onHelp={() => openKeyList("emptyTab")}
+        />
+      ),
+    })),
   );
   /** ターミナルのタブ 1 つ（マシン target の ws）の Pane。同じタブには、いつも同じものを使う（土台が Pane を作り直さないように） */
   const madePanes = new Map<string, () => PaneContent[]>();
@@ -391,7 +316,6 @@ export function ContentArea(props: {
       ...t.refs.flatMap((r) =>
         r.kind === "term" ? terminalsOf(r.target, r.ws) : [],
       ),
-      ...pageContents(),
       ...appContents(),
       ...emptyContents(),
       ...offline(),
