@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
 import "#base/panes/pane.css";
+import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { UrlBar } from "./UrlBar.tsx";
 
 const meta = {
@@ -40,6 +41,14 @@ type Story = StoryObj<typeof meta>;
 
 /** ふだん。進む先が無いので「→」は薄い。 */
 export const Default: Story = {};
+
+/** localhost のページ。つないでいるマシンの色と名前を出す。 */
+export const Localhost: Story = {
+  args: {
+    url: "http://localhost:3000/",
+    machine: { label: "dev-vm", color: MACHINE_COLORS[2]! },
+  },
+};
 
 /** 開けないものを打って Enter を押したところ。赤い枠と、下の行に理由。 */
 export const Rejected: Story = {

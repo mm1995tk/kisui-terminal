@@ -138,6 +138,18 @@ html[data-appearance="light"] [data-glass][style*="--machine-color"] {
   );
 }
 
+/* マシンの色を、面に混ぜる・面の上に敷くときは、--machine-tint を使う。色合いは残し、上に置く字が読める明るさにした色 */
+[data-glass] [style*="--machine-color"],
+[data-glass][style*="--machine-color"] {
+  --machine-tint: light-dark(
+    oklch(
+      from var(--machine-color) var(--glass-tint-lightness-on-light)
+        calc(c * 1.7) h
+    ),
+    oklch(from var(--machine-color) var(--glass-tint-lightness) calc(c * 1.4) h)
+  );
+}
+
 /* 選んでいる行・確かめている行では、丸は元の色、字はほかの字と同じ白 */
 html[data-appearance]
   [data-glass]

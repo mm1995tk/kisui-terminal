@@ -1,8 +1,9 @@
 // リキッドグラスの面（Glass.tsx・glass.css）の種類と、面の中に置くものの見え方。どの画面の面も、これと同じ見た目になる。
 // 使い分け（使う場面・使わない場面）は docs/design/design-system.md の「リキッドグラス」。ライトとダークは、上の道具の「Appearance」で替える。
-import type { JSX } from "solid-js";
+import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
+import { MACHINE_COLORS } from "../../features/sessions/colors.ts";
 import { T } from "../../i18n/index.ts";
 import { Button } from "./Button.tsx";
 import "./card.css";
@@ -64,27 +65,68 @@ function PlateSample(): JSX.Element {
   );
 }
 
-/** 帯は、地の上に直接並ぶ Pane の、上の端にある */
+/** 帯は、地の上に直接並ぶ Pane の、上の端にある。マシンの色をすべて並べ、最初の Pane にキーを向けている */
 function BarSample(): JSX.Element {
   return (
     <div
-      style={{ position: "relative", height: "220px", isolation: "isolate" }}
+      style={{ position: "relative", height: "480px", isolation: "isolate" }}
     >
       <WindowGround />
       <div
-        class="pane"
+        data-split
         style={{
           position: "absolute",
           inset: "24px",
-          background:
-            "linear-gradient(transparent var(--pane-head-h), var(--color-bg) var(--pane-head-h))",
+          display: "grid",
+          "grid-template-columns": "2fr 2fr 1fr",
+          "grid-auto-rows": "1fr",
+          gap: "var(--pane-gap)",
         }}
       >
-        <PaneHead
-          machine={{ label: "dev-vm", color: "var(--gh-purple)" }}
-          name="logs"
-        />
+        <For each={MACHINE_COLORS}>
+          {(color, i) => (
+            <PaneSample active={i() === 0}>
+              <PaneHead machine={{ label: MACHINE_NAMES[i()]!, color }} />
+            </PaneSample>
+          )}
+        </For>
+        <PaneSample>
+          <PaneHead name="logs" />
+        </PaneSample>
       </div>
+    </div>
+  );
+}
+
+/** 帯に出すマシンの名前。長くて入らない名前も混ぜる */
+const MACHINE_NAMES = [
+  "local",
+  "dev-vm",
+  "build-server-for-nightly.example.com",
+  "db-1",
+  "ip-10-0-12-34.ap-northeast-1.compute.internal",
+  "開発用のサーバー",
+  "staging",
+  "web",
+];
+
+/** 帯の下に、不透明な地を敷いた Pane */
+function PaneSample(props: {
+  active?: boolean;
+  children: JSX.Element;
+}): JSX.Element {
+  return (
+    <div
+      class="pane"
+      data-active={props.active ? "" : undefined}
+      style={{
+        position: "relative",
+        "min-width": "0",
+        background:
+          "linear-gradient(transparent var(--pane-head-h), var(--color-bg) var(--pane-head-h))",
+      }}
+    >
+      {props.children}
     </div>
   );
 }
@@ -112,7 +154,7 @@ export const Plate: Story = {
   render: () => <PlateSample />,
 };
 
-/** Pane の上の端の帯。面の色とぼかしは plate と同じ */
+/** Pane の上の端の帯。面の色とぼかしは plate と同じで、マシンの Pane では、マシンの色をうっすら混ぜる。マシンの名前は、色の札に入れる */
 export const Bar: Story = {
   args: { kind: "bar" },
   render: () => <BarSample />,
