@@ -34,6 +34,37 @@ type barsMsg struct {
 	Bars []bar  `json:"bars"`
 }
 
+// footMsg is what is below everything: Bars, and the same in parts, which a window
+// that has something of its own for each of them shows in place of the bars.
+type footMsg struct {
+	T      string `json:"t"` // foot
+	Bars   []bar  `json:"bars"`
+	Keys   []hint `json:"keys,omitempty"` // the row of keys (diff mode)
+	Status status `json:"status"`
+}
+
+// status is the status line. A question asked there is the popup confirm.
+type status struct {
+	Mode     string     `json:"mode,omitempty"`
+	Color    core.Style `json:"color,omitempty"`   // of the mode
+	Pending  string     `json:"pending,omitempty"` // the keys typed so far
+	Tour     string     `json:"tour,omitempty"`
+	Marks    []string   `json:"marks,omitempty"` // what is so of the folder and the pane
+	Branch   string     `json:"branch,omitempty"`
+	Errors   int        `json:"errors,omitempty"`
+	Warnings int        `json:"warnings,omitempty"`
+	Msg      string     `json:"msg,omitempty"`
+	Err      bool       `json:"err,omitempty"`   // Msg is an error
+	Keys     []hint     `json:"keys,omitempty"`  // in place of Msg
+	Facts    []string   `json:"facts,omitempty"` // at the right end
+}
+
+// hint is a key and the name of what it does.
+type hint struct {
+	Key  string `json:"key,omitempty"`
+	Name string `json:"name"`
+}
+
 // viewMsg is the side bar (side; null when it is not shown) or the panes (main).
 type viewMsg struct {
 	T    string `json:"t"` // side, main
@@ -176,6 +207,15 @@ type bar struct {
 	Bg     core.Style `json:"bg"`
 	Shrink int        `json:"shrink"`
 	Give   core.Give  `json:"give,omitempty"`
+	Keys   []hint     `json:"keys,omitempty"`   // the same as Right, when that is keys
+	Choice *choice    `json:"choice,omitempty"` // the same as Right, when that is a button that switches
+}
+
+// choice is names of which one, On, is chosen. A press is Do, whichever name it is on.
+type choice struct {
+	Names []string `json:"names"`
+	On    int      `json:"on"`
+	Do    string   `json:"do"`
 }
 
 // textView is a text. In the panes its lines come apart (linesMsg, by Key), and
@@ -194,6 +234,13 @@ type textView struct {
 	Cols   int           `json:"cols,omitempty"` // the cells it is laid out for (in a popup)
 	Lines  []line        `json:"lines,omitempty"`
 	Images []image       `json:"images,omitempty"`
+	Start  *start        `json:"start,omitempty"` // the same as the lines, on the screen before a file is open
+}
+
+// start is the screen before a file is open: a name, and the keys to begin with.
+type start struct {
+	Title string `json:"title"`
+	Keys  []hint `json:"keys"`
 }
 
 // edit is what a text with line numbers and cursors has besides its lines.
@@ -335,16 +382,49 @@ type listItem struct {
 	Kind   string      `json:"kind,omitempty"`
 	Group  bool        `json:"group,omitempty"`
 	Toggle core.Toggle `json:"toggle,omitempty"`
+	About  *about      `json:"about,omitempty"`
+}
+
+// about is what an item is about, of which its Label and its Detail are one line of words.
+type about struct {
+	Path  string     `json:"path,omitempty"`  // a file
+	Line  int        `json:"line,omitempty"`  // of it, from 1
+	Kind  string     `json:"kind,omitempty"`  // of a symbol, as listItem.Kind of a completion
+	Grave core.Grave `json:"grave,omitempty"` // of a diagnostic
+	Lead  int        `json:"lead,omitempty"`  // the characters (runes) at the start of Label that say where it is
+	In    string     `json:"in,omitempty"`    // what goes beside the name: the folder, the type around it, the line
+	Keys  bool       `json:"keys,omitempty"`  // Detail is its keys
 }
 
 // popup is something over the panes.
 type popup struct {
-	Name   core.PopupName `json:"name"`
-	At     any            `json:"at"`
-	Title  string         `json:"title,omitempty"`
-	Fields []field        `json:"fields,omitempty"`
-	Body   []any          `json:"body,omitempty"`
-	Hint   string         `json:"hint,omitempty"`
+	Name     core.PopupName `json:"name"`
+	At       any            `json:"at"`
+	Title    string         `json:"title,omitempty"`
+	More     string         `json:"more,omitempty"` // after Title
+	Fields   []field        `json:"fields,omitempty"`
+	Body     []any          `json:"body,omitempty"`
+	Hint     string         `json:"hint,omitempty"`
+	Keys     []hint         `json:"keys,omitempty"` // the keys that work; the same as Hint, when that is keys
+	From     *hint          `json:"from,omitempty"` // the keys typed before those of the list, and what they opened
+	Sections []section      `json:"sections,omitempty"`
+}
+
+// section is a part of the hover popup: the same as its text, not wrapped.
+type section struct {
+	Title   string  `json:"title"`
+	Tag     *span   `json:"tag,omitempty"`     // beside the title: how grave a diagnostic is
+	Current bool    `json:"current,omitempty"` // the keys are for it
+	Copied  bool    `json:"copied,omitempty"`  // just now
+	Focus   string  `json:"focus"`             // the do that makes it the current one
+	Copy    string  `json:"copy"`              // the do that copies it
+	Blocks  []block `json:"blocks"`
+}
+
+// block is lines of code, or a paragraph.
+type block struct {
+	Code  bool     `json:"code,omitempty"`
+	Lines [][]span `json:"lines"`
 }
 
 // atText is a place in the text Key: Rows rows from Row on, at the column Col.

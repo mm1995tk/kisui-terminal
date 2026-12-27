@@ -189,13 +189,54 @@ func (v HoverView) head(l hoverLine) *HoverHead {
 	if l.head == 0 {
 		return nil
 	}
-	s := v.secs[l.head-1]
+	h := v.headOf(l.head - 1)
+	return &h
+}
+
+// headOf is the heading of section i.
+func (v HoverView) headOf(i int) HoverHead {
+	s := v.secs[i]
 	severity := msg.Msg{Key: "", Args: nil}
 	if s.kind == HoverDiagnostic {
 		severity = hoverSeverity(s.sev)
 	}
-	h := HoverHead{Section: l.head - 1, Title: hoverTitle(s.kind), Severity: severity, SevStyle: s.sevStyle}
-	return &h
+	return HoverHead{Section: i, Title: hoverTitle(s.kind), Severity: severity, SevStyle: s.sevStyle}
+}
+
+// HoverPart is a section as it was written, for a UI that wraps the words itself.
+type HoverPart struct {
+	Head   HoverHead
+	Blocks []HoverBlock
+}
+
+// HoverBlock is lines of code that follow one another, or a paragraph: lines
+// with no blank one among them.
+type HoverBlock struct {
+	Code  bool
+	Lines [][]style.Span
+}
+
+// Parts is the sections of v.
+func (v HoverView) Parts() []HoverPart {
+	out := make([]HoverPart, len(v.secs))
+	for i, s := range v.secs {
+		var blocks []HoverBlock
+		apart := true // the next line begins a block
+		for _, l := range s.lines {
+			if isBlank(l) {
+				apart = true
+				continue
+			}
+			if n := len(blocks); apart || blocks[n-1].Code != l.code {
+				blocks = append(blocks, HoverBlock{Code: l.code, Lines: nil})
+			}
+			last := &blocks[len(blocks)-1]
+			last.Lines = append(last.Lines, cellSpans(l.cells))
+			apart = false
+		}
+		out[i] = HoverPart{Head: v.headOf(i), Blocks: blocks}
+	}
+	return out
 }
 
 // cellSpans is cs in runs of one color and one link. A link is underlined, and

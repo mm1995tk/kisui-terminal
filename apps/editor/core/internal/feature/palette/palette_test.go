@@ -20,7 +20,7 @@ func newState() *State {
 func rowsOf(labels ...string) []Item {
 	rows := make([]Item, len(labels))
 	for i, l := range labels {
-		rows[i] = Item{Label: msg.S(l), Detail: msg.S(""), matched: nil, index: 0, at: place{line: 0, col: 0}}
+		rows[i] = Item{Label: msg.S(l), Detail: msg.S(""), About: nil, matched: nil, index: 0, at: place{line: 0, col: 0}}
 	}
 	return rows
 }

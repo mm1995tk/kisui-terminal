@@ -29,7 +29,7 @@ func TestPressItem(t *testing.T) {
 	}
 
 	picked := -1
-	a.Pal.Pick(msg.S("which"), []PaletteItem{{Label: msg.S("a"), Detail: msg.S("")}, {Label: msg.S("b"), Detail: msg.S("")}}, func(i int) []Effect { picked = i; return nil })
+	a.Pal.Pick(msg.S("which"), []PaletteItem{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []Effect { picked = i; return nil })
 	a.fitPalette()
 	press(a, PopupPalette, 0, 2)
 	if !a.Pal.Open || picked != -1 {

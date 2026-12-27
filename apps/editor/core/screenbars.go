@@ -125,7 +125,13 @@ func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	bar.Shrink = len(left) - 1 // the name gives way first
 	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
 	if !dv.Single { // one pane: there is nothing to switch
-		bar.Right = []style.Span{view.Button(view.Say(" "+a.say(msg.T("gd.splittoggle")), style.StyleDim), PressSplit)}
+		names := []string{a.say(msg.T("gd.layout.split")), a.say(msg.T("gd.layout.unified"))}
+		choice := view.Choice{Names: names, On: 1, Press: PressSplit}
+		if a.Gd.Split {
+			choice.On = 0
+		}
+		bar.Right = []style.Span{view.Button(view.Say(" ["+strings.Join(names, " ⇄ ")+"]", style.StyleDim), PressSplit)}
+		bar.Choice = &choice
 	}
 	return bar
 }
@@ -187,10 +193,9 @@ func (a *Core) compareBar() view.Bar {
 		)
 	}
 	bar := view.Row(style.StyleTabBarBg, append(left, rightSide...)...)
-	bar.Right = []style.Span{ // how to close it
-		view.Say(a.say(msg.T("gd.bar.closekey")), style.StyleDim),
-		view.Loud(a.say(msg.T("gd.bar.closeop")), style.StyleStrong),
-		view.Say(" ", ""),
+	bar.Keys = a.hintsIn(msg.T("gd.bar.close"))
+	for _, h := range bar.Keys {
+		bar.Right = append(bar.Right, view.Say(h.Key+":", style.StyleDim), view.Loud(h.Name, style.StyleStrong), view.Say(" ", ""))
 	}
 	bar.Give = view.GiveHide
 	return bar
@@ -249,7 +254,7 @@ func (a *Core) statusBar() view.Bar {
 	case question != nil:
 		bg = style.StyleStatusErrBg
 		right = "" // the question must not be cut off
-		said += "   " + a.say(question.Prompt)
+		said += "   " + a.say(question.Prompt) + " (" + strings.Join(confirmKeys(), "/") + ")"
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg

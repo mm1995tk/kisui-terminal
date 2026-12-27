@@ -1,6 +1,7 @@
 package view
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/textline"
 )
 
@@ -28,12 +29,39 @@ const (
 
 // Popup は画面に重ねて出すもの。Title・Fields・Body・Hint の順に、上から並べる。
 type Popup struct {
-	Name   PopupName
-	At     Anchor
-	Title  string
-	Fields []Field // 入力欄
-	Body   []View
-	Hint   string // 下の案内（使えるキーなど）
+	Name     PopupName
+	At       Anchor
+	Title    string
+	More     string  // Title の後に続けるもの（「他 2 件待ち」など）
+	Fields   []Field // 入力欄
+	Body     []View
+	Hint     string    // 下の案内（使えるキーなど）
+	Keys     []Hint    // 使えるキー。Hint がキーの案内なら、それと同じもの
+	From     Hint      // 先に押したキーと、それの開いたまとまりの名前（Space の木の案内）。無ければ空
+	Sections []Section // ホバーの中身。Body と同じものを、幅に折り返す前のまま、まとまりごとに分けたもの
+}
+
+// Hint はキーの案内 1 つ：キーと、それでする操作の名前。
+type Hint struct {
+	Key  string
+	Name string
+}
+
+// Section はホバーの中身のまとまり：診断、シグネチャ、説明。
+type Section struct {
+	Title   string
+	Tag     style.Span // 見出しに添えるもの（診断の重さ）。無ければ空
+	Current bool       // キーが効くまとまり
+	Copied  bool       // 今コピーした
+	Focus   string     // 押すと、このまとまりにキーが移る操作の名前
+	Copy    string     // 押すと、中身をコピーする操作の名前
+	Blocks  []Block
+}
+
+// Block は、空の行で分けた段落 1 つか、続いたコード。
+type Block struct {
+	Code  bool
+	Lines [][]style.Span
 }
 
 // Anchor は Popup を出す場所。

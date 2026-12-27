@@ -18,7 +18,7 @@ func (a *Core) fitReview(r PaneRoom) {
 	}
 	if a.Composing() {
 		ta := a.Review.Composer.Ta
-		cols, _ := review.ComposerSize(r.Width, r.Rows, ta.Rows())
+		cols, _ := review.ComposerSize(r.Width, r.Rows-a.sizes.PopupPad, ta.Rows())
 		ta.SetWidth(cols)
 	}
 }
@@ -43,7 +43,11 @@ func (a *Core) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 	}
 	text := readText(c.Thread.ID, plainLines(lines), top, rows, cols, len(doc.Lines))
 	text.Images = TextImages(imagesIn(doc.Images, top, top+rows))
-	return view.Popup{Name: view.PopupCard, At: a.cardAt(c), Title: "", Fields: nil, Body: []view.View{text}, Hint: a.say(c.Hint())}, true
+	keys := a.hintsIn(c.Hint())
+	return view.Popup{
+		Name: view.PopupCard, At: a.cardAt(c), Title: "", More: "", Fields: nil,
+		Body: []view.View{text}, Hint: " " + hintLine(keys, keyThenName, "  ") + " ", Keys: keys, From: noHint, Sections: nil,
+	}, true
 }
 
 // cardAt is where the review card c hangs.
@@ -77,7 +81,7 @@ func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 		return p, false
 	}
 	c := a.Review.Composer
-	cols, rows := review.ComposerSize(r.Width, r.Rows, c.Ta.Rows())
+	cols, rows := review.ComposerSize(r.Width, r.Rows-a.sizes.PopupPad, c.Ta.Rows())
 	var body []view.View
 	if rows > 0 {
 		lines, images := a.composerPreview(c.Ta.Value(), cols, rows-1) // its heading takes a row
@@ -86,8 +90,9 @@ func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 		text.Images = TextImages(images)
 		body = []view.View{text}
 	}
+	keys := a.hintsIn(c.Hint())
 	return view.Popup{
-		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: a.say(c.Title),
+		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: a.say(c.Title), More: "",
 		Fields: []view.Field{{
 			Label:       "",
 			Text:        c.Ta.Value(),
@@ -98,6 +103,6 @@ func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 			Cols:        cols,
 			Shown:       c.Ta.Shown(),
 		}},
-		Body: body, Hint: a.say(c.Hint()),
+		Body: body, Hint: " " + hintLine(keys, keyThenName, "  ") + " ", Keys: keys, From: noHint, Sections: nil,
 	}, true
 }

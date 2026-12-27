@@ -143,7 +143,7 @@ func TestWholeTrees(t *testing.T) {
 
 func TestPressAndDragOnText(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0})
+	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0})
 	tb := a.CurText()
 	press := func(row, col int, word bool) buffer.Pos {
 		if _, drag := a.PressText(false, row, col, word); !drag {
@@ -180,7 +180,7 @@ func TestPressAndDragOnText(t *testing.T) {
 // where it says, and only a drag stops at the edge of the view.
 func TestPressOutOfTheView(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("some words in a line\n", 200))
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0})
+	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0})
 	tb := a.CurText()
 	for _, c := range []struct {
 		row, col int
@@ -207,7 +207,7 @@ func TestPressOutOfTheView(t *testing.T) {
 	}
 
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
-	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20})
+	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0})
 	d.PressText(true, 55, 6, false)
 	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
@@ -221,7 +221,7 @@ func TestPressOutOfTheView(t *testing.T) {
 // A press on the base side of a diff takes the cursor there.
 func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
-	a.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39})
+	a.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0})
 	a.ScrollText(tb, 20, 0)
 	a.PressText(true, 25, 3, false)
 	l := a.DiffLeft(tb)

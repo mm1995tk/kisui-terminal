@@ -108,9 +108,14 @@ func (s *Session) measure() (room core.Room, side int) {
 	room = core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
 	c.SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
+		PopupPad: popupPad,
 	})
 	return room, side
 }
+
+// popupPad is core.Sizes.PopupPad of the window: its frames have more space in
+// them, and its titles and keys have rows higher than those of a text.
+const popupPad = 6
 
 // minPart is the least cells of a part of a split.
 const minPart = 10
@@ -278,7 +283,7 @@ func (f *framer) draw(room core.Room) {
 		f.view("side", f.shape(screen.Side, place{side: 0, tab: nil, focus: false}))
 	}
 	f.view("main", f.panes(screen.Main))
-	f.say("foot", barsMsg{T: "foot", Bars: barsOf(screen.Foot)})
+	f.say("foot", footOf(c, screen.Foot))
 	f.say("popups", popupsMsg{T: "popups", Popups: f.popups(popups)})
 	for key := range s.texts { // what the window does not show any more, it does not hold
 		if !f.seen[key] {
@@ -399,6 +404,6 @@ func (f *framer) text(v core.Text, at place) any {
 	}
 	return textView{
 		Kind: "text", Key: key, ID: v.ID, Head: barOf(v.Head), Edit: s.editOf(v, at.tab, t.base), Side: v.Side, Dim: v.Dim, Bar: scrollOf(v.Bar),
-		Top: 0, Total: 0, Cols: 0, Lines: nil, Images: imagesOf(v.Images),
+		Top: 0, Total: 0, Cols: 0, Lines: nil, Images: imagesOf(v.Images), Start: startOf(v.Start),
 	}
 }

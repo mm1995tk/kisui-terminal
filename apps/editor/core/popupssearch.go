@@ -28,14 +28,14 @@ func (a *Core) searchPopup() (p view.Popup, ok bool) {
 		fields[i].Placeholder = a.say(hints[i])
 	}
 	return view.Popup{
-		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T("search.title")), Fields: fields,
+		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T("search.title")), More: "", Fields: fields,
 		Body: []view.View{
 			a.toggleList(AreaSearch, []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}, true),
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
 			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: a.searchHits(), Second: a.searchFile(), Active: 0},
 			a.keyList(a.SearchKeys(), view.FlowLine),
 		},
-		Hint: "",
+		Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -78,7 +78,7 @@ func (a *Core) toggleList(ar Area, on []bool, named bool) view.List {
 			label += " " + a.say(msg.T(n.label))
 		}
 		items[i] = view.Item{
-			Key: KeyName(n.key), Mark: "", Label: []style.Span{view.Say(label, "")}, Detail: nil, Kind: "", Group: false, Toggle: state,
+			Key: KeyName(n.key), Mark: "", Label: []style.Span{view.Say(label, "")}, Detail: nil, Kind: "", Group: false, Toggle: state, About: nil,
 		}
 	}
 	return view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}
@@ -142,7 +142,7 @@ func (a *Core) searchHits() view.List {
 		}
 		items[i] = view.Item{
 			Key: "", Mark: mark, Label: []style.Span{view.Say(fmt.Sprintf("%s:%d", cells.Visible(a.Rel(h.Path)), h.Row+1), besideStyle(selected))},
-			Detail: hitSpans(line, nil, h.Spans, lead, end), Kind: "", Group: false, Toggle: view.ToggleNone,
+			Detail: hitSpans(line, nil, h.Spans, lead, end), Kind: "", Group: false, Toggle: view.ToggleNone, About: aboutHit(cells.Visible(a.Rel(h.Path)), h.Row+1),
 		}
 	}
 	empty := ""
@@ -150,6 +150,13 @@ func (a *Core) searchHits() view.List {
 		empty = a.say(msg.T("search.nolines"))
 	}
 	return view.List{Items: items, Active: s.Cursor - top, Top: top, Total: len(hits), Flow: view.FlowRows, Empty: empty}
+}
+
+// aboutHit is what the item of a line found in the file at path is about.
+func aboutHit(path string, line int) *view.About {
+	a := view.AboutFile(path, "")
+	a.Line = line
+	return a
 }
 
 // searchFile is the file of the selected line, around it, and under it what the

@@ -460,7 +460,7 @@ func TestCardPopup(t *testing.T) {
 	if top() != last-1 {
 		t.Errorf("one row up after FitPopups shows row %d, want %d", top(), last-1)
 	}
-	if !strings.HasPrefix(p.Hint, "rv.hint.reply1") {
+	if !strings.HasPrefix(p.Hint, " rv.hint.reply1") {
 		t.Errorf("hint = %q", p.Hint)
 	}
 	row, _ := a.DiffOf(a.CurText()).RowOf(thread.Lines.End())

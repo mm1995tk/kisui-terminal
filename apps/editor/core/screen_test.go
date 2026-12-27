@@ -33,7 +33,7 @@ func TestScreenOfAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0})
+	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0})
 	a.SetFocus(FocusEditor)
 	s := a.Screen(testRoom(false))
 	text, ok := s.Main.(view.Text)
@@ -79,7 +79,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.SetSizes(Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0})
+	a.SetSizes(Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0})
 	a.SplitOpen()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)

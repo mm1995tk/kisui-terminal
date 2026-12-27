@@ -31,6 +31,41 @@ type Item struct {
 	Kind   string       // 種類の短い名前
 	Group  bool         // 次のキーを待つグループ（Space の木の入れ子）
 	Toggle Toggle
+	About  *About // 項目が何を指すか。ファイルや操作を指すものでなければ nil
+}
+
+// About は、項目の指すもの。Label と Detail は、これを 1 行の文にしたもの。
+type About struct {
+	Path  string // ファイル
+	Line  int    // その行（1 から）。無ければ 0
+	Kind  string // 記号の種類の短い名前（補完の Item.Kind と同じ）
+	Grave Grave  // 診断の重さ
+	Lead  int    // Label の先頭の、場所（フォルダか、ファイルと行）を言う文字の数（rune）
+	In    string // 名前に添える所：フォルダ、囲んでいる型、行の中身
+	Keys  bool   // Detail が、その操作のキー
+}
+
+// Grave は診断の重さ。
+type Grave string
+
+const (
+	GraveNone    Grave = "" // 診断ではない
+	GraveError   Grave = "error"
+	GraveWarning Grave = "warning"
+	GraveInfo    Grave = "info"
+	GraveHint    Grave = "hint"
+)
+
+// AboutFile は、フォルダ in の中のファイル path を指す項目のもの。
+func AboutFile(path, in string) *About {
+	a := About{Path: path, Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: in, Keys: false}
+	return &a
+}
+
+// AboutKeys は、Detail がキーの、操作の項目のもの。
+func AboutKeys() *About {
+	a := About{Path: "", Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: "", Keys: true}
+	return &a
 }
 
 // Toggle は、切り替える項目の状態。
