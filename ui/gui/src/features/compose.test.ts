@@ -2540,7 +2540,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       h({
         tab: tab.id,
         url: "http://dev.localhost:3000/",
-        newWindow: false,
+        kind: "page",
       });
     assert.match(f.focusError()?.error ?? "", /enter it in the URL bar/);
     assert.deepEqual(
@@ -2566,11 +2566,14 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.apps.pages.submitUrlBar(id, "http://dev.localhost:3000/a");
     await settle();
     const tabs = () => f.apps.browserTabs.tabs().tabs;
-    const refuse = async (url: string, newWindow = false) => {
+    const refuse = async (
+      url: string,
+      kind: "page" | "newWindow" | "other" = "page",
+    ) => {
       f.setFocusError(null);
       t.mock.timers.tick(60_000);
       browserCalls.splice(0);
-      for (const h of refused) h({ tab: id, url, newWindow });
+      for (const h of refused) h({ tab: id, url, kind });
       await settle();
       return f.focusError()?.error ?? "";
     };
@@ -2581,18 +2584,34 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // 別のポートは断る
     assert.match(await refuse("http://dev.localhost:3001/"), /3001/);
     assert.deepEqual(browserCalls, []);
+    // iframe の中などの移動で、ページ全体を替えない
+    assert.match(await refuse("http://dev.localhost:3000/w", "other"), /URL/);
+    assert.deepEqual(browserCalls, []);
     // 新しい Window は、新しいタブ
-    assert.equal(await refuse("http://dev.localhost:3000/new", true), "");
+    assert.equal(
+      await refuse("http://dev.localhost:3000/new", "newWindow"),
+      "",
+    );
     assert.deepEqual(
       tabs().map((x) => x.url),
       ["http://dev.localhost:3000/b", "http://dev.localhost:3000/new"],
     );
+    // 開いたタブがまた開いても、合わせて数える
+    t.mock.timers.tick(60_000);
+    for (let i = 0; i < 8; i++) {
+      const tab = tabs().at(-1)!.id;
+      for (const h of refused)
+        h({ tab, url: "http://dev.localhost:3000/new", kind: "newWindow" });
+      await settle();
+    }
+    assert.equal(tabs().length, 2 + 5);
+    f.apps.browserTabs.setTabs((x) => ({ ...x, tabs: x.tabs.slice(0, 1) }));
     // 開き直すたびに転送が返るサーバーでは、開き直すのをやめて理由を出す
     t.mock.timers.tick(60_000);
     browserCalls.splice(0);
     for (let i = 0; i < 8; i++) {
       for (const h of refused)
-        h({ tab: id, url: "http://dev.localhost:3000/loop", newWindow: false });
+        h({ tab: id, url: "http://dev.localhost:3000/loop", kind: "page" });
       await settle();
     }
     assert.deepEqual(
@@ -2635,7 +2654,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await refuse("http://other.krec.localhost:3000/"),
       /http:\/\/other\.localhost:3000/,
     );
-    assert.match(await refuse("http://dev.krec.localhost:3000/", true), /URL/);
+    assert.match(
+      await refuse("http://dev.krec.localhost:3000/", "newWindow"),
+      /URL/,
+    );
   });
 
   it("内蔵ブラウザを使わないときは、ブラウザのタブを読まず、URL は外部ブラウザで開く", async () => {

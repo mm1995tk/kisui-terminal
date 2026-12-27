@@ -38,13 +38,24 @@ struct Known {
 #[derive(Default)]
 pub struct MachineHosts(Mutex<Known>);
 
-#[derive(Serialize, Clone)]
+/// ページの移動の種類。画面が、断った移動を開き直してよいかを決める。
+#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "camelCase")]
+pub enum Move {
+    /// ページ全体の GET の移動
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Page,
+    /// 新しい Window で開く GET
+    NewWindow,
+    /// 開き直してはいけないもの。iframe の中・本文のある要求・見分けられないもの（macOS 以外）
+    Other,
+}
+
+#[derive(Serialize, Clone)]
 struct Refused {
     tab: String,
     url: String,
-    /// 新しい Window で開こうとしたか
-    new_window: bool,
+    kind: Move,
 }
 
 /// host の、`.<base>` のすぐ前の区切り。base の下のホストでなければ None。
@@ -76,9 +87,8 @@ impl Known {
 }
 
 /// タブ tab のページが u を開こうとした。断るなら true（画面に知らせる）。
-/// `new_window` は、新しい Window で開こうとしたか。
-/// 上のフレームか iframe かは分からない（wry が渡さない）ので、どちらも断り、今のページは残す。
-pub fn refuse(app: &AppHandle, tab: &str, u: &Url, new_window: bool) -> bool {
+/// 今のページは残す。
+pub fn refuse(app: &AppHandle, tab: &str, u: &Url, kind: Move) -> bool {
     let (Some(hosts), Some(forwards)) =
         (app.try_state::<MachineHosts>(), app.try_state::<Forwards>())
     else {
@@ -94,7 +104,7 @@ pub fn refuse(app: &AppHandle, tab: &str, u: &Url, new_window: bool) -> bool {
         let e = Refused {
             tab: tab.to_string(),
             url: u.to_string(),
-            new_window,
+            kind,
         };
         // webview の処理の最中に呼ばれるので、知らせるのは別のスレッドで行う
         std::thread::spawn(move || crate::browser::tell_main(&app, EVENT_REFUSED, e));

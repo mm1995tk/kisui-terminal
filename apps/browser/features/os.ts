@@ -44,6 +44,9 @@ type Off = () => void;
  */
 export type PasskeyLogin = "opened" | "no-sites" | "incognito" | "not-allowed";
 
+/** 殻が断った、ページの移動の種類（machine_host.rs の Move） */
+export type RefusedMove = "page" | "newWindow" | "other";
+
 /** 内蔵ブラウザのタブについて、外（Tauri の殻）に頼むこと。タブのページ（子の webview）の操作、覚えているタブとブックマークの読み書き、ページからの知らせ、ダウンロード。 */
 export interface BrowserOs {
   /**
@@ -164,10 +167,10 @@ export interface BrowserOs {
   onTabHistory(
     h: (e: { tab: string; back: boolean; forward: boolean }) => void,
   ): Promise<Off>;
-  /** ページが開こうとした URL を、殻が断った（tellMachineHosts）。newWindow は、新しい Window で開こうとしたか。
-   * ページは前のまま。iframe の中のこともある。 */
+  /** ページが開こうとした URL を、殻が断った（tellMachineHosts）。kind は移動の種類で、page はページ全体の移動、
+   * newWindow は新しい Window、other は開き直してはいけないもの（iframe の中・フォームの POST・見分けられないもの）。ページは前のまま。 */
   onTabRefused(
-    h: (e: { tab: string; url: string; newWindow: boolean }) => void,
+    h: (e: { tab: string; url: string; kind: RefusedMove }) => void,
   ): Promise<Off>;
   /** ページにキーがある間に、修飾キーの無い Esc が押された（#449）。ページにも届く。読み込み中なら止めるのは画面が決める。 */
   onTabEscape(h: (e: { tab: string }) => void): Promise<Off>;

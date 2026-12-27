@@ -44,7 +44,7 @@ import {
 } from "./machineHost.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
-import type { BrowserOs, TabPopup } from "./os.ts";
+import type { BrowserOs, RefusedMove, TabPopup } from "./os.ts";
 import { withOrigin, type PageAnswer, type PageAskEvent } from "./pageAsk.ts";
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
@@ -516,9 +516,9 @@ export function createPages(deps: {
     void goTab(tab, opened).catch(() => {});
   }
 
-  /** タブ → 殻が断った遷移を開き直した時刻（MAX_REOPENS） */
+  /** タブ → 殻が断った遷移を開き直した時刻（MAX_REOPENS）。新しいタブで開いた分は "" */
   const reopens = new Map<string, readonly number[]>();
-  /** タブ id の遷移を、もう 1 回開き直してよいか。よければ数える。 */
+  /** id（reopens の）の遷移を、もう 1 回開き直してよいか。よければ数える。 */
   function mayReopen(id: string): boolean {
     const now = Date.now();
     for (const [k, times] of reopens)
@@ -532,13 +532,13 @@ export function createPages(deps: {
   }
   /**
    * ページのリンク・転送などが、マシンの名前の付いた localhost を、中継のポートでない URL で指していて、殻が断った（machine_host.rs）。
-   * 出しているページと同じ origin（URL の欄に出ているホストとポート）なら、そのページの中の移動なので、中継の URL で開き直す。
+   * 出しているページと同じ origin（URL の欄に出ているホストとポート）を指す、ページ全体の移動なら、中継の URL で開き直す。
    * ほかは理由を出す。人が URL バーに打てば開ける。
    */
   function refusedByShell(e: {
     tab: string;
     url: string;
-    newWindow: boolean;
+    kind: RefusedMove;
   }): void {
     // 別名だけを戻す。マシンの名前は付けない（ページに書いてある名前を、そのまま読む）
     const url = fromAlias(e.url, aliases.keys());
@@ -550,14 +550,16 @@ export function createPages(deps: {
     const owner = t && gwsOfBrowser(untrack(gws), t.id)?.id;
     // シークレットのタブと記録しているタブからは、同じデータを使う新しいタブを、ここでは作れない
     const canAdd = owner !== undefined && !t?.incognito && !t?.proxy;
-    if (!own || (e.newWindow && !canAdd) || !mayReopen(t.id)) {
+    const allowed = e.kind === "page" || (e.kind === "newWindow" && canAdd);
+    // 新しいタブは、どのタブから開いたものも合わせて数える（開いたページが、また開くことがある）
+    if (!own || !allowed || !mayReopen(e.kind === "page" ? t.id : "")) {
       setFocusError({
         title: T("err.url.open"),
         error: T("err.url.fromPage", { url }),
       });
       return;
     }
-    if (!e.newWindow || owner === undefined) {
+    if (e.kind === "page" || owner === undefined) {
       goTo(t.id, url);
       return;
     }
