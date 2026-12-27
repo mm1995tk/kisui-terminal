@@ -2,14 +2,16 @@
 // 切り替え・閉じる）は、アプリと同じ決まり（apps/db/features/results.ts）で動かし、kisui serve の代わりに見本の結果をすぐ返す。
 // ページ送り・並べ替え・木・Structure は、ここでは動かさない。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { createSignal, type JSX } from "solid-js";
 
-import { firstPage } from "../features/paging.ts";
+import { T } from "#gui/i18n/index.ts";
+import { firstPage, nextSort, sortedPage } from "../features/paging.ts";
 import {
   closeTab,
   EMPTY_RUN,
   keepTab,
+  settleTab,
   startStatement,
   stepTab,
   updateTab,
@@ -41,6 +43,7 @@ function sampleResult(sql: string, n: number): DbQueryResult {
     ]),
     rowCount: 3 + (n % 4),
     truncated: false,
+    wrappable: true,
     elapsedMs: 1.5 * n,
   };
 }
@@ -101,6 +104,10 @@ function Demo(props: {
         ...(prev !== undefined ? { prev } : {}),
       });
       prev = begun.tab;
+      if (s.includes("pg_sleep")) {
+        setRun(begun.run);
+        return;
+      }
       const failed = s.includes("fail");
       const { running: _, ...done } = updateTab(begun.run, begun.tab, (t) =>
         failed
@@ -138,8 +145,24 @@ function Demo(props: {
           exec(from === to ? text : text.slice(from, to), into)
         }
         onPage={fn()}
-        onSort={fn()}
-        onCancel={fn()}
+        onSort={(column) =>
+          setRun((r) =>
+            updateTab(r, r.active ?? "", (t) => {
+              if (!t.page) return t;
+              const sort = nextSort(t.page.sort, column) ?? undefined;
+              return { ...t, page: sortedPage(t.page, sort) };
+            }),
+          )
+        }
+        onCancel={() =>
+          setRun(({ running, ...r }) =>
+            running
+              ? updateTab(r, running.tab, (t) =>
+                  settleTab(t, { failure: { kind: "cancelled" } }),
+                )
+              : r,
+          )
+        }
         onCopyCells={fn()}
         onResult={(tab) => setRun((r) => ({ ...r, active: tab }))}
         onStepResult={(step) =>
@@ -185,6 +208,24 @@ export const Tabs: Story = {
       "select * from orders where user_id = 3 order by created_at desc",
       "select count(*) from fail",
     ],
+  },
+};
+
+/** 結果を並べ替えた後に、別の文を実行して取り消す：「実行中…」から「取り消しました」に変わる。 */
+export const CancelAfterSort: Story = {
+  args: { sql: "select pg_sleep(60)", first: ["select * from users"] },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("columnheader", { name: "id" }));
+    await waitFor(() =>
+      expect(canvas.getByRole("columnheader", { name: /id/ })).toHaveAttribute(
+        "aria-sort",
+        "ascending",
+      ),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: /Run/ }));
+    await canvas.findByText(T("db.view.running"));
+    await userEvent.click(canvas.getByRole("button", { name: /Cancel/ }));
+    await canvas.findByText(T("db.view.cancelled"));
   },
 };
 
