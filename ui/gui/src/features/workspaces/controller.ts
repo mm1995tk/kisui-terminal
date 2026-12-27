@@ -699,7 +699,9 @@ export function createWorkspaces(deps: {
   }
   createEffect(on(gws, () => adoptServeFocus()));
   // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す（ブラウザのタブを読み終えたときも）
-  createEffect(on([states, connectsBegun, pageTabs.ready], () => adoptServeFocus()));
+  createEffect(
+    on([states, connectsBegun, pageTabs.ready], () => adoptServeFocus()),
+  );
   // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの kisui serve のフォーカスも合わせる
   // 。移る途中（switching）は、その返事に任せる
   createEffect(
