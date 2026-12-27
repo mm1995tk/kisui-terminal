@@ -17,6 +17,9 @@ type Sizes struct {
 	TextCols int
 	// DiffBaseCols is the width of the base side of a split diff.
 	DiffBaseCols int
+	// PopupPad is the rows that the frame, the title and the keys of a popup take
+	// in this UI beyond those they take in a terminal.
+	PopupPad int
 }
 
 // SetSizes takes the sizes the UI gave. A new screen size makes the scroll
@@ -33,6 +36,10 @@ func (a *Core) ScreenW() int { return a.sizes.ScreenW }
 
 // ScreenH is the height of the screen in cells.
 func (a *Core) ScreenH() int { return a.sizes.ScreenH }
+
+// popupH is the height that a popup over the whole screen has room in, in the
+// rows it takes in a terminal.
+func (a *Core) popupH() int { return a.sizes.ScreenH - a.sizes.PopupPad }
 
 // EditRows is the number of text rows the editor shows.
 func (a *Core) EditRows() int { return a.sizes.EditRows }

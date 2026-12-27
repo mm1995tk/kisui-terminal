@@ -5,16 +5,19 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 // Row is a place, a symbol or a code action among others for the person to
 // pick one from.
 type Row struct {
 	Label, Detail msg.Msg
+	About         *view.About // what it is about; nil for none
 	then          Outcome
 }
 
@@ -52,9 +55,12 @@ func Locations(title msg.Msg, locs []lspdata.Location, rel func(path string) str
 	rows := make([]Row, len(locs))
 	for i, l := range locs {
 		p := lspdata.Path(l.URI)
+		text := strings.TrimSpace(line(p, l.Range.Start.Line))
+		about := view.AboutFile(rel(p), text)
 		rows[i] = Row{
 			Label:  msg.S(fmt.Sprintf("%s:%d", rel(p), l.Range.Start.Line+1)),
-			Detail: msg.S(strings.TrimSpace(line(p, l.Range.Start.Line))),
+			Detail: msg.S(text),
+			About:  about,
 			then:   Goto{To: l},
 		}
 	}
@@ -74,9 +80,13 @@ func Diagnostics(files []FileDiagnostics, rel func(path string) string) []Outcom
 	var rows []Row
 	for _, f := range files {
 		for _, d := range f.Diags {
+			at := fmt.Sprintf("%s:%d ", rel(f.Path), d.Range.Start.Line+1)
+			about := view.AboutFile(rel(f.Path), "")
+			about.Lead, about.Grave = utf8.RuneCountInString(at), graveOf(d.Severity)
 			rows = append(rows, Row{
-				Label:  msg.S(fmt.Sprintf("%s:%d %s", rel(f.Path), d.Range.Start.Line+1, firstLine(d.Message))),
+				Label:  msg.S(at + firstLine(d.Message)),
 				Detail: lspdata.SeverityName(d.Severity),
+				About:  about,
 				then:   Goto{To: lspdata.Location{URI: lspdata.URI(f.Path), Range: d.Range}},
 			})
 		}
@@ -140,6 +150,7 @@ func symbolRows(syms []lspdata.Symbol, file func(path string) string) []Row {
 		rows[i] = Row{
 			Label:  msg.S(s.Name),
 			Detail: symbolDetail(s, file(lspdata.Path(s.URI))),
+			About:  aboutSymbol(s, file(lspdata.Path(s.URI))),
 			then:   Goto{To: lspdata.Location{URI: s.URI, Range: s.Range}},
 		}
 	}
@@ -208,4 +219,36 @@ func (p *ProjectSymbols) Picked(i int) []Outcome {
 		return nil
 	}
 	return p.rows[i].Picked()
+}
+
+// aboutSymbol is what the row of s is about; file is as in symbolDetail.
+func aboutSymbol(s lspdata.Symbol, file string) *view.About {
+	in := s.Container
+	if file != "" {
+		in = strings.TrimSpace(in + "  " + file)
+	}
+	a := view.AboutFile("", in)
+	a.Kind, a.Line = symbolKinds[s.Kind], s.Range.Start.Line+1
+	return a
+}
+
+// symbolKinds is the short names of LSP SymbolKinds, those that completionKinds has.
+var symbolKinds = map[int]string{
+	2: "module", 3: "module", 4: "module", 5: "class", 6: "method", 7: "prop", 8: "field", 9: "ctor", 10: "enum", 11: "iface",
+	12: "func", 13: "var", 14: "const", 22: "enum", 23: "struct", 26: "type",
+}
+
+// graveOf is how grave a diagnostic of the severity sev is.
+func graveOf(sev int) view.Grave {
+	switch lspdata.SeverityOf(sev) {
+	case lspdata.SeverityWarning:
+		return view.GraveWarning
+	case lspdata.SeverityInfo:
+		return view.GraveInfo
+	case lspdata.SeverityHint:
+		return view.GraveHint
+	case lspdata.SeverityError:
+		// handled after the switch
+	}
+	return view.GraveError
 }

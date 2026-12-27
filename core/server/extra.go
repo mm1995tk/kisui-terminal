@@ -2,18 +2,15 @@ package server
 
 // ターミナルでない欄（動画・画像・PDF・App）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
 //
-// 欄は、ペインの中の kisui open（paneopen.go）が足し、GUI の extra.close で閉じる。中身は GUI が media.read で範囲を指して取る
-// （ssh の向こうにある動画も、同じ接続で GUI に届く）。取れるのは、いま extras にあるファイルだけ。URL は欄を作らず、
+// 欄は、ペインの中の kisui open（paneopen.go）が足し、GUI の extra.close で閉じる。どのファイルをどの種類の欄に出すかと、中身を GUI に
+// 渡すことは、差し込まれた App（apphost.Files。動画・画像・PDF は apps/media）が受け持つ。URL は欄を作らず、
 // GUI に browser.open の通知を送るだけで、ページは GUI が手元のブラウザ（内蔵ブラウザを有効にしていればワークスペースのタブ、無効なら外部ブラウザ）で開く。
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"unicode"
@@ -21,17 +18,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
-// mediaChunk は media.read が 1 回で返す最大のバイト数。
-const mediaChunk = 4 << 20
-
 // extraPane はターミナルでない欄。GUI へは Workspace.extras で届く。
 type extraPane struct {
 	ID string `json:"id"`
-	// Kind は欄の種類："video"・"image"・"pdf"（fileKinds）と、"app"（apps.go）。
+	// Kind は欄の種類：差し込まれた App のファイルの種類（apphost.Files の Kinds。"video" など）と、"app"（apps.go）。
 	Kind string `json:"kind"`
 	// App は、動かす App の名前（"app" だけ）。
 	App string `json:"app,omitempty"`
-	// Path は動画・画像・PDF のファイルの絶対パス。App のペインでは、App が開くファイルかフォルダ。
+	// Path は、出すファイルの絶対パス。App のペインでは、App が開くファイルかフォルダ。
 	Path string `json:"path"`
 	// Over は、この欄を出す場所のターミナルの id（apprun.go）。その欄は並びに足さず、Window は、そのターミナルの代わりにこれを出す。
 	// 空なら、自分の場所を持つ欄。
@@ -47,36 +41,6 @@ type extraPane struct {
 
 // maxOpenURL は GUI に外部ブラウザで開かせる URL の長さの上限（バイト）。
 const maxOpenURL = 4096
-
-// statRegular は path を調べ、通常のファイルでなければ断る。
-func statRegular(path string) (os.FileInfo, error) {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("not a file: %s", path)
-	}
-	return fi, nil
-}
-
-// fileExtra は、調べた（statRegular）ファイル fi で種類 kind の欄を作る。種類の大きさの上限を超えれば断る。
-func fileExtra(kind, path, mime string, fi os.FileInfo) (extraPane, error) {
-	if fk := fileKinds[kind]; fk.maxSize > 0 && fi.Size() > fk.maxSize {
-		return extraPane{}, fmt.Errorf("the %s is too large (%d bytes, at most %d): %s", kind, fi.Size(), fk.maxSize, path)
-	}
-	return extraPane{
-		Kind:    kind,
-		Path:    path,
-		MIME:    mime,
-		Size:    fi.Size(),
-		ID:      "",
-		App:     "",
-		Over:    "",
-		EnvPath: "",
-		Launch:  nil,
-	}, nil
-}
 
 // parseOpenURL は s が外部ブラウザで開いてよい URL（ホストのある http か https。ユーザー名とパスワードを含まない）か確かめ、整えた形を返す。
 func parseOpenURL(s string) (string, error) {
@@ -219,53 +183,10 @@ func extraIDNum(id string) int {
 	return n
 }
 
-// mediaRequest は media.read・extra.close を振り分ける。
-func (ss *session) mediaRequest(req *rpc.Message) (res any, err error, handled bool) {
-	switch req.Method {
-	case "media.read":
-		res, err = ss.readMediaReq(req)
-	case "extra.close":
-		res, err = ss.closeExtraReq(req)
-	default:
-		return nil, nil, false
-	}
-	return res, err, true
-}
-
-// extraParams は media.read と extra.close が欄を指す部分。
+// extraParams は、欄への要求（extra.close・app.send など）が欄を指す部分。
 type extraParams struct {
 	WorkspaceID string `json:"workspaceId"`
 	ID          string `json:"id"`
-}
-
-// readMediaReq は media.read：欄のファイルの範囲を読む。
-func (ss *session) readMediaReq(req *rpc.Message) (any, error) {
-	if err := ss.needHello(); err != nil {
-		return nil, err
-	}
-	var p struct {
-		extraParams
-		Offset int64 `json:"offset"`
-		Length int64 `json:"length"`
-	}
-	if err := json.Unmarshal(req.Params, &p); err != nil {
-		return nil, invalidParams(err)
-	}
-	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
-	if !ok {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such pane: %s", p.ID)
-	}
-	if _, ok := fileKinds[e.Kind]; !ok {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "pane %s has no media", p.ID)
-	}
-	if p.Offset < 0 || p.Length < 0 {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "negative offset or length")
-	}
-	r, err := readMedia(e, p.Offset, p.Length)
-	if err != nil {
-		return nil, rpc.Errorf(rpc.CodeInternalError, "%s: %v", e.Path, err)
-	}
-	return r, nil
 }
 
 // closeExtraReq は extra.close：GUI が欄を閉じる。保存していないもののある App は、force が無ければ busy で断る。
@@ -289,40 +210,4 @@ func (ss *session) closeExtraReq(req *rpc.Message) (any, error) {
 	}
 	ss.srv.ws.closeExtra(p.WorkspaceID, p.ID)
 	return struct{}{}, nil
-}
-
-// MediaResult は media.read の結果。`{mime, size, data (base64), eof}`。1 回に返すのは 4 MiB まで。
-type MediaResult struct {
-	Mime string `json:"mime"`
-	Size int64  `json:"size"`
-	Data string `json:"data"` // base64
-	EOF  bool   `json:"eof"`
-}
-
-// readMedia は e のファイルの offset から length バイト（0 なら 1 回の上限）を読む。大きさは読むたびに調べる
-// （録画の途中で伸びるファイルも、そのとき見えている分は取れる）。
-func readMedia(e extraPane, offset, length int64) (MediaResult, error) {
-	f, err := os.Open(e.Path)
-	if err != nil {
-		return MediaResult{}, err
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return MediaResult{}, err
-	}
-	size := fi.Size()
-	offset = min(offset, size)
-	n := size - offset
-	if length > 0 {
-		n = min(n, length)
-	}
-	n = min(n, mediaChunk)
-	buf := make([]byte, n)
-	got, err := f.ReadAt(buf, offset)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return MediaResult{}, err
-	}
-	buf = buf[:got]
-	return MediaResult{Mime: e.MIME, Size: size, Data: base64.StdEncoding.EncodeToString(buf), EOF: offset+int64(got) >= size}, nil
 }

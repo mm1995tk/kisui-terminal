@@ -71,6 +71,13 @@ type (
 	AtText  = view.AtText
 	AtPlace = view.AtPlace
 	Place   = view.Place
+	// The parts of a Popup and what an item is about.
+	KeyHint = view.Hint
+	Section = view.Section
+	About   = view.About
+	Start   = view.Start
+	Choice  = view.Choice
+	Grave   = view.Grave
 )
 
 // The names of the popups.

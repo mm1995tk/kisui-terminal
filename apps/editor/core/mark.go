@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/agent"
 )
 
@@ -154,8 +156,12 @@ func (a *Core) markPicker() []Effect { return a.agentDid(agent.Choose(a.placedMa
 func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
 	items := make([]PaletteItem, len(ms))
 	for i, m := range ms {
+		at := fmt.Sprintf("%s:%d ", a.Rel(m.Path), m.At+1)
+		about := view.AboutFile(cells.Visible(a.Rel(m.Path)), "")
+		about.Lead = utf8.RuneCountInString(at)
 		items[i] = PaletteItem{
-			Label:  msg.S(fmt.Sprintf("%s:%d %s", a.Rel(m.Path), m.At+1, cells.Visible(m.Note))),
+			Label:  msg.S(at + cells.Visible(m.Note)),
+			About:  about,
 			Detail: msg.Msg{Key: "", Args: nil},
 		}
 	}

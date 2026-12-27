@@ -184,7 +184,7 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatalf("header after the copy %q", head)
 	}
 	a.core.Helix.Register = ""
-	hint := i18n.T("gd.splittoggle")
+	hint := splitToggle()
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
 	if a.core.Gd.Split == split || a.core.Helix.Register != "" {
 		t.Fatal("a press on the hint must switch the split only")
@@ -194,7 +194,7 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 // In a narrow pane the header never grows past the pane.
 func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	hw := ansi.StringWidth(i18n.T("gd.splittoggle")) + 1
+	hw := ansi.StringWidth(splitToggle()) + 1
 	for _, icons := range []bool{true, false} {
 		a.core.Cfg.Editor.FileIcons = icons
 		head := a.titleBar(a.core.CurText())
@@ -232,4 +232,9 @@ func TestDiffHeaderMarksUnsaved(t *testing.T) {
 	if rows := a.renderPane(a.core.CurText(), l, true); len(rows) != l.editH+1 {
 		t.Fatalf("pane has %d rows, want %d", len(rows), l.editH+1)
 	}
+}
+
+// splitToggle is the button that switches the two layouts of a diff.
+func splitToggle() string {
+	return "[" + i18n.T("gd.layout.split") + " ⇄ " + i18n.T("gd.layout.unified") + "]"
 }

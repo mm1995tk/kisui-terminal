@@ -139,7 +139,7 @@ func panel(p core.Popup, w, h int, m margins) []string {
 		out = append(out, theme.StPaletteBox.Render(core.FitCells("", w)))
 	}
 	if p.Title != "" {
-		out = append(out, theme.StPaletteBox.Render(core.FitCells(" "+strings.TrimSpace(p.Title), w)))
+		out = append(out, theme.StPaletteBox.Render(core.FitCells(" "+strings.TrimSpace(p.Title)+titleKeys(p)+p.More, w)))
 	}
 	for _, f := range p.Fields {
 		label := theme.StPaletteBox.Render(f.Label)
@@ -177,6 +177,18 @@ func panel(p core.Popup, w, h int, m margins) []string {
 		out = append(out, theme.StPaletteDim.Render(core.FitCells(m.lead+p.Hint, w)))
 	}
 	return out
+}
+
+// titleKeys is the keys of p after its title, when nothing else says them.
+func titleKeys(p core.Popup) string {
+	if p.Hint != "" || len(p.Keys) == 0 {
+		return ""
+	}
+	said := make([]string, len(p.Keys))
+	for i, k := range p.Keys {
+		said[i] = k.Key + ": " + k.Name
+	}
+	return " (" + strings.Join(said, " / ") + ")"
 }
 
 // InputRow draws p, the command line, on a row w cells wide: the label and the input.

@@ -13,10 +13,10 @@ func TestConfirmPopup(t *testing.T) {
 	if ps := a.Popups(testRoom(false)); len(ps) != 0 {
 		t.Fatalf("nothing is asked: %+v", ps)
 	}
-	yesNo := YesNo{Prompt: msg.S("close a.txt? (y/n)"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: nil, discards: false}
+	yesNo := YesNo{Prompt: msg.S("close a.txt?"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: nil, discards: false}
 	a.Confirm = &yesNo
 	p := popupNamed(t, a, view.PopupConfirm)
-	if len(p.Body) != 1 || p.Title != "close a.txt? (y/n)" {
+	if len(p.Body) != 1 || p.Title != "close a.txt?" {
 		t.Fatalf("popup = %+v", p)
 	}
 	if got := answers(p); !slices.Equal(got, []string{"y Close", "n Keep"}) {

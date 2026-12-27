@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, onCleanup, type JSX } from "solid-js";
 
 import { fieldParts } from "../features/fieldParts.ts";
 import type { Field } from "../features/wire.ts";
@@ -50,7 +50,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
       data-hint={parts().hint ? "" : undefined}
       data-rows={props.field.rows > 1 ? "" : undefined}
       style={{
-        height: `${props.field.rows * ui.cell.h}px`,
+        "--ed-field-rows": props.field.rows,
         // 終わりのカーソルの分、1 桁広くする
         width: props.field.cols ? inCols(props.field.cols + 1) : undefined,
       }}
@@ -58,21 +58,6 @@ export function FieldView(props: { field: Field }): JSX.Element {
       <span ref={before} />
       <span class="ed-caret" ref={caret} />
       <span ref={after} />
-    </div>
-  );
-}
-
-/** 名前の付いた入力欄。 */
-export function LabeledField(props: {
-  field: Field;
-  class?: string;
-}): JSX.Element {
-  return (
-    <div class={`ed-labeled ${props.class ?? ""}`}>
-      <Show when={props.field.label}>
-        <span class="ed-field-label">{props.field.label}</span>
-      </Show>
-      <FieldView field={props.field} />
     </div>
   );
 }

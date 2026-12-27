@@ -35,7 +35,7 @@ let
       ../../ui/gui/src
       # Pane の土台（どの App でも使う画面の部品と規則）
       ../../base
-      # Tab に並べる App（apps/db は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
+      # Tab に並べる App（apps/db と apps/media は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/testFiles.ts
       ../../apps/browser
@@ -43,7 +43,7 @@ let
       ../../apps/editor/core/internal/base/cells/widths.json
       ../../apps/editor/window
       ../../apps/editor/ui/gui/testdata
-      ../../apps/media
+      (fs.fileFilter (f: !f.hasExt "go") ../../apps/media)
       ../../apps/terminal
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
       ../../extension
@@ -56,7 +56,7 @@ let
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../ui/gui/src-tauri/src/browser_keys.js
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
-      ../../core/server/filekind.go
+      ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../services/proxy/testdata/loopback.json
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、

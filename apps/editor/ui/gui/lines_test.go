@@ -12,8 +12,9 @@ import (
 // maker makes the lines of a text of a pane that is on side of a diff.
 func maker(side core.DiffSide) lineMaker {
 	t := core.Text{
-		ID: "", Head: core.Bar{Left: nil, Short: nil, Tail: nil, Right: nil, Bg: "", Shrink: 0, Give: ""},
+		ID: "", Head: core.Bar{Left: nil, Short: nil, Tail: nil, Right: nil, Bg: "", Shrink: 0, Give: "", Keys: nil, Choice: nil},
 		View: core.Viewport{Rows: 0, Cols: 0, Total: 0, Top: 0, Left: 0}, From: 0, Lines: nil, Edit: nil, Side: side, Dim: false, Images: nil, Bar: nil,
+		Start: nil,
 	}
 	return lineMaker{text: t, popup: false, selected: nil}
 }

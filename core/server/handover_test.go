@@ -75,7 +75,7 @@ func handoverChild(sock string) int {
 		Apps:         []string{fakeAppName},
 		StatePath:    "",
 		Now:          nil,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyRootCAs: nil,
 	}, f)
 	if err != nil {
@@ -621,7 +621,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			StatePath:    "",
 			CwdInterval:  0,
 			Now:          nil,
-			Backends:     nil,
+			Backends:     filesApps(),
 			ProxyCADir:   "",
 			ProxyRootCAs: nil,
 		},
@@ -683,6 +683,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		leaveOnce:  sync.Once{},
 	}
 	s.ws = newWSManager(s)
+	s.backends = newBackends(s)
 	s.adoptWorkspaces(&st)
 	x := s.ws.reg["w1"]
 	if x == nil {

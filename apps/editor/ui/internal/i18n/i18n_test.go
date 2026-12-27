@@ -312,3 +312,23 @@ func TestSentencesStayJapanese(t *testing.T) {
 		t.Errorf("only %d sentences are Japanese in ja.go", n)
 	}
 }
+
+// The keys whose strings are key hints. The editor cuts them into the key and the
+// name at the first ":" of each part (core's hintsIn).
+var keyHints = []string{
+	"gd.bar.pr", "gd.bar.prreview", "gd.bar.list", "gd.bar.close", "mark.hint", "hover.keys", "point.hint", "tour.key.next", "tour.key.prev",
+	"tour.key.end", "trust.hint", "rv.hint.input", "rv.hint.inputsugg", "rv.hint.own", "ctx.keys", "idep.keys", "help.vs.openfile", "help.vs.palette",
+	"help.vs.tree", "help.vs.diffpr", "help.vs.diffhead", "help.vs.terminal", "help.vs.quit",
+}
+
+func TestKeyHintsAreWrittenInOneWay(t *testing.T) {
+	for name, table := range map[string]map[string]string{"en": en, "ja": ja} {
+		for _, k := range keyHints {
+			for part := range strings.SplitSeq(strings.TrimSpace(table[k]), "  ") {
+				if key, does, ok := strings.Cut(part, ":"); !ok || strings.TrimSpace(key) != key || key == "" || strings.TrimSpace(does) != does || does == "" {
+					t.Errorf("%s: %s: %q is not \"key:name\"", name, k, part)
+				}
+			}
+		}
+	}
+}

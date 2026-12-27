@@ -84,15 +84,15 @@ func (tr *Tour) Status() msg.Msg {
 	return msg.T("tour.status", tr.At+1, len(tr.Stops))
 }
 
-// Hint is the keys on the bubble of stop i of n: no "p prev" on the first
-// and no "n next" on the last.
+// Hint is the keys on the bubble of stop i of n: no "p:prev" on the first
+// and no "n:next" on the last.
 func Hint(i, n int) msg.Msg {
-	parts := []any{" "}
+	var parts []any
 	if i < n-1 {
 		parts = append(parts, msg.T("tour.key.next"), "  ")
 	}
 	if i > 0 {
 		parts = append(parts, msg.T("tour.key.prev"), "  ")
 	}
-	return msg.Cat(append(parts, msg.T("tour.key.end"), " ")...)
+	return msg.Cat(append(parts, msg.T("tour.key.end"))...)
 }

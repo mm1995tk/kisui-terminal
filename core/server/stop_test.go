@@ -52,7 +52,7 @@ func startIdleReading(t *testing.T, idle time.Duration, read func() (time.Durati
 		Apps:         nil,
 		StatePath:    "",
 		CwdInterval:  0,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
 	})

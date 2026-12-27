@@ -43,7 +43,7 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
 	}
@@ -191,7 +191,7 @@ func TestAlreadyRunning(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
 	}); err != ErrRunning {
@@ -223,7 +223,7 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
 	})

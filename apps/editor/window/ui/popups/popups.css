@@ -1,0 +1,827 @@
+/* エディタの画面に重ねて出すもの（../PopupLayer.tsx）。面・縁・影・字の色と、選んだ行の青い面は、リキッドグラスの部品
+   （#gui の Glass.tsx・glass.css）が決める。ここは、広さと並べ方だけを決める。 */
+
+/* == 場所 == */
+
+.ed-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: color-mix(in srgb, var(--color-backdrop) 60%, transparent);
+}
+
+.ed-placed,
+.ed-hung,
+.ed-clip {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.ed-popup {
+  pointer-events: auto;
+}
+
+.ed-hung {
+  top: 0;
+  left: 0;
+  max-width: 100%;
+}
+
+.ed-hung-inner {
+  width: max-content;
+  max-width: 100%;
+}
+
+/* 文章の場所に付けるものは、上か下の広い側に入る高さまで（PopupLayer.tsx の Hung） */
+.ed-hung-inner > .ed-frame {
+  max-height: var(--ed-most);
+}
+
+.ed-placed {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: var(--space-12);
+}
+
+.ed-placed > .ed-frame {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.ed-placed[data-place="top"] {
+  padding: 36px 24px 24px;
+}
+
+.ed-placed[data-place="full"] {
+  align-items: stretch;
+}
+
+.ed-placed[data-place="head"] {
+  justify-content: flex-start;
+}
+
+.ed-placed[data-place="middle"] {
+  align-items: center;
+}
+
+.ed-placed[data-place="bottom"],
+.ed-placed[data-place="corner"] {
+  align-items: flex-end;
+}
+
+.ed-placed[data-place="corner"] {
+  justify-content: flex-end;
+}
+
+/* == 枠と、中で使い回す部品（parts.tsx） == */
+
+/* 中の字は shj のテーマの色（暗い地の上の色）なので、OS の設定がライトでも、暗い面にする */
+.ed-frame[data-glass] {
+  color-scheme: dark;
+}
+
+.ed-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  font: var(--text-body) / 1.5 var(--font-ui);
+  font-kerning: auto;
+}
+
+.ed-frame > * {
+  flex: none;
+}
+
+/* 桁で並べない所では、全角の字の間を広げない */
+.ed-frame .ed-wide:not(.ed-mono *) {
+  letter-spacing: 0;
+}
+
+.ed-mono {
+  font: var(--ed-font-size) / var(--ed-row) var(--ed-font);
+  font-kerning: none;
+}
+
+.ed-well {
+  background: var(--color-field);
+  border-radius: var(--radius-8);
+  box-shadow: inset 0 0 0 1px var(--ed-line);
+}
+
+.ed-well[data-focused] {
+  box-shadow: inset 0 0 0 1.5px var(--state-focus-ring);
+}
+
+.ed-end {
+  margin-left: auto;
+}
+
+.ed-count {
+  flex: none;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.ed-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 名前より先に縮む */
+.ed-sub {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+}
+
+.ed-match {
+  font-weight: 600;
+  color: var(--ed-palette-hi);
+  background: none;
+}
+
+.ed-popup-title {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-12) var(--space-16) var(--space-8);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ed-popup-title > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 入りきらない項目は、次の段に送って隠す */
+.ed-popup-foot {
+  display: flex;
+  gap: var(--space-16);
+  align-items: center;
+  height: 34px;
+  padding: 0 var(--space-16);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-popup-foot > .ed-hints {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
+  height: 100%;
+  overflow: hidden;
+}
+
+.ed-popup-foot .ed-hint {
+  height: 100%;
+}
+
+.ed-frame :is([data-press], .ed-item, .ed-tool, .ed-toggle) {
+  cursor: pointer;
+}
+
+.ed-frame [data-press]:hover {
+  color: var(--color-text);
+}
+
+.ed-items {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 32px;
+  padding: var(--space-6);
+  overflow: hidden auto;
+  scroll-padding: var(--space-6);
+  scrollbar-width: none;
+}
+
+.ed-items::-webkit-scrollbar,
+.ed-hits::-webkit-scrollbar {
+  display: none;
+}
+
+.ed-item {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: var(--radius-8);
+}
+
+.ed-item:hover {
+  background: var(--state-hover-bg);
+}
+
+/* 選んだ行の青い面の上では、色で分けたものも、字と同じ白にする */
+.ed-item[aria-selected="true"] .ed-match {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.ed-item[aria-selected="true"] > .ed-icon {
+  color: inherit;
+}
+
+.ed-item > .ed-end {
+  flex: none;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.ed-empty {
+  padding: var(--space-6) 10px;
+  color: var(--color-text-muted);
+}
+
+.ed-kind {
+  --kind: var(--color-text-muted);
+  flex: none;
+  width: 17px;
+  font: 600 11px / 17px var(--ed-font);
+  text-align: center;
+  color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 20%, transparent);
+  border-radius: 5px;
+}
+
+.ed-kind[data-tone="func"] {
+  --kind: var(--ed-syntax-function);
+}
+
+.ed-kind[data-tone="type"] {
+  --kind: var(--ed-syntax-type);
+}
+
+.ed-kind[data-tone="const"] {
+  --kind: var(--ed-syntax-const);
+}
+
+.ed-kind:is([data-tone="field"], [data-tone="var"]) {
+  --kind: var(--ed-syntax-string);
+}
+
+.ed-item[aria-selected="true"] > .ed-kind {
+  --kind: var(--state-select-text);
+}
+
+/* == 文章（PopupText.tsx） == */
+
+/* ポインタで字を選べる所（../press.ts） */
+.ed-selectable {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ed-popup-text {
+  position: relative;
+  box-sizing: content-box;
+  max-width: 100%;
+}
+
+.ed-popup-rows {
+  position: relative;
+}
+
+.ed-popup-row {
+  position: relative;
+  display: flex;
+  min-height: var(--ed-row);
+  padding: 0 var(--ed-ch);
+  isolation: isolate;
+}
+
+.ed-popup-row > .ed-under-row {
+  z-index: -1;
+  padding: 0;
+}
+
+/* 合った所の四角は、文字と同じ左端から数える */
+.ed-popup-row > .ed-under-row > .ed-mark {
+  transform: translateX(var(--ed-ch));
+}
+
+.ed-popup-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ed-popup-line > .ed-row {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 桁の数が決まっている文章は、shj がその桁に折り返して渡すので、ここでは切らない。切ると、幅いっぱいの行が、字の幅の端数の誤差で
+   はみ出したことになり、終わりの字が「…」に替わる。字の箱より広いアイコンも欠ける */
+.ed-popup-text[data-fit] :is(.ed-popup-line, .ed-row) {
+  overflow: visible;
+}
+
+.ed-lead {
+  flex: none;
+  color: var(--ed-lineno);
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 桁でそろえない文 */
+.ed-sentences {
+  padding: 0 var(--space-8);
+  white-space: pre-wrap;
+}
+
+.ed-sentences > div {
+  min-height: 1lh;
+}
+
+.ed-sentences > [data-dim] {
+  color: var(--color-text-muted);
+}
+
+/* 文章を置く所。キーで送るので、はみ出た分は切る */
+.ed-reading {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--space-4) var(--space-8) var(--space-8);
+  overflow: hidden;
+}
+
+/* 本文の続きとして読むものは、本文と同じ地に置く */
+.ed-preview {
+  min-width: 0;
+  padding: var(--space-6) var(--space-4);
+  overflow: hidden;
+  background: var(--ed-editor-bg);
+  border-radius: var(--radius-12);
+  box-shadow: inset 0 0 0 1px var(--ed-line);
+}
+
+.ed-reading.ed-preview {
+  margin: 0 var(--space-12) var(--space-12);
+}
+
+/* == 選ぶ画面 == */
+
+.ed-frame[data-name="palette"] {
+  width: 620px;
+}
+
+.ed-ask-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 46px;
+  padding: 0 var(--space-16);
+  font-size: 15px;
+}
+
+.ed-ask-line:not(:last-child) {
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.ed-ask-line > .ed-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+.ed-what {
+  flex: none;
+  padding: 0 9px;
+  font-size: var(--text-caption);
+  line-height: 22px;
+  background: var(--button-bg);
+  border-radius: var(--radius-pill);
+}
+
+/* == 補完と、引数の案内 == */
+
+.ed-frame[data-name="completion"] {
+  width: max-content;
+  min-width: 260px;
+  max-width: 560px;
+}
+
+.ed-frame[data-name="completion"] > .ed-items {
+  padding: 5px;
+  scroll-padding: 5px;
+}
+
+.ed-frame[data-name="completion"] .ed-item {
+  height: 25px;
+  padding: 0 var(--space-8) 0 5px;
+  font-family: var(--ed-font);
+  font-size: 11.5px;
+}
+
+.ed-frame[data-name="completion"] .ed-sub {
+  font-size: var(--text-label);
+}
+
+.ed-signature {
+  max-width: 640px;
+  padding: var(--space-8) 14px;
+  font: 11.5px / 1.5 var(--ed-font);
+  white-space: pre-wrap;
+}
+
+.ed-signature > .ed-line {
+  display: block;
+}
+
+/* == ホバー == */
+
+.ed-frame[data-name="hover"] {
+  width: 540px;
+  max-width: 100%;
+}
+
+/* 広げて読むとき */
+.ed-placed > .ed-frame[data-name="hover"] {
+  width: 860px;
+}
+
+.ed-hover {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--space-4) 0 var(--space-8);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.ed-hover::-webkit-scrollbar {
+  display: none;
+}
+
+.ed-hover > section {
+  padding: var(--space-8) var(--space-16) 2px;
+}
+
+.ed-hover > section + section {
+  margin-top: var(--space-8);
+  border-top: 1px solid var(--ed-line);
+}
+
+.ed-hover header {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* キーが効く部分 */
+.ed-hover > [data-current] > header {
+  font-weight: 600;
+  color: var(--ed-palette-hi);
+}
+
+.ed-copy {
+  display: inline-flex;
+  padding: var(--space-4);
+  margin: -4px -4px -4px auto;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-6);
+}
+
+.ed-copy:hover,
+.ed-tool:hover {
+  background: var(--state-hover-bg);
+}
+
+.ed-prose {
+  margin-bottom: 7px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ed-hover [data-code] {
+  padding: var(--space-8) 11px;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* == キーの一覧 == */
+
+.ed-guide-keys {
+  display: grid;
+  flex: 0 1 auto;
+  grid-auto-flow: column;
+  gap: 0 26px;
+  min-height: 0;
+  padding: 0 var(--space-16) var(--space-12);
+  margin: 0;
+  overflow: hidden auto;
+  list-style: none;
+}
+
+.ed-guide-keys > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.ed-guide-keys > [data-group] > .ed-name {
+  color: var(--color-text-muted);
+}
+
+.ed-frame:is([data-name="menu"], [data-name="keys"]) > .ed-popup-title {
+  font-weight: 400;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* == 検索 == */
+
+.ed-input {
+  display: flex;
+  flex: 1;
+  gap: var(--space-8);
+  align-items: center;
+  box-sizing: border-box;
+  height: 30px;
+  min-width: 0;
+  padding: 0 10px;
+  font: var(--ed-font-size) / 20px var(--ed-font);
+  color: var(--color-text);
+}
+
+.ed-input > .ed-icon {
+  color: var(--color-text-muted);
+}
+
+.ed-input > .ed-count {
+  font-family: var(--font-ui);
+}
+
+.ed-find-line {
+  display: flex;
+  gap: var(--space-4) var(--space-12);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.ed-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.ed-toggle {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-4) 0 9px;
+  background: var(--button-bg);
+  border-radius: var(--radius-8);
+}
+
+.ed-toggle > b {
+  font: 500 11.5px / 1 var(--ed-font);
+  color: var(--color-text);
+}
+
+.ed-toggle:hover {
+  background: var(--button-bg-hover);
+}
+
+.ed-toggle[aria-checked="true"] {
+  color: var(--state-select-text);
+  background: var(--state-select-face);
+}
+
+.ed-toggle[aria-checked="true"] > * {
+  color: inherit;
+  border-color: var(--state-select-line);
+}
+
+/* ファイル内検索。今いる区画の右上に、スクロールバーを空けて置く */
+.ed-placed > .ed-frame[data-name="find"] {
+  gap: 9px;
+  width: 470px;
+  max-width: calc(100% - 12px);
+  padding: 9px 10px;
+  margin: -6px 6px 0 auto;
+}
+
+.ed-frame[data-name="find"] > .ed-find-line:first-child {
+  gap: var(--space-4);
+}
+
+.ed-frame[data-name="find"] > .ed-find-line:last-child {
+  flex-wrap: wrap;
+}
+
+.ed-tool {
+  display: inline-flex;
+  padding: 7px;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-8);
+}
+
+.ed-frame[data-name="search"] {
+  width: 100%;
+}
+
+.ed-search-top {
+  padding: 14px var(--space-16) var(--space-12);
+}
+
+.ed-search-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin-bottom: var(--space-12);
+}
+
+.ed-labeled {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.ed-labeled > span {
+  flex: none;
+  width: 54px;
+  text-align: right;
+}
+
+.ed-frame > .ed-search-split {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+  min-height: 0;
+  padding: 0 var(--space-12) var(--space-12);
+}
+
+.ed-hits {
+  min-width: 0;
+  overflow: hidden auto;
+  /* 選んだ行と一緒に、上のファイルの名前も見せる */
+  scroll-padding: 34px 0 var(--space-6);
+  scrollbar-width: none;
+}
+
+.ed-file-line {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ed-file-line > .ed-name {
+  font-weight: 600;
+}
+
+.ed-file-line > .ed-count {
+  padding: 0 7px;
+  line-height: 17px;
+  background: var(--button-bg);
+  border-radius: var(--radius-pill);
+}
+
+.ed-hits > .ed-item {
+  gap: var(--space-12);
+  height: 24px;
+  padding: 0 10px 0 6px;
+  font: 11.5px / 24px var(--ed-font);
+  white-space: pre;
+}
+
+.ed-hits > .ed-item + .ed-file-line {
+  margin-top: var(--space-6);
+}
+
+.ed-hits > [data-out] {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+
+.ed-hit-no {
+  flex: none;
+  width: 34px;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+/* 合った所は、本文と同じ地の色で示す */
+.ed-hits .ed-match {
+  font-weight: inherit;
+  color: inherit;
+  text-decoration: none;
+  background: var(--ed-match);
+  border-radius: 3px;
+}
+
+.ed-hits [aria-selected="true"] .ed-match {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--state-select-text) 26%, transparent);
+}
+
+/* == 読むもの（Reading.tsx） == */
+
+.ed-frame:is([data-name="context"], [data-name="trust"]) {
+  width: 700px;
+}
+
+.ed-frame[data-name="proposal"] {
+  width: 960px;
+}
+
+.ed-frame[data-name="card"] > .ed-reading {
+  padding-top: var(--space-12);
+}
+
+.ed-frame[data-name="composer"] > .ed-well {
+  padding: var(--space-6) 10px;
+  margin: 0 var(--space-12) var(--space-12);
+}
+
+.ed-caption {
+  padding: 0 var(--space-16) var(--space-6);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* 文章は、入力欄と同じ幅の枠いっぱいに置く */
+.ed-frame[data-name="composer"] .ed-popup-text {
+  width: auto !important;
+}
+
+/* 指差しの吹き出し。行の間に空いている高さ（文章の行 + 2 行）にちょうど入れる */
+.ed-clip {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.ed-bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 2px var(--space-8);
+}
+
+.ed-frame[data-name="point"] {
+  height: 100%;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+}
+
+.ed-frame[data-name="point"] > .ed-popup-title {
+  height: 18px;
+  padding: 0 var(--ed-ch);
+  font-size: var(--text-caption);
+  color: var(--ed-point);
+}
+
+.ed-frame[data-name="point"] > .ed-sentences {
+  padding: 0 var(--ed-ch);
+  font-size: 12.5px;
+  line-height: var(--ed-row);
+  white-space: pre;
+}
+
+.ed-frame[data-name="point"] .ed-hints {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}

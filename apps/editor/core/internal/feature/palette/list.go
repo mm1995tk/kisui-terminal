@@ -7,11 +7,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sahilm/fuzzy"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
 )
 
 const (
@@ -23,9 +25,10 @@ const (
 type Item struct {
 	Label   msg.Msg
 	Detail  msg.Msg
-	matched []int // byte offsets into Label of what matched
-	index   int   // its place in what it was listed from
-	at      place // where to go in it, for a file
+	About   *view.About // what it is about; nil for none
+	matched []int       // byte offsets into Label of what matched
+	index   int         // its place in what it was listed from
+	at      place       // where to go in it, for a file
 }
 
 // place is a line and a column typed after the name of a file, both counted from
@@ -107,7 +110,7 @@ func (s *State) matchingCommands(commands []Command, q string) []Item {
 	items := s.items[:0]
 	if q == "" {
 		for i, c := range commands {
-			items = append(items, Item{Label: c.Name, Detail: c.Key, matched: nil, index: i, at: place{line: 0, col: 0}})
+			items = append(items, Item{Label: c.Name, Detail: c.Key, About: keysOf(c.Key), matched: nil, index: i, at: place{line: 0, col: 0}})
 		}
 		return items
 	}
@@ -117,7 +120,7 @@ func (s *State) matchingCommands(commands []Command, q string) []Item {
 	}
 	for _, m := range fuzzy.Find(q, names) {
 		c := commands[m.Index]
-		items = append(items, Item{Label: c.Name, Detail: c.Key, matched: m.MatchedIndexes, index: m.Index, at: place{line: 0, col: 0}})
+		items = append(items, Item{Label: c.Name, Detail: c.Key, About: keysOf(c.Key), matched: m.MatchedIndexes, index: m.Index, at: place{line: 0, col: 0}})
 	}
 	return items
 }
@@ -161,7 +164,7 @@ func (p place) detail() msg.Msg {
 func (s *State) matchingFiles(items []Item, q string, at place) []Item {
 	if q == "" {
 		for i, f := range s.files[:min(len(s.files), maxListedFiles)] {
-			items = append(items, Item{Label: msg.S(filepath.Base(f)), Detail: msg.S(filepath.Dir(f)), matched: nil, index: i, at: place{line: 0, col: 0}})
+			items = append(items, Item{Label: msg.S(filepath.Base(f)), Detail: msg.S(filepath.Dir(f)), About: inFolder(f), matched: nil, index: i, at: place{line: 0, col: 0}})
 		}
 		return items
 	}
@@ -172,7 +175,7 @@ func (s *State) matchingFiles(items []Item, q string, at place) []Item {
 	found := fuzzy.Find(q, s.files)
 	for _, m := range found[:min(len(found), maxListedFiles)] {
 		if !listed[m.Index] {
-			items = append(items, Item{Label: msg.S(m.Str), Detail: at.detail(), matched: m.MatchedIndexes, index: m.Index, at: at})
+			items = append(items, Item{Label: msg.S(m.Str), Detail: at.detail(), About: atPath(m.Str, at.line), matched: m.MatchedIndexes, index: m.Index, at: at})
 		}
 	}
 	return items
@@ -184,5 +187,30 @@ func gotoLine(v string) Item {
 	if n, err := strconv.Atoi(v); err == nil {
 		label = msg.Cat(strconv.Itoa(n), msg.T("palette.gotoline"))
 	}
-	return Item{Label: label, Detail: msg.Msg{Key: "", Args: nil}, matched: nil, index: -1, at: place{line: 0, col: 0}}
+	return Item{Label: label, Detail: msg.Msg{Key: "", Args: nil}, About: nil, matched: nil, index: -1, at: place{line: 0, col: 0}}
+}
+
+// keysOf is what a command with the keys key is about.
+func keysOf(key msg.Msg) *view.About {
+	if key.IsZero() {
+		return nil
+	}
+	return view.AboutKeys()
+}
+
+// inFolder is what the row that names the file f, without its folder, is about.
+func inFolder(f string) *view.About {
+	dir := filepath.Dir(f)
+	if dir == "." {
+		dir = ""
+	}
+	return view.AboutFile(f, dir)
+}
+
+// atPath is what the row that has all of the path f is about, at line of it (0:
+// no line).
+func atPath(f string, line int) *view.About {
+	a := view.AboutFile(f, "")
+	a.Lead, a.Line = utf8.RuneCountInString(f)-utf8.RuneCountInString(filepath.Base(f)), line
+	return a
 }

@@ -4,7 +4,8 @@
    端末の背景・文字・16 色は apps/terminal/ui/theme.ts（xterm 風の canvas は CSS の変数を読めないため別に持つ）。 */
 
 /* どちらの色を使うかは、要素の color-scheme で決まる。Pane の中身（ターミナル・DB・エディタなど）は、いつもダーク。
-   Pane の上の端の帯と、Pane の中から重ねて出すもの（Dialog・メニュー）は、Window と同じ。
+   Pane の上の端の帯と、Pane の中から重ねて出すもの（Dialog・メニュー）は、Window と同じ
+   （エディタのポップアップだけは、いつもダーク。中の字が shj のテーマの色のため）。
    --app-scheme は、Storybook が片方に固定するためのもの（アプリは変えない） */
 :root {
   --app-scheme: light dark;

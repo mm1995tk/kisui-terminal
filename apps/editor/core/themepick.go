@@ -32,6 +32,7 @@ func (a *Core) themePicker() []Effect {
 		items = append(items, PaletteItem{
 			Label:  msg.S(n),
 			Detail: d,
+			About:  nil,
 		})
 	}
 	return a.Pal.Pick(msg.T("theme.title"), items, func(i int) []Effect {

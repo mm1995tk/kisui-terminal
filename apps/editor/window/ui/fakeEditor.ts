@@ -5,10 +5,12 @@ import type { AppPort } from "#gui/features/apps/port.ts";
 import { spansWidth, widthOf } from "../features/cells.ts";
 import type {
   FromEditor,
+  Hint,
   Line,
   LinePart,
   Popup,
   Span,
+  Status,
   TextView,
   ToEditor,
   TreeNode,
@@ -168,8 +170,19 @@ export interface Scene {
   nodes?: Record<string, TreeNode[]>;
   popups?: Popup[];
   images?: Record<string, string>;
-  status?: string;
+  /** 差分モードの、下の行のキー */
+  keys?: Hint[];
+  /** 状態行の、いつもと違う所。null なら、分けたものを送らない古い shj のように、帯だけを送る */
+  status?: Partial<Status> | null;
 }
+
+const STATUS: Status = {
+  mode: "NORMAL",
+  color: "mode.normal",
+  branch: "main",
+  errors: 1,
+  facts: ["12:18", "Tab", "go", "0.9.0"],
+};
 
 const HELD_AT_FIRST = 120;
 
@@ -253,13 +266,17 @@ export function fakeEditor(
           {
             left: [
               { s: " NORMAL ", fg: "cursor.fg", bg: "mode.normal", b: true },
-              { s: scene.status ?? "  core/config.go", fg: "strong" },
+              { s: "  core/config.go", fg: "strong" },
             ],
             right: [{ s: "12:18  Go  UTF-8 ", fg: "side.title" }],
             bg: "palette.bg",
             shrink: 1,
           },
         ],
+        ...(scene.status !== null && {
+          keys: scene.keys,
+          status: { ...STATUS, ...scene.status },
+        }),
       },
       { t: "side", view: scene.side ?? null },
       { t: "main", view: mainView() },

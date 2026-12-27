@@ -72,7 +72,7 @@ func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			a.Status.Clear()
 			items := make([]PaletteItem, len(o.Rows))
 			for i, r := range o.Rows {
-				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail}
+				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail, About: nil}
 			}
 			effs = append(effs, a.Pal.Pick(msg.T("gd.prs"), items, func(i int) []Effect {
 				return a.diffDid(a.Gd.Picked(o.Rows[i]))
@@ -433,9 +433,9 @@ func (a *Core) DiffHelp() msg.Msg {
 	if h := a.MarkHint(); !h.IsZero() {
 		return h
 	}
-	bases := msg.T("gd.bar.pr")
+	bases := a.diffBases()
 	if a.Gd.Base == BasePR {
-		bases = msg.T("gd.bar.prreview")
+		bases = bases.Add(msg.T("gd.bar.review"))
 	}
 	if a.Focus == FocusChanges {
 		return bases.Add(msg.T("gd.bar.list"))
@@ -448,6 +448,29 @@ func (a *Core) DiffHelp() msg.Msg {
 		return bases.Add(side, msg.T("gd.bar.click"))
 	}
 	return bases.Add(side, msg.T("gd.bar.split"), msg.T("gd.bar.click"))
+}
+
+// diffBases is the keys that work everywhere in diff mode.
+func (a *Core) diffBases() msg.Msg {
+	if a.Gd.Base == BasePR {
+		return msg.T("gd.bar.prreview")
+	}
+	return msg.T("gd.bar.pr")
+}
+
+// DiffKeys is the keys of DiffHelp alone, those of CHANGES first while it has the
+// keys, for a UI that has buttons for the rest; nothing outside diff mode.
+func (a *Core) DiffKeys() []KeyHint {
+	h := a.MarkHint()
+	switch {
+	case !a.Gd.On:
+		return nil
+	case !h.IsZero():
+		return a.hintsIn(h)
+	case a.Focus == FocusChanges:
+		return a.hintsIn(msg.T("gd.bar.list").Add(a.diffBases()))
+	}
+	return a.hintsIn(a.diffBases())
 }
 
 // ---- per-tab diff view ----

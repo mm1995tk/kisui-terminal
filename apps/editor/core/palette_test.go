@@ -49,12 +49,15 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	a.Pal.Pick(msg.Msg{Key: "", Args: nil}, []PaletteItem{{
 		Label:  msg.Msg{Key: "", Args: nil},
 		Detail: msg.Msg{Key: "", Args: nil},
+		About:  nil,
 	}, {
 		Label:  msg.Msg{Key: "", Args: nil},
 		Detail: msg.Msg{Key: "", Args: nil},
+		About:  nil,
 	}, {
 		Label:  msg.Msg{Key: "", Args: nil},
 		Detail: msg.Msg{Key: "", Args: nil},
+		About:  nil,
 	}}, nil)
 	a.fitPalette()
 	for _, c := range []struct {

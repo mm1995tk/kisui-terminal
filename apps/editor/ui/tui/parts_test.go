@@ -102,6 +102,7 @@ func textOf(total int, side core.DiffSide, lines ...core.PaneLine) core.Text {
 		Dim:    false,
 		Images: nil,
 		Bar:    nil,
+		Start:  nil,
 	}
 }
 
@@ -116,7 +117,7 @@ func filesTree(t *testing.T, e *core.Explorer, h int) core.Tree {
 	a.core.Explorer = e
 	r := a.room(a.layout())
 	r.SideRows = h
-	a.core.SetSizes(core.Sizes{ScreenW: 100, ScreenH: h + 1, EditRows: 0, EditorCols: 0, TextCols: 0, DiffBaseCols: 0})
+	a.core.SetSizes(core.Sizes{ScreenW: 100, ScreenH: h + 1, EditRows: 0, EditorCols: 0, TextCols: 0, DiffBaseCols: 0, PopupPad: 0})
 	tree, _ := a.core.Screen(r).Side.(core.Tree)
 	return tree
 }

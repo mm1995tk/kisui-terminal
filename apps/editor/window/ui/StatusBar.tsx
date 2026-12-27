@@ -1,0 +1,149 @@
+import { For, Show, type JSX } from "solid-js";
+
+import { textOf } from "../features/listParts.ts";
+import { listsOf } from "../features/popups.ts";
+import type { Foot, Popup, Status } from "../features/wire.ts";
+import { Kbd } from "#gui/ui/components/KeyHints.tsx";
+import { BarView } from "./BarView.tsx";
+import { useEditorUi } from "./context.ts";
+import { FieldView } from "./FieldView.tsx";
+import { Icon } from "./Icon.tsx";
+import { Hints, Keys } from "./Keys.tsx";
+import { colorOf } from "./spans.ts";
+
+/** 画面の下：差分モードのキーの行と、状態行。分けたものを送らない古い shj では、届いた帯をそのまま出す。 */
+export function FootArea(props: {
+  foot: Foot;
+  cmdline: Popup | undefined;
+  confirm: Popup | undefined;
+  ref: (el: HTMLElement) => void;
+}): JSX.Element {
+  return (
+    <div class="ed-foot" ref={props.ref}>
+      <Show
+        when={props.foot.status}
+        fallback={
+          <For each={props.foot.bars}>{(b) => <BarView bar={b} />}</For>
+        }
+      >
+        {(status) => (
+          <>
+            <Show when={props.foot.keys?.length}>
+              <div class="ed-status">
+                <Hints items={props.foot.keys} />
+              </div>
+            </Show>
+            <StatusBar status={status()} cmdline={props.cmdline} />
+          </>
+        )}
+      </Show>
+      <Show when={props.confirm}>{(p) => <Ask popup={p()} />}</Show>
+    </div>
+  );
+}
+
+/** 状態行。コマンド行を開いている間は、そこに入力欄を出す。 */
+function StatusBar(props: {
+  status: Status;
+  cmdline: Popup | undefined;
+}): JSX.Element {
+  const ui = useEditorUi();
+  const s = () => props.status;
+  const field = () => props.cmdline?.fields?.[0];
+  const count = (name: "error" | "warning", n: number) => (
+    <span class="ed-fact" data-on={n > 0 ? "" : undefined}>
+      <Icon name={name} tone={name} />
+      {n}
+    </span>
+  );
+  return (
+    <div class="ed-status" data-error={s().err && !field() ? "" : undefined}>
+      <Show when={!field() && s().mode}>
+        <span
+          class="ed-pill"
+          style={{ "--pill": colorOf(ui.spans().colors, s().color) }}
+        >
+          {s().mode}
+        </span>
+      </Show>
+      <Show
+        when={field()}
+        fallback={
+          <>
+            <Show when={s().pending}>{(k) => <Keys text={k()} />}</Show>
+            <Show when={s().tour}>
+              <span class="ed-pill" data-tour="">
+                {s().tour}
+              </span>
+            </Show>
+            <For each={s().marks}>
+              {(m) => <span class="ed-fact">{m}</span>}
+            </For>
+            <Show when={s().branch}>
+              <span class="ed-fact">
+                <Icon name="branch" />
+                {s().branch}
+              </span>
+            </Show>
+            <Show when={(s().errors ?? 0) + (s().warnings ?? 0) > 0}>
+              {count("error", s().errors ?? 0)}
+              {count("warning", s().warnings ?? 0)}
+            </Show>
+            <Show
+              when={s().keys?.length}
+              fallback={
+                <span class="ed-said" role="status">
+                  {s().msg}
+                </span>
+              }
+            >
+              <Hints items={s().keys} />
+            </Show>
+            <span class="ed-facts">
+              <For each={s().facts}>{(f) => <span>{f}</span>}</For>
+            </span>
+          </>
+        }
+      >
+        {(f) => (
+          <>
+            <span class="ed-prompt">{f().label}</span>
+            <FieldView field={f()} />
+          </>
+        )}
+      </Show>
+    </div>
+  );
+}
+
+/** 状態行で聞く問いと、答え。押しても答えられる。開いている別のポップアップより先に答えるので、その上に出す。 */
+function Ask(props: { popup: Popup }): JSX.Element {
+  const ui = useEditorUi();
+  const answers = () => listsOf(props.popup.body)[0]?.items ?? [];
+  return (
+    <div class="ed-popup ed-ask" role="alertdialog">
+      <span class="ed-said">{props.popup.title?.trim()}</span>
+      <For each={answers()}>
+        {(it, i) => (
+          <span
+            class="ed-answer"
+            data-main={i() === 0 ? "" : undefined}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              ui.send({
+                t: "item",
+                name: "confirm",
+                list: 0,
+                row: i(),
+                clicks: 1,
+              });
+            }}
+          >
+            <Kbd>{it.key ?? ""}</Kbd>
+            {textOf(it.label)}
+          </span>
+        )}
+      </For>
+    </div>
+  );
+}

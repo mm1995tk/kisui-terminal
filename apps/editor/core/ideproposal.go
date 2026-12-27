@@ -64,7 +64,7 @@ func (a *Core) handleProposalKey(msg keys.Key) []Effect {
 }
 
 // proposalRows is how many rows of its diff the proposal shows at most.
-func (a *Core) proposalRows() int { return proposal.BodyRows(proposal.Height(a.ScreenH())) }
+func (a *Core) proposalRows() int { return proposal.BodyRows(proposal.Height(a.popupH())) }
 
 // fitProposals fits the agent's proposal while there is one.
-func (a *Core) fitProposals() { a.Proposals.Fit(proposal.Height(a.ScreenH())) }
+func (a *Core) fitProposals() { a.Proposals.Fit(proposal.Height(a.popupH())) }

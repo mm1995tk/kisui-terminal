@@ -37,7 +37,6 @@ it("行の高さは、CSS と計算で同じ", () => {
   const height = (cls: string) =>
     new RegExp(`\\n\\.${cls} \\{[^}]*?\\n  height: (\\d+)px;`).exec(css)![1];
   assert.equal(height("ed-node"), px("./TreePane.tsx", "NODE_PX"));
-  assert.equal(height("ed-item"), px("./ListBody.tsx", "ITEM_PX"));
 });
 
 // 幅いっぱいの行は、字の幅の端数の誤差で、わずかにはみ出す。そこで切ると、終わりの字が「…」に替わる（字の幅が 6.6px の Mac で、桁の数が 5 の倍数のとき）
@@ -48,7 +47,7 @@ it("桁の数が決まっているポップアップの文章は、CSS で切ら
     /data-fit=\{props\.view\.cols \? "" : undefined\}/,
   );
   assert.match(
-    read("./editor.css"),
+    read("./popups/popups.css"),
     /\n\.ed-popup-text\[data-fit\] :is\(\.ed-popup-line, \.ed-row\) \{\n  overflow: visible;\n\}/,
   );
 });

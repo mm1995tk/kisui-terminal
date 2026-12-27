@@ -11,9 +11,12 @@ export interface Cell {
   h: number;
 }
 
-/** 行番号の場所の幅（桁）：印 1 桁、番号、空き 1 桁。行番号の無い文章では 0。 */
+/** 行番号の場所の、番号のほかの幅（桁）：印と、番号の左右の空き。 */
+const BESIDE_NUMBERS = 5;
+
+/** 行番号の場所の幅（桁）。行番号の無い文章では 0。 */
 export function gutterCols(edit: Edit | undefined): number {
-  return edit ? String(edit.numbers).length + 2 : 0;
+  return edit ? String(edit.numbers).length + BESIDE_NUMBERS : 0;
 }
 
 /** 文章の見えている所。 */

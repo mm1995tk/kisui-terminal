@@ -123,15 +123,16 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 
 ### App の裏の処理を `kisui serve` に差し込む
 
-ペインとは別に `kisui serve` の中でずっと動いていてほしい処理（DB の接続・パスワード・履歴など）は、`core/server` に書かず、App の側に置いて差し込む。口は `core/apphost`、例は `apps/db`。
+ペインとは別に `kisui serve` の中でずっと動いていてほしい処理（DB の接続・パスワード・履歴など）は、`core/server` に書かず、App の側に置いて差し込む。口は `core/apphost`、例は `apps/db` と `apps/media`。
 
 | 差し込むもの                   | 書く所                                              | 届くもの                                                             |
 | ------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
 | `Backend`（`apphost.Spec`）    | `apps/<名前>/core/`                                 | `<名前>.` で始まる Window の要求と、`<名前>-` で始まるコマンドの頼み |
 | `Commands`（`kisui <名前> …`） | `apps/<名前>/ui/cli/`（部品は `ui/cli/subcommand`） | コマンドの引数。ヘルプの並びにも入る                                 |
 
+- `Backend` には、ペインに出すファイル（`apphost.Files`）も書ける。`kisui open <ファイル>` は、出せる App を順に尋ねてペインを作る。開け閉めと置き場所は `core/server` が持ち、中身は App が `Host.Pane` でペインを引いて Window に渡す（`apps/media/core/backend`）。
 - どちらも `apps/<名前>/app` が返し、`cmd/kisui/main.go` の `apps` に書く。`core/server` と `ui/cli` は、どの App があるかを知らない。
-- `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）に触れない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）。
+- `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）を変えない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）・開いているファイルのペイン（`Pane`）。
 - `Request` と `Command` は `kisui serve` のロックの外で動くので、長くかかってよい。
 - 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。
 - App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
