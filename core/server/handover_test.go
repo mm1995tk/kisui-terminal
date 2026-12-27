@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,8 +17,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
@@ -76,7 +75,7 @@ func handoverChild(sock string) int {
 		Apps:         []string{fakeAppName},
 		StatePath:    "",
 		Now:          nil,
-		Terminal:     terminal.Terminal(),
+		Terminal:     fakeTerminals(),
 		Backends:     filesApps(),
 		ProxyRootCAs: nil,
 	}, f)
@@ -138,6 +137,23 @@ func listTerms(t *testing.T, c *rpc.Conn) map[string]map[string]any {
 	return out
 }
 
+// term.attach が返す書き出し。
+type attachResult struct {
+	Seq      int64  `json:"seq"`
+	Snapshot string `json:"snapshot"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
+}
+
+func (a attachResult) snapshot(t *testing.T) []byte {
+	t.Helper()
+	b, err := base64.StdEncoding.DecodeString(a.Snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 func attachTerm(t *testing.T, c *rpc.Conn, id string) attachResult {
 	t.Helper()
 	var a attachResult
@@ -164,7 +180,9 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 		t.Fatal(err)
 	}
 	focusPane(t, c, wsID, id)
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("while read l; do echo \"got:$l\"; done\n")}, nil)
+	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("echo reading; while read l; do echo \"got:$l\"; done\n")}, nil)
+	// シェルが先に続きまで読むと、one はループに届かない
+	waitFor(t, "the loop", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte("reading")) })
 	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("one\n")}, nil)
 	waitFor(t, "got:one", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte("got:one")) })
 	// 引き継ぐ間に出る出力
@@ -238,45 +256,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	}
 	c3.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("three\n")}, nil)
 	waitFor(t, "got:three", func() bool { out, _ := nt3.output(t, id); return bytes.Contains(out, []byte("got:three")) })
-}
-
-// 引き継いだあとの term.attach は、引き継ぐ前と同じ画面（画面・scrollback・モード）と seq を返す。
-func TestHandoverKeepsScreen(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	_, sock := startFast(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id := createTerm(t, c, nil)
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64(
-		`i=0; while [ $i -lt 60 ]; do echo "scroll-$i"; i=$((i+1)); done; printf '\033[?1000h\033[?1006h\033[?2004h\033[?1h\033[>1u\033]0;the-title\007\033[31mRED\033[0m'; echo; echo MA""RK` + "\n")}, nil)
-	waitFor(t, "output", func() bool { out, _ := nt.output(t, id); return bytes.Contains(out, []byte("MARK\r\n")) })
-	// プロンプトまで出し切って、出力が止まってから取る
-	var a attachResult
-	for prev := int64(-1); ; time.Sleep(150 * time.Millisecond) {
-		a = attachTerm(t, c, id)
-		if a.Seq == prev {
-			break
-		}
-		prev = a.Seq
-	}
-
-	handOver(t, c, sock)
-	c2, _ := termClient(t, sock)
-	b := attachTerm(t, c2, id)
-	if a.Seq != b.Seq || a.Cols != b.Cols || a.Rows != b.Rows {
-		t.Fatalf("attach before %d %dx%d, after %d %dx%d", a.Seq, a.Cols, a.Rows, b.Seq, b.Cols, b.Rows)
-	}
-	if !bytes.Equal(a.snapshot(t), b.snapshot(t)) {
-		t.Fatalf("the screen changed across the handover:\nbefore %q\nafter  %q", a.snapshot(t), b.snapshot(t))
-	}
-	for _, want := range []string{"scroll-0", "RED", "\x1b[?1000h", "\x1b[?2004h"} {
-		if !bytes.Contains(b.snapshot(t), []byte(want)) {
-			t.Errorf("snapshot lacks %q", want)
-		}
-	}
-	if x := listTerms(t, c2)[id]; x["title"] != "the-title" {
-		t.Errorf("title after handover: %v", x["title"])
-	}
 }
 
 // 引き継いだシェルが終わると、新しい serve が気づいて term.exit を送る（子ではないので code は無い）。
@@ -558,7 +537,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			StatePath:    "",
 			CwdInterval:  0,
 			Now:          nil,
-			Terminal:     terminal.Terminal(),
+			Terminal:     fakeTerminals(),
 			Backends:     filesApps(),
 			ProxyCADir:   "",
 			ProxyRootCAs: nil,

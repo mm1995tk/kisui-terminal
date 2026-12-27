@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"errors"
 	"slices"
 	"strings"
@@ -155,43 +154,11 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}
 	waitFor(t, "two lines by CRLF", func() bool { return strings.Contains(out(), "c-10") && strings.Contains(out(), "d-12") })
 
-	// キー。前景のコマンドを Ctrl+C で止める
-	if r := do1(panecmd.Request{
-		Cmd:        "send",
-		To:         "foo",
-		Text:       "sleep 30; echo not-stopped",
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		Keys:       nil,
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	}); !r.OK {
-		t.Fatal(r)
-	}
-	fooTerm, _ := srv.prog(foo)
-	waitFor(t, "sleep in the foreground", fooTerm.Busy)
+	// キー
 	if r := do1(panecmd.Request{
 		Cmd:        "keys",
 		To:         "foo",
-		Keys:       []string{"ctrl+c"},
+		Keys:       []string{"esc", "ctrl+c"},
 		Pane:       "",
 		Token:      "",
 		Target:     "",
@@ -216,39 +183,12 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 		Probe:      false,
 		Program:    "",
 	}); !r.OK {
-		t.Fatalf("keys ctrl+c: %+v", r)
+		t.Fatalf("keys: %+v", r)
 	}
-	if r := do1(panecmd.Request{
-		Cmd:        "send",
-		To:         "foo",
-		Text:       "echo after-$((3+3))",
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		Keys:       nil,
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	}); !r.OK {
-		t.Fatal(r)
+	fooTerm, _ := srv.prog(foo)
+	if got := fooTerm.(*fakeTerm).pressed(); !slices.Equal(got, []string{"esc", "ctrl+c"}) {
+		t.Fatalf("pressed %q", got)
 	}
-	waitFor(t, "the shell after ctrl+c", func() bool { return strings.Contains(out(), "after-6") })
 	if n := len(nt.all("pane.show")); n != focusBefore {
 		t.Fatalf("sending must not move the focus: pane.show %d -> %d", focusBefore, n)
 	}
@@ -283,149 +223,9 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 			Program:    "",
 		},
 		{
-			Cmd:        "send",
-			To:         "foo",
-			Text:       "a\x1b[201~b",
-			Pane:       "",
-			Token:      "",
-			Target:     "",
-			Dir:        "",
-			Argv:       nil,
-			Cwd:        "",
-			Env:        nil,
-			Title:      "",
-			Name:       "",
-			Keys:       nil,
-			Lines:      0,
-			Workspace:  "",
-			New:        false,
-			Connection: "",
-			Variant:    "",
-			SQL:        "",
-			MaxRows:    0,
-			Machine:    "",
-			Command:    "",
-			Args:       nil,
-			Long:       false,
-			Probe:      false,
-			Program:    "",
-		},
-		{
-			Cmd:        "send",
-			To:         "foo",
-			Text:       "a\rb",
-			Pane:       "",
-			Token:      "",
-			Target:     "",
-			Dir:        "",
-			Argv:       nil,
-			Cwd:        "",
-			Env:        nil,
-			Title:      "",
-			Name:       "",
-			Keys:       nil,
-			Lines:      0,
-			Workspace:  "",
-			New:        false,
-			Connection: "",
-			Variant:    "",
-			SQL:        "",
-			MaxRows:    0,
-			Machine:    "",
-			Command:    "",
-			Args:       nil,
-			Long:       false,
-			Probe:      false,
-			Program:    "",
-		},
-		{
-			Cmd:        "send",
-			To:         "foo",
-			Text:       strings.Repeat("a", 64<<10+1),
-			Pane:       "",
-			Token:      "",
-			Target:     "",
-			Dir:        "",
-			Argv:       nil,
-			Cwd:        "",
-			Env:        nil,
-			Title:      "",
-			Name:       "",
-			Keys:       nil,
-			Lines:      0,
-			Workspace:  "",
-			New:        false,
-			Connection: "",
-			Variant:    "",
-			SQL:        "",
-			MaxRows:    0,
-			Machine:    "",
-			Command:    "",
-			Args:       nil,
-			Long:       false,
-			Probe:      false,
-			Program:    "",
-		},
-		{
-			Cmd:        "keys",
-			To:         "foo",
-			Pane:       "",
-			Token:      "",
-			Target:     "",
-			Dir:        "",
-			Argv:       nil,
-			Cwd:        "",
-			Env:        nil,
-			Title:      "",
-			Name:       "",
-			Text:       "",
-			Keys:       nil,
-			Lines:      0,
-			Workspace:  "",
-			New:        false,
-			Connection: "",
-			Variant:    "",
-			SQL:        "",
-			MaxRows:    0,
-			Machine:    "",
-			Command:    "",
-			Args:       nil,
-			Long:       false,
-			Probe:      false,
-			Program:    "",
-		},
-		{
 			Cmd:        "keys",
 			To:         "foo",
 			Keys:       []string{"esc", "hyper+x"},
-			Pane:       "",
-			Token:      "",
-			Target:     "",
-			Dir:        "",
-			Argv:       nil,
-			Cwd:        "",
-			Env:        nil,
-			Title:      "",
-			Name:       "",
-			Text:       "",
-			Lines:      0,
-			Workspace:  "",
-			New:        false,
-			Connection: "",
-			Variant:    "",
-			SQL:        "",
-			MaxRows:    0,
-			Machine:    "",
-			Command:    "",
-			Args:       nil,
-			Long:       false,
-			Probe:      false,
-			Program:    "",
-		},
-		{
-			Cmd:        "keys",
-			To:         "foo",
-			Keys:       slices.Repeat([]string{"esc"}, 64+1),
 			Pane:       "",
 			Token:      "",
 			Target:     "",
@@ -616,116 +416,4 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	if listWS(t, c).find(ws2) != nil {
 		t.Fatal("the tab is still there after its last pane was closed")
 	}
-}
-
-// bracketed paste を有効にしたプログラムには、文字を貼り付けとして送る。
-func TestPaneCmdSendBracketedPaste(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
-	srv, sock := startFast(t)
-	c, nt := termClient(t, sock)
-	_, p := createWS(t, c)
-	tok := termToken(t, srv, p)
-	do := func(rq panecmd.Request) panecmd.Reply {
-		rq.Pane, rq.Token = p, tok
-		return paneCmdDo(t, sock, rq)
-	}
-	r := do(panecmd.Request{
-		Cmd:        "split",
-		Dir:        "right",
-		Argv:       []string{"/bin/sh", "-c", `stty -echo; printf '\033[?2004hREADY\n'; exec od -c`},
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		To:         "",
-		Text:       "",
-		Keys:       nil,
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	})
-	if !r.OK {
-		t.Fatal(r)
-	}
-	id := r.ID
-	waitFor(t, "ready", func() bool { d, _ := nt.output(t, id); return bytes.Contains(d, []byte("READY")) })
-	if r := do(panecmd.Request{
-		Cmd:        "send",
-		To:         id,
-		Text:       "x",
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		Keys:       nil,
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	}); !r.OK {
-		t.Fatal(r)
-	}
-	if r := do(panecmd.Request{
-		Cmd:        "keys",
-		To:         id,
-		Keys:       []string{"ctrl+d"},
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		Text:       "",
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	}); !r.OK {
-		t.Fatal(r)
-	}
-	// od -c は ESC を 033 と書く。Enter（CR）は端末が改行にする（icrnl）
-	waitFor(t, "the paste", func() bool {
-		d, _ := nt.output(t, id)
-		s := strings.Join(strings.Fields(string(d)), " ")
-		return strings.Contains(s, "033 [ 2 0 0 ~ x 033 [ 2 0 1 ~ \\n")
-	})
 }

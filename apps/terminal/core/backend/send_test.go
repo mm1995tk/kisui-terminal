@@ -3,6 +3,7 @@ package backend
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -152,4 +153,74 @@ func TestSendStuckAndEnded(t *testing.T) {
 	if err := tm.SendKeys([]string{"enter"}); !errors.Is(err, errPaneEnded) {
 		t.Fatalf("an ended pane: %v", err)
 	}
+}
+
+// 送った文字は Enter まで打たれ、改行（CRLF も）は Enter になる。Ctrl+C で前面のコマンドが止まる。
+func TestSendRunsCommands(t *testing.T) {
+	h := newHost(t)
+	tm := h.start(t, "t1")
+	send := func(text string) {
+		t.Helper()
+		if err := tm.SendText(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("echo a-$((1+1))\necho b-$((2+2))\r\necho c-$((5+5))")
+	waitFor(t, "three lines", func() bool {
+		out := h.output("t1")
+		return strings.Contains(out, "a-2") && strings.Contains(out, "b-4") && strings.Contains(out, "c-10")
+	})
+	send("sleep 30; echo not-stopped")
+	waitFor(t, "sleep in the foreground", tm.Busy)
+	if err := tm.SendKeys([]string{"ctrl+c"}); err != nil {
+		t.Fatal(err)
+	}
+	send("echo after-$((3+3))")
+	waitFor(t, "the shell after ctrl+c", func() bool { return strings.Contains(h.output("t1"), "after-6") })
+}
+
+// 打てない文字・知らないキー・多すぎるものは、何も送らずに断る。
+func TestSendRefuses(t *testing.T) {
+	h := newHost(t)
+	tm := h.start(t, "t1")
+	for text, want := range map[string]error{
+		"a\x1b[201~b":                      errSendControl,
+		"a\rb":                             errSendControl,
+		"\xff":                             errSendInvalid,
+		strings.Repeat("a", maxSendText+1): errSendTooLong,
+	} {
+		if err := tm.SendText(text); !errors.Is(err, want) {
+			t.Errorf("SendText(%.20q) = %v, want %v", text, err, want)
+		}
+	}
+	for _, c := range []struct {
+		keys []string
+		want error
+	}{
+		{keys: nil, want: errNoKeys},
+		{keys: []string{"esc", "hyper+x"}, want: errUnknownKey},
+		{keys: slices.Repeat([]string{"esc"}, maxKeys+1), want: errTooManyKeys},
+	} {
+		if err := tm.SendKeys(c.keys); !errors.Is(err, c.want) {
+			t.Errorf("SendKeys(%.3q) = %v, want %v", c.keys, err, c.want)
+		}
+	}
+}
+
+// bracketed paste を有効にしたプログラムには、文字を貼り付けとして送る。
+func TestSendBracketedPaste(t *testing.T) {
+	h := newHost(t)
+	tm := h.start(t, "t1", "-c", `stty -echo; printf '\033[?2004hREADY\n'; exec od -c`)
+	waitFor(t, "ready", func() bool { return strings.Contains(h.output("t1"), "READY") })
+	if err := tm.SendText("x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tm.SendKeys([]string{"ctrl+d"}); err != nil {
+		t.Fatal(err)
+	}
+	// od -c は ESC を 033 と書く。Enter（CR）は端末が改行にする（icrnl）
+	waitFor(t, "the paste", func() bool {
+		s := strings.Join(strings.Fields(h.output("t1")), " ")
+		return strings.Contains(s, "033 [ 2 0 0 ~ x 033 [ 2 0 1 ~ \\n")
+	})
 }

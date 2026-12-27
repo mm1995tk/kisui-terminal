@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
-
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
@@ -47,7 +45,7 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Terminal:     terminal.Terminal(),
+		Terminal:     fakeTerminals(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
@@ -214,7 +212,7 @@ func TestAlreadyRunning(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Terminal:     terminal.Terminal(),
+		Terminal:     fakeTerminals(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
@@ -247,7 +245,7 @@ func TestStaleSocketIsReplaced(t *testing.T) {
 		StatePath:    "",
 		CwdInterval:  0,
 		Now:          nil,
-		Terminal:     terminal.Terminal(),
+		Terminal:     fakeTerminals(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,

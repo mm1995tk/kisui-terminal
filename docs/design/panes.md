@@ -141,7 +141,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - ターミナル（`apps/terminal`）も差し込む。どの Workspace にも必ず要るもので、`kisui serve` がペインを開く・閉じる・引き継ぐときに直に使うので、口は `Backend` ではなく `apphost.TerminalSpec`（`core/apphost/terminal.go`。`cli.App` の `Terminal`）。
   - ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、どこに・何を・どの環境変数で始めるかは `core/server` が持つ。PTY・プロセス・出力・画面の状態は `apps/terminal/core/backend` が持つ。`core/server` は `apphost.Terminals` と `apphost.Terminal` だけを、ターミナルの側は `apphost.TerminalHost` だけを使い、互いの中を触らない。
   - `kisui serve` の引き継ぎでは、ターミナルの側が `apphost.TerminalHandover` を渡し、`core/server` が前と同じ JSON（`handoverTerm`）にして次の `kisui serve` に送る。
-  - `core/server` のテストは、本物のターミナル（`apps/terminal/app`）を差し込む。`core/server` が App を import してよいのは、テストの中だけ。ほかの App のテスト（`servertest`）では、ターミナルのペインの中は空。
+  - テストは 3 か所に分ける。`core/server` のテストは、偽のターミナル（`faketerm_test.go`。プログラムを、端末ではなくソケットにつないで動かす）を差し込む。ターミナルの動き（流量・画面の状態・キー・`cd`）は `apps/terminal` のテストが、`kisui serve` なしで確かめる。本物どうしをつないだ少数の通しのテストは、両方を知ってよい `cmd/kisui` に置く。本体のテストも App を import しない（`ui/cli/deps_test.go`）。ほかの App のテスト（`servertest`）では、ターミナルのペインの中は空。
 
 ### Tab の切り替えを速くする
 
