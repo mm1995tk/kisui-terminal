@@ -3,6 +3,7 @@ package server
 // 引き継ぎで、止めた状態を新しい serve に渡す形にする（handover.go の手順の 3）。
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"syscall"
@@ -145,13 +146,33 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	st.NextTerm = s.panes.next
 	s.panes.mu.Unlock()
 	for _, p := range s.panes.all() {
-		ht, err := p.prog.collect(fds)
-		if err != nil {
-			return err
+		h, fd := p.prog.Collect(), -1
+		if h.PTY != nil {
+			var err error
+			if fd, err = fds.add(h.PTY); err != nil {
+				return fmt.Errorf("terminal %s: %w", p.id, err)
+			}
 		}
-		ht.ID, ht.Workspace, ht.Token, ht.Ancestors = p.id, p.wsID, p.token, p.ancestors
-		ht.Name, ht.KeepOnExit = p.getName(), p.keeps()
-		st.Terms = append(st.Terms, ht)
+		st.Terms = append(st.Terms, handoverTerm{
+			ID:         p.id,
+			PID:        h.PID,
+			FD:         fd,
+			Cwd:        h.Cwd,
+			Workspace:  p.wsID,
+			KeepOnExit: p.keeps(),
+			Token:      p.token,
+			Cols:       h.Cols,
+			Rows:       h.Rows,
+			Title:      h.Title,
+			Name:       p.getName(),
+			Ancestors:  p.ancestors,
+			Alive:      h.Alive,
+			RingStart:  h.RingStart,
+			Ring:       h.Ring,
+			Sent:       h.Sent,
+			Acked:      h.Acked,
+			Screen:     h.Screen,
+		})
 	}
 	slices.SortFunc(st.Terms, func(a, b handoverTerm) int { return termIDNum(a.ID) - termIDNum(b.ID) })
 	return nil

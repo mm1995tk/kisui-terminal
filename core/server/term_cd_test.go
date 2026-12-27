@@ -4,40 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
-
-func TestCdInput(t *testing.T) {
-	for path, want := range map[string]string{
-		"/a b/it's": `'/a b/it'"'"'s'`,
-		`/a\`:       `'/a'"\\"''`,
-		`/a\'b`:     `'/a'"\\"''"'"'b'`,
-	} {
-		if got := string(cdInput(path)); got != "\x05\x15cd -- "+want+"\r" {
-			t.Errorf("%s: %q", path, got)
-		}
-	}
-}
-
-// 引用した語は、どのシェルでも元の文字に戻る。
-func TestQuoteWord(t *testing.T) {
-	for _, shell := range []string{"sh", "bash", "zsh", "fish"} {
-		if _, err := exec.LookPath(shell); err != nil {
-			continue
-		}
-		for _, s := range []string{"it's a", `a\`, `a\\b`, `a\'; echo b; '`, `'\''`, "$HOME `id` \"x\" !! *", "日本語"} {
-			out, err := exec.CommandContext(t.Context(), shell, "-c", "printf %s "+quoteWord(s)).Output()
-			if err != nil || string(out) != s {
-				t.Errorf("%s: %q became %q (%v)", shell, s, out, err)
-			}
-		}
-	}
-}
 
 // term.cd はシェルに cd を打つ。空白や ' を含むパスでも 1 語になり、打ちかけの行には続かない。
 func TestTermCdMovesShell(t *testing.T) {
@@ -68,8 +40,8 @@ func TestTermCdBusyWhenProgramRuns(t *testing.T) {
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(first)
-	waitFor(t, "program running", tm.busy)
+	tm, _ := srv.prog(first)
+	waitFor(t, "program running", tm.Busy)
 	err := c.Call(ctx, "term.cd", map[string]any{"termId": first, "path": "/"}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)

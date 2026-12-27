@@ -23,6 +23,9 @@ type App struct {
 	Run Program
 	// Backend is what "kisui serve" does for the App (package apphost).
 	Backend *apphost.Spec
+	// Terminal is what runs the programs of the panes that are terminals in
+	// "kisui serve". Exactly one App has it.
+	Terminal *apphost.TerminalSpec
 	// Commands are the commands of the App ("kisui db").
 	Commands []subcommand.Command
 }
@@ -59,6 +62,16 @@ func (a Apps) backends() []apphost.Spec {
 		}
 	}
 	return out
+}
+
+// terminal is what the App of terminals gives, nil when there is none.
+func (a Apps) terminal() *apphost.TerminalSpec {
+	for _, app := range a {
+		if app.Terminal != nil {
+			return app.Terminal
+		}
+	}
+	return nil
 }
 
 // installed is what Main was given.

@@ -24,6 +24,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -176,7 +177,7 @@ func untilClosed(c net.Conn) (ctx context.Context, stop func()) {
 	}()
 	return ctx, func() {
 		// 読みを起こして見張りを終わらせる。書き（返事）の期限は変えない
-		_ = c.SetReadDeadline(pastDeadline)
+		_ = c.SetReadDeadline(handover.PastDeadline)
 		<-done
 		cancel()
 	}
@@ -205,7 +206,7 @@ func (s *Server) callingPane(rq panecmd.Request) (*pane, error) {
 	if err != nil {
 		return nil, errNotAPane
 	}
-	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.prog.state().alive || p.wsID == "" {
+	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.prog.State().Alive || p.wsID == "" {
 		return nil, errNotAPane
 	}
 	return p, nil
@@ -347,7 +348,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 	}
 	switch rq.Cmd {
 	case "read":
-		text, err := p.prog.readScreen(rq.Lines)
+		text, err := p.prog.ReadScreen(rq.Lines)
 		return panecmd.Reply{
 			ID:     p.id,
 			Text:   text,
@@ -360,7 +361,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "send":
-		err := p.prog.sendText(rq.Text)
+		err := p.prog.SendText(rq.Text)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,
@@ -373,7 +374,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "keys":
-		err := p.prog.sendKeys(rq.Keys)
+		err := p.prog.SendKeys(rq.Keys)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,

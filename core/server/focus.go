@@ -104,7 +104,7 @@ func (w *wsManager) paneCwd(wsID, id string) string {
 		if p == nil {
 			continue
 		}
-		d, _ := p.prog.readCwd()
+		d, _ := p.prog.ReadCwd()
 		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
 			return d
 		}
@@ -131,7 +131,7 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 	if p == nil {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
 	}
-	d, now := p.prog.readCwd()
+	d, now := p.prog.ReadCwd()
 	if d == "" || !now {
 		return "", rpc.Errorf(rpc.CodeNotFound, "the working directory of the pane is unknown: %s", p.id)
 	}
@@ -145,7 +145,7 @@ func (w *wsManager) focusPane(wsID, pane string) *rpc.Error {
 	defer w.recomputeMu.Unlock()
 	p, isTerm := w.termIn(wsID, pane)
 	if isTerm {
-		p.prog.readCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
+		p.prog.ReadCwd() // 移った先のフォルダを、次の見回り（poll）を待たずに出す
 	}
 	w.mu.Lock()
 	st := w.reg[wsID]

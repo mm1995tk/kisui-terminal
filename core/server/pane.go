@@ -1,18 +1,20 @@
 package server
 
-// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くもの（program.go）は、ここを知らない。
+// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くもの（apphost.Terminal。apps/terminal）は、ここを知らない。
 //
 // 本体が持つのは、どのタブ（ワークスペース）のペインか・名前・ペインの中のコマンドが名乗る秘密・作った側のペインの系譜・
 // 終わったときに閉じるかの印。ターミナルが持つのは、PTY・プロセス・出力・画面の状態・cwd など、中で動くもの。
 // ターミナルでない欄（extra.go）は、ワークスペースが持つ。
 //
-// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・program の中のロック。
+// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・Terminal の中のロック。
 
 import (
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -25,7 +27,7 @@ type pane struct {
 	// ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。
 	// この serve のペインは Server が空。人が Window で開いたペインは空
 	ancestors []paneOrigin
-	prog      program // 中で動くもの
+	prog      apphost.Terminal // 中で動くもの
 
 	mu   sync.Mutex
 	name string // ペインの名前（kisui pane title。空なら無い）。OSC のタイトル（terminal.title）とは別
@@ -168,28 +170,33 @@ func (l *paneTable) close() []*pane {
 // closePanes は、serve を止めるときに、全部のペインの中のものを終わらせ、終わるのを待つ。
 func (s *Server) closePanes() {
 	for _, p := range s.panes.close() {
-		p.prog.discard()
+		p.prog.Discard()
 	}
-	s.terms.wg.Wait()
+	s.terms.Wait()
 }
 
-// program は、ペイン id の中で動くもの（termHost）。
-func (s *Server) program(id string) (program, error) {
-	p, err := s.panes.get(id)
+// terminalHost は apphost.TerminalHost。
+type terminalHost struct{ s *Server }
+
+func (h terminalHost) Log() *slog.Logger { return h.s.log }
+
+func (h terminalHost) Notify(method string, params any) bool { return h.s.notifyOwner(method, params) }
+
+func (h terminalHost) Terminal(id string) (apphost.Terminal, error) {
+	p, err := h.s.panes.get(id)
 	if err != nil {
 		return nil, err
 	}
 	return p.prog, nil
 }
 
-// programExited は、ペイン id の中の old のプロセスが終わったときに、中のものが呼ぶ（termHost）。
-func (s *Server) programExited(id string, old program, exit map[string]any) {
+func (h terminalHost) Exited(id string, old apphost.Terminal, exit map[string]any) {
 	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
 	// （kisui pane open のコマンドのペインは残す）
-	s.ws.programExited(id, old)
-	s.notifyOwner("term.exit", exit)
-	s.ws.recompute()
-	s.log.Info("term exited", "termId", id, "code", exit["code"])
+	h.s.ws.programExited(id, old)
+	h.s.notifyOwner("term.exit", exit)
+	h.s.ws.recompute()
+	h.s.log.Info("term exited", "termId", id, "code", exit["code"])
 }
 
 // stopping は、serve を止め始めたか（以後に終わるシェルは、止めるときに終わらせたもの）。

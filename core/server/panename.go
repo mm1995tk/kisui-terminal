@@ -25,7 +25,7 @@ var (
 	errPaneAmbiguous = errors.New("more than one pane has this name")
 )
 
-// paneIDLike はペインの id の形（term.go の start が振る "t" と番号）。名前には使えない。
+// paneIDLike はペインの id の形（pane.go の paneTable.add が振る "t" と番号）。名前には使えない。
 var paneIDLike = regexp.MustCompile(`^t[0-9]+$`)
 
 // checkNameLocked は、ペイン self（新しいペインなら ""）に name（cleanPaneName を通したもの）を付けてよいかを確かめる。
@@ -106,14 +106,14 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 		if !s.canReach(caller, x) {
 			continue
 		}
-		st := x.prog.state()
+		st := x.prog.State()
 		p := panecmd.PaneInfo{
 			ID:            x.id,
 			Name:          x.getName(),
 			Tab:           x.wsID,
-			Cwd:           st.cwd,
-			Title:         st.title,
-			Alive:         st.alive,
+			Cwd:           st.Cwd,
+			Title:         st.Title,
+			Alive:         st.Alive,
 			Self:          x.id == self,
 			Workspace:     "",
 			WorkspaceName: "",

@@ -1,4 +1,4 @@
-package server
+package backend
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/emulator"
 )
 
 // maxScreenPending は、エミュレーターが追いつくのを待っている出力をこれ以上は溜めない量。

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
+
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -46,6 +48,7 @@ func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, strin
 		Apps:         nil,
 		StatePath:    "",
 		CwdInterval:  0,
+		Terminal:     terminal.Terminal(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,

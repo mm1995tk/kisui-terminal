@@ -315,28 +315,12 @@ func TestTermShutdownHangsUpShells(t *testing.T) {
 	srv, sock := start(t)
 	c, _ := termClient(t, sock)
 	id := createTerm(t, c, nil)
-	tm, err := srv.terms.get(id)
+	tm, err := srv.prog(id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv.Close()
-	waitFor(t, "shell gone", func() bool { tm.mu.Lock(); defer tm.mu.Unlock(); return !tm.alive })
-}
-
-func TestOSCScan(t *testing.T) {
-	var o oscScan
-	for _, c := range []struct{ in, want string }{
-		{"abc\x1b]0;one\x07", "one"},
-		{"\x1b]2;tw", ""}, // 途中
-		{"o\x1b\\", "two"},
-		{"\x1b]133;D;0\x07", ""},
-		{"\x1b[31m\x1b]0;a\x01b\x07", "ab"},
-	} {
-		got, ok := o.feed([]byte(c.in))
-		if got != c.want || ok != (c.want != "") {
-			t.Errorf("feed(%q) = %q, %v; want %q", c.in, got, ok, c.want)
-		}
-	}
+	waitFor(t, "shell gone", func() bool { return !tm.State().Alive })
 }
 
 // リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
@@ -499,19 +483,19 @@ func TestTermCloseKeepRunning(t *testing.T) {
 	id, first := createWS(t, c)
 	idle := createTerm(t, c, map[string]any{"workspaceId": id})
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(first)
-	waitFor(t, "program running", tm.busy)
+	tm, _ := srv.prog(first)
+	waitFor(t, "program running", tm.Busy)
 	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)
 	}
 	var d struct{ Reason string }
 	json.Unmarshal(err.(*rpc.Error).Data, &d)
-	if d.Reason != "running" || !tm.busy() {
-		t.Errorf("reason %q, busy %v", d.Reason, tm.busy())
+	if d.Reason != "running" || !tm.Busy() {
+		t.Errorf("reason %q, busy %v", d.Reason, tm.Busy())
 	}
-	other, _ := srv.terms.get(idle)
-	waitFor(t, "the other shell is idle", func() bool { return !other.busy() })
+	other, _ := srv.prog(idle)
+	waitFor(t, "the other shell is idle", func() bool { return !other.Busy() })
 	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
 		t.Errorf("close an idle pane: %v", err)
 	}

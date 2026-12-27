@@ -1,8 +1,7 @@
-package server
+package backend
 
 import (
 	"bytes"
-	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -81,48 +80,43 @@ func TestScreenFeedOverflowDropsInsteadOfBlocking(t *testing.T) {
 // serve の中のエミュレーターは、問い合わせに返事を作っても、シェルにも GUI にも送らない。
 // 返事を作ったこと（dropped）と、PTY への入力にも term.output にもその返事が出ないことを確かめる。
 func TestTermScreenRepliesGoNowhere(t *testing.T) {
-	srv, sock := start(t)
-	c, nt := termClient(t, sock)
-	id := createTerm(t, c, nil)
-	ctx := context.Background()
-	tm, err := srv.terms.get(id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := newHost(t)
+	tm := h.start(t, "t1")
 	// DA1・DECRQM・kitty のキーボードの問い合わせを出す。返事が PTY に入ると、tty の echo で ^[ になって出力に出る
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64(`printf '\033[c\033[?2026$p\033[?u'; sleep 0.3; echo SENTINEL; exit` + "\n")}, nil)
-	waitFor(t, "exit", func() bool { return nt.find("term.exit") != nil })
+	h.typeIn(t, "t1", `printf '\033[c\033[?2026$p\033[?u'; sleep 0.3; echo SENTINEL; exit`+"\n")
+	waitFor(t, "exit", func() bool { return h.exited("t1") })
 	tm.feed.wait()
 	if tm.feed.dropped.Load() == 0 {
 		t.Fatal("the emulator made no reply, so this does not test the drop")
 	}
-	out, _ := nt.output(t, id)
-	if !strings.Contains(string(out), "SENTINEL") {
+	out := h.output("t1")
+	if !strings.Contains(out, "SENTINEL") {
 		t.Fatalf("no sentinel: %q", out)
 	}
-	if strings.Contains(string(out), "^[") {
+	if strings.Contains(out, "^[") {
 		t.Errorf("a reply reached the shell or the GUI: %q", out)
 	}
 }
 
 func TestTermScreenFollowsResize(t *testing.T) {
-	srv, sock := start(t)
-	c, _ := termClient(t, sock)
-	id := createTerm(t, c, nil)
-	ctx := context.Background()
-	tm, err := srv.terms.get(id)
-	if err != nil {
+	h := newHost(t)
+	tm := h.start(t, "t1")
+	if _, err := h.request("term.resize", map[string]any{"termId": "t1", "cols": 100, "rows": 30}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Call(ctx, "term.resize", map[string]any{"termId": id, "cols": 100, "rows": 30}, nil); err != nil {
-		t.Fatal(err)
-	}
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("printf 'zz'; sleep 0.2\n")}, nil)
+	h.typeIn(t, "t1", "printf 'zz'; sleep 0.2\n")
 	waitFor(t, "output reaches the emulator", func() bool {
-		tm.feed.wait()
 		row, _, rows, cols := tm.feed.emulator(t)
 		return rows == 30 && cols == 100 && row >= 1
 	})
+}
+
+func TestTermAttachFailsWhenScreenIsClosed(t *testing.T) {
+	h := newHost(t)
+	h.start(t, "t1").feed.close()
+	if _, err := h.request("term.attach", map[string]any{"termId": "t1"}); err == nil {
+		t.Error("attach succeeded without a screen state; it must not fall back to the raw bytes")
+	}
 }
 
 // PTY の読み取り（pump）が、画面の状態を持つせいで遅くならないことを測る（KISUI_PUMP_BENCH=1 で動く）。
@@ -132,16 +126,14 @@ func TestPumpSpeedWithScreen(t *testing.T) {
 		t.Skip("set KISUI_PUMP_BENCH=1 to measure")
 	}
 	for _, feed := range []string{"off", "on", "off", "on"} {
-		srv, sock := start(t)
-		c, nt := termClient(t, sock)
-		id := createTerm(t, c, nil)
-		tm, _ := srv.terms.get(id)
+		h := newHost(t)
+		tm := h.start(t, "t1")
 		if feed == "off" {
 			tm.feed.close()
 		}
 		begin := time.Now()
-		c.Call(context.Background(), "term.input", map[string]any{"termId": id, "data": b64("yes | head -c 33554432; exit\n")}, nil)
-		waitFor(t, "exit", func() bool { return nt.find("term.exit") != nil })
+		h.typeIn(t, "t1", "yes | head -c 33554432; exit\n")
+		waitFor(t, "exit", func() bool { return h.exited("t1") })
 		d := time.Since(begin)
 		t.Logf("feed=%-3s read 32 MiB in %v (%.0f MB/s), screen output lost %d bytes", feed, d.Round(time.Millisecond), 33.5/d.Seconds(), tm.feed.lost.Load())
 	}

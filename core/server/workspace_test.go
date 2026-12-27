@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -103,7 +104,10 @@ func project(t *testing.T) (root, sub string) {
 
 func needCwd(t *testing.T) {
 	t.Helper()
-	if _, err := shellCwd(os.Getpid()); err != nil {
+	if runtime.GOOS != "linux" {
+		return
+	}
+	if _, err := os.Readlink("/proc/self/cwd"); err != nil {
 		t.Skipf("cannot read cwd: %v", err)
 	}
 }
@@ -211,10 +215,8 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 	for _, d := range []string{home, "/"} {
 		cd(t, c, first, d)
 		waitFor(t, "cwd "+d, func() bool {
-			tm, _ := srv.terms.get(first)
-			tm.mu.Lock()
-			defer tm.mu.Unlock()
-			return tm.cwd == normalizePath(d)
+			tm, _ := srv.prog(first)
+			return tm.State().Cwd == normalizePath(d)
 		})
 		want := normalizePath(d)
 		waitFor(t, "folder "+d, func() bool { return folderOfWS(t, c, id) == want })
@@ -284,7 +286,7 @@ func TestWorkspaceClose(t *testing.T) {
 		t.Errorf("list: %+v", l)
 	}
 	for _, tm := range []string{first, split} {
-		if _, err := srv.terms.get(tm); err == nil {
+		if _, err := srv.prog(tm); err == nil {
 			t.Errorf("terminal %s is still there", tm)
 		}
 	}
@@ -306,8 +308,8 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	ctx := context.Background()
 	id, first := createWS(t, c)
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.terms.get(first)
-	waitFor(t, "program running", tm.busy)
+	tm, _ := srv.prog(first)
+	waitFor(t, "program running", tm.Busy)
 	// 閉じる前に聞くと、同じ理由が返り、何も閉じない
 	if got := closeCheck(t, c, id); got != "running" {
 		t.Errorf("closeCheck = %q", got)
@@ -391,7 +393,7 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 			if l.find(id) != nil || l.find(other) == nil {
 				t.Errorf("list: %+v", l)
 			}
-			if _, err := srv.terms.get(first); err == nil {
+			if _, err := srv.prog(first); err == nil {
 				t.Error("the terminal of the closed workspace is still there")
 			}
 			// 終わったターミナルは開き直せない（タブはもう無い）
@@ -413,13 +415,12 @@ func TestWorkspaceClosesWhileNoClient(t *testing.T) {
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
 	other, _ := createWS(t, c)
-	tm, err := srv.terms.get(first)
+	tm, err := srv.prog(first)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c.Close()
-	_, p := tm.proc()
-	if err := p.Signal(syscall.SIGHUP); err != nil {
+	if err := syscall.Kill(tm.State().PID, syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "closed without a client", func() bool { return srv.ws.count() == 1 })

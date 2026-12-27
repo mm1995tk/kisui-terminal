@@ -1,8 +1,8 @@
-package server
+package backend
 
 // ほかのペインの画面を字で読む（kisui pane read。#342）。設計は docs/design/gui-protocol.md の「ペインの中のコマンド」。
 //
-// 相手は名前か id で指す（Server.reachable。このマシンのどのワークスペース・タブのペインでもよい）。字は、serve が
+// 相手は名前か id で指す（core/server の Server.reachable。このマシンのどのワークスペース・タブのペインでもよい）。字は、serve が
 // ペインごとに持つ画面の状態（screenFeed の coneko-term）から作る。色や装飾は入らない。
 
 import (
@@ -21,9 +21,9 @@ var readTimeout = 5 * time.Second // テストが短くする
 
 var errBadLines = errors.New("the number of lines must not be negative")
 
-// readScreen は kisui pane read。ペインの、見えている画面に、その上の scrollback を
+// ReadScreen は kisui pane read。ペインの、見えている画面に、その上の scrollback を
 // 新しいほうから lines 行まで足した字を返す（cleanScreenText で整える）。
-func (t *terminal) readScreen(lines int) (string, error) {
+func (t *terminal) ReadScreen(lines int) (string, error) {
 	if lines < 0 {
 		return "", fmt.Errorf("%w: %d", errBadLines, lines)
 	}

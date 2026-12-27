@@ -17,9 +17,10 @@ import (
 	"testing"
 	"time"
 
+	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
+
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/term"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -74,6 +75,7 @@ func handoverChild(sock string) int {
 		Apps:         []string{fakeAppName},
 		StatePath:    "",
 		Now:          nil,
+		Terminal:     terminal.Terminal(),
 		Backends:     filesApps(),
 		ProxyRootCAs: nil,
 	}, f)
@@ -466,65 +468,6 @@ func TestSuccessorEnv(t *testing.T) {
 	}
 }
 
-// 引き継いだシェル（子でない）が終わったら、もう合図を送らない（pid が使い回されても別のプロセスに届かない）。
-func TestAdoptedShellExitForgetsProcess(t *testing.T) {
-	srv, _ := start(t)
-	sess, err := term.Start(term.Options{
-		Shell: "/bin/sh",
-		Args:  []string{"-c", "exit 0"},
-		Cols:  80,
-		Rows:  24,
-		Dir:   "",
-		Env:   nil,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	go sess.Cmd().Wait() // 刈り取るのは前の serve（ここではテスト）
-	p, err := os.FindProcess(sess.Pid())
-	if err != nil {
-		t.Fatal(err)
-	}
-	tm := &terminal{
-		mgr: srv.terms, id: "t99", pid: sess.Pid(), ptmx: pollable(sess.File(), srv.log), process: p,
-		alive: true, cols: 80, rows: 24, ring: make([]byte, ringSize), feed: newScreenFeed(srv.log, 24, 80),
-		cmd:     nil,
-		sendMu:  sync.Mutex{},
-		inputMu: sync.Mutex{},
-		mu:      sync.Mutex{},
-		cwd:     "",
-		title:   "",
-		total:   0,
-		sent:    0,
-		acked:   0,
-		osc:     oscScan{state: 0, buf: nil},
-		modes: modeScan{
-			state:          0,
-			priv:           false,
-			bad:            false,
-			params:         nil,
-			bracketedPaste: false,
-			appCursor:      false,
-		},
-		base:     0,
-		pumpDone: nil,
-		pause: pauser{
-			mu:      sync.Mutex{},
-			pausing: false,
-			parked:  nil,
-			resume:  nil,
-		},
-	}
-	srv.panes.mu.Lock()
-	srv.panes.list[tm.id] = &pane{id: tm.id, wsID: "", token: "", ancestors: nil, prog: tm, mu: sync.Mutex{}, name: "", keepOnExit: false, standIn: false}
-	tm.startPump()
-	srv.panes.mu.Unlock()
-	waitFor(t, "exit", func() bool {
-		_, proc := tm.proc()
-		return !tm.isAlive() && proc == nil
-	})
-}
-
 // 引き継いだあとも、最後のターミナルのシェルが終わるとワークスペースが閉じ、kisui pane open のコマンドが終わったワークスペースは
 // 残る（pane.keepOnExit を引き継ぐ。#453）。
 func TestHandoverKeepsExitRule(t *testing.T) {
@@ -613,6 +556,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			StatePath:    "",
 			CwdInterval:  0,
 			Now:          nil,
+			Terminal:     terminal.Terminal(),
 			Backends:     filesApps(),
 			ProxyCADir:   "",
 			ProxyRootCAs: nil,

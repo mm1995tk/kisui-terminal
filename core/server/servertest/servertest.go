@@ -23,7 +23,8 @@ import (
 // Conn は Window の役の接続。
 type Conn = rpc.Conn
 
-// Start は、spec を差し込んだ serve を動かす。now は serve の時計（nil なら time.Now）。テストが終わると止める。
+// Start は、spec を差し込んだ serve を動かす。ターミナルのペインの中は空（idleTerminals。App のテストは、ほかの App の
+// ターミナルを使わない）。now は serve の時計（nil なら time.Now）。テストが終わると止める。
 func Start(t testing.TB, spec apphost.Spec, now func() time.Time) (srv *server.Server, sock string) {
 	t.Helper()
 	// Unix ソケットのパスは短くないと作れない。
@@ -36,7 +37,7 @@ func Start(t testing.TB, spec apphost.Spec, now func() time.Time) (srv *server.S
 	if err := os.Mkdir(home, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SHELL", "/bin/sh") // workspace.create の最初のターミナルのシェル
+	t.Setenv("SHELL", "/bin/sh") // workspace.create の最初のターミナルのシェル（動かさないが、serve が確かめる）
 	// シェルを始めると、起動ファイルの包みなどをキャッシュに書き出す。ユーザーのキャッシュに書かない。
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
@@ -55,6 +56,7 @@ func Start(t testing.TB, spec apphost.Spec, now func() time.Time) (srv *server.S
 		StatePath:    "",
 		CwdInterval:  20 * time.Millisecond,
 		Now:          now,
+		Terminal:     idleTerminals(),
 		Backends:     []apphost.Spec{spec},
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/emulator"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
 // adoptStateTimeout は、hello を送ってから状態が届くまで待つ時間。
@@ -28,6 +28,10 @@ type adoption struct {
 // 返した Server は Serve で動かし始める（PTY を読み、待ち受ける）。失敗したら、古い serve が
 // 動き続けるので、受け取った fd は閉じるだけにする（シェルに合図は送らない）。
 func Adopt(opts Options, f *os.File) (*Server, error) {
+	if opts.Terminal == nil {
+		f.Close()
+		return nil, errNoTerminal
+	}
 	c, err := net.FileConn(f)
 	f.Close()
 	if err != nil {
@@ -39,10 +43,8 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 		return nil, errors.New("handover: fd 3 is not a Unix socket")
 	}
 	defer conn.Close()
-	// wasm のコンパイルは、古い serve を止める前に済ませておく（止めている時間を短くする）。
-	if em, err := emulator.New(1, 1); err == nil {
-		em.Close()
-	}
+	// 時間のかかる準備（画面の状態を持つ wasm のコンパイル）は、古い serve を止める前に済ませておく（止めている時間を短くする）。
+	opts.Terminal.Prepare()
 	if err := writeFrame(conn, handoverMsg{
 		Type:     "hello",
 		Versions: handoverVersions,
@@ -222,7 +224,7 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 	s.panes.next = st.NextTerm
 	for _, ht := range st.Terms {
-		t, err := s.terms.adopt(ht, ft)
+		t, err := s.adoptTerm(ht, ft)
 		if err != nil {
 			return fmt.Errorf("terminal %s: %w", ht.ID, err)
 		}
@@ -232,6 +234,26 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 		}
 	}
 	return nil
+}
+
+// adoptTerm は、ペイン 1 つの中のものを作り直す。
+func (s *Server) adoptTerm(ht handoverTerm, ft *fdTable) (apphost.Terminal, error) {
+	var ptmx *os.File
+	if ht.Alive {
+		var err error
+		if ptmx, err = ft.take(ht.FD, "/dev/ptmx"); err != nil {
+			return nil, err
+		}
+	}
+	return s.terms.Adopt(ht.ID, apphost.TerminalHandover{
+		Alive: ht.Alive, PID: ht.PID, Cwd: ht.Cwd, Title: ht.Title, Cols: ht.Cols, Rows: ht.Rows,
+		PTY:       ptmx,
+		RingStart: ht.RingStart,
+		Ring:      ht.Ring,
+		Sent:      ht.Sent,
+		Acked:     ht.Acked,
+		Screen:    ht.Screen,
+	})
 }
 
 // adoptWorkspaces はワークスペースを作り直す。
@@ -282,8 +304,8 @@ func (s *Server) adoptPrimary(st *handoverState, ft *fdTable) error {
 func (s *Server) startAdopted(ad *adoption) {
 	s.panes.mu.Lock()
 	for _, p := range s.panes.list {
-		if p.prog.state().alive {
-			p.prog.resume()
+		if p.prog.State().Alive {
+			p.prog.Resume()
 		}
 	}
 	s.panes.mu.Unlock()
@@ -302,7 +324,7 @@ func (s *Server) startAdopted(ad *adoption) {
 	// 閉じる（programExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
 	// つながっていない間に終わったものが残っていることがある
 	for _, p := range s.panes.all() {
-		if !p.prog.state().alive {
+		if !p.prog.State().Alive {
 			s.ws.programExited(p.id, p.prog)
 		}
 	}
@@ -311,7 +333,7 @@ func (s *Server) startAdopted(ad *adoption) {
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。
 func (s *Server) dropAdopted() {
 	for _, p := range s.panes.all() {
-		p.prog.release()
+		p.prog.Release()
 	}
 	s.ln.SetUnlinkOnClose(false)
 	s.ln.Close()
