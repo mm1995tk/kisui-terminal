@@ -23,14 +23,37 @@ type Spec struct {
 	Name string
 	// Capabilities は、session.hello の capabilities に足す印。
 	Capabilities []string
+	// Files は、この App がペインに出すファイル（kisui open <ファイル>）。無ければ nil。
+	Files *Files
 	// New は Backend を作る。kisui serve が起動するときに 1 度呼ぶ。
 	New func(Host) Backend
+}
+
+// Files は、ファイルを 1 つ見せるペインを持つ App の、ファイルの見分け方。ペインの開け閉めと置き場所は serve が持ち、
+// 中身を Window に渡すのは App（Backend.Request）が行う。
+type Files struct {
+	// Kinds は、ペインの種類（FilePane.Kind）の全部。ほかの App の種類と重ならない名前にする。ワークスペースには、種類ごとに 1 つだけ開く。
+	Kinds []string
+	// What は、出せるファイルを言う英語の言葉（"videos and images" など）。どの App も出せないファイルを断る文に入れる。
+	What string
+	// Pane は、path（通常のファイルの絶対パス。大きさは size）を出すペインを作る。この App の出すファイルでなければ ok は false。
+	// 出すファイルだが開けない（大きすぎるなど）ときは error。
+	Pane func(path string, size int64) (p FilePane, ok bool, err error)
+}
+
+// FilePane は、ファイルを 1 つ見せるペイン。Window には Workspace.extras で届く。
+type FilePane struct {
+	Kind string
+	Path string
+	MIME string
+	// Size は、開いたときの大きさ。
+	Size int64
 }
 
 // Backend は、App の裏の処理。どの関数も、同時に呼ばれることがある。
 //
 // Request と Command は、serve の状態を変える仕事のロックの外で呼ばれるので、長くかかってよい（serve の引き継ぎを止めない）。
-// 代わりに、serve の状態（ワークスペース・ターミナル）には触れない。引き継ぎで serve が終わると、途中のものは打ち切られ、
+// 代わりに、serve の状態（ワークスペース・ターミナル）は変えない。引き継ぎで serve が終わると、途中のものは打ち切られ、
 // Backend の持っている状態は次の serve に渡らない。
 type Backend interface {
 	// Request は Window の要求 method を行う。session.hello を済ませた、今の持ち主の接続からのものだけが来る。
@@ -56,6 +79,9 @@ type Host interface {
 	// WhileOwner は、from が今の持ち主の接続なら、持ち主が替わらないようにしたまま f を呼んで true を返す。そうでなければ
 	// 何もせず false。持ち主が替わると捨てるもの（OwnerGone）を覚えるときに使う。f の中では Host を呼ばない。
 	WhileOwner(from Client, f func()) bool
+	// Pane は、ワークスペース workspaceID に今あるペイン id（ターミナルでないもの）。App は、Kind が自分の Files のものかを確かめて使う。
+	// 無ければ ok は false。
+	Pane(workspaceID, id string) (p FilePane, ok bool)
 	// Ask は Window に q を頼み、答えを待つ。Window がつながっていなければ ErrNoWindow、待つのをやめたら ErrNoAnswer。
 	Ask(ctx context.Context, q Question) (json.RawMessage, error)
 }

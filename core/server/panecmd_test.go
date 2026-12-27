@@ -314,29 +314,6 @@ func TestPaneCmdOpen(t *testing.T) {
 	}
 }
 
-func TestDetectFileKind(t *testing.T) {
-	dir := t.TempDir()
-	for name, want := range map[string]string{
-		"a.JPG":  "image",
-		"a.webm": "video",
-		"a.pdf":  "pdf",
-		"a.md":   "",
-		"png":    "image", // 中身が PNG
-	} {
-		body := "x"
-		if name == "png" {
-			body = "\x89PNG\r\n\x1a\n0000"
-		}
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if got, _ := detectFileKind(p); got != want {
-			t.Errorf("%s: %q, want %q", name, got, want)
-		}
-	}
-}
-
 // 引き継いだあとも、同じ秘密で頼め、欄の中から開いた欄は残る。
 func TestHandoverKeepsPaneCmd(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))

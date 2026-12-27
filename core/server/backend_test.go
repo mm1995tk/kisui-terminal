@@ -71,7 +71,7 @@ func startFake(t *testing.T) (*fakeBackend, *Server, string) {
 	t.Helper()
 	b := &fakeBackend{host: nil, busy: make(chan struct{}, 1), release: make(chan struct{}), mu: sync.Mutex{}, from: nil, gone: 0}
 	srv, sock := startFastWith(t, func(o *Options) {
-		o.Backends = []apphost.Spec{{Name: "fake", Capabilities: []string{"fake", "fake-2"}, New: func(h apphost.Host) apphost.Backend {
+		o.Backends = []apphost.Spec{{Name: "fake", Capabilities: []string{"fake", "fake-2"}, Files: nil, New: func(h apphost.Host) apphost.Backend {
 			b.host = h
 			return b
 		}}}

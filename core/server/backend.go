@@ -3,8 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,8 +22,10 @@ import (
 type backend struct {
 	name string
 	caps []string
-	impl apphost.Backend
-	asks windowWaits[json.RawMessage] // App の頼み（Host.Ask）が Window の答えを待っている
+	// files は、App がペインに出すファイル。無ければ nil
+	files *apphost.Files
+	impl  apphost.Backend
+	asks  windowWaits[json.RawMessage] // App の頼み（Host.Ask）が Window の答えを待っている
 }
 
 // newBackends は Options.Backends を動かし始める。
@@ -27,10 +33,11 @@ func newBackends(s *Server) []*backend {
 	out := make([]*backend, len(s.opts.Backends))
 	for i, spec := range s.opts.Backends {
 		b := &backend{
-			name: spec.Name,
-			caps: spec.Capabilities,
-			impl: nil,
-			asks: windowWaits[json.RawMessage]{prefix: spec.Name, mu: sync.Mutex{}, next: 0, wait: nil},
+			name:  spec.Name,
+			caps:  spec.Capabilities,
+			files: spec.Files,
+			impl:  nil,
+			asks:  windowWaits[json.RawMessage]{prefix: spec.Name, mu: sync.Mutex{}, next: 0, wait: nil},
 		}
 		b.impl = spec.New(backendHost{s: s, b: b})
 		out[i] = b
@@ -57,6 +64,47 @@ func (s *Server) capabilities() []string {
 	return append(out, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold, CapProxyPane)
 }
 
+// paneTarget は kisui open の相手（URL でないもの）から欄を作る（ID は付けない）。絶対パスのファイルとして、出せる App に作らせる。
+func (s *Server) paneTarget(target string) (extraPane, error) {
+	if !filepath.IsAbs(target) {
+		return extraPane{}, fmt.Errorf("not an absolute path: %s", target)
+	}
+	fi, err := os.Stat(target)
+	if err != nil {
+		return extraPane{}, err
+	}
+	if !fi.Mode().IsRegular() {
+		return extraPane{}, fmt.Errorf("not a file: %s", target)
+	}
+	var shows []string
+	for _, b := range s.backends {
+		if b.files == nil {
+			continue
+		}
+		shows = append(shows, b.files.What)
+		p, ok, err := b.files.Pane(target, fi.Size())
+		if err != nil {
+			return extraPane{}, err
+		}
+		if ok {
+			return extraPane{ID: "", Kind: p.Kind, App: "", Path: p.Path, Over: "", MIME: p.MIME, Size: p.Size, EnvPath: "", Launch: nil}, nil
+		}
+	}
+	if len(shows) == 0 {
+		return extraPane{}, fmt.Errorf("kisui cannot show files: %s", target)
+	}
+	return extraPane{}, fmt.Errorf("kisui cannot show this kind of file (it shows %s): %s", strings.Join(shows, "; "), target)
+}
+
+// knownExtras は、extras のうち、この serve が知っている種類（App のペインと、差し込まれた App のファイルのペイン）のもの。
+func (s *Server) knownExtras(extras []extraPane) []extraPane {
+	return slices.DeleteFunc(slices.Clone(extras), func(e extraPane) bool {
+		return e.Kind != kindApp && !slices.ContainsFunc(s.backends, func(b *backend) bool {
+			return b.files != nil && slices.Contains(b.files.Kinds, e.Kind)
+		})
+	})
+}
+
 // backendsOwnerGone は、持ち主が替わる（いなくなる）ことを App に知らせる。持ち主が替わるのと前後しないように、mu を持ったまま呼ぶ。
 func (s *Server) backendsOwnerGone() {
 	for _, b := range s.backends {
@@ -66,7 +114,7 @@ func (s *Server) backendsOwnerGone() {
 
 // backendRequest は App の要求を渡す。ほかの要求と違い、srv.opMu の読みロックの外で呼ぶ：App の仕事（DB の SQL など）は長くかかる
 // ことがあり、ロックを持ったままだと、その間 serve の引き継ぎ（書きロックを待つ）と、引き継ぎを待つ全部の要求が止まる。
-// App は serve の状態（ワークスペース・ターミナル）に触らないので、ロックは要らない。
+// App は serve の状態（ワークスペース・ターミナル）を変えないので、ロックは要らない。
 func (ss *session) backendRequest(ctx context.Context, b *backend, req *rpc.Message) (any, error) {
 	if ss.srv.isHandedOver() {
 		return nil, errHandedOverRPC()
@@ -122,6 +170,11 @@ func (h backendHost) WhileOwner(from apphost.Client, f func()) bool {
 	}
 	f()
 	return true
+}
+
+func (h backendHost) Pane(workspaceID, id string) (apphost.FilePane, bool) {
+	e, ok := h.s.ws.extraOf(workspaceID, id)
+	return apphost.FilePane{Kind: e.Kind, Path: e.Path, MIME: e.MIME, Size: e.Size}, ok
 }
 
 func (h backendHost) Ask(ctx context.Context, q apphost.Question) (json.RawMessage, error) {

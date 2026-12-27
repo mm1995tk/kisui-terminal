@@ -265,7 +265,7 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
+                "./apps/db/... ./apps/media/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {

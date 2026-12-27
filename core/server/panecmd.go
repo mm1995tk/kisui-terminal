@@ -236,7 +236,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 				Result: nil,
 			}, err
 		}
-		target := paneTarget
+		target := s.paneTarget
 		if rq.Cmd == "open-app" {
 			target = func(path string) (extraPane, error) { return s.appTarget(rq.Name, path, envPath(rq.Env)) }
 		}
@@ -391,23 +391,6 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 		DB:     nil,
 		Result: nil,
 	}, err, true
-}
-
-// paneTarget は kisui open の相手（URL でないもの）から欄を作る（ID は付けない）。絶対パスのファイルとして、
-// 種類を拡張子か中身で決める（detectFileKind）。
-func paneTarget(target string) (extraPane, error) {
-	if !filepath.IsAbs(target) {
-		return extraPane{}, fmt.Errorf("not an absolute path: %s", target)
-	}
-	fi, err := statRegular(target)
-	if err != nil {
-		return extraPane{}, err
-	}
-	kind, mime := detectFileKind(target)
-	if kind == "" {
-		return extraPane{}, fmt.Errorf("kisui cannot show this kind of file (it shows videos, images and PDFs): %s", target)
-	}
-	return fileExtra(kind, target, mime, fi)
 }
 
 // maxPaneName は欄の名前の長さの上限（文字数）。
