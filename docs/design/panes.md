@@ -1,4 +1,4 @@
-# Pane の土台と App（`ui/gui/src/panes/`）
+# Pane の土台と App（`base/`）
 
 Tab の中に、種類の違うもの（ターミナル・動画・ブラウザのページ・DB…）を、同じ枠と同じすき間で並べるための決まり（#753）。
 
@@ -6,7 +6,7 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 
 - **Pane**：Tab の中を分けた四角 1 つ。
 - **App**：Pane の中で動くもの。ターミナル、動画・画像・PDF、文字の表示、ブラウザのページ、DB、別のプロセスの App（下の「App を別のプロセスで動かす」）。
-- **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。`ui/gui/src/panes/` に置く。
+- **土台**：Pane の並び・枠・すき間・Pane border・フォーカスを受け持つコード。根の `base/` に置く。
 
 ## 依存の向き
 
@@ -14,15 +14,15 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 起動の入り口（ui/gui/src/index.tsx と、そこから組み立てる画面）
     │            │
     ▼            ▼
-   App ────▶  ui/gui/src/panes/
+   App ────▶  base/
 ```
 
-- `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`ui/gui/src/panes/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
-- App は `ui/gui/src/panes/` の取り決め（`ui/gui/src/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
+- `base/` は App を知らない。`base/` の外のコードを読まない（`base/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
+- App は `base/` の取り決め（`base/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
 - 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
-- App からは `#gui/panes/…` で読む（`package.json` の `imports`）。
+- 画面のコードからは `#base/…` で読む（`package.json` の `imports`）。
 
-## `ui/gui/src/panes/` の中
+## `base/panes/` の中
 
 | ファイル                        | 受け持つこと                                                               |
 | ------------------------------- | -------------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ Focus frame の出ている Pane と、打った字の行き先は、いつも�
 
 App は、ファイルツリーやテーブルの木のような「中身を選ぶもの」を、サイドバーのタブの一覧の下に出せる。場所と、タブの一覧との境目は kisui が持ち、何を出すか・中のキー・押したときの動きは App が決める。kisui の側のコードは、何が出ているかを知らない。
 
-口は `view.sidebar`（`ui/gui/src/panes/app.ts` の `PaneSidebar`）。サイドバーの無い画面（Detached Window）では `undefined` なので、App は同じものを Pane の中に描く。
+口は `view.sidebar`（`base/panes/app.ts` の `PaneSidebar`）。サイドバーの無い画面（Detached Window）では `undefined` なので、App は同じものを Pane の中に描く。
 
 | 口               | 使い方                                                                                                      |
 | ---------------- | ----------------------------------------------------------------------------------------------------------- |

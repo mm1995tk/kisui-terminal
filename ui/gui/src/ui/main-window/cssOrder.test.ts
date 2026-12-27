@@ -10,9 +10,9 @@ import { describe, it } from "node:test";
 
 const src = new URL("../../", import.meta.url);
 
-/** ファイルの場所。file は ui/gui/src からの相対か、根の apps/ の中（package.json の imports の #apps/…）。 */
+/** ファイルの場所。file は ui/gui/src からの相対か、根の base/・apps/ の中（package.json の imports の #base/…・#apps/…）。 */
 const urlOf = (file: string): URL =>
-  file.startsWith("#apps/")
+  /^#(base|apps)\//.test(file)
     ? new URL(`../../../${file.slice(1)}`, src)
     : new URL(file, src);
 
@@ -24,7 +24,7 @@ export function runtimeImports(text: string): string[] {
   return out;
 }
 
-/** entry（ui/gui/src からの相対か、#apps/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
+/** entry（ui/gui/src からの相対か、#base/…・#apps/…）から import を書いた順にたどり、初めて出会った順に CSS を並べる（ESM が動く順と同じ、深さ優先）。 */
 function cssOrder(entry: string): string[] {
   const seen = new Set<string>();
   const css: string[] = [];
@@ -38,7 +38,7 @@ function cssOrder(entry: string): string[] {
     const url = urlOf(file);
     if (!/\.tsx?$/.test(file) || !existsSync(url)) return;
     for (const spec of runtimeImports(readFileSync(url, "utf8")))
-      if (spec.startsWith("#apps/")) visit(spec);
+      if (/^#(base|apps)\//.test(spec)) visit(spec);
       else if (spec.startsWith("#gui/")) visit(spec.slice("#gui/".length));
       else if (spec.startsWith("."))
         visit(path.normalize(path.join(path.dirname(file), spec)));
@@ -130,9 +130,9 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/modules/window-ground/window-ground.css",
       "ui/main-window/layout.css",
       // Pane の枠（.pane の規則だけを持ち、中身の規則と重ならない）。中身の CSS より先に読む
-      "panes/pane.css",
+      "#base/panes/pane.css",
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
-      "panes/pane-grid.css",
+      "#base/panes/pane-grid.css",
       "#apps/browser/ui/browser.css",
       // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
       "ui/components/badge.css",

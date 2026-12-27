@@ -11,8 +11,8 @@ import {
 } from "solid-js";
 
 import { WHAT_KEYS } from "#apps/terminal/features/paneMap.ts";
-import type { PaneView } from "../../../panes/app.ts";
-import "../../../panes/pane.css";
+import type { PaneView } from "#base/panes/app.ts";
+import "#base/panes/pane.css";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import type {
   MachineChoice,

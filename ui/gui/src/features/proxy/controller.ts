@@ -8,7 +8,7 @@
 //     隣に、通すターミナルを足して、そのパネルを開く。
 // - パネルは、1 つの Tab に 1 つだけ出す。同じ Tab の別の Pane で開くと、そちらに替わる。
 // - パネルを閉じても、通したまま記録を続ける。通すのをやめるのは別の操作（stopCurrent）。
-// - 傍受する通信の層（ui/gui/src/panes/layer.ts）ごとに、入れる・やめるを切り替えられる（toggleLayer）。今あるのは http だけ。
+// - 傍受する通信の層（base/panes/layer.ts）ごとに、入れる・やめるを切り替えられる（toggleLayer）。今あるのは http だけ。
 // - 通しているかは kisui serve が持つ。つなぎ直したら一覧（proxy.list）で合わせる（ターミナルは通したまま戻る。
 //   kisui serve が作り直されていたら、ブラウザのタブはプロキシ無しで作り直す）。
 // 画面にも Tauri にも触らない。キーを向けるのは、画面の側に頼む（focusPanel）。
@@ -22,7 +22,7 @@ import {
   untrack,
 } from "solid-js";
 
-import type { Layer } from "../../panes/layer.ts";
+import type { Layer } from "#base/panes/layer.ts";
 import { updateTab } from "#apps/browser/features/tabs.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
 import {

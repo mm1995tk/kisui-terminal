@@ -1,4 +1,4 @@
-// 右のペイン。今の Tab の Pane（ターミナル・動画・画像・PDF・ブラウザのページ・DB）を、Pane の土台（ui/gui/src/panes/）で並べる。
+// 右のペイン。今の Tab の Pane（ターミナル・動画・画像・PDF・ブラウザのページ・DB）を、Pane の土台（base/panes/）で並べる。
 // どの種類の App を知っているのもここだけで、土台には PaneContent の形で渡す。
 // 別の Tab を出している間も、最近出したターミナルのタブのペイン（ターミナルと App）は外さずに隠しておく（戻ったときに、すぐ続きが見える。
 // features/workspaces/recentTabs.ts）。
@@ -17,10 +17,10 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import type { PaneContent, PaneView } from "../../../panes/app.ts";
-import type { SidebarHost } from "../../../panes/createPaneSides.ts";
-import { PaneGrid, type PaneTab } from "../../../panes/PaneGrid.tsx";
-import { renamePanes, type PaneLayout } from "../../../panes/tree.ts";
+import type { PaneContent, PaneView } from "#base/panes/app.ts";
+import type { SidebarHost } from "#base/panes/createPaneSides.ts";
+import { PaneGrid, type PaneTab } from "#base/panes/PaneGrid.tsx";
+import { renamePanes, type PaneLayout } from "#base/panes/tree.ts";
 import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";

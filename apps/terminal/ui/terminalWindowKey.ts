@@ -5,7 +5,7 @@ import { isComposingKey } from "#gui/features/commands/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
 import { WHAT_KEYS, type What } from "../features/paneMap.ts";
-import type { Direction } from "#gui/panes/tree.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import { T } from "#gui/i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。どれも、地図で選んでいるペインに行う。 */

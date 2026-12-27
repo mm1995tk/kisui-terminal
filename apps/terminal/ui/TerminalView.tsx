@@ -37,10 +37,10 @@ import {
 } from "../features/notify.ts";
 import { useTerminalEnv } from "./env.ts";
 import { rememberNotified } from "../features/lastNotified.ts";
-import "#gui/panes/pane.css";
+import "#base/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
-import { DRAWN_TIMEOUT_MS } from "#gui/panes/app.ts";
+import { DRAWN_TIMEOUT_MS } from "#base/panes/app.ts";
 import { throttle } from "#gui/ui/components/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */

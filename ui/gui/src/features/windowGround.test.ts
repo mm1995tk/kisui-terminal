@@ -9,8 +9,8 @@ import {
   toneOf,
 } from "./windowGround.ts";
 
-import { panePlace } from "../panes/place.ts";
-import { layoutRects } from "../panes/tree.ts";
+import { panePlace } from "#base/panes/place.ts";
+import { layoutRects } from "#base/panes/tree.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 

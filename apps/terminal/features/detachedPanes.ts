@@ -9,7 +9,7 @@ import {
   type Bar,
   type Direction,
   type PaneLayout,
-} from "#gui/panes/tree.ts";
+} from "#base/panes/tree.ts";
 import {
   directionOf,
   nextBorder,
@@ -49,7 +49,7 @@ export function createDetachedPanes(deps: {
     setFocusBar(undefined);
   }
 
-  /** リサイズモードで光らせる Pane border（ui/gui/src/panes/tree.ts の key）。無ければ undefined。 */
+  /** リサイズモードで光らせる Pane border（base/panes/tree.ts の key）。無ければ undefined。 */
   const litBorder = (): string | undefined => {
     if (!resizing()) return undefined;
     const k = byFocus() ? focusBar() : (picked() ?? undefined);

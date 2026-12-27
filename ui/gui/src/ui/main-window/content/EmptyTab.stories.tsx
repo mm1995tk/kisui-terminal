@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import type { PaneView } from "../../../panes/app.ts";
+import type { PaneView } from "#base/panes/app.ts";
 import type { MachineChoice } from "../../../features/workspaces/emptyTabs.ts";
 import { EmptyTab } from "./EmptyTab.tsx";
 

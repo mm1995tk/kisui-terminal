@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（ui/gui/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
+  # Web 画面（ui/gui/・base/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
   programs.prettier = {
     enable = true;
     includes = [
@@ -16,6 +16,8 @@ _: {
       "vite.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"
+      "base/**/*.ts"
+      "base/**/*.tsx"
       "apps/*.ts"
       "apps/browser/**/*.ts"
       "apps/browser/**/*.tsx"

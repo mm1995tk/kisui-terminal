@@ -7,7 +7,7 @@
 // Main Window にある。パスワードなど人に聞く Dialog も Main Window に出る（Main Window が前に出る）。
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
-import type { PaneView } from "../../panes/app.ts";
+import type { PaneView } from "#base/panes/app.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { createDetachedDb } from "#apps/db/features/detachedDb.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";

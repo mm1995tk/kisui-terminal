@@ -4,7 +4,7 @@
 // ここは、枠と、キーの受け口を持つ。キーがパネルにある間のキーは、場所のキー（features/proxy/keys.ts。`?` の一覧は placeKeys.ts の proxy）。
 import { For, onCleanup, Show, type JSX } from "solid-js";
 
-import type { Layer } from "../../../../panes/layer.ts";
+import type { Layer } from "#base/panes/layer.ts";
 import { isHelpKey } from "../../../../features/commands/placeKeys.ts";
 import type {
   ProxyPanelState,
@@ -36,7 +36,7 @@ export function ProxyPanel(props: {
   panel: ProxyPanelState;
   /** タブのマシンの名前（ターミナルのタブのとき、どのマシンのプロキシかを出す） */
   machine: string;
-  /** この Pane の、傍受できる通信の層（ui/gui/src/panes/app.ts の PaneContent.layers） */
+  /** この Pane の、傍受できる通信の層（base/panes/app.ts の PaneContent.layers） */
   layers: readonly Layer[];
   /** 層の傍受を切り替える */
   onLayer: (layer: Layer) => void;

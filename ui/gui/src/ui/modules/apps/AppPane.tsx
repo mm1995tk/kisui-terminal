@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import { DRAWN_TIMEOUT_MS, type PaneView } from "../../../panes/app.ts";
+import { DRAWN_TIMEOUT_MS, type PaneView } from "#base/panes/app.ts";
 import type {
   AppEnd,
   AppPort,

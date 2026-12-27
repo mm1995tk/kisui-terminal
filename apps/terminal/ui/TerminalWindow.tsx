@@ -7,7 +7,7 @@ import {
   type PaneMapPort,
   type What,
 } from "../features/paneMap.ts";
-import type { Direction } from "#gui/panes/tree.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import { T } from "#gui/i18n/index.ts";
 import {
   ModalCard,

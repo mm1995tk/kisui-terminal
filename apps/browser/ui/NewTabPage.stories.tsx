@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
-import "#gui/panes/pane.css";
+import "#base/panes/pane.css";
 import { NewTabPage } from "./NewTabPage.tsx";
 
 const meta = {

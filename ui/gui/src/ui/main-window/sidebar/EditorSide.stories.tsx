@@ -5,8 +5,8 @@ import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { PaneGrid } from "../../../panes/PaneGrid.tsx";
-import type { PaneContent } from "../../../panes/app.ts";
+import { PaneGrid } from "#base/panes/PaneGrid.tsx";
+import type { PaneContent } from "#base/panes/app.ts";
 import { editing } from "#apps/editor/window/ui/editorScenes.ts";
 import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import { fakeEditor } from "#apps/editor/window/ui/fakeEditor.ts";

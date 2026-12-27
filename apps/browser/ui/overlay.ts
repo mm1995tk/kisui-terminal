@@ -17,7 +17,7 @@
 // - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
 //   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
-import { paneRadius } from "#gui/panes/gap.ts";
+import { paneRadius } from "#base/panes/gap.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import type { Bounds, Placement } from "../features/os.ts";
 

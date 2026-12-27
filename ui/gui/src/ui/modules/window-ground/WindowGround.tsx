@@ -29,7 +29,7 @@ function growthOf(bar: HTMLElement) {
   );
 }
 
-/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（ui/gui/src/panes/pane-grid.css）。 */
+/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（base/panes/pane-grid.css）。 */
 function seen(bar: HTMLElement): boolean {
   const pane = bar.closest(".pane");
   return (
@@ -128,7 +128,7 @@ export function WindowGround(props: {
       const pane = bar.closest(".pane");
       const grid = bar.closest(".pane-grid");
       if (pane) places.observe(pane, { attributeFilter: ["style", "hidden"] });
-      // Tab を切り替えた直後、前の Tab の Pane を残している間（ui/gui/src/panes/createHold.ts）
+      // Tab を切り替えた直後、前の Tab の Pane を残している間（base/panes/createHold.ts）
       if (grid) places.observe(grid, { attributeFilter: ["data-holding"] });
     }
     onCleanup(() => {

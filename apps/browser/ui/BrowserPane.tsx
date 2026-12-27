@@ -3,7 +3,7 @@
 // 隠している間の案内だけ。
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
-import type { PaneView } from "#gui/panes/app.ts";
+import type { PaneView } from "#base/panes/app.ts";
 import type { Bookmarks } from "../features/bookmarksStore.ts";
 import { isCertReason, reasonKey } from "../features/loadError.ts";
 import { isLoopback } from "../features/loopback.ts";
@@ -18,7 +18,7 @@ import { NewTabPage } from "./NewTabPage.tsx";
 import { PageGround } from "./PageGround.tsx";
 import type { PageViews } from "./pageViews.ts";
 import { UrlBar } from "./UrlBar.tsx";
-import "#gui/panes/pane.css";
+import "#base/panes/pane.css";
 import "./browser.css";
 
 /** ブラウザのタブ 1 つの Pane。 */

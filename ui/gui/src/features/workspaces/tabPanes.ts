@@ -43,7 +43,7 @@ import {
   type Bar,
   type Direction,
   type SplitDir,
-} from "../../panes/tree.ts";
+} from "#base/panes/tree.ts";
 import type { Workspaces } from "./controller.ts";
 import {
   displayTabOf,

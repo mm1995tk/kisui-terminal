@@ -64,7 +64,7 @@ body {
   border-left-width: var(--window-edge);
 }
 
-/* Pane の並び（ui/gui/src/panes/）は右の欄いっぱいに広げる。*/
+/* Pane の並び（base/panes/）は右の欄いっぱいに広げる。*/
 .main > .pane-grid {
   flex: 1;
   min-height: 0;

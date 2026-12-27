@@ -1,9 +1,9 @@
-// サイドバーの、Pane の App が出すもの（ファイルの木など。ui/gui/src/panes/app.ts の PaneSidebar）の置き場。
+// サイドバーの、Pane の App が出すもの（ファイルの木など。base/panes/app.ts の PaneSidebar）の置き場。
 // 中身は App が描く。ここは、出すものがあるかと、描く場所の要素を持つだけ。
 import { createSignal } from "solid-js";
 
-import type { PaneSide } from "../../../panes/app.ts";
-import type { SidebarHost } from "../../../panes/createPaneSides.ts";
+import type { PaneSide } from "#base/panes/app.ts";
+import type { SidebarHost } from "#base/panes/createPaneSides.ts";
 
 /** createAppSide が返す持ち物。 */
 export type AppSide = ReturnType<typeof createAppSide>;

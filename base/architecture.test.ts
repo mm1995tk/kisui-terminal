@@ -1,5 +1,5 @@
-// panes/ の依存の向きの見張り（決まりは docs/design/panes.md）。panes/ は、Tab に並べる App（ターミナル・ブラウザ・DB…）の
-// どれも知らない土台なので、panes/ の外のコードを読まない。
+// base/ の依存の向きの見張り（決まりは docs/design/panes.md）。base/ は、Tab に並べる App（ターミナル・ブラウザ・DB…）の
+// どれも知らない土台なので、base/ の外のコードを読まない。
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path/posix";
@@ -7,16 +7,16 @@ import { describe, it } from "node:test";
 
 const root = new URL("./", import.meta.url);
 
-/** panes/ の .ts・.tsx。パスは panes からの相対（区切りは /）。 */
+/** base/ の .ts・.tsx。パスは base からの相対（区切りは /）。 */
 const files = readdirSync(root, { recursive: true, encoding: "utf8" })
   .map((f) => f.replaceAll("\\", "/"))
   .filter((f) => /\.tsx?$/.test(f))
   .sort();
 
-/** 動かすときに panes/ の外から読んでよいパッケージ（テストは node: も読む）。 */
+/** 動かすときに base/ の外から読んでよいパッケージ（テストは node: も読む）。 */
 const PACKAGES = ["solid-js"];
 
-/** file の import のうち、panes/ の外のもの。 */
+/** file の import のうち、base/ の外のもの。 */
 export function outside(file: string, src: string): string[] {
   const re =
     /\bfrom\s+"([^"]+)"|\bimport\s+"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/g;
@@ -33,9 +33,9 @@ export function outside(file: string, src: string): string[] {
     });
 }
 
-describe("panes/ の依存の向き", () => {
-  it("panes/ は、panes/ の中と solid-js だけを読む", () => {
-    assert.ok(files.includes("PaneGrid.tsx"));
+describe("base/ の依存の向き", () => {
+  it("base/ は、base/ の中と solid-js だけを読む", () => {
+    assert.ok(files.includes("panes/PaneGrid.tsx"));
     const hits = files
       .filter((f) => f !== "architecture.test.ts")
       .flatMap((f) =>
@@ -46,19 +46,19 @@ describe("panes/ の依存の向き", () => {
     assert.deepEqual(hits, []);
   });
 
-  it("panes/ の外を読む import を見つける", () => {
+  it("base/ の外を読む import を見つける", () => {
     assert.deepEqual(
       outside(
-        "a.tsx",
+        "panes/a.tsx",
         [
           `import { b } from "./b.ts";`,
-          `import "./x/c.css";`,
-          `import { T } from "../i18n/index.ts";`,
+          `import "../x/c.css";`,
+          `import { T } from "../../ui/gui/src/i18n/index.ts";`,
           `import { d } from "coneko-term";`,
           `import { e } from "solid-js";`,
         ].join("\n"),
       ),
-      ["../i18n/index.ts", "coneko-term"],
+      ["../../ui/gui/src/i18n/index.ts", "coneko-term"],
     );
   });
 });

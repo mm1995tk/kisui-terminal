@@ -28,7 +28,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName, machineTarget } from "../sessions/machines.ts";
-import type { Direction } from "../../panes/tree.ts";
+import type { Direction } from "#base/panes/tree.ts";
 import type { TermGroup, TermGroups } from "#apps/terminal/features/group.ts";
 import { paneKey } from "./mixed.ts";
 import type { GwsState } from "./model.ts";

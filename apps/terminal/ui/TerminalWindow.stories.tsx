@@ -6,7 +6,7 @@ import { fn, userEvent, waitFor } from "storybook/test";
 
 import { paneCells } from "../features/paneMap.ts";
 import type { PaneSource } from "../features/paneMap.ts";
-import { neighbor, layoutRects } from "#gui/panes/tree.ts";
+import { neighbor, layoutRects } from "#base/panes/tree.ts";
 import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { KeyListDialog } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { TerminalWindow } from "./TerminalWindow.tsx";

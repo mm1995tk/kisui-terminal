@@ -1,4 +1,4 @@
-// ペインの並び（分割の木。ui/gui/src/panes/tree.ts）の持ち主（#747）。設計は docs/design/gui-protocol.md の「ペインの配置」。
+// ペインの並び（分割の木。base/panes/tree.ts）の持ち主（#747）。設計は docs/design/gui-protocol.md の「ペインの配置」。
 //
 // - 木は Main Window の画面が、マシンと Terminal tab（kisui serve のワークスペース）ごとに持ち、手元の PC の記録（KeyValueStore）に
 //   残す。kisui serve が決めるのは、どのペインがあるか（Workspace.terms・extras）だけ。
@@ -36,7 +36,7 @@ import {
   splitPanes,
   swapPanes,
   withRatio,
-} from "#gui/panes/tree.ts";
+} from "#base/panes/tree.ts";
 
 /** 記録のキー。値は、マシンのつなぎ先 → kisui serve のワークスペースの id → 木 の JSON オブジェクト。 */
 export const LAYOUTS_KEY = "kisui-terminal.paneLayouts";
@@ -272,7 +272,7 @@ export class MachineLayouts<State = unknown> implements LayoutPort<State> {
     return reconcileLayout(tree, ids);
   }
 
-  /** 木に無いペイン id を足す。頼まれた場所が分からない・その相手がもう木に無いなら、自動の場所に足す（ui/gui/src/panes/tree.ts の reconcileLayout）。 */
+  /** 木に無いペイン id を足す。頼まれた場所が分からない・その相手がもう木に無いなら、自動の場所に足す（base/panes/tree.ts の reconcileLayout）。 */
   private place(
     tree: PaneLayout,
     id: string,

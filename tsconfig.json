@@ -15,6 +15,7 @@
     "isolatedModules": true
   },
   "include": [
+    "base",
     "apps/*.ts",
     "apps/browser",
     "apps/db",

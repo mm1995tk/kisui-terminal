@@ -9,7 +9,7 @@ import {
 } from "solid-js";
 import type { UrlClick } from "coneko-term";
 
-import type { PaneView } from "#gui/panes/app.ts";
+import type { PaneView } from "#base/panes/app.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermLink } from "../features/link.ts";

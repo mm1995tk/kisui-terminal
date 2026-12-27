@@ -1,9 +1,9 @@
-// ターミナルのタブのペイン（ターミナルと、ターミナルでないペイン（動画・画像・PDF））を、Pane の土台（ui/gui/src/panes/）に渡す形
+// ターミナルのタブのペイン（ターミナルと、ターミナルでないペイン（動画・画像・PDF））を、Pane の土台（base/panes/）に渡す形
 // （PaneContent）にする。並べ方・枠・Pane border は土台が受け持つ。
 import type { JSX } from "solid-js";
 import type { UrlClick } from "coneko-term";
 
-import type { PaneContent, PaneView } from "#gui/panes/app.ts";
+import type { PaneContent, PaneView } from "#base/panes/app.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import type { TermLink } from "../features/link.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";

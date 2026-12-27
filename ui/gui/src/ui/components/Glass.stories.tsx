@@ -9,7 +9,7 @@ import "./card.css";
 import { Glass, glass, type GlassKind } from "./Glass.tsx";
 import { Kbd } from "./KeyHints.tsx";
 import { PaneHead } from "./PaneHead.tsx";
-import "../../panes/pane.css";
+import "#base/panes/pane.css";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 
 /** 面の中に置くものの見本：見出し・補いの字・キーの印・入力欄・選んでいる行・確かめている行・ボタン */
