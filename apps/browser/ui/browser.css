@@ -212,7 +212,8 @@
 /* 帯が細くなる、低い Pane（--pane-head-h） */
 @container (max-height: 150px) {
   .url-bar-input,
-  .url-bar-button {
+  .url-bar-button,
+  .url-bar > .pane-head-machine {
     height: 20px;
   }
 }

@@ -15,7 +15,7 @@ interface Machine {
   color: string;
 }
 
-/** Pane のマシンの、色の丸と名前。ブラウザの URL バーにも出す（localhost を、そのマシンにつないでいるとき）。 */
+/** Pane のマシンの、色の丸と名前を入れた札。ブラウザの URL バーにも出す（localhost を、そのマシンにつないでいるとき）。 */
 export function MachineMark(props: { machine: Machine }): JSX.Element {
   return (
     <span

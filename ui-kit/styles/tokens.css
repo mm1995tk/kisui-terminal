@@ -267,6 +267,10 @@
   --glass-mark: light-dark(#0f5323, #7ee787);
   /* 明るい面の上で、マシンの色（colors.ts）の字を描くときの明るさ（oklch）。暗い壁紙が透けた面の上でも、どの色も 3 倍以上の明るさの差になる */
   --glass-ink-lightness: 0.35;
+  /* 面に混ぜる・面の上に敷くマシンの色（--machine-tint）の明るさ（oklch）。上に置く白い字が読めるように、暗くする */
+  --glass-tint-lightness: 0.42;
+  /* 同じく、ライトのとき。上に置く黒い字が読めるように、明るくする */
+  --glass-tint-lightness-on-light: 0.7;
 
   /* == Pane == */
 
@@ -294,6 +298,14 @@
   --pane-head-h: clamp(26px, 20%, 34px);
   /* 帯の地。面（glass.css の bar）を、少しだけ明るくする */
   --pane-head-face: light-dark(rgb(255 255 255 / 52%), rgb(255 255 255 / 9%));
+  /* 帯の地に混ぜる、マシンの色の割合（ダークのとき） */
+  --pane-head-tint: 30%;
+  /* マシンの名前の札の地。マシンの色を混ぜて使う */
+  --pane-head-tag-face: light-dark(rgb(255 255 255 / 76%), rgb(0 0 0 / 62%));
+  /* 札の地に混ぜる、マシンの色の割合（ダークのとき） */
+  --pane-head-tag-tint: 45%;
+  /* 帯の地と札の地に混ぜる、マシンの色の割合（ライトのとき） */
+  --pane-head-tint-on-light: 20%;
   /* 帯の下の縁の線 */
   --shadow-pane-head: inset 0 -1px 0
     color-mix(in srgb, var(--color-ink) 7%, transparent);

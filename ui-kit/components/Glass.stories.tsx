@@ -112,7 +112,7 @@ export const Plate: Story = {
   render: () => <PlateSample />,
 };
 
-/** Pane の上の端の帯。面の色とぼかしは plate と同じ */
+/** Pane の上の端の帯。面の色とぼかしは plate と同じ。マシンの色ごとの見え方は modules/pane-head/PaneHead */
 export const Bar: Story = {
   args: { kind: "bar" },
   render: () => <BarSample />,
