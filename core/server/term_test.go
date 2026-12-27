@@ -355,6 +355,31 @@ func TestTermResumesAfterOverflow(t *testing.T) {
 	})
 }
 
+// リングが溢れても、ack が無ければ 256 KiB より先は送らない（送り続けると GUI に溜まり、打ったキーや ping の返事が遅れる）。
+// ack すれば、残っている先頭から（seq が飛んで）また 256 KiB だけ届き、GUI は欠けを知って取り直せる。
+func TestTermFlowControlSurvivesOverflow(t *testing.T) {
+	_, sock := start(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	id := createTerm(t, c, nil)
+	done := filepath.Join(t.TempDir(), "done")
+	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 16777216 /dev/zero; : > '" + done + "'\n")}, nil)
+	waitFor(t, "all output read by serve", func() bool { _, err := os.Stat(done); return err == nil })
+	time.Sleep(100 * time.Millisecond)
+	out, last := nt.output(t, id)
+	if last != ackWindow || len(out) != ackWindow {
+		t.Fatalf("sent %d bytes up to %d without ack, want %d", len(out), last, ackWindow)
+	}
+
+	c.Notify("term.ack", map[string]any{"termId": id, "seq": last})
+	waitFor(t, "output after the gap", func() bool { got, _ := nt.output(t, id); return len(got) >= 2*ackWindow })
+	time.Sleep(100 * time.Millisecond)
+	out, last = nt.output(t, id)
+	if len(out) != 2*ackWindow || last <= int64(len(out)) {
+		t.Errorf("sent %d bytes up to %d after one ack, want %d bytes and a gap", len(out), last, 2*ackWindow)
+	}
+}
+
 // workspace.create の closeOnExit（Workspace context のメモを書くエディタ）なら、argv のコマンドが終わると、シェルと同じに
 // ペインを閉じ、最後のペインならワークスペースも閉じる。
 func TestTermCloseOnExitCommand(t *testing.T) {
