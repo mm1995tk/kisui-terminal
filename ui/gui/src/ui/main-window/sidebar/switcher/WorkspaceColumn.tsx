@@ -4,14 +4,14 @@ import { For, onCleanup, Show, type JSX } from "solid-js";
 
 import { ICON } from "../icons.ts";
 import type { Health, Row } from "../../../../features/workspaces/rows.ts";
-import { InlineInput } from "../../../components/InlineInput.tsx";
+import { InlineInput } from "#ui-kit/components/InlineInput.tsx";
 import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
-import { ConfirmInline } from "../../../components/ConfirmInline.tsx";
-import { Kbd } from "../../../components/KeyHints.tsx";
+import { ConfirmInline } from "#ui-kit/components/ConfirmInline.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
 import { RowNumber } from "../workspaces/parts.tsx";
 import { rowId, type Switcher } from "./createSwitcher.ts";
 import { numberAt } from "./switcherKey.ts";
-import { glass } from "../../../components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 import "./switcher.css";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
@@ -80,6 +80,7 @@ function RowActions(props: {
         ask={T("confirm.close")}
         label={T("confirm.closeLabel", { name: r().band.title })}
         yes={T("confirm.keys.close")}
+        no={T("confirm.keys.no")}
         onYes={() => props.onConfirm(true)}
         onNo={() => props.onConfirm(false)}
       />

@@ -14,8 +14,8 @@ import {
   currentPaneApproval,
   type PaneApproval,
 } from "../../../features/sessions/paneApproval.ts";
-import { CardText } from "../../components/Card.tsx";
-import { ConfirmCard } from "../../components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
 
 /** 見出しと中身の 1 組（中身は、そのマシンが決めた字。等幅で、折り返して全部出す）。 */
 function Item(props: { label: string; value: string }): JSX.Element {

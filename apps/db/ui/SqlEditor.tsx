@@ -41,7 +41,7 @@ import {
   sqlCompletion,
   type SqlCompletionSource,
 } from "../features/sqlCompletion.ts";
-import { KeyHints } from "#gui/ui/components/KeyHints.tsx";
+import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
 
 /** 色付けの色（tokens.css の --syntax-*。docs/design/design-system.md）。 */
 const highlight = HighlightStyle.define([

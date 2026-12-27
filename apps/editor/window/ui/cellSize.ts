@@ -7,7 +7,7 @@
 // WKWebView）、桁で置いたものが字からずれる。測った px は、どの WebKit でも 1 回だけ掛かる。
 
 import type { Cell } from "../features/geometry.ts";
-import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
+import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 
 /** 文章の行の高さ（px）。editor.css の --ed-row にも渡す。 */
 export const ROW_PX = 17;

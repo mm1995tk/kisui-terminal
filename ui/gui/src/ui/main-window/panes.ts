@@ -6,7 +6,10 @@
 // - 右の欄の中の、欄どうしの Pane border（#18）：割合は、Main Window の持つ分割の木にある（apps/terminal/features/layouts.ts）。ここは動かすキーだけを決める。
 // キー：Tab / Shift+Tab で動かす Pane border を替え、←→（h l）か↑↓（k j）で動かす。縦の Pane border は左右、横の Pane border は上下だけ効く。
 
-import { TERM_PADDING_X, TERM_SCROLLBAR_WIDTH } from "../styles/monoFont.ts";
+import {
+  TERM_PADDING_X,
+  TERM_SCROLLBAR_WIDTH,
+} from "#ui-kit/styles/monoFont.ts";
 import { widthForPanes } from "../../panes/tree.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../../features/keyValueStore.ts";

@@ -1,6 +1,6 @@
 // Resize bar（ResizeBar.tsx。#706）に出す中身の決まり。DOM を使わないので node --test で確かめられる。
 import { T } from "../../i18n/index.ts";
-import type { KeyHint } from "../components/KeyHints.tsx";
+import type { KeyHint } from "#ui-kit/components/KeyHints.tsx";
 import type { ResizeScope } from "./paneResize.ts";
 
 /** Resize bar の中身を決める、リサイズモードの今の状態。 */

@@ -5,7 +5,7 @@
 // a・e・d で、この PC の config.local.toml の接続を足す・直す・消す（#486。apps/db/features/pickerKeys.ts）。消すのは、その行の中で確かめてから（ConfirmInline.tsx）。直せない行では、理由を Key footer に出す。
 // config.local.toml で登録している行には印を付ける（上書きを消すと config.toml の接続に戻り、印が外れる）。
 // 決まりは docs/key-design.md。
-import { createScrollSelected } from "#gui/ui/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createEffect, createSignal, For, on, Show, type JSX } from "solid-js";
 
@@ -19,7 +19,7 @@ import type { DbPicker } from "../features/controller.ts";
 import { connectionDetail, type DbChoice } from "../features/model.ts";
 import { dbPickerFooter, dbPickerKey } from "../features/pickerKeys.ts";
 import { dbLabel } from "#gui/features/workspaces/model.ts";
-import { takeConfirmKey } from "#gui/ui/components/confirmKey.ts";
+import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
 import { confirmFooter } from "#gui/ui/modules/commands/confirmFooter.ts";
 import { moveRow } from "#gui/features/sessions/machineList.ts";
 import {
@@ -28,9 +28,9 @@ import {
   CardText,
   CardTitle,
   ModalCard,
-} from "#gui/ui/components/Card.tsx";
-import { ConfirmInline } from "#gui/ui/components/ConfirmInline.tsx";
-import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { ConfirmInline } from "#ui-kit/components/ConfirmInline.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 
 const rowId = (i: number) => `db-picker-row-${i}`;
@@ -246,6 +246,7 @@ export function DbConnectionPicker(props: {
                       name: c.connection.name,
                     })}
                     yes={T("confirm.keys.delete")}
+                    no={T("confirm.keys.no")}
                     onYes={() => void answerRemove(c, true)}
                     onNo={() => void answerRemove(c, false)}
                   />

@@ -2,7 +2,7 @@
 
 kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・状態と、共通の部品の使い方の決まり。#315 で作った（親は #312）。
 
-- 基準は実装。値は `ui/gui/src/ui/styles/tokens.css`、部品は `ui/gui/src/ui/components/` にあり、アプリと Storybook（[storybook.md](storybook.md)）は同じものを読む。見本だけの部品は作らない。
+- 基準は実装。値は `ui-kit/styles/tokens.css`、部品は `ui-kit/components/` にあり、アプリと Storybook（[storybook.md](storybook.md)）は同じものを読む。見本だけの部品は作らない。
 - この文書は、実装に書けないこと（何に使うか・使わないか・意味）を持つ。値そのものは書き写さない（`tokens.css` と Storybook の `styles/Tokens` を見る）。
 - 画面全体の点検の結果と、画面をまたぐ共通ルールは [ui-ux-review.md](ui-ux-review.md)（#306）。まだ決まっていないことは、下の「#306 との対応」に「未確定」と書き、今の見た目と手順のまま残す（案は ui-ux-review.md の 5 章）。
 
@@ -11,24 +11,24 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 最初のセットは「Dialog（カード）とボタン」。真ん中に出す Dialog と右下の知らせは 18 のファイルで使われ、いちばん広く共有されている。
 そのうち、意味の決まりが #306 の未確定に触れないものだけを、部品として決めた。
 
-| 入れたもの                               | 実装                                                                                                                   | Storybook                                                        |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 共通の値                                 | `ui/styles/tokens.css`（読み取りは `tokens.ts`）                                                                       | `styles/Tokens`（色・状態・余白・字・角）                        |
-| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                | `styles/Tokens/States`、`components/Button` の各状態             |
-| リキッドグラスの面                       | `ui/components/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                           | `components/Glass`                                               |
-| ボタン                                   | `ui/components/Button.tsx`・`button.css`                                                                               | `components/Button`                                              |
-| Dialog の枠と中の部分                    | `ui/components/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`   | `components/ModalCard`                                           |
-| 入力欄（形だけ）                         | `ui/components/Field.tsx` の `Field`・`Input`                                                                          | `components/Field`                                               |
-| 選択肢の欄（数が決まっていて少ないもの） | `ui/components/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                        | `components/ChoiceField`                                         |
-| その場の入力欄                           | `ui/components/InlineInput.tsx`・`inline-input.css`                                                                    | `components/InlineInput`                                         |
-| 確かめる問い                             | 行の中は `ui/components/ConfirmInline.tsx`、Dialog は `ConfirmCard.tsx`。キーの決まりは `confirmKey.ts`、`confirm.css` | `modules/closing/CloseCard`・`main-window/db/DbConnectionPicker` |
-| キー操作のヒント                         | `ui/components/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                     | `main-window/sessions/MachineDialog` など、ヒントのある Dialog   |
-| Dialog の Key footer（共通フッタ）       | `ui/components/KeyFooter.tsx` の `KeyFooter`（#306）                                                                   | 同上                                                             |
-| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                        | `main-window/…`                                                  |
+| 入れたもの                               | 実装                                                                                                                       | Storybook                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 共通の値                                 | `ui-kit/styles/tokens.css`（読み取りは `tokens.ts`）                                                                       | `styles/Tokens`（色・状態・余白・字・角）                        |
+| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                    | `styles/Tokens/States`、`components/Button` の各状態             |
+| リキッドグラスの面                       | `ui-kit/components/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                           | `components/Glass`                                               |
+| ボタン                                   | `ui-kit/components/Button.tsx`・`button.css`                                                                               | `components/Button`                                              |
+| Dialog の枠と中の部分                    | `ui-kit/components/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`   | `components/ModalCard`                                           |
+| 入力欄（形だけ）                         | `ui-kit/components/Field.tsx` の `Field`・`Input`                                                                          | `components/Field`                                               |
+| 選択肢の欄（数が決まっていて少ないもの） | `ui-kit/components/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                        | `components/ChoiceField`                                         |
+| その場の入力欄                           | `ui-kit/components/InlineInput.tsx`・`inline-input.css`                                                                    | `components/InlineInput`                                         |
+| 確かめる問い                             | 行の中は `ui-kit/components/ConfirmInline.tsx`、Dialog は `ConfirmCard.tsx`。キーの決まりは `confirmKey.ts`、`confirm.css` | `modules/closing/CloseCard`・`main-window/db/DbConnectionPicker` |
+| キー操作のヒント                         | `ui-kit/components/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                     | `main-window/sessions/MachineDialog` など、ヒントのある Dialog   |
+| Dialog の Key footer（共通フッタ）       | `ui-kit/components/KeyFooter.tsx` の `KeyFooter`（#306）                                                                   | 同上                                                             |
+| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                            | `main-window/…`                                                  |
 
 Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS のクラスを付けて直に書かない）。Dialog の中の見出し・本文・ボタンの並び・入力欄も、`Card.tsx` と `Field.tsx` の部品を使う。
 
-`ui/components/` には、1 つの役目の部品（ボタン・Dialog の枠と中の部分・確かめる問い・入力欄・その場の入力欄・キー操作のヒント）だけを置く。部品を組んだ Dialog（ワークスペースを閉じる確認など）は、使う所（`ui/main-window/…`）に置く。
+`ui-kit/components/` には、1 つの役目の部品（ボタン・Dialog の枠と中の部分・確かめる問い・入力欄・その場の入力欄・キー操作のヒント）だけを置く。部品を組んだ Dialog（ワークスペースを閉じる確認など）は、使う所（`ui/main-window/…`）に置く。
 
 名前を変える操作（ワークスペース・タブ・マシンの名前）は、Dialog を出さず、名前を出している行をその場の入力欄（`InlineInput`）にして行う。Enter で決め、Esc でやめ、フォーカスが外れてもやめる。断られたら、入力欄の下に理由を出し、開けたままにする。
 
@@ -48,26 +48,26 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ## 置き場
 
-| ファイル                                            | 持つもの                                                                                                                |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ui/styles/theme.css`                               | パレット（生の色。GitHub のライトとダーク）                                                                            |
-| `ui/styles/tokens.css`                              | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
-| `ui/styles/tokens.ts`                               | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
-| `ui/styles/Tokens.stories.tsx`                      | `tokens.css` の名前・値・説明を並べる                                                                                   |
-| `ui/styles/tokens.test.ts`                          | 下の「テストが見張ること」                                                                                              |
-| `ui/components/Glass.tsx`・`glass.css`              | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
-| `ui/modules/window-ground/`                         | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
-| `ui/components/Button.tsx`・`button.css`            | ボタン                                                                                                                  |
-| `ui/components/Card.tsx`・`card.css`                | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
-| `ui/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
-| `ui/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
-| `ui/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
-| `ui/components/Badge.tsx`・`badge.css`              | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
-| `ui/styles/base.css`                                | どの Window の画面にも効く、字と入力欄の土台（`index.tsx` が読む）                                                      |
-| `ui/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
-| `ui/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
-| `ui/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
-| `ui/components/webMenu.ts`                          | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
+| ファイル                                                | 持つもの                                                                                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ui-kit/styles/theme.css`                               | パレット（生の色。GitHub のライトとダーク）                                                                             |
+| `ui-kit/styles/tokens.css`                              | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
+| `ui-kit/styles/tokens.ts`                               | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
+| `ui-kit/styles/Tokens.stories.tsx`                      | `tokens.css` の名前・値・説明を並べる                                                                                   |
+| `ui-kit/styles/tokens.test.ts`                          | 下の「テストが見張ること」                                                                                              |
+| `ui-kit/components/Glass.tsx`・`glass.css`              | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
+| `ui/modules/window-ground/`                             | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
+| `ui-kit/components/Button.tsx`・`button.css`            | ボタン                                                                                                                  |
+| `ui-kit/components/Card.tsx`・`card.css`                | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
+| `ui-kit/components/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
+| `ui-kit/components/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
+| `ui-kit/components/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
+| `ui-kit/components/Badge.tsx`・`badge.css`              | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
+| `ui-kit/styles/base.css`                                | どの Window の画面にも効く、字と入力欄の土台（`index.tsx` が読む）                                                      |
+| `ui-kit/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
+| `ui-kit/components/KeyHints.tsx`・`key-hints.css`       | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
+| `ui-kit/components/KeyFooter.tsx`                       | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
+| `ui-kit/components/webMenu.ts`                          | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
 
 `theme.css` と `tokens.css` は、起動のとき `index.tsx` が読む（Storybook では `.storybook/preview.tsx`）。
 
@@ -109,7 +109,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - 角の丸みは、Pane（`--pane-radius`）と、隣に並ぶサイドバーの面（`--sidebar-radius`）で同じ。すき間が 2px より狭いとその分だけ小さくなり、0 なら丸めない。Dialog などの大きい面（`--radius-plate`）と、サイドバーの中に置く板は、「外の丸み＝中の丸み＋面の中の余白（`--plate-pad`）」で計算し、2 つの角の中心をそろえる。
 - 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
 - Pane の中身の地は、字の読みやすさのために、いつも不透明なダーク（`.pane` の `color-scheme: dark`）。ターミナルの配色がダークのため。
-- Pane の上の端の帯（Pane header。`ui/components/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空けて、リキッドグラスの面（`glass("bar")`）を描く。
+- Pane の上の端の帯（Pane header。`ui/modules/pane-head/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空けて、リキッドグラスの面（`glass("bar")`）を描く。
 - エディタの帯には、マシンの名前と並べて、開いているファイルの名前とコピーのボタンを出す（差分モードでは、比べているもの）。名前のためだけの行を、帯の下に重ねない。2 つに分けた編集の場所と、差分モードのファイル名は、どちらのものかが分かるように、それぞれの上に高さ 30px の行で出す（`apps/editor/window/ui/TitleLine.tsx`）。コピーの印とファイル名は 1 つのボタンで、間は `--space-6`。隣のもの（増減の数など）との間より狭くして、ひとまとまりに見せる。
 - エディタの画面の決まりは、下の「エディタの画面」。
 - 帯には、どのマシンの Pane かを、マシンの色で、いつも出す（ターミナル・DB・エディタ。内蔵ブラウザは、`localhost` 系の URL のときだけ）。マシンが「ローカル」だけなら出さない（`features/sessions/paneMachine.ts`）。出すものが何も無いターミナルは、帯ごと出さない。
@@ -133,7 +133,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | 状態       | 意味                                         | 今の見せ方（値）                                                                                                                  | 持つ部品（最初のセット）                                          |
 | ---------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 通常       | 押せる・読める                               | —                                                                                                                                 | ボタン                                                            |
-| hover      | 押せるものの上にポインタがある               | 地を `--state-hover-bg` に（ボタンは `--button-*-hover`）。押せないときは変えない                                           | ボタン                                                            |
+| hover      | 押せるものの上にポインタがある               | 地を `--state-hover-bg` に（ボタンは `--button-*-hover`）。押せないときは変えない                                                 | ボタン                                                            |
 | フォーカス | キーの行き先                                 | キーボードで移ったときだけ（`:focus-visible`）枠 `--state-focus-ring`（太さ・間も `--state-focus-ring-*`）。入力欄は内側 1px の枠 | ボタン、Dialog の枠（focusSelf の Dialog そのものは枠を出さない） |
 | 選択       | 一覧の中で、操作の対象として選んでいる       | Dialog の一覧の行：地 `--state-selected-bg`、枠 `--state-selected-outline`、太字                                                  | （後に回した Dialog の一覧の行）                                  |
 | 無効       | 今は押せない                                 | 濃さ `--state-disabled-opacity`、ポインタは矢印                                                                                   | ボタン                                                            |
@@ -162,13 +162,13 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **使い方**：要素に `{...glass("float")}` のように展開して付ける。箱がまだ無ければ `<Glass kind="float">`。面を出す側の CSS は、大きさと中の余白だけを書き、地・枠・影・角・ぼかしを書かない。
 - **種類**：
 
-| 種類               | 使う場面                                                                                             | 使わない場面                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `glass("plate")`   | Window に敷いて、ずっと出しておく面。サイドバーと、クリップボードの履歴の小さい Window | 閉じたら消えるもの。面の中にもう 1 枚の面を重ねること     |
-| `glass("bar")`     | Pane の上の端の帯。面の色とぼかしは `plate` と同じで、縁の光と影は Pane の枠が描く。要素の `ref` に `glassBarRef`（`glassBars.ts`）を渡す | Pane の帯のほか |
-| `glass("float")`   | 何かの上に重ねて出し、用が済めば消えるもの。Dialog・右下の知らせ・リーダーの案内板                   | 敷いたままのもの。Pane の中の一覧やカード                 |
-| `glass("float", "small")` | 同じく重ねて出すもののうち、行の少ない小さいもの。右クリックのメニュー・1 行の案内・トースト・ページ内検索・エディタのポップアップ（下の「エディタの画面」） | 見出しや段のあるもの                            |
-| `glass("on")`      | `plate` の上に置く中身。サイドバーの一覧。面は描かず、字と線の色だけを合わせる    | 地の無い所に、面の代わりに使うこと                        |
+| 種類                      | 使う場面                                                                                                                                                     | 使わない場面                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `glass("plate")`          | Window に敷いて、ずっと出しておく面。サイドバーと、クリップボードの履歴の小さい Window                                                                       | 閉じたら消えるもの。面の中にもう 1 枚の面を重ねること |
+| `glass("bar")`            | Pane の上の端の帯。面の色とぼかしは `plate` と同じで、縁の光と影は Pane の枠が描く。要素の `ref` に `glassBarRef`（`glassBars.ts`）を渡す                    | Pane の帯のほか                                       |
+| `glass("float")`          | 何かの上に重ねて出し、用が済めば消えるもの。Dialog・右下の知らせ・リーダーの案内板                                                                           | 敷いたままのもの。Pane の中の一覧やカード             |
+| `glass("float", "small")` | 同じく重ねて出すもののうち、行の少ない小さいもの。右クリックのメニュー・1 行の案内・トースト・ページ内検索・エディタのポップアップ（下の「エディタの画面」） | 見出しや段のあるもの                                  |
+| `glass("on")`             | `plate` の上に置く中身。サイドバーの一覧。面は描かず、字と線の色だけを合わせる                                                                               | 地の無い所に、面の代わりに使うこと                    |
 
 - **使わない場面**：Pane の中身（ターミナル・ページ・DB の表・エディタ・プロキシの一覧）と、shj がサイドバーに出すファイルツリーと変更の一覧（上の「Window の余白と、面・Pane の並び」）。中身は不透明な地で読ませる。Pane の中のカードは `--color-surface` と `--radius-12` で作る。
 - **新しいものを出すとき**：上の表で種類を選び、部品を付け、Storybook に見本を足す。種類が合わないときは、その画面の CSS に見た目を足さず、`Glass.tsx` に種類を足すか、この表を直す。
@@ -179,7 +179,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（帯の分は `glass.css` が描く。`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。
-- **組み合わせの例**：`components/Glass`（種類ごと）、`main-window/commands/LeaderMenu`、`modules/popup-menu/PopupMenu`、`components/ModalCard`。
+- **組み合わせの例**：`components/Glass`（種類ごと）、`main-window/commands/LeaderMenu`、`components/PopupMenu`、`components/ModalCard`。
 
 ### エディタの画面
 
@@ -233,7 +233,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ### 確かめる問い（`ConfirmInline`・`ConfirmCard`）
 
-- **目的**：消す・閉じる・許すなどの前に確かめる。どちらでも答えるキーは同じ（`y`・`n`・`Esc`、許可の 3 つ目は `a`。`Enter` では何も起きない。`ui/components/confirmKey.ts`）。
+- **目的**：消す・閉じる・許すなどの前に確かめる。どちらでも答えるキーは同じ（`y`・`n`・`Esc`、許可の 3 つ目は `a`。`Enter` では何も起きない。`ui-kit/components/confirmKey.ts`）。
 - **使い分け**：一覧の行への操作は `ConfirmInline`（その行の右に、問い・`y`・`n` を出す）。行の無い操作と、プログラムからの頼みは `ConfirmCard`（Dialog）。決まりの全部は [ui-ux-review.md](ui-ux-review.md) の 4.4 と 4.5。
 - **`ConfirmInline`**：行の要素に `data-confirming` を付けると、行の地と枠が壊す操作の色になる（`confirm.css`）。キーは、行を持つ一覧が `takeConfirmKey` で受ける。確かめている間の Key footer は `confirmFooter`（`ui/modules/commands/confirmFooter.ts`）。別の行を押したら、問いをやめてその行を選ぶ。消すと一緒に起きることは、Key footer の `note` に `.confirm-note` の文で添える。
 - **`ConfirmBelow`**：幅の狭い行（サイドバーの帯・タブの行）で、行のすぐ下に、失うものの文と問いを出す。キーを受ける一覧が無い所では `takeFocus` を付けると、フォーカスを取って自分で `y`・`n`・`Esc` を受け、フォーカスがほかへ移ったら聞くのをやめる。
@@ -289,9 +289,9 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ## テストが見張ること
 
-| テスト                                                                                                                                                                                    | 見張ること                                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/gui/src/ui/styles/tokens.test.ts`                                                                                                                                                     | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。どの画面の CSS（`ui/gui/src/`・`apps/`。`apps/editor/` を除く）も、tsx の style も、色を直に書かず、パレットを直に読まず、無い名前を読まない。面を描く値（`--glass-*` の面・`backdrop-filter`）を読むのは `glass.css` だけで、重ねて出すものは、どれも `glass()` を使う                                                                                            |
-| `ui/gui/src/ui/components/cardHeight.test.ts`                                                                                                                                             | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを、ほかの CSS が書き替えない。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している              |
-| `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                              | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                      |
-| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/sidebar/switcher/switcherKey.test.ts`・`apps/db/ui/dbWindowKey.test.ts`・`apps/db/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |
+| テスト                                                                                                                                                                                          | 見張ること                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-kit/styles/tokens.test.ts`                                                                                                                                                                  | `tokens.css` のどの値にも説明と見出しがあり、名前が重ならず、読む名前がある。どの画面の CSS（`ui/gui/src/`・`apps/`。`apps/editor/` を除く）も、tsx の style も、色を直に書かず、パレットを直に読まず、無い名前を読まない。面を描く値（`--glass-*` の面・`backdrop-filter`）を読むのは `glass.css` だけで、重ねて出すものは、どれも `glass()` を使う |
+| `ui-kit/components/cardHeight.test.ts`                                                                                                                                                          | Dialog の高さの決め方（上の「Dialog の枠」の「高さ」）。中身の段の `flex-basis` が `auto` で、Dialog の高さを、ほかの CSS が書き替えない。`status` の段が動かず、できなかった理由（`CardError`）を `status` に渡している                                                                                                                             |
+| `ui/gui/src/ui/main-window/cssOrder.test.ts`                                                                                                                                                    | メインウィンドウの CSS の並び（`button.css` を足した）                                                                                                                                                                                                                                                                                               |
+| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/sidebar/switcher/switcherKey.test.ts`・`apps/db/ui/dbWindowKey.test.ts`・`apps/db/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること                                                                                          |

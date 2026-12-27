@@ -451,7 +451,7 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 
 ## 画面のコードの置き場
 
-- `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
+- `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui-kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
 - `ui/gui/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
 - `apps/browser/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `ui/gui/src/infrastructure/tauri/detachedPage.ts`。
 - `apps/terminal/ui/`：ターミナルのペインの部品（`terminalPanes`・`TerminalView`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `env.ts` の `TerminalEnv` で受け取る。

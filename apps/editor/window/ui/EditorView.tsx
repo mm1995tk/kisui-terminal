@@ -18,9 +18,9 @@ import {
 } from "../features/store.ts";
 import { headsOf } from "../features/heads.ts";
 import { T } from "#gui/i18n/index.ts";
-import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
-import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
-import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#gui/ui/styles/monoFont.ts";
+import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
+import { monoFontsReady } from "#ui-kit/styles/fonts.ts";
+import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { EditorUiContext, type EditorUi } from "./context.ts";

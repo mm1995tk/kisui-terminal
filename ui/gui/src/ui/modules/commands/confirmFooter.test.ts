@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { confirmKey } from "../../components/confirmKey.ts";
+import { confirmKey } from "#ui-kit/components/confirmKey.ts";
 import { confirmFooter } from "./confirmFooter.ts";
 
 describe("確かめている間の Key footer", () => {

@@ -2,7 +2,7 @@
 // （マシンのダイアログ（リーダーの m）の p で、その上に出す）。決まりは features/sessions/paneGrant.ts。
 // 入れるのは時間だけ（"30m"・"1h"・"1h30m"。DB の権限の引き上げと同じ書き方）。「Allow」と Enter で、呼んだ側が許して Dialog を閉じる。
 // 読めない時間・長すぎる時間は、理由を出して直せるようにする。
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
@@ -10,7 +10,7 @@ import {
   GRANT_DEFAULT,
   parseGrantTime,
 } from "../../../features/sessions/paneGrant.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import {
   ModalCard,
   CardBody,
@@ -18,8 +18,8 @@ import {
   CardText,
   CardError,
   CardActions,
-} from "../../components/Card.tsx";
-import { Field, Input } from "../../components/Field.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { Field, Input } from "#ui-kit/components/Field.tsx";
 
 /**
  * 時間を決めて許す Dialog。machine はマシンの名前（出すだけ）。onSubmit は「Allow」と Enter で、読めた時間（秒）を渡して呼ぶ。

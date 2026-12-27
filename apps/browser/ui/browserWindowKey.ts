@@ -6,7 +6,7 @@ import {
   type BrowserOp,
   type BrowserWindowRow,
 } from "../features/window.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
 import { T } from "#gui/i18n/index.ts";

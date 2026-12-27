@@ -3,7 +3,7 @@
 // ブラウザのタブの Dialog（リーダーの `a`）の `b` で今のページを足し、`B` で一覧のダイアログ（BookmarkDialog.tsx）を開く。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { listStep } from "#gui/features/commands/placeKeys.ts";
 

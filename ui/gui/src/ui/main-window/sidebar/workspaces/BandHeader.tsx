@@ -8,7 +8,7 @@ import type { Row } from "../../../../features/workspaces/rows.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
 import { Nf } from "./parts.tsx";
-import { InlineInput } from "../../../components/InlineInput.tsx";
+import { InlineInput } from "#ui-kit/components/InlineInput.tsx";
 
 /**
  * 名前をその場で変える入力欄（Enter で onRenameSubmit、Esc・フォーカスが外れたら onRenameCancel）。

@@ -110,7 +110,7 @@
 }
 
 /* ページの上の端の URL バー（#232。UrlBar.tsx）。ページはその下まで下がる（data-overlay-top）。帯の見た目は
-   ui/components/pane-head.css */
+   ui/modules/pane-head/pane-head.css */
 .url-bar-pane {
   position: absolute;
   inset: 0;

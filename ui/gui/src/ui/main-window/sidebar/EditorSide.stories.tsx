@@ -11,7 +11,7 @@ import { editing } from "#apps/editor/window/ui/editorScenes.ts";
 import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import { fakeEditor } from "#apps/editor/window/ui/fakeEditor.ts";
 import type { TreeNode, View } from "#apps/editor/window/features/wire.ts";
-import { PaneHead } from "../../components/PaneHead.tsx";
+import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
 import { MainWindowLayout } from "../layout.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { createSample } from "./switcher/switcherSample.ts";

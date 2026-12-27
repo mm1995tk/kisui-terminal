@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Path } from "../../../features/commands/commands.ts";
 import type { Mascot, MascotOs } from "../../../features/mascot/mascot.ts";
 import { createMascotStore } from "../../../features/mascot/mascotStore.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import { LeaderMenu, setLeaderPath } from "./LeaderMenu.tsx";
 
 /** 殻への頼みが無い所（キャラクターは出ない） */

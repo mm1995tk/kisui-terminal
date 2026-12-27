@@ -11,8 +11,8 @@ import {
   type ExportChoice,
 } from "../features/export.ts";
 import { moveRow, pickerKey } from "#gui/features/sessions/machineList.ts";
-import { CardText, CardTitle, ModalCard } from "#gui/ui/components/Card.tsx";
-import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
+import { CardText, CardTitle, ModalCard } from "#ui-kit/components/Card.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 
 const rowId = (i: number) => `db-export-row-${i}`;

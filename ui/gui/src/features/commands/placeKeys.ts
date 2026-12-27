@@ -9,7 +9,7 @@
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
 // DOM には触らない（node --test で確かめられる）。
 
-import { isComposingKey } from "./ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "./guiKeys.ts";
 import { lang, T, type Lang } from "../../i18n/index.ts";
 
@@ -674,7 +674,7 @@ export function pickOnlyRows(title: string): FooterRow[] {
   return [{ title, items: [] }];
 }
 
-/** Dialog の Key footer（共通フッタ）に出すヒントの 1 項目（ui/components/KeyHints.tsx の KeyHint と同じ形）。 */
+/** Dialog の Key footer（共通フッタ）に出すヒントの 1 項目（ui-kit/components/KeyHints.tsx の KeyHint と同じ形）。 */
 export interface BasicHint {
   keys: string[];
   label: string;

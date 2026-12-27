@@ -5,23 +5,23 @@ import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import type { ListedShortcut } from "../../../features/commands/commands.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { placeItem } from "../../../features/commands/placeKeys.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import { shortcutsKey } from "../../../features/settings/keys.ts";
 import { T } from "../../../i18n/index.ts";
-import { Badge } from "../../components/Badge.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
 import {
   CardBody,
   CardError,
   CardText,
   CardTitle,
   ModalCard,
-} from "../../components/Card.tsx";
-import { Input } from "../../components/Field.tsx";
-import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { Kbd } from "../../components/KeyHints.tsx";
-import { createScrollSelected } from "../../components/scrollSelected.ts";
+} from "#ui-kit/components/Card.tsx";
+import { Input } from "#ui-kit/components/Field.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import styles from "./SettingsDialog.module.css";
 

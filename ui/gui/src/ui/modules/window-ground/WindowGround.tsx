@@ -8,8 +8,8 @@ import {
   SIDEBAR_GROWTH,
   type PlateRect,
 } from "../../../features/windowGround.ts";
-import { Glass } from "../../components/Glass.tsx";
-import { glassBars } from "../../components/glassBars.ts";
+import { Glass } from "#ui-kit/components/Glass.tsx";
+import { glassBars } from "#ui-kit/components/glassBars.ts";
 import type { WindowGround as Ground } from "./ground.ts";
 import "./window-ground.css";
 

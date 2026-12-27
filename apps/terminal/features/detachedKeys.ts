@@ -9,7 +9,7 @@ import {
   shortcutCommand,
 } from "#gui/features/commands/commands.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 
 /** Detached Window の Terminal tab でできる操作。 */
 export type DetachedTabOp =

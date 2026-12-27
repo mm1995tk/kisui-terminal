@@ -3,11 +3,11 @@
 // 本物（infrastructure/）を選んで渡すのは、ここだけ。配置と依存の向きの決まりは docs/design/frontend-structure.md。
 import { init } from "coneko-term";
 import { render } from "solid-js/web";
-import "./ui/styles/theme.css";
-import "./ui/styles/tokens.css";
-import "./ui/styles/base.css";
-import "./ui/styles/focus.css";
-import "./ui/styles/fonts.ts";
+import "#ui-kit/styles/theme.css";
+import "#ui-kit/styles/tokens.css";
+import "#ui-kit/styles/base.css";
+import "#ui-kit/styles/focus.css";
+import "#ui-kit/styles/fonts.ts";
 import { POPUP_LABEL } from "./features/clipboard/history.ts";
 import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
 import { lang, setLang, T } from "./i18n/index.ts";
@@ -53,7 +53,9 @@ import {
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
+import { holdKeys } from "./panes/createPaneFocus.ts";
 import { DEFAULT_PANE_GAP, setPaneGap } from "./panes/gap.ts";
+import { setDialogKeys } from "#ui-kit/components/dialogKeys.ts";
 import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
 import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
 import { startWindowGround } from "./ui/modules/window-ground/ground.ts";
@@ -62,8 +64,8 @@ import {
   tauriSettings,
 } from "./infrastructure/tauri/settings.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
-import { watchTextInputs } from "./ui/components/textInputDefaults.ts";
-import { watchWebMenu } from "./ui/components/webMenu.ts";
+import { watchTextInputs } from "#ui-kit/components/textInputDefaults.ts";
+import { watchWebMenu } from "#ui-kit/components/webMenu.ts";
 
 // dragDropEnabled: false なので、OS からのドロップは WebView に届く。受け付けた欄（TerminalView）が止めなかった
 // ドロップは、既定の動き（落とされた URL に画面が置き換わる）にならないよう、ここで断る
@@ -81,6 +83,9 @@ watchTextInputs(document);
 
 // 右クリックで、WebView のメニュー（「再読み込み」など）を出さない。入力欄と、選んである字の上では出す
 watchWebMenu(window);
+
+// Dialog を閉じたとき、開いている間にキーを向ける Pane が替わっていたら、今の Pane にキーを向ける
+setDialogKeys(holdKeys);
 
 const root = document.getElementById("root")!;
 
@@ -152,7 +157,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Window は透明で、カードの丸い角の外は地を塗らない
   document.documentElement.style.background = "transparent";
-  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui/components/glass.css）
+  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui-kit/components/glass.css）
   if (!ground.desktop()) document.documentElement.dataset.ground = "none";
   const { ClipboardUtilityPage } =
     await import("./ui/utilities/clipboard/page.tsx");

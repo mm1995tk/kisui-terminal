@@ -4,16 +4,16 @@
 // 足す Dialog と、ターミナルの始め方（始めるフォルダとシェル）を変える Dialog は、これを出したまま、その上に出す（呼んだ側。SessionDialogs.tsx）。
 // 名前は、選んだ行をその場で入力欄にして変える。外すのは、選んだ行の中で確かめてから（ConfirmInline.tsx）。
 // キーの決まりは machineList.ts と docs/key-design.md。
-import { createScrollSelected } from "../../components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
 
 import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
-import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { ModalCard, CardTitle, CardText } from "../../components/Card.tsx";
-import { ConfirmInline } from "../../components/ConfirmInline.tsx";
-import { takeConfirmKey } from "../../components/confirmKey.ts";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import { ModalCard, CardTitle, CardText } from "#ui-kit/components/Card.tsx";
+import { ConfirmInline } from "#ui-kit/components/ConfirmInline.tsx";
+import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
 import { machineDialogFooter } from "./machineFooter.ts";
 import {
   canDo,
@@ -21,7 +21,7 @@ import {
   type MachineAction,
   type MachineRow,
 } from "../../../features/sessions/machineList.ts";
-import { InlineInput } from "../../components/InlineInput.tsx";
+import { InlineInput } from "#ui-kit/components/InlineInput.tsx";
 import { createRowSelection } from "./rowSelection.ts";
 
 const rowId = (i: number) => `machine-dialog-row-${i}`;
@@ -88,6 +88,7 @@ function MachineRowItem(props: {
             ask={T("confirm.remove")}
             label={T("confirm.removeLabel", { name: r().label })}
             yes={T("confirm.keys.remove")}
+            no={T("confirm.keys.no")}
             onYes={() => props.onConfirm(true)}
             onNo={() => props.onConfirm(false)}
           />

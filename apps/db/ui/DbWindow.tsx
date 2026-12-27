@@ -1,4 +1,4 @@
-import { createScrollSelected } from "#gui/ui/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import {
   createEffect,
   createMemo,
@@ -20,15 +20,15 @@ import {
 } from "../features/window.ts";
 import { dbLabel } from "#gui/features/workspaces/model.ts";
 import { T } from "#gui/i18n/index.ts";
-import "#gui/ui/components/card.css";
+import "#ui-kit/components/card.css";
 import {
   CardBody,
   CardText,
   CardTitle,
   ModalCard,
-} from "#gui/ui/components/Card.tsx";
-import { Badge } from "#gui/ui/components/Badge.tsx";
-import { KeyFooter } from "#gui/ui/components/KeyFooter.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { Badge } from "#ui-kit/components/Badge.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { dbWindowFooter, dbWindowKey } from "./dbWindowKey.ts";
 import styles from "./DbWindow.module.css";

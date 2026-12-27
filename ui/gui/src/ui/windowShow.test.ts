@@ -17,6 +17,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { appFiles } from "#apps/testFiles.ts";
+import { kitFiles } from "#ui-kit/testFiles.ts";
 
 /** src の中の、子が関数の <Show> の開きタグ（`<Show` から `>` まで）を返す */
 function functionChildShows(src: string): string[] {
@@ -121,7 +122,7 @@ describe("Dialog の <Show>", () => {
     .filter((f) => f.endsWith(".tsx"))
     .sort()
     .map((f): [string, URL] => [f, new URL(f, root)])
-    .concat([...appFiles(/\.tsx$/)]);
+    .concat([...kitFiles(/\.tsx$/), ...appFiles(/\.tsx$/)]);
   // Dialog を出しているかを持つ、機能の持ち物（features/ と apps/*/features/ の .ts。テストは除く）
   const featureFiles = all
     .filter((f) => /^features\/.*\.ts$/.test(f) && !/\.test\.ts$/.test(f))
