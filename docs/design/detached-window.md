@@ -457,5 +457,5 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 - `apps/terminal/ui/`：ターミナルのペインの部品（`terminalPanes`・`TerminalView`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `env.ts` の `TerminalEnv` で受け取る。
 - `apps/terminal/features/detachedTerminal.ts`・`detachedKeys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
 - `apps/terminal/features/detachedRelay.ts`：Detached Window に置いた Terminal tab の中継。Detached Window の画面の側（`DetachedTermClient`）と、Main Window の画面の側（`TermRelay`）と、殻に頼むことの受け口（`DetachedTermOs`・`TermRelayOs`）。本物は `ui/gui/src/infrastructure/tauri/detachedTerm.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）。
-- `apps/db/ui/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`ui/detached-window/DbPane.tsx`）の両方が使う。
+- `apps/db/ui/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`apps/db/ui/DetachedDbApp.tsx`）の両方が使う。
 - `apps/db/features/detachedRelay.ts`：Detached Window に置いた Database tab の中継。Detached Window の画面の側（`DetachedDbClient`）と、Main Window の画面の側（`DbRelay`）と、殻に頼むことの受け口（`DetachedDbOs`・`DbRelayOs`）。本物は `ui/gui/src/infrastructure/tauri/detachedDb.ts`。Main Window の画面の側を Database tab の持ち物につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）、Detached Window の画面の側の持ち物は `detachedDb.ts`。

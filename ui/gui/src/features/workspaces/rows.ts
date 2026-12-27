@@ -26,7 +26,6 @@ import {
   shownPage,
   termKey,
   gwsOfTerm,
-  dbRefLabel,
   type BrowserRef,
   type DbRef,
   type EmptyRef,
@@ -385,6 +384,8 @@ export interface RowContext {
   labelOf: (target: string) => string;
   colorOf: (target: string) => string;
   healthOf: (target: string) => Health;
+  /** Tab に置いた App（key は refKey）が知らせた名前。無ければ空 */
+  appTitleOf: (key: string) => string;
   /** ターミナルのタブ（マシンのワークスペース）を、プロキシ（#409）に通しているか。省くと、通していない */
   proxiedTerm?: (target: string, ws: WorkspaceId) => boolean;
   /** ターミナルのタブで、マイクで録っているか（#717）。省くと、録っていない */
@@ -618,19 +619,21 @@ const emptyItem = (r: EmptyRef): TabItem => ({
 });
 
 /**
- * DB のタブの行（#347）。名前は、付けた名前、無ければ接続の名前（環境の変種があれば `接続 (変種)`）。マシンは、接続を書いたマシン（そのマシンの kisui serve が DB につなぐ）。
+ * DB のタブの行（#347）。名前は、付けた名前、無ければ App が知らせた名前（接続の名前）。マシンは、接続を書いたマシン（そのマシンの kisui serve が DB につなぐ）。
  * 名前を付けたときは、2 行目に接続の名前を出す。
  */
 function dbItem(r: DbRef, ctx: RowContext): TabItem {
   const health = ctx.healthOf(r.target);
   const machine = ctx.labelOf(r.target);
+  const key = refKey(r);
+  const auto = ctx.appTitleOf(key);
   return {
-    key: refKey(r),
+    key,
     kind: "db",
     tab: r.id,
-    title: r.name || dbRefLabel(r),
-    path: r.name ? dbRefLabel(r) : "",
-    tip: T("dbTab.tip", { connection: dbRefLabel(r), machine }),
+    title: r.name || auto,
+    path: r.name ? auto : "",
+    tip: T("dbTab.tip", { connection: auto, machine }),
     incognito: false,
     machine: { name: machine, color: ctx.colorOf(r.target), health },
     health,

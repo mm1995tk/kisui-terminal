@@ -96,6 +96,7 @@ function rowsOf(
     labelOf: machineLabel,
     colorOf: (t) => group(t).color,
     healthOf: (t) => group(t).health,
+    appTitleOf: () => "",
   });
 }
 
@@ -635,6 +636,7 @@ describe("gwsRows", () => {
       labelOf: machineLabel,
       colorOf: () => "#000",
       healthOf: (t) => groups.find((g) => g.target === t)!.health,
+      appTitleOf: () => "",
     });
     assert.equal(r.band.focused, true);
     assert.deepEqual(
@@ -691,6 +693,7 @@ describe("gwsRows", () => {
       labelOf: machineLabel,
       colorOf: () => "#000",
       healthOf: () => "up",
+      appTitleOf: () => "",
     });
     assert.equal(rows.length, 1);
     const [r] = rows;
@@ -717,6 +720,7 @@ describe("gwsRows", () => {
       labelOf: machineLabel,
       colorOf: () => "#000",
       healthOf: () => "up",
+      appTitleOf: () => "",
     });
     assert.equal(r2.tabs.shown, JSON.stringify(["b", "t1"]));
     assert.equal(r2.band.focused, false);
@@ -768,6 +772,7 @@ describe("gwsRows", () => {
         labelOf: machineLabel,
         colorOf: () => "#000",
         healthOf: () => "up",
+        appTitleOf: () => "",
       });
       return r.tabs;
     };
@@ -800,6 +805,7 @@ describe("gwsRows", () => {
       labelOf: machineLabel,
       colorOf: () => "#000",
       healthOf: () => "up",
+      appTitleOf: () => "",
     });
     assert.deepEqual(
       rows.map((r) => [r.gws, r.target, r.band.id, r.band.title]),
@@ -1006,22 +1012,17 @@ describe("rowNear（行に出なくなった・閉じたワークスペースか
 
 describe("DB のタブの行（#347）", () => {
   const lists = { a: [ws({ id: "a1", root: "/a1" })] };
-  const db = (id: string, name?: string, variant?: string) =>
+  const db = (id: string, name?: string) =>
     ({
       kind: "db",
       id,
       target: "b",
       connection: "prod",
-      ...(variant ? { variant } : {}),
       ...(name ? { name } : {}),
     }) as const;
-  function rows(
-    views: Record<string, string>,
-    name?: string,
-    variant?: string,
-  ): Row[] {
+  function rows(views: Record<string, string>, name?: string): Row[] {
     let s = addWorkspace(EMPTY_GWS, "a", "a1", "a1", "g1");
-    s = addDb(s, "g1", db("d1", name, variant));
+    s = addDb(s, "g1", db("d1", name));
     s = addEmptyWorkspace(s, "", "g2");
     s = addDb(s, "g2", db("d2"));
     const groups = buildSidebar(["a", "b"], {}, lists, null, {});
@@ -1034,10 +1035,11 @@ describe("DB のタブの行（#347）", () => {
       labelOf: (t) => `M-${t}`,
       colorOf: (t) => `#${t}`,
       healthOf: (t) => (t === "b" ? "up" : "down"),
+      appTitleOf: (key) => (key === dbKey("d1") ? "prod" : ""),
     });
   }
 
-  it("名前は接続の名前（付けた名前があればそれで、2 行目に接続の名前）。マシンは接続を書いたマシン", () => {
+  it("名前は App が知らせた名前（付けた名前があればそれで、2 行目に App の名前）。マシンは接続を書いたマシン", () => {
     const item = rows({})[0].tabs.items[1];
     assert.equal(item.kind, "db");
     assert.equal(item.key, dbKey("d1"));
@@ -1047,14 +1049,6 @@ describe("DB のタブの行（#347）", () => {
     assert.equal(item.tip, "M-b の prod");
     const named = rows({}, "main")[0].tabs.items[1];
     assert.deepEqual([named.title, named.path], ["main", "prod"]);
-  });
-
-  it("環境の変種のある接続は、名前が「接続 (変種)」", () => {
-    const item = rows({}, undefined, "stg")[0].tabs.items[1];
-    assert.equal(item.title, "prod (stg)");
-    assert.equal(item.tip, "M-b の prod (stg)");
-    const named = rows({}, "main", "stg")[0].tabs.items[1];
-    assert.deepEqual([named.title, named.path], ["main", "prod (stg)"]);
   });
 
   it("出しているタブ：views が DB のタブならそれ。ターミナルのタブが無いワークスペースは DB のタブ", () => {

@@ -6,7 +6,7 @@
 // - ターミナルは、Main Window と同じ部品（apps/terminal/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
 // - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（pages.ts）。URL バーなどの部品は、まだ無い。
-// - DB は、Main Window の画面が持つ中身を描く（DbPane.tsx）。
+// - DB は、Main Window の画面が持つ中身を描く（apps/db/ui/DetachedDbApp.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
 // そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。
 // ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモードは、Main Window と同じ Shortcut（detachedKeys.ts）。
@@ -51,6 +51,7 @@ import {
   createDetachedTab,
   type DetachedTabOs,
 } from "../../features/workspaces/detachedTabScreen.ts";
+import { createAppStates } from "../../features/apps/states.ts";
 import { labelOf } from "../../features/sessions/machines.ts";
 import { paneKey } from "../../features/workspaces/mixed.ts";
 import { browserKey, dbKey, termKey } from "../../features/workspaces/model.ts";
@@ -70,7 +71,8 @@ import { TerminalWindow } from "#apps/terminal/ui/TerminalWindow.tsx";
 import type { AppOutside, AppViews } from "../modules/apps/view.ts";
 import type { RunningPane } from "#apps/terminal/features/group.ts";
 import { CloseCard } from "../modules/closing/CloseCard.tsx";
-import { DbPane } from "./DbPane.tsx";
+import { DetachedDbApp } from "#apps/db/ui/DetachedDbApp.tsx";
+import { TabAppPane } from "../modules/apps/TabAppPane.tsx";
 import { DetachedAppPane } from "./DetachedAppPane.tsx";
 import {
   DETACHED_MENU_HEIGHT,
@@ -280,6 +282,8 @@ export function DetachedWindowPage(props: {
     focusActive();
     return g.activeId;
   }
+  // この Window に出している App の知らせ（ペインの Dialog の図に、名前を出す）
+  const appStates = createAppStates();
   const tabPanes = createTabPanes({
     workspaces: tab.workspaces,
     browserTabs: tab.browserTabs,
@@ -295,6 +299,7 @@ export function DetachedWindowPage(props: {
     splitTerminal,
     closePage: tab.closePage,
     labelOf: (target) => tab.machineOf(target)?.label ?? labelOf([], target),
+    appTitleOf: appStates.titleOf,
     focusTerminal: () => queueMicrotask(focusActive),
   });
   const resize = createDetachedPanes({ panes: tabPanes, focusActive });
@@ -410,7 +415,19 @@ export function DetachedWindowPage(props: {
     mapArray(keysOf("db"), (id): PaneContent => ({
       id: dbKey(id),
       render: (view) => (
-        <DbPane os={os.db(id)} view={view} machine={dbMachine(id)} />
+        <TabAppPane
+          app={(p) => (
+            <DetachedDbApp
+              {...p}
+              os={os.db(id)}
+              tell={(m) => appStates.tell(dbKey(id), m)}
+            />
+          )}
+          kind="db"
+          id={id}
+          view={view}
+          machine={dbMachine(id)}
+        />
       ),
     })),
   );

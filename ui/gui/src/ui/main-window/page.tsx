@@ -48,7 +48,7 @@ import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
-import { APP_VIEWS } from "./content/apps/registry.ts";
+import { APP_VIEWS, tabAppsOf } from "./content/apps/registry.tsx";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
 import {
@@ -281,7 +281,7 @@ function MainWindow(props: {
       },
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
       focusUrlBar: () => focusUi.focusUrlBar(),
-      focusDbTree: () => appSide.focus(),
+      focusAppSide: () => appSide.focus(),
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       copyToClipboard,
       dismissLastNotice: () => notices().at(-1)?.dismiss?.(),
@@ -290,6 +290,7 @@ function MainWindow(props: {
 
   // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
+  const tabApps = tabAppsOf({ db });
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
   const termLayout = () => {
     const t = tabPanes.shown();
@@ -310,6 +311,7 @@ function MainWindow(props: {
     sidebarOpen: resize.sidebarOpen,
     openSidebar: () => resize.changeSidebarOpen(true),
     walking: workspaces.walking,
+    focusPane: focusTerminal,
   });
   const focusUi = createFocus({
     els,
@@ -445,11 +447,11 @@ function MainWindow(props: {
           emptyTabs={emptyTabs}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
+          tabApps={tabApps}
           discardAsked={asks.discarding()}
           focus={workspaces.focus}
           browserTabs={browserTabs}
           pages={pages}
-          db={db}
           proxy={proxy}
           connected={(target) =>
             sessions.states()[target]?.kind === "connected"
@@ -498,7 +500,7 @@ function MainWindow(props: {
         labelOf={sessions.labelOf}
         connected={(t) => sessions.states()[t]?.kind === "connected"}
         mac={IS_MAC}
-        onFocusDbTree={() => appSide.focus()}
+        onFocusAppSide={() => appSide.focus()}
         onDetach={() => commands.runCommand({ id: "tab.detach" })}
         shownBrowserTab={pages.shownBrowserTab}
         runBrowser={commands.runBrowserOn}

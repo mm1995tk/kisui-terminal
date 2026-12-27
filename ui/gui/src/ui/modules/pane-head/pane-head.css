@@ -67,6 +67,20 @@
   text-overflow: ellipsis;
 }
 
+/* 帯の、App の部分。kisui の部分（マシンの名前・記録の印）の残りの幅を全部使い、狭ければ先に縮む。
+   App は Solid の Portal で描くので、Portal が作る入れ物は、並べ方に関わらせない */
+.pane-head-app {
+  display: flex;
+  flex: 1;
+  gap: inherit;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+}
+.pane-head-app > div {
+  display: contents;
+}
+
 /* 帯に置くボタン（DB の Run）。帯に収まる高さにする */
 .pane-head .button {
   flex: none;

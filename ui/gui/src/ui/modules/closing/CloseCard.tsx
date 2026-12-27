@@ -23,7 +23,13 @@ export function CloseCard(props: {
   onNo: () => void;
 }): JSX.Element {
   const label = () => T(`closeCard.${props.what}`);
-  const title = () => (props.loss ? T(`closeCard.${props.loss}`) : label());
+  const title = () => {
+    const { loss } = props;
+    if (!loss) return label();
+    return typeof loss === "object"
+      ? T("closeCard.held", { what: loss.name })
+      : T(`closeCard.${loss}`);
+  };
   const yes = () => {
     if (!props.loss) return T("closeCard.yes");
     return T(
@@ -36,7 +42,9 @@ export function CloseCard(props: {
     // 名前の無いペイン（失うものは、動いているプログラムだけ）
     if (!name && props.loss === "running")
       return T("closeCard.running.unnamed");
-    return T(`closeCard.${props.loss}.text`, { name });
+    return typeof props.loss === "object"
+      ? T("closeCard.held.text", { name, what: props.loss.what })
+      : T(`closeCard.${props.loss}.text`, { name });
   };
   return (
     <ConfirmCard

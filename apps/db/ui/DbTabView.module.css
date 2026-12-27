@@ -1,4 +1,4 @@
-/* DB のタブ（#347。DbTabView.tsx）の中身。置かれた Pane いっぱいに広がる（枠は、置く側の .pane） */
+/* DB のタブ（#347。DbTabView.tsx）の中身。上の端の帯の下の、置かれた所いっぱいに広がる（枠と帯は kisui が描く） */
 .root {
   position: absolute;
   inset: 0;
@@ -10,7 +10,16 @@
   line-height: var(--leading-text);
 }
 
-/* SQL の入力欄と結果の表。上の帯（PaneHead）は地を透かすので、地はここで塗る */
+/* 帯に出す接続の名前 */
+.connection {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+}
+
+/* SQL の入力欄と結果の表。上の帯は地を透かすので、地はここで塗る */
 .query {
   box-sizing: border-box;
   flex: 1;

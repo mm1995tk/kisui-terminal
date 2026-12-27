@@ -109,7 +109,12 @@ function setup(
     browser: true,
     granted: () => opts.granted === true,
     anyAskEach: () => opts.askEach === true,
-    hasUnrunSql: (id) => id === opts.unrun,
+    appStates: {
+      lossOf: (key) =>
+        opts.unrun !== undefined && key === dbKey(opts.unrun)
+          ? { name: "unexecuted SQL", what: "SQL" }
+          : undefined,
+    },
     tabs: {
       activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]),
       closeContent: (ref) => calls.push(["closeContent", refKey(ref)]),

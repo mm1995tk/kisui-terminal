@@ -400,7 +400,7 @@ export const ja: Record<Key, string> = {
   "closeCard.pane": "Close the pane?",
   "closeCard.running": "End the running programs?",
   "closeCard.unsaved": "Discard unsaved changes?",
-  "closeCard.sql": "Discard the unexecuted SQL?",
+  "closeCard.held": "Discard the {what}?",
   "closeCard.yes": "Close",
   "closeCard.yes.end": "End them and close",
   "closeCard.yes.discard": "Discard and close",
@@ -411,11 +411,10 @@ export const ja: Record<Key, string> = {
     "{name} でプログラムが動いています。閉じると、プログラムも終わります。",
   "closeCard.unsaved.text":
     "{name} のアプリに、保存していない変更があります。閉じると変更は消え、動いているプログラムも終わります。",
-  "closeCard.sql.text":
-    "{name} に、まだ実行していない SQL があります。閉じると消えます。",
+  "closeCard.held.text": "{name} に、{what} があります。閉じると消えます。",
   "closeLoss.running": "動いているプログラムも終わります",
   "closeLoss.unsaved": "保存していない変更が消えます",
-  "closeLoss.sql": "まだ実行していない SQL が消えます",
+  "closeLoss.held": "{what} が消えます",
   "transfer.kind.regular": "ファイル",
   "transfer.kind.directory": "ディレクトリ",
   "transfer.kind.symlink": "リンク",
@@ -917,8 +916,8 @@ export const ja: Record<Key, string> = {
     "「{name}」という名前か id の Workspace がありません",
   "tabCli.err.unsaved":
     "Tab「{tab}」のアプリに、保存していない変更があるので、閉じませんでした。kisui tab close --force で、変更を捨てて閉じます。",
-  "tabCli.err.sql":
-    "Tab「{tab}」に、まだ実行していない SQL があるので、閉じませんでした。kisui tab close --force で、SQL を捨てて閉じます。",
+  "tabCli.err.held":
+    "Tab「{tab}」に、{what} があるので、閉じませんでした。kisui tab close --force で、それを捨てて閉じます。",
   "tabCli.err.running":
     "Tab「{tab}」でプログラムが動いているので、閉じませんでした。kisui tab close --force で、プログラムを終わらせて閉じます。",
   "tabCli.err.askEach":
@@ -967,8 +966,8 @@ export const ja: Record<Key, string> = {
     "Workspace「{name}」には、{from} の Pane から届かない Tab があるので、閉じませんでした。Workspace を閉じると、中の Tab が全部閉じます。Window で閉じるよう、ユーザーに頼んでください。",
   "wsCli.err.unsaved":
     "Workspace「{name}」のアプリに、保存していない変更があるので、閉じませんでした。kisui workspace close --force で、変更を捨てて、Workspace と中の Tab を閉じます。",
-  "wsCli.err.sql":
-    "Workspace「{name}」の Database tab に、まだ実行していない SQL があるので、閉じませんでした。kisui workspace close --force で、SQL を捨てて、Workspace と中の Tab を閉じます。",
+  "wsCli.err.held":
+    "Workspace「{name}」の Tab に、{what} があるので、閉じませんでした。kisui workspace close --force で、それを捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
   "wsCli.err.closeFocus":
@@ -1523,7 +1522,8 @@ export const ja: Record<Key, string> = {
   "db.summary.truncatedCells": "長い値の一部を切りました",
   "db.summary.range": "{from}〜{to} 行目",
   "db.summary.more": "続きは次のページ",
-  "db.detached": "このタブは Detached Window に出しています",
+  "db.unrun.name": "unexecuted SQL",
+  "db.unrun": "まだ実行していない SQL",
   "db.detachedCopyFailed":
     "コピーできませんでした。タブを Main Window に戻すとコピーできます。",
   "db.view.label": "DB のタブ：{connection}",

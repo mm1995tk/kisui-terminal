@@ -19,14 +19,12 @@
   min-height: 0;
 }
 
-.detached-page,
-.detached-db {
+.detached-page {
   position: absolute;
   box-sizing: border-box;
 }
 
-.detached-page[hidden],
-.detached-db[hidden] {
+.detached-page[hidden] {
   display: none;
 }
 

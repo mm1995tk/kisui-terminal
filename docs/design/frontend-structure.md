@@ -45,7 +45,7 @@ ui/gui/src/
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
-        apps/registry.ts    # App の名前 → 画面の部品（App を足すときに直すのはここ）
+        apps/registry.tsx    # App の名前 → 画面の部品（App を足すときに直すのはここ）
       sessions/             # 接続先を足す・管理する・認証の Dialog
       workspaces/           # 作る・閉じる・タブを移すときの Dialog
       tab-window/           # ペインの Dialog（リーダーの p）と、App の Dialog（リーダーの a）。どの App に、どの Dialog があるかの表（Dialog は `apps/` の中）
@@ -58,7 +58,7 @@ ui/gui/src/
       commands/             # リーダーの案内
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
       page.tsx              # 入口。Main Window の画面が渡す並びのとおりに、Pane を並べる
-      PagePane.tsx・DbPane.tsx # ブラウザのページ・DB の Pane
+      PagePane.tsx          # ブラウザのページの Pane
       terminalEnv.ts        # ターミナルのペインに渡す、この画面でできること（TerminalEnv）
     utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
       clipboard/

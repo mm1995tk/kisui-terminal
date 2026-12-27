@@ -12,6 +12,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  untrack,
   type Accessor,
   type JSX,
 } from "solid-js";
@@ -24,12 +25,10 @@ import { renamePanes, type PaneLayout } from "../../../panes/tree.ts";
 import type { Bookmarks } from "#apps/browser/features/bookmarksStore.ts";
 import type { Pages } from "#apps/browser/features/pages.ts";
 import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
 import {
   browserKey,
-  dbKey,
-  dbLabel,
   emptyKey,
+  refKey,
   termKey,
   type TabRef,
 } from "../../../features/workspaces/model.ts";
@@ -67,12 +66,12 @@ import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
 import { FileView } from "#apps/media/ui/FileView.tsx";
 import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
+import { TabAppPane } from "../../modules/apps/TabAppPane.tsx";
+import type { TabApps } from "../../modules/apps/tabApp.ts";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
 import type { WindowEls } from "../els.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { EmptyTab } from "./EmptyTab.tsx";
-import { DbTabView } from "#apps/db/ui/DbTabView.tsx";
-import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
@@ -95,13 +94,14 @@ export function ContentArea(props: {
   detached: (ref: TabRef) => boolean;
   /** App のペインを描く部品（App の名前 → 部品） */
   appViews: AppViews;
+  /** Tab に置く App（種類 → 描く部品） */
+  tabApps: TabApps;
   /** 保存していないものを捨てて閉じてよいかを、聞いている間か */
   discardAsked: boolean;
   /** 今いるワークスペースで最後に使ったターミナルのタブ（無ければ null） */
   focus: Accessor<WorkspaceFocus | null>;
   browserTabs: BrowserTabs;
   pages: Pages;
-  db: DbTabs;
   /** プロキシのパネル（#409） */
   proxy: Proxy;
   /** マシンにつながっているか */
@@ -123,7 +123,7 @@ export function ContentArea(props: {
   setFocusError: ReportProblem;
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
-  const { terminals, tabPanes, emptyTabs, pages, db } = props;
+  const { terminals, tabPanes, emptyTabs, pages } = props;
   const { groupOf, termDetached, readExtra, appPort, appTerminal } = terminals;
   const { focusTerminal } = props.focusUi;
   // ターミナルのペインが、この画面に頼むこと（Main Window では、OS のクリップボード・ファイル転送・OS の通知と、人に聞く Dialog が使える）
@@ -155,7 +155,7 @@ export function ContentArea(props: {
     store: ports.store,
   });
   /** 今の Tab に並んでいる、ページのタブの id */
-  const shownIds = (kind: "browser" | "db" | "empty") =>
+  const shownIds = (kind: "browser" | "empty") =>
     (tabPanes.shown()?.refs ?? []).flatMap((r) =>
       r.kind === kind ? r.id : [],
     );
@@ -217,26 +217,46 @@ export function ContentArea(props: {
       }),
     ),
   );
-  const dbContents = createMemo(
-    mapArray(
-      () => shownIds("db"),
-      (id): PaneContent => ({
-        id: dbKey(id),
-        render: (view) => (
-          <Show
-            when={!db.detachedOf(id)}
-            fallback={<NotePane view={view} text={T("db.detached")} />}
-          >
-            <DbPane
-              id={id}
-              view={view}
-              db={db}
-              machineOf={props.machineOf}
-              onLeaveSide={focusTerminal}
-            />
-          </Show>
+  /** 今の Tab に並んでいる、登録した App（content/apps/registry.tsx） */
+  const shownApps = createMemo(
+    () =>
+      new Map(
+        (tabPanes.shown()?.refs ?? []).flatMap((r) =>
+          r.kind !== "term" && props.tabApps[r.kind]
+            ? [[refKey(r), r] as const]
+            : [],
         ),
-      }),
+      ),
+  );
+  /** 登録した App の Pane。App が何かは知らず、枠と帯を描き、中とサイドバーの場所を渡す */
+  const appContents = createMemo(
+    mapArray(
+      () => [...shownApps().keys()],
+      (key): PaneContent => {
+        // 出している間、種類・マシンは替わらない
+        const ref = untrack(shownApps).get(key)!;
+        return {
+          id: key,
+          render: (view) => (
+            <Show
+              when={!props.detached(ref)}
+              fallback={<NotePane view={view} text={T("terminal.detached")} />}
+            >
+              <TabAppPane
+                app={props.tabApps[ref.kind]!}
+                kind={ref.kind}
+                id={ref.id}
+                view={view}
+                machine={
+                  "target" in ref && ref.target !== undefined
+                    ? props.machineOf(ref.target)
+                    : undefined
+                }
+              />
+            </Show>
+          ),
+        };
+      },
     ),
   );
   /** 空のタブに出す画面（まだ中身が無いので、中に作る Pane の種類を選ばせる） */
@@ -369,7 +389,7 @@ export function ContentArea(props: {
         r.kind === "term" ? terminalsOf(r.target, r.ws) : [],
       ),
       ...pageContents(),
-      ...dbContents(),
+      ...appContents(),
       ...emptyContents(),
       ...offline(),
     ];
@@ -503,84 +523,6 @@ function withOffline(
     const key = leafRef(leaf);
     return offline.includes(key) ? key : leaf;
   });
-}
-
-/** DB のタブ 1 つの Pane（#347）。 */
-function DbPane(props: {
-  id: string;
-  view: PaneView;
-  db: DbTabs;
-  /** 帯に出すマシン（ContentArea の machineOf） */
-  machineOf: (target: string) => PaneMachine | undefined;
-  /** サイドバーの木で Esc を押した（キーを SQL の入力欄に戻す） */
-  onLeaveSide: () => void;
-}): JSX.Element {
-  // Pane が出ている間、タブは同じ
-  const { id, db, view } = props;
-  const ref = () => db.refOf(id);
-  return (
-    <div
-      class="pane db-pane"
-      style={view.place()}
-      hidden={view.hidden()}
-      data-active={view.active() ? "" : undefined}
-      onFocusIn={view.onFocus}
-      onMouseDown={view.onFocus}
-    >
-      <DbTabView
-        connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
-        machine={props.machineOf(ref()?.target ?? "")}
-        mac={IS_MAC}
-        sql={db.draftOf(id)}
-        onSql={(sql) => db.setDraft(id, sql)}
-        run={db.runOf(id)}
-        onRun={(text, from, to, into) =>
-          void db.runSelection(id, text, from, to, into)
-        }
-        onPage={(step) => void db.stepPage(id, step)}
-        onSort={(column) => void db.sortBy(id, column)}
-        onCancel={() => db.cancel(id)}
-        onCopyCells={db.copyCells}
-        onResult={(tab) => db.showResult(id, tab)}
-        onStepResult={(step) => db.stepResultTab(id, step)}
-        onCloseResult={(tab) => void db.closeResult(id, tab)}
-        onKeepResult={(tab) => db.keepResult(id, tab)}
-        elevated={db.elevatedOf(id)}
-        completion={{
-          dialect: db.catalogOf(id).kind ?? "postgres",
-          catalog: db.catalogOf(id).catalog,
-          defaultSchema:
-            db.defaultSchemaOf(id) ?? db.catalogOf(id).catalog?.defaultSchema,
-        }}
-        structure={db.structureOf(id)}
-        onView={(v) => void db.showView(id, v)}
-        focusRef={view.focusRef}
-      />
-      <Show when={view.sidebar}>
-        {(sidebar) => (
-          <DbSide
-            sidebar={sidebar()}
-            tree={{
-              get catalog() {
-                return db.catalogOf(id);
-              },
-              get expanded() {
-                return db.expandedOf(id);
-              },
-              onToggle: (node, open) => db.toggleNode(id, node, open),
-              onPreview: (schema, table) => db.previewTable(id, schema, table),
-              get chosenSchema() {
-                return db.defaultSchemaOf(id);
-              },
-              onSchema: (option) => db.setDefaultSchema(id, option),
-              onReload: () => void db.reloadCatalog(id),
-              onLeave: () => props.onLeaveSide(),
-            }}
-          />
-        )}
-      </Show>
-    </div>
-  );
 }
 
 /**

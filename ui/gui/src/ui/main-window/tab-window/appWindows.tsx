@@ -18,8 +18,8 @@ export interface AppWindowProps {
   connected: (target: string) => boolean;
   /** macOS か */
   mac: boolean;
-  /** サイドバーの DB の木にキーを向ける */
-  onFocusDbTree: () => void;
+  /** App がサイドバーに出しているものにキーを向ける */
+  onFocusAppSide: () => void;
   /** キーを向けているブラウザのペイン */
   shownBrowserTab: Parameters<typeof BrowserWindow>[0]["shown"];
   /** ブラウザのページに操作を行う（features/commands/run.ts の runBrowserOn） */
@@ -42,7 +42,7 @@ const APP_WINDOWS: Partial<
       labelOf={props.labelOf}
       connected={props.connected}
       mac={props.mac}
-      onFocusTree={props.onFocusDbTree}
+      onFocusTree={props.onFocusAppSide}
       onClose={props.onClose}
     />
   ),

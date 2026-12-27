@@ -125,11 +125,6 @@ body {
   margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
 }
 
-/* DB のタブの Pane（ContentArea.tsx）。場所は Pane の土台が決め、中身（apps/db/ui/DbTabView.tsx）がいっぱいに広がる */
-.db-pane {
-  position: absolute;
-}
-
 /* 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。ContentArea.tsx の NotePane） */
 .note-pane {
   position: absolute;

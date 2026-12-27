@@ -72,8 +72,8 @@ export interface CommandUi {
   openKeyList(): void;
   /** URL バー（新しいタブのページなら検索欄）にキーを向ける */
   focusUrlBar(): void;
-  /** サイドバーの DB のタブの木にキーを向ける（#374。閉じているサイドバーは開く） */
-  focusDbTree(): void;
+  /** App がサイドバーに出しているもの（DB の木など）にキーを向ける（#374。閉じているサイドバーは開く） */
+  focusAppSide(): void;
   /** ページから押したときに覚えた「キーを戻す先」を捨てる */
   forgetPageReturn(): void;
   /** OS のクリップボードに入れ、書けたときだけ「コピーしました」を出す */
@@ -445,7 +445,7 @@ export function createCommandRunner(deps: {
         }
         // db.tree は木にキーを向ける（キーだけで j k と Enter に移れる。閉じているサイドバーは開く）。入力欄へは木の Esc で戻る
         if (c.id === "db.tree") {
-          ui.focusDbTree();
+          ui.focusAppSide();
           break;
         }
         if (c.id === "db.refresh") {

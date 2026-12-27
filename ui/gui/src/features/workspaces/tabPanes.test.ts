@@ -160,6 +160,7 @@ function setup(tree?: PaneLayout) {
       },
       closePage: (ref: PageRef) => void calls.push(`closePage ${ref.id}`),
       labelOf: (target) => target,
+      appTitleOf: (key) => (key === D ? "main" : ""),
       focusTerminal: () => void calls.push("focus"),
     });
   });

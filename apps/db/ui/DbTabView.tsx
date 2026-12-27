@@ -1,5 +1,5 @@
 // DB のタブ（#347）を出している間に、右のペインに出す画面。グリッドの場所すべてを覆う（ブラウザのページ・空のワークスペースの画面と同じ）。
-// Main Window と、Detached Window（#611。ui/detached-window/DbPane.tsx）の両方が使う。
+// Main Window と、Detached Window（#611。DetachedDbApp.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は apps/db/features/controller.ts が持ち、ここは出すことと入力だけ。
 // スキーマとテーブルの木は、Main Window のサイドバーに出す（#348・#374。apps/db/ui/tree/DbTree.tsx）。
@@ -15,6 +15,8 @@ import {
   Switch,
   type JSX,
 } from "solid-js";
+
+import { Portal } from "solid-js/web";
 
 import type { DbResultTab, DbRun, RunInto } from "../features/controller.ts";
 import { dbEditorKey, dbResultKey, dbResultTabKey } from "../features/keys.ts";
@@ -52,9 +54,7 @@ import {
   type CellRange,
 } from "../features/selection.ts";
 import type { SqlCompletionSource } from "../features/sqlCompletion.ts";
-import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { Button } from "#ui-kit/components/Button.tsx";
-import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";
@@ -63,8 +63,8 @@ import styles from "./DbTabView.module.css";
 export function DbTabView(props: {
   /** 接続の名前（そのマシンの [[db.connections]] の name。環境の変種があれば `接続 (変種)`。t r で付けたタブの名前ではない） */
   connection: string;
-  /** 接続のマシン（見分ける相手がいなければ undefined） */
-  machine: PaneMachine | undefined;
+  /** 上の端の帯の、App の部分。接続の名前・強めている権限・Run を描く */
+  bar: HTMLElement;
   /** macOS か（実行のキーの書き方と判定） */
   mac: boolean;
   /** 入力欄の SQL */
@@ -195,9 +195,11 @@ export function DbTabView(props: {
       class={styles.root}
       role="region"
       aria-label={T("db.view.label", { connection: props.connection })}
-      data-place="db"
     >
-      <PaneHead machine={props.machine} name={props.connection}>
+      <Portal mount={props.bar}>
+        <span class={styles.connection} title={props.connection}>
+          {props.connection}
+        </span>
         <Show when={(props.elevated ?? []).length > 0}>
           <span class={styles.elevated} role="status">
             {(props.elevated ?? []).join(" · ")}
@@ -219,7 +221,7 @@ export function DbTabView(props: {
             {T("db.view.cancel")}
           </Button>
         </Show>
-      </PaneHead>
+      </Portal>
       <div ref={query} class={styles.query}>
         <SqlEditor
           ref={(v) => (editor = v)}

@@ -55,7 +55,6 @@ import {
   type DisplayTab,
 } from "./mixed.ts";
 import {
-  dbRefLabel,
   gwsOfTerm,
   refKey,
   shownTabKey,
@@ -101,6 +100,8 @@ export function createTabPanes(deps: {
   ) => Promise<string | undefined>;
   /** マシンの名前 */
   labelOf: (target: string) => string;
+  /** Tab に置いた App（key は refKey）が知らせた名前。無ければ空 */
+  appTitleOf: (key: string) => string;
   /** ページのタブ（ブラウザ・DB・空のタブ）を閉じる */
   closePage: (ref: PageRef) => void;
   /** キーを向けている Pane にキーを向ける */
@@ -452,7 +453,7 @@ export function createTabPanes(deps: {
           const title =
             r.name ??
             (r.kind === "db"
-              ? dbRefLabel(r)
+              ? deps.appTitleOf(refKey(r))
               : tabs().tabs.find((b) => b.id === r.id)?.title);
           return [
             [

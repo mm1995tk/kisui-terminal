@@ -14,6 +14,7 @@ import {
 } from "./workspace-context/store.ts";
 import { T } from "../i18n/index.ts";
 import {
+  dbKey,
   dbRefLabel,
   dbTabsOf,
   displayName,
@@ -36,6 +37,7 @@ import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
 import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
 import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
 import type { SaveTextFile } from "#apps/db/features/export.ts";
+import { createAppStates } from "./apps/states.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
 import { createMascotStore } from "./mascot/mascotStore.ts";
@@ -298,6 +300,8 @@ export function createFeatures(deps: {
       return w ? band(w, false).title : "";
     },
   });
+  // Tab に置いた App の知らせ（名前と、閉じると失うもの）
+  const appStates = createAppStates();
   const workspaces = createWorkspaces({
     store,
     browser,
@@ -313,7 +317,7 @@ export function createFeatures(deps: {
     micTerm: (target, ws) => mic.recording(target, ws),
     micAlways: (target) => mic.alwaysAllowed(target),
     detached: (ref) => detachMade()?.isDetached(ref) ?? false,
-    hasUnrunSql: (id) => db.hasUnrunSql(id),
+    appStates,
   });
   const db = createDbTabs({
     store,
@@ -326,8 +330,13 @@ export function createFeatures(deps: {
     copyToClipboard: (text) => ui.copyToClipboard(text),
     showToast: (text) => ui.showToast(text),
     configDb: ports.dbConfig,
-    detached: (id) => dbRelay?.holder(id) !== undefined,
+    tell: (id, m) => appStates.tell(dbKey(id), m),
   });
+  createEffect(() =>
+    appStates.keep(
+      new Set(workspaces.gws().list.flatMap((g) => g.tabs.map(refKey))),
+    ),
+  );
   const openTab = createPaneOpen({
     browser,
     sessions,
@@ -387,6 +396,7 @@ export function createFeatures(deps: {
     browserTabs,
     pages,
     db,
+    appStates,
     setFocusError,
     focusTerminal,
     revealSidebar: () => ui.revealSidebar(),
@@ -414,6 +424,7 @@ export function createFeatures(deps: {
     splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
     closePage: (ref) => void tabs.closePage(ref),
     labelOf: sessions.labelOf,
+    appTitleOf: appStates.titleOf,
     focusTerminal,
   });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
@@ -789,7 +800,7 @@ export function createFeatures(deps: {
       gws: workspaces.gws,
       rows: workspaces.rows,
       tabs,
-      hasUnrunSql: db.hasUnrunSql,
+      appStates,
       browser,
       granted: paneGrantActive,
       anyAskEach,
@@ -800,7 +811,7 @@ export function createFeatures(deps: {
       rows: workspaces.rows,
       workspaces,
       tabs,
-      hasUnrunSql: db.hasUnrunSql,
+      appStates,
       browser,
       granted: paneGrantActive,
       anyAskEach,
@@ -884,6 +895,7 @@ export function createFeatures(deps: {
     updates,
     mascot,
     settings,
+    appStates,
     sessions,
     terminals,
     termRelay,
