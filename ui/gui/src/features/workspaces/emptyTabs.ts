@@ -10,8 +10,8 @@
 import { batch, createEffect, untrack } from "solid-js";
 
 import type { What } from "../serve-panes/paneMap.ts";
-import type { DbTabs } from "#apps/db/features/controller.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { PageTabs } from "../apps/pageTabs.ts";
+import type { TabPicker } from "../apps/tabPicker.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { T } from "../../i18n/index.ts";
@@ -61,8 +61,8 @@ export function createEmptyTabs(deps: {
     | "closePage"
     | "shownEmptyTab"
   >;
-  browserTabs: Pick<BrowserTabs, "tabs">;
-  db: Pick<DbTabs, "openPicker">;
+  pageTabs: Pick<PageTabs, "list">;
+  db: TabPicker;
   /** 内蔵ブラウザを使えるか */
   browser: boolean;
 }) {
@@ -115,7 +115,7 @@ export function createEmptyTabs(deps: {
   const usualOrigin = (g: Gws) =>
     browserOriginOf(
       g,
-      deps.browserTabs.tabs().tabs,
+      deps.pageTabs.list(),
       deps.workspaces.currentTarget() ?? LOCAL,
     );
 

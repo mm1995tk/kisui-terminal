@@ -11,7 +11,7 @@ import {
   untrack,
 } from "solid-js";
 
-import { EMPTY_TABS, type TabsState } from "#apps/browser/features/tabs.ts";
+import type { PageTab } from "../apps/pageTabs.ts";
 import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { Batcher } from "../batcher.ts";
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
@@ -57,9 +57,11 @@ export function createDetachedTab(deps: {
     deps.client ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const [gws, setGwsState] = createSignal<GwsState>(EMPTY_GWS);
-  const [tabs, setTabs] = createSignal<TabsState>(EMPTY_TABS);
+  const [tabs, setTabs] = createSignal<
+    readonly Pick<PageTab, "id" | "title">[]
+  >([]);
   const shownPages = createShownPages({
-    hasBrowser: (id) => tabs().tabs.some((t) => t.id === id),
+    hasBrowser: (id) => tabs().some((t) => t.id === id),
   });
   const [machines, setMachines] = createSignal<DetachedTabState["machines"]>(
     {},
@@ -127,19 +129,16 @@ export function createDetachedTab(deps: {
           ],
         }),
       );
-      setTabs({
-        tabs: pages.flatMap((r) =>
+      setTabs(
+        pages.flatMap((r) =>
           r.kind === "browser"
             ? {
                 id: r.id,
-                target: "",
-                workspace: HERE,
-                url: "",
                 title: s.titles[r.id] ?? "",
               }
             : [],
         ),
-      });
+      );
       // 出しているページが閉じたら、ターミナル。ターミナルが無ければ、残っているページ
       const shown = !came
         ? untrack(shownPages.views)[HERE]
@@ -193,7 +192,7 @@ export function createDetachedTab(deps: {
         if (term) setGws((s) => setActiveTerm(s, term.target, term.ws));
       },
     },
-    browserTabs: { tabs },
+    pageTabs: { list: tabs },
     shownPages,
     /** 出している Tab の中身（まだ届いていなければ空） */
     refs: () => currentGws()?.tabs ?? [],

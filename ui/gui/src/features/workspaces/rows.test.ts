@@ -91,6 +91,7 @@ function rowsOf(
     groups,
     workspaces: lists,
     focus,
+    pageNameOf: (t) => t.title,
     browser: new Map(),
     views: {},
     labelOf: machineLabel,
@@ -619,6 +620,7 @@ describe("gwsRows", () => {
       groups,
       workspaces: { a: [lists.a[0]] },
       focus: { target: "a", id: "a1" },
+      pageNameOf: (t) => t.title,
       browser: new Map([
         [
           "t1",
@@ -685,6 +687,7 @@ describe("gwsRows", () => {
       workspaces: { a: [lists.a[0]] },
       focus: { target: "a", id: "a1" },
       current: "g1",
+      pageNameOf: (t) => t.title,
       browser: new Map([
         ["t1", tab("t1")],
         ["t2", tab("t2")],
@@ -715,6 +718,7 @@ describe("gwsRows", () => {
       groups,
       workspaces: {},
       focus: null,
+      pageNameOf: (t) => t.title,
       browser: new Map([["t1", tab("t1")]]),
       views: {},
       labelOf: machineLabel,
@@ -756,6 +760,7 @@ describe("gwsRows", () => {
         groups: buildSidebar(["a"], up, { a: [lists.a[0]] }, null),
         workspaces: { a: [lists.a[0]] },
         focus: { target: "a", id: "a1" },
+        pageNameOf: (t) => t.title,
         browser: new Map([
           [
             "t1",
@@ -800,6 +805,7 @@ describe("gwsRows", () => {
       workspaces: { a: [lists.a[0]] },
       focus: { target: "a", id: "a1" },
       current: "g2",
+      pageNameOf: (t) => t.title,
       browser: new Map(),
       views: { g2: "gone" },
       labelOf: machineLabel,
@@ -1030,6 +1036,7 @@ describe("DB のタブの行（#347）", () => {
       groups,
       workspaces: lists,
       focus: null,
+      pageNameOf: (t) => t.title,
       browser: new Map(),
       views,
       labelOf: (t) => `M-${t}`,

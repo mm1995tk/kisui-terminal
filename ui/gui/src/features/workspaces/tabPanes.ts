@@ -20,7 +20,7 @@ import type {
   PaneLayout,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { PageTab } from "../apps/pageTabs.ts";
 import type { PaneClosed, TermGroup } from "../serve-panes/group.ts";
 import {
   paneCells,
@@ -82,7 +82,7 @@ export type TabPanes = ReturnType<typeof createTabPanes>;
 /** 今出している Tab の Pane の持ち物を作る。 */
 export function createTabPanes(deps: {
   workspaces: Pick<Workspaces, "gws" | "setGws" | "currentGws" | "enter">;
-  browserTabs: Pick<BrowserTabs, "tabs">;
+  pageTabs: { list(): readonly Pick<PageTab, "id" | "title">[] };
   /** ワークスペースごとに出しているページのタブ */
   shownPages: Pick<ShownPages, "hasBrowser" | "keyOf" | "show">;
   /** ターミナルのタブの Pane の並び（つながっていなければ undefined） */
@@ -109,7 +109,6 @@ export function createTabPanes(deps: {
   focusTerminal: () => void;
 }) {
   const { gws, setGws, currentGws, enter } = deps.workspaces;
-  const { tabs } = deps.browserTabs;
   const { shownPages } = deps;
   const { hasBrowser } = shownPages;
 
@@ -452,7 +451,7 @@ export function createTabPanes(deps: {
             r.name ??
             (r.kind === "db"
               ? deps.appTitleOf(refKey(r))
-              : tabs().tabs.find((b) => b.id === r.id)?.title);
+              : deps.pageTabs.list().find((b) => b.id === r.id)?.title);
           return [
             [
               refKey(r),

@@ -313,9 +313,8 @@ export function createFeatures(deps: {
     store,
     browser,
     sessions,
-    browserTabs,
+    pageTabs: browserTabs,
     shownPages,
-    closeTabView: ports.browser.closeTabView,
     setFocusError,
     focusTerminal,
     forgetPageReturn,
@@ -406,10 +405,9 @@ export function createFeatures(deps: {
   const tabs = createTabs({
     sessions,
     workspaces,
-    browserTabs,
+    pageTabs: browserTabs,
     shownPages,
     pages,
-    db,
     appStates,
     setFocusError,
     focusTerminal,
@@ -421,14 +419,14 @@ export function createFeatures(deps: {
     sessions,
     workspaces,
     tabs,
-    browserTabs,
+    pageTabs: browserTabs,
     db,
     browser,
   });
   // 今出している Tab の Pane（種類の違う Pane を並べた Tab も）。画面・ペインのコマンド・リサイズモードが使う
   const tabPanes = createTabPanes({
     workspaces,
-    browserTabs,
+    pageTabs: browserTabs,
     shownPages,
     groupOf: terminals.groupOf,
     termZoom: {
@@ -742,7 +740,7 @@ export function createFeatures(deps: {
   const beside = createBeside({
     sessions,
     workspaces,
-    browserTabs,
+    pageTabs: browserTabs,
     tabs,
     db,
     tabPanes,
@@ -771,7 +769,7 @@ export function createFeatures(deps: {
       const g = terminals.groupOf(target, ws);
       return g && (await g.add("down", term, opts)) ? g.activeId : undefined;
     },
-    browserTabs,
+    pageTabs: browserTabs,
     machineOfPage: pages.machineOf,
     setFocusError,
     focusTerminal,

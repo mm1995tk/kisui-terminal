@@ -146,7 +146,7 @@ function setup(tree?: PaneLayout) {
           if (t) setGws((s) => setActiveTerm(s, t.target, t.ws));
         },
       },
-      browserTabs: { tabs },
+      pageTabs: { list: () => tabs().tabs },
       shownPages,
       groupOf: (target, ws) => {
         version();

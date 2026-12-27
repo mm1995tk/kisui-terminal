@@ -19,10 +19,8 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { NEW_TAB_URL } from "#apps/browser/features/newTab.ts";
-import type { BrowserTabs } from "#apps/browser/features/tabsStore.ts";
+import type { PageTabs } from "../apps/pageTabs.ts";
 import type { ShownPages } from "./shownPages.ts";
-import { addTab, closeTab, newTabId } from "#apps/browser/features/tabs.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import {
@@ -106,11 +104,9 @@ export function createWorkspaces(deps: {
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
   sessions: Sessions;
-  browserTabs: BrowserTabs;
+  pageTabs: Omit<PageTabs, "setProxy">;
   /** ワークスペースごとに出しているページのタブ */
   shownPages: Pick<ShownPages, "views" | "show" | "drop">;
-  /** ブラウザのタブのページ（子の webview）を壊す */
-  closeTabView: (tab: string) => Promise<void>;
   /** できなかったことを知らせる */
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
@@ -130,7 +126,7 @@ export function createWorkspaces(deps: {
   /** Tab に置いた App の知らせ。名前をタブの行に出し、失うものをワークスペースを閉じる問いに添える */
   appStates: Pick<AppStates, "titleOf" | "lossOf">;
 }) {
-  const { store, setFocusError, focusTerminal, closeTabView } = deps;
+  const { store, setFocusError, focusTerminal } = deps;
   const {
     sessions,
     states,
@@ -143,7 +139,7 @@ export function createWorkspaces(deps: {
     serveFocuses,
     connectsBegun,
   } = deps.sessions;
-  const { tabs, tabsReady, setTabs } = deps.browserTabs;
+  const { pageTabs } = deps;
 
   // ---- GUI のワークスペース（#231）----
   // ワークスペースは手元の GUI が持つ。中のターミナルのタブは、各マシンの kisui serve のワークスペース 1 つずつ。
@@ -535,8 +531,7 @@ export function createWorkspaces(deps: {
 
   /** ブラウザのタブを、ページも記録もまとめて閉じる（出すタブの移り先は決めない）。 */
   function dropBrowserTab(id: string) {
-    void closeTabView(id).catch(() => {});
-    setTabs((t) => closeTab(t, id));
+    pageTabs.close(id);
     deps.shownPages.drop(id);
     setGws((x) => removeBrowser(x, id));
   }
@@ -587,7 +582,7 @@ export function createWorkspaces(deps: {
       return;
     }
     // ブラウザのタブを読み終えるまでは、ブラウザのタブだけのワークスペースの行が無い。読めてから、並びで最初のものへ移る
-    if (deps.browser && !tabsReady()) return;
+    if (deps.browser && !pageTabs.ready()) return;
     const r = rows().find(isTermless);
     setLanding(null);
     if (r) untrack(() => showGws(r.gws, "app"));
@@ -617,7 +612,8 @@ export function createWorkspaces(deps: {
       workspaces: workspaces(),
       focus: focus(),
       current: currentGws()?.id ?? "",
-      browser: new Map(tabs().tabs.map((t) => [t.id, t])),
+      browser: new Map(pageTabs.list().map((t) => [t.id, t])),
+      pageNameOf: pageTabs.nameOf,
       views: deps.shownPages.views(),
       labelOf,
       colorOf: (t) => colors()[t] ?? MACHINE_COLORS[0],
@@ -639,7 +635,8 @@ export function createWorkspaces(deps: {
   // マシンの一覧・ブラウザのタブに、ワークスペースの記録を合わせる（reconcile）
   createEffect(() => {
     const lists = knownLists();
-    const browser = deps.browser && tabsReady() ? tabs().tabs : undefined;
+    const browser =
+      deps.browser && pageTabs.ready() ? pageTabs.list() : undefined;
     const r = reconcile(untrack(gws), {
       lists,
       browser,
@@ -652,8 +649,7 @@ export function createWorkspaces(deps: {
       for (const w of l ?? []) justCreated.delete(termKey(t, w.id));
     // 持ち主のワークスペースが無くなったブラウザのタブも閉じる
     for (const id of r.close) {
-      void closeTabView(id).catch(() => {});
-      setTabs((t) => closeTab(t, id));
+      pageTabs.close(id);
       deps.shownPages.drop(id);
     }
   });
@@ -696,14 +692,16 @@ export function createWorkspaces(deps: {
       })),
       // つなぎを始め終えるまでは、これから出てくるマシンを待つ。ブラウザのタブを読み終えるまでは、
       // ブラウザのタブだけのワークスペースの行が無いので、並びの最初を取り違えないように待つ
-      untrack(connectsBegun) && !(deps.browser && !untrack(tabsReady)),
+      untrack(connectsBegun) && !(deps.browser && !untrack(pageTabs.ready)),
     );
     if (first && first !== "wait") enter(first.gws, first.term, "app");
     else if (id !== null) setCurrentId(null);
   }
   createEffect(on(gws, () => adoptServeFocus()));
   // つながる途中だったマシンが失敗・切断に変わったら、待つのをやめて入る先を決め直す（ブラウザのタブを読み終えたときも）
-  createEffect(on([states, connectsBegun, tabsReady], () => adoptServeFocus()));
+  createEffect(
+    on([states, connectsBegun, pageTabs.ready], () => adoptServeFocus()),
+  );
   // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの kisui serve のフォーカスも合わせる
   // 。移る途中（switching）は、その返事に任せる
   createEffect(
@@ -815,19 +813,13 @@ export function createWorkspaces(deps: {
    */
   function createBrowserWorkspace() {
     const gid = newGwsId();
-    const id = newTabId();
     deps.forgetPageReturn();
-    // batch で囲む（囲まないと、setTabs の直後に整理の effect が別の id でワークスペースを作る。#416）
+    // batch で囲む（囲まないと、足した直後に整理の effect が別の id でワークスペースを作る。#416）
     batch(() => {
-      setTabs((s) =>
-        addTab(s, {
-          id,
-          target: untrack(currentTarget) ?? LOCAL,
-          workspace: "",
-          url: NEW_TAB_URL,
-          title: "",
-        }),
-      );
+      const id = pageTabs.add({
+        target: untrack(currentTarget) ?? LOCAL,
+        workspace: "",
+      });
       deps.shownPages.show(gid, { kind: "browser", id });
       setGws((g) => addBrowserWorkspace(g, id, gid));
     });
