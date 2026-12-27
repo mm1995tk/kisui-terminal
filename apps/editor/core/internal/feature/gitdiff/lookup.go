@@ -91,8 +91,9 @@ func pickPR(prs []prdata.Summary, right string) []Outcome {
 // Picked looks up the pull request that was picked from a list (PickPR).
 func (g *State) Picked(r PRRow) []Outcome { return g.find(r.num, false, r.right) }
 
-// Compare looks up pull request num to compare the working tree with its base.
-func (g *State) Compare(num int) []Outcome { return g.find(num, false, RightWork) }
+// Compare looks up pull request num to compare right (RightWork or RightHead)
+// with its base.
+func (g *State) Compare(num int, right string) []Outcome { return g.find(num, false, right) }
 
 // find looks up pull request num to compare right (RightWork or RightHead) with
 // its base. refresh says that it is the one shown, looked up again.

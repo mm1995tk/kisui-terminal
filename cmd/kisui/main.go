@@ -14,8 +14,8 @@ import (
 // only place of kisui that knows them: an app is one entry here, with the Run
 // of its package apps/<name>/app, and one component in the window.
 var apps = cli.Apps{
-	"editor": func(args []string, in io.Reader, out io.Writer) int {
-		return editor.Run(args, in, out, os.Stderr, server.AppUnsavedLine)
+	"editor": func(args []string, left []byte, in io.Reader, out io.Writer) int {
+		return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
 	},
 }
 

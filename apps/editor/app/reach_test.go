@@ -26,15 +26,21 @@ type running struct {
 	code  chan int
 }
 
-func run(t *testing.T, dir string) *running {
+func run(t *testing.T, dir string) *running { return runAfter(t, nil, dir) }
+
+// runAfter is run for one that takes the place of the App that left left.
+func runAfter(t *testing.T, left []byte, dir string) *running {
 	t.Helper()
 	in, window := io.Pipe()
 	shown, out := io.Pipe()
 	started := running{t: t, in: window, lines: make(chan string, 10000), code: make(chan int, 1)}
 	r := &started
 	go func() {
-		unsaved := func(on bool) []byte { return fmt.Appendf(nil, "unsaved %v\n", on) }
-		r.code <- Run([]string{dir}, in, out, os.Stderr, unsaved)
+		lines := Lines{
+			Unsaved: func(on bool) []byte { return fmt.Appendf(nil, "unsaved %v\n", on) },
+			Again:   func(left []byte) []byte { return fmt.Appendf(nil, "again %s\n", left) },
+		}
+		r.code <- Run([]string{dir}, left, in, out, os.Stderr, lines)
 		in.Close()
 		out.Close()
 	}()
@@ -192,4 +198,53 @@ func TestReach(t *testing.T) {
 			t.Errorf("%s is still there", p)
 		}
 	}
+}
+
+// Space q r: the App ends with a line that asks to start it again, and the one
+// that takes its place has the same files open. With changes that are not saved
+// it says so and goes on.
+func TestRestart(t *testing.T) {
+	dir := t.TempDir()
+	var long strings.Builder
+	for i := range 200 {
+		fmt.Fprintf(&long, "line %d\n", i)
+	}
+	for name, text := range map[string]string{"a.txt": long.String(), "b.txt": "words of b\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const attach = `{"t":"size","cols":100,"rows":30,"main":{"cols":80,"rows":25},"side":{"cols":19,"rows":28},"borders":{}}` + "\n" + `{"t":"attach"}`
+	key := func(r *running, keys ...string) {
+		for _, k := range keys {
+			r.say(fmt.Sprintf(`{"t":"key","press":{"code":%q,"text":%q}}`, k, k))
+		}
+	}
+	a := run(t, dir)
+	a.say(attach)
+	a.line(`{"t":"nodes"`)
+	key(a, "j")
+	a.say(`{"t":"key","press":{"code":"enter"}}`)
+	a.line(`{"t":"title","path":"b.txt"`)
+	key(a, "i", "x")
+	a.line("unsaved true")
+	a.say(`{"t":"key","press":{"code":"esc"}}`)
+	key(a, " ", "q", "r")
+	a.line(`{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":"    1 files have unsaved changes`)
+	key(a, " ", "b", "s")
+	a.line("unsaved false")
+	key(a, " ", "q", "r")
+	left := strings.TrimPrefix(a.line("again "), "again ")
+	if code := <-a.code; code != 0 {
+		t.Errorf("exit code %d", code)
+	}
+
+	b := runAfter(t, []byte(left+"\n"), dir)
+	b.say(attach)
+	b.line(`{"t":"title","path":"b.txt"`)
+	if l := b.line(`{"t":"lines"`); !strings.Contains(l, "xwords of b") {
+		t.Errorf("the text after the restart: %s", l)
+	}
+	b.in.Close()
+	<-b.code
 }

@@ -182,6 +182,19 @@ func (s *State[T]) Split() {
 	s.cur, s.prev, s.settled = last, none, last
 }
 
+// Beside puts other (zero: nothing) in a second pane beside the current file,
+// which keeps the focus and goes to side.
+func (s *State[T]) Beside(other T, side int) {
+	var none T
+	if side != 1 {
+		side = 0
+	}
+	if other == s.cur {
+		other = none
+	}
+	s.split, s.side, s.other, s.otherPrev = true, side, other, none
+}
+
 // FocusSide moves the focus to the pane on side, and reports whether it was
 // not there yet.
 func (s *State[T]) FocusSide(side int) bool {

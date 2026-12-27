@@ -62,6 +62,7 @@ type app struct {
 	acked    int64    // Window が app.ack で返した seq
 	unsaved  bool     // App が最後に知らせた、保存していないものがあるか（AppUnsavedLine）
 	leaves   bool     // App が、自分から終わることを知らせた（AppExitLine）。落ちた・止められたのでない
+	again    []byte   // App が、終わったら始め直すことを頼んだ（AppAgainLine）。次の App に渡す JSON。頼んでいなければ nil
 	exitCode int      // 終了コード。App が知らせたもの（AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
 	broken   error    // こちらから App を止めた理由
 
@@ -78,7 +79,7 @@ func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File,
 		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process,
 		gone: make(chan struct{}), done: make(chan struct{}),
 		mu: sync.Mutex{}, cond: nil, queue: nil, received: 0, refusing: false,
-		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, unsaved: false, leaves: false, exitCode: -1, broken: nil,
+		partial: nil, viewer: nil, views: 0, sent: 0, acked: 0, unsaved: false, leaves: false, again: nil, exitCode: -1, broken: nil,
 		frozen: false, reading: false, writing: false, draining: false, closing: false, ended: false,
 	}
 	a.cond = sync.NewCond(&a.mu)
@@ -154,6 +155,17 @@ func AppUnsavedLine(on bool) []byte {
 	}
 	return []byte("unsaved 0\n")
 }
+
+// AppAgainLine は、終わったあとで、入っている版の自分を始め直してほしいときに、App が標準出力に書く 1 行。このあと終了コード 0 で
+// 終わると、ペインを閉じずに、この serve の実行ファイルで App を始め直し、left（JSON。中身は App が決める）を渡す（AppResumeFlag）。
+// App のプロセスは serve を新しい版に替えても動き続ける（apphandover.go）ので、これで新しい版に替わる。
+func AppAgainLine(left []byte) []byte { return append(append([]byte(againLine), left...), '\n') }
+
+const againLine = "again "
+
+// AppResumeFlag は、始め直した App の `kisui app` に、App の名前より先に付ける引数。標準入力の初めの 1 行が、前の App が残した
+// もの（AppAgainLine の left）で、App のメッセージはその次の行から始まる。
+const AppResumeFlag = "--resume"
 
 // appOpenResult は app.open の返事。Window は、つなぎ直したとき、PID が前と同じなら（同じ App が動き続けている）、
 // Received から、返事の来なかった app.send のうちどこまでが届いたかを知って、残りを送り直す。
@@ -350,6 +362,8 @@ func (a *app) take(b []byte) {
 			})
 		} else if v, ok := bytes.CutPrefix(line, []byte("unsaved ")); ok {
 			a.change(func() { a.unsaved = string(v) == "1" })
+		} else if v, ok := bytes.CutPrefix(line, []byte(againLine)); ok && json.Valid(v) {
+			a.change(func() { a.again = bytes.Clone(v) })
 		} else if len(line) > 0 {
 			a.mgr.srv.log.Warn("app wrote a line that is not JSON", "id", a.id, "bytes", len(line))
 		}
@@ -377,7 +391,7 @@ func (a *app) deliver(messages []json.RawMessage, size int64) {
 }
 
 // finish は、標準出力が閉じたか、プロセスの終わった App の後片付け。ペインを閉じて終わらせたのでなければ、Window に知らせて、
-// 普通に終わった（終了コード 0）ならペインも閉じる。
+// 普通に終わった（終了コード 0）ならペインも閉じる。始め直すことを頼んで終わった App（AppAgainLine）は、同じペインで始め直す。
 func (a *app) finish() {
 	a.change(func() { a.ended = true })
 	_ = a.conn.CloseWrite()
@@ -387,15 +401,23 @@ func (a *app) finish() {
 	if a.stderr != nil {
 		a.stderr.Close()
 	}
-	if !a.mgr.ended(a) {
+	if !a.mgr.ended(a, code) {
 		a.mgr.endRun(a.id, code, reason)
 		return
 	}
 	defer a.mgr.settled(a)
 	srv := a.mgr.srv
 	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
+	leaves := a.leaves
+	if a.again != nil && code == 0 {
+		err := a.mgr.startAgain(a)
+		if err == nil {
+			return
+		}
+		code, reason, leaves = -1, err.Error(), false // ペインは残す。App の残したものは、人が始め直したときに渡る
+	}
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
-	if a.mgr.ranOut(a.id, code, reason, a.leaves) || code == 0 {
+	if a.mgr.ranOut(a.id, code, reason, leaves) || code == 0 {
 		srv.ws.closeExtra(a.wsID, a.id)
 	}
 }

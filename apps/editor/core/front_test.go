@@ -23,6 +23,7 @@ type testFront struct {
 	selCopied   int
 	urls        []URLToOpen
 	exited      bool
+	left        []byte // what Restart was given
 	termKeys    []keys.Key
 	termRuns    []string
 	termPasted  []string
@@ -37,6 +38,7 @@ type testFront struct {
 func (f *testFront) WriteClipboard(s string) { f.clip = s }
 func (f *testFront) OpenURL(u URLToOpen)     { f.urls = append(f.urls, u) }
 func (f *testFront) Exit()                   { f.exited = true }
+func (f *testFront) Restart(left []byte)     { f.left = left }
 
 func (f *testFront) ShowSide(on bool) { f.side = on; f.push() }
 func (f *testFront) ShowTerm(on bool) {

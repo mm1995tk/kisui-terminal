@@ -53,6 +53,10 @@ func (a *App) Exit() {
 	a.later = append(a.later, tea.Quit)
 }
 
+// Restart does nothing: the TUI does not offer it (core.RestartReported). Who
+// runs shj in a terminal quits it and runs it again.
+func (a *App) Restart([]byte) {}
+
 // ShowSide shows or hides the sidebar.
 func (a *App) ShowSide(on bool) { a.areas.showSide = on; a.pushLayout() }
 

@@ -201,7 +201,8 @@ export type TermEvent =
 /** App のペインの通知。method で見分ける。 */
 export type AppEvent =
   | { method: "app.message"; params: Notifications["app.message"] }
-  | { method: "app.exit"; params: Notifications["app.exit"] };
+  | { method: "app.exit"; params: Notifications["app.exit"] }
+  | { method: "app.again"; params: Notifications["app.again"] };
 
 /** ペインの中のコマンド（`kisui pane`・`kisui open` など）が Window に頼んだこと。 */
 export type PaneEvent =
@@ -726,7 +727,7 @@ export class Session {
     this.conn?.client.notify("term.ack", { termId, seq });
   }
 
-  /** app.message・app.exit（App のペイン）。つなぎ直しても外れない。 */
+  /** app.message・app.exit・app.again（App のペイン）。つなぎ直しても外れない。 */
   onApp(h: (e: AppEvent) => void): () => void {
     this.appHandlers.add(h);
     return () => this.appHandlers.delete(h);
@@ -1131,7 +1132,7 @@ export class Session {
           return;
         for (const h of [...this.proxyHandlers]) h(n);
       }),
-      ...(["app.message", "app.exit"] as const).map((method) =>
+      ...(["app.message", "app.exit", "app.again"] as const).map((method) =>
         conn.client.on(method, (params) => {
           if (gen !== this.generation || this.conn !== conn) return;
           const e = { method, params } as AppEvent;
