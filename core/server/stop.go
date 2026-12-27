@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"sync"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
@@ -43,10 +44,37 @@ func (s *Server) baseOfIdle() time.Time {
 	return s.lastClient
 }
 
+// idleSetting is the last idle time that could be read from the settings.
+type idleSetting struct {
+	mu   sync.Mutex
+	read bool // false until it was read once; Options.IdleStop is used until then
+	stop time.Duration
+}
+
+// idleStop is how long the server waits with no GUI connected (0 waits
+// forever). It is read from the settings each time, because the server runs for
+// days and stopping it ends the terminals. While the settings cannot be read, it
+// is the last value that could.
+func (s *Server) idleStop() time.Duration {
+	d := &s.idle
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.read {
+		d.stop = s.opts.IdleStop
+	}
+	if s.opts.ReadIdleStop != nil {
+		if stop, ok := s.opts.ReadIdleStop(); ok {
+			d.stop, d.read = stop, true
+		}
+	}
+	return d.stop
+}
+
 // idleStopAt is when the server stops for being idle. nil when a GUI is
 // connected or the setting is 0.
 func (s *Server) idleStopAt() *time.Time {
-	if s.opts.IdleStop <= 0 {
+	idle := s.idleStop()
+	if idle <= 0 {
 		return nil
 	}
 	s.mu.Lock()
@@ -54,14 +82,14 @@ func (s *Server) idleStopAt() *time.Time {
 	if len(s.sessions) > 0 {
 		return nil
 	}
-	t := s.baseOfIdle().Add(s.opts.IdleStop)
+	t := s.baseOfIdle().Add(idle)
 	return &t
 }
 
-// watchIdle stops the server once no GUI has been connected for IdleStop.
+// watchIdle stops the server once no GUI has been connected for idleStop.
 // It returns when done is closed.
 func (s *Server) watchIdle(done <-chan struct{}) {
-	if s.opts.IdleStop <= 0 {
+	if s.opts.IdleStop <= 0 && s.opts.ReadIdleStop == nil {
 		return
 	}
 	every := s.opts.IdleCheck

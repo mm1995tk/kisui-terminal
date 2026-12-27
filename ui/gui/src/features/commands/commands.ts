@@ -10,6 +10,7 @@ import { isComposingKey } from "./ime.ts";
 import type { KeyLike } from "./guiKeys.ts";
 import { T } from "../../i18n/index.ts";
 import {
+  isKey,
   isModifierOnly,
   matchSpec,
   parseSpec,
@@ -885,13 +886,14 @@ const KEY_NAMES: Record<string, string> = {
   ),
 };
 
+/** 同じキーに当たるか。+ と = は同じキーで、Shift も見ない（matchSpec と同じ） */
 function sameSpec(a: KeySpec, b: KeySpec): boolean {
+  const plus = (s: KeySpec) => s.key === "+" || s.key === "=";
   return (
     a.ctrl === b.ctrl &&
-    a.shift === b.shift &&
     a.alt === b.alt &&
     a.meta === b.meta &&
-    a.key === b.key
+    (plus(a) ? plus(b) : a.key === b.key && a.shift === b.shift)
   );
 }
 
@@ -1007,14 +1009,18 @@ export function writeKey(
 ): { key: string; error?: string } | null {
   if (isComposingKey(e) || isModifierOnly(e)) return null;
   const c = e.code ?? "";
-  // Option や Shift で字が替わるキーは、物理キーの字で書く
-  const letter = /^Key([A-Z])$/.exec(c)?.[1] ?? /^Digit(\d)$/.exec(c)?.[1];
-  const name = letter ?? (e.key === " " ? "Space" : e.key);
+  // Option や Shift で字が替わるキーは、物理キーの字で書く（字のまま打てるなら、その字。配列が違うと、物理キーの字とは違う）
+  const letter = /^[a-z]$/i.test(e.key)
+    ? e.key
+    : (/^Key([A-Z])$/.exec(c)?.[1] ?? /^Digit(\d)$/.exec(c)?.[1]);
+  // + と = は、Shift の有る無しを見ないので（matchSpec）、= だけで書く
+  const plus = !letter && isKey(e, "=");
+  const name = plus ? "=" : (letter ?? (c === "Space" ? "Space" : e.key));
   const key = [
     e.metaKey && "Cmd",
     e.ctrlKey && "Ctrl",
     e.altKey && "Alt",
-    e.shiftKey && "Shift",
+    e.shiftKey && !plus && "Shift",
     name.length === 1 ? name.toUpperCase() : name,
   ]
     .filter(Boolean)

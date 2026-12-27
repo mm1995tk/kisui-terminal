@@ -1870,7 +1870,7 @@ export const ja: Record<Key, string> = {
   "settings.err.image": "/ か ~/ で始まるパスを書いてください。",
   "settings.err.notFile": "{path} というファイルはありません。",
   "settings.err.preview":
-    "glow {file} のように、{file} を入れたコマンドを書いてください。{file} がメモのパスになります。",
+    "コマンドとして読めません。glow {file} のように書いてください。",
   "settings.err.passkey":
     "github.com のような名前を書いてください。https:// やパスは書きません。",
   "settings.err.suffix":

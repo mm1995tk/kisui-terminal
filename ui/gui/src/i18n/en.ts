@@ -1879,7 +1879,7 @@ export const en = {
   "settings.err.image": "Write a path that starts with / or ~/.",
   "settings.err.notFile": "There is no file {path}.",
   "settings.err.preview":
-    "Write a command with {file} in it, such as glow {file}. {file} becomes the path of the memo.",
+    "This does not read as a command. Write one such as glow {file}.",
   "settings.err.passkey":
     "Write names such as github.com, without https:// or a path.",
   "settings.err.suffix":

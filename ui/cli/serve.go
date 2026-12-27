@@ -75,7 +75,7 @@ func runServe(args []string) int {
 		fmt.Fprintln(os.Stderr, configErrorText(err))
 		return 1
 	}
-	idle := time.Duration(cfg.IdleStopDays) * 24 * time.Hour
+	idle := func(c *config.Settings) time.Duration { return time.Duration(c.IdleStopDays) * 24 * time.Hour }
 	statePath, err := server.StatePath()
 	if err != nil {
 		logger.Warn("workspaces file", "err", err) // 一覧を保存も復元もしない
@@ -95,9 +95,14 @@ func runServe(args []string) int {
 		SocketPath:   sock,
 		Shj:          server.Shj{Version: ver, Commit: commit, Channel: chName},
 		Logger:       logger,
-		IdleStop:     idle,
-		StartDir:     cfg.StartDir,
-		Shell:        cfg.Shell,
+		IdleStop:     idle(cfg),
+		// [server] idle_stop_days も、使うたびに読み直す
+		ReadIdleStop: func() (time.Duration, bool) {
+			c, err := config.Load(buildinfo.Suffix())
+			return idle(c), err == nil
+		},
+		StartDir: cfg.StartDir,
+		Shell:    cfg.Shell,
 		// [server] の start_dir と shell は、使うたびに読み直す（設定を変えた次のターミナルから、serve を止めずに効く）。
 		// 間違いのある間は、最後に読めた値のまま
 		ReadDefaults: func() (string, string, bool) {

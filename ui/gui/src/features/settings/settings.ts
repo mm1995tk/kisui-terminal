@@ -155,7 +155,7 @@ export function settingSections(
           id: "server.idle_stop_days",
           name: "settings.name.idleStop",
           about: "settings.about.idleStop",
-          input: { type: "number", min: 0, max: 365, step: 1 },
+          input: { type: "number", min: 0, max: 36500, step: 1 },
           fallback: 7,
           show: (v) =>
             v === 0

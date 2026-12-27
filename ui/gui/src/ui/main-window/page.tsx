@@ -275,7 +275,10 @@ function MainWindow(props: {
       },
       openClipboardHistory,
       openMascotPicker: () => setMascotPicking(true),
-      openSettings: () => void settings.open(),
+      openSettings: () => {
+        // ほかの Dialog の上には重ねない（下の Dialog が透けて、字が読めない）。Shortcut は、Dialog を出していても届く
+        if (!document.querySelector("dialog[open]")) void settings.open();
+      },
       openKeyList: () => openKeyList(placeOf(document.activeElement)),
       focusUrlBar: () => focusUi.focusUrlBar(),
       focusDbTree: () => appSide.focus(),

@@ -48,8 +48,11 @@ type Options struct {
 	Shj        Shj
 	Logger     *slog.Logger // nil なら捨てる
 	// IdleStop は GUI が何もつながらないままこの時間が過ぎたら止まる設定（[server] idle_stop_days）。0 なら止まらない。
-	IdleStop  time.Duration
-	IdleCheck time.Duration // 止まる時刻を調べる間隔。0 なら 1 分
+	IdleStop time.Duration
+	// ReadIdleStop は、設定ファイルから IdleStop を読み直す。serve は使うたびに呼ぶ（stop.go の idleStop。設定を変えたら、serve を止めずに効く）。
+	// 読めない・間違いがある間は ok == false を返す（最後に読めた値を使う）。nil なら読み直さず、IdleStop のまま。
+	ReadIdleStop func() (idle time.Duration, ok bool)
+	IdleCheck    time.Duration // 止まる時刻を調べる間隔。0 なら 1 分
 	// StartDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、絶対パス）。"" なら ~。
 	StartDir string
 	// Shell はこのマシンの既定のシェル（[server] shell、絶対パス）。"" なら $SHELL。実行できるファイルかは、使うたびに確かめる（shell.go）。
@@ -84,7 +87,8 @@ type Options struct {
 // Server は Unix ソケットで待ち受けるサーバー。
 type Server struct {
 	opts      Options
-	defaults  defaults // 最後に読めた [server] の start_dir と shell（shell.go）
+	defaults  defaults    // 最後に読めた [server] の start_dir と shell（shell.go）
+	idle      idleSetting // 最後に読めた [server] idle_stop_days（stop.go）
 	log       *slog.Logger
 	ln        *net.UnixListener
 	serverID  string
@@ -198,6 +202,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 			shell:    "",
 			warned:   "",
 		},
+		idle:       idleSetting{mu: sync.Mutex{}, read: false, stop: 0},
 		serverID:   "",
 		startedAt:  time.Time{},
 		mu:         sync.Mutex{},

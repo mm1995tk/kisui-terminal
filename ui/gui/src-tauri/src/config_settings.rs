@@ -17,7 +17,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use toml_edit::{Array, DocumentMut, Item, Table, TableLike, Value};
 
-use crate::config::{self, ConfigShortcut, FILES, FILE_SLOT};
+use crate::config::{self, ConfigShortcut, FILES};
 use crate::config_list::{kept_comments, mend_after_remove, table_positions};
 use crate::config_terminal::{expand, runnable};
 
@@ -181,9 +181,8 @@ fn check(
             }
         }
         (SettingValue::Text(s), Kind::Preview) => {
-            let words = config::preview_words(s).map_err(|_| form())?;
-            // `{file}` が無いと、どのメモでも同じものが出る
-            fits(words.iter().any(|w| w.contains(FILE_SLOT)))
+            // `{file}` は無くてもよい（メモのパスを、最後の語として足す）
+            config::preview_words(s).map(drop).map_err(|_| form())
         }
         (SettingValue::Text(s), Kind::Dir) => {
             fits(config::valid_start_dir(s))?;
@@ -288,7 +287,10 @@ fn set(doc: &mut DocumentMut, keys: &[&str], value: Value) -> Result<(), String>
     match at.get_mut(key).and_then(Item::as_value_mut) {
         Some(old) => {
             let decor = old.decor().clone();
-            *old = value;
+            *old = match (old.as_array(), value) {
+                (Some(was), Value::Array(new)) => Value::Array(keep_lines(was, new)),
+                (_, value) => value,
+            };
             *old.decor_mut() = decor;
         }
         None => {
@@ -296,6 +298,66 @@ fn set(doc: &mut DocumentMut, keys: &[&str], value: Value) -> Result<(), String>
         }
     }
     Ok(())
+}
+
+/// 並び `was` を `new` の中身にする。`was` を 1 行に 1 つずつ書いてあれば、残る値の行と、そのコメントを残す
+/// （消す値の行のコメントは、値と一緒に消す）。
+fn keep_lines(was: &Array, new: Array) -> Array {
+    let part = |s: Option<&toml_edit::RawString>| -> String {
+        s.and_then(|s| s.as_str()).unwrap_or("").into()
+    };
+    let end = part(Some(was.trailing()));
+    // 値ごとの、（上の行からの字, 値の行の終わりの字）。`,` のあとの字は、行の終わりまでが前の値のもの
+    let mut lines: Vec<(String, String)> = Vec::new();
+    let mut open = String::new();
+    let mut carried = String::new();
+    for v in was.iter() {
+        let before = carried + &part(v.decor().prefix());
+        let (tail, own) = before.split_at(before.find('\n').unwrap_or(0));
+        match lines.last_mut() {
+            Some(last) => last.1 = tail.into(),
+            None => open = tail.into(),
+        }
+        lines.push((own.into(), String::new()));
+        carried = part(v.decor().suffix());
+    }
+    let after = carried + &end;
+    let (tail, close) = after.split_at(after.find('\n').unwrap_or(0));
+    let Some(last) = lines.last_mut() else {
+        return new;
+    };
+    last.1 = tail.into();
+    let indent = lines
+        .iter()
+        .find_map(|(own, _)| own.rfind('\n').map(|at| own[at..].to_string()));
+    let many_lines = close.contains('\n');
+    if indent.is_none() && !many_lines {
+        return new;
+    }
+    let indent = indent.unwrap_or_else(|| "\n  ".into());
+    let mut out = Array::new();
+    let mut tail = open;
+    for v in new {
+        let line = was
+            .iter()
+            .position(|w| w.as_str() == v.as_str())
+            .map(|i| lines[i].clone());
+        let (own, next) = line.unwrap_or_else(|| (indent.clone(), String::new()));
+        // 行の途中に書いてあった値を、コメントの後ろに続けない
+        let own = if tail.contains('#') && !own.contains('\n') {
+            indent.clone()
+        } else {
+            own
+        };
+        out.push_formatted(v.decorated(format!("{tail}{own}"), ""));
+        tail = next;
+    }
+    // `]` も、コメントの後ろに続けない
+    let commented = tail.contains('#') && !many_lines;
+    let close = if commented { "\n" } else { close };
+    out.set_trailing(format!("{tail}{close}"));
+    out.set_trailing_comma(many_lines || commented);
+    out
 }
 
 /// `keys` の値を消す。値が無くなった表は、コメントが付いていなければ、見出しごと消す。無ければ何もしない。
@@ -602,7 +664,6 @@ mod tests {
             ("gui.panes.gap", number(41)),
             ("gui.sidebar.tabs-height", number(9)),
             ("gui.window.image", text("wall.jpg")),
-            ("gui.context.preview", text("glow")),
             ("gui.context.preview", text("'glow {file}")),
             ("server.start_dir", text("work")),
             ("server.shell", text("zsh")),
@@ -644,10 +705,53 @@ mod tests {
         d.write("gui.window.image", text("~/plain")).unwrap();
         d.write("server.start_dir", text("~/work")).unwrap();
         d.write("gui.context.preview", text("glow {file}")).unwrap();
+        d.write("gui.context.preview", text("glow")).unwrap();
         d.write("gui.notification.sound", text("")).unwrap();
         assert_eq!(
             read(&d.dir).unwrap().values["gui.notification.sound"].local,
             text("")
+        );
+    }
+
+    #[test]
+    fn keeps_the_comments_in_a_list() {
+        let d = Dirs::new("list-comments");
+        let write = |sites: &[&str]| {
+            let sites = sites.iter().map(|s| s.to_string()).collect();
+            d.write("gui.browser.passkey_sites", Some(SettingValue::List(sites)))
+                .unwrap();
+            fs::read_to_string(d.dir.join(FILES[1])).unwrap()
+        };
+        let start = "[gui.browser]\npasskey_sites = [ # sites\n    # work\n    \"a.com\", # why a\n    \"b.com\" # why b\n    # end\n] # all\n";
+        d.local(start);
+        assert_eq!(
+            write(&["a.com", "b.com", "c.com"]),
+            "[gui.browser]\npasskey_sites = [ # sites\n    # work\n    \"a.com\", # why a\n    \"b.com\", # why b\n    \"c.com\",\n    # end\n] # all\n"
+        );
+        assert_eq!(
+            write(&["a.com", "c.com"]),
+            "[gui.browser]\npasskey_sites = [ # sites\n    # work\n    \"a.com\", # why a\n    \"c.com\",\n    # end\n] # all\n"
+        );
+        assert_eq!(
+            write(&["c.com"]),
+            "[gui.browser]\npasskey_sites = [ # sites\n    \"c.com\",\n    # end\n] # all\n"
+        );
+        d.local(
+            "[gui.browser]\npasskey_sites = [\n  \"a.com\", # why a\n  \"b.com\", \"c.com\"]\n",
+        );
+        assert_eq!(
+            write(&["a.com", "c.com"]),
+            "[gui.browser]\npasskey_sites = [\n  \"a.com\", # why a\n  \"c.com\"]\n"
+        );
+        assert_eq!(
+            write(&["a.com"]),
+            "[gui.browser]\npasskey_sites = [\n  \"a.com\", # why a\n]\n"
+        );
+        // 1 行に書いたもの
+        d.local("[gui.browser]\npasskey_sites = [\"a.com\"] # all\n");
+        assert_eq!(
+            write(&["a.com", "b.com"]),
+            "[gui.browser]\npasskey_sites = [\"a.com\", \"b.com\"] # all\n"
         );
     }
 

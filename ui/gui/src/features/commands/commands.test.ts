@@ -1499,9 +1499,36 @@ describe("設定の画面の Shortcut の一覧", () => {
     assert.deepEqual(key(ev(" ", "Space", { ctrlKey: true })), {
       key: "Ctrl+Space",
     });
+    // Option+Space は、Mac では空白でない字になる
+    assert.deepEqual(key(ev("\u00a0", "Space", { altKey: true })), {
+      key: "Alt+Space",
+    });
+    // 字のまま打てるなら、物理キーの字（QWERTY の Q の所）でなく、その字
+    assert.deepEqual(key(ev("a", "KeyQ", { ctrlKey: true })), {
+      key: "Ctrl+A",
+    });
     assert.equal(key(ev("Meta", "MetaLeft", { metaKey: true })), null);
     assert.ok(key(ev("a", "KeyA"))?.error);
     assert.ok(key(ev("k", "KeyK", { metaKey: true }))?.error, "リーダー");
+  });
+
+  it("+ と = は同じキー。付けた操作は、既定の Shortcut に勝つ", () => {
+    try {
+      for (const e of [
+        ev("+", "Equal", { metaKey: true, shiftKey: true }),
+        ev("=", "Equal", { metaKey: true }),
+      ]) {
+        reset();
+        const k = writeKey(e, MAC);
+        assert.deepEqual(k, { key: "Cmd+=" });
+        for (const written of [k?.key ?? "", "Cmd++", "Cmd+Shift++"]) {
+          setUserShortcuts([{ key: written, command: "tab.new" }], MAC);
+          assert.deepEqual(shortcutCommand(e, MAC), { id: "tab.new" }, written);
+        }
+      }
+    } finally {
+      reset();
+    }
   });
 
   it("設定に別の書き方で書いてあるキーは、その書き方のまま書く", () => {
