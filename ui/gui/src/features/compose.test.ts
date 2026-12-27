@@ -2428,6 +2428,83 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(g.tabs[0]!.kind, "browser");
   });
 
+  it("ssh 先の localhost は、マシンの名前の付いた URL で開く", async () => {
+    const { f, serve, ui, browserCalls, page } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY },
+        dev: { ids: ["d"], focus: "d" },
+      },
+      machines: ["dev"],
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const tab = f.pages.shownBrowserTab()!;
+    f.browserTabs.setTabs((x) => ({
+      ...x,
+      tabs: x.tabs.map((t) => ({ ...t, target: LOCAL })),
+    }));
+    // 手元のタブからでも、名前で指せる
+    f.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/a");
+    await settle();
+    assert.equal(
+      browserCalls.at(-1),
+      `go ${tab.id} http://dev.localhost:23456/a`,
+    );
+    const shown = () => f.pages.shownBrowserTab()?.url;
+    assert.equal(shown(), "http://dev.localhost:3000/a");
+    for (const h of page)
+      h({ tab: tab.id, url: "http://dev.localhost:23456/b", loading: true });
+    assert.equal(shown(), "http://dev.localhost:3000/b");
+    // 外部ブラウザには、名前の付かない URL と、つなぐマシンを渡す
+    f.commands.runCommand({ id: "browser.external" });
+    await settle();
+    assert.ok(ui.includes("openUrl dev http://localhost:3000/b"));
+    // プロキシに通すと、出しているページのマシンのものだけを開ける
+    f.commands.runCommand({ id: "proxy.panel" });
+    await settle();
+    f.pages.submitUrlBar(tab.id, "http://dev.localhost:3000/c");
+    await settle();
+    assert.equal(
+      browserCalls.at(-1),
+      `go ${tab.id} http://kremote.localhost:3000/c`,
+    );
+    for (const h of page)
+      h({ tab: tab.id, url: "http://kremote.localhost:3000/d", loading: true });
+    assert.equal(shown(), "http://dev.localhost:3000/d");
+    // 区切りがマシンの名前と同じでも、記録しているマシンのもの
+    for (const h of page)
+      h({
+        tab: tab.id,
+        url: "http://dev.kremote.localhost:3000/e",
+        loading: true,
+      });
+    assert.equal(shown(), "http://dev.dev.localhost:3000/e");
+    f.pages.submitUrlBar(tab.id, "https://example.com/");
+    await settle();
+    assert.equal(f.focusError(), null);
+    f.pages.submitUrlBar(tab.id, "http://localhost:3000/");
+    await settle();
+    assert.match(f.focusError()?.error ?? "", /localhost of another machine/);
+    f.setFocusError(null);
+    // ssh 先のプログラムの頼み：自分の localhost は名前を付けて開き、ほかのマシンのものは断る
+    const tabs = () => f.browserTabs.tabs().tabs;
+    const was = tabs().length;
+    serve("dev").notify("browser.open", {
+      workspaceId: "d",
+      url: "http://localhost:3000/",
+    });
+    await settle();
+    assert.equal(tabs().at(-1)?.url, "http://dev.localhost:3000/");
+    assert.equal(tabs().length, was + 1);
+    await assert.rejects(
+      f.pages.openUrlChecked("other", "http://dev.localhost:3000/", "x"),
+      /only the localhost of its own machine/,
+    );
+    assert.equal(tabs().length, was + 1);
+  });
+
   it("内蔵ブラウザを使わないときは、ブラウザのタブを読まず、URL は外部ブラウザで開く", async () => {
     const { f, ui } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
@@ -3198,6 +3275,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       port: 40000,
       ca: "CA",
       loopback: "klocal.localhost",
+      machine: LOCAL,
     });
     assert.equal(f.proxy.panel()?.subject.kind, "browser");
     // ターミナルのタブに移ると、そのタブのパネルは出ない（タブごとに開く）。戻ると出る

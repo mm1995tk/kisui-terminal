@@ -8,8 +8,7 @@ import { createSignal, Show, type JSX } from "solid-js";
 import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
 import { focusLeft } from "#ui-kit/components/focusLeft.ts";
 import { ProxyMark } from "#gui/ui/modules/pane-head/ProxyMark.tsx";
-import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
-import { MachineMark } from "#gui/ui/modules/pane-head/PaneHead.tsx";
+import "#gui/ui/modules/pane-head/pane-head.css";
 import { urlOrSearch } from "../features/tabs.ts";
 import { glass } from "#ui-kit/components/Glass.tsx";
 import { glassBarRef } from "#ui-kit/components/glassBars.ts";
@@ -37,8 +36,6 @@ export function UrlBar(props: {
   onStop: () => void;
   /** このページの通信を記録しているか（プロキシに通している） */
   proxied?: boolean;
-  /** localhost 系の URL のページをつないでいるマシン。ほかのページは、どのマシンでも同じなので undefined */
-  machine?: PaneMachine;
   /** Pane が低くて、ページを出せないか（出せないことを、バーの中に出す） */
   tooLow?: boolean;
   /** 入力欄にキーを向ける関数を受け取る（ブラウザのタブの Dialog の u） */
@@ -94,11 +91,7 @@ export function UrlBar(props: {
         {...glass("bar")}
         data-overlay-top
         role="search"
-        style={
-          props.machine ? { "--machine-color": props.machine.color } : undefined
-        }
       >
-        <Show when={props.machine}>{(m) => <MachineMark machine={m()} />}</Show>
         {navButton(
           T("leader.browser.back"),
           "←",

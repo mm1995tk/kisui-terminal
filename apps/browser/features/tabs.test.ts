@@ -302,7 +302,12 @@ describe("URL の入力欄", () => {
     assert.equal(normalizeUrl("127.0.0.1:8080/x"), "http://127.0.0.1:8080/x");
     assert.equal(normalizeUrl("[::1]:5173"), "http://[::1]:5173/");
     assert.equal(normalizeUrl("localhost"), "http://localhost/");
-    // localhost で始まるだけの名前は https
+    assert.equal(
+      normalizeUrl("dev-vm.localhost:3000/a"),
+      "http://dev-vm.localhost:3000/a",
+    );
+    // localhost で始まる・終わるだけの名前は https
+    assert.equal(normalizeUrl("notlocalhost.com"), "https://notlocalhost.com/");
     assert.equal(
       normalizeUrl("localhost.example.com"),
       "https://localhost.example.com/",
@@ -341,6 +346,10 @@ describe("URL バー（#232）：URL か検索語か", () => {
     assert.equal(urlOrSearch("127.0.0.1:8080/x"), "http://127.0.0.1:8080/x");
     assert.equal(urlOrSearch("[::1]:5173"), "http://[::1]:5173/");
     assert.equal(urlOrSearch("localhost"), "http://localhost/");
+    assert.equal(
+      urlOrSearch("app.dev-vm.localhost:3000"),
+      "http://app.dev-vm.localhost:3000/",
+    );
     assert.equal(urlOrSearch("http://a.example/"), "http://a.example/");
   });
 

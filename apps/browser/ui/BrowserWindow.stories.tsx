@@ -48,7 +48,7 @@ export const Loading: Story = {
       ...page,
       loading: { progress: 37 },
       zoom: 1.25,
-      proxy: { scope: "s1", port: 18080 },
+      proxy: { scope: "s1", port: 18080, machine: "local" },
     }),
   },
 };

@@ -18,6 +18,7 @@ import {
 
 import type { WorkspaceId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { ReportProblem } from "#gui/features/problem.ts";
+import { LOCAL } from "#gui/features/sessions/shell.ts";
 import { nextScale, type ScaleAction } from "#gui/features/scale/scale.ts";
 import {
   isOpenableUrl,
@@ -31,8 +32,15 @@ import {
   gwsOfTerm,
   shownBrowserId,
 } from "#gui/features/workspaces/model.ts";
-import { fromAlias, portOfUrl, toAlias } from "./loopback.ts";
+import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
 import { toLoadError } from "./loadError.ts";
+import {
+  hostNames,
+  openedAt,
+  placeOf,
+  shownOn,
+  type NamedMachine,
+} from "./machineHost.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
 import type { BrowserOs, TabPopup } from "./os.ts";
@@ -56,6 +64,8 @@ export function createPages(deps: {
   mac: boolean;
   browserTabs: BrowserTabs;
   workspaces: Workspaces;
+  /** 設定に書いたマシン（URL のホストに書く名前を決める。machineHost.ts） */
+  machines: () => readonly NamedMachine[];
   /** URL を手元の外部ブラウザで開く */
   openUrlExternally: OpenUrlExternally;
   /** ブラウザのタブを閉じる（出すタブの移り先も決める。features/workspaces/tabs/controller.ts の removeTab） */
@@ -177,38 +187,68 @@ export function createPages(deps: {
   });
   /**
    * タブ → これまで使った中継の origin と元の origin（リモートのマシンの localhost 系を `kisui relay` の中継で開いたタブだけ。#203）。
-   * タブは元の URL を覚えて入力欄に出し、ページから届く中継の URL は元の URL に戻してから書く（apps/browser/features/relay.ts）。
+   * タブはマシンの名前の付いた URL（machineHost.ts）を覚えて入力欄に出し、ページから届く中継の URL はそれに戻してから書く（apps/browser/features/relay.ts）。
    * 戻る・進むで前の中継の URL に戻ることもあるので、対応は足すだけにし、捨てるのはタブを閉じたときだけ
    */
   const relays = new Map<string, readonly Relayed[]>();
   /**
-   * プロキシ（#409）に通したタブが使った、ループバックの別名（loopback.ts）。通すのをやめたあとに、前のページの知らせが届くことも
-   * あるので、捨てない（通すたびに 1 つ増えるだけ）
+   * プロキシ（#409）に通したタブが使った、ループバックの別名（loopback.ts）→ それが指すマシン。通すのをやめたあとに、前のページの
+   * 知らせが届くこともあるので、捨てない（通すたびに 1 つ増えるだけ）
    */
-  const aliases = new Set<string>();
+  const aliases = new Map<string, string>();
   /** ページから届いた URL を、元の URL に戻す（プロキシの別名と、リモートのマシンの中継）。 */
-  const originalUrl = (tab: string, url: string) =>
-    unrelay(fromAlias(url, aliases), relays.get(tab));
+  function originalUrl(tab: string, url: string): string {
+    for (const [base, machine] of aliases) {
+      const original = fromAlias(url, [base]);
+      if (original !== url)
+        return shownOn(machine, original, namesWith(machine));
+    }
+    return unrelay(url, relays.get(tab));
+  }
+  const names = createMemo(() => hostNames(deps.machines()));
+  /** ホストに書くマシンの名前。設定から外したマシン target のタブでは、target も足す */
+  const namesWith = (target: string) => {
+    const known = untrack(names);
+    return target === LOCAL || known.has(target)
+      ? known
+      : hostNames([...untrack(deps.machines), { target, label: target }]);
+  };
+  /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
+  const place = (target: string, url: string) =>
+    placeOf(target, url, namesWith(target));
+  /**
+   * url が、マシン from の中のプログラムが指してはいけない、ほかのマシンの localhost か。ssh 先のマシンが指せる localhost は、自分のものだけ：
+   * ほかのマシンの名前の付いた URL（true を返す）は断り、届かないはずのマシンのサービスに、この PC 越しに頼ませない。
+   */
+  const isOthers = (from: string, url: string): boolean =>
+    from !== LOCAL && place(from, url).target !== from;
   /** タブ tab で url を開くときに、ページに実際に開かせる URL を得て、中継の対応を覚える。 */
   async function resolveFor(
     tab: Pick<BrowserTab, "id" | "target" | "proxy">,
     url: string,
   ): Promise<string> {
-    const opened = await resolveTabUrl(tab.target, url);
+    const at = place(tab.target, url);
     const { scope, loopback } = tab.proxy ?? {};
+    // プロキシの別名が指すマシンは、通し始めたときに決まっている（proxy.start の loopback）
+    if (tab.proxy && isLoopback(url) && at.target !== tab.proxy.machine)
+      throw new Error(T("err.url.proxyMachine", { url }));
+    const opened = await resolveTabUrl(at.target, at.url);
     if (scope !== undefined && loopback !== undefined) {
-      const alias = toAlias(url, loopback);
-      if (alias !== url) {
+      // マシンの名前は付けない。ページの中の `http://localhost:…` も別名に替わる（browser_loopback.js）ので、付けると別の origin になる
+      const alias = toAlias(at.url, loopback);
+      if (alias !== at.url) {
         // リモートのマシンのものは、中継の待ち受け口をプロキシに教える（プロキシが、別名のポートからそこへつなぐ）
-        if (relayedOf(url, opened))
-          await deps.relayToProxy(scope, portOfUrl(url), portOfUrl(opened));
-        aliases.add(loopback);
+        if (relayedOf(at.url, opened))
+          await deps.relayToProxy(scope, portOfUrl(at.url), portOfUrl(opened));
+        aliases.set(loopback, at.target);
         return alias;
       }
     }
-    const r = relayedOf(url, opened);
+    if (!relayedOf(at.url, opened)) return opened;
+    const local = openedAt(at.shown, opened);
+    const r = relayedOf(at.shown, local);
     if (r) relays.set(tab.id, addRelayed(relays.get(tab.id) ?? [], r));
-    return opened;
+    return local;
   }
   // 閉じたタブの対応を捨てる
   createEffect(() => {
@@ -230,7 +270,7 @@ export function createPages(deps: {
       id: newTabId(),
       target,
       workspace: ws,
-      url,
+      url: place(target, url).shown,
       title: "",
     };
     await resolveFor(tab, url);
@@ -261,7 +301,7 @@ export function createPages(deps: {
       id: newTabId(),
       target,
       workspace: ws,
-      url,
+      url: place(target, url).shown,
       title: "",
       ...(incognito ? { incognito: true } : {}),
     };
@@ -444,7 +484,7 @@ export function createPages(deps: {
     const t = untrack(tabs).tabs.find((x) => x.id === tab);
     if (!t) return;
     const opened = await resolveFor(t, url);
-    setTabs((s) => updateTab(s, tab, { url }));
+    setTabs((s) => updateTab(s, tab, { url: place(t.target, url).shown }));
     void goTab(tab, opened).catch(() => {});
   }
 
@@ -491,9 +531,28 @@ export function createPages(deps: {
     ws?: WorkspaceId,
   ): Promise<void> {
     if (!isOpenableUrl(url)) throw new Error(T("err.url.scheme", { url }));
+    if (isOthers(target, url))
+      throw new Error(T("err.url.otherMachine", { url }));
     await (deps.browser && ws !== undefined
       ? openInNewTab(target, ws, url)
-      : deps.openUrlExternally(target, url));
+      : openOutside(target, url));
+  }
+
+  /** マシン target のタブの url を、手元の外部ブラウザで開く。マシンの名前の付いた localhost は、そのマシンの中継で開く。 */
+  const openOutside: OpenUrlExternally = (target, url) => {
+    const at = place(target, url);
+    return deps.openUrlExternally(at.target, at.url);
+  };
+
+  /** 人が、出しているページを手元の外部ブラウザで開く（browser.external）。開けなければ、理由を画面に出す。 */
+  function openPageOutside(t: Pick<BrowserTab, "target" | "url">) {
+    if (!isOpenableUrl(t.url)) return;
+    openOutside(t.target, t.url).catch((e: unknown) =>
+      setFocusError({
+        title: T("err.url.open"),
+        error: e instanceof Error ? e.message : String(e),
+      }),
+    );
   }
 
   /**
@@ -641,6 +700,12 @@ export function createPages(deps: {
     /** タブ tab の問いの帯にキーを向ける。帯が無ければ何もしない */
     focusAsk: (tab: string) => askFocus.get(tab)?.(),
     changePageZoom,
+    isOthers,
+    /** タブ t が今出しているページの、localhost の指すマシン */
+    machineOf: (t: Pick<BrowserTab, "target" | "url">) =>
+      place(t.target, t.url).target,
+    openOutside,
+    openPageOutside,
     openUrlFor,
     openUrlChecked,
     openUrl,

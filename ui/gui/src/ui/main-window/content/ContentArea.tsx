@@ -212,7 +212,6 @@ export function ContentArea(props: {
                 views={pageViews!}
                 bookmarks={props.bookmarks}
                 proxied={props.proxy.isProxiedPage(id)}
-                machine={props.machineOf(tab().target)}
                 focusUi={props.focusUi}
               />
             )}

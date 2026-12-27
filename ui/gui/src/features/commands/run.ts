@@ -195,7 +195,7 @@ export function createCommandRunner(deps: {
     shownBrowserTab,
     currentTab,
     currentPage,
-    openUrlFor,
+    openPageOutside,
     openFind,
     changePageZoom,
     navPage,
@@ -257,7 +257,7 @@ export function createCommandRunner(deps: {
         stopPage(t.id);
         break;
       case "external":
-        openUrlFor(t.target, t.url);
+        openPageOutside(t);
         break;
       case "bookmark":
         bookmarkPage(t);

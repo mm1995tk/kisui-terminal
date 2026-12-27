@@ -366,6 +366,10 @@ export function createFeatures(deps: {
     mac: deps.mac,
     browserTabs,
     workspaces,
+    machines: () =>
+      sessions
+        .targets()
+        .map((target) => ({ target, label: sessions.labelOf(target) })),
     openUrlExternally: ports.openUrl,
     removeTab: (id, back) => tabs.removeTab(id, back),
     relayToProxy: async (scope, port, local) =>
@@ -658,7 +662,7 @@ export function createFeatures(deps: {
       // 開いたところ（リモートのマシンの localhost 系の URL を、どのマシンの中継で開くか）は、そのワークスペースのタブから決まる
       if (browser && !external)
         return tabs.newBrowserTabAt(g, url).then(() => {});
-      return ports.openUrl(tabs.browserOrigin(g).target, url);
+      return pages.openOutside(tabs.browserOrigin(g).target, url);
     },
     // 内蔵ブラウザが有効で、タブを別の Window に出せる（殻がある）ときだけ。Browser tab を作るのも移すのも、いつもの道（newBrowserTabAt・detach）
     canOpenInWindow: () => browser && detach !== undefined,
@@ -761,6 +765,7 @@ export function createFeatures(deps: {
       return g && (await g.add("down", term, opts)) ? g.activeId : undefined;
     },
     browserTabs,
+    machineOfPage: pages.machineOf,
     setFocusError,
     focusTerminal,
     forgetPageReturn,
@@ -845,7 +850,6 @@ export function createFeatures(deps: {
       pages,
       bookmarks,
       os: ports.browser,
-      openUrlExternally: ports.openUrl,
       granted: paneGrantActive,
       anyAskEach,
     }),
