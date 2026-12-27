@@ -16,7 +16,6 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js";
-import { Dynamic } from "solid-js/web";
 
 import type { PaneContent, PaneView } from "../../../panes/app.ts";
 import type { SidebarHost } from "../../../panes/createPaneSides.ts";
@@ -64,9 +63,9 @@ import { createPageViews } from "#apps/browser/ui/pageViews.ts";
 import { leaderPath } from "../commands/LeaderMenu.tsx";
 import { othersText, terminalPanes } from "#apps/terminal/ui/terminalPanes.tsx";
 import { TerminalEnvContext, type TerminalEnv } from "#apps/terminal/ui/env.ts";
-import { FileView } from "#apps/media/ui/FileView.tsx";
-import { VideoView } from "#apps/media/ui/VideoView.tsx";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
+import { FileAppPane } from "../../modules/apps/FileAppPane.tsx";
+import type { FileApps } from "../../modules/apps/fileApp.ts";
 import { TabAppPane } from "../../modules/apps/TabAppPane.tsx";
 import type { TabApps } from "../../modules/apps/tabApp.ts";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
@@ -95,6 +94,8 @@ export function ContentArea(props: {
   detached: (ref: TabRef) => boolean;
   /** App のペインを描く部品（App の名前 → 部品） */
   appViews: AppViews;
+  /** ファイルのペインを描く部品（ファイルの種類 → 部品） */
+  fileApps: FileApps;
   /** Tab に置く App（種類 → 描く部品） */
   tabApps: TabApps;
   /** Tab の中身（refKey）のいるワークスペースのコンテキスト。App に渡す */
@@ -313,17 +314,15 @@ export function ContentArea(props: {
               closeRef={(close) => group()?.setCloser(pane.id, close)}
             />
           ) : (
-            <Dynamic
-              component={pane.kind === "video" ? VideoView : FileView}
+            <FileAppPane
+              app={props.fileApps[pane.kind]}
               pane={pane}
               read={readExtra(target, ws, pane)}
-              active={view.active()}
-              hidden={view.hidden()}
-              place={view.place()}
-              onFocus={view.onFocus}
+              view={view}
+              machine={props.machineOf(target)}
+              context={() => props.contextOf(key)}
               onClose={onClose}
               onLeave={onLeave}
-              focusRef={view.focusRef}
             />
           ),
         onCloseExtra: (id) => group()?.closeExtra(id),

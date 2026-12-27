@@ -64,7 +64,7 @@ ui/gui/src/
       clipboard/
         page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
-      apps/                 # App のペインの枠（AppPane）と、App の画面の部品との取り決め（view.ts）
+      apps/                 # App のペインの枠（AppFrame・AppPane）と、App の画面の部品との取り決め（view.ts・tabApp.ts・fileApp.ts）
       commands/             # キーの一覧（`?` の Dialog）
       clipboard-history/
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）

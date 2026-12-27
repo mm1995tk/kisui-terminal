@@ -99,14 +99,14 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 
 ### Pane の上の端の帯
 
-Tab に置く App（`content/apps/registry.tsx` の `tabAppsOf` に登録したもの。今は DB）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/TabAppPane.tsx`）、帯を 2 つに分ける。
+Tab に置く App（`content/apps/registry.tsx` の `tabAppsOf` に登録したもの。今は DB）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`ui/gui/src/ui/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
 
 | 部分         | 描くもの                                                           | 描く人 |
 | ------------ | ------------------------------------------------------------------ | ------ |
 | kisui の部分 | 帯の面と高さ、マシンの色と名前、通信を記録している印               | kisui  |
-| App の部分   | 残りの幅の全部。DB なら、接続の名前・時間を決めて強めた権限・`Run` | App    |
+| App の部分   | 残りの幅の全部。DB なら、接続の名前・時間を決めて強めた権限・`Run`。画像・動画・PDF なら、ファイルの名前と × | App    |
 
-- App は、受け取った要素（`TabAppProps` の `bar`）に、自分の部品を Solid の `Portal` で描く。何が描かれているかを、kisui は知らない。
+- App は、受け取った要素（`TabAppProps`・`FileAppProps` の `bar`）に、自分の部品を Solid の `Portal` で描く。何が描かれているかを、kisui は知らない。
 - 狭い Pane では、先に App の部分が縮む。マシンの名前は、帯の 6 割までで「…」にする。
 - 帯のどこを押しても、その Pane にキーが向く。App の部分の部品（ボタンなど）は、押されたことを自分で受ける。
 - ターミナル・内蔵ブラウザ・エディタの帯は、まだ App の側が `PaneHead` を使って描いている。順にこの形にする。

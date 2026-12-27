@@ -48,7 +48,7 @@ import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
-import { APP_VIEWS, tabAppsOf } from "./content/apps/registry.tsx";
+import { APP_VIEWS, FILE_APPS, tabAppsOf } from "./content/apps/registry.tsx";
 // ここまで
 import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
 import {
@@ -448,6 +448,7 @@ function MainWindow(props: {
           emptyTabs={emptyTabs}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}
+          fileApps={FILE_APPS}
           tabApps={tabApps}
           contextOf={appContextOf}
           discardAsked={asks.discarding()}
