@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -38,13 +37,14 @@ func shellOfTerm(t *testing.T, srv *Server, id string) (path, shellEnv string) {
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	cmd := tm.(interface{ CmdForTest() *exec.Cmd }).CmdForTest()
-	for _, e := range cmd.Env {
+	o := tm.(*fakeTerm).opts
+	shellEnv = os.Getenv("SHELL")
+	for _, e := range o.Env {
 		if v, ok := strings.CutPrefix(e, "SHELL="); ok {
 			shellEnv = v // 後に書いたものが勝つ
 		}
 	}
-	return cmd.Path, shellEnv
+	return o.Shell, shellEnv
 }
 
 func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, first string, err error) {

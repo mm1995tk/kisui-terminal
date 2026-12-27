@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,13 +13,15 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
-// host は、本体（core/server）の役。ペインの表と、Window に届いた term.output・ペインごとの term.exit を持つ。
+// host は、本体（core/server）の役。ペインの表と、Window に届いた term.output・term.title、ペインごとの term.exit を持つ。
 type host struct {
 	mgr *manager
 
 	mu    sync.Mutex
 	terms map[string]apphost.Terminal
 	out   map[string][]byte
+	last  map[string]int64 // 最後に届いた term.output の seq
+	title map[string]string
 	exits map[string]map[string]any
 }
 
@@ -26,7 +29,7 @@ func newHost(t *testing.T) *host {
 	t.Helper()
 	h := &host{
 		mgr: nil, mu: sync.Mutex{},
-		terms: map[string]apphost.Terminal{}, out: map[string][]byte{}, exits: map[string]map[string]any{},
+		terms: map[string]apphost.Terminal{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
 	}
 	h.mgr = newManager(h)
 	t.Cleanup(func() {
@@ -44,10 +47,19 @@ func (h *host) Log() *slog.Logger { return slog.New(slog.NewTextHandler(io.Disca
 
 func (h *host) Notify(method string, params any) bool {
 	p, ok := params.(map[string]any)
-	if !ok || method != "term.output" {
+	if !ok {
 		return true
 	}
 	id, _ := p["termId"].(string)
+	if title, ok := p["title"].(string); ok && method == "term.title" {
+		h.mu.Lock()
+		h.title[id] = title
+		h.mu.Unlock()
+	}
+	if method != "term.output" {
+		return true
+	}
+	seq, _ := p["seq"].(int64)
 	data, _ := p["data"].(string)
 	b, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
@@ -55,6 +67,7 @@ func (h *host) Notify(method string, params any) bool {
 	}
 	h.mu.Lock()
 	h.out[id] = append(h.out[id], b...)
+	h.last[id] = seq
 	h.mu.Unlock()
 	return true
 }
@@ -92,6 +105,55 @@ func (h *host) output(id string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return string(h.out[id])
+}
+
+// sent は、Window に届いた出力の長さと、最後の seq。
+func (h *host) sent(id string) (n int, last int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.out[id]), h.last[id]
+}
+
+// ack は、Window が seq まで処理したと言う（term.ack）。
+func (h *host) ack(id string, seq int64) {
+	b, _ := json.Marshal(map[string]any{"termId": id, "seq": seq})
+	h.mgr.Ack(b)
+}
+
+// ackUntil は、届いた分を ack しながら、出力に want が入るまで待つ。
+func (h *host) ackUntil(t *testing.T, id, want string) {
+	t.Helper()
+	waitFor(t, want, func() bool {
+		_, last := h.sent(id)
+		h.ack(id, last)
+		return strings.Contains(h.output(id), want)
+	})
+}
+
+// snapshot は、Window が term.attach で受け取るもの。
+type snapshot struct {
+	seq        int64
+	screen     []byte
+	cols, rows int
+}
+
+func (h *host) attach(t *testing.T, id string) snapshot {
+	t.Helper()
+	r, err := h.request("term.attach", map[string]any{"termId": id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := r.(map[string]any)
+	screen, err := base64.StdEncoding.DecodeString(m["snapshot"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return snapshot{seq: m["seq"].(int64), screen: screen, cols: m["cols"].(int), rows: m["rows"].(int)}
+}
+
+func isCode(err error, code int) bool {
+	e, ok := err.(*apphost.Error)
+	return ok && e.Code == code
 }
 
 func (h *host) exited(id string) bool {

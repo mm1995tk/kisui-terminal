@@ -151,13 +151,14 @@ func createTerm(t *testing.T, c *rpc.Conn, extra map[string]any) string {
 	return r.TermID
 }
 
-func TestTermInputOutputExitTitle(t *testing.T) {
+// プログラムが終わると、終了コードを Window に送り、ペインを閉じる。
+func TestTermInputOutputExit(t *testing.T) {
 	srv, sock := start(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	id := createTerm(t, c, nil)
 
-	if err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("printf 'hi-%s\\033]0;mytitle\\007' there; exit 3\n")}, nil); err != nil {
+	if err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("printf 'hi-%s' there; exit 3\n")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "exit", func() bool { return nt.find("term.exit") != nil })
@@ -169,12 +170,6 @@ func TestTermInputOutputExitTitle(t *testing.T) {
 	json.Unmarshal(nt.find("term.exit").Params, &ex)
 	if ex.Code != 3 {
 		t.Errorf("exit code %d", ex.Code)
-	}
-	var ti struct{ Title string }
-	if m := nt.find("term.title"); m == nil {
-		t.Error("no term.title")
-	} else if json.Unmarshal(m.Params, &ti); ti.Title != "mytitle" {
-		t.Errorf("title %q", ti.Title)
 	}
 	var l struct {
 		Terms []struct {
@@ -223,95 +218,7 @@ func TestTermErrors(t *testing.T) {
 	}
 }
 
-func TestTermResize(t *testing.T) {
-	_, sock := start(t)
-	c, nt := termClient(t, sock)
-	id := createTerm(t, c, nil)
-	ctx := context.Background()
-	if err := c.Call(ctx, "term.resize", map[string]any{"termId": id, "cols": 100, "rows": 30}, nil); err != nil {
-		t.Fatal(err)
-	}
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("stty size; exit\n")}, nil)
-	waitFor(t, "exit", func() bool { return nt.find("term.exit") != nil })
-	out, _ := nt.output(t, id)
-	if !strings.Contains(string(out), "30 100") {
-		t.Errorf("stty: %q", out)
-	}
-}
-
-// ack が無いと 256 KiB で送るのが止まり、その間も溜まる。attach は、溜まった出力ではなく画面の状態の書き出しを返す。
-func TestTermFlowControlAndAttach(t *testing.T) {
-	_, sock := start(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id := createTerm(t, c, nil)
-
-	// 600 KiB 出して止まる（リングには収まる量）。
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 614400 /dev/zero | tr '\\0' 'a'; printf END\n")}, nil)
-
-	waitFor(t, "first window", func() bool { _, last := nt.output(t, id); return last >= ackWindow })
-	time.Sleep(300 * time.Millisecond)
-	_, last := nt.output(t, id)
-	if last != ackWindow {
-		t.Fatalf("sent %d before ack, want %d", last, ackWindow)
-	}
-
-	// attach は、溜めた出力の長さによらず、画面の状態（見えている画面 + scrollback）の書き出しを返す。
-	var a attachResult
-	waitFor(t, "buffer full", func() bool {
-		if err := c.Call(ctx, "term.attach", map[string]any{"termId": id}, &a); err != nil {
-			t.Fatal(err)
-		}
-		return a.Seq >= 614400
-	})
-	snap := a.snapshot(t)
-	if !bytes.HasPrefix(snap, []byte("\x1bc")) || !bytes.Contains(snap, []byte("END")) {
-		t.Errorf("snapshot does not start from a reset or lost the last line: %d bytes", len(snap))
-	}
-	if len(snap) >= 614400 { // scrollback 5000 行 × 80 桁までに収まる
-		t.Errorf("snapshot is %d bytes; it should be the screen and 5000 lines of scrollback, not the output", len(snap))
-	}
-	if a.Cols != 80 || a.Rows != 24 {
-		t.Errorf("size = %dx%d", a.Cols, a.Rows)
-	}
-
-	// attach したあとは、そこから先が流れる。ack すると続きが来る。
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("printf AFTER\n")}, nil)
-	waitFor(t, "after attach", func() bool {
-		out, _ := nt.output(t, id)
-		return bytes.HasSuffix(out, []byte("AFTER\r\n")) || bytes.Contains(out[ackWindow:], []byte("AFTER"))
-	})
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("exit\n")}, nil)
-}
-
-// Window の中なら ack の度に続きが送られる。
-func TestTermAckResumes(t *testing.T) {
-	_, sock := start(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id := createTerm(t, c, nil)
-	const total = 600 << 10
-	// 終わりの印 DONE は printf の書式で組み立てる。打ち込んだ行のエコーに DONE がそのまま出ると、
-	// 出力が届き切る前に待ちを抜けてしまう。
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 614400 /dev/zero | tr '\\0' 'b'; printf 'DO%s' NE\n")}, nil)
-	acked := int64(0)
-	waitFor(t, "all output", func() bool {
-		out, last := nt.output(t, id)
-		if last > acked {
-			acked = last
-			c.Notify("term.ack", map[string]any{"termId": id, "seq": last})
-		}
-		return bytes.Contains(out, []byte("DONE"))
-	})
-	out, last := nt.output(t, id)
-	if n := bytes.Count(out, []byte("b")); n < total || n > total+8 { // 打ち込んだ行のエコーにも b がある
-		t.Errorf("got %d b", n)
-	}
-	if last != int64(len(out)) {
-		t.Errorf("seq %d, bytes %d", last, len(out))
-	}
-}
-
+// serve が止まると、ペインのプログラムも終わる。
 func TestTermShutdownHangsUpShells(t *testing.T) {
 	srv, sock := start(t)
 	c, _ := termClient(t, sock)
@@ -322,62 +229,6 @@ func TestTermShutdownHangsUpShells(t *testing.T) {
 	}
 	srv.Close()
 	waitFor(t, "shell gone", func() bool { return !tm.State().Alive })
-}
-
-// リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
-func TestTermResumesAfterOverflow(t *testing.T) {
-	_, sock := start(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id := createTerm(t, c, nil)
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 2097152 /dev/zero | tr '\\0' 'a'; printf END\n")}, nil)
-	waitFor(t, "first window", func() bool { _, last := nt.output(t, id); return last >= ackWindow })
-	var a attachResult
-	waitFor(t, "overflow", func() bool {
-		if err := c.Call(ctx, "term.attach", map[string]any{"termId": id}, &a); err != nil {
-			t.Fatal(err)
-		}
-		return a.Seq >= 2<<20
-	})
-	// attach は末尾まで進めてしまうので、溢れを作り直す: もう 2 MiB 出して ack 無しで待つ。
-	// FIN は printf の書式で組み立てる。打ち込んだ行のエコー（printf FIN\r\n）に当たって、待たずに抜けないように。
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 2097152 /dev/zero | tr '\\0' 'c'; printf 'FI%s' N\n")}, nil)
-	waitFor(t, "window", func() bool { _, last := nt.output(t, id); return last > a.Seq })
-	time.Sleep(300 * time.Millisecond)
-	var acked int64
-	waitFor(t, "FIN after acks", func() bool {
-		out, last := nt.output(t, id)
-		if last > acked {
-			acked = last
-			c.Notify("term.ack", map[string]any{"termId": id, "seq": last})
-		}
-		return bytes.Contains(out, []byte("FIN"))
-	})
-}
-
-// リングが溢れても、ack が無ければ 256 KiB より先は送らない（送り続けると GUI に溜まり、打ったキーや ping の返事が遅れる）。
-// ack すれば、残っている先頭から（seq が飛んで）また 256 KiB だけ届き、GUI は欠けを知って取り直せる。
-func TestTermFlowControlSurvivesOverflow(t *testing.T) {
-	_, sock := start(t)
-	c, nt := termClient(t, sock)
-	ctx := context.Background()
-	id := createTerm(t, c, nil)
-	done := filepath.Join(t.TempDir(), "done")
-	c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("head -c 16777216 /dev/zero; : > '" + done + "'\n")}, nil)
-	waitFor(t, "all output read by serve", func() bool { _, err := os.Stat(done); return err == nil })
-	time.Sleep(100 * time.Millisecond)
-	out, last := nt.output(t, id)
-	if last != ackWindow || len(out) != ackWindow {
-		t.Fatalf("sent %d bytes up to %d without ack, want %d", len(out), last, ackWindow)
-	}
-
-	c.Notify("term.ack", map[string]any{"termId": id, "seq": last})
-	waitFor(t, "output after the gap", func() bool { got, _ := nt.output(t, id); return len(got) >= 2*ackWindow })
-	time.Sleep(100 * time.Millisecond)
-	out, last = nt.output(t, id)
-	if len(out) != 2*ackWindow || last <= int64(len(out)) {
-		t.Errorf("sent %d bytes up to %d after one ack, want %d bytes and a gap", len(out), last, 2*ackWindow)
-	}
 }
 
 // workspace.create の closeOnExit（Workspace context のメモを書くエディタ）なら、argv のコマンドが終わると、シェルと同じに
@@ -630,7 +481,7 @@ func TestTermSplitErrorCodes(t *testing.T) {
 	}
 }
 
-// 返事を待たずに 1 文字ずつ送っても、届いた順に PTY へ書く。入力を読まないターミナルがあっても、ほかのターミナルの入力は止まらない。
+// 返事を待たずに 1 文字ずつ送っても、届いた順にターミナルへ渡す。入力を読まないターミナルがあっても、ほかのターミナルの入力は止まらない。
 func TestTermInputOrder(t *testing.T) {
 	_, sock := start(t)
 	c, nt := termClient(t, sock)
@@ -645,9 +496,9 @@ func TestTermInputOrder(t *testing.T) {
 			return bytes.Contains(out, []byte("go:"))
 		})
 	}
-	ready(stuck, `stty -icanon -echo; printf 'go%s' :; sleep 60`)
+	ready(stuck, `printf 'go%s' :; sleep 60`)
 	file := filepath.Join(t.TempDir(), "typed")
-	ready(id, `stty -echo; printf 'go%s' :; head -n 1 > `+file+`; exit`)
+	ready(id, `printf 'go%s' :; head -n 1 > `+file+`; exit`)
 
 	want := strings.Repeat("0123456789", 60)
 	w := newRawClient(t, sock)
@@ -659,7 +510,7 @@ func TestTermInputOrder(t *testing.T) {
 		}
 	}()
 	input := func(term, data string) { w.request("term.input", map[string]any{"termId": term, "data": b64(data)}) }
-	input(stuck, strings.Repeat("x", 1<<20)) // PTY に入りきらない
+	input(stuck, strings.Repeat("x", 1<<20)) // 読まれるまで書き終わらない
 	for _, r := range want {
 		input(id, string(r))
 	}
