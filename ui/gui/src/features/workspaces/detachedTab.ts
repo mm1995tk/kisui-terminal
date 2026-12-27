@@ -37,6 +37,8 @@ export type FromDetachedTab = { client: string } & (
   | { kind: "tree"; seq: number; id: string; tree: PaneLayout }
   /** ページ（ブラウザ・DB）の Pane pane（refKey）を閉じる */
   | { kind: "close"; pane: string }
+  /** キーを向けている中身（refKey）が替わった。Main Window に戻したときに、続けてそこへキーを向けるためのもの */
+  | { kind: "active"; pane: string }
 );
 
 /** Main Window の画面から、Detached Window の画面へ：その Window に出している Tab。 */
@@ -90,7 +92,12 @@ interface Screen {
   out: Batcher<DetachedTabState>;
   /** 最後に渡したもの（同じものを渡し直さない） */
   sent?: string;
+  /** その画面でキーを向けている中身（refKey。まだ聞いていなければ省く） */
+  active?: string;
 }
+
+/** createTabRelay が返す持ち物。 */
+export type TabRelay = ReturnType<typeof createTabRelay>;
 
 /** Detached Window に出している Tab の並びの中継を始める。Solid の所有者の中で、Main Window の画面で呼ぶ。 */
 export function createTabRelay(deps: {
@@ -108,7 +115,7 @@ export function createTabRelay(deps: {
   setTree: (id: string, tree: PaneLayout) => void;
   /** ページのタブを閉じる */
   closePage: (ref: PageRef) => void;
-}): void {
+}) {
   const { os } = deps;
   /** 動き出して並びを頼んできた画面（Window のラベル → 画面） */
   const screens = new Map<string, Screen>();
@@ -180,6 +187,10 @@ export function createTabRelay(deps: {
     const s = screens.get(label);
     // 前の画面の操作（読み込み直す前に送られ、あとで届いたもの）は捨てる
     if (!s || s.client !== m.client) return;
+    if (m.kind === "active") {
+      s.active = m.pane;
+      return;
+    }
     const h = untrack(held).get(label);
     if (m.kind === "close") {
       const ref = h?.tabs.find((r) => refKey(r) === m.pane);
@@ -205,4 +216,14 @@ export function createTabRelay(deps: {
     if (disposed) f();
     else off = f;
   });
+
+  return {
+    /** Window label の画面で、キーを向けている中身（その Window が今持っているものだけ。分からなければ undefined） */
+    activeIn(label: string): TabRef | undefined {
+      const key = screens.get(label)?.active;
+      return untrack(held)
+        .get(label)
+        ?.tabs.find((r) => refKey(r) === key);
+    },
+  };
 }

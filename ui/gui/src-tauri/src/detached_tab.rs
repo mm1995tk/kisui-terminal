@@ -43,6 +43,7 @@ enum Ty {
 /// - `hello`：画面が動き出した。並びを送ってほしい。
 /// - `tree`：並び `id` の木を `tree` にする（`seq` は、その画面が変えた順）。
 /// - `close`：ページ（ブラウザ・DB）の Pane `pane` を閉じる。
+/// - `active`：キーを向けている中身が `pane` に替わった。
 const OPS: &[(&str, &[(&str, Ty)])] = &[
     ("hello", &[("client", Ty::Str)]),
     (
@@ -55,6 +56,7 @@ const OPS: &[(&str, &[(&str, Ty)])] = &[
         ],
     ),
     ("close", &[("client", Ty::Str), ("pane", Ty::Str)]),
+    ("active", &[("client", Ty::Str), ("pane", Ty::Str)]),
 ];
 
 fn type_ok(v: &Value, ty: Ty) -> bool {
@@ -133,6 +135,7 @@ mod tests {
             json!({ "kind": "hello", "client": "c1" }),
             json!({ "kind": "tree", "client": "c1", "seq": 1, "id": "m1", "tree": { "pane": "a" } }),
             json!({ "kind": "close", "client": "c1", "pane": "a" }),
+            json!({ "kind": "active", "client": "c1", "pane": "a" }),
         ] {
             assert_eq!(check_from_detached(&msg), Ok(()), "{msg}");
         }

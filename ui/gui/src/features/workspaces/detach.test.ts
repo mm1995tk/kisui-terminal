@@ -37,6 +37,7 @@ function setup(
       tabs: () => [],
       closeTabs: () => {},
       tabOf: () => undefined,
+      activeIn: () => undefined,
       shown: () => undefined,
       connected: () => connected,
       activate: () => {},
