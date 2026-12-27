@@ -3,10 +3,8 @@ import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 import type { PaneView } from "../../../panes/app.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import { PaneHead } from "../pane-head/PaneHead.tsx";
+import { pressedBar } from "./barPress.ts";
 import styles from "./AppFrame.module.css";
-
-/** 帯の中の、押されたら自分でキーを受ける部品 */
-const TAKES_KEYS = "button, input, textarea, select, a, [tabindex]";
 
 /** 枠の中の App に渡す口。 */
 export interface FrameApp {
@@ -54,12 +52,7 @@ export function AppFrame(props: {
       // mousedown では遅い。画像を引く操作（imageZoom.ts）は pointerdown を止めるので、mousedown も focusin も来ない
       onPointerDown={() => view.onFocus()}
       onMouseDown={(e) => {
-        const at = e.target as Element;
-        if (!bar()?.parentElement?.contains(at) || at.closest(TAKES_KEYS))
-          return;
-        // 帯の、部品の無い所。押しても、キーを外さない
-        e.preventDefault();
-        focus?.();
+        if (pressedBar(e, bar())) focus?.();
       }}
     >
       <PaneHead machine={props.machine} appRef={setBar} />

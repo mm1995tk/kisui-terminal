@@ -1,4 +1,5 @@
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
@@ -7,6 +8,7 @@ import {
   Show,
   type JSX,
 } from "solid-js";
+import { Portal } from "solid-js/web";
 
 import type { Cell } from "../features/geometry.ts";
 import {
@@ -18,7 +20,6 @@ import {
 } from "../features/store.ts";
 import { headsOf } from "../features/heads.ts";
 import { T } from "#gui/i18n/index.ts";
-import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
 import { monoFontsReady } from "#ui-kit/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
@@ -116,7 +117,6 @@ function Screen(
 ): JSX.Element {
   const { port, cell, outside, sidebar } = props;
   let root!: HTMLDivElement;
-  let top!: HTMLDivElement;
   let mid!: HTMLDivElement;
   let foot: HTMLElement | undefined;
   /** kisui のサイドバーに出しているもの */
@@ -222,8 +222,7 @@ function Screen(
   const onPress = (e: PointerEvent) => pressed(e, popups(), ui);
 
   onMount(() => {
-    for (const el of [top, root])
-      el.addEventListener("pointerdown", onPress, true);
+    root.addEventListener("pointerdown", onPress, true);
     onCleanup(registerPasteTarget(root, (text) => typing.paste(text)));
     props.focusRef(() => typing.focus());
     onCleanup(() => props.focusRef(undefined));
@@ -240,20 +239,25 @@ function Screen(
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
   const inPane = () => (sidebar ? null : side());
   const heads = createMemo(() => headsOf(shapes.head(), main()));
+  createEffect(() => props.useBar(heads().top !== undefined));
+  onCleanup(() => props.useBar(false));
   return (
     <EditorUiContext.Provider value={ui}>
-      <div class="ed-top" ref={top} onMouseDown={keepFocus}>
-        <Show when={props.machine || heads().top}>
-          <PaneHead
-            machine={props.machine}
-            body={
+      <Show when={props.bar()} keyed>
+        {(bar) => (
+          <Portal mount={bar}>
+            <div
+              class="ed-top"
+              ref={(el) => el.addEventListener("pointerdown", onPress, true)}
+              onMouseDown={keepFocus}
+            >
               <Show when={heads().top}>
                 {(b) => <TitleLine bar={b()} onHead />}
               </Show>
-            }
-          />
-        </Show>
-      </div>
+            </div>
+          </Portal>
+        )}
+      </Show>
       <div
         class="ed-root"
         role="group"

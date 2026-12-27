@@ -10,7 +10,6 @@ import type {
 } from "../../../features/apps/port.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
 import type { KeyValueStore } from "../../../features/keyValueStore.ts";
-import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 
 /** App が、置かれた画面に頼むこと。 */
@@ -45,8 +44,13 @@ export interface AppViewProps {
   port: AppPort;
   /** キーを向けているペインか */
   active: boolean;
-  /** この Pane のマシン。上の端の帯（PaneHead）に出す。見分ける相手がいない（マシンが 1 台だけ）なら undefined */
-  machine?: PaneMachine;
+  /**
+   * Pane の上の端の帯の、App の部分の要素。帯の面とマシンの名前は kisui が描き、残りの幅は App のもの（Solid の Portal で描く）。
+   * 帯が出ていない間は undefined
+   */
+  bar: Accessor<HTMLElement | undefined>;
+  /** 帯の App の部分に、出すものがあるかを知らせる。無く、マシンの名前も出さないなら、kisui は帯ごと出さない */
+  useBar: (on: boolean) => void;
   outside: AppOutside;
   /** App のいるワークスペースのコンテキスト（読むだけ）。人が足す・消すたびに替わる */
   context: Accessor<AppContext>;
