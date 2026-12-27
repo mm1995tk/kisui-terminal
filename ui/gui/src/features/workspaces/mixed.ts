@@ -19,7 +19,7 @@ import {
   splitPane,
   type PaneLayout,
   type SplitDir,
-} from "#base/panes/tree.ts";
+} from "../../panes/tree.ts";
 import type { Gws, GwsState } from "./model.ts";
 import { refKey, termKey, termOfKey, type TabRef } from "./refs.ts";
 

@@ -2,8 +2,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 
-import "#base/panes/pane.css";
 import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
+import "#gui/panes/pane.css";
 import { UrlBar } from "./UrlBar.tsx";
 
 const meta = {

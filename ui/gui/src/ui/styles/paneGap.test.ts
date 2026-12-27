@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
-import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#base/panes/gap.ts";
+import { DEFAULT_PANE_GAP, PANE_RADIUS } from "../../panes/gap.ts";
 import { sidebarGap, windowEdge } from "../main-window/panes.ts";
 import { parseTokens } from "./tokens.ts";
 

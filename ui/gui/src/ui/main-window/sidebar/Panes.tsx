@@ -3,7 +3,7 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 
 import type { Handlers } from "./handlers.ts";
 
-/** タブの段の下の部分。タブの段との境目をつかむ所と、App が自分のものを描く場所（base/panes/app.ts の PaneSidebar）を置く。 */
+/** タブの段の下の部分。タブの段との境目をつかむ所と、App が自分のものを描く場所（ui/gui/src/panes/app.ts の PaneSidebar）を置く。 */
 export function Panes(
   props: Pick<Handlers, "appSide" | "onTabsResize" | "onTabsResizeReset">,
 ): JSX.Element {

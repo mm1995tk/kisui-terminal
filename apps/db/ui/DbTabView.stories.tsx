@@ -25,7 +25,7 @@ import type {
 import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
 import { EditorView } from "@codemirror/view";
 import { openCompletion } from "./SqlEditor.tsx";
-import "#base/panes/pane.css";
+import "#gui/panes/pane.css";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** 文 sql の見本の結果（n は何番目に実行したか）。 */

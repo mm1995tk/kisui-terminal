@@ -21,7 +21,7 @@ import {
   untrack,
 } from "solid-js";
 
-import { layoutPanes, readLayout, type PaneLayout } from "#base/panes/tree.ts";
+import { layoutPanes, readLayout, type PaneLayout } from "../../panes/tree.ts";
 import { Batcher } from "../batcher.ts";
 import type { PaneMachine } from "../sessions/paneMachine.ts";
 import { mixedOf, type MixedTab } from "./mixed.ts";

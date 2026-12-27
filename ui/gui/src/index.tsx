@@ -53,7 +53,7 @@ import {
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
 import type { Ports } from "./ui/ports.ts";
-import { DEFAULT_PANE_GAP, setPaneGap } from "#base/panes/gap.ts";
+import { DEFAULT_PANE_GAP, setPaneGap } from "./panes/gap.ts";
 import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
 import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
 import { startWindowGround } from "./ui/modules/window-ground/ground.ts";

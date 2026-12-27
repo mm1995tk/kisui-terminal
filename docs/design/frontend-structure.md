@@ -14,7 +14,7 @@ kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、�
 | `features/`       | 機能の状態・操作・規則。画面にも Tauri にも触らない              | 接続、ワークスペースとタブ、ブラウザのタブのページ、ツリー、コマンドの表 |
 | `infrastructure/` | 外とのやりとりの実装                                             | Tauri の殻の命令と知らせ、kisui serve との JSON-RPC、webview の記録      |
 
-Pane を並べる土台（どの App でも使う、分割の木・並び・枠）は、`ui/gui/src/` の外の根の `base/` に置き、`#base/…` で読む。決まりは [panes.md](panes.md)。`features/` が読んでよいのは、`base/` の規則（`.ts`）だけで、画面の部品（`.tsx`・`.css`・`app.ts`）は読まない。
+Pane を並べる土台（どの App でも使う、分割の木・並び・枠）は、`panes/` に置く。App からは `#gui/panes/…` で読む。決まりは [panes.md](panes.md)。`features/` が読んでよいのは、`panes/` の規則（`.ts`）だけで、画面の部品（`.tsx`・`.css`・`app.ts`）は読まない。
 
 Tab に並べる App（ターミナル・ブラウザ・DB・画像と動画と PDF）だけのコードは、根の `apps/` に置く（下の「App の置き場」）。
 
@@ -25,6 +25,7 @@ Tab に並べる App（ターミナル・ブラウザ・DB・画像と動画と 
 ```text
 ui/gui/src/
   index.tsx                 # 起動と、外への頼みの本物（infrastructure/）の組み立て
+  panes/                    # Pane を並べる土台（panes.md）
   ui/
     ports.ts                # 画面が外に頼むことの束（Ports）と、それを部品に配る文脈
     main-window/            # メインウィンドウ
@@ -111,8 +112,8 @@ apps/
     window/                 # その画面を Window で描くコード（下と同じく features/ と ui/）
 ```
 
-- 読むときの名前は、`#apps/…`（App）・`#base/…`（Pane の土台）・`#gui/…`（`ui/gui/src/`）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
-- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `base/`）に置く。
+- 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
+- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/`）に置く。
 - `apps/editor/window/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）を読まない。画面から要るものは、props で受け取る。
 - `ui/gui/src/features/` と `infrastructure/` が App から読んでよいのは、`features/` だけ。
@@ -215,7 +216,7 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | テスト                                                | 見張ること                                                                                                                                                                                                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui/gui/src/architecture.test.ts`                     | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
-| `base/architecture.test.ts`                           | `base/` は `base/` の外のコードを読まない                                                                                                                                                                                                               |
+| `ui/gui/src/panes/architecture.test.ts`               | `panes/` は `panes/` の外のコードを読まない                                                                                                                                                                                                               |
 | `apps/architecture.test.ts`                           | App はほかの App・画面・外の実装を読まない                                                                                                                                                                                                              |
 | `ui/gui/src/ui/main-window/cssOrder.test.ts`          | メインウィンドウの CSS の並び                                                                                                                                                                                                                           |
 | `ui/gui/src/ui/main-window/sidebar/zoomGuard.test.ts` | サイドバーの `zoom: 0.84` の中で、画面の値（`getBoundingClientRect`・`clientX`/`clientY`）を、`cssZoom.ts` を通さずに `style` の位置・大きさ・`transform` に書かない（決まりは `ui/gui/src/ui/main-window/cssZoom.ts` の頭のコメント）                  |

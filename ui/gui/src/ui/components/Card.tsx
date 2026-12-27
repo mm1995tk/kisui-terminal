@@ -13,7 +13,7 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import { holdKeys } from "#base/panes/createPaneFocus.ts";
+import { holdKeys } from "../../panes/createPaneFocus.ts";
 import { glass } from "./Glass.tsx";
 import { isCancelKey } from "./cancelKey.ts";
 import "./card.css";

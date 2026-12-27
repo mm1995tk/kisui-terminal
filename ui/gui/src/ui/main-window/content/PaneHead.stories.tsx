@@ -3,8 +3,8 @@
 import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import "#base/panes/pane.css";
 import { MACHINE_COLORS } from "../../../features/sessions/colors.ts";
+import "../../../panes/pane.css";
 import { PaneHead } from "../../components/PaneHead.tsx";
 import { WindowGround } from "../../modules/window-ground/WindowGround.tsx";
 

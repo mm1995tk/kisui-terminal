@@ -1,5 +1,5 @@
 // ペインの Dialog（リーダーの `p`。#457）に出す、ペインの地図。
-// 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（base/panes/tree.ts の layoutRects）で並べる。
+// 今のターミナルのタブのペイン（分けたターミナルと、動画・画像・PDF のペイン）を、画面と同じ配置（ui/gui/src/panes/tree.ts の layoutRects）で並べる。
 // Dialog は、この並びから 1 つを選んで操作する（選ぶだけでは、キーを向けているペインは変わらない）。
 // DOM を使わないので node --test で確かめられる。
 
@@ -12,7 +12,7 @@ import {
   type Direction,
   type Rect,
   type SplitDir,
-} from "#base/panes/tree.ts";
+} from "#gui/panes/tree.ts";
 import type { PaneClosed } from "./group.ts";
 
 /** 地図の 1 つのペイン。 */
