@@ -1724,6 +1724,10 @@ pub fn browser_detach(
     // 置き直す」覚え（Main Window の画面が基準）も捨てる
     let _ = v.hide();
     crate::browser_frame::forget(&app, &tab);
+    // Linux：移したページがキーを持っていたら、Main Window の中に、キーの行き先が無くなる。Main Window が前に出たときに、画面が
+    // キーを受けるようにしておく（macOS は first_responder.rs が戻す）
+    #[cfg(target_os = "linux")]
+    focus_screen(&app, MAIN);
     tell_main(
         &app,
         EVENT_DETACHED,

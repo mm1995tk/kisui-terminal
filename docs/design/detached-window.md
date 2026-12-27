@@ -394,17 +394,18 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 
 - Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）と、Main Window で選んでいる中身を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
 - Detached Window の画面（`features/workspaces/detachedTabScreen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tabPanes.ts`）を使う。
-- Detached Window の画面から渡せるのは、次の 3 つだけ（殻の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
+- Detached Window の画面から渡せるのは、次の 4 つだけ（殻の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
 
 | もの    | 中身                                                                                      |
 | ------- | ----------------------------------------------------------------------------------------- |
 | `hello` | 画面が動き出した。並びを送ってほしい                                                      |
 | `tree`  | 分割の木を変えた（Pane border・入れ替え）。`id` は並びの id、`seq` は、その画面が変えた順 |
 | `close` | 内蔵ブラウザ・DB の Pane を閉じる（ターミナルは、`term.close` で閉じる）                  |
+| `active` | キーを向けている中身が替わった                                                           |
 
 - どの Window からかは、殻が付けたラベルで決まる。Main Window の画面は、`tree` を、その Window に出している並びのもので、今と同じ Pane が並んでいるときだけ書く。`close` は、その Window が持つページだけを閉じる。
 - 動かしている Pane border を、古い並びで戻さない：Main Window の画面は、受けた最後の `seq` を付けて並びを返し、Detached Window の画面は、自分の変えた分がまだ届いていない並びを捨てる。
-- どの Pane にキーを向けているか・1 つの Pane だけを出しているかは、Window ごとに持つ。移したときだけは、Main Window で選んでいた中身にキーを向ける（移してきた並びに、その中身が初めて入っていたとき）。ページを押したことは、殻が、そのタブを今持っている Window の画面に知らせる（`detached-window-browser-focus`）。
+- どの Pane にキーを向けているか・1 つの Pane だけを出しているかは、Window ごとに持つ。移したときだけは、Main Window で選んでいた中身にキーを向ける（移してきた並びに、その中身が初めて入っていたとき）。Detached Window の `d` で戻したときは、その Window でキーを向けていた中身（`active`）に向ける。Main Window でもうその Tab を出していたら、戻す前に、向ける中身を決める（`detach.ts` の `returnFrom`）。ページは、戻って見えたときに自分にキーを向けるので、あとからターミナルを選ぶと、印だけがターミナルに移り、キーがページに残るため。ページを押したことは、殻が、そのタブを今持っている Window の画面に知らせる（`detached-window-browser-focus`）。
 
 ### まだ無いもの
 

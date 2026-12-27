@@ -61,8 +61,8 @@ async function pair(
   let toD1!: (s: DetachedTabState) => void;
   const delivered: { label: string; state: DetachedTabState }[] = [];
   const closed: PageRef[] = [];
-  const { screen, dispose } = createRoot((dispose) => {
-    createTabRelay({
+  const { screen, relay, dispose } = createRoot((dispose) => {
+    const relay = createTabRelay({
       os: {
         deliver: async (label, state) => {
           delivered.push({ label, state });
@@ -87,6 +87,7 @@ async function pair(
     });
     return {
       dispose,
+      relay,
       screen: createDetachedTab({
         client: "c1",
         os: {
@@ -107,6 +108,7 @@ async function pair(
     setInD1,
     setChosen,
     screen,
+    relay,
     delivered,
     closed,
     dispose,
@@ -240,6 +242,23 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
       target: "vm",
       ws: "1",
     });
+    p.dispose();
+  });
+
+  it("Window の画面で、キーを向けている中身が分かる。その Window が持たない中身・前の画面の知らせは、使わない", async () => {
+    const p = await pair([TERM, PAGE], true, {}, PAGE);
+    assert.deepEqual(p.relay.activeIn("d1"), PAGE);
+    assert.equal(p.relay.activeIn("d2"), undefined);
+
+    // ターミナルの Pane を押した
+    p.screen.browserTabs.setTabs((s) => ({ ...s, views: {} }));
+    await settle();
+    assert.deepEqual(p.relay.activeIn("d1"), TERM);
+
+    p.send({ kind: "active", client: "old", pane: browserKey("b1") });
+    assert.deepEqual(p.relay.activeIn("d1"), TERM);
+    p.send({ kind: "active", client: "c1", pane: browserKey("b2") });
+    assert.equal(p.relay.activeIn("d1"), undefined);
     p.dispose();
   });
 });

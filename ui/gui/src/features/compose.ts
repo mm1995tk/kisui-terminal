@@ -465,7 +465,8 @@ export function createFeatures(deps: {
     if (c?.place === "dialog" && c.refs.some((r) => holderOf(r) !== undefined))
       ports.dbRelay?.focusMain().catch(() => {});
   });
-  if (ports.tabRelay)
+  const tabRelay =
+    ports.tabRelay &&
     createTabRelay({
       os: ports.tabRelay,
       gws: workspaces.gws,
@@ -515,6 +516,7 @@ export function createFeatures(deps: {
             .gws()
             .list.flatMap((g) => g.tabs)
             .find((r) => holderOf(r) === label),
+        activeIn: (label) => tabRelay?.activeIn(label),
         shown: shownTab,
         connected: (r) =>
           r.kind === "browser" ||

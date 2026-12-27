@@ -2,7 +2,14 @@
 // （ワークスペース 1 つの記録 Gws）にして持ち、Pane の操作（tabPanes.ts）を、そのまま使えるようにする。
 // 並びを変えたら、Main Window の画面に渡す（書くのは Main Window の画面）。どの Pane にキーを向けているかは、この画面だけで持つ。
 // 画面にも Tauri にも触らない。記録（KeyValueStore）には書かない。
-import { batch, createSignal, onCleanup, onMount, untrack } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js";
 
 import { EMPTY_TABS, type TabsState } from "#apps/browser/features/tabs.ts";
 import { Batcher } from "../batcher.ts";
@@ -12,6 +19,7 @@ import {
   EMPTY_GWS,
   refKey,
   setActiveTerm,
+  shownTabKey,
   type Gws,
   type GwsState,
   type PageRef,
@@ -142,6 +150,19 @@ export function createDetachedTab(deps: {
       });
     });
   }
+
+  // キーを向けている中身が替わったら、Main Window の画面に知らせる（Main Window に戻したとき、続けてそこへキーを向ける）
+  createEffect((was: string | undefined) => {
+    const g = currentGws();
+    const key =
+      g &&
+      shownTabKey(g, tabs().views[HERE], (id) =>
+        tabs().tabs.some((t) => t.id === id),
+      );
+    if (key !== undefined && key !== was)
+      out.push({ kind: "active", client: me, pane: key });
+    return key;
+  });
 
   const offs: Off[] = [];
   let disposed = false;
