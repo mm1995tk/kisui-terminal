@@ -51,8 +51,9 @@ export function AppFrame(props: {
       data-place={props.kind}
       ref={frame}
       onFocusIn={() => view.onFocus()}
+      // mousedown では遅い。画像を引く操作（imageZoom.ts）は pointerdown を止めるので、mousedown も focusin も来ない
+      onPointerDown={() => view.onFocus()}
       onMouseDown={(e) => {
-        view.onFocus();
         const at = e.target as Element;
         if (!bar()?.parentElement?.contains(at) || at.closest(TAKES_KEYS))
           return;
