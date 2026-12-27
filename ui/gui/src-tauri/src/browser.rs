@@ -1343,6 +1343,9 @@ pub async fn browser_open(
         add_world_scripts(&v, world_scripts);
         #[cfg(target_os = "macos")]
         blank_follows_appearance(&v);
+        // 作った時点では、画面の下に並ぶ（browser_stage.rs）。画面が縮んで見えないように、置くまで隠す
+        #[cfg(target_os = "linux")]
+        let _ = v.hide();
         Ok::<_, String>(v)
     })??;
     if holder.is_none() {
@@ -1351,6 +1354,9 @@ pub async fn browser_open(
         if let Err(e) = crate::browser_frame::place(&app, &v, &tab, MAIN, at) {
             eprintln!("kisui-terminal: cannot place the page: {e}");
         }
+        // 作ったときに隠したページを見せる
+        #[cfg(target_os = "linux")]
+        let _ = v.show();
     } else {
         // Detached Window の中では、`browser_detach` と同じく隠しておき、その Window の画面が場所を測って置いたときに見せる
         // （`detached_browser_bounds`）。渡された場所（Main Window の画面が測ったもの）は使わない

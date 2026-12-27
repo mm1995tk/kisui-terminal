@@ -32,6 +32,9 @@
 //!
 //! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
 //!
+//! Linux は、画面の上に重ねて置く（browser_stage.rs）。画面の左上から数えるので、画面の測り方とそのまま合う。Window の形が変わったら、
+//! 画面が測り直して送る。
+//!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
 
 use tauri::{AppHandle, Webview};
@@ -244,9 +247,22 @@ pub fn place(
     .map_err(|e| e.to_string())
 }
 
+/// タブのページ `v` を、画面が測った場所 `p` に重ねる（browser_stage.rs）。ページは、タブを持っている Window の中にある
+/// （`reparent` で移してある）。
+#[cfg(target_os = "linux")]
+pub fn place(_: &AppHandle, v: &Webview, tab: &str, _: &str, p: Placement) -> Result<(), String> {
+    let tab = tab.to_string();
+    v.with_webview(move |pv| {
+        if let Err(e) = crate::browser_stage::put(&pv.inner(), &p) {
+            eprintln!("kisui-terminal: cannot place the page of the tab {tab}: {e}");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
 /// タブのページ `v` を、画面が測った場所 `p` に置く。wry の数え方（Window の中身の左上から）が、画面の測り方と合う。
 /// ページは、タブを持っている Window の中にある（`reparent` で移してある）ので、どの画面かは要らない。
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Result<(), String> {
     use tauri::{LogicalPosition, LogicalSize};
 
@@ -261,6 +277,18 @@ pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Resu
 pub(crate) use mac::{
     forget as forget_view, place as place_view, round_corners, set_screen, Corners,
 };
+
+/// Linux：Window `label` の画面の上に、ページを重ねられるようにする。Window を作ったあと、見せる前に 1 回だけ呼ぶ。
+#[cfg(target_os = "linux")]
+pub fn prepare_screen(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    use tauri::Manager;
+
+    let Some(screen) = app.get_webview(label) else {
+        eprintln!("kisui-terminal: cannot lay pages over the screen: no webview {label}");
+        return Ok(());
+    };
+    screen.with_webview(|pv| crate::browser_stage::prepare(&pv.inner()))
+}
 
 /// 閉じた Window の画面を忘れる（macOS。その画面を基準に置いていたページも忘れる）。
 pub fn forget_screen(app: &AppHandle, screen: &str) {

@@ -9,6 +9,8 @@ mod browser_dialog;
 mod browser_frame;
 mod browser_load;
 mod browser_progress;
+#[cfg(target_os = "linux")]
+mod browser_stage;
 mod browser_swipe;
 mod browser_user_agent;
 mod caller;
@@ -399,6 +401,9 @@ fn main() {
                 fill_window(app.handle(), caller::MAIN)?;
                 first_responder::keep_in_web_view(app.handle(), caller::MAIN)?;
             }
+            // Linux：メインの Window の画面の上に、内蔵ブラウザのページを重ねられるようにする（browser_stage.rs）
+            #[cfg(target_os = "linux")]
+            browser_frame::prepare_screen(app.handle(), caller::MAIN)?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
             // 前の起動で Detached Window にあったタブと、その位置と大きさを読む（detached_place.rs。#616）

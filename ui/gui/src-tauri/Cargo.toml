@@ -119,6 +119,8 @@ x11rb = "=0.14.0"
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
 # favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
+# ページを画面の上に重ねる（browser_stage.rs）
+gtk = "=0.18.2"
 javascriptcore-rs = "=1.1.2"
 
 [features]

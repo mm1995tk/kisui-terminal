@@ -337,6 +337,12 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
         let _ = _window.destroy();
         return Err(e);
     }
+    // Linux：画面の上に、内蔵ブラウザのページを重ねられるようにする（browser_stage.rs）。失敗したら、上と同じに片付ける
+    #[cfg(target_os = "linux")]
+    if let Err(e) = crate::browser_frame::prepare_screen(app, label) {
+        let _ = _window.destroy();
+        return Err(e);
+    }
     // 画面の読み込みが終わったら見せる（main.rs の on_page_load）。終わらなくても、少し待ったら見せる
     let (app, label) = (app.clone(), label.to_string());
     std::thread::spawn(move || {
