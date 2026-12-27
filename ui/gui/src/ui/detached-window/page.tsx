@@ -306,6 +306,11 @@ export function DetachedWindowPage(props: {
   };
   // ペインの Dialog（リーダーの p）が出ているか
   const [dialog, setDialog] = createSignal(false);
+  // ペインの操作ができない Tab になった（Dialog の x でターミナルを閉じて、ページ 1 つだけが残った）ら、Dialog も閉じる。
+  // 開いたことにしておくと、残ったページを隠したままになる
+  createEffect(() => {
+    if (dialog() && !hasPanes()) closeDialog();
+  });
   const closeDialog = () => {
     setDialog(false);
     // 開く前にキーがあったペインは、閉じた・隠したペインのことがある。今のペインにキーを向ける

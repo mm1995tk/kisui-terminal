@@ -154,6 +154,57 @@ describe("createDetachedTerminal", () => {
     assert.ok(!shell.listening(), "片付けたら、聞くのをやめる");
   });
 
+  it("閉じる頼みの返事より先に、この Window のタブが無くなったら、「閉じられなかった」と伝えない。タブがあるのに失敗したら伝える", async () => {
+    const open = async () => {
+      const shell = fakeOs();
+      const kept: string[] = [];
+      // term.close の返事だけは返さない
+      const os: DetachedTermOs = {
+        ...shell.os,
+        send: async (messages) => {
+          const closing = messages.some(
+            (m) => m.kind === "request" && m.method === "term.close",
+          );
+          return closing ? [] : shell.os.send(messages);
+        },
+      };
+      const { term, dispose } = createRoot((dispose) => ({
+        term: createDetachedTerminal({ os, onKept: (why) => kept.push(why) }),
+        dispose,
+      }));
+      await settle();
+      shell.deliver({
+        kind: "state",
+        workspace: { id: "w1", terms: ["t1"] },
+        connected: true,
+      });
+      await settle();
+      assert.equal(term.group()?.closePane("t1"), true);
+      await settle();
+      assert.deepEqual(kept, []);
+      return { shell, kept, dispose };
+    };
+
+    const gone = await open();
+    gone.dispose();
+    await settle();
+    assert.deepEqual(gone.kept, []);
+
+    const failed = await open();
+    const hello = failed.shell.sent.find((m) => m.kind === "hello");
+    // hello・（タブの状態の後の）頼みに続く番号のどれかが term.close のもの。全部を失敗にする
+    for (let id = 1; id < 10; id++)
+      failed.shell.deliver({
+        kind: "reply",
+        id,
+        client: hello?.kind === "hello" ? hello.client : "",
+        error: { code: -32603, message: "disconnected" },
+      });
+    await settle();
+    assert.deepEqual(failed.kept, ["failed"]);
+    failed.dispose();
+  });
+
   it("Main Window で App のペインの隣に足したターミナルを見つけて、もう 1 つ足さずに使う", async () => {
     const shell = fakeOs();
     const { term, dispose } = createRoot((dispose) => ({

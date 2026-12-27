@@ -210,6 +210,7 @@ Main Window と違うところ：
 - **Detached Window の画面は、自分のタブ以外に入力を送れない。** 要求と `term.ack` は、その Window のタブのもの（ワークスペースの id・ターミナルの id・ペインの id）だけを通す。ほかのタブの `term.input` は断る。
 - 中継できる要求は、タブの中で完結するものだけ：`term.attach`・`term.close`・`term.restart`・`term.resize`・`term.input`・`term.list`・`term.create`・`pane.focus`・`layout.resize`・`layout.swap`・`extra.close`・`media.read`・`app.open`・`app.send`。ほかの要求（ワークスペース・ファイル・DB など）は断る。このうち `layout.resize`・`layout.swap` は `kisui serve` に送らず、ペインの配置を持つ Main Window の画面が済ませる（`gui-protocol.md` の「ペインの配置」）。
 - 要求に書ける項目も決まっている。`term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは、Main Window の画面が設定から付ける）。
+  画面が送る項目と殻が通す項目がずれると、要求ごと断られ、操作が黙って効かなくなる。項目の表を `detached_term_methods.json` にも書き、殻のテストと、画面のテスト（`apps/terminal/features/detachedMethods.test.ts`。`protocol.ts` に項目を足すと、送るかを決めるまで型の検査が落ちる）が、それぞれ自分の側と比べる。
 - **Detached Window の画面は、自分のタブ以外の出力を受け取らない。** `detached_term_deliver`（Main Window の画面だけ）は、宛先の Window が今持っているタブのターミナルの通知だけを、`emit_to` でその Window の画面にだけ渡す。全部の webview に送る `emit` は使わない。
 - どのペインがタブのものかは、Main Window の画面が渡す `state`（と `pane`）で、殻が覚え直す。ペインの一覧の持ち主は `kisui serve` で、受け取っているのは Main Window の画面。別のタブの `state` は断る。
 - Detached Window の画面が読み込み直されると、要求の `id` はまた 1 から始まるので、`id` だけでは、前の画面の要求への遅れた返事と、新しい画面の要求の返事を見分けられない。画面は `hello` で、自分（読み込み 1 回分）を見分ける文字 `client` を名乗り、Main Window の画面は、返事に、頼んだ画面の `client` を付ける。Detached Window の画面は、自分の `client` でない返事を捨てる（Main Window の画面も、頼んだ画面がもう替わっていれば渡さないが、送る順番を待っている返事と、新しい `hello` が届く前の返事は止められないので、決めるのは受け取る側）。`hello` を送る前の要求は、Detached Window の画面の側で失敗にする。

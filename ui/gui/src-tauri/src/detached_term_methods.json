@@ -1,0 +1,17 @@
+{
+  "term.attach": ["termId"],
+  "term.close": ["termId", "keepRunning"],
+  "term.restart": ["termId"],
+  "term.resize": ["termId", "cols", "rows"],
+  "term.input": ["termId", "data"],
+  "term.cd": ["termId", "path"],
+  "term.list": [],
+  "term.create": ["workspaceId", "cols", "rows", "split"],
+  "pane.focus": ["workspaceId", "pane"],
+  "layout.resize": ["workspaceId", "pane", "ratio"],
+  "layout.swap": ["workspaceId", "pane", "other"],
+  "extra.close": ["workspaceId", "id", "force"],
+  "media.read": ["workspaceId", "id", "offset", "length"],
+  "app.open": ["workspaceId", "id"],
+  "app.send": ["workspaceId", "id", "messages"]
+}

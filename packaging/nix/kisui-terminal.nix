@@ -55,6 +55,8 @@ let
       ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../ui/gui/src-tauri/src/browser_keys.js
+      # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
+      ../../ui/gui/src-tauri/src/detached_term_methods.json
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる

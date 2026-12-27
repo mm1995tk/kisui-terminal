@@ -31,6 +31,11 @@ export function createDetachedTerminal(deps: {
   const [version, setVersion] = createSignal(0);
   const changed = () => setVersion((v) => v + 1);
   const [connected, setConnected] = createSignal(false);
+  /**
+   * この Window が、このタブを持たなくなったか。最後のターミナルを閉じると、返事より先にタブが無くなることがある。待っていた頼みは
+   * 失敗になるが、閉じられなかったのではないので、伝えない
+   */
+  let gone = false;
   /** この Window のタブのペイン。タブを持っていない・タブが無くなったら undefined */
   let group: { id: string; terms: TermGroup } | undefined;
 
@@ -58,7 +63,9 @@ export function createDetachedTerminal(deps: {
           changed,
           (m) => console.warn(`[detached terminal] ${m}`),
           undefined,
-          deps.onKept,
+          (why) => {
+            if (!gone) deps.onKept?.(why);
+          },
           deps.onRunning,
         ),
       };
@@ -69,6 +76,7 @@ export function createDetachedTerminal(deps: {
     client.onConnected(() => group?.terms.reconnected()),
   ];
   onCleanup(() => {
+    gone = true;
     offs.forEach((f) => f());
     client.dispose();
   });
