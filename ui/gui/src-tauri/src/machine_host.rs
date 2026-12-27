@@ -31,17 +31,20 @@ pub struct MachineHost {
 struct Known {
     /// 名前 → マシン
     hosts: HashMap<String, String>,
-    /// 手元のマシンの通信を記録しているタブの、localhost の別名の土台（loopback.ts）
-    local_aliases: Vec<String>,
+    /// 通信を記録しているタブの、localhost の別名の土台（loopback.ts）
+    aliases: Vec<String>,
 }
 
 #[derive(Default)]
 pub struct MachineHosts(Mutex<Known>);
 
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct Refused {
     tab: String,
     url: String,
+    /// 新しい Window で開こうとしたか
+    new_window: bool,
 }
 
 /// host の、`.<base>` のすぐ前の区切り。base の下のホストでなければ None。
@@ -53,17 +56,14 @@ fn label_under<'a>(host: &'a str, base: &str) -> Option<&'a str> {
 }
 
 impl Known {
-    /// u を開くと、名前のマシンでない所（手元のマシン）につながるか。`relayed` は、マシンの中継が手元のポートで待っているか。
+    /// u を開くと、名前のマシンでない所につながるか。`relayed` は、マシンの中継が手元のポートで待っているか。
     fn misleads(&self, u: &Url, relayed: impl Fn(&str, u16) -> bool) -> bool {
         let Some(host) = u.host_str() else {
             return false;
         };
         let host = host.trim_end_matches('.');
-        // 別名は、プロキシが手元の localhost に戻してつなぐ。中継には行かない
-        let aliased = self
-            .local_aliases
-            .iter()
-            .find_map(|base| label_under(host, base));
+        // 別名は、マシンの名前の付いていない形で開いてある。プロキシは名前を読まず、記録しているマシンにつなぐ
+        let aliased = self.aliases.iter().find_map(|base| label_under(host, base));
         if let Some(name) = aliased {
             return self.hosts.contains_key(name);
         }
@@ -76,8 +76,9 @@ impl Known {
 }
 
 /// タブ tab のページが u を開こうとした。断るなら true（画面に知らせる）。
+/// `new_window` は、新しい Window で開こうとしたか。
 /// 上のフレームか iframe かは分からない（wry が渡さない）ので、どちらも断り、今のページは残す。
-pub fn refuse(app: &AppHandle, tab: &str, u: &Url) -> bool {
+pub fn refuse(app: &AppHandle, tab: &str, u: &Url, new_window: bool) -> bool {
     let (Some(hosts), Some(forwards)) =
         (app.try_state::<MachineHosts>(), app.try_state::<Forwards>())
     else {
@@ -93,6 +94,7 @@ pub fn refuse(app: &AppHandle, tab: &str, u: &Url) -> bool {
         let e = Refused {
             tab: tab.to_string(),
             url: u.to_string(),
+            new_window,
         };
         // webview の処理の最中に呼ばれるので、知らせるのは別のスレッドで行う
         std::thread::spawn(move || crate::browser::tell_main(&app, EVENT_REFUSED, e));
@@ -100,18 +102,18 @@ pub fn refuse(app: &AppHandle, tab: &str, u: &Url) -> bool {
     refused
 }
 
-/// マシンの名前と、手元のマシンの別名の土台を受け取る（前のものは捨てる）。
+/// マシンの名前と、別名の土台を受け取る（前のものは捨てる）。
 #[tauri::command]
 pub fn browser_machine_hosts(
     webview: Webview,
     state: State<MachineHosts>,
     hosts: Vec<MachineHost>,
-    local_aliases: Vec<String>,
+    aliases: Vec<String>,
 ) -> Result<(), String> {
     from_main(&webview)?;
     *state.0.lock().unwrap() = Known {
         hosts: hosts.into_iter().map(|h| (h.name, h.target)).collect(),
-        local_aliases,
+        aliases,
     };
     Ok(())
 }
@@ -125,7 +127,7 @@ mod tests {
             hosts: [("vm-a", "a"), ("vm-b", "b")]
                 .map(|(n, t)| (n.to_string(), t.to_string()))
                 .into(),
-            local_aliases: vec!["k0.localhost".into()],
+            aliases: vec!["k0.localhost".into()],
         };
         // a の中継は 20001、b の中継は 20002 で待っている
         known.misleads(&Url::parse(url).unwrap(), |target, port| {
@@ -165,11 +167,11 @@ mod tests {
     }
 
     #[test]
-    fn aliases_of_the_local_machine() {
+    fn aliases_of_recorded_tabs() {
         assert!(misleads("http://vm-b.k0.localhost:3000/"));
         assert!(!misleads("http://k0.localhost:3000/"));
         assert!(!misleads("http://app.k0.localhost:3000/"));
-        // ほかのマシンの別名の下の名前は、そのマシンのもの
+        // 渡していない別名（もう無いタブのもの）
         assert!(!misleads("http://vm-b.k1.localhost:3000/"));
     }
 }

@@ -742,7 +742,7 @@ fn on_new_window(
     } else if is_close_request(&u, nonce) {
         let tab = tab.to_string();
         std::thread::spawn(move || tell_closed(&app, &tab));
-    } else if opens_in_new_tab(&u) && !crate::machine_host::refuse(&app, tab, &u) {
+    } else if opens_in_new_tab(&u) && !crate::machine_host::refuse(&app, tab, &u, true) {
         match open_popup(&app, tab, &u, features) {
             Ok(r) => return r,
             Err(e) => {
@@ -1121,7 +1121,7 @@ fn with_handlers(
     };
     builder
         .on_navigation(move |u| {
-            let ok = may_navigate(u) && !crate::machine_host::refuse(&nav_app, &nav_tab, u);
+            let ok = may_navigate(u) && !crate::machine_host::refuse(&nav_app, &nav_tab, u, false);
             if ok {
                 // 遷移が始まった。読み込み中かと進み具合を見始める（browser_progress.rs）
                 crate::browser_progress::watch(&nav_app, &nav_tab);
