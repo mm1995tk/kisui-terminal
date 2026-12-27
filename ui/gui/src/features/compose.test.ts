@@ -2468,8 +2468,11 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(
       browserCalls.at(-1),
-      `go ${tab.id} http://dev.kremote.localhost:3000/c`,
+      `go ${tab.id} http://kremote.localhost:3000/c`,
     );
+    for (const h of page)
+      h({ tab: tab.id, url: "http://kremote.localhost:3000/d", loading: true });
+    assert.equal(shown(), "http://dev.localhost:3000/d");
     f.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     assert.equal(f.focusError(), null);
@@ -3089,7 +3092,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(
       browserCalls.at(-1),
-      `go ${tab.id} http://host1.kremote.localhost:3000/a.html?b=1`,
+      `go ${tab.id} http://kremote.localhost:3000/a.html?b=1`,
     );
     assert.deepEqual(serve(LOCAL).relayed, [
       { scope: `browser:${tab.id}`, port: 3000, local: 23456 },

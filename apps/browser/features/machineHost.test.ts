@@ -25,15 +25,20 @@ describe("hostNames", () => {
     assert.match(of("開発用")!, /^machine-[a-z0-9]+$/);
     assert.equal(names.has(LOCAL), false);
   });
-  it("同じ字になる 2 台は、行き先で見分ける。並びが変わっても同じ名前", () => {
+  it("同じ字になるマシンを足しても、前からあるマシンの名前は変わらない", () => {
     const a = { target: "a", label: "dev vm" };
     const b = { target: "b", label: "dev-vm" };
-    const x = hostNames([a, b]);
-    const y = hostNames([b, a]);
-    assert.notEqual(x.get("a"), x.get("b"));
-    assert.match(x.get("a")!, /^dev-vm-/);
-    assert.equal(x.get("a"), y.get("a"));
-    assert.equal(x.get("b"), y.get("b"));
+    assert.equal(hostNames([a]).get("a"), "dev-vm");
+    const both = hostNames([a, b]);
+    assert.equal(both.get("a"), "dev-vm");
+    assert.match(both.get("b")!, /^dev-vm-[a-z0-9]+$/);
+    // 前のマシンを外したあとも、字を足した名前の URL が使える
+    const url = `http://app.${both.get("b")}.localhost:3000/`;
+    assert.deepEqual(placeOf(LOCAL, url, hostNames([b])), {
+      target: "b",
+      url: "http://app.localhost:3000/",
+      shown: "http://app.dev-vm.localhost:3000/",
+    });
   });
 });
 

@@ -191,13 +191,18 @@ export function createPages(deps: {
    */
   const relays = new Map<string, readonly Relayed[]>();
   /**
-   * プロキシ（#409）に通したタブが使った、ループバックの別名（loopback.ts）。通すのをやめたあとに、前のページの知らせが届くことも
-   * あるので、捨てない（通すたびに 1 つ増えるだけ）
+   * プロキシ（#409）に通したタブが使った、ループバックの別名（loopback.ts）→ それが指すマシン。通すのをやめたあとに、前のページの
+   * 知らせが届くこともあるので、捨てない（通すたびに 1 つ増えるだけ）
    */
-  const aliases = new Set<string>();
+  const aliases = new Map<string, string>();
   /** ページから届いた URL を、元の URL に戻す（プロキシの別名と、リモートのマシンの中継）。 */
-  const originalUrl = (tab: string, url: string) =>
-    unrelay(fromAlias(url, aliases), relays.get(tab));
+  function originalUrl(tab: string, url: string): string {
+    for (const [base, machine] of aliases) {
+      const original = fromAlias(url, [base]);
+      if (original !== url) return place(machine, original).shown;
+    }
+    return unrelay(url, relays.get(tab));
+  }
   const names = createMemo(() => hostNames(deps.machines()));
   /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
   const place = (target: string, url: string) => {
@@ -229,12 +234,13 @@ export function createPages(deps: {
       throw new Error(T("err.url.proxyMachine", { url }));
     const opened = await resolveTabUrl(at.target, at.url);
     if (scope !== undefined && loopback !== undefined) {
-      const alias = toAlias(at.shown, loopback);
-      if (alias !== at.shown) {
+      // マシンの名前は付けない。ページの中の `http://localhost:…` も別名に替わる（browser_loopback.js）ので、付けると別の origin になる
+      const alias = toAlias(at.url, loopback);
+      if (alias !== at.url) {
         // リモートのマシンのものは、中継の待ち受け口をプロキシに教える（プロキシが、別名のポートからそこへつなぐ）
         if (relayedOf(at.url, opened))
           await deps.relayToProxy(scope, portOfUrl(at.url), portOfUrl(opened));
-        aliases.add(loopback);
+        aliases.set(loopback, at.target);
         return alias;
       }
     }

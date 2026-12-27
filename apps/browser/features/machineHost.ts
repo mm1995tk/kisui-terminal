@@ -34,19 +34,40 @@ function mark(target: string): string {
   return (h >>> 0).toString(36);
 }
 
-/** ssh 先のマシンの行き先 → ホストに書く名前。どの 2 台も、違う名前になる。 */
+/** マシンの、行き先の字を足した名前。ほかのマシンが増えても減っても変わらない。 */
+const marked = (target: string, name: string) => `${name}-${mark(target)}`;
+
+/**
+ * ssh 先のマシンの行き先 → ホストに書く名前。同じ字になるマシンでは、先に並ぶものが字を足さない名前を使う（あとからマシンを足しても、
+ * 前からあるマシンの URL とブックマークが、そのまま使えるように）。
+ */
 export function hostNames(
   machines: readonly NamedMachine[],
 ): ReadonlyMap<string, string> {
-  const remote = machines.filter((m) => m.target !== LOCAL);
-  const slugs = remote.map((m) => slug(m.label));
-  return new Map(
-    remote.map((m, i) => {
-      const s = slugs[i]!;
-      const alone = s !== "" && slugs.filter((x) => x === s).length === 1;
-      return [m.target, alone ? s : `${s || "machine"}-${mark(m.target)}`];
-    }),
-  );
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  for (const { target, label } of machines) {
+    if (target === LOCAL || names.has(target)) continue;
+    const s = slug(label);
+    const name =
+      s !== "" && !used.has(s) ? s : marked(target, s === "" ? "machine" : s);
+    names.set(target, name);
+    used.add(name);
+  }
+  return names;
+}
+
+/**
+ * ホストに書いた名前 written のマシンの行き先。今は字を足さない名前のマシンも、字を足した名前で指せる（同じ字になる、前に並ぶ
+ * マシンを外したあとも、前の URL が使えるように）。
+ */
+function machineNamed(
+  written: string,
+  names: ReadonlyMap<string, string>,
+): string | undefined {
+  const all = [...names];
+  return (all.find(([, name]) => name === written) ??
+    all.find(([target, name]) => marked(target, name) === written))?.[0];
 }
 
 /** URL の指す所。 */
@@ -98,14 +119,16 @@ export function placeOf(
   const before = sub(u.hostname);
   if (before !== undefined && before !== "") {
     const at = before.lastIndexOf(".") + 1;
-    const last = before.slice(at);
-    for (const [t, name] of names)
-      if (name === last)
-        return {
-          target: t,
-          url: withHost(u, `${before.slice(0, at)}localhost`),
-          shown: withHost(u, `${before}.localhost`),
-        };
+    const named = machineNamed(before.slice(at), names);
+    if (named !== undefined)
+      return {
+        target: named,
+        url: withHost(u, `${before.slice(0, at)}localhost`),
+        shown: withHost(
+          u,
+          `${before.slice(0, at)}${names.get(named)}.localhost`,
+        ),
+      };
   }
   const own = names.get(target);
   if (own === undefined) return asIs;
