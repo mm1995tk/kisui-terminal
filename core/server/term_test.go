@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // notes は届いた通知を溜める。
@@ -389,7 +390,7 @@ func TestTermCloseOnExitCommand(t *testing.T) {
 // （ペインごとの印 keepOnExit）。term.restart で新しいシェルが始まり、termId はそのまま。始めたシェルが終わると、
 // 今度はワークスペースが閉じる。動いているプロセスには term.restart を送れない。
 func TestTermKeptPaneRestart(t *testing.T) {
-	_, sock := start(t)
+	srv, sock := start(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	hold := filepath.Join(t.TempDir(), "hold")
@@ -453,7 +454,10 @@ func TestTermKeptPaneRestart(t *testing.T) {
 	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, &r); err != nil || r.PID == 0 {
 		t.Fatalf("restart: %+v %v", r, err)
 	}
-	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("printf again-ok; exit 4\n")}, nil)
+	want := "again-ok <" + srv.primarySocketPath() + "," + first + "," + termToken(t, srv, first) + ">"
+	// 始め直したシェルにも、kisui のコマンド（kisui pane list など）が serve に話しかけるための環境変数を渡す
+	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64(
+		"printf 'again-ok <%s,%s,%s>' \"$" + panecmd.EnvSocket + "\" \"$" + panecmd.EnvPane + "\" \"$" + panecmd.EnvToken + "\"; exit 4\n")}, nil)
 	waitFor(t, "second exit", func() bool {
 		n := 0
 		for _, raw := range nt.all("term.exit") {
@@ -465,7 +469,7 @@ func TestTermKeptPaneRestart(t *testing.T) {
 		}
 		return n == 1
 	})
-	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte("again-ok")) {
+	if out, _ := nt.output(t, first); !bytes.Contains(out, []byte(want)) {
 		t.Errorf("output after restart: %q", out)
 	}
 	// term.restart で始めたのはシェルなので、終わるとワークスペースが閉じる
