@@ -4,7 +4,7 @@
 // "kisui proxy" runs the recording proxy by itself. The
 // other commands run in a pane: "kisui open" asks the "kisui serve" of the pane for
 // something (core/panecmd), "kisui tab", "kisui workspace", "kisui machine" and "kisui browser" ask the window through it
-// (window.go), and "kisui notify" and "kisui clipboard" talk to the terminal
+// (package subcommand), and "kisui notify" and "kisui clipboard" talk to the terminal
 // of the pane (ui/internal/kittyterm).
 package cli
 
@@ -12,729 +12,642 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
-// command is a subcommand of kisui. A command has run, or sub: the commands
-// under it ("kisui <group> <command>", such as "kisui pane split"), or both
-// (run takes the arguments that do not start with the name of one of sub, as
-// "kisui proxy" does). To add one, add it to commands (or to the sub of its
-// group) and its line of the help to dict.
-type command struct {
-	name string
-	args string        // the arguments in the help, such as "<file|url>"
-	help dict.Sentence // its line in the help
-	run  func(args []string) int
-	sub  []command
-}
-
-var commands = []command{
+// commands are the commands of kisui itself (withApps adds those of the Apps).
+var commands = []subcommand.Command{
 	{
-		name: "serve",
-		help: dict.Dict.HelpServe,
-		run:  runServe,
-		args: "",
-		sub:  nil,
+		Name: "serve",
+		Help: dict.Dict.HelpServe,
+		Run:  runServe,
+		Args: "",
+		Sub:  nil,
 	},
 	{
-		name: "attach",
-		help: dict.Dict.HelpAttach,
-		run:  runAttach,
-		args: "",
-		sub:  nil,
+		Name: "attach",
+		Help: dict.Dict.HelpAttach,
+		Run:  runAttach,
+		Args: "",
+		Sub:  nil,
 	},
 	{
-		name: "relay",
-		help: dict.Dict.HelpRelay,
-		run:  runRelay,
-		args: "",
-		sub:  nil,
+		Name: "relay",
+		Help: dict.Dict.HelpRelay,
+		Run:  runRelay,
+		Args: "",
+		Sub:  nil,
 	},
-	{name: "proxy", args: "[--listen <addr>] [-v]", help: dict.Dict.HelpProxy, run: runProxy, sub: []command{
+	{Name: "proxy", Args: "[--listen <addr>] [-v]", Help: dict.Dict.HelpProxy, Run: runProxy, Sub: []subcommand.Command{
 		{
-			name: "panel",
-			args: "<tab>",
-			help: dict.Dict.HelpProxyPanel,
-			run:  runProxyPanel,
-			sub:  nil,
+			Name: "panel",
+			Args: "<tab>",
+			Help: dict.Dict.HelpProxyPanel,
+			Run:  runProxyPanel,
+			Sub:  nil,
 		},
 		{
-			name: "close",
-			args: "<tab>",
-			help: dict.Dict.HelpProxyClose,
-			run:  runProxyClose,
-			sub:  nil,
+			Name: "close",
+			Args: "<tab>",
+			Help: dict.Dict.HelpProxyClose,
+			Run:  runProxyClose,
+			Sub:  nil,
 		},
 		{
-			name: "stop",
-			args: "<tab>",
-			help: dict.Dict.HelpProxyStop,
-			run:  runProxyStop,
-			sub:  nil,
+			Name: "stop",
+			Args: "<tab>",
+			Help: dict.Dict.HelpProxyStop,
+			Run:  runProxyStop,
+			Sub:  nil,
 		},
 		{
-			name: "hold",
-			args: "[--off] <tab>",
-			help: dict.Dict.HelpProxyHold,
-			run:  runProxyHold,
-			sub:  nil,
+			Name: "hold",
+			Args: "[--off] <tab>",
+			Help: dict.Dict.HelpProxyHold,
+			Run:  runProxyHold,
+			Sub:  nil,
 		},
 	}},
 	{
-		name: "open",
-		args: "<file|url>",
-		help: dict.Dict.HelpOpen,
-		run:  runOpen,
-		sub:  nil,
+		Name: "open",
+		Args: "<file|url>",
+		Help: dict.Dict.HelpOpen,
+		Run:  runOpen,
+		Sub:  nil,
 	},
 	{
-		name: "update",
-		help: dict.Dict.HelpUpdate,
-		run:  runUpdate,
-		args: "",
-		sub:  nil,
+		Name: "update",
+		Help: dict.Dict.HelpUpdate,
+		Run:  runUpdate,
+		Args: "",
+		Sub:  nil,
 	},
 	{
-		name: "notify",
-		args: "<text>",
-		help: dict.Dict.HelpNotify,
-		run:  runNotify,
-		sub:  nil,
+		Name: "notify",
+		Args: "<text>",
+		Help: dict.Dict.HelpNotify,
+		Run:  runNotify,
+		Sub:  nil,
 	},
 	{
-		name: "arecord",
-		args: "[-f S16_LE -r 16000 -c 1 -t raw] [-|<file>]",
-		help: dict.Dict.HelpArecord,
-		run:  runArecord,
-		sub:  nil,
+		Name: "arecord",
+		Args: "[-f S16_LE -r 16000 -c 1 -t raw] [-|<file>]",
+		Help: dict.Dict.HelpArecord,
+		Run:  runArecord,
+		Sub:  nil,
 	},
 	{
-		name: "clipboard",
-		sub: []command{
+		Name: "clipboard",
+		Sub: []subcommand.Command{
 			{
-				name: "copy",
-				help: dict.Dict.HelpClipboardCopy,
-				run:  runClipboardCopy,
-				args: "",
-				sub:  nil,
+				Name: "copy",
+				Help: dict.Dict.HelpClipboardCopy,
+				Run:  runClipboardCopy,
+				Args: "",
+				Sub:  nil,
 			},
 			{
-				name: "paste",
-				help: dict.Dict.HelpClipboardPaste,
-				run:  runClipboardPaste,
-				args: "",
-				sub:  nil,
+				Name: "paste",
+				Help: dict.Dict.HelpClipboardPaste,
+				Run:  runClipboardPaste,
+				Args: "",
+				Sub:  nil,
 			},
 			{
-				name: "history",
-				args: "[--json]",
-				help: dict.Dict.HelpClipboardHistory,
-				run:  runClipboardHistory,
-				sub:  nil,
+				Name: "history",
+				Args: "[--json]",
+				Help: dict.Dict.HelpClipboardHistory,
+				Run:  runClipboardHistory,
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "pane",
-		sub: []command{
+		Name: "pane",
+		Sub: []subcommand.Command{
 			{
-				name: "split",
-				args: "--right|--down|--left|--up [--name <name>] [command ...]",
-				help: dict.Dict.HelpPaneSplit,
-				run:  runPaneSplit,
-				sub:  nil,
+				Name: "split",
+				Args: "--right|--down|--left|--up [--name <name>] [command ...]",
+				Help: dict.Dict.HelpPaneSplit,
+				Run:  runPaneSplit,
+				Sub:  nil,
 			},
 			{
-				name: "title",
-				args: "<name>",
-				help: dict.Dict.HelpPaneTitle,
-				run:  runPaneTitle,
-				sub:  nil,
+				Name: "title",
+				Args: "<name>",
+				Help: dict.Dict.HelpPaneTitle,
+				Run:  runPaneTitle,
+				Sub:  nil,
 			},
 			{
-				name: "read",
-				args: "[--machine <machine>] <name|id> [--lines <n>]",
-				help: dict.Dict.HelpPaneRead,
-				run:  runPaneRead,
-				sub:  nil,
+				Name: "read",
+				Args: "[--machine <machine>] <name|id> [--lines <n>]",
+				Help: dict.Dict.HelpPaneRead,
+				Run:  runPaneRead,
+				Sub:  nil,
 			},
 			{
-				name: "list",
-				args: "[--json] [--machine <machine>]",
-				help: dict.Dict.HelpPaneList,
-				run:  runPaneList,
-				sub:  nil,
+				Name: "list",
+				Args: "[--json] [--machine <machine>]",
+				Help: dict.Dict.HelpPaneList,
+				Run:  runPaneList,
+				Sub:  nil,
 			},
 			{
-				name: "open",
-				args: "--workspace <name> [--new] --name <name> [--cwd <folder>] [--machine <machine>] [-- command ...]",
-				help: dict.Dict.HelpPaneOpen,
-				run:  runPaneOpen,
-				sub:  nil,
+				Name: "open",
+				Args: "--workspace <name> [--new] --name <name> [--cwd <folder>] [--machine <machine>] [-- command ...]",
+				Help: dict.Dict.HelpPaneOpen,
+				Run:  runPaneOpen,
+				Sub:  nil,
 			},
 			{
-				name: "send",
-				args: "[--machine <machine>] <name|id> <text>",
-				help: dict.Dict.HelpPaneSend,
-				run:  runPaneSend,
-				sub:  nil,
+				Name: "send",
+				Args: "[--machine <machine>] <name|id> <text>",
+				Help: dict.Dict.HelpPaneSend,
+				Run:  runPaneSend,
+				Sub:  nil,
 			},
 			{
-				name: "keys",
-				args: "[--machine <machine>] <name|id> <key>...",
-				help: dict.Dict.HelpPaneKeys,
-				run:  runPaneKeys,
-				sub:  nil,
+				Name: "keys",
+				Args: "[--machine <machine>] <name|id> <key>...",
+				Help: dict.Dict.HelpPaneKeys,
+				Run:  runPaneKeys,
+				Sub:  nil,
 			},
 			{
-				name: "close",
-				args: "[--machine <machine>] <name|id>",
-				help: dict.Dict.HelpPaneClose,
-				run:  runPaneClose,
-				sub:  nil,
+				Name: "close",
+				Args: "[--machine <machine>] <name|id>",
+				Help: dict.Dict.HelpPaneClose,
+				Run:  runPaneClose,
+				Sub:  nil,
 			},
 			{
-				name: "focus",
-				args: "[--machine <machine>] <name|id>",
-				help: dict.Dict.HelpPaneFocus,
-				run:  runPaneFocus,
-				sub:  nil,
+				Name: "focus",
+				Args: "[--machine <machine>] <name|id>",
+				Help: dict.Dict.HelpPaneFocus,
+				Run:  runPaneFocus,
+				Sub:  nil,
 			},
 			{
-				name: "swap",
-				args: "[--machine <machine>] <name|id> --right|--down|--left|--up",
-				help: dict.Dict.HelpPaneSwap,
-				run:  runPaneSwap,
-				sub:  nil,
+				Name: "swap",
+				Args: "[--machine <machine>] <name|id> --right|--down|--left|--up",
+				Help: dict.Dict.HelpPaneSwap,
+				Run:  runPaneSwap,
+				Sub:  nil,
 			},
 			{
-				name: "zoom",
-				args: "[--machine <machine>] <name|id>",
-				help: dict.Dict.HelpPaneZoom,
-				run:  runPaneZoom,
-				sub:  nil,
+				Name: "zoom",
+				Args: "[--machine <machine>] <name|id>",
+				Help: dict.Dict.HelpPaneZoom,
+				Run:  runPaneZoom,
+				Sub:  nil,
 			},
 			{
-				name: "resize",
-				args: "[--machine <machine>] <name|id> --right|--down|--left|--up <n>",
-				help: dict.Dict.HelpPaneResize,
-				run:  runPaneResize,
-				sub:  nil,
+				Name: "resize",
+				Args: "[--machine <machine>] <name|id> --right|--down|--left|--up <n>",
+				Help: dict.Dict.HelpPaneResize,
+				Run:  runPaneResize,
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "tab",
-		sub: []command{
+		Name: "tab",
+		Sub: []subcommand.Command{
 			{
-				name: "list",
-				args: "[--json] [--workspace <name|id>]",
-				help: dict.Dict.HelpTabList,
-				run:  runTabList,
-				sub:  nil,
+				Name: "list",
+				Args: "[--json] [--workspace <name|id>]",
+				Help: dict.Dict.HelpTabList,
+				Run:  runTabList,
+				Sub:  nil,
 			},
 			{
-				name: "rename",
-				args: "<tab> <name>",
-				help: dict.Dict.HelpTabRename,
-				run:  runTabRename,
-				sub:  nil,
+				Name: "rename",
+				Args: "<tab> <name>",
+				Help: dict.Dict.HelpTabRename,
+				Run:  runTabRename,
+				Sub:  nil,
 			},
 			{
-				name: "close",
-				args: "[--force] <tab>",
-				help: dict.Dict.HelpTabClose,
-				run:  runTabClose,
-				sub:  nil,
+				Name: "close",
+				Args: "[--force] <tab>",
+				Help: dict.Dict.HelpTabClose,
+				Run:  runTabClose,
+				Sub:  nil,
 			},
 			{
-				name: "move",
-				args: "<tab> --up|--down|--workspace <name|id>",
-				help: dict.Dict.HelpTabMove,
-				run:  runTabMove,
-				sub:  nil,
+				Name: "move",
+				Args: "<tab> --up|--down|--workspace <name|id>",
+				Help: dict.Dict.HelpTabMove,
+				Run:  runTabMove,
+				Sub:  nil,
 			},
 			{
-				name: "show",
-				args: "<tab>",
-				help: dict.Dict.HelpTabShow,
-				run:  runTabShow,
-				sub:  nil,
+				Name: "show",
+				Args: "<tab>",
+				Help: dict.Dict.HelpTabShow,
+				Run:  runTabShow,
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "workspace",
-		sub: []command{
+		Name: "workspace",
+		Sub: []subcommand.Command{
 			{
-				name: "list",
-				args: "[--json]",
-				help: dict.Dict.HelpWorkspaceList,
-				run:  runWorkspaceList,
-				sub:  nil,
+				Name: "list",
+				Args: "[--json]",
+				Help: dict.Dict.HelpWorkspaceList,
+				Run:  runWorkspaceList,
+				Sub:  nil,
 			},
 			{
-				name: "new",
-				args: "<name>",
-				help: dict.Dict.HelpWorkspaceNew,
-				run:  runWorkspaceNew,
-				sub:  nil,
+				Name: "new",
+				Args: "<name>",
+				Help: dict.Dict.HelpWorkspaceNew,
+				Run:  runWorkspaceNew,
+				Sub:  nil,
 			},
 			{
-				name: "rename",
-				args: "<workspace> <name>",
-				help: dict.Dict.HelpWorkspaceRename,
-				run:  runWorkspaceRename,
-				sub:  nil,
+				Name: "rename",
+				Args: "<workspace> <name>",
+				Help: dict.Dict.HelpWorkspaceRename,
+				Run:  runWorkspaceRename,
+				Sub:  nil,
 			},
 			{
-				name: "close",
-				args: "[--force] <workspace>",
-				help: dict.Dict.HelpWorkspaceClose,
-				run:  runWorkspaceClose,
-				sub:  nil,
+				Name: "close",
+				Args: "[--force] <workspace>",
+				Help: dict.Dict.HelpWorkspaceClose,
+				Run:  runWorkspaceClose,
+				Sub:  nil,
 			},
 			{
-				name: "move",
-				args: "<workspace> --up|--down",
-				help: dict.Dict.HelpWorkspaceMove,
-				run:  runWorkspaceMove,
-				sub:  nil,
+				Name: "move",
+				Args: "<workspace> --up|--down",
+				Help: dict.Dict.HelpWorkspaceMove,
+				Run:  runWorkspaceMove,
+				Sub:  nil,
 			},
 			{
-				name: "show",
-				args: "<workspace>",
-				help: dict.Dict.HelpWorkspaceShow,
-				run:  runWorkspaceShow,
-				sub:  nil,
+				Name: "show",
+				Args: "<workspace>",
+				Help: dict.Dict.HelpWorkspaceShow,
+				Run:  runWorkspaceShow,
+				Sub:  nil,
 			},
-			{name: "context", args: "[--json]", help: dict.Dict.HelpWorkspaceContext, run: runWorkspaceContext, sub: []command{
+			{Name: "context", Args: "[--json]", Help: dict.Dict.HelpWorkspaceContext, Run: runWorkspaceContext, Sub: []subcommand.Command{
 				{
-					name: "add",
-					args: "[--title <title>] <url|path>",
-					help: dict.Dict.HelpWorkspaceContextAdd,
-					run:  runWorkspaceContextAdd,
-					sub:  nil,
+					Name: "add",
+					Args: "[--title <title>] <url|path>",
+					Help: dict.Dict.HelpWorkspaceContextAdd,
+					Run:  runWorkspaceContextAdd,
+					Sub:  nil,
 				},
 			}},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "global-context",
-		args: "[--json]",
-		help: dict.Dict.HelpGlobalContext,
-		run:  runGlobalContext,
-		sub: []command{
+		Name: "global-context",
+		Args: "[--json]",
+		Help: dict.Dict.HelpGlobalContext,
+		Run:  runGlobalContext,
+		Sub: []subcommand.Command{
 			{
-				name: "add",
-				args: "[--title <title>] <url|path>",
-				help: dict.Dict.HelpGlobalContextAdd,
-				run:  runGlobalContextAdd,
-				sub:  nil,
+				Name: "add",
+				Args: "[--title <title>] <url|path>",
+				Help: dict.Dict.HelpGlobalContextAdd,
+				Run:  runGlobalContextAdd,
+				Sub:  nil,
 			},
 		},
 	},
 	{
-		name: "browser",
-		sub: []command{
+		Name: "browser",
+		Sub: []subcommand.Command{
 			{
-				name: "new",
-				args: "[--private] [<url>]",
-				help: dict.Dict.HelpBrowserNew,
-				run:  runBrowserNew,
-				sub:  nil,
+				Name: "new",
+				Args: "[--private] [<url>]",
+				Help: dict.Dict.HelpBrowserNew,
+				Run:  runBrowserNew,
+				Sub:  nil,
 			},
 			{
-				name: "url",
-				args: "<tab> <url>",
-				help: dict.Dict.HelpBrowserURL,
-				run:  runBrowserURL,
-				sub:  nil,
+				Name: "url",
+				Args: "<tab> <url>",
+				Help: dict.Dict.HelpBrowserURL,
+				Run:  runBrowserURL,
+				Sub:  nil,
 			},
 			{
-				name: "back",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserBack,
-				run:  runBrowserSimple(dict.Dict.BrowserBackUsage, "back"),
-				sub:  nil,
+				Name: "back",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserBack,
+				Run:  runBrowserSimple(dict.Dict.BrowserBackUsage, "back"),
+				Sub:  nil,
 			},
 			{
-				name: "forward",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserForward,
-				run:  runBrowserSimple(dict.Dict.BrowserForwardUsage, "forward"),
-				sub:  nil,
+				Name: "forward",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserForward,
+				Run:  runBrowserSimple(dict.Dict.BrowserForwardUsage, "forward"),
+				Sub:  nil,
 			},
 			{
-				name: "reload",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserReload,
-				run:  runBrowserSimple(dict.Dict.BrowserReloadUsage, "reload"),
-				sub:  nil,
+				Name: "reload",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserReload,
+				Run:  runBrowserSimple(dict.Dict.BrowserReloadUsage, "reload"),
+				Sub:  nil,
 			},
 			{
-				name: "stop",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserStop,
-				run:  runBrowserSimple(dict.Dict.BrowserStopUsage, "stop"),
-				sub:  nil,
+				Name: "stop",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserStop,
+				Run:  runBrowserSimple(dict.Dict.BrowserStopUsage, "stop"),
+				Sub:  nil,
 			},
 			{
-				name: "close",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserClose,
-				run:  runBrowserSimple(dict.Dict.BrowserCloseUsage, "close"),
-				sub:  nil,
+				Name: "close",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserClose,
+				Run:  runBrowserSimple(dict.Dict.BrowserCloseUsage, "close"),
+				Sub:  nil,
 			},
 			{
-				name: "rename",
-				args: "<tab> <name>",
-				help: dict.Dict.HelpBrowserRename,
-				run:  runBrowserRename,
-				sub:  nil,
+				Name: "rename",
+				Args: "<tab> <name>",
+				Help: dict.Dict.HelpBrowserRename,
+				Run:  runBrowserRename,
+				Sub:  nil,
 			},
 			{
-				name: "external",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserExternal,
-				run:  runBrowserSimple(dict.Dict.BrowserExternalUsage, "external"),
-				sub:  nil,
+				Name: "external",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserExternal,
+				Run:  runBrowserSimple(dict.Dict.BrowserExternalUsage, "external"),
+				Sub:  nil,
 			},
 			{
-				name: "copy-url",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserCopyURL,
-				run:  runBrowserCopyURL,
-				sub:  nil,
+				Name: "copy-url",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserCopyURL,
+				Run:  runBrowserCopyURL,
+				Sub:  nil,
 			},
 			{
-				name: "bookmark",
-				sub: []command{
+				Name: "bookmark",
+				Sub: []subcommand.Command{
 					{
-						name: "add",
-						args: "<tab>",
-						help: dict.Dict.HelpBrowserBookmarkAdd,
-						run:  runBrowserBookmarkAdd,
-						sub:  nil,
+						Name: "add",
+						Args: "<tab>",
+						Help: dict.Dict.HelpBrowserBookmarkAdd,
+						Run:  runBrowserBookmarkAdd,
+						Sub:  nil,
 					},
 					{
-						name: "list",
-						args: "[--json]",
-						help: dict.Dict.HelpBrowserBookmarkList,
-						run:  runBrowserBookmarkList,
-						sub:  nil,
+						Name: "list",
+						Args: "[--json]",
+						Help: dict.Dict.HelpBrowserBookmarkList,
+						Run:  runBrowserBookmarkList,
+						Sub:  nil,
 					},
 				},
-				args: "",
-				help: nil,
-				run:  nil,
+				Args: "",
+				Help: nil,
+				Run:  nil,
 			},
 			{
-				name: "find",
-				args: "<tab> <text>",
-				help: dict.Dict.HelpBrowserFind,
-				run:  runBrowserFind,
-				sub:  nil,
+				Name: "find",
+				Args: "<tab> <text>",
+				Help: dict.Dict.HelpBrowserFind,
+				Run:  runBrowserFind,
+				Sub:  nil,
 			},
 			{
-				name: "devtools",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserDevtools,
-				run:  runBrowserSimple(dict.Dict.BrowserDevtoolsUsage, "devtools"),
-				sub:  nil,
+				Name: "devtools",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserDevtools,
+				Run:  runBrowserSimple(dict.Dict.BrowserDevtoolsUsage, "devtools"),
+				Sub:  nil,
 			},
 			{
-				name: "login",
-				args: "<tab>",
-				help: dict.Dict.HelpBrowserLogin,
-				run:  runBrowserSimple(dict.Dict.BrowserLoginUsage, "login"),
-				sub:  nil,
+				Name: "login",
+				Args: "<tab>",
+				Help: dict.Dict.HelpBrowserLogin,
+				Run:  runBrowserSimple(dict.Dict.BrowserLoginUsage, "login"),
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "machine",
-		sub: []command{
+		Name: "machine",
+		Sub: []subcommand.Command{
 			{
-				name: "list",
-				args: "[--json]",
-				help: dict.Dict.HelpMachineList,
-				run:  runMachineList,
-				sub:  nil,
+				Name: "list",
+				Args: "[--json]",
+				Help: dict.Dict.HelpMachineList,
+				Run:  runMachineList,
+				Sub:  nil,
 			},
 			{
-				name: "add",
-				args: "[--name <name>] <ssh>",
-				help: dict.Dict.HelpMachineAdd,
-				run:  runMachineAdd,
-				sub:  nil,
+				Name: "add",
+				Args: "[--name <name>] <ssh>",
+				Help: dict.Dict.HelpMachineAdd,
+				Run:  runMachineAdd,
+				Sub:  nil,
 			},
 			{
-				name: "rename",
-				args: "<machine> <name>",
-				help: dict.Dict.HelpMachineRename,
-				run:  runMachineRename,
-				sub:  nil,
+				Name: "rename",
+				Args: "<machine> <name>",
+				Help: dict.Dict.HelpMachineRename,
+				Run:  runMachineRename,
+				Sub:  nil,
 			},
 			{
-				name: "remove",
-				args: "<machine>",
-				help: dict.Dict.HelpMachineRemove,
-				run:  runMachineRemove,
-				sub:  nil,
+				Name: "remove",
+				Args: "<machine>",
+				Help: dict.Dict.HelpMachineRemove,
+				Run:  runMachineRemove,
+				Sub:  nil,
 			},
 			{
-				name: "disconnect",
-				args: "<machine>",
-				help: dict.Dict.HelpMachineDisconnect,
-				run:  runMachineDisconnect,
-				sub:  nil,
+				Name: "disconnect",
+				Args: "<machine>",
+				Help: dict.Dict.HelpMachineDisconnect,
+				Run:  runMachineDisconnect,
+				Sub:  nil,
 			},
 			{
-				name: "reconnect",
-				args: "<machine>",
-				help: dict.Dict.HelpMachineReconnect,
-				run:  runMachineReconnect,
-				sub:  nil,
+				Name: "reconnect",
+				Args: "<machine>",
+				Help: dict.Dict.HelpMachineReconnect,
+				Run:  runMachineReconnect,
+				Sub:  nil,
 			},
 			{
-				name: "terminal",
-				args: "<machine> [--start-dir <path>] [--shell <path>] [--unset-start-dir] [--unset-shell]",
-				help: dict.Dict.HelpMachineTerminal,
-				run:  runMachineTerminal,
-				sub:  nil,
+				Name: "terminal",
+				Args: "<machine> [--start-dir <path>] [--shell <path>] [--unset-start-dir] [--unset-shell]",
+				Help: dict.Dict.HelpMachineTerminal,
+				Run:  runMachineTerminal,
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "db",
-		sub: []command{
+		Name: "sidebar",
+		Sub: []subcommand.Command{
 			{
-				name: "connections",
-				args: "[--json]",
-				help: dict.Dict.HelpDBConnections,
-				run:  runDBConnections,
-				sub:  nil,
-			},
-			{
-				name: "schema",
-				args: "[--variant <variant>] [--json] <connection> [<table>]",
-				help: dict.Dict.HelpDBSchema,
-				run:  runDBSchema,
-				sub:  nil,
-			},
-			{
-				name: "query",
-				args: "[--variant <variant>] [--max-rows <n>] [--json] <connection> <sql|->",
-				help: dict.Dict.HelpDBQuery,
-				run:  runDBQuery,
-				sub:  nil,
-			},
-			{
-				name: "propose",
-				args: "[--variant <variant>] <connection> <sql|->",
-				help: dict.Dict.HelpDBPropose,
-				run:  runDBPropose,
-				sub:  nil,
-			},
-			{
-				name: "open",
-				args: "[--variant <variant>] [--workspace <name|id>] <connection>",
-				help: dict.Dict.HelpDBOpen,
-				run:  runDBOpen,
-				sub:  nil,
-			},
-			{
-				name: "refresh",
-				args: "<tab>",
-				help: dict.Dict.HelpDBRefresh,
-				run:  runDBRefresh,
-				sub:  nil,
-			},
-			{
-				name: "export",
-				args: "<tab> --format csv|tsv|json [--out <file>]",
-				help: dict.Dict.HelpDBExport,
-				run:  runDBExport,
-				sub:  nil,
-			},
-			{
-				name: "history",
-				args: "[--json] <tab>",
-				help: dict.Dict.HelpDBHistory,
-				run:  runDBHistory,
-				sub:  nil,
-			},
-			{
-				name: "page",
-				args: "<tab> --next|--prev",
-				help: dict.Dict.HelpDBPage,
-				run:  runDBPage,
-				sub:  nil,
-			},
-			{
-				name: "view",
-				args: "<tab> data|structure",
-				help: dict.Dict.HelpDBView,
-				run:  runDBView,
-				sub:  nil,
-			},
-			{
-				name: "result",
-				args: "<tab> --next|--prev|--close",
-				help: dict.Dict.HelpDBResult,
-				run:  runDBResult,
-				sub:  nil,
-			},
-			{
-				name: "elevate-end",
-				args: "<tab>",
-				help: dict.Dict.HelpDBElevateEnd,
-				run:  runDBElevateEnd,
-				sub:  nil,
+				Name: "toggle",
+				Help: dict.Dict.HelpSidebarToggle,
+				Run:  runSidebarToggle,
+				Args: "",
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "sidebar",
-		sub: []command{
+		Name: "scale",
+		Args: "in|out|reset",
+		Help: dict.Dict.HelpScale,
+		Run:  runScale,
+		Sub:  nil,
+	},
+	{
+		Name: "notice",
+		Sub: []subcommand.Command{
 			{
-				name: "toggle",
-				help: dict.Dict.HelpSidebarToggle,
-				run:  runSidebarToggle,
-				args: "",
-				sub:  nil,
+				Name: "update",
+				Help: dict.Dict.HelpNoticeUpdate,
+				Run:  runNoticeUpdate,
+				Args: "",
+				Sub:  nil,
+			},
+			{
+				Name: "dismiss",
+				Help: dict.Dict.HelpNoticeDismiss,
+				Run:  runNoticeDismiss,
+				Args: "",
+				Sub:  nil,
+			},
+			{
+				Name: "focus-notified",
+				Help: dict.Dict.HelpNoticeFocusNotified,
+				Run:  runNoticeFocusNotified,
+				Args: "",
+				Sub:  nil,
+			},
+			{
+				Name: "open-download",
+				Args: "<name>",
+				Help: dict.Dict.HelpNoticeOpenDownload,
+				Run:  runNoticeOpenDownload,
+				Sub:  nil,
+			},
+			{
+				Name: "reveal-download",
+				Help: dict.Dict.HelpNoticeRevealDownload,
+				Run:  runNoticeRevealDownload,
+				Args: "",
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "scale",
-		args: "in|out|reset",
-		help: dict.Dict.HelpScale,
-		run:  runScale,
-		sub:  nil,
-	},
-	{
-		name: "notice",
-		sub: []command{
+		Name: "mascot",
+		Sub: []subcommand.Command{
 			{
-				name: "update",
-				help: dict.Dict.HelpNoticeUpdate,
-				run:  runNoticeUpdate,
-				args: "",
-				sub:  nil,
+				Name: "list",
+				Args: "[--json]",
+				Help: dict.Dict.HelpMascotList,
+				Run:  runMascotList,
+				Sub:  nil,
 			},
 			{
-				name: "dismiss",
-				help: dict.Dict.HelpNoticeDismiss,
-				run:  runNoticeDismiss,
-				args: "",
-				sub:  nil,
+				Name: "select",
+				Args: "<name>",
+				Help: dict.Dict.HelpMascotSelect,
+				Run:  runMascotSelect,
+				Sub:  nil,
 			},
 			{
-				name: "focus-notified",
-				help: dict.Dict.HelpNoticeFocusNotified,
-				run:  runNoticeFocusNotified,
-				args: "",
-				sub:  nil,
-			},
-			{
-				name: "open-download",
-				args: "<name>",
-				help: dict.Dict.HelpNoticeOpenDownload,
-				run:  runNoticeOpenDownload,
-				sub:  nil,
-			},
-			{
-				name: "reveal-download",
-				help: dict.Dict.HelpNoticeRevealDownload,
-				run:  runNoticeRevealDownload,
-				args: "",
-				sub:  nil,
+				Name: "reload",
+				Help: dict.Dict.HelpMascotReload,
+				Run:  runMascotReload,
+				Args: "",
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 	{
-		name: "mascot",
-		sub: []command{
+		Name: "skill",
+		Sub: []subcommand.Command{
 			{
-				name: "list",
-				args: "[--json]",
-				help: dict.Dict.HelpMascotList,
-				run:  runMascotList,
-				sub:  nil,
-			},
-			{
-				name: "select",
-				args: "<name>",
-				help: dict.Dict.HelpMascotSelect,
-				run:  runMascotSelect,
-				sub:  nil,
-			},
-			{
-				name: "reload",
-				help: dict.Dict.HelpMascotReload,
-				run:  runMascotReload,
-				args: "",
-				sub:  nil,
+				Name: "install",
+				Args: "[dir]",
+				Help: dict.Dict.HelpSkillInstall,
+				Run:  runSkillInstall,
+				Sub:  nil,
 			},
 		},
-		args: "",
-		help: nil,
-		run:  nil,
-	},
-	{
-		name: "skill",
-		sub: []command{
-			{
-				name: "install",
-				args: "[dir]",
-				help: dict.Dict.HelpSkillInstall,
-				run:  runSkillInstall,
-				sub:  nil,
-			},
-		},
-		args: "",
-		help: nil,
-		run:  nil,
+		Args: "",
+		Help: nil,
+		Run:  nil,
 	},
 }
 
+// afterApps is the name of the first command after those of the Apps in the
+// help.
+const afterApps = "sidebar"
+
+// withApps is commands with those of the Apps, by the name of the App.
+func withApps(apps Apps) []subcommand.Command {
+	at := slices.IndexFunc(commands, func(c subcommand.Command) bool { return c.Name == afterApps })
+	var own []subcommand.Command
+	for _, name := range slices.Sorted(maps.Keys(apps)) {
+		own = append(own, apps[name].Commands...)
+	}
+	return slices.Insert(slices.Clone(commands), at, own...)
+}
+
 // Main runs the kisui command that os.Args names and exits with its status.
-// "-v" and "--version" print the version and return. apps are the apps that
-// kisui can run in a pane; only cmd/kisui knows them.
+// "-v" and "--version" print the version and return. apps are the Apps of
+// this kisui; only cmd/kisui knows them.
 func Main(apps Apps) {
 	installed = apps
 	if len(os.Args) >= 2 && (os.Args[1] == "-v" || os.Args[1] == "--version") {
@@ -745,23 +658,23 @@ func Main(apps Apps) {
 	if len(os.Args) >= 3 && os.Args[1] == "app" {
 		os.Exit(runApp(os.Args[2], os.Args[3:]))
 	}
-	os.Exit(dispatch(commands, "kisui", os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(dispatch(withApps(apps), "kisui", os.Args[1:], os.Stdout, os.Stderr))
 }
 
 // dispatch runs the command that args name among cmds (prefix is the words
 // before them, "kisui" at the top). "-h" or "--help" writes the list of the
 // commands to stdout; anything else that is not a command writes it to stderr.
 // It returns the exit code.
-func dispatch(cmds []command, prefix string, args []string, stdout, stderr io.Writer) int {
+func dispatch(cmds []subcommand.Command, prefix string, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		for _, c := range cmds {
-			if c.name != args[0] {
+			if c.Name != args[0] {
 				continue
 			}
-			if c.run != nil && (len(args) < 2 || !hasCommand(c.sub, args[1])) {
-				return c.run(args[1:])
+			if c.Run != nil && (len(args) < 2 || !hasCommand(c.Sub, args[1])) {
+				return c.Run(args[1:])
 			}
-			return dispatch(c.sub, prefix+" "+c.name, args[1:], stdout, stderr)
+			return dispatch(c.Sub, prefix+" "+c.Name, args[1:], stdout, stderr)
 		}
 		if args[0] == "-h" || args[0] == "--help" {
 			usage(stdout, cmds, prefix)
@@ -773,9 +686,9 @@ func dispatch(cmds []command, prefix string, args []string, stdout, stderr io.Wr
 }
 
 // hasCommand reports whether one of cmds is name.
-func hasCommand(cmds []command, name string) bool {
+func hasCommand(cmds []subcommand.Command, name string) bool {
 	for _, c := range cmds {
-		if c.name == name {
+		if c.Name == name {
 			return true
 		}
 	}
@@ -783,20 +696,20 @@ func hasCommand(cmds []command, name string) bool {
 }
 
 // usage writes the list of the commands under prefix, one line each.
-func usage(w io.Writer, cmds []command, prefix string) {
+func usage(w io.Writer, cmds []subcommand.Command, prefix string) {
 	type line struct{ synopsis, help string }
 	var lines []line
-	var walk func(cmds []command, prefix string)
-	walk = func(cmds []command, prefix string) {
+	var walk func(cmds []subcommand.Command, prefix string)
+	walk = func(cmds []subcommand.Command, prefix string) {
 		for _, c := range cmds {
-			if c.run != nil {
-				s := prefix + " " + c.name
-				if c.args != "" {
-					s += " " + c.args
+			if c.Run != nil {
+				s := prefix + " " + c.Name
+				if c.Args != "" {
+					s += " " + c.Args
 				}
-				lines = append(lines, line{s, c.help(dict.Current())})
+				lines = append(lines, line{s, c.Help(dict.Current())})
 			}
-			walk(c.sub, prefix+" "+c.name)
+			walk(c.Sub, prefix+" "+c.Name)
 		}
 	}
 	walk(cmds, prefix)

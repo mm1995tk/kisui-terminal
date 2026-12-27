@@ -33,8 +33,8 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 | `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
 | `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
 | `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか                     |
-| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク）                    |
-| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                                |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク）  |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                       |
 | `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
 
 ## App を Pane に入れる
@@ -102,7 +102,7 @@ Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイ�
 
 | 登録する所                                                          | 書くこと                                             |
 | ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `cmd/kisui/main.go` の `apps`                                       | 名前 → `apps/<名前>/app` の `Run`                    |
+| `cmd/kisui/main.go` の `apps`                                       | 名前 → `Run`（`apps/<名前>/app` のもの）             |
 | `ui/gui/src/ui/main-window/content/apps/registry.ts` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
 
 ```text
@@ -119,6 +119,22 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。シェルをフォルダへ移す頼み（`cd`）は、シェルのほかのプログラムが前面で動いていれば断られ、理由が App に返るので、App が人に見せる（Main Window でも Detached Window でも同じ）。
 - App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
 - Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App は、保存していないものがあれば、Pane の中で人に確かめる（画面は、その Pane にキーを向け、開いているペインの Dialog を閉じる）。頼みは、人の答えではない：確かめている間にまた頼まれても、閉じずに聞いたままにする。App が終わる（終了コード 0）と、Pane が閉じる。App とまだつながっていなくて聞けない間は、`kisui serve` が確かめ、保存していないものがあれば閉じない。画面は、閉じなかったことを知らせ（Main Window は右下の知らせ、Detached Window は下の短い知らせ）、Pane を戻し、人がほかへ移っていなければキーも戻す。頼んでも返事が無いときだけ、確かめずに閉じる。Tab ごと・ワークスペースごと閉じるときは、保存していないものがあれば `kisui serve` が断り（`workspace.close` の `busy`）、画面が人に確かめてから閉じる（聞く所は [ui-ux-review.md](ui-ux-review.md) の 3.3）。それを聞いている間は、描く component に `discardAsked` で伝え、App はその間、自動で保存しない（捨てると答えたものが残らないように）。`kisui tab close` と `kisui workspace close` は、`--force` が無ければ、閉じずに理由を出す。
+
+### App の裏の処理を `kisui serve` に差し込む
+
+ペインとは別に `kisui serve` の中でずっと動いていてほしい処理（DB の接続・パスワード・履歴など）は、`core/server` に書かず、App の側に置いて差し込む。口は `core/apphost`、例は `apps/db`。
+
+| 差し込むもの                   | 書く所                                              | 届くもの                                                             |
+| ------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
+| `Backend`（`apphost.Spec`）    | `apps/<名前>/core/`                                 | `<名前>.` で始まる Window の要求と、`<名前>-` で始まるコマンドの頼み |
+| `Commands`（`kisui <名前> …`） | `apps/<名前>/ui/cli/`（部品は `ui/cli/subcommand`） | コマンドの引数。ヘルプの並びにも入る                                 |
+
+- どちらも `apps/<名前>/app` が返し、`cmd/kisui/main.go` の `apps` に書く。`core/server` と `ui/cli` は、どの App があるかを知らない。
+- `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）に触れない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）。
+- `Request` と `Command` は `kisui serve` のロックの外で動くので、長くかかってよい。
+- 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。
+- App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
+- テストは、本物の `kisui serve` に差し込んで確かめる（`core/server/servertest`）。
 
 ### Tab の切り替えを速くする
 

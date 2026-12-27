@@ -263,7 +263,7 @@
           # nix flake check で回す検査。CI（check.yml）も同じものを回す
           checks = {
             formatting = treefmtEval.config.build.check self;
-            lint = mkLint kisuiDrv "kisui-lint" "./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
+            lint = mkLint kisuiDrv "kisui-lint" "./apps/db/... ./cmd/... ./core/... ./dict/... ./services/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
@@ -302,7 +302,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（core/db/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（apps/db/core/db/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive
