@@ -157,6 +157,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "#apps/db/ui/tree/DbTree.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
+      // App「editor」の画面に重ねて出すもの（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
+      "#apps/editor/window/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
       "#apps/editor/window/ui/editor.css",
       // エージェントの SQL で上書きしてよいかを聞く Dialog（#382。CSS Modules なので、クラス名はほかと重ならない）

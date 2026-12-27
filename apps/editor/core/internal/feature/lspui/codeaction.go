@@ -63,7 +63,7 @@ func Actions(actions []lspdata.CodeAction) []Outcome {
 	sort.SliceStable(actions, func(i, j int) bool { return rank(actions[i]) < rank(actions[j]) })
 	rows := make([]Row, len(actions))
 	for i, act := range actions {
-		rows[i] = Row{Label: msg.S(act.Title), Detail: msg.S(act.Kind), then: Resolve{Action: act}}
+		rows[i] = Row{Label: msg.S(act.Title), Detail: msg.S(act.Kind), About: nil, then: Resolve{Action: act}}
 	}
 	return []Outcome{Pick{Title: msg.T("lspui.codeactions"), Rows: rows}}
 }

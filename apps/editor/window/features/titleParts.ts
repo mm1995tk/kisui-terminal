@@ -3,13 +3,24 @@
 
 import type { Span } from "./wire.ts";
 
+/** 並べるもの 1 つ。 */
+export interface TitleItem {
+  s: Span;
+  /** 入りきらないときに縮めるものか */
+  shrinks: boolean;
+  /** アイコンの字（Nerd Font）か */
+  icon: boolean;
+}
+
 /** まとめたもの 1 つ。 */
 interface TitlePart {
   /** 押したときの操作。無ければ、押せない */
   do: string | undefined;
-  /** 中身。shrinks は、入りきらないときに縮めるものか */
-  items: { s: Span; shrinks: boolean }[];
+  items: TitleItem[];
 }
+
+/** アイコンの字 1 つか。Nerd Font のアイコンは、私用領域にある。 */
+const isIcon = (s: string) => /^\p{Co}$/u.test(s.trim());
 
 /** spans のうち字のあるものを、同じ操作が続く間ごとにまとめる。shrink は、縮めるものの番号（spans の中で数える）。 */
 export function titleParts(
@@ -20,7 +31,7 @@ export function titleParts(
   spans.forEach((s, i) => {
     if (!s.s.trim()) return;
     const last = parts.at(-1);
-    const item = { s, shrinks: i === shrink };
+    const item = { s, shrinks: i === shrink, icon: isIcon(s.s) };
     if (last && last.do === s.do) last.items.push(item);
     else parts.push({ do: s.do, items: [item] });
   });

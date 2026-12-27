@@ -37,7 +37,7 @@ func (a *Core) reviewed(outcomes []review.Outcome) []Effect {
 		case review.Pick:
 			items := make([]PaletteItem, len(o.Rows))
 			for i, r := range o.Rows {
-				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail}
+				items[i] = PaletteItem{Label: r.Label, Detail: r.Detail, About: nil}
 			}
 			effs = append(effs, a.Pal.Pick(o.Title, items, func(i int) []Effect {
 				a.Review.Picked(o.Rows[i])

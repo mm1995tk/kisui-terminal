@@ -21,6 +21,7 @@ func reading(w, top, total int, lines ...core.PaneLine) core.Text {
 	return core.Text{
 		ID: "", Head: core.NoBar(), View: core.Viewport{Top: top, Rows: len(lines), Cols: w, Left: 0, Total: total}, From: top, Lines: lines,
 		Edit: nil, Side: core.SideNone, Dim: false, Images: nil, Bar: nil,
+		Start: nil,
 	}
 }
 
@@ -29,7 +30,7 @@ func entry(key, label, detail string) core.ListItem {
 	if detail != "" {
 		beside = []core.Span{span(detail, "")}
 	}
-	return core.ListItem{Key: key, Mark: "", Label: []core.Span{span(label, "")}, Detail: beside, Kind: "", Group: false, Toggle: core.ToggleNone}
+	return core.ListItem{Key: key, Mark: "", Label: []core.Span{span(label, "")}, Detail: beside, Kind: "", Group: false, Toggle: core.ToggleNone, About: nil}
 }
 
 func listOf(active int, items ...core.ListItem) core.List {
@@ -37,7 +38,7 @@ func listOf(active int, items ...core.ListItem) core.List {
 }
 
 func popupOf(name core.PopupName, title, hint string, body ...core.View) core.Popup {
-	return core.Popup{Name: name, At: core.AtPlace{Place: core.PlaceTop}, Title: title, Fields: nil, Body: body, Hint: hint}
+	return core.Popup{Name: name, At: core.AtPlace{Place: core.PlaceTop}, Title: title, More: "", Fields: nil, Body: body, Hint: hint, Keys: nil, From: core.KeyHint{Key: "", Name: ""}, Sections: nil}
 }
 
 var room = Room{

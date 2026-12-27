@@ -7,10 +7,11 @@ import (
 	"os"
 
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui browser": the browser tabs of the window (the built-in browser),
-// which the window owns. Each command asks the window (window.go).
+// which the window owns. Each command asks the window (package subcommand).
 // <tab> is the id of a tab ("kisui tab list" prints it) or its name, as in
 // "kisui tab". The commands act on the page the way the keys of the dialog of
 // a browser tab do; none of them reads or drives the content of a page.
@@ -27,26 +28,26 @@ type bookmarkInfo struct {
 // page or, with a URL, at that page. It prints the id of the tab.
 func runBrowserNew(args []string) int {
 	usage := dict.Current().BrowserNewUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--private"})
-	if !ok || len(f.rest) > 1 || (len(f.rest) == 1 && f.rest[0] == "") {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--private"})
+	if !ok || len(f.Rest) > 1 || (len(f.Rest) == 1 && f.Rest[0] == "") {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	rq := map[string]any{}
-	if f.on["--private"] {
+	if f.On["--private"] {
 		rq["private"] = true
 	}
-	if len(f.rest) == 1 {
-		rq["url"] = f.rest[0]
+	if len(f.Rest) == 1 {
+		rq["url"] = f.Rest[0]
 	}
 	var out struct {
 		ID string `json:"id"`
 	}
-	if code := windowRun("browser new", "browser.new", rq, &out); code != 0 {
+	if code := subcommand.WindowRun("browser new", "browser.new", rq, &out); code != 0 {
 		return code
 	}
 	fmt.Println(out.ID)
@@ -59,18 +60,18 @@ func runBrowserNew(args []string) int {
 // prints it. It returns the process exit code.
 func runBrowserTab(args []string, usageText dict.Sentence, cmd string, words int, fill func(rq map[string]any, rest []string), out any, show func()) int {
 	usage := usageText(dict.Current())
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, nil)
-	if !ok || len(f.rest) != 1+words || f.rest[0] == "" {
+	f, ok := subcommand.ParseFlags(args, nil, nil)
+	if !ok || len(f.Rest) != 1+words || f.Rest[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	rq := map[string]any{"tab": f.rest[0]}
+	rq := map[string]any{"tab": f.Rest[0]}
 	if fill != nil {
-		fill(rq, f.rest[1:])
+		fill(rq, f.Rest[1:])
 	}
 	command := "browser." + cmd
 	switch cmd {
@@ -79,7 +80,7 @@ func runBrowserTab(args []string, usageText dict.Sentence, cmd string, words int
 	case "bookmark-add":
 		command = "browser.bookmark"
 	}
-	if code := windowRun("browser "+cmd, command, rq, out); code != 0 {
+	if code := subcommand.WindowRun("browser "+cmd, command, rq, out); code != 0 {
 		return code
 	}
 	if show != nil {
@@ -140,29 +141,29 @@ func runBrowserBookmarkAdd(args []string) int {
 // bookmarks of the built-in browser, newest first (not those of Firefox).
 func runBrowserBookmarkList(args []string) int {
 	usage := dict.Current().BrowserBookmarkListUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--json"})
-	if !ok || len(f.rest) != 0 {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.Rest) != 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
 	var out struct {
 		Bookmarks []bookmarkInfo `json:"bookmarks"`
 	}
-	if code := windowRun("browser bookmark list", "browser.bookmarks", map[string]any{}, &out); code != 0 {
+	if code := subcommand.WindowRun("browser bookmark list", "browser.bookmarks", map[string]any{}, &out); code != 0 {
 		return code
 	}
 	var err error
-	if f.on["--json"] {
+	if f.On["--json"] {
 		err = writeBookmarkListJSON(os.Stdout, out.Bookmarks)
 	} else {
 		err = writeBookmarkList(os.Stdout, out.Bookmarks)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError("browser bookmark list", err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError("browser bookmark list", err))
 		return 1
 	}
 	return 0
@@ -188,6 +189,6 @@ func writeBookmarkList(w io.Writer, list []bookmarkInfo) error {
 	for _, b := range list {
 		rows = append(rows, []string{tableCell(b.URL), tableCell(b.Title)})
 	}
-	_, err := io.WriteString(w, alignColumns(rows, 2))
+	_, err := io.WriteString(w, subcommand.AlignColumns(rows, 2))
 	return err
 }

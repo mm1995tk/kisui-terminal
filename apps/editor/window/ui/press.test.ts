@@ -24,5 +24,5 @@ it("変換している字を確定して送ってから、ポップアップを�
   assert.deepEqual(press(), ["settle", "focus", "dismiss"]);
   assert.deepEqual(press(".ed-popup"), ["settle", "focus"]);
   // 中の文章は、WebView の選択で選べるように、フォーカスを受け直さない
-  assert.deepEqual(press(".ed-popup", ".ed-popup-text"), ["settle"]);
+  assert.deepEqual(press(".ed-popup", ".ed-selectable"), ["settle"]);
 });

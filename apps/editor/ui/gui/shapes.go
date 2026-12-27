@@ -45,8 +45,68 @@ func barOf(b core.Bar) *bar {
 	if b.Empty() {
 		return nil
 	}
-	out := bar{Left: spansOf(b.Left), Short: spansOf(b.Short), Tail: spansOf(b.Tail), Right: spansOf(b.Right), Bg: b.Bg, Shrink: b.Shrink, Give: b.Give}
+	out := bar{Left: spansOf(b.Left), Short: spansOf(b.Short), Tail: spansOf(b.Tail), Right: spansOf(b.Right), Bg: b.Bg, Shrink: b.Shrink, Give: b.Give, Keys: hintsOf(b.Keys), Choice: choiceOf(b.Choice)}
 	return &out
+}
+
+func choiceOf(c *core.Choice) *choice {
+	if c == nil {
+		return nil
+	}
+	out := choice{Names: c.Names, On: c.On, Do: c.Press}
+	return &out
+}
+
+func hintsOf(hs []core.KeyHint) []hint {
+	out := make([]hint, len(hs))
+	for i, h := range hs {
+		out[i] = hint{Key: h.Key, Name: h.Name}
+	}
+	return out
+}
+
+func startOf(s *core.Start) *start {
+	if s == nil {
+		return nil
+	}
+	out := start{Title: s.Title, Keys: hintsOf(s.Keys)}
+	return &out
+}
+
+func aboutOf(a *core.About) *about {
+	if a == nil {
+		return nil
+	}
+	out := about{Path: core.VisibleText(a.Path), Line: a.Line, Kind: a.Kind, Grave: a.Grave, Lead: a.Lead, In: core.VisibleText(a.In), Keys: a.Keys}
+	return &out
+}
+
+func sectionsOf(ss []core.Section) []section {
+	out := make([]section, len(ss))
+	for i, s := range ss {
+		blocks := make([]block, len(s.Blocks))
+		for j, b := range s.Blocks {
+			lines := make([][]span, len(b.Lines))
+			for k, l := range b.Lines {
+				lines[k] = spansOf(l)
+			}
+			blocks[j] = block{Code: b.Code, Lines: lines}
+		}
+		out[i] = section{Title: s.Title, Tag: spanIf(s.Tag), Current: s.Current, Copied: s.Copied, Focus: s.Focus, Copy: s.Copy, Blocks: blocks}
+	}
+	return out
+}
+
+// footOf is the bars below everything, and what is in them.
+func footOf(c *core.Core, bars []core.Bar) footMsg {
+	s := c.StatusShown()
+	return footMsg{
+		T: "foot", Bars: barsOf(bars), Keys: hintsOf(c.DiffKeys()),
+		Status: status{
+			Mode: s.Mode, Color: s.Style, Pending: s.Pending, Tour: s.Tour, Marks: s.Marks, Branch: s.Branch, Errors: s.Errors, Warnings: s.Warnings,
+			Msg: s.Msg, Err: s.MsgErr, Keys: hintsOf(s.Keys), Facts: s.Facts,
+		},
+	}
 }
 
 func barsOf(bs []core.Bar) []bar {
@@ -124,7 +184,7 @@ func (s *Session) editOf(v core.Text, tab *core.Tab, base bool) *edit {
 func listOf(l core.List) listView {
 	items := make([]listItem, len(l.Items))
 	for i, it := range l.Items {
-		items[i] = listItem{Key: it.Key, Mark: it.Mark, Label: spansOf(it.Label), Detail: spansOf(it.Detail), Kind: it.Kind, Group: it.Group, Toggle: it.Toggle}
+		items[i] = listItem{Key: it.Key, Mark: it.Mark, Label: spansOf(it.Label), Detail: spansOf(it.Detail), Kind: it.Kind, Group: it.Group, Toggle: it.Toggle, About: aboutOf(it.About)}
 	}
 	return listView{Kind: "list", Items: items, Active: l.Active, Top: l.Top, Total: l.Total, Flow: l.Flow, Empty: l.Empty}
 }
@@ -171,7 +231,14 @@ func (f *framer) popups(ps []core.Popup) []popup {
 		for j, v := range p.Body {
 			body[j] = f.inPopup(v, p.Name)
 		}
-		out[i] = popup{Name: p.Name, At: f.anchor(p.At), Title: p.Title, Fields: fields, Body: body, Hint: p.Hint}
+		out[i] = popup{
+			Name: p.Name, At: f.anchor(p.At), Title: p.Title, More: p.More, Fields: fields, Body: body, Hint: p.Hint, Keys: hintsOf(p.Keys), From: nil,
+			Sections: sectionsOf(p.Sections),
+		}
+		if from := p.From; from.Key != "" {
+			h := hint{Key: from.Key, Name: from.Name}
+			out[i].From = &h
+		}
 	}
 	return out
 }
@@ -224,6 +291,6 @@ func (f *framer) popupText(v core.Text, name core.PopupName) textView {
 	}
 	return textView{
 		Kind: "text", Key: "", ID: v.ID, Head: barOf(v.Head), Edit: numbers, Side: v.Side, Dim: v.Dim, Bar: nil,
-		Top: v.View.Top, Total: v.View.Total, Cols: v.View.Cols, Lines: lines, Images: imagesOf(v.Images),
+		Top: v.View.Top, Total: v.View.Total, Cols: v.View.Cols, Lines: lines, Images: imagesOf(v.Images), Start: nil,
 	}
 }

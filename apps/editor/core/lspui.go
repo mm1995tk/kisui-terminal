@@ -106,6 +106,7 @@ func rowItems(rows []lspui.Row) []PaletteItem {
 		items[i] = PaletteItem{
 			Label:  r.Label,
 			Detail: r.Detail,
+			About:  r.About,
 		}
 	}
 	return items

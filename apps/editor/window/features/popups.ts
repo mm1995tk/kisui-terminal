@@ -1,7 +1,15 @@
 // ポップアップの中の並びを、幅に合わせて並べる計算。DOM を使わない。
 
-import { spansWidth, widthOf } from "./cells.ts";
-import type { ListItem, Popup, PopupName, Span } from "./wire.ts";
+import { spansWidth } from "./cells.ts";
+import type {
+  ListView,
+  Popup,
+  PopupName,
+  Slice,
+  Span,
+  TextView,
+  View,
+} from "./wire.ts";
 
 /** ポップアップの外を押したとき、その押したことを下の画面にも渡すか。渡さないものは、答えるまで画面を触らせない。 */
 export function pressesThrough(name: PopupName): boolean {
@@ -42,34 +50,38 @@ export function popupToDismiss(
   return top && pressesThrough(top.name) ? top.name : undefined;
 }
 
-/** 次のキーを待つグループの名前の後に付ける印。 */
-export const GROUP_MARK = " ›";
+/** キーの一覧の 1 行の高さと、名前を切らずに並べる 1 列の幅（px）。 */
+export const GUIDE_PX = { row: 25, col: 200 } as const;
 
 /**
- * キーの一覧 items を並べる列の数と、1 列の行の数・キーの幅・1 項目の幅（桁）。広さ maxW 桁・maxH 行に入れる。
- * 名前を切らずに入るなら 2 列。行が入りきらなければ、名前を切ってでも列を足す（行を出さないと、キーがあることも分からない）。
+ * キーの一覧 n 個を並べる列と行の数。広さ width・height（px）に入れる。多ければ 2 列。行が入りきらなければ、名前を切ってでも列を足す
+ * （行を出さないと、キーがあることも分からない）。
  */
-export function keyGrid(
-  items: readonly ListItem[],
-  maxW: number,
-  maxH: number,
-): { cols: number; rows: number; keyW: number; cellW: number } {
-  const n = items.length;
-  const keyW = Math.max(0, ...items.map((it) => widthOf(it.key ?? "")));
-  const nameW = (it: ListItem) =>
-    spansWidth(it.label) + (it.group ? widthOf(GROUP_MARK) : 0);
-  let cellW = Math.max(0, ...items.map((it) => keyW + 1 + nameW(it)));
-  let cols = n < 6 || maxW < 60 || 2 * cellW + 4 > maxW ? 1 : 2;
-  while (
-    Math.ceil(n / cols) + 1 > maxH &&
-    cols < n &&
-    Math.floor((maxW - 2 - cols * 2) / (cols + 1)) >= keyW + 4
-  )
-    cols++;
-  const gaps = (cols - 1) * 2 + 2;
-  if (cols > 1 && cols * cellW + gaps > maxW)
-    cellW = Math.max(keyW + 2, Math.floor((maxW - gaps) / cols));
-  return { cols, rows: Math.ceil(n / cols), keyW, cellW };
+export function guideGrid(
+  n: number,
+  width: number,
+  height: number,
+): { cols: number; rows: number } {
+  const seen = Math.max(1, Math.floor(height / GUIDE_PX.row));
+  const wide = n > 8 && width >= 2 * GUIDE_PX.col ? 2 : 1;
+  const most = Math.max(wide, Math.floor((2 * width) / GUIDE_PX.col));
+  const cols = Math.min(most, Math.max(wide, Math.ceil(n / seen)));
+  return { cols, rows: Math.ceil(n / cols) };
+}
+
+/** 文章が長くて一部だけを出しているとき、どこを出しているか。全部出していれば空。 */
+export function moreOf(t: TextView | undefined): string {
+  const n = t?.lines?.length ?? 0;
+  const [top, total] = [t?.top ?? 0, t?.total ?? 0];
+  return !t || total <= n ? "" : `${top + n} / ${total}`;
+}
+
+/** 形の並び vs の中の、項目の並び。shj が数える順（item の list）に並べる。 */
+export function listsOf(vs: Slice<View> | undefined): ListView[] {
+  return (vs ?? []).flatMap((v) => {
+    if (v.kind === "list") return [v];
+    return v.kind === "split" ? listsOf([v.first, v.second]) : [];
+  });
 }
 
 /** 検索に合った最初の所が w 桁に入るように、並びの左を外に出す桁。 */
@@ -86,17 +98,4 @@ export function leftOf(spans: readonly Span[], w: number): number {
   }
   if (start < 0 || end < w) return 0;
   return Math.max(0, start - Math.floor(w / 3));
-}
-
-/** 案内 hint（"名前: キー" を空白 2 つで並べたもの）を、名前とキーに分ける。 */
-export function hintParts(hint: string): { name: string; key: string }[] {
-  return hint
-    .split("  ")
-    .filter((p) => p)
-    .map((p) => {
-      const at = p.indexOf(": ");
-      return at < 0
-        ? { name: p, key: "" }
-        : { name: p.slice(0, at), key: p.slice(at + 2) };
-    });
 }

@@ -26,12 +26,12 @@ func (a *Core) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	for i, it := range shown {
 		items[i] = view.Item{
 			Key: "", Mark: "", Label: []style.Span{view.Say(cells.Visible(it.Label), "")}, Detail: []style.Span{view.Say(cells.Visible(it.Detail), "")},
-			Kind: lspui.KindName(it.Kind), Group: false, Toggle: view.ToggleNone,
+			Kind: lspui.KindName(it.Kind), Group: false, Toggle: view.ToggleNone, About: nil,
 		}
 	}
 	return view.Popup{
-		Name: view.PopupCompletion, At: a.textAt(t, t.Buf.Cur), Title: "", Fields: nil,
-		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "",
+		Name: view.PopupCompletion, At: a.textAt(t, t.Buf.Cur), Title: "", More: "", Fields: nil,
+		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -48,8 +48,8 @@ func (a *Core) signaturePopup() (p view.Popup, ok bool) {
 	at := a.CursorAt(a.CurText())
 	at.Above = true
 	return view.Popup{
-		Name: view.PopupSignature, At: at, Title: "", Fields: nil,
-		Body: []view.View{readText("", []textline.Line{line}, 0, 1, 0, 1)}, Hint: "",
+		Name: view.PopupSignature, At: at, Title: "", More: "", Fields: nil,
+		Body: []view.View{readText("", []textline.Line{line}, 0, 1, 0, 1)}, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -64,13 +64,13 @@ func (a *Core) hoverShown() bool {
 // zoomed one takes about two thirds of the pane whatever the text is, and is
 // never narrower than it was.
 func (a *Core) hoverView(r PaneRoom) lspui.HoverView {
-	w, h := min(80, r.Width-2), r.Rows*2/3
+	w, h := min(80, r.Width-2), r.Rows*2/3-a.sizes.PopupPad/2
 	if a.LspUI.Hover.Zoomed() {
 		return a.LspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.CurText()
 	above := a.textAt(t, a.LspUI.Anchor(t.Buf)).Row - a.TextTop(t)
-	return a.LspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)), 6))
+	return a.LspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.sizes.PopupPad/2), 6))
 }
 
 // fitHover keeps the scroll of the hover popup inside its rows in the room r.
@@ -108,10 +108,29 @@ func (a *Core) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !hp.Zoomed() {
 		at = a.textAt(t, a.LspUI.Anchor(t.Buf))
 	}
+	keys := a.hintsIn(msg.T("hover.keys"))
 	return view.Popup{
-		Name: view.PopupHover, At: at, Title: "", Fields: nil,
-		Body: []view.View{readText("", lines, top, v.Height, v.Width, v.Total())}, Hint: a.say(msg.T("hover.keys")),
+		Name: view.PopupHover, At: at, Title: "", More: "", Fields: nil,
+		Body: []view.View{readText("", lines, top, v.Height, v.Width, v.Total())}, Hint: hintLine(keys, nameThenKey, "  "), Keys: keys, From: noHint, Sections: a.hoverSections(v),
 	}, true
+}
+
+// hoverSections is the sections of the hover popup laid out as v, not wrapped.
+func (a *Core) hoverSections(v lspui.HoverView) []view.Section {
+	parts := v.Parts()
+	out := make([]view.Section, len(parts))
+	for i, p := range parts {
+		blocks := make([]view.Block, len(p.Blocks))
+		for j, b := range p.Blocks {
+			blocks[j] = view.Block{Code: b.Code, Lines: b.Lines}
+		}
+		out[i] = view.Section{
+			Title: a.say(p.Head.Title), Tag: view.Say(a.say(p.Head.Severity), p.Head.SevStyle),
+			Current: i == a.LspUI.Hover.Focus(), Copied: i == a.LspUI.Hover.Copied(),
+			Focus: fmt.Sprint(PressHoverSection, i), Copy: fmt.Sprint(PressHoverCopy, i), Blocks: blocks,
+		}
+	}
+	return out
 }
 
 // hoverHeading is the heading of a section of the hover popup, on line no: a mark

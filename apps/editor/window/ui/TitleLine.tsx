@@ -1,8 +1,9 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Match, Show, Switch, type JSX } from "solid-js";
 
-import { titleParts } from "../features/titleParts.ts";
-import type { Bar, Span } from "../features/wire.ts";
+import { titleParts, type TitleItem } from "../features/titleParts.ts";
+import type { Bar, Choice } from "../features/wire.ts";
 import { useEditorUi } from "./context.ts";
+import { Hints } from "./Keys.tsx";
 import { colorOf } from "./spans.ts";
 
 /** Pane の上の端の帯の上での、字の役割。shj のテーマの色は、暗い地の上の色なので、帯の上では使わない。 */
@@ -19,6 +20,19 @@ function toneOf(fg: string | undefined): string {
     default:
       return "";
   }
+}
+
+/** 並べた名前のうち、今のものを明るくする切り替え。どこを押しても切り替わる。 */
+function Segments(props: { of: Choice }): JSX.Element {
+  return (
+    <span class="ed-segments" data-do={props.of.do}>
+      <For each={props.of.names}>
+        {(name, i) => (
+          <span data-on={i() === props.of.on ? "" : undefined}>{name}</span>
+        )}
+      </For>
+    </span>
+  );
 }
 
 /**
@@ -40,12 +54,12 @@ export function TitleLine(props: {
     const act = (e.target as HTMLElement).closest<HTMLElement>("[data-do]");
     if (e.button === 0 && act) ui.send({ t: "do", do: act.dataset.do! });
   };
-  const item = (s: Span, shrinks: boolean) => {
+  const item = ({ s, shrinks, icon }: TitleItem) => {
     // 地の色のある太字は、差分モードの名前（DIFF・PR）の札。ほかの地の色は、今いる区画の名前の印
     const badge = !!s.bg && !!s.b;
     return (
       <span
-        class={badge ? "ed-title-badge" : undefined}
+        class={badge ? "ed-title-badge" : icon ? "ed-title-icon" : undefined}
         data-tone={props.onHead && !badge ? toneOf(s.fg) : undefined}
         data-shrink={shrinks ? "" : undefined}
         data-strong={s.b ? "" : undefined}
@@ -62,16 +76,13 @@ export function TitleLine(props: {
   const items = (spans: Bar["left"] | undefined, shrink = -1) => (
     <For each={titleParts(spans ?? [], shrink)}>
       {(p) => (
-        <Show
-          when={p.do}
-          fallback={<For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>}
-        >
+        <Show when={p.do} fallback={<For each={p.items}>{item}</For>}>
           <span
             class="ed-title-button"
             data-do={p.do}
             data-shrink={p.items.some((i) => i.shrinks) ? "" : undefined}
           >
-            <For each={p.items}>{(i) => item(i.s, i.shrinks)}</For>
+            <For each={p.items}>{item}</For>
           </span>
         </Show>
       )}
@@ -89,7 +100,14 @@ export function TitleLine(props: {
       </div>
       <Show when={props.bar.right?.length}>
         <div class="ed-title-part" data-right="">
-          {items(props.bar.right)}
+          <Switch fallback={items(props.bar.right)}>
+            <Match when={props.bar.choice}>
+              {(c) => <Segments of={c()} />}
+            </Match>
+            <Match when={props.bar.keys?.length}>
+              <Hints items={props.bar.keys} />
+            </Match>
+          </Switch>
         </div>
       </Show>
     </div>

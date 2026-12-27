@@ -6,7 +6,7 @@ package server
 // 調べるのも知らせを出すのも GUI（殻の updater）で、serve は取り次ぐだけ。ssh 先の serve も同じ道で、手元の GUI が調べる。
 //
 // GUI に頼んで答えを待つ仕組み（windowWaits・askWindow）は、kisui pane open（paneopen.go）・kisui pane の --machine（panerelay.go）・
-// kisui db propose（dbcmd.go）も使う。
+// App の頼み（backend.go。答えを待つ仕組みだけ）も使う。
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -68,7 +69,7 @@ func askWindow[T any](s *Server, u *windowWaits[T], method string, params map[st
 	return askWindowWithin(s, u, method, params, windowWait, timeout, nil, reply)
 }
 
-// askWindowWithin は askWindow と同じで、答えを待つ時間 wait を決められる（人の答えを待つ kisui db propose は長く待つ）。
+// askWindowWithin は askWindow と同じで、答えを待つ時間 wait を決められる（人の答えを待つことがあるものは長く待つ）。
 // 答えを待つのをやめたとき（時間切れ・頼んだコマンドが切れた）は、giveUp（nil でなければ）に待ちの id を渡す：
 // GUI に、その頼みを取り下げたと伝えるため。
 func askWindowWithin[T any](s *Server, u *windowWaits[T], method string, params map[string]any, wait time.Duration, timeout error, giveUp func(id string), reply func(T) (panecmd.Reply, error)) (panecmd.Reply, error) {
@@ -94,7 +95,7 @@ func askWindowWithin[T any](s *Server, u *windowWaits[T], method string, params 
 }
 
 // paneCmdLater は、ペインの中のコマンドの頼みの続き（run）を、読みロックの外で行うことを paneCmd が知らせる値（error として返す）。
-// GUI に頼みを送って答えを待つもの（askWindow）と、DB につなぐもの（kisui db。dbcmd.go）が使う：どちらも長くかかることがあり、
+// GUI に頼みを送って答えを待つもの（askWindow）と、App のコマンド（backend.go）が使う：どちらも長くかかることがあり、
 // 読みロックを持ったままだと、その間 serve の引き継ぎ（書きロックを待つ）が止まる。
 // 呼ぶ側（paneCmdConn）が読みロックを手放してから run を呼ぶ。run の ctx は、頼んだコマンドが切れると終わる。
 type paneCmdLater struct {
@@ -104,7 +105,7 @@ type paneCmdLater struct {
 func (*paneCmdLater) Error() string { return "the rest of the request runs outside the lock" }
 
 var (
-	errNoWindow      = errors.New("the kisui-terminal window is not connected")
+	errNoWindow      = apphost.ErrNoWindow
 	errUpdateTimeout = errors.New("the window did not answer in time (the notice may still appear)")
 )
 

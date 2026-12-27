@@ -11,6 +11,7 @@ import {
   panes,
   POPUPS,
   preview,
+  start,
   withPopup,
 } from "./editorScenes.ts";
 import { EditorView } from "./EditorView.tsx";
@@ -83,6 +84,19 @@ export const DiffOnMachine: Story = {
 export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
 export const FindInTheLeftOfADiff: Story = { args: { scene: findInDiff } };
 export const DiffUnified: Story = { args: { scene: () => diff(true) } };
+export const BeforeAnyFile: Story = { args: { scene: start } };
+export const Failed: Story = {
+  args: {
+    scene: () => ({
+      ...editing(),
+      status: { msg: "保存できませんでした: permission denied", err: true },
+    }),
+  },
+};
+/** 分けたものを送らない古い shj につないだとき */
+export const OlderShj: Story = {
+  args: { scene: () => ({ ...editing(), status: null }) },
+};
 export const MarkdownPreview: Story = { args: { scene: preview } };
 
 const popup = (name: keyof typeof POPUPS): Story => ({
@@ -92,13 +106,16 @@ export const Completion = popup("completion");
 export const Hover = popup("hover");
 export const Signature = popup("signature");
 export const Palette = popup("palette");
+export const PaletteQuestion = popup("ask");
 export const Find = popup("find");
 export const Search = popup("search");
 export const KeyList = popup("keys");
+export const SpaceMenu = popup("menu");
 export const Confirm = popup("confirm");
 export const Cmdline = popup("cmdline");
 export const Trust = popup("trust");
 export const Proposal = popup("proposal");
+export const Context = popup("context");
 export const Composer = popup("composer");
 export const Card = popup("card");
 export const Point = popup("point");

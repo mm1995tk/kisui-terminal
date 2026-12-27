@@ -9,10 +9,11 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // "kisui machine": the machines of the window, what the machine dialog of the
-// window (leader m) lists and does. Each command asks the window (window.go),
+// window (leader m) lists and does. Each command asks the window (package subcommand),
 // which writes config.local.toml as the dialog does. The window takes these
 // only from a pane of the computer it runs on: they change where the window
 // connects and its settings, so a pane of a remote machine is refused, whatever
@@ -44,29 +45,29 @@ type terminalInfo struct {
 // runMachineList is "kisui machine list [--json]": the machines in the order
 // of the machine dialog.
 func runMachineList(args []string) int {
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(dict.Current().MachineListUsage())
 		return 0
 	}
-	f, ok := parseFlags(args, nil, []string{"--json"})
-	if !ok || len(f.rest) != 0 {
+	f, ok := subcommand.ParseFlags(args, nil, []string{"--json"})
+	if !ok || len(f.Rest) != 0 {
 		fmt.Fprintln(os.Stderr, dict.Current().MachineListUsage())
 		return 2
 	}
 	var out struct {
 		Machines []machineInfo `json:"machines"`
 	}
-	if code := windowRun("machine list", "machine.list", map[string]any{}, &out); code != 0 {
+	if code := subcommand.WindowRun("machine list", "machine.list", map[string]any{}, &out); code != 0 {
 		return code
 	}
 	var err error
-	if f.on["--json"] {
+	if f.On["--json"] {
 		err = writeMachineListJSON(os.Stdout, out.Machines)
 	} else {
 		err = writeMachineList(os.Stdout, out.Machines)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, windowError("machine list", err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError("machine list", err))
 		return 1
 	}
 	return 0
@@ -99,7 +100,7 @@ func writeMachineList(w io.Writer, list []machineInfo) error {
 		}
 		rows = append(rows, []string{tableCell(m.Name), tableCell(m.SSH), state, fmt.Sprint(m.TerminalTabs), tableCell(note), tableCell(m.Status)})
 	}
-	_, err := io.WriteString(w, alignColumns(rows))
+	_, err := io.WriteString(w, subcommand.AlignColumns(rows))
 	return err
 }
 
@@ -109,23 +110,23 @@ func writeMachineList(w io.Writer, list []machineInfo) error {
 // a password of ssh), so it waits longer. It prints the name of the machine.
 func runMachineAdd(args []string) int {
 	usage := dict.Current().MachineAddUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--name"}, nil)
-	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
+	f, ok := subcommand.ParseFlags(args, []string{"--name"}, nil)
+	if !ok || len(f.Rest) != 1 || strings.TrimSpace(f.Rest[0]) == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	rq := map[string]any{"ssh": f.rest[0]}
-	if n, ok := f.value["--name"]; ok {
+	rq := map[string]any{"ssh": f.Rest[0]}
+	if n, ok := f.Value["--name"]; ok {
 		rq["name"] = n
 	}
 	var out struct {
 		Name string `json:"name"`
 	}
-	if code := windowRunWith("machine add", panecmd.Request{
+	if code := subcommand.WindowRunWith("machine add", panecmd.Request{
 		Command:    "machine.add",
 		Long:       true,
 		Cmd:        "",
@@ -189,20 +190,20 @@ func runMachineReconnect(args []string) int {
 // the request.
 func runMachineTo(args []string, usageText dict.Sentence, cmd string, words int, fill func(rq map[string]any, rest []string)) int {
 	usage := usageText(dict.Current())
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, nil, nil)
-	if !ok || len(f.rest) != words || strings.TrimSpace(f.rest[0]) == "" {
+	f, ok := subcommand.ParseFlags(args, nil, nil)
+	if !ok || len(f.Rest) != words || strings.TrimSpace(f.Rest[0]) == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	rq := map[string]any{"machine": f.rest[0]}
+	rq := map[string]any{"machine": f.Rest[0]}
 	if fill != nil {
-		fill(rq, f.rest)
+		fill(rq, f.Rest)
 	}
-	return windowRun("machine "+cmd, "machine."+cmd, rq, nil)
+	return subcommand.WindowRun("machine "+cmd, "machine."+cmd, rq, nil)
 }
 
 // runMachineTerminal is "kisui machine terminal <machine> [--start-dir <path>]
@@ -211,40 +212,40 @@ func runMachineTo(args []string, usageText dict.Sentence, cmd string, words int,
 // one and keeps the other. It prints them as they are then.
 func runMachineTerminal(args []string) int {
 	usage := dict.Current().MachineTerminalUsage()
-	if isHelp(args) {
+	if subcommand.IsHelp(args) {
 		fmt.Println(usage)
 		return 0
 	}
-	f, ok := parseFlags(args, []string{"--start-dir", "--shell"}, []string{"--unset-start-dir", "--unset-shell"})
-	if !ok || len(f.rest) != 1 || strings.TrimSpace(f.rest[0]) == "" {
+	f, ok := subcommand.ParseFlags(args, []string{"--start-dir", "--shell"}, []string{"--unset-start-dir", "--unset-shell"})
+	if !ok || len(f.Rest) != 1 || strings.TrimSpace(f.Rest[0]) == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	_, setDir := f.value["--start-dir"]
-	_, setShell := f.value["--shell"]
-	if (setDir && f.on["--unset-start-dir"]) || (setShell && f.on["--unset-shell"]) {
+	_, setDir := f.Value["--start-dir"]
+	_, setShell := f.Value["--shell"]
+	if (setDir && f.On["--unset-start-dir"]) || (setShell && f.On["--unset-shell"]) {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	rq := map[string]any{"machine": f.rest[0]}
+	rq := map[string]any{"machine": f.Rest[0]}
 	if setDir {
-		rq["startDir"] = f.value["--start-dir"]
+		rq["startDir"] = f.Value["--start-dir"]
 	}
 	if setShell {
-		rq["shell"] = f.value["--shell"]
+		rq["shell"] = f.Value["--shell"]
 	}
-	if f.on["--unset-start-dir"] {
+	if f.On["--unset-start-dir"] {
 		rq["unsetStartDir"] = true
 	}
-	if f.on["--unset-shell"] {
+	if f.On["--unset-shell"] {
 		rq["unsetShell"] = true
 	}
 	var out terminalInfo
-	if code := windowRun("machine terminal", "machine.terminal", rq, &out); code != 0 {
+	if code := subcommand.WindowRun("machine terminal", "machine.terminal", rq, &out); code != 0 {
 		return code
 	}
 	if err := writeTerminalInfo(os.Stdout, out); err != nil {
-		fmt.Fprintln(os.Stderr, windowError("machine terminal", err))
+		fmt.Fprintln(os.Stderr, subcommand.WindowError("machine terminal", err))
 		return 1
 	}
 	return 0
@@ -253,7 +254,7 @@ func runMachineTerminal(args []string) int {
 // writeTerminalInfo writes the settings a line each, with the names of
 // config.toml ("-" for one that is not set).
 func writeTerminalInfo(w io.Writer, t terminalInfo) error {
-	_, err := io.WriteString(w, alignColumns([][]string{
+	_, err := io.WriteString(w, subcommand.AlignColumns([][]string{
 		{"start_dir", tableCell(t.StartDir)},
 		{"shell", tableCell(t.Shell)},
 	}))

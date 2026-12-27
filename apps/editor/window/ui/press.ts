@@ -14,12 +14,12 @@ export function pressed(
   ui: Pick<EditorUi, "focus" | "send" | "settle">,
 ): void {
   ui.settle();
-  if (!inside(e, ".ed-popup-text")) ui.focus();
+  if (!inside(e, ".ed-selectable")) ui.focus();
   const name = popupToDismiss(popups);
   if (name && !inside(e, ".ed-popup")) ui.send({ t: "dismiss", name });
 }
 
 /** 押しても、WebView に文字を選ばせず、フォーカスも移させない。ポップアップの中の文章だけは、WebView の選択で選べる。 */
 export function keepFocus(e: MouseEvent): void {
-  if (!inside(e, ".ed-popup-text")) e.preventDefault();
+  if (!inside(e, ".ed-selectable")) e.preventDefault();
 }

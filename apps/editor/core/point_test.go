@@ -93,7 +93,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
 	bubble := popupNamed(t, a, view.PopupPoint)
-	if lines := popupText(t, bubble).Lines; !strings.HasPrefix(bubble.Title, "point.title(") || !strings.HasPrefix(bubble.Hint, "point.hint(") || len(lines) != 1 || spansText(lines[0].Spans) != "the words" {
+	if lines := popupText(t, bubble).Lines; !strings.HasPrefix(bubble.Title, "point.title(") || !strings.HasPrefix(bubble.Hint, " point.hint(") || len(lines) != 1 || spansText(lines[0].Spans) != "the words" {
 		t.Errorf("bubble = %+v", bubble)
 	}
 	if at := bubble.At; at != (view.AtText{ID: f, Row: 49, Rows: 3, Col: 0, Above: false}) {

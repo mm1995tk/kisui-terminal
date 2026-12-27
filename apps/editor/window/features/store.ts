@@ -7,6 +7,7 @@ import {
   VERSION,
   type Bar,
   type Border,
+  type Foot,
   type FromEditor,
   type Line,
   type LinesMsg,
@@ -37,7 +38,7 @@ export interface HeldText extends Held<Row> {
 export interface Shapes {
   readonly colors: Readonly<Record<string, string>>;
   readonly head: readonly Bar[];
-  readonly foot: readonly Bar[];
+  readonly foot: Foot;
   readonly side: View | null;
   readonly main: View | null;
   readonly popups: readonly Popup[];
@@ -157,7 +158,7 @@ export class EditorStore {
         shapes.head = m.bars ?? [];
         return;
       case "foot":
-        shapes.foot = m.bars ?? [];
+        shapes.foot = m;
         return;
       case "side":
         shapes.side = this.side = m.view;

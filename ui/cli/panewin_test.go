@@ -1,6 +1,10 @@
 package cli
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
+)
 
 // The usage is printed for wrong arguments (exit code 2), before anything is asked.
 func TestPaneWindowUsage(t *testing.T) {
@@ -33,7 +37,7 @@ func TestPaneWindowUsage(t *testing.T) {
 }
 
 func TestPaneArgs(t *testing.T) {
-	f, ok := parseFlags([]string{"--machine", "dev", "worker", "--left"}, []string{"--machine"}, paneDirs)
+	f, ok := subcommand.ParseFlags([]string{"--machine", "dev", "worker", "--left"}, []string{"--machine"}, paneDirs)
 	if !ok {
 		t.Fatal("parse")
 	}

@@ -153,6 +153,7 @@ func (a *Core) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Te
 		Dim:    false,
 		Images: nil,
 		Bar:    scrollOf(vw, nil, false),
+		Start:  nil,
 	}
 }
 
@@ -199,6 +200,7 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 			Dim:    p.Dim,
 			Images: nil,
 			Bar:    bar,
+			Start:  nil,
 		}
 	}
 	cur := panes[len(panes)-1]
@@ -238,6 +240,7 @@ func (a *Core) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
 		Dim:    false,
 		Images: TextImages(rows.Images),
 		Bar:    scrollOf(p.Viewport, nil, false),
+		Start:  nil,
 	}
 }
 
@@ -281,16 +284,22 @@ func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 		Dim:    false,
 		Images: images,
 		Bar:    nil,
+		Start:  nil,
 	}
 }
 
 // welcomeView is the first screen, while no file is open.
 func (a *Core) welcomeView(r PaneRoom) view.Text {
-	rows := []style.Span{view.Loud("shijimi", style.StyleHeading), view.Say("", "")}
+	const title = "shijimi"
+	var hints []view.Hint
+	rows := []style.Span{view.Loud(title, style.StyleHeading), view.Say("", "")}
 	for _, key := range []string{
 		"help.vs.openfile", "help.vs.palette", "help.vs.tree", "help.vs.diffpr", "help.vs.diffhead", "help.vs.terminal", "help.vs.quit",
 	} {
-		rows = append(rows, view.Say(a.say(msg.T(key)), style.StyleDim))
+		for _, h := range a.hintsIn(msg.T(key)) {
+			hints = append(hints, h)
+			rows = append(rows, view.Say(cells.Fit(h.Key, 14)+h.Name, style.StyleDim))
+		}
 	}
 	lines := make([]textline.Line, r.Rows)
 	for i := range lines {
@@ -308,6 +317,7 @@ func (a *Core) welcomeView(r PaneRoom) view.Text {
 		s.Text = ansi.Truncate(strings.Repeat(" ", pad)+s.Text, r.Cols, "…")
 		lines[top+i].Spans = []style.Span{s}
 	}
+	start := view.Start{Title: title, Keys: hints}
 	return view.Text{
 		ID:     "",
 		Head:   a.titleBar(nil, true),
@@ -319,5 +329,6 @@ func (a *Core) welcomeView(r PaneRoom) view.Text {
 		Dim:    false,
 		Images: nil,
 		Bar:    nil,
+		Start:  &start,
 	}
 }

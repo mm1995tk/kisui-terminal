@@ -2,8 +2,10 @@ package core
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
@@ -93,6 +95,51 @@ func (a *Core) StatusOf() Status {
 		Language:   cur.Language,
 		Unsent:     a.statusUnsent(),
 		Version:    a.build().Version,
+	}
+}
+
+// StatusShown is the status line as a UI with parts of its own for it shows it:
+// Status in words of the language of the person.
+type StatusShown struct {
+	Mode     string      // "" while the editor does not have the keys
+	Style    style.Style // the color of the mode
+	Pending  string      // the keys typed so far
+	Tour     string
+	Marks    []string // what is so of the folder and the pane: restricted, the name of the area with the keys
+	Branch   string
+	Errors   int
+	Warnings int
+	Msg      string
+	MsgErr   bool
+	Keys     []KeyHint // in place of Msg
+	Facts    []string  // at the right end: the unsent comments, the place, the indentation, the language, the version
+}
+
+// StatusShown is the status line as it is now.
+func (a *Core) StatusShown() StatusShown {
+	s := a.StatusOf()
+	said := func(ms ...msg.Msg) []string {
+		var out []string
+		for _, m := range ms {
+			if text := strings.TrimSpace(a.say(m)); text != "" {
+				out = append(out, text)
+			}
+		}
+		return out
+	}
+	var keys []KeyHint
+	text := strings.TrimSpace(a.say(s.Msg))
+	if h := a.MarkHint(); !h.IsZero() && s.Msg.Key == h.Key {
+		keys, text = a.hintsIn(h), ""
+	}
+	pending := s.Pending
+	if rest, ok := strings.CutPrefix(pending, "space"); ok {
+		pending = KeyName("space") + rest
+	}
+	return StatusShown{
+		Mode: s.Mode, Style: s.Style, Pending: pending, Tour: a.say(s.Tour), Marks: said(s.Restricted, s.Pane),
+		Branch: cells.Visible(s.Branch), Errors: s.Errors, Warnings: s.Warnings, Msg: text, MsgErr: s.MsgErr, Keys: keys,
+		Facts: said(s.Unsent, s.Position, s.Indent, s.Language, msg.S(s.Version)),
 	}
 }
 
