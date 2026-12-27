@@ -247,11 +247,9 @@ func TestCleanScreenText(t *testing.T) {
 func TestReadScreenTimeout(t *testing.T) {
 	defer func(d time.Duration) { readTimeout = d }(readTimeout)
 	readTimeout = 50 * time.Millisecond
-	m := newTermManager(nil)
 	// run を動かさない feed：頼みは溜まるだけで、答えが来ない
-	m.terms["t1"] = &terminal{
-		id:   "t1",
-		name: "stuck",
+	tm := &terminal{
+		id: "t1",
 		feed: &screenFeed{
 			wake:    make(chan struct{}, 1),
 			log:     nil,
@@ -266,29 +264,24 @@ func TestReadScreenTimeout(t *testing.T) {
 			lost:    atomic.Int64{},
 			dropped: atomic.Int64{},
 		},
-		mgr:        nil,
-		pid:        0,
-		ptmx:       nil,
-		cmd:        nil,
-		process:    nil,
-		sendMu:     sync.Mutex{},
-		inputMu:    sync.Mutex{},
-		mu:         sync.Mutex{},
-		cwd:        "",
-		wsID:       "",
-		keepOnExit: false,
-		standIn:    false,
-		token:      "",
-		cols:       0,
-		rows:       0,
-		title:      "",
-		ancestors:  nil,
-		alive:      false,
-		ring:       nil,
-		total:      0,
-		sent:       0,
-		acked:      0,
-		osc:        oscScan{state: 0, buf: nil},
+		mgr:     nil,
+		pid:     0,
+		ptmx:    nil,
+		cmd:     nil,
+		process: nil,
+		sendMu:  sync.Mutex{},
+		inputMu: sync.Mutex{},
+		mu:      sync.Mutex{},
+		cwd:     "",
+		cols:    0,
+		rows:    0,
+		title:   "",
+		alive:   false,
+		ring:    nil,
+		total:   0,
+		sent:    0,
+		acked:   0,
+		osc:     oscScan{state: 0, buf: nil},
 		modes: modeScan{
 			state:          0,
 			priv:           false,
@@ -307,9 +300,9 @@ func TestReadScreenTimeout(t *testing.T) {
 		},
 	}
 	start := time.Now()
-	_, id, err := m.readScreen("stuck", 0)
-	if err == nil || !strings.Contains(err.Error(), "not ready") || id != "t1" {
-		t.Fatalf("readScreen = %q %v, want the error of not ready", id, err)
+	_, err := tm.readScreen(0)
+	if err == nil || !strings.Contains(err.Error(), "t1 is not ready") {
+		t.Fatalf("readScreen = %v, want the error of not ready", err)
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("readScreen waited %v", d)

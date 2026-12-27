@@ -461,8 +461,10 @@ export function DetachedWindowPage(props: {
       }),
       // ページを押した。キーはもうページにある
       os.page.onPageFocus((id) => {
-        if (keys.leader() === null && pageTookKeys())
-          tabPanes.activate(browserKey(id));
+        if (keys.leader() !== null || !pageTookKeys()) return;
+        tabPanes.activate(browserKey(id));
+        // 問いの答えを待っているページは動かないので、キーは問いに向ける
+        if (pages.ask(id)) pages.focus(id);
       }),
       // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
       // 次のキーもこの画面で受けるので、キーを Pane に戻すのは出たあと

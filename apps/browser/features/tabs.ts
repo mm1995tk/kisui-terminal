@@ -14,6 +14,7 @@ import type { WorkspaceId } from "#gui/infrastructure/rpc/protocol.ts";
 import { SCALES } from "#gui/features/scale/scale.ts";
 import type { LoadError } from "./loadError.ts";
 import { isNewTab } from "./newTab.ts";
+import type { PageAsk } from "./pageAsk.ts";
 
 /** タブ 1 つ。 */
 export interface BrowserTab {
@@ -74,6 +75,11 @@ export interface BrowserTab {
    * （再起動したら、Main Window のタブに戻る）
    */
   detached?: string;
+  /**
+   * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。pageAsk.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
+   * 行に印を付ける。殻が、出た・無くなったを知らせる（onTabAsk）。ページが Detached Window にある間は、その Window が受ける。覚えない
+   */
+  ask?: PageAsk;
 }
 
 /** タブ全部と、ワークスペースごとの表示。 */
@@ -194,7 +200,7 @@ export function closeTab(s: TabsState, id: string): TabsState {
   return { ...dropView(s, id), tabs: s.tabs.filter((t) => t.id !== id) };
 }
 
-/** タブの URL・題・表示の大きさ・favicon・プロキシ・Detached Window にあるかを書き換える（ページが変わった・通し始めた・やめた・移した・戻した）。同じなら s をそのまま返す。 */
+/** タブの URL・題・表示の大きさ・favicon・プロキシ・Detached Window にあるか・問いを書き換える（ページが変わった・通し始めた・やめた・移した・戻した・問いが出た）。同じなら s をそのまま返す。 */
 export function updateTab(
   s: TabsState,
   id: string,
@@ -208,6 +214,7 @@ export function updateTab(
     history?: BrowserTab["history"];
     proxy?: BrowserTab["proxy"];
     detached?: string;
+    ask?: PageAsk;
   },
 ): TabsState {
   const i = s.tabs.findIndex((t) => t.id === id);
@@ -225,7 +232,9 @@ export function updateTab(
     next.history?.forward === t.history?.forward &&
     next.proxy?.scope === t.proxy?.scope &&
     next.proxy?.port === t.proxy?.port &&
-    next.detached === t.detached
+    next.detached === t.detached &&
+    // 殻は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
+    next.ask?.id === t.ask?.id
   )
     return s;
   const tabs = [...s.tabs];

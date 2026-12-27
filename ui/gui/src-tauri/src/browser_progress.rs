@@ -280,7 +280,9 @@ fn sample(app: &AppHandle, tab: &str) -> Sample {
         return Sample::Missing;
     };
     let (tx, rx) = mpsc::channel();
+    let (a, t) = (app.clone(), tab.to_string());
     if v.with_webview(move |pv| {
+        crate::browser_dialog::claim_keys(&a, &t, &pv);
         let _ = tx.send(read(&pv));
     })
     .is_err()

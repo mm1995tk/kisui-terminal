@@ -91,6 +91,13 @@ async function setup({ native = false } = {}) {
   const slow = { wait: Promise.resolve() };
   /** ページの枠の左の端と幅 */
   const area = { left: 0, width: 400 };
+  /** ページの枠の上の端に置いたもの（URL バー・ページの問いの帯）の四角 */
+  const bars: { left: number; top: number; width: number; height: number }[] =
+    [];
+  /** 殻に頼んだ、ページの上の端 */
+  const tops: number[] = [];
+  /** b1 のページが、問いの答えを待っているか */
+  const [asking, setAsking] = createSignal(false);
   /** 殻から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
   /** 殻から、ページの地の色を知らせる */
@@ -105,6 +112,14 @@ async function setup({ native = false } = {}) {
     title: "",
   };
   const tabs = [tab, { ...tab, id: "b2" }];
+  const ask: BrowserTab["ask"] = {
+    id: 1,
+    kind: "confirm",
+    origin: "http://example.com",
+    message: "消しますか？",
+    text: "",
+    again: false,
+  };
   const done = () => Promise.resolve();
   const { views, dispose } = createRoot((dispose) => ({
     dispose,
@@ -123,6 +138,7 @@ async function setup({ native = false } = {}) {
         },
         moveTab: (_id, b) => {
           moves.push(b.x);
+          tops.push(b.y);
           return slow.wait;
         },
         openTab: done,
@@ -141,7 +157,10 @@ async function setup({ native = false } = {}) {
         zoomTab: done,
       },
       tabs: () => tabs,
-      shown: () => tabs.filter((t) => shown().includes(t.id)),
+      shown: () =>
+        tabs
+          .filter((t) => shown().includes(t.id))
+          .map((t) => (t.id === "b1" && asking() ? { ...t, ask } : t)),
       active,
       onPageFocus: (id) => pressed.push(id),
       zoom: () => 1,
@@ -157,7 +176,8 @@ async function setup({ native = false } = {}) {
   }));
   views.setArea("b1", {
     getBoundingClientRect: () => ({ ...area, top: 0, height: 400 }),
-    querySelector: () => null,
+    querySelectorAll: () =>
+      bars.map((el) => ({ getBoundingClientRect: () => el })),
   } as unknown as HTMLElement);
   /** 見回りを 1 回進める。 */
   const tick = async () => {
@@ -174,11 +194,15 @@ async function setup({ native = false } = {}) {
   layers.length = 0;
   shows.length = 0;
   moves.length = 0;
+  tops.length = 0;
   return {
     views,
     moves,
     slow,
     area,
+    bars,
+    tops,
+    setAsking,
     layers,
     focused,
     pressed,
@@ -254,6 +278,17 @@ describe("ページを押した知らせ", () => {
     s.dispose();
   });
 
+  it("ページが問いの答えを待っていれば、キーを向け直す（殻が、問いのほうへ移す）", async () => {
+    const s = await setup();
+    page.hasFocus = false;
+    s.tell("b1");
+    assert.deepEqual(s.focused, []);
+    s.setAsking(true);
+    s.tell("b1");
+    assert.deepEqual(s.focused, ["b1"]);
+    s.dispose();
+  });
+
   it("届くまでの間に、キーが画面に戻っていたら捨てる", async () => {
     const s = await setup();
     const terminal = new El();
@@ -272,6 +307,20 @@ describe("ページを押した知らせ", () => {
     s.tell("b2");
     assert.deepEqual(s.pressed, []);
     assert.equal(page.activeElement, terminal);
+    s.dispose();
+  });
+});
+
+describe("ページの上の端", () => {
+  it("上の端に置いたもの（URL バーと、その下のページの問いの帯）の、いちばん下まで下げる", async () => {
+    const s = await setup();
+    s.bars.push({ left: 0, top: 0, width: 400, height: 30 });
+    await s.tick();
+    s.bars.push({ left: 0, top: 30, width: 400, height: 90 });
+    await s.tick();
+    s.bars.pop();
+    await s.tick();
+    assert.deepEqual(s.tops, [30, 120, 30]);
     s.dispose();
   });
 });
@@ -446,7 +495,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
         width: 400,
         height: 400,
       }),
-      querySelector: () => null,
+      querySelectorAll: () => [],
     } as unknown as HTMLElement);
     s.setShown(["b1", "b2"]);
     await s.tick();

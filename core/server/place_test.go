@@ -104,7 +104,7 @@ func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh"}, nil); !isCode(err, rpc.CodeBusy) {
 		t.Errorf("term.create without split in a small tab: %v", err)
 	}
-	if n := srv.terms.count(); n != 1 {
+	if n := srv.panes.count(); n != 1 {
 		t.Errorf("%d terminals", n)
 	}
 	resize(39, 10) // 下には分けられる

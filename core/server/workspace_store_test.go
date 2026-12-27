@@ -145,8 +145,8 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xb.Focused != xb.Terms[1] {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
-	if srv2.terms.count() != 3 {
-		t.Errorf("terminals: %d", srv2.terms.count())
+	if srv2.panes.count() != 3 {
+		t.Errorf("terminals: %d", srv2.panes.count())
 	}
 }
 

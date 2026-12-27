@@ -98,7 +98,7 @@ func (s *Server) shutdownReq(req *rpc.Message) (any, error) {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
 		}
 	}
-	n := s.terms.count()
+	n := s.panes.count()
 	if n > 0 && !p.Force {
 		return nil, rpc.Errorf(rpc.CodeBusy, "%d terminals are running; send force to stop anyway", n)
 	}

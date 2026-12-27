@@ -488,22 +488,16 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 	tm := &terminal{
 		mgr: srv.terms, id: "t99", pid: sess.Pid(), ptmx: pollable(sess.File(), srv.log), process: p,
 		alive: true, cols: 80, rows: 24, ring: make([]byte, ringSize), feed: newScreenFeed(srv.log, 24, 80),
-		cmd:        nil,
-		sendMu:     sync.Mutex{},
-		inputMu:    sync.Mutex{},
-		mu:         sync.Mutex{},
-		cwd:        "",
-		wsID:       "",
-		keepOnExit: false,
-		standIn:    false,
-		token:      "",
-		title:      "",
-		name:       "",
-		ancestors:  nil,
-		total:      0,
-		sent:       0,
-		acked:      0,
-		osc:        oscScan{state: 0, buf: nil},
+		cmd:     nil,
+		sendMu:  sync.Mutex{},
+		inputMu: sync.Mutex{},
+		mu:      sync.Mutex{},
+		cwd:     "",
+		title:   "",
+		total:   0,
+		sent:    0,
+		acked:   0,
+		osc:     oscScan{state: 0, buf: nil},
 		modes: modeScan{
 			state:          0,
 			priv:           false,
@@ -521,10 +515,10 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 			resume:  nil,
 		},
 	}
-	srv.terms.mu.Lock()
-	srv.terms.terms[tm.id] = tm
+	srv.panes.mu.Lock()
+	srv.panes.list[tm.id] = &pane{id: tm.id, wsID: "", token: "", ancestors: nil, term: tm, mu: sync.Mutex{}, name: "", keepOnExit: false, standIn: false}
 	tm.startPump()
-	srv.terms.mu.Unlock()
+	srv.panes.mu.Unlock()
 	waitFor(t, "exit", func() bool {
 		_, proc := tm.proc()
 		return !tm.isAlive() && proc == nil
@@ -532,7 +526,7 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 }
 
 // 引き継いだあとも、最後のターミナルのシェルが終わるとワークスペースが閉じ、kisui pane open のコマンドが終わったワークスペースは
-// 残る（terminal.keepOnExit を引き継ぐ。#453）。
+// 残る（pane.keepOnExit を引き継ぐ。#453）。
 func TestHandoverKeepsExitRule(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
 	_, sock := startFast(t)
@@ -640,6 +634,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		lastClient: time.Time{},
 		owner:      nil,
 		wg:         sync.WaitGroup{},
+		panes:      nil,
 		terms:      nil,
 		ws:         nil,
 		apps:       nil,
@@ -730,13 +725,11 @@ func TestHandoverClosesEndedPanesWithoutKeepMark(t *testing.T) {
 		return ended[kept.TermID] && ended[stale.TermID]
 	})
 	// 印の無い、終わったペインが残っている状態を作る（この serve は、そういうペインを自分で閉じるので、印を外して作る）
-	tm, err := srv.terms.get(stale.TermID)
+	p, err := srv.panes.get(stale.TermID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm.mu.Lock()
-	tm.keepOnExit = false
-	tm.mu.Unlock()
+	p.setKeep(false)
 
 	handOver(t, c, sock)
 	c2, _ := termClient(t, sock)
