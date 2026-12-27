@@ -8,18 +8,18 @@ import {
   type JSX,
 } from "solid-js";
 
-import { monoFontsReady } from "#gui/ui/styles/fonts.ts";
+import { monoFontsReady } from "#ui-kit/styles/fonts.ts";
 import {
   MONO_FONT_FAMILY,
   TERM_FONT_SIZE,
   TERM_SCROLLBAR_WIDTH,
-} from "#gui/ui/styles/monoFont.ts";
+} from "#ui-kit/styles/monoFont.ts";
 import type { TermLink, TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
-import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
+import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
@@ -41,7 +41,7 @@ import "#gui/panes/pane.css";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { DRAWN_TIMEOUT_MS } from "#gui/panes/app.ts";
-import { throttle } from "#gui/ui/components/throttle.ts";
+import { throttle } from "#ui-kit/components/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;

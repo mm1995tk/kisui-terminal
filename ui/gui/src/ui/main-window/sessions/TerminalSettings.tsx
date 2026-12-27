@@ -2,12 +2,12 @@
 // そのマシンの新しいターミナルが始まるフォルダとシェルを入れる。どちらも、そのマシンでのパス（~ は、そのマシンのホーム）。
 // 空の欄は「書かない」で、そのマシンの設定のままになる。「保存」で呼んだ側が config.local.toml に書き、書けたら Dialog を閉じる。
 // 書けなければ理由を出して、直して保存し直せるようにする。決まりは features/sessions/termDefaults.ts。
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import type { TermDefaults } from "../../../features/sessions/termDefaults.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import {
   ModalCard,
   CardBody,
@@ -15,8 +15,8 @@ import {
   CardText,
   CardError,
   CardActions,
-} from "../../components/Card.tsx";
-import { Field, Input } from "../../components/Field.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { Field, Input } from "#ui-kit/components/Field.tsx";
 
 /**
  * ターミナルの始め方を変える Dialog。machine はマシンの名前（出すだけ）、values は今の設定（入力欄に初めに入れる）。

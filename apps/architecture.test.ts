@@ -70,7 +70,7 @@ describe("apps/ の依存の向き", () => {
     );
   });
 
-  it("App は、画面（ui/main-window・ui/detached-window・ui/utilities）と起動の index.tsx を読まない（共に使う部品は ui/modules・ui/components に置く）", () => {
+  it("App は、画面（ui/main-window・ui/detached-window・ui/utilities）と起動の index.tsx を読まない（共に使う部品は ui/modules か、根の ui-kit/ に置く）", () => {
     assert.deepEqual(
       violations(
         /./,
@@ -105,6 +105,7 @@ describe("apps/ の依存の向き", () => {
         (t) =>
           /^apps\/(\w+|editor\/window)\/ui\//.test(t) ||
           t.startsWith(`${GUI}ui/`) ||
+          (t.startsWith("ui-kit/") && t !== "ui-kit/ime.ts") ||
           (t.startsWith(`${GUI}panes/`) &&
             (!t.endsWith(".ts") || t.endsWith("/app.ts"))),
       ),

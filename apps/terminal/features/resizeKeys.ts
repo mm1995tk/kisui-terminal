@@ -4,7 +4,7 @@
 
 import { shortcutCommand } from "#gui/features/commands/commands.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Direction } from "#gui/panes/tree.ts";
 
 /** リサイズモードのキーの動き。 */

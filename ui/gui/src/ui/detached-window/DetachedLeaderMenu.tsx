@@ -12,8 +12,8 @@ import {
 } from "../../features/commands/commands.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { T } from "../../i18n/index.ts";
-import { Kbd } from "../components/KeyHints.tsx";
-import { glass } from "../components/Glass.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 import "./detached-menu.css";
 
 /** 案内の行の高さ（px。detached-menu.css の height と同じ） */

@@ -53,8 +53,8 @@ import {
 } from "../features/selection.ts";
 import type { SqlCompletionSource } from "../features/sqlCompletion.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
-import { Button } from "#gui/ui/components/Button.tsx";
-import { PaneHead } from "#gui/ui/components/PaneHead.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
+import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";

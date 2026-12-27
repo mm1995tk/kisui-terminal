@@ -3,7 +3,7 @@ import { For, Show, type JSX } from "solid-js";
 import { textOf } from "../../features/listParts.ts";
 import { guideGrid, GUIDE_PX, listsOf } from "../../features/popups.ts";
 import type { Popup } from "../../features/wire.ts";
-import { Kbd } from "#gui/ui/components/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
 import { useEditorUi } from "../context.ts";
 import { Keys } from "../Keys.tsx";
 

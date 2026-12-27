@@ -4,19 +4,19 @@
 import { T } from "../../../i18n/index.ts";
 import { onMount, Show, type JSX } from "solid-js";
 
-import "../../components/card.css";
+import "#ui-kit/components/card.css";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
 import type { Updates } from "../../../features/updates/store.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import {
   CardBody,
   CardTitle,
   CardText,
   CardError,
   CardActions,
-} from "../../components/Card.tsx";
-import { glass } from "../../components/Glass.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 
 export function UpdateBar(props: { updates: Updates }): JSX.Element {
   const u = props.updates;

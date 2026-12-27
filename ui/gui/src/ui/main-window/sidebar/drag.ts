@@ -11,7 +11,7 @@
 // 行はサイドバーの zoom の中にある（sidebar.css の .sidebar）。位置・移動量はここでは全部、画面の値（getBoundingClientRect・clientY）で数える。
 // zoom の中の CSS の値（transform）とやり取りする所（currentShift で読む・applyDrag と landThenSettle で書く）でだけ、cssZoom.ts で直す（#711）。
 
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { cssToScreen, effectiveZoom, screenToCss } from "../cssZoom.ts";
 
 /** 並びの 1 行（key は行を指すもの、mid は画面での縦の真ん中、span は真ん中を測った要素の高さ）。 */

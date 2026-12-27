@@ -2,7 +2,7 @@
 // 欄にキーがあるとき、選択肢の字（p・m など）でその選択肢を選び、h・l で左・右の選択肢へ移る（端で止まる）。
 // Tab・Shift+Tab での欄の移動、Enter での保存は呼んだ側の入力欄と同じで、ここでは決めない。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。
-import { isComposingKey, type ComposingKeyLike } from "./ime.ts";
+import { isComposingKey, type ComposingKeyLike } from "#ui-kit/ime.ts";
 
 /** 選択肢 1 つ。value は欄の値、key は選ぶ字（1 字）。 */
 export interface ChoiceOption {

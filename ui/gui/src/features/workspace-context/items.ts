@@ -23,7 +23,7 @@
 import { T } from "../../i18n/index.ts";
 import { ALLOWED, LIMITS } from "./allowedChars.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
-import { isComposingKey } from "../commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { listStep } from "../commands/placeKeys.ts";
 
 /** 項目 1 つ。 */

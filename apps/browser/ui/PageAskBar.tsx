@@ -2,21 +2,21 @@
 // ページはその下まで下がる（data-overlay-top）。画面の真ん中の Dialog にはしない：ページの問いで、ほかの Pane やタブを
 // 触れなくしないためと、どのページの問いかが場所で分かるため。決まりは docs/design/browser-and-proxy.md の「ページの問い」。
 //
-// 答えるキーは、ほかの確かめる問いと同じ（ui/components/confirmKey.ts）：y で OK、n と Esc で Cancel、Enter では何も起きない。
+// 答えるキーは、ほかの確かめる問いと同じ（ui-kit/components/confirmKey.ts）：y で OK、n と Esc で Cancel、Enter では何も起きない。
 // 字を入れる問い（prompt）は、入力欄の Enter で OK、Esc で Cancel。
 // 帯は、キーを自分から取らない。ページがキーを持っていたときと、この Pane にキーが向いたときに、呼んだ側が focusRef で向ける。
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { createAllowDelay } from "#gui/features/allowDelay.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
-import { Button } from "#gui/ui/components/Button.tsx";
-import { isCancelKey } from "#gui/ui/components/cancelKey.ts";
+import { Button } from "#ui-kit/components/Button.tsx";
+import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
 import {
   confirmKey,
   createTypingPause,
-} from "#gui/ui/components/confirmKey.ts";
-import { Kbd } from "#gui/ui/components/KeyHints.tsx";
+} from "#ui-kit/components/confirmKey.ts";
+import { Kbd } from "#ui-kit/components/KeyHints.tsx";
 import { askedBy, type PageAnswer, type PageAsk } from "../features/pageAsk.ts";
 import "./page-ask.css";
 

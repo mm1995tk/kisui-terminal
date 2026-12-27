@@ -2,7 +2,7 @@
 // 全体のキー（Mac は Option+Space、Linux は Alt+Space）で出る小さな Dialog に、履歴の一覧（HistoryPanel）だけを出す。
 // 選ぶとクリップボードに戻し、「コピーしました」を少し見せてから Window を隠し、前のアプリに戻る（貼るのはユーザー）。Esc は何もせずに隠す。
 // ほかのアプリを使っている間でもデスクトップから呼び出す常駐ツールの画面なので、メインウィンドウ（ui/main-window/）とは別に置く。
-import { isComposingKey } from "../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type {
   ClipboardPopupOs,
   ListClipboardHistory,
@@ -10,9 +10,9 @@ import type {
 import { T } from "../../../i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
-import "../../components/card.css";
+import "#ui-kit/components/card.css";
 import { HistoryPanel } from "../../modules/clipboard-history/HistoryPanel.tsx";
-import { glass } from "../../components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 
 /** kisui-terminal の外から開く履歴の Window の中身。出し直されるたびに一覧を作り直し、Esc で Window を隠す。 */
 export function ClipboardUtilityPage(props: {

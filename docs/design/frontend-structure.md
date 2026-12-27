@@ -18,7 +18,9 @@ Pane を並べる土台（どの App でも使う、分割の木・並び・枠�
 
 Tab に並べる App（ターミナル・ブラウザ・DB・画像と動画と PDF）だけのコードは、根の `apps/` に置く（下の「App の置き場」）。
 
-`index.tsx` は起動と、外への頼みの本物の組み立てだけを持つ。`i18n/` は画面の文の表、`assets/` は同梱する字。
+App と Window の両方が使う画面の部品と見た目は、根の `ui-kit/` に置く（下の「画面の部品（`ui-kit/`）」）。
+
+`index.tsx` は起動と、外への頼みの本物の組み立てだけを持つ。`i18n/` は画面の文の表、`assets/` は同梱する絵のライセンス。
 
 ## 配置
 
@@ -67,8 +69,7 @@ ui/gui/src/
       clipboard-history/
         HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
         pasteTarget.ts      # 履歴から貼る先（ターミナルと App の画面が登録する）
-    components/             # 機能の知識を持たない部品（ボタン、ダイアログの枠と中の部分、入力欄、その場の入力欄）。決まりは design-system.md
-    styles/                 # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）
+      pane-head/            # Pane の上の端の帯（マシンの色と名前・通信を記録している印）
   features/
     sessions/               # 接続（Session）、マシンの記録、接続の状態の文、CLI の `kisui machine` の受け持ち（`machineCommands.ts`）
     workspaces/             # GUI のワークスペース、フォーカス、サイドバーの行の組み立て、CLI の `kisui workspace` の受け持ち（`workspaceCommands.ts`）、CLI の `kisui pane focus` などの受け持ち（`paneCommands.ts`）
@@ -96,6 +97,25 @@ ui/gui/src/
   assets/
 ```
 
+### 画面の部品（`ui-kit/`）
+
+App（`apps/`）と Window（`ui/gui/src/`）の両方が使う、どちらの知識も持たない部品と見た目。
+
+```text
+ui-kit/
+  components/               # ボタン、ダイアログの枠と中の部分、入力欄、確かめる問い、右クリックのメニュー、キー操作のヒント。決まりは design-system.md
+  styles/                   # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）
+  assets/                   # 同梱する字
+  ime.ts                    # かな漢字変換のキーの見分け方
+```
+
+- 読むときの名前は `#ui-kit/…`。`ui-kit/` の中どうしは、相対のパスで読む。
+- **`ui-kit/` は、このリポジトリのほかのコードを読まない**（`ui-kit/architecture.test.ts` が見張る。見本とテストは除く）。要るものは、使う側が渡す：
+  - 画面の文は props で渡す（`ui-kit/` は i18n を引かない）。
+  - Dialog を閉じた後のキーの戻し方は、起動のときに `index.tsx` が `setDialogKeys` で差し込む（`components/dialogKeys.ts`）。
+- マシンや通信の記録のように、kisui の言葉を知っている部品は、`ui-kit/` ではなく `ui/gui/src/ui/modules/` に置く。
+- `features/` と `infrastructure/` が `ui-kit/` から読んでよいのは、`ime.ts` だけ。
+
 ### App の置き場（`apps/`）
 
 Tab に並べる App のうち、Window の画面のコードを持つものは、根の `apps/` に App ごとのフォルダを持つ（#753）。
@@ -112,8 +132,8 @@ apps/
     window/                 # その画面を Window で描くコード（下と同じく features/ と ui/）
 ```
 
-- 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
-- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/`）に置く。
+- 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
+- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
 - `apps/editor/window/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）を読まない。画面から要るものは、props で受け取る。
 - `ui/gui/src/features/` と `infrastructure/` が App から読んでよいのは、`features/` だけ。
@@ -132,7 +152,7 @@ apps/
 - 部品、専用の CSS、表示用の状態、テスト、Storybook の stories は、使う所の近くに置く（同じフォルダ）。stories の足し方は [storybook.md](storybook.md)。
 - 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーが、ふだんも Workspace switcher（`sidebar/switcher/`）を開いている間も使う。
 - 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `ui/modules/` に置く。機能の分け方をそのまま `ui/modules/` に写さない。
-- 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui/components/`、共通の色・余白・字は `ui/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
+- 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui-kit/components/`、共通の色・余白・字は `ui-kit/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
 - スクロールの位置・キーの行き先・Dialog や欄の開閉のような表示用の状態は、画面の近く（`ui/`）に残す。機能の規則を画面の部品に戻さない。
 
 ## 依存の向き
@@ -165,7 +185,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                    | `infrastructure/tauri/scale.ts`            |
 | キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                    | `infrastructure/tauri/mascot.ts`           |
 | 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                   | `infrastructure/tauri/updates.ts`          |
-| 設定の画面（設定ファイルの値） | `features/settings/controller.ts` の `SettingsOs` | `infrastructure/tauri/settings.ts` |
+| 設定の画面（設定ファイルの値）                      | `features/settings/controller.ts` の `SettingsOs`                                                                            | `infrastructure/tauri/settings.ts`         |
 
 `index.tsx` はこれらを `Ports`（`ui/ports.ts`。機能が使う分は `features/compose.ts` の `FeaturePorts`）にまとめて、メインウィンドウの `page.tsx` に渡す。`page.tsx` は機能の持ち物を作るときに引数で渡し、奥の部品（ターミナルのペインなど）には文脈（`usePorts()`）で配る。Tauri の無い所（テスト・Storybook。[storybook.md](storybook.md)）では、偽物を渡せば動かせる。
 
@@ -216,12 +236,13 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | テスト                                                | 見張ること                                                                                                                                                                                                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui/gui/src/architecture.test.ts`                     | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
-| `ui/gui/src/panes/architecture.test.ts`               | `panes/` は `panes/` の外のコードを読まない                                                                                                                                                                                                               |
+| `ui/gui/src/panes/architecture.test.ts`               | `panes/` は `panes/` の外のコードを読まない                                                                                                                                                                                                             |
+| `ui-kit/architecture.test.ts`                         | `ui-kit/` は `ui-kit/` の外のコードを読まない                                                                                                                                                                                                           |
 | `apps/architecture.test.ts`                           | App はほかの App・画面・外の実装を読まない                                                                                                                                                                                                              |
 | `ui/gui/src/ui/main-window/cssOrder.test.ts`          | メインウィンドウの CSS の並び                                                                                                                                                                                                                           |
 | `ui/gui/src/ui/main-window/sidebar/zoomGuard.test.ts` | サイドバーの `zoom: 0.84` の中で、画面の値（`getBoundingClientRect`・`clientX`/`clientY`）を、`cssZoom.ts` を通さずに `style` の位置・大きさ・`transform` に書かない（決まりは `ui/gui/src/ui/main-window/cssZoom.ts` の頭のコメント）                  |
 | `ui/gui/src/features/compose.test.ts`                 | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること                                                                                    |
-| `ui/gui/src/features/commands/ime.test.ts`            | `ui/gui/src/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                                                                                                                                                                        |
+| `ui-kit/ime.test.ts`                                  | `ui/gui/src/`・`ui-kit/`・`apps/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                                                                                                                                                    |
 | `ui/gui/src/ui/windowShow.test.ts`                    | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                                                                                               |
 
-ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む（`zoomGuard` は `sidebar/` の下だけ）。ファイルを移しても、見る範囲から外れない。
+ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む（`ime`・`windowShow` は `ui-kit/` と `apps/` も）（`zoomGuard` は `sidebar/` の下だけ）。ファイルを移しても、見る範囲から外れない。

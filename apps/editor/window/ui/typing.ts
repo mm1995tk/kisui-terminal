@@ -8,7 +8,7 @@ import { widthOf } from "../features/cells.ts";
 import { toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../features/wire.ts";
 import { inCols } from "./cellSize.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Compose } from "./createComposing.ts";
 
 export class Typing {

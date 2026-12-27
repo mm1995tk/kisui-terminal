@@ -11,7 +11,7 @@
 // 落とし先を決めるのは、DOM を使わない関数（workspaceAt・dropTarget・insertBefore。node --test で確かめられる）。
 // DOM を触るのは、行を測る measure*・結果を画面に出す show*・イベントを受け持つ startTabDrag。
 
-import { isComposingKey } from "../../../../features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { effectiveZoom } from "../../cssZoom.ts";
 import { DRAG_THRESHOLD, edgeScroll } from "../drag.ts";
 

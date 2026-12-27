@@ -17,7 +17,7 @@
   font-family: var(--font-ui);
   font-size: var(--text-body);
   pointer-events: none;
-  /* Notice のカード（ui/components/card.css の .card-notices、z-index 10）も右下にあるので、案内のほうを手前に重ねる。
+  /* Notice のカード（ui-kit/components/card.css の .card-notices、z-index 10）も右下にあるので、案内のほうを手前に重ねる。
      案内は押せないので（pointer-events: none）、重なった部分のカードのボタンは、案内を出している間は押せない */
   z-index: 900;
 }

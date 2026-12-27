@@ -378,7 +378,7 @@ export const en = {
     "It has unsaved changes. Close it once more, and the pane asks what to do with them.",
   "pane.kept.failed":
     "The machine did not answer. Try again once the window is connected.",
-  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui/components/confirmKey.ts）----
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui-kit/components/confirmKey.ts）----
   "confirm.no": "Cancel",
   "confirm.deny": "Do not allow",
   "confirm.close": "Close?",

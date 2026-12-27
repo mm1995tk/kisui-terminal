@@ -6,8 +6,8 @@
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
-import { CardText } from "../../components/Card.tsx";
-import { ConfirmCard } from "../../components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
 import {
   canAllowContextAdd,
   currentContextAdd,

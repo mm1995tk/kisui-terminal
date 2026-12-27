@@ -3,13 +3,13 @@
 // 空の欄は書かない（kisui の既定になる）。「Save」で呼んだ側が config.local.toml に書き、書けたら Dialog を閉じる。
 // 書けなければ理由（kisui の確かめと同じキーと理由）を出して、直して保存し直せるようにする。決まりは apps/db/features/connectionForm.ts。
 import { choiceKeyValue } from "#gui/features/commands/choiceKeys.ts";
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
 import type { DbConnForm } from "../features/connectionController.ts";
 import type { DbConnectionFields } from "../features/connectionForm.ts";
-import { Button } from "#gui/ui/components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import {
   CardActions,
   CardBody,
@@ -17,9 +17,9 @@ import {
   CardText,
   CardTitle,
   ModalCard,
-} from "#gui/ui/components/Card.tsx";
-import { ChoiceField } from "#gui/ui/components/ChoiceField.tsx";
-import { Field, Input } from "#gui/ui/components/Field.tsx";
+} from "#ui-kit/components/Card.tsx";
+import { ChoiceField } from "#ui-kit/components/ChoiceField.tsx";
+import { Field, Input } from "#ui-kit/components/Field.tsx";
 
 const TLS_MODES = ["prefer", "disable", "require", "verify"] as const;
 const TLS_LABEL = {

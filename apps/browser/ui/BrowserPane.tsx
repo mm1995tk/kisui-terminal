@@ -12,7 +12,7 @@ import type { Pages } from "../features/pages.ts";
 import type { BrowserTab } from "../features/tabs.ts";
 import type { PaneMachine } from "#gui/features/sessions/paneMachine.ts";
 import { T } from "#gui/i18n/index.ts";
-import { Button } from "#gui/ui/components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageAskBar } from "./PageAskBar.tsx";

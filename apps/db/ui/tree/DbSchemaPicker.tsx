@@ -2,13 +2,13 @@
 // （Dialog は出さない）。欄が絞り込みの入力欄になり、その下にスキーマの一覧が出る。
 // キーはクエリの履歴の Dialog（apps/db/ui/DbHistoryDialog.tsx）と同じ：字を打って絞り込み、↓ ↑・Ctrl+J / Ctrl+K で選び、
 // Enter かクリックで決め、Esc で閉じる。ほかの所を押してフォーカスが外れても閉じる。
-import { createScrollSelected } from "#gui/ui/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { dbHistoryKey } from "../../features/keys.ts";
-import { glass } from "#gui/ui/components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 import styles from "./DbTree.module.css";
 
 /** 選択肢の字（null は「DB の既定」） */

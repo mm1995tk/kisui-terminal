@@ -1,7 +1,7 @@
 // DB のタブの、接続ごとのクエリの履歴の Dialog（DB のタブの Dialog（リーダーの `a`）の `h`。#349・#458）。その接続で実行した SQL を新しい順に出し、
 // 字を打って絞り込み、選んだものを入力欄に入れる（実行はしない）。履歴は kisui serve が持ち、Dialog を開けるたびに聞く。
-// 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui/components/card.css）。
-import { createScrollSelected } from "#gui/ui/components/scrollSelected.ts";
+// 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui-kit/components/card.css）。
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
@@ -15,10 +15,10 @@ import {
 } from "../features/history.ts";
 import { dbHistoryKey } from "../features/keys.ts";
 import type { DbHistoryEntry } from "#gui/infrastructure/rpc/protocol.ts";
-import "#gui/ui/components/card.css";
-import { CardBody, CardTitle, ModalCard } from "#gui/ui/components/Card.tsx";
-import { Input } from "#gui/ui/components/Field.tsx";
-import { KeyHints } from "#gui/ui/components/KeyHints.tsx";
+import "#ui-kit/components/card.css";
+import { CardBody, CardTitle, ModalCard } from "#ui-kit/components/Card.tsx";
+import { Input } from "#ui-kit/components/Field.tsx";
+import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 
 /** 履歴の Dialog。↓ ↑ で選び、Enter かダブルクリックで onChoose（その SQL を入力欄へ）、Esc で onCancel を呼ぶ。 */

@@ -173,7 +173,7 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("メインウィンドウ（ui/main-window）・Detached Window（ui/detached-window）・常駐ツール（ui/utilities）は、互いを読まない（共に使う部品は ui/modules・ui/components に置く）", () => {
+  it("メインウィンドウ（ui/main-window）・Detached Window（ui/detached-window）・常駐ツール（ui/utilities）は、互いを読まない（共に使う部品は ui/modules か、根の ui-kit/ に置く）", () => {
     assert.ok(files.includes("ui/detached-window/page.tsx"));
     const screens = ["ui/main-window", "ui/detached-window", "ui/utilities"];
     assert.deepEqual(
@@ -186,13 +186,10 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("共有の部品（ui/modules・ui/components・ui/styles）は、画面（ui/main-window・ui/detached-window・ui/utilities）を読まない", () => {
+  it("共有の部品（ui/modules）は、画面（ui/main-window・ui/detached-window・ui/utilities）を読まない", () => {
     assert.deepEqual(
       violations(
-        (f) =>
-          f.startsWith("ui/modules/") ||
-          f.startsWith("ui/components/") ||
-          f.startsWith("ui/styles/"),
+        inDir("ui/modules"),
         (t) =>
           t.startsWith("ui/main-window/") ||
           t.startsWith("ui/detached-window/") ||
@@ -242,11 +239,11 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("ui/components は機能の知識を持たない（features から読むのは、かな漢字変換のキーの見分け方 ime.ts だけ）", () => {
+  it("features と infrastructure は、画面の部品（ui-kit/ の components・styles）を読まない（キーの見分け方 ime.ts だけ）", () => {
     assert.deepEqual(
       violations(
-        inDir("ui/components"),
-        (t) => t.startsWith("features/") && t !== "features/commands/ime.ts",
+        (f) => f.startsWith("features/") || f.startsWith("infrastructure/"),
+        (t) => t.startsWith("#ui-kit/") && t !== "#ui-kit/ime.ts",
       ),
       [],
     );

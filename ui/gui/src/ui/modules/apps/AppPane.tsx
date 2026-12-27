@@ -9,7 +9,7 @@ import type {
 } from "../../../features/apps/port.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
-import { Button } from "../../components/Button.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
 import type { AppOutside, AppViewProps, AppViews } from "./view.ts";
 import styles from "./AppPane.module.css";
 

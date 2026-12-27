@@ -12,7 +12,7 @@ import { tabId } from "../switcher/createSwitcher.ts";
 import { numberAt } from "../switcher/switcherKey.ts";
 import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
-import { ConfirmBelow } from "../../../components/ConfirmInline.tsx";
+import { ConfirmBelow } from "#ui-kit/components/ConfirmInline.tsx";
 import { Panes } from "../Panes.tsx";
 import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";
@@ -107,6 +107,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
               label={T("confirm.closeLabel", { name: a().name })}
               note={closeLossText(a().loss)}
               yes={T("confirm.keys.close")}
+              no={T("confirm.keys.no")}
               takeFocus
               onYes={() => props.onAskAnswer?.(true)}
               onNo={() => props.onAskAnswer?.(false)}

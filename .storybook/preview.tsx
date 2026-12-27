@@ -6,13 +6,18 @@ import { createEffect } from "solid-js";
 import { createDecorator, type Preview } from "storybook-solidjs-vite";
 
 import { isLang, lang, setLang } from "../ui/gui/src/i18n/index.ts";
-import "../ui/gui/src/ui/styles/theme.css";
-import "../ui/gui/src/ui/styles/tokens.css";
-import "../ui/gui/src/ui/styles/base.css";
-import "../ui/gui/src/ui/styles/focus.css";
-import "../ui/gui/src/ui/styles/fonts.ts";
+import "#ui-kit/styles/theme.css";
+import "#ui-kit/styles/tokens.css";
+import "#ui-kit/styles/base.css";
+import "#ui-kit/styles/focus.css";
+import "#ui-kit/styles/fonts.ts";
 import "../ui/gui/src/ui/modules/window-ground/window-ground.css";
+import { holdKeys } from "../ui/gui/src/panes/createPaneFocus.ts";
+import { setDialogKeys } from "#ui-kit/components/dialogKeys.ts";
 import "./preview.css";
+
+// アプリの起動（ui/gui/src/index.tsx）と同じ：Dialog を閉じた後のキーの戻し方
+setDialogKeys(holdKeys);
 
 // 文（T）は、部品を作ったときの言語で引く（アプリでは起動のあとに言語は変わらない）。
 // そこで言語が変わったら、言語を選び直してから story を作り直させる（道具の「Remount」と同じ知らせ）

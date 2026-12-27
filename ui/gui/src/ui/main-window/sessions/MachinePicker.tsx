@@ -1,9 +1,9 @@
-import { createScrollSelected } from "../../components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import { For, type JSX } from "solid-js";
 
-import { KeyFooter } from "../../components/KeyFooter.tsx";
-import { ModalCard, CardTitle } from "../../components/Card.tsx";
+import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import { ModalCard, CardTitle } from "#ui-kit/components/Card.tsx";
 import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import {

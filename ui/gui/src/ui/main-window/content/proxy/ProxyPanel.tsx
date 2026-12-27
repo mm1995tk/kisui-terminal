@@ -16,8 +16,8 @@ import {
 } from "../../../../features/proxy/keys.ts";
 import type { ProxyDraft } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
-import { Button } from "../../../components/Button.tsx";
-import { Kbd, KeyHints } from "../../../components/KeyHints.tsx";
+import { Button } from "#ui-kit/components/Button.tsx";
+import { Kbd, KeyHints } from "#ui-kit/components/KeyHints.tsx";
 import { FlowDetail } from "./FlowDetail.tsx";
 import { FlowList } from "./FlowList.tsx";
 import { PanelBar } from "./PanelBar.tsx";

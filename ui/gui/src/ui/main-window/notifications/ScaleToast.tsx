@@ -2,7 +2,7 @@ import { createSignal, Show } from "solid-js";
 
 import styles from "./ScaleToast.module.css";
 import { TimedNotice } from "./timedNotice.ts";
-import { glass } from "../../components/Glass.tsx";
+import { glass } from "#ui-kit/components/Glass.tsx";
 
 const [visible, setVisible] = createSignal(false);
 const [percent, setPercent] = createSignal(100);

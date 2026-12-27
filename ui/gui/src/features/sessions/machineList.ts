@@ -1,7 +1,7 @@
 // マシンのダイアログ（リーダーの m。MachineDialog.tsx）の、画面の仕組み（Solid）に依らない部分。
 // 一覧の行の組み立てと、ダイアログの中のキー、操作ができるかの判定。node --test で確かめる。
 
-import { isComposingKey } from "../commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../i18n/index.ts";
 import type { Health, MachineGroup } from "../workspaces/rows.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";

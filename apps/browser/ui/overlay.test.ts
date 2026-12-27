@@ -134,7 +134,7 @@ describe("Pane の枠の中で、ページを出せる場所", () => {
 
   it("CSS が塗ったままにする縁の太さと同じ", () => {
     const css = readFileSync(
-      new URL("../../../ui/gui/src/ui/styles/tokens.css", import.meta.url),
+      new URL("../../../ui-kit/styles/tokens.css", import.meta.url),
       "utf8",
     );
     assert.equal(
@@ -185,7 +185,7 @@ describe("重なるものの印（#439）", () => {
   it("Notice・右クリックのメニュー・リーダーの案内・ページ内検索の欄・トーストは、浮かべるもの（data-overlay）の印を付ける", () => {
     for (const rel of [
       "notifications/Notices.tsx",
-      "../modules/popup-menu/PopupMenu.tsx",
+      "../../../../../ui-kit/components/PopupMenu.tsx",
       "commands/LeaderMenu.tsx",
       "../../../../../apps/browser/ui/FindBar.tsx",
       "notifications/CopiedToast.tsx",

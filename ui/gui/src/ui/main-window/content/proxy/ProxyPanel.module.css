@@ -1,7 +1,7 @@
 /* プロキシのパネル（#409。ProxyPanel.tsx）。グリッドの場所の右側に出し、タブの画面（ターミナル・ページ）は左に縮む
    （縮める規則は layout.css と browser.css の .main[data-proxy-panel]）。上に通信の一覧、下に選んだ通信の中身。
    見た目（#425）は、Dialog のカード（card.css）とボタン（button.css）の決まりに寄せる。パネルは Pane と同じ枠にし、
-   見出しはカードの見出しの大きさ、一覧と中身は角の丸い枠に入れる。値は ui/styles/tokens.css の役割だけを使う。 */
+   見出しはカードの見出しの大きさ、一覧と中身は角の丸い枠に入れる。値は ui-kit/styles/tokens.css の役割だけを使う。 */
 .root {
   position: absolute;
   top: 0;

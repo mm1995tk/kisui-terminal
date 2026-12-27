@@ -1,6 +1,6 @@
 // プロキシのパネル（#409）にキーがあるときのキーの判定（場所のキー。docs/key-design.md の 5 章）。
 // `?` の一覧に出す表は features/commands/placeKeys.ts の proxy。DOM には触らない（node --test で確かめられる）。
-import { isComposingKey } from "../commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 
 /**

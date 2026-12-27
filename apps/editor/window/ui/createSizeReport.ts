@@ -1,6 +1,6 @@
 import { createEffect, on, onCleanup, type Accessor } from "solid-js";
 
-import { throttle } from "#gui/ui/components/throttle.ts";
+import { throttle } from "#ui-kit/components/throttle.ts";
 import type { Shares } from "../features/borders.ts";
 import type { Box } from "../features/geometry.ts";
 import {

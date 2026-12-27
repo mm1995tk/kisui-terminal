@@ -1,7 +1,7 @@
 // ペインの Dialog（リーダーの `p`。TerminalWindow.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
 // 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
 
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
 import { WHAT_KEYS, type What } from "../features/paneMap.ts";

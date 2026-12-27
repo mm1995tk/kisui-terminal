@@ -3,7 +3,7 @@
 // このページのタブは URL が空（NEW_TAB_URL）で、webview は作らず、画面（NewTabPage.tsx）が検索欄とブックマークを描く。
 // 検索欄に打ったものを開くと、そのタブの URL がそのページになる（そこで初めて webview を作る）。
 
-import { isComposingKey } from "#gui/features/commands/ime.ts";
+import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { listStep } from "#gui/features/commands/placeKeys.ts";
 import type { BrowserTab } from "./tabs.ts";
