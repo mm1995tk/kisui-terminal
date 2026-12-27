@@ -97,6 +97,9 @@ export const Failed: Story = {
 export const OlderShj: Story = {
   args: { scene: () => ({ ...editing(), status: null }) },
 };
+export const OlderShjCmdline: Story = {
+  args: { scene: () => ({ ...withPopup("cmdline"), status: null }) },
+};
 export const MarkdownPreview: Story = { args: { scene: preview } };
 
 const popup = (name: keyof typeof POPUPS): Story => ({
