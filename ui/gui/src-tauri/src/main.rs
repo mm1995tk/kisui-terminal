@@ -5,6 +5,7 @@ mod askpass;
 mod bookmarks;
 mod browser;
 mod browser_capture;
+mod browser_dialog;
 mod browser_frame;
 mod browser_load;
 mod browser_progress;
@@ -342,8 +343,6 @@ fn main() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        // 結果の書き出しの保存のダイアログ（export.rs）。Window には許可を渡さない（capabilities に足さない）
-        .plugin(tauri_plugin_dialog::init())
         // クリップボードの履歴を kisui-terminal の外から開く全体のキー（clipboard_popup.rs）
         .plugin(tauri_plugin_global_shortcut::Builder::new().build());
     // 自動更新（AppImage と .dmg の版だけ。update.rs）
@@ -488,6 +487,8 @@ fn main() {
             browser::browser_zoom,
             browser::browser_find,
             browser::browser_devtools,
+            browser_dialog::browser_dialog_answer,
+            browser_dialog::detached_browser_dialog_answer,
             browser::browser_passkey_login,
             bookmarks::browser_bookmarks_load,
             bookmarks::browser_bookmarks_save,

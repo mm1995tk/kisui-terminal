@@ -456,7 +456,7 @@ mod linux {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{register, unregister};
+pub use mac::{register, tab_of, unregister};
 
 #[cfg(target_os = "macos")]
 pub use mac::install;
@@ -526,6 +526,11 @@ mod mac {
     fn target_of(webview: &WKWebView) -> Option<Target> {
         let key = std::ptr::from_ref(webview) as usize;
         TABS.with(|t| t.borrow().get(&key).cloned())
+    }
+
+    /// 内蔵ブラウザのタブの webview なら、AppHandle と、タブの id（browser_dialog.rs）。メインスレッドで呼ぶ。
+    pub fn tab_of(webview: &WKWebView) -> Option<(AppHandle, String)> {
+        target_of(webview).map(|(app, tab, _)| (app, tab))
     }
 
     unsafe fn is_kind(obj: &AnyObject, cls: &AnyClass) -> bool {

@@ -12,6 +12,7 @@ import {
 
 import type { DetachedPageOs } from "#apps/browser/features/detachedPage.ts";
 import type { Placement } from "#apps/browser/features/os.ts";
+import type { PageAnswer, PageAsk } from "#apps/browser/features/pageAsk.ts";
 import { samePlace } from "#apps/browser/features/placement.ts";
 import { groundPath, placeIn, type Bounds } from "#apps/browser/ui/overlay.ts";
 import { releaseScreenKeys } from "#apps/browser/ui/pageKeys.ts";
@@ -53,12 +54,28 @@ export function createDetachedPages(deps: {
   const [grounds, setGrounds] = createSignal<ReadonlyMap<string, string>>(
     new Map(),
   );
+  /** ページの問い（タブの id → 答えを待っている問い） */
+  const [asks, setAsks] = createSignal<ReadonlyMap<string, PageAsk>>(new Map());
+  /** 問いの帯にキーを向ける関数（タブの id →。PagePane.tsx が渡す） */
+  const askFocus = new Map<string, () => void>();
+  function setAsk(id: string, ask: PageAsk | null): void {
+    setAsks((was) => {
+      // 殻は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
+      if (was.get(id)?.id === ask?.id) return was;
+      const now = new Map(was);
+      if (ask) now.set(id, ask);
+      else now.delete(id);
+      return now;
+    });
+  }
   /** 出したらキーを向けるページ（Dialog の間などで、隠している間に頼まれた） */
   let wantFocus: string | undefined;
 
   /** タブ id のページにキーを向ける。隠していれば、出したときに向ける。 */
   function focus(id: string): void {
     releaseScreenKeys();
+    // 問いを出しているページは、問いにキーを向ける（ページは、答えるまで動かない）
+    askFocus.get(id)?.();
     const shown = areas.get(id)?.placed;
     wantFocus = shown ? undefined : id;
     if (shown) void os.focusPage(id).catch(() => {});
@@ -153,6 +170,8 @@ export function createDetachedPages(deps: {
   onMount(() => {
     void os
       .onPageHeld(() => {
+        // 問いは、ページを置くと、殻が送り直す
+        setAsks(new Map());
         // ページが移ってきた・作り直された（プロキシが替わった。#614）。隠れているので、場所が同じでも置き直す
         for (const a of areas.values()) {
           a.placed = undefined;
@@ -162,6 +181,13 @@ export function createDetachedPages(deps: {
         // （隠れた・作り直されたページは、持っていたキーを失っている）
         if (deps.floating() && canFloat()) toFront();
         else deps.onBack();
+      })
+      .then((off) => (disposed ? off() : void offs.push(off)))
+      .catch((e) => console.error("detached window: cannot listen", e));
+    void os
+      .onPageAsk((e) => {
+        setAsk(e.tab, e.ask);
+        if (e.ask && e.keys) askFocus.get(e.tab)?.();
       })
       .then((off) => (disposed ? off() : void offs.push(off)))
       .catch((e) => console.error("detached window: cannot listen", e));
@@ -181,6 +207,23 @@ export function createDetachedPages(deps: {
     canFloat,
     /** タブ id のページの地の色（まだ分からなければ undefined） */
     ground: (id: string) => grounds().get(id),
+    /** タブ id のページが答えを待っている問い */
+    ask: (id: string) => asks().get(id),
+    /** タブ id の問いに答え、キーを、向けている Pane に戻す */
+    answerAsk(id: string, answer: PageAnswer) {
+      const ask = asks().get(id);
+      if (!ask) return;
+      setAsk(id, null);
+      void os.answerPage(id, ask.id, answer).catch(() => {});
+      deps.onBack();
+    },
+    /** 問いの帯が、キーを持ったまま無くなった */
+    askGone: () => deps.onBack(),
+    /** タブ id の問いの帯に、キーを向ける関数を渡す（帯が無くなったら undefined） */
+    setAskFocus(id: string, focus: (() => void) | undefined) {
+      if (focus) askFocus.set(id, focus);
+      else askFocus.delete(id);
+    },
     /** タブ id のページを、rect の四角に出し始める。返す関数で、やめる。 */
     add(id: string, rect: Area["rect"], radius: Area["radius"]): () => void {
       areas.set(id, { rect, radius, retryAt: 0 });

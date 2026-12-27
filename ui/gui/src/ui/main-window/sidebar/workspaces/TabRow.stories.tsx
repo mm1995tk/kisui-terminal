@@ -59,6 +59,12 @@ function rows(): TabItem[] {
       detached: true,
       proxied: true,
     }),
+    item("m", {
+      kind: "browser",
+      title: "Example Domain",
+      path: "https://example.com/",
+      pageAsk: true,
+    }),
     item("k", { machine: machine("devbox", "down"), health: "down" }),
     item("l", { kind: "empty", title: T("emptyTab.name") }),
     mixed("g", local),

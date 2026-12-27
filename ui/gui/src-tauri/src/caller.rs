@@ -245,6 +245,8 @@ mod tests {
             "detached_browser_hide",
             // 案内をページの上に重ねる・やめる（#614）
             "detached_browser_layer",
+            // 自分の Window にあるページの問い（alert・confirm・prompt）に答える
+            "detached_browser_dialog_answer",
             "detached_term_send",
             // Database tab の操作を Main Window の画面に渡してもらう頼み（#611）
             "detached_db_send",
