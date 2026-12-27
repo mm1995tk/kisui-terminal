@@ -44,7 +44,7 @@ import {
 } from "./machineHost.ts";
 import { createPageWaiters } from "./pageWaiters.ts";
 import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
-import type { BrowserOs, TabPopup } from "./os.ts";
+import type { BrowserOs, RefusedMove, TabPopup } from "./os.ts";
 import { withOrigin, type PageAnswer, type PageAskEvent } from "./pageAsk.ts";
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
@@ -52,6 +52,13 @@ import type { BrowserTabs } from "./tabsStore.ts";
 
 /** ページを作ってもらうのを待つ時間の上限（#616）。過ぎたら、作れなかったことにする。 */
 const PREPARE_TIMEOUT_MS = 30_000;
+
+/**
+ * 殻が断ったページの遷移を開き直す回数の上限（1 つのタブで、REOPEN_WINDOW_MS の間）。要求のホストのポート（中継のもの）が違うと言って
+ * 自分の URL へ転送するサーバーでは、開き直すたびに同じ転送が返るため。
+ */
+const MAX_REOPENS = 5;
+const REOPEN_WINDOW_MS = 10_000;
 
 /** createPages が返す持ち物。 */
 export type Pages = ReturnType<typeof createPages>;
@@ -218,19 +225,15 @@ export function createPages(deps: {
       ? known
       : hostNames([...untrack(deps.machines), { target, label: target }]);
   };
-  /** 殻に渡す、マシンの名前と、手元のマシンの別名の土台（変わったときだけ渡すよう、字にして比べる） */
+  /** 殻に渡す、マシンの名前と、記録しているタブの別名の土台（変わったときだけ渡すよう、字にして比べる） */
   const machineHosts = createMemo(() => {
     const all = tabs().tabs;
     const removed = [...new Set(all.map((t) => t.target))].map(namesWith);
     const hosts = [names(), ...removed]
       .flatMap(writtenNames)
       .filter((h, i, list) => list.findIndex((x) => x.name === h.name) === i);
-    const local = all.flatMap(({ proxy }) =>
-      proxy?.loopback !== undefined && proxy.machine === LOCAL
-        ? [proxy.loopback]
-        : [],
-    );
-    return JSON.stringify([hosts, [...new Set(local)]]);
+    const bases = all.flatMap(({ proxy }) => proxy?.loopback ?? []);
+    return JSON.stringify([hosts, [...new Set(bases)]]);
   });
   /** マシン target のタブで url を開くときの、つなぐマシンと、人に見せる URL */
   const place = (target: string, url: string) =>
@@ -513,6 +516,65 @@ export function createPages(deps: {
     void goTab(tab, opened).catch(() => {});
   }
 
+  /** タブ → 殻が断った遷移を開き直した時刻（MAX_REOPENS）。新しいタブで開いた分は "" */
+  const reopens = new Map<string, readonly number[]>();
+  /** id（reopens の）の遷移を、もう 1 回開き直してよいか。よければ数える。 */
+  function mayReopen(id: string): boolean {
+    const now = Date.now();
+    for (const [k, times] of reopens)
+      if (now - (times.at(-1) ?? 0) > REOPEN_WINDOW_MS) reopens.delete(k);
+    const recent = (reopens.get(id) ?? []).filter(
+      (at) => now - at <= REOPEN_WINDOW_MS,
+    );
+    if (recent.length >= MAX_REOPENS) return false;
+    reopens.set(id, [...recent, now]);
+    return true;
+  }
+  /**
+   * ページのリンク・転送などが、マシンの名前の付いた localhost を、中継のポートでない URL で指していて、殻が断った（machine_host.rs）。
+   * 出しているページと同じ origin（URL の欄に出ているホストとポート）を指す、ページ全体の移動なら、中継の URL で開き直す。
+   * ほかは理由を出す。人が URL バーに打てば開ける。
+   */
+  function refusedByShell(e: {
+    tab: string;
+    url: string;
+    kind: RefusedMove;
+  }): void {
+    // 別名だけを戻す。マシンの名前は付けない（ページに書いてある名前を、そのまま読む）
+    const url = fromAlias(e.url, aliases.keys());
+    const t = untrack(tabs).tabs.find((x) => x.id === e.tab);
+    const own =
+      t !== undefined &&
+      !isNewTab(t) &&
+      new URL(place(t.target, url).shown).origin === new URL(t.url).origin;
+    const owner = t && gwsOfBrowser(untrack(gws), t.id)?.id;
+    // シークレットのタブと記録しているタブからは、同じデータを使う新しいタブを、ここでは作れない
+    const canAdd = owner !== undefined && !t?.incognito && !t?.proxy;
+    const allowed = e.kind === "page" || (e.kind === "newWindow" && canAdd);
+    // 新しいタブは、どのタブから開いたものも合わせて数える（開いたページが、また開くことがある）
+    if (!own || !allowed || !mayReopen(e.kind === "page" ? t.id : "")) {
+      setFocusError({
+        title: T("err.url.open"),
+        error: T("err.url.fromPage", { url }),
+      });
+      return;
+    }
+    if (e.kind === "page" || owner === undefined) {
+      goTo(t.id, url);
+      return;
+    }
+    openUrlTab(t.target, t.workspace, url, false, owner).then(
+      () => {
+        if (untrack(currentGws)?.id === owner) focusTerminal();
+      },
+      (err: unknown) =>
+        setFocusError({
+          title: T("err.url.open"),
+          error: err instanceof Error ? err.message : String(err),
+        }),
+    );
+  }
+
   /** 検索の欄を閉じ、キーをページに戻す。 */
   function closeFind() {
     setFindTab(null);
@@ -596,8 +658,8 @@ export function createPages(deps: {
 
   if (deps.browser) {
     createEffect(() => {
-      const [hosts, local] = JSON.parse(machineHosts());
-      void tellMachineHosts(hosts, local).catch(() => {});
+      const [hosts, bases] = JSON.parse(machineHosts());
+      void tellMachineHosts(hosts, bases).catch(() => {});
     });
     // await の後は Owner が無いので、onCleanup は先に登録する
     const offs: (() => void)[] = [];
@@ -654,13 +716,7 @@ export function createPages(deps: {
             }),
           ),
         ),
-        // ページのリンクなどが、ほかのマシンの名前の付いた localhost を指していた。人が URL バーに打てば開ける
-        await onTabRefused((e) =>
-          setFocusError({
-            title: T("err.url.open"),
-            error: T("err.url.fromPage", { url: originalUrl(e.tab, e.url) }),
-          }),
-        ),
+        await onTabRefused(refusedByShell),
         // ページで Esc が押された（#449）。読み込み中なら止める。読み込み中でなければ、ページが受けるだけ
         await onTabEscape((e) => stopPage(e.tab)),
         await onTabFavicon((e) =>

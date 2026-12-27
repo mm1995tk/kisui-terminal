@@ -2130,7 +2130,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const second = f.apps.pages.shownBrowserTab()!;
     assert.notEqual(second.id, first.id);
     // 出しているのは 2 つ目（新しいタブのページ）。指した 1 つ目に行う
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.apps.browserKeys.runBrowserOn(first.id, "reload");
     f.apps.browserKeys.runBrowserOn(first.id, "back");
     await settle();
@@ -2139,7 +2139,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       `nav ${first.id} back`,
     ]);
     // ページの無いタブ（新しいタブのページ）と、無いタブには何もしない
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.apps.browserKeys.runBrowserOn(second.id, "reload");
     f.apps.browserKeys.runBrowserOn("gone", "reload");
     await settle();
@@ -2219,7 +2219,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const shown = () => f.apps.pages.shownBrowserTab()?.ask;
     let focused = 0;
     f.apps.pages.setAskFocus(tab.id, () => focused++);
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     ui.length = 0;
 
     // ページがキーを持っていたときだけ、問いにキーを向ける。出しただけでは、何も答えない
@@ -2290,7 +2290,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.apps.pages.submitUrlBar(tab.id, "https://example.com/");
     await settle();
     // 失敗していなければ、WebView の読み込み直し
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.commands.runCommand({ id: "browser.reload" });
     await settle();
     assert.deepEqual(browserCalls, [`nav ${tab.id} reload`]);
@@ -2301,7 +2301,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(f.apps.pages.shownBrowserTab()?.loadError?.url, failed);
     // ブラウザのタブの Dialog の r・Cmd+R も、失敗の表示の「もう一度開く」（navPage）も、開けなかった URL を開く
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.commands.runCommand({ id: "browser.reload" });
     f.apps.pages.navPage(tab.id, "reload");
     await settle();
@@ -2310,7 +2310,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       `go ${tab.id} ${failed}`,
     ]);
     // 戻る・進むは、失敗していてもそのまま WebView に頼む
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.apps.pages.navPage(tab.id, "back");
     await settle();
     assert.deepEqual(browserCalls, [`nav ${tab.id} back`]);
@@ -2331,7 +2331,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       for (const h of loading) h({ tab: tab.id, loading: l, progress });
     };
     // 読み込み中でなければ、browser.stop も Esc も何もしない（Esc はページが受けるだけ）
-    browserCalls.length = 0;
+    browserCalls.splice(0);
     f.commands.runCommand({ id: "browser.stop" });
     for (const h of escape) h({ tab: tab.id });
     await settle();
@@ -2346,7 +2346,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.pages.shownBrowserTab()?.loading, undefined);
     // 「×」（stopPage）と Esc も同じ
     for (const via of ["button", "escape"]) {
-      browserCalls.length = 0;
+      browserCalls.splice(0);
       send(true, 50);
       await settle();
       if (via === "button") f.apps.pages.stopPage(tab.id);
@@ -2537,11 +2537,126 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
     const before = tabs().map((x) => x.url);
     for (const h of refused)
-      h({ tab: tab.id, url: "http://dev.localhost:3000/" });
+      h({
+        tab: tab.id,
+        url: "http://dev.localhost:3000/",
+        kind: "page",
+      });
     assert.match(f.focusError()?.error ?? "", /enter it in the URL bar/);
     assert.deepEqual(
       tabs().map((x) => x.url),
       before,
+    );
+  });
+
+  it("殻が断ったページの遷移は、出しているページと同じ origin なら、正しい中継で開き直す", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"] });
+    const { f, browserCalls, page, refused, machineHosts } = start({
+      serves: {
+        [LOCAL]: { ids: ["a"], focus: "a", capabilities: PROXY },
+        dev: { ids: ["d"], focus: "d" },
+      },
+      machines: ["dev"],
+      browser: true,
+    });
+    await settle();
+    f.commands.runCommand({ id: "browser.new" });
+    await settle();
+    const { id } = f.apps.pages.shownBrowserTab()!;
+    f.apps.pages.submitUrlBar(id, "http://dev.localhost:3000/a");
+    await settle();
+    const tabs = () => f.apps.browserTabs.tabs().tabs;
+    const refuse = async (
+      url: string,
+      kind: "page" | "newWindow" | "other" = "page",
+    ) => {
+      f.setFocusError(null);
+      t.mock.timers.tick(60_000);
+      browserCalls.splice(0);
+      for (const h of refused) h({ tab: id, url, kind });
+      await settle();
+      return f.focusError()?.error ?? "";
+    };
+    // 自分のページの中の移動
+    assert.equal(await refuse("http://dev.localhost:3000/b"), "");
+    assert.deepEqual(browserCalls, [`go ${id} http://dev.localhost:23456/b`]);
+    assert.equal(tabs()[0]!.url, "http://dev.localhost:3000/b");
+    // 別のポートは断る
+    assert.match(await refuse("http://dev.localhost:3001/"), /3001/);
+    assert.deepEqual(browserCalls, []);
+    // iframe の中などの移動で、ページ全体を替えない
+    assert.match(await refuse("http://dev.localhost:3000/w", "other"), /URL/);
+    assert.deepEqual(browserCalls, []);
+    // 新しい Window は、新しいタブ
+    assert.equal(
+      await refuse("http://dev.localhost:3000/new", "newWindow"),
+      "",
+    );
+    assert.deepEqual(
+      tabs().map((x) => x.url),
+      ["http://dev.localhost:3000/b", "http://dev.localhost:3000/new"],
+    );
+    // 開いたタブがまた開いても、合わせて数える
+    t.mock.timers.tick(60_000);
+    for (let i = 0; i < 8; i++) {
+      const tab = tabs().at(-1)!.id;
+      for (const h of refused)
+        h({ tab, url: "http://dev.localhost:3000/new", kind: "newWindow" });
+      await settle();
+    }
+    assert.equal(tabs().length, 2 + 5);
+    f.apps.browserTabs.setTabs((x) => ({ ...x, tabs: x.tabs.slice(0, 1) }));
+    // 開き直すたびに転送が返るサーバーでは、開き直すのをやめて理由を出す
+    t.mock.timers.tick(60_000);
+    browserCalls.splice(0);
+    for (let i = 0; i < 8; i++) {
+      for (const h of refused)
+        h({ tab: id, url: "http://dev.localhost:3000/loop", kind: "page" });
+      await settle();
+    }
+    assert.deepEqual(
+      browserCalls.slice(),
+      Array(5).fill(`go ${id} http://dev.localhost:23456/loop`),
+    );
+    assert.match(f.focusError()?.error ?? "", /loop/);
+    // ほかのサイトのページからは、同じ URL でも断る
+    for (const h of page)
+      h({ tab: id, url: "https://example.com/", loading: true });
+    assert.match(await refuse("http://dev.localhost:3000/b"), /URL bar/);
+
+    // 記録しているタブ：殻に別名を渡す。自分の名前は別名で開き直し、ほかの名前と、新しい Window は断る
+    f.apps.pages.submitUrlBar(id, "http://dev.localhost:3000/a");
+    await settle();
+    f.apps.pages.shownBrowserTab();
+    f.apps.browserTabs.setTabs((x) => ({
+      ...x,
+      tabs: x.tabs.map((y) =>
+        y.id === id
+          ? {
+              ...y,
+              proxy: {
+                port: 1,
+                scope: "s",
+                ca: "",
+                machine: "dev",
+                loopback: "krec.localhost",
+              },
+            }
+          : y,
+      ),
+    }));
+    f.apps.pages.submitUrlBar(id, "http://dev.localhost:3000/a");
+    await settle();
+    assert.ok(machineHosts.at(-1)?.aliases.includes("krec.localhost"));
+    assert.equal(await refuse("http://dev.krec.localhost:3000/r"), "");
+    assert.deepEqual(browserCalls, [`go ${id} http://krec.localhost:3000/r`]);
+    assert.match(
+      await refuse("http://other.krec.localhost:3000/"),
+      /http:\/\/other\.localhost:3000/,
+    );
+    assert.match(
+      await refuse("http://dev.krec.localhost:3000/", "newWindow"),
+      /URL/,
     );
   });
 

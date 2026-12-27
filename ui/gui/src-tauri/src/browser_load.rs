@@ -456,7 +456,13 @@ mod linux {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{register, tab_of, unregister};
+pub use mac::{current_move, register, tab_of, unregister};
+
+/// いま `on_navigation` に聞いている移動の種類。WebKitGTK は、iframe の中の移動かを教えない。
+#[cfg(not(target_os = "macos"))]
+pub fn current_move() -> crate::machine_host::Move {
+    crate::machine_host::Move::Other
+}
 
 #[cfg(target_os = "macos")]
 pub use mac::install;
@@ -479,6 +485,8 @@ mod mac {
     use security_framework::trust::SecTrust;
     use tauri::{AppHandle, Manager};
 
+    use crate::machine_host::Move;
+
     use super::{
         proxy_failure, reason_by_dates, reason_from_nserror, report, Reason,
         PROXY_FAILURE_DETAIL_HEADER, PROXY_FAILURE_HEADER,
@@ -492,15 +500,19 @@ mod mac {
         /// 画面（メインの webview）はここに無いので、失敗を知らせない。
         static TABS: RefCell<HashMap<usize, Target>> = RefCell::new(HashMap::new());
         static INSTALLED: Cell<Option<bool>> = const { Cell::new(None) };
+        /// wry の `on_navigation` に、いま聞いている移動の種類（wry は URL しか渡さない）
+        static MOVE: Cell<Move> = const { Cell::new(Move::Other) };
     }
 
     /// wry の `webView:decidePolicyForNavigationResponse:decisionHandler:` の元の実装（包む前のもの）。
     static ORIGINAL_RESPONSE: OnceLock<Imp> = OnceLock::new();
+    /// wry の `webView:decidePolicyForNavigationAction:decisionHandler:` の元の実装。
+    static ORIGINAL_ACTION: OnceLock<Imp> = OnceLock::new();
 
     /// WKNavigationResponsePolicy の値。
     const RESPONSE_CANCEL: isize = 0;
 
-    /// 応答の受け口の型（戻り値なし・self・_cmd・webview・navigationResponse・decisionHandler の block）。
+    /// 移動と応答の受け口の型（戻り値なし・self・_cmd・webview・navigationAction か navigationResponse・decisionHandler の block）。
     type ResponseFn =
         unsafe extern "C-unwind" fn(&AnyObject, Sel, &WKWebView, &AnyObject, &Block<dyn Fn(isize)>);
 
@@ -699,6 +711,51 @@ mod mac {
         }
     }
 
+    /// いま `on_navigation` に聞いている移動の種類。`on_navigation` の中（メインスレッド）で呼ぶ。
+    pub fn current_move() -> Move {
+        MOVE.with(Cell::get)
+    }
+
+    /// 移動 action の種類。行き先のフレームが無ければ、新しい Window で開くもの。
+    unsafe fn move_of(action: &AnyObject) -> Move {
+        let request: Option<Retained<AnyObject>> = msg_send![action, request];
+        let method = request.and_then(|r| string_of(msg_send![&*r, HTTPMethod]));
+        if method.as_deref() != Some("GET") {
+            return Move::Other;
+        }
+        let frame: Option<Retained<AnyObject>> = msg_send![action, targetFrame];
+        let Some(frame) = frame else {
+            return Move::NewWindow;
+        };
+        let main: bool = msg_send![&*frame, isMainFrame];
+        if main {
+            Move::Page
+        } else {
+            Move::Other
+        }
+    }
+
+    /// wry の `webView:decidePolicyForNavigationAction:decisionHandler:` を包む。移動の種類を覚えて、wry の元の実装に
+    /// そのまま渡す（元の実装は、この中で `on_navigation` を呼ぶ）。
+    unsafe extern "C-unwind" fn decide_action(
+        this: &AnyObject,
+        cmd: Sel,
+        webview: &WKWebView,
+        action: &AnyObject,
+        handler: &Block<dyn Fn(isize)>,
+    ) {
+        let Some(&imp) = ORIGINAL_ACTION.get() else {
+            // 包んでいなければ呼ばれない
+            handler.call((1,));
+            return;
+        };
+        let before = MOVE.with(|m| m.replace(move_of(action)));
+        // SAFETY: 元の実装は、同じ受け口の型（ResponseFn）
+        let original = std::mem::transmute::<Imp, ResponseFn>(imp);
+        original(this, cmd, webview, action, handler);
+        MOVE.with(|m| m.set(before));
+    }
+
     /// cls 自身が（親のクラスからでなく）sel の実装を持つなら、それを wrapper に替えて、元の実装を返す。
     ///
     /// # Safety
@@ -722,7 +779,7 @@ mod mac {
         }
         // SAFETY: メインスレッドで呼ぶ。navigationDelegate は、wry が付けた delegate（無ければ None）。
         // 足す・包む関数の型は、受け口の型（失敗：v@:@@@＝戻り値なし・self・_cmd・webview・navigation・error、
-        // 応答：ResponseFn）と同じ
+        // 移動と応答：ResponseFn）と同じ
         let done = unsafe {
             let delegate: Option<Retained<AnyObject>> = msg_send![main, navigationDelegate];
             match delegate {
@@ -755,6 +812,19 @@ mod mac {
                         }
                         None => eprintln!(
                             "kisui-terminal: cannot watch the proxy's failures in the browser tabs (the navigation delegate does not decide responses)"
+                        ),
+                    }
+                    let action = std::mem::transmute::<ResponseFn, Imp>(decide_action);
+                    match wrap_method(
+                        d.class(),
+                        sel!(webView:decidePolicyForNavigationAction:decisionHandler:),
+                        action,
+                    ) {
+                        Some(original) => {
+                            let _ = ORIGINAL_ACTION.set(original);
+                        }
+                        None => eprintln!(
+                            "kisui-terminal: cannot tell how the pages in the browser tabs navigate (the navigation delegate does not decide actions)"
                         ),
                     }
                     done

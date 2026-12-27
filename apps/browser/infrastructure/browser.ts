@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import type { BrowserOs, TabPopup } from "../features/os.ts";
+import type { BrowserOs, RefusedMove, TabPopup } from "../features/os.ts";
 import type { PageAskEvent } from "../features/pageAsk.ts";
 
 /** BrowserOs の本物。殻の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
@@ -24,8 +24,8 @@ export const tauriBrowser: BrowserOs = {
     }),
   resolveTabUrl: (target, url) =>
     invoke("browser_resolve_url", { target, url }),
-  tellMachineHosts: (hosts, localAliases) =>
-    invoke("browser_machine_hosts", { hosts, localAliases }),
+  tellMachineHosts: (hosts, aliases) =>
+    invoke("browser_machine_hosts", { hosts, aliases }),
   moveTab: (tab, b) => invoke("browser_bounds", { tab, ...b }),
   showTabView: (tab, visible) => invoke("browser_visible", { tab, visible }),
   focusTab: (tab) => invoke("browser_focus", { tab }),
@@ -68,8 +68,9 @@ export const tauriBrowser: BrowserOs = {
       (e) => h(e.payload),
     ),
   onTabRefused: (h) =>
-    listen<{ tab: string; url: string }>("browser-refused", (e) =>
-      h(e.payload),
+    listen<{ tab: string; url: string; kind: RefusedMove }>(
+      "browser-refused",
+      (e) => h(e.payload),
     ),
   onTabEscape: (h) =>
     listen<{ tab: string }>("browser-escape", (e) => h(e.payload)),
