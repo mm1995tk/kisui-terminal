@@ -485,9 +485,6 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	if res, err, ok := ss.workspaceRequest(req); ok {
 		return res, err
 	}
-	if res, err, ok := ss.mediaRequest(req); ok {
-		return res, err
-	}
 	if res, err, ok := ss.proxyRequest(req); ok {
 		return res, err
 	}
@@ -499,6 +496,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 		return ss.helloReq(req)
 	case "pane.run":
 		return ss.paneRunReq(req)
+	case "extra.close":
+		return ss.closeExtraReq(req)
 	case "gws.set":
 		return ss.gwsSetReq(req)
 	case "session.ping":

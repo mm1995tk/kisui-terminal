@@ -281,14 +281,6 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 	return nil
 }
 
-// knownExtras は、extras のうち、この serve が知っている種類のもの。
-func knownExtras(extras []extraPane) []extraPane {
-	return slices.DeleteFunc(slices.Clone(extras), func(e extraPane) bool {
-		_, file := fileKinds[e.Kind]
-		return !file && e.Kind != kindApp
-	})
-}
-
 // adoptWorkspaces はワークスペースを作り直す。
 func (s *Server) adoptWorkspaces(st *handoverState) {
 	w := s.ws
@@ -302,7 +294,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			label:     hw.Label,
 			shell:     hw.Shell,
 			gws:       hw.Gws,
-			extras:    knownExtras(hw.Extras),
+			extras:    s.knownExtras(hw.Extras),
 			places:    maps.Clone(hw.Places),
 			layout:    oldLayout(hw.Layout),
 		}

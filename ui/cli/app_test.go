@@ -86,7 +86,7 @@ func TestAppsParts(t *testing.T) {
 	run := func([]string, []byte, io.Reader, io.Writer) int { return 0 }
 	apps := Apps{
 		"b": {Run: run, Backend: nil, Commands: nil},
-		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, New: nil}, Commands: []subcommand.Command{
+		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, Files: nil, New: nil}, Commands: []subcommand.Command{
 			{Name: "mine", Args: "", Help: dict.Dict.HelpServe, Run: func([]string) int { return 7 }, Sub: nil},
 		}},
 	}

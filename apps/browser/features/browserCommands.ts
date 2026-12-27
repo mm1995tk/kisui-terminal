@@ -71,7 +71,7 @@ const NEEDS_VIEW: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
   "login",
 ]);
 
-/** 開いてよい URL の長さの上限（バイト。core/server/media.go の maxOpenURL と同じ）。 */
+/** 開いてよい URL の長さの上限（バイト。core/server/extra.go の maxOpenURL と同じ）。 */
 const MAX_URL = 4096;
 
 /**
