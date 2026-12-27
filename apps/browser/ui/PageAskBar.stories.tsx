@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, within } from "storybook/test";
 
-import "#base/panes/pane.css";
+import "#gui/panes/pane.css";
 import { PageAskBar } from "./PageAskBar.tsx";
 import { UrlBar } from "./UrlBar.tsx";
 

@@ -1,5 +1,5 @@
 // Tab に並べる App（apps/ の browser・db・editor・media・terminal）の、依存の向きの見張り（決まりは docs/design/frontend-structure.md の
-// 「App の置き場」）。App は、ほかの App を読まない。Pane の土台（base/）は使ってよい。
+// 「App の置き場」）。App は、ほかの App を読まない。Pane の土台（ui/gui/src/panes/）は使ってよい。
 // ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（window/）だけを見る（ほかは Go）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -105,7 +105,7 @@ describe("apps/ の依存の向き", () => {
         (t) =>
           /^apps\/(\w+|editor\/window)\/ui\//.test(t) ||
           t.startsWith(`${GUI}ui/`) ||
-          (t.startsWith("base/") &&
+          (t.startsWith(`${GUI}panes/`) &&
             (!t.endsWith(".ts") || t.endsWith("/app.ts"))),
       ),
       [],
@@ -137,7 +137,7 @@ describe("apps/ の依存の向き", () => {
         [
           `import { a } from "../features/a.ts";`,
           `import { T } from "#gui/i18n/index.ts";`,
-          `import "#base/panes/pane.css";`,
+          `import "#gui/panes/pane.css";`,
           `import type { M } from "#apps/media/features/m.ts";`,
           `import { x } from "solid-js";`,
         ].join("\n"),
@@ -145,7 +145,7 @@ describe("apps/ の依存の向き", () => {
       [
         "apps/db/features/a.ts",
         "ui/gui/src/i18n/index.ts",
-        "base/panes/pane.css",
+        "ui/gui/src/panes/pane.css",
         "apps/media/features/m.ts",
         "solid-js",
       ],

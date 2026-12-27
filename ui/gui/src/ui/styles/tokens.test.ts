@@ -19,13 +19,13 @@ const DEFINES = /ui\/styles\/(theme|tokens)\.css$/;
 /** 画面でないもの（shj の案内のウェブサイト） */
 const NOT_SCREEN = /^apps\/editor\/website\//;
 /** 画面のすべての CSS（Main Window・Detached Window・常駐ツール・App・共通の部品・Storybook だけのもの） */
-const cssFiles = globSync(["ui/gui/src/**/*.css", "{base,apps}/**/*.css"], {
+const cssFiles = globSync(["ui/gui/src/**/*.css", "apps/**/*.css"], {
   cwd: root,
 })
   .map((f) => f.replaceAll("\\", "/"))
   .filter((f) => !DEFINES.test(f) && !NOT_SCREEN.test(f))
   .sort();
-const tsxFiles = globSync(["ui/gui/src/**/*.tsx", "{base,apps}/**/*.tsx"], {
+const tsxFiles = globSync(["ui/gui/src/**/*.tsx", "apps/**/*.tsx"], {
   cwd: root,
 }).sort();
 const readRoot = (f: string) => readFileSync(new URL(f, root), "utf8");
@@ -87,7 +87,7 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
       "ui/gui/src/ui/components/glass.css",
       "ui/gui/src/ui/main-window/sidebar/sidebar.css",
       "apps/browser/ui/browser.css",
-      "base/panes/pane.css",
+      "ui/gui/src/panes/pane.css",
     ])
       assert.ok(cssFiles.includes(f), f);
   });
@@ -131,7 +131,9 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
         names.add(m[1]!);
     for (const f of [
       ...tsxFiles,
-      ...globSync(["ui/gui/src/**/*.ts", "{base,apps}/**/*.ts"], { cwd: root }),
+      ...globSync(["ui/gui/src/**/*.ts", "apps/**/*.ts"], {
+        cwd: root,
+      }),
     ])
       for (const m of readRoot(f).matchAll(/["'`](--[\w-]+)/g))
         names.add(m[1]!);

@@ -80,11 +80,11 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("ui/gui/src の直下に置くのは、起動の index.tsx だけ（ほかは ui・features・infrastructure・i18n・assets のどれかに置く）", () => {
+  it("ui/gui/src の直下に置くのは、起動の index.tsx だけ（ほかは ui・features・infrastructure・panes・i18n・assets のどれかに置く）", () => {
     const top = new Set(files.map((f) => f.split("/")[0]));
     assert.deepEqual(
       [...top].sort(),
-      ["features", "i18n", "index.tsx", "infrastructure", "ui"].sort(),
+      ["features", "i18n", "index.tsx", "infrastructure", "panes", "ui"].sort(),
     );
   });
 
@@ -113,12 +113,12 @@ describe("ui/gui/src の配置と依存の向き", () => {
     );
   });
 
-  it("features は、Pane の土台（base/）の画面の部品（.tsx・.css と、部品の取り決め app.ts）を読まない（規則の .ts だけ）", () => {
+  it("features は、Pane の土台（panes/）の画面の部品（.tsx・.css と、部品の取り決め app.ts）を読まない（規則の .ts だけ）", () => {
     assert.deepEqual(
       violations(
         inDir("features"),
         (t) =>
-          t.startsWith("#base/") &&
+          t.startsWith("panes/") &&
           (!t.endsWith(".ts") || t.endsWith("/app.ts")),
       ),
       [],

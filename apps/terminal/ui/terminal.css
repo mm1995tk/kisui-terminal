@@ -1,4 +1,4 @@
-/* ターミナルのペイン（F1）と、ターミナルでないペイン（動画・画像・PDF）。並べ方・枠・Pane border は Pane の土台（base/panes/）が決める */
+/* ターミナルのペイン（F1）と、ターミナルでないペイン（動画・画像・PDF）。並べ方・枠・Pane border は Pane の土台（ui/gui/src/panes/）が決める */
 .terminal-cell {
   position: absolute;
   box-sizing: border-box;

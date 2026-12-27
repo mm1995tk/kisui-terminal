@@ -11,7 +11,7 @@ import {
   PROXY_PANEL_RATIO,
   rightMinWidth,
 } from "./panes.ts";
-import { paneGap } from "#base/panes/gap.ts";
+import { paneGap } from "../../panes/gap.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { termCellWidth } from "./termCell.ts";
