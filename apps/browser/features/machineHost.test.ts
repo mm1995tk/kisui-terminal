@@ -32,6 +32,9 @@ describe("hostNames", () => {
     const both = hostNames([a, b]);
     assert.equal(both.get("a"), "dev-vm");
     assert.match(both.get("b")!, /^dev-vm-[a-z0-9]+$/);
+    // 足した名前が、前に並ぶマシンの名前と同じでも、重ならない
+    const c = { target: "c", label: both.get("b")! };
+    assert.equal(new Set(hostNames([c, a, b]).values()).size, 3);
     // 前のマシンを外したあとも、字を足した名前の URL が使える
     const url = `http://app.${both.get("b")}.localhost:3000/`;
     assert.deepEqual(placeOf(LOCAL, url, hostNames([b])), {
@@ -113,5 +116,10 @@ it("openedAt は、手元の待ち受けの URL を、見せる URL と同じホ
       "http://127.0.0.1:23456/a?b=1#c",
     ),
     "http://dev-vm.localhost:23456/a?b=1#c",
+  );
+  // 名前の付かないものは、待ち受けのまま
+  assert.equal(
+    openedAt("http://[::]:3000/", "http://127.0.0.1:23456/"),
+    "http://127.0.0.1:23456/",
   );
 });

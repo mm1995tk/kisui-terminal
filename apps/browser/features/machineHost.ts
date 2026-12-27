@@ -49,8 +49,9 @@ export function hostNames(
   for (const { target, label } of machines) {
     if (target === LOCAL || names.has(target)) continue;
     const s = slug(label);
-    const name =
-      s !== "" && !used.has(s) ? s : marked(target, s === "" ? "machine" : s);
+    let name = s === "" ? marked(target, "machine") : s;
+    // 字を足した名前が、ほかのマシンの名前そのものと同じこともある
+    while (used.has(name)) name = marked(target, name);
     names.set(target, name);
     used.add(name);
   }
@@ -152,7 +153,13 @@ export function placeOf(
   return here;
 }
 
-/** 殻が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。 */
+/**
+ * 殻が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。
+ * マシンの名前が付いていない shown（`http://[::]:3000/` など）では、待ち受けにつながらないことがあるので、opened のまま。
+ */
 export function openedAt(shown: string, opened: string): string {
-  return withHost(new URL(opened), new URL(shown).hostname);
+  const { hostname } = new URL(shown);
+  return sub(hostname) === undefined
+    ? opened
+    : withHost(new URL(opened), hostname);
 }
