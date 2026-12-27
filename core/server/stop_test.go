@@ -46,7 +46,7 @@ func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, strin
 		Apps:         nil,
 		StatePath:    "",
 		CwdInterval:  0,
-		Backends:     nil,
+		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,
 	})

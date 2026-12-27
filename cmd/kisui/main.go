@@ -7,6 +7,7 @@ import (
 
 	db "github.com/mm1995tk/kisui-terminal/apps/db/app"
 	editor "github.com/mm1995tk/kisui-terminal/apps/editor/app"
+	media "github.com/mm1995tk/kisui-terminal/apps/media/app"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/ui/cli"
 )
@@ -25,6 +26,11 @@ var apps = cli.Apps{
 			return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
 		},
 		Backend:  nil,
+		Commands: nil,
+	},
+	"media": {
+		Run:      nil,
+		Backend:  media.Backend(),
 		Commands: nil,
 	},
 }

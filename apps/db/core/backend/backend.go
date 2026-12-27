@@ -89,6 +89,7 @@ func Spec(opts Options) apphost.Spec {
 	return apphost.Spec{
 		Name:         "db",
 		Capabilities: []string{CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember},
+		Files:        nil,
 		New:          func(h apphost.Host) apphost.Backend { return newManager(h, opts) },
 	}
 }
