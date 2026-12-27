@@ -290,13 +290,14 @@ func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 
 // welcomeView is the first screen, while no file is open.
 func (a *Core) welcomeView(r PaneRoom) view.Text {
-	start := view.Start{Title: "shijimi", Keys: nil}
-	rows := []style.Span{view.Loud(start.Title, style.StyleHeading), view.Say("", "")}
+	const title = "shijimi"
+	var hints []view.Hint
+	rows := []style.Span{view.Loud(title, style.StyleHeading), view.Say("", "")}
 	for _, key := range []string{
 		"help.vs.openfile", "help.vs.palette", "help.vs.tree", "help.vs.diffpr", "help.vs.diffhead", "help.vs.terminal", "help.vs.quit",
 	} {
 		for _, h := range a.hintsIn(msg.T(key)) {
-			start.Keys = append(start.Keys, h)
+			hints = append(hints, h)
 			rows = append(rows, view.Say(cells.Fit(h.Key, 14)+h.Name, style.StyleDim))
 		}
 	}
@@ -316,6 +317,7 @@ func (a *Core) welcomeView(r PaneRoom) view.Text {
 		s.Text = ansi.Truncate(strings.Repeat(" ", pad)+s.Text, r.Cols, "…")
 		lines[top+i].Spans = []style.Span{s}
 	}
+	start := view.Start{Title: title, Keys: hints}
 	return view.Text{
 		ID:     "",
 		Head:   a.titleBar(nil, true),

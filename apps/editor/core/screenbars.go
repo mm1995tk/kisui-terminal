@@ -126,11 +126,12 @@ func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
 	if !dv.Single { // one pane: there is nothing to switch
 		names := []string{a.say(msg.T("gd.layout.split")), a.say(msg.T("gd.layout.unified"))}
-		choice := view.Choice{Names: names, On: 1, Press: PressSplit}
+		on := 1
 		if a.Gd.Split {
-			choice.On = 0
+			on = 0
 		}
 		bar.Right = []style.Span{view.Button(view.Say(" ["+strings.Join(names, " ⇄ ")+"]", style.StyleDim), PressSplit)}
+		choice := view.Choice{Names: names, On: on, Press: PressSplit}
 		bar.Choice = &choice
 	}
 	return bar

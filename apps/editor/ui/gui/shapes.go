@@ -45,11 +45,15 @@ func barOf(b core.Bar) *bar {
 	if b.Empty() {
 		return nil
 	}
-	out := bar{Left: spansOf(b.Left), Short: spansOf(b.Short), Tail: spansOf(b.Tail), Right: spansOf(b.Right), Bg: b.Bg, Shrink: b.Shrink, Give: b.Give, Keys: hintsOf(b.Keys), Choice: nil}
-	if c := b.Choice; c != nil {
-		ch := choice{Names: c.Names, On: c.On, Do: c.Press}
-		out.Choice = &ch
+	out := bar{Left: spansOf(b.Left), Short: spansOf(b.Short), Tail: spansOf(b.Tail), Right: spansOf(b.Right), Bg: b.Bg, Shrink: b.Shrink, Give: b.Give, Keys: hintsOf(b.Keys), Choice: choiceOf(b.Choice)}
+	return &out
+}
+
+func choiceOf(c *core.Choice) *choice {
+	if c == nil {
+		return nil
 	}
+	out := choice{Names: c.Names, On: c.On, Do: c.Press}
 	return &out
 }
 
