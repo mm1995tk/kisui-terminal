@@ -45,7 +45,7 @@ export type PaneResize = ReturnType<typeof createPaneResize>;
 export function createPaneResize(deps: {
   store: KeyValueStore | undefined;
   /** タブの段の高さの元の上限（設定の [gui.sidebar] tabs-height。サイドバーの高さに対する %）。無ければ 40 */
-  tabsHeight: number | undefined;
+  tabsHeight: Accessor<number | undefined>;
   els: WindowEls;
   /** サイドバーの行（ワークスペースの並び） */
   rows: Accessor<Row[]>;
@@ -174,7 +174,7 @@ export function createPaneResize(deps: {
   }
 
   /** タブの段の高さの今の値（%）。境目で決めていればその高さ、決めていなければ上限（設定の [gui.sidebar] tabs-height、それも無ければ 40）。 */
-  const tabsPct = () => sizeOf(sizes(), "tabs", deps.tabsHeight);
+  const tabsPct = () => sizeOf(sizes(), "tabs", deps.tabsHeight());
 
   /** 画面に出ているタブの段の高さ（サイドバーの高さに対する %）と、ポインタ 1px あたりの %。段が出ていなければ undefined。 */
   function shownTabs(): { pct: number; perPx: number } | undefined {

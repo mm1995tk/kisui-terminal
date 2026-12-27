@@ -1,7 +1,7 @@
 // 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media/features/media.ts・apps/media/ui/imageView.ts・
-// features/sessions/machineList.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
+// features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
 // ui/main-window/tab-window/terminalWindowKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は terminalWindowKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
@@ -18,6 +18,8 @@ export type Place =
   | "video"
   | "image"
   | "machines"
+  | "settings"
+  | "shortcuts"
   | "list"
   | "bookmarks"
   | "workspaceContext"
@@ -56,6 +58,13 @@ const row = (
   label: string,
   probes: readonly string[] = [keys],
 ): PlaceKeyRow => ({ keys, label, probes });
+
+/** 一覧の行を選ぶキー（選ぶ Dialog と同じ。判定は features/sessions/machineList.ts の pickerKey） */
+const selectRows = (): PlaceKeyRow[] => [
+  row("j k / ↓ ↑", T("place.row.nextPrev"), ["j", "k", "ArrowDown", "ArrowUp"]),
+  row("g G / Home End", T("place.row.firstLast"), ["g", "G", "Home", "End"]),
+  row("Ctrl+J / Ctrl+K", T("place.row.nextPrev"), []),
+];
 
 /** 番号のキー（Workspace switcher で、番号の行を開く） */
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -127,6 +136,38 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("?", T("place.row.keyList"), ["?"]),
     ],
   },
+  // 設定の Dialog（Cmd+,・リーダーの `,`）と、その Shortcut の Dialog。判定は features/settings/keys.ts
+  settings: {
+    title: T("place.settings.title"),
+    lead: T("place.settings.lead"),
+    rows: [
+      ...selectRows(),
+      row("1 2 3 4", T("place.settings.section"), ["1", "2", "3", "4"]),
+      row("h l / ← →", T("place.settings.step"), [
+        "h",
+        "l",
+        "ArrowLeft",
+        "ArrowRight",
+      ]),
+      row("Enter", T("place.settings.choose")),
+      row("d", T("place.settings.reset")),
+      row("R", T("place.settings.restart")),
+      row("Esc", T("place.row.close"), []),
+      row("?", T("place.row.keyList")),
+    ],
+  },
+  shortcuts: {
+    title: T("place.shortcuts.title"),
+    lead: T("place.shortcuts.lead"),
+    rows: [
+      ...selectRows(),
+      row("a", T("place.shortcuts.add")),
+      row("Enter", T("place.shortcuts.choose")),
+      row("d", T("place.shortcuts.remove")),
+      row("Esc", T("place.row.close"), []),
+      row("?", T("place.row.keyList")),
+    ],
+  },
   list: {
     title: T("place.list.title"),
     lead: T("place.list.lead"),
@@ -189,19 +230,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     title: T("place.picker.title"),
     lead: T("place.picker.lead"),
     rows: [
-      row("j k / ↓ ↑", T("place.row.nextPrev"), [
-        "j",
-        "k",
-        "ArrowDown",
-        "ArrowUp",
-      ]),
-      row("g G / Home End", T("place.row.firstLast"), [
-        "g",
-        "G",
-        "Home",
-        "End",
-      ]),
-      row("Ctrl+J / Ctrl+K", T("place.row.nextPrev"), []),
+      ...selectRows(),
       row("Enter", T("place.picker.choose")),
       row("?", T("place.row.keyList")),
       row("Esc", T("place.picker.cancel"), []),
@@ -561,6 +590,8 @@ export function placeKeys(): Record<Place, PlaceKeys> {
  */
 const WINDOW_PLACES = new Set<Place>([
   "machines",
+  "settings",
+  "shortcuts",
   "bookmarks",
   "workspaceContext",
   "picker",

@@ -51,6 +51,7 @@ func Start(t testing.TB, spec apphost.Spec, now func() time.Time) (srv *server.S
 		StartDir:     home,
 		Shell:        "",
 		ReadDefaults: nil,
+		ReadIdleStop: nil,
 		PaneReachAll: nil,
 		Apps:         nil,
 		StatePath:    "",
