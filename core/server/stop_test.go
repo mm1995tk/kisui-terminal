@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
-
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -54,7 +52,7 @@ func startIdleReading(t *testing.T, idle time.Duration, read func() (time.Durati
 		Apps:         nil,
 		StatePath:    "",
 		CwdInterval:  0,
-		Terminal:     terminal.Terminal(),
+		Terminal:     fakeTerminals(),
 		Backends:     filesApps(),
 		ProxyCADir:   "",
 		ProxyRootCAs: nil,

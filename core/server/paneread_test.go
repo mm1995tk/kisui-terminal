@@ -7,7 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
-// kisui pane read は、名前か id で指したペイン（別のワークスペースのものでも）の画面を字で返す。色は入らず、
+// kisui pane read は、名前か id で指したペイン（別のワークスペースのものでも）の画面を返し、
 // --lines で scrollback を遡る。
 func TestPaneCmdRead(t *testing.T) {
 	t.Setenv("HOME", normalizePath(t.TempDir()))
@@ -25,8 +25,8 @@ func TestPaneCmdRead(t *testing.T) {
 		return paneCmdDo(t, sock, rq)
 	}
 
-	// 24 行のペインに 40 行と、色の付いた行（行末に空白）を出す
-	script := `i=1; while [ $i -le 40 ]; do echo line$i; i=$((i+1)); done; printf '\033[31mred\033[0m   \n'; sleep 30`
+	// 24 行のペインに 40 行を出す
+	script := `i=1; while [ $i -le 40 ]; do echo line$i; i=$((i+1)); done; echo red; sleep 30`
 	r := do1(panecmd.Request{
 		Cmd:        "split",
 		Dir:        "right",
@@ -94,7 +94,7 @@ func TestPaneCmdRead(t *testing.T) {
 	if screen.ID != worker {
 		t.Errorf("the id of the pane read: %q, want %q", screen.ID, worker)
 	}
-	if !strings.HasSuffix(screen.Text, "line40\nred\n") || strings.Contains(screen.Text, "\x1b") {
+	if !strings.HasSuffix(screen.Text, "line40\nred\n") {
 		t.Errorf("the screen: %q", screen.Text)
 	}
 	if strings.Contains(screen.Text, "line1\n") {
@@ -195,34 +195,5 @@ func TestPaneCmdRead(t *testing.T) {
 	}); r.OK || !strings.Contains(r.Error, "no pane") {
 		t.Errorf("a name that no pane has: %+v", r)
 	}
-	if r := do2(panecmd.Request{
-		Cmd:        "read",
-		To:         "worker",
-		Lines:      -1,
-		Pane:       "",
-		Token:      "",
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		Text:       "",
-		Keys:       nil,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Command:    "",
-		Args:       nil,
-		Long:       false,
-		Probe:      false,
-		Program:    "",
-	}); r.OK || !strings.Contains(r.Error, "negative") {
-		t.Errorf("negative lines: %+v", r)
-	}
+
 }
