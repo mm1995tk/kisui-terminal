@@ -7,6 +7,7 @@ package explorer
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -342,6 +343,40 @@ func (t *Tree) Reveal(path string) {
 			t.Sel = i
 		}
 	}
+}
+
+// Expanded is the paths of the folders open in the tree.
+func (t *Tree) Expanded() []string {
+	var out []string
+	for _, n := range t.Flat {
+		if n.isDir && n.expanded {
+			out = append(out, n.Path)
+		}
+	}
+	return out
+}
+
+// Restore opens the folders expanded (Expanded), and no other, and puts the
+// cursor on the entry selected. What is gone since is left out.
+func (t *Tree) Restore(expanded []string, selected string) {
+	open := map[string]bool{}
+	for _, p := range expanded {
+		open[p] = true
+	}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if !n.loaded {
+			t.load(n)
+		}
+		for _, c := range n.children {
+			if c.expanded = c.isDir && open[c.Path]; c.expanded {
+				walk(c)
+			}
+		}
+	}
+	walk(t.root)
+	t.flatten()
+	t.Sel = max(0, slices.IndexFunc(t.Flat, func(n *Node) bool { return n.Path == selected }))
 }
 
 // TargetDir is where new files are created: the selected dir, or the

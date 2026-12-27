@@ -44,6 +44,9 @@ func (s *Session) opened(problem string) {
 // Exit ends the session once what was said before it is written.
 func (s *Session) Exit() { s.leaving = true }
 
+// Restart has the program started again once it has ended.
+func (s *Session) Restart(left []byte) { s.again = left }
+
 // ---- the regions ----
 
 // ShowSide shows or hides the side bar.

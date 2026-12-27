@@ -35,8 +35,8 @@ func TestMain(m *testing.M) {
 	if sock := os.Getenv(handoverChildEnv); sock != "" && len(os.Args) == 3 && os.Args[1] == "serve" && os.Args[2] == "--handover" {
 		os.Exit(handoverChild(sock))
 	}
-	if len(os.Args) == 4 && os.Args[1] == "app" && os.Args[2] == fakeAppName { // serve が始めた App（apps_test.go）
-		os.Exit(fakeApp(os.Args[3]))
+	if len(os.Args) >= 4 && os.Args[1] == "app" && os.Args[len(os.Args)-2] == fakeAppName { // serve が始めた App（apps_test.go）
+		os.Exit(fakeApp(os.Args[2:]))
 	}
 	if len(os.Args) == 4 && (os.Args[1] == askInTerm || os.Args[1] == askInNestedPTY) { // ターミナルの中のプログラム（apprun_test.go）
 		os.Exit(askFromTerm(os.Args[1], os.Args[2], os.Args[3]))

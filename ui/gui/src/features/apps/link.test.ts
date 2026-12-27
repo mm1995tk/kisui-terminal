@@ -67,6 +67,10 @@ function fakeSession(kind = "connected") {
       for (const h of [...apps])
         h({ method: "app.exit", params: { ...AT, code, error } });
     },
+    again(pid: number) {
+      for (const h of [...apps])
+        h({ method: "app.again", params: { ...AT, pid } });
+    },
     /** 次の要求（method のはず）を取り出す */
     next(method: string): Asked {
       const a = asked.shift();
@@ -355,6 +359,39 @@ describe("createAppPort", () => {
     assert.deepEqual(log, ["up", { code: 2, error: "panic: boom" }]);
     assert.equal(f.asked.length, 0);
     assert.equal(f.handlers(), 0);
+  });
+
+  it("App が自分を始め直したら、つなぎ直して、前の App に送ったものは捨てる", async () => {
+    const f = fakeSession();
+    const { port, log } = startLog(f);
+    await f.next("app.open").ok(opened(1));
+    port.send(["a"]);
+    await settled();
+    f.asked.length = 0;
+    f.again(2);
+    await f.next("app.open").ok(opened(2));
+    assert.equal(f.asked.length, 0);
+    f.message(5, "m");
+    port.send(["b"]);
+    await settled();
+    assert.deepEqual(f.next("app.send").params.messages, ["b"]);
+    assert.deepEqual(log, ["up", "down", "up", "m"]);
+    f.again(2); // もうつないでいる App の知らせ
+    assert.equal(f.asked.length, 0);
+  });
+
+  it("app.open の返事の前に始め直した知らせは、返事のあとで見る", async () => {
+    const f = fakeSession();
+    const { log } = startLog(f);
+    f.again(2);
+    await f.next("app.open").ok(opened(1)); // 始め直す前の App
+    await f.next("app.open").ok(opened(2));
+    f.again(3);
+    f.again(4); // 続けて始め直した
+    await f.next("app.open").ok(opened(4));
+    await settled();
+    assert.equal(f.asked.length, 0);
+    assert.deepEqual(log, ["up", "down", "up", "down", "up"]);
   });
 
   it("始められなければ、理由を onExit で知らせる", async () => {

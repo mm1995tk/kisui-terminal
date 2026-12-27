@@ -743,7 +743,7 @@ func Main(apps Apps) {
 	}
 	setLang()
 	if len(os.Args) >= 3 && os.Args[1] == "app" {
-		os.Exit(runApp(os.Args[2], os.Args[3:]))
+		os.Exit(runApp(os.Args[2:]))
 	}
 	os.Exit(dispatch(commands, "kisui", os.Args[1:], os.Stdout, os.Stderr))
 }

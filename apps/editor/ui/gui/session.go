@@ -29,6 +29,11 @@ type Host struct {
 	// messages whether there are changes that closing the pane would lose. It is
 	// written when that changes, also while no window is there.
 	Unsaved func(on bool) []byte
+	// Again is the line, with its line end, that asks to start the program again
+	// once it has ended, and to hand left to it (Left). nil: it cannot be asked.
+	Again func(left []byte) []byte
+	// Left is what the program whose place this one takes handed on, or nil.
+	Left []byte
 	// End ends the session as the end of in does.
 	End <-chan os.Signal
 }
@@ -64,6 +69,9 @@ type Session struct {
 	sideClosed bool
 	unsaved    bool // what host.Unsaved was last asked for
 	leaving    bool // the core said that the program may end
+	// again is what the core hands to the program that takes the place of this
+	// one, until it is written; nil = the program just ends.
+	again []byte
 }
 
 // dragging is what the held button of the pointer moves.
@@ -113,7 +121,7 @@ func newSession(host Host) *Session {
 		drag:    noDrag,
 		hover:   noHoverSel(),
 		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false, sideClosed: false,
-		unsaved: false, leaving: false,
+		unsaved: false, leaving: false, again: nil,
 	}
 	s := &session
 	s.forget()
@@ -128,6 +136,10 @@ func (s *Session) start(c *core.Core) {
 	}
 	s.pushLayout()
 	s.update(core.ReleasesReported{On: true})
+	s.update(core.RestartReported{On: s.host.Again != nil})
+	if s.host.Left != nil {
+		s.apply(func() []core.Effect { return c.Resume(s.host.Left) })
+	}
 	s.run([]core.Effect{core.WatchTimer()})
 	if !c.SingleFile() {
 		s.run([]core.Effect{core.WaitLSP{From: c.LspEvents()}})

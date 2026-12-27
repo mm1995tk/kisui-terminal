@@ -232,7 +232,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.diffDid(a.Gd.Command(arg))
 	case "pr":
 		if n, err := strconv.Atoi(strings.TrimPrefix(arg, "#")); err == nil {
-			return a.diffDid(a.Gd.Compare(n))
+			return a.diffDid(a.Gd.Compare(n, RightWork))
 		}
 		return a.prPicker()
 	case "grep", "rg":

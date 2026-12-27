@@ -3,6 +3,7 @@
 // - つながるたびに app.open を送り、返事が来たら onUp を呼ぶ。返事より先に届いたメッセージは、onUp のあとに渡す。
 // - 送ったものは、app.send の返事が来るまで取っておく。返事の前に接続が切れたら（kisui serve の引き継ぎでも切れる）、次の app.open の
 //   received（App が受けた数）から届いた分を知って、残りだけを送り直す。
+// - App が自分を始め直したら（app.again）、つなぎ直したときと同じに app.open を送る。
 // - 受け取ったら app.ack を返す。返さないと、kisui serve は App の出力を読むのをやめる。
 //
 // DOM を使わないので node --test で確かめられる。
@@ -230,6 +231,13 @@ class AppLink {
     if (this.phase !== "up") return;
     if (e.method === "app.exit") {
       this.end({ code: e.params.code, error: e.params.error });
+      return;
+    }
+    if (e.method === "app.again") {
+      // App が新しい版で始め直した。つなぎ直したときと同じに、全部をもらい直す（もうそれにつないでいれば、何もしない）
+      if (e.params.pid === this.pid) return;
+      this.down();
+      void this.open();
       return;
     }
     try {

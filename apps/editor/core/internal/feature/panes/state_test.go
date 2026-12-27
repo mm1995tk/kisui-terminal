@@ -300,3 +300,19 @@ func TestRecent(t *testing.T) {
 	s.Settle()
 	recent(s)
 }
+
+// Beside splits with the file that is shown staying the focused one.
+func TestBeside(t *testing.T) {
+	s := opened(3)
+	s.Beside(1, 0)
+	s.Settle()
+	if want(t, s, []int{1, 2, 3}, 3, 1, 0); !s.IsSplit() {
+		t.Error("not split")
+	}
+	s = opened(3)
+	s.Beside(3, 1) // the same file is never in both
+	s.Settle()
+	if want(t, s, []int{1, 2, 3}, 3, 0, 1); !s.IsSplit() {
+		t.Error("not split")
+	}
+}

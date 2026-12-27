@@ -176,7 +176,7 @@ func cover(t *testing.T, from string, w *appWindow, term string) (p *waiter, fil
 }
 
 func envAsk(name string) fakeAsk {
-	return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil}
+	return fakeAsk{Echo: nil, Env: name, Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: "", Child: false, Unsaved: nil, Again: ""}
 }
 
 // ターミナルの場所に出した App：頼んだプログラムの引数・フォルダ・環境変数で始まり（名乗るための変数は抜ける）、どのターミナルを
@@ -230,7 +230,7 @@ func TestAppOverTerminalClosed(t *testing.T) {
 	endedWith(t, file, "0")
 
 	p, _ = cover(t, from, w, term)
-	crash := fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil}
+	crash := fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil, Again: ""}
 	w.send(crash)
 	w.waitExit()
 	p.waits()
@@ -368,7 +368,7 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 	if !slices.ContainsFunc(info.Extras, func(e extraPane) bool { return e.ID == w.id && e.Over == term }) {
 		t.Errorf("the panes after the handover: %+v", info.Extras)
 	}
-	w2.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil})
+	w2.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil, Again: ""})
 	w2.waitExit()
 
 	handOver(t, w2.c, sock)
@@ -388,4 +388,23 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 	handOver(t, w3.c, sock)
 	p.c.Close()
 	endedWith(t, file, "0")
+}
+
+// ターミナルの場所に出した App が始め直しても、頼んだプログラムは待ち続け、新しい App が終わったら終了コードを受け取る。
+func TestAppOverTerminalAgain(t *testing.T) {
+	_, _, w, term, from := overServer(t)
+	p, _ := cover(t, from, w, term)
+	w.send(again(`{"n":1}`))
+	w.waitAgain(1)
+	p.waits()
+	w.open()
+	w.send(envAsk("FROM_SHELL"))
+	if got := w.waitReplies(1); got[0].Env != "FROM_SHELL=yes" {
+		t.Errorf("the environment of the app that started again: %q", got[0].Env)
+	}
+	if got := w.left(); got != `{"n":1}` {
+		t.Errorf("the new app got %q", got)
+	}
+	w.send(exitWith(0))
+	p.result(0, "")
 }

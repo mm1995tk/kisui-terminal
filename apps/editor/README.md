@@ -258,7 +258,7 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 | `Space v` | Review menu (when comparing with the base of a pull request) |
 | `Space w` | Window: `v` split the editor in two side by side, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
 | `Space o` | Settings: `t` switch the theme, `r` reload the config files |
-| `Space q` | Quit: `q` quit (not while files have unsaved changes), `Q` quit without saving, `w` save all and quit |
+| `Space q` | Quit: `q` quit (not while files have unsaved changes), `Q` quit without saving, `w` save all and quit, `r` restart in the newest version (only in a pane of kisui-terminal) |
 | `Space ?` | Command palette |
 
 ### Insert mode

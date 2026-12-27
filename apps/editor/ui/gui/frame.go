@@ -44,6 +44,10 @@ func (s *Session) frame() []byte {
 		s.unsaved = on
 		out = s.host.Unsaved(on)
 	}
+	if s.again != nil {
+		out = append(out, s.host.Again(s.again)...)
+		s.again = nil
+	}
 	if !s.attached {
 		return out
 	}

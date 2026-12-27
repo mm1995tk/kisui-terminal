@@ -83,7 +83,7 @@ export type ToDetached =
   | { kind: "reply"; id: number; client: string; error: ErrorObject }
   /** ターミナルの通知（term.output・term.exit・term.title）。そのタブのターミナルのものだけ */
   | ({ kind: "event" } & TermEvent)
-  /** App の通知（app.message・app.exit）。そのタブの App のものだけ */
+  /** App の通知（app.message・app.exit・app.again）。そのタブの App のものだけ */
   | ({ kind: "app" } & AppEvent)
   /** そのマシンにつなぎ直した。画面の状態を取り直す */
   | { kind: "connected" };

@@ -31,6 +31,11 @@ type SystemPort interface {
 	OpenURL(u URLToOpen)
 	// Exit says the program may end.
 	Exit()
+	// Restart is told before Exit when the program is to start again, in the
+	// version that is installed by then: left is what the core of the new one is
+	// to go on from (Core.Resume). Only a UI that said it can (RestartReported) is
+	// asked.
+	Restart(left []byte)
 }
 
 // PanesPort opens, closes and resizes the regions of the screen.
@@ -106,6 +111,7 @@ type nopPort struct{}
 func (nopPort) WriteClipboard(string)     {}
 func (nopPort) OpenURL(URLToOpen)         {}
 func (nopPort) Exit()                     {}
+func (nopPort) Restart([]byte)            {}
 func (nopPort) ShowSide(bool)             {}
 func (nopPort) ShowTerm(bool)             {}
 func (nopPort) DragBorder(ResizeTarget)   {}

@@ -10,13 +10,13 @@ export interface AppEnd {
 
 export interface AppHandlers {
   /**
-   * App とつながった（始めた・動いているものにつないだ・つなぎ直した）。つながっていない間に App が送ったものは届かないので、
+   * App とつながった（始めた・動いているものにつないだ・つなぎ直した・App が自分を新しい版で始め直した）。つながっていない間に App が送ったものは届かないので、
    * 呼ばれるたびに、App に全部をもらい直す
    */
   onUp(): void;
   /** App が送ったメッセージ。送った順に、まとまって届く */
   onMessages(messages: readonly unknown[]): void;
-  /** 接続が切れた。つなぎ直したら、また onUp が呼ばれる */
+  /** 接続が切れた・App が自分を始め直している。つなぎ直したら、また onUp が呼ばれる */
   onDown(): void;
   /** App が終わった・始められなかった。このあとは何も呼ばれない（もう一度始めるには start し直す） */
   onExit(end: AppEnd): void;
