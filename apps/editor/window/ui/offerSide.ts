@@ -6,7 +6,7 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { PaneSidebar } from "#base/panes/app.ts";
+import type { PaneSidebar } from "#gui/panes/app.ts";
 import { firstTree } from "../features/store.ts";
 import type { View } from "../features/wire.ts";
 import type { EditorUi } from "./context.ts";

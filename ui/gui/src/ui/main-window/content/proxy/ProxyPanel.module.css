@@ -18,7 +18,7 @@
   /* 一覧の列を狭いときにやめる（下の @container）ための、パネルの幅の測り元 */
   container-type: inline-size;
   overflow: hidden;
-  /* 角・影と、いつもダークの色は、Pane の枠（base/panes/pane.css の .pane）と同じ。すき間を空けて並ぶ */
+  /* 角・影と、いつもダークの色は、Pane の枠（ui/gui/src/panes/pane.css の .pane）と同じ。すき間を空けて並ぶ */
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
   color: var(--color-text);

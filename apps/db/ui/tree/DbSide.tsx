@@ -2,7 +2,7 @@
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import type { PaneSidebar } from "#base/panes/app.ts";
+import type { PaneSidebar } from "#gui/panes/app.ts";
 import { DbTree, type DbTreeProps } from "./DbTree.tsx";
 
 /** 接続の木を、サイドバーに出す。 */

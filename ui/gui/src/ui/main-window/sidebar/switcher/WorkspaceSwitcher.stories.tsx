@@ -19,8 +19,8 @@ import { MainWindowLayout } from "../../layout.tsx";
 import { PaneHead } from "../../../components/PaneHead.tsx";
 import { createSwitching } from "./createSwitching.ts";
 import { createSample } from "./switcherSample.ts";
-import "#base/panes/pane.css";
-import "#base/panes/pane-grid.css";
+import "../../../../panes/pane.css";
+import "../../../../panes/pane-grid.css";
 import "./switcher-story.css";
 
 const FILES = [

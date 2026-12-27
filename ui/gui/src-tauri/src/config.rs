@@ -158,7 +158,7 @@ const TABS_HEIGHT_RANGE: std::ops::RangeInclusive<i64> = 10..=90;
 /// `[gui.panes]`。
 #[derive(Deserialize)]
 struct Panes {
-    /// Pane どうしと、Pane と Window の端の間のすき間（px）。書いていなければ画面の元の値（`base/panes/gap.ts`）
+    /// Pane どうしと、Pane と Window の端の間のすき間（px）。書いていなければ画面の元の値（`ui/gui/src/panes/gap.ts`）
     gap: Option<Spanned<i64>>,
 }
 

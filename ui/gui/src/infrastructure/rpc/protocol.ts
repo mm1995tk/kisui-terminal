@@ -4,8 +4,8 @@
 // 生成にしなかった理由：Go 側のメソッドの型はまだ無く（B2 以降）、設計書の表が唯一の元なので。
 // Go 側ができたら、ここと突き合わせるテストを足す。
 
-import type { Layer } from "#base/panes/layer.ts";
-import type { PaneLayout, SplitDir, TreeDir } from "#base/panes/tree.ts";
+import type { Layer } from "../../panes/layer.ts";
+import type { PaneLayout, SplitDir, TreeDir } from "../../panes/tree.ts";
 
 export type { PaneLayout, SplitDir, TreeDir };
 
@@ -433,7 +433,7 @@ export interface Requests {
     result: Record<string, never>;
   };
   /**
-   * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（base/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
+   * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（ui/gui/src/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
    * layout.swap と同じく、Main Window の apps/terminal/features/layouts.ts が答える（kisui serve には送らない）
    */
   "layout.resize": {

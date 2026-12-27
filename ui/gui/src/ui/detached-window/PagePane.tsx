@@ -2,7 +2,7 @@
 // URL バーなどの部品は、まだ無い（Main Window にある）。
 import { createEffect, onCleanup, onMount, type JSX } from "solid-js";
 
-import type { PaneView } from "#base/panes/app.ts";
+import type { PaneView } from "../../panes/app.ts";
 import {
   PAGE_INSET,
   pageRadius,

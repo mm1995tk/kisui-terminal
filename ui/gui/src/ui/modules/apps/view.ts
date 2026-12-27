@@ -2,7 +2,7 @@
 
 import type { Component } from "solid-js";
 
-import type { PaneSidebar } from "#base/panes/app.ts";
+import type { PaneSidebar } from "../../../panes/app.ts";
 import type {
   AppPort,
   AppTerminalAct,
@@ -64,7 +64,7 @@ export interface AppViewProps {
   closeRef: (close: (() => CloseAnswer) | undefined) => void;
   /**
    * 最初の画面を描けたら呼ぶ（何度呼んでもよい）。それまでは、前に出していた Tab を見せておく。呼ばないと、DRAWN_TIMEOUT_MS
-   * （base/panes/app.ts）だけ待つ
+   * （ui/gui/src/panes/app.ts）だけ待つ
    */
   onDrawn: () => void;
   /** ペインの名前（読み上げに使う） */

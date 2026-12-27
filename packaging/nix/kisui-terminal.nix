@@ -33,8 +33,6 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
-      # Pane の土台（どの App でも使う画面の部品と規則）
-      ../../base
       # Tab に並べる App（apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/testFiles.ts
