@@ -66,10 +66,10 @@ var (
 	errNoMachineName = errors.New("the name of the machine is empty")
 )
 
-// paneRelayStart は、ペイン t の --machine の付いた rq を GUI に中継させ、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
+// paneRelayStart は、ペイン p の --machine の付いた rq を GUI に中継させ、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // GUI には、頼んだペインの id（pane）と、open-tab なら作るタブに持たせる系譜（ancestry）も渡す。相手のマシンの serve は、
 // それで届く範囲を決める（panereach.go）。どのマシンのペインかは、GUI がこの接続の serverId から決める（ここで言う値は信じない）。
-func (s *Server) paneRelayStart(t *terminal, rq panecmd.Request) (panecmd.Reply, error) {
+func (s *Server) paneRelayStart(p *pane, rq panecmd.Request) (panecmd.Reply, error) {
 	machine := strings.TrimSpace(rq.Machine)
 	if machine == "" {
 		return panecmd.Reply{}, errNoMachineName
@@ -115,9 +115,9 @@ func (s *Server) paneRelayStart(t *terminal, rq panecmd.Request) (panecmd.Reply,
 	default:
 		return panecmd.Reply{}, fmt.Errorf("%q does not take a machine", rq.Cmd)
 	}
-	params := map[string]any{"machine": machine, "request": out, "pane": t.id}
+	params := map[string]any{"machine": machine, "request": out, "pane": p.id}
 	if rq.Cmd == "open-tab" {
-		params["ancestry"] = s.lineage(t)
+		params["ancestry"] = s.lineage(p)
 	}
 	// 待つのをやめたら（時間切れ・頼んだコマンドが切れた）、GUI に取り下げを知らせる（人に聞いている Window を閉じさせる）
 	withdraw := func(id string) { s.notifyOwner("pane.relayCancel", map[string]any{"id": id}) }

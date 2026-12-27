@@ -259,7 +259,11 @@ func TestAppOverTerminalUnsaved(t *testing.T) {
 	if e, ok := errors.AsType[*rpc.Error](closePane(false)); !ok || string(e.Data) != `{"reason":"unsaved"}` {
 		t.Errorf("closing the pane: %v", e)
 	}
-	if _, err := srv.ws.closeByName(term); !errors.Is(err, errPaneUnsaved) || len(w.panes()) != 1 {
+	over, err := srv.panes.get(term)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.ws.closePane(over); !errors.Is(err, errPaneUnsaved) || len(w.panes()) != 1 {
 		t.Errorf("closing the terminal: %v, panes %v", err, w.panes())
 	}
 	p.waits()

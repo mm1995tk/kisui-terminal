@@ -43,10 +43,10 @@ var (
 	errNoPaneName      = errors.New("the name of the pane is empty")
 )
 
-// paneOpenStart は kisui pane open。頼んだペイン t から、rq.Workspace の名前の GUI のワークスペースに、rq.Argv（空ならシェル）を
+// paneOpenStart は kisui pane open。頼んだペイン p から、rq.Workspace の名前の GUI のワークスペースに、rq.Argv（空ならシェル）を
 // rq.Cwd で動かすタブを足すよう GUI に頼み、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // 名前・コマンド・フォルダは、GUI に頼む前にここで確かめる（作るときに serve がもう一度確かめる）。
-func (s *Server) paneOpenStart(t *terminal, rq panecmd.Request) (panecmd.Reply, error) {
+func (s *Server) paneOpenStart(p *pane, rq panecmd.Request) (panecmd.Reply, error) {
 	// ワークスペースの名前の決まりは、ペインの名前と同じ（wsManager.rename と同じく cleanPaneName で確かめる）
 	ws, err := cleanPaneName(rq.Workspace)
 	if err != nil {
@@ -66,9 +66,9 @@ func (s *Server) paneOpenStart(t *terminal, rq panecmd.Request) (panecmd.Reply, 
 	if name == "" {
 		return panecmd.Reply{}, errNoPaneName
 	}
-	s.terms.nameMu.Lock()
-	err = s.terms.checkNameLocked(name, "")
-	s.terms.nameMu.Unlock()
+	s.panes.nameMu.Lock()
+	err = s.panes.checkNameLocked(name, "")
+	s.panes.nameMu.Unlock()
 	if err != nil {
 		return panecmd.Reply{}, err
 	}
@@ -78,12 +78,10 @@ func (s *Server) paneOpenStart(t *terminal, rq panecmd.Request) (panecmd.Reply, 
 			return panecmd.Reply{}, fmt.Errorf("not a folder: %s", dir)
 		}
 	} else {
-		t.mu.Lock()
-		dir = t.cwd
-		t.mu.Unlock()
+		dir = p.term.lastCwd()
 	}
 	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。panereach.go）
-	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(t)}
+	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(p)}
 	if rq.New {
 		params["new"] = true
 	}

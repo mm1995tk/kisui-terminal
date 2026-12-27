@@ -92,6 +92,7 @@ type Server struct {
 	lastClient time.Time // 最後に GUI がつながっていた時刻。ゼロなら一度も無い
 	owner      *session  // いま受けつけている GUI（session.hello を済ませた最新の接続）。無ければ nil
 	wg         sync.WaitGroup
+	panes      *paneTable
 	terms      *termManager
 	ws         *wsManager
 	rev        int64                             // サーバー全体の版（mu で守る）
@@ -194,6 +195,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		lastClient: time.Time{},
 		owner:      nil,
 		wg:         sync.WaitGroup{},
+		panes:      nil,
 		terms:      nil,
 		ws:         nil,
 		rev:        0,
@@ -209,6 +211,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		adopted:    nil,
 		leaveOnce:  sync.Once{},
 	}
+	srv.panes = newPaneTable()
 	srv.terms = newTermManager(srv)
 	srv.ws = newWSManager(srv)
 	srv.backends = newBackends(srv)
@@ -523,7 +526,7 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			LastClientAt: s.lastClientAt(),
 			IdleStopAt:   s.idleStopAt(),
 			Workspaces:   s.ws.count(),
-			Terminals:    s.terms.count(),
+			Terminals:    s.panes.count(),
 		}, nil
 	}
 	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)
