@@ -419,14 +419,19 @@ func (t *terminal) flush() {
 	defer t.sendMu.Unlock()
 	for {
 		t.mu.Lock()
-		// 範囲は ack 済みか、リングに残っている先頭のどちらか進んだ方から数える。溢れて捨てられた分は
-		// GUI が受け取れず ack も進められないので、ack だけを基準にすると永久に止まる。
-		// 捨てられた分は seq が飛んで届くので、GUI は欠けを知って term.attach で取り直せる。
-		base := max(t.acked, t.oldest())
-		from, data := t.ringBytes(t.sent, min(t.total, base+ackWindow, t.sent+chunkSize))
-		// 溢れて捨てられた分は送れないので、送った扱いにして先へ進む。
+		// GUI がまだ処理していない分が範囲いっぱいなら、リングが溢れても送らない。ここで捨てられた分を飛ばして送り続けると、
+		// 出力が GUI より速い間（yes など）は範囲が効かず、GUI に溜まり続けて、打ったキーや session.ping の返事が何秒も遅れる。
+		if t.sent-t.acked >= ackWindow {
+			t.mu.Unlock()
+			return
+		}
+		// 溢れて捨てられた分は送れないので、受け取ったことにして、残っている先頭から送る。seq が飛んで届くので、GUI は欠けを
+		// 知って term.attach で取り直す（そのとき sent と acked が今の位置にそろう）。
+		if oldest := t.oldest(); oldest > t.sent {
+			t.sent, t.acked = oldest, oldest
+		}
+		from, data := t.ringBytes(t.sent, min(t.total, t.acked+ackWindow, t.sent+chunkSize))
 		if len(data) == 0 {
-			t.sent = max(t.sent, from)
 			t.mu.Unlock()
 			return
 		}
