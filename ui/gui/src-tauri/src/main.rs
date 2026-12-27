@@ -39,6 +39,7 @@ mod favicon;
 mod first_responder;
 mod install;
 mod locate;
+mod machine_host;
 mod mascot;
 mod media_permission;
 mod menu;
@@ -481,6 +482,7 @@ fn main() {
             let askpass = AskpassServer::start(app.handle().clone())?;
             // リモートのマシンの localhost の URL を開く中継（open_url.rs・relay.rs）
             app.manage(open_url::Forwards::new(Arc::clone(&askpass)));
+            app.manage(machine_host::MachineHosts::default());
             // パスキーのときに外のブラウザへ移り、Cookie を写して戻る受け口（passkey.rs）
             passkey::setup(app.handle(), config::load_default().ok().as_ref());
             app.manage(AppState {
@@ -538,6 +540,7 @@ fn main() {
             detached_term::detached_term_deliver,
             open_url::open_url_external,
             open_url::browser_resolve_url,
+            machine_host::browser_machine_hosts,
             browser::browser_open,
             browser::browser_bounds,
             browser::browser_visible,

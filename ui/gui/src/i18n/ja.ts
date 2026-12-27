@@ -247,6 +247,8 @@ export const ja: Record<Key, string> = {
   "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
   "err.url.otherMachine":
     "リモートのマシンのプログラムが開けるのは、そのマシンの localhost だけです: {url}",
+  "err.url.fromPage":
+    "ページの中からは、リモートのマシンの localhost を開けません: {url}（開くなら、URL バーに入れてください）",
   "err.url.proxyMachine":
     "このタブは自分のマシンの通信を記録しているので、ほかのマシンの localhost は開けません: {url}（新しいタブで開いてください）",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",

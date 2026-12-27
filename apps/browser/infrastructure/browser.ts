@@ -24,6 +24,8 @@ export const tauriBrowser: BrowserOs = {
     }),
   resolveTabUrl: (target, url) =>
     invoke("browser_resolve_url", { target, url }),
+  tellMachineHosts: (hosts, localAliases) =>
+    invoke("browser_machine_hosts", { hosts, localAliases }),
   moveTab: (tab, b) => invoke("browser_bounds", { tab, ...b }),
   showTabView: (tab, visible) => invoke("browser_visible", { tab, visible }),
   focusTab: (tab) => invoke("browser_focus", { tab }),
@@ -64,6 +66,10 @@ export const tauriBrowser: BrowserOs = {
     listen<{ tab: string; back: boolean; forward: boolean }>(
       "browser-history",
       (e) => h(e.payload),
+    ),
+  onTabRefused: (h) =>
+    listen<{ tab: string; url: string }>("browser-refused", (e) =>
+      h(e.payload),
     ),
   onTabEscape: (h) =>
     listen<{ tab: string }>("browser-escape", (e) => h(e.payload)),

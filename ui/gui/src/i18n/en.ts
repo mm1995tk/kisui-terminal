@@ -245,6 +245,8 @@ export const en = {
   "err.url.scheme": "Only http and https URLs can be opened: {url}",
   "err.url.otherMachine":
     "A program on a remote machine can open only the localhost of its own machine: {url}",
+  "err.url.fromPage":
+    "A page cannot open the localhost of a remote machine by itself: {url} (to open it, enter it in the URL bar)",
   "err.url.proxyMachine":
     "This tab is recording the traffic of its own machine, so it cannot open the localhost of another machine: {url} (open it in a new tab)",
   "err.url.openWindow": "Could not open the URL in a Detached Window",

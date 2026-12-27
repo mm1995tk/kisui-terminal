@@ -71,6 +71,14 @@ export interface BrowserOs {
    */
   resolveTabUrl(target: string, url: string): Promise<string>;
   /**
+   * ホストに書くマシンの名前（machineHost.ts）と、手元のマシンの通信を記録しているタブの別名の土台（loopback.ts）を殻に渡す。
+   * ページが自分でほかのマシンの localhost を開こうとしたら、殻が断る（machine_host.rs）。
+   */
+  tellMachineHosts(
+    hosts: readonly { name: string; target: string }[],
+    localAliases: readonly string[],
+  ): Promise<void>;
+  /**
    * タブの位置と大きさを合わせる。Window の形が変わったときは、殻（macOS）が、次にこれを呼ぶまで、自分でページを追従させる
    * （同じ場所を送り直さなくてよい。#442）。
    */
@@ -156,6 +164,8 @@ export interface BrowserOs {
   onTabHistory(
     h: (e: { tab: string; back: boolean; forward: boolean }) => void,
   ): Promise<Off>;
+  /** ページが開こうとした URL を、殻が断った（tellMachineHosts）。ページは前のまま。iframe の中のこともある。 */
+  onTabRefused(h: (e: { tab: string; url: string }) => void): Promise<Off>;
   /** ページにキーがある間に、修飾キーの無い Esc が押された（#449）。ページにも届く。読み込み中なら止めるのは画面が決める。 */
   onTabEscape(h: (e: { tab: string }) => void): Promise<Off>;
   /** ページにキーが来た（ページを押した・画面がキーを向けた。#753）。並べているほかの Pane から、キーの行き先の印を移すのに使う。 */
