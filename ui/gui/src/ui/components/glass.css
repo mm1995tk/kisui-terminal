@@ -125,29 +125,37 @@ html[data-appearance="light"] :is([data-glass="on"], [data-glass="bar"]) {
   text-shadow: none;
 }
 
-/* マシンの色で字や丸を描くときは、--machine-color ではなく --machine-ink を使う。明るい面の上では、色合いを残したまま暗く、濃くして、
-   読めて見分けも付くようにする */
+/* マシンの色は、--machine-color ではなく、使い道ごとの次の値で読む。明るい面（ライト）では、字は暗く、地は明るくする
+   - --machine-ink：字や丸を描く色。明るい面の上では、色合いを残したまま暗く、濃くして、読めて見分けも付くようにする
+   - --machine-tint：面に混ぜる・字の下に敷く色。色合いは残し、上に置く字が読める明るさにする
+   - --machine-text：--machine-tint を混ぜた地の上の字
+   - --machine-head-mix・--machine-tag-mix：Pane の上の端の帯と、名前の札に、--machine-tint を混ぜる割合（pane-head.css） */
 [data-glass] [style*="--machine-color"],
 [data-glass][style*="--machine-color"] {
   --machine-ink: var(--machine-color);
+  --machine-tint: oklch(
+    from var(--machine-color) var(--glass-tint-lightness) calc(c * 1.4) h
+  );
+  --machine-text: color-mix(
+    in oklab,
+    var(--machine-color) 50%,
+    var(--glass-text)
+  );
+  --machine-head-mix: var(--pane-head-tint);
+  --machine-tag-mix: var(--pane-head-tag-tint);
 }
 html[data-appearance="light"] [data-glass] [style*="--machine-color"],
 html[data-appearance="light"] [data-glass][style*="--machine-color"] {
   --machine-ink: oklch(
     from var(--machine-color) var(--glass-ink-lightness) calc(c * 1.5) h
   );
-}
-
-/* マシンの色を、面に混ぜる・面の上に敷くときは、--machine-tint を使う。色合いは残し、上に置く字が読める明るさにした色 */
-[data-glass] [style*="--machine-color"],
-[data-glass][style*="--machine-color"] {
-  --machine-tint: light-dark(
-    oklch(
-      from var(--machine-color) var(--glass-tint-lightness-on-light)
-        calc(c * 1.7) h
-    ),
-    oklch(from var(--machine-color) var(--glass-tint-lightness) calc(c * 1.4) h)
+  --machine-tint: oklch(
+    from var(--machine-color) var(--glass-tint-lightness-on-light) calc(c * 1.7)
+      h
   );
+  --machine-text: var(--machine-ink);
+  --machine-head-mix: var(--pane-head-tint-on-light);
+  --machine-tag-mix: var(--pane-head-tint-on-light);
 }
 
 /* 選んでいる行・確かめている行では、丸は元の色、字はほかの字と同じ白 */

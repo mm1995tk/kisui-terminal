@@ -19,17 +19,10 @@
 
 /* マシンの Pane の帯は、面にマシンの色をうっすら混ぜる。離れて見ても、どのマシンの Pane かを見分けられるようにする */
 .pane-head[style*="--machine-color"] {
-  --glass-bar-tone: light-dark(
-    color-mix(
-      in srgb,
-      var(--machine-tint) var(--pane-head-tint-on-light),
-      var(--pane-head-face)
-    ),
-    color-mix(
-      in srgb,
-      var(--machine-tint) var(--pane-head-tint),
-      var(--pane-head-face)
-    )
+  --glass-bar-tone: color-mix(
+    in srgb,
+    var(--machine-tint) var(--machine-head-mix),
+    var(--pane-head-face)
   );
 }
 
@@ -46,24 +39,14 @@
   padding: 0 var(--space-10) 0 var(--space-8);
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: light-dark(
-    color-mix(
-      in srgb,
-      var(--machine-tint) var(--pane-head-tint-on-light),
-      var(--pane-head-tag-face)
-    ),
-    color-mix(
-      in srgb,
-      var(--machine-tint) var(--pane-head-tag-tint),
-      var(--pane-head-tag-face)
-    )
+  background: color-mix(
+    in srgb,
+    var(--machine-tint) var(--machine-tag-mix),
+    var(--pane-head-tag-face)
   );
   box-shadow: inset 0 0 0 0.5px
     color-mix(in srgb, var(--machine-ink) 60%, transparent);
-  color: light-dark(
-    var(--machine-ink),
-    color-mix(in oklab, var(--machine-ink) 50%, var(--glass-text))
-  );
+  color: var(--machine-text);
   font-weight: var(--weight-strong);
   text-overflow: ellipsis;
 }
