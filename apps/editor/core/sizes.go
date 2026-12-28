@@ -20,6 +20,9 @@ type Sizes struct {
 	// PopupPad is the rows that the frame, the title and the keys of a popup take
 	// in this UI beyond those they take in a terminal.
 	PopupPad int
+	// PopupPadCols is the cells that the frame of a popup as wide as its pane takes
+	// beside its text in this UI, beyond those it takes in a terminal.
+	PopupPadCols int
 }
 
 // SetSizes takes the sizes the UI gave. A new screen size makes the scroll

@@ -96,9 +96,13 @@
   flex: none;
 }
 
-/* 桁で並べない所では、全角の字の間を広げない */
+/* 桁で並べない所では、全角の字の間を広げず、1 文字ずつの箱もやめて、字を続けて並べる */
 .ed-frame .ed-wide:not(.ed-mono *) {
   letter-spacing: 0;
+}
+
+.ed-frame .ed-box:not(.ed-mono *) {
+  display: inline;
 }
 
 .ed-mono {

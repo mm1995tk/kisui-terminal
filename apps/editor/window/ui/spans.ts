@@ -3,7 +3,7 @@
 
 import { apart, runsOf, type Run } from "../features/cells.ts";
 import type { Span } from "../features/wire.ts";
-import { inCols, oddWidths } from "./cellSize.ts";
+import { inCols, isOddWidth } from "./cellSize.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */
 export function colorOf(
@@ -14,13 +14,11 @@ export function colorOf(
   return name.startsWith("#") ? name : colors[name];
 }
 
-let odd: ((c: string) => boolean) | undefined;
-
 /** s の文字を、幅の決まった区間に分けて el に入れる。 */
 function fill(el: HTMLElement, s: Span): void {
   const runs: Run[] =
     s.w === undefined
-      ? apart(runsOf(s.s), (odd ??= oddWidths()))
+      ? apart(runsOf(s.s), isOddWidth)
       : [{ kind: "box", s: s.s, w: s.w }];
   if (runs.every((r) => r.kind === "plain")) {
     el.textContent = s.s;

@@ -23,7 +23,12 @@ export function FieldView(props: { field: Field }): JSX.Element {
   /** この欄に打ちかけている字 */
   const typing = () => (props.field.focused ? ui.typed() : undefined);
   const parts = () => fieldParts(props.field, !!typing());
+  /** 字を桁にそろえて描くか。shj が桁で折り返す、2 行以上の欄だけ */
+  const grid = () => props.field.rows > 1;
   const spot: CaretField = {
+    get grid() {
+      return grid();
+    },
     get box() {
       return box;
     },
@@ -36,7 +41,9 @@ export function FieldView(props: { field: Field }): JSX.Element {
       el.replaceChildren();
       s.split("\n").forEach((line, i) => {
         if (i > 0) el.append("\n");
-        el.append(...ui.spans().all([{ s: line }]));
+        // 1 行の欄は、打つ所と同じく、字を続けて並べる。1 文字ずつ桁の箱に入れると、確定したときに字の間が変わる
+        if (grid()) el.append(...ui.spans().all([{ s: line }]));
+        else if (line) el.append(line);
       });
     };
     put(before, p.before);
@@ -62,7 +69,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
       data-focused={props.field.focused ? "" : undefined}
       data-hint={parts().hint ? "" : undefined}
       data-typing={typing() && !typing()!.sent ? "" : undefined}
-      data-rows={props.field.rows > 1 ? "" : undefined}
+      data-rows={grid() ? "" : undefined}
       style={{
         "--ed-field-rows": props.field.rows,
         // 終わりのカーソルの分、1 桁広くする

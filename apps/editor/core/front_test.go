@@ -90,7 +90,7 @@ func (f *testFront) sizes() Sizes {
 		EditRows:     f.editRows(),
 		EditorCols:   f.rightW(),
 		TextCols:     f.rightW(),
-		DiffBaseCols: 0, PopupPad: 0,
+		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 	}
 }
 

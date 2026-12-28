@@ -6,6 +6,7 @@
 // 桁の幅に、CSS の単位 ch は使わない。画面の大きさ（ページの zoom）を等倍から変えると、ch に倍率を 2 回掛ける WebKit があり（macOS の
 // WKWebView）、桁で置いたものが字からずれる。測った px は、どの WebKit でも 1 回だけ掛かる。
 
+import { runsOf } from "../features/cells.ts";
 import type { Cell } from "../features/geometry.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 
@@ -85,21 +86,45 @@ export function fitCell(host: HTMLElement, cell: Cell): () => void {
 }
 
 /**
- * 全角の文字の送り幅が、基準の字と違うかを答える関数を作る。別の代わりの字で出る文字（ハングル、まれな漢字など）が当たる。
- * 行を作りながら聞くので、画面のレイアウトを動かさない canvas で測り、文字ごとに覚える。
+ * 全角の文字の送り幅が、基準の字よりどれだけ狭いか（px）を答える関数を作る。0 でないのは、macOS のかなや、別の代わりの字で出る
+ * 文字（ハングル、まれな漢字など）。行を作りながら聞くので、画面のレイアウトを動かさない canvas で測り、文字ごとに覚える。
  */
-export function oddWidths(): (c: string) => boolean {
+function shortfalls(): (c: string) => number {
   const ctx = document.createElement("canvas").getContext("2d");
-  if (!ctx) return () => false;
+  if (!ctx) return () => 0;
   ctx.font = `${TERM_FONT_SIZE}px ${MONO_FONT_FAMILY}`;
   const usual = ctx.measureText(FULL_SAMPLE).width;
-  const known = new Map<string, boolean>();
+  const known = new Map<string, number>();
   return (c) => {
-    let odd = known.get(c);
-    if (odd === undefined) {
-      odd = Math.abs(ctx.measureText(c).width - usual) > 0.01;
-      known.set(c, odd);
+    let short = known.get(c);
+    if (short === undefined) {
+      short = usual - ctx.measureText(c).width;
+      if (Math.abs(short) <= 0.01) short = 0;
+      known.set(c, short);
     }
-    return odd;
+    return short;
   };
+}
+
+let shortfall: ((c: string) => number) | undefined;
+const shortOf = (c: string) => (shortfall ??= shortfalls())(c);
+
+/** 全角の文字 c の送り幅が、基準の字と違うか。 */
+export const isOddWidth = (c: string): boolean => shortOf(c) !== 0;
+
+/**
+ * 1 つの字の間しか付けられない所（打つ所）で、text の幅を、桁にそろえて描いたとき（spans.ts）と同じにする字の間（CSS の長さ）。
+ * 送り幅の違う文字が混ざっていれば、違いをならす。
+ */
+export function evenGap(text: string): string {
+  let [all, wide, short] = [0, 0, 0];
+  for (const r of runsOf(text)) {
+    const chars = [...r.s];
+    all += chars.length;
+    if (r.kind !== "wide") continue;
+    wide += chars.length;
+    for (const c of chars) short += shortOf(c);
+  }
+  if (wide === 0) return "normal";
+  return `calc(${wide / all} * var(--ed-wide-gap, 0px) + ${short / all}px)`;
 }

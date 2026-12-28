@@ -533,6 +533,27 @@ func TestComposerPopup(t *testing.T) {
 	}
 }
 
+// Where the frame takes more beside the text, the input and its preview are as
+// much narrower, so that no character lies under the edge of the frame.
+func TestComposerLeavesRoomForItsFrame(t *testing.T) {
+	a := popupCore(t)
+	openers()[view.PopupComposer](a)
+	s := a.sizes
+	s.PopupPadCols = 6
+	a.SetSizes(s)
+	r := popupRoom()
+	r.Main.Rows = 30
+	a.FitPopups(r)
+	p := popupNamed(t, a, view.PopupComposer)
+	want := r.Main.Width - 12
+	if got := p.Fields[0].Cols; got != want {
+		t.Errorf("the input has %d cells, want %d", got, want)
+	}
+	if got := popupText(t, p).View.Cols; got != want {
+		t.Errorf("the preview has %d cells, want %d", got, want)
+	}
+}
+
 // The keys of a popup are beside its line of hints, and the sections of a hover
 // beside its text, not wrapped.
 func TestPopupsHaveTheirParts(t *testing.T) {
