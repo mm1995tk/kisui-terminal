@@ -7,7 +7,7 @@ name: 検査
 #   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/editor/）の同じもの
 #   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj も同じソースから作る）
 #   web-test       … Web 画面の npm test
-# shj（apps/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
+# shj（apps/editor/・cmd/shj・cmd/shijimi と、その release-notes/）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
 # apps/editor/ の Go のコードを App として import する。殻と Web 画面は shj と kisui を同梱するだけなので、検査の結果が変わらない）。
 # main への push では、いつも全部を回す。
 # 自動更新（feature updater）を付けた殻は Nix の版に無いので、build.yml（Nix を使わない）が作る。
@@ -49,10 +49,36 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           only=false
-          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ':!apps/editor' ':!cmd/shj' ':!cmd/shijimi'; then
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ':!apps/editor' ':!cmd/shj' ':!cmd/shijimi' ':!release-notes'; then
             only=true
           fi
           echo "only-shj=$only" | tee -a "$GITHUB_OUTPUT"
+
+  # 使う人から見て変わることが release-notes/ に書いてあるか（書き方は release-notes/README.md）
+  release-note:
+    name: リリースノート
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: scripts/release-notes.mjs のテスト
+        run: node --test scripts/release-notes.test.mjs
+      - name: 書き方と書き忘れを確かめる
+        # bot の PR（依存の更新）には書かせない。コミットの題が Release の説明の「ほかの変更」に載る
+        if: github.event.pull_request.user.type != 'Bot'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        # PR の説明は今のものを読む（イベントの中身だと、説明を直して再実行しても前のまま）
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/body.md"
+          node scripts/release-notes.mjs check --from HEAD^1 --to HEAD --body-file "$RUNNER_TEMP/body.md"
 
   nix:
     needs: changes

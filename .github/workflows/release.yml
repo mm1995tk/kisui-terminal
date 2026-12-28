@@ -2,7 +2,7 @@ name: リリース
 
 # kisui-terminal のリリース。開発の VM の release-gate（AGENTS.md の「リリース」）が週に 1 回、診断を終えたコミットを
 # 入力 ref で渡して起動する。人が起動してもよい。
-# 同じコミットの shijimi-editor（shj）も、npm と shj だけの Release に一緒に出す（shijimi-editor-release.yml）。
+# 同じコミットの shijimi-editor（shj）も、npm に一緒に出す（shijimi-editor-release.yml）。
 #
 #   gh workflow run release.yml --ref main -f bump=<patch|minor|major> -f shj_bump=<patch|minor|major> -f ref=<コミット>
 #
@@ -16,7 +16,7 @@ name: リリース
 # - 同梱する shj は、同じコミットの apps/editor/ から作る。その版は Release の説明に書く。
 # - shj の版は kisui-terminal とは別（apps/editor/internal/buildinfo/VERSION。入力 shj_bump の桁を上げる）。
 #   同じ版のコミットで上げ、タグ shj-v<版> を打ち、ブランチ shj-release（Nix と go install の利用者が追う）をそこへ進める。
-#   shj の中身が前の shj-v<版> から変わっていなければ、shj の版は上げず、shj だけの Release と npm も出さない。
+#   shj の中身が前の shj-v<版> から変わっていなければ、shj の版は上げず、npm にも出さない。GitHub の Release は v<版> の 1 つだけ。
 # - .dmg（macOS の Apple シリコンだけ）・kisui・shj・latest.json を上げるのは build.yml。
 #   Linux のアプリ（AppImage）と macOS の Intel は作らない。
 # - ワークフロー全体を再実行すると、版をもう 1 つ上げてしまう。build が落ちたときは、落ちたジョブだけを再実行する。
@@ -62,7 +62,8 @@ jobs:
       version: ${{ steps.ver.outputs.next }}
       # shj を出さないときは空
       shj_version: ${{ steps.shj.outputs.next }}
-      shj_previous: ${{ steps.shj.outputs.current }}
+      # 前に出した kisui-terminal の Release のタグ。まだ無ければ空
+      previous: ${{ steps.previous.outputs.tag }}
     steps:
       - name: main 以外では実行しない
         if: github.ref != 'refs/heads/main'
@@ -104,6 +105,13 @@ jobs:
             fi
           done
           git switch -q --detach "$sha"
+
+      # タグ v<版> だけがあって Release の無い版（ビルドが落ちたもの）は飛ばしたいので、タグではなく Latest の Release を見る
+      - name: 前に出した版を見つける
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)" >> "$GITHUB_OUTPUT"
 
       - name: 版を上げる
         id: ver
@@ -181,7 +189,6 @@ jobs:
             exit 1
           fi
           echo "$next" > "$VERSION_FILE"
-          echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "next=$next" >> "$GITHUB_OUTPUT"
           echo "shijimi-editor $current から $next に上げてリリースする"
 
@@ -217,18 +224,18 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       tag: v${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.sha }}
+      previous: ${{ needs.prepare.outputs.previous }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN_RELEASE }}
 
-  # shj だけの Release と npm。kisui-terminal のビルドとは別に進み、片方が落ちてももう片方は出る
+  # shj の npm。kisui-terminal のビルドとは別に進み、片方が落ちてももう片方は出る
   shj:
     needs: prepare
     if: needs.prepare.outputs.shj_version != ''
     permissions:
-      contents: write
+      contents: read
       # npm の Trusted Publishing（OIDC）。npm が見るワークフローの名前は、呼ぶ側のこのファイル
       id-token: write
     uses: ./.github/workflows/shijimi-editor-release.yml
     with:
       version: ${{ needs.prepare.outputs.shj_version }}
-      previous: ${{ needs.prepare.outputs.shj_previous }}
