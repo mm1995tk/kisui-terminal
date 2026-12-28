@@ -1,4 +1,4 @@
-// 1 行の帯を、入る幅に合わせて減らす。減らす順は core/internal/base/view の Bar のコメントのとおり。
+// 1 行の帯を、入る幅に合わせて減らす。減らす順は internal/core/internal/base/view の Bar のコメントのとおり。
 
 import { cut, spansWidth, widthOf } from "./cells.ts";
 import type { Bar, Span } from "./wire.ts";

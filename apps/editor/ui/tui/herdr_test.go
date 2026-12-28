@@ -9,7 +9,7 @@ import (
 	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mux"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 type fakeHerdr struct {

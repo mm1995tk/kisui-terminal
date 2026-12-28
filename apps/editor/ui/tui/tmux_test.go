@@ -8,7 +8,7 @@ import (
 	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mux"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // fakeTmux plays the tmux server: it records the commands and keeps the zoom

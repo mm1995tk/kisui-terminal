@@ -9,7 +9,7 @@ export const VERSION = 1;
 /** Go の slice。空のとき null で届くことがある。 */
 export type Slice<T> = readonly T[] | null;
 
-/** テーマの色の名前（core/internal/base/style の Style）か、"#rrggbb"。 */
+/** テーマの色の名前（internal/core/internal/base/style の Style）か、"#rrggbb"。 */
 export type Color = string;
 
 // ---- 形 ----
@@ -34,7 +34,7 @@ export interface Span {
 /** 入りきらないときの、右端のものの減らし方。 */
 export type Give = "" | "cut" | "hide";
 
-/** 1 行の帯。幅が足りないときの減らし方は core/internal/base/view の Bar のコメント。 */
+/** 1 行の帯。幅が足りないときの減らし方は internal/core/internal/base/view の Bar のコメント。 */
 export interface Bar {
   left: Slice<Span>;
   short?: Slice<Span>;
@@ -536,7 +536,7 @@ export interface Extent {
 
 export type Mod = "shift" | "alt" | "ctrl" | "meta" | "super";
 
-/** 押したキー。code は文字か、名前のあるキーの名前（core/internal/base/keys/names.go）。 */
+/** 押したキー。code は文字か、名前のあるキーの名前（internal/core/internal/base/keys/names.go）。 */
 export interface KeyPress {
   code: string;
   shifted: string;

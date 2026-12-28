@@ -4,8 +4,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )

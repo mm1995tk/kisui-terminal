@@ -622,7 +622,7 @@ const found = (i: number): ListItem => ({
   mark: i === 1 ? ">" : i === 3 ? "x" : "",
   label: [
     {
-      s: `apps/editor/core/internal/feature/config${Math.floor(i / 3)}.go:${i * 13 + 1}`,
+      s: `apps/editor/internal/core/internal/feature/config${Math.floor(i / 3)}.go:${i * 13 + 1}`,
       fg: i === 1 ? "list.selected.sub" : "lineno",
     },
   ],
@@ -632,7 +632,7 @@ const found = (i: number): ListItem => ({
     { s: "(data, Options{Strict: true})" },
   ],
   about: {
-    path: `apps/editor/core/internal/feature/config${Math.floor(i / 3)}.go`,
+    path: `apps/editor/internal/core/internal/feature/config${Math.floor(i / 3)}.go`,
     line: i * 13 + 1,
   },
 });
@@ -1031,7 +1031,7 @@ const yanked = (
   label: code(first, 0).t ?? [],
   detail: [{ s: `${path}:${line}  ${ago}`, fg: "lineno" }],
   about: {
-    path: `apps/editor/core/${path}`,
+    path: `apps/editor/internal/core/${path}`,
     line,
     in: more > 0 ? `+${more} 行` : "",
     code: true,
@@ -1055,7 +1055,7 @@ const yankItems: ListItem[] = [
   ),
   yanked("jumpLoc", 0, "jumplist.go", 14, "3 分前"),
   yanked(
-    '"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"',
+    '"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"',
     0,
     "jumplist.go",
     7,

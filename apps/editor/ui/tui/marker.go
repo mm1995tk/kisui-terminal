@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 
 // markerAt returns the thread whose marker is at screen cell (x, y), if any.
 func (a *App) markerAt(l layout, x, y int) *core.PrThread {

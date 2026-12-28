@@ -17,7 +17,7 @@ import type {
   View,
 } from "../features/wire.ts";
 
-/** GitHub Dark の色（core/internal/base/theme の GithubDark）。 */
+/** GitHub Dark の色（internal/core/internal/base/theme の GithubDark）。 */
 export const COLORS: Readonly<Record<string, string>> = {
   "syntax.text": "#c9d1d9",
   "syntax.comment": "#8b949e",

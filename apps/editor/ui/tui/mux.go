@@ -5,8 +5,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mux"
 )

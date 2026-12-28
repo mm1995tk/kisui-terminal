@@ -1,8 +1,8 @@
-// 幅の数え方が、shj と同じか。表（widths.json）は、shj の側のテスト（apps/editor/core/internal/base/cells/widths_test.go）が書き出す。
+// 幅の数え方が、shj と同じか。表（widths.json）は、shj の側のテスト（apps/editor/internal/core/internal/base/cells/widths_test.go）が書き出す。
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import widths from "../../../../core/internal/base/cells/widths.json" with { type: "json" };
+import widths from "../../../../internal/core/internal/base/cells/widths.json" with { type: "json" };
 import { runsOf, widthOf } from "./cells.ts";
 
 /** 字の割り当ての無い面（表では、どちらの並びにも無い）は飛ばす */
