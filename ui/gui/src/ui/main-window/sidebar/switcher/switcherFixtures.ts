@@ -37,7 +37,7 @@ export const db = (key: string, title: string, conn: string, m: Machine) =>
   item(key, "db", title, { path: conn, machine: { ...m, health: "up" } });
 /** 種類の違う Pane を並べた Tab */
 export const mixed = (key: string, title: string, members: TabItem[]) =>
-  item(key, "term", title, { members, machine: members[0]?.machine });
+  item(key, members[0]?.kind ?? "term", title, { split: true, members });
 
 /** 空のタブ */
 export const emptyTab = (key: string, title: string): TabItem =>
@@ -86,7 +86,7 @@ export function row(
 export const sampleRows = (): Row[] => [
   row("g1", "kisui-terminal", [
     term("a1", "claude", LOCAL),
-    mixed("a2", "shj + Storybook", [
+    mixed("a2", "shj", [
       term("a21", "shj", LOCAL),
       page("a22", "Storybook", "http://localhost:6006/"),
     ]),

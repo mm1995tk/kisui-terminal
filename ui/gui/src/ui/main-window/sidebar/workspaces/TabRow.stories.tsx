@@ -33,7 +33,7 @@ const mixed = (
   more: Partial<TabItem> = {},
 ): TabItem =>
   item(key, {
-    title: "kisui-terminal + Example Domain + app",
+    split: true,
     members: [
       item(`${key}1`, { machine }),
       item(`${key}2`, { kind: "browser" }),
@@ -79,14 +79,36 @@ function rows(): TabItem[] {
   ];
 }
 
-function Column(props: { width: number }): JSX.Element {
+/** 2 つ以上の Pane を並べた Tab の行。アイコンは、中身によらず分割のもの 1 つ */
+function splitRows(): TabItem[] {
+  const local = machine(T("machine.local"));
+  const devbox = machine("devbox");
+  const lost = machine("devbox", "down");
+  const page = item("page", { kind: "browser" });
+  const of = (key: string, title: string, ...members: TabItem[]) =>
+    item(key, { title, split: true, members });
+  const term = (m: TabItem["machine"]) => item("term", { machine: m });
+  return [
+    of("a", "同じマシン", term(local), page, term(local)),
+    of("b", "devbox だけ", term(devbox), page),
+    of("c", "違うマシン", term(local), term(devbox), page),
+    of("d", "ページだけ", page, page),
+    of("e", "1 台が切れている", term(local), term(lost)),
+    of("f", "つなぎ直し中", term(local), term(machine("build", "pending"))),
+    item("g", { title: "ターミナルだけ", split: true, machine: devbox }),
+    of("h", "docs/design/frontend-structure.md を直す", term(local), page),
+    item("i", { title: "分けていないタブ", machine: local }),
+  ];
+}
+
+function Column(props: { width: number; rows: TabItem[] }): JSX.Element {
   return (
     <div class="sidebar-column" style={{ width: `${props.width}px` }}>
       <nav class="sidebar">
         <ul class="bands">
           <li class="band-item" data-focused="">
             <ul class="tab-rows">
-              <For each={rows()}>
+              <For each={props.rows}>
                 {(t, i) => (
                   <TabRow
                     t={t}
@@ -117,8 +139,18 @@ type Story = StoryObj<typeof meta>;
 export const Marks: Story = {
   render: () => (
     <div style={{ display: "flex", gap: "32px" }}>
-      <Column width={LIMITS.sidebar[0]} />
-      <Column width={DEFAULT_SIZES.sidebar} />
+      <Column width={LIMITS.sidebar[0]} rows={rows()} />
+      <Column width={DEFAULT_SIZES.sidebar} rows={rows()} />
+    </div>
+  ),
+};
+
+/** 2 つ以上の Pane を並べた Tab。Pane がいくつあってもアイコンは 1 つで、名前が見える */
+export const Split: Story = {
+  render: () => (
+    <div style={{ display: "flex", gap: "32px" }}>
+      <Column width={LIMITS.sidebar[0]} rows={splitRows()} />
+      <Column width={DEFAULT_SIZES.sidebar} rows={splitRows()} />
     </div>
   ),
 };

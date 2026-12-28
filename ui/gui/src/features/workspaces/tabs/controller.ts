@@ -460,9 +460,8 @@ export function createTabs(deps: {
         auto:
           untrack(rows)
             .find((r) => r.gws === gid)
-            ?.tabs.items.find((t) => t.key === d.key)
-            ?.members?.map((m) => m.title)
-            .join(" + ") ?? "",
+            ?.tabs.items.find((t) => t.key === d.key)?.members?.[0]?.title ??
+          "",
       };
     const ref = untrack(gws)
       .list.find((g) => g.id === gid)
