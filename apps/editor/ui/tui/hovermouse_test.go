@@ -34,15 +34,14 @@ func TestMouseHoverDwellKeepsCursor(t *testing.T) {
 	if b.Cur.Row != 0 || b.Cur.Col != 0 {
 		t.Fatalf("cursor moved to %v", b.Cur)
 	}
-	pos, ok := a.mouseBufPos(l, x, l.editY)
-	if !ok || pos.Row != 0 || pos.Col != 7 {
-		t.Fatalf("pos %v ok=%v", pos, ok)
+	if r := a.resting(l, x, l.editY); !r.OnText || r.Row != 0 || r.Col != 7 {
+		t.Fatalf("resting at %+v", r)
 	}
 	if cmd := move(a, x, l.editY); cmd != nil {
 		t.Fatal("staying in the same cell must not restart the timer")
 	}
 	// Past the end of a line is not a word.
-	if _, ok := a.mouseBufPos(l, x+20, l.editY); ok {
+	if cmd := move(a, x+20, l.editY); cmd != nil {
 		t.Fatal("empty space after the line should not hover")
 	}
 }

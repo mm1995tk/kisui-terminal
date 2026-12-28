@@ -39,9 +39,9 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 		x, y = r.Place(p.At.(core.AtPlace).Place, p.Name, rows)
 	}
 	b = draw.Box{Rows: rows, X: x, Y: y, Of: p}
-	if p.Name == core.PopupHover && a.hsel.on && a.hoverSelLive() {
+	if h := &a.core.LspUI.Hover; p.Name == core.PopupHover && h.HasSel() {
 		b = b.Mark(func(row int) (int, int) {
-			return core.HoverSelCols(row, p.Body[0].(core.Text).View.Cols, a.hsel.a, a.hsel.b)
+			return h.SelCols(row, p.Body[0].(core.Text).View.Cols)
 		})
 	}
 	return b, true
@@ -108,11 +108,12 @@ type pointerCard struct {
 	x, y int
 }
 
-// showCard opens the thread th of t from its mark at the cell (x, y); byPointer says
-// the pointer's hover opened it.
-func (a *App) showCard(th *core.PrThread, t *core.Tab, x, y int, byPointer bool) {
-	a.core.ShowCard(th, t.Buf.Path, byPointer)
-	a.cardFrom = pointerCard{card: a.core.Review.Card, x: x, y: y}
+// cardFromCell takes the cell (x, y) as the place of the review card when the
+// pointer there opened it; before is the card that was open until then.
+func (a *App) cardFromCell(before *core.PrCard, x, y int) {
+	if c := a.core.Review.Card; c != nil && c != before {
+		a.cardFrom = pointerCard{card: c, x: x, y: y}
+	}
 }
 
 // sendPopupImages sends the images of the open popups to the terminal.
@@ -128,25 +129,6 @@ func (a *App) sendPopupImages(l layout) {
 		}
 	}
 }
-
-// hoverSel is the mouse selection in the hover popup: a press in the popup
-// starts it, a drag widens it, and the release copies what it covers (as the
-// terminal panel's selection does). It belongs to the text it was made in;
-// when the popup shows other text, it is nothing.
-type hoverSel struct {
-	text     string // the hover text it was made in
-	dragging bool
-	on       bool // moved from where it began: something is selected and drawn
-	a, b     core.HoverPt
-}
-
-// noHoverSel is no selection.
-func noHoverSel() hoverSel {
-	return hoverSel{text: "", dragging: false, on: false, a: core.HoverPt{Row: 0, Col: 0}, b: core.HoverPt{Row: 0, Col: 0}}
-}
-
-// hoverSelLive reports whether the selection is of the text the popup shows now.
-func (a *App) hoverSelLive() bool { return a.hsel.text != "" && a.hsel.text == a.core.LspUI.Hover.Text }
 
 // composerCaret is the screen cell of the comment editor's cursor, where an
 // IME shows its composition.

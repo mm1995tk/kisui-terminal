@@ -60,7 +60,6 @@ type Session struct {
 
 	opening []core.URLToOpen // asked of the window, whose answers are to come
 	drag    dragging
-	hover   hoverSel
 
 	said     [][]byte // messages that are not of the frame, for before the next one
 	sent     map[string]string
@@ -135,7 +134,6 @@ func newSession(host Host) *Session {
 		split:   false,
 		opening: nil,
 		drag:    noDrag,
-		hover:   noHoverSel(),
 		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false, sideClosed: false,
 		field: fieldTold{n: 0, tab: nil, ver: 0}, unsaved: false, leaving: false, again: nil,
 	}

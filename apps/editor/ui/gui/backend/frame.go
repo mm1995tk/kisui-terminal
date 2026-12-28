@@ -85,9 +85,6 @@ func (s *Session) fit() core.Room {
 		s.fitTab(c.OtherTab(), 1-side, &room.Other)
 	}
 	c.FitPopups(room)
-	if !c.LspUI.Hover.Open() {
-		s.hover = noHoverSel()
-	}
 	return room
 }
 

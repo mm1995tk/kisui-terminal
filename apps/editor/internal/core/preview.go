@@ -203,6 +203,21 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p TextPos, release bool) []Effect {
 	return a.previewed(a.Previews.SelMove(a.mdShown(t, w), p, release))
 }
 
+// DragPreview follows a drag that began on the text of t's preview, which has rows
+// rows of it in view from row top on, to p. Past the top or the bottom of the
+// view it scrolls the preview by a row.
+func (a *Core) DragPreview(t *Tab, w, top, rows int, p TextPos, release bool) []Effect {
+	switch {
+	case p.Row < top:
+		p.Row = max(0, top-1)
+		a.ScrollPreview(t, p.Row)
+	case p.Row >= top+rows:
+		p.Row = top + rows
+		a.ScrollPreview(t, top+1)
+	}
+	return a.PreviewSelMove(t, w, p, release)
+}
+
 // PreviewSelCols returns the columns [s0, s1) of row of t's preview, w
 // columns wide, that are drawn selected; s0 == s1 when none are.
 func (a *Core) PreviewSelCols(t *Tab, w int, row int, l style.Line) (int, int) {

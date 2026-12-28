@@ -37,6 +37,7 @@ type HoverPopup struct {
 	posOK  bool
 	Seq    int // bumped on every input; stale dwell timers and replies are dropped
 	laid   laidHover
+	sel    hoverSel
 }
 
 // newHoverPopup is a closed popup that the pointer has not rested on.
@@ -65,6 +66,7 @@ func newHoverPopup() HoverPopup {
 			v:  HoverView{lines: nil, secs: nil, secRow: nil, fill: false, Width: 0, Height: 0},
 			ok: false,
 		},
+		sel: noHoverSel(),
 	}
 }
 
@@ -95,10 +97,6 @@ func (hp *HoverPopup) View(boxW, boxH int) HoverView {
 	}
 	return l.v
 }
-
-// SelText is the text that the selection from a to b covers in the popup as it
-// was laid out last (HoverView.SelText).
-func (hp *HoverPopup) SelText(a, b HoverPt) string { return hp.laid.v.SelText(a, b) }
 
 // hoverState is what the hover popup keeps besides its text: the diagnostics
 // at its place, the section the keys act on, and whether it is zoomed.

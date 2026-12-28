@@ -24,7 +24,6 @@ type App struct {
 	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
 	w, h        int
 	term        *termpanel.Panel
-	hsel        hoverSel     // the mouse selection in the hover popup
 	cardFrom    pointerCard  // the review card the pointer opened, and where
 	toast       copiedToast  // the "Copied" notice (toast.go)
 	mux         muxPane      // the multiplexer pane that replaces term inside a multiplexer
@@ -63,7 +62,6 @@ func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*
 		cellSize: nil,
 		w:        0,
 		h:        0,
-		hsel:     noHoverSel(),
 		cardFrom: pointerCard{card: nil, x: 0, y: 0},
 		toast:    copiedToast{seq: 0, on: false},
 		mux: muxPane{

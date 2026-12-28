@@ -31,6 +31,9 @@ type Copied struct {
 	seq  int
 }
 
+// SelCopied is a text to put in the clipboard that the pointer selected.
+type SelCopied struct{ Text string }
+
 // Insert is the text that replaces the file from Start to the cursor. Snippet
 // says that it is in the syntax of a snippet.
 type Insert struct {
@@ -86,6 +89,7 @@ type Execute struct{ Command lspdata.Command }
 
 func (Dwell) isOutcome()         {}
 func (Copied) isOutcome()        {}
+func (SelCopied) isOutcome()     {}
 func (Insert) isOutcome()        {}
 func (Notice) isOutcome()        {}
 func (Goto) isOutcome()          {}
