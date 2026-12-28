@@ -380,9 +380,12 @@ mod platform {
         let content = win.contentView();
         let first = win.firstResponder();
         win.setContentView(None);
-        let class = AsRef::<AnyObject>::as_ref(win).class().name();
-        if class.to_bytes().starts_with(b"NSKVONotifying_") {
-            eprintln!("kisui-terminal: the clipboard history window is still observed ({class:?})");
+        // まだ誰かが見張っていれば書く（替えると、その見張りも外せなくなる）。クラスの名前が `NSKVONotifying_` で始まるかでは
+        // 分からない：見張りが 1 つも無くなったときに、名前が戻るとは決まっていない
+        // SAFETY: `-[NSObject observationInfo]` の型どおりに呼ぶ。見張りが無ければ NULL で、指す先は読まない
+        let watchers: *mut std::ffi::c_void = unsafe { msg_send![win, observationInfo] };
+        if !watchers.is_null() {
+            eprintln!("kisui-terminal: the clipboard history window is still observed");
         }
         swap();
         win.setContentView(content.as_deref());
