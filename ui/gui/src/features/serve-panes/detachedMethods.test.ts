@@ -1,4 +1,4 @@
-// Detached Window の画面が中継してもらう要求の項目と、殻が通す項目（src-tauri/src/detached_term.rs の METHODS）が
+// Detached Window の画面が中継してもらう要求の項目と、殻が通す項目（shell/src/detached_term.rs の METHODS）が
 // ずれていないことを確かめる。殻が知らない項目を付けると、要求ごと断られ、画面は「もう無い」と受け取る（Cmd+W で閉じなくなった）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -56,7 +56,7 @@ describe("Detached Window の画面が送る項目と、殻が通す項目", () 
     const shell = JSON.parse(
       readFileSync(
         new URL(
-          "../../../src-tauri/src/detached_term_methods.json",
+          "../../../shell/src/detached_term_methods.json",
           import.meta.url,
         ),
         "utf8",

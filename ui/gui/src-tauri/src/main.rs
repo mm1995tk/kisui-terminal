@@ -1,7 +1,6 @@
 // Windows の release で黒い Window を出さない（対応 OS ではないが、害は無い）。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod askpass;
 mod bookmarks;
 mod browser;
 mod browser_capture;
@@ -10,291 +9,33 @@ mod browser_load;
 mod browser_progress;
 mod browser_swipe;
 mod browser_user_agent;
-mod caller;
-mod clipboard_history;
-mod clipboard_popup;
-#[cfg(target_os = "macos")]
-mod closed_window;
-mod config;
 mod config_db;
-mod config_list;
-mod config_settings;
-mod config_terminal;
-mod connection;
-mod context_rule;
-mod context_rule_table;
 mod cookie_check;
 mod detached_db;
-mod detached_place;
-mod detached_tab;
-mod detached_term;
-mod detached_window;
 mod download;
 mod export;
 mod favicon;
-#[cfg(target_os = "macos")]
-mod first_responder;
-mod install;
-mod locate;
 mod machine_host;
-mod mascot;
-mod media_permission;
-mod menu;
-mod notify;
-mod open_url;
-mod page_frame;
-#[cfg(target_os = "linux")]
-mod page_stage;
 mod passkey;
-mod private_file;
-mod public_suffix;
-mod relay;
-mod ssh_config;
-mod transfer;
-mod update;
-mod version;
-mod webview;
-mod window_ground;
-mod workspace_context;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::webview::PageLoadEvent;
-use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
-use askpass::AskpassServer;
-use connection::Connections;
-use detached_window::Held;
-
-struct AppState {
-    conns: Connections,
-    askpass: Arc<AskpassServer>,
-}
-
-/// `~/.ssh/config` のホスト一覧（「ローカル」は含まない。画面側で足す）。
-#[tauri::command]
-fn list_ssh_hosts(webview: tauri::Webview) -> Result<Vec<String>, String> {
-    crate::caller::from_main(&webview)?;
-    Ok(std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .map(|h| ssh_config::list_hosts(&h))
-        .unwrap_or_default())
-}
-
-/// 手元の設定ファイル（config.toml に config.local.toml を重ねたもの）の `[[gui.machines]]` と `[gui.browser]`。
-/// 間違いがあれば「ファイル:行: 理由」を返す（画面は起動しない）。
-#[tauri::command]
-fn config_gui(webview: tauri::Webview) -> Result<config::GuiConfig, String> {
-    crate::caller::from_main(&webview)?;
-    config::load_default()
-}
-
-/// Window でマシンを足す・名前を変える・外す。`config.local.toml` の `[[gui.machines]]` に書き（`config.toml` には書かない）、
-/// 書いたあとのマシンの一覧（`config_gui` の `machines` と同じ形）を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
-#[tauri::command(async)]
-fn config_machine_edit(
-    webview: tauri::Webview,
-    edit: config_list::MachineEdit,
-) -> Result<Vec<config::ConfigMachine>, config_list::EditError> {
-    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_list::default_dir()?;
-    config_list::edit_machine(&dir, edit)
-}
-
-/// Window で、手元のマシンの新しいターミナルが始まるフォルダとシェルを変える。`config.local.toml` の `[server]` に書き（無い項目は消す）、
-/// 書いたあとの手元のマシンの分（`config_gui` の `localTerminal` と同じ形）を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
-#[tauri::command(async)]
-fn config_local_terminal_edit(
-    webview: tauri::Webview,
-    start_dir: Option<String>,
-    shell: Option<String>,
-) -> Result<config::TermDefaults, config_list::EditError> {
-    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_list::default_dir()?;
-    let (_, home, _) = config::env();
-    config_terminal::edit_local(&dir, home.as_deref(), start_dir, shell)
-}
-
-/// 設定の画面（Cmd+,）に出す、2 つの設定ファイルに書いてある値と Shortcut。config_settings.rs。
-#[tauri::command(async)]
-fn config_settings(
-    webview: tauri::Webview,
-) -> Result<config_settings::Settings, config_settings::SettingError> {
-    crate::caller::from_main(&webview)?;
-    config_settings::read(&settings_dir()?)
-}
-
-/// 設定の画面で、設定 `id` を変える。`config.local.toml` に書き（`value` が無ければ、そこから消す）、書いたあとの `config_settings` と同じ形を返す。
-/// 書けたら、kisui-terminal のほかの画面（Detached Window）にも `setting-written` で名前を知らせる（読み直して、その場で効かせる）。
-/// 書けなければ `{ kind, detail }`（config_settings.rs の SettingError）。
-#[tauri::command(async)]
-fn config_setting_edit(
-    webview: tauri::Webview,
-    app: tauri::AppHandle,
-    id: String,
-    value: Option<config_settings::SettingValue>,
-) -> Result<config_settings::Settings, config_settings::SettingError> {
-    crate::caller::from_main(&webview)?;
-    let (_, home, _) = config::env();
-    let after = config_settings::write(&settings_dir()?, home.as_deref(), &id, value)?;
-    let _ = app.emit("setting-written", id);
-    Ok(after)
-}
-
-/// 設定の画面で、Shortcut `key` のコマンドを変える。`config.local.toml` の `[gui.shortcuts]` に書き（`command` が無ければ、そこから消す）、
-/// 書いたあとの `config_settings` と同じ形を返す。
-#[tauri::command(async)]
-fn config_shortcut_edit(
-    webview: tauri::Webview,
-    key: String,
-    command: Option<String>,
-) -> Result<config_settings::Settings, config_settings::SettingError> {
-    crate::caller::from_main(&webview)?;
-    config_settings::write_shortcut(&settings_dir()?, &key, command)
-}
-
-/// 設定の画面が読み書きする設定のフォルダ。
-fn settings_dir() -> Result<std::path::PathBuf, config_settings::SettingError> {
-    config::default_dir().ok_or_else(|| {
-        config_settings::SettingError::File(
-            "設定のフォルダが分かりません（$HOME がありません）".into(),
-        )
-    })
-}
-
-/// 選べる通知の音の名前（設定の画面）。
-#[tauri::command(async)]
-fn notification_sounds(webview: tauri::Webview) -> Result<Vec<String>, String> {
-    crate::caller::from_main(&webview)?;
-    Ok(config_settings::sounds(config::env().1.as_deref()))
-}
-
-/// kisui-terminal を再起動する（設定の画面。起動のときだけ読む設定を効かせる）。`kisui serve` は止まらない。
-#[tauri::command]
-fn app_restart(webview: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    app.request_restart();
-    Ok(())
-}
-
-/// 画面の言葉（設定ファイルの `ui-language`。`"en"` か `"ja"`。無い・分からない値は `"en"`）。画面は起動時に 1 度だけ読む。
-/// kisui-terminal の画面（Main Window・Detached Window・クリップボードの履歴の Window）のどれもが呼ぶ。
-#[tauri::command]
-fn ui_language(webview: tauri::Webview) -> Result<&'static str, String> {
-    if webview.label() != clipboard_popup::LABEL {
-        caller::from_app_screen(&webview)?;
-    }
-    Ok(config::ui_language_default())
-}
-
-/// Pane のすき間（設定ファイルの `[gui.panes] gap`。px。書いていなければ None）。画面は、起動のときと、設定の画面で変えたときに読む。Pane を並べる画面（Main Window・Detached Window）が呼ぶ。
-#[tauri::command]
-fn pane_gap(webview: tauri::Webview) -> Result<Option<u8>, String> {
-    caller::from_app_screen(&webview)?;
-    Ok(config::pane_gap_default())
-}
-
-/// フルスクリーンの Window（macOS のほかは、いつも）に敷く画像（設定ファイルの `[gui.window] image`）の中身。書いていなければ空
-/// （画面が、kisui-terminal に付いている絵を敷く）。
-#[tauri::command(async)]
-fn window_image(webview: tauri::Webview) -> Result<tauri::ipc::Response, String> {
-    caller::from_app_screen(&webview)?;
-    let bytes = match config::window_image_default() {
-        Some(path) => config::read_window_image(&path)?,
-        None => Vec::new(),
-    };
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
-/// kisui につなぐ。`target` は ssh のホスト名か `@local`。`id` は画面側が決める（イベントの宛先）。
-/// メインスレッドの外で動かす。「ローカル」は、ログインシェルが PATH を答えるのを待つことがある（locate.rs）
-#[tauri::command(async)]
-fn connect(
-    webview: tauri::Webview,
-    app: tauri::AppHandle,
-    state: State<AppState>,
-    id: String,
-    target: String,
-) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    state.conns.open(&app, &state.askpass, id, &target)
-}
-
-/// プロトコルの 1 メッセージを送る。
-/// メインスレッドの外で動かす。ssh が詰まって読まなくなると、書き終わるまで待つことがある（メインスレッドで待つと Window が止まり、切ることもできない）。
-/// 届ける順番は、前の send の答えを待ってから次を送る画面の側（connect.ts）が守る。
-#[tauri::command(async)]
-fn send(
-    webview: tauri::Webview,
-    state: State<AppState>,
-    id: String,
-    text: String,
-) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    state.conns.send(&id, &text)
-}
-
-/// 接続を閉じる（待っている ssh の質問も取り消す）。リモートの kisui serve は止まらない。
-#[tauri::command]
-fn disconnect(webview: tauri::Webview, state: State<AppState>, id: String) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    state.askpass.cancel_conn(&id);
-    state.conns.close(&id);
-    Ok(())
-}
-
-/// リモートに入れるものの説明（ユーザーに聞くときに見せる）。
-#[tauri::command]
-fn install_plan(webview: tauri::Webview) -> Result<install::InstallPlan, String> {
-    crate::caller::from_main(&webview)?;
-    install::plan()
-}
-
-/// リモートに kisui を入れる。画面がユーザーに聞いたあとにだけ呼ぶ（ここでは聞かない）。
-/// `id` は askpass の質問の宛先（接続の id と同じ形）。
-#[tauri::command]
-async fn install_remote(
-    webview: tauri::Webview,
-    state: State<'_, AppState>,
-    id: String,
-    target: String,
-) -> Result<install::InstallResult, String> {
-    crate::caller::from_main(&webview)?;
-    if id.is_empty() || id.len() > 64 {
-        return Err("invalid connection id".into());
-    }
-    let ask = Arc::clone(&state.askpass);
-    tauri::async_runtime::spawn_blocking(move || install::install(&target, &ask, &id))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// 入れている最中の取り消し（「切る」）。待っている ssh の質問を消し、あとで来る質問（ssh のパスワードの聞き直し）も断り、
-/// 転送中の ssh を殺す。入れる処理は `cancelled` で終わる（取得中の curl は終わるのを待つ）。
-#[tauri::command]
-fn install_cancel(
-    webview: tauri::Webview,
-    state: State<AppState>,
-    id: String,
-) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    state.askpass.abort_conn(&id);
-    Ok(())
-}
-
-/// ssh の質問（askpass）への答え。`None` は取り消し。
-#[tauri::command]
-fn askpass_reply(
-    webview: tauri::Webview,
-    state: State<AppState>,
-    request_id: u64,
-    value: Option<String>,
-) -> Result<(), String> {
-    crate::caller::from_main(&webview)?;
-    state.askpass.reply(request_id, value);
-    Ok(())
-}
+use kisui_shell::askpass::AskpassServer;
+use kisui_shell::commands::AppState;
+use kisui_shell::connection::Connections;
+use kisui_shell::detached_window::Held;
+#[cfg(target_os = "linux")]
+use kisui_shell::page_frame;
+use kisui_shell::{
+    askpass, caller, clipboard_history, clipboard_popup, commands, config, detached_place,
+    detached_tab, detached_term, detached_window, locate, mascot, media_permission, menu, notify,
+    open_url, transfer, update, version, window_ground, workspace_context,
+};
+#[cfg(target_os = "macos")]
+use kisui_shell::{closed_window, first_responder, webview};
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
 /// いるので、release では、メイン Window（kisui-terminal の画面）の DevTools を切る（タブのページだけで使う。browser.rs の tab_builder）。
@@ -312,45 +53,6 @@ fn context() -> tauri::Context<tauri::Wry> {
         w.background_color = None;
     }
     ctx
-}
-
-/// macOS：Window `label` の画面（webview）の大きさを、tauri ではなく AppKit の自動リサイズで Window に合わせる。
-/// メインの Window と、クリップボードの履歴の Window（clipboard_popup.rs）と、Detached Window（detached_window.rs）に使う。
-///
-/// tauri の feature `unstable` では、`WebviewWindow` の webview も子の webview として置かれ、Window の大きさが変わるたびに
-/// tauri が大きさを当て直す。そのとき、tao の知らせた大きさ（物理ピクセル。知らせを作った時点の倍率で直したもの）を、知らせを
-/// 受けた時点の倍率で論理ピクセルに戻す。その間に倍率が変わると（全画面の Window が、Retina の Mac と倍率の違う外部
-/// ディスプレイの間で移るとき。外部ディスプレイが省電力から戻るときなど）、画面の大きさが 2 つの倍率の比だけずれたまま
-/// 残る（大きくなれば右と下が Window からはみ出し、小さくなれば右と下が空く）。そこで tauri の当て直しを止め、webview を
-/// 親の view いっぱいに置いて、親に合わせて伸び縮みさせる（点の単位なので、倍率に左右されない）。
-#[cfg(target_os = "macos")]
-pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<()> {
-    use objc2_app_kit::NSAutoresizingMaskOptions;
-
-    let Some(webview) = app.get_webview(label) else {
-        eprintln!(
-            "kisui-terminal: the screen does not follow the Window's size: no webview {label}"
-        );
-        return Ok(());
-    };
-    webview.set_auto_resize(false)?;
-    webview.with_webview(|pv| {
-        // ここで抜けると、tauri の当て直しは止めたまま、webview は Window に合わなくなる。原因を追えるようにログに残す
-        let Some((v, _)) = webview::wk_webview(&pv) else {
-            eprintln!("kisui-terminal: the screen does not follow the Window's size: no WKWebView");
-            return;
-        };
-        // SAFETY: with_webview の閉包はメインスレッドで動く。生きている view の親を読むだけ
-        let Some(parent) = (unsafe { v.superview() }) else {
-            eprintln!("kisui-terminal: the screen does not follow the Window's size: the view has no parent");
-            return;
-        };
-        v.setFrame(parent.bounds());
-        v.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
-    })
 }
 
 /// メインの Window は見えない状態で作り（tauri.conf.json の `visible: false`）、画面の最初の読み込みが終わってから見せる。
@@ -447,7 +149,7 @@ fn main() {
             // macOS：メインの Window の画面の大きさを、Window の大きさに AppKit で合わせる（fill_window）
             #[cfg(target_os = "macos")]
             {
-                fill_window(app.handle(), caller::MAIN)?;
+                webview::fill_window(app.handle(), caller::MAIN)?;
                 first_responder::keep_in_web_view(app.handle(), caller::MAIN)?;
             }
             // Linux：メインの Window の画面の上に、内蔵ブラウザのページを重ねられるようにする（page_stage.rs）
@@ -477,34 +179,34 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            list_ssh_hosts,
-            ui_language,
-            pane_gap,
+            commands::list_ssh_hosts,
+            commands::ui_language,
+            commands::pane_gap,
             window_ground::window_ground,
             window_ground::window_plates,
-            window_image,
+            commands::window_image,
             mascot::mascot_load,
             mascot::mascot_reload,
             mascot::mascot_commit,
             mascot::mascot_list,
             mascot::mascot_select,
-            config_gui,
-            config_machine_edit,
-            config_local_terminal_edit,
+            commands::config_gui,
+            commands::config_machine_edit,
+            commands::config_local_terminal_edit,
             config_db::config_db_connections,
             config_db::config_db_connection_edit,
-            config_settings,
-            config_setting_edit,
-            config_shortcut_edit,
-            notification_sounds,
-            app_restart,
-            connect,
-            send,
-            disconnect,
-            askpass_reply,
-            install_plan,
-            install_remote,
-            install_cancel,
+            commands::config_settings,
+            commands::config_setting_edit,
+            commands::config_shortcut_edit,
+            commands::notification_sounds,
+            commands::app_restart,
+            commands::connect,
+            commands::send,
+            commands::disconnect,
+            commands::askpass_reply,
+            commands::install_plan,
+            commands::install_remote,
+            commands::install_cancel,
             menu::window_close,
             detached_window::detached_window_open,
             detached_window::detached_window_close,

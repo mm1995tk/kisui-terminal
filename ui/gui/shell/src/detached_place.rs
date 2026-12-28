@@ -74,7 +74,7 @@ impl SavedTab {
         }
     }
 
-    pub(crate) fn of(held: &Held) -> Self {
+    pub fn of(held: &Held) -> Self {
         match held {
             Held::Browser(id) => SavedTab::Browser { id: id.clone() },
             Held::Terminal { machine, workspace } => SavedTab::Terminal {
@@ -96,7 +96,7 @@ impl SavedTab {
 }
 
 /// 画面が付けるタブの id（子の webview のラベルにする）。
-pub(crate) fn valid_browser_tab(t: &str) -> bool {
+pub fn valid_browser_tab(t: &str) -> bool {
     !t.is_empty()
         && t.len() <= 32
         && t.chars()
@@ -259,7 +259,7 @@ pub fn start(app: &AppHandle) {
 
 /// `held` のタブを Detached Window で開き直すなら、覚えていた位置と大きさ（取り出す。今のモニターで見える所に置き直したもの）。
 /// Detached Window を作るとき（detached_window.rs の `open_for`）に呼ぶ。メインスレッドの外で呼ぶ。
-pub(crate) fn take(app: &AppHandle, held: &Held) -> Option<Place> {
+pub fn take(app: &AppHandle, held: &Held) -> Option<Place> {
     let places = app.try_state::<Places>()?;
     let tab = SavedTab::of(held);
     let place = {

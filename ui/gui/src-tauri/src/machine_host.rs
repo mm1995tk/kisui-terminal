@@ -13,8 +13,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Url, Webview};
 
-use crate::caller::from_main;
-use crate::open_url::{parse_url, resolve, Forwards};
+use kisui_shell::caller::from_main;
+use kisui_shell::open_url::{parse_url, resolve, Forwards};
 
 /// ページの遷移を断った知らせ（画面へ）。
 const EVENT_REFUSED: &str = "browser-refused";

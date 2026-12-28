@@ -40,7 +40,7 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
     value("--radius-plate"),
     "calc(var(--radius-18) + var(--plate-pad))",
   );
-  const rust = read("../../../src-tauri/src/clipboard_popup.rs");
+  const rust = read("../../../shell/src/clipboard_popup.rs");
   assert.equal(
     Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]),
     PANE_RADIUS + parseFloat(px("--plate-pad") ?? ""),

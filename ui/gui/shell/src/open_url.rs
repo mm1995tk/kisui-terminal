@@ -342,7 +342,7 @@ impl Forwards {
 }
 
 /// target のマシンで u を見るときの、実際に開く URL。リモートのマシンで localhost 系なら、中継越しの URL にする。
-pub(crate) fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
+pub fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
     let Some(host) = u.host_str() else {
         return Err("no host".into());
     };
@@ -691,81 +691,5 @@ mod tests {
         let e = f.ensure("dev", 3000).unwrap_err();
         assert!(e.contains("Connection refused"), "{e}");
         assert_eq!(calls.load(Ordering::SeqCst), 2);
-    }
-
-    // Tauri の API を外の URL に渡さない：どの capability にも `remote`（外の URL に権限を渡す指定）を書かない。
-    #[test]
-    fn no_capability_for_remote_pages() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities");
-        for e in std::fs::read_dir(dir).unwrap() {
-            let s = std::fs::read_to_string(e.unwrap().path()).unwrap();
-            let v: serde_json::Value = serde_json::from_str(&s).unwrap();
-            assert!(
-                v.get("remote").is_none(),
-                "a capability must not have remote"
-            );
-            // 権限を持つのは、Main Window の画面（webview の main）と、Detached Window の画面（detached_window.rs）と、
-            // kisui-terminal の外から開く履歴の Window（clipboard_popup.rs）だけ。
-            // Main Window と Detached Window は Window（windows）で指さない。Window で指すと、同じ Window に重ねる内蔵ブラウザのタブ
-            // （子の webview。browser.rs）にも当たる。
-            // ワイルドカードは、Detached Window のラベル（殻が作る `detached-<番号>`）に当てる 1 つだけ
-            let none = serde_json::json!([]);
-            let windows = v.get("windows").unwrap_or(&none);
-            let webviews = v.get("webviews").unwrap_or(&none);
-            let detached = format!("{}*", crate::detached_window::LABEL_PREFIX);
-            assert!(
-                (*windows == none
-                    && (*webviews == serde_json::json!([crate::caller::MAIN])
-                        || *webviews == serde_json::json!([detached])))
-                    || (*windows == serde_json::json!([crate::clipboard_popup::LABEL])
-                        && *webviews == none),
-                "unexpected windows or webviews in a capability: {windows} {webviews}"
-            );
-            // どの指し方も、内蔵ブラウザのタブのページ（子の webview。ラベルは `browser-…`）には当たらない。
-            // Detached Window に置いたタブでも、Window のラベルは windows で指していないので当たらない
-            let tab = "browser-t1";
-            for p in windows
-                .as_array()
-                .unwrap()
-                .iter()
-                .chain(webviews.as_array().unwrap())
-            {
-                let p = p.as_str().unwrap();
-                assert!(!matches_label(p, tab), "{p} matches a browser tab");
-                // 当たるのは、決めたラベルだけ
-                for (label, want) in [
-                    (crate::caller::MAIN, p == crate::caller::MAIN),
-                    ("detached-1", p == detached),
-                    ("detached-27", p == detached),
-                    (
-                        crate::clipboard_popup::LABEL,
-                        p == crate::clipboard_popup::LABEL,
-                    ),
-                ] {
-                    assert_eq!(matches_label(p, label), want, "{p} {label}");
-                }
-            }
-        }
-    }
-
-    /// capability の `windows`・`webviews` の 1 つ `pattern` が、ラベルに当たるか。この試験が許す形（そのままの名前か、
-    /// 終わりに `*` が 1 つ）だけを読む。ほかのワイルドカードの字があれば、当たるとみなして落とす。
-    fn matches_label(pattern: &str, label: &str) -> bool {
-        match pattern.strip_suffix('*') {
-            Some(prefix) => {
-                assert!(
-                    !prefix.is_empty() && !prefix.contains(['*', '?', '[', ']']),
-                    "unexpected wildcard in a capability: {pattern}"
-                );
-                label.starts_with(prefix)
-            }
-            None => {
-                assert!(
-                    !pattern.contains(['*', '?', '[', ']']),
-                    "unexpected wildcard in a capability: {pattern}"
-                );
-                pattern == label
-            }
-        }
     }
 }

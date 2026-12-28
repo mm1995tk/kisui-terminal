@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Webview};
 
-use crate::caller::from_main;
-use crate::open_url::parse_url;
+use kisui_shell::caller::from_main;
+use kisui_shell::open_url::parse_url;
 
 /// 覚えるファイル（データのフォルダの中）。
 const FILE: &str = "browser-bookmarks.json";
@@ -77,7 +77,7 @@ pub fn save(path: &Path, list: &[Bookmark]) -> std::io::Result<()> {
         bookmarks: list.to_vec(),
     })
     .map_err(std::io::Error::other)?;
-    crate::private_file::write_private(path, &body)
+    kisui_shell::private_file::write_private(path, &body)
 }
 
 /// 覚えたブックマーク。
@@ -283,7 +283,7 @@ impl Drop for TempCopy {
 fn copy_limited(from: &Path, to: &Path, limit: u64) -> std::io::Result<Option<u64>> {
     use std::io::Read;
     let src = fs::File::open(from)?;
-    let mut dst = crate::private_file::open_private(to)?;
+    let mut dst = kisui_shell::private_file::open_private(to)?;
     let n = std::io::copy(&mut src.take(limit + 1), &mut dst)?;
     Ok((n <= limit).then_some(n))
 }

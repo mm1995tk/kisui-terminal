@@ -270,7 +270,7 @@ pub fn valid_shell(s: &str) -> bool {
 const LOCAL_LABELS: [&str; 2] = ["Local", "ローカル"];
 
 /// 設定のフォルダで読むファイル。重ねる順（後のものが勝つ）。
-pub(crate) const FILES: [&str; 2] = ["config.toml", "config.local.toml"];
+pub const FILES: [&str; 2] = ["config.toml", "config.local.toml"];
 
 /// 設定の置き場所の土台（`$XDG_CONFIG_HOME` が絶対パスならそれ、なければ `~/.config`）。
 fn base_dir(config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
@@ -302,7 +302,7 @@ pub fn config_dir(
 }
 
 /// 環境（`$XDG_CONFIG_HOME`・`$HOME`・nightly か）。
-pub(crate) fn env() -> (Option<PathBuf>, Option<PathBuf>, bool) {
+pub fn env() -> (Option<PathBuf>, Option<PathBuf>, bool) {
     let xdg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let nightly = matches!(
@@ -333,7 +333,7 @@ pub fn load_gui(dir: &Path) -> Result<GuiConfig, String> {
 
 /// `config.local.toml` の中身を `local_text` にしたときの、重ねたあとの設定。`config.toml` は今あるものを読む。
 /// Window が `config.local.toml` を書く前に、これで確かめる（間違いのある設定を書くと、次の起動で Window が出ない）。
-pub(crate) fn load_with_local(dir: &Path, local_text: &str) -> Result<GuiConfig, String> {
+pub fn load_with_local(dir: &Path, local_text: &str) -> Result<GuiConfig, String> {
     let [base, local] = FILES;
     overlay(
         dir,
@@ -466,7 +466,7 @@ fn load(path: &Path) -> Result<Parsed, String> {
 }
 
 /// ファイルの中身。無ければ None。
-pub(crate) fn read_text(path: &Path) -> Result<Option<String>, String> {
+pub fn read_text(path: &Path) -> Result<Option<String>, String> {
     match fs::read(path) {
         Ok(b) => String::from_utf8(b)
             .map(Some)
@@ -630,7 +630,7 @@ pub fn write_mascot_name(dir: &Path, name: &str) -> Result<(), String> {
 /// ファイルが無ければ空の中身から始め、設定のフォルダごと作る。読めない・TOML として壊れているファイルは、上書きせずに Err を返す。
 /// `edit` が Err を返したら、何も書かない。
 /// 読んでから書くまでの間に、この Window のほかの書き込みが挟まらないよう、1 つずつ行う。
-pub(crate) fn edit_local<E: From<String>>(
+pub fn edit_local<E: From<String>>(
     dir: &Path,
     edit: impl FnOnce(&mut toml_edit::DocumentMut, &Path) -> Result<(), E>,
 ) -> Result<(), E> {
@@ -690,7 +690,7 @@ fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// TOML として読めないときの理由。場所（行）だけを言い、間違いの文は入れない（その行の中身、たとえば手で書いたパスワードを含むため）。
-pub(crate) fn unreadable(path: &Path, text: &str, span: Option<std::ops::Range<usize>>) -> String {
+pub fn unreadable(path: &Path, text: &str, span: Option<std::ops::Range<usize>>) -> String {
     match span {
         Some(r) => format!(
             "{}:{}: TOML として読めません",
@@ -702,7 +702,7 @@ pub(crate) fn unreadable(path: &Path, text: &str, span: Option<std::ops::Range<u
 }
 
 /// 1 始まりの行番号。
-pub(crate) fn line_of(text: &str, offset: usize) -> usize {
+pub fn line_of(text: &str, offset: usize) -> usize {
     let end = offset.min(text.len());
     text.as_bytes()[..end]
         .iter()

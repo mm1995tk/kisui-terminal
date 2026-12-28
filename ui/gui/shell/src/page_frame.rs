@@ -274,9 +274,7 @@ pub fn place(_: &AppHandle, v: &Webview, _: &str, _: &str, p: Placement) -> Resu
 
 /// 画面が測った場所に、webview でない view を置く（Window の地のリキッドグラスの view。window_ground.rs）。
 #[cfg(target_os = "macos")]
-pub(crate) use mac::{
-    forget as forget_view, place as place_view, round_corners, set_screen, Corners,
-};
+pub use mac::{forget as forget_view, place as place_view, round_corners, set_screen, Corners};
 
 /// Linux：Window `label` の画面の上に、ページを重ねられるようにする。Window を作ったあと、見せる前に 1 回だけ呼ぶ。
 #[cfg(target_os = "linux")]

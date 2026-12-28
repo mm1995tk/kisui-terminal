@@ -1,6 +1,6 @@
 // マイクから録る本物（features/mic/mic.ts の MicCapture）。webview の getUserMedia と Web Audio で録り、
 // 16kHz・16 bit・モノラルの raw（リトルエンディアン）にして渡す（#717）。
-// macOS では、Tauri の殻が kisui-terminal 自身の画面にだけマイクを許す（ui/gui/src-tauri/src/media_permission.rs）。
+// macOS では、Tauri の殻が kisui-terminal 自身の画面にだけマイクを許す（ui/gui/shell/src/media_permission.rs）。
 import type { MicCapture } from "../../features/mic/mic.ts";
 
 /** 送る音の速さ（Claude Code が arecord に頼む形） */

@@ -550,7 +550,7 @@ fn to_value(v: &toml::Value) -> Value {
 
 /// 消す項目の見出しの前に書いてあるもの（`prefix`）のうち、残すコメント。
 /// 見出しのすぐ上に続くコメントは項目のものとして消し、空の行より前のコメント（ファイルの頭の説明など）は、空の行ごと残す。
-pub(crate) fn kept_comments(prefix: Option<&str>) -> String {
+pub fn kept_comments(prefix: Option<&str>) -> String {
     let lines: Vec<&str> = prefix.unwrap_or("").split_inclusive('\n').collect();
     let Some(blank) = lines.iter().rposition(|l| l.trim().is_empty()) else {
         return String::new();
@@ -562,7 +562,7 @@ pub(crate) fn kept_comments(prefix: Option<&str>) -> String {
 }
 
 /// 見出しを書く表（`[x]` と `[[x]]` の 1 件）の、ファイルの中の場所を集める。
-pub(crate) fn table_positions(table: &Table, out: &mut Vec<isize>) {
+pub fn table_positions(table: &Table, out: &mut Vec<isize>) {
     for (_, item) in table.iter() {
         match item {
             Item::Table(t) => {
@@ -597,7 +597,7 @@ fn without_leading_blank_lines(text: &str) -> &str {
 /// 項目（場所 `removed`）を消したあとを整える。項目の前にあった、残すコメント `kept` を、ファイルの中で次に来る表の前に付ける
 /// （次の表が無ければ、ファイルの終わりに付ける）。空の行が 2 つ続かないよう、また、ファイルの頭の項目を消したとき
 /// （`at_start`）にファイルが空の行で始まらないよう、次の表の前の空の行を除く。
-pub(crate) fn mend_after_remove(
+pub fn mend_after_remove(
     doc: &mut DocumentMut,
     positions: &[isize],
     removed: isize,

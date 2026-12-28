@@ -21,7 +21,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, Webview};
 
-use crate::caller::from_main;
+use kisui_shell::caller::from_main;
 
 /// 画面に知らせるイベント。
 const EVENT_DOWNLOAD: &str = "browser-download";

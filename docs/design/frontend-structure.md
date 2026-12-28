@@ -3,7 +3,7 @@
 kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
 
 - 仕組みは Solid + TypeScript + Vite のまま。DDD の 4 層は持ち込まない。
-- Rust（`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
+- Rust（`ui/gui/shell/`・`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
 - ファイルを足す・移すときは、この文書の決まりに合わせる。決まりの一部は、テストが見張る（下の「テストが見張ること」）。
 
 ## 3 つの置き場
@@ -96,7 +96,7 @@ ui/gui/src/
     osNotify.ts             # OS の通知を出してもらう口（機能をまたいで使う）
     problem.ts              # 「できなかったこと」の知らせの形（機能をまたいで使う）
   infrastructure/
-    tauri/                  # TypeScript から Rust（ui/gui/src-tauri/）を呼ぶ受け口
+    tauri/                  # TypeScript から Rust（ui/gui/shell/）を呼ぶ受け口
     rpc/                    # kisui serve との JSON-RPC（取り決めの型・エラーコード・クライアント）
     storage/                # webview の localStorage
   i18n/

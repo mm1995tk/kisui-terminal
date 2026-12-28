@@ -29,7 +29,7 @@ pub const COMMON_DIRS: &[&str] = &[
 ];
 
 /// ログインシェルの答えを待つ上限。プロファイルが重い・止まるときは諦めて、よく使う場所だけで探す。
-pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
+pub const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 const PATH_MARKER: &str = "@@shj-path@@";
 
 /// ログインシェルの PATH（取れなければ None）。初めの 1 回だけ聞いて覚える。
@@ -59,7 +59,7 @@ fn ask_login_shell_path(shell: &Path, timeout: Duration) -> Option<OsString> {
 /// shell にログインシェルとして環境変数 var（英大文字と `_` だけの名前）の値を聞く。timeout までに閉じる側の印が来ない・空なら None。
 /// 聞くコマンドは `printf '<印>%s<印>' "$VAR"` で、sh・bash・zsh・fish のどれでも同じに動く
 /// （Workspace context のメモを書く `$EDITOR` も、これで聞く。#612）。
-pub(crate) fn ask_login_shell_var(shell: &Path, var: &str, timeout: Duration) -> Option<OsString> {
+pub fn ask_login_shell_var(shell: &Path, var: &str, timeout: Duration) -> Option<OsString> {
     if !shell.is_absolute()
         || var.is_empty()
         || !var.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
@@ -169,7 +169,7 @@ fn is_executable(p: &Path) -> bool {
 
 /// GUI の版が nightly（`X.Y.Z-nightly.<日付>.g<sha>`）なら、`(X.Y.Z, Some(g<sha>))`。安定版（`X.Y.Z`）なら `(X.Y.Z, None)`。
 /// それ以外の形なら None。
-pub(crate) fn split_version(v: &str) -> Option<(&str, Option<&str>)> {
+pub fn split_version(v: &str) -> Option<(&str, Option<&str>)> {
     let is_xyz = |s: &str| {
         let parts: Vec<&str> = s.split('.').collect();
         parts.len() == 3

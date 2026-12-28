@@ -9,122 +9,34 @@ description = "kisui-terminal (Tauri shell), the terminal-centered workspace tha
 tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
-# macos-private-api：外から開くクリップボードの履歴の窓を透明にして角を丸く見せる（tauri.conf.json の macOSPrivateApi と揃える）
-# unstable：内蔵ブラウザのタブ（browser.rs）を、子の webview としてメイン窓に重ねる（Window::add_child）
-# devtools：内蔵ブラウザのタブのページの DevTools（リーダーの `o i`。#205）を release でも開く。macOS では Apple の非公開の API を使う
-# （App Store では配らないので問題ない）。メイン窓と履歴の窓では、release では切る（main.rs の context・clipboard_popup.rs）
-tauri = { version = "=2.12.4", features = [
-  "macos-private-api",
-  "unstable",
-  "devtools",
-] }
-# 版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
-serde = { version = "=1.0.230", features = ["derive"] }
-serde_json = "=1.0.157"
-# 設定ファイルの [[gui.machines]]（config.rs）。版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
-toml = "=1.1.8"
-# 窓が config.local.toml に書くとき、ほかの項目とコメントを壊さない（config.rs の edit_local。選んだキャラクターと、config_list.rs の一覧の項目）。版は Cargo.lock にすでにあるものに合わせる
-toml_edit = "=0.25.17"
-# SHA-256（install.rs の sha256_hex。取ってきた kisui と shj を SHA256SUMS と照らす）。tauri は sha2 0.10 を使うので、Cargo.lock には 2 つの版が入る
-sha2 = "=0.11.3"
-# 自動更新（C8）。AppImage と .dmg の版だけが feature `updater` で入れる。Nix で作る版は入れない（更新は nix flake update で行う）
-tauri-plugin-updater = { version = "=2.14.1", optional = true }
-# OS の通知（notify.rs。ターミナルの OSC 99）。押された・閉じられたを取るため、公式の通知プラグインでなく直接使う。版は Cargo.lock にすでにあるものに合わせる
-notify-rust = "=4.19.0"
-# OS のクリップボード（ターミナルの OSC 5522）。版は npm の @tauri-apps/plugin-clipboard-manager に合わせる
-tauri-plugin-clipboard-manager = "=2.5.0"
-# ファイル転送（transfer.rs）の openat・O_NOFOLLOW。版は Cargo.lock にすでにある（tauri などが使っている）ものに合わせる
-libc = "=0.2.191"
-# kisui-terminal の外からクリップボードの履歴を開く全体のキー（clipboard_popup.rs）。macOS は Carbon の RegisterEventHotKey、
-# Linux は X11 の XGrabKey で取る（macOS のアクセシビリティの許可は要らない）
-tauri-plugin-global-shortcut = "=2.4.1"
-# 内蔵ブラウザの、手元の Firefox のブックマーク（bookmarks.rs。#543）。places.sqlite の写しを読む。
-# SQLite は crate に入れたもの（bundled）を使い、OS の libsqlite3 に頼らない（AppImage・.dmg で同じに作れるように）。
-# Nix で作る版は、buildRustPackage が pkg-config で Nix の sqlite を使わせる（packaging/nix/kisui-terminal.nix）
-rusqlite = { version = "=0.44.0", default-features = false, features = [
-  "bundled",
-] }
-# 結果の書き出しの「保存」のダイアログ（export.rs。DB のタブ。#349）。tauri-plugin-dialog は使わない：どの WebView にもスクリプトを
-# 入れて、ページの alert と confirm を置き換え、内蔵ブラウザの confirm() がいつも「OK」になる（browser_dialog.rs）
-rfd = { version = "=0.17.2", default-features = false, features = ["gtk3"] }
+kisui-shell = { path = "../shell" }
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tauri-plugin-clipboard-manager.workspace = true
+tauri-plugin-global-shortcut.workspace = true
+libc.workspace = true
+rusqlite.workspace = true
+rfd.workspace = true
+tauri-plugin-updater = { workspace = true, optional = true }
 
-# クリップボードの履歴（clipboard_history.rs）。macOS は NSPasteboard の changeCount と型の一覧を見る。
-# 外から開く履歴の窓（clipboard_popup.rs）は、窓を NSPanel（NonactivatingPanel）に替えて、アプリを前に出さずに
-# キーの窓にする。
-# 内蔵ブラウザの DevTools（browser.rs の open_devtools。#205）は、Inspector をくっつける先にする隠した NSView を作る。
-# 版は Cargo.lock にすでにある（arboard が使っている）ものに合わせる
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
-  "std",
-  "libc",
-  # Window の地のリキッドグラス（window_ground.rs）。古い macOS では NSVisualEffectView
-  "NSAppearance",
-  "NSColor",
-  "NSColorSpace",
-  "NSGlassEffectView",
-  "NSGraphics",
-  "NSPanel",
-  "NSPasteboard",
-  "NSResponder",
-  "NSView",
-  "NSVisualEffectView",
-  "NSWindow",
-  "objc2-core-foundation",
-] }
-objc2-foundation = { version = "=0.3.2", default-features = false, features = [
-  "std",
-  "NSArray",
-  "NSDictionary",
-  "NSError",
-  "NSString",
-  # 内蔵ブラウザのページの場所（page_frame.rs。#442）：画面の view の枠が変わった知らせを、ブロックで受ける
-  "block2",
-  "NSNotification",
-  "NSOperation",
-] }
-# 内蔵ブラウザのタブの favicon（favicon.rs。#237）。ページの外の世界（WKContentWorld）でスクリプトを動かし、答えを受ける。
-# 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
-objc2-web-kit = { version = "=0.3.2", default-features = false, features = [
-  "std",
-  "objc2-app-kit",
-  "block2",
-  "WKWebView",
-  "WKContentWorld",
-  "WKFrameInfo",
-  # 内蔵ブラウザのページに入れるスクリプト（browser.rs の add_world_scripts）：ページの外の世界で動かすスクリプトを足す
-  "WKUserScript",
-  "WKUserContentController",
-  # 通信を記録するプロキシに通すタブ（browser_capture.rs。#409）：そのタブだけのデータストアにプロキシを当て、WebView の設定を作る
-  "WKWebsiteDataStore",
-  "WKWebViewConfiguration",
-] }
-block2 = "=0.6.2"
-# 内蔵ブラウザの読み込みの失敗（browser_load.rs。#432）：証明書のエラーで、サーバーが出した証明書を読む。
-# 版は Cargo.lock にすでにある（rustls-platform-verifier が使っている）ものに合わせる
-security-framework = "=3.7.0"
-core-foundation = "=0.10.1"
-# メインスレッドの答えを待つ（browser_capture.rs・browser_load.rs の oneshot）。
-# 版は Cargo.lock にすでにある（tauri が使っている）ものに合わせる
-tokio = { version = "=1.53.3", features = ["sync"] }
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+objc2-web-kit.workspace = true
+block2.workspace = true
+security-framework.workspace = true
+core-foundation.workspace = true
+tokio.workspace = true
 
-# クリップボードの履歴（clipboard_history.rs）。Linux は文字を arboard で読み、「秘密」の印を wl-clipboard-rs（Wayland）か
-# x11rb（X11）で確かめる。x11rb は 0.14 に上げてある（tauri-plugin-clipboard-manager が引く arboard は 0.13 のまま。Cargo.lock に 2 つの版が入る）
 [target.'cfg(target_os = "linux")'.dependencies]
-arboard = { version = "=3.7.0", default-features = false }
-wl-clipboard-rs = "=0.9.5"
-x11rb = "=0.14.0"
-# 内蔵ブラウザ（browser.rs・download.rs）。ページの window.close() と、ダウンロードを WebKitGTK から直接受ける
-# （wry はどちらも殻に知らせない。wry のダウンロードの受け口は、Cookie を共有するタブの数だけ重なる）。
-# 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
-# favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
-webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
-# ページを画面の上に重ねる（page_stage.rs）
-gtk = "=0.18.2"
-javascriptcore-rs = "=1.1.2"
+webkit2gtk.workspace = true
+javascriptcore-rs.workspace = true
 
 [features]
 # release の画面は埋め込んだ Web を使う（これが無いと devUrl を見に行く）。cargo tauri build は自動で付ける
 custom-protocol = ["tauri/custom-protocol"]
 # 自動更新。リリースの workflow（.github/workflows/build.yml）だけが付ける
-updater = ["dep:tauri-plugin-updater"]
+updater = ["dep:tauri-plugin-updater", "kisui-shell/updater"]

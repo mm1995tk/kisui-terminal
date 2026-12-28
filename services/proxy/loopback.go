@@ -187,7 +187,7 @@ func (l *loopback) isRemote() bool {
 // relay は、別名で頼まれた行き先（元のホスト host と、その scheme）に、実際につなぐ先。"" なら host にそのままつなぐ。
 // リモートのマシンのループバックで、中継していないポートなら、エラー。中継の先はリモートの localhost なので、127.0.0.2 のような
 // ほかのループバックのアドレスも、エラー（同じポートの別のサービスに届かないように。URL バーから開くときの
-// ui/gui/src-tauri/src/open_url.rs の reaches_localhost と同じ）。
+// ui/gui/shell/src/open_url.rs の reaches_localhost と同じ）。
 func (l *loopback) relay(host, scheme string) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

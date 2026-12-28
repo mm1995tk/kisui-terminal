@@ -2,7 +2,7 @@
 // Detached Window の設計の「種類の違う Pane を並べた Tab を移す」。
 //
 // 並びの持ち主は Main Window の画面（ワークスペースの記録 Gws.mixed と、terminal/layouts.ts）のまま。Detached Window の画面は、
-// Main Window の画面が渡す並びのとおりに Pane を置き、そこでした操作を、殻（src-tauri/src/detached_tab.rs）を通して返す。
+// Main Window の画面が渡す並びのとおりに Pane を置き、そこでした操作を、殻（shell/src/detached_tab.rs）を通して返す。
 //
 //   Detached Window の画面（detachedTabScreen.ts）──操作──▶ 殻（ラベルを付ける）──▶ Main Window の画面（ここ）
 //   Detached Window の画面（detachedTabScreen.ts）◀──並び── 殻（宛先を確かめる）◀── Main Window の画面（ここ）

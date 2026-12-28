@@ -37,7 +37,7 @@ use serde_json::{json, Value};
 use tauri::webview::cookie::{time::OffsetDateTime, Cookie, SameSite};
 use tauri::{AppHandle, Emitter, Manager, Url};
 
-use crate::config::GuiConfig;
+use kisui_shell::config::GuiConfig;
 
 /// ページのスクリプトが殻に知らせる URL の scheme。
 pub const SCHEME: &str = "kisui-passkey";
@@ -601,7 +601,7 @@ fn read_line_limited(r: impl Read, max: usize) -> std::io::Result<Vec<u8>> {
 
 /// 自分だけが入れるフォルダを作る（もうあれば 0700 に直す）。
 fn private_dir(dir: &Path) -> std::io::Result<()> {
-    crate::private_file::create_private_dir(dir)?;
+    kisui_shell::private_file::create_private_dir(dir)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
 }
 
@@ -695,7 +695,7 @@ fn apply_cookies(
         for p in &problems {
             eprintln!("kisui-terminal: passkey: cookie not stored as sent: {p}");
         }
-        let _ = app.emit_to(crate::caller::MAIN, EVENT_COOKIE_MISMATCH, &problems);
+        let _ = app.emit_to(kisui_shell::caller::MAIN, EVENT_COOKIE_MISMATCH, &problems);
     }
     if let Some(t) = webviews.get(&before) {
         t.navigate(reopen.clone()).map_err(|e| e.to_string())?;
@@ -920,7 +920,7 @@ fn write_file(path: &Path, body: &[u8], mode: u32) -> std::io::Result<()> {
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
     let _ = fs::remove_file(&tmp);
-    let mut f = crate::private_file::open_private(&tmp)?;
+    let mut f = kisui_shell::private_file::open_private(&tmp)?;
     f.write_all(body)?;
     f.sync_all()?;
     drop(f);
