@@ -296,6 +296,15 @@ function MainWindow(props: {
 
   // ---- この画面の表示用の状態（Pane border の大きさ・キーの行き先・知らせ・キーの入力）----
   const focusTerminal = () => focusUi.focusTerminal();
+  /**
+   * サイドバーの × で閉じ終えたか、閉じてよいかを聞いたあとに、キーがどこにも無ければ、今のペインに向ける。WebKit のボタンは、押してもキーを受けず、
+   * 前にあった所からはキーが外れる。閉じてよいかを行で聞いているなら、その問いが、このあと自分でキーを取る
+   */
+  const keepKeyInPane = () => {
+    if (asks.at("sidebar")) return;
+    const at = document.activeElement;
+    if (!at || at === document.body) focusTerminal();
+  };
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
   const termLayout = () => {
     const t = tabPanes.shown();
@@ -418,7 +427,7 @@ function MainWindow(props: {
           onTab={tabs.selectTab}
           onTabClose={(gid, key) => {
             asks.cancel(); // 別の行で聞いていたら、やめる
-            tabs.closeTabRow(gid, key, "sidebar");
+            void tabs.closeTabRow(gid, key, "sidebar").then(keepKeyInPane);
           }}
           onTabRename={tabs.renameTabRow}
           tabRenaming={
@@ -433,7 +442,9 @@ function MainWindow(props: {
           appSide={appSide}
           onClose={(gid) => {
             asks.cancel();
-            void workspaces.askCloseWorkspace(gid, "sidebar");
+            void workspaces
+              .askCloseWorkspace(gid, "sidebar")
+              .then(keepKeyInPane);
           }}
           asking={asks.at("sidebar")}
           onAskAnswer={(yes) => asks.answer("sidebar", yes)}

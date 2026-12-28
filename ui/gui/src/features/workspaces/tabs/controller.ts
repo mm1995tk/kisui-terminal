@@ -230,12 +230,16 @@ export function createTabs(deps: {
 
   /**
    * タブの行の ✕・Workspace switcher の x・コマンド tab.close。種類の違う Pane を並べた Tab は、中身を全部閉じる。
-   * 閉じる前に聞くことがあれば、place で聞く（AskPlace）。
+   * 閉じる前に聞くことがあれば、place で聞く（AskPlace）。閉じ終えるか、聞いたら済む。
    */
-  function closeTabRow(gid: string, key: string, place: AskPlace = "dialog") {
+  async function closeTabRow(
+    gid: string,
+    key: string,
+    place: AskPlace = "dialog",
+  ) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     const d = g && displayTabOf(g, key);
-    if (d) void closeAll(d.refs, { place, gws: gid, key: d.key });
+    if (d) await closeAll(d.refs, { place, gws: gid, key: d.key });
   }
 
   /**
@@ -938,7 +942,7 @@ export function createTabs(deps: {
     const g = currentGws();
     const key = currentTabKey();
     if (!g || !key) return;
-    closeTabRow(g.id, key);
+    void closeTabRow(g.id, key);
   }
 
   /**

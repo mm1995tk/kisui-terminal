@@ -27,6 +27,12 @@ const isOutside = (to: EventTarget | null) =>
   to instanceof Element &&
   (!to.closest(".sidebar-column, dialog") || !!to.closest(".panes"));
 
+/** 開く前にキーがあった所 el に、キーを戻せるか。開いている間に、el のある Pane が今の Pane でなくなっていれば、戻せない */
+function canReturn(el: HTMLElement): boolean {
+  const pane = el.closest(".pane");
+  return el.isConnected && (!pane || pane.hasAttribute("data-active"));
+}
+
 /** Workspace switcher を開く・閉じる操作と、開いている間の持ち物を作る。 */
 export function createSwitching(deps: {
   workspaces: Pick<
@@ -80,7 +86,7 @@ export function createSwitching(deps: {
   function cancel() {
     const back = untrack(opened)?.back;
     close();
-    if (back?.isConnected) back.focus({ preventScroll: true });
+    if (back && canReturn(back)) back.focus({ preventScroll: true });
     else focusUi.focusTerminal();
   }
 
@@ -110,7 +116,7 @@ export function createSwitching(deps: {
         onAskCancel: asks.cancel,
         tabRenameInit: tabs.tabRenameInit,
         onTabRename: tabs.renameTab,
-        onTabClose: (gid, key) => tabs.closeTabRow(gid, key, "switcher"),
+        onTabClose: (gid, key) => void tabs.closeTabRow(gid, key, "switcher"),
         onTabReorder: tabs.moveTabByStep,
         onNewTab: (gid) => deps.emptyTabs.add(gid),
         onCancel: cancel,
