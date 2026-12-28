@@ -35,7 +35,7 @@ func TestTestsOfBaseKnowNoApp(t *testing.T) {
 // The base of kisui (core, dict, services, ui/...) does not know the apps of apps/: the
 // startup entry cmd/kisui hands them to cli.Main. What the base and an app say
 // to each other is JSON between two processes. That an app imports nothing of
-// kisui is checked on its side (apps/editor/shj/deps_test.go).
+// kisui is checked on its side (apps/editor/ui/cli/deps_test.go).
 func TestBaseKnowsNoApp(t *testing.T) {
 	for _, dep := range goList(t, "-deps", "-f", "{{.ImportPath}}", "../../core/...", "../../dict/...", "../../services/...", "../../ui/...") {
 		if strings.HasPrefix(dep, appsPath) {
@@ -44,10 +44,14 @@ func TestBaseKnowsNoApp(t *testing.T) {
 	}
 }
 
-// cmd/kisui imports only the entry of an app, apps/<name>/app.
+// editorEntry is the entry of the editor, under appsPath. The editor has its own
+// layout (apps/editor/AGENTS.md); the entry of any other app is <name>/app.
+const editorEntry = "editor/ui/gui/bridge"
+
+// cmd/kisui imports only the entry of an app.
 func TestEntryImportsOnlyApps(t *testing.T) {
 	for _, dep := range goList(t, "-f", `{{range .Imports}}{{.}}{{"\n"}}{{end}}`, "../../cmd/kisui") {
-		if name, ok := strings.CutPrefix(dep, appsPath); ok && !(strings.Count(name, "/") == 1 && strings.HasSuffix(name, "/app")) {
+		if name, ok := strings.CutPrefix(dep, appsPath); ok && name != editorEntry && !(strings.Count(name, "/") == 1 && strings.HasSuffix(name, "/app")) {
 			t.Errorf("cmd/kisui imports %s", dep)
 		}
 	}

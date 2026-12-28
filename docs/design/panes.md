@@ -153,7 +153,7 @@ cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
 ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、メッセージの中身は読まない
 ```
 
-- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/shj/deps_test.go` が見張る。
+- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/ui/cli/deps_test.go` が見張る。
 - App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
 - 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
 - 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
