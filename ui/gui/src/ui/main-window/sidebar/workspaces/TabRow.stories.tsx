@@ -7,6 +7,7 @@ import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
 import { T } from "../../../../i18n/index.ts";
 import { DEFAULT_SIZES, LIMITS } from "../../panes.ts";
 import "../sidebar.css";
+import { glass } from "#ui-kit/components/Glass.tsx";
 import { TabRow } from "./TabRow.tsx";
 
 const machine = (name: string, health: Health = "up") => ({
@@ -101,10 +102,15 @@ function splitRows(): TabItem[] {
   ];
 }
 
+/** サイドバーと同じリキッドグラスの面に載せる（アイコンのマシンの色は、面の上でだけ決まる） */
 function Column(props: { width: number; rows: TabItem[] }): JSX.Element {
   return (
-    <div class="sidebar-column" style={{ width: `${props.width}px` }}>
-      <nav class="sidebar">
+    <div
+      class="sidebar-column"
+      style={{ width: `${props.width}px` }}
+      {...glass("plate")}
+    >
+      <nav class="sidebar" {...glass("on")}>
         <ul class="bands">
           <li class="band-item" data-focused="">
             <ul class="tab-rows">
