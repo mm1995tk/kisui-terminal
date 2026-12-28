@@ -46,6 +46,8 @@ echo hello | kisui clipboard copy
 kisui clipboard paste > note.txt
 ```
 
+ファイルを Finder などからターミナルのペインに落とすと、そのパスを貼り付けます。ファイルは先に、ペインのシェルが動いているマシンにコピーするので、ssh 先でも、Claude Code に画像を渡せます。1 つ 100 MB までで、フォルダは渡せません。コピーは、そのマシンの一時フォルダに 7 日ほど残します。ドロップを自分で受けるプログラム（kitty の drag and drop protocol）には、パスの代わりに中身を渡します。
+
 ペインのシェルでは、`pbcopy` と `pbpaste` もそれぞれ `kisui clipboard copy` と `kisui clipboard paste` を呼びます（`echo hello | pbcopy`）。`pbpaste` も読むたびに許すかを聞きます。ssh 先のマシンのペインでも同じです。kisui-terminal は zsh・bash・fish の起動ファイルを読んだあとに、この 2 つを置いたフォルダを `PATH` の先頭に入れるので、macOS の `pbcopy` より先になり、スクリプトの中から呼んでも同じに動きます。ユーザーの起動ファイルは書き換えません。ほかのシェルでは `PATH` の先頭に足すだけなので、起動ファイルが `PATH` を組み直すと macOS の `pbcopy` が先になることがあります。
 
 kisui-terminal は、手元のクリップボードにコピーした文の履歴を持ちます。kisui-terminal の中のコピーも、ほかのアプリ（ブラウザなど）でのコピーも入ります。新しい 20 件を 12 時間残し、データのディレクトリ（macOS は `~/Library/Application Support/dev.mm1995tk.kisui-terminal`、Linux は `~/.local/share/dev.mm1995tk.kisui-terminal`）の `clipboard-history.json`（自分だけが読めるファイル）に保存するので、閉じても消えません。パスワード管理アプリが「秘密」の印を付けたコピーと、画像は入れません。

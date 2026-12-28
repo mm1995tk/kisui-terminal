@@ -12,8 +12,8 @@ const no = (): Promise<never> =>
   Promise.reject(new Error("not available in a Detached Window"));
 const denied = () => ({ allowed: Promise.resolve(false), cancel: () => {} });
 
-/** Detached Window の画面の ProgramOutside。 */
-export const detachedProgramOutside: ProgramOutside = {
+/** Detached Window の画面の ProgramOutside のうち、いつも同じもの（failed は、知らせを出す画面が足す）。 */
+export const detachedProgramOutside: Omit<ProgramOutside, "failed"> = {
   clipboard: {
     write: (plan) =>
       plan.kind === "text" ? navigator.clipboard.writeText(plan.text) : no(),

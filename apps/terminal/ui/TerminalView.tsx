@@ -17,14 +17,18 @@ import { TermLink, type TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
+import { T } from "../i18n/index.ts";
 import type { ProgramViewProps } from "#gui/ui/modules/apps/programView.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
 import {
   collectDrop,
+  droppedFiles,
+  hasFiles,
   locate,
   offeredMimes,
+  pastedPaths,
   resolveRequest,
   type DropItem,
 } from "./dnd.ts";
@@ -217,7 +221,13 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
   });
   const onDragOver = (e: DragEvent) => {
     const dt = e.dataTransfer;
-    if (!dt || !term.dropAccepting()) return;
+    if (!dt) return;
+    if (!term.dropAccepting()) {
+      if (!hasFiles(dt)) return;
+      e.preventDefault();
+      dt.dropEffect = "copy";
+      return;
+    }
     const at = dropPoint(e);
     if (!at) return;
     e.preventDefault();
@@ -233,9 +243,33 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
     dropRefused = false;
     term.dropLeave();
   };
+  let gone = false;
+  onCleanup(() => (gone = true));
+  /** ドロップを自分では受けないプログラム（シェルや Claude Code）に、ファイルを、シェルが動いているマシンに置いたパスで渡す */
+  const pasteFiles = async (files: File[] | "folder") => {
+    try {
+      if (files === "folder") throw new Error(T("terminal.drop.folder"));
+      if (files.length === 0) return;
+      props.onFocus();
+      const paths: string[] = [];
+      for (const f of files) paths.push(await link.putFile(f));
+      if (!gone) term.paste(pastedPaths(paths));
+    } catch (e) {
+      env.failed({
+        title: T("terminal.drop.failed"),
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+  };
   const onDrop = (e: DragEvent) => {
     const dt = e.dataTransfer;
-    if (!dt || !term.dropAccepting()) return;
+    if (!dt) return;
+    if (!term.dropAccepting()) {
+      if (!hasFiles(dt)) return;
+      e.preventDefault();
+      void pasteFiles(droppedFiles(dt));
+      return;
+    }
     e.preventDefault();
     const at = dropPoint(e);
     const refused = dropRefused;
