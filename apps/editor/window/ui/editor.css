@@ -1167,11 +1167,16 @@
   color: var(--ed-side-title);
 }
 
-.ed-field[data-focused] > .ed-caret {
+.ed-field[data-focused]:not([data-typing]) > .ed-caret {
   box-shadow: inset 1.5px 0 0 var(--ed-cursor);
 }
 
-/* 打つ所。変換している間だけ、打ちかけの字を見せる */
+/* 変換している間、打ちかけの字とカーソルは、上に重ねた打つ所が見せる。ここは場所を空けるだけ */
+.ed-field[data-typing] > .ed-typed {
+  visibility: hidden;
+}
+
+/* 打つ所。変換している間だけ、打ちかけの字を見せる。欄に重ねるときの場所と字の見た目は、typing.ts の cover が決める */
 .ed-typing {
   position: absolute;
   top: 0;
@@ -1187,6 +1192,7 @@
   color: var(--ed-editor-fg);
   white-space: pre;
   resize: none;
+  caret-color: var(--ed-cursor);
   background: var(--ed-editor-bg);
   border: 0;
   outline: none;

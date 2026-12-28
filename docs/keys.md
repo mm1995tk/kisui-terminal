@@ -103,6 +103,7 @@ Mac の Cmd+W の補足（#111）：PDF のペインは iframe で、ペイン�
 | 動画のペイン | `j`           | `j`           | 10 秒戻る                        | `apps/media/features/media.ts:114`                                   |
 | 動画のペイン | `l`           | `l`           | 10 秒進む                        | `apps/media/features/media.ts:116`                                   |
 | 動画のペイン | `m`           | `m`           | 消音の入り・切り                 | `apps/media/features/media.ts:118`                                   |
+| 動画のペイン | `Esc`         | `Esc`         | ターミナルへ戻る                 | `apps/media/features/media.ts`・`apps/media/ui/VideoView.tsx`        |
 | 動画のペイン | `?`           | `?`           | この場所のキーの一覧を出す       | `apps/media/features/media.ts`・`features/commands/placeKeys.ts`     |
 
 ### 1.5.1 画像のペイン
@@ -119,6 +120,8 @@ Mac の Cmd+W の補足（#111）：PDF のペインは iframe で、ペイン�
 | 画像のペイン | `?`                                           | `?`                   | キーの一覧（リーダーの `?` と同じ Dialog）を出す | `features/commands/placeKeys.ts`・`ui/modules/commands/KeyListDialog.tsx` |
 | 画像のペイン | Ctrl+ホイール・ピンチ                         | Ctrl+ホイール・ピンチ | ポインタの位置を中心に拡大・縮小                 | `apps/media/ui/FileView.tsx`                                              |
 | 画像のペイン | ドラッグ                                      | ドラッグ              | 拡大中に画像を動かす                             | 同上                                                                      |
+
+PDF のペインで効くのは `Esc`（ターミナルへ戻る。`apps/media/ui/FileView.tsx`）だけ。PDF の中を押した後は、PDF の表示がキーを取るので効かない（帯の何も無い所を押すと、また効く）。
 
 ### 1.6 Dialog・メニューの中
 

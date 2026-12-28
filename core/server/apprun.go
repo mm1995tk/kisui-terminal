@@ -115,7 +115,7 @@ func (s *Server) startAppRun(c net.Conn, rq ctl.AppRequest) (*appRun, error) {
 		return nil, errWindowTooOld
 	}
 	e := extraPane{
-		ID: "", Kind: kindApp, App: rq.App, Path: rq.Cwd, Over: rq.TermID, MIME: "", Size: 0, EnvPath: "",
+		ID: "", Kind: kindApp, App: rq.App, Path: rq.Cwd, Over: rq.TermID, MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
 		Launch: &appLaunch{Args: rq.Args, Dir: rq.Cwd, Env: launchEnv(rq.Env)},
 	}
 	return s.ws.runOver(c, e)

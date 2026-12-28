@@ -1,7 +1,10 @@
 // Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、殻がこの Window に移した子の webview で、
 // 画面（DOM）の上に重なる。Pane の四角を測って殻に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
-// 案内（リーダーとリサイズモードの案内）は、macOS ではページを縮めずに、画面をページより前に出して重ねる。重ねられない OS では、置く側（page.tsx）が
-// 案内の分だけ Pane を縮める。
+// 上に重なるものは、Main Window（pageViews.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
+// - Dialog（<dialog> が開いている）：どれでも、出ている間はページを隠す。
+// - 浮かべるもの（data-overlay。リーダーの案内・右クリックのメニュー・知らせ）：macOS ではページを縮めずに、画面をページより前に
+//   出して重ねる。重ねられない OS では、ページの下の端を上げて避ける（リーダーとリサイズモードの案内は、置く側（page.tsx）が、
+//   先に Pane を縮める）。
 import {
   createEffect,
   createSignal,
@@ -14,8 +17,16 @@ import type { DetachedPageOs } from "../../features/detachedPage.ts";
 import type { Placement } from "../../features/os.ts";
 import type { PageAnswer, PageAsk } from "../../features/pageAsk.ts";
 import { samePlace } from "../../features/placement.ts";
-import { groundPath, placeIn, type Bounds } from "../overlay.ts";
-import { releaseScreenKeys } from "../pageKeys.ts";
+import {
+  createLinger,
+  floatsOver,
+  groundPath,
+  OVERLAY_SELECTORS,
+  pageBounds,
+  placeIn,
+  type Bounds,
+} from "../overlay.ts";
+import { nothingFocused, releaseScreenKeys } from "../pageKeys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;
@@ -25,7 +36,7 @@ export type DetachedPages = ReturnType<typeof createDetachedPages>;
 
 /** ページを置く場所 1 つ。 */
 interface Area {
-  /** 今、ページを出す四角（出さない間は undefined） */
+  /** 今、ページを出す四角（出さない間は undefined）。上に重なるもののことは、含めない */
   rect: () => Bounds | undefined;
   /** ページの角の丸み（CSS ピクセル） */
   radius: () => number;
@@ -46,6 +57,13 @@ export function createDetachedPages(deps: {
   onBack: () => void;
 }) {
   const { os } = deps;
+  /** Dialog が出ていて、ページを隠しているか */
+  const [covered, setCovered] = createSignal(false);
+  /** 案内のほかに、浮かべるものがページに重なっているか */
+  const [over, setOver] = createSignal(false);
+  // 消えた画面が描かれるまで、Dialog と浮かべるものを、まだ出ているものとして扱う（overlay.ts の PAINT_FRAMES）
+  const modalLingers = createLinger();
+  const floatLingers = createLinger();
   const areas = new Map<string, Area>();
   const [count, setCount] = createSignal(0);
   // 案内を重ねられるか（macOS）。答えが来るまでは、重ねられるものとして縮めない
@@ -68,6 +86,8 @@ export function createDetachedPages(deps: {
       return now;
     });
   }
+  /** 画面をページより前に出しておく間か */
+  const uiInFront = () => deps.floating() || over();
   /** 出したらキーを向けるページ（Dialog の間などで、隠している間に頼まれた） */
   let wantFocus: string | undefined;
 
@@ -81,8 +101,22 @@ export function createDetachedPages(deps: {
     if (shown) void os.focusPage(id).catch(() => {});
   }
 
-  function place(id: string, a: Area, now: number): Bounds | undefined {
-    const rect = a.rect();
+  /** ページを出す四角 area から、上に重なるものを避ける（隠すなら undefined）。 */
+  function avoid(
+    area: Bounds | undefined,
+    floats: readonly Bounds[],
+  ): Bounds | undefined {
+    if (!area || covered()) return undefined;
+    if (canFloat() || !floatsOver(area, floats)) return area;
+    return pageBounds(area, floats, false) ?? undefined;
+  }
+
+  function place(
+    id: string,
+    a: Area,
+    rect: Bounds | undefined,
+    now: number,
+  ): void {
     const at = rect
       ? placeIn(
           rect,
@@ -91,8 +125,8 @@ export function createDetachedPages(deps: {
           a.radius(),
         )
       : null;
-    if (a.placed !== undefined && samePlace(a.placed, at)) return rect;
-    if (now < a.retryAt) return rect;
+    if (a.placed !== undefined && samePlace(a.placed, at)) return;
+    if (now < a.retryAt) return;
     a.placed = at;
     const done = at
       ? os.placePage(id, at).then(() => {
@@ -104,7 +138,6 @@ export function createDetachedPages(deps: {
       a.placed = undefined;
       a.retryAt = performance.now() + RETRY_MS;
     });
-    return rect;
   }
 
   // Pane の四角が変わるのは、Window の大きさのほかに、入れ替え・Pane border・案内などもある。ページがある間は毎フレーム見て、
@@ -113,7 +146,23 @@ export function createDetachedPages(deps: {
     if (count() === 0) return;
     let raf = requestAnimationFrame(function tick(now) {
       raf = requestAnimationFrame(tick);
-      const rects = [...areas].flatMap(([id, a]) => place(id, a, now) ?? []);
+      setCovered(modalLingers(document.querySelector("dialog[open]") !== null));
+      const floats = [
+        ...document.querySelectorAll(OVERLAY_SELECTORS.float),
+      ].map((e): Bounds => {
+        const r = e.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      });
+      let hit = false;
+      const rects = [...areas].flatMap(([id, a]) => {
+        const area = a.rect();
+        const rect = avoid(area, floats);
+        place(id, a, rect, now);
+        if (rect && area && floatsOver(area, floats)) hit = true;
+        return rect ?? [];
+      });
+      // 案内の間は、案内のほうで決める（消えたら、待たずにページを前に戻して、キーを返す）
+      setOver(floatLingers(hit && !deps.floating()));
       const el = deps.ground();
       if (!el) return;
       if (document.documentElement.dataset.pageOverlay === undefined) {
@@ -140,24 +189,30 @@ export function createDetachedPages(deps: {
       .then((ok) => {
         if (!ok) setCanFloat(false);
         // 頼んでいる間に、案内が消えた
-        else if (deps.floating())
-          document.documentElement.dataset.pageOverlay = "";
+        else if (uiInFront()) document.documentElement.dataset.pageOverlay = "";
       })
       .catch(() => {});
   }
-  // 案内を出したら、画面をページより前に出す。消えたら、ページを前に戻す。ページを持っていない間は何もしない
+  /** 画面を前に出している間に、案内が出たか。案内は、出すときにキーを Pane から取っている */
+  let hinted = false;
+  // 案内などを出したら、画面をページより前に出す。消えたら、ページを前に戻す。ページを持っていない間は何もしない
   createEffect((was: boolean) => {
-    const on = deps.floating() && count() > 0;
+    const on = uiInFront() && count() > 0;
+    if (on && deps.floating()) hinted = true;
     if (on === was || !canFloat()) return on;
     if (on) toFront();
-    else
+    else {
+      const takeBack = hinted;
+      hinted = false;
       void os
         .layerPages(false)
         .catch(() => {})
         .finally(() => {
           delete document.documentElement.dataset.pageOverlay;
-          deps.onBack();
+          // 知らせやメニューが消えただけなら、画面の中で使っている所から、キーを取らない
+          if (takeBack || nothingFocused()) deps.onBack();
         });
+    }
     return on;
   }, false);
 
@@ -177,9 +232,9 @@ export function createDetachedPages(deps: {
           a.placed = undefined;
           a.retryAt = 0;
         }
-        // 前に来た新しいページの上に、画面を出し直す。案内が出ていなければ、キーを、向けている Pane に向け直す
+        // 前に来た新しいページの上に、画面を出し直す。上に重なるものが無ければ、キーを、向けている Pane に向け直す
         // （隠れた・作り直されたページは、持っていたキーを失っている）
-        if (deps.floating() && canFloat()) toFront();
+        if (uiInFront() && canFloat()) toFront();
         else deps.onBack();
       })
       .then((off) => (disposed ? off() : void offs.push(off)))
@@ -205,6 +260,8 @@ export function createDetachedPages(deps: {
     /** ページを 1 つ以上置いているか */
     any: () => count() > 0,
     canFloat,
+    /** Dialog が出ていて、ページを隠しているか */
+    covered,
     /** タブ id のページの地の色（まだ分からなければ undefined） */
     ground: (id: string) => grounds().get(id),
     /** タブ id のページが答えを待っている問い */

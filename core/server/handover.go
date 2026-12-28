@@ -153,6 +153,8 @@ type handoverWS struct {
 	Extras    []extraPane `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
 	// AppPaths は、App のペインの id ごとの PATH（extraPane.EnvPath）。足した項目で、版は上げない
 	AppPaths map[string]string `json:"appPaths,omitempty"`
+	// ExtraAncestors は、Extras のペインの id ごとの系譜（extraPane.Ancestors）。足した項目で、版は上げない
+	ExtraAncestors map[string][]paneOrigin `json:"extraAncestors,omitempty"`
 	// Layout は、欄の並びを serve が持っていた版（#747 より前）の分割の木（place.go の oldLayout）
 	Layout json.RawMessage `json:"layout,omitempty"`
 	// Places は、足した欄を Window がどこに置くか（wsState.places）。#747 より前の serve は送らない

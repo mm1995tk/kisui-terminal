@@ -1,3 +1,4 @@
+import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { Match, onCleanup, Show, Switch, type JSX } from "solid-js";
 
@@ -81,15 +82,20 @@ export function FileView(props: FileAppProps): JSX.Element {
     onHelp: () => openKeyList("image"),
   });
 
+  // PDF のキーは Esc（ターミナルへ戻る）だけ。PDF の中を押した後は、WebView の PDF 表示がキーを取るので、ここに届かない
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (props.pane.kind === "image") return zoom.onKeyDown(e);
+    if (isComposingKey(e) || e.key !== "Escape") return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    props.onLeave();
+  };
+
   const label = () => fileLabel(props.pane.kind);
 
   return (
-    <div
-      class={styles.view}
-      tabindex="-1"
-      ref={view}
-      onKeyDown={zoom.onKeyDown}
-    >
+    <div class={styles.view} tabindex="-1" ref={view} onKeyDown={onKeyDown}>
       <FileBar
         bar={props.bar}
         path={props.pane.path}

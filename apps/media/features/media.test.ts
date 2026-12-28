@@ -202,6 +202,7 @@ describe("操作", () => {
     assert.deepEqual(k("ArrowLeft"), { kind: "seek", dt: -5 });
     assert.deepEqual(k("l"), { kind: "seek", dt: 10 });
     assert.deepEqual(k("m"), { kind: "mute" });
+    assert.deepEqual(k("Escape"), { kind: "leave" });
     assert.equal(k("x"), null);
     // GUI のショートカット（Cmd+D・リーダーなど）は動画で受けない
     assert.equal(k("ArrowLeft", { ctrlKey: true, shiftKey: true }), null);

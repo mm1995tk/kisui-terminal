@@ -328,7 +328,7 @@ func (s *Server) appTarget(name, target, path string) (extraPane, error) {
 	if _, err := os.Stat(appDir(target)); err != nil {
 		return extraPane{}, err
 	}
-	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, Over: "", MIME: "", Size: 0, EnvPath: path, Launch: nil}, nil
+	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, Over: "", MIME: "", Size: 0, EnvPath: path, Ancestors: nil, Launch: nil}, nil
 }
 
 // appRequest は app.open・app.send。扱わないメソッドは handled == false。

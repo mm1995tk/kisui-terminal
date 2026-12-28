@@ -5,6 +5,7 @@ import {
   columnOf,
   barMarks,
   caretSpot,
+  fieldSpot,
   guideOn,
   gutterCols,
   hit,
@@ -160,4 +161,45 @@ it("検索の箱は、検索している文章の上に置く。文章の上に�
   const left = { left: 200, top: 106, right: 600, bottom: 700 };
   assert.deepEqual(columnOf(region, left), { ...region, right: 600 });
   assert.equal(columnOf(region, undefined), region);
+});
+
+describe("fieldSpot", () => {
+  const box = { left: 100, top: 40, right: 300, bottom: 60 };
+
+  it("字の高さによらず、欄の行に重ね、字の始まる所まで字下げする", () => {
+    const want = {
+      x: 100,
+      y: 40,
+      width: 200,
+      height: 20,
+      indent: 14,
+      above: 0,
+    };
+    // 字の要素は、行の高さ（20）より低いことも高いこともある
+    const low = { left: 114, top: 43, right: 136, bottom: 57 };
+    const high = { left: 114, top: 38.5, right: 136, bottom: 61.5 };
+    assert.deepEqual(fieldSpot(box, low, 0, 20), want);
+    assert.deepEqual(fieldSpot(box, high, 0, 20), want);
+  });
+
+  it("何行もある欄では、字の始まる行から欄の下までに重ねる。欄を動かしていても同じ", () => {
+    const rows = { ...box, bottom: 100 };
+    const at = { left: 121, top: 63, right: 200, bottom: 77 };
+    assert.deepEqual(fieldSpot(rows, at, 0, 20), {
+      x: 100,
+      y: 60,
+      width: 200,
+      height: 40,
+      indent: 21,
+      above: 0,
+    });
+    assert.equal(fieldSpot(rows, { ...at, top: 58, bottom: 72 }, 5, 20).y, 55);
+  });
+
+  it("字の始まる行が、欄のスクロールで上に隠れていたら、欄からはみ出す高さを返す", () => {
+    const rows = { ...box, bottom: 100 };
+    const at = { left: 121, top: -17, right: 200, bottom: -3 };
+    const spot = fieldSpot(rows, at, 80, 20);
+    assert.deepEqual([spot.y, spot.height, spot.above], [-20, 120, 60]);
+  });
 });

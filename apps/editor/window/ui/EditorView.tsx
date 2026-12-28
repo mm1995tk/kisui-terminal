@@ -137,9 +137,9 @@ function Screen(
     boxOf,
     text: texts.text,
     focused: () => focusedText(activePane(main())),
-    moveTo: (x, y, like) => typing.moveTo(x, y, like),
+    typing: () => typing,
   });
-  const { composing, setCompose, came } = createComposing();
+  const { typed, setCompose, came } = createComposing();
   const activeShown = () => {
     const key = activeText(main())?.key;
     return key === undefined ? undefined : texts.text(key);
@@ -164,7 +164,7 @@ function Screen(
     ...texts,
     ...createHeadRoom(activeShown),
     activeText: activeShown,
-    composing,
+    typed,
     imagesRev: shapes.imagesRev,
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),

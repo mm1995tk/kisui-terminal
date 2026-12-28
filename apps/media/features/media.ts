@@ -4,6 +4,8 @@
 // WebView の <video> に範囲を指して渡す道（Tauri の独自のスキーム）は無いので、全部取って Blob にして渡す。
 // 取る前に大きさを見て、種類ごとの上限（MAX_BYTES）を超えるものは取らない（WebView のメモリを使い切らないため）。
 
+import { isComposingKey } from "#ui-kit/ime.ts";
+import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { T } from "#gui/i18n/index.ts";
 import type { Requests } from "#gui/infrastructure/rpc/protocol.ts";
 
@@ -161,17 +163,12 @@ export type VideoKey =
   | { kind: "toggle" }
   | { kind: "seek"; dt: number }
   | { kind: "mute" }
+  | { kind: "leave" }
   | { kind: "help" };
 
 /** Ctrl・Alt・Meta を押していないキー k を、動画の操作にする。当てはまらなければ null（GUI のキーや、ブラウザの動きに回す）。 */
-export function videoKey(e: {
-  key: string;
-  ctrlKey: boolean;
-  altKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-}): VideoKey | null {
-  if (e.ctrlKey || e.altKey || e.metaKey) return null;
+export function videoKey(e: KeyLike): VideoKey | null {
+  if (e.ctrlKey || e.altKey || e.metaKey || isComposingKey(e)) return null;
   switch (e.key) {
     case " ":
     case "k":
@@ -186,6 +183,8 @@ export function videoKey(e: {
       return { kind: "seek", dt: 10 };
     case "m":
       return { kind: "mute" };
+    case "Escape":
+      return e.shiftKey ? null : { kind: "leave" };
     case "?":
       return { kind: "help" };
     default:

@@ -1343,6 +1343,8 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			Title:         "",
 			Self:          false,
 			OpenedFrom:    nil,
+			Kind:          panecmd.KindTerminal,
+			Path:          "",
 		},
 		{
 			ID:            p2,
@@ -1356,6 +1358,8 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			Cwd:           "",
 			Title:         "",
 			OpenedFrom:    nil,
+			Kind:          panecmd.KindTerminal,
+			Path:          "",
 		},
 		{
 			ID:            bar,
@@ -1369,6 +1373,8 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			Title:         "",
 			Self:          false,
 			OpenedFrom:    nil,
+			Kind:          panecmd.KindTerminal,
+			Path:          "",
 		},
 	}
 	for i, w := range want {
@@ -1379,11 +1385,11 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	}
 
 	for target, want := range map[string]string{"foo": p2, "bar": bar, p1: p1} {
-		if got, err := srv.panes.find(target); err != nil || got.id != want {
+		if got, err := srv.findPane(target); err != nil || got.id != want {
 			t.Errorf("find(%q) = %v %v, want %s", target, got, err, want)
 		}
 	}
-	if _, err := srv.panes.find("nope"); !errors.Is(err, errNoSuchPane) {
+	if _, err := srv.findPane("nope"); !errors.Is(err, errNoSuchPane) {
 		t.Errorf("find of no pane: %v", err)
 	}
 	// 引き継ぎで受け取った名前は重なっていることがある。そのときは決めない
@@ -1391,13 +1397,13 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	p.mu.Lock()
 	p.name = "bar"
 	p.mu.Unlock()
-	if _, err := srv.panes.find("bar"); !errors.Is(err, errPaneAmbiguous) {
+	if _, err := srv.findPane("bar"); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that two panes have: %v", err)
 	}
 	p.mu.Lock()
 	p.name = bar // 古い版が付けた、別のペインの id の形の名前
 	p.mu.Unlock()
-	if _, err := srv.panes.find(bar); !errors.Is(err, errPaneAmbiguous) {
+	if _, err := srv.findPane(bar); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that is the id of another pane: %v", err)
 	}
 }

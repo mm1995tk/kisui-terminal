@@ -379,7 +379,7 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	if l := listWS(t, c).find(ws2).Terms; !slices.Equal(l, []string{p2}) {
 		t.Fatalf("panes after close: %+v", l)
 	}
-	if _, err := srv.panes.find("foo"); !errors.Is(err, errNoSuchPane) {
+	if _, err := srv.findPane("foo"); !errors.Is(err, errNoSuchPane) {
 		t.Fatalf("the name of a closed pane: %v", err)
 	}
 	// どのペインも閉じられる。タブの最後のペインを閉じると、タブ（ワークスペース）も閉じる

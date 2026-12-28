@@ -9,7 +9,7 @@ import { Typing } from "./typing.ts";
 /** 打ったものを受ける、隠れた入力欄。 */
 export function TypingField(props: {
   ref: (typing: Typing) => void;
-  onCompose: (at: Compose) => void;
+  onCompose: (at: Compose, text: string) => void;
 }): JSX.Element {
   const { send } = useEditorUi();
   let el!: HTMLTextAreaElement;

@@ -184,6 +184,7 @@ func (d Dict) PaneListHeader() []string {
 	return d.columns(
 		same("ID"),
 		{ja: "名前", en: "NAME"},
+		{ja: "種類", en: "KIND"},
 		{ja: "ワークスペース", en: "WORKSPACE"},
 		{ja: "タブ", en: "TAB"},
 		same("CWD"),

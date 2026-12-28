@@ -4,19 +4,31 @@ import { fieldParts } from "../features/fieldParts.ts";
 import type { Field } from "../features/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
+import type { CaretField } from "./createCaret.ts";
 
 /**
  * 入力欄。描くだけで、文字は shj に送り、届いた文章とカーソルを出す（打つ所は、隠れた入力欄（TypingField.tsx））。
+ *
+ * かな漢字変換の打ちかけの字は、打つ所が、この欄に重ねて見せる。ここにも同じ字を、見えないように入れて、場所を空ける。後ろの字は
+ * 右へずれ、長ければ欄がスクロールするか折り返す。確定したら、shj が欄に入れて返すまで、ここの字を見せる。
  */
 export function FieldView(props: { field: Field }): JSX.Element {
   const ui = useEditorUi();
   let box!: HTMLDivElement;
   let caret!: HTMLSpanElement;
   let before!: HTMLSpanElement;
+  let typed!: HTMLSpanElement;
   let after!: HTMLSpanElement;
 
-  const parts = () =>
-    fieldParts(props.field, !!props.field.focused && ui.composing());
+  /** この欄に打ちかけている字 */
+  const typing = () => (props.field.focused ? ui.typed() : undefined);
+  const parts = () => fieldParts(props.field, !!typing());
+  const spot: CaretField = {
+    get box() {
+      return box;
+    },
+    start: () => (typed.hasChildNodes() ? typed : caret),
+  };
 
   createEffect(() => {
     const p = parts();
@@ -28,9 +40,10 @@ export function FieldView(props: { field: Field }): JSX.Element {
       });
     };
     put(before, p.before);
+    put(typed, typing()?.text ?? "");
     put(caret, p.here);
     put(after, p.after);
-    ui.setCaret(caret, !!props.field.focused);
+    ui.setCaret(spot, !!props.field.focused);
     // カーソルが欄からはみ出さないようにする
     const [x, y] = [caret.offsetLeft, caret.offsetTop];
     if (x < box.scrollLeft) box.scrollLeft = x;
@@ -40,7 +53,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
     else if (y + caret.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = y + caret.offsetHeight - box.clientHeight;
   });
-  onCleanup(() => ui.setCaret(caret, false));
+  onCleanup(() => ui.setCaret(spot, false));
 
   return (
     <div
@@ -48,6 +61,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
       ref={box}
       data-focused={props.field.focused ? "" : undefined}
       data-hint={parts().hint ? "" : undefined}
+      data-typing={typing() && !typing()!.sent ? "" : undefined}
       data-rows={props.field.rows > 1 ? "" : undefined}
       style={{
         "--ed-field-rows": props.field.rows,
@@ -56,6 +70,7 @@ export function FieldView(props: { field: Field }): JSX.Element {
       }}
     >
       <span ref={before} />
+      <span class="ed-typed" ref={typed} />
       <span class="ed-caret" ref={caret} />
       <span ref={after} />
     </div>

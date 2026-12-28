@@ -459,6 +459,13 @@ export class TextSurface {
     return out;
   }
 
+  /** 行 row の地の色（CSS）。本文の地のままなら空。 */
+  groundOf(row: number): string {
+    const { edit, spans } = this.look;
+    const bg = colorOf(spans.colors, rowAt(this.held, row)?.line.bg);
+    return bg ?? (edit?.lit && edit.row === row ? "var(--ed-curline)" : "");
+  }
+
   /** カーソル・選択・今の行の強調・画像を、置いてある行の範囲に描き直す。 */
   private overlay(): void {
     const { look, cell } = this;
