@@ -1,12 +1,13 @@
-package start
+package config
 
 import (
 	"errors"
 	"fmt"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
-	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 // Build is what the core is told about this build: the user's
@@ -16,7 +17,7 @@ import (
 func Build() core.Build {
 	return core.Build{
 		Config:  ConfigOptions(),
-		Version: cli.Label(),
+		Version: buildinfo.Label(),
 	}
 }
 
@@ -25,17 +26,22 @@ func Build() core.Build {
 // which reads the same file; all are accepted in every file).
 func ConfigOptions() core.ConfigOptions {
 	return core.ConfigOptions{
-		DirSuffix: cli.Suffix(),
-		Sections:  []core.ConfigSection{cli.Section, tuicfg.Section(cli.IsNightly())},
+		DirSuffix: buildinfo.Suffix(),
+		Sections:  []core.ConfigSection{Section, tui.Section(buildinfo.IsNightly())},
 		NoProject: false,
 	}
 }
+
+// SetLangFrom selects the UI language that cfg names. It is also right for a
+// cfg that Load returned with a mistake: the settings that did read give the
+// language the mistakes are reported in.
+func SetLangFrom(cfg *core.Config) { i18n.SetLang(Of(cfg).UILanguage) }
 
 // ErrText is err for a terminal: a *core.ConfigError gets a heading with
 // its count.
 func ErrText(err error) string {
 	if ce, ok := errors.AsType[*core.ConfigError](err); ok {
-		return fmt.Sprintf(cli.T("config.err.head"), len(ce.Problems)) + "\n" + cli.ErrText(ce)
+		return fmt.Sprintf(i18n.T("config.err.head"), len(ce.Problems)) + "\n" + i18n.ErrText(ce)
 	}
-	return cli.ErrText(err)
+	return i18n.ErrText(err)
 }

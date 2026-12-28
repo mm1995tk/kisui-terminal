@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 // drive feeds the messages produced by cmd back into the app until it settles.

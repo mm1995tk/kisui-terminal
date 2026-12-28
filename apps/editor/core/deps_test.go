@@ -120,10 +120,12 @@ func TestOnlyCoreImportsPort(t *testing.T) {
 }
 
 // bannedDeps are the import path prefixes core must not depend on
-// (docs/design/gui-protocol.md): the terminal UI libraries, and every UI (ui/, which includes the terminal image protocol).
+// (docs/design/gui-protocol.md): the terminal UI libraries, every UI (ui/, which
+// includes the terminal image protocol), and what the UIs share (internal/).
 var bannedDeps = []string{
 	"charm.land/",
 	"github.com/charmbracelet/",
+	module + "internal/",
 	module + "ui/",
 }
 
@@ -140,10 +142,21 @@ func TestNoTerminalDeps(t *testing.T) {
 }
 
 // The App in a pane of kisui-terminal is drawn by the window: it needs nothing
-// of a terminal, nor the UI that has one. The settings that only the terminal UI
-// reads are declared all the same, so that a file with them has no mistake.
+// of a terminal, nor the UI that has one.
 func TestAppHasNoTerminalUI(t *testing.T) {
-	noDeps(t, "../app", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, append([]string{module + "ui/tui/config"}, allowedDeps...))
+	noDeps(t, "../app", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, allowedDeps)
+}
+
+// What the UIs share (internal/) is below them: it imports no UI, nor the
+// command or the App that start one. Its tests do not either.
+func TestSharedImportsNoUI(t *testing.T) {
+	for pkg, imports := range importsOf(t, true, "../internal/...") {
+		for _, imp := range imports {
+			if !strings.HasPrefix(imp, "internal/") && imp != "core" && imp != "core/coretest" {
+				t.Errorf("%s imports %s", pkg, imp)
+			}
+		}
+	}
 }
 
 // noDeps fails for each package that pkg depends on whose path begins with one
@@ -170,24 +183,25 @@ next:
 }
 
 // The core and its parts say what they mean as a msg.Msg (a key and values);
-// the UI translates it. So nothing under core/ imports a UI package (ui/, which
-// holds the translation tables, the build information and the settings only
-// the UIs read), and its tests do not either: they look at the keys and values
-// of a message, not at words in a language.
+// the UI translates it. So nothing under core/ imports a UI package (ui/) nor what
+// the UIs share (internal/: the translation tables, the build information and the
+// settings only the UIs read), and its tests do not either: they look at the keys
+// and values of a message, not at words in a language.
 func TestCoreAndPartsImportNoUI(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "./...") {
 		for _, imp := range imports {
-			if strings.HasPrefix(imp, "ui/") {
+			if strings.HasPrefix(imp, "ui/") || strings.HasPrefix(imp, "internal/") {
 				t.Errorf("%s imports %s", pkg, imp)
 			}
 		}
 	}
 }
 
-// ui and what starts it (shj, app, start) see core and nothing under it: what they may use of the parts is
-// named in core's api_*.go. Their tests may import core/coretest too.
+// ui, what starts it (shj, app) and what these share (internal) see core and
+// nothing under it: what they may use of the parts is named in core's api_*.go.
+// Their tests may import core/coretest too.
 func TestUIsImportOnlyCore(t *testing.T) {
-	for pkg, imports := range importsOf(t, true, "../ui/...", "../shj/...", "../app/...", "../start/...") {
+	for pkg, imports := range importsOf(t, true, "../ui/...", "../shj/...", "../app/...", "../internal/...") {
 		for _, imp := range imports {
 			if !strings.HasPrefix(imp, "core/") || imp == "core/coretest" {
 				continue

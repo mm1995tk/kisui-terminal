@@ -68,16 +68,18 @@ func TestStartFailsForMissingShell(t *testing.T) {
 	}
 }
 
-// term is shared by the TUI and the GUI server, so it must not know either.
+// term runs the shell and nothing more: it knows neither the screen nor how the
+// rest of the TUI draws.
 func TestNoTerminalDeps(t *testing.T) {
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {
 		t.Fatalf("go list -deps: %v", err)
 	}
+	const self = "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term"
 	for dep := range strings.FieldsSeq(string(out)) {
 		for _, banned := range []string{"charm.land/", "github.com/charmbracelet/", "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"} {
-			if strings.HasPrefix(dep, banned) {
-				t.Errorf("ui/internal/term depends on %s", dep)
+			if strings.HasPrefix(dep, banned) && dep != self {
+				t.Errorf("ui/tui/internal/term depends on %s", dep)
 			}
 		}
 	}

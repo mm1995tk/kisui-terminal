@@ -74,7 +74,7 @@
                 (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
                 # Go に埋め込むファイル
                 ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
-                ./apps/editor/ui/internal/buildinfo/VERSION
+                ./apps/editor/internal/buildinfo/VERSION
               ];
             in
             lib.fileset.toSource {
@@ -124,8 +124,8 @@
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=${channel}"
                 # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
-                "-X github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/buildinfo.Channel=${channel}"
+                "-X github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";

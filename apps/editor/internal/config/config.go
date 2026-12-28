@@ -2,12 +2,16 @@
 // core does not read: the language of the UI text. (How things look that the
 // core draws with, such as line numbers and the theme, are the core's own
 // settings: core.Config.) A UI registers Section in core.ConfigOptions.Sections
-// and reads the value with Of.
+// and reads the value with Of. The settings only the TUI reads are in
+// internal/config/tui.
+//
+// It is also where the core is told about the build and the settings of every UI
+// (Build): each way of starting the editor hands the same to the core.
 package config
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 // Name is the name of Section in core.Config.Value.

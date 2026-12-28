@@ -15,8 +15,10 @@ import (
 	"syscall"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/start"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/reach"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui"
 )
 
@@ -34,26 +36,26 @@ type Lines struct {
 	Again func(left []byte) []byte
 }
 
-// Run shows the folder or the file that args name on in and out until the person
+// Run shows the folder or the file that argv names on in and out until the person
 // closes it or in ends, and returns the exit code. What keeps it from starting,
 // a mistake in the settings among others, is told on problems, and nothing on
 // out. left is what the editor whose place this one takes handed on (Lines.Again),
 // or nil.
-func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
-	if len(args) == 2 && args[0] == FieldFlag {
-		return runField(args[1], in, out, problems, lines)
+func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
+	if len(argv) == 2 && argv[0] == FieldFlag {
+		return runField(argv[1], in, out, problems, lines)
 	}
-	a, err := start.Parse(args)
+	a, err := args.Parse(argv)
 	if err != nil {
-		cfg, _ := core.LoadConfig(".", start.ConfigOptions()) // for the language
-		cli.SetLangFrom(cfg)
-		fmt.Fprintln(problems, cli.ErrText(err))
+		cfg, _ := core.LoadConfig(".", config.ConfigOptions()) // for the language
+		config.SetLangFrom(cfg)
+		fmt.Fprintln(problems, i18n.ErrText(err))
 		return 2
 	}
 	root := ""
 	open := func(p core.Port) (*core.Core, error) {
 		if a.Single {
-			c, err := core.NewSingle(p, a.File, start.Build())
+			c, err := core.NewSingle(p, a.File, config.Build())
 			if err == nil && a.Preview {
 				c.ShowPreview()
 			}
@@ -68,21 +70,21 @@ func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if left != nil {
 			file = "" // what was open is in left
 		}
-		return core.New(p, dir, file, start.Build())
+		return core.New(p, dir, file, config.Build())
 	}
 	link := linkIn("", "")
 	started := func(c *core.Core, send func(any)) func() {
 		if a.Single { // as in a terminal, nothing reaches an editor of one file
 			return func() {}
 		}
-		reach := start.Listen(reached{c: c}, root, send)
-		link = linkIn(os.Getenv(EnvWorkspace), reach.Socket)
+		others := reach.Listen(reached{c: c}, root, send)
+		link = linkIn(os.Getenv(EnvWorkspace), others.Socket)
 		link.take()
 		stop := link.keep()
 		return func() {
 			stop()
 			link.drop()
-			reach.Close()
+			others.Close()
 		}
 	}
 	end := make(chan os.Signal, 1)
@@ -90,7 +92,7 @@ func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, line
 	defer signal.Stop(end)
 	host := gui.Host{Started: started, Focused: func() { link.take() }, Unsaved: lines.Unsaved, Again: lines.Again, Left: left, End: end}
 	if err := gui.Serve(open, in, out, host); err != nil {
-		fmt.Fprintln(problems, start.ErrText(err))
+		fmt.Fprintln(problems, config.ErrText(err))
 		return 1
 	}
 	return 0
@@ -105,7 +107,7 @@ const FieldFlag = "--field"
 // window keeps its text.
 func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
 	open := func(p core.Port, h core.FieldHost) (*core.Core, error) {
-		return core.NewField(p, h, name, start.Build())
+		return core.NewField(p, h, name, config.Build())
 	}
 	end := make(chan os.Signal, 1)
 	signal.Notify(end, syscall.SIGTERM, syscall.SIGHUP)
@@ -113,13 +115,13 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 	started := func(*core.Core, func(any)) func() { return func() {} }
 	host := gui.Host{Started: started, Focused: func() {}, Unsaved: lines.Unsaved, Again: nil, Left: nil, End: end}
 	if err := gui.ServeField(open, in, out, host); err != nil {
-		fmt.Fprintln(problems, start.ErrText(err))
+		fmt.Fprintln(problems, config.ErrText(err))
 		return 1
 	}
 	return 0
 }
 
-// reached is the core as start.Listen has it.
+// reached is the core as reach.Listen has it.
 type reached struct{ c *core.Core }
 
 func (r reached) SetIDE(s *core.IDEServer) { r.c.IDE.SetServer(s) }

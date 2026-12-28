@@ -12,7 +12,7 @@ name: shijimi-editor の nightly 版を配る（nightly.yml が呼ぶ）
 # - 前の nightly と同じコミットか、その間に shj の中身（apps/editor/・cmd/shj と go.mod）が変わっていなければ何もしない
 #   （nightly.yml の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/ui/internal/buildinfo/VERSION で、書き換えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/internal/buildinfo/VERSION で、書き換えない。
 # shj-vX.Y.Z のタグは打たない（pre-release が持つタグ `shj-nightly` だけを、そのコミットに付け直す）。
 
 on:
@@ -55,9 +55,12 @@ jobs:
           FORCE: ${{ inputs.force }}
           SHA: ${{ inputs.ref }}
         run: |
-          base=$(cat apps/editor/ui/internal/buildinfo/VERSION)
+          # 版の場所は apps/editor/internal/buildinfo/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/ui/internal/buildinfo/VERSION）を読む
+          file=apps/editor/internal/buildinfo/VERSION
+          [ -f "$file" ] || file=apps/editor/ui/internal/buildinfo/VERSION
+          base=$(cat "$file")
           if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::apps/editor/ui/internal/buildinfo/VERSION から X.Y.Z 形式の版を読めませんでした: $base"
+            echo "::error::$file から X.Y.Z 形式の版を読めませんでした: $base"
             exit 1
           fi
           # 日付はコミットの日付（UTC）。Nix の nightly の版（lastModifiedDate）と同じ付け方

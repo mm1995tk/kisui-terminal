@@ -1,7 +1,6 @@
-// Package start is what every way of starting the editor reads first: its
-// arguments, and what the core is told about this build. The command (package shj)
-// and the App in a pane of kisui-terminal (package app) share it.
-package start
+// Package args reads the arguments the editor is started with. The command
+// (package shj) and the App in a pane of kisui-terminal (package app) share it.
+package args
 
 import (
 	"os"
