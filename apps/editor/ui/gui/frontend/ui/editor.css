@@ -775,10 +775,21 @@
 /* 行の高さいっぱいに塗ると細長く見えるので、上下を 3px 切り、ターミナルのカーソルと同じくらいの高さにする。
    字の場所が本文とずれないように、箱の高さは変えない */
 .ed-cursor {
-  clip-path: inset(2px 0 1px round 2px);
+  clip-path: inset(2px 0 1px);
   overflow: hidden;
   color: var(--ed-cursor-fg);
   white-space: pre;
+}
+
+/* 打つモードでは、字と字の境に立てる縦の線にする */
+.ed-cursor[data-line] {
+  width: 2px;
+  margin-left: -1px;
+}
+
+/* 行の先頭で左に寄せると、行番号の場所に半分隠れる */
+.ed-cursor[data-line="first"] {
+  margin-left: 0;
 }
 
 /* 波線。色は、敷いた地の色 */

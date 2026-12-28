@@ -509,6 +509,8 @@ export class TextSurface {
       }),
     );
     const color = colorOf(colors, edit.color) ?? "";
+    // モードは、カーソルの色の名前で届く
+    const typing = edit.color === "mode.insert";
     this.cursors.replaceChildren(
       ...(edit.focused ? (edit.cursors ?? []) : [])
         .filter((c) => inRange(c.row))
@@ -516,6 +518,11 @@ export class TextSurface {
           const el = stripEl("ed-cursor", c.col, c.col + c.w);
           el.style.top = px(c.row);
           el.style.background = color;
+          if (typing) {
+            el.dataset.line = c.col === 0 ? "first" : "";
+            el.style.width = "";
+            return el;
+          }
           el.append(
             ...look.spans.all([
               { s: charAt(rowAt(this.held, c.row)?.line.t, c.col) },
