@@ -279,6 +279,8 @@ export interface About {
   in?: string;
   /** detail がキー */
   keys?: boolean;
+  /** label がコードで、detail は右端に出す */
+  code?: boolean;
 }
 
 /** 項目の並び（ポップアップの中だけ）。items は、全部の total 個のうち top から。active は items の中の位置（無ければ -1）。 */

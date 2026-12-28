@@ -134,3 +134,5 @@ export const Context = popup("context");
 export const Composer = popup("composer");
 export const Card = popup("card");
 export const Point = popup("point");
+export const YankHistory = popup("yanks");
+export const SpaceTop = popup("space");
