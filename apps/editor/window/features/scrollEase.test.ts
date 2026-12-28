@@ -79,6 +79,36 @@ describe("ScrollEase", () => {
     assert.ok(Math.min(...steady) > Math.max(...steady) * 0.6, `${steady}`);
   });
 
+  it("続く頼みの出だしで、止まらない", () => {
+    const asks = Array.from({ length: 12 }, (_, i) => [i * 33, i + 1] as const);
+    // 2 行目が届いてからは、毎コマ動く
+    const moving = frames(asks, 400).moved.slice(3, 20);
+    assert.ok(Math.min(...moving) > 2, `${moving}`);
+  });
+
+  /** Ctrl+D を押したままにした後、gap ms 空けて、k で上へ 1 行ずつ動かす。 */
+  const turn = (gap: number) => {
+    const down = Array.from({ length: 25 }, (_, i) => [i * 16, i + 1] as const);
+    const from = 24 * 16 + gap;
+    const up = Array.from(
+      { length: 9 },
+      (_, i) => [from + i * 33, 24 - i] as const,
+    );
+    return frames([...down, ...up], 1200);
+  };
+
+  it("動いている途中に近くへ頼まれたら、飛ばずに、今の速さから向かい直す", () => {
+    for (const gap of [20, 60, 100, 180]) {
+      const { moved, at, active } = turn(gap);
+      // Ctrl+D の間は、1 コマに 1 行ほど（14px）動く
+      for (const d of moved) assert.ok(Math.abs(d) < 18, `${gap}: ${moved}`);
+      const jolts = moved.slice(1).map((d, i) => Math.abs(d - moved[i]!));
+      assert.ok(Math.max(...jolts.slice(20)) < 14, `${gap}: ${moved}`);
+      assert.equal(at, 16 * 14);
+      assert.equal(active, false);
+    }
+  });
+
   it("間の空いた頼みは、続きとみなさない", () => {
     const e = new ScrollEase();
     e.start(0, p(0), p(14), o);
