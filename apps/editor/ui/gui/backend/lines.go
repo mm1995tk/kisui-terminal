@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // maxRunes is where a line is cut: a file of one line of megabytes (a minified
@@ -23,7 +24,7 @@ type lineMaker struct {
 }
 
 // line is l as it is sent.
-func (lm lineMaker) line(l core.PaneLine) line {
+func (lm lineMaker) line(l core.PaneLine) schema.Line {
 	switch {
 	case l.Note != "":
 		return between(l.No, core.StyleMarkBg, core.VisibleText(l.Note), false)
@@ -45,15 +46,15 @@ func (lm lineMaker) line(l core.PaneLine) line {
 	}
 	guides, bright := guidesOf(l)
 	under, after := diagnosticsOf(l, runes)
-	return line{
+	return schema.Line{
 		No: no, W: runes.at[len(runes.runes)], Spans: spans, Bg: bg, Sign: sg, Guides: guides, Bright: bright, Marked: lm.marks(l, runes), Under: under, After: after,
 		Right: spansOf(l.Right), Rule: false, Note: "", Cut: cut, Fixed: fixed,
 	}
 }
 
 // between is a row with no text of the file.
-func between(no int, bg core.Style, note string, rule bool) line {
-	return line{
+func between(no int, bg core.Style, note string, rule bool) schema.Line {
+	return schema.Line{
 		No: no, W: 0, Spans: nil, Bg: bg, Sign: nil, Guides: nil, Bright: nil, Marked: nil, Under: nil, After: nil, Right: nil, Rule: rule, Note: note,
 		Cut: false, Fixed: false,
 	}
@@ -74,8 +75,8 @@ func (r runeCells) cell(i int) int {
 // add adds the runes [from, to) in color to ms, unless they are no cell. What goes on
 // where the last of ms ends, in its color, is one with it: "." finds each character, and
 // the window has an element for each mark.
-func (r runeCells) add(ms []mark, from, to int, color core.Style) []mark {
-	m := mark{From: r.cell(from), To: r.cell(to), Color: color}
+func (r runeCells) add(ms []schema.Mark, from, to int, color core.Style) []schema.Mark {
+	m := schema.Mark{From: r.cell(from), To: r.cell(to), Color: color}
 	switch last := len(ms) - 1; {
 	case m.From >= m.To:
 		return ms
@@ -93,7 +94,7 @@ func (r runeCells) add(ms []mark, from, to int, color core.Style) []mark {
 // edited has cells of its own for each rune, so that the cursor can stand on it: a
 // character of more than one rune (か with a combining ゙) may be wider there, and
 // goes as a span with its width.
-func (lm lineMaker) spans(l core.PaneLine) (out []span, rs runeCells, cut bool) {
+func (lm lineMaker) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut bool) {
 	rs = runeCells{runes: nil, at: []int{0}}
 	cells := 0
 	for _, s := range l.Spans {
@@ -155,12 +156,12 @@ func (lm lineMaker) spans(l core.PaneLine) (out []span, rs runeCells, cut bool) 
 
 // look is the background of l, the sign left of its number, and whether its
 // number is of another file than the cursor's.
-func (lm lineMaker) look(l core.PaneLine) (bg core.Style, sg *sign, fixed bool) {
+func (lm lineMaker) look(l core.PaneLine) (bg core.Style, sg *schema.Sign, fixed bool) {
 	side := lm.text.Side
 	deleted := l.HasMark(core.MarkDeleted)
 	changed := l.HasMark(core.MarkAdded) || l.HasMark(core.MarkModified)
-	sayIt := func(text string, color core.Style) *sign {
-		s := sign{Text: text, Color: color}
+	sayIt := func(text string, color core.Style) *schema.Sign {
+		s := schema.Sign{Text: text, Color: color}
 		return &s
 	}
 	if lm.popup {
@@ -228,8 +229,8 @@ func guidesOf(l core.PaneLine) (guides, bright []int) {
 
 // marks is what is behind parts of the text: the changed words of a diff, the
 // matches of a search, and the selection of a text that is only read.
-func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []mark {
-	var out []mark
+func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []schema.Mark {
+	var out []schema.Mark
 	if !l.Dim && !l.Point {
 		color := core.StyleDiffAddWordBg
 		if l.HasMark(core.MarkDeleted) {
@@ -249,7 +250,7 @@ func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []mark {
 	}
 	if lm.selected != nil {
 		if from, to := lm.selected(l); from < to {
-			out = append(out, mark{From: from, To: to, Color: core.StyleSelection})
+			out = append(out, schema.Mark{From: from, To: to, Color: core.StyleSelection})
 		}
 	}
 	return out
@@ -257,7 +258,7 @@ func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []mark {
 
 // diagnosticsOf is the underlines of the diagnostics of l, and the first of them
 // in words.
-func diagnosticsOf(l core.PaneLine, rs runeCells) (under []mark, after *span) {
+func diagnosticsOf(l core.PaneLine, rs runeCells) (under []schema.Mark, after *schema.Span) {
 	head, ok := core.HeadDiagnostic(l.Diag)
 	if !ok {
 		return nil, nil // one that goes on from the line before is not underlined

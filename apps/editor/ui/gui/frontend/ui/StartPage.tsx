@@ -1,6 +1,6 @@
 import { For, type JSX } from "solid-js";
 
-import type { Start } from "../features/wire.ts";
+import type { Start } from "../../schema/wire.ts";
 import { Keys } from "./Keys.tsx";
 
 /** ファイルを開く前の画面：名前と、始めるためのキー。 */

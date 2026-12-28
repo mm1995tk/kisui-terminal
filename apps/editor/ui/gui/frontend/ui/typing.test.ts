@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 import { Typing } from "./typing.ts";
 
 function field() {

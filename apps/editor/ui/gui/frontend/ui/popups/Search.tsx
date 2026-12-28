@@ -13,7 +13,7 @@ import type {
   Popup,
   SplitView,
   TextView,
-} from "../../features/wire.ts";
+} from "../../../schema/wire.ts";
 import { useEditorUi } from "../context.ts";
 import { FieldView } from "../FieldView.tsx";
 import { FileIcon } from "../Icon.tsx";

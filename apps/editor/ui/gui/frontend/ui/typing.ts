@@ -10,7 +10,7 @@
 import { widthOf } from "../features/cells.ts";
 import type { FieldSpot } from "../features/geometry.ts";
 import { toPress } from "../features/keys.ts";
-import type { KeyPress, ToEditor } from "../features/wire.ts";
+import type { KeyPress, ToEditor } from "../../schema/wire.ts";
 import { evenGap, inCols } from "./cellSize.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Compose } from "./createComposing.ts";

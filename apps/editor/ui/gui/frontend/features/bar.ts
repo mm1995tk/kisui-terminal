@@ -1,7 +1,7 @@
 // 1 行の帯を、入る幅に合わせて減らす。減らす順は internal/core/internal/base/view の Bar のコメントのとおり。
 
 import { cut, spansWidth, widthOf } from "./cells.ts";
-import type { Bar, Span } from "./wire.ts";
+import type { Bar, Span } from "../../schema/wire.ts";
 
 /** 先頭の押せる印の隣に、少なくとも残す桁。残らないなら、その印を出さない。 */
 const BUTTON_ROOM = 8;

@@ -7,13 +7,13 @@ import {
 } from "solid-js";
 
 import { halvesOf, headOf } from "../features/heads.ts";
+import { never } from "../features/never.ts";
 import {
-  never,
   type SplitView,
   type TextView,
   type TreeView,
   type View,
-} from "../features/wire.ts";
+} from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { SplitPane } from "./SplitPane.tsx";
 import { TitleLine } from "./TitleLine.tsx";

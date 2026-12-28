@@ -14,7 +14,7 @@ import type {
   PopupName,
   SplitView,
   TextView,
-} from "./wire.ts";
+} from "../../schema/wire.ts";
 
 describe("guideGrid", () => {
   it("少なければ 1 列、多くて幅が足りれば 2 列", () => {

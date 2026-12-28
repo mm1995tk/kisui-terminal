@@ -15,6 +15,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 func TestMain(m *testing.M) {
@@ -89,7 +90,7 @@ func newTestSession(t testing.TB, dir, file string) *Session {
 // send hands the session the messages of a window.
 func send(s *Session, messages ...string) {
 	for _, text := range messages {
-		var m request
+		var m schema.Request
 		if err := json.Unmarshal([]byte(text), &m); err != nil {
 			panic(fmt.Sprint(text, err))
 		}
@@ -207,7 +208,7 @@ func shifted(t testing.TB, l json.RawMessage, by int) json.RawMessage {
 	if by == 0 {
 		return l
 	}
-	var ln line
+	var ln schema.Line
 	if err := json.Unmarshal(l, &ln); err != nil {
 		t.Fatal(err)
 	}

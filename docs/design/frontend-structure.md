@@ -157,7 +157,7 @@ apps/
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
 - **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
 - **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`ui/gui/src-tauri/tests/crates.rs` が見張る）。
-- `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
+- `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
 

@@ -15,7 +15,7 @@ import type {
   ToEditor,
   TreeNode,
   View,
-} from "../features/wire.ts";
+} from "../../schema/wire.ts";
 
 /** GitHub Dark の色（internal/core/internal/base/theme の GithubDark）。 */
 export const COLORS: Readonly<Record<string, string>> = {

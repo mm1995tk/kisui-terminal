@@ -2,8 +2,8 @@
 // 描き直す。DOM にも Solid にも触らない。
 
 import { applyParts, type Held } from "./held.ts";
+import { never } from "./never.ts";
 import {
-  never,
   VERSION,
   type Bar,
   type Border,
@@ -17,7 +17,7 @@ import {
   type TextView,
   type TreeNode,
   type View,
-} from "./wire.ts";
+} from "../../schema/wire.ts";
 
 /** 持っている行 1 つ。line は届いたままの中身で、番号だけがずれても同じもの。描いたものを使い回す手がかりにする。 */
 export interface Row {

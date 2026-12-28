@@ -1,6 +1,6 @@
 // shj に送るものを、送る前にためる列。
 
-import type { ToEditor } from "./wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 
 /** 人が打ったものか。 */
 const typed = (m: ToEditor): boolean =>

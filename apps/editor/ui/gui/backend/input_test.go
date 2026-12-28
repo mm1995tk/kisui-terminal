@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // open starts a session on a.txt of a folder of files, with a window that has
@@ -47,11 +48,11 @@ func TestTypedText(t *testing.T) {
 }
 
 func TestKeyOf(t *testing.T) {
-	k, ok := keyOf(keyPress{Code: "a", Shifted: "A", Base: "a", Text: "", Mods: []string{"ctrl", "shift"}, Repeat: true})
+	k, ok := keyOf(schema.KeyPress{Code: "a", Shifted: "A", Base: "a", Text: "", Mods: []string{"ctrl", "shift"}, Repeat: true})
 	if want := (core.Key{Code: 'a', ShiftedCode: 'A', BaseCode: 'a', Text: "", Mod: core.ModCtrl | core.ModShift, Repeat: true}); !ok || k != want {
 		t.Errorf("%v %v, want %v", k, ok, want)
 	}
-	if _, ok := keyOf(keyPress{Code: "AudioVolumeUp", Shifted: "", Base: "", Text: "", Mods: nil, Repeat: false}); ok {
+	if _, ok := keyOf(schema.KeyPress{Code: "AudioVolumeUp", Shifted: "", Base: "", Text: "", Mods: nil, Repeat: false}); ok {
 		t.Error("a key with no name is taken")
 	}
 }
@@ -166,7 +167,7 @@ func TestWrongSizes(t *testing.T) {
 func TestResizeKeys(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# b\n"})
 	shares := func() map[core.Border]float64 {
-		var m bordersMsg
+		var m schema.BordersMsg
 		if text := next(t, s, w, "borders"); text != "" {
 			if err := json.Unmarshal([]byte(text), &m); err != nil {
 				t.Fatal(err)
@@ -251,7 +252,7 @@ func TestImage(t *testing.T) {
 		return true
 	})
 	send(s, `{"t":"blob","blob":"`+blob+`"}`)
-	var got imageMsg
+	var got schema.ImageMsg
 	until(t, s, func() bool { return len(s.said) > 0 })
 	if err := json.Unmarshal([]byte(next(t, s, w, "image")), &got); err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestPressAroundTheHoverText(t *testing.T) {
 		{from: `"row":3,"col":0`, to: `"row":900,"col":900`, want: "second"},
 	} {
 		send(s, `{"t":"press","name":"hover",`+c.from+`,"clicks":1}`, `{"t":"drag","name":"hover",`+c.to+`}`, `{"t":"release","name":"hover",`+c.to+`}`)
-		var m textMsg
+		var m schema.TextMsg
 		if err := json.Unmarshal([]byte(next(t, s, w, "copy")), &m); err != nil || m.Text != c.want {
 			t.Errorf("from %s to %s copies %q, want %q (%v)", c.from, c.to, m.Text, c.want, err)
 		}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 import { trackPointer } from "./pointer.ts";
 import type { TextSurface } from "./textSurface.ts";

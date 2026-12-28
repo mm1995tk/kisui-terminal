@@ -2,7 +2,7 @@
 
 import type { AppPort } from "#gui/features/apps/port.ts";
 import { widthOf } from "../features/cells.ts";
-import type { FromEditor, Line, Span, ToEditor } from "../features/wire.ts";
+import type { FromEditor, Line, Span, ToEditor } from "../../schema/wire.ts";
 import { COLORS, editView } from "./fakeEditor.ts";
 
 type Items = Extract<ToEditor, { t: "fieldOffer" }>["items"];

@@ -2,7 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 
 import { textOf } from "../../features/listParts.ts";
 import { listsOf } from "../../features/popups.ts";
-import type { Popup } from "../../features/wire.ts";
+import type { Popup } from "../../../schema/wire.ts";
 import { FieldView } from "../FieldView.tsx";
 import { Icon } from "../Icon.tsx";
 import { Keys } from "../Keys.tsx";

@@ -1,7 +1,7 @@
 import { createSignal, type JSX } from "solid-js";
 
 import { DEFAULT_SHARE } from "../features/borders.ts";
-import type { Border } from "../features/wire.ts";
+import type { Border } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 
 /** 2 つに分けた場所。境目はドラッグで動き、ダブルクリックで元に戻る。位置は境目の名前ごとに覚える。 */

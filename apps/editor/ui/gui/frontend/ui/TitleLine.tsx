@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, type JSX } from "solid-js";
 
 import { titleParts, type TitleItem } from "../features/titleParts.ts";
-import type { Bar, Choice } from "../features/wire.ts";
+import type { Bar, Choice } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { Hints } from "./Keys.tsx";
 import { colorOf } from "./spans.ts";

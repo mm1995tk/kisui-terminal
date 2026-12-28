@@ -1,7 +1,7 @@
 import { createEffect, onCleanup, type JSX } from "solid-js";
 
 import { fieldParts } from "../features/fieldParts.ts";
-import type { Field } from "../features/wire.ts";
+import type { Field } from "../../schema/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 import type { CaretField } from "./createCaret.ts";

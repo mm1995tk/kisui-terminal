@@ -1,7 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 
 import { keyWays } from "../features/keyNames.ts";
-import type { Hint, Slice } from "../features/wire.ts";
+import type { Hint, Slice } from "../../schema/wire.ts";
 import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 
 /** キーの案内 text（"Ctrl+S / Space b s"）を、キーの印で並べる。 */

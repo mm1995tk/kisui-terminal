@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
-import type { Line } from "../features/wire.ts";
+import type { Line } from "../../schema/wire.ts";
 import { guideRuns } from "./rowDom.ts";
 
 const row = (more: Partial<Line>) => ({

@@ -4,7 +4,7 @@ import { createRoot } from "solid-js";
 
 import type { Box } from "../features/geometry.ts";
 import type { TextSurface } from "./textSurface.ts";
-import type { TextView } from "../features/wire.ts";
+import type { TextView } from "../../schema/wire.ts";
 import { createCaret, type CaretField } from "./createCaret.ts";
 
 const real = {

@@ -8,7 +8,7 @@ import {
 
 import type { PaneSidebar } from "#gui/panes/app.ts";
 import { firstTree } from "../features/store.ts";
-import type { View } from "../features/wire.ts";
+import type { View } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 
 /**

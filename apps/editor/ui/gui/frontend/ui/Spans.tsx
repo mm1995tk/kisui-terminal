@@ -1,6 +1,6 @@
 import { createEffect, type JSX } from "solid-js";
 
-import type { Slice, Span } from "../features/wire.ts";
+import type { Slice, Span } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 
 /** 色の付いた文字の並び。 */

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // The most that a message of the window can say: more cells than a screen has,
@@ -23,11 +24,11 @@ const (
 // within is m with its numbers inside their limits. The window is a program apart,
 // which can be newer or wrong: what it says must not end the editor, and the
 // changes that are not saved with it.
-func (m request) within() request {
+func within(m schema.Request) schema.Request {
 	cells := func(n int) int { return core.Clamp(n, 0, maxCells) }
 	m.Cols, m.Rows = cells(m.Cols), cells(m.Rows)
-	m.Main = extent{Cols: cells(m.Main.Cols), Rows: cells(m.Main.Rows)}
-	m.Side = extent{Cols: cells(m.Side.Cols), Rows: cells(m.Side.Rows)}
+	m.Main = schema.Extent{Cols: cells(m.Main.Cols), Rows: cells(m.Main.Rows)}
+	m.Side = schema.Extent{Cols: cells(m.Side.Cols), Rows: cells(m.Side.Rows)}
 	for b, share := range m.Borders {
 		m.Borders[b] = min(1, max(0, share))
 	}
@@ -39,8 +40,8 @@ func (m request) within() request {
 }
 
 // handle does what the message m of the window asks.
-func (s *Session) handle(m request) {
-	m = m.within()
+func (s *Session) handle(m schema.Request) {
+	m = within(m)
 	switch m.T {
 	case "attach":
 		s.forget()
@@ -96,7 +97,7 @@ func (s *Session) handle(m request) {
 		}
 	case "close":
 		if s.apply(s.core.AskQuit); !s.leaving {
-			s.tell(askingMsg{T: "asking"})
+			s.tell(schema.AskingMsg{T: "asking"})
 		}
 	}
 }
@@ -142,7 +143,7 @@ var mods = map[string]core.Mod{
 }
 
 // keyOf is p as the core has it; ok is false for a key it has no name for.
-func keyOf(p keyPress) (k core.Key, ok bool) {
+func keyOf(p schema.KeyPress) (k core.Key, ok bool) {
 	one := func(s string) rune {
 		if r, n := utf8.DecodeRuneInString(s); n > 0 && n == len(s) {
 			return r
@@ -183,7 +184,7 @@ func (s *Session) covered(press bool) bool {
 }
 
 // pointer does what the pointer did.
-func (s *Session) pointer(m request) []core.Effect {
+func (s *Session) pointer(m schema.Request) []core.Effect {
 	c := s.core
 	switch m.T {
 	case "press":
@@ -231,7 +232,7 @@ func (s *Session) pointer(m request) []core.Effect {
 }
 
 // press is a press on a text of the panes.
-func (s *Session) press(m request) []core.Effect {
+func (s *Session) press(m schema.Request) []core.Effect {
 	c := s.core
 	c.PressElsewhere()
 	t := s.texts[m.Key]
@@ -260,7 +261,7 @@ func (s *Session) press(m request) []core.Effect {
 }
 
 // dragged is the pointer moving with its button held, or letting it go.
-func (s *Session) dragged(m request) []core.Effect {
+func (s *Session) dragged(m schema.Request) []core.Effect {
 	c, t := s.core, s.texts[s.drag.key]
 	switch {
 	case s.drag.name != "":
@@ -299,10 +300,12 @@ func noHoverSel() hoverSel {
 
 // hoverPt is where the pointer is in the text of the hover popup: over the space
 // above or left of the text, at its edge.
-func hoverPt(m request) core.HoverPt { return core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)} }
+func hoverPt(m schema.Request) core.HoverPt {
+	return core.HoverPt{Row: max(0, m.Row), Col: max(0, m.Col)}
+}
 
 // pressPopup is a press on the text of a popup.
-func (s *Session) pressPopup(m request) {
+func (s *Session) pressPopup(m schema.Request) {
 	h := &s.core.LspUI.Hover
 	if m.Name != core.PopupHover || !h.Open() {
 		return
@@ -313,7 +316,7 @@ func (s *Session) pressPopup(m request) {
 }
 
 // dragPopup widens the selection. Letting go copies it.
-func (s *Session) dragPopup(m request) {
+func (s *Session) dragPopup(m schema.Request) {
 	h := &s.core.LspUI.Hover
 	if s.hover.text != h.Text || !h.Open() {
 		s.hover = noHoverSel()
@@ -335,7 +338,7 @@ func (s *Session) dragPopup(m request) {
 
 // sendImage sends the image called blob.
 func (s *Session) sendImage(blob string) {
-	answer := func(data string) { s.tell(imageMsg{T: "image", Blob: blob, Data: data}) }
+	answer := func(data string) { s.tell(schema.ImageMsg{T: "image", Blob: blob, Data: data}) }
 	v := s.core.BlobImage(blob)
 	if v == nil || v.Img == nil {
 		answer("")

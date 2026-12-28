@@ -1,6 +1,6 @@
 // どの見出しを、Pane の上の端の帯（PaneHead）に、マシンの名前と並べて出すか。帯を何段も重ねず、本文の高さを残すため。
 
-import type { Bar, SplitView, View } from "./wire.ts";
+import type { Bar, SplitView, View } from "../../schema/wire.ts";
 
 /** 形 v の見出し。 */
 export const headOf = (v: View): Bar | undefined =>

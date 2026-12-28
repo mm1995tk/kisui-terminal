@@ -1,7 +1,7 @@
 // 項目の並びの 1 行を、部品に分けて出すための計算。DOM を使わない。
 
 import { widthOf } from "./cells.ts";
-import type { ListItem, Slice, Span } from "./wire.ts";
+import type { ListItem, Slice, Span } from "../../schema/wire.ts";
 
 /** 並びの文。 */
 export const textOf = (spans: Slice<Span> | undefined): string =>

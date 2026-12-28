@@ -1,7 +1,7 @@
 // 文章の行・桁と、画面の px の間の計算と、重ねて描くものの場所の計算。DOM を使わない。
 
 import type { Row } from "./store.ts";
-import type { Area, Edit, MarkKind, Place, Stripe } from "./wire.ts";
+import type { Area, Edit, MarkKind, Place, Stripe } from "../../schema/wire.ts";
 
 /** 字 1 つの大きさ（px）。 */
 export interface Cell {

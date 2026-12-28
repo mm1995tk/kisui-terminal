@@ -11,7 +11,7 @@ import type {
   SplitView,
   TreeNode,
   View,
-} from "../features/wire.ts";
+} from "../../schema/wire.ts";
 import { widthOf } from "../features/cells.ts";
 import { code, editView, goFile, plain, type Scene } from "./fakeEditor.ts";
 

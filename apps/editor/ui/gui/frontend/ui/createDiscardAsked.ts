@@ -1,6 +1,6 @@
 import { createEffect, on } from "solid-js";
 
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 
 /** 変更を捨てて閉じてよいかを kisui が聞いている間かを、shj に知らせる（その間、shj は自動で保存しない）。 */
 export interface DiscardAsked {

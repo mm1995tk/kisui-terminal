@@ -18,7 +18,7 @@ import type {
   PopupName,
   Slice,
   Span,
-} from "../../features/wire.ts";
+} from "../../../schema/wire.ts";
 import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { scrollSelectedIntoView } from "#ui-kit/behaviors/scrollSelected.ts";
 import { useEditorUi } from "../context.ts";

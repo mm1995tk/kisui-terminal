@@ -1,7 +1,7 @@
 import { createEffect, createMemo, For, on, Show, type JSX } from "solid-js";
 
 import { moreOf } from "../../features/popups.ts";
-import type { Block, Popup, Section, TextView } from "../../features/wire.ts";
+import type { Block, Popup, Section, TextView } from "../../../schema/wire.ts";
 import { useEditorUi } from "../context.ts";
 import { Icon } from "../Icon.tsx";
 import { PopupText } from "../PopupText.tsx";

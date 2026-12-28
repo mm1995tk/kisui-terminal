@@ -1,7 +1,7 @@
 // KeyboardEvent を、shj に送るキー（KeyPress）にする。キーの意味は shj が決めるので、ここは形を直すだけ。
 
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import type { KeyPress, Mod } from "./wire.ts";
+import type { KeyPress, Mod } from "../../schema/wire.ts";
 
 /** KeyboardEvent のうち、ここで使う項目。 */
 export interface KeyEventLike extends KeyLike {

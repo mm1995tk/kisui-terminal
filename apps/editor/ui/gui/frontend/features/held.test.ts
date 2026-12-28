@@ -3,7 +3,7 @@ import { it } from "node:test";
 
 import { applyParts } from "./held.ts";
 import { EditorStore } from "./store.ts";
-import type { Line, LinePart } from "./wire.ts";
+import type { Line, LinePart } from "../../schema/wire.ts";
 
 /** 決まった並びの乱数。 */
 function random(seed: number) {

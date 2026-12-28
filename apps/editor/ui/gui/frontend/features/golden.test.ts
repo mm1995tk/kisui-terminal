@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { EditorStore } from "./store.ts";
-import type { TextView, View } from "./wire.ts";
+import type { TextView, View } from "../../schema/wire.ts";
 
 const dir = new URL("../../backend/testdata/", import.meta.url);
 

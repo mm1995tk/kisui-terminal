@@ -1,6 +1,6 @@
 import { createEffect, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 
-import type { TextView } from "../features/wire.ts";
+import type { TextView } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { trackPointer } from "./pointer.ts";
 import { StartPage } from "./StartPage.tsx";

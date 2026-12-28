@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { activePane, activeText, EditorStore, focusedText } from "./store.ts";
-import type { Edit, View } from "./wire.ts";
+import type { Edit, View } from "../../schema/wire.ts";
 
 const edit: Edit = {
   row: 0,

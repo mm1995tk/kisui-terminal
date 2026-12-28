@@ -2,7 +2,7 @@
 // 色は、エディタの Pane と同じく、shj のテーマのもの（editor.css の .ed-outer）。
 
 import { iconFor } from "../features/fileIcons.ts";
-import type { TreeNode, TreeView } from "../features/wire.ts";
+import type { TreeNode, TreeView } from "../../schema/wire.ts";
 import { colorOf, type SpanMaker } from "./spans.ts";
 import { VSCODE_ICONS } from "./vscodeIcons.gen.ts";
 

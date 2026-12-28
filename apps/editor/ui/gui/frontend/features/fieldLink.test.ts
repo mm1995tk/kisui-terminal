@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FieldLink } from "./fieldLink.ts";
-import type { ToEditor } from "./wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 
 function setup(value: string) {
   const sent: ToEditor[] = [];

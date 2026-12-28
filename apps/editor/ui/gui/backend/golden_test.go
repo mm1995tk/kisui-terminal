@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 var update = flag.Bool("update", false, "write testdata again")
@@ -65,9 +66,9 @@ func (sc *scene) keys(keys ...string) {
 			text = ""
 		}
 		b, err := json.Marshal(struct {
-			T     string   `json:"t"`
-			Press keyPress `json:"press"`
-		}{T: "key", Press: keyPress{Code: k, Shifted: "", Base: "", Text: text, Mods: []string{}, Repeat: false}})
+			T     string          `json:"t"`
+			Press schema.KeyPress `json:"press"`
+		}{T: "key", Press: schema.KeyPress{Code: k, Shifted: "", Base: "", Text: text, Mods: []string{}, Repeat: false}})
 		if err != nil {
 			sc.t.Fatal(err)
 		}

@@ -12,7 +12,7 @@ import {
   trimEnd,
   typeWords,
 } from "./listParts.ts";
-import type { ListItem } from "./wire.ts";
+import type { ListItem } from "../../schema/wire.ts";
 
 it("並びを、色を残したまま、文字の数で 2 つに分ける", () => {
   const spans = [{ s: "日本/", fg: "a" }, { s: "a.go" }];

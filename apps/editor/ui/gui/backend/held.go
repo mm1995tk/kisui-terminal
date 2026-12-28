@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // held is the lines of a text that the window has, so that a change sends only
@@ -26,7 +27,7 @@ type heldRow struct {
 // take makes lines, the rows from from on of the total rows of the text id, what
 // the window holds of the text key; rows is rowOf each of them. It returns the message that does it, nil when
 // the window holds just that.
-func (h *held) take(key, id string, from, total int, lines []line, rows []heldRow) *linesMsg {
+func (h *held) take(key, id string, from, total int, lines []schema.Line, rows []heldRow) *schema.LinesMsg {
 	wide := h.wide
 	for _, l := range lines {
 		wide = max(wide, l.W)
@@ -34,22 +35,22 @@ func (h *held) take(key, id string, from, total int, lines []line, rows []heldRo
 	if h.told && h.from == from && h.total == total && h.wide == wide && slices.Equal(h.rows, rows) {
 		return nil
 	}
-	parts := []linePart{}
+	parts := []schema.LinePart{}
 	for _, r := range runs(rows, h.rows, from-h.from, func(now, was heldRow) alike {
 		return alike{ok: now.body == was.body && (now.no < 0) == (was.no < 0), numbered: now.no >= 0, shift: now.no - was.no}
 	}) {
 		if r.old < 0 {
-			parts = append(parts, linePart{Lines: lines[r.at : r.at+r.n], Row: 0, N: 0, Shift: 0})
+			parts = append(parts, schema.LinePart{Lines: lines[r.at : r.at+r.n], Row: 0, N: 0, Shift: 0})
 		} else {
-			parts = append(parts, linePart{Lines: nil, Row: h.from + r.old, N: r.n, Shift: r.shift})
+			parts = append(parts, schema.LinePart{Lines: nil, Row: h.from + r.old, N: r.n, Shift: r.shift})
 		}
 	}
 	h.told, h.from, h.rows, h.total, h.wide = true, from, rows, total, wide
-	m := linesMsg{T: "lines", Key: key, ID: id, Total: total, Wide: wide, From: from, Parts: parts}
+	m := schema.LinesMsg{T: "lines", Key: key, ID: id, Total: total, Wide: wide, From: from, Parts: parts}
 	return &m
 }
 
-func rowOf(l line) heldRow {
+func rowOf(l schema.Line) heldRow {
 	no := l.No
 	l.No = 0
 	b, err := json.Marshal(l)
@@ -140,11 +141,11 @@ type tree struct {
 }
 
 // take is held.take for the nodes of the tree key.
-func (t *tree) take(key string, nodes []core.TreeNode) *nodesMsg {
+func (t *tree) take(key string, nodes []core.TreeNode) *schema.NodesMsg {
 	if t.told && slices.EqualFunc(t.nodes, nodes, sameNode) {
 		return nil
 	}
-	items := make([]treeNode, len(nodes))
+	items := make([]schema.TreeNode, len(nodes))
 	rows := make([]string, len(nodes))
 	for i, n := range nodes {
 		items[i] = nodeOf(n)
@@ -154,16 +155,16 @@ func (t *tree) take(key string, nodes []core.TreeNode) *nodesMsg {
 		}
 		rows[i] = string(b)
 	}
-	parts := []nodePart{}
+	parts := []schema.NodePart{}
 	for _, r := range runs(rows, t.rows, 0, func(now, was string) alike { return alike{ok: now == was, numbered: false, shift: 0} }) {
 		if r.old < 0 {
-			parts = append(parts, nodePart{Nodes: items[r.at : r.at+r.n], Row: 0, N: 0})
+			parts = append(parts, schema.NodePart{Nodes: items[r.at : r.at+r.n], Row: 0, N: 0})
 		} else {
-			parts = append(parts, nodePart{Nodes: nil, Row: r.old, N: r.n})
+			parts = append(parts, schema.NodePart{Nodes: nil, Row: r.old, N: r.n})
 		}
 	}
 	t.told, t.nodes, t.rows = true, nodes, rows
-	m := nodesMsg{T: "nodes", Key: key, Parts: parts}
+	m := schema.NodesMsg{T: "nodes", Key: key, Parts: parts}
 	return &m
 }
 

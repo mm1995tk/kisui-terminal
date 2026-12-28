@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { headsOf } from "./heads.ts";
-import type { Bar, View } from "./wire.ts";
+import type { Bar, View } from "../../schema/wire.ts";
 
 const bar = (s: string): Bar => ({ left: [{ s }], bg: "tab.bg", shrink: -1 });
 const text = (head: Bar): View => ({
