@@ -537,7 +537,6 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 			read:     false,
 			startDir: "",
 			shell:    "",
-			warned:   "",
 		},
 		idle:       idleSetting{mu: sync.Mutex{}, read: false, stop: 0},
 		log:        nil,
