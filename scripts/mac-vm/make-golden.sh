@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# macOS の確認用 VM の元イメージ（既定 kisui-vm-golden）を、素の VM（既定 kisui-vm-base）から作る。
+# macOS の確認用 VM の元イメージ（既定 kisui-vm-golden）を、元の VM（既定 kisui-vm-base）から作る。
 #
 #   scripts/mac-vm/make-golden.sh
 #
-# 素の VM には、ユーザー lume への ssh の鍵と cua-driver を入れておく（中身は README.md の「3 つの VM」）。
+# 元の VM には、ユーザー lume への ssh の鍵と cua-driver を入れておく（中身は README.md の「3 つの VM」）。
 # 元イメージには次を入れる。
 # - Firefox Developer Edition を /Applications/Firefox.app という名前で入れる。kisui-terminal は
 #   `open -a Firefox` で開くので、この名前でないと開けない。手元で作った拡張には署名が無い。
 #   普通の Firefox は署名の無い拡張を再起動までしか入れておけないが、Developer Edition は設定で入れたままにできる。
 # - Firefox の設定（署名の無い拡張を許す・初回の案内を出さない）。
+# - パスワードと macOS の許可を聞かれないようにする設定（allow.sh）。
 # - Firefox のプロファイル（~/Library/Application Support/Firefox）。kisui-terminal は、このフォルダがあるとき
 #   だけ拡張の受け口の登録を置く（Mozilla/NativeMessagingHosts は kisui-terminal が作る）。
 set -euo pipefail
@@ -65,6 +66,8 @@ osascript -e "quit app \"Firefox\""
 sleep 4
 ls -d ~/Library/Application\ Support/Firefox/Profiles/*.dev-edition-default
 defaults read /Applications/Firefox.app/Contents/Info.plist CFBundleShortVersionString'
+
+"$(dirname "$0")/allow.sh" "$GOLDEN"
 
 lume shutdown "$GOLDEN"
 echo "== できました: $GOLDEN"

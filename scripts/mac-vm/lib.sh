@@ -11,9 +11,15 @@ vm_ip() { lume get "$1" --format json 2>/dev/null | python3 -c 'import sys,json;
 VM_SSH_OPTS=(-T -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 
 # VM（$1）に ssh でつながるまで待ち、IP アドレスを出す。5 分待ってもつながらなければ失敗する。
+# lume run --detach は、起動に失敗しても（macOS の VM が既に 2 台動いているときなど）成功と出すので、
+# 30 秒たっても止まったままなら、待たずに失敗する。
 wait_ssh() {
-  local ip
-  for _ in $(seq 1 60); do
+  local ip i
+  for i in $(seq 1 60); do
+    if [ "$i" -gt 6 ] && [ "$(vm_status "$1")" = stopped ]; then
+      echo "$1 が起動していません。macOS の VM は同時に 2 台までしか動かせません（lume ls で確かめる）。" >&2
+      return 1
+    fi
     ip=$(vm_ip "$1")
     if [ -n "$ip" ] && ssh "${VM_SSH_OPTS[@]}" -o ConnectTimeout=5 "lume@$ip" true 2>/dev/null; then
       echo "$ip"
