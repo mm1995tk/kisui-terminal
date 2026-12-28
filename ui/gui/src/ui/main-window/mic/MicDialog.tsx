@@ -9,8 +9,8 @@ import {
   canAllowMic,
   currentMicPrompt,
 } from "../../../features/mic/micPrompt.ts";
-import { CardText } from "#ui-kit/components/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/card/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
 
 /** 頼みが無ければ何も出さない。 */
 export function MicDialog(): JSX.Element {

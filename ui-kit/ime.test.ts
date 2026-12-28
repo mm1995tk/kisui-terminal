@@ -52,7 +52,7 @@ describe("ui/gui/src と ui-kit/ と apps/ のキーの判定は isComposingKey 
     const names = [...files, ...shared].map(([f]) => f);
     assert.ok(names.includes("ui/main-window/page.tsx"));
     assert.ok(names.includes("features/commands/commands.ts"));
-    assert.ok(names.includes("ui-kit/components/confirmKey.ts"));
+    assert.ok(names.includes("ui-kit/components/confirm/confirmKey.ts"));
     assert.ok(names.includes("apps/db/ui/DbConnectionPicker.tsx"));
   });
 

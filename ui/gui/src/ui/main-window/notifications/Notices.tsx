@@ -5,16 +5,16 @@
 // 新しい版の知らせ（C8。ui/main-window/notifications/UpdateBar.tsx。children で受ける）。
 import { For, Show, type JSX } from "solid-js";
 
-import "#ui-kit/components/card.css";
-import { Button } from "#ui-kit/components/Button.tsx";
+import "#ui-kit/components/card/card.css";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import {
   CardBody,
   CardTitle,
   CardText,
   CardError,
   CardActions,
-} from "#ui-kit/components/Card.tsx";
-import { glass } from "#ui-kit/components/Glass.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 /** 知らせ 1 つ。 */
 export interface Notice {

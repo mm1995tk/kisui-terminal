@@ -13,7 +13,7 @@ import "#ui-kit/styles/focus.css";
 import "#ui-kit/styles/fonts.ts";
 import "../ui/gui/src/ui/modules/window-ground/window-ground.css";
 import { holdKeys } from "../ui/gui/src/panes/createPaneFocus.ts";
-import { setDialogKeys } from "#ui-kit/components/dialogKeys.ts";
+import { setDialogKeys } from "#ui-kit/behaviors/dialogKeys.ts";
 import "./preview.css";
 
 // アプリの起動（ui/gui/src/index.tsx）と同じ：Dialog を閉じた後のキーの戻し方

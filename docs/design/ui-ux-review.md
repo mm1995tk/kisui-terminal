@@ -54,7 +54,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 - **再現する操作**：リーダー `m`・`w`・`o B`（#459 からは、ブラウザのタブでリーダー `a` → `B`）・`y`・`t m`（#454 からはリーダーに無い。設定の Shortcut の `tab.moveTo`）・`c s` で、それぞれの Dialog を開いて Key footer を見比べる。
 - **利用者への影響**：同じ「選ぶ・決める・やめる」が、Dialog ごとに違う場所・違う字・違う順で出る。操作の多い Dialog ではヒントが 2〜3 行になり、基本の操作が埋もれる。
 - **そろえ方**（4.7 の決まり。#487 で変えた）：#306 では、Key footer（共通フッタ）には基本操作だけを、どの Dialog でも同じ順・同じ字で出し、詳しい操作は `?` で出すとした。#487 で、Key footer に今効く操作を全部、何に効くかの見出し付きの行で出し、どの Dialog でも同じキーは出さない決まりに変えた。`?` の一覧は、その Dialog のキーだけを出す。
-- **根拠**：`ui-kit/components/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`ui/modules/commands/KeyListDialog.tsx`。
+- **根拠**：`ui-kit/components/key-guide/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`ui/modules/commands/KeyListDialog.tsx`。
 - **優先度**：中。
 
 まだ文のままのヒント（そろえていない。5 章の案 G）：
@@ -192,7 +192,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 
 - 決まり：`Enter` は決める、`Esc` はやめる（閉じる）。日本語の変換を確定する `Enter` と、変換をやめる `Esc` では動かさない（`isComposingKey`）。
 - 決まり：`Esc` は、いちばん内側のものだけをやめる。その場の入力欄 → 行の中の確認（`y` / `n`）・つかんだタブ → Dialog、の順。Dialog の `?` の一覧を `Esc` で閉じても、下の Dialog は閉じない。
-- 決まり：確かめる問い（消す・閉じる・入れる・許すなど）に答えるキーは、どこでも同じ：`y` で実行、`n` と `Esc` でやめる、`Enter` では何も起きない。選択肢が 3 つある許可の Dialog だけ、`a` でいつも許す（`ui-kit/components/confirmKey.ts`）。`y` と `n` には何が起きるかを書き、マウスでも押せる。実行のボタンの色は、消す・終わらせる・捨てるときは赤（`Button` の `danger`）、ほかは緑。
+- 決まり：確かめる問い（消す・閉じる・入れる・許すなど）に答えるキーは、どこでも同じ：`y` で実行、`n` と `Esc` でやめる、`Enter` では何も起きない。選択肢が 3 つある許可の Dialog だけ、`a` でいつも許す（`ui-kit/components/confirm/confirmKey.ts`）。`y` と `n` には何が起きるかを書き、マウスでも押せる。実行のボタンの色は、消す・終わらせる・捨てるときは赤（`Button` の `danger`）、ほかは緑。
 - 決まり：どこで聞くかは、操作の場所で決める。一覧の行への操作は、その行の中で聞く（`ConfirmInline`。行を赤くし、何を消すかを見せたまま聞く。消すと一緒に起きることは Key footer の上に添える）。エディタの中の操作は、エディタの下の行で聞く（`apps/editor/`）。どちらでもない操作と、プログラムからの頼みは、確かめる Dialog で聞く（`ConfirmCard`）。
 - 決まり：確かめる Dialog は、ボタンが案内を兼ねる（ボタンの字の前にキーを出す）。Key footer にキーのヒントは出さない。入力して送る Dialog（ssh の質問・リモートを足す）は、主ボタンが `Enter`、「やめる」が `Esc`。
 - 決まり：ユーザーの操作と関係なく開く Dialog は、フォーカスを Dialog そのものに置き、打っていた `Enter` がボタンを押さないようにする（`focusSelf`）。

@@ -86,7 +86,7 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
   it("見張る CSS を集められる", () => {
     assert.ok(cssFiles.length > 30);
     for (const f of [
-      "ui-kit/components/glass.css",
+      "ui-kit/components/glass/glass.css",
       "ui/gui/src/ui/main-window/sidebar/sidebar.css",
       "apps/browser/ui/browser.css",
       "ui/gui/src/panes/pane.css",
@@ -146,8 +146,8 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
   });
 });
 
-describe("リキッドグラスの面は、ui-kit/components/glass.css だけが描く", () => {
-  const glass = "ui-kit/components/glass.css";
+describe("リキッドグラスの面は、ui-kit/components/glass/glass.css だけが描く", () => {
+  const glass = "ui-kit/components/glass/glass.css";
   const others = cssFiles.filter((f) => f !== glass);
 
   it("ほかの CSS は、後ろをぼかさず、面の色・縁の光・影を使わない（要素に glass() を付けて、面にする）", () => {
@@ -164,10 +164,10 @@ describe("リキッドグラスの面は、ui-kit/components/glass.css だけが
 
   it("Dialog・メニュー・案内・知らせ・トースト・サイドバー・Pane の帯は、面の部品を使う", () => {
     for (const f of [
-      "ui-kit/components/Card.tsx",
+      "ui-kit/components/card/Card.tsx",
       "ui/gui/src/ui/modules/pane-head/PaneHead.tsx",
       "ui/gui/src/ui/modules/window-ground/WindowGround.tsx",
-      "ui-kit/components/PopupMenu.tsx",
+      "ui-kit/components/popup-menu/PopupMenu.tsx",
       "ui/gui/src/ui/main-window/commands/LeaderMenu.tsx",
       "ui/gui/src/ui/main-window/ResizeBar.tsx",
       "ui/gui/src/ui/main-window/notifications/Notices.tsx",

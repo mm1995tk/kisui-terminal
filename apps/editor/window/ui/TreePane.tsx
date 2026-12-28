@@ -13,7 +13,7 @@ import {
 import { Portal } from "solid-js/web";
 
 import { T } from "../i18n/index.ts";
-import { PopupMenu } from "#ui-kit/components/PopupMenu.tsx";
+import { PopupMenu } from "#ui-kit/components/popup-menu/PopupMenu.tsx";
 import { planDraw } from "../features/drawPlan.ts";
 import { nodeMenu } from "../features/nodeMenu.ts";
 import { rowAt } from "../features/rowAt.ts";

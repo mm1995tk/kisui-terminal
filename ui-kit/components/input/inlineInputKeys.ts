@@ -1,7 +1,7 @@
 // その場の入力欄（InlineInput.tsx）のキー。Enter で決め、Esc でやめる。
 // かな漢字変換のキー（変換を確定する Enter・取り消す Esc を含む）は何もしない。見分け方は ime.ts の isComposingKey。
 
-import { type ComposingKeyLike, isComposingKey } from "../ime.ts";
+import { type ComposingKeyLike, isComposingKey } from "../../ime.ts";
 
 /** その場の入力欄のキーでする操作。submit は決める、cancel はやめる */
 export type InlineKeyAction = "submit" | "cancel";

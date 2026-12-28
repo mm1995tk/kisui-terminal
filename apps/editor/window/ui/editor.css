@@ -727,8 +727,10 @@
   border-radius: 3px;
 }
 
+/* 行の高さいっぱいに塗ると細長く見えるので、上下を 3px 切り、ターミナルのカーソルと同じくらいの高さにする。
+   字の場所が本文とずれないように、箱の高さは変えない */
 .ed-cursor {
-  border-radius: 2px;
+  clip-path: inset(2px 0 1px round 2px);
   overflow: hidden;
   color: var(--ed-cursor-fg);
   white-space: pre;

@@ -12,8 +12,8 @@ import {
 } from "../features/elevate.ts";
 import type { DbElevateAsk } from "../features/elevateController.ts";
 import { dbElevateKey } from "../features/keys.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
-import "#ui-kit/components/card.css";
+import { Button } from "#ui-kit/components/button/Button.tsx";
+import "#ui-kit/components/card/card.css";
 import {
   CardActions,
   CardBody,
@@ -21,8 +21,8 @@ import {
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/Card.tsx";
-import { Field, Input } from "#ui-kit/components/Field.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { Field, Input } from "#ui-kit/components/input/Field.tsx";
 
 /** 行の見出し：誰の権限か。 */
 const who = (actor: DbActor) =>

@@ -18,7 +18,7 @@ import type {
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import type { AppOutside, AppViewProps, AppViews } from "./view.ts";
 import { PaneHead } from "../pane-head/PaneHead.tsx";
 import { pressedBar } from "./barPress.ts";

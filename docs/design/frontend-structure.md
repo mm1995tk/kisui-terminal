@@ -110,16 +110,27 @@ App（`apps/`）と Window（`ui/gui/src/`）の両方が使う、どちらの�
 
 ```text
 ui-kit/
-  components/               # ボタン、ダイアログの枠と中の部分、入力欄、確かめる問い、右クリックのメニュー、キー操作のヒント。決まりは design-system.md
+  components/               # 部品。1 つの役目ごとにフォルダを分ける。使い方の決まりは design-system.md
+    badge/                  # 札
+    button/                 # ボタン
+    card/                   # ダイアログの枠と中の部分
+    confirm/                # 確かめる問い（行の中・ダイアログ）と、答えるキー
+    glass/                  # リキッドグラスの面
+    input/                  # 入力欄、選択肢の欄、その場の入力欄
+    key-guide/              # キー操作のヒントと、ダイアログの Key footer
+    popup-menu/             # 右クリックのメニュー
+  behaviors/                # 部品ではない、画面の動きの処理（やめるキー、フォーカスが外れたか、呼ぶ回数の間引きなど）
   styles/                   # 共通の色・余白・字（theme.css はパレット、tokens.css は役割の名前、字の定義）
   assets/                   # 同梱する字
   ime.ts                    # かな漢字変換のキーの見分け方
 ```
 
+- `components/` の直下にファイルを置かない。部品の `.tsx`・CSS・見本・テストと、その部品だけのキーの判定は、その部品のフォルダにまとめる。どの部品のものでもない処理は `behaviors/` に置く。
+- ディレクトリの名前は、小文字とハイフンにする（`popup-menu/` など）。
 - 読むときの名前は `#ui-kit/…`。`ui-kit/` の中どうしは、相対のパスで読む。
 - **`ui-kit/` は、このリポジトリのほかのコードを読まない**（`ui-kit/architecture.test.ts` が見張る。見本とテストは除く）。要るものは、使う側が渡す：
   - 画面の文は props で渡す（`ui-kit/` は i18n を引かない）。
-  - Dialog を閉じた後のキーの戻し方は、起動のときに `index.tsx` が `setDialogKeys` で差し込む（`components/dialogKeys.ts`）。
+  - Dialog を閉じた後のキーの戻し方は、起動のときに `index.tsx` が `setDialogKeys` で差し込む（`behaviors/dialogKeys.ts`）。
 - マシンや通信の記録のように、kisui の言葉を知っている部品は、`ui-kit/` ではなく `ui/gui/src/ui/modules/` に置く。
 - `features/` と `infrastructure/` が `ui-kit/` から読んでよいのは、`ime.ts` だけ。
 
@@ -163,7 +174,7 @@ apps/
 - 部品、専用の CSS、表示用の状態、テスト、Storybook の stories は、使う所の近くに置く（同じフォルダ）。stories の足し方は [storybook.md](storybook.md)。
 - 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーが、ふだんも Workspace switcher（`sidebar/switcher/`）を開いている間も使う。
 - 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `ui/modules/` に置く。機能の分け方をそのまま `ui/modules/` に写さない。
-- 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui-kit/components/`、共通の色・余白・字は `ui-kit/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
+- 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui-kit/components/`、部品ではない画面の動きの処理は `ui-kit/behaviors/`、共通の色・余白・字は `ui-kit/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
 - スクロールの位置・キーの行き先・Dialog や欄の開閉のような表示用の状態は、画面の近く（`ui/`）に残す。機能の規則を画面の部品に戻さない。
 
 ## 依存の向き

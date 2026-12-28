@@ -5,8 +5,8 @@ import { T } from "../i18n/index.ts";
 import type { JSX } from "solid-js";
 
 import type { DbProposeAsk } from "../features/proposeController.ts";
-import { CardText } from "#ui-kit/components/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/card/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
 import styles from "./DbProposeDialog.module.css";
 
 /** 上書きしてよいかを聞く Dialog。答えは onReply に渡す（false はやめた）。上書きすると今の SQL が消えるので、実行のボタンは赤い。 */

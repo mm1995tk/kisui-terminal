@@ -7,7 +7,7 @@ import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
 import { T } from "../../../../i18n/index.ts";
 import { DEFAULT_SIZES, LIMITS } from "../../panes.ts";
 import "../sidebar.css";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import { TabRow } from "./TabRow.tsx";
 
 const machine = (name: string, health: Health = "up") => ({

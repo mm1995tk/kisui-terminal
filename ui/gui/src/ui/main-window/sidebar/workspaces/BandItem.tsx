@@ -12,7 +12,7 @@ import { tabId } from "../switcher/createSwitcher.ts";
 import { numberAt } from "../switcher/switcherKey.ts";
 import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
-import { ConfirmBelow } from "#ui-kit/components/ConfirmInline.tsx";
+import { ConfirmBelow } from "#ui-kit/components/confirm/ConfirmInline.tsx";
 import { Panes } from "../Panes.tsx";
 import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";

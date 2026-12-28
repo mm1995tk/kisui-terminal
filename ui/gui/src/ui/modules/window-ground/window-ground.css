@@ -1,4 +1,4 @@
-/* Window の地（WindowGround.tsx）。後ろに見えるものと、その上の、サイドバーの面。面の見た目は ui-kit/components/glass.css が決め、ここは場所だけを決める。
+/* Window の地（WindowGround.tsx）。後ろに見えるものと、その上の、サイドバーの面。面の見た目は ui-kit/components/glass/glass.css が決め、ここは場所だけを決める。
    Pane は、地の上に直接並ぶ。余白は 3 つ：Window の端 --window-edge・サイドバーと Pane の間 --sidebar-gap・Pane どうしの間 --pane-gap */
 .window-ground {
   position: absolute;

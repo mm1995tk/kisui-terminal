@@ -6,8 +6,8 @@ import { T } from "../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
-import { focusLeft } from "#ui-kit/components/focusLeft.ts";
+import { isCancelKey } from "#ui-kit/behaviors/cancelKey.ts";
+import { focusLeft } from "#ui-kit/behaviors/focusLeft.ts";
 import { urlOrSearch } from "../features/tabs.ts";
 import "./browser.css";
 

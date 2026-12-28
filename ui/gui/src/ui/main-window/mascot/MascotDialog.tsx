@@ -1,7 +1,7 @@
 // キャラクターを選ぶ Dialog（リーダーの `c s`）。`mascot/` の中のキャラクターを名前の順に並べ、j / k（矢印）で選び、
 // Enter かダブルクリックで決め、Esc かボタンでやめる。使えないキャラクター（`mascot.toml` が読めない）は、
 // 理由を付けて並べ、選べない。Dialog のキーはマシンを選ぶ Dialog と同じ（features/sessions/machineList.ts の pickerKey）。決まりは docs/key-design.md。
-import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
@@ -12,13 +12,13 @@ import {
   type JSX,
 } from "solid-js";
 
-import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
 import {
   ModalCard,
   CardBody,
   CardTitle,
   CardText,
-} from "#ui-kit/components/Card.tsx";
+} from "#ui-kit/components/card/Card.tsx";
 import { pickOnlyRows } from "../../../features/commands/placeKeys.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { moveRow, pickerKey } from "../../../features/sessions/machineList.ts";

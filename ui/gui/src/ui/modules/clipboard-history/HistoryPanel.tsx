@@ -1,7 +1,7 @@
 // クリップボードの履歴の一覧の中身（#54）。メインウィンドウの履歴の Dialog（ui/main-window/clipboard/ClipboardHistoryDialog.tsx）と、
 // kisui-terminal の外から開く小さな Window（ui/utilities/clipboard/page.tsx。#95）の両方が使う。
 // 履歴を持つのは Tauri の側（clipboard_history.rs）。ここは出すたびに読み（props.list）、選ばせる。
-import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   createMemo,
@@ -24,16 +24,16 @@ import {
 } from "../../../features/clipboard/history.ts";
 import { basicHints } from "../../../features/commands/placeKeys.ts";
 // 一覧の見た目（.history-*）は、カードの決まりと同じファイルにある
-import "#ui-kit/components/card.css";
+import "#ui-kit/components/card/card.css";
 import {
   CardBody,
   CardFooter,
   CardHeader,
   CardText,
   CardTitle,
-} from "#ui-kit/components/Card.tsx";
-import { Input } from "#ui-kit/components/Field.tsx";
-import { KeyHints } from "#ui-kit/components/KeyHints.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { Input } from "#ui-kit/components/input/Field.tsx";
+import { KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
 
 /** クリップボードに戻したと「コピーしました」を見せておく時間（ミリ秒）。 */
 const COPIED_MS = 600;
