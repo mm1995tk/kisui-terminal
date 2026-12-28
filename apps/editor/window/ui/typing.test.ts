@@ -125,6 +125,16 @@ describe("Typing", () => {
     assert.equal(gap(), "normal");
   });
 
+  it("桁で折り返す欄では、欄にちょうど入る字が次の行へ落ちないように、半角の半分だけ広くする", () => {
+    const f = field();
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
+    f.typing.cover(at, true, {});
+    assert.match(
+      f.el.style.cssText!,
+      /; width: calc\(336px \+ calc\(0\.5 \* var\(--ed-ch\)\)\);/,
+    );
+  });
+
   it("変換の途中で、欄に重ねた字は欄と一緒に動き、本文の字は動かない", () => {
     const f = field();
     const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };

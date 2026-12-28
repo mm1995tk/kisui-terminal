@@ -161,7 +161,8 @@ export class Typing {
       ...look,
       left: `${at.x}px`,
       top: `${at.y}px`,
-      width: `${at.width}px`,
+      // 折り返す欄では、半角の半分だけ広くする。ならした字の間（evenGap）は、行の途中で桁と少しずれ、欄にちょうど入る字が次の行へ落ちる
+      width: grid ? `calc(${at.width}px + ${inCols(0.5)})` : `${at.width}px`,
       height: `${at.height}px`,
       "text-indent": `${at.indent}px`,
       "background-color": "transparent",
