@@ -1,16 +1,4 @@
-// Package kittyterm is how the kisui commands that run in a pane ("kisui
-// notify", "kisui clipboard copy" and "kisui clipboard paste") reach the
-// computer the GUI runs on: they write kitty's terminal protocols to the
-// terminal they run in, the desktop notifications (OSC 99) and the clipboard
-// (OSC 5522), and read the answer from it. kisui serve relays the bytes of a
-// pane to the GUI as they are, and the coneko-term of the GUI turns them into a
-// notification or a clipboard of that computer (and asks the user before a
-// program reads the clipboard). So it works in the panes of a remote machine
-// the same, and kisui serve takes no part in it.
-//
-// See https://sw.kovidgoyal.net/kitty/desktop-notifications/ and
-// https://sw.kovidgoyal.net/kitty/clipboard/.
-package kittyterm
+package tty
 
 import (
 	"bytes"

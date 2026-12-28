@@ -11,8 +11,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/internal/tty"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
-	"github.com/mm1995tk/kisui-terminal/ui/internal/kittyterm"
 )
 
 // How long the clipboard commands wait for the terminal. A write is answered
@@ -35,8 +35,8 @@ func runNotify(args []string) int {
 		fmt.Fprintln(os.Stderr, dict.Current().NotifyUsage())
 		return 2
 	}
-	return withTTY("kisui notify", func(t *kittyterm.TTY) error {
-		return t.Write(kittyterm.Notification(text))
+	return withTTY("kisui notify", func(t *tty.TTY) error {
+		return t.Write(tty.Notification(text))
 	})
 }
 
@@ -52,10 +52,10 @@ func runClipboardCopy(args []string) int {
 		fmt.Fprintln(os.Stderr, dict.Current().TTYFailed(name, err))
 		return 1
 	}
-	return withTTY(name, func(t *kittyterm.TTY) error {
-		id := kittyterm.NewID()
+	return withTTY(name, func(t *tty.TTY) error {
+		id := tty.NewID()
 		// shj calls pbcopy when it copies, while it reads the terminal itself
-		return t.AskUnlessKeys(kittyterm.ClipboardWrite(id, data), copyTimeout, kittyterm.WriteReply(id))
+		return t.AskUnlessKeys(tty.ClipboardWrite(id, data), copyTimeout, tty.WriteReply(id))
 	})
 }
 
@@ -66,9 +66,9 @@ func runClipboardPaste(args []string) int {
 	if code, done := noArgs(args, dict.Dict.ClipboardPasteUsage); done {
 		return code
 	}
-	return withTTY("kisui clipboard paste", func(t *kittyterm.TTY) error {
-		r := &kittyterm.TextReply{ID: kittyterm.NewID(), Text: nil}
-		if err := t.Ask(kittyterm.ClipboardRead(r.ID), pasteTimeout, r.Handle); err != nil {
+	return withTTY("kisui clipboard paste", func(t *tty.TTY) error {
+		r := &tty.TextReply{ID: tty.NewID(), Text: nil}
+		if err := t.Ask(tty.ClipboardRead(r.ID), pasteTimeout, r.Handle); err != nil {
 			return err
 		}
 		_, err := os.Stdout.Write(r.Text)
@@ -79,8 +79,8 @@ func runClipboardPaste(args []string) int {
 // withTTY runs f on the terminal of the command name and returns the exit
 // code: 1 when there is no terminal or f fails (with why on stderr), 130 when
 // the user stopped it, as a shell does.
-func withTTY(name string, f func(*kittyterm.TTY) error) int {
-	t, err := kittyterm.OpenTTY()
+func withTTY(name string, f func(*tty.TTY) error) int {
+	t, err := tty.Open()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, dict.Current().TTYNone(name, err))
 		return 1
@@ -109,11 +109,11 @@ func noArgs(args []string, usage dict.Sentence) (code int, done bool) {
 // ttyError writes why the command name failed on the terminal and returns its
 // exit code (130 when the user stopped it, as a shell does).
 func ttyError(name string, err error) int {
-	var se *kittyterm.StatusError
+	var se *tty.StatusError
 	switch {
-	case errors.Is(err, kittyterm.ErrInterrupted):
+	case errors.Is(err, tty.ErrInterrupted):
 		return 130
-	case errors.Is(err, kittyterm.ErrTimeout):
+	case errors.Is(err, tty.ErrTimeout):
 		fmt.Fprintln(os.Stderr, dict.Current().TTYTimeout(name))
 	case errors.As(err, &se) && se.Status == "EPERM":
 		fmt.Fprintln(os.Stderr, dict.Current().ClipboardDenied(name))
