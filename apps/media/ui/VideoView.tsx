@@ -1,4 +1,3 @@
-import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "#gui/i18n/index.ts";
 import { createEffect, Match, onCleanup, Switch, type JSX } from "solid-js";
 
@@ -11,7 +10,7 @@ import styles from "./media.module.css";
 
 /**
  * 動画のペイン（#555）。shj が頼んだ動画を media.read で取って <video> で再生する（取るのは fileSource.ts）。帯の × で閉じる。
- * キーは、このペインにキーが向いているときだけ受ける：空白と k は再生・停止、← → は 5 秒、j l は 10 秒、m は消音。GUI のショートカット
+ * キーは、このペインにキーが向いているときだけ受ける：空白と k は再生・停止、← → は 5 秒、j l は 10 秒、m は消音、Esc はターミナルへ戻る。GUI のショートカット
  * （リーダー・Cmd+D など）はここで止めず、いつも通り GUI が受ける。隠したら止める（音が鳴り続けないように。戻しても再開しない）。
  */
 export function VideoView(props: FileAppProps): JSX.Element {
@@ -31,14 +30,14 @@ export function VideoView(props: FileAppProps): JSX.Element {
   });
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (isComposingKey(e)) return;
     const k = videoKey(e);
     if (!k) return;
-    // キーの一覧は、動画を取っている間でも出す
-    if (k.kind === "help") {
+    // キーの一覧とターミナルへ戻るのは、動画を取っている間でも効く
+    if (k.kind === "help" || k.kind === "leave") {
       e.preventDefault();
       e.stopPropagation();
-      openKeyList("video");
+      if (k.kind === "help") openKeyList("video");
+      else props.onLeave();
       return;
     }
     if (!video) return;
