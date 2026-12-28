@@ -826,7 +826,7 @@ fn open_popup(
     let (app, opener, url) = (app.clone(), opener.to_string(), u.to_string());
     std::thread::spawn(move || {
         // WebKit が webview を受け取ってから（この関数から戻ってから）移す
-        if let Err(e) = v.reparent(&main) {
+        if let Err(e) = move_page(&app, &v, main) {
             eprintln!("kisui-terminal: cannot move the new tab into the window: {e}");
             if let Some(t) = app.try_state::<Tabs>() {
                 t.remove(&id);
@@ -1674,6 +1674,16 @@ pub fn on_holder_destroyed(app: &AppHandle, tab: &str) {
     tell_closed(app, tab);
 }
 
+/// ページ `v` を Window `to` へ移す。
+///
+/// 移すのは、メインスレッドの中で行う。ほかのスレッドから頼むと、tauri は、移し終わるまで「ページのある Window」の鍵を持ったまま
+/// メインスレッドを待つ。その間にページの読み込みが終わると、メインスレッドが知らせの中で同じ鍵を待ち（favicon.rs の `with_webview`）、
+/// 互いに待ち合って、アプリ全体が固まる。
+fn move_page(app: &AppHandle, v: &Webview, to: tauri::Window) -> Result<(), String> {
+    let v = v.clone();
+    kisui_shell::webview::on_main_thread(app, move || v.reparent(&to).map_err(|e| e.to_string()))?
+}
+
 /// タブのページを、新しい Detached Window へ移す（#608。`into` があれば、その Window へ。並べた中身。`place_for`）。ページは作り直さず、子の webview をそのまま移す
 /// （ログインもスクロールの位置も残り、読み込み直さない）。作った Window のラベルを返す。
 /// ページがまだ無いタブ（一度も出していないタブ・新しいタブのページ）と、もう Detached Window にあるタブは断る。
@@ -1702,7 +1712,7 @@ pub fn browser_detach(
     let moved = state
         .hold(&label, held.clone())
         .and_then(|()| kisui_shell::detached_window::window(&app, &label))
-        .and_then(|win| v.reparent(&win).map_err(|e| e.to_string()));
+        .and_then(|win| move_page(&app, &v, win));
     if let Err(e) = moved {
         kisui_shell::detached_window::release_and_close(&app, &label, &held);
         return Err(e);
@@ -1740,10 +1750,10 @@ pub fn browser_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(
         .get_window(MAIN)
         .ok_or_else(|| "no main window".to_string())?;
     let _ = v.hide();
-    if let Err(e) = v.reparent(&main) {
+    if let Err(e) = move_page(&app, &v, main) {
         // 戻せなかった。Detached Window に置いたまま、見せ直す
         let _ = v.show();
-        return Err(e.to_string());
+        return Err(e);
     }
     kisui_shell::page_frame::forget(&app, &tab);
     // タブを手放させてから Window を閉じる（タブは閉じない。並べたほかの中身が残っていれば、Window も閉じない）
