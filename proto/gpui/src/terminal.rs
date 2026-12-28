@@ -2,16 +2,16 @@
 
 use crate::pty::{Output, Pty};
 use coneko_term::{
-    Terminal,
     keyboard::{FunctionKey, Key, KeyEvent, Modifiers},
     mouse::{MouseAction, MouseButton, MouseEvent, WheelAction},
     screen::{AttrFlags, Attrs, Color, Content, Line, Screen, UnderlineStyle as Underlined},
+    Terminal,
 };
 use gpui_kit::{
-    App, Bounds, Context, ElementInputHandler, EntityInputHandler, FocusHandle, Focusable, Font,
-    FontStyle, FontWeight, Hsla, IntoElement, KeyDownEvent, Pixels, Point, Render, ScrollDelta,
-    ScrollEvent, ShapedLine, StrikethroughStyle, TextAlign, TextRun, UTF16Selection,
-    UnderlineStyle, Window, canvas, div, fill, font, point, prelude::*, px, rgb, size,
+    canvas, div, fill, font, point, prelude::*, px, rgb, size, App, Bounds, Context,
+    ElementInputHandler, EntityInputHandler, FocusHandle, Focusable, Font, FontStyle, FontWeight,
+    Hsla, IntoElement, KeyDownEvent, Pixels, Point, Render, ScrollDelta, ScrollEvent, ShapedLine,
+    StrikethroughStyle, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
 };
 use std::{
     collections::HashMap, fs::File, io::Write, ops::Range, rc::Rc, sync::Arc, time::Instant,
@@ -124,9 +124,10 @@ impl TerminalView {
         let stroke = &event.keystroke;
         let held = &stroke.modifiers;
         if held.platform {
-            if stroke.key == "v"
-                && let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
-            {
+            let paste = (stroke.key == "v")
+                .then(|| cx.read_from_clipboard())
+                .flatten();
+            if let Some(text) = paste.and_then(|item| item.text()) {
                 self.terminal.paste(&text);
                 self.typed(cx);
                 cx.stop_propagation();

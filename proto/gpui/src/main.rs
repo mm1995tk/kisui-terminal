@@ -12,17 +12,17 @@ mod pty;
 mod terminal;
 
 use gpui_kit::{
-    App, Bounds, Context, Entity, Focusable, FontWeight, IntoElement, KeyBinding, NativeView,
-    Render, Rgba, SharedString, TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, actions, anchored,
+    actions, anchored,
     component::{
-        Theme, ThemeMode,
         button::{Button, ButtonVariants},
         menu::DropdownMenu,
+        Theme, ThemeMode,
     },
     deferred, div, point,
     prelude::*,
-    px, rgb, rgba, size,
+    px, rgb, rgba, size, App, Bounds, Context, Entity, Focusable, FontWeight, IntoElement,
+    KeyBinding, NativeView, Render, Rgba, SharedString, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowOptions,
 };
 use terminal::TerminalView;
 
