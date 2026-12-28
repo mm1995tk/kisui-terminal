@@ -71,13 +71,14 @@ export function caretSpot(
   };
 }
 
-/** 入力欄に重ねる、打つ所の場所と大きさ（px）。indent は、1 行目を始める所。 */
+/** 入力欄に重ねる、打つ所の場所と大きさ（px）。indent は、1 行目を始める所。above は、欄の上にはみ出していて見せない高さ。 */
 export interface FieldSpot {
   x: number;
   y: number;
   width: number;
   height: number;
   indent: number;
+  above: number;
 }
 
 /**
@@ -99,6 +100,7 @@ export function fieldSpot(
     width: box.right - box.left,
     height: box.bottom - y,
     indent: at.left - box.left,
+    above: Math.max(0, box.top - y),
   };
 }
 

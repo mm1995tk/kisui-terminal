@@ -83,7 +83,13 @@ function fieldWith(gap?: string): CaretField {
   const wide = gap && element(START, { letterSpacing: gap });
   const start = element(
     START,
-    { font: "11px mono", fontKerning: "none", color: "white" },
+    {
+      fontFamily: "mono",
+      fontSize: "11px",
+      fontWeight: "400",
+      fontKerning: "none",
+      color: "white",
+    },
     wide || undefined,
   );
   return {
@@ -103,9 +109,11 @@ it("画面の欄に打つ間は、欄の行に、欄の字の見た目で重ね�
   assert.deepEqual(calls, [
     [
       "cover",
-      { x: 100, y: 40, width: 200, height: 20, indent: 14 },
+      { x: 100, y: 40, width: 200, height: 20, indent: 14, above: 0 },
       {
-        font: "11px mono",
+        "font-family": "mono",
+        "font-size": "11px",
+        "font-weight": "400",
         "font-kerning": "none",
         "line-height": "20px",
         "letter-spacing": "normal",

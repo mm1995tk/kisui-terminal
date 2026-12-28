@@ -94,20 +94,20 @@ describe("Typing", () => {
 
   it("欄に重ねると、欄の場所と字の見た目で、地を透かして出す", () => {
     const f = field();
-    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14 };
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
     f.typing.cover(at, { "line-height": "20px", "letter-spacing": "normal" });
     const wide = f.el.style.width;
     f.begin("世界");
     assert.equal(
       f.el.style.cssText,
-      "line-height: 20px; letter-spacing: normal; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent",
+      "line-height: 20px; letter-spacing: normal; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent; clip-path: inset(0px 0 0)",
     );
     assert.equal(f.el.style.width, wide, "幅を、打ちかけの字に合わせない");
   });
 
   it("変換の途中で、欄に重ねた字は欄と一緒に動き、本文の字は動かない", () => {
     const f = field();
-    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14 };
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
     f.typing.cover(at, {});
     f.begin("世界");
     f.typing.cover({ ...at, indent: 7 }, {});

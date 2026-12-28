@@ -154,6 +154,8 @@ export class Typing {
       height: `${at.height}px`,
       "text-indent": `${at.indent}px`,
       "background-color": "transparent",
+      // 打つ所は欄の外にあるので、欄がスクロールして隠した行は、ここで切る
+      "clip-path": `inset(${at.above}px 0 0)`,
     });
     // 欄に入りきらない字を打つと、WebView が中身を動かす。欄と同じ所を見せる
     this.el.scrollTo(0, 0);

@@ -74,7 +74,10 @@ export function createCaret(o: {
     // 全角の字の間は、等幅の桁にそろえる欄だけが空ける（.ed-wide）
     const wide = el.querySelector(".ed-wide");
     o.typing().cover(fieldSpot(o.boxOf(box), at, box.scrollTop, line), {
-      font: own.font,
+      // まとめて書く font は、font-kerning を変えた字では空になる
+      "font-family": own.fontFamily,
+      "font-size": own.fontSize,
+      "font-weight": own.fontWeight,
       "font-kerning": own.fontKerning,
       "line-height": `${line}px`,
       "letter-spacing": wide ? getComputedStyle(wide).letterSpacing : "normal",
