@@ -325,7 +325,7 @@ mod mac {
 
     use block2::RcBlock;
     use objc2::rc::Retained;
-    use objc2::runtime::{AnyObject, NSObjectProtocol};
+    use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
     use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly, Message};
     use objc2_app_kit::{
         NSAutoresizingMaskOptions, NSView, NSViewFrameDidChangeNotification, NSWindowOrderingMode,
@@ -349,10 +349,28 @@ mod mac {
         moved: Moved,
     }
 
+    /// ページを置く基準にする画面 1 つ。
+    struct Screen {
+        view: Retained<NSView>,
+        /// 画面の view と、その親の view の枠の見張り
+        _watches: Vec<Watch>,
+    }
+
+    /// view の枠の見張り。捨てると、外れる。
+    struct Watch(Retained<ProtocolObject<dyn NSObjectProtocol>>);
+
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            let token: &ProtocolObject<dyn NSObjectProtocol> = &self.0;
+            // SAFETY: `watch` が受け取った印を、1 度だけ返す
+            unsafe { NSNotificationCenter::defaultCenter().removeObserver(token.as_ref()) };
+        }
+    }
+
     #[derive(Default)]
     struct Placed {
-        /// 画面の webview のラベル（Main Window と、タブを置いた Detached Window）→ 画面の view
-        screens: HashMap<String, Retained<NSView>>,
+        /// 画面の webview のラベル（Main Window と、タブを置いた Detached Window）→ 画面
+        screens: HashMap<String, Screen>,
         pages: HashMap<String, Page>,
         /// 画面の webview のラベル → 画面の view が近ごろとった大きさ（古い順。最後が今の大きさ）と、その大きさで
         /// なくなった時刻（今の大きさなら None）
@@ -388,50 +406,51 @@ mod mac {
     /// 画面 `label` の view を覚え、その枠（と、親の view の枠）が変わったら、ページを置き直すようにする。同じ view なら何もしない。
     pub fn set_screen(label: &str, view: &NSView) {
         let same = PLACED.with(|p| {
-            let mut p = p.borrow_mut();
-            if p.screens
+            p.borrow()
+                .screens
                 .get(label)
-                .is_some_and(|s| std::ptr::eq(&**s, view))
-            {
-                return true;
-            }
-            p.screens.insert(label.to_string(), view.retain());
-            false
+                .is_some_and(|s| std::ptr::eq(&*s.view, view))
         });
         if same {
             return;
         }
-        watch(view);
+        let mut watches = vec![watch(view)];
         // SAFETY: メインスレッドで、生きている view の親を読むだけ
         if let Some(parent) = unsafe { view.superview() } {
-            watch(&parent);
+            watches.push(watch(&parent));
         }
+        let screen = Screen {
+            view: view.retain(),
+            _watches: watches,
+        };
+        // 前の画面の後始末は、覚えを書き換え終わってから
+        let old = PLACED.with(|p| p.borrow_mut().screens.insert(label.to_string(), screen));
+        drop(old);
     }
 
-    /// view の枠が変わったら、ページを置き直す。見張りは、アプリが終わるまで外さない（Main Window の画面の view はアプリと
-    /// 同じだけ生きる。Detached Window の画面の view は Window と一緒に無くなり、そのあと知らせは来ない。見張りの小さな
-    /// ブロックが、Detached Window 1 つにつき 2 つ残る）。
-    fn watch(view: &NSView) {
+    /// view の枠が変わったら、ページを置き直す。見張りは、画面を忘れるとき（`forget_screen`）に外す。AppKit は、見張る相手を番地で
+    /// 見分ける。外さないと、Window を閉じたあと、同じ番地に作られた別の view（内蔵ブラウザのページなど）の枠が変わったときにも呼ばれる。
+    fn watch(view: &NSView) -> Watch {
         view.setPostsFrameChangedNotifications(true);
         let block = RcBlock::new(|_: NonNull<NSNotification>| follow());
         // SAFETY: メインスレッドで、生きている view を相手に見張りを足す。ブロックは、メインスレッドだけの覚えを読む
         // （queue が無いので、知らせを出したスレッド、つまり view の枠を変えたメインスレッドで呼ばれる）
-        let token = unsafe {
+        Watch(unsafe {
             NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
                 Some(NSViewFrameDidChangeNotification),
                 Some(view),
                 None,
                 &block,
             )
-        };
-        std::mem::forget(token);
+        })
     }
 
     /// ページの view を、画面 `label` が測った場所に置き、覚える。
     pub fn place(tab: &str, label: &str, view: &NSView, p: Placement, moved: Moved) {
         // ページを動かすのは、ここだけにする（wry は、親の大きさが変わると上の端に付いて動くようにしている）
         view.setAutoresizingMask(NSAutoresizingMaskOptions::empty());
-        let Some(screen) = PLACED.with(|pl| pl.borrow().screens.get(label).cloned()) else {
+        let Some(screen) = PLACED.with(|pl| pl.borrow().screens.get(label).map(|s| s.view.clone()))
+        else {
             log_skipped("the screen's view is not known");
             return;
         };
@@ -457,7 +476,7 @@ mod mac {
         let e = kept.unwrap_or_else(|| excess(area.w, area.h, &p));
         log_place(area, &p, e, &screen);
         let recent = PLACED.with(|pl| pl.borrow_mut().recent(label, area));
-        apply(view, area, e, &p, &recent, moved);
+        // 動かす前に、覚える。動かしている間に `follow` が呼ばれても、前の場所に戻さないように
         PLACED.with(|pl| {
             pl.borrow_mut().pages.insert(
                 tab.to_string(),
@@ -470,6 +489,7 @@ mod mac {
                 },
             );
         });
+        apply(view, area, e, &p, &recent, moved);
     }
 
     define_class!(
@@ -599,14 +619,16 @@ mod mac {
         PLACED.with(|p| p.borrow_mut().pages.remove(tab));
     }
 
-    /// 閉じた Window の画面を忘れる（view を放す）。その画面を基準に置いていたページも忘れる。
+    /// 閉じた Window の画面を忘れる（view を放し、枠の見張りを外す）。その画面を基準に置いていたページも忘れる。
     pub fn forget_screen(label: &str) {
-        PLACED.with(|p| {
+        let screen = PLACED.with(|p| {
             let mut p = p.borrow_mut();
-            p.screens.remove(label);
             p.sizes.remove(label);
             p.pages.retain(|_, page| page.screen != label);
+            p.screens.remove(label)
         });
+        // 放した view の後始末は、覚えを書き換え終わってから
+        drop(screen);
     }
 
     /// 画面の view の枠が変わった。覚えているページを、今の枠に合わせて置き直す。
@@ -618,12 +640,17 @@ mod mac {
                 let Ok(mut p) = p.try_borrow_mut() else {
                     return;
                 };
-                let screens = p.screens.clone();
-                screens
+                let screens: Vec<(String, Retained<NSView>)> = p
+                    .screens
                     .iter()
+                    .map(|(label, s)| (label.clone(), s.view.clone()))
+                    .collect();
+                screens
+                    .into_iter()
                     .filter_map(|(label, s)| {
-                        let area = frame_in_window(s)?;
-                        Some((label.clone(), (area, p.recent(label, area))))
+                        let area = frame_in_window(&s)?;
+                        let recent = p.recent(&label, area);
+                        Some((label, (area, recent)))
                     })
                     .collect()
             };
@@ -727,6 +754,65 @@ mod mac {
         if !seen.contains(&why) {
             seen.push(why);
             eprintln!("kisui-terminal: the page was not placed: {why}");
+        }
+    }
+
+    /// 本物の view で確かめる（Mac でだけ動く。CI では動かない）。覚えはスレッドごとなので、テストどうしは混ざらない。
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn view(w: f64, h: f64) -> Retained<NSView> {
+            // SAFETY: テストの中だけ。Window に載せず、画面に描かない view を作って、枠を読み書きするだけ
+            let v = NSView::new(unsafe { MainThreadMarker::new_unchecked() });
+            v.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(w, h)));
+            v
+        }
+
+        /// 親の view の中に並べた、画面とページ。
+        fn window() -> (Retained<NSView>, Retained<NSView>, Retained<NSView>) {
+            let (parent, screen, page) =
+                (view(1200.0, 800.0), view(1200.0, 800.0), view(100.0, 100.0));
+            parent.addSubview(&screen);
+            parent.addSubview(&page);
+            (parent, screen, page)
+        }
+
+        fn put(page: &NSView, x: f64) {
+            let p = Placement::new(x, 40.0, 1200.0 - x, 760.0, 1200.0, 800.0).unwrap();
+            place("t", "main", page, p, None);
+        }
+
+        #[test]
+        fn a_page_moves_even_if_its_own_frame_is_watched() {
+            let (_parent, screen, page) = window();
+            set_screen("main", &screen);
+            // 閉じた Window の画面と同じ番地に、ページが作られた形
+            let _stale = watch(&page);
+            put(&page, 300.0);
+            put(&page, 700.0);
+            assert_eq!(page.frame().origin.x, 700.0);
+            assert_eq!(page.frame().size.width, 500.0);
+        }
+
+        #[test]
+        fn a_forgotten_screen_is_no_longer_watched() {
+            let (_parent, screen, page) = window();
+            let closed = view(1200.0, 800.0);
+            set_screen("main", &screen);
+            set_screen("detached-1", &closed);
+            put(&page, 300.0);
+            let moved_by_hand = NSRect::new(NSPoint::new(1.0, 2.0), NSSize::new(3.0, 4.0));
+
+            // 覚えている間は、画面の枠が変わると、ページを置き直す
+            page.setFrame(moved_by_hand);
+            closed.setFrameSize(NSSize::new(1100.0, 800.0));
+            assert_eq!(page.frame().origin.x, 300.0);
+
+            forget_screen("detached-1");
+            page.setFrame(moved_by_hand);
+            closed.setFrameSize(NSSize::new(1000.0, 800.0));
+            assert_eq!(page.frame(), moved_by_hand);
         }
     }
 }
