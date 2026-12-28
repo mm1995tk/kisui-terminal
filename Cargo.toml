@@ -85,6 +85,9 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
   "block2",
   "NSNotification",
   "NSOperation",
+  # 押し続けたキーの繰り返し（key_repeat.rs）：アプリの中だけの設定の既定
+  "NSUserDefaults",
+  "NSValue",
 ] }
 # 内蔵ブラウザのタブの favicon（favicon.rs。#237）。ページの外の世界（WKContentWorld）でスクリプトを動かし、答えを受ける。
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる

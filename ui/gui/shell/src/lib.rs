@@ -24,6 +24,8 @@ pub mod detached_window;
 #[cfg(target_os = "macos")]
 pub mod first_responder;
 pub mod install;
+#[cfg(target_os = "macos")]
+pub mod key_repeat;
 pub mod locate;
 pub mod mascot;
 pub mod media_permission;

@@ -20,7 +20,7 @@ use kisui_shell::{
     open_url, transfer, update, version, window_ground, workspace_context,
 };
 #[cfg(target_os = "macos")]
-use kisui_shell::{closed_window, first_responder, webview};
+use kisui_shell::{closed_window, first_responder, key_repeat, webview};
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
 /// いるので、release では、メイン Window（kisui-terminal の画面）の DevTools を切る（タブのページだけで使う。browser.rs の tab_builder）。
@@ -67,6 +67,10 @@ fn main() {
     if args.len() >= 3 && args[1] == passkey::HOST_FLAG {
         std::process::exit(passkey::run_host(std::path::Path::new(&args[2])));
     }
+
+    // macOS：押し続けたキーを繰り返す。AppKit が設定を読む前に決める（key_repeat.rs）
+    #[cfg(target_os = "macos")]
+    key_repeat::repeat_held_keys();
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())

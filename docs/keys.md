@@ -7,6 +7,7 @@ kisui-terminal の Dialog（`ui/gui/`）が受けているキー操作と、マ�
 - 「定義の場所」は `path:行`。`ui/gui/src/` の下のファイルは `ui/gui/src/` を省いて書く。1.1・1.2 のキーは `features/commands/commands.ts` の表が定義なので、行は書かない。
 - キーは、GUI（`ui/gui/`）が受けるものだけを書く。Go の `kisui`（`kisui serve`・`kisui attach`）にはキーの割り当てが無い。
 - 洗い出しかた：`keydown` を受けている所（`git grep -nE "keydown|onKeyDown" ui/gui/src`）と、`metaKey`・`ctrlKey`・`altKey` を見ている所を全部たどった。殻（`ui/gui/shell/src`・`ui/gui/src-tauri/src`）でキーを取るのは、`clipboard_popup.rs` の全体のキーと、`menu.rs` の差し替えたメニューの「閉じる」（Mac だけ。Cmd+W）の 2 つ。
+- Mac では、文字のキーを押し続けると、キーを繰り返す（macOS の初期設定の、アクセント付きの字を選ぶ小さな Window は出さない。`ui/gui/shell/src/key_repeat.rs`）。内蔵ブラウザのページを含む、どの入力欄でも同じ。ユーザーが `defaults write` で `ApplePressAndHoldEnabled` を決めていれば、その値に従う（小さな Window に戻すには `defaults write dev.mm1995tk.kisui-terminal ApplePressAndHoldEnabled -bool true`。nightly は `dev.mm1995tk.kisui-terminal-nightly`）。
 - 「Mac」は macOS、「Linux」は Linux と Windows（Mac 以外）。Cmd は Mac の ⌘、Option は Mac の ⌥。
 
 ## 1. キー操作
