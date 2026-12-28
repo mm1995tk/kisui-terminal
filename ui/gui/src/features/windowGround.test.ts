@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 
 import {
   barGrowth,
+  createPlateSender,
   imageTypeOf,
+  SETTLE_MS,
   settledPlace,
   sidebarGrowth,
   sidebarLowerGrowth,
@@ -92,5 +94,108 @@ describe("Window の大きさが変わる間の、面の場所", () => {
     };
     for (const share of [0, 0.4])
       assert.deepEqual(at(share, 800), at(share, 900));
+  });
+});
+
+describe("面を殻に送る時", () => {
+  /** 上の面の高さを h として測ったことにする。Window の高さが変わった分は、下の面が受ける */
+  const top = (h: number) => [
+    { x: 8, y: 8, w: 240, h, r: 12, top: false, grow: sidebarGrowth(0) },
+  ];
+  const withSender = (
+    run: (
+      measured: (h: number, vh: number) => void,
+      sent: [h: number, vh: number][],
+      stop: () => void,
+    ) => void,
+  ) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const sent: [number, number][] = [];
+      const s = createPlateSender((list, _, vh) => sent.push([list[0]!.h, vh]));
+      run((h, vh) => s.measured(top(h), 1200, vh), sent, s.stop);
+    } finally {
+      mock.timers.reset();
+    }
+  };
+
+  it("Window の大きさだけが変わる間は送らず、落ち着いてから 1 回だけ送る", () => {
+    withSender((measured, sent) => {
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      for (const vh of [780, 760, 740]) {
+        measured(200, vh);
+        mock.timers.tick(16);
+      }
+      assert.deepEqual(sent, []);
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, [[200, 740]]);
+    });
+  });
+
+  it("元の大きさに戻っても、落ち着いたら送り直す", () => {
+    withSender((measured, sent) => {
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      measured(200, 760);
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, [[200, 800]]);
+    });
+  });
+
+  it("大きさが変わったあと、同じ大きさのまま場所が変わっても、落ち着いたら送り直す", () => {
+    withSender((measured, sent) => {
+      measured(200, 760);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      measured(240, 800);
+      measured(200, 800);
+      mock.timers.tick(16);
+      assert.deepEqual(sent.at(-1), [200, 800]);
+      const before = sent.length;
+      mock.timers.tick(SETTLE_MS);
+      assert.equal(sent.length, before + 1);
+      assert.deepEqual(sent.at(-1), [200, 800]);
+    });
+  });
+
+  it("大きさが変わっていなければ、場所が変わったときに 1 回だけ送る", () => {
+    withSender((measured, sent) => {
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      measured(260, 800);
+      measured(260, 800);
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, [[260, 800]]);
+    });
+  });
+
+  it("1 ピクセルに満たない動きは、落ち着いてから送る", () => {
+    withSender((measured, sent) => {
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      for (const h of [201.5, 202.1, 202.4]) measured(h, 800);
+      assert.deepEqual(sent, [[201.5, 800]]);
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, [
+        [201.5, 800],
+        [202.4, 800],
+      ]);
+    });
+  });
+
+  it("止めたあとは、待っている分も送らない", () => {
+    withSender((measured, sent, stop) => {
+      measured(200, 800);
+      sent.length = 0;
+      stop();
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, []);
+    });
   });
 });

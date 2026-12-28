@@ -4,7 +4,7 @@ import { createEffect, For, onCleanup, Show, type JSX } from "solid-js";
 
 import {
   barGrowth,
-  settledPlace,
+  createPlateSender,
   sidebarGrowth,
   sidebarLowerGrowth,
   type PlateRect,
@@ -12,10 +12,8 @@ import {
 import { Glass } from "#ui-kit/components/Glass.tsx";
 import { glassBars } from "#ui-kit/components/glassBars.ts";
 import type { WindowGround as Ground } from "./ground.ts";
+import { tellLowerHeight } from "./lowerHeight.ts";
 import "./window-ground.css";
-
-/** Window の大きさが変わり終わったと見るまでの時間（ミリ秒） */
-const SETTLE_MS = 150;
 
 /**
  * サイドバーを上下 2 枚の面に分けている間、Window の高さの変わった分のうち、上の面が受ける割合。分けていなければ 1。
@@ -69,26 +67,22 @@ export function WindowGround(props: {
   createEffect(() => {
     const ground = props.ground;
     if (!ground) return;
-    const send = (list: Parameters<Ground["plates"]>[0], z: number) =>
+    const send = (
+      list: Parameters<Ground["plates"]>[0],
+      vw: number,
+      vh: number,
+    ) =>
       void ground
-        .plates(list, window.innerWidth * z, window.innerHeight * z)
+        .plates(list, vw, vh)
         .catch((e) => console.error("could not place the glass", e));
     if (!ground.desktop()) {
-      send([], 1);
+      send([], window.innerWidth, window.innerHeight);
       return;
     }
     const z = props.zoom?.() ?? 1;
     const plates = [...root.querySelectorAll<HTMLElement>("[data-plate]")];
     const bars = glassBars();
-    /** 送ってある面の、Window の大きさだけが変わったときには変わらない数 */
-    let settled: number[] = [NaN];
-    /** 送ってある場所そのもの */
-    let sent = "";
-    /** 送ったあとに、Window の大きさが変わったか。殻が置き直しているので、同じ場所に戻っても、落ち着いたら送り直す */
-    let moved = false;
-    /** 送ったときの、Window の大きさ */
-    let sentSize = "";
-    let later: number | undefined;
+    const sender = createPlateSender(send);
     const rectOf = (el: HTMLElement, top: boolean): PlateRect[] => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return [];
@@ -110,35 +104,16 @@ export function WindowGround(props: {
       ];
     };
     const measure = () => {
-      const list = [
-        ...plates.flatMap((el) => rectOf(el, false)),
-        ...bars.filter(seen).flatMap((el) => rectOf(el, true)),
-      ];
-      const [vw, vh] = [window.innerWidth * z, window.innerHeight * z];
-      const now = JSON.stringify([list, vw, vh]);
-      window.clearTimeout(later);
-      if (now === sent && !moved) return;
-      const kept = list.flatMap((p) => settledPlace(p, vw, vh));
-      const deliver = () => {
-        sent = now;
-        moved = false;
-        sentSize = `${vw} ${vh}`;
-        settled = kept;
-        send(list, z);
-      };
-      if (
-        kept.length !== settled.length ||
-        !kept.every((n, i) => Math.abs(n - settled[i]!) < 1)
-      ) {
-        // 大きさも変わっているなら、殻は、画面の描き直しを待つ形（はみ出さない広さ）で置く。落ち着いたら、もう 1 回送る
-        const resized = sentSize !== `${vw} ${vh}`;
-        deliver();
-        if (!resized) return;
-      }
-      // Window の大きさだけが変わった。面は、殻が同じ割合で伸び縮みさせている（page_frame.rs）ので、変わる間は送らず、
-      // 落ち着いてから 1 回だけ送る。毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる
-      moved = true;
-      later = window.setTimeout(deliver, SETTLE_MS);
+      // 下の面の高さを先に今の値にする。前の高さのまま測ると、Window の大きさが変わる間、測るたびに違う場所を送ることになる
+      tellLowerHeight(root.parentElement);
+      sender.measured(
+        [
+          ...plates.flatMap((el) => rectOf(el, false)),
+          ...bars.filter(seen).flatMap((el) => rectOf(el, true)),
+        ],
+        window.innerWidth * z,
+        window.innerHeight * z,
+      );
     };
     // 面の位置が変わるときは、どれかの面の大きさか、Window の大きさか、Pane の場所（style）が変わる
     const sizes = new ResizeObserver(measure);
@@ -154,7 +129,7 @@ export function WindowGround(props: {
     onCleanup(() => {
       sizes.disconnect();
       places.disconnect();
-      window.clearTimeout(later);
+      sender.stop();
     });
   });
 

@@ -2,6 +2,10 @@
 // Pane どうしと同じすき間で分ける。面のガラスは、Window の地（ui/modules/window-ground/）が描くので、下の面の高さをそこへ伝える。
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
+import {
+  forgetLowerHeight,
+  tellLowerHeight,
+} from "../../modules/window-ground/lowerHeight.ts";
 import type { Handlers } from "./handlers.ts";
 import { SideHead } from "./SideHead.tsx";
 
@@ -15,17 +19,13 @@ export function Panes(
     props.appSide?.setPlace(place);
     const app = panel.closest<HTMLElement>(".app");
     if (!app) return;
-    const tell = () => {
-      // zoom-outside: 使う所（window-ground.css）は zoom の外なので、画面の値のまま渡す
-      const h = panel.getBoundingClientRect().height;
-      app.style.setProperty("--side-lower-h", `${h}px`);
-    };
+    const tell = () => tellLowerHeight(app);
     tell();
     const size = new ResizeObserver(tell);
     size.observe(panel);
     onCleanup(() => {
       size.disconnect();
-      app.style.removeProperty("--side-lower-h");
+      forgetLowerHeight(app);
     });
   });
   onCleanup(() => props.appSide?.setPlace(undefined));

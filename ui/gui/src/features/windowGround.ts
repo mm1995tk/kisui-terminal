@@ -72,6 +72,61 @@ export const settledPlace = (
   p.r,
 ];
 
+/** Window の大きさが変わり終わったと見るまでの時間（ミリ秒） */
+export const SETTLE_MS = 150;
+
+/**
+ * 測った面を、いつ殻に送るかを決める。measured は測るたびに呼ぶ。stop のあとは、待っている分も送らない。
+ *
+ * Window の大きさだけが変わった間は、殻が面を同じ割合で伸び縮みさせている（page_frame.rs）ので送らず、落ち着いてから 1 回だけ送る。
+ * 毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる。大きさが変わる間、殻は面を、画面の描き直しを待つ形（はみ出さない広さ）で
+ * 置くので、変わったあとは、途中で何を送っていても、落ち着いたら必ずもう 1 回送る。
+ * 送ってある場所からの動きが 1 ピクセルに満たないときも、すぐには送らず、落ち着いてから送る。
+ */
+export function createPlateSender(
+  send: (list: readonly PlateRect[], vw: number, vh: number) => void,
+): {
+  measured: (list: readonly PlateRect[], vw: number, vh: number) => void;
+  stop: () => void;
+} {
+  /** 送ってある面の、Window の大きさだけが変わったときには変わらない数 */
+  let settled: number[] = [NaN];
+  /** 送ってある場所そのもの */
+  let sent = "";
+  /** 送ったときの、Window の大きさ */
+  let sentSize = "";
+  /** Window の大きさが変わってから、まだ落ち着いていないか。同じ場所に戻っても、落ち着いたら送り直す */
+  let moved = false;
+  let later: ReturnType<typeof setTimeout> | undefined;
+  return {
+    measured(list, vw, vh) {
+      const now = JSON.stringify([list, vw, vh]);
+      const size = `${vw} ${vh}`;
+      clearTimeout(later);
+      if (now === sent && !moved) return;
+      const kept = list.flatMap((p) => settledPlace(p, vw, vh));
+      const deliver = () => {
+        sent = now;
+        sentSize = size;
+        settled = kept;
+        send(list, vw, vh);
+      };
+      moved ||= sentSize !== size;
+      if (
+        kept.length !== settled.length ||
+        !kept.every((n, i) => Math.abs(n - settled[i]!) < 1)
+      )
+        deliver();
+      if (now === sent && !moved) return;
+      later = setTimeout(() => {
+        moved = false;
+        deliver();
+      }, SETTLE_MS);
+    },
+    stop: () => clearTimeout(later),
+  };
+}
+
 /** Window の地について、外に頼むこと。 */
 export interface WindowGroundOs {
   /** デスクトップが透けて見える Window か（desktop）と、今フルスクリーンか */
