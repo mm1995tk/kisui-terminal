@@ -10,8 +10,8 @@ import {
   type ProxyDraft,
 } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { PanelBar } from "./PanelBar.tsx";
 import styles from "./ProxyPanel.module.css";
 

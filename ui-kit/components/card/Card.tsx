@@ -13,9 +13,9 @@ import {
 } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import { glass } from "./Glass.tsx";
-import { isCancelKey } from "./cancelKey.ts";
-import { holdDialogKeys } from "./dialogKeys.ts";
+import { glass } from "../glass/Glass.tsx";
+import { isCancelKey } from "../../behaviors/cancelKey.ts";
+import { holdDialogKeys } from "../../behaviors/dialogKeys.ts";
 import "./card.css";
 
 /**

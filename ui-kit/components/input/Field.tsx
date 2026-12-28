@@ -3,7 +3,7 @@
 // 失敗の理由は、入力欄の下に CardError（Card.tsx）で出す。
 import { splitProps, type JSX } from "solid-js";
 
-import "./card.css";
+import "../card/card.css";
 
 /** ラベルと、その中の入力欄（Input）。ラベルの字を先に、入力欄を children に渡す。 */
 export function Field(

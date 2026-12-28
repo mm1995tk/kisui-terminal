@@ -10,7 +10,7 @@ import {
 import type { AppEnd, AppPort } from "#gui/features/apps/port.ts";
 import type { AppOutside } from "#gui/ui/modules/apps/view.ts";
 import type { TextFieldProps } from "#gui/ui/modules/apps/textField.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import { FieldLink } from "../features/fieldLink.ts";
 import { T } from "../i18n/index.ts";
 import type { FieldMode } from "./context.ts";

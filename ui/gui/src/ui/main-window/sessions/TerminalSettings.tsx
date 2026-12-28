@@ -7,7 +7,7 @@ import { T } from "../../../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
 import type { TermDefaults } from "../../../features/sessions/termDefaults.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import {
   ModalCard,
   CardBody,
@@ -15,8 +15,8 @@ import {
   CardText,
   CardError,
   CardActions,
-} from "#ui-kit/components/Card.tsx";
-import { Field, Input } from "#ui-kit/components/Field.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { Field, Input } from "#ui-kit/components/input/Field.tsx";
 
 /**
  * ターミナルの始め方を変える Dialog。machine はマシンの名前（出すだけ）、values は今の設定（入力欄に初めに入れる）。

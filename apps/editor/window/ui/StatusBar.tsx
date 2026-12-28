@@ -4,7 +4,7 @@ import { textOf } from "../features/listParts.ts";
 import { listsOf } from "../features/popups.ts";
 import type { Field, Foot, Hint, Popup, Status } from "../features/wire.ts";
 import { T } from "../i18n/index.ts";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
 import { FieldView } from "./FieldView.tsx";

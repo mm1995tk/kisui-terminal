@@ -184,7 +184,7 @@
   /* Pane どうしの間。設定の [gui.panes] gap で変わる（ui/gui/src/panes/gap.ts） */
   --pane-gap: var(--space-6);
 
-  /* == リキッドグラスの面（ui-kit/components/Glass.tsx・glass.css） == */
+  /* == リキッドグラスの面（ui-kit/components/glass/Glass.tsx・glass.css） == */
 
   /* 面の色。後ろの色のまま、白をわずかに重ねる */
   --glass-face: rgb(255 255 255 / 13%);

@@ -64,7 +64,7 @@ import type {
   TextFieldOffer,
 } from "#gui/features/apps/textField.ts";
 import type { TextField } from "#gui/ui/modules/apps/textField.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import styles from "./DbTabView.module.css";
 
 /** SQL の入力欄に置く、エディタの画面（登録表が渡す）。 */

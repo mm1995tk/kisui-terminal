@@ -5,9 +5,9 @@
 // 見た目は card.css の .card-choice-*。Dialog の本文（CardBody）の中に置く。
 import { For, Show, type JSX } from "solid-js";
 
-import { isComposingKey } from "../ime.ts";
-import { Kbd } from "./KeyHints.tsx";
-import "./card.css";
+import { isComposingKey } from "../../ime.ts";
+import { Kbd } from "../key-guide/KeyHints.tsx";
+import "../card/card.css";
 
 /** 選択肢 1 つ。key は選ぶ字（1 字）、label は枠の中の字、description は選んでいる間、枠の下に小さく出す文（無くてもよい）。 */
 export interface ChoiceFieldOption {

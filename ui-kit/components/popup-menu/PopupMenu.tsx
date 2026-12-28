@@ -2,7 +2,7 @@
 import { For, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { popupMenuKey } from "./popupMenuKey.ts";
-import { glass } from "./Glass.tsx";
+import { glass } from "../glass/Glass.tsx";
 import "./popup-menu.css";
 
 /**

@@ -1,4 +1,4 @@
-import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import {
   createEffect,
   createMemo,
@@ -21,11 +21,15 @@ import {
   type BrowserWindowRow,
 } from "../features/window.ts";
 import { T } from "../i18n/index.ts";
-import "#ui-kit/components/card.css";
-import { CardText, CardTitle, ModalCard } from "#ui-kit/components/Card.tsx";
-import { Badge } from "#ui-kit/components/Badge.tsx";
-import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import "#ui-kit/components/card/card.css";
+import {
+  CardText,
+  CardTitle,
+  ModalCard,
+} from "#ui-kit/components/card/Card.tsx";
+import { Badge } from "#ui-kit/components/badge/Badge.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import { browserWindowFooter, browserWindowKey } from "./browserWindowKey.ts";
 import styles from "./BrowserWindow.module.css";

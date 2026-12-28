@@ -4,7 +4,7 @@
 import { For, Show, type JSX } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import { MachineMark } from "../../modules/pane-head/PaneHead.tsx";
 import type { SideHeading } from "./appSide.ts";
 import { paneSpots, SPOTS } from "./paneSpots.ts";

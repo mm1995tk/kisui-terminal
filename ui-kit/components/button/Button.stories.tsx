@@ -7,10 +7,10 @@ import { fn } from "storybook/test";
 
 import { T } from "#gui/i18n/index.ts";
 import { Button } from "./Button.tsx";
-import { glass } from "./Glass.tsx";
+import { glass } from "../glass/Glass.tsx";
 // 並び（.card-actions）とカードの地は card.css（アプリでは Card.tsx・Notices.tsx が読む）
-import "./card.css";
-import { CardActions } from "./Card.tsx";
+import "../card/card.css";
+import { CardActions } from "../card/Card.tsx";
 
 /** 字（children）は翻訳の表から render の中で引くので、引数からは外す */
 type Args = Omit<ComponentProps<typeof Button>, "children">;

@@ -12,12 +12,12 @@ import {
   type Path,
 } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
 import type { CloseReason } from "../../../features/mascot/mascot.ts";
 import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 const [leaderPath, setPath] = createSignal<Path | null>(null);
 const [closedBy, setClosedBy] = createSignal<CloseReason>("other");

@@ -6,9 +6,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { appFiles } from "#apps/testFiles.ts";
-import { kitFiles } from "../testFiles.ts";
+import { kitFiles } from "../../testFiles.ts";
 
-const ui = new URL("../../ui/gui/src/ui/", import.meta.url);
+const ui = new URL("../../../ui/gui/src/ui/", import.meta.url);
 
 const withoutComments = (css: string): string =>
   css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -71,7 +71,7 @@ function withoutStatus(text: string): string {
 const files = cssFiles(ui);
 for (const [f, url] of [...kitFiles(/\.css$/), ...appFiles(/\.css$/)])
   files[f] = withoutComments(readFileSync(url, "utf8"));
-const card = files["ui-kit/components/card.css"]!;
+const card = files["ui-kit/components/card/card.css"]!;
 
 describe("Dialog の高さの決め方", () => {
   it("Dialog は中身の高さで、上限は max-height", () => {
@@ -95,7 +95,7 @@ describe("Dialog の高さの決め方", () => {
 
   it("Dialog の高さを、ほかの CSS は書き替えない", () => {
     const owners = Object.entries(files)
-      .filter(([name]) => name !== "ui-kit/components/card.css")
+      .filter(([name]) => name !== "ui-kit/components/card/card.css")
       .filter(([, css]) => /\.card-(modal|content)\b/.test(css))
       .map(([name]) => name);
     assert.deepEqual(owners, []);
@@ -152,7 +152,7 @@ describe("Dialog の status の段（できなかった理由・今の状態の�
 });
 
 it("右下の知らせの入れ物は、知らせが無い間、場所を取らない（取ると、内蔵ブラウザのページの上に何か重なっていると見なされ、ページを操作できない）", () => {
-  const css = files["ui-kit/components/card.css"]!;
+  const css = files["ui-kit/components/card/card.css"]!;
   assert.equal(
     declarations(css, ".card-notices:not(:has(> *))").get("display"),
     "none",

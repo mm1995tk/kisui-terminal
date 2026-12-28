@@ -13,7 +13,7 @@ const tsx = [
   "./workspaces/BandItem.tsx",
   "./workspaces/TabRow.tsx",
   "./workspaces/parts.tsx",
-  "../../../../../../ui-kit/components/PopupMenu.tsx",
+  "../../../../../../ui-kit/components/popup-menu/PopupMenu.tsx",
   "./handlers.ts",
 ]
   .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))

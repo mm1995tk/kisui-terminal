@@ -35,13 +35,13 @@ import { focusedRow, type Row } from "../../../features/workspaces/rows.ts";
 import { BandItem } from "./workspaces/BandItem.tsx";
 import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { appSideShown, handlers, type Handlers } from "./handlers.ts";
-import { PopupMenu } from "#ui-kit/components/PopupMenu.tsx";
+import { PopupMenu } from "#ui-kit/components/popup-menu/PopupMenu.tsx";
 // CSS は import の順に並ぶ。Workspace switcher（switcher.css）は、サイドバーの見た目に重ねて書くので、後に読む（cssOrder.test.ts）
 import "./sidebar.css";
 import { SwitcherFooter } from "./switcher/SwitcherFooter.tsx";
 import { createSwitcherSlide } from "./switcher/slide.ts";
 import { WorkspaceColumn } from "./switcher/WorkspaceColumn.tsx";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 /**
  * 左の一覧。フォーカスしている Workspace band だけを出し、帯の名前を押すと onSwitch を呼ぶ。

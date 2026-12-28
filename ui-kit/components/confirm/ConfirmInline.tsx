@@ -1,14 +1,14 @@
 // 一覧の行の中で、その行への操作（消す・閉じるなど）を確かめる問い。何を消すかを、その行の上で見せたまま聞く。
 // 幅の狭い行（サイドバー）では、行のすぐ下に出す（ConfirmBelow）。
 // 行の右に「問いの文 [y 実行] [n やめる]」を出し、行の地と枠を壊す操作の色にする（行の要素に data-confirming を付ける。confirm.css）。
-// キー（y・n・Esc）は、行を持つ一覧が takeConfirmKey（ui-kit/components/confirmKey.ts）で受ける。ボタンはマウス用で、フォーカスは移さない。
+// キー（y・n・Esc）は、行を持つ一覧が takeConfirmKey（ui-kit/components/confirm/confirmKey.ts）で受ける。ボタンはマウス用で、フォーカスは移さない。
 // 行の無い操作と、プログラムからの頼みは ConfirmCard.tsx。使い分けは docs/design/ui-ux-review.md の「確定と取り消し」。
 import { Show, type JSX } from "solid-js";
 
 import { takeConfirmKey } from "./confirmKey.ts";
-import { dropDoubleClick } from "./dropDoubleClick.ts";
-import { focusLeft } from "./focusLeft.ts";
-import { Kbd } from "./KeyHints.tsx";
+import { dropDoubleClick } from "../../behaviors/dropDoubleClick.ts";
+import { focusLeft } from "../../behaviors/focusLeft.ts";
+import { Kbd } from "../key-guide/KeyHints.tsx";
 import "./confirm.css";
 
 /** 行の中の問い。 */

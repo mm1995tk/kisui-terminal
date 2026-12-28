@@ -361,7 +361,7 @@ export const ja: Record<Key, string> = {
     "保存していない変更があります。もう一度閉じると、どうするかをペインの中で確かめます。",
   "pane.kept.failed":
     "マシンから返事がありません。つながってから、もう一度閉じてください。",
-  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui-kit/components/confirmKey.ts）----
+  // ---- 確かめる問い（ConfirmInline・ConfirmCard。ui-kit/components/confirm/confirmKey.ts）----
   "confirm.no": "Cancel",
   "confirm.deny": "Do not allow",
   "confirm.close": "閉じますか？",

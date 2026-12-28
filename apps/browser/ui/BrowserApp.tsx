@@ -16,7 +16,7 @@ import { isNewTab } from "../features/newTab.ts";
 import type { Pages } from "../features/pages.ts";
 import type { BrowserTab } from "../features/tabs.ts";
 import { T } from "../i18n/index.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import type { BrowserOs } from "../features/os.ts";
 import { FindBar } from "./FindBar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";

@@ -10,9 +10,9 @@ import type {
 import { T } from "../../../i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
-import "#ui-kit/components/card.css";
+import "#ui-kit/components/card/card.css";
 import { HistoryPanel } from "../../modules/clipboard-history/HistoryPanel.tsx";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 /** kisui-terminal の外から開く履歴の Window の中身。出し直されるたびに一覧を作り直し、Esc で Window を隠す。 */
 export function ClipboardUtilityPage(props: {
