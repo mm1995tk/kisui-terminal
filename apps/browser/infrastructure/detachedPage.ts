@@ -1,5 +1,5 @@
 // DetachedPageOs（apps/browser/features/detachedPage.ts）の本物。Detached Window の画面が、自分の Window にある内蔵ブラウザの
-// タブのページについて呼ぶ、Tauri の殻（src-tauri/src/browser.rs）の命令と知らせ（#608）。
+// タブのページについて呼ぶ、Tauri の殻（apps/browser/shell/src/browser.rs）の命令と知らせ（#608）。
 //
 // 知らせは、自分の Window 宛てのものだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、ほかの
 // Window 宛ての知らせも受け取る。docs/design/detached-window.md の「知らせの受け方の決まり」）。

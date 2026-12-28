@@ -1,0 +1,16 @@
+//! 内蔵ブラウザの App の、Tauri の殻の部分：タブのページ・ダウンロード・ブックマーク・パスキーのログインなど。
+//! 使うのは kisui の殻（`ui/gui/shell/`）だけで、ほかの App は使わない。命令を画面に出すのは、起動の入口（`ui/gui/src-tauri/`）。
+
+pub mod bookmarks;
+pub mod browser;
+mod browser_capture;
+pub mod browser_dialog;
+mod browser_load;
+mod browser_progress;
+mod browser_swipe;
+mod browser_user_agent;
+mod cookie_check;
+pub mod download;
+mod favicon;
+pub mod machine_host;
+pub mod passkey;

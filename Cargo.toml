@@ -1,7 +1,13 @@
 # GUI の殻（起動の入口 ui/gui/src-tauri、kisui 自身の部分 ui/gui/shell）と、kisui serve が欄ごとに動かす coneko-term の wasm 殻（emulator）を、リポジトリの根から cargo で動かすための workspace。
 # Cargo.lock と target/ は根に置く。
 [workspace]
-members = ["ui/gui/src-tauri", "ui/gui/shell", "apps/db/shell", "emulator"]
+members = [
+  "ui/gui/src-tauri",
+  "ui/gui/shell",
+  "apps/db/shell",
+  "apps/browser/shell",
+  "emulator",
+]
 resolver = "2"
 
 # 依存の版は、ここにだけ書く。使う crate は `<名前>.workspace = true` と書く。
