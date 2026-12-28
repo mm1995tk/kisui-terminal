@@ -135,6 +135,7 @@ export const ja: Record<Key, string> = {
   "place.video.seek5": "Back / forward 5 seconds",
   "place.video.seek10": "Back / forward 10 seconds",
   "place.video.mute": "Mute / unmute",
+  "place.video.backTerminal": "Back to the terminal",
   "place.image.title": "Image",
   "place.image.lead": "画像の中だけで効くキーです。",
   "place.image.zoomIn": "Zoom in",

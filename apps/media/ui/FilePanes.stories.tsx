@@ -79,7 +79,7 @@ export const Image: Story = {
 /** マシンがローカルだけのとき。名前は出ない。 */
 export const LocalOnly: Story = { args: { machine: undefined } };
 
-/** 中身を取っている途中の動画。 */
+/** 中身を取っている途中の動画。Esc でターミナルへ戻る。 */
 export const VideoLoading: Story = {
   args: {
     app: VideoView,
@@ -92,4 +92,24 @@ export const VideoLoading: Story = {
     },
     read: () => new Promise(() => {}),
   },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole("status"));
+    await userEvent.keyboard("{Escape}");
+    await expect(args.onLeave).toHaveBeenCalledOnce();
+  },
+};
+
+/** PDF のペイン（中身を取っている途中）。Esc でターミナルへ戻る。 */
+export const PdfLoading: Story = {
+  args: {
+    pane: {
+      id: "p3",
+      kind: "pdf",
+      path: "/work/docs/spec.pdf",
+      mime: "application/pdf",
+      size: 1024,
+    },
+    read: () => new Promise(() => {}),
+  },
+  play: VideoLoading.play!,
 };
