@@ -276,6 +276,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 		}
 		for i, e := range x.extras {
 			x.extras[i].EnvPath = hw.AppPaths[e.ID]
+			x.extras[i].Ancestors = hw.ExtraAncestors[e.ID]
 		}
 		w.reg[x.id] = x
 	}

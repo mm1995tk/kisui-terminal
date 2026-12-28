@@ -36,6 +36,8 @@ type extraPane struct {
 	Size int64  `json:"size"`
 	// EnvPath は、App に渡す PATH（開いたペインのシェルのもの）。空なら、この serve のもの。Window には送らない。
 	EnvPath string `json:"-"`
+	// Ancestors は、このペインを開かせたペインの系譜（panereach.go。pane.ancestors と同じ形）。Window には送らない。
+	Ancestors []paneOrigin `json:"-"`
 	// Launch は、App の始め方。nil なら、Path を引数に、この serve の環境変数で始める。Window には送らない。
 	Launch *appLaunch `json:"-"`
 }
@@ -164,15 +166,16 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 	st := w.reg[wsID]
 	if st == nil {
 		return extraPane{
-			ID:      "",
-			Kind:    "",
-			Path:    "",
-			MIME:    "",
-			Size:    0,
-			App:     "",
-			Over:    "",
-			EnvPath: "",
-			Launch:  nil,
+			ID:        "",
+			Kind:      "",
+			Path:      "",
+			MIME:      "",
+			Size:      0,
+			App:       "",
+			Over:      "",
+			EnvPath:   "",
+			Ancestors: nil,
+			Launch:    nil,
 		}, false
 	}
 	for _, e := range st.extras {
@@ -181,15 +184,16 @@ func (w *wsManager) extraOf(wsID, id string) (extraPane, bool) {
 		}
 	}
 	return extraPane{
-		ID:      "",
-		Kind:    "",
-		Path:    "",
-		MIME:    "",
-		Size:    0,
-		App:     "",
-		Over:    "",
-		EnvPath: "",
-		Launch:  nil,
+		ID:        "",
+		Kind:      "",
+		Path:      "",
+		MIME:      "",
+		Size:      0,
+		App:       "",
+		Over:      "",
+		EnvPath:   "",
+		Ancestors: nil,
+		Launch:    nil,
 	}, false
 }
 

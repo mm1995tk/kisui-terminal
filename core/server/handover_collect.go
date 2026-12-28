@@ -126,8 +126,16 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 			Places:    maps.Clone(x.places),
 			Extras:    slices.Clone(x.extras),
 			AppPaths:  nil,
+
+			ExtraAncestors: nil,
 		}
 		for _, e := range x.extras {
+			if len(e.Ancestors) > 0 {
+				if hw.ExtraAncestors == nil {
+					hw.ExtraAncestors = map[string][]paneOrigin{}
+				}
+				hw.ExtraAncestors[e.ID] = e.Ancestors
+			}
 			if e.EnvPath != "" {
 				if hw.AppPaths == nil {
 					hw.AppPaths = map[string]string{}

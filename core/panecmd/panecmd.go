@@ -197,7 +197,10 @@ type Reply struct {
 	Result json.RawMessage `json:"result,omitempty"`
 }
 
-// PaneInfo is one terminal in the answer to "list". "kisui pane list --json"
+// KindTerminal is the PaneInfo.Kind of a terminal.
+const KindTerminal = "terminal"
+
+// PaneInfo is one pane in the answer to "list". "kisui pane list --json"
 // prints these as they are, so the names of the fields are what an agent reads.
 //
 // Tab is the workspace of "kisui serve" the terminal belongs to, which is one
@@ -211,8 +214,14 @@ type Reply struct {
 // is closed, and after "kisui serve" starts again). They are empty when no
 // window told them yet. "kisui pane open --workspace" takes either.
 type PaneInfo struct {
-	ID            string `json:"id"`
-	Name          string `json:"name,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+	// Kind is what the pane shows: KindTerminal, the kind of the file ("image",
+	// "video", "pdf"), or the name of the app ("editor"). A kisui serve that
+	// lists only terminals leaves it out.
+	Kind string `json:"kind,omitempty"`
+	// Path is the file or the folder the pane shows. Empty for a terminal.
+	Path          string `json:"path,omitempty"`
 	Workspace     string `json:"workspace,omitempty"`
 	WorkspaceName string `json:"workspaceName,omitempty"`
 	Tab           string `json:"tab"`
