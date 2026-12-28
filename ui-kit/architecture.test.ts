@@ -30,7 +30,7 @@ describe("ui-kit/ の依存の向き", () => {
       ([f]) =>
         !/\.(test|stories)\.tsx?$/.test(f) && f !== "ui-kit/testFiles.ts",
     );
-    assert.ok(files.some(([f]) => f === "ui-kit/components/Card.tsx"));
+    assert.ok(files.some(([f]) => f === "ui-kit/components/card/Card.tsx"));
     assert.deepEqual(
       files.flatMap(([f, url]) =>
         outside(f, readFileSync(url, "utf8")).map((t) => `${f} -> ${t}`),

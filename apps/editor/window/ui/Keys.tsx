@@ -2,7 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 
 import { keyWays } from "../features/keyNames.ts";
 import type { Hint, Slice } from "../features/wire.ts";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 
 /** キーの案内 text（"Ctrl+S / Space b s"）を、キーの印で並べる。 */
 export function Keys(props: { text: string }): JSX.Element {

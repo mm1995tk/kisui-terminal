@@ -1,12 +1,12 @@
 // Workspace switcher の Key footer。ワークスペースの一覧の下に、今キーの効く列の操作を出す。
 import { Show, type JSX } from "solid-js";
 
-import { CardText } from "#ui-kit/components/Card.tsx";
-import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
+import { CardText } from "#ui-kit/components/card/Card.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
 import type { Switcher } from "./createSwitcher.ts";
 import { switcherFooter } from "./switcherKey.ts";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import "./switcher.css";
 
 /** ワークスペースの一覧の下に置く Key footer。 */

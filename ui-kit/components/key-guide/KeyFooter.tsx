@@ -5,7 +5,7 @@
 // 決まりは docs/design/design-system.md の「共通フッタ」と docs/design/ui-ux-review.md の「ヒントとヘルプ」。
 import { For, Show, type JSX } from "solid-js";
 
-import { CardBody } from "./Card.tsx";
+import { CardBody } from "../card/Card.tsx";
 import { KeyHints, type KeyHint } from "./KeyHints.tsx";
 import "./key-footer.css";
 

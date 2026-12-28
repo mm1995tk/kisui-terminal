@@ -3,7 +3,7 @@
 // キーは入力欄の外に伝えない（一覧のキー j・k などが、打った字で動かないように）。リーダーのキーは window で先に受けるので、そのまま効く。
 import { Show, type JSX } from "solid-js";
 
-import { focusLeft } from "./focusLeft.ts";
+import { focusLeft } from "../../behaviors/focusLeft.ts";
 import { inlineKeyAction } from "./inlineInputKeys.ts";
 import "./inline-input.css";
 

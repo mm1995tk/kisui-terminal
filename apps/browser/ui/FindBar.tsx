@@ -6,9 +6,9 @@ import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
-import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
+import { isCancelKey } from "#ui-kit/behaviors/cancelKey.ts";
 import type { BrowserOs } from "../features/os.ts";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import "./browser.css";
 
 /** 打ち終えるのを待つ時間（ミリ秒）。打つたびにページで探さないように。 */

@@ -19,8 +19,8 @@ import type {
   Slice,
   Span,
 } from "../../features/wire.ts";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
-import { scrollSelectedIntoView } from "#ui-kit/components/scrollSelected.ts";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { scrollSelectedIntoView } from "#ui-kit/behaviors/scrollSelected.ts";
 import { useEditorUi } from "../context.ts";
 import { Hints } from "../Keys.tsx";
 

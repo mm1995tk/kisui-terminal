@@ -26,16 +26,19 @@ import {
   type Written,
 } from "../../../features/settings/settings.ts";
 import { T, type Key } from "../../../i18n/index.ts";
-import { Badge } from "#ui-kit/components/Badge.tsx";
+import { Badge } from "#ui-kit/components/badge/Badge.tsx";
 import {
   CardError,
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/Card.tsx";
-import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
-import { KeyFooter, type FooterRow } from "#ui-kit/components/KeyFooter.tsx";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
+import {
+  KeyFooter,
+  type FooterRow,
+} from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { confirmFooter } from "../../modules/commands/confirmFooter.ts";
 import { SettingControl } from "./SettingControl.tsx";

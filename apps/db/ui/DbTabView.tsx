@@ -54,7 +54,7 @@ import {
   type CellRange,
 } from "../features/selection.ts";
 import type { SqlCompletionSource } from "../features/sqlCompletion.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import type { EditorView } from "@codemirror/view";
 import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";

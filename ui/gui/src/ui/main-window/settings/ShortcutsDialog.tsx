@@ -10,18 +10,18 @@ import { placeItem } from "../../../features/commands/placeKeys.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import { shortcutsKey } from "../../../features/settings/keys.ts";
 import { T } from "../../../i18n/index.ts";
-import { Badge } from "#ui-kit/components/Badge.tsx";
+import { Badge } from "#ui-kit/components/badge/Badge.tsx";
 import {
   CardBody,
   CardError,
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/Card.tsx";
-import { Input } from "#ui-kit/components/Field.tsx";
-import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
-import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+} from "#ui-kit/components/card/Card.tsx";
+import { Input } from "#ui-kit/components/input/Field.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import styles from "./SettingsDialog.module.css";
 

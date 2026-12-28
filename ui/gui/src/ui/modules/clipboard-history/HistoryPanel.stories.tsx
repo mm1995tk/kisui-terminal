@@ -5,7 +5,7 @@ import { fn } from "storybook/test";
 
 import type { HistoryEntry } from "../../../features/clipboard/history.ts";
 import { T } from "../../../i18n/index.ts";
-import { ModalCard } from "#ui-kit/components/Card.tsx";
+import { ModalCard } from "#ui-kit/components/card/Card.tsx";
 import { HistoryPanel } from "./HistoryPanel.tsx";
 import { listOf, sampleHistory } from "./historyFixtures.ts";
 

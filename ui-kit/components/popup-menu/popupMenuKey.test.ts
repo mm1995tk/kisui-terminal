@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { ConfirmKeyLike } from "./confirmKey.ts";
+import type { ConfirmKeyLike } from "../confirm/confirmKey.ts";
 import { popupMenuKey } from "./popupMenuKey.ts";
 
 const key = (

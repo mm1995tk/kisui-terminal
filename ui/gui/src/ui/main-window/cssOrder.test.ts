@@ -105,31 +105,31 @@ describe("メインウィンドウの CSS の並び", () => {
   it("page.tsx からたどった CSS の順は、決めた並びのとおり", () => {
     assert.deepEqual(cssOrder("ui/main-window/page.tsx"), [
       // キー操作のヒント（.key-hint・.kbd の規則だけを持ち、置き場の Dialog の規則と重ならない）。キーの一覧の Key footer が先に読む
-      "#ui-kit/components/key-hints.css",
+      "#ui-kit/components/key-guide/key-hints.css",
       // リキッドグラスの面（data-glass を付けた要素の、面・縁・影・字の色）。面を使う部品は、これらを自分では書かない
-      "#ui-kit/components/glass.css",
+      "#ui-kit/components/glass/glass.css",
       // カードの決まり（Dialog・知らせ）。常駐ツールの画面と共に使うので、ビルドでは別のファイルになる
-      "#ui-kit/components/card.css",
+      "#ui-kit/components/card/card.css",
       "ui/modules/commands/KeyListDialog.module.css",
       "ui/main-window/notifications/CopiedToast.module.css",
       "ui/main-window/notifications/ScaleToast.module.css",
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
       // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む。サイドバーのタブの行から
-      "#ui-kit/components/confirm.css",
+      "#ui-kit/components/confirm/confirm.css",
       "ui/modules/pane-head/ProxyMark.module.css",
       // Pane の上の端の帯（.pane-head* の規則だけを持つ）。開けなかった理由を出す間の URL バーの帯は、browser.css が「.x > .y」の形で上書きする。
       // マシンの名前の札を、サイドバーの見出しにも出すので、サイドバーが先に読む
       "ui/modules/pane-head/pane-head.css",
-      "#ui-kit/components/inline-input.css",
+      "#ui-kit/components/input/inline-input.css",
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
-      "#ui-kit/components/popup-menu.css",
+      "#ui-kit/components/popup-menu/popup-menu.css",
       "ui/main-window/sidebar/sidebar.css",
       // Key footer の、今効く操作の行（.key-footer-* の規則だけを持ち、ほかの CSS と規則が重ならない）。Workspace switcher が読む KeyFooter から
-      "#ui-kit/components/key-footer.css",
+      "#ui-kit/components/key-guide/key-footer.css",
       // Workspace switcher。サイドバーの中に出すので、サイドバーの規則に重ねる
       "ui/main-window/sidebar/switcher/switcher.css",
       // ボタン（.button の規則だけを持ち、ほかの CSS と規則が重ならないので、カードとの前後は見た目に関わらない）。サイドバーの次に、Dialog が読む
-      "#ui-kit/components/button.css",
+      "#ui-kit/components/button/button.css",
       // Window の地と、その上の 2 枚の面の場所（.window-ground* の規則だけを持つ）
       "ui/modules/window-ground/window-ground.css",
       "ui/main-window/layout.css",
@@ -150,7 +150,7 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/content/proxy/ProxyPanel.module.css",
       "#apps/browser/ui/browser.css",
       // 通信を記録している Pane の印（CSS Modules なので、クラス名はほかと重ならない）
-      "#ui-kit/components/badge.css",
+      "#ui-kit/components/badge/badge.css",
       // 内蔵ブラウザのページのすぐ後ろの地（.page-ground の規則だけを持つ）
       "#apps/browser/ui/page-ask.css",
       "#apps/browser/ui/page-ground.css",

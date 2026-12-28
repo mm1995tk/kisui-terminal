@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import { T } from "#apps/db/i18n/index.ts";
-import { CardBody, CardTitle, ModalCard } from "./Card.tsx";
+import { CardBody, CardTitle, ModalCard } from "../card/Card.tsx";
 import { ChoiceField, type ChoiceFieldOption } from "./ChoiceField.tsx";
 
 const KINDS: ChoiceFieldOption[] = [

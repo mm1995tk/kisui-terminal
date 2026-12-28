@@ -3,8 +3,8 @@
 import { children, Show, type JSX } from "solid-js";
 
 import { ProxyMark } from "./ProxyMark.tsx";
-import { glass } from "#ui-kit/components/Glass.tsx";
-import { glassBarRef } from "#ui-kit/components/glassBars.ts";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
+import { glassBarRef } from "#ui-kit/components/glass/glassBars.ts";
 import "./pane-head.css";
 
 /** 帯に出すマシン（features/sessions/paneMachine.ts が作る） */

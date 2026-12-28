@@ -41,7 +41,7 @@ import { rememberNotified } from "#gui/features/serve-panes/lastNotified.ts";
 import "./terminal.css";
 import { terminalTheme } from "./theme.ts";
 import { DRAWN_TIMEOUT_MS } from "#gui/panes/app.ts";
-import { throttle } from "#ui-kit/components/throttle.ts";
+import { throttle } from "#ui-kit/behaviors/throttle.ts";
 
 /** 欄の大きさが変わり続けるとき、列の数を測り直す間隔（ms）。 */
 const REFIT_INTERVAL_MS = 80;

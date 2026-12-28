@@ -4,8 +4,8 @@
 import { T } from "../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
-import { CardText } from "#ui-kit/components/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/card/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
 import { describeMimes } from "../../../features/clipboard/clipboard.ts";
 import {
   canAllowReadPrompt,
