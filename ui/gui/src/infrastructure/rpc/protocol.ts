@@ -421,7 +421,15 @@ export interface Requests {
    * received は、App が始まってから app.send で受けたメッセージの数。view はこの app.open の番号（app.leave で使う）
    */
   "app.open": {
-    params: { workspaceId: WorkspaceId; id: string };
+    /**
+     * field があれば、ペインではなく、App の中の欄を始める（workspaceId は ""、id は画面が決める）。欄の App は、見るのをやめるか、
+     * 接続が切れたら終わる
+     */
+    params: {
+      workspaceId: WorkspaceId;
+      id: string;
+      field?: { app: string; name: string };
+    };
     result: { pid: number; received: number; view: number };
   };
   /** App にメッセージを送る。返事を待たずに続けて送ってよい（kisui serve は、届いた順に App に書く） */

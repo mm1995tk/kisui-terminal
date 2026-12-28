@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import type { AppHandlers } from "#gui/features/apps/port.ts";
 import {
   DbRelay,
   DetachedDbClient,
@@ -25,12 +26,21 @@ function fakeTabs(ids: string[]) {
   const drafts: Record<string, string> = {};
   const runs: Record<string, DbRun> = {};
   const calls: unknown[][] = [];
+  const fields: AppHandlers[] = [];
   const tabs: DbRelayTabs = {
     exists: (t) => alive.has(t),
     sql: (t) => drafts[t] ?? "",
     head: (t): DbHead => ({ connection: `c-${t}`, elevated: [] }),
     run: (t) => runs[t] ?? EMPTY_RUN,
     structure: () => undefined,
+    fieldPort: () => ({
+      start: (handlers) => {
+        calls.push(["fieldStart"]);
+        fields.push(handlers);
+        return () => calls.push(["fieldStop"]);
+      },
+      send: (messages) => calls.push(["fieldSend", ...messages]),
+    }),
     setDraft: (t, s) => {
       calls.push(["setDraft", t, s]);
       drafts[t] = s;
@@ -45,7 +55,7 @@ function fakeTabs(ids: string[]) {
     keepResult: (...a) => void calls.push(["keepResult", ...a]),
     showView: (...a) => void calls.push(["showView", ...a]),
   };
-  return { tabs, alive, drafts, runs, calls };
+  return { tabs, alive, drafts, runs, calls, fields };
 }
 
 /** 偽の殻の、Main Window の画面の側。渡したもの（宛先の Window とタブごと）と、Window から外したタブを覚える。 */
@@ -375,5 +385,98 @@ describe("DbRelay.moved", () => {
     relay.moved({ tab: "d1", label: "detached-1" });
     relay.fromDetached("detached-1", "d1", [{ kind: "cancel", client: "c" }]);
     assert.deepEqual(f.calls, [["cancel", "d1"]]);
+  });
+});
+
+describe("Detached Window の SQL の入力欄のエディタ", () => {
+  /** 2 つの画面をつないだ中継。 */
+  async function connect() {
+    const f = fakeTabs(["d1"]);
+    let toDetached: ((m: ToDetachedDb[]) => void) | undefined;
+    let held: (() => void) | undefined;
+    const relay = new DbRelay({
+      os: {
+        deliver: async (_label, _tab, messages) => toDetached?.(messages),
+        release: async () => {},
+      },
+      tabs: f.tabs,
+    });
+    relay.moved({ tab: "d1", label: "w" });
+    const client = new DetachedDbClient(
+      {
+        send: async (messages) => {
+          relay.fromDetached("w", "d1", messages);
+          return [];
+        },
+        onMessages: async (h) => {
+          toDetached = h;
+          return () => {};
+        },
+        onHeld: async (h) => {
+          held = h;
+          return () => {};
+        },
+      },
+      "c1",
+    );
+    await client.start();
+    const got: unknown[] = [];
+    const start = () =>
+      client.fieldPort.start({
+        onUp: () => got.push("up"),
+        onDown: () => got.push("down"),
+        onMessages: (ms) => got.push(...ms),
+        onExit: (end) => got.push(end),
+      });
+    return { ...f, relay, client, got, start, held: () => held?.() };
+  }
+
+  it("Main Window の画面が動かし、届いたものを順に渡す", async () => {
+    const c = await connect();
+    const stop = c.start();
+    c.client.fieldPort.send(["a", "b"]);
+    await settle();
+    c.fields[0]!.onUp();
+    c.fields[0]!.onMessages(["x"]);
+    c.fields[0]!.onMessages(["y"]);
+    c.fields[0]!.onExit({ code: 1, error: "e" });
+    await settle();
+    assert.deepEqual(c.got, ["up", "x", "y", { code: 1, error: "e" }]);
+    stop();
+    await settle();
+    assert.deepEqual(c.calls, [
+      ["fieldStart"],
+      ["fieldSend", "a", "b"],
+      ["fieldStop"],
+    ]);
+  });
+
+  it("前に始めたものから遅れて届いたものは捨てる", async () => {
+    const c = await connect();
+    c.start()();
+    c.start();
+    await settle();
+    c.fields[0]!.onMessages(["古い"]);
+    c.fields[1]!.onMessages(["新しい"]);
+    await settle();
+    assert.deepEqual(c.got, ["新しい"]);
+  });
+
+  it("状態を頼み直したら、始め直す", async () => {
+    const c = await connect();
+    c.start();
+    await settle();
+    c.held();
+    await settle();
+    assert.deepEqual(c.got, ["down"]);
+    assert.deepEqual(c.calls, [["fieldStart"], ["fieldStop"], ["fieldStart"]]);
+  });
+
+  it("タブが Main Window に戻ったら終える", async () => {
+    const c = await connect();
+    c.start();
+    await settle();
+    c.relay.moved({ tab: "d1", label: null });
+    assert.deepEqual(c.calls, [["fieldStart"], ["fieldStop"]]);
   });
 });

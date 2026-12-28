@@ -27,7 +27,8 @@ func edit(text string) *editing {
 	b.SetCursor(0, 0, false)
 	e := editing{
 		keymap: keymap{normal: nil, sel: nil, insert: nil}, Mode: Normal, Pending: "", count: 0,
-		Register: "", Search: nil, searchBackward: false, lit: lit{doc: nil, ver: 0},
+		Register: "", Search: nil, searchBackward: false,
+		picked: picked{from: buffer.Pos{Row: 0, Col: 0}, to: buffer.Pos{Row: 0, Col: 0}}, lit: lit{doc: nil, ver: 0},
 		dot:  dotRepeat{last: nil, rec: nil, play: nil},
 		Hold: Hold{Buf: nil, dir: 0, ext: false, code: 0, Keep: false, Seq: 0},
 		b:    b, releases: false,

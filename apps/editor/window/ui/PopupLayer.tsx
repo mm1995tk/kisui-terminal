@@ -138,7 +138,7 @@ function Placed(props: { popup: Popup; children: JSX.Element }): JSX.Element {
       ? ui.room()
       : props.popup.name === "find"
         ? columnOf(ui.region(), ui.activeText()?.box())
-        : ui.region();
+        : ui.corner();
     return {
       left: `${r.left}px`,
       top: `${r.top}px`,

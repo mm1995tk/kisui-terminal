@@ -600,7 +600,7 @@ App は、ターミナルのほかに、ペインの中で動くプログラム�
 
 | メソッド      | 向き    | パラメータ → 結果                                                                                                                                                                                                                      |
 | ------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app.open`    | → serve | `{workspaceId, id}` → `{pid, received, view}`。App が動いていなければ始める。以後、App のメッセージをこの接続に送る。`received` は、その App が始まってから `app.send` で受けたメッセージの数、`view` はこの `app.open` の番号         |
+| `app.open`    | → serve | `{workspaceId, id, field?}` → `{pid, received, view}`。App が動いていなければ始める。以後、App のメッセージをこの接続に送る。`received` は、その App が始まってから `app.send` で受けたメッセージの数、`view` はこの `app.open` の番号 |
 | `app.send`    | → serve | `{workspaceId, id, messages}` → `{}`。App に書く。serve は届いた順に 1 件ずつ受けて（`rpc.Options.Ordered`）積むだけなので、返事を待たずに続けて送れて、App が遅くてもほかの要求は待たない。App が動いていなければ `not_found`         |
 | `app.message` | ← GUI   | 通知 `{workspaceId, id, seq, messages}`。App が書いたもの。続けて書いたものは 1 通にまとまる。`seq` は送ったバイト数の累計                                                                                                             |
 | `app.ack`     | → serve | 通知 `{workspaceId, id, seq}`。GUI が `seq` までを処理した。serve は `seq` から 256 KiB より先は App から読まない（App は書けずに待つ）                                                                                                |
@@ -608,6 +608,9 @@ App は、ターミナルのほかに、ペインの中で動くプログラム�
 | `app.exit`    | ← GUI   | 通知 `{workspaceId, id, code, error}`。App が終わった。`code` が 0 ならペインも閉じる。0 でなければペインは残り（`error` は標準エラー出力の終わりのほう）、`app.open` で始め直せる。引き継いだ App が途中で落ちたときの `code` は `-1` |
 | `app.again`   | ← GUI   | 通知 `{workspaceId, id, pid}`。App が頼んで終わり、同じペインで始め直した（上の「始め直す」）。`app.exit` は送らない。GUI は、`app.open` を送って見始め、新しい App（`pid`）に全部をもらう                                             |
 
+- **App の中の欄**：`app.open` の `field`（`{app, name}`）は、ペインではなく、ほかの App の画面の中に置く欄（[panes.md](panes.md) の「App の中の欄」）のための App を始める。`workspaceId` は空、`id` は画面が決める。`kisui app <app> --field <name>` で動き、`name` は、色付けを決めるファイルの名前（`query.sql`。その名前のファイルは読み書きしない）。以後は、ペインの App と同じ `app.send`・`app.leave` とメッセージを使う。
+  - 欄の字を持つのは、欄を使う画面。だから、`app.leave` か、始めた接続が切れたときに App も終わり、引き継ぎもしない。もう一度要るときは、画面が新しい `id` で始めて、字を渡し直す。
+  - どのワークスペースのものでもないので、`Workspace.extras` には出ない。終わったこと（`app.exit`）は、始めた接続にだけ送る。
 - **見ていない間**：接続が切れている間と、`app.leave` のあとに App が書いたものは、読んで捨てる。GUI は、つなぎ直したときと、ペインをまた描くときに `app.open` を送り、App に全部をもらい直す。
 - **打ったキーを失わない**：`app.send` の返事が来る前に接続が切れたら、届いたかは分からない。GUI は、つなぎ直したあとの `app.open` の `received` から届いた数を知って、残りだけを送り直す（`pid` が違えば、App は始め直したものなので送り直さない）。serve が `app.send` を断ったら（App が 64 MiB を読み残している）、次の `app.open` まで断り続けるので、途中だけが抜けることは無い。
 - **引き継ぎ**：App は動き続け、`pid` も `received` も変わらない（下の「`kisui serve` の引き継ぎ」）。

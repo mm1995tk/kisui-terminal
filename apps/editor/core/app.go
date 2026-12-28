@@ -80,7 +80,8 @@ type Core struct {
 	Follow   bool      // scroll to the cursor on next render
 	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
-	single   bool // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
+	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
+	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	Commands []Command
 	Previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
@@ -126,7 +127,7 @@ func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
-	o.NoProject = folder.Restricted
+	o.NoProject = o.NoProject || folder.Restricted
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
@@ -148,6 +149,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Search:   search.NewPanel(cfg.Search),
 		Focus:    focus,
 		Gd:       gitdiff.NewState(),
+		embedded: nil,
 		single:   single,
 		port:     portOrNop(p),
 		Find:     find.New(),

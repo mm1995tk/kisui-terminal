@@ -423,6 +423,13 @@ func (b *Buffer) begin(kind editKind) {
 	b.Version++
 }
 
+// ForgetUndo makes the text as it is the first one: there is nothing to undo, and
+// no change to save.
+func (b *Buffer) ForgetUndo() {
+	b.undo, b.redo, b.lastEdit = nil, nil, 0
+	b.Dirty = false
+}
+
 // Undo reverts the last edit group.
 func (b *Buffer) Undo() bool {
 	if b.Refuse() {

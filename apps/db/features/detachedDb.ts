@@ -53,6 +53,8 @@ export function createDetachedDb(deps: {
     sql,
     run,
     structure,
+    /** SQL の入力欄のエディタとやりとりする口 */
+    fieldPort: client.fieldPort,
     /** 入力欄の字が変わった（入力欄は、この字をすぐ出す。Main Window の画面にも渡す） */
     setSql(s: string) {
       setSqlState(s);

@@ -24,7 +24,7 @@ import { monoFontsReady } from "#ui-kit/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
-import { EditorUiContext, type EditorUi } from "./context.ts";
+import { EditorUiContext, type EditorUi, type FieldMode } from "./context.ts";
 import { fitCell, measureCell, ROW_PX } from "./cellSize.ts";
 import { createBorders } from "./createBorders.ts";
 import { createCaret } from "./createCaret.ts";
@@ -64,6 +64,16 @@ function cssColors(colors: Shapes["colors"]): Record<string, string> {
 
 /** App「editor」の画面。編集の状態とキーの意味は shj が持ち、ここは届いた形を描いて、入力を送る。 */
 export function EditorView(props: AppViewProps): JSX.Element {
+  return <EditorFrame {...props} />;
+}
+
+/** 画面が使うもの。field は、ほかの App の中の欄として描くとき（EditorField.tsx） */
+export type FrameProps = Omit<AppViewProps, "pane" | "active" | "context"> & {
+  field?: FieldMode;
+};
+
+/** 字の幅を測ってから、画面を描く。 */
+export function EditorFrame(props: FrameProps): JSX.Element {
   let host!: HTMLDivElement;
   const [cell, setCell] = createSignal<Cell>();
   /** shj の版が、この画面と違う */
@@ -113,9 +123,9 @@ export function EditorView(props: AppViewProps): JSX.Element {
 
 /** 動いている shj の画面。置くとつなぎ、外すと切る。 */
 function Screen(
-  props: AppViewProps & { cell: Cell; onMismatch: () => void },
+  props: FrameProps & { cell: Cell; onMismatch: () => void },
 ): JSX.Element {
-  const { port, cell, outside, sidebar } = props;
+  const { port, cell, outside, sidebar, field } = props;
   let root!: HTMLDivElement;
   let mid!: HTMLDivElement;
   let foot: HTMLElement | undefined;
@@ -125,6 +135,7 @@ function Screen(
 
   const store = new EditorStore();
   const { up, send, askClose, start } = createConnection(port);
+  const link = field?.link(send);
   const { take: takeShapes, ...shapes } = createShapes();
   const { side, main, popups } = shapes;
   /** 開いているフォルダの名前 */
@@ -132,6 +143,7 @@ function Screen(
   const { boxOf, watch, ...layout } = createLayout(
     () => root,
     () => foot,
+    field?.within,
   );
   const { take: takeTexts, ...texts } = createTexts(() => caret.syncLater());
   const caret = createCaret({
@@ -171,6 +183,7 @@ function Screen(
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),
     setCaret: caret.setCaret,
+    field,
   };
 
   // ---- 始まりと大きさを知らせる ----
@@ -187,8 +200,15 @@ function Screen(
     els: () => ({ root, mid, outer }),
     ui,
     up,
-    attach,
+    attach: () => {
+      link?.start();
+      attach();
+    },
   });
+  if (link)
+    createEffect(() => {
+      if (!up()) link.stop();
+    });
 
   // ---- 届いたものを当てる ----
 
@@ -208,6 +228,7 @@ function Screen(
     takeShapes(ch);
     takeTexts(ch);
     came();
+    for (const m of ch.field) link?.take(m);
     for (const o of ch.outside)
       doOutside(o, {
         outside,
@@ -232,16 +253,26 @@ function Screen(
     props.closeRef(() => askClose(store.ready));
     onCleanup(() => props.closeRef(undefined));
     watch(root);
+    if (field) {
+      watch(field.within());
+      const onKey = (e: KeyboardEvent) => {
+        if (!field.onKey(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      root.addEventListener("keydown", onKey, true);
+    }
     if (sidebar) offerSide(sidebar, side, folder, ui);
     start({ up: size.restart, take, last: discard.last });
   });
 
   const row = (name: "cmdline" | "confirm") =>
     popups().find((p) => p.name === name);
+  const label = field?.label ?? T("editor.label");
   const vars = createMemo(() => cssColors(shapes.colors()));
   /** 編集の場所の隣に出すもの。kisui のサイドバーがあれば、そちらに出す */
   const inPane = () => (sidebar ? null : side());
-  const heads = createMemo(() => headsOf(shapes.head(), main()));
+  const heads = createMemo(() => headsOf(field ? [] : shapes.head(), main()));
   createEffect(() => props.useBar(heads().top !== undefined));
   onCleanup(() => props.useBar(false));
   return (
@@ -264,7 +295,8 @@ function Screen(
       <div
         class="ed-root"
         role="group"
-        aria-label={T("editor.label")}
+        aria-label={label}
+        data-field={field && ""}
         ref={root}
         style={vars()}
         onMouseDown={keepFocus}
@@ -283,6 +315,9 @@ function Screen(
               </Show>
             }
           />
+          <Show when={main() && !typed() && field?.placeholder()}>
+            {(text) => <span class="ed-placeholder">{text()}</span>}
+          </Show>
         </div>
         <FootArea
           foot={shapes.foot()}
@@ -305,7 +340,11 @@ function Screen(
             />
           )}
         </Show>
-        <TypingField ref={(t) => (typing = t)} onCompose={setCompose} />
+        <TypingField
+          label={label}
+          ref={(t) => (typing = t)}
+          onCompose={setCompose}
+        />
         <Show when={!up() && main()}>
           <div class="ed-down" role="status">
             {T("editor.reconnecting")}

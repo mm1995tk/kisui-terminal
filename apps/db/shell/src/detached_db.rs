@@ -50,6 +50,8 @@ enum Ty {
     Count,
     /// 1 か -1
     Step,
+    /// 並び（中身は見ない）
+    List,
     /// 決まった文字のどれか
     OneOf(&'static [&'static str]),
 }
@@ -60,6 +62,8 @@ enum Ty {
 /// - `sql`：入力欄の SQL が変わった（`seq` は、その画面が書いた順。Main Window の画面は、状態に、受けた最後の `seq` を付けて返す）。
 /// - `run`：入力欄の字 `text` のうち、`from`〜`to`（選んだ範囲。選んでいなければカーソルの位置）を実行する。結果は `into` の先。
 /// - `page`・`sort`・`cancel`・`result`・`stepResult`・`closeResult`・`keepResult`・`view`：結果の場所の操作。
+/// - `fieldOpen`・`fieldClose`・`fieldSend`：SQL の入力欄のエディタを始める・終える・エディタに送る（`field` は、画面が付けた
+///   名前）。何を動かすかは Main Window の画面が決め、エディタは字だけを編集する（ファイルを読み書きしない）。
 const OPS: &[(&str, &[(&str, Ty)])] = &[
     ("hello", &[("client", Ty::Str)]),
     (
@@ -93,18 +97,30 @@ const OPS: &[(&str, &[(&str, Ty)])] = &[
             ("view", Ty::OneOf(&["data", "structure"])),
         ],
     ),
+    ("fieldOpen", &[("client", Ty::Str), ("field", Ty::Str)]),
+    ("fieldClose", &[("client", Ty::Str), ("field", Ty::Str)]),
+    (
+        "fieldSend",
+        &[
+            ("client", Ty::Str),
+            ("field", Ty::Str),
+            ("messages", Ty::List),
+        ],
+    ),
 ];
 
 /// Main Window の画面から、Detached Window の画面に渡せるもの（`kind`）。どれも、宛先の画面の `client` を付ける。
 /// - `sql`：入力欄の SQL（と、受けた最後の `seq`）。
 /// - `head`：見出し（接続の名前・マシンの名前・強めている権限）。
 /// - `run`：結果のタブと実行中の印・テーブルの構造。
-const TO_DETACHED: &[&str] = &["sql", "head", "run"];
+/// - `field`：SQL の入力欄のエディタから届いたもの。
+const TO_DETACHED: &[&str] = &["sql", "head", "run", "field"];
 
 fn type_ok(v: &Value, ty: Ty) -> bool {
     match ty {
         Ty::Str => v.is_string(),
         Ty::Count => v.is_u64(),
+        Ty::List => v.is_array(),
         Ty::Step => matches!(v.as_i64(), Some(1 | -1)),
         Ty::OneOf(xs) => v.as_str().is_some_and(|s| xs.contains(&s)),
     }
@@ -382,6 +398,9 @@ mod tests {
             json!({ "kind": "closeResult", "client": "c1", "tab": "r1" }),
             json!({ "kind": "keepResult", "client": "c1", "tab": "r1" }),
             json!({ "kind": "view", "client": "c1", "view": "structure" }),
+            json!({ "kind": "fieldOpen", "client": "c1", "field": "1" }),
+            json!({ "kind": "fieldSend", "client": "c1", "field": "1", "messages": [{ "t": "attach" }] }),
+            json!({ "kind": "fieldClose", "client": "c1", "field": "1" }),
         ] {
             assert_eq!(check_from_detached(&msg), Ok(()), "{msg}");
         }
@@ -411,6 +430,9 @@ mod tests {
             json!({ "kind": "page", "client": "c1", "step": "last" }),
             json!({ "kind": "view", "client": "c1", "view": "other" }),
             json!({ "kind": "hello", "client": 1 }),
+            // 動かすもの（App やファイル）を、画面から選ぶ
+            json!({ "kind": "fieldOpen", "client": "c1", "field": "1", "app": "editor", "name": "/etc/passwd" }),
+            json!({ "kind": "fieldSend", "client": "c1", "field": "1", "messages": "x" }),
             json!({ "client": "c1" }),
             json!("hello"),
             json!(["hello"]),
@@ -425,6 +447,7 @@ mod tests {
             json!({ "kind": "sql", "client": "c1", "seq": 0, "sql": "select 1" }),
             json!({ "kind": "head", "client": "c1", "connection": "db", "machine": "local", "elevated": [] }),
             json!({ "kind": "run", "client": "c1", "run": { "tabs": [] } }),
+            json!({ "kind": "field", "client": "c1", "field": "1", "event": "up" }),
         ] {
             assert_eq!(check_to_detached(&msg), Ok(()), "{msg}");
         }

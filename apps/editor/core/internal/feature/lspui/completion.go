@@ -1,6 +1,7 @@
 package lspui
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -15,6 +16,7 @@ type CompletionPopup struct {
 	All   []lspdata.CompletionItem
 	Items []lspdata.CompletionItem // those that match what is typed of the word
 	Sel   int
+	given bool // the candidates are shown as they were given (Offer)
 }
 
 // CompletionReply is the language server's completion list for the word that
@@ -39,10 +41,32 @@ func (s *State) TakeCompletion(r CompletionReply, b *buffer.Buffer, inserting bo
 		All:   r.Items,
 		Items: nil,
 		Sel:   0,
+		given: false,
 	}
 	s.Comp = &completionPopup
 	s.refilter()
 }
+
+// Offer opens the list with items, neither filtered nor sorted: whoever gives them
+// has done that, and gives them again after each key. It replaces the text from
+// start up to the cursor. The candidate chosen in the list before stays chosen.
+// No items close the list.
+func (s *State) Offer(b *buffer.Buffer, start buffer.Pos, items []lspdata.CompletionItem) {
+	was := s.Comp
+	s.Comp = nil
+	if len(items) == 0 || leftWord(b, start) {
+		return
+	}
+	sel := 0
+	if was != nil && was.Sel > 0 {
+		sel = max(0, slices.IndexFunc(items, func(it lspdata.CompletionItem) bool { return it.Label == was.Items[was.Sel].Label }))
+	}
+	popup := CompletionPopup{Buf: b, start: start, All: items, Items: items, Sel: sel, given: true}
+	s.Comp = &popup
+}
+
+// Start is the start of what the open list replaces.
+func (c *CompletionPopup) Start() buffer.Pos { return c.start }
 
 // refilter brings the open list up to date with what is typed, and closes it
 // when nothing matches.
@@ -54,6 +78,9 @@ func (s *State) refilter() {
 }
 
 func (c *CompletionPopup) filter() {
+	if c.given {
+		return
+	}
 	b := c.Buf
 	prefix := ""
 	if c.start.Row == b.Cur.Row && c.start.Col <= b.Cur.Col {

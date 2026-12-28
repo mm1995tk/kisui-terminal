@@ -45,6 +45,7 @@ type State struct {
 	searchBackward bool
 	lit            lit       // where its matches are shown
 	dot            dotRepeat // what "." repeats
+	picked         picked    // what the person picked (Picked)
 	Hold           Hold      // Ctrl+D / Ctrl+U scrolling while it is held
 }
 

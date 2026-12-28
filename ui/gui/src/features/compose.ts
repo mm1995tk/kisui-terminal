@@ -31,6 +31,7 @@ import { createMascotStore } from "./mascot/mascotStore.ts";
 import type { Problem } from "./problem.ts";
 import { createScale } from "./scale/controller.ts";
 import type { ApplyScale } from "./scale/scale.ts";
+import { createFieldPort } from "./apps/fieldPort.ts";
 import { createSessions } from "./sessions/controller.ts";
 import {
   anyAskEach,
@@ -329,6 +330,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     relayToProxy: async (scope, port, local) =>
       untrack(proxyMade)?.relayLoopback(scope, port, local),
     tell: appStates.tell,
+    fieldPort: (field) =>
+      createFieldPort(() => untrack(sessions.sessions)[LOCAL], field),
     openUrlExternally: ports.openUrl,
     setFocusError,
     focusTerminal,

@@ -507,7 +507,25 @@ export type FromEditor =
   /** 利用者が、キーをサイドバーの中へ移した。見えなくしていれば、見せる */
   | { t: "showSide" }
   /** close を受けて、保存していないものをどうするか、利用者に聞いている */
-  | { t: "asking" };
+  | { t: "asking" }
+  | FromField;
+
+/** ほかの App の中の欄（ui/EditorField.tsx）として動く shj から届くもの。位置は UTF-16 で数える */
+export type FromField =
+  /** 欄の字が変わった。n は、この字の元になった fieldStart か fieldSet の n */
+  | { t: "fieldText"; n: number; text: string }
+  /** text の at の所で打てるものを聞いている。同じ n の fieldOffer で答える */
+  | {
+      t: "fieldComplete";
+      n: number;
+      text: string;
+      at: number;
+      explicit?: boolean;
+    }
+  /** 同じ n の fieldPick への答え */
+  | { t: "fieldPicked"; n: number; text: string; from: number; to: number }
+  /** 閉じるものもやめるものも無いときに Esc を押した */
+  | { t: "fieldEscaped" };
 
 // ---- 画面から送るもの ----
 
@@ -588,7 +606,20 @@ export type ToEditor =
   | { t: "discardAsked"; on: boolean }
   | { t: "opened"; error: string }
   | { t: "terminalFailed"; error: string }
-  | { t: "close" };
+  | { t: "close" }
+  /** 欄を、字 text で始める。n は、画面が渡した字の番号 */
+  | { t: "fieldStart"; n: number; text: string }
+  /** 欄の字を text に替える（取り消せる 1 つの変更になる） */
+  | { t: "fieldSet"; n: number; text: string }
+  /** 欄の字と、選んだ範囲を聞く */
+  | { t: "fieldPick"; n: number }
+  /** fieldComplete への答え：from からカーソルまでを置き換える候補 */
+  | {
+      t: "fieldOffer";
+      n: number;
+      from: number;
+      items: readonly { label: string; detail: string; insert: string }[];
+    };
 
 /** switch で場合を分け切ったことを、型で確かめる。 */
 export function never(x: never): never {

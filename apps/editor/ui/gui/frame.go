@@ -52,6 +52,9 @@ func (s *Session) frame() []byte {
 	if !s.attached {
 		return out
 	}
+	if s.core.IsField() {
+		s.tellField()
+	}
 	f := framer{s: s, out: out, seen: map[string]bool{}, ids: map[string]string{}, after: nil}
 	f.say("hello", helloMsg{T: "hello", V: Version})
 	f.write(s.said...)

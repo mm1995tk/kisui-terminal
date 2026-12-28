@@ -47,7 +47,8 @@ const FIELDS: {
   "layout.swap": { workspaceId: true, pane: true, other: true },
   "extra.close": { workspaceId: true, id: true, force: true },
   "media.read": { workspaceId: true, id: true, offset: true, length: true },
-  "app.open": { workspaceId: true, id: true },
+  // App の中の欄は、Main Window の画面だけが始める
+  "app.open": { workspaceId: true, id: true, field: false },
   "app.send": { workspaceId: true, id: true, messages: true },
 };
 

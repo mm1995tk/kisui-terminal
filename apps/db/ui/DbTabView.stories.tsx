@@ -23,8 +23,8 @@ import type {
   DbQueryResult,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
-import { EditorView } from "@codemirror/view";
-import { openCompletion } from "./SqlEditor.tsx";
+import { EditorField } from "#apps/editor/window/ui/EditorField.tsx";
+import { fakeField } from "#apps/editor/window/ui/fakeField.ts";
 import "#gui/panes/pane.css";
 import { NO_CONTEXT } from "#gui/features/apps/context.ts";
 import type { PaneView } from "#gui/panes/app.ts";
@@ -103,7 +103,10 @@ function Demo(props: {
   first?: readonly string[];
   /** 補完の材料のスキーマの一覧を渡すか（#682） */
   schema?: boolean;
+  /** SQL の入力欄のエディタの見本の始まり方 */
+  field?: Parameters<typeof fakeField>[0];
 }): JSX.Element {
+  const field = { view: EditorField, port: fakeField(props.field) };
   const [sql, setSql] = createSignal(props.sql);
   const [run, setRun] = createSignal<DbRun>(EMPTY_RUN);
   let count = 0;
@@ -207,6 +210,7 @@ function Demo(props: {
             }
             structure={undefined}
             onView={fn()}
+            field={field}
           />
         )}
       />
@@ -284,21 +288,11 @@ export const Statements: Story = {
   },
 };
 
-/**
- * 入力欄の SQL のカーソルを end（無ければ末尾）に置いて、Completion list を開く（#682）。
- * アプリでは打つと自動で開く。見本では打たずに、開いた姿を見せる。
- */
-async function openList(canvas: HTMLElement, end?: number) {
-  await new Promise((r) => setTimeout(r, 100));
-  const content = canvas.querySelector(".cm-content");
-  const view = content && EditorView.findFromDOM(content as HTMLElement);
-  if (!view) throw new Error("SQL の入力欄が無い");
-  const pos = end ?? view.state.doc.length;
-  view.dispatch({ selection: { anchor: pos } });
-  openCompletion(view);
-  await new Promise((r) => setTimeout(r, 100));
-  if (!canvas.ownerDocument.querySelector(".cm-tooltip-autocomplete"))
-    throw new Error("Completion list が出ていない");
+/** Completion list が出るのを待つ。 */
+async function listShown(canvas: HTMLElement) {
+  await waitFor(() =>
+    expect(canvas.querySelector('[data-name="completion"]')).toBeVisible(),
+  );
 }
 
 /**
@@ -306,8 +300,12 @@ async function openList(canvas: HTMLElement, end?: number) {
  * 一覧の下に効くキー（Tab select・Esc close）。↑ ↓ で選び、Tab で決める（Enter は改行）。
  */
 export const Completion: Story = {
-  args: { sql: "select * from orders where o", schema: true },
-  play: async ({ canvasElement }) => openList(canvasElement),
+  args: {
+    sql: "select * from orders where o",
+    schema: true,
+    field: { insert: true },
+  },
+  play: async ({ canvasElement }) => listShown(canvasElement),
 };
 
 /** 別名の後ろ（`o.`）では、そのテーブル（orders）の列だけを出す。 */
@@ -315,8 +313,9 @@ export const CompletionAfterAlias: Story = {
   args: {
     sql: "select o.\nfrom orders o\njoin users u on u.id = o.user_id",
     schema: true,
+    field: { insert: true, at: 9 },
   },
-  play: async ({ canvasElement }) => openList(canvasElement, 9),
+  play: async ({ canvasElement }) => listShown(canvasElement),
 };
 
 /** 色付け（#682）：予約語・文字列・数・コメント・型の名前。 */

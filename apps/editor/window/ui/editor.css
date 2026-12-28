@@ -49,6 +49,51 @@
   -webkit-user-select: none;
 }
 
+/* ほかの App の中の欄（EditorField.tsx）。補完の一覧などは、欄の外まで広げる */
+.ed-field-host {
+  position: relative;
+  display: flex;
+  height: 100%;
+  outline: none;
+}
+
+.ed-root[data-field] {
+  overflow: visible;
+  border-radius: inherit;
+}
+
+.ed-field-host > .ed-view {
+  border-radius: inherit;
+}
+
+.ed-field-host,
+.ed-root[data-field] > .ed-foot {
+  border-radius: inherit;
+}
+
+.ed-root[data-field] > .ed-mid {
+  position: relative;
+}
+
+/* 行番号の場所（1 桁の番号と、印と空きの 5 桁）の右の、カーソルの次から出す */
+.ed-placeholder {
+  position: absolute;
+  top: 0;
+  left: calc(7.5 * var(--ed-ch));
+  right: 0;
+  overflow: hidden;
+  color: var(--ed-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ed-field-failed {
+  flex: 1;
+  padding: var(--space-12);
+  overflow: auto;
+}
+
 .ed-root [hidden] {
   display: none;
 }

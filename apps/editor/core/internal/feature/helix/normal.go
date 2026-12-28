@@ -163,6 +163,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 		if single && !b.SelectTextObject(r, p == "m a") {
 			return said(msg.T("helix.notfoundc", r))
 		}
+		s.Pick(b)
 	case "]":
 		switch key {
 		case "d":
