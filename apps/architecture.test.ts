@@ -1,6 +1,6 @@
 // Tab に並べる App（apps/ の browser・db・editor・media・terminal）の、依存の向きの見張り（決まりは docs/design/frontend-structure.md の
 // 「App の置き場」）。App は、ほかの App を読まない。Pane の土台（ui/gui/src/panes/）は使ってよい。
-// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（ui/gui/src/）だけを見る（ほかは Go）。
+// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（ui/gui/frontend/）だけを見る（ほかは Go）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path/posix";

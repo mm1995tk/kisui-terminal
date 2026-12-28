@@ -6,9 +6,9 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
-import { editing } from "#apps/editor/ui/gui/src/ui/editorScenes.ts";
-import { EditorView } from "#apps/editor/ui/gui/src/ui/EditorView.tsx";
-import { fakeEditor } from "#apps/editor/ui/gui/src/ui/fakeEditor.ts";
+import { editing } from "#apps/editor/ui/gui/frontend/ui/editorScenes.ts";
+import { EditorView } from "#apps/editor/ui/gui/frontend/ui/EditorView.tsx";
+import { fakeEditor } from "#apps/editor/ui/gui/frontend/ui/fakeEditor.ts";
 import { NO_CONTEXT } from "../../../features/apps/context.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { DbCatalog } from "../../../infrastructure/rpc/protocol.ts";

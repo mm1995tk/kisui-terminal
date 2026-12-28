@@ -4,8 +4,8 @@
 import { createMemo, Show, type JSX } from "solid-js";
 
 import { createBrowserApp } from "#apps/browser/ui/BrowserApp.tsx";
-import { EditorField } from "#apps/editor/ui/gui/src/ui/EditorField.tsx";
-import { EditorView } from "#apps/editor/ui/gui/src/ui/EditorView.tsx";
+import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";
+import { EditorView } from "#apps/editor/ui/gui/frontend/ui/EditorView.tsx";
 import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import { DbApp } from "#apps/db/ui/DbApp.tsx";
 import { DbDialogs } from "#apps/db/ui/DbDialogs.tsx";
