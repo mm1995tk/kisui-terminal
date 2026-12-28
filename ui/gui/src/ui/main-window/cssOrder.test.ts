@@ -116,6 +116,10 @@ describe("メインウィンドウの CSS の並び", () => {
       // その場の入力欄（.inline-* の規則だけを持ち、置き場のサイドバー・Workspace switcher の規則と重ならない）
       // 行の中で確かめる問い（.confirm-* と、確かめている行 [data-confirming] の規則だけを持つ）。カードの行の規則より後に読む。サイドバーのタブの行から
       "#ui-kit/components/confirm.css",
+      "ui/modules/pane-head/ProxyMark.module.css",
+      // Pane の上の端の帯（.pane-head* の規則だけを持つ）。開けなかった理由を出す間の URL バーの帯は、browser.css が「.x > .y」の形で上書きする。
+      // マシンの名前の札を、サイドバーの見出しにも出すので、サイドバーが先に読む
+      "ui/modules/pane-head/pane-head.css",
       "#ui-kit/components/inline-input.css",
       // 右クリックのメニュー（.popup-menu* の規則だけを持つ）
       "#ui-kit/components/popup-menu.css",
@@ -133,9 +137,6 @@ describe("メインウィンドウの CSS の並び", () => {
       "panes/pane.css",
       // Pane の並びと Pane border（.pane-grid・.pane-bar・.pane-others の規則だけを持つ）
       "panes/pane-grid.css",
-      "ui/modules/pane-head/ProxyMark.module.css",
-      // Pane の上の端の帯（.pane-head* の規則だけを持つ）。開けなかった理由を出す間の URL バーの帯は、browser.css が「.x > .y」の形で上書きする
-      "ui/modules/pane-head/pane-head.css",
       // kisui serve が動かすプログラム（ターミナル）のペインの枠（CSS Modules なので、クラス名はほかと重ならない）
       "ui/modules/apps/ProgramPane.module.css",
       // App のペインの枠と、App が落ちた理由（CSS Modules なので、クラス名はほかと重ならない）

@@ -83,6 +83,11 @@ export interface PaneSidebar {
 
 /** App がサイドバーに出しているもの。 */
 export interface PaneSide {
+  /**
+   * 何を出しているか（開いているフォルダ・接続の名前）。同じ Tab のほかの Pane も出すものを持つとき、見出しに出す。変わるなら signal を読む。
+   * まだ分からない・名前が無いなら空
+   */
+  name(): string;
   /** キーを、サイドバーに出しているものに向ける。サイドバーが開いてから呼ぶ */
   focus(): void;
 }

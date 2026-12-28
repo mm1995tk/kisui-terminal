@@ -127,6 +127,8 @@ function Screen(
   const { up, send, askClose, start } = createConnection(port);
   const { take: takeShapes, ...shapes } = createShapes();
   const { side, main, popups } = shapes;
+  /** 開いているフォルダの名前 */
+  const [folder, setFolder] = createSignal("");
   const { boxOf, watch, ...layout } = createLayout(
     () => root,
     () => foot,
@@ -211,6 +213,7 @@ function Screen(
         outside,
         send,
         title: (title) => props.onTitle(title),
+        folder: setFolder,
         showSide: () => sidebar?.open(),
         moveBorders: (asked) => moveAsked(asked, size.borders()),
       });
@@ -229,7 +232,7 @@ function Screen(
     props.closeRef(() => askClose(store.ready));
     onCleanup(() => props.closeRef(undefined));
     watch(root);
-    if (sidebar) offerSide(sidebar, side, ui);
+    if (sidebar) offerSide(sidebar, side, folder, ui);
     start({ up: size.restart, take, last: discard.last });
   });
 

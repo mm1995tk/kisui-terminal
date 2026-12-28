@@ -47,6 +47,7 @@ ui/gui/src/
         workspaces/         # Workspace band と、中のタブの行
         switcher/           # Workspace switcher（サイドバーの中で選ぶ。リーダーの w・t）
         appSide.ts          # App がサイドバーに出すものの置き場（panes.md の「サイドバーに出す」）
+        SideHead.tsx        # その上の、どの Pane のものかの見出し
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）

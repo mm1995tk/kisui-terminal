@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
@@ -298,11 +299,12 @@ func (f *framer) draw(room core.Room) {
 }
 
 func titleOf(c *core.Core) titleMsg {
+	folder := core.VisibleText(filepath.Base(c.Root))
 	t := c.TitleOf(c.Cur())
 	if t == nil {
-		return titleMsg{T: "title", Path: "", Dirty: false}
+		return titleMsg{T: "title", Path: "", Dirty: false, Folder: folder}
 	}
-	return titleMsg{T: "title", Path: core.VisibleText(t.Text), Dirty: t.Dirty}
+	return titleMsg{T: "title", Path: core.VisibleText(t.Text), Dirty: t.Dirty, Folder: folder}
 }
 
 // place is the pane that a shape is in.

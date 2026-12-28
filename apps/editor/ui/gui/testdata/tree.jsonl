@@ -1,5 +1,5 @@
 {"from":"shj","message":{"t":"hello","v":1}}
-{"from":"shj","message":{"t":"title","path":"","dirty":false}}
+{"from":"shj","message":{"t":"title","path":"","dirty":false,"folder":"001"}}
 {"from":"shj","message":{"t":"head","bars":[]}}
 {"from":"shj","message":{"t":"side","view":{"kind":"tree","key":"files","head":{"left":[{"s":" EXPLORER: 001","fg":"side.title","b":true}],"bg":"side.bg","shrink":0},"focused":true,"guides":true,"glyphs":true,"menu":true}}}
 {"from":"shj","message":{"t":"nodes","key":"files","parts":[{"nodes":[{"depth":0,"fold":"closed","icon":{"s":" ","fg":"#7aa2c8"},"label":{"s":"d"},"selected":true,"id":"d"},{"depth":0,"icon":{"s":" ","fg":"#a0a0a0"},"label":{"s":"a.txt"},"id":"a.txt"},{"depth":0,"icon":{"s":" ","fg":"#519aba"},"label":{"s":"b.md"},"id":"b.md"}]}]}}
