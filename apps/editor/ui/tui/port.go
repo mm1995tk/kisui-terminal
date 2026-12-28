@@ -38,7 +38,7 @@ var (
 func (a *App) OpenURL(u core.URLToOpen) {
 	a.later = append(a.later, func() tea.Msg {
 		if isRemoteSession() {
-			return core.OpenURLResult{Asked: u, Err: core.ErrRemoteSession}
+			return core.OpenURLResult{Asked: u, Err: core.RemoteSessionError{}}
 		}
 		return core.OpenURLResult{Asked: u, Err: openExternal(u.URL)}
 	})

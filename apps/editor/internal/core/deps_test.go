@@ -17,12 +17,14 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 
 // The layers of core, from the top (AGENTS.md, "Layers of core"):
 //
-//	internal/core                   connects the parts, and names for ui what they may use (api_*.go)
+//	internal/core                   names for ui what they may use (api_*.go), and nothing else
+//	internal/core/internal/editor   the editor itself (Core): connects the parts
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/port     the connections to the outside
 //	internal/core/internal/base     what the others share
 //
-// feature and port may import base, and neither the other nor one another.
+// editor may import all below it. feature and port may import base, and neither
+// the other nor one another.
 
 // inCore reports whether pkg is core or lies under it. The rest of internal/ is
 // what the UIs share.
@@ -69,7 +71,8 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 
 // layerOf is the layer a package of core is in and its name there, with the
 // packages under it counted as the package itself (port/prhost/glabfake is
-// port, prhost). The layer is "" for core and what is in no layer.
+// port, prhost). The name is "" for editor, which is one package, and the layer
+// is "" for core and what is in no layer.
 func layerOf(pkg string) (layer, name string) {
 	rest, ok := strings.CutPrefix(pkg, "internal/core/internal/")
 	if !ok {
@@ -89,10 +92,15 @@ func TestLayersOfCore(t *testing.T) {
 		layer, name := layerOf(pkg)
 		switch layer {
 		case "feature", "port", "base":
+		case "editor":
+			if name != "" {
+				t.Errorf("%s: internal/core/internal/editor is one package", pkg)
+			}
+			continue // it may import every layer
 		case "":
 			continue // TestOnlyCoreImportsPort
 		default:
-			t.Errorf("%s is in no layer: put it under internal/core/internal/feature, port or base", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/editor, or under feature, port or base", pkg)
 			continue
 		}
 		if pkg != "internal/core/internal/"+layer+"/"+name && !isTestHelper(pkg) {
@@ -110,16 +118,17 @@ func TestLayersOfCore(t *testing.T) {
 	}
 }
 
-// Outside port itself only core imports the connections to the outside, and
-// only tests of core use their fakes (TestOnlyTestsImportTestHelpers).
+// Outside port itself only the editor, and core for the names it gives, import
+// the connections to the outside, and only tests of the editor use their fakes
+// (TestOnlyTestsImportTestHelpers).
 func TestOnlyCoreImportsPort(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../../...") {
-		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "port" {
+		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "editor" || layer == "port" {
 			continue
 		}
 		for _, imp := range imports {
 			if layer, _ := layerOf(imp); layer == "port" {
-				t.Errorf("%s imports %s: only core connects the parts to the outside", pkg, imp)
+				t.Errorf("%s imports %s: only the editor connects the parts to the outside", pkg, imp)
 			}
 		}
 	}
@@ -233,10 +242,24 @@ func TestOnlyTestsImportTestHelpers(t *testing.T) {
 	}
 }
 
+// Directly under internal/core there is only what gives names: api_*.go, the
+// description of the package and this test. What does something goes in
+// internal/core/internal, the editor itself in editor.
+func TestCoreOnlyNames(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range files {
+		if !strings.HasPrefix(name, "api_") && name != "doc.go" && name != "deps_test.go" {
+			t.Errorf("internal/core/%s: only api_*.go goes directly under internal/core; put it in internal/core/internal/editor", name)
+		}
+	}
+}
+
 // api_*.go is the table of contents of what ui may use of the
 // parts, one file for each package: aliases of types, constants, and functions
-// that only pass their arguments on. What does more goes to another file of
-// core.
+// that only pass their arguments on. What does more goes to the package itself.
 func TestAPIFilesOnlyName(t *testing.T) {
 	files, err := filepath.Glob("api_*.go")
 	if err != nil || len(files) == 0 {
@@ -284,11 +307,7 @@ func onlyNames(d ast.Decl, parts []string) bool {
 		if d.Recv != nil || d.Body == nil || len(d.Body.List) != 1 {
 			return false
 		}
-		ret, ok := d.Body.List[0].(*ast.ReturnStmt)
-		if !ok || len(ret.Results) != 1 {
-			return false
-		}
-		call, ok := ret.Results[0].(*ast.CallExpr)
+		call, ok := onlyCall(d.Body.List[0])
 		if !ok {
 			return false
 		}
@@ -303,6 +322,23 @@ func onlyNames(d ast.Decl, parts []string) bool {
 		})
 	}
 	return false
+}
+
+// onlyCall is the call a statement consists of: the one it returns, or the one it
+// makes when there is nothing to return.
+func onlyCall(s ast.Stmt) (*ast.CallExpr, bool) {
+	var e ast.Expr
+	switch s := s.(type) {
+	case *ast.ReturnStmt:
+		if len(s.Results) != 1 {
+			return nil, false
+		}
+		e = s.Results[0]
+	case *ast.ExprStmt:
+		e = s.X
+	}
+	call, ok := e.(*ast.CallExpr)
+	return call, ok
 }
 
 // paramNames is the names of the parameters of a function, in order.

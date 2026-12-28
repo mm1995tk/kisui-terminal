@@ -5,7 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
-// field.go is what the session of a field (internal/core/field.go) says to the window and
+// field.go is what the session of a field (internal/core/internal/editor/field.go) says to the window and
 // hears from it besides what every session does.
 
 var _ core.FieldHost = (*Session)(nil)

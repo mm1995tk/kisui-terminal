@@ -10,5 +10,5 @@
 // does, and which lines the cursor is on, and hands both over.
 //
 // What a person does and what a host answers change State, which gives back
-// what is left to do as Outcomes; reviewed in core does them.
+// what is left to do as Outcomes; reviewed in editor does them.
 package review

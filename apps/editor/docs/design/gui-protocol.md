@@ -48,13 +48,13 @@ GUI はターミナルマルチプレクサ（マシン・ワークスペース�
 | 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態と、画面に出すもののデータ | bubbletea・lipgloss・`ui/` |
 | TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、マルチプレクサのペイン、端末の画像 | `internal/core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
 
-`core` の中のパッケージの分け方（`feature`・`port`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `internal/core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
+`core` の中のパッケージの分け方（`editor`・`feature`・`port`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `internal/core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
 
 TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `Core.Update` に渡し、返ってきた `Effect` を実行する。
 
 ### core が知る相手は Port だけ
 
-`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
+`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/internal/editor/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
 
 1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、マルチプレクサのペインか）は UI が決める。
 2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。例外は、文言を訳して返す `Text` だけ。

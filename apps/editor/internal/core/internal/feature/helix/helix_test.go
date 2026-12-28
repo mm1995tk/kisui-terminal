@@ -70,7 +70,7 @@ func key(name string) keys.Key {
 	return keys.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: text, Mod: held, Repeat: false}
 }
 
-// press presses the keys and does what core does of the outcomes that have an
+// press presses the keys and does what editor does of the outcomes that have an
 // answer; the others of the last key are what it gives back.
 func (e *editing) press(names ...string) []Outcome {
 	var left []Outcome
