@@ -1,10 +1,10 @@
 # リリースの流れ
 
-shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一緒に**リリースします。kisui-terminal の nightly（`nightly.yml`）と安定版（`release.yml`）が、同じコミットから `shj` も npm と `shj` だけの GitHub Release に出します。`shj` だけを出すワークフローはありません。起動のしかたと、出すコミットの決め方は、[docs/releasing.md](../../../docs/releasing.md) にあります。
+shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一緒に**リリースします。kisui-terminal の nightly（`nightly.yml`）と安定版（`release.yml`）が、同じコミットから `shj` も npm に出します。`shj` だけの GitHub Release は無く、実行ファイル（`shj-<os>-<cpu>`）と、変わったことの一覧は、kisui-terminal の Release に入ります。`shj` だけを出すワークフローはありません。起動のしかたと、出すコミットの決め方は、[docs/releasing.md](../../../docs/releasing.md) にあります。
 
 `shj` の版は、kisui-terminal の版とは別です（`internal/buildinfo/VERSION`）。kisui-terminal の版より進んでいて、npm では版を戻せないためです。
 
-`shj` の中身（`apps/editor/`・`cmd/shj`・`cmd/shijimi`・`go.mod`・`go.sum`）が前に出したものから変わっていなければ、`shj` は出しません。kisui-terminal だけが出ます。
+`shj` の中身（`apps/editor/`・`cmd/shj`・`cmd/shijimi`・`go.mod`・`go.sum`）が前に出したものから変わっていなければ、`shj` は npm に出しません。kisui-terminal だけが出ます。
 
 ## 名前
 
@@ -12,12 +12,9 @@ shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一�
 
 | もの | 名前 |
 | --- | --- |
-| 安定版のタグと Release | `shj-v<版>` |
+| 安定版のタグ | `shj-v<版>` |
 | 最新のリリースを指すブランチ | `shj-release` |
-| nightly の pre-release とタグ | `shj-nightly` |
 | npm のパッケージ | `shijimi-editor`・`shijimi-editor-nightly`・`shijimi-editor-<os>-<cpu>`（mm1995tk/shijimi-editor から出していたときと同じ） |
-
-shj の Release には、GitHub の「Latest」の印を付けません。kisui-terminal の自動更新が `releases/latest` を見るためです。
 
 ## npm の Trusted Publisher
 
@@ -33,7 +30,7 @@ npm への publish は Trusted Publishing（OIDC）で認証します。npm が�
 
 ## 最初の 1 回
 
-1. 前のリリースのタグ `shj-v0.13.0` を打つ。元の `v0.13.0` のコミットに当たる、このリポジトリの履歴のコミットに付ける。`release.yml` は、このタグからの差分で、`shj` を出すかと変更の一覧を決める。タグが無ければ、何も push せずに止まる。
+1. 前のリリースのタグ `shj-v0.13.0` を打つ。元の `v0.13.0` のコミットに当たる、このリポジトリの履歴のコミットに付ける。`release.yml` は、このタグからの差分で、`shj` を出すかを決める。タグが無ければ、何も push せずに止まる。
 
    ```sh
    git tag shj-v0.13.0 "$(git log --format=%H --grep='Original-commit: mm1995tk/shijimi-editor@134b5282d042095fc042c1065db9874a9e63f206' origin/main)"
@@ -73,22 +70,18 @@ npm への publish は Trusted Publishing（OIDC）で認証します。npm が�
 
 `release.yml` が、`ref` のコミットで kisui-terminal の版と一緒に `VERSION` を上げ、1 つのコミットにします。そのコミットにタグ `v<版>` と `shj-v<版>` を打ち、main に取り込み、main・2 つのタグ・`shj-release` ブランチを一緒に push します。
 
-そのあと `shijimi-editor-release.yml` を呼びます。
-
-1. GitHub Release `shj-v<版>` を作ります。説明は、前のリリースのタグからの、`shj` を変えたコミットの題の一覧です。
-2. OS と CPU ごとの `shj` をビルドし、npm に publish し、GitHub Release にも `shj-<os>-<cpu>` として置きます。
+そのあと `shijimi-editor-release.yml` を呼び、OS と CPU ごとの `shj` をビルドして npm に publish します。
 
 ## nightly でワークフローがすること
 
 `nightly.yml` が、診断を終えたコミットを渡して `shijimi-editor-nightly.yml` を呼びます。
 
 1. 版 `X.Y.Z-nightly.<yyyymmdd>.<sha>` を決めます。`X.Y.Z` は `VERSION` の版（まだ出ていない次の版ではなく、今の版）、日付はコミットの日付（UTC）、`<sha>` は短い形です。`VERSION` は書き換えず、`shj-vX.Y.Z` のタグも打ちません。
-2. pre-release `shj-nightly` の本文の `Commit: <sha>` を読み、そこから `shj` の中身が変わっていなければ、何もせずに成功します（`nightly.yml` の `force` を `true` にすると作り直します）。
+2. npm にある `shijimi-editor-nightly` の版の `<sha>` を読み、そこから `shj` の中身が変わっていなければ、何もせずに成功します（`nightly.yml` の `force` を `true` にすると作り直します）。
 3. OS と CPU ごとの `shj-nightly` をビルドし、npm に publish します。`shijimi-editor-<os>-<cpu>` は安定版と共有なので `--tag nightly` で publish し、`latest` は動かしません。`shijimi-editor-nightly` は nightly 専用なので `--tag latest` で publish し、`npm install -g shijimi-editor-nightly` が毎回の nightly の版を入れるようにします。
-4. pre-release `shj-nightly` を作り直します（タグ `shj-nightly` をそのコミットに付け直し、`shj-nightly-<os>-<cpu>` を assets に置き、本文に版・コミット・日付を書きます）。
 
 nightly 版は安定版と同じプログラムで、ビルド時の `-X …/internal/buildinfo.Channel=nightly` だけが違います。バイナリ名は `shj-nightly`（`shijimi-nightly` も）、設定は `~/.config/shijimi-editor-nightly/`、ソケットのディレクトリも別なので、安定版と並べて入れられます。設定の `[experimental]` の既定値は nightly 版だけ `true` です。Nix では `nix build .#shijimi-editor-nightly` で作ります。
 
 ## 止める
 
-`shj` だけの配布を止めるには、`nightly.yml` と `release.yml` の `shj` のジョブを外します。npm の版と `shj-nightly` の pre-release は残るので、pre-release を消すなら `gh release delete shj-nightly --cleanup-tag` で消します。
+`shj` だけの配布を止めるには、`nightly.yml` と `release.yml` の `shj` のジョブを外します。npm の版は残ります。

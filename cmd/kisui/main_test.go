@@ -61,7 +61,14 @@ func startServe(t *testing.T) (sock string, serve *exec.Cmd) {
 	ended := make(chan struct{})
 	go func() { _ = serve.Wait(); close(ended) }()
 	t.Cleanup(func() { _ = serve.Process.Signal(syscall.SIGTERM); <-ended })
-	servertest.WaitFor(t, "the socket", func() bool { _, err := os.Stat(sock); return err == nil })
+	// The file of the socket is there a moment before the serve listens on it.
+	servertest.WaitFor(t, "the serve to listen", func() bool {
+		c, err := net.Dial("unix", sock)
+		if err == nil {
+			_ = c.Close()
+		}
+		return err == nil
+	})
 	return sock, serve
 }
 

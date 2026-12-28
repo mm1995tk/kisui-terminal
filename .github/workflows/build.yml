@@ -13,7 +13,8 @@ name: kisui-terminal を作って Release に上げる
 #   updater は同じ pre-release の latest.json を見る。名前と identifier が違うので、普通の版と並べて入れられる。
 # - どちらの Release にも、リモートに入れる kisui-<os>-<cpu> と shj-<os>-<cpu>（nightly は kisui-nightly-…）と SHA256SUMS を
 #   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/editor/ から作る（apps/editor/packaging/build-shj.sh）。
-#   shj だけの Release と npm（shijimi-editor-release.yml・shijimi-editor-nightly.yml）は、同じ release.yml・nightly.yml が別に出す。Release の説明にその版を書く。
+#   shj の npm（shijimi-editor-release.yml・shijimi-editor-nightly.yml）は、同じ release.yml・nightly.yml が別に出す。shj だけの Release は無い。
+# - Release の説明は、GitHub が自動で作る PR の一覧（What's Changed）と、同梱した shj の版。
 # - 自動更新を持つのは、ここで作る .dmg（.app.tar.gz）だけ（cargo の feature updater）。Nix で作る版は持たない。
 #
 # 上げるもの（<名前> は kisui-terminal か kisui-terminal-nightly）:
@@ -46,6 +47,10 @@ on:
         description: "空なら普通の版、nightly なら nightly 版"
         type: string
         default: ""
+      previous:
+        description: "前に公開した Release のタグ。説明の PR の一覧は、ここから作る。空なら GitHub に任せる"
+        type: string
+        required: true
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE:
         required: true
@@ -260,6 +265,7 @@ jobs:
           SHJ_VERSION: ${{ needs.remote.outputs.shj_version }}
           REF: ${{ inputs.ref }}
           CHANNEL: ${{ inputs.channel }}
+          PREVIOUS: ${{ inputs.previous }}
         run: |
           cd "$RUNNER_TEMP/assets"
           name=kisui-terminal
@@ -280,15 +286,39 @@ jobs:
               "darwin-aarch64": $mac
             }}' > latest.json
           cat latest.json
-          # Release を用意する。説明には同梱した shj の版を書く。
-          # nightly.yml は最後の「Commit:」の行で前の nightly を見分けるので、形を変えない
-          {
-            echo "- kisui-terminal の版: \`$VERSION\`"
-            echo "- 同梱した shj の版: \`$SHJ_VERSION\`（同じコミットの apps/editor/ から作ったもの）"
-            echo "- コミット: https://github.com/$GITHUB_REPOSITORY/commit/$REF"
-            echo
-            echo "Commit: $REF"
-          } > "$RUNNER_TEMP/notes.md"
+          # 説明を作る。nightly.yml は最後の「Commit:」の行で前の nightly を見分けるので、形を変えない。
+          # nightly は、作り直す前（下で消す前）のタグ nightly が前のコミットを指しているので、そこからの一覧を作る。
+          # 同じコミットを作り直すとき（force）は、一覧が空になるので、今の説明をそのまま使う
+          old=""
+          if [ "$CHANNEL" = nightly ]; then
+            old=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null | tr -d '\r' || true)
+          fi
+          if grep -qx "Commit: $REF" <<<"$old"; then
+            printf '%s\n' "$old" > "$RUNNER_TEMP/notes.md"
+          else
+            args=(-f tag_name="v$VERSION" -f target_commitish="$REF")
+            # 前の版が無ければ（最初の実行・手で消した）、始まりは GitHub に任せる
+            if [ -n "$PREVIOUS" ] && base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIOUS" --jq .sha); then
+              args+=(-f previous_tag_name="$PREVIOUS")
+            else
+              base=""
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body > "$RUNNER_TEMP/changes.md"
+            if [ "$CHANNEL" = nightly ]; then
+              # 差分へのリンクは、付け直すタグや無いタグ（v<nightly の版>）でなく、コミットを指す
+              sed -i '/^\*\*Full Changelog\*\*/d' "$RUNNER_TEMP/changes.md"
+              if [ -n "$base" ]; then
+                echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$base...$REF" >> "$RUNNER_TEMP/changes.md"
+              fi
+            fi
+            {
+              cat "$RUNNER_TEMP/changes.md"
+              echo
+              echo "同梱した shijimi-editor（\`shj\`）の版: \`$SHJ_VERSION\`"
+              echo
+              echo "Commit: $REF"
+            } > "$RUNNER_TEMP/notes.md"
+          fi
           if [ "$CHANNEL" = nightly ]; then
             # nightly の pre-release は作り直す（古い assets を残さず、タグはそのコミットに付け直す）
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -297,7 +327,7 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REF" --prerelease \
               --title "kisui-terminal nightly ($VERSION)" --notes-file "$RUNNER_TEMP/notes.md"
           elif ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # 自動更新は releases/latest を見る。このリポジトリには shj の Release（shj-v<版>）もあるので、Latest の印を明示する
+            # 自動更新は releases/latest を見るので、Latest の印を明示する
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REF" --latest \
               --title "kisui-terminal v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
