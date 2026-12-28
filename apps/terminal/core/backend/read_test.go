@@ -46,6 +46,7 @@ func TestReadScreenTimeout(t *testing.T) {
 		},
 		mgr:     nil,
 		pid:     0,
+		prog:    nil,
 		ptmx:    nil,
 		cmd:     nil,
 		process: nil,
