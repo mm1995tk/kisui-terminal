@@ -5,20 +5,21 @@
 Run one of the following.
 
 ```sh
-nix run github:mm1995tk/shijimi-editor/release   # run it right away without installing
-nix profile install github:mm1995tk/shijimi-editor/release
-go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest      # installs the shj command
-go install github.com/mm1995tk/shijimi-editor/cmd/shijimi@latest  # installs the same thing as shijimi
-npm install -g shijimi-editor                                     # installs both shj and shijimi (Linux, and macOS on Apple silicon)
+nix run github:mm1995tk/kisui-terminal/shj-release#shijimi-editor   # run it right away without installing
+nix profile install github:mm1995tk/kisui-terminal/shj-release#shijimi-editor
+go install github.com/mm1995tk/kisui-terminal/cmd/shj@shj-release      # installs the shj command
+go install github.com/mm1995tk/kisui-terminal/cmd/shijimi@shj-release  # installs the same thing as shijimi
+npm install -g shijimi-editor                                          # installs both shj and shijimi (Linux, and macOS on Apple silicon)
 ```
 
-All of them get the latest release: the Nix commands follow the `release` branch, `go install` takes the newest tag, and npm takes the binaries published at release time. Unreleased changes on `main` are not included.
+All of them get the latest release: the Nix commands and `go install` follow the `shj-release` branch, and npm takes the binaries published at release time. Unreleased changes on `main` are not included.
 
-To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` ([Configuration files](config.md#nightly-build)), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm and a GitHub pre-release are planned.
+To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` ([Configuration files](config.md#nightly-build)), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day.
 
 ```sh
-nix run github:mm1995tk/shijimi-editor#shj-nightly
-nix profile install github:mm1995tk/shijimi-editor#shj-nightly
+nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+nix profile install github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+npm install -g shijimi-editor-nightly   # Linux, and macOS on Apple silicon
 ```
 
 To install it with home-manager, see [Nix and home-manager](nix.md).
