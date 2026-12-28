@@ -370,6 +370,26 @@ mod platform {
         })
     }
 
+    /// Window の中身（webview の入った view）を外している間に `swap`（Window のクラスを替える）を行い、中身を戻す。
+    ///
+    /// WebKit は、webview が Window に入っている間、Window の値を KVO で見張る。KVO は、見張られている物のクラスを、自分の作った
+    /// 子クラスに替えて印にするので、そのまま別のクラスに替えると、見張りの登録が無かったことになる。すると、webview を壊すときに
+    /// 見張りを外せず、例外（`NSRangeException`）でアプリが落ちる（Main Window を閉じたとき。`close`）。中身を外すと WebKit は見張りをやめ、
+    /// 戻すと、替えたあとのクラスで見張り直す。
+    fn without_content(win: &NSWindow, swap: impl FnOnce()) {
+        let content = win.contentView();
+        let first = win.firstResponder();
+        win.setContentView(None);
+        let class = AsRef::<AnyObject>::as_ref(win).class().name();
+        if class.to_bytes().starts_with(b"NSKVONotifying_") {
+            eprintln!("kisui-terminal: the clipboard history window is still observed ({class:?})");
+        }
+        swap();
+        win.setContentView(content.as_deref());
+        // 外すと、キーを受ける view が Window に戻る
+        win.makeFirstResponder(first.as_deref());
+    }
+
     /// Window を NSPanel（NonactivatingPanel）に替え、全画面のアプリの上にも出せるようにする（#196）。
     /// tauri（tao）が作るのは NSWindow なので、実行時に NSPanel の子クラスへ替える。メインスレッドで呼ぶ。
     ///
@@ -388,8 +408,10 @@ mod platform {
             debug_assert!(
                 panel_class().instance_size() <= (*ptr.cast::<AnyObject>()).class().instance_size()
             );
-            ffi::object_setClass(ptr.cast::<AnyObject>(), panel_class());
             let win: &NSWindow = &*ptr.cast::<NSWindow>();
+            without_content(win, || {
+                ffi::object_setClass(ptr.cast::<AnyObject>(), panel_class());
+            });
             win.setStyleMask(win.styleMask() | NSWindowStyleMask::NonactivatingPanel);
             std::mem::forget(objc2::Message::retain(win));
             let panel: &NSPanel = &*ptr.cast::<NSPanel>();
