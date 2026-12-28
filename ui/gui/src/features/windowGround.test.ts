@@ -174,6 +174,21 @@ describe("面を殻に送る時", () => {
     });
   });
 
+  it("1 ピクセルに満たない動きは、落ち着いてから送る", () => {
+    withSender((measured, sent) => {
+      measured(200, 800);
+      mock.timers.tick(SETTLE_MS);
+      sent.length = 0;
+      for (const h of [201.5, 202.1, 202.4]) measured(h, 800);
+      assert.deepEqual(sent, [[201.5, 800]]);
+      mock.timers.tick(SETTLE_MS);
+      assert.deepEqual(sent, [
+        [201.5, 800],
+        [202.4, 800],
+      ]);
+    });
+  });
+
   it("止めたあとは、待っている分も送らない", () => {
     withSender((measured, sent, stop) => {
       measured(200, 800);

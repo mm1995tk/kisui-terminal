@@ -81,6 +81,7 @@ export const SETTLE_MS = 150;
  * Window の大きさだけが変わった間は、殻が面を同じ割合で伸び縮みさせている（page_frame.rs）ので送らず、落ち着いてから 1 回だけ送る。
  * 毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる。大きさが変わる間、殻は面を、画面の描き直しを待つ形（はみ出さない広さ）で
  * 置くので、変わったあとは、途中で何を送っていても、落ち着いたら必ずもう 1 回送る。
+ * 送ってある場所からの動きが 1 ピクセルに満たないときも、すぐには送らず、落ち着いてから送る。
  */
 export function createPlateSender(
   send: (list: readonly PlateRect[], vw: number, vh: number) => void,
@@ -116,7 +117,7 @@ export function createPlateSender(
         !kept.every((n, i) => Math.abs(n - settled[i]!) < 1)
       )
         deliver();
-      if (!moved) return;
+      if (now === sent && !moved) return;
       later = setTimeout(() => {
         moved = false;
         deliver();
