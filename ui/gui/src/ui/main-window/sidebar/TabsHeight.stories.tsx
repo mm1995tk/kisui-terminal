@@ -4,6 +4,7 @@
 import { createSignal, For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
+import "../../../panes/pane-grid.css";
 import "./sidebar.css";
 
 const TABS = [
@@ -104,27 +105,28 @@ function Column(props: {
                 </For>
               </ul>
               <div class="panes">
-                <div class="tabs-border">
-                  <div
-                    class="tabs-resizer"
-                    aria-hidden="true"
-                    onPointerDown={drag}
-                    onDblClick={() => setPct(undefined)}
-                  />
-                </div>
-                <div class="app-side">
-                  <ul
-                    style={{
-                      margin: "0",
-                      padding: "6px 8px",
-                      "list-style": "none",
-                      "white-space": "pre",
-                    }}
-                  >
-                    <For each={FILES}>
-                      {(f) => <li style={{ padding: "2px 0" }}>{f}</li>}
-                    </For>
-                  </ul>
+                <div
+                  class="pane-bar tabs-resizer"
+                  data-dir="down"
+                  aria-hidden="true"
+                  onPointerDown={drag}
+                  onDblClick={() => setPct(undefined)}
+                />
+                <div class="side-panel">
+                  <div class="app-side">
+                    <ul
+                      style={{
+                        margin: "0",
+                        padding: "6px 8px",
+                        "list-style": "none",
+                        "white-space": "pre",
+                      }}
+                    >
+                      <For each={FILES}>
+                        {(f) => <li style={{ padding: "2px 0" }}>{f}</li>}
+                      </For>
+                    </ul>
+                  </div>
                 </div>
               </div>
             </li>

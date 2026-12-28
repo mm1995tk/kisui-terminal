@@ -5,7 +5,8 @@ import { createEffect, onCleanup, Show, type JSX } from "solid-js";
 import {
   barGrowth,
   settledPlace,
-  SIDEBAR_GROWTH,
+  sideHeadGrowth,
+  sidebarGrowth,
   type PlateRect,
 } from "../../../features/windowGround.ts";
 import { Glass } from "#ui-kit/components/Glass.tsx";
@@ -16,8 +17,25 @@ import "./window-ground.css";
 /** Window の大きさが変わり終わったと見るまでの時間（ミリ秒） */
 const SETTLE_MS = 150;
 
+/**
+ * サイドバーを上下 2 枚の面に分けている間、Window の高さの変わった分のうち、上の面が受ける割合。分けていなければ 1。
+ * タブの段は、高さを境目で決めているか、上限まで使っていれば、決めた割合で伸び、そうでなければ中身の高さのまま（sidebar.css）。
+ */
+function upperShare(app: HTMLElement | null): number {
+  const rows = app?.querySelector<HTMLElement>(
+    ".sidebar-column:not([data-switching]) .band-item[data-sections] > .tab-rows",
+  );
+  if (!app || !rows) return 1;
+  const filled =
+    app.dataset.tabsFixed !== undefined ||
+    rows.scrollHeight > rows.clientHeight;
+  return filled ? Number(app.style.getPropertyValue("--tabs-h")) / 100 : 0;
+}
+
 /** 帯 bar の、Window の大きさが変わったときの変わり方。 */
 function growthOf(bar: HTMLElement) {
+  if (bar.closest(".sidebar-column"))
+    return sideHeadGrowth(upperShare(bar.closest<HTMLElement>(".app")));
   const pane = bar.closest<HTMLElement>(".pane");
   const grid = bar.closest<HTMLElement>(".pane-grid");
   // プロキシのパネルを開いている間は、パネルの分だけ少ない
@@ -29,8 +47,12 @@ function growthOf(bar: HTMLElement) {
   );
 }
 
-/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（ui/gui/src/panes/pane-grid.css）。 */
+/**
+ * 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（ui/gui/src/panes/pane-grid.css）。
+ * サイドバーの下の面は、Workspace switcher を開いている間は隠れる（switcher.css）。
+ */
 function seen(bar: HTMLElement): boolean {
+  if (bar.closest(".sidebar-column[data-switching]")) return false;
   const pane = bar.closest(".pane");
   return (
     getComputedStyle(bar).visibility === "visible" &&
@@ -76,7 +98,7 @@ export function WindowGround(props: {
     const rectOf = (el: HTMLElement, top: boolean): PlateRect[] => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return [];
-      const corner = top ? (el.closest(".pane") ?? el) : el;
+      const corner = top ? (el.closest(".pane, .side-panel") ?? el) : el;
       return [
         {
           x: r.left * z,
@@ -85,7 +107,9 @@ export function WindowGround(props: {
           h: r.height * z,
           r: parseFloat(getComputedStyle(corner).borderTopLeftRadius) * z,
           top,
-          grow: top ? growthOf(el) : SIDEBAR_GROWTH,
+          grow: top
+            ? growthOf(el)
+            : sidebarGrowth(upperShare(root.parentElement)),
         },
       ];
     };
@@ -124,6 +148,9 @@ export function WindowGround(props: {
     const sizes = new ResizeObserver(measure);
     const places = new MutationObserver(measure);
     for (const el of [root, ...plates, ...bars]) sizes.observe(el);
+    // サイドバーの下の面の帯は、Workspace switcher を開け閉めすると、隠れる・出る
+    const column = root.parentElement?.querySelector(".sidebar-column");
+    if (column) places.observe(column, { attributeFilter: ["data-switching"] });
     for (const bar of bars) {
       const pane = bar.closest(".pane");
       const grid = bar.closest(".pane-grid");

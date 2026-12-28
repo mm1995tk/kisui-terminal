@@ -1,4 +1,4 @@
-/* 左の一覧（D1）。リキッドグラスの面（modules/window-ground/）の上に置く。面・縁・字の色は glass.css が決め、ここでは描かない。
+/* 左の一覧（D1）。リキッドグラスの面（modules/window-ground/）の上に置く（App が出すものだけは、下の別の面 .side-panel）。面・縁・字の色は glass.css が決め、ここでは描かない。
    マシンごとの色（D4）は --machine-color。Sidebar.tsx が帯（.band-item）の style に入れる（決め方は colors.ts）。
    上下の固定（D3）は Sidebar.tsx の説明のとおり、sticky と要素の組み方で決める。
    一覧（.sidebar）はスクロールし、フォーカスしている Workspace band だけを出す（#283）。
@@ -111,7 +111,6 @@
 .sidebar[data-sections] {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 .sidebar[data-sections] > .bands {
   display: flex;
@@ -140,48 +139,53 @@
 .app[data-tabs-fixed] .band-item[data-sections] > .tab-rows {
   height: calc(var(--tabs-h, 40) * 1%);
 }
-/* App が描く場所を入れる所。タブの段の残りを使う */
+/* 上下 2 枚の面。上（ワークスペース名とタブの一覧）はリキッドグラスで、Window の地が描く（window-ground.css）。下（.side-panel）は、右の Pane と同じ
+   不透明なダークの地・縁・影・角。間は、Pane どうしと同じ --pane-gap。
+   下の面の影と、すき間のつまみが切れないよう、はみ出しを切らない（ずれて重なる間だけ、.sidebar-tabs が切る） */
+.sidebar-column:not([data-switching]) > .sidebar-tabs:has(.panes),
+.sidebar[data-sections] {
+  overflow: visible;
+}
+/* 下の面を入れる所。タブの段の残りを使う。右の Pane と同じ寸法で描けるように、一覧の倍率（zoom: 0.92）を打ち消す（1 / 0.92） */
 .panes {
+  zoom: 1.0869565;
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
+  margin-top: var(--pane-gap);
 }
-/* 段の区切りは、目立たない細い線に、真ん中の短い棒（accent。いつも見せる）を足したもの（#303）。
-   線は .app-side の border-top、棒はつまみの ::after */
-.tabs-resizer::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  width: 28px;
-  height: 4px;
-  margin-left: -14px;
-  border-radius: var(--radius-4);
-  background: var(--color-accent);
-  pointer-events: none;
-}
-/* 段の境目をつかむ所（高さ 0 の帯に、上下に 3px ずつはみ出すつまみを重ねる） */
-.tabs-border {
-  position: relative;
-  z-index: 103;
-  flex: none;
-  height: 0;
-}
+/* 境目のつまみ。見た目は Pane どうしの Pane border と同じ（pane-grid.css の .pane-bar）で、当たりはすき間いっぱい（狭くても 6px） */
 .tabs-resizer {
-  position: absolute;
-  top: -3px;
+  --grip: max(6px, var(--pane-gap));
+  top: calc((var(--pane-gap) + var(--grip)) / -2);
   right: 0;
   left: 0;
-  height: 6px;
-  cursor: row-resize;
-  touch-action: none;
+  height: var(--grip);
 }
-/* 線は .app-side の上の 1px（つまみの上から 3px〜4px）。棒はその真ん中 */
-.tabs-resizer::after {
-  top: 1.5px;
-}
-.app[data-lit-tabs] .tabs-resizer {
+.app[data-lit-tabs] .tabs-resizer::before {
   background: var(--machine-color, var(--color-accent-text));
+}
+.side-panel {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--sidebar-radius);
+  box-shadow: var(--shadow-pane);
+}
+.side-panel::before {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  content: "";
+  border-radius: inherit;
+  box-shadow: var(--shadow-pane-rim);
+  pointer-events: none;
 }
 /* 段に分けないとき、一覧がスクロールする。タブの行が上に固定したヘッダーに隠れないようにする */
 .sidebar:not([data-sections]) .tab-row {
@@ -620,46 +624,14 @@ button.tab-main > .tab-l1 {
   min-width: 0;
   min-height: 0;
 }
-/* タブとの間に、目立たない細い線を 1 本だけ引く。左右は、面の角の丸みにかからないように空ける */
+/* 地は、右の Pane と同じ（いつもダーク。theme.css）。中身は、サイドバーのほかの一覧と同じ倍率で描く */
 .app-side {
+  zoom: 0.92;
   overflow: hidden;
-  margin: 0 14px;
-  padding-top: 8px;
-  border-top: 1px solid var(--glass-line);
+  background: var(--color-bg);
+  text-shadow: none;
 }
-/* App が自分の色の地を敷くとき（data-own-ground。shj のファイルツリー）は、面の中に、角の丸い板として置く。線は引かず、板の縁で分ける。
-   余白と角の丸みは、一覧の倍率（zoom）で割る */
-.app-side:has([data-own-ground]) {
-  --inset: calc(var(--plate-pad) / 0.92);
-  margin: 8px var(--inset) var(--inset);
-  padding-top: 0;
-  border-top: 0;
-  border-radius: calc(
-    max(0px, var(--sidebar-radius) - var(--plate-pad)) / 0.92
-  );
-}
-/* App が出すものの上の見出し（SideHead.tsx）。タブとの間の線は、見出しの上に引き、見出しと App が描くものの間には引かない */
-.side-head {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  align-items: center;
-  height: 24px;
-  margin: 0 14px;
-  padding-top: 8px;
-  border-top: 1px solid var(--glass-line);
-  font-size: var(--text-caption);
-  white-space: nowrap;
-}
-.side-head + .app-side {
-  margin-top: 0;
-  padding-top: 6px;
-  border-top: 0;
-}
-.side-head + .app-side:has([data-own-ground]) {
-  margin-top: 8px;
-  padding-top: 0;
-}
+/* 下の面の上の見出し（SideHead.tsx）。形は Pane の上の端の帯（pane-head.css）と同じ */
 .side-head-spots {
   flex: none;
   fill: none;

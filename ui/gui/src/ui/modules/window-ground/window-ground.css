@@ -62,6 +62,13 @@ html[data-ground="desktop"] .window-ground-blur {
   width: calc(var(--sidebar-w-eff) + var(--plate-extend));
   transition: --plate-extend var(--switcher-move);
 }
+/* サイドバーを上下 2 枚の面に分けている間（--side-lower-h は、下の面の高さ。sidebar/Panes.tsx が入れる）は、上の面だけに敷く。
+   Workspace switcher を開いている間は、1 枚に戻し、一覧が高さを全部使う */
+.app[style*="--side-lower-h"]:not(:has(> .sidebar-column[data-switching]))
+  > .window-ground
+  > [data-at="sidebar"] {
+  bottom: calc(var(--window-edge) + var(--side-lower-h) + var(--pane-gap));
+}
 .app[data-sidebar="closed"] > .window-ground > [data-at="sidebar"] {
   display: none;
 }
