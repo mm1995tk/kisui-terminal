@@ -6,22 +6,27 @@ import {
   textOf,
   trimEnd,
 } from "../../features/listParts.ts";
-import { listsOf } from "../../features/popups.ts";
+import { listsOf, moreOf } from "../../features/popups.ts";
 import {
   never,
   type About,
   type Grave,
   type ListItem,
   type Popup,
+  type TextView,
 } from "../../features/wire.ts";
 import { FieldView } from "../FieldView.tsx";
 import { FileIcon, Icon, type IconName } from "../Icon.tsx";
 import { Keys } from "../Keys.tsx";
-import { Kind, Matched, Rows } from "./parts.tsx";
+import { PopupText } from "../PopupText.tsx";
+import { Foot, keysOf, Kind, Matched, Rows } from "./parts.tsx";
 
 /** 選ぶ画面：入力欄と、合った項目。問いのときは、入力欄だけ。 */
 export function Palette(props: { popup: Popup }): JSX.Element {
   const list = () => listsOf(props.popup.body)[0];
+  /** 選んでいる項目の全文 */
+  const text = () =>
+    props.popup.body?.find((v): v is TextView => v.kind === "text");
   const asked = () => props.popup.fields?.[0];
   /** 操作を選んでいる（先頭が ">"）。">" は、絵で出す */
   const command = () => {
@@ -59,6 +64,16 @@ export function Palette(props: { popup: Popup }): JSX.Element {
           />
         )}
       </Show>
+      <Show when={text()}>
+        {(v) => (
+          <>
+            <div class="ed-reading ed-preview ed-picked">
+              <PopupText view={v()} />
+            </div>
+            <Foot items={keysOf(props.popup)} end={moreOf(v())} />
+          </>
+        )}
+      </Show>
     </>
   );
 }
@@ -81,6 +96,13 @@ function graveIcon(grave: Exclude<Grave, "">): IconName {
 function PaletteRow(props: { item: ListItem }): JSX.Element {
   const about = (): About => props.item.about ?? {};
   const parts = () => splitAt(props.item.label, about().lead ?? 0);
+  /** ヤンクした所と、いつか */
+  const from = () => {
+    const { path, line, when } = about();
+    return [path && `${pathParts(path).name}:${line}`, when]
+      .filter(Boolean)
+      .join("   ");
+  };
   const detail = () => textOf(props.item.detail).trim();
   return (
     <>
@@ -91,11 +113,14 @@ function PaletteRow(props: { item: ListItem }): JSX.Element {
           )}
         </Match>
         <Match when={about().kind}>{(k) => <Kind kind={k()} />}</Match>
-        <Match when={about().path}>
+        <Match when={!about().code && about().path}>
           {(p) => <FileIcon name={pathParts(p()).name} />}
         </Match>
       </Switch>
-      <Matched class="ed-name" spans={parts()[1]} />
+      <Matched
+        class={about().code ? "ed-name ed-mono" : "ed-name"}
+        spans={parts()[1]}
+      />
       <Show
         when={parts()[0].length > 0}
         fallback={<span class="ed-sub">{about().in}</span>}
@@ -108,6 +133,9 @@ function PaletteRow(props: { item: ListItem }): JSX.Element {
             <Keys text={detail()} />
           </Match>
           <Match when={!props.item.about}>{detail()}</Match>
+          <Match when={about().code}>
+            <span class="ed-from">{from()}</span>
+          </Match>
           <Match when={!about().grave && about().line}>{about().line}</Match>
         </Switch>
       </span>

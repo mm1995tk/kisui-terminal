@@ -19,10 +19,11 @@ type Palette struct {
 	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
 	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
 	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
+	yanks    *yankList                          // the texts of the rows, while they are those of the history of yanks
 }
 
 func newPalette(text func(msg.Msg) string) *Palette {
-	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil, onWanted: nil}
+	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil, onWanted: nil, yanks: nil}
 	return &p
 }
 
@@ -30,12 +31,14 @@ func newPalette(text func(msg.Msg) string) *Palette {
 // typed in: Space f, or with ">" the command palette.
 func (p *Palette) Show(root, initial string) []Effect {
 	p.State.Show(root, initial)
+	p.yanks = nil
 	return nil
 }
 
 // Ask opens the palette as a question; onSubmit receives what is entered.
 func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Effect) []Effect {
 	p.State.Ask(prompt, initial)
+	p.yanks = nil
 	p.onSubmit = onSubmit
 	return nil
 }
@@ -44,7 +47,7 @@ func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Ef
 // items.
 func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Effect) []Effect {
 	p.State.Pick(title, items)
-	p.OnPick = onPick
+	p.OnPick, p.yanks = onPick, nil
 	return nil
 }
 
@@ -52,7 +55,7 @@ func (p *Palette) Pick(title msg.Msg, items []PaletteItem, onPick func(int) []Ef
 // lspui.Relist): onWanted asks it for the rows that match the input.
 func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted func(lspui.SymbolsWanted) []Effect) []Effect {
 	p.State.PickLive(title)
-	p.OnPick, p.onWanted = onPick, onWanted
+	p.OnPick, p.onWanted, p.yanks = onPick, onWanted, nil
 	return nil
 }
 
@@ -62,7 +65,9 @@ func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case palette.Picked:
-			if a.Pal.OnPick != nil {
+			if y := a.Pal.yanks; y != nil {
+				effs = append(effs, a.pickYank(y.list[o.Index], o.Key)...)
+			} else if a.Pal.OnPick != nil {
 				effs = append(effs, a.Pal.OnPick(o.Index)...)
 			}
 		case palette.Answered:
@@ -112,6 +117,9 @@ func (a *Core) paletteCommands() []palette.Command {
 
 // paletteInput passes a key or a paste to the open palette.
 func (a *Core) paletteInput(in keys.Event) []Effect {
+	if k, ok := in.(keys.Key); ok && a.Pal.yanks.page(k.String()) {
+		return nil
+	}
 	return a.paletteDid(a.Pal.Take(a.pasted(in), a.paletteCommands()))
 }
 
@@ -122,5 +130,6 @@ func (a *Core) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
 func (a *Core) fitPalette() {
 	if a.Pal.Open {
 		a.Pal.Fit(a.paletteCommands(), a.PaletteWidth())
+		a.fitYanks()
 	}
 }

@@ -70,6 +70,12 @@ func (s *State) Begun() bool { return s.Pending != "" || s.count > 0 }
 // Forget drops the keys and the count typed of a command not finished yet.
 func (s *State) Forget() { s.Pending, s.count = "", 0 }
 
+// take puts text, which was at at, in the register.
+func (s *State) take(text string, at buffer.Pos) []Outcome {
+	s.Register = text
+	return []Outcome{Yanked{Text: text, At: at}}
+}
+
 // CursorCell is where a cursor is drawn: Helix draws it on the last
 // selected character when the selection extends forwards.
 func (s *State) CursorCell(b *buffer.Buffer, anchor *buffer.Pos, cur buffer.Pos) buffer.Pos {

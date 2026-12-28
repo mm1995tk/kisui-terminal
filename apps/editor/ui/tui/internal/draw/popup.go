@@ -154,6 +154,9 @@ func panel(p core.Popup, w, h int, m margins) []string {
 					below = len(l.Items) + 3 // the blank rows around it, and the hint
 				}
 			}
+			if i > 0 { // the text of the item selected in the list above it
+				out = append(out, blank)
+			}
 			rows := panelText(v, w, m)
 			rows = rows[:core.Clamp(h-len(out)-below, 0, len(rows))]
 			out = append(out, rows...)

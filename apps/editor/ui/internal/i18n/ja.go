@@ -585,6 +585,7 @@ var ja = map[string]string{
 	"space.grep":                "Search in files",
 	"space.openfile":            "Open file",
 	"space.pasteafter":          "Paste (after)",
+	"space.yanks":               "Yank history",
 	"space.pastebefore":         "Paste (before)",
 	"space.preview":             "Toggle preview",
 	"space.rename":              "Rename",
@@ -711,4 +712,10 @@ var ja = map[string]string{
 	"trust.trusted":             "%s を信頼しました",
 	"trust.err.save":            "信頼したフォルダを保存できませんでした: %v",
 	"trust.cmd.restricted":      "このフォルダは信頼していないので、このコマンドは動かしません（Space o f で信頼できます）",
+	"yank.keys":                 "Enter:paste after  Shift+Enter:paste before  Ctrl+Y:copy  Esc:cancel",
+	"yank.keys.scroll":          "PgUp/PgDn:scroll",
+	"yank.more":                 "+%d 行",
+	"yank.more.one":             "+1 行",
+	"yank.none":                 "まだ何もヤンクしていません",
+	"yank.title":                "Yank history",
 }

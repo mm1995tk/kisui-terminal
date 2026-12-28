@@ -387,6 +387,21 @@
   width: 620px;
 }
 
+/* 選んだ項目の全文。選び直しても下の案内が動かないように、高さを決めておく */
+.ed-frame > .ed-picked {
+  flex: none;
+  height: calc(10 * var(--ed-row));
+}
+
+.ed-from {
+  white-space: pre;
+}
+
+/* 全文も出すときは、コードの幅に合わせて広げる */
+.ed-frame[data-name="palette"]:has(> .ed-picked) {
+  width: 760px;
+}
+
 .ed-ask-line {
   display: flex;
   gap: 10px;

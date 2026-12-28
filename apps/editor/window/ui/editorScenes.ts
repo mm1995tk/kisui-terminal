@@ -1020,7 +1020,129 @@ const point: Popup = {
   ],
 };
 
+/** ヤンクの履歴の 1 件：1 行目、残りの行の数、取った所、いつ。 */
+const yanked = (
+  first: string,
+  more: number,
+  path: string,
+  line: number,
+  ago: string,
+): ListItem => ({
+  label: code(first, 0).t ?? [],
+  detail: [{ s: `${path}:${line}  ${ago}`, fg: "lineno" }],
+  about: {
+    path: `apps/editor/core/${path}`,
+    line,
+    in: more > 0 ? `+${more} 行` : "",
+    code: true,
+    when: ago,
+  },
+});
+const yankItems: ListItem[] = [
+  yanked(
+    "a.jumps = a.jumps[:min(a.jumpIdx, len(a.jumps))]",
+    0,
+    "jumplist.go",
+    37,
+    "今",
+  ),
+  yanked(
+    "func (a *Core) curLoc() (jumpLoc, bool) {",
+    6,
+    "jumplist.go",
+    21,
+    "1 分前",
+  ),
+  yanked("jumpLoc", 0, "jumplist.go", 14, "3 分前"),
+  yanked(
+    '"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"',
+    0,
+    "jumplist.go",
+    7,
+    "5 分前",
+  ),
+  yanked(
+    "items[i] = PaletteItem{Label: msg.S(fmt.Sprintf(",
+    0,
+    "mark.go",
+    591,
+    "12 分前",
+  ),
+  yanked("// maxJumps caps the jump list.", 1, "jumplist.go", 10, "20 分前"),
+];
+const yanks: Popup = {
+  name: "palette",
+  at: place("top"),
+  fields: [
+    {
+      label: " Yank history > ",
+      text: "",
+      cursor: 0,
+      placeholder: "Filter",
+      focused: true,
+      rows: 1,
+    },
+  ],
+  body: [
+    {
+      kind: "list",
+      active: 1,
+      top: 0,
+      total: yankItems.length,
+      items: yankItems,
+    },
+    {
+      kind: "text",
+      id: "",
+      top: 0,
+      total: 7,
+      lines: [
+        "func (a *Core) curLoc() (jumpLoc, bool) {",
+        "    t := a.CurText()",
+        '    if t == nil || t.Buf.Path == "" {',
+        "        return jumpLoc{}, false",
+        "    }",
+        "    return jumpLoc{t.Buf.Path, t.Buf.Cur.Row, t.Buf.Cur.Col}, true",
+        "}",
+      ].map((l, i) => code(l, i)),
+    },
+  ],
+  keys: [
+    { key: "Enter", name: "paste after" },
+    { key: "Shift+Enter", name: "paste before" },
+    { key: "Ctrl+Y", name: "copy" },
+    { key: "Esc", name: "cancel" },
+  ],
+};
+/** Space を押したときの案内。 */
+const SPACE =
+  "f Open file,b Buffers and files…,/ Search in files,e File tree,t Terminal,m Toggle preview,a Send to agent,y Copy,p Paste (after),P Paste (before),r Yank history,l LSP…,k Marks…,g Diff mode…,w Window (split)…,o Settings…,q Quit,? Command list".split(
+    ",",
+  );
+const space: Popup = {
+  name: "menu",
+  at: place("corner"),
+  title: " Space",
+  from: { key: "Space", name: "" },
+  body: [
+    {
+      kind: "list",
+      active: -1,
+      top: 0,
+      total: SPACE.length,
+      flow: "grid",
+      items: SPACE.map((s) => ({
+        key: s[0]!,
+        label: [{ s: s.slice(2).replace("…", "") }],
+        group: s.endsWith("…"),
+      })),
+    },
+  ],
+};
+
 export const POPUPS = {
+  yanks,
+  space,
   completion,
   hover,
   signature,

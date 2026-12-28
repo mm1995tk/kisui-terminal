@@ -250,6 +250,7 @@ mermaid の図は [mermaid-cli](https://github.com/mermaid-js/mermaid-cli)（`mm
 | `Space m` | Markdown プレビューの切替（並べて表示 → 全幅 → 閉じる） |
 | `Space a` | 現在の文脈をエージェントへ送る |
 | `Space y` `Space p` `Space P` | システムのクリップボードへコピー / 貼り付け（後ろ / 前） |
+| `Space r` | ヤンクの履歴から選んで貼り付ける（`Enter` 後ろ、`Shift+Enter` 前、`Ctrl+Y` クリップボードへコピー） |
 | `Space l` | LSP: `r` 名前の変更、`.` コードアクション（診断のヒントを適用する）、`s` / `S` シンボル一覧（ファイル内 / プロジェクト全体）、`d` 診断の一覧、`f` 整形、`p` 引数の案内、`R` 言語サーバーを再起動 |
 | `Space k` | エージェントの印（`shj mark`）: `n` / `p` 次 / 前の印（`]m` / `[m` と同じ）、`d` カーソルの行の印を消す（見た）、`D` ファイルの印を全部消す、`l` 印の一覧 |
 | `Space g` | 差分モード: `p` 比較元をプルリクエストの base にして開く / 閉じる、`h` 比較元を `HEAD` にして開く / 閉じる、`x` 比べるものを切り替える（PR の base ← 作業ツリー → PR の base ← `HEAD` → `HEAD` ← 作業ツリー）、`c` CHANGES へ移動 |

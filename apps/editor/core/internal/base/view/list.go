@@ -43,6 +43,8 @@ type About struct {
 	Lead  int    // Label の先頭の、場所（フォルダか、ファイルと行）を言う文字の数（rune）
 	In    string // 名前に添える所：フォルダ、囲んでいる型、行の中身
 	Keys  bool   // Detail が、その操作のキー
+	Code  bool   // Label がコード（ヤンクした文章）。Path と Line は、それを取った所
+	When  string // いつのものか
 }
 
 // Grave は診断の重さ。
@@ -58,13 +60,13 @@ const (
 
 // AboutFile は、フォルダ in の中のファイル path を指す項目のもの。
 func AboutFile(path, in string) *About {
-	a := About{Path: path, Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: in, Keys: false}
+	a := About{Path: path, Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: in, Keys: false, Code: false, When: ""}
 	return &a
 }
 
 // AboutKeys は、Detail がキーの、操作の項目のもの。
 func AboutKeys() *About {
-	a := About{Path: "", Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: "", Keys: true}
+	a := About{Path: "", Line: 0, Kind: "", Grave: GraveNone, Lead: 0, In: "", Keys: true, Code: false, When: ""}
 	return &a
 }
 

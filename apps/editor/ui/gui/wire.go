@@ -394,6 +394,8 @@ type about struct {
 	Lead  int        `json:"lead,omitempty"`  // the characters (runes) at the start of Label that say where it is
 	In    string     `json:"in,omitempty"`    // what goes beside the name: the folder, the type around it, the line
 	Keys  bool       `json:"keys,omitempty"`  // Detail is its keys
+	Code  bool       `json:"code,omitempty"`  // Label is code that was yanked, from Path and Line
+	When  string     `json:"when,omitempty"`  // how long ago it was
 }
 
 // popup is something over the panes.

@@ -116,6 +116,7 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |
 | `Space y` / `Space p` / `Space P` | Copy to / paste from the system clipboard (after / before) |
+| `Space r` | List the yank history (the newest first, up to 50) and paste the selected one. Text deleted with `d` and `c` is in it too. The whole text shows under the list (`PgUp` / `PgDn` scroll a long one). `Enter` pastes after, `Shift+Enter` pastes before, and `Ctrl+Y` copies to the system clipboard. `p` then pastes the same text again. The history is gone when the editor quits |
 | `Space l` | Group: LSP (below) |
 | `Space k` | Group: marks of agents (below) |
 | `Space g` | Group: diff mode (below) |
@@ -264,6 +265,7 @@ Space menu operations and hover:
 | `command_palette` | `Space ?` | |
 | `yank_to_clipboard` | `Space y` | Copy to the system clipboard |
 | `paste_clipboard_after` / `paste_clipboard_before` | `Space p` / `Space P` | |
+| `yank_picker` | `Space r` | The yank history |
 | `rename_symbol` | `Space l r` | |
 | `code_action` | `Space l .` | |
 | `symbol_picker` / `workspace_symbol_picker` | `Space l s` / `Space l S` | |

@@ -225,6 +225,7 @@ func (a *Core) palettePopup() (p view.Popup, ok bool) {
 		return p, false
 	}
 	var body []view.View
+	var hints []view.Hint
 	if a.Pal.Prompt.IsZero() {
 		top, rows, total := a.Pal.InView()
 		items := make([]view.Item, len(rows))
@@ -232,10 +233,13 @@ func (a *Core) palettePopup() (p view.Popup, ok bool) {
 			items[i] = a.paletteItem(r, top+i == a.Pal.Sel)
 		}
 		body = []view.View{view.List{Items: items, Active: a.Pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
+		if a.Pal.yanks != nil {
+			body, hints = append(body, a.yankText()), a.yankKeys()
+		}
 	}
 	return view.Popup{
 		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: "", Keys: nil, From: noHint, Sections: nil,
+		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: hintLine(hints, keyThenName, "   "), Keys: hints, From: noHint, Sections: nil,
 	}, true
 }
 

@@ -11,7 +11,10 @@ type Outcome interface{ isOutcome() }
 
 // Picked is the row the person picked from a list (State.Pick): its index in
 // the rows the list was made of.
-type Picked struct{ Index int }
+type Picked struct {
+	Index int
+	Key   string // the key that picked it: "enter", or one of State.PickKeys
+}
 
 // Answered is what the person entered for a question (State.Ask).
 type Answered struct{ Text string }

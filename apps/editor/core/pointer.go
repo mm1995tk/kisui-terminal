@@ -269,7 +269,9 @@ func (a *Core) ScrollPopup(name PopupName, by int) {
 		}
 	case PopupSearch:
 		a.Search.Move(by)
-	case PopupCompletion, PopupPalette, PopupFind, PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys,
+	case PopupPalette:
+		a.Pal.yanks.scroll(by)
+	case PopupCompletion, PopupFind, PopupPoint, PopupSignature, PopupComposer, PopupMenu, PopupContext, PopupProposal, PopupKeys,
 		PopupTrust, PopupCmdline, PopupConfirm:
 		// moved with the keys
 	}

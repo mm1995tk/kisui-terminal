@@ -363,6 +363,18 @@ func buildSpaceTree() []keyNode {
 			rows:  nil,
 			title: "",
 		},
+		{
+			key:   "r",
+			label: "space.yanks",
+			cmd:   "yank_picker",
+			when:  textTab,
+			run:   (*Core).yankPicker,
+			also:  nil,
+			ok:    nil,
+			ex:    "",
+			rows:  nil,
+			title: "",
+		},
 		{key: "l", label: "space.lsp", title: "space.lsp.title", when: inFull, rows: []keyNode{
 			{
 				key:   "r",
@@ -1079,7 +1091,9 @@ func (a *Core) spaceTreeFocus() []Effect {
 func (a *Core) copySystem() []Effect {
 	if t := a.sideTab(); t != nil && t.Kind() == TabText {
 		s, e := t.Buf.SelectionOrChar()
-		a.CopyText(t.Buf.TextRange(s, e))
+		text := t.Buf.TextRange(s, e)
+		a.keepYank(t, text, s)
+		a.copyOnly(text)
 		a.Status.InfoText(msg.T("helix.copied"))
 	}
 	return nil
