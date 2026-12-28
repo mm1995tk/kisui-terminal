@@ -1,6 +1,6 @@
 # kisui-terminal の Pane に shj の画面を出す：shj と画面のやりとり
 
-kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui/bridge`（Go）、描く側は `window/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/bridge/wire.go`](../../ui/gui/bridge/wire.go) で、TypeScript の型は同じ形を書き写す。`ui/gui/bridge/testdata/` の見本を、両方のテストが読む。
+kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui/bridge`（Go）、描く側は `ui/gui/src/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/bridge/wire.go`](../../ui/gui/bridge/wire.go) で、TypeScript の型は同じ形を書き写す。`ui/gui/bridge/testdata/` の見本を、両方のテストが読む。
 
 見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./ui/gui/bridge -run TestScenes -update`）が作る。
 
@@ -13,7 +13,7 @@ kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くた�
 
 - **スクロールの位置は画面が持つ。** ホイールは画面の中だけで動かし、shj の返事を待たない。画面は、見えている範囲の前後まで行を先にもらっておく。
 - **キーの意味は shj が決める。** 画面は、どの入力欄に打っているかも知らない。キーと文字を全部 shj に送る。
-- **かな漢字変換の途中の字は画面が出す。** 確定するまで shj には送らない。画面の欄では、欄と同じ幅・行の高さ・字の見た目で欄に重ね、場所も形も確定した後とそろえる。1 行の欄の字は、桁にそろえず続けて並べる。桁で折り返す欄と本文では、打ちかけの字の間を、桁にそろえた幅になるように決める。欄ごとの数値は持たない（`window/ui/FieldView.tsx`・`createCaret.ts`・`typing.ts`）。
+- **かな漢字変換の途中の字は画面が出す。** 確定するまで shj には送らない。画面の欄では、欄と同じ幅・行の高さ・字の見た目で欄に重ね、場所も形も確定した後とそろえる。1 行の欄の字は、桁にそろえず続けて並べる。桁で折り返す欄と本文では、打ちかけの字の間を、桁にそろえた幅になるように決める。欄ごとの数値は持たない（`ui/gui/src/ui/FieldView.tsx`・`createCaret.ts`・`typing.ts`）。
 - shj は `kisui serve` とは別のプロセスで動く。`kisui serve` は、メッセージの中身を見ずに運ぶ。
 
 ## 運び方

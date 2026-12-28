@@ -37,8 +37,8 @@ pkgs.buildGoApplication {
       (root + "/go.mod")
       (root + "/go.sum")
       (root + "/.golangci.yml")
-      # window/ は kisui-terminal の Window が使う TypeScript
-      (lib.fileset.difference (root + "/apps/editor") (root + "/apps/editor/window"))
+      # ui/gui/src/ は kisui-terminal の Window が使う TypeScript
+      (lib.fileset.difference (root + "/apps/editor") (root + "/apps/editor/ui/gui/src"))
       (root + "/cmd/shj")
       (root + "/cmd/shijimi")
     ];

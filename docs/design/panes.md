@@ -97,7 +97,7 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 - サイドバーを閉じたら、キーを中に残さない。出している要素がフォーカスを持つ App（DB の木）では、閉じるときに kisui がフォーカスを Pane へ戻すので、App は何もしなくてよい。フォーカスは Pane の中に置いたまま、キーの行き先を App が決めるもの（エディタ）は、`closed()` が真の間、キーを Pane の中のものに向ける。別の Pane へ移っただけなら `closed()` は偽のままなので、戻ったときに続きから使える。
 - 場所の要素は、入れた要素をいっぱいに広げる。中のスクロールは App が受け持つ。 地の色も App が決める：自分の色を敷けばそれが、敷かなければ後ろのリキッドグラスが見える。kisui は、どの App かで見た目を変えない。
 
-例：`apps/db/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/window/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
+例：`apps/db/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/ui/gui/src/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
 
 ### Pane の上の端の帯
 
@@ -172,7 +172,7 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 ```
 
 - 使う側は、`TextField`（`ui/gui/src/ui/modules/apps/textField.ts`）を受け取って描く。渡すのは、字・字が変わったときの受け口・補完の候補の出し方・欄が使わなかった `Esc` の受け口・候補を出してよい枠。字と補完の候補と、字をどう使うか（SQL の実行）は、使う側が持つ。
-- 描く側（`apps/editor/window/ui/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../../apps/editor/docs/design/gui-screen.md) の「欄」。
+- 描く側（`apps/editor/ui/gui/src/ui/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../../apps/editor/docs/design/gui-screen.md) の「欄」。
 - App のプロセスは、いつ終わってもよい。欄は、つながるたびに、使う側の今の字で始め直す（取り消しの履歴は消える）。始められないときは、理由と始め直すボタンを欄の場所に出す。
 - Detached Window の画面は `kisui serve` に要求を送れないので、欄のメッセージも Main Window の画面が中継する（[detached-window.md](detached-window.md) の「Database tab を移す」）。
 

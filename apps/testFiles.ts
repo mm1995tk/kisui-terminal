@@ -3,12 +3,12 @@ import { readdirSync } from "node:fs";
 
 const root = new URL("./", import.meta.url);
 
-/** Window の画面のコードを持つ App のフォルダ（apps/editor は Go で、画面のコードは window/ にまとめてある）。足したら、package.json の test・tsconfig.json・
+/** Window の画面のコードを持つ App のフォルダ（apps/editor は Go で、画面のコードは ui/gui/src/ にまとめてある）。足したら、package.json の test・tsconfig.json・
  * flake-treefmt.nix・packaging/nix/kisui-terminal.nix の webSrc・.storybook/main.ts にも足す。 */
 export const APPS = [
   "browser",
   "db",
-  "editor/window",
+  "editor/ui/gui/src",
   "media",
   "terminal",
 ] as const;
