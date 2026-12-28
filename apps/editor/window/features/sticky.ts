@@ -12,7 +12,7 @@ export interface Sticky {
  * これより小さいずれ（px）は、行の境目にそろっているものとして扱う。サイドバーは縮めて描くので、scrollTop に行の高さの倍数を入れても、
  * 読み返すと 1px 弱ずれる。
  */
-export const ALIGNED_PX = 1;
+const ALIGNED_PX = 1;
 
 /** 位置 top に近い、行の境目。 */
 export const nearestRow = (top: number, rowPx: number): number =>
