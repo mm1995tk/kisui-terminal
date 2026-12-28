@@ -288,17 +288,15 @@ func TestPaneCwd(t *testing.T) {
 		t.Errorf("without workspaceId: %v", err)
 	}
 	// シェルが動いているのに今読めないときは、前に読めた値では答えずに not_found
-	srv.swapProg(t, first, func(p apphost.Terminal) apphost.Terminal { return unreadableCwd{p} })
+	srv.swapProg(t, first, func(p apphost.Program) apphost.Program {
+		p.ReadFolder = func() (string, bool) { return p.State().Folder, false }
+		return p
+	})
 	_, err := cwd(map[string]any{"workspaceId": id, "pane": first})
 	if rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("pane.cwd while the cwd cannot be read: %v", err)
 	}
 }
-
-// unreadableCwd は、シェルは動いているのに、cwd を OS から読めないターミナル。
-type unreadableCwd struct{ apphost.Terminal }
-
-func (u unreadableCwd) ReadCwd() (cwd string, now bool) { return u.State().Cwd, false }
 
 func rpcCode(err error) int {
 	if e, ok := err.(*rpc.Error); ok {

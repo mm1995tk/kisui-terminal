@@ -64,10 +64,16 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 }
 
 // prog は、ペイン id の中で動くもの。
-func (s *Server) prog(id string) (apphost.Terminal, error) { return terminalHost{s: s}.Terminal(id) }
+func (s *Server) prog(id string) (*apphost.Program, error) {
+	p, err := s.panes.get(id)
+	if err != nil {
+		return nil, err
+	}
+	return p.prog, nil
+}
 
 // swapProg は、ペイン id の中で動くものを wrap が返すものに替える。
-func (s *Server) swapProg(t *testing.T, id string, wrap func(apphost.Terminal) apphost.Terminal) {
+func (s *Server) swapProg(t *testing.T, id string, wrap func(apphost.Program) apphost.Program) {
 	t.Helper()
 	s.panes.mu.Lock()
 	defer s.panes.mu.Unlock()
@@ -76,7 +82,7 @@ func (s *Server) swapProg(t *testing.T, id string, wrap func(apphost.Terminal) a
 		t.Fatalf("no terminal %s", id)
 	}
 	s.panes.list[id] = &pane{
-		id: p.id, wsID: p.wsID, token: p.token, ancestors: p.ancestors, prog: wrap(p.prog),
+		id: p.id, wsID: p.wsID, token: p.token, ancestors: p.ancestors, prog: new(wrap(*p.prog)),
 		mu: sync.Mutex{}, name: p.getName(), keepOnExit: p.keeps(), standIn: false,
 	}
 }

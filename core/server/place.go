@@ -62,8 +62,10 @@ func (w *wsManager) checkSplit(target, dir string) error {
 	if err != nil {
 		return nil
 	}
-	st := p.prog.State()
-	cols, rows := st.Cols, st.Rows
+	if p.prog.Screen == nil {
+		return nil
+	}
+	cols, rows := p.prog.Screen.Size()
 	switch dir {
 	case dirRight, dirLeft:
 		if c := cols / 2; c < minSplitCols {

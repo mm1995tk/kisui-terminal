@@ -33,7 +33,7 @@ type host struct {
 	mgr *manager
 
 	mu    sync.Mutex
-	terms map[string]apphost.Terminal
+	terms map[string]*apphost.Program
 	out   map[string][]byte
 	last  map[string]int64 // 最後に届いた term.output の seq
 	title map[string]string
@@ -44,7 +44,7 @@ func newHost(t *testing.T) *host {
 	t.Helper()
 	h := &host{
 		mgr: nil, mu: sync.Mutex{},
-		terms: map[string]apphost.Terminal{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
+		terms: map[string]*apphost.Program{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
 	}
 	h.mgr = newManager(h)
 	t.Cleanup(func() {
@@ -87,17 +87,7 @@ func (h *host) Notify(method string, params any) bool {
 	return true
 }
 
-func (h *host) Terminal(id string) (apphost.Terminal, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	x, ok := h.terms[id]
-	if !ok {
-		return nil, apphost.Errorf(apphost.CodeNotFound, "no such terminal: %s", id)
-	}
-	return x, nil
-}
-
-func (h *host) Exited(id string, _ apphost.Terminal, exit map[string]any) {
+func (h *host) Exited(id string, _ *apphost.Program, exit map[string]any) {
 	h.mu.Lock()
 	h.exits[id] = exit
 	h.mu.Unlock()
@@ -119,7 +109,11 @@ func (h *host) start(t *testing.T, id string, args ...string) *terminal {
 		t.Fatal(err)
 	}
 	h.terms[id] = x
-	return x.(*terminal)
+	tm, err := h.mgr.get(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tm
 }
 
 func (h *host) output(id string) string {

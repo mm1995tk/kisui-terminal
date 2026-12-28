@@ -216,7 +216,7 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 		cd(t, c, first, d)
 		waitFor(t, "cwd "+d, func() bool {
 			tm, _ := srv.prog(first)
-			return tm.State().Cwd == normalizePath(d)
+			return tm.State().Folder == normalizePath(d)
 		})
 		want := normalizePath(d)
 		waitFor(t, "folder "+d, func() bool { return folderOfWS(t, c, id) == want })
@@ -309,7 +309,7 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	id, first := createWS(t, c)
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
 	tm, _ := srv.prog(first)
-	waitFor(t, "program running", tm.Busy)
+	waitFor(t, "program running", func() bool { return running(tm) })
 	// 閉じる前に聞くと、同じ理由が返り、何も閉じない
 	if got := closeCheck(t, c, id); got != "running" {
 		t.Errorf("closeCheck = %q", got)

@@ -32,7 +32,7 @@ import (
 func fakeTerminals() *apphost.TerminalSpec {
 	return &apphost.TerminalSpec{
 		New: func(h apphost.TerminalHost) apphost.Terminals {
-			return &fakeTerms{host: h, readers: sync.WaitGroup{}}
+			return &fakeTerms{host: h, readers: sync.WaitGroup{}, mu: sync.Mutex{}, list: map[string]*fakeTerm{}}
 		},
 		Prepare: func() {},
 	}
@@ -41,6 +41,45 @@ func fakeTerminals() *apphost.TerminalSpec {
 type fakeTerms struct {
 	host    apphost.TerminalHost
 	readers sync.WaitGroup
+
+	mu   sync.Mutex
+	list map[string]*fakeTerm // 捨てていないもの
+}
+
+// add は、t を覚えて、本体に見せる形にする。
+func (f *fakeTerms) add(t *fakeTerm) *apphost.Program {
+	t.prog = &apphost.Program{
+		State: t.State, ReadFolder: t.ReadCwd, End: t.End, Discard: t.discard,
+		Screen:   &apphost.Screen{Read: t.ReadScreen, Size: t.size},
+		Input:    &apphost.Input{Text: t.SendText, Keys: t.SendKeys},
+		Restart:  &apphost.Restart{Start: t.Restart},
+		Handover: &apphost.Handover{Freeze: t.Freeze, Collect: t.Collect, Resume: t.Resume, Release: t.Release, Reap: t.Reap},
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.list[t.id] = t
+	return t.prog
+}
+
+func (f *fakeTerms) get(id string) *fakeTerm {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.list[id]
+}
+
+// fake は、ペイン id の中の偽のターミナル。ペインが無ければ error。
+func (s *Server) fake(id string) (*fakeTerm, error) {
+	if _, err := s.panes.get(id); err != nil {
+		return nil, err
+	}
+	return s.terms.(*fakeTerms).get(id), nil
+}
+
+type fakeState struct {
+	Alive      bool
+	PID        int
+	Cwd        string
+	Cols, Rows int
 }
 
 // fakeTerm は、偽のターミナル 1 つ。
@@ -49,7 +88,8 @@ type fakeTerm struct {
 	of *fakeTerms
 
 	mu     sync.Mutex
-	st     apphost.TerminalState
+	prog   *apphost.Program
+	st     fakeState
 	opts   apphost.TerminalOptions // 始め方（引き継いだものなら空）
 	tty    *os.File                // プログラムの入力と出力につないだソケット
 	busy   bool
@@ -60,24 +100,25 @@ type fakeTerm struct {
 	pause  handover.Pauser
 }
 
-func (f *fakeTerms) Start(id string, o apphost.TerminalOptions) (apphost.Terminal, error) {
+func (f *fakeTerms) Start(id string, o apphost.TerminalOptions) (*apphost.Program, error) {
 	t := &fakeTerm{
 		id: id, of: f, mu: sync.Mutex{},
-		st:   apphost.TerminalState{Alive: false, PID: 0, Cwd: "", Title: "", Cols: 0, Rows: 0},
+		prog: nil, st: fakeState{Alive: false, PID: 0, Cwd: "", Cols: 0, Rows: 0},
 		opts: o, tty: nil, busy: false, keys: nil, screen: nil, cmd: nil, ended: nil, pause: handover.Pauser{},
 	}
+	p := f.add(t)
 	if _, err := t.Restart(o); err != nil {
 		return nil, err
 	}
-	return t, nil
+	return p, nil
 }
 
-func (f *fakeTerms) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal, error) {
-	return &fakeTerm{
-		id: id, of: f, mu: sync.Mutex{}, st: h.TerminalState,
+func (f *fakeTerms) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program, error) {
+	return f.add(&fakeTerm{
+		id: id, of: f, mu: sync.Mutex{}, prog: nil, st: fakeState{Alive: h.Alive, PID: h.PID, Cwd: h.Cwd, Cols: h.Cols, Rows: h.Rows},
 		opts: apphost.TerminalOptions{Shell: "", Argv: nil, Dir: "", Env: nil, Tools: apphost.PaneTools{ShjDir: "", KisuiExe: ""}, Cols: 0, Rows: 0},
 		tty:  h.PTY, busy: false, keys: nil, screen: h.Ring, cmd: nil, ended: nil, pause: handover.Pauser{},
-	}, nil
+	}), nil
 }
 
 var typedCd = regexp.MustCompile(`^cd '([^']+)'$`)
@@ -92,11 +133,10 @@ func (f *fakeTerms) Request(method string, params json.RawMessage) (any, error) 
 	if err := json.Unmarshal(params, &p); err != nil {
 		return nil, apphost.Errorf(apphost.CodeInvalidParams, "%v", err)
 	}
-	x, err := f.host.Terminal(p.TermID)
-	if err != nil {
-		return nil, err
+	t := f.get(p.TermID)
+	if t == nil {
+		return nil, apphost.Errorf(apphost.CodeNotFound, "no such terminal: %s", p.TermID)
 	}
-	t := x.(*fakeTerm)
 	switch method {
 	case "term.input":
 		b, err := base64.StdEncoding.DecodeString(p.Data)
@@ -122,19 +162,23 @@ func (f *fakeTerms) Request(method string, params json.RawMessage) (any, error) 
 func (f *fakeTerms) Ack(json.RawMessage) {}
 func (f *fakeTerms) Wait()               { f.readers.Wait() }
 
-func (t *fakeTerm) State() apphost.TerminalState {
+func (t *fakeTerm) State() apphost.State {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.st
+	loses := apphost.LosesNothing
+	if t.busy {
+		loses = apphost.LosesRunning
+	}
+	return apphost.State{Alive: t.st.Alive, PID: t.st.PID, Title: "", Folder: t.st.Cwd, Loses: loses}
 }
 
-func (t *fakeTerm) ReadCwd() (cwd string, now bool) { return t.State().Cwd, true }
-
-func (t *fakeTerm) Busy() bool {
+func (t *fakeTerm) size() (cols, rows int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.busy
+	return t.st.Cols, t.st.Rows
 }
+
+func (t *fakeTerm) ReadCwd() (cwd string, now bool) { return t.State().Folder, true }
 
 // ReadScreen は、出力の終わりの、画面の行数に lines を足した行。
 func (t *fakeTerm) ReadScreen(lines int) (string, error) {
@@ -210,10 +254,17 @@ func (t *fakeTerm) End() {
 	}
 }
 
-func (t *fakeTerm) Discard() { t.End() }
+func (t *fakeTerm) discard() {
+	t.of.mu.Lock()
+	if t.of.list[t.id] == t {
+		delete(t.of.list, t.id)
+	}
+	t.of.mu.Unlock()
+	t.End()
+}
 
 // Restart は、プログラムを新しいセッションで始める（ペインの中のプログラムかを、本体がセッションで見分けるため）。
-func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.TerminalState, error) {
+func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
 	if err != nil {
 		return t.State(), err
@@ -239,7 +290,7 @@ func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.TerminalState, er
 		return t.State(), err
 	}
 	t.mu.Lock()
-	t.st = apphost.TerminalState{Alive: true, PID: cmd.Process.Pid, Cwd: normalizePath(o.Dir), Title: "", Cols: o.Cols, Rows: o.Rows}
+	t.st = fakeState{Alive: true, PID: cmd.Process.Pid, Cwd: normalizePath(o.Dir), Cols: o.Cols, Rows: o.Rows}
 	t.opts, t.tty, t.busy, t.cmd = o, tty, false, cmd
 	t.mu.Unlock()
 	st := t.State()
@@ -292,7 +343,7 @@ func (t *fakeTerm) read(tty *os.File, cmd *exec.Cmd) {
 	t.mu.Lock()
 	t.st.Alive, t.busy = false, false
 	t.mu.Unlock()
-	t.of.host.Exited(t.id, t, exit)
+	t.of.host.Exited(t.id, t.prog, exit)
 }
 
 func (t *fakeTerm) Freeze(undo func(func())) error {
@@ -316,7 +367,7 @@ func (t *fakeTerm) Freeze(undo func(func())) error {
 func (t *fakeTerm) Collect() apphost.TerminalHandover {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	h := apphost.TerminalHandover{TerminalState: t.st, PTY: nil, RingStart: 0, Ring: t.screen, Sent: 0, Acked: 0, Screen: nil}
+	h := apphost.TerminalHandover{Alive: t.st.Alive, PID: t.st.PID, Cwd: t.st.Cwd, Title: "", Cols: t.st.Cols, Rows: t.st.Rows, PTY: nil, RingStart: 0, Ring: t.screen, Sent: 0, Acked: 0, Screen: nil}
 	if h.Alive {
 		h.PTY = t.tty
 	}
@@ -338,3 +389,6 @@ func (t *fakeTerm) Reap() {
 		go func() { _ = cmd.Wait() }()
 	}
 }
+
+// running は、prog の中で、プログラムが動いているか。
+func running(prog *apphost.Program) bool { return prog.State().Loses == apphost.LosesRunning }

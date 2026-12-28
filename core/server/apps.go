@@ -22,6 +22,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
@@ -91,9 +92,16 @@ func (m *appManager) unsaved(id string) bool {
 	return a.unsaved && !a.ended
 }
 
-// unsavedIn は、ワークスペース wsID に、保存していないもののある App があるか。
-func (m *appManager) unsavedIn(wsID string) bool {
-	return slices.ContainsFunc(m.all(), func(a *app) bool { return a.wsID == wsID && m.unsaved(a.id) })
+// state は、ペイン e の App の様子（apphost.Program.State）。
+func (m *appManager) state(e extraPane) apphost.State {
+	st := apphost.State{Alive: false, PID: 0, Title: filepath.Base(e.Path), Folder: appDir(e.Path), Loses: apphost.LosesNothing}
+	if a := m.get(e.ID); a != nil {
+		st.Alive, st.PID = true, a.process.Pid
+	}
+	if m.unsaved(e.ID) {
+		st.Loses = apphost.LosesUnsaved
+	}
+	return st
 }
 
 // startAgain は、始め直すことを頼んで終わった a（AppAgainLine）のペインで、App を始め、Window に知らせる。ペインがもう無ければ、

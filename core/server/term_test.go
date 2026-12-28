@@ -364,18 +364,18 @@ func TestTermCloseKeepRunning(t *testing.T) {
 	idle := createTerm(t, c, map[string]any{"workspaceId": id})
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
 	tm, _ := srv.prog(first)
-	waitFor(t, "program running", tm.Busy)
+	waitFor(t, "program running", func() bool { return running(tm) })
 	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
 	if !isCode(err, rpc.CodeBusy) {
 		t.Fatalf("err = %v", err)
 	}
 	var d struct{ Reason string }
 	json.Unmarshal(err.(*rpc.Error).Data, &d)
-	if d.Reason != "running" || !tm.Busy() {
-		t.Errorf("reason %q, busy %v", d.Reason, tm.Busy())
+	if d.Reason != "running" || !running(tm) {
+		t.Errorf("reason %q, busy %v", d.Reason, running(tm))
 	}
 	other, _ := srv.prog(idle)
-	waitFor(t, "the other shell is idle", func() bool { return !other.Busy() })
+	waitFor(t, "the other shell is idle", func() bool { return !running(other) })
 	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
 		t.Errorf("close an idle pane: %v", err)
 	}

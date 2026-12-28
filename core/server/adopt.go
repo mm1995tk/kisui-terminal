@@ -237,7 +237,7 @@ func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
 }
 
 // adoptTerm は、ペイン 1 つの中のものを作り直す。
-func (s *Server) adoptTerm(ht handoverTerm, ft *fdTable) (apphost.Terminal, error) {
+func (s *Server) adoptTerm(ht handoverTerm, ft *fdTable) (*apphost.Program, error) {
 	var ptmx *os.File
 	if ht.Alive {
 		var err error
@@ -305,7 +305,7 @@ func (s *Server) startAdopted(ad *adoption) {
 	s.panes.mu.Lock()
 	for _, p := range s.panes.list {
 		if p.prog.State().Alive {
-			p.prog.Resume()
+			p.prog.Handover.Resume()
 		}
 	}
 	s.panes.mu.Unlock()
@@ -333,7 +333,7 @@ func (s *Server) startAdopted(ad *adoption) {
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。
 func (s *Server) dropAdopted() {
 	for _, p := range s.panes.all() {
-		p.prog.Release()
+		p.prog.Handover.Release()
 	}
 	s.ln.SetUnlinkOnClose(false)
 	s.ln.Close()

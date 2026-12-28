@@ -260,7 +260,7 @@ func TestHandoverKeepsScreen(t *testing.T) {
 	}
 	next.mu.Lock()
 	next.terms["t1"] = x
-	x.Resume()
+	x.Handover.Resume()
 	next.mu.Unlock()
 
 	b := next.attach(t, "t1")

@@ -185,8 +185,8 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("keys: %+v", r)
 	}
-	fooTerm, _ := srv.prog(foo)
-	if got := fooTerm.(*fakeTerm).pressed(); !slices.Equal(got, []string{"esc", "ctrl+c"}) {
+	fooTerm, _ := srv.fake(foo)
+	if got := fooTerm.pressed(); !slices.Equal(got, []string{"esc", "ctrl+c"}) {
 		t.Fatalf("pressed %q", got)
 	}
 	if n := len(nt.all("pane.show")); n != focusBefore {

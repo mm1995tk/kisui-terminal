@@ -1,12 +1,12 @@
 package server
 
-// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くもの（apphost.Terminal。apps/terminal）は、ここを知らない。
+// ターミナルのペインのうち、本体（タブとペインを管理する側）が持つもの。中で動くもの（apphost.Program。apps/terminal）は、ここを知らない。
 //
 // 本体が持つのは、どのタブ（ワークスペース）のペインか・名前・ペインの中のコマンドが名乗る秘密・作った側のペインの系譜・
 // 終わったときに閉じるかの印。ターミナルが持つのは、PTY・プロセス・出力・画面の状態・cwd など、中で動くもの。
 // ターミナルでない欄（extra.go）は、ワークスペースが持つ。
 //
-// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・Terminal の中のロック。
+// ロックの順は nameMu → wsManager.recomputeMu → paneTable.mu → pane.mu・Program の中のロック。
 
 import (
 	"fmt"
@@ -27,7 +27,7 @@ type pane struct {
 	// ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。
 	// この serve のペインは Server が空。人が Window で開いたペインは空
 	ancestors []paneOrigin
-	prog      apphost.Terminal // 中で動くもの
+	prog      *apphost.Program // 中で動くもの
 
 	mu   sync.Mutex
 	name string // ペインの名前（kisui pane title。空なら無い）。OSC のタイトル（terminal.title）とは別
@@ -43,6 +43,14 @@ func (p *pane) getName() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.name
+}
+
+// size は、中のものの桁数と行数。文字の画面が無ければ、始めるときの大きさ。
+func (p *pane) size() (cols, rows int) {
+	if p.prog.Screen == nil {
+		return startCols, startRows
+	}
+	return p.prog.Screen.Size()
 }
 
 func (p *pane) keeps() bool {
@@ -182,15 +190,7 @@ func (h terminalHost) Log() *slog.Logger { return h.s.log }
 
 func (h terminalHost) Notify(method string, params any) bool { return h.s.notifyOwner(method, params) }
 
-func (h terminalHost) Terminal(id string) (apphost.Terminal, error) {
-	p, err := h.s.panes.get(id)
-	if err != nil {
-		return nil, err
-	}
-	return p.prog, nil
-}
-
-func (h terminalHost) Exited(id string, old apphost.Terminal, exit map[string]any) {
+func (h terminalHost) Exited(id string, old *apphost.Program, exit map[string]any) {
 	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
 	// （kisui pane open のコマンドのペインは残す）
 	h.s.ws.programExited(id, old)

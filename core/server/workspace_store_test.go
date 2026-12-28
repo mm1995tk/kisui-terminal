@@ -58,7 +58,7 @@ func termCwd(t *testing.T, srv *Server, id string) string {
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	return tm.State().Cwd
+	return tm.State().Folder
 }
 
 // ワークスペースを 2 つ作って止めると、次の起動で同じ id・並びで戻る。ペインそれぞれが、最後の cwd で動いていて
