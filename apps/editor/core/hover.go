@@ -14,12 +14,18 @@ import (
 
 // hover asks the language server about the word under the cursor.
 func (a *Core) hover(t *Tab) []Effect {
-	return a.lspRequest(t, "hoverProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
-		text, err := c.Hover(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
+	if t == nil || t.Kind() != TabText {
+		return nil
+	}
+	// The place is taken now: the cursor may move before the request runs.
+	asked := lspui.AtCursor(t.Buf)
+	path, lp := t.Buf.Path, lspdata.PosOf(t.Buf, asked.Pos())
+	return a.lspRequest(t, "hoverProvider", func(ctx context.Context, c *lsp.Client, _ *Tab) Event {
+		text, err := c.Hover(ctx, path, lp)
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
-		return HoverMsg{Text: text, Mouse: nil}
+		return HoverMsg{Text: text, Mouse: nil, Cursor: asked}
 	})
 }
 
@@ -62,7 +68,7 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 		if err != nil {
 			return nil
 		}
-		return HoverMsg{Text: text, Mouse: &asked}
+		return HoverMsg{Text: text, Mouse: &asked, Cursor: lspui.AtCursor(nil)}
 	}}}
 }
 

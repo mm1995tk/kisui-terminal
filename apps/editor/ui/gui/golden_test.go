@@ -150,7 +150,7 @@ func TestScenes(t *testing.T) {
 			sc.keys("down", "enter")
 		}},
 		{name: "hover", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.update(core.HoverMsg{Text: "```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", Mouse: nil})
+			sc.s.update(core.HoverMsg{Text: "```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", Mouse: nil, Cursor: core.HoverAtCursor(sc.s.core.CurText().Buf)})
 			sc.frame()
 			sc.say(`{"t":"press","name":"hover","row":1,"col":0,"clicks":1}`, `{"t":"drag","name":"hover","row":1,"col":3}`)
 			sc.say(`{"t":"release","name":"hover","row":1,"col":3}`)
