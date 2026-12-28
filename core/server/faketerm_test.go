@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
 
@@ -159,6 +160,27 @@ func (f *fakeTerms) Request(method string, params json.RawMessage) (any, error) 
 	return nil, apphost.Errorf(apphost.CodeMethodNotFound, "the fake terminal does not have %s", method)
 }
 
+// AskedShell は、無いファイルを断る。
+func (f *fakeTerms) AskedShell(asked string) (string, error) {
+	path, err := config.ShellPath(asked)
+	if asked != "" && err != nil {
+		e := apphost.Errorf(apphost.CodeInvalidParams, "%s: %v", path, err)
+		e.Data = json.RawMessage(`{"reason":"shell"}`)
+		return "", e
+	}
+	return f.RememberedShell(asked), nil
+}
+
+// RememberedShell は、使えるファイルなら v、無ければ、設定のシェル（それも無ければ /bin/sh）。
+func (f *fakeTerms) RememberedShell(v string) string {
+	for _, sh := range []string{v, f.host.ConfiguredShell()} {
+		if path, err := config.ShellPath(sh); err == nil {
+			return path
+		}
+	}
+	return "/bin/sh"
+}
+
 func (f *fakeTerms) Ack(json.RawMessage) {}
 func (f *fakeTerms) Wait()               { f.readers.Wait() }
 
@@ -275,7 +297,7 @@ func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	tty, far := os.NewFile(uintptr(fds[0]), "tty"), os.NewFile(uintptr(fds[1]), "program")
 	defer far.Close()
 	if o.Shell == "" {
-		o.Shell = envShell()
+		o.Shell = "/bin/sh"
 	}
 	argv := o.Argv
 	if len(argv) == 0 {

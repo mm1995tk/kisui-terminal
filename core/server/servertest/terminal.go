@@ -33,6 +33,8 @@ func (idle) Start(_ string, o apphost.TerminalOptions) (*apphost.Program, error)
 	}, nil
 }
 
+func (idle) AskedShell(asked string) (string, error)                          { return asked, nil }
+func (idle) RememberedShell(v string) string                                  { return v }
 func (idle) Adopt(string, apphost.TerminalHandover) (*apphost.Program, error) { return nil, errIdle }
 func (idle) Request(string, json.RawMessage) (any, error)                     { return nil, errIdle }
 func (idle) Ack(json.RawMessage)                                              {}

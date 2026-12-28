@@ -198,7 +198,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 			read:     false,
 			startDir: "",
 			shell:    "",
-			warned:   "",
 		},
 		idle:       idleSetting{mu: sync.Mutex{}, read: false, stop: 0},
 		serverID:   "",

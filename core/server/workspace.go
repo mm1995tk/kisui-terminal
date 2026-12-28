@@ -182,10 +182,8 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 		}
 		dir = d
 	}
-	if cmd.shell != "" {
-		if _, err := w.checkShell(cmd.shell); err != nil {
-			return "", "", err
-		}
+	if _, err := w.srv.terms.AskedShell(cmd.shell); err != nil {
+		return "", "", err
 	}
 	name, err := cleanPaneName(cmd.name)
 	if err != nil {
@@ -257,7 +255,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		layout:    nil,
 	}
 	w.mu.Unlock()
-	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
+	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.srv.terms.RememberedShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
 	if err != nil {
 		return "", "", err
 	}
