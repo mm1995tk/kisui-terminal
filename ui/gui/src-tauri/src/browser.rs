@@ -71,13 +71,13 @@ use tauri::{
     WebviewUrl,
 };
 
-use crate::caller::{from_detached, from_main, MAIN};
-use crate::detached_place::valid_browser_tab;
-use crate::detached_window::{DetachedWindows, Held};
 use crate::machine_host::Move;
-use crate::open_url::parse_url;
-use crate::page_frame::Placement;
 use crate::passkey::{self, Passkey};
+use kisui_shell::caller::{from_detached, from_main, MAIN};
+use kisui_shell::detached_place::valid_browser_tab;
+use kisui_shell::detached_window::{DetachedWindows, Held};
+use kisui_shell::open_url::parse_url;
+use kisui_shell::page_frame::Placement;
 
 /// 子の webview のラベルの頭（画面が決めたタブの id を後ろに付ける）。
 const LABEL_PREFIX: &str = "browser-";
@@ -642,7 +642,7 @@ fn tell_key(app: &AppHandle, ev: KeyEvent) {
 #[cfg(not(target_os = "macos"))]
 fn data_dir(app: &AppHandle) -> Option<PathBuf> {
     let d = app.path().app_data_dir().ok()?.join(DATA_DIR);
-    crate::private_file::create_private_dir(&d).ok()?;
+    kisui_shell::private_file::create_private_dir(&d).ok()?;
     Some(d)
 }
 
@@ -874,7 +874,7 @@ fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
 fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
     let (app, tab) = (app.clone(), tab.to_string());
     let _ = v.with_webview(move |pv| {
-        if let Some((w, _)) = crate::webview::wk_webview(&pv) {
+        if let Some((w, _)) = kisui_shell::webview::wk_webview(&pv) {
             crate::browser_load::register(&app, w, &tab, proxied);
         }
     });
@@ -993,7 +993,7 @@ fn blank_follows_appearance(v: &Webview) {
         if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
             return;
         }
-        let Some((w, mtm)) = crate::webview::wk_webview(&pv) else {
+        let Some((w, mtm)) = kisui_shell::webview::wk_webview(&pv) else {
             return;
         };
         // SAFETY: メインスレッドで呼ぶ（mtm）。w は、with_webview の閉包の間は生きている WKWebView。答えは受けない
@@ -1054,7 +1054,7 @@ fn add_to_world(pv: &tauri::webview::PlatformWebview, scripts: &[PageScript]) ->
     if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
         return false;
     }
-    let Some((w, mtm)) = crate::webview::wk_webview(pv) else {
+    let Some((w, mtm)) = kisui_shell::webview::wk_webview(pv) else {
         return false;
     };
     // SAFETY: メインスレッドで呼ぶ（mtm）。w は、with_webview の閉包の間は生きている WKWebView。
@@ -1269,7 +1269,7 @@ pub async fn browser_open(
         return Err("invalid name for the loopback".into());
     }
     let at = Placement {
-        r: crate::window_ground::valid_radius(r)?,
+        r: kisui_shell::window_ground::valid_radius(r)?,
         ..Placement::new(x, y, w, h, vw, vh)?
     };
     let first = parse_url(&url)?;
@@ -1323,7 +1323,7 @@ pub async fn browser_open(
         LogicalPosition::new(at.x, at.y),
         LogicalSize::new(at.w, at.h),
     );
-    let v = crate::webview::on_main_thread(&app, move || {
+    let v = kisui_shell::webview::on_main_thread(&app, move || {
         let v = win
             .add_child(builder, pos, size)
             .map_err(|e| e.to_string())?;
@@ -1338,7 +1338,7 @@ pub async fn browser_open(
     if holder.is_none() {
         // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。page_frame.rs）。置き直せなくても、
         // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）
-        if let Err(e) = crate::page_frame::place(&app, &v, &tab, MAIN, at) {
+        if let Err(e) = kisui_shell::page_frame::place(&app, &v, &tab, MAIN, at) {
             eprintln!("kisui-terminal: cannot place the page: {e}");
         }
         // 作ったときに隠したページを見せる
@@ -1430,14 +1430,14 @@ pub fn browser_bounds(
 ) -> Result<(), String> {
     from_main(&webview)?;
     let at = Placement {
-        r: crate::window_ground::valid_radius(r)?,
+        r: kisui_shell::window_ground::valid_radius(r)?,
         ..Placement::new(x, y, w, h, vw, vh)?
     };
     let v = child(&app, &tab)?;
     in_main(&app, &tab)?;
     crate::browser_progress::resend_ground(&tab);
     crate::browser_dialog::resend(&app, &tab);
-    crate::page_frame::place(&app, &v, &tab, MAIN, at)
+    kisui_shell::page_frame::place(&app, &v, &tab, MAIN, at)
 }
 
 /// タブを見せる・隠す。隠すときは、キーをメインの webview に戻す（隠れたページにキーが残らないように）。
@@ -1606,7 +1606,7 @@ fn forget_tab(app: &AppHandle, tabs: &Tabs, tab: &str) {
     // macOS の、読み込みの失敗の知らせの先を忘れる（browser_load.rs）
     #[cfg(target_os = "macos")]
     crate::browser_load::unregister(app, tab);
-    crate::page_frame::forget(app, tab);
+    kisui_shell::page_frame::forget(app, tab);
 }
 
 /// タブのページ（子の webview）を壊し、殻が覚えていることを忘れる。無ければ何もしない。タブを持っている Window は閉じない。
@@ -1638,7 +1638,7 @@ pub fn browser_close(
     destroy_page(&app, &tabs, &tab);
     if let Some(l) = holder {
         // 先にタブを手放させるので、Window が閉じても「タブを持ったまま閉じた」にはならない（`on_holder_destroyed` は動かない）
-        if crate::detached_window::release_and_close(&app, &l, &Held::Browser(tab.clone())) {
+        if kisui_shell::detached_window::release_and_close(&app, &l, &Held::Browser(tab.clone())) {
             focus_screen(&app, MAIN);
         }
         tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
@@ -1696,21 +1696,21 @@ pub fn browser_detach(
         .try_state::<DetachedWindows>()
         .ok_or("no detached windows")?;
     let held = Held::Browser(tab.clone());
-    let label = crate::detached_window::place_for(&app, &held, into)?;
+    let label = kisui_shell::detached_window::place_for(&app, &held, into)?;
     // 移す前に持たせる。ここから先、Main Window の画面はこのタブを置けない・前に出せない（行き違いの頼みで、
     // 移したページが Main Window に戻らないように）
     let moved = state
         .hold(&label, held.clone())
-        .and_then(|()| crate::detached_window::window(&app, &label))
+        .and_then(|()| kisui_shell::detached_window::window(&app, &label))
         .and_then(|win| v.reparent(&win).map_err(|e| e.to_string()));
     if let Err(e) = moved {
-        crate::detached_window::release_and_close(&app, &label, &held);
+        kisui_shell::detached_window::release_and_close(&app, &label, &held);
         return Err(e);
     }
     // 前の Window での場所のまま見えないよう、Detached Window の画面が置くまで隠す。macOS の「Window の形に合わせて
     // 置き直す」覚え（Main Window の画面が基準）も捨てる
     let _ = v.hide();
-    crate::page_frame::forget(&app, &tab);
+    kisui_shell::page_frame::forget(&app, &tab);
     // Linux：移したページがキーを持っていたら、Main Window の中に、キーの行き先が無くなる。Main Window が前に出たときに、画面が
     // キーを受けるようにしておく（macOS は first_responder.rs が戻す）
     #[cfg(target_os = "linux")]
@@ -1745,9 +1745,9 @@ pub fn browser_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(
         let _ = v.show();
         return Err(e.to_string());
     }
-    crate::page_frame::forget(&app, &tab);
+    kisui_shell::page_frame::forget(&app, &tab);
     // タブを手放させてから Window を閉じる（タブは閉じない。並べたほかの中身が残っていれば、Window も閉じない）
-    crate::detached_window::release_and_close(&app, &from, &Held::Browser(tab.clone()));
+    kisui_shell::detached_window::release_and_close(&app, &from, &Held::Browser(tab.clone()));
     tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
     Ok(())
 }
@@ -1771,11 +1771,11 @@ pub fn detached_browser_bounds(
 ) -> Result<(), String> {
     let label = from_detached(&webview)?;
     let at = Placement {
-        r: crate::window_ground::valid_radius(r)?,
+        r: kisui_shell::window_ground::valid_radius(r)?,
         ..Placement::new(x, y, w, h, vw, vh)?
     };
     let v = held_page(&app, &label, &tab)?;
-    crate::page_frame::place(&app, &v, &tab, &label, at)?;
+    kisui_shell::page_frame::place(&app, &v, &tab, &label, at)?;
     crate::browser_progress::resend_ground(&tab);
     crate::browser_dialog::resend(&app, &tab);
     v.show().map_err(|e| e.to_string())
@@ -1998,7 +1998,7 @@ fn open_devtools(v: &Webview) {
             static NOWHERE: std::cell::OnceCell<Retained<NSView>> = const { std::cell::OnceCell::new() };
         }
 
-        let Some((w, mtm)) = crate::webview::wk_webview(&pv) else {
+        let Some((w, mtm)) = kisui_shell::webview::wk_webview(&pv) else {
             return;
         };
         // `_setInspectorAttachmentView:` は Apple の非公開の API（macOS 10.13.4 から）。無ければ替えずに開く
@@ -2088,7 +2088,7 @@ pub fn save_tabs(path: &Path, data: StoredTabs) -> std::io::Result<()> {
         data: storable(data),
     })
     .map_err(std::io::Error::other)?;
-    crate::private_file::write_private(path, &body)
+    kisui_shell::private_file::write_private(path, &body)
 }
 
 /// 開いていたタブ（再起動したときに戻す）。

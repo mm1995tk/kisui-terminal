@@ -1,4 +1,4 @@
-// Tauri の殻（src-tauri）とのやりとり。テストで差し替えられるよう、受け口は ShellApi にまとめる。
+// Tauri の殻（ui/gui/shell/）とのやりとり。テストで差し替えられるよう、受け口は ShellApi にまとめる。
 
 import type { ConfigMachine } from "./machines.ts";
 import type { TermDefaults } from "./termDefaults.ts";

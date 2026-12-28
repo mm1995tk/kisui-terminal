@@ -1,5 +1,5 @@
 // Detached Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の殻と偽の kisui serve で確かめる。
-// 殻が確かめること（ほかのタブのものを断る）は、殻のテスト（src-tauri/src/detached_term.rs）が見る。
+// 殻が確かめること（ほかのタブのものを断る）は、殻のテスト（shell/src/detached_term.rs）が見る。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 

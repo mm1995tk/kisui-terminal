@@ -33,7 +33,7 @@ The bytes of a wasm depend on the machine that built it (OS and CPU), so it is a
 
 ## Rebuilding the table of characters of the Workspace context
 
-A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the Tauri shell and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the shell hold generated copies (`ui/gui/src/features/workspace-context/allowedChars.ts`, `ui/gui/src-tauri/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
+A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the Tauri shell and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the shell hold generated copies (`ui/gui/src/features/workspace-context/allowedChars.ts`, `ui/gui/shell/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
 
 ```sh
 scripts/build-contextrule.sh   # runs the generator (core/contextrule/gen) and nix fmt
@@ -48,7 +48,7 @@ The table is the characters of the general categories L, M, N, P and S, without 
 
 ## Updating the Public Suffix List
 
-The Tauri shell embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `ui/gui/src-tauri/assets/public_suffix_list.dat`, and reads it with its own code (`ui/gui/src-tauri/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
+The Tauri shell embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `ui/gui/shell/assets/public_suffix_list.dat`, and reads it with its own code (`ui/gui/shell/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
 
 The daily `update-flake.yml` workflow refreshes it together with `flake.lock`. To refresh it by hand:
 
@@ -57,7 +57,7 @@ scripts/update-public-suffix-list.sh   # downloads the list from publicsuffix.or
 cargo test                             # the tests of public_suffix.rs and config.rs must still pass
 ```
 
-Then commit `ui/gui/src-tauri/assets/public_suffix_list.dat`.
+Then commit `ui/gui/shell/assets/public_suffix_list.dat`.
 
 ## Pull requests
 

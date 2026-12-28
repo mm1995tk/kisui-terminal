@@ -4,7 +4,7 @@
 #   nix            … flake.lock の input のうち、nixpkgs 以外。nixpkgs は update-flake.yml が毎日上げる
 #                    （Hydra が通した channel を追うので待たなくてよいため）
 #   gomod          … go.mod（kisui と shj）。上げたら gomod2nix.toml も作り直す（AGENTS.md の「Dependencies」）
-#   cargo          … Cargo.lock（workspace の根）。ui/gui/src-tauri/Cargo.toml の =x.y.z の固定を書き換えて上げる
+#   cargo          … Cargo.lock（workspace の根）。根の Cargo.toml（[workspace.dependencies]）の =x.y.z の固定を書き換えて上げる
 #   npm            … package-lock.json
 #
 # cooldown: 出てから 7 日たった版だけを取る。乗っ取られた版は、数日のうちに見つかって取り下げられることが多い。
@@ -55,7 +55,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # macOS でしか使わない crate（Cargo.toml の [target.'cfg(target_os = "macos")'.dependencies]）。PR の CI は
+      # macOS でしか使わない crate（根の Cargo.toml の「macOS だけ」）。PR の CI は
       # macOS でコンパイルしない（check.yml）。どれも wry・arboard などが使う版に合わせた固定で、0.3 → 0.4 のような
       # 上げでは同じ crate が 2 つ並び、macOS のビルドだけが落ちる。気付くのがマージの後の nightly.yml になる
       - dependency-name: objc2

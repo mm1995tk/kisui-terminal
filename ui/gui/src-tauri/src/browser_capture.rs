@@ -244,7 +244,7 @@ mod mac {
             return Err("cannot read the certificate authority of the proxy".into());
         }
         let main = app
-            .get_webview(crate::caller::MAIN)
+            .get_webview(kisui_shell::caller::MAIN)
             .ok_or("no main webview")?;
         let (tx, rx) = tokio::sync::oneshot::channel();
         main.with_webview(move |pv| {
@@ -261,7 +261,7 @@ mod mac {
         port: u16,
         ca: Vec<u8>,
     ) -> Result<Configuration, String> {
-        let (main, mtm) = crate::webview::wk_webview(pv).ok_or("not on the main thread")?;
+        let (main, mtm) = kisui_shell::webview::wk_webview(pv).ok_or("not on the main thread")?;
         // SAFETY: メインスレッドで呼ぶ（mtm）
         unsafe {
             let store = WKWebsiteDataStore::nonPersistentDataStore(mtm);

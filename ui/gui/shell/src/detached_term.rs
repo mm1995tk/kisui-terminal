@@ -47,7 +47,7 @@ const EVENT_HELD: &str = "detached-window-term-held";
 const EVENT_CLOSE: &str = "term-detached-close";
 /// 「閉じる」（macOS のメニュー。Cmd+W）が選ばれたことを、Terminal tab を持つ Detached Window の画面に知らせるイベント（中身は無い）。
 /// 画面は、キーを向けているペインを閉じる。その Window の画面にだけ送る。
-pub(crate) const EVENT_CLOSE_PANE: &str = "detached-window-close-pane";
+pub const EVENT_CLOSE_PANE: &str = "detached-window-close-pane";
 
 /// Detached Window の画面が送れる要求と、それぞれに書ける項目。ここに無い要求・項目は断る。
 /// ペインの分割・フォーカスの移動・境目の移動・入れ替え・閉じるなど、そのタブの中で完結するものだけ。
@@ -83,7 +83,7 @@ const EVENTS: &[&str] = &["term.output", "term.exit", "term.title"];
 
 /// Detached Window が持っている Terminal tab のペイン。
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct Panes {
+pub struct Panes {
     /// タブ（`kisui serve` のワークスペース）の id
     workspace: String,
     /// ターミナルのペインの id
@@ -222,7 +222,7 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
 /// - `request`：`kisui serve` への要求（`id`・`method`・`params`）。そのタブのものだけ（`check_request`）。
 /// - `ack`：`term.ack`（`termId`・`seq`）。そのタブのターミナルのものだけ。
 /// - `app`：`app.ack`・`app.leave`。そのタブの App のペインのものだけ。
-pub(crate) fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), String> {
+pub fn check_from_detached(panes: &Panes, msg: &Value) -> Result<(), String> {
     match kind_of(msg)? {
         "hello" => Ok(()),
         "request" => {
@@ -273,7 +273,7 @@ fn ids(
 /// - `reply`：要求の返事。`connected`：つなぎ直した。どちらも、宛先の Window が出した要求・その Window のタブの接続のもの。
 /// - `event`：ターミナルの通知（`term.output` など）。そのタブのターミナルのものだけ。
 /// - `app`：App の通知（`app.message` など）。そのタブの App のペインのものだけ。
-pub(crate) fn check_to_detached(panes: &mut Panes, msg: &Value) -> Result<(), String> {
+pub fn check_to_detached(panes: &mut Panes, msg: &Value) -> Result<(), String> {
     match kind_of(msg)? {
         "state" => {
             let (terms, extras) = match msg.get("workspace") {
@@ -475,7 +475,7 @@ pub fn term_attach(
 
 /// Terminal tab を持っていた Detached Window が閉じた（detached_window.rs の `on_destroyed`）。ペインを忘れ、Main Window の
 /// 画面に、タブがもう Detached Window に無いことを知らせる。シェルには何もしない。
-pub(crate) fn on_holder_destroyed(app: &AppHandle, machine: &str, workspace: &str) {
+pub fn on_holder_destroyed(app: &AppHandle, machine: &str, workspace: &str) {
     if let Some(terms) = app.try_state::<DetachedTerms>() {
         terms
             .lock()
@@ -485,13 +485,13 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, machine: &str, workspace: &st
 }
 
 /// Window `label` が、キーを向けているペインを閉じられる Detached Window か（Terminal tab を持っている・種類の違う Pane を並べている）。
-pub(crate) fn has_panes<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+pub fn has_panes<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
     app.try_state::<DetachedWindows>()
         .is_some_and(|s| can_close_pane(&s.held(label)))
 }
 
 /// 持っているタブが `held` の Window で、キーを向けているペインを閉じられるか。
-pub(crate) fn can_close_pane(held: &[Held]) -> bool {
+pub fn can_close_pane(held: &[Held]) -> bool {
     held.len() > 1 || matches!(held, [Held::Terminal { .. }])
 }
 
@@ -503,7 +503,7 @@ pub(crate) fn can_close_pane(held: &[Held]) -> bool {
 /// Main Window の画面に知らせを送れなかったときは false（Window は閉じ、タブは Main Window に戻る）。
 /// 送れたかしか分からない：Main Window の画面が聞いていない間（読み込み直している間など）も送るのは成功するので、
 /// そのときは閉じるのを止めたまま、だれもタブを閉じない。読み込みが終わってから、もう一度閉じると届く。
-pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
+pub fn on_close_requested(app: &AppHandle, label: &str) -> bool {
     let held = app
         .try_state::<DetachedWindows>()
         .and_then(|s| s.held(label).into_iter().next());

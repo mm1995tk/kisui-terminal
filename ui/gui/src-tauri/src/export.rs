@@ -43,16 +43,16 @@ pub async fn export_save_text(
     extension: String,
     text: String,
 ) -> Result<Option<String>, String> {
-    crate::caller::from_main(&webview)?;
+    kisui_shell::caller::from_main(&webview)?;
     let ext = extension.trim_start_matches('.').to_string();
     let main = app.clone();
     // ダイアログは、メインスレッドで作る（答えを待つのは、メインスレッドの外）
-    let answer = crate::webview::on_main_thread(&app, move || {
+    let answer = kisui_shell::webview::on_main_thread(&app, move || {
         let mut dialog = rfd::AsyncFileDialog::new()
             .set_file_name(clean_name(&default_name))
             .add_filter(ext.to_uppercase(), &[ext.as_str()])
             .set_can_create_directories(true);
-        if let Some(w) = main.get_webview_window(crate::caller::MAIN) {
+        if let Some(w) = main.get_webview_window(kisui_shell::caller::MAIN) {
             dialog = dialog.set_parent(&w);
         }
         dialog.save_file()

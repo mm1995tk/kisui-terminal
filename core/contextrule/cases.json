@@ -2,7 +2,7 @@
   "about": [
     "The table the three implementations of the rule of the Workspace context are tested with:",
     "core/contextrule (kisui), ui/gui/src/features/workspace-context/items.ts (the window) and",
-    "ui/gui/src-tauri/src/context_rule.rs (the Tauri shell).",
+    "ui/gui/shell/src/context_rule.rs (the Tauri shell).",
     "kind: url, path, title or name. in: the value. ok: whether it has the form, as all three judge it",
     "(for a url, by its characters only). fixed (url and title): what the shell fixes it into, null when",
     "it cannot be fixed; the shell saves a value only when fixed equals in."

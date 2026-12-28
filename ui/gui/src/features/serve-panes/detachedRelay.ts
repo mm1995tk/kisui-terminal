@@ -2,7 +2,7 @@
 // 設計は docs/design/ の、Detached Window の文書の「Terminal tab を移す」。
 //
 // kisui serve への接続は Main Window の画面が持ったまま（kisui serve が受け付ける GUI は 1 つだけで、term.ack による流量の
-// 調整も受け手が 1 つである前提）。Detached Window の画面は、殻（src-tauri/src/detached_term.rs）を通して、Main Window の画面に
+// 調整も受け手が 1 つである前提）。Detached Window の画面は、殻（shell/src/detached_term.rs）を通して、Main Window の画面に
 // 中継してもらう。画面どうしは直に知らせを送り合わない。
 //
 //   Detached Window の画面（DetachedTermClient）──▶ 殻（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve

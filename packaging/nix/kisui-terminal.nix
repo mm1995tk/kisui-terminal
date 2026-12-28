@@ -51,13 +51,13 @@ let
       # startupBackground.test.ts が窓の背景色を読む
       ../../ui/gui/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
-      ../../ui/gui/src-tauri/src/clipboard_popup.rs
+      ../../ui/gui/shell/src/clipboard_popup.rs
       # infrastructure/tauri/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
       ../../ui/gui/src-tauri/src/browser_favicon.js
       # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../ui/gui/src-tauri/src/browser_keys.js
       # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
-      ../../ui/gui/src-tauri/src/detached_term_methods.json
+      ../../ui/gui/shell/src/detached_term_methods.json
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
@@ -74,6 +74,7 @@ let
       ../../Cargo.toml
       ../../Cargo.lock
       ../../ui/gui/src-tauri
+      ../../ui/gui/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
@@ -122,8 +123,12 @@ pkgs.rustPlatform.buildRustPackage {
   inherit version;
   src = shellSrc;
   cargoLock.lockFile = ../../Cargo.lock;
-  # workspace の根で cargo を回し、殻（ui/gui/src-tauri）だけを作ってテストする
+  # workspace の根で cargo を回し、殻の実行ファイル（ui/gui/src-tauri）だけを作る。テストは、それが使う殻の crate の分も回す
   buildAndTestSubdir = "ui/gui/src-tauri";
+  cargoTestFlags = [
+    "--package=kisui-terminal"
+    "--package=kisui-shell"
+  ];
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）
   buildFeatures = [ "custom-protocol" ];

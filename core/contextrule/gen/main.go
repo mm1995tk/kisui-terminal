@@ -4,7 +4,7 @@
 //	core/contextrule/allowed.json (what kisui embeds, and what the tests of the
 //	window and the Tauri shell compare their copies with)
 //	ui/gui/src/features/workspace-context/allowedChars.ts (the copy of the window)
-//	ui/gui/src-tauri/src/context_rule_table.rs (the copy of the Tauri shell)
+//	ui/gui/shell/src/context_rule_table.rs (the copy of the Tauri shell)
 //
 // Run it from the root of the repository with scripts/build-contextrule.sh
 // (which formats the copies afterwards). The version of Unicode is the one of
@@ -231,7 +231,7 @@ func outputs(t Table) (map[string][]byte, error) {
 	return map[string][]byte{
 		"core/contextrule/allowed.json":                         j,
 		"ui/gui/src/features/workspace-context/allowedChars.ts": []byte(tsCopy(t)),
-		"ui/gui/src-tauri/src/context_rule_table.rs":            []byte(rustCopy(t)),
+		"ui/gui/shell/src/context_rule_table.rs":                []byte(rustCopy(t)),
 	}, nil
 }
 

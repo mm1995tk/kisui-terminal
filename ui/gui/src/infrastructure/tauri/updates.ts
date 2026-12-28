@@ -1,4 +1,4 @@
-// UpdatesOs（features/updates/store.ts）の本物。新しい版を調べる・入れ替えるのは殻（src-tauri/src/update.rs）。
+// UpdatesOs（features/updates/store.ts）の本物。新しい版を調べる・入れ替えるのは殻（shell/src/update.rs）。
 import { invoke } from "@tauri-apps/api/core";
 
 import type { UpdatesOs } from "../../features/updates/store.ts";

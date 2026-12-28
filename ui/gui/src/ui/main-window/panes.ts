@@ -32,7 +32,7 @@ export const DEFAULT_SIZES: Readonly<Record<Border, number>> = {
  */
 export const LIMITS: Readonly<Record<Border, readonly [number, number]>> = {
   sidebar: [200, Number.POSITIVE_INFINITY],
-  tabs: [10, 90], // %。src-tauri/src/config.rs の TABS_HEIGHT_RANGE と同じ
+  tabs: [10, 90], // %。shell/src/config.rs の TABS_HEIGHT_RANGE と同じ
 };
 
 /** キーを 1 回押したときに Pane border が動く量（px）。 */

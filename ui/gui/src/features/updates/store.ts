@@ -4,7 +4,7 @@ import { createSignal, type Accessor } from "solid-js";
 
 import type { UpdateReport } from "../../infrastructure/rpc/protocol.ts";
 
-/** 殻（src-tauri/src/update.rs の UpdateInfo）が返す新しい版。 */
+/** 殻（shell/src/update.rs の UpdateInfo）が返す新しい版。 */
 export type UpdateInfo = {
   current: string;
   version: string;
