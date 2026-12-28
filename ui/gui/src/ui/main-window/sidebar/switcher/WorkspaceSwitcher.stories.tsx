@@ -140,8 +140,6 @@ function Playground(props: {
     if (!place) return undefined;
     const pre = document.createElement("pre");
     pre.className = "story-tree";
-    // エディタのファイルツリーと同じく、自分の色の地を敷く
-    pre.dataset.ownGround = "";
     pre.tabIndex = 0;
     pre.textContent = FILES.join("\n");
     place.replaceChildren(pre);

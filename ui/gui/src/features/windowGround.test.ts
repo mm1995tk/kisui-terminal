@@ -5,7 +5,8 @@ import {
   barGrowth,
   imageTypeOf,
   settledPlace,
-  SIDEBAR_GROWTH,
+  sidebarGrowth,
+  sidebarLowerGrowth,
   toneOf,
 } from "./windowGround.ts";
 
@@ -70,7 +71,26 @@ describe("Window の大きさが変わる間の、面の場所", () => {
   it("Window の大きさだけが変わったら、変わらない数は同じ", () => {
     const side = { x: 4, y: 4, w: 300, r: 18, top: false };
     const at = (vw: number, vh: number) =>
-      settledPlace({ ...side, h: vh - 8, grow: SIDEBAR_GROWTH }, vw, vh);
+      settledPlace({ ...side, h: vh - 8, grow: sidebarGrowth() }, vw, vh);
     assert.deepEqual(at(1200, 800), at(1500, 900));
+  });
+
+  it("サイドバーを 2 枚に分けている間、上の面はタブの段の割合だけ伸び、下の面は同じだけ下がって残りだけ伸びる", () => {
+    const at = (share: number, vh: number) => {
+      const h = 100 + share * vh;
+      const base = { x: 4, w: 300, r: 18 };
+      return [
+        { ...base, y: 4, h, top: false, grow: sidebarGrowth(share) },
+        {
+          ...base,
+          y: 10 + h,
+          h: vh - 14 - h,
+          top: false,
+          grow: sidebarLowerGrowth(share),
+        },
+      ].flatMap((p) => settledPlace(p, 1200, vh));
+    };
+    for (const share of [0, 0.4])
+      assert.deepEqual(at(share, 800), at(share, 900));
   });
 });

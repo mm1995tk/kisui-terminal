@@ -111,14 +111,17 @@ test("断られた理由は流れの中に置き、箱の clip で切り取ら�
   assert.ok(tsx.indexOf('class="band-rename-error"') > slotEnd);
 });
 
-test("段の区切りは、目立たない細い線に、真ん中の短い棒を足したもの（#303）", () => {
-  assert.match(
-    css,
-    /\n\.app-side \{[^}]*border-top: 1px solid var\(--glass-line\);/,
-  );
-  // 棒は、つまみにポインタが乗ったときだけではなく、いつも見せる
-  assert.match(
-    rule(".tabs-resizer::after"),
-    /background: var\(--color-accent\);/,
-  );
+test("上下の面の間は、Pane どうしと同じすき間とつまみで分け、線も棒も引かない", () => {
+  assert.match(rule("\n.panes"), /margin-top: var\(--pane-gap\);/);
+  assert.match(tsx, /class="pane-bar tabs-resizer"\s+data-dir="down"/);
+  assert.doesNotMatch(css, /\.tabs-resizer::after|border-top: 1px/);
+});
+
+test("下の面は、右の Pane と同じ角・縁・影で、見出しは Pane の上の端の帯と同じ形", () => {
+  const panel = rule("\n.side-panel");
+  assert.match(panel, /border-radius: var\(--sidebar-radius\);/);
+  assert.match(panel, /box-shadow: var\(--shadow-pane\);/);
+  const head = readFileSync(new URL("./SideHead.tsx", import.meta.url), "utf8");
+  assert.match(head, /class="pane-head side-head"/);
+  assert.match(head, /\{\.\.\.glass\("bar"\)\}/);
 });

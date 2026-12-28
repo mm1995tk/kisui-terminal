@@ -101,6 +101,13 @@ html[data-ground="desktop"] [data-glass="bar"]::after {
     linear-gradient(var(--glass-veil-on-any) 0 0);
 }
 
+/* 敷いた面（plate）の上に置く帯（サイドバーの下の面の見出し）。面の色は下の面が描いているので、帯の色だけを重ねる */
+html[data-ground="desktop"] .side-panel > [data-glass="bar"]::after {
+  background:
+    linear-gradient(var(--glass-bar-tone, var(--pane-head-face)) 0 0),
+    linear-gradient(var(--glass-well) 0 0);
+}
+
 [data-glass="float"] {
   border-radius: var(--radius-plate);
   background: var(--glass-float-face);

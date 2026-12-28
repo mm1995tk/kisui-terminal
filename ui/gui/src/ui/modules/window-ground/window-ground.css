@@ -57,12 +57,36 @@ html[data-ground="desktop"] .window-ground-blur {
 }
 
 /* Main Window。サイドバーの幅（--sidebar-w-eff）と開閉は、.app にある */
-.app > .window-ground > [data-at="sidebar"] {
+.app > .window-ground > [data-at] {
   right: auto;
   width: calc(var(--sidebar-w-eff) + var(--plate-extend));
   transition: --plate-extend var(--switcher-move);
 }
-.app[data-sidebar="closed"] > .window-ground > [data-at="sidebar"] {
+/* サイドバーを上下 2 枚の面に分けている間（--side-lower-h は、下の面の高さ。sidebar/Panes.tsx が入れる）は、2 枚とも敷く。
+   下の面に何色の地を敷くかは App が決める。敷かなければ、このガラスが見える。
+   Workspace switcher を開いている間は、1 枚に戻し、一覧が高さを全部使う */
+.app > .window-ground > [data-at="sidebar-lower"] {
+  top: auto;
+  height: var(--side-lower-h, 0);
+}
+.window-ground-blur[data-at="sidebar-lower"] > .window-ground-image {
+  top: auto;
+  bottom: calc(-1 * var(--window-edge));
+}
+.app:is(
+    :not([style*="--side-lower-h"]),
+    :has(> .sidebar-column[data-switching])
+  )
+  > .window-ground
+  > [data-at="sidebar-lower"] {
+  display: none;
+}
+.app[style*="--side-lower-h"]:not(:has(> .sidebar-column[data-switching]))
+  > .window-ground
+  > [data-at="sidebar"] {
+  bottom: calc(var(--window-edge) + var(--side-lower-h) + var(--pane-gap));
+}
+.app[data-sidebar="closed"] > .window-ground > [data-at] {
   display: none;
 }
 /* ワークスペースの一覧が出ている間は、右へ動いたタブの一覧（switcher.css）の下まで、サイドバーの面を伸ばす（右の丸い角を見せない） */

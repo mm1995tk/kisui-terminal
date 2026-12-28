@@ -963,7 +963,7 @@
 
 /* == kisui のサイドバーに出したもの ==
    行の高さ・字・余白は、サイドバーのほかの一覧にそろえる。色は、エディタの Pane と同じく、いつも shj のテーマのもの（--ed-…）で、
-   地も透かさずに塗る（data-own-ground。形は sidebar.css の .app-side が決める）。面の上の字の決まり（glass.css）は使わない */
+   地も塗る（形は sidebar.css の .side-panel が決める）。面の上の字の決まり（glass.css）は使わない */
 
 .ed-outer {
   --state-danger: var(--ed-error);

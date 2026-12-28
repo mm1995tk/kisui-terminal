@@ -67,7 +67,8 @@ export interface PaneSidebar {
   offer(side: PaneSide | undefined): void;
   /**
    * 描く場所の要素。出している間（この Pane のものを出す番で、サイドバーが開いている間）だけある。
-   * App は、ここに自分の部品を描く（Solid の Portal）。要素の中のスクロールは、App が受け持つ
+   * App は、ここに自分の部品を描く（Solid の Portal）。要素の中のスクロールは、App が受け持つ。
+   * 地の色も App が決める：要素は場所いっぱいに広がるので、自分の色を敷けばそれが、敷かなければ後ろのリキッドグラスが見える
    */
   place(): HTMLElement | undefined;
   /**

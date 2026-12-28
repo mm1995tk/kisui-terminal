@@ -1,11 +1,12 @@
 // Window の地：後ろに見えるもの（デスクトップか画像）と、その上に敷く、サイドバーのリキッドグラスの面。Pane は、地の上に直接並ぶ。
 // デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って殻に渡し、OS の view がリキッドグラスを描く。
-import { createEffect, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, For, onCleanup, Show, type JSX } from "solid-js";
 
 import {
   barGrowth,
   settledPlace,
-  SIDEBAR_GROWTH,
+  sidebarGrowth,
+  sidebarLowerGrowth,
   type PlateRect,
 } from "../../../features/windowGround.ts";
 import { Glass } from "#ui-kit/components/Glass.tsx";
@@ -15,6 +16,21 @@ import "./window-ground.css";
 
 /** Window の大きさが変わり終わったと見るまでの時間（ミリ秒） */
 const SETTLE_MS = 150;
+
+/**
+ * サイドバーを上下 2 枚の面に分けている間、Window の高さの変わった分のうち、上の面が受ける割合。分けていなければ 1。
+ * タブの段は、高さを境目で決めているか、上限まで使っていれば、決めた割合で伸び、そうでなければ中身の高さのまま（sidebar.css）。
+ */
+function upperShare(app: HTMLElement | null): number {
+  const rows = app?.querySelector<HTMLElement>(
+    ".sidebar-column:not([data-switching]) .band-item[data-sections] > .tab-rows",
+  );
+  if (!app || !rows) return 1;
+  const filled =
+    app.dataset.tabsFixed !== undefined ||
+    rows.scrollHeight > rows.clientHeight;
+  return filled ? Number(app.style.getPropertyValue("--tabs-h")) / 100 : 0;
+}
 
 /** 帯 bar の、Window の大きさが変わったときの変わり方。 */
 function growthOf(bar: HTMLElement) {
@@ -85,7 +101,11 @@ export function WindowGround(props: {
           h: r.height * z,
           r: parseFloat(getComputedStyle(corner).borderTopLeftRadius) * z,
           top,
-          grow: top ? growthOf(el) : SIDEBAR_GROWTH,
+          grow: top
+            ? growthOf(el)
+            : el.dataset.at === "sidebar-lower"
+              ? sidebarLowerGrowth(upperShare(root.parentElement))
+              : sidebarGrowth(upperShare(root.parentElement)),
         },
       ];
     };
@@ -151,10 +171,16 @@ export function WindowGround(props: {
       <Show when={props.sidebar}>
         {/* 画像を敷いているときは、同じ画像をぼかしたものを、面の後ろに重ねる。面に backdrop-filter を使わないのは、WebKitGTK では、
             面より手前にある字まで、ぼかしに写り込むため */}
-        <div class="window-ground-blur" data-at="sidebar">
-          <div class="window-ground-image" />
-        </div>
-        <Glass kind="plate" data-at="sidebar" data-plate="" />
+        <For each={["sidebar", "sidebar-lower"]}>
+          {(at) => (
+            <>
+              <div class="window-ground-blur" data-at={at}>
+                <div class="window-ground-image" />
+              </div>
+              <Glass kind="plate" data-at={at} data-plate="" />
+            </>
+          )}
+        </For>
       </Show>
     </div>
   );
