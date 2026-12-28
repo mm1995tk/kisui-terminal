@@ -26,6 +26,17 @@ shift
 [ "$(vm_status "$vm")" = running ] || { echo "VM $vm が動いていません。" >&2; exit 1; }
 ip=$(wait_ssh "$vm")
 
+# sudo がまだパスワードを聞く VM では、最初の 1 回だけ、端末で人が入れる。以後と、複製した VM では聞かれない
+if ! ssh "${VM_SSH_OPTS[@]}" "lume@$ip" 'sudo -n true' 2>/dev/null; then
+  [ -t 0 ] || {
+    echo "$vm の sudo がパスワードを聞きます。端末で人が $0 $vm を 1 回動かし、VM のユーザー lume のパスワードを入れてください。" >&2
+    exit 1
+  }
+  echo "== VM のユーザー lume のパスワードを 1 回だけ入れてください（配布イメージの既定は lume）"
+  ssh "${VM_SSH_OPTS[@]}" -tt "lume@$ip" 'f=$(mktemp) && echo "lume ALL=(ALL) NOPASSWD: ALL" >"$f" &&
+    sudo visudo -cqf "$f" && sudo install -m 0440 -o root -g wheel "$f" /etc/sudoers.d/kisui-vm && rm "$f"'
+fi
+
 # 引数は、VM のシェルで 1 つずつの語に戻るように包んで渡す
 args=""
 for a in "$@"; do args+=" $(printf '%q' "$a")"; done

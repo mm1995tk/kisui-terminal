@@ -10,11 +10,7 @@ csrutil status | grep -q 'status: disabled' || {
 }
 sudo -n true 2>/dev/null || { echo "この VM の sudo はパスワードを聞くので、設定を入れられません。" >&2; exit 1; }
 
-# 1. パスワードを聞かない
-printf 'lume ALL=(ALL) NOPASSWD: ALL\n' >/tmp/kisui-sudoers
-sudo -n visudo -cqf /tmp/kisui-sudoers
-sudo -n install -m 0440 -o root -g wheel /tmp/kisui-sudoers /etc/sudoers.d/kisui-vm
-rm /tmp/kisui-sudoers
+# 1. 設定画面の変更でパスワードを聞かない（sudo の分は allow.sh が先に済ませている）
 for right in system.preferences system.preferences.security; do
   sudo -n security authorizationdb write "$right" allow 2>/dev/null
 done

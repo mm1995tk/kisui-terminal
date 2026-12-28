@@ -9,6 +9,7 @@
 #   `open -a Firefox` で開くので、この名前でないと開けない。手元で作った拡張には署名が無い。
 #   普通の Firefox は署名の無い拡張を再起動までしか入れておけないが、Developer Edition は設定で入れたままにできる。
 # - Firefox の設定（署名の無い拡張を許す・初回の案内を出さない）。
+# - パスワードと macOS の許可を聞かれないようにする設定（allow.sh）。
 # - Firefox のプロファイル（~/Library/Application Support/Firefox）。kisui-terminal は、このフォルダがあるとき
 #   だけ拡張の受け口の登録を置く（Mozilla/NativeMessagingHosts は kisui-terminal が作る）。
 set -euo pipefail
@@ -65,6 +66,8 @@ osascript -e "quit app \"Firefox\""
 sleep 4
 ls -d ~/Library/Application\ Support/Firefox/Profiles/*.dev-edition-default
 defaults read /Applications/Firefox.app/Contents/Info.plist CFBundleShortVersionString'
+
+"$(dirname "$0")/allow.sh" "$GOLDEN"
 
 lume shutdown "$GOLDEN"
 echo "== できました: $GOLDEN"

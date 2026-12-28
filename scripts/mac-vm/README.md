@@ -21,12 +21,30 @@ lume attach kisui-vm                  # 画面を見る
   cua-driver の MCP（`ssh lume@<IP アドレス> /Users/lume/.local/bin/cua-driver mcp`）の接続先は、1 度合わせれば
   変えずに使える。ほかのホストで初めて動かしたときや、貸し出しの記録が消えた後は、別の IP アドレスになる。
 
+## パスワードと許可を聞かれないようにする
+
+`kisui-vm-golden` とその複製では、sudo も、設定画面の変更も、画面収録や Accessibility の許可も、人に聞かない。
+`make-golden.sh` が `allow.sh` で設定している。
+
+確かめる道具（画面を撮る・キーを送るアプリなど）を足すときは、動いている VM に入れてから、次で許可を出す。
+
+```sh
+scripts/mac-vm/allow.sh kisui-vm /Users/lume/Applications/Measure.app
+```
+
+- `.app` はバンドル ID、ほかの実行ファイルはパスで許可する。同じ ID・同じパスなら、作り直しても許可は残る。
+- ssh から直接起動した実行ファイルは、許可を足さなくても動く。
+- `allow.sh` は、macOS の保護（SIP）が切れている VM でだけ動く。lume の `macos-tahoe-cua` は最初から切れている。
+  ほかのイメージでは、VM を止めて `lume sip off <VM の名前>` で切る。
+- sudo がまだパスワードを聞く VM では、最初の 1 回だけ、端末で `lume` のパスワードを聞く。`kisui-vm-base` に
+  この設定が入っていれば、`kisui-vm-golden` を作り直すときも聞かれない。
+
 ## 3 つの VM
 
 | VM | 中身 | 作り方 |
 | --- | --- | --- |
-| `kisui-vm-base` | 素の macOS。ユーザー `lume` への ssh の鍵と、`~/.local/bin/cua-driver`（画面の操作の権限を許したもの） | 手で作る |
-| `kisui-vm-golden` | base に、Firefox（Developer Edition を `Firefox.app` の名前で）、署名の無い拡張を許す設定、Firefox のプロファイルを足したもの | `make-golden.sh` |
+| `kisui-vm-base` | 素の macOS。ユーザー `lume` への ssh の鍵と、`~/.local/bin/cua-driver`（画面の操作の権限を許したもの）。sudo はパスワードを聞かない | 手で作る |
+| `kisui-vm-golden` | base に、Firefox（Developer Edition を `Firefox.app` の名前で）、署名の無い拡張を許す設定、Firefox のプロファイル、`allow.sh` の設定を足したもの | `make-golden.sh` |
 | `kisui-vm` | golden の複製に、確かめる版と拡張と設定を入れたもの | `new-check-vm.sh` |
 
 複製は APFS の複製なので、すぐ終わり、ディスクもほとんど使わない。
