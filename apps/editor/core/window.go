@@ -113,6 +113,9 @@ func (a *Core) settlePanes() {
 // openFileHere is OpenFile for commands that act on the focused pane (Ctrl+O,
 // Ctrl+I): a file the other pane shows is swapped into this one.
 func (a *Core) openFileHere(path string) bool {
+	if a.IsField() { // its text, which has no path, is all there is
+		return true
+	}
 	abs, _ := filepath.Abs(path)
 	if t := a.Tabs.Other(); t != nil && t.Path() == abs {
 		a.showInPane(t)

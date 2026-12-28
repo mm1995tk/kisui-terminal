@@ -241,3 +241,25 @@ func TestFieldSpaceTree(t *testing.T) {
 		t.Errorf("the keys are %q", keys)
 	}
 }
+
+// The keys that go to other files, or ask a language server, leave the text as the
+// only one, and the field in use.
+func TestFieldStaysOnItsText(t *testing.T) {
+	s, _ := newField(t, "select 1;\nselect 2;\nselect 3;")
+	_, tab, _ := s.core.FieldText()
+	for _, keys := range [][]string{
+		{"g", "e", "ctrl+o"}, {"ctrl+i"}, {"g", "g"}, {"g", "a"}, {"g", "d"}, {"g", "r"}, {"g", "n"}, {"g", "p"}, {"K"}, {"f2"},
+		{"]", "d"}, {"[", "d"}, {"]", "g"}, {"m", "m"}, {":"}, {"ctrl+w"}, {"ctrl+p"}, {"ctrl+b"}, {"ctrl+q"}, {"ctrl+s"}, {"ctrl+`"}, {"?"},
+	} {
+		press(s, keys...)
+		press(s, "esc", "esc")
+		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(s.core.Tabs.All()) != 1 {
+			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(s.core.Tabs.All()))
+		}
+	}
+	s, _ = newField(t, "a\nb\nc")
+	press(s, "g", "e", "ctrl+o", "i", "x")
+	if text, _, _ := s.core.FieldText(); !strings.HasPrefix(text, "x") {
+		t.Errorf("Ctrl+O did not go back: %q", text)
+	}
+}
