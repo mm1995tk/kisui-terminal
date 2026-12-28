@@ -59,6 +59,9 @@ const (
 	maxHandoverFrame = 1 << 30
 	// fdBatch は SCM_RIGHTS 1 回で送る fd の数。
 	fdBatch = 64
+	// fdRoomTimeout・fdRoomPoll は、fd を送る場所がバッファに空くのを待つ時間と、送り直す間隔（sendFDsBy）。
+	fdRoomTimeout = 10 * time.Second
+	fdRoomPoll    = 5 * time.Millisecond
 )
 
 var errHandedOver = errors.New("kisui serve has handed over to another kisui serve; send it again")

@@ -29,8 +29,12 @@ type Notice struct {
 // Leap says that the cursor went far away from From, a place to come back to.
 type Leap struct{ From buffer.Pos }
 
-// Copied is a text for the system clipboard; it goes to the register too.
-type Copied struct{ Text string }
+// Copied is a text for the system clipboard, from At on in the text the key
+// acted on; it goes to the register too.
+type Copied struct {
+	Text string
+	At   buffer.Pos
+}
 
 // Yanked says that Text went to the register, from At on in the text the key
 // acted on (where it was, when the key deleted it).

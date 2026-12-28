@@ -1,11 +1,11 @@
-// 内蔵ブラウザのページに入れるスクリプト（ui/gui/src-tauri/src/browser_keys.js）が、ページにキーが来たことを、キーが来たときと、
+// 内蔵ブラウザのページに入れるスクリプト（apps/browser/shell/src/browser_keys.js）が、ページにキーが来たことを、キーが来たときと、
 // そのあとの最初の 1 押しでだけ知らせることを確かめる（#753）。ブラウザの代わりに、必要な部分だけを持つ偽物を渡して動かす。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 const src = readFileSync(
-  new URL("../../../src-tauri/src/browser_keys.js", import.meta.url),
+  new URL("../shell/src/browser_keys.js", import.meta.url),
   "utf8",
 )
   .replace("__KISUI_NONCE__", '"n"')

@@ -5,7 +5,7 @@ iCloud キーチェーンや 1Password のパスキーを使えない（macOS �
 そこで、パスキーが要る場面だけ外のブラウザ（Firefox）に移ってログインし、ログインした後の Cookie を内蔵ブラウザに写して戻る。
 パスキーを使わないサイトでも、ユーザーが手で始めれば、同じように外のブラウザ（1Password などの拡張機能が使える）でログインして戻れる（#276。下の「手で始める」）。
 
-この文書は、kisui-terminal（#206。`ui/gui/src-tauri/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
+この文書は、kisui-terminal（#206。`apps/browser/shell/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
 取り決めを変えるときは、両方を合わせて変える。
 
 ## 流れ

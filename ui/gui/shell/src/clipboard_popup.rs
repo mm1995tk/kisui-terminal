@@ -334,6 +334,25 @@ pub fn close(app: &AppHandle) {
     }
 }
 
+/// Window の見張り（KVO）の一覧（`observationInfo` の `description`）のうち、残っていてはいけない見張りが見ている値の名前。
+/// 名前を 1 つも読み取れなければ、一覧をそのまま返す（見落とさないため）。
+///
+/// `_windowLayerContext` は数えない。macOS が、中身とは関係なく Window に付ける見張り（26.5 と 27.3 で確かめた）で、
+/// 中身を外しても残る。Window のクラスを替えると外せなくなるが、この Window は手放さない（`make_panel`）ので、
+/// Window の後始末で外されることは無い。Main Window を閉じて終わっても落ちないことも確かめた。
+#[cfg(any(target_os = "macos", test))]
+fn unexpected_watchers(info: &str) -> Vec<&str> {
+    let mut keys = info
+        .split("Key path: ")
+        .skip(1)
+        .map(|rest| rest.split(',').next().unwrap_or(rest))
+        .peekable();
+    if keys.peek().is_none() {
+        return vec![info];
+    }
+    keys.filter(|k| *k != "_windowLayerContext").collect()
+}
+
 /// macOS：Window を NSPanel（NonactivatingPanel）にして、アプリを前に出さずにキーの Window にする。
 #[cfg(target_os = "macos")]
 mod platform {
@@ -346,6 +365,7 @@ mod platform {
     use objc2_app_kit::{
         NSPanel, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
     };
+    use objc2_foundation::NSString;
     use tauri::WebviewWindow;
 
     extern "C" fn yes(_this: &AnyObject, _cmd: Sel) -> Bool {
@@ -370,6 +390,39 @@ mod platform {
         })
     }
 
+    /// Window の中身（webview の入った view）を外している間に `swap`（Window のクラスを替える）を行い、中身を戻す。
+    ///
+    /// WebKit は、webview が Window に入っている間、Window の値を KVO で見張る。KVO は、見張られている物のクラスを、自分の作った
+    /// 子クラスに替えて印にするので、そのまま別のクラスに替えると、見張りの登録が無かったことになる。すると、webview を壊すときに
+    /// 見張りを外せず、例外（`NSRangeException`）でアプリが落ちる（Main Window を閉じたとき。`close`）。中身を外すと WebKit は見張りをやめ、
+    /// 戻すと、替えたあとのクラスで見張り直す。
+    fn without_content(win: &NSWindow, swap: impl FnOnce()) {
+        let content = win.contentView();
+        let first = win.firstResponder();
+        win.setContentView(None);
+        // まだ誰かが見張っていれば書く（替えると、その見張りも外せなくなる）。クラスの名前が `NSKVONotifying_` で始まるかでは
+        // 分からない：見張りが 1 つも無くなったときに、名前が戻るとは決まっていない
+        // SAFETY: `-[NSObject observationInfo]` の型どおりに呼ぶ。見張りが無ければ NULL、あれば生きている NSObject
+        let info: *mut std::ffi::c_void = unsafe { msg_send![win, observationInfo] };
+        if !info.is_null() {
+            // SAFETY: 上のとおり NSObject なので `description` に答える
+            let text: Retained<NSString> =
+                unsafe { msg_send![info.cast::<AnyObject>(), description] };
+            let text = text.to_string();
+            let left = super::unexpected_watchers(&text);
+            if !left.is_empty() {
+                eprintln!(
+                    "kisui-terminal: the clipboard history window is still observed: {}",
+                    left.join(", ")
+                );
+            }
+        }
+        swap();
+        win.setContentView(content.as_deref());
+        // 外すと、キーを受ける view が Window に戻る
+        win.makeFirstResponder(first.as_deref());
+    }
+
     /// Window を NSPanel（NonactivatingPanel）に替え、全画面のアプリの上にも出せるようにする（#196）。
     /// tauri（tao）が作るのは NSWindow なので、実行時に NSPanel の子クラスへ替える。メインスレッドで呼ぶ。
     ///
@@ -388,8 +441,10 @@ mod platform {
             debug_assert!(
                 panel_class().instance_size() <= (*ptr.cast::<AnyObject>()).class().instance_size()
             );
-            ffi::object_setClass(ptr.cast::<AnyObject>(), panel_class());
             let win: &NSWindow = &*ptr.cast::<NSWindow>();
+            without_content(win, || {
+                ffi::object_setClass(ptr.cast::<AnyObject>(), panel_class());
+            });
             win.setStyleMask(win.styleMask() | NSWindowStyleMask::NonactivatingPanel);
             std::mem::forget(objc2::Message::retain(win));
             let panel: &NSPanel = &*ptr.cast::<NSPanel>();
@@ -507,6 +562,24 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_the_watcher_macos_keeps_from_the_others() {
+        let line = |key: &str| {
+            format!("<NSKeyValueObservance 0x1: Observer: 0x2, Key path: {key}, Options: <New: YES, Old: YES, Prior: NO> Context: 0x3, Property: 0x4>\n")
+        };
+        let info = |keys: &[&str]| {
+            let lines: String = keys.iter().map(|k| line(k)).collect();
+            format!("<NSKeyValueObservationInfo 0x5> (\n{lines})")
+        };
+        assert!(unexpected_watchers(&info(&["_windowLayerContext"])).is_empty());
+        assert_eq!(
+            unexpected_watchers(&info(&["_windowLayerContext", "contentLayoutRect"])),
+            ["contentLayoutRect"]
+        );
+        // 書き方が変わって読めないときは、見落とさない
+        assert_eq!(unexpected_watchers("something else"), ["something else"]);
+    }
 
     #[test]
     fn places_the_window_in_the_upper_middle_of_the_screen() {

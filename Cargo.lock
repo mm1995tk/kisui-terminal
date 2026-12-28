@@ -2002,6 +2002,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "kisui-browser-shell"
+version = "0.0.0"
+dependencies = [
+ "block2",
+ "core-foundation 0.10.1",
+ "javascriptcore-rs",
+ "kisui-shell",
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "rusqlite",
+ "security-framework",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tokio",
+ "webkit2gtk",
+]
+
+[[package]]
 name = "kisui-db-shell"
 version = "0.0.0"
 dependencies = [
@@ -2050,29 +2072,15 @@ dependencies = [
 name = "kisui-terminal"
 version = "0.3.0"
 dependencies = [
- "block2",
- "core-foundation 0.10.1",
- "javascriptcore-rs",
+ "kisui-browser-shell",
  "kisui-db-shell",
  "kisui-shell",
- "libc",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-web-kit",
- "rfd",
- "rusqlite",
- "security-framework",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-updater",
- "tokio",
- "toml 1.1.8+spec-1.1.0",
- "webkit2gtk",
 ]
 
 [[package]]

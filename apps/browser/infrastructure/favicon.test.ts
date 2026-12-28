@@ -1,4 +1,4 @@
-// 殻がページの中で動かす favicon のスクリプト（ui/gui/src-tauri/src/browser_favicon.js。#237）の、候補の順。
+// 殻がページの中で動かす favicon のスクリプト（apps/browser/shell/src/browser_favicon.js。#237）の、候補の順。
 // スクリプトは殻が関数の本体として動かす（モジュールではない）ので、同じように関数の本体にして candidates を取り出す。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ interface Link {
 }
 
 const src = readFileSync(
-  new URL("../../../src-tauri/src/browser_favicon.js", import.meta.url),
+  new URL("../shell/src/browser_favicon.js", import.meta.url),
   "utf8",
 );
 const candidates = new Function(`${src}\nreturn candidates;`)() as (

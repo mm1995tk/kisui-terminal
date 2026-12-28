@@ -60,10 +60,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		return a.searchMouse(msg)
 	}
 	if a.core.Pal.Open {
-		if msg.Action == mouse.Press && msg.Button == mouse.Left {
-			a.core.Pal.Close()
-		}
-		return nil
+		return a.paletteMouse(msg)
 	}
 	l := a.layout()
 	// A press or the wheel over the other pane first moves the focus there.
@@ -440,6 +437,25 @@ func (a *App) searchMouse(msg mouse.Event) []core.Effect {
 		if b, ok := a.popup(core.PopupSearch, l); ok && !b.Has(x, y) {
 			a.core.Search.Close()
 		}
+	case mouse.None, mouse.Middle, mouse.Right, mouse.WheelLeft, mouse.WheelRight, mouse.Other:
+		// nothing to do
+	}
+	return nil
+}
+
+// paletteMouse handles a pointer event while the palette is open: a press closes
+// it, and the wheel scrolls the text under the list.
+func (a *App) paletteMouse(msg mouse.Event) []core.Effect {
+	if msg.Action != mouse.Press {
+		return nil
+	}
+	switch msg.Button {
+	case mouse.WheelUp:
+		a.core.ScrollPopup(core.PopupPalette, -3)
+	case mouse.WheelDown:
+		a.core.ScrollPopup(core.PopupPalette, 3)
+	case mouse.Left:
+		a.core.Pal.Close()
 	case mouse.None, mouse.Middle, mouse.Right, mouse.WheelLeft, mouse.WheelRight, mouse.Other:
 		// nothing to do
 	}

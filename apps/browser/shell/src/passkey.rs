@@ -1480,7 +1480,9 @@ mod tests {
         assert_eq!(host_name("dev.mm1995tk.kisui-terminal"), STABLE);
         assert_eq!(host_name("dev.mm1995tk.kisui-terminal-nightly"), NIGHTLY);
         let conf = |f: &str| -> String {
-            let p = Path::new(env!("CARGO_MANIFEST_DIR")).join(f);
+            let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../ui/gui/src-tauri")
+                .join(f);
             let v: Value = serde_json::from_slice(&fs::read(p).unwrap()).unwrap();
             host_name(v["identifier"].as_str().unwrap())
         };
