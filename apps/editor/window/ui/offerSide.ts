@@ -33,6 +33,8 @@ export function offerSide(
     const key = firstTree(side());
     if (key !== undefined) ui.send({ t: "node", key, row: -1, clicks: 1 });
   };
-  createEffect(() => sidebar.offer(has() ? { name: folder, focus } : undefined));
+  createEffect(() =>
+    sidebar.offer(has() ? { name: folder, focus } : undefined),
+  );
   onCleanup(() => sidebar.offer(undefined));
 }
