@@ -71,6 +71,37 @@ export function caretSpot(
   };
 }
 
+/** 入力欄に重ねる、打つ所の場所と大きさ（px）。indent は、1 行目を始める所。 */
+export interface FieldSpot {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  indent: number;
+}
+
+/**
+ * 入力欄 box に重ねる、打つ所。カーソルのある行（行の中の字の場所が at）から欄の下の端までを、欄と同じ幅で覆う。幅がそろうので、
+ * 長い字も、欄と同じ所で切れるか折り返す。scrolled は欄を縦にスクロールした量、line は行の高さ。
+ */
+export function fieldSpot(
+  box: Box,
+  at: Box,
+  scrolled: number,
+  line: number,
+): FieldSpot {
+  const top = box.top - scrolled;
+  const row = Math.floor(((at.top + at.bottom) / 2 - top) / line);
+  const y = top + row * line;
+  return {
+    x: box.left,
+    y,
+    width: box.right - box.left,
+    height: box.bottom - y,
+    indent: at.left - box.left,
+  };
+}
+
 /** 行番号の場所に出す文字。番号の無い行では空。 */
 export function numberOf(row: Row, at: number, edit: Edit): string {
   if (row.no < 0 || row.line.note) return "";

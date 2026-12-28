@@ -2,10 +2,12 @@
 import { createContext, useContext, type Accessor } from "solid-js";
 
 import type { Shares } from "../features/borders.ts";
+import type { Typed } from "../features/fieldParts.ts";
 import type { Box, Cell } from "../features/geometry.ts";
 import type { EditorStore } from "../features/store.ts";
 import type { SavedScroll } from "../features/textScroll.ts";
 import type { Border, ToEditor } from "../features/wire.ts";
+import type { CaretField } from "./createCaret.ts";
 import type { SpanMaker } from "./spans.ts";
 import type { TextSurface } from "./textSurface.ts";
 
@@ -62,10 +64,10 @@ export interface EditorUi {
   nodesRev(key: string): number;
   /** 木 key の、前に出していた位置（px）。場所を移して作り直しても、続きを出すため */
   treeTops: Map<string, number>;
-  /** かな漢字変換の、打ちかけの字を出しているか。確定した字を shj が出すまで続く */
-  composing: Accessor<boolean>;
-  /** キーを受けている入力欄のカーソルの要素（IME の窓を出す所） */
-  setCaret(el: HTMLElement, on: boolean): void;
+  /** かな漢字変換の、打ちかけの字。確定した字を shj が出すまで続く */
+  typed: Accessor<Typed | undefined>;
+  /** キーを受けている入力欄（打ちかけの字と IME の窓を出す所） */
+  setCaret(field: CaretField, on: boolean): void;
 }
 
 export const EditorUiContext = createContext<EditorUi>();

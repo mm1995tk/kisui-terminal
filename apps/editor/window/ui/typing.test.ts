@@ -8,7 +8,8 @@ function field() {
   const el = Object.assign(new EventTarget(), {
     value: "",
     dataset: {} as Record<string, string>,
-    style: {} as Record<string, string>,
+    style: { cssText: "" } as Record<string, string>,
+    scrollTo: () => {},
     focus: () => {
       page.activeElement = el;
     },
@@ -35,7 +36,7 @@ function field() {
             ? `${m.t} ${m.text}`
             : m.t,
       ),
-    (at) => composed.push(at),
+    (at, text) => composed.push(`${at} ${text}`.trimEnd()),
   );
   const on = (type: string, more: object = {}) =>
     el.dispatchEvent(Object.assign(new Event(type), more));
@@ -78,17 +79,49 @@ describe("Typing", () => {
   it("変換の始まりと、確定した字を送ったか・やめたかを知らせる", () => {
     const f = field();
     f.convert("日本");
-    assert.deepEqual(f.composed, ["on"]);
+    assert.deepEqual(f.composed, ["on", "on 日本"]);
     mock.timers.tick(0);
-    assert.deepEqual(f.composed, ["on", "sent"]);
+    assert.deepEqual(f.composed.splice(0), ["on", "on 日本", "sent 日本"]);
     f.convert("");
     mock.timers.tick(0);
-    assert.deepEqual(f.composed.slice(2), ["on", "off"]);
+    assert.deepEqual(f.composed.splice(0), ["on", "on", "off"]);
     // 確定してすぐ次の変換を始めたら、切れ目を入れない
     f.convert("日");
     f.on("compositionstart");
     mock.timers.tick(0);
-    assert.deepEqual(f.composed.slice(4), ["on", "on"]);
+    assert.deepEqual(f.composed, ["on", "on 日", "on"]);
+  });
+
+  it("欄に重ねると、欄の場所と字の見た目で、地を透かして出す", () => {
+    const f = field();
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14 };
+    f.typing.cover(at, { "line-height": "20px", "letter-spacing": "normal" });
+    const wide = f.el.style.width;
+    f.begin("世界");
+    assert.equal(
+      f.el.style.cssText,
+      "line-height: 20px; letter-spacing: normal; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent",
+    );
+    assert.equal(f.el.style.width, wide, "幅を、打ちかけの字に合わせない");
+  });
+
+  it("変換の途中で、欄に重ねた字は欄と一緒に動き、本文の字は動かない", () => {
+    const f = field();
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14 };
+    f.typing.cover(at, {});
+    f.begin("世界");
+    f.typing.cover({ ...at, indent: 7 }, {});
+    assert.match(f.el.style.cssText!, /text-indent: 7px/);
+    f.typing.settle();
+    f.on("compositionend");
+    f.el.value = "";
+    f.typing.moveTo(100.4, 34, "var(--ed-curline)");
+    const text =
+      "transform: translate(100px, 34px); background-color: var(--ed-curline)";
+    assert.equal(f.el.style.cssText, text);
+    f.begin("世界");
+    f.typing.moveTo(100, 51, "");
+    assert.equal(f.el.style.cssText, text);
   });
 
   it("変換で確定した字を送る", () => {
@@ -130,7 +163,7 @@ describe("Typing", () => {
     f.begin("日本");
     f.typing.settle();
     assert.deepEqual(f.sent, ["text 日本"]);
-    assert.deepEqual(f.composed, ["on", "sent"]);
+    assert.deepEqual(f.composed, ["on", "on 日本", "sent 日本"]);
     assert.ok(f.typing.focused);
     // WebView は、後から変換を終わらせ、字を入れ直す
     f.el.value = "";
@@ -143,7 +176,8 @@ describe("Typing", () => {
     f.convert("日本");
     mock.timers.tick(0);
     assert.deepEqual(f.sent, ["text 日本", "key j", "text 日本"]);
-    assert.deepEqual(f.composed, ["on", "sent", "on", "sent"]);
+    const once = ["on", "on 日本", "sent 日本"];
+    assert.deepEqual(f.composed, [...once, ...once]);
   });
 
   // 変換が終わった知らせ（compositionend）と、字が入り直すこと（input）と、押した知らせの順は、OS と IME による
@@ -226,7 +260,7 @@ describe("Typing", () => {
     f.typing.settle();
     mock.timers.tick(0);
     assert.deepEqual(f.sent, []);
-    assert.deepEqual(f.composed, ["on", "off"]);
+    assert.deepEqual(f.composed, ["on", "on 日本", "on", "off"]);
   });
 
   it("変換の終わりの知らせが来なくても、送った字を 2 度は送らない", () => {

@@ -1,10 +1,14 @@
 // 打ったものを受ける、隠れた入力欄。エディタの画面のどこに打っても、ここに入る。
 //
 // - キーは、そのまま shj に送る（意味は shj が決める）。画面が受けるキー（リーダーと Shortcut）は、その前に window の capture で取られる。
-// - かな漢字変換の間だけ、入力欄をカーソルの位置に出し、打ちかけの字を見せる。確定した字は text で送る。
+// - かな漢字変換の間だけ、入力欄を見せて、打ちかけの字を出す。確定した字は text で送る。
+//   - 本文では、カーソルの位置に出す（moveTo）。
+//   - 画面の欄（FieldView.tsx）では、欄の上に、欄と同じ幅・行の高さ・字で重ねる（cover）。欄は、打ちかけの字の分を空けておく。
+//     どの欄でも、確定した後と同じ所に、同じ見た目で出る。
 // - 変換している間に画面を押すか、フォーカスがよそへ移ると、見えている字で確定する（WebView の入力欄と同じ）。
 
 import { widthOf } from "../features/cells.ts";
+import type { FieldSpot } from "../features/geometry.ts";
 import { toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../features/wire.ts";
 import { inCols } from "./cellSize.ts";
@@ -15,7 +19,7 @@ export class Typing {
   private readonly el: HTMLTextAreaElement;
   private readonly mac: boolean;
   private readonly send: (m: ToEditor) => void;
-  private readonly onCompose: (at: Compose) => void;
+  private readonly onCompose: (at: Compose, text: string) => void;
   /** 押したことを送ったキー（code ごと）。離したことを送るため */
   private readonly pressed = new Map<string, KeyPress>();
   private composing = false;
@@ -26,13 +30,16 @@ export class Typing {
    * over は、変換が終わった知らせが来たか。来るまでに入力欄に入るものは、どれもこの変換のもの
    */
   private taken: { text: string; over: boolean } | undefined;
-  private wasAt = "";
+  /** 今の場所と見た目 */
+  private was = "";
+  /** 画面の欄に重ねているか */
+  private covering = false;
 
   constructor(
     el: HTMLTextAreaElement,
     mac: boolean,
     send: (m: ToEditor) => void,
-    onCompose: (at: Compose) => void,
+    onCompose: (at: Compose, text: string) => void,
   ) {
     this.el = el;
     this.mac = mac;
@@ -50,7 +57,7 @@ export class Typing {
       this.taken = undefined;
       el.dataset.composing = "";
       this.fit();
-      onCompose("on");
+      onCompose("on", "");
     });
     el.addEventListener("compositionend", (e) => {
       this.composing = false;
@@ -63,12 +70,14 @@ export class Typing {
         const sent = this.flush();
         this.ended = undefined;
         if (this.taken) this.taken.over = true;
-        else onCompose(sent ? "sent" : "off");
+        else onCompose(sent ? "sent" : "off", sent);
       }, 0);
     });
     el.addEventListener("input", () => {
-      if (this.composing) this.fit();
-      else this.flush();
+      if (this.composing) {
+        this.fit();
+        onCompose("on", el.value);
+      } else this.flush();
     });
     el.addEventListener("blur", () => {
       this.releaseAll();
@@ -113,7 +122,7 @@ export class Typing {
     // 入力欄を空にするのは、WebView の変換が終わってから。先に空にすると、IME が次の変換を始めなくなる（WebKitGTK）
     this.taken = { text, over: false };
     if (text) this.send({ t: "text", text });
-    this.onCompose(text ? "sent" : "off");
+    this.onCompose(text ? "sent" : "off", text);
   }
 
   /** 文字を貼る。 */
@@ -122,13 +131,41 @@ export class Typing {
     if (text) this.send({ t: "paste", text: text.replaceAll("\r\n", "\n") });
   }
 
-  /** 打ちかけの字と IME の窓を出す所（画面の左上から。px）。 */
-  moveTo(x: number, y: number, like?: HTMLElement): void {
-    const at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    if (at === this.wasAt || this.composing) return;
-    this.wasAt = at;
-    this.el.style.transform = at;
-    this.el.style.font = like ? getComputedStyle(like).font : "";
+  /** 打ちかけの字と IME の窓を、本文の (x, y)（画面の左上から。px）に出す。ground は、その行の地の色（無ければ本文の地）。 */
+  moveTo(x: number, y: number, ground: string): void {
+    // 変換の途中で本文が動いても、打ちかけの字は動かさない
+    if (this.composing && !this.covering) return;
+    this.covering = false;
+    this.place({
+      transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`,
+      "background-color": ground,
+    });
+    this.fit();
+  }
+
+  /** 打ちかけの字と IME の窓を、画面の欄の at に出す。look は、欄の字の見た目（CSS）。変換の途中でも、欄に合わせて動かす。 */
+  cover(at: FieldSpot, look: Readonly<Record<string, string>>): void {
+    this.covering = true;
+    this.place({
+      ...look,
+      left: `${at.x}px`,
+      top: `${at.y}px`,
+      width: `${at.width}px`,
+      height: `${at.height}px`,
+      "text-indent": `${at.indent}px`,
+      "background-color": "transparent",
+    });
+    // 欄に入りきらない字を打つと、WebView が中身を動かす。欄と同じ所を見せる
+    this.el.scrollTo(0, 0);
+  }
+
+  private place(css: Readonly<Record<string, string>>): void {
+    const now = Object.entries(css)
+      .map(([name, value]) => `${name}: ${value}`)
+      .join("; ");
+    if (now === this.was) return;
+    this.was = now;
+    this.el.style.cssText = now;
     this.nudge();
   }
 
@@ -138,27 +175,29 @@ export class Typing {
    */
   private nudge(): void {
     const { el } = this;
-    if (!this.mac || !this.focused || el.value) return;
+    if (!this.mac || !this.focused || this.composing || el.value) return;
     el.value = " ";
     el.setSelectionRange(1, 1);
     el.value = "";
     el.setSelectionRange(0, 0);
   }
 
+  /** 本文では、幅を打ちかけの字に合わせる。 */
   private fit(): void {
+    if (this.covering) return;
     this.el.style.width = inCols(Math.max(2, widthOf(this.el.value) + 1));
   }
 
-  /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。送ったかを返す。 */
-  private flush(): boolean {
-    if (this.composing) return false;
+  /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。送った字を返す。 */
+  private flush(): string {
+    if (this.composing) return "";
     const text = this.el.value;
     this.el.value = "";
     const { taken } = this;
-    if (!text || (taken && (!taken.over || text === taken.text))) return false;
+    if (!text || (taken && (!taken.over || text === taken.text))) return "";
     this.ended = undefined;
     this.send({ t: "text", text });
-    return true;
+    return text;
   }
 
   private keyDown(e: KeyboardEvent): void {
