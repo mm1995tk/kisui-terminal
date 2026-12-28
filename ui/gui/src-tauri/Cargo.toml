@@ -9,6 +9,7 @@ description = "kisui-terminal (Tauri shell), the terminal-centered workspace tha
 tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
+kisui-db-shell = { path = "../../../apps/db/shell" }
 kisui-shell = { path = "../shell" }
 tauri.workspace = true
 serde.workspace = true
