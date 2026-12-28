@@ -39,7 +39,7 @@ type appManager struct {
 	srv *Server
 	mu  sync.Mutex
 	m   map[string]*app
-	// fields は、ほかの App の画面に置いた欄（ペインではない。fieldOf）の App を、Window の決めた id で持つ。欄を出した接続が切れるか、
+	// fields は、ほかの App の画面に置いた欄（ペインではない。appField）の App を、Window の決めた id で持つ。欄を出した接続が切れるか、
 	// Window が見るのをやめたら終わらせる。引き継ぎでも渡さず、Window が始め直す（字は Window が持っている）
 	fields map[string]*app
 	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
