@@ -3,7 +3,7 @@ import { For, Show, type JSX } from "solid-js";
 import { textOf } from "../features/listParts.ts";
 import { listsOf } from "../features/popups.ts";
 import type { Field, Foot, Popup, Status } from "../features/wire.ts";
-import { Kbd } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
 import { FieldView } from "./FieldView.tsx";

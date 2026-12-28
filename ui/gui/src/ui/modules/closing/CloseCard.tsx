@@ -4,8 +4,8 @@ import { T } from "../../../i18n/index.ts";
 import type { JSX } from "solid-js";
 
 import type { CloseLoss } from "../../../features/workspaces/closeAsk.ts";
-import { CardText } from "#ui-kit/components/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/ConfirmCard.tsx";
+import { CardText } from "#ui-kit/components/card/Card.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
 
 /** 閉じるもの */
 export type CloseWhat = "workspace" | "tab" | "pane";

@@ -25,7 +25,7 @@ import {
   type TreeRow,
   type TreeStep,
 } from "../../features/tree.ts";
-import { Kbd, KeyHints } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd, KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { DbSchemaPicker, schemaOptionLabel } from "./DbSchemaPicker.tsx";
 import styles from "./DbTree.module.css";
 

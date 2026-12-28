@@ -1,14 +1,14 @@
 // 確かめる Dialog。一覧の行への操作でないもの（動いているプログラムがあるペインを閉じるなど）と、プログラムからの頼み（許すか）に使う。
 // 一覧の行への操作は、その行の中で聞く（ConfirmInline.tsx）。使い分けは docs/design/ui-ux-review.md の「確定と取り消し」。
 // どの確かめる Dialog でもキーは同じ：y で実行、n と Esc でやめる、Enter では何も起きない、選択肢が 3 つある許可だけ a でいつも許す
-// （ui-kit/components/confirmKey.ts）。ボタンの字の前に、そのキーを出す。
+// （ui-kit/components/confirm/confirmKey.ts）。ボタンの字の前に、そのキーを出す。
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { confirmKey, createTypingPause } from "./confirmKey.ts";
-import { Button } from "./Button.tsx";
-import { CardActions, CardBody, CardTitle, ModalCard } from "./Card.tsx";
-import { isCancelKey } from "./cancelKey.ts";
-import { Kbd } from "./KeyHints.tsx";
+import { Button } from "../button/Button.tsx";
+import { CardActions, CardBody, CardTitle, ModalCard } from "../card/Card.tsx";
+import { isCancelKey } from "../../behaviors/cancelKey.ts";
+import { Kbd } from "../key-guide/KeyHints.tsx";
 
 /**
  * 確かめる Dialog。中身（children）に、実行すると何が起きるかを書く。答えは onYes・onNo・onAlways で受ける（閉じるのは呼んだ側）。

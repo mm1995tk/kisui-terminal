@@ -9,8 +9,8 @@ import {
   sidebarLowerGrowth,
   type PlateRect,
 } from "../../../features/windowGround.ts";
-import { Glass } from "#ui-kit/components/Glass.tsx";
-import { glassBars } from "#ui-kit/components/glassBars.ts";
+import { Glass } from "#ui-kit/components/glass/Glass.tsx";
+import { glassBars } from "#ui-kit/components/glass/glassBars.ts";
 import type { WindowGround as Ground } from "./ground.ts";
 import { tellLowerHeight } from "./lowerHeight.ts";
 import "./window-ground.css";

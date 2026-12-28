@@ -4,7 +4,7 @@
 import { T } from "../../../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 
-import { ModalCard } from "#ui-kit/components/Card.tsx";
+import { ModalCard } from "#ui-kit/components/card/Card.tsx";
 import { HistoryPanel } from "../../modules/clipboard-history/HistoryPanel.tsx";
 import { usePorts } from "../../ports.ts";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";

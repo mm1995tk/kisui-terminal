@@ -4,14 +4,14 @@ import { T } from "../i18n/index.ts";
 import { createSignal, type JSX } from "solid-js";
 
 import type { DbPasswordAsk } from "../features/controller.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import {
   CardActions,
   CardBody,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/Card.tsx";
-import { Field, Input } from "#ui-kit/components/Field.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { Field, Input } from "#ui-kit/components/input/Field.tsx";
 
 /** 入力欄の form。Key footer の実行（form の外）が、この id で送る */
 const FORM_ID = "db-password-form";

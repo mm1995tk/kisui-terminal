@@ -4,10 +4,10 @@ import type { JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import { T } from "#gui/i18n/index.ts";
-import { Button } from "./Button.tsx";
-import "./card.css";
+import { Button } from "../button/Button.tsx";
+import "../card/card.css";
 import { Glass, glass, type GlassKind } from "./Glass.tsx";
-import { Kbd } from "./KeyHints.tsx";
+import { Kbd } from "../key-guide/KeyHints.tsx";
 import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
 import "#gui/panes/pane.css";
 import { WindowGround } from "#gui/ui/modules/window-ground/WindowGround.tsx";

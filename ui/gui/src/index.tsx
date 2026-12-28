@@ -52,7 +52,7 @@ import {
 import type { Ports } from "./ui/ports.ts";
 import { holdKeys } from "./panes/createPaneFocus.ts";
 import { DEFAULT_PANE_GAP, setPaneGap } from "./panes/gap.ts";
-import { setDialogKeys } from "#ui-kit/components/dialogKeys.ts";
+import { setDialogKeys } from "#ui-kit/behaviors/dialogKeys.ts";
 import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
 import { startWindowGround } from "./ui/modules/window-ground/ground.ts";
 import {
@@ -60,8 +60,8 @@ import {
   tauriSettings,
 } from "./infrastructure/tauri/settings.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
-import { watchTextInputs } from "#ui-kit/components/textInputDefaults.ts";
-import { watchWebMenu } from "#ui-kit/components/webMenu.ts";
+import { watchTextInputs } from "#ui-kit/behaviors/textInputDefaults.ts";
+import { watchWebMenu } from "#ui-kit/behaviors/webMenu.ts";
 
 // dragDropEnabled: false なので、OS からのドロップは WebView に届く。受け付けた欄（TerminalView）が止めなかった
 // ドロップは、既定の動き（落とされた URL に画面が置き換わる）にならないよう、ここで断る
@@ -153,7 +153,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Window は透明で、カードの丸い角の外は地を塗らない
   document.documentElement.style.background = "transparent";
-  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui-kit/components/glass.css）
+  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui-kit/components/glass/glass.css）
   if (!ground.desktop()) document.documentElement.dataset.ground = "none";
   const { ClipboardUtilityPage } =
     await import("./ui/utilities/clipboard/page.tsx");

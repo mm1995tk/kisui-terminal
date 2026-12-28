@@ -13,8 +13,8 @@ import { ICON } from "../icons.ts";
 import { Grip, Nf, RowNumber, titleIfClipped } from "./parts.tsx";
 import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
 import { closeLossText } from "../../../modules/closing/closeLossText.ts";
-import { ConfirmBelow } from "#ui-kit/components/ConfirmInline.tsx";
-import { InlineInput } from "#ui-kit/components/InlineInput.tsx";
+import { ConfirmBelow } from "#ui-kit/components/confirm/ConfirmInline.tsx";
+import { InlineInput } from "#ui-kit/components/input/InlineInput.tsx";
 
 const healthLabel = (h: Health): string => T(`health.${h}`);
 

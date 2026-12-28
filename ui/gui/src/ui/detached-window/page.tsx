@@ -82,7 +82,7 @@ import { createScreenFocus } from "./screenFocus.ts";
 import { detachedProgramOutside } from "./programOutside.ts";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
-import { glass } from "#ui-kit/components/Glass.tsx";
+import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import "./detached-window.css";
 
 /** この画面が、外（Tauri の殻）に頼むこと。 */

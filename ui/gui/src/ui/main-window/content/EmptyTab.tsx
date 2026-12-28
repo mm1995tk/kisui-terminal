@@ -19,7 +19,7 @@ import type {
   NewPaneKind,
 } from "../../../features/workspaces/emptyTabs.ts";
 import { T } from "../../../i18n/index.ts";
-import { Kbd, KeyHints } from "#ui-kit/components/KeyHints.tsx";
+import { Kbd, KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { ICON } from "../sidebar/icons.ts";
 import { emptyTabKey } from "./emptyTabKey.ts";
 import styles from "./EmptyTab.module.css";

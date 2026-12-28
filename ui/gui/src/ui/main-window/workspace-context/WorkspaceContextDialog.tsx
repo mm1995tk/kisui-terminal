@@ -11,7 +11,7 @@
 // 行には、題だけでなく、実際の URL・マシンとパスを出す（開く前に、何が開くかが見える）。
 // キーの判定は features/workspace-context/items.ts の contextKey、`?` の一覧の表は placeKeys.ts の workspaceContext、
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
-import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
+import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../../../i18n/index.ts";
 import {
   createEffect,
@@ -24,7 +24,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { takeConfirmKey } from "#ui-kit/components/confirmKey.ts";
+import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
 import { moveRow } from "../../../features/sessions/machineList.ts";
 import {
   contextEntryKey,
@@ -58,11 +58,11 @@ import {
   CardError,
   CardText,
   CardTitle,
-} from "#ui-kit/components/Card.tsx";
-import { Field, Input } from "#ui-kit/components/Field.tsx";
-import { Badge } from "#ui-kit/components/Badge.tsx";
-import { KeyFooter } from "#ui-kit/components/KeyFooter.tsx";
-import { ConfirmInline } from "#ui-kit/components/ConfirmInline.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { Field, Input } from "#ui-kit/components/input/Field.tsx";
+import { Badge } from "#ui-kit/components/badge/Badge.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { ConfirmInline } from "#ui-kit/components/confirm/ConfirmInline.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";

@@ -9,7 +9,7 @@ import { createSignal, For, Show, type JSX } from "solid-js";
 
 import type { DbConnForm } from "../features/connectionController.ts";
 import type { DbConnectionFields } from "../features/connectionForm.ts";
-import { Button } from "#ui-kit/components/Button.tsx";
+import { Button } from "#ui-kit/components/button/Button.tsx";
 import {
   CardActions,
   CardBody,
@@ -17,9 +17,9 @@ import {
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/Card.tsx";
-import { ChoiceField } from "#ui-kit/components/ChoiceField.tsx";
-import { Field, Input } from "#ui-kit/components/Field.tsx";
+} from "#ui-kit/components/card/Card.tsx";
+import { ChoiceField } from "#ui-kit/components/input/ChoiceField.tsx";
+import { Field, Input } from "#ui-kit/components/input/Field.tsx";
 
 const TLS_MODES = ["prefer", "disable", "require", "verify"] as const;
 const TLS_LABEL = {

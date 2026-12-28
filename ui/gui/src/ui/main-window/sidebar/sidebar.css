@@ -41,7 +41,7 @@
 }
 
 /* 一覧と「+ ワークスペースを作る」の中身を 92% で描く（幅は .sidebar-column のまま）。
-   メニュー（ui-kit/components/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
+   メニュー（ui-kit/components/popup-menu/popup-menu.css）は .sidebar の外にあるので、クリックした位置に出る */
 .sidebar {
   zoom: 0.92;
 }

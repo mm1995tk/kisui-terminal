@@ -15,7 +15,7 @@ import {
   type Written,
 } from "../../../features/settings/settings.ts";
 import { T } from "../../../i18n/index.ts";
-import { InlineInput } from "#ui-kit/components/InlineInput.tsx";
+import { InlineInput } from "#ui-kit/components/input/InlineInput.tsx";
 import styles from "./SettingsDialog.module.css";
 
 const keepFocus = (e: MouseEvent) => e.preventDefault();
