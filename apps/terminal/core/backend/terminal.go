@@ -58,6 +58,9 @@ type manager struct {
 	terms map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
 	// warnedShell は、実行できないと警告した [server] shell（shell.go）
 	warnedShell string
+
+	dropMu  sync.Mutex
+	uploads map[string]upload // 続きを待っている、落とされたファイル（drop.go）。置いたパスで持つ
 }
 
 // Spec は、kisui serve に差し込むもの。
@@ -73,7 +76,7 @@ func Spec() apphost.TerminalSpec {
 }
 
 func newManager(host apphost.TerminalHost) *manager {
-	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, warnedShell: ""}
+	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, warnedShell: "", dropMu: sync.Mutex{}, uploads: map[string]upload{}}
 }
 
 // add は、作ったターミナル t を覚えて、本体に見せる形にする。
@@ -538,7 +541,7 @@ func (t *terminal) attach() (any, error) {
 	}, nil
 }
 
-// Request は term.* の要求のうち、ターミナルの中のもの（term.attach・resize・input・cd）を行う。
+// Request は term.* の要求のうち、ターミナルの中のもの（term.attach・resize・input・cd・putFile）を行う。
 func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 	var p struct {
 		TermID string  `json:"termId"`
@@ -555,6 +558,12 @@ func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 		return nil, err
 	}
 	switch method {
+	case "term.putFile":
+		var f putFileParams
+		if err := json.Unmarshal(params, &f); err != nil {
+			return nil, apphost.Errorf(apphost.CodeInvalidParams, "invalid params: %v", err)
+		}
+		return m.putFile(f)
 	case "term.attach":
 		return t.attach()
 	case "term.resize":

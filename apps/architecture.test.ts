@@ -46,7 +46,7 @@ const GUI = "ui/gui/src/";
 const FEATURES = /^apps\/(\w+|editor\/window)\/features\//;
 
 describe("apps/ の依存の向き", () => {
-  it("どの App も、features/・ui/・infrastructure/ だけを持つ", () => {
+  it("どの App も、features/・ui/・infrastructure/・i18n/ だけを持つ", () => {
     for (const app of APPS)
       assert.ok(
         [...sources.keys()].some((f) => f.startsWith(`apps/${app}/`)),
@@ -55,7 +55,7 @@ describe("apps/ の依存の向き", () => {
     assert.deepEqual(
       [...sources.keys()].filter(
         (f) =>
-          !/^apps\/(\w+|editor\/window)\/(features|ui|infrastructure)\//.test(
+          !/^apps\/(\w+|editor\/window)\/(features|ui|infrastructure|i18n)\//.test(
             f,
           ),
       ),
@@ -129,6 +129,31 @@ describe("apps/ の依存の向き", () => {
           (t.startsWith(`${GUI}panes/`) &&
             (!t.endsWith(".ts") || t.endsWith("/app.ts"))),
       ),
+      [],
+    );
+  });
+
+  it("App の i18n/ は、kisui の文の表（ui/gui/src/i18n/）のほかを読まない", () => {
+    assert.deepEqual(
+      violations(
+        /^apps\/(\w+|editor\/window)\/i18n\//,
+        (t, f) =>
+          !t.startsWith(`${GUI}i18n/`) && path.dirname(t) !== path.dirname(f),
+      ),
+      [],
+    );
+  });
+
+  it("App は、文を自分の i18n/ から引く（kisui の T を直に使わない。App の表のキーを引けないため）", () => {
+    assert.deepEqual(
+      [...sources]
+        .filter(([f]) => !/\/i18n\//.test(f))
+        .filter(([, src]) =>
+          /import (type )?\{[^}]*\b(T|Key)\b[^}]*\} from "#gui\/i18n\//.test(
+            src,
+          ),
+        )
+        .map(([f]) => f),
       [],
     );
   });

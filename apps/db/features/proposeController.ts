@@ -3,7 +3,7 @@
 // 入力欄が空ならそのまま書く。SQL があれば、上書きの前に Dialog で人に聞く。答え（db.proposed）は呼ぶ側が送る。
 // フォーカスは移さない（今出しているタブも変えない）：人は別の作業をしていることがあるので、書いたことは短い知らせで伝える。
 // エージェントの権限が許すかは、頼んだ serve が先に確かめている。画面にも Tauri にも触らない。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, untrack } from "solid-js";
 
 import type {

@@ -18,7 +18,7 @@ import {
   untrack,
 } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { samePlace } from "../features/placement.ts";
 import { nothingFocused, pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
 import type { InterceptKey } from "#gui/features/commands/commands.ts";
@@ -638,7 +638,7 @@ export function createPageViews(props: {
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
   // 出している間は毎フレーム見て、変わったときだけ殻に送る。Window の形だけが変わったとき（測った場所は同じ）は、
-  // 殻（macOS）が自分でページを追従させるので、送り直さない（#442。src-tauri/src/browser_frame.rs）
+  // 殻（macOS）が自分でページを追従させるので、送り直さない（#442。src-tauri/src/page_frame.rs）
   onMount(() => {
     let raf = 0;
     // 浮かべるものを縮めずに重ねられるか。答えが来るまで、また重ねられない OS では、これまでどおり縮めて避ける

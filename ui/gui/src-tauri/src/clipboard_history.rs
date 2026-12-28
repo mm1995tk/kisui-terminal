@@ -126,7 +126,7 @@ impl History {
     /// ファイルに書く。ユーザーだけが読み書きできる一時ファイルに書いてから、置き換える。
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
-            create_private_dir(dir)?;
+            crate::private_file::create_private_dir(dir)?;
         }
         let body = serde_json::to_vec(&Stored {
             version: FORMAT_VERSION,
@@ -137,47 +137,12 @@ impl History {
         tmp.push(".tmp");
         let tmp = PathBuf::from(tmp);
         let _ = fs::remove_file(&tmp);
-        let mut f = open_private(&tmp)?;
+        let mut f = crate::private_file::open_private(&tmp)?;
         f.write_all(&body)?;
         f.sync_all()?;
         drop(f);
         fs::rename(&tmp, path)
     }
-}
-
-#[cfg(unix)]
-pub(crate) fn create_private_dir(dir: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)
-}
-
-#[cfg(not(unix))]
-pub(crate) fn create_private_dir(dir: &Path) -> std::io::Result<()> {
-    fs::create_dir_all(dir)
-}
-
-#[cfg(unix)]
-pub(crate) fn open_private(path: &Path) -> std::io::Result<fs::File> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let f = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?;
-    // umask に関わらず 0600 にする
-    f.set_permissions(fs::Permissions::from_mode(0o600))?;
-    Ok(f)
-}
-
-#[cfg(not(unix))]
-pub(crate) fn open_private(path: &Path) -> std::io::Result<fs::File> {
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
 }
 
 fn now_ms() -> u64 {

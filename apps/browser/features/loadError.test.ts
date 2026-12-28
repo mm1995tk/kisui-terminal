@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { en } from "#gui/i18n/en.ts";
-import { ja } from "#gui/i18n/ja.ts";
+import { en } from "../i18n/en.ts";
+import { ja } from "../i18n/ja.ts";
 import {
   isCertReason,
   reasonKey,
@@ -27,7 +27,7 @@ const REASONS: LoadReason[] = [
 describe("reasonKey", () => {
   it("どの理由にも、日本語と英語の文がある", () => {
     for (const r of REASONS) {
-      const k = reasonKey(r);
+      const k = reasonKey(r) as keyof typeof en;
       assert.ok(en[k], `en ${r}`);
       assert.ok(ja[k], `ja ${r}`);
     }

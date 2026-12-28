@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { setLang, T } from "#gui/i18n/index.ts";
+import { setLang } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { DbConnection } from "#gui/infrastructure/rpc/protocol.ts";
 import { LOCAL } from "#gui/features/sessions/shell.ts";
 import { createDbConnections } from "./connectionController.ts";

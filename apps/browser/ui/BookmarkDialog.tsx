@@ -2,7 +2,7 @@
 // Ctrl+D で、選んでいるものを、その行の中で確かめてから消す（ConfirmInline.tsx。聞いている間、入力欄は字を受けない）。キーの判定は bookmarks.ts の bookmarkKey、`?` の一覧の表は placeKeys.ts の bookmarks。
 // 見た目はクリップボードの履歴（ClipboardHistoryDialog.tsx）と同じカードの一覧。
 import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { leaderKeyName } from "#gui/features/commands/commands.ts";

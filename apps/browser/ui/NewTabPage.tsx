@@ -3,7 +3,7 @@
 // webview は作らず、画面（DOM）が描く。出たら検索欄にキーがある。キーだけで使える：打つとブックマークを絞り込み、`↓` `↑`（Ctrl+J / Ctrl+K）で選び、
 // `Enter` で選んだブックマークか打ったものを開く。ブックマークはマウスで押して開いてもよい。
 // 開くと、そのタブがそのページになる（apps/browser/features/pages.ts の submitUrlBar）。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import {
   createEffect,
   createMemo,

@@ -25,7 +25,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::config;
-use crate::config_list::{self, Edit, EditError, DB_CONNECTIONS};
+use crate::config_list::{self, Edit, EditError, Problem, DB_CONNECTIONS};
 
 /// Window で入れられるキー（`[[db.connections]]` の項目の）。これだけを書いた項目を、Window で直せる。
 pub const FORM_KEYS: [&str; 9] = [
@@ -64,15 +64,6 @@ const TLS_MODES: [&str; 4] = ["prefer", "disable", "require", "verify"];
 
 /// 名前の長さの上限（字の数。kisui の `dbNameMax`）。
 const NAME_MAX: usize = 100;
-
-/// 項目の間違い 1 つ。`key` は項目の中のキー、`code` は kisui と同じ `config.err.*`（Window だけの確かめは `gui.db.*`）、`args` は文に入れる値。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Problem {
-    pub key: String,
-    pub code: String,
-    #[serde(default)]
-    pub args: Vec<String>,
-}
 
 fn problem(key: &str, code: &str, args: &[&str]) -> Problem {
     Problem {
@@ -570,6 +561,26 @@ impl Reader<'_> {
             self.bad("tls-ca", "config.err.tlsca", &["verify"]);
         }
     }
+}
+
+/// Window が知る、手元の DB の接続（`config.local.toml` の `[[db.connections]]` と、`config.toml` の接続の名前）。config_db.rs。
+#[tauri::command(async)]
+pub fn config_db_connections(webview: tauri::Webview) -> Result<DbConnections, EditError> {
+    crate::caller::from_main(&webview).map_err(EditError::File)?;
+    let dir = config_list::default_dir()?;
+    list(&dir)
+}
+
+/// Window で手元の DB の接続を足す・直す・消す。`config.local.toml` の `[[db.connections]]` に書き（`config.toml` には書かない。パスワードは書かない）、
+/// 書いたあとの `config_db_connections` と同じ形を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
+#[tauri::command(async)]
+pub fn config_db_connection_edit(
+    webview: tauri::Webview,
+    edit: DbEdit,
+) -> Result<DbConnections, EditError> {
+    crate::caller::from_main(&webview).map_err(EditError::File)?;
+    let dir = config_list::default_dir()?;
+    self::edit(&dir, edit)
 }
 
 #[cfg(test)]

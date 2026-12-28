@@ -310,7 +310,7 @@ func termIDNum(id string) int {
 // 差し込まれたターミナル（apphost.Terminals）が行う。扱わないメソッドは handled == false。
 func (ss *session) termRequest(req *rpc.Message) (res any, err error, handled bool) {
 	switch req.Method {
-	case "term.create", "term.list", "term.attach", "term.close", "term.restart", "term.resize", "term.input", "term.cd":
+	case "term.create", "term.list", "term.attach", "term.close", "term.restart", "term.resize", "term.input", "term.cd", "term.putFile":
 	default:
 		return nil, nil, false
 	}

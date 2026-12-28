@@ -43,6 +43,7 @@ import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
 import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
+import type { ReportProblem } from "../../../features/problem.ts";
 import type { Terminals } from "../../../features/serve-panes/controller.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
@@ -105,6 +106,8 @@ export function ContentArea(props: {
   /** Pane の上の端の帯に出すマシン（マシンが「ローカル」だけなら undefined） */
   machineOf: (target: string) => PaneMachine | undefined;
   focusUi: FocusUi;
+  /** できなかったことの知らせ */
+  report: ReportProblem;
   /** Pane の中身がサイドバーに出すものの置き場 */
   sidebar: SidebarHost;
   /** リサイズモードで選んでいる、ペインどうしの Pane border */
@@ -123,6 +126,7 @@ export function ContentArea(props: {
     askTransfer,
     notify: ports.notify,
     copied: () => copiedNotice.show(),
+    failed: props.report,
     cellWidth: reportTermCellWidth,
   };
   /** マシン target のタブ ws の App のペイン pane（ターミナルの場所に出していれば、そのターミナル）が、この画面に頼むこと */

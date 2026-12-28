@@ -427,7 +427,7 @@ pub fn claim_keys(app: &AppHandle, tab: &str, pv: &tauri::webview::PlatformWebvi
     let has = linux::has_keys(&pv.inner());
     #[cfg(target_os = "macos")]
     let has =
-        crate::browser::wk_webview(pv).is_some_and(|(v, _)| crate::first_responder::has_keys(v));
+        crate::webview::wk_webview(pv).is_some_and(|(v, _)| crate::first_responder::has_keys(v));
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let has = {
         let _ = pv;
@@ -764,7 +764,7 @@ mod mac {
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let sent = main.with_webview(move |pv| {
-            let ok = crate::browser::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
+            let ok = crate::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
             let _ = tx.send(ok);
         });
         if sent.is_err() {

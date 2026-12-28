@@ -293,7 +293,7 @@ func TestHoverOfThePointer(t *testing.T) {
 	}
 	elsewhere := diag
 	elsewhere.Range.End.Character, elsewhere.Range.Start.Character = 1, 0
-	hp.Take(HoverReply{Text: "docs", Mouse: &asked}, b, []lspdata.Diagnostic{elsewhere, diag})
+	hp.Take(HoverReply{Text: "docs", Mouse: &asked, Cursor: AtCursor(nil)}, b, []lspdata.Diagnostic{elsewhere, diag})
 	if ds := hp.Diagnostics(); !hp.ByPointer() || *hp.At != pos || len(ds) != 1 || ds[0].Label != "vet(x1)" {
 		t.Fatalf("popup at %v with %+v", hp.At, ds)
 	}
@@ -302,7 +302,7 @@ func TestHoverOfThePointer(t *testing.T) {
 	if _, ok := hp.Dwelt(d.Seq, b); ok {
 		t.Error("a wait of before the pointer moved asked for a hover")
 	}
-	hp.Take(HoverReply{Text: "docs", Mouse: &asked}, b, nil)
+	hp.Take(HoverReply{Text: "docs", Mouse: &asked, Cursor: AtCursor(nil)}, b, nil)
 	if hp.Open() {
 		t.Error("a reply for a place the pointer left opened the popup")
 	}
@@ -310,10 +310,11 @@ func TestHoverOfThePointer(t *testing.T) {
 
 func TestHoverAtTheCursorWithNothingToShow(t *testing.T) {
 	hp := &closed().Hover
-	if k := notice(t, hp.Take(HoverReply{Text: " \n", Mouse: nil}, typing("x"), nil)); k != "app.nohover" || hp.Open() {
+	b := typing("x")
+	if k := notice(t, hp.Take(HoverReply{Text: " \n", Mouse: nil, Cursor: AtCursor(b)}, b, nil)); k != "app.nohover" || hp.Open() {
 		t.Errorf("said %q, open %v", k, hp.Open())
 	}
-	if outs := hp.Take(HoverReply{Text: "docs", Mouse: nil}, nil, nil); outs != nil || !hp.Open() || hp.ByPointer() {
+	if outs := hp.Take(HoverReply{Text: "docs", Mouse: nil, Cursor: AtCursor(nil)}, nil, nil); outs != nil || !hp.Open() || hp.ByPointer() {
 		t.Errorf("docs: %#v, open %v", outs, hp.Open())
 	}
 }
@@ -351,5 +352,27 @@ func TestAnchorStaysInTheFile(t *testing.T) {
 	s.Hover.At = &at
 	if got := s.Anchor(b); got != (buffer.Pos{Row: 1, Col: 1}) {
 		t.Errorf("anchor = %+v", got)
+	}
+}
+
+func TestHoverAskedAtAPlaceTheCursorLeft(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		leave func(b *buffer.Buffer) *buffer.Buffer // what is shown when the reply comes
+		open  bool
+	}{
+		{name: "the cursor stayed", leave: func(b *buffer.Buffer) *buffer.Buffer { return b }, open: true},
+		{name: "the cursor moved", leave: func(b *buffer.Buffer) *buffer.Buffer { b.SetCursor(0, 0, false); return b }, open: false},
+		{name: "the text changed", leave: func(b *buffer.Buffer) *buffer.Buffer { b.Version++; return b }, open: false},
+		{name: "another file is shown", leave: func(*buffer.Buffer) *buffer.Buffer { return typing("foo bar") }, open: false},
+		{name: "no file is shown", leave: func(*buffer.Buffer) *buffer.Buffer { return nil }, open: false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hp, b := &closed().Hover, typing("foo bar")
+			asked := AtCursor(b)
+			if outs := hp.Take(HoverReply{Text: "docs", Mouse: nil, Cursor: asked}, c.leave(b), nil); outs != nil || hp.Open() != c.open {
+				t.Errorf("said %#v, open %v, want open %v", outs, hp.Open(), c.open)
+			}
+		})
 	}
 }

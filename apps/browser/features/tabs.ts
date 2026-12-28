@@ -9,7 +9,7 @@
 // collapsed は空で書く）。
 // シークレットのタブ（#204）は覚えない（閉じるとログインが消え、再起動しても戻さない）。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { WorkspaceId } from "#gui/infrastructure/rpc/protocol.ts";
 import { SCALES } from "#gui/features/scale/scale.ts";
 import type { PageProxy } from "#gui/features/apps/pageTabs.ts";

@@ -8,6 +8,8 @@
 // Dialog の Key footer（KeyFooter）の行の見出し（`<Dialog>.foot.<名前>`。「選んでいるタブ」など、その行の操作が何に効くか）は説明の文で、日本語の Dialog では日本語、
 // 英語の Dialog では英語。行の中の操作（`<Dialog>.keys.<名前>`）は操作の名前で、どちらの言語でも英語（#487）。
 //
+// App の表（`apps/<名前>/i18n/`）の分は、キーの名前の決まりはここのもの（OPERATION_NAME_PATTERNS）を使い、名指しの分は App の operationNames.ts に書く。
+//
 // 迷ったら「その言葉でその操作を指すか」で決める。指すなら操作の名前（ここに足す）。
 // i18n.test.ts が、ここにあるキーの ja.ts の文が en.ts と同じことを確かめる。
 import type { Key } from "./en.ts";
@@ -53,8 +55,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "paneApproval.allow",
   "paneApproval.allowQuiet",
   "paneApproval.allowAsk",
-  "pageAsk.ok",
-  "pageAsk.block",
   "clipboardAsk.title",
   "clipboardAsk.history.title",
   "contextAsk.title",
@@ -67,16 +67,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "workspaceContext.name.global",
   "transfer.write.title",
   "transfer.read.title",
-  "newTab.title",
-  "newTab.incognito",
-  "bookmarks.title",
-  "db.picker.title",
-  "dbConn.title.add",
-  "dbConn.title.edit",
-  "db.propose.title",
-  "db.elevate.title",
-  "db.export.title",
-  "db.history.title",
   "proxy.title",
   "proxy.edit.title",
   "proxy.edit.heldTitle",
@@ -88,7 +78,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "closeCard.running",
   "closeCard.unsaved",
   "closeCard.held",
-  "db.unrun.name",
   "closeCard.yes",
   "closeCard.yes.end",
   "closeCard.yes.discard",
@@ -108,13 +97,11 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "deleteDialog.yes",
   "addMachine.add",
   "termSettings.save",
-  "dbConn.save",
   "update.later",
   "update.install",
   "askpass.cancel",
   "download.reveal",
   "download.open",
-  "browser.loadFailed.retry",
   "switcher.new",
   "switcher.newTab",
   "sidebar.rename",
@@ -128,23 +115,7 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "emptyTab.kind.incognito",
   "emptyTab.kind.db",
   "emptyWorkspace.closeWorkspace",
-  "db.view.run",
-  "db.view.cancel",
-  "db.view.prevPage",
-  "db.view.nextPage",
-  "db.view.data",
-  "db.view.structure",
   // SQL の入力欄の補完の候補の種類（#682。SQL の語なので、日本語の画面でも英語のまま）
-  "db.complete.kind.table",
-  "db.complete.kind.column",
-  "db.complete.kind.keyword",
-  "db.tree.reload",
-  "db.propose.yes",
-  "db.elevate.do",
-  "db.export.clipboard",
-  "db.export.file",
-  "db.password.ok",
-  "db.history.use",
   "proxy.hold.start",
   "proxy.hold.stop",
   "proxy.layer.http",
@@ -159,7 +130,6 @@ const OPERATION_NAME_KEYS: readonly Key[] = [
   "history.label",
   "machineDialog.label",
   "askpass.label",
-  "db.password.label",
 ];
 
 const names = new Set<string>(OPERATION_NAME_KEYS);

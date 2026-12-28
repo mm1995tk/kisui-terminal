@@ -32,7 +32,7 @@
 //!
 //! Window の地のリキッドグラスの view（window_ground.rs）も、同じ決まりで置く。
 //!
-//! Linux は、画面の上に重ねて置く（browser_stage.rs）。画面の左上から数えるので、画面の測り方とそのまま合う。Window の形が変わったら、
+//! Linux は、画面の上に重ねて置く（page_stage.rs）。画面の左上から数えるので、画面の測り方とそのまま合う。Window の形が変わったら、
 //! 画面が測り直して送る。
 //!
 //! ほかの OS は、wry の数え方（Window の中身の左上から）がそのまま画面の測り方と合うので、wry に渡すだけ。
@@ -224,13 +224,13 @@ pub fn place(
         .ok_or_else(|| "no screen webview".to_string())?;
     // 閉包はメインスレッドで、頼んだ順に動く。先に画面の view を覚え、次にページを置く
     let label = screen.to_string();
-    s.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
+    s.with_webview(move |pv| match crate::webview::wk_webview(&pv) {
         Some((sv, _)) => mac::set_screen(&label, sv),
         None => mac::log_skipped("the screen's view was not found"),
     })
     .map_err(|e| e.to_string())?;
     let (tab, label) = (tab.to_string(), screen.to_string());
-    v.with_webview(move |pv| match crate::browser::wk_webview(&pv) {
+    v.with_webview(move |pv| match crate::webview::wk_webview(&pv) {
         Some((cv, _)) => {
             // Main Window のページの上には、URL バーがある。Detached Window のページは、Pane いっぱいに出す
             let corners = if label == crate::caller::MAIN {
@@ -247,13 +247,13 @@ pub fn place(
     .map_err(|e| e.to_string())
 }
 
-/// タブのページ `v` を、画面が測った場所 `p` に重ねる（browser_stage.rs）。ページは、タブを持っている Window の中にある
+/// タブのページ `v` を、画面が測った場所 `p` に重ねる（page_stage.rs）。ページは、タブを持っている Window の中にある
 /// （`reparent` で移してある）。
 #[cfg(target_os = "linux")]
 pub fn place(_: &AppHandle, v: &Webview, tab: &str, _: &str, p: Placement) -> Result<(), String> {
     let tab = tab.to_string();
     v.with_webview(move |pv| {
-        if let Err(e) = crate::browser_stage::put(&pv.inner(), &p) {
+        if let Err(e) = crate::page_stage::put(&pv.inner(), &p) {
             eprintln!("kisui-terminal: cannot place the page of the tab {tab}: {e}");
         }
     })
@@ -287,7 +287,7 @@ pub fn prepare_screen(app: &AppHandle, label: &str) -> tauri::Result<()> {
         eprintln!("kisui-terminal: cannot lay pages over the screen: no webview {label}");
         return Ok(());
     };
-    screen.with_webview(|pv| crate::browser_stage::prepare(&pv.inner()))
+    screen.with_webview(|pv| crate::page_stage::prepare(&pv.inner()))
 }
 
 /// 閉じた Window の画面を忘れる（macOS。その画面を基準に置いていたページも忘れる）。

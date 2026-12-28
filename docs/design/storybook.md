@@ -17,7 +17,7 @@ npm run build-storybook    # 静的なビルド（storybook-static/。git には
 `vite.config.ts` の `server`・`root`・`build` は Storybook が自分の値に置き換えるので、`tauri dev` の固定ポート（1420）は使わず、`tauri dev` と同時に動かせる。
 
 上の道具の「Language」（地球のアイコン）で、英語と日本語を切り替える。切り替えると story を作り直し、文を引き直す
-（アプリでは、言語は起動のときに 1 度だけ決まる。`ui/gui/src/i18n/`）。
+（アプリでは、言語は起動のときに 1 度だけ決まる。`ui/gui/src/i18n/` と `apps/<名前>/i18n/`）。
 
 ## 設定の置き場
 

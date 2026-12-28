@@ -9,7 +9,7 @@ import {
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。 */
 export type BrowserWindowKey =

@@ -601,7 +601,7 @@ fn read_line_limited(r: impl Read, max: usize) -> std::io::Result<Vec<u8>> {
 
 /// 自分だけが入れるフォルダを作る（もうあれば 0700 に直す）。
 fn private_dir(dir: &Path) -> std::io::Result<()> {
-    crate::clipboard_history::create_private_dir(dir)?;
+    crate::private_file::create_private_dir(dir)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
 }
 
@@ -920,7 +920,7 @@ fn write_file(path: &Path, body: &[u8], mode: u32) -> std::io::Result<()> {
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
     let _ = fs::remove_file(&tmp);
-    let mut f = crate::clipboard_history::open_private(&tmp)?;
+    let mut f = crate::private_file::open_private(&tmp)?;
     f.write_all(body)?;
     f.sync_all()?;
     drop(f);

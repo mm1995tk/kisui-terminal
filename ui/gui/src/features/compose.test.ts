@@ -2868,6 +2868,20 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
   });
 
+  it("足す Dialog の入力を直したら、前に足せなかった理由を消す", async () => {
+    const { f } = start({ serves: { [LOCAL]: { ids: ["a"], focus: "a" } } });
+    await settle();
+    f.sessions.openAdd();
+    f.sessions.submitAdd("-host1", "");
+    assert.equal(
+      f.sessions.addError(),
+      "An ssh destination cannot start with - or @",
+    );
+    f.sessions.editAdd();
+    assert.equal(f.sessions.addError(), undefined);
+    assert.equal(f.sessions.adding(), true);
+  });
+
   it("config.local.toml に書けなければ、足す Dialog に理由を出して切る。名前を変える・外すも、理由を出して変えない", async () => {
     const { f, machines, edit } = start({
       serves: {

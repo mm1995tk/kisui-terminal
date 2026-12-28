@@ -612,6 +612,8 @@ export function createSessions(deps: {
     /** 足すためにつないでいる最中のマシン */
     addPending,
     addError,
+    /** 足す Dialog の入力を直した。前に足せなかった理由は、直す前の入力のものなので消す */
+    editAdd: () => setAddError(undefined),
     submitAdd,
     cancelAdd,
     /** 名前を変えているマシン */

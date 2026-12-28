@@ -17,7 +17,7 @@
 // 内蔵ブラウザを使わない設定のときは、どれも理由を出して断る。
 import { untrack, type Accessor } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import {
   argFlag,
   argOptionalString,

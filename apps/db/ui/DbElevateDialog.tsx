@@ -1,7 +1,7 @@
 // DB の権限を、時間を決めて一時的に強める Dialog（DB のタブの Dialog（リーダーの `a`）の `p`。#383・#458）。出している DB のタブの接続（の変種）の、強められる権限
 // （自分のもの・コーディングエージェントのもの）を並べ、選んだものを、打った時間の間だけ強める。強めてよいか・上限の時間は
 // kisui serve のマシンの設定（権限の elevate-to・elevate-max）が決め、時間の字を読むのも kisui serve（apps/db/features/elevateController.ts）。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
 import {

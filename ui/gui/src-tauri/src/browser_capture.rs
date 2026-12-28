@@ -261,7 +261,7 @@ mod mac {
         port: u16,
         ca: Vec<u8>,
     ) -> Result<Configuration, String> {
-        let (main, mtm) = crate::browser::wk_webview(pv).ok_or("not on the main thread")?;
+        let (main, mtm) = crate::webview::wk_webview(pv).ok_or("not on the main thread")?;
         // SAFETY: メインスレッドで呼ぶ（mtm）
         unsafe {
             let store = WKWebsiteDataStore::nonPersistentDataStore(mtm);

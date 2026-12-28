@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { locate, offeredMimes, resolveRequest, type DropItem } from "./dnd.ts";
+import {
+  droppedFiles,
+  locate,
+  offeredMimes,
+  pastedPaths,
+  resolveRequest,
+  type DropItem,
+} from "./dnd.ts";
 
 describe("offeredMimes", () => {
   it("テキスト系が先、ファイルがあと。Files は除く", () => {
@@ -15,6 +22,34 @@ describe("offeredMimes", () => {
         ],
       ),
       ["text/plain", "image/png", "application/octet-stream"],
+    );
+  });
+});
+
+describe("droppedFiles", () => {
+  const png = new File(["a"], "a.png");
+  const dt = (dirs: boolean[]) =>
+    ({
+      files: [png],
+      items: [
+        { kind: "string" },
+        ...dirs.map((isDirectory) => ({
+          kind: "file",
+          webkitGetAsEntry: () => ({ isDirectory }),
+        })),
+      ],
+    }) as unknown as DataTransfer;
+  it("ファイルを返す。フォルダが混ざっていれば folder", () => {
+    assert.deepEqual(droppedFiles(dt([false])), [png]);
+    assert.equal(droppedFiles(dt([false, true])), "folder");
+  });
+});
+
+describe("pastedPaths", () => {
+  it("シェルが解釈する字に \\ を付け、空白で区切る。日本語はそのまま", () => {
+    assert.equal(
+      pastedPaths(["/tmp/a-1.png", "/tmp/it's (画面) $x.png"]),
+      "/tmp/a-1.png /tmp/it\\'s\\ \\(画面\\)\\ \\$x.png",
     );
   });
 });

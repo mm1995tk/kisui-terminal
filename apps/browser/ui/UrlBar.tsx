@@ -2,7 +2,7 @@
 // 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。tabs.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。
 // Pane の上の端の帯の、App の部分に描く（帯の面と高さは kisui が描く。docs/design/panes.md の「Pane の上の端の帯」）。
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 

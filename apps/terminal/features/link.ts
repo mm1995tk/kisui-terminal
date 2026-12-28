@@ -24,7 +24,7 @@
 //
 // DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";
@@ -34,6 +34,11 @@ import {
   type PaneProgram,
   type TermPort,
 } from "#gui/features/serve-panes/program.ts";
+
+/** 落とせるファイル 1 つの大きさ（MB）。serve の側（apps/terminal/core/backend/drop.go の maxDropSize）と同じ。 */
+const MAX_DROP_MB = 100;
+/** 落とされたファイルを分けて送る大きさ（バイト）。同じ接続を使う出力やキーを、長く待たせない大きさにする。 */
+const DROP_CHUNK = 512 * 1024;
 
 /** 描く先（coneko-term）。 */
 export interface TermSink {
@@ -165,6 +170,41 @@ export class TermLink implements PaneProgram {
    */
   async cd(path: string): Promise<void> {
     await this.port.request("term.cd", { termId: this.termId, path });
+  }
+
+  /**
+   * 落とされたファイルを、シェルが動いているマシンに置いて、そのパスを返す（term.putFile）。できなければ、人に見せる理由の
+   * エラーを投げる。
+   */
+  async putFile(file: File): Promise<string> {
+    if (file.size > MAX_DROP_MB * 1024 * 1024)
+      throw new Error(
+        T("terminal.drop.tooLarge", {
+          name: file.name,
+          max: String(MAX_DROP_MB),
+        }),
+      );
+    let path: string | undefined;
+    let at = 0;
+    try {
+      do {
+        const end = Math.min(at + DROP_CHUNK, file.size);
+        const data = await file.slice(at, end).arrayBuffer();
+        const r = await this.port.request("term.putFile", {
+          termId: this.termId,
+          ...(path === undefined ? { name: file.name } : { path }),
+          data: encodeBase64(new Uint8Array(data)),
+          ...(end < file.size ? { more: true } : {}),
+        });
+        path = r.path;
+        at = end;
+      } while (at < file.size);
+    } catch (e) {
+      if (e instanceof RpcError && e.code === ErrorCode.MethodNotFound)
+        throw new Error(T("terminal.drop.oldServe"));
+      throw e;
+    }
+    return path;
   }
 
   /** shj からの通知。 */
