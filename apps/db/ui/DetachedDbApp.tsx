@@ -94,7 +94,7 @@ export function DetachedDbApp(
         )}
       </Show>
       <Show when={copyFailed()}>
-        <p class="detached-note" role="alert">
+        <p class="detached-note" data-overlay="" role="alert">
           {T("db.detachedCopyFailed")}
         </p>
       </Show>

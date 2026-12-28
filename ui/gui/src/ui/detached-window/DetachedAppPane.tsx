@@ -22,7 +22,7 @@ export function DetachedAppPane(
           style={props.view.place()}
           hidden={props.view.hidden()}
         >
-          <p class="detached-note" role="alert">
+          <p class="detached-note" data-overlay="" role="alert">
             {note()}
           </p>
         </div>

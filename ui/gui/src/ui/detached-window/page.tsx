@@ -131,6 +131,9 @@ function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
   onCleanup(() => stop?.());
 }
 
+/** この Window に、Dialog（ペインの Dialog・閉じてよいかの確認・App の Dialog）が出ているか。 */
+const modalOpen = () => document.querySelector("dialog[open]") !== null;
+
 /** Detached Window の中身。 */
 export function DetachedWindowPage(props: {
   os: DetachedWindowOs;
@@ -341,7 +344,7 @@ export function DetachedWindowPage(props: {
     mac: IS_MAC,
     hasTab: () => shown() !== undefined,
     control: {
-      modal: dialog,
+      modal: modalOpen,
       resizing: resize.resizing,
       resizeKey: resize.resizeKey,
       hasPanes,
@@ -358,7 +361,7 @@ export function DetachedWindowPage(props: {
    * リサイズモードの間は受けない（Dialog とリーダー（keys.ts）のキーに任せる）
    */
   function shortcut(e: KeyLike): boolean {
-    if (!hasPanes() || dialog() || resize.resizing()) return false;
+    if (!hasPanes() || modalOpen() || resize.resizing()) return false;
     const op = detachedTabKey(e, IS_MAC);
     if (op === null) return false;
     if (op !== "none" && !e.repeat) run(op);
@@ -380,11 +383,10 @@ export function DetachedWindowPage(props: {
     context: tab.context,
     tell: appStates.tell,
     pageOnly,
-    covered: dialog,
     floating: hinting,
     ground: () => ground,
     onBack: () => {
-      if (!hinting() && !dialog()) focusActive();
+      if (!hinting() && !modalOpen()) focusActive();
     },
   });
   // ページの上に案内を重ねられない OS は、Main Window と同じく、案内の行の分だけ Pane の下の端を上げて避ける
@@ -429,7 +431,7 @@ export function DetachedWindowPage(props: {
         const h = setTimeout(cb, ms);
         return () => clearTimeout(h);
       },
-      held: () => hinting() || dialog(),
+      held: () => hinting() || modalOpen(),
       onPage: () => isPage(shown()?.active),
       taken: () =>
         !!document.activeElement && document.activeElement !== document.body,
@@ -453,7 +455,7 @@ export function DetachedWindowPage(props: {
     void Promise.all([
       // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、殻の知らせで受ける
       os.tab.onClosePane(() => {
-        if (hasPanes() && !dialog()) run({ kind: "close" });
+        if (hasPanes() && !modalOpen()) run({ kind: "close" });
       }),
       // ページを押した。キーはもうページにある
       tabApps.onPageFocus((leaf) => {
@@ -514,7 +516,12 @@ export function DetachedWindowPage(props: {
         </p>
       </Show>
       <Show when={note()}>
-        <p class="detached-note" {...glass("float", "small")} role="alert">
+        <p
+          class="detached-note"
+          {...glass("float", "small")}
+          data-overlay=""
+          role="alert"
+        >
           {note()}
         </p>
       </Show>
