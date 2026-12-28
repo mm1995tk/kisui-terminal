@@ -19,7 +19,7 @@ export interface Bounds {
 /**
  * タブのページを置く場所。殻に渡す形（論理ピクセル。画面の viewport の左上が原点）。
  * `vw`・`vh` は、四角を測ったときの viewport の大きさ。殻（macOS）は、これと画面の view の枠から、viewport が Window の
- * どこにあるかを決める（src-tauri/src/page_frame.rs。#442）。
+ * どこにあるかを決める（shell/src/page_frame.rs。#442）。
  */
 export interface Placement extends Bounds {
   vw: number;

@@ -1,4 +1,4 @@
-// Window の地（サイドバーと Pane の後ろに見えるもの）の決まりと、外（Tauri の殻。src-tauri/src/window_ground.rs）に頼むこと。
+// Window の地（サイドバーと Pane の後ろに見えるもの）の決まりと、外（Tauri の殻。shell/src/window_ground.rs）に頼むこと。
 // macOS では、後ろのデスクトップが透けて見え、面（リキッドグラス）は OS の view が描く。フルスクリーンの間（後ろにデスクトップが無い）と、
 // ほかの OS では、画像を敷く。
 

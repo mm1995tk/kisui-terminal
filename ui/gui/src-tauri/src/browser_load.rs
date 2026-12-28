@@ -838,12 +838,12 @@ mod mac {
     /// メインの webview の delegate のクラスに、読み込みの失敗の受け口を足す。メインスレッドの外から呼んでよい
     /// （メインスレッドで動かして、終わるのを待つ）。足せなければ、失敗を知らせずに今までどおり開く。
     pub async fn install(app: &AppHandle) {
-        let Some(main) = app.get_webview(crate::caller::MAIN) else {
+        let Some(main) = app.get_webview(kisui_shell::caller::MAIN) else {
             return;
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let sent = main.with_webview(move |pv| {
-            let ok = crate::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
+            let ok = kisui_shell::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
             let _ = tx.send(ok);
         });
         if sent.is_err() {

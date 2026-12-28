@@ -150,7 +150,7 @@ fn run(pv: tauri::webview::PlatformWebview, app: AppHandle, tab: String, page: P
     if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
         return;
     }
-    let Some((w, mtm)) = crate::webview::wk_webview(&pv) else {
+    let Some((w, mtm)) = kisui_shell::webview::wk_webview(&pv) else {
         return;
     };
     let world = unsafe { WKContentWorld::worldWithName(&NSString::from_str(WORLD), mtm) };

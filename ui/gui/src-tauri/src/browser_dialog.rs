@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Webview};
 
-use crate::caller::{from_detached, from_main};
+use kisui_shell::caller::{from_detached, from_main};
 
 /// 問いが出た・無くなったことを、タブを出している画面に知らせるイベント（`DialogEvent`）。
 const EVENT_DIALOG: &str = "browser-dialog";
@@ -247,7 +247,7 @@ struct DialogEvent {
 fn tell(app: &AppHandle, tab: &str, ask: Option<Ask>, keys: bool) {
     use tauri::Emitter;
     let screen = crate::browser::screen_of(app, tab);
-    let event = if screen == crate::caller::MAIN {
+    let event = if screen == kisui_shell::caller::MAIN {
         EVENT_DIALOG
     } else {
         EVENT_DETACHED_DIALOG
@@ -426,8 +426,8 @@ pub fn claim_keys(app: &AppHandle, tab: &str, pv: &tauri::webview::PlatformWebvi
     #[cfg(target_os = "linux")]
     let has = linux::has_keys(&pv.inner());
     #[cfg(target_os = "macos")]
-    let has =
-        crate::webview::wk_webview(pv).is_some_and(|(v, _)| crate::first_responder::has_keys(v));
+    let has = kisui_shell::webview::wk_webview(pv)
+        .is_some_and(|(v, _)| kisui_shell::first_responder::has_keys(v));
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let has = {
         let _ = pv;
@@ -639,7 +639,13 @@ mod mac {
             message: text_of(message),
             text: text_of(text),
         };
-        native::ask(&app, &tab, raw, handle, crate::first_responder::has_keys(v));
+        native::ask(
+            &app,
+            &tab,
+            raw,
+            handle,
+            kisui_shell::first_responder::has_keys(v),
+        );
     }
 
     /// `webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:`
@@ -759,12 +765,12 @@ mod mac {
 
     /// メインの webview の delegate のクラスに、問いの受け口を足す。メインスレッドの外から呼んでよい（終わるのを待つ）。
     pub async fn install(app: &AppHandle) {
-        let Some(main) = app.get_webview(crate::caller::MAIN) else {
+        let Some(main) = app.get_webview(kisui_shell::caller::MAIN) else {
             return;
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let sent = main.with_webview(move |pv| {
-            let ok = crate::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
+            let ok = kisui_shell::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
             let _ = tx.send(ok);
         });
         if sent.is_err() {
@@ -937,6 +943,6 @@ mod tests {
     /// tauri-plugin-dialog は、`confirm` を Promise を返す関数に替え、内蔵ブラウザのページでは、いつも「OK」になっていた。
     #[test]
     fn no_plugin_replaces_the_dialogs_of_the_pages() {
-        assert!(!include_str!("../Cargo.toml").contains("\ntauri-plugin-dialog"));
+        assert!(!include_str!("../../../../Cargo.toml").contains("\ntauri-plugin-dialog"));
     }
 }

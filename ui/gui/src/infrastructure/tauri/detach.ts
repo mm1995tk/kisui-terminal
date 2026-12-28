@@ -1,5 +1,5 @@
 // タブを Detached Window へ移す・戻す操作（features/workspaces/detach.ts）の、殻とのやりとりの本物（#614）。
-// Tauri の殻（src-tauri/src/）の命令と知らせ。タブの種類ごとの命令は、土台（#608 browser.rs・#609 detached_term.rs・#611 detached_db.rs）が持つ。
+// Tauri の殻（ui/gui/shell/）の命令と知らせ。タブの種類ごとの命令は、土台（#608 browser.rs・#609 detached_term.rs・#611 detached_db.rs）が持つ。
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 

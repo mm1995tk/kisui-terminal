@@ -148,6 +148,7 @@
                 ./Cargo.toml
                 ./Cargo.lock
                 ./ui/gui/src-tauri
+                ./ui/gui/shell
                 ./emulator
               ];
             };

@@ -221,7 +221,7 @@ fn emit_ground(app: &AppHandle, tab: &str, color: String) {
     if lock(ground_sent()).insert(tab.to_string(), now.clone()) == Some(now) {
         return;
     }
-    let event = if screen == crate::caller::MAIN {
+    let event = if screen == kisui_shell::caller::MAIN {
         EVENT_GROUND
     } else {
         EVENT_DETACHED_GROUND
@@ -308,7 +308,7 @@ fn read(pv: &tauri::webview::PlatformWebview) -> Sample {
 #[cfg(target_os = "macos")]
 fn read(pv: &tauri::webview::PlatformWebview) -> Sample {
     use objc2::msg_send;
-    let Some((w, _)) = crate::webview::wk_webview(pv) else {
+    let Some((w, _)) = kisui_shell::webview::wk_webview(pv) else {
         return Sample::Missing;
     };
     // SAFETY: WKWebView の isLoading・canGoBack・canGoForward（BOOL）・estimatedProgress（double）。with_webview の中＝メインスレッド
@@ -374,7 +374,7 @@ fn stop_native(pv: &tauri::webview::PlatformWebview) {
 #[cfg(target_os = "macos")]
 fn stop_native(pv: &tauri::webview::PlatformWebview) {
     use objc2::msg_send;
-    if let Some((w, _)) = crate::webview::wk_webview(pv) {
+    if let Some((w, _)) = kisui_shell::webview::wk_webview(pv) {
         // SAFETY: WKWebView の stopLoading。with_webview の中＝メインスレッド
         unsafe {
             let _: () = msg_send![w, stopLoading];

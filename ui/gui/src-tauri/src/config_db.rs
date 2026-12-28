@@ -24,8 +24,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config;
-use crate::config_list::{self, Edit, EditError, Problem, DB_CONNECTIONS};
+use kisui_shell::config;
+use kisui_shell::config_list::{self, Edit, EditError, Problem, DB_CONNECTIONS};
 
 /// Window で入れられるキー（`[[db.connections]]` の項目の）。これだけを書いた項目を、Window で直せる。
 pub const FORM_KEYS: [&str; 9] = [
@@ -566,7 +566,7 @@ impl Reader<'_> {
 /// Window が知る、手元の DB の接続（`config.local.toml` の `[[db.connections]]` と、`config.toml` の接続の名前）。config_db.rs。
 #[tauri::command(async)]
 pub fn config_db_connections(webview: tauri::Webview) -> Result<DbConnections, EditError> {
-    crate::caller::from_main(&webview).map_err(EditError::File)?;
+    kisui_shell::caller::from_main(&webview).map_err(EditError::File)?;
     let dir = config_list::default_dir()?;
     list(&dir)
 }
@@ -578,7 +578,7 @@ pub fn config_db_connection_edit(
     webview: tauri::Webview,
     edit: DbEdit,
 ) -> Result<DbConnections, EditError> {
-    crate::caller::from_main(&webview).map_err(EditError::File)?;
+    kisui_shell::caller::from_main(&webview).map_err(EditError::File)?;
     let dir = config_list::default_dir()?;
     self::edit(&dir, edit)
 }

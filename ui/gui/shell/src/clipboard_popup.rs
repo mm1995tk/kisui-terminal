@@ -207,7 +207,7 @@ fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // 移ることがあり、tauri の当て直しでは大きさがずれる（main.rs の fill_window）
     #[cfg(target_os = "macos")]
     {
-        crate::fill_window(app, LABEL)?;
+        crate::webview::fill_window(app, LABEL)?;
         // カードの後ろにも、Main Window の面と同じリキッドグラスを敷く
         if let Some(screen) = app.get_webview(LABEL) {
             crate::window_ground::fill(&screen, CARD_RADIUS, MARGIN)?;

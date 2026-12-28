@@ -1,11 +1,11 @@
 // Workspace context（#607）の項目と、その決まり。ワークスペースごとに覚える、作業に使う URL と、ほかのフォルダへのパス。
-// 殻がデータのフォルダの `workspace-context.json` に覚える（src-tauri/src/workspace_context.rs。形は ContextItem と同じ）。
+// 殻がデータのフォルダの `workspace-context.json` に覚える（shell/src/workspace_context.rs。形は ContextItem と同じ）。
 // 並びは足した順（新しいものが下）。同じ URL・同じマシンの同じパスは 1 つだけ持つ。
 // 覚える値（URL・パス・題・Machine の名前）は、どれも「正しい形」の文字列で、人に見せる値・覚える値・`kisui workspace context` が
 // 出す値は同じ文字列にする。正しい形は、断る字を並べるのではなく、許す字を決める：Unicode の文字・結合記号・数字・句読点・記号の
 // うち描かれる字（範囲は allowedChars.ts。もとは core/contextrule/allowed.json）と、ただ 1 つの空白 U+0020（2 つ続かず、
 // 先頭と末尾に無い）。URL は ASCII の見える字だけで、http:// か https:// で始まり、ユーザー名とパスワードが無い。
-// 同じ決まりを 3 か所に書いている（kisui の core/contextrule・殻の src-tauri/src/context_rule.rs・ここ）。3 か所とも、同じ表
+// 同じ決まりを 3 か所に書いている（kisui の core/contextrule・殻の shell/src/context_rule.rs・ここ）。3 か所とも、同じ表
 // （core/contextrule/cases.json）でテストする。
 // 値を正しい形に直す（URL を読んで書き戻した形にする・題の空白をそろえる）のは殻だけ（store.ts の fix。ここは直さない）。
 // 入力欄に打ったもの・今見ているもの・`kisui workspace context add` の引数は、殻に直してもらってから、人に見せて覚える。

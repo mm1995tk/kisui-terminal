@@ -31,7 +31,7 @@ use crate::caller::{from_detached, from_main, MAIN};
 use crate::detached_place::{Place, SavedTab};
 
 /// ラベルの始まり（画面側の ui/gui/src/features/workspaces/detachedWindow.ts・capabilities/detached-window.json と同じ）。
-pub(crate) const LABEL_PREFIX: &str = "detached-";
+pub const LABEL_PREFIX: &str = "detached-";
 /// Detached Window が閉じたことを、Main Window の画面に知らせるイベント。中身は閉じた Window のラベル。
 const EVENT_CLOSED: &str = "detached-window-closed";
 /// Detached Window の画面が、Main Window の画面に頼んだこと（`detached_request`）を知らせるイベント。中身は `{label, op}`。
@@ -55,7 +55,7 @@ const SHOW_DEADLINE: Duration = Duration::from_secs(3);
 
 /// Detached Window が今持っているタブ。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Held {
+pub enum Held {
     /// Browser tab（中身はタブの id。browser.rs）
     Browser(String),
     /// Terminal tab（マシンと、そのマシンの `kisui serve` のワークスペースの id。Main Window の画面が決めた文字で、
@@ -94,12 +94,12 @@ impl DetachedWindows {
     }
 
     /// 持つタブが変わったときに呼ぶものを決める（起動のときに 1 回。detached_place.rs）。
-    pub(crate) fn on_change(&self, f: impl Fn() + Send + Sync + 'static) {
+    pub fn on_change(&self, f: impl Fn() + Send + Sync + 'static) {
         let _ = self.changed.set(Box::new(f));
     }
 
     /// タブを持ったまま Window が閉じたときに呼ぶものを決める（起動のときに 1 回。main.rs）。
-    pub(crate) fn on_orphan(&self, f: impl Fn(&AppHandle, &Held) + Send + Sync + 'static) {
+    pub fn on_orphan(&self, f: impl Fn(&AppHandle, &Held) + Send + Sync + 'static) {
         let _ = self.orphan.set(Box::new(f));
     }
 
@@ -110,7 +110,7 @@ impl DetachedWindows {
     }
 
     /// 新しいラベルを作って覚える。
-    pub(crate) fn reserve(&self) -> String {
+    pub fn reserve(&self) -> String {
         let mut inner = self.lock();
         inner.next += 1;
         let label = format!("{LABEL_PREFIX}{}", inner.next);
@@ -119,7 +119,7 @@ impl DetachedWindows {
     }
 
     /// ラベルを忘れる（Window が閉じた・作れなかった）。覚えていたら、そのとき持っていたタブ。
-    pub(crate) fn forget(&self, label: &str) -> Option<Vec<Held>> {
+    pub fn forget(&self, label: &str) -> Option<Vec<Held>> {
         let was = {
             let mut inner = self.lock();
             inner.restored.remove(label);
@@ -142,19 +142,19 @@ impl DetachedWindows {
     }
 
     /// 殻が作って、まだ閉じていない Detached Window のラベルか。
-    pub(crate) fn contains(&self, label: &str) -> bool {
+    pub fn contains(&self, label: &str) -> bool {
         self.lock().windows.contains_key(label)
     }
 
     /// 覚えているラベル。
-    pub(crate) fn labels(&self) -> Vec<String> {
+    pub fn labels(&self) -> Vec<String> {
         self.lock().windows.keys().cloned().collect()
     }
 
     /// Window `label` に、タブ `held` を持たせる。1 つのタブを持てる Window は 1 つ（同じタブを 2 つの Window に出さない）。
     /// 知らないラベル・もう持たれているタブは断る。もうタブを持っている Window に足すのは、1 つの Tab に並べた中身だけで、
     /// どれを一緒に持たせるかは Main Window の画面が決める。
-    pub(crate) fn hold(&self, label: &str, held: Held) -> Result<(), String> {
+    pub fn hold(&self, label: &str, held: Held) -> Result<(), String> {
         self.hold_locked(label, held)?;
         self.changed();
         Ok(())
@@ -176,7 +176,7 @@ impl DetachedWindows {
 
     /// Window `label` に、タブ `held` を手放させる（Window は覚えたまま）。持っていなければ何もしない。
     /// ほかにも持っているタブがあれば false、もう何も持っていなければ true。
-    pub(crate) fn release(&self, label: &str, held: &Held) -> bool {
+    pub fn release(&self, label: &str, held: &Held) -> bool {
         let (released, empty) = {
             let mut inner = self.lock();
             let Some(tabs) = inner.windows.get_mut(label) else {
@@ -193,12 +193,12 @@ impl DetachedWindows {
     }
 
     /// Window `label` が今持っているタブ（無ければ空）。
-    pub(crate) fn held(&self, label: &str) -> Vec<Held> {
+    pub fn held(&self, label: &str) -> Vec<Held> {
         self.lock().windows.get(label).cloned().unwrap_or_default()
     }
 
     /// Window `label` が、タブ `held` を今持っているか。
-    pub(crate) fn holds(&self, label: &str, held: &Held) -> bool {
+    pub fn holds(&self, label: &str, held: &Held) -> bool {
         self.lock()
             .windows
             .get(label)
@@ -206,7 +206,7 @@ impl DetachedWindows {
     }
 
     /// タブ `held` を今持っている Window のラベル。
-    pub(crate) fn holder(&self, held: &Held) -> Option<String> {
+    pub fn holder(&self, held: &Held) -> Option<String> {
         self.lock()
             .windows
             .iter()
@@ -216,13 +216,13 @@ impl DetachedWindows {
 }
 
 /// `label` が、殻が作ってまだ閉じていない Detached Window のラベルか（caller.rs の検査と、menu.rs の「閉じる」が使う）。
-pub(crate) fn is_detached<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+pub fn is_detached<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
     app.try_state::<DetachedWindows>()
         .is_some_and(|d| d.contains(label))
 }
 
 /// 覚えているラベルの Window。画面から受け取ったラベルは、これで確かめてから使う（ほかの Window を指させない）。
-pub(crate) fn window(app: &AppHandle, label: &str) -> Result<Window, String> {
+pub fn window(app: &AppHandle, label: &str) -> Result<Window, String> {
     if !is_detached(app, label) {
         return Err(format!("no detached window: {label:?}"));
     }
@@ -231,7 +231,7 @@ pub(crate) fn window(app: &AppHandle, label: &str) -> Result<Window, String> {
 }
 
 /// Window を見せる（作った時点では見えない。見えた状態で作ると、画面が最初に描くまで白く光る。#594）。
-pub(crate) fn show(app: &AppHandle, label: &str) {
+pub fn show(app: &AppHandle, label: &str) {
     let Ok(w) = window(app, label) else {
         return;
     };
@@ -267,23 +267,19 @@ pub fn detached_window_open(webview: Webview, app: AppHandle) -> Result<String, 
 }
 
 /// Detached Window を 1 つ作り、ラベルを返す（命令の中身。タブを移す命令も使う）。メインスレッドの外で呼ぶ。
-pub(crate) fn open(app: &AppHandle) -> Result<String, String> {
+pub fn open(app: &AppHandle) -> Result<String, String> {
     open_at(app, None)
 }
 
 /// タブ `held` を移す Detached Window を 1 つ作り、ラベルを返す。前の起動でそのタブが Detached Window にあったなら、
 /// そのときの位置と大きさで作る（detached_place.rs。#616）。メインスレッドの外で呼ぶ。
-pub(crate) fn open_for(app: &AppHandle, held: &Held) -> Result<String, String> {
+pub fn open_for(app: &AppHandle, held: &Held) -> Result<String, String> {
     open_at(app, crate::detached_place::take(app, held))
 }
 
 /// タブ `held` を移す先の Window のラベル。`into` があればその Window（1 つの Tab に並べた中身の、2 つめからを同じ Window に入れる。
 /// 殻が作ったラベルでなければ断る）、無ければ新しく作る（`open_for`）。メインスレッドの外で呼ぶ。
-pub(crate) fn place_for(
-    app: &AppHandle,
-    held: &Held,
-    into: Option<String>,
-) -> Result<String, String> {
+pub fn place_for(app: &AppHandle, held: &Held, into: Option<String>) -> Result<String, String> {
     let Some(label) = into else {
         return open_for(app, held);
     };
@@ -341,7 +337,7 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
     // 失敗したら、作った Window を閉じてから返す。残すと、呼んだ側がラベルを忘れたあとも見えない Window が残り、
     // Main Window を閉じてもアプリが終わらない（close_all は覚えているラベルの Window だけを閉じる）
     #[cfg(target_os = "macos")]
-    if let Err(e) = crate::fill_window(app, label)
+    if let Err(e) = crate::webview::fill_window(app, label)
         .and_then(|()| crate::first_responder::keep_in_web_view(app, label))
     {
         let _ = _window.destroy();
@@ -425,7 +421,7 @@ fn request(app: &AppHandle, label: &str, op: &str) -> Result<(), String> {
 /// Main Window の画面に Tab を閉じるよう頼む：中身が全部閉じる。ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に
 /// 出るので、Main Window を前に出す。最後の中身が閉じると、この Window も閉じる（`release_and_close`）。
 /// Main Window の画面に知らせを送れなかったときは false（Window は閉じる）。
-pub(crate) fn on_close_requested(app: &AppHandle, label: &str) -> bool {
+pub fn on_close_requested(app: &AppHandle, label: &str) -> bool {
     let Some(state) = app.try_state::<DetachedWindows>() else {
         return false;
     };
@@ -468,7 +464,7 @@ pub fn main_window_focus(webview: Webview, app: AppHandle) -> Result<(), String>
 
 /// Window `label` にタブ `held` を手放させる（タブは閉じない。タブを Main Window へ戻した・タブだけを先に閉じたときに使う）。
 /// ほかに持っているタブが無くなったら、その Window も閉じて true を返す（手放してから閉じるので、`on_destroyed` はタブを閉じない）。
-pub(crate) fn release_and_close(app: &AppHandle, label: &str, held: &Held) -> bool {
+pub fn release_and_close(app: &AppHandle, label: &str, held: &Held) -> bool {
     let empty = app
         .try_state::<DetachedWindows>()
         .is_none_or(|state| state.release(label, held));

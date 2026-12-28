@@ -2009,16 +2009,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "kisui-terminal"
-version = "0.3.0"
+name = "kisui-shell"
+version = "0.0.0"
 dependencies = [
  "arboard",
  "block2",
- "core-foundation 0.10.1",
  "gtk",
- "javascriptcore-rs",
  "libc",
  "notify-rust",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tauri",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-updater",
+ "toml 1.1.8+spec-1.1.0",
+ "toml_edit 0.25.17+spec-1.1.0",
+ "wl-clipboard-rs",
+ "x11rb 0.14.0",
+]
+
+[[package]]
+name = "kisui-terminal"
+version = "0.3.0"
+dependencies = [
+ "block2",
+ "core-foundation 0.10.1",
+ "javascriptcore-rs",
+ "kisui-shell",
+ "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -2028,7 +2052,6 @@ dependencies = [
  "security-framework",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
@@ -2036,10 +2059,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "toml 1.1.8+spec-1.1.0",
- "toml_edit 0.25.17+spec-1.1.0",
  "webkit2gtk",
- "wl-clipboard-rs",
- "x11rb 0.14.0",
 ]
 
 [[package]]

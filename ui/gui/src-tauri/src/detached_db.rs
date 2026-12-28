@@ -24,8 +24,8 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, Runtime, Webview};
 
-use crate::caller::{from_detached, from_main, MAIN};
-use crate::detached_window::{DetachedWindows, Held};
+use kisui_shell::caller::{from_detached, from_main, MAIN};
+use kisui_shell::detached_window::{DetachedWindows, Held};
 
 /// Database tab を持つ Window が替わったことを、Main Window の画面に知らせるイベント（`DetachedEvent`）。
 const EVENT_DETACHED: &str = "db-detached";
@@ -230,13 +230,13 @@ pub fn db_detach(
     if windows.holder(&held).is_some() {
         return Err("the tab is already in a detached window".into());
     }
-    let label = crate::detached_window::place_for(&app, &held, into)?;
+    let label = kisui_shell::detached_window::place_for(&app, &held, into)?;
     // Main Window の画面に先に知らせる。持たせた（下の hold）あとは、Detached Window の画面の頼み（`hello`）が
     // `detached_db_send` を通る。それが、この知らせより先に Main Window の画面に届くと、Main Window の画面はまだその Window を
     // 知らず、`hello` を捨てる（その画面には、タブの状態が届かないままになる）
     tell_main(&app, &tab, Some(&label));
     if let Err(e) = windows.hold(&label, held.clone()) {
-        crate::detached_window::release_and_close(&app, &label, &held);
+        kisui_shell::detached_window::release_and_close(&app, &label, &held);
         // 先に送った知らせを取り消す（同時に移されて、ほかの Window が持ったなら、その Window）
         let holder = windows.holder(&held);
         tell_main(&app, &tab, holder.as_deref());
@@ -264,7 +264,7 @@ pub fn db_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(), St
         .ok_or("the tab is not in a detached window")?;
     // タブを手放させてから Window を閉じる（`on_destroyed` は、手放したタブについては何もしない）。
     // 手放したあとは、その Window の画面は操作を渡せない。並べたほかの中身が残っていれば、Window は閉じない
-    crate::detached_window::release_and_close(&app, &label, &held);
+    kisui_shell::detached_window::release_and_close(&app, &label, &held);
     tell_main(&app, &tab, None);
     Ok(())
 }

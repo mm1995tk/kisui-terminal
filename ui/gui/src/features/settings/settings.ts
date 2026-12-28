@@ -1,6 +1,6 @@
 // 設定の Dialog（Cmd+,）に並べる項目と、値の決まり。値は、設定のフォルダの 2 つのファイルに書いたもの（config.toml と、上に重なる
 // config.local.toml）を分けて持ち、どちらの値かを見分けられるようにする。Window が書くのは config.local.toml だけ。
-// 書いてよい値かは、書くときに殻が確かめる（src-tauri/src/config_settings.rs。読むときと同じ確かめ）。ここは画面にも Tauri にも触らない。
+// 書いてよい値かは、書くときに殻が確かめる（shell/src/config_settings.rs。読むときと同じ確かめ）。ここは画面にも Tauri にも触らない。
 import { T, type Key } from "../../i18n/index.ts";
 
 /** 設定 1 つの値。 */

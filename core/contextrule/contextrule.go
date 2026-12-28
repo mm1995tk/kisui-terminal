@@ -13,7 +13,7 @@
 //
 // The same rule is written three times: here for kisui, in
 // ui/gui/src/features/workspace-context/items.ts for the window, and in
-// ui/gui/src-tauri/src/context_rule.rs for the Tauri shell (which also fixes
+// ui/gui/shell/src/context_rule.rs for the Tauri shell (which also fixes
 // a value into its form). The three are tested with the same table,
 // cases.json; the window and the shell keep a copy of the ranges, and their
 // tests compare the copies with allowed.json.
