@@ -638,6 +638,49 @@ button.tab-main > .tab-l1 {
     max(0px, var(--sidebar-radius) - var(--plate-pad)) / 0.92
   );
 }
+/* App が出すものの上の見出し（SideHead.tsx）。タブとの間の線は、見出しの上に引き、見出しと App が描くものの間には引かない */
+.side-head {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 24px;
+  margin: 0 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-line);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.side-head + .app-side {
+  margin-top: 0;
+  padding-top: 6px;
+  border-top: 0;
+}
+.side-head + .app-side:has([data-own-ground]) {
+  margin-top: 8px;
+  padding-top: 0;
+}
+.side-head-spots {
+  flex: none;
+  fill: none;
+  stroke: var(--sidebar-muted);
+}
+.side-head-spots [data-shown] {
+  fill: var(--color-accent-text);
+  stroke: var(--color-accent-text);
+}
+/* 長いマシンの名前より、App の付けた名前に場所を残す */
+.side-head .pane-head-machine {
+  max-width: 45%;
+  margin-left: 0;
+}
+.side-head-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+}
 /* Detached Window（#606）に出しているタブの印（#614）。選ぶと、その Window が前に出る */
 .tab-detached {
   padding: 0 4px;

@@ -352,6 +352,7 @@ export const ja: Record<Key, string> = {
   "sidebar.addTabTo": "{title} にタブを足す",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "{title} のタブの名前を変える",
+  "sidebar.sidePane": "並んでいる {total} 個のペインの {n} 番目",
   "err.tab.add": "{machine} にターミナルのタブを足せませんでした",
   "app.detachedUrl":
     "この Window からは、ブラウザで開けません。Tab を Main Window に戻すと開けます。",

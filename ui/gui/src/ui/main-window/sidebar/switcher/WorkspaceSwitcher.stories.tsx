@@ -178,7 +178,11 @@ function Playground(props: {
               }
               onClose={() => {}}
               onRenameWorkspace={() => {}}
-              appSide={{ shown: () => props.fileTree, setPlace: drawTree }}
+              appSide={{
+                shown: () => props.fileTree,
+                setPlace: drawTree,
+                heading: () => undefined,
+              }}
             />
           }
           content={<Content row={sample.current()} />}

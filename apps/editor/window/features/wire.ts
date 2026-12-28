@@ -461,6 +461,8 @@ export interface TitleMsg {
   t: "title";
   path: string;
   dirty: boolean;
+  /** ファイルツリーのフォルダの名前。足す前の shj は送らない */
+  folder?: string;
 }
 
 export interface ImageMsg {

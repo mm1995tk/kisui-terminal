@@ -8,6 +8,19 @@ import {
 } from "solid-js";
 
 import type { PaneSide, PaneSidebar } from "./app.ts";
+import type { Rect } from "./tree.ts";
+
+/** サイドバーに出しているもの。 */
+export interface ShownSide {
+  readonly side: PaneSide;
+  /** 出しているものの Pane の id */
+  readonly pane: string;
+  /**
+   * 出している Tab の Pane の場所（id → 並びの中の割合。並びの順）。同じ Tab に、サイドバーに出すものを持つ Pane がほかに無ければ、
+   * 見分ける相手がいないので undefined
+   */
+  readonly among: ReadonlyMap<string, Rect> | undefined;
+}
 
 /** Pane の中身がサイドバーに出すものの置き場。サイドバーのある画面が渡す。 */
 export interface SidebarHost {
@@ -20,7 +33,7 @@ export interface SidebarHost {
   /** 今の Pane にキーを戻す */
   leave(): void;
   /** 出すものが替わった。無ければ undefined */
-  onSide(side: PaneSide | undefined): void;
+  onSide(shown: ShownSide | undefined): void;
 }
 
 /** createPaneSides が返す持ち物。 */
@@ -40,17 +53,29 @@ export function createPaneSides(
   active: Accessor<string | undefined>,
   /** 出している Tab の Pane の id（並びの順） */
   ids: Accessor<readonly string[]>,
+  /** 出している Tab の Pane の場所 */
+  rects: Accessor<ReadonlyMap<string, Rect>>,
 ): PaneSides {
   const [sides, setSides] = createSignal<ReadonlyMap<string, PaneSide>>(
     new Map(),
   );
+  /** 出している Tab の Pane のうち、出すものを持つもの */
+  const having = createMemo(() => ids().filter((id) => sides().has(id)));
   /** サイドバーに出している Pane */
-  const shown = createMemo<string | undefined>((was) => {
-    const has = (id: string | undefined) =>
-      id !== undefined && sides().has(id) && ids().includes(id);
-    return [active(), was].find(has) ?? ids().find(has);
+  const shown = createMemo<string | undefined>(
+    (was) =>
+      [active(), was].find((id) => id !== undefined && having().includes(id)) ??
+      having()[0],
+  );
+  createEffect(() => {
+    const pane = shown();
+    const side = pane === undefined ? undefined : sides().get(pane);
+    host.onSide(
+      pane !== undefined && side
+        ? { side, pane, among: having().length > 1 ? rects() : undefined }
+        : undefined,
+    );
   });
-  createEffect(() => host.onSide(sides().get(shown() ?? "")));
   onCleanup(() => host.onSide(undefined));
   return {
     of: (id) => ({

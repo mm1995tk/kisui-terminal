@@ -54,7 +54,7 @@ export type Outside =
       text: string;
       env: Readonly<Record<string, string>>;
     }
-  | { do: "title"; path: string; dirty: boolean }
+  | { do: "title"; path: string; dirty: boolean; folder: string }
   | { do: "borders"; shares: Partial<Record<Border, number>> }
   | { do: "copied" }
   | { do: "showSide" };
@@ -183,7 +183,12 @@ export class EditorStore {
         ch.outside.push({ do: "openUrl", url: m.text });
         return;
       case "title":
-        ch.outside.push({ do: "title", path: m.path, dirty: m.dirty });
+        ch.outside.push({
+          do: "title",
+          path: m.path,
+          dirty: m.dirty,
+          folder: m.folder ?? "",
+        });
         return;
       case "terminal":
         ch.outside.push({

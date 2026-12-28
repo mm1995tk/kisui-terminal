@@ -237,7 +237,11 @@ function Demo(props: {
             onAddTab={() => {}}
             onClose={() => {}}
             onRenameWorkspace={() => {}}
-            appSide={{ shown: () => true, setPlace }}
+            appSide={{
+              shown: () => true,
+              setPlace,
+              heading: () => undefined,
+            }}
           />
         }
         content={

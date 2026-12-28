@@ -12,6 +12,7 @@ export function doOutside(
     outside: AppOutside;
     send(m: ToEditor): void;
     title(title: string): void;
+    folder(name: string): void;
     showSide(): void;
     moveBorders(asked: Shares): void;
   },
@@ -30,6 +31,7 @@ export function doOutside(
         .terminal(o.act, o.text, o.env)
         .catch((e) => send({ t: "terminalFailed", error: reason(e) }));
     case "title":
+      to.folder(o.folder);
       return to.title(`${o.path}${o.dirty ? " ●" : ""}`);
     case "copied":
       return outside.copied();

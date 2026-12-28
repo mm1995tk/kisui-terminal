@@ -20,6 +20,7 @@ it("URL を開いた結果と、ターミナルに断られた理由を、shj �
       },
       send: (m) => sent.push(m),
       title: () => {},
+      folder: () => {},
       showSide: () => {},
       moveBorders: () => {},
     };

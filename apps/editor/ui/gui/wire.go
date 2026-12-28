@@ -156,11 +156,12 @@ type textMsg struct {
 	Text string `json:"text"`
 }
 
-// titleMsg is what the pane is called: the file being edited.
+// titleMsg is what the pane is called: the file being edited, and the folder.
 type titleMsg struct {
-	T     string `json:"t"` // title
-	Path  string `json:"path"`
-	Dirty bool   `json:"dirty"`
+	T      string `json:"t"` // title
+	Path   string `json:"path"`
+	Dirty  bool   `json:"dirty"`
+	Folder string `json:"folder"` // the name of the folder of the file tree
 }
 
 // imageMsg answers a blobMsg: the image as a PNG in base64, "" when there is none.

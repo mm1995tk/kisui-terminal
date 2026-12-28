@@ -349,6 +349,7 @@ export const en = {
   "sidebar.addTabTo": "Add a tab to {title}",
   "sidebar.renameTab": "Rename tab",
   "sidebar.renameTabLabel": "Rename the tab {title}",
+  "sidebar.sidePane": "Pane {n} of {total}",
   "err.tab.add": "Could not add a terminal tab on {machine}",
   "app.detachedUrl":
     "This window cannot open it in a browser. Move the tab back to the main window to open it.",

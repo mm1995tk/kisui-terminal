@@ -58,7 +58,7 @@ export interface Handlers {
   /** タブの段とその下の境目をダブルクリックした（高さを設定の値に戻す） */
   onTabsResizeReset?: () => void;
   /** Pane の App が、サイドバーに出すものの置き場 */
-  appSide?: Pick<AppSide, "shown" | "setPlace">;
+  appSide?: Pick<AppSide, "shown" | "setPlace" | "heading">;
   /** Workspace switcher（リーダーの w・t）を開いている間の持ち物。開いていなければ undefined */
   switcher?: Switcher;
 }

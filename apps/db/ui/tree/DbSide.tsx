@@ -8,12 +8,15 @@ import { DbTree, type DbTreeProps } from "./DbTree.tsx";
 /** 接続の木を、サイドバーに出す。Esc は、今の Pane にキーを戻す。 */
 export function DbSide(props: {
   sidebar: PaneSidebar;
+  /** 接続の名前 */
+  connection: string;
   tree: Omit<DbTreeProps, "onLeave">;
 }): JSX.Element {
   // Pane が出ている間、口は同じ
   const { sidebar } = props;
   onMount(() =>
     sidebar.offer({
+      name: () => props.connection,
       focus: () =>
         sidebar
           .place()

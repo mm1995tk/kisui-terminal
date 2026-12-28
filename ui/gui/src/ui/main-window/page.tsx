@@ -30,6 +30,8 @@ import type { Problem } from "../../features/problem.ts";
 import type { ConfigMachine } from "../../features/sessions/machines.ts";
 import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
 import { closeAsks } from "../../features/workspaces/closeAsk.ts";
+import { leafRef } from "../../features/workspaces/mixed.ts";
+import { refKey } from "../../features/workspaces/model.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { paneMachine } from "../../features/sessions/paneMachine.ts";
 import { PortsContext, type Ports } from "../ports.ts";
@@ -326,6 +328,13 @@ function MainWindow(props: {
     openSidebar: () => resize.changeSidebarOpen(true),
     walking: workspaces.walking,
     focusPane: focusTerminal,
+    machineOf: (pane) => {
+      const key = leafRef(pane);
+      const ref = tabPanes.shown()?.refs.find((r) => refKey(r) === key);
+      return ref && "target" in ref && ref.target !== undefined
+        ? paneMachine(sessions, ref.target)
+        : undefined;
+    },
   });
   const focusUi = createFocus({
     els,

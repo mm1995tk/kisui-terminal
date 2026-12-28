@@ -13,11 +13,14 @@ import { DbSide } from "./tree/DbSide.tsx";
 export function DbApp(props: TabAppProps & { db: DbTabs }): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { id, db } = props;
-  const ref = () => db.refOf(id);
+  const connection = () => {
+    const ref = db.refOf(id);
+    return dbLabel(ref?.connection ?? "", ref?.variant);
+  };
   return (
     <>
       <DbTabView
-        connection={dbLabel(ref()?.connection ?? "", ref()?.variant)}
+        connection={connection()}
         bar={props.bar}
         mac={IS_MAC}
         sql={db.draftOf(id)}
@@ -49,6 +52,7 @@ export function DbApp(props: TabAppProps & { db: DbTabs }): JSX.Element {
         {(sidebar) => (
           <DbSide
             sidebar={sidebar()}
+            connection={connection()}
             tree={{
               get catalog() {
                 return db.catalogOf(id);

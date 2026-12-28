@@ -73,14 +73,6 @@ export function PaneGrid(props: {
     active: () => props.tab.active,
   });
   props.focusRef?.(focus.focusActive);
-  const host = props.sidebar;
-  const sides =
-    host &&
-    createPaneSides(
-      host,
-      () => props.tab.active,
-      () => props.tab.panes.map((p) => p.id),
-    );
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
   const behinds = createMemo(() =>
@@ -116,6 +108,15 @@ export function PaneGrid(props: {
     );
   const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
   const rects = createMemo(() => layoutRects(treeOf(props.tab)));
+  const host = props.sidebar;
+  const sides =
+    host &&
+    createPaneSides(
+      host,
+      () => props.tab.active,
+      () => props.tab.panes.map((p) => p.id),
+      rects,
+    );
   // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
   const place = (p: PaneContent): Record<string, string> => {
     const b = behind(p);

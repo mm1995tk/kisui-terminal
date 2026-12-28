@@ -170,6 +170,8 @@ export interface Scene {
   nodes?: Record<string, TreeNode[]>;
   popups?: Popup[];
   images?: Record<string, string>;
+  /** 開いているフォルダの名前 */
+  folder?: string;
   /** 差分モードの、下の行のキー */
   keys?: Hint[];
   /** 状態行の、いつもと違う所。null なら、分けたものを送らない古い shj のように、帯だけを送る */
@@ -259,6 +261,12 @@ export function fakeEditor(
     say(
       { t: "hello", v: 1 },
       { t: "colors", colors: COLORS },
+      {
+        t: "title",
+        path: "core/config.go",
+        dirty: false,
+        folder: scene.folder ?? "",
+      },
       scene.head ?? { t: "head", bars: null },
       {
         t: "foot",

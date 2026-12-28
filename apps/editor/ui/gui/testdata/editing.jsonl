@@ -1,5 +1,5 @@
 {"from":"shj","message":{"t":"hello","v":1}}
-{"from":"shj","message":{"t":"title","path":"a.txt","dirty":false}}
+{"from":"shj","message":{"t":"title","path":"a.txt","dirty":false,"folder":"001"}}
 {"from":"shj","message":{"t":"head","bars":[]}}
 {"from":"shj","message":{"t":"side","view":{"kind":"tree","key":"files","head":{"left":[{"s":" EXPLORER: 001","fg":"side.title","b":true}],"bg":"side.bg","shrink":0},"focused":false,"guides":true,"glyphs":true,"menu":true}}}
 {"from":"shj","message":{"t":"nodes","key":"files","parts":[{"nodes":[{"depth":0,"fold":"closed","icon":{"s":" ","fg":"#7aa2c8","b":true},"label":{"s":"d","b":true},"id":"d"},{"depth":0,"icon":{"s":" ","fg":"#a0a0a0"},"label":{"s":"a.txt"},"selected":true,"current":true,"id":"a.txt"},{"depth":0,"icon":{"s":" ","fg":"#519aba"},"label":{"s":"b.md"},"id":"b.md"}]}]}}
@@ -18,7 +18,7 @@
 {"from":"shj","message":{"t":"main","view":{"kind":"text","key":"0.text","id":"/work/a.txt","head":{"left":[{"s":" 󰄷","fg":"dim","do":"copy-path"},{"s":" a.txt   ","fg":"strong","bg":"editor.bg","do":"copy-path"}],"bg":"tab.bg","shrink":-1},"edit":{"row":2,"no":2,"lit":false,"focused":true,"numbers":9,"color":"cursor","cursors":[{"row":2,"col":4,"w":1}],"selected":[{"from":{"row":2,"col":0},"to":{"row":2,"col":5}}]},"bar":{}}}}
 {"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" NOR ","fg":"cursor.fg","bg":"mode.normal","b":true},{"s":" ","fg":"status.fg"}],"right":[{"s":"3:6 (5 chars selected)   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}],"status":{"mode":"NOR","color":"mode.normal","facts":["3:6 (5 chars selected)","Tab","plaintext","test"]}}}
 {"from":"window","message":{"t":"key","press":{"code":"o","shifted":"","base":"","text":"o","mods":[],"repeat":false}}}
-{"from":"shj","message":{"t":"title","path":"a.txt","dirty":true}}
+{"from":"shj","message":{"t":"title","path":"a.txt","dirty":true,"folder":"001"}}
 {"from":"shj","message":{"t":"main","view":{"kind":"text","key":"0.text","id":"/work/a.txt","head":{"left":[{"s":" 󰄷","fg":"dim","do":"copy-path"},{"s":" a.txt ● ","fg":"strong","bg":"editor.bg","do":"copy-path"}],"bg":"tab.bg","shrink":-1},"edit":{"row":3,"no":3,"lit":true,"focused":true,"numbers":10,"color":"mode.insert","cursors":[{"row":3,"col":4,"w":1}]},"bar":{}}}}
 {"from":"shj","message":{"t":"lines","key":"0.text","id":"/work/a.txt","total":10,"wide":22,"from":0,"parts":[{"n":3},{"lines":[{"no":3,"w":4,"t":[{"s":"    "}],"gb":[0]},{"no":4,"w":21,"t":[{"s":"    println(\"あいう\")"}],"gb":[0]},{"no":5,"w":22,"t":[{"s":"    for i := range 3 {"}],"gb":[0]},{"no":6,"w":18,"t":[{"s":"        println(i)"}],"g":[4],"gb":[0]},{"no":7,"w":5,"t":[{"s":"    }"}],"gb":[0]}]},{"row":7,"n":2,"shift":1}]}}
 {"from":"shj","message":{"t":"foot","bars":[{"left":[{"s":" INS ","fg":"cursor.fg","bg":"mode.insert","b":true},{"s":" ","fg":"status.fg"}],"right":[{"s":"4:5   Tab   plaintext   test ","fg":"status.fg"}],"bg":"accent","shrink":1,"give":"cut"}],"status":{"mode":"INS","color":"mode.insert","facts":["4:5","Tab","plaintext","test"]}}}
