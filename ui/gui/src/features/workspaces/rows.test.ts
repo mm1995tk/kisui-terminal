@@ -783,13 +783,41 @@ describe("gwsRows", () => {
     };
     const t = at("t1");
     assert.deepEqual(
-      t.items.map((i) => [i.key, i.title, i.members?.map((m) => m.kind)]),
-      [[termKey("a", "a1"), "a1 + 題", ["term", "browser"]]],
+      t.items.map((i) => [
+        i.key,
+        i.title,
+        i.split,
+        i.members?.map((m) => m.kind),
+      ]),
+      [[termKey("a", "a1"), "a1", true, ["term", "browser"]]],
     );
+    // 行に出さない名前も、ツールチップで見られる
+    assert.equal(t.items[0].tip, "a1: a：/a1\n題: https://x.example/");
     assert.equal(t.shown, termKey("a", "a1"));
     assert.equal(t.active, browserKey("t1"));
     assert.equal(at(undefined).active, termKey("a", "a1"));
     assert.equal(at("t1", "作業").items[0].title, "作業");
+  });
+
+  it("ターミナルのタブは、Pane を 2 つ以上並べていれば split が付く。ターミナルの場所に出す App は数えない", () => {
+    const extra = (id: string, over?: string) => ({
+      id,
+      kind: "app" as const,
+      path: "/a1",
+      mime: "",
+      size: 0,
+      ...(over ? { over } : {}),
+    });
+    const splitOf = (w: Partial<Workspace>) =>
+      rowsOf(["a"], { a: [ws({ id: "a1", root: "/a1", ...w })] }, null)[0].tabs
+        .items[0].split;
+    assert.equal(splitOf({ terms: ["p1"] }), undefined);
+    assert.equal(
+      splitOf({ terms: ["p1"], extras: [extra("x1", "p1")] }),
+      undefined,
+    );
+    assert.equal(splitOf({ terms: ["p1", "p2"] }), true);
+    assert.equal(splitOf({ terms: ["p1"], extras: [extra("x1")] }), true);
   });
 
   it("タブが 1 つも無い空のワークスペースも、名前だけの行にする（#307）。内蔵ブラウザを使っていなくても出す", () => {

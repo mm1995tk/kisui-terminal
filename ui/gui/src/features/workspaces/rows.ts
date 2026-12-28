@@ -333,7 +333,7 @@ export interface TabItem {
   favicon?: string;
   /**
    * ターミナルのタブ・DB のタブのマシン（ブラウザのタブ・空のタブは undefined）。マシンは Pane ごとに決まるので、タブの行には名前を
-   * 書かない。アイコンの色と、つながっていないときの丸に使う。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
+   * 書かない。アイコンの色と、つながっていないときの丸に使う（tabMark.ts）。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
    */
   machine?: { name: string; color: string; health: Health };
   /** ターミナルのタブ・DB のタブのマシンとのつながり（ブラウザのタブは undefined）。"down" の行は薄く出す */
@@ -347,6 +347,8 @@ export interface TabItem {
    * 種類の違う Pane を並べた Tab は、中身が 1 つでも Detached Window にあれば true。Main Window にあるタブは省く
    */
   detached?: boolean;
+  /** 2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）。種類のアイコンの代わりに、分割のアイコンを出す（tabMark.ts）。Pane が 1 つなら省く */
+  split?: boolean;
   /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
   members?: TabItem[];
   /** 行の ✕ を出すか（どのタブもいつも。最後のタブを閉じても、ワークスペースは空のまま残る。#307） */
@@ -539,6 +541,10 @@ function itemOf(r: TabRef, ctx: RowContext): TabItem | undefined {
   }
 }
 
+/** ターミナルのタブに並んでいる Pane の数。ターミナルの場所に出すもの（ExtraPane.over）は、自分の場所を持たないので数えない。 */
+const paneCount = (w: Workspace): number =>
+  w.terms.length + (w.extras ?? []).filter((x) => x.over === undefined).length;
+
 /** ターミナルのタブの行。名前はマシンの一覧にあればその名前、無ければ最後に分かった名前。 */
 function termItem(r: TermRef, ctx: RowContext): TabItem {
   const tw = ctx.workspaces[r.target]?.find((x) => x.id === r.ws);
@@ -555,6 +561,7 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
     incognito: false,
     ...(ctx.proxiedTerm?.(r.target, r.ws) ? { proxied: true } : {}),
     ...(ctx.micTerm?.(r.target, r.ws) ? { mic: true } : {}),
+    ...(tw && paneCount(tw) > 1 ? { split: true } : {}),
     machine: { name: machine, color: ctx.colorOf(r.target), health },
     health,
     term: { target: r.target, ws: r.ws },
@@ -562,13 +569,13 @@ function termItem(r: TermRef, ctx: RowContext): TabItem {
   };
 }
 
-/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ中身の名前をつなげたもの。マシンは中身がそれぞれ持つ。薄く出すのは、どの中身もつながっていないときだけ。 */
+/** 種類の違う Pane を並べた Tab の行。名前は、付けた名前、無ければ先頭の中身の名前（全部の名前はツールチップに出す）。マシンは中身がそれぞれ持つ。薄く出すのは、どの中身もつながっていないときだけ。 */
 function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
   const [first] = members;
   return {
     key: first.key,
     kind: first.kind,
-    title: name ?? members.map((m) => m.title).join(" + "),
+    title: name ?? first.title,
     path: "",
     tip: members
       .map((m) => (m.tip ? `${m.title}: ${m.tip}` : m.title))
@@ -582,6 +589,7 @@ function mixedItem(members: [TabItem, ...TabItem[]], name?: string): TabItem {
     ...(members.every((m) => m.health === "down")
       ? { health: "down" as const }
       : {}),
+    split: true,
     members,
     closable: true,
   };
