@@ -17,12 +17,7 @@ import { PopupMenu } from "#ui-kit/components/popup-menu/PopupMenu.tsx";
 import { planDraw } from "../features/drawPlan.ts";
 import { nodeMenu } from "../features/nodeMenu.ts";
 import { rowAt } from "../features/rowAt.ts";
-import {
-  ALIGNED_PX,
-  nearestRow,
-  stickyRows,
-  type Sticky,
-} from "../features/sticky.ts";
+import { stickyRows, type Sticky } from "../features/sticky.ts";
 import type { Slice, Span, TreeNode, TreeView } from "../features/wire.ts";
 import { BarView } from "./BarView.tsx";
 import { ChunkRows } from "./chunkRows.ts";
@@ -34,9 +29,6 @@ import type { SpanMaker } from "./spans.ts";
 
 /** 木の行の高さ（px）。editor.css の .ed-node と同じ。 */
 export const NODE_PX = 18;
-
-/** スクロールが止まったと見るまでの時間（ミリ秒） */
-const REST_MS = 120;
 
 const span = (cls: string, ...children: Node[]) => {
   const el = document.createElement("span");
@@ -164,24 +156,11 @@ export function TreePane(props: {
       reveal();
       draw();
     };
-    /** スクロールが止まったら、先頭を行の境目にそろえる（固定した行のすぐ下で、字が切れたままにならないように）。 */
-    let resting: number | undefined;
-    const rest = () => {
-      window.clearTimeout(resting);
-      if (!sticks()) return;
-      resting = window.setTimeout(() => {
-        const to = nearestRow(top, rowPx);
-        if (Math.abs(to - top) <= ALIGNED_PX) return;
-        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        scroll.scrollTo({ top: to, behavior: still ? "auto" : "smooth" });
-      }, REST_MS);
-    };
     const onScroll = () => {
       down = scroll.scrollTop > top;
       top = scroll.scrollTop;
       ui.treeTops.set(key, top);
       draw();
-      rest();
     };
     scroll.addEventListener("scroll", onScroll, { passive: true });
     const ro = new ResizeObserver(([e]) => {
@@ -199,7 +178,6 @@ export function TreePane(props: {
       scroll.removeEventListener("scroll", onScroll);
       ro.disconnect();
       cancelAnimationFrame(raf);
-      window.clearTimeout(resting);
     });
     createEffect(on(() => ui.nodesRev(key), update));
     // 項目の描き方に関わるものが変わったら、作り直す
