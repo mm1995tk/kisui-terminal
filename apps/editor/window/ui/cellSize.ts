@@ -88,11 +88,18 @@ export function fitCell(host: HTMLElement, cell: Cell): () => void {
 /**
  * 全角の文字の送り幅が、基準の字よりどれだけ狭いか（px）を答える関数を作る。0 でないのは、macOS のかなや、別の代わりの字で出る
  * 文字（ハングル、まれな漢字など）。行を作りながら聞くので、画面のレイアウトを動かさない canvas で測り、文字ごとに覚える。
+ *
+ * macOS は、漢字の代わりの字を言語で選び、字によって送り幅が違う。画面の字は文書の言語（html の lang）で選ばれるが、文書に入っていない
+ * canvas の字は OS の言語で選ばれる。同じ字で測るために、文書に入れてから font を決める（決めた後は、外しても変わらない）。
  */
 function shortfalls(): (c: string) => number {
-  const ctx = document.createElement("canvas").getContext("2d");
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
   if (!ctx) return () => 0;
+  canvas.style.cssText = "position: absolute; visibility: hidden";
+  document.body.append(canvas);
   ctx.font = `${TERM_FONT_SIZE}px ${MONO_FONT_FAMILY}`;
+  canvas.remove();
   const usual = ctx.measureText(FULL_SAMPLE).width;
   const known = new Map<string, number>();
   return (c) => {

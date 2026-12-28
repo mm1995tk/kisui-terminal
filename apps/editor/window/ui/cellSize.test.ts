@@ -103,13 +103,25 @@ describe("evenGap", () => {
   };
 
   it("かなと漢字の幅が違っても、桁にそろえて描いたときと同じ幅にする", () => {
+    let inDocument = false;
+    // 文書の外で font を決めると、OS の言語の字になり、漢字の幅が画面の字と違う（macOS の OS が英語、画面が日本語のとき）
+    let elsewhere = true;
+    const canvas = {
+      style: { cssText: "" },
+      remove: () => (inDocument = false),
+      getContext: () => ({
+        set font(_: string) {
+          elsewhere = !inDocument;
+        },
+        measureText: (c: string) => ({
+          width: elsewhere && !/[ぁ-ん]/.test(c) ? 10.94 : advance(c),
+        }),
+      }),
+    };
     Object.assign(globalThis, {
       document: {
-        createElement: () => ({
-          getContext: () => ({
-            measureText: (c: string) => ({ width: advance(c) }),
-          }),
-        }),
+        createElement: () => canvas,
+        body: { append: () => (inDocument = true) },
       },
     });
     const wideGap = 2 * 6.6 - 10.15;
