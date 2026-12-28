@@ -78,7 +78,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
   "NSDictionary",
   "NSError",
   "NSString",
-  # 内蔵ブラウザのページの場所（browser_frame.rs。#442）：画面の view の枠が変わった知らせを、ブロックで受ける
+  # 内蔵ブラウザのページの場所（page_frame.rs。#442）：画面の view の枠が変わった知らせを、ブロックで受ける
   "block2",
   "NSNotification",
   "NSOperation",
@@ -119,7 +119,7 @@ x11rb = "=0.14.0"
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
 # favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
-# ページを画面の上に重ねる（browser_stage.rs）
+# ページを画面の上に重ねる（page_stage.rs）
 gtk = "=0.18.2"
 javascriptcore-rs = "=1.1.2"
 

@@ -115,7 +115,7 @@ export function WindowGround(props: {
         deliver();
         if (!resized) return;
       }
-      // Window の大きさだけが変わった。面は、殻が同じ割合で伸び縮みさせている（browser_frame.rs）ので、変わる間は送らず、
+      // Window の大きさだけが変わった。面は、殻が同じ割合で伸び縮みさせている（page_frame.rs）ので、変わる間は送らず、
       // 落ち着いてから 1 回だけ送る。毎コマ送ると、内蔵ブラウザのページの描き直しが遅れる
       moved = true;
       later = window.setTimeout(deliver, SETTLE_MS);

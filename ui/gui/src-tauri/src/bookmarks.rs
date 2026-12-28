@@ -77,7 +77,7 @@ pub fn save(path: &Path, list: &[Bookmark]) -> std::io::Result<()> {
         bookmarks: list.to_vec(),
     })
     .map_err(std::io::Error::other)?;
-    crate::browser::write_private(path, &body)
+    crate::private_file::write_private(path, &body)
 }
 
 /// 覚えたブックマーク。
@@ -283,7 +283,7 @@ impl Drop for TempCopy {
 fn copy_limited(from: &Path, to: &Path, limit: u64) -> std::io::Result<Option<u64>> {
     use std::io::Read;
     let src = fs::File::open(from)?;
-    let mut dst = crate::clipboard_history::open_private(to)?;
+    let mut dst = crate::private_file::open_private(to)?;
     let n = std::io::copy(&mut src.take(limit + 1), &mut dst)?;
     Ok((n <= limit).then_some(n))
 }

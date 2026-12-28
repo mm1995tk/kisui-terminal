@@ -59,7 +59,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -71,11 +71,12 @@ use tauri::{
     WebviewUrl,
 };
 
-use crate::browser_frame::Placement;
 use crate::caller::{from_detached, from_main, MAIN};
+use crate::detached_place::valid_browser_tab;
 use crate::detached_window::{DetachedWindows, Held};
 use crate::machine_host::Move;
 use crate::open_url::parse_url;
+use crate::page_frame::Placement;
 use crate::passkey::{self, Passkey};
 
 /// 子の webview のラベルの頭（画面が決めたタブの id を後ろに付ける）。
@@ -386,26 +387,18 @@ struct StoredFile {
     data: StoredTabs,
 }
 
-/// 画面が付けるタブの id（子の webview のラベルにする）。
-pub(crate) fn valid_tab(t: &str) -> bool {
-    !t.is_empty()
-        && t.len() <= 32
-        && t.chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
 pub(crate) fn label(tab: &str) -> String {
     format!("{LABEL_PREFIX}{tab}")
 }
 
 /// タブの子の webview のラベルか。
 pub(crate) fn is_tab_label(l: &str) -> bool {
-    l.strip_prefix(LABEL_PREFIX).is_some_and(valid_tab)
+    l.strip_prefix(LABEL_PREFIX).is_some_and(valid_browser_tab)
 }
 
 /// 子の webview（タブ）。
 fn child(app: &AppHandle, tab: &str) -> Result<Webview, String> {
-    if !valid_tab(tab) {
+    if !valid_browser_tab(tab) {
         return Err("invalid tab id".into());
     }
     app.get_webview(&label(tab))
@@ -649,7 +642,7 @@ fn tell_key(app: &AppHandle, ev: KeyEvent) {
 #[cfg(not(target_os = "macos"))]
 fn data_dir(app: &AppHandle) -> Option<PathBuf> {
     let d = app.path().app_data_dir().ok()?.join(DATA_DIR);
-    crate::clipboard_history::create_private_dir(&d).ok()?;
+    crate::private_file::create_private_dir(&d).ok()?;
     Some(d)
 }
 
@@ -881,7 +874,7 @@ fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
 fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
     let (app, tab) = (app.clone(), tab.to_string());
     let _ = v.with_webview(move |pv| {
-        if let Some((w, _)) = wk_webview(&pv) {
+        if let Some((w, _)) = crate::webview::wk_webview(&pv) {
             crate::browser_load::register(&app, w, &tab, proxied);
         }
     });
@@ -1000,7 +993,7 @@ fn blank_follows_appearance(v: &Webview) {
         if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
             return;
         }
-        let Some((w, mtm)) = wk_webview(&pv) else {
+        let Some((w, mtm)) = crate::webview::wk_webview(&pv) else {
             return;
         };
         // SAFETY: メインスレッドで呼ぶ（mtm）。w は、with_webview の閉包の間は生きている WKWebView。答えは受けない
@@ -1061,7 +1054,7 @@ fn add_to_world(pv: &tauri::webview::PlatformWebview, scripts: &[PageScript]) ->
     if objc2::runtime::AnyClass::get(c"WKContentWorld").is_none() {
         return false;
     }
-    let Some((w, mtm)) = wk_webview(pv) else {
+    let Some((w, mtm)) = crate::webview::wk_webview(pv) else {
         return false;
     };
     // SAFETY: メインスレッドで呼ぶ（mtm）。w は、with_webview の閉包の間は生きている WKWebView。
@@ -1086,19 +1079,6 @@ fn add_to_world(pv: &tauri::webview::PlatformWebview, scripts: &[PageScript]) ->
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn add_to_world(_: &tauri::webview::PlatformWebview, _: &[PageScript]) -> bool {
     false
-}
-
-/// メインスレッドで f を動かし、答えを待つ。
-pub(crate) fn on_main_thread<R: Send + 'static>(
-    app: &AppHandle,
-    f: impl FnOnce() -> R + Send + 'static,
-) -> Result<R, String> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
-        let _ = tx.send(f());
-    })
-    .map_err(|e| e.to_string())?;
-    rx.recv().map_err(|e| e.to_string())
 }
 
 /// 遷移・新しい Window・読み込み・題の変化・ダウンロード（macOS）の受け口を足す。
@@ -1249,7 +1229,7 @@ fn tab_builder(
 }
 
 /// タブを作る（子の webview）。`x`・`y`・`w`・`h` は画面が測ったページの四角、`vw`・`vh` はそのときの viewport の大きさ
-/// （論理ピクセル。browser_frame.rs の `Placement`）。作るだけで、キーは向けない（`browser_focus`）。
+/// （論理ピクセル。page_frame.rs の `Placement`）。作るだけで、キーは向けない（`browser_focus`）。
 /// `keys` はページにキーがある間も受けるキー（リーダーと Shortcut）。`incognito` はシークレットのタブ（#204）。
 /// `proxy` があれば、通信を記録するプロキシ（127.0.0.1 のそのポート。#409）に通すタブにする（browser_capture.rs）。
 /// そのタブだけの、ディスクに残さないデータを使う。通せなければ（macOS 13 以前など）、作らずに理由を返す。
@@ -1276,7 +1256,7 @@ pub async fn browser_open(
     r: f64,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    if !valid_tab(&tab) {
+    if !valid_browser_tab(&tab) {
         return Err("invalid tab id".into());
     }
     if !valid_keys(&keys) {
@@ -1343,22 +1323,22 @@ pub async fn browser_open(
         LogicalPosition::new(at.x, at.y),
         LogicalSize::new(at.w, at.h),
     );
-    let v = on_main_thread(&app, move || {
+    let v = crate::webview::on_main_thread(&app, move || {
         let v = win
             .add_child(builder, pos, size)
             .map_err(|e| e.to_string())?;
         add_world_scripts(&v, world_scripts);
         #[cfg(target_os = "macos")]
         blank_follows_appearance(&v);
-        // 作った時点では、画面の下に並ぶ（browser_stage.rs）。画面が縮んで見えないように、置くまで隠す
+        // 作った時点では、画面の下に並ぶ（page_stage.rs）。画面が縮んで見えないように、置くまで隠す
         #[cfg(target_os = "linux")]
         let _ = v.hide();
         Ok::<_, String>(v)
     })??;
     if holder.is_none() {
-        // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。browser_frame.rs）。置き直せなくても、
+        // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。page_frame.rs）。置き直せなくても、
         // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）
-        if let Err(e) = crate::browser_frame::place(&app, &v, &tab, MAIN, at) {
+        if let Err(e) = crate::page_frame::place(&app, &v, &tab, MAIN, at) {
             eprintln!("kisui-terminal: cannot place the page: {e}");
         }
         // 作ったときに隠したページを見せる
@@ -1432,7 +1412,7 @@ fn tab_data(incognito: bool) -> Data {
 }
 
 /// タブの位置と大きさを合わせる。`x`・`y`・`w`・`h` は画面が測ったページの四角、`vw`・`vh` はそのときの viewport の
-/// 大きさ（論理ピクセル。browser_frame.rs の `Placement`）。Detached Window にあるタブは断る（置くのは、その Window の画面。
+/// 大きさ（論理ピクセル。page_frame.rs の `Placement`）。Detached Window にあるタブは断る（置くのは、その Window の画面。
 /// `detached_browser_bounds`）。
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -1457,7 +1437,7 @@ pub fn browser_bounds(
     in_main(&app, &tab)?;
     crate::browser_progress::resend_ground(&tab);
     crate::browser_dialog::resend(&app, &tab);
-    crate::browser_frame::place(&app, &v, &tab, MAIN, at)
+    crate::page_frame::place(&app, &v, &tab, MAIN, at)
 }
 
 /// タブを見せる・隠す。隠すときは、キーをメインの webview に戻す（隠れたページにキーが残らないように）。
@@ -1626,7 +1606,7 @@ fn forget_tab(app: &AppHandle, tabs: &Tabs, tab: &str) {
     // macOS の、読み込みの失敗の知らせの先を忘れる（browser_load.rs）
     #[cfg(target_os = "macos")]
     crate::browser_load::unregister(app, tab);
-    crate::browser_frame::forget(app, tab);
+    crate::page_frame::forget(app, tab);
 }
 
 /// タブのページ（子の webview）を壊し、殻が覚えていることを忘れる。無ければ何もしない。タブを持っている Window は閉じない。
@@ -1651,7 +1631,7 @@ pub fn browser_close(
     tab: String,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    if !valid_tab(&tab) {
+    if !valid_browser_tab(&tab) {
         return Err("invalid tab id".into());
     }
     let holder = detached_holder(&app, &tab);
@@ -1677,7 +1657,7 @@ pub fn browser_discard(
     tab: String,
 ) -> Result<(), String> {
     from_main(&webview)?;
-    if !valid_tab(&tab) {
+    if !valid_browser_tab(&tab) {
         return Err("invalid tab id".into());
     }
     destroy_page(&app, &tabs, &tab);
@@ -1730,7 +1710,7 @@ pub fn browser_detach(
     // 前の Window での場所のまま見えないよう、Detached Window の画面が置くまで隠す。macOS の「Window の形に合わせて
     // 置き直す」覚え（Main Window の画面が基準）も捨てる
     let _ = v.hide();
-    crate::browser_frame::forget(&app, &tab);
+    crate::page_frame::forget(&app, &tab);
     // Linux：移したページがキーを持っていたら、Main Window の中に、キーの行き先が無くなる。Main Window が前に出たときに、画面が
     // キーを受けるようにしておく（macOS は first_responder.rs が戻す）
     #[cfg(target_os = "linux")]
@@ -1765,7 +1745,7 @@ pub fn browser_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(
         let _ = v.show();
         return Err(e.to_string());
     }
-    crate::browser_frame::forget(&app, &tab);
+    crate::page_frame::forget(&app, &tab);
     // タブを手放させてから Window を閉じる（タブは閉じない。並べたほかの中身が残っていれば、Window も閉じない）
     crate::detached_window::release_and_close(&app, &from, &Held::Browser(tab.clone()));
     tell_main(&app, EVENT_DETACHED, DetachedEvent { tab, label: None });
@@ -1773,7 +1753,7 @@ pub fn browser_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(
 }
 
 /// Detached Window の画面が、自分の Window にあるタブのページを置く。`x`・`y`・`w`・`h` は画面が測ったページの四角、
-/// `vw`・`vh` はそのときの viewport の大きさ（論理ピクセル。browser_frame.rs の `Placement`）。置いたら見せる。
+/// `vw`・`vh` はそのときの viewport の大きさ（論理ピクセル。page_frame.rs の `Placement`）。置いたら見せる。
 /// 相手のタブ `tab` は、呼んだ Window が今持っているものでなければ断る（ほかの Window のタブを動かせない）。
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -1795,7 +1775,7 @@ pub fn detached_browser_bounds(
         ..Placement::new(x, y, w, h, vw, vh)?
     };
     let v = held_page(&app, &label, &tab)?;
-    crate::browser_frame::place(&app, &v, &tab, &label, at)?;
+    crate::page_frame::place(&app, &v, &tab, &label, at)?;
     crate::browser_progress::resend_ground(&tab);
     crate::browser_dialog::resend(&app, &tab);
     v.show().map_err(|e| e.to_string())
@@ -1996,23 +1976,6 @@ fn open_devtools(v: &Webview) {
     v.open_devtools();
 }
 
-/// macOS：`with_webview` の閉包に渡る webview から、ページの WKWebView と、メインスレッドの印を取り出す。
-/// 閉包の外（メインスレッドでない所）や、WKWebView が無いときは None。返す WKWebView は `pv` が生きている間だけ使う。
-#[cfg(target_os = "macos")]
-pub(crate) fn wk_webview(
-    pv: &tauri::webview::PlatformWebview,
-) -> Option<(&objc2_web_kit::WKWebView, objc2::MainThreadMarker)> {
-    // with_webview の中はメインスレッド
-    let mtm = objc2::MainThreadMarker::new()?;
-    let ptr = pv.inner() as *const objc2_web_kit::WKWebView;
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: tauri の PlatformWebview::inner は、生きている WKWebView を指す（with_webview の閉包の間。返す参照の
-    // 寿命は pv に縛る）
-    Some((unsafe { &*ptr }, mtm))
-}
-
 /// macOS：DevTools を別の Window で開き、Window にくっつけさせない。
 ///
 /// WKWebView の Web Inspector は、くっつける先の view（`_inspectorAttachmentView`。既定はページの WKWebView 自身）の
@@ -2035,7 +1998,7 @@ fn open_devtools(v: &Webview) {
             static NOWHERE: std::cell::OnceCell<Retained<NSView>> = const { std::cell::OnceCell::new() };
         }
 
-        let Some((w, mtm)) = wk_webview(&pv) else {
+        let Some((w, mtm)) = crate::webview::wk_webview(&pv) else {
             return;
         };
         // `_setInspectorAttachmentView:` は Apple の非公開の API（macOS 10.13.4 から）。無ければ替えずに開く
@@ -2092,7 +2055,7 @@ fn storable(mut d: StoredTabs) -> StoredTabs {
         |target: &str, workspace: &str| target.len() <= 1024 && workspace.len() <= 1024;
     // URL が空のタブは、まだ何も開いていない新しいタブのページ（#238）
     d.tabs.retain(|t| {
-        valid_tab(&t.id)
+        valid_browser_tab(&t.id)
             && valid_place(&t.target, &t.workspace)
             && (t.url.is_empty() || parse_url(&t.url).is_ok())
     });
@@ -2125,23 +2088,7 @@ pub fn save_tabs(path: &Path, data: StoredTabs) -> std::io::Result<()> {
         data: storable(data),
     })
     .map_err(std::io::Error::other)?;
-    write_private(path, &body)
-}
-
-/// body を、自分だけが読めるファイル path に書く（書きかけを残さないよう、別の名前に書いてから置き換える）。
-pub(crate) fn write_private(path: &Path, body: &[u8]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        crate::clipboard_history::create_private_dir(dir)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    let _ = fs::remove_file(&tmp);
-    let mut f = crate::clipboard_history::open_private(&tmp)?;
-    f.write_all(body)?;
-    f.sync_all()?;
-    drop(f);
-    fs::rename(&tmp, path)
+    crate::private_file::write_private(path, &body)
 }
 
 /// 開いていたタブ（再起動したときに戻す）。
@@ -2164,13 +2111,13 @@ mod tests {
 
     #[test]
     fn tab_ids() {
-        assert!(valid_tab("t1a2b3"));
-        assert!(valid_tab("a-b_c"));
-        assert!(!valid_tab(""));
-        assert!(!valid_tab("a b"));
-        assert!(!valid_tab("a/b"));
-        assert!(!valid_tab("../x"));
-        assert!(!valid_tab(&"x".repeat(33)));
+        assert!(valid_browser_tab("t1a2b3"));
+        assert!(valid_browser_tab("a-b_c"));
+        assert!(!valid_browser_tab(""));
+        assert!(!valid_browser_tab("a b"));
+        assert!(!valid_browser_tab("a/b"));
+        assert!(!valid_browser_tab("../x"));
+        assert!(!valid_browser_tab(&"x".repeat(33)));
         assert_eq!(label("t1"), "browser-t1");
     }
 

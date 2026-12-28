@@ -71,7 +71,12 @@ pub struct DetachedWindows {
     inner: Mutex<Inner>,
     /// Window が持つタブが変わった・タブを持った Window を忘れたときに呼ぶもの（位置と大きさを書く。detached_place.rs。#616）
     changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
+    /// タブを持ったまま Window が閉じたときに、そのタブごとに呼ぶもの（タブの種類ごとの始末は、main.rs がつなぐ）
+    orphan: OnceLock<Box<OnOrphan>>,
 }
+
+/// タブを持ったまま Window が閉じたときに呼ぶもの。
+type OnOrphan = dyn Fn(&AppHandle, &Held) + Send + Sync;
 
 #[derive(Default)]
 struct Inner {
@@ -91,6 +96,11 @@ impl DetachedWindows {
     /// 持つタブが変わったときに呼ぶものを決める（起動のときに 1 回。detached_place.rs）。
     pub(crate) fn on_change(&self, f: impl Fn() + Send + Sync + 'static) {
         let _ = self.changed.set(Box::new(f));
+    }
+
+    /// タブを持ったまま Window が閉じたときに呼ぶものを決める（起動のときに 1 回。main.rs）。
+    pub(crate) fn on_orphan(&self, f: impl Fn(&AppHandle, &Held) + Send + Sync + 'static) {
+        let _ = self.orphan.set(Box::new(f));
     }
 
     fn changed(&self) {
@@ -337,9 +347,9 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
         let _ = _window.destroy();
         return Err(e);
     }
-    // Linux：画面の上に、内蔵ブラウザのページを重ねられるようにする（browser_stage.rs）。失敗したら、上と同じに片付ける
+    // Linux：画面の上に、内蔵ブラウザのページを重ねられるようにする（page_stage.rs）。失敗したら、上と同じに片付ける
     #[cfg(target_os = "linux")]
-    if let Err(e) = crate::browser_frame::prepare_screen(app, label) {
+    if let Err(e) = crate::page_frame::prepare_screen(app, label) {
         let _ = _window.destroy();
         return Err(e);
     }
@@ -480,15 +490,11 @@ pub fn on_destroyed(app: &AppHandle, label: &str) {
     let Some(held) = state.forget(label) else {
         return;
     };
-    crate::browser_frame::forget_screen(app, label);
+    crate::page_frame::forget_screen(app, label);
     crate::window_ground::forget(app, label);
-    for h in held {
-        match h {
-            Held::Browser(tab) => crate::browser::on_holder_destroyed(app, &tab),
-            Held::Terminal { machine, workspace } => {
-                crate::detached_term::on_holder_destroyed(app, &machine, &workspace)
-            }
-            Held::Database(tab) => crate::detached_db::on_holder_destroyed(app, &tab),
+    if let Some(orphan) = state.orphan.get() {
+        for h in &held {
+            orphan(app, h);
         }
     }
     let _ = app.emit_to(MAIN, EVENT_CLOSED, label);
@@ -529,8 +535,8 @@ mod tests {
     /// 内蔵ブラウザのタブ（子の webview）のラベルと取り違えない：どちらも、相手の始まりで始まらない。
     #[test]
     fn labels_never_look_like_a_browser_tab() {
-        let tab = crate::browser::label("");
-        assert!(!LABEL_PREFIX.starts_with(&tab));
+        let tab = "browser-";
+        assert!(!LABEL_PREFIX.starts_with(tab));
         assert!(!tab.starts_with(LABEL_PREFIX));
         assert_ne!(LABEL_PREFIX, MAIN);
         assert!(!crate::clipboard_popup::LABEL.starts_with(LABEL_PREFIX));
