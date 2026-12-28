@@ -1,5 +1,5 @@
-// サイドバーの下の面。キーを向けている Pane の App に、描く場所を渡す（中身は App が描く）。右の Pane と同じ地・縁・角で、上の面（タブの一覧）とは、
-// Pane どうしと同じすき間で分ける。上の面のガラスは、Window の地（ui/modules/window-ground/）が描くので、下の面の高さをそこへ伝える。
+// サイドバーの下の面。キーを向けている Pane の App に、描く場所を渡す（中身も地の色も App が決める）。右の Pane と同じ縁・角で、上の面（タブの一覧）とは、
+// Pane どうしと同じすき間で分ける。面のガラスは、Window の地（ui/modules/window-ground/）が描くので、下の面の高さをそこへ伝える。
 import { onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import type { Handlers } from "./handlers.ts";

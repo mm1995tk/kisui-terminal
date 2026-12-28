@@ -1,12 +1,12 @@
 // Window の地：後ろに見えるもの（デスクトップか画像）と、その上に敷く、サイドバーのリキッドグラスの面。Pane は、地の上に直接並ぶ。
 // デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って殻に渡し、OS の view がリキッドグラスを描く。
-import { createEffect, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, For, onCleanup, Show, type JSX } from "solid-js";
 
 import {
   barGrowth,
   settledPlace,
-  sideHeadGrowth,
   sidebarGrowth,
+  sidebarLowerGrowth,
   type PlateRect,
 } from "../../../features/windowGround.ts";
 import { Glass } from "#ui-kit/components/Glass.tsx";
@@ -34,8 +34,6 @@ function upperShare(app: HTMLElement | null): number {
 
 /** 帯 bar の、Window の大きさが変わったときの変わり方。 */
 function growthOf(bar: HTMLElement) {
-  if (bar.closest(".sidebar-column"))
-    return sideHeadGrowth(upperShare(bar.closest<HTMLElement>(".app")));
   const pane = bar.closest<HTMLElement>(".pane");
   const grid = bar.closest<HTMLElement>(".pane-grid");
   // プロキシのパネルを開いている間は、パネルの分だけ少ない
@@ -47,12 +45,8 @@ function growthOf(bar: HTMLElement) {
   );
 }
 
-/**
- * 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（ui/gui/src/panes/pane-grid.css）。
- * サイドバーの下の面は、Workspace switcher を開いている間は隠れる（switcher.css）。
- */
+/** 帯 bar が見えているか。描けるのを待つ間の Pane は、透明にしてある（ui/gui/src/panes/pane-grid.css）。 */
 function seen(bar: HTMLElement): boolean {
-  if (bar.closest(".sidebar-column[data-switching]")) return false;
   const pane = bar.closest(".pane");
   return (
     getComputedStyle(bar).visibility === "visible" &&
@@ -98,7 +92,7 @@ export function WindowGround(props: {
     const rectOf = (el: HTMLElement, top: boolean): PlateRect[] => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return [];
-      const corner = top ? (el.closest(".pane, .side-panel") ?? el) : el;
+      const corner = top ? (el.closest(".pane") ?? el) : el;
       return [
         {
           x: r.left * z,
@@ -109,7 +103,9 @@ export function WindowGround(props: {
           top,
           grow: top
             ? growthOf(el)
-            : sidebarGrowth(upperShare(root.parentElement)),
+            : el.dataset.at === "sidebar-lower"
+              ? sidebarLowerGrowth(upperShare(root.parentElement))
+              : sidebarGrowth(upperShare(root.parentElement)),
         },
       ];
     };
@@ -148,9 +144,6 @@ export function WindowGround(props: {
     const sizes = new ResizeObserver(measure);
     const places = new MutationObserver(measure);
     for (const el of [root, ...plates, ...bars]) sizes.observe(el);
-    // サイドバーの下の面の帯は、Workspace switcher を開け閉めすると、隠れる・出る
-    const column = root.parentElement?.querySelector(".sidebar-column");
-    if (column) places.observe(column, { attributeFilter: ["data-switching"] });
     for (const bar of bars) {
       const pane = bar.closest(".pane");
       const grid = bar.closest(".pane-grid");
@@ -178,10 +171,16 @@ export function WindowGround(props: {
       <Show when={props.sidebar}>
         {/* 画像を敷いているときは、同じ画像をぼかしたものを、面の後ろに重ねる。面に backdrop-filter を使わないのは、WebKitGTK では、
             面より手前にある字まで、ぼかしに写り込むため */}
-        <div class="window-ground-blur" data-at="sidebar">
-          <div class="window-ground-image" />
-        </div>
-        <Glass kind="plate" data-at="sidebar" data-plate="" />
+        <For each={["sidebar", "sidebar-lower"]}>
+          {(at) => (
+            <>
+              <div class="window-ground-blur" data-at={at}>
+                <div class="window-ground-image" />
+              </div>
+              <Glass kind="plate" data-at={at} data-plate="" />
+            </>
+          )}
+        </For>
       </Show>
     </div>
   );

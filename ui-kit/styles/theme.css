@@ -3,7 +3,7 @@
    ダークの元は shijimi-editor の core/theme.go の GithubDark。shj と kisui で同じ色に見えるようにそろえる。
    端末の背景・文字・16 色は apps/terminal/ui/theme.ts（xterm 風の canvas は CSS の変数を読めないため別に持つ）。 */
 
-/* どちらの色を使うかは、要素の color-scheme で決まる。Pane の中身（ターミナル・DB・エディタなど）と、サイドバーの下の面は、いつもダーク。
+/* どちらの色を使うかは、要素の color-scheme で決まる。Pane の中身（ターミナル・DB・エディタなど）は、いつもダーク。
    Pane の上の端の帯と、Pane の中から重ねて出すもの（Dialog・メニュー）は、Window と同じ
    （エディタのポップアップだけは、いつもダーク。中の字が shj のテーマの色のため）。
    --app-scheme は、Storybook が片方に固定するためのもの（アプリは変えない） */
@@ -11,8 +11,7 @@
   --app-scheme: light dark;
   color-scheme: var(--app-scheme);
 }
-.pane,
-.side-panel {
+.pane {
   color-scheme: dark;
   /* 継ぐ色は、色を決めた所（body）の color-scheme で決まった後の色なので、変えた所で決め直す */
   color: var(--color-text);
@@ -20,7 +19,7 @@
 [data-glass] {
   color-scheme: var(--app-scheme);
 }
-:where(.pane, .side-panel) [data-glass] {
+:where(.pane) [data-glass] {
   color: var(--color-text);
 }
 

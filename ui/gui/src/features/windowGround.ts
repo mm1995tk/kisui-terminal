@@ -34,12 +34,12 @@ export const sidebarGrowth = (share = 1): Growth => ({
   h: share,
 });
 
-/** サイドバーの下の面の、上の端の帯。上の面が受けた分だけ下がり、大きさは変わらない。 */
-export const sideHeadGrowth = (share: number): Growth => ({
+/** サイドバーの下の面。上の面が受けた分だけ下がり、残りの分だけ伸びる。 */
+export const sidebarLowerGrowth = (share: number): Growth => ({
   x: 0,
   y: share,
   w: 0,
-  h: 0,
+  h: 1 - share,
 });
 
 /** Pane の帯の面。Pane の場所（ui/gui/src/panes/place.ts の panePlace が作る CSS の値）の割合で決まる。grid は、Pane の並びが、Window の幅の変わった分のどれだけを受けるか。 */

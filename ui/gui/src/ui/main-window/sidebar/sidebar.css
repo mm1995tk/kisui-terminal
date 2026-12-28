@@ -1,4 +1,4 @@
-/* 左の一覧（D1）。リキッドグラスの面（modules/window-ground/）の上に置く（App が出すものだけは、下の別の面 .side-panel）。面・縁・字の色は glass.css が決め、ここでは描かない。
+/* 左の一覧（D1）。リキッドグラスの面（modules/window-ground/）の上に置く（App が出すものは、下の別の面 .side-panel）。面・縁・字の色は glass.css が決め、ここでは描かない。
    マシンごとの色（D4）は --machine-color。Sidebar.tsx が帯（.band-item）の style に入れる（決め方は colors.ts）。
    上下の固定（D3）は Sidebar.tsx の説明のとおり、sticky と要素の組み方で決める。
    一覧（.sidebar）はスクロールし、フォーカスしている Workspace band だけを出す（#283）。
@@ -140,7 +140,7 @@
   height: calc(var(--tabs-h, 40) * 1%);
 }
 /* 上下 2 枚の面。上（ワークスペース名とタブの一覧）はリキッドグラスで、Window の地が描く（window-ground.css）。下（.side-panel）は、右の Pane と同じ
-   不透明なダークの地・縁・影・角。間は、Pane どうしと同じ --pane-gap。
+   縁・影・角で、地の色は App が決める（敷かなければ、上と同じリキッドグラス）。間は、Pane どうしと同じ --pane-gap。
    下の面の影と、すき間のつまみが切れないよう、はみ出しを切らない（ずれて重なる間だけ、.sidebar-tabs が切る） */
 .sidebar-column:not([data-switching]) > .sidebar-tabs:has(.panes),
 .sidebar[data-sections] {
@@ -624,12 +624,10 @@ button.tab-main > .tab-l1 {
   min-width: 0;
   min-height: 0;
 }
-/* 地は、右の Pane と同じ（いつもダーク。theme.css）。中身は、サイドバーのほかの一覧と同じ倍率で描く */
+/* 中身は、サイドバーのほかの一覧と同じ倍率で描く。地の色は、ここでは決めない（App が描く要素が、場所いっぱいに敷ける） */
 .app-side {
   zoom: 0.92;
   overflow: hidden;
-  background: var(--color-bg);
-  text-shadow: none;
 }
 /* 下の面の上の見出し（SideHead.tsx）。形は Pane の上の端の帯（pane-head.css）と同じ */
 .side-head-spots {
