@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# macOS の確認用 VM の元イメージ（既定 kisui-vm-golden）を、素の VM（既定 kisui-vm-base）から作る。
+# macOS の確認用 VM の元イメージ（既定 kisui-vm-golden）を、元の VM（既定 kisui-vm-base）から作る。
 #
 #   scripts/mac-vm/make-golden.sh
 #
-# 素の VM には、ユーザー lume への ssh の鍵と cua-driver を入れておく（中身は README.md の「3 つの VM」）。
+# 元の VM には、ユーザー lume への ssh の鍵と cua-driver を入れておく（中身は README.md の「3 つの VM」）。
 # 元イメージには次を入れる。
 # - Firefox Developer Edition を /Applications/Firefox.app という名前で入れる。kisui-terminal は
 #   `open -a Firefox` で開くので、この名前でないと開けない。手元で作った拡張には署名が無い。

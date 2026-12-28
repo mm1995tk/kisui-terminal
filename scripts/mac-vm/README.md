@@ -43,7 +43,7 @@ scripts/mac-vm/allow.sh kisui-vm /Users/lume/Applications/Measure.app
 
 | VM | 中身 | 作り方 |
 | --- | --- | --- |
-| `kisui-vm-base` | 素の macOS。ユーザー `lume` への ssh の鍵と、`~/.local/bin/cua-driver`（画面の操作の権限を許したもの）。sudo はパスワードを聞かない | 手で作る |
+| `kisui-vm-base` | 元になる macOS（Firefox が入っていても、`make-golden.sh` が入れ直す）。ユーザー `lume` への ssh の鍵と、`~/.local/bin/cua-driver`（画面の操作の権限を許したもの）。sudo はパスワードを聞かない | 手で作る |
 | `kisui-vm-golden` | base に、Firefox（Developer Edition を `Firefox.app` の名前で）、署名の無い拡張を許す設定、Firefox のプロファイル、`allow.sh` の設定を足したもの | `make-golden.sh` |
 | `kisui-vm` | golden の複製に、確かめる版と拡張と設定を入れたもの | `new-check-vm.sh` |
 
