@@ -1,5 +1,5 @@
 // Package reach opens what others reach a running editor through. The command
-// (package shj) and the App in a pane of kisui-terminal (package app) share it.
+// (package cli) and the App in a pane of kisui-terminal (package bridge) share it.
 package reach
 
 import (

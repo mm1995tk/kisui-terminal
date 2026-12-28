@@ -1,5 +1,5 @@
 // Package args reads the arguments the editor is started with. The command
-// (package shj) and the App in a pane of kisui-terminal (package app) share it.
+// (package cli) and the App in a pane of kisui-terminal (package bridge) share it.
 package args
 
 import (

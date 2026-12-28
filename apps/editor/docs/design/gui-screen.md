@@ -1,14 +1,14 @@
 # kisui-terminal の Pane に shj の画面を出す：shj と画面のやりとり
 
-kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui`（Go）、描く側は `window/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/wire.go`](../../ui/gui/wire.go) で、TypeScript の型は同じ形を書き写す。`ui/gui/testdata/` の見本を、両方のテストが読む。
+kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui/bridge`（Go）、描く側は `window/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/bridge/wire.go`](../../ui/gui/bridge/wire.go) で、TypeScript の型は同じ形を書き写す。`ui/gui/bridge/testdata/` の見本を、両方のテストが読む。
 
-見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./ui/gui -run TestScenes -update`）が作る。
+見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./ui/gui/bridge -run TestScenes -update`）が作る。
 
 ## 役割の分け方
 
 |                           | 受け持つこと                                                                                                               |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| shj（`core` と `ui/gui`） | 編集・補完・差分などの状態。画面に出すものを、形（文章・木・並び・2 分割・帯・ポップアップ）で渡す。文言は訳した後の文字列 |
+| shj（`core` と `ui/gui/bridge`） | 編集・補完・差分などの状態。画面に出すものを、形（文章・木・並び・2 分割・帯・ポップアップ）で渡す。文言は訳した後の文字列 |
 | 画面（TypeScript）        | 形を描く。スクロールの位置、境目の位置、部品の大きさ、文字の入力（IME）。何の機能かは知らない                              |
 
 - **スクロールの位置は画面が持つ。** ホイールは画面の中だけで動かし、shj の返事を待たない。画面は、見えている範囲の前後まで行を先にもらっておく。
@@ -166,7 +166,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 欄
 
-ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`core/field.go`・`ui/gui/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
+ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`core/field.go`・`ui/gui/bridge/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
 
 - 文章・補完の候補・文章の使い道は、欄を置いた App（host）が持つ。shj が持つのは、キーと画面だけ。だから、いつ終わっても、host の文章で始め直せる。
 - ファイルとプロジェクトの操作（保存・パレット・木・git・LSP・タブ）は無い。`Space` は、クリップボードの `y`・`p`・`P`・`r` だけ。
@@ -187,4 +187,4 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## ほかのプログラムから届く口
 
-フォルダを開いた shj は、端末で動くときと同じに、IDE 連携のサーバーとコントロールソケットを始める（`internal/reach/reach.go`。端末の `shj` と共有する）。環境変数 `KISUI_WORKSPACE` があれば、そのワークスペースのターミナルで打った `shj diff` などが引くリンク（`core.GUILinkPath`）を、始まったときと、Pane にキーが向いたときに、自分のソケットに向ける（`app/link.go`）。リンクを持っていたエディタが終わって、リンクが無いか、つながらない先を指しているときも、1 秒以内に自分に向ける。終わるときは、まだ自分に向いていれば消す。ファイルを 1 つだけ開いたときは、どれも始めない。
+フォルダを開いた shj は、端末で動くときと同じに、IDE 連携のサーバーとコントロールソケットを始める（`internal/reach/reach.go`。端末の `shj` と共有する）。環境変数 `KISUI_WORKSPACE` があれば、そのワークスペースのターミナルで打った `shj diff` などが引くリンク（`core.GUILinkPath`）を、始まったときと、Pane にキーが向いたときに、自分のソケットに向ける（`ui/gui/bridge/link.go`）。リンクを持っていたエディタが終わって、リンクが無いか、つながらない先を指しているときも、1 秒以内に自分に向ける。終わるときは、まだ自分に向いていれば消す。ファイルを 1 つだけ開いたときは、どれも始めない。
