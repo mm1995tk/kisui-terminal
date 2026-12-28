@@ -567,7 +567,7 @@
 }
 
 .ed-guide-keys > [data-group] > .ed-name {
-  color: var(--color-text-muted);
+  color: var(--color-text-group);
 }
 
 .ed-frame:is([data-name="menu"], [data-name="keys"]) > .ed-popup-title {

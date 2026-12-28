@@ -11,6 +11,7 @@
   --color-text-strong: var(--glass-text);
   --color-text-muted: var(--glass-text-muted);
   --color-text-dim: var(--glass-text-muted);
+  --color-text-group: var(--glass-text-group);
   --color-border: color-mix(in srgb, var(--color-ink) 14%, transparent);
   --color-border-strong: color-mix(in srgb, var(--color-ink) 26%, transparent);
   --color-guide: var(--glass-line);

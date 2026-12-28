@@ -33,6 +33,8 @@
   --color-paper-bg: #ffffff;
   /* さらに退いた字。未接続の丸の縁 */
   --color-text-dim: var(--gh-text-dim);
+  /* キーの案内板で、押しても次の一覧に進むだけの行（「›」の付く行）の字。すぐ動く行と見分けられるように退かせる */
+  --color-text-group: var(--color-text-dim);
   /* 印の青（つまみの棒・進み具合の線・チェックの印） */
   --color-accent: var(--gh-accent);
   /* accent の地の上の字 */
@@ -251,6 +253,8 @@
   --glass-text: light-dark(rgb(0 0 0 / 90%), rgb(255 255 255 / 96%));
   /* 面の上の、補いの字 */
   --glass-text-muted: light-dark(rgb(0 0 0 / 68%), rgb(255 255 255 / 82%));
+  /* 面の上の、キーの案内板で次の一覧に進むだけの行の字。補いの字では --glass-text との差が見えないので、もう一段退かせる */
+  --glass-text-group: light-dark(rgb(0 0 0 / 55%), rgb(255 255 255 / 60%));
   /* 面の上の白い字の影。明るい所に重なっても、形が残るようにする（ダークのときだけ） */
   --glass-text-shadow: 0 0.5px 1.5px rgb(8 10 24 / 40%);
   /* 面の上の、失敗・消すの字 */
