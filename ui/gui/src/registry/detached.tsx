@@ -40,8 +40,6 @@ export function createDetachedTabApps(deps: {
   tell: AppStates["tell"];
   /** この Window には、ページ 1 つだけか */
   pageOnly: () => boolean;
-  /** Dialog の間など、ページを隠すか */
-  covered: () => boolean;
   /** ページの上に重ねるもの（リーダーかリサイズモードの案内）が出ているか */
   floating: Accessor<boolean>;
   /** Window の地を描く要素 */
@@ -61,13 +59,7 @@ export function createDetachedTabApps(deps: {
   const pagePanes = mapArray(idsOf("browser"), (id): PaneContent => ({
     id: browserKey(id),
     render: (view) => (
-      <PagePane
-        id={id}
-        view={view}
-        pages={pages}
-        alone={deps.pageOnly}
-        covered={deps.covered}
-      />
+      <PagePane id={id} view={view} pages={pages} alone={deps.pageOnly} />
     ),
   }));
   /** DB のタブ id の接続のマシン */
