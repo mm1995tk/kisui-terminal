@@ -189,6 +189,30 @@ func TestFieldCompletion(t *testing.T) {
 		t.Error("accepting asks again")
 	}
 
+	// Tab on a list that the last key has not brought up to date waits for the answer
+	send(s, `{"t":"fieldStart","n":2,"text":""}`)
+	press(s, "s")
+	offer(0, `[{"label":"select"},{"label":"sum"}]`)
+	press(s, "u", "tab")
+	if text, _, _ := s.core.FieldText(); text != "su" {
+		t.Errorf("Tab takes a candidate of the text before: %q", text)
+	}
+	offer(0, `[{"label":"sum"}]`)
+	if text, _, _ := s.core.FieldText(); text != "sum" {
+		t.Errorf("the answer is not accepted: %q", text)
+	}
+	press(s, "x")
+	offer(0, `[{"label":"sumx1"}]`)
+	press(s, "y", "tab", "z")
+	offer(0, `[{"label":"sumxyz1"}]`)
+	if text, _, _ := s.core.FieldText(); text != "sumxyz" {
+		t.Errorf("a key after Tab does not go before it: %q", text)
+	}
+	send(s, `{"t":"fieldStart","n":3,"text":""}`)
+	press(s, "a", " ", "o", "r")
+	offer(2, `[{"label":"Order","insert":"\"Order\""}]`)
+	press(s, "tab")
+
 	press(s, " ")
 	offer(10, `[{"label":"x"}]`)
 	press(s, "enter")

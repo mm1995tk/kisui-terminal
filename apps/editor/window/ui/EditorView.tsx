@@ -228,7 +228,6 @@ function Screen(
     takeShapes(ch);
     takeTexts(ch);
     came();
-    for (const m of ch.field) link?.take(m);
     for (const o of ch.outside)
       doOutside(o, {
         outside,
@@ -263,7 +262,12 @@ function Screen(
       root.addEventListener("keydown", onKey, true);
     }
     if (sidebar) offerSide(sidebar, side, folder, ui);
-    start({ up: size.restart, take, last: discard.last });
+    start({
+      up: size.restart,
+      first: link && ((ms) => link.arrived(ms)),
+      take,
+      last: discard.last,
+    });
   });
 
   const row = (name: "cmdline" | "confirm") =>
