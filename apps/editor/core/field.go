@@ -38,6 +38,12 @@ type fieldState struct {
 	asked int
 	ver   int
 	cur   buffer.Pos
+	// answered is the last completion that was answered: the open list is that of the
+	// text only when it is asked.
+	answered int
+	// accept is set when Tab was pressed on a list still to be brought up to date: the
+	// answer is accepted.
+	accept bool
 }
 
 // NewField creates the core as a field. name is a file name, such as "query.sql",
@@ -48,7 +54,7 @@ func NewField(p Port, h FieldHost, name string, b Build) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := fieldState{host: h, name: name, asked: 0, ver: -1, cur: buffer.Pos{Row: 0, Col: 0}}
+	f := fieldState{host: h, name: name, asked: 0, ver: -1, cur: buffer.Pos{Row: 0, Col: 0}, answered: 0, accept: false}
 	a.embedded = &f
 	a.StartField("")
 	a.finishStart()
@@ -70,6 +76,8 @@ func (a *Core) StartField(text string) {
 	t := NewTab(b)
 	t.Hl = syntax.NewHighlighter(a.embedded.name)
 	a.CloseCompletion()
+	a.embedded.asked++ // an answer still to come is for the text before
+	a.embedded.accept = false
 	if old := a.Cur(); old != nil {
 		a.release(old)
 		a.Tabs.Close(old)
@@ -150,34 +158,44 @@ func (a *Core) askField(explicit bool) {
 // OfferField shows the answer to the completion n: items, in their order, for the
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
-func (a *Core) OfferField(n, from int, items []FieldItem) {
+func (a *Core) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
 	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.Helix.Mode != ModeInsert || a.Pal.Open || a.finding() {
-		return
+		return nil
 	}
+	accept := f.accept
+	f.answered, f.accept = n, false
 	all := make([]lspdata.CompletionItem, len(items))
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
 	a.LspUI.Offer(b, posAt(b, from), all)
+	if accept {
+		return a.lspDid(a.LspUI.AcceptCompletion())
+	}
+	return nil
 }
 
 // fieldKey is what the field does with a key before the editor has it. handled
 // means that the key is done with.
 func (a *Core) fieldKey(k keys.Key) (handled bool) {
-	key := k.String()
+	key, f := k.String(), a.embedded
+	f.accept = false
 	switch key {
+	case "tab":
+		f.accept = a.Completing() && f.answered != f.asked
+		return f.accept
 	case "ctrl+q", "ctrl+s": // there is nothing to quit or to save
 		return true
 	case "esc":
 		if a.LspUI.Comp != nil && a.Completing() {
 			a.CloseCompletion()
-			a.embedded.asked++ // an answer still to come does not open it again
+			f.asked++ // an answer still to come does not open it again
 			return true
 		}
 		if a.fieldIdle() {
-			a.embedded.host.FieldEscaped()
+			f.host.FieldEscaped()
 		}
 	case "enter":
 		a.CloseCompletion() // a new line, also while the list is open

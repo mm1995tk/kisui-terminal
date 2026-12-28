@@ -23,7 +23,7 @@ func (s *Session) FieldComplete(n int, text string, at int, explicit bool) {
 func (s *Session) FieldEscaped() { s.tell(fieldEscapedMsg{T: "fieldEscaped"}) }
 
 // forField does what the message m asks of a field.
-func (s *Session) forField(m request) {
+func (s *Session) forField(m request) []core.Effect {
 	c := s.core
 	switch m.T {
 	case "fieldStart":
@@ -41,8 +41,9 @@ func (s *Session) forField(m request) {
 		for i, it := range m.Items {
 			items[i] = core.FieldItem{Label: it.Label, Detail: it.Detail, Insert: it.Insert}
 		}
-		c.OfferField(m.N, m.From, items)
+		return c.OfferField(m.N, m.From, items)
 	}
+	return nil
 }
 
 // took remembers that the window has the text as it is, its n-th.

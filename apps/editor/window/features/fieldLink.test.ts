@@ -42,7 +42,7 @@ describe("FieldLink", () => {
   it("欄で打った字は渡し、戻ってきた同じ字は送り返さない", () => {
     const { link, sent, typed } = setup("");
     link.start();
-    link.take({ t: "fieldText", n: 1, text: "a" });
+    link.arrived([{ t: "fieldText", n: 1, text: "a" }]);
     link.set("a");
     assert.deepEqual(typed, ["a"]);
     assert.equal(sent.length, 1);
@@ -53,10 +53,19 @@ describe("FieldLink", () => {
     link.start();
     link.set("履歴の SQL");
     assert.deepEqual(sent.at(-1), { t: "fieldSet", n: 2, text: "履歴の SQL" });
-    link.take({ t: "fieldText", n: 1, text: "a" });
+    link.arrived([{ t: "fieldText", n: 1, text: "a" }]);
     assert.deepEqual(typed, []);
-    link.take({ t: "fieldText", n: 2, text: "履歴の SQL;" });
+    link.arrived([{ t: "fieldText", n: 2, text: "履歴の SQL;" }]);
     assert.deepEqual(typed, ["履歴の SQL;"]);
+  });
+
+  it("欄のものだけを受けて、ほかは返す", () => {
+    const { link, typed } = setup("");
+    link.start();
+    const hello = { t: "hello", v: 1 };
+    const rest = link.arrived([hello, { t: "fieldText", n: 1, text: "a" }]);
+    assert.deepEqual(rest, [hello]);
+    assert.deepEqual(typed, ["a"]);
   });
 
   it("選んだ範囲は、同じ番号の答えを待つ。切れたら undefined", async () => {
@@ -68,7 +77,7 @@ describe("FieldLink", () => {
       { t: "fieldPick", n: 1 },
       { t: "fieldPick", n: 2 },
     ]);
-    link.take({ t: "fieldPicked", n: 2, text: "abc", from: 1, to: 2 });
+    link.arrived([{ t: "fieldPicked", n: 2, text: "abc", from: 1, to: 2 }]);
     assert.deepEqual(await b, { text: "abc", from: 1, to: 2 });
     link.stop();
     assert.equal(await a, undefined);
@@ -77,15 +86,17 @@ describe("FieldLink", () => {
   it("補完は、聞かれた番号で答える。候補が無ければ空で答える", () => {
     const { link, sent, escaped } = setup("");
     link.start();
-    link.take({ t: "fieldComplete", n: 5, text: "or", at: 2 });
-    link.take({
-      t: "fieldComplete",
-      n: 6,
-      text: "none",
-      at: 4,
-      explicit: true,
-    });
-    link.take({ t: "fieldEscaped" });
+    link.arrived([{ t: "fieldComplete", n: 5, text: "or", at: 2 }]);
+    link.arrived([
+      {
+        t: "fieldComplete",
+        n: 6,
+        text: "none",
+        at: 4,
+        explicit: true,
+      },
+    ]);
+    link.arrived([{ t: "fieldEscaped" }]);
     assert.deepEqual(sent.slice(1), [
       {
         t: "fieldOffer",

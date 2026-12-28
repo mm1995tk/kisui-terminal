@@ -16,6 +16,18 @@ export interface FieldOwner {
   onEscape(): void;
 }
 
+type FieldKind = FromField["t"];
+
+const KINDS: ReadonlySet<unknown> = new Set<FieldKind>([
+  "fieldText",
+  "fieldComplete",
+  "fieldPicked",
+  "fieldEscaped",
+]);
+
+const isFromField = (m: unknown): m is FromField =>
+  typeof m === "object" && m !== null && "t" in m && KINDS.has(m.t);
+
 export class FieldLink {
   private readonly owner: FieldOwner;
   private readonly send: (m: ToEditor) => void;
@@ -63,7 +75,18 @@ export class FieldLink {
     });
   }
 
-  take(m: FromField): void {
+  /**
+   * 届いたもののうち、欄のものを受けて、ほかを返す。描画を待たずに呼ぶ：待っている間に画面が外れると、打った字が失われる。
+   */
+  arrived(ms: readonly unknown[]): unknown[] {
+    return ms.filter((m) => {
+      if (!isFromField(m)) return true;
+      this.take(m);
+      return false;
+    });
+  }
+
+  private take(m: FromField): void {
     switch (m.t) {
       case "fieldText":
         // 番号が古いものは、こちらから替える前の字

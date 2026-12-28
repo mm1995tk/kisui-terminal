@@ -20,6 +20,8 @@ export interface Connection {
    */
   start(on: {
     up(): void;
+    /** 届いたものを、描画を待たずに受けて、take に回す分を返す。無ければ、全部を take に回す */
+    first?(ms: readonly unknown[]): readonly unknown[];
     take(ms: readonly unknown[]): void;
     last(): readonly ToEditor[];
   }): void;
@@ -51,7 +53,10 @@ export function createConnection(port: AppPort): Connection {
           setUp(false);
           closing.reset();
         },
-        onMessages: (ms) => batch.put(ms),
+        onMessages: (ms) => {
+          const rest = on.first ? on.first(ms) : ms;
+          if (rest.length > 0) batch.put(rest);
+        },
         onExit: () => setUp(false),
       });
       onCleanup(() => {
