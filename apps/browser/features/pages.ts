@@ -665,80 +665,86 @@ export function createPages(deps: {
     const offs: (() => void)[] = [];
     onCleanup(() => offs.forEach((f) => f()));
     onMount(async () => {
+      // 覚えていたタブを読むのは、知らせを全部聞き始めてから。読み終えると、前の起動で Detached Window にあったタブを開き直し始める
+      // （restoreDetached.ts）。聞き始める前にタブが移ると、移ったこと（onTabDetached）が届かず、どちらの Window にもページが出ない
+      offs.push(
+        ...(await Promise.all([
+          onTabPage((e) => {
+            // 中継で開いているタブは、元の URL に戻して覚える（入力欄にも元の URL を出す）
+            const url = originalUrl(e.tab, e.url);
+            // 読み込みが失敗したまま終わった知らせ（Linux の WebKitGTK は、失敗のあとに前のページの URL で「終わった」を知らせる）は、
+            // タブの URL を書き換えない
+            const failed =
+              !e.loading &&
+              untrack(tabs).tabs.some((t) => t.id === e.tab && t.loadError);
+            if (!failed && isOpenableUrl(url))
+              setTabs((t) => updateTab(t, e.tab, { url }));
+            // 読み込み中は地球のアイコン（#237。読み込みが終われば、殻が新しいページの favicon を知らせる）。
+            // 前の失敗の表示は、殻が onTabLoadCleared で片付けさせる（ページが替わったときも、そちらで来る）
+            if (e.loading)
+              setTabs((t) => updateTab(t, e.tab, { favicon: undefined }));
+          }),
+          // ページが出る前の読み込みの失敗（証明書・名前・接続、プロキシに通したタブではプロキシが行き先につながらなかった。#432）。
+          // そのタブに失敗を持たせ、画面（pageViews）が理由を出す
+          onTabLoadFailed((e) =>
+            setTabs((t) =>
+              updateTab(t, e.tab, {
+                loadError: toLoadError(
+                  // 中継で開いているタブは、元の URL で出す
+                  { ...e, url: originalUrl(e.tab, e.url) },
+                  t.tabs.find((x) => x.id === e.tab)?.url ?? "",
+                ),
+              }),
+            ),
+          ),
+          // 失敗が終わった（次の読み込みを頼んだ・ページが替わった。#432）。失敗の表示を片付け、ページを出す
+          onTabLoadCleared((e) =>
+            setTabs((t) => updateTab(t, e.tab, { loadError: undefined })),
+          ),
+          // 読み込み中か・進み具合（#449）。URL バーの線とボタンに出す
+          onTabLoading((e) =>
+            setTabs((t) =>
+              updateTab(t, e.tab, {
+                loading: e.loading ? { progress: e.progress } : undefined,
+              }),
+            ),
+          ),
+          // 戻る先・進む先があるか（#450）。URL バーの ←・→ の見た目に出す
+          onTabHistory((e) =>
+            setTabs((t) =>
+              updateTab(t, e.tab, {
+                history: { back: e.back, forward: e.forward },
+              }),
+            ),
+          ),
+          onTabRefused(refusedByShell),
+          // ページで Esc が押された（#449）。読み込み中なら止める。読み込み中でなければ、ページが受けるだけ
+          onTabEscape((e) => stopPage(e.tab)),
+          onTabFavicon((e) =>
+            setTabs((t) =>
+              updateTab(t, e.tab, { favicon: e.icon || undefined }),
+            ),
+          ),
+          onTabTitle((e) =>
+            setTabs((t) => updateTab(t, e.tab, { title: e.title })),
+          ),
+          onTabPopup(addPopupTab),
+          onTabClosed((e) => closedByPage(e.tab)),
+          // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（pageViews）が、ページを置くかを決める
+          onTabDetached((e) =>
+            setTabs((t) =>
+              updateTab(t, e.tab, {
+                detached: e.label ?? undefined,
+                // 問いは、ページを持つ Window が出す。移った先がページを置くと、殻がそこへ送り直す
+                ask: undefined,
+              }),
+            ),
+          ),
+          onTabAsk(showAsk),
+        ])),
+      );
       // 閉じたワークスペースのタブは、reconcile が捨てる（読み終えたあと、一覧が分かっていれば）
       await deps.browserTabs.load();
-      offs.push(
-        await onTabPage((e) => {
-          // 中継で開いているタブは、元の URL に戻して覚える（入力欄にも元の URL を出す）
-          const url = originalUrl(e.tab, e.url);
-          // 読み込みが失敗したまま終わった知らせ（Linux の WebKitGTK は、失敗のあとに前のページの URL で「終わった」を知らせる）は、
-          // タブの URL を書き換えない
-          const failed =
-            !e.loading &&
-            untrack(tabs).tabs.some((t) => t.id === e.tab && t.loadError);
-          if (!failed && isOpenableUrl(url))
-            setTabs((t) => updateTab(t, e.tab, { url }));
-          // 読み込み中は地球のアイコン（#237。読み込みが終われば、殻が新しいページの favicon を知らせる）。
-          // 前の失敗の表示は、殻が onTabLoadCleared で片付けさせる（ページが替わったときも、そちらで来る）
-          if (e.loading)
-            setTabs((t) => updateTab(t, e.tab, { favicon: undefined }));
-        }),
-        // ページが出る前の読み込みの失敗（証明書・名前・接続、プロキシに通したタブではプロキシが行き先につながらなかった。#432）。
-        // そのタブに失敗を持たせ、画面（pageViews）が理由を出す
-        await onTabLoadFailed((e) =>
-          setTabs((t) =>
-            updateTab(t, e.tab, {
-              loadError: toLoadError(
-                // 中継で開いているタブは、元の URL で出す
-                { ...e, url: originalUrl(e.tab, e.url) },
-                t.tabs.find((x) => x.id === e.tab)?.url ?? "",
-              ),
-            }),
-          ),
-        ),
-        // 失敗が終わった（次の読み込みを頼んだ・ページが替わった。#432）。失敗の表示を片付け、ページを出す
-        await onTabLoadCleared((e) =>
-          setTabs((t) => updateTab(t, e.tab, { loadError: undefined })),
-        ),
-        // 読み込み中か・進み具合（#449）。URL バーの線とボタンに出す
-        await onTabLoading((e) =>
-          setTabs((t) =>
-            updateTab(t, e.tab, {
-              loading: e.loading ? { progress: e.progress } : undefined,
-            }),
-          ),
-        ),
-        // 戻る先・進む先があるか（#450）。URL バーの ←・→ の見た目に出す
-        await onTabHistory((e) =>
-          setTabs((t) =>
-            updateTab(t, e.tab, {
-              history: { back: e.back, forward: e.forward },
-            }),
-          ),
-        ),
-        await onTabRefused(refusedByShell),
-        // ページで Esc が押された（#449）。読み込み中なら止める。読み込み中でなければ、ページが受けるだけ
-        await onTabEscape((e) => stopPage(e.tab)),
-        await onTabFavicon((e) =>
-          setTabs((t) => updateTab(t, e.tab, { favicon: e.icon || undefined })),
-        ),
-        await onTabTitle((e) =>
-          setTabs((t) => updateTab(t, e.tab, { title: e.title })),
-        ),
-        await onTabPopup(addPopupTab),
-        await onTabClosed((e) => closedByPage(e.tab)),
-        // ページが Detached Window へ移った・Main Window へ戻った（#608）。出す場所（pageViews）が、ページを置くかを決める
-        await onTabDetached((e) =>
-          setTabs((t) =>
-            updateTab(t, e.tab, {
-              detached: e.label ?? undefined,
-              // 問いは、ページを持つ Window が出す。移った先がページを置くと、殻がそこへ送り直す
-              ask: undefined,
-            }),
-          ),
-        ),
-        await onTabAsk(showAsk),
-      );
     });
   }
 
