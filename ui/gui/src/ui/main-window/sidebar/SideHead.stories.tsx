@@ -251,7 +251,7 @@ export const Database: Story = {
   },
 };
 
-/** ターミナルにキーがある。下に出ているのは、並びの最初のエディタのもの */
+/** 右上のターミナルにキーがある。見出しは、キーのある Pane ではなく、下に出ているものの Pane を示す */
 export const FromTerminal: Story = {
   args: { ...Database.args, active: "c" },
 };
