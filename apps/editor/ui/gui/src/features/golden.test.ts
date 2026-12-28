@@ -1,4 +1,4 @@
-// shj の側のテスト（apps/editor/ui/gui/bridge/golden_test.go）が書き出した、やりとりの見本を読む。
+// shj の側のテスト（apps/editor/bridge/golden_test.go）が書き出した、やりとりの見本を読む。
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { EditorStore } from "./store.ts";
 import type { TextView, View } from "./wire.ts";
 
-const dir = new URL("../../bridge/testdata/", import.meta.url);
+const dir = new URL("../../../../bridge/testdata/", import.meta.url);
 
 /** v の中の、文章と木。 */
 function leaves(v: View | null | undefined): View[] {

@@ -148,10 +148,10 @@ func TestNoTerminalDeps(t *testing.T) {
 	noDeps(t, ".", bannedDeps, append([]string{module + "internal/core"}, allowedDeps...))
 }
 
-// The App in a pane of kisui-terminal is drawn by the window: it needs nothing
-// of a terminal, nor the UI that has one.
+// The App in a pane of kisui-terminal (bridge) is drawn by the window: it needs
+// nothing of a terminal, nor any UI (ui/).
 func TestAppHasNoTerminalUI(t *testing.T) {
-	noDeps(t, "../../ui/gui/bridge", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, allowedDeps)
+	noDeps(t, "../../bridge", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/"}, allowedDeps)
 }
 
 // What the UIs share (internal/, but for core) is below them and above core: it
@@ -205,10 +205,10 @@ func TestCoreAndPartsImportNoUI(t *testing.T) {
 	}
 }
 
-// ui and what its packages share (the rest of internal/) see core and nothing under
+// ui, bridge and what they share (the rest of internal/) see core and nothing under
 // it: what they may use of the parts is named in core's api_*.go. Their tests may import internal/core/coretest too.
 func TestUIsImportOnlyCore(t *testing.T) {
-	for pkg, imports := range importsOf(t, true, "../../ui/...", "../...") {
+	for pkg, imports := range importsOf(t, true, "../../ui/...", "../../bridge/...", "../...") {
 		if inCore(pkg) {
 			continue
 		}
