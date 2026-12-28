@@ -19,7 +19,7 @@ import {
   type DbWindowRow,
 } from "../features/window.ts";
 import { dbLabel } from "#gui/features/workspaces/model.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import "#ui-kit/components/card.css";
 import {
   CardBody,

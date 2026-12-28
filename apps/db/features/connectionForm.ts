@@ -3,7 +3,7 @@
 // リモートのマシンの接続と config.toml の接続は、Dialog からは変えない（理由を出す。rowEditState）。
 // パスワードは扱わない：入力欄も、書く形（DbConnectionFields）にも無い。つなぐときに聞く（controller.ts の askPassword）。
 // 画面にも Tauri にも触らない。
-import { T, type Key } from "#gui/i18n/index.ts";
+import { T, type Key } from "../i18n/index.ts";
 import { LOCAL } from "#gui/features/sessions/shell.ts";
 import type { DbChoice } from "./model.ts";
 

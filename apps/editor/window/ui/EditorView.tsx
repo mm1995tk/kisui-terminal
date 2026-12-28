@@ -19,7 +19,7 @@ import {
   type Shapes,
 } from "../features/store.ts";
 import { headsOf } from "../features/heads.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { monoFontsReady } from "#ui-kit/styles/fonts.ts";
 import { MONO_FONT_FAMILY, TERM_FONT_SIZE } from "#ui-kit/styles/monoFont.ts";
 import type { AppViewProps } from "#gui/ui/modules/apps/view.ts";

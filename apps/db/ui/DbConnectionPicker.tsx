@@ -6,7 +6,7 @@
 // config.local.toml で登録している行には印を付ける（上書きを消すと config.toml の接続に戻り、印が外れる）。
 // 決まりは docs/key-design.md。
 import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, For, on, Show, type JSX } from "solid-js";
 
 import {

@@ -1,4 +1,4 @@
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";

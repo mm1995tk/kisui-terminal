@@ -12,7 +12,7 @@ import {
 import { columnOf, placeAt, spot } from "../features/geometry.ts";
 import { onRow, pressesThrough } from "../features/popups.ts";
 import type { AtText, Popup, PopupName } from "../features/wire.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { glass } from "#ui-kit/components/Glass.tsx";
 import { useEditorUi } from "./context.ts";
 import { PopupBody } from "./popups/PopupBody.tsx";

@@ -1,4 +1,4 @@
-// 画面の文の表（en.ts・ja.ts）を引く。言語は起動時に 1 度だけ、手元の設定ファイルの `ui-language`（"en" か "ja"）で決める
+// 画面の文の表（en.ts・ja.ts）を引く。App だけが使う文は、App の表（`apps/<名前>/i18n/`）にある。言語は起動時に 1 度だけ、手元の設定ファイルの `ui-language`（"en" か "ja"）で決める
 // （index.tsx が Tauri の `ui_language` を読んで setLang を呼ぶ）。無い・分からない値は英語。
 // 文は、コードに日本語や英語を直に書かず、必ずこの表のキーで引く（dict/ の Go 側と同じ考え方）。
 
@@ -43,6 +43,15 @@ function fill(s: string, params?: Record<string, string | number>): string {
 /** キーの文を、今の言語で返す。`{name}` の穴は params で埋める。 */
 export function T(key: Key, params?: Record<string, string | number>): string {
   return fill(tables[current][key] ?? en[key] ?? key, params);
+}
+
+/** App の文の表 own（`apps/<名前>/i18n/`）と、ここの表の両方から引く `T` を作る。App は、これで作った `T` だけを使う。 */
+export function textOf<K extends string>(
+  own: Record<Lang, Record<K, string>>,
+): (key: K | Key, params?: Record<string, string | number>) => string {
+  const isOwn = (key: K | Key): key is K => Object.hasOwn(own.en, key);
+  return (key, params) =>
+    isOwn(key) ? fill(own[current][key], params) : T(key as Key, params);
 }
 
 /** 表を言語ごとに返す（テスト用）。 */

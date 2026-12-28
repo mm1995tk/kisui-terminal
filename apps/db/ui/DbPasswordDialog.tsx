@@ -1,6 +1,6 @@
 // DB のパスワードを聞く Dialog（#347）。kisui serve が password_required を返したときに出す。
 // 打ったパスワードは、送り直す 1 回の要求に付けるだけで、Dialog は保存しない（apps/db/features/controller.ts）。見た目は ssh の質問の Dialog と同じ。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, type JSX } from "solid-js";
 
 import type { DbPasswordAsk } from "../features/controller.ts";

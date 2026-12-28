@@ -3,7 +3,7 @@
 // パスワードは扱わない。画面にも Tauri にも触らない。
 import { createSignal, untrack } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import {
   editErrorLines,
   emptyFields,

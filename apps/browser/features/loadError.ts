@@ -2,7 +2,7 @@
 // 殻（src-tauri/src/browser_load.rs）が OS の WebView から失敗を受けて、理由を分類して知らせる。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
-import type { Key } from "#gui/i18n/index.ts";
+import type { Key } from "../i18n/index.ts";
 
 /** 失敗の理由の分類（殻の Reason と同じ名前）。 */
 export type LoadReason =

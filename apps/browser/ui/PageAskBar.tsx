@@ -9,7 +9,7 @@ import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 
 import { createAllowDelay } from "#gui/features/allowDelay.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { Button } from "#ui-kit/components/Button.tsx";
 import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
 import {

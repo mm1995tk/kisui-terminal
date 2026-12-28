@@ -1,7 +1,7 @@
 // DB のタブの、接続ごとのクエリの履歴（#349）の、画面に依存しない部分。
 // 履歴を持つのは、接続を書いたマシンの kisui serve（db.history。#346）。ここは一覧の見せ方を決める。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { DbHistoryEntry } from "#gui/infrastructure/rpc/protocol.ts";
 
 /** 履歴の 1 行に出す SQL の字数の上限。 */

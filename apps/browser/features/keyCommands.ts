@@ -1,7 +1,7 @@
 // 内蔵ブラウザのコマンド（browser.*）が何をするか。キーの割り当てと名前は kisui の表（ui/gui/src/features/commands/commands.ts）にある。
 // ページへの操作は、設定の Shortcut からも、ブラウザのタブの Dialog（リーダーの a。window.ts）からも来る。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { AppCommand } from "#gui/features/apps/commands.ts";
 import type { ReportProblem } from "#gui/features/problem.ts";
 import type { Gws } from "#gui/features/workspaces/model.ts";

@@ -3,7 +3,7 @@
 // キーはクエリの履歴の Dialog（apps/db/ui/DbHistoryDialog.tsx）と同じ：字を打って絞り込み、↓ ↑・Ctrl+J / Ctrl+K で選び、
 // Enter かクリックで決め、Esc で閉じる。ほかの所を押してフォーカスが外れても閉じる。
 import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { isComposingKey } from "#ui-kit/ime.ts";

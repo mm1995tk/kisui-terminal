@@ -3,7 +3,7 @@
 // 字を打つたびに探し（今の所から探し直す）、Enter で次、Shift+Enter で前へ。端では折り返す。Esc で閉じ、キーをページに戻す。
 // 探すのは殻（browser.rs の browser_find。WebKit の window.find）で、見つけた所はページの選択になる。
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 
 import { isCancelKey } from "#ui-kit/components/cancelKey.ts";
