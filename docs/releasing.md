@@ -1,6 +1,6 @@
 # リリースの流れ
 
-kisui-terminal のリリースは、同じコミットの shijimi-editor（shj）も一緒に出します。GitHub の Release は 1 つで、説明の中を 2 つのアプリに分けます。shj は npm にも出します。版は別です。shj の版と npm のことは [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
+kisui-terminal のリリースは、同じコミットの shijimi-editor（shj）も一緒に出します。GitHub の Release は 1 つです。shj は npm にも出します。版は別です。shj の版と npm のことは [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
 
 ## 版
 
@@ -12,9 +12,7 @@ kisui-terminal のリリースは、同じコミットの shijimi-editor（shj�
 
 ## Release の説明
 
-- 「変わったこと」は、変更の PR が `release-notes/` に足したファイルから、ワークフローが作ります（`scripts/release-notes.mjs`）。リリースのときに書くものはありません。書き方と、書かなくてよいときは [release-notes/README.md](../release-notes/README.md) にあります。
-- 数える始まりは、安定版では Latest の Release のタグ、nightly では前の nightly のコミットです。ファイルの無い変更は、「ほかの変更」にコミットの題が並びます。100 件を超えると並べず、差分へのリンクだけにします。
-- 次の安定版（v0.2.0 の次）だけは、`release-notes/` を始める前の変更がほとんどなので、出した後に「変わったこと」を人かエージェントが書き直します（`gh release edit v<版> --notes-file <ファイル>`）。
+GitHub が自動で作る一覧（What's Changed。PR の題・作者・リンク）です。人が書くものはありません。PR の題がそのまま載ります。始まりは、安定版では前の版のタグ、nightly では前の nightly のコミットです。
 
 ## 同梱する shj
 
@@ -36,7 +34,7 @@ macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い
 
 - release-gate が毎日、診断を終えた main のコミットを入力 `ref` で渡して `nightly.yml` を起動し、pre-release `nightly`（毎回作り直します）に、`kisui-terminal-nightly` の `.dmg`（macOS の Apple シリコンだけ。nightly の AppImage は作りません）・`latest.json`、`kisui-nightly-<os>-<cpu>` と `shj-nightly-<os>-<cpu>`、`SHA256SUMS` を置きます。
 - 版は `<Cargo.toml の version>-nightly.<yyyymmdd>.g<sha>` です（sha の前の `g` は、sha が数字だけで 0 から始まっても semver になるようにするため）。同梱する shj は、同じコミットから作った `shj-nightly` です。shj の nightly の npm も、同じ `nightly.yml` が出します。
-- 前の nightly は、説明の `Commit:` の行で見分けます。`Previous:` は、そのもう 1 つ前です（同じコミットを作り直すとき、「変わったこと」をそこから数えます）。説明を手で直すときも、この 2 行は変えません。
+- 前の nightly は、説明の `Commit:` の行で見分けます。説明を手で直すときも、この行は変えません。
 - 前の nightly から出すコミットが変わらなければ何もしません（`gh workflow run nightly.yml -f ref=<今の nightly のコミット> -f force=true` で作り直せます）。
 - nightly 版の自動更新の確認先は `https://github.com/mm1995tk/kisui-terminal/releases/download/nightly/latest.json` です（`ui/gui/src-tauri/tauri.nightly.conf.json`）。
 

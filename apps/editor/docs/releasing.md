@@ -1,6 +1,6 @@
 # リリースの流れ
 
-shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一緒に**リリースします。kisui-terminal の nightly（`nightly.yml`）と安定版（`release.yml`）が、同じコミットから `shj` も npm に出します。`shj` だけの GitHub Release は無く、実行ファイル（`shj-<os>-<cpu>`）と変わったことの説明は、kisui-terminal の Release に入ります。`shj` だけを出すワークフローはありません。起動のしかたと、出すコミットの決め方は、[docs/releasing.md](../../../docs/releasing.md) にあります。
+shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一緒に**リリースします。kisui-terminal の nightly（`nightly.yml`）と安定版（`release.yml`）が、同じコミットから `shj` も npm に出します。`shj` だけの GitHub Release は無く、実行ファイル（`shj-<os>-<cpu>`）と、変わったことの一覧は、kisui-terminal の Release に入ります。`shj` だけを出すワークフローはありません。起動のしかたと、出すコミットの決め方は、[docs/releasing.md](../../../docs/releasing.md) にあります。
 
 `shj` の版は、kisui-terminal の版とは別です（`internal/buildinfo/VERSION`）。kisui-terminal の版より進んでいて、npm では版を戻せないためです。
 

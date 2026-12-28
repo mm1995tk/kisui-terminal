@@ -37,7 +37,6 @@ jobs:
     outputs:
       sha: ${{ steps.ver.outputs.sha }}
       version: ${{ steps.ver.outputs.version }}
-      previous: ${{ steps.ver.outputs.previous }}
       skip: ${{ steps.ver.outputs.skip }}
     steps:
       - name: main 以外では実行しない
@@ -91,12 +90,6 @@ jobs:
           # pre-release が無い（最初の実行・手で消した）ときは作る
           body=$(gh release view nightly --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null | tr -d '\r' || true)
           prev=$(printf '%s\n' "$body" | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p')
-          # 同じコミットを作り直すときは、「変わったこと」が消えないよう、その nightly の前のコミットから数える
-          previous=$prev
-          if [ "$prev" = "$sha" ]; then
-            previous=$(printf '%s\n' "$body" | sed -n 's/^Previous: \([0-9a-f]\{40\}\)$/\1/p')
-          fi
-          echo "previous=$previous" >> "$GITHUB_OUTPUT"
           if [ "$prev" = "$sha" ] && [ "$FORCE" != "true" ]; then
             echo "前の nightly（$prev）と同じコミットなので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -116,7 +109,7 @@ jobs:
       tag: nightly
       ref: ${{ needs.check.outputs.sha }}
       channel: nightly
-      previous: ${{ needs.check.outputs.previous }}
+      previous: nightly
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN_RELEASE }}
 
