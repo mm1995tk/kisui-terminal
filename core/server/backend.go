@@ -87,7 +87,7 @@ func (s *Server) paneTarget(target string) (extraPane, error) {
 			return extraPane{}, err
 		}
 		if ok {
-			return extraPane{ID: "", Kind: p.Kind, App: "", Path: p.Path, Over: "", MIME: p.MIME, Size: p.Size, EnvPath: "", Launch: nil}, nil
+			return extraPane{ID: "", Kind: p.Kind, App: "", Path: p.Path, Over: "", MIME: p.MIME, Size: p.Size, EnvPath: "", Ancestors: nil, Launch: nil}, nil
 		}
 	}
 	if len(shows) == 0 {

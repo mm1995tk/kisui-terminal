@@ -8,7 +8,7 @@ package server
 // それより強い立場のこと（root のシェル、別のマシンへの ssh）をしていることがある。そこへ字を打てる・その画面を読める道を、
 // 作った側のペインにだけ残す。[server] pane_reach = "all" で、そのマシンの全部のペインに届くように戻せる。
 //
-// 「作った」は、kisui pane split・kisui pane open（--machine で別のマシンに開いたものも）で足したペイン。
+// 「作った」は、kisui pane split・kisui pane open（--machine で別のマシンに開いたものも）・kisui open で足したペイン。
 // 作ったペインの系譜（作った側をさかのぼった並び）は、作るときに決めてペインが持つ（途中のペインが閉じても変わらない）。別のマシンのペインは、その serve の serverId で見分ける。
 
 import (
@@ -72,7 +72,7 @@ func (s *Server) paneReachAll() bool {
 }
 
 // canReach は、caller のペインの中のコマンドが、ペイン p に届いてよいか。caller が p 自身か、p の系譜にあるとき。
-func (s *Server) canReach(caller paneOrigin, p *pane) bool {
+func (s *Server) canReach(caller paneOrigin, p listedPane) bool {
 	if s.paneReachAll() {
 		return true
 	}
@@ -93,13 +93,13 @@ func (s *Server) childAncestors(p *pane) []paneOrigin {
 
 // reachable は、caller のペインの中のコマンドが名前か id で指したペイン target を引く。届いてよいペインだけを返す。
 // 全部のペインに届いてよい設定でなければ、無いペインと届かないペインを同じ文で断る（届かないペインがあるかを教えない）。
-func (s *Server) reachable(caller paneOrigin, target string) (*pane, error) {
-	p, err := s.panes.find(target)
+func (s *Server) reachable(caller paneOrigin, target string) (listedPane, error) {
+	p, err := s.findPane(target)
 	if s.paneReachAll() {
 		return p, err
 	}
 	if err != nil || !s.canReach(caller, p) {
-		return nil, fmt.Errorf("%w: %q", errPaneOutOfReach, target)
+		return listedPane{}, fmt.Errorf("%w: %q", errPaneOutOfReach, target)
 	}
 	return p, nil
 }

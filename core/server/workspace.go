@@ -28,6 +28,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // wsInfo は workspace.list などで GUI に渡すワークスペース。
@@ -599,8 +600,11 @@ func sortWS(l []*wsInfo) { sort.Slice(l, func(i, j int) bool { return l[i].seq <
 
 func wsEqual(a, b *wsInfo) bool {
 	return a.root == b.root && a.Focused == b.Focused && a.Label == b.Label && ptrEq(a.Kind, b.Kind) && a.Branch == b.Branch && a.Sha == b.Sha &&
-		slices.Equal(a.Terms, b.Terms) && slices.Equal(a.Extras, b.Extras) && maps.Equal(a.Titles, b.Titles) && maps.Equal(a.Places, b.Places) && bytes.Equal(a.Layout, b.Layout)
+		slices.Equal(a.Terms, b.Terms) && slices.EqualFunc(a.Extras, b.Extras, sameExtra) && maps.Equal(a.Titles, b.Titles) && maps.Equal(a.Places, b.Places) && bytes.Equal(a.Layout, b.Layout)
 }
+
+// sameExtra は、同じ欄か。欄の中身は、足したあとは変わらない（開き直すと、id も替わる）。
+func sameExtra(a, b extraPane) bool { return a.ID == b.ID }
 
 func ptrEq(a, b *string) bool {
 	if a == nil || b == nil {
@@ -856,11 +860,16 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 var errPaneUnsaved = errors.New("the app shown in the pane has unsaved changes")
 
 // closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のペインなら、タブも閉じる）。ただし、
-// その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
-func (w *wsManager) closePane(p *pane) error {
-	if w.coverUnsaved(p.id) {
+// 中の App か、その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
+func (w *wsManager) closePane(p listedPane) error {
+	if p.prog.State().Loses == apphost.LosesUnsaved || w.coverUnsaved(p.id) {
 		return fmt.Errorf("%w: %s", errPaneUnsaved, p.id)
 	}
-	w.closeTerminal(p.id) // workspace.changed で GUI に届き、ペインが消える
+	// workspace.changed で GUI に届き、ペインが消える
+	if p.kind == panecmd.KindTerminal {
+		w.closeTerminal(p.id)
+	} else {
+		w.closeExtra(p.wsID, p.id)
+	}
 	return nil
 }

@@ -262,6 +262,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
+		e.Ancestors = s.childAncestors(p)
 		id, err := s.ws.addExtra(wsID, e)
 		return panecmd.Reply{
 			ID:     id,
