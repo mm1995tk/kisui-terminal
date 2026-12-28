@@ -15,7 +15,7 @@ import (
 )
 
 // appName is the name under which kisui-terminal knows the editor as an App
-// (package bridge).
+// (package backend).
 const appName = "editor"
 
 // runInPane shows the editor in the pane of kisui-terminal this shj runs in, in

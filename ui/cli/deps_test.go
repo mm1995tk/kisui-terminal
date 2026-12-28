@@ -46,7 +46,7 @@ func TestBaseKnowsNoApp(t *testing.T) {
 
 // editorEntry is the entry of the editor, under appsPath. The editor has its own
 // layout (apps/editor/AGENTS.md); the entry of any other app is <name>/app.
-const editorEntry = "editor/ui/gui/bridge"
+const editorEntry = "editor/ui/gui/backend"
 
 // cmd/kisui imports only the entry of an app.
 func TestEntryImportsOnlyApps(t *testing.T) {

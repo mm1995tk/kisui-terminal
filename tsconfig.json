@@ -18,7 +18,7 @@
     "apps/*.ts",
     "apps/browser",
     "apps/db",
-    "apps/editor/ui/gui/src",
+    "apps/editor/ui/gui/frontend",
     "apps/media",
     "apps/terminal",
     "ui-kit",

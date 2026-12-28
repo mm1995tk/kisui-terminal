@@ -490,7 +490,7 @@ GUI のワークスペース（`ui/gui/src/features/workspaces/model.ts`）：
 ターミナルの中で動く TUI の `shj` は、kisui の外と同じに動く。自分のファイルツリーと変更の一覧を出し、内蔵ターミナルを使う。`kisui serve` は、`shj` が動いているかを知らない。
 
 - `kisui serve` が渡す環境変数（`SHIJIMI_GUI_PRIMARY`・`SHIJIMI_GUI_WORKSPACE`）と、`serve-primary.rpc` に来た行の分け方は [../protocol.md](../protocol.md)。前の版の `shj` の名乗りは断る。
-- **コマンドの届き先（#554）**：`shj diff`・`shj exec` などは、`SHIJIMI_GUI_WORKSPACE` があって、そのワークスペースのエディタのリンク（`<ソケットのディレクトリ>/gui-<workspaceId>/primary.sock`。`ctl.GUILinkPath`）が生きていれば、そこへ送る。無ければ、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）をする。リンクは、App のエディタ（`apps/editor/ui/gui/bridge/`）が、始まったときと、ペインにキーが向いたときに、自分に向ける。終わるときは、まだ自分に向いていれば消す。リンクが無いか、つながらない先（終わったエディタ）を指していれば、残っているエディタが 1 秒以内に自分に向ける。だから、最後にキーを向けたエディタに届き、それが終わったら、残っているエディタに届く。
+- **コマンドの届き先（#554）**：`shj diff`・`shj exec` などは、`SHIJIMI_GUI_WORKSPACE` があって、そのワークスペースのエディタのリンク（`<ソケットのディレクトリ>/gui-<workspaceId>/primary.sock`。`ctl.GUILinkPath`）が生きていれば、そこへ送る。無ければ、ふつうの探し方（`SHIJIMI_SOCKET`、herdr のリンク、生きたソケットが 1 つだけならそれ）をする。リンクは、App のエディタ（`apps/editor/ui/gui/backend/`）が、始まったときと、ペインにキーが向いたときに、自分に向ける。終わるときは、まだ自分に向いていれば消す。リンクが無いか、つながらない先（終わったエディタ）を指していれば、残っているエディタが 1 秒以内に自分に向ける。だから、最後にキーを向けたエディタに届き、それが終わったら、残っているエディタに届く。
 - サイドバーのファイルツリーと変更の一覧は、エディタの App が出す（[panes.md](panes.md) の「サイドバーに出す」）。
 
 #### ターミナルでないペインと、ペインの中のコマンド

@@ -11,7 +11,7 @@ import (
 
 var update = flag.Bool("update", false, "write widths.json again")
 
-// widths is how wide the window draws characters (widths.json): ui/gui/src/features/cells.ts
+// widths is how wide the window draws characters (widths.json): ui/gui/frontend/features/cells.ts
 // counts with it. What is in neither list is one cell.
 type widths struct {
 	// The runes of no cell and of two, as ranges in hexadecimal: "300-36f", "ad".

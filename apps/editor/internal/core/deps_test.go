@@ -151,7 +151,7 @@ func TestNoTerminalDeps(t *testing.T) {
 // The App in a pane of kisui-terminal is drawn by the window: it needs nothing
 // of a terminal, nor the UI that has one.
 func TestAppHasNoTerminalUI(t *testing.T) {
-	noDeps(t, "../../ui/gui/bridge", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, allowedDeps)
+	noDeps(t, "../../ui/gui/backend", []string{"charm.land/", "github.com/charmbracelet/", module + "ui/tui"}, allowedDeps)
 }
 
 // What the UIs share (internal/, but for core) is below them and above core: it

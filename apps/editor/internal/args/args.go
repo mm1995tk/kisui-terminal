@@ -1,5 +1,5 @@
 // Package args reads the arguments the editor is started with. The command
-// (package cli) and the App in a pane of kisui-terminal (package bridge) share it.
+// (package cli) and the App in a pane of kisui-terminal (package backend) share it.
 package args
 
 import (
