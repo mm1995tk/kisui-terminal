@@ -11,8 +11,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/internal/kittyterm"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
-	"github.com/mm1995tk/kisui-terminal/ui/internal/kittyterm"
 )
 
 // How long the clipboard commands wait for the terminal. A write is answered

@@ -13,7 +13,7 @@ import (
 	_ "golang.org/x/image/webp"
 	"golang.org/x/sys/unix"
 
-	"github.com/mm1995tk/kisui-terminal/ui/internal/kittyterm"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/internal/kittyterm"
 )
 
 // maxInlineBytes is the largest image "kisui open" sends to the terminal itself
