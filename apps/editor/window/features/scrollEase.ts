@@ -1,10 +1,12 @@
 // shj に頼まれたスクロールの動かし方。離れた 1 回の頼みは、少しならすぐ、遠ければ短く動かす。続けて頼まれている間（Ctrl+D を押したままなど）は、
-// 速さを途切れさせずに追いかける。頼みは、行の単位で、間隔も届く時刻もばらついて来るので、そのまま動かすとかくつく。
+// 速さを途切れさせずに追いかける。動いている途中に近くへ頼まれたとき（Ctrl+D を離してすぐ k など）も、同じに追いかける。頼みは、行の単位で、間隔も届く時刻もばらついて来るので、そのまま動かすとかくつく。
 
 /** 離れた頼みを動かす時間（ms）。 */
 export const EASE_MS = 100;
 /** この行の数までは、すぐ動かす。 */
 export const SNAP_ROWS = 3;
+/** 動いている途中なら、この行の数までは、向きが変わっても、間が空いても、今の速さから追いかける。 */
+export const CARRY_ROWS = 10;
 /** 同じ向きの頼みが、この間隔（ms）までに次々に来れば、続けて頼まれているとみなす。 */
 export const CHAIN_MS = 150;
 /** 追いかける強さ（1/ms）。小さいほど滑らかで、遅れる。同じ速さで続く頼みからは、2 / CHASE ms 遅れて動く。 */
@@ -63,9 +65,11 @@ export class ScrollEase {
   ): ScrollPos {
     const dy = to.top - now.top;
     const far = MAX_TRAVEL * o.height;
-    const chained = this.chained(time, to.top, dy) && Math.abs(dy) <= far;
-    if (!o.still && chained) {
-      const chase = this.chase(time, now.top, to);
+    // 続いた頼みの速さ。続いていなければ undefined
+    const pace = this.pace(time, to.top, dy);
+    const carried = this.active && Math.abs(dy) <= CARRY_ROWS * o.rowPx;
+    if (!o.still && (carried || (pace !== undefined && Math.abs(dy) <= far))) {
+      const chase = this.chase(time, now.top, to, pace ?? 0);
       this.move = chase;
       return { top: chase.top, left: to.left };
     }
@@ -96,35 +100,42 @@ export class ScrollEase {
     this.last = undefined;
   }
 
-  /** 頼みを控え、前の頼みから同じ向きに続いているかを返す。 */
-  private chained(time: number, top: number, dy: number): boolean {
+  /** 頼みを控え、前の頼みから同じ向きに続いていれば、その速さ（px/ms）を返す。 */
+  private pace(time: number, top: number, dy: number): number | undefined {
     const { last } = this;
     const step = last ? top - last.top : dy;
     this.last = { time, top, step };
-    return (
-      last !== undefined &&
-      time - last.time <= CHAIN_MS &&
-      step * dy > 0 &&
-      step * last.step > 0
-    );
+    if (
+      last === undefined ||
+      time - last.time > CHAIN_MS ||
+      step * dy <= 0 ||
+      step * last.step <= 0
+    )
+      return undefined;
+    return step / Math.max(1, time - last.time);
   }
 
-  /** 今の動きの速さのまま、to を追いかけ始める。 */
-  private chase(time: number, now: number, to: ScrollPos): Chase {
+  /** 今の動きの速さのまま、止まっていれば頼みの続く速さ pace で、to を追いかけ始める。 */
+  private chase(time: number, now: number, to: ScrollPos, pace: number): Chase {
     const m = this.move;
-    if (m?.kind === "chase") return { ...m, to };
-    const left = to.top - now;
-    // 短く動かしている途中なら、その速さを引き継ぐ。行き先を通り過ぎない速さまで
-    const t = m ? Math.min(1, Math.max(0, (time - m.start) / EASE_MS)) : 1;
-    const v = m ? (3 * (1 - t) ** 2 * (m.to.top - m.from.top)) / EASE_MS : 0;
-    const most = CHASE * Math.abs(left);
+    const top = m?.kind === "chase" ? m.top : now;
+    // 行き先を通り過ぎない速さまで
+    const most = CHASE * Math.abs(to.top - top);
     return {
       kind: "chase",
-      top: now,
-      v: Math.max(-most, Math.min(v, most)),
+      top,
+      v: Math.max(-most, Math.min(this.speed(time) ?? pace, most)),
       to,
-      time,
+      time: m?.kind === "chase" ? m.time : time,
     };
+  }
+
+  /** time での動きの速さ（px/ms）。止まっていれば undefined。 */
+  private speed(time: number): number | undefined {
+    const m = this.move;
+    if (m?.kind !== "dash") return m?.v;
+    const t = Math.min(1, Math.max(0, (time - m.start) / EASE_MS));
+    return (3 * (1 - t) ** 2 * (m.to.top - m.from.top)) / EASE_MS;
   }
 
   private dash(m: Dash, time: number): ScrollPos {

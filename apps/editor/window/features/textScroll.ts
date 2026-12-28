@@ -323,8 +323,9 @@ export class TextScroll {
     if (this.height === 0) return;
     const { top, left } = this.both();
     const at = {
-      // 行の途中で止まっているときは、少しでも見えている行を先頭とする
-      top: Math.floor(top / this.cell.h + 0.02),
+      // 行の途中で止まっているときは、少しでも見えている行を先頭とする。WebView が丸めて 1px 手前で読めた分は、途中とみなさない
+      // （頼まれた所より 1 行上にいると知らせることになり、次の k で画面が動かず、その次で 2 行動く）
+      top: Math.floor((top + ROUND_PX) / this.cell.h),
       left: Math.round(left / this.cell.w),
     };
     if (same(this.known, at)) return;

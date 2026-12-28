@@ -18,18 +18,23 @@ class Box {
   over: number;
   /** 持っている行の終わり */
   held: number;
+  /** 頼まれた所より、これだけ手前（px）で止まる（画面の大きさが等倍でないときの、WebView の丸め） */
+  readonly short: number;
   readonly views: ScrollAsk[] = [];
   readonly holds: number[] = [];
 
-  constructor(o: { rows?: number; over?: number; held?: number } = {}) {
+  constructor(
+    o: { rows?: number; over?: number; held?: number; short?: number } = {},
+  ) {
     this.rows = o.rows ?? 1000;
     this.over = o.over ?? 0;
     this.held = o.held ?? this.rows;
+    this.short = o.short ?? 0;
     this.scroll = new TextScroll(
       {
         write: (to) => {
           if (this.height === 0) return to;
-          this.at = this.clip(to);
+          this.at = this.clip({ ...to, top: to.top - this.short });
           return this.at;
         },
         end: () => this.end,
@@ -122,6 +127,15 @@ describe("TextScroll", () => {
     b.scroll.ask(ask(800), true);
     mock.timers.tick(WAIT_LINES_MS);
     assert.deepEqual(b.seen, [800, 0]);
+  });
+
+  it("WebView が 1px 手前で止めても、頼まれた行にいるものとして、知らせ直さない", () => {
+    const b = new Box({ short: 1 }).show();
+    b.scroll.ask(ask(20), true);
+    settle(b);
+    b.scroll.ask(ask(19), true);
+    settle(b);
+    assert.deepEqual(b.views, []);
   });
 
   it("人が動かしたら、見えている先頭の行を、最後の頼みの番号と一緒に知らせる", () => {
