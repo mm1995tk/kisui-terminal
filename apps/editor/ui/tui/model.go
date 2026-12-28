@@ -61,6 +61,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 			PopupPad:     0,
+			PopupPadCols: 0,
 		}) // layout() reads the width from the core
 		if a.cellSize != nil {
 			core.UpdateCellSize(a.cellSize())

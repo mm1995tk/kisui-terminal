@@ -91,6 +91,7 @@ func (a *App) sizes() core.Sizes {
 		TextCols:     textCols,
 		DiffBaseCols: a.dvGeom(l).LeftW,
 		PopupPad:     0,
+		PopupPadCols: 0,
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/review"
 )
@@ -18,7 +19,7 @@ func (a *Core) fitReview(r PaneRoom) {
 	}
 	if a.Composing() {
 		ta := a.Review.Composer.Ta
-		cols, _ := review.ComposerSize(r.Width, r.Rows-a.sizes.PopupPad, ta.Rows())
+		cols, _ := a.composerSize(r, ta)
 		ta.SetWidth(cols)
 	}
 }
@@ -74,6 +75,12 @@ func imagesIn(images []markdown.PreviewImage, from, to int) []markdown.PreviewIm
 	return out
 }
 
+// composerSize is review.ComposerSize for the input ta in the room r, without
+// what the frame takes in this UI.
+func (a *Core) composerSize(r PaneRoom, ta *widget.TextArea) (cols, previewRows int) {
+	return review.ComposerSize(r.Width-a.sizes.PopupPadCols, r.Rows-a.sizes.PopupPad, ta.Rows())
+}
+
 // composerPopup is the comment editor, with a preview of the comment while there
 // is room for one.
 func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
@@ -81,7 +88,7 @@ func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 		return p, false
 	}
 	c := a.Review.Composer
-	cols, rows := review.ComposerSize(r.Width, r.Rows-a.sizes.PopupPad, c.Ta.Rows())
+	cols, rows := a.composerSize(r, c.Ta)
 	var body []view.View
 	if rows > 0 {
 		lines, images := a.composerPreview(c.Ta.Value(), cols, rows-1) // its heading takes a row

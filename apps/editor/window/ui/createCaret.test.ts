@@ -14,11 +14,7 @@ const real = {
 };
 
 /** 要素の代わり。場所と、getComputedStyle が返す見た目だけを持つ。 */
-function element(
-  box: Box,
-  style: Partial<CSSStyleDeclaration>,
-  wide?: HTMLElement,
-): HTMLElement {
+function element(box: Box, style: Partial<CSSStyleDeclaration>): HTMLElement {
   const rect = {
     ...box,
     width: box.right - box.left,
@@ -30,7 +26,6 @@ function element(
     scrollTop: 0,
     getClientRects: () => [rect],
     getBoundingClientRect: () => rect,
-    querySelector: () => wide ?? null,
   } as unknown as HTMLElement;
 }
 
@@ -78,21 +73,16 @@ afterEach(() => Object.assign(globalThis, real));
 const BOX = { left: 100, top: 40, right: 300, bottom: 60 };
 const START = { left: 114, top: 43, right: 136, bottom: 57 };
 
-/** 全角の字の間が gap の欄。gap が無ければ、全角の字が無い */
-function fieldWith(gap?: string): CaretField {
-  const wide = gap && element(START, { letterSpacing: gap });
-  const start = element(
-    START,
-    {
-      fontFamily: "mono",
-      fontSize: "11px",
-      fontWeight: "400",
-      fontKerning: "none",
-      color: "white",
-    },
-    wide || undefined,
-  );
+function field(grid: boolean): CaretField {
+  const start = element(START, {
+    fontFamily: "mono",
+    fontSize: "11px",
+    fontWeight: "400",
+    fontKerning: "none",
+    color: "white",
+  });
   return {
+    grid,
     box: element(BOX, {
       lineHeight: "20px",
       whiteSpace: "pre",
@@ -104,19 +94,19 @@ function fieldWith(gap?: string): CaretField {
 
 it("画面の欄に打つ間は、欄の行に、欄の字の見た目で重ねる", () => {
   const { at, calls } = caret();
-  at.setCaret(fieldWith("normal"), true);
+  at.setCaret(field(false), true);
   draw();
   assert.deepEqual(calls, [
     [
       "cover",
       { x: 100, y: 40, width: 200, height: 20, indent: 14, above: 0 },
+      false,
       {
         "font-family": "mono",
         "font-size": "11px",
         "font-weight": "400",
         "font-kerning": "none",
         "line-height": "20px",
-        "letter-spacing": "normal",
         color: "white",
         "white-space": "pre",
         "overflow-wrap": "normal",
@@ -125,23 +115,19 @@ it("画面の欄に打つ間は、欄の行に、欄の字の見た目で重ね�
   ]);
 });
 
-it("全角の字の間は、その欄が空ける分だけ空ける", () => {
-  const spacing = (gap?: string) => {
-    const { at, calls } = caret();
-    at.setCaret(fieldWith(gap), true);
-    draw();
-    return (calls[0]![2] as Record<string, string>)["letter-spacing"];
-  };
-  assert.equal(spacing("3px"), "3px");
-  assert.equal(spacing(), "normal");
+it("字を桁にそろえて描く欄かを伝える", () => {
+  const { at, calls } = caret();
+  at.setCaret(field(true), true);
+  draw();
+  assert.equal(calls[0]![2], true);
 });
 
 it("欄が閉じたら、本文のカーソルの行に、その行の地の色で出す", () => {
   const { at, calls } = caret();
-  const field = fieldWith();
-  at.setCaret(field, true);
+  const closing = field(false);
+  at.setCaret(closing, true);
   draw();
-  at.setCaret(field, false);
+  at.setCaret(closing, false);
   draw();
   assert.deepEqual(calls.at(-1), ["moveTo", 14, 0, "ground of 0"]);
 });

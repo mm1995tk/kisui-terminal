@@ -8,7 +8,7 @@ import (
 // makes the scroll follow the cursor again.
 func TestSizesInput(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.Update(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 20, EditorCols: 60, TextCols: 58, DiffBaseCols: 29, PopupPad: 0})
+	a.Update(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 20, EditorCols: 60, TextCols: 58, DiffBaseCols: 29, PopupPad: 0, PopupPadCols: 0})
 	if a.ScreenW() != 80 || a.ScreenH() != 24 || a.EditRows() != 20 || a.EditorCols() != 60 ||
 		a.TextCols() != 58 || a.DiffBaseCols() != 29 {
 		t.Fatalf("sizes not taken: %+v", a.sizes)
@@ -20,7 +20,7 @@ func TestSizesInput(t *testing.T) {
 		EditRows:     19,
 		EditorCols:   0,
 		TextCols:     0,
-		DiffBaseCols: 0, PopupPad: 0,
+		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 	})
 	if a.Follow {
 		t.Error("the scroll followed the cursor although the screen kept its size")
@@ -31,7 +31,7 @@ func TestSizesInput(t *testing.T) {
 		EditRows:     0,
 		EditorCols:   0,
 		TextCols:     0,
-		DiffBaseCols: 0, PopupPad: 0,
+		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 	})
 	if !a.Follow {
 		t.Error("the scroll did not follow the cursor after the screen changed size")

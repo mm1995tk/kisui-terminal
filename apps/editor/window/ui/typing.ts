@@ -11,7 +11,7 @@ import { widthOf } from "../features/cells.ts";
 import type { FieldSpot } from "../features/geometry.ts";
 import { toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../features/wire.ts";
-import { inCols } from "./cellSize.ts";
+import { evenGap, inCols } from "./cellSize.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Compose } from "./createComposing.ts";
 
@@ -34,6 +34,8 @@ export class Typing {
   private was = "";
   /** 画面の欄に重ねているか */
   private covering = false;
+  /** 出す所が、字を桁にそろえて描くか。本文と、桁で折り返す欄 */
+  private grid = true;
 
   constructor(
     el: HTMLTextAreaElement,
@@ -136,6 +138,7 @@ export class Typing {
     // 変換の途中で本文が動いても、打ちかけの字は動かさない
     if (this.composing && !this.covering) return;
     this.covering = false;
+    this.grid = true;
     this.place({
       transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`,
       "background-color": ground,
@@ -143,20 +146,30 @@ export class Typing {
     this.fit();
   }
 
-  /** 打ちかけの字と IME の窓を、画面の欄の at に出す。look は、欄の字の見た目（CSS）。変換の途中でも、欄に合わせて動かす。 */
-  cover(at: FieldSpot, look: Readonly<Record<string, string>>): void {
+  /**
+   * 打ちかけの字と IME の窓を、画面の欄の at に出す。grid は、欄が字を桁にそろえて描くか、look は、欄の字の見た目（CSS）。
+   * 変換の途中でも、欄に合わせて動かす。
+   */
+  cover(
+    at: FieldSpot,
+    grid: boolean,
+    look: Readonly<Record<string, string>>,
+  ): void {
     this.covering = true;
+    this.grid = grid;
     this.place({
       ...look,
       left: `${at.x}px`,
       top: `${at.y}px`,
-      width: `${at.width}px`,
+      // 折り返す欄では、半角の半分だけ広くする。ならした字の間（evenGap）は、行の途中で桁と少しずれ、欄にちょうど入る字が次の行へ落ちる
+      width: grid ? `calc(${at.width}px + ${inCols(0.5)})` : `${at.width}px`,
       height: `${at.height}px`,
       "text-indent": `${at.indent}px`,
       "background-color": "transparent",
       // 打つ所は欄の外にあるので、欄がスクロールして隠した行は、ここで切る
       "clip-path": `inset(${at.above}px 0 0)`,
     });
+    this.fit();
     // 欄に入りきらない字を打つと、WebView が中身を動かす。欄と同じ所を見せる
     this.el.scrollTo(0, 0);
   }
@@ -184,10 +197,12 @@ export class Typing {
     el.setSelectionRange(0, 0);
   }
 
-  /** 本文では、幅を打ちかけの字に合わせる。 */
+  /** 字の間を、打ちかけの字に合わせる。本文では、入力欄の幅も合わせる。 */
   private fit(): void {
+    const { style, value } = this.el;
+    style.letterSpacing = this.grid ? evenGap(value) : "normal";
     if (this.covering) return;
-    this.el.style.width = inCols(Math.max(2, widthOf(this.el.value) + 1));
+    style.width = inCols(Math.max(2, widthOf(value) + 1));
   }
 
   /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。送った字を返す。 */

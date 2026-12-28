@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import type { Cell } from "../features/geometry.ts";
-import { fitCell, inCols, measureCell } from "./cellSize.ts";
+import { evenGap, fitCell, inCols, measureCell } from "./cellSize.ts";
 
 const here = new URL("./", import.meta.url);
 
@@ -84,6 +84,41 @@ describe("fitCell", () => {
     const s = screen({ half: 6.6, full: 11 });
     fitCell(s.host, { w: 0, h: 14 });
     near(s.px("--ed-ch"), 6.6);
+  });
+});
+
+describe("evenGap", () => {
+  /** 全角の字の送り幅（px）。macOS の代わりの字のように、かなは漢字より狭い */
+  const advance = (c: string) => (/[ぁ-ん]/.test(c) ? 9.5 : 10.15);
+  /** text を gap の間で並べた幅。wideGap は、漢字 1 文字を 2 桁にする間 */
+  const laid = (text: string, wideGap: number) => {
+    const [, share, px] = /^calc\((.+) \* var\(.+\) \+ (.+)px\)$/.exec(
+      evenGap(text),
+    )!;
+    const natural = [...text].reduce(
+      (w, c) => w + (/[ -~]/.test(c) ? 6.6 : advance(c)),
+      0,
+    );
+    return natural + [...text].length * (Number(share) * wideGap + Number(px));
+  };
+
+  it("かなと漢字の幅が違っても、桁にそろえて描いたときと同じ幅にする", () => {
+    Object.assign(globalThis, {
+      document: {
+        createElement: () => ({
+          getContext: () => ({
+            measureText: (c: string) => ({ width: advance(c) }),
+          }),
+        }),
+      },
+    });
+    const wideGap = 2 * 6.6 - 10.15;
+    near(laid("世界", wideGap), 4 * 6.6);
+    near(laid("ありがとう", wideGap), 10 * 6.6);
+    near(laid("有り難う", wideGap), 8 * 6.6);
+    near(laid("ありg", wideGap), 5 * 6.6);
+    assert.equal(evenGap("abc"), "normal");
+    assert.equal(evenGap(""), "normal");
   });
 });
 

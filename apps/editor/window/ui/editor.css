@@ -1153,6 +1153,8 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  /* 幅を桁で決める欄も、置いた枠からははみ出さない */
+  max-width: 100%;
   height: calc(var(--ed-field-rows) * 1lh);
   overflow: hidden;
   white-space: pre;
@@ -1188,7 +1190,6 @@
   padding: 0;
   overflow: hidden;
   font: inherit;
-  letter-spacing: var(--ed-wide-gap, calc(2 * var(--ed-ch) - 1em));
   color: var(--ed-editor-fg);
   white-space: pre;
   resize: none;
