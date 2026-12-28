@@ -8,9 +8,7 @@ type (
 	MdDoc   = markdown.Doc
 	MdMedia = markdown.Media
 	MdOpts  = markdown.Opts
-	// PreviewInfo is the rows and images of a preview's Pane (Pane.Preview).
-	PreviewInfo = markdown.PreviewInfo
-	// PreviewImage is an image among those rows.
+	// PreviewImage is an image among the rows of a preview.
 	PreviewImage = markdown.PreviewImage
 	// PreviewMode is how a Markdown tab shows its preview.
 	PreviewMode = markdown.PreviewMode

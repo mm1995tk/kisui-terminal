@@ -5,10 +5,10 @@
 // comments).
 //
 // What a person does and what git or a host answers change State, which gives
-// back what is left to do as Outcomes; diffDid in core does them. core keeps
+// back what is left to do as Outcomes; diffDid in editor does them. It keeps
 // what needs the tabs (the left side and the HEAD view are tabs of their own),
 // the questions to the person, and the review of the pull request compared with
-// (feature/review), and names the types the UIs draw (internal/core/api_gitdiff.go).
+// (feature/review). The types the UIs draw are named in internal/core/api_gitdiff.go.
 package gitdiff
 
 // clamp returns v limited to [lo, hi].

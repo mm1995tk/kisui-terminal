@@ -30,7 +30,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 
 位置と幅は、すべて**表示の行**と**桁**（半角 1 文字の幅）で表す。桁は、行番号を除いた文章の左端が 0。桁は shj が数え、画面は shj と同じ幅で文字を描く。
 
-- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/base/cells/widths.json`](../../core/internal/base/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/base/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
+- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/base/cells/widths.json`](../../internal/core/internal/base/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/base/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
 - 言語の設定で幅の変わる文字（`→`・`…`・`●`・`※` など）は、いつも 1 桁。端末の shj は、日本語などの設定では 2 桁に数える（端末の描き方に合わせている）。
 - 編集する文章では、カーソルが結合した字の途中にも立てるように、shj は文字コード 1 つずつに桁を取る。そのため表より広くなる 1 文字は、文字の並びの項目に分け、その幅を `w` で渡す（例：濁点を分けて書いた「が」は 3 桁）。画面は、その幅の箱の左端に描く。
 - タブは、shj が空白に直して渡す。
@@ -48,7 +48,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 
 画面が作り直されたら、また `attach` を送る。shj は最初から全部を送り直す。
 
-`Space q r` は、入っている新しい版の shj に替わる（`internal/core/restart.go`）。shj は、開いているファイルとその順・カーソル・選択・スクロール・Markdown のプレビュー・左右の分割・フォーカス・ファイルツリーの開いたフォルダ・差分モードを JSON にして始め直しを頼み、終わる。新しい shj は、それを受けて同じ所から始め、画面には初めから全部を送る（画面にとっては、始まりと同じ）。保存していない変更か、送っていないレビューのコメントがあれば、替わらずに断る。取り消しの履歴・ファイル内検索・開いていたポップアップは引き継がない。始め直せるのは kisui-terminal の Pane の中だけなので、端末の shj には出さない（`core.RestartReported`）。
+`Space q r` は、入っている新しい版の shj に替わる（`internal/core/internal/editor/restart.go`）。shj は、開いているファイルとその順・カーソル・選択・スクロール・Markdown のプレビュー・左右の分割・フォーカス・ファイルツリーの開いたフォルダ・差分モードを JSON にして始め直しを頼み、終わる。新しい shj は、それを受けて同じ所から始め、画面には初めから全部を送る（画面にとっては、始まりと同じ）。保存していない変更か、送っていないレビューのコメントがあれば、替わらずに断る。取り消しの履歴・ファイル内検索・開いていたポップアップは引き継がない。始め直せるのは kisui-terminal の Pane の中だけなので、端末の shj には出さない（`core.RestartReported`）。
 
 ## 画面の形
 
@@ -166,7 +166,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 欄
 
-ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/field.go`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
+ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/editor/field.go`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
 
 - 文章・補完の候補・文章の使い道は、欄を置いた App（host）が持つ。shj が持つのは、キーと画面だけ。だから、いつ終わっても、host の文章で始め直せる。
 - ファイルとプロジェクトの操作（保存・パレット・木・git・LSP・タブ）は無い。`Space` は、クリップボードの `y`・`p`・`P`・`r` だけ。

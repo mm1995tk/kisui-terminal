@@ -73,7 +73,7 @@ type View struct {
 	Hunks []Hunk // runs of rows of one kind of change, for the change bar
 
 	// the view starts Sub rows below the display row of buffer line SubRow,
-	// to reach base rows that lie between two buffer lines (internal/core/diffleft.go)
+	// to reach base rows that lie between two buffer lines (internal/core/internal/editor/diffleft.go)
 	Sub, SubRow int
 }
 

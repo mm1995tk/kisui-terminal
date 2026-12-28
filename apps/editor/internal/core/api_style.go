@@ -16,7 +16,6 @@ type (
 
 // The names of colors the UIs look at. The color of any name is StyleColor.
 const (
-	StyleLineNo        = style.StyleLineNo
 	StyleBorder        = style.StyleBorder
 	StyleDim           = style.StyleDim
 	StyleGitRenamed    = style.StyleGitRenamed

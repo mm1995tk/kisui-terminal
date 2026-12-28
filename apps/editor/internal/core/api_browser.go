@@ -6,5 +6,5 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/po
 func OpenExternal(url string) error { return browser.Open(url) }
 
 // IsRemoteSession reports whether the editor runs over SSH. The TUI does not
-// open a browser then (ErrRemoteSession).
+// open a browser then (RemoteSessionError).
 func IsRemoteSession() bool { return browser.Remote() }

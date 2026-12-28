@@ -19,6 +19,3 @@ type (
 
 // HoverAtCursor is the place of the cursor in b, for a hover asked there.
 func HoverAtCursor(b *Buffer) CursorHover { return lspui.AtCursor(b) }
-
-// NewWordSpan is the word of line row from column start up to end.
-func NewWordSpan(row, start, end int) WordSpan { return lspui.NewWordSpan(row, start, end) }

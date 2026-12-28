@@ -6,14 +6,6 @@ import (
 )
 
 type (
-	// Sides is a pair of sides diff mode compares.
-	Sides = gitdiff.Sides
-	// HeadDrift is how the local HEAD stands against its remote.
-	HeadDrift = gitdiff.HeadDrift
-	// ChangesList is the list of changes.
-	ChangesList = gitdiff.ChangesList
-	// ChangeRow is a row of ChangesList.
-	ChangeRow = gitdiff.ChangeRow
 	// DiffSide is the side of the diff a text shows.
 	DiffSide = gitdiff.DiffSide
 	// Hunk is a run of rows of one kind of change.

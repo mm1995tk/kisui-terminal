@@ -20,7 +20,6 @@ type (
 	Fold      = view.Fold
 	Give      = view.Give
 	Border    = view.Border
-	Stripe    = view.Stripe
 )
 
 // ActionPrefix begins the Span.Link of a button; what follows is one of the
