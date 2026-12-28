@@ -61,6 +61,7 @@ const METHODS: &[(&str, &[&str])] = &[
     ("term.resize", &["termId", "cols", "rows"]),
     ("term.input", &["termId", "data"]),
     ("term.cd", &["termId", "path"]),
+    ("term.putFile", &["termId", "name", "path", "data", "more"]),
     ("term.list", &[]),
     ("term.create", &["workspaceId", "cols", "rows", "split"]),
     ("pane.focus", &["workspaceId", "pane"]),
@@ -180,7 +181,7 @@ fn check_request(panes: &Panes, method: &str, params: &Value) -> Result<(), Stri
     };
     match method {
         "term.attach" | "term.close" | "term.restart" | "term.resize" | "term.input"
-        | "term.cd" => term("termId"),
+        | "term.cd" | "term.putFile" => term("termId"),
         // 返事（そのマシンのターミナルの全部）は、Main Window の画面が、このタブのものだけに絞って返す
         "term.list" => Ok(()),
         "term.create" => {
@@ -650,6 +651,10 @@ mod tests {
             request("term.attach", json!({ "termId": "t1" })),
             request("term.restart", json!({ "termId": "t1" })),
             request("term.cd", json!({ "termId": "t1", "path": "/" })),
+            request(
+                "term.putFile",
+                json!({ "termId": "t1", "name": "a.png", "data": "YQ==", "more": true }),
+            ),
             request("term.close", json!({ "termId": "t2" })),
             request("term.close", json!({ "termId": "t2", "keepRunning": true })),
             request("term.list", json!({})),
@@ -708,6 +713,10 @@ mod tests {
             ),
             request("term.restart", json!({ "termId": "other" })),
             request("term.cd", json!({ "termId": "other", "path": "/" })),
+            request(
+                "term.putFile",
+                json!({ "termId": "other", "name": "a.png", "data": "YQ==" }),
+            ),
             // ターミナルでないペインは、ターミナルとしては指せない
             request("term.input", json!({ "termId": "x1", "data": "YQ==" })),
             // 相手を省いたもの・文字でないもの

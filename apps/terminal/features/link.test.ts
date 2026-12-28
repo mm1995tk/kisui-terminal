@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { T } from "#gui/i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermPort } from "#gui/features/serve-panes/program.ts";
@@ -612,5 +613,51 @@ describe("base64", () => {
     assert.deepEqual(decodeBase64(encodeBase64(all)), all);
     const big = new Uint8Array(100_000).fill(0x79);
     assert.equal(decodeBase64(encodeBase64(big)).length, 100_000);
+  });
+});
+
+describe("putFile", () => {
+  /** 始めの要求に /tmp/<name> を返す serve */
+  function setup() {
+    const f = fakePort();
+    f.handlers["term.putFile"] = (p) => ({ path: p.path ?? `/tmp/${p.name}` });
+    return { ...f, link: new TermLink(f.port, "t1") };
+  }
+
+  it("分けて順に送り、置いたパスを返す", async () => {
+    const { link, calls } = setup();
+    const size = 512 * 1024;
+    const file = new File([new Uint8Array(size).fill(1), "end"], "a.png");
+    assert.equal(await link.putFile(file), "/tmp/a.png");
+    assert.deepEqual(
+      calls.map(({ params: { data, ...rest } }) => ({
+        ...rest,
+        length: decodeBase64(data).length,
+      })),
+      [
+        { termId: "t1", name: "a.png", more: true, length: size },
+        { termId: "t1", path: "/tmp/a.png", length: 3 },
+      ],
+    );
+  });
+
+  it("空のファイルも置く", async () => {
+    const { link, calls } = setup();
+    assert.equal(await link.putFile(new File([], "e")), "/tmp/e");
+    assert.deepEqual(calls[0]!.params, { termId: "t1", name: "e", data: "" });
+  });
+
+  it("大きすぎるファイルは送らない。古い serve なら、そう伝える", async () => {
+    const { link, calls, handlers } = setup();
+    const big = { name: "b", size: 100 * 1024 * 1024 + 1 } as File;
+    await assert.rejects(link.putFile(big), {
+      message: T("terminal.drop.tooLarge", { name: "b", max: "100" }),
+    });
+    assert.equal(calls.length, 0);
+    handlers["term.putFile"] = () =>
+      new RpcError({ code: ErrorCode.MethodNotFound, message: "no" });
+    await assert.rejects(link.putFile(new File(["a"], "a")), {
+      message: T("terminal.drop.oldServe"),
+    });
   });
 });

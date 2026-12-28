@@ -1138,6 +1138,11 @@ export const en = {
   "sidebar.noGit": "no git",
   "terminal.commandExited":
     "[The command or shell has exited. Press Enter to open a shell]",
+  "terminal.drop.failed": "Could not hand the file to the terminal",
+  "terminal.drop.folder": "A folder cannot be handed over. Drop files.",
+  "terminal.drop.tooLarge": "{name} is too large (at most {max} MB each)",
+  "terminal.drop.oldServe":
+    "The kisui serve on this machine is an older version that cannot take files. It can once it is replaced with the version of kisui-terminal.",
   "toast.copied": "Copied",
   "toast.workspaceContext.added": "Added to the Workspace context: {what}",
   "toast.workspaceContext.had": "Already in the Workspace context: {what}",

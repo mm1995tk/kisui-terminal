@@ -488,6 +488,7 @@ function MainWindow(props: {
           labelOf={sessions.labelOf}
           machineOf={(target) => paneMachine(sessions, target)}
           focusUi={focusUi}
+          report={setFocusError}
           sidebar={appSide.host}
           litSplit={resize.litSplit()}
         />

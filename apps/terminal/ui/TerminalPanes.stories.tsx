@@ -61,6 +61,7 @@ const OUTSIDE: ProgramOutside = {
   askTransfer: denied,
   notify: no,
   copied: fn(),
+  failed: fn(),
   cellWidth() {},
 };
 

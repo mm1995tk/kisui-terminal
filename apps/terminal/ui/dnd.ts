@@ -46,6 +46,29 @@ export function collectDrop(dt: DataTransfer): DropItem[] {
   return out;
 }
 
+/** ドラッグしているもの・落とされたものに、OS のファイルがあるか（ドラッグ中は、中身も名前もまだ分からない）。 */
+export function hasFiles(dt: Pick<DataTransfer, "types">): boolean {
+  return dt.types.includes("Files");
+}
+
+/** 落とされたファイル。フォルダが混ざっていれば "folder"。落とされた瞬間に呼ぶ。 */
+export function droppedFiles(dt: DataTransfer): File[] | "folder" {
+  const folder = Array.from(dt.items).some(
+    (i) => i.kind === "file" && i.webkitGetAsEntry()?.isDirectory,
+  );
+  return folder ? "folder" : Array.from(dt.files);
+}
+
+/**
+ * パスの並びを、シェルに貼れる形にする（空白で区切る）。シェルが解釈する字は、引用符で囲まずに \ を付ける：macOS の
+ * ターミナルと同じ形で、貼られたパスを見分けるプログラム（Claude Code は「空白と /」で区切る）が、2 つ目からも見分けられる。
+ */
+export function pastedPaths(paths: readonly string[]): string {
+  return paths
+    .map((p) => p.replace(/[^\w@%+=:,./\-\u0080-\uffff]/g, "\\$&"))
+    .join(" ");
+}
+
 /** 欄の中の画面上の位置を、ターミナルのセルと画素の位置にする（欄の外にはみ出したら端に寄せる）。 */
 export function locate(
   rect: { left: number; top: number },

@@ -1134,6 +1134,11 @@ export const ja: Record<Key, string> = {
   "sidebar.noGit": "git なし",
   "terminal.commandExited":
     "[コマンドかシェルが終わりました。Enter でシェルを開きます]",
+  "terminal.drop.failed": "ファイルをターミナルに渡せませんでした",
+  "terminal.drop.folder": "フォルダは渡せません。ファイルを落としてください。",
+  "terminal.drop.tooLarge": "{name} は大きすぎます（1 つ {max} MB まで）",
+  "terminal.drop.oldServe":
+    "このマシンの kisui serve は、ファイルを受け取れない古い版です。kisui-terminal と同じ版に入れ替わってから渡せます。",
   "toast.copied": "コピーしました",
   "toast.workspaceContext.added": "Workspace context に足しました: {what}",
   "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",

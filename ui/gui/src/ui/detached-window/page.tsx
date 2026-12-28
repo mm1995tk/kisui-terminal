@@ -177,7 +177,10 @@ export function DetachedWindowPage(props: {
         });
         const contents = servePanes({
           program: props.program.view,
-          outside: detachedProgramOutside,
+          outside: {
+            ...detachedProgramOutside,
+            failed: (p) => tell(`${p.title}\n${p.error}`),
+          },
           keyOf: (id) => paneKey(target, ws, id),
           machine: () => tab.machineOf(target),
           titleOf: (id) => term.group()?.titles[id],
