@@ -392,7 +392,7 @@ pub(crate) fn label(tab: &str) -> String {
 }
 
 /// タブの子の webview のラベルか。
-pub(crate) fn is_tab_label(l: &str) -> bool {
+pub fn is_tab_label(l: &str) -> bool {
     l.strip_prefix(LABEL_PREFIX).is_some_and(valid_browser_tab)
 }
 
@@ -1667,7 +1667,7 @@ pub fn browser_discard(
 /// タブを持っていた Detached Window が閉じた（detached_window.rs の `on_destroyed`。利用者が Window を閉じた・Main Window が
 /// 閉じた）。Window と一緒にページ（子の webview）も壊れているので、殻が覚えていることを忘れ、Main Window の画面に
 /// 「閉じた」と知らせる（画面はタブを閉じる。ページが自分を閉じたときと同じ知らせ）。
-pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
+pub fn on_holder_destroyed(app: &AppHandle, tab: &str) {
     if let Some(tabs) = app.try_state::<Tabs>() {
         forget_tab(app, &tabs, tab);
     }

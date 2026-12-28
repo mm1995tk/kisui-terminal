@@ -39,7 +39,7 @@ let
       ../../apps/architecture.test.ts
       ../../apps/i18n.test.ts
       ../../apps/testFiles.ts
-      ../../apps/browser
+      (fs.difference ../../apps/browser ../../apps/browser/shell)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
       ../../apps/editor/core/internal/base/cells/widths.json
       ../../apps/editor/window
@@ -52,10 +52,10 @@ let
       ../../ui/gui/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
       ../../ui/gui/shell/src/clipboard_popup.rs
-      # infrastructure/tauri/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
-      ../../ui/gui/src-tauri/src/browser_favicon.js
-      # infrastructure/tauri/arrowTofu.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
-      ../../ui/gui/src-tauri/src/browser_keys.js
+      # apps/browser/infrastructure/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      ../../apps/browser/shell/src/browser_favicon.js
+      # apps/browser/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
+      ../../apps/browser/shell/src/browser_keys.js
       # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
       ../../ui/gui/shell/src/detached_term_methods.json
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
@@ -75,6 +75,7 @@ let
       ../../Cargo.lock
       ../../ui/gui/src-tauri
       ../../ui/gui/shell
+      ../../apps/browser/shell
       ../../apps/db/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
@@ -129,6 +130,7 @@ pkgs.rustPlatform.buildRustPackage {
   cargoTestFlags = [
     "--package=kisui-terminal"
     "--package=kisui-shell"
+    "--package=kisui-browser-shell"
     "--package=kisui-db-shell"
   ];
 

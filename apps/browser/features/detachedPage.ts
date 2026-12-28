@@ -1,5 +1,5 @@
 // Detached Window（タブを 1 つ表示する別の Window。設計は docs/design/ の Detached Window の文書）に置いた、内蔵ブラウザのタブのページ（#608）。
-// その Window の画面が、外（Tauri の殻。src-tauri/src/browser.rs）に頼むこと。DOM も Tauri も使わない。本物は
+// その Window の画面が、外（Tauri の殻。apps/browser/shell/src/browser.rs）に頼むこと。DOM も Tauri も使わない。本物は
 // apps/browser/infrastructure/detachedPage.ts にあり、registry/os.ts が渡す。
 //
 // 殻は、頼んだ画面の Window が今持っているタブのページだけを動かす（ほかの Window のタブを指しても断る）。タブを移す・戻すのは

@@ -9,32 +9,15 @@ description = "kisui-terminal (Tauri shell), the terminal-centered workspace tha
 tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
+kisui-browser-shell = { path = "../../../apps/browser/shell" }
 kisui-db-shell = { path = "../../../apps/db/shell" }
 kisui-shell = { path = "../shell" }
 tauri.workspace = true
-serde.workspace = true
+# generate_context! が書き出すコードと、テストが使う
 serde_json.workspace = true
-toml.workspace = true
 tauri-plugin-clipboard-manager.workspace = true
 tauri-plugin-global-shortcut.workspace = true
-libc.workspace = true
-rusqlite.workspace = true
-rfd.workspace = true
 tauri-plugin-updater = { workspace = true, optional = true }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2.workspace = true
-objc2-app-kit.workspace = true
-objc2-foundation.workspace = true
-objc2-web-kit.workspace = true
-block2.workspace = true
-security-framework.workspace = true
-core-foundation.workspace = true
-tokio.workspace = true
-
-[target.'cfg(target_os = "linux")'.dependencies]
-webkit2gtk.workspace = true
-javascriptcore-rs.workspace = true
 
 [features]
 # release の画面は埋め込んだ Web を使う（これが無いと devUrl を見に行く）。cargo tauri build は自動で付ける

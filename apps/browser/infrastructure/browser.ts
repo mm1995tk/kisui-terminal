@@ -1,4 +1,4 @@
-// BrowserOs（apps/browser/features/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の殻（src-tauri/src/browser.rs）の命令と知らせ。
+// BrowserOs（apps/browser/features/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の殻（apps/browser/shell/src/browser.rs）の命令と知らせ。
 // それぞれが何をするかは、BrowserOs の説明にある。
 
 import type { DownloadDone } from "#gui/features/apps/downloads.ts";

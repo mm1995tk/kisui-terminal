@@ -1,4 +1,4 @@
-// 内蔵ブラウザのタブ（#202）が、外（Tauri の殻。src-tauri/src/browser.rs）に頼むこと。
+// 内蔵ブラウザのタブ（#202）が、外（Tauri の殻。apps/browser/shell/src/browser.rs）に頼むこと。
 // 機能と画面はこの形だけを知る。本物は apps/browser/infrastructure/browser.ts にあり、registry/os.ts が渡す。
 
 import type { DownloadDone } from "#gui/features/apps/downloads.ts";

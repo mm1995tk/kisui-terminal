@@ -1,25 +1,12 @@
 // Windows の release で黒い Window を出さない（対応 OS ではないが、害は無い）。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod bookmarks;
-mod browser;
-mod browser_capture;
-mod browser_dialog;
-mod browser_load;
-mod browser_progress;
-mod browser_swipe;
-mod browser_user_agent;
-mod cookie_check;
-mod download;
-mod favicon;
-mod machine_host;
-mod passkey;
-
 use std::sync::Arc;
 
 use tauri::webview::PageLoadEvent;
 use tauri::{Manager, RunEvent, WindowEvent};
 
+use kisui_browser_shell::{bookmarks, browser, browser_dialog, download, machine_host, passkey};
 use kisui_db_shell::{config_db, detached_db, export};
 use kisui_shell::askpass::AskpassServer;
 use kisui_shell::commands::AppState;
