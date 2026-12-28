@@ -12,7 +12,7 @@ export function rememberNotified(focus: () => void): () => void {
   };
 }
 
-/** 最後に通知を出したペインを前に出す。覚えていなければ何もせず false。 */
+/** 最後に通知を出したペインを前に出す（別のタブ・別のワークスペースのものでも）。覚えていなければ何もせず false。 */
 export function focusLastNotified(): boolean {
   if (!last) return false;
   last.focus();

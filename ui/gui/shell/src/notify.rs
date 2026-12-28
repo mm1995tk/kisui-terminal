@@ -8,6 +8,8 @@
 //! - Linux: 押されたは、通知サーバーが `default` アクションに対応するときだけ来る。閉じられたはどのサーバーでも来る。
 //! - Windows: 押されたも閉じられたも来る。インストール済みのアプリ（AppUserModelID あり）でないと押されたが戻らないことがある。
 //! - macOS: NSUserNotification（Apple は非推奨）。押されたは来るが、閉じられたは取れない（期限切れと区別できない）。
+//!   アプリが前に出ている間は、通知センターの delegate が「出してよい」と答えないとバナーを出さない。`notify-rust` の
+//!   delegate はその問いに答えないので、答えるメソッドを足す（`mac::present_in_front`）。出すかどうかは画面が決める（OSC 99 の `o`）。
 //!
 //! 音: `notify-rust` は音を指定しないと、macOS と Windows では鳴らさない。なので鳴らすときは音を必ず指定する。
 //! 設定（`[gui.notification] sound`）に名前があればそれを、無ければ OS ごとの既定の音を渡す。
@@ -73,6 +75,7 @@ pub fn notify_show(
         } else {
             &app.config().identifier
         });
+        mac::present_in_front();
     }
     let handle = n.show().map_err(|e| e.to_string())?;
     std::thread::spawn(move || {
@@ -140,9 +143,74 @@ fn front(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::sync::Once;
+
+    use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+    use objc2::{ffi, sel};
+
+    /// `mac-notification-sys`（`notify-rust` の macOS の中身）が、通知センターに付ける delegate のクラス
+    pub const DELEGATE: &std::ffi::CStr = c"NotificationCenterDelegate";
+
+    /// `- (BOOL)userNotificationCenter:(NSUserNotificationCenter *)center
+    /// shouldPresentNotification:(NSUserNotification *)notification`
+    extern "C" fn should_present(
+        _this: &AnyObject,
+        _cmd: Sel,
+        _center: *mut AnyObject,
+        _notification: *mut AnyObject,
+    ) -> Bool {
+        Bool::YES
+    }
+
+    /// アプリが前に出ていても、macOS が通知のバナーを出すようにする。
+    ///
+    /// 通知センターは、delegate を付けたときに、答えるメソッドがあるかを調べて覚えることがある。delegate は最初の通知を
+    /// 出すときに付くので、その前に呼ぶ。`mac-notification-sys` が自分で答えるようになっていたら、足さない（上書きしない）。
+    pub fn present_in_front() {
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| {
+            let Some(class) = AnyClass::get(DELEGATE) else {
+                eprintln!(
+                    "notify: no class {DELEGATE:?}; no banner while kisui-terminal is in front"
+                );
+                return;
+            };
+            // SAFETY: 関数の型は、上に書いたメソッドの型と同じ。`B@:@@` は、戻り値が BOOL（arm64 の macOS では C の bool）、
+            // 引数が self・_cmd とオブジェクト 2 つ。class_addMethod は、クラスが自分でそのメソッドを持っていれば何もしない
+            unsafe {
+                let imp = std::mem::transmute::<extern "C" fn(_, _, _, _) -> _, Imp>(
+                    should_present as extern "C" fn(_, _, _, _) -> _,
+                );
+                ffi::class_addMethod(
+                    std::ptr::from_ref(class).cast_mut(),
+                    sel!(userNotificationCenter:shouldPresentNotification:),
+                    imp,
+                    c"B@:@@".as_ptr(),
+                );
+            }
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `mac-notification-sys` を上げて delegate のクラスの名前が変わると、前に出ている間のバナーが黙って出なくなるので、ここで気づく
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn delegate_presents_in_front() {
+        use objc2::runtime::AnyClass;
+        use objc2::sel;
+
+        mac::present_in_front();
+        let class = AnyClass::get(mac::DELEGATE).expect("the delegate class of notify-rust");
+        assert!(class
+            .instance_method(sel!(userNotificationCenter:shouldPresentNotification:))
+            .is_some());
+    }
 
     #[test]
     fn sound_name_follows_silent_and_config() {

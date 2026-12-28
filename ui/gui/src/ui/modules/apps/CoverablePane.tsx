@@ -34,6 +34,7 @@ export function CoverablePane(props: {
   proxied: boolean | undefined;
   outside: ProgramOutside;
   onUrl: ((click: UrlClick) => void) | undefined;
+  onFront: () => void;
   /** このプログラムの場所に出している App */
   cover: ExtraPane | undefined;
   renderCover: (pane: ExtraPane, view: PaneView) => JSX.Element;
@@ -76,6 +77,7 @@ export function CoverablePane(props: {
         proxied={props.proxied}
         outside={props.outside}
         onUrl={props.onUrl}
+        onFront={props.onFront}
       />
     </Show>
   ));

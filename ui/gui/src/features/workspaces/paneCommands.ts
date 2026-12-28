@@ -33,9 +33,9 @@ import type { TermGroup, TermGroups } from "../serve-panes/group.ts";
 import { paneKey } from "./mixed.ts";
 import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";
+import type { ShowPane } from "./showPane.ts";
 import type { TabPanes } from "./tabPanes.ts";
 import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
-import type { Tabs } from "./tabs/controller.ts";
 
 /** 1 回の `kisui pane resize` が動かす回数の上限（1 回分は分割の 2%。50 回で分割の全体） */
 export const MAX_RESIZE_STEPS = 50;
@@ -85,7 +85,8 @@ export function createPaneCommands(deps: {
   gws: Accessor<GwsState>;
   /** Sidebar の行（workspaces/controller.ts の rows） */
   rows: Accessor<readonly Row[]>;
-  tabs: Pick<Tabs, "activateTab">;
+  /** Pane を前に出してキーを向ける（showPane.ts） */
+  showPane: ShowPane;
   tabPanes: Pick<TabPanes, "tabWith" | "swap" | "resizeToward">;
   terminals: {
     isZoomed(target: string, id: WorkspaceId): boolean;
@@ -174,22 +175,6 @@ export function createPaneCommands(deps: {
     );
   }
 
-  /** Pane の Terminal tab を表示して、Pane にキーを向ける。 */
-  function show(p: PaneRef, paneId: string | undefined, g: TermGroup) {
-    const entry = tabEntries(untrack(deps.gws), untrack(deps.rows)).find(
-      (e) => e.ref.kind === "term" && e.target === p.target && e.id === p.ws,
-    );
-    if (!entry)
-      throw new WindowCommandError(T("paneCli.err.noPane", { pane: p.name }));
-    if (paneId !== undefined) {
-      // 隠している間は、隠れている Pane は動けないので、戻す（Tab の Dialog で Pane を選ぶときと同じ）
-      if (g.activeId !== paneId) deps.terminals.zoomWs(p.target, p.ws, false);
-      if (!g.activatePane(paneId))
-        throw new WindowCommandError(T("paneCli.err.noPane", { pane: p.name }));
-    }
-    deps.tabs.activateTab(entry.gws.id, entry.ref);
-  }
-
   /** Pane の入った Tab（種類の違う Pane を並べた Tab なら、その全部の Pane の並び）で、入れ替え・大きさを変える。 */
   const inTab = (p: PaneRef) => ({
     leaf: paneKey(p.target, p.ws, p.id),
@@ -208,8 +193,11 @@ export function createPaneCommands(deps: {
       run: async (args, c) => {
         const p = await resolve(args, c);
         needKeysOn(c, p.target);
-        const g = groupOf(p);
-        show(p, p.id, g);
+        groupOf(p);
+        if (!deps.showPane(p.target, p.ws, p.id))
+          throw new WindowCommandError(
+            T("paneCli.err.noPane", { pane: p.name }),
+          );
         return { id: p.id };
       },
     },

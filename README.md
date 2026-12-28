@@ -38,7 +38,7 @@ kisui open ./paper.pdf
 kisui open https://example.com/
 ```
 
-`kisui notify <text>` shows a desktop notification on the computer the window runs on, to tell you that a long command has ended. `kisui clipboard copy` puts the text of stdin on that computer's clipboard, and `kisui clipboard paste` prints the text on it. Since reading your clipboard is risky, kisui-terminal asks you every time `paste` reads it, and prints it only when you allow it. All three work the same in the panes of a remote machine.
+`kisui notify <text>` shows a desktop notification on the computer the window runs on, to tell you that a long command has ended. It also shows while the window of kisui-terminal is in front, so you notice it while you look at another tab. `kisui clipboard copy` puts the text of stdin on that computer's clipboard, and `kisui clipboard paste` prints the text on it. Since reading your clipboard is risky, kisui-terminal asks you every time `paste` reads it, and prints it only when you allow it. All three work the same in the panes of a remote machine.
 
 ```sh
 make build; kisui notify "build: $?"

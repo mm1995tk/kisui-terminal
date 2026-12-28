@@ -137,7 +137,9 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
   term.onNotification((n) => {
     if (
       !shouldNotify(n.when, {
-        windowFocused: document.hasFocus(),
+        // Window が前に無いときも、document.activeElement はこの欄の中に残るので、両方を見る
+        cellFocused:
+          document.hasFocus() && host.contains(document.activeElement),
         cellVisible: props.shown,
         pageVisible: document.visibilityState === "visible",
       })
@@ -152,10 +154,7 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
             notifyCancels.delete(cancel);
             if (kind === "activated") {
               // 欄を前に出す（Window は Rust 側が前に出す）。a=focus が無い通知は、欄を動かさない
-              if (n.actions.focus) {
-                props.onFocus();
-                term.focus();
-              }
+              if (n.actions.focus) props.onFront();
               if (n.actions.report) term.notificationActivated(n.id);
             } else if (n.reportClose) {
               term.notificationClosed(n.id);
@@ -164,10 +163,7 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
         );
         notifyCancels.add(cancel);
         // リーダーの i g で、この欄を前に出せるようにする（欄が無くなったら忘れる）
-        const forget = rememberNotified(() => {
-          props.onFocus();
-          term.focus();
-        });
+        const forget = rememberNotified(() => props.onFront());
         notifyCancels.add(forget);
       } catch {
         // 通知を出せなくても、ターミナルの動きには関わらない

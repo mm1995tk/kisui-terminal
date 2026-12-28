@@ -38,7 +38,7 @@ kisui open ./paper.pdf
 kisui open https://example.com/
 ```
 
-`kisui notify <文>` は、Window の動いているコンピュータ（手元）にデスクトップ通知を出します。長いコマンドの終わりを知るのに使えます。`kisui clipboard copy` は標準入力の文を手元のクリップボードに入れ、`kisui clipboard paste` は手元のクリップボードの文を標準出力に出します。手元のクリップボードを読まれるのは危ないので、`paste` のたびに kisui-terminal が許すかを聞き、許したときだけ出します。3 つとも ssh 先のマシンのペインでも同じように使えます。
+`kisui notify <文>` は、Window の動いているコンピュータ（手元）にデスクトップ通知を出します。長いコマンドの終わりを知るのに使えます。kisui-terminal の Window が前に出ているときも出るので、別のタブを見ていても気づけます。`kisui clipboard copy` は標準入力の文を手元のクリップボードに入れ、`kisui clipboard paste` は手元のクリップボードの文を標準出力に出します。手元のクリップボードを読まれるのは危ないので、`paste` のたびに kisui-terminal が許すかを聞き、許したときだけ出します。3 つとも ssh 先のマシンのペインでも同じように使えます。
 
 ```sh
 make build; kisui notify "build: $?"
