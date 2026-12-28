@@ -315,6 +315,48 @@ describe("TermGroup", () => {
     assert.equal(extraId(g), undefined);
   });
 
+  it("最後のターミナルが無くなると、残った欄にキーを向ける。最後の欄は、タブが一覧から消えるまで出しておく", () => {
+    const f = fakePort();
+    f.handlers["extra.close"] = () => ({});
+    const extra = (id: string) => ({
+      id,
+      kind: "image" as const,
+      path: `/${id}.png`,
+      mime: "image/png",
+      size: 1,
+    });
+    const extras = [extra("x1"), extra("x2")];
+    const g = new TermGroup(
+      f.port,
+      newTermLink,
+      { id: "w1", terms: ["t1"], extras },
+      () => {},
+    );
+    assert.equal(g.activeId, "t1");
+    g.update({ id: "w1", terms: [], extras });
+    assert.equal(g.activeId, "x1");
+    assert.equal(g.active, undefined);
+    assert.equal(g.closeActive(), true);
+    assert.deepEqual([g.paneIds, g.activeId], [["x2"], "x2"]);
+    assert.equal(g.closeActive(), true);
+    assert.deepEqual([g.paneIds, g.activeId], [["x2"], "x2"]);
+    assert.deepEqual(
+      f.calls.map((c) => [c.method, c.params.id]),
+      [
+        ["extra.close", "x1"],
+        ["extra.close", "x2"],
+      ],
+    );
+    // 起動し直したあとなど、はじめからターミナルが無いタブ
+    const bare = new TermGroup(
+      f.port,
+      newTermLink,
+      { id: "w1", terms: [], extras, focused: "x2" },
+      () => {},
+    );
+    assert.equal(bare.activeId, "x2");
+  });
+
   it("欄を閉じると extra.close を送り、一覧から消えるまで並べ直さない。Cmd+W も欄を閉じる", () => {
     const f = fakePort();
     f.handlers["extra.close"] = () => ({});

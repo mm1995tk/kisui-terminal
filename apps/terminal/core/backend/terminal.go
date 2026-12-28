@@ -56,6 +56,8 @@ type manager struct {
 
 	mu    sync.Mutex
 	terms map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
+	// warnedShell は、実行できないと警告した [server] shell（shell.go）
+	warnedShell string
 }
 
 // Spec は、kisui serve に差し込むもの。
@@ -71,7 +73,7 @@ func Spec() apphost.TerminalSpec {
 }
 
 func newManager(host apphost.TerminalHost) *manager {
-	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}}
+	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, warnedShell: ""}
 }
 
 // add は、作ったターミナル t を覚えて、本体に見せる形にする。

@@ -109,16 +109,32 @@ func (w *wsManager) addExtra(wsID string, e extraPane) (string, error) {
 	return e.ID, nil
 }
 
-// closeExtra はワークスペースの、ターミナルでない欄 id を忘れる。
+// closeExtra はワークスペースの、ターミナルでない欄 id を忘れる。ワークスペースの最後のペインだったら、ワークスペースも閉じる。
 func (w *wsManager) closeExtra(wsID, id string) {
+	// serve を止めている途中に終わった App の欄は、そのまま残す（次の起動で戻すため。programExited と同じ）
+	if !w.srv.isClosed() {
+		w.forgetExtra(wsID, id)
+	}
+	w.srv.apps.close(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
+}
+
+// forgetExtra は closeExtra の、一覧から外す部分。
+func (w *wsManager) forgetExtra(wsID, id string) {
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	had, left := false, 0
 	w.mu.Lock()
 	if st := w.reg[wsID]; st != nil {
-		is := func(e extraPane) bool { return e.ID == id }
-		st.extras = slices.DeleteFunc(slices.Clone(st.extras), is)
+		had = st.hasExtra(id)
+		st.extras = slices.DeleteFunc(slices.Clone(st.extras), func(e extraPane) bool { return e.ID == id })
+		left = len(st.extras)
 	}
 	w.mu.Unlock()
-	w.recompute()
-	w.srv.apps.close(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
+	if had && left == 0 && len(w.srv.panes.in(wsID)) == 0 {
+		w.closeLocked(wsID)
+		return
+	}
+	w.recomputeLocked()
 }
 
 // openURL は URL u を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる。欄は作らず、browser.open を GUI に通知するだけ

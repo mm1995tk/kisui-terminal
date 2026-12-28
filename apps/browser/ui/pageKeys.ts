@@ -10,6 +10,10 @@ export function releaseScreenKeys(): void {
     document.activeElement.blur();
 }
 
+/** 画面のどこにもキーが無いか。 */
+export const nothingFocused = (): boolean =>
+  document.activeElement === null || document.activeElement === document.body;
+
 /**
  * ページにキーが来た（ページを押した）という、殻の知らせを受けたときに呼ぶ。キーを画面から外して、真を返す。
  * 届くまでの間に、キーが画面（ターミナルなど）に戻っていたら、古い知らせなので、何もせずに偽を返す。

@@ -190,6 +190,11 @@ func (h terminalHost) Log() *slog.Logger { return h.s.log }
 
 func (h terminalHost) Notify(method string, params any) bool { return h.s.notifyOwner(method, params) }
 
+func (h terminalHost) ConfiguredShell() string {
+	_, sh := h.s.machineDefaults()
+	return sh
+}
+
 func (h terminalHost) Exited(id string, old *apphost.Program, exit map[string]any) {
 	// 終わったペインを閉じる。ワークスペースの最後のターミナルだったら、ワークスペース（画面ではターミナルのタブ）を閉じる
 	// （kisui pane open のコマンドのペインは残す）

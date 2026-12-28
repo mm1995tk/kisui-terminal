@@ -44,11 +44,13 @@ export interface HelloParams {
  * "window.run"：window.run（Window に頼む、Pane の中のコマンド。`kisui tab` など）を受けて、window.ran で答えられる。
  * "mic"：mic.start（`kisui arecord`。#717）を受けて、mic.started・mic.data・mic.stopped で答えられる。
  * "app.over"：ターミナルの場所に App を出せる（ExtraPane.over）。
+ * "workspace.noTerminal"：ターミナルの無いワークスペース（Workspace.terms が空）を扱える。
  */
 export const WINDOW_CAPABILITIES: readonly string[] = [
   "window.run",
   "mic",
   "app.over",
+  "workspace.noTerminal",
 ];
 
 export interface HelloResult {

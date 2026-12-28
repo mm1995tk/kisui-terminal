@@ -22,7 +22,7 @@ export interface DetachedPageOs {
   /** ページを隠す（placePage で、また見せる）。 */
   hidePage(tab: string): Promise<void>;
   /**
-   * 案内（リーダーの案内）を、ページを縮めずにページの上に重ねる・やめる（#614）。overlay なら画面をどのページよりも前に出し、そうでなければ
+   * 浮かべるもの（リーダーの案内・右クリックのメニュー・知らせ）を、ページを縮めずにページの上に重ねる・やめる（#614）。overlay なら画面をどのページよりも前に出し、そうでなければ
    * ページを前に出す。重ねられる OS（macOS）では true、ほかは何もせず false（画面は、ページの下の端を上げて避ける）。
    */
   layerPages(overlay: boolean): Promise<boolean>;

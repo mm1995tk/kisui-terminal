@@ -20,7 +20,7 @@ import {
 
 import { T } from "#gui/i18n/index.ts";
 import { samePlace } from "../features/placement.ts";
-import { pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
+import { nothingFocused, pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
 import type { InterceptKey } from "#gui/features/commands/commands.ts";
 import type { BrowserOs } from "../features/os.ts";
 import { isNewTab } from "../features/newTab.ts";
@@ -69,10 +69,6 @@ function placeOf(b: Bounds, zoom: number): Placement {
     pageRadius(),
   );
 }
-
-/** 画面（メインの webview）のどこにもキーが無いか。 */
-const nothingFocused = () =>
-  document.activeElement === null || document.activeElement === document.body;
 
 /** ページを隠している理由。covered は、Dialog などを上に出している。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
 export type HiddenBy = "covered" | "low";

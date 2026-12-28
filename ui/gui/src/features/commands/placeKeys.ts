@@ -82,6 +82,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("← →", T("place.video.seek5"), ["ArrowLeft", "ArrowRight"]),
       row("j l", T("place.video.seek10"), ["j", "l"]),
       row("m", T("place.video.mute"), ["m"]),
+      row("Esc", T("place.video.backTerminal"), ["Escape"]),
       row("?", T("place.row.keyList"), ["?"]),
     ],
   },

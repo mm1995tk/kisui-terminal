@@ -21,14 +21,12 @@ export function PagePane(props: {
   pages: DetachedPages;
   /** この Window にはこのページだけか（Window いっぱいに出す。並べているときは、丸い角と縁の線の内側に置く） */
   alone: () => boolean;
-  /** Dialog の間など、ページを隠すか */
-  covered: () => boolean;
 }): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { id, view, pages } = props;
   let el!: HTMLDivElement;
   const rect = (): Bounds | undefined => {
-    if (view.hidden() || props.covered()) return undefined;
+    if (view.hidden()) return undefined;
     const r = el.getBoundingClientRect();
     const inset = props.alone() ? 0 : PAGE_INSET;
     // ページの問いの帯が出ていれば、ページはその下から
@@ -61,7 +59,7 @@ export function PagePane(props: {
       onMouseDown={view.onFocus}
     >
       <PageGround
-        color={props.covered() ? undefined : pages.ground(id)}
+        color={pages.covered() ? undefined : pages.ground(id)}
         alone={props.alone()}
       />
       <Show when={pages.ask(id)} keyed>
