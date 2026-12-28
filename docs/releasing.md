@@ -12,7 +12,7 @@ kisui-terminal のリリースは、同じコミットの shijimi-editor（shj�
 
 ## Release の説明
 
-GitHub が自動で作る一覧（What's Changed。PR の題・作者・リンク）です。人が書くものはありません。PR の題がそのまま載ります。始まりは、安定版では前の版のタグ、nightly では前の nightly のコミットです。
+GitHub が自動で作る一覧（What's Changed。PR の題・作者・リンク）です。人が書くものはありません。PR の題がそのまま載ります。始まりは、安定版では最後に公開した安定版の Release、nightly では前の nightly のコミットです。
 
 ## 同梱する shj
 

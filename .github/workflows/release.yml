@@ -60,7 +60,8 @@ jobs:
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
       version: ${{ steps.ver.outputs.next }}
-      previous: ${{ steps.ver.outputs.current }}
+      # 最後に公開した kisui-terminal の Release のタグ。まだ無ければ空
+      previous: ${{ steps.previous.outputs.tag }}
       # shj を出さないときは空
       shj_version: ${{ steps.shj.outputs.next }}
     steps:
@@ -105,6 +106,13 @@ jobs:
           done
           git switch -q --detach "$sha"
 
+      # ビルドが落ちてタグだけが残った版（v0.3.0）の変更も次の説明に載るよう、前のタグではなく Latest の Release を見る
+      - name: 最後に公開した版を見つける
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)" >> "$GITHUB_OUTPUT"
+
       - name: 版を上げる
         id: ver
         env:
@@ -137,7 +145,6 @@ jobs:
             echo "::error::Cargo.toml と Cargo.lock の版を $current から $next に書き換えられませんでした"
             exit 1
           fi
-          echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "next=$next" >> "$GITHUB_OUTPUT"
           echo "kisui-terminal $current から $next に上げてリリースする"
 
@@ -217,7 +224,7 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       tag: v${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.sha }}
-      previous: v${{ needs.prepare.outputs.previous }}
+      previous: ${{ needs.prepare.outputs.previous }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN_RELEASE: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN_RELEASE }}
 

@@ -48,7 +48,7 @@ on:
         type: string
         default: ""
       previous:
-        description: "前の版のタグ。説明の PR の一覧は、ここから作る"
+        description: "前に公開した Release のタグ。説明の PR の一覧は、ここから作る。空なら GitHub に任せる"
         type: string
         required: true
     secrets:
@@ -298,7 +298,7 @@ jobs:
           else
             args=(-f tag_name="v$VERSION" -f target_commitish="$REF")
             # 前の版が無ければ（最初の実行・手で消した）、始まりは GitHub に任せる
-            if base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIOUS" --jq .sha); then
+            if [ -n "$PREVIOUS" ] && base=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIOUS" --jq .sha); then
               args+=(-f previous_tag_name="$PREVIOUS")
             else
               base=""
