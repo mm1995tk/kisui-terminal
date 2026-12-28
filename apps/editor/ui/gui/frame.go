@@ -109,7 +109,7 @@ func (s *Session) measure() (room core.Room, side int) {
 	room = core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
 	c.SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
-		PopupPad: popupPad,
+		PopupPad: popupPad, PopupPadCols: popupPadCols,
 	})
 	return room, side
 }
@@ -117,6 +117,12 @@ func (s *Session) measure() (room core.Room, side int) {
 // popupPad is core.Sizes.PopupPad of the window: its frames have more space in
 // them, and its titles and keys have rows higher than those of a text.
 const popupPad = 6
+
+// popupPadCols is core.Sizes.PopupPadCols of the window: the comment editor has
+// 34px of space on each side of its text (.ed-placed and the composer in
+// popups.css), more than 10 cells in all, and a cell more for the cursor at the
+// end of a full row. In a terminal it has 6 cells less than its pane.
+const popupPadCols = 6
 
 // minPart is the least cells of a part of a split.
 const minPart = 10

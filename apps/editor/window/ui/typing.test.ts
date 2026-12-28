@@ -21,7 +21,11 @@ function field() {
       el.dispatchEvent(new Event("blur"));
     },
   });
-  const page: { activeElement: unknown } = { activeElement: el };
+  const page = {
+    activeElement: el as unknown,
+    // 字の幅を測る canvas は無い。全角の字は、どれも同じ幅とみなす
+    createElement: () => ({ getContext: () => null }),
+  };
   Object.assign(globalThis, { document: page });
   const sent: string[] = [];
   const composed: string[] = [];
@@ -95,22 +99,38 @@ describe("Typing", () => {
   it("欄に重ねると、欄の場所と字の見た目で、地を透かして出す", () => {
     const f = field();
     const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
-    f.typing.cover(at, { "line-height": "20px", "letter-spacing": "normal" });
+    f.typing.cover(at, false, { "line-height": "20px" });
     const wide = f.el.style.width;
     f.begin("世界");
     assert.equal(
       f.el.style.cssText,
-      "line-height: 20px; letter-spacing: normal; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent; clip-path: inset(0px 0 0)",
+      "line-height: 20px; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent; clip-path: inset(0px 0 0)",
     );
     assert.equal(f.el.style.width, wide, "幅を、打ちかけの字に合わせない");
+  });
+
+  it("字の間は、本文と桁で折り返す欄では桁にそろえ、1 行の欄では足さない", () => {
+    const f = field();
+    const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
+    const gap = () => f.el.style.letterSpacing;
+    f.typing.moveTo(0, 0, "");
+    f.begin("世界");
+    assert.match(gap()!, /--ed-wide-gap/);
+    f.typing.cover(at, false, {});
+    assert.equal(gap(), "normal");
+    f.typing.cover(at, true, {});
+    assert.match(gap()!, /--ed-wide-gap/);
+    f.el.value = "sekai";
+    f.on("input");
+    assert.equal(gap(), "normal");
   });
 
   it("変換の途中で、欄に重ねた字は欄と一緒に動き、本文の字は動かない", () => {
     const f = field();
     const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
-    f.typing.cover(at, {});
+    f.typing.cover(at, false, {});
     f.begin("世界");
-    f.typing.cover({ ...at, indent: 7 }, {});
+    f.typing.cover({ ...at, indent: 7 }, false, {});
     assert.match(f.el.style.cssText!, /text-indent: 7px/);
     f.typing.settle();
     f.on("compositionend");

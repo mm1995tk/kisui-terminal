@@ -18,6 +18,8 @@ export interface CaretField {
   box: HTMLElement;
   /** 打ちかけの字の始まる所の要素。字の見た目も、これに合わせる */
   start(): HTMLElement;
+  /** 字を桁にそろえて描く欄か */
+  readonly grid: boolean;
 }
 
 /** 打ちかけの字と IME の窓を出す所を、キーを受けているカーソルに合わせる。 */
@@ -66,21 +68,19 @@ export function createCaret(o: {
     const p = caretSpot(at, t.box(), t.surface.seen, o.cell);
     o.typing().moveTo(p.x, p.y, t.surface.groundOf(at.row));
   };
-  const cover = ({ box, start }: CaretField) => {
+  const cover = ({ box, start, grid }: CaretField) => {
     const el = start();
     const [inField, own] = [getComputedStyle(box), getComputedStyle(el)];
     const at = firstLine(el, o.boxOf(el));
     const line = parseFloat(inField.lineHeight) || at.bottom - at.top;
-    // 全角の字の間は、等幅の桁にそろえる欄だけが空ける（.ed-wide）
-    const wide = el.querySelector(".ed-wide");
-    o.typing().cover(fieldSpot(o.boxOf(box), at, box.scrollTop, line), {
+    const spot = fieldSpot(o.boxOf(box), at, box.scrollTop, line);
+    o.typing().cover(spot, grid, {
       // まとめて書く font は、font-kerning を変えた字では空になる
       "font-family": own.fontFamily,
       "font-size": own.fontSize,
       "font-weight": own.fontWeight,
       "font-kerning": own.fontKerning,
       "line-height": `${line}px`,
-      "letter-spacing": wide ? getComputedStyle(wide).letterSpacing : "normal",
       color: own.color,
       "white-space": inField.whiteSpace,
       "overflow-wrap": inField.overflowWrap,

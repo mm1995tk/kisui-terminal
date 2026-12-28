@@ -159,7 +159,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			EditRows:     0,
 			EditorCols:   0,
 			TextCols:     0,
-			DiffBaseCols: 0, PopupPad: 0,
+			DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 		},
 		layout: Layout{
 			SideShown:     false,
