@@ -1,7 +1,7 @@
 import { onMount, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import type { View } from "../features/wire.ts";
+import type { View } from "../../schema/wire.ts";
 import { InSidebar } from "./context.ts";
 import { Shape } from "./Panes.tsx";
 

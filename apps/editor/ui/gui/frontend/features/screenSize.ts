@@ -2,7 +2,7 @@
 
 import { DEFAULT_SHARE, type Shares } from "./borders.ts";
 import type { Cell } from "./geometry.ts";
-import type { Border, ToEditor } from "./wire.ts";
+import type { Border, ToEditor } from "../../schema/wire.ts";
 
 export type SizeMsg = Extract<ToEditor, { t: "size" }>;
 

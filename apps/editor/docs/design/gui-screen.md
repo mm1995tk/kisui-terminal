@@ -1,6 +1,6 @@
 # kisui-terminal の Pane に shj の画面を出す：shj と画面のやりとり
 
-kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui/backend`（Go）、描く側は `ui/gui/frontend/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/backend/wire.go`](../../ui/gui/backend/wire.go) で、TypeScript の型は同じ形を書き写す。`ui/gui/backend/testdata/` の見本を、両方のテストが読む。
+kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `ui/gui/backend`（Go）、描く側は `ui/gui/frontend/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`ui/gui/schema/wire.go`](../../ui/gui/schema/wire.go) で、TypeScript の型（隣の [`wire.ts`](../../ui/gui/schema/wire.ts)）は同じ形を書き写す。`ui/gui/backend/testdata/` の見本を、両方のテストが読む。
 
 見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./ui/gui/backend -run TestScenes -update`）が作る。
 

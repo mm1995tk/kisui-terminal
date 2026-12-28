@@ -7,14 +7,14 @@ import {
   trimEnd,
 } from "../../features/listParts.ts";
 import { listsOf, moreOf } from "../../features/popups.ts";
+import { never } from "../../features/never.ts";
 import {
-  never,
   type About,
   type Grave,
   type ListItem,
   type Popup,
   type TextView,
-} from "../../features/wire.ts";
+} from "../../../schema/wire.ts";
 import { FieldView } from "../FieldView.tsx";
 import { FileIcon, Icon, type IconName } from "../Icon.tsx";
 import { Keys } from "../Keys.tsx";

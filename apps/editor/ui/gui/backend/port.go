@@ -9,6 +9,7 @@ import (
 	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // port.go is what the core asks of its UI: the Session as the core's Port, and
@@ -19,12 +20,12 @@ var _ core.Port = (*Session)(nil)
 // ---- the user's system ----
 
 // WriteClipboard puts text on the clipboard of the machine the window is on.
-func (s *Session) WriteClipboard(text string) { s.tell(textMsg{T: "copy", Text: text}) }
+func (s *Session) WriteClipboard(text string) { s.tell(schema.TextMsg{T: "copy", Text: text}) }
 
 // OpenURL has the window open u, which answers with "opened".
 func (s *Session) OpenURL(u core.URLToOpen) {
 	s.opening = append(s.opening, u)
-	s.tell(textMsg{T: "openUrl", Text: u.URL})
+	s.tell(schema.TextMsg{T: "openUrl", Text: u.URL})
 }
 
 // opened tells the core how the first of the URLs being opened went.
@@ -76,7 +77,7 @@ func (s *Session) StartResize() {
 // ResetPanes has the window put the borders where it does by itself.
 func (s *Session) ResetPanes() {
 	clear(s.size.Borders)
-	s.tell(bordersMsg{T: "borders", Borders: map[core.Border]float64{
+	s.tell(schema.BordersMsg{T: "borders", Borders: map[core.Border]float64{
 		core.BorderSide: 0, core.BorderTree: 0, core.BorderPanes: 0, core.BorderPreview: 0, core.BorderDiff: 0,
 	}})
 }
@@ -151,7 +152,7 @@ func (s *Session) moveBorder(b core.Border, d int) {
 		s.size.Borders = map[core.Border]float64{}
 	}
 	s.size.Borders[b] = min(0.95, max(0.05, share+float64(d)/float64(whole)))
-	s.tell(bordersMsg{T: "borders", Borders: maps.Clone(s.size.Borders)})
+	s.tell(schema.BordersMsg{T: "borders", Borders: maps.Clone(s.size.Borders)})
 }
 
 // defaultShares is where the borders are when the window has not said.
@@ -171,7 +172,7 @@ func (s *Session) share(b core.Border) float64 {
 // closed with the editor, and its keys do not come here.
 
 func (s *Session) terminal(do, text string) {
-	s.tell(terminalMsg{T: "terminal", Do: do, Text: text, Env: core.ReachEnv()})
+	s.tell(schema.TerminalMsg{T: "terminal", Do: do, Text: text, Env: core.ReachEnv()})
 }
 
 // ShowTerm shows the terminal, or hides it.
@@ -220,7 +221,7 @@ func (s *Session) Text(m core.Msg) string { return i18n.Text(m) }
 func (s *Session) ConfigRead(cfg *core.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
 
 // SelectionCopied has the window show a notice.
-func (s *Session) SelectionCopied() { s.tell(copiedMsg{T: "copied"}) }
+func (s *Session) SelectionCopied() { s.tell(schema.CopiedMsg{T: "copied"}) }
 
 // ---- the effects ----
 

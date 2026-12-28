@@ -19,6 +19,7 @@
     "apps/browser",
     "apps/db",
     "apps/editor/ui/gui/frontend",
+    "apps/editor/ui/gui/schema",
     "apps/media",
     "apps/terminal",
     "ui-kit",

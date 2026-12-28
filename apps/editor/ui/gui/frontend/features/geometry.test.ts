@@ -15,7 +15,7 @@ import {
   spot,
   thumb,
 } from "./geometry.ts";
-import type { Edit } from "./wire.ts";
+import type { Edit } from "../../schema/wire.ts";
 
 const edit: Edit = {
   row: 5,

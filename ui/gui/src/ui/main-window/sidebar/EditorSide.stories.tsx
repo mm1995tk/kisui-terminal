@@ -11,10 +11,7 @@ import type { PaneContent } from "../../../panes/app.ts";
 import { editing } from "#apps/editor/ui/gui/frontend/ui/editorScenes.ts";
 import { EditorView } from "#apps/editor/ui/gui/frontend/ui/EditorView.tsx";
 import { fakeEditor } from "#apps/editor/ui/gui/frontend/ui/fakeEditor.ts";
-import type {
-  TreeNode,
-  View,
-} from "#apps/editor/ui/gui/frontend/features/wire.ts";
+import type { TreeNode, View } from "#apps/editor/ui/gui/schema/wire.ts";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
 import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
 import { MainWindowLayout } from "../layout.tsx";

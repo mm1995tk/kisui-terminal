@@ -9,7 +9,7 @@ import type {
   Span,
   TextView,
   View,
-} from "./wire.ts";
+} from "../../schema/wire.ts";
 
 /** ポップアップの外を押したとき、その押したことを下の画面にも渡すか。渡さないものは、答えるまで画面を触らせない。 */
 export function pressesThrough(name: PopupName): boolean {

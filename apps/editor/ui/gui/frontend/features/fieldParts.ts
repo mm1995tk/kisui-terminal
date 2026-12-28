@@ -1,4 +1,4 @@
-import type { Field } from "./wire.ts";
+import type { Field } from "../../schema/wire.ts";
 
 /** かな漢字変換の、打ちかけの字。 */
 export interface Typed {

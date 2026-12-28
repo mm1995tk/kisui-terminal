@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import type { Popup, PopupName } from "../../features/wire.ts";
+import type { Popup, PopupName } from "../../../schema/wire.ts";
 import { Completion, Signature } from "./Completion.tsx";
 import { Find } from "./Find.tsx";
 import { Hover } from "./Hover.tsx";

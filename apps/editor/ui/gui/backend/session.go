@@ -7,7 +7,7 @@
 // It draws nothing: it says what is on the screen as the shapes of core.Screen and
 // core.Popups, one JSON message a line, to a window that draws them and keeps the
 // scroll itself, and hears from it the keys and the pointer. docs/design/gui-screen.md has the
-// rules of the two, and wire.go the messages.
+// rules of the two, and ui/gui/schema the messages.
 package backend
 
 import (
@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // Host is what a session tells the program that runs it.
@@ -52,7 +53,7 @@ type Session struct {
 	events chan func()
 	over   chan struct{} // closed when the loop has ended
 
-	size    request // the last "size"
+	size    schema.Request // the last "size"
 	layout  core.Layout
 	focused bool // the pane has the keys
 	split   bool // the window shows two panes
@@ -122,7 +123,7 @@ func serve(open func(*Session) (*core.Core, error), in io.Reader, out io.Writer,
 }
 
 func newSession(host Host) *Session {
-	var unknown request // nothing is known of the window yet
+	var unknown schema.Request // nothing is known of the window yet
 	session := Session{
 		core:    nil,
 		host:    host,
@@ -231,7 +232,7 @@ func (s *Session) read(in io.Reader) error {
 	for {
 		b, err := r.ReadBytes('\n')
 		if len(b) > 1 {
-			var m request
+			var m schema.Request
 			if json.Unmarshal(b, &m) == nil {
 				s.post(func() { s.handle(m) })
 			}

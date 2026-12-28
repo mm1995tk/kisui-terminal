@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 
 import { textOf } from "../features/listParts.ts";
-import type { Bar } from "../features/wire.ts";
+import type { Bar } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { Icon } from "./Icon.tsx";
 import { colorOf } from "./spans.ts";

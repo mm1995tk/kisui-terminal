@@ -1,6 +1,9 @@
 package backend
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
+)
 
 // field.go is what the session of a field (internal/core/field.go) says to the window and
 // hears from it besides what every session does.
@@ -9,21 +12,21 @@ var _ core.FieldHost = (*Session)(nil)
 
 // fieldTold is the text of the field that the window has.
 type fieldTold struct {
-	n   int // of the last text the window gave (fieldTextMsg.N)
+	n   int // of the last text the window gave (schema.FieldTextMsg.N)
 	tab *core.Tab
 	ver int
 }
 
 // FieldComplete asks the window what can be typed.
 func (s *Session) FieldComplete(n int, text string, at int, explicit bool) {
-	s.tell(fieldCompleteMsg{T: "fieldComplete", N: n, Text: text, At: at, Explicit: explicit})
+	s.tell(schema.FieldCompleteMsg{T: "fieldComplete", N: n, Text: text, At: at, Explicit: explicit})
 }
 
 // FieldEscaped tells the window of an Esc that is not for the field.
-func (s *Session) FieldEscaped() { s.tell(fieldEscapedMsg{T: "fieldEscaped"}) }
+func (s *Session) FieldEscaped() { s.tell(schema.FieldEscapedMsg{T: "fieldEscaped"}) }
 
 // forField does what the message m asks of a field.
-func (s *Session) forField(m request) []core.Effect {
+func (s *Session) forField(m schema.Request) []core.Effect {
 	c := s.core
 	switch m.T {
 	case "fieldStart":
@@ -35,7 +38,7 @@ func (s *Session) forField(m request) []core.Effect {
 	case "fieldPick":
 		text, _, _ := c.FieldText()
 		from, to := c.FieldPicked()
-		s.tell(fieldPickedMsg{T: "fieldPicked", N: m.N, Text: text, From: from, To: to})
+		s.tell(schema.FieldPickedMsg{T: "fieldPicked", N: m.N, Text: text, From: from, To: to})
 	case "fieldOffer":
 		items := make([]core.FieldItem, len(m.Items))
 		for i, it := range m.Items {
@@ -60,5 +63,5 @@ func (s *Session) tellField() {
 		return
 	}
 	s.took(s.field.n)
-	s.tell(fieldTextMsg{T: "fieldText", N: s.field.n, Text: text})
+	s.tell(schema.FieldTextMsg{T: "fieldText", N: s.field.n, Text: text})
 }

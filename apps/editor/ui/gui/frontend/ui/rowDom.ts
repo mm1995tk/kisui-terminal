@@ -4,7 +4,7 @@
 import { spansWidth } from "../features/cells.ts";
 import { guideOn, numberOf, type Cell } from "../features/geometry.ts";
 import type { Row } from "../features/store.ts";
-import type { DiffSide, Edit, Line, Mark } from "../features/wire.ts";
+import type { DiffSide, Edit, Line, Mark } from "../../schema/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { colorOf, type SpanMaker } from "./spans.ts";
 

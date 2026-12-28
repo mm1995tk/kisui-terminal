@@ -2,7 +2,7 @@
 // （cloneNode）組み立てる。
 
 import { apart, runsOf, type Run } from "../features/cells.ts";
-import type { Span } from "../features/wire.ts";
+import type { Span } from "../../schema/wire.ts";
 import { inCols, isOddWidth } from "./cellSize.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import type { Popup, ToEditor } from "../features/wire.ts";
+import type { Popup, ToEditor } from "../../schema/wire.ts";
 import { pressed } from "./press.ts";
 
 const FIND: Popup = { name: "find", at: { kind: "place", place: "head" } };

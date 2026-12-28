@@ -25,7 +25,7 @@ import type {
   ScrollAsk,
 } from "../features/store.ts";
 import { TextScroll, type SavedScroll } from "../features/textScroll.ts";
-import type { Line, Place, TextView, ToEditor } from "../features/wire.ts";
+import type { Line, Place, TextView, ToEditor } from "../../schema/wire.ts";
 import { ChunkRows } from "./chunkRows.ts";
 import { inCols } from "./cellSize.ts";
 import {

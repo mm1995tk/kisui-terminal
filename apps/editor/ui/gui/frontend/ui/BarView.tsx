@@ -7,7 +7,7 @@ import {
 } from "solid-js";
 
 import { fitBar } from "../features/bar.ts";
-import type { Bar } from "../features/wire.ts";
+import type { Bar } from "../../schema/wire.ts";
 import { useEditorUi } from "./context.ts";
 import { Spans } from "./Spans.tsx";
 import { colorOf } from "./spans.ts";

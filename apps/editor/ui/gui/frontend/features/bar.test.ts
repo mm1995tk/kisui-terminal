@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { fitBar } from "./bar.ts";
-import type { Bar } from "./wire.ts";
+import type { Bar } from "../../schema/wire.ts";
 
 const text = (b: Bar, w: number) => {
   const { left, right } = fitBar(b, w);

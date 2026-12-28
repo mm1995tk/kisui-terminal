@@ -6,7 +6,7 @@ import {
   type Box,
   type Cell,
 } from "../features/geometry.ts";
-import type { TextView } from "../features/wire.ts";
+import type { TextView } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 import type { Typing } from "./typing.ts";
 

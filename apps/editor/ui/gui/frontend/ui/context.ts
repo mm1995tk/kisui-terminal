@@ -7,7 +7,7 @@ import type { FieldLink } from "../features/fieldLink.ts";
 import type { Box, Cell } from "../features/geometry.ts";
 import type { EditorStore } from "../features/store.ts";
 import type { SavedScroll } from "../features/textScroll.ts";
-import type { Border, Hint, ToEditor } from "../features/wire.ts";
+import type { Border, Hint, ToEditor } from "../../schema/wire.ts";
 import type { CaretField } from "./createCaret.ts";
 import type { SpanMaker } from "./spans.ts";
 import type { TextSurface } from "./textSurface.ts";

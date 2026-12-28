@@ -1,7 +1,7 @@
 // 名前の行（TitleLine）に並べるものを、押せるものごとにまとめる。コピーの印とファイル名は、1 つのボタンとして押せて、
 // マウスを乗せると一緒に光るように、shj は同じ操作を持つ Span を続けて送る。
 
-import type { Span } from "./wire.ts";
+import type { Span } from "../../schema/wire.ts";
 
 /** 並べるもの 1 つ。 */
 export interface TitleItem {

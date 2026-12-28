@@ -4,7 +4,7 @@ import type { AppPort, CloseAnswer } from "#gui/features/apps/port.ts";
 import { CloseAsk } from "../features/closeAsk.ts";
 import { FrameBatch } from "../features/frameBatch.ts";
 import { SendQueue } from "../features/sendQueue.ts";
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 import { onNextFrame } from "./nextFrame.ts";
 
 /** 動いている shj とのやりとり。 */

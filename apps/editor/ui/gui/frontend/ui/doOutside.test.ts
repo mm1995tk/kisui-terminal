@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 import type { Outside } from "../features/store.ts";
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 import { doOutside } from "./doOutside.ts";
 
 it("URL を開いた結果と、ターミナルに断られた理由を、shj に知らせる", async () => {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // A field of a line that sameLine forgets would leave an old line in the window.
@@ -59,7 +60,7 @@ func TestMovingTheCursorMakesNoLine(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": strings.Repeat("a line\n", 60)})
 	s := newTestSession(t, dir, dir+"/a.txt")
 	s.frame()
-	line := func() *span { return &s.texts["0.text"].made.rows[5].out.Spans[0] }
+	line := func() *schema.Span { return &s.texts["0.text"].made.rows[5].out.Spans[0] }
 	was := line()
 	press(s, "j", "l")
 	s.frame()

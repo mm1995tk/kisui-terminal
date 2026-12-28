@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // made is the lines of a text as the last frame made them, each with what it was
@@ -19,19 +20,19 @@ type made struct {
 type madeLine struct {
 	src   core.PaneLine
 	found []core.TextFound
-	out   line
+	out   schema.Line
 	held  heldRow
 }
 
 // lines is the lines of v, a text of the panes that is edited, from the row from on.
-func (m *made) lines(lm lineMaker, v core.Text) ([]line, []heldRow) {
+func (m *made) lines(lm lineMaker, v core.Text) ([]schema.Line, []heldRow) {
 	was := *m
 	if was.side != v.Side {
 		was.rows = nil
 	}
 	moved := v.From - was.from // where a row was, less where it is
 	*m = made{side: v.Side, from: v.From, rows: make([]madeLine, len(v.Lines))}
-	lines, rows := make([]line, len(v.Lines)), make([]heldRow, len(v.Lines))
+	lines, rows := make([]schema.Line, len(v.Lines)), make([]heldRow, len(v.Lines))
 	for i, l := range v.Lines {
 		found := v.Edit.FoundOn(l, v.Side)
 		again := false

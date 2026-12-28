@@ -2,7 +2,7 @@
 // タブは shj が空白に直してから渡すので、ここには来ない。
 
 import widths from "../../../../internal/core/internal/base/cells/widths.json" with { type: "json" };
-import type { Span } from "./wire.ts";
+import type { Span } from "../../schema/wire.ts";
 
 /**
  * 区間の種類。

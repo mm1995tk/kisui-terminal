@@ -18,7 +18,7 @@ import { planDraw } from "../features/drawPlan.ts";
 import { nodeMenu } from "../features/nodeMenu.ts";
 import { rowAt } from "../features/rowAt.ts";
 import { stickyRows, type Sticky } from "../features/sticky.ts";
-import type { Slice, Span, TreeNode, TreeView } from "../features/wire.ts";
+import type { Slice, Span, TreeNode, TreeView } from "../../schema/wire.ts";
 import { BarView } from "./BarView.tsx";
 import { ChunkRows } from "./chunkRows.ts";
 import { inCols } from "./cellSize.ts";

@@ -5,7 +5,8 @@ import type {
   TextFieldOffer,
   TextFieldPicked,
 } from "#gui/features/apps/textField.ts";
-import { never, type FromField, type ToEditor } from "./wire.ts";
+import { never } from "./never.ts";
+import { type FromField, type ToEditor } from "../../schema/wire.ts";
 
 /** 欄を使う App の側。 */
 export interface FieldOwner {

@@ -1,11 +1,14 @@
-package backend
+// Package schema is the messages of a session of the GUI, as they are on the wire:
+// what the back end (ui/gui/backend) and the window (ui/gui/frontend) say to each
+// other. wire.go is the types in Go and wire.ts the same ones in TypeScript, both
+// written by hand: a change to one goes in the other too.
+//
+// docs/design/gui-screen.md (of apps/editor) says what each message means and in
+// which order they come.
+package schema
 
 import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 
-// The messages of a session, as they are on the wire. docs/design/gui-screen.md (of apps/editor)
-// says what each one means and in which order they come; the window has the
-// same types in ui/gui/frontend/features/wire.ts.
-//
 // Every place is in cells and display rows, never in runes of a line: the
 // window knows neither the tabs nor the widths of the characters. Every word
 // is translated, and its control characters are signs.
@@ -16,35 +19,35 @@ const Version = 1
 
 // ---- to the window ----
 
-// helloMsg is the first message, and the first after every attach.
-type helloMsg struct {
+// HelloMsg is the first message, and the first after every attach.
+type HelloMsg struct {
 	T string `json:"t"` // hello
 	V int    `json:"v"`
 }
 
-// colorsMsg is the colors of the theme by the names that the other messages use.
-type colorsMsg struct {
+// ColorsMsg is the colors of the theme by the names that the other messages use.
+type ColorsMsg struct {
 	T      string                `json:"t"` // colors
 	Colors map[core.Style]string `json:"colors"`
 }
 
-// barsMsg is the rows above (head) or below (foot) everything else.
-type barsMsg struct {
+// BarsMsg is the rows above (head) or below (foot) everything else.
+type BarsMsg struct {
 	T    string `json:"t"` // head, foot
-	Bars []bar  `json:"bars"`
+	Bars []Bar  `json:"bars"`
 }
 
-// footMsg is what is below everything: Bars, and the same in parts, which a window
+// FootMsg is what is below everything: Bars, and the same in parts, which a window
 // that has something of its own for each of them shows in place of the bars.
-type footMsg struct {
+type FootMsg struct {
 	T      string `json:"t"` // foot
-	Bars   []bar  `json:"bars"`
-	Keys   []hint `json:"keys,omitempty"` // the row of keys (diff mode)
-	Status status `json:"status"`
+	Bars   []Bar  `json:"bars"`
+	Keys   []Hint `json:"keys,omitempty"` // the row of keys (diff mode)
+	Status Status `json:"status"`
 }
 
-// status is the status line. A question asked there is the popup confirm.
-type status struct {
+// Status is the status line. A question asked there is the popup confirm.
+type Status struct {
 	Mode     string     `json:"mode,omitempty"`
 	Color    core.Style `json:"color,omitempty"`   // of the mode
 	Pending  string     `json:"pending,omitempty"` // the keys typed so far
@@ -55,68 +58,68 @@ type status struct {
 	Warnings int        `json:"warnings,omitempty"`
 	Msg      string     `json:"msg,omitempty"`
 	Err      bool       `json:"err,omitempty"`   // Msg is an error
-	Keys     []hint     `json:"keys,omitempty"`  // in place of Msg
+	Keys     []Hint     `json:"keys,omitempty"`  // in place of Msg
 	Facts    []string   `json:"facts,omitempty"` // at the right end
 }
 
-// hint is a key and the name of what it does.
-type hint struct {
+// Hint is a key and the name of what it does.
+type Hint struct {
 	Key  string `json:"key,omitempty"`
 	Name string `json:"name"`
 }
 
-// viewMsg is the side bar (side; null when it is not shown) or the panes (main).
-type viewMsg struct {
+// ViewMsg is the side bar (side; null when it is not shown) or the panes (main).
+type ViewMsg struct {
 	T    string `json:"t"` // side, main
 	View any    `json:"view"`
 }
 
-// popupsMsg is what is over the panes, from the bottom to the top.
-type popupsMsg struct {
+// PopupsMsg is what is over the panes, from the bottom to the top.
+type PopupsMsg struct {
 	T      string  `json:"t"` // popups
-	Popups []popup `json:"popups"`
+	Popups []Popup `json:"popups"`
 }
 
-// linesMsg is the lines the window holds of the text Key from now on: Parts, one
+// LinesMsg is the lines the window holds of the text Key from now on: Parts, one
 // after another, are the rows from From on. Total is all the rows of the text,
 // and Wide the cells of the widest line seen so far.
-type linesMsg struct {
+type LinesMsg struct {
 	T     string     `json:"t"` // lines
 	Key   string     `json:"key"`
 	ID    string     `json:"id"`
 	Total int        `json:"total"`
 	Wide  int        `json:"wide"`
 	From  int        `json:"from"`
-	Parts []linePart `json:"parts"`
+	Parts []LinePart `json:"parts"`
 }
 
-// linePart is new lines, or N of the rows the window holds already, from the
+// LinePart is new lines, or N of the rows the window holds already, from the
 // row that was Row: they are the same but for their number, which is Shift more.
-type linePart struct {
-	Lines []line `json:"lines,omitempty"`
+type LinePart struct {
+	Lines []Line `json:"lines,omitempty"`
 	Row   int    `json:"row,omitempty"`
 	N     int    `json:"n,omitempty"`
 	Shift int    `json:"shift,omitempty"`
 }
 
-// nodesMsg is the nodes of the tree Key from now on, all of them, as linesMsg
+// NodesMsg is the nodes of the tree Key from now on, all of them, as LinesMsg
 // has the lines of a text.
-type nodesMsg struct {
+type NodesMsg struct {
 	T     string     `json:"t"` // nodes
 	Key   string     `json:"key"`
-	Parts []nodePart `json:"parts"`
+	Parts []NodePart `json:"parts"`
 }
 
-type nodePart struct {
-	Nodes []treeNode `json:"nodes,omitempty"`
+type NodePart struct {
+	Nodes []TreeNode `json:"nodes,omitempty"`
 	Row   int        `json:"row,omitempty"`
 	N     int        `json:"n,omitempty"`
 }
 
-// scrollMsg asks the window to scroll the text Key to the row Top and the column Left.
+// ScrollMsg asks the window to scroll the text Key to the row Top and the column Left.
 // N counts these messages of the session, from 1; the window gives it back in
-// view (request.N).
-type scrollMsg struct {
+// view (Request.N).
+type ScrollMsg struct {
 	T    string `json:"t"` // scroll
 	Key  string `json:"key"`
 	Top  int    `json:"top"`
@@ -124,38 +127,38 @@ type scrollMsg struct {
 	N    int    `json:"n"`
 }
 
-// bordersMsg asks the window to move the borders to these shares of their first
+// BordersMsg asks the window to move the borders to these shares of their first
 // parts (0: where the window puts it by itself): the person moves them with the
 // keys. The window answers with a size.
-type bordersMsg struct {
+type BordersMsg struct {
 	T       string                  `json:"t"` // borders
 	Borders map[core.Border]float64 `json:"borders"`
 }
 
-// showSideMsg says that the person moved the keys into the side bar: a window
+// ShowSideMsg says that the person moved the keys into the side bar: a window
 // that has it out of sight shows it.
-type showSideMsg struct {
+type ShowSideMsg struct {
 	T string `json:"t"` // showSide
 }
 
-// copiedMsg says that text selected with the pointer was copied, for a notice.
-type copiedMsg struct {
+// CopiedMsg says that text selected with the pointer was copied, for a notice.
+type CopiedMsg struct {
 	T string `json:"t"` // copied
 }
 
-// fieldTextMsg is the text of a field (internal/core/field.go), each time it changes. N is
+// FieldTextMsg is the text of a field (internal/core/field.go), each time it changes. N is
 // that of the last fieldSet or fieldStart the text has: one with an older N is
 // from before it.
-type fieldTextMsg struct {
+type FieldTextMsg struct {
 	T    string `json:"t"` // fieldText
 	N    int    `json:"n"`
 	Text string `json:"text"`
 }
 
-// fieldCompleteMsg asks what can be typed at the offset At of Text; fieldOffer
+// FieldCompleteMsg asks what can be typed at the offset At of Text; fieldOffer
 // answers with the same N. Offsets are UTF-16 units. Explicit is set when the
 // person asked for it.
-type fieldCompleteMsg struct {
+type FieldCompleteMsg struct {
 	T        string `json:"t"` // fieldComplete
 	N        int    `json:"n"`
 	Text     string `json:"text"`
@@ -163,9 +166,9 @@ type fieldCompleteMsg struct {
 	Explicit bool   `json:"explicit,omitempty"`
 }
 
-// fieldPickedMsg answers a fieldPick with the same N: Text, and the part of it the
+// FieldPickedMsg answers a fieldPick with the same N: Text, and the part of it the
 // person picked, or the place of the cursor twice when there is none.
-type fieldPickedMsg struct {
+type FieldPickedMsg struct {
 	T    string `json:"t"` // fieldPicked
 	N    int    `json:"n"`
 	Text string `json:"text"`
@@ -173,45 +176,45 @@ type fieldPickedMsg struct {
 	To   int    `json:"to"`
 }
 
-// fieldEscapedMsg says that Esc was pressed with nothing left to close or leave.
-type fieldEscapedMsg struct {
+// FieldEscapedMsg says that Esc was pressed with nothing left to close or leave.
+type FieldEscapedMsg struct {
 	T string `json:"t"` // fieldEscaped
 }
 
-// askingMsg answers every close that does not end the editor at once: the person
+// AskingMsg answers every close that does not end the editor at once: the person
 // is being asked. A window that hears nothing takes the editor for one that hangs.
-type askingMsg struct {
+type AskingMsg struct {
 	T string `json:"t"` // asking
 }
 
-// textMsg is text for something outside the screen: for the clipboard (copy),
+// TextMsg is text for something outside the screen: for the clipboard (copy),
 // or an address to open in a browser (openUrl).
-type textMsg struct {
+type TextMsg struct {
 	T    string `json:"t"` // copy, openUrl
 	Text string `json:"text"`
 }
 
-// titleMsg is what the pane is called: the file being edited, and the folder.
-type titleMsg struct {
+// TitleMsg is what the pane is called: the file being edited, and the folder.
+type TitleMsg struct {
 	T      string `json:"t"` // title
 	Path   string `json:"path"`
 	Dirty  bool   `json:"dirty"`
 	Folder string `json:"folder"` // the name of the folder of the file tree
 }
 
-// imageMsg answers a blobMsg: the image as a PNG in base64, "" when there is none.
-type imageMsg struct {
+// ImageMsg answers a blobMsg: the image as a PNG in base64, "" when there is none.
+type ImageMsg struct {
 	T    string `json:"t"` // image
 	Blob string `json:"blob"`
 	Data string `json:"data"`
 }
 
-// terminalMsg is something to do with the terminal beside the editor: show it
+// TerminalMsg is something to do with the terminal beside the editor: show it
 // or hide it (toggle), type Text there and run it (run) or only type it (paste),
 // or take its shell to the folder Text (cd), which the window refuses with
 // terminalFailed while another program runs there.
 // Env ("NAME=value") is for a terminal that is made for this.
-type terminalMsg struct {
+type TerminalMsg struct {
 	T    string   `json:"t"`  // terminal
 	Do   string   `json:"do"` // toggle, show, hide, run, paste, cd
 	Text string   `json:"text,omitempty"`
@@ -220,8 +223,8 @@ type terminalMsg struct {
 
 // ---- the shapes ----
 
-// span is text in one look. Colors are names of the theme, or "#rrggbb".
-type span struct {
+// Span is text in one look. Colors are names of the theme, or "#rrggbb".
+type Span struct {
 	Text      string     `json:"s"`
 	W         int        `json:"w,omitempty"` // the cells of Text, when they are not what the window counts (widths.json)
 	Fg        core.Style `json:"fg,omitempty"`
@@ -234,53 +237,53 @@ type span struct {
 	Do        string     `json:"do,omitempty"`  // what a press does (an actionMsg)
 }
 
-// bar is a row with something at each end. It gives way as core.Bar says.
-type bar struct {
-	Left   []span     `json:"left"`
-	Short  []span     `json:"short,omitempty"`
-	Tail   []span     `json:"tail,omitempty"`
-	Right  []span     `json:"right,omitempty"`
+// Bar is a row with something at each end. It gives way as core.Bar says.
+type Bar struct {
+	Left   []Span     `json:"left"`
+	Short  []Span     `json:"short,omitempty"`
+	Tail   []Span     `json:"tail,omitempty"`
+	Right  []Span     `json:"right,omitempty"`
 	Bg     core.Style `json:"bg"`
 	Shrink int        `json:"shrink"`
 	Give   core.Give  `json:"give,omitempty"`
-	Keys   []hint     `json:"keys,omitempty"`   // the same as Right, when that is keys
-	Choice *choice    `json:"choice,omitempty"` // the same as Right, when that is a button that switches
+	Keys   []Hint     `json:"keys,omitempty"`   // the same as Right, when that is keys
+	Choice *Choice    `json:"choice,omitempty"` // the same as Right, when that is a button that switches
 }
 
-// choice is names of which one, On, is chosen. A press is Do, whichever name it is on.
-type choice struct {
+// Choice is names of which one, On, is chosen. A press is Do, whichever name it is on.
+type Choice struct {
 	Names []string `json:"names"`
 	On    int      `json:"on"`
 	Do    string   `json:"do"`
 }
 
-// textView is a text. In the panes its lines come apart (linesMsg, by Key), and
+// TextView is a text. In the panes its lines come apart (LinesMsg, by Key), and
 // in a popup, which has no Key, they are here: Total of them, those from Top on.
-type textView struct {
+type TextView struct {
 	Kind   string        `json:"kind"` // text
 	Key    string        `json:"key,omitempty"`
 	ID     string        `json:"id"`
-	Head   *bar          `json:"head,omitempty"`
-	Edit   *edit         `json:"edit,omitempty"`
+	Head   *Bar          `json:"head,omitempty"`
+	Edit   *Edit         `json:"edit,omitempty"`
 	Side   core.DiffSide `json:"side,omitempty"`
 	Dim    bool          `json:"dim,omitempty"`
-	Bar    *scroll       `json:"bar,omitempty"`
+	Bar    *Scroll       `json:"bar,omitempty"`
 	Top    int           `json:"top,omitempty"`
 	Total  int           `json:"total,omitempty"`
 	Cols   int           `json:"cols,omitempty"` // the cells it is laid out for (in a popup)
-	Lines  []line        `json:"lines,omitempty"`
-	Images []image       `json:"images,omitempty"`
-	Start  *start        `json:"start,omitempty"` // the same as the lines, on the screen before a file is open
+	Lines  []Line        `json:"lines,omitempty"`
+	Images []Image       `json:"images,omitempty"`
+	Start  *Start        `json:"start,omitempty"` // the same as the lines, on the screen before a file is open
 }
 
-// start is the screen before a file is open: a name, and the keys to begin with.
-type start struct {
+// Start is the screen before a file is open: a name, and the keys to begin with.
+type Start struct {
 	Title string `json:"title"`
-	Keys  []hint `json:"keys"`
+	Keys  []Hint `json:"keys"`
 }
 
-// edit is what a text with line numbers and cursors has besides its lines.
-type edit struct {
+// Edit is what a text with line numbers and cursors has besides its lines.
+type Edit struct {
 	Row      int        `json:"row"`     // the row of the cursor's line; -1 when it has none
 	No       int        `json:"no"`      // the number of that line, from which relative numbers count
 	Lit      bool       `json:"lit"`     // the row is lighter
@@ -288,43 +291,43 @@ type edit struct {
 	Relative bool       `json:"relative,omitempty"`
 	Numbers  int        `json:"numbers"` // the greatest number, which decides the width of the numbers
 	Color    core.Style `json:"color"`   // of the cursors
-	Cursors  []cell     `json:"cursors"` // the main one first
-	Selected []area     `json:"selected,omitempty"`
+	Cursors  []Cell     `json:"cursors"` // the main one first
+	Selected []Area     `json:"selected,omitempty"`
 }
 
-// cell is a character: its row, its first column and its width.
-type cell struct {
+// Cell is a character: its row, its first column and its width.
+type Cell struct {
 	Row int `json:"row"`
 	Col int `json:"col"`
 	W   int `json:"w"`
 }
 
-// area is a run of text, from a cell up to another that is not in it.
-type area struct {
-	From point `json:"from"`
-	To   point `json:"to"`
+// Area is a run of text, from a cell up to another that is not in it.
+type Area struct {
+	From Point `json:"from"`
+	To   Point `json:"to"`
 }
 
-// point is a cell of a text.
-type point struct {
+// Point is a cell of a text.
+type Point struct {
 	Row int `json:"row"`
 	Col int `json:"col"`
 }
 
-// scroll is the marks on the scroll bar of a text.
-type scroll struct {
-	Marks []stripe `json:"marks,omitempty"`
+// Scroll is the marks on the scroll bar of a text.
+type Scroll struct {
+	Marks []Stripe `json:"marks,omitempty"`
 	Dim   bool     `json:"dim,omitempty"`
 }
 
-type stripe struct {
+type Stripe struct {
 	From int           `json:"from"`
 	To   int           `json:"to"`
 	Kind core.MarkKind `json:"kind"`
 }
 
-// image is a picture over the rows of a text. W and H are its pixels.
-type image struct {
+// Image is a picture over the rows of a text. W and H are its pixels.
+type Image struct {
 	Row  int    `json:"row"`
 	Rows int    `json:"rows"`
 	Col  int    `json:"col"`
@@ -333,41 +336,41 @@ type image struct {
 	H    int    `json:"h"`
 }
 
-// line is a row of a text. Ranges are pairs of columns, the second not in it.
-type line struct {
+// Line is a row of a text. Ranges are pairs of columns, the second not in it.
+type Line struct {
 	No     int        `json:"no"`          // the number of the line, from 0; -1 on a row with none
 	W      int        `json:"w"`           // cells of the text
-	Spans  []span     `json:"t,omitempty"` // the text
+	Spans  []Span     `json:"t,omitempty"` // the text
 	Bg     core.Style `json:"bg,omitempty"`
-	Sign   *sign      `json:"sign,omitempty"` // left of the number
+	Sign   *Sign      `json:"sign,omitempty"` // left of the number
 	Guides []int      `json:"g,omitempty"`    // the columns with an indent guide
 	Bright []int      `json:"gb,omitempty"`   // those of the block of the cursor
-	Marked []mark     `json:"m,omitempty"`    // backgrounds of parts of the text, from the bottom to the top
-	Under  []mark     `json:"ul,omitempty"`   // underlines
-	After  *span      `json:"after,omitempty"`
-	Right  []span     `json:"right,omitempty"` // at the right end
+	Marked []Mark     `json:"m,omitempty"`    // backgrounds of parts of the text, from the bottom to the top
+	Under  []Mark     `json:"ul,omitempty"`   // underlines
+	After  *Span      `json:"after,omitempty"`
+	Right  []Span     `json:"right,omitempty"` // at the right end
 	Rule   bool       `json:"rule,omitempty"`  // a line across the width
 	Note   string     `json:"note,omitempty"`  // the row is a note on the line above it
 	Cut    bool       `json:"cut,omitempty"`   // the end of the line is left out
 	Fixed  bool       `json:"fixed,omitempty"` // the number is No + 1 also among relative ones
 }
 
-type sign struct {
+type Sign struct {
 	Text  string     `json:"s"`
 	Color core.Style `json:"fg"`
 }
 
-type mark struct {
+type Mark struct {
 	From  int        `json:"from"`
 	To    int        `json:"to"`
 	Color core.Style `json:"c"`
 }
 
-// treeView is nested items. The items come apart (nodesMsg, by Key).
-type treeView struct {
+// TreeView is nested items. The items come apart (NodesMsg, by Key).
+type TreeView struct {
 	Kind    string    `json:"kind"` // tree
 	Key     string    `json:"key"`
-	Head    *bar      `json:"head,omitempty"`
+	Head    *Bar      `json:"head,omitempty"`
 	Focused bool      `json:"focused"`
 	Guides  bool      `json:"guides,omitempty"`
 	Glyphs  bool      `json:"glyphs,omitempty"`
@@ -376,22 +379,22 @@ type treeView struct {
 	Menu    bool      `json:"menu,omitempty"` // its nodes are files and folders, which nodeDo is for
 }
 
-type treeNode struct {
+type TreeNode struct {
 	Depth    int       `json:"depth"`
 	Fold     core.Fold `json:"fold,omitempty"`
-	Mark     *span     `json:"mark,omitempty"`
-	Icon     *span     `json:"icon,omitempty"`
-	Label    span      `json:"label"`
-	Right    []span    `json:"right,omitempty"`
+	Mark     *Span     `json:"mark,omitempty"`
+	Icon     *Span     `json:"icon,omitempty"`
+	Label    Span      `json:"label"`
+	Right    []Span    `json:"right,omitempty"`
 	Selected bool      `json:"selected,omitempty"`
 	Current  bool      `json:"current,omitempty"`
 	ID       string    `json:"id,omitempty"` // which node it is, for nodeDo
 }
 
-// splitView is a place in two. The window keeps where the border is, by its name.
-type splitView struct {
+// SplitView is a place in two. The window keeps where the border is, by its name.
+type SplitView struct {
 	Kind   string      `json:"kind"` // split
-	Head   *bar        `json:"head,omitempty"`
+	Head   *Bar        `json:"head,omitempty"`
 	Border core.Border `json:"border"`
 	Down   bool        `json:"down,omitempty"` // one above the other
 	First  any         `json:"first"`
@@ -399,10 +402,10 @@ type splitView struct {
 	Active int         `json:"active"`
 }
 
-// listView is items to pick from, or to read.
-type listView struct {
+// ListView is items to pick from, or to read.
+type ListView struct {
 	Kind   string     `json:"kind"` // list
-	Items  []listItem `json:"items"`
+	Items  []ListItem `json:"items"`
 	Active int        `json:"active"`
 	Top    int        `json:"top"`
 	Total  int        `json:"total"`
@@ -410,22 +413,22 @@ type listView struct {
 	Empty  string     `json:"empty,omitempty"`
 }
 
-type listItem struct {
+type ListItem struct {
 	Key    string      `json:"key,omitempty"`
 	Mark   string      `json:"mark,omitempty"`
-	Label  []span      `json:"label"`
-	Detail []span      `json:"detail,omitempty"`
+	Label  []Span      `json:"label"`
+	Detail []Span      `json:"detail,omitempty"`
 	Kind   string      `json:"kind,omitempty"`
 	Group  bool        `json:"group,omitempty"`
 	Toggle core.Toggle `json:"toggle,omitempty"`
-	About  *about      `json:"about,omitempty"`
+	About  *About      `json:"about,omitempty"`
 }
 
-// about is what an item is about, of which its Label and its Detail are one line of words.
-type about struct {
+// About is what an item is about, of which its Label and its Detail are one line of words.
+type About struct {
 	Path  string     `json:"path,omitempty"`  // a file
 	Line  int        `json:"line,omitempty"`  // of it, from 1
-	Kind  string     `json:"kind,omitempty"`  // of a symbol, as listItem.Kind of a completion
+	Kind  string     `json:"kind,omitempty"`  // of a symbol, as ListItem.Kind of a completion
 	Grave core.Grave `json:"grave,omitempty"` // of a diagnostic
 	Lead  int        `json:"lead,omitempty"`  // the characters (runes) at the start of Label that say where it is
 	In    string     `json:"in,omitempty"`    // what goes beside the name: the folder, the type around it, the line
@@ -434,39 +437,39 @@ type about struct {
 	When  string     `json:"when,omitempty"`  // how long ago it was
 }
 
-// popup is something over the panes.
-type popup struct {
+// Popup is something over the panes.
+type Popup struct {
 	Name     core.PopupName `json:"name"`
 	At       any            `json:"at"`
 	Title    string         `json:"title,omitempty"`
 	More     string         `json:"more,omitempty"` // after Title
-	Fields   []field        `json:"fields,omitempty"`
+	Fields   []Field        `json:"fields,omitempty"`
 	Body     []any          `json:"body,omitempty"`
 	Hint     string         `json:"hint,omitempty"`
-	Keys     []hint         `json:"keys,omitempty"` // the keys that work; the same as Hint, when that is keys
-	From     *hint          `json:"from,omitempty"` // the keys typed before those of the list, and what they opened
-	Sections []section      `json:"sections,omitempty"`
+	Keys     []Hint         `json:"keys,omitempty"` // the keys that work; the same as Hint, when that is keys
+	From     *Hint          `json:"from,omitempty"` // the keys typed before those of the list, and what they opened
+	Sections []Section      `json:"sections,omitempty"`
 }
 
-// section is a part of the hover popup: the same as its text, not wrapped.
-type section struct {
+// Section is a part of the hover popup: the same as its text, not wrapped.
+type Section struct {
 	Title   string  `json:"title"`
-	Tag     *span   `json:"tag,omitempty"`     // beside the title: how grave a diagnostic is
+	Tag     *Span   `json:"tag,omitempty"`     // beside the title: how grave a diagnostic is
 	Current bool    `json:"current,omitempty"` // the keys are for it
 	Copied  bool    `json:"copied,omitempty"`  // just now
 	Focus   string  `json:"focus"`             // the do that makes it the current one
 	Copy    string  `json:"copy"`              // the do that copies it
-	Blocks  []block `json:"blocks"`
+	Blocks  []Block `json:"blocks"`
 }
 
-// block is lines of code, or a paragraph.
-type block struct {
+// Block is lines of code, or a paragraph.
+type Block struct {
 	Code  bool     `json:"code,omitempty"`
-	Lines [][]span `json:"lines"`
+	Lines [][]Span `json:"lines"`
 }
 
-// atText is a place in the text Key: Rows rows from Row on, at the column Col.
-type atText struct {
+// AtText is a place in the text Key: Rows rows from Row on, at the column Col.
+type AtText struct {
 	Kind  string `json:"kind"` // text
 	Key   string `json:"key"`
 	Row   int    `json:"row"`
@@ -475,14 +478,14 @@ type atText struct {
 	Above bool   `json:"above,omitempty"`
 }
 
-// atPlace is a place of the screen.
-type atPlace struct {
+// AtPlace is a place of the screen.
+type AtPlace struct {
 	Kind  string     `json:"kind"` // place
 	Place core.Place `json:"place"`
 }
 
-// field is an input. Cursor counts the characters before it (runes of Text).
-type field struct {
+// Field is an input. Cursor counts the characters before it (runes of Text).
+type Field struct {
 	Label       string `json:"label,omitempty"`
 	Text        string `json:"text"`
 	Cursor      int    `json:"cursor"`
@@ -494,8 +497,8 @@ type field struct {
 
 // ---- from the window ----
 
-// request is a message from the window; T says which of the fields it has.
-type request struct {
+// Request is a message from the window; T says which of the fields it has.
+type Request struct {
 	T string `json:"t"`
 
 	// attach: a window shows the session from now on, and has nothing of it.
@@ -505,8 +508,8 @@ type request struct {
 	// the share of the first part of each split, by core.Border.
 	Cols    int                     `json:"cols"`
 	Rows    int                     `json:"rows"`
-	Main    extent                  `json:"main"`
-	Side    extent                  `json:"side"`
+	Main    Extent                  `json:"main"`
+	Side    Extent                  `json:"side"`
 	Borders map[core.Border]float64 `json:"borders"`
 	// The pixels of a cell, which the rows of an image follow from. 0: not told.
 	CellW float64 `json:"cellW"`
@@ -523,7 +526,7 @@ type request struct {
 	N    int    `json:"n"`
 
 	// key, keyup: a key. text: typed text (an IME's too). paste: pasted text.
-	Press keyPress `json:"press"`
+	Press KeyPress `json:"press"`
 	Text  string   `json:"text"`
 
 	// press, drag, release, rest: the pointer on the text Key, at Row and Col
@@ -568,25 +571,25 @@ type request struct {
 	// fieldPick: what is picked is wanted (fieldPicked, with N).
 	// fieldOffer: Items are what can be typed for the text from the offset From up
 	// to the cursor, the answer to the fieldComplete N.
-	Items []fieldItem `json:"items"`
+	Items []FieldItem `json:"items"`
 }
 
-// fieldItem is a candidate of a field: what is shown, and what is typed when it
+// FieldItem is a candidate of a field: what is shown, and what is typed when it
 // is accepted ("" = Label).
-type fieldItem struct {
+type FieldItem struct {
 	Label  string `json:"label"`
 	Detail string `json:"detail"`
 	Insert string `json:"insert"`
 }
 
-type extent struct {
+type Extent struct {
 	Cols int `json:"cols"`
 	Rows int `json:"rows"`
 }
 
-// keyPress is a key as core.Key has it: Code is a character, or the name of a
+// KeyPress is a key as core.Key has it: Code is a character, or the name of a
 // named key (core.KeyName's), and Mods are "shift", "alt", "ctrl", "meta", "super".
-type keyPress struct {
+type KeyPress struct {
 	Code    string   `json:"code"`
 	Shifted string   `json:"shifted"`
 	Base    string   `json:"base"`

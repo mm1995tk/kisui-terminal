@@ -1,7 +1,7 @@
 import type { AppOutside } from "#gui/ui/modules/apps/view.ts";
 import type { Shares } from "../features/borders.ts";
 import type { Outside } from "../features/store.ts";
-import type { ToEditor } from "../features/wire.ts";
+import type { ToEditor } from "../../schema/wire.ts";
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

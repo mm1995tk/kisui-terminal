@@ -1,7 +1,7 @@
 // 分けた場所の境目の位置（前の部分の割合）と、その記録。
 
 import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
-import type { Border } from "./wire.ts";
+import type { Border } from "../../schema/wire.ts";
 
 /** 境目を動かしていないときの、前の部分の割合。サイドバーは、CSS で幅の上限と下限を決める。 */
 export const DEFAULT_SHARE: Readonly<Record<Border, number>> = {

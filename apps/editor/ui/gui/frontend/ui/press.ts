@@ -1,5 +1,5 @@
 import { popupToDismiss } from "../features/popups.ts";
-import type { Popup } from "../features/wire.ts";
+import type { Popup } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 
 const inside = (e: Event, selector: string) =>

@@ -1,6 +1,6 @@
 // 文章の上のポインタ。行と桁に直して shj に送る。何が起きるか（カーソルを動かす・語を選ぶ・ホバーを出す）は shj が決める。
 
-import type { Place } from "../features/wire.ts";
+import type { Place } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 import type { TextSurface } from "./textSurface.ts";
 

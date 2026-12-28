@@ -1,7 +1,7 @@
 import { createEffect, createMemo, type JSX } from "solid-js";
 
 import { leftOf } from "../features/popups.ts";
-import type { Line, TextView } from "../features/wire.ts";
+import type { Line, TextView } from "../../schema/wire.ts";
 import { inCols } from "./cellSize.ts";
 import { useEditorUi } from "./context.ts";
 import { rowEl, underEl, type RowLook } from "./rowDom.ts";

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
 // numbered is n lines of text.
@@ -200,7 +201,7 @@ func TestScrollIsTheWindows(t *testing.T) {
 	}
 	press(s, "j") // the cursor is far above
 	w.take(t, s.frame())
-	var m scrollMsg
+	var m schema.ScrollMsg
 	if w.get(t, "scroll 0.text", &m); !has(w.kinds, "scroll") || m.Top != 0 {
 		t.Errorf("a key that moves the cursor scrolls to %+v", m)
 	}
@@ -231,7 +232,7 @@ func TestAnEditSendsWhatChanged(t *testing.T) {
 		t.Errorf("a new line sends %d bytes:\n%s", len(b), b)
 	}
 	w.lines["0.text"] = nil
-	var m linesMsg
+	var m schema.LinesMsg
 	for l := range strings.Lines(string(b)) {
 		if strings.HasPrefix(l, `{"t":"lines"`) {
 			if err := json.Unmarshal([]byte(l), &m); err != nil {
@@ -472,7 +473,7 @@ func TestFirstScreenFits(t *testing.T) {
 	w.take(t, s.frame())
 	send(s, `{"t":"size","cols":60,"rows":40,"main":{"cols":35,"rows":30},"side":{"cols":24,"rows":36},"borders":{}}`)
 	w.take(t, s.frame())
-	var m linesMsg
+	var m schema.LinesMsg
 	w.get(t, "lines 0.text", &m)
 	if m.Wide > 35 {
 		t.Errorf("wide = %d in a pane of 35 cells", m.Wide)
