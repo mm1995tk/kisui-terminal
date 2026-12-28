@@ -152,10 +152,11 @@ func modeless(k keys.Key, on Shown) []Outcome {
 		b.SelectAll()
 	case "ctrl+c":
 		text := b.SelectedText()
+		at, _, _ := b.Selection()
 		if text == "" {
-			text = string(b.Lines[b.Cur.Row]) + "\n"
+			text, at = string(b.Lines[b.Cur.Row])+"\n", buffer.Pos{Row: b.Cur.Row, Col: 0}
 		}
-		return append([]Outcome{Copied{Text: text}}, said(msg.T("app.copied"))...)
+		return append([]Outcome{Copied{Text: text, At: at}}, said(msg.T("app.copied"))...)
 	case "ctrl+v":
 		return do(PasteClipboard)
 	case "ctrl+f":

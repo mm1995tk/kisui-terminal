@@ -70,6 +70,24 @@ func TestYankHistory(t *testing.T) {
 	}
 }
 
+// What Ctrl+C copies in the insert mode tells where it was, as a yank does.
+func TestInsertCopyKeepsItsPlace(t *testing.T) {
+	a := popupCore(t)
+	b := a.CurText().Buf
+	b.SetCursor(1, 2, false)
+	pressKeys(a, "ctrl+c")
+	b.SetCursor(2, 1, false)
+	b.SetCursor(2, 3, true)
+	pressKeys(a, "ctrl+c")
+	all := a.yanks.All()
+	if len(all) != 2 || all[1].Text != "two\n" || all[1].Path != b.Path || all[1].Line != 2 {
+		t.Fatalf("the copied line: %+v", all)
+	}
+	if all[0].Text != "hr" || all[0].Path != b.Path || all[0].Line != 3 || a.Helix.Register != "hr" {
+		t.Errorf("the copied selection: %+v, register %q", all[0], a.Helix.Register)
+	}
+}
+
 // A text that is longer than its place scrolls, and only then its keys are shown.
 func TestLongYankScrolls(t *testing.T) {
 	a := popupCore(t)

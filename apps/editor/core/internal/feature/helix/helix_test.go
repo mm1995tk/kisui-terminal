@@ -390,8 +390,8 @@ func TestRegister(t *testing.T) {
 
 func TestInsertModeCopies(t *testing.T) {
 	e := edit("one\ntwo\n")
-	same(t, "ctrl+c", e.press("i", "ctrl+c"), follow, Copied{Text: "one\n"}, said1("app.copied"))
-	same(t, "ctrl+c of a selection", e.press("ctrl+a", "ctrl+c"), follow, Copied{Text: "one\ntwo\n"}, said1("app.copied"))
+	same(t, "ctrl+c", e.press("i", "ctrl+c"), follow, Copied{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}}, said1("app.copied"))
+	same(t, "ctrl+c of a selection", e.press("ctrl+a", "ctrl+c"), follow, Copied{Text: "one\ntwo\n", At: buffer.Pos{Row: 0, Col: 0}}, said1("app.copied"))
 }
 
 // What is typed says so, for the popups that go with it; with several cursors
