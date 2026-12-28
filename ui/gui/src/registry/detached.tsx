@@ -9,7 +9,7 @@ import { createDetachedPages } from "#apps/browser/ui/detached/pages.ts";
 import { pageTookKeys } from "#apps/browser/ui/pageKeys.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import { DetachedDbApp } from "#apps/db/ui/DetachedDbApp.tsx";
-import { EditorField } from "#apps/editor/ui/gui/src/ui/EditorField.tsx";
+import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";
 import type { AppContext } from "../features/apps/context.ts";
 import type { AppStates } from "../features/apps/states.ts";
 import type { KeyLike } from "../features/commands/guiKeys.ts";

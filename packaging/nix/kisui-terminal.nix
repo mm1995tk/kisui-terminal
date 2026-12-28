@@ -42,8 +42,8 @@ let
       (fs.difference ../../apps/browser ../../apps/browser/shell)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
       ../../apps/editor/internal/core/internal/base/cells/widths.json
-      ../../apps/editor/ui/gui/src
-      ../../apps/editor/bridge/testdata
+      ../../apps/editor/ui/gui/frontend
+      ../../apps/editor/ui/gui/backend/testdata
       (fs.fileFilter (f: !f.hasExt "go") ../../apps/media)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/terminal) ../../apps/terminal/core)
       # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）

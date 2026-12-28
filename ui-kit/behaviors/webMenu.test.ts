@@ -44,7 +44,7 @@ describe("字を打つ入力欄か（isTextField）", () => {
       /class="terminal-host"[^>]*data-keys-only/,
     );
     assert.match(
-      src("apps/editor/ui/gui/src/ui/TypingField.tsx"),
+      src("apps/editor/ui/gui/frontend/ui/TypingField.tsx"),
       /class="ed-typing" data-keys-only/,
     );
   });

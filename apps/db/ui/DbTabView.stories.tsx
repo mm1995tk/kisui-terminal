@@ -23,8 +23,8 @@ import type {
   DbQueryResult,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import { MACHINE_COLORS } from "#gui/features/sessions/colors.ts";
-import { EditorField } from "#apps/editor/ui/gui/src/ui/EditorField.tsx";
-import { fakeField } from "#apps/editor/ui/gui/src/ui/fakeField.ts";
+import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";
+import { fakeField } from "#apps/editor/ui/gui/frontend/ui/fakeField.ts";
 import "#gui/panes/pane.css";
 import { NO_CONTEXT } from "#gui/features/apps/context.ts";
 import type { PaneView } from "#gui/panes/app.ts";

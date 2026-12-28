@@ -141,7 +141,7 @@ describe("どの画面の CSS も、色を直に書かず、tokens.css の役割
         names.add(m[1]!);
     for (const f of cssFiles)
       for (const v of usedVars(code(readRoot(f))))
-        // editor の色は、shj のテーマから起動のときに入れる（apps/editor/ui/gui/src/ui）
+        // editor の色は、shj のテーマから起動のときに入れる（apps/editor/ui/gui/frontend/ui）
         assert.ok(names.has(v) || v.startsWith("--ed-"), `${f} の ${v}`);
   });
 });
