@@ -14,10 +14,7 @@ const real = {
 };
 
 /** 要素の代わり。場所と、getComputedStyle が返す見た目だけを持つ。 */
-function element(
-  box: Box,
-  style: Partial<CSSStyleDeclaration>,
-): HTMLElement {
+function element(box: Box, style: Partial<CSSStyleDeclaration>): HTMLElement {
   const rect = {
     ...box,
     width: box.right - box.left,
