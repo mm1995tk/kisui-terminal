@@ -188,7 +188,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す。作り直すと、シェルの履歴（scrollback 5000 行）や App の画面を `kisui serve` から取り直すので、切り替えるたびに待つ。
 
-- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
+- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。今いるワークスペースで最後に使ったターミナルのタブだけは、ほかの種類のタブを出している間、動画などの Pane も外さずに残す（見えない間、動画は止め、再生のボタンも出さない）。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
 - 残した Pane は、`visibility: hidden` で、出しているときと同じ場所に置く。見えなくても出力を受けるので、ターミナルの通知や問い合わせへの返事は、出しているときと同じに働く。ターミナルは、残している間に大きさが変わったら、また見えるときに合わせる（長い履歴を折り返し直すのは重いので）。
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
 - 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。

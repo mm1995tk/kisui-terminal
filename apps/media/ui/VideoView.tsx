@@ -69,7 +69,8 @@ export function VideoView(props: FileAppProps): JSX.Element {
                   });
                 }}
                 src={(l() as { url: string }).url}
-                controls
+                // WebKit は、見えなくした <video> のボタンの跡を、上の画面に残すことがある
+                controls={!props.hidden}
                 autoplay
                 playsinline
                 tabindex="0"
