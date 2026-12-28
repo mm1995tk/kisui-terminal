@@ -115,6 +115,9 @@ func (s *State) run(bd binding, on Shown, ext bool, count int, hadCount bool) []
 	} else {
 		outs = cmd.run(s, &c)
 	}
+	if picks(bd.name) || s.Mode == Select {
+		s.Pick(on.Buf)
+	}
 	if insertCommands[bd.name] && s.Mode == Insert && s.dot.play == nil {
 		rec := insertRecord{bd: bd, count: count, hadCount: hadCount, steps: nil}
 		s.dot.rec = &rec

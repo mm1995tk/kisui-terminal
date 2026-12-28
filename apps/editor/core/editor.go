@@ -245,7 +245,7 @@ func (a *Core) typedInto() *buffer.Buffer {
 
 func (a *Core) toggleComment(t *Tab) {
 	if t.IsText() {
-		t.Buf.ToggleComment(syntax.CommentPrefix(t.Buf.Path))
+		t.Buf.ToggleComment(syntax.CommentPrefix(a.syntaxName(t)))
 		a.Follow = true
 	}
 }

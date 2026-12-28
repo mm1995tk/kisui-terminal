@@ -14,6 +14,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/lspui"
 )
 
+// fieldListRows is how many candidates a field shows at once.
+const fieldListRows = 8
+
 // completionPopup is the candidates for the word being typed.
 func (a *Core) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
@@ -21,16 +24,25 @@ func (a *Core) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 		return p, false
 	}
 	c := a.LspUI.Comp
-	top, shown := c.InView(max(3, r.Rows/2))
+	rows, at, typed := max(3, r.Rows/2), t.Buf.Cur, 0
+	if a.IsField() {
+		// a field is only a few rows high, and its list goes beyond it
+		rows, at, typed = fieldListRows, c.Start(), t.Buf.Cur.Col-c.Start().Col
+	}
+	top, shown := c.InView(rows)
 	items := make([]view.Item, len(shown))
 	for i, it := range shown {
+		label := []style.Span{view.Say(cells.Visible(it.Label), "")}
+		if l := []rune(it.Label); 0 < typed && typed <= len(l) {
+			label = []style.Span{view.Loud(cells.Visible(string(l[:typed])), style.StylePaletteHi), view.Say(cells.Visible(string(l[typed:])), "")}
+		}
 		items[i] = view.Item{
-			Key: "", Mark: "", Label: []style.Span{view.Say(cells.Visible(it.Label), "")}, Detail: []style.Span{view.Say(cells.Visible(it.Detail), "")},
+			Key: "", Mark: "", Label: label, Detail: []style.Span{view.Say(cells.Visible(it.Detail), "")},
 			Kind: lspui.KindName(it.Kind), Group: false, Toggle: view.ToggleNone, About: nil,
 		}
 	}
 	return view.Popup{
-		Name: view.PopupCompletion, At: a.textAt(t, t.Buf.Cur), Title: "", More: "", Fields: nil,
+		Name: view.PopupCompletion, At: a.textAt(t, at), Title: "", More: "", Fields: nil,
 		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }

@@ -17,6 +17,10 @@ func (a *Core) completion(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
+	if a.embedded != nil {
+		a.askField(true)
+		return nil
+	}
 	start := lspui.WordStart(t.Buf)
 	pos := t.Buf.Cur
 	return a.lspRequest(t, "completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {

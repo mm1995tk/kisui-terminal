@@ -8,17 +8,17 @@ import { listStep } from "#gui/features/commands/placeKeys.ts";
 import type { DbTreeAction } from "./tree.ts";
 
 /**
- * SQL の入力欄のキーで行うこと。run：入力欄の SQL を実行して、出している結果のタブに上書きする、
- * runNew：実行して、新しい結果のタブに出す（#404）、cancel：実行している SQL を取り消す。
+ * SQL の入力欄が、エディタより先に受けるキーで行うこと。run：入力欄の SQL を実行して、出している結果のタブに上書きする、
+ * runNew：実行して、新しい結果のタブに出す（#404）。
  */
-export type DbEditorAction = "run" | "runNew" | "cancel";
+export type DbEditorAction = "run" | "runNew";
 
 /**
  * SQL の入力欄で押したキー e の動き（無ければ null。入力欄にそのまま字が入る）。
  * - Cmd+Enter（macOS）・Ctrl+Enter（ほか）：実行する（ほかのクライアントと同じ。Enter だけは改行）
  * - Cmd+Option+Enter（macOS）・Ctrl+Shift+Enter（ほか）：実行して、新しい結果のタブに出す（#404）。macOS で Shift でないのは、
  *   Cmd+Shift+Enter が、フォーカスしているペインだけを出す Shortcut で、入力欄に届く前に Dialog が受けるため
- * - Esc：実行している SQL を取り消す（実行していなければ何もしない。呼ぶ側が決める）
+ * ほかのキーはエディタ（shj）が受ける。Esc は、エディタに閉じるものもやめるものも無ければ、実行の取り消しになる（DbTabView.tsx）。
  * かな漢字変換の確定・取り消しのキーは受けない。
  */
 export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {
@@ -31,37 +31,6 @@ export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {
     return (mac ? e.altKey && !e.shiftKey : e.shiftKey && !e.altKey)
       ? "runNew"
       : null;
-  }
-  if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey)
-    return "cancel";
-  return null;
-}
-
-/**
- * SQL の入力欄の補完（#682）の候補の一覧で行うこと。next・prev：選ぶ候補を動かす、accept：選んでいる候補に決める、
- * close：一覧だけを閉じる。
- */
-export type DbCompletionAction = "next" | "prev" | "accept" | "close";
-
-/**
- * Completion list が出ているときに、SQL の入力欄で押したキー e の動き（無ければ null。入力欄にそのまま渡す）。
- * - ↓ ↑：選ぶ候補を動かす
- * - Tab：選んでいる候補に決める（Enter は決めない。いつもの改行）
- * - Esc：一覧だけを閉じる（実行している SQL は取り消さない）
- * 修飾キーを重ねたものと、かな漢字変換のキーは受けない。
- */
-export function dbCompletionKey(e: KeyLike): DbCompletionAction | null {
-  if (isComposingKey(e)) return null;
-  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
-  switch (e.key) {
-    case "ArrowDown":
-      return "next";
-    case "ArrowUp":
-      return "prev";
-    case "Tab":
-      return "accept";
-    case "Escape":
-      return "close";
   }
   return null;
 }

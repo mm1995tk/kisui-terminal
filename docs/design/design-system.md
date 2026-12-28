@@ -11,20 +11,20 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 最初のセットは「Dialog（カード）とボタン」。真ん中に出す Dialog と右下の知らせは 18 のファイルで使われ、いちばん広く共有されている。
 そのうち、意味の決まりが #306 の未確定に触れないものだけを、部品として決めた。
 
-| 入れたもの                               | 実装                                                                                                                       | Storybook                                                        |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 共通の値                                 | `ui-kit/styles/tokens.css`（読み取りは `tokens.ts`）                                                                       | `styles/Tokens`（色・状態・余白・字・角）                        |
-| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                    | `styles/Tokens/States`、`components/Button` の各状態             |
-| リキッドグラスの面                       | `ui-kit/components/glass/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                     | `components/Glass`                                               |
-| ボタン                                   | `ui-kit/components/button/Button.tsx`・`button.css`                                                                        | `components/Button`                                              |
-| Dialog の枠と中の部分                    | `ui-kit/components/card/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css` | `components/ModalCard`                                           |
-| 入力欄（形だけ）                         | `ui-kit/components/input/Field.tsx` の `Field`・`Input`                                                                    | `components/Field`                                               |
-| 選択肢の欄（数が決まっていて少ないもの） | `ui-kit/components/input/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                  | `components/ChoiceField`                                         |
-| その場の入力欄                           | `ui-kit/components/input/InlineInput.tsx`・`inline-input.css`                                                              | `components/InlineInput`                                         |
+| 入れたもの                               | 実装                                                                                                                               | Storybook                                                        |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 共通の値                                 | `ui-kit/styles/tokens.css`（読み取りは `tokens.ts`）                                                                               | `styles/Tokens`（色・状態・余白・字・角）                        |
+| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                            | `styles/Tokens/States`、`components/Button` の各状態             |
+| リキッドグラスの面                       | `ui-kit/components/glass/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                             | `components/Glass`                                               |
+| ボタン                                   | `ui-kit/components/button/Button.tsx`・`button.css`                                                                                | `components/Button`                                              |
+| Dialog の枠と中の部分                    | `ui-kit/components/card/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`      | `components/ModalCard`                                           |
+| 入力欄（形だけ）                         | `ui-kit/components/input/Field.tsx` の `Field`・`Input`                                                                            | `components/Field`                                               |
+| 選択肢の欄（数が決まっていて少ないもの） | `ui-kit/components/input/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                          | `components/ChoiceField`                                         |
+| その場の入力欄                           | `ui-kit/components/input/InlineInput.tsx`・`inline-input.css`                                                                      | `components/InlineInput`                                         |
 | 確かめる問い                             | 行の中は `ui-kit/components/confirm/ConfirmInline.tsx`、Dialog は `ConfirmCard.tsx`。キーの決まりは `confirmKey.ts`、`confirm.css` | `modules/closing/CloseCard`・`main-window/db/DbConnectionPicker` |
-| キー操作のヒント                         | `ui-kit/components/key-guide/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                           | `main-window/sessions/MachineDialog` など、ヒントのある Dialog   |
-| Dialog の Key footer（共通フッタ）       | `ui-kit/components/key-guide/KeyFooter.tsx` の `KeyFooter`（#306）                                                         | 同上                                                             |
-| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                            | `main-window/…`                                                  |
+| キー操作のヒント                         | `ui-kit/components/key-guide/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                   | `main-window/sessions/MachineDialog` など、ヒントのある Dialog   |
+| Dialog の Key footer（共通フッタ）       | `ui-kit/components/key-guide/KeyFooter.tsx` の `KeyFooter`（#306）                                                                 | 同上                                                             |
+| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                                    | `main-window/…`                                                  |
 
 Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS のクラスを付けて直に書かない）。Dialog の中の見出し・本文・ボタンの並び・入力欄も、`Card.tsx` と `Field.tsx` の部品を使う。
 
@@ -48,26 +48,26 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 ## 置き場
 
-| ファイル                                                | 持つもの                                                                                                                |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ui-kit/styles/theme.css`                               | パレット（生の色。GitHub のライトとダーク）                                                                             |
-| `ui-kit/styles/tokens.css`                              | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
-| `ui-kit/styles/tokens.ts`                               | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
-| `ui-kit/styles/Tokens.stories.tsx`                      | `tokens.css` の名前・値・説明を並べる                                                                                   |
-| `ui-kit/styles/tokens.test.ts`                          | 下の「テストが見張ること」                                                                                              |
-| `ui-kit/components/glass/Glass.tsx`・`glass.css`        | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
-| `ui/modules/window-ground/`                             | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
-| `ui-kit/components/button/Button.tsx`・`button.css`     | ボタン                                                                                                                  |
-| `ui-kit/components/card/Card.tsx`・`card.css`           | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
-| `ui-kit/components/input/Field.tsx`                     | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
-| `ui-kit/components/input/ChoiceField.tsx`               | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
+| ファイル                                                      | 持つもの                                                                                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ui-kit/styles/theme.css`                                     | パレット（生の色。GitHub のライトとダーク）                                                                             |
+| `ui-kit/styles/tokens.css`                                    | 役割の名前（色・状態・接続の状態・余白・字・角）。各値のすぐ上のコメントが説明                                          |
+| `ui-kit/styles/tokens.ts`                                     | `tokens.css` の読み取り（Storybook とテストが使う）                                                                     |
+| `ui-kit/styles/Tokens.stories.tsx`                            | `tokens.css` の名前・値・説明を並べる                                                                                   |
+| `ui-kit/styles/tokens.test.ts`                                | 下の「テストが見張ること」                                                                                              |
+| `ui-kit/components/glass/Glass.tsx`・`glass.css`              | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
+| `ui/modules/window-ground/`                                   | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
+| `ui-kit/components/button/Button.tsx`・`button.css`           | ボタン                                                                                                                  |
+| `ui-kit/components/card/Card.tsx`・`card.css`                 | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
+| `ui-kit/components/input/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
+| `ui-kit/components/input/ChoiceField.tsx`                     | 選択肢の欄（選択肢を横に並べ、各選択肢のキーを `Kbd` で出す。選択肢の数が変わる・多くなりうるものは `<select>` のまま） |
 | `ui-kit/components/input/InlineInput.tsx`・`inline-input.css` | その場の入力欄（一覧の行の名前を、その行の中で変える）                                                                  |
-| `ui-kit/components/badge/Badge.tsx`・`badge.css`        | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
-| `ui-kit/styles/base.css`                                | どの Window の画面にも効く、字と入力欄の土台（`index.tsx` が読む）                                                      |
-| `ui-kit/styles/focus.css`                               | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
-| `ui-kit/components/key-guide/KeyHints.tsx`・`key-hints.css` | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
-| `ui-kit/components/key-guide/KeyFooter.tsx`             | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
-| `ui-kit/behaviors/webMenu.ts`                           | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
+| `ui-kit/components/badge/Badge.tsx`・`badge.css`              | 札（行や見出しに添える短い印：種類・「出している」・「つながっていない」など）                                          |
+| `ui-kit/styles/base.css`                                      | どの Window の画面にも効く、字と入力欄の土台（`index.tsx` が読む）                                                      |
+| `ui-kit/styles/focus.css`                                     | キーボードで移ったフォーカスを示す線の既定（線を自分で決めていない押せるもの）                                          |
+| `ui-kit/components/key-guide/KeyHints.tsx`・`key-hints.css`   | キー操作のヒント（`KeyHints`）と、キー 1 つ（`Kbd`）                                                                    |
+| `ui-kit/components/key-guide/KeyFooter.tsx`                   | Dialog の Key footer（共通フッタ）の中身（知らせ・今効く操作の行）                                                      |
+| `ui-kit/behaviors/webMenu.ts`                                 | 右クリックで WebView のメニューを出さない（出すのは、入力欄と、選んである字の上だけ）                                   |
 
 `theme.css` と `tokens.css` は、起動のとき `index.tsx` が読む（Storybook では `.storybook/preview.tsx`）。
 
@@ -84,7 +84,6 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `--button-`     | ボタンの地と字                                                                                                                  |
 | `--shadow-`     | 影と、縁の光                                                                                                                    |
 | `--state-`      | 状態（下の「状態」）                                                                                                            |
-| `--syntax-`     | コードの色付け（DB のタブの SQL の入力欄の予約語・文字列・数・コメント・型の名前、補完の候補の打った字と合った部分）            |
 | `--connection-` | 接続の状態（状態の丸）                                                                                                          |
 
 - 色は、ライトとダークの 2 つを、`light-dark(ライト, ダーク)` で 1 つの値に書く。どちらを使うかは、その要素の `color-scheme` が決める。画面は OS の設定に合わせて切り替わり、Pane の中だけは、いつもダーク。部品の CSS に、ライト用の決まりを別に書かない。

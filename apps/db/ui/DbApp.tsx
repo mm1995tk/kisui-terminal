@@ -6,11 +6,13 @@ import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { dbLabel } from "#gui/features/workspaces/model.ts";
 import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
 import type { DbTabs } from "../features/controller.ts";
-import { DbTabView } from "./DbTabView.tsx";
+import { DbTabView, type SqlField } from "./DbTabView.tsx";
 import { DbSide } from "./tree/DbSide.tsx";
 
 /** DB のタブ 1 つ。 */
-export function DbApp(props: TabAppProps & { db: DbTabs }): JSX.Element {
+export function DbApp(
+  props: TabAppProps & { db: DbTabs; field: SqlField },
+): JSX.Element {
   // Pane が出ている間、タブは同じ
   const { id, db } = props;
   const connection = () => {
@@ -46,6 +48,7 @@ export function DbApp(props: TabAppProps & { db: DbTabs }): JSX.Element {
         }}
         structure={db.structureOf(id)}
         onView={(v) => void db.showView(id, v)}
+        field={props.field}
         focusRef={props.focusRef}
       />
       <Show when={props.sidebar}>

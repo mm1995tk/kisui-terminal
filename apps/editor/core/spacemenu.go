@@ -34,6 +34,7 @@ const (
 	prShown                    // only while comparing with a PR (reviewing)
 	inFull                     // also while the Markdown preview fills the editor area
 	notSingle                  // not in single-file mode
+	inField                    // also in a field of another App
 )
 
 // keyNode is one row of a table of keys: the Space tree, or the table of a
@@ -331,7 +332,7 @@ func buildSpaceTree() []keyNode {
 			key:   "y",
 			label: "space.copy",
 			cmd:   "yank_to_clipboard",
-			when:  inFull | textTab,
+			when:  inFull | textTab | inField,
 			run:   (*Core).copySystem,
 			also:  nil,
 			ok:    nil,
@@ -343,7 +344,7 @@ func buildSpaceTree() []keyNode {
 			key:   "p",
 			label: "space.pasteafter",
 			cmd:   "paste_clipboard_after",
-			when:  textTab,
+			when:  textTab | inField,
 			run:   func(a *Core) []Effect { return a.pasteSystem(true) },
 			also:  nil,
 			ok:    nil,
@@ -355,7 +356,7 @@ func buildSpaceTree() []keyNode {
 			key:   "P",
 			label: "space.pastebefore",
 			cmd:   "paste_clipboard_before",
-			when:  textTab,
+			when:  textTab | inField,
 			run:   func(a *Core) []Effect { return a.pasteSystem(false) },
 			also:  nil,
 			ok:    nil,
@@ -367,7 +368,7 @@ func buildSpaceTree() []keyNode {
 			key:   "r",
 			label: "space.yanks",
 			cmd:   "yank_picker",
-			when:  textTab,
+			when:  textTab | inField,
 			run:   (*Core).yankPicker,
 			also:  nil,
 			ok:    nil,
@@ -981,7 +982,7 @@ func findKeyNode(rows []keyNode, key string) *keyNode {
 // and its key runs it. A group is usable when one of its rows is.
 func (a *Core) usable(n *keyNode) bool {
 	w := n.when
-	if a.single && w&notSingle != 0 {
+	if a.single && w&notSingle != 0 || a.embedded != nil && w&inField == 0 {
 		return false
 	}
 	t := a.Cur()

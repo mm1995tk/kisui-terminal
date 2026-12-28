@@ -9,18 +9,18 @@
 
 今あるのは土台と、Browser tab と Terminal tab と Database tab を移す殻の命令と、それを利用者に出す操作（#614。下の「利用者に見える操作」）。
 
-| もの                                                                       | 今                                                                                                                                                                                                         |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Detached Window を作る・閉じる・前に出す殻の命令                           | ある（`detached_window.rs`）                                                                                                                                                                               |
-| 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`）                                                                                                                                                                                        |
+| もの                                                                       | 今                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detached Window を作る・閉じる・前に出す殻の命令                           | ある（`detached_window.rs`）                                                                                                                                                                                     |
+| 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`）                                                                                                                                                                                              |
 | Detached Window の画面                                                     | Main Window の画面が渡す並びのとおりに、ターミナル・内蔵ブラウザのページ・DB の Pane を、Main Window と同じ土台（`ui/gui/src/panes/`）で並べる。タブを持たなければ空（`ui/gui/src/ui/detached-window/page.tsx`） |
-| Main Window を閉じたら Detached Window も全部閉じる                        | ある                                                                                                                                                                                                       |
-| Browser tab を移す・戻す                                                   | ある（殻の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608）                                                                                                                      |
-| Terminal tab を移す・戻す                                                  | ある（殻の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609）                                            |
-| Database tab を移す・戻す                                                  | ある（殻の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611）                                                    |
-| 利用者に見える操作とキー                                                   | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614）                                                                                                                       |
-| 種類の違う Pane を並べた Tab を移す・戻す                                  | ある（並べた中身を全部、1 つの Window が持つ。下の「種類の違う Pane を並べた Tab を移す」。#753）                                                                                                          |
-| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616）                                                                                                              |
+| Main Window を閉じたら Detached Window も全部閉じる                        | ある                                                                                                                                                                                                             |
+| Browser tab を移す・戻す                                                   | ある（殻の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608）                                                                                                                            |
+| Terminal tab を移す・戻す                                                  | ある（殻の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609）                                                  |
+| Database tab を移す・戻す                                                  | ある（殻の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611）                                                          |
+| 利用者に見える操作とキー                                                   | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614）                                                                                                                             |
+| 種類の違う Pane を並べた Tab を移す・戻す                                  | ある（並べた中身を全部、1 つの Window が持つ。下の「種類の違う Pane を並べた Tab を移す」。#753）                                                                                                                |
+| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616）                                                                                                                    |
 
 これから足すものの、利用者から見た動き：
 
@@ -314,8 +314,10 @@ Detached Window の画面 ◀──detached-window-db── 殻（宛先とタ�
 | Detached → Main | `sql`                                                                                 | 入力欄の SQL が変わった。`seq` は、その画面が書いた順                                                                                                  |
 | Detached → Main | `run`                                                                                 | 入力欄の字 `text` のうち `from`〜`to` を実行する。結果は `into`（`active`・`new`）の先                                                                 |
 | Detached → Main | `page`・`sort`・`cancel`・`result`・`stepResult`・`closeResult`・`keepResult`・`view` | 結果の場所の操作（`tab` は結果のタブの名前）                                                                                                           |
+| Detached → Main | `fieldOpen`・`fieldSend`・`fieldClose`                                                | 入力欄のエディタ（[panes.md](panes.md) の「App の中の欄」）を、手元のマシンで始める・メッセージを渡す・終える。`field` は、その画面が付けた欄の番号    |
+| Main → Detached | `field`                                                                               | 入力欄のエディタの知らせ：始まった・切れた・メッセージ・終わった                                                                                       |
 | Main → Detached | `sql`                                                                                 | 入力欄の SQL と、受けた最後の `seq`                                                                                                                    |
-| Main → Detached | `head`                                                                                | 見出し：接続の名前・今強めている権限・接続の種類                                                                                                         |
+| Main → Detached | `head`                                                                                | 見出し：接続の名前・今強めている権限・接続の種類                                                                                                       |
 | Main → Detached | `run`                                                                                 | 結果のタブと実行中の印・出している結果のタブのテーブルの構造。行は、出している結果のタブのものだけ（結果のタブを切り替えると、そのタブの行を渡し直す） |
 
 どれも `client` を付ける。
@@ -326,6 +328,7 @@ Detached Window の画面 ◀──detached-window-db── 殻（宛先とタ�
 
 - `detached_db_send` は `from_detached`。相手のタブ `tab` は、呼んだ Window が今持っているものでなければ断る。だから、**Detached Window の画面は、ほかのタブ・ほかの Window のタブに操作を渡せない。**
 - 渡せるのは、上の表の操作だけで、項目の名前と形も決まっている（`OPS`）。表に無いもの（`kisui serve` への要求・接続やマシンを指す項目・木で選んだテーブルの仮のタブ `preview`）は断る。まとめて渡されたものは、断るものだけを外し、残りの順は変えない。
+- `fieldOpen` で始まるのは、いつも SQL の入力欄のエディタ。どの App をどう始めるかは Main Window の画面が決め、Detached Window の画面は選べない。
 - `detached_db_deliver`（Main Window の画面だけ）は、宛先の Window がそのタブを今持っているときだけ、`emit_to` でその Window の画面にだけ渡す（行き違いで、もう戻ったタブの状態を、別のタブを持つ Window に渡さない）。全部の webview に送る `emit` は使わない。
 - Main Window の画面（`DbRelay`）も、殻の付けた Window とタブが、自分の覚えているものと同じときだけ操作を行う。結果のタブの名前は、そのタブの結果のタブの中でだけ探す。
 - **読み込み直したあとに取り違えない**：Detached Window の画面は `hello` で `client` を名乗る。Main Window の画面は、渡すものに今の `client` を付け、今の `client` でない操作を捨てる。Detached Window の画面は、自分の `client` でないものを捨てる。
@@ -396,12 +399,12 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 - Detached Window の画面（`features/workspaces/detachedTabScreen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tabPanes.ts`）を使う。
 - Detached Window の画面から渡せるのは、次の 4 つだけ（殻の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
 
-| もの    | 中身                                                                                      |
-| ------- | ----------------------------------------------------------------------------------------- |
-| `hello` | 画面が動き出した。並びを送ってほしい                                                      |
-| `tree`  | 分割の木を変えた（Pane border・入れ替え）。`id` は並びの id、`seq` は、その画面が変えた順 |
-| `close` | 内蔵ブラウザ・DB の Pane を閉じる（ターミナルは、`term.close` で閉じる）                  |
-| `active` | キーを向けている中身が替わった                                                           |
+| もの     | 中身                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------- |
+| `hello`  | 画面が動き出した。並びを送ってほしい                                                      |
+| `tree`   | 分割の木を変えた（Pane border・入れ替え）。`id` は並びの id、`seq` は、その画面が変えた順 |
+| `close`  | 内蔵ブラウザ・DB の Pane を閉じる（ターミナルは、`term.close` で閉じる）                  |
+| `active` | キーを向けている中身が替わった                                                            |
 
 - どの Window からかは、殻が付けたラベルで決まる。Main Window の画面は、`tree` を、その Window に出している並びのもので、今と同じ Pane が並んでいるときだけ書く。`close` は、その Window が持つページだけを閉じる。
 - 動かしている Pane border を、古い並びで戻さない：Main Window の画面は、受けた最後の `seq` を付けて並びを返し、Detached Window の画面は、自分の変えた分がまだ届いていない並びを捨てる。

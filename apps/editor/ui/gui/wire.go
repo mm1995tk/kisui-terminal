@@ -143,6 +143,41 @@ type copiedMsg struct {
 	T string `json:"t"` // copied
 }
 
+// fieldTextMsg is the text of a field (core/field.go), each time it changes. N is
+// that of the last fieldSet or fieldStart the text has: one with an older N is
+// from before it.
+type fieldTextMsg struct {
+	T    string `json:"t"` // fieldText
+	N    int    `json:"n"`
+	Text string `json:"text"`
+}
+
+// fieldCompleteMsg asks what can be typed at the offset At of Text; fieldOffer
+// answers with the same N. Offsets are UTF-16 units. Explicit is set when the
+// person asked for it.
+type fieldCompleteMsg struct {
+	T        string `json:"t"` // fieldComplete
+	N        int    `json:"n"`
+	Text     string `json:"text"`
+	At       int    `json:"at"`
+	Explicit bool   `json:"explicit,omitempty"`
+}
+
+// fieldPickedMsg answers a fieldPick with the same N: Text, and the part of it the
+// person picked, or the place of the cursor twice when there is none.
+type fieldPickedMsg struct {
+	T    string `json:"t"` // fieldPicked
+	N    int    `json:"n"`
+	Text string `json:"text"`
+	From int    `json:"from"`
+	To   int    `json:"to"`
+}
+
+// fieldEscapedMsg says that Esc was pressed with nothing left to close or leave.
+type fieldEscapedMsg struct {
+	T string `json:"t"` // fieldEscaped
+}
+
 // askingMsg answers every close that does not end the editor at once: the person
 // is being asked. A window that hears nothing takes the editor for one that hangs.
 type askingMsg struct {
@@ -526,6 +561,22 @@ type request struct {
 	Error string `json:"error"`
 
 	// close: the person closes the pane, outside of the editor.
+
+	// The messages for a field, which only a field heeds.
+	// fieldStart: begin again with Text, as the N-th text of the window.
+	// fieldSet: Text takes the place of the text, as a step that can be undone.
+	// fieldPick: what is picked is wanted (fieldPicked, with N).
+	// fieldOffer: Items are what can be typed for the text from the offset From up
+	// to the cursor, the answer to the fieldComplete N.
+	Items []fieldItem `json:"items"`
+}
+
+// fieldItem is a candidate of a field: what is shown, and what is typed when it
+// is accepted ("" = Label).
+type fieldItem struct {
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+	Insert string `json:"insert"`
 }
 
 type extent struct {

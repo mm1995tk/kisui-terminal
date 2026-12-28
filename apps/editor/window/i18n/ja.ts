@@ -15,5 +15,12 @@ export const ja: Record<keyof typeof en, string> = {
   "editor.popup": "エディタのポップアップ",
   "editor.version":
     "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、このペインを閉じて開き直してください。",
+  "field.failed": "この欄のエディタが止まりました。",
+  "field.keys.insert": "insert",
+  "field.keys.select": "select",
+  "field.keys.menu": "menu",
+  "field.keys.normal": "normal",
+  "field.keys.accept": "select",
+  "field.keys.close": "close",
   "editor.reconnecting": "再接続中…",
 };

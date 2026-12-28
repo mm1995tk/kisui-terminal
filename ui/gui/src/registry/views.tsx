@@ -4,6 +4,7 @@
 import { createMemo, Show, type JSX } from "solid-js";
 
 import { createBrowserApp } from "#apps/browser/ui/BrowserApp.tsx";
+import { EditorField } from "#apps/editor/window/ui/EditorField.tsx";
 import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
 import { BookmarkDialog } from "#apps/browser/ui/BookmarkDialog.tsx";
 import { DbApp } from "#apps/db/ui/DbApp.tsx";
@@ -72,7 +73,12 @@ export function createTabApps(deps: TabAppViewDeps): {
   const browser = deps.browser ? createBrowser(deps) : undefined;
   return {
     apps: {
-      db: { view: (props) => <DbApp {...props} db={db} /> },
+      db: {
+        view: (props) => {
+          const field = { view: EditorField, port: deps.apps.sqlFieldPort() };
+          return <DbApp {...props} db={db} field={field} />;
+        },
+      },
       browser: browser && {
         view: browser.view,
         layers: ["http"],

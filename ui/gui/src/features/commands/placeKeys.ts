@@ -473,7 +473,8 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     rows: [
       row("Cmd+Enter / Ctrl+Enter", T("place.db.run"), []),
       row("Cmd+Option+Enter / Ctrl+Shift+Enter", T("place.db.runNew"), []),
-      row("Esc", T("place.db.cancel"), ["Escape"]),
+      // エディタに閉じるものもやめるものも無いときだけ（判定は shj）
+      row("Esc", T("place.db.cancel"), []),
     ],
   },
   // DB のタブの結果の表（#372）。判定は apps/db/features/keys.ts の dbResultKey（修飾キー付きのものは probes に書けないので、

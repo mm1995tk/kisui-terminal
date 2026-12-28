@@ -102,7 +102,7 @@ func defaultCommands() []Command {
 
 // ExecCommand runs a Helix-style ":" command.
 func (a *Core) ExecCommand(line string) []Effect {
-	if line == "" {
+	if line == "" || a.embedded != nil { // a field has none: they are for files
 		return nil
 	}
 	if n, err := strconv.Atoi(line); err == nil {

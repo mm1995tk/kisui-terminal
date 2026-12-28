@@ -13,7 +13,13 @@ import (
 // the ones every round owes (auto-save, preview, lexing).
 func (a *Core) Update(msg any) []Effect {
 	a.settleViews()
-	return a.round(a.handle(msg))
+	if a.embedded == nil {
+		return a.round(a.handle(msg))
+	}
+	_, _, ver := a.FieldText()
+	effs := a.handle(msg)
+	a.fieldTyped(msg, ver)
+	return a.round(effs)
 }
 
 // Apply is Update for a change that is not a message: fn changes the state
@@ -116,6 +122,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 		a.keyHelp = AreaNone
 	}
 
+	if a.embedded != nil && a.fieldKey(in) {
+		return nil
+	}
 	if a.leaving != nil {
 		return a.handleConfirmKey(key)
 	}

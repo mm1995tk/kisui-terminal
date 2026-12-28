@@ -198,6 +198,7 @@ export const ja: Record<keyof typeof en, string> = {
     "コピーできませんでした。タブを Main Window に戻すとコピーできます。",
   "db.view.label": "DB のタブ：{connection}",
   "db.view.sql": "SQL",
+  "db.view.keys.run": "run",
   "db.view.sqlResize": "ドラッグで SQL の入力欄の高さを変える",
   "db.view.placeholder":
     "SQL を打ち、{key} で選んだ部分（無ければカーソルのある文）を実行します",
@@ -218,8 +219,6 @@ export const ja: Record<keyof typeof en, string> = {
   "db.view.switch": "結果の場所に出すもの",
   "db.view.data": "Data",
   "db.view.structure": "Structure",
-  "db.complete.keys.select": "select",
-  "db.complete.keys.close": "close",
   "db.complete.kind.table": "table",
   "db.complete.kind.column": "column",
   "db.complete.kind.keyword": "keyword",

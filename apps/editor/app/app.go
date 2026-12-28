@@ -40,6 +40,9 @@ type Lines struct {
 // out. left is what the editor whose place this one takes handed on (Lines.Again),
 // or nil.
 func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
+	if len(args) == 2 && args[0] == FieldFlag {
+		return runField(args[1], in, out, problems, lines)
+	}
 	a, err := start.Parse(args)
 	if err != nil {
 		cfg, _ := core.LoadConfig(".", start.ConfigOptions()) // for the language
@@ -87,6 +90,29 @@ func Run(args []string, left []byte, in io.Reader, out, problems io.Writer, line
 	defer signal.Stop(end)
 	host := gui.Host{Started: started, Focused: func() { link.take() }, Unsaved: lines.Unsaved, Again: lines.Again, Left: left, End: end}
 	if err := gui.Serve(open, in, out, host); err != nil {
+		fmt.Fprintln(problems, start.ErrText(err))
+		return 1
+	}
+	return 0
+}
+
+// FieldFlag comes before a file name (such as "query.sql") in the arguments of an
+// editor that is an input field of another App: it edits one text, which the window
+// gives it, and the name only decides the syntax.
+const FieldFlag = "--field"
+
+// runField is Run for a field. It has nothing to lose and nothing to hand on: the
+// window keeps its text.
+func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
+	open := func(p core.Port, h core.FieldHost) (*core.Core, error) {
+		return core.NewField(p, h, name, start.Build())
+	}
+	end := make(chan os.Signal, 1)
+	signal.Notify(end, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(end)
+	started := func(*core.Core, func(any)) func() { return func() {} }
+	host := gui.Host{Started: started, Focused: func() {}, Unsaved: lines.Unsaved, Again: nil, Left: nil, End: end}
+	if err := gui.ServeField(open, in, out, host); err != nil {
 		fmt.Fprintln(problems, start.ErrText(err))
 		return 1
 	}

@@ -23,6 +23,7 @@
 // DOM も Tauri も Solid も使わない。殻とのやりとりは受け口（DetachedDbOs・DbRelayOs）で受け取り、本物は
 // apps/db/infrastructure/detachedDb.ts にある。
 
+import type { AppEnd, AppHandlers, AppPort } from "#gui/features/apps/port.ts";
 import { Batcher } from "#gui/features/batcher.ts";
 import type { DbRun, RunInto } from "./results.ts";
 import type { PageStep } from "./paging.ts";
@@ -51,7 +52,14 @@ export type DbOp =
   | { kind: "stepResult"; step: 1 | -1 }
   | { kind: "closeResult"; tab: string }
   | { kind: "keepResult"; tab: string }
-  | { kind: "view"; view: DbResultView };
+  | { kind: "view"; view: DbResultView }
+  /**
+   * SQL の入力欄のエディタ（手元のマシンの kisui serve が動かす）を始める・終える・エディタに送る。field は、画面が付けた名前
+   * （始めるたびに替わる）
+   */
+  | { kind: "fieldOpen"; field: string }
+  | { kind: "fieldClose"; field: string }
+  | { kind: "fieldSend"; field: string; messages: readonly unknown[] };
 
 /** Detached Window の画面から、Main Window の画面へ。client は、その画面（読み込み 1 回分）を見分ける文字。 */
 export type FromDetachedDb = ({ kind: "hello" } | DbOp) & { client: string };
@@ -80,7 +88,15 @@ export type ToDetachedDb =
       client: string;
       run: DbRun;
       structure: DbStructureState | null;
-    };
+    }
+  /** SQL の入力欄のエディタ field とのやりとり（AppHandlers の 4 つ） */
+  | ({ kind: "field"; client: string; field: string } & FieldEvent);
+
+type FieldEvent =
+  | { event: "up" }
+  | { event: "down" }
+  | { event: "messages"; messages: readonly unknown[] }
+  | { event: "exit"; end: AppEnd };
 
 /** 殻が断ったもの（殻の Refused）。index は渡した並びの中の位置。 */
 export interface Refused {
@@ -141,6 +157,9 @@ export class DetachedDbClient {
   private seq = 0;
   /** この画面（読み込み 1 回分）を見分ける文字 */
   private readonly me: string;
+  /** 動かしている、SQL の入力欄のエディタ */
+  private field?: { name: string; handlers: AppHandlers };
+  private fields = 0;
 
   constructor(
     os: DetachedDbOs,
@@ -195,6 +214,23 @@ export class DetachedDbClient {
     this.out.push({ ...o, client: this.me });
   }
 
+  /** SQL の入力欄のエディタとやりとりする口。Main Window の画面が、kisui serve につなぐ。 */
+  readonly fieldPort: AppPort = {
+    start: (handlers) => {
+      const name = `${++this.fields}`;
+      this.field = { name, handlers };
+      this.op({ kind: "fieldOpen", field: name });
+      return () => {
+        if (this.field?.name === name) this.field = undefined;
+        this.op({ kind: "fieldClose", field: name });
+      };
+    },
+    send: (messages) => {
+      if (this.field)
+        this.op({ kind: "fieldSend", field: this.field.name, messages });
+    },
+  };
+
   onSql(h: (sql: string) => void): Off {
     this.sqlHandlers.add(h);
     return () => this.sqlHandlers.delete(h);
@@ -214,6 +250,15 @@ export class DetachedDbClient {
     // 頼み直すと、Main Window の画面は受けた seq を 0 に戻す。こちらも合わせる（送った分は、届いていれば入力欄と同じ）
     this.seq = 0;
     this.out.push({ kind: "hello", client: this.me });
+    // Main Window の画面は、前の欄のエディタを終えている。始め直す
+    if (this.field) {
+      this.field.handlers.onDown();
+      this.out.push({
+        kind: "fieldOpen",
+        client: this.me,
+        field: this.field.name,
+      });
+    }
   }
 
   private receive(m: ToDetachedDb): void {
@@ -238,6 +283,21 @@ export class DetachedDbClient {
         for (const h of [...this.runHandlers])
           h(m.run, m.structure ?? undefined);
         return;
+      case "field": {
+        if (m.field !== this.field?.name) return;
+        const { handlers } = this.field;
+        switch (m.event) {
+          case "up":
+            return handlers.onUp();
+          case "down":
+            return handlers.onDown();
+          case "messages":
+            return handlers.onMessages(m.messages);
+          case "exit":
+            this.field = undefined;
+            return handlers.onExit(m.end);
+        }
+      }
     }
   }
 }
@@ -286,6 +346,8 @@ export interface DbRelayTabs {
   head(tab: string): DbHead;
   run(tab: string): DbRun;
   structure(tab: string): DbStructureState | undefined;
+  /** SQL の入力欄のエディタとやりとりする口を作る */
+  fieldPort(): AppPort;
   setDraft(tab: string, sql: string): void;
   runSelection(
     tab: string,
@@ -317,6 +379,8 @@ interface Entry {
   sentHead?: string;
   sentRun?: DbRun;
   sentStructure?: DbStructureState | null;
+  /** 今の画面の、SQL の入力欄のエディタ */
+  field?: { name: string; port: AppPort; stop: () => void };
   /** タブが無くなって、Window から外している */
   closing: boolean;
 }
@@ -355,6 +419,7 @@ export class DbRelay {
   /** Database tab を持つ Window が替わった（殻の知らせ）。 */
   moved(e: DbDetachedEvent): void {
     if (e.label === null) {
+      this.closeField(this.entries.get(e.tab));
       if (this.entries.delete(e.tab)) this.onChange();
       return;
     }
@@ -363,6 +428,7 @@ export class DbRelay {
     // 同じ Window の知らせが重ねて来た（殻が、同時に移そうとした分を取り消すときに、持っている Window を送り直す）。
     // 作り直すと、その画面の client を忘れ、画面は hello を送り直さないので、状態が届かなくなる
     if (this.entries.get(tab)?.label === label) return;
+    this.closeField(this.entries.get(tab));
     const entry: Entry = {
       tab,
       label,
@@ -389,6 +455,7 @@ export class DbRelay {
     if (!entry || entry.label !== label || entry.closing) return;
     for (const m of messages) {
       if (m.kind === "hello") {
+        this.closeField(entry);
         entry.client = m.client;
         entry.seq = 0;
         entry.sentSql = entry.sentHead = undefined;
@@ -445,7 +512,37 @@ export class DbRelay {
       case "view":
         this.tabs.showView(tab, m.view);
         return;
+      case "fieldOpen":
+        this.openField(entry, m.field);
+        return;
+      case "fieldClose":
+        if (entry.field?.name === m.field) this.closeField(entry);
+        return;
+      case "fieldSend":
+        if (entry.field?.name === m.field) entry.field.port.send(m.messages);
+        return;
     }
+  }
+
+  private openField(entry: Entry, name: string): void {
+    const { client } = entry;
+    if (client === undefined) return;
+    this.closeField(entry);
+    const tell = (e: FieldEvent) =>
+      entry.out.push({ kind: "field", client, field: name, ...e });
+    const port = this.tabs.fieldPort();
+    const stop = port.start({
+      onUp: () => tell({ event: "up" }),
+      onDown: () => tell({ event: "down" }),
+      onMessages: (messages) => tell({ event: "messages", messages }),
+      onExit: (end) => tell({ event: "exit", end }),
+    });
+    entry.field = { name, port, stop };
+  }
+
+  private closeField(entry: Entry | undefined): void {
+    entry?.field?.stop();
+    if (entry) entry.field = undefined;
   }
 
   /**
@@ -489,6 +586,7 @@ export class DbRelay {
     if (entry.closing) return true;
     if (this.tabs.exists(entry.tab)) return false;
     entry.closing = true;
+    this.closeField(entry);
     // 外したことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
     this.os.release(entry.tab).catch(() => {});
     return true;

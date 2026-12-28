@@ -21,6 +21,8 @@ import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { AppCommandRunners } from "./commands.ts";
 import type { AppStates } from "./states.ts";
+import type { FieldApp } from "./fieldPort.ts";
+import type { AppPort } from "./port.ts";
 import type { DownloadNotices } from "./downloads.ts";
 import type { PageOpener, PageTab, PageTabs } from "./pageTabs.ts";
 import type { TabPicker } from "./tabPicker.ts";
@@ -43,6 +45,8 @@ export interface AppHost {
   relayToProxy(scope: string, port: number, local: number): Promise<void>;
   /** App の知らせ（名前と、閉じると失うもの）。key は refKey */
   tell: AppStates["tell"];
+  /** App の中に置く欄の App とやりとりする口を作る（fieldPort.ts） */
+  fieldPort(field: FieldApp): AppPort;
   /** URL を手元の外部ブラウザで開く */
   openUrlExternally: OpenUrlExternally;
   setFocusError: ReportProblem;

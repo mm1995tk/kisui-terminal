@@ -90,6 +90,10 @@ func (s *Session) handle(m request) {
 		s.opened(m.Error)
 	case "terminalFailed":
 		s.apply(func() []core.Effect { s.core.Status.Fail(errors.New(m.Error)); return nil })
+	case "fieldStart", "fieldSet", "fieldPick", "fieldOffer":
+		if s.core.IsField() {
+			s.apply(func() []core.Effect { s.forField(m); return nil })
+		}
 	case "close":
 		if s.apply(s.core.AskQuit); !s.leaving {
 			s.tell(askingMsg{T: "asking"})

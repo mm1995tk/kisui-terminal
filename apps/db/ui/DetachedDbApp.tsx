@@ -17,6 +17,7 @@ import type { FromApp } from "#gui/features/apps/states.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { T } from "../i18n/index.ts";
 import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
+import type { TextField } from "#gui/ui/modules/apps/textField.ts";
 import { createDetachedDb } from "../features/detachedDb.ts";
 import type { DetachedDbOs } from "../features/detachedRelay.ts";
 import { DbTabView } from "./DbTabView.tsx";
@@ -25,6 +26,8 @@ import { DbTabView } from "./DbTabView.tsx";
 export function DetachedDbApp(
   props: TabAppProps & {
     os: DetachedDbOs;
+    /** SQL の入力欄に置く、エディタの画面 */
+    field: TextField;
     /** この App のことを、この Window に知らせる */
     tell: (m: FromApp) => void;
   },
@@ -89,6 +92,7 @@ export function DetachedDbApp(
             completion={{ dialect: head().dialect ?? "postgres" }}
             structure={db.structure()}
             onView={(v) => db.op({ kind: "view", view: v })}
+            field={{ view: props.field, port: db.fieldPort }}
             focusRef={props.focusRef}
           />
         )}

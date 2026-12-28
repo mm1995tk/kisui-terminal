@@ -1,13 +1,13 @@
 import type { JSX } from "solid-js";
 
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
-import { T } from "../i18n/index.ts";
 import { useEditorUi } from "./context.ts";
 import type { Compose } from "./createComposing.ts";
 import { Typing } from "./typing.ts";
 
 /** 打ったものを受ける、隠れた入力欄。 */
 export function TypingField(props: {
+  label: string;
   ref: (typing: Typing) => void;
   onCompose: (at: Compose, text: string) => void;
 }): JSX.Element {
@@ -18,7 +18,7 @@ export function TypingField(props: {
       class="ed-typing"
       data-keys-only=""
       ref={el}
-      aria-label={T("editor.label")}
+      aria-label={props.label}
       rows="1"
       autocomplete="off"
       autocapitalize="off"

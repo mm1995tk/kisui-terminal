@@ -78,6 +78,9 @@ func runFakeApp(path string, in *bufio.Reader) int {
 			if hang {
 				select {}
 			}
+			if path == AppFieldFlag { // 欄。開いたファイルは無い
+				return 0
+			}
 			_ = os.WriteFile(path+".tmp", fmt.Append(nil, n), 0o644)
 			_ = os.Rename(path+".tmp", path+".ended") // 書きかけを読ませない
 			return 0

@@ -13,5 +13,12 @@ export const en = {
   "editor.popup": "Editor popup",
   "editor.version":
     "The editor on this machine is a different version from this app. Update kisui on the machine, then close this pane and open the file again.",
+  "field.failed": "The editor of this field stopped.",
+  "field.keys.insert": "insert",
+  "field.keys.select": "select",
+  "field.keys.menu": "menu",
+  "field.keys.normal": "normal",
+  "field.keys.accept": "select",
+  "field.keys.close": "close",
   "editor.reconnecting": "Reconnecting…",
 } as const satisfies Record<string, string>;

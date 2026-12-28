@@ -3,10 +3,11 @@ import { createContext, useContext, type Accessor } from "solid-js";
 
 import type { Shares } from "../features/borders.ts";
 import type { Typed } from "../features/fieldParts.ts";
+import type { FieldLink } from "../features/fieldLink.ts";
 import type { Box, Cell } from "../features/geometry.ts";
 import type { EditorStore } from "../features/store.ts";
 import type { SavedScroll } from "../features/textScroll.ts";
-import type { Border, ToEditor } from "../features/wire.ts";
+import type { Border, Hint, ToEditor } from "../features/wire.ts";
 import type { CaretField } from "./createCaret.ts";
 import type { SpanMaker } from "./spans.ts";
 import type { TextSurface } from "./textSurface.ts";
@@ -53,6 +54,8 @@ export interface EditorUi {
   room: Accessor<Box>;
   /** 今いる区画の中身の場所（帯を除く） */
   region: Accessor<Box>;
+  /** 今いる区画の端に寄せて出すものの場所。欄では room と同じ */
+  corner: Accessor<Box>;
   setRegion(el: HTMLElement): void;
   /** 今いる区画の上に、重ねた箱の分だけ空けている高さ（px） */
   headRoom: Accessor<number>;
@@ -68,6 +71,23 @@ export interface EditorUi {
   typed: Accessor<Typed | undefined>;
   /** キーを受けている入力欄（打ちかけの字と IME の窓を出す所） */
   setCaret(field: CaretField, on: boolean): void;
+  /** ほかの App の中の欄として描いているなら、その欄。エディタの画面では undefined */
+  field: FieldMode | undefined;
+}
+
+/** エディタの画面を、ほかの App の中の欄として描くときの違い（EditorField.tsx）。 */
+export interface FieldMode {
+  label: string;
+  /** 空のときに薄く出す字。出さない間は空 */
+  placeholder: Accessor<string>;
+  /** 使う App が受けるキー */
+  keys: Accessor<readonly Hint[]>;
+  /** 重ねて出すものが、はみ出してよい要素 */
+  within: Accessor<HTMLElement>;
+  /** 押したキーを先に受ける。受けたら true */
+  onKey(e: KeyboardEvent): boolean;
+  /** shj とのやりとりを作る */
+  link(send: (m: ToEditor) => void): FieldLink;
 }
 
 export const EditorUiContext = createContext<EditorUi>();

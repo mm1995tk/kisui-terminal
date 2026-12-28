@@ -67,6 +67,7 @@ type Session struct {
 	// sideClosed is whether the window has the side out of sight (the side bar of
 	// kisui-terminal is closed).
 	sideClosed bool
+	field      fieldTold
 	unsaved    bool // what host.Unsaved was last asked for
 	leaving    bool // the core said that the program may end
 	// again is what the core hands to the program that takes the place of this
@@ -90,6 +91,15 @@ const maxWait = 8 * time.Millisecond
 // closes the editor. open is given the Port of the core; its error is returned as
 // it is, before anything is written. Nothing uses out once it has returned.
 func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
+	return serve(func(s *Session) (*core.Core, error) { return open(s) }, in, out, host)
+}
+
+// ServeField is Serve for a field of another App (core.NewField).
+func ServeField(open func(core.Port, core.FieldHost) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
+	return serve(func(s *Session) (*core.Core, error) { return open(s, s) }, in, out, host)
+}
+
+func serve(open func(*Session) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
 	core.NarrowAmbiguous() // as the window draws them, whatever the locale
 	s := newSession(host)
 	c, err := open(s)
@@ -121,7 +131,7 @@ func newSession(host Host) *Session {
 		drag:    noDrag,
 		hover:   noHoverSel(),
 		said:    nil, sent: nil, texts: nil, trees: nil, scrolls: 0, attached: false, sideAsked: false, sideClosed: false,
-		unsaved: false, leaving: false, again: nil,
+		field: fieldTold{n: 0, tab: nil, ver: 0}, unsaved: false, leaving: false, again: nil,
 	}
 	s := &session
 	s.forget()
@@ -134,13 +144,18 @@ func (s *Session) start(c *core.Core) {
 	if c.SingleFile() {
 		s.layout.SideShown = false
 	}
+	if c.IsField() {
+		s.took(0)
+	}
 	s.pushLayout()
 	s.update(core.ReleasesReported{On: true})
 	s.update(core.RestartReported{On: s.host.Again != nil})
 	if s.host.Left != nil {
 		s.apply(func() []core.Effect { return c.Resume(s.host.Left) })
 	}
-	s.run([]core.Effect{core.WatchTimer()})
+	if !c.IsField() {
+		s.run([]core.Effect{core.WatchTimer()})
+	}
 	if !c.SingleFile() {
 		s.run([]core.Effect{core.WaitLSP{From: c.LspEvents()}})
 	}

@@ -170,6 +170,9 @@ const againLine = "again "
 // もの（AppAgainLine の left）で、App のメッセージはその次の行から始まる。
 const AppResumeFlag = "--resume"
 
+// AppFieldFlag は、ほかの App の画面に置く欄（appField）として始める App の `kisui app <名前>` に付ける引数。次の引数が appField.Name。
+const AppFieldFlag = "--field"
+
 // appOpenResult は app.open の返事。Window は、つなぎ直したとき、PID が前と同じなら（同じ App が動き続けている）、
 // Received から、返事の来なかった app.send のうちどこまでが届いたかを知って、残りを送り直す。
 type appOpenResult struct {
@@ -208,6 +211,13 @@ func (a *app) leave(ss *session, view int64) {
 			a.viewer = nil
 		}
 	})
+}
+
+// viewed は、見ている Window があるか。
+func (a *app) viewed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.viewer != nil
 }
 
 // ack は app.ack：Window が seq までを受け取った。

@@ -84,6 +84,9 @@ func (a *Core) Unsaved() bool { return a.dirtyCount() > 0 }
 
 // dirtyCount is how many tabs have unsaved changes.
 func (a *Core) dirtyCount() int {
+	if a.embedded != nil { // the App it is in keeps the text
+		return 0
+	}
 	n := 0
 	for _, t := range a.Tabs.All() {
 		if t.dirty() {

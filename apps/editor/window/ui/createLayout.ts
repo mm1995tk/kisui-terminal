@@ -12,7 +12,7 @@ import type { EditorUi } from "./context.ts";
 /** 部品の場所と、その測り直し。 */
 export interface Layout extends Pick<
   EditorUi,
-  "layout" | "moved" | "region" | "room" | "setRegion"
+  "layout" | "moved" | "region" | "corner" | "room" | "setRegion"
 > {
   /** 要素の、画面の左上からの場所。要素が無ければ、広さの無い場所 */
   boxOf(el: HTMLElement | undefined): Box;
@@ -20,10 +20,14 @@ export interface Layout extends Pick<
   watch(el: HTMLElement): void;
 }
 
-/** root は画面の全体の要素、foot は下の帯の要素（描く前は undefined）。 */
+/**
+ * root は画面の全体の要素、foot は下の帯の要素（描く前は undefined）。within は、重ねて出すものが root からはみ出してよい要素（欄。
+ * 無ければ、root の中に収める）。
+ */
 export function createLayout(
   root: Accessor<HTMLElement | undefined>,
   foot: Accessor<HTMLElement | undefined>,
+  within?: Accessor<HTMLElement>,
 ): Layout {
   const [layout, setLayout] = createSignal(0);
   const moved = () => setLayout((n) => n + 1);
@@ -52,6 +56,7 @@ export function createLayout(
   const region = createMemo(() => (layout(), boxOf(regionEl())));
   const room = createMemo((): Box => {
     layout();
+    if (within) return boxOf(within());
     const { right, bottom } = boxOf(root());
     return {
       left: 0,
@@ -64,6 +69,7 @@ export function createLayout(
     layout,
     moved,
     region,
+    corner: within ? room : region,
     room,
     setRegion: (el) => setRegion(el),
     boxOf,

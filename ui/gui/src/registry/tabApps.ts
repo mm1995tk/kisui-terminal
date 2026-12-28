@@ -105,6 +105,9 @@ function connect(
     setFocusError,
   });
   watchCookieMismatch({ os: os.browser, browser, setFocusError });
+  /** DB の SQL の入力欄は、エディタの画面で書く */
+  const sqlFieldPort = () =>
+    host.fieldPort({ app: "editor", name: "query.sql" });
   // Detached Window に置いた Database tab の中継（#611）。接続と、書きかけの SQL・結果は Main Window の画面が持ったまま
   const dbRef = (id: string) =>
     dbTabsOf(workspaces.gws()).find((r) => r.id === id);
@@ -126,6 +129,7 @@ function connect(
         run: (id) => db.runOf(id),
         // 出している結果のタブのテーブルの構造（Main Window の画面と同じ）
         structure: (id) => db.structureOf(id),
+        fieldPort: sqlFieldPort,
         setDraft: (id, sql) => db.setDraft(id, sql),
         runSelection: (id, text, from, to, into) =>
           void db.runSelection(id, text, from, to, into),
@@ -173,6 +177,7 @@ function connect(
     pages,
     bookmarks,
     db,
+    sqlFieldPort,
     downloads,
     browserKeys,
     commands: {

@@ -2,7 +2,8 @@ import { For, Show, type JSX } from "solid-js";
 
 import { textOf } from "../features/listParts.ts";
 import { listsOf } from "../features/popups.ts";
-import type { Field, Foot, Popup, Status } from "../features/wire.ts";
+import type { Field, Foot, Hint, Popup, Status } from "../features/wire.ts";
+import { T } from "../i18n/index.ts";
 import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { BarView } from "./BarView.tsx";
 import { useEditorUi } from "./context.ts";
@@ -73,6 +74,12 @@ function StatusBar(props: {
   const ui = useEditorUi();
   const s = () => props.status;
   const field = () => props.cmdline?.fields?.[0];
+  /** キーの案内。欄では、ほかに出すものが無ければ、モードごとの基本のキーを出す */
+  const keys = () => {
+    if (s().keys?.length || !ui.field || s().msg || s().pending)
+      return s().keys;
+    return [...fieldHints(s().mode ?? ""), ...ui.field.keys()];
+  };
   const count = (name: "error" | "warning", n: number) => (
     <span class="ed-fact" data-on={n > 0 ? "" : undefined}>
       <Icon name={name} tone={name} />
@@ -113,18 +120,20 @@ function StatusBar(props: {
               {count("warning", s().warnings ?? 0)}
             </Show>
             <Show
-              when={s().keys?.length}
+              when={keys()?.length}
               fallback={
                 <span class="ed-said" role="status">
                   {s().msg}
                 </span>
               }
             >
-              <Hints items={s().keys} />
+              <Hints items={keys()} />
             </Show>
-            <span class="ed-facts">
-              <For each={s().facts}>{(f) => <span>{f}</span>}</For>
-            </span>
+            <Show when={!ui.field}>
+              <span class="ed-facts">
+                <For each={s().facts}>{(f) => <span>{f}</span>}</For>
+              </span>
+            </Show>
           </>
         }
       >
@@ -132,6 +141,17 @@ function StatusBar(props: {
       </Show>
     </div>
   );
+}
+
+/** 欄の、モード mode（shj が出す名前）の基本のキー。 */
+function fieldHints(mode: string): Hint[] {
+  if (mode.trim() !== "NOR")
+    return [{ key: "Esc", name: T("field.keys.normal") }];
+  return [
+    { key: "i", name: T("field.keys.insert") },
+    { key: "v", name: T("field.keys.select") },
+    { key: "Space", name: T("field.keys.menu") },
+  ];
 }
 
 /** 状態行で聞く問いと、答え。押しても答えられる。開いている別のポップアップより先に答えるので、その上に出す。 */

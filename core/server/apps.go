@@ -36,9 +36,12 @@ const EnvAppWorkspace = "KISUI_WORKSPACE"
 
 // appManager は、動いている App を、ペインの id で持つ。
 type appManager struct {
-	srv    *Server
-	mu     sync.Mutex
-	m      map[string]*app
+	srv *Server
+	mu  sync.Mutex
+	m   map[string]*app
+	// fields は、ほかの App の画面に置いた欄（ペインではない。appField）の App を、Window の決めた id で持つ。欄を出した接続が切れるか、
+	// Window が見るのをやめたら終わらせる。引き継ぎでも渡さず、Window が始め直す（字は Window が持っている）
+	fields map[string]*app
 	ending map[*app]struct{} // ペインを閉じて、終わるのを待っている App
 	// leaving は、自分で終わって、まだペインの後片付け（app.finish）が済んでいない App。引き継ぎは、済むまで待つ
 	leaving map[*app]struct{}
@@ -49,7 +52,7 @@ type appManager struct {
 }
 
 func newAppManager(srv *Server) *appManager {
-	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, left: map[string][]byte{}, runs: map[string]*appRun{}, closed: false}
+	return &appManager{srv: srv, mu: sync.Mutex{}, m: map[string]*app{}, fields: map[string]*app{}, ending: map[*app]struct{}{}, leaving: map[*app]struct{}{}, left: map[string][]byte{}, runs: map[string]*appRun{}, closed: false}
 }
 
 // open は、ペイン e の App を（動いていなければ始めて）返す。
@@ -74,11 +77,70 @@ func (m *appManager) open(wsID string, e extraPane) (*app, error) {
 	return a, nil
 }
 
-// get は、ペイン id の動いている App。無ければ nil。
+// get は、ペインか欄 id の動いている App。無ければ nil。
 func (m *appManager) get(id string) *app {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.m[id]
+	if a := m.m[id]; a != nil {
+		return a
+	}
+	return m.fields[id]
+}
+
+// appField は app.open の field：ペインではなく、ほかの App の画面の中に置く、字を書く欄。
+type appField struct {
+	App string `json:"app"`
+	// Name は、欄の字の種類を決めるファイル名（"query.sql" など。その名前のファイルは読み書きしない）
+	Name string `json:"name"`
+}
+
+// openField は、欄 id の App を（動いていなければ始めて）返す。
+func (m *appManager) openField(id string, f appField) (*app, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil, rpc.Errorf(rpc.CodeBusy, "server is shutting down")
+	}
+	if a := m.fields[id]; a != nil {
+		return a, nil
+	}
+	if !slices.Contains(m.srv.opts.Apps, f.App) {
+		return nil, rpc.Errorf(rpc.CodeNotFound, "no such app: %s", f.App)
+	}
+	if id == "" || m.m[id] != nil || f.Name == "" || f.Name != filepath.Base(f.Name) || strings.HasPrefix(f.Name, "-") {
+		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid field: %q %q", id, f.Name)
+	}
+	e := extraPane{
+		ID: id, Kind: kindApp, App: f.App, Path: "", Over: "", MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
+		Launch: &appLaunch{Args: []string{AppFieldFlag, f.Name}, Dir: string(filepath.Separator), Env: appEnv(os.Environ())},
+	}
+	a, err := m.start("", e)
+	if err != nil {
+		return nil, rpc.Errorf(rpc.CodeInternalError, "start %s: %v", f.App, err)
+	}
+	m.fields[id] = a
+	a.run()
+	return a, nil
+}
+
+// closeFieldLocked は、a が欄の App なら終わらせる。m.mu を持って呼ぶ。
+func (m *appManager) closeFieldLocked(a *app) {
+	if m.fields[a.id] != a {
+		return
+	}
+	delete(m.fields, a.id)
+	m.ending[a] = struct{}{}
+	a.close()
+}
+
+// leave は app.leave。欄の App は、見なくなったら終わらせる。
+func (m *appManager) leave(a *app, ss *session, view int64) {
+	a.leave(ss, view)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !a.viewed() {
+		m.closeFieldLocked(a)
+	}
 }
 
 // unsaved は、ペイン id の App に、保存していないものがあるか。
@@ -206,6 +268,9 @@ func (m *appManager) closeAll() {
 	for _, a := range m.m {
 		m.closeLocked(a)
 	}
+	for _, a := range m.fields {
+		m.closeFieldLocked(a)
+	}
 }
 
 // waitEnding は、終わらせた App が全部終わるのを待つ（終わらない App は appGrace で止めるので、必ず戻る）。
@@ -226,6 +291,10 @@ func (m *appManager) ended(a *app, code int) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.ending, a)
+	if m.fields[a.id] == a {
+		delete(m.fields, a.id)
+		return true
+	}
 	if m.m[a.id] != a {
 		return false
 	}
@@ -244,12 +313,17 @@ func (m *appManager) settled(a *app) {
 	delete(m.leaving, a)
 }
 
-// viewerGone は、接続 ss が閉じた。ss に出していた App は、次の app.open まで、出すものを捨てる。
+// viewerGone は、接続 ss が閉じた。ss に出していた App は、次の app.open まで、出すものを捨てる。欄の App は終わらせる。
 func (m *appManager) viewerGone(ss *session) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, a := range m.m {
 		a.unview(ss)
+	}
+	for _, a := range m.fields {
+		if a.unview(ss); !a.viewed() {
+			m.closeFieldLocked(a)
+		}
 	}
 }
 
@@ -344,16 +418,30 @@ func (ss *session) appRequest(req *rpc.Message) (res any, err error, handled boo
 	var p struct {
 		extraParams
 		Messages []json.RawMessage `json:"messages"` // app.send
+		Field    *appField         `json:"field"`    // app.open
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, invalidParams(err), true
 	}
-	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
-	if !ok || e.Kind != kindApp {
-		return nil, rpc.Errorf(rpc.CodeNotFound, "no such app pane: %s", p.ID), true
+	field := p.WorkspaceID == "" // 欄は、どのワークスペースのものでもない
+	var e extraPane
+	if !field {
+		var ok bool
+		if e, ok = ss.srv.ws.extraOf(p.WorkspaceID, p.ID); !ok || e.Kind != kindApp {
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such app pane: %s", p.ID), true
+		}
 	}
 	if req.Method == "app.open" {
-		a, err := ss.srv.apps.open(p.WorkspaceID, e)
+		var a *app
+		var err error
+		switch {
+		case !field:
+			a, err = ss.srv.apps.open(p.WorkspaceID, e)
+		case p.Field == nil:
+			err = rpc.Errorf(rpc.CodeInvalidParams, "no workspace and no field")
+		default:
+			a, err = ss.srv.apps.openField(p.ID, *p.Field)
+		}
 		if err != nil {
 			return nil, err, true
 		}
@@ -385,6 +473,6 @@ func (ss *session) appNotify(req *rpc.Message) {
 	case req.Method == "app.ack":
 		a.ack(ss, p.Seq)
 	case req.Method == "app.leave":
-		a.leave(ss, p.View)
+		ss.srv.apps.leave(a, ss, p.View)
 	}
 }

@@ -162,6 +162,20 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
 - Pane を閉じる頼みは、`closeRef` に渡した関数が先に受ける。App は、保存していないものがあれば、Pane の中で人に確かめる（画面は、その Pane にキーを向け、開いているペインの Dialog を閉じる）。頼みは、人の答えではない：確かめている間にまた頼まれても、閉じずに聞いたままにする。App が終わる（終了コード 0）と、Pane が閉じる。App とまだつながっていなくて聞けない間は、`kisui serve` が確かめ、保存していないものがあれば閉じない。画面は、閉じなかったことを知らせ（Main Window は右下の知らせ、Detached Window は下の短い知らせ）、Pane を戻し、人がほかへ移っていなければキーも戻す。頼んでも返事が無いときだけ、確かめずに閉じる。Tab ごと・ワークスペースごと閉じるときは、保存していないものがあれば `kisui serve` が断り（`workspace.close` の `busy`）、画面が人に確かめてから閉じる（聞く所は [ui-ux-review.md](ui-ux-review.md) の 3.3）。それを聞いている間は、描く component に `discardAsked` で伝え、App はその間、自動で保存しない（捨てると答えたものが残らないように）。`kisui tab close` と `kisui workspace close` は、`--force` が無ければ、閉じずに理由を出す。
 
+### App の中の欄
+
+App は、自分の画面の中に、ほかの App が描く「字を書く欄」を置ける。今あるのは、DB のタブの SQL の入力欄（描くのはエディタ）。App どうしは互いを import しないので、間を `ui/gui/src/registry/` がつなぐ。
+
+```text
+apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の EditorField
+            （字・選んだ範囲・補完。どちらの App も知らない型）
+```
+
+- 使う側は、`TextField`（`ui/gui/src/ui/modules/apps/textField.ts`）を受け取って描く。渡すのは、字・字が変わったときの受け口・補完の候補の出し方・欄が使わなかった `Esc` の受け口・候補を出してよい枠。字と補完の候補と、字をどう使うか（SQL の実行）は、使う側が持つ。
+- 描く側（`apps/editor/window/ui/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../../apps/editor/docs/design/gui-screen.md) の「欄」。
+- App のプロセスは、いつ終わってもよい。欄は、つながるたびに、使う側の今の字で始め直す（取り消しの履歴は消える）。始められないときは、理由と始め直すボタンを欄の場所に出す。
+- Detached Window の画面は `kisui serve` に要求を送れないので、欄のメッセージも Main Window の画面が中継する（[detached-window.md](detached-window.md) の「Database tab を移す」）。
+
 ### App の裏の処理を `kisui serve` に差し込む
 
 ペインとは別に `kisui serve` の中でずっと動いていてほしい処理（DB の接続・パスワード・履歴など）は、`core/server` に書かず、App の側に置いて差し込む。口は `core/apphost`、例は `apps/db` と `apps/media`。

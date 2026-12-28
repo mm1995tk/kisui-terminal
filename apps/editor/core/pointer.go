@@ -70,6 +70,7 @@ func (a *Core) PressText(base bool, row, col int, word bool) (effs []Effect, dra
 	a.CloseCompletion()
 	if onText := a.PointAt(row, col, false); onText && word {
 		a.SelectWordAtPointer()
+		a.Helix.Pick(t.Buf)
 	}
 	return a.SetFocus(FocusEditor), true
 }
@@ -131,6 +132,7 @@ func (a *Core) PointAt(row, col int, extend bool) (onText bool) {
 	default:
 		b.StartDrag(line, col)
 	}
+	a.Helix.Pick(b)
 	a.FollowCursor()
 	return row == at && ok && col >= 0
 }

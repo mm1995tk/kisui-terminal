@@ -16,7 +16,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { Portal } from "solid-js/web";
+import { Dynamic, Portal } from "solid-js/web";
 
 import type { DbResultTab, DbRun, RunInto } from "../features/controller.ts";
 import { dbEditorKey, dbResultKey, dbResultTabKey } from "../features/keys.ts";
@@ -53,11 +53,38 @@ import {
   type CellPos,
   type CellRange,
 } from "../features/selection.ts";
-import type { SqlCompletionSource } from "../features/sqlCompletion.ts";
+import {
+  sqlCompletion,
+  type SqlCompletionKind,
+  type SqlCompletionSource,
+} from "../features/sqlCompletion.ts";
+import type { AppPort } from "#gui/features/apps/port.ts";
+import type {
+  TextFieldHandle,
+  TextFieldOffer,
+} from "#gui/features/apps/textField.ts";
+import type { TextField } from "#gui/ui/modules/apps/textField.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
-import type { EditorView } from "@codemirror/view";
-import { SqlEditor } from "./SqlEditor.tsx";
 import styles from "./DbTabView.module.css";
+
+/** SQL の入力欄に置く、エディタの画面（登録表が渡す）。 */
+export interface SqlField {
+  view: TextField;
+  /** 欄のエディタとやりとりする口 */
+  port: AppPort;
+}
+
+/** 候補の種類の字（候補の右に出す）。 */
+function kindText(kind: SqlCompletionKind): string {
+  switch (kind) {
+    case "table":
+      return T("db.complete.kind.table");
+    case "column":
+      return T("db.complete.kind.column");
+    case "keyword":
+      return T("db.complete.kind.keyword");
+  }
+}
 
 /** DB のタブの画面。 */
 export function DbTabView(props: {
@@ -104,11 +131,13 @@ export function DbTabView(props: {
    * SQL の入力欄の補完（#682）の材料：方言と、サイドバーの木が読んだスキーマの一覧。渡さなければ PostgreSQL の予約語だけを出す
    */
   completion?: SqlCompletionSource;
+  field: SqlField;
   /** SQL の入力欄にキーを向ける関数を受け取る（消えるときは undefined） */
   focusRef?: (f: (() => void) | undefined) => void;
 }): JSX.Element {
-  /** SQL の入力欄（CodeMirror のエディタ。#682） */
-  let editor: EditorView | undefined;
+  let editor: TextFieldHandle | undefined;
+  /** SQL の入力欄の枠 */
+  let sqlBox!: HTMLDivElement;
   /** 結果の場所（結果のタブの列・切り替え・表） */
   let data!: HTMLDivElement;
   /** 結果の場所の上の、SQL の入力欄を含む列 */
@@ -120,10 +149,9 @@ export function DbTabView(props: {
   const runKey = () => (props.mac ? "Cmd+Enter" : "Ctrl+Enter");
 
   /** 入力欄で選んでいる部分か、選んでいなければカーソルのある文を実行する（#375）。結果は into の先に出す（#404） */
-  function runSelected(into: RunInto = "active") {
-    if (!editor) return;
-    const sel = editor.state.selection.main;
-    props.onRun(editor.state.doc.toString(), sel.from, sel.to, into);
+  async function runSelected(into: RunInto = "active") {
+    const p = await editor?.picked();
+    if (p) props.onRun(p.text, p.from, p.to, into);
   }
 
   /**
@@ -135,14 +163,29 @@ export function DbTabView(props: {
     run();
   }
 
-  function onKeyDown(e: KeyboardEvent) {
+  function onKey(e: KeyboardEvent): boolean {
     const a = dbEditorKey(e, props.mac);
-    if (!a) return;
-    if (a === "cancel" && !props.run.running) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (a === "cancel") props.onCancel();
-    else runSelected(a === "runNew" ? "new" : "active");
+    if (a) void runSelected(a === "runNew" ? "new" : "active");
+    return a !== null;
+  }
+
+  function complete(
+    text: string,
+    at: number,
+    explicit: boolean,
+  ): TextFieldOffer | null {
+    const source = props.completion ?? { dialect: "postgres" };
+    const r = sqlCompletion(text, at, source, explicit);
+    return (
+      r && {
+        from: r.from,
+        items: r.options.map((o) => ({
+          label: o.label,
+          detail: kindText(o.kind),
+          insert: o.apply ?? o.label,
+        })),
+      }
+    );
   }
 
   /** 結果の場所に出している側（#379）。出している結果のタブにテーブルが無ければ、いつもデータ */
@@ -211,7 +254,7 @@ export function DbTabView(props: {
             <Button
               variant="primary"
               disabled={props.sql.trim() === ""}
-              onClick={() => press(() => runSelected())}
+              onClick={() => press(() => void runSelected())}
             >
               {T("db.view.run")}
             </Button>
@@ -223,19 +266,33 @@ export function DbTabView(props: {
         </Show>
       </Portal>
       <div ref={query} class={styles.query}>
-        <SqlEditor
-          ref={(v) => (editor = v)}
+        <div
+          ref={sqlBox}
           class={styles.sql}
-          height={sqlHeight()}
-          value={props.sql}
-          source={props.completion ?? { dialect: "postgres" }}
-          ariaLabel={T("db.view.sql")}
-          placeholder={T("db.view.placeholder", { key: runKey() })}
-          onInput={props.onSql}
-          onKeyDown={onKeyDown}
-        />
+          style={{
+            height: sqlHeight() === undefined ? undefined : `${sqlHeight()}px`,
+          }}
+        >
+          <Dynamic
+            component={props.field.view}
+            ref={(f: TextFieldHandle | undefined) => (editor = f)}
+            port={props.field.port}
+            value={props.sql}
+            onInput={props.onSql}
+            label={T("db.view.sql")}
+            placeholder={T("db.view.placeholder", { key: runKey() })}
+            keys={[{ key: runKey(), name: T("db.view.keys.run") }]}
+            complete={complete}
+            onKey={onKey}
+            onEscape={() => {
+              if (props.run.running) props.onCancel();
+            }}
+            onCopy={props.onCopyCells}
+            within={() => query}
+          />
+        </div>
         <SqlResizer
-          sql={() => editor?.dom.parentElement ?? undefined}
+          sql={() => sqlBox}
           query={() => query}
           onHeight={setSqlHeight}
         />
@@ -936,10 +993,10 @@ const SQL_MAX_RATIO = 0.7;
 
 /**
  * SQL の入力欄と結果の場所の境目のつまみ。上下にドラッグして入力欄の高さを変える（結果の場所が残りを使う）。
- * CSS の resize の角のつまみは、中の CodeMirror のエディタ（#682）に覆われ、Mac の画面（WebKit）ではつかめなかったので、自分で持つ。
+ * CSS の resize の角のつまみは、中のエディタに覆われ、Mac の画面（WebKit）ではつかめなかったので、自分で持つ。
  */
 function SqlResizer(props: {
-  sql: () => HTMLElement | undefined;
+  sql: () => HTMLElement;
   query: () => HTMLElement;
   onHeight: (px: number) => void;
 }): JSX.Element {

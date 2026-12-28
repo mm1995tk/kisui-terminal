@@ -198,6 +198,7 @@ export const en = {
     "Could not copy. Move the tab back to the Main Window to copy.",
   "db.view.label": "Database tab: {connection}",
   "db.view.sql": "SQL",
+  "db.view.keys.run": "run",
   "db.view.sqlResize": "Drag to change the height of the SQL input",
   "db.view.placeholder":
     "Type SQL and press {key} to run the selection, or the statement at the cursor",
@@ -218,8 +219,6 @@ export const en = {
   "db.view.switch": "What the result area shows",
   "db.view.data": "Data",
   "db.view.structure": "Structure",
-  "db.complete.keys.select": "select",
-  "db.complete.keys.close": "close",
   "db.complete.kind.table": "table",
   "db.complete.kind.column": "column",
   "db.complete.kind.keyword": "keyword",

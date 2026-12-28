@@ -9,6 +9,7 @@ import { createDetachedPages } from "#apps/browser/ui/detached/pages.ts";
 import { pageTookKeys } from "#apps/browser/ui/pageKeys.ts";
 import type { DetachedDbOs } from "#apps/db/features/detachedRelay.ts";
 import { DetachedDbApp } from "#apps/db/ui/DetachedDbApp.tsx";
+import { EditorField } from "#apps/editor/window/ui/EditorField.tsx";
 import type { AppContext } from "../features/apps/context.ts";
 import type { AppStates } from "../features/apps/states.ts";
 import type { KeyLike } from "../features/commands/guiKeys.ts";
@@ -75,6 +76,7 @@ export function createDetachedTabApps(deps: {
           <DetachedDbApp
             {...p}
             os={os.db(id)}
+            field={EditorField}
             tell={(m) => tell(dbKey(id), m)}
           />
         )}

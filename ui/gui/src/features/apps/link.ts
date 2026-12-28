@@ -35,10 +35,16 @@ export interface AppSession {
 /** App が app.send を読みきれずに断ったとき、つなぎ直すまで待つ長さ（ms） */
 export const BUSY_RETRY_MS = 1000;
 
+/** App のいる所。field があれば、ペインではなく、App の中の欄（fieldPort.ts） */
+export type AppPlace = Pick<
+  Requests["app.open"]["params"],
+  "workspaceId" | "id" | "field"
+>;
+
 /** ペイン at の App とのやりとり。s が無ければ（つながっていないマシン）、何も起きない。 */
 export function createAppPort(
   s: AppSession | undefined,
-  at: { workspaceId: WorkspaceId; id: string },
+  at: AppPlace,
 ): AppPort {
   let link: AppLink | undefined;
   return {
@@ -59,6 +65,7 @@ export function createAppPort(
 class AppLink {
   private readonly s: AppSession;
   private readonly at: { workspaceId: WorkspaceId; id: string };
+  private readonly field: AppPlace["field"];
   private readonly handlers: AppHandlers;
   private readonly offs: (() => void)[];
   /** down：接続が無い。opening：app.open の返事待ち。up：つながっている。ended：終わった・やめた */
@@ -79,13 +86,10 @@ class AppLink {
   private flushing = false;
   private retry?: ReturnType<typeof setTimeout>;
 
-  constructor(
-    s: AppSession,
-    at: { workspaceId: WorkspaceId; id: string },
-    handlers: AppHandlers,
-  ) {
+  constructor(s: AppSession, at: AppPlace, handlers: AppHandlers) {
     this.s = s;
-    this.at = at;
+    this.at = { workspaceId: at.workspaceId, id: at.id };
+    this.field = at.field;
     this.handlers = handlers;
     this.offs = [
       s.onApp((e) => {
@@ -161,7 +165,10 @@ class AppLink {
     this.early = [];
     let r: Requests["app.open"]["result"];
     try {
-      r = await this.s.request("app.open", this.at);
+      r = await this.s.request("app.open", {
+        ...this.at,
+        ...(this.field && { field: this.field }),
+      });
     } catch (e) {
       if (op !== this.op || this.isEnded()) return;
       // kisui serve が断ったなら、App は始められない。接続が切れた・serve が入れ替わったなら、つながったときにやり直す

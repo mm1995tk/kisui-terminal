@@ -9,6 +9,7 @@ import {
   type Border,
   type Foot,
   type FromEditor,
+  type FromField,
   type Line,
   type LinesMsg,
   type NodesMsg,
@@ -80,6 +81,8 @@ export interface Changes {
   images: Set<string>;
   /** 画面の外に頼むこと（届いた順） */
   outside: Outside[];
+  /** 欄としてのやりとり（fieldLink.ts。届いた順） */
+  field: FromField[];
   /** 始まりの hello が届いた。前に持っていた行は捨てた */
   fresh: boolean;
   /** 使い回すはずの行を持っていない。もう一度 attach を送る */
@@ -132,6 +135,7 @@ export class EditorStore {
       scrolls: new Map(),
       images: new Set(),
       outside: [],
+      field: [],
       fresh: false,
       lost: false,
     };
@@ -211,6 +215,12 @@ export class EditorStore {
         return;
       case "showSide":
         ch.outside.push({ do: "showSide" });
+        return;
+      case "fieldText":
+      case "fieldComplete":
+      case "fieldPicked":
+      case "fieldEscaped":
+        ch.field.push(m);
         return;
       case "asking":
         return; // 届いたことだけに意味がある（closeAsk.ts）
