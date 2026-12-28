@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # allow.sh が VM の中で動かす本体。Mac 本体で直接動かさない。
+# --check を付けると、設定を入れてよい VM かだけを確かめ、何も変えない。
 set -euo pipefail
 
 [ "$(sysctl -n kern.hv_vmm_present)" = 1 ] || { echo "VM の中ではないので、何もしません。" >&2; exit 1; }
@@ -8,6 +9,7 @@ csrutil status | grep -q 'status: disabled' || {
   echo "この VM は SIP が有効なので、許可を書けません。止めてから lume sip off で切ってください。" >&2
   exit 1
 }
+[ "${1:-}" != --check ] || exit 0
 sudo -n true 2>/dev/null || { echo "この VM の sudo はパスワードを聞くので、設定を入れられません。" >&2; exit 1; }
 
 # 1. 設定画面の変更でパスワードを聞かない（sudo の分は allow.sh が先に済ませている）

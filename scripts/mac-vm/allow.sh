@@ -26,8 +26,11 @@ shift
 [ "$(vm_status "$vm")" = running ] || { echo "VM $vm が動いていません。" >&2; exit 1; }
 ip=$(wait_ssh "$vm")
 
+# 設定を入れてよい VM かを、sudo の設定も含めて何も変えないうちに確かめる
+ssh "${VM_SSH_OPTS[@]}" "lume@$ip" 'bash -s -- --check' <"$(dirname "$0")/allow-in-vm.sh"
+
 # sudo がまだパスワードを聞く VM では、最初の 1 回だけ、端末で人が入れる。以後と、複製した VM では聞かれない
-if ! ssh "${VM_SSH_OPTS[@]}" "lume@$ip" 'sudo -n true' 2>/dev/null; then
+if ! ssh "${VM_SSH_OPTS[@]}" "lume@$ip" 'sudo -n true' </dev/null 2>/dev/null; then
   [ -t 0 ] || {
     echo "$vm の sudo がパスワードを聞きます。端末で人が $0 $vm を 1 回動かし、VM のユーザー lume のパスワードを入れてください。" >&2
     exit 1
