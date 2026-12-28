@@ -251,6 +251,7 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
       if (files === "folder") throw new Error(T("terminal.drop.folder"));
       if (files.length === 0) return;
       props.onFocus();
+      term.focus();
       const paths: string[] = [];
       for (const f of files) paths.push(await link.putFile(f));
       if (!gone) term.paste(pastedPaths(paths));
