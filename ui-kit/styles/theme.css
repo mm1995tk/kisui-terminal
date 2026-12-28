@@ -13,9 +13,14 @@
 }
 .pane {
   color-scheme: dark;
+  /* 継ぐ色は、色を決めた所（body）の color-scheme で決まった後の色なので、変えた所で決め直す */
+  color: var(--color-text);
 }
 [data-glass] {
   color-scheme: var(--app-scheme);
+}
+:where(.pane) [data-glass] {
+  color: var(--color-text);
 }
 
 :root {
