@@ -413,7 +413,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(HoverMsg{Text: "old docs", Mouse: pending})
+	a.Update(HoverMsg{Text: "old docs", Mouse: pending, Cursor: HoverAtCursor(nil)})
 	if a.LspUI.Hover.Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
