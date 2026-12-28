@@ -6,7 +6,7 @@ import (
 	"os"
 
 	db "github.com/mm1995tk/kisui-terminal/apps/db/app"
-	editor "github.com/mm1995tk/kisui-terminal/apps/editor/app"
+	editor "github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/bridge"
 	media "github.com/mm1995tk/kisui-terminal/apps/media/app"
 	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
 	"github.com/mm1995tk/kisui-terminal/core/server"
@@ -15,7 +15,7 @@ import (
 
 // apps are the Apps of kisui, by the name in the window. This is the only place
 // of kisui that knows them: an App is one entry here, with what its package
-// apps/<name>/app gives, and one component in the window.
+// apps/<name>/app (of the editor, apps/editor/ui/gui/bridge) gives, and one component in the window.
 var apps = cli.Apps{
 	"db": {
 		Run:      nil,
