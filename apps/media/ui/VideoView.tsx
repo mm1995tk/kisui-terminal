@@ -1,4 +1,4 @@
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, Match, onCleanup, Switch, type JSX } from "solid-js";
 
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";

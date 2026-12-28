@@ -4,7 +4,7 @@
 // 書けなければ理由（kisui の確かめと同じキーと理由）を出して、直して保存し直せるようにする。決まりは apps/db/features/connectionForm.ts。
 import { choiceKeyValue } from "#gui/features/commands/choiceKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
 import type { DbConnForm } from "../features/connectionController.ts";

@@ -22,7 +22,7 @@
 //   - 人のキーの行き先が変わるのは、`open` が足した Tab を表示するときだけ。行き先は手元の PC なので、keysMayMove を通す。
 import { untrack, type Accessor } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import {
   argOptionalString,
   argString,

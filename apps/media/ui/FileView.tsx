@@ -1,5 +1,5 @@
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { Match, onCleanup, Show, Switch, type JSX } from "solid-js";
 
 import type { ExtraPane } from "#gui/infrastructure/rpc/protocol.ts";

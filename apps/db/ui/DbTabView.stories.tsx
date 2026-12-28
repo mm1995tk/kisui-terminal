@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, fn, waitFor } from "storybook/test";
 import { createSignal, type JSX } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { firstPage, nextSort, sortedPage } from "../features/paging.ts";
 import {
   closeTab,

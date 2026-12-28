@@ -20,7 +20,7 @@ import {
   type BrowserOp,
   type BrowserWindowRow,
 } from "../features/window.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import "#ui-kit/components/card.css";
 import { CardText, CardTitle, ModalCard } from "#ui-kit/components/Card.tsx";
 import { Badge } from "#ui-kit/components/Badge.tsx";

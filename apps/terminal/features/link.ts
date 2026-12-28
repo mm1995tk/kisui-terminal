@@ -24,7 +24,7 @@
 //
 // DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermEvent } from "#gui/features/sessions/session.ts";

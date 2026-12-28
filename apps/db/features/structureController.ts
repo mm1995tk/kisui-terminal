@@ -6,7 +6,7 @@
 //   メモリだけに持つ。下の「タブ id」は、どれも結果のタブの id（DB のタブの id ではない。controller.ts が、DB のタブの
 //   出している結果のタブに読み替えて呼ぶ）。
 // - SQL を実行した結果（データの側）は controller.ts の DbRun が持ち、ここは触らない。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, untrack } from "solid-js";
 
 import type { Requests } from "#gui/infrastructure/rpc/protocol.ts";

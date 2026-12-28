@@ -6,7 +6,7 @@
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { Requests } from "#gui/infrastructure/rpc/protocol.ts";
 
 type MediaRead = Requests["media.read"];

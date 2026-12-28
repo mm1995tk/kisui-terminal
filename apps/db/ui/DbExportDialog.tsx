@@ -1,6 +1,6 @@
 // DB のタブの結果の書き出しの Dialog（DB のタブの Dialog（リーダーの `a`）の `e`。#349・#458）。形（CSV・TSV・JSON）と書き出し先（クリップボード・ファイル）の組を、
 // 1 つの一覧から選ぶ。Dialog のキーは、ほかの一覧から選ぶ Dialog と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, For, type JSX } from "solid-js";
 
 import { pickOnlyRows } from "#gui/features/commands/placeKeys.ts";

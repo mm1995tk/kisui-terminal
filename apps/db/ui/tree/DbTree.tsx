@@ -5,7 +5,7 @@
 // 一覧（db.schema の答え）・開けている枝・接続ごとに覚えるものは apps/db/features/controller.ts が持つ。ここは出すことと、木の中のキー・クリックだけ。
 // キーの判定は apps/db/features/keys.ts の dbTreeKey、行き先は apps/db/features/tree.ts の treeStep、
 // 既定のスキーマを選ぶ一覧の中身と、木に出すスキーマは apps/db/features/schemaPrefs.ts。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../../i18n/index.ts";
 import {
   createEffect,
   createMemo,

@@ -20,7 +20,7 @@ Tab に並べる App（ターミナル・ブラウザ・DB・画像と動画と 
 
 App と Window の両方が使う画面の部品と見た目は、根の `ui-kit/` に置く（下の「画面の部品（`ui-kit/`）」）。
 
-`index.tsx` は起動と、外への頼みの本物の組み立てだけを持つ。App を知るのは、App の登録表 `registry/` だけ。`i18n/` は画面の文の表、`assets/` は同梱する絵のライセンス。
+`index.tsx` は起動と、外への頼みの本物の組み立てだけを持つ。App を知るのは、App の登録表 `registry/` だけ。`i18n/` は画面の文の表（App だけの文は App の中）、`assets/` は同梱する絵のライセンス。
 
 ## 配置
 
@@ -135,12 +135,14 @@ apps/
     features/               # 状態・操作・規則。`ui/gui/src/features/` と同じ決まり
     ui/                     # 表示と入力。`ui/gui/src/ui/` と同じ決まり
     infrastructure/         # 外への頼みの本物（Tauri の殻の命令と知らせ）。今あるのはブラウザと DB
+    i18n/                   # その App だけが使う画面の文（en.ts・ja.ts）と、それを引く `T`（index.ts）。どの App にもある
   editor/                   # shijimi-editor（Go）。この文書の決まりの外
     window/                 # その画面を Window で描くコード（下と同じく features/ と ui/）
 ```
 
 - 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
+- **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
 - `apps/editor/window/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。

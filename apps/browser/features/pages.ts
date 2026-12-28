@@ -3,7 +3,7 @@
 // 今出しているタブ、URL を開く（新しいタブ・URL バー）、リモートの localhost の中継、ページが開いた・閉じた Dialog、ページ内検索、ページの表示の大きさを受け持つ。
 // タブの追加・削除・並び順・選択は features/workspaces/tabs/controller.ts。
 // 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取る。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { UrlClick } from "coneko-term";
 import {
   batch,
