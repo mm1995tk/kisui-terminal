@@ -1337,8 +1337,16 @@ pub async fn browser_open(
     })??;
     if holder.is_none() {
         // 作るときの場所は wry の数え方で仮に置かれるので、すぐに置き直す（macOS。page_frame.rs）。置き直せなくても、
-        // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）
-        if let Err(e) = kisui_shell::page_frame::place(&app, &v, &tab, MAIN, at) {
+        // タブは作れているので続ける（画面は、場所が変わったら browser_bounds で置き直す）。
+        // 置き終わるのを待ってから答える。頼むだけで答えると、答えを受けた画面が browser_bounds で置いた新しい場所を、
+        // あとから動いたこの古い場所が上書きすることがある（画面は、同じ場所を送り直さないので、ずれたまま残る）
+        let placed = {
+            let (app, v, tab) = (app.clone(), v.clone(), tab.clone());
+            kisui_shell::webview::on_main_thread(&app.clone(), move || {
+                kisui_shell::page_frame::place(&app, &v, &tab, MAIN, at)
+            })
+        };
+        if let Err(e) = placed.and_then(|r| r) {
             eprintln!("kisui-terminal: cannot place the page: {e}");
         }
         // 作ったときに隠したページを見せる
