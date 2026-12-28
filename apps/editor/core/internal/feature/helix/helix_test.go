@@ -92,7 +92,7 @@ func (e *editing) settle(outs []Outcome) []Outcome {
 		case Copied:
 			e.Register = o.Text
 			left = append(left, o)
-		case Follow, Notice, Leap, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
+		case Follow, Notice, Leap, Yanked, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
 			left = append(left, o)
 		}
 	}
@@ -368,7 +368,7 @@ func TestSelectMatches(t *testing.T) {
 
 func TestRegister(t *testing.T) {
 	e := edit("one\ntwo\n")
-	e.press("x", "d")
+	same(t, "xd", e.press("x", "d"), follow, Yanked{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}})
 	if e.Register != "one\n" || e.b.Text() != "two\n" {
 		t.Errorf("xd: register %q, text %q", e.Register, e.b.Text())
 	}
@@ -376,7 +376,7 @@ func TestRegister(t *testing.T) {
 	if e.b.Text() != "two\none\n" || e.b.SelectedText() != "one\n" {
 		t.Errorf("p: text %q, selected %q", e.b.Text(), e.b.SelectedText())
 	}
-	same(t, "y", e.press("g", "g", "y"), follow, said1("helix.yanked", 1))
+	same(t, "y", e.press("g", "g", "y"), follow, Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said1("helix.yanked", 1))
 	e.press("alt+d")
 	if e.Register != "t" || e.b.Text() != "wo\none\n" {
 		t.Errorf("alt+d: register %q, text %q", e.Register, e.b.Text())

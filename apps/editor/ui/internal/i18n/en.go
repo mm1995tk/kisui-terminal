@@ -585,6 +585,7 @@ var en = map[string]string{
 	"space.grep":                "Search in files",
 	"space.openfile":            "Open file",
 	"space.pasteafter":          "Paste (after)",
+	"space.yanks":               "Yank history",
 	"space.pastebefore":         "Paste (before)",
 	"space.preview":             "Toggle preview",
 	"space.rename":              "Rename",
@@ -711,4 +712,10 @@ var en = map[string]string{
 	"trust.trusted":             "Trusted %s",
 	"trust.err.save":            "Could not save the trusted folder: %v",
 	"trust.cmd.restricted":      "The folder is not trusted, so this command does not run (Space o f to trust it)",
+	"yank.keys":                 "Enter:paste after  Shift+Enter:paste before  Ctrl+Y:copy  Esc:cancel",
+	"yank.keys.scroll":          "PgUp/PgDn:scroll",
+	"yank.more":                 "+%d lines",
+	"yank.more.one":             "+1 line",
+	"yank.none":                 "Nothing has been yanked yet",
+	"yank.title":                "Yank history",
 }

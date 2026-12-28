@@ -138,7 +138,7 @@ func TestPick(t *testing.T) {
 	if got := listed(s); !slices.Equal(got, []string{"dark", "light", "solar"}) {
 		t.Errorf("listed %v", got)
 	}
-	wantOutcomes(t, typeIn(s, "sol", nil), Picked{Index: 2})
+	wantOutcomes(t, typeIn(s, "sol", nil), Picked{Index: 2, Key: "enter"})
 
 	s.Pick(msg.S("Theme"), rowsOf("dark", "light"))
 	s.Fit(nil, 60)
@@ -146,7 +146,7 @@ func TestPick(t *testing.T) {
 	for range 3 { // stops at the last row
 		s.Take(down, nil)
 	}
-	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1})
+	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1, Key: "enter"})
 
 	s.Pick(msg.S("Theme"), rowsOf("dark"))
 	wantOutcomes(t, typeIn(s, "zzz", nil))
@@ -181,7 +181,7 @@ func TestPickLive(t *testing.T) {
 		t.Errorf("listed %v", got)
 	}
 	s.Take(key(keys.KeyDown, 0), nil)
-	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1})
+	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1, Key: "enter"})
 	if s.Live() {
 		t.Error("live after it closed")
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/port/prhost"
@@ -62,6 +63,7 @@ type Core struct {
 	Cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
 	Find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
+	yanks   yanks.History // the texts that were yanked (yanks.go)
 	LspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    snippet.State // the snippet of a completion being filled in
 	Agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
@@ -181,6 +183,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			Search:   nil,
 			Hold:     helix.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
+		yanks: yanks.History{},
 		LspUI: lspui.NewState(),
 		snip:  snippet.State{},
 		Agent: agent.State{

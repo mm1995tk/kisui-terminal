@@ -152,11 +152,12 @@ func init() {
 				// the removed text starts with the preceding newline; keep the
 				// register linewise so "p" pastes whole lines
 				text = strings.TrimPrefix(text, "\n") + "\n"
-			}
-			if yank {
-				s.Register = text
+				from = buffer.Pos{Row: from.Row + 1, Col: 0}
 			}
 			s.Mode = Normal
+			if yank {
+				return s.take(text, from)
+			}
 			return nil
 		}
 	}
@@ -166,23 +167,21 @@ func init() {
 		return func(s *State, c *ctx) []Outcome {
 			b := c.Buf
 			from, to := b.SelectionOrChar()
-			if _, _, ok := b.Selection(); ok {
-				text := b.DeleteRange(from, to)
-				if yank {
-					s.Register = text
-				}
-			} else {
-				s.Register = b.DeleteRange(from, to)
+			_, _, selected := b.Selection()
+			text := b.DeleteRange(from, to)
+			var outs []Outcome
+			if yank || !selected {
+				outs = s.take(text, from)
 			}
-			return s.enterInsert()
+			return append(outs, s.enterInsert()...)
 		}
 	}
 	edit("change_selection", true, changeSel(true), "c")
 	edit("change_selection_noyank", true, changeSel(false), "alt+c")
 	def("yank", true, func(s *State, c *ctx) []Outcome {
 		from, to := c.Buf.SelectionOrChar()
-		s.Register = c.Buf.TextRange(from, to)
-		return said(msg.T("helix.yanked", len([]rune(s.Register))))
+		text := c.Buf.TextRange(from, to)
+		return append(s.take(text, from), said(msg.T("helix.yanked", len([]rune(text))))...)
 	}, "y")
 	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
 	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")

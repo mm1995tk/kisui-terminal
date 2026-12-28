@@ -1029,8 +1029,14 @@ const yanked = (
   ago: string,
 ): ListItem => ({
   label: code(first, 0).t ?? [],
-  detail: [{ s: `${path}:${line}   ${ago}`, fg: "lineno" }],
-  about: { in: more > 0 ? `+${more} 行` : "", code: true },
+  detail: [{ s: `${path}:${line}  ${ago}`, fg: "lineno" }],
+  about: {
+    path: `apps/editor/core/${path}`,
+    line,
+    in: more > 0 ? `+${more} 行` : "",
+    code: true,
+    when: ago,
+  },
 });
 const yankItems: ListItem[] = [
   yanked(

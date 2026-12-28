@@ -161,6 +161,9 @@ func TestScenes(t *testing.T) {
 			sc.frame()
 			sc.keys("c", "enter")
 		}},
+		{name: "yanks", file: "a.txt", git: false, run: func(sc *scene) {
+			sc.keys("w", "y", "x", "y", "space", "r", "down", "enter")
+		}},
 		{name: "search", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.s.apply(func() []core.Effect { return sc.s.core.OpenSearchArgs("println", false) })
 			sc.wait(func() bool { return len(sc.s.core.Search.Res.Hits) > 0 })

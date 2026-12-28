@@ -252,6 +252,7 @@ When you press `Space`, a popup at the bottom right of the editor area lists the
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
 | `Space a` | Send the current context to the agent |
 | `Space y` `Space p` `Space P` | Copy to / paste from the system clipboard (after / before) |
+| `Space r` | Pick from the yank history and paste (`Enter` after, `Shift+Enter` before, `Ctrl+Y` copies to the clipboard) |
 | `Space l` | LSP: `r` rename, `.` code actions (apply a diagnostic hint), `s` / `S` symbol list (in the file / in the whole project), `d` diagnostics list, `f` format, `p` signature help, `R` restart the language server |
 | `Space k` | Marks of agents (`shj mark`): `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks |
 | `Space g` | Diff mode: `p` open / close it compared with the base of the pull request, `h` open / close it compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` go to CHANGES |

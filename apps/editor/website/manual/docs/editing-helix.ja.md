@@ -116,6 +116,7 @@ Helix と同じく「先に選択し、次に操作する」順で編集しま�
 | `Space m` | Markdown プレビューの切替（並べて表示 → 全幅 → 閉じる） |
 | `Space a` | 現在の文脈をエージェントへ送る |
 | `Space y` / `Space p` / `Space P` | システムのクリップボードへコピー / から貼り付け（後ろ / 前） |
+| `Space r` | ヤンクの履歴（新しい順、50 件まで）を出し、選んだものを貼り付ける。`d` と `c` で消した文字も入る。一覧の下に全文が出る（長いときは `PgUp` / `PgDn` でスクロール）。`Enter` 後ろに貼る、`Shift+Enter` 前に貼る、`Ctrl+Y` システムのクリップボードへコピー。貼ったものは `p` でも続けて貼れる。履歴は終了すると消える |
 | `Space l` | グループ：LSP（下記） |
 | `Space k` | グループ：エージェントの印（下記） |
 | `Space g` | グループ：差分モード（下記） |
@@ -264,6 +265,7 @@ Space メニューの操作とホバー:
 | `command_palette` | `Space ?` | |
 | `yank_to_clipboard` | `Space y` | システムのクリップボードへコピー |
 | `paste_clipboard_after` / `paste_clipboard_before` | `Space p` / `Space P` | |
+| `yank_picker` | `Space r` | ヤンクの履歴 |
 | `rename_symbol` | `Space l r` | |
 | `code_action` | `Space l .` | |
 | `symbol_picker` / `workspace_symbol_picker` | `Space l s` / `Space l S` | |

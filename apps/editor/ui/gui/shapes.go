@@ -77,7 +77,7 @@ func aboutOf(a *core.About) *about {
 	if a == nil {
 		return nil
 	}
-	out := about{Path: core.VisibleText(a.Path), Line: a.Line, Kind: a.Kind, Grave: a.Grave, Lead: a.Lead, In: core.VisibleText(a.In), Keys: a.Keys}
+	out := about{Path: core.VisibleText(a.Path), Line: a.Line, Kind: a.Kind, Grave: a.Grave, Lead: a.Lead, In: core.VisibleText(a.In), Keys: a.Keys, Code: a.Code, When: core.VisibleText(a.When)}
 	return &out
 }
 

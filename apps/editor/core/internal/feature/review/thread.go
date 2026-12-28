@@ -3,7 +3,6 @@ package review
 import (
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
@@ -57,7 +56,7 @@ func Heading(t *prdata.Thread, i int, text func(msg.Msg) string) []style.Span {
 			Strike:    false,
 			Link:      "",
 		},
-		dim("  " + text(ago(cm.Created))),
+		dim("  " + text(msg.Ago(cm.Created))),
 	}
 	if i == 0 {
 		head = append(head, dim(" · "+text(where(t))+text(tag(t))))
@@ -79,24 +78,6 @@ func dim(text string) style.Span {
 		Strike:    false,
 		Link:      "",
 	}
-}
-
-// ago is how long ago t was, or the date when it is long ago.
-func ago(t time.Time) msg.Msg {
-	d := time.Since(t)
-	switch {
-	case t.IsZero():
-		return msg.Msg{Key: "", Args: nil}
-	case d < time.Minute:
-		return msg.T("rv.justnow")
-	case d < time.Hour:
-		return msg.T("rv.minago", int(d.Minutes()))
-	case d < 24*time.Hour:
-		return msg.T("rv.hourago", int(d.Hours()))
-	case d < 30*24*time.Hour:
-		return msg.T("rv.dayago", int(d.Hours()/24))
-	}
-	return msg.S(t.Local().Format("2006-01-02"))
 }
 
 // Replaceable is the lines of the head commit (1-based) that a suggestion in a

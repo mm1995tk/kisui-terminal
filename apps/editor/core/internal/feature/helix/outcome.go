@@ -32,6 +32,13 @@ type Leap struct{ From buffer.Pos }
 // Copied is a text for the system clipboard; it goes to the register too.
 type Copied struct{ Text string }
 
+// Yanked says that Text went to the register, from At on in the text the key
+// acted on (where it was, when the key deleted it).
+type Yanked struct {
+	Text string
+	At   buffer.Pos
+}
+
 // Do is a command of the editor that reaches out of the buffer.
 type Do struct{ What Command }
 
@@ -98,6 +105,7 @@ func (Follow) isOutcome()        {}
 func (Notice) isOutcome()        {}
 func (Leap) isOutcome()          {}
 func (Copied) isOutcome()        {}
+func (Yanked) isOutcome()        {}
 func (Do) isOutcome()            {}
 func (Leaf) isOutcome()          {}
 func (Ex) isOutcome()            {}

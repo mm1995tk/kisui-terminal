@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core/internal/base/msg"
 )
 
@@ -78,6 +79,12 @@ func (a *Core) copyPath(p string, abs bool) {
 // CopyText puts s in the register of the modal editing and on the user's clipboard (the
 // Port's WriteClipboard).
 func (a *Core) CopyText(s string) {
+	a.keepYank(nil, s, buffer.Pos{Row: 0, Col: 0})
+	a.copyOnly(s)
+}
+
+// copyOnly is CopyText for a text that the history of yanks has already.
+func (a *Core) copyOnly(s string) {
 	a.Helix.Register = s
 	a.port.WriteClipboard(s)
 }

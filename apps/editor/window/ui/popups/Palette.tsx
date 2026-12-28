@@ -96,6 +96,13 @@ function graveIcon(grave: Exclude<Grave, "">): IconName {
 function PaletteRow(props: { item: ListItem }): JSX.Element {
   const about = (): About => props.item.about ?? {};
   const parts = () => splitAt(props.item.label, about().lead ?? 0);
+  /** ヤンクした所と、いつか */
+  const from = () => {
+    const { path, line, when } = about();
+    return [path && `${pathParts(path).name}:${line}`, when]
+      .filter(Boolean)
+      .join("   ");
+  };
   const detail = () => textOf(props.item.detail).trim();
   return (
     <>
@@ -106,7 +113,7 @@ function PaletteRow(props: { item: ListItem }): JSX.Element {
           )}
         </Match>
         <Match when={about().kind}>{(k) => <Kind kind={k()} />}</Match>
-        <Match when={about().path}>
+        <Match when={!about().code && about().path}>
           {(p) => <FileIcon name={pathParts(p()).name} />}
         </Match>
       </Switch>
@@ -127,7 +134,7 @@ function PaletteRow(props: { item: ListItem }): JSX.Element {
           </Match>
           <Match when={!props.item.about}>{detail()}</Match>
           <Match when={about().code}>
-            <span class="ed-from">{detail()}</span>
+            <span class="ed-from">{from()}</span>
           </Match>
           <Match when={!about().grave && about().line}>{about().line}</Match>
         </Switch>

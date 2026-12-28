@@ -69,6 +69,8 @@ func (a *Core) edited(t *Tab, outcomes []helix.Outcome) []Effect {
 			a.pushJumpFrom(t, o.From)
 		case helix.Copied:
 			a.CopyText(o.Text)
+		case helix.Yanked:
+			a.keepYank(t, o.Text, o.At)
 		case helix.Do:
 			effs = append(effs, a.helixCommand(t, o.What)...)
 		case helix.Leaf:

@@ -4,6 +4,7 @@
 package palette
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -28,6 +29,8 @@ type State struct {
 	Rows    []Item // the rows to pick from, all of them
 	live    bool   // something else filters Rows (PickLive)
 
+	PickKeys []string // the keys besides Enter that pick a row of Rows; Pick clears them
+
 	// text turns a message into words, to match and measure them.
 	text func(msg.Msg) string
 }
@@ -35,17 +38,18 @@ type State struct {
 // New is the closed palette. text gives a message in the language of the UI.
 func New(text func(msg.Msg) string) State {
 	return State{
-		Open:    false,
-		Input:   widget.NewInputField(4096),
-		Sel:     0,
-		items:   nil,
-		files:   nil,
-		Prompt:  msg.Msg{Key: "", Args: nil},
-		picking: false,
-		title:   msg.Msg{Key: "", Args: nil},
-		Rows:    nil,
-		live:    false,
-		text:    text,
+		Open:     false,
+		Input:    widget.NewInputField(4096),
+		Sel:      0,
+		items:    nil,
+		files:    nil,
+		Prompt:   msg.Msg{Key: "", Args: nil},
+		picking:  false,
+		title:    msg.Msg{Key: "", Args: nil},
+		Rows:     nil,
+		live:     false,
+		PickKeys: nil,
+		text:     text,
 	}
 }
 
@@ -75,6 +79,7 @@ func (s *State) Pick(title msg.Msg, rows []Item) {
 	s.live = false
 	s.Prompt = msg.Msg{Key: "", Args: nil}
 	s.title = title
+	s.PickKeys = nil
 	s.setRows(rows)
 	s.open(msg.T("palette.filter"), "")
 }
@@ -129,6 +134,9 @@ func (s *State) Take(in keys.Event, commands []Command) []Outcome {
 	if !s.Prompt.IsZero() && (key == "ctrl+j" || key == "ctrl+k") {
 		return s.typed(in, commands)
 	}
+	if s.picking && slices.Contains(s.PickKeys, key) {
+		return s.submit(key)
+	}
 	switch key {
 	case "esc", "ctrl+c":
 		s.Close()
@@ -144,7 +152,7 @@ func (s *State) Take(in keys.Event, commands []Command) []Outcome {
 		}
 		return nil
 	case "enter":
-		return s.submit()
+		return s.submit(key)
 	}
 	return s.typed(in, commands)
 }
@@ -167,11 +175,11 @@ func (s *State) Choose(i int) []Outcome {
 		return nil
 	}
 	s.Sel = i
-	return s.submit()
+	return s.submit("enter")
 }
 
 // submit closes the palette on what is typed and the row chosen.
-func (s *State) submit() []Outcome {
+func (s *State) submit(key string) []Outcome {
 	v := s.Input.Value()
 	s.Close()
 	chosen := -1 // the index of the row in what it was listed from
@@ -182,7 +190,7 @@ func (s *State) submit() []Outcome {
 	switch {
 	case s.picking:
 		if chosen >= 0 {
-			return []Outcome{Picked{Index: chosen}}
+			return []Outcome{Picked{Index: chosen, Key: key}}
 		}
 	case !s.Prompt.IsZero():
 		return []Outcome{Answered{Text: v}}
@@ -209,3 +217,11 @@ func (s *State) Fit(commands []Command, w int) {
 // CaretCols is how far into the window (its label, then the query) the caret is,
 // in cells.
 func (s *State) CaretCols() int { return ansi.StringWidth(s.Label()) + s.Input.Caret() }
+
+// Selected is the index in Rows of the row that is selected, or -1 for none.
+func (s *State) Selected() int {
+	if !s.picking || s.Sel >= len(s.items) {
+		return -1
+	}
+	return s.items[s.Sel].index
+}
