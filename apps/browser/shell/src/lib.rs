@@ -5,6 +5,7 @@ pub mod bookmarks;
 pub mod browser;
 mod browser_capture;
 pub mod browser_dialog;
+mod browser_drag;
 mod browser_load;
 mod browser_progress;
 mod browser_swipe;
