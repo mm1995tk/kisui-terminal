@@ -25,6 +25,7 @@ type text struct {
 	want core.RowRange // the rows the window asked to hold, and those added since (hold); none = around those in view
 	at   spot          // where the core had it when the window last knew where it is
 	held held          // the lines the window has
+	made made          // the lines as they were last made
 	// scroll is the last scroll message of the text (scrollMsg.N).
 	scroll int
 }
@@ -375,7 +376,7 @@ func (f *framer) text(v core.Text, at place) any {
 	if fresh {
 		none := text{
 			tab: at.tab, id: v.ID, side: 0, base: false, preview: false, cols: 0, rows: 0, want: core.RowRange{From: 0, To: 0}, at: spot{top: 0, left: 0},
-			held: held{told: false, from: 0, rows: nil, total: 0, wide: 0}, scroll: 0,
+			held: held{told: false, from: 0, rows: nil, total: 0, wide: 0}, made: made{side: "", from: 0, rows: nil}, scroll: 0,
 		}
 		t = &none
 		s.texts[key] = t
@@ -393,15 +394,22 @@ func (f *framer) text(v core.Text, at place) any {
 		}
 	}
 	lc := lineMaker{text: v, popup: false, selected: selected}
-	lines := make([]line, len(v.Lines))
-	for i, l := range v.Lines {
-		lines[i] = lc.line(l)
+	var lines []line
+	var rows []heldRow
+	if v.Edit != nil {
+		lines, rows = t.made.lines(lc, v)
+	} else {
+		lines, rows = make([]line, len(v.Lines)), make([]heldRow, len(v.Lines))
+		for i, l := range v.Lines {
+			lines[i] = lc.line(l)
+			rows[i] = rowOf(lines[i])
+		}
 	}
 	total := v.View.Total
 	if v.Edit == nil && !isPreview {
 		total = len(v.Lines) // the first screen, or an image: as high as the pane
 	}
-	if m := t.held.take(key, v.ID, v.From, total, lines); m != nil {
+	if m := t.held.take(key, v.ID, v.From, total, lines, rows); m != nil {
 		f.after = append(f.after, *m)
 	}
 	if now := (spot{top: v.View.Top, left: v.View.Left}); fresh || now != t.at {

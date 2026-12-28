@@ -24,13 +24,11 @@ type heldRow struct {
 }
 
 // take makes lines, the rows from from on of the total rows of the text id, what
-// the window holds of the text key. It returns the message that does it, nil when
+// the window holds of the text key; rows is rowOf each of them. It returns the message that does it, nil when
 // the window holds just that.
-func (h *held) take(key, id string, from, total int, lines []line) *linesMsg {
-	rows := make([]heldRow, len(lines))
+func (h *held) take(key, id string, from, total int, lines []line, rows []heldRow) *linesMsg {
 	wide := h.wide
-	for i, l := range lines {
-		rows[i] = rowOf(l)
+	for _, l := range lines {
 		wide = max(wide, l.W)
 	}
 	if h.told && h.from == from && h.total == total && h.wide == wide && slices.Equal(h.rows, rows) {
