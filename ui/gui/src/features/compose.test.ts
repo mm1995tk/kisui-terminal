@@ -1023,6 +1023,24 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
   });
 
+  /** 殻が覚えている内蔵ブラウザのタブ：出しているページ 1 つ */
+  const storedPage = (f: Features<TabAppParts>): StoredTabs => {
+    const t = f.apps.pages.shownBrowserTab();
+    return {
+      tabs: t
+        ? [
+            {
+              id: t.id,
+              target: t.target,
+              workspace: t.workspace,
+              url: t.url,
+              title: "",
+            },
+          ]
+        : [],
+      collapsed: [],
+    };
+  };
   /** ssh の先のマシン dev と「ローカル」を持つ Window を、dev のタブ d2 を選んだまま終えたあとの、次の起動の材料。 */
   async function quitOnRemote(
     more?: (x: ReturnType<typeof start>) => Promise<void>,
@@ -1038,6 +1056,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     x.f.tabs.selectTab(g.id, termKey("dev", "d2"));
     await settle();
     await more?.(x);
+    const stored = storedPage(x.f);
     x.quit();
     /** 次の起動。dev へは、connect を呼ぶとつながり、fail を呼ぶとつながらない。local は「ローカル」の様子（省くと、終えたときのまま） */
     const again = (
@@ -1056,6 +1075,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         serves: { [LOCAL]: local, dev: { ...serves.dev, ...dev, connecting } },
         machines: ["dev"],
         browser: true,
+        stored,
       });
       return { ...y, connect, fail };
     };
@@ -1352,7 +1372,9 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     connect();
     await settle();
     assert.deepEqual(f.workspaces.focus(), A);
-    assert.deepEqual(loadLastTab(store), { target: LOCAL, ws: "a" });
+    assert.deepEqual(loadLastTab(store), {
+      term: { target: LOCAL, ws: "a" },
+    });
   });
 
   it("起動：同じワークスペースの、種類の違う Pane を並べた Tab で、ssh の先のターミナルかページにキーを向けて終えても、その Tab に戻る", async () => {
@@ -1381,7 +1403,58 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       connect();
       await settle();
       assert.deepEqual(f.workspaces.focus(), D2, on);
+      // キーを向けていた Pane にも戻る
+      assert.equal(f.apps.pages.shownBrowserTab() !== undefined, on === "page");
     }
+  });
+
+  it("起動：ページのタブを出したまま終えたら、そのページを出す。ターミナルの無いワークスペースでも同じ", async () => {
+    for (const alone of [false, true]) {
+      const store = memoryStore();
+      const serves = { [LOCAL]: { ids: ["a", "b"], focus: "a" } };
+      const x = start({ store, serves, browser: true });
+      await settle();
+      if (alone) x.f.workspaces.createBrowserWorkspace();
+      await x.f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "a");
+      await settle();
+      const page = x.f.apps.pages.shownBrowserTab()!.id;
+      const at = x.f.workspaces.currentId();
+      const stored = storedPage(x.f);
+      x.quit();
+
+      const y = start({ store, serves, browser: true, stored });
+      await settle();
+      assert.equal(y.f.apps.pages.shownBrowserTab()?.id, page);
+      assert.equal(y.f.workspaces.currentId(), at);
+      // 覚えたままなので、その次の起動でも同じ
+      y.quit();
+      const z = start({ store, serves, browser: true, stored });
+      await settle();
+      assert.equal(z.f.apps.pages.shownBrowserTab()?.id, page);
+      z.quit();
+
+      // 内蔵ブラウザを使わない設定にしたら、ターミナルのタブを出す
+      const off = start({ store, serves, stored });
+      await settle();
+      assert.equal(off.f.apps.pages.shownBrowserTab(), undefined);
+      assert.deepEqual(off.f.workspaces.focus(), { target: LOCAL, id: "a" });
+    }
+  });
+
+  it("起動：ssh の先のワークスペースのページを出したまま終えたら、つながってから、そのページに戻る", async () => {
+    let page = "";
+    const { again } = await quitOnRemote(async ({ f }) => {
+      await f.apps.pages.openUrlFor("dev", "https://example.com/", "d2");
+      await settle();
+      page = f.apps.pages.shownBrowserTab()!.id;
+    });
+    const { f, connect } = again();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), A);
+    connect();
+    await settle();
+    assert.deepEqual(f.workspaces.focus(), D2);
+    assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
   });
 
   describe("空のタブ", () => {

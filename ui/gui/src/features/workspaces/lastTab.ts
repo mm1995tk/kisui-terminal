@@ -1,4 +1,4 @@
-// 選んでいるターミナルのタブを覚え、次に起動したとき、そのタブに戻る。
+// 選んでいるタブを覚え、次に起動したとき、そのタブに戻る。
 //
 // 起動した直後に入る先は、つながったマシンの kisui serve のフォーカスから決まる（controller.ts の adoptServeFocus）。ssh の先のマシンは
 // 「ローカル」より後につながるので、ssh の先のタブを選んでいても、先に「ローカル」のタブに入る。入ると、そのワークスペースで最後に
@@ -7,8 +7,9 @@
 // - 戻るのを待つ間にアプリが自分で入ったタブは、仮に出しているだけなので、覚えない（つながる前に終了しても、次の起動でまた待つ）。
 // - 待つ間に、出ているタブを見て人が何か操作した・人が（`kisui` コマンドからでも）タブを選んだ・作ったら、もう戻らない（見ているものを、
 //   後から替えない）。そのとき出しているタブを覚える。どのタブもまだ出ていない間に選んだときも同じ。
-// - 起動したときは、どのワークスペースもターミナルから始める（shownPages.ts の Views）ので、覚えるのはターミナルのタブだけ。
-//   ページのタブを出している間は、起動したときに代わりに出すターミナルのタブを覚える。
+// - ページのタブ（ブラウザ・DB・空のタブ）を出している間は、そのページと、同じワークスペースのターミナルのタブを覚える。ページが
+//   もう無ければ（シークレットのタブなど）、ターミナルのタブを出す。
+// - 戻すのは、選んでいたタブ 1 つだけ。ほかのワークスペースは、どれもターミナルから始める（shownPages.ts の Views）。
 import { batch, createEffect } from "solid-js";
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
@@ -17,11 +18,12 @@ import type { KeyValueStore } from "../keyValueStore.ts";
 import type { Arrival } from "./controller.ts";
 import { displayTabOf } from "./mixed.ts";
 import {
+  gwsOfTab,
   gwsOfTerm,
   refKey,
-  termKey,
   type Gws,
   type GwsState,
+  type PageRef,
   type TabRef,
 } from "./model.ts";
 
@@ -31,49 +33,56 @@ export interface LastTab {
   ws: WorkspaceId;
 }
 
-const keyOf = (t: LastTab | undefined): string | undefined =>
-  t && termKey(t.target, t.ws);
+/** 覚えるもの。どちらも無ければ、選んでいるタブが無い。 */
+export interface Remembered {
+  /** 出しているターミナルのタブ。ページのタブを出しているなら、そのページの代わりに出せるもの */
+  term?: LastTab;
+  /** 出しているページのタブ（refKey）。ターミナルのタブを出していれば無し */
+  page?: string;
+}
 
-/** localStorage のキー。値は LastTab の JSON（選んでいるターミナルのタブが無ければ空の文字）。 */
+/** localStorage に書く形（選んでいるタブが無ければ空の文字）。ターミナルのタブは、前の版と同じ欄に書く。 */
+const encode = ({ term, page }: Remembered): string =>
+  term || page !== undefined ? JSON.stringify({ ...term, page }) : "";
+
+/** localStorage のキー。値は encode の文字。 */
 export const LAST_TAB_KEY = "kisui-terminal.lastTab";
 
-/** 記録を読む。無い・壊れている・読めないときは undefined。 */
-export function loadLastTab(
-  store: KeyValueStore | undefined,
-): LastTab | undefined {
+/** 記録を読む。無い・壊れている・読めないときは、空。 */
+export function loadLastTab(store: KeyValueStore | undefined): Remembered {
   try {
     const raw = store?.getItem(LAST_TAB_KEY);
-    if (!raw) return undefined;
-    const v = JSON.parse(raw) as Partial<LastTab> | null;
-    return typeof v?.target === "string" && typeof v.ws === "string"
-      ? { target: v.target, ws: v.ws }
-      : undefined;
+    if (!raw) return {};
+    const v = JSON.parse(raw) as Partial<LastTab & Remembered> | null;
+    return {
+      ...(typeof v?.target === "string" && typeof v.ws === "string"
+        ? { term: { target: v.target, ws: v.ws } }
+        : {}),
+      ...(typeof v?.page === "string" ? { page: v.page } : {}),
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-function saveLastTab(
-  store: KeyValueStore | undefined,
-  t: LastTab | undefined,
-): void {
+function saveLastTab(store: KeyValueStore | undefined, value: string): void {
   try {
-    store?.setItem(LAST_TAB_KEY, t ? JSON.stringify(t) : "");
+    store?.setItem(LAST_TAB_KEY, value);
   } catch {
     // 保存できなくても、今回は使える
   }
 }
 
 /**
- * ワークスペース g で shown を出しているとき、次の起動で戻るターミナルのタブ。shown がターミナルならそれ。ページなら、同じ Tab に並んでいる
- * ターミナル（mixed.ts）、無ければ、そのワークスペースで最後に使ったターミナル last。ターミナルが無いワークスペースなら undefined。
+ * ワークスペース g で shown を出しているとき、次の起動で戻るタブ。term は、shown がターミナルならそれ。ページなら、同じ Tab に並んでいる
+ * ターミナル（mixed.ts）、無ければ、そのワークスペースで最後に使ったターミナル last。ターミナルが無いワークスペースなら無し。
  */
 export function tabToRemember(
   g: Pick<Gws, "tabs" | "mixed">,
   shown: TabRef | undefined,
   last: LastTab | undefined,
-): LastTab | undefined {
-  if (!shown) return undefined;
+): Remembered {
+  if (!shown) return {};
   const beside = (displayTabOf(g, refKey(shown))?.refs ?? [shown]).filter(
     (r) => r.kind === "term",
   );
@@ -82,7 +91,10 @@ export function tabToRemember(
     beside.find((r) => r.target === last?.target && r.ws === last.ws) ??
     beside[0] ??
     last;
-  return t && { target: t.target, ws: t.ws };
+  return {
+    ...(t ? { term: { target: t.target, ws: t.ws } } : {}),
+    ...(shown.kind === "term" ? {} : { page: refKey(shown) }),
+  };
 }
 
 /**
@@ -97,7 +109,7 @@ export function isOperationKey(e: KeyLike, mac: boolean): boolean {
 /** createLastTab が返す持ち物。 */
 export type LastTabKeeper = ReturnType<typeof createLastTab>;
 
-/** 選んでいるターミナルのタブを覚え、起動したときに、覚えていたタブに戻る。Solid の所有者の中で呼ぶ。 */
+/** 選んでいるタブを覚え、起動したときに、覚えていたタブに戻る。Solid の所有者の中で呼ぶ。 */
 export function createLastTab(deps: {
   store: KeyValueStore | undefined;
   /** 記録にあるワークスペース。signal として読める（下の関数も、answering のほかはすべて） */
@@ -116,22 +128,26 @@ export function createLastTab(deps: {
   known: (target: string) => boolean;
   /** 人が、つなぐための問い（ssh の質問・kisui を入れるか）に答えているところか */
   answering: () => boolean;
-  /** ワークスペース gid に入り、そのターミナルのタブを出す */
-  show: (gid: string, tab: LastTab) => void;
+  /** 内蔵ブラウザのタブ id があるか。前の起動のタブをまだ読み終えていなければ undefined */
+  hasBrowser: (id: string) => boolean | undefined;
+  /** ワークスペース gid に入り、ページのタブ page を出す（省くと、ターミナルのタブ term） */
+  show: (gid: string, term?: LastTab, page?: PageRef) => void;
 }) {
+  const first = loadLastTab(deps.store);
+  /** 覚えてある記録 */
+  let saved = encode(first);
   /** 戻るのを待っているタブ（待っていなければ undefined） */
-  let wanted = loadLastTab(deps.store);
+  let wanted = saved === "" ? undefined : first;
   /** 待つ間に、仮に出しているタブを指す字（まだ何も出していなければ undefined） */
   let landed: string | undefined;
   /** 仮に出しているタブに、アプリが入ったときの印（deps.arrival の値） */
   let landedBy: Arrival | undefined;
 
-  /** 覚えてあるタブ */
-  let saved = keyOf(wanted);
-  const save = (t: LastTab | undefined) => {
-    if (keyOf(t) === saved) return;
-    saved = keyOf(t);
-    saveLastTab(deps.store, t);
+  const save = (t: Remembered) => {
+    const next = encode(t);
+    if (next === saved) return;
+    saved = next;
+    saveLastTab(deps.store, next);
   };
 
   /** 今出しているタブを指す字と、覚えるタブ。まだどのワークスペースにも入っていなければ undefined。 */
@@ -159,7 +175,7 @@ export function createLastTab(deps: {
     if (by?.by === "user") wanted = undefined;
     if (!n) return;
     if (wanted) {
-      const arrived = keyOf(n.tab) === keyOf(wanted);
+      const arrived = encode(n.tab) === encode(wanted);
       // アプリが入った所を仮に出しているだけの間は、覚えない（アプリが入り直したら、そこが新しい仮の所）
       if (!arrived && (by !== landedBy || landed === n.at)) {
         landed = n.at;
@@ -171,20 +187,40 @@ export function createLastTab(deps: {
     save(n.tab);
   });
 
-  // 待っているタブが一覧に出たら、戻る
+  /** 待っているターミナルのタブ t のあるワークスペース。まだ分からなければ "wait"、もう無ければ undefined */
+  const homeOf = (t: LastTab): Gws | "wait" | undefined => {
+    const list = deps.listOf(t.target);
+    // タブが閉じられていた・マシンが外されていた
+    if (list ? !list.includes(t.ws) : !deps.known(t.target)) return undefined;
+    return (list && gwsOfTerm(deps.gws(), t.target, t.ws)) ?? "wait";
+  };
+  /** 待っているページのタブ key と、そのワークスペース。返すものは homeOf と同じ */
+  const pageOf = (
+    key: string,
+  ): { g: Gws; ref: PageRef } | "wait" | undefined => {
+    const g = gwsOfTab(deps.gws(), key);
+    const ref = g?.tabs.find((r) => refKey(r) === key);
+    if (!g || !ref || ref.kind === "term") return undefined;
+    const has = ref.kind !== "browser" || deps.hasBrowser(ref.id);
+    return has === undefined ? "wait" : has ? { g, ref } : undefined;
+  };
+  // 待っているタブが出せるようになったら、戻る。ページも、ターミナルのタブのあるワークスペースなら、そのマシンにつながるのを待つ
   createEffect(() => {
     if (!wanted) return;
-    const list = deps.listOf(wanted.target);
-    if (list ? !list.includes(wanted.ws) : !deps.known(wanted.target)) {
-      // タブが閉じられていた・マシンが外されていた
+    const { term } = wanted;
+    const home = term && homeOf(term);
+    const page = wanted.page === undefined ? undefined : pageOf(wanted.page);
+    if (home === "wait" || page === "wait") return;
+    if (!home && !page) {
       settle();
       return;
     }
-    const g = gwsOfTerm(deps.gws(), wanted.target, wanted.ws);
-    if (!list || !g) return;
-    const tab = wanted;
     wanted = undefined;
-    batch(() => deps.show(g.id, tab));
+    // ページだけを別のワークスペースへ移していたら、ページのほうへ戻る
+    const g = page?.g ?? home!;
+    batch(() =>
+      deps.show(g.id, g.id === home?.id ? term : undefined, page?.ref),
+    );
   });
 
   return {
