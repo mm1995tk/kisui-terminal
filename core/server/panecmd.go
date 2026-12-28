@@ -204,6 +204,12 @@ func replyPaneCmd(c net.Conn, r panecmd.Reply) {
 // errNotAPane は、頼んだのがこの serve のターミナルの中でない（id か秘密が合わない）とき。
 var errNotAPane = errors.New("not in a pane of this kisui-terminal")
 
+// ペインの中のものができない頼み（apphost.Program の Screen・Input が nil）。
+var (
+	errNoScreen = errors.New("this pane has no text to read")
+	errNoInput  = errors.New("this pane does not take text or keys")
+)
+
 // callingPane は、頼み rq の id と秘密が合う、生きているこの serve のターミナルのペイン。無ければ errNotAPane。
 func (s *Server) callingPane(rq panecmd.Request) (*pane, error) {
 	p, err := s.panes.get(rq.Pane)
@@ -352,7 +358,10 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 	}
 	switch rq.Cmd {
 	case "read":
-		text, err := p.prog.ReadScreen(rq.Lines)
+		if p.prog.Screen == nil {
+			return panecmd.Reply{}, errNoScreen, true
+		}
+		text, err := p.prog.Screen.Read(rq.Lines)
 		return panecmd.Reply{
 			ID:     p.id,
 			Text:   text,
@@ -365,7 +374,10 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "send":
-		err := p.prog.SendText(rq.Text)
+		if p.prog.Input == nil {
+			return panecmd.Reply{}, errNoInput, true
+		}
+		err := p.prog.Input.Text(rq.Text)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,
@@ -378,7 +390,10 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	case "keys":
-		err := p.prog.SendKeys(rq.Keys)
+		if p.prog.Input == nil {
+			return panecmd.Reply{}, errNoInput, true
+		}
+		err := p.prog.Input.Keys(rq.Keys)
 		return panecmd.Reply{
 			ID:     p.id,
 			OK:     false,
@@ -474,8 +489,8 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	}
 	p, err := w.srv.startPane(paneStart{
 		id:         "",
-		cols:       80,
-		rows:       24,
+		cols:       startCols,
+		rows:       startRows,
 		dir:        dir,
 		env:        env,
 		wsID:       wsID,

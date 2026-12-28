@@ -33,11 +33,11 @@ func fakeShell(t *testing.T, dir, name string) string {
 // shellOfTerm は、ターミナル id を始めるように頼んだシェルのパス。
 func shellOfTerm(t *testing.T, srv *Server, id string) string {
 	t.Helper()
-	tm, err := srv.prog(id)
+	tm, err := srv.fake(id)
 	if err != nil {
 		t.Fatalf("no terminal %s", id)
 	}
-	return tm.(*fakeTerm).opts.Shell
+	return tm.opts.Shell
 }
 
 func createWith(t *testing.T, c *rpc.Conn, params map[string]any) (id, first string, err error) {

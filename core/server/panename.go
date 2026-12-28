@@ -111,7 +111,7 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 			ID:            x.id,
 			Name:          x.getName(),
 			Tab:           x.wsID,
-			Cwd:           st.Cwd,
+			Cwd:           st.Folder,
 			Title:         st.Title,
 			Alive:         st.Alive,
 			Self:          x.id == self,

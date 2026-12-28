@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
@@ -210,14 +211,17 @@ func (s *Server) followAppRun(r *appRun) {
 
 // coverUnsaved は、ターミナル term の場所に出している App に、保存していないものがあるか。
 func (w *wsManager) coverUnsaved(term string) bool {
+	var over []extraPane
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	for _, st := range w.reg {
-		if slices.ContainsFunc(st.extras, func(e extraPane) bool { return e.Over == term && w.srv.apps.unsaved(e.ID) }) {
-			return true
+		for _, e := range st.extras {
+			if e.Over == term {
+				over = append(over, e)
+			}
 		}
 	}
-	return false
+	w.mu.Unlock()
+	return slices.ContainsFunc(over, func(e extraPane) bool { return w.srv.programOf(e).State().Loses == apphost.LosesUnsaved })
 }
 
 // closeOver は、閉じたターミナル term の場所に出していた App のペインを閉じる。recomputeMu を持って呼ぶ（一覧は作り直さない）。

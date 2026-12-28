@@ -23,9 +23,12 @@ func TestAdoptedShellExitForgetsProcess(t *testing.T) {
 	}
 	h.mu.Lock()
 	h.terms["t99"] = x
-	x.Resume()
+	x.Handover.Resume()
 	h.mu.Unlock()
-	tm := x.(*terminal)
+	tm, err := h.mgr.get("t99")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, p := tm.proc(); p == nil {
 		t.Fatal("the adopted shell has no process")
 	}

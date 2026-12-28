@@ -257,7 +257,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 		layout:    nil,
 	}
 	w.mu.Unlock()
-	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: 80, rows: 24, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
+	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
 	if err != nil {
 		return "", "", err
 	}
@@ -278,7 +278,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //
 // GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
 // （workspaces.json）にも、終わったペインは戻らない。
-func (w *wsManager) programExited(id string, old apphost.Terminal) {
+func (w *wsManager) programExited(id string, old *apphost.Program) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	// ワークスペースを閉じている途中などで、すでに外されたペインのときは何もしない
@@ -326,7 +326,7 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 	again = again && !p.prog.State().Alive
 	last := w.has(wsID) && !slices.ContainsFunc(w.srv.panes.in(wsID), func(o *pane) bool { return o != p })
 	if last {
-		if !w.srv.apps.unsavedIn(wsID) {
+		if !w.loses(wsID, apphost.LosesUnsaved) {
 			w.closeLocked(wsID)
 			return wsID, true
 		}
@@ -354,12 +354,13 @@ func (w *wsManager) keepEnded(p *pane) {
 // 始められなければ false。
 func (w *wsManager) replaceShell(p *pane) bool {
 	wsID, st := p.wsID, p.prog.State()
-	dir := st.Cwd
+	dir := st.Folder
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		dir = w.startDir()
 	}
+	cols, rows := p.size()
 	n, err := w.srv.startPane(paneStart{
-		id: "", cols: st.Cols, rows: st.Rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
+		id: "", cols: cols, rows: rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
 	})
 	if err != nil {
 		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
@@ -447,7 +448,7 @@ func buildWorkspaces(states []*wsState, panes []*pane, home string) map[string]*
 		next[st.id] = x
 	}
 	for _, p := range panes {
-		tid, name, cwd := p.id, p.getName(), p.prog.State().Cwd
+		tid, name, cwd := p.id, p.getName(), p.prog.State().Folder
 		x := next[p.wsID]
 		if x == nil {
 			continue
@@ -598,14 +599,9 @@ func (w *wsManager) watch(done <-chan struct{}) {
 // recompute が求めるので、cwd やブランチが変わっていれば、ここで workspace.changed になる。
 func (w *wsManager) poll() {
 	for _, p := range w.srv.panes.all() {
-		p.prog.ReadCwd()
+		p.prog.ReadFolder()
 	}
 	w.recompute()
-}
-
-// running はワークスペースのペインのうち、シェルのほかにプログラムが動いているもの。
-func (w *wsManager) running(id string) []*pane {
-	return slices.DeleteFunc(w.srv.panes.in(id), func(p *pane) bool { return !p.prog.Busy() })
 }
 
 // closeWorkspace は workspace.close。force でなければ、プログラムが動いているときに断る。保存していないもののある App がいれば、
@@ -619,10 +615,10 @@ func (w *wsManager) closeWorkspace(id string, force, keepUnsaved bool) error {
 	if st == nil {
 		return rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
 	}
-	if (!force || keepUnsaved) && w.srv.apps.unsavedIn(id) {
+	if (!force || keepUnsaved) && w.loses(id, apphost.LosesUnsaved) {
 		return busyError(reasonUnsaved)
 	}
-	if !force && len(w.running(id)) > 0 {
+	if !force && w.loses(id, apphost.LosesRunning) {
 		return busyError(reasonRunning)
 	}
 	w.closeLocked(id)
@@ -636,9 +632,9 @@ func (w *wsManager) closeCheck(id string) (string, error) {
 		return "", rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", id)
 	}
 	switch {
-	case w.srv.apps.unsavedIn(id):
+	case w.loses(id, apphost.LosesUnsaved):
 		return reasonUnsaved, nil
-	case len(w.running(id)) > 0:
+	case w.loses(id, apphost.LosesRunning):
 		return reasonRunning, nil
 	}
 	return "", nil
@@ -656,7 +652,7 @@ func (w *wsManager) closeLocked(id string) {
 	delete(w.reg, id)
 	w.mu.Unlock()
 	for _, e := range extras {
-		w.srv.apps.close(e.ID)
+		w.srv.programOf(e).Discard()
 	}
 	w.recomputeLocked()
 }

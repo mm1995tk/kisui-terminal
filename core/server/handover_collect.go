@@ -146,7 +146,7 @@ func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
 	st.NextTerm = s.panes.next
 	s.panes.mu.Unlock()
 	for _, p := range s.panes.all() {
-		h, fd := p.prog.Collect(), -1
+		h, fd := p.prog.Handover.Collect(), -1
 		if h.PTY != nil {
 			var err error
 			if fd, err = fds.add(h.PTY); err != nil {

@@ -1,7 +1,7 @@
 package server
 
 // ターミナルのペインを足す・始め直す・閉じる。どこに・どのシェルを・どの環境変数で始めるかは、ここ（本体）が決め、
-// PTY とプロセスは中のもの（apphost.Terminal。apps/terminal）が持つ。
+// PTY とプロセスは中のもの（apphost.Program。apps/terminal）が持つ。
 
 import (
 	"encoding/json"
@@ -40,6 +40,12 @@ type splitParams struct {
 	Target string `json:"target"`
 	Dir    string `json:"dir"`
 }
+
+// Window が大きさを知らせるまでの、ターミナルの桁数と行数。
+const (
+	startCols = 80
+	startRows = 24
+)
 
 // paneStart は新しいターミナルの始め方。
 type paneStart struct {
@@ -205,7 +211,7 @@ func (s *Server) createPane(p termCreateParams) (any, error) {
 	s.ws.placePane(p.WorkspaceID, n.id, place)
 	s.ws.recomputeLocked()
 	st := n.prog.State()
-	return map[string]any{"termId": n.id, "pid": st.PID, "cwd": st.Cwd}, nil
+	return map[string]any{"termId": n.id, "pid": st.PID, "cwd": st.Folder}, nil
 }
 
 // closePanesIn はワークスペースのターミナルを全部終わらせて忘れる。
@@ -226,11 +232,11 @@ func (s *Server) forget(p *pane) {
 // （ほかのペインは、終わると serve が閉じるので、始め直すものが無い）。
 func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	wsID, keep, st := p.wsID, p.keeps(), p.prog.State()
-	dir := st.Cwd
+	dir := st.Folder
 	if st.Alive {
 		return nil, rpc.Errorf(rpc.CodeBusy, "the shell is still running: %s", p.id)
 	}
-	if !keep {
+	if !keep || p.prog.Restart == nil {
 		return nil, rpc.Errorf(rpc.CodeDenied, "only a pane kept after its command ended can be restarted: %s", p.id)
 	}
 	if !s.ws.has(wsID) {
@@ -246,9 +252,10 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	}
 	if err := s.panes.whileIn(p, func() error {
 		dirs := lookupPaneDirs()
+		cols, rows := p.size()
 		var err error
-		if st, err = p.prog.Restart(apphost.TerminalOptions{
-			Shell: sh, Argv: nil, Dir: dir, Env: withKisuiPath(s.paneEnv(p.id, wsID, p.token, nil), dirs), Tools: dirs.tools(), Cols: st.Cols, Rows: st.Rows,
+		if st, err = p.prog.Restart.Start(apphost.TerminalOptions{
+			Shell: sh, Argv: nil, Dir: dir, Env: withKisuiPath(s.paneEnv(p.id, wsID, p.token, nil), dirs), Tools: dirs.tools(), Cols: cols, Rows: rows,
 		}); err != nil {
 			return err
 		}
@@ -262,7 +269,7 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	s.ws.rememberShell(wsID, shell)
 	s.ws.recomputeMu.Unlock()
 	s.log.Info("term restarted", "termId", p.id, "pid", st.PID, "cwd", dir)
-	return map[string]any{"pid": st.PID, "cwd": st.Cwd}, nil
+	return map[string]any{"pid": st.PID, "cwd": st.Folder}, nil
 }
 
 // dropPane はターミナルを終わらせて忘れる（term.close と欄を閉じるときで同じ）。呼ぶ側が一覧を作り直す。
@@ -276,9 +283,10 @@ func (s *Server) dropPane(id string) {
 // termInfo は term.list の 1 つ分。
 func termInfo(p *pane) map[string]any {
 	st := p.prog.State()
+	cols, rows := p.size()
 	return map[string]any{
-		"termId": p.id, "pid": st.PID, "cwd": st.Cwd, "workspaceId": p.wsID,
-		"title": st.Title, "cols": st.Cols, "rows": st.Rows, "alive": st.Alive,
+		"termId": p.id, "pid": st.PID, "cwd": st.Folder, "workspaceId": p.wsID,
+		"title": st.Title, "cols": cols, "rows": rows, "alive": st.Alive,
 	}
 }
 
@@ -352,7 +360,7 @@ func (s *Server) termPaneRequest(req *rpc.Message) (any, error) {
 	if req.Method == "term.restart" {
 		return s.restartPane(p, q.Shell)
 	}
-	if q.KeepRunning && p.prog.Busy() {
+	if q.KeepRunning && p.prog.State().Loses == apphost.LosesRunning {
 		return nil, busyError(reasonRunning)
 	}
 	s.ws.closeTerminal(p.id)

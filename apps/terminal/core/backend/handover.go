@@ -60,7 +60,7 @@ func (t *terminal) Collect() apphost.TerminalHandover {
 
 // Adopt は、受け取ったターミナルを作り直す。画面の状態は書き出しを新しいエミュレーターに書いて戻す。
 // 動かし始めるのは Resume。
-func (m *manager) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal, error) {
+func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program, error) {
 	if h.Cols <= 0 || h.Rows <= 0 || h.RingStart < 0 || h.RingStart+int64(len(h.Ring)) < h.RingStart || h.Alive != (h.PTY != nil) {
 		if h.PTY != nil {
 			h.PTY.Close()
@@ -68,7 +68,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal
 		return nil, errors.New("bad state")
 	}
 	t := &terminal{
-		mgr: m, id: id, pid: h.PID, cwd: h.Cwd,
+		mgr: m, id: id, pid: h.PID, prog: nil, cwd: h.Cwd,
 		cols: h.Cols, rows: h.Rows, title: h.Title, alive: h.Alive,
 		ring: make([]byte, ringSize), base: h.RingStart, total: h.RingStart,
 		feed:    newScreenFeed(m.log, h.Rows, h.Cols),
@@ -100,7 +100,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal
 		t.modes.feed(h.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
 	}
 	if !h.Alive {
-		return t, nil
+		return m.add(t), nil
 	}
 	t.ptmx = pollable(h.PTY, m.log)
 	// このサーバーの子ではないので、合図は pid に送り、終わりは PTY の EOF のあとプロセスが無くなるので知る。
@@ -108,7 +108,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (apphost.Terminal
 	if p, err := os.FindProcess(h.PID); err == nil {
 		t.process = p
 	}
-	return t, nil
+	return m.add(t), nil
 }
 
 func (t *terminal) Resume() { t.startPump() }

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -201,11 +202,11 @@ func (ss *session) closeExtraReq(req *rpc.Message) (any, error) {
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, invalidParams(err)
 	}
-	_, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
+	e, ok := ss.srv.ws.extraOf(p.WorkspaceID, p.ID)
 	if !ok {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such pane: %s", p.ID)
 	}
-	if !p.Force && ss.srv.apps.unsaved(p.ID) {
+	if !p.Force && ss.srv.programOf(e).State().Loses == apphost.LosesUnsaved {
 		return nil, busyError(reasonUnsaved)
 	}
 	ss.srv.ws.closeExtra(p.WorkspaceID, p.ID)

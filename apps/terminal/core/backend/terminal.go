@@ -53,6 +53,9 @@ type manager struct {
 	host apphost.TerminalHost
 	log  *slog.Logger
 	wg   sync.WaitGroup // 動いている pump
+
+	mu    sync.Mutex
+	terms map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
 }
 
 // Spec は、kisui serve に差し込むもの。
@@ -68,7 +71,31 @@ func Spec() apphost.TerminalSpec {
 }
 
 func newManager(host apphost.TerminalHost) *manager {
-	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}}
+	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}}
+}
+
+// add は、作ったターミナル t を覚えて、本体に見せる形にする。
+func (m *manager) add(t *terminal) *apphost.Program {
+	t.prog = &apphost.Program{
+		State: t.State, ReadFolder: t.ReadCwd, End: t.End, Discard: t.Discard,
+		Screen:   &apphost.Screen{Read: t.ReadScreen, Size: t.size},
+		Input:    &apphost.Input{Text: t.SendText, Keys: t.SendKeys},
+		Restart:  &apphost.Restart{Start: t.Restart},
+		Handover: &apphost.Handover{Freeze: t.Freeze, Collect: t.Collect, Resume: t.Resume, Release: t.Release, Reap: t.Reap},
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.terms[t.id] = t
+	return t.prog
+}
+
+// remove は、捨てたターミナル t を忘れる（同じ id で作り直したものは残す）。
+func (m *manager) remove(t *terminal) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.terms[t.id] == t {
+		delete(m.terms, t.id)
+	}
 }
 
 // Wait は、全部の pump が終わるのを待つ。
@@ -78,6 +105,7 @@ type terminal struct {
 	mgr  *manager
 	id   string
 	pid  int
+	prog *apphost.Program // 本体に見せる形（manager.add が入れる）
 	ptmx *os.File
 	cmd  *exec.Cmd // このサーバーが始めたシェル。引き継いだシェル（子ではない）は nil
 	// process はシェルに合図を送る先。始めたシェルは cmd.Process、引き継いだシェルは pid から引いたもの。
@@ -134,10 +162,21 @@ func (t *terminal) ringAppend(b []byte) {
 	}
 }
 
-func (t *terminal) State() apphost.TerminalState {
+func (t *terminal) State() apphost.State {
+	loses := apphost.LosesNothing
+	if t.Busy() {
+		loses = apphost.LosesRunning
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return apphost.TerminalState{Alive: t.alive, PID: t.pid, Cwd: t.cwd, Title: t.title, Cols: t.cols, Rows: t.rows}
+	return apphost.State{Alive: t.alive, PID: t.pid, Title: t.title, Folder: t.cwd, Loses: loses}
+}
+
+// size は PTY の桁数と行数。
+func (t *terminal) size() (cols, rows int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.cols, t.rows
 }
 
 // ReadCwd はシェルの cwd を OS から読んで覚え（シェルが動いていて、読めたときだけ）、覚えている cwd と、それが今の値と言えるか（now）を返す。
@@ -175,6 +214,7 @@ func (t *terminal) proc() (*os.File, *os.Process) {
 
 // Discard は、閉じるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
 func (t *terminal) Discard() {
+	t.mgr.remove(t)
 	t.feed.close()
 	t.End()
 	t.mu.Lock()
@@ -234,14 +274,14 @@ func startProgram(o apphost.TerminalOptions) (*term.Session, error) {
 
 // Start は o のプログラムを新しい PTY で始める。PTY の起動は apps/terminal/core/term が行い、読み出しと流量制御はここで持つ。
 // ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
-func (m *manager) Start(id string, o apphost.TerminalOptions) (apphost.Terminal, error) {
+func (m *manager) Start(id string, o apphost.TerminalOptions) (*apphost.Program, error) {
 	sess, err := startProgram(o)
 	if err != nil {
 		return nil, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}
 	ptmx, cmd := pollable(sess.File(), m.log), sess.Cmd()
 	t := &terminal{
-		mgr: m, id: id, pid: sess.Pid(),
+		mgr: m, id: id, pid: sess.Pid(), prog: nil,
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: o.Cols, rows: o.Rows, alive: true,
 		ring:    make([]byte, ringSize),
 		feed:    newScreenFeed(m.log, o.Rows, o.Cols),
@@ -267,15 +307,16 @@ func (m *manager) Start(id string, o apphost.TerminalOptions) (apphost.Terminal,
 		pause:    handover.Pauser{},
 	}
 	t.cwd = normalizePath(o.Dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
+	p := m.add(t)                // すぐに終わっても、Exited に渡せるように、読み始める前に
 	t.startPump()
-	return t, nil
+	return p, nil
 }
 
 // Restart は、終わったターミナルで o のプログラムを始める（出力と画面は続きから）。ペインの表のロック（apphost.Terminals.Start）を持って呼ぶ（startPump）。
-func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.TerminalState, error) {
+func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	sess, err := startProgram(o)
 	if err != nil {
-		return apphost.TerminalState{}, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
+		return apphost.State{}, apphost.Errorf(apphost.CodeInternalError, "start shell: %v", err)
 	}
 	ptmx, cmd := pollable(sess.File(), t.mgr.log), sess.Cmd()
 	t.mu.Lock()
@@ -289,12 +330,10 @@ func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.TerminalState, er
 }
 
 func (m *manager) get(id string) (*terminal, error) {
-	p, err := m.host.Terminal(id)
-	if err != nil {
-		return nil, err
-	}
-	t, ok := p.(*terminal)
-	if !ok {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t := m.terms[id]
+	if t == nil {
 		return nil, apphost.Errorf(apphost.CodeNotFound, "no such terminal: %s", id)
 	}
 	return t, nil
@@ -366,7 +405,7 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	}
 	t.mu.Unlock()
 	t.flush() // 最後の出力が先に届くように
-	t.mgr.host.Exited(t.id, t, exit)
+	t.mgr.host.Exited(t.id, t.prog, exit)
 }
 
 // setWinsize は PTY の大きさを変える。pty.Setsize は Fd() で master を blocking にするので使わない。

@@ -3,6 +3,7 @@ package server
 // 引き継ぎで、古い serve の仕事を止める（handover.go の手順の 2）。
 
 import (
+	"fmt"
 	"net"
 	"slices"
 	"time"
@@ -57,7 +58,10 @@ func (s *Server) pauseListeners(undo *undoList) error {
 // pauseTerms は、ペインの中のものの出力を読むのを止める。
 func (s *Server) pauseTerms(undo *undoList) error {
 	for _, p := range s.panes.all() {
-		if err := p.prog.Freeze(undo.add); err != nil {
+		if p.prog.Handover == nil {
+			return fmt.Errorf("the program of %s cannot be handed over", p.id)
+		}
+		if err := p.prog.Handover.Freeze(undo.add); err != nil {
 			return err
 		}
 	}
