@@ -280,6 +280,10 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             Theme::change(ThemeMode::Dark, None, cx);
+            // gpui-component の Root が Window の全体に塗る地。塗らないと、面とペインの間から後ろが透ける
+            Theme::update(cx, |theme| {
+                theme.colors.background = gpui_kit::transparent_black()
+            });
             load_fonts(cx);
             cx.bind_keys([
                 KeyBinding::new("cmd-k", ToggleGuide, None),
