@@ -21,16 +21,21 @@ export function notificationSupportFor(userAgent: string): NotificationSupport {
   };
 }
 
-/** 通知を出すかどうか（`o`）。always は常に、unfocused は Window が前に無いとき、invisible は欄が見えていないとき。 */
+/**
+ * 通知を出すかどうか（`o`）。kitty の決まりの window は、kisui では Pane に当たる。
+ * - always：常に出す
+ * - unfocused：この欄にキーが向いていないとき（Window が前に出ていても、別の Pane やタブ、サイドバーにキーがあれば出す）
+ * - invisible：欄が見えていないとき（別のタブを出している、Window が隠れている）
+ */
 export function shouldNotify(
   when: TerminalNotification["when"],
-  state: { windowFocused: boolean; cellVisible: boolean; pageVisible: boolean },
+  state: { cellFocused: boolean; cellVisible: boolean; pageVisible: boolean },
 ): boolean {
   switch (when) {
     case "always":
       return true;
     case "unfocused":
-      return !state.windowFocused;
+      return !state.cellFocused;
     case "invisible":
       return !state.cellVisible || !state.pageVisible;
   }

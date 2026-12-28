@@ -54,6 +54,8 @@ export function servePanes(deps: {
   coverOf: (id: string) => ExtraPane | undefined;
   /** 画面の URL がクリックされた（#47） */
   onUrl?: (click: UrlClick) => void;
+  /** プログラム id のペインを、別の Tab のものでも前に出し、キーを向ける（通知が押されたとき）。通知を出さない画面では渡さない */
+  onFront?: (id: string) => void;
   /**
    * ターミナルでないペインを描く。ペインの部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
    * apps/media/ui/ の部品）
@@ -81,6 +83,7 @@ export function servePanes(deps: {
         name={deps.titleOf(program.id)}
         proxied={deps.proxied?.(program.id)}
         onUrl={deps.onUrl}
+        onFront={() => deps.onFront?.(program.id)}
         cover={deps.coverOf(program.id)}
         renderCover={renderExtra}
       />

@@ -100,6 +100,7 @@ import { createLastTab } from "./workspaces/lastTab.ts";
 import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
 import { createTabPanes } from "./workspaces/tabPanes.ts";
 import { createPaneCommands } from "./workspaces/paneCommands.ts";
+import { createShowPane } from "./workspaces/showPane.ts";
 import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
 
@@ -400,6 +401,13 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     labelOf: sessions.labelOf,
     appTitleOf: appStates.titleOf,
     focusTerminal,
+  });
+  const showPane = createShowPane({
+    termGroups: sessions.termGroups,
+    gws: workspaces.gws,
+    rows: workspaces.rows,
+    tabs,
+    terminals,
   });
   // タブを Detached Window へ移す・戻す操作（#614）。タブを今持っている Window は、Terminal tab は中継が、
   // ほかは App が知っている
@@ -750,7 +758,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       tabPanes,
       gws: workspaces.gws,
       rows: workspaces.rows,
-      tabs,
+      showPane,
       terminals,
       relay,
       granted: paneGrantActive,
@@ -800,6 +808,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     tabs,
     emptyTabs,
     tabPanes,
+    showPane,
     beside,
     scale,
     proxy,

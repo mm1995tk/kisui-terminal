@@ -17,6 +17,7 @@ import type { TermGroup, TermGroups } from "../serve-panes/group.ts";
 import { termKey, type GwsState } from "./model.ts";
 import { createPaneCommands, MAX_RESIZE_STEPS } from "./paneCommands.ts";
 import type { Row } from "./rows.ts";
+import { createShowPane } from "./showPane.ts";
 
 // ws1 に手元の PC の Terminal tab（wlocal）と dev の Terminal tab（wdev）、review に build の Terminal tab（wbuild）
 const state: GwsState = {
@@ -133,6 +134,19 @@ function setup(
       } as never,
     ]),
   );
+  const gws = () => state;
+  const rows = () => opts.rows ?? rowsOn(termKey(LOCAL, "wlocal"));
+  const zoomWs = (target: string, id: string, on: boolean | "toggle") => {
+    calls.push(["zoomWs", target, id, on]);
+    return on === "toggle" ? !opts.zoomed : on;
+  };
+  const showPane = createShowPane({
+    termGroups,
+    gws,
+    rows,
+    tabs: { activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]) },
+    terminals: { zoomWs },
+  });
   const table = createPaneCommands({
     sessions: {
       states: () =>
@@ -148,9 +162,9 @@ function setup(
       labelOf: (t) => (t === LOCAL ? "Local" : t),
     },
     termGroups,
-    gws: () => state,
-    rows: () => opts.rows ?? rowsOn(termKey(LOCAL, "wlocal")),
-    tabs: { activateTab: (gid, ref) => calls.push(["show", gid, ref.kind]) },
+    gws,
+    rows,
+    showPane,
     tabPanes: {
       tabWith: () => undefined,
       swap: (dir, leaf) => group.swap(dir, paneOfKey(leaf!)?.pane),
@@ -160,10 +174,7 @@ function setup(
     terminals: {
       isZoomed: () => opts.zoomed === true,
       canZoomWs: () => opts.onePane !== true,
-      zoomWs: (target, id, on) => {
-        calls.push(["zoomWs", target, id, on]);
-        return on === "toggle" ? !opts.zoomed : on;
-      },
+      zoomWs,
     },
     relay: async (from, machine, rq, by) => {
       calls.push(["relay", from, machine, rq.cmd, by.pane]);
@@ -189,7 +200,7 @@ function setup(
       tab,
       signal: new AbortController().signal,
     } satisfies WindowCaller);
-  return { calls, run, table };
+  return { calls, run, table, showPane };
 }
 
 async function refusal(p: () => unknown): Promise<WindowCommandError> {
@@ -212,6 +223,28 @@ describe("kisui pane focus・swap・zoom・resize の受け持ち", () => {
       "pane.zoom",
     ]);
     for (const c of Object.values(table)) assert.equal(c.remote, true);
+  });
+});
+
+describe("createShowPane（kisui pane focus と、OS の通知のクリック・リーダーの i g）", () => {
+  it("別のワークスペースの Pane も、その Tab を出して、キーを向ける", () => {
+    const { showPane, calls } = setup();
+    assert.equal(showPane("build", "wbuild", "b"), true);
+    assert.deepEqual(calls, [
+      ["zoomWs", "build", "wbuild", false],
+      ["activatePane", "b"],
+      ["show", "gbbbbbbbbbb", "term"],
+    ]);
+  });
+
+  it("Pane・Tab がもう無ければ、Tab を移さずに false", () => {
+    const { showPane, calls } = setup();
+    assert.equal(showPane("build", "wbuild", "gone"), false);
+    assert.equal(showPane("build", "wclosed", "b"), false);
+    assert.equal(showPane("build", "closed", "b"), false);
+    const hidden = setup({ rows: [] });
+    assert.equal(hidden.showPane("build", "wbuild", "b"), false);
+    assert.ok(![...calls, ...hidden.calls].some((c) => c[0] === "show"));
   });
 });
 

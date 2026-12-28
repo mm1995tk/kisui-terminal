@@ -27,6 +27,8 @@ export function ProgramPane(props: {
   proxied: boolean | undefined;
   outside: ProgramOutside;
   onUrl: ((click: UrlClick) => void) | undefined;
+  /** このペインを、別の Tab を出していても前に出し、キーを向ける */
+  onFront: () => void;
 }): JSX.Element {
   // ペインが出ている間、口は同じ
   const { view } = props;
@@ -67,6 +69,7 @@ export function ProgramPane(props: {
           behind={view.behind()}
           outside={props.outside}
           onFocus={() => view.onFocus()}
+          onFront={() => props.onFront()}
           onUrl={props.onUrl}
           focusRef={(f) => {
             focus = f;

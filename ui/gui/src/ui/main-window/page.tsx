@@ -217,6 +217,7 @@ function MainWindow(props: {
     tabs,
     emptyTabs,
     tabPanes,
+    showPane,
     beside,
     scale,
     proxy,
@@ -471,6 +472,7 @@ function MainWindow(props: {
           empty={workspaces.currentEmpty()}
           terminals={terminals}
           tabPanes={tabPanes}
+          showPane={showPane}
           emptyTabs={emptyTabs}
           detached={(r) => detach?.isDetached(r) ?? false}
           appViews={APP_VIEWS}

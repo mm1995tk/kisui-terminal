@@ -37,6 +37,7 @@ import {
 } from "../../../features/workspaces/recentTabs.ts";
 import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
 import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
+import type { ShowPane } from "../../../features/workspaces/showPane.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
@@ -78,6 +79,8 @@ export function ContentArea(props: {
   terminals: Terminals;
   /** 今出している Tab の Pane */
   tabPanes: TabPanes;
+  /** ターミナルの Pane を、別の Tab・別のワークスペースのものでも前に出し、キーを向ける */
+  showPane: ShowPane;
   /** 空のタブに Pane を作る操作 */
   emptyTabs: EmptyTabs;
   /** タブを Detached Window に出しているか */
@@ -235,6 +238,7 @@ export function ContentArea(props: {
         proxied: (id) => props.proxy.isProxiedPane(target, id),
         coverOf: (id) => group()?.coverOf(id),
         onUrl: pages.openUrl,
+        onFront: (id) => void props.showPane(target, ws, id),
         renderExtra: ({ pane, view, onClose, onLeave }) =>
           pane.kind === "app" ? (
             <AppPane

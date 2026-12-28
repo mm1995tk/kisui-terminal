@@ -9,16 +9,16 @@ import {
   toOsNotification,
 } from "./notify.ts";
 
-const base = { windowFocused: true, cellVisible: true, pageVisible: true };
+const base = { cellFocused: true, cellVisible: true, pageVisible: true };
 
 describe("shouldNotify", () => {
   it("always は常に出す", () => {
     assert.equal(shouldNotify("always", base), true);
   });
-  it("unfocused は Window が前に無いときだけ", () => {
+  it("unfocused は欄にキーが向いていないときだけ", () => {
     assert.equal(shouldNotify("unfocused", base), false);
     assert.equal(
-      shouldNotify("unfocused", { ...base, windowFocused: false }),
+      shouldNotify("unfocused", { ...base, cellFocused: false }),
       true,
     );
   });
