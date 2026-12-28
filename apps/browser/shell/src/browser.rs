@@ -823,6 +823,7 @@ fn open_popup(
     tabs.set(&id, info);
     watch_native(app, &v, &id, proxied);
     crate::browser_swipe::enable(&v);
+    crate::browser_drag::skip_hidden(&v);
     let (app, opener, url) = (app.clone(), opener.to_string(), u.to_string());
     std::thread::spawn(move || {
         // WebKit が webview を受け取ってから（この関数から戻ってから）移す
@@ -1370,6 +1371,7 @@ pub async fn browser_open(
     );
     watch_native(&app, &v, &tab, proxy.is_some());
     crate::browser_swipe::enable(&v);
+    crate::browser_drag::skip_hidden(&v);
     #[cfg(target_os = "linux")]
     if let Some(url) = load_later {
         crate::browser_capture::trust_and_load(&v, url)?;
