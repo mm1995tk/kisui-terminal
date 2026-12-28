@@ -21,11 +21,13 @@ done
 
 # 2. 画面をロックしない・スリープしない
 defaults -currentHost write com.apple.screensaver idleTime -int 0
+defaults write com.apple.screensaver askForPassword -int 0
 sudo -n pmset -a displaysleep 0 sleep 0
 
 # 3. 許可を書く
 db="/Library/Application Support/com.apple.TCC/TCC.db"
 replayd="$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist"
+approvals=()
 
 allow() { # $1 = client、$2 = 種類（0 はバンドル ID、1 はパス）
   local service client=${1//\'/\'\'}
@@ -34,6 +36,9 @@ allow() { # $1 = client、$2 = 種類（0 はバンドル ID、1 はパス）
       (service, client, client_type, auth_value, auth_reason, auth_version, csreq, indirect_object_identifier_type, indirect_object_identifier, flags)
       VALUES ('kTCCService$service', '$client', $2, 2, 4, 1, NULL, 0, 'UNUSED', 0);"
   done
+  # 画面収録の許可とは別に、「bypass the system private window picker」の確認が初回と約 1 か月ごとに出る。
+  # 答えた日時の記録を遠い先の日付にして、出さない
+  approvals+=("$1")
   echo "許可: $1"
 }
 
@@ -52,7 +57,20 @@ allow /usr/libexec/sshd-keygen-wrapper 1
 [ ! -d /Applications/CuaDriver.app ] || allow_path /Applications/CuaDriver.app
 for p in "$@"; do allow_path "$p"; done
 
-# 許可を読み直させる（どちらも launchd がすぐ起動し直す）
+mkdir -p "$(dirname "$replayd")"
+[ -f "$replayd" ] || plutil -create xml1 "$replayd"
+for client in "${approvals[@]}"; do
+  # キーの中の「.」は、PlistBuddy では区切りにならない
+  /usr/libexec/PlistBuddy -c "Delete :'$client'" "$replayd" >/dev/null 2>&1 || true
+  /usr/libexec/PlistBuddy \
+    -c "Add :'$client' dict" \
+    -c "Add :'$client':kScreenCaptureAlertableUsageCount integer 1" \
+    -c "Add :'$client':kScreenCaptureApprovalLastAlerted date Thu Jan 01 00:00:00 UTC 2099" \
+    -c "Add :'$client':kScreenCaptureApprovalLastUsed date Thu Jan 01 00:00:00 UTC 2099" \
+    -c "Add :'$client':kScreenCapturePrivacyHintDate date Thu Jan 01 00:00:00 UTC 2099" \
+    -c "Add :'$client':kScreenCapturePrivacyHintPolicy integer 2592000" "$replayd"
+done
+
+# 設定と許可を読み直させる（どれも、要るときに macOS が起動し直す）
+killall cfprefsd replayd 2>/dev/null || true
 sudo -n killall tccd 2>/dev/null || true
-killall replayd 2>/dev/null || true
-echo "画面の直接の取り込みの記録: $replayd"
