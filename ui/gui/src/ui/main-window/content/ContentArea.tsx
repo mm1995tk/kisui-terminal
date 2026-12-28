@@ -258,7 +258,12 @@ export function ContentArea(props: {
             />
           ),
         onCloseExtra: (id) => group()?.closeExtra(id),
-        onLeaveExtra: () => focusTerminal(),
+        // 今のペインはこのペイン自身なので、先に、最後に使ったターミナルを今のペインにする
+        onLeaveExtra: () => {
+          const term = group()?.active;
+          if (term) tabPanes.focusPane(paneKey(target, ws, term.id));
+          else focusTerminal();
+        },
       });
       made = () => contents(group()?.list ?? [], group()?.extras ?? []);
       madePanes.set(key, made);

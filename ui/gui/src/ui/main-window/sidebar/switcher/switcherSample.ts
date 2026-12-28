@@ -145,7 +145,7 @@ export function createSample(at: string, start: Row[] = sampleRows()) {
           );
         return bad;
       },
-      closeTabRow: (gws: string, key: string) =>
+      closeTabRow: async (gws: string, key: string) =>
         editTabs(gws, (x) => x.filter((t) => t.key !== key)),
     },
     emptyTabs: {
