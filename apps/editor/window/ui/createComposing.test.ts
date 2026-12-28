@@ -3,17 +3,21 @@ import { it } from "node:test";
 
 import { createComposing } from "./createComposing.ts";
 
-it("確定した字を送っても、shj の返事が来るまでは、変換しているものとする", () => {
-  const { composing, setCompose, came } = createComposing();
-  assert.equal(composing(), false);
-  setCompose("on");
+it("確定した字を送っても、shj の返事が来るまでは、打ちかけの字があるものとする", () => {
+  const { typed, setCompose, came } = createComposing();
+  assert.equal(typed(), undefined);
+  setCompose("on", "せかい");
   came();
-  assert.equal(composing(), true, "変換の途中に来た返事では終わらない");
-  setCompose("sent");
-  assert.equal(composing(), true);
+  assert.deepEqual(
+    typed(),
+    { text: "せかい", sent: false },
+    "変換の途中に来た返事では終わらない",
+  );
+  setCompose("sent", "世界");
+  assert.deepEqual(typed(), { text: "世界", sent: true });
   came();
-  assert.equal(composing(), false);
-  setCompose("on");
-  setCompose("off");
-  assert.equal(composing(), false, "字を入れずにやめた");
+  assert.equal(typed(), undefined);
+  setCompose("on", "せ");
+  setCompose("off", "");
+  assert.equal(typed(), undefined, "字を入れずにやめた");
 });

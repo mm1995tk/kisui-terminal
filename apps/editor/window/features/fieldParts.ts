@@ -1,8 +1,15 @@
 import type { Field } from "./wire.ts";
 
+/** かな漢字変換の、打ちかけの字。 */
+export interface Typed {
+  text: string;
+  /** 確定して shj に送ったか。まだなら、打つ所（ui/typing.ts）が、この字の所に重ねて見せている */
+  sent: boolean;
+}
+
 /**
  * 入力欄 f の文章を、カーソルの前・カーソルの文字・後に分ける。空なら、薄い文言（hint）の上にカーソルを出す。
- * composing は、かな漢字変換の打ちかけの字をこの欄に重ねて出しているか。その間は、薄い文言を出さない。
+ * composing は、かな漢字変換の打ちかけの字がこの欄にあるか。その間は、薄い文言を出さない。
  */
 export function fieldParts(
   f: Field,
