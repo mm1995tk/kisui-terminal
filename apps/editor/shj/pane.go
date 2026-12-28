@@ -9,7 +9,8 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 )
 
@@ -25,7 +26,7 @@ func runInPane(args []string) (code int, problem string, ok bool) {
 	if !ownsPane(os.Getenv) || !foreground(os.Stdin) || !foreground(os.Stdout) {
 		return 0, "", false
 	}
-	pane, ok := ctlclient.OpenApp(cli.Suffix(), appName, args)
+	pane, ok := ctlclient.OpenApp(buildinfo.Suffix(), appName, args)
 	if !ok {
 		return 0, "", false
 	}
@@ -35,7 +36,7 @@ func runInPane(args []string) (code int, problem string, ok bool) {
 	}
 	if !ok {
 		setLangFromConfig(".")
-		return 1, cli.ErrText(core.MsgErr("cli.app.lost")), true
+		return 1, i18n.ErrText(core.MsgErr("cli.app.lost")), true
 	}
 	if end.Exit < 0 || end.Exit > 255 { // killed after kisui serve was replaced: the code is not known
 		end.Exit = 1

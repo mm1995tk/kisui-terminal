@@ -10,13 +10,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/config"
-	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/config"
+	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 func TestMain(m *testing.M) {

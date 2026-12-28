@@ -1,7 +1,7 @@
-// Package config holds the settings only the TUI reads: [terminal] and
+// Package tui holds the settings only the TUI reads: [terminal] and
 // [experimental]. A UI registers Section(...) in
 // core.ConfigOptions.Sections and reads the values with Of.
-package config
+package tui
 
 import (
 	"slices"

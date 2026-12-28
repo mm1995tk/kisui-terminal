@@ -218,7 +218,11 @@ jobs:
           persist-credentials: false
       - name: shj の版を読む
         id: shj
-        run: echo "version=$(cat apps/editor/ui/internal/buildinfo/VERSION)" >> "$GITHUB_OUTPUT"
+        # 版の場所は apps/editor/internal/buildinfo/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/ui/internal/buildinfo/VERSION）を読む
+        run: |
+          file=apps/editor/internal/buildinfo/VERSION
+          [ -f "$file" ] || file=apps/editor/ui/internal/buildinfo/VERSION
+          echo "version=$(cat "$file")" >> "$GITHUB_OUTPUT"
       # Go は、go.mod の go の行と同じ版を GOTOOLCHAIN で取って使う（bundle と同じ）
       - name: kisui と shj を作って並べる
         env:

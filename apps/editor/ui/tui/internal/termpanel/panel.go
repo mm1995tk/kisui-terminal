@@ -1,5 +1,5 @@
 // Package termpanel is the built-in terminal panel at the bottom of the
-// window: one login shell on its own PTY (ui/internal/term), drawn through the
+// window: one login shell on its own PTY (ui/tui/internal/term), drawn through the
 // VT emulator (ui/tui/vt). App gives it the keys, the mouse and the size, and
 // draws what Render returns; the panel does not know App and does not run the
 // program. The PTY's events reach App as OutputMsg and DoneMsg through Wait.
@@ -16,14 +16,14 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/term"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/vt"
 )
 
-// termTab is the shell running on its own PTY (ui/internal/term), drawn through
+// termTab is the shell running on its own PTY (ui/tui/internal/term), drawn through
 // a VT emulator.
 type termTab struct {
 	id    int
@@ -37,7 +37,7 @@ type termTab struct {
 
 // Panel is the bottom panel: one PTY-backed login shell. When it exits,
 // sh is nil until the panel is opened again. The PTY and the process belong
-// to ui/internal/term; this holds what the panel shows of it.
+// to ui/tui/internal/term; this holds what the panel shows of it.
 type Panel struct {
 	sh     *termTab
 	cwd    string

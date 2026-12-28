@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 )
 
 // The tests of the terminal behind the App run this test binary on a PTY: with
@@ -68,7 +68,7 @@ func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden
 	}
 	t.Cleanup(func() { os.RemoveAll(run) })
 	t.Setenv("XDG_RUNTIME_DIR", run)
-	path, err := core.ServePrimarySocketPath(cli.Suffix())
+	path, err := core.ServePrimarySocketPath(buildinfo.Suffix())
 	if err != nil {
 		t.Fatal(err)
 	}

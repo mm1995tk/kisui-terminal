@@ -14,7 +14,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/start"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/reach"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
@@ -43,10 +46,10 @@ func Main() {
 				func(s string) { fmt.Println(s) },
 				func(s string) { fmt.Fprintln(os.Stderr, s) }))
 		}
-		sa, err := start.Parse(os.Args[1:])
+		sa, err := args.Parse(os.Args[1:])
 		if err != nil {
 			setLangFromConfig(dir)
-			fmt.Fprintln(os.Stderr, cli.ErrText(err))
+			fmt.Fprintln(os.Stderr, i18n.ErrText(err))
 			os.Exit(2)
 		}
 		dir, file, single, preview, inTerminal = sa.Dir, sa.File, sa.Single, sa.Preview, sa.TUI
@@ -60,7 +63,7 @@ func Main() {
 	var app *tui.App
 	if single {
 		var err error
-		if app, err = tui.NewSingle(file, start.Build()); err != nil {
+		if app, err = tui.NewSingle(file, config.Build()); err != nil {
 			failConfig(err)
 		}
 		if preview {
@@ -68,7 +71,7 @@ func Main() {
 		}
 	} else {
 		var err error
-		if app, err = tui.New(dir, file, start.Build()); err != nil {
+		if app, err = tui.New(dir, file, config.Build()); err != nil {
 			failConfig(err)
 		}
 	}
@@ -82,9 +85,9 @@ func Main() {
 	closeReach := func() {}
 	// Single-file mode starts neither the IDE integration nor the control socket.
 	if !single {
-		reach := start.Listen(app, root, func(m any) { p.Send(m) })
-		closeReach = reach.Close
-		if reach.Socket != "" {
+		others := reach.Listen(app, root, func(m any) { p.Send(m) })
+		closeReach = others.Close
+		if others.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
 			os.Unsetenv(core.EnvGUIWorkspace)
 		}
@@ -131,13 +134,13 @@ func quitOnHangup(p *tea.Program, cleanup func(), grace time.Duration) {
 // here: the commands that run the editor report it, and the others work
 // without settings.
 func setLangFromConfig(dir string) {
-	cfg, _ := core.LoadConfig(dir, start.ConfigOptions())
-	cli.SetLangFrom(cfg)
+	cfg, _ := core.LoadConfig(dir, config.ConfigOptions())
+	config.SetLangFrom(cfg)
 }
 
 // failConfig reports why the editor could not start and exits. A mistake in a
 // configuration file is listed with every file, line and reason.
 func failConfig(err error) {
-	fmt.Fprintln(os.Stderr, start.ErrText(err))
+	fmt.Fprintln(os.Stderr, config.ErrText(err))
 	os.Exit(1)
 }

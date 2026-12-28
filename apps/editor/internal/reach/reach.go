@@ -1,4 +1,6 @@
-package start
+// Package reach opens what others reach a running editor through. The command
+// (package shj) and the App in a pane of kisui-terminal (package app) share it.
+package reach
 
 import (
 	"errors"
@@ -6,7 +8,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 // Reachable is what of a running editor is told how others reach it.
@@ -42,14 +45,14 @@ func Listen(e Reachable, root string, send func(any)) *Reach {
 			core.SetIDEEnv(srv.Port())
 		}
 	}
-	path, err := core.SocketPath(cli.Suffix())
+	path, err := core.SocketPath(buildinfo.Suffix())
 	if err != nil {
 		if me, ok := errors.AsType[*core.MsgError](err); ok && strings.HasPrefix(me.Msg.Key, "socketdir.") {
 			e.Fail(err)
 		}
 		return r
 	}
-	if srv, err := core.ListenCtl(path, core.ControlHandler(send, cli.Text), cli.Text); err == nil {
+	if srv, err := core.ListenCtl(path, core.ControlHandler(send, i18n.Text), i18n.Text); err == nil {
 		r.Socket, r.ctl = path, srv
 		os.Setenv(core.EnvSocket, path)
 	}

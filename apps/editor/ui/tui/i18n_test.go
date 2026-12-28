@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
 // New picks the UI language from ui-language, and English without it.
@@ -62,18 +62,18 @@ func TestTableDrivenLabelsResolve(t *testing.T) {
 
 // Every label of the Space tree and of the `?` lists, and every entry of the
 // command palette, is a name of an operation, so it stays in English in the
-// Japanese screen (the table is ui/internal/i18n/opnames.go).
+// Japanese screen (the table is internal/i18n/opnames.go).
 func TestMenusShowOperationNames(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	for _, l := range core.KeyTableLabels() {
 		if !i18n.IsOperationName(l) {
-			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in ui/internal/i18n/opnames.go", l)
+			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in internal/i18n/opnames.go", l)
 		}
 	}
 	for _, c := range a.core.Commands {
 		for _, m := range []core.Msg{c.Name, c.Key} {
 			if m.Key != "" && !i18n.IsOperationName(m.Key) {
-				t.Errorf("%s is shown in the command palette, but not a name of an operation in ui/internal/i18n/opnames.go", m.Key)
+				t.Errorf("%s is shown in the command palette, but not a name of an operation in internal/i18n/opnames.go", m.Key)
 			}
 		}
 	}
