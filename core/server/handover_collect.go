@@ -118,6 +118,7 @@ func (s *Server) collectWorkspaces(st *handoverState) {
 			Seq:       x.seq,
 			Focus:     x.focus,
 			FocusTerm: x.focusTerm,
+			Folder:    x.folder,
 			Label:     x.label,
 			Shell:     x.shell,
 			Gws:       x.gws,

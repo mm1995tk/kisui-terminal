@@ -324,6 +324,13 @@ func (s *Server) shutdown() {
 	s.wg.Wait()
 }
 
+// isClosed は、serve を止め始めたか。
+func (s *Server) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
+}
+
 func (s *Server) accept(c net.Conn) {
 	ss := &session{
 		srv:          s,
@@ -593,6 +600,9 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "no common encoding: server supports json")
 	}
 	s := ss.srv
+	if !slices.Contains(p.Capabilities, CapBareWorkspace) {
+		s.ws.addMissingTerminals(anyBare)
+	}
 	now := time.Now()
 	s.mu.Lock()
 	if ss.superseded || s.closed {
