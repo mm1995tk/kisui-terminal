@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Url, Webview};
 
 use crate::caller::from_main;
-use crate::open_url::Forwards;
+use crate::open_url::{parse_url, resolve, Forwards};
 
 /// ページの遷移を断った知らせ（画面へ）。
 const EVENT_REFUSED: &str = "browser-refused";
@@ -126,6 +126,20 @@ pub fn browser_machine_hosts(
         aliases,
     };
     Ok(())
+}
+
+/// 内蔵ブラウザのタブで `url` を開くときに、タブに実際に開かせる URL を返す（#203）。`target` はタブのワークスペースのマシン。
+/// リモートのマシンの localhost 系なら、`kisui relay` の中継を用意して、手元の待ち受けの URL（`127.0.0.1:<ポート>`）を返す。
+/// そのポートで誰も待っていなければ理由を返す。ほかの URL はそのまま返す。開いてよいのは `parse_url` が通る URL だけ。
+#[tauri::command(async)]
+pub fn browser_resolve_url(
+    forwards: State<Forwards>,
+    webview: Webview,
+    target: String,
+    url: String,
+) -> Result<String, String> {
+    from_main(&webview)?;
+    Ok(resolve(&forwards, &target, parse_url(&url)?)?.to_string())
 }
 
 #[cfg(test)]

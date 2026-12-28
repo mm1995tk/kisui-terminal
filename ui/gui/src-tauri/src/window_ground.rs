@@ -10,7 +10,7 @@
 //!   - この view の大きさを変えるのは重く、Window の大きさを変える間、毎コマ変えると、内蔵ブラウザのページの描き直しが遅れて、
 //!     ページの端に白い隙間が見える。大きめに作っておき、足りなくなったときだけ `STEP` 刻みで変える。
 //! - 面の場所は、画面が測って渡す（`window_plates`）。Window の中の座標への直し方と、Window の形が変わったときの追従は、
-//!   内蔵ブラウザのページと同じ（browser_frame.rs）。
+//!   内蔵ブラウザのページと同じ（page_frame.rs）。
 //! - フルスクリーンでは、後ろにデスクトップが無い（macOS は、黒い地の上に Window を置く）。画面は、出入りの知らせ
 //!   （`window-fullscreen`）を受けて、画像を敷いた地に替え、面を 1 つも渡さない。
 //! - 透ける Window の影は、AppKit が見えている形から作る。何も塗らないと、面の形の影が、面と面の間や Window の端のすき間に入り、
@@ -21,7 +21,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Webview};
 
-use crate::browser_frame::Grow;
+use crate::page_frame::Grow;
 
 /// フルスクリーンに入る・出たことの知らせ（その Window の画面へ。中身は、フルスクリーンか）。
 #[cfg(target_os = "macos")]
@@ -64,7 +64,7 @@ pub fn window_ground(app: AppHandle, webview: Webview) -> Result<Ground, String>
         let label = webview.label().to_string();
         webview
             .with_webview(move |pv| {
-                if let Some((v, _)) = crate::browser::wk_webview(&pv) {
+                if let Some((v, _)) = crate::webview::wk_webview(&pv) {
                     if label != crate::clipboard_popup::LABEL {
                         mac::solid_shape(v);
                     }
@@ -100,7 +100,7 @@ pub fn window_plates(webview: Webview, plates: Vec<Plate>, vw: f64, vh: f64) -> 
 
 #[cfg(target_os = "macos")]
 fn place(webview: &Webview, plates: &[Plate], vw: f64, vh: f64) -> Result<(), String> {
-    use crate::browser_frame::Placement;
+    use crate::page_frame::Placement;
 
     let places = plates
         .iter()
@@ -117,7 +117,7 @@ fn place(webview: &Webview, plates: &[Plate], vw: f64, vh: f64) -> Result<(), St
     let label = webview.label().to_string();
     webview
         .with_webview(move |pv| {
-            if let Some((v, mtm)) = crate::browser::wk_webview(&pv) {
+            if let Some((v, mtm)) = crate::webview::wk_webview(&pv) {
                 mac::place(&label, v, mtm, &places, &tops);
             }
         })
@@ -165,7 +165,7 @@ fn stepped(n: f64, step: f64) -> f64 {
 #[cfg(target_os = "macos")]
 pub fn fill(webview: &Webview, r: f64, margin: f64) -> tauri::Result<()> {
     webview.with_webview(move |pv| {
-        if let Some((v, mtm)) = crate::browser::wk_webview(&pv) {
+        if let Some((v, mtm)) = crate::webview::wk_webview(&pv) {
             mac::fill(v, mtm, r, margin);
         }
     })
@@ -192,14 +192,14 @@ mod mac {
     };
     use tauri::{AppHandle, Emitter};
 
-    use crate::browser_frame::{self, Corners, Placement};
+    use crate::page_frame::{self, Corners, Placement};
 
     thread_local! {
         /// 画面の webview のラベル → その Window に敷いた view（面の順）。メインスレッドだけが触る
         static PLATES: RefCell<HashMap<String, Vec<Retained<NSView>>>> = RefCell::default();
     }
 
-    /// 面 `i` を、browser_frame.rs が覚えるときの名前（タブの id と重ならない形）。
+    /// 面 `i` を、page_frame.rs が覚えるときの名前（タブの id と重ならない形）。
     fn key(label: &str, i: usize) -> String {
         format!("plate {label} {i}")
     }
@@ -230,7 +230,7 @@ mod mac {
                 unsafe { v.superview() }.is_some_and(|s| std::ptr::eq(&*s, &*parent))
             });
             for (i, v) in views.drain(places.len().min(views.len())..).enumerate() {
-                browser_frame::forget_view(&key(label, places.len() + i));
+                page_frame::forget_view(&key(label, places.len() + i));
                 v.removeFromSuperview();
             }
             while views.len() < places.len() {
@@ -240,7 +240,7 @@ mod mac {
             }
             views.clone()
         });
-        browser_frame::set_screen(label, screen);
+        page_frame::set_screen(label, screen);
         for (i, (v, p)) in views.iter().zip(places).enumerate() {
             let corners = if tops.get(i) == Some(&true) {
                 Corners::Top
@@ -248,11 +248,11 @@ mod mac {
                 Corners::All
             };
             round(v, p.r, corners);
-            browser_frame::place_view(&key(label, i), label, v, *p, Some(fit));
+            page_frame::place_view(&key(label, i), label, v, *p, Some(fit));
         }
     }
 
-    /// 閉じた Window `label` に敷いた view を手放す。置いた場所の覚えは、browser_frame.rs の `forget_screen` が消す。
+    /// 閉じた Window `label` に敷いた view を手放す。置いた場所の覚えは、page_frame.rs の `forget_screen` が消す。
     pub fn forget(label: &str) {
         // 手放した view の後始末は、覚えを書き換え終わってから
         let views = PLATES.with(|p| p.borrow_mut().remove(label));
@@ -314,10 +314,10 @@ mod mac {
 
     /// 面 `plate` の角を丸める。
     fn round(plate: &NSView, r: f64, corners: Corners) {
-        browser_frame::round_corners(plate, r, corners);
+        page_frame::round_corners(plate, r, corners);
         for v in plate.subviews() {
             if v.downcast_ref::<NSVisualEffectView>().is_some() {
-                browser_frame::round_corners(&v, r, corners);
+                page_frame::round_corners(&v, r, corners);
             }
         }
     }
