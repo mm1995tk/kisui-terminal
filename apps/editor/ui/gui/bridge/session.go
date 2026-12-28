@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // Host is what a session tells the program that runs it.

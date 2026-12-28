@@ -11,8 +11,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 

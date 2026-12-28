@@ -9,7 +9,7 @@ import (
 // The editor imports nothing of kisui, though they are in one module: a shj in a
 // terminal and kisui meet through the agreement in
 // docs/design/kisui-shj-protocol.md (the types are copied, in
-// core/internal/base/ctl). So shj builds without kisui, and works in any
+// internal/core/internal/base/ctl). So shj builds without kisui, and works in any
 // terminal. What kisui may import of the editor is in ui/cli/deps_test.go of the
 // repository.
 func TestNoDependencyOnKisui(t *testing.T) {

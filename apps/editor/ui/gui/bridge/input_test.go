@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // open starts a session on a.txt of a folder of files, with a window that has

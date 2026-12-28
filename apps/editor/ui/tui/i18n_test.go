@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 

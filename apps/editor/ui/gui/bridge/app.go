@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/reach"
 )

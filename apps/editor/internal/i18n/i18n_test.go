@@ -14,7 +14,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 func TestDefaultIsEnglish(t *testing.T) {

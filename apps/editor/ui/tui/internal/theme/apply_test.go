@@ -3,7 +3,7 @@ package theme
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 func TestApplyThemeChangesColors(t *testing.T) {

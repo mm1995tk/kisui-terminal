@@ -56,7 +56,7 @@ export interface KindMark {
   tone: "func" | "type" | "field" | "const" | "var" | "other";
 }
 
-/** 記号の種類 kind（core/internal/feature/lspui の名前）の印。 */
+/** 記号の種類 kind（internal/core/internal/feature/lspui の名前）の印。 */
 export function kindMark(kind: string): KindMark {
   switch (kind) {
     case "func":

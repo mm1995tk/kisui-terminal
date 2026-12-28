@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 
 // What cmd sets up around the editor after New: the IDE integration, and the
 // control socket. Each one passes through to

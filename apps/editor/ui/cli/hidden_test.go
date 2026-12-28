@@ -19,8 +19,8 @@ import (
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // The tests of the terminal behind the App run this test binary on a PTY: with

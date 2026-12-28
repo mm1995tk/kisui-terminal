@@ -1,8 +1,8 @@
 package bridge
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 
-// field.go is what the session of a field (core/field.go) says to the window and
+// field.go is what the session of a field (internal/core/field.go) says to the window and
 // hears from it besides what every session does.
 
 var _ core.FieldHost = (*Session)(nil)

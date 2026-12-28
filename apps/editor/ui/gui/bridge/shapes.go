@@ -3,7 +3,7 @@ package bridge
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // shapes.go is the shapes of the core as the messages have them, but for the

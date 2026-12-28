@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // serveApps answers one AppRequest on a socket of its own: it sends lines, and

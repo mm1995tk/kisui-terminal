@@ -1,6 +1,6 @@
 package bridge
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/core"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 
 // The messages of a session, as they are on the wire. docs/design/gui-screen.md (of apps/editor)
 // says what each one means and in which order they come; the window has the
@@ -143,7 +143,7 @@ type copiedMsg struct {
 	T string `json:"t"` // copied
 }
 
-// fieldTextMsg is the text of a field (core/field.go), each time it changes. N is
+// fieldTextMsg is the text of a field (internal/core/field.go), each time it changes. N is
 // that of the last fieldSet or fieldStart the text has: one with an older N is
 // from before it.
 type fieldTextMsg struct {

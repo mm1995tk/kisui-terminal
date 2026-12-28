@@ -5,7 +5,7 @@ package args
 import (
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // Args is what the arguments of a start ask for: a directory to open, or
