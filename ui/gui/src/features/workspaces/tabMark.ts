@@ -18,10 +18,8 @@ export interface TabMark {
 /** 行の先頭に出すアイコンと丸。 */
 export function tabMark(t: TabItem): TabMark {
   const machines = machinesOf(t);
-  const [first] = machines;
-  const color = machines.every((m) => m.color === first?.color)
-    ? first?.color
-    : undefined;
+  // 色は 8 つしか無く、マシンが多いと違うマシンが同じ色になるので、色でなくマシンの数で決める
+  const color = machines.length === 1 ? machines[0]!.color : undefined;
   const lost = machines.filter((m) => m.health !== "up");
   return {
     icon: t.split ? "split" : t.kind,
