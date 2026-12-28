@@ -1,4 +1,4 @@
-// Dialog から DB の接続を足す・直す・消す（#486）。書くのは殻（ui/gui/src-tauri/src/config_db.rs）で、手元の config.local.toml の
+// Dialog から DB の接続を足す・直す・消す（#486）。書くのは殻（apps/db/shell/src/config_db.rs）で、手元の config.local.toml の
 // [[db.connections]] だけ。手元の kisui serve は要求のたびに設定を読み直すので、書いたら接続を選ぶ Dialog の一覧を聞き直せば出る。
 // リモートのマシンの接続と config.toml の接続は、Dialog からは変えない（理由を出す。rowEditState）。
 // パスワードは扱わない：入力欄も、書く形（DbConnectionFields）にも無い。つなぐときに聞く（controller.ts の askPassword）。

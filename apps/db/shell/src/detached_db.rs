@@ -271,7 +271,7 @@ pub fn db_attach(webview: Webview, app: AppHandle, tab: String) -> Result<(), St
 
 /// Database tab を持っていた Detached Window が閉じた（detached_window.rs の `on_destroyed`。Main Window が閉じた、など）。
 /// Main Window の画面に、タブがもう Detached Window に無いことを知らせる（タブは閉じない。Main Window に戻る）。
-pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
+pub fn on_holder_destroyed(app: &AppHandle, tab: &str) {
     tell_main(app, tab, None);
 }
 
@@ -280,7 +280,7 @@ pub(crate) fn on_holder_destroyed(app: &AppHandle, tab: &str) {
 /// タブを閉じるよう頼む：Detached Window を閉じると、そのタブも閉じる（#611）。タブを閉じたら、Main Window の画面が
 /// この Window を閉じる（`detached_window_close`）。DB のタブを閉じるときに聞くことは無いので、Main Window は前に出さない。
 /// Main Window の画面に知らせを送れなかったときは false（Window は閉じ、タブは Main Window に戻る）。
-pub(crate) fn on_close_requested<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+pub fn on_close_requested<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
     let held = app
         .try_state::<DetachedWindows>()
         .and_then(|s| s.held(label).into_iter().next());

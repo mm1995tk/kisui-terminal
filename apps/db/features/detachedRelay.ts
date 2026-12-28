@@ -3,7 +3,7 @@
 //
 // kisui serve への接続も、Database tab の状態（書きかけの SQL・結果のタブ・実行中の印）も、Main Window の画面が持ったまま
 // （kisui serve が受け付ける GUI は 1 つだけ。書きかけの SQL を webview の記録に書くのも Main Window の画面だけ）。
-// Detached Window の画面は、Main Window の画面が渡す状態を描き、そこでした操作を、殻（src-tauri/src/detached_db.rs）を通して
+// Detached Window の画面は、Main Window の画面が渡す状態を描き、そこでした操作を、殻（apps/db/shell/src/detached_db.rs）を通して
 // Main Window の画面に渡す。Main Window の画面は、それを Main Window の Database tab の画面でした操作と同じに行う。
 // 画面どうしは直に知らせを送り合わない。
 //

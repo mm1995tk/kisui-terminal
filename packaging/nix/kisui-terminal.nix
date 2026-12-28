@@ -35,12 +35,12 @@ let
       ../../ui/gui/src
       # App と Window の両方が使う、画面の部品と見た目
       ../../ui-kit
-      # Tab に並べる App（apps/db と apps/media と apps/terminal は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
+      # Tab に並べる App（裏の処理の Go のコードと、殻の Rust のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
       ../../apps/i18n.test.ts
       ../../apps/testFiles.ts
       ../../apps/browser
-      (fs.fileFilter (f: !f.hasExt "go") ../../apps/db)
+      (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
       ../../apps/editor/core/internal/base/cells/widths.json
       ../../apps/editor/window
       ../../apps/editor/ui/gui/testdata
@@ -75,6 +75,7 @@ let
       ../../Cargo.lock
       ../../ui/gui/src-tauri
       ../../ui/gui/shell
+      ../../apps/db/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
@@ -128,6 +129,7 @@ pkgs.rustPlatform.buildRustPackage {
   cargoTestFlags = [
     "--package=kisui-terminal"
     "--package=kisui-shell"
+    "--package=kisui-db-shell"
   ];
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）

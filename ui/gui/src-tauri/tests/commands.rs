@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// 命令を持つ crate のソースのフォルダ（この crate からの相対）。crate を足したら、ここにも足す。
-const SOURCES: &[&str] = &["src", "../shell/src"];
+const SOURCES: &[&str] = &["src", "../shell/src", "../../../apps/db/shell/src"];
 
 /// ソースの中の命令（`#[tauri::command]` の付いた fn）の名前と、その本文。
 fn commands() -> BTreeMap<String, String> {

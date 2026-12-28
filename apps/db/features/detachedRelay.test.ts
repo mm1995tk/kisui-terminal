@@ -1,5 +1,5 @@
 // Detached Window に置いた Database tab の中継（detachedRelay.ts。#611）を、偽の殻と偽の Database tab の持ち物で確かめる。
-// 殻が確かめること（決まった形の操作だけを通す・ほかのタブに渡さない）は、殻のテスト（src-tauri/src/detached_db.rs）が見る。
+// 殻が確かめること（決まった形の操作だけを通す・ほかのタブに渡さない）は、殻のテスト（apps/db/shell/src/detached_db.rs）が見る。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 

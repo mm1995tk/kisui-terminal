@@ -1,5 +1,5 @@
 // Detached Window に置いた Database tab の中継（apps/db/features/detachedRelay.ts）の、殻とのやりとりの本物（#611）。
-// Tauri の殻（src-tauri/src/detached_db.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Database tab を移す」。
+// Tauri の殻（apps/db/shell/src/detached_db.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Database tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
 // ほかの Window 宛ての知らせも受け取る。同じ文書の「知らせの受け方の決まり」）。

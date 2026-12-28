@@ -2002,6 +2002,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kisui-db-shell"
+version = "0.0.0"
+dependencies = [
+ "kisui-shell",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "toml 1.1.8+spec-1.1.0",
+]
+
+[[package]]
 name = "kisui-emulator"
 version = "0.1.0"
 dependencies = [
@@ -2041,6 +2053,7 @@ dependencies = [
  "block2",
  "core-foundation 0.10.1",
  "javascriptcore-rs",
+ "kisui-db-shell",
  "kisui-shell",
  "libc",
  "objc2",
