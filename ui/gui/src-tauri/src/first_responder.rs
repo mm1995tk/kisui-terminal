@@ -19,7 +19,7 @@ pub fn keep_in_web_view(app: &AppHandle, label: &str) -> tauri::Result<()> {
         eprintln!("kisui-terminal: cannot keep the keys in the screen: no webview {label}");
         return Ok(());
     };
-    screen.with_webview(|pv| match crate::browser::wk_webview(&pv) {
+    screen.with_webview(|pv| match crate::webview::wk_webview(&pv) {
         Some((v, _)) => mac::watch(v),
         None => eprintln!("kisui-terminal: cannot keep the keys in the screen: no WKWebView"),
     })

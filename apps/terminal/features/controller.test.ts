@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { describe, it } from "node:test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { Workspace } from "#gui/infrastructure/rpc/protocol.ts";
 import type { Session } from "#gui/features/sessions/session.ts";

@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { baseName } from "../features/media.ts";
 import styles from "./media.module.css";
 

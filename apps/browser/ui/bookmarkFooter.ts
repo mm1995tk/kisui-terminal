@@ -4,7 +4,7 @@
 // キーは `?` の一覧の表（placeKeys.ts の bookmarks）から引く（placeItem）。bookmarkFooter.test.ts が、出す操作を bookmarkKey が受けることを確かめる。
 import { placeItem, type FooterRow } from "#gui/features/commands/placeKeys.ts";
 import type { BookmarkRow } from "../features/bookmarkTree.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 
 /** 選んでいる行を消せるか。消せるのは kisui-terminal 自身のブックマークだけ（Firefox のブックマーク・フォルダ・行が無いときは消せない） */
 export function canDeleteRow(row: BookmarkRow | undefined): boolean {

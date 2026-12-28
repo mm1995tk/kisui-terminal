@@ -8,7 +8,7 @@
 //! 待ち受けのポートは、マシンとリモートのポートから決まる番号を先に試す（`preferred_port`）。起動し直しても同じ番号に
 //! なりやすく、ページの origin（`127.0.0.1:<ポート>`）の localStorage などが残る（#203）。使われていれば、空きポートにする。
 //!
-//! 内蔵ブラウザ（browser.rs）のタブで開くときも、同じ中継を使う。タブに開かせる URL を返すのが `browser_resolve_url`（#203）。
+//! 内蔵ブラウザ（browser.rs）のタブで開くときも、同じ中継を使う。タブに開かせる URL を返すのが machine_host.rs の `browser_resolve_url`（#203）。
 //!
 //! 命令はメイン Window の画面からだけ呼べる（caller.rs の `from_main`）。開いてよい URL は http と https だけ（`parse_url`）。
 
@@ -342,7 +342,7 @@ impl Forwards {
 }
 
 /// target のマシンで u を見るときの、実際に開く URL。リモートのマシンで localhost 系なら、中継越しの URL にする。
-fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
+pub(crate) fn resolve(f: &Forwards, target: &str, u: Url) -> Result<Url, String> {
     let Some(host) = u.host_str() else {
         return Err("no host".into());
     };
@@ -396,20 +396,6 @@ pub fn open_url_external(
     from_main(&webview)?;
     let u = resolve(&forwards, &target, parse_url(&url)?)?;
     open_with_os(&u)
-}
-
-/// 内蔵ブラウザのタブで `url` を開くときに、タブに実際に開かせる URL を返す（#203）。`target` はタブのワークスペースのマシン。
-/// リモートのマシンの localhost 系なら、`kisui relay` の中継を用意して、手元の待ち受けの URL（`127.0.0.1:<ポート>`）を返す。
-/// そのポートで誰も待っていなければ理由を返す。ほかの URL はそのまま返す。開いてよいのは `parse_url` が通る URL だけ。
-#[tauri::command(async)]
-pub fn browser_resolve_url(
-    forwards: State<Forwards>,
-    webview: Webview,
-    target: String,
-    url: String,
-) -> Result<String, String> {
-    from_main(&webview)?;
-    Ok(resolve(&forwards, &target, parse_url(&url)?)?.to_string())
 }
 
 #[cfg(test)]
@@ -737,8 +723,7 @@ mod tests {
             );
             // どの指し方も、内蔵ブラウザのタブのページ（子の webview。ラベルは `browser-…`）には当たらない。
             // Detached Window に置いたタブでも、Window のラベルは windows で指していないので当たらない
-            let tab = crate::browser::label("t1");
-            assert!(crate::browser::is_tab_label(&tab));
+            let tab = "browser-t1";
             for p in windows
                 .as_array()
                 .unwrap()
@@ -746,7 +731,7 @@ mod tests {
                 .chain(webviews.as_array().unwrap())
             {
                 let p = p.as_str().unwrap();
-                assert!(!matches_label(p, &tab), "{p} matches a browser tab");
+                assert!(!matches_label(p, tab), "{p} matches a browser tab");
                 // 当たるのは、決めたラベルだけ
                 for (label, want) in [
                     (crate::caller::MAIN, p == crate::caller::MAIN),

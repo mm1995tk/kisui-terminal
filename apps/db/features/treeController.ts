@@ -8,7 +8,7 @@
 //   （schemaPrefs.ts）。同じ接続のタブは同じものを使い、アプリを開き直しても残る。
 //   既定のスキーマは、SQL の実行（controller.ts）が、実行のたびに db.query の schema に付ける。
 // DB のタブそのものと SQL の実行は controller.ts が持ち、ここはそこから必要な口だけを受け取る（createDbTabs が組み立てる）。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, untrack } from "solid-js";
 
 import type {

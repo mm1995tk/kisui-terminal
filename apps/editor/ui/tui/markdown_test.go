@@ -248,7 +248,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		t.Fatalf("pending %q", a.core.Helix.Pending)
 	}
 
-	a.Update(core.HoverMsg{Text: "doc", Mouse: nil})
+	a.Update(core.HoverMsg{Text: "doc", Mouse: nil, Cursor: core.HoverAtCursor(b)})
 	if a.core.LspUI.Hover.Text != "" {
 		t.Fatalf("hover shown in full preview: %q", a.core.LspUI.Hover.Text)
 	}

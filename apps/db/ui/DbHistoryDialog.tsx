@@ -2,7 +2,7 @@
 // 字を打って絞り込み、選んだものを入力欄に入れる（実行はしない）。履歴は kisui serve が持ち、Dialog を開けるたびに聞く。
 // 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui-kit/components/card.css）。
 import { createScrollSelected } from "#ui-kit/components/scrollSelected.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import { basicHints } from "#gui/features/commands/placeKeys.ts";

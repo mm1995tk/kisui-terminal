@@ -1,7 +1,7 @@
 // DB の権限を、時間を決めて一時的に強める（#383）の操作：強める Dialog を出す（DB のタブの Dialog の `p`）・強める・時間の前に戻す（`P`）・
 // 強めていることと残りの時間を DB のタブに出す。強めた状態を持つのは kisui serve（メモリだけ。止まる・引き継がれると元に戻る）で、
 // Window は db.connections の答えから「誰の権限を、あと何秒強めているか」を覚え、時計で残りを数える。画面にも Tauri にも触らない。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, untrack } from "solid-js";
 
 import type { DbConnection } from "#gui/infrastructure/rpc/protocol.ts";

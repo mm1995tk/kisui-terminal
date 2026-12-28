@@ -14,7 +14,7 @@ use std::cell::RefCell;
 
 use gtk::prelude::*;
 
-use crate::browser_frame::Placement;
+use crate::page_frame::Placement;
 
 /// ページの四角（GTK の論理ピクセル。画面の左上が原点）。
 #[derive(Debug, Clone, Copy, PartialEq)]

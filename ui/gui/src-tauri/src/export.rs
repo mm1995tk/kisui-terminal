@@ -47,7 +47,7 @@ pub async fn export_save_text(
     let ext = extension.trim_start_matches('.').to_string();
     let main = app.clone();
     // ダイアログは、メインスレッドで作る（答えを待つのは、メインスレッドの外）
-    let answer = crate::browser::on_main_thread(&app, move || {
+    let answer = crate::webview::on_main_thread(&app, move || {
         let mut dialog = rfd::AsyncFileDialog::new()
             .set_file_name(clean_name(&default_name))
             .add_filter(ext.to_uppercase(), &[ext.as_str()])

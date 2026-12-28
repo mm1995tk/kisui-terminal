@@ -83,7 +83,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.HandleEvent(HoverMsg{Text: "", Mouse: nil})
+	a.HandleEvent(HoverMsg{Text: "", Mouse: nil, Cursor: HoverAtCursor(a.CurText().Buf)})
 	if a.Status.Msg.Key != "app.nohover" || a.Status.Err {
 		t.Errorf("hover: %+v", a.Status)
 	}

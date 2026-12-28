@@ -15,7 +15,7 @@ import { isCertReason, reasonKey } from "../features/loadError.ts";
 import { isNewTab } from "../features/newTab.ts";
 import type { Pages } from "../features/pages.ts";
 import type { BrowserTab } from "../features/tabs.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { Button } from "#ui-kit/components/Button.tsx";
 import type { BrowserOs } from "../features/os.ts";
 import { FindBar } from "./FindBar.tsx";

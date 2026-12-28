@@ -16,6 +16,8 @@ export const ICON = {
   folder: "",
   /** nf-fa-square_o：空のタブ（まだ Pane が無い） */
   emptyTab: "\uf096",
+  /** nf-fa-th_large：2 つ以上の Pane を並べた Tab */
+  split: "\uf009",
   /** nf-fa-plus：タブを足す */
   plus: "",
   /** nf-fa-pencil：名前を変える */

@@ -843,7 +843,7 @@ mod mac {
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let sent = main.with_webview(move |pv| {
-            let ok = crate::browser::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
+            let ok = crate::webview::wk_webview(&pv).is_some_and(|(w, _)| install_on(w));
             let _ = tx.send(ok);
         });
         if sent.is_err() {

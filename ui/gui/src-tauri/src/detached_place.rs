@@ -88,11 +88,19 @@ impl SavedTab {
     /// 形を確かめる（ファイルは手で書き換えられる）。
     fn valid(&self) -> bool {
         match self {
-            SavedTab::Browser { id } => crate::browser::valid_tab(id),
+            SavedTab::Browser { id } => valid_browser_tab(id),
             SavedTab::Terminal { machine, workspace } => valid_id(machine) && valid_id(workspace),
             SavedTab::Database { id } => valid_id(id),
         }
     }
+}
+
+/// 画面が付けるタブの id（子の webview のラベルにする）。
+pub(crate) fn valid_browser_tab(t: &str) -> bool {
+    !t.is_empty()
+        && t.len() <= 32
+        && t.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// 空でなく、長すぎず、制御文字を含まない。
@@ -418,7 +426,7 @@ fn save(app: &AppHandle, last: bool) {
     }
     let result = to_json(&entries)
         .map_err(std::io::Error::other)
-        .and_then(|body| crate::browser::write_private(&p, &body));
+        .and_then(|body| crate::private_file::write_private(&p, &body));
     match result {
         Ok(()) => *written = seq,
         Err(e) => eprintln!("kisui-terminal: cannot write {}: {e}", p.display()),

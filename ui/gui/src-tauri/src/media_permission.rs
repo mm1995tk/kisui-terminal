@@ -10,8 +10,9 @@
 //!   マイクの音を送るため。#717）。カメラは使わないので断る。
 use tauri::webview::{PermissionKind, PermissionResponse};
 
-pub fn decide(label: &str, kind: &PermissionKind) -> PermissionResponse {
-    if crate::browser::is_tab_label(label) {
+/// `browser_tab` は、使おうとしたのが内蔵ブラウザのタブのページか。
+pub fn decide(browser_tab: bool, kind: &PermissionKind) -> PermissionResponse {
+    if browser_tab {
         return PermissionResponse::Default;
     }
     match kind {
@@ -31,19 +32,18 @@ mod tests {
 
     #[test]
     fn browser_tabs_ask_the_user() {
-        let tab = crate::browser::label("t1");
-        assert!(is_default(decide(&tab, &PermissionKind::Microphone)));
-        assert!(is_default(decide(&tab, &PermissionKind::Camera)));
+        assert!(is_default(decide(true, &PermissionKind::Microphone)));
+        assert!(is_default(decide(true, &PermissionKind::Camera)));
     }
 
     #[test]
     fn app_pages_get_the_microphone_but_not_the_camera() {
         assert!(matches!(
-            decide("main", &PermissionKind::Microphone),
+            decide(false, &PermissionKind::Microphone),
             PermissionResponse::Allow
         ));
         assert!(matches!(
-            decide("main", &PermissionKind::Camera),
+            decide(false, &PermissionKind::Camera),
             PermissionResponse::Deny
         ));
     }

@@ -50,6 +50,7 @@ export function SessionDialogs(props: {
     targets,
     addPending,
     addError,
+    editAdd,
     submitAdd,
     cancelAdd,
     renaming,
@@ -175,6 +176,7 @@ export function SessionDialogs(props: {
           busy={addPending() !== null}
           state={addPending() ? states()[addPending()!.target] : undefined}
           error={addError()}
+          onEdit={editAdd}
           onSubmit={submitAdd}
           onCancel={cancelAdd}
         />

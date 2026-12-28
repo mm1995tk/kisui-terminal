@@ -156,11 +156,11 @@ mod tests {
         let d = windows(2);
         let known = d.labels();
         for label in [
-            crate::browser::label("t1"),
+            "browser-t1".to_string(),
             // 殻が作っていない、形だけ同じラベル
             format!("{}999", crate::detached_window::LABEL_PREFIX),
             // Detached Window のラベルを中に含む、内蔵ブラウザのタブ
-            crate::browser::label(&known[0]),
+            format!("browser-{}", known[0]),
             crate::clipboard_popup::LABEL.to_string(),
             String::new(),
         ] {
@@ -183,9 +183,9 @@ mod tests {
             assert!(ask(label).is_ok(), "{label}");
         }
         for label in [
-            crate::browser::label("t1"),
-            crate::browser::label(popup),
-            crate::browser::label(MAIN),
+            "browser-t1".to_string(),
+            format!("browser-{popup}"),
+            format!("browser-{MAIN}"),
             format!("{popup}2"),
             format!("{}999", crate::detached_window::LABEL_PREFIX),
             String::new(),

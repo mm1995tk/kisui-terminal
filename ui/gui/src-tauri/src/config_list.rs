@@ -18,7 +18,7 @@
 //!   Window から DB の接続を書く側（config_db.rs）が、同じ結果になる確かめを `check` に渡す。
 //!
 //! 呼ぶのは、Window でマシンを足す・名前を変える・外す・ターミナルの始め方（`start_dir`・`shell`。#485）を変える処理（[`edit_machine`]。Tauri のコマンド `config_machine_edit`）と、
-//! DB の接続を足す・直す・消す処理（config_db.rs の [`crate::config_db::edit`]。Tauri のコマンド `config_db_connection_edit`）。
+//! DB の接続を足す・直す・消す処理（config_db.rs の `edit`。Tauri のコマンド `config_db_connection_edit`）。
 //!
 //! Window のマシンの一覧は、設定ファイルだけが持つ（webview の localStorage には置かない。前の版が置いた記録は、
 //! Window が起動したときに 1 度だけ `config.local.toml` に移す。ui/gui/src/features/sessions/moveRecords.ts）。
@@ -50,6 +50,21 @@ pub const MACHINES: List = List {
     name: "machines",
     key: "ssh",
 };
+
+/// 項目の間違い 1 つ。`key` は項目の中のキー、`code` は kisui と同じ `config.err.*`（Window だけの確かめは `gui.db.*`）、`args` は文に入れる値。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Problem {
+    pub key: String,
+    pub code: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+/// Window が設定を書く・読むコマンドの、設定のフォルダ。決まらなければ（`$HOME` が無い）、画面に返す理由。
+pub fn default_dir() -> Result<std::path::PathBuf, EditError> {
+    config::default_dir()
+        .ok_or_else(|| EditError::File("設定のフォルダが分かりません（$HOME がありません）".into()))
+}
 
 /// `[[db.connections]]`。名前で見分ける（Window から書くのは config_db.rs）。
 pub const DB_CONNECTIONS: List = List {
@@ -90,7 +105,7 @@ pub enum EditError {
     /// その名前の DB の接続は `config.toml` にある（中身は名前）。Window からは変えられない（config_db.rs）
     Fixed(String),
     /// Window で入れた DB の接続に間違いがある（kisui と同じキーとコード。config_db.rs）
-    Invalid(Vec<crate::config_db::Problem>),
+    Invalid(Vec<Problem>),
     /// 手元のマシンの `start_dir` が、有るフォルダでない（中身は書こうとした値。config_terminal.rs）
     NotDir(String),
     /// 手元のマシンの `shell` が、実行できるファイルでない（中身は書こうとした値。config_terminal.rs）

@@ -11,7 +11,7 @@ import {
 import type { DbPicker } from "../features/controller.ts";
 import type { DbChoice } from "../features/model.ts";
 import { LOCAL } from "#gui/features/sessions/shell.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { DbConnectionPicker } from "./DbConnectionPicker.tsx";
 
 const choice = (

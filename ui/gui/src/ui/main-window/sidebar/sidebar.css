@@ -527,7 +527,7 @@ button.tab-main > .tab-l1 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 種類のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--machine-color。TabRow.tsx）。明るさは glass.css が決める */
+/* 種類か分割のアイコン。マシンの中で動くもの（ターミナル・DB）は、マシンの色（--machine-color。features/workspaces/tabMark.ts）。明るさは glass.css が決める */
 .tab-icon {
   width: 16px;
   text-align: center;

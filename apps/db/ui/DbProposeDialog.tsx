@@ -1,7 +1,7 @@
 // コーディングエージェントが DB のタブの入力欄に SQL を書こうとしたとき（`kisui db propose`。#382）、入力欄に SQL があれば、
 // 上書きしてよいかを聞く Dialog（キーは ConfirmCard.tsx）。どちらを選んでも SQL は実行しない。
 // 聞く・答えを返すのは apps/db/features/proposeController.ts。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { JSX } from "solid-js";
 
 import type { DbProposeAsk } from "../features/proposeController.ts";

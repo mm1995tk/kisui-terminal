@@ -11,6 +11,7 @@ import type {
   TransferOs,
 } from "../../../features/file-transfer/transfer.ts";
 import type { ShowOsNotification } from "../../../features/osNotify.ts";
+import type { Problem } from "../../../features/problem.ts";
 import type {
   NewProgram,
   PaneProgram,
@@ -35,6 +36,8 @@ export interface ProgramOutside {
   notify: ShowOsNotification;
   /** 選んだ文字を OS のクリップボードに入れた（「コピーしました」を出す） */
   copied(): void;
+  /** できなかったことを知らせる */
+  failed(problem: Problem): void;
   /** 開いたペインの字 1 つの幅（CSS ピクセル）が分かった・変わった */
   cellWidth(width: number): void;
 }

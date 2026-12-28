@@ -6,11 +6,8 @@ mod bookmarks;
 mod browser;
 mod browser_capture;
 mod browser_dialog;
-mod browser_frame;
 mod browser_load;
 mod browser_progress;
-#[cfg(target_os = "linux")]
-mod browser_stage;
 mod browser_swipe;
 mod browser_user_agent;
 mod caller;
@@ -45,13 +42,18 @@ mod media_permission;
 mod menu;
 mod notify;
 mod open_url;
+mod page_frame;
+#[cfg(target_os = "linux")]
+mod page_stage;
 mod passkey;
+mod private_file;
 mod public_suffix;
 mod relay;
 mod ssh_config;
 mod transfer;
 mod update;
 mod version;
+mod webview;
 mod window_ground;
 mod workspace_context;
 
@@ -63,6 +65,7 @@ use tauri::{Emitter, Manager, RunEvent, State, WindowEvent};
 
 use askpass::AskpassServer;
 use connection::Connections;
+use detached_window::Held;
 
 struct AppState {
     conns: Connections,
@@ -87,13 +90,6 @@ fn config_gui(webview: tauri::Webview) -> Result<config::GuiConfig, String> {
     config::load_default()
 }
 
-/// Window が設定を書く・読むコマンドの、設定のフォルダ。決まらなければ（`$HOME` が無い）、画面に返す理由。
-fn config_dir_or_err() -> Result<std::path::PathBuf, config_list::EditError> {
-    config::default_dir().ok_or_else(|| {
-        config_list::EditError::File("設定のフォルダが分かりません（$HOME がありません）".into())
-    })
-}
-
 /// Window でマシンを足す・名前を変える・外す。`config.local.toml` の `[[gui.machines]]` に書き（`config.toml` には書かない）、
 /// 書いたあとのマシンの一覧（`config_gui` の `machines` と同じ形）を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
 #[tauri::command(async)]
@@ -102,30 +98,8 @@ fn config_machine_edit(
     edit: config_list::MachineEdit,
 ) -> Result<Vec<config::ConfigMachine>, config_list::EditError> {
     crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_dir_or_err()?;
+    let dir = config_list::default_dir()?;
     config_list::edit_machine(&dir, edit)
-}
-
-/// Window が知る、手元の DB の接続（`config.local.toml` の `[[db.connections]]` と、`config.toml` の接続の名前）。config_db.rs。
-#[tauri::command(async)]
-fn config_db_connections(
-    webview: tauri::Webview,
-) -> Result<config_db::DbConnections, config_list::EditError> {
-    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_dir_or_err()?;
-    config_db::list(&dir)
-}
-
-/// Window で手元の DB の接続を足す・直す・消す。`config.local.toml` の `[[db.connections]]` に書き（`config.toml` には書かない。パスワードは書かない）、
-/// 書いたあとの `config_db_connections` と同じ形を返す。書けなければ `{ kind, detail }`（config_list.rs の EditError）。
-#[tauri::command(async)]
-fn config_db_connection_edit(
-    webview: tauri::Webview,
-    edit: config_db::DbEdit,
-) -> Result<config_db::DbConnections, config_list::EditError> {
-    crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_dir_or_err()?;
-    config_db::edit(&dir, edit)
 }
 
 /// Window で、手元のマシンの新しいターミナルが始まるフォルダとシェルを変える。`config.local.toml` の `[server]` に書き（無い項目は消す）、
@@ -137,7 +111,7 @@ fn config_local_terminal_edit(
     shell: Option<String>,
 ) -> Result<config::TermDefaults, config_list::EditError> {
     crate::caller::from_main(&webview).map_err(config_list::EditError::File)?;
-    let dir = config_dir_or_err()?;
+    let dir = config_list::default_dir()?;
     let (_, home, _) = config::env();
     config_terminal::edit_local(&dir, home.as_deref(), start_dir, shell)
 }
@@ -362,7 +336,7 @@ pub(crate) fn fill_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<
     webview.set_auto_resize(false)?;
     webview.with_webview(|pv| {
         // ここで抜けると、tauri の当て直しは止めたまま、webview は Window に合わなくなる。原因を追えるようにログに残す
-        let Some((v, _)) = browser::wk_webview(&pv) else {
+        let Some((v, _)) = webview::wk_webview(&pv) else {
             eprintln!("kisui-terminal: the screen does not follow the Window's size: no WKWebView");
             return;
         };
@@ -425,7 +399,9 @@ fn main() {
             std::thread::spawn(move || responder.respond(mascot::respond(&webview, &path)));
         })
         // マイク・カメラを使おうとした WebView への答え（media_permission.rs）。決めないと wry は黙って許す
-        .on_permission_request(|webview, kind| media_permission::decide(webview.label(), &kind))
+        .on_permission_request(|webview, kind| {
+            media_permission::decide(browser::is_tab_label(webview.label()), &kind)
+        })
         .on_menu_event(|app, event| {
             if event.id() == menu::CLOSE_ID {
                 menu::on_close(app);
@@ -452,6 +428,15 @@ fn main() {
         .manage(detached_term::DetachedTerms::default())
         .manage(detached_place::Places::default())
         .setup(|app| {
+            // Detached Window がタブを持ったまま閉じたとき、タブの種類ごとの App に知らせる
+            app.state::<detached_window::DetachedWindows>()
+                .on_orphan(|app, held| match held {
+                    Held::Browser(tab) => browser::on_holder_destroyed(app, tab),
+                    Held::Database(tab) => detached_db::on_holder_destroyed(app, tab),
+                    Held::Terminal { machine, workspace } => {
+                        detached_term::on_holder_destroyed(app, machine, workspace)
+                    }
+                });
             version::init(app.package_info().version.to_string());
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -465,9 +450,9 @@ fn main() {
                 fill_window(app.handle(), caller::MAIN)?;
                 first_responder::keep_in_web_view(app.handle(), caller::MAIN)?;
             }
-            // Linux：メインの Window の画面の上に、内蔵ブラウザのページを重ねられるようにする（browser_stage.rs）
+            // Linux：メインの Window の画面の上に、内蔵ブラウザのページを重ねられるようにする（page_stage.rs）
             #[cfg(target_os = "linux")]
-            browser_frame::prepare_screen(app.handle(), caller::MAIN)?;
+            page_frame::prepare_screen(app.handle(), caller::MAIN)?;
             // 「ローカル」の kisui のターミナルに渡す PATH を、先にログインシェルに聞いておく（locate.rs）
             locate::warm_up();
             // 前の起動で Detached Window にあったタブと、その位置と大きさを読む（detached_place.rs。#616）
@@ -506,8 +491,8 @@ fn main() {
             config_gui,
             config_machine_edit,
             config_local_terminal_edit,
-            config_db_connections,
-            config_db_connection_edit,
+            config_db::config_db_connections,
+            config_db::config_db_connection_edit,
             config_settings,
             config_setting_edit,
             config_shortcut_edit,
@@ -539,7 +524,7 @@ fn main() {
             detached_term::detached_term_send,
             detached_term::detached_term_deliver,
             open_url::open_url_external,
-            open_url::browser_resolve_url,
+            machine_host::browser_resolve_url,
             machine_host::browser_machine_hosts,
             browser::browser_open,
             browser::browser_bounds,

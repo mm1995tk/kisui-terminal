@@ -431,7 +431,7 @@ fn open_memo(dir: &Path, id: &str, create: bool, limit: bool) -> Result<fs::File
         return Err("invalid memo id".into());
     }
     if create {
-        crate::clipboard_history::create_private_dir(dir)
+        crate::private_file::create_private_dir(dir)
             .map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
     }
     match fs::symlink_metadata(dir) {
@@ -511,7 +511,7 @@ fn save(path: &Path, all: &Stored) -> std::io::Result<()> {
         workspaces: all,
     })
     .map_err(std::io::Error::other)?;
-    crate::browser::write_private(path, &body)
+    crate::private_file::write_private(path, &body)
 }
 
 /// 控えのファイル（覚えるファイル `path` と同じフォルダの中）。
@@ -570,7 +570,7 @@ fn keep_dropped(file: &Path, dropped: &[Dropped], now: u64) -> Result<(), String
         dropped: all,
     })
     .map_err(|e| e.to_string())?;
-    crate::browser::write_private(file, &body)
+    crate::private_file::write_private(file, &body)
         .map_err(|e| format!("cannot write {}: {e}", file.display()))
 }
 

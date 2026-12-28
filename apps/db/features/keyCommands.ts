@@ -1,6 +1,6 @@
 // DB のタブのコマンド（db.*）が何をするか。キーの割り当てと名前は kisui の表（ui/gui/src/features/commands/commands.ts）にある。
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { AppCommand } from "#gui/features/apps/commands.ts";
 import type { DbTabs } from "./controller.ts";
 

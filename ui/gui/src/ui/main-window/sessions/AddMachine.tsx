@@ -29,13 +29,15 @@ const optionId = (i: number) => `add-machine-option-${i}`;
  * リモートを足す Dialog。candidates は ~/.ssh/config のホストのうち、まだ足していないもの。
  * onSubmit は「足す」で呼ぶ（入れた行き先と名前をそのまま渡す。確かめるのは呼んだ側）。
  * busy の間（つないでいる最中）は入力と「足す」を止める。state はそのときの接続の状態。
- * error は直前に足せなかった理由。onCancel は「キャンセル」と Esc で呼ぶ。
+ * error は直前に足せなかった理由。onEdit は、行き先か名前を直したときに呼ぶ（呼んだ側が error を消す）。
+ * onCancel は「キャンセル」と Esc で呼ぶ。
  */
 export function AddMachine(props: {
   candidates: string[];
   busy: boolean;
   state?: SessionState;
   error?: string;
+  onEdit: () => void;
   onSubmit: (target: string, name: string) => void;
   onCancel: () => void;
 }): JSX.Element {
@@ -46,9 +48,10 @@ export function AddMachine(props: {
 
   createScrollSelected(active, (i) => document.getElementById(optionId(i)));
 
-  function pick(t: string) {
+  function editTarget(t: string) {
     setTarget(t);
     setActive(undefined);
+    props.onEdit();
   }
   function move(step: number) {
     const n = shown().length;
@@ -108,10 +111,7 @@ export function AddMachine(props: {
             disabled={props.busy}
             spellcheck={false}
             autocapitalize="off"
-            onInput={(e) => {
-              setTarget(e.currentTarget.value);
-              setActive(undefined);
-            }}
+            onInput={(e) => editTarget(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (isComposingKey(e)) return;
               // ↓ ↑ か Ctrl+J / Ctrl+K で候補を動かす（入力欄に字を打つので、j k は使えない）
@@ -128,7 +128,7 @@ export function AddMachine(props: {
                 e.preventDefault();
                 const i = active();
                 if (i !== undefined && shown()[i] !== undefined)
-                  pick(shown()[i]);
+                  editTarget(shown()[i]);
                 else submit();
               }
             }}
@@ -156,7 +156,7 @@ export function AddMachine(props: {
                   role="option"
                   disabled={props.busy}
                   aria-selected={active() === i() ? "true" : "false"}
-                  onClick={() => pick(t)}
+                  onClick={() => editTarget(t)}
                 >
                   <span class="card-row-name">{t}</span>
                 </button>
@@ -173,7 +173,10 @@ export function AddMachine(props: {
             placeholder={T("addMachine.namePlaceholder")}
             value={name()}
             disabled={props.busy}
-            onInput={(e) => setName(e.currentTarget.value)}
+            onInput={(e) => {
+              setName(e.currentTarget.value);
+              props.onEdit();
+            }}
             onKeyDown={(e) => {
               if (isComposingKey(e)) return;
               if (e.key === "Enter") {

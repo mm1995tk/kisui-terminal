@@ -26,7 +26,7 @@ fn set(pv: tauri::webview::PlatformWebview) {
 
 #[cfg(target_os = "macos")]
 fn set(pv: tauri::webview::PlatformWebview) {
-    if let Some((w, _)) = crate::browser::wk_webview(&pv) {
+    if let Some((w, _)) = crate::webview::wk_webview(&pv) {
         // SAFETY: wk_webview が返すのは、メインスレッドで使える生きている WKWebView。
         unsafe { w.setAllowsBackForwardNavigationGestures(true) };
     }

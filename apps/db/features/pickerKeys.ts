@@ -8,7 +8,7 @@ import {
   pickerKey,
   type PickerKey,
 } from "#gui/features/sessions/machineList.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 
 /** Dialog の中のキーが表す動き。add は手元の PC に接続を足す、edit・remove は選んでいる接続を直す・消す。 */
 export type DbPickerKey =

@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { useEditorUi } from "./context.ts";
 import type { Compose } from "./createComposing.ts";
 import { Typing } from "./typing.ts";

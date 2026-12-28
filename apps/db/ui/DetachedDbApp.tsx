@@ -15,7 +15,7 @@ import {
 
 import type { FromApp } from "#gui/features/apps/states.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
 import { createDetachedDb } from "../features/detachedDb.ts";
 import type { DetachedDbOs } from "../features/detachedRelay.ts";

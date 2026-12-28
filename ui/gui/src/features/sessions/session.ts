@@ -134,6 +134,7 @@ export type TermMethod =
   | "term.resize"
   | "term.input"
   | "term.cd"
+  | "term.putFile"
   | "extra.close"
   | "layout.resize"
   | "layout.swap"
