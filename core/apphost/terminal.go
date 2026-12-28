@@ -2,8 +2,8 @@ package apphost
 
 // ターミナル（ペインの中で、PTY のプログラムを動かすもの。apps/terminal）を kisui serve に差し込む口。
 //
-// どのペインがあるか・どこに・何を・どの環境変数で始めるかは serve（core/server）が決めて持ち、PTY・プロセス・出力・画面の状態は
-// 差し込まれた側が持つ。serve は PTY やプロセスの持ち方を知らず、Terminals と Program（program.go）だけを使う。
+// どのペインがあるか・どこに・どのコマンドを・どの環境変数で始めるかは serve（core/server）が決めて持ち、どのシェルで始めるかの決め方と、
+// PTY・プロセス・出力・画面の状態は差し込まれた側が持つ。serve は PTY やプロセスの持ち方を知らず、Terminals と Program（program.go）だけを使う。
 
 import (
 	"encoding/json"
@@ -29,10 +29,18 @@ type TerminalHost interface {
 	Notify(method string, params any) bool
 	// Exited は、ペイン id の中の old のプロセスが終わったことを知らせる。exit は term.exit で Window に渡すもの。
 	Exited(id string, old *Program, exit map[string]any)
+	// ConfiguredShell は、今の設定ファイルの [server] shell（書いた形のまま。書いていなければ ""）。呼ぶたびに読み直す。
+	ConfiguredShell() string
 }
 
 // Terminals は、kisui serve 1 つのターミナルの全部を動かす側。どの関数も、同時に呼ばれることがある。
 type Terminals interface {
+	// AskedShell は、人が選んで Window が渡したシェル asked（書いた形のまま。"" なら、このマシンの既定）から、始めるシェル
+	// （TerminalOptions.Shell）を決める。使えなければ、別のシェルに替えずに断る。serve は返事の中を見ずに Window に渡す。
+	AskedShell(asked string) (string, error)
+	// RememberedShell は、AskedShell が前に受け付けたシェル v（書いた形のまま。"" なら無し）から、始めるシェルを決める。
+	// もう使えなければ、このマシンの既定にする（ワークスペースを失わないため）。
+	RememberedShell(v string) string
 	// Start は、ペイン id の中で o のプログラムを始める。ペインの表のロックを持って呼ばれるので、TerminalHost は、
 	// 戻るまで呼ばない（別の goroutine からは呼んでよい）。
 	Start(id string, o TerminalOptions) (*Program, error)

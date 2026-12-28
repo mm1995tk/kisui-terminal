@@ -179,7 +179,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 - App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
 - テストは、本物の `kisui serve` に差し込んで確かめる（`core/server/servertest`）。
 - ターミナル（`apps/terminal`）も差し込む。どの Workspace にも必ず要るもので、`kisui serve` がペインを開く・閉じる・引き継ぐときに直に使うので、口は `Backend` ではなく `apphost.TerminalSpec`（`core/apphost/terminal.go`。`cli.App` の `Terminal`）。
-  - ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、どこに・どのシェルかコマンドを・どの環境変数で始めるかは `core/server` が持つ。PTY・プロセス・出力・画面の状態は `apps/terminal/core/backend` が、シェルの始め方（引数・起動ファイルの包み・`pbcopy` などの道具・プロンプトの印）は `apps/terminal/core/shell` が持つ。`core/server` は `apphost.Terminals` と `apphost.Program` だけを、ターミナルの側は `apphost.TerminalHost` だけを使い、互いの中を触らない。
+  - ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、どこに・どのコマンドを・どの環境変数で始めるかは `core/server` が持つ。どのシェルで始めるかの決め方と、PTY・プロセス・出力・画面の状態は `apps/terminal/core/backend` が、シェルの始め方（引数・起動ファイルの包み・`pbcopy` などの道具・プロンプトの印）は `apps/terminal/core/shell` が持つ。`core/server` は `apphost.Terminals` と `apphost.Program` だけを、ターミナルの側は `apphost.TerminalHost` だけを使い、互いの中を触らない。Window が渡したシェルは、`core/server` が中を見ずにタブごとに覚え、始めるときに `Terminals.AskedShell`・`RememberedShell` に渡す。
   - ペインの中で動くものは、ターミナルもほかの App も `apphost.Program`（`core/apphost/program.go`）で見る。必ず要るのは、様子（動いているか・題・フォルダ・閉じると失うもの）と、終わらせること。画面の文字を読む・文字とキーを送る・始め直す・動いたまま渡すことは、できるものだけが関数を渡し、できなければ nil にする。画像・動画・PDF と App のプロセスの分は、本体が作る（`core/server/program.go`）。
   - `kisui serve` の引き継ぎでは、ターミナルの側が `apphost.TerminalHandover` を渡し、`core/server` が前と同じ JSON（`handoverTerm`）にして次の `kisui serve` に送る。
   - テストは 3 か所に分ける。`core/server` のテストは、偽のターミナル（`faketerm_test.go`。プログラムを、端末ではなくソケットにつないで動かす）を差し込む。ターミナルの動き（流量・画面の状態・キー・`cd`）は `apps/terminal` のテストが、`kisui serve` なしで確かめる。本物どうしをつないだ少数の通しのテストは、両方を知ってよい `cmd/kisui` に置く。本体のテストも App を import しない（`ui/cli/deps_test.go`）。ほかの App のテスト（`servertest`）では、ターミナルのペインの中は空。
@@ -188,7 +188,7 @@ ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す。作り直すと、シェルの履歴（scrollback 5000 行）や App の画面を `kisui serve` から取り直すので、切り替えるたびに待つ。
 
-- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
+- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。今いるワークスペースで最後に使ったターミナルのタブだけは、ほかの種類のタブを出している間、動画などの Pane も外さずに残す（見えない間、動画は止め、再生のボタンも出さない）。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
 - 残した Pane は、`visibility: hidden` で、出しているときと同じ場所に置く。見えなくても出力を受けるので、ターミナルの通知や問い合わせへの返事は、出しているときと同じに働く。ターミナルは、残している間に大きさが変わったら、また見えるときに合わせる（長い履歴を折り返し直すのは重いので）。
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
 - 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。

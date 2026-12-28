@@ -24,7 +24,7 @@ export function FileAppPane(
           read={props.read}
           bar={app.bar}
           context={props.context}
-          hidden={props.view.hidden()}
+          hidden={props.view.hidden() || props.view.behind()}
           onClose={props.onClose}
           onLeave={props.onLeave}
           focusRef={app.focusRef}

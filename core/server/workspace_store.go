@@ -5,8 +5,8 @@ package server
 // 保存するのは、ワークスペースの id・ターミナルのペインそれぞれの最後の cwd・フォーカスしていたペイン・
 // つけた名前（あれば）・Window が渡したシェル（あれば）・Window が知らせた Window のワークスペース（あれば。gws.go）・並び順。
 // ワークスペースのフォルダは保存しない（フォルダは、フォーカスしているペインの cwd から求める。#550）。
-// ターミナルでないペイン（動画など）は保存しない（シェルが終わったペインは、serve が閉じるので一覧に無い。
-// kisui pane open のコマンドが終わって残したペインは保存し、作り直すとシェルになる）。
+// ターミナルでないペイン（動画など）は、別のファイルに保存する（extra_store.go）。シェルが終わったペインは、serve が閉じるので
+// 一覧に無い。kisui pane open のコマンドが終わって残したペインは保存し、作り直すとシェルになる。
 // ワークスペースが変わるたび（recompute のたび）に、前に書いた内容と違えば書く。起動のときに読み、同じ id でワークスペースを
 // 作り直し、ペインそれぞれで、最後の cwd からシェルを始める（ペインの中で動いていたプログラムは戻らない）。
 
@@ -43,7 +43,8 @@ type savedPane struct {
 
 type savedWS struct {
 	ID string `json:"id"`
-	// Folder は版 1 のワークスペースのフォルダ。版 2 は書かない（読むだけ。Panes が無ければ、ここでペイン 1 つを始める）
+	// Folder は、Panes が無いときに、ペイン 1 つを始めるフォルダ。版 1 のワークスペースのフォルダと、版 2 の、ターミナルの無い
+	// ワークスペース（bare.go）のフォルダ。ターミナルでないペインを知らない前の版は、ここでシェルを 1 つ始める
 	Folder string `json:"folder,omitempty"`
 	// Panes はターミナルのペイン（作った順）。Layout は、ペインの並びを serve が持っていた版（#747 より前）の分割の木
 	// （place.go の oldLayout。葉は Panes の ID）、Focus は最後にフォーカスしていたターミナルのペイン（Panes の ID。無ければ省く）
@@ -75,7 +76,7 @@ func (w *wsManager) persist() {
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせている）は書かない。終わったペインを外した一覧で上書きすると、
 	// 次の起動でそのペインが戻らない
-	if w.srv.panes.stopping() {
+	if w.srv.isClosed() || w.srv.panes.stopping() {
 		return
 	}
 	w.mu.Lock()
@@ -106,15 +107,28 @@ func (w *wsManager) persist() {
 			if slices.ContainsFunc(sw.Panes, func(p savedPane) bool { return p.ID == st.focusTerm }) {
 				sw.Focus = st.focusTerm
 			}
+			if len(sw.Panes) == 0 {
+				sw.Folder = st.folder
+			}
 		}
 		out.Workspaces = append(out.Workspaces, sw)
 	}
+	extras := savedExtrasOf(sts)
 	w.mu.Unlock()
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return
 	}
 	data = append(data, '\n')
+	// 先に、ターミナルでないペインのほうを書く。間で止まったら、組にならないので読まれず、ターミナルだけが戻る
+	xdata := extras.file(data)
+	if !bytes.Equal(xdata, w.savedExtras) {
+		if err := writeExtras(path, xdata); err != nil {
+			w.srv.log.Warn("save the panes that are not terminals", "path", extrasPath(path), "err", err)
+		} else {
+			w.savedExtras = xdata
+		}
+	}
 	if bytes.Equal(data, w.saved) {
 		return
 	}
@@ -228,8 +242,9 @@ func (w *wsManager) restore() {
 	w.restoring = true
 	w.mu.Unlock()
 	w.srv.panes.reserveSaved(list)
+	extras := w.loadExtras(path)
 	for _, x := range list {
-		w.restoreWorkspace(x)
+		w.restoreWorkspace(x, extras[x.ID])
 	}
 	w.mu.Lock()
 	w.restoring = false
@@ -240,10 +255,11 @@ func (w *wsManager) restore() {
 // restoreWorkspace は、保存していたワークスペース x を同じ id で作り直す：ペインそれぞれで、保存したときと同じ id のシェルを始め、
 // フォーカスと、前の版が残した配置を入れる。同じ id を使えなかったペイン（id の形が違う・重なっている）は、振った id に付け替える。
 // recomputeMu を持って呼ぶ（restore の途中）。
-// 作れなければ、ログに書いて、そのワークスペースを戻さない。
-func (w *wsManager) restoreWorkspace(x savedWS) {
+// 作れなければ、ログに書いて、そのワークスペースを戻さない。extras は、一緒に戻す、ターミナルでないペイン。
+func (w *wsManager) restoreWorkspace(x savedWS, extras restoredExtras) {
 	panes := x.Panes
-	if len(panes) == 0 {
+	bare := len(panes) == 0 && len(extras.panes) > 0 // ターミナルの無いワークスペース
+	if len(panes) == 0 && !bare {
 		panes = []savedPane{{Cwd: x.Folder, ID: ""}} // 版 1、またはペインを保存できなかったワークスペース
 	}
 	dirOf := func(p savedPane) string {
@@ -260,25 +276,35 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
 		label = ""
 	}
-	_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{
-		paneID:      panes[0].ID,
-		shell:       x.Shell,
-		argv:        nil,
-		env:         nil,
-		name:        "",
-		closeOnExit: false,
-		ancestors:   nil,
-	})
-	if err != nil {
-		w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
-		return
-	}
 	// 保存したときの id -> 作り直したペインの id（ふつうは同じ）
 	ids := map[string]string{}
-	if panes[0].ID != "" {
-		ids[panes[0].ID] = first
+	if bare {
+		w.mu.Lock()
+		w.next++
+		st := newWSState(x.ID, w.next, label, x.Shell)
+		st.folder = x.Folder
+		w.reg[x.ID] = st
+		w.mu.Unlock()
+	} else {
+		_, first, err := w.createLocked(x.ID, dirOf(panes[0]), label, tabCommand{
+			paneID:      panes[0].ID,
+			shell:       x.Shell,
+			argv:        nil,
+			env:         nil,
+			name:        "",
+			closeOnExit: false,
+			ancestors:   nil,
+		})
+		if err != nil {
+			w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
+			return
+		}
+		if panes[0].ID != "" {
+			ids[panes[0].ID] = first
+		}
+		panes = panes[1:]
 	}
-	for _, p := range panes[1:] {
+	for _, p := range panes {
 		n, err := w.srv.startPane(paneStart{
 			id:         p.ID,
 			cols:       80,
@@ -306,11 +332,15 @@ func (w *wsManager) restoreWorkspace(x savedWS) {
 		return
 	}
 	// 前の版の並びは、全部のペインを同じ id で作り直せたときだけ残す（id が替わると、葉がどのペインか分からない）
-	if !slices.ContainsFunc(panes, func(p savedPane) bool { return ids[p.ID] != p.ID }) {
+	if !slices.ContainsFunc(x.Panes, func(p savedPane) bool { return ids[p.ID] != p.ID }) {
 		st.layout = oldLayout(x.Layout)
 	}
 	if id := ids[x.Focus]; id != "" {
 		st.focus, st.focusTerm = id, id
+	}
+	st.extras = extras.panes
+	if st.hasExtra(extras.focus) {
+		st.focus = extras.focus
 	}
 	// Window のワークスペースは、Window がつなぎ直して知らせ直すまで、保存していたものを出す（形が違えば捨てる）
 	if g, err := cleanGwsRef(gwsRef{ID: x.Gws, Name: x.GwsName}); err == nil {

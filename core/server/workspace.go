@@ -62,6 +62,8 @@ type wsInfo struct {
 	seq  int    // 作った順
 	// cwds は、ターミナルの id -> そのシェルの最後の cwd（ワークスペースの保存に使う。workspace_store.go）
 	cwds map[string]string
+	// from は、フォルダ（Folder）を求めた元のパス。分からなければ ""
+	from string
 }
 
 // wsState はワークスペースの、ターミナルから導けない部分。
@@ -76,9 +78,28 @@ type wsState struct {
 	// focusTerm は、最後にフォーカスしていたターミナルのペインの id。フォルダはこのペインの cwd から求める
 	// （ターミナルでないペインにフォーカスしている間も、その前のターミナルのまま）。無ければ ""。w.mu で守る
 	focusTerm string
-	extras    []extraPane          // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る
-	places    map[string]panePlace // 足した欄を Window がどこに置くか（wsInfo.Places）。w.mu で守る。無くなった欄の分は recompute が忘れる
-	layout    json.RawMessage      // 並びを serve が持っていた版が残した分割の木（wsInfo.Layout）。作ったあとは変えない
+	// folder は、フォルダを求める元の、最後に分かっていたパス。ターミナルが 1 つも無い間に使う（bare.go）。分からなければ ""。w.mu で守る
+	folder string
+	extras []extraPane          // 欄の中から（kisui open で）開いた、ターミナルでない欄。w.mu で守る。閉じるまで残る
+	places map[string]panePlace // 足した欄を Window がどこに置くか（wsInfo.Places）。w.mu で守る。無くなった欄の分は recompute が忘れる
+	layout json.RawMessage      // 並びを serve が持っていた版が残した分割の木（wsInfo.Layout）。作ったあとは変えない
+}
+
+// newWSState は、ペインの無いワークスペース。
+func newWSState(id string, seq int, label, shell string) *wsState {
+	return &wsState{
+		id:        id,
+		seq:       seq,
+		label:     label,
+		shell:     shell,
+		gws:       gwsRef{ID: "", Name: ""},
+		focus:     "",
+		focusTerm: "",
+		folder:    "",
+		extras:    nil,
+		places:    nil,
+		layout:    nil,
+	}
 }
 
 type wsManager struct {
@@ -95,6 +116,8 @@ type wsManager struct {
 	focus     string             // フォーカスしているワークスペースの id。無ければ ""
 	restoring bool               // restore の途中（persist は書かない）
 	saved     []byte             // persist が最後に書いた内容
+	// savedExtras は、persist が最後に書いた、ターミナルでないペインのファイルの内容（extra_store.go）。ファイルが無ければ nil
+	savedExtras []byte
 }
 
 func newWSManager(s *Server) *wsManager {
@@ -111,6 +134,7 @@ func newWSManager(s *Server) *wsManager {
 		focus:       "",
 		restoring:   false,
 		saved:       nil,
+		savedExtras: nil,
 	}
 }
 
@@ -182,10 +206,8 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 		}
 		dir = d
 	}
-	if cmd.shell != "" {
-		if _, err := w.checkShell(cmd.shell); err != nil {
-			return "", "", err
-		}
+	if _, err := w.srv.terms.AskedShell(cmd.shell); err != nil {
+		return "", "", err
 	}
 	name, err := cleanPaneName(cmd.name)
 	if err != nil {
@@ -244,20 +266,9 @@ type tabCommand struct {
 func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, termID string, err error) {
 	w.mu.Lock()
 	w.next++
-	st := &wsState{
-		id:        wsID,
-		seq:       w.next,
-		label:     label,
-		shell:     cmd.shell,
-		gws:       gwsRef{ID: "", Name: ""},
-		focus:     "",
-		focusTerm: "",
-		extras:    nil,
-		places:    nil,
-		layout:    nil,
-	}
+	st := newWSState(wsID, w.next, label, cmd.shell)
 	w.mu.Unlock()
-	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.usableShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
+	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.srv.terms.RememberedShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
 	if err != nil {
 		return "", "", err
 	}
@@ -272,9 +283,9 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 //
 //   - kisui pane open のコマンドのペイン（pane.keepOnExit）は閉じない。ペインは出力と一緒に残り、
 //     term.restart でシェルを始められる（エージェントが kisui pane read で結果を読めるように）。
-//   - 同じワークスペースにほかのターミナルがあれば、終わったペインだけを閉じる（term.close と同じ）。
-//   - ワークスペースの最後のターミナルだったら、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
-//     閉じる。#453）。保存していないもののある App がいれば、閉じない（closeTerminalLocked）。
+//   - 同じワークスペースにほかのペイン（ターミナルでも、画像や App でも）があれば、終わったペインだけを閉じる（term.close と同じ）。
+//   - ワークスペースの最後のペインだったら、ワークスペースを閉じる（workspace.close と同じ。画面ではターミナルのタブが
+//     閉じる。#453）。
 //
 // GUI がつながっていない間に終わっても serve が閉じるので、つなぎ直した GUI にも、起動し直した serve
 // （workspaces.json）にも、終わったペインは戻らない。
@@ -297,12 +308,12 @@ func (w *wsManager) programExited(id string, old *apphost.Program) {
 		return
 	}
 	if wsID, closed := w.closeTerminalLocked(p); closed {
-		w.srv.log.Info("workspace closed: its last shell exited", "workspace", wsID, "termId", id)
+		w.srv.log.Info("workspace closed: its last pane exited", "workspace", wsID, "termId", id)
 	}
 }
 
 // closeTerminal はターミナル id のペインを閉じる（term.close・kisui pane close）。
-// どのペインも閉じられる。ワークスペースの最後のターミナルを閉じたら、ワークスペースも閉じる。もう無ければ何もしない。
+// どのペインも閉じられる。ワークスペースの最後のペインを閉じたら、ワークスペースも閉じる。もう無ければ何もしない。
 func (w *wsManager) closeTerminal(id string) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
@@ -314,10 +325,11 @@ func (w *wsManager) closeTerminal(id string) {
 }
 
 // closeTerminalLocked は recomputeMu を持って呼ぶ。ペイン p のターミナルを終わらせて忘れ、一覧を作り直す。p がワークスペースの
-// 最後のターミナルだったら、ワークスペースごと閉じて wsClosed == true（ターミナルでないペインだけのワークスペースは残さない：
-// フォルダも、新しいシェルを始める場所も、ターミナルのペインから求めるため）。ただし、保存していないもののある App がいれば、
-// ワークスペースは閉じず、同じ場所で新しいシェルを始める（replaceShell）。始められないときと、そうして始めたシェルがまた
-// 終わったときは、p を残す（keepEnded。すぐに終わるシェルを、始め直し続けないため）。
+// 最後のペインだったら、ワークスペースごと閉じて wsClosed == true。
+//
+// ターミナルの無いタブを扱えない（古い）Window がつながっている間は、最後のターミナルを閉じると、ほかのペインがあっても
+// ワークスペースごと閉じる。ただし、保存していないもののある App がいれば、閉じずに、同じ場所で新しいシェルを始める（replaceShell）。
+// 始められないときと、そうして始めたシェルがまた終わったときは、p を残す（keepEnded。すぐに終わるシェルを、始め直し続けないため）。
 func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 	wsID = p.wsID
 	p.mu.Lock()
@@ -325,11 +337,18 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 	p.mu.Unlock()
 	again = again && !p.prog.State().Alive
 	last := w.has(wsID) && !slices.ContainsFunc(w.srv.panes.in(wsID), func(o *pane) bool { return o != p })
-	if last {
-		if !w.loses(wsID, apphost.LosesUnsaved) {
+	switch {
+	case !last:
+	case w.srv.windowTakesBare():
+		if !w.hasExtraBeside(wsID, p.id) {
 			w.closeLocked(wsID)
 			return wsID, true
 		}
+		w.rememberFolder(wsID, p.prog.State().Folder)
+	case !w.loses(wsID, apphost.LosesUnsaved):
+		w.closeLocked(wsID)
+		return wsID, true
+	default:
 		if again || !w.replaceShell(p) {
 			w.keepEnded(p)
 			return wsID, false
@@ -392,6 +411,11 @@ func (w *wsManager) recomputeLocked() {
 		states = append(states, &c)
 	}
 	w.mu.Unlock()
+	for _, st := range states {
+		if d := w.srv.extraFolder(st.extras, st.focus); d != "" {
+			st.folder = d // ターミナルがあれば使われない（fillFolder）
+		}
+	}
 	next := buildWorkspaces(states, panes, w.home)
 	w.mu.Lock()
 	for id, x := range next {
@@ -399,6 +423,9 @@ func (w *wsManager) recomputeLocked() {
 			maps.DeleteFunc(st.places, func(id string, _ panePlace) bool { return !x.hasPane(id) })
 			// 無くなったペインのフォーカスは忘れる（次に知らされるまで、focusSource が代わりのペインを選ぶ）
 			st.focus = x.Focused
+			if x.from != "" {
+				st.folder = x.from
+			}
 			if _, ok := x.cwds[st.focusTerm]; !ok {
 				st.focusTerm = ""
 			}
@@ -441,6 +468,7 @@ func buildWorkspaces(states []*wsState, panes []*pane, home string) map[string]*
 			Places:  nil,
 			Layout:  st.layout,
 			root:    "",
+			from:    "",
 		}
 		x.Extras = append(x.Extras, st.extras...)
 		// 開いた順（id の番号の順）に並べる
@@ -489,13 +517,17 @@ func (x *wsInfo) hasPane(id string) bool {
 
 // fillFolder は、一覧のワークスペース x（ペインは入れてある）に、フォーカスしているペイン（Focused）と、
 // そのペイン（focusSource）のシェルの cwd から求めたフォルダ（Folder・Kind・Name・Display・Branch・Sha）を入れる。
-// cwd が分からなければ、フォルダは未定のまま。
+// ターミナルが 1 つも無ければ、cwd の代わりに st.folder を使う。どれも分からなければ、フォルダは未定のまま。
 func fillFolder(x *wsInfo, st *wsState, home string) {
 	if x.hasPane(st.focus) {
 		x.Focused = st.focus
 	}
 	isTerm := func(id string) bool { _, ok := x.cwds[id]; return ok }
 	cwd := x.cwds[focusSource(st.focusTerm, x.Terms, isTerm)]
+	if len(x.Terms) == 0 {
+		cwd = st.folder
+	}
+	x.from = cwd
 	root, kind, ok := findRoot(normalizePath(cwd), home)
 	if cwd == "" || !ok {
 		return
@@ -823,7 +855,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 // errPaneUnsaved は、保存していないものがあるので閉じるのを断る理由（errors.Is で見分けられる）。
 var errPaneUnsaved = errors.New("the app shown in the pane has unsaved changes")
 
-// closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のターミナルなら、タブも閉じる）。ただし、
+// closePane は kisui pane close。どのペインも閉じる（GUI の term.close と同じ。タブの最後のペインなら、タブも閉じる）。ただし、
 // その場所に出している App に保存していないものがあれば、断る（App も一緒に終わるため）。
 func (w *wsManager) closePane(p *pane) error {
 	if w.coverUnsaved(p.id) {

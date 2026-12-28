@@ -498,7 +498,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
         await restoreDetach.restore(tab);
       },
     });
-  // 選んでいるターミナルのタブを覚え、起動したときに戻る（ssh の先のタブは、マシンにつながって一覧に出てから）
+  // 選んでいるタブを覚え、起動したときに戻る（ssh の先のタブは、マシンにつながって一覧に出てから）
   const lastTab = createLastTab({
     store,
     gws: workspaces.gws,
@@ -517,11 +517,15 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       !sessions.connectsBegun() || sessions.targets().includes(target),
     answering: () =>
       sessions.asks().length > 0 || sessions.installing() !== undefined,
-    show: (gid, t) => {
+    hasBrowser: (id) =>
+      browser && !pageTabs.ready()
+        ? undefined
+        : browser && shownPages.hasBrowser(id),
+    show: (gid, term, page) => {
       // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
       workspaces.cancelSwitch();
-      shownPages.show(gid, null);
-      workspaces.enter(gid, t, "app");
+      shownPages.show(gid, page ?? null);
+      workspaces.enter(gid, term, "app");
       focusTerminal();
     },
   });

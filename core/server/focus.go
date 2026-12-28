@@ -11,7 +11,7 @@ package server
 //     フォーカスしているペインの cwd を使う。
 //
 // ターミナルでないペイン（動画など）は cwd を持たないので、そこにフォーカスしている間は、その前にフォーカスしていた
-// ターミナルのペイン（focusTerm）の cwd を使う。
+// ターミナルのペイン（focusTerm）の cwd を使う。ターミナルが 1 つも無いタブのフォルダは bare.go。
 
 import (
 	"encoding/json"
@@ -93,7 +93,7 @@ func (w *wsManager) paneDir(wsID, pane string) (dir string, ok bool) {
 
 // paneCwd は、ワークスペース wsID のペイン id のシェルの今の cwd（OS から読み直す）。id のペインがターミナルでない（動画など）・
 // 無い（空も）・その cwd のフォルダがもう無いときは、フォーカスしているペイン（focusTermOf）の cwd。
-// それも使えない・ワークスペースが無いときは ""。
+// ターミナルが 1 つも無ければ、bareFolder。どれも使えない・ワークスペースが無いときは ""。
 func (w *wsManager) paneCwd(wsID, id string) string {
 	focused, ok := w.focusTermOf(wsID)
 	if !ok {
@@ -109,11 +109,14 @@ func (w *wsManager) paneCwd(wsID, id string) string {
 			return d
 		}
 	}
+	if focused == nil {
+		return w.bareFolder(wsID, id)
+	}
 	return ""
 }
 
 // cwdOf は pane.cwd（#610）。ワークスペース wsID のペイン pane のシェルの今の cwd（OS から読み直す）。pane が空なら、
-// フォーカスしているターミナルのペイン（focusTermOf）。paneCwd と違い、頼んだペインのほかのペインの cwd では答えない
+// フォーカスしているターミナルのペイン（focusTermOf）。ターミナルが 1 つも無ければ、タブのフォルダ（bareFolder）。paneCwd と違い、頼んだペインのほかのペインの cwd では答えない
 // （Window が、答えを Workspace context に登録するため。違うペインのフォルダを登録させない）。
 // ワークスペースが無い・pane がそのワークスペースのターミナルでない・cwd が分からなければ not_found。
 // シェルが動いているのに今読めなかったときも not_found（前に読めた古い値を、今のフォルダとして登録させない）。
@@ -129,6 +132,9 @@ func (w *wsManager) cwdOf(wsID, pane string) (string, *rpc.Error) {
 		}
 	}
 	if p == nil {
+		if d := w.bareFolder(wsID, ""); d != "" {
+			return d, nil
+		}
 		return "", rpc.Errorf(rpc.CodeNotFound, "no terminal pane in the workspace: %s", wsID)
 	}
 	d, now := p.prog.ReadFolder()

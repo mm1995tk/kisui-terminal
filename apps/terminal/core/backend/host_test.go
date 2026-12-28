@@ -3,7 +3,6 @@ package backend
 import (
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -38,6 +37,9 @@ type host struct {
 	last  map[string]int64 // 最後に届いた term.output の seq
 	title map[string]string
 	exits map[string]map[string]any
+
+	log        *slog.Logger
+	configured string // 今の設定ファイルの [server] shell
 }
 
 func newHost(t *testing.T) *host {
@@ -45,6 +47,7 @@ func newHost(t *testing.T) *host {
 	h := &host{
 		mgr: nil, mu: sync.Mutex{},
 		terms: map[string]*apphost.Program{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
+		log: slog.New(slog.DiscardHandler), configured: "",
 	}
 	h.mgr = newManager(h)
 	t.Cleanup(func() {
@@ -58,7 +61,9 @@ func newHost(t *testing.T) *host {
 	return h
 }
 
-func (h *host) Log() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+func (h *host) Log() *slog.Logger { return h.log }
+
+func (h *host) ConfiguredShell() string { return h.configured }
 
 func (h *host) Notify(method string, params any) bool {
 	p, ok := params.(map[string]any)
