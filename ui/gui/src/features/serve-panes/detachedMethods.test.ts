@@ -22,6 +22,13 @@ const FIELDS: {
   "term.resize": { termId: true, cols: true, rows: true },
   "term.input": { termId: true, data: true },
   "term.cd": { termId: true, path: true },
+  "term.putFile": {
+    termId: true,
+    name: true,
+    path: true,
+    data: true,
+    more: true,
+  },
   "term.list": {},
   "term.create": {
     workspaceId: true,

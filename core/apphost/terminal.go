@@ -47,7 +47,7 @@ type Terminals interface {
 	// Adopt は、前の serve の Handover.Collect が渡したもの h を作り直す。動かし始めるのは Handover.Resume。
 	// h.PTY の持ち主は、error を返すときも、呼ばれた側になる。
 	Adopt(id string, h TerminalHandover) (*Program, error)
-	// Request は、Window の要求のうち、ターミナルの中のもの（term.attach・term.resize・term.input・term.cd）を行う。
+	// Request は、Window の要求のうち、ターミナルの中のもの（term.attach・term.resize・term.input・term.cd・term.putFile）を行う。
 	Request(method string, params json.RawMessage) (any, error)
 	// Ack は、Window の通知 term.ack を受ける。
 	Ack(params json.RawMessage)

@@ -46,6 +46,8 @@ echo hello | kisui clipboard copy
 kisui clipboard paste > note.txt
 ```
 
+Drop files from the Finder (or another file manager) on a terminal pane to paste their paths. The files are first copied to the machine the shell of the pane runs on, so this is how you hand an image to Claude Code, on a remote machine too. A file can be up to 100 MB, folders are not taken, and the copies are kept in the temporary folder of that machine for about 7 days. A program that takes drops itself (the drag and drop protocol of kitty) gets the contents instead.
+
 In the shell of a pane, `pbcopy` and `pbpaste` call `kisui clipboard copy` and `kisui clipboard paste` (`echo hello | pbcopy`), and `pbpaste` asks you every time too. This works the same in the panes of a remote machine. kisui-terminal puts the folder of the two at the front of `PATH` after zsh, bash and fish have read their startup files, so they come before the `pbcopy` of macOS and work the same from a script. Your startup files are not changed. Other shells only get the folder at the front of `PATH`, so the `pbcopy` of macOS can come first when a startup file rebuilds `PATH`.
 
 kisui-terminal keeps a history of the text copied to the clipboard of the computer it runs on: copies made in kisui-terminal and copies made in other apps (a browser, say). It keeps the last 20 texts for 12 hours, and saves them in `clipboard-history.json`, readable only by you, in its data directory (`~/Library/Application Support/dev.mm1995tk.kisui-terminal` on macOS, `~/.local/share/dev.mm1995tk.kisui-terminal` on Linux), so they stay after you close it. Copies that a password manager marks as secret are not kept. Images are not kept.

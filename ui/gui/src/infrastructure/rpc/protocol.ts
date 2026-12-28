@@ -512,6 +512,20 @@ export interface Requests {
     params: { termId: TermId; path: string };
     result: Record<string, never>;
   };
+  /**
+   * 落とされたファイルを、シェルが動いているマシンの一時フォルダに置く。中身は分けて送る：始めの要求は name（元のファイル名）、
+   * 続きの要求は path（始めの返事のパス）を付け、続きがある間は more を付ける。返事を待ってから次を送る
+   */
+  "term.putFile": {
+    params: {
+      termId: TermId;
+      name?: string;
+      path?: string;
+      data: string;
+      more?: boolean;
+    };
+    result: { path: string };
+  };
 
   "workspace.list": {
     params: Record<string, never>;

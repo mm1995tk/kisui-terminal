@@ -5,6 +5,7 @@
   "term.resize": ["termId", "cols", "rows"],
   "term.input": ["termId", "data"],
   "term.cd": ["termId", "path"],
+  "term.putFile": ["termId", "name", "path", "data", "more"],
   "term.list": [],
   "term.create": ["workspaceId", "cols", "rows", "split"],
   "pane.focus": ["workspaceId", "pane"],
