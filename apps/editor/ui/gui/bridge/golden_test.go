@@ -18,7 +18,7 @@ import (
 var update = flag.Bool("update", false, "write testdata again")
 
 // scene records what a window and a session say to each other, for the tests of
-// the window (window/features reads testdata too).
+// the window (ui/gui/src/features reads testdata too).
 type scene struct {
 	t   *testing.T
 	s   *Session

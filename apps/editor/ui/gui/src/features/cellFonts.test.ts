@@ -17,7 +17,7 @@ const NAMED = 63;
 /** 字のファイル（woff2）にある文字と、その送り幅。 */
 function advances(name: string): Map<number, number> {
   const file = readFileSync(
-    new URL(`../../../../ui-kit/assets/${name}.woff2`, import.meta.url),
+    new URL(`../../../../../../ui-kit/assets/${name}.woff2`, import.meta.url),
   );
   let at = 48;
   const number = () => {

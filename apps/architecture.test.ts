@@ -1,6 +1,6 @@
 // Tab に並べる App（apps/ の browser・db・editor・media・terminal）の、依存の向きの見張り（決まりは docs/design/frontend-structure.md の
 // 「App の置き場」）。App は、ほかの App を読まない。Pane の土台（ui/gui/src/panes/）は使ってよい。
-// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（window/）だけを見る（ほかは Go）。
+// ソースの import の文面を読んで確かめる（ui/gui/src/architecture.test.ts と同じ）。apps/editor は、Window の画面のコード（ui/gui/src/）だけを見る（ほかは Go）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path/posix";
@@ -43,7 +43,12 @@ function violations(
 }
 
 const GUI = "ui/gui/src/";
-const FEATURES = /^apps\/(\w+|editor\/window)\/features\//;
+/** apps/ の App の、画面のコードを置くフォルダの名前（正規表現の部品）。 */
+const APP = `(?:${APPS.join("|")})`;
+const FEATURES = new RegExp(`^apps/${APP}/features/`);
+const UI = new RegExp(`^apps/${APP}/ui/`);
+const I18N = new RegExp(`^apps/${APP}/i18n/`);
+const KNOWN = new RegExp(`^apps/${APP}/(features|ui|infrastructure|i18n)/`);
 
 describe("apps/ の依存の向き", () => {
   it("どの App も、features/・ui/・infrastructure/・i18n/ だけを持つ", () => {
@@ -53,12 +58,7 @@ describe("apps/ の依存の向き", () => {
         app,
       );
     assert.deepEqual(
-      [...sources.keys()].filter(
-        (f) =>
-          !/^apps\/(\w+|editor\/window)\/(features|ui|infrastructure|i18n)\//.test(
-            f,
-          ),
-      ),
+      [...sources.keys()].filter((f) => !KNOWN.test(f)),
       [],
     );
   });
@@ -108,7 +108,7 @@ describe("apps/ の依存の向き", () => {
       violations(
         /^apps\/\w+\/infrastructure\//,
         (t) =>
-          /^apps\/\w+\/ui\//.test(t) ||
+          UI.test(t) ||
           t.startsWith("ui-kit/") ||
           t.startsWith(`${GUI}ui/`) ||
           (t.startsWith(`${GUI}infrastructure/`) &&
@@ -123,7 +123,7 @@ describe("apps/ の依存の向き", () => {
       violations(
         FEATURES,
         (t) =>
-          /^apps\/(\w+|editor\/window)\/ui\//.test(t) ||
+          UI.test(t) ||
           t.startsWith(`${GUI}ui/`) ||
           (t.startsWith("ui-kit/") && t !== "ui-kit/ime.ts") ||
           (t.startsWith(`${GUI}panes/`) &&
@@ -136,7 +136,7 @@ describe("apps/ の依存の向き", () => {
   it("App の i18n/ は、kisui の文の表（ui/gui/src/i18n/）のほかを読まない", () => {
     assert.deepEqual(
       violations(
-        /^apps\/(\w+|editor\/window)\/i18n\//,
+        I18N,
         (t, f) =>
           !t.startsWith(`${GUI}i18n/`) && path.dirname(t) !== path.dirname(f),
       ),

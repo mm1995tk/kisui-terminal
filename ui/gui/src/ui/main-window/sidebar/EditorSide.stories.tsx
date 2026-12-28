@@ -8,10 +8,10 @@ import { fn } from "storybook/test";
 
 import { PaneGrid } from "../../../panes/PaneGrid.tsx";
 import type { PaneContent } from "../../../panes/app.ts";
-import { editing } from "#apps/editor/window/ui/editorScenes.ts";
-import { EditorView } from "#apps/editor/window/ui/EditorView.tsx";
-import { fakeEditor } from "#apps/editor/window/ui/fakeEditor.ts";
-import type { TreeNode, View } from "#apps/editor/window/features/wire.ts";
+import { editing } from "#apps/editor/ui/gui/src/ui/editorScenes.ts";
+import { EditorView } from "#apps/editor/ui/gui/src/ui/EditorView.tsx";
+import { fakeEditor } from "#apps/editor/ui/gui/src/ui/fakeEditor.ts";
+import type { TreeNode, View } from "#apps/editor/ui/gui/src/features/wire.ts";
 import { AppPane } from "../../modules/apps/AppPane.tsx";
 import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
 import { MainWindowLayout } from "../layout.tsx";

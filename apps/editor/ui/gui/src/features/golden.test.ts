@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { EditorStore } from "./store.ts";
 import type { TextView, View } from "./wire.ts";
 
-const dir = new URL("../../ui/gui/bridge/testdata/", import.meta.url);
+const dir = new URL("../../bridge/testdata/", import.meta.url);
 
 /** v の中の、文章と木。 */
 function leaves(v: View | null | undefined): View[] {

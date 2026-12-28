@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import widths from "../../core/internal/base/cells/widths.json" with { type: "json" };
+import widths from "../../../../core/internal/base/cells/widths.json" with { type: "json" };
 import { runsOf, widthOf } from "./cells.ts";
 
 /** 字の割り当ての無い面（表では、どちらの並びにも無い）は飛ばす */
