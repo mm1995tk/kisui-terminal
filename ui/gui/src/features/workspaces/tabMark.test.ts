@@ -53,6 +53,9 @@ describe("tabMark", () => {
     assert.equal(tabMark(split(a, page, a)).color, LOCAL.color);
     assert.equal(tabMark(split(a, page, b)).color, undefined);
     assert.equal(tabMark(split(page, page)).color, undefined);
+    // 色の候補より多いマシンがあると、違うマシンが同じ色になる
+    const c = item({ machine: machine("build", LOCAL.color) });
+    assert.equal(tabMark(split(a, c)).color, undefined);
   });
 
   it("つながっていないマシンがいくつあっても、丸は 1 つ。1 つでも切れていれば down、つなぎ直している途中だけなら pending", () => {
