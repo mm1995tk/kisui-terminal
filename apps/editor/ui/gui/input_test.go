@@ -316,7 +316,7 @@ func TestDragInThePreview(t *testing.T) {
 // A press on the space around the text of the hover popup selects from its edge.
 func TestPressAroundTheHoverText(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
-	s.update(core.HoverMsg{Text: "first words\n\nsecond", Mouse: nil})
+	s.update(core.HoverMsg{Text: "first words\n\nsecond", Mouse: nil, Cursor: core.HoverAtCursor(s.core.CurText().Buf)})
 	w.take(t, s.frame())
 	for _, c := range []struct { // row 0 is the heading
 		from, to string

@@ -1,12 +1,12 @@
 // ワークスペースの中のタブの行（ターミナルのタブ・ブラウザのタブ・DB のタブ）。サイドバーの帯が使う（Workspace switcher を開いている間も、同じ行）。
 import { T } from "../../../../i18n/index.ts";
-import { For, Show, type JSX } from "solid-js";
+import { createMemo, Show, type JSX } from "solid-js";
 
-import type {
-  Health,
-  TabItem,
-  TabItemKind,
-} from "../../../../features/workspaces/rows.ts";
+import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
+import {
+  tabMark,
+  type TabMark,
+} from "../../../../features/workspaces/tabMark.ts";
 import { startDrag } from "../drag.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
@@ -60,8 +60,9 @@ export function grabTab(
   });
 }
 
-/** 種類のアイコン */
-const KIND_ICON: Readonly<Record<TabItemKind, string>> = {
+/** アイコン（分割か、種類） */
+const MARK_ICON: Readonly<Record<TabMark["icon"], string>> = {
+  split: ICON.split,
   term: ICON.terminal,
   browser: ICON.globe,
   db: ICON.database,
@@ -69,47 +70,54 @@ const KIND_ICON: Readonly<Record<TabItemKind, string>> = {
 };
 
 /**
- * タブのアイコン（ブラウザのタブは favicon、無ければ種類のアイコン）。マシンの中で動くもの（ターミナル・DB）は、マシンの色で出し、
- * つながっていなければ、すぐ右に丸を付ける（マシンの名前は、行のツールチップと、ペインの Dialog で見られる）。
+ * タブのアイコン 1 つ。2 つ以上の Pane を並べた Tab は、分割のアイコン。Pane が 1 つなら、種類のアイコン（ブラウザのタブは favicon があればそれ）。
+ * 中身のマシンが 1 台なら、そのマシンの色で出し、つながっていないマシンがあれば、すぐ右に丸を 1 つ付ける（マシンの名前は、行のツールチップと、
+ * ペインの Dialog で見られる）。どれを出すかは features/workspaces/tabMark.ts が決める。
  */
 function TabIcon(props: { t: TabItem }): JSX.Element {
+  const mark = createMemo(() => tabMark(props.t));
   return (
     <>
       <Show
-        when={props.t.favicon}
+        when={mark().favicon}
         fallback={
           <Nf
             class="tab-icon"
-            style={{ "--machine-color": props.t.machine?.color }}
-            c={KIND_ICON[props.t.kind]}
+            style={{ "--machine-color": mark().color }}
+            c={MARK_ICON[mark().icon]}
           />
         }
       >
         {(src) => <img class="tab-icon tab-favicon" src={src()} alt="" />}
       </Show>
-      <Show when={props.t.machine?.health !== "up" && props.t.machine}>
-        {(m) => (
-          <span
-            class="health"
-            data-health={m().health}
-            role="img"
-            aria-label={T("sidebar.machineHealth", {
-              machine: m().name,
-              health: healthLabel(m().health),
-            })}
-            title={T("sidebar.machineHealth", {
-              machine: m().name,
-              health: healthLabel(m().health),
-            })}
-          />
-        )}
+      <Show when={mark().lost}>
+        {(lost) => {
+          const text = () =>
+            lost()
+              .machines.map((m) =>
+                T("sidebar.machineHealth", {
+                  machine: m.name,
+                  health: healthLabel(m.health),
+                }),
+              )
+              .join("\n");
+          return (
+            <span
+              class="health"
+              data-health={lost().health}
+              role="img"
+              aria-label={text()}
+              title={text()}
+            />
+          );
+        }}
       </Show>
     </>
   );
 }
 
 /**
- * ふだんの行のボタンの中身。1 行目にアイコンと名前。2 行目は、ブラウザのタブは URL、DB のタブは接続の名前、
+ * ふだんの行のボタンの中身。1 行目にアイコン 1 つと名前。2 行目は、ブラウザのタブは URL、DB のタブは接続の名前、
  * ターミナルのタブは出さない（フォルダの行も git の行も出さない。#550・#564）。
  */
 function TabLines(props: { t: TabItem }): JSX.Element {
@@ -117,7 +125,7 @@ function TabLines(props: { t: TabItem }): JSX.Element {
   return (
     <>
       <span class="tab-l1">
-        <For each={t().members ?? [t()]}>{(m) => <TabIcon t={m} />}</For>
+        <TabIcon t={t()} />
         <Show when={t().incognito}>
           <span class="tab-incognito">{T("sidebar.incognito")}</span>
         </Show>

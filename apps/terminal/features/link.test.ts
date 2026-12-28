@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#gui/infrastructure/rpc/message.ts";
 import type { TermInfo } from "#gui/infrastructure/rpc/protocol.ts";
 import type { TermPort } from "#gui/features/serve-panes/program.ts";

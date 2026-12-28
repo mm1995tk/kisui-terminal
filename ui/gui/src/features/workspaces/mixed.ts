@@ -28,7 +28,7 @@ export interface MixedTab {
   id: string;
   /** 分割の木。葉は leafRef で中身に戻せるキー */
   tree: PaneLayout;
-  /** ユーザーが付けた名前（無ければ省く。出すときは、中身の名前をつなげる） */
+  /** ユーザーが付けた名前（無ければ省く。出すときは、先頭の中身の名前） */
   name?: string;
 }
 

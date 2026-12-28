@@ -35,7 +35,7 @@ import { tags } from "@lezer/highlight";
 import { createEffect, on, onCleanup, onMount, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { dbCompletionKey } from "../features/keys.ts";
 import {
   sqlCompletion,

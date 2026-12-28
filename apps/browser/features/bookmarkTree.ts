@@ -4,7 +4,7 @@
 // モバイルのブックマーク）を、Firefox と同じ入れ子と並びのまま返す。一覧のダイアログ（BookmarkDialog.tsx）と新しいタブのページ（NewTabPage.tsx）は、
 // 開け閉めの状態から「いま見える行」を bookmarkRows で作り、その行の上で選びを動かす。
 
-import { T, type Key } from "#gui/i18n/index.ts";
+import { T, type Key } from "../i18n/index.ts";
 import { filterBookmarks, type Bookmark } from "./bookmarks.ts";
 
 /** Firefox のブックマークの木の節。 */

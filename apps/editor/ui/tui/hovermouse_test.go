@@ -85,12 +85,12 @@ func TestMouseHoverReplyDroppedWhenStale(t *testing.T) {
 	mouseHover := core.MouseHover{Buf: tb.Buf, Seq: a.core.LspUI.Hover.Seq}
 	m := &mouseHover
 	a.core.LspUI.Hover.Seq++
-	a.Update(core.HoverMsg{Text: "x", Mouse: m})
+	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
 	if a.core.LspUI.Hover.Text != "" {
 		t.Fatal("reply for an old pointer position was shown")
 	}
 	m.Seq = a.core.LspUI.Hover.Seq
-	a.Update(core.HoverMsg{Text: "x", Mouse: m})
+	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
 	if a.core.LspUI.Hover.Text != "x" || a.core.LspUI.Hover.At == nil {
 		t.Fatal("current reply should show at the pointer")
 	}

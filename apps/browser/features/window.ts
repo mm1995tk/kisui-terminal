@@ -4,7 +4,7 @@
 // 操作そのものは features/commands/run.ts の runBrowserOn が行う（リーダーの Shortcut・設定の Shortcut の browser.* と同じ処理）。
 // 画面にも Solid にも依存しない（node --test で確かめられる）。
 
-import { T, type Key } from "#gui/i18n/index.ts";
+import { T, type Key } from "../i18n/index.ts";
 import { isNewTab } from "./newTab.ts";
 import type { PasskeyLogin } from "./os.ts";
 import type { BrowserTab } from "./tabs.ts";

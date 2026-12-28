@@ -17,7 +17,7 @@ import { TermLink, type TermSink } from "../features/link.ts";
 import { connectClipboard } from "#gui/features/clipboard/clipboardBridge.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import type { ProgramViewProps } from "#gui/ui/modules/apps/programView.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
 import { SelectionCopy } from "./selectionCopy.ts";

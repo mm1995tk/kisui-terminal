@@ -327,15 +327,35 @@ func (hp *HoverPopup) Dwelt(seq int, b *buffer.Buffer) (asked MouseHover, ok boo
 	return MouseHover{Buf: b, Seq: seq, pos: pos, word: NewWordSpan(pos.Row, s, e)}, true
 }
 
+// CursorHover is the place of the cursor that a language server is asked about
+// (K).
+type CursorHover struct {
+	buf     *buffer.Buffer // nil: no file was shown
+	version int            // Buffer.Version when it was asked
+	pos     buffer.Pos
+}
+
+// AtCursor is the place of the cursor in b, the file shown (nil: none).
+func AtCursor(b *buffer.Buffer) CursorHover {
+	if b == nil {
+		return CursorHover{buf: nil, version: 0, pos: buffer.Pos{Row: 0, Col: 0}}
+	}
+	return CursorHover{buf: b, version: b.Version, pos: b.Cur}
+}
+
+// Pos is the character under the cursor.
+func (c CursorHover) Pos() buffer.Pos { return c.pos }
+
 // HoverReply is the language server's hover text.
 type HoverReply struct {
-	Text  string
-	Mouse *MouseHover // set when the pointer, not the cursor, asked for it
+	Text   string
+	Mouse  *MouseHover // set when the pointer, not the cursor, asked for it
+	Cursor CursorHover // where the cursor was when it asked (Mouse is nil)
 }
 
 // Take opens the popup with the reply r and the diagnostics of ds that cover
 // its place. b is the file shown (nil: none) and ds its diagnostics. A reply
-// for a place the pointer has left is dropped.
+// for a place that the pointer or the cursor that asked has left is dropped.
 func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnostic) []Outcome {
 	blank := strings.TrimSpace(r.Text) == ""
 	if m := r.Mouse; m != nil {
@@ -348,6 +368,9 @@ func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnost
 		}
 		hp.Show(r.Text, diags)
 		hp.At, hp.Word = &m.pos, m.word
+		return nil
+	}
+	if r.Cursor != AtCursor(b) {
 		return nil
 	}
 	var diags []HoverDiag

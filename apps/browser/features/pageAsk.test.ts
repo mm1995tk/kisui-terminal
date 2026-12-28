@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { askedBy, withOrigin, type PageAsk } from "./pageAsk.ts";
 
 describe("askedBy", () => {

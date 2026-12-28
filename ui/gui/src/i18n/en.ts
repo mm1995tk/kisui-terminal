@@ -174,8 +174,6 @@ export const en = {
   "basic.help": "key list",
   "basic.cancel": "cancel",
   "basic.close": "close",
-  "bookmarks.keys.delete": "delete",
-  "bookmarks.foot.selected": "Selected bookmark",
   "history.keys.paste": "paste",
   "history.keys.copy": "copy",
   "place.settings.title": "Settings",
@@ -243,18 +241,9 @@ export const en = {
   "err.cd.send": "Could not send cd to the terminal: {error}",
   "err.cd.running": "No cd: a program is running",
   "err.url.open": "Could not open the URL",
-  "err.url.scheme": "Only http and https URLs can be opened: {url}",
-  "err.url.otherMachine":
-    "A program on a remote machine can open only the localhost of its own machine: {url}",
-  "err.url.fromPage":
-    "A page cannot open the localhost of a remote machine by itself: {url} (to open it, enter it in the URL bar)",
-  "err.url.proxyMachine":
-    "This tab is recording the traffic of its own machine, so it cannot open the localhost of another machine: {url} (open it in a new tab)",
   "err.url.openWindow": "Could not open the URL in a Detached Window",
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
-  "err.browser.cookieMismatch":
-    "Some cookies copied from the external browser were not stored in the built-in browser as sent",
   "button.close": "Close",
   "download.done.title": "Downloaded",
   "download.done.text":
@@ -262,23 +251,6 @@ export const en = {
   "download.reveal": "Show the folder",
   "download.open": "Open",
   "download.failed.title": "Could not download",
-  "cannot.browser.noTab.title": "No browser tab is shown",
-  "cannot.browser.noTab.text":
-    "Show a tab with t in the leader, or open a new one with n.",
-  "cannot.browser.newTab.title": "No page is open in this tab",
-  "cannot.browser.newTab.text":
-    "This tab is still the new tab page. Open a page first.",
-  "cannot.browser.login.title": "Cannot log in from the external browser",
-  "cannot.browser.login.notAllowed":
-    "{host} is not in [gui.browser] passkey_sites. Add the site there and restart kisui-terminal to log in to it from the external browser.",
-  "cannot.browser.login.noSites":
-    "No site is in [gui.browser] passkey_sites. Add the site there and restart kisui-terminal to log in to it from the external browser.",
-  "cannot.browser.login.incognito":
-    "A private tab cannot log in from the external browser (the copied cookies would stay in the external browser).",
-  "cannot.browser.open.title": "Cannot open a tab",
-  "cannot.browser.open.text":
-    "There is no workspace. A tab opens under a workspace.",
-  "err.page.open": "Could not open the page",
   "cannot.workspace.title": "Cannot create a workspace",
   "cannot.tabMove.title": "Cannot move the tab",
   "cannot.tabMove.noTab": "This workspace has no tab to move.",
@@ -483,7 +455,6 @@ export const en = {
   "mascot.current": "(in use)",
   "mascot.rowUnusable": "Cannot be used",
   "button.cancel": "Cancel",
-  "button.cancelAlt": "Cancel",
   "addMachine.title": "Add a remote",
   "addMachine.target": "ssh destination",
   "addMachine.targetPlaceholder": "A host from ~/.ssh/config, or user@host",
@@ -592,14 +563,6 @@ export const en = {
     "Not shown this time: {machines}. kisui-terminal tries again at the next start. You can also write them in [[gui.machines]] of config.local.toml yourself.",
   "machine.move.skipped.title":
     "Some machines added in the window were not moved to config.local.toml",
-  "treeMenu.copyName": "Copy the name",
-  "treeMenu.copyRel": "Copy the relative path",
-  "treeMenu.copyAbs": "Copy the absolute path",
-  "treeMenu.newFile": "New file",
-  "treeMenu.newDir": "New folder",
-  "treeMenu.rename": "Rename",
-  "treeMenu.delete": "Delete",
-  "treeMenu.cd": "cd here in the terminal",
   "clipboardAsk.label": "Clipboard read",
   "clipboardAsk.title": "Allow reading the clipboard?",
   "clipboardAsk.text":
@@ -624,7 +587,6 @@ export const en = {
   "kindPicker.foot.kind": "Kind of workspace",
   "tabMove.foot.to": "Workspace to move the tab to",
   "mascot.foot.mascot": "Mascot",
-  "db.export.foot.format": "Format and destination",
   "switcher.label": "Switch workspace",
   "switcher.title": "Workspaces",
   "switcher.tabCount": "Tabs: {n}",
@@ -721,40 +683,6 @@ export const en = {
   "place.termWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
-  "dbWindow.label": "Result tabs of this database tab",
-  "dbWindow.list": "Result tabs",
-  "dbWindow.keys.close": "close",
-  "dbWindow.keys.view": "data / structure",
-  "dbWindow.keys.page": "page",
-  "dbWindow.keys.export": "export",
-  "dbWindow.keys.cancel": "cancel SQL",
-  "dbWindow.keys.tree": "schema tree",
-  "dbWindow.keys.refresh": "reload",
-  "dbWindow.keys.history": "history",
-  "dbWindow.keys.elevate": "elevate",
-  "dbWindow.keys.elevateEnd": "end elevation",
-  "dbWindow.foot.selected": "Selected",
-  "dbWindow.foot.tab": "This DB tab",
-  "dbPicker.keys.add": "add",
-  "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "delete",
-  "dbPicker.foot.selected": "Selected connection",
-  "dbPicker.foot.list": "Connections of this PC",
-  "dbWindow.offline": "Not connected",
-  "dbWindow.running": "Running a SQL",
-  "dbWindow.treeLoading": "Loading the schema tree…",
-  "dbWindow.treeError": "Could not read the schema tree: {error}",
-  "dbWindow.empty":
-    "There are no result tabs yet. Press {key} in the SQL input to run a SQL; its result goes to a result tab.",
-  "dbWindow.shown": "shown",
-  "dbWindow.preview": "preview",
-  "dbWindow.state.running": "Running",
-  "dbWindow.state.cancelled": "Cancelled",
-  "dbWindow.state.error": "Failed",
-  "dbWindow.state.errorCode": "Failed ({code})",
-  "dbWindow.state.none": "No result yet",
-  "dbWindow.note.noResult": "There is no result tab.",
-  "dbWindow.note.notRunning": "No SQL is running.",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
     "Opened with a in the leader while a database pane has the keys. Select a result tab, then act on it, or act on the whole tab.",
@@ -773,36 +701,6 @@ export const en = {
   "place.dbWindow.history": "Pick a SQL from this connection's history",
   "place.dbWindow.elevate": "Elevate a permission for a time",
   "place.dbWindow.elevateEnd": "End the elevated permissions now",
-  "browserWindow.label": "This browser tab",
-  "browserWindow.list": "Actions on this page",
-  "browserWindow.keys.back": "back",
-  "browserWindow.keys.forward": "forward",
-  "browserWindow.keys.reload": "reload",
-  "browserWindow.keys.stop": "stop loading",
-  "browserWindow.keys.url": "edit URL",
-  "browserWindow.keys.copyUrl": "copy URL",
-  "browserWindow.keys.external": "external browser",
-  "browserWindow.keys.login": "login",
-  "browserWindow.keys.find": "find",
-  "browserWindow.keys.zoomIn": "larger",
-  "browserWindow.keys.zoomOut": "smaller",
-  "browserWindow.keys.zoomReset": "original size",
-  "browserWindow.keys.bookmark": "bookmark",
-  "browserWindow.keys.bookmarks": "bookmarks",
-  "browserWindow.keys.devtools": "DevTools",
-  "browserWindow.foot.nav": "Navigate",
-  "browserWindow.foot.page": "This page",
-  "browserWindow.newTabTitle": "New tab",
-  "browserWindow.incognito": "Private",
-  "browserWindow.loading": "Loading {percent}%",
-  "browserWindow.loadFailed": "Could not load",
-  "browserWindow.proxy": "Recording traffic",
-  "browserWindow.zoom": "Zoom {percent}%",
-  "browserWindow.why.noPage": "No page is open in this tab yet",
-  "browserWindow.why.noBack": "Nothing to go back to",
-  "browserWindow.why.noForward": "Nothing to go forward to",
-  "browserWindow.why.notZoomed": "Already at the original size",
-  "browserWindow.why.notLoading": "The page is not loading",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
     "Opened with a in the leader while a browser pane has the keys. Shows the state of the page; select an action and press Enter, or press its key.",
@@ -817,22 +715,6 @@ export const en = {
   "kindPicker.browser": "Browser",
   "deleteDialog.title": "Delete {path}?",
   "deleteDialog.yes": "Delete",
-  "newTab.name": "New tab",
-  "newTab.title": "New tab",
-  "newTab.incognito": "New private tab",
-  "newTab.incognito.note":
-    "Pages opened in this tab leave no login or data on disk.",
-  "newTab.search": "Search or enter a URL",
-  "newTab.hint":
-    "Enter opens (a URL, or a Google search), or opens / closes a folder · ↓ ↑ (Ctrl+J/K) pick a bookmark · typing filters bookmarks",
-  "newTab.bookmarks": "Bookmarks",
-  "newTab.empty.none":
-    "No bookmarks yet. Add a page you are viewing with {leader} a b.",
-  "urlBar.label": "Address bar",
-  "urlBar.loading": "Loading",
-  "urlBar.placeholder": "Search or type a URL",
-  "urlBar.invalid":
-    "Only http and https URLs can be opened (not ones with a user name or password)",
   "rename.name": "Name",
   "rename.placeholder": "If empty: {fallback}",
   "err.session.notConnected": "Not connected to {machine}",
@@ -933,35 +815,6 @@ export const en = {
     "A pane of {from} may show a tab, or move one to another workspace, only while the keys of the window are on a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would go to another place. Ask the user to show the tab.",
   "tabCli.err.sameWorkspace":
     'The tab "{tab}" is already in the workspace "{workspace}"',
-  "dbCli.err.notDb":
-    'The tab "{tab}" is not a database tab (kisui tab list prints the kind of each tab)',
-  "dbCli.err.reach":
-    "A pane of {from} may open a database tab only while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Ask the user to open it.",
-  "dbCli.err.askEach":
-    "A pane of this computer is set to ask the person every time, so a remote machine may not read the result or the history of a database tab of this computer. Ask the user to do it in the window.",
-  "dbCli.err.agentNone":
-    "The permission of a coding agent on this connection does not allow running SQL (RUN is none in kisui db connections), so the result and the history of this tab are not given. The result and the history are what the person ran with the permission of the person.",
-  "dbCli.err.agentUser":
-    "The coding agent logs in to this connection as another database user (agent-user), so the result and the history of this tab are not given: the person ran them as the user of the connection, and may have read rows that the agent's user may not.",
-  "dbCli.err.noOwnWorkspace":
-    "The workspace of this pane was not found. Point at a workspace with --workspace.",
-  "dbCli.err.running":
-    "A statement is running in this database tab. Run the command again when it ends.",
-  "dbCli.err.noResult": "This database tab has no result tab to close.",
-  "browserCli.err.disabled":
-    "The built-in browser is off, so there are no browser tabs. The user turns it on with enabled = true under [gui.browser] in the config file of the computer the window runs on, and starts kisui-terminal again.",
-  "browserCli.err.reach":
-    "A pane of {from} may use the browser tabs of the computer the window runs on only while the person at the window allows {from}: in the machine dialog, choose {from} and press p. Ask the user.",
-  "browserCli.err.askEach":
-    "A pane of this computer is set to ask the person every time, so a remote machine may not open a URL, the external browser, DevTools or a login in the browser of this computer, or read from it (the URL of a page, a find, the bookmarks). Ask the user to do it in the window.",
-  "browserCli.err.notBrowser":
-    'The tab "{tab}" is not a browser tab (kisui tab list prints the kind of each tab)',
-  "browserCli.err.noView":
-    'The tab "{tab}" has no page yet: the window has not shown it since it started (a page is made when the tab is first shown), or it is still opening. Ask the user to show the tab (kisui tab show), then try again.',
-  "browserCli.err.noWorkspace":
-    "The workspace of this pane is not in the window, so a browser tab cannot be added to it.",
-  "browserCli.err.url":
-    'Only an http or https URL with a host (no user name or password, at most 4096 bytes) can be opened: "{url}"',
   "wsCli.err.noWorkspace":
     'No workspace has the id or the name "{name}" (kisui workspace list prints the workspaces)',
   "wsCli.err.noWorkspaceReach":
@@ -1032,32 +885,8 @@ export const en = {
   "paneOpen.err.exists":
     'A workspace named "{name}" already exists (drop --new to add the tab to it)',
   "err.session.noKisui": "kisui is not on {machine} (it was not installed)",
-  "file.pdfUnsupported": "This environment's WebView cannot show PDFs ({path})",
-  "file.imageUnsupported":
-    "This image cannot be shown (the format is not supported)",
-  "file.kind.video": "video",
-  "file.kind.image": "image",
-  "file.kind.pdf": "PDF",
-  "file.kind.text": "text",
-  "file.kind.other": "file",
-  "file.closePane": "Close the {what} pane",
-  "file.loading": "Fetching the {what}… {percent}%",
-  "file.tooLarge":
-    "The {what} is too large to open ({size}; the limit is {max})",
-  "file.fetchFailed": "Could not fetch the {what}: {reason}",
-  "file.wrongType":
-    "Cannot open the {what}: the file is not of a type this pane shows ({path})",
   "app.failed": "{app} stopped unexpectedly.",
-  "editor.label": "Editor",
-  "editor.popup": "Editor popup",
-  "editor.version":
-    "The editor on this machine is a different version from this app. Update kisui on the machine, then close this pane and open the file again.",
-  "editor.reconnecting": "Reconnecting…",
   "button.restartApp": "Restart",
-  "video.closePane": "Close the video pane",
-  "video.unsupported":
-    "This video cannot be played (the format is not supported)",
-  "video.loading": "Fetching the video… {percent}%",
   "update.label": "New version",
   "update.title": "Version {version} is available",
   "update.text":
@@ -1070,40 +899,6 @@ export const en = {
   "askpass.prompt": "Text from ssh (the server you connect to can choose it)",
   "askpass.reveal": "Show what you type (type yes / no for the host key check)",
   "askpass.cancel": "Cancel",
-  "browser.opening": "Opening {url}…",
-  "browser.failed":
-    "Could not open {url}. You can edit the URL with a u in the leader.",
-  "browser.hidden":
-    "The page is hidden while a dialog, notice or guide is shown",
-  "browser.tooLow":
-    "The pane is too low to show the page. Make the pane taller to see it",
-  "browser.detached": "This page is shown in a Detached Window",
-  "pageAsk.asks": "{from} asks:",
-  "pageAsk.says": "{from} says:",
-  "pageAsk.unknown": "This page",
-  "pageAsk.input": "Answer to the page",
-  "pageAsk.ok": "OK",
-  "pageAsk.block": "Stop questions",
-  "browser.loadFailed.title": "Could not open this page",
-  "browser.loadFailed.retry": "Try again",
-  "browser.loadFailed.certNote":
-    "kisui-terminal does not open a page whose certificate it cannot trust, and there is no way to open it anyway.",
-  "browser.loadFailed.cert-untrusted":
-    "The certificate of the site is not trusted (self-signed, issued by an unknown authority, or issued for another name).",
-  "browser.loadFailed.cert-expired": "The certificate of the site has expired.",
-  "browser.loadFailed.cert-not-yet-valid":
-    "The certificate of the site is not valid yet. Check the clock of this computer.",
-  "browser.loadFailed.cert-name":
-    "The certificate of the site was issued for a different name than the one you opened.",
-  "browser.loadFailed.cert-other":
-    "A secure connection to the site could not be made (a problem with its certificate).",
-  "browser.loadFailed.host-not-found": "The name of the server was not found.",
-  "browser.loadFailed.refused": "The server refused the connection.",
-  "browser.loadFailed.timed-out": "The server did not answer in time.",
-  "browser.loadFailed.offline":
-    "This computer is not connected to the network.",
-  "browser.loadFailed.lost": "The connection was cut while loading.",
-  "browser.loadFailed.other": "The page could not be loaded.",
   "mascot.err.noneTitle": "No character is chosen",
   "mascot.err.noneText":
     "Choose the character to use with c → s in the leader.",
@@ -1136,41 +931,9 @@ export const en = {
   "configError.hint": "Fix it, then start kisui-terminal again.",
   "sidebar.noFolder": "(no folder yet)",
   "sidebar.noGit": "no git",
-  "terminal.commandExited":
-    "[The command or shell has exited. Press Enter to open a shell]",
-  "terminal.drop.failed": "Could not hand the file to the terminal",
-  "terminal.drop.folder": "A folder cannot be handed over. Drop files.",
-  "terminal.drop.tooLarge": "{name} is too large (at most {max} MB each)",
-  "terminal.drop.oldServe":
-    "The kisui serve on this machine is an older version that cannot take files. It can once it is replaced with the version of kisui-terminal.",
   "toast.copied": "Copied",
   "toast.workspaceContext.added": "Added to the Workspace context: {what}",
   "toast.workspaceContext.had": "Already in the Workspace context: {what}",
-  "toast.bookmarked": "Bookmarked",
-  "toast.browser.login":
-    "Opened in the external browser. After you log in, press the button of the kisui-terminal extension",
-  "toast.bookmarks.firefoxKept":
-    "Bookmarks from Firefox cannot be deleted here (delete them in Firefox)",
-  "bookmarks.title": "Bookmarks",
-  "bookmarks.filter": "Filter bookmarks",
-  "bookmarks.filterPlaceholder": "Type to filter by title or URL",
-  "bookmarks.list": "Bookmarks",
-  "bookmarks.firefox": "Firefox",
-  "bookmarks.root.toolbar": "Bookmarks Toolbar",
-  "bookmarks.root.menu": "Bookmarks Menu",
-  "bookmarks.root.unfiled": "Other Bookmarks",
-  "bookmarks.root.mobile": "Mobile Bookmarks",
-  "bookmarks.empty.loading": "Loading…",
-  "bookmarks.empty.failed": "Could not read the bookmarks",
-  "bookmarks.empty.none":
-    "No bookmarks yet. Add the page you are viewing with {leader} a b.",
-  "bookmarks.empty.noMatch": "Nothing matches",
-  "err.bookmarks.read": "Could not read your own bookmarks",
-  "err.bookmarks.firefox":
-    "Could not read the Firefox bookmarks: {reason} ({path})",
-  "err.bookmarks.firefoxPermission":
-    "Could not read the Firefox bookmarks: {reason} ({path}). Add kisui-terminal in System Settings > Privacy & Security > Full Disk Access.",
-  "err.bookmarks.save": "Could not save the bookmarks",
   // Workspace context（#607）
   "leader.workspaceContext": "Workspace context",
   "leader.workspaceContext.addCurrent":
@@ -1332,11 +1095,6 @@ export const en = {
     "{dir} is not a folder on that machine, so the terminal tab was not opened",
   "err.term.dirForm":
     "{dir} is not a path that can be opened on that machine (an absolute path, ~ or ~/…), so the terminal tab was not opened",
-  "err.devtools": "Could not open DevTools",
-  "find.label": "Find in page",
-  "find.placeholder": "Find in page",
-  "find.notFound": "Not found",
-  "find.hint": "Enter next · Shift+Enter previous · Esc close",
   "keyspec.err": "Cannot read the key: {key}",
   "machineDialog.countdownSep": " · ",
   "boot.error": "Could not load the terminal component (coneko-term): {error}",
@@ -1390,18 +1148,8 @@ export const en = {
     "Sort by the column of the selected cell (each press: ascending, descending, none)",
   "place.dbResult.step":
     "Show the next or previous result tab (also on the row of result tabs above the result, where ← → work too)",
-  "cannot.db.title": "Cannot open a database tab",
-  "cannot.dbSchema.title": "Cannot choose a default schema",
-  "cannot.dbSchema.oldServe":
-    "The kisui serve of this machine is an older version that does not know default schemas (it would ignore the choice and run in the default schema of the database). Choose it after it is replaced by the version of kisui-terminal.",
-  "cannot.dbSchema.dropped":
-    "The default schema chosen for this connection ({schema}) was dropped, because the kisui serve of this machine is now an older version that does not know default schemas (it would ignore the choice and run in the default schema of the database).",
-  "cannot.dbSchema.droppedNotRun":
-    "The default schema chosen for this connection ({schema}) was dropped and the SQL was not run, because the kisui serve of this machine is now an older version that does not know default schemas (it would ignore the choice and run in the default schema of the database). Run again to run in the default schema of the database.",
   "leader.db.tree": "Move the keys to the schema tree in the sidebar",
   "leader.db.refresh": "Reload the schema tree",
-  "cannot.dbTree.title": "No database tab is shown",
-  "cannot.dbTree.text": "Show a database tab first.",
   "place.dbTree.title": "Schema tree of a database tab",
   "place.dbTree.lead":
     "Keys in the schema tree in the sidebar, which is there while a database tab is shown. Choosing a table runs SELECT * on it (first 100 rows).",
@@ -1413,221 +1161,7 @@ export const en = {
   "place.dbTree.schema":
     "Choose the default schema of the connection (the list opens in place: type to filter, ↓ ↑ choose, Enter makes it the default, Esc closes)",
   "place.dbTree.back": "Back to the SQL input",
-  "db.tree.label": "Schemas and tables",
-  "db.tree.keys.enter": "open",
-  "db.tree.keys.filter": "filter",
-  "db.tree.keys.schema": "schema",
-  "db.tree.keys.back": "back to SQL",
-  "db.tree.filter.placeholder": "Filter tables",
-  "db.tree.filter.label": "Filter the tables by name",
-  "db.tree.noMatch": "No tables match",
-  "db.tree.reload": "Reload",
-  "db.tree.loading": "Loading the schemas…",
-  "db.tree.empty": "No schemas",
-  "db.tree.view": "view",
-  "db.tree.defaultBadge": "default",
-  "db.tree.schema.label": "Default schema",
-  "db.tree.schema.hint":
-    "Default schema ( s ): tables named without a schema are looked for in this schema. Kept for this connection.",
-  "db.tree.schema.dbDefault": "(default of the database)",
-  "db.schemaPicker.filter": "Filter the schemas",
-  "db.schemaPicker.list": "Schemas",
-  "db.schemaPicker.current": "current",
-  "db.schemaPicker.noMatch": "No schemas match",
-  "db.tree.noTables": "No tables in this schema",
-  "db.tree.otherSchemas": "Other schemas",
-  "db.tree.truncated": "The list is cut because there are too many columns.",
-  "db.tree.passwordCancelled":
-    "The list was not loaded because the password was not given. Press Reload to try again.",
-  "db.tree.passwordNeeded":
-    "The list is not loaded yet because it needs a password. Go to this database pane or press Reload to be asked for it.",
-  "cannot.db.noWorkspace": "There is no workspace to open it in.",
-  "db.picker.label": "Database connections",
-  "db.picker.title": "Choose a connection",
-  "db.picker.loading": "Asking the machines…",
-  "db.picker.empty": "No connections",
-  "db.picker.emptyHint":
-    "Write them under [[db.connections]] in config.toml on the machine that should connect.",
-  "db.picker.readOnly": "read-only",
-  "db.picker.problem": "{machine}: {problem}",
-  "db.picker.failed": "{machine}: could not get the connections ({error})",
-  "dbConn.title.add": "Add a connection",
-  "dbConn.title.edit": "Edit connection",
-  "dbConn.save": "Save",
-  "dbConn.lead":
-    "This is written to config.local.toml of this PC (not to config.toml). The password is not written: it is asked when you connect. Write variants and permissions in the settings file.",
-  "dbConn.removeVariants": "All the variants of {name} are deleted together. ",
-  "dbConn.removeLead":
-    "It is deleted from config.local.toml of this PC. DB tabs open on it can no longer run SQL.",
-  "dbConn.removeLeadOverride":
-    "It is deleted from config.local.toml of this PC. It goes back to the connection of the same name in config.toml.",
-  "dbConn.mark.local": "in config.local.toml",
-  "dbConn.field.name": "Name",
-  "dbConn.field.kind": "Kind",
-  "dbConn.field.host": "Host",
-  "dbConn.field.port": "Port",
-  "dbConn.field.user": "User",
-  "dbConn.field.database": "Database",
-  "dbConn.field.tls": "TLS",
-  "dbConn.field.tlsCa": "Certificate authority (PEM file)",
-  "dbConn.field.readOnly":
-    "Read only: run every statement in a read-only transaction",
-  "dbConn.placeholder.host": "localhost, or a socket such as /run/postgresql",
-  "dbConn.placeholder.port": "the default of the kind (5432 / 3306)",
-  "dbConn.placeholder.database":
-    "empty: PostgreSQL opens the one named like the user, MySQL selects none",
-  "dbConn.placeholder.tlsCa":
-    "an absolute path or ~/…; empty: the authorities of the OS",
-  "dbConn.tls.prefer":
-    "prefer: TLS when offered, without checking the certificate",
-  "dbConn.tls.disable": "disable: never TLS",
-  "dbConn.tls.require": "require: always TLS, without checking the certificate",
-  "dbConn.tls.verify": "verify: always TLS, and check the certificate",
-  "dbConn.note.fileOnly":
-    "This connection has keys or values the window does not edit (variants, permissions, a password, a key the window does not know, or a value of another type). Edit it in config.local.toml; you can remove it here.",
-  "dbConn.note.fixed":
-    "This connection is written in config.toml, which the window does not change. Edit config.toml.",
-  "dbConn.note.remote":
-    "This connection is in the settings of that machine. The window only writes the settings of this PC: edit config.local.toml on that machine.",
-  "dbConn.note.unknown":
-    "The settings of this PC could not be read, so this connection cannot be changed here.",
-  "dbConn.note.listFailed": "Could not read the settings of this PC: {error}",
-  "dbConn.err.problem": "{key}: {why}",
-  "dbConn.err.required": "is required",
-  "dbConn.err.string": "must be a string",
-  "dbConn.err.int": "must be an integer",
-  "dbConn.err.bool": "must be true or false",
-  "dbConn.err.control": "must not have a control character",
-  "dbConn.err.toolong": "must be {arg} characters or fewer",
-  "dbConn.err.port": "must be from 1 to 65535",
-  "dbConn.err.oneof":
-    "is not valid, or this version of kisui cannot use it. It must be one of: {arg}",
-  "dbConn.err.abspath": "must be an absolute path, or start with ~",
-  "dbConn.err.tlssocket":
-    "a Unix socket (a host that starts with /) carries no TLS, so this must be one of: {arg}",
-  "dbConn.err.tlsca":
-    'is only used to check the certificate: choose the TLS "{arg}"',
-  "dbConn.err.password":
-    "a password is not written in the settings. Remove this key in config.local.toml, and type the password when asked",
-  "dbConn.err.unknown": "is not a key of a connection. The keys are: {arg}",
-  "dbConn.err.fileonly":
-    "the window does not edit this key. Edit this connection in config.local.toml",
-  "dbConn.err.hosturl":
-    "write only a host name, an address or a socket here, not a URL, user@host or a connection string (a password in it would be written to the file)",
-  "dbConn.err.url":
-    "write the value itself here, not a URL (a password in it would be written to the file)",
-  "dbConn.err.exists": "{name} is already in config.local.toml",
-  "dbConn.err.missing": "{name} is not in config.local.toml",
-  "dbConn.err.fixed":
-    "{name} is a connection of config.toml, which the window does not change. Choose another name, or edit config.toml",
-  "dbConn.err.failed": "Could not write config.local.toml: {error}",
-  "db.err.noConnection":
-    "This connection is no longer in the settings of its machine.",
-  "db.err.busy":
-    "Too many statements are running on this machine. Run it again when one ends.",
-  "db.err.disconnected": "Not connected to {machine}.",
-  "db.err.noDb":
-    "kisui serve on {machine} is too old to use databases. Reconnect to update it.",
-  "db.err.noDbShort": "this kisui serve is too old to use databases",
-  "db.err.password": "The password was not accepted.",
-  "db.err.denied":
-    "The permission of this connection does not allow running SQL here. It is set in the settings of its machine (human-permission).",
-  "db.err.loginClosed":
-    "This statement was not run: the login that held the values of your SET was closed. Run the SET again first.",
-  "db.elapsed.ms": "{n} ms",
-  "db.elapsed.s": "{n} s",
-  "db.summary.rows": "{n} rows",
-  "db.summary.truncated": "the rows after these were not read",
-  "db.summary.affected": "{n} rows changed",
-  "db.summary.done": "done",
-  "db.summary.truncatedCells": "some long values are cut",
-  "db.summary.range": "rows {from}–{to}",
-  "db.summary.more": "more rows on the next page",
-  "db.unrun.name": "unexecuted SQL",
-  "db.unrun": "SQL that has not been run",
-  "db.detachedCopyFailed":
-    "Could not copy. Move the tab back to the Main Window to copy.",
-  "db.view.label": "Database tab: {connection}",
-  "db.view.sql": "SQL",
-  "db.view.sqlResize": "Drag to change the height of the SQL input",
-  "db.view.placeholder":
-    "Type SQL and press {key} to run the selection, or the statement at the cursor",
-  "db.view.run": "Run",
-  "db.view.cancel": "Cancel",
-  "db.view.running": "Running…",
-  "db.view.cancelled": "Cancelled.",
-  "db.view.empty": "Run SQL to see the result here.",
-  "db.view.noRows": "No rows.",
-  "db.view.sqlState": "SQLSTATE {code}",
-  "db.view.result": "Result",
-  "db.view.results": "Result tabs",
-  "db.view.closeResult": "Close the result tab: {sql}",
-  "db.view.noTable": "This statement returns no rows.",
-  "db.view.pages": "Pages of the result",
-  "db.view.prevPage": "Previous",
-  "db.view.nextPage": "Next",
-  "db.view.switch": "What the result area shows",
-  "db.view.data": "Data",
-  "db.view.structure": "Structure",
-  "db.complete.keys.select": "select",
-  "db.complete.keys.close": "close",
-  "db.complete.kind.table": "table",
-  "db.complete.kind.column": "column",
-  "db.complete.kind.keyword": "keyword",
-  "db.structure.label": "Structure of {table}",
-  "db.structure.loading": "Loading the structure…",
-  "db.structure.oldServe":
-    "The kisui serve of this machine is an older version that cannot show the structure of a table. It can after it is replaced by the version of kisui-terminal.",
-  "db.structure.truncated": "Some lists are cut because they are too long.",
-  "db.structure.columns": "Columns",
-  "db.structure.indexes": "Indexes",
-  "db.structure.foreignKeys": "Foreign keys",
-  "db.structure.none": "None.",
-  "db.structure.name": "Name",
-  "db.structure.type": "Type",
-  "db.structure.nullable": "Nullable",
-  "db.structure.default": "Default",
-  "db.structure.keys": "Columns",
-  "db.structure.kind": "Kind",
-  "db.structure.method": "Method",
-  "db.structure.references": "References",
-  "db.structure.onUpdate": "On update",
-  "db.structure.onDelete": "On delete",
-  "db.structure.yes": "YES",
-  "db.structure.no": "NO",
-  "db.structure.primary": "PRIMARY KEY",
-  "db.structure.unique": "UNIQUE",
   "leader.db.view": "Switch the result area between Data and Structure",
-  "cannot.dbView.title": "No table is chosen",
-  "cannot.dbView.text":
-    "The result tab that is shown was not opened by choosing a table. Choose a table in the schema tree in the sidebar first. Data and Structure are for that table.",
-  "db.password.label": "Database password",
-  "db.password.missing": "Password for {connection} on {machine}",
-  "db.password.rejected":
-    "The database refused the password for {connection} on {machine}. Type it again.",
-  "db.password.rejectedKeychain":
-    "The database refused the password found in the keychain for {connection} on {machine}. Type the password to use instead.",
-  "db.password.rejectedFile":
-    "The database refused the password found in ~/.pgpass or ~/.my.cnf for {connection} on {machine}. Type the password to use instead.",
-  "db.password.note":
-    "It is not written to any file. After the login works, this window and kisui serve on that machine keep it in memory until you close the window.",
-  "db.password.reveal": "Show the password",
-  "db.password.ok": "Run",
-  // ---- コーディングエージェントが入力欄に SQL を書く頼み（kisui db propose。#382）----
-  "db.propose.label": "SQL from a coding agent",
-  "db.propose.title": "Replace the SQL in the input of {connection}?",
-  "db.propose.text":
-    "A coding agent wants to write SQL into the input of the database tab of {connection} on {machine}. The SQL in the input now would be lost. Nothing is run either way.",
-  "db.propose.new": "From the agent",
-  "db.propose.current": "In the input now",
-  "db.propose.yes": "Replace",
-  "db.propose.written":
-    "A coding agent wrote SQL into the input of {connection} ({machine})",
-  "db.propose.err.noWorkspace":
-    "the window has no workspace to open a database tab in",
-  "db.propose.err.closed":
-    "the database tab was closed before the SQL was written",
-  "db.propose.err.withdrawn": "the request was withdrawn",
   // ---- DB のタブの、結果の書き出しとクエリの履歴（#349）----
   "leader.db.export": "Export the result (CSV, TSV or JSON)",
   "leader.db.history": "Pick a SQL from this connection's history",
@@ -1638,71 +1172,10 @@ export const en = {
   "leader.db.closeResult": "Close the result tab that is shown",
   "leader.db.elevate": "Elevate a permission for a time",
   "leader.db.elevateEnd": "End the elevated permissions now",
-  "cannot.dbElevate.title": "Cannot elevate the permission",
-  "cannot.dbElevate.old":
-    "The kisui serve of this machine is older and cannot elevate a permission. Reconnecting brings the new version.",
-  "cannot.dbElevate.none":
-    "No permission of this connection can be elevated. To allow it, write elevate-to and elevate-max in the permission ([db.permissions]) in the settings of its machine.",
-  "cannot.dbElevateEnd.title": "Nothing to end",
-  "cannot.dbElevateEnd.none":
-    "No permission of this connection is elevated now.",
-  "db.elevate.label": "Elevate a permission",
-  "db.elevate.title": "Elevate a permission of {connection} for a time",
-  "db.elevate.text":
-    "After the time, the permission goes back to what the settings say. It also goes back when kisui serve stops or is replaced by a new version.",
-  "db.elevate.loading": "Loading",
-  "db.elevate.list": "The permission to elevate",
-  "db.elevate.row.human": "Your permission",
-  "db.elevate.row.agent": "The coding agent's permission",
-  "db.elevate.row.detail": "{from} → {to} (runs: {run})",
-  "db.elevate.row.on": "elevated ({time} left)",
-  "db.elevate.row.max": "at most {max}",
-  "db.elevate.time": "For how long (written like 30m, 1h or 1h30m)",
-  "db.elevate.timePlaceholder": "30m",
-  "db.elevate.do": "Elevate",
-  "db.elevate.human": "your permission",
-  "db.elevate.agent": "the agent's permission",
-  "db.elevate.and": " and ",
-  "db.elevate.badge": "Elevated: {who} → {permission} ({time} left)",
-  "db.elevate.done": "Elevated {who} to {permission} for {time}",
-  "db.elevate.ended": "Ended the elevation of {who}",
-  "db.elevate.err.overMax": "At most {max} at a time.",
-  "db.elevate.err.notElevatable":
-    "The settings do not allow elevating this permission.",
-  "db.elevate.err.time":
-    "Write the time with numbers and h, m, s: 30m, 1h or 1h30m.",
-  "cannot.dbPage.title": "Cannot change the page",
-  "cannot.dbPage.none":
-    "This result has no other pages. Only a SELECT that gives more rows than one page (1000) is paged.",
-  "cannot.dbPage.noNext": "This is the last page of the result.",
-  "cannot.dbPage.noPrev": "This is the first page of the result.",
-  "cannot.dbExport.title": "Nothing to export",
-  "cannot.dbExport.text":
-    "Run SQL that returns rows in this database tab first.",
-  "db.export.label": "Export the result",
-  "db.export.title": "Export the result ({n} rows)",
-  "db.export.clipboard": "Copy to the clipboard",
-  "db.export.file": "Save to a file…",
-  "db.export.saved": "Saved to {path}",
-  "db.export.failed": "Could not save the file",
-  "db.export.truncated":
-    "The rows after these were not read, so they are not in the export.",
-  "db.export.truncatedCells": "Some long values are cut in the export.",
   "place.dbHistory.title": "SQL history of a database tab",
   "place.dbHistory.lead":
     "Keys in the history dialog. Type to filter. Only this connection's history is shown.",
   "place.dbHistory.choose": "Put the selected SQL in the input (it is not run)",
-  "db.history.label": "SQL history",
-  "db.history.title": "SQL history of {connection}",
-  "db.history.filter": "Filter the history",
-  "db.history.filterPlaceholder": "Type to filter",
-  "db.history.list": "History",
-  "db.history.use": "put in the input",
-  "db.history.failedMark": "failed",
-  "db.history.agentMark": "agent",
-  "db.history.empty.loading": "Loading",
-  "db.history.empty.none": "There is no history for this connection yet",
-  "db.history.empty.noMatch": "Nothing matches",
   // プロキシのパネル（#409）
   "leader.proxy.group": "Proxy",
   "leader.proxy.panel":

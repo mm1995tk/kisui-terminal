@@ -18,7 +18,7 @@ import {
   untrack,
 } from "solid-js";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { samePlace } from "../features/placement.ts";
 import { nothingFocused, pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
 import type { InterceptKey } from "#gui/features/commands/commands.ts";

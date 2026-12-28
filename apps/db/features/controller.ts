@@ -13,7 +13,7 @@
 // - パスワードは、kisui serve が password_required を返したら画面で聞き、その要求に付けて送る。ログインが通ったものは、
 //   kisui serve が覚え（Window がつながっている間だけ）、Window も、閉じるまでメモリにだけ覚える（passwords.ts。localStorage などには
 //   書かない）。つなぎ直したら、覚えているものを kisui serve に渡し直す（db.remember）。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createEffect, createMemo, createSignal, on, untrack } from "solid-js";
 
 import {

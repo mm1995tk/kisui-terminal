@@ -37,6 +37,7 @@ let
       ../../ui-kit
       # Tab に並べる App（apps/db と apps/media と apps/terminal は、裏の処理の Go のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
       ../../apps/architecture.test.ts
+      ../../apps/i18n.test.ts
       ../../apps/testFiles.ts
       ../../apps/browser
       (fs.fileFilter (f: !f.hasExt "go") ../../apps/db)

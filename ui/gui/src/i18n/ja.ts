@@ -175,8 +175,6 @@ export const ja: Record<Key, string> = {
   "basic.help": "key list",
   "basic.cancel": "cancel",
   "basic.close": "close",
-  "bookmarks.keys.delete": "delete",
-  "bookmarks.foot.selected": "選んでいるブックマーク",
   "history.keys.paste": "paste",
   "history.keys.copy": "copy",
   "place.settings.title": "Settings",
@@ -245,18 +243,9 @@ export const ja: Record<Key, string> = {
   "err.cd.send": "ターミナルに cd を送れませんでした: {error}",
   "err.cd.running": "cd しません：プログラムの実行中",
   "err.url.open": "URL を開けませんでした",
-  "err.url.scheme": "開けるのは http と https の URL だけです: {url}",
-  "err.url.otherMachine":
-    "リモートのマシンのプログラムが開けるのは、そのマシンの localhost だけです: {url}",
-  "err.url.fromPage":
-    "ページの中からは、リモートのマシンの localhost を開けません: {url}（開くなら、URL バーに入れてください）",
-  "err.url.proxyMachine":
-    "このタブは自分のマシンの通信を記録しているので、ほかのマシンの localhost は開けません: {url}（新しいタブで開いてください）",
   "err.url.openWindow": "URL を Detached Window で開けませんでした",
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
-  "err.browser.cookieMismatch":
-    "外のブラウザから写した Cookie の一部が、届いたとおりの属性で内蔵ブラウザに入りませんでした",
   "button.close": "Close",
   "download.done.title": "ダウンロードしました",
   "download.done.text":
@@ -264,23 +253,6 @@ export const ja: Record<Key, string> = {
   "download.reveal": "Show the folder",
   "download.open": "Open",
   "download.failed.title": "ダウンロードできませんでした",
-  "cannot.browser.noTab.title": "ブラウザのタブを出していません",
-  "cannot.browser.noTab.text":
-    "リーダーの t でタブを出すか、n で新しいタブを開いてください。",
-  "cannot.browser.newTab.title": "このタブにはまだページがありません",
-  "cannot.browser.newTab.text":
-    "新しいタブのページのままです。先にページを開いてください。",
-  "cannot.browser.login.title": "外のブラウザでログインできません",
-  "cannot.browser.login.notAllowed":
-    "{host} は [gui.browser] passkey_sites にありません。外のブラウザでログインするには、そこにサイトを書いて kisui-terminal を起動し直してください。",
-  "cannot.browser.login.noSites":
-    "[gui.browser] passkey_sites にサイトがありません。外のブラウザでログインするには、そこにサイトを書いて kisui-terminal を起動し直してください。",
-  "cannot.browser.login.incognito":
-    "シークレットのタブでは、外のブラウザでログインできません（写した Cookie が外のブラウザに残るため）。",
-  "cannot.browser.open.title": "タブを開けません",
-  "cannot.browser.open.text":
-    "ワークスペースがありません。タブはワークスペースの下に開きます。",
-  "err.page.open": "ページを開けませんでした",
   "cannot.workspace.title": "ワークスペースを作れません",
   "cannot.tabMove.title": "タブを移せません",
   "cannot.tabMove.noTab": "このワークスペースには、移すタブがありません。",
@@ -484,7 +456,6 @@ export const ja: Record<Key, string> = {
   "mascot.current": "（使用中）",
   "mascot.rowUnusable": "使えません",
   "button.cancel": "Cancel",
-  "button.cancelAlt": "Cancel",
   "addMachine.title": "Add a remote",
   "addMachine.target": "ssh の行き先",
   "addMachine.targetPlaceholder": "~/.ssh/config のホスト、または user@host",
@@ -591,14 +562,6 @@ export const ja: Record<Key, string> = {
     "今回は出していません：{machines}。次に起動したときに、また移します。config.local.toml の [[gui.machines]] に自分で書いてもかまいません。",
   "machine.move.skipped.title":
     "ウィンドウで足したマシンのうち、config.local.toml に移さなかったものがあります",
-  "treeMenu.copyName": "Copy the name",
-  "treeMenu.copyRel": "Copy the relative path",
-  "treeMenu.copyAbs": "Copy the absolute path",
-  "treeMenu.newFile": "New file",
-  "treeMenu.newDir": "New folder",
-  "treeMenu.rename": "Rename",
-  "treeMenu.delete": "Delete",
-  "treeMenu.cd": "cd here in the terminal",
   "clipboardAsk.label": "クリップボードの読み取り",
   "clipboardAsk.title": "Allow reading the clipboard?",
   "clipboardAsk.text":
@@ -623,7 +586,6 @@ export const ja: Record<Key, string> = {
   "kindPicker.foot.kind": "作るワークスペースの種類",
   "tabMove.foot.to": "タブを移す先のワークスペース",
   "mascot.foot.mascot": "キャラクター",
-  "db.export.foot.format": "書き出す形と先",
   "switcher.label": "ワークスペースを切り替える",
   "switcher.title": "Workspaces",
   "switcher.tabCount": "タブ {n} 個",
@@ -720,40 +682,6 @@ export const ja: Record<Key, string> = {
   "place.termWindow.detach":
     "Move this tab to a Detached Window / back to the Main Window",
   "place.termWindow.resize": "Close the dialog and enter resize mode",
-  "dbWindow.label": "この DB のタブの結果のタブ",
-  "dbWindow.list": "結果のタブ",
-  "dbWindow.keys.close": "close",
-  "dbWindow.keys.view": "data / structure",
-  "dbWindow.keys.page": "page",
-  "dbWindow.keys.export": "export",
-  "dbWindow.keys.cancel": "cancel SQL",
-  "dbWindow.keys.tree": "schema tree",
-  "dbWindow.keys.refresh": "reload",
-  "dbWindow.keys.history": "history",
-  "dbWindow.keys.elevate": "elevate",
-  "dbWindow.keys.elevateEnd": "end elevation",
-  "dbWindow.foot.selected": "選んでいるタブ",
-  "dbWindow.foot.tab": "この DB のタブ",
-  "dbPicker.keys.add": "add",
-  "dbPicker.keys.edit": "edit",
-  "dbPicker.keys.remove": "delete",
-  "dbPicker.foot.selected": "選んでいる接続",
-  "dbPicker.foot.list": "この PC の接続",
-  "dbWindow.offline": "つながっていません",
-  "dbWindow.running": "SQL を実行しています",
-  "dbWindow.treeLoading": "スキーマの木を読み込んでいます…",
-  "dbWindow.treeError": "スキーマの木を読めませんでした：{error}",
-  "dbWindow.empty":
-    "結果のタブはまだありません。SQL の入力欄で {key} を押して実行すると、結果のタブに出ます。",
-  "dbWindow.shown": "出している",
-  "dbWindow.preview": "仮",
-  "dbWindow.state.running": "実行中",
-  "dbWindow.state.cancelled": "取り消した",
-  "dbWindow.state.error": "失敗",
-  "dbWindow.state.errorCode": "失敗（{code}）",
-  "dbWindow.state.none": "まだ結果がありません",
-  "dbWindow.note.noResult": "結果のタブがありません。",
-  "dbWindow.note.notRunning": "実行している SQL はありません。",
   "place.dbWindow.title": "Database tab dialog",
   "place.dbWindow.lead":
     "DB のペインにキーがあるときに、リーダーの a で開きます。結果のタブを選んでから操作するか、タブ全体に操作します。",
@@ -772,36 +700,6 @@ export const ja: Record<Key, string> = {
   "place.dbWindow.history": "Pick a SQL from this connection's history",
   "place.dbWindow.elevate": "Elevate a permission for a time",
   "place.dbWindow.elevateEnd": "End the elevated permissions now",
-  "browserWindow.label": "このブラウザのタブ",
-  "browserWindow.list": "このページへの操作",
-  "browserWindow.keys.back": "back",
-  "browserWindow.keys.forward": "forward",
-  "browserWindow.keys.reload": "reload",
-  "browserWindow.keys.stop": "stop loading",
-  "browserWindow.keys.url": "edit URL",
-  "browserWindow.keys.copyUrl": "copy URL",
-  "browserWindow.keys.external": "external browser",
-  "browserWindow.keys.login": "login",
-  "browserWindow.keys.find": "find",
-  "browserWindow.keys.zoomIn": "larger",
-  "browserWindow.keys.zoomOut": "smaller",
-  "browserWindow.keys.zoomReset": "original size",
-  "browserWindow.keys.bookmark": "bookmark",
-  "browserWindow.keys.bookmarks": "bookmarks",
-  "browserWindow.keys.devtools": "DevTools",
-  "browserWindow.foot.nav": "移動",
-  "browserWindow.foot.page": "このページ",
-  "browserWindow.newTabTitle": "新しいタブ",
-  "browserWindow.incognito": "シークレット",
-  "browserWindow.loading": "読み込み中 {percent}%",
-  "browserWindow.loadFailed": "読み込めませんでした",
-  "browserWindow.proxy": "通信を記録中",
-  "browserWindow.zoom": "表示 {percent}%",
-  "browserWindow.why.noPage": "まだページがありません",
-  "browserWindow.why.noBack": "戻る先がありません",
-  "browserWindow.why.noForward": "進む先がありません",
-  "browserWindow.why.notZoomed": "元の大きさです",
-  "browserWindow.why.notLoading": "読み込み中ではありません",
   "place.browserWindow.title": "Browser tab dialog",
   "place.browserWindow.lead":
     "ブラウザのペインにキーがあるときに、リーダーの a で開きます。ページの状態を見て、操作を選んで Enter を押すか、その字を押します。",
@@ -816,22 +714,6 @@ export const ja: Record<Key, string> = {
   "kindPicker.browser": "Browser",
   "deleteDialog.title": "Delete {path}?",
   "deleteDialog.yes": "Delete",
-  "newTab.name": "新しいタブ",
-  "newTab.title": "New tab",
-  "newTab.incognito": "New private tab",
-  "newTab.incognito.note":
-    "このタブで開いたページは、ログインもデータもディスクに残りません。",
-  "newTab.search": "検索語か URL を入力",
-  "newTab.hint":
-    "Enter で開く（URL か、Google の検索。フォルダは開け閉め）· ↓ ↑（Ctrl+J/K）でブックマークを選ぶ · 打つとブックマークを絞り込む",
-  "newTab.bookmarks": "ブックマーク",
-  "newTab.empty.none":
-    "ブックマークはまだありません。見ているページを {leader} a b で足せます。",
-  "urlBar.label": "アドレスバー",
-  "urlBar.loading": "読み込み中",
-  "urlBar.placeholder": "検索語か URL を入力",
-  "urlBar.invalid":
-    "開けるのは http と https の URL だけです（ユーザー名やパスワードを含むものは開けません）",
   "rename.name": "名前",
   "rename.placeholder": "空なら {fallback}",
   "err.session.notConnected": "{machine} につながっていません",
@@ -933,36 +815,6 @@ export const ja: Record<Key, string> = {
     "{from} の Pane が Tab を表示する・別の Workspace へ移すのは、Window のキーが今 {from} の Terminal tab に向いているときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーの行き先が変わってしまいます。Tab を表示するよう、ユーザーに頼んでください。",
   "tabCli.err.sameWorkspace":
     "Tab「{tab}」は、もう Workspace「{workspace}」にあります",
-  "dbCli.err.notDb":
-    'タブ "{tab}" は Database tab ではありません（kisui tab list で各タブの種類が分かります）',
-  "dbCli.err.reach":
-    "{from} の Pane が Database tab を開けるのは、Window の前の人が {from} を許している間だけです（Machine の Dialog で {from} を選び p を押す）。ユーザーに開いてもらってください。",
-  "dbCli.err.askEach":
-    "この PC の Pane に「操作のたびに聞く」が設定されているので、リモートの Machine は、この PC の Database tab の結果と履歴を読めません。ユーザーに Window で行ってもらってください。",
-  "dbCli.err.agentNone":
-    "この接続でのコーディングエージェントの権限は SQL の実行を許していない（kisui db connections の RUN が none）ので、このタブの結果と履歴は渡しません。結果と履歴は、人が人の権限で実行したものです。",
-  "dbCli.err.agentUser":
-    "この接続では、コーディングエージェントは別の DB のユーザー（agent-user）でログインするので、このタブの結果と履歴は渡しません。人は接続の user で実行したので、エージェントのユーザーが読めない行を読んでいることがあります。",
-  "dbCli.err.noOwnWorkspace":
-    "この Pane の Workspace が見つかりません。--workspace で Workspace を指してください。",
-  "dbCli.err.running":
-    "この Database tab は文を実行している間です。終わってからもう一度実行してください。",
-  "dbCli.err.noResult":
-    "この Database tab には、閉じる結果のタブがありません。",
-  "browserCli.err.disabled":
-    "内蔵ブラウザが無効なので、Browser tab はありません。使うには、Window が動いている PC の設定ファイルの [gui.browser] に enabled = true を書き、kisui-terminal を起動し直します（人に頼みます）。",
-  "browserCli.err.reach":
-    "{from} の Pane が、Window が動いている PC の Browser tab を使えるのは、Window の前の人が {from} を許している間だけです（Machine の Dialog で {from} を選び、p を押す）。人に頼んでください。",
-  "browserCli.err.askEach":
-    "この PC に、操作のたびに人に聞くと決めた Pane があるので、リモートの Machine は、この PC のブラウザで URL を開く・外のブラウザ・DevTools・ログインを開くことも、ページの URL・ページ内検索・ブックマークを受け取ることもできません。Window で人に頼んでください。",
-  "browserCli.err.notBrowser":
-    "Tab「{tab}」は Browser tab ではありません（kisui tab list に Tab の種類が出ます）",
-  "browserCli.err.noView":
-    "Tab「{tab}」には、まだページがありません。起動してから Window がその Tab を表示していない（ページは、Tab を初めて表示するときに作られる）か、まだ開いている途中です。人に Tab を表示してもらい（kisui tab show）、もう一度試してください。",
-  "browserCli.err.noWorkspace":
-    "この Pane の Workspace が Window に無いので、Browser tab を足せません。",
-  "browserCli.err.url":
-    "開けるのは、ホストのある http か https の URL だけです（ユーザー名とパスワードは含めない。4096 バイトまで）：「{url}」",
   "wsCli.err.noWorkspace":
     "「{name}」という id か名前の Workspace がありません（Workspace は kisui workspace list に出ます）",
   "wsCli.err.noWorkspaceReach":
@@ -1032,29 +884,8 @@ export const ja: Record<Key, string> = {
   "paneOpen.err.exists":
     "「{name}」という名前のワークスペースがもうあります（そこにタブを足すなら --new を外します）",
   "err.session.noKisui": "kisui が {machine} にありません（入れませんでした）",
-  "file.pdfUnsupported": "この環境の WebView は PDF を表示できません（{path}）",
-  "file.imageUnsupported": "この画像は表示できません（形式に対応していません）",
-  "file.kind.video": "動画",
-  "file.kind.image": "画像",
-  "file.kind.pdf": "PDF",
-  "file.kind.text": "文字",
-  "file.kind.other": "ファイル",
-  "file.closePane": "{what}のペインを閉じる",
-  "file.loading": "{what}を取っています… {percent}%",
-  "file.tooLarge": "{what}が大きすぎて開けません（{size}。上限は {max}）",
-  "file.fetchFailed": "{what}を取れませんでした：{reason}",
-  "file.wrongType":
-    "{what}を開けません：このペインが扱う形式のファイルではありません（{path}）",
   "app.failed": "{app} が途中で終わりました。",
-  "editor.label": "エディタ",
-  "editor.popup": "エディタのポップアップ",
-  "editor.version":
-    "このマシンのエディタの版が、このアプリと違います。マシンの kisui を更新してから、このペインを閉じて開き直してください。",
-  "editor.reconnecting": "再接続中…",
   "button.restartApp": "Restart",
-  "video.closePane": "動画のペインを閉じる",
-  "video.unsupported": "この動画は再生できません（形式に対応していません）",
-  "video.loading": "動画を取っています… {percent}%",
   "update.label": "新しい版",
   "update.title": "新しい版 {version} があります",
   "update.text":
@@ -1067,40 +898,6 @@ export const ja: Record<Key, string> = {
   "askpass.prompt": "ssh が出した文（つなぎ先のサーバーが決められます）",
   "askpass.reveal": "表示する（host key の確認は yes / no と打つ）",
   "askpass.cancel": "Cancel",
-  "browser.opening": "{url} を開いています…",
-  "browser.failed":
-    "{url} を開けませんでした。リーダーの a u で URL を書き換えられます",
-  "browser.hidden":
-    "ダイアログ・Notice・案内を出している間は、ページを隠しています",
-  "browser.tooLow":
-    "ペインが低すぎて、ページを出せません。ペインを高くすると出ます",
-  "browser.detached": "このページは Detached Window に出しています",
-  "pageAsk.asks": "{from} からの問い",
-  "pageAsk.says": "{from} からの知らせ",
-  "pageAsk.unknown": "このページ",
-  "pageAsk.input": "ページへの答え",
-  "pageAsk.ok": "OK",
-  "pageAsk.block": "Stop questions",
-  "browser.loadFailed.title": "このページを開けませんでした",
-  "browser.loadFailed.retry": "Try again",
-  "browser.loadFailed.certNote":
-    "kisui-terminal は、証明書を信頼できないページは開きません。エラーを無視して開く方法もありません。",
-  "browser.loadFailed.cert-untrusted":
-    "サイトの証明書を信頼できません（自己署名・知らない発行元・別の名前に出した証明書など）。",
-  "browser.loadFailed.cert-expired": "サイトの証明書の期限が切れています。",
-  "browser.loadFailed.cert-not-yet-valid":
-    "サイトの証明書は、まだ有効になっていません。このコンピューターの時計を確かめてください。",
-  "browser.loadFailed.cert-name":
-    "サイトの証明書は、開こうとした名前とは別の名前に出されています。",
-  "browser.loadFailed.cert-other":
-    "サイトとの安全な接続を作れませんでした（証明書の問題）。",
-  "browser.loadFailed.host-not-found": "サーバーの名前が見つかりません。",
-  "browser.loadFailed.refused": "サーバーが接続を断りました。",
-  "browser.loadFailed.timed-out": "サーバーが時間内に答えませんでした。",
-  "browser.loadFailed.offline":
-    "このコンピューターはネットワークにつながっていません。",
-  "browser.loadFailed.lost": "読み込みの途中で接続が切れました。",
-  "browser.loadFailed.other": "ページを読み込めませんでした。",
   "mascot.err.noneTitle": "キャラクターを選んでいません",
   "mascot.err.noneText":
     "リーダーの c → s で、使うキャラクターを選んでください。",
@@ -1132,41 +929,9 @@ export const ja: Record<Key, string> = {
   "configError.hint": "直してから、kisui-terminal を起動し直してください。",
   "sidebar.noFolder": "（フォルダ未定）",
   "sidebar.noGit": "git なし",
-  "terminal.commandExited":
-    "[コマンドかシェルが終わりました。Enter でシェルを開きます]",
-  "terminal.drop.failed": "ファイルをターミナルに渡せませんでした",
-  "terminal.drop.folder": "フォルダは渡せません。ファイルを落としてください。",
-  "terminal.drop.tooLarge": "{name} は大きすぎます（1 つ {max} MB まで）",
-  "terminal.drop.oldServe":
-    "このマシンの kisui serve は、ファイルを受け取れない古い版です。kisui-terminal と同じ版に入れ替わってから渡せます。",
   "toast.copied": "コピーしました",
   "toast.workspaceContext.added": "Workspace context に足しました: {what}",
   "toast.workspaceContext.had": "Workspace context に、もうあります: {what}",
-  "toast.bookmarked": "ブックマークに足しました",
-  "toast.browser.login":
-    "外のブラウザで開きました。ログインしたら、kisui-terminal の拡張機能のボタンを押してください",
-  "toast.bookmarks.firefoxKept":
-    "Firefox のブックマークはここでは消せません（Firefox で消してください）",
-  "bookmarks.title": "Bookmarks",
-  "bookmarks.filter": "ブックマークを絞り込む",
-  "bookmarks.filterPlaceholder": "題か URL で絞り込む",
-  "bookmarks.list": "ブックマーク",
-  "bookmarks.firefox": "Firefox",
-  "bookmarks.root.toolbar": "ブックマークツールバー",
-  "bookmarks.root.menu": "ブックマークメニュー",
-  "bookmarks.root.unfiled": "他のブックマーク",
-  "bookmarks.root.mobile": "モバイルのブックマーク",
-  "bookmarks.empty.loading": "読み込んでいます…",
-  "bookmarks.empty.failed": "ブックマークを読めませんでした",
-  "bookmarks.empty.none":
-    "ブックマークはまだありません。見ているページを {leader} a b で足せます。",
-  "bookmarks.empty.noMatch": "当てはまるものがありません",
-  "err.bookmarks.read": "kisui-terminal のブックマークを読めませんでした",
-  "err.bookmarks.firefox":
-    "Firefox のブックマークを読めませんでした: {reason}（{path}）",
-  "err.bookmarks.firefoxPermission":
-    "Firefox のブックマークを読めませんでした: {reason}（{path}）。「システム設定」→「プライバシーとセキュリティ」→「フルディスクアクセス」に kisui-terminal を足してください。",
-  "err.bookmarks.save": "ブックマークを保存できませんでした",
   // Workspace context（#607）
   "leader.workspaceContext": "Workspace context",
   "leader.workspaceContext.addCurrent":
@@ -1325,11 +1090,6 @@ export const ja: Record<Key, string> = {
     "{dir} は、そのマシンのフォルダではないので、ターミナルのタブを開きませんでした",
   "err.term.dirForm":
     "{dir} は、そのマシンで開けるパス（絶対パスか、~・~/…）ではないので、ターミナルのタブを開きませんでした",
-  "err.devtools": "DevTools を開けませんでした",
-  "find.label": "ページ内を検索",
-  "find.placeholder": "ページ内を検索",
-  "find.notFound": "見つかりません",
-  "find.hint": "Enter で次・Shift+Enter で前・Esc で閉じる",
   "keyspec.err": "キーの書き方が読めません: {key}",
   "machineDialog.countdownSep": "・",
   "boot.error":
@@ -1384,18 +1144,8 @@ export const ja: Record<Key, string> = {
     "Sort by the column of the selected cell (each press: ascending, descending, none)",
   "place.dbResult.step":
     "Show the next or previous result tab (also on the row of result tabs above the result, where ← → work too)",
-  "cannot.db.title": "DB のタブを開けません",
-  "cannot.dbSchema.title": "既定のスキーマを選べません",
-  "cannot.dbSchema.oldServe":
-    "このマシンの kisui serve は既定のスキーマを知らない古い版です（選んでも無視され、DB の既定のスキーマで実行されます）。kisui-terminal と同じ版に入れ替わってから選んでください。",
-  "cannot.dbSchema.dropped":
-    "この接続に選んでいた既定のスキーマ（{schema}）を外しました。このマシンの kisui serve が、既定のスキーマを知らない古い版に替わっています（選んでも無視され、DB の既定のスキーマで実行されます）。",
-  "cannot.dbSchema.droppedNotRun":
-    "この接続に選んでいた既定のスキーマ（{schema}）を外し、SQL は実行しませんでした。このマシンの kisui serve が、既定のスキーマを知らない古い版に替わっています（選んでも無視され、DB の既定のスキーマで実行されます）。もう一度実行すると、DB の既定のスキーマで実行します。",
   "leader.db.tree": "Move the keys to the schema tree in the sidebar",
   "leader.db.refresh": "Reload the schema tree",
-  "cannot.dbTree.title": "DB のタブを出していません",
-  "cannot.dbTree.text": "先に DB のタブを出してください。",
   "place.dbTree.title": "Schema tree of a database tab",
   "place.dbTree.lead":
     "サイドバーのスキーマの木（DB のタブを出している間に出る）のキー。テーブルを選ぶと、その中身（先頭の 100 行）を SELECT * で見ます。",
@@ -1407,217 +1157,7 @@ export const ja: Record<Key, string> = {
   "place.dbTree.schema":
     "Choose the default schema of the connection (the list opens in place: type to filter, ↓ ↑ choose, Enter makes it the default, Esc closes)",
   "place.dbTree.back": "Back to the SQL input",
-  "db.tree.label": "スキーマ・テーブル",
-  "db.tree.keys.enter": "open",
-  "db.tree.keys.filter": "filter",
-  "db.tree.keys.schema": "schema",
-  "db.tree.keys.back": "back to SQL",
-  "db.tree.filter.placeholder": "テーブルを絞り込む",
-  "db.tree.filter.label": "テーブル名で絞り込む",
-  "db.tree.noMatch": "合うテーブルがありません",
-  "db.tree.reload": "Reload",
-  "db.tree.loading": "スキーマを読んでいます…",
-  "db.tree.empty": "スキーマがありません",
-  "db.tree.view": "ビュー",
-  "db.tree.defaultBadge": "既定",
-  "db.tree.schema.label": "既定のスキーマ",
-  "db.tree.schema.hint":
-    "既定のスキーマ（ s ）：スキーマを書かないテーブルは、このスキーマで探します。この接続に覚えます。",
-  "db.tree.schema.dbDefault": "（DB の既定）",
-  "db.schemaPicker.filter": "スキーマを絞り込む",
-  "db.schemaPicker.list": "スキーマ",
-  "db.schemaPicker.current": "今の既定",
-  "db.schemaPicker.noMatch": "合うスキーマがありません",
-  "db.tree.noTables": "このスキーマにテーブルがありません",
-  "db.tree.otherSchemas": "ほかのスキーマ",
-  "db.tree.truncated": "列が多すぎるので、一覧を途中で切っています。",
-  "db.tree.passwordCancelled":
-    "パスワードを入れなかったので、一覧を読んでいません。「読み直す」でもう一度試せます。",
-  "db.tree.passwordNeeded":
-    "パスワードが要るので、まだ一覧を読んでいません。この DB のペインに移るか「読み直す」を押すと、聞きます。",
-  "cannot.db.noWorkspace": "開く先のワークスペースがありません。",
-  "db.picker.label": "DB の接続",
-  "db.picker.title": "Choose a connection",
-  "db.picker.loading": "マシンに聞いています…",
-  "db.picker.empty": "接続がありません",
-  "db.picker.emptyHint":
-    "接続するマシンの config.toml の [[db.connections]] に書きます。",
-  "db.picker.readOnly": "読み取り専用",
-  "db.picker.problem": "{machine}：{problem}",
-  "db.picker.failed": "{machine}：接続の一覧を取れませんでした（{error}）",
-  "dbConn.title.add": "Add a connection",
-  "dbConn.title.edit": "Edit connection",
-  "dbConn.save": "Save",
-  "dbConn.lead":
-    "この PC の config.local.toml に書きます（config.toml には書きません）。パスワードは書きません。つなぐときに聞きます。環境の変種と権限は、設定ファイルに書きます。",
-  "dbConn.removeVariants": "{name} の変種が、全部一緒に消えます。",
-  "dbConn.removeLead":
-    "この PC の config.local.toml から消えます。この接続で開いている DB のタブは、SQL を実行できなくなります。",
-  "dbConn.removeLeadOverride":
-    "この PC の config.local.toml から消えます。config.toml の同じ名前の接続に戻ります。",
-  "dbConn.mark.local": "config.local.toml で登録",
-  "dbConn.field.name": "名前",
-  "dbConn.field.kind": "種類",
-  "dbConn.field.host": "ホスト",
-  "dbConn.field.port": "ポート",
-  "dbConn.field.user": "ユーザー",
-  "dbConn.field.database": "データベース",
-  "dbConn.field.tls": "TLS",
-  "dbConn.field.tlsCa": "証明書の認証局（PEM のファイル）",
-  "dbConn.field.readOnly":
-    "読み取り専用：すべての文を読み取り専用のトランザクションで実行する",
-  "dbConn.placeholder.host": "localhost か、/run/postgresql のようなソケット",
-  "dbConn.placeholder.port": "種類の既定（5432 / 3306）",
-  "dbConn.placeholder.database":
-    "空なら、PostgreSQL はユーザーと同じ名前のもの、MySQL は選ばない",
-  "dbConn.placeholder.tlsCa": "絶対パスか ~/…。空なら OS の認証局",
-  "dbConn.tls.prefer": "prefer：DB が出せば TLS。証明書は確かめない",
-  "dbConn.tls.disable": "disable：TLS を使わない",
-  "dbConn.tls.require": "require：いつも TLS。証明書は確かめない",
-  "dbConn.tls.verify": "verify：いつも TLS。証明書を確かめる",
-  "dbConn.note.fileOnly":
-    "この接続には、ダイアログで直さないキーか値（環境の変種・権限・パスワード・ダイアログの知らないキー・型の違う値）があります。config.local.toml で直してください（消すことはここでできます）。",
-  "dbConn.note.fixed":
-    "この接続は config.toml に書いてあり、ダイアログからは変えません。config.toml で直してください。",
-  "dbConn.note.remote":
-    "この接続は、そのマシンの設定にあります。ダイアログが書くのはこの PC の設定だけです。そのマシンの config.local.toml で直してください。",
-  "dbConn.note.unknown":
-    "この PC の設定を読めなかったので、この接続はここでは変えられません。",
-  "dbConn.note.listFailed": "この PC の設定を読めませんでした：{error}",
-  "dbConn.err.problem": "{key}：{why}",
-  "dbConn.err.required": "省けません",
-  "dbConn.err.string": "文字列で書いてください",
-  "dbConn.err.int": "整数で書いてください",
-  "dbConn.err.bool": "true か false で書いてください",
-  "dbConn.err.control": "制御文字は使えません",
-  "dbConn.err.toolong": "{arg} 文字までで書いてください",
-  "dbConn.err.port": "1 から 65535 までで書いてください",
-  "dbConn.err.oneof":
-    "値が正しくないか、この版の kisui では使えない値です。次のどれかで書いてください: {arg}",
-  "dbConn.err.abspath": "絶対パスか、~ で始めて書いてください",
-  "dbConn.err.tlssocket":
-    "Unix ソケット（/ で始まる host）では TLS を使わないので、次のどれかで書いてください: {arg}",
-  "dbConn.err.tlsca":
-    "証明書を確かめるときにだけ使います。TLS の「{arg}」と一緒に入れてください",
-  "dbConn.err.password":
-    "パスワードは設定に書きません。config.local.toml でこのキーを消し、パスワードは聞かれたときに入力してください",
-  "dbConn.err.unknown": "接続のキーではありません。使えるキー: {arg}",
-  "dbConn.err.fileonly":
-    "ダイアログでは直さないキーです。この接続は config.local.toml で直してください",
-  "dbConn.err.hosturl":
-    "ホスト名・アドレス・ソケットだけを書きます。URL・user@host・接続の文字列は書けません（中のパスワードがファイルに書かれるため）",
-  "dbConn.err.url":
-    "値だけを書きます。URL は書けません（中のパスワードがファイルに書かれるため）",
-  "dbConn.err.exists": "{name} は config.local.toml にもうあります",
-  "dbConn.err.missing": "{name} は config.local.toml にありません",
-  "dbConn.err.fixed":
-    "{name} は config.toml の接続で、ダイアログからは変えません。ほかの名前にするか、config.toml で直してください",
-  "dbConn.err.failed": "config.local.toml に書けませんでした：{error}",
-  "db.err.noConnection": "この接続は、そのマシンの設定にもうありません。",
-  "db.err.busy":
-    "このマシンで実行中の SQL が多すぎます。どれかが終わってから、もう一度実行してください。",
-  "db.err.disconnected": "{machine} につながっていません。",
-  "db.err.noDb":
-    "{machine} の kisui serve は古く、DB を扱えません。つなぎ直すと新しい版になります。",
-  "db.err.noDbShort": "この kisui serve は古く、DB を扱えません",
-  "db.err.password": "パスワードが通りませんでした。",
-  "db.err.denied":
-    "この接続の権限では、ここから SQL を実行できません。権限は、そのマシンの設定（human-permission）で決まります。",
-  "db.err.loginClosed":
-    "SET の値を持っていた DB へのログインが切れたので、この SQL は実行していません。SET から実行し直してください。",
-  "db.elapsed.ms": "{n} ms",
-  "db.elapsed.s": "{n} 秒",
-  "db.summary.rows": "{n} 行",
-  "db.summary.truncated": "これより後の行は読んでいません",
-  "db.summary.affected": "{n} 行を変えました",
-  "db.summary.done": "実行しました",
-  "db.summary.truncatedCells": "長い値の一部を切りました",
-  "db.summary.range": "{from}〜{to} 行目",
-  "db.summary.more": "続きは次のページ",
-  "db.unrun.name": "unexecuted SQL",
-  "db.unrun": "まだ実行していない SQL",
-  "db.detachedCopyFailed":
-    "コピーできませんでした。タブを Main Window に戻すとコピーできます。",
-  "db.view.label": "DB のタブ：{connection}",
-  "db.view.sql": "SQL",
-  "db.view.sqlResize": "ドラッグで SQL の入力欄の高さを変える",
-  "db.view.placeholder":
-    "SQL を打ち、{key} で選んだ部分（無ければカーソルのある文）を実行します",
-  "db.view.run": "Run",
-  "db.view.cancel": "Cancel",
-  "db.view.running": "実行中…",
-  "db.view.cancelled": "取り消しました。",
-  "db.view.empty": "SQL を実行すると、ここに結果が出ます。",
-  "db.view.noRows": "行はありません。",
-  "db.view.sqlState": "SQLSTATE {code}",
-  "db.view.result": "結果",
-  "db.view.results": "結果のタブ",
-  "db.view.closeResult": "結果のタブを閉じる：{sql}",
-  "db.view.noTable": "この文は行を返しません。",
-  "db.view.pages": "結果のページ",
-  "db.view.prevPage": "Previous",
-  "db.view.nextPage": "Next",
-  "db.view.switch": "結果の場所に出すもの",
-  "db.view.data": "Data",
-  "db.view.structure": "Structure",
-  "db.complete.keys.select": "select",
-  "db.complete.keys.close": "close",
-  "db.complete.kind.table": "table",
-  "db.complete.kind.column": "column",
-  "db.complete.kind.keyword": "keyword",
-  "db.structure.label": "{table} の構造",
-  "db.structure.loading": "構造を読んでいます…",
-  "db.structure.oldServe":
-    "このマシンの kisui serve はテーブルの構造を出せない古い版です。kisui-terminal と同じ版に入れ替わってから出せます。",
-  "db.structure.truncated": "長すぎるので、途中で切った一覧があります。",
-  "db.structure.columns": "列",
-  "db.structure.indexes": "インデックス",
-  "db.structure.foreignKeys": "外部キー",
-  "db.structure.none": "ありません。",
-  "db.structure.name": "名前",
-  "db.structure.type": "型",
-  "db.structure.nullable": "NULL",
-  "db.structure.default": "既定値",
-  "db.structure.keys": "列",
-  "db.structure.kind": "種類",
-  "db.structure.method": "方式",
-  "db.structure.references": "参照先",
-  "db.structure.onUpdate": "更新時",
-  "db.structure.onDelete": "削除時",
-  "db.structure.yes": "YES",
-  "db.structure.no": "NO",
-  "db.structure.primary": "PRIMARY KEY",
-  "db.structure.unique": "UNIQUE",
   "leader.db.view": "Switch the result area between Data and Structure",
-  "cannot.dbView.title": "テーブルを選んでいません",
-  "cannot.dbView.text":
-    "出している結果のタブは、テーブルを選んで出したものではありません。先にサイドバーのスキーマの木でテーブルを選んでください。「データ」と「Structure」は、そのテーブルのものです。",
-  "db.password.label": "Database password",
-  "db.password.missing": "{machine} の {connection} のパスワード",
-  "db.password.rejected":
-    "{machine} の {connection} のパスワードを DB が断りました。もう一度入れてください。",
-  "db.password.rejectedKeychain":
-    "{machine} の {connection} の、キーチェーンにあったパスワードを DB が断りました。代わりに使うパスワードを入れてください。",
-  "db.password.rejectedFile":
-    "{machine} の {connection} の、~/.pgpass か ~/.my.cnf にあったパスワードを DB が断りました。代わりに使うパスワードを入れてください。",
-  "db.password.note":
-    "パスワードはファイルに書きません。ログインが通ると、このダイアログと、そのマシンの kisui serve が、ダイアログを閉じるまでメモリに覚えます。",
-  "db.password.reveal": "表示する",
-  "db.password.ok": "Run",
-  // ---- コーディングエージェントが入力欄に SQL を書く頼み（kisui db propose。#382）----
-  "db.propose.label": "コーディングエージェントの SQL",
-  "db.propose.title": "Replace the SQL in the input of {connection}?",
-  "db.propose.text":
-    "コーディングエージェントが、{machine} の {connection} の DB のタブの入力欄に SQL を書こうとしています。上書きすると、今の入力欄の SQL は消えます。どちらを選んでも、SQL は実行しません。",
-  "db.propose.new": "エージェントの SQL",
-  "db.propose.current": "今の入力欄",
-  "db.propose.yes": "Replace",
-  "db.propose.written":
-    "コーディングエージェントが {connection}（{machine}）の入力欄に SQL を書きました",
-  "db.propose.err.noWorkspace":
-    "ウィンドウに、DB のタブを開くワークスペースがありません",
-  "db.propose.err.closed": "SQL を書く前に、DB のタブが閉じられました",
-  "db.propose.err.withdrawn": "頼みは取り下げられました",
   // ---- DB のタブの、結果の書き出しとクエリの履歴（#349）----
   "leader.db.export": "Export the result (CSV, TSV or JSON)",
   "leader.db.history": "Pick a SQL from this connection's history",
@@ -1628,70 +1168,10 @@ export const ja: Record<Key, string> = {
   "leader.db.closeResult": "Close the result tab that is shown",
   "leader.db.elevate": "Elevate a permission for a time",
   "leader.db.elevateEnd": "End the elevated permissions now",
-  "cannot.dbElevate.title": "権限を強められません",
-  "cannot.dbElevate.old":
-    "このマシンの kisui serve は古く、権限を強められません。つなぎ直すと新しい版になります。",
-  "cannot.dbElevate.none":
-    "この接続には、強められる権限がありません。強められるようにするには、そのマシンの設定の権限（[db.permissions]）に elevate-to と elevate-max を書きます。",
-  "cannot.dbElevateEnd.title": "元に戻せません",
-  "cannot.dbElevateEnd.none": "この接続で、今強めている権限はありません。",
-  "db.elevate.label": "権限を強める",
-  "db.elevate.title": "Elevate a permission of {connection} for a time",
-  "db.elevate.text":
-    "時間が過ぎると、元の権限に戻ります。kisui serve が止まったとき・新しい版に替わったときも戻ります。",
-  "db.elevate.loading": "読み込み中",
-  "db.elevate.list": "強める権限",
-  "db.elevate.row.human": "自分の権限",
-  "db.elevate.row.agent": "コーディングエージェントの権限",
-  "db.elevate.row.detail": "{from} → {to}（実行は {run}）",
-  "db.elevate.row.on": "強めています（残り {time}）",
-  "db.elevate.row.max": "上限 {max}",
-  "db.elevate.time": "強める時間（30m・1h・1h30m のように書く）",
-  "db.elevate.timePlaceholder": "30m",
-  "db.elevate.do": "Elevate",
-  "db.elevate.human": "自分の権限",
-  "db.elevate.agent": "エージェントの権限",
-  "db.elevate.and": "と",
-  "db.elevate.badge": "強めています：{who} → {permission}（残り {time}）",
-  "db.elevate.done": "{who}を {permission} に強めました（{time}）",
-  "db.elevate.ended": "{who}を元に戻しました",
-  "db.elevate.err.overMax": "一度に強められるのは {max} までです。",
-  "db.elevate.err.notElevatable":
-    "この権限は、強められるように設定されていません。",
-  "db.elevate.err.time":
-    "時間は 30m・1h・1h30m のように、数と h・m・s で書いてください。",
-  "cannot.dbPage.title": "ページを切り替えられません",
-  "cannot.dbPage.none":
-    "この結果にはほかのページがありません。ページを送れるのは、1 ページ（1000 行）より多くの行を返した SELECT だけです。",
-  "cannot.dbPage.noNext": "結果の最後のページです。",
-  "cannot.dbPage.noPrev": "結果の最初のページです。",
-  "cannot.dbExport.title": "書き出せるものがありません",
-  "cannot.dbExport.text":
-    "先に、この DB のタブで行を返す SQL を実行してください。",
-  "db.export.label": "結果の書き出し",
-  "db.export.title": "Export the result ({n} rows)",
-  "db.export.clipboard": "Copy to the clipboard",
-  "db.export.file": "Save to a file…",
-  "db.export.saved": "{path} に保存しました",
-  "db.export.failed": "ファイルを保存できませんでした",
-  "db.export.truncated":
-    "これより後ろの行は読んでいないので、書き出しには入りません。",
-  "db.export.truncatedCells": "長い値は切れたまま書き出します。",
   "place.dbHistory.title": "SQL history of a database tab",
   "place.dbHistory.lead":
     "履歴のダイアログのキー。字を打つと絞り込めます。この接続の履歴だけを出します。",
   "place.dbHistory.choose": "Put the selected SQL in the input (it is not run)",
-  "db.history.label": "SQL の履歴",
-  "db.history.title": "SQL history of {connection}",
-  "db.history.filter": "履歴の絞り込み",
-  "db.history.filterPlaceholder": "字を打って絞り込む",
-  "db.history.list": "履歴",
-  "db.history.use": "put in the input",
-  "db.history.failedMark": "失敗",
-  "db.history.agentMark": "エージェント",
-  "db.history.empty.loading": "読み込み中",
-  "db.history.empty.none": "この接続の履歴はまだありません",
-  "db.history.empty.noMatch": "当てはまるものがありません",
   // プロキシのパネル（#409）
   "leader.proxy.group": "Proxy",
   "leader.proxy.panel":

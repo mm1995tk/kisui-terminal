@@ -1,6 +1,6 @@
 // DB のタブの結果の書き出し（#349）の操作。結果の表を CSV・TSV・JSON の文字にして、クリップボードかファイルに出す。
 // 文字の作り方は export.ts。画面にも Tauri にも触らない（クリップボードと保存のダイアログは、渡された口で使う）。
-import { T } from "#gui/i18n/index.ts";
+import { T } from "../i18n/index.ts";
 import { createSignal, untrack } from "solid-js";
 
 import type { DbQueryResult } from "#gui/infrastructure/rpc/protocol.ts";
