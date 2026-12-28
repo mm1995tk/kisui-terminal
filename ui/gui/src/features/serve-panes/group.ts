@@ -1,12 +1,12 @@
 // 1 つのワークスペースのターミナルを並べて持つ（F4）。設計書 docs/design/gui-protocol.md の 6 章 F の表の F4。
 //
-// - ワークスペースには、ターミナルが 1 つ以上ある。
-//   何があるかは kisui serve の Workspace（terms）が決め、GUI は update() で合わせる。
+// - ワークスペースには、ペインが 1 つ以上ある（ターミナルが 1 つも無く、画像や App のペインだけのこともある）。
+//   何があるかは kisui serve の Workspace（terms・extras）が決め、GUI は update() で合わせる。
 // - フォーカスしているワークスペースのターミナルを全部並べる。並べ方は分割の木（Workspace.layout。ui/gui/src/panes/tree.ts）で、
 //   木は Main Window が持つ（layouts.ts。一覧の layout は、手元の木に差し替えて届く）。今使っているもの（active）に
 //   キーを向ける。最初の active は、serve が覚えているフォーカス（無ければ最初のターミナル）。
 // - Cmd+D・Cmd+Shift+D（Mac）か Ctrl+Shift+D・Ctrl+Shift+E で、今の欄を右か下に分けて増やす（add。term.create）。ターミナルのシェルが終わったら
-//   （`exit`）、serve がその欄を閉じる（最後のターミナルなら、タブごと閉じる。#453。update() で合わせる）
+//   （`exit`）、serve がその欄を閉じる（最後のペインなら、タブごと閉じる。#453。update() で合わせる）
 //   （ターミナル 1 つの流量制御・取り直し・作り直しは App の側（PaneProgram。program.ts）がする）。
 // - ターミナルでない欄（動画 #555・ブラウザ #556）も同じ木に入る。連携している shj が開かせたもので、
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
@@ -171,8 +171,14 @@ export class TermGroup {
       else if (this.extraList.some((x) => x.id === layout.focused))
         this.extraCurrent = layout.focused;
     }
+    this.settle();
     this.told = layout.focused;
     this.tellFocus();
+  }
+
+  /** ターミナルが 1 つも無ければ、ターミナルでない欄の最初のものにキーを向ける（どれかに向けていれば、そのまま）。 */
+  private settle(): void {
+    if (this.current === undefined) this.extraCurrent ??= this.extraList[0]?.id;
   }
 
   /**
@@ -357,6 +363,7 @@ export class TermGroup {
     this.extraList = nextX;
     if (!nextX.some((x) => x.id === this.extraCurrent))
       this.extraCurrent = undefined;
+    this.settle();
     if (notify) this.changed();
   }
 
@@ -471,11 +478,17 @@ export class TermGroup {
     const answer = this.closers.get(id)?.();
     if (answer === "asked") return answer;
     const active = this.extraCurrent === id;
-    this.extraList = this.extraList.filter((x) => x.id !== id);
-    this.coverMap = new Map([...this.coverMap].filter(([, x]) => x.id !== id));
-    this.closingExtras.add(id);
-    if (cover) this.uncovering.set(cover[0], id);
-    if (active) this.extraCurrent = undefined;
+    // 最後の欄を閉じると、serve がタブごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく（dropTerm と同じ）
+    if (cover || this.paneIds.length > 1) {
+      this.extraList = this.extraList.filter((x) => x.id !== id);
+      this.coverMap = new Map(
+        [...this.coverMap].filter(([, x]) => x.id !== id),
+      );
+      this.closingExtras.add(id);
+      if (cover) this.uncovering.set(cover[0], id);
+      if (active) this.extraCurrent = undefined;
+      this.settle();
+    }
     /** 代わりにキーを向ける欄 */
     const next = this.activeId;
     this.port
@@ -641,7 +654,7 @@ export class TermGroup {
 
   /**
    * id の欄（ターミナルでも、ターミナルでない欄でも）を閉じる（ターミナルのタブの Dialog の x）。どの欄も閉じられる。
-   * 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。
+   * 最後の欄を閉じると、serve がタブ（ワークスペース）ごと閉じる。
    * App を出しているターミナルの欄なら、App だけを閉じて、ターミナルに戻る。
    */
   closePane(id: string): PaneClosed {
@@ -694,8 +707,8 @@ export class TermGroup {
   /** 閉じたターミナルの欄を外して並び直す（serve の一覧から消えるのを待たない）。 */
   private dropTerm(l: PaneProgram): void {
     if (!this.links.includes(l)) return;
-    // 最後のターミナルを閉じると、serve がタブ（ワークスペース）ごと閉じる。タブが一覧から消えるまで、欄はそのまま出しておく
-    // （ターミナルの無いタブを、一瞬でも出さない）
+    // 最後のターミナルを閉じると、ほかの欄が無ければ（古い serve では、あっても）、serve がタブ（ワークスペース）ごと閉じる。
+    // どちらになるかが一覧で届くまで、欄はそのまま出しておく（何も無いタブを、一瞬でも出さない）
     if (this.links.length === 1) return;
     const i = this.links.indexOf(l);
     this.links = this.links.filter((x) => x !== l);

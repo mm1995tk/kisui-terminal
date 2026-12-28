@@ -146,6 +146,7 @@ type handoverWS struct {
 	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
 	Focus     string      `json:"focus,omitempty"`
 	FocusTerm string      `json:"focusTerm,omitempty"`
+	Folder    string      `json:"folder,omitempty"` // フォルダを求める元の、最後に分かっていたパス（wsState.folder）。古い serve は送らない
 	Label     string      `json:"label,omitempty"`  // ユーザーがつけた名前（wsState.label）。古い serve は送らない
 	Shell     string      `json:"shell,omitempty"`  // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
 	Gws       gwsRef      `json:"gws,omitzero"`     // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない

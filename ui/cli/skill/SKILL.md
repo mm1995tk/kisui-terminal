@@ -124,7 +124,7 @@ kisui pane keys worker down enter
 
 ### kisui pane close [--machine <machine>] <name|id>
 
-Close a pane of this machine, pointed at by its name or id. What runs in it ends. Any pane can be closed; closing the last terminal pane of a tab closes the tab. Close only the panes you made, or the ones the user asks you to close.
+Close a pane of this machine, pointed at by its name or id. What runs in it ends. Any pane can be closed; closing the last pane of a tab closes the tab. Close only the panes you made, or the ones the user asks you to close.
 
 ```sh
 kisui pane close worker

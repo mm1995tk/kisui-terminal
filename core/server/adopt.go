@@ -266,6 +266,7 @@ func (s *Server) adoptWorkspaces(st *handoverState) {
 			seq:       hw.Seq,
 			focus:     hw.Focus,
 			focusTerm: hw.FocusTerm,
+			folder:    hw.Folder,
 			label:     hw.Label,
 			shell:     hw.Shell,
 			gws:       hw.Gws,
@@ -328,6 +329,8 @@ func (s *Server) startAdopted(ad *adoption) {
 			s.ws.programExited(p.id, p.prog)
 		}
 	}
+	// この serve の知らない種類のペイン（knownExtras）だけだったワークスペース
+	s.ws.addMissingTerminals(noPanes)
 }
 
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。

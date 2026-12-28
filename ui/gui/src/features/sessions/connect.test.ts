@@ -136,6 +136,7 @@ describe("connectShj", () => {
       "window.run",
       "mic",
       "app.over",
+      "workspace.noTerminal",
     ]);
     // 他の接続の行は無視する
     f.h.line.forEach((fn) => fn({ id: "other", line: "{garbage" }));
