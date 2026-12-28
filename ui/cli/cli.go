@@ -5,7 +5,7 @@
 // other commands run in a pane: "kisui open" asks the "kisui serve" of the pane for
 // something (core/panecmd), "kisui tab", "kisui workspace", "kisui machine" and "kisui browser" ask the window through it
 // (package subcommand), and "kisui notify" and "kisui clipboard" talk to the terminal
-// of the pane (ui/cli/internal/kittyterm).
+// of the pane (ui/cli/internal/tty).
 package cli
 
 import (

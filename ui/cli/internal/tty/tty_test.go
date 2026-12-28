@@ -1,4 +1,4 @@
-package kittyterm
+package tty
 
 import (
 	"bytes"
@@ -118,13 +118,13 @@ func TestTextReply(t *testing.T) {
 // Ask writes the request to the terminal, reads the answer in between other
 // bytes, and puts the terminal back (echo and lines) when it returns.
 func TestAskOnAPTY(t *testing.T) {
-	ptmx, tty, err := pty.Open()
+	ptmx, tts, err := pty.Open()
 	if err != nil {
 		t.Skip("no pty:", err)
 	}
 	defer ptmx.Close()
-	defer tty.Close()
-	tt := &TTY{fd: int(tty.Fd())}
+	defer tts.Close()
+	tt := &TTY{fd: int(tts.Fd())}
 
 	// The terminal: it answers the reads, except the one with the id "x".
 	type req struct{ id, payload string }
@@ -187,13 +187,13 @@ func TestAskOnAPTY(t *testing.T) {
 // ReadsKeys is false while the terminal waits for lines (a shell runs the
 // command) and true while a full-screen program reads the keys one by one.
 func TestReadsKeysOnAPTY(t *testing.T) {
-	ptmx, tty, err := pty.Open()
+	ptmx, tts, err := pty.Open()
 	if err != nil {
 		t.Skip("no pty:", err)
 	}
 	defer ptmx.Close()
-	defer tty.Close()
-	tt := &TTY{fd: int(tty.Fd())}
+	defer tts.Close()
+	tt := &TTY{fd: int(tts.Fd())}
 
 	if keys, err := tt.ReadsKeys(); err != nil || keys {
 		t.Errorf("lines: %v %v", keys, err)
@@ -215,13 +215,13 @@ func TestReadsKeysOnAPTY(t *testing.T) {
 // the request and returns at once: it leaves the terminal as it was and the
 // keys waiting for the program.
 func TestAskUnlessKeysOnAPTY(t *testing.T) {
-	ptmx, tty, err := pty.Open()
+	ptmx, tts, err := pty.Open()
 	if err != nil {
 		t.Skip("no pty:", err)
 	}
 	defer ptmx.Close()
-	defer tty.Close()
-	tt := &TTY{fd: int(tty.Fd())}
+	defer tts.Close()
+	tt := &TTY{fd: int(tts.Fd())}
 
 	// The program: keys one by one, a read waits for one byte.
 	tio, err := unix.IoctlGetTermios(tt.fd, ioctlGetTermios)
@@ -256,7 +256,7 @@ func TestAskUnlessKeysOnAPTY(t *testing.T) {
 		t.Errorf("the terminal was changed: lflag %#x vmin %d vtime %d", after.Lflag, after.Cc[unix.VMIN], after.Cc[unix.VTIME])
 	}
 	key := make([]byte, 1)
-	if n, err := tty.Read(key); err != nil || n != 1 || key[0] != 'k' {
+	if n, err := tts.Read(key); err != nil || n != 1 || key[0] != 'k' {
 		t.Errorf("the key for the program: %q %v", key[:n], err)
 	}
 	got := make([]byte, 0, len(req))

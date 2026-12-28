@@ -1,4 +1,20 @@
-package kittyterm
+// Package tty is how the kisui commands that run in a pane talk to the terminal
+// they run in (/dev/tty): they write escape sequences to it and read its answer.
+// The sequences (kitty.go) are the ones the terminal kitty defined: desktop
+// notifications (OSC 99, "kisui notify"), the clipboard (OSC 5522, "kisui
+// clipboard copy" and "kisui clipboard paste") and images (the graphics
+// protocol, "kisui open", which writes them to its stdout itself).
+//
+// kisui serve relays the bytes of a pane to the GUI as they are, and the
+// coneko-term of the GUI turns them into a notification or a clipboard of the
+// computer the GUI runs on (and asks the user before a program reads the
+// clipboard), or draws the image. So it works in the panes of a remote machine
+// the same, and kisui serve takes no part in it.
+//
+// See https://sw.kovidgoyal.net/kitty/desktop-notifications/,
+// https://sw.kovidgoyal.net/kitty/clipboard/ and
+// https://sw.kovidgoyal.net/kitty/graphics-protocol/.
+package tty
 
 import (
 	"errors"
@@ -17,8 +33,8 @@ type TTY struct {
 	fd int
 }
 
-// OpenTTY opens the terminal of the process.
-func OpenTTY() (*TTY, error) {
+// Open opens the terminal of the process.
+func Open() (*TTY, error) {
 	fd, err := unix.Open("/dev/tty", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
