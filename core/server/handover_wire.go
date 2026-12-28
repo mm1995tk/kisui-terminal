@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"syscall"
+	"time"
 )
 
 func writeFrame(c net.Conn, m handoverMsg) error {
@@ -44,9 +45,28 @@ func readFrame(c net.Conn, m *handoverMsg) error {
 
 // sendFDs は fds を fdBatch ずつ送る。1 回は 1 バイト（その回の数）に SCM_RIGHTS を付けたもの。
 func sendFDs(c *net.UnixConn, fds []int) error {
+	return sendFDsBy(func(b, oob []byte) error {
+		_, _, err := c.WriteMsgUnix(b, oob, nil)
+		return err
+	}, fds, time.Now().Add(fdRoomTimeout))
+}
+
+// sendFDsBy は、write で fds を送る。
+//
+// macOS の Unix ドメインソケットは、相手がまだ読んでいない分だけ、送る側のバッファの上限を下げる。上限が付けた SCM_RIGHTS より
+// 小さくなると、空くのを待たずに EMSGSIZE（message too long）を返す。直前に送った state がバッファに残っている間に起きるので、
+// until まで、相手が読むのを待って送り直す。待つたびに 1 回の数も減らす（受ける側は、1 回にいくつ来ても受け取れる）。
+func sendFDsBy(write func(b, oob []byte) error, fds []int, until time.Time) error {
+	batch := fdBatch
 	for len(fds) > 0 {
-		n := min(len(fds), fdBatch)
-		if _, _, err := c.WriteMsgUnix([]byte{byte(n)}, syscall.UnixRights(fds[:n]...), nil); err != nil {
+		n := min(len(fds), batch)
+		err := write([]byte{byte(n)}, syscall.UnixRights(fds[:n]...))
+		if errors.Is(err, syscall.EMSGSIZE) && time.Now().Before(until) {
+			batch = max(n/2, 1)
+			time.Sleep(fdRoomPoll)
+			continue
+		}
+		if err != nil {
 			return err
 		}
 		fds = fds[n:]
