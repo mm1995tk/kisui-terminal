@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // maxRunes is where a line is cut: a file of one line of megabytes (a minified

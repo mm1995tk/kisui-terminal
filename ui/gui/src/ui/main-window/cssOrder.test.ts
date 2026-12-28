@@ -158,9 +158,9 @@ describe("メインウィンドウの CSS の並び", () => {
       "#ui-kit/styles/jetbrains-mono.css",
       "#ui-kit/styles/symbols-nerd-font.css",
       // App「editor」の画面に重ねて出すもの（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
-      "#apps/editor/window/ui/popups/popups.css",
+      "#apps/editor/ui/gui/src/ui/popups/popups.css",
       // App「editor」の画面（.ed-* の規則だけを持ち、ほかの CSS と規則が重ならない）
-      "#apps/editor/window/ui/editor.css",
+      "#apps/editor/ui/gui/src/ui/editor.css",
       // DB のタブの画面（#347。CSS Modules なので、クラス名はほかと重ならない）
       "#apps/db/ui/DbTabView.module.css",
       // DB のタブがサイドバーに出す木（#374。CSS Modules なので、クラス名はほかと重ならない）

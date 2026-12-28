@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 var nightly = core.ConfigOptions{DirSuffix: "-nightly", Sections: []core.ConfigSection{Section(true)}, NoProject: false}

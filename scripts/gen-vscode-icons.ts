@@ -1,9 +1,9 @@
 // @iconify-json/vscode-icons の icons.json から、ファイルツリーが使う絵だけを抜き出して
-// apps/editor/window/ui/vscodeIcons.gen.ts に書く（scripts/update-vscode-icons.sh が呼ぶ）。
+// apps/editor/ui/gui/src/ui/vscodeIcons.gen.ts に書く（scripts/update-vscode-icons.sh が呼ぶ）。
 // 1 つの画面に多くの絵を並べるので、絵の中の id（グラデーションなど）は絵の名前を前に付けて、ほかの絵の id とぶつからないようにする。
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { allIconNames } from "../apps/editor/window/features/fileIcons.ts";
+import { allIconNames } from "../apps/editor/ui/gui/src/features/fileIcons.ts";
 
 interface IconSet {
   width?: number;
@@ -19,7 +19,7 @@ if (!src || !version) {
   process.exit(2);
 }
 const set = JSON.parse(readFileSync(src, "utf8")) as IconSet;
-const dest = "apps/editor/window/ui/vscodeIcons.gen.ts";
+const dest = "apps/editor/ui/gui/src/ui/vscodeIcons.gen.ts";
 
 /** 絵の中の id と、それを指す url(#…)・href="#…" に、前置きを付ける */
 function prefixIds(body: string, prefix: string): string {
@@ -183,7 +183,7 @@ export interface VscodeIcon {
 }
 
 /**
- * ファイルツリーの絵。キーは apps/editor/window/features/fileIcons.ts の iconFor が返す絵の名前で、
+ * ファイルツリーの絵。キーは apps/editor/ui/gui/src/features/fileIcons.ts の iconFor が返す絵の名前で、
  * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
  */
 export const VSCODE_ICONS: Record<string, VscodeIcon> = {

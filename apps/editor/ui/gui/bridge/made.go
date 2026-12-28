@@ -3,7 +3,7 @@ package bridge
 import (
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
 // made is the lines of a text as the last frame made them, each with what it was

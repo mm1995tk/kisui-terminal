@@ -46,15 +46,15 @@ GUI はターミナルマルチプレクサ（マシン・ワークスペース�
 | 部品 | 持つもの | 依存してはいけないもの |
 | --- | --- | --- |
 | 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態と、画面に出すもののデータ | bubbletea・lipgloss・`ui/` |
-| TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、マルチプレクサのペイン、端末の画像 | `core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
+| TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、マルチプレクサのペイン、端末の画像 | `internal/core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
 
-`core` の中のパッケージの分け方（`feature`・`port`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
+`core` の中のパッケージの分け方（`feature`・`port`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `internal/core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
 
 TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `Core.Update` に渡し、返ってきた `Effect` を実行する。
 
 ### core が知る相手は Port だけ
 
-`core` は UI を 1 つのインターフェース `core.Port`（`core/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
+`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
 
 1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、マルチプレクサのペインか）は UI が決める。
 2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。例外は、文言を訳して返す `Text` だけ。
@@ -63,7 +63,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 ### 画面に出すもののデータ
 
-`core` は描いた文字列を返さず、画面に出すものを**形**のデータで返す（`Core.Screen`。型は `core/internal/base/view`）。形は機能ごとではなく、次の 4 つと、その上下に付く 1 行の帯（`Bar`：見出し・状態行）だけ。UI は形を描くだけで、何の機能かは知らなくてよい。形を足すと、形で場合を分けている所の全部が golangci-lint（gochecksumtype）で止まるので、描き忘れない。
+`core` は描いた文字列を返さず、画面に出すものを**形**のデータで返す（`Core.Screen`。型は `internal/core/internal/base/view`）。形は機能ごとではなく、次の 4 つと、その上下に付く 1 行の帯（`Bar`：見出し・状態行）だけ。UI は形を描くだけで、何の機能かは知らなくてよい。形を足すと、形で場合を分けている所の全部が golangci-lint（gochecksumtype）で止まるので、描き忘れない。
 
 | 形 | 中身 | 使う所 |
 | --- | --- | --- |
@@ -88,10 +88,10 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 決まりは次の 4 つ。
 
-1. **色は名前で伝える。** `syntax.keyword`・`diag.error`・`selection` のような、テーマの上の名前を使う（`core/internal/base/style`）。名前を端末の色に直すのは TUI。
+1. **色は名前で伝える。** `syntax.keyword`・`diag.error`・`selection` のような、テーマの上の名前を使う（`internal/core/internal/base/style`）。名前を端末の色に直すのは TUI。
 2. **行は「文字列とスタイルの区間」の並び。** 見えている行だけを入れる。
 3. **位置は「ペインの中の行と桁」。** 画面全体の座標は TUI が持つ。バッファの中の位置は、行番号と、その行の中の文字（rune）の番号。
-4. **形の中の文言は、訳した後の文字列。** Port の `Text` で UI の言葉に直し、本文のほかは制御文字を見える印に替えて入れる。形になる前のデータ（`core.Status` など）は、キーと値（`core/internal/base/msg` の `Msg`）で持つ。
+4. **形の中の文言は、訳した後の文字列。** Port の `Text` で UI の言葉に直し、本文のほかは制御文字を見える印に替えて入れる。形になる前のデータ（`core.Status` など）は、キーと値（`internal/core/internal/base/msg` の `Msg`）で持つ。
 
 ## 2. プロトコル
 
