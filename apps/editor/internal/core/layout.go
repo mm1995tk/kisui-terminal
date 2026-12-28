@@ -63,6 +63,8 @@ func (a *Core) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
 
 // StartResize starts moving the borders with the keys.
 func (a *Core) StartResize() []Effect {
+	a.CloseCompletion()
+	a.LspUI.Hover.Close()
 	a.layout.ResizeMode = true
 	a.Status.Info("resize.hint")
 	a.port.StartResize()
@@ -73,6 +75,32 @@ func (a *Core) StartResize() []Effect {
 func (a *Core) ResetPanes() {
 	a.layout.ExplorerShare = 0
 	a.port.ResetPanes()
+}
+
+// EditorBorder is the border inside the pane with the focus: the one between the
+// sides of a diff or the one beside the Markdown preview.
+func (a *Core) EditorBorder() ResizeTarget {
+	switch t := a.CurText(); {
+	case t == nil:
+	case a.DiffFileOf(t) != nil:
+		if a.SplitShown() {
+			return ResizeDiff
+		}
+	case t.Md.Mode == PreviewSplit:
+		return ResizePreview
+	}
+	return ResizeNone
+}
+
+// BorderAcross is the border that ← and → move in the resize mode: the one beside
+// what has the keys.
+func (a *Core) BorderAcross() ResizeTarget {
+	if a.Focus == FocusEditor {
+		if b := a.EditorBorder(); b != ResizeNone {
+			return b
+		}
+	}
+	return ResizeSide
 }
 
 // ResizeExitKey reports whether key leaves the resize mode. The core leaves it

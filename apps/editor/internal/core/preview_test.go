@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
@@ -125,5 +126,26 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 	}
 	if a.Status.Msg.Key != "preview.selcopied" || a.Status.Err {
 		t.Fatalf("status %+v", a.Status)
+	}
+}
+
+// A drag past an end of the view scrolls the preview by a row and goes on in the
+// row that comes into view.
+func TestDragPreviewScrolls(t *testing.T) {
+	a, _, _ := coreWithPreview(t, strings.Repeat("a line\n\n", 40))
+	tb := a.CurText()
+	a.PreviewSelStart(tb, 40, TextPos{Row: 12, Col: 0})
+	for _, c := range []struct {
+		name     string
+		row, top int
+	}{
+		{name: "in view", row: 14, top: 10},
+		{name: "above", row: 7, top: 9},
+		{name: "below", row: 30, top: 11},
+	} {
+		tb.Md.Top = 10
+		if a.DragPreview(tb, 40, 10, 8, TextPos{Row: c.row, Col: 0}, false); tb.Md.Top != c.top {
+			t.Errorf("%s: the top is %d, want %d", c.name, tb.Md.Top, c.top)
+		}
 	}
 }

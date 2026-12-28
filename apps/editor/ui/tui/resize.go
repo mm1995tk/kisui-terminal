@@ -99,26 +99,8 @@ func (a *App) ResetPanes() {
 
 // StartResize starts moving the borders with the keys.
 func (a *App) StartResize() {
-	a.core.CloseCompletion()
-	a.core.LspUI.Hover.Close()
 	a.areas.resizeMode = true
 	a.pushLayout()
-	a.core.Status.Info("resize.hint")
-}
-
-// editorBorder is the border inside the editor area of t: the │ of a split
-// diff or the one beside the Markdown preview.
-func (a *App) editorBorder(t *core.Tab) core.ResizeTarget {
-	switch {
-	case t == nil:
-	case a.core.DiffFileOf(t) != nil:
-		if a.core.SplitShown() {
-			return core.ResizeDiff
-		}
-	case t.Md.Mode == core.PreviewSplit:
-		return core.ResizePreview
-	}
-	return core.ResizeNone
 }
 
 // keyBorder is the border the arrow keys move in resize mode: the one beside
@@ -130,12 +112,7 @@ func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 		}
 		return core.ResizeTerm
 	}
-	if a.core.Focus == core.FocusEditor {
-		if b := a.editorBorder(a.core.CurText()); b != core.ResizeNone {
-			return b
-		}
-	}
-	return core.ResizeSide
+	return a.core.BorderAcross()
 }
 
 // borderLit reports whether border b is drawn in the accent color: it is
@@ -199,6 +176,11 @@ func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 // the mode.
 func (a *App) ResizeKey(key string) {
 	defer a.pushLayout()
+	if core.ResizeExitKey(key) {
+		a.areas.resizeMode = false
+		a.core.Status.Clear()
+		return
+	}
 	l := a.layout()
 	switch key {
 	case "left", "h":
@@ -215,10 +197,6 @@ func (a *App) ResizeKey(key string) {
 		a.resizePreviewBy(previewStepPct)
 	case "=":
 		a.ResetPanes()
-	case "esc", "enter", "q", "alt+r":
-		a.areas.resizeMode = false
-		a.core.Status.Clear()
-		return
 	}
 	a.core.Status.Info("resize.hint")
 }
@@ -234,7 +212,7 @@ func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 		return core.ResizeExplorer
 	}
 	t := a.core.CurText()
-	switch a.editorBorder(t) {
+	switch a.core.EditorBorder() {
 	case core.ResizeDiff:
 		if y >= l.editY && y < l.editY+l.editH && x == l.rightX+a.dvGeom(l).LeftW {
 			return core.ResizeDiff

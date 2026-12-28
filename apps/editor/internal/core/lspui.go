@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
@@ -54,6 +55,10 @@ func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 		case lspui.Copied:
 			a.CopyText(o.Text)
 			effs = append(effs, StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}})
+		case lspui.SelCopied:
+			a.CopyText(o.Text)
+			a.Status.Info("app.hoverselcopied", utf8.RuneCountInString(o.Text))
+			a.port.SelectionCopied()
 		case lspui.Insert:
 			a.insertCompletion(o)
 		case lspui.Goto:

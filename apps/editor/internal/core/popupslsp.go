@@ -85,8 +85,12 @@ func (a *Core) hoverView(r PaneRoom) lspui.HoverView {
 	return a.LspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.sizes.PopupPad/2), 6))
 }
 
-// fitHover keeps the scroll of the hover popup inside its rows in the room r.
+// fitHover keeps the scroll of the hover popup inside its rows in the room r. A
+// popup that opens again starts without the old selection.
 func (a *Core) fitHover(r PaneRoom) {
+	if hp := &a.LspUI.Hover; !hp.Open() && !hp.Selecting() {
+		hp.DropSel()
+	}
 	if a.hoverShown() {
 		a.LspUI.Hover.Fit(a.hoverView(r))
 	}

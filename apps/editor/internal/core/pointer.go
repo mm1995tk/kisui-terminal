@@ -158,18 +158,35 @@ func (a *Core) lineAt(t *Tab, row int) (line int, ok bool) {
 // cursor: it starts the wait for the hover of the word there, shows the thread
 // whose mark it rests on, and closes what the pointer opened and left.
 func (a *Core) RestOnText(base bool, row, col int) []Effect {
-	t := a.CurText()
-	if t == nil || !a.Cfg.Editor.MouseHover || a.HoverBlocked() {
+	return a.Rest(Resting{Cell: ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
+}
+
+// Resting is where a pointer with no button held is, for a UI that is told of
+// every move of it, over the popups and beside the text too.
+type Resting struct {
+	Cell     ScreenPt // tells one place from another
+	OnText   bool     // over the current text, its line numbers included, at Row and Col
+	Base     bool     // on the base side of its diff
+	Row, Col int
+	OnHover  bool // on the open hover popup, which stays
+	OnCard   bool // on the open review card, which stays
+}
+
+// Rest is RestOnText for a pointer that can be over something else than the text.
+func (a *Core) Rest(r Resting) []Effect {
+	if !a.Cfg.Editor.MouseHover || a.HoverBlocked() {
 		return nil
 	}
+	t := a.CurText()
+	onText := r.OnText && t != nil
 	if a.Focus != FocusEditor { // the keys belong to something else: a popup must not open over them
 		if a.LspUI.Hover.ByPointer() {
 			a.LspUI.Hover.Close()
 		}
 		return nil
 	}
-	if a.DiffFileOf(t) != nil {
-		if th := a.threadAt(t, base, row, col); th != nil {
+	if onText && a.DiffFileOf(t) != nil {
+		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
 			if !a.CardOnThread(th) {
 				a.ShowCard(th, t.Buf.Path, true)
 				a.LspUI.Hover.Close()
@@ -177,14 +194,19 @@ func (a *Core) RestOnText(base bool, row, col int) []Effect {
 			return nil
 		}
 	}
-	if a.PointerCard() {
+	if a.PointerCard() && !r.OnCard {
 		a.Review.CloseCard()
 	}
-	if a.LspUI.Hover.RestedOn(ScreenPt{X: col, Y: row}) {
+	if a.LspUI.Hover.RestedOn(r.Cell) {
 		return nil
 	}
-	pos, word, ok := a.wordAt(t, row, col)
-	return a.PointerRests(pos, word, ok, false)
+	var pos buffer.Pos
+	var word WordSpan
+	ok := false
+	if onText {
+		pos, word, ok = a.wordAt(t, r.Row, r.Col)
+	}
+	return a.pointerRests(pos, word, ok, r.OnHover)
 }
 
 // wordAt is the character at row and col of t and its word. ok is false outside

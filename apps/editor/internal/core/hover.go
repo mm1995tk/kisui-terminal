@@ -36,11 +36,18 @@ func (a *Core) HoverBlocked() bool {
 	return a.Agent.Context != nil || a.overlayOpen() || a.Cmd.Open || a.finding() || a.InResizeMode() || a.Proposals.Len() > 0 || a.Review.Composer != nil || a.yesNo() != nil
 }
 
-// PointerRests is the pointer resting on a cell of the editor, over the
+// DragHover is the pointer, whose press began on the text of the hover popup
+// (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
+// (release) copies it.
+func (a *Core) DragHover(p HoverPt, release bool) []Effect {
+	return a.lspDid(a.LspUI.Hover.DragSel(p, release))
+}
+
+// pointerRests is the pointer resting on a cell of the editor, over the
 // character at pos (ok: there is one), whose word is word. inBox says it is on
 // the open hover popup. It starts the dwell timer for the word, or leaves a
 // popup that the pointer is reading or whose word it is still on.
-func (a *Core) PointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
+func (a *Core) pointerRests(pos buffer.Pos, word WordSpan, ok, inBox bool) []Effect {
 	return a.lspDid(a.LspUI.Hover.Rest(pos, word, ok, inBox))
 }
 

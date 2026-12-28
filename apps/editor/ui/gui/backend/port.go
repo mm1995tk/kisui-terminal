@@ -68,8 +68,6 @@ func (s *Session) DragBorder(core.ResizeTarget) {}
 
 // StartResize starts moving the borders with the keys.
 func (s *Session) StartResize() {
-	s.core.CloseCompletion()
-	s.core.LspUI.Hover.Close()
 	s.layout.ResizeMode = true
 	s.pushLayout()
 }
@@ -107,15 +105,13 @@ func (s *Session) ResizeKey(key string) {
 
 // borderAcross is the border that ← and → move.
 func (s *Session) borderAcross() core.Border {
-	t := s.core.CurText()
-	switch {
-	case s.core.Focus != core.FocusEditor || t == nil:
-	case s.core.DiffFileOf(t) != nil:
-		if s.core.SplitShown() {
-			return core.BorderDiff
-		}
-	case t.Md.Mode == core.PreviewSplit:
+	switch s.core.BorderAcross() {
+	case core.ResizeDiff:
+		return core.BorderDiff
+	case core.ResizePreview:
 		return core.BorderPreview
+	case core.ResizeNone, core.ResizeSide, core.ResizeTerm, core.ResizeExplorer:
+		// handled after the switch
 	}
 	return core.BorderSide
 }

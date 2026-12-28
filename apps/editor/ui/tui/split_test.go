@@ -30,7 +30,7 @@ var lipglossFiles = []string{"preview_draw.go"}
 // layoutFiles are the files that may use layout: they draw, or turn a screen
 // cell into a region and back.
 var layoutFiles = []string{
-	"layout.go", "mouse.go", "resize.go", "caret.go", "inputtea.go", "app_draw.go", "gitdiff_draw.go", "marker.go", "popups.go",
+	"layout.go", "mouse.go", "resize.go", "caret.go", "inputtea.go", "app_draw.go", "gitdiff_draw.go", "popups.go",
 }
 
 func TestFileKnowledge(t *testing.T) {

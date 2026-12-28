@@ -265,19 +265,10 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 	c, t := s.core, s.texts[s.drag.key]
 	switch {
 	case s.drag.name != "":
-		s.dragPopup(m)
+		return c.DragHover(hoverPt(m), m.T == "release")
 	case t == nil || t.tab != c.Cur():
 	case t.preview:
-		row := m.Row
-		switch rows := t.rows; { // past an end of the view it scrolls
-		case row < t.at.top:
-			row = max(0, t.at.top-1)
-			c.ScrollPreview(t.tab, row)
-		case row >= t.at.top+rows:
-			c.ScrollPreview(t.tab, t.at.top+1)
-			row = t.at.top + rows
-		}
-		return c.PreviewSelMove(t.tab, t.cols, core.TextPos{Row: row, Col: m.Col}, m.T == "release")
+		return c.DragPreview(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
 	case m.T == "drag":
 		c.PointAt(m.Row, m.Col, true)
 	}
@@ -285,18 +276,6 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 }
 
 // ---- the text of the hover popup ----
-
-// hoverSel is the selection the pointer makes in the hover popup. It is of the
-// text it was made in, and nothing when the popup shows other text.
-type hoverSel struct {
-	text string
-	on   bool // it covers something
-	a, b core.HoverPt
-}
-
-func noHoverSel() hoverSel {
-	return hoverSel{text: "", on: false, a: core.HoverPt{Row: 0, Col: 0}, b: core.HoverPt{Row: 0, Col: 0}}
-}
 
 // hoverPt is where the pointer is in the text of the hover popup: over the space
 // above or left of the text, at its edge.
@@ -310,28 +289,8 @@ func (s *Session) pressPopup(m schema.Request) {
 	if m.Name != core.PopupHover || !h.Open() {
 		return
 	}
-	at := hoverPt(m)
-	s.hover = hoverSel{text: h.Text, on: false, a: at, b: at}
+	h.StartSel(hoverPt(m))
 	s.drag.name = m.Name
-}
-
-// dragPopup widens the selection. Letting go copies it.
-func (s *Session) dragPopup(m schema.Request) {
-	h := &s.core.LspUI.Hover
-	if s.hover.text != h.Text || !h.Open() {
-		s.hover = noHoverSel()
-		return
-	}
-	s.hover.b = hoverPt(m)
-	s.hover.on = s.hover.a != s.hover.b
-	if m.T != "release" || !s.hover.on {
-		return
-	}
-	if text := h.SelText(s.hover.a, s.hover.b); text != "" {
-		s.core.CopyText(text)
-		s.core.Status.Info("app.hoverselcopied", utf8.RuneCountInString(text))
-		s.SelectionCopied()
-	}
 }
 
 // ---- images ----
