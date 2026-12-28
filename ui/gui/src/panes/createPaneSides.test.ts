@@ -110,13 +110,13 @@ test("サイドバーを閉じたことと、別の Pane のものが出たこ�
 });
 
 test("並びの場所は、出すものを持つ Pane が、同じ Tab に 2 つ以上あるときだけ渡す", () => {
-  createRoot((dispose) => {
+  const rects = new Map(
+    ["a", "b", "c"].map((id, i) => [id, { x: i / 3, y: 0, w: 1 / 3, h: 1 }]),
+  );
+  let shown: ShownSide | undefined;
+  const { dispose, setActive, setIds, sides } = createRoot((dispose) => {
     const [active, setActive] = createSignal<string | undefined>("a");
-    const [ids, setIds] = createSignal(["a", "b", "c"]);
-    const rects = new Map(
-      ids().map((id, i) => [id, { x: i / 3, y: 0, w: 1 / 3, h: 1 }]),
-    );
-    let shown: ShownSide | undefined;
+    const [ids, setIds] = createSignal([...rects.keys()]);
     const sides = createPaneSides(
       {
         place: () => el,
@@ -129,18 +129,19 @@ test("並びの場所は、出すものを持つ Pane が、同じ Tab に 2 つ
       ids,
       () => rects,
     );
-    const at = () => [shown?.pane, shown?.among];
-
-    sides.of("a").offer(side());
-    assert.deepEqual(at(), ["a", undefined]); // ほかは、ターミナルなど
-    sides.of("c").offer(side());
-    assert.deepEqual(at(), ["a", rects]);
-    setActive("c");
-    assert.deepEqual(at(), ["c", rects]);
-    setActive("b"); // 出すものの無い Pane へ移っても、出しているものの Pane のまま
-    assert.deepEqual(at(), ["c", rects]);
-    setIds(["b", "c"]); // a は、別の Tab のもの
-    assert.deepEqual(at(), ["c", undefined]);
-    dispose();
+    return { dispose, setActive, setIds, sides };
   });
+  const at = () => [shown?.pane, shown?.among];
+
+  sides.of("a").offer(side());
+  assert.deepEqual(at(), ["a", undefined]); // ほかは、ターミナルなど
+  sides.of("c").offer(side());
+  assert.deepEqual(at(), ["a", rects]);
+  setActive("c");
+  assert.deepEqual(at(), ["c", rects]);
+  setActive("b"); // 出すものの無い Pane へ移っても、出しているものの Pane のまま
+  assert.deepEqual(at(), ["c", rects]);
+  setIds(["b", "c"]); // a は、別の Tab のもの
+  assert.deepEqual(at(), ["c", undefined]);
+  dispose();
 });
