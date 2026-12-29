@@ -97,7 +97,7 @@ func (f Field) UserOnly() Field {
 	return f
 }
 
-// Check sets the test of a value of the right type. fn returns the i18n key
+// Check sets the test of a value of the right type. fn returns the key in internal/dict
 // of the reason (and its arguments) when the value is not acceptable, "" when
 // it is.
 func (f Field) Check(fn func(v any) (code string, args []any)) Field {

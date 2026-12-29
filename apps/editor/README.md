@@ -334,7 +334,7 @@ scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 
 Run `scripts/tidy.sh` before you push (outside the devShell, `nix run .#tidy` does the same); CI runs it and fails if it changes anything. It also updates `gomod2nix.toml` after you change `go.mod`.
 
-User-visible strings live in one table per language, [`internal/i18n/en.go`](internal/i18n/en.go) and [`internal/i18n/ja.go`](internal/i18n/ja.go). Code asks for a string with `i18n.T("key")` and does not contain UI text. When you add a string, add the key to both tables (a test checks that they match). A key that holds a name of an operation (see [`internal/i18n/opnames.go`](internal/i18n/opnames.go)) has the same English string in `ja.go` too (a test checks it).
+User-visible strings live in [`internal/dict/`](internal/dict/), in the file of their subject (`app.go`, `diff.go`, ...), with both languages side by side. Code asks for a string with `dict.T("key")` and does not contain UI text. When you add a string, write both languages (a linter and a test check it). A key that holds a name of an operation (see [`internal/dict/opnames.go`](internal/dict/opnames.go)) has the same English string in both languages, written `same("...")` (a test checks it).
 
 ### Search in files
 

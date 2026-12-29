@@ -16,7 +16,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func TestMain(m *testing.M) {
@@ -51,7 +51,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", cfgDir)
 	// a test that changes HOME keeps the trusted folders
 	os.Setenv("XDG_STATE_HOME", filepath.Join(cfgDir, ".local", "state"))
-	i18n.SetLang(i18n.Japanese)
+	dict.SetLang(dict.Japanese)
 	code := m.Run()
 	os.RemoveAll(cfgDir)
 	os.Exit(code)

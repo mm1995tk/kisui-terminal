@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // stdin is where "shj tour -" reads the tour.
@@ -39,13 +39,13 @@ func readTour(name string) ([]core.TourStop, error) {
 	}
 	var in []tourStop
 	if err := json.Unmarshal(data, &in); err != nil {
-		return nil, fmt.Errorf(i18n.T("ctl.tour.badjson"), err)
+		return nil, fmt.Errorf(dict.T("ctl.tour.badjson"), err)
 	}
 	out := make([]core.TourStop, 0, len(in))
 	for _, s := range in {
 		abs, err := filepath.Abs(s.Path)
 		if s.Path == "" || err != nil {
-			return nil, fmt.Errorf(i18n.T("ctl.tour.badjson"), fmt.Sprintf("path %q", s.Path))
+			return nil, fmt.Errorf(dict.T("ctl.tour.badjson"), fmt.Sprintf("path %q", s.Path))
 		}
 		out = append(out, core.TourStop{Path: abs, Line: tourLine(s.Line), Text: s.Text})
 	}

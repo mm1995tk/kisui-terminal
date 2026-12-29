@@ -10,7 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 )
 
@@ -36,7 +36,7 @@ func runInPane(args []string) (code int, problem string, ok bool) {
 	}
 	if !ok {
 		setLangFromConfig(".")
-		return 1, i18n.ErrText(core.MsgErr("cli.app.lost")), true
+		return 1, dict.ErrText(core.MsgErr("cli.app.lost")), true
 	}
 	if end.Exit < 0 || end.Exit > 255 { // killed after kisui serve was replaced: the code is not known
 		end.Exit = 1

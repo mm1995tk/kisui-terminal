@@ -16,7 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
@@ -254,7 +254,7 @@ func (t *Panel) Run(line string) error {
 	} else if t.sh.vt.Modes().AltScreen {
 		// A full-screen program owns the only terminal; typing into it would
 		// send the command to that program.
-		return errors.New(i18n.T("term.busy"))
+		return errors.New(dict.T("term.busy"))
 	}
 	if tab := t.cur(); tab != nil {
 		tab.vt.ScrollToBottom()

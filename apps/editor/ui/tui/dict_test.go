@@ -7,21 +7,21 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // New picks the UI language from ui-language, and English without it.
 func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
-	t.Cleanup(func() { i18n.SetLang(i18n.Japanese) })
+	t.Cleanup(func() { dict.SetLang(dict.Japanese) })
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	dir := t.TempDir()
 
 	mustNew(dir, "")
-	if i18n.Lang() != i18n.English {
-		t.Fatalf("language without ui-language = %q, want en", i18n.Lang())
+	if dict.Lang() != dict.English {
+		t.Fatalf("language without ui-language = %q, want en", dict.Lang())
 	}
-	if got := i18n.T("app.toosmall"); got != "The window is too small" {
+	if got := dict.T("app.toosmall"); got != "The window is too small" {
 		t.Fatalf("app.toosmall = %q", got)
 	}
 
@@ -32,14 +32,14 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustNew(dir, "")
-	if i18n.Lang() != i18n.Japanese {
-		t.Fatalf("language with ui-language = ja is %q", i18n.Lang())
+	if dict.Lang() != dict.Japanese {
+		t.Fatalf("language with ui-language = ja is %q", dict.Lang())
 	}
-	if got := i18n.T("app.toosmall"); got != "ウィンドウが小さすぎます" {
+	if got := dict.T("app.toosmall"); got != "ウィンドウが小さすぎます" {
 		t.Fatalf("app.toosmall = %q", got)
 	}
 	// A name of an operation stays in English.
-	if got := i18n.T("cmd.quit"); got != "Quit" {
+	if got := dict.T("cmd.quit"); got != "Quit" {
 		t.Fatalf("cmd.quit = %q", got)
 	}
 }
@@ -49,7 +49,7 @@ func TestNewSelectsTheConfiguredLanguage(t *testing.T) {
 func TestTableDrivenLabelsResolve(t *testing.T) {
 	newTestApp(t, "x\n")
 	for _, l := range core.KeyTableLabels() {
-		if i18n.T(l) == l {
+		if dict.T(l) == l {
 			t.Errorf("the Space tree has no string for %q", l)
 		}
 	}
@@ -62,18 +62,18 @@ func TestTableDrivenLabelsResolve(t *testing.T) {
 
 // Every label of the Space tree and of the `?` lists, and every entry of the
 // command palette, is a name of an operation, so it stays in English in the
-// Japanese screen (the table is internal/i18n/opnames.go).
+// Japanese screen (the table is internal/dict/opnames.go).
 func TestMenusShowOperationNames(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	for _, l := range core.KeyTableLabels() {
-		if !i18n.IsOperationName(l) {
-			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in internal/i18n/opnames.go", l)
+		if !dict.IsOperationName(l) {
+			t.Errorf("%s is a label of the Space tree or of a `?` list, but not a name of an operation in internal/dict/opnames.go", l)
 		}
 	}
 	for _, c := range *inside(a).Commands {
 		for _, m := range []core.Msg{c.Name, c.Key} {
-			if m.Key != "" && !i18n.IsOperationName(m.Key) {
-				t.Errorf("%s is shown in the command palette, but not a name of an operation in internal/i18n/opnames.go", m.Key)
+			if m.Key != "" && !dict.IsOperationName(m.Key) {
+				t.Errorf("%s is shown in the command palette, but not a name of an operation in internal/dict/opnames.go", m.Key)
 			}
 		}
 	}
@@ -82,7 +82,7 @@ func TestMenusShowOperationNames(t *testing.T) {
 // :config-reload switches the language of the messages, while the command
 // palette and the find box, which show names of operations, stay in English.
 func TestConfigReloadSwitchesLanguage(t *testing.T) {
-	t.Cleanup(func() { i18n.SetLang(i18n.Japanese) })
+	t.Cleanup(func() { dict.SetLang(dict.Japanese) })
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	dir := t.TempDir()
@@ -97,12 +97,12 @@ func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	write("ui-language = \"ja\"\n")
 	a := mustNew(dir, "")
 	last := func() string { return tr((*inside(a).Commands)[len(*inside(a).Commands)-1].Name) }
-	if last() != "Quit" || tr(inside(a).Find.Input.Placeholder) != "Search" || i18n.T("app.toosmall") != "ウィンドウが小さすぎます" {
-		t.Fatalf("ja: %q %q %q", last(), tr(inside(a).Find.Input.Placeholder), i18n.T("app.toosmall"))
+	if last() != "Quit" || tr(inside(a).Find.Input.Placeholder) != "Search" || dict.T("app.toosmall") != "ウィンドウが小さすぎます" {
+		t.Fatalf("ja: %q %q %q", last(), tr(inside(a).Find.Input.Placeholder), dict.T("app.toosmall"))
 	}
 	write("ui-language = \"en\"\n")
 	a.core.ExecCommand("config-reload")
-	if last() != "Quit" || tr(inside(a).Find.Input.Placeholder) != "Search" || i18n.T("app.toosmall") != "The window is too small" {
-		t.Fatalf("en after reload: %q %q %q", last(), tr(inside(a).Find.Input.Placeholder), i18n.T("app.toosmall"))
+	if last() != "Quit" || tr(inside(a).Find.Input.Placeholder) != "Search" || dict.T("app.toosmall") != "The window is too small" {
+		t.Fatalf("en after reload: %q %q %q", last(), tr(inside(a).Find.Input.Placeholder), dict.T("app.toosmall"))
 	}
 }

@@ -4,7 +4,7 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ba
 
 // A message for the user as data, which the UI translates (package msg).
 type (
-	// Msg is an i18n key with the values to fill in.
+	// Msg is a key of internal/dict with the values to fill in.
 	Msg = msg.Msg
 	// MsgError is an error whose text is a Msg.
 	MsgError = msg.Error

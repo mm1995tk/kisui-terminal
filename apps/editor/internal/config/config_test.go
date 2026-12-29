@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func opts() core.ConfigOptions {
@@ -59,7 +59,7 @@ func TestUILanguageIsChecked(t *testing.T) {
 // The whole message is in the language that is set when it is printed, the
 // type names too, not in the language of the moment Load ran.
 func TestMessageIsInOneLanguage(t *testing.T) {
-	t.Cleanup(func() { i18n.SetLang(i18n.Default) })
+	t.Cleanup(func() { dict.SetLang(dict.Default) })
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
@@ -70,12 +70,12 @@ func TestMessageIsInOneLanguage(t *testing.T) {
 	if !ok {
 		t.Fatalf("err = %v", err)
 	}
-	i18n.SetLang(i18n.Japanese)
-	if got := i18n.ErrText(err); !strings.Contains(got, "true か false で書いてください（今は 文字列 です）") {
+	dict.SetLang(dict.Japanese)
+	if got := dict.ErrText(err); !strings.Contains(got, "true か false で書いてください（今は 文字列 です）") {
 		t.Fatalf("message = %q", got)
 	}
-	i18n.SetLang(i18n.English)
-	if got := i18n.Text(ce.Summary()); !strings.Contains(got, "must be true or false, but it is a string") {
+	dict.SetLang(dict.English)
+	if got := dict.Text(ce.Summary()); !strings.Contains(got, "must be true or false, but it is a string") {
 		t.Fatalf("message = %q", got)
 	}
 }

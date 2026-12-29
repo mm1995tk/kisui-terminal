@@ -13,7 +13,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
@@ -761,7 +761,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 	inside(a).Gd.Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
-	if opened != "" || inside(a).EditKeys.Register != "" || tr(inside(a).Status.Msg) != i18n.T("rv.needpr") {
+	if opened != "" || inside(a).EditKeys.Register != "" || tr(inside(a).Status.Msg) != dict.T("rv.needpr") {
 		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
 	}
 }
@@ -773,7 +773,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	st := draw.InputStyleOn(theme.CPaletteBg)
 	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }
 	// empty: on the placeholder's first character
-	if row := input(); !strings.Contains(row, caret(string([]rune(i18n.T("rv.markdownok"))[0]))) {
+	if row := input(); !strings.Contains(row, caret(string([]rune(dict.T("rv.markdownok"))[0]))) {
 		t.Errorf("no caret on the placeholder: %q", row)
 	}
 	inside(a).Review.Composer.Ta.InsertString("日本語")

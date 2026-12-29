@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // These tests pin what render() draws for a few representative states, so that
@@ -66,8 +66,8 @@ const goldenSrc = "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Printl
 // does not depend on what is installed. The UI language is fixed to Japanese.
 func goldenApp(t *testing.T) *App {
 	t.Helper()
-	i18n.SetLang(i18n.Japanese)
-	t.Cleanup(func() { i18n.SetLang(i18n.Default) })
+	dict.SetLang(dict.Japanese)
+	t.Cleanup(func() { dict.SetLang(dict.Default) })
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.txt")
 	if err := os.WriteFile(p, []byte(goldenSrc), 0o644); err != nil {
