@@ -90,18 +90,18 @@ func (a *State) heads() []*Tab {
 	return out
 }
 
-// leaveReadOnly ends insert mode when the text the cursor is in is read-only:
-// the side of the diff may have become so while it was typed in (a switch to
-// HEAD).
+// leaveReadOnly ends insert mode when the text the cursor is in takes no edits:
+// it may have become so while it was typed in (diff mode switched to HEAD, a tour
+// began).
 func (a *State) leaveReadOnly() {
-	if a.Helix.Mode != helix.Insert || !a.sideTab().ReadOnlyShown() {
+	if t := a.sideTab(); a.Helix.Mode != helix.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
 		return
 	}
 	a.Helix.Mode = helix.Normal
 	a.LspUI.Comp = nil
 }
 
-// tellRefused says so when the shown tab refused an edit (it is read-only).
+// tellRefused says so when a text refused an edit (it is read-only, or a tour is on).
 func (a *State) tellRefused() {
 	if t := a.CurText(); t != nil && t.Dv != nil && t.Dv.Left != nil && t.Dv.Left.Buf.Refused {
 		t.Dv.Left.Buf.Refused = false
@@ -111,6 +111,12 @@ func (a *State) tellRefused() {
 		if h.Buf.Refused {
 			h.Buf.Refused = false
 			a.Status.Fail(msg.Err("gd.readonly"))
+		}
+	}
+	for _, t := range a.Tabs.All() {
+		if t.IsText() && t.Buf.Refused {
+			t.Buf.Refused = false
+			a.Status.Fail(msg.Err("readonly.tour"))
 		}
 	}
 }

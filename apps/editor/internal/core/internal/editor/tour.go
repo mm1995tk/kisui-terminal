@@ -57,6 +57,27 @@ func (a *State) tourHasKeys() bool {
 		a.Helix.Mode == helix.Normal && !a.Helix.Begun() && !a.Find.Open
 }
 
+// lockForTour makes the open files refuse edits while there is a tour: its stops
+// are lines of the files as they were when the agent wrote it.
+func (a *State) lockForTour() {
+	for _, t := range a.Tabs.All() {
+		if t.IsText() {
+			t.Buf.Locked = a.Agent.Tour != nil
+		}
+	}
+}
+
+// refusedByTour reports whether there is a tour, which allows no edits, and
+// tells the person so. What opens a file and edits it at once asks this first:
+// lockForTour has not come to that file yet.
+func (a *State) refusedByTour() bool {
+	if a.Agent.Tour == nil {
+		return false
+	}
+	a.Status.Fail(msg.Err("readonly.tour"))
+	return true
+}
+
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or
 // nothing when there is no tour.
 func (a *State) TourStatus() msg.Msg {
