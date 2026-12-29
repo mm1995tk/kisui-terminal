@@ -585,7 +585,8 @@ export type ToEditor =
   | { t: "keyup"; press: KeyPress }
   | { t: "text"; text: string }
   | { t: "paste"; text: string }
-  | ({ t: "press"; clicks: number } & Pointer)
+  /** right は、桁の右半分を押したか */
+  | ({ t: "press"; right: boolean; clicks: number } & Pointer)
   | ({ t: "drag" } & Pointer)
   | ({ t: "release" } & Pointer)
   | ({ t: "rest" } & Pointer)

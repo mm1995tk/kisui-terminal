@@ -18,20 +18,26 @@ function text(link?: string) {
   let unsaid: number | undefined;
   const sent: string[] = [];
   const opened: string[] = [];
-  const surface: Pick<TextSurface, "key" | "at" | "reportNow"> = {
-    key: "0.text",
-    at: (x, y) => ({ row: Math.floor(y / 10), col: Math.floor(x / 10) }),
-    reportNow: () => {
-      if (unsaid !== undefined) sent.push(`view ${unsaid}`);
-      unsaid = undefined;
-    },
-  };
+  const surface: Pick<TextSurface, "key" | "at" | "onRightHalf" | "reportNow"> =
+    {
+      key: "0.text",
+      at: (x, y) => ({ row: Math.floor(y / 10), col: Math.floor(x / 10) }),
+      onRightHalf: (x) => x % 10 >= 5,
+      reportNow: () => {
+        if (unsaid !== undefined) sent.push(`view ${unsaid}`);
+        unsaid = undefined;
+      },
+    };
   const off = trackPointer(
     el as unknown as HTMLElement,
     surface as TextSurface,
     {
       send: (m: ToEditor) =>
-        sent.push("col" in m ? `${m.t} ${m.row}:${m.col}` : m.t),
+        sent.push(
+          "col" in m
+            ? `${m.t} ${m.row}:${m.col}${"right" in m && m.right ? " right" : ""}`
+            : m.t,
+        ),
       openUrl: (url: string) => opened.push(url),
     } as unknown as EditorUi,
   );
@@ -74,6 +80,20 @@ describe("trackPointer", () => {
       "drag 12:2",
       "drag 12:2",
       "release 12:2",
+    ]);
+  });
+
+  it("桁の右半分を押したら、そう送る", () => {
+    const t = text();
+    t.on("pointerdown", 14, 10);
+    t.on("pointerup", 14, 10);
+    t.on("pointerdown", 15, 10);
+    t.on("pointerup", 15, 10);
+    assert.deepEqual(t.sent, [
+      "press 1:1",
+      "release 1:1",
+      "press 1:1 right",
+      "release 1:1",
     ]);
   });
 

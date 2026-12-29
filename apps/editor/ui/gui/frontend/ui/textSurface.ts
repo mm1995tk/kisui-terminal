@@ -11,6 +11,7 @@ import {
   hasSelection,
   hit,
   numberOf,
+  onRightHalf,
   selectionStrips,
   type Cell,
   type TextPort,
@@ -291,6 +292,11 @@ export class TextSurface {
   /** 画面の (x, y)（見えている所の左上から。px）の行と桁。 */
   at(x: number, y: number): Place {
     return hit(x, y, this.seen, this.cell);
+  }
+
+  /** 画面の横の位置 x が、その桁の右半分にあるか。 */
+  onRightHalf(x: number): boolean {
+    return onRightHalf(x, this.seen, this.cell);
   }
 
   dispose(): void {

@@ -296,7 +296,8 @@ func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) []core
 	a.pushSizes() // another pane can have the focus since the last message
 	before := a.core.Review.Card
 	row, col := a.textPlace(l, msg.Row, msg.Col, base)
-	effs, drag := a.core.PressText(base, row, col, double)
+	// a terminal does not tell which half of the cell the pointer is on
+	effs, drag := a.core.PressText(base, row, col, false, double)
 	if drag {
 		a.ptr.dragging = true
 	}

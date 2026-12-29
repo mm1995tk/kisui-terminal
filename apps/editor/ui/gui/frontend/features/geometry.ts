@@ -43,6 +43,13 @@ export function hit(x: number, y: number, p: TextPort, cell: Cell): Place {
   };
 }
 
+/** hit の x が、その桁の右半分にあるか。 */
+export function onRightHalf(x: number, p: TextPort, cell: Cell): boolean {
+  const { col } = hit(x, 0, p, cell);
+  const left = col < 0 ? p.gutter * cell.w : p.gutter * cell.w - p.left;
+  return x - left >= (col + 0.5) * cell.w;
+}
+
 /** 行 row・桁 col の左上の、見えている所の左上からの場所（px）。 */
 export function spot(
   row: number,
