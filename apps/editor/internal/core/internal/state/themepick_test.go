@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The theme command makes the UI switch (Port.SetPalette), which activates the
@@ -15,13 +16,13 @@ func TestThemeCommand(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 
 	a.ExecCommand("theme light")
-	if theme.Current() != &theme.LightPlus || a.status.Err || tt(a.status.Msg) != "ex.themeis(light-plus)" {
-		t.Errorf("theme %s, status %q (error %v)", theme.Current().Name, tt(a.status.Msg), a.status.Err)
+	if theme.Current() != &theme.LightPlus || a.status.Err || a.status.Msg.String() != dict.Current().ExThemeIs("light-plus") {
+		t.Errorf("theme %s, status %q (error %v)", theme.Current().Name, a.status.Msg.String(), a.status.Err)
 	}
 	gen := theme.Gen()
 	a.ExecCommand("theme nope")
 	if theme.Current() != &theme.LightPlus || theme.Gen() != gen || !a.status.Err {
-		t.Errorf("an unknown name: theme %s, status %q", theme.Current().Name, tt(a.status.Msg))
+		t.Errorf("an unknown name: theme %s, status %q", theme.Current().Name, a.status.Msg.String())
 	}
 
 	a.ExecCommand("theme")
@@ -30,7 +31,7 @@ func TestThemeCommand(t *testing.T) {
 		t.Fatalf("the list of themes: open %v, %d items", a.pal.Open, len(a.pal.Rows))
 	}
 	a.pal.OnPick(slices.Index(names, "dark-plus"))
-	if theme.Current() != &theme.DarkPlus || tt(a.status.Msg) != "ex.themeis(dark-plus)" {
-		t.Errorf("picked dark-plus: theme %s, status %q", theme.Current().Name, tt(a.status.Msg))
+	if theme.Current() != &theme.DarkPlus || a.status.Msg.String() != dict.Current().ExThemeIs("dark-plus") {
+		t.Errorf("picked dark-plus: theme %s, status %q", theme.Current().Name, a.status.Msg.String())
 	}
 }

@@ -16,6 +16,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // Which hosts are Forgejo: codeberg.org and gitea.com by their name, and a
@@ -338,7 +340,7 @@ func TestForgejoPullRequests(t *testing.T) {
 	}
 	checkTea(t, "view by branch", calls, "GET "+fjPulls+"?state=open&head=feature&limit=50&page=1")
 	glGit(t, root, "checkout", "-q", "-b", "none")
-	if _, err = h.viewPR(0); err == nil || msg.Of(err).Key != "fj.nopr" {
+	if _, err = h.viewPR(0); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoPR) {
 		t.Errorf("a branch without a pull request: err = %v", err)
 	}
 	*calls = nil
@@ -375,7 +377,7 @@ func TestForgejoPullRequests(t *testing.T) {
 				err:    nil,
 			}
 		})
-		if _, err := h.viewPR(7); err == nil || msg.Of(err).Key != "fj.badpr" {
+		if _, err := h.viewPR(7); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("a pull request that cannot be used (%s): err = %v", body, err)
 		}
 	}
@@ -526,7 +528,7 @@ func TestForgejoErrors(t *testing.T) {
 	h := forgejoHost{root: t.TempDir()}
 	for what, c := range map[string]struct {
 		answer teaAnswer
-		want   string // the key of the message, or the text of the error
+		want   any // the string of internal/dict, or the text of the error
 	}{
 		"not found": {answer: teaAnswer{
 			status: 404,
@@ -555,21 +557,21 @@ func TestForgejoErrors(t *testing.T) {
 			status: 0,
 			total:  0,
 			err:    nil,
-		}, want: "fj.nologin"},
+		}, want: dict.Dict.ForgejoNoLogin},
 		"no login": {answer: teaAnswer{
 			body:   `{"message":"x"}`,
 			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n",
 			status: 0,
 			total:  0,
 			err:    nil,
-		}, want: "fj.nologin"},
+		}, want: dict.Dict.ForgejoNoLogin},
 		"no login, refused": {answer: teaAnswer{
 			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n",
 			status: 0,
 			total:  0,
 			body:   "",
 			err:    nil,
-		}, want: "fj.nologin"},
+		}, want: dict.Dict.ForgejoNoLogin},
 		"tea failed": {answer: teaAnswer{
 			err:    errors.New("tea: no gitea login configured. To start using tea, first run"),
 			status: 0,
@@ -583,7 +585,7 @@ func TestForgejoErrors(t *testing.T) {
 			status: 0,
 			total:  0,
 			err:    nil,
-		}, want: "fj.oldtea"},
+		}, want: dict.Dict.ForgejoOldTea},
 		"not JSON": {answer: teaAnswer{
 			body:   `<html>`,
 			status: 0,
@@ -598,12 +600,8 @@ func TestForgejoErrors(t *testing.T) {
 			t.Errorf("%s: no error", what)
 			continue
 		}
-		got := err.Error()
-		if k := msg.Of(err).Key; k != "" {
-			got = k
-		}
-		if got != c.want {
-			t.Errorf("%s: err = %q, want %q", what, got, c.want)
+		if !dicttest.Is(msg.Of(err), c.want) {
+			t.Errorf("%s: err = %q", what, err)
 		}
 	}
 	// the status line and the count, as tea writes them
@@ -801,7 +799,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
-	if _, err := LoadReview(root, &info2); err == nil || msg.Of(err).Key != "fj.badpr" {
+	if _, err := LoadReview(root, &info2); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 }
@@ -1289,7 +1287,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 		`POST `+fjPulls+`/7/reviews/6/comments <<< {"body":"hi","old_position":3,"path":"a.txt"}`)
 	// neither: said, with where to reply
 	missing["/reviews/"] = 405
-	if err := h.replyThread(pr, "61:6:12:a.txt", "hi"); err == nil || msg.Of(err).Key != "fj.noreply" || !strings.Contains(tt(msg.Of(err)), pr.URL) {
+	if err := h.replyThread(pr, "61:6:12:a.txt", "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoReply) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 		t.Errorf("a server without replies: err = %v", err)
 	}
 	// another refusal is the server's own words, and nothing more is tried
@@ -1300,10 +1298,10 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 	}
 	*calls = nil
 	for _, id := range []string{"", "61", "61:6:12", "x:6:12:a.txt", "61:0:12:a.txt", "-1:6:12:a.txt", "61:6:12:", "../x:6:1:a"} {
-		if err := h.replyThread(pr, id, "hi"); err == nil || msg.Of(err).Key != "fj.badpr" {
+		if err := h.replyThread(pr, id, "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("a reply to thread %q: err = %v", id, err)
 		}
-		if err := h.resolveThread(pr, id, true); err == nil || msg.Of(err).Key != "fj.badpr" {
+		if err := h.resolveThread(pr, id, true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("resolving thread %q: err = %v", id, err)
 		}
 	}
@@ -1321,7 +1319,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 	checkTea(t, "resolve", calls, "POST "+fjPulls+"/comments/61/resolve", "POST "+fjPulls+"/comments/61/unresolve")
 	for _, status := range []int{404, 405} {
 		missing["/resolve"] = status
-		if err := h.resolveThread(pr, "61:6:12:a.txt", true); err == nil || msg.Of(err).Key != "fj.noresolve" || !strings.Contains(tt(msg.Of(err)), pr.URL) {
+		if err := h.resolveThread(pr, "61:6:12:a.txt", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoResolve) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 			t.Errorf("a server without resolving (%d): err = %v", status, err)
 		}
 	}
@@ -1474,7 +1472,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		err:    nil,
 	}
 	err := h.submitReview(pr, "REQUEST_CHANGES", "b", nil)
-	if but, ok := errors.AsType[*SentBut](err); !ok || but.Key != "fj.sentas" {
+	if but, ok := errors.AsType[*SentBut](err); !ok || !dicttest.Is(but, dict.Dict.ForgejoSentAs) {
 		t.Errorf("a review sent as another: err = %v", err)
 	}
 	*calls = nil
@@ -1489,7 +1487,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
-	}}); err == nil || msg.Of(err).Key != "fj.nofile.pending" {
+	}}); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoFilePending) {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
 	if err := h.submitReview(pr, "COMMENT", "", []*prdata.Thread{threads[0], {
@@ -1501,7 +1499,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		Resolved: false,
 		Outdated: false,
 		Pending:  false,
-	}}); err == nil || msg.Of(err).Key != "fj.norange.pending" {
+	}}); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoRangePending) {
 		t.Errorf("a comment on a range: err = %v", err)
 	}
 	if len(*calls) != 0 {
@@ -1510,7 +1508,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// the pull request moved on
 	head = strings.Repeat("3", 40)
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || msg.Of(err).Key != "fj.moved" {
+	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoMoved) {
 		t.Errorf("a pull request that moved: err = %v", err)
 	}
 	checkTea(t, "moved", calls, getPull)
@@ -1518,7 +1516,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// a review of the user not sent yet would go out with this one
 	reviews = `[{"id":1,"state":"COMMENT","user":{"login":"me"}},{"id":2,"state":"PENDING","user":{"login":"me"}}]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || msg.Of(err).Key != "fj.pendingdraft" || !strings.Contains(tt(msg.Of(err)), pr.URL) {
+	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 		t.Errorf("with a review not sent: err = %v", err)
 	}
 	checkTea(t, "pending", calls, getPull, getReviews, "GET user")
@@ -1596,7 +1594,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 	userAfterPost = nil
 	// before the send, a review whose writer cannot be told stops it
 	posted, afterPost, reviews = false, "", `[{"id":2,"state":"PENDING","user":null}]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || msg.Of(err).Key != "fj.pendingdraft" || posted {
+	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || posted {
 		t.Errorf("with a review of no writer not sent: err = %v, posted = %v", err, posted)
 	}
 	*calls = nil
@@ -1719,21 +1717,21 @@ func TestForgejoCheckout(t *testing.T) {
 	// a fork whose branch has the name of a local one: that one stays
 	glGit(t, root, "checkout", "-q", "feature")
 	mainWas := glGit(t, root, "rev-parse", "main")
-	if err := checkout(9); err == nil || msg.Of(err).Key != "fj.branchtaken" {
+	if err := checkout(9); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBranchTaken) {
 		t.Errorf("a fork's main: err = %v", err)
 	}
 	if branch() != "feature" || glGit(t, root, "rev-parse", "main") != mainWas {
 		t.Errorf("a fork's main moved the local one (on %s)", branch())
 	}
 	for _, n := range []int{10, 11} {
-		if err := checkout(n); err == nil || msg.Of(err).Key != "fj.nobranch" {
+		if err := checkout(n); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoBranch) {
 			t.Errorf("the checkout of %d: err = %v", n, err)
 		}
 	}
 	if err := checkout(12); err == nil || branch() != "feature" {
 		t.Errorf("a branch that is not on origin: on %s, %v", branch(), err)
 	}
-	if err := checkout(0); err == nil || msg.Of(err).Key != "fj.badpr" {
+	if err := checkout(0); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 

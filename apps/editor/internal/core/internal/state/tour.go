@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // tour.go is the tour of an agent (shj tour, #698): the places it wants the
@@ -20,12 +21,12 @@ import (
 // new tour replaces the one running.
 func (a *State) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 	if len(r.Stops) == 0 {
-		return CtlAnswer{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T(dict.Dict.ControlTourEmpty), OK: false, Message: msg.S("")}, nil
 	}
 	stops := make([]agent.Pointer, 0, len(r.Stops))
 	for i, s := range r.Stops {
 		bad := func(m msg.Msg) (CtlAnswer, []Effect) {
-			return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+			return CtlAnswer{Error: msg.Cat(msg.T1(dict.Dict.ControlTourStop, i+1), m), OK: false, Message: msg.S("")}, nil
 		}
 		p, m := agent.PointerOf(s.Path, s.Line, s.Text)
 		if !m.IsZero() {
@@ -38,10 +39,10 @@ func (a *State) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 	}
 	tour := agent.NewTour(stops)
 	if m, _ := a.pointAt(tour.First().Pointer, 0); !m.IsZero() {
-		return CtlAnswer{Error: msg.Cat(msg.T("ctl.tour.stop", 1), m), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(msg.T1(dict.Dict.ControlTourStop, 1), m), OK: false, Message: msg.S("")}, nil
 	}
 	a.agent.Begin(tour)
-	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, nil
+	return CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}, nil
 }
 
 // tourStep moves the tour d stops (1 = next, -1 = previous). A stop that cannot
@@ -74,7 +75,7 @@ func (a *State) refusedByTour() bool {
 	if a.agent.Tour == nil {
 		return false
 	}
-	a.status.Fail(msg.Err("readonly.tour"))
+	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
 	return true
 }
 
@@ -87,10 +88,10 @@ func (a *State) TourStatus() msg.Msg {
 // tourTable is the table of the tour, while it has the keys (tourHasKeys).
 func tourTable() areaTable {
 	last := func(a *State) bool { return a.agent.Tour.Last() }
-	return areaTable{title: "areakey.tour.title", rows: []keyNode{
+	return areaTable{title: dict.Dict.KeyTourTitle, rows: []keyNode{
 		{
 			key:   "n",
-			label: "areakey.tour.next",
+			label: dict.Dict.KeyTourNext,
 			ok:    func(a *State) bool { return !last(a) },
 			run:   func(a *State) []Effect { return a.tourStep(1) },
 			also:  nil,
@@ -98,11 +99,11 @@ func tourTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "n",
-			label: "areakey.tour.end",
+			label: dict.Dict.KeyTourEnd,
 			ok:    last,
 			run:   func(a *State) []Effect { a.agent.EndTour(); return nil },
 			also:  nil,
@@ -110,11 +111,11 @@ func tourTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "p",
-			label: "areakey.tour.prev",
+			label: dict.Dict.KeyTourPrev,
 			ok:    func(a *State) bool { return a.agent.Tour.At > 0 },
 			run:   func(a *State) []Effect { return a.tourStep(-1) },
 			also:  nil,
@@ -122,11 +123,11 @@ func tourTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "q",
-			label: "areakey.tour.end",
+			label: dict.Dict.KeyTourEnd,
 			run:   func(a *State) []Effect { a.agent.EndTour(); return nil },
 			also:  nil,
 			when:  0,
@@ -134,7 +135,7 @@ func tourTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		helpRow(AreaTour),
 	}}

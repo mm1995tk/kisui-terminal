@@ -237,7 +237,7 @@ func TestSearchKeysLine(t *testing.T) {
 			if i > 0 {
 				line += " "
 			}
-			line += " " + core.KeyName(k.Key) + " " + dict.T(k.Label)
+			line += " " + core.KeyName(k.Key) + " " + k.Label(dict.Current())
 			if line == foot {
 				shown = i + 1
 			}

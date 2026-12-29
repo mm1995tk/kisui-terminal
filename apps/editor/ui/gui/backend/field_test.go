@@ -20,7 +20,7 @@ func newField(t *testing.T, text string) (*Session, *window) {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	dict.SetLang(dict.English)
+	dict.SetLang(dict.En)
 	s.start(c)
 	send(s, `{"t":"size","cols":80,"rows":8,"main":{"cols":80,"rows":7}}`, `{"t":"attach"}`, fmt.Sprintf(`{"t":"fieldStart","n":1,"text":%q}`, text))
 	w := newWindow()

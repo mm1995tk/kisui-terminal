@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The mode: opening it, the pair of sides it compares, and closing it.
@@ -97,7 +98,7 @@ func (g *State) Close() []Outcome {
 	g.PrSeq++
 	g.On = false
 	g.Left = false
-	return append([]Outcome{Closed{}}, said(msg.T("gd.closed"))...)
+	return append([]Outcome{Closed{}}, said(msg.T(dict.Dict.DiffClosed))...)
 }
 
 // Command is ":gitdiff [on|off|head|pr|pr-head|cycle|split|unified]". head
@@ -136,7 +137,7 @@ func (g *State) Command(arg string) []Outcome {
 		g.Split = false
 		return []Outcome{Follow{}}
 	}
-	return refused(msg.T("gd.usage"))
+	return refused(msg.T(dict.Dict.DiffUsage))
 }
 
 // ToggleSplit switches the diff view between side by side and unified.
@@ -151,7 +152,7 @@ func (g *State) ToggleSplit() []Outcome {
 // in the side by side diff of a file that is in the base.
 func (g *State) Cross(f *diff.File, left bool) (outs []Outcome, ok bool) {
 	if left && !g.SplitShown(f) {
-		return said(msg.T("gd.noleft")), false
+		return said(msg.T(dict.Dict.DiffNoLeft)), false
 	}
 	if g.Left != left {
 		outs = []Outcome{Crossed{}}
@@ -182,7 +183,7 @@ func (g *State) FileAt(path string) *diff.File {
 // Choose opens the changed file f, or says that there is none to open.
 func (g *State) Choose(f *diff.File) []Outcome {
 	if f.Status == "deleted" {
-		return said(msg.T("gd.deleted", f.Path()))
+		return said(msg.T1(dict.Dict.DiffDeleted, f.Path()))
 	}
 	g.Left = false
 	return []Outcome{Chosen{Path: f.Path()}}

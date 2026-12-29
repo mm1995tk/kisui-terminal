@@ -8,6 +8,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -37,7 +39,7 @@ func TestLeftSideSelectsAndCopies(t *testing.T) {
 	if right.Buf.Cur != rightCur {
 		t.Errorf("the right cursor moved to %v", right.Buf.Cur)
 	}
-	if !strings.Contains(a.core.StatusOf().Position.String(), "selected") {
+	if !dicttest.In(a.core.StatusOf().Position.String(), dict.Dict.Selected) {
 		t.Errorf("the status line does not tell the left selection: %v", a.core.StatusOf().Position)
 	}
 }

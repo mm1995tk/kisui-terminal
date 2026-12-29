@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl
@@ -16,11 +17,11 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 	var resp CtlAnswer
 	switch m.Req.Cmd {
 	case "diff":
-		resp = CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}
 		cmd = a.diffWithHead()
 		if m.Req.Path != "" {
 			if !a.OpenFile(m.Req.Path) {
-				resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+				resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 				break
 			}
 			cmd = Batch(cmd, a.SetFocus(FocusEditor))
@@ -28,15 +29,15 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
 		if !filepath.IsAbs(m.Req.Path) {
-			resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+			resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 			break
 		}
 		a.pushJump()
 		if !a.OpenFile(m.Req.Path) {
-			resp = CtlAnswer{Error: msg.T("ctl.cantopen").Add(m.Req.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+			resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 			break
 		}
-		resp = CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}
 		cmd = a.SetFocus(FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
@@ -47,7 +48,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 	case "mark":
 		resp, cmd = a.ctlMark(m.Req)
 	default:
-		resp = CtlAnswer{Error: msg.T("ctl.unknowncmd").Add(m.Req.Cmd), OK: false, Message: msg.Msg{Key: "", Args: nil}}
+		resp = CtlAnswer{Error: msg.T(dict.Dict.ControlUnknownCmd).Add(m.Req.Cmd), OK: false, Message: msg.S("")}
 	}
 	return append([]Effect{ReplyCtl{To: m.Reply, Resp: resp}}, cmd...)
 }
@@ -91,23 +92,23 @@ func agentNeedsHuman(name, arg string) bool {
 func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ":"))
 	if line == "" {
-		return CtlAnswer{Error: msg.T("ctl.emptycmd"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T(dict.Dict.ControlEmptyCmd), OK: false, Message: msg.S("")}, nil
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if agentForbidden[name] {
-		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.noagent")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNoAgent)), OK: false, Message: msg.S("")}, nil
 	}
 	switch name {
 	case "reload", "rl", "bc", "bclose", "buffer-close":
 		if t := a.curTab(); t != nil && t.dirty() {
-			return CtlAnswer{Error: msg.Cat(msg.T("ctl.unsaved1"), name, msg.T("ctl.unsaved2")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+			return CtlAnswer{Error: msg.Cat(msg.T(dict.Dict.ControlUnsavedBefore), name, msg.T(dict.Dict.ControlUnsavedAfter)), OK: false, Message: msg.S("")}, nil
 		}
 	}
 	if agentNeedsHuman(name, arg) {
-		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedArg)), OK: false, Message: msg.S("")}, nil
 	}
-	a.status.Msg, a.status.Err = msg.Msg{Key: "", Args: nil}, false
+	a.status.Msg, a.status.Err = msg.S(""), false
 	before, refused := a.yesNo(), a.closing.refused
 	cmd := a.ExecCommand(line)
 	a.tellRefused()             // now, not at the end of the round: the answer says it
@@ -116,17 +117,17 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 		// a question that the person did not ask for: an answer to it would be
 		// taken for theirs
 		a.answered()
-		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
 	if a.pal.Open || a.cmd.Open {
 		a.pal.Close()
 		a.cmd.close()
-		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
 	if a.status.Err {
-		return CtlAnswer{Error: a.status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+		return CtlAnswer{Error: a.status.Msg, OK: false, Message: msg.S("")}, cmd
 	}
-	return CtlAnswer{OK: true, Message: a.status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
+	return CtlAnswer{OK: true, Message: a.status.Msg, Error: msg.S("")}, cmd
 }
 
 // CtlAnswer is the answer to a control-socket request. Its texts are
@@ -137,18 +138,18 @@ type CtlAnswer struct {
 	Message msg.Msg // exec: the status line after the command
 }
 
-// Wire is r as the control socket carries it, with text translated by text.
-func (r CtlAnswer) Wire(text func(msg.Msg) string) ctl.Response {
-	return ctl.Response{OK: r.OK, Error: text(r.Error), Message: text(r.Message)}
+// Wire is r as the control socket carries it.
+func (r CtlAnswer) Wire() ctl.Response {
+	return ctl.Response{OK: r.OK, Error: r.Error.String(), Message: r.Message.String()}
 }
 
 // ControlHandler adapts the control socket to a running front end: each
 // request is sent to the front end's Update loop (through send) as a
-// CtlCall and the reply is awaited; text turns its messages into the UI's language.
-func ControlHandler(send func(any), text func(msg.Msg) string) ctl.Handler {
+// CtlCall and the reply is awaited.
+func ControlHandler(send func(any)) ctl.Handler {
 	return func(req ctl.Request) ctl.Response {
 		reply := make(chan CtlAnswer, 1)
 		send(CtlCall{Req: req, Reply: reply})
-		return (<-reply).Wire(text)
+		return (<-reply).Wire()
 	}
 }

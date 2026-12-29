@@ -8,11 +8,9 @@ package listeners
 import (
 	"errors"
 	"os"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Editor is what the listeners need of the editor they are started for.
@@ -50,12 +48,12 @@ func Start(e Editor, root string, send func(any)) *Listeners {
 	}
 	path, err := core.SocketPath(buildinfo.Suffix())
 	if err != nil {
-		if me, ok := errors.AsType[*core.MsgError](err); ok && strings.HasPrefix(me.Msg.Key, "socketdir.") {
+		if _, ok := errors.AsType[*core.MsgError](err); ok {
 			e.Fail(err)
 		}
 		return l
 	}
-	if srv, err := core.ListenCtl(path, core.ControlHandler(send, dict.Text), dict.Text); err == nil {
+	if srv, err := core.ListenCtl(path, core.ControlHandler(send)); err == nil {
 		l.Socket, l.ctl = path, srv
 		os.Setenv(core.EnvSocket, path)
 	}

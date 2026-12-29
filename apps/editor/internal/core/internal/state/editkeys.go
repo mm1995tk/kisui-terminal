@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The modal editing (internal/core/internal/feature/editkeys) in the editor: what it is
@@ -24,7 +25,7 @@ func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
 		a.editKeys.Mode = editkeys.Normal // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
 			a.editKeys.Forget()
-			a.status.InfoText(msg.T("app.fullpreview"))
+			a.status.Info(msg.T(dict.Dict.FullPreview))
 			return nil
 		}
 	}
@@ -170,7 +171,7 @@ func (a *State) loadKeymap() {
 	}
 	m := w[0]
 	if len(w) > 1 {
-		m = m.Add(msg.T("keys.more", len(w)-1))
+		m = m.Add(msg.T1(dict.Dict.ConfigMoreKeys, len(w)-1))
 	}
 	a.status.Fail(msg.ErrOf(m))
 }
@@ -204,7 +205,7 @@ func (a *State) BufferPicker() []Effect {
 			About:  a.aboutTab(t),
 		}
 	}
-	return a.pal.Pick(msg.T("editkeys.buffers"), items, func(i int) []Effect {
+	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
 		a.pushJump()
 		a.showInPane(tabs[i])
 		return a.SetFocus(FocusEditor)

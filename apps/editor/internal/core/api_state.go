@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
@@ -16,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The editor itself: the state that decides what is shown.
@@ -199,8 +199,8 @@ func NewImageTab(v *picture.View) *Tab { return state.NewImageTab(v) }
 
 // ControlHandler hands the requests of the control socket to a running UI through
 // send (state.ControlHandler).
-func ControlHandler(send func(any), text func(msg.Msg) string) ctl.Handler {
-	return state.ControlHandler(send, text)
+func ControlHandler(send func(any)) ctl.Handler {
+	return state.ControlHandler(send)
 }
 
 // IDEHandler hands the calls of the IDE server to a running UI through send
@@ -259,8 +259,8 @@ func ResizeExitKey(key string) bool { return state.ResizeExitKey(key) }
 // KeyName is how a list shows key: "ctrl+d" is "Ctrl+D".
 func KeyName(key string) string { return state.KeyName(key) }
 
-// KeyTableLabels is the key of every label and heading in the tables of the keys.
-func KeyTableLabels() []string { return state.KeyTableLabels() }
+// KeyTableLabels is every label and heading in the tables of the keys.
+func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string { return state.DiagColor(sev) }

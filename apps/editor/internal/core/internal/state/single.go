@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // NewSingle creates the core in single-file mode: only file is edited, with no
@@ -19,7 +20,7 @@ func NewSingle(p Port, file string, b Build) (*State, error) {
 		return nil, err
 	}
 	if !a.OpenFile(abs) {
-		m := msg.T("app.cantopen")
+		m := msg.T(dict.Dict.CantOpenFile)
 		if !a.status.Msg.IsZero() {
 			m = a.status.Msg
 		}

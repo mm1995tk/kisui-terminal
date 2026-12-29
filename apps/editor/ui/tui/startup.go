@@ -10,6 +10,3 @@ func (a *App) SetIDE(s *core.IDEServer) { a.core.SetIDE(s) }
 
 // Fail shows err on the status line.
 func (a *App) Fail(err error) { a.core.Fail(err) }
-
-// Info shows the notice of key on the status line.
-func (a *App) Info(key string, args ...any) { a.core.Info(key, args...) }

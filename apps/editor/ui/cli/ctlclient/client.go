@@ -6,7 +6,6 @@ package ctlclient
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net"
 	"os"
@@ -45,15 +44,15 @@ func FindSocket() (string, error) {
 	}
 	dir, err := core.SocketDir(buildinfo.Suffix(), false)
 	if err != nil {
-		return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
+		return "", core.MsgErr1(dict.Dict.ControlNoSocket, core.EnvSocket)
 	}
 	// A directory that another user could have made or written to may hold
 	// sockets that are not this user's editors: do not connect to them.
 	if err := core.CheckSocketDir(dir); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
+			return "", core.MsgErr1(dict.Dict.ControlNoSocket, core.EnvSocket)
 		}
-		return "", errors.New(dict.ErrText(err))
+		return "", err
 	}
 	var live []string
 	if ws := os.Getenv(core.EnvHerdrWorkspace); ws != "" {
@@ -69,11 +68,11 @@ func FindSocket() (string, error) {
 	}
 	switch len(live) {
 	case 0:
-		return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
+		return "", core.MsgErr1(dict.Dict.ControlNoSocket, core.EnvSocket)
 	case 1:
 		return live[0], nil
 	}
-	return "", fmt.Errorf(dict.T("ctl.ambiguous"), core.EnvSocket, len(live), core.EnvSocket)
+	return "", core.MsgErr2(dict.Dict.ControlAmbiguous, core.EnvSocket, len(live))
 }
 
 // guiPrimarySocket returns the link to the editor of this terminal's GUI
@@ -131,7 +130,7 @@ func Call(req core.CtlRequest) (core.CtlResponse, error) {
 	}
 	c, err := net.DialTimeout("unix", sock, 3*time.Second)
 	if err != nil {
-		return core.CtlResponse{OK: false, Error: "", Message: ""}, fmt.Errorf(dict.T("ctl.connect"), sock, err)
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, core.MsgErr2(dict.Dict.ControlConnect, sock, err)
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
@@ -173,7 +172,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "exec":
 		if len(args) < 2 {
-			stderr(dict.T("ctl.usage.exec"))
+			stderr(dict.Current().ControlUsageExec())
 			return 2
 		}
 		req = core.CtlRequest{
@@ -186,7 +185,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "point":
 		if len(args) < 3 {
-			stderr(dict.T("ctl.usage.point"))
+			stderr(dict.Current().ControlUsagePoint())
 			return 2
 		}
 		abs, err := filepath.Abs(args[1])
@@ -204,7 +203,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "tour":
 		if len(args) != 2 {
-			stderr(dict.T("ctl.usage.tour"))
+			stderr(dict.Current().ControlUsageTour())
 			return 2
 		}
 		stops, err := readTour(args[1])
@@ -227,14 +226,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			return 1
 		}
 		if !ok {
-			stderr(dict.T("ctl.usage.mark"))
+			stderr(dict.Current().ControlUsageMark())
 			return 2
 		}
 		req = r
 	case "skill":
 		return runSkill(args[1:], stdout, stderr)
 	default:
-		stderr(dict.T("ctl.unknownsub") + args[0])
+		stderr(dict.Current().ControlUnknownSub() + args[0])
 		return 2
 	}
 	resp, err := Call(req)

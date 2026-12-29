@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // fieldListRows is how many candidates a field shows at once.
@@ -124,7 +125,7 @@ func (a *State) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !hp.Zoomed() {
 		at = a.textAt(t, a.lspUI.Anchor(t.Buf))
 	}
-	keys := a.hintsIn(msg.T("hover.keys"))
+	keys := a.hintsIn(msg.T(dict.Dict.HoverKeys))
 	return view.Popup{
 		Name: view.PopupHover, At: at, Title: "", More: "", Fields: nil,
 		Body: []view.View{readText("", lines, top, v.Height, v.Width, v.Total())}, Hint: hintLine(keys, nameThenKey, "  "), Keys: keys, From: noHint, Sections: a.hoverSections(v),

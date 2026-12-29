@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // titleCopiedFor is how long the copy icon of the title row shows that the
@@ -62,7 +63,7 @@ func (a *State) activePath() string {
 // shows what was copied.
 func (a *State) copyPath(p string, abs bool) {
 	if p == "" {
-		a.status.Fail(msg.Err("app.nopathfile"))
+		a.status.Fail(msg.Err(dict.Dict.NoPathFile))
 		return
 	}
 	if abs {
@@ -73,7 +74,7 @@ func (a *State) copyPath(p string, abs bool) {
 		p = a.Rel(p)
 	}
 	a.CopyText(p)
-	a.status.Info("app.pathcopied", p)
+	a.status.Info(msg.T1(dict.Dict.PathCopied, p))
 }
 
 // CopyText puts s in the register of the modal editing and on the user's clipboard (the

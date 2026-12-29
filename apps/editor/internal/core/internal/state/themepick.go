@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // ActivateTheme makes t the theme core reads, and drops the caches of what was
@@ -28,7 +29,7 @@ func (a *State) themePicker() []Effect {
 	for _, n := range names {
 		var d msg.Msg
 		if n == theme.Current().Name {
-			d = msg.T("theme.current")
+			d = msg.T(dict.Dict.ThemeCurrent)
 		}
 		items = append(items, palette.Item{
 			Label:  msg.S(n),
@@ -36,9 +37,9 @@ func (a *State) themePicker() []Effect {
 			About:  nil,
 		})
 	}
-	return a.pal.Pick(msg.T("theme.title"), items, func(i int) []Effect {
+	return a.pal.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
 		a.setTheme(names[i])
-		a.status.Info("ex.themeis", theme.Current().Name)
+		a.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 		return nil
 	})
 }

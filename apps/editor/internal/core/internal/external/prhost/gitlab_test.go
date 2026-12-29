@@ -17,6 +17,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // The host of the URL of a remote, in the forms git takes.
@@ -337,7 +339,7 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		"api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature",
 		"api --method GET projects/g%2Fr/merge_requests/9")
 	list = `[]`
-	if _, err := View(root, 0); err == nil || !strings.Contains(tt(msg.Of(err)), "gl.nomr") {
+	if _, err := View(root, 0); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabNoMR) {
 		t.Errorf("no merge request: err = %v", err)
 	}
 	for _, bad := range []string{
@@ -346,7 +348,7 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		`{"iid":9,"project_id":1,"target_branch":"main"}`,
 	} {
 		one = bad
-		if _, err := View(root, 9); err == nil || !strings.Contains(tt(msg.Of(err)), "gl.badpr") {
+		if _, err := View(root, 9); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabBadPR) {
 			t.Errorf("%s: err = %v", bad, err)
 		}
 	}
@@ -998,7 +1000,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	r.Drafts = `[{"id":1}]`
 	calls := fakeGlab(t, r.Answer)
 	err := h.submitReview(pr, "COMMENT", "body", threads)
-	if err == nil || !strings.Contains(tt(msg.Of(err)), "gl.pendingdraft") {
+	if err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabPendingDraft) {
 		t.Errorf("a draft left over: err = %v", err)
 	}
 	if got := tail(calls, 0); got != "GET /draft_notes?per_page=1" {
@@ -1015,7 +1017,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		r.MR = moved
 		calls = fakeGlab(t, r.Answer)
 		err = h.submitReview(pr, "APPROVE", "body", threads)
-		if err == nil || !strings.Contains(tt(msg.Of(err)), "gl.moved") {
+		if err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabMoved) {
 			t.Errorf("moved on: err = %v", err)
 		}
 		if got := tail(calls, 0); got != "GET /draft_notes?per_page=1, GET " {
@@ -1029,7 +1031,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		r.Version = version
 		calls = fakeGlab(t, r.Answer)
 		err = h.submitReview(pr, "REQUEST_CHANGES", "body", nil)
-		if got := err != nil && strings.Contains(tt(msg.Of(err)), "gl.norequest"); got != refused {
+		if got := err != nil && dicttest.In(msg.Of(err).String(), dict.Dict.GitLabNoRequest); got != refused {
 			t.Errorf("GitLab %s: err = %v", version, err)
 		}
 		if got := tail(calls, 0); refused && got != "GET version" {
@@ -1157,7 +1159,7 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 		calls := fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
 		err := gitlabHost{root: root}.submitReview(pr, "REQUEST_CHANGES", "body", threads)
 		var but *SentBut
-		if !errors.As(err, &but) || but.Msg.Key != "gl.notrequested" || len(but.Msg.Args) != 1 || but.Msg.Args[0] != pr.URL {
+		if !errors.As(err, &but) || !dicttest.Is(but.Msg, dict.Dict.GitLabNotRequested) || !strings.Contains(but.Error(), pr.URL) {
 			t.Errorf("%s: err = %v", c.what, err)
 		}
 		for _, call := range *calls {
@@ -1325,7 +1327,7 @@ func TestGitLabViewed(t *testing.T) {
 	}
 	// without a state directory the mark is refused, not lost in silence
 	prSettingsFor(t, nil, "")
-	if err := SetViewed(root, pr, "a.go", true); err == nil || msg.Of(err).Key != "rv.viewed.nostate" {
+	if err := SetViewed(root, pr, "a.go", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ReviewViewedNoState) {
 		t.Errorf("a mark with nowhere to keep it: err = %v", err)
 	}
 }

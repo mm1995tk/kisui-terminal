@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // hoverDelay is how long the pointer must rest on a word before its hover shows.
@@ -210,7 +211,7 @@ func (hp *HoverPopup) Copy(i int) []Outcome {
 	hp.sec.copied = i + 1
 	return []Outcome{
 		Copied{Text: text, seq: hp.sec.copiedSeq},
-		Notice{Msg: msg.T("app.hovercopied"), Bad: false},
+		Notice{Msg: msg.T(dict.Dict.CopiedHover), Bad: false},
 	}
 }
 
@@ -376,7 +377,7 @@ func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnost
 		diags = hoverDiags(b, b.Cur, ds)
 	}
 	if blank && len(diags) == 0 {
-		return said(msg.T("app.nohover"))
+		return said(msg.T(dict.Dict.NoHover))
 	}
 	hp.Show(r.Text, diags)
 	hp.At = nil

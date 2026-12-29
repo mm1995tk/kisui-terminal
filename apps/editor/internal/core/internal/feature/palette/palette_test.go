@@ -13,7 +13,7 @@ import (
 )
 
 func newState() *State {
-	s := New(msg.Msg.String)
+	s := New()
 	return &s
 }
 

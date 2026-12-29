@@ -3,8 +3,6 @@ package proposal
 import (
 	"strings"
 	"testing"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 )
 
 func TestUnifiedDiff(t *testing.T) {
@@ -18,12 +16,12 @@ func TestUnifiedDiff(t *testing.T) {
 	var sb strings.Builder
 	for _, l := range got {
 		if l.Kind == '@' {
-			sb.WriteString(tt(l.Text))
+			sb.WriteString(l.Text.String())
 			sb.WriteString("\n")
 			continue
 		}
 		sb.WriteString(string(l.Kind))
-		sb.WriteString(tt(l.Text))
+		sb.WriteString(l.Text.String())
 		sb.WriteString("\n")
 	}
 	want := "@@ -8,7 +8,7 @@\n li\n lj\n lk\n-ll\n+CHANGED\n lm\n ln\n lo\n"
@@ -33,10 +31,7 @@ func TestUnifiedDiff(t *testing.T) {
 	if d := UnifiedDiff("a\n", "a\n"); len(d) != 1 {
 		t.Errorf("no-change diff = %v", d)
 	}
-	if d := UnifiedDiff("", "x\ny\n"); tt(d[0].Text) != "@@ -1,0 +1,2 @@" || len(d) != 3 {
+	if d := UnifiedDiff("", "x\ny\n"); d[0].Text.String() != "@@ -1,0 +1,2 @@" || len(d) != 3 {
 		t.Errorf("new file diff = %v", d)
 	}
 }
-
-// tt is the plain text of m.
-func tt(m msg.Msg) string { return m.String() }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // diffContext is how many unchanged lines surround each change.
@@ -61,7 +62,7 @@ func UnifiedDiff(oldText, newText string) []Line {
 		i = j + 1
 	}
 	if len(out) == 0 {
-		out = append(out, Line{Kind: ' ', No: 0, Text: msg.T("idep.nochange")})
+		out = append(out, Line{Kind: ' ', No: 0, Text: msg.T(dict.Dict.ProposalNoChange)})
 	}
 	return out
 }

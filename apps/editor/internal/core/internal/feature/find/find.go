@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Outcome is something that follows from what was done in the box and that the rest
@@ -52,7 +53,7 @@ type Box struct {
 // New is the closed box.
 func New() Box {
 	in := widget.NewInputField(0)
-	in.Placeholder = msg.T("app.find")
+	in.Placeholder = msg.T(dict.Dict.FindTitle)
 	return Box{
 		Open: false, Input: in, Case: false, Word: false, Regex: false,
 		Search: match.New(match.Cond{Text: "", Case: false, Word: false, Regex: false}), At: -1, backward: false,
@@ -68,7 +69,7 @@ func (x *Box) Show(b *buffer.Buffer, text string, backward bool, last *match.Sea
 	}
 	x.Open, x.backward, x.last = true, backward, last
 	x.b, x.ver, x.from = b, b.Version, b.Spot()
-	x.Input.Placeholder = msg.T("app.find")
+	x.Input.Placeholder = msg.T(dict.Dict.FindTitle)
 	if last != nil {
 		x.Input.Placeholder = msg.S(last.Cond.Text)
 	}

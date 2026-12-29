@@ -67,7 +67,7 @@ func (a *State) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 			a.follow = true
 			effs = append(effs, a.SetFocus(FocusEditor)...)
 		case jumplist.Notice:
-			a.status.InfoText(o.Msg)
+			a.status.Info(o.Msg)
 		}
 	}
 	return effs

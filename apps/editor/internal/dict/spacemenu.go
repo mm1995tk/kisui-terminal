@@ -1,91 +1,106 @@
 package dict
 
-// spaceMenu is the strings about the Space tree.
-var spaceMenu = table{
-	"space.diffcycle": same("Switch what is compared"),
-	"win.hint":        same(" Space w  Window"),
-	"win.already": {
+// This file has the strings about the Space tree.
+
+func (d Dict) SpaceDiffCycle() string { return d.pick(same("Switch what is compared")) }
+func (d Dict) WindowHint() string     { return d.pick(same(" Space w  Window")) }
+
+func (d Dict) WindowAlready() string {
+	return d.pick({
 		ja: "すでに分割しています",
 		en: "The editor is already split",
-	},
-	"win.nosplit": {
+	})
+}
+
+func (d Dict) WindowNoSplit() string {
+	return d.pick({
 		ja: "分割していません",
 		en: "The editor is not split",
-	},
-	"win.nodiff": {
+	})
+}
+
+func (d Dict) WindowNoDiff() string {
+	return d.pick({
 		ja: "差分モードでは使えません",
 		en: "Not available in diff mode",
-	},
-	"win.narrow": {
+	})
+}
+
+func (d Dict) WindowNarrow() string {
+	return d.pick({
 		ja: "狭すぎて分割できません",
 		en: "Too narrow to split",
-	},
-	"win.nofile": {
+	})
+}
+
+func (d Dict) WindowNoFile() string {
+	return d.pick({
 		ja: "ファイルを開いてから分割してください",
 		en: "Open a file before splitting",
-	},
-	"win.item.split":        same("Split"),
-	"win.item.left":         same("Left pane"),
-	"win.item.right":        same("Right pane"),
-	"win.item.other":        same("Other pane"),
-	"win.item.close":        same("Close this pane"),
-	"win.item.only":         same("Only this pane"),
-	"win.item.resize":       same("Resize mode"),
-	"win.item.sidebar":      same("Toggle the file tree"),
-	"space.buffers":         same("Buffers"),
-	"space.commands":        same("Command list"),
-	"space.copy":            same("Copy"),
-	"space.diagnostics":     same("Diagnostics"),
-	"space.diffhead":        same("Compare with HEAD"),
-	"space.diffclose":       same("Close diff mode"),
-	"space.diffpr":          same("Compare with PR base"),
-	"space.grep":            same("Search in files"),
-	"space.openfile":        same("Open file"),
-	"space.pasteafter":      same("Paste (after)"),
-	"space.yanks":           same("Yank history"),
-	"space.pastebefore":     same("Paste (before)"),
-	"space.preview":         same("Toggle preview"),
-	"space.rename":          same("Rename"),
-	"space.review":          same("Review (PR)"),
-	"space.window":          same("Window (split)"),
-	"space.sendagent":       same("Send to agent"),
-	"space.symbols":         same("Symbols"),
-	"space.wsymbols":        same("Project symbols"),
-	"space.files":           same("Buffers and files"),
-	"space.files.title":     same(" Space b  Buffers and files"),
-	"space.save":            same("Save"),
-	"space.saveas":          same("Save as"),
-	"space.saveall":         same("Save all"),
-	"space.newfile":         same("New file"),
-	"space.close":           same("Close"),
-	"space.closeothers":     same("Close others"),
-	"space.closeall":        same("Close all"),
-	"space.reload":          same("Reload from disk"),
-	"space.copyrel":         same("Copy relative path"),
-	"space.copyabs":         same("Copy absolute path"),
-	"space.lsp":             same("LSP"),
-	"space.lsp.title":       same(" Space l  LSP"),
-	"space.marks":           same("Marks"),
-	"space.marks.title":     same(" Space k  Marks"),
-	"space.marks.next":      same("Next mark"),
-	"space.marks.prev":      same("Previous mark"),
-	"space.marks.done":      same("Done (remove the mark)"),
-	"space.marks.clearfile": same("Remove the marks of the file"),
-	"space.marks.list":      same("List of marks"),
-	"space.format":          same("Format"),
-	"space.signature":       same("Signature help"),
-	"space.lsprestart":      same("Restart language server"),
-	"space.diff":            same("Diff mode"),
-	"space.diff.title":      same(" Space g  Diff mode"),
-	"space.settings":        same("Settings"),
-	"space.settings.title":  same(" Space o  Settings"),
-	"space.theme":           same("Switch theme"),
-	"space.configreload":    same("Reload config"),
-	"space.trust":           same("Trust folder"),
-	"space.quit":            same("Quit"),
-	"space.quit.title":      same(" Space q  Quit"),
-	"space.quit.quit":       same("Quit"),
-	"space.quit.force":      same("Quit without saving"),
-	"space.quit.saveall":    same("Save all and quit"),
-	"space.quit.restart":    same("Restart in the newest version"),
+	})
 }
+
+func (d Dict) WindowItemSplit() string       { return d.pick(same("Split")) }
+func (d Dict) WindowItemLeft() string        { return d.pick(same("Left pane")) }
+func (d Dict) WindowItemRight() string       { return d.pick(same("Right pane")) }
+func (d Dict) WindowItemOther() string       { return d.pick(same("Other pane")) }
+func (d Dict) WindowItemClose() string       { return d.pick(same("Close this pane")) }
+func (d Dict) WindowItemOnly() string        { return d.pick(same("Only this pane")) }
+func (d Dict) WindowItemResize() string      { return d.pick(same("Resize mode")) }
+func (d Dict) WindowItemSidebar() string     { return d.pick(same("Toggle the file tree")) }
+func (d Dict) SpaceBuffers() string          { return d.pick(same("Buffers")) }
+func (d Dict) SpaceCommands() string         { return d.pick(same("Command list")) }
+func (d Dict) SpaceCopy() string             { return d.pick(same("Copy")) }
+func (d Dict) SpaceDiagnostics() string      { return d.pick(same("Diagnostics")) }
+func (d Dict) SpaceDiffHead() string         { return d.pick(same("Compare with HEAD")) }
+func (d Dict) SpaceDiffClose() string        { return d.pick(same("Close diff mode")) }
+func (d Dict) SpaceDiffPR() string           { return d.pick(same("Compare with PR base")) }
+func (d Dict) SpaceGrep() string             { return d.pick(same("Search in files")) }
+func (d Dict) SpaceOpenFile() string         { return d.pick(same("Open file")) }
+func (d Dict) SpacePasteAfter() string       { return d.pick(same("Paste (after)")) }
+func (d Dict) SpaceYanks() string            { return d.pick(same("Yank history")) }
+func (d Dict) SpacePasteBefore() string      { return d.pick(same("Paste (before)")) }
+func (d Dict) SpacePreview() string          { return d.pick(same("Toggle preview")) }
+func (d Dict) SpaceRename() string           { return d.pick(same("Rename")) }
+func (d Dict) SpaceReview() string           { return d.pick(same("Review (PR)")) }
+func (d Dict) SpaceWindow() string           { return d.pick(same("Window (split)")) }
+func (d Dict) SpaceSendToAgent() string      { return d.pick(same("Send to agent")) }
+func (d Dict) SpaceSymbols() string          { return d.pick(same("Symbols")) }
+func (d Dict) SpaceWorkspaceSymbols() string { return d.pick(same("Project symbols")) }
+func (d Dict) SpaceFiles() string            { return d.pick(same("Buffers and files")) }
+func (d Dict) SpaceFilesTitle() string       { return d.pick(same(" Space b  Buffers and files")) }
+func (d Dict) SpaceSave() string             { return d.pick(same("Save")) }
+func (d Dict) SpaceSaveAs() string           { return d.pick(same("Save as")) }
+func (d Dict) SpaceSaveAll() string          { return d.pick(same("Save all")) }
+func (d Dict) SpaceNewFile() string          { return d.pick(same("New file")) }
+func (d Dict) SpaceClose() string            { return d.pick(same("Close")) }
+func (d Dict) SpaceCloseOthers() string      { return d.pick(same("Close others")) }
+func (d Dict) SpaceCloseAll() string         { return d.pick(same("Close all")) }
+func (d Dict) SpaceReload() string           { return d.pick(same("Reload from disk")) }
+func (d Dict) SpaceCopyRel() string          { return d.pick(same("Copy relative path")) }
+func (d Dict) SpaceCopyAbs() string          { return d.pick(same("Copy absolute path")) }
+func (d Dict) SpaceLSP() string              { return d.pick(same("LSP")) }
+func (d Dict) SpaceLSPTitle() string         { return d.pick(same(" Space l  LSP")) }
+func (d Dict) SpaceMarks() string            { return d.pick(same("Marks")) }
+func (d Dict) SpaceMarksTitle() string       { return d.pick(same(" Space k  Marks")) }
+func (d Dict) SpaceMarksNext() string        { return d.pick(same("Next mark")) }
+func (d Dict) SpaceMarksPrev() string        { return d.pick(same("Previous mark")) }
+func (d Dict) SpaceMarksDone() string        { return d.pick(same("Done (remove the mark)")) }
+func (d Dict) SpaceMarksClearFile() string   { return d.pick(same("Remove the marks of the file")) }
+func (d Dict) SpaceMarksList() string        { return d.pick(same("List of marks")) }
+func (d Dict) SpaceFormat() string           { return d.pick(same("Format")) }
+func (d Dict) SpaceSignature() string        { return d.pick(same("Signature help")) }
+func (d Dict) SpaceLSPRestart() string       { return d.pick(same("Restart language server")) }
+func (d Dict) SpaceDiff() string             { return d.pick(same("Diff mode")) }
+func (d Dict) SpaceDiffTitle() string        { return d.pick(same(" Space g  Diff mode")) }
+func (d Dict) SpaceSettings() string         { return d.pick(same("Settings")) }
+func (d Dict) SpaceSettingsTitle() string    { return d.pick(same(" Space o  Settings")) }
+func (d Dict) SpaceTheme() string            { return d.pick(same("Switch theme")) }
+func (d Dict) SpaceConfigReload() string     { return d.pick(same("Reload config")) }
+func (d Dict) SpaceTrust() string            { return d.pick(same("Trust folder")) }
+func (d Dict) SpaceQuit() string             { return d.pick(same("Quit")) }
+func (d Dict) SpaceQuitTitle() string        { return d.pick(same(" Space q  Quit")) }
+func (d Dict) SpaceQuitQuit() string         { return d.pick(same("Quit")) }
+func (d Dict) SpaceQuitForce() string        { return d.pick(same("Quit without saving")) }
+func (d Dict) SpaceQuitSaveAll() string      { return d.pick(same("Save all and quit")) }
+func (d Dict) SpaceQuitRestart() string      { return d.pick(same("Restart in the newest version")) }

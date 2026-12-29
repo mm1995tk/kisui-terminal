@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 const (
@@ -95,7 +96,7 @@ func (s *State) matchingRows(q string) []Item {
 	}
 	labels := make([]string, len(s.Rows))
 	for i, it := range s.Rows {
-		labels[i] = s.text(it.Label)
+		labels[i] = it.Label.String()
 	}
 	for _, m := range fuzzy.Find(q, labels) {
 		it := s.Rows[m.Index]
@@ -116,7 +117,7 @@ func (s *State) matchingCommands(commands []Command, q string) []Item {
 	}
 	names := make([]string, len(commands))
 	for i, c := range commands {
-		names[i] = s.text(c.Name)
+		names[i] = c.Name.String()
 	}
 	for _, m := range fuzzy.Find(q, names) {
 		c := commands[m.Index]
@@ -152,7 +153,7 @@ var placeEnd = regexp.MustCompile(`:(?:(\d+)(?::(\d+)?)?)?$`)
 func (p place) detail() msg.Msg {
 	switch {
 	case p.line == 0:
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	case p.col == 0:
 		return msg.S(":" + strconv.Itoa(p.line))
 	}
@@ -183,11 +184,11 @@ func (s *State) matchingFiles(items []Item, q string, at place) []Item {
 
 // gotoLine is the row that says which line ":" and v go to.
 func gotoLine(v string) Item {
-	label := msg.T("palette.needline")
+	label := msg.T(dict.Dict.PaletteNeedLine)
 	if n, err := strconv.Atoi(v); err == nil {
-		label = msg.Cat(strconv.Itoa(n), msg.T("palette.gotoline"))
+		label = msg.Cat(strconv.Itoa(n), msg.T(dict.Dict.PaletteGoToLine))
 	}
-	return Item{Label: label, Detail: msg.Msg{Key: "", Args: nil}, About: nil, matched: nil, index: -1, at: place{line: 0, col: 0}}
+	return Item{Label: label, Detail: msg.S(""), About: nil, matched: nil, index: -1, at: place{line: 0, col: 0}}
 }
 
 // keysOf is what a command with the keys key is about.

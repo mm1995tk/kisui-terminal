@@ -15,6 +15,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestHoverText(t *testing.T) {
@@ -93,7 +95,7 @@ func TestParseDocumentSymbolsFlat(t *testing.T) {
 func TestParseWorkspaceSymbols(t *testing.T) {
 	// A WorkspaceSymbol's location may carry only the uri.
 	got := parseSymbolInformation(json.RawMessage(`[{"name":"X","kind":5,"location":{"uri":"file:///x.go"}}]`), "")
-	if len(got) != 1 || got[0].URI != "file:///x.go" || lspdata.SymbolKindName(got[0].Kind).Key != "sym.class" {
+	if len(got) != 1 || got[0].URI != "file:///x.go" || !dicttest.Is(lspdata.SymbolKindName(got[0].Kind), dict.Dict.SymbolClass) {
 		t.Errorf("got %+v", got)
 	}
 }

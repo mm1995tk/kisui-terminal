@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) string {
@@ -179,7 +181,7 @@ func TestHeadDriftFollowsTheRemote(t *testing.T) {
 	// not pushed: the right side, HEAD, is gray and the band says why
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
-	drifted(t, "ahead", g, false, true, "gd.drift.ahead(origin/feature, 1)")
+	drifted(t, "ahead", g, false, true, dict.Current().DiffDriftAhead("origin/feature", 1))
 
 	gitIn(t, root, "push", "-q")
 	read(t, g, root)
@@ -188,12 +190,12 @@ func TestHeadDriftFollowsTheRemote(t *testing.T) {
 	// the remote has a commit HEAD lacks
 	gitIn(t, root, "reset", "-q", "--hard", "HEAD~1")
 	read(t, g, root)
-	drifted(t, "behind", g, false, true, "gd.drift.behind(origin/feature, 1)")
+	drifted(t, "behind", g, false, true, dict.Current().DiffDriftBehind("origin/feature", 1))
 
 	// a commit on each side
 	commit(t, root, "c2.txt", "2\n")
 	read(t, g, root)
-	drifted(t, "diverged", g, false, true, "gd.drift.diverged(origin/feature, 1, 1)")
+	drifted(t, "diverged", g, false, true, dict.Current().DiffDriftDiverged("origin/feature", 1, 1))
 }
 
 // Without HEAD as a side, a drift changes nothing; with HEAD on the left it
@@ -207,11 +209,11 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 
 	g.Right = RightHead
 	read(t, g, root)
-	drifted(t, "the pull request's base <- HEAD", g, false, true, "gd.drift.ahead(origin/feature, 1)")
+	drifted(t, "the pull request's base <- HEAD", g, false, true, dict.Current().DiffDriftAhead("origin/feature", 1))
 
 	g.Base, g.Right, g.Pr = BaseHead, RightWork, nil
 	read(t, g, root)
-	drifted(t, "HEAD <- working tree", g, true, false, "gd.drift.ahead(origin/feature, 1)")
+	drifted(t, "HEAD <- working tree", g, true, false, dict.Current().DiffDriftAhead("origin/feature", 1))
 }
 
 // A branch without an upstream has no remote to differ from.
@@ -231,5 +233,5 @@ func TestHeadDriftAgainstThePullRequestHead(t *testing.T) {
 	g.Right = RightHead
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
-	drifted(t, "another branch", g, false, true, "gd.drift.pr(PR #7, 1, 0)")
+	drifted(t, "another branch", g, false, true, dict.Current().DiffDriftPR("PR #7", 1, 0))
 }

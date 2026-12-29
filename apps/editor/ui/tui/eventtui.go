@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // effectCmd turns Effects into the tea.Cmd that carries them out. An Event
@@ -70,10 +71,10 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 	switch {
 	case !ok:
 	case c.TooLarge:
-		a.core.Fail(core.MsgErr("app.termcopybig"))
+		a.core.Fail(core.MsgErr(dict.Dict.TermCopyTooBig))
 	default:
 		a.core.CopyText(c.Text)
-		a.core.Info("app.termcopied", utf8.RuneCountInString(c.Text))
+		a.core.Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(c.Text)))
 	}
 	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()

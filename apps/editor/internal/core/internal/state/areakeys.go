@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The keys of a place (the file tree, CHANGES, a review card, an agent's
@@ -41,7 +42,7 @@ func Areas() []Area {
 
 // areaTable is the table of a place: the heading of its `?` list and its rows.
 type areaTable struct {
-	title string
+	title dict.Sentence
 	rows  []keyNode
 }
 
@@ -56,7 +57,7 @@ func init() { areaTables = buildAreaTables() }
 func helpRow(ar Area) keyNode {
 	return keyNode{
 		key:   "?",
-		label: "areakey.help",
+		label: dict.Dict.KeyHelp,
 		run:   func(a *State) []Effect { a.keyHelp = ar; return nil },
 		also:  nil,
 		when:  0,
@@ -64,7 +65,7 @@ func helpRow(ar Area) keyNode {
 		cmd:   "",
 		ex:    "",
 		rows:  nil,
-		title: "",
+		title: nil,
 	}
 }
 
@@ -72,7 +73,7 @@ func helpRow(ar Area) keyNode {
 var (
 	spaceRow = keyNode{
 		key:   "space",
-		label: "areakey.space",
+		label: dict.Dict.KeySpace,
 		run:   func(a *State) []Effect { a.editKeys.Pending = " "; return nil },
 		also:  nil,
 		when:  0,
@@ -80,7 +81,7 @@ var (
 		cmd:   "",
 		ex:    "",
 		rows:  nil,
-		title: "",
+		title: nil,
 	}
 )
 
@@ -100,142 +101,142 @@ func buildAreaTables() map[Area]areaTable {
 func treeTable() areaTable {
 	e := func(a *State) *explorer.Tree { return a.explorer }
 	half := func(a *State) int { return (a.ScreenH() - 3) / 2 }
-	return areaTable{title: "areakey.tree.title", rows: []keyNode{
+	return areaTable{title: dict.Dict.KeyTreeTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
-			label: "areakey.down",
+			label: dict.Dict.KeyDown,
 			run:   func(a *State) []Effect { e(a).Down(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "k",
 			also:  []string{"up"},
-			label: "areakey.up",
+			label: dict.Dict.KeyUp,
 			run:   func(a *State) []Effect { e(a).Up(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
-			label: "areakey.halfdown",
+			label: dict.Dict.KeyHalfDown,
 			run:   func(a *State) []Effect { e(a).Down(half(a)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
-			label: "areakey.halfup",
+			label: dict.Dict.KeyHalfUp,
 			run:   func(a *State) []Effect { e(a).Up(half(a)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "g",
 			also:  []string{"home"},
-			label: "areakey.top",
+			label: dict.Dict.KeyTop,
 			run:   func(a *State) []Effect { e(a).Top(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "G",
 			also:  []string{"end"},
-			label: "areakey.bottom",
+			label: dict.Dict.KeyBottom,
 			run:   func(a *State) []Effect { e(a).Bottom(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "enter",
 			also:  []string{"o"},
-			label: "areakey.tree.open",
+			label: dict.Dict.KeyTreeOpen,
 			run:   func(a *State) []Effect { return a.explored(e(a).OpenSelected()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "l",
 			also:  []string{"right"},
-			label: "areakey.tree.peek",
+			label: dict.Dict.KeyTreePeek,
 			run:   func(a *State) []Effect { return a.explored(e(a).PeekSelected()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "h",
 			also:  []string{"left"},
-			label: "areakey.tree.parent",
+			label: dict.Dict.KeyTreeParent,
 			run:   func(a *State) []Effect { e(a).CollapseOrParent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "a",
 			also:  []string{"n"},
-			label: "areakey.tree.newfile",
+			label: dict.Dict.KeyTreeNewFile,
 			run:   func(a *State) []Effect { return a.explored(e(a).NewFileHere()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "A",
 			also:  []string{"N"},
-			label: "areakey.tree.newfolder",
+			label: dict.Dict.KeyTreeNewFolder,
 			run:   func(a *State) []Effect { return a.explored(e(a).NewFolderHere()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "r",
-			label: "areakey.tree.rename",
+			label: dict.Dict.KeyTreeRename,
 			run:   func(a *State) []Effect { return a.explored(e(a).Rename()) },
 			also:  nil,
 			when:  0,
@@ -243,23 +244,23 @@ func treeTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "d",
 			also:  []string{"delete"},
-			label: "areakey.tree.delete",
+			label: dict.Dict.KeyTreeDelete,
 			run:   func(a *State) []Effect { return a.explored(e(a).Delete()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "y",
-			label: "areakey.tree.copyrel",
+			label: dict.Dict.KeyTreeCopyRel,
 			run:   func(a *State) []Effect { return a.treeCopyPath(false) },
 			also:  nil,
 			when:  0,
@@ -267,11 +268,11 @@ func treeTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "Y",
-			label: "areakey.tree.copyabs",
+			label: dict.Dict.KeyTreeCopyAbs,
 			run:   func(a *State) []Effect { return a.treeCopyPath(true) },
 			also:  nil,
 			when:  0,
@@ -279,23 +280,23 @@ func treeTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "R",
-			label: "areakey.tree.refresh",
-			run:   func(a *State) []Effect { e(a).Refresh(); a.status.InfoText(msg.T("app.treerefreshed")); return nil },
+			label: dict.Dict.KeyTreeRefresh,
+			run:   func(a *State) []Effect { e(a).Refresh(); a.status.Info(msg.T(dict.Dict.TreeRefreshed)); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "tab",
-			label: "areakey.tree.next",
+			label: dict.Dict.KeyTreeNext,
 			run:   (*State).treeNext,
 			also:  nil,
 			when:  0,
@@ -303,9 +304,9 @@ func treeTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
-		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *State) []Effect {
+		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
 			if len(a.tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
@@ -316,7 +317,7 @@ func treeTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		spaceRow, helpRow(AreaTree),
 	}}
@@ -324,94 +325,94 @@ func treeTable() areaTable {
 
 // changesTable is the table of CHANGES.
 func changesTable() areaTable {
-	return areaTable{title: "areakey.changes.title", rows: []keyNode{
+	return areaTable{title: dict.Dict.KeyChangesTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
-			label: "areakey.down",
+			label: dict.Dict.KeyDown,
 			run:   func(a *State) []Effect { a.gd.Move(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "k",
 			also:  []string{"up"},
-			label: "areakey.up",
+			label: dict.Dict.KeyUp,
 			run:   func(a *State) []Effect { a.gd.Move(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "g",
 			also:  []string{"home"},
-			label: "areakey.top",
+			label: dict.Dict.KeyTop,
 			run:   func(a *State) []Effect { a.gd.Move(-len(a.gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "G",
 			also:  []string{"end"},
-			label: "areakey.bottom",
+			label: dict.Dict.KeyBottom,
 			run:   func(a *State) []Effect { a.gd.Move(len(a.gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "enter",
 			also:  []string{"o"},
-			label: "areakey.changes.open",
+			label: dict.Dict.KeyChangesOpen,
 			run:   func(a *State) []Effect { return a.diffDid(a.gd.Enter()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "l",
 			also:  []string{"right"},
-			label: "areakey.changes.peek",
+			label: dict.Dict.KeyChangesPeek,
 			run:   func(a *State) []Effect { return a.diffDid(a.gd.Peek()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "h",
 			also:  []string{"left"},
-			label: "areakey.tree.parent",
+			label: dict.Dict.KeyTreeParent,
 			run:   func(a *State) []Effect { a.gd.Parent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "s",
-			label: "areakey.changes.split",
+			label: dict.Dict.KeyChangesSplit,
 			run:   func(a *State) []Effect { a.toggleSplit(); return nil },
 			also:  nil,
 			when:  0,
@@ -419,11 +420,11 @@ func changesTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "x",
-			label: "space.diffcycle",
+			label: dict.Dict.SpaceDiffCycle,
 			run:   (*State).CycleSides,
 			also:  nil,
 			when:  0,
@@ -431,9 +432,9 @@ func changesTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
-		{key: "r", also: []string{"R"}, label: "areakey.changes.reload", run: func(a *State) []Effect {
+		{key: "r", also: []string{"R"}, label: dict.Dict.KeyChangesReload, run: func(a *State) []Effect {
 			if a.gd.Base == gitdiff.BasePR && a.gd.Pr != nil {
 				return a.ReloadPR()
 			}
@@ -444,11 +445,11 @@ func changesTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "tab",
-			label: "areakey.changes.tree",
+			label: dict.Dict.KeyChangesTree,
 			run:   func(a *State) []Effect { return a.SetFocus(FocusExplorer) },
 			also:  nil,
 			when:  0,
@@ -456,9 +457,9 @@ func changesTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
-		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *State) []Effect {
+		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
 			if len(a.tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
@@ -469,7 +470,7 @@ func changesTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		spaceRow, helpRow(AreaChanges),
 	}}
@@ -478,58 +479,58 @@ func changesTable() areaTable {
 // cardTable is the table of a review card.
 func cardTable() areaTable {
 	pending := func(a *State) bool { return a.review.Card.Thread.Pending }
-	return areaTable{title: "areakey.card.title", rows: []keyNode{
+	return areaTable{title: dict.Dict.KeyCardTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
-			label: "areakey.scrolldown",
+			label: dict.Dict.KeyScrollDown,
 			run:   func(a *State) []Effect { a.review.Card.ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "k",
 			also:  []string{"up"},
-			label: "areakey.scrollup",
+			label: dict.Dict.KeyScrollUp,
 			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
-			label: "areakey.scrolldown5",
+			label: dict.Dict.KeyScrollDown5,
 			run:   func(a *State) []Effect { a.review.Card.ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
-			label: "areakey.scrollup5",
+			label: dict.Dict.KeyScrollUp5,
 			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "enter",
-			label: "areakey.card.goto",
+			label: dict.Dict.KeyCardGoTo,
 			run:   func(a *State) []Effect { return a.reviewed(a.review.GotoThread()) },
 			also:  nil,
 			when:  0,
@@ -537,13 +538,13 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		// A key with two meanings has a row for each, and ok picks the one that
 		// is usable now.
 		{
 			key:   "r",
-			label: "areakey.card.edit",
+			label: dict.Dict.KeyCardEdit,
 			ok:    pending,
 			run:   (*State).cardEdit,
 			also:  nil,
@@ -551,11 +552,11 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "r",
-			label: "areakey.card.reply",
+			label: dict.Dict.KeyCardReply,
 			ok:    func(a *State) bool { return !pending(a) },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ReplyCard()) },
 			also:  nil,
@@ -563,11 +564,11 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "x",
-			label: "areakey.card.delete",
+			label: dict.Dict.KeyCardDelete,
 			ok:    pending,
 			run:   func(a *State) []Effect { return a.reviewed(a.review.DeleteCard()) },
 			also:  nil,
@@ -575,11 +576,11 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "x",
-			label: "areakey.card.resolve",
+			label: dict.Dict.KeyCardResolve,
 			ok:    func(a *State) bool { return !pending(a) && !a.review.Card.Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
@@ -587,11 +588,11 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "x",
-			label: "areakey.card.reopen",
+			label: dict.Dict.KeyCardReopen,
 			ok:    func(a *State) bool { return !pending(a) && a.review.Card.Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
@@ -599,11 +600,11 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "s",
-			label: "areakey.card.apply",
+			label: dict.Dict.KeyCardApply,
 			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card.Thread) != nil },
 			run:   (*State).cardApply,
 			also:  nil,
@@ -611,19 +612,19 @@ func cardTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "esc",
 			also:  []string{"q"},
-			label: "areakey.card.close",
+			label: dict.Dict.KeyCardClose,
 			run:   func(a *State) []Effect { a.review.CloseCard(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		helpRow(AreaCard),
 	}}
@@ -631,10 +632,10 @@ func cardTable() areaTable {
 
 // proposalTable is the table of a change an agent proposes.
 func proposalTable() areaTable {
-	return areaTable{title: "areakey.proposal.title", rows: []keyNode{
+	return areaTable{title: dict.Dict.KeyProposalTitle, rows: []keyNode{
 		{
 			key:   "y",
-			label: "areakey.proposal.accept",
+			label: dict.Dict.KeyProposalAccept,
 			run:   func(a *State) []Effect { a.decided(a.proposals.Accept()); return nil },
 			also:  nil,
 			when:  0,
@@ -642,43 +643,43 @@ func proposalTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "n",
 			also:  []string{"esc", "ctrl+c", "q"},
-			label: "areakey.proposal.reject",
+			label: dict.Dict.KeyProposalReject,
 			run:   func(a *State) []Effect { a.decided(a.proposals.Reject()); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "j",
 			also:  []string{"down", "ctrl+d", "pgdown"},
-			label: "areakey.scrolldown",
+			label: dict.Dict.KeyScrollDown,
 			run:   func(a *State) []Effect { a.proposals.Scroll(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "k",
 			also:  []string{"up", "ctrl+u", "pgup"},
-			label: "areakey.scrollup",
+			label: dict.Dict.KeyScrollUp,
 			run:   func(a *State) []Effect { a.proposals.Scroll(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		helpRow(AreaProposal),
 	}}
@@ -700,16 +701,16 @@ type searchDoes struct {
 type bothSearches struct{ close, toggleCase, toggleWord, toggleRegex, down, up keyNode }
 
 func searchKeys(does searchDoes) bothSearches {
-	row := func(key string, also []string, label string, ok func(a *State) bool, run func(a *State) []Effect) keyNode {
-		return keyNode{key: key, also: also, label: label, run: run, ok: ok, when: 0, cmd: "", ex: "", rows: nil, title: ""}
+	row := func(key string, also []string, label dict.Sentence, ok func(a *State) bool, run func(a *State) []Effect) keyNode {
+		return keyNode{key: key, also: also, label: label, run: run, ok: ok, when: 0, cmd: "", ex: "", rows: nil, title: nil}
 	}
 	return bothSearches{
-		close:       row("esc", []string{"ctrl+c"}, "areakey.search.close", nil, does.close),
-		toggleCase:  row("alt+c", nil, "areakey.search.case", nil, does.toggleCase),
-		toggleWord:  row("alt+w", nil, "areakey.search.word", nil, does.toggleWord),
-		toggleRegex: row("alt+r", nil, "areakey.search.regex", nil, does.toggleRegex),
-		down:        row("down", []string{"ctrl+j"}, "areakey.down", does.canMove, does.down),
-		up:          row("up", []string{"ctrl+k"}, "areakey.up", does.canMove, does.up),
+		close:       row("esc", []string{"ctrl+c"}, dict.Dict.KeySearchClose, nil, does.close),
+		toggleCase:  row("alt+c", nil, dict.Dict.KeySearchCase, nil, does.toggleCase),
+		toggleWord:  row("alt+w", nil, dict.Dict.KeySearchWord, nil, does.toggleWord),
+		toggleRegex: row("alt+r", nil, dict.Dict.KeySearchRegex, nil, does.toggleRegex),
+		down:        row("down", []string{"ctrl+j"}, dict.Dict.KeyDown, does.canMove, does.down),
+		up:          row("up", []string{"ctrl+k"}, dict.Dict.KeyUp, does.canMove, does.up),
 	}
 }
 
@@ -729,7 +730,7 @@ func findTable() areaTable {
 		both.toggleCase, both.toggleWord, both.toggleRegex,
 		{
 			key:   "enter",
-			label: "areakey.find.go",
+			label: dict.Dict.KeyFindGo,
 			run:   inFind((*find.Box).Decide),
 			also:  nil,
 			when:  0,
@@ -737,11 +738,11 @@ func findTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		both.close,
 	},
-		title: "",
+		title: nil,
 	}
 }
 
@@ -762,7 +763,7 @@ func searchTable() areaTable {
 	return areaTable{rows: []keyNode{
 		{
 			key:   "enter",
-			label: "areakey.search.open",
+			label: dict.Dict.KeySearchOpen,
 			ok:    hasHit,
 			run:   inSearch((*search.Panel).Choose),
 			also:  nil,
@@ -770,11 +771,11 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "tab",
-			label: "areakey.search.next",
+			label: dict.Dict.KeySearchNext,
 			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field + 1); return nil },
 			also:  nil,
 			when:  0,
@@ -782,12 +783,12 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		both.close,
 		{
 			key:   "alt+1",
-			label: "areakey.search.replaceone",
+			label: dict.Dict.KeySearchReplaceOne,
 			run:   inSearch((*search.Panel).ReplaceOne),
 			also:  nil,
 			when:  0,
@@ -795,11 +796,11 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "alt+enter",
-			label: "areakey.search.replaceall",
+			label: dict.Dict.KeySearchReplaceAll,
 			run:   inSearch((*search.Panel).ReplaceAll),
 			also:  nil,
 			when:  0,
@@ -807,26 +808,26 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "ctrl+x",
 			also:  []string{"alt+x"},
-			label: "areakey.search.exclude",
+			label: dict.Dict.KeySearchExclude,
 			ok:    hasHit,
 			run:   func(a *State) []Effect { a.search.ToggleSkip(); return nil },
 			when:  0,
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		both.toggleCase,
 		both.toggleWord,
 		both.toggleRegex,
 		{
 			key:   "alt+p",
-			label: "areakey.search.preserve",
+			label: dict.Dict.KeySearchPreserve,
 			run:   inSearch((*search.Panel).ToggleKeepCase),
 			also:  nil,
 			when:  0,
@@ -834,11 +835,11 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "shift+tab",
-			label: "areakey.search.prev",
+			label: dict.Dict.KeySearchPrev,
 			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field - 1); return nil },
 			also:  nil,
 			when:  0,
@@ -846,13 +847,13 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		both.down,
 		both.up,
 		{
 			key:   "pgdown",
-			label: "areakey.pagedown",
+			label: dict.Dict.KeyPageDown,
 			ok:    hasHit,
 			run:   func(a *State) []Effect { a.search.Page(1); return nil },
 			also:  nil,
@@ -860,11 +861,11 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "pgup",
-			label: "areakey.pageup",
+			label: dict.Dict.KeyPageUp,
 			ok:    hasHit,
 			run:   func(a *State) []Effect { a.search.Page(-1); return nil },
 			also:  nil,
@@ -872,10 +873,10 @@ func searchTable() areaTable {
 			cmd:   "",
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 	},
-		title: "",
+		title: nil,
 	}
 }
 
@@ -975,19 +976,19 @@ func (a *State) activeArea() Area {
 func (a *State) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	ar := a.activeArea()
 	if a.keyHelp == AreaNone || a.keyHelp != ar || a.editKeys.InSpaceTree() {
-		return msg.Msg{Key: "", Args: nil}, nil, false
+		return msg.S(""), nil, false
 	}
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
 }
 
-// searchSigns is the signs of the conditions of the two searches, by the labels of the
+// searchSigns is the signs of the conditions of the two searches, by the keys of the
 // rows that switch them. The line of the conditions shows their keys, so the foot of the
 // search window leaves them out.
-var searchSigns = map[string]msg.Msg{
-	"areakey.search.case":     msg.T("search.sign.case"),
-	"areakey.search.word":     msg.T("search.sign.word"),
-	"areakey.search.regex":    msg.T("search.sign.regex"),
-	"areakey.search.preserve": msg.T("search.sign.preserve"),
+var searchSigns = map[string]dict.Sentence{
+	"alt+c": dict.Dict.SearchSignCase,
+	"alt+w": dict.Dict.SearchSignWord,
+	"alt+r": dict.Dict.SearchSignRegex,
+	"alt+p": dict.Dict.SearchSignPreserve,
 }
 
 // SearchKeys is the keys of the search window usable now, in the order of its
@@ -995,7 +996,7 @@ var searchSigns = map[string]msg.Msg{
 func (a *State) SearchKeys() []KeyItem {
 	var out []KeyItem
 	for _, it := range a.areaItems(AreaSearch) {
-		if _, toggle := searchSigns[it.Label]; !toggle {
+		if _, toggle := searchSigns[it.Key]; !toggle {
 			out = append(out, it)
 		}
 	}
@@ -1006,7 +1007,7 @@ func (a *State) SearchKeys() []KeyItem {
 func toggleRows(ar Area) []keyNode {
 	var out []keyNode
 	for _, n := range areaTables[ar].rows {
-		if _, toggle := searchSigns[n.label]; toggle {
+		if _, toggle := searchSigns[n.key]; toggle {
 			out = append(out, n)
 		}
 	}

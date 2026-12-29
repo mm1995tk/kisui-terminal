@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Args is what the arguments of a start ask for: a directory to open, or
@@ -47,12 +48,12 @@ func Parse(args []string) (Args, error) {
 			tui = true
 			continue
 		}
-		return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr("cli.arg.unknown", a)
+		return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr1(dict.Dict.ShjArgUnknown, a)
 	}
 	if i >= len(args) {
 		s := Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}
 		if preview {
-			return s, core.MsgErr("cli.arg.previewfile")
+			return s, core.MsgErr(dict.Dict.ShjArgPreviewFile)
 		}
 		return s, nil
 	}
@@ -60,7 +61,7 @@ func Parse(args []string) (Args, error) {
 	if st, err := os.Stat(path); err == nil && st.IsDir() {
 		s := Args{Dir: path, File: "", Single: false, Preview: preview, TUI: tui}
 		if preview {
-			return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr("cli.arg.previewdir", path)
+			return Args{Dir: ".", File: "", Single: false, Preview: preview, TUI: tui}, core.MsgErr1(dict.Dict.ShjArgPreviewDir, path)
 		}
 		return s, nil
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The copy icon at the start of a title row (Nerd Font): two squares, and the
@@ -62,7 +63,7 @@ func (a *State) copyWords() (copyIt, copied string) {
 	if a.cfg.Editor.FileIcons {
 		return " " + GlyphCopy, " " + GlyphCopied
 	}
-	return a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
+	return dict.Current().TitleCopy(), dict.Current().TitleCopied()
 }
 
 // nameButton is the copy icon of title and name, the name of its file: one
@@ -115,7 +116,7 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	}
 	tag := ""
 	if title.ReadOnly { // the right side is HEAD
-		tag = a.say(msg.T("gd.readonlytag"))
+		tag = a.say(msg.T(dict.Dict.DiffReadOnlyTag))
 	}
 	left := a.nameButton(title, view.Loud(name, nameSt), PressCopyPath)
 	bar := view.Row(style.StyleTabBarBg, append(left,
@@ -126,7 +127,7 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	bar.Shrink = len(left) - 1 // the name gives way first
 	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
 	if !dv.Single { // one pane: there is nothing to switch
-		names := []string{a.say(msg.T("gd.layout.split")), a.say(msg.T("gd.layout.unified"))}
+		names := []string{a.say(msg.T(dict.Dict.DiffLayoutSplit)), a.say(msg.T(dict.Dict.DiffLayoutUnified))}
 		on := 1
 		if a.gd.Split {
 			on = 0
@@ -154,12 +155,12 @@ func (a *State) headBars() []view.Bar {
 // compareBar says what diff mode compares: the left side <- the right side.
 func (a *State) compareBar() view.Bar {
 	branch, pr, right := a.CompareBase()
-	rightSide := []style.Span{view.Say(a.say(msg.T("gd.worktree")), "")}
+	rightSide := []style.Span{view.Say(a.say(msg.T(dict.Dict.DiffWorktree)), "")}
 	if branch != "" {
-		rightSide = []style.Span{view.Say(a.say(msg.T("gd.worktreebranch", branch)), "")}
+		rightSide = []style.Span{view.Say(a.say(msg.T1(dict.Dict.DiffWorktreeBranch, branch)), "")}
 	}
 	if right == gitdiff.RightHead {
-		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(a.say(msg.T("gd.readonlyside")), style.StyleDim)}
+		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(a.say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
 	}
 	left := []style.Span{view.Say(" ", "")}
 	if pr != nil {
@@ -182,20 +183,20 @@ func (a *State) compareBar() view.Bar {
 			left = append(left, view.Say("  @"+cells.Visible(pr.Author.Login), style.StyleDim))
 		}
 		left = append(left,
-			view.Say(a.say(msg.T("gd.comparing")), style.StyleDim),
+			view.Say(a.say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud(cells.Visible(pr.BaseRefName), style.StyleStrong),
-			view.Say(a.say(msg.T("gd.prbase")), ""),
+			view.Say(a.say(msg.T(dict.Dict.DiffPRBase)), ""),
 		)
 	} else {
 		left = append(left,
 			view.On(view.Loud(" DIFF ", style.StyleStatusFg), style.StyleAccent),
-			view.Say(a.say(msg.T("gd.comparing")), style.StyleDim),
+			view.Say(a.say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud("HEAD", style.StyleStrong),
 			view.Say(" ← ", ""),
 		)
 	}
 	bar := view.Row(style.StyleTabBarBg, append(left, rightSide...)...)
-	bar.Keys = a.hintsIn(msg.T("gd.bar.close"))
+	bar.Keys = a.hintsIn(msg.T(dict.Dict.DiffBarClose))
 	for _, h := range bar.Keys {
 		bar.Right = append(bar.Right, view.Say(h.Key+":", style.StyleDim), view.Loud(h.Name, style.StyleStrong), view.Say(" ", ""))
 	}

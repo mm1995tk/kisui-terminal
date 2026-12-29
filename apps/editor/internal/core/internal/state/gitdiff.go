@@ -20,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Diff mode: the whole editor switches to showing changes between two sides.
@@ -77,7 +78,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			for i, r := range o.Rows {
 				items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
 			}
-			effs = append(effs, a.pal.Pick(msg.T("gd.prs"), items, func(i int) []Effect {
+			effs = append(effs, a.pal.Pick(msg.T(dict.Dict.DiffPRs), items, func(i int) []Effect {
 				return a.diffDid(a.gd.Picked(o.Rows[i]))
 			})...)
 		case gitdiff.Found:
@@ -210,7 +211,7 @@ func (a *State) openFoundPR(o gitdiff.Found) []Effect {
 		return nil
 	}
 	num := o.PR.Number
-	return a.unlessUnsent(num, proceed, func() []Effect { a.status.Info("gd.cancelopen", num); return nil })
+	return a.unlessUnsent(num, proceed, func() []Effect { a.status.Info(msg.T1(dict.Dict.DiffCancelOpen, num)); return nil })
 }
 
 // unlessUnsent goes on to open pull request num, once the person agrees to lose
@@ -219,17 +220,17 @@ func (a *State) openFoundPR(o gitdiff.Found) []Effect {
 // has the keys until it closes.
 func (a *State) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	n, writing := a.review.Discards(num)
-	prompt := msg.T("gd.discardcomments", a.review.Num, n, num)
+	prompt := msg.T3(dict.Dict.DiffDiscardComments, a.review.Num, n, num)
 	switch {
 	case writing:
-		prompt = msg.T("gd.discardwriting", a.review.Num, num)
+		prompt = msg.T2(dict.Dict.DiffDiscardWriting, a.review.Num, num)
 	case n == 0:
 		return open()
 	}
 	yesNo := YesNo{
 		Prompt: prompt,
-		Yes:    msg.T("confirm.open"),
-		No:     msg.T("confirm.keep"),
+		Yes:    msg.T(dict.Dict.ConfirmOpen),
+		No:     msg.T(dict.Dict.ConfirmKeep),
 		yes:    open,
 		no:     stay,
 
@@ -244,11 +245,11 @@ func (a *State) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 func (a *State) switchToPR(o gitdiff.Switch) []Effect {
 	pr := o.PR
 	if a.gitRestricted() {
-		a.status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		a.status.Fail(msg.Err1(dict.Dict.DiffUntrustedSwitch, pr.Number))
 		return nil
 	}
 	if n := a.dirtyCount(); n > 0 {
-		a.status.Fail(msg.Err("gd.saveswitch", n, pr.Number))
+		a.status.Fail(msg.Err2(dict.Dict.DiffSaveSwitch, n, pr.Number))
 		return nil
 	}
 	out, err := extcmd.Run(a.root, nil, "git", "status", "--porcelain")
@@ -260,11 +261,11 @@ func (a *State) switchToPR(o gitdiff.Switch) []Effect {
 		return a.CheckoutPR(pr, false, o.Right)
 	}
 	yesNo := YesNo{
-		Prompt: msg.T("gd.askstash"),
-		Yes:    msg.T("confirm.stash"),
-		No:     msg.T("confirm.stay"),
+		Prompt: msg.T(dict.Dict.DiffAskStash),
+		Yes:    msg.T(dict.Dict.ConfirmStash),
+		No:     msg.T(dict.Dict.ConfirmStay),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, o.Right) },
-		no:     func() []Effect { a.status.Info("gd.cancelswitch", pr.Number); return nil },
+		no:     func() []Effect { a.status.Info(msg.T1(dict.Dict.DiffCancelSwitch, pr.Number)); return nil },
 
 		discards: false,
 	}
@@ -280,7 +281,7 @@ type PrCheckedOutMsg gitdiff.CheckedOut
 func (a *State) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
 	if a.gitRestricted() {
 		// neither the stash nor the checkout would run
-		a.status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
+		a.status.Fail(msg.Err1(dict.Dict.DiffUntrustedSwitch, pr.Number))
 		return nil
 	}
 	return a.diffDid(a.gd.Checkout(pr, stash, right))
@@ -301,7 +302,7 @@ func (a *State) checkOut(o gitdiff.Checkout) []Effect {
 		}
 		before := head()
 		if o.Stash {
-			in := a.text(msg.T("gd.stashmsg", pr.Number))
+			in := dict.Current().DiffStashMsg(pr.Number)
 			if _, err := extcmd.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
 				return ended(err)
 			}
@@ -315,7 +316,7 @@ func (a *State) checkOut(o gitdiff.Checkout) []Effect {
 				popped = perr == nil
 			}
 			if !popped {
-				err = msg.Err("gd.stashed", err, pr.Number)
+				err = msg.Err2(dict.Dict.DiffStashed, err, pr.Number)
 			}
 		}
 		return ended(err)
@@ -446,27 +447,27 @@ func (a *State) DiffHelp() msg.Msg {
 	}
 	bases := a.diffBases()
 	if a.gd.Base == gitdiff.BasePR {
-		bases = bases.Add(msg.T("gd.bar.review"))
+		bases = bases.Add(msg.T(dict.Dict.DiffBarReview))
 	}
 	if a.focus == FocusChanges {
-		return bases.Add(msg.T("gd.bar.list"))
+		return bases.Add(msg.T(dict.Dict.DiffBarList))
 	}
-	side := msg.T("gd.side.editable")
+	side := msg.T(dict.Dict.DiffSideEditable)
 	if a.gd.RightSide() == gitdiff.RightHead {
-		side = msg.T("gd.side.readonly")
+		side = msg.T(dict.Dict.DiffSideReadOnly)
 	}
 	if f := a.DiffFileOf(a.Cur()); f == nil || gitdiff.Single(f) { // no diff, or one pane: there is no button to switch the layouts
-		return bases.Add(side, msg.T("gd.bar.click"))
+		return bases.Add(side, msg.T(dict.Dict.DiffBarClick))
 	}
-	return bases.Add(side, msg.T("gd.bar.split"), msg.T("gd.bar.click"))
+	return bases.Add(side, msg.T(dict.Dict.DiffBarSplit), msg.T(dict.Dict.DiffBarClick))
 }
 
 // diffBases is the keys that work everywhere in diff mode.
 func (a *State) diffBases() msg.Msg {
 	if a.gd.Base == gitdiff.BasePR {
-		return msg.T("gd.bar.prreview")
+		return msg.T(dict.Dict.DiffBarPRReview)
 	}
-	return msg.T("gd.bar.pr")
+	return msg.T(dict.Dict.DiffBarPR)
 }
 
 // DiffKeys is the keys of DiffHelp alone, those of CHANGES first while it has the
@@ -479,7 +480,7 @@ func (a *State) DiffKeys() []view.Hint {
 	case !h.IsZero():
 		return a.hintsIn(h)
 	case a.focus == FocusChanges:
-		return a.hintsIn(msg.T("gd.bar.list").Add(a.diffBases()))
+		return a.hintsIn(msg.T(dict.Dict.DiffBarList).Add(a.diffBases()))
 	}
 	return a.hintsIn(a.diffBases())
 }
@@ -647,7 +648,7 @@ func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hol
 		Peer:     "",
 		Added:    0,
 		Deleted:  0,
-		Note:     msg.Msg{Key: "", Args: nil},
+		Note:     msg.S(""),
 		NoteWarn: false,
 	}
 	if f := a.DiffFileOf(t); f != nil {
@@ -763,7 +764,7 @@ func (a *State) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.Dif
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     msg.S(""),
 			NoteWarn: false,
 		},
 		Viewport: style.Viewport{
@@ -779,7 +780,7 @@ func (a *State) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.Dif
 		Cursors:    cursors,
 		Selections: selections,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    msg.S(""),
 		Preview:    nil,
 		Dim:        dim,
 	}

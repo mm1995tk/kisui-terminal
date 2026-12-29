@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // SendContext tells a connected IDE-integrated agent about the current
@@ -17,11 +18,11 @@ func (a *State) SendContext() []Effect {
 	}
 	t := a.CurText()
 	if t == nil || t.Buf.Path == "" {
-		a.status.Fail(msg.Err("ctx.savefirst"))
+		a.status.Fail(msg.Err(dict.Dict.AgentContextSaveFirst))
 		return nil
 	}
 	b := t.Buf
-	a.agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.out.lsp.Diagnostics(b.Path)).Text(a.text))
+	a.agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.out.lsp.Diagnostics(b.Path)).Text())
 	return nil
 }
 

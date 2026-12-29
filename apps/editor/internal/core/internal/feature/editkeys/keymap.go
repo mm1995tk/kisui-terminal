@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // binding is what a key does: a named command or a ":" command line.
@@ -42,19 +43,19 @@ func (s *State) Bind(k config.Keys, isLeaf func(name string) bool) (warnings []m
 			val := src[key]
 			norm, ok := normalizeKey(key)
 			if !ok {
-				warnings = append(warnings, msg.T("keys.badkey", section, key))
+				warnings = append(warnings, msg.T2(dict.Dict.ConfigBadKey, section, key))
 				continue
 			}
 			switch {
 			case strings.HasPrefix(val, ":"):
 				if strings.TrimSpace(val[1:]) == "" {
-					warnings = append(warnings, msg.T("keys.unknowncmd", section, key, val))
+					warnings = append(warnings, msg.T3(dict.Dict.ConfigUnknownCommand, section, key, val))
 					continue
 				}
 				dst[norm] = binding{ex: strings.TrimSpace(val[1:]), name: ""}
 			default:
 				if !IsCommand(val) && !isLeaf(val) {
-					warnings = append(warnings, msg.T("keys.unknowncmd", section, key, val))
+					warnings = append(warnings, msg.T3(dict.Dict.ConfigUnknownCommand, section, key, val))
 					continue
 				}
 				dst[norm] = binding{name: val, ex: ""}

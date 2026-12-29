@@ -70,12 +70,12 @@ func TestMessageIsInOneLanguage(t *testing.T) {
 	if !ok {
 		t.Fatalf("err = %v", err)
 	}
-	dict.SetLang(dict.Japanese)
-	if got := dict.ErrText(err); !strings.Contains(got, "true か false で書いてください（今は 文字列 です）") {
+	dict.SetLang(dict.Ja)
+	if got := err.Error(); !strings.Contains(got, "true か false で書いてください（今は 文字列 です）") {
 		t.Fatalf("message = %q", got)
 	}
-	dict.SetLang(dict.English)
-	if got := dict.Text(ce.Summary()); !strings.Contains(got, "must be true or false, but it is a string") {
+	dict.SetLang(dict.En)
+	if got := ce.Summary().String(); !strings.Contains(got, "must be true or false, but it is a string") {
 		t.Fatalf("message = %q", got)
 	}
 }

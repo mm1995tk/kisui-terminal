@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // ga goes back and forth between the last two files.
@@ -75,7 +76,7 @@ func asksToClose(t *testing.T, a *State, press func()) {
 	for _, no := range []string{"n", "esc", "ctrl+c"} {
 		press()
 		p := popupNamed(t, a, view.PopupConfirm)
-		if got := answers(p); p.Title != "app.closeunsaved(b.txt)" || !slices.Equal(got, []string{"y confirm.close()", "n confirm.edit()"}) {
+		if got := answers(p); p.Title != dict.Current().CloseUnsaved("b.txt") || !slices.Equal(got, []string{"y " + dict.Current().ConfirmClose(), "n " + dict.Current().ConfirmEdit()}) {
 			t.Fatalf("asked %q, answers %q", p.Title, got)
 		}
 		press()

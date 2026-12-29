@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // riskyGitKey matches the keys of a git config that name a command which the
@@ -216,7 +217,7 @@ func restrictionOf(dir string) (restriction, bool) {
 
 // ErrRestricted is the error of a command that a folder that is not trusted
 // does not run (RestrictedArgs).
-var ErrRestricted = msg.Err("trust.cmd.restricted")
+var ErrRestricted = msg.Err(dict.Dict.TrustCommandRestricted)
 
 // ModeOf is how a folder opens: in restricted mode when it is not
 // trusted and has something to Restrict, guarded when it is only not trusted.

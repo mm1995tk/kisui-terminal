@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // panelOver is an open window over a folder with files (name to content), with
@@ -125,7 +126,7 @@ func TestPanelReplacesAll(t *testing.T) {
 		t.Fatalf("b.txt: %+v", edits)
 	}
 	said := only[Notice](t, p.Replaced(r, done))
-	if said.Bad || !same(said.Msg, msg.T("search.replaced", 2, 2)) {
+	if said.Bad || !same(said.Msg, msg.T2(dict.Dict.SearchReplaced, 2, 2)) {
 		t.Fatalf("said %+v", said)
 	}
 
@@ -134,7 +135,7 @@ func TestPanelReplacesAll(t *testing.T) {
 		t.Fatalf("c.txt: %+v", edits)
 	}
 	said = only[Notice](t, p.Replaced(r, done))
-	if !said.Bad || !same(said.Msg, msg.T("search.skipped", msg.T("search.replaced", 2, 2), 1)) {
+	if !said.Bad || !same(said.Msg, msg.S(dict.Current().SearchSkipped(msg.T2(dict.Dict.SearchReplaced, 2, 2), 1))) {
 		t.Fatalf("said %+v", said)
 	}
 
@@ -142,7 +143,7 @@ func TestPanelReplacesAll(t *testing.T) {
 	done.NotOpened("b.txt")
 	done.NotOpened("c.txt")
 	said = only[Notice](t, p.Replaced(r, done))
-	if !said.Bad || !same(said.Msg, msg.T("search.openfail", "b.txt, c.txt")) {
+	if !said.Bad || !same(said.Msg, msg.T1(dict.Dict.SearchOpenFail, "b.txt, c.txt")) {
 		t.Fatalf("said %+v", said)
 	}
 }
@@ -191,26 +192,26 @@ func TestPanelRefusesToReplace(t *testing.T) {
 		{
 			name: "while it searches",
 			set:  func(p *Panel) { p.Busy = true },
-			all:  msg.T("search.busy"),
-			one:  new(msg.T("search.busy")),
+			all:  msg.T(dict.Dict.SearchBusy),
+			one:  new(msg.T(dict.Dict.SearchBusy)),
 		},
 		{
 			name: "when the search stopped early",
 			set:  func(p *Panel) { p.Res.Truncated = true },
-			all:  msg.T("search.toomany", MaxHits),
+			all:  msg.T1(dict.Dict.SearchTooMany, MaxHits),
 			one:  nil,
 		},
 		{
 			name: "with every line left out",
 			set:  func(p *Panel) { p.ToggleSkip() },
-			all:  msg.T("search.nothingtoreplace"),
+			all:  msg.T(dict.Dict.SearchNothingToReplace),
 			one:  nil,
 		},
 		{
 			name: "with nothing found",
 			set:  func(p *Panel) { p.Res.Hits = nil },
-			all:  msg.T("search.nothingtoreplace"),
-			one:  new(msg.T("search.nothingtoreplace")),
+			all:  msg.T(dict.Dict.SearchNothingToReplace),
+			one:  new(msg.T(dict.Dict.SearchNothingToReplace)),
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {

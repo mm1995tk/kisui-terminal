@@ -9,6 +9,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // A pull request whose base branch or head commit git would misread is not
@@ -524,7 +526,7 @@ func TestGitHubPRErrors(t *testing.T) {
 	}
 
 	root, _ = fakeGH(t, `{"id":"PR_1","number":7,"baseRefName":"--upload-pack=x","headRefOid":"`+strings.Repeat("a", 40)+`"}`)
-	if _, err := View(root, 7); err == nil || !strings.Contains(msg.Of(err).String(), "gd.badpr") {
+	if _, err := View(root, 7); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.DiffBadPR) {
 		t.Errorf("err = %v", err)
 	}
 }

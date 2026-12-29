@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // State is whether the folder that is open is trusted and where the questions
@@ -102,7 +103,7 @@ func (s *State) RestrictIfNeeded(root string, single bool) {
 // opened without asking.
 func (s *State) Command(o config.Options, root string) []Outcome {
 	if IsTrusted(o, root) {
-		return []Outcome{Notice{Msg: msg.T("trust.already", root)}}
+		return []Outcome{Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)}}
 	}
 	s.ask(OnCommand)
 	return nil
@@ -176,7 +177,7 @@ func (s *State) trust(o config.Options, root string, choice int) []Outcome {
 	var failed error
 	if err := Add(o, dir); err != nil {
 		// still trusted while this editor runs
-		failed = msg.Err("trust.err.save", err)
+		failed = msg.Err1(dict.Dict.TrustErrorSave, err)
 	}
 	s.Restricted = false
 	s.prFetchDeclined = false
@@ -190,7 +191,7 @@ func (s *State) trust(o config.Options, root string, choice int) []Outcome {
 // StatusMark is the mark of restricted mode on the status line, or nothing.
 func (s *State) StatusMark() msg.Msg {
 	if s.Restricted {
-		return msg.T("trust.status")
+		return msg.T(dict.Dict.TrustStatus)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }

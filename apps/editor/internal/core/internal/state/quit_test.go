@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The question of AskQuit has the keys before everything that is open, and what
@@ -18,7 +19,7 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 	a.confirm = &other
 	a.AskQuit()
 	a.AskQuit()
-	if p := popupNamed(t, a, view.PopupConfirm); p.Title != "app.closeask(1)" {
+	if p := popupNamed(t, a, view.PopupConfirm); p.Title != dict.Current().CloseAsk(1) {
 		t.Fatalf("asked %q", p.Title)
 	}
 	pressKeys(a, "q", "ctrl+q", "enter")
@@ -42,7 +43,7 @@ func TestQuitAsks(t *testing.T) {
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
 			pressKeys(a, "ctrl+q")
 			p := popupNamed(t, a, view.PopupConfirm)
-			if got := answers(p); p.Title != "app.quitunsaved(1)" || !slices.Equal(got, []string{"y confirm.quit()", "n confirm.edit()"}) {
+			if got := answers(p); p.Title != dict.Current().QuitUnsaved(1) || !slices.Equal(got, []string{"y " + dict.Current().ConfirmQuit(), "n " + dict.Current().ConfirmEdit()}) {
 				t.Fatalf("asked %q, answers %q", p.Title, got)
 			}
 			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.yesNo() == nil {

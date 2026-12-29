@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The trust of the folder (internal/core/internal/feature/trust) in the editor: what is
@@ -53,7 +54,7 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 // useTrusted reads and starts what was left out while the folder was not
 // trusted, and says so.
 func (a *State) useTrusted(t trust.Trusted) []Effect {
-	a.status.Msg, a.status.Err = msg.Msg{Key: "", Args: nil}, false
+	a.status.Msg, a.status.Err = msg.S(""), false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
 	reloadMsg, reloadErr := a.status.Msg, a.status.Err
@@ -68,7 +69,7 @@ func (a *State) useTrusted(t trust.Trusted) []Effect {
 	case reloadErr:
 		a.status.Msg, a.status.Err = reloadMsg, true
 	default:
-		a.status.Info("trust.trusted", t.Dir)
+		a.status.Info(msg.T1(dict.Dict.TrustTrusted, t.Dir))
 	}
 	return effects
 }

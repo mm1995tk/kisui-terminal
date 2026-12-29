@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
@@ -16,7 +17,7 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 		// nothing happens until the question is answered (handleTrustKey, handleConfirmKey)
 		return nil
 	}
-	a.status.Msg = msg.Msg{Key: "", Args: nil}
+	a.status.Msg = msg.S("")
 	switch {
 	case a.search.Open:
 		return a.searchInput(in)
@@ -53,7 +54,7 @@ func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.status.InfoText(msg.T("app.fullpreview"))
+		a.status.Info(msg.T(dict.Dict.FullPreview))
 		return nil
 	}
 	return a.edited(t, editkeys.Paste(t.Buf, in.Content))

@@ -5,6 +5,10 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // spaceApp is a State with a.txt open in the editor, and its front.
@@ -66,12 +70,12 @@ func TestSpaceTreeIsWellFormed(t *testing.T) {
 				}
 				seen[k] = true
 			}
-			if n.label == "" {
+			if n.label == nil {
 				t.Errorf("%s%s: no label", path, n.key)
 			}
 			switch {
 			case n.rows != nil:
-				if n.run != nil || n.title == "" || len(n.rows) == 0 {
+				if n.run != nil || n.title == nil || len(n.rows) == 0 {
 					t.Errorf("%s%s: a group needs rows and a heading and no run", path, n.key)
 				}
 				walk(path+n.key+" ", n.rows)
@@ -141,7 +145,7 @@ func TestSpaceHasNoHoverOrComment(t *testing.T) {
 	if findKeyNode(spaceTree, "c") != nil {
 		t.Error("Space c is still in the tree")
 	}
-	if n := findKeyNode(spaceTree, "k"); n == nil || n.label != "space.marks" {
+	if n := findKeyNode(spaceTree, "k"); n == nil || !dicttest.Is(msg.T(n.label), dict.Dict.SpaceMarks) {
 		t.Errorf("Space k = %+v, want the marks", n)
 	}
 }

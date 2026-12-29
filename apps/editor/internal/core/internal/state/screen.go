@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // screen.go turns the state into the shapes the UIs draw (package view): the
@@ -111,7 +112,7 @@ func (a *State) Screen(r Room) view.Screen {
 }
 
 // say is m in the UI's language, with its control characters as signs.
-func (a *State) say(m msg.Msg) string { return cells.Visible(a.text(m)) }
+func (a *State) say(m msg.Msg) string { return cells.Visible(m.String()) }
 
 func (a *State) mainView(r Room) view.View {
 	cur := a.PaneView(a.Cur(), r.Main, true)
@@ -338,8 +339,8 @@ func (a *State) welcomeView(r PaneRoom) view.Text {
 	const title = "shijimi"
 	var hints []view.Hint
 	rows := []style.Span{view.Loud(title, style.StyleHeading), view.Say("", "")}
-	for _, key := range []string{
-		"help.vs.openfile", "help.vs.palette", "help.vs.tree", "help.vs.diffpr", "help.vs.diffhead", "help.vs.terminal", "help.vs.quit",
+	for _, key := range []dict.Sentence{
+		dict.Dict.WelcomeOpenFile, dict.Dict.WelcomePalette, dict.Dict.WelcomeTree, dict.Dict.WelcomeDiffPR, dict.Dict.WelcomeDiffHead, dict.Dict.WelcomeTerminal, dict.Dict.WelcomeQuit,
 	} {
 		for _, h := range a.hintsIn(msg.T(key)) {
 			hints = append(hints, h)

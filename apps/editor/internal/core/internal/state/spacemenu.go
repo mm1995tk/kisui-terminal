@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
@@ -18,8 +19,9 @@ import (
 // for another key instead of running something, and the guide shows it apart
 // from the leaves, as the leader guide of kisui-terminal does.
 type KeyItem struct {
-	Key, Label string
-	Group      bool
+	Key   string
+	Label dict.Sentence
+	Group bool
 }
 
 // when holds the states a row of the Space tree is usable in. A row with no
@@ -47,9 +49,9 @@ const (
 // nothing there.
 type keyNode struct {
 	key   string
-	label string   // key of the translated label in the guide
-	also  []string // other keys that run the same leaf (not shown in the guide)
-	when  when     // a row in a group also needs the group to be usable
+	label dict.Sentence // the label in the guide
+	also  []string      // other keys that run the same leaf (not shown in the guide)
+	when  when          // a row in a group also needs the group to be usable
 	// ok, when set, is one more condition for the row to be usable: shown in
 	// the guide and run by its key. Rows of a place may share a key when their
 	// ok never hold at once (a key that means one thing or another by state).
@@ -63,7 +65,7 @@ type keyNode struct {
 	cmd   string
 	ex    string
 	rows  []keyNode
-	title string // a group's heading
+	title dict.Sentence // a group's heading
 }
 
 // spaceTree is the Space tree. It is built in init because its leaves reach
@@ -120,7 +122,7 @@ func buildSpaceTree() []keyNode {
 	return []keyNode{
 		{
 			key:   "f",
-			label: "space.openfile",
+			label: dict.Dict.SpaceOpenFile,
 			cmd:   "file_picker",
 			when:  inFull | notSingle,
 			run:   func(a *State) []Effect { return a.pal.Show(a.root, "") },
@@ -128,12 +130,12 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
-		{key: "b", label: "space.files", title: "space.files.title", when: inFull, rows: []keyNode{
+		{key: "b", label: dict.Dict.SpaceFiles, title: dict.Dict.SpaceFilesTitle, when: inFull, rows: []keyNode{
 			{
 				key:   "b",
-				label: "space.buffers",
+				label: dict.Dict.SpaceBuffers,
 				cmd:   "buffer_picker",
 				when:  inFull | notSingle,
 				run:   (*State).BufferPicker,
@@ -141,11 +143,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "s",
-				label: "space.save",
+				label: dict.Dict.SpaceSave,
 				ex:    "w",
 				when:  inFull,
 				run:   (*State).save,
@@ -153,11 +155,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "S",
-				label: "space.saveall",
+				label: dict.Dict.SpaceSaveAll,
 				ex:    "wa",
 				when:  inFull,
 				run:   (*State).saveAll,
@@ -165,11 +167,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "a",
-				label: "space.saveas",
+				label: dict.Dict.SpaceSaveAs,
 				cmd:   "save_as",
 				when:  inFull,
 				run:   (*State).saveAs,
@@ -177,11 +179,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "n",
-				label: "space.newfile",
+				label: dict.Dict.SpaceNewFile,
 				cmd:   "new_file",
 				when:  inFull | notSingle,
 				run:   (*State).newFile,
@@ -189,11 +191,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "d",
-				label: "space.close",
+				label: dict.Dict.SpaceClose,
 				ex:    "bc",
 				when:  inFull,
 				also:  nil,
@@ -201,11 +203,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "o",
-				label: "space.closeothers",
+				label: dict.Dict.SpaceCloseOthers,
 				ex:    "bco",
 				when:  inFull,
 				also:  nil,
@@ -213,11 +215,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "D",
-				label: "space.closeall",
+				label: dict.Dict.SpaceCloseAll,
 				ex:    "bca",
 				when:  inFull,
 				also:  nil,
@@ -225,11 +227,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "r",
-				label: "space.reload",
+				label: dict.Dict.SpaceReload,
 				ex:    "reload",
 				when:  inFull | textTab,
 				also:  nil,
@@ -237,11 +239,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "y",
-				label: "space.copyrel",
+				label: dict.Dict.SpaceCopyRel,
 				ex:    "copy-rel",
 				when:  inFull,
 				also:  nil,
@@ -249,11 +251,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "Y",
-				label: "space.copyabs",
+				label: dict.Dict.SpaceCopyAbs,
 				ex:    "copy-abs",
 				when:  inFull,
 				also:  nil,
@@ -261,7 +263,7 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -272,7 +274,7 @@ func buildSpaceTree() []keyNode {
 		},
 		{
 			key:   "/",
-			label: "space.grep",
+			label: dict.Dict.SpaceGrep,
 			cmd:   "global_search",
 			when:  inFull | notSingle,
 			run:   func(a *State) []Effect { return a.OpenSearch(search.FQuery) },
@@ -280,11 +282,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "e",
-			label: "app.pane.tree",
+			label: dict.Dict.PaneTree,
 			cmd:   "focus_file_tree",
 			when:  inFull | notSingle,
 			run:   (*State).spaceTreeFocus,
@@ -292,11 +294,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "t",
-			label: "app.pane.terminal",
+			label: dict.Dict.PaneTerminal,
 			ex:    "sh",
 			when:  inFull | notSingle,
 			run:   (*State).ToggleTerm,
@@ -304,11 +306,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			cmd:   "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "m",
-			label: "space.preview",
+			label: dict.Dict.SpacePreview,
 			ex:    "preview",
 			when:  inFull,
 			run:   (*State).TogglePreview,
@@ -316,11 +318,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			cmd:   "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "a",
-			label: "space.sendagent",
+			label: dict.Dict.SpaceSendToAgent,
 			cmd:   "send_to_agent",
 			when:  inFull | notSingle,
 			run:   (*State).SendContext,
@@ -328,11 +330,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "y",
-			label: "space.copy",
+			label: dict.Dict.SpaceCopy,
 			cmd:   "yank_to_clipboard",
 			when:  inFull | textTab | inField,
 			run:   (*State).copySystem,
@@ -340,11 +342,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "p",
-			label: "space.pasteafter",
+			label: dict.Dict.SpacePasteAfter,
 			cmd:   "paste_clipboard_after",
 			when:  textTab | inField,
 			run:   func(a *State) []Effect { return a.pasteSystem(true) },
@@ -352,11 +354,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "P",
-			label: "space.pastebefore",
+			label: dict.Dict.SpacePasteBefore,
 			cmd:   "paste_clipboard_before",
 			when:  textTab | inField,
 			run:   func(a *State) []Effect { return a.pasteSystem(false) },
@@ -364,11 +366,11 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 		{
 			key:   "r",
-			label: "space.yanks",
+			label: dict.Dict.SpaceYanks,
 			cmd:   "yank_picker",
 			when:  textTab | inField,
 			run:   (*State).yankPicker,
@@ -376,12 +378,12 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
-		{key: "l", label: "space.lsp", title: "space.lsp.title", when: inFull, rows: []keyNode{
+		{key: "l", label: dict.Dict.SpaceLSP, title: dict.Dict.SpaceLSPTitle, when: inFull, rows: []keyNode{
 			{
 				key:   "r",
-				label: "space.rename",
+				label: dict.Dict.SpaceRename,
 				cmd:   "rename_symbol",
 				when:  textTab,
 				run:   func(a *State) []Effect { return a.rename(a.editTab()) },
@@ -389,11 +391,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   ".",
-				label: "lspui.codeactions",
+				label: dict.Dict.LSPCodeActions,
 				cmd:   "code_action",
 				when:  textTab,
 				run:   (*State).codeAction,
@@ -401,11 +403,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "s",
-				label: "space.symbols",
+				label: dict.Dict.SpaceSymbols,
 				cmd:   "symbol_picker",
 				when:  textTab | notSingle,
 				run:   (*State).documentSymbols,
@@ -413,11 +415,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "S",
-				label: "space.wsymbols",
+				label: dict.Dict.SpaceWorkspaceSymbols,
 				cmd:   "workspace_symbol_picker",
 				when:  textTab,
 				run:   (*State).workspaceSymbols,
@@ -425,11 +427,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "d",
-				label: "space.diagnostics",
+				label: dict.Dict.SpaceDiagnostics,
 				cmd:   "diagnostics_picker",
 				when:  inFull | notSingle,
 				run:   (*State).diagnosticPicker,
@@ -437,11 +439,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "f",
-				label: "space.format",
+				label: dict.Dict.SpaceFormat,
 				ex:    "fmt",
 				when:  textTab,
 				run:   func(a *State) []Effect { return a.formatNow() },
@@ -449,11 +451,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "p",
-				label: "space.signature",
+				label: dict.Dict.SpaceSignature,
 				ex:    "signature",
 				when:  textTab,
 				run:   func(a *State) []Effect { return a.signatureHelp(a.CurText(), true) },
@@ -461,11 +463,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "R",
-				label: "space.lsprestart",
+				label: dict.Dict.SpaceLSPRestart,
 				ex:    "lsp-restart",
 				when:  inFull | notSingle,
 				also:  nil,
@@ -473,7 +475,7 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -482,10 +484,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "k", label: "space.marks", title: "space.marks.title", when: notSingle, rows: []keyNode{
+		{key: "k", label: dict.Dict.SpaceMarks, title: dict.Dict.SpaceMarksTitle, when: notSingle, rows: []keyNode{
 			{
 				key:   "n",
-				label: "space.marks.next",
+				label: dict.Dict.SpaceMarksNext,
 				cmd:   "goto_next_mark",
 				when:  notSingle,
 				run:   func(a *State) []Effect { return a.gotoMark(a.CurText(), 1) },
@@ -493,11 +495,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "p",
-				label: "space.marks.prev",
+				label: dict.Dict.SpaceMarksPrev,
 				cmd:   "goto_prev_mark",
 				when:  notSingle,
 				run:   func(a *State) []Effect { return a.gotoMark(a.CurText(), -1) },
@@ -505,11 +507,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "d",
-				label: "space.marks.done",
+				label: dict.Dict.SpaceMarksDone,
 				cmd:   "remove_mark",
 				when:  textTab,
 				run:   (*State).removeMarkAtCursor,
@@ -517,11 +519,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "D",
-				label: "space.marks.clearfile",
+				label: dict.Dict.SpaceMarksClearFile,
 				cmd:   "remove_file_marks",
 				when:  textTab,
 				run:   (*State).removeFileMarks,
@@ -529,11 +531,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "l",
-				label: "space.marks.list",
+				label: dict.Dict.SpaceMarksList,
 				cmd:   "mark_picker",
 				when:  notSingle,
 				run:   (*State).markPicker,
@@ -541,7 +543,7 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -550,10 +552,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
+		{key: "g", label: dict.Dict.SpaceDiff, title: dict.Dict.SpaceDiffTitle, when: inFull | notSingle, rows: []keyNode{
 			{
 				key:   "q",
-				label: "space.diffclose",
+				label: dict.Dict.SpaceDiffClose,
 				ex:    "gd off",
 				when:  inFull | diffMode,
 				run:   (*State).closeDiff,
@@ -561,11 +563,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "p",
-				label: "space.diffpr",
+				label: dict.Dict.SpaceDiffPR,
 				cmd:   "toggle_diff_pr",
 				when:  inFull,
 				run:   func(a *State) []Effect { return a.OpenDiff(gitdiff.BasePR) },
@@ -573,11 +575,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "h",
-				label: "space.diffhead",
+				label: dict.Dict.SpaceDiffHead,
 				ex:    "gd",
 				when:  inFull,
 				run:   func(a *State) []Effect { return a.OpenDiff(gitdiff.BaseHead) },
@@ -585,11 +587,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "x",
-				label: "space.diffcycle",
+				label: dict.Dict.SpaceDiffCycle,
 				ex:    "gd cycle",
 				when:  inFull | diffMode,
 				run:   (*State).CycleSides,
@@ -597,11 +599,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "c",
-				label: "app.pane.changes",
+				label: dict.Dict.PaneChanges,
 				cmd:   "focus_changes",
 				when:  inFull | diffMode,
 				run:   (*State).focusChangesList,
@@ -609,7 +611,7 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -618,10 +620,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "v", label: "space.review", title: "app.reviewhint", when: inFull | prShown | notSingle, rows: []keyNode{
+		{key: "v", label: dict.Dict.SpaceReview, title: dict.Dict.ReviewHint, when: inFull | prShown | notSingle, rows: []keyNode{
 			{
 				key:   "c",
-				label: "rv.item.comment",
+				label: dict.Dict.ReviewItemComment,
 				cmd:   "review_comment",
 				when:  inFull,
 				run:   (*State).commentLines,
@@ -629,11 +631,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "C",
-				label: "rv.item.filecomment",
+				label: dict.Dict.ReviewItemFileComment,
 				cmd:   "review_file_comment",
 				when:  inFull,
 				run:   (*State).commentFile,
@@ -641,11 +643,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "t",
-				label: "rv.item.thread",
+				label: dict.Dict.ReviewItemThread,
 				cmd:   "review_thread",
 				when:  inFull,
 				run:   (*State).openThread,
@@ -653,11 +655,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "v",
-				label: "rv.item.viewed",
+				label: dict.Dict.ReviewItemViewed,
 				cmd:   "review_toggle_viewed",
 				when:  inFull,
 				run:   (*State).toggleViewed,
@@ -665,11 +667,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "A",
-				label: "rv.item.approve",
+				label: dict.Dict.ReviewItemApprove,
 				cmd:   "review_approve",
 				when:  inFull,
 				run:   func(a *State) []Effect { return a.startSubmit(review.Approve) },
@@ -677,11 +679,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "R",
-				label: "rv.item.request",
+				label: dict.Dict.ReviewItemRequest,
 				cmd:   "review_request_changes",
 				when:  inFull,
 				run:   func(a *State) []Effect { return a.startSubmit(review.RequestChanges) },
@@ -689,11 +691,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "S",
-				label: "rv.item.commentonly",
+				label: dict.Dict.ReviewItemCommentOnly,
 				cmd:   "review_comment_only",
 				when:  inFull,
 				run:   func(a *State) []Effect { return a.startSubmit(review.CommentOnly) },
@@ -701,11 +703,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "y",
-				label: "rv.item.copyurl",
+				label: dict.Dict.ReviewItemCopyURL,
 				cmd:   "copy_pr_url",
 				when:  inFull,
 				run:   (*State).copyPRURL,
@@ -713,11 +715,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "o",
-				label: "rv.item.openurl",
+				label: dict.Dict.ReviewItemOpenURL,
 				cmd:   "open_pr_url",
 				when:  inFull,
 				run:   (*State).openPRURL,
@@ -725,7 +727,7 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -734,10 +736,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "w", label: "space.window", title: "win.hint", when: inFull | notSingle, rows: []keyNode{
+		{key: "w", label: dict.Dict.SpaceWindow, title: dict.Dict.WindowHint, when: inFull | notSingle, rows: []keyNode{
 			{
 				key:   "v",
-				label: "win.item.split",
+				label: dict.Dict.WindowItemSplit,
 				ex:    "vsplit",
 				also:  []string{"s"},
 				when:  inFull,
@@ -745,11 +747,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "h",
-				label: "win.item.left",
+				label: dict.Dict.WindowItemLeft,
 				cmd:   "jump_view_left",
 				also:  []string{"left"},
 				when:  inFull,
@@ -757,11 +759,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "l",
-				label: "win.item.right",
+				label: dict.Dict.WindowItemRight,
 				cmd:   "jump_view_right",
 				also:  []string{"right"},
 				when:  inFull,
@@ -769,11 +771,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "w",
-				label: "win.item.other",
+				label: dict.Dict.WindowItemOther,
 				cmd:   "rotate_view",
 				when:  inFull,
 				run:   (*State).focusOtherPane,
@@ -781,11 +783,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "q",
-				label: "win.item.close",
+				label: dict.Dict.WindowItemClose,
 				cmd:   "wclose",
 				when:  inFull,
 				run:   func(a *State) []Effect { a.closeSplit(false); return nil },
@@ -793,11 +795,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "o",
-				label: "win.item.only",
+				label: dict.Dict.WindowItemOnly,
 				ex:    "only",
 				when:  inFull,
 				run:   func(a *State) []Effect { a.closeSplit(true); return nil },
@@ -805,11 +807,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "r",
-				label: "win.item.resize",
+				label: dict.Dict.WindowItemResize,
 				cmd:   "resize_window",
 				when:  inFull,
 				run:   (*State).StartResize,
@@ -817,11 +819,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "b",
-				label: "win.item.sidebar",
+				label: dict.Dict.WindowItemSidebar,
 				cmd:   "toggle_sidebar",
 				when:  inFull,
 				run:   func(a *State) []Effect { a.ToggleSide(); return nil },
@@ -829,7 +831,7 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -838,10 +840,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []keyNode{
+		{key: "o", label: dict.Dict.SpaceSettings, title: dict.Dict.SpaceSettingsTitle, when: inFull, rows: []keyNode{
 			{
 				key:   "t",
-				label: "space.theme",
+				label: dict.Dict.SpaceTheme,
 				ex:    "theme",
 				when:  inFull,
 				run:   (*State).themePicker,
@@ -849,11 +851,11 @@ func buildSpaceTree() []keyNode {
 				ok:    nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "r",
-				label: "space.configreload",
+				label: dict.Dict.SpaceConfigReload,
 				ex:    "config-reload",
 				when:  inFull,
 				also:  nil,
@@ -861,11 +863,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "f",
-				label: "space.trust",
+				label: dict.Dict.SpaceTrust,
 				ex:    "trust",
 				when:  inFull | notSingle,
 				also:  nil,
@@ -873,7 +875,7 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -882,10 +884,10 @@ func buildSpaceTree() []keyNode {
 			cmd:  "",
 			ex:   "",
 		},
-		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []keyNode{
+		{key: "q", label: dict.Dict.SpaceQuit, title: dict.Dict.SpaceQuitTitle, when: inFull, rows: []keyNode{
 			{
 				key:   "q",
-				label: "space.quit.quit",
+				label: dict.Dict.SpaceQuitQuit,
 				ex:    "q",
 				when:  inFull,
 				also:  nil,
@@ -893,11 +895,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "Q",
-				label: "space.quit.force",
+				label: dict.Dict.SpaceQuitForce,
 				ex:    "q!",
 				when:  inFull,
 				also:  nil,
@@ -905,11 +907,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "w",
-				label: "space.quit.saveall",
+				label: dict.Dict.SpaceQuitSaveAll,
 				ex:    "wqa",
 				when:  inFull,
 				also:  nil,
@@ -917,11 +919,11 @@ func buildSpaceTree() []keyNode {
 				run:   nil,
 				cmd:   "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 			{
 				key:   "r",
-				label: "space.quit.restart",
+				label: dict.Dict.SpaceQuitRestart,
 				cmd:   "restart_editor",
 				when:  inFull,
 				run:   (*State).Restart,
@@ -929,7 +931,7 @@ func buildSpaceTree() []keyNode {
 				also:  nil,
 				ex:    "",
 				rows:  nil,
-				title: "",
+				title: nil,
 			},
 		},
 			also: nil,
@@ -940,7 +942,7 @@ func buildSpaceTree() []keyNode {
 		},
 		{
 			key:   "?",
-			label: "space.commands",
+			label: dict.Dict.SpaceCommands,
 			cmd:   "command_palette",
 			when:  inFull | notSingle,
 			run:   func(a *State) []Effect { return a.pal.Show(a.root, ">") },
@@ -948,7 +950,7 @@ func buildSpaceTree() []keyNode {
 			ok:    nil,
 			ex:    "",
 			rows:  nil,
-			title: "",
+			title: nil,
 		},
 	}
 }
@@ -1062,7 +1064,7 @@ func (a *State) SpaceMode(keys ...string) []Effect {
 // heading and the rows usable now. ok is false when no level is waiting.
 func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	if !a.editKeys.InSpaceTree() || a.pal.Open || a.cmd.Open {
-		return msg.Msg{Key: "", Args: nil}, nil, false
+		return msg.S(""), nil, false
 	}
 	rows, group := a.spaceLevel()
 	title = msg.S(" Space")
@@ -1097,7 +1099,7 @@ func (a *State) copySystem() []Effect {
 		text := t.Buf.TextRange(s, e)
 		a.keepYank(t, text, s)
 		a.copyOnly(text)
-		a.status.InfoText(msg.T("editkeys.copied"))
+		a.status.Info(msg.T(dict.Dict.EditingCopied))
 	}
 	return nil
 }
@@ -1115,10 +1117,10 @@ func (a *State) pasteSystem(after bool) []Effect {
 	return nil
 }
 
-// KeyTableLabels is the key of every label and heading in the Space tree and
-// the tables of the places, so that a test can check each has a string.
-func KeyTableLabels() []string {
-	var out []string
+// KeyTableLabels is every label and heading in the Space tree and the tables of
+// the places, for a test of them.
+func KeyTableLabels() []dict.Sentence {
+	var out []dict.Sentence
 	var walk func(rows []keyNode)
 	walk = func(rows []keyNode) {
 		for _, n := range rows {
@@ -1131,7 +1133,7 @@ func KeyTableLabels() []string {
 	}
 	walk(spaceTree)
 	for _, ar := range Areas() {
-		if t := areaTables[ar]; t.title != "" {
+		if t := areaTables[ar]; t.title != nil {
 			out = append(out, t.title)
 		}
 		walk(areaTables[ar].rows)

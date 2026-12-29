@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // newFindCore is newCoreWithText on a screen whose rows the core knows.
@@ -66,13 +67,13 @@ func TestFindBox(t *testing.T) {
 	pressKeys(a, "l", "/")
 	step("nothing typed", "", "", buffer.Pos{Row: 0, Col: 1})
 	pressKeys(a, "r", "e", "t", "r", "y")
-	step("typed", `find.count(2, 3)`, "0:0-5 1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
+	step("typed", dict.Current().FindCount(2, 3), "0:0-5 1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	pressKeys(a, "down", "down")
-	step("down goes round", `find.count(1, 3)`, "0:0-5* 1:2-7 2:0-5", buffer.Pos{Row: 0, Col: 5})
+	step("down goes round", dict.Current().FindCount(1, 3), "0:0-5* 1:2-7 2:0-5", buffer.Pos{Row: 0, Col: 5})
 	pressKeys(a, "ctrl+k")
-	step("ctrl+k", `find.count(3, 3)`, "0:0-5 1:2-7 2:0-5*", buffer.Pos{Row: 2, Col: 5})
+	step("ctrl+k", dict.Current().FindCount(3, 3), "0:0-5 1:2-7 2:0-5*", buffer.Pos{Row: 2, Col: 5})
 	a.Update(altKey("c"))
-	step("the case told apart", `find.count(1, 2)`, "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
+	step("the case told apart", dict.Current().FindCount(1, 2), "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	pressKeys(a, "enter")
 	step("Enter", "", "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	if a.find.Open || b.SelectedText() != "retry" || a.editKeys.Mode != editkeys.Normal {
@@ -111,7 +112,7 @@ func TestFindBoxEscGoesBack(t *testing.T) {
 func TestFindBoxSaysWhatIsWrong(t *testing.T) {
 	a := newFindCore(t, "ab\n")
 	pressKeys(a, "/", "z")
-	if got := findSays(a); got != "find.none()" {
+	if got := findSays(a); got != dict.Current().FindNone() {
 		t.Errorf("nothing found: %q", got)
 	}
 	pressKeys(a, "enter")
@@ -167,12 +168,12 @@ func TestPressesOnTheFindBox(t *testing.T) {
 		t.Fatalf("no item %s", key)
 	}
 	press("↓")
-	if got := findSays(a); got != "find.count(2, 3)" {
+	if got := findSays(a); got != dict.Current().FindCount(2, 3) {
 		t.Errorf("down: %q", got)
 	}
 	press("↑")
 	press("Alt+C")
-	if got := findSays(a); got != "find.count(1, 2)" || !a.find.Case {
+	if got := findSays(a); got != dict.Current().FindCount(1, 2) || !a.find.Case {
 		t.Errorf("the case: %q", got)
 	}
 	a.PressItem(view.PopupFind, 9, 9) // nothing is there
@@ -192,13 +193,13 @@ func TestBothSearchesHaveTheSameKeys(t *testing.T) {
 	window := map[string]string{}
 	for _, n := range areaTables[AreaSearch].rows {
 		for _, k := range append([]string{n.key}, n.also...) {
-			window[k] = n.label
+			window[k] = n.label(dict.Current())
 		}
 	}
 	for _, n := range areaTables[AreaFind].rows {
 		for _, k := range append([]string{n.key}, n.also...) {
-			if k != "enter" && window[k] != n.label {
-				t.Errorf("%s is %s in the find box and %q in the search window", k, n.label, window[k])
+			if k != "enter" && window[k] != n.label(dict.Current()) {
+				t.Errorf("%s is %s in the find box and %q in the search window", k, n.label(dict.Current()), window[k])
 			}
 		}
 	}
@@ -318,12 +319,12 @@ func TestFindBoxWhenAnotherTextComes(t *testing.T) {
 		t.Fatal(err)
 	}
 	pressKeys(a, "/", "a", "down")
-	if got := findSays(a); got != "find.count(2, 3)" {
+	if got := findSays(a); got != dict.Current().FindCount(2, 3) {
 		t.Fatalf("setup: it says %q", got)
 	}
 	a.Apply(func() []Effect { a.OpenFile(filepath.Join(a.root, "b.txt")); return nil })
 	second := a.CurText()
-	if got := findSays(a); got != "find.count(0, 4)" {
+	if got := findSays(a); got != dict.Current().FindCount(0, 4) {
 		t.Errorf("it says %q", got)
 	}
 	if l, r := litOn(a, first), litOn(a, second); l != "" || r != "1:0-1 1:3-4 2:0-1 2:3-4" {
@@ -349,7 +350,7 @@ func TestFindBoxWhenItsTextChanges(t *testing.T) {
 	a := newFindCore(t, "ab\nab\nab\n")
 	tab := a.CurText()
 	pressKeys(a, "/", "a", "down", "down")
-	if got := findSays(a); got != "find.count(3, 3)" {
+	if got := findSays(a); got != dict.Current().FindCount(3, 3) {
 		t.Fatalf("setup: it says %q", got)
 	}
 	if err := os.WriteFile(tab.Path(), []byte("ab\nx\n"), 0o644); err != nil {
@@ -361,7 +362,7 @@ func TestFindBoxWhenItsTextChanges(t *testing.T) {
 		}
 		return nil
 	})
-	if got := findSays(a); got != "find.count(0, 1)" {
+	if got := findSays(a); got != dict.Current().FindCount(0, 1) {
 		t.Errorf("it says %q", got)
 	}
 }
@@ -378,7 +379,7 @@ func TestFindBoxWhenADiffComes(t *testing.T) {
 		says   string
 	}{{onLeft: true, says: "9"}, {onLeft: false, says: "2"}} {
 		a.Apply(func() []Effect { a.SetDiffSide(c.onLeft); return nil })
-		if got := findSays(a); !strings.HasSuffix(got, ", "+c.says+")") {
+		if got := findSays(a); !strings.HasSuffix(got, "/ "+c.says) {
 			t.Errorf("on the left %v: it says %q, want of %s", c.onLeft, got, c.says)
 		}
 		if l, r := litOn(a, left), litOn(a, right); (l != "") != c.onLeft || (r != "") == c.onLeft {

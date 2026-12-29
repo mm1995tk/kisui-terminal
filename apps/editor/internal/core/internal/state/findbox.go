@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
@@ -206,10 +207,10 @@ const (
 func (a *State) findLists() [3][]KeyItem {
 	var out [3][]KeyItem
 	for _, it := range a.areaItems(AreaFind) {
-		switch it.Label {
-		case "areakey.up", "areakey.down":
+		switch it.Key {
+		case "up", "down":
 			out[findMovesAt] = append(out[findMovesAt], it)
-		case "areakey.find.go", "areakey.search.close":
+		case "enter", "esc":
 			out[findEndsAt] = append(out[findEndsAt], it)
 		default:
 			out[findTogglesAt] = append(out[findTogglesAt], it)
@@ -242,7 +243,7 @@ func (a *State) findPopup() (p view.Popup, ok bool) {
 	}, true
 }
 
-func findLabel() msg.Msg { return msg.T("app.findlabel") }
+func findLabel() msg.Msg { return msg.T(dict.Dict.FindLabel) }
 
 // findStatus is what the find box says about its search: "3 / 12".
 func (a *State) findStatus() style.Span {
@@ -255,9 +256,9 @@ func (a *State) findStatus() style.Span {
 	}
 	n := len(s.Hits(a.sideTab().Buf))
 	if n == 0 {
-		return view.Say(a.say(msg.T("find.none")), style.StyleError)
+		return view.Say(a.say(msg.T(dict.Dict.FindNone)), style.StyleError)
 	}
-	return view.Say(a.say(msg.T("find.count", a.find.At+1, n)), "")
+	return view.Say(a.say(msg.T2(dict.Dict.FindCount, a.find.At+1, n)), "")
 }
 
 // pressFind is a press on the item row of the list at list of the find box.
@@ -295,5 +296,5 @@ func (a *State) fitFind(w int) {
 // FindCaretCols is how far into the find box (its label, then what is typed) the
 // cursor is, in cells.
 func (a *State) FindCaretCols() int {
-	return ansi.StringWidth(a.text(findLabel())) + a.find.Input.Caret()
+	return ansi.StringWidth(findLabel().String()) + a.find.Input.Caret()
 }

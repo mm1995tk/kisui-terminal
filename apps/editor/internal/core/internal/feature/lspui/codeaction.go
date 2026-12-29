@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // ActionRange returns the range of b to ask code actions for (the selection,
@@ -48,7 +49,7 @@ func ActionRange(b *buffer.Buffer, all []lspdata.Diagnostic) (lspdata.Range, []l
 // the other quick fixes, then refactorings.
 func Actions(actions []lspdata.CodeAction) []Outcome {
 	if len(actions) == 0 {
-		return said(msg.T("lspui.noactions"))
+		return said(msg.T(dict.Dict.LSPNoActions))
 	}
 	actions = slices.Clone(actions)
 	rank := func(act lspdata.CodeAction) int {
@@ -65,7 +66,7 @@ func Actions(actions []lspdata.CodeAction) []Outcome {
 	for i, act := range actions {
 		rows[i] = Row{Label: msg.S(act.Title), Detail: msg.S(act.Kind), About: nil, then: Resolve{Action: act}}
 	}
-	return []Outcome{Pick{Title: msg.T("lspui.codeactions"), Rows: rows}}
+	return []Outcome{Pick{Title: msg.T(dict.Dict.LSPCodeActions), Rows: rows}}
 }
 
 // Resolved carries out the code action act, now that its edit is known
@@ -79,7 +80,7 @@ func Resolved(act lspdata.CodeAction) []Outcome {
 		outs = append(outs, Execute{Command: *act.Command})
 	}
 	if outs == nil {
-		return said(msg.T("lspui.noedit"))
+		return said(msg.T(dict.Dict.LSPNoEdit))
 	}
 	return outs
 }

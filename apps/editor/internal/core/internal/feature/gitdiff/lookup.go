@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Finding the pull request to compare with, and bringing the folder to it.
@@ -18,7 +19,7 @@ import (
 // there is none).
 func (g *State) findBranchPR(right string, quiet bool) []Outcome {
 	g.PrSeq++
-	return append(said(msg.T("gd.findingpr")), FindBranchPR{Seq: g.PrSeq, Right: right, Quiet: quiet})
+	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindBranchPR{Seq: g.PrSeq, Right: right, Quiet: quiet})
 }
 
 // BranchPRs is what a FindBranchPR found.
@@ -42,14 +43,14 @@ func (g *State) TakeBranchPRs(m BranchPRs) []Outcome {
 	case len(m.PRs) > 1:
 		return pickPR(m.PRs, m.Right)
 	case m.Quiet:
-		return said(msg.T("gd.nobranchprhead"))
+		return said(msg.T(dict.Dict.DiffNoBranchPRHead))
 	}
-	return append(said(msg.T("gd.nobranchpr")), ListPRs{Right: m.Right})
+	return append(said(msg.T(dict.Dict.DiffNoBranchPR)), ListPRs{Right: m.Right})
 }
 
 // AskPR lists the repository's pull requests to pick the one to compare with.
 func (g *State) AskPR() []Outcome {
-	return append(said(msg.T("gd.fetchingprs")), ListPRs{Right: RightWork})
+	return append(said(msg.T(dict.Dict.DiffFetchingPRs)), ListPRs{Right: RightWork})
 }
 
 // PRList is what a ListPRs found.
@@ -65,7 +66,7 @@ func (g *State) TakePRs(m PRList) []Outcome {
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
 	case len(m.PRs) == 0:
-		return said(msg.T("gd.noopenprs"))
+		return said(msg.T(dict.Dict.DiffNoOpenPRs))
 	}
 	return pickPR(m.PRs, m.Right)
 }
@@ -99,7 +100,7 @@ func (g *State) Compare(num int, right string) []Outcome { return g.find(num, fa
 // its base. refresh says that it is the one shown, looked up again.
 func (g *State) find(num int, refresh bool, right string) []Outcome {
 	g.PrSeq++
-	return append(said(msg.T("gd.findingpr")), FindPR{Seq: g.PrSeq, Num: num, Refresh: refresh, Right: right})
+	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindPR{Seq: g.PrSeq, Num: num, Refresh: refresh, Right: right})
 }
 
 // PRFound is what a FindPR found. Num is the number asked for. Refresh is set
@@ -163,7 +164,7 @@ func (g *State) openPR(pr *prdata.Info, right string) []Outcome {
 // is set, to open it with right as the right side.
 func (g *State) Checkout(pr *prdata.Info, stash bool, right string) []Outcome {
 	g.PrSeq++
-	return append(said(msg.T("gd.checkout", pr.Number)), Checkout{Seq: g.PrSeq, PR: pr, Stash: stash, Right: right})
+	return append(said(msg.T1(dict.Dict.DiffCheckout, pr.Number)), Checkout{Seq: g.PrSeq, PR: pr, Stash: stash, Right: right})
 }
 
 // CheckedOut is how a Checkout went.
@@ -182,13 +183,13 @@ func (g *State) TakeCheckout(m CheckedOut, branch string) []Outcome {
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
 	}
-	return append(g.openPR(m.PR, m.Right), said(msg.T("gd.switched", m.PR.Number, branch))...)
+	return append(g.openPR(m.PR, m.Right), said(msg.T2(dict.Dict.DiffSwitched, m.PR.Number, branch))...)
 }
 
 // StayAfterCheckout keeps what diff mode shows after the branch, branch, of
 // another pull request was checked out.
 func (g *State) StayAfterCheckout(m CheckedOut, branch string) []Outcome {
-	return g.late(msg.T("gd.switched", m.PR.Number, branch), m.Err)
+	return g.late(msg.T2(dict.Dict.DiffSwitched, m.PR.Number, branch), m.Err)
 }
 
 // late takes the end of a checkout or a pull that diff mode did not wait for:
@@ -216,7 +217,7 @@ func (g *State) RefreshPR(pull bool) []Outcome {
 		return g.find(g.Pr.Number, true, g.RightSide())
 	}
 	g.PrSeq++
-	return append(said(msg.T("gd.pulling")), Pull{Seq: g.PrSeq})
+	return append(said(msg.T(dict.Dict.DiffPulling)), Pull{Seq: g.PrSeq})
 }
 
 // Pulled is how a Pull went.
@@ -231,7 +232,7 @@ type Pulled struct {
 func (g *State) TakePull(m Pulled) []Outcome {
 	switch {
 	case m.Seq != g.PrSeq:
-		return g.late(msg.T("gd.pulled"), m.Err)
+		return g.late(msg.T(dict.Dict.DiffPulled), m.Err)
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
 	case !g.PrShown():

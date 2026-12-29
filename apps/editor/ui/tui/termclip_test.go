@@ -33,7 +33,7 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
 	}
-	if inside(a).Status.Err || !strings.Contains(tr(inside(a).Status.Msg), "3 文字") {
+	if inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "3 文字") {
 		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", inside(a).Status.Msg, inside(a).Status.Err)
 	}
 }
@@ -97,7 +97,7 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(tr(inside(a).Status.Msg), "8 文字") {
+	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(inside(a).Status.Msg.String(), "8 文字") {
 		t.Fatalf("focus = %v msg = %q", *inside(a).Focus, inside(a).Status.Msg)
 	}
 	if !a.term.Selected() {

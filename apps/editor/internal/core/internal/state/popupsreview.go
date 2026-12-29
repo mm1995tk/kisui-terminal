@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // fitReview keeps the scroll of the open review card inside its rows in the room
@@ -93,7 +94,7 @@ func (a *State) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if rows > 0 {
 		lines, images := a.composerPreview(c.Ta.Value(), cols, rows-1) // its heading takes a row
 		text := readText("", plainLines(lines), 0, len(lines), cols, len(lines))
-		text.Head = view.Caption(style.StyleEditorBg, view.Say(a.say(msg.T("rv.preview")), style.StyleLineNo))
+		text.Head = view.Caption(style.StyleEditorBg, view.Say(a.say(msg.T(dict.Dict.ReviewPreview)), style.StyleLineNo))
 		text.Images = TextImages(images)
 		body = []view.View{text}
 	}
@@ -104,7 +105,7 @@ func (a *State) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 			Label:       "",
 			Text:        c.Ta.Value(),
 			Cursor:      c.Ta.Cursor(),
-			Placeholder: a.say(msg.T("rv.markdownok")),
+			Placeholder: a.say(msg.T(dict.Dict.ReviewMarkdownOK)),
 			Focused:     true,
 			Rows:        c.Ta.Rows(),
 			Cols:        cols,

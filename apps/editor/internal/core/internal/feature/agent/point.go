@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The pointing of an agent (shj point, #697): lines of a file lit in yellow
@@ -81,8 +82,8 @@ func PointerTo(path string, start, end int) Pointer {
 		Start:  start,
 		End:    end,
 		Text:   "",
-		Title:  msg.Msg{Key: "", Args: nil},
-		Hint:   msg.Msg{Key: "", Args: nil},
+		Title:  msg.S(""),
+		Hint:   msg.S(""),
 		Lit:    false,
 		Bubble: false,
 		Bare:   false,
@@ -96,14 +97,14 @@ func PointerTo(path string, start, end int) Pointer {
 func PointerOf(path, lines, text string) (Pointer, msg.Msg) {
 	start, end, ok := ParseLineRange(lines)
 	if !ok {
-		return PointerTo("", 0, 0), msg.T("ctl.point.badline", lines)
+		return PointerTo("", 0, 0), msg.T1(dict.Dict.ControlPointBadLine, lines)
 	}
 	if !filepath.IsAbs(path) {
-		return PointerTo("", 0, 0), msg.T("ctl.cantopen").Add(path)
+		return PointerTo("", 0, 0), msg.T(dict.Dict.ControlCantOpen).Add(path)
 	}
 	p := PointerTo(path, start, end)
 	p.Text = strings.TrimSpace(text)
-	return p, msg.Msg{Key: "", Args: nil}
+	return p, msg.S("")
 }
 
 // Show makes p the pointing shown, its lines lit and its bubble open when it

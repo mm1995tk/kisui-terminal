@@ -40,7 +40,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", dir)
 	os.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	forgetEditors()
-	dict.SetLang(dict.English)
+	dict.SetLang(dict.En)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -79,7 +79,7 @@ func newTestSession(t testing.TB, dir, file string) *Session {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	dict.SetLang(dict.English)
+	dict.SetLang(dict.En)
 	coretest.Inside(c).Status.Clear()
 	s.core = c
 	s.pushLayout()

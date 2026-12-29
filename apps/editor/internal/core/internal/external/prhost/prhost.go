@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The host is behind prHost, and the rest of the editor reaches it only
@@ -196,7 +197,7 @@ func View(root string, num int) (*prdata.Info, error) {
 		return nil, err
 	}
 	if !usablePR(pr) {
-		return nil, msg.Err("gd.badpr")
+		return nil, msg.Err(dict.Dict.DiffBadPR)
 	}
 	return pr, nil
 }

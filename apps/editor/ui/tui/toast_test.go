@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -31,7 +32,7 @@ func TestSelectionCopyShowsToast(t *testing.T) {
 	}
 	rows := strings.Split(a.render(), "\n")
 	mid := ansi.Strip(rows[len(rows)-3])
-	label := "│ " + tr(core.MsgT("toast.copied")) + " │"
+	label := "│ " + core.MsgT(dict.Dict.ToastCopied).String() + " │"
 	if i := strings.Index(mid, label); i < 0 || absInt(ansi.StringWidth(mid[:i])+ansi.StringWidth(label)/2-a.w/2) > 1 {
 		t.Fatalf("notice row: %q", mid)
 	}

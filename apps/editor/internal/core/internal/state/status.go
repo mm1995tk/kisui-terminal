@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // StatusMsg is the message of the status line, and whether it is an error.
@@ -21,14 +22,8 @@ type StatusMsg struct {
 }
 
 // Info shows a message on the status line.
-func (sm *StatusMsg) Info(key string, args ...any) {
-	sm.Msg, sm.Err = msg.T(key, args...), false
-}
-
-// InfoText shows a message that is already built (a Msg, or msg.S for text that
-// is not translated) in the status line.
-func (sm *StatusMsg) InfoText(s msg.Msg) {
-	sm.Msg, sm.Err = s, false
+func (sm *StatusMsg) Info(m msg.Msg) {
+	sm.Msg, sm.Err = m, false
 }
 
 // Fail shows err on the status line as an error.
@@ -37,18 +32,18 @@ func (sm *StatusMsg) Fail(err error) {
 }
 
 // Clear clears the message on the status line.
-func (sm *StatusMsg) Clear() { sm.Msg = msg.Msg{Key: "", Args: nil} }
+func (sm *StatusMsg) Clear() { sm.Msg = msg.S("") }
 
 // warnConfig tells on the status line which keys of the configuration files
 // were ignored because this version does not read them (they may be for a
 // newer version), ws (config.Config.Warnings). The editor runs as usual.
 func (sm *StatusMsg) warnConfig(ws []config.Problem) {
 	if len(ws) > 0 {
-		sm.Msg, sm.Err = msg.T("config.warn.ignored", config.Summary(ws)), true
+		sm.Msg, sm.Err = msg.T1[fmt.Stringer](dict.Dict.ConfigWarningIgnored, config.Summary(ws)), true
 	}
 }
 
-// Status は状態行。文言はキーと値の msg.Msg で持ち、訳すのは UI。左（モード・領域・ブランチ・診断・メッセージ）と
+// Status は状態行。文言は言語を決めていない msg.Msg で持つ。左（モード・領域・ブランチ・診断・メッセージ）と
 // 右（位置・字下げ・言語・版）に分かれる。右は Position が空なら（テキスト以外のとき）出さない。
 type Status struct {
 	Mode    string      // モードの表示（"NOR" など）。空ならモードの欄を出さない
@@ -131,7 +126,7 @@ func (a *State) StatusShown() StatusShown {
 	}
 	var keys []view.Hint
 	text := strings.TrimSpace(a.say(s.Msg))
-	if h := a.MarkHint(); !h.IsZero() && s.Msg.Key == h.Key {
+	if h := a.MarkHint(); !h.IsZero() && s.Msg.Same(h) {
 		keys, text = a.hintsIn(h), ""
 	}
 	pending := s.Pending
@@ -175,15 +170,15 @@ func (a *State) statusMode() (mode string, st style.Style, pending string) {
 func (a *State) statusPane() msg.Msg {
 	switch a.focus {
 	case FocusExplorer:
-		return msg.T("app.pane.tree")
+		return msg.T(dict.Dict.PaneTree)
 	case FocusChanges:
-		return msg.T("app.pane.changes")
+		return msg.T(dict.Dict.PaneChanges)
 	case FocusTerminal:
-		return msg.T("app.pane.terminal")
+		return msg.T(dict.Dict.PaneTerminal)
 	case FocusEditor:
 		// the editor names no pane
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // statusDiagnostics counts the errors and warnings of the current file.
@@ -221,22 +216,22 @@ func (a *State) statusCursor() statusCursorPart {
 	if t == nil || t.Kind() != TabText {
 		return statusCursorPart{
 			Cursor:   buffer.Pos{Row: 0, Col: 0},
-			Position: msg.Msg{Key: "", Args: nil},
-			Indent:   msg.Msg{Key: "", Args: nil},
-			Language: msg.Msg{Key: "", Args: nil},
+			Position: msg.S(""),
+			Indent:   msg.S(""),
+			Language: msg.S(""),
 		}
 	}
 	b := t.Buf
-	indent := msg.T("app.spaces", len(b.IndentUnit()))
+	indent := msg.T1(dict.Dict.IndentSpaces, len(b.IndentUnit()))
 	if b.IndentUnit() == "\t" {
-		indent = msg.T("app.tab")
+		indent = msg.T(dict.Dict.IndentTab)
 	}
 	pos := msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)+1))
 	if b.HasExtra() {
-		pos = msg.T("app.cursors", len(b.Extra())+1).Add(pos)
+		pos = msg.T1(dict.Dict.Cursors, len(b.Extra())+1).Add(pos)
 	}
 	if sel := b.SelectedText(); sel != "" {
-		pos = pos.Add(msg.T("app.selected", len([]rune(sel))))
+		pos = pos.Add(msg.T1(dict.Dict.Selected, len([]rune(sel))))
 	}
 	lang := msg.S(t.Hl.Language())
 	if st := a.lspStatus(); st != "" {
@@ -257,5 +252,5 @@ func (a *State) statusMsg() (msg.Msg, bool) {
 	case !a.gd.On:
 		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
-	return msg.Msg{Key: "", Args: nil}, false
+	return msg.S(""), false
 }

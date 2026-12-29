@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // settle carries out effs as the front end would: each Run is called and its
@@ -109,7 +111,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	for _, l := range popupText(t, popupNamed(t, a, view.PopupTrust)).Lines {
 		lines = append(lines, spansText(l.Spans))
 	}
-	if all := strings.Join(lines, "\n"); !strings.Contains(all, "trust.pr.fetch") || strings.Contains(all, "trust.restricted") {
+	if all := strings.Join(lines, "\n"); !dicttest.In(all, dict.Dict.TrustPRFetch) || dicttest.In(all, dict.Dict.TrustRestricted) {
 		t.Fatalf("the question does not explain the fetch:\n%s", all)
 	}
 	settle(a, a.handleTrustKey("esc"))
@@ -119,7 +121,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.trust.Restricted {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := tt(a.review.Sync.Text()); got != "gh.notfetched.nohead()" {
+	if got := a.review.Sync.Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
@@ -151,7 +153,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if !a.gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := a.review.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
+	if s := a.review.Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("sync = %+v", s)
 	}
 	if prFound(a, pr, true); a.trust.Ask != nil {
@@ -170,13 +172,13 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
 	s := a.review.Sync
-	if !s.Known || s.Behind != 1 || tt(s.Text()) != "gh.notfetched.stale()" {
-		t.Fatalf("sync = %+v, text = %s", s, tt(s.Text()))
+	if !s.Known || s.Behind != 1 || s.Text().String() != dict.Current().GitHubNotFetchedStale() {
+		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
 	cmd := a.ReloadPR()
-	if cmd == nil || tt(a.status.Msg) != "gd.findingpr()" {
-		t.Fatalf("r: msg = %s", tt(a.status.Msg))
+	if cmd == nil || a.status.Msg.String() != dict.Current().DiffFindingPR() {
+		t.Fatalf("r: msg = %s", a.status.Msg.String())
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {
 		t.Fatal("r pulled")
@@ -209,8 +211,8 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if a.confirm != nil || !a.status.Err || tt(a.status.Msg) != "gd.untrustedswitch(7)" {
-		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, tt(a.status.Msg))
+	if a.confirm != nil || !a.status.Err || a.status.Msg.String() != dict.Current().DiffUntrustedSwitch(7) {
+		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, a.status.Msg.String())
 	}
 	if a.repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("checked out or stashed")

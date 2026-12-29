@@ -1,79 +1,89 @@
 package dict
 
-// areaKeys is the strings about the `?` lists: the keys of each place, and the mistakes
+// This file has the strings about the `?` lists: the keys of each place, and the mistakes
 // in the keys of the settings.
-var areaKeys = table{
-	"areakey.bottom":            same("Last row"),
-	"areakey.card.apply":        same("Apply the suggestion"),
-	"areakey.card.close":        same("Close the card"),
-	"areakey.card.delete":       same("Delete the unsent comment"),
-	"areakey.card.edit":         same("Edit the comment"),
-	"areakey.card.goto":         same("Go to the line"),
-	"areakey.card.reopen":       same("Reopen the thread"),
-	"areakey.card.reply":        same("Reply"),
-	"areakey.card.resolve":      same("Resolve the thread"),
-	"areakey.card.title":        same(" Card keys"),
-	"areakey.changes.open":      same("Open (folder: open or close)"),
-	"areakey.changes.peek":      same("Open (folder: expand)"),
-	"areakey.changes.reload":    same("Reload"),
-	"areakey.changes.split":     same("Split / unified"),
-	"areakey.changes.title":     same(" CHANGES keys"),
-	"areakey.changes.tree":      same("Go to the file tree"),
-	"areakey.down":              same("Down"),
-	"areakey.find.go":           same("Go"),
-	"areakey.halfdown":          same("Half a screen down"),
-	"areakey.halfup":            same("Half a screen up"),
-	"areakey.help":              same("Show or close this list"),
-	"areakey.pagedown":          same("A screen down"),
-	"areakey.pageup":            same("A screen up"),
-	"areakey.proposal.accept":   same("Accept the change"),
-	"areakey.proposal.reject":   same("Reject the change"),
-	"areakey.proposal.title":    same(" Agent change keys"),
-	"areakey.scrolldown":        same("Scroll down"),
-	"areakey.scrolldown5":       same("Scroll down 5 rows"),
-	"areakey.scrollup":          same("Scroll up"),
-	"areakey.scrollup5":         same("Scroll up 5 rows"),
-	"areakey.search.case":       same("Match case"),
-	"areakey.search.close":      same("Close"),
-	"areakey.search.exclude":    same("Exclude / include"),
-	"areakey.search.next":       same("Next field"),
-	"areakey.search.open":       same("Open"),
-	"areakey.search.preserve":   same("Preserve case"),
-	"areakey.search.prev":       same("Previous field"),
-	"areakey.search.regex":      same("Regex"),
-	"areakey.search.replaceall": same("Replace all"),
-	"areakey.search.replaceone": same("Replace this line"),
-	"areakey.search.word":       same("Whole word"),
-	"areakey.space":             same("Space menu"),
-	"areakey.toeditor":          same("Back to the editor"),
-	"areakey.tour.end":          same("End the tour"),
-	"areakey.tour.next":         same("Next stop"),
-	"areakey.tour.prev":         same("Previous stop"),
-	"areakey.tour.title":        same(" Tour keys"),
-	"areakey.top":               same("First row"),
-	"areakey.tree.copyabs":      same("Copy the absolute path"),
-	"areakey.tree.copyrel":      same("Copy the relative path"),
-	"areakey.tree.delete":       same("Delete"),
-	"areakey.tree.newfile":      same("New file"),
-	"areakey.tree.newfolder":    same("New folder"),
-	"areakey.tree.next":         same("CHANGES, or the editor"),
-	"areakey.tree.open":         same("Open (folder: open or close)"),
-	"areakey.tree.parent":       same("Collapse, or go to the parent"),
-	"areakey.tree.peek":         same("Preview (folder: expand)"),
-	"areakey.tree.refresh":      same("Refresh the tree"),
-	"areakey.tree.rename":       same("Rename"),
-	"areakey.tree.title":        same(" File tree keys"),
-	"areakey.up":                same("Up"),
-	"keys.badkey": {
-		ja: "[%s] のキー名が正しくありません: %q（無視します）",
-		en: "Invalid key name in [%s]: %q (ignored)",
-	},
-	"keys.more": {
-		ja: "（ほか %d 件）",
-		en: " (and %d more)",
-	},
-	"keys.unknowncmd": {
-		ja: "[%s] %q = %q は知らないコマンドです（そのキーは既定のまま動かします）",
-		en: "Unknown command in [%s] %q = %q (the key keeps its default)",
-	},
+
+import "fmt"
+
+func (d Dict) KeyBottom() string           { return d.pick(same("Last row")) }
+func (d Dict) KeyCardApply() string        { return d.pick(same("Apply the suggestion")) }
+func (d Dict) KeyCardClose() string        { return d.pick(same("Close the card")) }
+func (d Dict) KeyCardDelete() string       { return d.pick(same("Delete the unsent comment")) }
+func (d Dict) KeyCardEdit() string         { return d.pick(same("Edit the comment")) }
+func (d Dict) KeyCardGoTo() string         { return d.pick(same("Go to the line")) }
+func (d Dict) KeyCardReopen() string       { return d.pick(same("Reopen the thread")) }
+func (d Dict) KeyCardReply() string        { return d.pick(same("Reply")) }
+func (d Dict) KeyCardResolve() string      { return d.pick(same("Resolve the thread")) }
+func (d Dict) KeyCardTitle() string        { return d.pick(same(" Card keys")) }
+func (d Dict) KeyChangesOpen() string      { return d.pick(same("Open (folder: open or close)")) }
+func (d Dict) KeyChangesPeek() string      { return d.pick(same("Open (folder: expand)")) }
+func (d Dict) KeyChangesReload() string    { return d.pick(same("Reload")) }
+func (d Dict) KeyChangesSplit() string     { return d.pick(same("Split / unified")) }
+func (d Dict) KeyChangesTitle() string     { return d.pick(same(" CHANGES keys")) }
+func (d Dict) KeyChangesTree() string      { return d.pick(same("Go to the file tree")) }
+func (d Dict) KeyDown() string             { return d.pick(same("Down")) }
+func (d Dict) KeyFindGo() string           { return d.pick(same("Go")) }
+func (d Dict) KeyHalfDown() string         { return d.pick(same("Half a screen down")) }
+func (d Dict) KeyHalfUp() string           { return d.pick(same("Half a screen up")) }
+func (d Dict) KeyHelp() string             { return d.pick(same("Show or close this list")) }
+func (d Dict) KeyPageDown() string         { return d.pick(same("A screen down")) }
+func (d Dict) KeyPageUp() string           { return d.pick(same("A screen up")) }
+func (d Dict) KeyProposalAccept() string   { return d.pick(same("Accept the change")) }
+func (d Dict) KeyProposalReject() string   { return d.pick(same("Reject the change")) }
+func (d Dict) KeyProposalTitle() string    { return d.pick(same(" Agent change keys")) }
+func (d Dict) KeyScrollDown() string       { return d.pick(same("Scroll down")) }
+func (d Dict) KeyScrollDown5() string      { return d.pick(same("Scroll down 5 rows")) }
+func (d Dict) KeyScrollUp() string         { return d.pick(same("Scroll up")) }
+func (d Dict) KeyScrollUp5() string        { return d.pick(same("Scroll up 5 rows")) }
+func (d Dict) KeySearchCase() string       { return d.pick(same("Match case")) }
+func (d Dict) KeySearchClose() string      { return d.pick(same("Close")) }
+func (d Dict) KeySearchExclude() string    { return d.pick(same("Exclude / include")) }
+func (d Dict) KeySearchNext() string       { return d.pick(same("Next field")) }
+func (d Dict) KeySearchOpen() string       { return d.pick(same("Open")) }
+func (d Dict) KeySearchPreserve() string   { return d.pick(same("Preserve case")) }
+func (d Dict) KeySearchPrev() string       { return d.pick(same("Previous field")) }
+func (d Dict) KeySearchRegex() string      { return d.pick(same("Regex")) }
+func (d Dict) KeySearchReplaceAll() string { return d.pick(same("Replace all")) }
+func (d Dict) KeySearchReplaceOne() string { return d.pick(same("Replace this line")) }
+func (d Dict) KeySearchWord() string       { return d.pick(same("Whole word")) }
+func (d Dict) KeySpace() string            { return d.pick(same("Space menu")) }
+func (d Dict) KeyToEditor() string         { return d.pick(same("Back to the editor")) }
+func (d Dict) KeyTourEnd() string          { return d.pick(same("End the tour")) }
+func (d Dict) KeyTourNext() string         { return d.pick(same("Next stop")) }
+func (d Dict) KeyTourPrev() string         { return d.pick(same("Previous stop")) }
+func (d Dict) KeyTourTitle() string        { return d.pick(same(" Tour keys")) }
+func (d Dict) KeyTop() string              { return d.pick(same("First row")) }
+func (d Dict) KeyTreeCopyAbs() string      { return d.pick(same("Copy the absolute path")) }
+func (d Dict) KeyTreeCopyRel() string      { return d.pick(same("Copy the relative path")) }
+func (d Dict) KeyTreeDelete() string       { return d.pick(same("Delete")) }
+func (d Dict) KeyTreeNewFile() string      { return d.pick(same("New file")) }
+func (d Dict) KeyTreeNewFolder() string    { return d.pick(same("New folder")) }
+func (d Dict) KeyTreeNext() string         { return d.pick(same("CHANGES, or the editor")) }
+func (d Dict) KeyTreeOpen() string         { return d.pick(same("Open (folder: open or close)")) }
+func (d Dict) KeyTreeParent() string       { return d.pick(same("Collapse, or go to the parent")) }
+func (d Dict) KeyTreePeek() string         { return d.pick(same("Preview (folder: expand)")) }
+func (d Dict) KeyTreeRefresh() string      { return d.pick(same("Refresh the tree")) }
+func (d Dict) KeyTreeRename() string       { return d.pick(same("Rename")) }
+func (d Dict) KeyTreeTitle() string        { return d.pick(same(" File tree keys")) }
+func (d Dict) KeyUp() string               { return d.pick(same("Up")) }
+
+func (d Dict) ConfigBadKey(section, key string) string {
+	return d.pick({
+		ja: fmt.Sprintf("[%s] のキー名が正しくありません: %q（無視します）", section, key),
+		en: fmt.Sprintf("Invalid key name in [%s]: %q (ignored)", section, key),
+	})
+}
+
+func (d Dict) ConfigMoreKeys(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("（ほか %d 件）", n),
+		en: fmt.Sprintf(" (and %d more)", n),
+	})
+}
+
+func (d Dict) ConfigUnknownCommand(section, key, command string) string {
+	return d.pick({
+		ja: fmt.Sprintf("[%s] %q = %q は知らないコマンドです（そのキーは既定のまま動かします）", section, key, command),
+		en: fmt.Sprintf("Unknown command in [%s] %q = %q (the key keeps its default)", section, key, command),
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Question is the question whether to trust a folder, as it is shown.
@@ -22,26 +23,26 @@ type Line struct {
 
 // Question is the open question (Ask) about the folder root.
 func (s *State) Question(root string) Question {
-	say := func(key string) Line { return Line{Text: msg.T(key), Note: false} }
+	say := func(s dict.Sentence) Line { return Line{Text: msg.T(s), Note: false} }
 	lines := []Line{
 		{Text: msg.S(root), Note: true},
-		{Text: msg.Msg{Key: "", Args: nil}, Note: false},
-		say("trust.uses"),
-		say("trust.uses.project"),
-		say("trust.uses.git"),
-		say("trust.uses.commands"),
+		{Text: msg.S(""), Note: false},
+		say(dict.Dict.TrustUses),
+		say(dict.Dict.TrustUsesProject),
+		say(dict.Dict.TrustUsesGit),
+		say(dict.Dict.TrustUsesCommands),
 	}
 	if s.Ask.Reason == OnPR {
-		lines = append(lines, say("trust.pr.fetch"), say("trust.pr.declined"))
+		lines = append(lines, say(dict.Dict.TrustPRFetch), say(dict.Dict.TrustPRDeclined))
 	} else {
-		lines = append(lines, say("trust.restricted"))
+		lines = append(lines, say(dict.Dict.TrustRestricted))
 	}
 	return Question{
-		Lines: append(lines, Line{Text: msg.T("trust.always"), Note: true}),
+		Lines: append(lines, Line{Text: msg.T(dict.Dict.TrustAlways), Note: true}),
 		Choices: []msg.Msg{
-			msg.T("trust.choice.this"),
-			msg.T("trust.choice.parent", filepath.Dir(root)),
-			msg.T("trust.choice.not"),
+			msg.T(dict.Dict.TrustChoiceThis),
+			msg.T1(dict.Dict.TrustChoiceParent, filepath.Dir(root)),
+			msg.T(dict.Dict.TrustChoiceNot),
 		},
 		Sel: s.Ask.Sel,
 	}

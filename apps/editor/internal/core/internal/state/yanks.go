@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The history of yanks (internal/core/internal/feature/yanks) in the editor: Space r
@@ -50,14 +51,14 @@ func (a *State) keepYank(t *Tab, text string, at buffer.Pos) {
 func (a *State) yankPicker() []Effect {
 	list := a.yanks.All()
 	if len(list) == 0 {
-		a.status.InfoText(msg.T("yank.none"))
+		a.status.Info(msg.T(dict.Dict.YankNone))
 		return nil
 	}
 	items := make([]palette.Item, len(list))
 	for i, y := range list {
 		items[i] = a.yankItem(y)
 	}
-	effs := a.pal.Pick(msg.T("yank.title"), items, nil)
+	effs := a.pal.Pick(msg.T(dict.Dict.YankTitle), items, nil)
 	a.pal.PickKeys = []string{"shift+enter", "ctrl+y"}
 	shown := yankList{list: list, of: -1, lines: nil, color: nil, top: 0, rows: 0}
 	a.pal.yanks = &shown
@@ -75,9 +76,9 @@ func (a *State) yankItem(y yanks.Yank) palette.Item {
 		detail = msg.Cat(filepath.Base(y.Path), ":", y.Line, "  ", when)
 	}
 	if more > 0 {
-		lines := msg.T("yank.more", more)
+		lines := msg.T1(dict.Dict.YankMore, more)
 		if more == 1 {
-			lines = msg.T("yank.more.one")
+			lines = msg.T(dict.Dict.YankMoreOne)
 		}
 		others = a.say(lines)
 		detail = msg.Cat(lines, "  ", detail)
@@ -106,7 +107,7 @@ func cutLine(s string) string {
 func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 	if key == "ctrl+y" {
 		a.copyOnly(y.Text)
-		a.status.InfoText(msg.T("editkeys.copied"))
+		a.status.Info(msg.T(dict.Dict.EditingCopied))
 		return nil
 	}
 	a.editKeys.Register = y.Text
@@ -187,9 +188,9 @@ func (a *State) yankText() view.Text {
 // yankKeys is the keys that work in the list: those that scroll the text only
 // when it is longer than its place.
 func (a *State) yankKeys() []view.Hint {
-	out := a.hintsIn(msg.T("yank.keys"))
+	out := a.hintsIn(msg.T(dict.Dict.YankKeys))
 	if l := a.pal.yanks; len(l.lines) > l.rows {
-		out = append(out, a.hintsIn(msg.T("yank.keys.scroll"))...)
+		out = append(out, a.hintsIn(msg.T(dict.Dict.YankKeysScroll))...)
 	}
 	return out
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The pictures of a preview: mermaid code blocks, which an external command
@@ -42,7 +43,7 @@ type Job struct {
 func newJob() *Job {
 	job := Job{
 		done:  false,
-		Err:   msg.Msg{Key: "", Args: nil},
+		Err:   msg.S(""),
 		Img:   nil,
 		Stamp: fileStamp{size: 0, mod: time.Time{}},
 	}
@@ -165,7 +166,7 @@ func (s *State) SyncDiagrams(command string, blocks []string) []Outcome {
 			continue
 		}
 		if strings.TrimSpace(command) == "" {
-			job.done, job.Err = true, msg.T("preview.nomermaid")
+			job.done, job.Err = true, msg.T(dict.Dict.PreviewNoMermaid)
 			continue
 		}
 		outs = append(outs, Wait{After: mermaidDelay, Diagram: Diagram{Key: key, Code: code}})
@@ -300,7 +301,7 @@ func (s *State) Loaded(d ImageDone) []Outcome {
 	if job.Img != nil {
 		outs = append(outs, Closed{ID: job.Img.Id})
 	}
-	job.done, job.Img, job.Err = true, nil, msg.Msg{Key: "", Args: nil}
+	job.done, job.Img, job.Err = true, nil, msg.S("")
 	s.Gen++
 	if err := d.Img.Err; err != nil {
 		// the path is shown already; keep only the reason
@@ -341,7 +342,7 @@ func (s *State) DiagramLines(k Kit, code string, w int) *Media {
 		return CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w)
 	}
 	key := DiagramKey(k.Command, code)
-	return s.Mermaid[key].lines(k.Text, blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
+	return s.Mermaid[key].lines(blobMermaid+key, w, msg.T(dict.Dict.PreviewRendering), "mermaid: ", source)
 }
 
 // imageLines makes the rows of an image that has a line of its own in the
@@ -366,7 +367,7 @@ func (s *State) imageLines(k Kit, mdPath string) func(alt, src string, w int) *M
 				Link:      "",
 			}), w)...)}, nil
 		}
-		return s.Images[path].lines(k.Text, picture.BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
+		return s.Images[path].lines(picture.BlobFile+path, w, msg.T(dict.Dict.PreviewLoadingImage), src+": ", label)
 	}
 }
 
@@ -374,7 +375,7 @@ func (s *State) imageLines(k Kit, mdPath string) func(alt, src string, w int) *M
 // it is ready they are empty rows the image fills, named by blob. Until then,
 // or when it failed, they are above (the source, or the image's alt text) with
 // a line that says it is loading or what went wrong.
-func (job *Job) lines(text func(msg.Msg) string, blob string, w int, loading msg.Msg, errPrefix string, above func() ([]style.Line, []Copy)) *Media {
+func (job *Job) lines(blob string, w int, loading msg.Msg, errPrefix string, above func() ([]style.Line, []Copy)) *Media {
 	note := func(m msg.Msg, err bool) *Media {
 		st := style.StyleLineNo
 		if err {
@@ -395,7 +396,7 @@ func (job *Job) lines(text func(msg.Msg) string, blob string, w int, loading msg
 		}
 		media := Media{
 			Lines: append(lines, Row(style.Span{
-				Text:      cells.Fit(" "+text(m), w),
+				Text:      cells.Fit(" "+m.String(), w),
 				Style:     st,
 				Bg:        "",
 				Bold:      false,

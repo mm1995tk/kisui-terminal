@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The Markdown preview (internal/core/internal/feature/markdown) in the editor: what it
@@ -38,7 +39,7 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 			a.out.ui.ImageClosed(o.ID)
 		case markdown.Copied:
 			a.CopyText(o.Text)
-			a.status.Info("preview.selcopied", utf8.RuneCountInString(o.Text))
+			a.status.Info(msg.T1(dict.Dict.PreviewSelCopied, utf8.RuneCountInString(o.Text)))
 			a.out.ui.SelectionCopied()
 		}
 	}
@@ -47,7 +48,7 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 
 // mdKit is what the previews are made with.
 func (a *State) mdKit() markdown.Kit {
-	return markdown.Kit{Command: a.cfg.Editor.MermaidCommand, Text: a.text}
+	return markdown.Kit{Command: a.cfg.Editor.MermaidCommand}
 }
 
 // mdShown is the preview of t, w columns of text wide.
@@ -59,7 +60,7 @@ func (a *State) mdShown(t *Tab, w int) markdown.Shown {
 func (a *State) TogglePreview() []Effect {
 	t := a.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
-		a.status.Fail(msg.Err("preview.needmd"))
+		a.status.Fail(msg.Err(dict.Dict.PreviewNeedMd))
 		return nil
 	}
 	t.Md.Next()
@@ -148,7 +149,7 @@ func (a *State) BuildPreviewPane(t *Tab, w, h int) Pane {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     msg.S(""),
 			NoteWarn: false,
 		},
 		Viewport: style.Viewport{
@@ -164,7 +165,7 @@ func (a *State) BuildPreviewPane(t *Tab, w, h int) Pane {
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    msg.S(""),
 		Diff:       nil,
 		Dim:        false,
 	}

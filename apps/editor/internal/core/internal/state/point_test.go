@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
@@ -33,7 +34,7 @@ func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
 			rc.To <- rc.Resp
 		}
 	}
-	return (<-ch).Wire(tt), effs
+	return (<-ch).Wire(), effs
 }
 
 func fadeTimer(effs []Effect) (PointFade, bool) {
@@ -96,7 +97,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
 	bubble := popupNamed(t, a, view.PopupPoint)
-	if lines := popupText(t, bubble).Lines; !strings.HasPrefix(bubble.Title, "point.title(") || !strings.HasPrefix(bubble.Hint, " point.hint(") || len(lines) != 1 || spansText(lines[0].Spans) != "the words" {
+	if lines := popupText(t, bubble).Lines; !strings.Contains(bubble.Title, dict.Current().PointTitle()) || bubble.Hint != " Esc close " || len(lines) != 1 || spansText(lines[0].Spans) != "the words" {
 		t.Errorf("bubble = %+v", bubble)
 	}
 	if at := bubble.At; at != (view.AtText{ID: f, Row: 49, Rows: 3, Col: 0, Above: false}) {
@@ -184,12 +185,12 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 	os.WriteFile(f, []byte("1\n2\n3"), 0o644)
 	a, _ := newTestCore(t, dir, "", 100, 30)
 	for _, c := range []struct{ path, lines, want string }{
-		{path: filepath.Join(dir, "nosuch.txt"), lines: "1", want: "ctl.point.nofile(nosuch.txt)"},
-		{path: dir, lines: "1", want: "ctl.point.nofile(.)"},
-		{path: f, lines: "4", want: "ctl.point.outside(4, a.txt, 3)"},
-		{path: f, lines: "2-9", want: "ctl.point.outside(9, a.txt, 3)"},
-		{path: f, lines: "x", want: "ctl.point.badline(x)"},
-		{path: "a.txt", lines: "1", want: "ctl.cantopen()a.txt"},
+		{path: filepath.Join(dir, "nosuch.txt"), lines: "1", want: dict.Current().ControlPointNoFile("nosuch.txt")},
+		{path: dir, lines: "1", want: dict.Current().ControlPointNoFile(".")},
+		{path: f, lines: "4", want: dict.Current().ControlPointOutside(4, "a.txt", 3)},
+		{path: f, lines: "2-9", want: dict.Current().ControlPointOutside(9, "a.txt", 3)},
+		{path: f, lines: "x", want: dict.Current().ControlPointBadLine("x")},
+		{path: "a.txt", lines: "1", want: dict.Current().ControlCantOpen() + "a.txt"},
 	} {
 		r, _ := pointCall(a, c.path, c.lines, "t")
 		if r.OK || r.Error != c.want {
@@ -295,7 +296,7 @@ func TestPointRefusesALargeFileBeforeReadingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := newTestCore(t, dir, "", 100, 30)
-	if r, _ := pointCall(a, f, "1", "x"); r.OK || r.Error != "app.toolarge(big.log)" {
+	if r, _ := pointCall(a, f, "1", "x"); r.OK || r.Error != dict.Current().FileTooLarge("big.log") {
 		t.Errorf("large file: %+v", r)
 	}
 }

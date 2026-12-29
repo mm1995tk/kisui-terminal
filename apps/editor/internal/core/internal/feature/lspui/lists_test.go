@@ -9,6 +9,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestOnLocation(t *testing.T) {
@@ -111,10 +113,10 @@ func TestSymbolDetail(t *testing.T) {
 		Range:     lspdata.Range{Start: lspdata.Position{Line: 11, Character: 0}, End: lspdata.Position{Line: 0, Character: 0}},
 		URI:       "",
 	}
-	if got := symbolDetail(s, "").String(); got != "sym.method()  Server  symui.line(12)" {
+	if got := symbolDetail(s, "").String(); got != dict.Current().SymbolMethod()+"  Server  "+dict.Current().SymbolsLine("12") {
 		t.Errorf("file: %q", got)
 	}
-	if got := symbolDetail(s, "a/b.go").String(); got != "sym.method()  Server  a/b.go:12" {
+	if got := symbolDetail(s, "a/b.go").String(); got != dict.Current().SymbolMethod()+"  Server  a/b.go:12" {
 		t.Errorf("project: %q", got)
 	}
 }
@@ -163,8 +165,8 @@ func base(path string) string { return filepath.Base(path) }
 
 func TestLocations(t *testing.T) {
 	line := func(path string, n int) string { return fmt.Sprintf("\t%s line %d", base(path), n) }
-	title := msg.T("lspui.references")
-	if n := Locations(title, nil, base, line)[0].(Notice); n.Msg.String() != "lspui.notfound(lspui.references())" || !n.Bad {
+	title := msg.T(dict.Dict.LSPReferences)
+	if n := Locations(title, nil, base, line)[0].(Notice); n.Msg.String() != dict.Current().LSPNotFound(title) || !n.Bad {
 		t.Errorf("none: %+v", n)
 	}
 	one := at("/x/a.go", 2)
@@ -182,14 +184,14 @@ func TestLocations(t *testing.T) {
 }
 
 func TestDiagnosticsOfTheProject(t *testing.T) {
-	if k := notice(t, Diagnostics([]FileDiagnostics{{Path: "/x/a.go", Diags: nil}}, base)); k != "lspui.nodiag" {
+	if k := notice(t, Diagnostics([]FileDiagnostics{{Path: "/x/a.go", Diags: nil}}, base)); !dicttest.Is(k, dict.Dict.LSPNoDiagnostics) {
 		t.Errorf("none: said %q", k)
 	}
 	p, rows := picked(t, Diagnostics([]FileDiagnostics{
 		{Path: "/x/a.go", Diags: []lspdata.Diagnostic{diagAt(0, 0, "boom\nmore")}},
 		{Path: "/x/b.go", Diags: []lspdata.Diagnostic{diagAt(6, 2, "hm")}},
 	}, base))
-	if want := []string{"a.go:1 boom | diag.error()", "b.go:7 hm | diag.warning()"}; !slices.Equal(rows, want) {
+	if want := []string{"a.go:1 boom | " + dict.Current().SeverityError(), "b.go:7 hm | " + dict.Current().SeverityWarning()}; !slices.Equal(rows, want) {
 		t.Errorf("rows = %q, want %q", rows, want)
 	}
 	if g, ok := p.Rows[1].Picked()[0].(Goto); !ok || g.To != at("/x/b.go", 6) {
@@ -199,7 +201,7 @@ func TestDiagnosticsOfTheProject(t *testing.T) {
 
 func TestStepDiagnosticGoesAround(t *testing.T) {
 	b := typing("a\nb\nc\nd")
-	if k := notice(t, StepDiagnostic(b, nil, 1)); k != "lspui.nodiagfile" {
+	if k := notice(t, StepDiagnostic(b, nil, 1)); !dicttest.Is(k, dict.Dict.LSPNoDiagnosticsInFile) {
 		t.Errorf("none: said %q", k)
 	}
 	ds := []lspdata.Diagnostic{diagAt(1, 1, "one\nmore"), diagAt(2, 1, "two")}
@@ -228,11 +230,11 @@ func symbol(name string, row int) lspdata.Symbol {
 }
 
 func TestSymbolsOfAFile(t *testing.T) {
-	if k := notice(t, Symbols(nil)); k != "symui.none" {
+	if k := notice(t, Symbols(nil)); !dicttest.Is(k, dict.Dict.SymbolsNone) {
 		t.Errorf("none: said %q", k)
 	}
 	p, rows := picked(t, Symbols([]lspdata.Symbol{symbol("run", 3)}))
-	if want := []string{"run | sym.function()  symui.line(4)"}; !slices.Equal(rows, want) {
+	if want := []string{"run | " + dict.Current().SymbolFunction() + "  " + dict.Current().SymbolsLine("4")}; !slices.Equal(rows, want) {
 		t.Errorf("rows = %q, want %q", rows, want)
 	}
 	if g, ok := p.Rows[0].Picked()[0].(Goto); !ok || g.To != at("/x/a.go", 3) {
@@ -252,7 +254,7 @@ func TestProjectSymbolsFollowTyping(t *testing.T) {
 	}
 	asked := p.Settled(second)[0].(SymbolsWanted)
 	rows := p.Take(asked, []lspdata.Symbol{symbol("run", 3)}, base)[0].(Relist).Rows
-	if want := []string{"run | sym.function()  a.go:4"}; !slices.Equal(texts(rows), want) {
+	if want := []string{"run | " + dict.Current().SymbolFunction() + "  a.go:4"}; !slices.Equal(texts(rows), want) {
 		t.Errorf("rows = %q, want %q", texts(rows), want)
 	}
 	p.Typed()
@@ -273,7 +275,7 @@ func action(title, kind string, preferred bool) lspdata.CodeAction {
 }
 
 func TestActionsAreListedFixesFirst(t *testing.T) {
-	if k := notice(t, Actions(nil)); k != "lspui.noactions" {
+	if k := notice(t, Actions(nil)); !dicttest.Is(k, dict.Dict.LSPNoActions) {
 		t.Errorf("none: said %q", k)
 	}
 	p, rows := picked(t, Actions([]lspdata.CodeAction{
@@ -291,7 +293,7 @@ func TestActionsAreListedFixesFirst(t *testing.T) {
 
 func TestResolvedActionEditsThenRunsItsCommand(t *testing.T) {
 	act := action("fix", "quickfix", false)
-	if k := notice(t, Resolved(act)); k != "lspui.noedit" {
+	if k := notice(t, Resolved(act)); !dicttest.Is(k, dict.Dict.LSPNoEdit) {
 		t.Errorf("no edit, no command: said %q", k)
 	}
 	cmd := lspdata.Command{Title: "", Command: "tidy", Arguments: nil}

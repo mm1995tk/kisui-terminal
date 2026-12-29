@@ -2,8 +2,6 @@ package markdown
 
 import (
 	"time"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 )
 
 // Outcome is something that follows from what happened in a preview and that
@@ -60,6 +58,5 @@ type State struct {
 
 // Kit is what the editor brings to the making of a preview.
 type Kit struct {
-	Command string               // draws a mermaid diagram (mermaid-command of the config)
-	Text    func(msg.Msg) string // a message in the language the UI shows
+	Command string // draws a mermaid diagram (mermaid-command of the config)
 }

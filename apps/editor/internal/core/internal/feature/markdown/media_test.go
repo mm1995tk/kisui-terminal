@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // newState is what the previews of an editor just started share.
@@ -32,8 +33,8 @@ func newState() *State {
 	return &state
 }
 
-// testKit draws diagrams with command and shows the keys of the messages.
-func testKit(command string) Kit { return Kit{Command: command, Text: msg.Msg.String} }
+// testKit draws diagrams with command.
+func testKit(command string) Kit { return Kit{Command: command} }
 
 // only is the one outcome in outs, which must be a T.
 func only[T Outcome](t *testing.T, outs []Outcome) T {
@@ -80,7 +81,7 @@ func TestDiagramIsDrawnOnceAfterAWait(t *testing.T) {
 	if outs := s.SyncDiagrams(k.Command, blocks); outs != nil {
 		t.Fatalf("a diagram waited for must not be begun again, got %#v", outs)
 	}
-	if m := s.DiagramLines(k, "A-->B", 30); m.Image != nil || !strings.Contains(mediaText(m), "preview.rendering") {
+	if m := s.DiagramLines(k, "A-->B", 30); m.Image != nil || !dicttest.In(mediaText(m), dict.Dict.PreviewRendering) {
 		t.Fatalf("while it is drawn the source and a note are shown, got %q", mediaText(m))
 	}
 	gen := s.Gen
@@ -105,11 +106,11 @@ func TestDrawingThatCannotBeRead(t *testing.T) {
 	for range 2 {
 		s := newState()
 		wait := only[Wait](t, s.SyncDiagrams(k.Command, blocks))
-		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !strings.Contains(mediaText(m), "preview.rendering") {
+		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !dicttest.In(mediaText(m), dict.Dict.PreviewRendering) {
 			t.Fatalf("before it is drawn: %q", mediaText(m))
 		}
 		s.Drawn(only[Draw](t, s.Due(wait.Diagram, k.Command, blocks)).Run())
-		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !strings.Contains(mediaText(m), "A-->B") || strings.Contains(mediaText(m), "preview.rendering") {
+		if m := s.DiagramLines(k, "A-->B", 40); m.Image != nil || !strings.Contains(mediaText(m), "A-->B") || dicttest.In(mediaText(m), dict.Dict.PreviewRendering) {
 			t.Fatalf("a drawing that cannot be read: %q", mediaText(m))
 		}
 	}
@@ -136,7 +137,7 @@ func TestDiagramThatCannotBeDrawnSaysWhy(t *testing.T) {
 	if outs := s.SyncDiagrams(k.Command, []string{"A"}); outs != nil {
 		t.Fatalf("no command: got %#v", outs)
 	}
-	if got := mediaText(s.DiagramLines(k, "A", 40)); !strings.Contains(got, "preview.nomermaid") {
+	if got := mediaText(s.DiagramLines(k, "A", 200)); !dicttest.In(got, dict.Dict.PreviewNoMermaid) {
 		t.Fatalf("no command: %q", got)
 	}
 

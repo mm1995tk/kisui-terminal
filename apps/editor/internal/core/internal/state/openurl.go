@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // URLToOpen is a URL the core asks the UI to open (the Port's OpenURL).
@@ -36,7 +37,7 @@ var urlFullRe = regexp.MustCompile(`^https?://\S+$`)
 func (a *State) openURL(url string) []Effect {
 	url = strings.TrimSpace(url)
 	if !urlFullRe.MatchString(url) {
-		a.status.Fail(msg.Err("open.badurl", url))
+		a.status.Fail(msg.Err1(dict.Dict.OpenBadURL, url))
 		return nil
 	}
 	a.out.ui.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
@@ -46,7 +47,7 @@ func (a *State) openURL(url string) []Effect {
 // copyPRURL copies the URL of the pull request being reviewed.
 func (a *State) copyPRURL() []Effect {
 	a.CopyText(a.gd.Pr.URL)
-	a.status.Info("rv.urlcopied", a.gd.Pr.URL)
+	a.status.Info(msg.T1(dict.Dict.ReviewURLCopied, a.gd.Pr.URL))
 	return nil
 }
 
@@ -64,16 +65,16 @@ func (a *State) handleOpenURLResult(ev OpenURLResult) []Effect {
 	switch {
 	case ev.Err != nil && ev.Asked.CopyIfNot && errors.Is(ev.Err, RemoteSessionError{}):
 		a.CopyText(url)
-		a.status.Info("rv.sshcopied", url)
+		a.status.Info(msg.T1(dict.Dict.ReviewSSHCopied, url))
 	case ev.Err != nil && ev.Asked.CopyIfNot:
 		a.CopyText(url)
-		a.status.Info("rv.openfailedcopied", url)
+		a.status.Info(msg.T1(dict.Dict.ReviewOpenFailedCopied, url))
 	case errors.Is(ev.Err, RemoteSessionError{}):
-		a.status.Fail(msg.Err("open.remote"))
+		a.status.Fail(msg.Err(dict.Dict.OpenRemote))
 	case ev.Err != nil:
 		a.status.Fail(ev.Err)
 	default:
-		a.status.Info("app.opened", url)
+		a.status.Info(msg.T1(dict.Dict.Opened, url))
 	}
 	return nil
 }

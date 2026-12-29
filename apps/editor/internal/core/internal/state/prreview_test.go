@@ -19,6 +19,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -96,8 +98,8 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.gd.Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
-	if a.review.Composer != nil || tt(a.status.Msg) != "rv.localchanged()" {
-		t.Errorf("stale: composer=%v msg=%q", a.review.Composer != nil, tt(a.status.Msg))
+	if a.review.Composer != nil || a.status.Msg.String() != dict.Current().ReviewLocalChanged() {
+		t.Errorf("stale: composer=%v msg=%q", a.review.Composer != nil, a.status.Msg.String())
 	}
 	a.ReviewKey("C")
 	if a.review.Composer != nil {
@@ -152,7 +154,7 @@ func TestCardKeys(t *testing.T) {
 	}
 	a.review.Card = &prCard2
 	a.HandleKey(textKey("r"))
-	if a.review.Composer == nil || !strings.HasPrefix(tt(a.review.Composer.Title), "rv.replylabel") {
+	if a.review.Composer == nil || !dicttest.In(a.review.Composer.Title.String(), dict.Dict.ReviewReplyLabel) {
 		t.Fatal("r did not open a reply")
 	}
 	a.HandleKey(keys.Key{
@@ -255,7 +257,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	if cmd := a.HandleEvent(reviewSentMsg{
 		Num:     99,
 		Threads: []*prdata.Thread{p},
-		Done:    msg.Msg{Key: "", Args: nil},
+		Done:    msg.S(""),
 		Err:     nil,
 	}); cmd != nil || len(a.review.Pending) != 1 {
 		t.Error("send answer of another PR applied")
@@ -463,7 +465,7 @@ func TestCardPopup(t *testing.T) {
 	if top() != last-1 {
 		t.Errorf("one row up after fitPopups shows row %d, want %d", top(), last-1)
 	}
-	if !strings.HasPrefix(p.Hint, " rv.hint.reply1") {
+	if !strings.HasPrefix(p.Hint, " r reply  ") {
 		t.Errorf("hint = %q", p.Hint)
 	}
 	row, _ := a.DiffOf(a.CurText()).RowOf(thread.Lines.End())
@@ -553,7 +555,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 			gitIn(t, a.root, "branch", "-q", "-D", "main")
 			settle(a, a.ReloadChanges())
 			if a.gd.PrShown() || !a.status.Err {
-				t.Fatalf("setup: the list was read: %s", tt(a.status.Msg))
+				t.Fatalf("setup: the list was read: %s", a.status.Msg.String())
 			}
 			sent, ok := runOf(t, c.send(a)).(reviewSentMsg)
 			if !ok || sent.Num != 7 {
@@ -590,7 +592,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 				a, _ := prApp(t)
 				a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 				if a.ReviewKey(c.key); a.review.Composer == nil {
-					t.Fatalf("setup: nothing is written: %s", tt(a.status.Msg))
+					t.Fatalf("setup: nothing is written: %s", a.status.Msg.String())
 				}
 				a.review.Composer.Ta.SetValue("mine")
 				other := *a.gd.Pr
@@ -608,7 +610,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 						t.Errorf("sent: %+v", sent)
 					}
 				}
-				if a.confirm == nil || tt(a.confirm.Prompt) != "gd.discardwriting(7, 8)" {
+				if a.confirm == nil || a.confirm.Prompt.String() != dict.Current().DiffDiscardWriting(7, 8) {
 					t.Fatalf("asked: %+v", a.confirm)
 				}
 				press(a, 'y', 0)
@@ -629,7 +631,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			write := func(row int) {
 				a.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
 				if a.ReviewKey("c"); a.review.Composer == nil {
-					t.Fatalf("setup: nothing is written: %s", tt(a.status.Msg))
+					t.Fatalf("setup: nothing is written: %s", a.status.Msg.String())
 				}
 				a.review.Composer.Ta.SetValue("mine")
 				a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
@@ -643,15 +645,15 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			ended := PrCheckedOutMsg{Seq: a.gd.PrSeq, PR: &other, Right: gitdiff.RightWork, Err: nil}
 			write(8)
 			a.HandlePRCheckedOut(ended)
-			want := fmt.Sprintf("gd.discardcomments(7, %d, 8)", before+1)
-			if a.gd.Pr.Number != 7 || a.confirm == nil || tt(a.confirm.Prompt) != want {
+			want := dict.Current().DiffDiscardComments(7, before+1, 8)
+			if a.gd.Pr.Number != 7 || a.confirm == nil || a.confirm.Prompt.String() != want {
 				t.Fatalf("#%d is shown, asked %+v, want %s", a.gd.Pr.Number, a.confirm, want)
 			}
 			if a.confirm.no(); a.gd.Pr.Number != 7 || len(a.review.Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.gd.Pr.Number, len(a.review.Pending))
 			}
-			if want := fmt.Sprintf("gd.switched(8, %s)", a.repo.Branch); tt(a.status.Msg) != want {
-				t.Errorf("after n: msg = %s, want %s", tt(a.status.Msg), want)
+			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg.String() != want {
+				t.Errorf("after n: msg = %s, want %s", a.status.Msg.String(), want)
 			}
 		})
 	}

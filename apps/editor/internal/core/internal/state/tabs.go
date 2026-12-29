@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Cur is the tab shown in the focused pane, or nil when there is none: the
@@ -68,11 +69,11 @@ func (a *State) OpenFile(path string) bool {
 			return true
 		}
 		if !st.Mode().IsRegular() {
-			a.status.Fail(msg.Err("app.notregular", a.Rel(abs)))
+			a.status.Fail(msg.Err1(dict.Dict.NotRegular, a.Rel(abs)))
 			return false
 		}
 		if st.Size() > maxOpenSize {
-			a.status.Fail(msg.Err("app.toolarge", a.Rel(abs)))
+			a.status.Fail(msg.Err1(dict.Dict.FileTooLarge, a.Rel(abs)))
 			return false
 		}
 	}
@@ -137,9 +138,9 @@ func (a *State) CloseTab(force bool) []Effect {
 		return a.closeTab(t)
 	}
 	yesNo := YesNo{
-		Prompt: msg.T("app.closeunsaved", a.Rel(t.Path())),
-		Yes:    msg.T("confirm.close"),
-		No:     msg.T("confirm.edit"),
+		Prompt: msg.T1(dict.Dict.CloseUnsaved, a.Rel(t.Path())),
+		Yes:    msg.T(dict.Dict.ConfirmClose),
+		No:     msg.T(dict.Dict.ConfirmEdit),
 		yes:    func() []Effect { return a.closeTab(t) },
 		no:     nothing,
 
@@ -181,7 +182,7 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 		}
 	}
 	if !force && n > 0 {
-		a.refuse("app.closeunsavedn", n)
+		a.refuse(msg.T1(dict.Dict.CloseUnsavedMany, n))
 		return nil
 	}
 	for _, t := range a.tabs.CloseAllBut(keep) {
@@ -213,7 +214,7 @@ func (a *State) release(t *Tab) {
 func (a *State) SwitchLast(t *Tab) {
 	last := a.tabs.Last()
 	if last == nil {
-		a.status.InfoText(msg.T("app.nolast"))
+		a.status.Info(msg.T(dict.Dict.NoLast))
 		return
 	}
 	a.pushJumpIn(t)

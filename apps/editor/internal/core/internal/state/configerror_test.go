@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // badProject makes a project whose config.toml has a mistake on line 2.
@@ -83,7 +85,7 @@ func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
 	if a.cfg != cfg {
 		t.Fatal("the settings changed")
 	}
-	if !a.status.Err || !strings.Contains(a.text(a.status.Msg), file+":3") || !strings.Contains(a.text(a.status.Msg), "editor.file-icons") {
+	if !a.status.Err || !strings.Contains(a.status.Msg.String(), file+":3") || !strings.Contains(a.status.Msg.String(), "editor.file-icons") {
 		t.Fatalf("msg = %q (err %v)", a.status.Msg, a.status.Err)
 	}
 }
@@ -98,7 +100,7 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if len(a.cfg.Warnings) != 1 || !strings.Contains(a.status.Msg.String(), "config.warn.ignored") || !a.status.Err {
+	if len(a.cfg.Warnings) != 1 || !dicttest.In(a.status.Msg.String(), dict.Dict.ConfigWarningIgnored) || !a.status.Err {
 		t.Fatalf("warnings = %+v, msg = %q", a.cfg.Warnings, a.status.Msg.String())
 	}
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err != nil {

@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // restarted ends a with Space q r and gives the core that takes its place.
@@ -137,7 +139,7 @@ func TestRestartRefuses(t *testing.T) {
 	a.Update(RestartReported{On: true})
 	a.CurText().Buf.Insert("x")
 	pressKeys(a, "space", "q", "r")
-	if f.exited || f.left != nil || a.status.Msg.Key != "app.restartunsaved" {
+	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg, dict.Dict.RestartUnsaved) {
 		t.Fatalf("with unsaved changes: %s", a.status.Msg)
 	}
 	if a.mayDiscard() {
@@ -147,7 +149,7 @@ func TestRestartRefuses(t *testing.T) {
 	var th prdata.Thread
 	a.review.Num, a.review.Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
-	if f.exited || a.status.Msg.Key != "app.restartunsent" {
+	if f.exited || !dicttest.Is(a.status.Msg, dict.Dict.RestartUnsent) {
 		t.Fatalf("with a comment that is not sent: %s", a.status.Msg)
 	}
 	a.review.Pending = nil

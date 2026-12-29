@@ -1,112 +1,189 @@
 package dict
 
-// agent is the strings about working with a coding agent: the IDE integration, the
+// This file has the strings about working with a coding agent: the IDE integration, the
 // content sent to it, its proposals, and what it points at, marks and tours.
-var agent = table{
-	"acp.notfound": {
-		ja: "%s が見つかりません",
-		en: "%s not found",
-	},
-	"ctx.diagnostics": same("Diagnostics"),
-	"ctx.elided": {
-		ja: "… 残り %d 行を省略",
-		en: "… %d more lines omitted",
-	},
-	"ctx.lines": {
-		ja: " %d-%d / %d 行",
-		en: " %d-%d / %d lines",
-	},
-	"ctx.savefirst": {
+
+import "fmt"
+
+func (d Dict) AgentNotFound(command string) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s が見つかりません", command),
+		en: fmt.Sprintf("%s not found", command),
+	})
+}
+
+func (d Dict) AgentContextDiagnostics() string { return d.pick(same("Diagnostics")) }
+
+func (d Dict) AgentContextElided(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("… 残り %d 行を省略", n),
+		en: fmt.Sprintf("… %d more lines omitted", n),
+	})
+}
+
+func (d Dict) AgentContextLines(first, last, total int) string {
+	return d.pick({
+		ja: fmt.Sprintf(" %d-%d / %d 行", first, last, total),
+		en: fmt.Sprintf(" %d-%d / %d lines", first, last, total),
+	})
+}
+
+func (d Dict) AgentContextSaveFirst() string {
+	return d.pick({
 		ja: "保存済みのファイルを開いてください",
 		en: "Open a saved file",
-	},
-	"ctx.title":     same(" Content to send to the agent"),
-	"ctx.keys":      same("Enter:paste  Esc:cancel"),
-	"point.hint":    same("Esc:close"),
-	"point.title":   same(" AI "),
-	"tour.key.end":  same("q:end"),
-	"tour.key.next": same("n:next"),
-	"tour.key.prev": same("p:prev"),
-	"tour.status":   same("TOUR %d/%d"),
-	"tour.title":    same(" Tour %d/%d "),
-	"mark.cleared": {
-		ja: "印を %d 個消しました",
-		en: "Removed %d marks",
-	},
-	"mark.hint":       same(" ]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list"),
-	"mark.list.title": same("Marks"),
-	"mark.none": {
+	})
+}
+
+func (d Dict) AgentContextTitle() string   { return d.pick(same(" Content to send to the agent")) }
+func (d Dict) AgentContextKeys() string    { return d.pick(same("Enter:paste  Esc:cancel")) }
+func (d Dict) PointHint() string           { return d.pick(same("Esc:close")) }
+func (d Dict) PointTitle() string          { return d.pick(same(" AI ")) }
+func (d Dict) TourKeyEnd() string          { return d.pick(same("q:end")) }
+func (d Dict) TourKeyNext() string         { return d.pick(same("n:next")) }
+func (d Dict) TourKeyPrev() string         { return d.pick(same("p:prev")) }
+func (d Dict) TourStatus(at, n int) string { return d.pick(same(fmt.Sprintf("TOUR %d/%d", at, n))) }
+func (d Dict) TourTitle(at, n int) string  { return d.pick(same(fmt.Sprintf(" Tour %d/%d ", at, n))) }
+
+func (d Dict) MarkCleared(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("印を %d 個消しました", n),
+		en: fmt.Sprintf("Removed %d marks", n),
+	})
+}
+
+func (d Dict) MarkHint() string {
+	return d.pick(same(" ]m:next mark  [m:prev mark  Space k d:done (remove)  Space k l:list"))
+}
+func (d Dict) MarkListTitle() string { return d.pick(same("Marks")) }
+
+func (d Dict) MarkNone() string {
+	return d.pick({
 		ja: "印はありません",
 		en: "No marks",
-	},
-	"mark.nonefile": {
+	})
+}
+
+func (d Dict) MarkNoneFile() string {
+	return d.pick({
 		ja: "このファイルに印はありません",
 		en: "No marks in this file",
-	},
-	"mark.noneline": {
+	})
+}
+
+func (d Dict) MarkNoneLine() string {
+	return d.pick({
 		ja: "この行に印はありません",
 		en: "No mark on this line",
-	},
-	"mark.removed": {
+	})
+}
+
+func (d Dict) MarkRemoved() string {
+	return d.pick({
 		ja: "印を消しました",
 		en: "Removed the mark",
-	},
-	"mark.savefail": {
-		ja: "印を保存できません: %s",
-		en: "Cannot save the marks: %s",
-	},
-	"ide.badargs": {
-		ja: "引数を解釈できません: %v",
-		en: "Cannot parse the arguments: %v",
-	},
-	"ide.cantopen": {
-		ja: "開けませんでした: %s",
-		en: "Could not open: %s",
-	},
-	"ide.cantsave": {
-		ja: "保存できませんでした: %s",
-		en: "Could not save: %s",
-	},
-	"ide.needpaths": {
+	})
+}
+
+func (d Dict) MarkSaveFail(err error) string {
+	return d.pick({
+		ja: fmt.Sprintf("印を保存できません: %s", err),
+		en: fmt.Sprintf("Cannot save the marks: %s", err),
+	})
+}
+
+func (d Dict) IDEBadArgs(err error) string {
+	return d.pick({
+		ja: fmt.Sprintf("引数を解釈できません: %v", err),
+		en: fmt.Sprintf("Cannot parse the arguments: %v", err),
+	})
+}
+
+func (d Dict) IDECantOpen(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("開けませんでした: %s", path),
+		en: fmt.Sprintf("Could not open: %s", path),
+	})
+}
+
+func (d Dict) IDECantSave(reason fmt.Stringer) string {
+	return d.pick({
+		ja: fmt.Sprintf("保存できませんでした: %s", reason),
+		en: fmt.Sprintf("Could not save: %s", reason),
+	})
+}
+
+func (d Dict) IDENeedPaths() string {
+	return d.pick({
 		ja: "old_file_path と new_file_path が必要です",
 		en: "old_file_path and new_file_path are required",
-	},
-	"ide.nofile": {
-		ja: "ファイルがありません: %s",
-		en: "File not found: %s",
-	},
-	"ide.nofilepath": {
+	})
+}
+
+func (d Dict) IDENoFile(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("ファイルがありません: %s", path),
+		en: fmt.Sprintf("File not found: %s", path),
+	})
+}
+
+func (d Dict) IDENoFilePath() string {
+	return d.pick({
 		ja: "filePath がありません",
 		en: "filePath is missing",
-	},
-	"ide.sent": {
-		ja: "エージェントへ送りました: %s",
-		en: "Sent to the agent: %s",
-	},
-	"ide.unknowntool": {
-		ja: "不明なツール: %s",
-		en: "Unknown tool: %s",
-	},
-	"idep.accepted": {
-		ja: "承認しました: %s",
-		en: "Accepted: %s",
-	},
-	"idep.decided": {
-		ja: "Claude Code 側で決まったので差分を閉じました: %s",
-		en: "Closed the diff because it was decided on the Claude Code side: %s",
-	},
-	"idep.nochange": {
+	})
+}
+
+func (d Dict) IDESent(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("エージェントへ送りました: %s", path),
+		en: fmt.Sprintf("Sent to the agent: %s", path),
+	})
+}
+
+func (d Dict) IDEUnknownTool(tool string) string {
+	return d.pick({
+		ja: fmt.Sprintf("不明なツール: %s", tool),
+		en: fmt.Sprintf("Unknown tool: %s", tool),
+	})
+}
+
+func (d Dict) ProposalAccepted(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("承認しました: %s", path),
+		en: fmt.Sprintf("Accepted: %s", path),
+	})
+}
+
+func (d Dict) ProposalDecided(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("Claude Code 側で決まったので差分を閉じました: %s", path),
+		en: fmt.Sprintf("Closed the diff because it was decided on the Claude Code side: %s", path),
+	})
+}
+
+func (d Dict) ProposalNoChange() string {
+	return d.pick({
 		ja: "(変更はありません)",
 		en: "(no changes)",
-	},
-	"idep.rejected": {
-		ja: "却下しました: %s",
-		en: "Rejected: %s",
-	},
-	"idep.title": same(" Agent change: %s"),
-	"idep.keys":  same("y:apply  n:reject"),
-	"idep.waiting": {
-		ja: " 他 %d 件待ち",
-		en: " %d more waiting",
-	},
+	})
+}
+
+func (d Dict) ProposalRejected(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("却下しました: %s", path),
+		en: fmt.Sprintf("Rejected: %s", path),
+	})
+}
+
+func (d Dict) ProposalTitle(path string) string {
+	return d.pick(same(fmt.Sprintf(" Agent change: %s", path)))
+}
+func (d Dict) ProposalKeys() string { return d.pick(same("y:apply  n:reject")) }
+
+func (d Dict) ProposalWaiting(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf(" 他 %d 件待ち", n),
+		en: fmt.Sprintf(" %d more waiting", n),
+	})
 }

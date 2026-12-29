@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // popups.go turns what is open over the screen into view.Popup: the small ones
@@ -233,7 +234,7 @@ func (a *State) palettePopup() (p view.Popup, ok bool) {
 		for i, r := range rows {
 			items[i] = a.paletteItem(r, top+i == a.pal.Sel)
 		}
-		body = []view.View{view.List{Items: items, Active: a.pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
+		body = []view.View{view.List{Items: items, Active: a.pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T(dict.Dict.PaletteNoMatch))}}
 		if a.pal.yanks != nil {
 			body, hints = append(body, a.yankText()), a.yankKeys()
 		}
@@ -245,7 +246,7 @@ func (a *State) palettePopup() (p view.Popup, ok bool) {
 }
 
 func (a *State) paletteItem(r palette.Item, selected bool) view.Item {
-	label := a.text(r.Label)
+	label := r.Label.String()
 	hit := map[int]bool{}
 	for _, m := range r.Matched(label) {
 		hit[m] = true
@@ -293,8 +294,8 @@ func (a *State) contextPopup() (p view.Popup, ok bool) {
 		lines = append(lines, textline.Plain(c.Scroll+i, []style.Span{view.Say(cells.Visible(expandTabs(l)), "")}))
 	}
 	return view.Popup{
-		Name: view.PopupContext, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("ctx.title")), More: "", Fields: nil,
-		Body: []view.View{readText("", lines, c.Scroll, rows, 0, len(all))}, Hint: "", Keys: a.hintsIn(msg.T("ctx.keys")), From: noHint, Sections: nil,
+		Name: view.PopupContext, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T(dict.Dict.AgentContextTitle)), More: "", Fields: nil,
+		Body: []view.View{readText("", lines, c.Scroll, rows, 0, len(all))}, Hint: "", Keys: a.hintsIn(msg.T(dict.Dict.AgentContextKeys)), From: noHint, Sections: nil,
 	}, true
 }
 
@@ -327,11 +328,11 @@ func (a *State) proposalPopup() (p view.Popup, ok bool) {
 	text.Side = view.SideUnified
 	waiting := ""
 	if n := a.proposals.Len(); n > 1 {
-		waiting = a.say(msg.T("idep.waiting", n-1))
+		waiting = a.say(msg.T1(dict.Dict.ProposalWaiting, n-1))
 	}
 	return view.Popup{
-		Name: view.PopupProposal, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("idep.title", a.Rel(pr.Path))), More: waiting, Fields: nil,
-		Body: []view.View{text}, Hint: "", Keys: a.hintsIn(msg.T("idep.keys")), From: noHint, Sections: nil,
+		Name: view.PopupProposal, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T1(dict.Dict.ProposalTitle, a.Rel(pr.Path))), More: waiting, Fields: nil,
+		Body: []view.View{text}, Hint: "", Keys: a.hintsIn(msg.T(dict.Dict.ProposalKeys)), From: noHint, Sections: nil,
 	}, true
 }
 
@@ -354,9 +355,9 @@ func (a *State) trustPopup() (p view.Popup, ok bool) {
 	for i, c := range q.Choices {
 		answers[i] = view.Item{Key: "", Mark: "", Label: []style.Span{view.Say(a.say(c), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone, About: nil}
 	}
-	keys := a.hintsIn(msg.T("trust.hint"))
+	keys := a.hintsIn(msg.T(dict.Dict.TrustHint))
 	return view.Popup{
-		Name: view.PopupTrust, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T("trust.title")), More: "", Fields: nil,
+		Name: view.PopupTrust, At: view.AtPlace{Place: view.PlaceTop}, Title: a.say(msg.T(dict.Dict.TrustTitle)), More: "", Fields: nil,
 		Body: []view.View{
 			readText("", lines, 0, len(lines), 0, len(lines)),
 			view.List{Items: answers, Active: q.Sel, Top: 0, Total: len(answers), Flow: view.FlowRows, Empty: ""},

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
@@ -198,7 +199,7 @@ func (a *App) ResizeKey(key string) {
 	case "=":
 		a.ResetPanes()
 	}
-	a.core.Info("resize.hint")
+	a.core.Info(core.MsgT(dict.Dict.ResizeHint))
 }
 
 // resizeHit returns the border under (x, y), if any.

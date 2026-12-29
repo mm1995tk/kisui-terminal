@@ -32,7 +32,7 @@ type lineInput struct {
 func newLineInput(limit int) lineInput {
 	return lineInput{
 		limit:       limit,
-		Placeholder: msg.Msg{Key: "", Args: nil},
+		Placeholder: msg.S(""),
 		value:       nil,
 		Pos:         0,
 		focused:     false,

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // question is what an Ask asks.
@@ -31,7 +32,7 @@ func (t *Tree) NewFileHere() []Outcome { return askNewFile(t.TargetDir()) }
 // without a name has nowhere to be saved, so one is never created.
 func askNewFile(dir string) []Outcome {
 	return []Outcome{Ask{
-		Question: msg.T("app.newfile"),
+		Question: msg.T(dict.Dict.NewFile),
 		Initial:  dir + string(filepath.Separator),
 		about:    newFile,
 		path:     "",
@@ -41,7 +42,7 @@ func askNewFile(dir string) []Outcome {
 // NewFolderHere asks for the name of a folder to create where the cursor is.
 func (t *Tree) NewFolderHere() []Outcome {
 	return []Outcome{Ask{
-		Question: msg.T("app.newfolder"),
+		Question: msg.T(dict.Dict.NewFolder),
 		Initial:  t.TargetDir() + string(filepath.Separator),
 		about:    newFolder,
 		path:     "",
@@ -54,7 +55,7 @@ func (t *Tree) Rename() []Outcome {
 	if n == nil {
 		return nil
 	}
-	return []Outcome{Ask{Question: msg.T("app.newname"), Initial: n.Path, about: rename, path: n.Path}}
+	return []Outcome{Ask{Question: msg.T(dict.Dict.NewName), Initial: n.Path, about: rename, path: n.Path}}
 }
 
 // Delete asks whether to delete the selected entry.
@@ -64,9 +65,9 @@ func (t *Tree) Delete() []Outcome {
 		return nil
 	}
 	return []Outcome{Confirm{
-		Question: msg.T("app.confirmdelete", t.rel(n.Path)),
-		Yes:      msg.T("confirm.delete"),
-		No:       msg.T("confirm.keep"),
+		Question: msg.T1(dict.Dict.DeleteAsk, t.rel(n.Path)),
+		Yes:      msg.T(dict.Dict.ConfirmDelete),
+		No:       msg.T(dict.Dict.ConfirmKeep),
 		path:     n.Path,
 	}}
 }
@@ -133,7 +134,7 @@ func (t *Tree) renameTo(old, v string) []Outcome {
 		v = filepath.Join(filepath.Dir(old), v)
 	}
 	if _, err := os.Stat(v); err == nil {
-		return failed(msg.Err("app.exists", t.rel(v)))
+		return failed(msg.Err1(dict.Dict.Exists, t.rel(v)))
 	}
 	if err := os.Rename(old, v); err != nil {
 		return failed(err)
@@ -145,7 +146,7 @@ func (t *Tree) renameTo(old, v string) []Outcome {
 func (t *Tree) ShowRenamed(r Renamed) []Outcome {
 	t.Refresh()
 	t.Reveal(r.To)
-	return said(msg.T("app.renamed", t.rel(r.To)))
+	return said(msg.T1(dict.Dict.Renamed, t.rel(r.To)))
 }
 
 // Confirmed deletes the entry of q: the person said yes to it.
@@ -154,5 +155,5 @@ func (t *Tree) Confirmed(q Confirm) []Outcome {
 		return failed(err)
 	}
 	t.Refresh()
-	return said(msg.T("app.deleted", t.rel(q.path)))
+	return said(msg.T1(dict.Dict.Deleted, t.rel(q.path)))
 }

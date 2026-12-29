@@ -1,6 +1,9 @@
 package lspdata
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+)
 
 // Symbol is one entry of a document or workspace symbol list. Range is the
 // part to jump to (the name, for a document symbol).
@@ -12,12 +15,12 @@ type Symbol struct {
 	Range     Range
 }
 
-var symbolKinds = [...]string{
-	1: "sym.file", 2: "sym.module", 3: "sym.namespace", 4: "sym.package", 5: "sym.class",
-	6: "sym.method", 7: "sym.property", 8: "sym.field", 9: "sym.constructor", 10: "sym.enum",
-	11: "sym.interface", 12: "sym.function", 13: "sym.variable", 14: "sym.constant", 15: "sym.string",
-	16: "sym.number", 17: "sym.boolean", 18: "sym.array", 19: "sym.object", 20: "sym.key",
-	21: "sym.null", 22: "sym.enummember", 23: "sym.struct", 24: "sym.event", 25: "sym.operator", 26: "sym.typeparam",
+var symbolKinds = [...]dict.Sentence{
+	1: dict.Dict.SymbolFile, 2: dict.Dict.SymbolModule, 3: dict.Dict.SymbolNamespace, 4: dict.Dict.SymbolPackage, 5: dict.Dict.SymbolClass,
+	6: dict.Dict.SymbolMethod, 7: dict.Dict.SymbolProperty, 8: dict.Dict.SymbolField, 9: dict.Dict.SymbolConstructor, 10: dict.Dict.SymbolEnum,
+	11: dict.Dict.SymbolInterface, 12: dict.Dict.SymbolFunction, 13: dict.Dict.SymbolVariable, 14: dict.Dict.SymbolConstant, 15: dict.Dict.SymbolString,
+	16: dict.Dict.SymbolNumber, 17: dict.Dict.SymbolBoolean, 18: dict.Dict.SymbolArray, 19: dict.Dict.SymbolObject, 20: dict.Dict.SymbolKey,
+	21: dict.Dict.SymbolNull, 22: dict.Dict.SymbolEnumMember, 23: dict.Dict.SymbolStruct, 24: dict.Dict.SymbolEvent, 25: dict.Dict.SymbolOperator, 26: dict.Dict.SymbolTypeParam,
 }
 
 // SymbolKindName is the name of an LSP SymbolKind, as a message.
@@ -25,5 +28,5 @@ func SymbolKindName(kind int) msg.Msg {
 	if kind > 0 && kind < len(symbolKinds) {
 		return msg.T(symbolKinds[kind])
 	}
-	return msg.T("sym.other")
+	return msg.T(dict.Dict.SymbolOther)
 }

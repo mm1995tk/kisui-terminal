@@ -1,6 +1,9 @@
 package agent
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+)
 
 // The tour of an agent (shj tour, #698): the places it wants the person to
 // see, in order, which the person steps through at their own pace with n and
@@ -26,7 +29,7 @@ func NewTour(stops []Pointer) *Tour {
 // is and the keys on its bubble, which shows them also without text.
 func (tr *Tour) Stop(i int) Pointer {
 	p := tr.Stops[i]
-	p.Title = msg.T("tour.title", i+1, len(tr.Stops))
+	p.Title = msg.T2(dict.Dict.TourTitle, i+1, len(tr.Stops))
 	p.Hint = Hint(i, len(tr.Stops))
 	p.Bare = true // without text too, the bubble shows where the tour is and its keys
 	return p
@@ -79,9 +82,9 @@ func (tr *Tour) Last() bool { return tr.At == len(tr.Stops)-1 }
 // when there is no tour (tr is nil).
 func (tr *Tour) Status() msg.Msg {
 	if tr == nil {
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	}
-	return msg.T("tour.status", tr.At+1, len(tr.Stops))
+	return msg.T2(dict.Dict.TourStatus, tr.At+1, len(tr.Stops))
 }
 
 // Hint is the keys on the bubble of stop i of n: no "p:prev" on the first
@@ -89,10 +92,10 @@ func (tr *Tour) Status() msg.Msg {
 func Hint(i, n int) msg.Msg {
 	var parts []any
 	if i < n-1 {
-		parts = append(parts, msg.T("tour.key.next"), "  ")
+		parts = append(parts, msg.T(dict.Dict.TourKeyNext), "  ")
 	}
 	if i > 0 {
-		parts = append(parts, msg.T("tour.key.prev"), "  ")
+		parts = append(parts, msg.T(dict.Dict.TourKeyPrev), "  ")
 	}
-	return msg.Cat(append(parts, msg.T("tour.key.end"))...)
+	return msg.Cat(append(parts, msg.T(dict.Dict.TourKeyEnd))...)
 }

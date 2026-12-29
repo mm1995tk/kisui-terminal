@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // text is the lines ls.
@@ -92,7 +94,7 @@ func save(t *testing.T, am *Marks, outs []Outcome) {
 // mark is made from refuses the mark.
 func TestPutOnAFileThatGotShorter(t *testing.T) {
 	am := marksIn(t, "/r")
-	if why, outs := am.Put(PointerTo("/r/f", 5, 5), "f", text("a", "b"), "x"); why.Key != "ctl.point.outside" || outs != nil || len(am.List()) != 0 {
+	if why, outs := am.Put(PointerTo("/r/f", 5, 5), "f", text("a", "b"), "x"); !dicttest.Is(why, dict.Dict.ControlPointOutside) || outs != nil || len(am.List()) != 0 {
 		t.Errorf("answer = %v %#v, marks %v", why, outs, am.List())
 	}
 }
@@ -100,19 +102,19 @@ func TestPutOnAFileThatGotShorter(t *testing.T) {
 func TestMarkOfReadsWhatTheAgentWrote(t *testing.T) {
 	for _, c := range []struct {
 		name, path, line, text string
-		why                    string // the key of the reason; "" = it is taken
+		why                    any // the reason; "" = it is taken
 	}{
 		{name: "a line and words", path: "/f", line: " 3 ", text: " a\n b ", why: ""},
-		{name: "not a line", path: "/f", line: "x", text: "a", why: "ctl.mark.badline"},
-		{name: "a range", path: "/f", line: "3-4", text: "a", why: "ctl.mark.badline"},
-		{name: "no words", path: "/f", line: "3", text: " \n", why: "ctl.mark.nonote"},
-		{name: "not an absolute path", path: "f", line: "3", text: "a", why: "ctl.cantopen"},
+		{name: "not a line", path: "/f", line: "x", text: "a", why: dict.Dict.ControlMarkBadLine},
+		{name: "a range", path: "/f", line: "3-4", text: "a", why: dict.Dict.ControlMarkBadLine},
+		{name: "no words", path: "/f", line: "3", text: " \n", why: dict.Dict.ControlMarkNoNote},
+		{name: "not an absolute path", path: "f", line: "3", text: "a", why: dict.Dict.ControlCantOpen},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, note, why := MarkOf(c.path, c.line, c.text)
 			if c.why != "" {
-				if !strings.HasPrefix(why.String(), c.why) {
-					t.Fatalf("why = %v, want %s", why, c.why)
+				if !dicttest.In(why.String(), c.why) {
+					t.Fatalf("why = %v", why)
 				}
 				return
 			}
@@ -131,21 +133,21 @@ func TestRemoveMarks(t *testing.T) {
 	save(t, am, put(t, am, "/r/f", 2, lines, "two"))
 	save(t, am, put(t, am, "/r/g", 1, lines, "three"))
 
-	if outs := am.RemoveLine("/r/f", lines, 1); len(outs) != 1 || notice(t, outs).Msg.Key != "mark.noneline" {
+	if outs := am.RemoveLine("/r/f", lines, 1); len(outs) != 1 || !dicttest.Is(notice(t, outs).Msg, dict.Dict.MarkNoneLine) {
 		t.Errorf("a line with none: %#v", outs)
 	}
 	outs := am.RemoveLine("/r/f", lines, 2)
-	if n := notice(t, outs); n.Msg.Key != "mark.removed" || n.Bad || am.Count("/r/f") != 1 {
+	if n := notice(t, outs); !dicttest.Is(n.Msg, dict.Dict.MarkRemoved) || n.Bad || am.Count("/r/f") != 1 {
 		t.Errorf("a line with one: %#v, %d left", outs, am.Count("/r/f"))
 	}
 	save(t, am, outs)
 
 	outs = am.RemoveFile("/r/f")
-	if n := notice(t, outs); n.Msg.Key != "mark.cleared" || am.Count("/r/f") != 0 || am.Count("/r/g") != 1 {
+	if n := notice(t, outs); !dicttest.Is(n.Msg, dict.Dict.MarkCleared) || am.Count("/r/f") != 0 || am.Count("/r/g") != 1 {
 		t.Errorf("a file: %#v, marks %v", outs, am.List())
 	}
 	save(t, am, outs)
-	if outs := am.RemoveFile("/r/f"); len(outs) != 1 || notice(t, outs).Msg.Key != "mark.nonefile" {
+	if outs := am.RemoveFile("/r/f"); len(outs) != 1 || !dicttest.Is(notice(t, outs).Msg, dict.Dict.MarkNoneFile) {
 		t.Errorf("a file with none: %#v", outs)
 	}
 }
@@ -167,7 +169,7 @@ func TestSettleWritesTheLinesThatMoved(t *testing.T) {
 func TestStepGoesRoundTheMarks(t *testing.T) {
 	am := marksIn(t, "/r")
 	lines := text("a", "b", "c")
-	if outs := Step(am.Placed(nil), "/r/f", 0, 1); len(outs) != 1 || notice(t, outs).Msg.Key != "mark.none" {
+	if outs := Step(am.Placed(nil), "/r/f", 0, 1); len(outs) != 1 || !dicttest.Is(notice(t, outs).Msg, dict.Dict.MarkNone) {
 		t.Errorf("no marks: %#v", outs)
 	}
 	put(t, am, "/r/f", 0, lines, "f0")
@@ -307,7 +309,7 @@ func TestWriteThatFailedIsWrittenNext(t *testing.T) {
 		t.Fatal(err)
 	}
 	outs := am.Saved(writeOf(t, put(t, am, "/r/f", 1, lines, "second")).Write())
-	if n := notice(t, outs); n.Msg.Key != "mark.savefail" || !n.Bad {
+	if n := notice(t, outs); !dicttest.Is(n.Msg, dict.Dict.MarkSaveFail) || !n.Bad {
 		t.Fatalf("the write did not fail: %#v", outs)
 	}
 	if err := os.Remove(file + ".lock"); err != nil {

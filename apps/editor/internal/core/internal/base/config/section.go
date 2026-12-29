@@ -1,5 +1,7 @@
 package config
 
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+
 // Section is the part of config.toml that is not the core's: a UI reads its
 // own keys (the language of its text, ...) from the same files. The
 // core does not know what a section holds. It checks the keys with its own
@@ -97,10 +99,9 @@ func (f Field) UserOnly() Field {
 	return f
 }
 
-// Check sets the test of a value of the right type. fn returns the key in internal/dict
-// of the reason (and its arguments) when the value is not acceptable, "" when
-// it is.
-func (f Field) Check(fn func(v any) (code string, args []any)) Field {
+// Check sets the test of a value of the right type. fn returns the
+// reason when the value is not acceptable, and an empty message when it is.
+func (f Field) Check(fn func(v any) msg.Msg) Field {
 	f.check = fn
 	return f
 }

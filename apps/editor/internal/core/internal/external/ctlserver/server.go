@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Server accepts connections on a Unix socket.
@@ -25,9 +25,7 @@ type Server struct {
 // Listen creates the socket (mode 0600) and serves h until Close. Inside a
 // herdr pane it also links the socket under a name built from the herdr
 // environment (see herdrLink), so that shj finds it without SHIJIMI_SOCKET.
-// text turns the message of a request the server cannot read into the UI's
-// language: the server translates nothing itself.
-func Listen(path string, h ctl.Handler, text func(msg.Msg) string) (*Server, error) {
+func Listen(path string, h ctl.Handler) (*Server, error) {
 	_ = os.Remove(path)
 	ln, err := net.Listen("unix", path)
 	if err != nil {
@@ -48,7 +46,7 @@ func Listen(path string, h ctl.Handler, text func(msg.Msg) string) (*Server, err
 			}
 		}
 	}
-	go s.serve(h, text)
+	go s.serve(h)
 	return s, nil
 }
 
@@ -81,7 +79,7 @@ func herdrLink(dir string) string {
 	return filepath.Join(ctl.HerdrDir(dir, ws), name+".sock")
 }
 
-func (s *Server) serve(h ctl.Handler, text func(msg.Msg) string) {
+func (s *Server) serve(h ctl.Handler) {
 	for {
 		c, err := s.ln.Accept()
 		if err != nil {
@@ -97,7 +95,7 @@ func (s *Server) serve(h ctl.Handler, text func(msg.Msg) string) {
 				err = json.Unmarshal(line, &req)
 			}
 			if err != nil {
-				resp = ctl.Response{Error: text(msg.T("ctl.badrequest").Add(err.Error())), OK: false, Message: ""}
+				resp = ctl.Response{Error: dict.Current().ControlBadRequest() + err.Error(), OK: false, Message: ""}
 			} else {
 				resp = h(req)
 			}

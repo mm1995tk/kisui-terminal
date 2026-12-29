@@ -22,6 +22,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // fakeLSP stands for PATH, `tsc --version` and the language servers in the
@@ -114,7 +116,7 @@ func (f *fakeLSP) start(s *config.Server, root string, events chan<- lsp.Event) 
 		}
 	}
 	if !found {
-		return nil, msg.Err("acp.notfound", s.Command)
+		return nil, msg.Err1(dict.Dict.AgentNotFound, s.Command)
 	}
 	fakeServer2 := fakeServer{
 		name:    s.Name,
@@ -292,7 +294,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 func open(t *testing.T, a *State, path string) *Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
-		t.Fatalf("open %s: %s", path, tt(a.status.Msg))
+		t.Fatalf("open %s: %s", path, a.status.Msg.String())
 	}
 	return a.CurText()
 }
@@ -467,7 +469,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 	f2 := newFakeLSP(map[string]string{})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	open(t, a2, filepath.Join(dir2, "a.ts"))
-	if got := tt(a2.status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsls) {
+	if got := a2.status.Msg.String(); !dicttest.In(got, dict.Dict.AgentNotFound) || !strings.Contains(got, tsls) {
 		t.Errorf("message %q", got)
 	}
 }
@@ -494,7 +496,7 @@ func TestTSGoCommandChosen(t *testing.T) {
 		if ss := f.started(); len(ss) != 0 {
 			t.Fatalf("started %d servers", len(ss))
 		}
-		if got := tt(a.status.Msg); !strings.Contains(got, "my-tsgo") {
+		if got := a.status.Msg.String(); !strings.Contains(got, "my-tsgo") {
 			t.Errorf("message %q", got)
 		}
 	})

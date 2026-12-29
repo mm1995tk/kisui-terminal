@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 const LspTimeout = 10 * time.Second
@@ -59,7 +60,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 			effs = append(effs, StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}})
 		case lspui.SelCopied:
 			a.CopyText(o.Text)
-			a.status.Info("app.hoverselcopied", utf8.RuneCountInString(o.Text))
+			a.status.Info(msg.T1(dict.Dict.CopiedHoverSelection, utf8.RuneCountInString(o.Text)))
 			a.out.ui.SelectionCopied()
 		case lspui.Insert:
 			a.insertCompletion(o)
@@ -240,12 +241,12 @@ func (a *State) lspRequest(t *Tab, capability string, f func(ctx context.Context
 		return nil
 	}
 	if t.Lang == nil {
-		a.status.Fail(msg.Err("lspui.noserver"))
+		a.status.Fail(msg.Err(dict.Dict.LSPNoServer))
 		return nil
 	}
 	c := a.clientWith(t, capability)
 	if c == nil {
-		a.status.Fail(msg.Err("lspui.unsupported", capability))
+		a.status.Fail(msg.Err1(dict.Dict.LSPUnsupported, capability))
 		return nil
 	}
 	a.SyncLSP()
@@ -265,9 +266,9 @@ func (a *State) gotoDefinition(t *Tab) []Effect {
 			if err != nil {
 				return lspErrMsg{err: err}
 			}
-			return locationsMsg{title: msg.T("lspui.references"), locs: lspui.WithoutLocation(refs, t.Buf.Path, pos)}
+			return locationsMsg{title: msg.T(dict.Dict.LSPReferences), locs: lspui.WithoutLocation(refs, t.Buf.Path, pos)}
 		}
-		return locationsMsg{title: msg.T("lspui.definition"), locs: locs}
+		return locationsMsg{title: msg.T(dict.Dict.LSPDefinition), locs: locs}
 	})
 }
 
@@ -277,7 +278,7 @@ func (a *State) references(t *Tab) []Effect {
 		if err != nil {
 			return lspErrMsg{err: err}
 		}
-		return locationsMsg{title: msg.T("lspui.references"), locs: locs}
+		return locationsMsg{title: msg.T(dict.Dict.LSPReferences), locs: locs}
 	})
 }
 
@@ -287,7 +288,7 @@ func (a *State) rename(t *Tab) []Effect {
 	}
 	pos := t.Buf.Cur
 	old := lspui.WordAt(t.Buf)
-	return a.pal.Ask(msg.T("app.newname"), old, func(v string) []Effect {
+	return a.pal.Ask(msg.T(dict.Dict.NewName), old, func(v string) []Effect {
 		v = strings.TrimSpace(v)
 		if v == "" || v == old {
 			return nil
@@ -346,7 +347,7 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 		files++
 		n += len(edits)
 	}
-	a.status.Info("lspui.applied", files, n)
+	a.status.Info(msg.T2(dict.Dict.LSPApplied, files, n))
 }
 
 // lineOf returns line n of a file, from an open buffer when possible.
@@ -452,7 +453,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 		if in.save {
 			return a.saveTab(in.tab)
 		}
-		a.status.InfoText(msg.T("app.formatted"))
+		a.status.Info(msg.T(dict.Dict.Formatted))
 	case lspErrMsg:
 		a.status.Fail(in.err)
 	case SemanticMsg:
@@ -471,7 +472,7 @@ func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	case e.Err != nil:
 		a.status.Fail(e.Err)
 	case e.Message != "":
-		a.status.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
+		a.status.Info(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
 	case e.Edit != nil:
 		if len(e.Edit) > 0 {
 			a.applyWorkspaceEdit(e.Edit)

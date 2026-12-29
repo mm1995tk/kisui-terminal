@@ -7,7 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The context that the person sends to an agent in the terminal: the place they
@@ -52,7 +52,7 @@ func PlaceIn(b *buffer.Buffer, path string, diags []lspdata.Diagnostic) Place {
 // Text is p as "path:from-to", the selected text in a fence, and the
 // diagnostics that touch those lines. text gives a message in the language the
 // UI shows.
-func (p Place) Text(text func(msg.Msg) string) string {
+func (p Place) Text() string {
 	var sb strings.Builder
 	if p.From == p.To {
 		fmt.Fprintf(&sb, "%s:%d", p.Path, p.From+1)
@@ -64,7 +64,7 @@ func (p Place) Text(text func(msg.Msg) string) string {
 		lines := strings.Split(p.Selected, "\n")
 		if len(lines) > maxContextLines {
 			rest := len(lines) - maxContextLines
-			lines = append(lines[:maxContextLines], text(msg.T("ctx.elided", rest)))
+			lines = append(lines[:maxContextLines], dict.Current().AgentContextElided(rest))
 		}
 		sb.WriteString("```\n")
 		sb.WriteString(strings.Join(lines, "\n"))
@@ -74,9 +74,9 @@ func (p Place) Text(text func(msg.Msg) string) string {
 		if d.Range.End.Line < p.From || d.Range.Start.Line > p.To {
 			continue
 		}
-		name := text(lspdata.SeverityName(d.Severity))
+		name := lspdata.SeverityName(d.Severity).String()
 		if name == "" {
-			name = text(msg.T("ctx.diagnostics"))
+			name = dict.Current().AgentContextDiagnostics()
 		}
 		src := ""
 		if d.Source != "" {

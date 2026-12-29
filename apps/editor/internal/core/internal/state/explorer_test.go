@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // explorerApp is a State with the keys in the tree of a folder that has
@@ -37,10 +39,10 @@ func explorerApp(t *testing.T) (*State, string) {
 }
 
 // answer types v for the question that is open.
-func answer(t *testing.T, a *State, question, v string) {
+func answer(t *testing.T, a *State, question dict.Sentence, v string) {
 	t.Helper()
-	if !a.pal.Open || a.pal.Prompt.Key != question {
-		t.Fatalf("question = %+v (open %v), want %s", a.pal.Prompt, a.pal.Open, question)
+	if !a.pal.Open || !dicttest.Is(a.pal.Prompt, question) {
+		t.Fatalf("question = %+v (open %v), want %s", a.pal.Prompt, a.pal.Open, question(dict.Current()))
 	}
 	a.pal.Input.SetValue(v)
 	pressKeys(a, "enter")
@@ -104,15 +106,15 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 
 	a.explorer.Reveal(at("a.txt"))
 	pressKeys(a, "a")
-	answer(t, a, "app.newfile", "made.txt")
+	answer(t, a, dict.Dict.NewFile, "made.txt")
 	if a.activePath() != at("made.txt") || a.focus != FocusEditor {
 		t.Fatalf("a: shows %q, focus %v", a.activePath(), a.focus)
 	}
 
 	a.SetFocus(FocusExplorer)
 	pressKeys(a, "r")
-	answer(t, a, "app.newname", "renamed.txt")
-	if a.activePath() != at("renamed.txt") || a.status.Msg.Key != "app.renamed" || a.status.Err {
+	answer(t, a, dict.Dict.NewName, "renamed.txt")
+	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg, dict.Dict.Renamed) || a.status.Err {
 		t.Errorf("r: the tab is on %q, status %+v", a.activePath(), a.status)
 	}
 	if n := a.explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
@@ -120,8 +122,8 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	}
 
 	pressKeys(a, "r")
-	answer(t, a, "app.newname", "a.txt")
-	if a.activePath() != at("renamed.txt") || a.status.Msg.Key != "app.exists" || !a.status.Err {
+	answer(t, a, dict.Dict.NewName, "a.txt")
+	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg, dict.Dict.Exists) || !a.status.Err {
 		t.Errorf("r to a file that exists: %q, status %+v", a.activePath(), a.status)
 	}
 
@@ -129,7 +131,7 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	for _, no := range []string{"n", "esc", "ctrl+c"} {
 		pressKeys(a, "d")
 		p := popupNamed(t, a, view.PopupConfirm)
-		if got := answers(p); p.Title != "app.confirmdelete(renamed.txt)" || !slices.Equal(got, []string{"y confirm.delete()", "n confirm.keep()"}) {
+		if got := answers(p); p.Title != dict.Current().DeleteAsk("renamed.txt") || !slices.Equal(got, []string{"y " + dict.Current().ConfirmDelete(), "n " + dict.Current().ConfirmKeep()}) {
 			t.Fatalf("d asks %q, answers %q", p.Title, got)
 		}
 		if pressKeys(a, "enter", "d"); a.confirm == nil {
@@ -141,12 +143,12 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		}
 	}
 	pressKeys(a, "d", "y")
-	if _, err := os.Stat(at("renamed.txt")); err == nil || a.status.Msg.Key != "app.deleted" {
+	if _, err := os.Stat(at("renamed.txt")); err == nil || !dicttest.Is(a.status.Msg, dict.Dict.Deleted) {
 		t.Errorf("d: %v, status %+v", err, a.status)
 	}
 
 	pressKeys(a, "A")
-	answer(t, a, "app.newfolder", "folder")
+	answer(t, a, dict.Dict.NewFolder, "folder")
 	if n := a.explorer.Selected(); n == nil || n.Path != at("folder") || a.focus != FocusExplorer {
 		t.Errorf("A: the tree is on %+v, focus %v", n, a.focus)
 	}

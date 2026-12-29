@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Manager starts language servers on demand and keeps their diagnostics.
@@ -80,7 +81,7 @@ func (m *Manager) clientFor(name, root string) (*Client, error) {
 	s := m.Cfg.Servers[name]
 	if s == nil {
 		m.failed[key] = true
-		return nil, msg.Err("lspui.noconfig", name)
+		return nil, msg.Err1(dict.Dict.LSPNoConfig, name)
 	}
 	if name == tsgoServer && !s.CommandChosen && m.tsgo.path != "" {
 		found := *s

@@ -4,6 +4,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
@@ -29,7 +30,7 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 	r := a.term.Pointer(msg, inBody)
 	if r.Copied != "" {
 		a.core.CopyText(r.Copied)
-		a.core.Info("app.termcopied", utf8.RuneCountInString(r.Copied))
+		a.core.Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
 		a.SelectionCopied()
 	}
 	if r.Focus {

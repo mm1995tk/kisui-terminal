@@ -8,41 +8,23 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Problem is one mistake in a configuration file: where it is and why it is
-// wrong. The reason is a msg.Msg: the UI turns it into text, in the language
-// it has selected by then (which it takes from the settings that did read).
+// wrong. The reason is a msg.Msg, so that it is in the language that the UI
+// selects from the settings that did read, after Load.
 type Problem struct {
-	File string // path of the file
-	Line int    // line in File; 0 when unknown
-	Key  string // the setting, such as "editor.auto-save.after-delay.timeout"; empty for the file as a whole
-	// code is a key of internal/dict; args are its format arguments.
-	code string
-	args []any
+	File   string // path of the file
+	Line   int    // line in File; 0 when unknown
+	Key    string // the setting, such as "editor.auto-save.after-delay.timeout"; empty for the file as a whole
+	Reason msg.Msg
 	// Warning marks a problem that does not stop shijimi-editor: a key this
 	// version does not read. Load reports it in Config.Warnings, not in Error.
 	Warning bool
 }
 
 var _ error = *new(Problem)
-
-// typeKey is the key in internal/dict of a type's name. It stays a key in Problem.args and
-// becomes a Msg in Reason, like the reason itself, so that a message is in one
-// language: the one the UI selects after Load has read the settings.
-type typeKey string
-
-// Reason is the problem without its place.
-func (p Problem) Reason() msg.Msg {
-	args := make([]any, len(p.args))
-	for i, a := range p.args {
-		if k, ok := a.(typeKey); ok {
-			a = msg.T(string(k))
-		}
-		args[i] = a
-	}
-	return msg.T(p.code, args...)
-}
 
 // Msg is "file:line: key: reason" (the line and the key are left out when
 // unknown).
@@ -55,11 +37,10 @@ func (p Problem) Msg() msg.Msg {
 	if p.Key != "" {
 		parts = append(parts, p.Key, ": ")
 	}
-	return msg.Cat(append(parts, p.Reason())...)
+	return msg.Cat(append(parts, p.Reason)...)
 }
 
-// Error is Msg for logs and tests: the key of the reason, not text in a
-// language. A UI turns Msg into text.
+// Error is the text of Msg.
 func (p Problem) Error() string { return p.Msg().String() }
 
 // Error is what Load returns when a configuration file has mistakes: all of
@@ -80,7 +61,7 @@ func (e *Error) Msg() msg.Msg {
 	return msg.Cat(parts...)
 }
 
-// Error is Msg for logs and tests. A UI turns Msg into text.
+// Error is the text of Msg.
 func (e *Error) Error() string { return e.Msg().String() }
 
 // Summary is the first problem and how many more there are, on one line, for
@@ -92,7 +73,7 @@ func (e *Error) Summary() msg.Msg { return Summary(e.Problems) }
 func Summary(ps []Problem) msg.Msg {
 	m := ps[0].Msg()
 	if n := len(ps) - 1; n > 0 {
-		m = msg.Cat(m, msg.T("config.err.more", n))
+		m = msg.Cat(m, msg.T1(dict.Dict.ConfigErrorMore, n))
 	}
 	return m
 }
@@ -121,9 +102,9 @@ type field struct {
 	required []string
 	// userOnly settings are read only from the user's own directory.
 	userOnly bool
-	// check returns the reason code (and arguments) when a value of the right
-	// type is not acceptable; "" when it is.
-	check func(v any) (string, []any)
+	// check returns the reason when a value of the right type is not
+	// acceptable; an empty one when it is.
+	check func(v any) msg.Msg
 }
 
 var (
@@ -356,26 +337,26 @@ var languagesSchema = map[string]field{
 	},
 }
 
-func checkOnSwitch(v any) (string, []any) {
+func checkOnSwitch(v any) msg.Msg {
 	if s, _ := v.(string); s != "save" && s != "discard" {
-		return "config.err.oneof", []any{"save, discard"}
+		return msg.T1(dict.Dict.ConfigErrorOneOf, "save, discard")
 	}
-	return "", nil
+	return msg.S("")
 }
 
 // checkPRHost checks one value of [pr.hosts]: the kind of a server.
-func checkPRHost(v any) (string, []any) {
+func checkPRHost(v any) msg.Msg {
 	if s, _ := v.(string); !slices.Contains(PRHostKinds, s) {
-		return "config.err.oneof", []any{strings.Join(PRHostKinds, ", ")}
+		return msg.T1(dict.Dict.ConfigErrorOneOf, strings.Join(PRHostKinds, ", "))
 	}
-	return "", nil
+	return msg.S("")
 }
 
-func checkPositive(v any) (string, []any) {
+func checkPositive(v any) msg.Msg {
 	if n, _ := v.(int64); n <= 0 {
-		return "config.err.positive", nil
+		return msg.T(dict.Dict.ConfigErrorPositive)
 	}
-	return "", nil
+	return msg.S("")
 }
 
 // validator collects the problems of one file.
@@ -405,7 +386,10 @@ func validate(raw map[string]any, schema map[string]field, file, text string, us
 	return v.out
 }
 
-func (v *validator) add(path []string, code string, args ...any) {
+// wrong adds a mistake that stops shijimi-editor.
+func (v *validator) wrong(path []string, reason msg.Msg) { v.add(path, reason, false) }
+
+func (v *validator) add(path []string, reason msg.Msg, warning bool) {
 	line := 0
 	if v.lines != nil {
 		line = v.lines.find(path)
@@ -413,9 +397,8 @@ func (v *validator) add(path []string, code string, args ...any) {
 	p := Problem{
 		File:    v.file,
 		Key:     pathString(path),
-		code:    code,
-		args:    args,
-		Warning: code == codeUnknown,
+		Reason:  reason,
+		Warning: warning,
 		Line:    line,
 	}
 	v.out = append(v.out, p)
@@ -446,11 +429,11 @@ func (v *validator) table(m map[string]any, schema map[string]field, path []stri
 		p := extend(path, k)
 		f, ok := schema[k]
 		if !ok {
-			v.add(p, codeUnknown)
+			v.add(p, msg.T(dict.Dict.ConfigWarningUnknown), true)
 			continue
 		}
 		if f.userOnly && !v.user {
-			v.add(p, "config.err.useronly")
+			v.wrong(p, msg.T(dict.Dict.ConfigErrorUserOnly))
 			continue
 		}
 		v.value(m[k], f, p)
@@ -458,50 +441,50 @@ func (v *validator) table(m map[string]any, schema map[string]field, path []stri
 }
 
 func (v *validator) value(x any, f field, path []string) {
-	bad := func(want string) { v.add(path, "config.err.type", typeKey(want), describe(x)) }
+	bad := func(want dict.Sentence) { v.wrong(path, wrongType(want, x)) }
 	switch f.kind {
 	case kString:
 		if _, ok := x.(string); !ok {
-			bad("config.type.string")
+			bad(dict.Dict.ConfigTypeString)
 			return
 		}
 	case kBool:
 		if _, ok := x.(bool); !ok {
-			bad("config.type.bool")
+			bad(dict.Dict.ConfigTypeBool)
 			return
 		}
 	case kInt:
 		if _, ok := x.(int64); !ok {
-			bad("config.type.int")
+			bad(dict.Dict.ConfigTypeInt)
 			return
 		}
 	case kStrings:
 		list, ok := asList(x)
 		if !ok {
-			bad("config.type.strings")
+			bad(dict.Dict.ConfigTypeStrings)
 			return
 		}
 		for i, e := range list {
 			if _, ok := e.(string); !ok {
-				v.add(extend(path, fmt.Sprintf("[%d]", i)), "config.err.type", typeKey("config.type.string"), describe(e))
+				v.wrong(extend(path, fmt.Sprintf("[%d]", i)), wrongType(dict.Dict.ConfigTypeString, e))
 			}
 		}
 		return
 	case kStringMap:
 		m, ok := x.(map[string]any)
 		if !ok {
-			bad("config.type.stringmap")
+			bad(dict.Dict.ConfigTypeStringMap)
 			return
 		}
 		for _, k := range sortedKeys(m) {
 			if _, ok := m[k].(string); !ok {
-				v.add(extend(path, k), "config.err.type", typeKey("config.type.string"), describe(m[k]))
+				v.wrong(extend(path, k), wrongType(dict.Dict.ConfigTypeString, m[k]))
 				continue
 			}
 			// the check of a table of strings is for each of its values
 			if f.check != nil {
-				if code, args := f.check(m[k]); code != "" {
-					v.add(extend(path, k), code, args...)
+				if reason := f.check(m[k]); !reason.IsZero() {
+					v.wrong(extend(path, k), reason)
 				}
 			}
 		}
@@ -511,7 +494,7 @@ func (v *validator) value(x any, f field, path []string) {
 	case kTable:
 		m, ok := x.(map[string]any)
 		if !ok {
-			bad("config.type.table")
+			bad(dict.Dict.ConfigTypeTable)
 			return
 		}
 		v.table(m, f.sub, path)
@@ -519,13 +502,13 @@ func (v *validator) value(x any, f field, path []string) {
 	case kTableOf:
 		m, ok := x.(map[string]any)
 		if !ok {
-			bad("config.type.table")
+			bad(dict.Dict.ConfigTypeTable)
 			return
 		}
 		for _, k := range sortedKeys(m) {
 			e, ok := m[k].(map[string]any)
 			if !ok {
-				v.add(extend(path, k), "config.err.type", typeKey("config.type.table"), describe(m[k]))
+				v.wrong(extend(path, k), wrongType(dict.Dict.ConfigTypeTable, m[k]))
 				continue
 			}
 			v.table(e, f.sub, extend(path, k))
@@ -534,19 +517,19 @@ func (v *validator) value(x any, f field, path []string) {
 	case kTables:
 		list, ok := asList(x)
 		if !ok {
-			bad("config.type.tables")
+			bad(dict.Dict.ConfigTypeTables)
 			return
 		}
 		for i, e := range list {
 			p := extend(path, fmt.Sprintf("[%d]", i))
 			m, ok := e.(map[string]any)
 			if !ok {
-				v.add(p, "config.err.type", typeKey("config.type.table"), describe(e))
+				v.wrong(p, wrongType(dict.Dict.ConfigTypeTable, e))
 				continue
 			}
 			for _, k := range f.required {
 				if val, has := m[k]; !has || val == "" {
-					v.add(p, "config.err.required", k)
+					v.wrong(p, msg.T1(dict.Dict.ConfigErrorRequired, k))
 				}
 			}
 			v.table(m, f.sub, p)
@@ -555,7 +538,7 @@ func (v *validator) value(x any, f field, path []string) {
 	case kItems:
 		list, ok := asList(x)
 		if !ok {
-			bad("config.type.array")
+			bad(dict.Dict.ConfigTypeArray)
 			return
 		}
 		for i, e := range list {
@@ -570,14 +553,14 @@ func (v *validator) value(x any, f field, path []string) {
 					}
 				}
 			default:
-				v.add(p, "config.err.type", typeKey("config.type.stringortable"), describe(e))
+				v.wrong(p, wrongType(dict.Dict.ConfigTypeStringOrTable, e))
 			}
 		}
 		return
 	}
 	if f.check != nil {
-		if code, args := f.check(x); code != "" {
-			v.add(path, code, args...)
+		if reason := f.check(x); !reason.IsZero() {
+			v.wrong(path, reason)
 		}
 	}
 }
@@ -613,27 +596,32 @@ func asList(x any) ([]any, bool) {
 	return nil, false
 }
 
+// wrongType is the reason of a value x that has to be want.
+func wrongType(want dict.Sentence, x any) msg.Msg {
+	return msg.T2[fmt.Stringer, fmt.Stringer](dict.Dict.ConfigErrorType, msg.T(want), describe(x))
+}
+
 // describe names the type of a decoded value for a message.
-func describe(x any) typeKey {
+func describe(x any) msg.Msg {
 	switch x.(type) {
 	case string:
-		return typeKey("config.type.string")
+		return msg.T(dict.Dict.ConfigTypeString)
 	case bool:
-		return typeKey("config.type.bool")
+		return msg.T(dict.Dict.ConfigTypeBool)
 	case int64:
-		return typeKey("config.type.int")
+		return msg.T(dict.Dict.ConfigTypeInt)
 	case float64:
-		return typeKey("config.type.float")
+		return msg.T(dict.Dict.ConfigTypeFloat)
 	case map[string]any:
-		return typeKey("config.type.table")
+		return msg.T(dict.Dict.ConfigTypeTable)
 	case []any, []map[string]any, []string:
-		return typeKey("config.type.array")
+		return msg.T(dict.Dict.ConfigTypeArray)
 	case time.Time:
-		return typeKey("config.type.datetime")
+		return msg.T(dict.Dict.ConfigTypeDateTime)
 	case nil:
-		return typeKey("config.type.null")
+		return msg.T(dict.Dict.ConfigTypeNull)
 	}
-	return typeKey(fmt.Sprintf("%T", x))
+	return msg.S(fmt.Sprintf("%T", x))
 }
 
 // lineIndex maps the keys of a TOML source to their lines. It reads the source
@@ -780,7 +768,3 @@ func parseKey(s string) ([]string, string) {
 func isBare(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-'
 }
-
-// codeUnknown is the reason of a key this version does not read. It is the one
-// problem that is a warning (Problem.Warning).
-const codeUnknown = "config.warn.unknown"

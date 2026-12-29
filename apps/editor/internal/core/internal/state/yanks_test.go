@@ -7,6 +7,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // yankKey is the key code held with mod.
@@ -26,7 +28,7 @@ func TestYankHistory(t *testing.T) {
 	b := a.CurText().Buf
 	a.editKeys.Mode = editkeys.Normal
 	pressKeys(a, " ", "r")
-	if a.pal.Open || a.status.Msg.Key != "yank.none" {
+	if a.pal.Open || !dicttest.Is(a.status.Msg, dict.Dict.YankNone) {
 		t.Fatalf("with no history: open %v, status %v", a.pal.Open, a.status.Msg)
 	}
 	pressKeys(a, "x", "y")
@@ -39,7 +41,7 @@ func TestYankHistory(t *testing.T) {
 	if at := list.Items[0].About; at.Path != "a.txt" || at.Line != 2 || !at.Code || at.When == "" {
 		t.Errorf("about = %+v", at)
 	}
-	if len(text.Lines) != 1 || spansText(text.Lines[0].Spans) != "two" || len(p.Keys) != 1 {
+	if len(text.Lines) != 1 || spansText(text.Lines[0].Spans) != "two" || len(p.Keys) != 4 {
 		t.Errorf("text = %+v, keys = %+v", text.Lines, p.Keys)
 	}
 
@@ -66,7 +68,7 @@ func TestYankHistory(t *testing.T) {
 	a.fitPalette()
 	before := b.Text()
 	a.HandleKey(yankKey('y', keys.ModCtrl))
-	if a.pal.Open || b.Text() != before || a.editKeys.Register != "two\n" || a.status.Msg.Key != "editkeys.copied" {
+	if a.pal.Open || b.Text() != before || a.editKeys.Register != "two\n" || !dicttest.Is(a.status.Msg, dict.Dict.EditingCopied) {
 		t.Errorf("copied: open %v, register %q, status %v", a.pal.Open, a.editKeys.Register, a.status.Msg)
 	}
 }
@@ -96,7 +98,7 @@ func TestLongYankScrolls(t *testing.T) {
 	a.CopyText(strings.Repeat("x\n", 30))
 	pressKeys(a, " ", "r")
 	_, text, p := yankPopup(t, a)
-	if len(p.Keys) != 2 || text.View.Total != 30 || len(text.Lines) >= 30 {
+	if len(p.Keys) != 5 || text.View.Total != 30 || len(text.Lines) >= 30 {
 		t.Fatalf("keys %+v, %d of %d lines", p.Keys, len(text.Lines), text.View.Total)
 	}
 	a.HandleKey(yankKey(keys.KeyPgDown, 0))
