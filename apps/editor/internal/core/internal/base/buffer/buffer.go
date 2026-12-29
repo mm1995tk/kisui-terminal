@@ -1019,6 +1019,28 @@ func (b *Buffer) StartDrag(row, vis int) {
 	b.drag = &dragOrigin2
 }
 
+// SetCursorBeside puts the cursor on the side of the character under the pointer
+// that the pointer is nearer to, for a cursor that is between two characters. It
+// is for use right after StartDrag with the same vis; a drag that follows still
+// starts on that character. right says that the pointer is on the right half of
+// the screen column.
+func (b *Buffer) SetCursorBeside(vis int, right bool) {
+	line := b.Lines[b.Cur.Row]
+	col, ok := charAtVisual(line, vis)
+	if ok {
+		// in quarters of a screen column: the pointer is in the middle of its half
+		at := 4*(vis-VisualCol(line, col)) + 1
+		if right {
+			at += 2
+		}
+		if at > 2*(VisualCol(line, col+1)-VisualCol(line, col)) {
+			col++
+		}
+	}
+	b.Cur.Col = col
+	b.syncWant()
+}
+
 // SelectWordAtCursor selects the word under the cursor, the range `miw`
 // selects, for a double click. It is for use right after StartDrag. It reports
 // false, leaving the selection as it is, when the cursor is not on a character

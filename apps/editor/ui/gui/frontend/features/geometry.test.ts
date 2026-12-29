@@ -10,6 +10,7 @@ import {
   gutterCols,
   hit,
   numberOf,
+  onRightHalf,
   placeAt,
   selectionStrips,
   spot,
@@ -40,6 +41,23 @@ describe("行・桁と px", () => {
     assert.deepEqual(hit(41, 14, port, cell), { row: 11, col: -1 });
     assert.deepEqual(hit(42, 14, port, cell), { row: 11, col: 3 });
     assert.deepEqual(hit(50, -150, port, cell), { row: -1, col: 4 });
+  });
+
+  it("桁の左半分か右半分か。横にスクロールしていても、その桁の中で分ける", () => {
+    const half = (x: number, left: number) =>
+      onRightHalf(x, { ...port, left }, cell);
+    assert.deepEqual(
+      [42, 45, 46, 48, 49].map((x) => half(x, 21)),
+      [false, false, true, true, false],
+    );
+    assert.deepEqual(
+      [42, 43, 46, 47].map((x) => half(x, 24)),
+      [false, true, false, false],
+    );
+    assert.deepEqual(
+      [35, 39].map((x) => half(x, 24)),
+      [false, true],
+    );
   });
 
   it("spot は hit の逆", () => {

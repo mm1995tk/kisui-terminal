@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 )
 
@@ -49,9 +50,11 @@ func (a *Core) PlaceOf(t *Tab, base bool, p buffer.Pos) view.AtText {
 
 // PressText is a left press on the current text at row and col, on the base side
 // of its diff when base is set: the cursor goes there, and a drag (DragText) may
-// follow. word also selects the word there, if the pointer is on text. A press on
-// the mark of a review thread opens the thread, and begins no drag.
-func (a *Core) PressText(base bool, row, col int, word bool) (effs []Effect, drag bool) {
+// follow. In insert mode, where the cursor is between two characters, it goes to
+// the side of the character that is nearer; right says that the pointer is on the
+// right half of the cell. word also selects the word there, if the pointer is on
+// text. A press on the mark of a review thread opens the thread, and begins no drag.
+func (a *Core) PressText(base bool, row, col int, right, word bool) (effs []Effect, drag bool) {
 	t := a.CurText()
 	if t == nil {
 		return nil, false
@@ -70,9 +73,17 @@ func (a *Core) PressText(base bool, row, col int, word bool) (effs []Effect, dra
 		}
 	}
 	a.CloseCompletion()
-	if onText := a.PointAt(row, col, false); onText && word {
+	onText := a.PointAt(row, col, false)
+	switch {
+	case onText && word:
 		a.SelectWordAtPointer()
 		a.Helix.Pick(t.Buf)
+	case col >= 0 && a.Helix.Mode == helix.Insert:
+		b := t.Buf
+		if left := a.DiffLeft(t); left != nil {
+			b = left.Buf
+		}
+		b.SetCursorBeside(col, right)
 	}
 	return a.SetFocus(FocusEditor), true
 }

@@ -77,6 +77,19 @@ func TestPressInTheOtherPane(t *testing.T) {
 	w.same(t, s, "after the press")
 }
 
+// In insert mode a press on the right half of a cell puts the cursor after its
+// character.
+func TestPressOnTheRightHalf(t *testing.T) {
+	s, _ := open(t, map[string]string{"a.txt": "one two\n"})
+	press(s, "i")
+	for col, want := range map[int]int{2: 3, 6: 7} {
+		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":0,"col":%d,"right":true,"clicks":1}`, col), `{"t":"release","key":"0.text"}`)
+		if at := s.core.CurText().Buf.Cur; at.Col != want {
+			t.Errorf("a press on the right half of column %d puts the cursor at %v, want column %d", col, at, want)
+		}
+	}
+}
+
 // The panes can be of different widths: what is far right in the wide one is where
 // the pointer is, though the narrow one had the keys until the press.
 func TestPressInAWiderPane(t *testing.T) {

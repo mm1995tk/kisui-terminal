@@ -47,7 +47,13 @@ export function trackPointer(
     let last = surface.at(start.x, start.y);
     let point = start;
     let moved = false;
-    send({ t: "press", key, ...last, clicks: Math.max(1, e.detail) });
+    send({
+      t: "press",
+      key,
+      ...last,
+      right: surface.onRightHalf(start.x),
+      clicks: Math.max(1, e.detail),
+    });
     el.setPointerCapture(e.pointerId);
     const drag = () => {
       const at = surface.at(point.x, point.y);

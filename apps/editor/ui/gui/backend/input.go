@@ -253,7 +253,7 @@ func (s *Session) press(m schema.Request) []core.Effect {
 		s.drag.key = m.Key
 		return effs
 	}
-	more, drag := c.PressText(t.base, m.Row, m.Col, m.Clicks >= 2)
+	more, drag := c.PressText(t.base, m.Row, m.Col, m.Right, m.Clicks >= 2)
 	if drag {
 		s.drag.key = m.Key
 	}

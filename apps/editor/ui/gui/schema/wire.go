@@ -532,7 +532,8 @@ type Request struct {
 	// press, drag, release, rest: the pointer on the text Key, at Row and Col
 	// (both may be outside it in a drag). rest is the pointer that moves with no
 	// button, and leave that it is on no text any more. With Name and no Key,
-	// press, drag and release are on the text of the popup Name.
+	// press, drag and release are on the text of the popup Name. Right, of a press:
+	// it is on the right half of the cell.
 	// node: a press on the node Row of the tree Key, or beside its nodes (no such Row).
 	// nodeDo: Do, a core.NodeAct, with the node ID of the tree Key (the menu of a
 	// node), which was at Row when the menu opened.
@@ -543,6 +544,7 @@ type Request struct {
 	Row    int            `json:"row"`
 	ID     string         `json:"id"`
 	Col    int            `json:"col"`
+	Right  bool           `json:"right"`
 	Clicks int            `json:"clicks"`
 	List   int            `json:"list"`
 	Name   core.PopupName `json:"name"`

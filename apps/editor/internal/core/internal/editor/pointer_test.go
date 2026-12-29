@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 )
 
 // textsIn is the texts of v, from the left.
@@ -147,7 +148,7 @@ func TestPressAndDragOnText(t *testing.T) {
 	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tb := a.CurText()
 	press := func(row, col int, word bool) buffer.Pos {
-		if _, drag := a.PressText(false, row, col, word); !drag {
+		if _, drag := a.PressText(false, row, col, false, word); !drag {
 			t.Errorf("a press at %d %d begins no drag", row, col)
 		}
 		return tb.Buf.Cur
@@ -177,6 +178,49 @@ func TestPressAndDragOnText(t *testing.T) {
 	}
 }
 
+// In insert mode the cursor goes to the side of the character that the pointer is
+// nearer to; in normal mode it stays on the character.
+func TestPressBesideACharacter(t *testing.T) {
+	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
+	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	b := a.CurText().Buf
+	for _, c := range []struct {
+		name           string
+		row, col       int
+		right          bool
+		insert, normal int // the column of the cursor
+	}{
+		{name: "left half", row: 0, col: 4, right: false, insert: 4, normal: 4},
+		{name: "right half", row: 0, col: 4, right: true, insert: 5, normal: 4},
+		{name: "left half of the last one", row: 0, col: 6, right: false, insert: 6, normal: 6},
+		{name: "right half of the last one", row: 0, col: 6, right: true, insert: 7, normal: 6},
+		{name: "past the end", row: 0, col: 20, right: false, insert: 7, normal: 7},
+		{name: "the line numbers", row: 0, col: -1, right: true, insert: 0, normal: 0},
+		{name: "wide, left cell", row: 2, col: 2, right: true, insert: 1, normal: 1},
+		{name: "wide, right cell", row: 2, col: 3, right: false, insert: 2, normal: 1},
+		{name: "tab, left half", row: 1, col: 1, right: true, insert: 0, normal: 0},
+		{name: "tab, right half", row: 1, col: 2, right: false, insert: 1, normal: 0},
+	} {
+		for mode, want := range map[helix.Mode]int{helix.Insert: c.insert, helix.Normal: c.normal} {
+			a.Helix.Mode = mode
+			if a.PressText(false, c.row, c.col, c.right, false); b.Cur != (buffer.Pos{Row: c.row, Col: want}) {
+				t.Errorf("%s, %s: the cursor is at %+v, want column %d", c.name, mode.Label(), b.Cur, want)
+			}
+		}
+	}
+
+	a.Helix.Mode = helix.Insert
+	a.PressText(false, 0, 2, true, true)
+	if got := b.SelectedText(); got != "one" {
+		t.Errorf("a double press on the right half of the last character selects %q", got)
+	}
+	a.PressText(false, 0, 2, true, false)
+	a.PointAt(0, 4, true)
+	if got := b.SelectedText(); got != "e t" {
+		t.Errorf("a drag from the right half selects %q", got)
+	}
+}
+
 // A UI that scrolls by itself can show more than the core knows of: a press goes
 // where it says, and only a drag stops at the edge of the view.
 func TestPressOutOfTheView(t *testing.T) {
@@ -194,26 +238,26 @@ func TestPressOutOfTheView(t *testing.T) {
 		{row: 999, col: 3, want: buffer.Pos{Row: 200, Col: 0}, word: false},
 		{row: -4, col: 3, want: buffer.Pos{Row: 0, Col: 3}, word: false},
 	} {
-		if a.PressText(false, c.row, c.col, false); tb.Buf.Cur != c.want {
+		if a.PressText(false, c.row, c.col, false, false); tb.Buf.Cur != c.want {
 			t.Errorf("a press at %d %d puts the cursor at %+v, want %+v", c.row, c.col, tb.Buf.Cur, c.want)
 		}
-		a.PressText(false, c.row, c.col, true)
+		a.PressText(false, c.row, c.col, false, true)
 		if _, _, ok := tb.Buf.Selection(); ok != c.word {
 			t.Errorf("a double press at %d %d selects %v, want %v", c.row, c.col, ok, c.word)
 		}
 	}
-	a.PressText(false, 2, 0, false)
+	a.PressText(false, 2, 0, false, false)
 	if a.PointAt(150, 90, true); tb.Buf.Cur != (buffer.Pos{Row: 9, Col: 9}) {
 		t.Errorf("a drag out of the view puts the cursor at %+v", tb.Buf.Cur)
 	}
 
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
 	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
-	d.PressText(true, 55, 6, false)
+	d.PressText(true, 55, 6, false, false)
 	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
 	}
-	d.PressText(false, 70, 6, false)
+	d.PressText(false, 70, 6, false, false)
 	if tb.Buf.Cur != (buffer.Pos{Row: 30, Col: 6}) {
 		t.Errorf("a press on row 70 puts the cursor of the file at %+v", tb.Buf.Cur)
 	}
@@ -224,7 +268,7 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
 	a.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
 	a.ScrollText(tb, 20, 0)
-	a.PressText(true, 25, 3, false)
+	a.PressText(true, 25, 3, false, false)
 	l := a.DiffLeft(tb)
 	if l == nil || l.Buf.Cur != (buffer.Pos{Row: 25, Col: 3}) {
 		t.Fatalf("the cursor of the base is at %+v", l)
@@ -232,7 +276,7 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 	if at := a.PlaceOf(tb, true, l.Buf.Cur); at.Row != 25 || at.Col != 3 || at != a.CursorAt(tb) {
 		t.Errorf("the cursor is at %+v", at)
 	}
-	a.PressText(false, 25, 3, false) // no line there: the next one
+	a.PressText(false, 25, 3, false, false) // no line there: the next one
 	if a.DiffLeft(tb) != nil || tb.Buf.Cur.Row != 20 {
 		t.Errorf("the cursor of the file is on line %d", tb.Buf.Cur.Row)
 	}
@@ -250,7 +294,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 		t.Fatal("no row has the thread")
 	}
 	mark := -GutterWidthFor(len(dv.OldIdx))
-	if _, drag := a.PressText(true, row, mark, false); drag || !a.CardOnThread(&th) || a.PointerCard() {
+	if _, drag := a.PressText(true, row, mark, false, false); drag || !a.CardOnThread(&th) || a.PointerCard() {
 		t.Errorf("a press on the mark: card %+v, drag %v", a.Review.Card, drag)
 	}
 	a.PressElsewhere()
@@ -263,7 +307,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if a.CardOpen() {
 		t.Error("the card stays after the pointer left the mark")
 	}
-	if a.PressText(false, row, 0, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
+	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
 		t.Errorf("a press beside it: card %+v, cursor %+v", a.Review.Card, tb.Buf.Cur)
 	}
 }
