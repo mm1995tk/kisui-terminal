@@ -349,7 +349,7 @@ func (s *State) DiagramLines(k Kit, code string, w int) *Media {
 // preview of the Markdown file mdPath, the same way as a mermaid diagram: the
 // Opts.Image of its document. Images that are not local files are left to be
 // shown as text.
-func (s *State) imageLines(k Kit, mdPath string) func(alt, src string, w int) *Media {
+func (s *State) imageLines(_ Kit, mdPath string) func(alt, src string, w int) *Media {
 	return func(alt, src string, w int) *Media {
 		path := imagePath(mdPath, src)
 		if path == "" {

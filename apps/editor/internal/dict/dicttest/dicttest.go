@@ -34,6 +34,8 @@ func Sample(typ reflect.Type, n int) (v reflect.Value, written string) {
 // said is an error and a fmt.Stringer.
 type said struct{ error }
 
+var _ error = *new(said)
+
 func (s said) String() string { return s.Error() }
 
 // Is reports whether text is the string s, in the language selected now: a method
