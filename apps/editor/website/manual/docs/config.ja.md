@@ -12,13 +12,13 @@
 
 `~/.config` は、`$XDG_CONFIG_HOME` があればその場所です。macOS も含めて、OS を問わずこの場所から読みます（`~/Library/Application Support` からは読みません）。
 
-- `languages.toml` には言語サーバーを書きます（[LSP](lsp.md)）。
+- `languages.toml` には言語サーバーを書きます（[LSP](lsp.ja.md)）。
 - `config.toml` にはそれ以外を書きます（このページ）。
 - 実行中に `Space o r` を押すと、読み直します。
 - 間違いのあるファイルがあると、shijimi-editor は起動しません。知らない項目は警告だけです（[ファイルに間違いがあるとき](#ファイルに間違いがあるとき)）。
-- エディタが動かすコマンドも、ユーザー自身のフォルダからだけ読みます。`[language-server.*]` の `command`・`args`・`environment`、`[[language]]` の `formatter`（[LSP](lsp.md)）、`editor.mermaid-command`（[プレビュー](preview.md)）です。言語が使う言語サーバーを選ぶこと（`language-servers`）と、言語サーバーの `config` は、プロジェクトでも書けます。
-- `[pr.hosts]`（プルリクエストのホストの種類。どのコマンドを動かすかを選ぶ）も、ユーザー自身のフォルダからだけ読みます（[差分モード](review.md#gitlab-のマージリクエスト)）。
-- `config.nix`・`languages.nix` は読みません。設定は TOML で書いてください（home-manager では `settings` と `languages` に書きます。[Nix と home-manager](nix.md)）。
+- エディタが動かすコマンドも、ユーザー自身のフォルダからだけ読みます。`[language-server.*]` の `command`・`args`・`environment`、`[[language]]` の `formatter`（[LSP](lsp.ja.md)）、`editor.mermaid-command`（[プレビュー](preview.ja.md)）です。言語が使う言語サーバーを選ぶこと（`language-servers`）と、言語サーバーの `config` は、プロジェクトでも書けます。
+- `[pr.hosts]`（プルリクエストのホストの種類。どのコマンドを動かすかを選ぶ）も、ユーザー自身のフォルダからだけ読みます（[差分モード](review.ja.md#gitlab-のマージリクエスト)）。
+- `config.nix`・`languages.nix` は読みません。設定は TOML で書いてください（home-manager では `settings` と `languages` に書きます。[Nix と home-manager](nix.ja.md)）。
 
 ## 手元だけのファイル
 
@@ -91,13 +91,13 @@
 
 ## nightly 版
 
-`shj-nightly`（[インストール](install.md)）は `~/.config/shijimi-editor/` の代わりに `~/.config/shijimi-editor-nightly/` を読むので、2 つの版で設定を分けられます。`~/.config/shijimi-editor-nightly/` が無い間は、代わりに `~/.config/shijimi-editor/` を読みます。nightly 版だけの設定にしたくなったら、ディレクトリを作ってください。プロジェクトの `.shijimi-editor/` は両方で同じです。
+`shj-nightly`（[インストール](install.ja.md)）は `~/.config/shijimi-editor/` の代わりに `~/.config/shijimi-editor-nightly/` を読むので、2 つの版で設定を分けられます。`~/.config/shijimi-editor-nightly/` が無い間は、代わりに `~/.config/shijimi-editor/` を読みます。nightly 版だけの設定にしたくなったら、ディレクトリを作ってください。プロジェクトの `.shijimi-editor/` は両方で同じです。
 
 `[experimental]` には、リリースの前に試している途中の機能を置きます。キーの既定値は nightly 版では `true`、安定版では `false` です。キーは次のとおりです。
 
 | キー | 意味 |
 | --- | --- |
-| `multiplexer` | ターミナルマルチプレクサの中で、ターミナルパネルの代わりにそのペインを使う。どれを使うかは `[terminal]` の `multiplexer`（[ターミナル](terminal.md#ターミナルマルチプレクサの中で)）。古い名前 `herdr` も同じキーとして読む |
+| `multiplexer` | ターミナルマルチプレクサの中で、ターミナルパネルの代わりにそのペインを使う。どれを使うかは `[terminal]` の `multiplexer`（[ターミナル](terminal.ja.md#ターミナルマルチプレクサの中で)）。古い名前 `herdr` も同じキーとして読む |
 
 `[terminal]` の `multiplexer` は、`[experimental]` の `multiplexer` が有効なときに、どのマルチプレクサのペインを使うかを選びます。
 
@@ -155,17 +155,17 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "non
 | `theme` | テーマ | このページの「テーマ」 |
 | `ui-language` | 画面の文字（ステータス行・コマンドパレット・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`Space o r` で切り替わります。操作の名前（Space メニュー・`?` の一覧・コマンドパレット・キーの案内・窓の見出し）は、日本語でも英語のままです | — |
 | `editor.line-number` | 行番号の表示。`absolute` または `relative`。`\` で反対の方式を出せる | — |
-| `editor.file-icons` | ファイルツリーとタイトルの行のアイコン | [ファイルと検索](files.md) |
-| `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.md) |
-| `editor.watch-files` | 外部での変更を反映するか | [ファイルと検索](files.md) |
+| `editor.file-icons` | ファイルツリーとタイトルの行のアイコン | [ファイルと検索](files.ja.md) |
+| `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.ja.md) |
+| `editor.watch-files` | 外部での変更を反映するか | [ファイルと検索](files.ja.md) |
 | `editor.indent-guides.render` | インデントガイドを描くか（既定 true）。カーソルのあるブロック（複数行にまたがる一番内側の括弧）の線は、ほかより明るい | — |
-| `editor.mouse-hover` | マウスを乗せたときにホバーを表示するか | [LSP](lsp.md) |
-| `editor.auto-save.after-delay` | 自動保存 | [ファイルと検索](files.md) |
+| `editor.mouse-hover` | マウスを乗せたときにホバーを表示するか | [LSP](lsp.ja.md) |
+| `editor.auto-save.after-delay` | 自動保存 | [ファイルと検索](files.ja.md) |
 | `editor.auto-save.on-switch` | 今は使いません。ワークスペースが別のフォルダへ切り替わるときに `kisui serve` が開いているファイルをどうするかを決めるものでしたが、`kisui serve` はファイルを編集しなくなりました。書いてあるファイルが読めなくならないよう、`save` か `discard` は受け付けます。自動保存を切っても必須ではありません | — |
-| `[[language]]` の `formatter` | `Space l f` で動かす整形コマンド（languages.toml） | [LSP](lsp.md) |
-| `search.exclude` / `search.include` | 全体検索の除外 / 包含 | [ファイルと検索](files.md) |
-| `[keys.normal]` `[keys.insert]` `[keys.select]` | Helix モードのキーの差し替え（`~/.config/shijimi-editor/` だけ） | [編集（Helix モード）](editing-helix.md#キーの差し替え) |
-| `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかを書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` が GitLab、`codeberg.org` が Forgejo、`gitea.com` が Gitea で、ほかは GitHub | [差分モード](review.md#gitlab-のマージリクエスト)（[Forgejo と Gitea](review.md#forgejo-と-gitea-のプルリクエスト)） |
+| `[[language]]` の `formatter` | `Space l f` で動かす整形コマンド（languages.toml） | [LSP](lsp.ja.md) |
+| `search.exclude` / `search.include` | 全体検索の除外 / 包含 | [ファイルと検索](files.ja.md) |
+| `[keys.normal]` `[keys.insert]` `[keys.select]` | Helix モードのキーの差し替え（`~/.config/shijimi-editor/` だけ） | [編集（Helix モード）](editing-helix.ja.md#キーの差し替え) |
+| `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかを書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` が GitLab、`codeberg.org` が Forgejo、`gitea.com` が Gitea で、ほかは GitHub | [差分モード](review.ja.md#gitlab-のマージリクエスト)（[Forgejo と Gitea](review.ja.md#forgejo-と-gitea-のプルリクエスト)） |
 
 ## テーマ
 
@@ -187,4 +187,4 @@ Helix のテーマ名も使えます。`github_dark*` は `github-dark` に、`g
 
 ## キーの差し替え
 
-`[keys.normal]` `[keys.insert]` `[keys.select]` で Helix モードのキーを差し替えられます。書き方とコマンド名の一覧は [編集（Helix モード）](editing-helix.md#キーの差し替え) にあります。`~/.config/shijimi-editor/config.toml` からだけ読みます（プロジェクトの `.shijimi-editor/config.toml` では無効）。
+`[keys.normal]` `[keys.insert]` `[keys.select]` で Helix モードのキーを差し替えられます。書き方とコマンド名の一覧は [編集（Helix モード）](editing-helix.ja.md#キーの差し替え) にあります。`~/.config/shijimi-editor/config.toml` からだけ読みます（プロジェクトの `.shijimi-editor/config.toml` では無効）。

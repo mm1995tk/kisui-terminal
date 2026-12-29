@@ -1,6 +1,6 @@
 # :Command reference
 
-These commands are not typed in the editor: `:` opens nothing, and you operate the editor from the Space menu and the command palette. Use them as the value of a key in `[keys.*]` of `config.toml` (see [Editing (Helix mode)](editing-helix.md)) and with `shj exec`.
+These commands are not typed in the editor: `:` opens nothing, and you operate the editor from the Space menu and the command palette. Use them as the value of a key in `[keys.*]` of `config.toml` (see [Editing (Helix mode)](editing-helix.en.md)) and with `shj exec`.
 
 ## Files and buffers
 
@@ -60,4 +60,4 @@ These commands are not typed in the editor: `:` opens nothing, and you operate t
 | --- | --- |
 | `:theme [name]` | Switch the theme. Without a name, show the list |
 | `:config-reload` | Reload the configuration files |
-| `:trust` (`Space o f`) | Ask whether to trust the folder, also one that opened without asking ([Trusting a folder](config.md#trusting-a-folder)) |
+| `:trust` (`Space o f`) | Ask whether to trust the folder, also one that opened without asking ([Trusting a folder](config.en.md#trusting-a-folder)) |

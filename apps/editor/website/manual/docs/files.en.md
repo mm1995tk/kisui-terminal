@@ -17,7 +17,7 @@
 | `Space b a` | Save to another path |
 | `Space b S` | Save all |
 
-**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. While the editor asks whether to discard the changes, it does not save them; it does once you choose to keep them. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
+**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. While the editor asks whether to discard the changes, it does not save them; it does once you choose to keep them. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.en.md)).
 
 ## File tree
 
@@ -170,4 +170,4 @@ Type text in the replace field and press `Alt+Enter` to run.
 When another process, such as an AI agent, changes a file, shijimi reloads it automatically.
 
 - Files with unsaved edits are not reloaded. Press `Space b r` to reload them.
-- To turn this off, set `watch-files = false` under `[editor]` ([Configuration files](config.md)).
+- To turn this off, set `watch-files = false` under `[editor]` ([Configuration files](config.en.md)).

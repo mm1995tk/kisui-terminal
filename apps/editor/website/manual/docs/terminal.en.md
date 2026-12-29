@@ -48,7 +48,7 @@ When a program in the terminal (Claude Code, tmux and so on) copies with OSC 52,
 
 ## Inside a terminal multiplexer
 
-When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` ([Configuration files](config.md#nightly-build)) and the multiplexer is supported, the terminal commands use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run there, notifies you and restores them. Which multiplexer is used is set by `[terminal]` `multiplexer` (`"auto"` by default, which takes the innermost multiplexer among the parent processes of shijimi; `"none"` always uses the terminal panel). [herdr](https://herdr.dev) (`HERDR_ENV=1`) , tmux 3.1 or later (`TMUX` set) and zellij 0.44 or later (`ZELLIJ` set) and cmux on macOS (`CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) are supported. Without a supported multiplexer, or with `multiplexer = false` or `"none"`, nothing changes. The rest of this section describes herdr, tmux, zellij and cmux; they work the same way except where noted.
+When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` ([Configuration files](config.en.md#nightly-build)) and the multiplexer is supported, the terminal commands use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run there, notifies you and restores them. Which multiplexer is used is set by `[terminal]` `multiplexer` (`"auto"` by default, which takes the innermost multiplexer among the parent processes of shijimi; `"none"` always uses the terminal panel). [herdr](https://herdr.dev) (`HERDR_ENV=1`) , tmux 3.1 or later (`TMUX` set) and zellij 0.44 or later (`ZELLIJ` set) and cmux on macOS (`CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) are supported. Without a supported multiplexer, or with `multiplexer = false` or `"none"`, nothing changes. The rest of this section describes herdr, tmux, zellij and cmux; they work the same way except where noted.
 
 | Method | Action |
 | --- | --- |
@@ -72,6 +72,6 @@ In a terminal of kisui-terminal, shijimi works as it does in any other terminal:
 
 `SHIJIMI_SOCKET` is set in the shell of the terminal panel.
 You can use it to control shijimi from the shell.
-When it is not set, `shj` looks for the running shijimi by itself (see [AI agent integration](agent.md#controlling-shijimi-from-the-shell)).
+When it is not set, `shj` looks for the running shijimi by itself (see [AI agent integration](agent.en.md#controlling-shijimi-from-the-shell)).
 `CLAUDE_CODE_SSE_PORT`, `ENABLE_IDE_INTEGRATION=true` and `FORCE_CODE_TERMINAL=true` are also set, for the Claude Code IDE integration.
-For details, see [AI agent integration](agent.md).
+For details, see [AI agent integration](agent.en.md).

@@ -48,7 +48,7 @@ shijimi が受け取るキーは次のとおりです。
 
 ## ターミナルマルチプレクサの中で
 
-ターミナルマルチプレクサの中で shijimi を動かしていて、`[experimental]` の `multiplexer` が `true`（[設定ファイル](config.md#nightly-版)）で、そのマルチプレクサに対応しているとき、ターミナル系のコマンドはターミナルパネルの代わりにマルチプレクサのペインを使います。ペインの中で動かしたエージェントの状態検出・通知・復元はマルチプレクサに任せられます。どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます（既定は `"auto"` で、shijimi の親プロセスのうち一番内側のマルチプレクサを使います。`"none"` ならいつもターミナルパネルです）。今は [herdr](https://herdr.dev)（`HERDR_ENV=1`）・tmux 3.1 以降（`TMUX` あり）・zellij 0.44 以降（`ZELLIJ` あり）・macOS の cmux（`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）に対応しています。対応するマルチプレクサが無いとき、`multiplexer = false` のとき、`"none"` のときは、今までと変わりません。この節の以降は herdr・tmux・zellij・cmux の説明です。特に書かない限り同じように動きます。
+ターミナルマルチプレクサの中で shijimi を動かしていて、`[experimental]` の `multiplexer` が `true`（[設定ファイル](config.ja.md#nightly-版)）で、そのマルチプレクサに対応しているとき、ターミナル系のコマンドはターミナルパネルの代わりにマルチプレクサのペインを使います。ペインの中で動かしたエージェントの状態検出・通知・復元はマルチプレクサに任せられます。どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます（既定は `"auto"` で、shijimi の親プロセスのうち一番内側のマルチプレクサを使います。`"none"` ならいつもターミナルパネルです）。今は [herdr](https://herdr.dev)（`HERDR_ENV=1`）・tmux 3.1 以降（`TMUX` あり）・zellij 0.44 以降（`ZELLIJ` あり）・macOS の cmux（`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）に対応しています。対応するマルチプレクサが無いとき、`multiplexer = false` のとき、`"none"` のときは、今までと変わりません。この節の以降は herdr・tmux・zellij・cmux の説明です。特に書かない限り同じように動きます。
 
 | 方法 | 動作 |
 | --- | --- |
@@ -72,6 +72,6 @@ kisui-terminal のターミナルの中の shijimi は、ほかのターミナ�
 
 ターミナルパネルのシェルには `SHIJIMI_SOCKET` が設定されます。
 これを使って、シェルから shijimi を操作できます。
-無いときは、`shj` が起動中の shijimi を自分で探します（[AI エージェント連携](agent.md#シェルから-shijimi-を操作する) にあります）。
+無いときは、`shj` が起動中の shijimi を自分で探します（[AI エージェント連携](agent.ja.md#シェルから-shijimi-を操作する) にあります）。
 Claude Code の IDE 連携のために、`CLAUDE_CODE_SSE_PORT`、`ENABLE_IDE_INTEGRATION=true`、`FORCE_CODE_TERMINAL=true` も設定されます。
-詳しくは [AI エージェント連携](agent.md) にあります。
+詳しくは [AI エージェント連携](agent.ja.md) にあります。

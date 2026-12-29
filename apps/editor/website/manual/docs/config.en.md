@@ -12,13 +12,13 @@ They are loaded in the following order. Later ones take precedence.
 
 `~/.config` means `$XDG_CONFIG_HOME` when it is set. It is read from there on every OS, macOS included (not from `~/Library/Application Support`).
 
-- Write language servers in `languages.toml` ([LSP](lsp.md)).
+- Write language servers in `languages.toml` ([LSP](lsp.en.md)).
 - Write everything else in `config.toml` (this page).
 - Press `Space o r` while running to reload them.
 - If a file has a mistake, shijimi-editor does not start. Keys it does not know are only a warning ([If a file has a mistake](#if-a-file-has-a-mistake)).
-- The commands the editor runs are also read only from the user's own folder: `command`, `args` and `environment` of a `[language-server.*]`, `formatter` of a `[[language]]` ([LSP](lsp.md)), and `editor.mermaid-command` ([Preview](preview.md)). A project can still choose which language servers a language uses (`language-servers`) and set a server's `config`.
-- `[pr.hosts]` (the kind of server a host of pull requests is, which chooses the command that runs) is also read only from the user's own folder ([Diff mode](review.md#gitlab-merge-requests)).
-- `config.nix` and `languages.nix` are not read. Write the settings in TOML (with home-manager, in `settings` and `languages`; [Nix and home-manager](nix.md)).
+- The commands the editor runs are also read only from the user's own folder: `command`, `args` and `environment` of a `[language-server.*]`, `formatter` of a `[[language]]` ([LSP](lsp.en.md)), and `editor.mermaid-command` ([Preview](preview.en.md)). A project can still choose which language servers a language uses (`language-servers`) and set a server's `config`.
+- `[pr.hosts]` (the kind of server a host of pull requests is, which chooses the command that runs) is also read only from the user's own folder ([Diff mode](review.en.md#gitlab-merge-requests)).
+- `config.nix` and `languages.nix` are not read. Write the settings in TOML (with home-manager, in `settings` and `languages`; [Nix and home-manager](nix.en.md)).
 
 ## Local files
 
@@ -91,13 +91,13 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 ## Nightly build
 
-`shj-nightly` ([Installation](install.md)) reads `~/.config/shijimi-editor-nightly/` instead of `~/.config/shijimi-editor/`, so the two builds can be set up differently. While `~/.config/shijimi-editor-nightly/` does not exist, it reads `~/.config/shijimi-editor/` instead; create the directory when you want the nightly to have its own settings. The project's `.shijimi-editor/` is the same for both.
+`shj-nightly` ([Installation](install.en.md)) reads `~/.config/shijimi-editor-nightly/` instead of `~/.config/shijimi-editor/`, so the two builds can be set up differently. While `~/.config/shijimi-editor-nightly/` does not exist, it reads `~/.config/shijimi-editor/` instead; create the directory when you want the nightly to have its own settings. The project's `.shijimi-editor/` is the same for both.
 
 `[experimental]` holds features that are being tried out before they reach a release. Its keys default to `true` in the nightly build and to `false` in the stable build. The keys are:
 
 | Key | Meaning |
 | --- | --- |
-| `multiplexer` | Inside a terminal multiplexer, use a pane of it instead of the terminal panel; `[terminal]` `multiplexer` chooses which ([Terminal](terminal.md#inside-a-terminal-multiplexer)). The old name `herdr` is read as the same key |
+| `multiplexer` | Inside a terminal multiplexer, use a pane of it instead of the terminal panel; `[terminal]` `multiplexer` chooses which ([Terminal](terminal.en.md#inside-a-terminal-multiplexer)). The old name `herdr` is read as the same key |
 
 `[terminal]` `multiplexer` chooses the multiplexer whose pane is used while `[experimental]` `multiplexer` is on:
 
@@ -155,17 +155,17 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "non
 | `theme` | Theme | "Themes" on this page |
 | `ui-language` | Language of the UI text (status line, command palette, errors, `shj --help`). `en` (English, default) or `ja` (Japanese). It is not chosen from environment variables such as `LANG`. Other values are ignored and English is used. `Space o r` switches it. Names of operations (the Space menu, the `?` lists, the command palette, key hints, the headings of windows) stay in English in Japanese too | — |
 | `editor.line-number` | How line numbers are shown. `absolute` or `relative`. `\` shows the other way | — |
-| `editor.file-icons` | Icons in the file tree and the title row | [Files and search](files.md) |
-| `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.md) |
-| `editor.watch-files` | Whether to reflect external changes | [Files and search](files.md) |
+| `editor.file-icons` | Icons in the file tree and the title row | [Files and search](files.en.md) |
+| `editor.mermaid-command` | Command that converts mermaid to PNG | [Preview](preview.en.md) |
+| `editor.watch-files` | Whether to reflect external changes | [Files and search](files.en.md) |
 | `editor.indent-guides.render` | Whether to draw indent guides (default true). The guide of the block the cursor is in (the innermost brackets that span lines) is brighter | — |
-| `editor.mouse-hover` | Whether to show hover when the mouse rests on a word | [LSP](lsp.md) |
-| `editor.auto-save.after-delay` | Auto save | [Files and search](files.md) |
+| `editor.mouse-hover` | Whether to show hover when the mouse rests on a word | [LSP](lsp.en.md) |
+| `editor.auto-save.after-delay` | Auto save | [Files and search](files.en.md) |
 | `editor.auto-save.on-switch` | No longer used. It was what `kisui serve` did with a workspace's open files when the workspace switched folders, and `kisui serve` no longer edits files. It is still accepted (`save` or `discard`) so that a file that has it keeps loading, and it is not required when auto save is off | — |
-| `formatter` in `[[language]]` | The formatter command that `Space l f` runs (languages.toml) | [LSP](lsp.md) |
-| `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.md) |
-| `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.md#remapping-keys) |
-| `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, `gitlab.com` is GitLab, `codeberg.org` is Forgejo and `gitea.com` is Gitea, and the others are GitHub | [Diff mode](review.md#gitlab-merge-requests) ([Forgejo and Gitea](review.md#forgejo-and-gitea-pull-requests)) |
+| `formatter` in `[[language]]` | The formatter command that `Space l f` runs (languages.toml) | [LSP](lsp.en.md) |
+| `search.exclude` / `search.include` | Exclude / include for project-wide search | [Files and search](files.en.md) |
+| `[keys.normal]` `[keys.insert]` `[keys.select]` | Remap keys in Helix mode (only in `~/.config/shijimi-editor/`) | [Editing (Helix mode)](editing-helix.en.md#remapping-keys) |
+| `[pr.hosts]` | The kind of server a host of pull requests is: `"gitlab"`, `"forgejo"`, `"gitea"` or `"github"` for a host name of the URL of `origin` (`~/.config/shijimi-editor/` only). Of the hosts not written here, `gitlab.com` is GitLab, `codeberg.org` is Forgejo and `gitea.com` is Gitea, and the others are GitHub | [Diff mode](review.en.md#gitlab-merge-requests) ([Forgejo and Gitea](review.en.md#forgejo-and-gitea-pull-requests)) |
 
 ## Themes
 
@@ -187,4 +187,4 @@ There are three ways to switch.
 
 ## Remapping keys
 
-With `[keys.normal]` `[keys.insert]` `[keys.select]` you can remap keys in Helix mode. The syntax and the list of command names are in [Editing (Helix mode)](editing-helix.md#remapping-keys). They are read only from `~/.config/shijimi-editor/config.toml` (they have no effect in a project's `.shijimi-editor/config.toml`).
+With `[keys.normal]` `[keys.insert]` `[keys.select]` you can remap keys in Helix mode. The syntax and the list of command names are in [Editing (Helix mode)](editing-helix.en.md#remapping-keys). They are read only from `~/.config/shijimi-editor/config.toml` (they have no effect in a project's `.shijimi-editor/config.toml`).

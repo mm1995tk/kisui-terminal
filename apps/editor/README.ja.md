@@ -4,7 +4,7 @@
 
 ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
-ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
+説明書: [日本語](website/manual/docs/index.ja.md) / [英語](website/manual/docs/index.en.md)
 
 ## 機能
 
@@ -57,7 +57,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 "code.example.com" = "forgejo"
 ```
 
-それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](website/manual/docs/review.ja.md#gitlab-のマージリクエスト)、[Forgejo と Gitea](website/manual/docs/review.ja.md#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
@@ -441,7 +441,7 @@ cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも�
 
 ## 説明書とホームページの編集
 
-説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。GitHub Pages では、ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには、`apps/editor/` で次を実行します。
+説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。今はウェブサイトとして公開していません。説明書は GitHub の上で読み、ホームページは、後で kisui-terminal のウェブサイトを作るときの参考に残しています。説明書を手元で確認するには、`apps/editor/` で次を実行します。
 
 ```sh
 pip install -r website/manual/requirements.txt
