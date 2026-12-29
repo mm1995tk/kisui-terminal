@@ -11,10 +11,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
 )
 
 // Reviewing a pull request inside diff mode (base PR): comments on lines,

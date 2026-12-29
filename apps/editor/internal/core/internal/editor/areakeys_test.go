@@ -7,10 +7,10 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears

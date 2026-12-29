@@ -2,7 +2,7 @@
 // pull request is compared with and reviewed: the pull request, its review
 // threads and their comments, the files viewed, and how the local HEAD stands
 // against its head commit. It has none of the connection they come over:
-// port/prhost reads them from GitHub, GitLab and Forgejo and sends them there.
+// external/prhost reads them from GitHub, GitLab and Forgejo and sends them there.
 package prdata
 
 import (
@@ -61,7 +61,7 @@ type Comment struct {
 // Thread is a review thread: comments on a line, a range of lines, or a
 // whole file. Lines says which lines, and of which side of the diff: the
 // pull request's head commit or its base, which number their lines apart.
-// port/prhost reads and writes it through prline too, so a line number is
+// external/prhost reads and writes it through prline too, so a line number is
 // never used without its side.
 type Thread struct {
 	ID       string // the host's own id of the thread

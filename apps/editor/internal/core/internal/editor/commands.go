@@ -10,9 +10,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
 )
 
 // Command is an entry of the command palette: its name, its key and what it

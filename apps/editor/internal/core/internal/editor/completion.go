@@ -5,8 +5,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
 )
 
 // CompletionMsg is the language server's completion list.

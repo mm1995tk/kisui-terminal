@@ -3,7 +3,7 @@ package editor
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 )
 
 // The core answers an Event with Effects and never touches bubbletea.

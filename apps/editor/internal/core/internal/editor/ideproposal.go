@@ -2,8 +2,8 @@ package editor
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
 // The changes Claude Code asks to make (openDiff;

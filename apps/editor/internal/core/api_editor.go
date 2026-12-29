@@ -14,8 +14,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/editor"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
 // The editor itself: the state that decides what is shown.

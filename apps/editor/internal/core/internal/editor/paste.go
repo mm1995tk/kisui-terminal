@@ -5,8 +5,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/clipboard"
 )
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same

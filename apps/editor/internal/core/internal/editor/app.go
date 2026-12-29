@@ -10,6 +10,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
@@ -25,9 +28,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
 )
 
 // State is what decides what is shown: the files, the cursor, the

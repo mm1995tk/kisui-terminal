@@ -12,9 +12,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
 )
 
 type tabKind int

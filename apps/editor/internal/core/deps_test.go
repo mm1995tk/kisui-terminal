@@ -20,10 +20,10 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
 //	internal/core/internal/editor   the editor itself (State): connects the parts
 //	internal/core/internal/feature  one package for each feature
-//	internal/core/internal/port     the connections to the outside
+//	internal/core/internal/external the connections to the outside
 //	internal/core/internal/base     what the others share
 //
-// editor may import all below it. feature and port may import base, and neither
+// editor may import all below it. feature and external may import base, and neither
 // the other nor one another.
 
 // inCore reports whether pkg is core or lies under it. The rest of internal/ is
@@ -70,8 +70,8 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 }
 
 // layerOf is the layer a package of core is in and its name there, with the
-// packages under it counted as the package itself (port/prhost/glabfake is
-// port, prhost). The name is "" for editor, which is one package, and the layer
+// packages under it counted as the package itself (external/prhost/glabfake is
+// external, prhost). The name is "" for editor, which is one package, and the layer
 // is "" for core and what is in no layer.
 func layerOf(pkg string) (layer, name string) {
 	rest, ok := strings.CutPrefix(pkg, "internal/core/internal/")
@@ -84,23 +84,23 @@ func layerOf(pkg string) (layer, name string) {
 }
 
 // Every package under internal/core/internal is in a layer and imports only what its
-// layer may, in its tests too. The tests of port may also use the fakes there.
+// layer may, in its tests too. The tests of external may also use the fakes there.
 // What lies under a package of a layer is a fake of it, so that nothing else
 // passes for a part of that package.
 func TestLayersOfCore(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "./...") {
 		layer, name := layerOf(pkg)
 		switch layer {
-		case "feature", "port", "base":
+		case "feature", "external", "base":
 		case "editor":
 			if name != "" {
 				t.Errorf("%s: internal/core/internal/editor is one package", pkg)
 			}
 			continue // it may import every layer
 		case "":
-			continue // TestOnlyCoreImportsPort
+			continue // TestOnlyCoreImportsExternal
 		default:
-			t.Errorf("%s is in no layer: put it in internal/core/internal/editor, or under feature, port or base", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/editor, or under feature, external or base", pkg)
 			continue
 		}
 		if pkg != "internal/core/internal/"+layer+"/"+name && !isTestHelper(pkg) {
@@ -109,7 +109,7 @@ func TestLayersOfCore(t *testing.T) {
 		for _, imp := range imports {
 			impLayer, impName := layerOf(imp)
 			same := impLayer == layer && impName == name
-			fake := layer == "port" && impLayer == "port" && isTestHelper(imp)
+			fake := layer == "external" && impLayer == "external" && isTestHelper(imp)
 			if same || impLayer == "base" || fake {
 				continue
 			}
@@ -118,16 +118,16 @@ func TestLayersOfCore(t *testing.T) {
 	}
 }
 
-// Outside port itself only the editor, and core for the names it gives, import
+// Outside external itself only the editor, and core for the names it gives, import
 // the connections to the outside, and only tests of the editor use their fakes
 // (TestOnlyTestsImportTestHelpers).
-func TestOnlyCoreImportsPort(t *testing.T) {
+func TestOnlyCoreImportsExternal(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../../...") {
-		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "editor" || layer == "port" {
+		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "editor" || layer == "external" {
 			continue
 		}
 		for _, imp := range imports {
-			if layer, _ := layerOf(imp); layer == "port" {
+			if layer, _ := layerOf(imp); layer == "external" {
 				t.Errorf("%s imports %s: only the editor connects the parts to the outside", pkg, imp)
 			}
 		}

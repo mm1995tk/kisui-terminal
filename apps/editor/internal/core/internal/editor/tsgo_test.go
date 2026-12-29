@@ -21,11 +21,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 )
 
 // fakeLSP stands for PATH, `tsc --version` and the language servers in the
-// tests of tsgo (internal/core/internal/port/lsp/tsgo.go) in the editor. Its servers are goroutines that answer initialize and
+// tests of tsgo (internal/core/internal/external/lsp/tsgo.go) in the editor. Its servers are goroutines that answer initialize and
 // note the documents they are told about.
 type fakeLSP struct {
 	path     map[string]string // the commands on PATH: name -> path

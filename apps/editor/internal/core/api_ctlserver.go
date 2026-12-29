@@ -2,7 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ctlserver"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ctlserver"
 )
 
 // CtlServer is the control socket.

@@ -1,6 +1,6 @@
 // Package lspdata is the values the language servers and the editor speak of
 // (the Language Server Protocol's positions, diagnostics, completion items,
-// edits), without the connection they come over: port/lsp reads them from the
+// edits), without the connection they come over: external/lsp reads them from the
 // servers and feature/lspui shows them.
 package lspdata
 
