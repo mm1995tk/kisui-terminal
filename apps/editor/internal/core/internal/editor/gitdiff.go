@@ -16,8 +16,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
 )
@@ -50,7 +50,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			}
 			a.Follow = true
 		case gitdiff.Crossed:
-			a.Helix.Mode = helix.Normal
+			a.EditKeys.Mode = editkeys.Normal
 			a.LspUI.Comp = nil
 			a.Follow = true
 		case gitdiff.Follow:
@@ -411,7 +411,7 @@ func (a *State) showFirstChange(t *Tab) {
 
 func (a *State) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()
-	if a.Helix.InSpaceTree() {
+	if a.EditKeys.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	effs, _ := a.areaKey(AreaChanges, key)

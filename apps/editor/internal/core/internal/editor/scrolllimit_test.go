@@ -101,14 +101,14 @@ var scrollRoutes = []struct {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.Helix.Hold.Seq})
+			a.Update(HoldScrollTick{Seq: a.EditKeys.Hold.Seq})
 		}
 	}},
 	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.Helix.Hold.Seq})
+			a.Update(HoldScrollTick{Seq: a.EditKeys.Hold.Seq})
 		}
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *Tab) {

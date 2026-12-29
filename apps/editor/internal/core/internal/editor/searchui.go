@@ -46,9 +46,9 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 		h := c.Hit // the file may have changed since it was found
 		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
 		h.Start = min(h.Start, h.End)
-		a.Helix.Reach(t.Buf, h)
-		a.Helix.SearchFor(match.New(c.Cond), false)
-		a.edited(t, a.Helix.Found(t.Buf))
+		a.EditKeys.Reach(t.Buf, h)
+		a.EditKeys.SearchFor(match.New(c.Cond), false)
+		a.edited(t, a.EditKeys.Found(t.Buf))
 	}
 	a.Follow = true
 	return a.SetFocus(FocusEditor)

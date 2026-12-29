@@ -73,7 +73,7 @@ var (
 	spaceRow = keyNode{
 		key:   "space",
 		label: "areakey.space",
-		run:   func(a *State) []Effect { a.Helix.Pending = " "; return nil },
+		run:   func(a *State) []Effect { a.EditKeys.Pending = " "; return nil },
 		also:  nil,
 		when:  0,
 		ok:    nil,
@@ -974,7 +974,7 @@ func (a *State) activeArea() Area {
 // opened it no longer has the keys.
 func (a *State) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	ar := a.activeArea()
-	if a.keyHelp == AreaNone || a.keyHelp != ar || a.Helix.InSpaceTree() {
+	if a.keyHelp == AreaNone || a.keyHelp != ar || a.EditKeys.InSpaceTree() {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true

@@ -93,7 +93,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 	check = func(path []string, rows []keyNode) {
 		a.SpaceMode(path...)
 		shown := menuKeys(a)
-		a.Helix.Pending = ""
+		a.EditKeys.Pending = ""
 		for _, k := range shown {
 			if findKeyNode(rows, k) == nil {
 				t.Errorf("Space %v: the guide shows %q, which is not in the table", path, k)
@@ -110,8 +110,8 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 				continue
 			}
 			before, focus, side := a.CurText().Buf.Text(), a.Focus, a.SideShown()
-			if effs := a.SpaceMode(append(slices.Clone(path), k)...); len(effs) != 0 || a.Helix.Pending != "" {
-				t.Errorf("Space %v %s: not in the table but did %v (pending %q)", path, k, effs, a.Helix.Pending)
+			if effs := a.SpaceMode(append(slices.Clone(path), k)...); len(effs) != 0 || a.EditKeys.Pending != "" {
+				t.Errorf("Space %v %s: not in the table but did %v (pending %q)", path, k, effs, a.EditKeys.Pending)
 			}
 			if a.CurText() == nil || a.CurText().Buf.Text() != before || a.Focus != focus || a.SideShown() != side || front.exited {
 				t.Errorf("Space %v %s: not in the table but changed something", path, k)
@@ -121,10 +121,10 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 			n := &rows[i]
 			if n.rows != nil && a.usable(n) {
 				a.SpaceMode(append(slices.Clone(path), n.key)...)
-				if a.Helix.Pending != spaceGroupPending(n.key) {
-					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.key, a.Helix.Pending)
+				if a.EditKeys.Pending != spaceGroupPending(n.key) {
+					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.key, a.EditKeys.Pending)
 				}
-				a.Helix.Pending = ""
+				a.EditKeys.Pending = ""
 				check(append(slices.Clone(path), n.key), n.rows)
 			}
 		}
@@ -202,7 +202,7 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Helix.Pending = " "
+	a.EditKeys.Pending = " "
 	got := menuKeys(a)
 	for _, k := range []string{"f", "/", "e", "t", "a", "i", "g", "w", "?"} {
 		if slices.Contains(got, k) {
@@ -214,7 +214,7 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 			t.Errorf("single-file mode lacks Space %s", k)
 		}
 	}
-	a.Helix.Pending = ""
+	a.EditKeys.Pending = ""
 	if a.SpaceMode("e"); a.Focus == FocusExplorer {
 		t.Error("Space e ran in single-file mode")
 	}

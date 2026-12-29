@@ -95,7 +95,7 @@ func (a *State) insertCompletion(in lspui.Insert) {
 		a.snip.Start(b, start, in.Text)
 		return
 	}
-	a.Helix.InsertCompletion(b, start, in.Text)
+	a.EditKeys.InsertCompletion(b, start, in.Text)
 }
 
 // CloseCompletion closes the completion popup.

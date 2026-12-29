@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // MinSplitW is the narrowest editor area that is split: two panes of at
@@ -77,7 +77,7 @@ func (a *State) focusOtherPane() []Effect {
 // paneChanged follows when the focused pane shows another file.
 func (a *State) paneChanged() {
 	a.Follow = true
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	a.LspUI.Comp = nil
 }
 

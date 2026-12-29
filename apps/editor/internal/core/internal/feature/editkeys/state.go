@@ -1,8 +1,8 @@
-// Package helix is the modal editing, after Helix: the modes, the keys typed of
+// Package editkeys is the modal editing, after Helix: the modes, the keys typed of
 // a command not finished yet, which command a key runs, and the commands that
 // edit and move in a buffer. What a key asks of the rest of the editor it gives
 // back as Outcomes.
-package helix
+package editkeys
 
 import (
 	"strings"

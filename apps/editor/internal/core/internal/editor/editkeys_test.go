@@ -10,7 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 func pressKeys(a *State, ks ...string) {
@@ -145,7 +145,7 @@ func TestGroupedRunes(t *testing.T) {
 	}
 }
 
-func TestHelixSelectRegex(t *testing.T) {
+func TestEditKeysSelectRegex(t *testing.T) {
 	a := newCoreWithText(t, "a1 b2\nc3\n")
 	b := a.CurText().Buf
 	pressKeys(a, "%", "s")
@@ -235,8 +235,8 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	a.showInPane(a.Tabs.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
-	if a.CurText().Buf.Path != other || a.Helix.Mode != helix.Insert {
-		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.Helix.Mode)
+	if a.CurText().Buf.Path != other || a.EditKeys.Mode != editkeys.Insert {
+		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.EditKeys.Mode)
 	}
 	pressKeys(a, "y", "esc")
 	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
@@ -257,8 +257,8 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	pressKeys(a, "n", "esc")
 	a.ExecCommand("w")
 	pressKeys(a, ".")
-	if a.CurText() != nil || a.Helix.Mode != helix.Normal {
-		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.Helix.Mode)
+	if a.CurText() != nil || a.EditKeys.Mode != editkeys.Normal {
+		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.EditKeys.Mode)
 	}
 	a.OpenFile(path)
 	a.SetFocus(FocusEditor)
@@ -294,10 +294,10 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 }
 
 // What a key of the modal editing says goes to the status line.
-func TestHelixSaysOnTheStatusLine(t *testing.T) {
+func TestEditKeysSaysOnTheStatusLine(t *testing.T) {
 	a := newCoreWithText(t, "foo\n")
 	pressKeys(a, "m", "i", "[")
-	if a.Status.Msg.Key != "helix.notfoundc" {
+	if a.Status.Msg.Key != "editkeys.notfoundc" {
 		t.Errorf("status = %+v", a.Status)
 	}
 }

@@ -1,4 +1,4 @@
-package helix
+package editkeys
 
 import (
 	"regexp"
@@ -33,9 +33,9 @@ func (s *State) Lit(b *buffer.Buffer) *match.Search {
 func (s *State) Found(b *buffer.Buffer) []Outcome {
 	s.lit = lit{doc: b.Doc, ver: b.Version}
 	if at := s.Search.Selected(b); at >= 0 {
-		return said(msg.T("helix.found", s.Search.Cond.Text, at+1, len(s.Search.Hits(b))))
+		return said(msg.T("editkeys.found", s.Search.Cond.Text, at+1, len(s.Search.Hits(b))))
 	}
-	return said(msg.T("helix.search", s.Search.Cond.Text))
+	return said(msg.T("editkeys.search", s.Search.Cond.Text))
 }
 
 // Next goes to the next match in b of the last search, or with opposite to the
@@ -80,5 +80,5 @@ func (s *State) SelectMatches(b *buffer.Buffer, pattern string) []Outcome {
 		return failed(err)
 	}
 	s.Mode = Normal
-	return []Outcome{Follow{Cursor: true}, Notice{Msg: msg.T("helix.cursors", len(b.Extra())+1), Bad: false}}
+	return []Outcome{Follow{Cursor: true}, Notice{Msg: msg.T("editkeys.cursors", len(b.Extra())+1), Bad: false}}
 }

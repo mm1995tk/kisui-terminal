@@ -10,8 +10,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 )
 
 // The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
@@ -25,10 +25,10 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	}
 	a.Focus = FocusEditor
 	text := ""
-	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.Helix.Mode == helix.Insert {
+	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.EditKeys.Mode == editkeys.Insert {
 		text = t.Buf.SelectedText()
 	}
-	a.Find.Show(t.Buf, text, backward, a.Helix.Search)
+	a.Find.Show(t.Buf, text, backward, a.EditKeys.Search)
 	return nil
 }
 
@@ -91,12 +91,12 @@ func (a *State) found(t *Tab, outcomes []find.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case find.Reached:
-			a.Helix.Reach(t.Buf, o.Hit)
+			a.EditKeys.Reach(t.Buf, o.Hit)
 			a.showHit(t, o.Hit.Row)
 		case find.Decided:
 			a.pushJumpFrom(t, o.From)
-			a.Helix.SearchFor(o.Search, o.Backward)
-			effs = append(effs, a.edited(t, a.Helix.Found(t.Buf))...)
+			a.EditKeys.SearchFor(o.Search, o.Backward)
+			effs = append(effs, a.edited(t, a.EditKeys.Found(t.Buf))...)
 		}
 	}
 	return effs
@@ -156,7 +156,7 @@ func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
 	at := -1
 	if a.Find.Open {
 		s, at = a.Find.Search, a.Find.At
-	} else if s = a.Helix.Lit(t.Buf); s != nil {
+	} else if s = a.EditKeys.Lit(t.Buf); s != nil {
 		at = s.Selected(t.Buf)
 	}
 	from, to := len(t.Buf.Lines), 0

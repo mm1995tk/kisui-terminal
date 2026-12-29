@@ -210,7 +210,7 @@ func TestMouseHoverPopupDoesNotTakeKeys(t *testing.T) {
 	if a.core.LspUI.Hover.Text != "" || a.core.LspUI.Hover.At != nil {
 		t.Fatal("a pointer popup should close on any key")
 	}
-	if a.core.Helix.Register == "text" {
+	if a.core.EditKeys.Register == "text" {
 		t.Fatal("y must not copy the pointer popup")
 	}
 	// A popup opened from the keyboard keeps its key handling.

@@ -7,42 +7,42 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 )
 
-// The modal editing (internal/core/internal/feature/helix) in the editor: what it is
+// The modal editing (internal/core/internal/feature/editkeys) in the editor: what it is
 // told, and what the editor does about what a key asked for.
 
-// HandleHelixKey implements Helix-style modal editing for text tabs. The key acts
+// HandleEditKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *State) HandleHelixKey(t *Tab, in keys.Key) []Effect {
+func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.Helix.Mode = helix.Normal // e.g. after switching back to this tab from insert mode
+		a.EditKeys.Mode = editkeys.Normal // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
-			a.Helix.Forget()
+			a.EditKeys.Forget()
 			a.Status.InfoText(msg.T("app.fullpreview"))
 			return nil
 		}
 	}
-	return a.edited(t, a.Helix.Key(in, a.shownText(t)))
+	return a.edited(t, a.EditKeys.Key(in, a.shownText(t)))
 }
 
 // fullPreviewKey reports whether a key may run while the Markdown preview
 // fills the editor area.
 func (a *State) fullPreviewKey(key string) bool {
-	if a.Helix.InSpaceTree() {
+	if a.EditKeys.InSpaceTree() {
 		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
-	return a.Helix.WithoutText(key)
+	return a.EditKeys.WithoutText(key)
 }
 
 // shownText is the text of t as the keys of the editor need to know it.
-func (a *State) shownText(t *Tab) helix.Shown {
-	return helix.Shown{
+func (a *State) shownText(t *Tab) editkeys.Shown {
+	return editkeys.Shown{
 		Buf:      t.Buf,
 		Rows:     a.EditRows(),
 		Page:     a.PageSize(),
@@ -55,105 +55,105 @@ func (a *State) shownText(t *Tab) helix.Shown {
 func (a *State) PageSize() int { return max(1, a.EditRows()-2) }
 
 // edited does what the outcomes of the modal editing in t ask of the editor.
-func (a *State) edited(t *Tab, outcomes []helix.Outcome) []Effect {
+func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 	var effs []Effect
 	for len(outcomes) > 0 {
 		o := outcomes[0]
 		outcomes = outcomes[1:]
 		t = a.sameSide(t)
 		switch o := o.(type) {
-		case helix.Follow:
+		case editkeys.Follow:
 			a.Follow = o.Cursor
-		case helix.Notice:
+		case editkeys.Notice:
 			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
-		case helix.Leap:
+		case editkeys.Leap:
 			a.pushJumpFrom(t, o.From)
-		case helix.Copied:
+		case editkeys.Copied:
 			a.keepYank(t, o.Text, o.At)
 			a.copyOnly(o.Text)
-		case helix.Yanked:
+		case editkeys.Yanked:
 			a.keepYank(t, o.Text, o.At)
-		case helix.Do:
-			effs = append(effs, a.helixCommand(t, o.What)...)
-		case helix.Leaf:
+		case editkeys.Do:
+			effs = append(effs, a.editCommand(t, o.What)...)
+		case editkeys.Leaf:
 			effs = append(effs, spaceCommands[o.Name](a)...)
 			t = a.Cur()
-		case helix.Ex:
+		case editkeys.Ex:
 			effs = append(effs, a.ExecCommand(o.Line)...)
-		case helix.SpaceKey:
+		case editkeys.SpaceKey:
 			effs = append(effs, a.spaceKey(o.Key)...)
 			t = a.Cur()
-		case helix.Prompt:
+		case editkeys.Prompt:
 			effs = append(effs, a.openCmdLine(o.Kind)...)
-		case helix.Typed:
+		case editkeys.Typed:
 			asked := a.afterTyping(t, o.Rune)
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
-		case helix.Erased:
+		case editkeys.Erased:
 			a.LspUI.CompletionErased()
-		case helix.EndCompletion:
+		case editkeys.EndCompletion:
 			a.LspUI.Comp = nil
-		case helix.Record:
-			a.Helix.Record(o)
-		case helix.PlayOn:
+		case editkeys.Record:
+			a.EditKeys.Record(o)
+		case editkeys.PlayOn:
 			// a loop, not a call for each step: there are as many as keys typed
-			var on helix.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
+			var on editkeys.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
 			if t.IsText() {
 				on = a.shownText(t)
 			}
-			outcomes = append(a.Helix.PlayOn(on), outcomes...)
-		case helix.HalfPage:
+			outcomes = append(a.EditKeys.PlayOn(on), outcomes...)
+		case editkeys.HalfPage:
 			a.halfPage(t, o)
-		case helix.ScrollLine:
-			effs = append(effs, a.edited(t, a.Helix.Hold.Scrolled(a.scrollLine(t, o)))...)
-		case helix.NextLine:
+		case editkeys.ScrollLine:
+			effs = append(effs, a.edited(t, a.EditKeys.Hold.Scrolled(a.scrollLine(t, o)))...)
+		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
 	}
 	return effs
 }
 
-// helixCommand runs a command that a key of the modal editing in t asked for.
-func (a *State) helixCommand(t *Tab, c helix.Command) []Effect {
+// editCommand runs a command that a key of the modal editing in t asked for.
+func (a *State) editCommand(t *Tab, c editkeys.Command) []Effect {
 	switch c {
-	case helix.Hover:
+	case editkeys.Hover:
 		return a.hover(t)
-	case helix.Definition:
+	case editkeys.Definition:
 		return a.gotoDefinition(t)
-	case helix.References:
+	case editkeys.References:
 		return a.references(t)
-	case helix.Complete:
+	case editkeys.Complete:
 		return a.completion(t)
-	case helix.Rename:
+	case editkeys.Rename:
 		return a.rename(t)
-	case helix.NextDiagnostic:
+	case editkeys.NextDiagnostic:
 		return a.gotoDiagnostic(t, 1)
-	case helix.PrevDiagnostic:
+	case editkeys.PrevDiagnostic:
 		return a.gotoDiagnostic(t, -1)
-	case helix.NextMark:
+	case editkeys.NextMark:
 		return a.gotoMark(t, 1)
-	case helix.PrevMark:
+	case editkeys.PrevMark:
 		return a.gotoMark(t, -1)
-	case helix.JumpBackward:
+	case editkeys.JumpBackward:
 		return a.jumpMove(t, -1)
-	case helix.JumpForward:
+	case editkeys.JumpForward:
 		return a.jumpMove(t, 1)
-	case helix.LastFile:
+	case editkeys.LastFile:
 		a.SwitchLast(t)
-	case helix.ToggleComment:
+	case editkeys.ToggleComment:
 		a.toggleComment(t)
-	case helix.ScrollLeft:
+	case editkeys.ScrollLeft:
 		a.scrollHalfScreen(t, -1)
-	case helix.ScrollRight:
+	case editkeys.ScrollRight:
 		a.scrollHalfScreen(t, 1)
-	case helix.FlipLineNumbers:
+	case editkeys.FlipLineNumbers:
 		a.flipLineNumbers()
-	case helix.Find:
+	case editkeys.Find:
 		return a.OpenFind(t, false)
-	case helix.FindBackward:
+	case editkeys.FindBackward:
 		return a.OpenFind(t, true)
-	case helix.PasteClipboard:
+	case editkeys.PasteClipboard:
 		if s := a.pasteText(); s != "" {
 			t.Buf.InsertBlock(s)
 		}
@@ -164,7 +164,7 @@ func (a *State) helixCommand(t *Tab, c helix.Command) []Effect {
 // loadKeymap builds the keymap from the configuration and reports problems
 // in the status line.
 func (a *State) loadKeymap() {
-	w := a.Helix.Bind(a.Cfg.Keys, isSpaceCommand)
+	w := a.EditKeys.Bind(a.Cfg.Keys, isSpaceCommand)
 	if len(w) == 0 {
 		return
 	}
@@ -204,7 +204,7 @@ func (a *State) BufferPicker() []Effect {
 			About:  a.aboutTab(t),
 		}
 	}
-	return a.Pal.Pick(msg.T("helix.buffers"), items, func(i int) []Effect {
+	return a.Pal.Pick(msg.T("editkeys.buffers"), items, func(i int) []Effect {
 		a.pushJump()
 		a.showInPane(tabs[i])
 		return a.SetFocus(FocusEditor)

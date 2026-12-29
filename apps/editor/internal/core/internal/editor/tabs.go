@@ -9,7 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // Cur is the tab shown in the focused pane, or nil when there is none: the
@@ -32,7 +32,7 @@ func (a *State) CurText() *Tab {
 func (a *State) addTab(t *Tab) {
 	a.Tabs.Add(t)
 	a.Follow = true
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
@@ -158,7 +158,7 @@ func (a *State) closeTab(t *Tab) []Effect {
 	a.release(t)
 	a.Tabs.Close(t)
 	a.LspUI.Comp = nil
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	if a.single {
 		return a.Quit()
 	}
@@ -188,7 +188,7 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 		a.release(t)
 	}
 	a.LspUI.Comp = nil
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
 		a.Focus = FocusExplorer
 	}

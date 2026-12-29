@@ -65,7 +65,7 @@ var operationNameKeys = []string{
 	"ctx.diagnostics",
 	"symui.title",
 	"theme.title",
-	"helix.buffers",
+	"editkeys.buffers",
 	"yank.title",
 	"yank.keys",
 	"yank.keys.scroll",

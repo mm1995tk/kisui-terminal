@@ -10,8 +10,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
 )
 
@@ -104,7 +104,7 @@ func TestSearchInATextGotShorter(t *testing.T) {
 	b.Version++
 	b.Cur = b.ClampPos(b.Cur)
 	pressKeys(a, "enter", "esc", "x", "y")
-	if got := a.Helix.Register; got != "one" {
+	if got := a.EditKeys.Register; got != "one" {
 		t.Errorf("x y after the search copied %q", got)
 	}
 }
@@ -238,18 +238,18 @@ func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 	} {
 		before := side.Buf.Text()
 		side.Buf.SelectRange(buffer.Pos{Row: 1, Col: 0}, buffer.Pos{Row: 1, Col: 3})
-		a.Helix.Register = "kept"
+		a.EditKeys.Register = "kept"
 		a.Status.Clear()
 		pressKeys(a, ks...)
 		what := strings.Join(ks, " ")
 		if got := tt(a.Status.Msg); !a.Status.Err || got != why {
 			t.Errorf("%s: the status line says %q, want %q", what, got, why)
 		}
-		if a.Helix.Mode != helix.Normal || a.Pal.Open {
-			t.Errorf("%s: mode %v, a list open: %v", what, a.Helix.Mode, a.Pal.Open)
+		if a.EditKeys.Mode != editkeys.Normal || a.Pal.Open {
+			t.Errorf("%s: mode %v, a list open: %v", what, a.EditKeys.Mode, a.Pal.Open)
 		}
-		if a.Helix.Register != "kept" {
-			t.Errorf("%s: the register holds %q", what, a.Helix.Register)
+		if a.EditKeys.Register != "kept" {
+			t.Errorf("%s: the register holds %q", what, a.EditKeys.Register)
 		}
 		if side.Buf.SelectedText() != "lin" || side.Buf.Text() != before {
 			t.Errorf("%s: %q is selected of %q", what, side.Buf.SelectedText(), side.Buf.Text())

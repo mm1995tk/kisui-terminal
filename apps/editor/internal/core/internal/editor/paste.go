@@ -5,7 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/clipboard"
 )
 
@@ -49,14 +49,14 @@ func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || a.Helix.Mode != helix.Insert {
+	if t.Buf.Refuse() || a.EditKeys.Mode != editkeys.Insert {
 		return nil
 	}
 	if a.FullPreview(t) {
 		a.Status.InfoText(msg.T("app.fullpreview"))
 		return nil
 	}
-	return a.edited(t, helix.Paste(t.Buf, in.Content))
+	return a.edited(t, editkeys.Paste(t.Buf, in.Content))
 }
 
 // pasted is in as a one-line field takes it: Ctrl+V becomes a paste of the
@@ -74,5 +74,5 @@ func (a *State) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.Helix.Register
+	return a.EditKeys.Register
 }

@@ -73,7 +73,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		}}
 	for _, mode := range []core.EditMode{core.ModeNormal, core.ModeInsert} {
 		a, _ := newSingleApp(t, "a.txt", "hello\n")
-		a.core.Helix.Mode = mode
+		a.core.EditKeys.Mode = mode
 		for _, k := range keys {
 			a.core.HandleKey(k)
 			if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || len(a.core.Tabs.All()) != 1 || a.core.Focus != core.FocusEditor {

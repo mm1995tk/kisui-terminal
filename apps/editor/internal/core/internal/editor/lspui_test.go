@@ -10,7 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp/lsptest"
 )
@@ -21,7 +21,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 	t.Helper()
 	a := newCoreWithText(t, "")
 	a.Focus = FocusEditor
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	b := a.CurText().Buf
 	b.Insert(text)
 	a.HandleEvent(CompletionMsg{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{

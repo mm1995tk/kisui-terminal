@@ -135,7 +135,7 @@ func (a *State) ReviewCommand(key string) []Effect {
 
 // ReviewKey runs Space v <key>.
 func (a *State) ReviewKey(key string) []Effect {
-	a.Helix.Pending = spaceGroupPending("v")
+	a.EditKeys.Pending = spaceGroupPending("v")
 	return a.spaceKey(key)
 }
 

@@ -63,7 +63,7 @@ func IconFor(n *explorer.Node) explorer.Icon { return explorer.IconFor(n, theme.
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 	key := in.String()
-	if a.Helix.InSpaceTree() {
+	if a.EditKeys.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	effs, _ := a.areaKey(AreaTree, key)

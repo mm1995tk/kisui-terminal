@@ -242,7 +242,7 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 153))
 	a.ShowSide(false)
 	a.core.SetFocus(core.FocusEditor)
-	a.core.Helix.Mode = core.ModeInsert
+	a.core.EditKeys.Mode = core.ModeInsert
 	tb := a.core.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Md.Mode = core.PreviewSplit

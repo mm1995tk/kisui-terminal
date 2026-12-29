@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // StatusMsg is the message of the status line, and whether it is an error.
@@ -146,13 +146,13 @@ func (a *State) StatusShown() StatusShown {
 }
 
 // modeStyleName is the name of the color of the mode m in the status line.
-func modeStyleName(m helix.Mode) style.Style {
+func modeStyleName(m editkeys.Mode) style.Style {
 	switch m {
-	case helix.Insert:
+	case editkeys.Insert:
 		return style.StyleModeInsert
-	case helix.Select:
+	case editkeys.Select:
 		return style.StyleModeSelect
-	case helix.Normal:
+	case editkeys.Normal:
 		// handled after the switch
 	}
 	return style.StyleModeNormal
@@ -164,11 +164,11 @@ func (a *State) statusMode() (mode string, st style.Style, pending string) {
 	if a.Focus != FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
-	pending = a.Helix.Pending
+	pending = a.EditKeys.Pending
 	if pending == " " {
 		pending = "space"
 	}
-	return a.Helix.Mode.Label(), modeStyleName(a.Helix.Mode), pending
+	return a.EditKeys.Mode.Label(), modeStyleName(a.EditKeys.Mode), pending
 }
 
 // statusPane is the name of the area other than the editor that has the keys.

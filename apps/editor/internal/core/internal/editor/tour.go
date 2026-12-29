@@ -4,7 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // tour.go is the tour of an agent (shj tour, #698): the places it wants the
@@ -54,7 +54,7 @@ func (a *State) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d)
 // begun and the find box closed.
 func (a *State) tourHasKeys() bool {
 	return a.Agent.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
-		a.Helix.Mode == helix.Normal && !a.Helix.Begun() && !a.Find.Open
+		a.EditKeys.Mode == editkeys.Normal && !a.EditKeys.Begun() && !a.Find.Open
 }
 
 // lockForTour makes the open files refuse edits while there is a tour: its stops

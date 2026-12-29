@@ -228,7 +228,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:
-		return a.edited(a.Cur(), a.Helix.Hold.Tick(ev.Seq))
+		return a.edited(a.Cur(), a.EditKeys.Hold.Tick(ev.Seq))
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:

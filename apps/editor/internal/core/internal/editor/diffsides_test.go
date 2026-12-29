@@ -8,8 +8,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 )
 
@@ -284,13 +284,13 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 func TestHeadCannotBeEdited(t *testing.T) {
 	a, _ := sidesApp(t)
 	pressKeys(a, "i")
-	if a.Helix.Mode != helix.Insert {
+	if a.EditKeys.Mode != editkeys.Insert {
 		t.Fatal("setup: i does not begin to insert in the working tree")
 	}
 	a.Apply(func() []Effect { return a.CycleSides() })
 	loadSides(a)
-	if !a.Cur().ReadOnlyShown() || a.Helix.Mode != helix.Normal {
-		t.Fatalf("HEAD shown: %v, mode %v", a.Cur().ReadOnlyShown(), a.Helix.Mode)
+	if !a.Cur().ReadOnlyShown() || a.EditKeys.Mode != editkeys.Normal {
+		t.Fatalf("HEAD shown: %v, mode %v", a.Cur().ReadOnlyShown(), a.EditKeys.Mode)
 	}
 	file := a.curTab().Buf.Text()
 	checkRefused(t, a, a.Cur(), "gd.readonly()")

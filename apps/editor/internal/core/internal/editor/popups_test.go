@@ -20,7 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -88,7 +88,7 @@ func popupCore(t *testing.T) *State {
 	}
 	a, _ := newTestCore(t, dir, file, 100, 30)
 	resized(a, 100, 30)
-	a.Focus, a.Helix.Mode = FocusEditor, helix.Insert
+	a.Focus, a.EditKeys.Mode = FocusEditor, editkeys.Insert
 	return a
 }
 
@@ -124,7 +124,7 @@ func openers() map[view.PopupName]func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
 			a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 		},
-		view.PopupMenu: func(a *State) { a.Helix.Mode, a.Helix.Pending = helix.Normal, " " },
+		view.PopupMenu: func(a *State) { a.EditKeys.Mode, a.EditKeys.Pending = editkeys.Normal, " " },
 		view.PopupPalette: func(a *State) {
 			a.Pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
 			a.fitPalette()
@@ -151,7 +151,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.Trust.AskForPR()
 		},
 		view.PopupCmdline: func(a *State) {
-			a.Helix.Mode = helix.Normal
+			a.EditKeys.Mode = editkeys.Normal
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
@@ -616,7 +616,7 @@ func TestStatusShown(t *testing.T) {
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)
 	}
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	pressKeys(a, " ")
 	if s = a.StatusShown(); s.Pending != "Space" {
 		t.Errorf("pending = %q", s.Pending)

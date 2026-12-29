@@ -55,7 +55,7 @@ func (a *State) handle(msg any) []Effect {
 	case RestartReported:
 		a.restarts = msg.On
 	case KeyReleased:
-		a.Helix.Hold.Released(msg.Key)
+		a.EditKeys.Hold.Released(msg.Key)
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
@@ -72,7 +72,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
 		a.Previews.DropSel()
-		a.Helix.Hold.Pressed(msg) // another key ends the scroll
+		a.EditKeys.Hold.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
 		a.LspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
@@ -247,12 +247,12 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	t := a.Cur()
 	if t == nil {
 		// The first screen: its keys are those of the Space tree.
-		if a.Helix.InSpaceTree() {
+		if a.EditKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
 		switch key {
 		case "space":
-			a.Helix.Pending = " "
+			a.EditKeys.Pending = " "
 		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
@@ -261,14 +261,14 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	}
 	switch t.Kind() {
 	case TabImage:
-		if a.Helix.InSpaceTree() {
+		if a.EditKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
 		switch key {
 		case "q", "esc":
 			return a.CloseTab(true)
 		case "space":
-			a.Helix.Pending = " "
+			a.EditKeys.Pending = " "
 		}
 		return nil
 	case TabText:
@@ -284,5 +284,5 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.HandleHelixKey(t, in) })
+	return a.onSide(func(t *Tab) []Effect { return a.HandleEditKey(t, in) })
 }

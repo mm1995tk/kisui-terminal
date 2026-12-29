@@ -8,7 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // field.go is the editor as an input field of another App (docs/design/gui-screen.md,
@@ -85,7 +85,7 @@ func (a *State) StartField(text string) {
 	}
 	a.addTab(t)
 	if text == "" {
-		a.Helix.Mode = helix.Insert
+		a.EditKeys.Mode = editkeys.Insert
 	}
 }
 
@@ -120,10 +120,10 @@ func (a *State) FieldText() (text string, tab *Tab, version int) {
 // is not picked.
 func (a *State) FieldPicked() (from, to int) {
 	b := a.CurText().Buf
-	if s, e, ok := a.Helix.Picked(b); ok {
+	if s, e, ok := a.EditKeys.Picked(b); ok {
 		return offsetOf(b, s), offsetOf(b, e)
 	}
-	at := offsetOf(b, a.Helix.CursorCell(b, b.Anchor, b.Cur))
+	at := offsetOf(b, a.EditKeys.CursorCell(b, b.Anchor, b.Cur))
 	return at, at
 }
 
@@ -162,7 +162,7 @@ func (a *State) askField(explicit bool) {
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
-	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.Helix.Mode != helix.Insert || a.Pal.Open || a.finding() {
+	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.EditKeys.Mode != editkeys.Insert || a.Pal.Open || a.finding() {
 		return nil
 	}
 	accept := f.accept
@@ -207,7 +207,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
-	return a.Helix.Mode == helix.Normal && !a.Helix.Begun() && !b.HasExtra() && !a.LspUI.Hover.Open() &&
+	return a.EditKeys.Mode == editkeys.Normal && !a.EditKeys.Begun() && !b.HasExtra() && !a.LspUI.Hover.Open() &&
 		!a.Pal.Open && !a.Cmd.Open && !a.finding() && a.yesNo() == nil
 }
 
@@ -216,7 +216,7 @@ func (a *State) fieldIdle() bool {
 // while the list is open.
 func (a *State) fieldTyped(in any, ver int) {
 	b := a.CurText().Buf
-	if a.Helix.Mode != helix.Insert || b.Version == ver || b.HasExtra() {
+	if a.EditKeys.Mode != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
 	k, ok := in.(keys.Key)

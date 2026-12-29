@@ -6,7 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 )
 
@@ -18,7 +18,7 @@ func TestPressItem(t *testing.T) {
 	}
 
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	openers()[view.PopupCompletion](a)
 	press(a, view.PopupCompletion, 0, 99)
 	if !a.Completing() {

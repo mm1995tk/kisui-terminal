@@ -51,20 +51,20 @@ func TestTitleCopyIcon(t *testing.T) {
 	if !strings.HasPrefix(row, " "+core.GlyphCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
 		t.Fatalf("title %q", row)
 	}
-	a.core.Helix.Register = ""
+	a.core.EditKeys.Register = ""
 	pressAt(a, l.rightX+l.rightW-2, l.top) // the right end: neither
-	if a.core.Helix.Register != "" {
-		t.Fatalf("copied %q", a.core.Helix.Register)
+	if a.core.EditKeys.Register != "" {
+		t.Fatalf("copied %q", a.core.EditKeys.Register)
 	}
 	pressAt(a, l.rightX+4, l.top) // on the name
-	if a.core.Helix.Register != "a.txt" {
-		t.Fatalf("a press on the name: clipboard %q", a.core.Helix.Register)
+	if a.core.EditKeys.Register != "a.txt" {
+		t.Fatalf("a press on the name: clipboard %q", a.core.EditKeys.Register)
 	}
 	a.core.HandleEvent(fadeOf(t, pressAt(a, l.rightX+4, l.top)))
-	a.core.Helix.Register = ""
+	a.core.EditKeys.Register = ""
 	fade := fadeOf(t, pressAt(a, l.rightX+1, l.top))
-	if a.core.Helix.Register != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.Helix.Register)
+	if a.core.EditKeys.Register != "a.txt" {
+		t.Fatalf("clipboard %q", a.core.EditKeys.Register)
 	}
 	if got, want := ansi.Strip(a.renderStatus()), fmt.Sprintf(i18n.T("app.pathcopied"), "a.txt"); !strings.Contains(got, want) {
 		t.Fatalf("status %q lacks %q", got, want)
@@ -108,8 +108,8 @@ func TestTitleCopyWord(t *testing.T) {
 	}
 	at := strings.Index(row, "a.txt")
 	pressAt(a, l.rightX+2, l.top)
-	if a.core.Helix.Register != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.Helix.Register)
+	if a.core.EditKeys.Register != "a.txt" {
+		t.Fatalf("clipboard %q", a.core.EditKeys.Register)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, i18n.T("title.copied")) || strings.Index(row, "a.txt") != at {
@@ -129,8 +129,8 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 		}
 		l := a.layout()
 		pressAt(a, l.rightX+1, l.top)
-		if a.core.Helix.Register != "" {
-			t.Fatalf("copied %q", a.core.Helix.Register)
+		if a.core.EditKeys.Register != "" {
+			t.Fatalf("copied %q", a.core.EditKeys.Register)
 		}
 
 		b := newTestApp(t, "one\n")
@@ -171,22 +171,22 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 		t.Fatal("a press outside the icon and the name must switch the split")
 	}
 	split = a.core.Gd.Split
-	a.core.Helix.Register = ""
+	a.core.EditKeys.Register = ""
 	for _, x := range []int{1, 6} { // on the icon, on the name
-		a.core.Helix.Register = ""
+		a.core.EditKeys.Register = ""
 		pressAt(a, l.rightX+x, l.top)
-		if a.core.Helix.Register == "" || a.core.Gd.Split != split {
-			t.Fatalf("at %d: clipboard %q split %v", x, a.core.Helix.Register, a.core.Gd.Split)
+		if a.core.EditKeys.Register == "" || a.core.Gd.Split != split {
+			t.Fatalf("at %d: clipboard %q split %v", x, a.core.EditKeys.Register, a.core.Gd.Split)
 		}
 	}
 	head = ansi.Strip(diffHeader(a, l))
 	if !strings.HasPrefix(head, " "+core.GlyphCopied+" ") {
 		t.Fatalf("header after the copy %q", head)
 	}
-	a.core.Helix.Register = ""
+	a.core.EditKeys.Register = ""
 	hint := splitToggle()
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
-	if a.core.Gd.Split == split || a.core.Helix.Register != "" {
+	if a.core.Gd.Split == split || a.core.EditKeys.Register != "" {
 		t.Fatal("a press on the hint must switch the split only")
 	}
 }
