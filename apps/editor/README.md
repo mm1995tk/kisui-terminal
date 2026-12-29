@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. Editing is Helix-style modal editing. The command is `shj`.
 
-Home page: <https://mm1995tk.github.io/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
+Manual: [English](website/manual/docs/index.en.md) / [Japanese](website/manual/docs/index.ja.md)
 
 The UI is in English by default. To switch it to Japanese, set `ui-language = "ja"` in `config.toml` (see [UI language](#ui-language)).
 
@@ -59,7 +59,7 @@ For a pull request on Forgejo or Gitea you need [tea](https://gitea.com/gitea/te
 "code.example.com" = "forgejo"
 ```
 
-Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
+Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](website/manual/docs/review.en.md#gitlab-merge-requests), [Forgejo and Gitea](website/manual/docs/review.en.md#forgejo-and-gitea-pull-requests)).
 
 ### kisui-terminal
 
@@ -443,7 +443,7 @@ cmux (macOS only; `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) also works, wit
 
 ## Editing the manual and the home page
 
-The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. On GitHub Pages the home page is at the root and the manual under `/manual/`. To preview the manual locally, run in `apps/editor/`:
+The manual is built from `website/manual/` with [MkDocs Material](https://squidfunk.github.io/mkdocs-material/). The home page is the plain HTML in `website/home/`. The web site is not published now: the pages of the manual are read on GitHub, and the home page is kept as a reference for a future web site of kisui-terminal. To preview the manual locally, run in `apps/editor/`:
 
 ```sh
 pip install -r website/manual/requirements.txt
