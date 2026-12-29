@@ -12,7 +12,7 @@ import (
 // drawPopup is p as it is drawn in layout l; ok is false when it is not on the
 // screen now.
 func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
-	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.SearchGeom(), Img: a.core.Previews.Image}
+	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.SearchGeom(), Img: a.core.PreviewImage}
 	rows := draw.Popup(p, r)
 	if len(rows) == 0 {
 		return b, false
@@ -22,7 +22,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 	switch at, hangs := p.At.(core.AtText); {
 	case p.Name == core.PopupPoint:
 		return a.bubbleBox(p, at, rows, l)
-	case p.Name == core.PopupCard && c.card == a.core.Review.Card:
+	case p.Name == core.PopupCard && c.card == a.core.Card():
 		x, y = draw.PopupPos(r.Area, a.w, max(c.x-4, r.Area.X), c.y, rows)
 	case hangs:
 		cx, cy := a.cellOf(at, l)
@@ -39,9 +39,9 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 		x, y = r.Place(p.At.(core.AtPlace).Place, p.Name, rows)
 	}
 	b = draw.Box{Rows: rows, X: x, Y: y, Of: p}
-	if h := &a.core.LspUI.Hover; p.Name == core.PopupHover && h.HasSel() {
+	if p.Name == core.PopupHover && a.core.HoverSelected() {
 		b = b.Mark(func(row int) (int, int) {
-			return h.SelCols(row, p.Body[0].(core.Text).View.Cols)
+			return a.core.HoverSelCols(row, p.Body[0].(core.Text).View.Cols)
 		})
 	}
 	return b, true
@@ -111,7 +111,7 @@ type pointerCard struct {
 // cardFromCell takes the cell (x, y) as the place of the review card when the
 // pointer there opened it; before is the card that was open until then.
 func (a *App) cardFromCell(before *core.PrCard, x, y int) {
-	if c := a.core.Review.Card; c != nil && c != before {
+	if c := a.core.Card(); c != nil && c != before {
 		a.cardFrom = pointerCard{card: c, x: x, y: y}
 	}
 }
@@ -134,7 +134,7 @@ func (a *App) sendPopupImages(l layout) {
 // IME shows its composition.
 func (a *App) composerCaret(l layout) (x, y int, ok bool) {
 	b, shown := a.popup(core.PopupComposer, l)
-	cx, cy, inView := a.core.Review.Composer.Ta.CursorCell()
+	cx, cy, inView := a.core.ComposerCaret()
 	if !shown || !inView {
 		return 0, 0, false
 	}

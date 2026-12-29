@@ -45,7 +45,7 @@ func (a *State) Press(action string) []Effect {
 	}
 	if s, ok := strings.CutPrefix(action, PressHoverSection); ok {
 		if i, err := strconv.Atoi(s); err == nil {
-			a.LspUI.Hover.FocusSection(i)
+			a.lspUI.Hover.FocusSection(i)
 		}
 	}
 	if s, ok := strings.CutPrefix(action, PressHoverCopy); ok {
@@ -59,7 +59,7 @@ func (a *State) Press(action string) []Effect {
 // copyWords is what a button that copies something says, and what it says for a
 // moment after that: a glyph when the file icons are on, otherwise a word.
 func (a *State) copyWords() (copyIt, copied string) {
-	if a.Cfg.Editor.FileIcons {
+	if a.cfg.Editor.FileIcons {
 		return " " + GlyphCopy, " " + GlyphCopied
 	}
 	return a.text(msg.T("title.copy")), a.text(msg.T("title.copied"))
@@ -128,7 +128,7 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	if !dv.Single { // one pane: there is nothing to switch
 		names := []string{a.say(msg.T("gd.layout.split")), a.say(msg.T("gd.layout.unified"))}
 		on := 1
-		if a.Gd.Split {
+		if a.gd.Split {
 			on = 0
 		}
 		bar.Right = []style.Span{view.Button(view.Say(" ["+strings.Join(names, " ⇄ ")+"]", style.StyleDim), PressSplit)}
@@ -141,11 +141,11 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 // headBars is what is above everything in diff mode: what is compared with
 // what, and why a side that is HEAD is gray.
 func (a *State) headBars() []view.Bar {
-	if !a.Gd.On {
+	if !a.gd.On {
 		return nil
 	}
 	bars := []view.Bar{a.compareBar()}
-	if _, _, note := a.Gd.DriftSides(); !note.IsZero() {
+	if _, _, note := a.gd.DriftSides(); !note.IsZero() {
 		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+a.say(note), style.StyleEditorBg)))
 	}
 	return bars
@@ -207,7 +207,7 @@ func (a *State) compareBar() view.Bar {
 // line.
 func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
-	if a.Gd.On {
+	if a.gd.On {
 		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(a.say(a.DiffHelp()), style.StyleDim)))
 	}
 	return append(bars, a.statusBar())

@@ -13,21 +13,21 @@ import (
 func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.CurText().Buf.Insert("y")
-	a.Pal.Show(a.Root, ">")
+	a.pal.Show(a.root, ">")
 	other := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: nil, no: nil, discards: false}
-	a.Confirm = &other
+	a.confirm = &other
 	a.AskQuit()
 	a.AskQuit()
 	if p := popupNamed(t, a, view.PopupConfirm); p.Title != "app.closeask(1)" {
 		t.Fatalf("asked %q", p.Title)
 	}
 	pressKeys(a, "q", "ctrl+q", "enter")
-	if a.leaving == nil || a.Pal.Input.Value() != ">" {
-		t.Fatalf("asked %v, the palette has %q", a.leaving, a.Pal.Input.Value())
+	if a.leaving == nil || a.pal.Input.Value() != ">" {
+		t.Fatalf("asked %v, the palette has %q", a.leaving, a.pal.Input.Value())
 	}
 	pressKeys(a, "n")
-	if a.leaving != nil || a.Confirm != &other || !a.Pal.Open {
-		t.Errorf("after n: asked %v, confirm %v, palette %v", a.leaving, a.Confirm, a.Pal.Open)
+	if a.leaving != nil || a.confirm != &other || !a.pal.Open {
+		t.Errorf("after n: asked %v, confirm %v, palette %v", a.leaving, a.confirm, a.pal.Open)
 	}
 }
 
@@ -37,7 +37,7 @@ func TestQuitAsks(t *testing.T) {
 	for _, focus := range []Focus{FocusEditor, FocusTerminal} {
 		a := newCoreWithText(t, "x\n")
 		a.CurText().Buf.Insert("y")
-		a.Focus = focus
+		a.focus = focus
 		f := a.port.(*testFront)
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
 			pressKeys(a, "ctrl+q")
@@ -48,8 +48,8 @@ func TestQuitAsks(t *testing.T) {
 			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.yesNo() == nil {
 				t.Fatal("answered by a key that is not an answer")
 			}
-			if pressKeys(a, no); f.exited || a.yesNo() != nil || a.Focus != focus {
-				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.yesNo(), a.Focus)
+			if pressKeys(a, no); f.exited || a.yesNo() != nil || a.focus != focus {
+				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.yesNo(), a.focus)
 			}
 		}
 		if pressKeys(a, "ctrl+q", "y"); !f.exited {

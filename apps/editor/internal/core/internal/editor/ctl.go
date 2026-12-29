@@ -107,7 +107,7 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	if agentNeedsHuman(name, arg) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needarg")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
-	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
+	a.status.Msg, a.status.Err = msg.Msg{Key: "", Args: nil}, false
 	before, refused := a.yesNo(), a.closing.refused
 	cmd := a.ExecCommand(line)
 	a.tellRefused()             // now, not at the end of the round: the answer says it
@@ -118,15 +118,15 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 		a.answered()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
-	if a.Pal.Open || a.Cmd.Open {
-		a.Pal.Close()
-		a.Cmd.close()
+	if a.pal.Open || a.cmd.Open {
+		a.pal.Close()
+		a.cmd.close()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T("ctl.needhuman")), OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
-	if a.Status.Err {
-		return CtlAnswer{Error: a.Status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
+	if a.status.Err {
+		return CtlAnswer{Error: a.status.Msg, OK: false, Message: msg.Msg{Key: "", Args: nil}}, cmd
 	}
-	return CtlAnswer{OK: true, Message: a.Status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
+	return CtlAnswer{OK: true, Message: a.status.Msg, Error: msg.Msg{Key: "", Args: nil}}, cmd
 }
 
 // CtlAnswer is the answer to a control-socket request. Its texts are

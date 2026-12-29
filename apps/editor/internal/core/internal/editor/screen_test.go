@@ -65,7 +65,7 @@ func TestScreenOfTwoPanes(t *testing.T) {
 	a := newCoreAt(dir, file)
 	a.SplitOpen()
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
-	if !ok || s.Border != view.BorderPanes || s.Active != a.Tabs.Side() {
+	if !ok || s.Border != view.BorderPanes || s.Active != a.tabs.Side() {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
 	}
 }
@@ -100,8 +100,8 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a.Press(PressCopyOther)
-	if a.EditKeys.Register != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
-		t.Errorf("copied %q, in %q", a.EditKeys.Register, a.activePath())
+	if a.editKeys.Register != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
+		t.Errorf("copied %q, in %q", a.editKeys.Register, a.activePath())
 	}
 }
 
@@ -132,8 +132,8 @@ func TestScreenOfAPreview(t *testing.T) {
 // changes is under the file tree.
 func TestScreenOfDiffMode(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.Gd.On, a.Gd.Base = true, gitdiff.BaseHead
-	a.Gd.Files, a.Gd.Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
+	a.gd.On, a.gd.Base = true, gitdiff.BaseHead
+	a.gd.Files, a.gd.Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
 	s := a.Screen(testRoom(false))
 	if len(s.Head) != 1 || len(s.Foot) != 2 {
 		t.Errorf("bars = %+v %+v", s.Head, s.Foot)

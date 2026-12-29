@@ -27,7 +27,7 @@ import (
 // nil: the cursor is on the right side, or t has no left side (it is not a
 // diff, the diff is unified, or the file is new).
 func (a *State) DiffLeft(t *Tab) *Tab {
-	if !a.Gd.Left || !a.Gd.Split || t == nil {
+	if !a.gd.Left || !a.gd.Split || t == nil {
 		return nil
 	}
 	f := a.DiffFileOf(t)
@@ -59,7 +59,7 @@ func (a *State) SetDiffSide(left bool) bool {
 	if f == nil {
 		return false
 	}
-	outs, ok := a.Gd.Cross(f, left)
+	outs, ok := a.gd.Cross(f, left)
 	a.diffDid(outs)
 	if ok {
 		a.DiffFor(t)

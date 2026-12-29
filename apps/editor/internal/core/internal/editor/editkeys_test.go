@@ -112,17 +112,17 @@ func TestCmdline(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	pressKeys(a, ":")
-	if a.Cmd.Open {
+	if a.cmd.Open {
 		t.Fatal(": opened the command line")
 	}
-	a.Focus = FocusExplorer
-	a.Cmd.open("#") // Go to line, from the palette, chosen while the tree has the focus
+	a.focus = FocusExplorer
+	a.cmd.open("#") // Go to line, from the palette, chosen while the tree has the focus
 	pressKeys(a, "3", "enter")
 	if b.Cur.Row != 2 {
 		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
 	}
-	if a.Focus != FocusEditor {
-		t.Errorf("Go to line left the focus on %v", a.Focus)
+	if a.focus != FocusEditor {
+		t.Errorf("Go to line left the focus on %v", a.focus)
 	}
 	pressKeys(a, "/", "b", "enter")
 	if b.Cur.Row != 1 {
@@ -161,7 +161,7 @@ func TestEditKeysSelectRegex(t *testing.T) {
 // unsupported reports whether the status line says that no server has the
 // capability, which was asked for.
 func unsupported(a *State, capability string) bool {
-	m := a.Status.Msg
+	m := a.status.Msg
 	return m.Key == "lspui.unsupported" && len(m.Args) == 1 && m.Args[0] == capability
 }
 
@@ -175,20 +175,20 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
 		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
 		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
-		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "app.nolast" }},
-		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
-		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
-		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.Follow }},
-		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.Follow }},
-		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.Find.Open }},
-		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "s" }},
-		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.Pal.Open }},
+		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "app.nolast" }},
+		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "mark.none" }},
+		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "mark.none" }},
+		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
+		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
+		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
+		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.Open && a.cmd.kind == "s" }},
+		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
-			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.Follow
+			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.follow
 		}},
-		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.Find.Open }},
+		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
 			return f.clip == wideLine && strings.HasPrefix(a.CurText().Buf.Text(), wideLine+wideLine)
@@ -204,7 +204,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 			a.Update(k)
 		}
 		if !c.did(a, f) {
-			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.Status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.Follow)
+			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.follow)
 		}
 	}
 }
@@ -228,15 +228,15 @@ var (
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	first := a.CurText()
-	other := filepath.Join(a.Root, "b.txt")
+	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
 	a.OpenFile(other)
 	a.pushJump() // of b.txt
-	a.showInPane(a.Tabs.All()[0])
+	a.showInPane(a.tabs.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
-	if a.CurText().Buf.Path != other || a.EditKeys.Mode != editkeys.Insert {
-		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.EditKeys.Mode)
+	if a.CurText().Buf.Path != other || a.editKeys.Mode != editkeys.Insert {
+		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.editKeys.Mode)
 	}
 	pressKeys(a, "y", "esc")
 	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
@@ -250,15 +250,15 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 	a := newCoreWithText(t, "one\n")
 	path := a.CurText().Buf.Path
-	a.Cfg.Keys = config.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
+	a.cfg.Keys = config.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
 	a.loadKeymap()
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
 	pressKeys(a, "n", "esc")
 	a.ExecCommand("w")
 	pressKeys(a, ".")
-	if a.CurText() != nil || a.EditKeys.Mode != editkeys.Normal {
-		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.EditKeys.Mode)
+	if a.CurText() != nil || a.editKeys.Mode != editkeys.Normal {
+		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.editKeys.Mode)
 	}
 	a.OpenFile(path)
 	a.SetFocus(FocusEditor)
@@ -297,7 +297,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 func TestEditKeysSaysOnTheStatusLine(t *testing.T) {
 	a := newCoreWithText(t, "foo\n")
 	pressKeys(a, "m", "i", "[")
-	if a.Status.Msg.Key != "editkeys.notfoundc" {
-		t.Errorf("status = %+v", a.Status)
+	if a.status.Msg.Key != "editkeys.notfoundc" {
+		t.Errorf("status = %+v", a.status)
 	}
 }

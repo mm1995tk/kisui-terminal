@@ -228,24 +228,24 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:
-		return a.edited(a.Cur(), a.EditKeys.Hold.Tick(ev.Seq))
+		return a.edited(a.Cur(), a.editKeys.Hold.Tick(ev.Seq))
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:
-		return a.searched(a.Search.Settled(ev.typed))
+		return a.searched(a.search.Settled(ev.typed))
 	case PointFade:
-		a.Agent.Point.Faded(ev.seq)
+		a.agent.Point.Faded(ev.seq)
 		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.LspUI.Hover.CopiedFaded(ev.copied)
+		a.lspUI.Hover.CopiedFaded(ev.copied)
 		return nil
 	case MarksSaved:
 		return a.agentDid(a.marks().Saved(ev.MarksWrite))
 	case SearchDone:
-		a.Search.Take(ev.found)
+		a.search.Take(ev.found)
 		return nil
 	case CtlCall:
 		return a.handleCtl(ev)
@@ -274,19 +274,19 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case PrFoundMsg:
 		return a.HandlePRFound(ev)
 	case branchPRsMsg:
-		return a.diffDid(a.Gd.TakeBranchPRs(gitdiff.BranchPRs(ev)))
+		return a.diffDid(a.gd.TakeBranchPRs(gitdiff.BranchPRs(ev)))
 	case PrCheckedOutMsg:
 		return a.HandlePRCheckedOut(ev)
 	case prPulledMsg:
 		return a.handlePRPulled(ev)
 	case prReviewMsg:
-		return a.reviewed(a.Review.Take(review.Loaded(ev), a.Gd.ShownPR()))
+		return a.reviewed(a.review.Take(review.Loaded(ev), a.gd.ShownPR()))
 	case viewedMsg:
-		return a.reviewed(a.Review.TakeViewed(review.ViewedSet(ev), a.Gd.ShownPR()))
+		return a.reviewed(a.review.TakeViewed(review.ViewedSet(ev), a.gd.ShownPR()))
 	case reviewSentMsg:
-		return a.reviewed(a.Review.TakeSent(review.Sent(ev), a.Gd.ShownPR()))
+		return a.reviewed(a.review.TakeSent(review.Sent(ev), a.gd.ShownPR()))
 	case prListMsg:
-		return a.diffDid(a.Gd.TakePRs(gitdiff.PRList(ev)))
+		return a.diffDid(a.gd.TakePRs(gitdiff.PRList(ev)))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)

@@ -59,8 +59,8 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 	drive(a, cmdOf(a, a.core.OpenSearch(core.FQuery)))
 	// field box width is 26, so the text area is 22 cells wide.
 	for _, n := range []int{20, 21, 22, 23, 30} {
-		a.core.Search.In[core.FQuery].SetValue(strings.Repeat("a", n))
-		a.core.Search.In[core.FQuery].CursorEnd()
+		inside(a).Search.In[core.FQuery].SetValue(strings.Repeat("a", n))
+		inside(a).Search.In[core.FQuery].CursorEnd()
 		a.fit()
 		box := boxOf(t, a, core.PopupSearch).Rows
 		got := ansi.Strip(box[2])
@@ -72,7 +72,7 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 			t.Fatalf("n=%d: no cursor cell at the end: %q", n, got)
 		}
 	}
-	a.core.Search.In[core.FQuery].SetValue("")
+	inside(a).Search.In[core.FQuery].SetValue("")
 	a.fit()
 	if strings.Contains(strings.Join(boxOf(t, a, core.PopupSearch).Rows, ""), "\x00") {
 		t.Fatal("NUL in output")
@@ -81,14 +81,14 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 
 func TestSearchPanelFlow(t *testing.T) {
 	a := newTestApp(t, "foo one\nbar\nfoo two\n")
-	other := filepath.Join(a.core.Root, "b.txt")
+	other := filepath.Join(*inside(a).Root, "b.txt")
 	os.WriteFile(other, []byte("foo three\n"), 0o644)
 
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	if !a.core.Search.Open {
+	if !inside(a).Search.Open {
 		t.Fatal("panel must open")
 	}
-	if got := len(a.core.Search.Res.Hits); got != 3 {
+	if got := len(inside(a).Search.Res.Hits); got != 3 {
 		t.Fatalf("hits = %d", got)
 	}
 	a.fit()
@@ -105,7 +105,7 @@ func TestSearchPanelFlow(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if !a.core.Search.Res.Hits[0].Skip {
+	if !inside(a).Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
 	drive(a, cmdOf(a, a.core.HandleSearchKey(core.Key{
@@ -116,12 +116,12 @@ func TestSearchPanelFlow(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})))
-	if a.core.Search.Open {
+	if inside(a).Search.Open {
 		t.Fatal("panel must close after replacing")
 	}
 	var text string
-	for _, tb := range a.core.Tabs.All() {
-		if tb.Kind() == core.TabText && tb.Buf.Path == filepath.Join(a.core.Root, "a.txt") {
+	for _, tb := range inside(a).Tabs.All() {
+		if tb.Kind() == core.TabText && tb.Buf.Path == filepath.Join(*inside(a).Root, "a.txt") {
 			text = tb.Buf.Text()
 			tb.Buf.Undo()
 			if tb.Buf.Text() != "foo one\nbar\nfoo two\n" && tb.Buf.Text() != "foo one\nbar\nfoo two" {
@@ -140,8 +140,8 @@ func TestSearchPanelFlow(t *testing.T) {
 func TestSearchPanelOpenHit(t *testing.T) {
 	a := newTestApp(t, "one\ntwo\nthree needle\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("needle", false)))
-	if len(a.core.Search.Res.Hits) != 1 {
-		t.Fatalf("hits = %+v", a.core.Search.Res.Hits)
+	if len(inside(a).Search.Res.Hits) != 1 {
+		t.Fatalf("hits = %+v", inside(a).Search.Res.Hits)
 	}
 	a.core.HandleSearchKey(core.Key{
 		Code:        KeyEnter,
@@ -152,16 +152,16 @@ func TestSearchPanelOpenHit(t *testing.T) {
 		Repeat:      false,
 	})
 	b := a.core.CurText().Buf
-	if a.core.Search.Open || b.Cur.Row != 2 || b.Cur.Col != 12 || b.SelectedText() != "needle" {
-		t.Fatalf("open=%v cur=%+v", a.core.Search.Open, b.Cur)
+	if inside(a).Search.Open || b.Cur.Row != 2 || b.Cur.Col != 12 || b.SelectedText() != "needle" {
+		t.Fatalf("open=%v cur=%+v", inside(a).Search.Open, b.Cur)
 	}
 }
 
 func TestSearchReplaceOne(t *testing.T) {
 	a := newTestApp(t, "foo one\nbar\nfoo two\nfoo three\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	if len(a.core.Search.Res.Hits) != 3 {
-		t.Fatalf("hits = %d", len(a.core.Search.Res.Hits))
+	if len(inside(a).Search.Res.Hits) != 3 {
+		t.Fatalf("hits = %d", len(inside(a).Search.Res.Hits))
 	}
 	a.core.HandleSearchKey(core.Key{
 		Code:        KeyDown,
@@ -172,16 +172,16 @@ func TestSearchReplaceOne(t *testing.T) {
 		Repeat:      false,
 	})
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
-	if !a.core.Search.Open {
+	if !inside(a).Search.Open {
 		t.Fatal("panel must stay open")
 	}
 	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "foo one\nbar\nX two\nfoo three") {
 		t.Fatalf("text = %q", got)
 	}
-	if len(a.core.Search.Res.Hits) != 2 || a.core.Search.Cursor != 1 {
-		t.Fatalf("hits=%d cursor=%d", len(a.core.Search.Res.Hits), a.core.Search.Cursor)
+	if len(inside(a).Search.Res.Hits) != 2 || inside(a).Search.Cursor != 1 {
+		t.Fatalf("hits=%d cursor=%d", len(inside(a).Search.Res.Hits), inside(a).Search.Cursor)
 	}
-	if h := a.core.Search.Cur(); h == nil || h.Row != 3 {
+	if h := inside(a).Search.Cur(); h == nil || h.Row != 3 {
 		t.Fatalf("cursor must be on the next hit: %+v", h)
 	}
 }
@@ -197,15 +197,15 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if !a.core.Search.Res.Hits[0].Skip {
+	if !inside(a).Search.Res.Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
 	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "X one\nfoo two") {
 		t.Fatalf("text = %q", got)
 	}
-	if len(a.core.Search.Skipped) != 0 {
-		t.Fatalf("skipped = %v", a.core.Search.Skipped)
+	if len(inside(a).Search.Skipped) != 0 {
+		t.Fatalf("skipped = %v", inside(a).Search.Skipped)
 	}
 }
 
@@ -213,7 +213,7 @@ func TestSearchReplaceOneStillMatching(t *testing.T) {
 	a := newTestApp(t, "foo\nfoo\n")
 	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => foobar", true)))
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
-	if h := a.core.Search.Cur(); h == nil || h.Row != 1 {
+	if h := inside(a).Search.Cur(); h == nil || h.Row != 1 {
 		t.Fatalf("cursor must move past the replaced line: %+v", h)
 	}
 	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "foobar\nfoo") {
@@ -251,7 +251,7 @@ func TestSearchKeysLine(t *testing.T) {
 // The items of the find box can be pressed, and a press on the text closes it.
 func TestPressesOnTheFindRow(t *testing.T) {
 	a := newTestApp(t, "ab AB\nab\n")
-	a.core.Focus = core.FocusEditor
+	*inside(a).Focus = core.FocusEditor
 	a.w = 140
 	keys(a, "/", "a", "b")
 	row := func() (string, int) {
@@ -275,10 +275,10 @@ func TestPressesOnTheFindRow(t *testing.T) {
 		}
 	}
 	_, y := row()
-	if pressAt(a, a.layout().rightX+2, y); !a.core.Find.Open {
+	if pressAt(a, a.layout().rightX+2, y); !inside(a).Find.Open {
 		t.Error("a press on the input closed the box")
 	}
-	if pressAt(a, a.layout().rightX+8, y+2); a.core.Find.Open {
+	if pressAt(a, a.layout().rightX+8, y+2); inside(a).Find.Open {
 		t.Error("a press on the text left the box open")
 	}
 }

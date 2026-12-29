@@ -27,8 +27,8 @@ type layout struct {
 
 func (a *App) layout() layout {
 	top := 0
-	if a.core.Gd.On {
-		top = 1 + a.core.Gd.BandRows() // the compare bar, and the band under it while HEAD has drifted
+	if a.core.DiffOn() {
+		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
 	}
 	sideW, fullX := 0, 0
 	if a.core.SideShown() {
@@ -41,14 +41,14 @@ func (a *App) layout() layout {
 	if split {
 		first := (fullW - 1) / 2
 		second := fullW - 1 - first
-		if a.core.Tabs.Side() == 0 {
+		if a.core.PaneSide() == 0 {
 			rightW, otherX, otherW = first, fullX+first+1, second
 		} else {
 			rightX, rightW, otherX, otherW = fullX+first+1, second, fullX, first
 		}
 	}
 	editY := top + 1
-	if a.core.Find.Open {
+	if a.core.FindOpen() {
 		editY++
 	}
 	panelH := 0

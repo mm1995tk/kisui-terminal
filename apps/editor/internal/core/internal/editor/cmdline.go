@@ -21,7 +21,7 @@ type CmdLine struct {
 
 // openCmdLine opens the line of kind (see CmdLine.open).
 func (a *State) openCmdLine(kind string) []Effect {
-	a.Cmd.open(kind)
+	a.cmd.open(kind)
 	return nil
 }
 
@@ -52,25 +52,25 @@ func (cl *CmdLine) prefix() msg.Msg {
 func (a *State) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 	switch msg.String() {
 	case "esc", "ctrl+c":
-		a.Cmd.close()
+		a.cmd.close()
 		return nil
 	case "enter":
-		v := a.Cmd.input.Value()
-		kind := a.Cmd.kind
-		a.Cmd.close()
+		v := a.cmd.input.Value()
+		kind := a.cmd.kind
+		a.cmd.close()
 		if kind == "#" {
 			return a.gotoLineInput(t, v)
 		}
 		if kind == "s" {
 			if t.IsText() {
-				return a.edited(t, a.EditKeys.SelectMatches(t.Buf, v))
+				return a.edited(t, a.editKeys.SelectMatches(t.Buf, v))
 			}
 			return nil
 		}
 		return nil
 	case "backspace":
-		if a.Cmd.input.Value() == "" {
-			a.Cmd.close()
+		if a.cmd.input.Value() == "" {
+			a.cmd.close()
 			return nil
 		}
 	}
@@ -79,7 +79,7 @@ func (a *State) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 
 // cmdlineInput passes a key or a paste to the command line.
 func (a *State) cmdlineInput(msg keys.Event) []Effect {
-	a.Cmd.input.Update(a.pasted(msg))
+	a.cmd.input.Update(a.pasted(msg))
 	return nil
 }
 
@@ -93,7 +93,7 @@ func (a *State) gotoLineInput(t *Tab, v string) []Effect {
 	}
 	a.pushJumpIn(t)
 	t.Buf.GotoLine(n)
-	a.Follow = true
+	a.follow = true
 	return a.SetFocus(FocusEditor)
 }
 
@@ -107,7 +107,7 @@ func (cl *CmdLine) Fit(w int) {
 // CmdlineCaretCols is how far into the command line (its prefix and the text
 // before the cursor) the cursor is, in cells.
 func (a *State) CmdlineCaretCols() int {
-	v := []rune(a.Cmd.input.Value())
-	pos := Clamp(a.Cmd.input.Position(), 0, len(v))
-	return ansi.StringWidth(a.text(a.Cmd.prefix())) + ansi.StringWidth(string(v[:pos]))
+	v := []rune(a.cmd.input.Value())
+	pos := Clamp(a.cmd.input.Position(), 0, len(v))
+	return ansi.StringWidth(a.text(a.cmd.prefix())) + ansi.StringWidth(string(v[:pos]))
 }

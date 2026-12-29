@@ -88,7 +88,7 @@ func popupCore(t *testing.T) *State {
 	}
 	a, _ := newTestCore(t, dir, file, 100, 30)
 	resized(a, 100, 30)
-	a.Focus, a.EditKeys.Mode = FocusEditor, editkeys.Insert
+	a.focus, a.editKeys.Mode = FocusEditor, editkeys.Insert
 	return a
 }
 
@@ -110,7 +110,7 @@ func openers() map[view.PopupName]func(a *State) {
 		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.Find.Input.SetValue("tw") },
+		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.find.Input.SetValue("tw") },
 		view.PopupPoint: func(a *State) {
 			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
@@ -118,15 +118,15 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupCompletion: complete,
 		view.PopupHover: func(a *State) {
-			a.LspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
+			a.lspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
 		},
 		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
-			a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+			a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 		},
-		view.PopupMenu: func(a *State) { a.EditKeys.Mode, a.EditKeys.Pending = editkeys.Normal, " " },
+		view.PopupMenu: func(a *State) { a.editKeys.Mode, a.editKeys.Pending = editkeys.Normal, " " },
 		view.PopupPalette: func(a *State) {
-			a.Pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
+			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
 			a.fitPalette()
 		},
 		view.PopupSearch: func(a *State) {
@@ -137,10 +137,10 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupContext: func(a *State) {
 			c := agent.Context{Text: "a.txt:1\n\tx" + nasty + "\n", Scroll: 0}
-			a.Agent.Context = &c
+			a.agent.Context = &c
 		},
 		view.PopupProposal: func(a *State) {
-			a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
+			a.proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
 		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
@@ -148,18 +148,18 @@ func openers() map[view.PopupName]func(a *State) {
 			a.HandleKey(textKey("?"))
 		},
 		view.PopupTrust: func(a *State) {
-			a.Trust.AskForPR()
+			a.trust.AskForPR()
 		},
 		view.PopupCmdline: func(a *State) {
-			a.EditKeys.Mode = editkeys.Normal
+			a.editKeys.Mode = editkeys.Normal
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
 			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}
-			a.Confirm = &yesNo
+			a.confirm = &yesNo
 		},
 		view.PopupComposer: func(a *State) {
-			a.Review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+			a.review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
 		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
@@ -241,7 +241,7 @@ func TestPopupsFromTheBottom(t *testing.T) {
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	a.Confirm = nil
+	a.confirm = nil
 	want = []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust}
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("without a question: got %v, want %v", got, want)
@@ -259,7 +259,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
 	}
-	a.LspUI.Hover.Show("text", nil)
+	a.lspUI.Hover.Show("text", nil)
 	if got := popupNames(a); !slices.Equal(got, []view.PopupName{view.PopupHover}) {
 		t.Errorf("a hover and a signature: %v", got)
 	}
@@ -276,7 +276,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 func TestSignaturePopupMarksTheParameter(t *testing.T) {
 	a := popupCore(t)
 	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
 	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
@@ -289,9 +289,9 @@ func TestSignaturePopupMarksTheParameter(t *testing.T) {
 func TestHoverPopup(t *testing.T) {
 	a := popupCore(t)
 	long := "```go\nfunc f()\n```\n---\n" + strings.Repeat("line\n\n", 30)
-	a.LspUI.Hover.Show(long, nil)
+	a.lspUI.Hover.Show(long, nil)
 	pos := buffer.Pos{Row: 2, Col: 3}
-	a.LspUI.Hover.At = &pos
+	a.lspUI.Hover.At = &pos
 	p := popupNamed(t, a, view.PopupHover)
 	text := popupText(t, p)
 	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "hover.keys()" {
@@ -309,19 +309,19 @@ func TestHoverPopup(t *testing.T) {
 		t.Errorf("rule and second heading = %+v", text.Lines[2:4])
 	}
 	a.Press(PressHoverSection + "1")
-	if a.LspUI.Hover.Focus() != 1 {
-		t.Errorf("the button of a heading left section %d the current one", a.LspUI.Hover.Focus())
+	if a.lspUI.Hover.Focus() != 1 {
+		t.Errorf("the button of a heading left section %d the current one", a.lspUI.Hover.Focus())
 	}
 	b := a.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], buffer.Pos{Row: 0, Col: 0}
 	if at, ok := popupNamed(t, a, view.PopupHover).At.(view.AtText); !ok || at.Row != 0 {
 		t.Errorf("the file got shorter: %+v", at)
 	}
-	a.LspUI.Hover.At = nil
+	a.lspUI.Hover.At = nil
 	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
-	a.LspUI.Hover.ToggleZoom()
+	a.lspUI.Hover.ToggleZoom()
 	if at := popupNamed(t, a, view.PopupHover).At; at != (view.AtPlace{Place: view.PlaceMiddle}) {
 		t.Errorf("zoomed: %+v", at)
 	}
@@ -329,8 +329,8 @@ func TestHoverPopup(t *testing.T) {
 
 func TestPalettePopup(t *testing.T) {
 	a := popupCore(t)
-	a.Commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), run: nil}}
-	a.Pal.Show(a.Root, ">")
+	a.commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), run: nil}}
+	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
 	a.fitPalette()
 	p := popupNamed(t, a, view.PopupPalette)
@@ -351,7 +351,7 @@ func TestPalettePopup(t *testing.T) {
 		t.Errorf("label = %+v, what matched %q", list.Items[0].Label, hit)
 	}
 
-	a.Pal.Ask(msg.S("名前"), "x", func(string) []Effect { return nil })
+	a.pal.Ask(msg.S("名前"), "x", func(string) []Effect { return nil })
 	if p := popupNamed(t, a, view.PopupPalette); p.Fields[0].Label != " 名前: " || len(p.Body) != 0 {
 		t.Errorf("a question = %+v", p)
 	}
@@ -379,8 +379,8 @@ func TestSpaceMenuPopup(t *testing.T) {
 // the text they are in.
 func TestProposalPopup(t *testing.T) {
 	a := popupCore(t)
-	a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
-	a.Proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
+	a.proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
+	a.proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
 	if p.Title != "idep.title(a.txt)" || p.More != "idep.waiting(1)" {
 		t.Errorf("title = %q", p.Title)
@@ -407,7 +407,7 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	a.Search.CaseSens = true
+	a.search.CaseSens = true
 	p := popupNamed(t, a, view.PopupSearch)
 	if len(p.Fields) != search.NumFields || p.Fields[search.FQuery].Text != "two" || len(p.Body) != 4 {
 		t.Fatalf("popup = %+v", p)
@@ -430,7 +430,7 @@ func TestSearchPopup(t *testing.T) {
 	if len(file.Lines) < 4 || !file.Lines[2].HasMark(style.MarkDeleted) || !file.Lines[3].HasMark(style.MarkAdded) || spansText(file.Lines[3].Spans) != "2" {
 		t.Errorf("file = %+v", file.Lines)
 	}
-	a.Search.Res.Hits = nil
+	a.search.Res.Hits = nil
 	sides, _ = popupNamed(t, a, view.PopupSearch).Body[2].(view.Split)
 	if sides.First.(view.List).Empty == "" || sides.Second.(view.Text).Edit != nil {
 		t.Errorf("nothing found: %+v", sides)
@@ -488,9 +488,9 @@ func TestSearchPopupWithALongLine(t *testing.T) {
 	for i := first; i < n; i++ {
 		spans = append(spans, [2]int{i, i + 1})
 	}
-	hit := *a.Search.Res.Hits[0]
+	hit := *a.search.Res.Hits[0]
 	hit.Line, hit.Spans = string(line), spans
-	a.Search.Res.Hits[0] = &hit
+	a.search.Res.Hits[0] = &hit
 
 	start := time.Now()
 	detail := a.searchHits().Items[0].Detail
@@ -509,7 +509,7 @@ func TestSearchPopupWithALongLine(t *testing.T) {
 func TestContextPopupScrolls(t *testing.T) {
 	a := popupCore(t)
 	c := agent.Context{Text: strings.Repeat("line\n", 200), Scroll: 1000}
-	a.Agent.Context = &c
+	a.agent.Context = &c
 	a.fitContext()
 	text := popupText(t, popupNamed(t, a, view.PopupContext))
 	if vw := text.View; vw.Total != 200 || vw.Top != 200-vw.Rows || len(text.Lines) != vw.Rows || text.Lines[0].No != vw.Top {
@@ -524,7 +524,7 @@ func TestComposerPopup(t *testing.T) {
 	r := popupRoom()
 	a.FitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
-	if f.Rows != a.Review.Composer.Ta.Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+	if f.Rows != a.review.Composer.Ta.Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
 	}
 	for rows, preview := range map[int]bool{9: false, 30: true} {
@@ -562,7 +562,7 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 func TestPopupsHaveTheirParts(t *testing.T) {
 	a := popupCore(t)
 	long := strings.Repeat("word ", 60)
-	a.LspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
+	a.lspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
 	p := popupNamed(t, a, view.PopupHover)
 	if len(p.Keys) != 1 || len(p.Sections) != 2 {
 		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
@@ -581,15 +581,15 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 
 func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	a := popupCore(t)
-	a.Commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Save as"), Key: msg.S(""), run: nil}}
-	if err := os.MkdirAll(filepath.Join(a.Root, "sub"), 0o755); err != nil {
+	a.commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Save as"), Key: msg.S(""), run: nil}}
+	if err := os.MkdirAll(filepath.Join(a.root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(a.Root, "sub", "b.txt"), nil, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(a.root, "sub", "b.txt"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	about := func(typed string) []*view.About {
-		a.Pal.Show(a.Root, typed)
+		a.pal.Show(a.root, typed)
 		a.FitPopups(popupRoom())
 		p := popupNamed(t, a, view.PopupPalette)
 		var out []*view.About
@@ -611,12 +611,12 @@ func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 
 func TestStatusShown(t *testing.T) {
 	a := popupCore(t)
-	a.Status.InfoText(msg.S(" saved "))
+	a.status.InfoText(msg.S(" saved "))
 	s := a.StatusShown()
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)
 	}
-	a.EditKeys.Mode = editkeys.Normal
+	a.editKeys.Mode = editkeys.Normal
 	pressKeys(a, " ")
 	if s = a.StatusShown(); s.Pending != "Space" {
 		t.Errorf("pending = %q", s.Pending)

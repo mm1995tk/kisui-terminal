@@ -45,15 +45,15 @@ func tourApp(t *testing.T) (a *State, fa, fb string) {
 	os.WriteFile(fb, []byte(numbered(10)), 0o644)
 	a, _ = newTestCore(t, dir, fb, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	return a, fa, fb
 }
 
 // at checks that the tour shows stop i (0-based) of n at row of file.
 func at(t *testing.T, a *State, i, n int, file string, row int) {
 	t.Helper()
-	if a.Agent.Tour == nil || a.Agent.Tour.At != i || len(a.Agent.Tour.Stops) != n {
-		t.Fatalf("tour = %+v, want stop %d of %d", a.Agent.Tour, i, n)
+	if a.agent.Tour == nil || a.agent.Tour.At != i || len(a.agent.Tour.Stops) != n {
+		t.Fatalf("tour = %+v, want stop %d of %d", a.agent.Tour, i, n)
 	}
 	tb := a.CurText()
 	if tb == nil || tb.Buf.Path != file || tb.Buf.Cur.Row != row {
@@ -65,8 +65,8 @@ func at(t *testing.T, a *State, i, n int, file string, row int) {
 	if got := a.StatusOf().Tour; got.Key != "tour.status" || got.String() != msg.T("tour.status", i+1, n).String() {
 		t.Errorf("stop %d: status = %v", i, got)
 	}
-	if a.Agent.Point.Cur().Title.String() != msg.T("tour.title", i+1, n).String() {
-		t.Errorf("stop %d: title = %v", i, a.Agent.Point.Cur().Title)
+	if a.agent.Point.Cur().Title.String() != msg.T("tour.title", i+1, n).String() {
+		t.Errorf("stop %d: title = %v", i, a.agent.Point.Cur().Title)
 	}
 }
 
@@ -83,7 +83,7 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Error("the light of a stop fades")
 	}
 	at(t, a, 0, 3, fa, 49)
-	if h := a.Agent.Point.Cur().Hint.String(); !strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") || !strings.Contains(h, "tour.key.end") {
+	if h := a.agent.Point.Cur().Hint.String(); !strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") || !strings.Contains(h, "tour.key.end") {
 		t.Errorf("first stop hint = %s", h)
 	}
 	// p on the first stop does nothing (and does not paste)
@@ -95,31 +95,31 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	}
 	pressKeys(a, "n")
 	at(t, a, 1, 3, fb, 2)
-	if h := a.Agent.Point.Cur().Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
+	if h := a.agent.Point.Cur().Hint.String(); !strings.Contains(h, "tour.key.next") || !strings.Contains(h, "tour.key.prev") {
 		t.Errorf("middle stop hint = %s", h)
 	}
 	// Esc closes the bubble only; the tour, the light and n stay, and n shows the bubble again
 	pressKeys(a, "esc")
-	if a.Agent.Tour == nil || a.Agent.Point.Cur() == nil || a.Agent.Point.Cur().Bubble || !a.Agent.Point.Cur().Lit {
-		t.Fatalf("Esc: tour=%v point=%+v", a.Agent.Tour, a.Agent.Point.Cur())
+	if a.agent.Tour == nil || a.agent.Point.Cur() == nil || a.agent.Point.Cur().Bubble || !a.agent.Point.Cur().Lit {
+		t.Fatalf("Esc: tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
 	}
 	pressKeys(a, "j") // another key goes on to the editor
-	if a.CurText().Buf.Cur.Row != 3 || a.Agent.Tour == nil {
-		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.Agent.Tour)
+	if a.CurText().Buf.Cur.Row != 3 || a.agent.Tour == nil {
+		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.agent.Tour)
 	}
 	pressKeys(a, "n")
 	at(t, a, 2, 3, fa, 9)
-	if !a.Agent.Point.Cur().Bubble {
+	if !a.agent.Point.Cur().Bubble {
 		t.Error("n did not show the bubble again")
 	}
-	if h := a.Agent.Point.Cur().Hint.String(); strings.Contains(h, "tour.key.next") {
+	if h := a.agent.Point.Cur().Hint.String(); strings.Contains(h, "tour.key.next") {
 		t.Errorf("last stop hint = %s", h)
 	}
 	pressKeys(a, "p")
 	at(t, a, 1, 3, fb, 2)
 	pressKeys(a, "n", "n") // n on the last stop ends the tour
-	if a.Agent.Tour != nil || a.Agent.Point.Cur() != nil || !a.StatusOf().Tour.IsZero() {
-		t.Fatalf("n on the last stop: tour=%v point=%v", a.Agent.Tour, a.Agent.Point.Cur())
+	if a.agent.Tour != nil || a.agent.Point.Cur() != nil || !a.StatusOf().Tour.IsZero() {
+		t.Fatalf("n on the last stop: tour=%v point=%v", a.agent.Tour, a.agent.Point.Cur())
 	}
 	// n and p are the editor's again
 	a.CurText().Buf.SetCursor(0, 0, false)
@@ -135,17 +135,17 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	pressKeys(a, "v", "n", "q", "esc")
-	if a.Agent.Tour == nil || a.Agent.Tour.At != 0 {
-		t.Fatalf("n and q in select mode: tour = %+v", a.Agent.Tour)
+	if a.agent.Tour == nil || a.agent.Tour.At != 0 {
+		t.Fatalf("n and q in select mode: tour = %+v", a.agent.Tour)
 	}
-	a.Focus = FocusExplorer
+	a.focus = FocusExplorer
 	pressKeys(a, "q")
-	if a.Agent.Tour == nil {
+	if a.agent.Tour == nil {
 		t.Error("q in the file tree ended the tour")
 	}
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	pressKeys(a, "q")
-	if a.Agent.Tour != nil {
+	if a.agent.Tour != nil {
 		t.Error("q in the editor did not end the tour")
 	}
 }
@@ -168,8 +168,8 @@ func TestTourKeyHelp(t *testing.T) {
 		t.Errorf("first stop: n=%q p=%q q=%q", label("n"), label("p"), label("q"))
 	}
 	pressKeys(a, "n") // closes the list and goes on
-	if helpKeys(a) != nil || a.Agent.Tour.At != 1 {
-		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.Agent.Tour.At)
+	if helpKeys(a) != nil || a.agent.Tour.At != 1 {
+		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.agent.Tour.At)
 	}
 	pressKeys(a, "n", "?")
 	if label("n") != "areakey.tour.end" || label("p") != "areakey.tour.prev" {
@@ -205,8 +205,8 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		}
 	}
 	at(t, a, 1, 2, fb, 3)
-	if len(a.Tabs.All()) != 1 {
-		t.Errorf("a refused tour opened a tab: %d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 1 {
+		t.Errorf("a refused tour opened a tab: %d", len(a.tabs.All()))
 	}
 
 	// a new tour replaces the one running
@@ -214,7 +214,7 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	at(t, a, 0, 1, fa, 19)
-	if h := a.Agent.Point.Cur().Hint.String(); strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") {
+	if h := a.agent.Point.Cur().Hint.String(); strings.Contains(h, "tour.key.next") || strings.Contains(h, "tour.key.prev") {
 		t.Errorf("a tour of one stop: hint = %s", h)
 	}
 }
@@ -227,12 +227,12 @@ func TestPointDuringATour(t *testing.T) {
 	if r, _ := pointCall(a, fb, "2", "look"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.Agent.Tour == nil || a.Agent.Point.Cur().Path != fb {
-		t.Fatalf("tour=%v point=%+v", a.Agent.Tour, a.Agent.Point.Cur())
+	if a.agent.Tour == nil || a.agent.Point.Cur().Path != fb {
+		t.Fatalf("tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
 	}
 	pressKeys(a, "esc", "q")
-	if a.Agent.Tour != nil || a.Agent.Point.Cur() == nil || !a.Agent.Point.Cur().Lit {
-		t.Errorf("q: tour=%v point=%+v", a.Agent.Tour, a.Agent.Point.Cur())
+	if a.agent.Tour != nil || a.agent.Point.Cur() == nil || !a.agent.Point.Cur().Lit {
+		t.Errorf("q: tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
 	}
 }
 
@@ -256,8 +256,8 @@ func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 		}
 	}
 	at(t, a, 0, 2, fb, 1)
-	if len(a.Tabs.All()) != 1 {
-		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 1 {
+		t.Errorf("a refused stop opened a tab: %d", len(a.tabs.All()))
 	}
 }
 
@@ -278,11 +278,11 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	}
 	// Esc closes it as any bubble, and n / p show it again
 	pressKeys(a, "esc")
-	if a.Agent.Point.Cur().Bubble {
+	if a.agent.Point.Cur().Bubble {
 		t.Error("Esc did not close the bubble")
 	}
 	pressKeys(a, "n", "p")
-	if !a.Agent.Point.Cur().Bubble {
+	if !a.agent.Point.Cur().Bubble {
 		t.Error("p did not show the bubble again")
 	}
 	// shj point without text still has no bubble
@@ -301,40 +301,40 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	if a.EditKeys.Mode != editkeys.Normal {
-		t.Errorf("mode %v", a.EditKeys.Mode)
+	if a.editKeys.Mode != editkeys.Normal {
+		t.Errorf("mode %v", a.editKeys.Mode)
 	}
 	refused := func(what string, b *buffer.Buffer, text string) {
 		t.Helper()
-		if got := tt(a.Status.Msg); !a.Status.Err || got != "readonly.tour()" {
+		if got := tt(a.status.Msg); !a.status.Err || got != "readonly.tour()" {
 			t.Errorf("%s: the status line says %q", what, got)
 		}
-		if b.Text() != text || a.EditKeys.Mode != editkeys.Normal {
-			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.EditKeys.Mode)
+		if b.Text() != text || a.editKeys.Mode != editkeys.Normal {
+			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode)
 		}
 	}
 	b := a.CurText().Buf
 	text := b.Text()
-	a.EditKeys.Register = "kept"
+	a.editKeys.Register = "kept"
 	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
-		a.Status.Clear()
+		a.status.Clear()
 		pressKeys(a, key)
 		refused(key, b, text)
 	}
 	at(t, a, 0, 2, fa, 2)
 
-	a.Status.Clear()
+	a.status.Clear()
 	a.applyWorkspaceEdit(lspdata.WorkspaceEdit{})
 	refused("an edit of a language server", b, text)
 
-	a.Status.Clear()
+	a.status.Clear()
 	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
 	if effs := a.lspDid(action); len(effs) != 0 {
 		t.Error("the command of a code action runs without its edit")
 	}
 	refused("a code action", b, text)
 
-	a.Status.Clear()
+	a.status.Clear()
 	a.searched([]search.Outcome{search.Replace{Files: nil}})
 	refused("a replacement in the files", b, text)
 

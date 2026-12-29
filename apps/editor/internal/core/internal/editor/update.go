@@ -55,7 +55,7 @@ func (a *State) handle(msg any) []Effect {
 	case RestartReported:
 		a.restarts = msg.On
 	case KeyReleased:
-		a.EditKeys.Hold.Released(msg.Key)
+		a.editKeys.Hold.Released(msg.Key)
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
@@ -71,10 +71,10 @@ func (a *State) handle(msg any) []Effect {
 func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
-		a.Previews.DropSel()
-		a.EditKeys.Hold.Pressed(msg) // another key ends the scroll
+		a.previews.DropSel()
+		a.editKeys.Hold.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
-		a.LspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
+		a.lspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -93,7 +93,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case keys.Paste:
-		a.LspUI.Hover.StaleMouse()
+		a.lspUI.Hover.StaleMouse()
 		return a.HandlePaste(msg)
 	}
 	return nil
@@ -105,17 +105,17 @@ func (a *State) handleInput(in keys.Event) []Effect {
 // region.
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	a.Status.Msg = msg.Msg{Key: "", Args: nil}
-	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
-		a.LspUI.Sig.Close()
+	a.status.Msg = msg.Msg{Key: "", Args: nil}
+	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
+		a.lspUI.Sig.Close()
 	}
-	if a.LspUI.Hover.At != nil {
+	if a.lspUI.Hover.At != nil {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.LspUI.Hover.Close()
+		a.lspUI.Hover.Close()
 	}
-	if c := a.Review.Card; c != nil && c.ByPointer {
-		a.Review.CloseCard() // the same for a comment card the pointer opened
+	if c := a.review.Card; c != nil && c.ByPointer {
+		a.review.CloseCard() // the same for a comment card the pointer opened
 	}
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
@@ -129,28 +129,28 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.leaving != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.Trust.Ask != nil {
+	if a.trust.Ask != nil {
 		return a.handleTrustKey(key)
 	}
-	if a.Search.Open {
+	if a.search.Open {
 		return a.HandleSearchKey(in)
 	}
-	if a.Pal.Open {
+	if a.pal.Open {
 		return a.paletteInput(in)
 	}
-	if a.Review.Composer != nil {
+	if a.review.Composer != nil {
 		return a.HandleComposerKey(in)
 	}
-	if a.Confirm != nil {
+	if a.confirm != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.Proposals.Len() > 0 {
+	if a.proposals.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
-	if a.Agent.Context != nil {
+	if a.agent.Context != nil {
 		return a.HandleContextKey(in)
 	}
-	if a.Cmd.Open {
+	if a.cmd.Open {
 		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) })
 	}
 	if a.finding() {
@@ -159,58 +159,58 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.InResizeMode() {
 		if ResizeExitKey(key) {
 			a.layout.ResizeMode = false
-			a.Status.Clear()
+			a.status.Clear()
 		} else {
-			a.Status.Info("resize.hint")
+			a.status.Info("resize.hint")
 		}
 		a.port.ResizeKey(key)
 		return nil
 	}
-	if a.Review.Card != nil {
+	if a.review.Card != nil {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}
 	}
-	if p := a.Agent.Point.Cur(); p != nil && p.Bubble && a.Focus != FocusTerminal {
+	if p := a.agent.Point.Cur(); p != nil && p.Bubble && a.focus != FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.Agent.Point.CloseBubble()
+		a.agent.Point.CloseBubble()
 		if key == "esc" {
 			return nil
 		}
 	}
-	if a.LspUI.Hover.Text != "" {
+	if a.lspUI.Hover.Text != "" {
 		if d := hoverScrollKey(key); d != 0 {
-			a.LspUI.Hover.ScrollBy(d)
+			a.lspUI.Hover.ScrollBy(d)
 			return nil
 		}
 		switch key {
 		case "y":
 			return a.CopyHover()
 		case "tab":
-			a.LspUI.Hover.NextSection()
+			a.lspUI.Hover.NextSection()
 			return nil
 		case "z":
-			a.LspUI.Hover.ToggleZoom()
+			a.lspUI.Hover.ToggleZoom()
 			return nil
 		}
-		a.LspUI.Hover.Text = ""
+		a.lspUI.Hover.Text = ""
 		if key == "esc" {
 			return nil
 		}
 	}
-	if a.LspUI.Comp != nil {
+	if a.lspUI.Comp != nil {
 		if cmd, handled := a.handleCompletionKey(in); handled {
 			return cmd
 		}
 	}
 	if a.snip.Key(key, a.typedInto()) {
-		a.Follow = true
+		a.follow = true
 		return nil
 	}
 
-	if a.Focus == FocusTerminal {
+	if a.focus == FocusTerminal {
 		// The shell owns the keyboard; only these two stay global. Ctrl+J is not
 		// one of them: many terminals send Shift+Enter as LF, which arrives as
 		// ctrl+j, and the program in the shell takes it as a newline.
@@ -236,7 +236,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return a.ToggleTerm()
 	}
 
-	switch a.Focus {
+	switch a.focus {
 	case FocusExplorer:
 		return a.HandleExplorerKey(in)
 	case FocusChanges:
@@ -247,12 +247,12 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	t := a.Cur()
 	if t == nil {
 		// The first screen: its keys are those of the Space tree.
-		if a.EditKeys.InSpaceTree() {
+		if a.editKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
 		switch key {
 		case "space":
-			a.EditKeys.Pending = " "
+			a.editKeys.Pending = " "
 		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
@@ -261,14 +261,14 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	}
 	switch t.Kind() {
 	case TabImage:
-		if a.EditKeys.InSpaceTree() {
+		if a.editKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
 		switch key {
 		case "q", "esc":
 			return a.CloseTab(true)
 		case "space":
-			a.EditKeys.Pending = " "
+			a.editKeys.Pending = " "
 		}
 		return nil
 	case TabText:
@@ -277,7 +277,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
-		if key == "p" && a.Agent.Tour.At == 0 {
+		if key == "p" && a.agent.Tour.At == 0 {
 			a.refusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(AreaTour, key); handled {

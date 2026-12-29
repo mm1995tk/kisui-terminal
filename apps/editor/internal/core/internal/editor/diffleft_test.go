@@ -30,7 +30,7 @@ func shortenedApp(t *testing.T) (a *State, right, left *Tab) {
 	a = newCoreAt(dir, file)
 	resized(a, 120, 40)
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
@@ -58,8 +58,8 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		{
 			what: "search from the command palette",
 			open: func(a *State) {
-				i := slices.IndexFunc(a.Commands, func(c Command) bool { return c.Name.Key == "cmd.find" })
-				a.Commands[i].run(a)
+				i := slices.IndexFunc(a.commands, func(c Command) bool { return c.Name.Key == "cmd.find" })
+				a.commands[i].run(a)
 			},
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
@@ -79,7 +79,7 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 	} {
 		a, right, left := shortenedApp(t)
 		c.open(a)
-		if !a.Cmd.Open && !a.Find.Open {
+		if !a.cmd.Open && !a.find.Open {
 			t.Fatalf("%s: no line opened", c.what)
 		}
 		pressKeys(a, strings.Split(c.text, "")...)
@@ -104,7 +104,7 @@ func TestSearchInATextGotShorter(t *testing.T) {
 	b.Version++
 	b.Cur = b.ClampPos(b.Cur)
 	pressKeys(a, "enter", "esc", "x", "y")
-	if got := a.EditKeys.Register; got != "one" {
+	if got := a.editKeys.Register; got != "one" {
 		t.Errorf("x y after the search copied %q", got)
 	}
 }
@@ -132,8 +132,8 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 	left.Buf.Cur = buffer.Pos{Row: 6, Col: 0}
 	right.Buf.ScrollCol = 3 // the two sides scroll sideways together
 	pressKeys(a, "]", "m")
-	if a.Gd.Left || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
-		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.Gd.Left, right.Buf.Cur.Row, right.Buf.ScrollCol)
+	if a.gd.Left || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
+		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.gd.Left, right.Buf.Cur.Row, right.Buf.ScrollCol)
 	}
 	if to := a.jumps.Move(-1, cursorLoc(right)); len(to) != 1 || to[0].(jumplist.Show).To.Row != 6 {
 		t.Errorf("the way back: %+v", to)
@@ -161,7 +161,7 @@ func twoShortened(t *testing.T) *State {
 		os.WriteFile(filepath.Join(dir, f), []byte(strings.Join(lines[10:], "")), 0o644)
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	resized(a, 120, 40)
 	a.Apply(func() []Effect { a.OpenFile(filepath.Join(dir, "b.txt")); return nil })
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
@@ -178,7 +178,7 @@ func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 	}
 	a.sideTab().Buf.Cur = buffer.Pos{Row: 25, Col: 0}
 	pressKeys(a, "g", "a")
-	gitIn(t, a.Root, "commit", "-q", "-m", "c", "c.txt")
+	gitIn(t, a.root, "commit", "-q", "-m", "c", "c.txt")
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
 	a.SetDiffSide(true)
 	if a.Cur().Title() != "a.txt" || a.sideTab() == a.Cur() {
@@ -238,18 +238,18 @@ func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 	} {
 		before := side.Buf.Text()
 		side.Buf.SelectRange(buffer.Pos{Row: 1, Col: 0}, buffer.Pos{Row: 1, Col: 3})
-		a.EditKeys.Register = "kept"
-		a.Status.Clear()
+		a.editKeys.Register = "kept"
+		a.status.Clear()
 		pressKeys(a, ks...)
 		what := strings.Join(ks, " ")
-		if got := tt(a.Status.Msg); !a.Status.Err || got != why {
+		if got := tt(a.status.Msg); !a.status.Err || got != why {
 			t.Errorf("%s: the status line says %q, want %q", what, got, why)
 		}
-		if a.EditKeys.Mode != editkeys.Normal || a.Pal.Open {
-			t.Errorf("%s: mode %v, a list open: %v", what, a.EditKeys.Mode, a.Pal.Open)
+		if a.editKeys.Mode != editkeys.Normal || a.pal.Open {
+			t.Errorf("%s: mode %v, a list open: %v", what, a.editKeys.Mode, a.pal.Open)
 		}
-		if a.EditKeys.Register != "kept" {
-			t.Errorf("%s: the register holds %q", what, a.EditKeys.Register)
+		if a.editKeys.Register != "kept" {
+			t.Errorf("%s: the register holds %q", what, a.editKeys.Register)
 		}
 		if side.Buf.SelectedText() != "lin" || side.Buf.Text() != before {
 			t.Errorf("%s: %q is selected of %q", what, side.Buf.SelectedText(), side.Buf.Text())
@@ -267,10 +267,10 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 	checkRefused(t, a, left, "gd.readonlyleft()")
 
 	for _, name := range []string{"cmd.undo()", "cmd.redo()", "cmd.togglecomment()", "cmd.rename()", "cmd.format()", "cmd.codeaction()"} {
-		i := slices.IndexFunc(a.Commands, func(c Command) bool { return tt(c.Name) == name })
-		a.Status.Clear()
-		a.Apply(func() []Effect { return a.Commands[i].run(a) })
-		if got := tt(a.Status.Msg); got != "gd.readonlyleft()" {
+		i := slices.IndexFunc(a.commands, func(c Command) bool { return tt(c.Name) == name })
+		a.status.Clear()
+		a.Apply(func() []Effect { return a.commands[i].run(a) })
+		if got := tt(a.status.Msg); got != "gd.readonlyleft()" {
 			t.Errorf("%s: the status line says %q", name, got)
 		}
 	}
@@ -290,7 +290,7 @@ func TestPasteOnTheLeftSide(t *testing.T) {
 		if right.Buf.Text() != file || strings.Contains(left.Buf.Text(), "pasted") {
 			t.Fatalf("after %v: the file is %q, the left side %q", ks, right.Buf.Text(), left.Buf.Text())
 		}
-		if got := tt(a.Status.Msg); got != "gd.readonlyleft()" {
+		if got := tt(a.status.Msg); got != "gd.readonlyleft()" {
 			t.Errorf("after %v: the status line says %q", ks, got)
 		}
 	}
@@ -305,8 +305,8 @@ func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
 		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)
 	}
-	if right.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || a.Status.Err {
-		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, tt(a.Status.Msg))
+	if right.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || a.status.Err {
+		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, tt(a.status.Msg))
 	}
 }
 

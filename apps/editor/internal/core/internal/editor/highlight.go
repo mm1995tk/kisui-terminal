@@ -18,7 +18,7 @@ func (a *State) LexTabs() []Effect {
 			cmds = append(cmds, async(func() Event { return HighlightMsg(run()) }))
 		}
 	}
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText {
 			lex(t)
 		}
@@ -63,7 +63,7 @@ func (a *State) semanticCmd(t *Tab) []Effect {
 // SemanticTabs requests semantic tokens for every text tab that is behind.
 func (a *State) SemanticTabs() []Effect {
 	var cmds [][]Effect
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		cmds = append(cmds, a.semanticCmd(t))
 	}
 	return Batch(cmds...)

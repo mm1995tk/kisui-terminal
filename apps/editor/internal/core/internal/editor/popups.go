@@ -55,7 +55,7 @@ func (a *State) FitPopups(r Room) {
 	a.fitSearch()
 	a.fitContext()
 	a.fitFind(r.Main.Width)
-	a.Cmd.Fit(a.ScreenW())
+	a.cmd.Fit(a.ScreenW())
 	a.fitProposals()
 	a.fitReview(r.Main)
 }
@@ -150,12 +150,12 @@ func expandTabs(s string) string { return strings.ReplaceAll(s, "\t", "    ") }
 
 // cmdlinePopup is the command line.
 func (a *State) cmdlinePopup() (p view.Popup, ok bool) {
-	if !a.Cmd.Open {
+	if !a.cmd.Open {
 		return p, false
 	}
 	return view.Popup{
 		Name: view.PopupCmdline, At: view.AtPlace{Place: view.PlaceFoot}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.Cmd.input, a.say(a.Cmd.prefix()))}, Body: nil, Hint: "", Keys: nil, From: noHint, Sections: nil,
+		Fields: []view.Field{a.field(&a.cmd.input, a.say(a.cmd.prefix()))}, Body: nil, Hint: "", Keys: nil, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -207,7 +207,7 @@ func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if a.hasNoteRow(t, end) {
 		at.Rows++ // the note row of the last line
 	}
-	cur := a.Agent.Point.Cur()
+	cur := a.agent.Point.Cur()
 	cols := agent.TextW(r.Cols)
 	var lines []textline.Line
 	for i, s := range cur.Shown(cols, rows-2) { // without the borders
@@ -222,25 +222,25 @@ func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 
 // palettePopup is the palette. A question it asks has no list.
 func (a *State) palettePopup() (p view.Popup, ok bool) {
-	if !a.Pal.Open {
+	if !a.pal.Open {
 		return p, false
 	}
 	var body []view.View
 	var hints []view.Hint
-	if a.Pal.Prompt.IsZero() {
-		top, rows, total := a.Pal.InView()
+	if a.pal.Prompt.IsZero() {
+		top, rows, total := a.pal.InView()
 		items := make([]view.Item, len(rows))
 		for i, r := range rows {
-			items[i] = a.paletteItem(r, top+i == a.Pal.Sel)
+			items[i] = a.paletteItem(r, top+i == a.pal.Sel)
 		}
-		body = []view.View{view.List{Items: items, Active: a.Pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
-		if a.Pal.yanks != nil {
+		body = []view.View{view.List{Items: items, Active: a.pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T("palette.nomatch"))}}
+		if a.pal.yanks != nil {
 			body, hints = append(body, a.yankText()), a.yankKeys()
 		}
 	}
 	return view.Popup{
 		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.Pal.Input, a.Pal.Label())}, Body: body, Hint: hintLine(hints, keyThenName, "   "), Keys: hints, From: noHint, Sections: nil,
+		Fields: []view.Field{a.field(&a.pal.Input, a.pal.Label())}, Body: body, Hint: hintLine(hints, keyThenName, "   "), Keys: hints, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -282,7 +282,7 @@ func besideStyle(selected bool) style.Style {
 
 // contextPopup is the text to paste to an agent.
 func (a *State) contextPopup() (p view.Popup, ok bool) {
-	c := a.Agent.Context
+	c := a.agent.Context
 	if c == nil {
 		return p, false
 	}
@@ -302,7 +302,7 @@ func (a *State) contextPopup() (p view.Popup, ok bool) {
 // waits while a y/n question is open: that question gets the keys (HandleKey),
 // and the same y would seem to accept the change.
 func (a *State) proposalPopup() (p view.Popup, ok bool) {
-	pr := a.Proposals.First()
+	pr := a.proposals.First()
 	if pr == nil || a.yesNo() != nil {
 		return p, false
 	}
@@ -326,7 +326,7 @@ func (a *State) proposalPopup() (p view.Popup, ok bool) {
 	text := readText(pr.Path, lines, pr.Scroll, rows, 0, len(pr.Lines))
 	text.Side = view.SideUnified
 	waiting := ""
-	if n := a.Proposals.Len(); n > 1 {
+	if n := a.proposals.Len(); n > 1 {
 		waiting = a.say(msg.T("idep.waiting", n-1))
 	}
 	return view.Popup{
@@ -338,10 +338,10 @@ func (a *State) proposalPopup() (p view.Popup, ok bool) {
 // trustPopup is the question whether to trust the folder: what it means, and the
 // answers.
 func (a *State) trustPopup() (p view.Popup, ok bool) {
-	if a.Trust.Ask == nil {
+	if a.trust.Ask == nil {
 		return p, false
 	}
-	q := a.Trust.Question(a.Root)
+	q := a.trust.Question(a.root)
 	lines := make([]textline.Line, len(q.Lines))
 	for i, l := range q.Lines {
 		st := style.Style("")

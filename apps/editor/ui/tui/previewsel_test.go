@@ -71,19 +71,19 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		px, py := a.previewOrigin(a.core.CurText(), l)
 		// from "world" to the end of "item one", past the bullet
 		drag(a, px+6, py, px+9, py+2)
-		if want := "world\n\nitem one"; a.core.EditKeys.Register != want {
-			t.Fatalf("full %v: clipboard = %q, want %q", full, a.core.EditKeys.Register, want)
+		if want := "world\n\nitem one"; inside(a).EditKeys.Register != want {
+			t.Fatalf("full %v: clipboard = %q, want %q", full, inside(a).EditKeys.Register, want)
 		}
 		if !a.toast.on {
 			t.Fatalf("full %v: no Copied notice", full)
 		}
-		if !strings.Contains(tr(a.core.Status.Msg), "15") || !a.core.Previews.Sel.On {
-			t.Fatalf("msg = %q sel = %+v", tr(a.core.Status.Msg), a.core.Previews.Sel)
+		if !strings.Contains(tr(inside(a).Status.Msg), "15") || !inside(a).Previews.Sel.On {
+			t.Fatalf("msg = %q sel = %+v", tr(inside(a).Status.Msg), inside(a).Previews.Sel)
 		}
 		drawn := a.renderFrameText()
-		a.core.Previews.Sel.On = false
+		inside(a).Previews.Sel.On = false
 		plain := a.renderFrameText()
-		a.core.Previews.Sel.On = true
+		inside(a).Previews.Sel.On = true
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
@@ -95,7 +95,7 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 			Mod:         0,
 			Repeat:      false,
 		})
-		if a.core.Previews.Sel.On {
+		if inside(a).Previews.Sel.On {
 			t.Fatal("a key press should clear the selection")
 		}
 	}
@@ -103,11 +103,11 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 
 func TestPreviewClickDoesNotCopy(t *testing.T) {
 	a, l := previewSelApp(t, "hello world\n", false)
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	px, py := a.previewOrigin(a.core.CurText(), l)
 	drag(a, px+2, py, px+2, py)
-	if a.core.EditKeys.Register != "keep" || a.core.Previews.Sel.On {
-		t.Fatalf("a click copied %q (sel %+v)", a.core.EditKeys.Register, a.core.Previews.Sel)
+	if inside(a).EditKeys.Register != "keep" || inside(a).Previews.Sel.On {
+		t.Fatalf("a click copied %q (sel %+v)", inside(a).EditKeys.Register, inside(a).Previews.Sel)
 	}
 }
 
@@ -115,8 +115,8 @@ func TestPreviewSelectionGoneWhenEdited(t *testing.T) {
 	a, l := previewSelApp(t, "hello world\n", false)
 	px, py := a.previewOrigin(a.core.CurText(), l)
 	drag(a, px, py, px+4, py)
-	if a.core.EditKeys.Register != "hello" {
-		t.Fatalf("clipboard = %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "hello" {
+		t.Fatalf("clipboard = %q", inside(a).EditKeys.Register)
 	}
 	a.core.CurText().Buf.Insert("x")
 	t2 := a.core.CurText()
@@ -160,8 +160,8 @@ func TestPreviewClickTogglesDetails(t *testing.T) {
 	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatalf("a click on the summary should open it:\n%s", ansi.Strip(a.renderFrameText()))
 	}
-	if a.core.EditKeys.Register != "" {
-		t.Fatalf("a click on the summary should copy nothing, got %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "" {
+		t.Fatalf("a click on the summary should copy nothing, got %q", inside(a).EditKeys.Register)
 	}
 	click()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
@@ -211,8 +211,8 @@ func TestPreviewDragOnSummaryCopies(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.core.CurText(), l)
 	drag(a, px+2, py, px+6, py)
-	if a.core.EditKeys.Register != "Title" {
-		t.Fatalf("clipboard = %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "Title" {
+		t.Fatalf("clipboard = %q", inside(a).EditKeys.Register)
 	}
 	a.render()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {

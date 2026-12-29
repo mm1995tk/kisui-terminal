@@ -20,7 +20,7 @@ func sendImage(v *core.ImageView, w, h int) {
 // sendTextImages sends the images of a text drawn w cells wide to the terminal.
 func (a *App) sendTextImages(images []core.TextImage, w int) {
 	for _, im := range images {
-		sendImage(a.core.Previews.Image(im.Blob), max(0, w-im.Col), im.Rows)
+		sendImage(a.core.PreviewImage(im.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 
@@ -35,7 +35,7 @@ func (a *App) sendImagePane(t *core.Tab, w, h int) {
 // imageOf looks up the images on the text the pane of t shows.
 func (a *App) imageOf(t *core.Tab) draw.ImageOf {
 	if t.IsText() {
-		return a.core.Previews.Image
+		return a.core.PreviewImage
 	}
 	return a.core.BlobImage
 }

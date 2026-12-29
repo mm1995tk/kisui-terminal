@@ -23,7 +23,7 @@ func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if t == nil || a.FullPreview(t) || !a.Completing() {
 		return p, false
 	}
-	c := a.LspUI.Comp
+	c := a.lspUI.Comp
 	rows, at, typed := max(3, r.Rows/2), t.Buf.Cur, 0
 	if a.IsField() {
 		// a field is only a few rows high, and its list goes beyond it
@@ -50,10 +50,10 @@ func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 // signaturePopup is the signature of the call the cursor is in, above it. A
 // completion or a hover takes its place.
 func (a *State) signaturePopup() (p view.Popup, ok bool) {
-	if a.LspUI.Comp != nil || a.LspUI.Hover.Open() || !a.sigVisible() {
+	if a.lspUI.Comp != nil || a.lspUI.Hover.Open() || !a.sigVisible() {
 		return p, false
 	}
-	before, param, after := a.LspUI.Sig.Parts()
+	before, param, after := a.lspUI.Sig.Parts()
 	line := textline.Plain(0, []style.Span{
 		view.Say(cells.Visible(before), ""), view.Loud(cells.Visible(param), style.StylePaletteHi), view.Say(cells.Visible(after), ""),
 	})
@@ -68,7 +68,7 @@ func (a *State) signaturePopup() (p view.Popup, ok bool) {
 // hoverShown reports whether the hover popup is on the screen.
 func (a *State) hoverShown() bool {
 	t := a.CurText()
-	return a.LspUI.Hover.Open() && t != nil && !a.FullPreview(t) && !a.Completing()
+	return a.lspUI.Hover.Open() && t != nil && !a.FullPreview(t) && !a.Completing()
 }
 
 // hoverView is the hover popup laid out in the room r. Its height is that of the
@@ -77,22 +77,22 @@ func (a *State) hoverShown() bool {
 // never narrower than it was.
 func (a *State) hoverView(r PaneRoom) lspui.HoverView {
 	w, h := min(80, r.Width-2), r.Rows*2/3-a.sizes.PopupPad/2
-	if a.LspUI.Hover.Zoomed() {
-		return a.LspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
+	if a.lspUI.Hover.Zoomed() {
+		return a.lspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.CurText()
-	above := a.textAt(t, a.LspUI.Anchor(t.Buf)).Row - a.TextTop(t)
-	return a.LspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.sizes.PopupPad/2), 6))
+	above := a.textAt(t, a.lspUI.Anchor(t.Buf)).Row - a.TextTop(t)
+	return a.lspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.sizes.PopupPad/2), 6))
 }
 
 // fitHover keeps the scroll of the hover popup inside its rows in the room r. A
 // popup that opens again starts without the old selection.
 func (a *State) fitHover(r PaneRoom) {
-	if hp := &a.LspUI.Hover; !hp.Open() && !hp.Selecting() {
+	if hp := &a.lspUI.Hover; !hp.Open() && !hp.Selecting() {
 		hp.DropSel()
 	}
 	if a.hoverShown() {
-		a.LspUI.Hover.Fit(a.hoverView(r))
+		a.lspUI.Hover.Fit(a.hoverView(r))
 	}
 }
 
@@ -104,7 +104,7 @@ func (a *State) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !a.hoverShown() {
 		return p, false
 	}
-	hp, t := &a.LspUI.Hover, a.CurText()
+	hp, t := &a.lspUI.Hover, a.CurText()
 	v := a.hoverView(r)
 	top, rows := v.InView(hp.Scroll)
 	lines := make([]textline.Line, len(rows))
@@ -122,7 +122,7 @@ func (a *State) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	}
 	var at view.Anchor = view.AtPlace{Place: view.PlaceMiddle}
 	if !hp.Zoomed() {
-		at = a.textAt(t, a.LspUI.Anchor(t.Buf))
+		at = a.textAt(t, a.lspUI.Anchor(t.Buf))
 	}
 	keys := a.hintsIn(msg.T("hover.keys"))
 	return view.Popup{
@@ -142,7 +142,7 @@ func (a *State) hoverSections(v lspui.HoverView) []view.Section {
 		}
 		out[i] = view.Section{
 			Title: a.say(p.Head.Title), Tag: view.Say(a.say(p.Head.Severity), p.Head.SevStyle),
-			Current: i == a.LspUI.Hover.Focus(), Copied: i == a.LspUI.Hover.Copied(),
+			Current: i == a.lspUI.Hover.Focus(), Copied: i == a.lspUI.Hover.Copied(),
 			Focus: fmt.Sprint(PressHoverSection, i), Copy: fmt.Sprint(PressHoverCopy, i), Blocks: blocks,
 		}
 	}
@@ -156,7 +156,7 @@ func (a *State) hoverSections(v lspui.HoverView) []view.Section {
 func (a *State) hoverHeading(no int, h *lspui.HoverHead) textline.Line {
 	mark, title := view.Say("○ ", style.StyleDim), view.Say(a.say(h.Title), style.StyleDim)
 	icon := style.StyleDim
-	if h.Section == a.LspUI.Hover.Focus() {
+	if h.Section == a.lspUI.Hover.Focus() {
 		mark, title, icon = view.Say("● ", style.StyleAccent), view.Loud(title.Text, ""), ""
 	}
 	spans := []style.Span{view.Button(mark, fmt.Sprint(PressHoverSection, h.Section)), title}
@@ -166,7 +166,7 @@ func (a *State) hoverHeading(no int, h *lspui.HoverHead) textline.Line {
 	copyIt, copied := a.copyWords()
 	copyIt, copied = strings.TrimSpace(copyIt), strings.TrimSpace(copied)
 	w := max(ansi.StringWidth(copyIt), ansi.StringWidth(copied))
-	if h.Section == a.LspUI.Hover.Copied() {
+	if h.Section == a.lspUI.Hover.Copied() {
 		copyIt, icon = copied, style.StyleDiffAddSign
 	}
 	line := textline.Plain(no, spans)

@@ -29,7 +29,7 @@ func prSidesApp(t *testing.T, split bool) (*State, *Tab, *DiffView) {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	a.Gd.Split = split
+	a.gd.Split = split
 	tb := a.CurText()
 	return a, tb, a.DiffFor(tb)
 }
@@ -97,7 +97,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
 	// one pane: on the row that shows the line, a deleted one too
-	a.Gd.Split = false
+	a.gd.Split = false
 	a.DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
@@ -129,7 +129,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
-	a.Gd.Right = gitdiff.RightHead
+	a.gd.Right = gitdiff.RightHead
 	loadSides(a)
 	shown := a.CurText()
 	if !shown.ReadOnlyShown() || a.curTab().Path() != file {
@@ -137,8 +137,8 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
-	if a.Review.Composer == nil {
-		t.Fatalf("no comment editor: %q", tt(a.Status.Msg))
+	if a.review.Composer == nil {
+		t.Fatalf("no comment editor: %q", tt(a.status.Msg))
 	}
 	a.HandleKey(keys.Key{
 		Code:        's',
@@ -148,7 +148,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.Review.Composer.Ta.Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.review.Composer.Ta.Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way

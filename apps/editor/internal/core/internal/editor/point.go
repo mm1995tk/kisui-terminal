@@ -59,7 +59,7 @@ func (a *State) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect)
 		return m, nil
 	}
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
-	seq := a.Agent.Point.Show(p)
+	seq := a.agent.Point.Show(p)
 	a.placeAtPoint(t, p) // once it is shown: the scroll counts the room of its bubble
 	if fade <= 0 {
 		return msg.Msg{Key: "", Args: nil}, nil
@@ -107,8 +107,8 @@ func (a *State) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 // read since pointTarget checked it).
 func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
-	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
-		a.Gd.Left = false // the changed side, where the lines are
+	if f := a.gd.ByAbs[p.Path]; a.gd.On && f != nil {
+		a.gd.Left = false // the changed side, where the lines are
 	}
 	if !a.OpenFile(p.Path) {
 		return nil, msg.T("ctl.cantopen").Add(rel)
@@ -128,10 +128,10 @@ func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 func (a *State) placeAtPoint(t *Tab, p agent.Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
-	a.LspUI.Comp = nil
-	a.LspUI.Hover.Close()
-	a.LspUI.Hover.StaleMouse() // a hover the pointer asked for and not answered yet is for there too
-	a.LspUI.Sig.Close()
+	a.lspUI.Comp = nil
+	a.lspUI.Hover.Close()
+	a.lspUI.Hover.StaleMouse() // a hover the pointer asked for and not answered yet is for there too
+	a.lspUI.Sig.Close()
 	a.snip.End()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
 	// itself goes to the same place, for when the view is dropped.
@@ -161,7 +161,7 @@ func (a *State) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
 		return a.shownTab(t).Buf.Lines, nil
 	}
-	if f := a.Gd.ByAbs[path]; a.Gd.HeadShown() && hasHeadView(f) {
+	if f := a.gd.ByAbs[path]; a.gd.HeadShown() && hasHeadView(f) {
 		return buffer.NewReadOnly(path, a.headText(f)).Lines, nil
 	}
 	b, err := buffer.Open(path)
@@ -173,7 +173,7 @@ func (a *State) shownLines(path string) ([][]rune, error) {
 
 // openTab is the text tab of the file at path, or nil when it is not open.
 func (a *State) openTab(path string) *Tab {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && sameFile(t.Path(), path) {
 			return t
 		}
@@ -201,7 +201,7 @@ func sameFile(a, b string) bool {
 func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 	h := a.EditRows()
 	if h <= 0 {
-		a.Follow = true // no size yet: follow the cursor once there is one
+		a.follow = true // no size yet: follow the cursor once there is one
 		return
 	}
 	notes := a.marksOn(t) // the lines with a note row under them
@@ -238,7 +238,7 @@ func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 		}
 	}
 	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.EditRows()))
-	a.Follow = false
+	a.follow = false
 }
 
 // pointLit reports which lines of t are lit by the pointing.
@@ -246,7 +246,7 @@ func (a *State) pointLit(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
-	return a.Agent.Point.LitIn(t.Buf.Path)
+	return a.agent.Point.LitIn(t.Buf.Path)
 }
 
 // PointBubble reports whether t shows the bubble of the pointing, and under
@@ -255,7 +255,7 @@ func (a *State) PointBubble(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
-	return a.Agent.Point.BubbleIn(t.Buf.Path, len(t.Buf.Lines))
+	return a.agent.Point.BubbleIn(t.Buf.Path, len(t.Buf.Lines))
 }
 
 // bubbleRoom is the room the view of t leaves for the bubble of the pointing,
@@ -267,7 +267,7 @@ func (a *State) bubbleRoom(t *Tab) hang.Bubble {
 	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
 		return none
 	}
-	return a.Agent.Point.Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
+	return a.agent.Point.Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
 }
 
 // BubbleRows is how many rows the bubble of the pointing takes in t, its

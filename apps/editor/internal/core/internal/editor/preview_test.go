@@ -43,7 +43,7 @@ func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir 
 	previewFront2 := previewFront{testFront: front, closed: nil}
 	f = &previewFront2
 	a.SetPort(f)
-	a.Cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
+	a.cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
 	a.TogglePreview()
 	return a, f, dir
 }
@@ -88,8 +88,8 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	if !a.OpenFile(other) {
 		t.Fatal("cannot open the other file")
 	}
-	if effs := a.HandleEvent(wait.Fire); effs != nil || len(a.Previews.Mermaid) != 0 {
-		t.Fatalf("got %#v, jobs %v", effs, a.Previews.Mermaid)
+	if effs := a.HandleEvent(wait.Fire); effs != nil || len(a.previews.Mermaid) != 0 {
+		t.Fatalf("got %#v, jobs %v", effs, a.previews.Mermaid)
 	}
 }
 
@@ -121,11 +121,11 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 		t.Fatalf("got %#v", effs)
 	}
 	const want = "func main() {  }"
-	if a.EditKeys.Register != want || f.clip != want || f.selCopied != 1 {
-		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.EditKeys.Register, f.clip, f.selCopied)
+	if a.editKeys.Register != want || f.clip != want || f.selCopied != 1 {
+		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.editKeys.Register, f.clip, f.selCopied)
 	}
-	if a.Status.Msg.Key != "preview.selcopied" || a.Status.Err {
-		t.Fatalf("status %+v", a.Status)
+	if a.status.Msg.Key != "preview.selcopied" || a.status.Err {
+		t.Fatalf("status %+v", a.status)
 	}
 }
 

@@ -15,18 +15,18 @@ func (a *State) SetFocus(f Focus) []Effect {
 	if a.single {
 		f = FocusEditor
 	}
-	if f != a.Focus {
+	if f != a.focus {
 		a.keyHelp = AreaNone // the list belongs to the place that had the focus
 	}
-	a.Focus = f
+	a.focus = f
 	a.port.TermFocus(f == FocusTerminal)
 	return nil
 }
 
 // FocusIn reports whether region f has the keys: it is the focused one and no
 // floating window (palette, project search) is over it.
-func (a *State) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
+func (a *State) FocusIn(f Focus) bool { return a.focus == f && !a.overlayOpen() }
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.
-func (a *State) overlayOpen() bool { return a.Pal.Open || a.Search.Open }
+func (a *State) overlayOpen() bool { return a.pal.Open || a.search.Open }

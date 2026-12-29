@@ -81,11 +81,11 @@ func (a *State) StartField(text string) {
 	a.embedded.accept = false
 	if old := a.Cur(); old != nil {
 		a.release(old)
-		a.Tabs.Close(old)
+		a.tabs.Close(old)
 	}
 	a.addTab(t)
 	if text == "" {
-		a.EditKeys.Mode = editkeys.Insert
+		a.editKeys.Mode = editkeys.Insert
 	}
 }
 
@@ -101,7 +101,7 @@ func (a *State) SetField(text string) {
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
-	a.Follow = true
+	a.follow = true
 }
 
 // lfOnly is text with the line ends the editor has.
@@ -120,10 +120,10 @@ func (a *State) FieldText() (text string, tab *Tab, version int) {
 // is not picked.
 func (a *State) FieldPicked() (from, to int) {
 	b := a.CurText().Buf
-	if s, e, ok := a.EditKeys.Picked(b); ok {
+	if s, e, ok := a.editKeys.Picked(b); ok {
 		return offsetOf(b, s), offsetOf(b, e)
 	}
-	at := offsetOf(b, a.EditKeys.CursorCell(b, b.Anchor, b.Cur))
+	at := offsetOf(b, a.editKeys.CursorCell(b, b.Anchor, b.Cur))
 	return at, at
 }
 
@@ -162,7 +162,7 @@ func (a *State) askField(explicit bool) {
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
-	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.EditKeys.Mode != editkeys.Insert || a.Pal.Open || a.finding() {
+	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode != editkeys.Insert || a.pal.Open || a.finding() {
 		return nil
 	}
 	accept := f.accept
@@ -171,9 +171,9 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	a.LspUI.Offer(b, posAt(b, from), all)
+	a.lspUI.Offer(b, posAt(b, from), all)
 	if accept {
-		return a.lspDid(a.LspUI.AcceptCompletion())
+		return a.lspDid(a.lspUI.AcceptCompletion())
 	}
 	return nil
 }
@@ -190,7 +190,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 	case "ctrl+q", "ctrl+s": // there is nothing to quit or to save
 		return true
 	case "esc":
-		if a.LspUI.Comp != nil && a.Completing() {
+		if a.lspUI.Comp != nil && a.Completing() {
 			a.CloseCompletion()
 			f.asked++ // an answer still to come does not open it again
 			return true
@@ -207,8 +207,8 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
-	return a.EditKeys.Mode == editkeys.Normal && !a.EditKeys.Begun() && !b.HasExtra() && !a.LspUI.Hover.Open() &&
-		!a.Pal.Open && !a.Cmd.Open && !a.finding() && a.yesNo() == nil
+	return a.editKeys.Mode == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
+		!a.pal.Open && !a.cmd.Open && !a.finding() && a.yesNo() == nil
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version
@@ -216,7 +216,7 @@ func (a *State) fieldIdle() bool {
 // while the list is open.
 func (a *State) fieldTyped(in any, ver int) {
 	b := a.CurText().Buf
-	if a.EditKeys.Mode != editkeys.Insert || b.Version == ver || b.HasExtra() {
+	if a.editKeys.Mode != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
 	k, ok := in.(keys.Key)
@@ -226,7 +226,7 @@ func (a *State) fieldTyped(in any, ver int) {
 	switch key := k.String(); {
 	case keys.Typed(k) != "" && key != "enter" && key != "tab":
 		a.askField(false)
-	case (key == "backspace" || key == "ctrl+h") && a.LspUI.Comp != nil:
+	case (key == "backspace" || key == "ctrl+h") && a.lspUI.Comp != nil:
 		a.askField(false)
 	}
 }

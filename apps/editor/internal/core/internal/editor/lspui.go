@@ -28,7 +28,7 @@ func (a *State) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
-	return a.Lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
 // clientWith returns the first client for t that supports capability.
@@ -59,7 +59,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 			effs = append(effs, StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}})
 		case lspui.SelCopied:
 			a.CopyText(o.Text)
-			a.Status.Info("app.hoverselcopied", utf8.RuneCountInString(o.Text))
+			a.status.Info("app.hoverselcopied", utf8.RuneCountInString(o.Text))
 			a.port.SelectionCopied()
 		case lspui.Insert:
 			a.insertCompletion(o)
@@ -69,17 +69,17 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 			b := o.In
 			b.Anchor = nil
 			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
-			a.Follow = true
+			a.follow = true
 		case lspui.Pick:
-			effs = append(effs, a.Pal.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
+			effs = append(effs, a.pal.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
 				return a.lspAnswered(c, o.Rows[i].Picked())
 			})...)
 		case lspui.SymbolsTyped:
 			effs = append(effs, StartTimer{After: o.After, Fire: symbolQueryMsg{typed: o}})
 		case lspui.SymbolsWanted:
-			effs = append(effs, a.Pal.onWanted(o)...)
+			effs = append(effs, a.pal.onWanted(o)...)
 		case lspui.Relist:
-			a.Pal.Relist(rowItems(o.Rows))
+			a.pal.Relist(rowItems(o.Rows))
 		case lspui.Resolve:
 			effs = append(effs, a.lspReq(func(ctx context.Context) Event {
 				r, err := c.ResolveCodeAction(ctx, o.Action)
@@ -106,7 +106,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 				return nil
 			})...)
 		case lspui.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
@@ -139,17 +139,17 @@ func (a *State) attachLSP(t *Tab) {
 	if a.single || t.Kind() != TabText || t.Buf.Path == "" {
 		return
 	}
-	t.Lang = a.Cfg.LanguageFor(t.Buf.Path)
+	t.Lang = a.cfg.LanguageFor(t.Buf.Path)
 	if t.Lang == nil {
 		return
 	}
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
-	t.lspOn.servers = a.Lsp.ServersFor(t.Lang)
+	t.lspOn.servers = a.lsp.ServersFor(t.Lang)
 	cs, errs := a.clientsFor(t)
 	for _, err := range errs {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 	}
 	for _, c := range cs {
 		c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
@@ -161,10 +161,10 @@ func (a *State) attachLSP(t *Tab) {
 // waiting slot gets its server, and is opened on it with its text as it is
 // now.
 func (a *State) tsgoResolved(r lsp.Resolved) {
-	if !a.Lsp.Found(r) {
+	if !a.lsp.Found(r) {
 		return
 	}
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
 			continue
 		}
@@ -175,10 +175,10 @@ func (a *State) tsgoResolved(r lsp.Resolved) {
 			if !s.Waiting() {
 				continue
 			}
-			filled, c, err := a.Lsp.Fill(t.Lang, t.Buf.Path, s)
+			filled, c, err := a.lsp.Fill(t.Lang, t.Buf.Path, s)
 			t.lspOn.servers[i] = filled
 			if err != nil {
-				a.Status.Fail(err)
+				a.status.Fail(err)
 			}
 			if c != nil {
 				c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
@@ -201,7 +201,7 @@ func (a *State) detachLSP(t *Tab) {
 
 // SyncLSP sends didChange for buffers edited since the last sync.
 func (a *State) SyncLSP() {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		a.syncTab(t)
 	}
 }
@@ -240,12 +240,12 @@ func (a *State) lspRequest(t *Tab, capability string, f func(ctx context.Context
 		return nil
 	}
 	if t.Lang == nil {
-		a.Status.Fail(msg.Err("lspui.noserver"))
+		a.status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
 	c := a.clientWith(t, capability)
 	if c == nil {
-		a.Status.Fail(msg.Err("lspui.unsupported", capability))
+		a.status.Fail(msg.Err("lspui.unsupported", capability))
 		return nil
 	}
 	a.SyncLSP()
@@ -287,7 +287,7 @@ func (a *State) rename(t *Tab) []Effect {
 	}
 	pos := t.Buf.Cur
 	old := lspui.WordAt(t.Buf)
-	return a.Pal.Ask(msg.T("app.newname"), old, func(v string) []Effect {
+	return a.pal.Ask(msg.T("app.newname"), old, func(v string) []Effect {
 		v = strings.TrimSpace(v)
 		if v == "" || v == old {
 			return nil
@@ -318,7 +318,7 @@ func (a *State) codeAction() []Effect {
 	if t == nil {
 		return nil
 	}
-	rng, diags := lspui.ActionRange(t.Buf, a.Lsp.Diagnostics(t.Buf.Path))
+	rng, diags := lspui.ActionRange(t.Buf, a.lsp.Diagnostics(t.Buf.Path))
 	return a.lspRequest(t, "codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
@@ -346,12 +346,12 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 		files++
 		n += len(edits)
 	}
-	a.Status.Info("lspui.applied", files, n)
+	a.status.Info("lspui.applied", files, n)
 }
 
 // lineOf returns line n of a file, from an open buffer when possible.
 func (a *State) lineOf(path string, n int) string {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
 		}
@@ -369,10 +369,10 @@ func (a *State) lineOf(path string, n int) string {
 
 // diagnosticPicker lists the diagnostics of the project, file by file.
 func (a *State) diagnosticPicker() []Effect {
-	paths := slices.Sorted(maps.Keys(a.Lsp.Diags))
+	paths := slices.Sorted(maps.Keys(a.lsp.Diags))
 	files := make([]lspui.FileDiagnostics, len(paths))
 	for i, p := range paths {
-		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.Lsp.Diagnostics(p)}
+		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.lsp.Diagnostics(p)}
 	}
 	return a.lspDid(lspui.Diagnostics(files, a.Rel))
 }
@@ -383,7 +383,7 @@ func (a *State) gotoDiagnostic(t *Tab, dir int) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.Lsp.Diagnostics(t.Buf.Path), dir))
+	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.lsp.Diagnostics(t.Buf.Path), dir))
 }
 
 // lspStatus is the running servers of the current tab as the status line shows
@@ -393,7 +393,7 @@ func (a *State) lspStatus() string {
 	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return ""
 	}
-	return a.Lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
@@ -406,7 +406,7 @@ func (a *State) jumpTo(l lspdata.Location) []Effect {
 	t.Buf.Anchor = nil
 	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
-	a.Follow = true
+	a.follow = true
 	return a.SetFocus(FocusEditor)
 }
 
@@ -420,26 +420,26 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 		}
 		var diags []lspdata.Diagnostic
 		if t != nil {
-			diags = a.Lsp.Diagnostics(t.Buf.Path)
+			diags = a.lsp.Diagnostics(t.Buf.Path)
 		}
-		return a.lspDid(a.LspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
+		return a.lspDid(a.lspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
 		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
-		a.LspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.EditKeys.Mode == editkeys.Insert)
+		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert)
 	case signatureMsg:
-		return a.lspDid(a.LspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.EditKeys.Mode == editkeys.Insert))
+		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
 		return a.lspDid(lspui.Symbols(in.syms))
 	case symbolQueryMsg:
-		if a.Pal.Live() {
-			return a.lspDid(a.LspUI.Symbols.Settled(in.typed))
+		if a.pal.Live() {
+			return a.lspDid(a.lspUI.Symbols.Settled(in.typed))
 		}
 	case workspaceSymbolsMsg:
-		if a.Pal.Live() {
-			return a.lspDid(a.LspUI.Symbols.Take(in.asked, in.syms, a.Rel))
+		if a.pal.Live() {
+			return a.lspDid(a.lspUI.Symbols.Take(in.asked, in.syms, a.Rel))
 		}
 	case codeActionsMsg:
 		return a.lspAnswered(in.client, lspui.Actions(in.actions))
@@ -452,9 +452,9 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 		if in.save {
 			return a.saveTab(in.tab)
 		}
-		a.Status.InfoText(msg.T("app.formatted"))
+		a.status.InfoText(msg.T("app.formatted"))
 	case lspErrMsg:
-		a.Status.Fail(in.err)
+		a.status.Fail(in.err)
 	case SemanticMsg:
 		in.H.ApplySemantic(syntax.Semantic(in))
 	}
@@ -462,16 +462,16 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 }
 
 // LspEvents is where the language servers send what they have to say.
-func (a *State) LspEvents() <-chan lsp.Event { return a.Lsp.Events() }
+func (a *State) LspEvents() <-chan lsp.Event { return a.lsp.Events() }
 
 func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	switch {
 	case e.Resolved != nil:
 		a.tsgoResolved(*e.Resolved)
 	case e.Err != nil:
-		a.Status.Fail(e.Err)
+		a.status.Fail(e.Err)
 	case e.Message != "":
-		a.Status.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
+		a.status.InfoText(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
 	case e.Edit != nil:
 		if len(e.Edit) > 0 {
 			a.applyWorkspaceEdit(e.Edit)
@@ -485,7 +485,7 @@ func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 		}
 		return a.openURL(e.Document)
 	case e.URI != "":
-		a.Lsp.Diagnosed(e)
+		a.lsp.Diagnosed(e)
 	}
 	return nil
 }

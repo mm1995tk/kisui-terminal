@@ -50,17 +50,17 @@ func (a *State) keepYank(t *Tab, text string, at buffer.Pos) {
 func (a *State) yankPicker() []Effect {
 	list := a.yanks.All()
 	if len(list) == 0 {
-		a.Status.InfoText(msg.T("yank.none"))
+		a.status.InfoText(msg.T("yank.none"))
 		return nil
 	}
 	items := make([]palette.Item, len(list))
 	for i, y := range list {
 		items[i] = a.yankItem(y)
 	}
-	effs := a.Pal.Pick(msg.T("yank.title"), items, nil)
-	a.Pal.PickKeys = []string{"shift+enter", "ctrl+y"}
+	effs := a.pal.Pick(msg.T("yank.title"), items, nil)
+	a.pal.PickKeys = []string{"shift+enter", "ctrl+y"}
 	shown := yankList{list: list, of: -1, lines: nil, color: nil, top: 0, rows: 0}
-	a.Pal.yanks = &shown
+	a.pal.yanks = &shown
 	return effs
 }
 
@@ -106,10 +106,10 @@ func cutLine(s string) string {
 func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 	if key == "ctrl+y" {
 		a.copyOnly(y.Text)
-		a.Status.InfoText(msg.T("editkeys.copied"))
+		a.status.InfoText(msg.T("editkeys.copied"))
 		return nil
 	}
-	a.EditKeys.Register = y.Text
+	a.editKeys.Register = y.Text
 	t := a.editTab()
 	if t == nil {
 		return nil
@@ -120,11 +120,11 @@ func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 // fitYanks makes the text under the list that of the selected row, and as high
 // as the screen has room for.
 func (a *State) fitYanks() {
-	l := a.Pal.yanks
+	l := a.pal.yanks
 	if l == nil {
 		return
 	}
-	if of := a.Pal.Selected(); of != l.of {
+	if of := a.pal.Selected(); of != l.of {
 		l.of, l.top, l.lines, l.color = of, 0, nil, nil
 		if of >= 0 {
 			y := l.list[of]
@@ -135,7 +135,7 @@ func (a *State) fitYanks() {
 			}
 		}
 	}
-	_, items, _ := a.Pal.InView()
+	_, items, _ := a.pal.InView()
 	const around = 8 // the rows of the palette besides the two, and those above it
 	l.rows = Clamp(a.ScreenH()-len(items)-around, 1, yankRows)
 	l.scroll(0)
@@ -166,7 +166,7 @@ func (l *yankList) page(key string) bool {
 
 // yankText is the text under the list.
 func (a *State) yankText() view.Text {
-	l := a.Pal.yanks
+	l := a.pal.yanks
 	var lines []textline.Line
 	for i := l.top; i < min(len(l.lines), l.top+l.rows); i++ {
 		var color []string
@@ -188,7 +188,7 @@ func (a *State) yankText() view.Text {
 // when it is longer than its place.
 func (a *State) yankKeys() []view.Hint {
 	out := a.hintsIn(msg.T("yank.keys"))
-	if l := a.Pal.yanks; len(l.lines) > l.rows {
+	if l := a.pal.yanks; len(l.lines) > l.rows {
 		out = append(out, a.hintsIn(msg.T("yank.keys.scroll"))...)
 	}
 	return out

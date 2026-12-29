@@ -74,9 +74,9 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 
 // install makes a use f.
 func (f *fakeLSP) install(t *testing.T, a *State) {
-	a.Lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
-	a.Lsp.Launch = f.start
-	t.Cleanup(a.Lsp.StopAll)
+	a.lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
+	a.lsp.Launch = f.start
+	t.Cleanup(a.lsp.StopAll)
 }
 
 func (f *fakeLSP) lookPath(name string) (string, error) {
@@ -292,7 +292,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 func open(t *testing.T, a *State, path string) *Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
-		t.Fatalf("open %s: %s", path, tt(a.Status.Msg))
+		t.Fatalf("open %s: %s", path, tt(a.status.Msg))
 	}
 	return a.CurText()
 }
@@ -322,7 +322,7 @@ func resolve(t *testing.T, a *State) {
 	timeout := time.After(5 * time.Second)
 	for {
 		select {
-		case ev := <-a.Lsp.Events():
+		case ev := <-a.lsp.Events():
 			if ev.Resolved != nil {
 				a.handleLSPEvent(ev)
 				return
@@ -467,7 +467,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 	f2 := newFakeLSP(map[string]string{})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	open(t, a2, filepath.Join(dir2, "a.ts"))
-	if got := tt(a2.Status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsls) {
+	if got := tt(a2.status.Msg); !strings.Contains(got, "acp.notfound") || !strings.Contains(got, tsls) {
 		t.Errorf("message %q", got)
 	}
 }
@@ -494,7 +494,7 @@ func TestTSGoCommandChosen(t *testing.T) {
 		if ss := f.started(); len(ss) != 0 {
 			t.Fatalf("started %d servers", len(ss))
 		}
-		if got := tt(a.Status.Msg); !strings.Contains(got, "my-tsgo") {
+		if got := tt(a.status.Msg); !strings.Contains(got, "my-tsgo") {
 			t.Errorf("message %q", got)
 		}
 	})
@@ -686,7 +686,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		second.reply <- oldTSC
 		// the first answer (if it came at all) is still in the queue
 		for {
-			ev := <-a.Lsp.Events()
+			ev := <-a.lsp.Events()
 			if ev.Resolved == nil {
 				continue
 			}

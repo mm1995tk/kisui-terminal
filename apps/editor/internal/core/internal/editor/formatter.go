@@ -23,7 +23,7 @@ type FormatterDoneMsg struct {
 // runFormatter formats the current buffer with the language's formatter
 // command.
 func (a *State) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
-	in, root, name := t.Buf.Text(), a.Root, a.Rel(t.Buf.Path)
+	in, root, name := t.Buf.Text(), a.root, a.Rel(t.Buf.Path)
 	return async(func() Event {
 		out, err := formatter.Run(f, root, name, in)
 		return FormatterDoneMsg{tab: t, in: in, out: out, Err: err, save: save}
@@ -34,12 +34,12 @@ func (a *State) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
 // undo step, so the cursor and scroll stay where they were.
 func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.Err != nil {
-		a.Status.Fail(res.Err)
+		a.status.Fail(res.Err)
 		return nil
 	}
 	b := res.tab.Buf
 	if b.Text() != res.in {
-		a.Status.Fail(msg.Err("fmt.stale"))
+		a.status.Fail(msg.Err("fmt.stale"))
 		return nil
 	}
 	if edit, ok := b.EditTo(res.out); ok {
@@ -48,7 +48,7 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.save {
 		return a.saveTab(res.tab)
 	}
-	a.Status.InfoText(msg.T("app.formatted"))
+	a.status.InfoText(msg.T("app.formatted"))
 	return nil
 }
 

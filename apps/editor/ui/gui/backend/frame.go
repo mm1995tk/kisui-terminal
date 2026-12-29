@@ -102,7 +102,7 @@ func (s *Session) measure() (room core.Room, side int) {
 	}
 	widths := [2]int{first, cols - 1 - first}
 	if split {
-		side = c.Tabs.Side()
+		side = c.PaneSide()
 	}
 	var other core.PaneRoom
 	if split {
@@ -144,7 +144,7 @@ func (s *Session) paneRoom(t *core.Tab, w int) core.PaneRoom {
 	case !t.IsText():
 		cols = w
 	case s.core.DiffFileOf(t) != nil:
-		if s.core.Gd.SplitShown(s.core.DiffFileOf(t)) {
+		if s.core.DiffSplit(t) {
 			leftW = part(max(0, w-2), s.share(core.BorderDiff))
 			rightX, rightW = leftW+1, max(0, w-2-leftW)
 		}
@@ -307,7 +307,7 @@ func (f *framer) draw(room core.Room) {
 }
 
 func titleOf(c *core.State) schema.TitleMsg {
-	folder := core.VisibleText(filepath.Base(c.Root))
+	folder := core.VisibleText(filepath.Base(c.Root()))
 	t := c.TitleOf(c.Cur())
 	if t == nil {
 		return schema.TitleMsg{T: "title", Path: "", Dirty: false, Folder: folder}
@@ -327,7 +327,7 @@ func (f *framer) panes(v core.View) any {
 	c := f.s.core
 	if v, ok := v.(core.Split); ok && v.Border == core.BorderPanes {
 		at := func(side int) place {
-			if side == c.Tabs.Side() {
+			if side == c.PaneSide() {
 				return place{side: side, tab: c.Cur(), focus: true}
 			}
 			return place{side: side, tab: c.OtherTab(), focus: false}

@@ -63,7 +63,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	os.WriteFile(g, []byte("b\n"), 0o644)
 	a, _ := newTestCore(t, dir, g, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusTerminal
+	a.focus = FocusTerminal
 	if a.EditRows() < 10 {
 		t.Fatalf("edit rows = %d", a.EditRows())
 	}
@@ -76,8 +76,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if tb == nil || tb.Buf.Path != f || tb.Buf.Cur.Row != 49 || tb.Buf.Cur.Col != 0 {
 		t.Fatalf("cur = %v", tb)
 	}
-	if a.Focus != FocusTerminal {
-		t.Errorf("the keys moved to %v", a.Focus)
+	if a.focus != FocusTerminal {
+		t.Errorf("the keys moved to %v", a.focus)
 	}
 	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.EditRows() {
 		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.EditRows())
@@ -125,11 +125,11 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Agent.Point.Cur() == nil {
+	if a.agent.Point.Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
-	a.Focus = FocusEditor
-	a.EditKeys.Mode = editkeys.Insert
+	a.focus = FocusEditor
+	a.editKeys.Mode = editkeys.Insert
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
@@ -138,8 +138,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Agent.Point.Cur() != nil || a.EditKeys.Mode != editkeys.Insert {
-		t.Errorf("Esc: point=%v mode=%v", a.Agent.Point.Cur(), a.EditKeys.Mode)
+	if a.agent.Point.Cur() != nil || a.editKeys.Mode != editkeys.Insert {
+		t.Errorf("Esc: point=%v mode=%v", a.agent.Point.Cur(), a.editKeys.Mode)
 	}
 }
 
@@ -149,7 +149,7 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(10)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
@@ -161,8 +161,8 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Agent.Point.Cur() == nil || a.Agent.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.Agent.Point.Cur(), a.CurText().Buf.Cur.Row)
+	if a.agent.Point.Cur() == nil || a.agent.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.agent.Point.Cur(), a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
@@ -196,23 +196,23 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs.All()) != 0 || a.Agent.Point.Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs.All()), a.Agent.Point.Cur())
+	if len(a.tabs.All()) != 0 || a.agent.Point.Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.tabs.All()), a.agent.Point.Cur())
 	}
 }
 
 func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
-	other := filepath.Join(a.Root, "new.txt")
+	other := filepath.Join(a.root, "new.txt")
 	a.OpenFile(other)
-	a.Gd.Left = true
+	a.gd.Left = true
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
 	tb := a.CurText()
-	if tb.Buf.Path != file || a.Gd.Left || a.DiffFor(tb) == nil {
-		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.Gd.Left)
+	if tb.Buf.Path != file || a.gd.Left || a.DiffFor(tb) == nil {
+		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.gd.Left)
 	}
 	o := a.EditorOpts(tb, true)
 	g := DiffGeom{
@@ -259,7 +259,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	tb := a.CurText()
-	a.EditKeys.Mode = editkeys.Insert
+	a.editKeys.Mode = editkeys.Insert
 	a.HandleEvent(CompletionMsg{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
@@ -280,7 +280,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.LspUI.Comp != nil {
+	if a.lspUI.Comp != nil {
 		t.Error("the completion of the old cursor is still open")
 	}
 }
@@ -304,7 +304,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
 	pressKeys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
-	if !a.Gd.HeadShown() {
+	if !a.gd.HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
 	a.CloseTab(true)
@@ -333,7 +333,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.EditKeys.Mode = editkeys.Insert
+	a.editKeys.Mode = editkeys.Insert
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -352,7 +352,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 			InsertTextFormat: 0,
 		}},
 	})
-	if a.LspUI.Comp != nil {
+	if a.lspUI.Comp != nil {
 		t.Error("a reply for the old cursor opened the completion")
 	}
 }
@@ -363,7 +363,7 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	b := a.CurText().Buf
 	b.SetCursor(0, 5, false) // j/k keep column 5
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
@@ -396,8 +396,8 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 		t.Fatalf("point at the real path of a file open through a link: %+v", r)
 	}
 	tb := a.CurText()
-	if len(a.Tabs.All()) != 1 || tb.Buf.Cur.Row != 4 {
-		t.Errorf("tabs=%d row=%d", len(a.Tabs.All()), tb.Buf.Cur.Row)
+	if len(a.tabs.All()) != 1 || tb.Buf.Cur.Row != 4 {
+		t.Errorf("tabs=%d row=%d", len(a.tabs.All()), tb.Buf.Cur.Row)
 	}
 	if _, _, ok := a.PointBubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")
@@ -410,14 +410,14 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusEditor
-	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: a.LspUI.Hover.Seq}
+	a.focus = FocusEditor
+	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: a.lspUI.Hover.Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
 	a.Update(HoverMsg{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)})
-	if a.LspUI.Hover.Open() {
+	if a.lspUI.Hover.Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
 }

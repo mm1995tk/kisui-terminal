@@ -34,10 +34,10 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
-	a.core.LspUI.Hover.Text, a.core.LspUI.Hover.Scroll = text, 0
+	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.Scroll = text, 0
 	pos := core.Pos{Row: 0, Col: x - l.rightX - gw}
-	a.core.LspUI.Hover.At = &pos
-	a.core.LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
+	inside(a).LspUI.Hover.At = &pos
+	inside(a).LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	b := boxOf(t, a, core.PopupHover)
 	return b.X, b.Y
 }
@@ -45,14 +45,14 @@ func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	// Content starts 2 cells right of the box's corner; the first row is the heading of the section.
 	hoverMouse(a, mouse.Press, bx+2+6, by+2) // on "b" of beta
-	if !a.core.LspUI.Hover.Open() {
+	if !inside(a).LspUI.Hover.Open() {
 		t.Fatal("a press in the popup closed it")
 	}
 	hoverMouse(a, mouse.Motion, bx+2+4, by+3) // col 4 of line 2: "gamma"
-	if !a.core.LspUI.Hover.Open() {
+	if !inside(a).LspUI.Hover.Open() {
 		t.Fatal("dragging closed the popup")
 	}
 	box := boxOf(t, a, core.PopupHover).Rows
@@ -60,10 +60,10 @@ func TestHoverMouseSelectCopiesSelectedText(t *testing.T) {
 		t.Fatalf("selection is not drawn reversed: %q", box[1])
 	}
 	hoverMouse(a, mouse.Release, bx+2+4, by+3)
-	if want := "beta\ngamma"; a.core.EditKeys.Register != want {
-		t.Fatalf("clipboard = %q, want %q", a.core.EditKeys.Register, want)
+	if want := "beta\ngamma"; inside(a).EditKeys.Register != want {
+		t.Fatalf("clipboard = %q, want %q", inside(a).EditKeys.Register, want)
 	}
-	if !a.core.LspUI.Hover.Open() {
+	if !inside(a).LspUI.Hover.Open() {
 		t.Fatal("the release closed the popup")
 	}
 }
@@ -73,23 +73,23 @@ func TestHoverMouseSelectStopsAtBoxEdge(t *testing.T) {
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
 	hoverMouse(a, mouse.Press, bx+2+6, by+2)
 	hoverMouse(a, mouse.Motion, bx+80, by+20) // far outside: stays selecting, clamped
-	if !a.core.LspUI.Hover.Open() {
+	if !inside(a).LspUI.Hover.Open() {
 		t.Fatal("the popup closed while dragging out of it")
 	}
 	hoverMouse(a, mouse.Release, bx+80, by+20)
-	if want := "beta\ngamma delta"; a.core.EditKeys.Register != want {
-		t.Fatalf("clipboard = %q, want %q", a.core.EditKeys.Register, want)
+	if want := "beta\ngamma delta"; inside(a).EditKeys.Register != want {
+		t.Fatalf("clipboard = %q, want %q", inside(a).EditKeys.Register, want)
 	}
 }
 
 func TestHoverMouseClickWithoutDragDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta\n")
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	hoverMouse(a, mouse.Press, bx+2+1, by+2)
 	hoverMouse(a, mouse.Release, bx+2+1, by+2)
-	if !a.core.LspUI.Hover.Open() || a.core.EditKeys.Register != "keep" {
-		t.Fatalf("hovering=%v clipboard=%q", a.core.LspUI.Hover.Open(), a.core.EditKeys.Register)
+	if !inside(a).LspUI.Hover.Open() || inside(a).EditKeys.Register != "keep" {
+		t.Fatalf("hovering=%v clipboard=%q", inside(a).LspUI.Hover.Open(), inside(a).EditKeys.Register)
 	}
 }
 
@@ -101,12 +101,12 @@ func TestHoverMousePressOutsideClosesAndCopyIconKeepsWorking(t *testing.T) {
 	cx := bx + ansi.StringWidth(box[0]) - 3 // the copy icon at the right end of the heading
 	hoverMouse(a, mouse.Press, cx, by+1)
 	hoverMouse(a, mouse.Release, cx, by+1)
-	if a.core.EditKeys.Register != "alpha beta" || !a.core.LspUI.Hover.Open() {
-		t.Fatalf("copy icon: clipboard=%q hovering=%v ", a.core.EditKeys.Register, a.core.LspUI.Hover.Open())
+	if inside(a).EditKeys.Register != "alpha beta" || !inside(a).LspUI.Hover.Open() {
+		t.Fatalf("copy icon: clipboard=%q hovering=%v ", inside(a).EditKeys.Register, inside(a).LspUI.Hover.Open())
 	}
 	hoverMouse(a, mouse.Press, l.rightX+40, l.editY+15)
 	hoverMouse(a, mouse.Release, l.rightX+40, l.editY+15)
-	if a.core.LspUI.Hover.Open() {
+	if inside(a).LspUI.Hover.Open() {
 		t.Fatal("a click outside the popup should close it")
 	}
 }
@@ -114,12 +114,12 @@ func TestHoverMousePressOutsideClosesAndCopyIconKeepsWorking(t *testing.T) {
 func TestHoverMouseSelectBlankSpaceKeepsClipboard(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	bx, by := openPointerHover(t, a, "alpha beta gamma\nx\n")
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	hoverMouse(a, mouse.Press, bx+2+5, by+3) // right of the short line "x"
 	hoverMouse(a, mouse.Motion, bx+2+9, by+3)
 	hoverMouse(a, mouse.Release, bx+2+9, by+3)
-	if a.core.EditKeys.Register != "keep" || !a.core.LspUI.Hover.Open() {
-		t.Fatalf("clipboard = %q hovering=%v", a.core.EditKeys.Register, a.core.LspUI.Hover.Open())
+	if inside(a).EditKeys.Register != "keep" || !inside(a).LspUI.Hover.Open() {
+		t.Fatalf("clipboard = %q hovering=%v", inside(a).EditKeys.Register, inside(a).LspUI.Hover.Open())
 	}
 }
 
@@ -129,9 +129,9 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 	hoverMouse(a, mouse.Press, bx+2, by+2)
 	hoverMouse(a, mouse.Motion, bx+2+3, by+2)
 	hoverMouse(a, mouse.Release, bx+2+3, by+2)
-	a.core.LspUI.Hover.Close()
+	inside(a).LspUI.Hover.Close()
 	a.fit()
-	a.core.LspUI.Hover.Text = "alpha beta\n"
+	inside(a).LspUI.Hover.Text = "alpha beta\n"
 	if strings.Contains(strings.Join(boxOf(t, a, core.PopupHover).Rows, "\n"), "\x1b[7m") {
 		t.Fatal("the old selection came back with the reopened popup")
 	}

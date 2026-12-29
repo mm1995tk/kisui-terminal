@@ -26,25 +26,25 @@ func TestLineFlipWhileHeld(t *testing.T) {
 	repeat := backslash
 	repeat.Repeat = true
 	a.Update(repeat) // a repeat keeps it flipped
-	if got := firstLineNumber(a); got != "4" || !a.core.LineFlip {
-		t.Fatalf("held: %q flip=%v, want relative", got, a.core.LineFlip)
+	if got := firstLineNumber(a); got != "4" || !*inside(a).LineFlip {
+		t.Fatalf("held: %q flip=%v, want relative", got, *inside(a).LineFlip)
 	}
 	a.Update(tea.KeyReleaseMsg{Code: '\\'})
-	if a.core.LineFlip {
+	if *inside(a).LineFlip {
 		t.Fatal("still flipped after the release")
 	}
 
 	// another key ends it, as its release may never come
 	a.Update(backslash)
 	keys(a, "j")
-	if a.core.LineFlip {
+	if *inside(a).LineFlip {
 		t.Fatal("still flipped after another key")
 	}
 }
 
 func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 20))
-	a.core.Cfg.Editor.LineNumber = "relative"
+	inside(a).Cfg.Editor.LineNumber = "relative"
 	keys(a, "5", "g")
 	if got := firstLineNumber(a); got != "4" {
 		t.Fatalf("relative: %q, want 4", got)
@@ -54,11 +54,11 @@ func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 		t.Fatalf("after \\: %q, want 1", got)
 	}
 	keys(a, "j", "k")
-	if !a.core.LineFlip {
+	if !*inside(a).LineFlip {
 		t.Fatal("other keys ended the switch")
 	}
 	a.Update(backslash)
-	if a.core.LineFlip {
+	if *inside(a).LineFlip {
 		t.Fatal("second \\ did not switch back")
 	}
 }

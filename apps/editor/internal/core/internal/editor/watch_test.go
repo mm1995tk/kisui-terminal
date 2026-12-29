@@ -27,8 +27,8 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 	if got := tb.Buf.Text(); got != "agent\n" || tb.dirty() {
 		t.Fatalf("not reloaded: %q dirty=%v", got, tb.dirty())
 	}
-	if a.Status.Err || a.Status.Msg.IsZero() {
-		t.Fatalf("no info message: %q", a.Status.Msg)
+	if a.status.Err || a.status.Msg.IsZero() {
+		t.Fatalf("no info message: %q", a.status.Msg)
 	}
 }
 
@@ -38,7 +38,7 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	pressKeys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
-	if got := tb.Buf.Text(); got != "xone\n" || !tb.conflict || !a.Status.Err {
+	if got := tb.Buf.Text(); got != "xone\n" || !tb.conflict || !a.status.Err {
 		t.Fatalf("edits lost or no warning: %q conflict=%v", got, tb.conflict)
 	}
 	// auto-save must not overwrite the other process's change
@@ -59,7 +59,7 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 
 func TestWatchDisabled(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.Cfg.Editor.WatchFiles = false
+	a.cfg.Editor.WatchFiles = false
 	tb := a.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
@@ -82,7 +82,7 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	a := newCoreWithText(t, "one\n")
-	dir := a.Root
+	dir := a.root
 	// b.txt is not open in a tab, so only the periodic refresh can notice it.
 	path := filepath.Join(dir, "b.txt")
 	os.WriteFile(path, []byte("b\n"), 0o644)
@@ -96,9 +96,9 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	if out, err := extcmd.Run(dir, nil, "git", append(git, "commit", "-qm", "init")...); err != nil {
 		t.Skipf("git commit failed: %v %s", err, out)
 	}
-	a.Explorer.Refresh()
-	if a.Explorer.Git[path] != "" {
-		t.Fatalf("clean file marked: %q", a.Explorer.Git[path])
+	a.explorer.Refresh()
+	if a.explorer.Git[path] != "" {
+		t.Fatalf("clean file marked: %q", a.explorer.Git[path])
 	}
 	tick := func(n int) {
 		for range n {
@@ -106,7 +106,7 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 		}
 	}
 	hasNode := func(name string) bool {
-		for _, n := range a.Explorer.Flat {
+		for _, n := range a.explorer.Flat {
 			if n.Name == name {
 				return true
 			}
@@ -117,12 +117,12 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("x"), 0o644)
 	os.WriteFile(path, []byte("changed\n"), 0o644)
 	tick(explorer.RefreshTicks - 1)
-	if a.Explorer.Git[path] != "" || hasNode("new.txt") {
+	if a.explorer.Git[path] != "" || hasNode("new.txt") {
 		t.Fatal("tree refreshed before it was due")
 	}
 	tick(1)
-	if a.Explorer.Git[path] != "M" {
-		t.Fatalf("modified mark missing: %q", a.Explorer.Git[path])
+	if a.explorer.Git[path] != "M" {
+		t.Fatalf("modified mark missing: %q", a.explorer.Git[path])
 	}
 	if !hasNode("new.txt") {
 		t.Fatal("externally created file not in tree")
@@ -130,11 +130,11 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 
 	extcmd.Run(dir, nil, "git", "checkout", ".")
 	tick(explorer.RefreshTicks - 1)
-	if a.Explorer.Git[path] != "M" {
-		t.Fatalf("mark cleared before the reload was due: %q", a.Explorer.Git[path])
+	if a.explorer.Git[path] != "M" {
+		t.Fatalf("mark cleared before the reload was due: %q", a.explorer.Git[path])
 	}
 	tick(1)
-	if a.Explorer.Git[path] != "" {
-		t.Fatalf("stale mark: %q", a.Explorer.Git[path])
+	if a.explorer.Git[path] != "" {
+		t.Fatalf("stale mark: %q", a.explorer.Git[path])
 	}
 }

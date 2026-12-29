@@ -38,9 +38,9 @@ func gitDiffApp(t *testing.T) (*State, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.Gd.On = true
-	a.Gd.Base = gitdiff.BaseHead
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.gd.On = true
+	a.gd.Base = gitdiff.BaseHead
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	return a, file
 }
 
@@ -60,12 +60,12 @@ func TestDiffViewFollowsEdits(t *testing.T) {
 
 func openNewFile(t *testing.T, a *State) *DiffView {
 	t.Helper()
-	for i, f := range a.Gd.Files {
+	for i, f := range a.gd.Files {
 		if f.Path() == "new.txt" {
-			a.Gd.Sel = i
+			a.gd.Sel = i
 		}
 	}
-	a.OpenChange(a.Gd.File())
+	a.OpenChange(a.gd.File())
 	dv := a.DiffFor(a.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
@@ -78,12 +78,12 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 	if dv := openNewFile(t, a); !dv.Single {
 		t.Fatal("not single against HEAD")
 	}
-	a.Gd.Base = gitdiff.BasePR
-	a.Gd.Rev = "other"
+	a.gd.Base = gitdiff.BasePR
+	a.gd.Rev = "other"
 	if dv := a.DiffFor(a.CurText()); !dv.Single || dv.Rev != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
-	a.Gd.Base = gitdiff.BaseHead
+	a.gd.Base = gitdiff.BaseHead
 	if dv := a.DiffFor(a.CurText()); !dv.Single {
 		t.Error("view not single after switching back to HEAD")
 	}
@@ -91,43 +91,43 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 
 func TestToggleGitDiffAndKeys(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.Gd.On = false
+	a.gd.On = false
 	a.ToggleGitDiff()
-	if !a.Gd.On {
+	if !a.gd.On {
 		t.Fatal("not on")
 	}
 	a.SetFocus(FocusChanges)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.handleChangesKey(textKey("s"))
-	if a.Gd.Split {
+	if a.gd.Split {
 		t.Errorf("s did not switch to unified")
 	}
 	a.handleChangesKey(textKey("j"))
-	if a.Gd.Sel != 1 {
-		t.Errorf("sel = %d", a.Gd.Sel)
+	if a.gd.Sel != 1 {
+		t.Errorf("sel = %d", a.gd.Sel)
 	}
 	a.ToggleGitDiff()
-	if a.Gd.On || a.Focus == FocusChanges {
-		t.Errorf("not turned off: on=%v focus=%v", a.Gd.On, a.Focus)
+	if a.gd.On || a.focus == FocusChanges {
+		t.Errorf("not turned off: on=%v focus=%v", a.gd.On, a.focus)
 	}
 }
 
 func TestGitDiffCommand(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.ExecCommand("gitdiff unified")
-	if a.Gd.Split {
+	if a.gd.Split {
 		t.Error("unified")
 	}
 	a.ExecCommand("gitdiff split")
-	if !a.Gd.Split {
+	if !a.gd.Split {
 		t.Error("split")
 	}
 	a.ExecCommand("gitdiff off")
-	if a.Gd.On {
+	if a.gd.On {
 		t.Error("off")
 	}
 	a.ExecCommand("gitdiff bogus")
-	if !a.Status.Err {
+	if !a.status.Err {
 		t.Error("bogus accepted")
 	}
 }
@@ -145,9 +145,9 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	os.WriteFile(file, []byte("a\nc\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.Gd.On = true
-	a.Gd.Base = gitdiff.BaseHead
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.gd.On = true
+	a.gd.Base = gitdiff.BaseHead
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 
 	tb := a.CurText()
 	tb.Md.Mode = markdown.PreviewFull
@@ -167,16 +167,16 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// none: the list of every pull request is asked for
 	if cmd := a.HandleEvent(branchPRsMsg{
-		Seq:   a.Gd.PrSeq,
+		Seq:   a.gd.PrSeq,
 		PRs:   nil,
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.Gd.Base != gitdiff.BaseHead || a.Pal.Open {
-		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.Gd.Base)
+	}); cmd == nil || a.gd.Base != gitdiff.BaseHead || a.pal.Open {
+		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.gd.Base)
 	}
 	// one: it is looked up at once, without a list
-	seq := a.Gd.PrSeq
+	seq := a.gd.PrSeq
 	if cmd := a.HandleEvent(branchPRsMsg{
 		Seq: seq,
 		PRs: []prdata.Summary{{
@@ -192,12 +192,12 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.Pal.Open || a.Gd.PrSeq == seq {
-		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.Pal.Open)
+	}); cmd == nil || a.pal.Open || a.gd.PrSeq == seq {
+		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open)
 	}
 	// several: a list of just those
 	a.HandleEvent(branchPRsMsg{
-		Seq: a.Gd.PrSeq,
+		Seq: a.gd.PrSeq,
 		PRs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
@@ -221,13 +221,13 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Right: "",
 		Quiet: false,
 	})
-	if !a.Pal.Open || len(a.Pal.Rows) != 2 {
-		t.Errorf("two PRs: open=%v items=%d", a.Pal.Open, len(a.Pal.Rows))
+	if !a.pal.Open || len(a.pal.Rows) != 2 {
+		t.Errorf("two PRs: open=%v items=%d", a.pal.Open, len(a.pal.Rows))
 	}
-	a.Pal.Close()
+	a.pal.Close()
 	// an answer for an older lookup is dropped
 	if cmd := a.HandleEvent(branchPRsMsg{
-		Seq: a.Gd.PrSeq - 1,
+		Seq: a.gd.PrSeq - 1,
 		PRs: []prdata.Summary{{
 			Number:      4,
 			ID:          "",
@@ -252,7 +252,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no lookup")
 	}
-	seq := a.Gd.PrSeq
+	seq := a.gd.PrSeq
 	a.closeDiff() // Space g h before gh answers
 	info := prdata.Info{
 		Number:      3,
@@ -276,8 +276,8 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	})
-	if a.Gd.On || a.Gd.Base == gitdiff.BasePR {
-		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.Gd.On, a.Gd.Base)
+	if a.gd.On || a.gd.Base == gitdiff.BasePR {
+		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.gd.On, a.gd.Base)
 	}
 }
 
@@ -300,8 +300,8 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	}
 	a.ShowDiff(gitdiff.BasePR, &info)
 	a.ExecCommand("gitdiff ")
-	if !a.Gd.On || a.Gd.Base != gitdiff.BaseHead {
-		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
+	if !a.gd.On || a.gd.Base != gitdiff.BaseHead {
+		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.gd.On, a.gd.Base)
 	}
 	info2 := prdata.Info{
 		Number:      3,
@@ -320,15 +320,15 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	}
 	a.ShowDiff(gitdiff.BasePR, &info2)
 	a.ExecCommand("gitdiff on")
-	if a.Gd.Base != gitdiff.BaseHead {
-		t.Errorf(":gitdiff on kept base %s", a.Gd.Base)
+	if a.gd.Base != gitdiff.BaseHead {
+		t.Errorf(":gitdiff on kept base %s", a.gd.Base)
 	}
 	a.ExecCommand("gitdiff ")
-	if !a.Gd.On || a.Gd.Base != gitdiff.BaseHead {
+	if !a.gd.On || a.gd.Base != gitdiff.BaseHead {
 		t.Error(":gitdiff with HEAD shown closed it instead of reloading")
 	}
 	a.ExecCommand("gitdiff off")
-	if a.Gd.On {
+	if a.gd.On {
 		t.Error(":gitdiff off did not close")
 	}
 }
@@ -338,9 +338,9 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.OpenDiff(gitdiff.BaseHead)
-	gen := a.Gd.Gen
-	if cmd := a.OpenDiff(gitdiff.BaseHead); cmd == nil || !a.Gd.On || a.Gd.Gen == gen {
-		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Gd.On, gen, a.Gd.Gen)
+	gen := a.gd.Gen
+	if cmd := a.OpenDiff(gitdiff.BaseHead); cmd == nil || !a.gd.On || a.gd.Gen == gen {
+		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.gd.On, gen, a.gd.Gen)
 	}
 	info := prdata.Info{
 		Number:      3,
@@ -359,8 +359,8 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	}
 	a.ShowDiff(gitdiff.BasePR, &info)
 	a.OpenDiff(gitdiff.BasePR)
-	if !a.Gd.On || a.Gd.Base != gitdiff.BasePR {
-		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.Gd.On, a.Gd.Base)
+	if !a.gd.On || a.gd.Base != gitdiff.BasePR {
+		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.gd.On, a.gd.Base)
 	}
 	for _, base := range []string{gitdiff.BaseHead, gitdiff.BasePR} {
 		if base == gitdiff.BaseHead {
@@ -384,7 +384,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 			a.ShowDiff(gitdiff.BasePR, &info2)
 		}
 		a.SpaceMode("g", "q")
-		if a.Gd.On {
+		if a.gd.On {
 			t.Errorf("Space g q with %s shown did not close", base)
 		}
 	}
@@ -410,14 +410,14 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a.ShowDiff(gitdiff.BasePR, &info)
 	a.SetFocus(FocusChanges)
 	a.handleChangesKey(textKey("r"))
-	gen := a.Gd.Gen
+	gen := a.gd.Gen
 	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{
-		Seq:     a.Gd.PrSeq,
+		Seq:     a.gd.PrSeq,
 		Num:     3,
 		Refresh: true,
 		Right:   "",
-	}.Found(nil, errString("gh: offline")))); cmd == nil || a.Gd.Gen == gen || !a.Status.Err {
-		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.Gd.Gen, a.Status.Err)
+	}.Found(nil, errString("gh: offline")))); cmd == nil || a.gd.Gen == gen || !a.status.Err {
+		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.gd.Gen, a.status.Err)
 	}
 }
 
@@ -425,7 +425,7 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 func TestTheBandOfADriftTakesARow(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	body := a.BodyH()
-	a.Gd.Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
+	a.gd.Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
 	if got := a.BodyH(); got != body-1 {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}

@@ -84,7 +84,7 @@ func (a *State) markTab() *Tab {
 // MarkHint is the keys of the marks, shown at the foot while the cursor of
 // the editor is on a line with a mark; nothing otherwise.
 func (a *State) MarkHint() msg.Msg {
-	if a.Focus != FocusEditor {
+	if a.focus != FocusEditor {
 		return msg.Msg{Key: "", Args: nil}
 	}
 	if _, ok := a.markAtCursor(); !ok {
@@ -114,13 +114,13 @@ func (a *State) gotoMark(t *Tab, d int) []Effect {
 func (a *State) showMark(from *Tab, m agent.PlacedMark) []Effect {
 	p, e := a.pointTarget(agent.PointerTo(m.Path, m.At, m.At))
 	if !e.IsZero() {
-		a.Status.Fail(msg.ErrOf(e))
+		a.status.Fail(msg.ErrOf(e))
 		return nil
 	}
 	a.pushJumpIn(from)
 	t, e := a.openPointed(p)
 	if !e.IsZero() {
-		a.Status.Fail(msg.ErrOf(e))
+		a.status.Fail(msg.ErrOf(e))
 		return nil
 	}
 	a.placeAtPoint(t, p)
@@ -166,7 +166,7 @@ func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
 			Detail: msg.Msg{Key: "", Args: nil},
 		}
 	}
-	return a.Pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
+	return a.pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
 }
 
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>

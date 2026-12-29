@@ -34,17 +34,17 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 		case trust.Trusted:
 			effs = append(effs, a.useTrusted(o)...)
 		case trust.OpenPR:
-			pr := a.Trust.pr
-			a.Trust.pr = waitingPR{open: nil, seq: 0}
-			if pr.seq == a.Gd.PrSeq {
+			pr := a.trust.pr
+			a.trust.pr = waitingPR{open: nil, seq: 0}
+			if pr.seq == a.gd.PrSeq {
 				effs = append(effs, pr.open()...)
 			}
 		case trust.FetchPR:
-			if a.Gd.PrShown() && a.Review.Sync.NotFetched {
+			if a.gd.PrShown() && a.review.Sync.NotFetched {
 				effs = append(effs, a.loadReview()...)
 			}
 		case trust.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, false
+			a.status.Msg, a.status.Err = o.Msg, false
 		}
 	}
 	return effs
@@ -53,22 +53,22 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 // useTrusted reads and starts what was left out while the folder was not
 // trusted, and says so.
 func (a *State) useTrusted(t trust.Trusted) []Effect {
-	a.Status.Msg, a.Status.Err = msg.Msg{Key: "", Args: nil}, false
+	a.status.Msg, a.status.Err = msg.Msg{Key: "", Args: nil}, false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
-	reloadMsg, reloadErr := a.Status.Msg, a.Status.Err
+	reloadMsg, reloadErr := a.status.Msg, a.status.Err
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
-	a.Search.SetDefaults(a.Cfg.Search)
+	a.search.SetDefaults(a.cfg.Search)
 	effects = append(effects, a.ExecCommand("lsp-restart")...)
-	a.Explorer.LoadGitStatus()
+	a.explorer.LoadGitStatus()
 	switch {
 	case t.Err != nil:
-		a.Status.Fail(t.Err)
+		a.status.Fail(t.Err)
 	case reloadErr:
-		a.Status.Msg, a.Status.Err = reloadMsg, true
+		a.status.Msg, a.status.Err = reloadMsg, true
 	default:
-		a.Status.Info("trust.trusted", t.Dir)
+		a.status.Info("trust.trusted", t.Dir)
 	}
 	return effects
 }
@@ -77,21 +77,21 @@ func (a *State) useTrusted(t trust.Trusted) []Effect {
 // restricted mode, without the project's.
 func (a *State) configOptions() config.Options {
 	o := a.build().Config
-	o.NoProject = a.Trust.Restricted
+	o.NoProject = a.trust.Restricted
 	return o
 }
 
 // handleTrustKey takes the keys while the question is open.
 func (a *State) handleTrustKey(key string) []Effect {
-	return a.trustDid(a.Trust.Key(a.build().Config, a.Root, key))
+	return a.trustDid(a.trust.Key(a.build().Config, a.root, key))
 }
 
 // askTrustForPR asks whether to trust the folder before a pull request is
 // fetched. open opens it once that is answered, in place of an older one that
 // waited.
 func (a *State) askTrustForPR(open func() []Effect) {
-	a.Trust.AskForPR()
-	a.Trust.pr = waitingPR{open: open, seq: a.Gd.PrSeq}
+	a.trust.AskForPR()
+	a.trust.pr = waitingPR{open: open, seq: a.gd.PrSeq}
 }
 
 // trustCommand is :trust.
@@ -99,9 +99,9 @@ func (a *State) trustCommand() []Effect {
 	if a.single {
 		return nil
 	}
-	return a.trustDid(a.Trust.Command(a.build().Config, a.Root))
+	return a.trustDid(a.trust.Command(a.build().Config, a.root))
 }
 
 // gitRestricted reports whether the git of the folder runs restricted: then
 // only the git that reads runs.
-func (a *State) gitRestricted() bool { return trust.GitRestricted(a.Root) }
+func (a *State) gitRestricted() bool { return trust.GitRestricted(a.root) }

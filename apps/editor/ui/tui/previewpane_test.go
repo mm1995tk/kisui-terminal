@@ -39,14 +39,14 @@ func previewApp(t *testing.T, dir, src string) *App {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	a.core.Tabs.All()[0].Buf.Cur.Row = 0
-	a.core.Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Tabs.All()[0].Buf.Cur.Row = 0
+	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
 	return a
 }
 
 func TestBuildPreviewPane(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# 見出し\n\n段落に **太字** と `code`。\n\n- 項目\n\n```go\nfunc main() {}\n```\n")
-	p := a.core.BuildPreviewPane(a.core.Tabs.All()[0], 30, 7)
+	p := a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 7)
 	if p.Kind != core.KindPreview || p.Viewport.Cols != 30 || p.Viewport.Rows != 5 || len(p.Preview.Lines) != 5 {
 		t.Fatalf("pane = %+v", p)
 	}
@@ -81,7 +81,7 @@ func TestBuildPreviewPane(t *testing.T) {
 	}
 
 	// the lines are the visible ones: the cursor at the end scrolls the pane
-	tb := a.core.Tabs.All()[0]
+	tb := inside(a).Tabs.All()[0]
 	tb.Buf.Cur.Row = len(tb.Buf.Lines) - 1
 	p = a.core.BuildPreviewPane(tb, 30, 7)
 	if p.Preview.Top != p.Preview.Rows-5 || p.Preview.Lines[0].No != p.Preview.Top || len(p.Preview.Lines) != 5 {
@@ -91,7 +91,7 @@ func TestBuildPreviewPane(t *testing.T) {
 
 func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("あ", 30)+"\n")
-	tb := a.core.Tabs.All()[0]
+	tb := inside(a).Tabs.All()[0]
 	a.core.FitPreview(tb, 20)
 	narrow := a.core.BuildPreviewPane(tb, 20, 10)
 	a.core.FitPreview(tb, 80)
@@ -133,19 +133,19 @@ func TestPreviewPaneImages(t *testing.T) {
 	dir := t.TempDir()
 	writePNG(t, filepath.Join(dir, "a.png"), 40, 400)
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
-	p := a.core.BuildPreviewPane(a.core.Tabs.All()[0], 30, 100)
+	p := a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 100)
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
 	loadImages(a, a.core.SyncPreview())
-	p = a.core.BuildPreviewPane(a.core.Tabs.All()[0], 30, 100)
+	p = a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
 	}
 	want := filepath.Join(dir, "a.png")
 	for i, im := range ims {
-		if v := a.core.Previews.Image(im.Image.Blob); v == nil || v.Path != want {
+		if v := inside(a).Previews.Image(im.Image.Blob); v == nil || v.Path != want {
 			t.Fatalf("the Blob %q of image %d names %+v, want %s", im.Image.Blob, i, v, want)
 		}
 		if im.Image.Width != 40 || im.Image.Height != 400 || im.Rows < 3 {
@@ -165,7 +165,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	}
 
 	// only the images in view are in the pane
-	p = a.core.BuildPreviewPane(a.core.Tabs.All()[0], 30, 2)
+	p = a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 2)
 	if len(p.Preview.Images) != 1 || p.Preview.Images[0].Row != 0 {
 		t.Fatalf("images in view = %+v", p.Preview.Images)
 	}
@@ -181,7 +181,7 @@ func TestPreviewMermaidFallback(t *testing.T) {
 
 func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("段落\n\n", 30))
-	tb := a.core.Tabs.All()[0]
+	tb := inside(a).Tabs.All()[0]
 	if p := a.core.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
 		t.Fatalf("top = %d", p.Preview.Top)
 	}
@@ -242,7 +242,7 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 153))
 	a.ShowSide(false)
 	a.core.SetFocus(core.FocusEditor)
-	a.core.EditKeys.Mode = core.ModeInsert
+	inside(a).EditKeys.Mode = core.ModeInsert
 	tb := a.core.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Md.Mode = core.PreviewSplit

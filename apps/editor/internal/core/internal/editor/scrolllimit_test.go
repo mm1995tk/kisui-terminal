@@ -50,9 +50,9 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *Tab) {
 
 	a, f := newTestCore(t, dir, file, 100, 30)
 	if diff {
-		a.Gd.On = true
-		a.Gd.Base = gitdiff.BaseHead
-		a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+		a.gd.On = true
+		a.gd.Base = gitdiff.BaseHead
+		a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	}
 	f.push() // the sizes of the editor in the diff mode
 	tb := a.CurText()
@@ -84,7 +84,7 @@ var scrollRoutes = []struct {
 	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *Tab) { a.WheelEditor(10000) }},
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
-		a.Follow = true
+		a.follow = true
 		a.FitCursor(tb, a.TextCols(), a.EditRows())
 	}},
 	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *Tab) {
@@ -101,14 +101,14 @@ var scrollRoutes = []struct {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.EditKeys.Hold.Seq})
+			a.Update(HoldScrollTick{Seq: a.editKeys.Hold.Seq})
 		}
 	}},
 	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.EditKeys.Hold.Seq})
+			a.Update(HoldScrollTick{Seq: a.editKeys.Hold.Seq})
 		}
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *Tab) {

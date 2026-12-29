@@ -13,28 +13,28 @@ const lineFlipKey = '\\'
 
 func (a *State) flipLineNumbers() {
 	if !a.releases {
-		a.LineFlip = !a.LineFlip
+		a.lineFlip = !a.lineFlip
 		return
 	}
-	a.LineFlip = true // a repeat while held changes nothing
+	a.lineFlip = true // a repeat while held changes nothing
 }
 
 // lineFlipOtherKey ends the flip when a key other than \ is pressed while
 // the terminal reports key releases.
 func (a *State) lineFlipOtherKey(msg keys.Key) {
 	if a.releases && msg.Code != lineFlipKey {
-		a.LineFlip = false
+		a.lineFlip = false
 	}
 }
 
 // lineFlipRelease ends the flip when \ is let go.
 func (a *State) lineFlipRelease(msg keys.Key) {
 	if msg.Code == lineFlipKey {
-		a.LineFlip = false
+		a.lineFlip = false
 	}
 }
 
 // relativeLineNumbers reports whether line numbers count from the cursor line.
 func (a *State) relativeLineNumbers() bool {
-	return (a.Cfg.Editor.LineNumber == "relative") != a.LineFlip
+	return (a.cfg.Editor.LineNumber == "relative") != a.lineFlip
 }

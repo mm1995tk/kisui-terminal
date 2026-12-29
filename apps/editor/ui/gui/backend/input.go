@@ -90,7 +90,7 @@ func (s *Session) handle(m schema.Request) {
 	case "opened":
 		s.opened(m.Error)
 	case "terminalFailed":
-		s.apply(func() []core.Effect { s.core.Status.Fail(errors.New(m.Error)); return nil })
+		s.apply(func() []core.Effect { s.core.Fail(errors.New(m.Error)); return nil })
 	case "fieldStart", "fieldSet", "fieldPick", "fieldOffer":
 		if s.core.IsField() {
 			s.apply(func() []core.Effect { return s.forField(m) })
@@ -109,7 +109,7 @@ func (s *Session) askedInWindow(on bool) {
 
 // keysInSide reports whether the keys go to the side.
 func (s *Session) keysInSide() bool {
-	return s.core.Focus == core.FocusExplorer || s.core.Focus == core.FocusChanges
+	return s.core.Focus() == core.FocusExplorer || s.core.Focus() == core.FocusChanges
 }
 
 // keepKeysInSight takes the keys out of a side that the window does not show, and
@@ -198,7 +198,7 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 			return c.RestOnText(t.base, m.Row, m.Col)
 		}
 	case "leave":
-		c.LspUI.Hover.StaleMouse() // an open popup stays: the pointer may be going to it
+		c.PointerLeft()
 	case "node":
 		if !s.covered(true) {
 			c.PressElsewhere()
@@ -230,14 +230,14 @@ func (s *Session) press(m schema.Request) []core.Effect {
 		return nil
 	}
 	var effs []core.Effect
-	if s.split && t.side != c.Tabs.Side() {
+	if s.split && t.side != c.PaneSide() {
 		effs = c.FocusPane(t.side)
 		s.measure() // the core has the widths of the pane that had the keys
 	}
 	if t.tab != c.Cur() || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
 		return effs
 	}
-	defer func() { c.Follow = false }() // what is pressed is in view: the window does not scroll for it
+	defer c.KeepScroll() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
 		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
@@ -275,12 +275,9 @@ func hoverPt(m schema.Request) core.HoverPt {
 
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m schema.Request) {
-	h := &s.core.LspUI.Hover
-	if m.Name != core.PopupHover || !h.Open() {
-		return
+	if m.Name == core.PopupHover && s.core.StartHoverSel(hoverPt(m)) {
+		s.drag.name = m.Name
 	}
-	h.StartSel(hoverPt(m))
-	s.drag.name = m.Name
 }
 
 // ---- images ----

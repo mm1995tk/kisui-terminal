@@ -65,27 +65,27 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case palette.Picked:
-			if y := a.Pal.yanks; y != nil {
+			if y := a.pal.yanks; y != nil {
 				effs = append(effs, a.pickYank(y.list[o.Index], o.Key)...)
-			} else if a.Pal.OnPick != nil {
-				effs = append(effs, a.Pal.OnPick(o.Index)...)
+			} else if a.pal.OnPick != nil {
+				effs = append(effs, a.pal.OnPick(o.Index)...)
 			}
 		case palette.Answered:
-			if a.Pal.onSubmit != nil {
-				effs = append(effs, a.Pal.onSubmit(o.Text)...)
+			if a.pal.onSubmit != nil {
+				effs = append(effs, a.pal.onSubmit(o.Text)...)
 			}
 		case palette.Open:
 			a.pushJump()
-			if a.OpenFile(filepath.Join(a.Root, o.File)) {
+			if a.OpenFile(filepath.Join(a.root, o.File)) {
 				a.gotoPlace(a.CurText(), o.Line, o.Col)
 				effs = append(effs, a.SetFocus(FocusEditor)...)
 			}
 		case palette.Run:
-			effs = append(effs, a.Commands[o.Index].run(a)...)
+			effs = append(effs, a.commands[o.Index].run(a)...)
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.lspDid(a.LspUI.Symbols.Typed())...)
+			effs = append(effs, a.lspDid(a.lspUI.Symbols.Typed())...)
 		}
 	}
 	return effs
@@ -103,13 +103,13 @@ func (a *State) gotoPlace(t *Tab, line, col int) {
 		row := b.Cur.Row
 		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
 	}
-	a.Follow = true
+	a.follow = true
 }
 
 // paletteCommands is the commands as the palette lists them.
 func (a *State) paletteCommands() []palette.Command {
-	cmds := make([]palette.Command, len(a.Commands))
-	for i, c := range a.Commands {
+	cmds := make([]palette.Command, len(a.commands))
+	for i, c := range a.commands {
 		cmds[i] = palette.Command{Name: c.Name, Key: c.Key}
 	}
 	return cmds
@@ -117,10 +117,10 @@ func (a *State) paletteCommands() []palette.Command {
 
 // paletteInput passes a key or a paste to the open palette.
 func (a *State) paletteInput(in keys.Event) []Effect {
-	if k, ok := in.(keys.Key); ok && a.Pal.yanks.page(k.String()) {
+	if k, ok := in.(keys.Key); ok && a.pal.yanks.page(k.String()) {
 		return nil
 	}
-	return a.paletteDid(a.Pal.Take(a.pasted(in), a.paletteCommands()))
+	return a.paletteDid(a.pal.Take(a.pasted(in), a.paletteCommands()))
 }
 
 // PaletteWidth is the width of the palette window.
@@ -128,8 +128,8 @@ func (a *State) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {
-	if a.Pal.Open {
-		a.Pal.Fit(a.paletteCommands(), a.PaletteWidth())
+	if a.pal.Open {
+		a.pal.Fit(a.paletteCommands(), a.PaletteWidth())
 		a.fitYanks()
 	}
 }

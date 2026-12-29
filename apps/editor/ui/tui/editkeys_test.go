@@ -32,7 +32,7 @@ func TestSpaceMenuPopup(t *testing.T) {
 func TestSpaceMenuFiltersItems(t *testing.T) {
 	a := newTestApp(t, "hello\n")
 
-	a.core.Focus = core.FocusExplorer
+	*inside(a).Focus = core.FocusExplorer
 	keys(a, "space")
 	v := a.render()
 	if !strings.Contains(v, "Open file") || !strings.Contains(v, "LSP") {
@@ -43,7 +43,7 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 		t.Fatal("explorer: Space l lacks rename")
 	}
 	keys(a, "esc")
-	a.core.Focus = core.FocusEditor
+	*inside(a).Focus = core.FocusEditor
 
 	a.core.CurText().Md.Mode = core.PreviewFull
 	keys(a, "space")

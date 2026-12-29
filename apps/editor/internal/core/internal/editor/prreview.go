@@ -34,14 +34,14 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 		case review.Reread:
 			effs = append(effs, a.ReloadChanges()...)
 		case review.Composing:
-			a.LspUI.Comp, a.LspUI.Hover.Text = nil, ""
+			a.lspUI.Comp, a.lspUI.Hover.Text = nil, ""
 		case review.Pick:
 			items := make([]palette.Item, len(o.Rows))
 			for i, r := range o.Rows {
 				items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
 			}
-			effs = append(effs, a.Pal.Pick(o.Title, items, func(i int) []Effect {
-				a.Review.Picked(o.Rows[i])
+			effs = append(effs, a.pal.Pick(o.Title, items, func(i int) []Effect {
+				a.review.Picked(o.Rows[i])
 				return nil
 			})...)
 		case review.Goto:
@@ -49,25 +49,25 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 		case review.Apply:
 			effs = append(effs, a.applySuggestion(o)...)
 		case review.SetViewed:
-			root, pr := a.Root, o.PR
+			root, pr := a.root, o.PR
 			effs = append(effs, async(func() Event {
 				return viewedMsg{Num: pr.Number, Path: o.Path, Viewed: o.Viewed, Err: prhost.SetViewed(root, pr, o.Path, o.Viewed)}
 			})...)
 		case review.Send:
-			root := a.Root
+			root := a.root
 			effs = append(effs, async(func() Event { return sendReview(root, o) })...)
 		case review.Reply:
-			root, pr := a.Root, o.PR
+			root, pr := a.root, o.PR
 			effs = append(effs, async(func() Event {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Reply(root, pr, o.ID, o.Body)))
 			})...)
 		case review.Resolve:
-			root, pr := a.Root, o.PR
+			root, pr := a.root, o.PR
 			effs = append(effs, async(func() Event {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Resolve(root, pr, o.ID, o.Resolve)))
 			})...)
 		case review.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
@@ -81,17 +81,17 @@ type prReviewMsg review.Loaded
 
 // loadReview reads the review of the pull request compared with.
 func (a *State) loadReview() []Effect {
-	if a.Gd.Pr == nil {
+	if a.gd.Pr == nil {
 		return nil
 	}
-	return a.reviewed(a.Review.Load(a.Gd.Pr))
+	return a.reviewed(a.review.Load(a.gd.Pr))
 }
 
 // fetchReview fetches the pull request's head commit, compares it with HEAD
 // and reads its comments and viewed files. In a folder that is not trusted it
 // fetches nothing and says so: the comparison uses what the repository has.
 func (a *State) fetchReview(o review.Load) []Effect {
-	root, pr, fetch := a.Root, o.PR, !a.gitRestricted()
+	root, pr, fetch := a.root, o.PR, !a.gitRestricted()
 	return async(func() Event {
 		if fetch {
 			prhost.Fetch(root, pr)
@@ -126,8 +126,8 @@ func (a *State) RepoPath(abs string) string {
 
 // ReviewCommand runs Space v <key> from the command palette.
 func (a *State) ReviewCommand(key string) []Effect {
-	if !a.Gd.PrShown() {
-		a.Status.InfoText(msg.T("rv.needpr")) // says where reviewing works
+	if !a.gd.PrShown() {
+		a.status.InfoText(msg.T("rv.needpr")) // says where reviewing works
 		return nil
 	}
 	return a.ReviewKey(key)
@@ -135,17 +135,17 @@ func (a *State) ReviewCommand(key string) []Effect {
 
 // ReviewKey runs Space v <key>.
 func (a *State) ReviewKey(key string) []Effect {
-	a.EditKeys.Pending = spaceGroupPending("v")
+	a.editKeys.Pending = spaceGroupPending("v")
 	return a.spaceKey(key)
 }
 
 // reviewTarget is the file a review command acts on: the selected one in
 // CHANGES, otherwise the current tab's.
 func (a *State) reviewTarget() (string, *Tab) {
-	if a.Focus == FocusChanges {
-		if f := a.Gd.File(); f != nil {
+	if a.focus == FocusChanges {
+		if f := a.gd.File(); f != nil {
 			abs := filepath.Join(a.GitTopDir(), f.Path())
-			for _, t := range a.Tabs.All() {
+			for _, t := range a.tabs.All() {
 				if t.Path() == abs {
 					return f.Path(), t
 				}
@@ -162,10 +162,10 @@ func (a *State) reviewTarget() (string, *Tab) {
 
 // checkCommentable reports why file p of tab t cannot take comments, or nil.
 func (a *State) checkCommentable(p string, t *Tab) error {
-	if p == "" || a.Gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
+	if p == "" || a.gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
 		return msg.Err("rv.needchanged")
 	}
-	if a.Gd.IsStale(p) {
+	if a.gd.IsStale(p) {
 		return msg.Err("rv.localchanged")
 	}
 	if t != nil && t.dirty() {
@@ -179,22 +179,22 @@ func (a *State) checkCommentable(p string, t *Tab) error {
 // the comment goes on lines of the base.
 func (a *State) commentLines() []Effect {
 	p, t := a.reviewTarget()
-	if a.Focus == FocusChanges || t == nil {
-		a.Status.Fail(msg.Err("rv.selectline"))
+	if a.focus == FocusChanges || t == nil {
+		a.status.Fail(msg.Err("rv.selectline"))
 		return nil
 	}
 	if err := a.checkCommentable(p, t); err != nil {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 		return nil
 	}
 	at := a.cursorLines(t)
 	dv := a.DiffFor(t)
-	return a.reviewed(a.Review.CommentOnLines(review.Spot{
+	return a.reviewed(a.review.CommentOnLines(review.Spot{
 		Path:   p,
 		Lines:  at,
 		InDiff: dv != nil && dv.InHunk(at),
 		Text:   a.suggestFrom(p, at),
-	}, a.Gd.Pr, a.you))
+	}, a.gd.Pr, a.you))
 }
 
 // you names the person in a comment that is not sent yet.
@@ -204,10 +204,10 @@ func (a *State) you() string { return a.text(msg.T("rv.you")) }
 func (a *State) commentFile() []Effect {
 	p, t := a.reviewTarget()
 	if err := a.checkCommentable(p, t); err != nil {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 		return nil
 	}
-	return a.reviewed(a.Review.CommentOnFile(p, a.Gd.Pr, a.you))
+	return a.reviewed(a.review.CommentOnFile(p, a.gd.Pr, a.you))
 }
 
 // openThread opens the thread on the cursor line as a card (a thread whose
@@ -216,10 +216,10 @@ func (a *State) commentFile() []Effect {
 func (a *State) openThread() []Effect {
 	p, t := a.reviewTarget()
 	var lines []prline.Range
-	if p != "" && t != nil && a.Focus != FocusChanges && !a.Gd.IsStale(p) {
+	if p != "" && t != nil && a.focus != FocusChanges && !a.gd.IsStale(p) {
 		lines = a.cursorRowLines(t)
 	}
-	return a.reviewed(a.Review.OpenThread(p, lines))
+	return a.reviewed(a.review.OpenThread(p, lines))
 }
 
 // viewedMsg reports the end of marking a file viewed or not.
@@ -227,7 +227,7 @@ type viewedMsg review.ViewedSet
 
 func (a *State) toggleViewed() []Effect {
 	p, _ := a.reviewTarget()
-	return a.reviewed(a.Review.ToggleViewed(p, a.Gd.Pr))
+	return a.reviewed(a.review.ToggleViewed(p, a.gd.Pr))
 }
 
 // ---- sending ----
@@ -238,7 +238,7 @@ type reviewSentMsg review.Sent
 
 // startSubmit starts a review of the pull request that says v.
 func (a *State) startSubmit(v review.Verdict) []Effect {
-	return a.reviewed(a.Review.StartSend(v, a.Gd.Pr))
+	return a.reviewed(a.review.StartSend(v, a.gd.Pr))
 }
 
 // sendReview sends the review o. A review that went out, but not as it was
@@ -256,24 +256,24 @@ func sendReview(root string, o review.Send) reviewSentMsg {
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
-func (a *State) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
+func (a *State) CardOpen() bool { return a.review.Card != nil && a.review.Composer == nil }
 
 // Composing reports whether the review comment editor is open.
-func (a *State) Composing() bool { return a.Review.Composer != nil }
+func (a *State) Composing() bool { return a.review.Composer != nil }
 
 // ShowCard opens the review thread th of the file path as a card, from its mark;
 // byPointer says the pointer's hover opened it.
 func (a *State) ShowCard(th *prdata.Thread, path string, byPointer bool) {
-	a.Review.OpenOnMark(th, a.RepoPath(path), byPointer)
+	a.review.OpenOnMark(th, a.RepoPath(path), byPointer)
 }
 
 // CardOnThread reports whether the open card is on the thread th.
 func (a *State) CardOnThread(th *prdata.Thread) bool {
-	return a.Review.Card != nil && a.Review.Card.Thread == th
+	return a.review.Card != nil && a.review.Card.Thread == th
 }
 
 // PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *State) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }
+func (a *State) PointerCard() bool { return a.review.Card != nil && a.review.Card.ByPointer }
 
 // cardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
@@ -312,14 +312,14 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 	if effs, handled := a.areaKey(AreaCard, in.String()); handled {
 		return effs, true
 	}
-	a.Review.CloseCard()
+	a.review.CloseCard()
 	return nil, false
 }
 
 // cardEdit is r on the card of an unsent comment: edit it.
 func (a *State) cardEdit() []Effect {
-	c := a.Review.Card
-	return a.reviewed(a.Review.EditCard(a.suggestFrom(c.Path, c.Thread.Lines)))
+	c := a.review.Card
+	return a.reviewed(a.review.EditCard(a.suggestFrom(c.Path, c.Thread.Lines)))
 }
 
 // gotoThread opens the file of a thread with the cursor on its line.
@@ -330,7 +330,7 @@ func (a *State) gotoThread(o review.Goto) []Effect {
 	if t := a.CurText(); t != nil && o.Line > 0 {
 		t.Buf.Anchor = nil
 		t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: o.Line - 1, Col: 0})
-		a.Follow = true
+		a.follow = true
 	}
 	return a.SetFocus(FocusEditor)
 }
@@ -346,7 +346,7 @@ func (a *State) suggestFrom(p string, at prline.Range) []string {
 		return nil
 	}
 	abs := filepath.Join(a.GitTopDir(), p)
-	for _, tb := range a.Tabs.All() {
+	for _, tb := range a.tabs.All() {
 		if tb.Path() == abs && tb.Kind() == TabText && tb.leftOf == nil {
 			lines := a.shownTab(tb).Buf.Lines
 			var out []string
@@ -361,8 +361,8 @@ func (a *State) suggestFrom(p string, at prline.Range) []string {
 
 // cardApply is s on the card of a thread with a suggestion: put it in the file.
 func (a *State) cardApply() []Effect {
-	stale := a.checkCommentable(a.Review.Card.Path, nil) != nil
-	return a.reviewed(a.Review.ApplySuggestion(stale))
+	stale := a.checkCommentable(a.review.Card.Path, nil) != nil
+	return a.reviewed(a.review.ApplySuggestion(stale))
 }
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
@@ -376,22 +376,22 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	t := a.CurText()
 	b := t.Buf
 	if t.dirty() {
-		a.Status.Fail(msg.Err("rv.suggunsaved"))
+		a.status.Fail(msg.Err("rv.suggunsaved"))
 		return nil
 	}
 	edit, row, ok := o.Edit(b.Lines)
 	if !ok {
-		a.Status.Fail(msg.Err("rv.nolinefile"))
+		a.status.Fail(msg.Err("rv.nolinefile"))
 		return nil
 	}
 	b.ApplyEdits([]buffer.Edit{edit})
 	b.Anchor = nil
 	b.Cur = b.ClampPos(buffer.Pos{Row: row, Col: 0})
-	a.Review.CloseCard()
-	a.Follow = true
+	a.review.CloseCard()
+	a.follow = true
 	cmd := a.saveTab(t)
-	if !a.Status.Err {
-		a.Status.Info("rv.suggapplied", o.Path)
+	if !a.status.Err {
+		a.status.Info("rv.suggapplied", o.Path)
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
 }
@@ -399,7 +399,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 // ---- the comment editor ----
 
 // HandleComposerKey handles a key press in the review comment editor.
-func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.Review.Key(in)) }
+func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.review.Key(in)) }
 
 // composerPreview is the first rows lines of text rendered as markdown at
 // width w, and the images on them; nothing when text is blank.
@@ -435,12 +435,12 @@ func (a *State) composerPreview(text string, w, rows int) ([]style.Line, []markd
 // reviewMermaid returns the mermaid blocks of the open card and editor.
 func (a *State) reviewMermaid() []string {
 	var out []string
-	if c := a.Review.Card; c != nil {
+	if c := a.review.Card; c != nil {
 		for _, cm := range c.Thread.Comments {
 			out = append(out, markdown.DiagramsIn(cm.Body)...)
 		}
 	}
-	if c := a.Review.Composer; c != nil {
+	if c := a.review.Composer; c != nil {
 		out = append(out, markdown.DiagramsIn(c.Ta.Value())...)
 	}
 	return out
@@ -450,17 +450,17 @@ func (a *State) reviewMermaid() []string {
 // t's file: whether it differs from the pull request, and its comments
 // that have no line to sit on.
 func (a *State) reviewNote(t *Tab) msg.Msg {
-	if !a.Gd.PrShown() {
+	if !a.gd.PrShown() {
 		return msg.Msg{Key: "", Args: nil}
 	}
 	p := a.RepoPath(t.Buf.Path)
-	return a.Review.Note(p, a.Gd.IsStale(p))
+	return a.review.Note(p, a.gd.IsStale(p))
 }
 
 // statusUnsent is the count of the review comments not sent yet, or nothing.
 func (a *State) statusUnsent() msg.Msg {
-	if !a.Gd.PrShown() {
+	if !a.gd.PrShown() {
 		return msg.Msg{Key: "", Args: nil}
 	}
-	return a.Review.Unsent()
+	return a.review.Unsent()
 }

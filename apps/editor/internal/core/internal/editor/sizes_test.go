@@ -13,7 +13,7 @@ func TestSizesInput(t *testing.T) {
 		a.TextCols() != 58 || a.DiffBaseCols() != 29 {
 		t.Fatalf("sizes not taken: %+v", a.sizes)
 	}
-	a.Follow = false
+	a.follow = false
 	a.Update(Sizes{
 		ScreenW:      80,
 		ScreenH:      24,
@@ -22,7 +22,7 @@ func TestSizesInput(t *testing.T) {
 		TextCols:     0,
 		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 	})
-	if a.Follow {
+	if a.follow {
 		t.Error("the scroll followed the cursor although the screen kept its size")
 	}
 	a.Update(Sizes{
@@ -33,7 +33,7 @@ func TestSizesInput(t *testing.T) {
 		TextCols:     0,
 		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
 	})
-	if !a.Follow {
+	if !a.follow {
 		t.Error("the scroll did not follow the cursor after the screen changed size")
 	}
 }

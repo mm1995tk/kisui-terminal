@@ -117,5 +117,5 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 // reached is the core as reach.Listen has it.
 type reached struct{ c *core.State }
 
-func (r reached) SetIDE(s *core.IDEServer) { r.c.IDE.SetServer(s) }
-func (r reached) Fail(err error)           { r.c.Status.Fail(err) }
+func (r reached) SetIDE(s *core.IDEServer) { r.c.SetIDE(s) }
+func (r reached) Fail(err error)           { r.c.Fail(err) }

@@ -142,7 +142,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 					t.Fatalf("preview images: %+v", p.Preview.Images)
 				}
 				im := p.Preview.Images[0]
-				iv := a.core.Previews.Image(im.Image.Blob)
+				iv := inside(a).Previews.Image(im.Image.Blob)
 				rows := a.renderText(tb, l)
 				if iv.CacheW != pw-im.Col {
 					t.Fatalf("image drawn at width %d, want %d", iv.CacheW, pw-im.Col)
@@ -167,7 +167,7 @@ func TestPreviewScrollBarSmallArea(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# text\n\n> quoted\n")
 	for _, w := range []int{0, 1, 2, 20} {
 		for _, h := range []int{0, 1, 2, 3, 4, 20} {
-			rows := a.renderPreview(a.core.Tabs.All()[0], w, h)
+			rows := a.renderPreview(inside(a).Tabs.All()[0], w, h)
 			if len(rows) != h {
 				t.Fatalf("area %dx%d: %d rows", w, h, len(rows))
 			}
@@ -232,7 +232,7 @@ func TestPreviewScrollBarWrapsTabAtRightEdge(t *testing.T) {
 	const width = 60
 	prefix := strings.Repeat("x", width-3)
 	a := previewApp(t, t.TempDir(), prefix+"\tZ")
-	rows := a.renderPreview(a.core.Tabs.All()[0], width+1, 4)
+	rows := a.renderPreview(inside(a).Tabs.All()[0], width+1, 4)
 	bar := scrollBar(2, 0, 2)
 	for i, want := range []string{prefix, "Z"} {
 		row := ansi.Strip(strings.TrimSuffix(rows[i], bar[i]))

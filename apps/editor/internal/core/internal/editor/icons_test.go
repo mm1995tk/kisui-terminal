@@ -12,7 +12,7 @@ func TestIconForFollowsTheme(t *testing.T) {
 	t.Cleanup(func() { theme.Activate(prev) })
 
 	a := newCoreWithText(t, "x\n")
-	n := a.Explorer.Flat[0] // a.txt
+	n := a.explorer.Flat[0] // a.txt
 	plain := explorer.IconFor(n, nil)
 	theme.Activate(&theme.DarkPlus)
 	if got := IconFor(n); got != plain {

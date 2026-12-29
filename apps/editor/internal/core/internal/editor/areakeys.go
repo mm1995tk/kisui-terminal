@@ -73,7 +73,7 @@ var (
 	spaceRow = keyNode{
 		key:   "space",
 		label: "areakey.space",
-		run:   func(a *State) []Effect { a.EditKeys.Pending = " "; return nil },
+		run:   func(a *State) []Effect { a.editKeys.Pending = " "; return nil },
 		also:  nil,
 		when:  0,
 		ok:    nil,
@@ -98,7 +98,7 @@ func buildAreaTables() map[Area]areaTable {
 
 // treeTable is the table of the file tree.
 func treeTable() areaTable {
-	e := func(a *State) *explorer.Tree { return a.Explorer }
+	e := func(a *State) *explorer.Tree { return a.explorer }
 	half := func(a *State) int { return (a.ScreenH() - 3) / 2 }
 	return areaTable{title: "areakey.tree.title", rows: []keyNode{
 		{
@@ -284,7 +284,7 @@ func treeTable() areaTable {
 		{
 			key:   "R",
 			label: "areakey.tree.refresh",
-			run:   func(a *State) []Effect { e(a).Refresh(); a.Status.InfoText(msg.T("app.treerefreshed")); return nil },
+			run:   func(a *State) []Effect { e(a).Refresh(); a.status.InfoText(msg.T("app.treerefreshed")); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -306,7 +306,7 @@ func treeTable() areaTable {
 			title: "",
 		},
 		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *State) []Effect {
-			if len(a.Tabs.All()) > 0 {
+			if len(a.tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
 			return nil
@@ -329,7 +329,7 @@ func changesTable() areaTable {
 			key:   "j",
 			also:  []string{"down"},
 			label: "areakey.down",
-			run:   func(a *State) []Effect { a.Gd.Move(1); return nil },
+			run:   func(a *State) []Effect { a.gd.Move(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -341,7 +341,7 @@ func changesTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: "areakey.up",
-			run:   func(a *State) []Effect { a.Gd.Move(-1); return nil },
+			run:   func(a *State) []Effect { a.gd.Move(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -353,7 +353,7 @@ func changesTable() areaTable {
 			key:   "g",
 			also:  []string{"home"},
 			label: "areakey.top",
-			run:   func(a *State) []Effect { a.Gd.Move(-len(a.Gd.Rows)); return nil },
+			run:   func(a *State) []Effect { a.gd.Move(-len(a.gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -365,7 +365,7 @@ func changesTable() areaTable {
 			key:   "G",
 			also:  []string{"end"},
 			label: "areakey.bottom",
-			run:   func(a *State) []Effect { a.Gd.Move(len(a.Gd.Rows)); return nil },
+			run:   func(a *State) []Effect { a.gd.Move(len(a.gd.Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -377,7 +377,7 @@ func changesTable() areaTable {
 			key:   "enter",
 			also:  []string{"o"},
 			label: "areakey.changes.open",
-			run:   func(a *State) []Effect { return a.diffDid(a.Gd.Enter()) },
+			run:   func(a *State) []Effect { return a.diffDid(a.gd.Enter()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -389,7 +389,7 @@ func changesTable() areaTable {
 			key:   "l",
 			also:  []string{"right"},
 			label: "areakey.changes.peek",
-			run:   func(a *State) []Effect { return a.diffDid(a.Gd.Peek()) },
+			run:   func(a *State) []Effect { return a.diffDid(a.gd.Peek()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -401,7 +401,7 @@ func changesTable() areaTable {
 			key:   "h",
 			also:  []string{"left"},
 			label: "areakey.tree.parent",
-			run:   func(a *State) []Effect { a.Gd.Parent(); return nil },
+			run:   func(a *State) []Effect { a.gd.Parent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -434,7 +434,7 @@ func changesTable() areaTable {
 			title: "",
 		},
 		{key: "r", also: []string{"R"}, label: "areakey.changes.reload", run: func(a *State) []Effect {
-			if a.Gd.Base == gitdiff.BasePR && a.Gd.Pr != nil {
+			if a.gd.Base == gitdiff.BasePR && a.gd.Pr != nil {
 				return a.ReloadPR()
 			}
 			return a.ReloadChanges()
@@ -459,7 +459,7 @@ func changesTable() areaTable {
 			title: "",
 		},
 		{key: "esc", also: []string{"q"}, label: "areakey.toeditor", run: func(a *State) []Effect {
-			if len(a.Tabs.All()) > 0 {
+			if len(a.tabs.All()) > 0 {
 				return a.SetFocus(FocusEditor)
 			}
 			return a.SetFocus(FocusExplorer)
@@ -477,13 +477,13 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *State) bool { return a.Review.Card.Thread.Pending }
+	pending := func(a *State) bool { return a.review.Card.Thread.Pending }
 	return areaTable{title: "areakey.card.title", rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
 			label: "areakey.scrolldown",
-			run:   func(a *State) []Effect { a.Review.Card.ScrollBy(1); return nil },
+			run:   func(a *State) []Effect { a.review.Card.ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -495,7 +495,7 @@ func cardTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: "areakey.scrollup",
-			run:   func(a *State) []Effect { a.Review.Card.ScrollBy(-1); return nil },
+			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -507,7 +507,7 @@ func cardTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: "areakey.scrolldown5",
-			run:   func(a *State) []Effect { a.Review.Card.ScrollBy(5); return nil },
+			run:   func(a *State) []Effect { a.review.Card.ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -519,7 +519,7 @@ func cardTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: "areakey.scrollup5",
-			run:   func(a *State) []Effect { a.Review.Card.ScrollBy(-5); return nil },
+			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -530,7 +530,7 @@ func cardTable() areaTable {
 		{
 			key:   "enter",
 			label: "areakey.card.goto",
-			run:   func(a *State) []Effect { return a.reviewed(a.Review.GotoThread()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review.GotoThread()) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -557,7 +557,7 @@ func cardTable() areaTable {
 			key:   "r",
 			label: "areakey.card.reply",
 			ok:    func(a *State) bool { return !pending(a) },
-			run:   func(a *State) []Effect { return a.reviewed(a.Review.ReplyCard()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review.ReplyCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -569,7 +569,7 @@ func cardTable() areaTable {
 			key:   "x",
 			label: "areakey.card.delete",
 			ok:    pending,
-			run:   func(a *State) []Effect { return a.reviewed(a.Review.DeleteCard()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review.DeleteCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -580,8 +580,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: "areakey.card.resolve",
-			ok:    func(a *State) bool { return !pending(a) && !a.Review.Card.Thread.Resolved },
-			run:   func(a *State) []Effect { return a.reviewed(a.Review.ResolveCard()) },
+			ok:    func(a *State) bool { return !pending(a) && !a.review.Card.Thread.Resolved },
+			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -592,8 +592,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: "areakey.card.reopen",
-			ok:    func(a *State) bool { return !pending(a) && a.Review.Card.Thread.Resolved },
-			run:   func(a *State) []Effect { return a.reviewed(a.Review.ResolveCard()) },
+			ok:    func(a *State) bool { return !pending(a) && a.review.Card.Thread.Resolved },
+			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -604,7 +604,7 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: "areakey.card.apply",
-			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.Review.Card.Thread) != nil },
+			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card.Thread) != nil },
 			run:   (*State).cardApply,
 			also:  nil,
 			when:  0,
@@ -617,7 +617,7 @@ func cardTable() areaTable {
 			key:   "esc",
 			also:  []string{"q"},
 			label: "areakey.card.close",
-			run:   func(a *State) []Effect { a.Review.CloseCard(); return nil },
+			run:   func(a *State) []Effect { a.review.CloseCard(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -635,7 +635,7 @@ func proposalTable() areaTable {
 		{
 			key:   "y",
 			label: "areakey.proposal.accept",
-			run:   func(a *State) []Effect { a.decided(a.Proposals.Accept()); return nil },
+			run:   func(a *State) []Effect { a.decided(a.proposals.Accept()); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -648,7 +648,7 @@ func proposalTable() areaTable {
 			key:   "n",
 			also:  []string{"esc", "ctrl+c", "q"},
 			label: "areakey.proposal.reject",
-			run:   func(a *State) []Effect { a.decided(a.Proposals.Reject()); return nil },
+			run:   func(a *State) []Effect { a.decided(a.proposals.Reject()); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -660,7 +660,7 @@ func proposalTable() areaTable {
 			key:   "j",
 			also:  []string{"down", "ctrl+d", "pgdown"},
 			label: "areakey.scrolldown",
-			run:   func(a *State) []Effect { a.Proposals.Scroll(1); return nil },
+			run:   func(a *State) []Effect { a.proposals.Scroll(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -672,7 +672,7 @@ func proposalTable() areaTable {
 			key:   "k",
 			also:  []string{"up", "ctrl+u", "pgup"},
 			label: "areakey.scrollup",
-			run:   func(a *State) []Effect { a.Proposals.Scroll(-1); return nil },
+			run:   func(a *State) []Effect { a.proposals.Scroll(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -686,7 +686,7 @@ func proposalTable() areaTable {
 
 // inSearch is the run of a key that does do in the search window.
 func inSearch(do func(*search.Panel) []search.Outcome) func(*State) []Effect {
-	return func(a *State) []Effect { return a.searched(do(a.Search)) }
+	return func(a *State) []Effect { return a.searched(do(a.search)) }
 }
 
 // searchDoes is what the keys that both searches have do in one of them.
@@ -716,7 +716,7 @@ func searchKeys(does searchDoes) bothSearches {
 // findTable is the table of the find box, which types every other key too.
 func findTable() areaTable {
 	both := searchKeys(searchDoes{
-		close:       func(a *State) []Effect { a.Find.Cancel(); return nil },
+		close:       func(a *State) []Effect { a.find.Cancel(); return nil },
 		toggleCase:  inFind((*find.Box).ToggleCase),
 		toggleWord:  inFind((*find.Box).ToggleWord),
 		toggleRegex: inFind((*find.Box).ToggleRegex),
@@ -749,15 +749,15 @@ func findTable() areaTable {
 // other key into its fields, so it has no `?` row; the order is the order of
 // its foot, which drops the last rows that do not fit.
 func searchTable() areaTable {
-	hasHit := func(a *State) bool { return a.Search.Cur() != nil }
+	hasHit := func(a *State) bool { return a.search.Cur() != nil }
 	both := searchKeys(searchDoes{
-		close:       func(a *State) []Effect { a.Search.Close(); return nil },
+		close:       func(a *State) []Effect { a.search.Close(); return nil },
 		toggleCase:  inSearch((*search.Panel).ToggleCase),
 		toggleWord:  inSearch((*search.Panel).ToggleWord),
 		toggleRegex: inSearch((*search.Panel).ToggleRegex),
 		canMove:     hasHit,
-		down:        func(a *State) []Effect { a.Search.Move(1); return nil },
-		up:          func(a *State) []Effect { a.Search.Move(-1); return nil },
+		down:        func(a *State) []Effect { a.search.Move(1); return nil },
+		up:          func(a *State) []Effect { a.search.Move(-1); return nil },
 	})
 	return areaTable{rows: []keyNode{
 		{
@@ -775,7 +775,7 @@ func searchTable() areaTable {
 		{
 			key:   "tab",
 			label: "areakey.search.next",
-			run:   func(a *State) []Effect { a.Search.FocusField(a.Search.Field + 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field + 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -814,7 +814,7 @@ func searchTable() areaTable {
 			also:  []string{"alt+x"},
 			label: "areakey.search.exclude",
 			ok:    hasHit,
-			run:   func(a *State) []Effect { a.Search.ToggleSkip(); return nil },
+			run:   func(a *State) []Effect { a.search.ToggleSkip(); return nil },
 			when:  0,
 			cmd:   "",
 			ex:    "",
@@ -839,7 +839,7 @@ func searchTable() areaTable {
 		{
 			key:   "shift+tab",
 			label: "areakey.search.prev",
-			run:   func(a *State) []Effect { a.Search.FocusField(a.Search.Field - 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field - 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -854,7 +854,7 @@ func searchTable() areaTable {
 			key:   "pgdown",
 			label: "areakey.pagedown",
 			ok:    hasHit,
-			run:   func(a *State) []Effect { a.Search.Page(1); return nil },
+			run:   func(a *State) []Effect { a.search.Page(1); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -866,7 +866,7 @@ func searchTable() areaTable {
 			key:   "pgup",
 			label: "areakey.pageup",
 			ok:    hasHit,
-			run:   func(a *State) []Effect { a.Search.Page(-1); return nil },
+			run:   func(a *State) []Effect { a.search.Page(-1); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -942,20 +942,20 @@ func (a *State) activeArea() Area {
 	switch {
 	case a.leaving != nil:
 		return AreaNone
-	case a.Search.Open:
+	case a.search.Open:
 		return AreaSearch
-	case a.Pal.Open || a.Review.Composer != nil || a.Confirm != nil:
+	case a.pal.Open || a.review.Composer != nil || a.confirm != nil:
 		return AreaNone
-	case a.Proposals.Len() > 0:
+	case a.proposals.Len() > 0:
 		return AreaProposal
-	case a.Agent.Context != nil || a.Cmd.Open || a.InResizeMode():
+	case a.agent.Context != nil || a.cmd.Open || a.InResizeMode():
 		return AreaNone
 	case a.finding():
 		return AreaFind
-	case a.Review.Card != nil && !a.Review.Card.ByPointer:
+	case a.review.Card != nil && !a.review.Card.ByPointer:
 		return AreaCard
 	}
-	switch a.Focus {
+	switch a.focus {
 	case FocusExplorer:
 		return AreaTree
 	case FocusChanges:
@@ -974,7 +974,7 @@ func (a *State) activeArea() Area {
 // opened it no longer has the keys.
 func (a *State) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	ar := a.activeArea()
-	if a.keyHelp == AreaNone || a.keyHelp != ar || a.EditKeys.InSpaceTree() {
+	if a.keyHelp == AreaNone || a.keyHelp != ar || a.editKeys.InSpaceTree() {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
@@ -1049,7 +1049,7 @@ func KeyName(key string) string {
 
 // treeCopyPath is y / Y in the file tree.
 func (a *State) treeCopyPath(abs bool) []Effect {
-	if n := a.Explorer.Selected(); n != nil {
+	if n := a.explorer.Selected(); n != nil {
 		a.copyPath(n.Path, abs)
 	}
 	return nil
@@ -1057,10 +1057,10 @@ func (a *State) treeCopyPath(abs bool) []Effect {
 
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *State) treeNext() []Effect {
-	if a.Gd.On {
+	if a.gd.On {
 		return a.SetFocus(FocusChanges)
 	}
-	if len(a.Tabs.All()) > 0 {
+	if len(a.tabs.All()) > 0 {
 		return a.SetFocus(FocusEditor)
 	}
 	return nil

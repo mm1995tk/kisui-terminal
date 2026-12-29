@@ -48,7 +48,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Repeat:      false,
 	}
 	a := newCoreAt(t.TempDir(), "")
-	a.Pal.Pick(msg.Msg{Key: "", Args: nil}, []palette.Item{{
+	a.pal.Pick(msg.Msg{Key: "", Args: nil}, []palette.Item{{
 		Label:  msg.Msg{Key: "", Args: nil},
 		Detail: msg.Msg{Key: "", Args: nil},
 		About:  nil,
@@ -81,16 +81,16 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Repeat:      false,
 	}, want: 1}, {key: ctrlN, want: 0}, {key: ctrlP, want: 0}} {
 		a.paletteInput(c.key)
-		if a.Pal.Sel != c.want {
-			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.Pal.Sel, c.want)
+		if a.pal.Sel != c.want {
+			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.pal.Sel, c.want)
 		}
 	}
 
 	// The popup of the file shown, with the cursor on its word.
-	f := filepath.Join(a.Root, "a.txt")
+	f := filepath.Join(a.root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
-	a.EditKeys.Mode = editkeys.Insert
+	a.editKeys.Mode = editkeys.Insert
 	a.HandleEvent(CompletionMsg{
 		Buf:   a.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
@@ -101,8 +101,8 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		want int
 	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
 		a.handleCompletionKey(c.key)
-		if a.LspUI.Comp.Sel != c.want {
-			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.LspUI.Comp.Sel, c.want)
+		if a.lspUI.Comp.Sel != c.want {
+			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lspUI.Comp.Sel, c.want)
 		}
 	}
 }
@@ -111,8 +111,8 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 // "delete to the end of the line".
 func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.Pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
-	a.Pal.Input.SetCursor(3)
+	a.pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
+	a.pal.Input.SetCursor(3)
 	a.paletteInput(keys.Key{
 		Code:        'k',
 		Mod:         keys.ModCtrl,
@@ -121,7 +121,7 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if got := a.Pal.Input.Value(); got != "foo" {
+	if got := a.pal.Input.Value(); got != "foo" {
 		t.Errorf("Ctrl+K in a prompt: %q, want %q", got, "foo")
 	}
 }
@@ -138,25 +138,25 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		t.Helper()
 		a.HandlePaste(keys.Paste{Content: v})
 		pressKeys(a, "enter")
-		if a.Pal.Open {
+		if a.pal.Open {
 			t.Fatalf("%q left the palette open", v)
 		}
 	}
 
-	a.Pal.Show(a.Root, "")
+	a.pal.Show(a.root, "")
 	enter("a.txt")
-	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.Focus != FocusEditor {
-		t.Fatalf("the file is not shown: %v, focus %v", tb, a.Focus)
+	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.focus != FocusEditor {
+		t.Fatalf("the file is not shown: %v, focus %v", tb, a.focus)
 	}
 
-	a.Pal.Show(a.Root, "")
+	a.pal.Show(a.root, "")
 	enter(":3")
 	if got := a.CurText().Buf.Cur.Row; got != 2 {
 		t.Errorf("row %d after :3, want 2", got)
 	}
 
 	var ran bool
-	a.Commands = []Command{{
+	a.commands = []Command{{
 		Name: msg.S("other"),
 		Key:  msg.S(""),
 		run:  func(*State) []Effect { t.Error("ran the wrong command"); return nil },
@@ -165,14 +165,14 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		Key:  msg.S(""),
 		run:  func(*State) []Effect { ran = true; return nil },
 	}}
-	a.Pal.Show(a.Root, ">")
+	a.pal.Show(a.root, ">")
 	enter("want")
 	if !ran {
 		t.Error("the command did not run")
 	}
 
 	var got string
-	a.Pal.Ask(msg.S("name"), "", func(v string) []Effect { got = v; return nil })
+	a.pal.Ask(msg.S("name"), "", func(v string) []Effect { got = v; return nil })
 	enter("new name")
 	if got != "new name" {
 		t.Errorf("answer %q", got)
@@ -198,14 +198,14 @@ func TestQuickOpenAtALine(t *testing.T) {
 		{typed: "a.txt:0:2", want: buffer.Pos{Row: 1, Col: 3}},
 		{typed: "a.txt:999", want: buffer.Pos{Row: 3, Col: 0}},
 	} {
-		a.Pal.Show(dir, "")
+		a.pal.Show(dir, "")
 		a.paletteInput(keys.Paste{Content: c.typed})
 		a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
 		if tb := a.CurText(); tb == nil || tb.Buf.Cur != c.want {
 			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
 		}
 	}
-	if n := len(a.Tabs.All()); n != 1 {
+	if n := len(a.tabs.All()); n != 1 {
 		t.Errorf("%d tabs", n)
 	}
 }
@@ -217,7 +217,7 @@ func TestQuickOpenKeepsTheColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, "")
-	a.Pal.Show(dir, "")
+	a.pal.Show(dir, "")
 	a.paletteInput(keys.Paste{Content: "a.txt:2:4"})
 	a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
 	b := a.CurText().Buf

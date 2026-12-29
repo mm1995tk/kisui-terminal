@@ -34,9 +34,9 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 		case agent.Visit:
 			m, shown := a.pointAt(o.Pointer, 0)
 			if m.IsZero() {
-				a.Agent.Visited(o)
+				a.agent.Visited(o)
 			} else {
-				a.Status.Fail(msg.ErrOf(m))
+				a.status.Fail(msg.ErrOf(m))
 			}
 			effs = append(effs, shown...)
 		case agent.Paste:
@@ -46,7 +46,7 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 			}
 			a.port.TermPaste(o.Text)
 		case agent.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
@@ -54,6 +54,6 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 
 // marks is the marks of the folder open now.
 func (a *State) marks() *agent.Marks {
-	a.Agent.Marks.Read(a.Root, a.single, func() config.Options { return a.build().Config })
-	return &a.Agent.Marks
+	a.agent.Marks.Read(a.root, a.single, func() config.Options { return a.build().Config })
+	return &a.agent.Marks
 }

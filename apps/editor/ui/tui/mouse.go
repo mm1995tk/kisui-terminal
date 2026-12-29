@@ -29,7 +29,7 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 	r := a.term.Pointer(msg, inBody)
 	if r.Copied != "" {
 		a.core.CopyText(r.Copied)
-		a.core.Status.Info("app.termcopied", utf8.RuneCountInString(r.Copied))
+		a.core.Info("app.termcopied", utf8.RuneCountInString(r.Copied))
 		a.SelectionCopied()
 	}
 	if r.Focus {
@@ -85,14 +85,14 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 			return effs
 		}
 	}
-	if a.core.LspUI.Hover.Selecting() {
+	if a.core.HoverSelecting() {
 		if effs, taken := a.core.SelectHover(act, a.overHover(l, x, y)); taken {
 			return effs
 		}
 	}
 	// Some terminals report a drag as motion with no button; while a border
 	// or a selection is being dragged, motion is the drag whatever it says.
-	if msg.Action == mouse.Motion && msg.Button == mouse.None && a.areas.resizing == core.ResizeNone && !a.ptr.dragging && !a.term.Selecting() && !a.core.LspUI.Hover.Selecting() {
+	if msg.Action == mouse.Motion && msg.Button == mouse.None && a.areas.resizing == core.ResizeNone && !a.ptr.dragging && !a.term.Selecting() && !a.core.HoverSelecting() {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
@@ -135,7 +135,7 @@ func (a *App) focusUnderPointer(l layout, msg mouse.Event) (layout, mouse.Event)
 	if msg.Region != mouse.RegionOther || msg.Action != mouse.Press || msg.Button != mouse.Left && msg.Button != mouse.WheelUp && msg.Button != mouse.WheelDown {
 		return l, msg
 	}
-	a.core.FocusPane(a.core.Tabs.OtherSide())
+	a.core.FocusPane(a.core.OtherSide())
 	// The pane under the pointer is the focused one now. Its corner has not
 	// moved, so Row and Col stay; only the name of the region changes.
 	msg.Region = mouse.RegionEditor
@@ -292,7 +292,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 // diff when base is set (State.PressText); a drag may follow.
 func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) []core.Effect {
 	a.pushSizes() // another pane can have the focus since the last message
-	before := a.core.Review.Card
+	before := a.core.Card()
 	row, col := a.textPlace(l, msg.Row, msg.Col, base)
 	// a terminal does not tell which half of the cell the pointer is on
 	effs, drag := a.core.PressText(base, row, col, false, double)
@@ -347,7 +347,7 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	}
 	x, y := a.screenCell(l, msg)
 	r := a.resting(l, x, y)
-	before := a.core.Review.Card
+	before := a.core.Card()
 	effs := a.core.Rest(r)
 	a.cardFromCell(before, x, y)
 	return effs
@@ -383,7 +383,7 @@ func (a *App) overText(l layout, x, y int) (onText, base bool) {
 
 // onCard reports whether the screen cell (x, y) is on the open review card.
 func (a *App) onCard(l layout, x, y int) bool {
-	if a.core.Review.Card == nil {
+	if a.core.Card() == nil {
 		return false
 	}
 	b, ok := a.popup(core.PopupCard, l)
@@ -393,7 +393,7 @@ func (a *App) onCard(l layout, x, y int) bool {
 // overHover is what of the hover popup is at the screen cell (x, y).
 func (a *App) overHover(l layout, x, y int) core.OverHover {
 	none := core.OverHover{Shown: false, On: false, At: core.HoverPt{Row: 0, Col: 0}, Action: "", Link: ""}
-	if !a.core.LspUI.Hover.Open() {
+	if !a.core.HoverOpen() {
 		return none
 	}
 	b, ok := a.popup(core.PopupHover, l)

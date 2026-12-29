@@ -36,8 +36,8 @@ func goCommentDiffApp(t *testing.T) (*State, *Tab) {
 	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.Gd.On, a.Gd.Base, a.Gd.Split = true, gitdiff.BaseHead, true
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.gd.On, a.gd.Base, a.gd.Split = true, gitdiff.BaseHead, true
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	tb := a.CurText()
 	lexed(a)
@@ -47,7 +47,7 @@ func goCommentDiffApp(t *testing.T) (*State, *Tab) {
 // lexed runs the lexings a's tabs are behind with, as the UI does. One that a
 // test dropped with the Effects of an event is started again.
 func lexed(a *State) {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		t.Hl.Running = false
 	}
 	for _, e := range a.LexTabs() {
@@ -63,7 +63,7 @@ func TestLexTabs(t *testing.T) {
 	tb := paneTab("package a")
 	tb.Hl = syntax.NewHighlighter("a.go")
 	a := newCoreWithText(t, "no lexer\n")
-	a.Tabs.Add(tb)
+	a.tabs.Add(tb)
 
 	effs := a.LexTabs()
 	if len(effs) != 1 || tb.Hl.Colors(tb.Buf) != nil {
@@ -161,7 +161,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	}, "//foo")
 
 	var hover []string
-	a.LspUI.Hover.Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
+	a.lspUI.Hover.Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
 	for _, l := range popupText(t, popupNamed(t, a, view.PopupHover)).Lines {
 		var text string
 		for _, sp := range l.Spans {

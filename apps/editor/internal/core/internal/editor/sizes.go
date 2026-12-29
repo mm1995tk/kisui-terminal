@@ -29,7 +29,7 @@ type Sizes struct {
 // follow the cursor again.
 func (a *State) SetSizes(s Sizes) {
 	if a.sizes.ScreenW != s.ScreenW || a.sizes.ScreenH != s.ScreenH {
-		a.Follow = true
+		a.follow = true
 	}
 	a.sizes = s
 }

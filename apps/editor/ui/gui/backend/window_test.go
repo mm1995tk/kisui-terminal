@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
@@ -79,7 +80,7 @@ func newTestSession(t testing.TB, dir, file string) *Session {
 	}
 	t.Cleanup(c.Close)
 	i18n.SetLang(i18n.English)
-	c.Status.Clear()
+	coretest.Inside(c).Status.Clear()
 	s.core = c
 	s.pushLayout()
 	s.update(core.ReleasesReported{On: true})

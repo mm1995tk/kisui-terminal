@@ -111,14 +111,14 @@ func TestFileTreeKeyHelp(t *testing.T) {
 	checkHelp(t, a, AreaTree)
 	// another key closes the list and does its work: Esc goes to the editor
 	pressKeys(a, "?", "esc", "?", "q")
-	if helpKeys(a) != nil || a.Focus != FocusEditor {
-		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.Focus)
+	if helpKeys(a) != nil || a.focus != FocusEditor {
+		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.focus)
 	}
 	// a key not in the table does nothing
 	a.SetFocus(FocusExplorer)
-	sel := a.Explorer.Sel
+	sel := a.explorer.Sel
 	for _, k := range []string{"z", "Z", "1", "x"} {
-		if effs := a.HandleKey(textKey(k)); effs != nil || a.Focus != FocusExplorer || a.Explorer.Sel != sel {
+		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel != sel {
 			t.Errorf("%s: not in the table but did something", k)
 		}
 	}
@@ -127,12 +127,12 @@ func TestFileTreeKeyHelp(t *testing.T) {
 func TestChangesKeyHelp(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.SetFocus(FocusChanges)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	checkHelp(t, a, AreaChanges)
-	split := a.Gd.Split
+	split := a.gd.Split
 	pressKeys(a, "?", "s")
-	if helpKeys(a) != nil || a.Gd.Split == split {
-		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.Gd.Split)
+	if helpKeys(a) != nil || a.gd.Split == split {
+		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.gd.Split)
 	}
 }
 
@@ -141,14 +141,14 @@ func TestProposalKeyHelp(t *testing.T) {
 	reply := make(chan ide.Reply, 1)
 	a.propose("t", "a.txt", "x\n", "y\n", reply)
 	checkHelp(t, a, AreaProposal)
-	if a.Proposals.Len() != 1 || len(reply) != 0 {
+	if a.proposals.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
-	if pressKeys(a, "enter"); a.Proposals.Len() != 1 || len(reply) != 0 {
+	if pressKeys(a, "enter"); a.proposals.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Enter answered")
 	}
 	pressKeys(a, "esc")
-	if a.Proposals.Len() != 0 || len(reply) != 1 {
+	if a.proposals.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
 }
@@ -168,16 +168,16 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.Review.Threads = []*prdata.Thread{th}
+	a.review.Threads = []*prdata.Thread{th}
 	prCard := review.Card{
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard
+	a.review.Card = &prCard
 	checkHelp(t, a, AreaCard)
-	if a.Review.Card == nil {
+	if a.review.Card == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) string {
@@ -203,8 +203,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.Review.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.Review.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
+	if a.review.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.review.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
 	}
 }
 
@@ -222,10 +222,10 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	}
 	// Space in the tree goes to the Space tree, whose guide takes the corner
 	pressKeys(a, "?", "space")
-	if helpKeys(a) != nil || !a.EditKeys.InSpaceTree() {
-		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.EditKeys.InSpaceTree())
+	if helpKeys(a) != nil || !a.editKeys.InSpaceTree() {
+		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.editKeys.InSpaceTree())
 	}
-	a.EditKeys.Pending = ""
+	a.editKeys.Pending = ""
 }
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.
@@ -253,7 +253,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
 		t.Errorf("no hits: %v", got)
 	}
-	a.Search.Res.Hits = []*search.Hit{{
+	a.search.Res.Hits = []*search.Hit{{
 		Path:  "a.txt",
 		Spans: [][2]int{{0, 1}},
 		Row:   0,
@@ -267,8 +267,8 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	}
 	// ? is typed into the field, not a list
 	a.HandleSearchKey(textKey("?"))
-	if a.Search.In[search.FQuery].Value() != "?" || a.keyHelp != AreaNone {
-		t.Errorf("? in the search window: field %q, list %d", a.Search.In[search.FQuery].Value(), a.keyHelp)
+	if a.search.In[search.FQuery].Value() != "?" || a.keyHelp != AreaNone {
+		t.Errorf("? in the search window: field %q, list %d", a.search.In[search.FQuery].Value(), a.keyHelp)
 	}
 }
 

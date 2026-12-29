@@ -68,9 +68,9 @@ func (a *State) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
 // StartResize starts moving the borders with the keys.
 func (a *State) StartResize() []Effect {
 	a.CloseCompletion()
-	a.LspUI.Hover.Close()
+	a.lspUI.Hover.Close()
 	a.layout.ResizeMode = true
-	a.Status.Info("resize.hint")
+	a.status.Info("resize.hint")
 	a.port.StartResize()
 	return nil
 }
@@ -99,7 +99,7 @@ func (a *State) EditorBorder() ResizeTarget {
 // BorderAcross is the border that ← and → move in the resize mode: the one beside
 // what has the keys.
 func (a *State) BorderAcross() ResizeTarget {
-	if a.Focus == FocusEditor {
+	if a.focus == FocusEditor {
 		if b := a.EditorBorder(); b != ResizeNone {
 			return b
 		}
@@ -127,7 +127,7 @@ func (a *State) ToggleTerm() []Effect {
 		a.port.TermToggle()
 		return nil
 	}
-	if a.TermShown() && a.Focus == FocusTerminal {
+	if a.TermShown() && a.focus == FocusTerminal {
 		a.SetTerm(false)
 		return a.SetFocus(FocusEditor)
 	}

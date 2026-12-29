@@ -36,9 +36,9 @@ func (a *State) themePicker() []Effect {
 			About:  nil,
 		})
 	}
-	return a.Pal.Pick(msg.T("theme.title"), items, func(i int) []Effect {
+	return a.pal.Pick(msg.T("theme.title"), items, func(i int) []Effect {
 		a.setTheme(names[i])
-		a.Status.Info("ex.themeis", theme.Current().Name)
+		a.status.Info("ex.themeis", theme.Current().Name)
 		return nil
 	})
 }

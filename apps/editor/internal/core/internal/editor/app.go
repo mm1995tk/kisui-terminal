@@ -40,50 +40,50 @@ type State struct {
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
-	Root     string
-	Cfg      *config.Config
+	root     string
+	cfg      *config.Config
 	port     Port // the UI's side of what the core cannot do itself (New)
 	releases bool // the terminal reports key releases (the ReleasesReported input)
 	restarts bool // the UI can start the editor again (the RestartReported input)
-	Lsp      *lsp.Manager
-	Focus    Focus
-	Explorer *explorer.Tree // the file tree (explorer.go)
+	lsp      *lsp.Manager
+	focus    Focus
+	explorer *explorer.Tree // the file tree (explorer.go)
 	shared   *Shared        // what the process has one of (open files, the build)
-	Pal      *Palette
-	Search   *search.Panel
-	Tabs     panes.State[*Tab] // the open files, and what the one or two panes show (tabs.go, window.go)
+	pal      *Palette
+	search   *search.Panel
+	tabs     panes.State[*Tab] // the open files, and what the one or two panes show (tabs.go, window.go)
 	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
-	Repo     worktree.Repo     // the git repository Root is in
-	Gd       gitdiff.State
-	Confirm  *YesNo      // a y/n question on the status line
-	Trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
+	repo     worktree.Repo     // the git repository Root is in
+	gd       gitdiff.State
+	confirm  *YesNo      // a y/n question on the status line
+	trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
 
-	EditKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
+	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
-	Cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
-	Find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
+	cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
+	find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
 	yanks   yanks.History // the texts that were yanked (yanks.go)
-	LspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
+	lspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
 	snip    snippet.State // the snippet of a completion being filled in
-	Agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
+	agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
 	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
 	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
-	IDE       IDELink        // the Claude Code IDE integration (idecall.go)
-	Proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
-	Review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
+	ide       IDELink        // the Claude Code IDE integration (idecall.go)
+	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
+	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
-	Status   StatusMsg // the message of the status line
+	status   StatusMsg // the message of the status line
 	leaving  *YesNo    // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
 	closing  closeAsk  // what else auto-save waits for before unsaved changes are lost (quit.go)
-	Follow   bool      // scroll to the cursor on next render
-	LineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
+	follow   bool      // scroll to the cursor on next render
+	lineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	Commands []Command
-	Previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
+	commands []Command
+	previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -99,11 +99,11 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 		return nil, err
 	}
 	a.marks() // the marks of agents kept for the folder (mark.go)
-	a.Repo = worktree.Read(abs)
+	a.repo = worktree.Read(abs)
 	if file != "" && a.OpenFile(file) {
-		a.Focus = FocusEditor
+		a.focus = FocusEditor
 	}
-	a.Trust.AskIfRestricted()
+	a.trust.AskIfRestricted()
 	a.finishStart()
 	return a, nil
 }
@@ -139,22 +139,22 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	tree, focus, commands := startView(root, single)
 	tree.Icons = cfg.Editor.FileIcons
 	core := State{
-		Root:     root,
-		Trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
-		Cfg:      cfg,
-		Lsp:      lsp.NewManager(cfg, root),
-		Explorer: tree,
+		root:     root,
+		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
+		cfg:      cfg,
+		lsp:      lsp.NewManager(cfg, root),
+		explorer: tree,
 		shared:   sh,
-		Pal:      newPalette(portOrNop(p).Text),
-		Search:   search.NewPanel(cfg.Search),
-		Focus:    focus,
-		Gd:       gitdiff.NewState(),
+		pal:      newPalette(portOrNop(p).Text),
+		search:   search.NewPanel(cfg.Search),
+		focus:    focus,
+		gd:       gitdiff.NewState(),
 		embedded: nil,
 		single:   single,
 		port:     portOrNop(p),
-		Find:     find.New(),
-		Cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
-		Commands: commands,
+		find:     find.New(),
+		cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
+		commands: commands,
 		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
@@ -173,12 +173,12 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		keyHelp:  0,
 		releases: false,
 		restarts: false,
-		Tabs:     panes.State[*Tab]{},
+		tabs:     panes.State[*Tab]{},
 		jumps:    jumplist.List{},
-		Repo:     worktree.Repo{Top: "", Branch: ""},
-		Confirm:  nil,
-		Review:   review.NewState(),
-		EditKeys: editkeys.State{
+		repo:     worktree.Repo{Top: "", Branch: ""},
+		confirm:  nil,
+		review:   review.NewState(),
+		editKeys: editkeys.State{
 			Mode:     editkeys.Normal,
 			Pending:  "",
 			Register: "",
@@ -186,9 +186,9 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 			Hold:     editkeys.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
 		yanks: yanks.History{},
-		LspUI: lspui.NewState(),
+		lspUI: lspui.NewState(),
 		snip:  snippet.State{},
-		Agent: agent.State{
+		agent: agent.State{
 			Point:   agent.Pointing{},
 			Tour:    nil,
 			Marks:   agent.Marks{},
@@ -196,14 +196,14 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		},
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
-		IDE:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
-		Proposals: proposal.State{},
-		Status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
+		ide:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
+		proposals: proposal.State{},
+		status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		leaving:   nil,
 		closing:   closeAsk{refused: "", window: false, left: false},
-		Follow:    false,
-		LineFlip:  false,
-		Previews: markdown.State{
+		follow:    false,
+		lineFlip:  false,
+		previews: markdown.State{
 			Mermaid: nil,
 			Images:  nil,
 			Gen:     0,
@@ -225,23 +225,23 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.Status.warnConfig(a.Cfg.Warnings)
+	a.status.warnConfig(a.cfg.Warnings)
 	a.loadKeymap()
 }
 
 // Close stops language servers; call after the program exits.
 func (a *State) Close() {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText {
 			t.Buf.Release()
 		}
 	}
-	a.Lsp.StopAll()
-	extcmd.Restrict(a.Root, extcmd.Off)
+	a.lsp.StopAll()
+	extcmd.Restrict(a.root, extcmd.Off)
 }
 
 // Rel is p relative to the project root.
-func (a *State) Rel(p string) string { return paths.RelTo(a.Root, p) }
+func (a *State) Rel(p string) string { return paths.RelTo(a.root, p) }
 
 // text is m in the UI's language. The core uses it only where it has to lay out
 // or match words (see Port.Text).

@@ -31,7 +31,7 @@ const (
 // nodeID is which node of the file tree n is (view.Node.ID): its path from the
 // root, as JSON gives it back (it is made for every node of a frame).
 func (a *State) nodeID(n *explorer.Node) string {
-	p := strings.TrimPrefix(n.Path, a.Root+string(filepath.Separator))
+	p := strings.TrimPrefix(n.Path, a.root+string(filepath.Separator))
 	if !utf8.ValidString(p) {
 		p = string([]rune(p))
 	}
@@ -43,13 +43,13 @@ func (a *State) nodeID(n *explorer.Node) string {
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
 func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
-	e := a.Explorer
+	e := a.explorer
 	is := func(n *explorer.Node) bool { return a.nodeID(n) == id }
 	if i < 0 || i >= len(e.Flat) || !is(e.Flat[i]) {
 		i = slices.IndexFunc(e.Flat, is)
 	}
 	if i < 0 {
-		a.Status.Fail(msg.Err("app.nodegone", cells.Visible(id)))
+		a.status.Fail(msg.Err("app.nodegone", cells.Visible(id)))
 		return nil
 	}
 	e.Sel = i
@@ -58,7 +58,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	switch act {
 	case NodeCopyName:
 		a.CopyText(n.Name)
-		a.Status.Info("app.pathcopied", n.Name)
+		a.status.Info("app.pathcopied", n.Name)
 	case NodeCopyRel:
 		a.copyPath(n.Path, false)
 	case NodeCopyAbs:
@@ -76,10 +76,10 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 			break
 		}
 		if !typable(n.Path) {
-			a.Status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
+			a.status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
 			break
 		}
-		a.Status.Clear() // why the last one was refused; what refuses this one comes back
+		a.status.Clear() // why the last one was refused; what refuses this one comes back
 		a.port.TermCd(n.Path)
 	}
 	return effs

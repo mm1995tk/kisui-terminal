@@ -29,7 +29,7 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.saveas"), Key: msg.S(""), run: func(a *State) []Effect { return a.saveAs() }},
 		{Name: msg.T("cmd.saveall"), Key: msg.S("Space b S"), run: func(a *State) []Effect { return a.saveAll() }},
 		{Name: msg.T("cmd.newfile"), Key: msg.S("Space b n"), run: func(a *State) []Effect { return a.newFile() }},
-		{Name: msg.T("cmd.openfile"), Key: msg.S("Space f"), run: func(a *State) []Effect { return a.Pal.Show(a.Root, "") }},
+		{Name: msg.T("cmd.openfile"), Key: msg.S("Space f"), run: func(a *State) []Effect { return a.pal.Show(a.root, "") }},
 		{Name: msg.T("cmd.copyrel"), Key: msg.T("cmd.copyrel.key"), run: func(a *State) []Effect { return a.CopyActivePath() }},
 		{Name: msg.T("cmd.copyabs"), Key: msg.T("cmd.copyabs.key"), run: func(a *State) []Effect { a.copyPath(a.activePath(), true); return nil }},
 		{Name: msg.T("cmd.reload"), Key: msg.S("Space b r"), run: func(a *State) []Effect { return a.ExecCommand("reload") }},
@@ -76,10 +76,10 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.lsprestart"), Key: msg.S("Space l R"), run: func(a *State) []Effect { return a.ExecCommand("lsp-restart") }},
 		{Name: msg.T("cmd.diffhead"), Key: msg.S("Space g h"), run: func(a *State) []Effect { return a.OpenDiff(gitdiff.BaseHead) }},
 		{Name: msg.T("cmd.diffpr"), Key: msg.S("Space g p"), run: func(a *State) []Effect { return a.OpenDiff(gitdiff.BasePR) }},
-		{Name: msg.T("cmd.diffclose"), Key: msg.S("Space g q"), run: func(a *State) []Effect { return a.diffDid(a.Gd.Command("off")) }},
+		{Name: msg.T("cmd.diffclose"), Key: msg.S("Space g q"), run: func(a *State) []Effect { return a.diffDid(a.gd.Command("off")) }},
 		{Name: msg.T("cmd.diffprpick"), Key: msg.T("cmd.diffprpick.key"), run: func(a *State) []Effect { return a.prPicker() }},
 		{Name: msg.T("cmd.diffcycle"), Key: msg.S("Space g x"), run: func(a *State) []Effect { return a.CycleSides() }},
-		{Name: msg.T("cmd.diffprhead"), Key: msg.S(""), run: func(a *State) []Effect { return a.diffDid(a.Gd.Command("pr-head")) }},
+		{Name: msg.T("cmd.diffprhead"), Key: msg.S(""), run: func(a *State) []Effect { return a.diffDid(a.gd.Command("pr-head")) }},
 		{Name: msg.T("cmd.diffsplit"), Key: msg.S(""), run: func(a *State) []Effect { a.toggleSplit(); return nil }},
 		{Name: msg.T("cmd.diffchanges"), Key: msg.S("Space g c"), run: func(a *State) []Effect { return a.focusChangesList() }},
 		{Name: msg.T("cmd.rvcomment"), Key: msg.S("Space v c"), run: func(a *State) []Effect { return a.ReviewCommand("c") }},
@@ -91,11 +91,11 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.rvcommentonly"), Key: msg.S("Space v S"), run: func(a *State) []Effect { return a.ReviewCommand("S") }},
 		{Name: msg.T("cmd.rvcopyurl"), Key: msg.S("Space v y"), run: func(a *State) []Effect { return a.ReviewCommand("y") }},
 		{Name: msg.T("cmd.rvopenurl"), Key: msg.S("Space v o"), run: func(a *State) []Effect { return a.ReviewCommand("o") }},
-		{Name: msg.T("cmd.treerefresh"), Key: msg.S("R"), run: func(a *State) []Effect { a.Explorer.Refresh(); return nil }},
-		{Name: msg.T("cmd.treenewfile"), Key: msg.S("a"), run: func(a *State) []Effect { return a.explored(a.Explorer.NewFileHere()) }},
-		{Name: msg.T("cmd.treenewfolder"), Key: msg.S("A"), run: func(a *State) []Effect { return a.explored(a.Explorer.NewFolderHere()) }},
-		{Name: msg.T("cmd.treerename"), Key: msg.S("r"), run: func(a *State) []Effect { return a.explored(a.Explorer.Rename()) }},
-		{Name: msg.T("cmd.treedelete"), Key: msg.S("d"), run: func(a *State) []Effect { return a.explored(a.Explorer.Delete()) }},
+		{Name: msg.T("cmd.treerefresh"), Key: msg.S("R"), run: func(a *State) []Effect { a.explorer.Refresh(); return nil }},
+		{Name: msg.T("cmd.treenewfile"), Key: msg.S("a"), run: func(a *State) []Effect { return a.explored(a.explorer.NewFileHere()) }},
+		{Name: msg.T("cmd.treenewfolder"), Key: msg.S("A"), run: func(a *State) []Effect { return a.explored(a.explorer.NewFolderHere()) }},
+		{Name: msg.T("cmd.treerename"), Key: msg.S("r"), run: func(a *State) []Effect { return a.explored(a.explorer.Rename()) }},
+		{Name: msg.T("cmd.treedelete"), Key: msg.S("d"), run: func(a *State) []Effect { return a.explored(a.explorer.Delete()) }},
 		{Name: msg.T("cmd.theme"), Key: msg.T("cmd.theme.key"), run: func(a *State) []Effect { return a.themePicker() }},
 		{Name: msg.T("cmd.reloadconfig"), Key: msg.S("Space o r"), run: func(a *State) []Effect { return a.ExecCommand("config-reload") }},
 		{Name: msg.T("cmd.quit"), Key: msg.S("Ctrl+Q / Space q q"), run: func(a *State) []Effect { return a.Quit() }},
@@ -111,14 +111,14 @@ func (a *State) ExecCommand(line string) []Effect {
 		a.pushJump()
 		if t := a.CurText(); t != nil {
 			t.Buf.GotoLine(n)
-			a.Follow = true
+			a.follow = true
 		}
 		return a.SetFocus(FocusEditor)
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
 	if a.single && singleBlockedCommand(name) {
-		a.Status.Fail(msg.Err("ex.nosubst", name))
+		a.status.Fail(msg.Err("ex.nosubst", name))
 		return nil
 	}
 	switch name {
@@ -142,27 +142,27 @@ func (a *State) ExecCommand(line string) []Effect {
 		return a.exit()
 	case "wq", "x", "write-quit", "x!", "wq!":
 		a.save()
-		if a.Status.Err {
+		if a.status.Err {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
-			a.Status.Fail(msg.Err("ex.moreunsaved", d))
+			a.status.Fail(msg.Err("ex.moreunsaved", d))
 			return nil
 		}
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
 		a.saveAll()
-		if a.Status.Err {
+		if a.status.Err {
 			return nil
 		}
 		return a.exit()
 	case "o", "open", "e", "edit":
 		if arg == "" {
-			return a.Pal.Show(a.Root, "")
+			return a.pal.Show(a.root, "")
 		}
 		p := arg
 		if !filepath.IsAbs(p) {
-			p = filepath.Join(a.Root, p)
+			p = filepath.Join(a.root, p)
 		}
 		a.pushJump()
 		if a.OpenFile(p) {
@@ -173,10 +173,10 @@ func (a *State) ExecCommand(line string) []Effect {
 			return nil
 		}
 		if arg == "" {
-			a.Status.Fail(msg.Err("ex.newfile.usage"))
+			a.status.Fail(msg.Err("ex.newfile.usage"))
 			return nil
 		}
-		return a.explored(a.Explorer.CreateFile(arg))
+		return a.explored(a.explorer.CreateFile(arg))
 	case "bc", "bclose", "buffer-close":
 		return a.CloseTab(false)
 	case "bc!", "bclose!", "buffer-close!":
@@ -205,9 +205,9 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "reload", "rl":
 		if t := a.curTab(); t != nil && t.Kind() == TabText && t.Buf.Path != "" {
 			if err := t.reload(); err != nil {
-				a.Status.Fail(err)
+				a.status.Fail(err)
 			} else {
-				a.Status.InfoText(msg.T("ex.reloaded"))
+				a.status.InfoText(msg.T("ex.reloaded"))
 			}
 		}
 	case "sh", "run", "!":
@@ -231,10 +231,10 @@ func (a *State) ExecCommand(line string) []Effect {
 		a.closeSplit(true)
 		return nil
 	case "gitdiff", "gd", "review":
-		return a.diffDid(a.Gd.Command(arg))
+		return a.diffDid(a.gd.Command(arg))
 	case "pr":
 		if n, err := strconv.Atoi(strings.TrimPrefix(arg, "#")); err == nil {
-			return a.diffDid(a.Gd.Compare(n, gitdiff.RightWork))
+			return a.diffDid(a.gd.Compare(n, gitdiff.RightWork))
 		}
 		return a.prPicker()
 	case "grep", "rg":
@@ -242,59 +242,59 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "replace", "rep":
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":
-		a.Lsp.Restart()
-		for _, t := range a.Tabs.All() {
+		a.lsp.Restart()
+		for _, t := range a.tabs.All() {
 			if t.Kind() == TabText {
 				a.attachLSP(t)
 			}
 		}
-		a.Status.InfoText(msg.T("ex.lsprestarted"))
+		a.status.InfoText(msg.T("ex.lsprestarted"))
 	case "trust":
 		return a.trustCommand()
 	case "config-reload":
-		a.Trust.RestrictIfNeeded(a.Root, a.single)
-		cfg, err := config.Load(a.Root, a.configOptions())
+		a.trust.RestrictIfNeeded(a.root, a.single)
+		cfg, err := config.Load(a.root, a.configOptions())
 		if err != nil {
 			// Unlike at startup the editor is running: keep the settings it has
 			// and say what is wrong.
 			if ce, ok := errors.AsType[*config.Error](err); ok {
-				a.Status.Fail(msg.Err("config.err.reload", ce.Summary()))
+				a.status.Fail(msg.Err("config.err.reload", ce.Summary()))
 			} else {
-				a.Status.Fail(err)
+				a.status.Fail(err)
 			}
 			return nil
 		}
-		a.Cfg = cfg
+		a.cfg = cfg
 		prhost.UseSettings(cfg, a.build().Config)
-		a.port.ConfigRead(a.Cfg)
-		a.Commands = defaultCommands()
-		a.Lsp.Cfg = a.Cfg
-		a.Explorer.Icons = a.Cfg.Editor.FileIcons
+		a.port.ConfigRead(a.cfg)
+		a.commands = defaultCommands()
+		a.lsp.Cfg = a.cfg
+		a.explorer.Icons = a.cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
-		if name := a.Cfg.Editor.Theme; name == "" || !a.setTheme(name) {
+		if name := a.cfg.Editor.Theme; name == "" || !a.setTheme(name) {
 			a.setTheme(theme.Default().Name)
 			if name != "" {
-				a.Status.Fail(msg.Err("ex.unknowntheme.default", name))
+				a.status.Fail(msg.Err("ex.unknowntheme.default", name))
 				return nil
 			}
 		}
-		a.Status.Info("ex.configreloaded", strings.Join(a.Cfg.Sources, ", "))
-		a.Status.warnConfig(a.Cfg.Warnings)
+		a.status.Info("ex.configreloaded", strings.Join(a.cfg.Sources, ", "))
+		a.status.warnConfig(a.cfg.Warnings)
 		a.loadKeymap()
 	case "theme":
 		if arg == "" {
 			return a.themePicker()
 		}
 		if !a.setTheme(arg) {
-			a.Status.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(theme.Names(), ", ")))
+			a.status.Fail(msg.Err("ex.unknowntheme", arg, strings.Join(theme.Names(), ", ")))
 			return nil
 		}
-		a.Status.Info("ex.themeis", theme.Current().Name)
+		a.status.Info("ex.themeis", theme.Current().Name)
 	case "tree", "explorer":
 		a.SetSide(true)
 		return a.SetFocus(FocusExplorer)
 	default:
-		a.Status.Fail(msg.Err("ex.unknowncmd", name))
+		a.status.Fail(msg.Err("ex.unknowncmd", name))
 	}
 	return nil
 }

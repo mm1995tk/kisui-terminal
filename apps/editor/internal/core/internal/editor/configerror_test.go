@@ -74,17 +74,17 @@ func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if a.Cfg.Editor.LineNumber != "relative" {
+	if a.cfg.Editor.LineNumber != "relative" {
 		t.Fatal("setup")
 	}
 	os.WriteFile(file, []byte("[editor]\nline-number = \"absolute\"\nfile-icons = 3\n"), 0o644)
-	cfg := a.Cfg
+	cfg := a.cfg
 	a.ExecCommand("config-reload")
-	if a.Cfg != cfg {
+	if a.cfg != cfg {
 		t.Fatal("the settings changed")
 	}
-	if !a.Status.Err || !strings.Contains(a.text(a.Status.Msg), file+":3") || !strings.Contains(a.text(a.Status.Msg), "editor.file-icons") {
-		t.Fatalf("msg = %q (err %v)", a.Status.Msg, a.Status.Err)
+	if !a.status.Err || !strings.Contains(a.text(a.status.Msg), file+":3") || !strings.Contains(a.text(a.status.Msg), "editor.file-icons") {
+		t.Fatalf("msg = %q (err %v)", a.status.Msg, a.status.Err)
 	}
 }
 
@@ -98,8 +98,8 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if len(a.Cfg.Warnings) != 1 || !strings.Contains(a.Status.Msg.String(), "config.warn.ignored") || !a.Status.Err {
-		t.Fatalf("warnings = %+v, msg = %q", a.Cfg.Warnings, a.Status.Msg.String())
+	if len(a.cfg.Warnings) != 1 || !strings.Contains(a.status.Msg.String(), "config.warn.ignored") || !a.status.Err {
+		t.Fatalf("warnings = %+v, msg = %q", a.cfg.Warnings, a.status.Msg.String())
 	}
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err != nil {
 		t.Fatal(err)

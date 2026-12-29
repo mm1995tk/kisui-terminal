@@ -12,7 +12,7 @@ import (
 // works out the cells of a frame and hands these the numbers.
 
 // FollowCursor makes the next frame scroll to the cursor.
-func (a *State) FollowCursor() { a.Follow = true }
+func (a *State) FollowCursor() { a.follow = true }
 
 // FitCursor scrolls t, the current text tab, to the cursor if something asked
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
@@ -21,7 +21,7 @@ func (a *State) FitCursor(t *Tab, editW, editH int) {
 	if dv := a.DiffFor(t); dv != nil {
 		dv.DropStaleSub(t.Buf.ScrollRow)
 	}
-	if a.Follow {
+	if a.follow {
 		if dv := a.DiffFor(t); dv != nil {
 			if l := a.DiffLeft(t); l != nil {
 				a.ensureLeftVisible(t, dv, l, diffRows(editH))
@@ -33,13 +33,13 @@ func (a *State) FitCursor(t *Tab, editW, editH int) {
 			EnsureCursorVisible(t.Buf, editW, editH)
 			a.keepCursorAboveUnder(t, editH)
 		}
-		a.Follow = false
+		a.follow = false
 	} else {
 		a.keepCursorThroughNotes(t, editH)
 	}
 	t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow, 0, a.maxScrollRow(t, editH))
 	row, h, ok := a.cursorRowShown(t, editH)
-	a.noteFit = noteFit{tab: t, marks: a.Agent.Marks.Gen(), shown: ok && row >= 0 && row < h}
+	a.noteFit = noteFit{tab: t, marks: a.agent.Marks.Gen(), shown: ok && row >= 0 && row < h}
 }
 
 // noteFit is the cursor of the text tab as the last frame showed it: whether
@@ -55,7 +55,7 @@ type noteFit struct {
 // at the bottom. Only a cursor the last frame showed is kept: a view the
 // person scrolled away from the cursor stays where it is.
 func (a *State) keepCursorThroughNotes(t *Tab, editH int) {
-	if f := a.noteFit; f.tab != t || f.marks == a.Agent.Marks.Gen() || !f.shown {
+	if f := a.noteFit; f.tab != t || f.marks == a.agent.Marks.Gen() || !f.shown {
 		return
 	}
 	b := t.Buf
@@ -181,7 +181,7 @@ func (a *State) ScrollCols(t *Tab, d int) {
 		}
 	}
 	b.ScrollCol = Clamp(b.ScrollCol+d, 0, max(0, widest-textW))
-	a.Follow = false // the view stays where it is, off the cursor if need be
+	a.follow = false // the view stays where it is, off the cursor if need be
 }
 
 // scrollHalfScreen scrolls dir (-1 left, 1 right) by half the text width,

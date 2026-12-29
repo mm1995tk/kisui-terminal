@@ -39,18 +39,18 @@ func (a *State) workspaceSymbols() []Effect {
 		return nil
 	}
 	if t.Lang == nil {
-		a.Status.Fail(msg.Err("lspui.noserver"))
+		a.status.Fail(msg.Err("lspui.noserver"))
 		return nil
 	}
 	c := a.clientWith(t, "workspaceSymbolProvider")
 	if c == nil {
-		a.Status.Fail(msg.Err("symui.wsunsupported"))
+		a.status.Fail(msg.Err("symui.wsunsupported"))
 		return nil
 	}
 	a.SyncLSP()
-	a.LspUI.Symbols.Open()
-	return a.Pal.pickLive(msg.T("space.wsymbols"), func(i int) []Effect {
-		return a.lspDid(a.LspUI.Symbols.Picked(i))
+	a.lspUI.Symbols.Open()
+	return a.pal.pickLive(msg.T("space.wsymbols"), func(i int) []Effect {
+		return a.lspDid(a.lspUI.Symbols.Picked(i))
 	}, func(w lspui.SymbolsWanted) []Effect {
 		return a.querySymbols(c, w)
 	})
@@ -59,7 +59,7 @@ func (a *State) workspaceSymbols() []Effect {
 // querySymbols asks the language server c for the project's symbols that match
 // the picker's input.
 func (a *State) querySymbols(c *lsp.Client, w lspui.SymbolsWanted) []Effect {
-	q := a.Pal.Input.Value()
+	q := a.pal.Input.Value()
 	return a.lspReq(func(ctx context.Context) Event {
 		syms, err := c.WorkspaceSymbols(ctx, q)
 		if err != nil {

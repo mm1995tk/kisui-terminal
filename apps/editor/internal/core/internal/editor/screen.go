@@ -74,7 +74,7 @@ func (a *State) mainView(r Room) view.View {
 		return cur
 	}
 	other := a.PaneView(a.OtherTab(), r.Other, false)
-	if a.Tabs.Side() == 0 {
+	if a.tabs.Side() == 0 {
 		return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: cur, Second: other, Active: 0}
 	}
 	return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: other, Second: cur, Active: 1}
@@ -227,7 +227,7 @@ func (a *State) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
 	from, rows := p.Viewport.Top, *p.Preview
 	if h := r.HoldPreview; h.From < h.To {
 		h = h.orView(0, 0, p.Viewport.Total)
-		from, rows = h.From, a.Previews.Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
+		from, rows = h.From, a.previews.Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
 	}
 	return view.Text{
 		ID:     p.ID,

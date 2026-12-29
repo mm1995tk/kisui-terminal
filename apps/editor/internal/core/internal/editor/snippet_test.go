@@ -10,8 +10,8 @@ import (
 
 func snipSetup(t *testing.T, content string) (*State, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
-	a.Focus = FocusEditor
-	a.EditKeys.Mode = editkeys.Insert
+	a.focus = FocusEditor
+	a.editKeys.Mode = editkeys.Insert
 	b := a.CurText().Buf
 	b.SetCursor(0, 1000, false)
 	return a, b

@@ -36,7 +36,7 @@ var urlFullRe = regexp.MustCompile(`^https?://\S+$`)
 func (a *State) openURL(url string) []Effect {
 	url = strings.TrimSpace(url)
 	if !urlFullRe.MatchString(url) {
-		a.Status.Fail(msg.Err("open.badurl", url))
+		a.status.Fail(msg.Err("open.badurl", url))
 		return nil
 	}
 	a.port.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
@@ -45,15 +45,15 @@ func (a *State) openURL(url string) []Effect {
 
 // copyPRURL copies the URL of the pull request being reviewed.
 func (a *State) copyPRURL() []Effect {
-	a.CopyText(a.Gd.Pr.URL)
-	a.Status.Info("rv.urlcopied", a.Gd.Pr.URL)
+	a.CopyText(a.gd.Pr.URL)
+	a.status.Info("rv.urlcopied", a.gd.Pr.URL)
 	return nil
 }
 
 // openPRURL opens the pull request in the browser. Over SSH, or when the
 // opener fails, it copies the URL instead and says so.
 func (a *State) openPRURL() []Effect {
-	a.port.OpenURL(URLToOpen{URL: a.Gd.Pr.URL, CopyIfNot: true})
+	a.port.OpenURL(URLToOpen{URL: a.gd.Pr.URL, CopyIfNot: true})
 	return nil
 }
 
@@ -64,16 +64,16 @@ func (a *State) handleOpenURLResult(ev OpenURLResult) []Effect {
 	switch {
 	case ev.Err != nil && ev.Asked.CopyIfNot && errors.Is(ev.Err, RemoteSessionError{}):
 		a.CopyText(url)
-		a.Status.Info("rv.sshcopied", url)
+		a.status.Info("rv.sshcopied", url)
 	case ev.Err != nil && ev.Asked.CopyIfNot:
 		a.CopyText(url)
-		a.Status.Info("rv.openfailedcopied", url)
+		a.status.Info("rv.openfailedcopied", url)
 	case errors.Is(ev.Err, RemoteSessionError{}):
-		a.Status.Fail(msg.Err("open.remote"))
+		a.status.Fail(msg.Err("open.remote"))
 	case ev.Err != nil:
-		a.Status.Fail(ev.Err)
+		a.status.Fail(ev.Err)
 	default:
-		a.Status.Info("app.opened", url)
+		a.status.Info("app.opened", url)
 	}
 	return nil
 }

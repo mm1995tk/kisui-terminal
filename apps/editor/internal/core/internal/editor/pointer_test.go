@@ -110,24 +110,24 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 
 func TestWholeTrees(t *testing.T) {
 	a, _ := explorerApp(t)
-	a.Explorer.Scroll = 2
+	a.explorer.Scroll = 2
 	r := testRoom(false)
 	r.Whole = true
 	files := a.Screen(r).Side.(view.Tree)
-	if len(files.Nodes) != len(a.Explorer.Flat) || files.Top != 0 {
-		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.Explorer.Flat))
+	if len(files.Nodes) != len(a.explorer.Flat) || files.Top != 0 {
+		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat))
 	}
 	a.PressNode(TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
 	a.PressNode(TreeFiles, 2, true)
-	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.Focus != FocusEditor {
-		t.Errorf("a double press opened %v, focus %v", tb, a.Focus)
+	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.focus != FocusEditor {
+		t.Errorf("a double press opened %v, focus %v", tb, a.focus)
 	}
 
 	g, _ := gitDiffApp(t)
-	g.Gd.Scroll = 1
+	g.gd.Scroll = 1
 	split := g.Screen(r).Side.(view.Split)
 	changes := split.Second.(view.Tree)
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
@@ -138,8 +138,8 @@ func TestWholeTrees(t *testing.T) {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
 	g.PressNode(TreeChanges, 9, false) // below the last one
-	if g.Focus != FocusChanges {
-		t.Errorf("focus = %v", g.Focus)
+	if g.focus != FocusChanges {
+		t.Errorf("focus = %v", g.focus)
 	}
 }
 
@@ -202,14 +202,14 @@ func TestPressBesideACharacter(t *testing.T) {
 		{name: "tab, right half", row: 1, col: 2, right: false, insert: 1, normal: 0},
 	} {
 		for mode, want := range map[editkeys.Mode]int{editkeys.Insert: c.insert, editkeys.Normal: c.normal} {
-			a.EditKeys.Mode = mode
+			a.editKeys.Mode = mode
 			if a.PressText(false, c.row, c.col, c.right, false); b.Cur != (buffer.Pos{Row: c.row, Col: want}) {
 				t.Errorf("%s, %s: the cursor is at %+v, want column %d", c.name, mode.Label(), b.Cur, want)
 			}
 		}
 	}
 
-	a.EditKeys.Mode = editkeys.Insert
+	a.editKeys.Mode = editkeys.Insert
 	a.PressText(false, 0, 2, true, true)
 	if got := b.SelectedText(); got != "one" {
 		t.Errorf("a double press on the right half of the last character selects %q", got)
@@ -288,27 +288,27 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	th := prdata.Thread{
 		ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: nil, File: false, Resolved: false, Outdated: false, Pending: false,
 	}
-	a.Review.Threads = append(a.Review.Threads, &th)
+	a.review.Threads = append(a.review.Threads, &th)
 	row, ok := dv.RowOf(th.Lines.End())
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
 	mark := -GutterWidthFor(len(dv.OldIdx))
 	if _, drag := a.PressText(true, row, mark, false, false); drag || !a.CardOnThread(&th) || a.PointerCard() {
-		t.Errorf("a press on the mark: card %+v, drag %v", a.Review.Card, drag)
+		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card, drag)
 	}
 	a.PressElsewhere()
 	a.SetFocus(FocusEditor)
 	a.RestOnText(true, row, mark)
 	if !a.CardOnThread(&th) || !a.PointerCard() {
-		t.Errorf("resting on the mark: card %+v", a.Review.Card)
+		t.Errorf("resting on the mark: card %+v", a.review.Card)
 	}
 	a.RestOnText(true, row, 3)
 	if a.CardOpen() {
 		t.Error("the card stays after the pointer left the mark")
 	}
 	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
-		t.Errorf("a press beside it: card %+v, cursor %+v", a.Review.Card, tb.Buf.Cur)
+		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card, tb.Buf.Cur)
 	}
 }
 

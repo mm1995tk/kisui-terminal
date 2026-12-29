@@ -16,8 +16,8 @@ const MinSideSectionH = 3
 // BodyH is the number of rows between the diff mode header and the help and
 // status lines.
 func (a *State) BodyH() int {
-	if a.Gd.On {
-		return max(0, a.ScreenH()-3-a.Gd.BandRows())
+	if a.gd.On {
+		return max(0, a.ScreenH()-3-a.gd.BandRows())
 	}
 	return max(0, a.ScreenH()-1)
 }
@@ -26,7 +26,7 @@ func (a *State) BodyH() int {
 // (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
 // each keep at least MinSideSectionH rows.
 func (a *State) ExplorerH() int {
-	if a.Gd.On {
+	if a.gd.On {
 		body := a.BodyH()
 		if a.ExplorerShare() <= 0 {
 			return body * 7 / 10
@@ -39,9 +39,9 @@ func (a *State) ExplorerH() int {
 // FitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *State) FitSide(bodyH int) {
-	a.Explorer.EnsureVisible(a.ExplorerH() - 1)
-	if a.Gd.On {
-		a.Gd.Fit(bodyH - a.ExplorerH() - 1)
+	a.explorer.EnsureVisible(a.ExplorerH() - 1)
+	if a.gd.On {
+		a.gd.Fit(bodyH - a.ExplorerH() - 1)
 	}
 }
 
@@ -49,25 +49,25 @@ func (a *State) FitSide(bodyH int) {
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (a *State) WheelSide(row, bodyH, wheel int) {
-	if a.Gd.On && row >= a.ExplorerH() {
-		a.Gd.Wheel(wheel, bodyH-a.ExplorerH()-1)
+	if a.gd.On && row >= a.ExplorerH() {
+		a.gd.Wheel(wheel, bodyH-a.ExplorerH()-1)
 	} else {
-		a.Explorer.Wheel(wheel, a.ExplorerH()-1)
+		a.explorer.Wheel(wheel, a.ExplorerH()-1)
 	}
 }
 
 // ClickSide is a left press on row sy of the side bar (double: the second
 // press of a double click).
 func (a *State) ClickSide(sy int, double bool) []Effect {
-	if a.Gd.On && sy >= a.ExplorerH() {
+	if a.gd.On && sy >= a.ExplorerH() {
 		if sy > a.ExplorerH() {
-			if outs := a.Gd.Click(sy - 1 - a.ExplorerH()); outs != nil {
+			if outs := a.gd.Click(sy - 1 - a.ExplorerH()); outs != nil {
 				return a.diffDid(outs)
 			}
 		}
 		return a.SetFocus(FocusChanges)
 	}
-	return a.explored(a.Explorer.Click(sy-1, double))
+	return a.explored(a.explorer.Click(sy-1, double))
 }
 
 // The names of the trees of the side bar (Tree.ID).
@@ -82,9 +82,9 @@ const (
 func (a *State) PressNode(id string, i int, double bool) []Effect {
 	switch id {
 	case TreeFiles:
-		return a.explored(a.Explorer.ClickNode(i, double))
+		return a.explored(a.explorer.ClickNode(i, double))
 	case TreeChanges:
-		if outs := a.Gd.ClickNode(i); outs != nil {
+		if outs := a.gd.ClickNode(i); outs != nil {
 			return a.diffDid(outs)
 		}
 		return a.SetFocus(FocusChanges)
@@ -98,24 +98,24 @@ func (a *State) ToggleSide() {
 		return
 	}
 	a.SetSide(!a.SideShown())
-	if !a.SideShown() && (a.Focus == FocusExplorer || a.Focus == FocusChanges) {
-		a.Focus = FocusEditor
+	if !a.SideShown() && (a.focus == FocusExplorer || a.focus == FocusChanges) {
+		a.focus = FocusEditor
 	}
 }
 
 // ChangesOf is the list of changes, h rows high with the title.
-func (a *State) ChangesOf(h int) gitdiff.ChangesList { return a.changesFrom(a.Gd.Scroll, max(0, h-1)) }
+func (a *State) ChangesOf(h int) gitdiff.ChangesList { return a.changesFrom(a.gd.Scroll, max(0, h-1)) }
 
 // allChanges is the list of changes with all its rows.
-func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a.Gd.Vis())) }
+func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a.gd.Vis())) }
 
 // changesFrom is the list of changes: rows of it from top on.
 func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 	top := a.GitTopDir()
-	return a.Gd.Changes(first, rows, a.Review.ViewedCount(a.Gd.Files), func(path string) gitdiff.FileNotes {
+	return a.gd.Changes(first, rows, a.review.ViewedCount(a.gd.Files), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{
-			Viewed:  a.Review.Viewed[path],
-			Threads: len(a.Review.ThreadsIn(path)),
+			Viewed:  a.review.Viewed[path],
+			Threads: len(a.review.ThreadsIn(path)),
 			Marks:   a.MarkCount(filepath.Join(top, path)),
 		}
 	})
