@@ -665,8 +665,8 @@
   inset: 0;
   overflow: auto;
   overscroll-behavior: none;
-  /* 位置は TextSurface と TreePane が決める。Safari 27 からの WebView の補正（scroll anchoring）に任せると、カーソルの行の地が
-     クリックで動いた分だけ、文章もスクロールする */
+  /* 位置は TextSurface と TreePane が決める。Safari 27 からの WebView の補正（scroll anchoring）が効くと、クリックでカーソルを
+     動かしたときに、文章も数行分スクロールすることがある */
   overflow-anchor: none;
   outline: none;
   scrollbar-width: none;
