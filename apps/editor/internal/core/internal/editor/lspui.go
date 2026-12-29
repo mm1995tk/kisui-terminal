@@ -89,8 +89,14 @@ func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 				return codeActionResolvedMsg{client: c, action: r}
 			})...)
 		case lspui.Edit:
+			if a.refusedByTour() {
+				return effs // what comes after builds on the edit
+			}
 			a.applyWorkspaceEdit(o.Files)
 		case lspui.Execute:
+			if a.refusedByTour() {
+				return effs
+			}
 			a.SyncLSP()
 			effs = append(effs, a.lspReq(func(ctx context.Context) Event {
 				// the command's own edits come back as workspace/applyEdit events

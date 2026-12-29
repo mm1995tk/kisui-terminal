@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 )
 
@@ -325,6 +326,13 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	a.Status.Clear()
 	a.applyWorkspaceEdit(lspdata.WorkspaceEdit{})
 	refused("an edit of a language server", b, text)
+
+	a.Status.Clear()
+	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
+	if effs := a.lspDid(action); len(effs) != 0 {
+		t.Error("the command of a code action runs without its edit")
+	}
+	refused("a code action", b, text)
 
 	a.Status.Clear()
 	a.searched([]search.Outcome{search.Replace{Files: nil}})
