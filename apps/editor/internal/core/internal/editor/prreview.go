@@ -25,7 +25,7 @@ import (
 // show, and what it asks for in return is done.
 
 // reviewed does what the outcomes of the review ask of the editor.
-func (a *Core) reviewed(outcomes []review.Outcome) []Effect {
+func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -80,7 +80,7 @@ func (a *Core) reviewed(outcomes []review.Outcome) []Effect {
 type prReviewMsg review.Loaded
 
 // loadReview reads the review of the pull request compared with.
-func (a *Core) loadReview() []Effect {
+func (a *State) loadReview() []Effect {
 	if a.Gd.Pr == nil {
 		return nil
 	}
@@ -90,7 +90,7 @@ func (a *Core) loadReview() []Effect {
 // fetchReview fetches the pull request's head commit, compares it with HEAD
 // and reads its comments and viewed files. In a folder that is not trusted it
 // fetches nothing and says so: the comparison uses what the repository has.
-func (a *Core) fetchReview(o review.Load) []Effect {
+func (a *State) fetchReview(o review.Load) []Effect {
 	root, pr, fetch := a.Root, o.PR, !a.gitRestricted()
 	return async(func() Event {
 		if fetch {
@@ -115,7 +115,7 @@ func (a *Core) fetchReview(o review.Load) []Effect {
 // ---- files ----
 
 // RepoPath is abs relative to the repository top, as GitHub names files.
-func (a *Core) RepoPath(abs string) string {
+func (a *State) RepoPath(abs string) string {
 	if r, err := filepath.Rel(a.GitTopDir(), abs); err == nil {
 		return filepath.ToSlash(r)
 	}
@@ -125,7 +125,7 @@ func (a *Core) RepoPath(abs string) string {
 // ---- the Space v menu (its rows are in spaceTree) ----
 
 // ReviewCommand runs Space v <key> from the command palette.
-func (a *Core) ReviewCommand(key string) []Effect {
+func (a *State) ReviewCommand(key string) []Effect {
 	if !a.Gd.PrShown() {
 		a.Status.InfoText(msg.T("rv.needpr")) // says where reviewing works
 		return nil
@@ -134,14 +134,14 @@ func (a *Core) ReviewCommand(key string) []Effect {
 }
 
 // ReviewKey runs Space v <key>.
-func (a *Core) ReviewKey(key string) []Effect {
+func (a *State) ReviewKey(key string) []Effect {
 	a.Helix.Pending = spaceGroupPending("v")
 	return a.spaceKey(key)
 }
 
 // reviewTarget is the file a review command acts on: the selected one in
 // CHANGES, otherwise the current tab's.
-func (a *Core) reviewTarget() (string, *Tab) {
+func (a *State) reviewTarget() (string, *Tab) {
 	if a.Focus == FocusChanges {
 		if f := a.Gd.File(); f != nil {
 			abs := filepath.Join(a.GitTopDir(), f.Path())
@@ -161,7 +161,7 @@ func (a *Core) reviewTarget() (string, *Tab) {
 }
 
 // checkCommentable reports why file p of tab t cannot take comments, or nil.
-func (a *Core) checkCommentable(p string, t *Tab) error {
+func (a *State) checkCommentable(p string, t *Tab) error {
 	if p == "" || a.Gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
 		return msg.Err("rv.needchanged")
 	}
@@ -177,7 +177,7 @@ func (a *Core) checkCommentable(p string, t *Tab) error {
 // commentLines starts a comment on the cursor line or the selected lines,
 // of the side of the diff the cursor is on: with the cursor on the left side
 // the comment goes on lines of the base.
-func (a *Core) commentLines() []Effect {
+func (a *State) commentLines() []Effect {
 	p, t := a.reviewTarget()
 	if a.Focus == FocusChanges || t == nil {
 		a.Status.Fail(msg.Err("rv.selectline"))
@@ -198,10 +198,10 @@ func (a *Core) commentLines() []Effect {
 }
 
 // you names the person in a comment that is not sent yet.
-func (a *Core) you() string { return a.text(msg.T("rv.you")) }
+func (a *State) you() string { return a.text(msg.T("rv.you")) }
 
 // commentFile starts a comment on the whole current file.
-func (a *Core) commentFile() []Effect {
+func (a *State) commentFile() []Effect {
 	p, t := a.reviewTarget()
 	if err := a.checkCommentable(p, t); err != nil {
 		a.Status.Fail(err)
@@ -213,7 +213,7 @@ func (a *Core) commentFile() []Effect {
 // openThread opens the thread on the cursor line as a card (a thread whose
 // mark is on the row of the cursor, in the pane the cursor is in), or lets
 // the user pick one of the file's threads.
-func (a *Core) openThread() []Effect {
+func (a *State) openThread() []Effect {
 	p, t := a.reviewTarget()
 	var lines []prline.Range
 	if p != "" && t != nil && a.Focus != FocusChanges && !a.Gd.IsStale(p) {
@@ -225,7 +225,7 @@ func (a *Core) openThread() []Effect {
 // viewedMsg reports the end of marking a file viewed or not.
 type viewedMsg review.ViewedSet
 
-func (a *Core) toggleViewed() []Effect {
+func (a *State) toggleViewed() []Effect {
 	p, _ := a.reviewTarget()
 	return a.reviewed(a.Review.ToggleViewed(p, a.Gd.Pr))
 }
@@ -237,7 +237,7 @@ func (a *Core) toggleViewed() []Effect {
 type reviewSentMsg review.Sent
 
 // startSubmit starts a review of the pull request that says v.
-func (a *Core) startSubmit(v review.Verdict) []Effect {
+func (a *State) startSubmit(v review.Verdict) []Effect {
 	return a.reviewed(a.Review.StartSend(v, a.Gd.Pr))
 }
 
@@ -256,28 +256,28 @@ func sendReview(root string, o review.Send) reviewSentMsg {
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
-func (a *Core) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
+func (a *State) CardOpen() bool { return a.Review.Card != nil && a.Review.Composer == nil }
 
 // Composing reports whether the review comment editor is open.
-func (a *Core) Composing() bool { return a.Review.Composer != nil }
+func (a *State) Composing() bool { return a.Review.Composer != nil }
 
 // ShowCard opens the review thread th of the file path as a card, from its mark;
 // byPointer says the pointer's hover opened it.
-func (a *Core) ShowCard(th *prdata.Thread, path string, byPointer bool) {
+func (a *State) ShowCard(th *prdata.Thread, path string, byPointer bool) {
 	a.Review.OpenOnMark(th, a.RepoPath(path), byPointer)
 }
 
 // CardOnThread reports whether the open card is on the thread th.
-func (a *Core) CardOnThread(th *prdata.Thread) bool {
+func (a *State) CardOnThread(th *prdata.Thread) bool {
 	return a.Review.Card != nil && a.Review.Card.Thread == th
 }
 
 // PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *Core) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }
+func (a *State) PointerCard() bool { return a.Review.Card != nil && a.Review.Card.ByPointer }
 
 // cardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
-func (a *Core) cardDoc(c *review.Card, w int) markdown.Doc {
+func (a *State) cardDoc(c *review.Card, w int) markdown.Doc {
 	t := c.Thread
 	var lines []style.Line
 	var images []markdown.PreviewImage
@@ -308,7 +308,7 @@ func (a *Core) cardDoc(c *review.Card, w int) markdown.Doc {
 // handleCardKey handles a key while a card is open: a key of its table
 // (AreaCard), or another key, which closes the card and goes on to whatever
 // has the focus (handled is false).
-func (a *Core) handleCardKey(in keys.Key) ([]Effect, bool) {
+func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 	if effs, handled := a.areaKey(AreaCard, in.String()); handled {
 		return effs, true
 	}
@@ -317,13 +317,13 @@ func (a *Core) handleCardKey(in keys.Key) ([]Effect, bool) {
 }
 
 // cardEdit is r on the card of an unsent comment: edit it.
-func (a *Core) cardEdit() []Effect {
+func (a *State) cardEdit() []Effect {
 	c := a.Review.Card
 	return a.reviewed(a.Review.EditCard(a.suggestFrom(c.Path, c.Thread.Lines)))
 }
 
 // gotoThread opens the file of a thread with the cursor on its line.
-func (a *Core) gotoThread(o review.Goto) []Effect {
+func (a *State) gotoThread(o review.Goto) []Effect {
 	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
 		return nil
 	}
@@ -340,7 +340,7 @@ func (a *Core) gotoThread(o review.Goto) []Effect {
 // the open buffer (HEAD's lines while the right side is HEAD, which the
 // working tree may differ from). nil is none: a suggestion replaces lines of
 // the head commit, so a comment on the base, or on no line, takes none.
-func (a *Core) suggestFrom(p string, at prline.Range) []string {
+func (a *State) suggestFrom(p string, at prline.Range) []string {
 	first, last, ok := at.On(prline.Head)
 	if !ok {
 		return nil
@@ -360,13 +360,13 @@ func (a *Core) suggestFrom(p string, at prline.Range) []string {
 }
 
 // cardApply is s on the card of a thread with a suggestion: put it in the file.
-func (a *Core) cardApply() []Effect {
+func (a *State) cardApply() []Effect {
 	stale := a.checkCommentable(a.Review.Card.Path, nil) != nil
 	return a.reviewed(a.Review.ApplySuggestion(stale))
 }
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
-func (a *Core) applySuggestion(o review.Apply) []Effect {
+func (a *State) applySuggestion(o review.Apply) []Effect {
 	if a.refusedByTour() {
 		return nil
 	}
@@ -399,11 +399,11 @@ func (a *Core) applySuggestion(o review.Apply) []Effect {
 // ---- the comment editor ----
 
 // HandleComposerKey handles a key press in the review comment editor.
-func (a *Core) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.Review.Key(in)) }
+func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.Review.Key(in)) }
 
 // composerPreview is the first rows lines of text rendered as markdown at
 // width w, and the images on them; nothing when text is blank.
-func (a *Core) composerPreview(text string, w, rows int) ([]style.Line, []markdown.PreviewImage) {
+func (a *State) composerPreview(text string, w, rows int) ([]style.Line, []markdown.PreviewImage) {
 	if strings.TrimSpace(text) == "" {
 		return nil, nil
 	}
@@ -433,7 +433,7 @@ func (a *Core) composerPreview(text string, w, rows int) ([]style.Line, []markdo
 }
 
 // reviewMermaid returns the mermaid blocks of the open card and editor.
-func (a *Core) reviewMermaid() []string {
+func (a *State) reviewMermaid() []string {
 	var out []string
 	if c := a.Review.Card; c != nil {
 		for _, cm := range c.Thread.Comments {
@@ -449,7 +449,7 @@ func (a *Core) reviewMermaid() []string {
 // reviewNote is what the file name line of a diff says about the review of
 // t's file: whether it differs from the pull request, and its comments
 // that have no line to sit on.
-func (a *Core) reviewNote(t *Tab) msg.Msg {
+func (a *State) reviewNote(t *Tab) msg.Msg {
 	if !a.Gd.PrShown() {
 		return msg.Msg{Key: "", Args: nil}
 	}
@@ -458,7 +458,7 @@ func (a *Core) reviewNote(t *Tab) msg.Msg {
 }
 
 // statusUnsent is the count of the review comments not sent yet, or nothing.
-func (a *Core) statusUnsent() msg.Msg {
+func (a *State) statusUnsent() msg.Msg {
 	if !a.Gd.PrShown() {
 		return msg.Msg{Key: "", Args: nil}
 	}

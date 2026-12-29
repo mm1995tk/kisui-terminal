@@ -12,7 +12,7 @@ import (
 // changed file is shown as HEAD has it, read-only, in place of the file.
 //
 // Each open tab of a changed file gets a HEAD view (Tab.head): a tab of its
-// own, not in Core.Tabs, whose buffer holds the file at the commit HEAD and
+// own, not in State.Tabs, whose buffer holds the file at the commit HEAD and
 // refuses every edit. Cur (and so CurText, the keys and the drawing) gives
 // the HEAD view in place of the tab, so the diff, the cursor, the search and
 // the review work on it as they do on the file; what manages the tabs (closing,
@@ -22,13 +22,13 @@ import (
 
 // curTab is the tab of the focused pane, or nil when there is none: Cur
 // without the HEAD view that diff mode may show in its place.
-func (a *Core) curTab() *Tab {
+func (a *State) curTab() *Tab {
 	return a.Tabs.Cur()
 }
 
 // shownTab is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
-func (a *Core) shownTab(t *Tab) *Tab {
+func (a *State) shownTab(t *Tab) *Tab {
 	if t.IsText() && t.head.tab != nil && a.Gd.HeadShown() && t.head.rev == a.Gd.Head {
 		return t.head.tab
 	}
@@ -42,7 +42,7 @@ func (t *Tab) ReadOnlyShown() bool { return t != nil && t.Kind() == TabText && t
 // syncHeads gives every open tab of a changed file its HEAD view while diff
 // mode shows HEAD on the right (made again when HEAD moved), and drops them
 // otherwise. A new view starts where the tab is.
-func (a *Core) syncHeads() {
+func (a *State) syncHeads() {
 	on := a.Gd.HeadShown()
 	for _, t := range a.Tabs.All() {
 		if t.Kind() != TabText {
@@ -72,7 +72,7 @@ func hasHeadView(f *diff.File) bool {
 }
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
-func (a *Core) headText(f *diff.File) string {
+func (a *State) headText(f *diff.File) string {
 	if out, err := extcmd.Run(a.GitTopDir(), nil, "git", "show", a.Gd.Head+":"+f.Path()); err == nil {
 		return string(out)
 	}
@@ -80,7 +80,7 @@ func (a *Core) headText(f *diff.File) string {
 }
 
 // heads is the HEAD views of the open tabs.
-func (a *Core) heads() []*Tab {
+func (a *State) heads() []*Tab {
 	var out []*Tab
 	for _, t := range a.Tabs.All() {
 		if t.IsText() && t.head.tab != nil {
@@ -93,7 +93,7 @@ func (a *Core) heads() []*Tab {
 // leaveReadOnly ends insert mode when the text the cursor is in takes no edits:
 // it may have become so while it was typed in (diff mode switched to HEAD, a tour
 // began).
-func (a *Core) leaveReadOnly() {
+func (a *State) leaveReadOnly() {
 	if t := a.sideTab(); a.Helix.Mode != helix.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
 		return
 	}
@@ -102,7 +102,7 @@ func (a *Core) leaveReadOnly() {
 }
 
 // tellRefused says so when a text refused an edit (it is read-only, or a tour is on).
-func (a *Core) tellRefused() {
+func (a *State) tellRefused() {
 	if t := a.CurText(); t != nil && t.Dv != nil && t.Dv.Left != nil && t.Dv.Left.Buf.Refused {
 		t.Dv.Left.Buf.Refused = false
 		a.Status.Fail(msg.Err("gd.readonlyleft"))

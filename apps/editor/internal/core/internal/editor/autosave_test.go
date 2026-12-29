@@ -66,11 +66,11 @@ func TestNewRequiresName(t *testing.T) {
 // was open.
 func TestAutoSaveWaitsForQuestion(t *testing.T) {
 	type question struct {
-		ask           func(a *Core)
+		ask           func(a *State)
 		discard, keep []string // the keys that answer
 	}
-	press := func(ks ...string) func(a *Core) {
-		return func(a *Core) {
+	press := func(ks ...string) func(a *State) {
+		return func(a *State) {
 			for _, k := range ks {
 				if k == "ctrl+q" {
 					a.Update(keys.Key{Code: 'q', Mod: keys.ModCtrl, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
@@ -81,14 +81,14 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 		}
 	}
 	for name, q := range map[string]question{
-		"closing the pane":           {ask: func(a *Core) { a.Apply(a.AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
+		"closing the pane":           {ask: func(a *State) { a.Apply(a.AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
 		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space q q, then Space q Q":  {ask: press("space", "q", "q"), discard: []string{"space", "q", "Q"}, keep: []string{"esc"}},
 		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "y"}, keep: []string{"esc"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			edited := func() (a *Core, tb *Tab, onDisk func() string) {
+			edited := func() (a *State, tb *Tab, onDisk func() string) {
 				a = newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb = a.CurText()
@@ -127,15 +127,15 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 }
 
 // byOtherThanKeys are ways to change the status line without a key.
-var byOtherThanKeys = map[string]func(a *Core){
-	"a paste": func(a *Core) { a.Update(keys.Paste{Content: "p"}) },
-	"shj exec": func(a *Core) {
+var byOtherThanKeys = map[string]func(a *State){
+	"a paste": func(a *State) { a.Update(keys.Paste{Content: "p"}) },
+	"shj exec": func(a *State) {
 		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "tree", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
-	"shj exec that is refused": func(a *Core) {
+	"shj exec that is refused": func(a *State) {
 		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "nosuch", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
-	"the menu of the file tree": func(a *Core) {
+	"the menu of the file tree": func(a *State) {
 		a.Apply(func() []Effect {
 			i := slices.IndexFunc(a.Explorer.Flat, func(n *explorer.Node) bool { return !n.IsDir() })
 			return a.DoNode(i, a.nodeID(a.Explorer.Flat[i]), NodeCopyName)

@@ -10,12 +10,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 )
 
-// testFront is the front end a Core is tested with: a screen of a given size
+// testFront is the front end a State is tested with: a screen of a given size
 // whose layout is worked out the plain way (a sidebar, the editor, a panel
 // under it), with no terminal behind it. What draws it in the program is
 // ui/tui.App; its layout is tested there.
 type testFront struct {
-	c           *Core
+	c           *State
 	w, h        int
 	side, term  bool
 	resize      bool
@@ -112,7 +112,7 @@ func (f *testFront) push() {
 }
 
 // resized is a window of w x h cells: the core is told the sizes as an Input.
-func resized(a *Core, w, h int) {
+func resized(a *State, w, h int) {
 	f := a.port.(*testFront)
 	f.w, f.h = w, h
 	a.Update(f.sizes())
@@ -134,8 +134,8 @@ func (f *testFront) editRows() int {
 	return max(0, top+f.c.BodyH()-editY-panelH)
 }
 
-// newTestCore is a Core rooted at dir, drawn by a testFront of w x h cells.
-func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
+// newTestCore is a State rooted at dir, drawn by a testFront of w x h cells.
+func newTestCore(t testing.TB, dir, file string, w, h int) (*State, *testFront) {
 	t.Helper()
 	testFront2 := testFront{
 		left:        nil,
@@ -165,9 +165,9 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*Core, *testFront) {
 	return c, f
 }
 
-// newCoreAt is a Core rooted at dir, as New makes it, on a screen of no size
+// newCoreAt is a State rooted at dir, as New makes it, on a screen of no size
 // until a test sets one (resized).
-func newCoreAt(dir, file string) *Core {
+func newCoreAt(dir, file string) *State {
 	testFront2 := testFront{
 		left:        nil,
 		side:        true,
@@ -196,8 +196,8 @@ func newCoreAt(dir, file string) *Core {
 	return c
 }
 
-// newSingleCore is NewSingle's Core.
-func newSingleCore(file string) (*Core, error) {
+// newSingleCore is NewSingle's State.
+func newSingleCore(file string) (*State, error) {
 	testFront2 := testFront{
 		left:        nil,
 		c:           nil,

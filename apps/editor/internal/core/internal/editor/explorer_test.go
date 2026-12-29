@@ -9,9 +9,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 )
 
-// explorerApp is a Core with the keys in the tree of a folder that has
+// explorerApp is a State with the keys in the tree of a folder that has
 // dir/in.txt, a.txt and big.txt, which is too large to open.
-func explorerApp(t *testing.T) (*Core, string) {
+func explorerApp(t *testing.T) (*State, string) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "dir"), 0o755); err != nil {
@@ -37,7 +37,7 @@ func explorerApp(t *testing.T) (*Core, string) {
 }
 
 // answer types v for the question that is open.
-func answer(t *testing.T, a *Core, question, v string) {
+func answer(t *testing.T, a *State, question, v string) {
 	t.Helper()
 	if !a.Pal.Open || a.Pal.Prompt.Key != question {
 		t.Fatalf("question = %+v (open %v), want %s", a.Pal.Prompt, a.Pal.Open, question)

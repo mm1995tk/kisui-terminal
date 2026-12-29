@@ -30,7 +30,7 @@ const (
 
 // nodeID is which node of the file tree n is (view.Node.ID): its path from the
 // root, as JSON gives it back (it is made for every node of a frame).
-func (a *Core) nodeID(n *explorer.Node) string {
+func (a *State) nodeID(n *explorer.Node) string {
 	p := strings.TrimPrefix(n.Path, a.Root+string(filepath.Separator))
 	if !utf8.ValidString(p) {
 		p = string([]rune(p))
@@ -42,7 +42,7 @@ func (a *Core) nodeID(n *explorer.Node) string {
 // selects. The menu opened on row i of all the nodes; the tree may have changed
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
-func (a *Core) DoNode(i int, id string, act NodeAct) []Effect {
+func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	e := a.Explorer
 	is := func(n *explorer.Node) bool { return a.nodeID(n) == id }
 	if i < 0 || i >= len(e.Flat) || !is(e.Flat[i]) {

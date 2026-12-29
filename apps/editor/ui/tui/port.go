@@ -145,7 +145,7 @@ func (a *App) hideTermPanel() {
 }
 
 // SetPalette makes t the colors the terminal draws with (theme.Apply
-// rewrites the palette variables and the styles built from them). Core keeps which theme is chosen; how it looks is the UI's.
+// rewrites the palette variables and the styles built from them). State keeps which theme is chosen; how it looks is the UI's.
 func (a *App) SetPalette(t *core.Theme) { theme.Apply(t) }
 
 // Text is m in the language the terminal shows. The TUI translates where it

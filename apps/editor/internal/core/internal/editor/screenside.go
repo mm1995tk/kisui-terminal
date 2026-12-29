@@ -13,7 +13,7 @@ import (
 
 // sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
-func (a *Core) sideView(r Room) view.View {
+func (a *State) sideView(r Room) view.View {
 	if !a.SideShown() {
 		return nil
 	}
@@ -36,7 +36,7 @@ func (a *Core) sideView(r Room) view.View {
 }
 
 // filesTree is the file tree: rows of its nodes from top on.
-func (a *Core) filesTree(top, rows int) view.Tree {
+func (a *State) filesTree(top, rows int) view.Tree {
 	e := a.Explorer
 	open := ""
 	if t := a.Cur(); t != nil {
@@ -108,7 +108,7 @@ func gitStyle(letter string) style.Style {
 }
 
 // changesTree is l, the list of changed files.
-func (a *Core) changesTree(l gitdiff.ChangesList) view.Tree {
+func (a *State) changesTree(l gitdiff.ChangesList) view.Tree {
 	empty := ""
 	if l.Total == 0 {
 		switch {

@@ -18,7 +18,7 @@ import (
 // stop is checked (pointTarget) before anything changes; a stop that cannot be
 // shown is an error that names it, and the tour that was running goes on. A
 // new tour replaces the one running.
-func (a *Core) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
+func (a *State) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 	if len(r.Stops) == 0 {
 		return CtlAnswer{Error: msg.T("ctl.tour.empty"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
@@ -47,19 +47,19 @@ func (a *Core) ctlTour(r ctl.Request) (CtlAnswer, []Effect) {
 // tourStep moves the tour d stops (1 = next, -1 = previous). A stop that cannot
 // be shown (since the tour began, the file went away, lost the lines or cannot
 // be read) leaves it at the stop it was at.
-func (a *Core) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d)) }
+func (a *State) tourStep(d int) []Effect { return a.agentDid(a.Agent.StepTour(d)) }
 
 // tourHasKeys reports whether the tour takes n, p, q and ? now: a tour is
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find box closed.
-func (a *Core) tourHasKeys() bool {
+func (a *State) tourHasKeys() bool {
 	return a.Agent.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
 		a.Helix.Mode == helix.Normal && !a.Helix.Begun() && !a.Find.Open
 }
 
 // lockForTour makes the open files refuse edits while there is a tour: its stops
 // are lines of the files as they were when the agent wrote it.
-func (a *Core) lockForTour() {
+func (a *State) lockForTour() {
 	for _, t := range a.Tabs.All() {
 		if t.IsText() {
 			t.Buf.Locked = a.Agent.Tour != nil
@@ -70,7 +70,7 @@ func (a *Core) lockForTour() {
 // refusedByTour reports whether there is a tour, which allows no edits, and
 // tells the person so. What opens a file and edits it at once asks this first:
 // lockForTour has not come to that file yet.
-func (a *Core) refusedByTour() bool {
+func (a *State) refusedByTour() bool {
 	if a.Agent.Tour == nil {
 		return false
 	}
@@ -80,19 +80,19 @@ func (a *Core) refusedByTour() bool {
 
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or
 // nothing when there is no tour.
-func (a *Core) TourStatus() msg.Msg {
+func (a *State) TourStatus() msg.Msg {
 	return a.Agent.Tour.Status()
 }
 
 // tourTable is the table of the tour, while it has the keys (tourHasKeys).
 func tourTable() areaTable {
-	last := func(a *Core) bool { return a.Agent.Tour.Last() }
+	last := func(a *State) bool { return a.Agent.Tour.Last() }
 	return areaTable{title: "areakey.tour.title", rows: []keyNode{
 		{
 			key:   "n",
 			label: "areakey.tour.next",
-			ok:    func(a *Core) bool { return !last(a) },
-			run:   func(a *Core) []Effect { return a.tourStep(1) },
+			ok:    func(a *State) bool { return !last(a) },
+			run:   func(a *State) []Effect { return a.tourStep(1) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -104,7 +104,7 @@ func tourTable() areaTable {
 			key:   "n",
 			label: "areakey.tour.end",
 			ok:    last,
-			run:   func(a *Core) []Effect { a.Agent.EndTour(); return nil },
+			run:   func(a *State) []Effect { a.Agent.EndTour(); return nil },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -115,8 +115,8 @@ func tourTable() areaTable {
 		{
 			key:   "p",
 			label: "areakey.tour.prev",
-			ok:    func(a *Core) bool { return a.Agent.Tour.At > 0 },
-			run:   func(a *Core) []Effect { return a.tourStep(-1) },
+			ok:    func(a *State) bool { return a.Agent.Tour.At > 0 },
+			run:   func(a *State) []Effect { return a.tourStep(-1) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -127,7 +127,7 @@ func tourTable() areaTable {
 		{
 			key:   "q",
 			label: "areakey.tour.end",
-			run:   func(a *Core) []Effect { a.Agent.EndTour(); return nil },
+			run:   func(a *State) []Effect { a.Agent.EndTour(); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,

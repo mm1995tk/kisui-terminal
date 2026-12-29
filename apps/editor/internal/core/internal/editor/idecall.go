@@ -26,7 +26,7 @@ import (
 type IDELink struct {
 	server *ide.Server
 	sel    ide.SelectionTracker
-	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (Core.Proposals)
+	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (State.Proposals)
 }
 
 // SetServer attaches the MCP server cmd made for the program, so the
@@ -66,7 +66,7 @@ func ReachEnv() []string {
 	return env
 }
 
-func (a *Core) ideAbs(p string) string {
+func (a *State) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(a.Root, p)
 	}
@@ -74,7 +74,7 @@ func (a *Core) ideAbs(p string) string {
 }
 
 // ideFile resolves a path or file:// URI argument.
-func (a *Core) ideFile(s string) string {
+func (a *State) ideFile(s string) string {
 	if strings.HasPrefix(s, "file://") {
 		if u, err := url.Parse(s); err == nil {
 			s = u.Path
@@ -85,7 +85,7 @@ func (a *Core) ideFile(s string) string {
 
 // currentSelection describes the active text tab's selection; ok is false
 // when no named file is open.
-func (a *Core) currentSelection() (ide.Selection, bool) {
+func (a *State) currentSelection() (ide.Selection, bool) {
 	t := a.CurText()
 	if t == nil {
 		return ide.Selection{
@@ -100,7 +100,7 @@ func (a *Core) currentSelection() (ide.Selection, bool) {
 
 // NotifySelection pushes selection_changed when the cursor or selection of
 // the active file moved since the last push.
-func (a *Core) NotifySelection() {
+func (a *State) NotifySelection() {
 	if a.IDE.server == nil || !a.IDE.server.Connected() {
 		return
 	}
@@ -116,7 +116,7 @@ func (a *Core) NotifySelection() {
 // mentionContext tells the connected agent about the current selection (or
 // cursor line) so it can refer to it; it returns false when no agent is
 // connected.
-func (a *Core) mentionContext() bool {
+func (a *State) mentionContext() bool {
 	if a.IDE.server == nil || !a.IDE.server.Connected() {
 		return false
 	}
@@ -134,7 +134,7 @@ func (a *Core) mentionContext() bool {
 	return true
 }
 
-func (a *Core) tabFor(path string) *Tab {
+func (a *State) tabFor(path string) *Tab {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path {
 			return t
@@ -151,7 +151,7 @@ var lspSeverity = map[lspdata.Severity]string{
 // handleIDE runs an IDE tool call. An answer that is ready goes out as a
 // ReplyIDE Effect; openDiff keeps the channel (IDELink.asked) and answers
 // when the user decides.
-func (a *Core) handleIDE(m IDECall) []Effect {
+func (a *State) handleIDE(m IDECall) []Effect {
 	res, cmd, pending := a.ideCall(m)
 	var effs []Effect
 	if !pending {
@@ -161,7 +161,7 @@ func (a *Core) handleIDE(m IDECall) []Effect {
 }
 
 // ideCall runs a tool. pending is true when the reply is deferred.
-func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
+func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 	ok := func(v any) (ide.Reply, []Effect, bool) {
 		return ide.Reply{Content: []ide.Content{ide.JSON(v)}, Err: nil}, nil, false
 	}

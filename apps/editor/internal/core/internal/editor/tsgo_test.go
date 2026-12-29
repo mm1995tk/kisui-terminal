@@ -73,7 +73,7 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 }
 
 // install makes a use f.
-func (f *fakeLSP) install(t *testing.T, a *Core) {
+func (f *fakeLSP) install(t *testing.T, a *State) {
 	a.Lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
 	a.Lsp.Launch = f.start
 	t.Cleanup(a.Lsp.StopAll)
@@ -262,10 +262,10 @@ func count(ns []note, method string) int {
 	return n
 }
 
-// tsgoProject is a folder with the files of the tests, and a Core rooted at
+// tsgoProject is a folder with the files of the tests, and a State rooted at
 // it that uses f. home is the user's languages.toml, project the project's
 // (written only when not "").
-func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*Core, string) {
+func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string) {
 	t.Helper()
 	xdg := t.TempDir()
 	os.MkdirAll(filepath.Join(xdg, "shijimi-editor"), 0o755)
@@ -289,7 +289,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*Core, string)
 	return a, dir
 }
 
-func open(t *testing.T, a *Core, path string) *Tab {
+func open(t *testing.T, a *State, path string) *Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
 		t.Fatalf("open %s: %s", path, tt(a.Status.Msg))
@@ -317,7 +317,7 @@ func wantServers(t *testing.T, tab *Tab, want ...string) {
 }
 
 // resolve hands the core the answer of `tsc --version` when it comes.
-func resolve(t *testing.T, a *Core) {
+func resolve(t *testing.T, a *State) {
 	t.Helper()
 	timeout := time.After(5 * time.Second)
 	for {
@@ -333,7 +333,7 @@ func resolve(t *testing.T, a *Core) {
 	}
 }
 
-func ready(t *testing.T, a *Core, tab *Tab) {
+func ready(t *testing.T, a *State, tab *Tab) {
 	t.Helper()
 	cs, _ := a.clientsFor(tab)
 	for _, c := range cs {

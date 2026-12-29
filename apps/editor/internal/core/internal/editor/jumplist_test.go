@@ -8,7 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 )
 
-func ctrlO(a *Core) {
+func ctrlO(a *State) {
 	a.Update(keys.Key{
 		Code:        'o',
 		Mod:         keys.ModCtrl,
@@ -18,7 +18,7 @@ func ctrlO(a *Core) {
 		Repeat:      false,
 	})
 }
-func ctrlI(a *Core) {
+func ctrlI(a *State) {
 	a.Update(keys.Key{
 		Code:        keys.KeyTab,
 		ShiftedCode: 0,

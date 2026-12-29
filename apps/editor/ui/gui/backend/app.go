@@ -46,7 +46,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		return 2
 	}
 	root := ""
-	open := func(p core.Port) (*core.Core, error) {
+	open := func(p core.Port) (*core.State, error) {
 		if a.Single {
 			c, err := core.NewSingle(p, a.File, config.Build())
 			if err == nil && a.Preview {
@@ -66,7 +66,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		return core.New(p, dir, file, config.Build())
 	}
 	link := linkIn("", "")
-	started := func(c *core.Core, send func(any)) func() {
+	started := func(c *core.State, send func(any)) func() {
 		if a.Single { // as in a terminal, nothing reaches an editor of one file
 			return func() {}
 		}
@@ -99,13 +99,13 @@ const FieldFlag = "--field"
 // runField is Run for a field. It has nothing to lose and nothing to hand on: the
 // window keeps its text.
 func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
-	open := func(p core.Port, h core.FieldHost) (*core.Core, error) {
+	open := func(p core.Port, h core.FieldHost) (*core.State, error) {
 		return core.NewField(p, h, name, config.Build())
 	}
 	end := make(chan os.Signal, 1)
 	signal.Notify(end, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(end)
-	started := func(*core.Core, func(any)) func() { return func() {} }
+	started := func(*core.State, func(any)) func() { return func() {} }
 	host := Host{Started: started, Focused: func() {}, Unsaved: lines.Unsaved, Again: nil, Left: nil, End: end}
 	if err := ServeField(open, in, out, host); err != nil {
 		fmt.Fprintln(problems, config.ErrText(err))
@@ -115,7 +115,7 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 }
 
 // reached is the core as reach.Listen has it.
-type reached struct{ c *core.Core }
+type reached struct{ c *core.State }
 
 func (r reached) SetIDE(s *core.IDEServer) { r.c.IDE.SetServer(s) }
 func (r reached) Fail(err error)           { r.c.Status.Fail(err) }

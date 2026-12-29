@@ -15,7 +15,7 @@ import (
 var noHint = view.Hint{Key: "", Name: ""}
 
 // hintsIn is the key hints in m.
-func (a *Core) hintsIn(m msg.Msg) []view.Hint {
+func (a *State) hintsIn(m msg.Msg) []view.Hint {
 	var out []view.Hint
 	for part := range strings.SplitSeq(a.say(m), "  ") {
 		if part = strings.TrimSpace(part); part == "" {

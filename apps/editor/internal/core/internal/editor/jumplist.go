@@ -21,10 +21,10 @@ func cursorLoc(t *Tab) *jumplist.Loc {
 }
 
 // pushJump records the position in the current file before a far jump.
-func (a *Core) pushJump() { a.pushJumpIn(a.Cur()) }
+func (a *State) pushJump() { a.pushJumpIn(a.Cur()) }
 
 // pushJumpIn records the position in t before a far jump.
-func (a *Core) pushJumpIn(t *Tab) {
+func (a *State) pushJumpIn(t *Tab) {
 	if l := cursorLoc(t); l != nil {
 		a.jumps.Push(*l)
 	}
@@ -32,7 +32,7 @@ func (a *Core) pushJumpIn(t *Tab) {
 
 // pushJumpFrom is pushJumpIn when the cursor of t has already gone away from
 // from.
-func (a *Core) pushJumpFrom(t *Tab, from buffer.Pos) {
+func (a *State) pushJumpFrom(t *Tab, from buffer.Pos) {
 	if l := cursorLoc(t); l != nil {
 		a.jumps.Push(jumplist.Loc{Path: l.Path, Row: from.Row, Col: from.Col})
 	}
@@ -40,13 +40,13 @@ func (a *Core) pushJumpFrom(t *Tab, from buffer.Pos) {
 
 // jumpMove goes back (dir -1) or forward (dir +1) in the jump list, reopening
 // closed files and skipping entries whose file is gone. The cursor is in t.
-func (a *Core) jumpMove(t *Tab, dir int) []Effect {
+func (a *State) jumpMove(t *Tab, dir int) []Effect {
 	return a.jumped(t, a.jumps.Move(dir, cursorLoc(t)))
 }
 
 // jumped does what the outcomes of the jump list ask of the editor, on the side
 // of the diff that t is on.
-func (a *Core) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
+func (a *State) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -74,7 +74,7 @@ func (a *Core) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 }
 
 // jumpable reports whether the file of l can still be shown.
-func (a *Core) jumpable(l jumplist.Loc) bool {
+func (a *State) jumpable(l jumplist.Loc) bool {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == l.Path {
 			return true

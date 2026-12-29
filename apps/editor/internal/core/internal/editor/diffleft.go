@@ -26,7 +26,7 @@ import (
 // DiffLeft returns the left side of the diff of t when the cursor is there, or
 // nil: the cursor is on the right side, or t has no left side (it is not a
 // diff, the diff is unified, or the file is new).
-func (a *Core) DiffLeft(t *Tab) *Tab {
+func (a *State) DiffLeft(t *Tab) *Tab {
 	if !a.Gd.Left || !a.Gd.Split || t == nil {
 		return nil
 	}
@@ -53,7 +53,7 @@ func newLeftTab(dv *DiffView, t *Tab) *Tab {
 // SetDiffSide moves the cursor to the left side (left) or the right side of
 // the diff of the current file, and reports whether it can: there is a left
 // side only in the side by side diff of a file that is in the base.
-func (a *Core) SetDiffSide(left bool) bool {
+func (a *State) SetDiffSide(left bool) bool {
 	t := a.CurText()
 	f := a.DiffFileOf(t)
 	if f == nil {
@@ -69,7 +69,7 @@ func (a *Core) SetDiffSide(left bool) bool {
 
 // FocusDiffSide is SetDiffSide for the keys: it puts the focus on the editor
 // too.
-func (a *Core) FocusDiffSide(left bool) []Effect {
+func (a *State) FocusDiffSide(left bool) []Effect {
 	if !a.SetDiffSide(left) {
 		return nil
 	}
@@ -78,7 +78,7 @@ func (a *Core) FocusDiffSide(left bool) []Effect {
 
 // onSide handles a key or a paste with handle, which is given the tab it acts
 // on (nil: no tab is open): the side of the diff that the cursor is on.
-func (a *Core) onSide(handle func(t *Tab) []Effect) []Effect {
+func (a *State) onSide(handle func(t *Tab) []Effect) []Effect {
 	t := a.Cur()
 	if l := a.DiffLeft(t); l != nil {
 		return a.onLeft(t, l, handle)
@@ -87,7 +87,7 @@ func (a *Core) onSide(handle func(t *Tab) []Effect) []Effect {
 }
 
 // onLeft is onSide with the cursor on the left side l of the diff of t.
-func (a *Core) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
+func (a *State) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 	dv := t.Dv
 	l.Buf.ScrollCol = t.Buf.ScrollCol
 	l.Buf.ScrollRow = dv.LeftTop(t.Buf.ScrollRow)
@@ -105,7 +105,7 @@ func (a *Core) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 // ensureLeftVisible scrolls the view (the rows of the file's buffer and
 // the columns both sides share) so that the cursor of the left side l is on
 // screen, h rows high.
-func (a *Core) ensureLeftVisible(t *Tab, dv *DiffView, l *Tab, h int) {
+func (a *State) ensureLeftVisible(t *Tab, dv *DiffView, l *Tab, h int) {
 	lb := l.Buf
 	lb.ScrollCol = t.Buf.ScrollCol
 	EnsureCursorVisible(lb, a.DiffBaseCols(), h)
@@ -129,7 +129,7 @@ func (a *Core) ensureLeftVisible(t *Tab, dv *DiffView, l *Tab, h int) {
 
 // sideTab is the tab the cursor is in: the left side of the diff when the
 // cursor is there, otherwise Cur.
-func (a *Core) sideTab() *Tab {
+func (a *State) sideTab() *Tab {
 	t := a.Cur()
 	if l := a.DiffLeft(t); l != nil {
 		return l
@@ -140,7 +140,7 @@ func (a *Core) sideTab() *Tab {
 // editTab is the tab that a command that edits the text at the cursor acts on.
 // It is nil when there is none: no text is open, or the one the cursor is in is
 // read-only (a side of a diff), which the person is told.
-func (a *Core) editTab() *Tab {
+func (a *State) editTab() *Tab {
 	t := a.sideTab()
 	if !t.IsText() || t.Buf.Refuse() {
 		return nil
@@ -151,7 +151,7 @@ func (a *Core) editTab() *Tab {
 // sameSide is the tab that the rest of what a key does acts on, when it began
 // on t: a step of it may have shown another file, which it goes on in on the
 // same side.
-func (a *Core) sameSide(t *Tab) *Tab {
+func (a *State) sameSide(t *Tab) *Tab {
 	if t != nil && t.leftOf != nil {
 		if cur := a.CurText(); cur != nil && cur.Dv != nil && cur.Dv.Left != nil {
 			a.DiffFor(cur) // it may be out of date, and the left side with it
@@ -164,7 +164,7 @@ func (a *Core) sameSide(t *Tab) *Tab {
 // SelectWordAtPointer is the second press of a double click in the editor,
 // right after the press put the cursor under the pointer: it selects the word
 // there (`miw`). In a diff it works on the side that has the cursor.
-func (a *Core) SelectWordAtPointer() {
+func (a *State) SelectWordAtPointer() {
 	t := a.CurText()
 	if t == nil {
 		return

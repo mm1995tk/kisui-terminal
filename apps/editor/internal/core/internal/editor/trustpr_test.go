@@ -15,7 +15,7 @@ import (
 
 // settle carries out effs as the front end would: each Run is called and its
 // event handed to the core, until nothing is left to run.
-func settle(a *Core, effs []Effect) {
+func settle(a *State, effs []Effect) {
 	for len(effs) > 0 {
 		e := effs[0]
 		effs = effs[1:]
@@ -78,7 +78,7 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *Core, pr *prdata.Info, refresh bool) []Effect {
+func prFound(a *State, pr *prdata.Info, refresh bool) []Effect {
 	a.Gd.PrSeq++
 	return a.HandlePRFound(PrFoundMsg{
 		Seq:     a.Gd.PrSeq,
@@ -136,7 +136,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 }
 
 // trustIt answers Trust to the question.
-func trustIt(a *Core) []Effect {
+func trustIt(a *State) []Effect {
 	a.handleTrustKey("j") // from Don't trust, the last row, to the first one
 	return a.handleTrustKey("enter")
 }

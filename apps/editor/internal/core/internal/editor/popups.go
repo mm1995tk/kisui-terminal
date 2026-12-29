@@ -20,7 +20,7 @@ import (
 
 // Popups is what is over the screen now, in the room r, from the bottom to the
 // top.
-func (a *Core) Popups(r Room) []view.Popup {
+func (a *State) Popups(r Room) []view.Popup {
 	var out []view.Popup
 	add := func(p view.Popup, ok bool) {
 		if ok {
@@ -49,7 +49,7 @@ func (a *Core) Popups(r Room) []view.Popup {
 // FitPopups brings the state of the open popups that depends on the room they
 // have up to date for the frame about to be drawn: their scrolls, the widths of
 // their inputs, and what the search window previews.
-func (a *Core) FitPopups(r Room) {
+func (a *State) FitPopups(r Room) {
 	a.fitHover(r.Main)
 	a.fitPalette()
 	a.fitSearch()
@@ -64,7 +64,7 @@ func (a *Core) FitPopups(r Room) {
 
 // textAt is where the character at p of t's buffer is in the text that the pane
 // of t shows.
-func (a *Core) textAt(t *Tab, p buffer.Pos) view.AtText {
+func (a *State) textAt(t *Tab, p buffer.Pos) view.AtText {
 	row := p.Row + a.under(t).In(0, p.Row)
 	if dv := a.DiffOf(t); dv != nil && len(dv.NewIdx) > 0 {
 		row = dv.NewIdx[min(p.Row, len(dv.NewIdx)-1)]
@@ -74,7 +74,7 @@ func (a *Core) textAt(t *Tab, p buffer.Pos) view.AtText {
 
 // CursorAt is where the cursor is in the texts that the pane of t shows: in that
 // of the base while it is on the left side of a diff.
-func (a *Core) CursorAt(t *Tab) view.AtText {
+func (a *State) CursorAt(t *Tab) view.AtText {
 	lt, dv := a.DiffLeft(t), a.DiffOf(t)
 	if lt == nil || dv == nil || len(dv.OldIdx) == 0 {
 		return a.textAt(t, t.Buf.Cur)
@@ -88,7 +88,7 @@ func (a *Core) CursorAt(t *Tab) view.AtText {
 
 // TextTop is the row at the top of the view of the text of t, counted as
 // AtText.Row is.
-func (a *Core) TextTop(t *Tab) int {
+func (a *State) TextTop(t *Tab) int {
 	if dv := a.DiffOf(t); dv != nil {
 		return dv.Start(t.Buf.ScrollRow)
 	}
@@ -118,7 +118,7 @@ func readText(id string, lines []textline.Line, top, rows, cols, total int) view
 }
 
 // field is the input f with label before it.
-func (a *Core) field(f *widget.InputField, label string) view.Field {
+func (a *State) field(f *widget.InputField, label string) view.Field {
 	return view.Field{
 		Label:       label,
 		Text:        f.Value(),
@@ -132,7 +132,7 @@ func (a *Core) field(f *widget.InputField, label string) view.Field {
 }
 
 // keyList is items as a list of keys and what they do.
-func (a *Core) keyList(items []KeyItem, flow view.Flow) view.List {
+func (a *State) keyList(items []KeyItem, flow view.Flow) view.List {
 	out := make([]view.Item, len(items))
 	for i, it := range items {
 		out[i] = view.Item{
@@ -149,7 +149,7 @@ func expandTabs(s string) string { return strings.ReplaceAll(s, "\t", "    ") }
 // ---- the popups ----
 
 // cmdlinePopup is the command line.
-func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
+func (a *State) cmdlinePopup() (p view.Popup, ok bool) {
 	if !a.Cmd.Open {
 		return p, false
 	}
@@ -161,7 +161,7 @@ func (a *Core) cmdlinePopup() (p view.Popup, ok bool) {
 
 // confirmPopup is the question asked on the status line. Its list is the keys
 // that answer it and what they do.
-func (a *Core) confirmPopup() (p view.Popup, ok bool) {
+func (a *State) confirmPopup() (p view.Popup, ok bool) {
 	question := a.yesNo()
 	if question == nil {
 		return p, false
@@ -179,7 +179,7 @@ func (a *Core) confirmPopup() (p view.Popup, ok bool) {
 
 // keysPopup is the list of keys that open gives: the guide of the Space tree, or
 // the keys of the place that has them.
-func (a *Core) keysPopup(name view.PopupName, open func() (msg.Msg, []KeyItem, bool)) (p view.Popup, ok bool) {
+func (a *State) keysPopup(name view.PopupName, open func() (msg.Msg, []KeyItem, bool)) (p view.Popup, ok bool) {
 	title, items, ok := open()
 	if !ok || len(items) == 0 {
 		return p, false
@@ -195,7 +195,7 @@ func (a *Core) keysPopup(name view.PopupName, open func() (msg.Msg, []KeyItem, b
 }
 
 // pointPopup is the bubble of the pointing, under the lines it points at.
-func (a *Core) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
 	rows := a.BubbleRows(t)
 	if rows == 0 {
@@ -221,7 +221,7 @@ func (a *Core) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 }
 
 // palettePopup is the palette. A question it asks has no list.
-func (a *Core) palettePopup() (p view.Popup, ok bool) {
+func (a *State) palettePopup() (p view.Popup, ok bool) {
 	if !a.Pal.Open {
 		return p, false
 	}
@@ -244,7 +244,7 @@ func (a *Core) palettePopup() (p view.Popup, ok bool) {
 	}, true
 }
 
-func (a *Core) paletteItem(r palette.Item, selected bool) view.Item {
+func (a *State) paletteItem(r palette.Item, selected bool) view.Item {
 	label := a.text(r.Label)
 	hit := map[int]bool{}
 	for _, m := range r.Matched(label) {
@@ -281,7 +281,7 @@ func besideStyle(selected bool) style.Style {
 }
 
 // contextPopup is the text to paste to an agent.
-func (a *Core) contextPopup() (p view.Popup, ok bool) {
+func (a *State) contextPopup() (p view.Popup, ok bool) {
 	c := a.Agent.Context
 	if c == nil {
 		return p, false
@@ -301,7 +301,7 @@ func (a *Core) contextPopup() (p view.Popup, ok bool) {
 // proposalPopup is the change an agent asks to make, as a diff in one text. It
 // waits while a y/n question is open: that question gets the keys (HandleKey),
 // and the same y would seem to accept the change.
-func (a *Core) proposalPopup() (p view.Popup, ok bool) {
+func (a *State) proposalPopup() (p view.Popup, ok bool) {
 	pr := a.Proposals.First()
 	if pr == nil || a.yesNo() != nil {
 		return p, false
@@ -337,7 +337,7 @@ func (a *Core) proposalPopup() (p view.Popup, ok bool) {
 
 // trustPopup is the question whether to trust the folder: what it means, and the
 // answers.
-func (a *Core) trustPopup() (p view.Popup, ok bool) {
+func (a *State) trustPopup() (p view.Popup, ok bool) {
 	if a.Trust.Ask == nil {
 		return p, false
 	}

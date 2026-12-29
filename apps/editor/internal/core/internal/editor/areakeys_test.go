@@ -46,7 +46,7 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 }
 
 // helpKeys is the keys of the `?` list open now, or nil when none is.
-func helpKeys(a *Core) []string {
+func helpKeys(a *State) []string {
 	_, items, ok := a.KeyHelp()
 	if !ok {
 		return nil
@@ -62,7 +62,7 @@ func helpKeys(a *Core) []string {
 // the list shows exactly the usable rows of its table, that every key it
 // shows picks a row of the table, that ? and Esc close it and leave the place
 // as it was, and that another key closes it and does its work.
-func checkHelp(t *testing.T, a *Core, ar Area) {
+func checkHelp(t *testing.T, a *State, ar Area) {
 	t.Helper()
 	if got := a.activeArea(); got != ar {
 		t.Fatalf("active area = %d, want %d", got, ar)

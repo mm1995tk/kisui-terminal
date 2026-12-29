@@ -16,7 +16,7 @@ import (
 
 // markCall sends "mark" and returns the reply; the writes of the marks file it
 // asked for are carried out.
-func markCall(t *testing.T, a *Core, op, path, line, text string) ctl.Response {
+func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response {
 	t.Helper()
 	ch := make(chan CtlAnswer, 1)
 	effs := a.Update(CtlCall{Req: ctl.Request{
@@ -37,7 +37,7 @@ func markCall(t *testing.T, a *Core, op, path, line, text string) ctl.Response {
 }
 
 // runMarkWrites carries out the writes of the marks file among effs.
-func runMarkWrites(t *testing.T, a *Core, effs []Effect) {
+func runMarkWrites(t *testing.T, a *State, effs []Effect) {
 	t.Helper()
 	for _, e := range effs {
 		if r, ok := e.(Run); ok {
@@ -446,7 +446,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 }
 
 // keptLine is the line (1-based) of the first mark in the marks file of a.
-func keptLine(t *testing.T, a *Core) int {
+func keptLine(t *testing.T, a *State) int {
 	t.Helper()
 	file, _ := agent.MarksFile(a.build().Config, a.Root)
 	data, err := os.ReadFile(file)
@@ -469,12 +469,12 @@ func keptLine(t *testing.T, a *Core) int {
 func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		save func(a *Core) []Effect
+		save func(a *State) []Effect
 	}{
-		{name: "wa", save: func(a *Core) []Effect { return a.ExecCommand("wa") }},
-		{name: "wq", save: func(a *Core) []Effect { a.ExecCommand("wq"); return nil }},
-		{name: "x", save: func(a *Core) []Effect { a.ExecCommand("x"); return nil }},
-		{name: "wqa", save: func(a *Core) []Effect { a.ExecCommand("wqa"); return nil }},
+		{name: "wa", save: func(a *State) []Effect { return a.ExecCommand("wa") }},
+		{name: "wq", save: func(a *State) []Effect { a.ExecCommand("wq"); return nil }},
+		{name: "x", save: func(a *State) []Effect { a.ExecCommand("x"); return nil }},
+		{name: "wqa", save: func(a *State) []Effect { a.ExecCommand("wqa"); return nil }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, fa, _ := tourApp(t)

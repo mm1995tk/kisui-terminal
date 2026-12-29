@@ -11,7 +11,7 @@ import (
 type HighlightMsg syntax.Lexed
 
 // LexTabs starts lexing every text tab whose colors are behind its text.
-func (a *Core) LexTabs() []Effect {
+func (a *State) LexTabs() []Effect {
 	var cmds [][]Effect
 	lex := func(t *Tab) {
 		if run := t.Hl.Lex(t.Buf); run != nil {
@@ -35,7 +35,7 @@ type SemanticMsg syntax.Semantic
 // semanticCmd asks the language server for the semantic tokens of t's current
 // text. It is nil when they are current, a request is under way, or no server
 // provides them.
-func (a *Core) semanticCmd(t *Tab) []Effect {
+func (a *State) semanticCmd(t *Tab) []Effect {
 	if t.Kind() != TabText {
 		return nil
 	}
@@ -61,7 +61,7 @@ func (a *Core) semanticCmd(t *Tab) []Effect {
 }
 
 // SemanticTabs requests semantic tokens for every text tab that is behind.
-func (a *Core) SemanticTabs() []Effect {
+func (a *State) SemanticTabs() []Effect {
 	var cmds [][]Effect
 	for _, t := range a.Tabs.All() {
 		cmds = append(cmds, a.semanticCmd(t))

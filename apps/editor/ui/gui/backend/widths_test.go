@@ -64,7 +64,7 @@ func TestServeCountsAmbiguousCharactersAsOne(t *testing.T) {
 	defer func() { runewidth.DefaultCondition.EastAsianWidth = was }()
 	dir := folder(t, map[string]string{"a.txt": "→…●─①※\n"})
 	var out bytes.Buffer
-	open := func(p core.Port) (*core.Core, error) { return core.New(p, dir, dir+"/a.txt", build()) }
+	open := func(p core.Port) (*core.State, error) { return core.New(p, dir, dir+"/a.txt", build()) }
 	if err := Serve(open, strings.NewReader(`{"t":"attach"}`), &out, noHost()); err != nil {
 		t.Fatal(err)
 	}

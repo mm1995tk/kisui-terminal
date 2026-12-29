@@ -74,7 +74,7 @@ type Status struct {
 }
 
 // StatusOf is the status line as it is now.
-func (a *Core) StatusOf() Status {
+func (a *State) StatusOf() Status {
 	mode, st, pending := a.statusMode()
 	errs, warns := a.statusDiagnostics()
 	cur := a.statusCursor()
@@ -118,7 +118,7 @@ type StatusShown struct {
 }
 
 // StatusShown is the status line as it is now.
-func (a *Core) StatusShown() StatusShown {
+func (a *State) StatusShown() StatusShown {
 	s := a.StatusOf()
 	said := func(ms ...msg.Msg) []string {
 		var out []string
@@ -160,7 +160,7 @@ func modeStyleName(m helix.Mode) style.Style {
 
 // statusMode is the mode the status line shows, its color and the keys of a
 // command typed partly; all empty when the editor does not have the keys.
-func (a *Core) statusMode() (mode string, st style.Style, pending string) {
+func (a *State) statusMode() (mode string, st style.Style, pending string) {
 	if a.Focus != FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
@@ -172,7 +172,7 @@ func (a *Core) statusMode() (mode string, st style.Style, pending string) {
 }
 
 // statusPane is the name of the area other than the editor that has the keys.
-func (a *Core) statusPane() msg.Msg {
+func (a *State) statusPane() msg.Msg {
 	switch a.Focus {
 	case FocusExplorer:
 		return msg.T("app.pane.tree")
@@ -187,7 +187,7 @@ func (a *Core) statusPane() msg.Msg {
 }
 
 // statusDiagnostics counts the errors and warnings of the current file.
-func (a *Core) statusDiagnostics() (errs, warns int) {
+func (a *State) statusDiagnostics() (errs, warns int) {
 	t := a.CurText()
 	if t == nil {
 		return 0, 0
@@ -216,7 +216,7 @@ type statusCursorPart struct {
 
 // statusCursor is where the cursor is, the indentation and the language of
 // the text file shown; zero when none is.
-func (a *Core) statusCursor() statusCursorPart {
+func (a *State) statusCursor() statusCursorPart {
 	t := a.sideTab()
 	if t == nil || t.Kind() != TabText {
 		return statusCursorPart{
@@ -246,7 +246,7 @@ func (a *Core) statusCursor() statusCursorPart {
 }
 
 // statusMsg is the message of the status line and whether it is an error.
-func (a *Core) statusMsg() (msg.Msg, bool) {
+func (a *State) statusMsg() (msg.Msg, bool) {
 	switch {
 	case a.yesNo() != nil:
 		// the question takes the place of the message (statusBar)

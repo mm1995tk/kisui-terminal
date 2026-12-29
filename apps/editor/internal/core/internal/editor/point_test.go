@@ -18,7 +18,7 @@ import (
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
-func pointCall(a *Core, path, lines, text string) (ctl.Response, []Effect) {
+func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
 	ch := make(chan CtlAnswer, 1)
 	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "point",

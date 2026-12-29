@@ -306,7 +306,7 @@ func (f *framer) draw(room core.Room) {
 	}
 }
 
-func titleOf(c *core.Core) schema.TitleMsg {
+func titleOf(c *core.State) schema.TitleMsg {
 	folder := core.VisibleText(filepath.Base(c.Root))
 	t := c.TitleOf(c.Cur())
 	if t == nil {

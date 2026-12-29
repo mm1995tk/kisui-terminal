@@ -11,7 +11,7 @@ const (
 )
 
 // SetFocus moves the keys to f (always the editor in single-file mode).
-func (a *Core) SetFocus(f Focus) []Effect {
+func (a *State) SetFocus(f Focus) []Effect {
 	if a.single {
 		f = FocusEditor
 	}
@@ -25,8 +25,8 @@ func (a *Core) SetFocus(f Focus) []Effect {
 
 // FocusIn reports whether region f has the keys: it is the focused one and no
 // floating window (palette, project search) is over it.
-func (a *Core) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
+func (a *State) FocusIn(f Focus) bool { return a.Focus == f && !a.overlayOpen() }
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.
-func (a *Core) overlayOpen() bool { return a.Pal.Open || a.Search.Open }
+func (a *State) overlayOpen() bool { return a.Pal.Open || a.Search.Open }

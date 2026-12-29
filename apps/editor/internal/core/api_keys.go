@@ -3,7 +3,7 @@ package core
 import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 
 // What the user types (keys.Event): the UI makes them and hands them to
-// Core.Update.
+// State.Update.
 type (
 	// Key is a key press.
 	Key = keys.Key

@@ -17,7 +17,7 @@ import (
 )
 
 // newFindCore is newCoreWithText on a screen whose rows the core knows.
-func newFindCore(t *testing.T, content string) *Core {
+func newFindCore(t *testing.T, content string) *State {
 	t.Helper()
 	a := newCoreWithText(t, content)
 	resized(a, 100, 30)
@@ -29,7 +29,7 @@ func newFindCore(t *testing.T, content string) *Core {
 
 // litOn is the matches that are lit in the text of t, "row:start-end" each, the one
 // that the text is at with a star.
-func litOn(a *Core, t *Tab) string {
+func litOn(a *State, t *Tab) string {
 	b := t.Buf
 	var out []string
 	for _, f := range a.foundIn(t, BuildTextPane(t, 200, len(b.Lines), a.EditorOpts(t, true).PaneOpts).Lines) {
@@ -43,9 +43,9 @@ func litOn(a *Core, t *Tab) string {
 }
 
 // findSays is what the find box says about its search.
-func findSays(a *Core) string { return a.findStatus().Text }
+func findSays(a *State) string { return a.findStatus().Text }
 
-func paste(a *Core, s string) { a.Update(keys.Paste{Content: s}) }
+func paste(a *State, s string) { a.Update(keys.Paste{Content: s}) }
 
 func TestFindBox(t *testing.T) {
 	a := newFindCore(t, "Retry\nx retry\nretry retries\n")
@@ -257,17 +257,17 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 	const pic = "x.png"
 	for _, c := range []struct {
 		what string
-		goes func(a *Core) []Effect
+		goes func(a *State) []Effect
 	}{
-		{what: "an image in its place", goes: func(a *Core) []Effect { a.OpenFile(filepath.Join(a.Root, pic)); return nil }},
-		{what: "no tab left", goes: func(a *Core) []Effect { return a.closeTab(a.curTab()) }},
+		{what: "an image in its place", goes: func(a *State) []Effect { a.OpenFile(filepath.Join(a.Root, pic)); return nil }},
+		{what: "no tab left", goes: func(a *State) []Effect { return a.closeTab(a.curTab()) }},
 	} {
 		for _, r := range []struct {
 			how string
-			run func(a *Core)
+			run func(a *State)
 		}{
-			{how: "in a message of its own", run: func(a *Core) { a.Apply(func() []Effect { return c.goes(a) }) }},
-			{how: "in the message of the press", run: func(a *Core) { c.goes(a) }},
+			{how: "in a message of its own", run: func(a *State) { a.Apply(func() []Effect { return c.goes(a) }) }},
+			{how: "in the message of the press", run: func(a *State) { c.goes(a) }},
 		} {
 			t.Run(c.what+", "+r.how, func(t *testing.T) {
 				a := newFindCore(t, "ab ab\n")
@@ -288,13 +288,13 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 
 // A press on the box, a paste and a key find no text to search either.
 func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
-	for what, do := range map[string]func(a *Core){
-		"a press on the box": func(a *Core) { a.PressItem(view.PopupFind, findMovesAt, 0) },
-		"a paste":            func(a *Core) { paste(a, "b") },
-		"a key":              func(a *Core) { pressKeys(a, "b") },
-		"a key of the box":   func(a *Core) { pressKeys(a, "down") },
-		"Esc":                func(a *Core) { pressKeys(a, "esc") },
-		"Enter":              func(a *Core) { pressKeys(a, "enter") },
+	for what, do := range map[string]func(a *State){
+		"a press on the box": func(a *State) { a.PressItem(view.PopupFind, findMovesAt, 0) },
+		"a paste":            func(a *State) { paste(a, "b") },
+		"a key":              func(a *State) { pressKeys(a, "b") },
+		"a key of the box":   func(a *State) { pressKeys(a, "down") },
+		"Esc":                func(a *State) { pressKeys(a, "esc") },
+		"Enter":              func(a *State) { pressKeys(a, "enter") },
 	} {
 		t.Run(what, func(t *testing.T) {
 			a := newFindCore(t, "ab ab\n")

@@ -12,7 +12,7 @@ import (
 // fitReview keeps the scroll of the open review card inside its rows in the room
 // r (the keys scroll it without an upper bound), and gives the text of the
 // comment editor its width.
-func (a *Core) fitReview(r PaneRoom) {
+func (a *State) fitReview(r PaneRoom) {
 	if cols, maxH, ok := review.Size(r.Width, r.Rows); ok && a.CardOpen() {
 		c := a.Review.Card
 		c.Fit(len(a.cardDoc(c, cols).Lines), maxH)
@@ -27,7 +27,7 @@ func (a *Core) fitReview(r PaneRoom) {
 // cardPopup is the open review card: the thread as Markdown. It hangs from the
 // mark that opened it, or from the cursor when that is on the line of the thread,
 // on its side of the diff.
-func (a *Core) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !a.CardOpen() {
 		return p, false
 	}
@@ -52,7 +52,7 @@ func (a *Core) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 }
 
 // cardAt is where the review card c hangs.
-func (a *Core) cardAt(c *review.Card) view.Anchor {
+func (a *State) cardAt(c *review.Card) view.Anchor {
 	if t := a.CurText(); t != nil && t.Path() != "" && a.RepoPath(t.Path()) == c.Path {
 		if at, ok := a.markAt(t, c.Thread); ok && c.OnMark {
 			return at
@@ -77,13 +77,13 @@ func imagesIn(images []markdown.PreviewImage, from, to int) []markdown.PreviewIm
 
 // composerSize is review.ComposerSize for the input ta in the room r, without
 // what the frame takes in this UI.
-func (a *Core) composerSize(r PaneRoom, ta *widget.TextArea) (cols, previewRows int) {
+func (a *State) composerSize(r PaneRoom, ta *widget.TextArea) (cols, previewRows int) {
 	return review.ComposerSize(r.Width-a.sizes.PopupPadCols, r.Rows-a.sizes.PopupPad, ta.Rows())
 }
 
 // composerPopup is the comment editor, with a preview of the comment while there
 // is room for one.
-func (a *Core) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !a.Composing() {
 		return p, false
 	}

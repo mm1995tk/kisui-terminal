@@ -16,12 +16,12 @@ import (
 // tab, or its HEAD view while diff mode shows HEAD on the right (curTab is
 // the tab itself). In a diff it is the file whichever side the cursor is on;
 // sideTab is the side the cursor is on (diffleft.go).
-func (a *Core) Cur() *Tab {
+func (a *State) Cur() *Tab {
 	return a.shownTab(a.curTab())
 }
 
 // CurText is the current tab when it holds text, or nil.
-func (a *Core) CurText() *Tab {
+func (a *State) CurText() *Tab {
 	if t := a.Cur(); t != nil && t.Kind() == TabText {
 		return t
 	}
@@ -29,14 +29,14 @@ func (a *Core) CurText() *Tab {
 }
 
 // addTab opens t as the last tab and shows it.
-func (a *Core) addTab(t *Tab) {
+func (a *State) addTab(t *Tab) {
 	a.Tabs.Add(t)
 	a.Follow = true
 	a.Helix.Mode = helix.Normal
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
-func (a *Core) reveal(path string) {
+func (a *State) reveal(path string) {
 	if !a.single {
 		a.Explorer.Reveal(path)
 	}
@@ -47,7 +47,7 @@ const maxOpenSize = 10 << 20
 
 // OpenFile shows the file at path, opening a tab for it unless one is open. It
 // reports whether the file is shown.
-func (a *Core) OpenFile(path string) bool {
+func (a *State) OpenFile(path string) bool {
 	abs, _ := filepath.Abs(path)
 	for _, t := range a.Tabs.All() {
 		if t.Path() == abs {
@@ -90,7 +90,7 @@ func (a *Core) OpenFile(path string) bool {
 
 // openTransient opens path as the transient tab, which takes the place of the
 // previous transient tab. A file already open is just shown as it is.
-func (a *Core) openTransient(path string) bool {
+func (a *State) openTransient(path string) bool {
 	abs, _ := filepath.Abs(path)
 	for _, t := range a.Tabs.All() {
 		if t.Path() == abs {
@@ -118,7 +118,7 @@ func (a *Core) openTransient(path string) bool {
 }
 
 // KeepTransients turns transient tabs that have been edited into normal tabs.
-func (a *Core) KeepTransients() {
+func (a *State) KeepTransients() {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Transient && t.Buf.Version != t.transientVer {
 			t.Transient = false
@@ -128,7 +128,7 @@ func (a *Core) KeepTransients() {
 
 // CloseTab closes the current tab, asking first when it has unsaved changes;
 // force closes it without asking.
-func (a *Core) CloseTab(force bool) []Effect {
+func (a *State) CloseTab(force bool) []Effect {
 	t := a.curTab()
 	if t == nil {
 		return nil
@@ -151,7 +151,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 
 // closeTab closes t, whatever is not saved. t may be gone, or not be shown, by
 // the time the question of CloseTab is answered.
-func (a *Core) closeTab(t *Tab) []Effect {
+func (a *State) closeTab(t *Tab) []Effect {
 	if !a.Tabs.Has(t) {
 		return nil
 	}
@@ -170,7 +170,7 @@ func (a *Core) closeTab(t *Tab) []Effect {
 
 // CloseTabs closes every tab but keep (nil keeps none). When any tab to close
 // has unsaved changes and force is off, nothing is closed.
-func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
+func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 	if a.single {
 		return nil
 	}
@@ -196,7 +196,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 }
 
 // release lets go of what t, which is being closed, holds.
-func (a *Core) release(t *Tab) {
+func (a *State) release(t *Tab) {
 	if t.Kind() == TabText && t.Lang != nil {
 		a.detachLSP(t)
 	}
@@ -210,7 +210,7 @@ func (a *Core) release(t *Tab) {
 
 // SwitchLast shows the file shown before the current one (ga). The cursor was in
 // t.
-func (a *Core) SwitchLast(t *Tab) {
+func (a *State) SwitchLast(t *Tab) {
 	last := a.Tabs.Last()
 	if last == nil {
 		a.Status.InfoText(msg.T("app.nolast"))
@@ -222,7 +222,7 @@ func (a *Core) SwitchLast(t *Tab) {
 
 // MovePaths follows a rename of old to v on disk: the open text and image
 // tabs on old, or on a file under old, move to the new path.
-func (a *Core) MovePaths(old, v string) {
+func (a *State) MovePaths(old, v string) {
 	for _, t := range a.Tabs.All() {
 		switch {
 		case t.Kind() == TabText && t.Buf.Path == old:

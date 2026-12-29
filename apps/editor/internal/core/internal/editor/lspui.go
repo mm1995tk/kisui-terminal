@@ -24,7 +24,7 @@ const LspTimeout = 10 * time.Second
 
 // clientsFor returns the running clients of the servers t is open on, starting
 // them if needed, and what went wrong (lsp.Manager.Clients).
-func (a *Core) clientsFor(t *Tab) ([]*lsp.Client, []error) {
+func (a *State) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
@@ -32,7 +32,7 @@ func (a *Core) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 }
 
 // clientWith returns the first client for t that supports capability.
-func (a *Core) clientWith(t *Tab, capability string) *lsp.Client {
+func (a *State) clientWith(t *Tab, capability string) *lsp.Client {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.Supports(capability) {
@@ -44,11 +44,11 @@ func (a *Core) clientWith(t *Tab, capability string) *lsp.Client {
 
 // lspDid does what the outcomes of the language servers' feature ask of the
 // editor.
-func (a *Core) lspDid(outcomes []lspui.Outcome) []Effect { return a.lspAnswered(nil, outcomes) }
+func (a *State) lspDid(outcomes []lspui.Outcome) []Effect { return a.lspAnswered(nil, outcomes) }
 
 // lspAnswered is lspDid for what the server c answered: a code action goes
 // back to the server that offered it.
-func (a *Core) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
+func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -126,7 +126,7 @@ func rowItems(rows []lspui.Row) []palette.Item {
 }
 
 // shownBuf is the text of the current tab, or nil when it holds none.
-func (a *Core) shownBuf() *buffer.Buffer {
+func (a *State) shownBuf() *buffer.Buffer {
 	if t := a.CurText(); t != nil {
 		return t.Buf
 	}
@@ -135,7 +135,7 @@ func (a *Core) shownBuf() *buffer.Buffer {
 
 // attachLSP configures a newly opened text tab for its language and opens
 // it on the language servers.
-func (a *Core) attachLSP(t *Tab) {
+func (a *State) attachLSP(t *Tab) {
 	if a.single || t.Kind() != TabText || t.Buf.Path == "" {
 		return
 	}
@@ -160,7 +160,7 @@ func (a *Core) attachLSP(t *Tab) {
 // tsgoResolved takes the answer of `tsc --version`: each open tab with a
 // waiting slot gets its server, and is opened on it with its text as it is
 // now.
-func (a *Core) tsgoResolved(r lsp.Resolved) {
+func (a *State) tsgoResolved(r lsp.Resolved) {
 	if !a.Lsp.Found(r) {
 		return
 	}
@@ -192,7 +192,7 @@ func (t *Tab) waitsForServer() bool {
 	return slices.ContainsFunc(t.lspOn.servers, lsp.Slot.Waiting)
 }
 
-func (a *Core) detachLSP(t *Tab) {
+func (a *State) detachLSP(t *Tab) {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		c.DidClose(t.Buf.Path)
@@ -200,14 +200,14 @@ func (a *Core) detachLSP(t *Tab) {
 }
 
 // SyncLSP sends didChange for buffers edited since the last sync.
-func (a *Core) SyncLSP() {
+func (a *State) SyncLSP() {
 	for _, t := range a.Tabs.All() {
 		a.syncTab(t)
 	}
 }
 
 // syncTab sends didChange for t if it was edited since the last sync.
-func (a *Core) syncTab(t *Tab) {
+func (a *State) syncTab(t *Tab) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
 		return
 	}
@@ -230,12 +230,12 @@ type workspaceEditMsg struct{ edit lspdata.WorkspaceEdit }
 type lspErrMsg struct{ err error }
 
 // lspReq builds the []Effect that carries out a RunLSP.
-func (a *Core) lspReq(run func(ctx context.Context) Event) []Effect {
+func (a *State) lspReq(run func(ctx context.Context) Event) []Effect {
 	return []Effect{RunLSP{Run: run}}
 }
 
 // lspRequest asks the language server of t that has capability, with f.
-func (a *Core) lspRequest(t *Tab, capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
+func (a *State) lspRequest(t *Tab, capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -252,7 +252,7 @@ func (a *Core) lspRequest(t *Tab, capability string, f func(ctx context.Context,
 	return a.lspReq(func(ctx context.Context) Event { return f(ctx, c, t) })
 }
 
-func (a *Core) gotoDefinition(t *Tab) []Effect {
+func (a *State) gotoDefinition(t *Tab) []Effect {
 	return a.lspRequest(t, "definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		pos := lspdata.PosOf(t.Buf, t.Buf.Cur)
 		locs, err := c.Definition(ctx, t.Buf.Path, pos)
@@ -271,7 +271,7 @@ func (a *Core) gotoDefinition(t *Tab) []Effect {
 	})
 }
 
-func (a *Core) references(t *Tab) []Effect {
+func (a *State) references(t *Tab) []Effect {
 	return a.lspRequest(t, "referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		locs, err := c.References(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
@@ -281,7 +281,7 @@ func (a *Core) references(t *Tab) []Effect {
 	})
 }
 
-func (a *Core) rename(t *Tab) []Effect {
+func (a *State) rename(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -313,7 +313,7 @@ type codeActionResolvedMsg struct {
 
 // codeAction lists the quick fixes and refactorings for the selection, or
 // for the cursor position when nothing is selected.
-func (a *Core) codeAction() []Effect {
+func (a *State) codeAction() []Effect {
 	t := a.editTab()
 	if t == nil {
 		return nil
@@ -328,7 +328,7 @@ func (a *Core) codeAction() []Effect {
 	})
 }
 
-func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
+func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 	if a.refusedByTour() {
 		return
 	}
@@ -350,7 +350,7 @@ func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 }
 
 // lineOf returns line n of a file, from an open buffer when possible.
-func (a *Core) lineOf(path string, n int) string {
+func (a *State) lineOf(path string, n int) string {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
@@ -368,7 +368,7 @@ func (a *Core) lineOf(path string, n int) string {
 }
 
 // diagnosticPicker lists the diagnostics of the project, file by file.
-func (a *Core) diagnosticPicker() []Effect {
+func (a *State) diagnosticPicker() []Effect {
 	paths := slices.Sorted(maps.Keys(a.Lsp.Diags))
 	files := make([]lspui.FileDiagnostics, len(paths))
 	for i, p := range paths {
@@ -379,7 +379,7 @@ func (a *Core) diagnosticPicker() []Effect {
 
 // gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic
 // of t.
-func (a *Core) gotoDiagnostic(t *Tab, dir int) []Effect {
+func (a *State) gotoDiagnostic(t *Tab, dir int) []Effect {
 	if !t.IsText() {
 		return nil
 	}
@@ -388,7 +388,7 @@ func (a *Core) gotoDiagnostic(t *Tab, dir int) []Effect {
 
 // lspStatus is the running servers of the current tab as the status line shows
 // them.
-func (a *Core) lspStatus() string {
+func (a *State) lspStatus() string {
 	t := a.Cur()
 	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return ""
@@ -397,7 +397,7 @@ func (a *Core) lspStatus() string {
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
-func (a *Core) jumpTo(l lspdata.Location) []Effect {
+func (a *State) jumpTo(l lspdata.Location) []Effect {
 	a.pushJump()
 	if !a.OpenFile(lspdata.Path(l.URI)) {
 		return nil
@@ -411,7 +411,7 @@ func (a *Core) jumpTo(l lspdata.Location) []Effect {
 }
 
 // handleLSPReply takes the Events a language server's reply becomes.
-func (a *Core) handleLSPReply(ev lspReply) []Effect {
+func (a *State) handleLSPReply(ev lspReply) []Effect {
 	switch in := ev.(type) {
 	case HoverMsg:
 		t := a.CurText()
@@ -462,9 +462,9 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 }
 
 // LspEvents is where the language servers send what they have to say.
-func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.Events() }
+func (a *State) LspEvents() <-chan lsp.Event { return a.Lsp.Events() }
 
-func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
+func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	switch {
 	case e.Resolved != nil:
 		a.tsgoResolved(*e.Resolved)

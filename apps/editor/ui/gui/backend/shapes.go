@@ -99,7 +99,7 @@ func sectionsOf(ss []core.Section) []schema.Section {
 }
 
 // footOf is the bars below everything, and what is in them.
-func footOf(c *core.Core, bars []core.Bar) schema.FootMsg {
+func footOf(c *core.State, bars []core.Bar) schema.FootMsg {
 	s := c.StatusShown()
 	return schema.FootMsg{
 		T: "foot", Bars: barsOf(bars), Keys: hintsOf(c.DiffKeys()),

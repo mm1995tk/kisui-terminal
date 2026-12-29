@@ -17,7 +17,7 @@ import (
 
 // answered is a core with text in insert mode, the cursor at its end, and the
 // completion list of its last word open with one candidate.
-func answered(t *testing.T, text, insert string, format int) *Core {
+func answered(t *testing.T, text, insert string, format int) *State {
 	t.Helper()
 	a := newCoreWithText(t, "")
 	a.Focus = FocusEditor
@@ -111,7 +111,7 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 
 // withServer is a core on a.go, which holds src, whose language server has
 // every capability and answers with answer.
-func withServer(t *testing.T, src string, answer lsptest.Answer) *Core {
+func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 	t.Helper()
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.go")
@@ -136,7 +136,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *Core {
 }
 
 // ask makes the request that effs asks for and hands the core its reply.
-func ask(t *testing.T, a *Core, effs []Effect) []Effect {
+func ask(t *testing.T, a *State, effs []Effect) []Effect {
 	t.Helper()
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v (%s)", effs, a.Status.Msg)
@@ -155,13 +155,13 @@ func ask(t *testing.T, a *Core, effs []Effect) []Effect {
 }
 
 // place is a location in the file shown, as a server writes it.
-func place(a *Core, row int) map[string]any {
+func place(a *State, row int) map[string]any {
 	at := lspdata.Position{Line: row, Character: 0}
 	return map[string]any{"uri": lspdata.URI(a.CurText().Buf.Path), "range": lspdata.Range{Start: at, End: at}}
 }
 
 func TestDefinitionIsGoneTo(t *testing.T) {
-	var a *Core
+	var a *State
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
 	ask(t, a, a.gotoDefinition(a.Cur()))
@@ -189,7 +189,7 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 // made, and the server runs its command.
 func TestCodeActionIsResolvedAndRun(t *testing.T) {
 	ran := make(chan string, 1)
-	var a *Core
+	var a *State
 	a = withServer(t, "package a\n", func(method string, params json.RawMessage) any {
 		switch method {
 		case "textDocument/codeAction":
@@ -234,7 +234,7 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 }
 
 func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
-	var a *Core
+	var a *State
 	a = withServer(t, "package a\n\nfunc run() {}\n", func(_ string, params json.RawMessage) any {
 		var p struct{ Query string }
 		json.Unmarshal(params, &p)

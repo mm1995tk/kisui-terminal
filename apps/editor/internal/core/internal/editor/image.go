@@ -20,7 +20,7 @@ func LimitImageCells(n int) { picture.LimitCells(n) }
 // BuildImagePane makes the Pane of the image tab t, w columns wide and h rows
 // high: what the image is (Caption, and Image when it could be read; the pixels
 // are what Image.Blob names). It changes nothing.
-func (a *Core) BuildImagePane(t *Tab, w, h int) Pane {
+func (a *State) BuildImagePane(t *Tab, w, h int) Pane {
 	v := t.Image()
 	var img *PaneImage
 	if v.Err == nil {
@@ -64,7 +64,7 @@ func (a *Core) BuildImagePane(t *Tab, w, h int) Pane {
 
 // BlobImage is the image that a Blob names (the TUI draws it, image_draw.go): a local file, which may
 // be open in a tab, or a mermaid diagram of the preview. nil when it is gone.
-func (a *Core) BlobImage(blob string) *picture.View {
+func (a *State) BlobImage(blob string) *picture.View {
 	if iv := a.Previews.Image(blob); iv != nil {
 		return iv
 	}

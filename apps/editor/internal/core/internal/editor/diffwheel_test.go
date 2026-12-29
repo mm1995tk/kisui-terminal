@@ -15,7 +15,7 @@ import (
 // tree deletes lines 20 to 59 of the 100 lines of HEAD: display rows 20 to 59
 // exist only on the base side. It returns the core after the first frame,
 // the tab and its diff view, and the rows of text the view shows.
-func longDeletionDiff(t *testing.T, split bool) (*Core, *Tab, *DiffView, int) {
+func longDeletionDiff(t *testing.T, split bool) (*State, *Tab, *DiffView, int) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")

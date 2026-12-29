@@ -11,7 +11,7 @@ import (
 
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl
 // Effect, followed by whatever the command itself asked for.
-func (a *Core) handleCtl(m CtlCall) []Effect {
+func (a *State) handleCtl(m CtlCall) []Effect {
 	var cmd []Effect
 	var resp CtlAnswer
 	switch m.Req.Cmd {
@@ -54,7 +54,7 @@ func (a *Core) handleCtl(m CtlCall) []Effect {
 
 // ReviewToRoot turns a repository-relative review path into one relative to
 // the editor root, which is the terminal's working directory.
-func (a *Core) ReviewToRoot(p string) string {
+func (a *State) ReviewToRoot(p string) string {
 	return a.Rel(filepath.Join(a.GitTopDir(), p))
 }
 
@@ -88,7 +88,7 @@ func agentNeedsHuman(name, arg string) bool {
 // ctlExec runs a ":" command for the control socket and reports how it went.
 // The command is the same one a person types; failures that ExecCommand only
 // shows in the status line are turned into the reply.
-func (a *Core) ctlExec(line string) (CtlAnswer, []Effect) {
+func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ":"))
 	if line == "" {
 		return CtlAnswer{Error: msg.T("ctl.emptycmd"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil

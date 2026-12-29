@@ -184,7 +184,7 @@ func (t *Tab) reload() error {
 
 // EditorOpts are the options a text pane of t is drawn with; focused says
 // whether its pane has the focus.
-func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
+func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 	var point *[2]int
 	if s, e, ok := a.pointLit(t); ok {
 		point = &[2]int{s, e}
@@ -228,7 +228,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 }
 
 // editBuf edits, with f, the text that the cursor is in (editTab).
-func (a *Core) editBuf(f func(b *buffer.Buffer)) {
+func (a *State) editBuf(f func(b *buffer.Buffer)) {
 	if t := a.editTab(); t != nil {
 		f(t.Buf)
 		a.Follow = true
@@ -237,14 +237,14 @@ func (a *Core) editBuf(f func(b *buffer.Buffer)) {
 
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
-func (a *Core) typedInto() *buffer.Buffer {
+func (a *State) typedInto() *buffer.Buffer {
 	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.Helix.Mode == helix.Insert {
 		return t.Buf
 	}
 	return nil
 }
 
-func (a *Core) toggleComment(t *Tab) {
+func (a *State) toggleComment(t *Tab) {
 	if t.IsText() {
 		t.Buf.ToggleComment(syntax.CommentPrefix(a.syntaxName(t)))
 		a.Follow = true

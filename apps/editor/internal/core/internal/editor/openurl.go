@@ -33,7 +33,7 @@ func (RemoteSessionError) Error() string { return "remote session" }
 var urlFullRe = regexp.MustCompile(`^https?://\S+$`)
 
 // openURL opens url, which a language server asked to show (window/showDocument).
-func (a *Core) openURL(url string) []Effect {
+func (a *State) openURL(url string) []Effect {
 	url = strings.TrimSpace(url)
 	if !urlFullRe.MatchString(url) {
 		a.Status.Fail(msg.Err("open.badurl", url))
@@ -44,7 +44,7 @@ func (a *Core) openURL(url string) []Effect {
 }
 
 // copyPRURL copies the URL of the pull request being reviewed.
-func (a *Core) copyPRURL() []Effect {
+func (a *State) copyPRURL() []Effect {
 	a.CopyText(a.Gd.Pr.URL)
 	a.Status.Info("rv.urlcopied", a.Gd.Pr.URL)
 	return nil
@@ -52,14 +52,14 @@ func (a *Core) copyPRURL() []Effect {
 
 // openPRURL opens the pull request in the browser. Over SSH, or when the
 // opener fails, it copies the URL instead and says so.
-func (a *Core) openPRURL() []Effect {
+func (a *State) openPRURL() []Effect {
 	a.port.OpenURL(URLToOpen{URL: a.Gd.Pr.URL, CopyIfNot: true})
 	return nil
 }
 
 // handleOpenURLResult shows how opening a URL went. For the pull request's URL
 // (openPRURL) a failure copies it instead, and says so.
-func (a *Core) handleOpenURLResult(ev OpenURLResult) []Effect {
+func (a *State) handleOpenURLResult(ev OpenURLResult) []Effect {
 	url := ev.Asked.URL
 	switch {
 	case ev.Err != nil && ev.Asked.CopyIfNot && errors.Is(ev.Err, RemoteSessionError{}):

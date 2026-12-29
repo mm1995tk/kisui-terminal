@@ -149,7 +149,7 @@ type Image struct {
 	Row  int
 	Rows int
 	Col  int    // 左に空ける桁
-	Blob string // 画像の実体の名前（Core.BlobImage）
+	Blob string // 画像の実体の名前（State.BlobImage）
 	W, H int    // 画像の大きさ（px）
 }
 

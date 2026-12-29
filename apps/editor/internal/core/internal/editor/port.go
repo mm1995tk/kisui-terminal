@@ -34,7 +34,7 @@ type SystemPort interface {
 	Exit()
 	// Restart is told before Exit when the program is to start again, in the
 	// version that is installed by then: left is what the core of the new one is
-	// to go on from (Core.Resume). Only a UI that said it can (RestartReported) is
+	// to go on from (State.Resume). Only a UI that said it can (RestartReported) is
 	// asked.
 	Restart(left []byte)
 }
@@ -142,4 +142,4 @@ func portOrNop(p Port) Port {
 
 // SetPort sets the Port of a core made by hand: a test helper (New takes the Port already). A nil
 // Port is one that does nothing.
-func (a *Core) SetPort(p Port) { a.port = portOrNop(p) }
+func (a *State) SetPort(p Port) { a.port = portOrNop(p) }

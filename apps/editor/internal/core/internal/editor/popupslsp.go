@@ -18,7 +18,7 @@ import (
 const fieldListRows = 8
 
 // completionPopup is the candidates for the word being typed.
-func (a *Core) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
 	if t == nil || a.FullPreview(t) || !a.Completing() {
 		return p, false
@@ -49,7 +49,7 @@ func (a *Core) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 
 // signaturePopup is the signature of the call the cursor is in, above it. A
 // completion or a hover takes its place.
-func (a *Core) signaturePopup() (p view.Popup, ok bool) {
+func (a *State) signaturePopup() (p view.Popup, ok bool) {
 	if a.LspUI.Comp != nil || a.LspUI.Hover.Open() || !a.sigVisible() {
 		return p, false
 	}
@@ -66,7 +66,7 @@ func (a *Core) signaturePopup() (p view.Popup, ok bool) {
 }
 
 // hoverShown reports whether the hover popup is on the screen.
-func (a *Core) hoverShown() bool {
+func (a *State) hoverShown() bool {
 	t := a.CurText()
 	return a.LspUI.Hover.Open() && t != nil && !a.FullPreview(t) && !a.Completing()
 }
@@ -75,7 +75,7 @@ func (a *Core) hoverShown() bool {
 // larger free side of what it hangs from, so that it hides none of it; the
 // zoomed one takes about two thirds of the pane whatever the text is, and is
 // never narrower than it was.
-func (a *Core) hoverView(r PaneRoom) lspui.HoverView {
+func (a *State) hoverView(r PaneRoom) lspui.HoverView {
 	w, h := min(80, r.Width-2), r.Rows*2/3-a.sizes.PopupPad/2
 	if a.LspUI.Hover.Zoomed() {
 		return a.LspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
@@ -87,7 +87,7 @@ func (a *Core) hoverView(r PaneRoom) lspui.HoverView {
 
 // fitHover keeps the scroll of the hover popup inside its rows in the room r. A
 // popup that opens again starts without the old selection.
-func (a *Core) fitHover(r PaneRoom) {
+func (a *State) fitHover(r PaneRoom) {
 	if hp := &a.LspUI.Hover; !hp.Open() && !hp.Selecting() {
 		hp.DropSel()
 	}
@@ -100,7 +100,7 @@ func (a *Core) fitHover(r PaneRoom) {
 // and a rule between two. It hangs from the character it describes (the
 // pointer's for a hover it triggered, the cursor's otherwise), and stands in the
 // middle of the pane while it is zoomed.
-func (a *Core) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !a.hoverShown() {
 		return p, false
 	}
@@ -132,7 +132,7 @@ func (a *Core) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 }
 
 // hoverSections is the sections of the hover popup laid out as v, not wrapped.
-func (a *Core) hoverSections(v lspui.HoverView) []view.Section {
+func (a *State) hoverSections(v lspui.HoverView) []view.Section {
 	parts := v.Parts()
 	out := make([]view.Section, len(parts))
 	for i, p := range parts {
@@ -153,7 +153,7 @@ func (a *Core) hoverSections(v lspui.HoverView) []view.Section {
 // and a title, filled and bright for the current section, with the severity of a
 // diagnostic, and at the right end the icon that copies the section. A press on
 // the rest of it makes the section the current one.
-func (a *Core) hoverHeading(no int, h *lspui.HoverHead) textline.Line {
+func (a *State) hoverHeading(no int, h *lspui.HoverHead) textline.Line {
 	mark, title := view.Say("○ ", style.StyleDim), view.Say(a.say(h.Title), style.StyleDim)
 	icon := style.StyleDim
 	if h.Section == a.LspUI.Hover.Focus() {

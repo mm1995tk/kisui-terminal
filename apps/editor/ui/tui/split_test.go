@@ -12,7 +12,7 @@ import (
 )
 
 // This package is the terminal front end of core: it draws a
-// core.Core to a terminal and turns what bubbletea delivers into the Core's
+// core.State to a terminal and turns what bubbletea delivers into the State's
 // Inputs and Events. The package boundary keeps core from depending on tui and
 // on the terminal libraries (core's TestNoTerminalDeps). Two rules remain
 // within this package:

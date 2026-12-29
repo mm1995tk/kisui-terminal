@@ -28,7 +28,7 @@ type Host struct {
 	// Started is called once the core is there, before anything is drawn. send
 	// hands the core a message from any goroutine. The function it returns is
 	// called when the session ends.
-	Started func(c *core.Core, send func(msg any)) (ended func())
+	Started func(c *core.State, send func(msg any)) (ended func())
 	// Focused is called when the pane gets the keys.
 	Focused func()
 	// Unsaved is the line, with its line end, that tells whoever reads the
@@ -48,7 +48,7 @@ type Host struct {
 // Serve, has all of it; the others (reading, writing, the effects) hand it
 // functions to run.
 type Session struct {
-	core   *core.Core
+	core   *core.State
 	host   Host
 	events chan func()
 	over   chan struct{} // closed when the loop has ended
@@ -95,16 +95,16 @@ const maxWait = 8 * time.Millisecond
 // Serve shows the core that open makes on in and out, until in ends or the person
 // closes the editor. open is given the Port of the core; its error is returned as
 // it is, before anything is written. Nothing uses out once it has returned.
-func Serve(open func(core.Port) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
-	return serve(func(s *Session) (*core.Core, error) { return open(s) }, in, out, host)
+func Serve(open func(core.Port) (*core.State, error), in io.Reader, out io.Writer, host Host) error {
+	return serve(func(s *Session) (*core.State, error) { return open(s) }, in, out, host)
 }
 
 // ServeField is Serve for a field of another App (core.NewField).
-func ServeField(open func(core.Port, core.FieldHost) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
-	return serve(func(s *Session) (*core.Core, error) { return open(s, s) }, in, out, host)
+func ServeField(open func(core.Port, core.FieldHost) (*core.State, error), in io.Reader, out io.Writer, host Host) error {
+	return serve(func(s *Session) (*core.State, error) { return open(s, s) }, in, out, host)
 }
 
-func serve(open func(*Session) (*core.Core, error), in io.Reader, out io.Writer, host Host) error {
+func serve(open func(*Session) (*core.State, error), in io.Reader, out io.Writer, host Host) error {
 	core.NarrowAmbiguous() // as the window draws them, whatever the locale
 	s := newSession(host)
 	c, err := open(s)
@@ -143,7 +143,7 @@ func newSession(host Host) *Session {
 }
 
 // start takes the core, and starts what runs beside it all the time.
-func (s *Session) start(c *core.Core) {
+func (s *Session) start(c *core.State) {
 	s.core = c
 	if c.SingleFile() {
 		s.layout.SideShown = false

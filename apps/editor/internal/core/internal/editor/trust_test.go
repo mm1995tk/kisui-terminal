@@ -237,7 +237,7 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 // What the status line says after an answer, and what is read again: the
 // project's settings also give the search its globs.
 func TestTrustAnswerOnTheStatusLine(t *testing.T) {
-	open := func(settings string) *Core {
+	open := func(settings string) *State {
 		t.Helper()
 		untrusted(t)
 		dir := projectWithConfig(t)

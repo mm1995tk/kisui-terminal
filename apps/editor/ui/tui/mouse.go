@@ -291,7 +291,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 }
 
 // pressInEditor is a left press on the text of the editor, on the base side of its
-// diff when base is set (Core.PressText); a drag may follow.
+// diff when base is set (State.PressText); a drag may follow.
 func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) []core.Effect {
 	a.pushSizes() // another pane can have the focus since the last message
 	before := a.core.Review.Card
@@ -308,7 +308,7 @@ func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) []core
 
 // mouseToCursor moves the cursor to the cell (row, col) of the pane, on the side
 // of its diff that it is on, or extends the selection to it. It reports whether
-// the pointer is on text (Core.PointAt).
+// the pointer is on text (State.PointAt).
 func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 	t := a.core.CurText()
 	if t == nil {

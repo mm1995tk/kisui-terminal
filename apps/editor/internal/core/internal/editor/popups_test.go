@@ -34,7 +34,7 @@ func popupRoom() Room {
 }
 
 // popupNames is the names of what is over the screen, from the bottom.
-func popupNames(a *Core) []view.PopupName {
+func popupNames(a *State) []view.PopupName {
 	var names []view.PopupName
 	for _, p := range a.Popups(popupRoom()) {
 		names = append(names, p.Name)
@@ -43,7 +43,7 @@ func popupNames(a *Core) []view.PopupName {
 }
 
 // popupNamed is the popup called name, which has to be open.
-func popupNamed(t *testing.T, a *Core, name view.PopupName) (p view.Popup) {
+func popupNamed(t *testing.T, a *State, name view.PopupName) (p view.Popup) {
 	t.Helper()
 	for _, p := range a.Popups(popupRoom()) {
 		if p.Name == name {
@@ -79,7 +79,7 @@ func popupList(t *testing.T, p view.Popup) (list view.List) {
 }
 
 // popupCore is a core on a.txt with a few lines, in insert mode.
-func popupCore(t *testing.T) *Core {
+func popupCore(t *testing.T) *State {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "a.txt")
@@ -97,8 +97,8 @@ const nasty = "あ\x1b[31m\x07b"
 
 // openers opens each popup, with words that the program did not write where it has
 // some.
-func openers() map[view.PopupName]func(a *Core) {
-	complete := func(a *Core) {
+func openers() map[view.PopupName]func(a *State) {
+	complete := func(a *State) {
 		b := a.CurText().Buf
 		b.Cur = buffer.Pos{Row: 0, Col: 3}
 		items := []lspdata.CompletionItem{}
@@ -109,59 +109,59 @@ func openers() map[view.PopupName]func(a *Core) {
 		}
 		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
 	}
-	return map[view.PopupName]func(a *Core){
-		view.PopupFind: func(a *Core) { a.OpenFind(a.CurText(), false); a.Find.Input.SetValue("tw") },
-		view.PopupPoint: func(a *Core) {
+	return map[view.PopupName]func(a *State){
+		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.Find.Input.SetValue("tw") },
+		view.PopupPoint: func(a *State) {
 			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
 			}
 		},
 		view.PopupCompletion: complete,
-		view.PopupHover: func(a *Core) {
+		view.PopupHover: func(a *State) {
 			a.LspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
 		},
-		view.PopupSignature: func(a *Core) {
+		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
 			a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 		},
-		view.PopupMenu: func(a *Core) { a.Helix.Mode, a.Helix.Pending = helix.Normal, " " },
-		view.PopupPalette: func(a *Core) {
+		view.PopupMenu: func(a *State) { a.Helix.Mode, a.Helix.Pending = helix.Normal, " " },
+		view.PopupPalette: func(a *State) {
 			a.Pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
 			a.fitPalette()
 		},
-		view.PopupSearch: func(a *Core) {
+		view.PopupSearch: func(a *State) {
 			for _, e := range a.OpenSearchArgs("two => 2", true) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
 			a.fitSearch()
 		},
-		view.PopupContext: func(a *Core) {
+		view.PopupContext: func(a *State) {
 			c := agent.Context{Text: "a.txt:1\n\tx" + nasty + "\n", Scroll: 0}
 			a.Agent.Context = &c
 		},
-		view.PopupProposal: func(a *Core) {
+		view.PopupProposal: func(a *State) {
 			a.Proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
-		view.PopupKeys: func(a *Core) {
+		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
 			a.SetFocus(FocusExplorer)
 			a.HandleKey(textKey("?"))
 		},
-		view.PopupTrust: func(a *Core) {
+		view.PopupTrust: func(a *State) {
 			a.Trust.AskForPR()
 		},
-		view.PopupCmdline: func(a *Core) {
+		view.PopupCmdline: func(a *State) {
 			a.Helix.Mode = helix.Normal
 			pressKeys(a, "%", "s")
 		},
-		view.PopupConfirm: func(a *Core) {
+		view.PopupConfirm: func(a *State) {
 			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}
 			a.Confirm = &yesNo
 		},
-		view.PopupComposer: func(a *Core) {
+		view.PopupComposer: func(a *State) {
 			a.Review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
-		view.PopupCard: func(a *Core) {
+		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,

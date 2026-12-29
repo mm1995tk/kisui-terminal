@@ -28,7 +28,7 @@ func (t *Tab) fileTab() *Tab {
 // cursorLines are the lines the cursor of the diff of t is on, or the lines
 // it selects: lines of the base while the cursor is on the left side,
 // otherwise lines of the file (the head commit, while the file equals it).
-func (a *Core) cursorLines(t *Tab) prline.Range {
+func (a *State) cursorLines(t *Tab) prline.Range {
 	side, b := prline.Head, t.Buf
 	if lt := a.DiffLeft(t); lt != nil {
 		side, b = prline.Base, lt.Buf
@@ -46,7 +46,7 @@ func (a *Core) cursorLines(t *Tab) prline.Range {
 // cursorRowLines are the lines shown on the row of the cursor of the diff of
 // t, in the pane the cursor is in (RowLines). Outside a diff it is the cursor
 // line of the file.
-func (a *Core) cursorRowLines(t *Tab) []prline.Range {
+func (a *State) cursorRowLines(t *Tab) []prline.Range {
 	at := prline.Line(prline.Head, t.Buf.Cur.Row+1)
 	if lt := a.DiffLeft(t); lt != nil {
 		at = prline.Line(prline.Base, lt.Buf.Cur.Row+1)
@@ -64,7 +64,7 @@ func (a *Core) cursorRowLines(t *Tab) []prline.Range {
 
 // RowThreads are the review threads whose mark is on display row idx of the
 // diff of t, in the pane of the base (left) or the pane of the file.
-func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
+func (a *State) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 	dv := a.DiffOf(t)
 	if dv == nil || !a.Gd.PrShown() {
 		return nil
@@ -79,7 +79,7 @@ func (a *Core) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 // CommentMark says which display rows of the diff of t, in which pane of it
 // (left is the pane of the base), have the mark of a review thread. It is nil
 // when no row has one.
-func (a *Core) CommentMark(t *Tab) func(idx int, left bool) bool {
+func (a *State) CommentMark(t *Tab) func(idx int, left bool) bool {
 	dv := a.DiffOf(t)
 	if dv == nil || !a.Gd.PrShown() || t.Buf.Path == "" {
 		return nil
@@ -104,7 +104,7 @@ func (a *Core) CommentMark(t *Tab) func(idx int, left bool) bool {
 
 // CursorOnThread reports whether the cursor of the diff of t is on the row,
 // and in the pane, that shows the mark of th.
-func (a *Core) CursorOnThread(t *Tab, th *prdata.Thread) bool {
+func (a *State) CursorOnThread(t *Tab, th *prdata.Thread) bool {
 	if t = t.fileTab(); t == nil {
 		return false
 	}
@@ -115,7 +115,7 @@ func (a *Core) CursorOnThread(t *Tab, th *prdata.Thread) bool {
 // file. Side by side, a thread on the base is in the pane of the base; in one
 // pane it is on the row that shows the line of the base, a deleted one too. ok is
 // false when no row has the mark.
-func (a *Core) markAt(t *Tab, th *prdata.Thread) (at view.AtText, ok bool) {
+func (a *State) markAt(t *Tab, th *prdata.Thread) (at view.AtText, ok bool) {
 	dv := a.DiffOf(t)
 	if th.File || th.Outdated || dv == nil {
 		return at, false

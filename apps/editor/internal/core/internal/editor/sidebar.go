@@ -15,7 +15,7 @@ const MinSideSectionH = 3
 
 // BodyH is the number of rows between the diff mode header and the help and
 // status lines.
-func (a *Core) BodyH() int {
+func (a *State) BodyH() int {
 	if a.Gd.On {
 		return max(0, a.ScreenH()-3-a.Gd.BandRows())
 	}
@@ -25,7 +25,7 @@ func (a *Core) BodyH() int {
 // ExplorerH is the height of the file tree: the user's share of the sidebar
 // (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
 // each keep at least MinSideSectionH rows.
-func (a *Core) ExplorerH() int {
+func (a *State) ExplorerH() int {
 	if a.Gd.On {
 		body := a.BodyH()
 		if a.ExplorerShare() <= 0 {
@@ -38,7 +38,7 @@ func (a *Core) ExplorerH() int {
 
 // FitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
-func (a *Core) FitSide(bodyH int) {
+func (a *State) FitSide(bodyH int) {
 	a.Explorer.EnsureVisible(a.ExplorerH() - 1)
 	if a.Gd.On {
 		a.Gd.Fit(bodyH - a.ExplorerH() - 1)
@@ -48,7 +48,7 @@ func (a *Core) FitSide(bodyH int) {
 // WheelSide scrolls the side bar by wheel rows: the file tree, or the changed
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
-func (a *Core) WheelSide(row, bodyH, wheel int) {
+func (a *State) WheelSide(row, bodyH, wheel int) {
 	if a.Gd.On && row >= a.ExplorerH() {
 		a.Gd.Wheel(wheel, bodyH-a.ExplorerH()-1)
 	} else {
@@ -58,7 +58,7 @@ func (a *Core) WheelSide(row, bodyH, wheel int) {
 
 // ClickSide is a left press on row sy of the side bar (double: the second
 // press of a double click).
-func (a *Core) ClickSide(sy int, double bool) []Effect {
+func (a *State) ClickSide(sy int, double bool) []Effect {
 	if a.Gd.On && sy >= a.ExplorerH() {
 		if sy > a.ExplorerH() {
 			if outs := a.Gd.Click(sy - 1 - a.ExplorerH()); outs != nil {
@@ -79,7 +79,7 @@ const (
 // PressNode is a left press on node i of all the nodes of the tree id (double:
 // the second press of a double click). It is ClickSide for a UI that scrolls the
 // trees by itself.
-func (a *Core) PressNode(id string, i int, double bool) []Effect {
+func (a *State) PressNode(id string, i int, double bool) []Effect {
 	switch id {
 	case TreeFiles:
 		return a.explored(a.Explorer.ClickNode(i, double))
@@ -93,7 +93,7 @@ func (a *Core) PressNode(id string, i int, double bool) []Effect {
 }
 
 // ToggleSide shows or hides the sidebar.
-func (a *Core) ToggleSide() {
+func (a *State) ToggleSide() {
 	if a.single {
 		return
 	}
@@ -104,13 +104,13 @@ func (a *Core) ToggleSide() {
 }
 
 // ChangesOf is the list of changes, h rows high with the title.
-func (a *Core) ChangesOf(h int) gitdiff.ChangesList { return a.changesFrom(a.Gd.Scroll, max(0, h-1)) }
+func (a *State) ChangesOf(h int) gitdiff.ChangesList { return a.changesFrom(a.Gd.Scroll, max(0, h-1)) }
 
 // allChanges is the list of changes with all its rows.
-func (a *Core) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a.Gd.Vis())) }
+func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a.Gd.Vis())) }
 
 // changesFrom is the list of changes: rows of it from top on.
-func (a *Core) changesFrom(first, rows int) gitdiff.ChangesList {
+func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 	top := a.GitTopDir()
 	return a.Gd.Changes(first, rows, a.Review.ViewedCount(a.Gd.Files), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{

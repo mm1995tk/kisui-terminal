@@ -28,7 +28,7 @@ type PointFade struct{ seq int }
 func (PointFade) isEvent() {}
 
 // ctlPoint handles "point" of the control socket: shj point <path> <lines> [text].
-func (a *Core) ctlPoint(r ctl.Request) (CtlAnswer, []Effect) {
+func (a *State) ctlPoint(r ctl.Request) (CtlAnswer, []Effect) {
 	p, m := agent.PointerOf(r.Path, r.Line, r.Text)
 	if !m.IsZero() {
 		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
@@ -48,7 +48,7 @@ func (a *Core) ctlPoint(r ctl.Request) (CtlAnswer, []Effect) {
 // where they are, so a person talking to the agent in the terminal goes on
 // doing so. The answer is the reason when p cannot be shown; a file or a
 // line that is not there is found before anything changes (pointTarget).
-func (a *Core) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect) {
+func (a *State) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	p, m := a.pointTarget(p)
 	if !m.IsZero() {
 		return m, nil
@@ -72,7 +72,7 @@ func (a *Core) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect) 
 // lines. The answer is p with the path it
 // is opened by (the name of a tab open through a symbolic link), or the
 // reason it cannot be shown.
-func (a *Core) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
+func (a *State) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 	p.Path = filepath.Clean(p.Path)
 	rel := a.Rel(p.Path)
 	st, err := os.Stat(p.Path)
@@ -105,7 +105,7 @@ func (a *Core) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 // answer is the tab that shows it (the HEAD view of diff mode when there is
 // one), or the reason it cannot be shown (the file went away or cannot be
 // read since pointTarget checked it).
-func (a *Core) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
+func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
 	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
 		a.Gd.Left = false // the changed side, where the lines are
@@ -125,7 +125,7 @@ func (a *Core) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 // placeAtPoint closes what hangs from the cursor, puts the cursor on the
 // first line of p in t and scrolls t so that the lines and the bubble are in
 // view.
-func (a *Core) placeAtPoint(t *Tab, p agent.Pointer) {
+func (a *State) placeAtPoint(t *Tab, p agent.Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
 	a.LspUI.Comp = nil
@@ -148,7 +148,7 @@ func (a *Core) placeAtPoint(t *Tab, p agent.Pointer) {
 
 // lineCount is the number of lines of the file at path as the editor would
 // show it (shownLines).
-func (a *Core) lineCount(path string) (int, error) {
+func (a *State) lineCount(path string) (int, error) {
 	lines, err := a.shownLines(path)
 	return len(lines), err
 }
@@ -157,7 +157,7 @@ func (a *Core) lineCount(path string) (int, error) {
 // its open tab's (with the edits not saved yet), HEAD's when diff mode shows
 // HEAD on the right and the file is one of the changes (the tab opened for it
 // will show that), or the disk's.
-func (a *Core) shownLines(path string) ([][]rune, error) {
+func (a *State) shownLines(path string) ([][]rune, error) {
 	if t := a.openTab(path); t != nil {
 		return a.shownTab(t).Buf.Lines, nil
 	}
@@ -172,7 +172,7 @@ func (a *Core) shownLines(path string) ([][]rune, error) {
 }
 
 // openTab is the text tab of the file at path, or nil when it is not open.
-func (a *Core) openTab(path string) *Tab {
+func (a *State) openTab(path string) *Tab {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && sameFile(t.Path(), path) {
 			return t
@@ -198,7 +198,7 @@ func sameFile(a, b string) bool {
 // scrollToPoint scrolls t so that lines start to end and the bubble of p
 // under them (if it has one) are in view, with a few lines above them when there is room.
 // The cursor is on start, so the scroll that follows the cursor leaves it.
-func (a *Core) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
+func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 	h := a.EditRows()
 	if h <= 0 {
 		a.Follow = true // no size yet: follow the cursor once there is one
@@ -242,7 +242,7 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 }
 
 // pointLit reports which lines of t are lit by the pointing.
-func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
+func (a *State) pointLit(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
@@ -251,7 +251,7 @@ func (a *Core) pointLit(t *Tab) (start, end int, ok bool) {
 
 // PointBubble reports whether t shows the bubble of the pointing, and under
 // which lines it hangs.
-func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
+func (a *State) PointBubble(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
@@ -261,7 +261,7 @@ func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
 // bubbleRoom is the room the view of t leaves for the bubble of the pointing,
 // so that it hides no line: none unless t is the tab that shows the bubble
 // (the focused one).
-func (a *Core) bubbleRoom(t *Tab) hang.Bubble {
+func (a *State) bubbleRoom(t *Tab) hang.Bubble {
 	none := hang.Bubble{After: 0, Rows: 0}
 	start, end, ok := a.PointBubble(t)
 	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
@@ -272,4 +272,4 @@ func (a *Core) bubbleRoom(t *Tab) hang.Bubble {
 
 // BubbleRows is how many rows the bubble of the pointing takes in t, its
 // borders included; 0 when t shows none.
-func (a *Core) BubbleRows(t *Tab) int { return a.bubbleRoom(t).Rows }
+func (a *State) BubbleRows(t *Tab) int { return a.bubbleRoom(t).Rows }

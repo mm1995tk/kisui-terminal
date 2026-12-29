@@ -14,7 +14,7 @@ import (
 )
 
 // restarted ends a with Space q r and gives the core that takes its place.
-func restarted(t *testing.T, a *Core) *Core {
+func restarted(t *testing.T, a *State) *State {
 	t.Helper()
 	a.Update(RestartReported{On: true})
 	f := a.port.(*testFront)

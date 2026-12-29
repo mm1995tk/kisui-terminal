@@ -159,11 +159,11 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 	a.Commands = []Command{{
 		Name: msg.S("other"),
 		Key:  msg.S(""),
-		run:  func(*Core) []Effect { t.Error("ran the wrong command"); return nil },
+		run:  func(*State) []Effect { t.Error("ran the wrong command"); return nil },
 	}, {
 		Name: msg.S("wanted"),
 		Key:  msg.S(""),
-		run:  func(*Core) []Effect { ran = true; return nil },
+		run:  func(*State) []Effect { ran = true; return nil },
 	}}
 	a.Pal.Show(a.Root, ">")
 	enter("want")

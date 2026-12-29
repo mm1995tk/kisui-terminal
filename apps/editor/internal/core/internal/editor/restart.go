@@ -67,7 +67,7 @@ const (
 // Restart ends the program for the UI to start it again. It refuses while
 // something is in no file: changes that are not saved, and review comments that
 // are not sent.
-func (a *Core) Restart() []Effect {
+func (a *State) Restart() []Effect {
 	if n := a.dirtyCount(); n > 0 {
 		a.Status.Fail(msg.Err("app.restartunsaved", n))
 		return nil
@@ -86,7 +86,7 @@ func (a *Core) Restart() []Effect {
 }
 
 // session is what the editor is at.
-func (a *Core) session() session {
+func (a *State) session() session {
 	all := a.Tabs.All()
 	tabs := make([]openTab, len(all))
 	for i, t := range all {
@@ -104,7 +104,7 @@ func (a *Core) session() session {
 
 // lastShown is the tabs as indices, the one shown now first and those shown
 // before it after.
-func (a *Core) lastShown() []int {
+func (a *State) lastShown() []int {
 	recent := a.Tabs.Recent()
 	if n := len(recent) - 1; n > 0 && a.Tabs.Cur() != nil {
 		recent = append([]*Tab{recent[n]}, recent[:n]...)
@@ -116,7 +116,7 @@ func (a *Core) lastShown() []int {
 	return out
 }
 
-func (a *Core) focusName() string {
+func (a *State) focusName() string {
 	switch a.Focus {
 	case FocusExplorer:
 		return focusFiles
@@ -127,7 +127,7 @@ func (a *Core) focusName() string {
 	return focusText
 }
 
-func (a *Core) compared() *diffing {
+func (a *State) compared() *diffing {
 	if !a.Gd.On {
 		return nil
 	}
@@ -151,7 +151,7 @@ func whereIs(t *Tab) openTab {
 
 // Resume goes on from what the editor whose place this one takes left (Restart).
 // It is for right after the start.
-func (a *Core) Resume(left []byte) []Effect {
+func (a *State) Resume(left []byte) []Effect {
 	var s session
 	if json.Unmarshal(left, &s) != nil {
 		return nil // of a version that this one does not know
@@ -200,7 +200,7 @@ func (a *Core) Resume(left []byte) []Effect {
 }
 
 // reopen opens o as it was, or gives nil when it cannot be.
-func (a *Core) reopen(o openTab) *Tab {
+func (a *State) reopen(o openTab) *Tab {
 	if _, err := os.Stat(o.Path); err != nil || !a.OpenFile(o.Path) {
 		return nil
 	}
@@ -218,7 +218,7 @@ func (a *Core) reopen(o openTab) *Tab {
 }
 
 // compareAgain opens diff mode as d has it.
-func (a *Core) compareAgain(d diffing) []Effect {
+func (a *State) compareAgain(d diffing) []Effect {
 	if d.PR != 0 {
 		return a.diffDid(a.Gd.Compare(d.PR, d.Right))
 	}

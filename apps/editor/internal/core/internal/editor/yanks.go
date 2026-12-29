@@ -38,7 +38,7 @@ type yankList struct {
 
 // keepYank adds text, which is from at on in t, to the history. t is nil for a
 // text that is not from a file.
-func (a *Core) keepYank(t *Tab, text string, at buffer.Pos) {
+func (a *State) keepYank(t *Tab, text string, at buffer.Pos) {
 	path, line := "", 0
 	if t.IsText() && t.Buf.Path != "" {
 		path, line = t.Buf.Path, at.Row+1
@@ -47,7 +47,7 @@ func (a *Core) keepYank(t *Tab, text string, at buffer.Pos) {
 }
 
 // yankPicker is Space r: pick a text of the history, to paste or copy it.
-func (a *Core) yankPicker() []Effect {
+func (a *State) yankPicker() []Effect {
 	list := a.yanks.All()
 	if len(list) == 0 {
 		a.Status.InfoText(msg.T("yank.none"))
@@ -66,7 +66,7 @@ func (a *Core) yankPicker() []Effect {
 
 // yankItem is the row of y: its first line, how many more it has, where it is
 // from and when it was yanked.
-func (a *Core) yankItem(y yanks.Yank) palette.Item {
+func (a *State) yankItem(y yanks.Yank) palette.Item {
 	first, more := y.First()
 	when := msg.Ago(y.At)
 	detail, path, others := when, "", ""
@@ -103,7 +103,7 @@ func cutLine(s string) string {
 
 // pickYank does what key does with y. y becomes what "p" pastes too, and the
 // history stays as it is.
-func (a *Core) pickYank(y yanks.Yank, key string) []Effect {
+func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 	if key == "ctrl+y" {
 		a.copyOnly(y.Text)
 		a.Status.InfoText(msg.T("helix.copied"))
@@ -119,7 +119,7 @@ func (a *Core) pickYank(y yanks.Yank, key string) []Effect {
 
 // fitYanks makes the text under the list that of the selected row, and as high
 // as the screen has room for.
-func (a *Core) fitYanks() {
+func (a *State) fitYanks() {
 	l := a.Pal.yanks
 	if l == nil {
 		return
@@ -165,7 +165,7 @@ func (l *yankList) page(key string) bool {
 }
 
 // yankText is the text under the list.
-func (a *Core) yankText() view.Text {
+func (a *State) yankText() view.Text {
 	l := a.Pal.yanks
 	var lines []textline.Line
 	for i := l.top; i < min(len(l.lines), l.top+l.rows); i++ {
@@ -186,7 +186,7 @@ func (a *Core) yankText() view.Text {
 
 // yankKeys is the keys that work in the list: those that scroll the text only
 // when it is longer than its place.
-func (a *Core) yankKeys() []view.Hint {
+func (a *State) yankKeys() []view.Hint {
 	out := a.hintsIn(msg.T("yank.keys"))
 	if l := a.Pal.yanks; len(l.lines) > l.rows {
 		out = append(out, a.hintsIn(msg.T("yank.keys.scroll"))...)
