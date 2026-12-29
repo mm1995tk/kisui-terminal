@@ -85,8 +85,8 @@ func (a *State) StatusOf() Status {
 		Style:      st,
 		Tour:       a.TourStatus(),
 		Pane:       a.statusPane(),
-		Restricted: a.Trust.StatusMark(),
-		Branch:     a.Repo.Branch,
+		Restricted: a.trust.StatusMark(),
+		Branch:     a.repo.Branch,
 		Errors:     errs,
 		Warnings:   warns,
 		Msg:        m,
@@ -161,19 +161,19 @@ func modeStyleName(m editkeys.Mode) style.Style {
 // statusMode is the mode the status line shows, its color and the keys of a
 // command typed partly; all empty when the editor does not have the keys.
 func (a *State) statusMode() (mode string, st style.Style, pending string) {
-	if a.Focus != FocusEditor || a.CurText() == nil {
+	if a.focus != FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
-	pending = a.EditKeys.Pending
+	pending = a.editKeys.Pending
 	if pending == " " {
 		pending = "space"
 	}
-	return a.EditKeys.Mode.Label(), modeStyleName(a.EditKeys.Mode), pending
+	return a.editKeys.Mode.Label(), modeStyleName(a.editKeys.Mode), pending
 }
 
 // statusPane is the name of the area other than the editor that has the keys.
 func (a *State) statusPane() msg.Msg {
-	switch a.Focus {
+	switch a.focus {
 	case FocusExplorer:
 		return msg.T("app.pane.tree")
 	case FocusChanges:
@@ -192,7 +192,7 @@ func (a *State) statusDiagnostics() (errs, warns int) {
 	if t == nil {
 		return 0, 0
 	}
-	for _, d := range a.Lsp.Diagnostics(t.Buf.Path) {
+	for _, d := range a.lsp.Diagnostics(t.Buf.Path) {
 		switch lspdata.SeverityOf(d.Severity) {
 		case lspdata.SeverityError:
 			errs++
@@ -250,11 +250,11 @@ func (a *State) statusMsg() (msg.Msg, bool) {
 	switch {
 	case a.yesNo() != nil:
 		// the question takes the place of the message (statusBar)
-	case !a.Status.Msg.IsZero():
-		return a.Status.Msg, a.Status.Err
-	case a.Gd.PrShown() && !a.Review.Sync.Text().IsZero():
-		return a.Review.Sync.Text(), false
-	case !a.Gd.On:
+	case !a.status.Msg.IsZero():
+		return a.status.Msg, a.status.Err
+	case a.gd.PrShown() && !a.review.Sync.Text().IsZero():
+		return a.review.Sync.Text(), false
+	case !a.gd.On:
 		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
 	}
 	return msg.Msg{Key: "", Args: nil}, false

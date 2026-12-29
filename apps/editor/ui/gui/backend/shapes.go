@@ -277,8 +277,8 @@ func (f *framer) inPopup(v core.View, name core.PopupName) any {
 
 func (f *framer) popupText(v core.Text, name core.PopupName) schema.TextView {
 	var selected func(core.PaneLine) (from, to int)
-	if h := &f.s.core.LspUI.Hover; name == core.PopupHover && h.HasSel() {
-		selected = func(l core.PaneLine) (int, int) { return h.SelCols(l.No, v.View.Cols) }
+	if c := f.s.core; name == core.PopupHover && c.HoverSelected() {
+		selected = func(l core.PaneLine) (int, int) { return c.HoverSelCols(l.No, v.View.Cols) }
 	}
 	var numbers *schema.Edit
 	if v.Edit != nil { // the lines have numbers

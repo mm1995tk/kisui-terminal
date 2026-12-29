@@ -28,14 +28,14 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 // The next transient tab takes the place of the previous one.
 func TestTransientTabReplacesPrevious(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
+	ps := writeFiles(t, a.root, "b.txt", "c.txt")
 	if !a.openTransient(ps[0]) || !a.openTransient(ps[1]) {
 		t.Fatal("openTransient failed")
 	}
-	if len(a.Tabs.All()) != 2 || a.Tabs.Cur() != a.Tabs.All()[1] || a.Tabs.All()[1].Path() != ps[1] || !a.Tabs.All()[1].Transient {
-		t.Fatalf("tabs = %d active = %s", len(a.Tabs.All()), a.Cur().Path())
+	if len(a.tabs.All()) != 2 || a.tabs.Cur() != a.tabs.All()[1] || a.tabs.All()[1].Path() != ps[1] || !a.tabs.All()[1].Transient {
+		t.Fatalf("tabs = %d active = %s", len(a.tabs.All()), a.Cur().Path())
 	}
-	if a.Tabs.All()[0].Transient {
+	if a.tabs.All()[0].Transient {
 		t.Fatal("a tab opened normally became transient")
 	}
 }
@@ -43,22 +43,22 @@ func TestTransientTabReplacesPrevious(t *testing.T) {
 // A replaced transient tab keeps its place among the tabs.
 func TestTransientTabKeepsPosition(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt", "d.txt")
+	ps := writeFiles(t, a.root, "b.txt", "c.txt", "d.txt")
 	a.openTransient(ps[0])
 	a.OpenFile(ps[1])
 	a.openTransient(ps[2])
-	if len(a.Tabs.All()) != 3 || a.Tabs.All()[1].Path() != ps[2] || a.Tabs.Cur() != a.Tabs.All()[1] {
-		t.Fatalf("tabs = %d tab1 = %s active = %s", len(a.Tabs.All()), a.Tabs.All()[1].Path(), a.Cur().Path())
+	if len(a.tabs.All()) != 3 || a.tabs.All()[1].Path() != ps[2] || a.tabs.Cur() != a.tabs.All()[1] {
+		t.Fatalf("tabs = %d tab1 = %s active = %s", len(a.tabs.All()), a.tabs.All()[1].Path(), a.Cur().Path())
 	}
 }
 
 func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt", "d.txt")
+	ps := writeFiles(t, a.root, "b.txt", "c.txt", "d.txt")
 
 	a.openTransient(ps[0])
-	a.Focus = FocusEditor
-	a.EditKeys.Mode = editkeys.Insert
+	a.focus = FocusEditor
+	a.editKeys.Mode = editkeys.Insert
 	a.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",
@@ -67,30 +67,30 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Tabs.All()[1].Transient {
+	if a.tabs.All()[1].Transient {
 		t.Fatal("an edit did not keep the tab")
 	}
 
 	a.openTransient(ps[1])
 	a.OpenFile(ps[1])
-	if a.Tabs.All()[2].Transient {
+	if a.tabs.All()[2].Transient {
 		t.Fatal("opening normally did not keep the tab")
 	}
 
 	// a file already open normally stays as it is
 	a.openTransient(ps[0])
-	if a.Tabs.Cur() != a.Tabs.All()[1] || a.Tabs.All()[1].Transient {
-		t.Fatalf("active = %s transient = %v", a.Cur().Path(), a.Tabs.All()[1].Transient)
+	if a.tabs.Cur() != a.tabs.All()[1] || a.tabs.All()[1].Transient {
+		t.Fatalf("active = %s transient = %v", a.Cur().Path(), a.tabs.All()[1].Transient)
 	}
 	a.openTransient(ps[2])
-	if len(a.Tabs.All()) != 4 {
-		t.Fatalf("tabs = %d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 4 {
+		t.Fatalf("tabs = %d", len(a.tabs.All()))
 	}
 }
 
 func TestTransientTabKeptOnDiskChange(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt")
+	ps := writeFiles(t, a.root, "b.txt")
 
 	a.openTransient(ps[0])
 	if err := os.WriteFile(ps[0], []byte("changed outside\n"), 0o644); err != nil {
@@ -102,36 +102,36 @@ func TestTransientTabKeptOnDiskChange(t *testing.T) {
 		t.Fatal("the change on disk was not picked up")
 	}
 	a.KeepTransients()
-	if !a.Tabs.All()[1].Transient {
+	if !a.tabs.All()[1].Transient {
 		t.Fatal("a change on disk made the tab normal")
 	}
 }
 
 func TestCloseAllAndOthers(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
+	ps := writeFiles(t, a.root, "b.txt", "c.txt")
 	a.OpenFile(ps[0])
 	a.OpenFile(ps[1])
-	if len(a.Tabs.All()) != 3 {
-		t.Fatalf("tabs=%d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 3 {
+		t.Fatalf("tabs=%d", len(a.tabs.All()))
 	}
-	a.Tabs.All()[0].Buf.Dirty = true
+	a.tabs.All()[0].Buf.Dirty = true
 	a.ExecCommand("bco")
-	if len(a.Tabs.All()) != 3 || !a.Status.Err {
-		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.Tabs.All()), a.Status.Err)
+	if len(a.tabs.All()) != 3 || !a.status.Err {
+		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.tabs.All()), a.status.Err)
 	}
 	a.ExecCommand("bca")
-	if len(a.Tabs.All()) != 3 {
-		t.Fatalf("bca with unsaved changes: tabs=%d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 3 {
+		t.Fatalf("bca with unsaved changes: tabs=%d", len(a.tabs.All()))
 	}
 	a.ExecCommand("bco!")
-	if len(a.Tabs.All()) != 1 || a.Cur() == nil || a.Cur().Path() != ps[1] {
-		t.Fatalf("bco!: tabs=%d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 1 || a.Cur() == nil || a.Cur().Path() != ps[1] {
+		t.Fatalf("bco!: tabs=%d", len(a.tabs.All()))
 	}
 	a.OpenFile(ps[0])
 	a.ExecCommand("bca")
-	if len(a.Tabs.All()) != 0 {
-		t.Fatalf("bca: tabs=%d", len(a.Tabs.All()))
+	if len(a.tabs.All()) != 0 {
+		t.Fatalf("bca: tabs=%d", len(a.tabs.All()))
 	}
 }
 
@@ -144,26 +144,26 @@ func TestTransientImageTab(t *testing.T) {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
 	}
-	pic := filepath.Join(a.Root, "a.png")
+	pic := filepath.Join(a.root, "a.png")
 	if err := os.WriteFile(pic, buf.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ps := writeFiles(t, a.Root, "b.txt")
+	ps := writeFiles(t, a.root, "b.txt")
 	if !a.openTransient(pic) {
 		t.Fatal("openTransient of the image failed")
 	}
-	if cur := a.Tabs.Cur(); cur.Kind() != TabImage || !cur.Transient {
+	if cur := a.tabs.Cur(); cur.Kind() != TabImage || !cur.Transient {
 		t.Fatalf("kind = %v transient = %v", cur.Kind(), cur.Transient)
 	}
 	a.KeepTransients()
-	if !a.Tabs.Cur().Transient {
+	if !a.tabs.Cur().Transient {
 		t.Fatal("an image tab was kept without being opened")
 	}
 	if !a.openTransient(ps[0]) {
 		t.Fatal("openTransient of the text failed")
 	}
-	if len(a.Tabs.All()) != 2 || a.Tabs.Cur().Path() != ps[0] || !a.Tabs.Cur().Transient {
-		t.Fatalf("tabs = %d active = %s", len(a.Tabs.All()), a.Cur().Path())
+	if len(a.tabs.All()) != 2 || a.tabs.Cur().Path() != ps[0] || !a.tabs.Cur().Transient {
+		t.Fatalf("tabs = %d active = %s", len(a.tabs.All()), a.Cur().Path())
 	}
 }
 
@@ -175,18 +175,18 @@ func TestTransientImageKeptByOpen(t *testing.T) {
 	if err := png.Encode(&buf, img); err != nil {
 		t.Fatal(err)
 	}
-	pic := filepath.Join(a.Root, "a.png")
+	pic := filepath.Join(a.root, "a.png")
 	if err := os.WriteFile(pic, buf.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ps := writeFiles(t, a.Root, "b.txt")
+	ps := writeFiles(t, a.root, "b.txt")
 	if !a.openTransient(pic) || !a.OpenFile(pic) {
 		t.Fatal("opening the image failed")
 	}
-	if a.Tabs.Cur().Transient {
+	if a.tabs.Cur().Transient {
 		t.Fatal("an image opened explicitly stayed transient")
 	}
-	if !a.openTransient(ps[0]) || len(a.Tabs.All()) != 3 {
-		t.Fatalf("the kept image was replaced: %d tabs", len(a.Tabs.All()))
+	if !a.openTransient(ps[0]) || len(a.tabs.All()) != 3 {
+		t.Fatalf("the kept image was replaced: %d tabs", len(a.tabs.All()))
 	}
 }

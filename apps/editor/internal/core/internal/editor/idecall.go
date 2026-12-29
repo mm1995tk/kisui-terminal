@@ -26,7 +26,7 @@ import (
 type IDELink struct {
 	server *ide.Server
 	sel    ide.SelectionTracker
-	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (State.Proposals)
+	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (State.proposals)
 }
 
 // SetServer attaches the MCP server cmd made for the program, so the
@@ -68,7 +68,7 @@ func ReachEnv() []string {
 
 func (a *State) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {
-		p = filepath.Join(a.Root, p)
+		p = filepath.Join(a.root, p)
 	}
 	return filepath.Clean(p)
 }
@@ -101,15 +101,15 @@ func (a *State) currentSelection() (ide.Selection, bool) {
 // NotifySelection pushes selection_changed when the cursor or selection of
 // the active file moved since the last push.
 func (a *State) NotifySelection() {
-	if a.IDE.server == nil || !a.IDE.server.Connected() {
+	if a.ide.server == nil || !a.ide.server.Connected() {
 		return
 	}
 	sel, ok := a.currentSelection()
 	if !ok {
 		return
 	}
-	if a.IDE.sel.Observe(sel) {
-		a.IDE.server.Notify("selection_changed", sel)
+	if a.ide.sel.Observe(sel) {
+		a.ide.server.Notify("selection_changed", sel)
 	}
 }
 
@@ -117,7 +117,7 @@ func (a *State) NotifySelection() {
 // cursor line) so it can refer to it; it returns false when no agent is
 // connected.
 func (a *State) mentionContext() bool {
-	if a.IDE.server == nil || !a.IDE.server.Connected() {
+	if a.ide.server == nil || !a.ide.server.Connected() {
 		return false
 	}
 	sel, ok := a.currentSelection()
@@ -125,17 +125,17 @@ func (a *State) mentionContext() bool {
 		return false
 	}
 	start, end := sel.MentionRange()
-	a.IDE.server.Notify("at_mentioned", map[string]any{
+	a.ide.server.Notify("at_mentioned", map[string]any{
 		"filePath":  sel.FilePath,
 		"lineStart": start,
 		"lineEnd":   end,
 	})
-	a.Status.Info("ide.sent", a.Rel(sel.FilePath))
+	a.status.Info("ide.sent", a.Rel(sel.FilePath))
 	return true
 }
 
 func (a *State) tabFor(path string) *Tab {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path {
 			return t
 		}
@@ -189,14 +189,14 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 			return ok(map[string]any{"success": true, "text": sel.Text, "filePath": sel.FilePath,
 				"fileUrl": sel.FileURL, "selection": sel.Selection})
 		}
-		if last := a.IDE.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
+		if last := a.ide.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
 			return ok(map[string]any{"success": true, "text": last.Text, "filePath": last.FilePath,
 				"fileUrl": last.FileURL, "selection": last.Selection})
 		}
 		return ok(map[string]any{"success": false, "message": "No active editor found"})
 	case "getOpenEditors":
 		tabs := []map[string]any{}
-		for _, t := range a.Tabs.All() {
+		for _, t := range a.tabs.All() {
 			if t.Kind() != TabText || t.Buf.Path == "" {
 				continue
 			}
@@ -211,15 +211,15 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		return ok(map[string]any{"tabs": tabs})
 	case "getWorkspaceFolders":
-		return ok(map[string]any{"success": true, "rootPath": a.Root, "folders": []map[string]any{
-			{"name": filepath.Base(a.Root), "uri": ide.FileURL(a.Root), "path": a.Root},
+		return ok(map[string]any{"success": true, "rootPath": a.root, "folders": []map[string]any{
+			{"name": filepath.Base(a.root), "uri": ide.FileURL(a.root), "path": a.root},
 		}})
 	case "getDiagnostics":
 		var paths []string
 		if args.URI != "" {
 			paths = []string{a.ideFile(args.URI)}
 		} else {
-			for p := range a.Lsp.Diags {
+			for p := range a.lsp.Diags {
 				paths = append(paths, p)
 			}
 			slices.Sort(paths)
@@ -227,7 +227,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		out := []map[string]any{}
 		for _, p := range paths {
 			ds := []map[string]any{}
-			for _, d := range a.Lsp.Diagnostics(p) {
+			for _, d := range a.lsp.Diagnostics(p) {
 				ds = append(ds, map[string]any{
 					"message": d.Message, "severity": lspSeverity[lspdata.SeverityOf(d.Severity)], "source": d.Source,
 					"range": map[string]any{
@@ -252,7 +252,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if !a.OpenFile(p) {
 			return fail("ide.cantopen", p)
 		}
-		a.Follow = true
+		a.follow = true
 		if t := a.CurText(); t != nil && args.StartText != "" {
 			ide.SelectText(t.Buf, args.StartText, args.EndText)
 		}
@@ -272,8 +272,8 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		if t.dirty() {
 			cmd = a.saveTab(t)
-			if a.Status.Err {
-				return fail("ide.cantsave", a.Status.Msg)
+			if a.status.Err {
+				return fail("ide.cantsave", a.status.Msg)
 			}
 		}
 		return ide.Reply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}, Err: nil}, cmd, false
@@ -286,13 +286,13 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		a.propose(args.TabName, newPath, string(old), args.NewText, m.Reply)
 		return ide.Reply{Content: nil, Err: nil}, nil, true
 	case "closeAllDiffTabs":
-		n := a.Proposals.Len()
-		a.decided(a.Proposals.CloseAll())
+		n := a.proposals.Len()
+		a.decided(a.proposals.CloseAll())
 		return ide.Reply{Content: []ide.Content{ide.Text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n))}, Err: nil}, nil, false
 	case "close_tab":
 		// Claude Code calls close_tab to clean up after a decision too, when
 		// the diff is already gone.
-		a.decided(a.Proposals.CloseNamed(args.TabName))
+		a.decided(a.proposals.CloseNamed(args.TabName))
 		return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}, Err: nil}, nil, false
 	}
 	return fail("ide.unknowntool", m.Tool)

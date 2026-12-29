@@ -19,8 +19,8 @@ func TestSendContextLineSelection(t *testing.T) {
 	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: 0})
 	a.SendContext()
 	want := "a.txt:1-2\n```\none\ntwo\n```\n"
-	if a.Agent.Context == nil || a.Agent.Context.Text != want {
-		t.Fatalf("got %+v want %q", a.Agent.Context, want)
+	if a.agent.Context == nil || a.agent.Context.Text != want {
+		t.Fatalf("got %+v want %q", a.agent.Context, want)
 	}
 
 	// Enter opens the terminal panel, moves the keys there and pastes the text
@@ -33,7 +33,7 @@ func TestSendContextLineSelection(t *testing.T) {
 		Repeat:      false,
 	})
 	front := a.port.(*testFront)
-	if a.Agent.Context != nil || !front.term || a.Focus != FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
-		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.Agent.Context, front.term, a.Focus, front.termPasted)
+	if a.agent.Context != nil || !front.term || a.focus != FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
+		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.agent.Context, front.term, a.focus, front.termPasted)
 	}
 }

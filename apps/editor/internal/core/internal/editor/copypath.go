@@ -62,7 +62,7 @@ func (a *State) activePath() string {
 // shows what was copied.
 func (a *State) copyPath(p string, abs bool) {
 	if p == "" {
-		a.Status.Fail(msg.Err("app.nopathfile"))
+		a.status.Fail(msg.Err("app.nopathfile"))
 		return
 	}
 	if abs {
@@ -73,7 +73,7 @@ func (a *State) copyPath(p string, abs bool) {
 		p = a.Rel(p)
 	}
 	a.CopyText(p)
-	a.Status.Info("app.pathcopied", p)
+	a.status.Info("app.pathcopied", p)
 }
 
 // CopyText puts s in the register of the modal editing and on the user's clipboard (the
@@ -85,6 +85,6 @@ func (a *State) CopyText(s string) {
 
 // copyOnly is CopyText for a text that the history of yanks has already.
 func (a *State) copyOnly(s string) {
-	a.EditKeys.Register = s
+	a.editKeys.Register = s
 	a.port.WriteClipboard(s)
 }

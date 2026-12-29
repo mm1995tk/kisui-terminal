@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -59,7 +60,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 	}
 	diff := func(t *testing.T, s *Session) {
 		s.apply(s.core.ToggleGitDiff)
-		until(t, s, func() bool { return !s.core.Gd.Loading })
+		until(t, s, func() bool { return !inside(s).Gd.Loading })
 	}
 	for seed, c := range []struct {
 		name, file string
@@ -81,7 +82,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")
-			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(s.core.Root, "p.png")); return nil })
+			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "p.png")); return nil })
 		}, texts: []string{"0.text", "1.text"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -487,7 +488,7 @@ func TestDiscardAsked(t *testing.T) {
 	file := filepath.Join(dir, "a.txt")
 	for _, end := range []string{`{"t":"discardAsked","on":false}`, `{"t":"attach"}`} {
 		s := newTestSession(t, dir, file)
-		s.core.Cfg.Editor.AutoSaveDelay = time.Millisecond
+		inside(s).Cfg.Editor.AutoSaveDelay = time.Millisecond
 		saved := func(within time.Duration) bool {
 			over := time.After(within)
 			for s.core.Unsaved() {
@@ -510,3 +511,6 @@ func TestDiscardAsked(t *testing.T) {
 		}
 	}
 }
+
+// inside is the parts of the core of s, which a test sets and looks at.
+func inside(s *Session) coretest.Parts { return coretest.Inside(s.core) }

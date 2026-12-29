@@ -39,30 +39,30 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	untrusted(t)
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
-	if !a.Trust.Restricted || a.Trust.Ask == nil {
-		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
+	if !a.trust.Restricted || a.trust.Ask == nil {
+		t.Fatalf("restricted = %v, asked = %v", a.trust.Restricted, a.trust.Ask != nil)
 	}
-	if a.Cfg.Editor.LineNumber != "absolute" {
+	if a.cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("the project settings were read")
 	}
 	if a.StatusOf().Restricted.IsZero() {
 		t.Fatal("the status line does not say restricted mode")
 	}
 	pressKeys(a, "k") // the question has the keys
-	if a.Trust.Ask == nil || a.Trust.Ask.Sel != trust.ChoiceParent {
+	if a.trust.Ask == nil || a.trust.Ask.Sel != trust.ChoiceParent {
 		t.Fatal("k did not move to the answer above")
 	}
 	pressKeys(a, "k", "enter")
-	if a.Trust.Restricted || a.Trust.Ask != nil {
+	if a.trust.Restricted || a.trust.Ask != nil {
 		t.Fatal("still restricted after Trust")
 	}
-	if a.Cfg.Editor.LineNumber != "relative" {
+	if a.cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the project settings were not read after Trust")
 	}
 	if !trust.IsTrusted(a.build().Config, dir) {
 		t.Fatal("the answer was not kept")
 	}
-	if b := newCoreAt(dir, ""); b.Trust.Restricted || b.Trust.Ask != nil {
+	if b := newCoreAt(dir, ""); b.trust.Restricted || b.trust.Ask != nil {
 		t.Fatal("a trusted folder asks again")
 	}
 }
@@ -72,15 +72,15 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	dir := projectWithConfig(t)
 	a := newCoreAt(dir, "")
 	pressKeys(a, "enter") // right away: Don't trust is picked at first
-	if !a.Trust.Restricted || a.Trust.Ask != nil {
-		t.Fatalf("restricted = %v, asked = %v", a.Trust.Restricted, a.Trust.Ask != nil)
+	if !a.trust.Restricted || a.trust.Ask != nil {
+		t.Fatalf("restricted = %v, asked = %v", a.trust.Restricted, a.trust.Ask != nil)
 	}
 	// :config-reload keeps the project settings out too
 	a.ExecCommand("config-reload")
-	if a.Cfg.Editor.LineNumber != "absolute" {
+	if a.cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("config-reload read the project settings")
 	}
-	if b := newCoreAt(dir, ""); b.Trust.Ask == nil {
+	if b := newCoreAt(dir, ""); b.trust.Ask == nil {
 		t.Fatal("not asked the next time")
 	}
 }
@@ -94,8 +94,8 @@ func TestSingleFileModeDoesNotAsk(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !a.Trust.Restricted || a.Trust.Ask != nil || a.Cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
+	if !a.trust.Restricted || a.trust.Ask != nil || a.cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted, a.trust.Ask != nil, a.cfg.Editor.LineNumber)
 	}
 }
 
@@ -107,15 +107,15 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
 	a := newCoreAt(dir, "")
 	pressKeys(a, "j", "enter")
-	if got := a.Search.In[search.FExclude].Value(); got != "vendor/**" {
+	if got := a.search.In[search.FExclude].Value(); got != "vendor/**" {
 		t.Fatalf("exclude = %q", got)
 	}
 	bad := projectWithConfig(t)
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
 	b := newCoreAt(bad, "")
 	pressKeys(b, "j", "enter")
-	if !b.Status.Err || !strings.Contains(b.text(b.Status.Msg), "config.toml") {
-		t.Fatalf("msg = %q, err = %v", b.text(b.Status.Msg), b.Status.Err)
+	if !b.status.Err || !strings.Contains(b.text(b.status.Msg), "config.toml") {
+		t.Fatalf("msg = %q, err = %v", b.text(b.status.Msg), b.status.Err)
 	}
 }
 
@@ -144,7 +144,7 @@ func TestUntrustedFolderIsGuarded(t *testing.T) {
 	git("commit", "-qm", "init")
 	a := newCoreAt(root, "")
 	defer a.Close()
-	if a.Trust.Restricted || a.Trust.Ask != nil {
+	if a.trust.Restricted || a.trust.Ask != nil {
 		t.Fatal("asked for a folder with nothing to restrict")
 	}
 	// what the check did not see: a hook put there after it looked
@@ -176,11 +176,11 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a.ExecCommand("config-reload")
-	if !a.Trust.Restricted || a.Trust.Ask == nil || a.Cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Trust.Restricted, a.Trust.Ask != nil, a.Cfg.Editor.LineNumber)
+	if !a.trust.Restricted || a.trust.Ask == nil || a.cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted, a.trust.Ask != nil, a.cfg.Editor.LineNumber)
 	}
 	pressKeys(a, "j", "enter")
-	if a.Trust.Restricted || a.Cfg.Editor.LineNumber != "relative" {
+	if a.trust.Restricted || a.cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
 	}
 }
@@ -192,11 +192,11 @@ func TestTrustCommandAsks(t *testing.T) {
 	a := newCoreAt(dir, "")
 	defer a.Close()
 	a.ExecCommand("trust")
-	if a.Trust.Ask == nil {
+	if a.trust.Ask == nil {
 		t.Fatal("not asked")
 	}
 	pressKeys(a, "esc")
-	if !a.Trust.Restricted || a.StatusOf().Restricted.IsZero() {
+	if !a.trust.Restricted || a.StatusOf().Restricted.IsZero() {
 		t.Fatal("Don't trust did not go into restricted mode")
 	}
 	if _, err := extcmd.Run(dir, nil, "git", "stash"); !errors.Is(err, extcmd.ErrRestricted) {
@@ -204,11 +204,11 @@ func TestTrustCommandAsks(t *testing.T) {
 	}
 	a.ExecCommand("trust")
 	pressKeys(a, "j", "enter")
-	if !trust.IsTrusted(a.build().Config, dir) || a.Trust.Restricted {
+	if !trust.IsTrusted(a.build().Config, dir) || a.trust.Restricted {
 		t.Fatal("not trusted")
 	}
 	a.ExecCommand("trust")
-	if a.Trust.Ask != nil {
+	if a.trust.Ask != nil {
 		t.Fatal("asked for a trusted folder")
 	}
 }
@@ -220,14 +220,14 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	defer a.Close()
-	if a.Trust.Ask == nil {
+	if a.trust.Ask == nil {
 		t.Fatal("not asked")
 	}
 	// insert mode, as with a key bound to :trust in [keys.insert]
-	q := a.Trust.Ask
-	a.Trust.Ask = nil
+	q := a.trust.Ask
+	a.trust.Ask = nil
 	pressKeys(a, "i")
-	a.Trust.Ask = q
+	a.trust.Ask = q
 	a.HandlePaste(keys.Paste{Content: "x"})
 	if got := a.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)
@@ -250,22 +250,22 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 	}
 	a := open("[search]\nexclude = [\"*.log\"]\n")
 	pressKeys(a, "j", "enter")
-	if a.Status.Msg.Key != "trust.trusted" || a.Status.Msg.Args[0] != a.Root || a.Status.Err {
-		t.Errorf("trusted: status %+v", a.Status)
+	if a.status.Msg.Key != "trust.trusted" || a.status.Msg.Args[0] != a.root || a.status.Err {
+		t.Errorf("trusted: status %+v", a.status)
 	}
-	if got := a.Search.In[search.FExclude].Value(); got != "*.log" {
+	if got := a.search.In[search.FExclude].Value(); got != "*.log" {
 		t.Errorf("the search excludes %q", got)
 	}
 	a.ExecCommand("trust")
-	if a.Status.Msg.Key != "trust.already" || a.Status.Err || a.Trust.Ask != nil {
-		t.Errorf("trust again: status %+v", a.Status)
+	if a.status.Msg.Key != "trust.already" || a.status.Err || a.trust.Ask != nil {
+		t.Errorf("trust again: status %+v", a.status)
 	}
 
 	// a mistake in the project's settings is not hidden by the answer
 	a = open("[search]\nexclude = 1\n")
 	pressKeys(a, "j", "enter")
-	if a.Status.Msg.Key != "config.err.reload" || !a.Status.Err || a.Trust.Restricted {
-		t.Errorf("with a mistake: status %+v", a.Status)
+	if a.status.Msg.Key != "config.err.reload" || !a.status.Err || a.trust.Restricted {
+		t.Errorf("with a mistake: status %+v", a.status)
 	}
 
 	// nor is an answer that could not be kept
@@ -276,7 +276,7 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 	}
 	t.Setenv("XDG_STATE_HOME", file)
 	pressKeys(a, "j", "enter")
-	if a.Status.Msg.Key != "trust.err.save" || !a.Status.Err || a.Trust.Restricted {
-		t.Errorf("not kept: status %+v", a.Status)
+	if a.status.Msg.Key != "trust.err.save" || !a.status.Err || a.trust.Restricted {
+		t.Errorf("not kept: status %+v", a.status)
 	}
 }

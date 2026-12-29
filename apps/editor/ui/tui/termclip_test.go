@@ -27,25 +27,25 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;5pel5pys6Kqe\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if a.core.EditKeys.Register != "日本語" {
-		t.Fatalf("clipboard = %q, want 日本語", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "日本語" {
+		t.Fatalf("clipboard = %q, want 日本語", inside(a).EditKeys.Register)
 	}
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
 	}
-	if a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "3 文字") {
-		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", a.core.Status.Msg, a.core.Status.Err)
+	if inside(a).Status.Err || !strings.Contains(tr(inside(a).Status.Msg), "3 文字") {
+		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", inside(a).Status.Msg, inside(a).Status.Err)
 	}
 }
 
 func TestTerminalOSC52TooLarge(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if a.core.EditKeys.Register != "keep" || !a.core.Status.Err {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", a.core.EditKeys.Register, a.core.Status.Msg, a.core.Status.Err)
+	if inside(a).EditKeys.Register != "keep" || !inside(a).Status.Err {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err)
 	}
 }
 
@@ -91,14 +91,14 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if want := "world\n日本"; a.core.EditKeys.Register != want {
-		t.Fatalf("clipboard = %q, want %q", a.core.EditKeys.Register, want)
+	if want := "world\n日本"; inside(a).EditKeys.Register != want {
+		t.Fatalf("clipboard = %q, want %q", inside(a).EditKeys.Register, want)
 	}
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if a.core.Focus != core.FocusTerminal || !strings.Contains(tr(a.core.Status.Msg), "8 文字") {
-		t.Fatalf("focus = %v msg = %q", a.core.Focus, a.core.Status.Msg)
+	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(tr(inside(a).Status.Msg), "8 文字") {
+		t.Fatalf("focus = %v msg = %q", *inside(a).Focus, inside(a).Status.Msg)
 	}
 	if !a.term.Selected() {
 		t.Fatal("selection should stay drawn after the release")
@@ -122,7 +122,7 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab, _ := addTermTab(a)
 	a.View()
 	tab.Write([]byte("hello"))
-	a.core.EditKeys.Register = "keep"
+	inside(a).EditKeys.Register = "keep"
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, mouse.Event{
 		Action: mouse.Press,
@@ -146,8 +146,8 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.EditKeys.Register != "keep" || a.term.Selected() {
-		t.Fatalf("clipboard = %q selected = %v; a click should not copy", a.core.EditKeys.Register, a.term.Selected())
+	if inside(a).EditKeys.Register != "keep" || a.term.Selected() {
+		t.Fatalf("clipboard = %q selected = %v; a click should not copy", inside(a).EditKeys.Register, a.term.Selected())
 	}
 }
 
@@ -193,7 +193,7 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.EditKeys.Register != "abc" || a.term.Grabbed() {
-		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", a.core.EditKeys.Register, a.term.Grabbed())
+	if inside(a).EditKeys.Register != "abc" || a.term.Grabbed() {
+		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", inside(a).EditKeys.Register, a.term.Grabbed())
 	}
 }

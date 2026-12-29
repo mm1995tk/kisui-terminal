@@ -30,8 +30,8 @@ func TestOpenURLRunsOpener(t *testing.T) {
 
 	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
-	if opened != "https://a.example" || a.core.Status.Err {
-		t.Fatalf("opened %q err %v", opened, a.core.Status.Err)
+	if opened != "https://a.example" || inside(a).Status.Err {
+		t.Fatalf("opened %q err %v", opened, inside(a).Status.Err)
 	}
 }
 
@@ -46,8 +46,8 @@ func TestOpenURLOpenerFailureShown(t *testing.T) {
 
 	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
-	if !a.core.Status.Err {
-		t.Fatalf("opener failure must be shown as error, msg %q", a.core.Status.Msg)
+	if !inside(a).Status.Err {
+		t.Fatalf("opener failure must be shown as error, msg %q", inside(a).Status.Msg)
 	}
 }
 
@@ -62,8 +62,8 @@ func TestOpenURLOverSSHNotOpened(t *testing.T) {
 
 	a.OpenURL(core.URLToOpen{URL: "https://a.example", CopyIfNot: false})
 	runLater(a)
-	if !a.core.Status.Err {
-		t.Fatalf("expected an error, msg %q", a.core.Status.Msg)
+	if !inside(a).Status.Err {
+		t.Fatalf("expected an error, msg %q", inside(a).Status.Msg)
 	}
 }
 

@@ -9,11 +9,11 @@ import (
 
 func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	ps := writeFiles(t, a.core.Root, "b.txt")
-	a.core.Explorer.Refresh()
-	a.core.Explorer.Reveal(ps[0])
+	ps := writeFiles(t, *inside(a).Root, "b.txt")
+	inside(a).Explorer.Refresh()
+	inside(a).Explorer.Reveal(ps[0])
 	l := a.layout()
-	y := l.top + 1 + a.core.Explorer.Sel - a.core.Explorer.Scroll
+	y := l.top + 1 + inside(a).Explorer.Sel - inside(a).Explorer.Scroll
 	click := func() {
 		// the adapter counts the presses (App.clicks), not the core
 		a.HandleMouse(a.locate(2, y, mouse.Event{
@@ -40,11 +40,11 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 		}))
 	}
 	click()
-	if len(a.core.Tabs.All()) != 2 || !a.core.Tabs.All()[1].Transient || a.core.Focus != core.FocusExplorer {
-		t.Fatalf("click: tabs = %d focus = %v", len(a.core.Tabs.All()), a.core.Focus)
+	if len(inside(a).Tabs.All()) != 2 || !inside(a).Tabs.All()[1].Transient || *inside(a).Focus != core.FocusExplorer {
+		t.Fatalf("click: tabs = %d focus = %v", len(inside(a).Tabs.All()), *inside(a).Focus)
 	}
 	click()
-	if len(a.core.Tabs.All()) != 2 || a.core.Tabs.All()[1].Transient || a.core.Focus != core.FocusEditor {
-		t.Fatalf("double click: tabs = %d focus = %v", len(a.core.Tabs.All()), a.core.Focus)
+	if len(inside(a).Tabs.All()) != 2 || inside(a).Tabs.All()[1].Transient || *inside(a).Focus != core.FocusEditor {
+		t.Fatalf("double click: tabs = %d focus = %v", len(inside(a).Tabs.All()), *inside(a).Focus)
 	}
 }

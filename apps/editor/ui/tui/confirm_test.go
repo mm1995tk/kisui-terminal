@@ -28,19 +28,19 @@ func TestAnswersOfAQuestion(t *testing.T) {
 		a.core.CloseTab(false)
 		x, y := at("n Keep editing")
 		pressAt(a, x-1, y) // between the two
-		if a.core.Confirm == nil {
+		if *inside(a).Confirm == nil {
 			t.Fatal("answered by a press beside the answers")
 		}
-		if pressAt(a, x, y); a.core.Confirm != nil || a.core.CurText() == nil {
-			t.Fatalf("a press on n: asked %v, file %v", a.core.Confirm, a.core.CurText())
+		if pressAt(a, x, y); *inside(a).Confirm != nil || a.core.CurText() == nil {
+			t.Fatalf("a press on n: asked %v, file %v", *inside(a).Confirm, a.core.CurText())
 		}
 		if strings.Contains(ansi.Strip(a.render()), "Keep editing") {
 			t.Error("the answers stay")
 		}
 		a.core.CloseTab(false)
 		x, y = at("y Discard and close")
-		if pressAt(a, x+len("y Discard"), y); a.core.Confirm != nil || a.core.CurText() != nil {
-			t.Errorf("a press on y: asked %v, file %v", a.core.Confirm, a.core.CurText())
+		if pressAt(a, x+len("y Discard"), y); *inside(a).Confirm != nil || a.core.CurText() != nil {
+			t.Errorf("a press on y: asked %v, file %v", *inside(a).Confirm, a.core.CurText())
 		}
 	}
 }
@@ -49,11 +49,11 @@ func TestAnswersOfAQuestion(t *testing.T) {
 func TestAnswerOverThePalette(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.CurText().Buf.Insert("x")
-	a.core.Pal.Show(a.core.Root, "")
+	inside(a).Pal.Show(*inside(a).Root, "")
 	a.core.AskQuit()
 	b := boxOf(t, a, core.PopupConfirm)
 	n := strings.Index(ansi.Strip(b.Rows[0]), "n Keep")
-	if pressAt(a, b.X+n, b.Y); !a.core.Pal.Open {
+	if pressAt(a, b.X+n, b.Y); !inside(a).Pal.Open {
 		t.Error("the press went to the palette")
 	}
 	if len(a.core.Popups(a.room(a.layout()))) != 1 {

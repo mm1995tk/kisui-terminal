@@ -45,26 +45,26 @@ func fadeOf(t *testing.T, effs []core.Effect) core.Event {
 // the relative path as :copy-rel does, and the icon shows the copy until the timer fires.
 func TestTitleCopyIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.Cfg.Editor.FileIcons = true
+	inside(a).Cfg.Editor.FileIcons = true
 	l := a.layout()
 	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, " "+core.GlyphCopy+" a.txt") || ansi.StringWidth(row) != l.rightW {
 		t.Fatalf("title %q", row)
 	}
-	a.core.EditKeys.Register = ""
+	inside(a).EditKeys.Register = ""
 	pressAt(a, l.rightX+l.rightW-2, l.top) // the right end: neither
-	if a.core.EditKeys.Register != "" {
-		t.Fatalf("copied %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "" {
+		t.Fatalf("copied %q", inside(a).EditKeys.Register)
 	}
 	pressAt(a, l.rightX+4, l.top) // on the name
-	if a.core.EditKeys.Register != "a.txt" {
-		t.Fatalf("a press on the name: clipboard %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "a.txt" {
+		t.Fatalf("a press on the name: clipboard %q", inside(a).EditKeys.Register)
 	}
 	a.core.HandleEvent(fadeOf(t, pressAt(a, l.rightX+4, l.top)))
-	a.core.EditKeys.Register = ""
+	inside(a).EditKeys.Register = ""
 	fade := fadeOf(t, pressAt(a, l.rightX+1, l.top))
-	if a.core.EditKeys.Register != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "a.txt" {
+		t.Fatalf("clipboard %q", inside(a).EditKeys.Register)
 	}
 	if got, want := ansi.Strip(a.renderStatus()), fmt.Sprintf(i18n.T("app.pathcopied"), "a.txt"); !strings.Contains(got, want) {
 		t.Fatalf("status %q lacks %q", got, want)
@@ -89,7 +89,7 @@ func TestTitleCopyIcon(t *testing.T) {
 // :copy-rel (Space b y) shows the copy on the icon too.
 func TestCopyRelShowsOnTheIcon(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.Cfg.Editor.FileIcons = true
+	inside(a).Cfg.Editor.FileIcons = true
 	fadeOf(t, a.core.ExecCommand("copy-rel"))
 	if row := ansi.Strip(a.renderTitle(a.core.Cur(), 40)); !strings.HasPrefix(row, " "+core.GlyphCopied) {
 		t.Fatalf("title %q", row)
@@ -100,7 +100,7 @@ func TestCopyRelShowsOnTheIcon(t *testing.T) {
 // path does not move when it changes.
 func TestTitleCopyWord(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.Cfg.Editor.FileIcons = false
+	inside(a).Cfg.Editor.FileIcons = false
 	l := a.layout()
 	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, i18n.T("title.copy")) {
@@ -108,8 +108,8 @@ func TestTitleCopyWord(t *testing.T) {
 	}
 	at := strings.Index(row, "a.txt")
 	pressAt(a, l.rightX+2, l.top)
-	if a.core.EditKeys.Register != "a.txt" {
-		t.Fatalf("clipboard %q", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "a.txt" {
+		t.Fatalf("clipboard %q", inside(a).EditKeys.Register)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
 	if !strings.HasPrefix(row, i18n.T("title.copied")) || strings.Index(row, "a.txt") != at {
@@ -122,19 +122,19 @@ func TestTitleCopyWord(t *testing.T) {
 func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 	for _, icons := range []bool{true, false} {
 		a := newTestApp(t, "one\n")
-		a.core.Cfg.Editor.FileIcons = icons
+		inside(a).Cfg.Editor.FileIcons = icons
 		a.core.Cur().Buf.Path = ""
 		if bw := buttonWidth(a.titleBar(a.core.Cur()), 40); bw != 0 {
 			t.Fatalf("icons=%v: no path but the button is %d wide", icons, bw)
 		}
 		l := a.layout()
 		pressAt(a, l.rightX+1, l.top)
-		if a.core.EditKeys.Register != "" {
-			t.Fatalf("copied %q", a.core.EditKeys.Register)
+		if inside(a).EditKeys.Register != "" {
+			t.Fatalf("copied %q", inside(a).EditKeys.Register)
 		}
 
 		b := newTestApp(t, "one\n")
-		b.core.Cfg.Editor.FileIcons = icons
+		inside(b).Cfg.Editor.FileIcons = icons
 		title := b.titleBar(b.core.Cur())
 		icon, name := ansi.StringWidth(title.Left[0].Text), ansi.StringWidth(title.Left[1].Text)
 		narrow := icon + draw.ButtonRoom
@@ -159,34 +159,34 @@ func TestTitleCopyIconAbsentAndNarrow(t *testing.T) {
 // before the name too, and a press outside the two still switches the split.
 func TestDiffHeaderCopyIcon(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.core.Cfg.Editor.FileIcons = true
+	inside(a).Cfg.Editor.FileIcons = true
 	l := a.layout()
 	head := ansi.Strip(diffHeader(a, l))
 	if !strings.HasPrefix(head, " "+core.GlyphCopy+" ") {
 		t.Fatalf("header %q", head)
 	}
-	split := a.core.Gd.Split
+	split := inside(a).Gd.Split
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, "+")]), l.top) // on the count of the added lines
-	if a.core.Gd.Split == split {
+	if inside(a).Gd.Split == split {
 		t.Fatal("a press outside the icon and the name must switch the split")
 	}
-	split = a.core.Gd.Split
-	a.core.EditKeys.Register = ""
+	split = inside(a).Gd.Split
+	inside(a).EditKeys.Register = ""
 	for _, x := range []int{1, 6} { // on the icon, on the name
-		a.core.EditKeys.Register = ""
+		inside(a).EditKeys.Register = ""
 		pressAt(a, l.rightX+x, l.top)
-		if a.core.EditKeys.Register == "" || a.core.Gd.Split != split {
-			t.Fatalf("at %d: clipboard %q split %v", x, a.core.EditKeys.Register, a.core.Gd.Split)
+		if inside(a).EditKeys.Register == "" || inside(a).Gd.Split != split {
+			t.Fatalf("at %d: clipboard %q split %v", x, inside(a).EditKeys.Register, inside(a).Gd.Split)
 		}
 	}
 	head = ansi.Strip(diffHeader(a, l))
 	if !strings.HasPrefix(head, " "+core.GlyphCopied+" ") {
 		t.Fatalf("header after the copy %q", head)
 	}
-	a.core.EditKeys.Register = ""
+	inside(a).EditKeys.Register = ""
 	hint := splitToggle()
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
-	if a.core.Gd.Split == split || a.core.EditKeys.Register != "" {
+	if inside(a).Gd.Split == split || inside(a).EditKeys.Register != "" {
 		t.Fatal("a press on the hint must switch the split only")
 	}
 }
@@ -196,7 +196,7 @@ func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	hw := ansi.StringWidth(splitToggle()) + 1
 	for _, icons := range []bool{true, false} {
-		a.core.Cfg.Editor.FileIcons = icons
+		inside(a).Cfg.Editor.FileIcons = icons
 		head := a.titleBar(a.core.CurText())
 		for w := hw; w < hw+draw.ButtonRoom+ansi.StringWidth(i18n.T("title.copied")); w++ {
 			if got := ansi.StringWidth(draw.Bar(head, w)); got != w {

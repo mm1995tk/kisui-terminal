@@ -18,29 +18,29 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 
 	t.Run("insert mode keeps editor focus", func(t *testing.T) {
 		a := newTestApp(t, "hello")
-		a.core.Focus = core.FocusEditor
-		a.core.EditKeys.Mode = core.ModeInsert
+		*inside(a).Focus = core.FocusEditor
+		inside(a).EditKeys.Mode = core.ModeInsert
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || a.core.Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
+		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
 		}
 	})
 
 	t.Run("normal mode does not toggle the terminal", func(t *testing.T) {
 		a := newTestApp(t, "hello")
-		a.core.Focus = core.FocusEditor
-		a.core.EditKeys.Mode = core.ModeNormal
+		*inside(a).Focus = core.FocusEditor
+		inside(a).EditKeys.Mode = core.ModeNormal
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || a.core.Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
+		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
 		}
 	})
 }
 
 func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello")
-	a.core.Tabs.CloseAllBut(nil)
-	a.core.Focus = core.FocusEditor
+	inside(a).Tabs.CloseAllBut(nil)
+	*inside(a).Focus = core.FocusEditor
 	a.Update(core.Key{
 		Code:        KeySpace,
 		Mod:         core.ModCtrl,
@@ -49,7 +49,7 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if a.areas.showTerm || a.core.Focus != core.FocusEditor {
-		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
+	if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
+		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
 	}
 }

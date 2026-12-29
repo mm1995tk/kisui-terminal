@@ -17,7 +17,7 @@ import (
 // are switched, a line about the search, the lines found beside the file of the
 // selected one, and the keys.
 func (a *State) searchPopup() (p view.Popup, ok bool) {
-	s := a.Search
+	s := a.search
 	if !s.Open {
 		return p, false
 	}
@@ -47,7 +47,7 @@ const (
 
 // pressSearch is a press on the item row of the list at list of the window.
 func (a *State) pressSearch(list, row int) []Effect {
-	s := a.Search
+	s := a.search
 	if !s.Open {
 		return nil
 	}
@@ -86,7 +86,7 @@ func (a *State) toggleList(ar Area, on []bool, named bool) view.List {
 
 // searchStatus is what the search window says about its search.
 func (a *State) searchStatus() style.Span {
-	s := a.Search
+	s := a.search
 	switch {
 	case s.Res.Err != nil:
 		return view.Say(" "+cells.Visible(FirstLine(s.Res.Err.Error())), style.StyleError)
@@ -115,7 +115,7 @@ const hitRoom = 1000
 // space it begins with, and its mark says that it is selected (">") or left out
 // of the replacement ("x").
 func (a *State) searchHits() view.List {
-	s := a.Search
+	s := a.search
 	hits := s.Res.Hits
 	top := min(s.Scroll, len(hits))
 	shown := hits[top:min(len(hits), top+a.SearchGeom().BodyH)]
@@ -162,12 +162,12 @@ func aboutHit(path string, line int) *view.About {
 // searchFile is the file of the selected line, around it, and under it what the
 // replacement makes of it. With no line selected it has none.
 func (a *State) searchFile() view.Text {
-	hit := a.Search.Cur()
+	hit := a.search.Cur()
 	if hit == nil {
 		return readText("", nil, 0, 0, 0, 0)
 	}
-	file := a.Search.View // read by fitSearch
-	replaced := a.Search.In[search.FRepl].Value() != "" && hit.New != hit.Line
+	file := a.search.View // read by fitSearch
+	replaced := a.search.In[search.FRepl].Value() != "" && hit.New != hit.Line
 	rows := max(1, a.SearchGeom().BodyH-2) // the heading and the space under it
 	if replaced {
 		rows = max(1, rows-2)

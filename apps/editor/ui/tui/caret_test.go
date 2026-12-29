@@ -25,7 +25,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	}
 	keys(a, "esc")
 
-	a.core.Focus = core.FocusExplorer
+	*inside(a).Focus = core.FocusExplorer
 	if _, _, ok := a.caretPos(l); ok {
 		t.Error("explorer focused: want no caret")
 	}
@@ -37,9 +37,9 @@ func TestCaretInSearchFields(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	a.core.OpenSearch(core.FQuery)
 	for f, text := range [core.NumFields]string{"日本語", "置換後", "含める", "除外す"} {
-		a.core.Search.FocusField(f)
-		a.core.Search.In[f].SetValue(text)
-		a.core.Search.In[f].CursorEnd()
+		inside(a).Search.FocusField(f)
+		inside(a).Search.In[f].SetValue(text)
+		inside(a).Search.In[f].CursorEnd()
 		rows := strings.Split(a.render(), "\n")
 		x, y, ok := a.caretPos(a.layout())
 		if !ok || y >= len(rows) {
@@ -76,15 +76,15 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 		}
 	}
 
-	a.core.Pal.Show(a.core.Root, "")
-	a.core.Pal.Input.SetValue("日本語")
-	a.core.Pal.Input.CursorEnd()
+	inside(a).Pal.Show(*inside(a).Root, "")
+	inside(a).Pal.Input.SetValue("日本語")
+	inside(a).Pal.Input.CursorEnd()
 	check("palette", "日本語")
-	a.core.Pal.Open = false
+	inside(a).Pal.Open = false
 
 	a.core.OpenFind(a.core.Cur(), false)
-	a.core.Find.Input.SetValue("日本語")
-	a.core.Find.Input.CursorEnd()
+	inside(a).Find.Input.SetValue("日本語")
+	inside(a).Find.Input.CursorEnd()
 	check("find", "日本語")
 }
 
@@ -132,7 +132,7 @@ func TestRestPos(t *testing.T) {
 
 	// The first screen: no file open.
 	a.core.CloseTab(true)
-	a.core.Focus = core.FocusEditor
+	*inside(a).Focus = core.FocusEditor
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")
 	}
@@ -145,13 +145,13 @@ func TestRestPos(t *testing.T) {
 	}
 
 	// The tree: the selected row.
-	a.core.Focus = core.FocusExplorer
-	a.core.Explorer.Sel = min(1, len(a.core.Explorer.Flat)-1)
+	*inside(a).Focus = core.FocusExplorer
+	inside(a).Explorer.Sel = min(1, len(inside(a).Explorer.Flat)-1)
 	x, y, ok = a.restPos(l)
 	if !ok {
 		t.Fatal("explorer: no rest position")
 	}
-	if want := l.top + 1 + a.core.Explorer.Sel - a.core.Explorer.Scroll; y != want {
+	if want := l.top + 1 + inside(a).Explorer.Sel - inside(a).Explorer.Scroll; y != want {
 		t.Errorf("explorer: rest y = %d, want %d", y, want)
 	}
 	if x >= l.sideW {

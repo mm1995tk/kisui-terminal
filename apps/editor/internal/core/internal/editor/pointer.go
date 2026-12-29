@@ -77,8 +77,8 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	switch {
 	case onText && word:
 		a.SelectWordAtPointer()
-		a.EditKeys.Pick(t.Buf)
-	case col >= 0 && a.EditKeys.Mode == editkeys.Insert:
+		a.editKeys.Pick(t.Buf)
+	case col >= 0 && a.editKeys.Mode == editkeys.Insert:
 		b := t.Buf
 		if left := a.DiffLeft(t); left != nil {
 			b = left.Buf
@@ -92,7 +92,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 // nil when there is none. The mark is in the first cell of the line numbers.
 func (a *State) threadAt(t *Tab, base bool, row, col int) *prdata.Thread {
 	dv := a.DiffFor(t)
-	if dv == nil || !a.Gd.PrShown() {
+	if dv == nil || !a.gd.PrShown() {
 		return nil
 	}
 	lines := len(t.Buf.Lines)
@@ -145,7 +145,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	default:
 		b.StartDrag(line, col)
 	}
-	a.EditKeys.Pick(b)
+	a.editKeys.Pick(b)
 	a.FollowCursor()
 	return row == at && ok && col >= 0
 }
@@ -189,21 +189,21 @@ type Resting struct {
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
-	if a.PointerCard() && !r.OnCard && (!a.Cfg.Editor.MouseHover || a.hoverBlocked() || a.Focus != FocusEditor) {
-		a.Review.CloseCard()
+	if a.PointerCard() && !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
+		a.review.CloseCard()
 	}
 	return a.rest(r)
 }
 
 func (a *State) rest(r Resting) []Effect {
-	if !a.Cfg.Editor.MouseHover || a.hoverBlocked() {
+	if !a.cfg.Editor.MouseHover || a.hoverBlocked() {
 		return nil
 	}
 	t := a.CurText()
 	onText := r.OnText && t != nil
-	if a.Focus != FocusEditor { // the keys belong to something else: a popup must not open over them
-		if a.LspUI.Hover.ByPointer() {
-			a.LspUI.Hover.Close()
+	if a.focus != FocusEditor { // the keys belong to something else: a popup must not open over them
+		if a.lspUI.Hover.ByPointer() {
+			a.lspUI.Hover.Close()
 		}
 		return nil
 	}
@@ -211,15 +211,15 @@ func (a *State) rest(r Resting) []Effect {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
 			if !a.CardOnThread(th) {
 				a.ShowCard(th, t.Buf.Path, true)
-				a.LspUI.Hover.Close()
+				a.lspUI.Hover.Close()
 			}
 			return nil
 		}
 	}
 	if a.PointerCard() && !r.OnCard {
-		a.Review.CloseCard()
+		a.review.CloseCard()
 	}
-	if a.LspUI.Hover.RestedOn(r.Cell) {
+	if a.lspUI.Hover.RestedOn(r.Cell) {
 		return nil
 	}
 	var pos buffer.Pos
@@ -254,8 +254,8 @@ func (a *State) wordAt(t *Tab, row, col int) (pos buffer.Pos, word lspui.WordSpa
 // box and the review card. A UI calls it before it does what the press is on.
 func (a *State) PressElsewhere() {
 	a.LeaveFind()
-	a.Review.CloseCard()
-	a.LspUI.Hover.PointerMoved()
+	a.review.CloseCard()
+	a.lspUI.Hover.PointerMoved()
 }
 
 // Dismiss is a press outside the popup called name, which closes it if it is one
@@ -267,9 +267,9 @@ func (a *State) Dismiss(name view.PopupName) {
 	case view.PopupCompletion:
 		a.CloseCompletion()
 	case view.PopupPalette:
-		a.Pal.Close()
+		a.pal.Close()
 	case view.PopupSearch:
-		a.Search.Close()
+		a.search.Close()
 	case view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// closed with the keys
 	}
@@ -283,12 +283,12 @@ func (a *State) Dismiss(name view.PopupName) {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		if a.Completing() && a.LspUI.Comp.Select(row) {
-			return a.lspDid(a.LspUI.AcceptCompletion())
+		if a.Completing() && a.lspUI.Comp.Select(row) {
+			return a.lspDid(a.lspUI.AcceptCompletion())
 		}
 	case view.PopupPalette:
-		if a.Pal.Open {
-			return a.paletteDid(a.Pal.Choose(row))
+		if a.pal.Open {
+			return a.paletteDid(a.pal.Choose(row))
 		}
 	case view.PopupSearch:
 		return a.pressSearch(list, row)
@@ -308,15 +308,15 @@ func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 func (a *State) ScrollPopup(name view.PopupName, by int) {
 	switch name {
 	case view.PopupHover:
-		a.LspUI.Hover.ScrollBy(by)
+		a.lspUI.Hover.ScrollBy(by)
 	case view.PopupCard:
-		if a.Review.Card != nil {
-			a.Review.Card.ScrollBy(by)
+		if a.review.Card != nil {
+			a.review.Card.ScrollBy(by)
 		}
 	case view.PopupSearch:
-		a.Search.Move(by)
+		a.search.Move(by)
 	case view.PopupPalette:
-		a.Pal.yanks.scroll(by)
+		a.pal.yanks.scroll(by)
 	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
 		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// moved with the keys

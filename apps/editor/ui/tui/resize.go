@@ -107,7 +107,7 @@ func (a *App) StartResize() {
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
 func (a *App) keyBorder(_ layout, across bool) core.ResizeTarget {
 	if !across {
-		if (a.core.Focus == core.FocusExplorer || a.core.Focus == core.FocusChanges) && a.core.SideShown() && a.core.Gd.On {
+		if (a.core.Focus() == core.FocusExplorer || a.core.Focus() == core.FocusChanges) && a.core.SideShown() && a.core.DiffOn() {
 			return core.ResizeExplorer
 		}
 		return core.ResizeTerm
@@ -178,7 +178,7 @@ func (a *App) ResizeKey(key string) {
 	defer a.pushLayout()
 	if core.ResizeExitKey(key) {
 		a.areas.resizeMode = false
-		a.core.Status.Clear()
+		a.core.ClearStatus()
 		return
 	}
 	l := a.layout()
@@ -198,7 +198,7 @@ func (a *App) ResizeKey(key string) {
 	case "=":
 		a.ResetPanes()
 	}
-	a.core.Status.Info("resize.hint")
+	a.core.Info("resize.hint")
 }
 
 // resizeHit returns the border under (x, y), if any.
@@ -208,7 +208,7 @@ func (a *App) resizeHit(l layout, x, y int) core.ResizeTarget {
 		return core.ResizeSide
 	case a.areas.showTerm && y == l.panelY && x >= l.fullX:
 		return core.ResizeTerm
-	case a.core.SideShown() && a.core.Gd.On && x < l.sideW && y == l.top+a.core.ExplorerH():
+	case a.core.SideShown() && a.core.DiffOn() && x < l.sideW && y == l.top+a.core.ExplorerH():
 		return core.ResizeExplorer
 	}
 	t := a.core.CurText()

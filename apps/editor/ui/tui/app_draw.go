@@ -91,7 +91,7 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []string {
 	rows := make([]string, 0, l.editH+2)
 	rows = append(rows, draw.Bar(headOf(v), l.rightW))
-	if a.core.Find.Open {
+	if a.core.FindOpen() {
 		if current {
 			rows = append(rows, a.findBar(l))
 		} else {

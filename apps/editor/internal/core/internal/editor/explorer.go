@@ -18,32 +18,32 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 			if a.OpenFile(o.Path) {
 				effs = append(effs, a.SetFocus(FocusEditor)...)
 			} else {
-				effs = append(effs, a.explored(a.Explorer.NotOpened(o))...)
+				effs = append(effs, a.explored(a.explorer.NotOpened(o))...)
 			}
 		case explorer.Peek:
 			a.openTransient(o.Path)
 		case explorer.Focus:
 			effs = append(effs, a.SetFocus(FocusExplorer)...)
 		case explorer.Ask:
-			effs = append(effs, a.Pal.Ask(o.Question, o.Initial, func(v string) []Effect {
-				return a.explored(a.Explorer.Answered(o, v))
+			effs = append(effs, a.pal.Ask(o.Question, o.Initial, func(v string) []Effect {
+				return a.explored(a.explorer.Answered(o, v))
 			})...)
 		case explorer.Confirm:
 			yesNo := YesNo{
 				Prompt: o.Question,
 				Yes:    o.Yes,
 				No:     o.No,
-				yes:    func() []Effect { return a.explored(a.Explorer.Confirmed(o)) },
+				yes:    func() []Effect { return a.explored(a.explorer.Confirmed(o)) },
 				no:     nothing,
 
 				discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
 			}
-			a.Confirm = &yesNo
+			a.confirm = &yesNo
 		case explorer.Renamed:
 			a.MovePaths(o.From, o.To)
-			effs = append(effs, a.explored(a.Explorer.ShowRenamed(o))...)
+			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)
 		case explorer.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
@@ -54,7 +54,7 @@ func (a *State) newFile() []Effect {
 	if a.single {
 		return nil
 	}
-	return a.explored(a.Explorer.NewFileAtRoot())
+	return a.explored(a.explorer.NewFileAtRoot())
 }
 
 // IconFor is the icon of a node of the tree in the active theme.
@@ -63,7 +63,7 @@ func IconFor(n *explorer.Node) explorer.Icon { return explorer.IconFor(n, theme.
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 	key := in.String()
-	if a.EditKeys.InSpaceTree() {
+	if a.editKeys.InSpaceTree() {
 		return a.spaceKey(key)
 	}
 	effs, _ := a.areaKey(AreaTree, key)

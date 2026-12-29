@@ -55,11 +55,11 @@ func picked(t *testing.T, s *Session, w *window) string {
 
 func TestFieldStartsReadyToType(t *testing.T) {
 	s, _ := newField(t, "")
-	if s.core.EditKeys.Mode != core.ModeInsert {
+	if inside(s).EditKeys.Mode != core.ModeInsert {
 		t.Error("an empty field is not in insert mode")
 	}
 	s, w := newField(t, "select 1")
-	if s.core.EditKeys.Mode != core.ModeNormal {
+	if inside(s).EditKeys.Mode != core.ModeNormal {
 		t.Error("a field with text is not in normal mode")
 	}
 	if w.last["fieldText"] != nil {
@@ -222,11 +222,11 @@ func TestFieldCompletion(t *testing.T) {
 	press(s, "b")
 	offer(11, `[{"label":"bb"}]`)
 	press(s, "esc")
-	if got := labels(); got != "" || s.core.EditKeys.Mode != core.ModeInsert {
-		t.Errorf("the first Esc leaves %q in mode %v", got, s.core.EditKeys.Mode)
+	if got := labels(); got != "" || inside(s).EditKeys.Mode != core.ModeInsert {
+		t.Errorf("the first Esc leaves %q in mode %v", got, inside(s).EditKeys.Mode)
 	}
 	press(s, "esc")
-	if _, now := heard(t, s, w, "fieldEscaped"); now || s.core.EditKeys.Mode != core.ModeNormal {
+	if _, now := heard(t, s, w, "fieldEscaped"); now || inside(s).EditKeys.Mode != core.ModeNormal {
 		t.Error("the second Esc is not the one to normal mode")
 	}
 	press(s, "esc")
@@ -283,8 +283,8 @@ func TestFieldStaysOnItsText(t *testing.T) {
 			press(s, k)
 		}
 		press(s, "esc", "esc")
-		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(s.core.Tabs.All()) != 1 {
-			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(s.core.Tabs.All()))
+		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Tabs.All()) != 1 {
+			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Tabs.All()))
 		}
 	}
 }

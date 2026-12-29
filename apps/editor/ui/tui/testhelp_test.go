@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
 
@@ -83,20 +84,20 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.core.Gd.On = true
-	a.core.Gd.Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Gd.On = true
+	inside(a).Gd.Base = core.BaseHead
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	return a, file
 }
 
 func openNewFile(t *testing.T, a *App) *core.DiffView {
 	t.Helper()
-	for i, f := range a.core.Gd.Files {
+	for i, f := range inside(a).Gd.Files {
 		if f.Path() == "new.txt" {
-			a.core.Gd.Sel = i
+			inside(a).Gd.Sel = i
 		}
 	}
-	a.core.OpenChange(a.core.Gd.File())
+	a.core.OpenChange(inside(a).Gd.File())
 	dv := a.core.DiffFor(a.core.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
@@ -343,8 +344,8 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	}
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BasePR, pr).(core.ChangesLoadedMsg))
-	a.core.Focus = core.FocusEditor
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
+	*inside(a).Focus = core.FocusEditor
 	return a, file
 }
 
@@ -364,7 +365,7 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 func splitApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
-	ps := writeFiles(t, a.core.Root, "b.txt", "c.txt")
+	ps := writeFiles(t, *inside(a).Root, "b.txt", "c.txt")
 	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
@@ -374,9 +375,9 @@ func splitApp(t *testing.T) (*App, []string) {
 		Repeat:      false,
 	})
 	a.core.OpenFile(ps[0])
-	a.core.Tabs.Settle()
-	a.core.OpenFile(a.core.Tabs.All()[0].Path())
-	a.core.Tabs.Settle()
+	inside(a).Tabs.Settle()
+	a.core.OpenFile(inside(a).Tabs.All()[0].Path())
+	inside(a).Tabs.Settle()
 	keys(a, "space", "w", "v")
 	return a, ps
 }
@@ -388,12 +389,12 @@ func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
 	if cfg != nil {
-		a.core.Cfg = cfg
+		coretest.SetConfig(a.core, cfg)
 	}
 	for _, t := range tabs {
-		a.core.Tabs.Add(t)
+		inside(a).Tabs.Add(t)
 	}
-	a.core.Tabs.Show(tabs[0])
+	inside(a).Tabs.Show(tabs[0])
 	a.core.SetFocus(core.FocusEditor)
 	return a
 }
@@ -414,3 +415,6 @@ func testBuild() core.Build {
 		Config:  core.ConfigOptions{Sections: []core.ConfigSection{uicfg.Section}, DirSuffix: "", NoProject: false},
 	}
 }
+
+// inside is the parts of the core of a, which a test sets and looks at.
+func inside(a *App) coretest.Parts { return coretest.Inside(a.core) }

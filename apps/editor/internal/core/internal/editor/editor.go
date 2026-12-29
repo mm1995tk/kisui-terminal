@@ -190,7 +190,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		point = &[2]int{s, e}
 	}
 	cursor := style.StyleCursor
-	switch a.EditKeys.Mode {
+	switch a.editKeys.Mode {
 	case editkeys.Insert:
 		cursor = style.StyleModeInsert
 	case editkeys.Select:
@@ -204,7 +204,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := a.EditKeys.CursorCell(t.Buf, anchor, r.Cur)
+		c := a.editKeys.CursorCell(t.Buf, anchor, r.Cur)
 		sel := [2]buffer.Pos{c, c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}
@@ -212,14 +212,14 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
 	return EditorOpts{
-		Focused: focused && !a.Find.Open && !a.Cmd.Open,
+		Focused: focused && !a.find.Open && !a.cmd.Open,
 		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
-		cursorAt:     a.EditKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		cursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Relative:     a.relativeLineNumbers(),
-		IndentGuides: a.Cfg.Editor.IndentGuides,
+		IndentGuides: a.cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
-		diags:        a.Lsp.Diagnostics(t.Buf.Path),
+		diags:        a.lsp.Diagnostics(t.Buf.Path),
 		extras:       extras,
 		point:        point,
 		marks:        a.marksOn(t),
@@ -231,14 +231,14 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 func (a *State) editBuf(f func(b *buffer.Buffer)) {
 	if t := a.editTab(); t != nil {
 		f(t.Buf)
-		a.Follow = true
+		a.follow = true
 	}
 }
 
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
 func (a *State) typedInto() *buffer.Buffer {
-	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.EditKeys.Mode == editkeys.Insert {
+	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode == editkeys.Insert {
 		return t.Buf
 	}
 	return nil
@@ -247,6 +247,6 @@ func (a *State) typedInto() *buffer.Buffer {
 func (a *State) toggleComment(t *Tab) {
 	if t.IsText() {
 		t.Buf.ToggleComment(syntax.CommentPrefix(a.syntaxName(t)))
-		a.Follow = true
+		a.follow = true
 	}
 }

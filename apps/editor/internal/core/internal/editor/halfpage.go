@@ -41,7 +41,7 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 		return false
 	}
 	b.ScrollRow = Clamp(b.ScrollRow+o.Dir, 0, a.maxScrollRowOf(t, b))
-	a.Follow = true
+	a.follow = true
 	return true
 }
 
@@ -50,8 +50,8 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
-	return a.EditKeys.Mode != editkeys.Insert && a.Focus == FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.Proposals.Len() == 0 && a.Agent.Context == nil && a.Review.Composer == nil
+	return a.editKeys.Mode != editkeys.Insert && a.focus == FocusEditor && a.CurText() != nil &&
+		!a.overlayOpen() && !a.cmd.Open && !a.find.Open && a.proposals.Len() == 0 && a.agent.Context == nil && a.review.Composer == nil
 }
 
 // scrollKeepCursor scrolls the view by n lines (Ctrl+Alt+D / Ctrl+Alt+U) and
@@ -79,6 +79,6 @@ func (a *State) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool
 	if row != b.Cur.Row {
 		b.MoveLines(row-b.Cur.Row, ext)
 	}
-	a.Follow = false // the view must not be pulled back to the cursor
+	a.follow = false // the view must not be pulled back to the cursor
 	return moved
 }

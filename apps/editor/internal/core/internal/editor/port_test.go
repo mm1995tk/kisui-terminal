@@ -24,14 +24,14 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	t.Setenv("PATH", bin)
 
 	a.CopyText("hello")
-	if f.clip != "hello" || a.EditKeys.Register != "hello" {
-		t.Fatalf("clip %q, register %q", f.clip, a.EditKeys.Register)
+	if f.clip != "hello" || a.editKeys.Register != "hello" {
+		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register)
 	}
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
-	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.Status.Err {
-		t.Fatalf("url %v err %v", f.urls, a.Status.Err)
+	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.status.Err {
+		t.Fatalf("url %v err %v", f.urls, a.status.Err)
 	}
 	if ran, _ := filepath.Glob(filepath.Join(bin, "*.ran")); len(ran) != 0 {
 		t.Fatalf("opened in the core: %v", ran)
@@ -42,16 +42,16 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: nil})
-	if a.Status.Err || a.Status.Msg.IsZero() {
-		t.Fatalf("opened: msg %q err %v", a.Status.Msg, a.Status.Err)
+	if a.status.Err || a.status.Msg.IsZero() {
+		t.Fatalf("opened: msg %q err %v", a.status.Msg, a.status.Err)
 	}
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: errors.New("boom")})
-	if !a.Status.Err {
-		t.Fatalf("failure not shown: %q", a.Status.Msg)
+	if !a.status.Err {
+		t.Fatalf("failure not shown: %q", a.status.Msg)
 	}
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: RemoteSessionError{}})
-	if !a.Status.Err {
-		t.Fatalf("remote not shown as error: %q", a.Status.Msg)
+	if !a.status.Err {
+		t.Fatalf("remote not shown as error: %q", a.status.Msg)
 	}
 }
 
@@ -98,14 +98,14 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			}{Login: ""},
 			Host: "",
 		}
-		a.Gd.Pr = &info
+		a.gd.Pr = &info
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
 		a.Update(OpenURLResult{Asked: f.urls[0], Err: err})
-		if a.EditKeys.Register != url || a.Status.Err {
-			t.Fatalf("%s: clip %q err %v msg %q", name, a.EditKeys.Register, a.Status.Err, a.Status.Msg)
+		if a.editKeys.Register != url || a.status.Err {
+			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register, a.status.Err, a.status.Msg)
 		}
 	}
 	a := newCoreWithText(t, "x\n")
@@ -124,17 +124,17 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.Gd.Pr = &info2
+	a.gd.Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
 	f := a.port.(*testFront)
 	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
-	if a.EditKeys.Register != "" || !a.Status.Err {
-		t.Fatalf("plain open copied: clip %q err %v", a.EditKeys.Register, a.Status.Err)
+	if a.editKeys.Register != "" || !a.status.Err {
+		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register, a.status.Err)
 	}
 	a.Update(OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
-	if a.EditKeys.Register != url || a.Status.Err {
-		t.Fatalf("the pull request's answer came last: clip %q err %v", a.EditKeys.Register, a.Status.Err)
+	if a.editKeys.Register != url || a.status.Err {
+		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register, a.status.Err)
 	}
 }
 
@@ -169,8 +169,8 @@ func TestTerminalInPane(t *testing.T) {
 	f.push()
 
 	a.ToggleTerm()
-	if f.termToggled != 1 || f.term || a.Focus != FocusEditor {
-		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.Focus)
+	if f.termToggled != 1 || f.term || a.focus != FocusEditor {
+		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.focus)
 	}
 	a.ExecCommand("sh make")
 	if len(f.termRuns) != 1 || f.termRuns[0] != "make" || f.term || f.termFocused {
@@ -181,7 +181,7 @@ func TestTerminalInPane(t *testing.T) {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
 	ctxPreview := agent.Context{Text: "ctx", Scroll: 0}
-	a.Agent.Context = &ctxPreview
+	a.agent.Context = &ctxPreview
 	a.HandleContextKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
@@ -201,8 +201,8 @@ func TestOpenURLRejectsBadURL(t *testing.T) {
 		a := newCoreWithText(t, "x\n")
 		f := a.port.(*testFront)
 		a.openURL(bad)
-		if len(f.urls) != 0 || !a.Status.Err {
-			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.Status.Err)
+		if len(f.urls) != 0 || !a.status.Err {
+			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Err)
 		}
 	}
 }

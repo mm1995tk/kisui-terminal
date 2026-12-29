@@ -20,8 +20,8 @@ func NewSingle(p Port, file string, b Build) (*State, error) {
 	}
 	if !a.OpenFile(abs) {
 		m := msg.T("app.cantopen")
-		if !a.Status.Msg.IsZero() {
-			m = a.Status.Msg
+		if !a.status.Msg.IsZero() {
+			m = a.status.Msg
 		}
 		return nil, msg.ErrOf(m)
 	}

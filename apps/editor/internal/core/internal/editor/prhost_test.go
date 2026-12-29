@@ -24,30 +24,30 @@ import (
 func TestForgejoLimitsInTheEditor(t *testing.T) {
 	for _, host := range []string{"", prdata.Forgejo} {
 		a, _ := prApp(t)
-		a.Gd.Pr.Host = host
+		a.gd.Pr.Host = host
 		forgejo := host == prdata.Forgejo
 		// a line
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
-		if a.Review.Composer == nil {
-			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.Status.Msg))
+		if a.review.Composer == nil {
+			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.status.Msg))
 		}
-		a.Review.Composer = nil
+		a.review.Composer = nil
 		// a range of lines
 		pos := buffer.Pos{Row: 8, Col: 0}
 		a.CurText().Buf.Anchor = &pos
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
-		if refused := a.Review.Composer == nil && a.Status.Msg.Key == "fj.norange"; refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.Review.Composer != nil, tt(a.Status.Msg))
+		if refused := a.review.Composer == nil && a.status.Msg.Key == "fj.norange"; refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review.Composer != nil, tt(a.status.Msg))
 		}
-		a.Review.Composer, a.CurText().Buf.Anchor = nil, nil
+		a.review.Composer, a.CurText().Buf.Anchor = nil, nil
 		// a whole file
 		a.ReviewKey("C")
-		if refused := a.Review.Composer == nil && a.Status.Msg.Key == "fj.nofile"; refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.Review.Composer != nil, tt(a.Status.Msg))
+		if refused := a.review.Composer == nil && a.status.Msg.Key == "fj.nofile"; refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review.Composer != nil, tt(a.status.Msg))
 		}
-		a.Review.Composer = nil
+		a.review.Composer = nil
 		// the mark is said to be kept here
 		a.HandleEvent(viewedMsg{
 			Num:    7,
@@ -55,8 +55,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 			Viewed: true,
 			Err:    nil,
 		})
-		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.Status.Msg.Key != want {
-			t.Errorf("host %q: viewed says %s, want %s", host, a.Status.Msg.Key, want)
+		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.status.Msg.Key != want {
+			t.Errorf("host %q: viewed says %s, want %s", host, a.status.Msg.Key, want)
 		}
 	}
 }
@@ -171,11 +171,11 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 // thread of the card. The review is read again after each.
 func TestReviewGoesToTheHostOnce(t *testing.T) {
 	a, _ := prApp(t)
-	a.Root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	pr := *a.Gd.Pr
+	a.root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
+	pr := *a.gd.Pr
 	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
-	a.Gd.Pr = &pr
-	a.Review.Show(&pr)
+	a.gd.Pr = &pr
+	a.review.Show(&pr)
 	calls := fakeGlab(t, glabfake.New().Answer)
 	// posts are the runs that change something on the host since the last look
 	posts := func() []string {
@@ -189,7 +189,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		return out
 	}
 	submit := func(text string) []Effect {
-		a.Review.Composer.Ta.SetValue(text)
+		a.review.Composer.Ta.SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
 			Mod:         keys.ModCtrl,
@@ -205,10 +205,10 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
 		}
-		loads := a.Review.Seq
+		loads := a.review.Seq
 		effs = a.HandleEvent(runOf(t, effs))
-		if a.Status.Msg.Key != says || a.Status.Err || len(effs) != 1 || a.Review.Seq != loads+1 {
-			t.Errorf("%s: says %s, %d effects, load %d after %d", what, tt(a.Status.Msg), len(effs), a.Review.Seq, loads)
+		if a.status.Msg.Key != says || a.status.Err || len(effs) != 1 || a.review.Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, tt(a.status.Msg), len(effs), a.review.Seq, loads)
 		}
 	}
 	card := func(p *prdata.Thread) {
@@ -218,9 +218,9 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			ByPointer: false,
 			OnMark:    false,
 		}
-		a.Review.Card = &c
+		a.review.Card = &c
 	}
-	a.Review.Pending = []*prdata.Thread{{
+	a.review.Pending = []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
 		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
@@ -232,8 +232,8 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	}}
 	a.ReviewKey("R")
 	effs := submit("all in all")
-	if a.Status.Msg.Key != "rv.submitting" || len(posts()) != 0 {
-		t.Errorf("sent on the main loop: %s", tt(a.Status.Msg))
+	if a.status.Msg.Key != "rv.submitting" || len(posts()) != 0 {
+		t.Errorf("sent on the main loop: %s", tt(a.status.Msg))
 	}
 	done("review", effs, "rv.submitted")
 	drafts, published := 0, 0 // the body is a draft too
@@ -244,8 +244,8 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			drafts++
 		}
 	}
-	if drafts != 2 || published != 1 || len(a.Review.Pending) != 0 {
-		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(a.Review.Pending))
+	if drafts != 2 || published != 1 || len(a.review.Pending) != 0 {
+		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(a.review.Pending))
 	}
 	thread := prdata.Thread{
 		Path:     "a.go",
@@ -276,13 +276,13 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
-	a.Root, a.Repo.Branch = root, "feature"
+	a.root, a.repo.Branch = root, "feature"
 	effs := a.SpaceMode("g", "p")
-	if tt(a.Status.Msg) != "gd.findingpr()" || calls() != "" {
-		t.Errorf("asked on the main loop: %s", tt(a.Status.Msg))
+	if tt(a.status.Msg) != "gd.findingpr()" || calls() != "" {
+		t.Errorf("asked on the main loop: %s", tt(a.status.Msg))
 	}
-	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.Pal.Open || !a.Status.Msg.IsZero() {
-		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.Pal.Open, tt(a.Status.Msg), effs)
+	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.pal.Open || !a.status.Msg.IsZero() {
+		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open, tt(a.status.Msg), effs)
 	}
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
@@ -305,8 +305,8 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 		Repeat:      false,
 	})
 	runOf(t, effs)
-	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || tt(a.Status.Msg) != "gd.findingpr()" {
-		t.Errorf("the one picked ran gh with %q (%s)", got, tt(a.Status.Msg))
+	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || tt(a.status.Msg) != "gd.findingpr()" {
+		t.Errorf("the one picked ran gh with %q (%s)", got, tt(a.status.Msg))
 	}
 }
 
@@ -315,8 +315,8 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one"},{"number":8,"title":"two"}]`)
-	a.Root = root
-	none := branchPRsMsg{Seq: a.Gd.PrSeq, PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}
+	a.root = root
+	none := branchPRsMsg{Seq: a.gd.PrSeq, PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}
 	list, ok := runOf(t, a.HandleEvent(none)).(prListMsg)
 	if !ok || list.Err != nil || len(list.PRs) != 2 || list.Right != gitdiff.RightHead {
 		t.Fatalf("list = %+v", list)
@@ -324,11 +324,11 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--limit\n100\n") {
 		t.Errorf("the list ran gh with %q", got)
 	}
-	if a.HandleEvent(list); !a.Pal.Open || len(a.Pal.Rows) != 2 {
-		t.Errorf("open=%v items=%d", a.Pal.Open, len(a.Pal.Rows))
+	if a.HandleEvent(list); !a.pal.Open || len(a.pal.Rows) != 2 {
+		t.Errorf("open=%v items=%d", a.pal.Open, len(a.pal.Rows))
 	}
 	t.Setenv("GH_EXIT", "1")
-	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.Status.Err {
-		t.Errorf("a list that failed says %s", tt(a.Status.Msg))
+	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.status.Err {
+		t.Errorf("a list that failed says %s", tt(a.status.Msg))
 	}
 }

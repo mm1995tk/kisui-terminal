@@ -86,27 +86,27 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string
 	}
 	pr := &info
 	a.ShowDiff(gitdiff.BasePR, pr)
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BasePR, pr).(ChangesLoadedMsg))
-	a.Focus = FocusEditor
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BasePR, pr).(ChangesLoadedMsg))
+	a.focus = FocusEditor
 	return a, file
 }
 
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	a.Gd.Stale = map[string]bool{"a.txt": true}
+	a.gd.Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
-	if a.Review.Composer != nil || tt(a.Status.Msg) != "rv.localchanged()" {
-		t.Errorf("stale: composer=%v msg=%q", a.Review.Composer != nil, tt(a.Status.Msg))
+	if a.review.Composer != nil || tt(a.status.Msg) != "rv.localchanged()" {
+		t.Errorf("stale: composer=%v msg=%q", a.review.Composer != nil, tt(a.status.Msg))
 	}
 	a.ReviewKey("C")
-	if a.Review.Composer != nil {
+	if a.review.Composer != nil {
 		t.Error("file comment on a stale file")
 	}
-	a.Gd.Stale = nil
+	a.gd.Stale = nil
 	a.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
-	if a.Review.Composer != nil || !a.Status.Err {
+	if a.review.Composer != nil || !a.status.Err {
 		t.Error("comment on an unsaved buffer")
 	}
 }
@@ -124,14 +124,14 @@ func TestCardKeys(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.Review.Threads = []*prdata.Thread{th}
+	a.review.Threads = []*prdata.Thread{th}
 	prCard := review.Card{
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard
+	a.review.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
@@ -141,8 +141,8 @@ func TestCardKeys(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Review.Card != nil || a.CurText().Buf.Cur.Row != 9 {
-		t.Errorf("Enter: card=%v row=%d", a.Review.Card != nil, a.CurText().Buf.Cur.Row)
+	if a.review.Card != nil || a.CurText().Buf.Cur.Row != 9 {
+		t.Errorf("Enter: card=%v row=%d", a.review.Card != nil, a.CurText().Buf.Cur.Row)
 	}
 	prCard2 := review.Card{
 		Thread:    th,
@@ -150,9 +150,9 @@ func TestCardKeys(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard2
+	a.review.Card = &prCard2
 	a.HandleKey(textKey("r"))
-	if a.Review.Composer == nil || !strings.HasPrefix(tt(a.Review.Composer.Title), "rv.replylabel") {
+	if a.review.Composer == nil || !strings.HasPrefix(tt(a.review.Composer.Title), "rv.replylabel") {
 		t.Fatal("r did not open a reply")
 	}
 	a.HandleKey(keys.Key{
@@ -163,7 +163,7 @@ func TestCardKeys(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Review.Composer != nil {
+	if a.review.Composer != nil {
 		t.Error("Esc did not close the editor")
 	}
 	a.HandleKey(keys.Key{
@@ -174,7 +174,7 @@ func TestCardKeys(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Review.Card != nil {
+	if a.review.Card != nil {
 		t.Error("Esc did not close the card")
 	}
 	// another key closes the card and goes on to the editor
@@ -184,17 +184,17 @@ func TestCardKeys(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard3
+	a.review.Card = &prCard3
 	a.HandleKey(textKey("l"))
-	if a.Review.Card != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v col=%d", a.Review.Card != nil, a.CurText().Buf.Cur.Col)
+	if a.review.Card != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v col=%d", a.review.Card != nil, a.CurText().Buf.Cur.Col)
 	}
 }
 
 func TestSubmitNeedsSomething(t *testing.T) {
 	a, _ := prApp(t)
 	a.ReviewKey("S")
-	if a.Review.Composer == nil {
+	if a.review.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
 	if cmd := a.HandleComposerKey(keys.Key{
@@ -204,7 +204,7 @@ func TestSubmitNeedsSomething(t *testing.T) {
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	}); cmd != nil || !a.Status.Err {
+	}); cmd != nil || !a.status.Err {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
@@ -228,7 +228,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Viewed: true,
 		Err:    nil,
 	})
-	if a.Review.Viewed["a.txt"] {
+	if a.review.Viewed["a.txt"] {
 		t.Error("viewed answer of another PR applied")
 	}
 	a.HandleEvent(viewedMsg{
@@ -237,7 +237,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Viewed: true,
 		Err:    nil,
 	})
-	if !a.Review.Viewed["a.txt"] {
+	if !a.review.Viewed["a.txt"] {
 		t.Error("viewed answer not applied")
 	}
 	thread := prdata.Thread{
@@ -251,13 +251,13 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Comments: nil,
 	}
 	p := &thread
-	a.Review.Pending = []*prdata.Thread{p}
+	a.review.Pending = []*prdata.Thread{p}
 	if cmd := a.HandleEvent(reviewSentMsg{
 		Num:     99,
 		Threads: []*prdata.Thread{p},
 		Done:    msg.Msg{Key: "", Args: nil},
 		Err:     nil,
-	}); cmd != nil || len(a.Review.Pending) != 1 {
+	}); cmd != nil || len(a.review.Pending) != 1 {
 		t.Error("send answer of another PR applied")
 	}
 	// review loads: an older one or one for another PR is dropped; the open
@@ -279,8 +279,8 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard
-	a.Review.Seq = 5
+	a.review.Card = &prCard
+	a.review.Seq = 5
 	thread3 := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
@@ -316,7 +316,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		},
 		Err: nil,
 	})
-	if len(a.Review.Threads) != 0 {
+	if len(a.review.Threads) != 0 {
 		t.Fatal("stale review load applied")
 	}
 	a.HandleEvent(prReviewMsg{
@@ -331,7 +331,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		},
 		Err: nil,
 	})
-	if len(a.Review.Threads) != 1 || a.Review.Card == nil || a.Review.Card.Thread != fresh {
+	if len(a.review.Threads) != 1 || a.review.Card == nil || a.review.Card.Thread != fresh {
 		t.Error("card not moved to the reloaded thread")
 	}
 }
@@ -349,24 +349,24 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.Review.Threads = []*prdata.Thread{th}
+	a.review.Threads = []*prdata.Thread{th}
 	prCard := review.Card{
 		Thread:    th,
 		Path:      "a.txt",
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard
+	a.review.Card = &prCard
 	a.HandleKey(textKey("s"))
 	data, _ := os.ReadFile(file)
 	if !strings.Contains(string(data), "linei\nlinel\n") || strings.Contains(string(data), "changed") {
 		t.Errorf("file = %q", data)
 	}
 	// the last line: the line break before it goes
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BasePR, a.Gd.Pr).(ChangesLoadedMsg))
-	gitIn(t, a.Root, "commit", "-qam", "x")
-	a.Gd.Pr.HeadRefOid = gitOut(t, a.Root, "rev-parse", "HEAD")
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BasePR, a.Gd.Pr).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BasePR, a.gd.Pr).(ChangesLoadedMsg))
+	gitIn(t, a.root, "commit", "-qam", "x")
+	a.gd.Pr.HeadRefOid = gitOut(t, a.root, "rev-parse", "HEAD")
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BasePR, a.gd.Pr).(ChangesLoadedMsg))
 	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
 	thread2 := prdata.Thread{
 		ID:       "U",
@@ -385,7 +385,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard2
+	a.review.Card = &prCard2
 	a.HandleKey(textKey("s"))
 	data, _ = os.ReadFile(file)
 	if !strings.HasSuffix(string(data), "lines\n") {
@@ -412,7 +412,7 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.Review.Card = &prCard
+	a.review.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
@@ -439,7 +439,7 @@ func TestCardPopup(t *testing.T) {
 		Pending:  false,
 	}
 	a.ShowCard(&thread, a.CurText().Path(), false)
-	a.Review.Card.ScrollBy(99)
+	a.review.Card.ScrollBy(99)
 	r := popupRoom()
 	p := popupNamed(t, a, view.PopupCard)
 	text := popupText(t, p)
@@ -454,12 +454,12 @@ func TestCardPopup(t *testing.T) {
 	// making the popup keeps the scroll as it was, past the end; FitPopups brings
 	// it back, so that one row up is seen at once
 	top := func() int { return popupText(t, popupNamed(t, a, view.PopupCard)).View.Top }
-	a.Review.Card.ScrollBy(-1)
+	a.review.Card.ScrollBy(-1)
 	if top() != last {
 		t.Errorf("making the popup changed the scroll: one row up shows row %d", top())
 	}
 	a.FitPopups(r)
-	a.Review.Card.ScrollBy(-1)
+	a.review.Card.ScrollBy(-1)
 	if top() != last-1 {
 		t.Errorf("one row up after FitPopups shows row %d, want %d", top(), last-1)
 	}
@@ -470,11 +470,11 @@ func TestCardPopup(t *testing.T) {
 	if p.At != (view.AtText{ID: a.CurText().Path(), Row: row, Rows: 1, Col: 0, Above: false}) {
 		t.Errorf("a card opened from a mark hangs from its line: %+v", p.At)
 	}
-	a.Review.Card.OnMark = false
+	a.review.Card.OnMark = false
 	if at := popupNamed(t, a, view.PopupCard).At; at != (view.AtPlace{Place: view.PlaceHead}) {
 		t.Errorf("a card whose thread is not on the line of the cursor hangs from nothing: %+v", at)
 	}
-	a.Review.Card.ScrollBy(-99)
+	a.review.Card.ScrollBy(-99)
 	if got := popupText(t, popupNamed(t, a, view.PopupCard)).Lines[0].Spans[0].Text; got != "@r" {
 		t.Errorf("first row = %q, want the author", got)
 	}
@@ -484,12 +484,12 @@ func TestCardPopup(t *testing.T) {
 // terminal that reports them loses the text an IME commits with Enter.
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
-	a.EditKeys.Mode = editkeys.Normal
+	a.editKeys.Mode = editkeys.Normal
 	if !a.WantKeyReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}
 	a.ReviewKey("S")
-	if a.Review.Composer == nil {
+	if a.review.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
 	if a.WantKeyReleases() {
@@ -505,11 +505,11 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
 	write := func(a *State) []Effect {
-		a.Review.Composer.Ta.SetValue("looks fine")
+		a.review.Composer.Ta.SetValue("looks fine")
 		return press(a, keys.KeyEnter, keys.ModCtrl)
 	}
 	card := func(a *State) {
-		if a.ReviewKey("t"); a.Review.Card == nil {
+		if a.ReviewKey("t"); a.review.Card == nil {
 			t.Fatal("setup: no card")
 		}
 	}
@@ -547,13 +547,13 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 				Outdated: false,
 				Pending:  false,
 			}
-			a.Review.Threads = []*prdata.Thread{&thread}
+			a.review.Threads = []*prdata.Thread{&thread}
 			a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 			c.open(a)
-			gitIn(t, a.Root, "branch", "-q", "-D", "main")
+			gitIn(t, a.root, "branch", "-q", "-D", "main")
 			settle(a, a.ReloadChanges())
-			if a.Gd.PrShown() || !a.Status.Err {
-				t.Fatalf("setup: the list was read: %s", tt(a.Status.Msg))
+			if a.gd.PrShown() || !a.status.Err {
+				t.Fatalf("setup: the list was read: %s", tt(a.status.Msg))
 			}
 			sent, ok := runOf(t, c.send(a)).(reviewSentMsg)
 			if !ok || sent.Num != 7 {
@@ -574,7 +574,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 	comes := map[string]func(a *State, pr *prdata.Info){
 		"found": func(a *State, pr *prdata.Info) { prFound(a, pr, false) },
 		"checked out": func(a *State, pr *prdata.Info) {
-			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.Gd.PrSeq, PR: pr, Right: gitdiff.RightWork, Err: nil})
+			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.gd.PrSeq, PR: pr, Right: gitdiff.RightWork, Err: nil})
 		},
 	}
 	for how, come := range comes {
@@ -589,31 +589,31 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 				fakeGH(t, "{}")
 				a, _ := prApp(t)
 				a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-				if a.ReviewKey(c.key); a.Review.Composer == nil {
-					t.Fatalf("setup: nothing is written: %s", tt(a.Status.Msg))
+				if a.ReviewKey(c.key); a.review.Composer == nil {
+					t.Fatalf("setup: nothing is written: %s", tt(a.status.Msg))
 				}
-				a.Review.Composer.Ta.SetValue("mine")
-				other := *a.Gd.Pr
+				a.review.Composer.Ta.SetValue("mine")
+				other := *a.gd.Pr
 				other.Number, other.ID = 8, "PR_8"
 				come(a, &other)
-				if a.Gd.Pr.Number != 7 || a.Review.Composer == nil {
-					t.Fatalf("#%d is shown, writing %v", a.Gd.Pr.Number, a.Review.Composer != nil)
+				if a.gd.Pr.Number != 7 || a.review.Composer == nil {
+					t.Fatalf("#%d is shown, writing %v", a.gd.Pr.Number, a.review.Composer != nil)
 				}
 				effs := press(a, keys.KeyEnter, keys.ModCtrl)
-				if a.Review.Num != 7 || len(a.Review.Pending) != c.waiting {
-					t.Errorf("#%d has %d comments waiting", a.Review.Num, len(a.Review.Pending))
+				if a.review.Num != 7 || len(a.review.Pending) != c.waiting {
+					t.Errorf("#%d has %d comments waiting", a.review.Num, len(a.review.Pending))
 				}
 				if c.key == "S" {
 					if sent, ok := runOf(t, effs).(reviewSentMsg); !ok || sent.Num != 7 {
 						t.Errorf("sent: %+v", sent)
 					}
 				}
-				if a.Confirm == nil || tt(a.Confirm.Prompt) != "gd.discardwriting(7, 8)" {
-					t.Fatalf("asked: %+v", a.Confirm)
+				if a.confirm == nil || tt(a.confirm.Prompt) != "gd.discardwriting(7, 8)" {
+					t.Fatalf("asked: %+v", a.confirm)
 				}
 				press(a, 'y', 0)
-				if a.Gd.Pr.Number != 8 || a.Review.Num != 8 || len(a.Review.Pending) != 0 {
-					t.Errorf("after y: #%d is shown, #%d has %d comments", a.Gd.Pr.Number, a.Review.Num, len(a.Review.Pending))
+				if a.gd.Pr.Number != 8 || a.review.Num != 8 || len(a.review.Pending) != 0 {
+					t.Errorf("after y: #%d is shown, #%d has %d comments", a.gd.Pr.Number, a.review.Num, len(a.review.Pending))
 				}
 			})
 		}
@@ -628,30 +628,30 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			a, _ := prApp(t)
 			write := func(row int) {
 				a.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
-				if a.ReviewKey("c"); a.Review.Composer == nil {
-					t.Fatalf("setup: nothing is written: %s", tt(a.Status.Msg))
+				if a.ReviewKey("c"); a.review.Composer == nil {
+					t.Fatalf("setup: nothing is written: %s", tt(a.status.Msg))
 				}
-				a.Review.Composer.Ta.SetValue("mine")
+				a.review.Composer.Ta.SetValue("mine")
 				a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 			}
 			if before > 0 {
 				write(9)
 			}
-			other := *a.Gd.Pr
+			other := *a.gd.Pr
 			other.Number, other.ID = 8, "PR_8"
 			a.CheckoutPR(&other, false, gitdiff.RightWork)
-			ended := PrCheckedOutMsg{Seq: a.Gd.PrSeq, PR: &other, Right: gitdiff.RightWork, Err: nil}
+			ended := PrCheckedOutMsg{Seq: a.gd.PrSeq, PR: &other, Right: gitdiff.RightWork, Err: nil}
 			write(8)
 			a.HandlePRCheckedOut(ended)
 			want := fmt.Sprintf("gd.discardcomments(7, %d, 8)", before+1)
-			if a.Gd.Pr.Number != 7 || a.Confirm == nil || tt(a.Confirm.Prompt) != want {
-				t.Fatalf("#%d is shown, asked %+v, want %s", a.Gd.Pr.Number, a.Confirm, want)
+			if a.gd.Pr.Number != 7 || a.confirm == nil || tt(a.confirm.Prompt) != want {
+				t.Fatalf("#%d is shown, asked %+v, want %s", a.gd.Pr.Number, a.confirm, want)
 			}
-			if a.Confirm.no(); a.Gd.Pr.Number != 7 || len(a.Review.Pending) != before+1 {
-				t.Errorf("after n: #%d is shown with %d comments", a.Gd.Pr.Number, len(a.Review.Pending))
+			if a.confirm.no(); a.gd.Pr.Number != 7 || len(a.review.Pending) != before+1 {
+				t.Errorf("after n: #%d is shown with %d comments", a.gd.Pr.Number, len(a.review.Pending))
 			}
-			if want := fmt.Sprintf("gd.switched(8, %s)", a.Repo.Branch); tt(a.Status.Msg) != want {
-				t.Errorf("after n: msg = %s, want %s", tt(a.Status.Msg), want)
+			if want := fmt.Sprintf("gd.switched(8, %s)", a.repo.Branch); tt(a.status.Msg) != want {
+				t.Errorf("after n: msg = %s, want %s", tt(a.status.Msg), want)
 			}
 		})
 	}

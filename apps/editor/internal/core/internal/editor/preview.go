@@ -38,7 +38,7 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 			a.port.ImageClosed(o.ID)
 		case markdown.Copied:
 			a.CopyText(o.Text)
-			a.Status.Info("preview.selcopied", utf8.RuneCountInString(o.Text))
+			a.status.Info("preview.selcopied", utf8.RuneCountInString(o.Text))
 			a.port.SelectionCopied()
 		}
 	}
@@ -47,7 +47,7 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 
 // mdKit is what the previews are made with.
 func (a *State) mdKit() markdown.Kit {
-	return markdown.Kit{Command: a.Cfg.Editor.MermaidCommand, Text: a.text}
+	return markdown.Kit{Command: a.cfg.Editor.MermaidCommand, Text: a.text}
 }
 
 // mdShown is the preview of t, w columns of text wide.
@@ -59,16 +59,16 @@ func (a *State) mdShown(t *Tab, w int) markdown.Shown {
 func (a *State) TogglePreview() []Effect {
 	t := a.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
-		a.Status.Fail(msg.Err("preview.needmd"))
+		a.status.Fail(msg.Err("preview.needmd"))
 		return nil
 	}
 	t.Md.Next()
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
-	t.Buf.ScrollCol, a.Follow = 0, true
-	a.LspUI.Comp, a.LspUI.Hover.Text = nil, "" // popups are anchored to the hidden buffer
-	if t.Md.Mode == markdown.PreviewFull && a.EditKeys.Mode == editkeys.Insert {
-		a.EditKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
+	t.Buf.ScrollCol, a.follow = 0, true
+	a.lspUI.Comp, a.lspUI.Hover.Text = nil, "" // popups are anchored to the hidden buffer
+	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode == editkeys.Insert {
+		a.editKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }
@@ -90,9 +90,9 @@ func (a *State) ShowPreview() {
 func (a *State) SyncPreview() []Effect {
 	var images []Effect
 	if t := a.CurText(); t != nil && t.Md.Mode != markdown.PreviewOff {
-		images = a.previewed(a.Previews.SyncImages(t.Buf.Path, t.Md.Images(t.Buf)))
+		images = a.previewed(a.previews.SyncImages(t.Buf.Path, t.Md.Images(t.Buf)))
 	}
-	diagrams := a.previewed(a.Previews.SyncDiagrams(a.Cfg.Editor.MermaidCommand, a.wantedMermaid()))
+	diagrams := a.previewed(a.previews.SyncDiagrams(a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
 	return Batch(images, diagrams)
 }
 
@@ -108,34 +108,34 @@ func (a *State) wantedMermaid() []string {
 
 // HandleMermaidStart has a diagram drawn, unless it left the file meanwhile.
 func (a *State) HandleMermaidStart(m MermaidStartMsg) []Effect {
-	return a.previewed(a.Previews.Due(markdown.Diagram(m), a.Cfg.Editor.MermaidCommand, a.wantedMermaid()))
+	return a.previewed(a.previews.Due(markdown.Diagram(m), a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
 }
 
 // HandleMermaidDone keeps a drawn diagram for the preview.
-func (a *State) HandleMermaidDone(m MermaidDoneMsg) { a.Previews.Drawn(markdown.DiagramDone(m)) }
+func (a *State) HandleMermaidDone(m MermaidDoneMsg) { a.previews.Drawn(markdown.DiagramDone(m)) }
 
 // HandleMDImageDone keeps a loaded image for the preview, unless the file
 // changed meanwhile.
 func (a *State) HandleMDImageDone(m MdImageDoneMsg) []Effect {
-	return a.previewed(a.Previews.Loaded(markdown.ImageDone(m)))
+	return a.previewed(a.previews.Loaded(markdown.ImageDone(m)))
 }
 
 // MermaidLines makes the rows of one diagram (or its placeholder), w columns
 // wide.
 func (a *State) MermaidLines(code string, w int) *markdown.Media {
-	return a.Previews.DiagramLines(a.mdKit(), code, w)
+	return a.previews.DiagramLines(a.mdKit(), code, w)
 }
 
 // FitPreview brings t's preview up to date for width w. The front end calls it
 // before drawing (fit), so BuildPreviewPane only reads it.
-func (a *State) FitPreview(t *Tab, w int) { a.Previews.Fit(a.mdShown(t, w)) }
+func (a *State) FitPreview(t *Tab, w int) { a.previews.Fit(a.mdShown(t, w)) }
 
 // BuildPreviewPane makes the Pane of the Markdown preview of t, w columns
 // wide and h rows high: the part of the document in view (State.Window). It
 // only keeps the place it is scrolled to in the tab. Viewport.Rows is the text
 // height, shared by scrolling and the scroll bar.
 func (a *State) BuildPreviewPane(t *Tab, w, h int) Pane {
-	info, rows := a.Previews.Window(a.mdShown(t, w), h)
+	info, rows := a.previews.Window(a.mdShown(t, w), h)
 	return Pane{
 		ID:   t.Path() + "#preview",
 		Kind: KindPreview,
@@ -193,18 +193,18 @@ func (a *State) FullPreview(t *Tab) bool {
 
 // PreviewDragging reports whether the pointer is selecting text in the
 // preview.
-func (a *State) PreviewDragging() bool { return a.Previews.Sel.Dragging }
+func (a *State) PreviewDragging() bool { return a.previews.Sel.Dragging }
 
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.
 func (a *State) PreviewSelStart(t *Tab, w int, p markdown.TextPos) {
-	a.Previews.SelStart(a.mdShown(t, w), p)
+	a.previews.SelStart(a.mdShown(t, w), p)
 }
 
 // PreviewSelMove moves the end of the selection being dragged to cell p of
 // t's preview, w columns of text wide. The release copies the text it covers.
 func (a *State) PreviewSelMove(t *Tab, w int, p markdown.TextPos, release bool) []Effect {
-	return a.previewed(a.Previews.SelMove(a.mdShown(t, w), p, release))
+	return a.previewed(a.previews.SelMove(a.mdShown(t, w), p, release))
 }
 
 // DragPreview follows a drag that began on the text of t's preview, which has rows
@@ -225,7 +225,7 @@ func (a *State) DragPreview(t *Tab, w, top, rows int, p markdown.TextPos, releas
 // PreviewSelCols returns the columns [s0, s1) of row of t's preview, w
 // columns wide, that are drawn selected; s0 == s1 when none are.
 func (a *State) PreviewSelCols(t *Tab, w int, row int, l style.Line) (int, int) {
-	return a.Previews.SelCols(a.mdShown(t, w), row, l)
+	return a.previews.SelCols(a.mdShown(t, w), row, l)
 }
 
 // WheelPreview scrolls the Markdown preview of the current tab by wheel rows

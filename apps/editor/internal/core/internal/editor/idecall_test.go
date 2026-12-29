@@ -109,10 +109,10 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	a.OpenFile(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
-	if done || a.Proposals.Len() != 1 {
-		t.Fatalf("done=%v props=%d", done, a.Proposals.Len())
+	if done || a.proposals.Len() != 1 {
+		t.Fatalf("done=%v props=%d", done, a.proposals.Len())
 	}
-	if pressKeys(a, "enter"); a.Proposals.Len() != 1 || len(ch) != 0 {
+	if pressKeys(a, "enter"); a.proposals.Len() != 1 || len(ch) != 0 {
 		t.Fatal("Enter answered")
 	}
 	pressKeys(a, "y")
@@ -123,7 +123,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("editor wrote the file; Claude Code does that: %q", b)
 	}
-	if a.Proposals.Len() != 0 {
+	if a.proposals.Len() != 0 {
 		t.Error("proposal remains")
 	}
 }
@@ -154,14 +154,14 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 	a, f := ideApp(t)
 	question := YesNo{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: func() []Effect { return nil }, discards: false}
-	a.Confirm = &question
+	a.confirm = &question
 	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
 	if _, ok := a.proposalPopup(); ok {
 		t.Error("the proposal is shown over the question")
 	}
 	pressKeys(a, "n")
-	if _, ok := a.proposalPopup(); !ok || a.Confirm != nil {
-		t.Fatalf("after the answer: shown %v, question %v", ok, a.Confirm)
+	if _, ok := a.proposalPopup(); !ok || a.confirm != nil {
+		t.Fatalf("after the answer: shown %v, question %v", ok, a.confirm)
 	}
 	pressKeys(a, "y")
 	if r := <-ch; r.Content[0].Text != "FILE_SAVED" {
@@ -186,12 +186,12 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("closed tab reply = %+v", r)
 	}
-	if strings.Contains(a.text(a.Status.Msg), "idep.rejected") || !strings.Contains(a.text(a.Status.Msg), "idep.decided") {
-		t.Errorf("close_tab status = %q", a.Status.Msg)
+	if strings.Contains(a.text(a.status.Msg), "idep.rejected") || !strings.Contains(a.text(a.status.Msg), "idep.decided") {
+		t.Errorf("close_tab status = %q", a.status.Msg)
 	}
 	a.cancelProposal(c3)
-	if a.Proposals.Len() != 1 {
-		t.Errorf("props after cancel = %d", a.Proposals.Len())
+	if a.proposals.Len() != 1 {
+		t.Errorf("props after cancel = %d", a.proposals.Len())
 	}
 	if _, r, _ := ideCallRaw(a, "closeAllDiffTabs", nil); r.Content[0].Text != "CLOSED_1_DIFF_TABS" {
 		t.Errorf("closeAll = %+v", r)
@@ -202,7 +202,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if len(c3) != 0 {
 		t.Errorf("the cancelled call was answered: %+v", <-c3)
 	}
-	if a.Proposals.Len() != 0 {
+	if a.proposals.Len() != 0 {
 		t.Error("proposals remain")
 	}
 }
@@ -212,7 +212,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 // later.
 func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	a, f := ideApp(t)
-	made := filepath.Join(a.Root, "new.txt")
+	made := filepath.Join(a.root, "new.txt")
 	args := func(path string) map[string]any {
 		return map[string]any{"old_file_path": path, "new_file_path": path, "new_file_contents": "x\n", "tab_name": "edit"}
 	}
@@ -222,12 +222,12 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "FILE_SAVED" || len(c2) != 0 {
 		t.Fatalf("y: the first got %+v", r)
 	}
-	if a.Status.Msg.Key != "idep.accepted" || a.Status.Msg.Args[0] != "new.txt" || a.Status.Err {
-		t.Errorf("y: status %+v", a.Status)
+	if a.status.Msg.Key != "idep.accepted" || a.status.Msg.Args[0] != "new.txt" || a.status.Err {
+		t.Errorf("y: status %+v", a.status)
 	}
 	os.WriteFile(made, []byte("x\n"), 0o644)
 	inTree := func() bool {
-		return slices.ContainsFunc(a.Explorer.Flat, func(n *explorer.Node) bool { return n.Path == made })
+		return slices.ContainsFunc(a.explorer.Flat, func(n *explorer.Node) bool { return n.Path == made })
 	}
 	a.Update(WatchTick{})
 	early := inTree()
@@ -239,10 +239,10 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c2; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("n: the second got %+v", r)
 	}
-	if a.Status.Msg.Key != "idep.rejected" || a.Status.Msg.Args[0] != "a.txt" || a.Status.Err {
-		t.Errorf("n: status %+v", a.Status)
+	if a.status.Msg.Key != "idep.rejected" || a.status.Msg.Args[0] != "a.txt" || a.status.Err {
+		t.Errorf("n: status %+v", a.status)
 	}
-	if a.Proposals.Len() > 0 {
+	if a.proposals.Len() > 0 {
 		t.Error("a proposal is still open")
 	}
 }
@@ -256,7 +256,7 @@ func TestProposalKeysScroll(t *testing.T) {
 	scroll := func(ks ...string) int {
 		pressKeys(a, ks...)
 		a.fitProposals()
-		return a.Proposals.First().Scroll
+		return a.proposals.First().Scroll
 	}
 	if got := scroll("k"); got != 0 {
 		t.Errorf("above the top: %d", got)
@@ -264,8 +264,8 @@ func TestProposalKeysScroll(t *testing.T) {
 	if got := scroll("j", "j", "k"); got != 1 {
 		t.Errorf("scroll = %d", got)
 	}
-	a.Proposals.Scroll(99)
-	if got, want := scroll("j"), len(a.Proposals.First().Lines)-a.proposalRows(); got != want {
+	a.proposals.Scroll(99)
+	if got, want := scroll("j"), len(a.proposals.First().Lines)-a.proposalRows(); got != want {
 		t.Errorf("at the end: %d, want %d", got, want)
 	}
 }
@@ -273,12 +273,12 @@ func TestProposalKeysScroll(t *testing.T) {
 func TestIDENotifications(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	a, f := ideApp(t)
-	srv, err := ide.Start(a.Root, ide.Tools(), func(context.Context, string, json.RawMessage) ([]ide.Content, error) { return nil, nil })
+	srv, err := ide.Start(a.root, ide.Tools(), func(context.Context, string, json.RawMessage) ([]ide.Content, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	a.IDE.SetServer(srv)
+	a.ide.SetServer(srv)
 	a.OpenFile(f)
 	if a.mentionContext() {
 		t.Error("mentioned without a client")
@@ -326,10 +326,10 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte(src.String()), 0o644)
 	a := newCoreAt(dir, f)
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.EditKeys.Mode = editkeys.Insert
+	a.editKeys.Mode = editkeys.Insert
 	a.HandleEvent(CompletionMsg{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},
@@ -362,8 +362,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.LspUI.Comp != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.LspUI.Comp)
+	if len(tb.Buf.Lines) != n+1 || a.lspUI.Comp != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Comp)
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

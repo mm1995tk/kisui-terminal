@@ -33,8 +33,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.Gd.On || a.CurText() == nil || a.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.Gd.On, a.CurText())
+	if !a.gd.On || a.CurText() == nil || a.CurText().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.gd.On, a.CurText())
 	}
 }
 
@@ -75,8 +75,8 @@ func TestCtlExec(t *testing.T) {
 			Path:  "",
 			Text:  "",
 			Stops: nil,
-		}); r.OK || a.Pal.Open {
-			t.Errorf("%s should need a human: %+v open=%v", line, r, a.Pal.Open)
+		}); r.OK || a.pal.Open {
+			t.Errorf("%s should need a human: %+v open=%v", line, r, a.pal.Open)
 		}
 	}
 	if r := ctlCall(a, ctl.Request{
@@ -102,8 +102,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.Tabs.All()) != 1 || a.yesNo() != nil {
-		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.Tabs.All()), a.yesNo())
+	if len(a.tabs.All()) != 1 || a.yesNo() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.tabs.All()), a.yesNo())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -119,11 +119,11 @@ func TestCtlExec(t *testing.T) {
 
 func TestReviewToRoot(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.Root, a.Repo.Top = "/repo/sub", "/repo"
+	a.root, a.repo.Top = "/repo/sub", "/repo"
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)
 	}
-	a.Repo.Top = ""
+	a.repo.Top = ""
 	if got := a.ReviewToRoot("pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("without gitTop: %q", got)
 	}
@@ -134,7 +134,7 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	f := filepath.Join(dir, "b.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	a.Focus = FocusExplorer
+	a.focus = FocusExplorer
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
 		Path:  f,
@@ -145,8 +145,8 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if a.CurText() == nil || a.CurText().Buf.Path != f || a.Focus != FocusEditor {
-		t.Errorf("cur=%v focus=%v", a.CurText(), a.Focus)
+	if a.CurText() == nil || a.CurText().Buf.Path != f || a.focus != FocusEditor {
+		t.Errorf("cur=%v focus=%v", a.CurText(), a.focus)
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",

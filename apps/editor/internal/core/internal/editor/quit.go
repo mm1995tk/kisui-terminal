@@ -22,7 +22,7 @@ func (a *State) mayDiscard() bool {
 // the keys that discard the n files with unsaved changes.
 func (a *State) refuse(message string, n int) {
 	a.closing.refused = message
-	a.Status.Fail(msg.Err(message, n))
+	a.status.Fail(msg.Err(message, n))
 }
 
 // settleRefusal ends a refusal whose message is gone from the status line,
@@ -30,7 +30,7 @@ func (a *State) refuse(message string, n int) {
 // the person is no longer told how to discard. The Space tree is waited for,
 // because the keys that discard start with Space, which takes the message away.
 func (a *State) settleRefusal() {
-	if a.Status.Msg.Key != a.closing.refused && !a.EditKeys.InSpaceTree() {
+	if a.status.Msg.Key != a.closing.refused && !a.editKeys.InSpaceTree() {
 		a.closing.refused = ""
 	}
 }
@@ -74,7 +74,7 @@ func (a *State) leave() []Effect {
 // exit says the program may end (the Port's Exit).
 func (a *State) exit() []Effect {
 	a.closing.left = true
-	a.Agent.Marks.Flush() // a write of the marks file that has not run yet would be lost
+	a.agent.Marks.Flush() // a write of the marks file that has not run yet would be lost
 	a.port.Exit()
 	return nil
 }
@@ -88,7 +88,7 @@ func (a *State) dirtyCount() int {
 		return 0
 	}
 	n := 0
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.dirty() {
 			n++
 		}

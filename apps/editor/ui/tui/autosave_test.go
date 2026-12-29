@@ -12,7 +12,7 @@ import (
 
 func TestScheduleAutoSave(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.Cfg.Editor.AutoSaveDelay = time.Millisecond
+	inside(a).Cfg.Editor.AutoSaveDelay = time.Millisecond
 	tb := a.core.CurText()
 
 	// no edit: nothing is scheduled
@@ -57,7 +57,7 @@ func TestScheduleAutoSave(t *testing.T) {
 
 func TestAutoSaveDisabled(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.Cfg.Editor.AutoSave = false
+	inside(a).Cfg.Editor.AutoSave = false
 	keys(a, "i")
 	_, cmd := a.Update(textKey("x"))
 	for _, m := range collect(cmd) {

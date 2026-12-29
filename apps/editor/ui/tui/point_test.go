@@ -66,7 +66,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 
 func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	point(t, a, file, "4", "x を足した")
 	rows := frameRows(a)
 	at := -1
@@ -99,7 +99,7 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	a.core.Focus = core.FocusEditor
+	*inside(a).Focus = core.FocusEditor
 	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{Cmd: "tour", Stops: []core.TourStop{
@@ -154,7 +154,7 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	a.core.Focus = core.FocusEditor
+	*inside(a).Focus = core.FocusEditor
 	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{
@@ -263,7 +263,7 @@ func TestPointBubbleOfLinesHigherThanThePane(t *testing.T) {
 func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 	for _, split := range []bool{true, false} {
 		a, file := gitDiffApp(t)
-		a.core.Gd.Split = split
+		inside(a).Gd.Split = split
 		frameRows(a)
 		dv := a.core.DiffFor(a.core.CurText())
 		before := len(dv.Rows)

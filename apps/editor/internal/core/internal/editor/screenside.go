@@ -18,12 +18,12 @@ func (a *State) sideView(r Room) view.View {
 		return nil
 	}
 	h, treeH := r.SideRows, a.ExplorerH()
-	fileTop, fileRows, changes := a.Explorer.Scroll, max(0, treeH-1), a.ChangesOf
+	fileTop, fileRows, changes := a.explorer.Scroll, max(0, treeH-1), a.ChangesOf
 	if r.Whole {
-		fileTop, fileRows, changes = 0, len(a.Explorer.Flat), func(int) gitdiff.ChangesList { return a.allChanges() }
+		fileTop, fileRows, changes = 0, len(a.explorer.Flat), func(int) gitdiff.ChangesList { return a.allChanges() }
 	}
 	files := a.filesTree(fileTop, fileRows)
-	if !a.Gd.On {
+	if !a.gd.On {
 		return files
 	}
 	return view.Split{
@@ -37,7 +37,7 @@ func (a *State) sideView(r Room) view.View {
 
 // filesTree is the file tree: rows of its nodes from top on.
 func (a *State) filesTree(top, rows int) view.Tree {
-	e := a.Explorer
+	e := a.explorer
 	open := ""
 	if t := a.Cur(); t != nil {
 		open = t.Path()

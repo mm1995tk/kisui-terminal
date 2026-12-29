@@ -41,8 +41,8 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *Tab, *DiffView, int) {
 	}
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.Gd.On, a.Gd.Base, a.Gd.Split = true, gitdiff.BaseHead, split
-	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.gd.On, a.gd.Base, a.gd.Split = true, gitdiff.BaseHead, split
+	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	resized(a, 100, 30) // the rows to edit again, now that the diff's heading takes one
 	tb := a.CurText()

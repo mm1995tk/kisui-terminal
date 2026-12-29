@@ -19,8 +19,8 @@ func (a *State) handleWatch() []Effect {
 		return []Effect{WatchTimer()}
 	}
 	reload := a.checkDiskChanges()
-	a.Explorer.Tick(reload)
-	return Batch([]Effect{WatchTimer()}, a.diffDid(a.Gd.Tick(reload)))
+	a.explorer.Tick(reload)
+	return Batch([]Effect{WatchTimer()}, a.diffDid(a.gd.Tick(reload)))
 }
 
 // checkDiskChanges follows edits other processes (e.g. an AI agent) made to
@@ -28,11 +28,11 @@ func (a *State) handleWatch() []Effect {
 // alone and the user decides: :reload takes the disk version, saving keeps
 // theirs.
 func (a *State) checkDiskChanges() (reloaded bool) {
-	if !a.Cfg.Editor.WatchFiles {
+	if !a.cfg.Editor.WatchFiles {
 		return false
 	}
 	var reloadedTabs, conflicts []*Tab
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() != TabText {
 			continue
 		}
@@ -48,16 +48,16 @@ func (a *State) checkDiskChanges() (reloaded bool) {
 			continue
 		}
 		if err := t.reload(); err != nil {
-			a.Status.Fail(err)
+			a.status.Fail(err)
 			continue
 		}
 		reloadedTabs = append(reloadedTabs, t)
 	}
 	switch {
 	case len(conflicts) > 0:
-		a.Status.Msg, a.Status.Err = msg.Cat(msg.T("watch.changed1"), a.Rel(conflicts[0].Buf.Path), msg.T("watch.changed2")), true
+		a.status.Msg, a.status.Err = msg.Cat(msg.T("watch.changed1"), a.Rel(conflicts[0].Buf.Path), msg.T("watch.changed2")), true
 	case len(reloadedTabs) > 0:
-		a.Status.Info("watch.reflected", a.Rel(reloadedTabs[0].Buf.Path))
+		a.status.Info("watch.reflected", a.Rel(reloadedTabs[0].Buf.Path))
 	}
 	return len(reloadedTabs) > 0
 }

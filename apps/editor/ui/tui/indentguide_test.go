@@ -25,7 +25,7 @@ func guideRows(t *testing.T, src string, on bool) []string {
 	}
 	tb := core.NewTab(b)
 	a := appWithTabs(t, nil, tb)
-	a.core.Cfg.Editor.IndentGuides = on
+	inside(a).Cfg.Editor.IndentGuides = on
 	rows := a.drawLines(tb, 40, len(b.Lines))
 	gw := core.GutterWidth(b)
 	out := make([]string, len(rows))
@@ -79,14 +79,14 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	os.WriteFile(file, []byte("func f() {\n    a()\n}\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.core.Gd.On = true
-	a.core.Gd.Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Gd.On = true
+	inside(a).Gd.Base = core.BaseHead
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	tb := a.core.CurText()
 	o := a.core.EditorOpts(tb, true).PaneOpts
 	o.IndentGuides = true
 
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
@@ -105,14 +105,14 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 		t.Errorf("left row 0 guides = %v, want none", got)
 	}
 
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
 	o.IndentGuides = false
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
@@ -178,7 +178,7 @@ func TestBlockGuideColor(t *testing.T) {
 	tb := core.NewTab(b)
 	b.Cur.Row, b.Cur.Col = 1, 6 // on the inner {
 	a := appWithTabs(t, nil, tb)
-	a.core.Cfg.Editor.IndentGuides = true
+	inside(a).Cfg.Editor.IndentGuides = true
 	rows := a.drawLines(tb, 40, len(b.Lines))
 	fg := func(hex string) string {
 		c := theme.HexRGB(hex)
@@ -219,10 +219,10 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	os.WriteFile(file, []byte("func f() {\n    a()\n    c()\n}\n\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.core.Gd.On = true
-	a.core.Gd.Base = core.BaseHead
-	a.core.Gd.Split = false
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Gd.On = true
+	inside(a).Gd.Base = core.BaseHead
+	inside(a).Gd.Split = false
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	tb := a.core.CurText()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
 	o := a.core.EditorOpts(tb, true).PaneOpts

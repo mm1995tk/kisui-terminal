@@ -33,8 +33,8 @@ func TestTypingInTheSearchWindowSearches(t *testing.T) {
 		t.Fatalf("got %#v", effs[0])
 	}
 	a.HandleEvent(run.Run())
-	if a.Search.Busy || len(a.Search.Res.Hits) != 1 {
-		t.Fatalf("the result was not taken: busy=%v hits=%d", a.Search.Busy, len(a.Search.Res.Hits))
+	if a.search.Busy || len(a.search.Res.Hits) != 1 {
+		t.Fatalf("the result was not taken: busy=%v hits=%d", a.search.Busy, len(a.search.Res.Hits))
 	}
 }
 
@@ -53,12 +53,12 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
-			a.EditKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
+			a.editKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
 			for _, e := range a.OpenSearchArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
-			a.Search.In[search.FQuery].SetValue(c.query)
-			a.Search.Regex = c.regex
+			a.search.In[search.FQuery].SetValue(c.query)
+			a.search.Regex = c.regex
 			a.HandleSearchKey(keys.Key{
 				Code:        keys.KeyEnter,
 				ShiftedCode: 0,
@@ -67,16 +67,16 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.Search.Open || a.EditKeys.Search.Cond.Text != c.want {
-				t.Fatalf("open=%v for=%q", a.Search.Open, a.EditKeys.Search.Cond.Text)
+			if a.search.Open || a.editKeys.Search.Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", a.search.Open, a.editKeys.Search.Cond.Text)
 			}
-			if pressKeys(a, "/"); (a.Find.Input.Placeholder.Key == "app.find") != (c.want == "") {
-				t.Errorf("the empty find box shows %+v", a.Find.Input.Placeholder)
+			if pressKeys(a, "/"); (a.find.Input.Placeholder.Key == "app.find") != (c.want == "") {
+				t.Errorf("the empty find box shows %+v", a.find.Input.Placeholder)
 			}
 			pressKeys(a, "esc")
 			b := a.CurText().Buf
-			if b.SelectedText() != "needle" || a.EditKeys.Lit(b) == nil {
-				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.EditKeys.Lit(b) != nil)
+			if b.SelectedText() != "needle" || a.editKeys.Lit(b) == nil {
+				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.editKeys.Lit(b) != nil)
 			}
 		})
 	}

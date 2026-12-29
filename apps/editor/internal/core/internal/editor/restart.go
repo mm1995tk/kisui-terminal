@@ -69,16 +69,16 @@ const (
 // are not sent.
 func (a *State) Restart() []Effect {
 	if n := a.dirtyCount(); n > 0 {
-		a.Status.Fail(msg.Err("app.restartunsaved", n))
+		a.status.Fail(msg.Err("app.restartunsaved", n))
 		return nil
 	}
-	if n, writing := a.Review.Discards(0); n > 0 || writing {
-		a.Status.Fail(msg.Err("app.restartunsent"))
+	if n, writing := a.review.Discards(0); n > 0 || writing {
+		a.status.Fail(msg.Err("app.restartunsent"))
 		return nil
 	}
 	left, err := json.Marshal(a.session())
 	if err != nil {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 		return nil
 	}
 	a.port.Restart(left)
@@ -87,37 +87,37 @@ func (a *State) Restart() []Effect {
 
 // session is what the editor is at.
 func (a *State) session() session {
-	all := a.Tabs.All()
+	all := a.tabs.All()
 	tabs := make([]openTab, len(all))
 	for i, t := range all {
 		tabs[i] = whereIs(t)
 	}
 	selected := ""
-	if n := a.Explorer.Selected(); n != nil {
+	if n := a.explorer.Selected(); n != nil {
 		selected = n.Path
 	}
 	return session{
-		Tabs: tabs, Recent: a.lastShown(), Beside: slices.Index(all, a.Tabs.Other()), Split: a.Tabs.IsSplit(), Side: a.Tabs.Side(),
-		Focus: a.focusName(), SideBar: a.layout.SideShown, Folders: a.Explorer.Expanded(), Selected: selected, Diff: a.compared(),
+		Tabs: tabs, Recent: a.lastShown(), Beside: slices.Index(all, a.tabs.Other()), Split: a.tabs.IsSplit(), Side: a.tabs.Side(),
+		Focus: a.focusName(), SideBar: a.layout.SideShown, Folders: a.explorer.Expanded(), Selected: selected, Diff: a.compared(),
 	}
 }
 
 // lastShown is the tabs as indices, the one shown now first and those shown
 // before it after.
 func (a *State) lastShown() []int {
-	recent := a.Tabs.Recent()
-	if n := len(recent) - 1; n > 0 && a.Tabs.Cur() != nil {
+	recent := a.tabs.Recent()
+	if n := len(recent) - 1; n > 0 && a.tabs.Cur() != nil {
 		recent = append([]*Tab{recent[n]}, recent[:n]...)
 	}
 	out := make([]int, len(recent))
 	for i, t := range recent {
-		out[i] = slices.Index(a.Tabs.All(), t)
+		out[i] = slices.Index(a.tabs.All(), t)
 	}
 	return out
 }
 
 func (a *State) focusName() string {
-	switch a.Focus {
+	switch a.focus {
 	case FocusExplorer:
 		return focusFiles
 	case FocusChanges:
@@ -128,14 +128,14 @@ func (a *State) focusName() string {
 }
 
 func (a *State) compared() *diffing {
-	if !a.Gd.On {
+	if !a.gd.On {
 		return nil
 	}
 	pr := 0
-	if p := a.Gd.ShownPR(); p != nil {
+	if p := a.gd.ShownPR(); p != nil {
 		pr = p.Number
 	}
-	sides := a.Gd.Sides()
+	sides := a.gd.Sides()
 	d := diffing{Base: sides.Left, Right: sides.Right, PR: pr}
 	return &d
 }
@@ -168,18 +168,18 @@ func (a *State) Resume(left []byte) []Effect {
 	}
 	for _, i := range slices.Backward(s.Recent) {
 		if t := at(i); t != nil {
-			a.Tabs.Show(t)
-			a.Tabs.Settle()
+			a.tabs.Show(t)
+			a.tabs.Settle()
 		}
 	}
 	if s.Split && !a.single {
-		a.Tabs.Beside(at(s.Beside), s.Side)
+		a.tabs.Beside(at(s.Beside), s.Side)
 	}
 	if a.single {
-		a.Follow = false
+		a.follow = false
 		return nil
 	}
-	a.Explorer.Restore(s.Folders, s.Selected)
+	a.explorer.Restore(s.Folders, s.Selected)
 	var effs []Effect
 	if s.Diff != nil {
 		effs = a.compareAgain(*s.Diff)
@@ -189,13 +189,13 @@ func (a *State) Resume(left []byte) []Effect {
 	}
 	focus := FocusEditor
 	switch {
-	case s.Focus == focusChanges && a.Gd.On:
+	case s.Focus == focusChanges && a.gd.On:
 		focus = FocusChanges
-	case s.Focus != focusText || a.Tabs.Cur() == nil && !a.Tabs.IsSplit():
+	case s.Focus != focusText || a.tabs.Cur() == nil && !a.tabs.IsSplit():
 		focus = FocusExplorer
 	}
 	effs = Batch(effs, a.SetFocus(focus))
-	a.Follow = false // each text is scrolled to where it was, with the cursor in view or not
+	a.follow = false // each text is scrolled to where it was, with the cursor in view or not
 	return effs
 }
 
@@ -220,7 +220,7 @@ func (a *State) reopen(o openTab) *Tab {
 // compareAgain opens diff mode as d has it.
 func (a *State) compareAgain(d diffing) []Effect {
 	if d.PR != 0 {
-		return a.diffDid(a.Gd.Compare(d.PR, d.Right))
+		return a.diffDid(a.gd.Compare(d.PR, d.Right))
 	}
-	return a.diffDid(a.Gd.Show(gitdiff.BaseHead, gitdiff.RightWork, nil))
+	return a.diffDid(a.gd.Show(gitdiff.BaseHead, gitdiff.RightWork, nil))
 }

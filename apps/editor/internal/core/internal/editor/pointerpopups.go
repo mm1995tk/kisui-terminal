@@ -23,11 +23,11 @@ type PointerAct struct {
 // is none.
 func (a *State) PointerOwner() view.PopupName {
 	switch {
-	case a.Trust.Ask != nil:
+	case a.trust.Ask != nil:
 		return view.PopupTrust
-	case a.Search.Open:
+	case a.search.Open:
 		return view.PopupSearch
-	case a.Pal.Open:
+	case a.pal.Open:
 		return view.PopupPalette
 	}
 	return ""
@@ -62,7 +62,7 @@ type OverHover struct {
 // a press on it: on a heading, or to select its text. taken is false when the act is
 // not for the popup.
 func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.LspUI.Hover
+	hover := &a.lspUI.Hover
 	if !hover.Open() {
 		return nil, false
 	}
@@ -89,7 +89,7 @@ func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bo
 // link when nothing was selected. The popup stays open throughout. taken is false
 // when the act is not for the selection.
 func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.LspUI.Hover
+	hover := &a.lspUI.Hover
 	switch {
 	case !hover.Selecting():
 		if !act.Press || !act.Left || !h.On {
@@ -118,19 +118,19 @@ func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken b
 // to the panes; the hover that the pointer opened is over then.
 func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
-		a.LspUI.Hover.DropSel()
+		a.lspUI.Hover.DropSel()
 		switch {
-		case a.Review.Card == nil:
+		case a.review.Card == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				a.ScrollPopup(view.PopupCard, act.Wheel)
 			}
 			return true // reading the card
 		case act.Wheel == 0:
-			a.Review.CloseCard()
+			a.review.CloseCard()
 		}
 	}
-	a.LspUI.Hover.PointerMoved()
+	a.lspUI.Hover.PointerMoved()
 	return false
 }
 
@@ -145,13 +145,13 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
-			a.Previews.Sel.Dragging = false // the release was lost
+			a.previews.Sel.Dragging = false // the release was lost
 		}
 		return nil, false
 	}
 	t := a.CurText()
 	if t == nil || t.Md.Mode == markdown.PreviewOff || a.DiffFileOf(t) != nil {
-		a.Previews.DropSel()
+		a.previews.DropSel()
 		return nil, true
 	}
 	top, rows := t.Md.Top, a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows

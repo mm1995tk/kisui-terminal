@@ -79,9 +79,9 @@ func hasCommit(root, oid string) bool {
 
 // prFound hands the core the pull request found, as the lookup would.
 func prFound(a *State, pr *prdata.Info, refresh bool) []Effect {
-	a.Gd.PrSeq++
+	a.gd.PrSeq++
 	return a.HandlePRFound(PrFoundMsg{
-		Seq:     a.Gd.PrSeq,
+		Seq:     a.gd.PrSeq,
 		Num:     pr.Number,
 		Refresh: refresh,
 		Right:   gitdiff.RightWork,
@@ -96,13 +96,13 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	root, pr := prOrigin(t, false)
 	a := newCoreAt(root, "")
 	defer a.Close()
-	if a.Trust.Ask != nil || a.Trust.Restricted {
+	if a.trust.Ask != nil || a.trust.Restricted {
 		t.Fatal("setup: the folder asked when it opened")
 	}
-	if cmd := prFound(a, pr, false); cmd != nil || a.Trust.Ask == nil || a.Trust.Ask.Reason != trust.OnPR {
+	if cmd := prFound(a, pr, false); cmd != nil || a.trust.Ask == nil || a.trust.Ask.Reason != trust.OnPR {
 		t.Fatalf("not asked: cmd = %v", cmd)
 	}
-	if a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+	if a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("opened or fetched before the answer")
 	}
 	var lines []string
@@ -113,25 +113,25 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 		t.Fatalf("the question does not explain the fetch:\n%s", all)
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if !a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
-		t.Fatalf("shown = %v, fetched = %v", a.Gd.PrShown(), hasCommit(root, pr.HeadRefOid))
+	if !a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatalf("shown = %v, fetched = %v", a.gd.PrShown(), hasCommit(root, pr.HeadRefOid))
 	}
-	if a.Trust.Restricted {
+	if a.trust.Restricted {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := tt(a.Review.Sync.Text()); got != "gh.notfetched.nohead()" {
+	if got := tt(a.review.Sync.Text()); got != "gh.notfetched.nohead()" {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
 	settle(a, prFound(a, pr, true))
-	if a.Trust.Ask != nil || hasCommit(root, pr.HeadRefOid) || !a.Review.Sync.NotFetched {
-		t.Fatalf("asked = %v, fetched = %v", a.Trust.Ask != nil, hasCommit(root, pr.HeadRefOid))
+	if a.trust.Ask != nil || hasCommit(root, pr.HeadRefOid) || !a.review.Sync.NotFetched {
+		t.Fatalf("asked = %v, fetched = %v", a.trust.Ask != nil, hasCommit(root, pr.HeadRefOid))
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
 	settle(a, trustIt(a))
-	if !hasCommit(root, pr.HeadRefOid) || a.Review.Sync.NotFetched || !a.Review.Sync.Known {
-		t.Fatalf("not fetched after :trust: sync = %+v", a.Review.Sync)
+	if !hasCommit(root, pr.HeadRefOid) || a.review.Sync.NotFetched || !a.review.Sync.Known {
+		t.Fatalf("not fetched after :trust: sync = %+v", a.review.Sync)
 	}
 }
 
@@ -148,13 +148,13 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, trustIt(a))
-	if !a.Gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
+	if !a.gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := a.Review.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
+	if s := a.review.Sync; !s.Known || s.NotFetched || tt(s.Text()) != "gh.prupdated()" {
 		t.Fatalf("sync = %+v", s)
 	}
-	if prFound(a, pr, true); a.Trust.Ask != nil {
+	if prFound(a, pr, true); a.trust.Ask != nil {
 		t.Fatal("asked in a trusted folder")
 	}
 }
@@ -169,26 +169,26 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
-	s := a.Review.Sync
+	s := a.review.Sync
 	if !s.Known || s.Behind != 1 || tt(s.Text()) != "gh.notfetched.stale()" {
 		t.Fatalf("sync = %+v, text = %s", s, tt(s.Text()))
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
 	cmd := a.ReloadPR()
-	if cmd == nil || tt(a.Status.Msg) != "gd.findingpr()" {
-		t.Fatalf("r: msg = %s", tt(a.Status.Msg))
+	if cmd == nil || tt(a.status.Msg) != "gd.findingpr()" {
+		t.Fatalf("r: msg = %s", tt(a.status.Msg))
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {
 		t.Fatal("r pulled")
 	}
 	// the lookup answers: the review is read again, without asking
 	if settle(a, a.HandlePRFound(PrFoundMsg{
-		Seq:     a.Gd.PrSeq,
+		Seq:     a.gd.PrSeq,
 		Num:     7,
 		Refresh: true,
 		Right:   gitdiff.RightWork,
 		Pr:      pr,
-	})); a.Trust.Ask != nil || !a.Gd.PrShown() {
+	})); a.trust.Ask != nil || !a.gd.PrShown() {
 		t.Fatal("r asked or closed the pull request")
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {
@@ -205,14 +205,14 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	if a.Trust.Ask == nil {
+	if a.trust.Ask == nil {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if a.Confirm != nil || !a.Status.Err || tt(a.Status.Msg) != "gd.untrustedswitch(7)" {
-		t.Fatalf("confirm = %v, msg = %s", a.Confirm != nil, tt(a.Status.Msg))
+	if a.confirm != nil || !a.status.Err || tt(a.status.Msg) != "gd.untrustedswitch(7)" {
+		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, tt(a.status.Msg))
 	}
-	if a.Repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
+	if a.repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("checked out or stashed")
 	}
 	// even asked directly
@@ -230,16 +230,16 @@ func TestRestrictedPRAsks(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	a.handleTrustKey("esc") // the question when it opened
-	if !a.Trust.Restricted || a.Trust.Ask != nil {
+	if !a.trust.Restricted || a.trust.Ask != nil {
 		t.Fatal("setup: not in restricted mode")
 	}
 	prFound(a, pr, false)
-	if a.Trust.Ask == nil || a.Trust.Ask.Reason != trust.OnPR {
+	if a.trust.Ask == nil || a.trust.Ask.Reason != trust.OnPR {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if !a.Trust.Restricted || !a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
-		t.Fatalf("restricted = %v, shown = %v", a.Trust.Restricted, a.Gd.PrShown())
+	if !a.trust.Restricted || !a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatalf("restricted = %v, shown = %v", a.trust.Restricted, a.gd.PrShown())
 	}
 }
 
@@ -249,8 +249,8 @@ func TestTrustAnswerDropsAStalePR(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	a.Gd.PrSeq++ // diff mode closed, or another lookup started
-	if settle(a, trustIt(a)); a.Gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+	a.gd.PrSeq++ // diff mode closed, or another lookup started
+	if settle(a, trustIt(a)); a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the stale pull request was opened")
 	}
 	if !trust.IsTrusted(a.build().Config, root) {
@@ -270,11 +270,11 @@ func TestTrustQuestionKeepsThePR(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
 	a.ExecCommand("config-reload")
 	a.ExecCommand("trust")
-	if q := a.Trust.Ask; !a.Trust.Restricted || q == nil || q.Reason != trust.OnPR || a.Trust.pr.open == nil {
+	if q := a.trust.Ask; !a.trust.Restricted || q == nil || q.Reason != trust.OnPR || a.trust.pr.open == nil {
 		t.Fatal("the question lost the pull request")
 	}
 	settle(a, trustIt(a))
-	if a.Trust.Restricted || !a.Gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
+	if a.trust.Restricted || !a.gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the pull request was not opened after Trust")
 	}
 }

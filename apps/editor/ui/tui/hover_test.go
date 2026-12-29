@@ -14,10 +14,10 @@ import (
 // z zooms the popup to about two thirds of the editor.
 func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.LspUI.Hover.Text = goplsHover
+	inside(a).LspUI.Hover.Text = goplsHover
 	keys(a, "y")
-	if a.core.EditKeys.Register != "func Println(a ...any) (n int, err error)" || a.core.LspUI.Hover.Text == "" || a.core.LspUI.Hover.Copied() != 0 {
-		t.Fatalf("y: clipboard=%q hover=%v copied=%d", a.core.EditKeys.Register, a.core.LspUI.Hover.Text != "", a.core.LspUI.Hover.Copied())
+	if inside(a).EditKeys.Register != "func Println(a ...any) (n int, err error)" || inside(a).LspUI.Hover.Text == "" || inside(a).LspUI.Hover.Copied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", inside(a).EditKeys.Register, inside(a).LspUI.Hover.Text != "", inside(a).LspUI.Hover.Copied())
 	}
 	a.Update(core.Key{
 		Code:        KeyTab,
@@ -27,12 +27,12 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.LspUI.Hover.Focus() != 1 || a.core.LspUI.Hover.Text == "" {
-		t.Fatalf("tab: focus %d", a.core.LspUI.Hover.Focus())
+	if inside(a).LspUI.Hover.Focus() != 1 || inside(a).LspUI.Hover.Text == "" {
+		t.Fatalf("tab: focus %d", inside(a).LspUI.Hover.Focus())
 	}
 	keys(a, "y")
-	if !strings.HasPrefix(a.core.EditKeys.Register, "Println formats") || strings.Contains(a.core.EditKeys.Register, "func Println") {
-		t.Fatalf("doc copy: %q", a.core.EditKeys.Register)
+	if !strings.HasPrefix(inside(a).EditKeys.Register, "Println formats") || strings.Contains(inside(a).EditKeys.Register, "func Println") {
+		t.Fatalf("doc copy: %q", inside(a).EditKeys.Register)
 	}
 	a.Update(core.Key{
 		Code:        KeyTab,
@@ -42,14 +42,14 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.LspUI.Hover.Focus() != 0 {
-		t.Fatalf("tab wraps: focus %d", a.core.LspUI.Hover.Focus())
+	if inside(a).LspUI.Hover.Focus() != 0 {
+		t.Fatalf("tab wraps: focus %d", inside(a).LspUI.Hover.Focus())
 	}
 
 	l := a.layout()
 	small := boxText(t, boxOf(t, a, core.PopupHover)).View
 	keys(a, "z")
-	if !a.core.LspUI.Hover.Zoomed() || a.core.LspUI.Hover.Text == "" {
+	if !inside(a).LspUI.Hover.Zoomed() || inside(a).LspUI.Hover.Text == "" {
 		t.Fatal("z did not zoom")
 	}
 	box := boxOf(t, a, core.PopupHover)
@@ -61,11 +61,11 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("zoomed box keeps its size: %d rows, want %d", len(box.Rows), big.Rows+4)
 	}
 	keys(a, "z")
-	if a.core.LspUI.Hover.Zoomed() {
+	if inside(a).LspUI.Hover.Zoomed() {
 		t.Fatal("z again did not zoom out")
 	}
 	keys(a, "j")
-	if a.core.LspUI.Hover.Text != "" {
+	if inside(a).LspUI.Hover.Text != "" {
 		t.Fatal("another key closes the hover")
 	}
 }
@@ -74,7 +74,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 // URL.
 func TestHoverLink(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.LspUI.Hover.Text = goplsHover
+	inside(a).LspUI.Hover.Text = goplsHover
 	b := boxOf(t, a, core.PopupHover)
 	for i, r := range b.Rows {
 		before, _, ok := strings.Cut(ansi.Strip(r), "details")
@@ -100,7 +100,7 @@ func TestHoverLink(t *testing.T) {
 func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
 	pos := core.Pos{Row: 4, Col: 6}
-	a.core.LspUI.Hover.Text, a.core.LspUI.Hover.At = "text", &pos
+	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
 	b := a.core.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()
@@ -115,8 +115,8 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 	for _, icons := range []bool{false, true} {
 		a := newTestApp(t, "x\n")
 		a.Update(tea.WindowSizeMsg{Width: 66, Height: 14})
-		a.core.Cfg.Editor.FileIcons = icons
-		a.core.LspUI.Hover.Text = goplsHover
+		inside(a).Cfg.Editor.FileIcons = icons
+		inside(a).LspUI.Hover.Text = goplsHover
 		for range 3 {
 			for _, copied := range []bool{false, true} {
 				if copied {
@@ -134,7 +134,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 					}
 				}
 			}
-			a.core.LspUI.Hover.ScrollBy(2)
+			inside(a).LspUI.Hover.ScrollBy(2)
 		}
 	}
 }
@@ -142,7 +142,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 // The borders carry no text: the headings and the keys are rows inside the box.
 func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.LspUI.Hover.Text = goplsHover
+	inside(a).LspUI.Hover.Text = goplsHover
 	a.core.HandleKey(core.Key{Code: KeyTab, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
 	a.fit()
 	var plain []string

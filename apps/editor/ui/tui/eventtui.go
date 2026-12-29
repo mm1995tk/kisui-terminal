@@ -70,14 +70,14 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 	switch {
 	case !ok:
 	case c.TooLarge:
-		a.core.Status.Fail(core.MsgErr("app.termcopybig"))
+		a.core.Fail(core.MsgErr("app.termcopybig"))
 	default:
 		a.core.CopyText(c.Text)
-		a.core.Status.Info("app.termcopied", utf8.RuneCountInString(c.Text))
+		a.core.Info("app.termcopied", utf8.RuneCountInString(c.Text))
 	}
 	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
-		if a.core.Focus == core.FocusTerminal {
+		if a.core.Focus() == core.FocusTerminal {
 			a.core.SetFocus(core.FocusEditor)
 		}
 	}
@@ -85,10 +85,10 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 
 // termFailed is no shell starting: say so and close the panel.
 func (a *App) termFailed(err error) {
-	a.core.Status.Fail(err)
+	a.core.Fail(err)
 	if !a.term.Running() && a.areas.showTerm {
 		a.hideTermPanel()
-		if a.core.Focus == core.FocusTerminal {
+		if a.core.Focus() == core.FocusTerminal {
 			a.core.SetFocus(core.FocusEditor)
 		}
 	}

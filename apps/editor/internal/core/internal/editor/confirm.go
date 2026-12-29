@@ -23,7 +23,7 @@ func (a *State) yesNo() *YesNo {
 	if a.leaving != nil {
 		return a.leaving
 	}
-	return a.Confirm
+	return a.confirm
 }
 
 // answered takes away the question that yesNo gives.
@@ -32,7 +32,7 @@ func (a *State) answered() {
 		a.leaving = nil
 		return
 	}
-	a.Confirm = nil
+	a.confirm = nil
 }
 
 // handleConfirmKey answers the y/n question.

@@ -29,12 +29,12 @@ func sideApp(t *testing.T) *App {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	a.core.DiffFor(a.core.CurText())
 	cm := func(s string) []core.PrComment {
 		return []core.PrComment{{Author: "rev", Body: s, Created: time.Time{}}}
 	}
-	a.core.Review.Threads = []*core.PrThread{
+	inside(a).Review.Threads = []*core.PrThread{
 		{
 			ID:       "R9",
 			Path:     "a.txt",
@@ -100,7 +100,7 @@ func TestCommentMarksPerSide(t *testing.T) {
 	// unified: the deleted line of the base keeps its mark (base line 10),
 	// and an unchanged line has the marks of both sides (lineh is base line
 	// 8, shown under its number in the file, 10)
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	g = a.dvGeom(l)
 	rows = a.renderText(tb, l)
 	if got, want := markedLines(rows, 0, g.RightW), []string{"9 lineg", "10 lineh", "10 linej"}; !slices.Equal(got, want) {
@@ -115,15 +115,15 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 	tb := a.core.CurText()
 	tb.Buf.SetCursor(8, 0, false) // head line 9
 	a.core.ReviewKey("t")
-	if a.core.Review.Card == nil || a.core.Review.Card.Thread.ID != "R9" {
-		t.Fatalf("right line 9: card = %+v", a.core.Review.Card)
+	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread.ID != "R9" {
+		t.Fatalf("right line 9: card = %+v", inside(a).Review.Card)
 	}
 	// right line 10 has no thread (the thread of base line 10 is not here): the list
 	tb.Buf.SetCursor(9, 0, false)
-	a.core.Review.Card = nil
+	inside(a).Review.Card = nil
 	a.core.ReviewKey("t")
-	if a.core.Review.Card != nil {
-		t.Errorf("right line 10 opened %s", a.core.Review.Card.Thread.ID)
+	if inside(a).Review.Card != nil {
+		t.Errorf("right line 10 opened %s", inside(a).Review.Card.Thread.ID)
 	}
 	keys(a, "esc")
 	keys(a, "space", "w", "h")
@@ -133,30 +133,30 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 	}
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
 		lt.Buf.SetCursor(line-1, 0, false)
-		a.core.Review.Card = nil
+		inside(a).Review.Card = nil
 		a.core.ReviewKey("t")
-		if a.core.Review.Card == nil || a.core.Review.Card.Thread.ID != id {
-			t.Errorf("left line %d: card = %+v, want %s", line, a.core.Review.Card, id)
+		if inside(a).Review.Card == nil || inside(a).Review.Card.Thread.ID != id {
+			t.Errorf("left line %d: card = %+v, want %s", line, inside(a).Review.Card, id)
 		}
 	}
 	// left line 9 has no thread (the thread of head line 9 is not here): the list
 	lt.Buf.SetCursor(8, 0, false)
-	a.core.Review.Card = nil
+	inside(a).Review.Card = nil
 	a.core.ReviewKey("t")
-	if a.core.Review.Card != nil {
-		t.Errorf("left line 9 opened %s", a.core.Review.Card.Thread.ID)
+	if inside(a).Review.Card != nil {
+		t.Errorf("left line 9 opened %s", inside(a).Review.Card.Thread.ID)
 	}
 	keys(a, "esc")
 
 	// unified: the row of an unchanged line shows the threads of both sides
 	keys(a, "space", "w", "l")
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	a.core.DiffFor(tb)
 	tb.Buf.SetCursor(9, 0, false) // lineh: head line 10, base line 8
-	a.core.Review.Card = nil
+	inside(a).Review.Card = nil
 	a.core.ReviewKey("t")
-	if a.core.Review.Card == nil || a.core.Review.Card.Thread.ID != "L8" {
-		t.Errorf("unified, lineh: card = %+v, want L8", a.core.Review.Card)
+	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread.ID != "L8" {
+		t.Errorf("unified, lineh: card = %+v, want L8", inside(a).Review.Card)
 	}
 }
 
@@ -168,7 +168,7 @@ func TestMarkerClickPerSide(t *testing.T) {
 	g := a.dvGeom(l)
 	dv := a.core.DiffFor(tb)
 	press := func(x, y int) {
-		a.core.Review.Card = nil
+		inside(a).Review.Card = nil
 		a.HandleMouse(a.locate(x, y, mouse.Event{
 			Action: mouse.Press,
 			Button: mouse.Left,
@@ -184,21 +184,21 @@ func TestMarkerClickPerSide(t *testing.T) {
 	rowY := func(idx []int, line int) int { return g.Top + idx[line-1] - dv.Start(tb.Buf.ScrollRow) }
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
 		press(l.rightX, rowY(dv.OldIdx, line))
-		if a.core.Review.Card == nil || a.core.Review.Card.Thread.ID != id {
-			t.Errorf("click on the ● of left line %d: card = %+v, want %s", line, a.core.Review.Card, id)
+		if inside(a).Review.Card == nil || inside(a).Review.Card.Thread.ID != id {
+			t.Errorf("click on the ● of left line %d: card = %+v, want %s", line, inside(a).Review.Card, id)
 		}
 	}
 	press(l.rightX, rowY(dv.OldIdx, 9))
-	if a.core.Review.Card != nil {
-		t.Errorf("click on left line 9 opened %s", a.core.Review.Card.Thread.ID)
+	if inside(a).Review.Card != nil {
+		t.Errorf("click on left line 9 opened %s", inside(a).Review.Card.Thread.ID)
 	}
 	press(g.RightX, rowY(dv.NewIdx, 9))
-	if a.core.Review.Card == nil || a.core.Review.Card.Thread.ID != "R9" {
-		t.Errorf("click on the ● of right line 9: card = %+v", a.core.Review.Card)
+	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread.ID != "R9" {
+		t.Errorf("click on the ● of right line 9: card = %+v", inside(a).Review.Card)
 	}
 	press(g.RightX, rowY(dv.NewIdx, 10))
-	if a.core.Review.Card != nil {
-		t.Errorf("click on right line 10 opened %s", a.core.Review.Card.Thread.ID)
+	if inside(a).Review.Card != nil {
+		t.Errorf("click on right line 10 opened %s", inside(a).Review.Card.Thread.ID)
 	}
 }
 
@@ -209,7 +209,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	a := sideApp(t)
 	tb := a.core.CurText()
 	l := a.layout()
-	left10 := a.core.Review.Threads[1]
+	left10 := inside(a).Review.Threads[1]
 	boxAt := func() (x, y int) {
 		b := boxOf(t, a, core.PopupCard)
 		return b.X, b.Y
@@ -222,7 +222,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		ByPointer: false,
 		OnMark:    false,
 	}
-	a.core.Review.Card = &prCard
+	inside(a).Review.Card = &prCard
 	if a.core.CursorOnThread(tb, left10) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
@@ -232,7 +232,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		t.Errorf("card of left line 10 with the cursor on right line 10 is at %d,%d; want the corner %d,%d", x, y, wx, wy)
 	}
 	// the cursor on left line 10: under the cursor
-	a.core.Review.Card = nil
+	inside(a).Review.Card = nil
 	keys(a, "space", "w", "h")
 	lt := a.core.DiffLeft(tb)
 	if lt == nil {
@@ -240,8 +240,8 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	}
 	lt.Buf.SetCursor(9, 0, false)
 	a.core.ReviewKey("t")
-	if a.core.Review.Card == nil || a.core.Review.Card.Thread != left10 {
-		t.Fatalf("card = %+v", a.core.Review.Card)
+	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread != left10 {
+		t.Fatalf("card = %+v", inside(a).Review.Card)
 	}
 	cx, cy := a.cursorScreen(tb, l)
 	rows = boxOf(t, a, core.PopupCard).Rows
@@ -258,7 +258,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 // base the cursor is on, not on the line the right side's cursor was left on.
 func TestCommentFromLeftSide(t *testing.T) {
 	a := sideApp(t)
-	a.core.Review.Threads = nil
+	inside(a).Review.Threads = nil
 	tb := a.core.CurText()
 	tb.Buf.SetCursor(0, 0, false) // head line 1, outside the hunks
 	keys(a, "space", "w", "h")
@@ -269,15 +269,15 @@ func TestCommentFromLeftSide(t *testing.T) {
 	// base line 16 is outside the hunks
 	lt.Buf.SetCursor(15, 0, false)
 	a.core.ReviewKey("c")
-	if a.core.Review.Composer != nil || !a.core.Status.Err {
-		t.Fatalf("comment outside the hunk was accepted (%s)", a.core.Status.Msg)
+	if inside(a).Review.Composer != nil || !inside(a).Status.Err {
+		t.Fatalf("comment outside the hunk was accepted (%s)", inside(a).Status.Msg)
 	}
 	lt.Buf.SetCursor(9, 0, false) // base line 10, linej (deleted)
 	keys(a, "space", "v", "c")
-	if a.core.Review.Composer == nil {
-		t.Fatalf("no editor: %s", a.core.Status.Msg)
+	if inside(a).Review.Composer == nil {
+		t.Fatalf("no editor: %s", inside(a).Status.Msg)
 	}
-	if title := tr(a.core.Review.Composer.Title); !strings.Contains(title, "a.txt (左) の 10 行目") {
+	if title := tr(inside(a).Review.Composer.Title); !strings.Contains(title, "a.txt (左) の 10 行目") {
 		t.Errorf("title = %q", title)
 	}
 	// a suggestion replaces lines of the file: none on the base, and not
@@ -290,10 +290,10 @@ func TestCommentFromLeftSide(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if v := a.core.Review.Composer.Ta.Value(); v != "" {
+	if v := inside(a).Review.Composer.Ta.Value(); v != "" {
 		t.Errorf("suggestion block on a line of the base: %q", v)
 	}
-	a.core.Review.Composer.Ta.SetValue("なぜ消しますか")
+	inside(a).Review.Composer.Ta.SetValue("なぜ消しますか")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -302,10 +302,10 @@ func TestCommentFromLeftSide(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if a.core.Review.Composer != nil || len(a.core.Review.Pending) != 1 {
+	if inside(a).Review.Composer != nil || len(inside(a).Review.Pending) != 1 {
 		t.Fatal("comment not added")
 	}
-	th := a.core.Review.Pending[0]
+	th := inside(a).Review.Pending[0]
 	if th.Path != "a.txt" || th.Lines != core.PrLineRange(core.PrBase, 0, 10) || th.Comments[0].Body != "なぜ消しますか" {
 		t.Errorf("thread = %+v", th)
 	}
@@ -320,22 +320,22 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	// its card names the side, and editing it offers no suggestion either
 	a.core.ReviewKey("t")
-	if a.core.Review.Card == nil || a.core.Review.Card.Thread != th {
-		t.Fatalf("card = %+v", a.core.Review.Card)
+	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread != th {
+		t.Fatalf("card = %+v", inside(a).Review.Card)
 	}
 	if s := ansi.Strip(a.render()); !strings.Contains(s, "左 10 行目") {
 		t.Error("the card does not say it is on left line 10")
 	}
 
 	// selected lines of the base: a range of the base
-	a.core.Review.Card = nil
+	inside(a).Review.Card = nil
 	anchor := core.Pos{Row: 8, Col: 0}
 	lt.Buf.Anchor, lt.Buf.Cur = &anchor, core.Pos{Row: 11, Col: 0} // lines 9..11, as Helix x selects them
 	a.core.ReviewKey("c")
-	if a.core.Review.Composer == nil {
-		t.Fatalf("no editor for a range: %s", a.core.Status.Msg)
+	if inside(a).Review.Composer == nil {
+		t.Fatalf("no editor for a range: %s", inside(a).Status.Msg)
 	}
-	a.core.Review.Composer.Ta.SetValue("range")
+	inside(a).Review.Composer.Ta.SetValue("range")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -344,7 +344,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if n := len(a.core.Review.Pending); n != 2 || a.core.Review.Pending[1].Lines != core.PrLineRange(core.PrBase, 9, 11) {
-		t.Errorf("pending = %d, last on %+v", n, a.core.Review.Pending[n-1].Lines)
+	if n := len(inside(a).Review.Pending); n != 2 || inside(a).Review.Pending[1].Lines != core.PrLineRange(core.PrBase, 9, 11) {
+		t.Errorf("pending = %d, last on %+v", n, inside(a).Review.Pending[n-1].Lines)
 	}
 }

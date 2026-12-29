@@ -12,32 +12,32 @@ import (
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
 func (a *State) HandlePaste(in keys.Paste) []Effect {
-	if a.Trust.Ask != nil || a.leaving != nil {
+	if a.trust.Ask != nil || a.leaving != nil {
 		// nothing happens until the question is answered (handleTrustKey, handleConfirmKey)
 		return nil
 	}
-	a.Status.Msg = msg.Msg{Key: "", Args: nil}
+	a.status.Msg = msg.Msg{Key: "", Args: nil}
 	switch {
-	case a.Search.Open:
+	case a.search.Open:
 		return a.searchInput(in)
-	case a.Pal.Open:
+	case a.pal.Open:
 		return a.paletteInput(in)
-	case a.Review.Composer != nil:
-		a.Review.Composer.Ta.InsertString(in.Content)
+	case a.review.Composer != nil:
+		a.review.Composer.Ta.InsertString(in.Content)
 		return nil
-	case a.Confirm != nil:
+	case a.confirm != nil:
 		return nil
-	case a.Proposals.Len() > 0, a.Agent.Context != nil, a.InResizeMode():
+	case a.proposals.Len() > 0, a.agent.Context != nil, a.InResizeMode():
 		return nil
-	case a.Cmd.Open:
+	case a.cmd.Open:
 		return a.cmdlineInput(in)
 	case a.finding():
 		return a.onSide(func(*Tab) []Effect { return a.findInput(in) })
-	case a.Focus == FocusTerminal:
+	case a.focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.port.TermPaste(s)
 		return nil
-	case a.Focus != FocusEditor:
+	case a.focus != FocusEditor:
 		return nil
 	}
 	return a.onSide(func(t *Tab) []Effect { return a.pasteInEditor(t, in) })
@@ -49,11 +49,11 @@ func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || a.EditKeys.Mode != editkeys.Insert {
+	if t.Buf.Refuse() || a.editKeys.Mode != editkeys.Insert {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.Status.InfoText(msg.T("app.fullpreview"))
+		a.status.InfoText(msg.T("app.fullpreview"))
 		return nil
 	}
 	return a.edited(t, editkeys.Paste(t.Buf, in.Content))
@@ -74,5 +74,5 @@ func (a *State) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.EditKeys.Register
+	return a.editKeys.Register
 }

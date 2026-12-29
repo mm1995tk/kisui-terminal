@@ -16,7 +16,7 @@ import (
 func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	a.core.DiffFor(a.core.CurText())
 	return a
 }
@@ -31,7 +31,7 @@ func TestLeftSideSelectsAndCopies(t *testing.T) {
 		t.Fatal("Space w h did not put the cursor on the left side")
 	}
 	keys(a, "j", "x", "y") // the line "b", which the working tree deleted
-	if got := a.core.EditKeys.Register; got != "b\n" {
+	if got := inside(a).EditKeys.Register; got != "b\n" {
 		t.Errorf("copied %q, want \"b\\n\"", got)
 	}
 	if right.Buf.Cur != rightCur {
@@ -49,8 +49,8 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	keys(a, "space", "w", "h")
 	l := a.core.DiffLeft(a.core.CurText())
 	keys(a, "j", "x", "d") // delete the line
-	if a.core.Status.Msg.IsZero() || !a.core.Status.Err {
-		t.Errorf("a refused delete shows no error: %v", a.core.Status.Msg)
+	if inside(a).Status.Msg.IsZero() || !inside(a).Status.Err {
+		t.Errorf("a refused delete shows no error: %v", inside(a).Status.Msg)
 	}
 	keys(a, "i", "z", "esc") // type into it
 	if got := string(l.Buf.Lines[1]); got != "b" {
@@ -89,13 +89,13 @@ func TestLeftSideBackToRight(t *testing.T) {
 
 func TestLeftSideNeedsSplit(t *testing.T) {
 	a := leftDiffApp(t)
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil {
 		t.Error("the unified diff has a left side")
 	}
 	dv := openNewFile(t, a)
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil || dv.Left != nil {
 		t.Error("a new file has a left side")
@@ -177,15 +177,15 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	old = append(old, "bottom")
 	cur = []string{"top", "bottom"}
 	os.WriteFile(file, []byte(strings.Join(old, "\n")+"\n"), 0o644)
-	gitIn(t, a.core.Root, "add", "a.txt")
-	gitIn(t, a.core.Root, "commit", "-q", "-m", "long")
+	gitIn(t, *inside(a).Root, "add", "a.txt")
+	gitIn(t, *inside(a).Root, "commit", "-q", "-m", "long")
 	os.WriteFile(file, []byte(strings.Join(cur, "\n")+"\n"), 0o644)
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 		return nil
 	})
-	a.core.OpenChange(a.core.Gd.File())
-	a.core.Gd.Split = true
+	a.core.OpenChange(inside(a).Gd.File())
+	inside(a).Gd.Split = true
 	a.core.Apply(func() []core.Effect { a.core.FocusDiffSide(true); return nil })
 	keys(a, "G") // the last base line
 	view := ansi.Strip(a.render())
@@ -210,8 +210,8 @@ func TestLeftSideSpaceYAndP(t *testing.T) {
 	a := leftDiffApp(t)
 	keys(a, "space", "w", "h")
 	keys(a, "j", "x", "space", "y")
-	if a.core.EditKeys.Register != "b\n" {
-		t.Errorf("Space y copied %q, want the left selection", a.core.EditKeys.Register)
+	if inside(a).EditKeys.Register != "b\n" {
+		t.Errorf("Space y copied %q, want the left selection", inside(a).EditKeys.Register)
 	}
 	before := string(fileText(a))
 	keys(a, "space", "p")
@@ -356,7 +356,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 		t.Errorf("an empty row of the right side selected %q", got)
 	}
 	// unified: a deleted line is not on the right side
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	dv = a.core.DiffFor(right)
 	g = a.dvGeom(l)
 	noNew = -1

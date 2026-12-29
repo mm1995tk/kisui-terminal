@@ -20,26 +20,26 @@ func driftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
-	gitIn(t, a.core.Root, "init", "-q", "--bare", remote)
-	gitIn(t, a.core.Root, "remote", "add", "origin", remote)
-	gitIn(t, a.core.Root, "push", "-q", "-u", "origin", "HEAD")
-	os.WriteFile(filepath.Join(a.core.Root, "c.txt"), []byte("c\n"), 0o644)
-	gitIn(t, a.core.Root, "add", "c.txt")
-	gitIn(t, a.core.Root, "commit", "-q", "-m", "c")
+	gitIn(t, *inside(a).Root, "init", "-q", "--bare", remote)
+	gitIn(t, *inside(a).Root, "remote", "add", "origin", remote)
+	gitIn(t, *inside(a).Root, "push", "-q", "-u", "origin", "HEAD")
+	os.WriteFile(filepath.Join(*inside(a).Root, "c.txt"), []byte("c\n"), 0o644)
+	gitIn(t, *inside(a).Root, "add", "c.txt")
+	gitIn(t, *inside(a).Root, "commit", "-q", "-m", "c")
 	reloadSides(a)
 	return a
 }
 
 func reloadSides(a *App) {
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(a.core.Gd.Gen, a.core.Root, a.core.Gd.Base, a.core.Gd.Right, a.core.Gd.Pr).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadSides(inside(a).Gd.Gen, *inside(a).Root, inside(a).Gd.Base, inside(a).Gd.Right, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
 		return nil
 	})
 }
 
 func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	tb := a.core.CurText()
 	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	left, right := panes[0], panes[1]
@@ -63,7 +63,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// unified: only what comes from HEAD (the deleted line) is gray
-	a.core.Gd.Split = false
+	inside(a).Gd.Split = false
 	tb = a.core.CurText()
 	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	for i, l := range panes[0].Lines {
@@ -73,7 +73,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// the gray rows have no color of their own: no green background is drawn
-	a.core.Gd.Split = true
+	inside(a).Gd.Split = true
 	raw := a.render()
 	if strings.Count(raw, theme.CDelBg) != 0 {
 		t.Errorf("the HEAD side still draws the deleted-line background %s", theme.CDelBg)
@@ -82,12 +82,12 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 
 func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	a := driftDiffApp(t)
-	a.core.Gd.Base, a.core.Gd.Right = core.BasePR, core.RightHead
+	inside(a).Gd.Base, inside(a).Gd.Right = core.BasePR, core.RightHead
 	info := core.PrInfo{
 		Number:      7,
 		BaseRefName: "main",
 		HeadRefName: "elsewhere",
-		HeadRefOid:  gitOut(t, a.core.Root, "rev-parse", "HEAD~1"),
+		HeadRefOid:  gitOut(t, *inside(a).Root, "rev-parse", "HEAD~1"),
 		ID:          "",
 		Title:       "",
 		URL:         "",
@@ -98,11 +98,11 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.core.Gd.Pr = &info
-	gitIn(t, a.core.Root, "branch", "-f", "main", "HEAD~1")
+	inside(a).Gd.Pr = &info
+	gitIn(t, *inside(a).Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
-	a.core.Gd.Split = true
-	a.core.OpenChange(a.core.Gd.File())
+	inside(a).Gd.Split = true
+	a.core.OpenChange(inside(a).Gd.File())
 	tb := a.core.CurText()
 	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {
@@ -119,7 +119,7 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 func TestHeadDriftBandGoesWhenPushed(t *testing.T) {
 	a := driftDiffApp(t)
 	body := a.core.BodyH()
-	gitIn(t, a.core.Root, "push", "-q")
+	gitIn(t, *inside(a).Root, "push", "-q")
 	reloadSides(a)
 	view := ansi.Strip(a.render())
 	if strings.Contains(view, "一致していません") {

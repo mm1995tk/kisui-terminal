@@ -95,7 +95,7 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 		{path: fa, line: "0", text: "x", why: "line 0"},
 		{path: fa, line: "3-4", text: "x", why: "a range"},
 		{path: fa, line: "3", text: "  ", why: "no words"},
-		{path: filepath.Join(a.Root, "none.txt"), line: "1", text: "x", why: "no file"},
+		{path: filepath.Join(a.root, "none.txt"), line: "1", text: "x", why: "no file"},
 		{path: "rel.txt", line: "1", text: "x", why: "relative"},
 	} {
 		if r := markCall(t, a, "add", c.path, c.line, c.text); r.OK || r.Error == "" {
@@ -115,17 +115,17 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 func TestMarksAreKeptForTheFolder(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "kept")
-	file, _ := agent.MarksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.root)
 	if !strings.HasPrefix(file, os.Getenv("XDG_STATE_HOME")) {
 		t.Fatalf("marks file %s is not in the state directory", file)
 	}
 	if _, err := os.Stat(file); err != nil {
 		t.Fatalf("no marks file: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(a.Root, ".shijimi-editor")); err == nil {
+	if _, err := os.Stat(filepath.Join(a.root, ".shijimi-editor")); err == nil {
 		t.Error("something was written in the folder")
 	}
-	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b, _ := newTestCore(t, a.root, "", 100, 30)
 	if got := b.marks().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
 		t.Errorf("read back = %+v", got)
 	}
@@ -324,8 +324,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Error("the hint stays after the mark is gone")
 	}
 	pressKeys(a, "space", "k", "d")
-	if a.Status.Msg.Key != "mark.noneline" {
-		t.Errorf("done on a line without a mark: %v", a.Status.Msg)
+	if a.status.Msg.Key != "mark.noneline" {
+		t.Errorf("done on a line without a mark: %v", a.status.Msg)
 	}
 	a.OpenFile(fa)
 	pressKeys(a, "space", "k", "D")
@@ -333,8 +333,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Errorf("after D: %d", a.MarkCount(fa))
 	}
 	pressKeys(a, "]", "m")
-	if a.Status.Msg.Key != "mark.none" {
-		t.Errorf("]m with no marks: %v", a.Status.Msg)
+	if a.status.Msg.Key != "mark.none" {
+		t.Errorf("]m with no marks: %v", a.status.Msg)
 	}
 }
 
@@ -343,18 +343,18 @@ func TestMarkList(t *testing.T) {
 	markCall(t, a, "add", fa, "50", "a50")
 	markCall(t, a, "add", fb, "3", "b3")
 	pressKeys(a, "space", "k", "l")
-	if !a.Pal.Open {
+	if !a.pal.Open {
 		t.Fatal("the list did not open")
 	}
 	var labels []string
-	for _, it := range a.Pal.Rows {
+	for _, it := range a.pal.Rows {
 		labels = append(labels, tt(it.Label))
 	}
 	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
 		t.Errorf("items = %s", s)
 	}
-	a.Pal.Close()
-	a.Pal.OnPick(0)
+	a.pal.Close()
+	a.pal.OnPick(0)
 	if tb := a.CurText(); tb.Buf.Path != fa || tb.Buf.Cur.Row != 49 {
 		t.Errorf("picked: %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1)
 	}
@@ -384,7 +384,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(200)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	for _, l := range []string{"12", "13", "14", "15", "16"} {
 		markCall(t, a, "add", f, l, "n"+l)
 	}
@@ -397,7 +397,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 		}
 	}
 	tb.Buf.SetCursor(39, 0, false)
-	a.Follow = true
+	a.follow = true
 	a.FitCursor(tb, a.TextCols(), h)
 	for range 8 {
 		a.Update(ctrlAltU)
@@ -434,8 +434,8 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 		t.Error("the keys of the marks are hinted")
 	}
 	pressKeys(s, "]", "m")
-	if tb.Buf.Cur.Row != 2 || !s.Status.Msg.IsZero() {
-		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.Status.Msg)
+	if tb.Buf.Cur.Row != 2 || !s.status.Msg.IsZero() {
+		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.status.Msg)
 	}
 	if r := markCall(t, s, "add", fa, "4", "x"); r.OK {
 		t.Errorf("add in single-file mode: %+v", r)
@@ -448,7 +448,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 // keptLine is the line (1-based) of the first mark in the marks file of a.
 func keptLine(t *testing.T, a *State) int {
 	t.Helper()
-	file, _ := agent.MarksFile(a.build().Config, a.Root)
+	file, _ := agent.MarksFile(a.build().Config, a.root)
 	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -484,8 +484,8 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")
 			runMarkWrites(t, a, c.save(a))
-			if a.Status.Err {
-				t.Fatalf("save: %v", a.Status.Msg)
+			if a.status.Err {
+				t.Fatalf("save: %v", a.status.Msg)
 			}
 			if got := keptLine(t, a); got != 4 {
 				t.Errorf("kept line = %d, want 4", got)
@@ -498,24 +498,24 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
-	a.Focus = FocusExplorer
+	a.focus = FocusExplorer
 	a.gotoMark(a.Cur(), 1)
-	if a.Focus != FocusEditor || a.CurText().Buf.Cur.Row != 49 {
-		t.Errorf("after Space k n: focus %v, row %d", a.Focus, a.CurText().Buf.Cur.Row)
+	if a.focus != FocusEditor || a.CurText().Buf.Cur.Row != 49 {
+		t.Errorf("after Space k n: focus %v, row %d", a.focus, a.CurText().Buf.Cur.Row)
 	}
-	a.Focus = FocusExplorer
+	a.focus = FocusExplorer
 	a.markPicker()
-	a.Pal.Close()
-	a.Pal.OnPick(0)
-	if a.Focus != FocusEditor {
-		t.Errorf("after a pick from the list: focus %v", a.Focus)
+	a.pal.Close()
+	a.pal.OnPick(0)
+	if a.focus != FocusEditor {
+		t.Errorf("after a pick from the list: focus %v", a.focus)
 	}
 }
 
 // The end of a write takes in the marks that another shj of the folder put.
 func TestMarksOfAnotherEditorComeIn(t *testing.T) {
 	a, fa, fb := tourApp(t)
-	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b, _ := newTestCore(t, a.root, "", 100, 30)
 	b.marks() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "add", fb, "4", "from b")

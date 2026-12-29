@@ -49,8 +49,8 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	pr := &info
 	settle(a, prFound(a, pr, false))
-	if s := a.Review.Sync; !a.Gd.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
-		t.Fatalf("opened: shown=%v sync=%+v", a.Gd.PrShown(), s)
+	if s := a.review.Sync; !a.gd.PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
+		t.Fatalf("opened: shown=%v sync=%+v", a.gd.PrShown(), s)
 	}
 
 	// someone pushes to the pull request
@@ -60,29 +60,29 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	gitIn(t, src, "push", "-q", origin, "feature", "feature:refs/pull/7/head")
 
 	// r: nothing known to pull yet, so it reads the pull request again
-	if a.ReloadPR(); tt(a.Status.Msg) != "gd.findingpr()" {
-		t.Fatalf("first r: msg = %s", tt(a.Status.Msg))
+	if a.ReloadPR(); tt(a.status.Msg) != "gd.findingpr()" {
+		t.Fatalf("first r: msg = %s", tt(a.status.Msg))
 	}
 	next := *pr
 	next.HeadRefOid = second
 	settle(a, a.HandlePRFound(PrFoundMsg{
-		Seq:     a.Gd.PrSeq,
+		Seq:     a.gd.PrSeq,
 		Num:     7,
 		Refresh: true,
 		Right:   gitdiff.RightWork,
 		Pr:      &next,
 	}))
-	if got := a.Gd.Pr.HeadRefOid; got != second {
+	if got := a.gd.Pr.HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
-	if s := a.Review.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.Text()) != "gh.prupdated()" {
+	if s := a.review.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || tt(s.Text()) != "gh.prupdated()" {
 		t.Fatalf("after the push: sync = %+v, text = %s", s, tt(s.Text()))
 	}
 
 	// r again pulls
 	effs := a.ReloadPR()
-	if tt(a.Status.Msg) != "gd.pulling()" {
-		t.Fatalf("second r: msg = %s", tt(a.Status.Msg))
+	if tt(a.status.Msg) != "gd.pulling()" {
+		t.Fatalf("second r: msg = %s", tt(a.status.Msg))
 	}
 	for _, e := range effs {
 		if r, ok := e.(Run); ok {
@@ -98,18 +98,18 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 // no pull request to read again.
 func TestPullEndsAfterTheListFailed(t *testing.T) {
 	a, _ := prApp(t)
-	a.Review.Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
-	if a.ReloadPR(); tt(a.Status.Msg) != "gd.pulling()" {
-		t.Fatalf("setup: msg = %s", tt(a.Status.Msg))
+	a.review.Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
+	if a.ReloadPR(); tt(a.status.Msg) != "gd.pulling()" {
+		t.Fatalf("setup: msg = %s", tt(a.status.Msg))
 	}
-	gitIn(t, a.Root, "branch", "-q", "-D", "main")
+	gitIn(t, a.root, "branch", "-q", "-D", "main")
 	settle(a, a.ReloadChanges())
-	if a.Gd.PrShown() {
+	if a.gd.PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	settle(a, a.Update(prPulledMsg{Seq: a.Gd.PrSeq, Err: nil}))
-	if a.Gd.PrShown() || a.Gd.Loading || !a.Gd.Err.IsZero() {
-		t.Errorf("after the pull: %+v", a.Gd)
+	settle(a, a.Update(prPulledMsg{Seq: a.gd.PrSeq, Err: nil}))
+	if a.gd.PrShown() || a.gd.Loading || !a.gd.Err.IsZero() {
+		t.Errorf("after the pull: %+v", a.gd)
 	}
 }
 
@@ -117,20 +117,20 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 // request, but the editor is on the new branch and says so.
 func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	a, file := prApp(t)
-	pr := *a.Gd.Pr
+	pr := *a.gd.Pr
 	pr.Number, pr.HeadRefName = 8, "other"
-	if a.CheckoutPR(&pr, false, gitdiff.RightWork); tt(a.Status.Msg) != "gd.checkout(8)" {
-		t.Fatalf("setup: msg = %s", tt(a.Status.Msg))
+	if a.CheckoutPR(&pr, false, gitdiff.RightWork); tt(a.status.Msg) != "gd.checkout(8)" {
+		t.Fatalf("setup: msg = %s", tt(a.status.Msg))
 	}
-	seq := a.Gd.PrSeq
+	seq := a.gd.PrSeq
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	gitIn(t, a.Root, "checkout", "-q", "-b", "other", "main") // what the checkout does
+	gitIn(t, a.root, "checkout", "-q", "-b", "other", "main") // what the checkout does
 	settle(a, a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}))
-	if a.Repo.Branch != "other" || tt(a.Status.Msg) != "gd.switched(8, other)" {
-		t.Errorf("on branch %s, msg = %s", a.Repo.Branch, tt(a.Status.Msg))
+	if a.repo.Branch != "other" || tt(a.status.Msg) != "gd.switched(8, other)" {
+		t.Errorf("on branch %s, msg = %s", a.repo.Branch, tt(a.status.Msg))
 	}
-	if a.Gd.PrShown() || a.Gd.Loading || a.Gd.Head != gitOut(t, a.Root, "rev-parse", "HEAD") {
-		t.Errorf("the pull request is shown: %v, compared with %s", a.Gd.PrShown(), a.Gd.Head)
+	if a.gd.PrShown() || a.gd.Loading || a.gd.Head != gitOut(t, a.root, "rev-parse", "HEAD") {
+		t.Errorf("the pull request is shown: %v, compared with %s", a.gd.PrShown(), a.gd.Head)
 	}
 	if disk, _ := os.ReadFile(file); a.CurText().Buf.Text() != string(disk) {
 		t.Error("the open file is not the one of the new branch")

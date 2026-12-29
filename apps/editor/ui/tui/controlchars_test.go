@@ -62,20 +62,20 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	clean("title row", open().render())
 
 	a := open()
-	a.core.Pal.Show(a.core.Root, "")
+	inside(a).Pal.Show(*inside(a).Root, "")
 	clean("file palette", a.render())
 
 	a = open()
 	yesNo := core.YesNo{Prompt: core.MsgS(name), Yes: core.MsgS("Discard " + name), No: core.MsgS("Keep")}
-	a.core.Confirm = &yesNo
+	*inside(a).Confirm = &yesNo
 	clean("confirmation", a.render())
 
 	a = open()
-	a.core.Status.Msg = core.MsgS(name)
+	inside(a).Status.Msg = core.MsgS(name)
 	clean("status line", a.render())
 
 	a = open()
-	a.core.Pal.Ask(core.MsgS(name+" (y/n)"), "", func(string) []core.Effect { return nil })
+	inside(a).Pal.Ask(core.MsgS(name+" (y/n)"), "", func(string) []core.Effect { return nil })
 	clean("question in the palette", a.render())
 }
 
@@ -84,15 +84,15 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	name := "x\x1b[8mhidden.txt"
-	if err := os.WriteFile(filepath.Join(a.core.Root, name), []byte("n\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(*inside(a).Root, name), []byte("n\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	list := strings.Join(a.renderChanges(60, 10, false), "\n")
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	a.core.CurText().Buf.Path = filepath.Join(a.core.Root, name)
+	a.core.CurText().Buf.Path = filepath.Join(*inside(a).Root, name)
 	header := diffHeader(a, a.layout())
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
 		t.Errorf("diff header = %q", header)

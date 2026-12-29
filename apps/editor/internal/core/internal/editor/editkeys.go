@@ -21,23 +21,23 @@ func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.EditKeys.Mode = editkeys.Normal // e.g. after switching back to this tab from insert mode
+		a.editKeys.Mode = editkeys.Normal // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
-			a.EditKeys.Forget()
-			a.Status.InfoText(msg.T("app.fullpreview"))
+			a.editKeys.Forget()
+			a.status.InfoText(msg.T("app.fullpreview"))
 			return nil
 		}
 	}
-	return a.edited(t, a.EditKeys.Key(in, a.shownText(t)))
+	return a.edited(t, a.editKeys.Key(in, a.shownText(t)))
 }
 
 // fullPreviewKey reports whether a key may run while the Markdown preview
 // fills the editor area.
 func (a *State) fullPreviewKey(key string) bool {
-	if a.EditKeys.InSpaceTree() {
+	if a.editKeys.InSpaceTree() {
 		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
-	return a.EditKeys.WithoutText(key)
+	return a.editKeys.WithoutText(key)
 }
 
 // shownText is the text of t as the keys of the editor need to know it.
@@ -63,9 +63,9 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 		t = a.sameSide(t)
 		switch o := o.(type) {
 		case editkeys.Follow:
-			a.Follow = o.Cursor
+			a.follow = o.Cursor
 		case editkeys.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		case editkeys.Leap:
 			a.pushJumpFrom(t, o.From)
 		case editkeys.Copied:
@@ -91,22 +91,22 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 				effs = append(effs, asked...)
 			}
 		case editkeys.Erased:
-			a.LspUI.CompletionErased()
+			a.lspUI.CompletionErased()
 		case editkeys.EndCompletion:
-			a.LspUI.Comp = nil
+			a.lspUI.Comp = nil
 		case editkeys.Record:
-			a.EditKeys.Record(o)
+			a.editKeys.Record(o)
 		case editkeys.PlayOn:
 			// a loop, not a call for each step: there are as many as keys typed
 			var on editkeys.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
 			if t.IsText() {
 				on = a.shownText(t)
 			}
-			outcomes = append(a.EditKeys.PlayOn(on), outcomes...)
+			outcomes = append(a.editKeys.PlayOn(on), outcomes...)
 		case editkeys.HalfPage:
 			a.halfPage(t, o)
 		case editkeys.ScrollLine:
-			effs = append(effs, a.edited(t, a.EditKeys.Hold.Scrolled(a.scrollLine(t, o)))...)
+			effs = append(effs, a.edited(t, a.editKeys.Hold.Scrolled(a.scrollLine(t, o)))...)
 		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
@@ -164,7 +164,7 @@ func (a *State) editCommand(t *Tab, c editkeys.Command) []Effect {
 // loadKeymap builds the keymap from the configuration and reports problems
 // in the status line.
 func (a *State) loadKeymap() {
-	w := a.EditKeys.Bind(a.Cfg.Keys, isSpaceCommand)
+	w := a.editKeys.Bind(a.cfg.Keys, isSpaceCommand)
 	if len(w) == 0 {
 		return
 	}
@@ -172,7 +172,7 @@ func (a *State) loadKeymap() {
 	if len(w) > 1 {
 		m = m.Add(msg.T("keys.more", len(w)-1))
 	}
-	a.Status.Fail(msg.ErrOf(m))
+	a.status.Fail(msg.ErrOf(m))
 }
 
 // aboutTab is what the row of t in the buffer picker is about.
@@ -191,7 +191,7 @@ func (a *State) aboutTab(t *Tab) *view.About {
 // BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
 func (a *State) BufferPicker() []Effect {
-	tabs := a.Tabs.Recent()
+	tabs := a.tabs.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {
 		label := t.Title()
@@ -204,7 +204,7 @@ func (a *State) BufferPicker() []Effect {
 			About:  a.aboutTab(t),
 		}
 	}
-	return a.Pal.Pick(msg.T("editkeys.buffers"), items, func(i int) []Effect {
+	return a.pal.Pick(msg.T("editkeys.buffers"), items, func(i int) []Effect {
 		a.pushJump()
 		a.showInPane(tabs[i])
 		return a.SetFocus(FocusEditor)

@@ -14,7 +14,7 @@ const MinSplitW = 41
 // SplitWanted reports whether the editor area is split now. Diff mode and
 // single-file mode use the whole area for one file, and the split comes back
 // when they end.
-func (a *State) SplitWanted() bool { return a.Tabs.IsSplit() && !a.single && !a.Gd.On }
+func (a *State) SplitWanted() bool { return a.tabs.IsSplit() && !a.single && !a.gd.On }
 
 // SplitOpen splits the editor area. The file stays in the left pane, and the
 // right pane, which gets the focus, shows the last file (ga) or, with none,
@@ -23,44 +23,44 @@ func (a *State) SplitOpen() []Effect {
 	switch {
 	case a.single:
 		return nil
-	case a.Tabs.IsSplit():
-		a.Status.InfoText(msg.T("win.already"))
+	case a.tabs.IsSplit():
+		a.status.InfoText(msg.T("win.already"))
 		return nil
-	case a.Gd.On:
-		a.Status.InfoText(msg.T("win.nodiff"))
+	case a.gd.On:
+		a.status.InfoText(msg.T("win.nodiff"))
 		return nil
 	case a.EditorCols() < MinSplitW:
-		a.Status.InfoText(msg.T("win.narrow"))
+		a.status.InfoText(msg.T("win.narrow"))
 		return nil
 	}
 	cur := a.curTab()
 	if cur == nil {
-		a.Status.InfoText(msg.T("win.nofile"))
+		a.status.InfoText(msg.T("win.nofile"))
 		return nil
 	}
 	cur.Transient = false
-	a.Tabs.Split()
+	a.tabs.Split()
 	a.paneChanged()
 	if a.curTab() == nil {
-		return a.Pal.Show(a.Root, "")
+		return a.pal.Show(a.root, "")
 	}
 	return a.SetFocus(FocusEditor)
 }
 
 // FocusPane moves the focus to the pane on side (0 = left, 1 = right).
 func (a *State) FocusPane(side int) []Effect {
-	if a.Gd.On && !a.single { // diff mode has the two sides in place of the panes
+	if a.gd.On && !a.single { // diff mode has the two sides in place of the panes
 		return a.FocusDiffSide(side == 0)
 	}
 	if !a.SplitWanted() {
-		if a.Tabs.IsSplit() {
-			a.Status.InfoText(msg.T("win.nodiff"))
+		if a.tabs.IsSplit() {
+			a.status.InfoText(msg.T("win.nodiff"))
 		} else {
-			a.Status.InfoText(msg.T("win.nosplit"))
+			a.status.InfoText(msg.T("win.nosplit"))
 		}
 		return nil
 	}
-	if a.Tabs.FocusSide(side) {
+	if a.tabs.FocusSide(side) {
 		a.paneChanged()
 	}
 	return a.SetFocus(FocusEditor)
@@ -68,36 +68,36 @@ func (a *State) FocusPane(side int) []Effect {
 
 // focusOtherPane moves the focus to the other pane.
 func (a *State) focusOtherPane() []Effect {
-	if a.Gd.On && !a.single {
-		return a.FocusDiffSide(!a.Gd.Left)
+	if a.gd.On && !a.single {
+		return a.FocusDiffSide(!a.gd.Left)
 	}
-	return a.FocusPane(a.Tabs.OtherSide())
+	return a.FocusPane(a.tabs.OtherSide())
 }
 
 // paneChanged follows when the focused pane shows another file.
 func (a *State) paneChanged() {
-	a.Follow = true
-	a.EditKeys.Mode = editkeys.Normal
-	a.LspUI.Comp = nil
+	a.follow = true
+	a.editKeys.Mode = editkeys.Normal
+	a.lspUI.Comp = nil
 }
 
 // closeSplit goes back to one pane. keepFocused picks which file stays in it;
 // the other file stays open, only not shown.
 func (a *State) closeSplit(keepFocused bool) {
-	if !a.Tabs.IsSplit() {
-		a.Status.InfoText(msg.T("win.nosplit"))
+	if !a.tabs.IsSplit() {
+		a.status.InfoText(msg.T("win.nosplit"))
 		return
 	}
-	if a.Tabs.Unsplit(keepFocused) {
+	if a.tabs.Unsplit(keepFocused) {
 		a.paneChanged()
 	}
-	a.Follow = true
+	a.follow = true
 }
 
 // showInPane shows the open tab t in the focused pane. A tab that the other pane
 // shows is swapped over instead, so that the focus stays where it is.
 func (a *State) showInPane(t *Tab) {
-	a.Tabs.ShowHere(t)
+	a.tabs.ShowHere(t)
 	a.paneChanged()
 }
 
@@ -105,8 +105,8 @@ func (a *State) showInPane(t *Tab) {
 // (panes.State.Settle). The file of the other pane stays open when another is
 // looked at.
 func (a *State) settlePanes() {
-	a.Tabs.Settle()
-	if t := a.Tabs.Other(); t != nil {
+	a.tabs.Settle()
+	if t := a.tabs.Other(); t != nil {
 		t.Transient = false
 	}
 }
@@ -115,7 +115,7 @@ func (a *State) settlePanes() {
 // Ctrl+I): a file the other pane shows is swapped into this one.
 func (a *State) openFileHere(path string) bool {
 	abs, _ := filepath.Abs(path)
-	if t := a.Tabs.Other(); t != nil && t.Path() == abs {
+	if t := a.tabs.Other(); t != nil && t.Path() == abs {
 		a.showInPane(t)
 		return true
 	}
@@ -124,4 +124,4 @@ func (a *State) openFileHere(path string) bool {
 
 // OtherTab is the file of the pane that is not focused while the editor is
 // split (nil = empty or not split).
-func (a *State) OtherTab() *Tab { return a.shownTab(a.Tabs.Other()) }
+func (a *State) OtherTab() *Tab { return a.shownTab(a.tabs.Other()) }

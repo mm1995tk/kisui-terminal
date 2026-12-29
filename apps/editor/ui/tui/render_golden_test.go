@@ -35,7 +35,7 @@ func goldenFrame(a *App) string {
 		rows[i] = strings.TrimRight(r, " ")
 	}
 	s := strings.Join(rows, "\n") + "\n"
-	return strings.ReplaceAll(s, a.core.Root, "<root>")
+	return strings.ReplaceAll(s, *inside(a).Root, "<root>")
 }
 
 func checkGolden(t *testing.T, name string, a *App) {
@@ -88,7 +88,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !a.core.Tabs.IsSplit() {
+		if !inside(a).Tabs.IsSplit() {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -132,7 +132,7 @@ func TestRenderGolden(t *testing.T) {
 				InsertTextFormat: 0,
 			},
 		}})
-		if a.core.LspUI.Comp == nil {
+		if inside(a).LspUI.Comp == nil {
 			t.Fatal("no completion popup")
 		}
 		checkGolden(t, "completion", a)
@@ -141,21 +141,21 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		a.core.LspUI.Hover.Text = goplsHover
+		inside(a).LspUI.Hover.Text = goplsHover
 		checkGolden(t, "hover", a)
 	})
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
 		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing")}
-		a.core.Confirm = &yesNo
+		*inside(a).Confirm = &yesNo
 		checkGolden(t, "confirm", a)
 	})
 
 	t.Run("palette-commands", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Commands = []core.Command{{Name: core.MsgS("Save"), Key: core.MsgS("Ctrl+S")}, {Name: core.MsgS("Save As"), Key: core.MsgS("Ctrl+Shift+S")}, {Name: core.MsgS("Quit"), Key: core.MsgS("Ctrl+Q")}}
-		a.core.Pal.Show(a.core.Root, ">")
+		*inside(a).Commands = []core.Command{{Name: core.MsgS("Save"), Key: core.MsgS("Ctrl+S")}, {Name: core.MsgS("Save As"), Key: core.MsgS("Ctrl+Shift+S")}, {Name: core.MsgS("Quit"), Key: core.MsgS("Ctrl+Q")}}
+		inside(a).Pal.Show(*inside(a).Root, ">")
 		keys(a, "s", "a")
 		checkGolden(t, "palette-commands", a)
 	})
@@ -169,34 +169,34 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-files", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Show(a.core.Root, "")
+		inside(a).Pal.Show(*inside(a).Root, "")
 		checkGolden(t, "palette-files", a)
 	})
 
 	t.Run("palette-prompt", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Ask(core.MsgS("名前"), "abc", func(string) []core.Effect { return nil })
+		inside(a).Pal.Ask(core.MsgS("名前"), "abc", func(string) []core.Effect { return nil })
 		checkGolden(t, "palette-prompt", a)
 	})
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク"), About: nil}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}, About: nil}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}, About: nil}}, func(int) []core.Effect { return nil })
+		inside(a).Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク"), About: nil}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}, About: nil}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}, About: nil}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})
 
 	t.Run("palette-nomatch", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.Pal.Show(a.core.Root, "zzzzqqq")
+		inside(a).Pal.Show(*inside(a).Root, "zzzzqqq")
 		checkGolden(t, "palette-nomatch", a)
 	})
 
 	t.Run("search", func(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, cmdOf(a, a.core.OpenSearchArgs("fmt", false)))
-		if !a.core.Search.Open || len(a.core.Search.Res.Hits) == 0 {
-			t.Fatalf("search not showing hits: open=%v", a.core.Search.Open)
+		if !inside(a).Search.Open || len(inside(a).Search.Res.Hits) == 0 {
+			t.Fatalf("search not showing hits: open=%v", inside(a).Search.Open)
 		}
 		checkGolden(t, "search", a)
 	})
@@ -204,7 +204,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "%", "s", "w", "r", "i")
-		if !a.core.Cmd.Open {
+		if !inside(a).Cmd.Open {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)
@@ -214,7 +214,7 @@ func TestRenderGolden(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur(), false)...))
 		keys(a, "f", "m", "t")
-		if !a.core.Find.Open {
+		if !inside(a).Find.Open {
 			t.Fatal("the find box is not open")
 		}
 		checkGolden(t, "find", a)
@@ -223,7 +223,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		a.core.Status.Msg = core.MsgS("保存しました")
+		inside(a).Status.Msg = core.MsgS("保存しました")
 		checkGolden(t, "status", a)
 	})
 
@@ -233,7 +233,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Setenv("GIT_CONFIG_KEY_0", "init.defaultBranch")
 		t.Setenv("GIT_CONFIG_VALUE_0", "main")
 		a, _ := gitDiffApp(t)
-		a.core.Gd.Split = true
+		inside(a).Gd.Split = true
 		checkGolden(t, "diff", a)
 	})
 }
@@ -253,7 +253,7 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	a.core.Status.Msg, a.core.Status.Err = core.MsgS("失敗"), true
+	inside(a).Status.Msg, inside(a).Status.Err = core.MsgS("失敗"), true
 
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)

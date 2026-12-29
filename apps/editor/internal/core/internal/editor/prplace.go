@@ -66,14 +66,14 @@ func (a *State) cursorRowLines(t *Tab) []prline.Range {
 // diff of t, in the pane of the base (left) or the pane of the file.
 func (a *State) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.Gd.PrShown() {
+	if dv == nil || !a.gd.PrShown() {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.Gd.IsStale(p) {
+	if a.gd.IsStale(p) {
 		return nil // the marks would be on the wrong lines
 	}
-	return a.Review.MarkedAt(p, dv.RowLines(idx, left)...)
+	return a.review.MarkedAt(p, dv.RowLines(idx, left)...)
 }
 
 // CommentMark says which display rows of the diff of t, in which pane of it
@@ -81,14 +81,14 @@ func (a *State) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 // when no row has one.
 func (a *State) CommentMark(t *Tab) func(idx int, left bool) bool {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.Gd.PrShown() || t.Buf.Path == "" {
+	if dv == nil || !a.gd.PrShown() || t.Buf.Path == "" {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.Gd.IsStale(p) {
+	if a.gd.IsStale(p) {
 		return nil // the marks would land on the wrong lines
 	}
-	marked := a.Review.MarkedLines(p)
+	marked := a.review.MarkedLines(p)
 	if len(marked) == 0 {
 		return nil
 	}

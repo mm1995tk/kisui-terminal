@@ -30,15 +30,15 @@ func (a *State) CurText() *Tab {
 
 // addTab opens t as the last tab and shows it.
 func (a *State) addTab(t *Tab) {
-	a.Tabs.Add(t)
-	a.Follow = true
-	a.EditKeys.Mode = editkeys.Normal
+	a.tabs.Add(t)
+	a.follow = true
+	a.editKeys.Mode = editkeys.Normal
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
 func (a *State) reveal(path string) {
 	if !a.single {
-		a.Explorer.Reveal(path)
+		a.explorer.Reveal(path)
 	}
 }
 
@@ -49,9 +49,9 @@ const maxOpenSize = 10 << 20
 // reports whether the file is shown.
 func (a *State) OpenFile(path string) bool {
 	abs, _ := filepath.Abs(path)
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Path() == abs {
-			a.Tabs.Show(t)
+			a.tabs.Show(t)
 			t.Transient = false
 			a.reveal(abs)
 			return true
@@ -68,17 +68,17 @@ func (a *State) OpenFile(path string) bool {
 			return true
 		}
 		if !st.Mode().IsRegular() {
-			a.Status.Fail(msg.Err("app.notregular", a.Rel(abs)))
+			a.status.Fail(msg.Err("app.notregular", a.Rel(abs)))
 			return false
 		}
 		if st.Size() > maxOpenSize {
-			a.Status.Fail(msg.Err("app.toolarge", a.Rel(abs)))
+			a.status.Fail(msg.Err("app.toolarge", a.Rel(abs)))
 			return false
 		}
 	}
 	b, err := a.shared.buffers().Open(abs)
 	if err != nil {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 		return false
 	}
 	t := NewTab(b)
@@ -92,16 +92,16 @@ func (a *State) OpenFile(path string) bool {
 // previous transient tab. A file already open is just shown as it is.
 func (a *State) openTransient(path string) bool {
 	abs, _ := filepath.Abs(path)
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Path() == abs {
-			a.Tabs.Show(t)
+			a.tabs.Show(t)
 			a.reveal(abs)
 			return true
 		}
 	}
-	old := slices.IndexFunc(a.Tabs.All(), func(t *Tab) bool { return t.Transient })
-	n := len(a.Tabs.All())
-	if !a.OpenFile(abs) || len(a.Tabs.All()) == n {
+	old := slices.IndexFunc(a.tabs.All(), func(t *Tab) bool { return t.Transient })
+	n := len(a.tabs.All())
+	if !a.OpenFile(abs) || len(a.tabs.All()) == n {
 		return false
 	}
 	t := a.curTab()
@@ -110,16 +110,16 @@ func (a *State) openTransient(path string) bool {
 		t.transientVer = t.Buf.Version
 	}
 	if old >= 0 {
-		was := a.Tabs.All()[old]
+		was := a.tabs.All()[old]
 		a.release(was)
-		a.Tabs.Replace(was, t)
+		a.tabs.Replace(was, t)
 	}
 	return true
 }
 
 // KeepTransients turns transient tabs that have been edited into normal tabs.
 func (a *State) KeepTransients() {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Transient && t.Buf.Version != t.transientVer {
 			t.Transient = false
 		}
@@ -145,25 +145,25 @@ func (a *State) CloseTab(force bool) []Effect {
 
 		discards: true,
 	}
-	a.Confirm = &yesNo
+	a.confirm = &yesNo
 	return nil
 }
 
 // closeTab closes t, whatever is not saved. t may be gone, or not be shown, by
 // the time the question of CloseTab is answered.
 func (a *State) closeTab(t *Tab) []Effect {
-	if !a.Tabs.Has(t) {
+	if !a.tabs.Has(t) {
 		return nil
 	}
 	a.release(t)
-	a.Tabs.Close(t)
-	a.LspUI.Comp = nil
-	a.EditKeys.Mode = editkeys.Normal
+	a.tabs.Close(t)
+	a.lspUI.Comp = nil
+	a.editKeys.Mode = editkeys.Normal
 	if a.single {
 		return a.Quit()
 	}
-	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
-		a.Focus = FocusExplorer
+	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
+		a.focus = FocusExplorer
 	}
 	return nil
 }
@@ -175,7 +175,7 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 		return nil
 	}
 	n := 0
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t != keep && t.dirty() {
 			n++
 		}
@@ -184,13 +184,13 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 		a.refuse("app.closeunsavedn", n)
 		return nil
 	}
-	for _, t := range a.Tabs.CloseAllBut(keep) {
+	for _, t := range a.tabs.CloseAllBut(keep) {
 		a.release(t)
 	}
-	a.LspUI.Comp = nil
-	a.EditKeys.Mode = editkeys.Normal
-	if len(a.Tabs.All()) == 0 && a.Focus == FocusEditor {
-		a.Focus = FocusExplorer
+	a.lspUI.Comp = nil
+	a.editKeys.Mode = editkeys.Normal
+	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
+		a.focus = FocusExplorer
 	}
 	return nil
 }
@@ -211,9 +211,9 @@ func (a *State) release(t *Tab) {
 // SwitchLast shows the file shown before the current one (ga). The cursor was in
 // t.
 func (a *State) SwitchLast(t *Tab) {
-	last := a.Tabs.Last()
+	last := a.tabs.Last()
 	if last == nil {
-		a.Status.InfoText(msg.T("app.nolast"))
+		a.status.InfoText(msg.T("app.nolast"))
 		return
 	}
 	a.pushJumpIn(t)
@@ -223,7 +223,7 @@ func (a *State) SwitchLast(t *Tab) {
 // MovePaths follows a rename of old to v on disk: the open text and image
 // tabs on old, or on a file under old, move to the new path.
 func (a *State) MovePaths(old, v string) {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		switch {
 		case t.Kind() == TabText && t.Buf.Path == old:
 			t.Buf.SetPath(v)

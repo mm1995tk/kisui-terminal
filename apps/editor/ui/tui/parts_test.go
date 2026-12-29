@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
@@ -114,7 +115,7 @@ func scrollBar(total, top, h int) []string {
 // filesTree is the file tree e, h rows high with its title.
 func filesTree(t *testing.T, e *core.Explorer, h int) core.Tree {
 	a := mustNew(t.TempDir(), "")
-	a.core.Explorer = e
+	coretest.SetTree(a.core, e)
 	r := a.room(a.layout())
 	r.SideRows = h
 	a.core.SetSizes(core.Sizes{ScreenW: 100, ScreenH: h + 1, EditRows: 0, EditorCols: 0, TextCols: 0, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})

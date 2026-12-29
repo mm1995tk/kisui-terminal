@@ -10,7 +10,7 @@ import (
 func splitApp(t *testing.T) (*State, []string) {
 	t.Helper()
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
+	ps := writeFiles(t, a.root, "b.txt", "c.txt")
 	a.Update(keys.Key{
 		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
@@ -20,9 +20,9 @@ func splitApp(t *testing.T) (*State, []string) {
 		Repeat:      false,
 	})
 	a.OpenFile(ps[0])
-	a.Tabs.Settle()
-	a.OpenFile(a.Tabs.All()[0].Path())
-	a.Tabs.Settle()
+	a.tabs.Settle()
+	a.OpenFile(a.tabs.All()[0].Path())
+	a.tabs.Settle()
 	pressKeys(a, "space", "w", "v")
 	return a, ps
 }
@@ -38,7 +38,7 @@ func TestSplitCloseFileCollapses(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.Tabs.IsSplit() || a.Cur() == nil || a.Cur().Path() != a.Tabs.All()[0].Path() || ps == nil {
-		t.Fatalf("split=%v cur=%v", a.Tabs.IsSplit(), a.Cur())
+	if a.tabs.IsSplit() || a.Cur() == nil || a.Cur().Path() != a.tabs.All()[0].Path() || ps == nil {
+		t.Fatalf("split=%v cur=%v", a.tabs.IsSplit(), a.Cur())
 	}
 }

@@ -124,7 +124,7 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "diff", file: "a.txt", git: true, run: func(sc *scene) {
 			sc.s.apply(sc.s.core.ToggleGitDiff)
-			sc.wait(func() bool { return !sc.s.core.Gd.Loading })
+			sc.wait(func() bool { return !inside(sc.s).Gd.Loading })
 			sc.say(`{"t":"node","key":"changes","row":0,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.base","row":2,"col":3,"clicks":1}`)
 			sc.say(`{"t":"do","do":"diff-split"}`)
@@ -158,7 +158,7 @@ func TestScenes(t *testing.T) {
 			sc.say(`{"t":"dismiss","name":"hover"}`)
 		}},
 		{name: "palette", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(func() []core.Effect { return sc.s.core.Pal.Show(sc.s.core.Root, "") })
+			sc.s.apply(func() []core.Effect { return inside(sc.s).Pal.Show(*inside(sc.s).Root, "") })
 			sc.frame()
 			sc.keys("c", "enter")
 		}},
@@ -167,7 +167,7 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "search", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.s.apply(func() []core.Effect { return sc.s.core.OpenSearchArgs("println", false) })
-			sc.wait(func() bool { return len(sc.s.core.Search.Res.Hits) > 0 })
+			sc.wait(func() bool { return len(inside(sc.s).Search.Res.Hits) > 0 })
 			sc.say(`{"t":"popupScroll","name":"search","by":1}`)
 			sc.say(`{"t":"dismiss","name":"search"}`)
 		}},

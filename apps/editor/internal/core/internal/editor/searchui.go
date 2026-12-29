@@ -19,7 +19,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 		case search.Typed:
 			effs = append(effs, StartTimer{After: o.After, Fire: SearchTick{typed: o}})
 		case search.Wanted:
-			root, open := a.Root, a.openBufferLines()
+			root, open := a.root, a.openBufferLines()
 			effs = append(effs, RunSearch{Run: func() Event { return SearchDone{found: o.Run(root, open)} }})
 		case search.Chosen:
 			effs = append(effs, a.showChosen(o)...)
@@ -27,9 +27,9 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 			if a.refusedByTour() {
 				continue
 			}
-			effs = append(effs, a.searched(a.Search.Replaced(o, a.replaceIn(o.Files)))...)
+			effs = append(effs, a.searched(a.search.Replaced(o, a.replaceIn(o.Files)))...)
 		case search.Notice:
-			a.Status.Msg, a.Status.Err = o.Msg, o.Bad
+			a.status.Msg, a.status.Err = o.Msg, o.Bad
 		}
 	}
 	return effs
@@ -46,11 +46,11 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 		h := c.Hit // the file may have changed since it was found
 		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
 		h.Start = min(h.Start, h.End)
-		a.EditKeys.Reach(t.Buf, h)
-		a.EditKeys.SearchFor(match.New(c.Cond), false)
-		a.edited(t, a.EditKeys.Found(t.Buf))
+		a.editKeys.Reach(t.Buf, h)
+		a.editKeys.SearchFor(match.New(c.Cond), false)
+		a.edited(t, a.editKeys.Found(t.Buf))
 	}
-	a.Follow = true
+	a.follow = true
 	return a.SetFocus(FocusEditor)
 }
 
@@ -79,7 +79,7 @@ func (a *State) replaceIn(files []search.FileHits) search.Edited {
 // from the files on disk.
 func (a *State) openBufferLines() map[string][]string {
 	open := map[string][]string{}
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path != "" {
 			lines := make([]string, len(t.Buf.Lines))
 			for i, l := range t.Buf.Lines {
@@ -96,7 +96,7 @@ func (a *State) OpenSearch(field int) []Effect {
 	if a.single {
 		return nil
 	}
-	return a.searched(a.Search.Show(field))
+	return a.searched(a.search.Show(field))
 }
 
 // OpenSearchArgs opens the window for the arguments of `:grep` or (replace)
@@ -105,7 +105,7 @@ func (a *State) OpenSearchArgs(arg string, replace bool) []Effect {
 	if a.single {
 		return nil
 	}
-	return a.searched(a.Search.ShowArgs(arg, replace, a.Cfg.Search))
+	return a.searched(a.search.ShowArgs(arg, replace, a.cfg.Search))
 }
 
 // HandleSearchKey handles a key press in the search window: a key of its
@@ -119,11 +119,11 @@ func (a *State) HandleSearchKey(k keys.Key) []Effect {
 
 // searchInput passes a key or a paste to the focused search field.
 func (a *State) searchInput(in keys.Event) []Effect {
-	return a.searched(a.Search.Input(a.pasted(in)))
+	return a.searched(a.search.Input(a.pasted(in)))
 }
 
 // SearchCaret is the screen cell where text typed into the focused field goes.
-func (a *State) SearchCaret() (x, y int, ok bool) { return a.Search.Caret() }
+func (a *State) SearchCaret() (x, y int, ok bool) { return a.search.Caret() }
 
 // SearchGeom is where the parts of the search window are on screen.
 func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
@@ -132,24 +132,24 @@ func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.S
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
 func (a *State) fitSearch() {
-	if !a.Search.Open {
+	if !a.search.Open {
 		return
 	}
-	a.Search.Fit(a.SearchGeom())
-	path, ok := a.Search.Unread()
+	a.search.Fit(a.SearchGeom())
+	path, ok := a.search.Unread()
 	if !ok {
 		return
 	}
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == path {
-			a.Search.SetView(path, t.Buf.Lines, t.Hl.Colors(t.Buf))
+			a.search.SetView(path, t.Buf.Lines, t.Hl.Colors(t.Buf))
 			return
 		}
 	}
 	b, err := buffer.Open(path)
 	if err != nil {
-		a.Search.SetView(path, nil, nil)
+		a.search.SetView(path, nil, nil)
 		return
 	}
-	a.Search.SetView(path, b.Lines, syntax.Now(path, b))
+	a.search.SetView(path, b.Lines, syntax.Now(path, b))
 }

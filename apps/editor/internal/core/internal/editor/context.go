@@ -17,16 +17,16 @@ func (a *State) SendContext() []Effect {
 	}
 	t := a.CurText()
 	if t == nil || t.Buf.Path == "" {
-		a.Status.Fail(msg.Err("ctx.savefirst"))
+		a.status.Fail(msg.Err("ctx.savefirst"))
 		return nil
 	}
 	b := t.Buf
-	a.Agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.Lsp.Diagnostics(b.Path)).Text(a.text))
+	a.agent.OfferContext(agent.PlaceIn(b, a.Rel(b.Path), a.lsp.Diagnostics(b.Path)).Text(a.text))
 	return nil
 }
 
 // HandleContextKey drives the preview: Enter pastes, Esc cancels.
-func (a *State) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.Agent.ContextKey(k)) }
+func (a *State) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.agent.ContextKey(k)) }
 
 // contextRows is how many rows of text the context preview shows: its box takes
 // at most the height of the screen less 4 rows (at least 4), of which a title row,
@@ -34,4 +34,4 @@ func (a *State) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.Agen
 func (a *State) contextRows() int { return max(1, max(4, a.popupH()-4)-3) }
 
 // fitContext keeps the scroll of the context preview inside its text.
-func (a *State) fitContext() { a.Agent.FitContext(a.contextRows()) }
+func (a *State) fitContext() { a.agent.FitContext(a.contextRows()) }

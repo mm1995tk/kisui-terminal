@@ -20,8 +20,8 @@ import (
 func answered(t *testing.T, text, insert string, format int) *State {
 	t.Helper()
 	a := newCoreWithText(t, "")
-	a.Focus = FocusEditor
-	a.EditKeys.Mode = editkeys.Insert
+	a.focus = FocusEditor
+	a.editKeys.Mode = editkeys.Insert
 	b := a.CurText().Buf
 	b.Insert(text)
 	a.HandleEvent(CompletionMsg{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
@@ -43,8 +43,8 @@ func answered(t *testing.T, text, insert string, format int) *State {
 func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 	a := answered(t, "x = fo", "foo", 0)
 	pressKeys(a, "enter")
-	if got := a.CurText().Buf.Text(); got != "x = foo" || a.LspUI.Comp != nil || !a.Follow {
-		t.Errorf("text = %q, list %+v, follow %v", got, a.LspUI.Comp, a.Follow)
+	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Comp != nil || !a.follow {
+		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Comp, a.follow)
 	}
 
 	a = answered(t, "fo", "foo(${1:a})", 2)
@@ -67,13 +67,13 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	}
 	erase()
 	erase()
-	if a.LspUI.Comp != nil {
+	if a.lspUI.Comp != nil {
 		t.Error("the list stays after its word was erased")
 	}
 
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
-	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 	if !a.sigVisible() {
 		t.Fatal("no signature")
 	}
@@ -85,12 +85,12 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.HandleEvent(HoverMsg{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.CurText().Buf)})
-	if a.Status.Msg.Key != "app.nohover" || a.Status.Err {
-		t.Errorf("hover: %+v", a.Status)
+	if a.status.Msg.Key != "app.nohover" || a.status.Err {
+		t.Errorf("hover: %+v", a.status)
 	}
-	a.HandleEvent(signatureMsg{Asked: a.LspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
-	if a.Status.Msg.Key != "sig.none" || a.Status.Err {
-		t.Errorf("signature: %+v", a.Status)
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
+	if a.status.Msg.Key != "sig.none" || a.status.Err {
+		t.Errorf("signature: %+v", a.status)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != a.LspUI.Hover.Seq {
+	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != a.lspUI.Hover.Seq {
 		t.Errorf("the timer fires %#v", timer.Fire)
 	}
 }
@@ -119,18 +119,18 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, "")
-	a.Lsp.Launch = lsptest.Start(map[string]any{
+	a.lsp.Launch = lsptest.Start(map[string]any{
 		"completionProvider":      map[string]any{},
 		"definitionProvider":      true,
 		"codeActionProvider":      map[string]any{"resolveProvider": true},
 		"workspaceSymbolProvider": true,
 	}, answer)
-	t.Cleanup(a.Lsp.StopAll)
+	t.Cleanup(a.lsp.StopAll)
 	resized(a, 100, 30)
 	if !a.OpenFile(f) {
 		t.Fatal("a.go did not open")
 	}
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	ready(t, a, a.CurText())
 	return a
 }
@@ -139,7 +139,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 func ask(t *testing.T, a *State, effs []Effect) []Effect {
 	t.Helper()
 	if len(effs) != 1 {
-		t.Fatalf("effects = %#v (%s)", effs, a.Status.Msg)
+		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg)
 	}
 	r, ok := effs[0].(RunLSP)
 	if !ok {
@@ -165,21 +165,21 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if a.Status.Msg.String() != "lspui.notfound(lspui.definition())" || !a.Status.Err {
-		t.Errorf("none: %+v", a.Status)
+	if a.status.Msg.String() != "lspui.notfound(lspui.definition())" || !a.status.Err {
+		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if got := a.CurText().Buf.Cur.Row; got != 2 || a.Pal.Open {
-		t.Errorf("one: row %d, list %v", got, a.Pal.Open)
+	if got := a.CurText().Buf.Cur.Row; got != 2 || a.pal.Open {
+		t.Errorf("one: row %d, list %v", got, a.pal.Open)
 	}
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if !a.Pal.Open || len(a.Pal.Rows) != 2 || a.Pal.Rows[1].Label.String() != "a.go:4" || a.Pal.Rows[1].Detail.String() != "var y int" {
-		t.Fatalf("two: %+v", a.Pal.Rows)
+	if !a.pal.Open || len(a.pal.Rows) != 2 || a.pal.Rows[1].Label.String() != "a.go:4" || a.pal.Rows[1].Detail.String() != "var y int" {
+		t.Fatalf("two: %+v", a.pal.Rows)
 	}
-	a.Pal.OnPick(1)
+	a.pal.OnPick(1)
 	if got := a.CurText().Buf.Cur.Row; got != 3 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -215,10 +215,10 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		return nil
 	})
 	ask(t, a, a.codeAction())
-	if len(a.Pal.Rows) != 2 || a.Pal.Rows[0].Label.String() != "fix" {
-		t.Fatalf("list: %+v", a.Pal.Rows)
+	if len(a.pal.Rows) != 2 || a.pal.Rows[0].Label.String() != "fix" {
+		t.Fatalf("list: %+v", a.pal.Rows)
 	}
-	effs := ask(t, a, a.Pal.OnPick(0))
+	effs := ask(t, a, a.pal.OnPick(0))
 	if got := a.CurText().Buf.Text(); got != "package b\n" {
 		t.Errorf("text = %q", got)
 	}
@@ -250,14 +250,14 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		t.Fatalf("effects = %#v", effs)
 	}
 	ask(t, a, a.HandleEvent(timer.Fire))
-	if len(a.Pal.Rows) != 1 || a.Pal.Rows[0].Label.String() != "run" || a.Pal.Rows[0].Detail.String() != "sym.function()  a.go:3" {
-		t.Fatalf("list: %+v", a.Pal.Rows)
+	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "run" || a.pal.Rows[0].Detail.String() != "sym.function()  a.go:3" {
+		t.Fatalf("list: %+v", a.pal.Rows)
 	}
-	a.Pal.Close()
+	a.pal.Close()
 	if effs := a.HandleEvent(timer.Fire); effs != nil {
 		t.Errorf("the closed list asks: %#v", effs)
 	}
-	a.Pal.OnPick(0)
+	a.pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 2 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -265,10 +265,10 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 
 func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	path := a.CurText().Buf.Path
 	at := lspdata.Position{Line: 1, Character: 1}
-	a.Lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
+	a.lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
 		Range:           lspdata.Range{Start: at, End: at},
 		Severity:        2,
 		Message:         "hm",
@@ -278,15 +278,15 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		CodeDescription: nil,
 	}}}
 	pressKeys(a, "]", "d")
-	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.Status.Msg.String() != "hm" || !a.Follow {
-		t.Errorf("step: %+v, said %s", got, a.Status.Msg)
+	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.status.Msg.String() != "hm" || !a.follow {
+		t.Errorf("step: %+v, said %s", got, a.status.Msg)
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.diagnosticPicker()
-	if len(a.Pal.Rows) != 1 || a.Pal.Rows[0].Label.String() != "a.txt:2 hm" {
-		t.Fatalf("list: %+v", a.Pal.Rows)
+	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "a.txt:2 hm" {
+		t.Fatalf("list: %+v", a.pal.Rows)
 	}
-	a.Pal.OnPick(0)
+	a.pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 1 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -306,12 +306,12 @@ func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
 
 func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
 	a := newCoreWithText(t, "")
-	a.Focus = FocusEditor
+	a.focus = FocusEditor
 	pressKeys(a, "i", "a", "b", "c")
 	if got := a.CurText().Buf.Text(); got != "abc" {
 		t.Fatalf("text = %q, want %q", got, "abc")
 	}
-	if a.Status.Err {
-		t.Fatalf("typing reported an error: %q", a.Status.Msg)
+	if a.status.Err {
+		t.Fatalf("typing reported an error: %q", a.status.Msg)
 	}
 }

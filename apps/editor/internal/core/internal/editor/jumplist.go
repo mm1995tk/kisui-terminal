@@ -64,10 +64,10 @@ func (a *State) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 			row := min(max(o.To.Row, 0), len(b.Lines)-1)
 			b.SetCursor(row, buffer.VisualCol(b.Lines[row], o.To.Col), false)
 			a.jumps.Shown(o)
-			a.Follow = true
+			a.follow = true
 			effs = append(effs, a.SetFocus(FocusEditor)...)
 		case jumplist.Notice:
-			a.Status.InfoText(o.Msg)
+			a.status.InfoText(o.Msg)
 		}
 	}
 	return effs
@@ -75,7 +75,7 @@ func (a *State) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 
 // jumpable reports whether the file of l can still be shown.
 func (a *State) jumpable(l jumplist.Loc) bool {
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path == l.Path {
 			return true
 		}

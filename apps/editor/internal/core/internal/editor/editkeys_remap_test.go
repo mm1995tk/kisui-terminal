@@ -10,14 +10,14 @@ import (
 
 func TestEditKeysRemap(t *testing.T) {
 	a := newCoreWithText(t, "one two\nthree\n")
-	a.Cfg.Keys = config.Keys{
+	a.cfg.Keys = config.Keys{
 		Normal: map[string]string{"h": "move_char_right", "C-x": "no_op", "q": "bogus", "Z": ":write"},
 		Insert: map[string]string{"A-j": "normal_mode"},
 		Select: nil,
 	}
 	a.loadKeymap()
-	if !a.Status.Err || a.Status.Msg.IsZero() {
-		t.Fatalf("an unknown command should be reported, got %q", a.Status.Msg)
+	if !a.status.Err || a.status.Msg.IsZero() {
+		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg)
 	}
 	b := a.CurText().Buf
 	pressKeys(a, "h")
@@ -30,11 +30,11 @@ func TestEditKeysRemap(t *testing.T) {
 	}
 	pressKeys(a, "q") // unknown command: the key stays unbound
 	pressKeys(a, "i")
-	if a.EditKeys.Mode != editkeys.Insert {
+	if a.editKeys.Mode != editkeys.Insert {
 		t.Fatal("i should enter insert mode")
 	}
 	a.Update(altKey("j"))
-	if a.EditKeys.Mode != editkeys.Normal {
+	if a.editKeys.Mode != editkeys.Normal {
 		t.Fatal("A-j in insert mode should return to normal mode")
 	}
 }
@@ -43,13 +43,13 @@ func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
-	if a.EditKeys.Mode != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
+	if a.editKeys.Mode != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
 	pressKeys(a, "o", "f", "o", "o", "esc")
 	pressKeys(a, "j", "j", ".")
-	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.EditKeys.Mode != editkeys.Normal {
-		t.Fatalf("o foo then . : %q mode %v", got, a.EditKeys.Mode)
+	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.editKeys.Mode != editkeys.Normal {
+		t.Fatalf("o foo then . : %q mode %v", got, a.editKeys.Mode)
 	}
 }
 
@@ -57,17 +57,17 @@ func TestRepeatLastInsert(t *testing.T) {
 // but a key the user bound to \ follows the cursor as its command does.
 func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a := newCoreWithText(t, "x\ny\n")
-	a.Follow = true
+	a.follow = true
 	pressKeys(a, "\\")
-	if a.Follow || !a.LineFlip {
-		t.Fatalf("\\ flipping: follow=%v flip=%v", a.Follow, a.LineFlip)
+	if a.follow || !a.lineFlip {
+		t.Fatalf("\\ flipping: follow=%v flip=%v", a.follow, a.lineFlip)
 	}
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
+	a.cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.Follow = false
+	a.follow = false
 	pressKeys(a, "\\")
-	if !a.Follow || a.CurText().Buf.Cur.Row != 1 {
-		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.Follow, a.CurText().Buf.Cur.Row)
+	if !a.follow || a.CurText().Buf.Cur.Row != 1 {
+		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.follow, a.CurText().Buf.Cur.Row)
 	}
 }
 
@@ -99,13 +99,13 @@ func TestSpaceLeavesHaveCommandNames(t *testing.T) {
 // the conditions of the leaf.
 func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	if a.Status.Err {
-		t.Fatalf("keymap: %v", a.Status.Msg)
+	if a.status.Err {
+		t.Fatalf("keymap: %v", a.status.Msg)
 	}
 	a.Update(altKey("f"))
-	if !a.Pal.Open {
+	if !a.pal.Open {
 		t.Fatal("alt+f = file_picker should open Quick Open")
 	}
 }
@@ -113,8 +113,8 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 func TestHoverIsACommand(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "K")
-	if a.Status.Msg.Key != "lspui.noserver" {
-		t.Fatalf("K: %+v", a.Status)
+	if a.status.Msg.Key != "lspui.noserver" {
+		t.Fatalf("K: %+v", a.status)
 	}
 }
 
@@ -122,15 +122,15 @@ func TestHoverIsACommand(t *testing.T) {
 // works there (inFull) runs, and one bound to a leaf that does not is refused.
 func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
+	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.CurText().Md.Mode = markdown.PreviewFull
 	a.Update(altKey("r"))
-	if a.Pal.Open {
+	if a.pal.Open {
 		t.Fatal("rename_symbol should not run over the full preview")
 	}
 	a.Update(altKey("f"))
-	if !a.Pal.Open {
+	if !a.pal.Open {
 		t.Fatal("file_picker should open Quick Open over the full preview")
 	}
 }
@@ -138,15 +138,15 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 // A bound leaf command does nothing where the leaf is not usable.
 func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	before := a.Focus
+	before := a.focus
 	a.Update(altKey("c")) // not in diff mode
-	if a.Focus != before {
-		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.Focus)
+	if a.focus != before {
+		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
 	}
 	a.Update(altKey("k"))
-	if a.Status.Msg.Key != "lspui.noserver" { // reaches hover, which has no server to ask
-		t.Fatalf("A-k: %+v", a.Status)
+	if a.status.Msg.Key != "lspui.noserver" { // reaches hover, which has no server to ask
+		t.Fatalf("A-k: %+v", a.status)
 	}
 }

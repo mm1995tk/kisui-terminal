@@ -133,7 +133,7 @@ func TestHScrollShiftWheelOutsideTextStaysVertical(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Explorer.Scroll == 0 {
+	if inside(a).Explorer.Scroll == 0 {
 		t.Fatalf("Shift+wheel over the explorer did not scroll it")
 	}
 	if c := a.core.CurText().Buf.ScrollCol; c != 0 {
@@ -155,10 +155,10 @@ func TestHScrollSplitDiffMovesBaseSideAndHidesCaret(t *testing.T) {
 	os.WriteFile(file, []byte(long("new")), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.core.Gd.On = true
-	a.core.Gd.Base = core.BaseHead
-	a.core.Gd.Split = true
-	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Gd.On = true
+	inside(a).Gd.Base = core.BaseHead
+	inside(a).Gd.Split = true
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	if a.render(); !a.core.SplitShown() {
 		t.Skip("split is not shown")
 	}

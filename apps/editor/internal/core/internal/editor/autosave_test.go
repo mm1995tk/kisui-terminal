@@ -43,15 +43,15 @@ func TestAutoSaveSkipsUnnamed(t *testing.T) {
 
 func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	n := len(a.Tabs.All())
+	n := len(a.tabs.All())
 	a.ExecCommand("new")
-	if len(a.Tabs.All()) != n || !a.Status.Err {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.Tabs.All()), a.Status.Err)
+	if len(a.tabs.All()) != n || !a.status.Err {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.tabs.All()), a.status.Err)
 	}
 	a.ExecCommand("new sub/foo.go")
 	tb := a.CurText()
-	want := filepath.Join(a.Root, "sub", "foo.go")
-	if len(a.Tabs.All()) != n+1 || tb.Buf.Path != want {
+	want := filepath.Join(a.root, "sub", "foo.go")
+	if len(a.tabs.All()) != n+1 || tb.Buf.Path != want {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
 	pressKeys(a, "i", "x")
@@ -137,8 +137,8 @@ var byOtherThanKeys = map[string]func(a *State){
 	},
 	"the menu of the file tree": func(a *State) {
 		a.Apply(func() []Effect {
-			i := slices.IndexFunc(a.Explorer.Flat, func(n *explorer.Node) bool { return !n.IsDir() })
-			return a.DoNode(i, a.nodeID(a.Explorer.Flat[i]), NodeCopyName)
+			i := slices.IndexFunc(a.explorer.Flat, func(n *explorer.Node) bool { return !n.IsDir() })
+			return a.DoNode(i, a.nodeID(a.explorer.Flat[i]), NodeCopyName)
 		})
 	},
 }
@@ -202,8 +202,8 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
 	a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
-	if a.Status.Msg.Key != "app.closeunsavedn" {
-		t.Fatalf("the status line says %v", a.Status.Msg)
+	if a.status.Msg.Key != "app.closeunsavedn" {
+		t.Fatalf("the status line says %v", a.status.Msg)
 	}
 	if a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version}); tb.Buf.Dirty {
 		t.Error("not saved")
@@ -231,8 +231,8 @@ func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	tb := a.CurText()
 	due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
 	a.SetFocus(FocusExplorer)
-	a.Explorer.Reveal(tb.Buf.Path)
-	if pressKeys(a, "d"); a.Confirm == nil {
+	a.explorer.Reveal(tb.Buf.Path)
+	if pressKeys(a, "d"); a.confirm == nil {
 		t.Fatal("deleting is not asked about")
 	}
 	a.Update(due)

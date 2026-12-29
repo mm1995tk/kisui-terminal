@@ -32,7 +32,7 @@ func (a *State) saveTab(t *Tab) []Effect {
 // is false when it could not be written (the reason is on the status line).
 func (a *State) writeTab(t *Tab) bool {
 	if err := t.Buf.Save(); err != nil {
-		a.Status.Fail(err)
+		a.status.Fail(err)
 		return false
 	}
 	cs, _ := a.clientsFor(t)
@@ -40,8 +40,8 @@ func (a *State) writeTab(t *Tab) bool {
 	for _, c := range cs {
 		c.DidSave(t.Buf.Path)
 	}
-	a.Explorer.LoadGitStatus()
-	a.Status.Info("app.saved", a.Rel(t.Buf.Path))
+	a.explorer.LoadGitStatus()
+	a.status.Info("app.saved", a.Rel(t.Buf.Path))
 	return true
 }
 
@@ -50,7 +50,7 @@ func (a *State) writeTab(t *Tab) bool {
 func (a *State) saveAll() []Effect {
 	n := 0
 	var marks []Effect
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if t.dirty() && t.Buf.Path != "" {
 			if !a.writeTab(t) {
 				return marks
@@ -59,7 +59,7 @@ func (a *State) saveAll() []Effect {
 			n++
 		}
 	}
-	a.Status.Info("app.savedmany", n)
+	a.status.Info("app.savedmany", n)
 	return marks
 }
 
@@ -69,14 +69,14 @@ func (a *State) saveAs() []Effect {
 		return nil
 	}
 	if t.Buf.ReadOnly {
-		a.Status.Fail(msg.Err("buffer.readonly"))
+		a.status.Fail(msg.Err("buffer.readonly"))
 		return nil
 	}
-	initial := a.Explorer.TargetDir() + string(filepath.Separator)
+	initial := a.explorer.TargetDir() + string(filepath.Separator)
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
 	}
-	return a.Pal.Ask(msg.T("app.saveas"), initial, func(v string) []Effect {
+	return a.pal.Ask(msg.T("app.saveas"), initial, func(v string) []Effect {
 		return a.saveTo(t, v)
 	})
 }
@@ -84,7 +84,7 @@ func (a *State) saveAs() []Effect {
 func (a *State) saveTo(t *Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
-		a.Status.Fail(msg.Err("buffer.readonly"))
+		a.status.Fail(msg.Err("buffer.readonly"))
 		return nil
 	}
 	v = strings.TrimSpace(v)
@@ -92,7 +92,7 @@ func (a *State) saveTo(t *Tab, v string) []Effect {
 		return nil
 	}
 	if !filepath.IsAbs(v) {
-		v = filepath.Join(a.Root, v)
+		v = filepath.Join(a.root, v)
 	}
 	isNew := t.Buf.Path != v
 	t.Buf.SetPath(v)
@@ -101,8 +101,8 @@ func (a *State) saveTo(t *Tab, v string) []Effect {
 	if isNew {
 		a.attachLSP(t)
 	}
-	a.Explorer.Refresh()
-	a.Explorer.Reveal(v)
+	a.explorer.Refresh()
+	a.explorer.Reveal(v)
 	return cmd
 }
 
@@ -115,16 +115,16 @@ const noTimer = -1
 // the person is asked about discarding the changes none is started, and the first
 // call after they are kept makes up for it.
 func (a *State) ScheduleAutoSave() []Effect {
-	if !a.Cfg.Editor.AutoSave || a.mayDiscard() {
+	if !a.cfg.Editor.AutoSave || a.mayDiscard() {
 		return nil
 	}
 	var effs []Effect
-	for _, t := range a.Tabs.All() {
+	for _, t := range a.tabs.All() {
 		if !t.dirty() || t.Buf.Path == "" || t.AutoVer == t.Buf.Version {
 			continue
 		}
 		t.AutoVer = t.Buf.Version
-		effs = append(effs, StartTimer{After: a.Cfg.Editor.AutoSaveDelay, Fire: AutoSaveDue{tab: t, ver: t.Buf.Version}})
+		effs = append(effs, StartTimer{After: a.cfg.Editor.AutoSaveDelay, Fire: AutoSaveDue{tab: t, ver: t.Buf.Version}})
 	}
 	return effs
 }
@@ -137,7 +137,7 @@ func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
 		}
 		return nil
 	}
-	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.Tabs.All(), t) {
+	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.tabs.All(), t) {
 		return nil
 	}
 	if t.Buf.DiskChanged() {

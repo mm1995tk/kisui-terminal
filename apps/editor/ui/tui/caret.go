@@ -27,12 +27,12 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
-	case a.core.Focus == core.FocusExplorer && a.core.SideShown():
-		if e := a.core.Explorer; e.Sel >= e.Scroll && e.Sel < min(len(e.Flat), e.Scroll+a.core.ExplorerH()-1) {
+	case a.core.Focus() == core.FocusExplorer && a.core.SideShown():
+		if row, depth, ok := a.core.TreeCursor(a.core.ExplorerH() - 1); ok {
 			// The first row of the sidebar is its title.
-			return sideRowX(e.Flat[e.Sel].Depth(), l), l.top + 1 + e.Sel - e.Scroll, true
+			return sideRowX(depth, l), l.top + 1 + row, true
 		}
-	case a.core.Focus == core.FocusChanges && a.core.SideShown() && a.core.Gd.On:
+	case a.core.Focus() == core.FocusChanges && a.core.SideShown() && a.core.DiffOn():
 		off := a.core.ExplorerH()
 		for i, r := range a.core.ChangesOf(l.bodyH - off).Rows {
 			if r.Selected {
@@ -53,17 +53,17 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 	switch {
 	case a.core.Composing():
 		return a.composerCaret(l)
-	case a.core.Cmd.Open:
+	case a.core.CmdlineOpen():
 		x = a.core.CmdlineCaretCols()
 		return min(x, a.w-1), a.h - 1, true
-	case a.core.Search.Open:
+	case a.core.SearchOpen():
 		return a.core.SearchCaret()
-	case a.core.Pal.Open:
+	case a.core.PaletteOpen():
 		pw := a.core.PaletteWidth()
-		return (a.w-pw)/2 + a.core.Pal.CaretCols(), 2, true
-	case a.core.Find.Open:
+		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
+	case a.core.FindOpen():
 		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
-	case a.core.Focus == core.FocusTerminal && a.areas.showTerm:
+	case a.core.Focus() == core.FocusTerminal && a.areas.showTerm:
 		cx, cy, ok := a.term.Cursor()
 		if !ok {
 			return 0, 0, false
@@ -71,7 +71,7 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 		// The panel's first two rows are its border and tab bar.
 		x, y = l.fullX+cx, l.panelY+2+cy
 		return x, y, x < a.w && y < l.statusY
-	case a.core.Focus == core.FocusEditor:
+	case a.core.Focus() == core.FocusEditor:
 		t := a.core.CurText()
 		if t == nil || a.core.FullPreview(t) {
 			return 0, 0, false
