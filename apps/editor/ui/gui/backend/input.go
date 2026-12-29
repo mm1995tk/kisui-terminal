@@ -163,23 +163,13 @@ func keyOf(p schema.KeyPress) (k core.Key, ok bool) {
 	return k, true
 }
 
-// covered reports whether a window that owns the pointer is open, and closes it
-// when a press is outside it, as every press here is.
+// covered reports whether a popup that owns the pointer is open. A press is outside
+// it, as every press here is.
 func (s *Session) covered(press bool) bool {
-	c := s.core
-	switch {
-	case c.Trust.Ask != nil: // answered with the keys
-	case c.Search.Open:
-		if press {
-			c.Dismiss(core.PopupSearch)
-		}
-	case c.Pal.Open:
-		if press {
-			c.Dismiss(core.PopupPalette)
-		}
-	default:
+	if s.core.PointerOwner() == "" {
 		return false
 	}
+	s.core.PointOwner(core.PointerAct{Press: press, Release: false, Left: press, Wheel: 0}, false)
 	return true
 }
 

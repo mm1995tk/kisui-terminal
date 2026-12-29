@@ -40,7 +40,7 @@ func (a *State) Press(action string) []Effect {
 	case PressCopyOther:
 		return append(a.focusOtherPane(), a.CopyActivePath()...)
 	case PressSplit:
-		a.ToggleSplit()
+		a.toggleSplit()
 		return nil
 	}
 	if s, ok := strings.CutPrefix(action, PressHoverSection); ok {

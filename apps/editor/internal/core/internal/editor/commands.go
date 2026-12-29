@@ -80,7 +80,7 @@ func defaultCommands() []Command {
 		{Name: msg.T("cmd.diffprpick"), Key: msg.T("cmd.diffprpick.key"), run: func(a *State) []Effect { return a.prPicker() }},
 		{Name: msg.T("cmd.diffcycle"), Key: msg.S("Space g x"), run: func(a *State) []Effect { return a.CycleSides() }},
 		{Name: msg.T("cmd.diffprhead"), Key: msg.S(""), run: func(a *State) []Effect { return a.diffDid(a.Gd.Command("pr-head")) }},
-		{Name: msg.T("cmd.diffsplit"), Key: msg.S(""), run: func(a *State) []Effect { a.ToggleSplit(); return nil }},
+		{Name: msg.T("cmd.diffsplit"), Key: msg.S(""), run: func(a *State) []Effect { a.toggleSplit(); return nil }},
 		{Name: msg.T("cmd.diffchanges"), Key: msg.S("Space g c"), run: func(a *State) []Effect { return a.focusChangesList() }},
 		{Name: msg.T("cmd.rvcomment"), Key: msg.S("Space v c"), run: func(a *State) []Effect { return a.ReviewCommand("c") }},
 		{Name: msg.T("cmd.rvfilecomment"), Key: msg.S("Space v C"), run: func(a *State) []Effect { return a.ReviewCommand("C") }},
