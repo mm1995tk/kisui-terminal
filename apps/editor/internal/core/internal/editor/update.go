@@ -37,6 +37,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	a.settlePanes()
 	a.findTab()
 	a.syncHeads()
+	a.lockForTour()
 	a.leaveReadOnly()
 	a.tellRefused()
 	a.settleRefusal()
@@ -276,6 +277,9 @@ func (a *Core) HandleKey(in keys.Key) []Effect {
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
+		if key == "p" && a.Agent.Tour.At == 0 {
+			a.refusedByTour() // there is no stop before: the person means to paste
+		}
 		if cmd, handled := a.areaKey(AreaTour, key); handled {
 			return cmd
 		}

@@ -6,9 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
@@ -129,9 +134,9 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	pressKeys(a, "i", "n", "esc")
-	if a.Agent.Tour.At != 0 || !strings.HasPrefix(string(a.CurText().Buf.Lines[2]), "n") {
-		t.Errorf("n in insert mode: at %d, line %q", a.Agent.Tour.At, string(a.CurText().Buf.Lines[2]))
+	pressKeys(a, "v", "n", "q", "esc")
+	if a.Agent.Tour == nil || a.Agent.Tour.At != 0 {
+		t.Fatalf("n and q in select mode: tour = %+v", a.Agent.Tour)
 	}
 	a.Focus = FocusExplorer
 	pressKeys(a, "q")
@@ -284,5 +289,64 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	pointCall(a, fa, "3", "")
 	if _, _, ok := a.PointBubble(a.CurText()); ok {
 		t.Error("a pointing without text has a bubble")
+	}
+}
+
+// The files cannot be edited during a tour, and the person is told why; the
+// changes they had can be saved, and the end of the tour gives the keys back.
+func TestFilesAreLockedDuringATour(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	pressKeys(a, "i", "x") // still typing in b.txt when the tour comes
+	typed := a.CurText()
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	if a.Helix.Mode != helix.Normal {
+		t.Errorf("mode %v", a.Helix.Mode)
+	}
+	refused := func(what string, b *buffer.Buffer, text string) {
+		t.Helper()
+		if got := tt(a.Status.Msg); !a.Status.Err || got != "readonly.tour()" {
+			t.Errorf("%s: the status line says %q", what, got)
+		}
+		if b.Text() != text || a.Helix.Mode != helix.Normal {
+			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.Helix.Mode)
+		}
+	}
+	b := a.CurText().Buf
+	text := b.Text()
+	a.Helix.Register = "kept"
+	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
+		a.Status.Clear()
+		pressKeys(a, key)
+		refused(key, b, text)
+	}
+	at(t, a, 0, 2, fa, 2)
+
+	a.Status.Clear()
+	a.applyWorkspaceEdit(lspdata.WorkspaceEdit{})
+	refused("an edit of a language server", b, text)
+
+	a.Status.Clear()
+	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
+	if effs := a.lspDid(action); len(effs) != 0 {
+		t.Error("the command of a code action runs without its edit")
+	}
+	refused("a code action", b, text)
+
+	a.Status.Clear()
+	a.searched([]search.Outcome{search.Replace{Files: nil}})
+	refused("a replacement in the files", b, text)
+
+	pressKeys(a, "n") // to b.txt, which has a change
+	text = typed.Buf.Text()
+	a.save()
+	if disk, _ := os.ReadFile(fb); a.CurText() != typed || typed.dirty() || string(disk) != text {
+		t.Errorf("the change was not saved: %q", disk)
+	}
+
+	pressKeys(a, "q", "P")
+	if typed.Buf.Text() == text {
+		t.Error("P does not paste after the tour")
 	}
 }

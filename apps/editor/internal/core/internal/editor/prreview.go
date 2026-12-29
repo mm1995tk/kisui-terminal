@@ -367,6 +367,9 @@ func (a *Core) cardApply() []Effect {
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
 func (a *Core) applySuggestion(o review.Apply) []Effect {
+	if a.refusedByTour() {
+		return nil
+	}
 	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
 		return nil
 	}
