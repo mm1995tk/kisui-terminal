@@ -69,7 +69,7 @@ If any file has a mistake, `shj` does not start. It prints the file, the line an
 These are mistakes:
 
 - TOML syntax errors.
-- Values of the wrong type, such as a string where a number goes, and values that are not allowed (`ui-language`, `[terminal]` `multiplexer`, `timeout` of 0 or less). A setting that has a fixed list of values also stops on a value that a newer version added, because this version cannot use it: the message says "is not valid, or this version of shijimi-editor cannot use it".
+- Values of the wrong type, such as a string where a number goes, and values that are not allowed (`ui-language`, `timeout` of 0 or less). A setting that has a fixed list of values also stops on a value that a newer version added, because this version cannot use it: the message says "is not valid, or this version of shijimi-editor cannot use it".
 - `[keys]` and `[pr]` in a project's `.shijimi-editor/config.toml` or `config.local.toml`, and the commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) in any file of a project's `.shijimi-editor/`, because they are read only from the user's own directory.
 
 Older versions ignored these mistakes in silence. After an update, a file that used to start the editor may stop it; fix what the message points at.
@@ -82,6 +82,8 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 
 `keymap` was a setting once (`"vscode"` chose VS Code-style editing). That style is gone, and a `config.toml` that still has `keymap` starts as usual with this warning.
 
+The same goes for `[terminal]` `multiplexer` and `[experimental]`, which once made the terminal commands use a pane of tmux, zellij, herdr or cmux. The terminal commands always use the terminal panel now.
+
 - `shj` shows the first ignored key (with the file and line) in the status line when it starts, and after `Space o r`.
 - kisui-terminal's settings (`[server]`, `[gui]`, such as `[[gui.machines]]`) are not read from these files. kisui-terminal has its own file, `~/.config/kisui-terminal/config.toml` (`~/.config/kisui-terminal-nightly/config.toml` for the nightly build); move them there (see its README). Keys of those tables left in a file here are ignored like any other key, and `shj` shows the first one in the status line.
 
@@ -92,25 +94,6 @@ A key that this version does not read is not a mistake. shijimi-editor ignores i
 ## Nightly build
 
 `shj-nightly` ([Installation](install.en.md)) reads `~/.config/shijimi-editor-nightly/` instead of `~/.config/shijimi-editor/`, so the two builds can be set up differently. While `~/.config/shijimi-editor-nightly/` does not exist, it reads `~/.config/shijimi-editor/` instead; create the directory when you want the nightly to have its own settings. The project's `.shijimi-editor/` is the same for both.
-
-`[experimental]` holds features that are being tried out before they reach a release. Its keys default to `true` in the nightly build and to `false` in the stable build. The keys are:
-
-| Key | Meaning |
-| --- | --- |
-| `multiplexer` | Inside a terminal multiplexer, use a pane of it instead of the terminal panel; `[terminal]` `multiplexer` chooses which ([Terminal](terminal.en.md#inside-a-terminal-multiplexer)). The old name `herdr` is read as the same key |
-
-`[terminal]` `multiplexer` chooses the multiplexer whose pane is used while `[experimental]` `multiplexer` is on:
-
-| Value | Meaning |
-| --- | --- |
-| `"auto"` (default) | The innermost multiplexer that shijimi runs in. It follows the parent processes of shijimi and takes the first multiplexer it finds; with none, or in a terminal of kisui-terminal, the terminal panel is used |
-| `"herdr"` | herdr (needs `HERDR_ENV=1`) |
-| `"tmux"` | tmux 3.1 or later (needs `TMUX`) |
-| `"zellij"` | zellij 0.44 or later (needs `ZELLIJ`) |
-| `"cmux"` | cmux on macOS (needs `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID`). It cannot hide the pane |
-| `"none"` | Always the terminal panel, even inside a multiplexer |
-
-A name is used only when shijimi runs inside that multiplexer, which it finds the same way as `"auto"`. One that kisui-terminal was started from does not count, although its variables are set.
 
 ## Example config.toml
 
@@ -137,9 +120,6 @@ timeout = 1000            # milliseconds
 [search]
 exclude = ["*.lock", "dist/**"]
 include = []
-
-[terminal]
-multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "none"
 
 
 # Effective only in ~/.config/shijimi-editor/config.toml

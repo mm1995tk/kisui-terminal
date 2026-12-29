@@ -9,7 +9,7 @@ import (
 )
 
 // The examples the manual and the README show must keep loading, with the
-// settings of every part (core, UI shared, TUI, GUI) read from one file.
+// settings of every part (core, UI shared) read from one file.
 func TestDocumentedExamplesLoad(t *testing.T) {
 	root := t.TempDir()
 	xdg := t.TempDir()
@@ -43,13 +43,6 @@ timeout = 1000
 [search]
 exclude = ["*.lock", "dist/**"]
 include = []
-
-[terminal]
-multiplexer = "auto"
-
-[experimental]
-multiplexer = true
-herdr = true
 
 [server]
 idle_stop_days = 7

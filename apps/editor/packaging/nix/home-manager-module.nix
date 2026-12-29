@@ -23,6 +23,9 @@ in
     (lib.mkRemovedOptionModule [ "programs" "shijimi-editor" "gui" ]
       "kisui-terminal has a module of its own: import homeManagerModules.kisui-terminal of github:mm1995tk/kisui-terminal and set programs.kisui-terminal.enable."
     )
+    (lib.mkRemovedOptionModule [ "programs" "shijimi-editor" "herdr" ]
+      "shijimi-editor no longer creates a pane in herdr, so there is no pane for a key of herdr to hide. Remove this option and `keysCommand` from your herdr config."
+    )
   ];
 
   options.programs.shijimi-editor = {
@@ -56,35 +59,6 @@ in
         }
       '';
       description = "Written to {file}`$XDG_CONFIG_HOME/shijimi-editor/languages.toml` (the same way of writing as Helix's languages.toml; keys shijimi-editor does not read are ignored with a warning), or {file}`shijimi-editor-nightly/languages.toml` for the nightly package.";
-    };
-
-    herdr = {
-      enable = lib.mkEnableOption "the herdr key entry (`keysCommand`) that hides the pane; shijimi-editor never writes herdr's config.toml";
-
-      hideKey = lib.mkOption {
-        type = lib.types.str;
-        default = "prefix+t";
-        example = "prefix+h";
-        description = "Key in herdr's notation that runs `shj exec ':sh hide'`.";
-      };
-
-      keysCommand = lib.mkOption {
-        type = lib.types.listOf lib.types.attrs;
-        readOnly = true;
-        default =
-          if cfg.herdr.enable then
-            [
-              {
-                key = cfg.herdr.hideKey;
-                type = "shell";
-                command = "${cfg.package}/bin/${bin} exec ':sh hide'";
-              }
-            ]
-          else
-            [ ];
-        defaultText = lib.literalExpression "[ ] when herdr.enable is false, otherwise one `shell` entry";
-        description = "Read-only. A list for herdr's `[[keys.command]]`. Put it into your own herdr config.toml (e.g. `keys.command = config.programs.shijimi-editor.herdr.keysCommand;`). Empty unless `herdr.enable` is true.";
-      };
     };
   };
 

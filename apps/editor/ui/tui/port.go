@@ -60,17 +60,8 @@ func (a *App) Restart([]byte) {}
 // ShowSide shows or hides the sidebar.
 func (a *App) ShowSide(on bool) { a.areas.showSide = on; a.pushLayout() }
 
-// ShowTerm shows or hides the terminal panel. Inside a multiplexer it shows the
-// pane and gives it the keys, or hides it (mux.go).
+// ShowTerm shows or hides the terminal panel.
 func (a *App) ShowTerm(on bool) {
-	if a.muxOn() {
-		if on {
-			a.muxResult(a.muxOpen())
-		} else {
-			a.muxResult(a.muxHide())
-		}
-		return
-	}
 	a.areas.showTerm = on
 	a.pushLayout()
 }
@@ -86,14 +77,14 @@ func (a *App) pushLayout() {
 	}
 	a.core.SetLayout(core.Layout{
 		SideShown: a.areas.showSide, TermShown: a.areas.showTerm, ExplorerShare: a.areas.explorerPct,
-		ResizeMode: a.areas.resizeMode, TermInPane: a.muxOn(),
+		ResizeMode: a.areas.resizeMode, TermInPane: false,
 	})
 }
 
 // TermFocus gives the keys to the terminal panel, or takes them away. The
 // panel is never empty once it has the keys: a shell starts if it has none.
 func (a *App) TermFocus(on bool) {
-	if on && !a.muxOn() {
+	if on {
 		a.termStarted(a.term.Focus())
 	}
 }
@@ -103,19 +94,11 @@ func (a *App) TermKey(k core.Key) { a.term.Key(k) }
 
 // TermRun runs line in the terminal panel.
 func (a *App) TermRun(line string) {
-	if a.muxOn() {
-		a.muxSend(line, true)
-		return
-	}
 	a.termStarted(a.term.Run(line))
 }
 
 // TermPaste pastes s into the terminal panel.
 func (a *App) TermPaste(s string) {
-	if a.muxOn() {
-		a.muxSend(s, false)
-		return
-	}
 	a.termStarted(a.term.Paste(s))
 }
 
@@ -123,22 +106,14 @@ func (a *App) TermPaste(s string) {
 // which a terminal does not have.
 func (a *App) TermCd(string) {}
 
-// TermToggle is the toggle of Ctrl+`, Space t and :sh for the multiplexer pane
-// (the core asks only when Layout.TermInPane is set).
-func (a *App) TermToggle() {
-	if a.muxOn() {
-		a.muxToggle()
-	}
-}
+// TermToggle does nothing: the core asks for it only when the terminal is a pane
+// outside the UI (Layout.TermInPane), and here it is always the terminal panel.
+func (a *App) TermToggle() {}
 
 // TermClose closes the shell of the terminal panel.
-func (a *App) TermClose() {
-	a.term.Close()
-	a.muxClose()
-}
+func (a *App) TermClose() { a.term.Close() }
 
-// hideTermPanel closes the built-in terminal panel (its shell is gone), which
-// is never the multiplexer pane.
+// hideTermPanel closes the terminal panel (its shell is gone).
 func (a *App) hideTermPanel() {
 	a.areas.showTerm = false
 	a.pushLayout()
