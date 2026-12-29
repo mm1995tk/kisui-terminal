@@ -171,7 +171,7 @@ func (a *State) lineAt(t *Tab, row int) (line int, ok bool) {
 // cursor: it starts the wait for the hover of the word there, shows the thread
 // whose mark it rests on, and closes what the pointer opened and left.
 func (a *State) RestOnText(base bool, row, col int) []Effect {
-	return a.Rest(Resting{Cell: lspui.ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
+	return a.rest(Resting{Cell: lspui.ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
 }
 
 // Resting is where a pointer with no button held is, for a UI that is told of
@@ -186,8 +186,17 @@ type Resting struct {
 }
 
 // Rest is RestOnText for a pointer that can be over something else than the text.
+// The review card that the pointer opened closes when the pointer leaves it, also
+// while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
-	if !a.Cfg.Editor.MouseHover || a.HoverBlocked() {
+	if a.PointerCard() && !r.OnCard && (!a.Cfg.Editor.MouseHover || a.hoverBlocked() || a.Focus != FocusEditor) {
+		a.Review.CloseCard()
+	}
+	return a.rest(r)
+}
+
+func (a *State) rest(r Resting) []Effect {
+	if !a.Cfg.Editor.MouseHover || a.hoverBlocked() {
 		return nil
 	}
 	t := a.CurText()

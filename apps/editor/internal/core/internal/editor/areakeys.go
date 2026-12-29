@@ -412,7 +412,7 @@ func changesTable() areaTable {
 		{
 			key:   "s",
 			label: "areakey.changes.split",
-			run:   func(a *State) []Effect { a.ToggleSplit(); return nil },
+			run:   func(a *State) []Effect { a.toggleSplit(); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,

@@ -29,10 +29,10 @@ func (a *State) hover(t *Tab) []Effect {
 	})
 }
 
-// HoverBlocked reports whether something that owns the keys is open (palette,
+// hoverBlocked reports whether something that owns the keys is open (palette,
 // project search, context menu, command line, find box, resize mode, agent proposal), so
 // a popup must not appear over it.
-func (a *State) HoverBlocked() bool {
+func (a *State) hoverBlocked() bool {
 	return a.Agent.Context != nil || a.overlayOpen() || a.Cmd.Open || a.finding() || a.InResizeMode() || a.Proposals.Len() > 0 || a.Review.Composer != nil || a.yesNo() != nil
 }
 
@@ -53,7 +53,7 @@ func (a *State) pointerRests(pos buffer.Pos, word lspui.WordSpan, ok, inBox bool
 
 // HoverDwell asks the language server about the word under a resting pointer.
 func (a *State) HoverDwell(msg HoverDwell) []Effect {
-	if a.Focus != FocusEditor || a.HoverBlocked() {
+	if a.Focus != FocusEditor || a.hoverBlocked() {
 		return nil
 	}
 	asked, ok := a.LspUI.Hover.Dwelt(msg.Seq, a.shownBuf())
@@ -106,5 +106,5 @@ func (a *State) copyHoverSection(i int) []Effect { return a.lspDid(a.LspUI.Hover
 // CopyHover copies the current section of the popup (y).
 func (a *State) CopyHover() []Effect { return a.copyHoverSection(a.LspUI.Hover.Focus()) }
 
-// OpenHoverLink opens a link of the popup that was clicked.
-func (a *State) OpenHoverLink(url string) { a.openURL(url) }
+// openHoverLink opens a link of the popup that was clicked.
+func (a *State) openHoverLink(url string) { a.openURL(url) }

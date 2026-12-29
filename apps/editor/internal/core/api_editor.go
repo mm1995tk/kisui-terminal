@@ -77,6 +77,12 @@ type (
 	DiffView = editor.DiffView
 	// Resting is where a pointer with no button held is.
 	Resting = editor.Resting
+	// PointerAct is what the pointer did.
+	PointerAct = editor.PointerAct
+	// OverHover is what of the hover popup the pointer is on.
+	OverHover = editor.OverHover
+	// OverPreview is where the pointer is in the Markdown preview.
+	OverPreview = editor.OverPreview
 )
 
 // Event is something that happened outside the input, which the UI hands to the

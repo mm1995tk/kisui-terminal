@@ -374,8 +374,16 @@ func (a *State) handlePRPulled(m prPulledMsg) []Effect {
 // prPicker lists the repository's pull requests to compare with.
 func (a *State) prPicker() []Effect { return a.diffDid(a.Gd.AskPR()) }
 
-// ToggleSplit switches the diff view between side by side and unified.
-func (a *State) ToggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
+// toggleSplit switches the diff view between side by side and unified.
+func (a *State) toggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
+
+// PressDiffHeader is a press on the header of the current diff: it switches the two
+// layouts, unless the file has only one side to show.
+func (a *State) PressDiffHeader() {
+	if !gitdiff.Single(a.DiffFileOf(a.Cur())) {
+		a.toggleSplit()
+	}
+}
 
 // ---- opening files from the list ----
 
