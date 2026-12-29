@@ -1,4 +1,4 @@
-package kitty
+package kittyproto
 
 // diacritics are the combining characters that encode a row or column number
 // in a Unicode placeholder cell: index n is the mark for number n. The list

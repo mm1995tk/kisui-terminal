@@ -22,7 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/caret"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kittyproto"
 )
 
 // Main runs shijimi with the command-line arguments in os.Args.
@@ -79,7 +79,7 @@ func Main() {
 	// the text being composed there, but stays hidden while shijimi runs.
 	caretOut := caret.NewWriter(os.Stdout)
 	app.SetCaret(caretOut)
-	app.SetCellSize(func() (int, int) { return kitty.CellSize(os.Stdout) })
+	app.SetCellSize(func() (int, int) { return kittyproto.CellSize(os.Stdout) })
 	p := tea.NewProgram(app, tea.WithOutput(caretOut))
 	root, _ := filepath.Abs(dir)
 	closeReach := func() {}

@@ -16,7 +16,7 @@ var tuiParts = map[string][]string{
 	"theme":     nil,
 	"mouse":     nil,
 	"term":      nil,
-	"draw":      {"internal/theme", "kitty"},
+	"draw":      {"internal/theme", "kittyproto"},
 	"termpanel": {"internal/mouse", "internal/term", "internal/theme", "vt"},
 }
 

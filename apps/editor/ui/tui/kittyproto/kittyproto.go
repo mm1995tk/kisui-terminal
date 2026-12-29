@@ -1,9 +1,9 @@
-// Package kitty implements the parts of the Kitty graphics protocol that
+// Package kittyproto implements the parts of the Kitty graphics protocol that
 // shijimi needs to show images: sending an image and drawing it with Unicode
 // placeholders, so that the TUI's own cell-based redraws (bubbletea) keep
 // working. The image data is sent out of band; the screen only ever contains
 // placeholder characters.
-package kitty
+package kittyproto
 
 import (
 	"encoding/base64"
