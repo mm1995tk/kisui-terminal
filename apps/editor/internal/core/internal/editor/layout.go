@@ -18,7 +18,7 @@ type Layout struct {
 	// ResizeMode is whether the keys move the borders.
 	ResizeMode bool
 	// TermInPane is whether the terminal is not a panel of the UI but a pane
-	// of something outside it (a terminal multiplexer). The core then leaves
+	// of something outside it (kisui-terminal). The core then leaves
 	// showing, focusing and hiding it to the UI: it says TermToggle, ShowTerm,
 	// TermRun and TermPaste, and keeps neither TermShown nor the terminal focus.
 	TermInPane bool

@@ -66,7 +66,7 @@ Inside a herdr workspace (`HERDR_WORKSPACE_ID` set), `shj` uses the link of its 
 Outside herdr, it uses the only shijimi running for your user.
 Sockets that no longer accept a connection are skipped, and shijimi removes its own files when it quits.
 When none is found, or more than one, `shj` writes an error and exits with code 1. Set `SHIJIMI_SOCKET` to choose one.
-This lets a shell command bound to a key of herdr run `shj exec ":sh hide"`, for example.
+This lets a shell command bound to a key of herdr run `shj diff`, for example.
 
 | Command | Action |
 | --- | --- |
@@ -151,11 +151,6 @@ shj mark clear [path]      # remove all the marks, or those of one file
 - A mark remembers the number and the text of its line. When the file changes and the text moves, the mark moves to the nearest line with the same text; when no line has it, the mark stays on its number.
 - The marks are kept per folder in a file of your state directory (`$XDG_STATE_HOME/shijimi-editor/marks/`, or `~/.local/state/shijimi-editor/marks/`), next to the list of trusted folders. Nothing is written in the repository.
 - Lines count from 1, and a mark is on one line. Adding a mark to a line that has one replaces its text. A file that does not exist, a line outside the file, an image, a video or a PDF, or no text is an error (exit code 1). Paths are relative to the current directory, as in `shj point`.
-
-## Inside herdr, tmux, zellij and cmux
-
-When shijimi runs in herdr (`HERDR_ENV=1`), tmux (`TMUX` set), zellij (`ZELLIJ` set) or cmux on macOS (`CMUX_SURFACE_ID` set) and `[experimental]` `multiplexer` is `true`, ``Ctrl+` ``, `Space t` and `Space a` use a pane of the multiplexer instead of the terminal panel ([Terminal](terminal.en.md#inside-a-terminal-multiplexer)).
-The pane gets the same environment variables, so `claude` started there connects to the IDE integration, and `Space a` pastes the context into the pane without sending Enter (while connected, `at_mentioned` is sent as before).
 
 ## Installing the skill
 

@@ -34,7 +34,7 @@ npm install -g shijimi-editor                                     # shj と shij
 
 どれも最新のリリースを入れます。Nix のコマンドは `release` ブランチを、`go install` は一番新しいタグを、npm はリリースのときに publish したバイナリを取ります。同じバイナリを `shj-<os>-<cpu>`（`shj-linux-x64`・`shj-linux-arm64`・`shj-darwin-arm64`。Intel の macOS には対応していません）として各 [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) にも置いています。`main` のリリース前の変更は入りません。
 
-`main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別で、設定の `[experimental]`（試している途中の機能）が既定で有効です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [kisui-terminal の `nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) にも置いています。
+`main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [kisui-terminal の `nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) にも置いています。
 
 ```sh
 nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
@@ -185,16 +185,6 @@ flake の `homeManagerModules.default` を読み込みます。`settings` が `c
     };
   };
 }
-```
-
-herdr を使う場合は、`programs.shijimi-editor.herdr.enable = true` にすると、`programs.shijimi-editor.herdr.keysCommand` が herdr の `[[keys.command]]` 用のリストになります。`herdr.hideKey`（既定 `prefix+t`）のキーで `shj exec ':sh hide'`（ペインを隠す）を実行します。shijimi-editor は herdr の `config.toml` を書きません。このリストを自分の herdr の設定に差し込んでください。`herdr.enable` が `false` の間は空のリストです。
-
-```nix
-programs.shijimi-editor.herdr.enable = true;
-xdg.configFile."herdr/config.toml".source = toml.generate "herdr-config.toml" {
-  # ...自分の herdr の設定...
-  keys.command = config.programs.shijimi-editor.herdr.keysCommand;
-};
 ```
 
 ### Markdown プレビューと mermaid
@@ -418,26 +408,6 @@ shijimi のターミナルパネルで `claude` を起動すると、環境変�
 `shj skill install [書き出し先]` は、このコマンドの使い方を書いたスキル（`SKILL.md`）を書き出します。書き出し先を省略すると `~/.claude/skills/shijimi/` に書きます。
 
 > `shj open` と `shj status` は IDE 連携（`openFile` / `getOpenEditors` / `getCurrentSelection`）に置き換えて削除しました。
-
-### ターミナルマルチプレクサの中で
-
-ターミナルマルチプレクサの中で shijimi を動かしていて、`config.toml` の `[experimental]` の `multiplexer` が `true`（既定値は nightly 版が `true`、安定版が `false`。古いキー `herdr` も同じキーとして読みます）で、そのマルチプレクサに対応しているとき、``Ctrl+` ``・`Space t`・`:sh`・`:sh <コマンド>`・`:run`・`:!` はターミナルパネルの代わりにマルチプレクサのペインを使います。ペインの中で動かしたエージェントの状態検出・通知・復元はマルチプレクサに任せられます。
-
-どのマルチプレクサを使うかは `[terminal]` の `multiplexer` で決めます。値は `"auto"`（既定）・`"herdr"`・`"tmux"`・`"zellij"`・`"cmux"`・`"none"` です。`"auto"` は、shijimi の親プロセスをたどり、最初に見つかったマルチプレクサ（入れ子のときは一番内側。たとえば herdr の中の tmux なら tmux）を使います。見つからないときと、kisui-terminal のターミナルの中では、ターミナルパネルです。`"none"` はいつもターミナルパネルを使います。今は herdr・tmux・zellij・cmux（macOS だけ）に対応しています。対応するマルチプレクサが無いとき、または `multiplexer = false` のときは、今までどおりターミナルパネルを使います。
-
-この節の以降は [herdr](https://herdr.dev)（`HERDR_ENV=1`）の説明です。tmux は最後に書きます。
-
-- 初回は、shijimi のペインの真下（`herdr pane split`）にワークスペースの root でペインを作り、`SHIJIMI_SOCKET` と IDE 連携の環境変数を渡して、焦点を移します。2 回目以降は同じペインを再表示し、終わっていたら新しく作ります。もう一度キーを押すと隠れ（shijimi のペインをズーム）、ペインの中で `shj exec ":sh hide"` を実行しても隠れます。ペインが出ているときは、そのキーで焦点も移ります。戻るには herdr のキー（既定は `Ctrl+B` `k`）を使います。
-- `:sh <コマンド>` はペインでコマンドを実行します。`Space a` はペインに文脈を Enter 無しで貼ります（IDE 連携がつながっているときの `at_mentioned` は今のままです）。
-- ペインは `exit` か herdr の `Ctrl+B x` で終わり、shijimi は終了時に自分が作ったペインを閉じます。
-- ペインの画面・スクロール・マウスでのコピー・OSC 52 は herdr のもので、shijimi 自身のキー（`Ctrl+Q`・``Ctrl+` ``）はペインの中では効きません。
-
-tmux 3.1 以降（`TMUX` あり）でも同じように動きます。ペインは shijimi のペイン（`TMUX_PANE`）の下に `tmux split-window -v -l 30%` で作り、環境変数は `-e` で渡します。隠す・出すは shijimi のペインのズーム（`resize-pane -Z`）で、文字は `send-keys` で送り、shijimi の終了時に `kill-pane` で閉じます。ペインから戻るには tmux 自身のキー（プレフィックスのあと矢印キー）を使います。shijimi は tmux のキーを設定しません。
-
-zellij 0.44 以降（`ZELLIJ` あり。0.45.1 で確認）でも同じように動きます。ペインは shijimi のペインの下に `zellij action new-pane --direction down` で作り、環境変数を渡すためにシェルを `env` 経由で起動して、フォーカスを移します（`focus-pane-id`）。隠す・出すは shijimi のペインへの `toggle-fullscreen` で、文字は `write-chars`（コマンド行）と `paste`（文脈）で送り、shijimi の終了時に `close-pane` でペインを閉じます。どの操作も `--pane-id` でペインを指すので、フォーカスがどこにあっても働きます。zellij にはタイル状のペインの大きさを決める方法が無いので、新しいペインは高さの半分になります（30% ではありません）。ペインから戻るには zellij のキー（既定で `Alt+Up`、または `Ctrl+P` のあと矢印キー）を使います。zellij のキーやレイアウトは shijimi では設定しません。
-
-cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも同じように動きますが、次の違いがあります。ペイン（cmux の「surface」）は shijimi の surface の下に `cmux new-split down --surface <shijimi の surface> --focus true --command ...` で作ります。`new-split` には作業ディレクトリも環境変数の指定も無いので、cmux が新しいペインのシェルに打ち込むコマンドを `cd <root> && exec env <環境変数> <シェル>` にしています（ペインにそのまま見えます）。文字は `cmux paste`（実行するコマンド行は続けて `cmux send-key enter`）で送り、shijimi の終了時に `cmux close-surface` でペインを閉じます。cmux にはズームが無いので、ペインを隠す操作は shijimi の surface へフォーカスを戻すだけです。ペインは画面に残り、次の ``Ctrl+` `` でまたフォーカスがペインへ移ります。自分で shijimi へ戻るには、cmux のペイン移動のキーを使います。Linux では選ばれません。cmux のコマンドは CLI のドキュメントとソースから書いたもので、実際の cmux ではまだ試していません。
-
 
 ## 説明書とホームページの編集
 

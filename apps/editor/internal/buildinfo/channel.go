@@ -2,8 +2,7 @@
 // its commit and its release channel, all set with ldflags. The stable shj and
 // the nightly shj-nightly are the same program; the channel only changes the
 // names that keep the two apart when both are installed: the user's
-// configuration directory, the socket directory, the version label and the
-// defaults of the [experimental] settings.
+// configuration directory, the socket directory and the version label.
 //
 // Only the UI side reads this package. The core and the configuration do not
 // import it; the UI passes them the values they need.
@@ -18,9 +17,6 @@ var Channel = ""
 
 // Nightly is the name of the nightly channel.
 const Nightly = "nightly"
-
-// IsNightly reports whether this is a nightly build.
-func IsNightly() bool { return Channel == Nightly }
 
 // Suffix returns "-" followed by the channel name, such as "-nightly", or ""
 // on the stable channel. It is appended to names shared with the stable
