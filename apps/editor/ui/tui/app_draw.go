@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
@@ -185,7 +185,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		return "", nil
 	}
 	if a.w < 30 || a.h < 8 {
-		return i18n.T("app.toosmall"), nil
+		return dict.T("app.toosmall"), nil
 	}
 	l := a.layout()
 

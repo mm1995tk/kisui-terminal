@@ -15,7 +15,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -40,7 +40,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", dir)
 	os.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	forgetEditors()
-	i18n.SetLang(i18n.English)
+	dict.SetLang(dict.English)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -79,7 +79,7 @@ func newTestSession(t testing.TB, dir, file string) *Session {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	i18n.SetLang(i18n.English)
+	dict.SetLang(dict.English)
 	coretest.Inside(c).Status.Clear()
 	s.core = c
 	s.pushLayout()

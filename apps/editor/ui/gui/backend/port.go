@@ -8,7 +8,7 @@ import (
 
 	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -211,10 +211,10 @@ func (s *Session) SetPalette(t *core.Theme) { core.ActivateTheme(t) }
 func (s *Session) ImageClosed(uint32) {}
 
 // Text is m in the language of the settings.
-func (s *Session) Text(m core.Msg) string { return i18n.Text(m) }
+func (s *Session) Text(m core.Msg) string { return dict.Text(m) }
 
 // ConfigRead takes the language from the settings.
-func (s *Session) ConfigRead(cfg *core.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
+func (s *Session) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
 
 // SelectionCopied has the window show a notice.
 func (s *Session) SelectionCopied() { s.tell(schema.CopiedMsg{T: "copied"}) }

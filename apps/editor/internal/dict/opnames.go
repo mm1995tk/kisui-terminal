@@ -1,11 +1,12 @@
-package i18n
+package dict
 
 import "strings"
 
 // The keys whose strings are names of operations. A name of an operation stays
 // in English in the Japanese screen too, so that the user and a coding agent
-// point at an operation with the same word: ja.go has the same English string
-// as en.go for these keys (TestOperationNamesStayEnglish checks it). Names of
+// point at an operation with the same word: both languages have the
+// same English string for these keys, written with same
+// (TestOperationNamesStayEnglish checks it). Names of
 // operations are:
 //
 //   - the leaves and groups of the Space tree, and the headings of its guide

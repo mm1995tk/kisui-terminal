@@ -17,7 +17,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Subcommands are matched before file paths; write "./diff" to open a file
@@ -45,15 +45,15 @@ func FindSocket() (string, error) {
 	}
 	dir, err := core.SocketDir(buildinfo.Suffix(), false)
 	if err != nil {
-		return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
+		return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
 	}
 	// A directory that another user could have made or written to may hold
 	// sockets that are not this user's editors: do not connect to them.
 	if err := core.CheckSocketDir(dir); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
+			return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
 		}
-		return "", errors.New(i18n.ErrText(err))
+		return "", errors.New(dict.ErrText(err))
 	}
 	var live []string
 	if ws := os.Getenv(core.EnvHerdrWorkspace); ws != "" {
@@ -69,11 +69,11 @@ func FindSocket() (string, error) {
 	}
 	switch len(live) {
 	case 0:
-		return "", fmt.Errorf(i18n.T("ctl.nosocket"), core.EnvSocket)
+		return "", fmt.Errorf(dict.T("ctl.nosocket"), core.EnvSocket)
 	case 1:
 		return live[0], nil
 	}
-	return "", fmt.Errorf(i18n.T("ctl.ambiguous"), core.EnvSocket, len(live), core.EnvSocket)
+	return "", fmt.Errorf(dict.T("ctl.ambiguous"), core.EnvSocket, len(live), core.EnvSocket)
 }
 
 // guiPrimarySocket returns the link to the editor of this terminal's GUI
@@ -131,7 +131,7 @@ func Call(req core.CtlRequest) (core.CtlResponse, error) {
 	}
 	c, err := net.DialTimeout("unix", sock, 3*time.Second)
 	if err != nil {
-		return core.CtlResponse{OK: false, Error: "", Message: ""}, fmt.Errorf(i18n.T("ctl.connect"), sock, err)
+		return core.CtlResponse{OK: false, Error: "", Message: ""}, fmt.Errorf(dict.T("ctl.connect"), sock, err)
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
@@ -173,7 +173,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "exec":
 		if len(args) < 2 {
-			stderr(i18n.T("ctl.usage.exec"))
+			stderr(dict.T("ctl.usage.exec"))
 			return 2
 		}
 		req = core.CtlRequest{
@@ -186,7 +186,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "point":
 		if len(args) < 3 {
-			stderr(i18n.T("ctl.usage.point"))
+			stderr(dict.T("ctl.usage.point"))
 			return 2
 		}
 		abs, err := filepath.Abs(args[1])
@@ -204,7 +204,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 		}
 	case "tour":
 		if len(args) != 2 {
-			stderr(i18n.T("ctl.usage.tour"))
+			stderr(dict.T("ctl.usage.tour"))
 			return 2
 		}
 		stops, err := readTour(args[1])
@@ -227,14 +227,14 @@ func Run(args []string, stdout, stderr func(string)) int {
 			return 1
 		}
 		if !ok {
-			stderr(i18n.T("ctl.usage.mark"))
+			stderr(dict.T("ctl.usage.mark"))
 			return 2
 		}
 		req = r
 	case "skill":
 		return runSkill(args[1:], stdout, stderr)
 	default:
-		stderr(i18n.T("ctl.unknownsub") + args[0])
+		stderr(dict.T("ctl.unknownsub") + args[0])
 		return 2
 	}
 	resp, err := Call(req)

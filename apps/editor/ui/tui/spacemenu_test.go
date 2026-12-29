@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
@@ -16,9 +16,9 @@ import (
 // rows: every key of the file tree is on the screen at 80x20, in both
 // languages.
 func TestKeyHelpFitsALowScreen(t *testing.T) {
-	for _, lang := range []string{i18n.English, i18n.Japanese} {
+	for _, lang := range []string{dict.English, dict.Japanese} {
 		a := newTestApp(t, "x\n")
-		i18n.SetLang(lang)
+		dict.SetLang(lang)
 		a.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
 		a.core.SetSide(true)
 		a.core.SetFocus(core.FocusExplorer)
@@ -44,7 +44,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 			}
 		}
 	}
-	i18n.SetLang(i18n.Japanese) // the language of the other tests
+	dict.SetLang(dict.Japanese) // the language of the other tests
 }
 
 // The guide tells a group (its key opens another level) from a leaf (its key
@@ -55,7 +55,7 @@ func TestMenuMarksGroups(t *testing.T) {
 	_, items, _ := a.core.SpaceMenu()
 	box := ansi.Strip(strings.Join(boxOf(t, a, core.PopupMenu).Rows, "\n"))
 	for _, it := range items {
-		label := i18n.T(it.Label)
+		label := dict.T(it.Label)
 		marked := strings.Contains(box, label+draw.GroupMark)
 		if it.Group != marked {
 			t.Errorf("%s (%q): group=%v, marked=%v", it.Key, label, it.Group, marked)

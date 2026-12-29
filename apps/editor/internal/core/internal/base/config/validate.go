@@ -17,7 +17,7 @@ type Problem struct {
 	File string // path of the file
 	Line int    // line in File; 0 when unknown
 	Key  string // the setting, such as "editor.auto-save.after-delay.timeout"; empty for the file as a whole
-	// code is an i18n key; args are its format arguments.
+	// code is a key of internal/dict; args are its format arguments.
 	code string
 	args []any
 	// Warning marks a problem that does not stop shijimi-editor: a key this
@@ -27,7 +27,7 @@ type Problem struct {
 
 var _ error = *new(Problem)
 
-// typeKey is the i18n key of a type's name. It stays a key in Problem.args and
+// typeKey is the key in internal/dict of a type's name. It stays a key in Problem.args and
 // becomes a Msg in Reason, like the reason itself, so that a message is in one
 // language: the one the UI selects after Load has read the settings.
 type typeKey string

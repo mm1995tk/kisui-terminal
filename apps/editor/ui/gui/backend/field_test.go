@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // newField is the session of a field that holds text, and a window that has read
@@ -20,7 +20,7 @@ func newField(t *testing.T, text string) (*Session, *window) {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	i18n.SetLang(i18n.English)
+	dict.SetLang(dict.English)
 	s.start(c)
 	send(s, `{"t":"size","cols":80,"rows":8,"main":{"cols":80,"rows":7}}`, `{"t":"attach"}`, fmt.Sprintf(`{"t":"fieldStart","n":1,"text":%q}`, text))
 	w := newWindow()

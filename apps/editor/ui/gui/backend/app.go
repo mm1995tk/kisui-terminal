@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
 )
 
@@ -42,7 +42,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 	if err != nil {
 		cfg, _ := core.LoadConfig(".", config.ConfigOptions()) // for the language
 		config.SetLangFrom(cfg)
-		fmt.Fprintln(problems, i18n.ErrText(err))
+		fmt.Fprintln(problems, dict.ErrText(err))
 		return 2
 	}
 	root := ""

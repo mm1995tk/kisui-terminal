@@ -1,7 +1,8 @@
-// Package i18n holds every user-visible string of shijimi in one table per
-// language (en.go, ja.go). Code asks for a string by key with T; the language
-// is chosen once, from `ui-language` in config.toml, with SetLang.
-package i18n
+// Package dict holds every user-visible string of shijimi-editor, both languages
+// side by side, in the file of its subject (app.go, diff.go, ...). Code asks for a
+// string by key with T; the language is chosen once, from `ui-language` in
+// config.toml, with SetLang.
+package dict
 
 import (
 	"errors"
@@ -22,25 +23,71 @@ const (
 // Default is the language used when `ui-language` is unset or unknown.
 const Default = English
 
-type selected struct {
-	code  string
-	table map[string]string
+// text is one string in every language. golangci-lint (exhaustruct_v5) stops at a
+// literal that leaves a language out.
+type text struct {
+	ja, en string
 }
 
-var current atomic.Pointer[selected]
+// same is a string that is the same in every language, such as the name of an
+// operation (opnames.go).
+func same(s string) text { return text{ja: s, en: s} }
+
+// in is t in the language of code.
+func (t text) in(code string) string {
+	if code == Japanese {
+		return t.ja
+	}
+	return t.en
+}
+
+// table is the strings of one subject by key.
+type table map[string]text
+
+// subjects is the tables of the files of this package. No key is in two of them
+// (TestKeysAreInOneTable).
+var subjects = []table{
+	app,
+	spaceMenu,
+	areaKeys,
+	palette,
+	editing,
+	explorer,
+	search,
+	preview,
+	lsp,
+	diff,
+	review,
+	hosts,
+	agent,
+	trust,
+	config,
+	cli,
+}
+
+// sentences is all of subjects in one table.
+var sentences = merged(subjects)
+
+func merged(from []table) table {
+	all := table{}
+	for _, t := range from {
+		maps.Copy(all, t)
+	}
+	return all
+}
+
+// current is the code of the language of this process.
+var current atomic.Pointer[string]
 
 func init() { SetLang(Default) }
 
 // SetLang selects the UI language by its code ("en" or "ja"). An empty or
 // unknown code selects the default, English.
 func SetLang(code string) {
-	if code == Japanese {
-		selected2 := selected{code: Japanese, table: ja}
-		current.Store(&selected2)
-		return
+	if !Valid(code) {
+		code = Default
 	}
-	selected3 := selected{code: English, table: en}
-	current.Store(&selected3)
+	current.Store(&code)
 }
 
 // Valid reports whether code names a supported language.
@@ -49,17 +96,13 @@ func Valid(code string) bool {
 }
 
 // Lang returns the code of the language selected now.
-func Lang() string { return current.Load().code }
+func Lang() string { return *current.Load() }
 
-// T returns the string for key in the selected language. A key missing from
-// that table falls back to the English one, and then to the key itself, so a
-// gap never blanks the screen.
+// T returns the string for key in the selected language, and the key itself when
+// there is none, so a gap never blanks the screen.
 func T(key string) string {
-	if s, ok := current.Load().table[key]; ok {
-		return s
-	}
-	if s, ok := en[key]; ok {
-		return s
+	if t, ok := sentences[key]; ok {
+		return t.in(Lang())
 	}
 	return key
 }
@@ -113,13 +156,4 @@ func argText(a any) string {
 		return s
 	}
 	return fmt.Sprint(argValue(a))
-}
-
-// Table is every string of the selected language, with the English strings
-// under the ones it lacks (the same fallback as T). Tests use it to check the tables.
-func Table() map[string]string {
-	t := make(map[string]string, len(en))
-	maps.Copy(t, en)
-	maps.Copy(t, current.Load().table)
-	return t
 }

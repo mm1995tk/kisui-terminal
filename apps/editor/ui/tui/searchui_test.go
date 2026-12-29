@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // drive feeds the messages produced by cmd back into the app until it settles.
@@ -237,7 +237,7 @@ func TestSearchKeysLine(t *testing.T) {
 			if i > 0 {
 				line += " "
 			}
-			line += " " + core.KeyName(k.Key) + " " + i18n.T(k.Label)
+			line += " " + core.KeyName(k.Key) + " " + dict.T(k.Label)
 			if line == foot {
 				shown = i + 1
 			}

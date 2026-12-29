@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
@@ -164,7 +164,7 @@ func panel(p core.Popup, w, h int, m margins) []string {
 				out = append(out, blank)
 			}
 			if v.View.Total > v.View.Rows {
-				at := fmt.Sprintf(i18n.T("ctx.lines"), v.View.Top+1, v.View.Top+len(v.Lines), v.View.Total)
+				at := fmt.Sprintf(dict.T("ctx.lines"), v.View.Top+1, v.View.Top+len(v.Lines), v.View.Total)
 				out = append(out, theme.StPaletteDim.Render(core.FitCells(at, w)))
 			}
 		case core.List:

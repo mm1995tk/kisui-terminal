@@ -6,7 +6,7 @@ import (
 
 	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
@@ -125,11 +125,11 @@ func (a *App) SetPalette(t *core.Theme) { theme.Apply(t) }
 
 // Text is m in the language the terminal shows. The TUI translates where it
 // draws; the core asks it for text only where it has to lay words out.
-func (a *App) Text(m core.Msg) string { return i18n.Text(m) }
+func (a *App) Text(m core.Msg) string { return dict.Text(m) }
 
 // ConfigRead takes the UI language from the settings and selects it for the
 // tables the TUI translates with.
-func (a *App) ConfigRead(cfg *core.Config) { i18n.SetLang(uicfg.Of(cfg).UILanguage) }
+func (a *App) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
 
 // tr is m in the selected language, for the drawing code.
-func tr(m core.Msg) string { return i18n.Text(m) }
+func tr(m core.Msg) string { return dict.Text(m) }

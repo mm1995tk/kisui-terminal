@@ -12,7 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Editor is what the listeners need of the editor they are started for.
@@ -55,7 +55,7 @@ func Start(e Editor, root string, send func(any)) *Listeners {
 		}
 		return l
 	}
-	if srv, err := core.ListenCtl(path, core.ControlHandler(send, i18n.Text), i18n.Text); err == nil {
+	if srv, err := core.ListenCtl(path, core.ControlHandler(send, dict.Text), dict.Text); err == nil {
 		l.Socket, l.ctl = path, srv
 		os.Setenv(core.EnvSocket, path)
 	}

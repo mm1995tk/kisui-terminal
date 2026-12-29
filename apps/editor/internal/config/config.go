@@ -10,7 +10,7 @@ package config
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Name is the name of Section in core.Config.Value.
@@ -25,7 +25,7 @@ type Settings struct {
 
 // Default is the settings of a config that says nothing.
 func Default() *Settings {
-	settings := Settings{UILanguage: i18n.Default}
+	settings := Settings{UILanguage: dict.Default}
 	return &settings
 }
 
@@ -53,14 +53,14 @@ func Of(c *core.Config) *Settings {
 
 // Merge reads the shared keys of a decoded config.toml or config.local.toml.
 func (s *Settings) Merge(raw map[string]any, user bool) {
-	if v, ok := raw["ui-language"].(string); ok && i18n.Valid(v) {
+	if v, ok := raw["ui-language"].(string); ok && dict.Valid(v) {
 		s.UILanguage = v
 	}
 }
 
 func checkUILanguage(v any) (string, []any) {
-	if s, _ := v.(string); !i18n.Valid(s) {
-		return "config.err.oneof", []any{i18n.English + ", " + i18n.Japanese}
+	if s, _ := v.(string); !dict.Valid(s) {
+		return "config.err.oneof", []any{dict.English + ", " + dict.Japanese}
 	}
 	return "", nil
 }

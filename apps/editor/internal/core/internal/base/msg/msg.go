@@ -1,7 +1,7 @@
-// Package msg carries a user-visible message as data: an i18n key and the
+// Package msg carries a user-visible message as data: a key of internal/dict and the
 // values to fill into it. The core and its parts (buffer, lsp, proxy)
 // build Msg values and never translate them; a UI turns one into text with
-// i18n.Text, in the language it has selected. This is the same idea as sending
+// dict.Text, in the language it has selected. This is the same idea as sending
 // a theme colour by name.
 //
 // A Msg whose Key is empty is a concatenation: its Args are joined, each Msg or
@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-// Msg is an i18n key with the values for its format verbs.
+// Msg is a key of internal/dict with the values for its format verbs.
 type Msg struct {
 	Key  string
 	Args []any
@@ -41,7 +41,7 @@ func Cat(parts ...any) Msg { return Msg{Args: parts, Key: ""} }
 func (m Msg) IsZero() bool { return m.Key == "" && len(m.Args) == 0 }
 
 // String is for logs and test failures: the key and its values, not text in a
-// language. A UI uses i18n.Text.
+// language. A UI uses dict.Text.
 func (m Msg) String() string {
 	var sb strings.Builder
 	if m.Key != "" {
@@ -169,7 +169,7 @@ func ErrOf(m Msg) error {
 	return &error2
 }
 
-// Error is the String form of the message, for logs. A UI uses i18n.ErrText.
+// Error is the String form of the message, for logs. A UI uses dict.ErrText.
 func (e *Error) Error() string { return e.Msg.String() }
 
 // Unwrap lists the errors among the args.
