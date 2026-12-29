@@ -9,7 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 )
 
@@ -90,7 +90,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	f := filepath.Join(a.Root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	a.HandleEvent(CompletionMsg{
 		Buf:   a.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},

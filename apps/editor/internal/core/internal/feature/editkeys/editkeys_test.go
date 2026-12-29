@@ -1,4 +1,4 @@
-package helix
+package editkeys
 
 import (
 	"reflect"
@@ -176,8 +176,8 @@ func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 	}
 	e.press("g", "g", "w")
 	at := e.b.Cur
-	same(t, "*", e.press("*"), follow, Leap{From: at}, Notice{Msg: msg.T("helix.found", "foo", 1, 9), Bad: false})
-	same(t, "n", e.press("n"), follow, Leap{From: at}, Notice{Msg: msg.T("helix.found", "foo", 2, 9), Bad: false}, follow)
+	same(t, "*", e.press("*"), follow, Leap{From: at}, Notice{Msg: msg.T("editkeys.found", "foo", 1, 9), Bad: false})
+	same(t, "n", e.press("n"), follow, Leap{From: at}, Notice{Msg: msg.T("editkeys.found", "foo", 2, 9), Bad: false}, follow)
 	e.SearchFor(looking("bar"), false)
 	at = e.b.Cur
 	same(t, "nothing found", e.press("n"), follow, Leap{From: at},
@@ -303,7 +303,7 @@ func TestMatchTextObjects(t *testing.T) {
 		t.Fatalf("v miw = %q", got)
 	}
 	// not found keeps the selection and reports it
-	same(t, "mi[", e.press("m", "i", "["), follow, said1("helix.notfoundc", '['))
+	same(t, "mi[", e.press("m", "i", "["), follow, said1("editkeys.notfoundc", '['))
 	if got := b.SelectedText(); got != "bar" {
 		t.Fatalf("mi[ = %q", got)
 	}
@@ -351,7 +351,7 @@ func TestSearchDirection(t *testing.T) {
 
 func TestSelectMatches(t *testing.T) {
 	e := edit("a1 b2\nc3")
-	same(t, "s without a selection", e.press("s"), follow, said1("helix.selectfirst"))
+	same(t, "s without a selection", e.press("s"), follow, said1("editkeys.selectfirst"))
 	same(t, "s", e.press("%", "s"), follow, Prompt{Kind: "s"})
 	e.Mode = Select
 	same(t, "no pattern", e.SelectMatches(e.b, ""))
@@ -361,7 +361,7 @@ func TestSelectMatches(t *testing.T) {
 	if outs := e.SelectMatches(e.b, "z"); len(outs) != 1 || !outs[0].(Notice).Bad {
 		t.Errorf("no match: %#v", outs)
 	}
-	same(t, "matches", e.SelectMatches(e.b, `\d`), follow, said1("helix.cursors", 3))
+	same(t, "matches", e.SelectMatches(e.b, `\d`), follow, said1("editkeys.cursors", 3))
 	if e.Mode != Normal || len(e.b.Extra()) != 2 {
 		t.Errorf("mode %v, %d cursors", e.Mode, len(e.b.Extra())+1)
 	}
@@ -377,7 +377,7 @@ func TestRegister(t *testing.T) {
 	if e.b.Text() != "two\none\n" || e.b.SelectedText() != "one\n" {
 		t.Errorf("p: text %q, selected %q", e.b.Text(), e.b.SelectedText())
 	}
-	same(t, "y", e.press("g", "g", "y"), follow, Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said1("helix.yanked", 1))
+	same(t, "y", e.press("g", "g", "y"), follow, Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said1("editkeys.yanked", 1))
 	e.press("alt+d")
 	if e.Register != "t" || e.b.Text() != "wo\none\n" {
 		t.Errorf("alt+d: register %q, text %q", e.Register, e.b.Text())

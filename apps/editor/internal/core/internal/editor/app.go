@@ -11,10 +11,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
@@ -58,7 +58,7 @@ type State struct {
 	Confirm  *YesNo      // a y/n question on the status line
 	Trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
 
-	Helix helix.State // the modal editing: the mode, the keys pending, the register and what "." repeats (helix.go)
+	EditKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
 	Cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
 	Find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
@@ -178,12 +178,12 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		Repo:     worktree.Repo{Top: "", Branch: ""},
 		Confirm:  nil,
 		Review:   review.NewState(),
-		Helix: helix.State{
-			Mode:     helix.Normal,
+		EditKeys: editkeys.State{
+			Mode:     editkeys.Normal,
 			Pending:  "",
 			Register: "",
 			Search:   nil,
-			Hold:     helix.Hold{Buf: nil, Keep: false, Seq: 0},
+			Hold:     editkeys.Hold{Buf: nil, Keep: false, Seq: 0},
 		},
 		yanks: yanks.History{},
 		LspUI: lspui.NewState(),

@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 )
@@ -301,21 +301,21 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	if a.Helix.Mode != helix.Normal {
-		t.Errorf("mode %v", a.Helix.Mode)
+	if a.EditKeys.Mode != editkeys.Normal {
+		t.Errorf("mode %v", a.EditKeys.Mode)
 	}
 	refused := func(what string, b *buffer.Buffer, text string) {
 		t.Helper()
 		if got := tt(a.Status.Msg); !a.Status.Err || got != "readonly.tour()" {
 			t.Errorf("%s: the status line says %q", what, got)
 		}
-		if b.Text() != text || a.Helix.Mode != helix.Normal {
-			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.Helix.Mode)
+		if b.Text() != text || a.EditKeys.Mode != editkeys.Normal {
+			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.EditKeys.Mode)
 		}
 	}
 	b := a.CurText().Buf
 	text := b.Text()
-	a.Helix.Register = "kept"
+	a.EditKeys.Register = "kept"
 	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
 		a.Status.Clear()
 		pressKeys(a, key)

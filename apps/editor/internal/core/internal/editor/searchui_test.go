@@ -53,7 +53,7 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
-			a.Helix.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
+			a.EditKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
 			for _, e := range a.OpenSearchArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
@@ -67,16 +67,16 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.Search.Open || a.Helix.Search.Cond.Text != c.want {
-				t.Fatalf("open=%v for=%q", a.Search.Open, a.Helix.Search.Cond.Text)
+			if a.Search.Open || a.EditKeys.Search.Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", a.Search.Open, a.EditKeys.Search.Cond.Text)
 			}
 			if pressKeys(a, "/"); (a.Find.Input.Placeholder.Key == "app.find") != (c.want == "") {
 				t.Errorf("the empty find box shows %+v", a.Find.Input.Placeholder)
 			}
 			pressKeys(a, "esc")
 			b := a.CurText().Buf
-			if b.SelectedText() != "needle" || a.Helix.Lit(b) == nil {
-				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.Helix.Lit(b) != nil)
+			if b.SelectedText() != "needle" || a.EditKeys.Lit(b) == nil {
+				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.EditKeys.Lit(b) != nil)
 			}
 		})
 	}

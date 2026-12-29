@@ -141,8 +141,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu lacks v")
 	}
 	press(a, "v")
-	if a.core.Helix.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
-		t.Fatalf("pending=%q", a.core.Helix.Pending)
+	if a.core.EditKeys.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
+		t.Fatalf("pending=%q", a.core.EditKeys.Pending)
 	}
 	press(a, "C")
 	if a.core.Review.Composer == nil || !strings.Contains(tr(a.core.Review.Composer.Title), "Comment on the file: a.txt") {
@@ -167,8 +167,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu shows v outside a pull request")
 	}
 	press(a, "v")
-	if a.core.Helix.Pending != "" {
-		t.Errorf("pending=%q", a.core.Helix.Pending)
+	if a.core.EditKeys.Pending != "" {
+		t.Errorf("pending=%q", a.core.EditKeys.Pending)
 	}
 }
 
@@ -729,40 +729,40 @@ func TestReviewPRURLCommands(t *testing.T) {
 	remote := false
 	isRemoteSession = func() bool { return remote }
 	reset := func() {
-		opened, a.core.Helix.Register, a.core.Status.Msg, a.core.Status.Err = "", "", core.Msg{Key: "", Args: nil}, false
+		opened, a.core.EditKeys.Register, a.core.Status.Msg, a.core.Status.Err = "", "", core.Msg{Key: "", Args: nil}, false
 	}
 	const url = "https://github.com/o/r/pull/7"
 
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("y")))
-	if a.core.Helix.Register != url || a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), url) {
-		t.Fatalf("copy: clip %q msg %q", a.core.Helix.Register, a.core.Status.Msg)
+	if a.core.EditKeys.Register != url || a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), url) {
+		t.Fatalf("copy: clip %q msg %q", a.core.EditKeys.Register, a.core.Status.Msg)
 	}
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != url || a.core.Helix.Register != "" || a.core.Status.Err {
-		t.Fatalf("open: opened %q clip %q msg %q", opened, a.core.Helix.Register, a.core.Status.Msg)
+	if opened != url || a.core.EditKeys.Register != "" || a.core.Status.Err {
+		t.Fatalf("open: opened %q clip %q msg %q", opened, a.core.EditKeys.Register, a.core.Status.Msg)
 	}
 	reset()
 	remote = true
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != "" || a.core.Helix.Register != url || a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "SSH") {
-		t.Fatalf("ssh: opened %q clip %q msg %q", opened, a.core.Helix.Register, a.core.Status.Msg)
+	if opened != "" || a.core.EditKeys.Register != url || a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "SSH") {
+		t.Fatalf("ssh: opened %q clip %q msg %q", opened, a.core.EditKeys.Register, a.core.Status.Msg)
 	}
 	remote = false
 	reset()
 	openErr = fmt.Errorf("boom")
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if a.core.Helix.Register != url || a.core.Status.Err || strings.Contains(tr(a.core.Status.Msg), "boom") {
-		t.Fatalf("fallback: clip %q msg %q err %v", a.core.Helix.Register, a.core.Status.Msg, a.core.Status.Err)
+	if a.core.EditKeys.Register != url || a.core.Status.Err || strings.Contains(tr(a.core.Status.Msg), "boom") {
+		t.Fatalf("fallback: clip %q msg %q err %v", a.core.EditKeys.Register, a.core.Status.Msg, a.core.Status.Err)
 	}
 	// Not comparing with a PR base: palette commands only say so.
 	reset()
 	a.core.Gd.Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
-	if opened != "" || a.core.Helix.Register != "" || tr(a.core.Status.Msg) != i18n.T("rv.needpr") {
-		t.Fatalf("needpr: opened %q clip %q msg %q", opened, a.core.Helix.Register, a.core.Status.Msg)
+	if opened != "" || a.core.EditKeys.Register != "" || tr(a.core.Status.Msg) != i18n.T("rv.needpr") {
+		t.Fatalf("needpr: opened %q clip %q msg %q", opened, a.core.EditKeys.Register, a.core.Status.Msg)
 	}
 }
 

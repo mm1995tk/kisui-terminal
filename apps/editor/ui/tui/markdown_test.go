@@ -228,24 +228,24 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	a.core.Helix.Mode = core.ModeInsert
+	a.core.EditKeys.Mode = core.ModeInsert
 	tb := a.core.Tabs.All()[0]
 	tb.Md.Mode = core.PreviewFull
 	ver := b.Version
 
 	press := func(s string) {
-		a.core.HandleHelixKey(a.core.Cur(), textKey(s))
+		a.core.HandleEditKey(a.core.Cur(), textKey(s))
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
-		if a.core.Helix.Mode != core.ModeNormal || b.Version != ver {
-			t.Fatalf("key %q: mode %v, version %d (want %d)", k, a.core.Helix.Mode, b.Version, ver)
+		if a.core.EditKeys.Mode != core.ModeNormal || b.Version != ver {
+			t.Fatalf("key %q: mode %v, version %d (want %d)", k, a.core.EditKeys.Mode, b.Version, ver)
 		}
 	}
 
 	press("j") // scrolling still works
-	if a.core.Helix.Pending != "" {
-		t.Fatalf("pending %q", a.core.Helix.Pending)
+	if a.core.EditKeys.Pending != "" {
+		t.Fatalf("pending %q", a.core.EditKeys.Pending)
 	}
 
 	a.Update(core.HoverMsg{Text: "doc", Mouse: nil, Cursor: core.HoverAtCursor(b)})
@@ -282,13 +282,13 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	a.core.Tabs.All()[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
-	a.core.HandleHelixKey(a.core.Cur(), textKey(" "))
-	a.core.HandleHelixKey(a.core.Cur(), textKey("p"))
-	if b.Version != ver || a.core.Helix.Pending != "" {
-		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.core.Helix.Pending)
+	a.core.HandleEditKey(a.core.Cur(), textKey(" "))
+	a.core.HandleEditKey(a.core.Cur(), textKey("p"))
+	if b.Version != ver || a.core.EditKeys.Pending != "" {
+		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.core.EditKeys.Pending)
 	}
 
-	a.core.Helix.Mode = core.ModeInsert
+	a.core.EditKeys.Mode = core.ModeInsert
 	a.core.HandlePaste(core.Paste{Content: "pasted"})
 	if b.Version != ver {
 		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)

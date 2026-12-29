@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 func writeFiles(t *testing.T, dir string, names ...string) []string {
@@ -58,7 +58,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 
 	a.openTransient(ps[0])
 	a.Focus = FocusEditor
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	a.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",

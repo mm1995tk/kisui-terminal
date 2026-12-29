@@ -6,7 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 )
 
@@ -77,8 +77,8 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	switch {
 	case onText && word:
 		a.SelectWordAtPointer()
-		a.Helix.Pick(t.Buf)
-	case col >= 0 && a.Helix.Mode == helix.Insert:
+		a.EditKeys.Pick(t.Buf)
+	case col >= 0 && a.EditKeys.Mode == editkeys.Insert:
 		b := t.Buf
 		if left := a.DiffLeft(t); left != nil {
 			b = left.Buf
@@ -145,7 +145,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	default:
 		b.StartDrag(line, col)
 	}
-	a.Helix.Pick(b)
+	a.EditKeys.Pick(b)
 	a.FollowCursor()
 	return row == at && ok && col >= 0
 }

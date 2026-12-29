@@ -5,8 +5,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 )
 
@@ -67,8 +67,8 @@ func (a *State) TogglePreview() []Effect {
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.Follow = 0, true
 	a.LspUI.Comp, a.LspUI.Hover.Text = nil, "" // popups are anchored to the hidden buffer
-	if t.Md.Mode == markdown.PreviewFull && a.Helix.Mode == helix.Insert {
-		a.Helix.Mode = helix.Normal // keystrokes must not edit a buffer that is not visible
+	if t.Md.Mode == markdown.PreviewFull && a.EditKeys.Mode == editkeys.Insert {
+		a.EditKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }

@@ -1,4 +1,4 @@
-package helix
+package editkeys
 
 import (
 	"strings"
@@ -77,7 +77,7 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 		b.ClearExtra()
 	case "s":
 		if _, _, ok := b.Selection(); !ok && !b.HasExtra() {
-			return said(msg.T("helix.selectfirst"))
+			return said(msg.T("editkeys.selectfirst"))
 		}
 		return []Outcome{Prompt{Kind: key}}
 
@@ -161,7 +161,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 		}
 	case "m i", "m a":
 		if single && !b.SelectTextObject(r, p == "m a") {
-			return said(msg.T("helix.notfoundc", r))
+			return said(msg.T("editkeys.notfoundc", r))
 		}
 		s.Pick(b)
 	case "]":
@@ -184,7 +184,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 				b.Anchor = nil
 			}
 			if !b.FindChar(r, p == "f" || p == "t", p == "t" || p == "T", true) {
-				return said(msg.T("helix.notfoundc", r))
+				return said(msg.T("editkeys.notfoundc", r))
 			}
 		}
 	case "r":

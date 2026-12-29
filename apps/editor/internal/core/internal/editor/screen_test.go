@@ -100,8 +100,8 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a.Press(PressCopyOther)
-	if a.Helix.Register != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
-		t.Errorf("copied %q, in %q", a.Helix.Register, a.activePath())
+	if a.EditKeys.Register != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
+		t.Errorf("copied %q, in %q", a.EditKeys.Register, a.activePath())
 	}
 }
 

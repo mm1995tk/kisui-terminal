@@ -5,13 +5,13 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 func snipSetup(t *testing.T, content string) (*State, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
 	a.Focus = FocusEditor
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	b := a.CurText().Buf
 	b.SetCursor(0, 1000, false)
 	return a, b

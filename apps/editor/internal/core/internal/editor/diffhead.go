@@ -5,7 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // diffhead.go is the right side of diff mode when it is HEAD (RightHead): a
@@ -94,10 +94,10 @@ func (a *State) heads() []*Tab {
 // it may have become so while it was typed in (diff mode switched to HEAD, a tour
 // began).
 func (a *State) leaveReadOnly() {
-	if t := a.sideTab(); a.Helix.Mode != helix.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
+	if t := a.sideTab(); a.EditKeys.Mode != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
 		return
 	}
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	a.LspUI.Comp = nil
 }
 

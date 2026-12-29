@@ -12,7 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
 )
@@ -190,12 +190,12 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		point = &[2]int{s, e}
 	}
 	cursor := style.StyleCursor
-	switch a.Helix.Mode {
-	case helix.Insert:
+	switch a.EditKeys.Mode {
+	case editkeys.Insert:
 		cursor = style.StyleModeInsert
-	case helix.Select:
+	case editkeys.Select:
 		cursor = style.StyleModeSelect
-	case helix.Normal:
+	case editkeys.Normal:
 		// the theme's cursor color
 	}
 	var extras []extraCursor
@@ -204,7 +204,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := a.Helix.CursorCell(t.Buf, anchor, r.Cur)
+		c := a.EditKeys.CursorCell(t.Buf, anchor, r.Cur)
 		sel := [2]buffer.Pos{c, c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = [2]buffer.Pos{r.Start(), r.End()}
@@ -215,7 +215,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		Focused: focused && !a.Find.Open && !a.Cmd.Open,
 		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
-		cursorAt:     a.Helix.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		cursorAt:     a.EditKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Relative:     a.relativeLineNumbers(),
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
@@ -238,7 +238,7 @@ func (a *State) editBuf(f func(b *buffer.Buffer)) {
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
 func (a *State) typedInto() *buffer.Buffer {
-	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.Helix.Mode == helix.Insert {
+	if t := a.CurText(); t != nil && a.Focus == FocusEditor && a.EditKeys.Mode == editkeys.Insert {
 		return t.Buf
 	}
 	return nil

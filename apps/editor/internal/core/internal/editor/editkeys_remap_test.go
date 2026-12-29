@@ -4,11 +4,11 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 )
 
-func TestHelixKeysRemap(t *testing.T) {
+func TestEditKeysRemap(t *testing.T) {
 	a := newCoreWithText(t, "one two\nthree\n")
 	a.Cfg.Keys = config.Keys{
 		Normal: map[string]string{"h": "move_char_right", "C-x": "no_op", "q": "bogus", "Z": ":write"},
@@ -30,11 +30,11 @@ func TestHelixKeysRemap(t *testing.T) {
 	}
 	pressKeys(a, "q") // unknown command: the key stays unbound
 	pressKeys(a, "i")
-	if a.Helix.Mode != helix.Insert {
+	if a.EditKeys.Mode != editkeys.Insert {
 		t.Fatal("i should enter insert mode")
 	}
 	a.Update(altKey("j"))
-	if a.Helix.Mode != helix.Normal {
+	if a.EditKeys.Mode != editkeys.Normal {
 		t.Fatal("A-j in insert mode should return to normal mode")
 	}
 }
@@ -43,13 +43,13 @@ func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
-	if a.Helix.Mode != helix.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
+	if a.EditKeys.Mode != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
 	pressKeys(a, "o", "f", "o", "o", "esc")
 	pressKeys(a, "j", "j", ".")
-	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.Helix.Mode != helix.Normal {
-		t.Fatalf("o foo then . : %q mode %v", got, a.Helix.Mode)
+	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.EditKeys.Mode != editkeys.Normal {
+		t.Fatalf("o foo then . : %q mode %v", got, a.EditKeys.Mode)
 	}
 }
 

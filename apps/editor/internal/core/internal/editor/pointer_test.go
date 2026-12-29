@@ -10,7 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // textsIn is the texts of v, from the left.
@@ -201,15 +201,15 @@ func TestPressBesideACharacter(t *testing.T) {
 		{name: "tab, left half", row: 1, col: 1, right: true, insert: 0, normal: 0},
 		{name: "tab, right half", row: 1, col: 2, right: false, insert: 1, normal: 0},
 	} {
-		for mode, want := range map[helix.Mode]int{helix.Insert: c.insert, helix.Normal: c.normal} {
-			a.Helix.Mode = mode
+		for mode, want := range map[editkeys.Mode]int{editkeys.Insert: c.insert, editkeys.Normal: c.normal} {
+			a.EditKeys.Mode = mode
 			if a.PressText(false, c.row, c.col, c.right, false); b.Cur != (buffer.Pos{Row: c.row, Col: want}) {
 				t.Errorf("%s, %s: the cursor is at %+v, want column %d", c.name, mode.Label(), b.Cur, want)
 			}
 		}
 	}
 
-	a.Helix.Mode = helix.Insert
+	a.EditKeys.Mode = editkeys.Insert
 	a.PressText(false, 0, 2, true, true)
 	if got := b.SelectedText(); got != "one" {
 		t.Errorf("a double press on the right half of the last character selects %q", got)

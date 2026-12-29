@@ -222,10 +222,10 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	}
 	// Space in the tree goes to the Space tree, whose guide takes the corner
 	pressKeys(a, "?", "space")
-	if helpKeys(a) != nil || !a.Helix.InSpaceTree() {
-		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.Helix.InSpaceTree())
+	if helpKeys(a) != nil || !a.EditKeys.InSpaceTree() {
+		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.EditKeys.InSpaceTree())
 	}
-	a.Helix.Pending = ""
+	a.EditKeys.Pending = ""
 }
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.

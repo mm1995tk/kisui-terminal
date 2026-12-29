@@ -85,6 +85,6 @@ func (a *State) CopyText(s string) {
 
 // copyOnly is CopyText for a text that the history of yanks has already.
 func (a *State) copyOnly(s string) {
-	a.Helix.Register = s
+	a.EditKeys.Register = s
 	a.port.WriteClipboard(s)
 }

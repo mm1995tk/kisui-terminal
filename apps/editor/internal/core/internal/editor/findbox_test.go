@@ -13,7 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
 // newFindCore is newCoreWithText on a screen whose rows the core knows.
@@ -75,7 +75,7 @@ func TestFindBox(t *testing.T) {
 	step("the case told apart", `find.count(1, 2)`, "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	pressKeys(a, "enter")
 	step("Enter", "", "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
-	if a.Find.Open || b.SelectedText() != "retry" || a.Helix.Mode != helix.Normal {
+	if a.Find.Open || b.SelectedText() != "retry" || a.EditKeys.Mode != editkeys.Normal {
 		t.Fatalf("Enter: open %v, %q selected", a.Find.Open, b.SelectedText())
 	}
 	pressKeys(a, "n")
@@ -278,8 +278,8 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 					t.Fatal("setup: a text is shown")
 				}
 				a.PressElsewhere()
-				if a.Find.Open || a.Helix.Search != nil {
-					t.Errorf("open %v, looked for %+v", a.Find.Open, a.Helix.Search)
+				if a.Find.Open || a.EditKeys.Search != nil {
+					t.Errorf("open %v, looked for %+v", a.Find.Open, a.EditKeys.Search)
 				}
 			})
 		}

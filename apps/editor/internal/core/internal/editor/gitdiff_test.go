@@ -156,7 +156,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	}
 	ver := tb.Buf.Version
 	for _, k := range []string{"i", "Z"} {
-		a.HandleHelixKey(a.Cur(), textKey(k))
+		a.HandleEditKey(a.Cur(), textKey(k))
 	}
 	if tb.Buf.Version == ver {
 		t.Fatal("editing was blocked while the diff is visible")

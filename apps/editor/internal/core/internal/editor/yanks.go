@@ -11,7 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 )
@@ -106,15 +106,15 @@ func cutLine(s string) string {
 func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 	if key == "ctrl+y" {
 		a.copyOnly(y.Text)
-		a.Status.InfoText(msg.T("helix.copied"))
+		a.Status.InfoText(msg.T("editkeys.copied"))
 		return nil
 	}
-	a.Helix.Register = y.Text
+	a.EditKeys.Register = y.Text
 	t := a.editTab()
 	if t == nil {
 		return nil
 	}
-	return a.edited(t, helix.Put(t.Buf, y.Text, key == "enter"))
+	return a.edited(t, editkeys.Put(t.Buf, y.Text, key == "enter"))
 }
 
 // fitYanks makes the text under the list that of the selected row, and as high

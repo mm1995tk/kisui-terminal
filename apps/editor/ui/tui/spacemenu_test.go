@@ -51,7 +51,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 // runs something): a group's label ends with " ›", as in kisui-terminal.
 func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.Helix.Pending = " "
+	a.core.EditKeys.Pending = " "
 	_, items, _ := a.core.SpaceMenu()
 	box := ansi.Strip(strings.Join(boxOf(t, a, core.PopupMenu).Rows, "\n"))
 	for _, it := range items {

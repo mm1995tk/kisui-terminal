@@ -26,7 +26,7 @@ func TestTerminalToggleKeys(t *testing.T) {
 
 	a := newTestApp(t, "hello")
 	a.core.Focus = core.FocusEditor
-	a.core.Helix.Mode = core.ModeNormal
+	a.core.EditKeys.Mode = core.ModeNormal
 	a.Update(ctrlBacktick)
 	if !a.areas.showTerm || a.core.Focus != core.FocusTerminal {
 		t.Fatalf("ctrl+` from editor: showTerm=%v focus=%v, want terminal", a.areas.showTerm, a.core.Focus)
@@ -106,7 +106,7 @@ func TestRemovedShortcutsDoNothing(t *testing.T) {
 	for _, k := range removed {
 		a := newTestApp(t, "hello")
 		a.core.Focus = core.FocusEditor
-		a.core.Helix.Mode = core.ModeNormal
+		a.core.EditKeys.Mode = core.ModeNormal
 		a.Update(k)
 		if a.core.Pal.Open || a.areas.showTerm || a.core.Gd.On || a.core.Tabs.IsSplit() || len(a.core.Tabs.All()) != 1 || a.core.Focus != core.FocusEditor || a.areas.resizeMode {
 			t.Fatalf("%s did something", k)

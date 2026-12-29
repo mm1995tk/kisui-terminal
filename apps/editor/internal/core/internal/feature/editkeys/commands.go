@@ -1,4 +1,4 @@
-package helix
+package editkeys
 
 import (
 	"strings"
@@ -181,7 +181,7 @@ func init() {
 	def("yank", true, func(s *State, c *ctx) []Outcome {
 		from, to := c.Buf.SelectionOrChar()
 		text := c.Buf.TextRange(from, to)
-		return append(s.take(text, from), said(msg.T("helix.yanked", len([]rune(text))))...)
+		return append(s.take(text, from), said(msg.T("editkeys.yanked", len([]rune(text))))...)
 	}, "y")
 	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
 	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")

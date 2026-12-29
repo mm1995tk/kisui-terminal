@@ -1,4 +1,4 @@
-package helix
+package editkeys
 
 import (
 	"testing"
@@ -34,7 +34,7 @@ func TestBind(t *testing.T) {
 	same(t, "a leaf", e.press("alt+f"), follow, Leaf{Name: "file_picker"})
 	same(t, "a : command", e.press("Z"), follow, Ex{Line: "write a"})
 	same(t, "a leaf in select mode", e.press("v", "alt+f"), follow, Leaf{Name: "file_picker"})
-	same(t, "another command in select mode", e.press("Z"), follow, Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said1("helix.yanked", 1))
+	same(t, "another command in select mode", e.press("Z"), follow, Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said1("editkeys.yanked", 1))
 	e.press("esc", "l", "h") // the key of the unknown command keeps its default
 	if e.b.Cur.Col != 0 {
 		t.Errorf("h: column %d", e.b.Cur.Col)

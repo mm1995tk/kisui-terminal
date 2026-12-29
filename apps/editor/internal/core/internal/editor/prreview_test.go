@@ -16,8 +16,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 )
 
@@ -484,7 +484,7 @@ func TestCardPopup(t *testing.T) {
 // terminal that reports them loses the text an IME commits with Enter.
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
-	a.Helix.Mode = helix.Normal
+	a.EditKeys.Mode = editkeys.Normal
 	if !a.WantKeyReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}

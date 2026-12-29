@@ -63,7 +63,7 @@ func (a *State) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 		}
 		if kind == "s" {
 			if t.IsText() {
-				return a.edited(t, a.Helix.SelectMatches(t.Buf, v))
+				return a.edited(t, a.EditKeys.SelectMatches(t.Buf, v))
 			}
 			return nil
 		}

@@ -2,16 +2,16 @@ package editor
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 )
 
-// The scrolling that Ctrl+D and Ctrl+U ask for (helix.Hold says when): how far
+// The scrolling that Ctrl+D and Ctrl+U ask for (editkeys.Hold says when): how far
 // a file can scroll, and which rows of the screen are lines of it, depends on
 // the diff view and on the rows that hang under the lines.
 
 // halfPage scrolls by half a page, for one press of Ctrl+D or Ctrl+U: the
 // cursor's line goes to the middle of the screen, or the cursor stays.
-func (a *State) halfPage(t *Tab, o helix.HalfPage) {
+func (a *State) halfPage(t *Tab, o editkeys.HalfPage) {
 	b, n := t.Buf, o.Dir*a.PageSize()/2
 	if o.Keep {
 		a.scrollKeepCursor(t, b, n, o.Extend)
@@ -30,7 +30,7 @@ func (a *State) halfPage(t *Tab, o helix.HalfPage) {
 // (not at the start or end of the file). It moves the cursor and the view one
 // line together, so the cursor stays on its screen row while the text flows
 // past it.
-func (a *State) scrollLine(t *Tab, o helix.ScrollLine) bool {
+func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 	b := o.Buf
 	if o.Keep {
 		return a.scrollKeepCursor(t, b, o.Dir, o.Extend)
@@ -50,7 +50,7 @@ func (a *State) scrollLine(t *Tab, o helix.ScrollLine) bool {
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
-	return a.Helix.Mode != helix.Insert && a.Focus == FocusEditor && a.CurText() != nil &&
+	return a.EditKeys.Mode != editkeys.Insert && a.Focus == FocusEditor && a.CurText() != nil &&
 		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.Proposals.Len() == 0 && a.Agent.Context == nil && a.Review.Composer == nil
 }
 

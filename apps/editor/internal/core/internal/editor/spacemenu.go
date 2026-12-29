@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/clipboard"
@@ -98,7 +98,7 @@ func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 		if n.cmd == "" {
 			continue
 		}
-		if helix.IsCommand(n.cmd) || isSpaceCommand(n.cmd) {
+		if editkeys.IsCommand(n.cmd) || isSpaceCommand(n.cmd) {
 			panic("duplicate command name " + n.cmd)
 		}
 		chain := slices.Clone(groups)
@@ -960,10 +960,10 @@ func spaceGroupPending(key string) string { return "space " + key }
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
 func (a *State) spaceLevel() ([]keyNode, *keyNode) {
-	if a.Helix.Pending == " " {
+	if a.EditKeys.Pending == " " {
 		return spaceTree, nil
 	}
-	g := findKeyNode(spaceTree, strings.TrimPrefix(a.Helix.Pending, "space "))
+	g := findKeyNode(spaceTree, strings.TrimPrefix(a.EditKeys.Pending, "space "))
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
@@ -1021,7 +1021,7 @@ func (a *State) usable(n *keyNode) bool {
 // group's). A key that is not a usable row of the level does nothing.
 func (a *State) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
-	a.Helix.Pending = ""
+	a.EditKeys.Pending = ""
 	if group != nil && !a.usable(group) {
 		return nil
 	}
@@ -1030,7 +1030,7 @@ func (a *State) spaceKey(key string) []Effect {
 		return nil
 	}
 	if n.rows != nil {
-		a.Helix.Pending = spaceGroupPending(n.key)
+		a.EditKeys.Pending = spaceGroupPending(n.key)
 		return nil
 	}
 	return n.run(a)
@@ -1050,7 +1050,7 @@ func (a *State) spaceKeyAllowed(key string) bool {
 // SpaceMode runs Space and then keys, as if they were pressed one after
 // another: SpaceMode("g", "p") is Space g p.
 func (a *State) SpaceMode(keys ...string) []Effect {
-	a.Helix.Pending = " "
+	a.EditKeys.Pending = " "
 	var out []Effect
 	for _, k := range keys {
 		out = append(out, a.spaceKey(k)...)
@@ -1061,7 +1061,7 @@ func (a *State) SpaceMode(keys ...string) []Effect {
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
 func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.Helix.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
+	if !a.EditKeys.InSpaceTree() || a.Pal.Open || a.Cmd.Open {
 		return msg.Msg{Key: "", Args: nil}, nil, false
 	}
 	rows, group := a.spaceLevel()
@@ -1097,7 +1097,7 @@ func (a *State) copySystem() []Effect {
 		text := t.Buf.TextRange(s, e)
 		a.keepYank(t, text, s)
 		a.copyOnly(text)
-		a.Status.InfoText(msg.T("helix.copied"))
+		a.Status.InfoText(msg.T("editkeys.copied"))
 	}
 	return nil
 }
@@ -1110,7 +1110,7 @@ func (a *State) pasteSystem(after bool) []Effect {
 		return nil
 	}
 	if s, ok := clipboard.Read(); ok {
-		return a.edited(t, helix.Put(t.Buf, s, after))
+		return a.edited(t, editkeys.Put(t.Buf, s, after))
 	}
 	return nil
 }

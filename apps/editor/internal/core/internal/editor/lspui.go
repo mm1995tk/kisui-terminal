@@ -14,7 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
@@ -426,9 +426,9 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 	case locationsMsg:
 		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
-		a.LspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.Helix.Mode == helix.Insert)
+		a.LspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.EditKeys.Mode == editkeys.Insert)
 	case signatureMsg:
-		return a.lspDid(a.LspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.Helix.Mode == helix.Insert))
+		return a.lspDid(a.LspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.EditKeys.Mode == editkeys.Insert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
