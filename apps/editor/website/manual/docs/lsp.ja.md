@@ -66,7 +66,7 @@
 - ポップアップの中で左ボタンを押してドラッグすると、中の文を選べます。ボタンを離すと選んだ文がクリップボードにコピーされます（ターミナルのパネルと同じ）。ポップアップは閉じず、ドラッグはポップアップの端で止まります。見出しの行と区切りの線はコピーに入りません。
 - エディタにフォーカスがあるときだけ開きます。[ホバーの窓](#ホバーの窓)のキーのほかは、キーを押すと閉じます。
 - 言語サーバーが未起動のとき、ホバー情報がないとき、エラーのときは何も表示しません。
-- `[editor]` の `mouse-hover = false` で無効にできます（[設定ファイル](config.md)）。無効にすると、ボタンを押さないマウス移動のイベントも受け取りません。
+- `[editor]` の `mouse-hover = false` で無効にできます（[設定ファイル](config.ja.md)）。無効にすると、ボタンを押さないマウス移動のイベントも受け取りません。
 
 ## 組み込みの設定
 
@@ -128,8 +128,8 @@ language-servers = ["typescript-language-server"]   # .ts は Node.js 版のサ�
 ## 設定の書き方
 
 設定は、Helix と同じ書き方の `languages.toml` に書きます。
-Helix から移る人は、`languages.toml` を `~/.config/shijimi-editor/` にコピーして、下の表に無い項目を消してください。shijimi-editor が読まない項目は無視して、警告を出します（[設定ファイル](config.md#知らない項目は無視します)）。
-読み込む場所と順番は [設定ファイル](config.md) にあります。
+Helix から移る人は、`languages.toml` を `~/.config/shijimi-editor/` にコピーして、下の表に無い項目を消してください。shijimi-editor が読まない項目は無視して、警告を出します（[設定ファイル](config.ja.md#知らない項目は無視します)）。
+読み込む場所と順番は [設定ファイル](config.ja.md) にあります。
 
 ```toml
 # ~/.config/shijimi-editor/languages.toml
@@ -153,7 +153,7 @@ indent = { tab-width = 4, unit = "\t" }
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
 
-`[language-server.*]` の `command`・`args`・`environment` と `formatter` は、エディタが動かすものを決めるので、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/languages.toml` に書くと間違いです（[設定ファイル](config.md#ファイルに間違いがあるとき)）。プロジェクトでは、手元にある言語サーバーから選ぶこと（`language-servers`）と、その `config` を書けます。
+`[language-server.*]` の `command`・`args`・`environment` と `formatter` は、エディタが動かすものを決めるので、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/languages.toml` に書くと間違いです（[設定ファイル](config.ja.md#ファイルに間違いがあるとき)）。プロジェクトでは、手元にある言語サーバーから選ぶこと（`language-servers`）と、その `config` を書けます。
 
 ```toml
 # .shijimi-editor/languages.toml

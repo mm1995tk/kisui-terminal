@@ -88,7 +88,7 @@ For example, select a word with `w`, then delete it with `d`.
 | --- | --- |
 | `K` | Hover (LSP) |
 | `]d` / `[d` | Next / previous diagnostic |
-| `]m` / `[m` | Next / previous mark of an agent, on into the next file ([Marks](agent.md#marks)) |
+| `]m` / `[m` | Next / previous mark of an agent, on into the next file ([Marks](agent.en.md#marks)) |
 
 ## Multiple cursors
 
@@ -110,7 +110,7 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | --- | --- |
 | `Space f` | Open a file (Quick Open) |
 | `Space b` | Group: buffers and files (below) |
-| `Space /` | Search / replace in the whole project (floating window. [Files and search](files.md)) |
+| `Space /` | Search / replace in the whole project (floating window. [Files and search](files.en.md)) |
 | `Space e` | Move to the file tree, on the file being edited |
 | `Space t` | Toggle the terminal |
 | `Space m` | Toggle the Markdown preview (side by side → full width → closed) |
@@ -120,7 +120,7 @@ Press `Space`, then one of the following keys. A key runs its action at once, ex
 | `Space l` | Group: LSP (below) |
 | `Space k` | Group: marks of agents (below) |
 | `Space g` | Group: diff mode (below) |
-| `Space v` | Group: review (when the comparison is with the base of a pull request. [Diff mode](review.md)) |
+| `Space v` | Group: review (when the comparison is with the base of a pull request. [Diff mode](review.en.md)) |
 | `Space w` | Group: window (below) |
 | `Space o` | Group: settings (below) |
 | `Space q` | Group: quit (below) |
@@ -132,7 +132,7 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 | --- | --- |
 | `Space b` buffers and files | `b` list of open buffers (the one seen last first), `s` save, `S` save all, `a` save as, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
 | `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help, `R` restart the language server |
-| `Space k` marks | `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks ([Marks](agent.md#marks)) |
+| `Space k` marks | `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks ([Marks](agent.en.md#marks)) |
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
 | `Space w` window | `v` split the editor in two, `h` `l` `w` move the focus, `q` `o` close the split, `r` resize mode, `b` show / hide the file tree |
 | `Space o` settings | `t` switch the theme, `r` reload the config files, `f` ask whether to trust the folder |
@@ -192,7 +192,7 @@ You can remap keys with `[keys.normal]` `[keys.insert]` `[keys.select]` in `~/.c
 ```
 
 - Write keys like `C-s` (Ctrl), `A-x` (Alt), `S-tab` (Shift). They can be combined, as in `C-A-x`. Special keys use the same names as Helix (`ret` `space` `tab` `esc` `backspace` `del` `ins` `left` `right` `up` `down` `home` `end` `pageup` `pagedown` `F1` to `F12`). Write `-` as `minus`, `<` as `lt`, `>` as `gt`, and `+` as `plus`.
-- A value is a command name from the tables below, or a command starting with `:` (such as `":write"`; see [:Commands](commands.md)).
+- A value is a command name from the tables below, or a command starting with `:` (such as `":write"`; see [:Commands](commands.en.md)).
 - `[keys.select]` is layered on top of `[keys.normal]`.
 - Keys without a name (sequences starting with `g`, `/` `n`, the `Space` menu keys themselves, and so on) keep working as they are. Sequences of consecutive keys such as `[keys.normal.g]` cannot be written yet.
 - Keys for operations that work in every mode, such as `Ctrl+S` `Ctrl+Q` ``Ctrl+` ``, cannot be remapped.

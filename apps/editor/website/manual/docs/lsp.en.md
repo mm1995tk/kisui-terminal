@@ -66,7 +66,7 @@ If you rest the mouse on a word in the editor for 0.5 seconds, the hover for tha
 - Press the left button inside the popup and drag to select its text; when you release, the selected text is copied to the clipboard (as in the terminal panel). The popup stays open, and the drag stops at the edge of the popup. Headings and the lines between sections are not copied.
 - It opens only while the editor has focus. Any key other than [the popup's keys](#the-hover-popup) closes it.
 - Nothing is shown when the language server is not running, when there is no hover information, or on errors.
-- You can turn it off with `mouse-hover = false` under `[editor]` ([Configuration files](config.md)). When turned off, mouse movement events without a button press are not received either.
+- You can turn it off with `mouse-hover = false` under `[editor]` ([Configuration files](config.en.md)). When turned off, mouse movement events without a button press are not received either.
 
 ## Built-in settings
 
@@ -128,8 +128,8 @@ When the language server returns semantic tokens, their colors are drawn over th
 ## Writing settings
 
 Settings go in `languages.toml`, which uses Helix's format.
-If you are moving from Helix, copy your `languages.toml` to `~/.config/shijimi-editor/` and delete the keys that are not in the table below; shijimi-editor ignores keys it does not read and shows them as a warning ([Configuration files](config.md#unknown-keys-are-ignored)).
-Where files are read from and in what order is described in [Configuration files](config.md).
+If you are moving from Helix, copy your `languages.toml` to `~/.config/shijimi-editor/` and delete the keys that are not in the table below; shijimi-editor ignores keys it does not read and shows them as a warning ([Configuration files](config.en.md#unknown-keys-are-ignored)).
+Where files are read from and in what order is described in [Configuration files](config.en.md).
 
 ```toml
 # ~/.config/shijimi-editor/languages.toml
@@ -153,7 +153,7 @@ The supported keys are as follows.
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
 
-`command`, `args` and `environment` of a `[language-server.*]`, and `formatter`, choose what the editor runs, so they are read only from your own `~/.config/shijimi-editor/`. In a project's `.shijimi-editor/languages.toml` they are a mistake ([Configuration files](config.md#if-a-file-has-a-mistake)). A project can choose among the servers you have (`language-servers`) and set their `config`:
+`command`, `args` and `environment` of a `[language-server.*]`, and `formatter`, choose what the editor runs, so they are read only from your own `~/.config/shijimi-editor/`. In a project's `.shijimi-editor/languages.toml` they are a mistake ([Configuration files](config.en.md#if-a-file-has-a-mistake)). A project can choose among the servers you have (`language-servers`) and set their `config`:
 
 ```toml
 # .shijimi-editor/languages.toml
