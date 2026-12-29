@@ -8,7 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 )
 
-func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
+func snipSetup(t *testing.T, content string) (*State, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
 	a.Focus = FocusEditor
 	a.Helix.Mode = helix.Insert
@@ -17,7 +17,7 @@ func snipSetup(t *testing.T, content string) (*Core, *buffer.Buffer) {
 	return a, b
 }
 
-func pressKey(a *Core, k rune, mod ...keys.Mod) {
+func pressKey(a *State, k rune, mod ...keys.Mod) {
 	m := keys.Key{
 		Code:        k,
 		ShiftedCode: 0,

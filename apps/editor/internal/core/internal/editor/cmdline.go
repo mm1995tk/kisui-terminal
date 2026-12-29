@@ -20,7 +20,7 @@ type CmdLine struct {
 }
 
 // openCmdLine opens the line of kind (see CmdLine.open).
-func (a *Core) openCmdLine(kind string) []Effect {
+func (a *State) openCmdLine(kind string) []Effect {
 	a.Cmd.open(kind)
 	return nil
 }
@@ -49,7 +49,7 @@ func (cl *CmdLine) prefix() msg.Msg {
 }
 
 // handleCmdlineKey handles a key of the open line, which acts on the text of t.
-func (a *Core) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
+func (a *State) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		a.Cmd.close()
@@ -78,7 +78,7 @@ func (a *Core) handleCmdlineKey(t *Tab, msg keys.Key) []Effect {
 }
 
 // cmdlineInput passes a key or a paste to the command line.
-func (a *Core) cmdlineInput(msg keys.Event) []Effect {
+func (a *State) cmdlineInput(msg keys.Event) []Effect {
 	a.Cmd.input.Update(a.pasted(msg))
 	return nil
 }
@@ -86,7 +86,7 @@ func (a *Core) cmdlineInput(msg keys.Event) []Effect {
 // gotoLineInput goes to the line number typed in the line that Go to line
 // opens, in t, and moves the focus to the editor (Go to line may be chosen while
 // the file tree has it). Anything but a number does nothing.
-func (a *Core) gotoLineInput(t *Tab, v string) []Effect {
+func (a *State) gotoLineInput(t *Tab, v string) []Effect {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
 	if err != nil || n < 1 || !t.IsText() {
 		return nil
@@ -106,7 +106,7 @@ func (cl *CmdLine) Fit(w int) {
 
 // CmdlineCaretCols is how far into the command line (its prefix and the text
 // before the cursor) the cursor is, in cells.
-func (a *Core) CmdlineCaretCols() int {
+func (a *State) CmdlineCaretCols() int {
 	v := []rune(a.Cmd.input.Value())
 	pos := Clamp(a.Cmd.input.Position(), 0, len(v))
 	return ansi.StringWidth(a.text(a.Cmd.prefix())) + ansi.StringWidth(string(v[:pos]))

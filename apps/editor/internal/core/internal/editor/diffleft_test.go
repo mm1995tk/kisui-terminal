@@ -18,7 +18,7 @@ import (
 // shortenedApp is diff mode on a.txt, of which the working tree has kept the
 // first two of the lines "line 1" to "line 9" that HEAD has, with the cursor on
 // the last line of the left side.
-func shortenedApp(t *testing.T) (a *Core, right, left *Tab) {
+func shortenedApp(t *testing.T) (a *State, right, left *Tab) {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "a.txt")
@@ -45,19 +45,19 @@ func shortenedApp(t *testing.T) (a *Core, right, left *Tab) {
 func TestSearchOnTheLeftSide(t *testing.T) {
 	for _, c := range []struct {
 		what string
-		open func(a *Core)
+		open func(a *State)
 		text string
 		want buffer.Pos
 	}{
 		{
 			what: "search",
-			open: func(a *Core) { pressKeys(a, "/") },
+			open: func(a *State) { pressKeys(a, "/") },
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
 		},
 		{
 			what: "search from the command palette",
-			open: func(a *Core) {
+			open: func(a *State) {
 				i := slices.IndexFunc(a.Commands, func(c Command) bool { return c.Name.Key == "cmd.find" })
 				a.Commands[i].run(a)
 			},
@@ -66,13 +66,13 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		},
 		{
 			what: "search backwards",
-			open: func(a *Core) { pressKeys(a, "?") },
+			open: func(a *State) { pressKeys(a, "?") },
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
 		},
 		{
 			what: "Go to line",
-			open: func(a *Core) { a.openCmdLine("#") },
+			open: func(a *State) { a.openCmdLine("#") },
 			text: "6",
 			want: buffer.Pos{Row: 5, Col: 0},
 		},
@@ -143,7 +143,7 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 // twoShortened is diff mode on b.txt, with a.txt open before it. Of the 40 lines
 // that HEAD has in a.txt, b.txt and c.txt, the working tree has lost the first
 // 10.
-func twoShortened(t *testing.T) *Core {
+func twoShortened(t *testing.T) *State {
 	t.Helper()
 	dir := t.TempDir()
 	gitIn(t, dir, "init", "-q", "-b", "main")
@@ -209,7 +209,7 @@ func TestJumpBackToAFileOnlySeenOnTheRight(t *testing.T) {
 // checkRefused does each command that changes a text in a side of a diff that
 // is read-only: the cursor stays in normal mode where it was, the register keeps
 // what it had, and the person is told with why.
-func checkRefused(t *testing.T, a *Core, side *Tab, why string) {
+func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 	t.Helper()
 	for _, ks := range [][]string{
 		{"i"},

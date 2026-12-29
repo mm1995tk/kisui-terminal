@@ -62,7 +62,7 @@ type Range struct {
 	End   buffer.Pos
 }
 
-// PaneImage は画像の Pane の画像。実体は Blob で引く（Core.BlobImage）。
+// PaneImage は画像の Pane の画像。実体は Blob で引く（State.BlobImage）。
 type PaneImage struct {
 	Blob   string
 	Width  int
@@ -197,7 +197,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 // TitleOf is the title row of the pane showing t: the path of the file being
 // edited relative to the root (just the name in single-file mode), and ● when
 // it is unsaved. It is nil when no file is open.
-func (a *Core) TitleOf(t *Tab) *Title {
+func (a *State) TitleOf(t *Tab) *Title {
 	if t == nil {
 		return nil
 	}

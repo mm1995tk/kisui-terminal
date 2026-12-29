@@ -11,7 +11,7 @@ import (
 // KeyReleased, ReleasesReported, RestartReported, Sizes, Layout), brings the state up to date (transients,
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
-func (a *Core) Update(msg any) []Effect {
+func (a *State) Update(msg any) []Effect {
 	a.settleViews()
 	if a.embedded == nil {
 		return a.round(a.handle(msg))
@@ -25,14 +25,14 @@ func (a *Core) Update(msg any) []Effect {
 // Apply is Update for a change that is not a message: fn changes the state
 // (the TUI's mouse handling and terminal events), and the round's bookkeeping follows
 // as after any message.
-func (a *Core) Apply(fn func() []Effect) []Effect {
+func (a *State) Apply(fn func() []Effect) []Effect {
 	a.settleViews()
 	return a.round(fn())
 }
 
 // round brings the state up to date after a message and adds the Effects
 // every round owes to effs.
-func (a *Core) round(effs []Effect) []Effect {
+func (a *State) round(effs []Effect) []Effect {
 	a.KeepTransients()
 	a.settlePanes()
 	a.findTab()
@@ -45,7 +45,7 @@ func (a *Core) round(effs []Effect) []Effect {
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())
 }
 
-func (a *Core) handle(msg any) []Effect {
+func (a *State) handle(msg any) []Effect {
 	switch msg := msg.(type) {
 	case Event:
 		return a.HandleEvent(msg)
@@ -67,7 +67,7 @@ func (a *Core) handle(msg any) []Effect {
 }
 
 // handleInput takes a keys.Event from whichever front end made it.
-func (a *Core) handleInput(in keys.Event) []Effect {
+func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
 		a.Previews.DropSel()
@@ -102,7 +102,7 @@ func (a *Core) handleInput(in keys.Event) []Effect {
 // pointer's popups, the signature help) and hands the key to whatever takes
 // it: an open overlay, the command line, the resize mode, or the focused
 // region.
-func (a *Core) HandleKey(in keys.Key) []Effect {
+func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	a.Status.Msg = msg.Msg{Key: "", Args: nil}
 	if a.LspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {

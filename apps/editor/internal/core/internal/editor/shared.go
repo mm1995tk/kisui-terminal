@@ -37,7 +37,7 @@ func NewShared(b Build) *Shared {
 
 // build is the build the UI said it runs in. A core made without Shared has
 // none.
-func (a *Core) build() Build {
+func (a *State) build() Build {
 	if a.shared == nil {
 		return Build{
 			Config:  config.Options{DirSuffix: "", Sections: nil, NoProject: false},
@@ -58,7 +58,7 @@ func (s *Shared) buffers() *buffer.Pool {
 
 // settleViews makes the cursors of the core's buffers fit the text, which
 // another core that has the same file open may have edited since.
-func (a *Core) settleViews() {
+func (a *State) settleViews() {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText {
 			t.Buf.Settle()

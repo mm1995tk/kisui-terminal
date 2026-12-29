@@ -13,7 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/helix"
 )
 
-func pressKeys(a *Core, ks ...string) {
+func pressKeys(a *State, ks ...string) {
 	for _, k := range ks {
 		var m keys.Key
 		switch k {
@@ -98,7 +98,7 @@ func altKey(s string) keys.Key {
 	}
 }
 
-func newCoreWithText(t *testing.T, content string) *Core {
+func newCoreWithText(t *testing.T, content string) *State {
 	t.Helper()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.txt")
@@ -160,7 +160,7 @@ func TestHelixSelectRegex(t *testing.T) {
 
 // unsupported reports whether the status line says that no server has the
 // capability, which was asked for.
-func unsupported(a *Core, capability string) bool {
+func unsupported(a *State, capability string) bool {
 	m := a.Status.Msg
 	return m.Key == "lspui.unsupported" && len(m.Args) == 1 && m.Args[0] == capability
 }
@@ -170,27 +170,27 @@ func TestKeysReachTheEditor(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		keys []keys.Key
-		did  func(a *Core, f *testFront) bool
+		did  func(a *State, f *testFront) bool
 	}{
-		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
-		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
-		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
-		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "app.nolast" }},
-		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
-		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *Core, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
-		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.Follow }},
-		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *Core, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.Follow }},
-		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *Core, _ *testFront) bool { return a.Find.Open }},
-		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *Core, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "s" }},
-		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *Core, _ *testFront) bool { return a.Pal.Open }},
-		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *Core, _ *testFront) bool {
+		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
+		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
+		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
+		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "app.nolast" }},
+		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "lspui.nodiagfile" }},
+		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
+		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return a.Status.Msg.Key == "mark.none" }},
+		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.Follow }},
+		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.Follow }},
+		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.Find.Open }},
+		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.Cmd.Open && a.Cmd.kind == "s" }},
+		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.Pal.Open }},
+		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
 			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.Follow
 		}},
-		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *Core, _ *testFront) bool { return a.Find.Open }},
-		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *Core, _ *testFront) bool { return unsupported(a, "completionProvider") }},
-		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *Core, f *testFront) bool {
+		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.Find.Open }},
+		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
+		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
 			return f.clip == wideLine && strings.HasPrefix(a.CurText().Buf.Text(), wideLine+wideLine)
 		}},
 	} {

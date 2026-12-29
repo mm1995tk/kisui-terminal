@@ -23,7 +23,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 
 // gitDiffApp makes a repository with a committed file a.txt (a..e) whose
 // working copy has "b" removed and "x" added after "d", plus an untracked file.
-func gitDiffApp(t *testing.T) (*Core, string) {
+func gitDiffApp(t *testing.T) (*State, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -58,7 +58,7 @@ func TestDiffViewFollowsEdits(t *testing.T) {
 	}
 }
 
-func openNewFile(t *testing.T, a *Core) *DiffView {
+func openNewFile(t *testing.T, a *State) *DiffView {
 	t.Helper()
 	for i, f := range a.Gd.Files {
 		if f.Path() == "new.txt" {

@@ -16,7 +16,7 @@ import (
 
 // HandleHelixKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *Core) HandleHelixKey(t *Tab, in keys.Key) []Effect {
+func (a *State) HandleHelixKey(t *Tab, in keys.Key) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -33,7 +33,7 @@ func (a *Core) HandleHelixKey(t *Tab, in keys.Key) []Effect {
 
 // fullPreviewKey reports whether a key may run while the Markdown preview
 // fills the editor area.
-func (a *Core) fullPreviewKey(key string) bool {
+func (a *State) fullPreviewKey(key string) bool {
 	if a.Helix.InSpaceTree() {
 		return a.spaceKeyAllowed(key) // the tree hides the rows that would edit the hidden buffer
 	}
@@ -41,7 +41,7 @@ func (a *Core) fullPreviewKey(key string) bool {
 }
 
 // shownText is the text of t as the keys of the editor need to know it.
-func (a *Core) shownText(t *Tab) helix.Shown {
+func (a *State) shownText(t *Tab) helix.Shown {
 	return helix.Shown{
 		Buf:      t.Buf,
 		Rows:     a.EditRows(),
@@ -52,10 +52,10 @@ func (a *Core) shownText(t *Tab) helix.Shown {
 }
 
 // PageSize is how many rows a page scroll moves.
-func (a *Core) PageSize() int { return max(1, a.EditRows()-2) }
+func (a *State) PageSize() int { return max(1, a.EditRows()-2) }
 
 // edited does what the outcomes of the modal editing in t ask of the editor.
-func (a *Core) edited(t *Tab, outcomes []helix.Outcome) []Effect {
+func (a *State) edited(t *Tab, outcomes []helix.Outcome) []Effect {
 	var effs []Effect
 	for len(outcomes) > 0 {
 		o := outcomes[0]
@@ -115,7 +115,7 @@ func (a *Core) edited(t *Tab, outcomes []helix.Outcome) []Effect {
 }
 
 // helixCommand runs a command that a key of the modal editing in t asked for.
-func (a *Core) helixCommand(t *Tab, c helix.Command) []Effect {
+func (a *State) helixCommand(t *Tab, c helix.Command) []Effect {
 	switch c {
 	case helix.Hover:
 		return a.hover(t)
@@ -163,7 +163,7 @@ func (a *Core) helixCommand(t *Tab, c helix.Command) []Effect {
 
 // loadKeymap builds the keymap from the configuration and reports problems
 // in the status line.
-func (a *Core) loadKeymap() {
+func (a *State) loadKeymap() {
 	w := a.Helix.Bind(a.Cfg.Keys, isSpaceCommand)
 	if len(w) == 0 {
 		return
@@ -176,7 +176,7 @@ func (a *Core) loadKeymap() {
 }
 
 // aboutTab is what the row of t in the buffer picker is about.
-func (a *Core) aboutTab(t *Tab) *view.About {
+func (a *State) aboutTab(t *Tab) *view.About {
 	if t.Path() == "" {
 		return nil
 	}
@@ -190,7 +190,7 @@ func (a *Core) aboutTab(t *Tab) *view.About {
 
 // BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
-func (a *Core) BufferPicker() []Effect {
+func (a *State) BufferPicker() []Effect {
 	tabs := a.Tabs.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {

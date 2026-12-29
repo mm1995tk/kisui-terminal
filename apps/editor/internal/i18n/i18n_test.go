@@ -183,7 +183,7 @@ func TestSourceUsesTablesOnly(t *testing.T) {
 // isKeyCall reports whether a call of sel with n arguments hands its first
 // argument to the tables as a key: i18n.T(key), msg.T(key, ...), msg.Err(key, ...),
 // their names for the UIs (core.MsgT, core.MsgErr) and, in the core and the TUI,
-// Core.Info(key, ...).
+// State.Info(key, ...).
 func isKeyCall(sel *ast.SelectorExpr, n int, slash string) bool {
 	id, _ := sel.X.(*ast.Ident)
 	switch sel.Sel.Name {

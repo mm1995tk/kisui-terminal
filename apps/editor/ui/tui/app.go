@@ -1,5 +1,5 @@
-// Package tui implements the shijimi terminal IDE: it draws a core.Core to a
-// terminal and turns what bubbletea delivers into the Core's Input and Events.
+// Package tui implements the shijimi terminal IDE: it draws a core.State to a
+// terminal and turns what bubbletea delivers into the State's Input and Events.
 package tui
 
 import (
@@ -13,12 +13,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/termpanel"
 )
 
-// App is the root Bubble Tea model: a core.Core and what draws it to a
+// App is the root Bubble Tea model: a core.State and what draws it to a
 // terminal. It holds only what a terminal has (the size of the screen, which
 // regions are shown, the pane sizes the user dragged to, the terminal under
-// the editor); the Core is drawn by it and calls it as its Port.
+// the editor); the State is drawn by it and calls it as its Port.
 type App struct {
-	core *core.Core // the editor; App draws it and is its Port
+	core *core.State // the editor; App draws it and is its Port
 
 	caret       *caret.Writer     // the terminal output; nil in tests
 	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
@@ -39,7 +39,7 @@ type App struct {
 // configuration file is the error (a *core.ConfigError), and there is no app.
 func New(dir, file string, b core.Build) (*App, error) {
 	abs, _ := filepath.Abs(dir)
-	return start(abs, true, func(a *App) (*core.Core, error) { return core.New(a, dir, file, b) })
+	return start(abs, true, func(a *App) (*core.State, error) { return core.New(a, dir, file, b) })
 }
 
 // NewSingle creates the app in single-file mode: only file is edited, with no
@@ -48,12 +48,12 @@ func New(dir, file string, b core.Build) (*App, error) {
 // buffer, which creates the file when saved. It is meant for $EDITOR.
 func NewSingle(file string, b core.Build) (*App, error) {
 	abs, _ := filepath.Abs(file)
-	return start(filepath.Dir(abs), false, func(a *App) (*core.Core, error) { return core.NewSingle(a, file, b) })
+	return start(filepath.Dir(abs), false, func(a *App) (*core.State, error) { return core.NewSingle(a, file, b) })
 }
 
 // start is what New and NewSingle share: the App whose terminal starts in dir,
 // around the core newCore makes with the App as its Port.
-func start(dir string, showSide bool, newCore func(*App) (*core.Core, error)) (*App, error) {
+func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (*App, error) {
 	app := App{
 		term:     termpanel.New(dir),
 		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: core.ResizeNone},

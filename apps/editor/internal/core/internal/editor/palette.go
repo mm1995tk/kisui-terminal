@@ -60,7 +60,7 @@ func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted fu
 }
 
 // paletteDid does what the outcomes of the palette ask of the editor.
-func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
+func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -93,7 +93,7 @@ func (a *Core) paletteDid(outcomes []palette.Outcome) []Effect {
 
 // gotoPlace puts the cursor of t on line and col, counted from 1 and kept in the
 // text. Without a line (0) it stays where it is.
-func (a *Core) gotoPlace(t *Tab, line, col int) {
+func (a *State) gotoPlace(t *Tab, line, col int) {
 	if t == nil || line == 0 {
 		return
 	}
@@ -107,7 +107,7 @@ func (a *Core) gotoPlace(t *Tab, line, col int) {
 }
 
 // paletteCommands is the commands as the palette lists them.
-func (a *Core) paletteCommands() []palette.Command {
+func (a *State) paletteCommands() []palette.Command {
 	cmds := make([]palette.Command, len(a.Commands))
 	for i, c := range a.Commands {
 		cmds[i] = palette.Command{Name: c.Name, Key: c.Key}
@@ -116,7 +116,7 @@ func (a *Core) paletteCommands() []palette.Command {
 }
 
 // paletteInput passes a key or a paste to the open palette.
-func (a *Core) paletteInput(in keys.Event) []Effect {
+func (a *State) paletteInput(in keys.Event) []Effect {
 	if k, ok := in.(keys.Key); ok && a.Pal.yanks.page(k.String()) {
 		return nil
 	}
@@ -124,10 +124,10 @@ func (a *Core) paletteInput(in keys.Event) []Effect {
 }
 
 // PaletteWidth is the width of the palette window.
-func (a *Core) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
+func (a *State) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
-func (a *Core) fitPalette() {
+func (a *State) fitPalette() {
 	if a.Pal.Open {
 		a.Pal.Fit(a.paletteCommands(), a.PaletteWidth())
 		a.fitYanks()

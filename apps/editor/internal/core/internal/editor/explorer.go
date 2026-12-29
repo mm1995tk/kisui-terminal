@@ -10,7 +10,7 @@ import (
 // does about what happened in it.
 
 // explored does what the outcomes of the file tree ask of the editor.
-func (a *Core) explored(outcomes []explorer.Outcome) []Effect {
+func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -50,7 +50,7 @@ func (a *Core) explored(outcomes []explorer.Outcome) []Effect {
 }
 
 // newFile asks for a name and creates the file in the root.
-func (a *Core) newFile() []Effect {
+func (a *State) newFile() []Effect {
 	if a.single {
 		return nil
 	}
@@ -61,7 +61,7 @@ func (a *Core) newFile() []Effect {
 func IconFor(n *explorer.Node) explorer.Icon { return explorer.IconFor(n, theme.Current().Icons) }
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
-func (a *Core) HandleExplorerKey(in keys.Key) []Effect {
+func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 	key := in.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)

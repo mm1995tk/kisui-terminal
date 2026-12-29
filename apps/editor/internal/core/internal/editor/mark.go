@@ -22,7 +22,7 @@ import (
 // marksOn is the marks of the file of t as t shows it: the note of each line
 // that has one (several marks on one line join their notes). nil when it has
 // none.
-func (a *Core) marksOn(t *Tab) map[int]string {
+func (a *State) marksOn(t *Tab) map[int]string {
 	if t == nil || t.Kind() != TabText || t.Buf.Path == "" || t.leftOf != nil { // the base of a diff has no marks
 		return nil
 	}
@@ -31,20 +31,20 @@ func (a *Core) marksOn(t *Tab) map[int]string {
 
 // hasNoteRow reports whether the editor shows a note row under line of t (in
 // the plain editor and in the diff view alike, right under the line).
-func (a *Core) hasNoteRow(t *Tab, line int) bool {
+func (a *State) hasNoteRow(t *Tab, line int) bool {
 	_, ok := a.marksOn(t)[line]
 	return ok
 }
 
 // MarkCount is how many marks the file at path (absolute) has.
-func (a *Core) MarkCount(path string) int {
+func (a *State) MarkCount(path string) int {
 	return a.marks().Count(path)
 }
 
 // placedMarks is every mark with the line it is shown on now (in the open
 // tab of its file, or in the file on disk), sorted by path and that line. A
 // file that cannot be read keeps the marks' own lines.
-func (a *Core) placedMarks() []agent.PlacedMark {
+func (a *State) placedMarks() []agent.PlacedMark {
 	return a.marks().Placed(func(path string) [][]rune {
 		ls, _ := a.shownLines(path)
 		return ls
@@ -54,7 +54,7 @@ func (a *Core) placedMarks() []agent.PlacedMark {
 // settleMarks writes down where the marks of the file of t are now, when the
 // file is saved: a mark whose line moved keeps its new number, so that it
 // follows the next change from there.
-func (a *Core) settleMarks(t *Tab) []Effect {
+func (a *State) settleMarks(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -63,7 +63,7 @@ func (a *Core) settleMarks(t *Tab) []Effect {
 
 // markAtCursor is the note of the mark on the cursor's line of the current
 // text tab, and whether there is one.
-func (a *Core) markAtCursor() (string, bool) {
+func (a *State) markAtCursor() (string, bool) {
 	t := a.markTab()
 	if t == nil {
 		return "", false
@@ -74,7 +74,7 @@ func (a *Core) markAtCursor() (string, bool) {
 
 // markTab is the current text tab when its lines can have marks: not the
 // base side of a diff, whose lines are not the file's.
-func (a *Core) markTab() *Tab {
+func (a *State) markTab() *Tab {
 	if t := a.CurText(); t != nil && t.leftOf == nil {
 		return t
 	}
@@ -83,7 +83,7 @@ func (a *Core) markTab() *Tab {
 
 // MarkHint is the keys of the marks, shown at the foot while the cursor of
 // the editor is on a line with a mark; nothing otherwise.
-func (a *Core) MarkHint() msg.Msg {
+func (a *State) MarkHint() msg.Msg {
 	if a.Focus != FocusEditor {
 		return msg.Msg{Key: "", Args: nil}
 	}
@@ -96,7 +96,7 @@ func (a *Core) MarkHint() msg.Msg {
 // gotoMark moves to the next mark (d = 1) or the previous one (d = -1) after
 // the cursor of t, going on into the next file and round from the last mark to
 // the first.
-func (a *Core) gotoMark(t *Tab, d int) []Effect {
+func (a *State) gotoMark(t *Tab, d int) []Effect {
 	if a.single {
 		return nil // single-file mode has no marks
 	}
@@ -111,7 +111,7 @@ func (a *Core) gotoMark(t *Tab, d int) []Effect {
 // pointing does but without the light and the bubble, and gives the keys to
 // the editor: the person moved to the mark (Space k n from the file tree, a
 // pick from the list), unlike a pointing of an agent. The cursor was in from.
-func (a *Core) showMark(from *Tab, m agent.PlacedMark) []Effect {
+func (a *State) showMark(from *Tab, m agent.PlacedMark) []Effect {
 	p, e := a.pointTarget(agent.PointerTo(m.Path, m.At, m.At))
 	if !e.IsZero() {
 		a.Status.Fail(msg.ErrOf(e))
@@ -129,20 +129,20 @@ func (a *Core) showMark(from *Tab, m agent.PlacedMark) []Effect {
 
 // removeMarkAtCursor removes the marks on the cursor's line (Space k d: the
 // person has looked at it).
-func (a *Core) removeMarkAtCursor() []Effect {
+func (a *State) removeMarkAtCursor() []Effect {
 	path, lines, row := a.markCursor()
 	return a.agentDid(a.marks().RemoveLine(path, lines, row))
 }
 
 // removeFileMarks removes the marks of the file of the current tab (Space k D).
-func (a *Core) removeFileMarks() []Effect {
+func (a *State) removeFileMarks() []Effect {
 	path, _, _ := a.markCursor()
 	return a.agentDid(a.marks().RemoveFile(path))
 }
 
 // markCursor is the file whose lines can have marks (markTab) that is shown,
 // with its lines and the cursor's; "" when there is none.
-func (a *Core) markCursor() (path string, lines [][]rune, row int) {
+func (a *State) markCursor() (path string, lines [][]rune, row int) {
 	t := a.markTab()
 	if t == nil {
 		return "", nil, 0
@@ -151,10 +151,10 @@ func (a *Core) markCursor() (path string, lines [][]rune, row int) {
 }
 
 // markPicker lists the marks (Space k l); picking one moves to it.
-func (a *Core) markPicker() []Effect { return a.agentDid(agent.Choose(a.placedMarks())) }
+func (a *State) markPicker() []Effect { return a.agentDid(agent.Choose(a.placedMarks())) }
 
 // pickMark opens the palette on ms.
-func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
+func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
 	items := make([]palette.Item, len(ms))
 	for i, m := range ms {
 		at := fmt.Sprintf("%s:%d ", a.Rel(m.Path), m.At+1)
@@ -171,7 +171,7 @@ func (a *Core) pickMark(ms []agent.PlacedMark) []Effect {
 
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>
 // <note>, shj mark list and shj mark clear [path].
-func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
+func (a *State) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 	if a.single {
 		return CtlAnswer{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
@@ -208,7 +208,7 @@ func (a *Core) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 // ctlMarkAdd puts a mark: the line (1-based, one line) of the file must be
 // there, and the note must have words. A mark already on the line takes the
 // new note.
-func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
+func (a *State) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 	refuse := func(m msg.Msg) (CtlAnswer, []Effect) {
 		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
 	}
@@ -238,14 +238,14 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 // display rows (DiffView.Build) and needs none of them.
 
 // under is the rows that hang under the lines of t as it is shown now.
-func (a *Core) under(t *Tab) hang.Rows {
+func (a *State) under(t *Tab) hang.Rows {
 	return hang.Rows{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
 }
 
 // TextRowOf is the row (0 = the first row of the text) on which the plain
 // editor shows line of t, counting the rows that hang above it; negative when it
 // is above the view.
-func (a *Core) TextRowOf(t *Tab, line int) int {
+func (a *State) TextRowOf(t *Tab, line int) int {
 	return a.under(t).RowOf(t.Buf.ScrollRow, line)
 }
 
@@ -253,14 +253,14 @@ func (a *Core) TextRowOf(t *Tab, line int) int {
 // first row of the text), and whether the row hangs under it (its note, the
 // room of the bubble) rather than being the line itself. Past the end of the
 // file the line is past the last one, as without such rows.
-func (a *Core) TextLineAt(t *Tab, row int) (line int, under bool) {
+func (a *State) TextLineAt(t *Tab, row int) (line int, under bool) {
 	return a.under(t).LineAt(t.Buf.ScrollRow, row)
 }
 
 // plainTab is the current text tab when b is its buffer and it is shown in
 // the plain editor, whose rows have those that hang under its lines among them; nil in the
 // diff view (which counts its display rows on its own) and elsewhere.
-func (a *Core) plainTab(t *Tab, b *buffer.Buffer) *Tab {
+func (a *State) plainTab(t *Tab, b *buffer.Buffer) *Tab {
 	if t.IsText() && t.Buf == b && a.DiffFor(t) == nil {
 		return t
 	}
@@ -269,7 +269,7 @@ func (a *Core) plainTab(t *Tab, b *buffer.Buffer) *Tab {
 
 // screenLine is the line of b the editor shows on row (0 = the first row of
 // the text), counting the rows under the lines of the plain editor (TextLineAt).
-func (a *Core) screenLine(t *Tab, b *buffer.Buffer, row int) int {
+func (a *State) screenLine(t *Tab, b *buffer.Buffer, row int) int {
 	if t := a.plainTab(t, b); t != nil {
 		l, _ := a.TextLineAt(t, row)
 		return l
@@ -280,6 +280,6 @@ func (a *Core) screenLine(t *Tab, b *buffer.Buffer, row int) int {
 // keepCursorAboveUnder scrolls the plain editor of t, h rows high, further
 // down when the rows that hang above the cursor push it below the margin that
 // EnsureCursorVisible keeps.
-func (a *Core) keepCursorAboveUnder(t *Tab, h int) {
+func (a *State) keepCursorAboveUnder(t *Tab, h int) {
 	t.Buf.ScrollRow = a.under(t).ScrollAbove(t.Buf.ScrollRow, t.Buf.Cur.Row, h)
 }

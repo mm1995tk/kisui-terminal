@@ -19,7 +19,7 @@ import (
 
 // OpenFind opens the find box on the text of t, to search towards its end, or with
 // backward towards its start. In insert mode the selected text is in it.
-func (a *Core) OpenFind(t *Tab, backward bool) []Effect {
+func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	if !t.IsText() {
 		return nil
 	}
@@ -33,14 +33,14 @@ func (a *Core) OpenFind(t *Tab, backward bool) []Effect {
 }
 
 // finding reports whether the find box has the keys.
-func (a *Core) finding() bool { return a.Find.Open && a.Focus == FocusEditor }
+func (a *State) finding() bool { return a.Find.Open && a.Focus == FocusEditor }
 
 // findTab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
 // without a key or a press too (by another process, by an agent). It is nil when the box
 // is closed, and closes it when there is no text for it (an image, no tab). What reads
 // the box together with a text gets the text here.
-func (a *Core) findTab() *Tab {
+func (a *State) findTab() *Tab {
 	if !a.Find.Open {
 		return nil
 	}
@@ -55,7 +55,7 @@ func (a *Core) findTab() *Tab {
 
 // handleFindKey handles a key while the find box has the keys: a key of its table
 // (AreaFind), or one typed into it.
-func (a *Core) handleFindKey(in keys.Key) []Effect {
+func (a *State) handleFindKey(in keys.Key) []Effect {
 	if a.findTab() == nil {
 		return nil
 	}
@@ -66,7 +66,7 @@ func (a *Core) handleFindKey(in keys.Key) []Effect {
 }
 
 // findInput passes a key or a paste to the find box.
-func (a *Core) findInput(in keys.Event) []Effect {
+func (a *State) findInput(in keys.Event) []Effect {
 	t := a.findTab()
 	if t == nil {
 		return nil
@@ -75,8 +75,8 @@ func (a *Core) findInput(in keys.Event) []Effect {
 }
 
 // inFind is what a key of the find box runs.
-func inFind(do func(x *find.Box) []find.Outcome) func(a *Core) []Effect {
-	return func(a *Core) []Effect {
+func inFind(do func(x *find.Box) []find.Outcome) func(a *State) []Effect {
+	return func(a *State) []Effect {
 		t := a.findTab()
 		if t == nil {
 			return nil
@@ -86,7 +86,7 @@ func inFind(do func(x *find.Box) []find.Outcome) func(a *Core) []Effect {
 }
 
 // found does what the outcomes of the find box, which searches t, ask of the editor.
-func (a *Core) found(t *Tab, outcomes []find.Outcome) []Effect {
+func (a *State) found(t *Tab, outcomes []find.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -108,7 +108,7 @@ const underBox = 9
 
 // showHit brings the line row of t, which a match is on, into view: to the middle when
 // it is out of it, or under the find box.
-func (a *Core) showHit(t *Tab, row int) {
+func (a *State) showHit(t *Tab, row int) {
 	a.Follow = true
 	file, rows := t, a.EditRows()
 	if t.leftOf != nil {
@@ -135,7 +135,7 @@ func (a *Core) showHit(t *Tab, row int) {
 
 // LeaveFind closes the find box because the person goes on elsewhere: a press outside
 // it does what Enter does.
-func (a *Core) LeaveFind() []Effect {
+func (a *State) LeaveFind() []Effect {
 	t := a.findTab()
 	if t == nil {
 		return nil
@@ -148,7 +148,7 @@ func (a *Core) LeaveFind() []Effect {
 // foundIn is the matches on lines, which are of the text of t: those of the find box
 // while it is open, and of the last search while they are shown. Only the text that
 // the cursor is in has any.
-func (a *Core) foundIn(t *Tab, lines []textline.Line) []view.Found {
+func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
 	if t != a.sideTab() {
 		return nil
 	}
@@ -203,7 +203,7 @@ const (
 
 // findLists is the keys of the find box, from its table, as it shows them: the
 // conditions, those that close it, and those that go from match to match.
-func (a *Core) findLists() [3][]KeyItem {
+func (a *State) findLists() [3][]KeyItem {
 	var out [3][]KeyItem
 	for _, it := range a.areaItems(AreaFind) {
 		switch it.Label {
@@ -219,7 +219,7 @@ func (a *Core) findLists() [3][]KeyItem {
 }
 
 // findPopup is the find box: what is typed, which match the text is at, and the keys.
-func (a *Core) findPopup() (p view.Popup, ok bool) {
+func (a *State) findPopup() (p view.Popup, ok bool) {
 	if !a.Find.Open || !a.sideTab().IsText() {
 		return p, false
 	}
@@ -245,7 +245,7 @@ func (a *Core) findPopup() (p view.Popup, ok bool) {
 func findLabel() msg.Msg { return msg.T("app.findlabel") }
 
 // findStatus is what the find box says about its search: "3 / 12".
-func (a *Core) findStatus() style.Span {
+func (a *State) findStatus() style.Span {
 	s := a.Find.Search
 	switch {
 	case s.Err != nil:
@@ -261,7 +261,7 @@ func (a *Core) findStatus() style.Span {
 }
 
 // pressFind is a press on the item row of the list at list of the find box.
-func (a *Core) pressFind(list, row int) []Effect {
+func (a *State) pressFind(list, row int) []Effect {
 	lists := a.findLists()
 	if !a.Find.Open || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return nil
@@ -285,7 +285,7 @@ const (
 )
 
 // fitFind sizes the input of the find box, which has w cells, while it is open.
-func (a *Core) fitFind(w int) {
+func (a *State) fitFind(w int) {
 	if a.Find.Open {
 		w -= ansi.StringWidth(a.say(findLabel())) + 1
 		a.Find.Input.SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
@@ -294,6 +294,6 @@ func (a *Core) fitFind(w int) {
 
 // FindCaretCols is how far into the find box (its label, then what is typed) the
 // cursor is, in cells.
-func (a *Core) FindCaretCols() int {
+func (a *State) FindCaretCols() int {
 	return ansi.StringWidth(a.text(findLabel())) + a.Find.Input.Caret()
 }

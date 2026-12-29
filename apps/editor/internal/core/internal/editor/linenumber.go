@@ -11,7 +11,7 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ba
 
 const lineFlipKey = '\\'
 
-func (a *Core) flipLineNumbers() {
+func (a *State) flipLineNumbers() {
 	if !a.releases {
 		a.LineFlip = !a.LineFlip
 		return
@@ -21,20 +21,20 @@ func (a *Core) flipLineNumbers() {
 
 // lineFlipOtherKey ends the flip when a key other than \ is pressed while
 // the terminal reports key releases.
-func (a *Core) lineFlipOtherKey(msg keys.Key) {
+func (a *State) lineFlipOtherKey(msg keys.Key) {
 	if a.releases && msg.Code != lineFlipKey {
 		a.LineFlip = false
 	}
 }
 
 // lineFlipRelease ends the flip when \ is let go.
-func (a *Core) lineFlipRelease(msg keys.Key) {
+func (a *State) lineFlipRelease(msg keys.Key) {
 	if msg.Code == lineFlipKey {
 		a.LineFlip = false
 	}
 }
 
 // relativeLineNumbers reports whether line numbers count from the cursor line.
-func (a *Core) relativeLineNumbers() bool {
+func (a *State) relativeLineNumbers() bool {
 	return (a.Cfg.Editor.LineNumber == "relative") != a.LineFlip
 }

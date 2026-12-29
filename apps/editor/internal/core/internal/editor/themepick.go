@@ -12,7 +12,7 @@ import (
 func ActivateTheme(t *theme.Theme) { theme.Activate(t) }
 
 // setTheme switches the active theme by name.
-func (a *Core) setTheme(name string) bool {
+func (a *State) setTheme(name string) bool {
 	t, ok := theme.Lookup(name)
 	if !ok {
 		return false
@@ -22,7 +22,7 @@ func (a *Core) setTheme(name string) bool {
 }
 
 // themePicker opens a list of the built-in themes.
-func (a *Core) themePicker() []Effect {
+func (a *State) themePicker() []Effect {
 	items := make([]palette.Item, 0, len(theme.All))
 	names := theme.Names()
 	for _, n := range names {

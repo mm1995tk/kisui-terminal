@@ -49,7 +49,7 @@ type fieldState struct {
 
 // NewField creates the core as a field. name is a file name, such as "query.sql",
 // whose ending decides the syntax; no file of that name is read or written.
-func NewField(p Port, h FieldHost, name string, b Build) (*Core, error) {
+func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	b.Config.NoProject = true
 	a, err := build(NewShared(b), p, string(filepath.Separator), true)
 	if err != nil {
@@ -63,11 +63,11 @@ func NewField(p Port, h FieldHost, name string, b Build) (*Core, error) {
 }
 
 // IsField reports whether this is a field.
-func (a *Core) IsField() bool { return a.embedded != nil }
+func (a *State) IsField() bool { return a.embedded != nil }
 
 // StartField begins again with text, with nothing to undo: in insert mode when it
 // is empty, to be typed at once, and in normal mode otherwise.
-func (a *Core) StartField(text string) {
+func (a *State) StartField(text string) {
 	b := buffer.New()
 	if text != "" {
 		b.InsertBlock(lfOnly(text))
@@ -90,7 +90,7 @@ func (a *Core) StartField(text string) {
 }
 
 // SetField replaces the text, as one step that can be undone.
-func (a *Core) SetField(text string) {
+func (a *State) SetField(text string) {
 	b := a.CurText().Buf
 	text = lfOnly(text)
 	if text == b.Text() {
@@ -110,7 +110,7 @@ func lfOnly(text string) string {
 }
 
 // FieldText is the text and its version, which another text does not have.
-func (a *Core) FieldText() (text string, tab *Tab, version int) {
+func (a *State) FieldText() (text string, tab *Tab, version int) {
 	t := a.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
@@ -118,7 +118,7 @@ func (a *Core) FieldText() (text string, tab *Tab, version int) {
 // FieldPicked is the part of the text the person picked, or the place of the
 // cursor twice when they picked none. What a motion such as "w" leaves selected
 // is not picked.
-func (a *Core) FieldPicked() (from, to int) {
+func (a *State) FieldPicked() (from, to int) {
 	b := a.CurText().Buf
 	if s, e, ok := a.Helix.Picked(b); ok {
 		return offsetOf(b, s), offsetOf(b, e)
@@ -149,7 +149,7 @@ func posAt(b *buffer.Buffer, n int) buffer.Pos {
 }
 
 // askField asks the host what can be typed at the cursor.
-func (a *Core) askField(explicit bool) {
+func (a *State) askField(explicit bool) {
 	f, b := a.embedded, a.CurText().Buf
 	f.asked++
 	f.ver, f.cur = b.Version, b.Cur
@@ -159,7 +159,7 @@ func (a *Core) askField(explicit bool) {
 // OfferField shows the answer to the completion n: items, in their order, for the
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
-func (a *Core) OfferField(n, from int, items []FieldItem) []Effect {
+func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
 	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.Helix.Mode != helix.Insert || a.Pal.Open || a.finding() {
@@ -180,7 +180,7 @@ func (a *Core) OfferField(n, from int, items []FieldItem) []Effect {
 
 // fieldKey is what the field does with a key before the editor has it. handled
 // means that the key is done with.
-func (a *Core) fieldKey(k keys.Key) (handled bool) {
+func (a *State) fieldKey(k keys.Key) (handled bool) {
 	key, f := k.String(), a.embedded
 	f.accept = false
 	switch key {
@@ -205,7 +205,7 @@ func (a *Core) fieldKey(k keys.Key) (handled bool) {
 }
 
 // fieldIdle reports whether Esc has nothing to close or to leave.
-func (a *Core) fieldIdle() bool {
+func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
 	return a.Helix.Mode == helix.Normal && !a.Helix.Begun() && !b.HasExtra() && !a.LspUI.Hover.Open() &&
 		!a.Pal.Open && !a.Cmd.Open && !a.finding() && a.yesNo() == nil
@@ -214,7 +214,7 @@ func (a *Core) fieldIdle() bool {
 // fieldTyped follows what the key or the paste in did to the text, whose version
 // was ver: typing asks for the completion, and taking a character away asks again
 // while the list is open.
-func (a *Core) fieldTyped(in any, ver int) {
+func (a *State) fieldTyped(in any, ver int) {
 	b := a.CurText().Buf
 	if a.Helix.Mode != helix.Insert || b.Version == ver || b.HasExtra() {
 		return
@@ -232,7 +232,7 @@ func (a *Core) fieldTyped(in any, ver int) {
 }
 
 // syntaxName is the file name that decides the syntax of t.
-func (a *Core) syntaxName(t *Tab) string {
+func (a *State) syntaxName(t *Tab) string {
 	if a.embedded != nil {
 		return a.embedded.name
 	}

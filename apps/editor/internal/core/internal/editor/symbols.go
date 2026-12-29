@@ -21,7 +21,7 @@ type workspaceSymbolsMsg struct {
 }
 
 // documentSymbols lists the functions, types and variables of the current file.
-func (a *Core) documentSymbols() []Effect {
+func (a *State) documentSymbols() []Effect {
 	return a.lspRequest(a.Cur(), "documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		syms, err := c.DocumentSymbols(ctx, t.Buf.Path)
 		if err != nil {
@@ -33,7 +33,7 @@ func (a *Core) documentSymbols() []Effect {
 
 // workspaceSymbols opens a picker over the project's symbols. The language
 // server does the matching: the list is asked for again as the input changes.
-func (a *Core) workspaceSymbols() []Effect {
+func (a *State) workspaceSymbols() []Effect {
 	t := a.Cur()
 	if t == nil || t.Kind() != TabText {
 		return nil
@@ -58,7 +58,7 @@ func (a *Core) workspaceSymbols() []Effect {
 
 // querySymbols asks the language server c for the project's symbols that match
 // the picker's input.
-func (a *Core) querySymbols(c *lsp.Client, w lspui.SymbolsWanted) []Effect {
+func (a *State) querySymbols(c *lsp.Client, w lspui.SymbolsWanted) []Effect {
 	q := a.Pal.Input.Value()
 	return a.lspReq(func(ctx context.Context) Event {
 		syms, err := c.WorkspaceSymbols(ctx, q)

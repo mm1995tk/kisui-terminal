@@ -22,7 +22,7 @@ import (
 // goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
 // have an indented "//x" comment that is not a directive, with the
 // highlighter of its tab up to date.
-func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
+func goCommentDiffApp(t *testing.T) (*State, *Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -46,7 +46,7 @@ func goCommentDiffApp(t *testing.T) (*Core, *Tab) {
 
 // lexed runs the lexings a's tabs are behind with, as the UI does. One that a
 // test dropped with the Effects of an event is started again.
-func lexed(a *Core) {
+func lexed(a *State) {
 	for _, t := range a.Tabs.All() {
 		t.Hl.Running = false
 	}

@@ -10,7 +10,7 @@ import (
 // file tree, language server, terminal or diff mode, and the app
 // ends when the file is closed. A file that does not exist opens as an empty
 // buffer, which creates the file when saved. It is meant for $EDITOR.
-func NewSingle(p Port, file string, b Build) (*Core, error) {
+func NewSingle(p Port, file string, b Build) (*State, error) {
 	abs, _ := filepath.Abs(file)
 	// Single-file mode does not ask (it is the $EDITOR of other programs): a
 	// folder that is not trusted opens in restricted mode.
@@ -30,7 +30,7 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 }
 
 // SingleFile reports whether this is the single file editor.
-func (a *Core) SingleFile() bool { return a.single }
+func (a *State) SingleFile() bool { return a.single }
 
 // singleBlocked reports whether key opens something single-file mode does not
 // have: the terminal.

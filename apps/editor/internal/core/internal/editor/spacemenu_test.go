@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// spaceApp is a Core with a.txt open in the editor, and its front.
-func spaceApp(t *testing.T) (*Core, *testFront, string) {
+// spaceApp is a State with a.txt open in the editor, and its front.
+func spaceApp(t *testing.T) (*State, *testFront, string) {
 	t.Helper()
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.txt")
@@ -24,7 +24,7 @@ func spaceApp(t *testing.T) (*Core, *testFront, string) {
 }
 
 // menuKeys is the keys of the guide waiting now, or nil when none is.
-func menuKeys(a *Core) []string {
+func menuKeys(a *State) []string {
 	_, items, ok := a.SpaceMenu()
 	if !ok {
 		return nil

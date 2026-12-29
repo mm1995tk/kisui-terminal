@@ -2,7 +2,7 @@ package core
 
 import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 
-// The shapes of what is on the screen (Core.Screen). A UI draws them and knows
+// The shapes of what is on the screen (State.Screen). A UI draws them and knows
 // no feature.
 type (
 	Screen = view.Screen
@@ -56,7 +56,7 @@ const (
 	BorderSearch  = view.BorderSearch
 )
 
-// What is shown over the screen (Core.Popups).
+// What is shown over the screen (State.Popups).
 type (
 	Popup     = view.Popup
 	PopupName = view.PopupName

@@ -11,7 +11,7 @@ import (
 
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
-func (a *Core) HandlePaste(in keys.Paste) []Effect {
+func (a *State) HandlePaste(in keys.Paste) []Effect {
 	if a.Trust.Ask != nil || a.leaving != nil {
 		// nothing happens until the question is answered (handleTrustKey, handleConfirmKey)
 		return nil
@@ -45,7 +45,7 @@ func (a *Core) HandlePaste(in keys.Paste) []Effect {
 
 // pasteInEditor takes a paste while the editor has the keys: it goes to the
 // text of t in insert mode.
-func (a *Core) pasteInEditor(t *Tab, in keys.Paste) []Effect {
+func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
@@ -61,7 +61,7 @@ func (a *Core) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 
 // pasted is in as a one-line field takes it: Ctrl+V becomes a paste of the
 // clipboard, which the fields do not read.
-func (a *Core) pasted(in keys.Event) keys.Event {
+func (a *State) pasted(in keys.Event) keys.Event {
 	if k, ok := in.(keys.Key); ok && k.String() == "ctrl+v" {
 		return keys.Paste{Content: a.pasteText()}
 	}
@@ -70,7 +70,7 @@ func (a *Core) pasted(in keys.Event) keys.Event {
 
 // pasteText is the text on the clipboard, or the register of the modal editing
 // when the clipboard cannot be read.
-func (a *Core) pasteText() string {
+func (a *State) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}

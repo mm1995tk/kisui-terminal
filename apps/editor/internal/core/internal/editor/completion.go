@@ -13,7 +13,7 @@ import (
 type CompletionMsg lspui.CompletionReply
 
 // completion asks the language server what can be typed at the cursor of t.
-func (a *Core) completion(t *Tab) []Effect {
+func (a *State) completion(t *Tab) []Effect {
 	if t == nil || t.Kind() != TabText {
 		return nil
 	}
@@ -33,11 +33,11 @@ func (a *Core) completion(t *Tab) []Effect {
 }
 
 // afterTyping opens or refreshes the completion and signature popups.
-func (a *Core) afterTyping(t *Tab, typed rune) []Effect {
+func (a *State) afterTyping(t *Tab, typed rune) []Effect {
 	return Batch(a.signatureTyped(t, typed), a.completionTyped(t, typed))
 }
 
-func (a *Core) completionTyped(t *Tab, r rune) []Effect {
+func (a *State) completionTyped(t *Tab, r rune) []Effect {
 	if a.LspUI.CompletionTyped(r) {
 		return nil
 	}
@@ -58,7 +58,7 @@ func (a *Core) completionTyped(t *Tab, r rune) []Effect {
 	return nil
 }
 
-func (a *Core) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
+func (a *State) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
 	if !a.Completing() {
 		// Something other than typing moved the cursor (shj point, the IDE
 		// connection's openFile, ...): the popup would replace from where it was
@@ -84,11 +84,11 @@ func (a *Core) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
 
 // Completing reports whether the completion list is open and can be used on
 // what is shown.
-func (a *Core) Completing() bool { return a.LspUI.Completing(a.shownBuf()) }
+func (a *State) Completing() bool { return a.LspUI.Completing(a.shownBuf()) }
 
 // insertCompletion puts the accepted candidate into the current tab, as a step
 // that "." repeats.
-func (a *Core) insertCompletion(in lspui.Insert) {
+func (a *State) insertCompletion(in lspui.Insert) {
 	b, start := a.CurText().Buf, in.Start
 	a.Follow = true
 	if in.Snippet {
@@ -99,4 +99,4 @@ func (a *Core) insertCompletion(in lspui.Insert) {
 }
 
 // CloseCompletion closes the completion popup.
-func (a *Core) CloseCompletion() { a.LspUI.Comp = nil }
+func (a *State) CloseCompletion() { a.LspUI.Comp = nil }

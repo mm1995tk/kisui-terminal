@@ -21,9 +21,9 @@ type previewFront struct {
 
 func (f *previewFront) ImageClosed(id uint32) { f.closed = append(f.closed, id) }
 
-// coreWithPreview is a Core with a Markdown file that says text open and its
+// coreWithPreview is a State with a Markdown file that says text open and its
 // preview beside it, and dir, the folder it is in, with the image a.png.
-func coreWithPreview(t *testing.T, text string) (a *Core, f *previewFront, dir string) {
+func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir string) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	dir = t.TempDir()

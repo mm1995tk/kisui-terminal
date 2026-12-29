@@ -22,7 +22,7 @@ type FormatterDoneMsg struct {
 
 // runFormatter formats the current buffer with the language's formatter
 // command.
-func (a *Core) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
+func (a *State) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
 	in, root, name := t.Buf.Text(), a.Root, a.Rel(t.Buf.Path)
 	return async(func() Event {
 		out, err := formatter.Run(f, root, name, in)
@@ -32,7 +32,7 @@ func (a *Core) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
 
 // handleFormatterDone replaces only the lines the formatter changed, as one
 // undo step, so the cursor and scroll stay where they were.
-func (a *Core) handleFormatterDone(res FormatterDoneMsg) []Effect {
+func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.Err != nil {
 		a.Status.Fail(res.Err)
 		return nil
@@ -59,7 +59,7 @@ type formatMsg struct {
 }
 
 // formatNow formats the current file because the person asked for it.
-func (a *Core) formatNow() []Effect {
+func (a *State) formatNow() []Effect {
 	if a.editTab() == nil {
 		return nil
 	}
@@ -68,7 +68,7 @@ func (a *Core) formatNow() []Effect {
 
 // Format formats the current file with its formatter or language server; save
 // saves it afterwards.
-func (a *Core) Format(save bool) []Effect {
+func (a *State) Format(save bool) []Effect {
 	t := a.Cur()
 	if t == nil || t.Kind() != TabText {
 		return nil

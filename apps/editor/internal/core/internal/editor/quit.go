@@ -13,14 +13,14 @@ type closeAsk struct {
 // mayDiscard reports whether the person is choosing between losing the unsaved
 // changes and keeping them, or has chosen to end the program. Auto-save waits for
 // it: what is about to be discarded must not reach the file in the meantime.
-func (a *Core) mayDiscard() bool {
+func (a *State) mayDiscard() bool {
 	q := a.yesNo()
 	return q != nil && q.discards || a.closing.refused != "" || a.closing.window || a.closing.left
 }
 
 // refuse tells why nothing is closed: message is the key of a message that names
 // the keys that discard the n files with unsaved changes.
-func (a *Core) refuse(message string, n int) {
+func (a *State) refuse(message string, n int) {
 	a.closing.refused = message
 	a.Status.Fail(msg.Err(message, n))
 }
@@ -29,14 +29,14 @@ func (a *Core) refuse(message string, n int) {
 // whatever took it away (a key, a paste, the mouse, an agent, a language server):
 // the person is no longer told how to discard. The Space tree is waited for,
 // because the keys that discard start with Space, which takes the message away.
-func (a *Core) settleRefusal() {
+func (a *State) settleRefusal() {
 	if a.Status.Msg.Key != a.closing.refused && !a.Helix.InSpaceTree() {
 		a.closing.refused = ""
 	}
 }
 
 // Quit ends the program, asking first when files have unsaved changes.
-func (a *Core) Quit() []Effect {
+func (a *State) Quit() []Effect {
 	return a.leaveOrAsk("app.quitunsaved", "confirm.quit")
 }
 
@@ -44,13 +44,13 @@ func (a *Core) Quit() []Effect {
 // in is being closed. When files have unsaved changes, y and n answer whether to.
 // Asking again leaves the question as it is: the person may not have seen it, so
 // only an answer in the editor loses the changes.
-func (a *Core) AskQuit() []Effect {
+func (a *State) AskQuit() []Effect {
 	return a.leaveOrAsk("app.closeask", "confirm.close")
 }
 
 // leaveOrAsk ends the program, asking question first when files have unsaved
 // changes; discard says what y does.
-func (a *Core) leaveOrAsk(question, discard string) []Effect {
+func (a *State) leaveOrAsk(question, discard string) []Effect {
 	n := a.dirtyCount()
 	if n == 0 {
 		return a.leave()
@@ -63,16 +63,16 @@ func (a *Core) leaveOrAsk(question, discard string) []Effect {
 // AskedInWindow says whether the window is asking, by itself, about losing the
 // unsaved changes: something larger than the pane (a tab of kisui-terminal) is
 // being closed.
-func (a *Core) AskedInWindow(on bool) { a.closing.window = on }
+func (a *State) AskedInWindow(on bool) { a.closing.window = on }
 
 // leave ends the program and its terminal, whatever is not saved.
-func (a *Core) leave() []Effect {
+func (a *State) leave() []Effect {
 	a.port.TermClose()
 	return a.exit()
 }
 
 // exit says the program may end (the Port's Exit).
-func (a *Core) exit() []Effect {
+func (a *State) exit() []Effect {
 	a.closing.left = true
 	a.Agent.Marks.Flush() // a write of the marks file that has not run yet would be lost
 	a.port.Exit()
@@ -80,10 +80,10 @@ func (a *Core) exit() []Effect {
 }
 
 // Unsaved reports whether quitting would ask because of unsaved changes.
-func (a *Core) Unsaved() bool { return a.dirtyCount() > 0 }
+func (a *State) Unsaved() bool { return a.dirtyCount() > 0 }
 
 // dirtyCount is how many tabs have unsaved changes.
-func (a *Core) dirtyCount() int {
+func (a *State) dirtyCount() int {
 	if a.embedded != nil { // the App it is in keeps the text
 		return 0
 	}

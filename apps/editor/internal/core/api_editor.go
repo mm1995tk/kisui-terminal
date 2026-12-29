@@ -20,9 +20,9 @@ import (
 
 // The editor itself: the state that decides what is shown.
 type (
-	// Core is the editor. The UIs embed it, hand it what happens, and draw what it
+	// State is the editor. The UIs hold it, hand it what happens, and draw what it
 	// answers with.
-	Core = editor.Core
+	State = editor.State
 	// Tab is one item in the editor area: a text or an image.
 	Tab = editor.Tab
 	// Focus is the part of the screen that takes the keys.
@@ -175,13 +175,13 @@ const (
 )
 
 // New creates the core rooted at dir, optionally opening file (editor.New).
-func New(p Port, dir, file string, b Build) (*Core, error) { return editor.New(p, dir, file, b) }
+func New(p Port, dir, file string, b Build) (*State, error) { return editor.New(p, dir, file, b) }
 
 // NewSingle creates the core that edits only file (editor.NewSingle).
-func NewSingle(p Port, file string, b Build) (*Core, error) { return editor.NewSingle(p, file, b) }
+func NewSingle(p Port, file string, b Build) (*State, error) { return editor.NewSingle(p, file, b) }
 
 // NewField creates the core as a field of another App (editor.NewField).
-func NewField(p Port, h FieldHost, name string, b Build) (*Core, error) {
+func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	return editor.NewField(p, h, name, b)
 }
 

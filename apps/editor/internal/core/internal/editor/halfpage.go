@@ -11,7 +11,7 @@ import (
 
 // halfPage scrolls by half a page, for one press of Ctrl+D or Ctrl+U: the
 // cursor's line goes to the middle of the screen, or the cursor stays.
-func (a *Core) halfPage(t *Tab, o helix.HalfPage) {
+func (a *State) halfPage(t *Tab, o helix.HalfPage) {
 	b, n := t.Buf, o.Dir*a.PageSize()/2
 	if o.Keep {
 		a.scrollKeepCursor(t, b, n, o.Extend)
@@ -30,7 +30,7 @@ func (a *Core) halfPage(t *Tab, o helix.HalfPage) {
 // (not at the start or end of the file). It moves the cursor and the view one
 // line together, so the cursor stays on its screen row while the text flows
 // past it.
-func (a *Core) scrollLine(t *Tab, o helix.ScrollLine) bool {
+func (a *State) scrollLine(t *Tab, o helix.ScrollLine) bool {
 	b := o.Buf
 	if o.Keep {
 		return a.scrollKeepCursor(t, b, o.Dir, o.Extend)
@@ -49,7 +49,7 @@ func (a *Core) scrollLine(t *Tab, o helix.ScrollLine) bool {
 // normal or select mode in the editor, with nothing open on top (the comment
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
-func (a *Core) WantKeyReleases() bool {
+func (a *State) WantKeyReleases() bool {
 	return a.Helix.Mode != helix.Insert && a.Focus == FocusEditor && a.CurText() != nil &&
 		!a.overlayOpen() && !a.Cmd.Open && !a.Find.Open && a.Proposals.Len() == 0 && a.Agent.Context == nil && a.Review.Composer == nil
 }
@@ -59,7 +59,7 @@ func (a *Core) WantKeyReleases() bool {
 // the same margin that keeps the cursor in view) the cursor is pushed along
 // the edge. It reports whether the view moved; the view stops when the first
 // or the last line is at the edge of the screen.
-func (a *Core) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool {
+func (a *State) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool {
 	h := a.EditRows()
 	if h <= 0 {
 		return false

@@ -30,11 +30,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
 )
 
-// Core is the state that decides what is shown: the files, the cursor, the
+// State is what decides what is shown: the files, the cursor, the
 // keys' state, the language servers. The terminal front end (ui/tui.App)
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
-type Core struct {
+type State struct {
 	sizes  Sizes  // the sizes the UI last gave (SetSizes)
 	layout Layout // the regions the UI last said it shows (SetLayout)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
@@ -92,7 +92,7 @@ type Core struct {
 //
 // A mistake in a configuration file is an *config.Error and no core: shijimi
 // does not start with settings it cannot read as written.
-func New(p Port, dir, file string, b Build) (*Core, error) {
+func New(p Port, dir, file string, b Build) (*State, error) {
 	abs, _ := filepath.Abs(dir)
 	a, err := build(NewShared(b), p, abs, false)
 	if err != nil {
@@ -122,9 +122,9 @@ func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 }
 
 // build is what New and NewSingle share: the trust of the folder root, the
-// configuration, and the Core with every part it starts with. single is
+// configuration, and the State with every part it starts with. single is
 // single-file mode.
-func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
+func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
 	o.NoProject = o.NoProject || folder.Restricted
@@ -138,7 +138,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	prhost.UseSettings(cfg, o)
 	tree, focus, commands := startView(root, single)
 	tree.Icons = cfg.Editor.FileIcons
-	core := Core{
+	core := State{
 		Root:     root,
 		Trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
 		Cfg:      cfg,
@@ -224,13 +224,13 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
-func (a *Core) finishStart() {
+func (a *State) finishStart() {
 	a.Status.warnConfig(a.Cfg.Warnings)
 	a.loadKeymap()
 }
 
 // Close stops language servers; call after the program exits.
-func (a *Core) Close() {
+func (a *State) Close() {
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText {
 			t.Buf.Release()
@@ -241,8 +241,8 @@ func (a *Core) Close() {
 }
 
 // Rel is p relative to the project root.
-func (a *Core) Rel(p string) string { return paths.RelTo(a.Root, p) }
+func (a *State) Rel(p string) string { return paths.RelTo(a.Root, p) }
 
 // text is m in the UI's language. The core uses it only where it has to lay out
 // or match words (see Port.Text).
-func (a *Core) text(m msg.Msg) string { return a.port.Text(m) }
+func (a *State) text(m msg.Msg) string { return a.port.Text(m) }

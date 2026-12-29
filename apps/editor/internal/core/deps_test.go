@@ -18,7 +18,7 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 // The layers of core, from the top (AGENTS.md, "Layers of core"):
 //
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
-//	internal/core/internal/editor   the editor itself (Core): connects the parts
+//	internal/core/internal/editor   the editor itself (State): connects the parts
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/port     the connections to the outside
 //	internal/core/internal/base     what the others share

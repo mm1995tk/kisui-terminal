@@ -8,7 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 )
 
-func ctlCall(a *Core, r ctl.Request) ctl.Response {
+func ctlCall(a *State, r ctl.Request) ctl.Response {
 	ch := make(chan CtlAnswer, 1)
 	for _, e := range a.handleCtl(CtlCall{Req: r, Reply: ch}) {
 		if rc, ok := e.(ReplyCtl); ok {

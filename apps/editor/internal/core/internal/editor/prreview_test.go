@@ -36,7 +36,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // request #7 against "main": a.txt (lines 1..20) has line 10 changed and
 // b.txt is added. The working tree equals the head commit, and diff mode
 // compares with the pull request's base.
-func prApp(t *testing.T) (*Core, string) {
+func prApp(t *testing.T) (*State, string) {
 	t.Helper()
 	return prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
@@ -46,7 +46,7 @@ func prApp(t *testing.T) (*Core, string) {
 
 // prAppWith is prApp with the pull request's a.txt made by edit from the
 // base's 20 lines (linea … linet).
-func prAppWith(t *testing.T, edit func(lines []string) []string) (*Core, string) {
+func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -501,37 +501,37 @@ func TestComposerAsksNoKeyReleases(t *testing.T) {
 // comparing with HEAD, and shows no pull request. What is being written for the
 // pull request by then, and what its open card does, still go to it.
 func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
-	press := func(a *Core, code rune, mod keys.Mod) []Effect {
+	press := func(a *State, code rune, mod keys.Mod) []Effect {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
-	write := func(a *Core) []Effect {
+	write := func(a *State) []Effect {
 		a.Review.Composer.Ta.SetValue("looks fine")
 		return press(a, keys.KeyEnter, keys.ModCtrl)
 	}
-	card := func(a *Core) {
+	card := func(a *State) {
 		if a.ReviewKey("t"); a.Review.Card == nil {
 			t.Fatal("setup: no card")
 		}
 	}
 	for _, c := range []struct {
 		what string
-		open func(a *Core)          // before the list fails
-		send func(a *Core) []Effect // after it
+		open func(a *State)          // before the list fails
+		send func(a *State) []Effect // after it
 	}{
 		{
 			what: "a review",
-			open: func(a *Core) { a.ReviewKey("S") },
+			open: func(a *State) { a.ReviewKey("S") },
 			send: write,
 		},
 		{
 			what: "a reply",
-			open: func(a *Core) { card(a); press(a, 'r', 0) },
+			open: func(a *State) { card(a); press(a, 'r', 0) },
 			send: write,
 		},
 		{
 			what: "a thread resolved",
 			open: card,
-			send: func(a *Core) []Effect { return press(a, 'x', 0) },
+			send: func(a *State) []Effect { return press(a, 'x', 0) },
 		},
 	} {
 		t.Run(c.what, func(t *testing.T) {
@@ -568,12 +568,12 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 // after the comment editor closes, once the person agrees to lose what is not
 // sent.
 func TestWritingKeepsItsPullRequest(t *testing.T) {
-	press := func(a *Core, code rune, mod keys.Mod) []Effect {
+	press := func(a *State, code rune, mod keys.Mod) []Effect {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
-	comes := map[string]func(a *Core, pr *prdata.Info){
-		"found": func(a *Core, pr *prdata.Info) { prFound(a, pr, false) },
-		"checked out": func(a *Core, pr *prdata.Info) {
+	comes := map[string]func(a *State, pr *prdata.Info){
+		"found": func(a *State, pr *prdata.Info) { prFound(a, pr, false) },
+		"checked out": func(a *State, pr *prdata.Info) {
 			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.Gd.PrSeq, PR: pr, Right: gitdiff.RightWork, Err: nil})
 		},
 	}

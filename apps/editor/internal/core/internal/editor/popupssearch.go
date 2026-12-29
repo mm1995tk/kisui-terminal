@@ -16,7 +16,7 @@ import (
 // searchPopup is the search window. Its body is, from the top, the conditions that
 // are switched, a line about the search, the lines found beside the file of the
 // selected one, and the keys.
-func (a *Core) searchPopup() (p view.Popup, ok bool) {
+func (a *State) searchPopup() (p view.Popup, ok bool) {
 	s := a.Search
 	if !s.Open {
 		return p, false
@@ -46,7 +46,7 @@ const (
 )
 
 // pressSearch is a press on the item row of the list at list of the window.
-func (a *Core) pressSearch(list, row int) []Effect {
+func (a *State) pressSearch(list, row int) []Effect {
 	s := a.Search
 	if !s.Open {
 		return nil
@@ -66,7 +66,7 @@ func (a *Core) pressSearch(list, row int) []Effect {
 // toggleList is the conditions of the search in the place ar (AreaSearch, AreaFind)
 // that are switched, each with the key that switches it: its sign ("[Aa]"), with named
 // its name too. on says which of them are on, in the order of toggleRows.
-func (a *Core) toggleList(ar Area, on []bool, named bool) view.List {
+func (a *State) toggleList(ar Area, on []bool, named bool) view.List {
 	items := make([]view.Item, len(on))
 	for i, n := range toggleRows(ar) {
 		state := view.ToggleOff
@@ -85,7 +85,7 @@ func (a *Core) toggleList(ar Area, on []bool, named bool) view.List {
 }
 
 // searchStatus is what the search window says about its search.
-func (a *Core) searchStatus() style.Span {
+func (a *State) searchStatus() style.Span {
 	s := a.Search
 	switch {
 	case s.Res.Err != nil:
@@ -114,7 +114,7 @@ const hitRoom = 1000
 // searchHits is the lines found. The detail of an item is the line without the
 // space it begins with, and its mark says that it is selected (">") or left out
 // of the replacement ("x").
-func (a *Core) searchHits() view.List {
+func (a *State) searchHits() view.List {
 	s := a.Search
 	hits := s.Res.Hits
 	top := min(s.Scroll, len(hits))
@@ -161,7 +161,7 @@ func aboutHit(path string, line int) *view.About {
 
 // searchFile is the file of the selected line, around it, and under it what the
 // replacement makes of it. With no line selected it has none.
-func (a *Core) searchFile() view.Text {
+func (a *State) searchFile() view.Text {
 	hit := a.Search.Cur()
 	if hit == nil {
 		return readText("", nil, 0, 0, 0, 0)

@@ -14,7 +14,7 @@ func yankKey(code rune, mod keys.Mod) keys.Key {
 	return keys.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: mod, Repeat: false}
 }
 
-func yankPopup(t *testing.T, a *Core) (list view.List, text view.Text, p view.Popup) {
+func yankPopup(t *testing.T, a *State) (list view.List, text view.Text, p view.Popup) {
 	t.Helper()
 	a.fitPalette()
 	p = popupNamed(t, a, view.PopupPalette)

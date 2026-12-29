@@ -13,7 +13,7 @@ const watchInterval = time.Second
 func WatchTimer() Effect { return StartTimer{After: watchInterval, Fire: WatchTick{}} }
 
 // handleWatch runs one WatchTick and schedules the next.
-func (a *Core) handleWatch() []Effect {
+func (a *State) handleWatch() []Effect {
 	if a.single {
 		a.checkDiskChanges()
 		return []Effect{WatchTimer()}
@@ -27,7 +27,7 @@ func (a *Core) handleWatch() []Effect {
 // open files. A clean buffer is reloaded; a buffer with unsaved edits is left
 // alone and the user decides: :reload takes the disk version, saving keeps
 // theirs.
-func (a *Core) checkDiskChanges() (reloaded bool) {
+func (a *State) checkDiskChanges() (reloaded bool) {
 	if !a.Cfg.Editor.WatchFiles {
 		return false
 	}

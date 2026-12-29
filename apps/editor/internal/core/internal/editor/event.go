@@ -221,7 +221,7 @@ func (OpenURLResult) isEvent()    {}
 
 // HandleEvent is the core's entry for Events: it takes one and answers with the
 // Effects to carry out. The front end calls it from its update loop.
-func (a *Core) HandleEvent(ev Event) []Effect {
+func (a *State) HandleEvent(ev Event) []Effect {
 	switch ev := ev.(type) {
 	case AutoSaveDue:
 		return a.handleAutoSave(ev)

@@ -37,36 +37,36 @@ const (
 )
 
 // SetLayout takes the layout the UI gave.
-func (a *Core) SetLayout(l Layout) { a.layout = l }
+func (a *State) SetLayout(l Layout) { a.layout = l }
 
 // SideShown reports whether the sidebar is on screen.
-func (a *Core) SideShown() bool { return a.layout.SideShown }
+func (a *State) SideShown() bool { return a.layout.SideShown }
 
 // TermShown reports whether the terminal panel is on screen.
-func (a *Core) TermShown() bool { return a.layout.TermShown }
+func (a *State) TermShown() bool { return a.layout.TermShown }
 
 // TermInPane reports whether the UI's terminal is a pane outside the UI.
-func (a *Core) TermInPane() bool { return a.layout.TermInPane }
+func (a *State) TermInPane() bool { return a.layout.TermInPane }
 
 // ExplorerShare is the file tree's share of the diff mode sidebar in percent
 // (0 = automatic).
-func (a *Core) ExplorerShare() int { return a.layout.ExplorerShare }
+func (a *State) ExplorerShare() int { return a.layout.ExplorerShare }
 
 // InResizeMode reports whether the keys move the borders.
-func (a *Core) InResizeMode() bool { return a.layout.ResizeMode }
+func (a *State) InResizeMode() bool { return a.layout.ResizeMode }
 
 // SetSide shows or hides the sidebar. The core goes on as if it were done;
 // the UI's Layout confirms it.
-func (a *Core) SetSide(on bool) { a.layout.SideShown = on; a.port.ShowSide(on) }
+func (a *State) SetSide(on bool) { a.layout.SideShown = on; a.port.ShowSide(on) }
 
 // SetTerm shows or hides the terminal panel.
-func (a *Core) SetTerm(on bool) { a.layout.TermShown = on; a.port.ShowTerm(on) }
+func (a *State) SetTerm(on bool) { a.layout.TermShown = on; a.port.ShowTerm(on) }
 
 // DragBorder starts a drag of the border r with the pointer.
-func (a *Core) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
+func (a *State) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
 
 // StartResize starts moving the borders with the keys.
-func (a *Core) StartResize() []Effect {
+func (a *State) StartResize() []Effect {
 	a.CloseCompletion()
 	a.LspUI.Hover.Close()
 	a.layout.ResizeMode = true
@@ -76,14 +76,14 @@ func (a *Core) StartResize() []Effect {
 }
 
 // ResetPanes puts the borders back where they start.
-func (a *Core) ResetPanes() {
+func (a *State) ResetPanes() {
 	a.layout.ExplorerShare = 0
 	a.port.ResetPanes()
 }
 
 // EditorBorder is the border inside the pane with the focus: the one between the
 // sides of a diff or the one beside the Markdown preview.
-func (a *Core) EditorBorder() ResizeTarget {
+func (a *State) EditorBorder() ResizeTarget {
 	switch t := a.CurText(); {
 	case t == nil:
 	case a.DiffFileOf(t) != nil:
@@ -98,7 +98,7 @@ func (a *Core) EditorBorder() ResizeTarget {
 
 // BorderAcross is the border that ← and → move in the resize mode: the one beside
 // what has the keys.
-func (a *Core) BorderAcross() ResizeTarget {
+func (a *State) BorderAcross() ResizeTarget {
 	if a.Focus == FocusEditor {
 		if b := a.EditorBorder(); b != ResizeNone {
 			return b
@@ -119,7 +119,7 @@ func ResizeExitKey(key string) bool {
 }
 
 // ToggleTerm shows or hides the terminal panel and moves the focus with it.
-func (a *Core) ToggleTerm() []Effect {
+func (a *State) ToggleTerm() []Effect {
 	if a.single {
 		return nil
 	}

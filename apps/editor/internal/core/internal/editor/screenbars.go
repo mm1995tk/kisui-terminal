@@ -33,7 +33,7 @@ const (
 )
 
 // Press does the operation action of a button (view.Button).
-func (a *Core) Press(action string) []Effect {
+func (a *State) Press(action string) []Effect {
 	switch action {
 	case PressCopyPath:
 		return a.CopyActivePath()
@@ -58,7 +58,7 @@ func (a *Core) Press(action string) []Effect {
 
 // copyWords is what a button that copies something says, and what it says for a
 // moment after that: a glyph when the file icons are on, otherwise a word.
-func (a *Core) copyWords() (copyIt, copied string) {
+func (a *State) copyWords() (copyIt, copied string) {
 	if a.Cfg.Editor.FileIcons {
 		return " " + GlyphCopy, " " + GlyphCopied
 	}
@@ -69,7 +69,7 @@ func (a *Core) copyWords() (copyIt, copied string) {
 // button that copies the path by the operation action. The icon is as wide when
 // it shows a copy, so the name does not move. It is only name, which is no
 // button, when title has no path.
-func (a *Core) nameButton(title Title, name style.Span, action string) []style.Span {
+func (a *State) nameButton(title Title, name style.Span, action string) []style.Span {
 	if !title.Copy {
 		return []style.Span{name}
 	}
@@ -84,7 +84,7 @@ func (a *Core) nameButton(title Title, name style.Span, action string) []style.S
 
 // titleBar is the row above a pane: the path of the file in it (nil: none).
 // current says whether it is the pane the editor is in.
-func (a *Core) titleBar(title *Title, current bool) view.Bar {
+func (a *State) titleBar(title *Title, current bool) view.Bar {
 	if title == nil {
 		return view.Row(style.StyleTabBarBg)
 	}
@@ -101,7 +101,7 @@ func (a *Core) titleBar(title *Title, current bool) view.Bar {
 
 // diffBar is the row above a diff: the name of the file with what was added
 // and deleted, the note of the review, and how to switch the two layouts.
-func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
+func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	name := " " + cells.Visible(title.Text)
 	if title.Dirty {
 		name += " ●"
@@ -140,7 +140,7 @@ func (a *Core) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 
 // headBars is what is above everything in diff mode: what is compared with
 // what, and why a side that is HEAD is gray.
-func (a *Core) headBars() []view.Bar {
+func (a *State) headBars() []view.Bar {
 	if !a.Gd.On {
 		return nil
 	}
@@ -152,7 +152,7 @@ func (a *Core) headBars() []view.Bar {
 }
 
 // compareBar says what diff mode compares: the left side <- the right side.
-func (a *Core) compareBar() view.Bar {
+func (a *State) compareBar() view.Bar {
 	branch, pr, right := a.CompareBase()
 	rightSide := []style.Span{view.Say(a.say(msg.T("gd.worktree")), "")}
 	if branch != "" {
@@ -205,7 +205,7 @@ func (a *Core) compareBar() view.Bar {
 
 // footBars is what is below everything: the keys of diff mode, and the status
 // line.
-func (a *Core) footBars() []view.Bar {
+func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
 	if a.Gd.On {
 		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(a.say(a.DiffHelp()), style.StyleDim)))
@@ -215,7 +215,7 @@ func (a *Core) footBars() []view.Bar {
 
 // statusBar is the status line. A question asked there takes the place of the
 // message, in the color of an error.
-func (a *Core) statusBar() view.Bar {
+func (a *State) statusBar() view.Bar {
 	s := a.StatusOf()
 	var left []style.Span
 	if s.Mode != "" {

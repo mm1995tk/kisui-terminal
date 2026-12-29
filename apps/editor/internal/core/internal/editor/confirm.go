@@ -19,7 +19,7 @@ func nothing() []Effect { return nil }
 func confirmKeys() []string { return []string{"y", "n"} }
 
 // yesNo is the y/n question the person has to answer now, or nil.
-func (a *Core) yesNo() *YesNo {
+func (a *State) yesNo() *YesNo {
 	if a.leaving != nil {
 		return a.leaving
 	}
@@ -27,7 +27,7 @@ func (a *Core) yesNo() *YesNo {
 }
 
 // answered takes away the question that yesNo gives.
-func (a *Core) answered() {
+func (a *State) answered() {
 	if a.leaving != nil {
 		a.leaving = nil
 		return
@@ -36,7 +36,7 @@ func (a *Core) answered() {
 }
 
 // handleConfirmKey answers the y/n question.
-func (a *Core) handleConfirmKey(key string) []Effect {
+func (a *State) handleConfirmKey(key string) []Effect {
 	c := a.yesNo()
 	switch key {
 	case "y", "Y":

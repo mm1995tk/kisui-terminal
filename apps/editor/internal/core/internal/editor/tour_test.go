@@ -12,7 +12,7 @@ import (
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
-func tourCall(a *Core, stops ...ctl.TourStop) (ctl.Response, []Effect) {
+func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []Effect) {
 	ch := make(chan CtlAnswer, 1)
 	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "tour",
@@ -32,7 +32,7 @@ func tourCall(a *Core, stops ...ctl.TourStop) (ctl.Response, []Effect) {
 
 // tourApp is an editor with a.txt (100 lines) and b.txt (10 lines) open on
 // b.txt, the keys in the editor, and the paths of the two files.
-func tourApp(t *testing.T) (a *Core, fa, fb string) {
+func tourApp(t *testing.T) (a *State, fa, fb string) {
 	t.Helper()
 	dir := t.TempDir()
 	fa, fb = filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")
@@ -45,7 +45,7 @@ func tourApp(t *testing.T) (a *Core, fa, fb string) {
 }
 
 // at checks that the tour shows stop i (0-based) of n at row of file.
-func at(t *testing.T, a *Core, i, n int, file string, row int) {
+func at(t *testing.T, a *State, i, n int, file string, row int) {
 	t.Helper()
 	if a.Agent.Tour == nil || a.Agent.Tour.At != i || len(a.Agent.Tour.Stops) != n {
 		t.Fatalf("tour = %+v, want stop %d of %d", a.Agent.Tour, i, n)

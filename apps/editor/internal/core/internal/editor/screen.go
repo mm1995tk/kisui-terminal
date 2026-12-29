@@ -56,7 +56,7 @@ type Room struct {
 
 // Screen is what is on the screen now, except the popups over it and the
 // terminal panel, which is the UI's own.
-func (a *Core) Screen(r Room) view.Screen {
+func (a *State) Screen(r Room) view.Screen {
 	return view.Screen{
 		Head: a.headBars(),
 		Side: a.sideView(r),
@@ -66,9 +66,9 @@ func (a *Core) Screen(r Room) view.Screen {
 }
 
 // say is m in the UI's language, with its control characters as signs.
-func (a *Core) say(m msg.Msg) string { return cells.Visible(a.text(m)) }
+func (a *State) say(m msg.Msg) string { return cells.Visible(a.text(m)) }
 
-func (a *Core) mainView(r Room) view.View {
+func (a *State) mainView(r Room) view.View {
 	cur := a.PaneView(a.Cur(), r.Main, true)
 	if !r.Split {
 		return cur
@@ -83,7 +83,7 @@ func (a *Core) mainView(r Room) view.View {
 // PaneView is what the pane of t shows in the room r: the file, its diff, its
 // Markdown preview, an image, or the first screen when no file is open.
 // current says whether it is the pane the editor is in.
-func (a *Core) PaneView(t *Tab, r PaneRoom, current bool) view.View {
+func (a *State) PaneView(t *Tab, r PaneRoom, current bool) view.View {
 	focused := current && a.FocusIn(FocusEditor)
 	switch {
 	case t == nil:
@@ -114,7 +114,7 @@ func (a *Core) PaneView(t *Tab, r PaneRoom, current bool) view.View {
 
 // editOf is what o and p say of the cursors, the selections and the line
 // numbers of a pane of text, which is that of t.
-func (a *Core) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
+func (a *State) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 	sel := make([]view.Range, len(p.Selections))
 	for i, s := range p.Selections {
 		sel[i] = view.Range(s)
@@ -135,7 +135,7 @@ func (a *Core) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 }
 
 // textView is the text of t with nothing beside it.
-func (a *Core) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Text {
+func (a *State) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.Text {
 	o := a.EditorOpts(t, focused)
 	total, top := a.TextBarRows(t) // with the rows that hang under the lines
 	hold := r.Hold.orView(top, r.Rows, total)
@@ -164,7 +164,7 @@ func scrollOf(vw style.Viewport, marks []view.Stripe, dim bool) *view.Scroll {
 
 // diffView is the diff of t: the base and the file side by side, or one text
 // with the deleted lines among the others.
-func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.View {
+func (a *State) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.View {
 	o := a.EditorOpts(t, focused)
 	hold := r.Hold.orView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows))
 	panes := a.buildDiffPanes(t, dv, r.Diff, o.PaneOpts, hold)
@@ -222,7 +222,7 @@ func (a *Core) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vie
 }
 
 // previewView is the Markdown preview of t.
-func (a *Core) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
+func (a *State) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
 	p := a.BuildPreviewPane(t, r.PreviewCols, r.Rows)
 	from, rows := p.Viewport.Top, *p.Preview
 	if h := r.HoldPreview; h.From < h.To {
@@ -263,7 +263,7 @@ func TextImages(images []markdown.PreviewImage) []view.Image {
 
 // imageView is the image tab t: a line that says what the image is, and the
 // image under it.
-func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
+func (a *State) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 	p := a.BuildImagePane(t, r.Cols, r.Rows)
 	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+a.say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
 	var images []view.Image
@@ -289,7 +289,7 @@ func (a *Core) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 }
 
 // welcomeView is the first screen, while no file is open.
-func (a *Core) welcomeView(r PaneRoom) view.Text {
+func (a *State) welcomeView(r PaneRoom) view.Text {
 	const title = "shijimi"
 	var hints []view.Hint
 	rows := []style.Span{view.Loud(title, style.StyleHeading), view.Say("", "")}

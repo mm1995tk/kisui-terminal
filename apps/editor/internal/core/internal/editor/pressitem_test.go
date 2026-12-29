@@ -13,7 +13,7 @@ import (
 // A press on an item of a popup chooses it, and one on what is not there does
 // nothing.
 func TestPressItem(t *testing.T) {
-	press := func(a *Core, name view.PopupName, list, row int) {
+	press := func(a *State, name view.PopupName, list, row int) {
 		a.Apply(func() []Effect { return a.PressItem(name, list, row) })
 	}
 

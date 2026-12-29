@@ -49,7 +49,7 @@ func (a *App) Init() tea.Cmd {
 var _ tea.Model = (*App)(nil)
 
 // Update is bubbletea's call for each message: fromTea turns it into a mouse.Event
-// for HandleMouse or what Core.Update takes, whose Effects become one tea.Cmd.
+// for HandleMouse or what State.Update takes, whose Effects become one tea.Cmd.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if ws, ok := msg.(tea.WindowSizeMsg); ok {
 		a.w, a.h = ws.Width, ws.Height

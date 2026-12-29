@@ -13,7 +13,7 @@ type signatureMsg lspui.SignatureReply
 
 // signatureHelp asks the server for the signature at the cursor of t. Typing must
 // not report a missing or starting server; only an explicit request does.
-func (a *Core) signatureHelp(t *Tab, manual bool) []Effect {
+func (a *State) signatureHelp(t *Tab, manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
@@ -42,7 +42,7 @@ func (a *Core) signatureHelp(t *Tab, manual bool) []Effect {
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a
 // trigger character (re)opens it.
-func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
+func (a *State) signatureTyped(t *Tab, r rune) []Effect {
 	if r == ')' {
 		a.LspUI.Sig.Close()
 		return nil
@@ -57,7 +57,7 @@ func (a *Core) signatureTyped(t *Tab, r rune) []Effect {
 }
 
 // sigVisible reports whether the popup still belongs to the cursor's row.
-func (a *Core) sigVisible() bool {
+func (a *State) sigVisible() bool {
 	t := a.CurText()
 	return t != nil && !a.FullPreview(t) && a.LspUI.Sig.On(t.Buf)
 }

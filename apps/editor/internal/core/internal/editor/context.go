@@ -8,7 +8,7 @@ import (
 
 // SendContext tells a connected IDE-integrated agent about the current
 // selection; otherwise it opens the preview of the context to paste.
-func (a *Core) SendContext() []Effect {
+func (a *State) SendContext() []Effect {
 	if a.single {
 		return nil
 	}
@@ -26,12 +26,12 @@ func (a *Core) SendContext() []Effect {
 }
 
 // HandleContextKey drives the preview: Enter pastes, Esc cancels.
-func (a *Core) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.Agent.ContextKey(k)) }
+func (a *State) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.Agent.ContextKey(k)) }
 
 // contextRows is how many rows of text the context preview shows: its box takes
 // at most the height of the screen less 4 rows (at least 4), of which a title row,
 // a position row and a border are not text.
-func (a *Core) contextRows() int { return max(1, max(4, a.popupH()-4)-3) }
+func (a *State) contextRows() int { return max(1, max(4, a.popupH()-4)-3) }
 
 // fitContext keeps the scroll of the context preview inside its text.
-func (a *Core) fitContext() { a.Agent.FitContext(a.contextRows()) }
+func (a *State) fitContext() { a.Agent.FitContext(a.contextRows()) }

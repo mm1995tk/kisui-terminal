@@ -77,7 +77,7 @@ func (a *App) cellOf(at core.AtText, l layout) (x, y int) {
 func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) { return a.cellOf(a.core.CursorAt(t), l) }
 
 // bubbleBox is rows, the bubble p under the lines at, in the room the view leaves
-// for it (Core.BubbleRows), at the left edge of the text. What is scrolled out of
+// for it (State.BubbleRows), at the left edge of the text. What is scrolled out of
 // view is cut off; only when the lines and the bubble together are higher than the
 // pane does the bubble stay at the bottom, over the lines, until its room comes into
 // view. ok is false when all of it is out of view.

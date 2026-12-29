@@ -28,7 +28,7 @@ func (TitleCopiedFade) isEvent() {}
 // CopyActivePath copies the path of the current file relative to the root, as
 // ":copy-rel" does (the copy icon in the title row), and the icon shows for a
 // moment that it was copied.
-func (a *Core) CopyActivePath() []Effect {
+func (a *State) CopyActivePath() []Effect {
 	p := a.activePath()
 	a.copyPath(p, false)
 	if p == "" {
@@ -51,7 +51,7 @@ func (tc *titleCopied) justCopied(p string) bool {
 }
 
 // activePath is the file of the current tab, or "" when it has none.
-func (a *Core) activePath() string {
+func (a *State) activePath() string {
 	if t := a.Cur(); t != nil {
 		return t.Path()
 	}
@@ -60,7 +60,7 @@ func (a *Core) activePath() string {
 
 // copyPath copies p to the clipboard (relative to the root unless abs) and
 // shows what was copied.
-func (a *Core) copyPath(p string, abs bool) {
+func (a *State) copyPath(p string, abs bool) {
 	if p == "" {
 		a.Status.Fail(msg.Err("app.nopathfile"))
 		return
@@ -78,13 +78,13 @@ func (a *Core) copyPath(p string, abs bool) {
 
 // CopyText puts s in the register of the modal editing and on the user's clipboard (the
 // Port's WriteClipboard).
-func (a *Core) CopyText(s string) {
+func (a *State) CopyText(s string) {
 	a.keepYank(nil, s, buffer.Pos{Row: 0, Col: 0})
 	a.copyOnly(s)
 }
 
 // copyOnly is CopyText for a text that the history of yanks has already.
-func (a *Core) copyOnly(s string) {
+func (a *State) copyOnly(s string) {
 	a.Helix.Register = s
 	a.port.WriteClipboard(s)
 }

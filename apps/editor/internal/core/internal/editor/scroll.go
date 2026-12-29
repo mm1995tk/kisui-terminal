@@ -12,12 +12,12 @@ import (
 // works out the cells of a frame and hands these the numbers.
 
 // FollowCursor makes the next frame scroll to the cursor.
-func (a *Core) FollowCursor() { a.Follow = true }
+func (a *State) FollowCursor() { a.Follow = true }
 
 // FitCursor scrolls t, the current text tab, to the cursor if something asked
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
 // editH are the cells of its text.
-func (a *Core) FitCursor(t *Tab, editW, editH int) {
+func (a *State) FitCursor(t *Tab, editW, editH int) {
 	if dv := a.DiffFor(t); dv != nil {
 		dv.DropStaleSub(t.Buf.ScrollRow)
 	}
@@ -54,7 +54,7 @@ type noteFit struct {
 // note rows came above it (marks put since the last frame) and pushed it out
 // at the bottom. Only a cursor the last frame showed is kept: a view the
 // person scrolled away from the cursor stays where it is.
-func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
+func (a *State) keepCursorThroughNotes(t *Tab, editH int) {
 	if f := a.noteFit; f.tab != t || f.marks == a.Agent.Marks.Gen() || !f.shown {
 		return
 	}
@@ -72,7 +72,7 @@ func (a *Core) keepCursorThroughNotes(t *Tab, editH int) {
 // its cursor is on, counting the rows that hang under the lines, and the rows of the view; ok is
 // false where the rows are not counted so (the base side of a diff, a full
 // preview).
-func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
+func (a *State) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 	b := t.Buf
 	if dv := a.DiffFor(t); dv != nil {
 		if a.DiffLeft(t) != nil || len(dv.NewIdx) == 0 {
@@ -95,7 +95,7 @@ func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 // own rows (the deleted lines are rows of it), so there the last scroll is the
 // one that puts the last display row on the bottom row: see
 // DiffView.maxScroll.
-func (a *Core) maxScrollRow(t *Tab, editH int) int {
+func (a *State) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
 		return dv.MaxScroll(diffRows(editH))
 	}
@@ -105,7 +105,7 @@ func (a *Core) maxScrollRow(t *Tab, editH int) int {
 // maxScrollRowOf is maxScrollRow for the buffer b of t, with the editor's height
 // the core was given. A held scroll goes on in b also when t is another tab by
 // then.
-func (a *Core) maxScrollRowOf(t *Tab, b *buffer.Buffer) int {
+func (a *State) maxScrollRowOf(t *Tab, b *buffer.Buffer) int {
 	if t.IsText() && t.Buf == b {
 		return a.maxScrollRow(t, a.EditRows())
 	}
@@ -119,7 +119,7 @@ func (a *Core) maxScrollRowOf(t *Tab, b *buffer.Buffer) int {
 func MaxScrollRow(n, h int) int { return max(0, n-max(1, h)) }
 
 // WheelEditor scrolls the current text tab by wheel rows.
-func (a *Core) WheelEditor(wheel int) {
+func (a *State) WheelEditor(wheel int) {
 	if t := a.Cur(); t != nil {
 		switch t.Kind() {
 		case TabText:
@@ -165,7 +165,7 @@ const HscrollWheel = 6
 
 // ScrollCols moves the view d columns sideways without moving the cursor.
 // It stops at the left edge and where the end of the longest line shows.
-func (a *Core) ScrollCols(t *Tab, d int) {
+func (a *State) ScrollCols(t *Tab, d int) {
 	b := t.Buf
 	textW := max(1, a.TextCols()-GutterWidth(b))
 	widest := 0
@@ -186,7 +186,7 @@ func (a *Core) ScrollCols(t *Tab, d int) {
 
 // scrollHalfScreen scrolls dir (-1 left, 1 right) by half the text width,
 // the sideways counterpart of Ctrl+U / Ctrl+D.
-func (a *Core) scrollHalfScreen(t *Tab, dir int) {
+func (a *State) scrollHalfScreen(t *Tab, dir int) {
 	textW := max(1, a.TextCols()-GutterWidth(t.Buf))
 	a.ScrollCols(t, dir*max(1, textW/2))
 }

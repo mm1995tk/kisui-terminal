@@ -18,10 +18,10 @@ type MarksSaved struct{ agent.MarksWrite }
 func (MarksSaved) isEvent() {}
 
 // agentDid does what the outcomes of the agent's feature ask of the editor.
-func (a *Core) agentDid(outcomes []agent.Outcome) []Effect { return a.agentDidIn(a.Cur(), outcomes) }
+func (a *State) agentDid(outcomes []agent.Outcome) []Effect { return a.agentDidIn(a.Cur(), outcomes) }
 
 // agentDidIn is agentDid for a key that acts on t.
-func (a *Core) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
+func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -53,7 +53,7 @@ func (a *Core) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 }
 
 // marks is the marks of the folder open now.
-func (a *Core) marks() *agent.Marks {
+func (a *State) marks() *agent.Marks {
 	a.Agent.Marks.Read(a.Root, a.single, func() config.Options { return a.build().Config })
 	return &a.Agent.Marks
 }

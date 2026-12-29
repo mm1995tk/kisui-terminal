@@ -12,7 +12,7 @@ import (
 
 // propose puts the change of the file at path from oldText to newText to the
 // user. reply gets the answer once they decide.
-func (a *Core) propose(name, path, oldText, newText string, reply chan<- ide.Reply) {
+func (a *State) propose(name, path, oldText, newText string, reply chan<- ide.Reply) {
 	if a.IDE.asked == nil {
 		a.IDE.asked = map[proposal.ID]chan<- ide.Reply{}
 	}
@@ -27,7 +27,7 @@ func (il *IDELink) answer(id proposal.ID, r ide.Reply) {
 
 // decided does what the outcomes of the proposals ask of the editor: each one
 // is told to the user and answered to the agent.
-func (a *Core) decided(outcomes []proposal.Outcome) {
+func (a *State) decided(outcomes []proposal.Outcome) {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case proposal.Accepted:
@@ -47,7 +47,7 @@ func (a *Core) decided(outcomes []proposal.Outcome) {
 }
 
 // cancelProposal drops the proposal whose client disconnected.
-func (a *Core) cancelProposal(reply chan<- ide.Reply) {
+func (a *State) cancelProposal(reply chan<- ide.Reply) {
 	for id, to := range a.IDE.asked {
 		if to == reply {
 			delete(a.IDE.asked, id)
@@ -58,13 +58,13 @@ func (a *Core) cancelProposal(reply chan<- ide.Reply) {
 
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: y accepts, n and Esc reject.
-func (a *Core) handleProposalKey(msg keys.Key) []Effect {
+func (a *State) handleProposalKey(msg keys.Key) []Effect {
 	effs, _ := a.areaKey(AreaProposal, msg.String())
 	return effs
 }
 
 // proposalRows is how many rows of its diff the proposal shows at most.
-func (a *Core) proposalRows() int { return proposal.BodyRows(proposal.Height(a.popupH())) }
+func (a *State) proposalRows() int { return proposal.BodyRows(proposal.Height(a.popupH())) }
 
 // fitProposals fits the agent's proposal while there is one.
-func (a *Core) fitProposals() { a.Proposals.Fit(proposal.Height(a.popupH())) }
+func (a *State) fitProposals() { a.Proposals.Fit(proposal.Height(a.popupH())) }

@@ -10,7 +10,7 @@ import (
 )
 
 // save writes the current file, asking for a name when it has none.
-func (a *Core) save() []Effect {
+func (a *State) save() []Effect {
 	t := a.CurText()
 	if t == nil {
 		return nil
@@ -21,7 +21,7 @@ func (a *Core) save() []Effect {
 	return a.saveTab(t)
 }
 
-func (a *Core) saveTab(t *Tab) []Effect {
+func (a *State) saveTab(t *Tab) []Effect {
 	if !a.writeTab(t) {
 		return nil
 	}
@@ -30,7 +30,7 @@ func (a *Core) saveTab(t *Tab) []Effect {
 
 // writeTab writes t to its file and tells the language servers. The answer
 // is false when it could not be written (the reason is on the status line).
-func (a *Core) writeTab(t *Tab) bool {
+func (a *State) writeTab(t *Tab) bool {
 	if err := t.Buf.Save(); err != nil {
 		a.Status.Fail(err)
 		return false
@@ -47,7 +47,7 @@ func (a *Core) writeTab(t *Tab) bool {
 
 // saveAll writes every changed file. The answer is the writes of the marks
 // file for the marks whose lines moved (settleMarks).
-func (a *Core) saveAll() []Effect {
+func (a *State) saveAll() []Effect {
 	n := 0
 	var marks []Effect
 	for _, t := range a.Tabs.All() {
@@ -63,7 +63,7 @@ func (a *Core) saveAll() []Effect {
 	return marks
 }
 
-func (a *Core) saveAs() []Effect {
+func (a *State) saveAs() []Effect {
 	t := a.CurText()
 	if t == nil {
 		return nil
@@ -81,7 +81,7 @@ func (a *Core) saveAs() []Effect {
 	})
 }
 
-func (a *Core) saveTo(t *Tab, v string) []Effect {
+func (a *State) saveTo(t *Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
 		a.Status.Fail(msg.Err("buffer.readonly"))
@@ -114,7 +114,7 @@ const noTimer = -1
 // call. The timer is ignored if the buffer changed again before it fires. While
 // the person is asked about discarding the changes none is started, and the first
 // call after they are kept makes up for it.
-func (a *Core) ScheduleAutoSave() []Effect {
+func (a *State) ScheduleAutoSave() []Effect {
 	if !a.Cfg.Editor.AutoSave || a.mayDiscard() {
 		return nil
 	}
@@ -129,7 +129,7 @@ func (a *Core) ScheduleAutoSave() []Effect {
 	return effs
 }
 
-func (a *Core) handleAutoSave(m AutoSaveDue) []Effect {
+func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
 	t := m.tab
 	if a.mayDiscard() {
 		if t.AutoVer == m.ver {

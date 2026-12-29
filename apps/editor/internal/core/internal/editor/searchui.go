@@ -12,7 +12,7 @@ import (
 // it is told, and what the editor does about what happened in it.
 
 // searched does what the outcomes of the search window ask of the editor.
-func (a *Core) searched(outcomes []search.Outcome) []Effect {
+func (a *State) searched(outcomes []search.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -33,7 +33,7 @@ func (a *Core) searched(outcomes []search.Outcome) []Effect {
 }
 
 // showChosen shows a line that was found in the editor.
-func (a *Core) showChosen(c search.Chosen) []Effect {
+func (a *State) showChosen(c search.Chosen) []Effect {
 	a.pushJump()
 	if !a.OpenFile(c.Path) {
 		return nil
@@ -54,7 +54,7 @@ func (a *Core) showChosen(c search.Chosen) []Effect {
 // replaceIn replaces the lines found in files. Each file is opened as a buffer
 // and edited in memory as one undo step; nothing is written to disk until the
 // user saves, so Ctrl+Z / u reverts it.
-func (a *Core) replaceIn(files []search.FileHits) search.Edited {
+func (a *State) replaceIn(files []search.FileHits) search.Edited {
 	var done search.Edited
 	for _, f := range files {
 		if !a.OpenFile(f.Path) {
@@ -74,7 +74,7 @@ func (a *Core) replaceIn(files []search.FileHits) search.Edited {
 
 // openBufferLines returns the lines of the open text buffers; they may differ
 // from the files on disk.
-func (a *Core) openBufferLines() map[string][]string {
+func (a *State) openBufferLines() map[string][]string {
 	open := map[string][]string{}
 	for _, t := range a.Tabs.All() {
 		if t.Kind() == TabText && t.Buf.Path != "" {
@@ -89,7 +89,7 @@ func (a *Core) openBufferLines() map[string][]string {
 }
 
 // OpenSearch shows the window with the conditions of the last use.
-func (a *Core) OpenSearch(field int) []Effect {
+func (a *State) OpenSearch(field int) []Effect {
 	if a.single {
 		return nil
 	}
@@ -98,7 +98,7 @@ func (a *Core) OpenSearch(field int) []Effect {
 
 // OpenSearchArgs opens the window for the arguments of `:grep` or (replace)
 // `:replace`.
-func (a *Core) OpenSearchArgs(arg string, replace bool) []Effect {
+func (a *State) OpenSearchArgs(arg string, replace bool) []Effect {
 	if a.single {
 		return nil
 	}
@@ -107,7 +107,7 @@ func (a *Core) OpenSearchArgs(arg string, replace bool) []Effect {
 
 // HandleSearchKey handles a key press in the search window: a key of its
 // table (AreaSearch), or one typed into the focused field.
-func (a *Core) HandleSearchKey(k keys.Key) []Effect {
+func (a *State) HandleSearchKey(k keys.Key) []Effect {
 	if effs, handled := a.areaKey(AreaSearch, k.String()); handled {
 		return effs
 	}
@@ -115,20 +115,20 @@ func (a *Core) HandleSearchKey(k keys.Key) []Effect {
 }
 
 // searchInput passes a key or a paste to the focused search field.
-func (a *Core) searchInput(in keys.Event) []Effect {
+func (a *State) searchInput(in keys.Event) []Effect {
 	return a.searched(a.Search.Input(a.pasted(in)))
 }
 
 // SearchCaret is the screen cell where text typed into the focused field goes.
-func (a *Core) SearchCaret() (x, y int, ok bool) { return a.Search.Caret() }
+func (a *State) SearchCaret() (x, y int, ok bool) { return a.Search.Caret() }
 
 // SearchGeom is where the parts of the search window are on screen.
-func (a *Core) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
+func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
 
 // fitSearch brings the window, while it is open, up to date for the frame about
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
-func (a *Core) fitSearch() {
+func (a *State) fitSearch() {
 	if !a.Search.Open {
 		return
 	}

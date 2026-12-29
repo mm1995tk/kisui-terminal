@@ -69,7 +69,7 @@ func TestOldTabKeysGone(t *testing.T) {
 
 // asksToClose checks that press asks before it closes the current file, which has
 // unsaved changes: only y closes it, not Enter nor press again.
-func asksToClose(t *testing.T, a *Core, press func()) {
+func asksToClose(t *testing.T, a *State, press func()) {
 	t.Helper()
 	n := len(a.Tabs.All())
 	for _, no := range []string{"n", "esc", "ctrl+c"} {

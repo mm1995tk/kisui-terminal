@@ -35,7 +35,7 @@ import (
 // tabs, the focus and git, and what it asks for in return is done.
 
 // diffDid does what the outcomes of diff mode ask of the editor.
-func (a *Core) diffDid(outcomes []gitdiff.Outcome) []Effect {
+func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -122,14 +122,14 @@ type PrFoundMsg gitdiff.PRFound
 type branchPRsMsg gitdiff.BranchPRs
 
 // GitTopDir is the top of the git repository, or the project root outside one.
-func (a *Core) GitTopDir() string {
+func (a *State) GitTopDir() string {
 	return a.Repo.TopOr(a.Root)
 }
 
 // ReloadChanges recomputes the CHANGES list for the current sides. The list
 // on screen stays as it is until the result arrives; only ShowDiff marks it
 // as loading.
-func (a *Core) ReloadChanges() []Effect { return a.diffDid(a.Gd.Reload()) }
+func (a *State) ReloadChanges() []Effect { return a.diffDid(a.Gd.Reload()) }
 
 // LoadChanges lists the files of the working tree changed against base (or
 // the pull request pr), for the diff mode of generation gen.
@@ -147,7 +147,7 @@ func LoadSides(gen int, root, base, right string, pr *prdata.Info) Event {
 
 // ApplyChanges shows the changed files of m, unless the diff mode moved on
 // since it was asked for.
-func (a *Core) ApplyChanges(m ChangesLoadedMsg) {
+func (a *State) ApplyChanges(m ChangesLoadedMsg) {
 	a.diffDid(a.Gd.Apply(m.Loaded, a.GitTopDir()))
 }
 
@@ -157,7 +157,7 @@ func (a *Core) ApplyChanges(m ChangesLoadedMsg) {
 // mode, HEAD <- working tree or the pull request's base <- working tree. It
 // reloads the list when the left side already is base (Space g q closes the
 // mode), and otherwise switches to that pair.
-func (a *Core) OpenDiff(base string) []Effect {
+func (a *State) OpenDiff(base string) []Effect {
 	if a.single {
 		return nil
 	}
@@ -167,7 +167,7 @@ func (a *Core) OpenDiff(base string) []Effect {
 // CycleSides is Space g x (x in CHANGES): diff mode moves on to the next pair
 // of gitdiff.SideCycle. From HEAD <- working tree it looks up the branch's pull
 // request first, and stays where it is when the branch has none.
-func (a *Core) CycleSides() []Effect {
+func (a *State) CycleSides() []Effect {
 	if a.single {
 		return nil
 	}
@@ -176,28 +176,28 @@ func (a *Core) CycleSides() []Effect {
 
 // diffWithHead opens diff mode against HEAD, or refreshes it when it is
 // already showing HEAD.
-func (a *Core) diffWithHead() []Effect { return a.diffDid(a.Gd.Open(gitdiff.BaseHead)) }
+func (a *State) diffWithHead() []Effect { return a.diffDid(a.Gd.Open(gitdiff.BaseHead)) }
 
 // ToggleGitDiff opens diff mode against HEAD, or closes it.
-func (a *Core) ToggleGitDiff() []Effect { return a.diffDid(a.Gd.Toggle()) }
+func (a *State) ToggleGitDiff() []Effect { return a.diffDid(a.Gd.Toggle()) }
 
 // ShowDiff opens the diff mode of the working tree against base (or the pull
 // request pr).
-func (a *Core) ShowDiff(base string, pr *prdata.Info) []Effect {
+func (a *State) ShowDiff(base string, pr *prdata.Info) []Effect {
 	return a.diffDid(a.Gd.Show(base, gitdiff.RightWork, pr))
 }
 
-func (a *Core) closeDiff() []Effect { return a.diffDid(a.Gd.Close()) }
+func (a *State) closeDiff() []Effect { return a.diffDid(a.Gd.Close()) }
 
 // HandlePRFound takes the pull request that was looked up.
-func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
+func (a *State) HandlePRFound(m PrFoundMsg) []Effect {
 	return a.diffDid(a.Gd.TakePR(gitdiff.PRFound(m)))
 }
 
 // openFoundPR opens the pull request that was looked up, once the person agrees
 // to lose the comments written for another one and says whether the folder is
 // trusted.
-func (a *Core) openFoundPR(o gitdiff.Found) []Effect {
+func (a *State) openFoundPR(o gitdiff.Found) []Effect {
 	open := func() []Effect { return a.diffDid(a.Gd.OpenFound(o, a.Repo.Branch)) }
 	// opening it fetches the pull request (or checks out its branch), and git
 	// fetch runs as the folder's .git/config says: a folder that is not
@@ -217,7 +217,7 @@ func (a *Core) openFoundPR(o gitdiff.Found) []Effect {
 // what they wrote for another one and did not send; stay follows when they do
 // not. While something is being written the question waits: the comment editor
 // has the keys until it closes.
-func (a *Core) unlessUnsent(num int, open, stay func() []Effect) []Effect {
+func (a *State) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	n, writing := a.Review.Discards(num)
 	prompt := msg.T("gd.discardcomments", a.Review.Num, n, num)
 	switch {
@@ -241,7 +241,7 @@ func (a *Core) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 
 // switchToPR checks out the branch of pr with `gh pr checkout`, first asking
 // to stash uncommitted changes, then opens it.
-func (a *Core) switchToPR(o gitdiff.Switch) []Effect {
+func (a *State) switchToPR(o gitdiff.Switch) []Effect {
 	pr := o.PR
 	if a.gitRestricted() {
 		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
@@ -277,7 +277,7 @@ type PrCheckedOutMsg gitdiff.CheckedOut
 
 // CheckoutPR checks out the branch of pr, stashing the changes first when stash
 // is set, to open it with right as the right side.
-func (a *Core) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
+func (a *State) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
 	if a.gitRestricted() {
 		// neither the stash nor the checkout would run
 		a.Status.Fail(msg.Err("gd.untrustedswitch", pr.Number))
@@ -288,7 +288,7 @@ func (a *Core) CheckoutPR(pr *prdata.Info, stash bool, right string) []Effect {
 
 // checkOut runs the checkout o: the changes stashed first when it asks for
 // that, and put back when the checkout fails.
-func (a *Core) checkOut(o gitdiff.Checkout) []Effect {
+func (a *State) checkOut(o gitdiff.Checkout) []Effect {
 	a.Review.Leave()
 	root, pr := a.Root, o.PR
 	ended := func(err error) Event {
@@ -324,7 +324,7 @@ func (a *Core) checkOut(o gitdiff.Checkout) []Effect {
 
 // HandlePRCheckedOut takes the result of CheckoutPR. The folder is what the
 // checkout has made of it, also when diff mode did not wait for it.
-func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
+func (a *State) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 	a.refreshBranch()
 	end := gitdiff.CheckedOut(m)
 	open := func() []Effect { return a.diffDid(a.Gd.TakeCheckout(end, a.Repo.Branch)) }
@@ -338,7 +338,7 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 }
 
 // refreshBranch rereads the branch name and what depends on the checkout.
-func (a *Core) refreshBranch() {
+func (a *State) refreshBranch() {
 	a.Repo.ReadBranch(a.Root)
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
 	// when watching files is off
@@ -359,12 +359,12 @@ type prPulledMsg gitdiff.Pulled
 // ReloadPR handles r with a pull request shown: it pulls first when only
 // the pull request has moved on. In a folder that is not trusted it does not
 // pull (git pull runs as the repository's config says).
-func (a *Core) ReloadPR() []Effect {
+func (a *State) ReloadPR() []Effect {
 	s := a.Review.Sync
 	return a.diffDid(a.Gd.RefreshPR(s.Known && s.Behind > 0 && s.Ahead == 0 && !a.gitRestricted()))
 }
 
-func (a *Core) handlePRPulled(m prPulledMsg) []Effect {
+func (a *State) handlePRPulled(m prPulledMsg) []Effect {
 	if m.Err == nil {
 		a.refreshBranch()
 	}
@@ -372,17 +372,17 @@ func (a *Core) handlePRPulled(m prPulledMsg) []Effect {
 }
 
 // prPicker lists the repository's pull requests to compare with.
-func (a *Core) prPicker() []Effect { return a.diffDid(a.Gd.AskPR()) }
+func (a *State) prPicker() []Effect { return a.diffDid(a.Gd.AskPR()) }
 
 // ToggleSplit switches the diff view between side by side and unified.
-func (a *Core) ToggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
+func (a *State) ToggleSplit() { a.diffDid(a.Gd.ToggleSplit()) }
 
 // ---- opening files from the list ----
 
 // OpenChange opens the changed file f in the diff view, at its first change.
-func (a *Core) OpenChange(f *diff.File) []Effect { return a.diffDid(a.Gd.Choose(f)) }
+func (a *State) OpenChange(f *diff.File) []Effect { return a.diffDid(a.Gd.Choose(f)) }
 
-func (a *Core) openChosen(o gitdiff.Chosen) []Effect {
+func (a *State) openChosen(o gitdiff.Chosen) []Effect {
 	a.pushJump() // Ctrl+O goes back, also in a file that was open already
 	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
 		return nil
@@ -394,7 +394,7 @@ func (a *Core) openChosen(o gitdiff.Chosen) []Effect {
 // showFirstChange puts the cursor on the first change of t, with a few rows
 // above it on screen. A change that only deletes lines puts the cursor on
 // the line after it.
-func (a *Core) showFirstChange(t *Tab) {
+func (a *State) showFirstChange(t *Tab) {
 	dv := a.DiffFor(t)
 	if dv == nil {
 		return
@@ -409,7 +409,7 @@ func (a *Core) showFirstChange(t *Tab) {
 	a.Follow = true
 }
 
-func (a *Core) handleChangesKey(msg keys.Key) []Effect {
+func (a *State) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
@@ -423,7 +423,7 @@ func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 // CompareBase is the branch checked out, the pull request whose base is the
 // left side of diff mode (nil when the left side is HEAD) and the right side
 // (RightWork or RightHead).
-func (a *Core) CompareBase() (branch string, pr *prdata.Info, right string) {
+func (a *State) CompareBase() (branch string, pr *prdata.Info, right string) {
 	if a.Gd.Base == gitdiff.BasePR {
 		pr = a.Gd.Pr
 	}
@@ -432,7 +432,7 @@ func (a *Core) CompareBase() (branch string, pr *prdata.Info, right string) {
 
 // DiffHelp lists the keys usable in diff mode right now: the keys of the
 // marks while the cursor is on a line with one (MarkHint).
-func (a *Core) DiffHelp() msg.Msg {
+func (a *State) DiffHelp() msg.Msg {
 	if h := a.MarkHint(); !h.IsZero() {
 		return h
 	}
@@ -454,7 +454,7 @@ func (a *Core) DiffHelp() msg.Msg {
 }
 
 // diffBases is the keys that work everywhere in diff mode.
-func (a *Core) diffBases() msg.Msg {
+func (a *State) diffBases() msg.Msg {
 	if a.Gd.Base == gitdiff.BasePR {
 		return msg.T("gd.bar.prreview")
 	}
@@ -463,7 +463,7 @@ func (a *Core) diffBases() msg.Msg {
 
 // DiffKeys is the keys of DiffHelp alone, those of CHANGES first while it has the
 // keys, for a UI that has buttons for the rest; nothing outside diff mode.
-func (a *Core) DiffKeys() []view.Hint {
+func (a *State) DiffKeys() []view.Hint {
 	h := a.MarkHint()
 	switch {
 	case !a.Gd.On:
@@ -480,7 +480,7 @@ func (a *Core) DiffKeys() []view.Hint {
 
 // DiffFileOf returns the changed file shown by tab t in diff mode, or nil
 // when t is shown as a plain editor.
-func (a *Core) DiffFileOf(t *Tab) *diff.File {
+func (a *State) DiffFileOf(t *Tab) *diff.File {
 	if t == nil || t.Kind() != TabText || t.leftOf != nil {
 		return nil
 	}
@@ -488,12 +488,12 @@ func (a *Core) DiffFileOf(t *Tab) *diff.File {
 }
 
 // SplitShown reports whether the current tab's diff has a base pane.
-func (a *Core) SplitShown() bool { return a.Gd.SplitShown(a.DiffFileOf(a.CurText())) }
+func (a *State) SplitShown() bool { return a.Gd.SplitShown(a.DiffFileOf(a.CurText())) }
 
 // DiffFor returns the up-to-date diff view of t, or nil outside diff mode. It
 // keeps the view on t (t.Dv), made again when it is out of date: the front
 // end calls it before drawing (fit) and on keys; drawing reads DiffOf.
-func (a *Core) DiffFor(t *Tab) *DiffView {
+func (a *State) DiffFor(t *Tab) *DiffView {
 	f := a.DiffFileOf(t)
 	if f == nil {
 		return nil
@@ -514,7 +514,7 @@ func (a *Core) DiffFor(t *Tab) *DiffView {
 // DiffOf is DiffFor that changes nothing, for drawing: the view kept on t
 // when it is up to date (DiffFor made it so before the frame), otherwise one
 // made for this call alone. nil outside diff mode.
-func (a *Core) DiffOf(t *Tab) *DiffView {
+func (a *State) DiffOf(t *Tab) *DiffView {
 	f := a.DiffFileOf(t)
 	if f == nil {
 		return nil
@@ -529,21 +529,21 @@ func (a *Core) DiffOf(t *Tab) *DiffView {
 
 // diffFresh reports whether dv (nil: none) compares against the base of
 // the changed file f as diff mode has it now.
-func (a *Core) diffFresh(dv *DiffView, f *diff.File) bool {
+func (a *State) diffFresh(dv *DiffView, f *diff.File) bool {
 	return dv != nil && a.Gd.Fresh(&dv.View, f)
 }
 
 // diffBuilt reports whether dv's rows are built from t's buffer as it is, for
 // the layout (split or unified) diff mode has now and with the marks and the
 // bubble of the pointing as they are.
-func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
+func (a *State) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.marks() // reads the marks when they were not yet, which moves their generation
 	return dv.Built(t.Buf.Version, a.Gd.Split, a.Agent.Marks.Gen(), a.bubbleRoom(t))
 }
 
 // newDiffView is the diff view of the changed file f against the compared
 // revision, not built yet.
-func (a *Core) newDiffView(f *diff.File) *DiffView {
+func (a *State) newDiffView(f *diff.File) *DiffView {
 	dv := DiffView{View: gitdiff.NewView(f, a.Gd.Rev, a.GitTopDir()), Left: nil}
 	return &dv
 }
@@ -576,7 +576,7 @@ func (dv *DiffView) BarClick(b *buffer.Buffer, g DiffGeom, y int) {
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the
 // file that the scroll bar cell i stands for. The bar counts the rows of the
 // editor, those that hang under its lines among them (TextBarRows).
-func (a *Core) TextBarClick(t *Tab, h, i int) {
+func (a *State) TextBarClick(t *Tab, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
@@ -587,7 +587,7 @@ func (a *Core) TextBarClick(t *Tab, h, i int) {
 // TextBarRows is the rows the scroll bar of the plain editor of t stands
 // for: all the rows of the file, its lines and the rows that hang under them, and
 // the row of them at the top of the view.
-func (a *Core) TextBarRows(t *Tab) (total, top int) {
+func (a *State) TextBarRows(t *Tab) (total, top int) {
 	under := a.under(t)
 	n := len(t.Buf.Lines)
 	return n + under.In(0, n), t.Buf.ScrollRow + under.In(0, t.Buf.ScrollRow)
@@ -612,14 +612,14 @@ func lineOfRow(under hang.Rows, n, r int) int {
 // base and the buffer side by side when the diff is split (rows that have no
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
-func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
+func (a *State) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
 	top := dv.Start(t.Buf.ScrollRow)
 	return a.buildDiffPanes(t, dv, g, o, RowRange{From: top, To: top + g.H})
 }
 
 // buildDiffPanes is BuildDiffPanes with the display rows in hold for the lines
 // of its Panes.
-func (a *Core) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold RowRange) []Pane {
+func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold RowRange) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
 	start := hold.From
@@ -735,7 +735,7 @@ func (a *Core) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold
 
 // diffLeftPane is the base side of the split diff view of t: lines from the
 // row of the base at top, gray when dim.
-func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.DiffInfo, lines []textline.Line, top int, dim bool) Pane {
+func (a *State) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.DiffInfo, lines []textline.Line, top int, dim bool) Pane {
 	b := t.Buf
 	var curLine int
 	var cursors []buffer.Pos
@@ -802,14 +802,14 @@ func ColsOf(spans []diff.Span) []textline.Cols {
 // ---- rendering ----
 
 // afterSave refreshes what depends on the files on disk.
-func (a *Core) afterSave() []Effect {
+func (a *State) afterSave() []Effect {
 	if a.Gd.On {
 		return a.ReloadChanges()
 	}
 	return nil
 }
 
-func (a *Core) focusChangesList() []Effect {
+func (a *State) focusChangesList() []Effect {
 	if !a.Gd.On {
 		return a.ToggleGitDiff()
 	}
