@@ -135,7 +135,7 @@ func TestOnlyCoreImportsPort(t *testing.T) {
 }
 
 // bannedDeps are the import path prefixes core must not depend on
-// (docs/design/gui-protocol.md): the terminal UI libraries, every UI (ui/, which
+// (docs/design/core-and-ui.md): the terminal UI libraries, every UI (ui/, which
 // includes the terminal image protocol), and what the UIs share (the rest of
 // internal/).
 var bannedDeps = []string{

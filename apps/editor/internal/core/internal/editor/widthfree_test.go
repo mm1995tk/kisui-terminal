@@ -8,7 +8,7 @@ import (
 )
 
 // widthFree are the files in core that already work without the width
-// of terminal cells (docs/design/gui-protocol.md). Add a file here once its
+// of terminal cells (docs/design/core-and-ui.md). Add a file here once its
 // widths have moved to the TUI.
 var widthFree = []string{"../feature/lspui/parse.go", "../base/widget/lineinput.go"}
 
