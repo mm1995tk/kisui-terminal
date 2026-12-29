@@ -9,11 +9,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
 )
 
 // Event is something that happened outside the input: a timer firing, later a

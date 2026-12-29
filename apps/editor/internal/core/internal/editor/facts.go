@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
@@ -16,7 +17,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
 // facts.go is what a UI may ask and tell of the parts of State, whose fields it

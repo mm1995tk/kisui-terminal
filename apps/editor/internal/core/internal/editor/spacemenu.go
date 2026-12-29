@@ -5,11 +5,11 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/clipboard"
 )
 
 // KeyItem is one row of a list of keys (the guide of the Space tree, the `?`

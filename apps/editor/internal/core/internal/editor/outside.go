@@ -1,6 +1,6 @@
 package editor
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 
 // outside is what a State reaches outside itself. The rest of State is what the
 // editor knows: values that say what is shown.

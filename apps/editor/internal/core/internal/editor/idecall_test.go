@@ -18,9 +18,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
 // ideCall runs a tool and returns the first text block; pending replies are

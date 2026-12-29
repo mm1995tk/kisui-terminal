@@ -12,7 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 )
 
 // A command the table does not have does not run in a folder that is not

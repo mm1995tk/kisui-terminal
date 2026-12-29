@@ -11,7 +11,7 @@ import (
 	"strconv"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 )
 
 // Answer gives the result of a request, a value to write as JSON.

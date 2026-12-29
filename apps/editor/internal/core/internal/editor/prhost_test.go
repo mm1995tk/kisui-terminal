@@ -12,10 +12,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost/glabfake"
 )
 
 // With a pull request of Forgejo shown, what Forgejo does not have is said

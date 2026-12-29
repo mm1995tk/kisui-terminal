@@ -16,7 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 )
 
 // The host of the URL of a remote, in the forms git takes.
