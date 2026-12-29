@@ -85,7 +85,7 @@ var scrollRoutes = []struct {
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.follow = true
-		a.FitCursor(tb, a.TextCols(), a.EditRows())
+		a.fitCursor(tb, a.TextCols(), a.EditRows())
 	}},
 	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		for range 40 {
@@ -113,7 +113,7 @@ var scrollRoutes = []struct {
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *Tab) {
 		a.showFirstChange(tb)
-		a.FitCursor(tb, a.TextCols(), a.EditRows())
+		a.fitCursor(tb, a.TextCols(), a.EditRows())
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		if dv := a.DiffFor(tb); dv != nil {

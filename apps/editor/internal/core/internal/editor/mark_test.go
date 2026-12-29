@@ -192,7 +192,7 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(14, 0, false)
 	a.FollowCursor()
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	if r := a.TextRowOf(tb, 14); r >= 20-3 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
 	}
@@ -205,21 +205,21 @@ func TestMarkRowsKeepTheCursorInView(t *testing.T) {
 	a.OpenFile(fa)
 	tb := a.CurText()
 	tb.Buf.SetCursor(18, 0, false)
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	tb.Buf.ScrollRow = 0 // the cursor on the row before the bottom one
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	for _, l := range []string{"3", "5", "7"} {
 		markCall(t, a, "add", fa, l, "n"+l)
 	}
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	if r := a.TextRowOf(tb, 18); r < 0 || r >= 20 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
 	}
 
 	tb.Buf.ScrollRow = 50 // scrolled away from the cursor
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	markCall(t, a, "add", fa, "9", "n9")
-	a.FitCursor(tb, 80, 20)
+	a.fitCursor(tb, 80, 20)
 	if tb.Buf.ScrollRow != 50 {
 		t.Errorf("scroll = %d, want 50", tb.Buf.ScrollRow)
 	}
@@ -398,7 +398,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	}
 	tb.Buf.SetCursor(39, 0, false)
 	a.follow = true
-	a.FitCursor(tb, a.TextCols(), h)
+	a.fitCursor(tb, a.TextCols(), h)
 	for range 8 {
 		a.Update(ctrlAltU)
 		inView("Ctrl+Alt+U")

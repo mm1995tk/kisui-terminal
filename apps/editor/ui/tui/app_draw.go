@@ -279,68 +279,33 @@ func (a *App) fit() {
 		return
 	}
 	l := a.layout()
-	// The panes: a tab's diff view and Markdown preview are made here, and
-	// the scroll of a pane that is not being edited follows its cursor in the
-	// width it has now.
-	for _, p := range a.framePanes(l) {
-		if p.t == nil || p.t.Kind() == core.TabImage {
-			continue
-		}
-		if p.t.Kind() == core.TabText {
-			a.core.DiffFor(p.t)
-			if pw := a.previewW(p.t, p.l); pw > 0 {
-				a.core.FitPreview(p.t, pw)
-			}
-		}
-		if !p.focused && !a.core.FullPreview(p.t) {
-			core.EnsureCursorVisible(p.t.Buf, a.editW(p.t, p.l), p.l.editH) // the width changed under it
-		}
-	}
-	if t := a.core.CurText(); t != nil {
-		a.core.FitCursor(t, a.editW(t, l), l.editH)
-	}
+	a.core.Fit(a.room(l))
 	if a.areas.showTerm {
 		a.term.Fit(l.fullW, l.panelH)
 	}
-	if a.core.SideShown() {
-		a.core.FitSide(l.bodyH)
-	}
-	a.core.FitPopups(a.room(l))
 	a.sendPopupImages(l)
 	a.fitPaneImages(l)
-}
-
-// framePane is a pane of the editor in the frame: its tab, its layout and
-// whether it is the focused one with the keys.
-type framePane struct {
-	t       *core.Tab
-	l       layout
-	focused bool
-}
-
-// framePanes is the panes renderFrame draws in layout l: the focused one,
-// and the other one while the editor is split.
-func (a *App) framePanes(l layout) []framePane {
-	panes := []framePane{{t: a.core.Cur(), l: l, focused: a.core.FocusIn(core.FocusEditor)}}
-	if l.split {
-		panes = append(panes, framePane{t: a.core.OtherTab(), l: l.otherLayout(), focused: false})
-	}
-	return panes
 }
 
 // fitPaneImages sends the images the panes are about to show to the
 // terminal: an image tab's, and those of a Markdown preview in view. It runs
 // after the scroll is fitted, which the part of the preview in view follows.
 func (a *App) fitPaneImages(l layout) {
-	for _, p := range a.framePanes(l) {
-		switch {
-		case p.t == nil:
-		case p.t.Kind() == core.TabImage:
-			a.sendImagePane(p.t, p.l.rightW, p.l.editH)
-		case p.t.Kind() == core.TabText:
-			if pw := a.previewW(p.t, p.l); pw > 0 {
-				a.sendTextImages(core.TextImages(a.core.BuildPreviewPane(p.t, pw, p.l.editH).Preview.Images), pw)
-			}
+	a.fitImagesOf(a.core.Cur(), l)
+	if l.split {
+		a.fitImagesOf(a.core.OtherTab(), l.otherLayout())
+	}
+}
+
+// fitImagesOf is fitPaneImages for the pane of t, which layout l gives the focus to.
+func (a *App) fitImagesOf(t *core.Tab, l layout) {
+	switch {
+	case t == nil:
+	case t.Kind() == core.TabImage:
+		a.sendImagePane(t, l.rightW, l.editH)
+	case t.Kind() == core.TabText:
+		if pw := a.previewW(t, l); pw > 0 {
+			a.sendTextImages(core.TextImages(a.core.BuildPreviewPane(t, pw, l.editH).Preview.Images), pw)
 		}
 	}
 }

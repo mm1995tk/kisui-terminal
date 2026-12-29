@@ -46,10 +46,10 @@ func (a *State) Popups(r Room) []view.Popup {
 	return out
 }
 
-// FitPopups brings the state of the open popups that depends on the room they
+// fitPopups brings the state of the open popups that depends on the room they
 // have up to date for the frame about to be drawn: their scrolls, the widths of
 // their inputs, and what the search window previews.
-func (a *State) FitPopups(r Room) {
+func (a *State) fitPopups(r Room) {
 	a.fitHover(r.Main)
 	a.fitPalette()
 	a.fitSearch()

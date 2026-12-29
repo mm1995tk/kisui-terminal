@@ -271,9 +271,6 @@ func FirstLine(s string) string { return editor.FirstLine(s) }
 // Clamp is v kept within [lo, hi].
 func Clamp(v, lo, hi int) int { return editor.Clamp(v, lo, hi) }
 
-// EnsureCursorVisible adjusts the scrolling of b so the cursor is on screen.
-func EnsureCursorVisible(b *buffer.Buffer, w, h int) { editor.EnsureCursorVisible(b, w, h) }
-
 // SetIDEEnv makes a Claude Code started from this process connect to the IDE
 // server on port.
 func SetIDEEnv(port int) { editor.SetIDEEnv(port) }

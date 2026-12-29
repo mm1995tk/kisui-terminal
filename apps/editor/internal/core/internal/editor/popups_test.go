@@ -186,7 +186,7 @@ func TestPopupsAreData(t *testing.T) {
 	for _, name := range names {
 		a := popupCore(t)
 		open[name](a)
-		a.FitPopups(popupRoom())
+		a.fitPopups(popupRoom())
 		if got := popupNames(a); !slices.Equal(got, []view.PopupName{name}) {
 			t.Errorf("%s: open are %v", name, got)
 			continue
@@ -522,7 +522,7 @@ func TestComposerPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupComposer](a)
 	r := popupRoom()
-	a.FitPopups(r)
+	a.fitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
 	if f.Rows != a.review.Composer.Ta.Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
@@ -546,7 +546,7 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 	a.SetSizes(s)
 	r := popupRoom()
 	r.Main.Rows = 30
-	a.FitPopups(r)
+	a.fitPopups(r)
 	p := popupNamed(t, a, view.PopupComposer)
 	want := r.Main.Width - 12
 	if got := p.Fields[0].Cols; got != want {
@@ -590,7 +590,7 @@ func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	}
 	about := func(typed string) []*view.About {
 		a.pal.Show(a.root, typed)
-		a.FitPopups(popupRoom())
+		a.fitPopups(popupRoom())
 		p := popupNamed(t, a, view.PopupPalette)
 		var out []*view.About
 		for _, it := range p.Body[0].(view.List).Items {
