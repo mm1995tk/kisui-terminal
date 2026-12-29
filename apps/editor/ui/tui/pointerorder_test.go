@@ -105,7 +105,8 @@ func TestPressAroundTheCard(t *testing.T) {
 			Pending:  false,
 		}
 		a.core.Review.Threads = []*core.PrThread{&th}
-		a.core.Review.Card = &core.PrCard{Thread: &th, Path: "a.txt", ByPointer: false, OnMark: false}
+		card := core.PrCard{Thread: &th, Path: "a.txt", ByPointer: false, OnMark: false}
+		a.core.Review.Card = &card
 		a.fit()
 		return a
 	}
