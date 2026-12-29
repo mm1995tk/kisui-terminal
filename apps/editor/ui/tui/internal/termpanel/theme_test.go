@@ -6,7 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/vt"
 )
 
 func TestTerminalDefaultColorsFollowTheme(t *testing.T) {

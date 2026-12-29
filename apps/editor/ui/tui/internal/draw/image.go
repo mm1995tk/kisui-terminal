@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/kittyproto"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kittyproto"
 )
 
 // ImageOf looks up the image of a blob (core.PaneImage.Blob); nil when it

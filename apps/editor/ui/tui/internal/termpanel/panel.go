@@ -1,6 +1,6 @@
 // Package termpanel is the built-in terminal panel at the bottom of the
 // window: one login shell on its own PTY (ui/tui/internal/term), drawn through the
-// VT emulator (ui/tui/vt). App gives it the keys, the mouse and the size, and
+// VT emulator (ui/tui/internal/vt). App gives it the keys, the mouse and the size, and
 // draws what Render returns; the panel does not know App and does not run the
 // program. The PTY's events reach App as OutputMsg and DoneMsg through Wait.
 package termpanel
@@ -20,7 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/vt"
 )
 
 // termTab is the shell running on its own PTY (ui/tui/internal/term), drawn through

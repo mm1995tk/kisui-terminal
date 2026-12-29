@@ -10,16 +10,19 @@ import (
 // not need App: the colors and styles (theme), the multiplexers that the
 // terminal commands use (mux), the drawing of what core says to show (draw),
 // the pointer (mouse), a shell on a PTY (term), and the built-in terminal panel (termpanel). App wires them together; they
-// do not know it, and do not run the program (bubbletea). draw also uses
-// kitty, the placeholders an image is drawn with in the terminal. Of the packages
+// do not know it, and do not run the program (bubbletea). Under them are the terminal's
+// cursor (caret), the images of a terminal (kittyproto) and the VT emulator (vt). Of the packages
 // under ui/tui, a part may use only what tuiParts lists (paths under ui/tui).
 var tuiParts = map[string][]string{
-	"theme":     nil,
-	"mux":       {"internal/term"},
-	"mouse":     nil,
-	"term":      nil,
-	"draw":      {"internal/theme", "kittyproto"},
-	"termpanel": {"internal/mouse", "internal/term", "internal/theme", "vt"},
+	"theme":      nil,
+	"mux":        {"internal/term"},
+	"mouse":      nil,
+	"term":       nil,
+	"caret":      nil,
+	"kittyproto": nil,
+	"vt":         nil,
+	"draw":       {"internal/theme", "internal/kittyproto"},
+	"termpanel":  {"internal/mouse", "internal/term", "internal/theme", "internal/vt"},
 }
 
 func TestTUIPartsStayBelowApp(t *testing.T) {
