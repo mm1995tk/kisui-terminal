@@ -7,7 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/termpanel"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/vt"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/vt"
 )
 
 // addTermTab sets a terminal shell with no PTY behind it and returns its
