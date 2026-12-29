@@ -11,7 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/reach"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/caret"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/kittyproto"
 )
@@ -40,12 +40,12 @@ func Run(o Options) error {
 	app.cellSize = func() (int, int) { return kittyproto.CellSize(os.Stdout) }
 	core.UpdateCellSize(app.cellSize())
 	p := tea.NewProgram(app, tea.WithOutput(caretOut))
-	closeReach := func() {}
+	closeListeners := func() {}
 	// Single-file mode starts neither the IDE integration nor the control socket.
 	if !o.Single {
 		root, _ := filepath.Abs(o.Dir)
-		others := reach.Listen(app, root, func(m any) { p.Send(m) })
-		closeReach = others.Close
+		others := listeners.Start(app, root, func(m any) { p.Send(m) })
+		closeListeners = others.Close
 		if others.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
 			os.Unsetenv(core.EnvGUIWorkspace)
@@ -56,7 +56,7 @@ func Run(o Options) error {
 	cleanup := sync.OnceFunc(func() {
 		_ = caretOut.ShowCursor()
 		app.Close()
-		closeReach()
+		closeListeners()
 	})
 	quitOnHangup(p, cleanup, 3*time.Second)
 	_, err = p.Run()

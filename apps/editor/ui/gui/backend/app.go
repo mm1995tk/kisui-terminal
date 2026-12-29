@@ -12,7 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/reach"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
 )
 
 // EnvWorkspace is the variable in which the terminal's server names the
@@ -70,7 +70,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if a.Single { // as in a terminal, nothing reaches an editor of one file
 			return func() {}
 		}
-		others := reach.Listen(reached{c: c}, root, send)
+		others := listeners.Start(forListeners{c: c}, root, send)
 		link = linkIn(os.Getenv(EnvWorkspace), others.Socket)
 		link.take()
 		stop := link.keep()
@@ -114,8 +114,8 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 	return 0
 }
 
-// reached is the core as reach.Listen has it.
-type reached struct{ c *core.State }
+// forListeners is the core as listeners.Start has it.
+type forListeners struct{ c *core.State }
 
-func (r reached) SetIDE(s *core.IDEServer) { r.c.SetIDE(s) }
-func (r reached) Fail(err error)           { r.c.Fail(err) }
+func (f forListeners) SetIDE(s *core.IDEServer) { f.c.SetIDE(s) }
+func (f forListeners) Fail(err error)           { f.c.Fail(err) }
