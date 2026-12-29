@@ -1,0 +1,203 @@
+package state
+
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+)
+
+// facts.go is what a UI may ask and tell of the parts of State, whose fields it
+// does not see.
+
+// Root is the folder the editor is open on.
+func (a *State) Root() string { return a.root }
+
+// Focus is the part of the screen that takes the keys.
+func (a *State) Focus() Focus { return a.focus }
+
+// FollowsPointer reports whether the editor wants to be told of a pointer that
+// moves with no button held (the setting mouse-hover).
+func (a *State) FollowsPointer() bool { return a.cfg.Editor.MouseHover }
+
+// SetIDE hands the editor the Claude Code IDE server it answers.
+func (a *State) SetIDE(s *ide.Server) { a.out.ide.SetServer(s) }
+
+// ---- the status line ----
+
+// Fail shows err on the status line.
+func (a *State) Fail(err error) { a.status.Fail(err) }
+
+// Info shows the notice of key on the status line.
+func (a *State) Info(key string, args ...any) { a.status.InfoText(msg.T(key, args...)) }
+
+// ClearStatus takes the message off the status line.
+func (a *State) ClearStatus() { a.status.Clear() }
+
+// ---- the panes ----
+
+// PaneSide is the pane that has the focus (0 = left, 1 = right).
+func (a *State) PaneSide() int { return a.tabs.Side() }
+
+// OtherSide is the pane beside the one that has the focus.
+func (a *State) OtherSide() int { return a.tabs.OtherSide() }
+
+// DiffOn reports whether the diff mode is on.
+func (a *State) DiffOn() bool { return a.gd.On }
+
+// DiffBandRows is how many rows the band under the compare bar takes, 0 without one.
+func (a *State) DiffBandRows() int { return a.gd.BandRows() }
+
+// DiffSplit reports whether t shows its diff in two sides.
+func (a *State) DiffSplit(t *Tab) bool { return a.gd.SplitShown(a.DiffFileOf(t)) }
+
+// KeepScroll leaves the view where it is, though the cursor has moved: for a UI
+// where what is pressed is in view.
+func (a *State) KeepScroll() { a.follow = false }
+
+// PreviewImage is the image called blob of the Markdown previews.
+func (a *State) PreviewImage(blob string) *picture.View { return a.previews.Image(blob) }
+
+// ---- where typed text goes ----
+
+// CmdlineOpen reports whether the command line is open.
+func (a *State) CmdlineOpen() bool { return a.cmd.Open }
+
+// FindOpen reports whether the find box is open.
+func (a *State) FindOpen() bool { return a.find.Open }
+
+// SearchOpen reports whether the project search is open.
+func (a *State) SearchOpen() bool { return a.search.Open }
+
+// PaletteOpen reports whether the palette is open.
+func (a *State) PaletteOpen() bool { return a.pal.Open }
+
+// PaletteCaretCols is how many columns of the palette's input are before its cursor.
+func (a *State) PaletteCaretCols() int { return a.pal.CaretCols() }
+
+// ComposerCaret is the cell of the cursor in the comment editor, which is open
+// (Composing); ok is false when it is out of view.
+func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer.Ta.CursorCell() }
+
+// TreeCursor is the selected row of the file tree, counted from the first of the
+// rows in view, and how many levels down its name is. ok is false when it is out
+// of view.
+func (a *State) TreeCursor(rows int) (row, depth int, ok bool) {
+	e := a.explorer
+	if e.Sel < e.Scroll || e.Sel >= min(len(e.Flat), e.Scroll+rows) {
+		return 0, 0, false
+	}
+	return e.Sel - e.Scroll, e.Flat[e.Sel].Depth(), true
+}
+
+// ---- the hover popup and the review card ----
+
+// Card is the open review card, nil when there is none.
+func (a *State) Card() *review.Card { return a.review.Card }
+
+// HoverOpen reports whether the hover popup is open.
+func (a *State) HoverOpen() bool { return a.lspUI.Hover.Open() }
+
+// HoverSelecting reports whether a selection of its text is being dragged.
+func (a *State) HoverSelecting() bool { return a.lspUI.Hover.Selecting() }
+
+// HoverSelected reports whether some of its text is selected.
+func (a *State) HoverSelected() bool { return a.lspUI.Hover.HasSel() }
+
+// HoverSelCols is the columns [from, to) of row of its text, w columns wide, that
+// are drawn selected; from == to when none are.
+func (a *State) HoverSelCols(row, w int) (from, to int) { return a.lspUI.Hover.SelCols(row, w) }
+
+// StartHoverSel starts a selection of its text at p. ok is false when it is not open.
+func (a *State) StartHoverSel(p lspui.HoverPt) (ok bool) {
+	if !a.lspUI.Hover.Open() {
+		return false
+	}
+	a.lspUI.Hover.StartSel(p)
+	return true
+}
+
+// PointerLeft is the pointer leaving the text. An open popup stays: the pointer may
+// be going to it.
+func (a *State) PointerLeft() { a.lspUI.Hover.StaleMouse() }
+
+// ---- the tests of the UIs ----
+
+// Parts is the fields of State, for the tests of the UIs (core/coretest).
+type Parts struct {
+	Root      *string
+	Cfg       *config.Config
+	Focus     *Focus
+	Explorer  *explorer.Tree
+	Pal       *Palette
+	Search    *search.Panel
+	Tabs      *panes.State[*Tab]
+	Repo      *worktree.Repo
+	Gd        *gitdiff.State
+	Confirm   **YesNo
+	Trust     *folderTrust
+	EditKeys  *editkeys.State
+	Cmd       *CmdLine
+	Find      *find.Box
+	LspUI     *lspui.State
+	Agent     *agent.State
+	Proposals *proposal.State
+	Review    *review.State
+	Status    *StatusMsg
+	Follow    *bool
+	LineFlip  *bool
+	Commands  *[]Command
+	Previews  *markdown.State
+}
+
+// PartsOf is the Parts of a.
+func PartsOf(a *State) Parts {
+	return Parts{
+		Root:      &a.root,
+		Cfg:       a.cfg,
+		Focus:     &a.focus,
+		Explorer:  a.explorer,
+		Pal:       a.pal,
+		Search:    a.search,
+		Tabs:      &a.tabs,
+		Repo:      &a.repo,
+		Gd:        &a.gd,
+		Confirm:   &a.confirm,
+		Trust:     &a.trust,
+		EditKeys:  &a.editKeys,
+		Cmd:       &a.cmd,
+		Find:      &a.find,
+		LspUI:     &a.lspUI,
+		Agent:     &a.agent,
+		Proposals: &a.proposals,
+		Review:    &a.review,
+		Status:    &a.status,
+		Follow:    &a.follow,
+		LineFlip:  &a.lineFlip,
+		Commands:  &a.commands,
+		Previews:  &a.previews,
+	}
+}
+
+// SetParts puts cfg and tree in the place of the configuration and the file tree of
+// a, for the tests of the UIs; nil leaves the one there.
+func SetParts(a *State, cfg *config.Config, tree *explorer.Tree) {
+	if cfg != nil {
+		a.cfg = cfg
+	}
+	if tree != nil {
+		a.explorer = tree
+	}
+}

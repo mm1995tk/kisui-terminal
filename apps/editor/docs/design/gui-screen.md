@@ -48,7 +48,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 
 画面が作り直されたら、また `attach` を送る。shj は最初から全部を送り直す。
 
-`Space q r` は、入っている新しい版の shj に替わる（`internal/core/internal/editor/restart.go`）。shj は、開いているファイルとその順・カーソル・選択・スクロール・Markdown のプレビュー・左右の分割・フォーカス・ファイルツリーの開いたフォルダ・差分モードを JSON にして始め直しを頼み、終わる。新しい shj は、それを受けて同じ所から始め、画面には初めから全部を送る（画面にとっては、始まりと同じ）。保存していない変更か、送っていないレビューのコメントがあれば、替わらずに断る。取り消しの履歴・ファイル内検索・開いていたポップアップは引き継がない。始め直せるのは kisui-terminal の Pane の中だけなので、端末の shj には出さない（`core.RestartReported`）。
+`Space q r` は、入っている新しい版の shj に替わる（`internal/core/internal/state/restart.go`）。shj は、開いているファイルとその順・カーソル・選択・スクロール・Markdown のプレビュー・左右の分割・フォーカス・ファイルツリーの開いたフォルダ・差分モードを JSON にして始め直しを頼み、終わる。新しい shj は、それを受けて同じ所から始め、画面には初めから全部を送る（画面にとっては、始まりと同じ）。保存していない変更か、送っていないレビューのコメントがあれば、替わらずに断る。取り消しの履歴・ファイル内検索・開いていたポップアップは引き継がない。始め直せるのは kisui-terminal の Pane の中だけなので、端末の shj には出さない（`core.RestartReported`）。
 
 ## 画面の形
 
@@ -166,7 +166,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 欄
 
-ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/editor/field.go`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
+ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/state/field.go`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
 
 - 文章・補完の候補・文章の使い道は、欄を置いた App（host）が持つ。shj が持つのは、キーと画面だけ。だから、いつ終わっても、host の文章で始め直せる。
 - ファイルとプロジェクトの操作（保存・パレット・木・git・LSP・タブ）は無い。`Space` は、クリップボードの `y`・`p`・`P`・`r` だけ。

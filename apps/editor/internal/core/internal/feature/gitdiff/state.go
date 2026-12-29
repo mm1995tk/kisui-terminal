@@ -17,7 +17,7 @@ type State struct {
 	Rev     string       // revision of the left side
 	Pr      *prdata.Info // the pull request whose base is compared with (BasePR)
 	Split   bool
-	Left    bool         // the cursor is on the left side (see internal/core/internal/editor/diffleft.go)
+	Left    bool         // the cursor is on the left side (see internal/core/internal/state/diffleft.go)
 	Files   []*diff.File // in the order of the CHANGES tree
 	Rows    []TreeRow
 	ByAbs   map[string]*diff.File

@@ -146,7 +146,7 @@ type CopiedMsg struct {
 	T string `json:"t"` // copied
 }
 
-// FieldTextMsg is the text of a field (internal/core/internal/editor/field.go), each time it changes. N is
+// FieldTextMsg is the text of a field (internal/core/internal/state/field.go), each time it changes. N is
 // that of the last fieldSet or fieldStart the text has: one with an older N is
 // from before it.
 type FieldTextMsg struct {

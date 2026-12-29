@@ -4,5 +4,5 @@
 // editor runs in one of them as the TUI. See docs/design/core-and-ui.md.
 //
 // This package only names what the UIs may use of it (api_*.go); the editor
-// itself is internal/core/internal/editor.
+// itself is internal/core/internal/state.
 package core

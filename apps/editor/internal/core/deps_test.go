@@ -18,12 +18,12 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 // The layers of core, from the top (AGENTS.md, "Layers of core"):
 //
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
-//	internal/core/internal/editor   the editor itself (State): connects the parts
+//	internal/core/internal/state    the editor itself (State): connects the parts
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/external the connections to the outside
 //	internal/core/internal/base     what the others share
 //
-// editor may import all below it. feature and external may import base, and neither
+// state may import all below it. feature and external may import base, and neither
 // the other nor one another.
 
 // inCore reports whether pkg is core or lies under it. The rest of internal/ is
@@ -71,7 +71,7 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 
 // layerOf is the layer a package of core is in and its name there, with the
 // packages under it counted as the package itself (external/prhost/glabfake is
-// external, prhost). The name is "" for editor, which is one package, and the layer
+// external, prhost). The name is "" for state, which is one package, and the layer
 // is "" for core and what is in no layer.
 func layerOf(pkg string) (layer, name string) {
 	rest, ok := strings.CutPrefix(pkg, "internal/core/internal/")
@@ -92,15 +92,15 @@ func TestLayersOfCore(t *testing.T) {
 		layer, name := layerOf(pkg)
 		switch layer {
 		case "feature", "external", "base":
-		case "editor":
+		case "state":
 			if name != "" {
-				t.Errorf("%s: internal/core/internal/editor is one package", pkg)
+				t.Errorf("%s: internal/core/internal/state is one package", pkg)
 			}
 			continue // it may import every layer
 		case "":
 			continue // TestOnlyCoreImportsExternal
 		default:
-			t.Errorf("%s is in no layer: put it in internal/core/internal/editor, or under feature, external or base", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/state, or under feature, external or base", pkg)
 			continue
 		}
 		if pkg != "internal/core/internal/"+layer+"/"+name && !isTestHelper(pkg) {
@@ -123,7 +123,7 @@ func TestLayersOfCore(t *testing.T) {
 // (TestOnlyTestsImportTestHelpers).
 func TestOnlyCoreImportsExternal(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../../...") {
-		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "editor" || layer == "external" {
+		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "state" || layer == "external" {
 			continue
 		}
 		for _, imp := range imports {
@@ -244,7 +244,7 @@ func TestOnlyTestsImportTestHelpers(t *testing.T) {
 
 // Directly under internal/core there is only what gives names: api_*.go, the
 // description of the package and this test. What does something goes in
-// internal/core/internal, the editor itself in editor.
+// internal/core/internal, the editor itself in state.
 func TestCoreOnlyNames(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -252,7 +252,7 @@ func TestCoreOnlyNames(t *testing.T) {
 	}
 	for _, name := range files {
 		if !strings.HasPrefix(name, "api_") && name != "doc.go" && name != "deps_test.go" {
-			t.Errorf("internal/core/%s: only api_*.go goes directly under internal/core; put it in internal/core/internal/editor", name)
+			t.Errorf("internal/core/%s: only api_*.go goes directly under internal/core; put it in internal/core/internal/state", name)
 		}
 	}
 }
