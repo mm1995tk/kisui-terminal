@@ -6,9 +6,11 @@
 #   gomod          … go.mod（kisui と shj）。上げたら gomod2nix.toml も作り直す（AGENTS.md の「Dependencies」）
 #   cargo          … Cargo.lock（workspace の根）。根の Cargo.toml（[workspace.dependencies]）の =x.y.z の固定を書き換えて上げる
 #   npm            … package-lock.json
+#   pip            … shijimi-editor のマニュアルのサイトを作る道具（apps/editor/website/manual/requirements.txt）。
+#                    上げた版でサイトが作れるかは、PR で shijimi-editor-website.yml が確かめる
 #
 # cooldown: 出てから 7 日たった版だけを取る。乗っ取られた版は、数日のうちに見つかって取り下げられることが多い。
-# github-actions・nix・gomod は 1 本の PR にまとめる。cargo と npm は、メジャーでない更新（minor・patch）を 1 本にまとめ、
+# github-actions・nix・gomod・pip は 1 本の PR にまとめる。cargo と npm は、メジャーでない更新（minor・patch）を 1 本にまとめ、
 # メジャーは 1 つずつ出す。
 #
 # cargo と npm の ignore は、PR の CI で確かめられない依存。版の更新から外し、手で上げる（AGENTS.md の
@@ -103,3 +105,13 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /apps/editor/website/manual
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      manual:
+        patterns: ["*"]
