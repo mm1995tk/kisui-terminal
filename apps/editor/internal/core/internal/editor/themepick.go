@@ -17,7 +17,7 @@ func (a *State) setTheme(name string) bool {
 	if !ok {
 		return false
 	}
-	a.port.SetPalette(t)
+	a.out.ui.SetPalette(t)
 	return true
 }
 

@@ -278,7 +278,7 @@ func TestIDENotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	a.ide.SetServer(srv)
+	a.out.ide.SetServer(srv)
 	a.OpenFile(f)
 	if a.mentionContext() {
 		t.Error("mentioned without a client")

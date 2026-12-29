@@ -67,7 +67,7 @@ func (a *State) AskedInWindow(on bool) { a.closing.window = on }
 
 // leave ends the program and its terminal, whatever is not saved.
 func (a *State) leave() []Effect {
-	a.port.TermClose()
+	a.out.ui.TermClose()
 	return a.exit()
 }
 
@@ -75,7 +75,7 @@ func (a *State) leave() []Effect {
 func (a *State) exit() []Effect {
 	a.closing.left = true
 	a.agent.Marks.Flush() // a write of the marks file that has not run yet would be lost
-	a.port.Exit()
+	a.out.ui.Exit()
 	return nil
 }
 

@@ -28,7 +28,7 @@ func (a *State) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
-	return a.lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.out.lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
 // clientWith returns the first client for t that supports capability.
@@ -60,7 +60,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 		case lspui.SelCopied:
 			a.CopyText(o.Text)
 			a.status.Info("app.hoverselcopied", utf8.RuneCountInString(o.Text))
-			a.port.SelectionCopied()
+			a.out.ui.SelectionCopied()
 		case lspui.Insert:
 			a.insertCompletion(o)
 		case lspui.Goto:
@@ -146,7 +146,7 @@ func (a *State) attachLSP(t *Tab) {
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
-	t.lspOn.servers = a.lsp.ServersFor(t.Lang)
+	t.lspOn.servers = a.out.lsp.ServersFor(t.Lang)
 	cs, errs := a.clientsFor(t)
 	for _, err := range errs {
 		a.status.Fail(err)
@@ -161,7 +161,7 @@ func (a *State) attachLSP(t *Tab) {
 // waiting slot gets its server, and is opened on it with its text as it is
 // now.
 func (a *State) tsgoResolved(r lsp.Resolved) {
-	if !a.lsp.Found(r) {
+	if !a.out.lsp.Found(r) {
 		return
 	}
 	for _, t := range a.tabs.All() {
@@ -175,7 +175,7 @@ func (a *State) tsgoResolved(r lsp.Resolved) {
 			if !s.Waiting() {
 				continue
 			}
-			filled, c, err := a.lsp.Fill(t.Lang, t.Buf.Path, s)
+			filled, c, err := a.out.lsp.Fill(t.Lang, t.Buf.Path, s)
 			t.lspOn.servers[i] = filled
 			if err != nil {
 				a.status.Fail(err)
@@ -318,7 +318,7 @@ func (a *State) codeAction() []Effect {
 	if t == nil {
 		return nil
 	}
-	rng, diags := lspui.ActionRange(t.Buf, a.lsp.Diagnostics(t.Buf.Path))
+	rng, diags := lspui.ActionRange(t.Buf, a.out.lsp.Diagnostics(t.Buf.Path))
 	return a.lspRequest(t, "codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
@@ -369,10 +369,10 @@ func (a *State) lineOf(path string, n int) string {
 
 // diagnosticPicker lists the diagnostics of the project, file by file.
 func (a *State) diagnosticPicker() []Effect {
-	paths := slices.Sorted(maps.Keys(a.lsp.Diags))
+	paths := slices.Sorted(maps.Keys(a.out.lsp.Diags))
 	files := make([]lspui.FileDiagnostics, len(paths))
 	for i, p := range paths {
-		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.lsp.Diagnostics(p)}
+		files[i] = lspui.FileDiagnostics{Path: p, Diags: a.out.lsp.Diagnostics(p)}
 	}
 	return a.lspDid(lspui.Diagnostics(files, a.Rel))
 }
@@ -383,7 +383,7 @@ func (a *State) gotoDiagnostic(t *Tab, dir int) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.lsp.Diagnostics(t.Buf.Path), dir))
+	return a.lspDid(lspui.StepDiagnostic(t.Buf, a.out.lsp.Diagnostics(t.Buf.Path), dir))
 }
 
 // lspStatus is the running servers of the current tab as the status line shows
@@ -393,7 +393,7 @@ func (a *State) lspStatus() string {
 	if t == nil || t.Kind() != TabText || t.Lang == nil {
 		return ""
 	}
-	return a.lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.out.lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
@@ -420,7 +420,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 		}
 		var diags []lspdata.Diagnostic
 		if t != nil {
-			diags = a.lsp.Diagnostics(t.Buf.Path)
+			diags = a.out.lsp.Diagnostics(t.Buf.Path)
 		}
 		return a.lspDid(a.lspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
@@ -462,7 +462,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 }
 
 // LspEvents is where the language servers send what they have to say.
-func (a *State) LspEvents() <-chan lsp.Event { return a.lsp.Events() }
+func (a *State) LspEvents() <-chan lsp.Event { return a.out.lsp.Events() }
 
 func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	switch {
@@ -485,7 +485,7 @@ func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 		}
 		return a.openURL(e.Document)
 	case e.URI != "":
-		a.lsp.Diagnosed(e)
+		a.out.lsp.Diagnosed(e)
 	}
 	return nil
 }

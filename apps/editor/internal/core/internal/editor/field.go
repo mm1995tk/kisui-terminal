@@ -32,7 +32,6 @@ type FieldItem struct{ Label, Detail, Insert string }
 
 // fieldState is what a field has besides a core of one file.
 type fieldState struct {
-	host FieldHost
 	name string // a file name, whose ending decides the syntax
 	// asked is the last completion asked for, at the text version ver with the
 	// cursor at cur.
@@ -55,8 +54,9 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := fieldState{host: h, name: name, asked: 0, ver: -1, cur: buffer.Pos{Row: 0, Col: 0}, answered: 0, accept: false}
+	f := fieldState{name: name, asked: 0, ver: -1, cur: buffer.Pos{Row: 0, Col: 0}, answered: 0, accept: false}
 	a.embedded = &f
+	a.out.app = h
 	a.StartField("")
 	a.finishStart()
 	return a, nil
@@ -153,7 +153,7 @@ func (a *State) askField(explicit bool) {
 	f, b := a.embedded, a.CurText().Buf
 	f.asked++
 	f.ver, f.cur = b.Version, b.Cur
-	f.host.FieldComplete(f.asked, b.Text(), offsetOf(b, b.Cur), explicit)
+	a.out.app.FieldComplete(f.asked, b.Text(), offsetOf(b, b.Cur), explicit)
 }
 
 // OfferField shows the answer to the completion n: items, in their order, for the
@@ -196,7 +196,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 			return true
 		}
 		if a.fieldIdle() {
-			f.host.FieldEscaped()
+			a.out.app.FieldEscaped()
 		}
 	case "enter":
 		a.CloseCompletion() // a new line, also while the list is open

@@ -142,4 +142,4 @@ func portOrNop(p Port) Port {
 
 // SetPort sets the Port of a core made by hand: a test helper (New takes the Port already). A nil
 // Port is one that does nothing.
-func (a *State) SetPort(p Port) { a.port = portOrNop(p) }
+func (a *State) SetPort(p Port) { a.out.ui = portOrNop(p) }

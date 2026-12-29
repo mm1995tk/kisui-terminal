@@ -32,7 +32,7 @@ func TestSendContextLineSelection(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	front := a.port.(*testFront)
+	front := a.out.ui.(*testFront)
 	if a.agent.Context != nil || !front.term || a.focus != FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
 		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.agent.Context, front.term, a.focus, front.termPasted)
 	}

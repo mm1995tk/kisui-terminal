@@ -35,7 +35,7 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 		return a.onSide(func(*Tab) []Effect { return a.findInput(in) })
 	case a.focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
-		a.port.TermPaste(s)
+		a.out.ui.TermPaste(s)
 		return nil
 	case a.focus != FocusEditor:
 		return nil

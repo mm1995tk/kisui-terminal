@@ -39,7 +39,7 @@ func (a *State) openURL(url string) []Effect {
 		a.status.Fail(msg.Err("open.badurl", url))
 		return nil
 	}
-	a.port.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
+	a.out.ui.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
 	return nil
 }
 
@@ -53,7 +53,7 @@ func (a *State) copyPRURL() []Effect {
 // openPRURL opens the pull request in the browser. Over SSH, or when the
 // opener fails, it copies the URL instead and says so.
 func (a *State) openPRURL() []Effect {
-	a.port.OpenURL(URLToOpen{URL: a.gd.Pr.URL, CopyIfNot: true})
+	a.out.ui.OpenURL(URLToOpen{URL: a.gd.Pr.URL, CopyIfNot: true})
 	return nil
 }
 

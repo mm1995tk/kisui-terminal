@@ -38,7 +38,7 @@ func TestQuitAsks(t *testing.T) {
 		a := newCoreWithText(t, "x\n")
 		a.CurText().Buf.Insert("y")
 		a.focus = focus
-		f := a.port.(*testFront)
+		f := a.out.ui.(*testFront)
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
 			pressKeys(a, "ctrl+q")
 			p := popupNamed(t, a, view.PopupConfirm)
@@ -71,7 +71,7 @@ func answers(p view.Popup) []string {
 func TestAskQuitAfterQuit(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.CurText().Buf.Insert("y")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	a.Quit()
 	a.AskQuit()
 	if f.exited {
@@ -89,7 +89,7 @@ func TestQuitFromFirstScreen(t *testing.T) {
 		a := newCoreAt(t.TempDir(), "")
 		a.SetFocus(focus)
 		pressKeys(a, "space", "q", "q")
-		if !a.port.(*testFront).exited {
+		if !a.out.ui.(*testFront).exited {
 			t.Errorf("with the focus on %v, Space q q does not quit", focus)
 		}
 	}

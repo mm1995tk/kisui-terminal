@@ -47,7 +47,7 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 	}))
 	var waits int
 	for _, e := range effs {
-		if w, ok := e.(WaitLSP); ok && w.From == a.lsp.Events() {
+		if w, ok := e.(WaitLSP); ok && w.From == a.out.lsp.Events() {
 			waits++
 		}
 	}

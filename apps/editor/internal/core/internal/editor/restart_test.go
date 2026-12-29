@@ -17,7 +17,7 @@ import (
 func restarted(t *testing.T, a *State) *State {
 	t.Helper()
 	a.Update(RestartReported{On: true})
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	a.SetFocus(a.focus)
 	a.Apply(a.Restart)
 	if !f.exited || f.left == nil {
@@ -129,7 +129,7 @@ func TestRestartKeepsDiffMode(t *testing.T) {
 // What is in no file keeps the editor from ending.
 func TestRestartRefuses(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	pressKeys(a, "space", "q", "r")
 	if f.exited || f.left != nil {
 		t.Fatal("a UI that cannot start the editor again was asked to")

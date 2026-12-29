@@ -13,14 +13,14 @@ import (
 // propose puts the change of the file at path from oldText to newText to the
 // user. reply gets the answer once they decide.
 func (a *State) propose(name, path, oldText, newText string, reply chan<- ide.Reply) {
-	if a.ide.asked == nil {
-		a.ide.asked = map[proposal.ID]chan<- ide.Reply{}
+	if a.out.ide.asked == nil {
+		a.out.ide.asked = map[proposal.ID]chan<- ide.Reply{}
 	}
-	a.ide.asked[a.proposals.Add(name, path, oldText, newText)] = reply
+	a.out.ide.asked[a.proposals.Add(name, path, oldText, newText)] = reply
 }
 
 // answer answers the call that waits for the proposal id.
-func (il *IDELink) answer(id proposal.ID, r ide.Reply) {
+func (il *ideLink) answer(id proposal.ID, r ide.Reply) {
 	il.asked[id] <- r
 	delete(il.asked, id)
 }
@@ -33,24 +33,24 @@ func (a *State) decided(outcomes []proposal.Outcome) {
 		case proposal.Accepted:
 			a.status.Info("idep.accepted", a.Rel(o.Path))
 			a.explorer.RefreshIn(2) // the client writes the file after this reply
-			a.ide.answer(o.ID, ide.Saved(o.Text))
+			a.out.ide.answer(o.ID, ide.Saved(o.Text))
 		case proposal.Rejected:
 			a.status.Info("idep.rejected", a.Rel(o.Path))
-			a.ide.answer(o.ID, ide.Rejected(o.Name))
+			a.out.ide.answer(o.ID, ide.Rejected(o.Name))
 		case proposal.Closed:
 			// the call is still answered, but the user rejected nothing, so the
 			// status bar must not say so
 			a.status.Info("idep.decided", a.Rel(o.Path))
-			a.ide.answer(o.ID, ide.Rejected(o.Name))
+			a.out.ide.answer(o.ID, ide.Rejected(o.Name))
 		}
 	}
 }
 
 // cancelProposal drops the proposal whose client disconnected.
 func (a *State) cancelProposal(reply chan<- ide.Reply) {
-	for id, to := range a.ide.asked {
+	for id, to := range a.out.ide.asked {
 		if to == reply {
-			delete(a.ide.asked, id)
+			delete(a.out.ide.asked, id)
 			a.proposals.Withdraw(id)
 		}
 	}
