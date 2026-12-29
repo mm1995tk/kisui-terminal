@@ -1,7 +1,7 @@
 package config
 
 // Section is the part of config.toml that is not the core's: a UI reads its
-// own keys (theme, the terminal multiplexer, ...) from the same files. The
+// own keys (the language of its text, ...) from the same files. The
 // core does not know what a section holds. It checks the keys with its own
 // (a key that no one reads is a mistake), applies each file to the section's
 // Value in the order it applies its own, and keeps the Value in the Config

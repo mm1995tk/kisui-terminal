@@ -36,7 +36,7 @@ npm install -g shijimi-editor                                     # installs bot
 
 All of them get the latest release: the Nix commands follow the `release` branch, `go install` takes the newest tag, and npm takes the binaries published at release time. The same binaries are also attached to each [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) as `shj-<os>-<cpu>` (`shj-linux-x64`, `shj-linux-arm64` and `shj-darwin-arm64`; macOS on Intel is not supported). Unreleased changes on `main` are not included.
 
-To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`nightly` pre-release of kisui-terminal](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) as `shj-nightly-<os>-<cpu>`.
+To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), and uses its own socket directory. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`nightly` pre-release of kisui-terminal](https://github.com/mm1995tk/kisui-terminal/releases/tag/nightly) as `shj-nightly-<os>-<cpu>`.
 
 ```sh
 nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
@@ -187,16 +187,6 @@ Import the flake's `homeManagerModules.default`. `settings` is written to `~/.co
     };
   };
 }
-```
-
-With herdr, `programs.shijimi-editor.herdr.enable = true` makes `programs.shijimi-editor.herdr.keysCommand` a list for herdr's `[[keys.command]]` that runs `shj exec ':sh hide'` (hide the pane) on `herdr.hideKey` (default `prefix+t`). shijimi-editor does not write herdr's `config.toml`; put the list into your own herdr config. It is an empty list while `herdr.enable` is `false`.
-
-```nix
-programs.shijimi-editor.herdr.enable = true;
-xdg.configFile."herdr/config.toml".source = toml.generate "herdr-config.toml" {
-  # ...your herdr settings...
-  keys.command = config.programs.shijimi-editor.herdr.keysCommand;
-};
 ```
 
 ### Markdown preview and mermaid
@@ -420,26 +410,6 @@ When the first argument is `diff` / `exec` / `point` / `tour` / `mark` / `skill`
 `shj skill install [destination]` writes a skill (`SKILL.md`) that describes how to use this command. Without a destination it writes to `~/.claude/skills/shijimi/`.
 
 > `shj open` and `shj status` were removed and replaced by the IDE integration (`openFile` / `getOpenEditors` / `getCurrentSelection`).
-
-### Inside a terminal multiplexer
-
-When shijimi runs in a terminal multiplexer, `[experimental]` `multiplexer` is `true` in `config.toml` (the default is `true` in the nightly build and `false` in the stable build; the old key `herdr` is read as the same key) and the multiplexer is supported, ``Ctrl+` ``, `Space t`, `:sh`, `:sh <command>`, `:run` and `:!` use a pane of the multiplexer instead of the terminal panel. The multiplexer then detects the state of the agents run in the pane, notifies you and restores them.
-
-Which multiplexer is used is set by `multiplexer` in `[terminal]`: `"auto"` (default), `"herdr"`, `"tmux"`, `"zellij"`, `"cmux"` or `"none"`. `"auto"` follows the parent processes of shijimi and takes the first multiplexer it finds, that is the innermost one when several are nested (for example tmux inside herdr); with none, or in a terminal of kisui-terminal, the terminal panel is used. `"none"` always uses the terminal panel. herdr, tmux, zellij, and cmux (macOS only) are supported. Without a supported multiplexer, or with `multiplexer = false`, the terminal panel is used as before.
-
-The rest of this section describes [herdr](https://herdr.dev) (`HERDR_ENV=1`); tmux is described at the end.
-
-- The first time, a pane is created right below shijimi's pane (`herdr pane split`) in the workspace root, with `SHIJIMI_SOCKET` and the IDE integration variables, and gets focus. The next time, the same pane is shown again; when it has ended, a new one is created. Pressing the key again hides it (zooms shijimi's pane), and `shj exec ":sh hide"` in the pane does the same. The key moves focus to the pane when it is shown; to come back, use herdr's key (`Ctrl+B` `k` by default).
-- `:sh <command>` runs the command in the pane. `Space a` pastes the context into the pane without Enter (`at_mentioned` is unchanged while the IDE integration is connected).
-- The pane ends with `exit` or herdr's `Ctrl+B x`, and shijimi closes the pane it created when it quits.
-- The screen, scrolling, copying with the mouse and OSC 52 of the pane are herdr's, and shijimi's own keys (`Ctrl+Q`, ``Ctrl+` ``) do not work in it.
-
-tmux 3.1 or later (`TMUX` set) works the same way. The pane is created with `tmux split-window -v -l 30%` below shijimi's pane (the one in `TMUX_PANE`), with the variables passed by `-e`; it is hidden and shown again by zooming shijimi's pane (`resize-pane -Z`), text is sent with `send-keys`, and the pane is closed with `kill-pane` when shijimi quits. To go back from the pane, use tmux's own keys (prefix, then an arrow key). shijimi does not set up tmux keys.
-
-zellij 0.44 or later (`ZELLIJ` set; checked with 0.45.1) works the same way. The pane is created with `zellij action new-pane --direction down` below shijimi's pane, starting the shell through `env` to pass the variables, and gets focus (`focus-pane-id`). It is hidden and shown again with `toggle-fullscreen` on shijimi's pane, text is sent with `write-chars` (a command line) or `paste` (the context), and the pane is closed with `close-pane` when shijimi quits. Every action names the pane by `--pane-id`, so it works wherever the focus is. zellij has no way to set the size of a tiled pane, so the new pane takes half of the height (not 30%). To go back from the pane, use zellij's own keys (`Alt+Up` by default, or `Ctrl+P` then an arrow key). shijimi does not set up zellij keys or layouts.
-
-cmux (macOS only; `CMUX_WORKSPACE_ID` and `CMUX_SURFACE_ID` set) also works, with these differences. The pane (a cmux "surface") is created below shijimi's surface with `cmux new-split down --surface <the surface of shijimi> --focus true --command ...`. `new-split` has neither a working directory nor an environment option, so the command that cmux types into the new pane's shell is `cd <root> && exec env <variables> <shell>`, which you can see in the pane. Text is sent with `cmux paste` (and `cmux send-key enter` for a command that is run), and the pane is closed with `cmux close-surface` when shijimi quits. cmux has no zoom, so hiding the pane only moves the focus back to shijimi's surface; the pane stays on the screen, and the next ``Ctrl+` `` moves the focus to it again. To go back to shijimi yourself, use cmux's keys for moving between panes. It is not chosen on Linux. The cmux commands were written from its CLI documentation and source and have not been tried in a real cmux yet.
-
 
 ## Editing the manual and the home page
 

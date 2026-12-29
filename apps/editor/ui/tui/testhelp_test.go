@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
-	tuicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -412,6 +411,6 @@ func mustNew(dir, file string) *App {
 func testBuild() core.Build {
 	return core.Build{
 		Version: "dev",
-		Config:  core.ConfigOptions{Sections: []core.ConfigSection{uicfg.Section, tuicfg.Section(false)}, DirSuffix: "", NoProject: false},
+		Config:  core.ConfigOptions{Sections: []core.ConfigSection{uicfg.Section}, DirSuffix: "", NoProject: false},
 	}
 }

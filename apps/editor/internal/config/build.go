@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/i18n"
 )
@@ -22,12 +21,11 @@ func Build() core.Build {
 }
 
 // ConfigOptions is what the configuration is told about this build: the
-// directory, and the settings of the UIs (with the keys of kisui-terminal,
-// which reads the same file; all are accepted in every file).
+// directory, and the settings the UIs share.
 func ConfigOptions() core.ConfigOptions {
 	return core.ConfigOptions{
 		DirSuffix: buildinfo.Suffix(),
-		Sections:  []core.ConfigSection{Section, tui.Section(buildinfo.IsNightly())},
+		Sections:  []core.ConfigSection{Section},
 		NoProject: false,
 	}
 }

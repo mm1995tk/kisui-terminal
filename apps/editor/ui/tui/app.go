@@ -26,7 +26,6 @@ type App struct {
 	term        *termpanel.Panel
 	cardFrom    pointerCard  // the review card the pointer opened, and where
 	toast       copiedToast  // the "Copied" notice (toast.go)
-	mux         muxPane      // the multiplexer pane that replaces term inside a multiplexer
 	areas       areaSizes    // which areas are shown and the sizes the user picked (resize.go)
 	ptr         pointerState // what the pointer is doing (inputtea.go)
 	askReleases bool         // key releases were asked for in the last View
@@ -64,15 +63,6 @@ func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (
 		h:        0,
 		cardFrom: pointerCard{card: nil, x: 0, y: 0},
 		toast:    copiedToast{seq: 0, on: false},
-		mux: muxPane{
-			b:          nil,
-			resolved:   false,
-			cfg:        nil,
-			id:         "",
-			visible:    false,
-			newBackend: nil,
-			parents:    nil,
-		},
 		ptr: pointerState{
 			capture:    0,
 			lastClick:  click{x: 0, y: 0, at: time.Time{}},
@@ -105,5 +95,4 @@ func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (
 // terminal's way; call after the program exits.
 func (a *App) Close() {
 	a.core.Close()
-	a.muxClose()
 }

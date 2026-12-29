@@ -69,7 +69,7 @@
 次のものが間違いです。
 
 - TOML の書き方の間違い。
-- 型の違い（数を書くところに文字を書いた、など）と、使えない値（`ui-language`、`[terminal]` の `multiplexer`、0 以下の `timeout`）。値が決まっている項目では、新しい版で足された値も、この版では使えないので止まります（メッセージに「値が正しくないか、この版の shijimi-editor では使えない値です」と出ます）。
+- 型の違い（数を書くところに文字を書いた、など）と、使えない値（`ui-language`、0 以下の `timeout`）。値が決まっている項目では、新しい版で足された値も、この版では使えないので止まります（メッセージに「値が正しくないか、この版の shijimi-editor では使えない値です」と出ます）。
 - プロジェクトの `.shijimi-editor/config.toml`・`config.local.toml` に書いた `[keys]`・`[pr]` と、プロジェクトの `.shijimi-editor/` のどのファイルかに書いた、エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）。これらはユーザー自身のフォルダからだけ読みます。
 
 以前のバージョンは、これらの間違いを黙って無視していました。更新したあと、今まで起動できたファイルで起動しなくなることがあります。出たメッセージの場所を直してください。
@@ -82,6 +82,8 @@
 
 `keymap` はかつての設定項目です（`"vscode"` で VS Code 風の操作にできました）。VS Code 風の操作は廃止したので、`config.toml` に `keymap` が残っていても、この警告を出して今までどおり起動します。
 
+`[terminal]` の `multiplexer` と `[experimental]` も同じです。かつて、ターミナル系のコマンドに tmux・zellij・herdr・cmux のペインを使わせる設定でした。今はいつもターミナルパネルを使います。
+
 - `shj` は、起動したときと `Space o r` のあとに、無視した最初の項目（ファイルの場所と行つき）をステータス行に出します。
 - kisui-terminal の設定（`[server]`・`[gui]`。`[[gui.machines]]` など）は、これらのファイルからは読みません。kisui-terminal は自分の設定ファイル `~/.config/kisui-terminal/config.toml`（nightly 版は `~/.config/kisui-terminal-nightly/config.toml`）を持っています。そちらへ移してください（kisui-terminal の README）。ここに残っているこれらの項目は、ほかの項目と同じく無視し、`shj` は最初の 1 つをステータス行に出します。
 
@@ -92,25 +94,6 @@
 ## nightly 版
 
 `shj-nightly`（[インストール](install.ja.md)）は `~/.config/shijimi-editor/` の代わりに `~/.config/shijimi-editor-nightly/` を読むので、2 つの版で設定を分けられます。`~/.config/shijimi-editor-nightly/` が無い間は、代わりに `~/.config/shijimi-editor/` を読みます。nightly 版だけの設定にしたくなったら、ディレクトリを作ってください。プロジェクトの `.shijimi-editor/` は両方で同じです。
-
-`[experimental]` には、リリースの前に試している途中の機能を置きます。キーの既定値は nightly 版では `true`、安定版では `false` です。キーは次のとおりです。
-
-| キー | 意味 |
-| --- | --- |
-| `multiplexer` | ターミナルマルチプレクサの中で、ターミナルパネルの代わりにそのペインを使う。どれを使うかは `[terminal]` の `multiplexer`（[ターミナル](terminal.ja.md#ターミナルマルチプレクサの中で)）。古い名前 `herdr` も同じキーとして読む |
-
-`[terminal]` の `multiplexer` は、`[experimental]` の `multiplexer` が有効なときに、どのマルチプレクサのペインを使うかを選びます。
-
-| 値 | 意味 |
-| --- | --- |
-| `"auto"`（既定） | shijimi が動いているマルチプレクサのうち一番内側のもの。shijimi の親プロセスをたどり、最初に見つかったマルチプレクサを使う。無いときと、kisui-terminal のターミナルの中では、ターミナルパネル |
-| `"herdr"` | herdr（`HERDR_ENV=1` が必要） |
-| `"tmux"` | tmux 3.1 以降（`TMUX` が必要） |
-| `"zellij"` | zellij 0.44 以降（`ZELLIJ` が必要） |
-| `"cmux"` | macOS の cmux（`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` が必要）。ペインは隠せない |
-| `"none"` | マルチプレクサの中でも、いつもターミナルパネルを使う |
-
-名前を書いたときも、`"auto"` と同じように親プロセスをたどり、shijimi がそのマルチプレクサの中で動いているときだけ使います。kisui-terminal を起動した所のマルチプレクサは、環境変数が残っていても使いません。
 
 ## config.toml の例
 
@@ -137,9 +120,6 @@ timeout = 1000            # ミリ秒
 [search]
 exclude = ["*.lock", "dist/**"]
 include = []
-
-[terminal]
-multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "none"
 
 
 # ~/.config/shijimi-editor/config.toml だけで有効
