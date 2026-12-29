@@ -6,7 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kittyproto"
 )
 
 // ImageOf looks up the image of a blob (core.PaneImage.Blob); nil when it
@@ -40,7 +40,7 @@ func ImageBody(v *core.ImageView, w, h int) []string {
 	}
 	// The cells under a transparent image show the editor background.
 	bg := fmt.Sprintf("\x1b[48;2;%sm", rgbParams(theme.CEditorBg))
-	for _, line := range kitty.Placeholders(v.Id, cols, rows) {
+	for _, line := range kittyproto.Placeholders(v.Id, cols, rows) {
 		if len(out) >= h {
 			break
 		}

@@ -9,7 +9,7 @@ import (
 	"golang.org/x/image/draw"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kitty"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/kittyproto"
 )
 
 // The pixels of an image go to the terminal with the Kitty graphics protocol,
@@ -18,7 +18,7 @@ import (
 // (core.ImageView) and what limit a picture has (core.LimitImageCells).
 
 func init() {
-	core.LimitImageCells(kitty.MaxCells)
+	core.LimitImageCells(kittyproto.MaxCells)
 }
 
 // sentImage is the placement of an image the terminal holds.
@@ -58,14 +58,14 @@ func sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
 	if err := encoder.Encode(&buf, img); err != nil {
 		return
 	}
-	graphics = append(graphics, kitty.Transmit(v.Id, buf.Bytes(), cols, rows))
+	graphics = append(graphics, kittyproto.Transmit(v.Id, buf.Bytes(), cols, rows))
 	sent[v.Id] = want
 }
 
 // ImageClosed (core.Port) frees in the terminal the image id, which is not shown any more.
 func (a *App) ImageClosed(id uint32) {
 	if _, ok := sent[id]; ok {
-		graphics = append(graphics, kitty.Delete(id))
+		graphics = append(graphics, kittyproto.Delete(id))
 		delete(sent, id)
 	}
 }
