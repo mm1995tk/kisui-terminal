@@ -67,7 +67,7 @@ type State struct {
 	snip    snippet.State // the snippet of a completion being filled in
 	agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
 	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
-	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (fitCursor)
 
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)

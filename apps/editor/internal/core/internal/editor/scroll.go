@@ -14,10 +14,10 @@ import (
 // FollowCursor makes the next frame scroll to the cursor.
 func (a *State) FollowCursor() { a.follow = true }
 
-// FitCursor scrolls t, the current text tab, to the cursor if something asked
+// fitCursor scrolls t, the current text tab, to the cursor if something asked
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
 // editH are the cells of its text.
-func (a *State) FitCursor(t *Tab, editW, editH int) {
+func (a *State) fitCursor(t *Tab, editW, editH int) {
 	if dv := a.DiffFor(t); dv != nil {
 		dv.DropStaleSub(t.Buf.ScrollRow)
 	}

@@ -451,17 +451,17 @@ func TestCardPopup(t *testing.T) {
 	if text.View.Top != last || len(text.Lines) != rows || text.Lines[0].No != last {
 		t.Errorf("view = %+v, %d lines (scroll is clamped to the last page)", text.View, len(text.Lines))
 	}
-	// making the popup keeps the scroll as it was, past the end; FitPopups brings
+	// making the popup keeps the scroll as it was, past the end; fitPopups brings
 	// it back, so that one row up is seen at once
 	top := func() int { return popupText(t, popupNamed(t, a, view.PopupCard)).View.Top }
 	a.review.Card.ScrollBy(-1)
 	if top() != last {
 		t.Errorf("making the popup changed the scroll: one row up shows row %d", top())
 	}
-	a.FitPopups(r)
+	a.fitPopups(r)
 	a.review.Card.ScrollBy(-1)
 	if top() != last-1 {
-		t.Errorf("one row up after FitPopups shows row %d, want %d", top(), last-1)
+		t.Errorf("one row up after fitPopups shows row %d, want %d", top(), last-1)
 	}
 	if !strings.HasPrefix(p.Hint, " rv.hint.reply1") {
 		t.Errorf("hint = %q", p.Hint)

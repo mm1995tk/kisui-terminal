@@ -36,9 +36,9 @@ func (a *State) ExplorerH() int {
 	return a.BodyH()
 }
 
-// FitSide keeps the file tree's selection on screen, and fits the list of
+// fitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
-func (a *State) FitSide(bodyH int) {
+func (a *State) fitSide(bodyH int) {
 	a.explorer.EnsureVisible(a.ExplorerH() - 1)
 	if a.gd.On {
 		a.gd.Fit(bodyH - a.ExplorerH() - 1)

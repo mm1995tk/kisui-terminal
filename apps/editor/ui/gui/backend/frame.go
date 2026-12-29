@@ -80,11 +80,11 @@ func (s *Session) frame() []byte {
 func (s *Session) fit() core.Room {
 	c := s.core
 	room, side := s.measure()
-	s.fitTab(c.Cur(), side, &room.Main)
+	c.Fit(room)
+	s.holdRows(c.Cur(), side, &room.Main)
 	if room.Split {
-		s.fitTab(c.OtherTab(), 1-side, &room.Other)
+		s.holdRows(c.OtherTab(), 1-side, &room.Other)
 	}
-	c.FitPopups(room)
 	return room
 }
 
@@ -162,20 +162,13 @@ func (s *Session) paneRoom(t *core.Tab, w int) core.PaneRoom {
 	}
 }
 
-// fitTab makes the diff and the preview of t, the tab in the pane side, follows
-// its cursor, and says in r which rows the window holds.
-func (s *Session) fitTab(t *core.Tab, side int, r *core.PaneRoom) {
+// holdRows says in r, the room of the pane side, which rows of its tab t the window
+// holds.
+func (s *Session) holdRows(t *core.Tab, side int, r *core.PaneRoom) {
 	if !t.IsText() {
 		return
 	}
 	c := s.core
-	c.DiffFor(t)
-	if r.PreviewCols > 0 {
-		c.FitPreview(t, r.PreviewCols)
-	}
-	if t == c.CurText() {
-		c.FitCursor(t, r.Cols, r.Rows)
-	}
 	if r.Cols > 0 {
 		r.Hold = s.hold(keyOfText(side, partText), t.Path(), c.TextTop(t), r.Rows)
 	}

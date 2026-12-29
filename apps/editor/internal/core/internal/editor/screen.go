@@ -54,6 +54,51 @@ type Room struct {
 	Whole    bool     // the trees have all their nodes, for a UI that scrolls them by itself
 }
 
+// Fit brings what depends on the room r and on what is open up to date for the frame
+// about to be drawn: the diffs and the Markdown previews of the panes, the scrolls,
+// and the popups. A UI calls it once before Screen and Popups, which only read the
+// state.
+func (a *State) Fit(r Room) {
+	a.fitPane(a.Cur(), r.Main)
+	if r.Split {
+		a.fitPane(a.OtherTab(), r.Other)
+	}
+	if !r.Whole { // a UI that scrolls by itself keeps these where they are
+		if !a.FocusIn(FocusEditor) {
+			a.keepCursorIn(a.Cur(), r.Main)
+		}
+		if r.Split {
+			a.keepCursorIn(a.OtherTab(), r.Other)
+		}
+	}
+	if t := a.CurText(); t != nil {
+		a.fitCursor(t, r.Main.Cols, r.Main.Rows)
+	}
+	if !r.Whole && a.SideShown() {
+		a.fitSide(r.SideRows)
+	}
+	a.fitPopups(r)
+}
+
+// fitPane makes the diff and the preview of t for the pane it is in.
+func (a *State) fitPane(t *Tab, r PaneRoom) {
+	if !t.IsText() {
+		return
+	}
+	a.DiffFor(t)
+	if r.PreviewCols > 0 {
+		a.FitPreview(t, r.PreviewCols)
+	}
+}
+
+// keepCursorIn scrolls t, which is not being edited, to its cursor: the width of its
+// pane can have changed under it.
+func (a *State) keepCursorIn(t *Tab, r PaneRoom) {
+	if t.IsText() && !a.FullPreview(t) {
+		EnsureCursorVisible(t.Buf, r.Cols, r.Rows)
+	}
+}
+
 // Screen is what is on the screen now, except the popups over it and the
 // terminal panel, which is the UI's own.
 func (a *State) Screen(r Room) view.Screen {
