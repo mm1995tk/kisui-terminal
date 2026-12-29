@@ -81,7 +81,7 @@ func (a *State) Restart() []Effect {
 		a.status.Fail(err)
 		return nil
 	}
-	a.port.Restart(left)
+	a.out.ui.Restart(left)
 	return a.leave()
 }
 

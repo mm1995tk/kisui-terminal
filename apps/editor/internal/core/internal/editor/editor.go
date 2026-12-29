@@ -219,7 +219,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		Relative:     a.relativeLineNumbers(),
 		IndentGuides: a.cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
-		diags:        a.lsp.Diagnostics(t.Buf.Path),
+		diags:        a.out.lsp.Diagnostics(t.Buf.Path),
 		extras:       extras,
 		point:        point,
 		marks:        a.marksOn(t),

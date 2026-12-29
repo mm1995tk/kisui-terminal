@@ -119,13 +119,13 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, "")
-	a.lsp.Launch = lsptest.Start(map[string]any{
+	a.out.lsp.Launch = lsptest.Start(map[string]any{
 		"completionProvider":      map[string]any{},
 		"definitionProvider":      true,
 		"codeActionProvider":      map[string]any{"resolveProvider": true},
 		"workspaceSymbolProvider": true,
 	}, answer)
-	t.Cleanup(a.lsp.StopAll)
+	t.Cleanup(a.out.lsp.StopAll)
 	resized(a, 100, 30)
 	if !a.OpenFile(f) {
 		t.Fatal("a.go did not open")
@@ -268,7 +268,7 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	a.focus = FocusEditor
 	path := a.CurText().Buf.Path
 	at := lspdata.Position{Line: 1, Character: 1}
-	a.lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
+	a.out.lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
 		Range:           lspdata.Range{Start: at, End: at},
 		Severity:        2,
 		Message:         "hm",

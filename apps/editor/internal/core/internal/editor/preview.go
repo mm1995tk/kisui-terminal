@@ -35,11 +35,11 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 		case markdown.Load:
 			effs = append(effs, async(func() Event { return MdImageDoneMsg(o.Run()) })...)
 		case markdown.Closed:
-			a.port.ImageClosed(o.ID)
+			a.out.ui.ImageClosed(o.ID)
 		case markdown.Copied:
 			a.CopyText(o.Text)
 			a.status.Info("preview.selcopied", utf8.RuneCountInString(o.Text))
-			a.port.SelectionCopied()
+			a.out.ui.SelectionCopied()
 		}
 	}
 	return effs

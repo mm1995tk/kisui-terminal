@@ -192,7 +192,7 @@ func (a *State) statusDiagnostics() (errs, warns int) {
 	if t == nil {
 		return 0, 0
 	}
-	for _, d := range a.lsp.Diagnostics(t.Buf.Path) {
+	for _, d := range a.out.lsp.Diagnostics(t.Buf.Path) {
 		switch lspdata.SeverityOf(d.Severity) {
 		case lspdata.SeverityError:
 			errs++

@@ -201,7 +201,7 @@ func (a *State) release(t *Tab) {
 		a.detachLSP(t)
 	}
 	if t.Image() != nil {
-		a.port.ImageClosed(t.Image().Id)
+		a.out.ui.ImageClosed(t.Image().Id)
 	}
 	if t.Kind() == TabText {
 		t.Buf.Release()

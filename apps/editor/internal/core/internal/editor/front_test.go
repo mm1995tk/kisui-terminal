@@ -113,7 +113,7 @@ func (f *testFront) push() {
 
 // resized is a window of w x h cells: the core is told the sizes as an Input.
 func resized(a *State, w, h int) {
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	f.w, f.h = w, h
 	a.Update(f.sizes())
 }

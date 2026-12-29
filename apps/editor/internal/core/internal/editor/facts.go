@@ -33,7 +33,7 @@ func (a *State) Focus() Focus { return a.focus }
 func (a *State) FollowsPointer() bool { return a.cfg.Editor.MouseHover }
 
 // SetIDE hands the editor the Claude Code IDE server it answers.
-func (a *State) SetIDE(s *ide.Server) { a.ide.SetServer(s) }
+func (a *State) SetIDE(s *ide.Server) { a.out.ide.SetServer(s) }
 
 // ---- the status line ----
 

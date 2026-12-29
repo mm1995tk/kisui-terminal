@@ -163,7 +163,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		} else {
 			a.status.Info("resize.hint")
 		}
-		a.port.ResizeKey(key)
+		a.out.ui.ResizeKey(key)
 		return nil
 	}
 	if a.review.Card != nil {
@@ -220,7 +220,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "ctrl+`":
 			return a.ToggleTerm()
 		}
-		a.port.TermKey(in)
+		a.out.ui.TermKey(in)
 		return nil
 	}
 

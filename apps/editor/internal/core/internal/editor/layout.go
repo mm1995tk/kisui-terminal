@@ -57,13 +57,13 @@ func (a *State) InResizeMode() bool { return a.layout.ResizeMode }
 
 // SetSide shows or hides the sidebar. The core goes on as if it were done;
 // the UI's Layout confirms it.
-func (a *State) SetSide(on bool) { a.layout.SideShown = on; a.port.ShowSide(on) }
+func (a *State) SetSide(on bool) { a.layout.SideShown = on; a.out.ui.ShowSide(on) }
 
 // SetTerm shows or hides the terminal panel.
-func (a *State) SetTerm(on bool) { a.layout.TermShown = on; a.port.ShowTerm(on) }
+func (a *State) SetTerm(on bool) { a.layout.TermShown = on; a.out.ui.ShowTerm(on) }
 
 // DragBorder starts a drag of the border r with the pointer.
-func (a *State) DragBorder(r ResizeTarget) { a.port.DragBorder(r) }
+func (a *State) DragBorder(r ResizeTarget) { a.out.ui.DragBorder(r) }
 
 // StartResize starts moving the borders with the keys.
 func (a *State) StartResize() []Effect {
@@ -71,14 +71,14 @@ func (a *State) StartResize() []Effect {
 	a.lspUI.Hover.Close()
 	a.layout.ResizeMode = true
 	a.status.Info("resize.hint")
-	a.port.StartResize()
+	a.out.ui.StartResize()
 	return nil
 }
 
 // ResetPanes puts the borders back where they start.
 func (a *State) ResetPanes() {
 	a.layout.ExplorerShare = 0
-	a.port.ResetPanes()
+	a.out.ui.ResetPanes()
 }
 
 // EditorBorder is the border inside the pane with the focus: the one between the
@@ -124,7 +124,7 @@ func (a *State) ToggleTerm() []Effect {
 		return nil
 	}
 	if a.TermInPane() {
-		a.port.TermToggle()
+		a.out.ui.TermToggle()
 		return nil
 	}
 	if a.TermShown() && a.focus == FocusTerminal {

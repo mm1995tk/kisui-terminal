@@ -19,7 +19,7 @@ func (a *State) SetFocus(f Focus) []Effect {
 		a.keyHelp = AreaNone // the list belongs to the place that had the focus
 	}
 	a.focus = f
-	a.port.TermFocus(f == FocusTerminal)
+	a.out.ui.TermFocus(f == FocusTerminal)
 	return nil
 }
 

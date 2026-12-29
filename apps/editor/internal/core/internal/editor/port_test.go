@@ -14,7 +14,7 @@ import (
 // The core hands a copy and a URL to its Port; it does not touch this machine.
 func TestPortGetsClipboardAndURL(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	bin := t.TempDir()
 	for _, name := range []string{"xdg-open", "open"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n: > \"$0.ran\"\n"), 0o755); err != nil {
@@ -58,7 +58,7 @@ func TestOpenURLResult(t *testing.T) {
 // Quit goes to the Port, with no Effect.
 func TestExitGoesToPort(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	if effs := a.Quit(); len(effs) != 0 || !f.exited {
 		t.Fatalf("effects %#v exited %v", effs, f.exited)
 	}
@@ -82,7 +82,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	const url = "https://github.com/o/r/pull/7"
 	for name, err := range map[string]error{"remote": RemoteSessionError{}, "other": errors.New("boom")} {
 		a := newCoreWithText(t, "x\n")
-		f := a.port.(*testFront)
+		f := a.out.ui.(*testFront)
 		info := prdata.Info{
 			URL:         url,
 			ID:          "",
@@ -127,7 +127,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.gd.Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
 	if a.editKeys.Register != "" || !a.status.Err {
 		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register, a.status.Err)
@@ -141,7 +141,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 // The terminal panel is the UI's: the core only says what it wants of it.
 func TestTerminalGoesToPort(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	a.SetFocus(FocusTerminal)
 	if !f.termFocused {
 		t.Fatal("the terminal was not given the keys")
@@ -164,7 +164,7 @@ func TestTerminalGoesToPort(t *testing.T) {
 // feeds it itself: the core keeps neither the panel nor the terminal focus.
 func TestTerminalInPane(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	f := a.port.(*testFront)
+	f := a.out.ui.(*testFront)
 	f.inPane = true
 	f.push()
 
@@ -199,7 +199,7 @@ func TestTerminalInPane(t *testing.T) {
 func TestOpenURLRejectsBadURL(t *testing.T) {
 	for _, bad := range []string{"ftp://x", "foo https://x", "--version https://x", "https://x https://y"} {
 		a := newCoreWithText(t, "x\n")
-		f := a.port.(*testFront)
+		f := a.out.ui.(*testFront)
 		a.openURL(bad)
 		if len(f.urls) != 0 || !a.status.Err {
 			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Err)

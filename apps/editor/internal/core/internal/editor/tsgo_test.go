@@ -74,9 +74,9 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 
 // install makes a use f.
 func (f *fakeLSP) install(t *testing.T, a *State) {
-	a.lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
-	a.lsp.Launch = f.start
-	t.Cleanup(a.lsp.StopAll)
+	a.out.lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
+	a.out.lsp.Launch = f.start
+	t.Cleanup(a.out.lsp.StopAll)
 }
 
 func (f *fakeLSP) lookPath(name string) (string, error) {
@@ -322,7 +322,7 @@ func resolve(t *testing.T, a *State) {
 	timeout := time.After(5 * time.Second)
 	for {
 		select {
-		case ev := <-a.lsp.Events():
+		case ev := <-a.out.lsp.Events():
 			if ev.Resolved != nil {
 				a.handleLSPEvent(ev)
 				return
@@ -686,7 +686,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		second.reply <- oldTSC
 		// the first answer (if it came at all) is still in the queue
 		for {
-			ev := <-a.lsp.Events()
+			ev := <-a.out.lsp.Events()
 			if ev.Resolved == nil {
 				continue
 			}

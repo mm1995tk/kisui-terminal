@@ -173,7 +173,7 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 	a.CurText().Buf.Insert("x")
 	a.OpenFile(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
-	if r.OK || a.yesNo() != nil || a.port.(*testFront).exited {
+	if r.OK || a.yesNo() != nil || a.out.ui.(*testFront).exited {
 		t.Errorf("answer %+v, asked %v", r, a.yesNo())
 	}
 }

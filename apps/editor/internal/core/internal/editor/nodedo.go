@@ -80,7 +80,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 			break
 		}
 		a.status.Clear() // why the last one was refused; what refuses this one comes back
-		a.port.TermCd(n.Path)
+		a.out.ui.TermCd(n.Path)
 	}
 	return effs
 }

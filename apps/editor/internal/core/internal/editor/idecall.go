@@ -20,10 +20,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/port/ide"
 )
 
-// IDELink is the editor's side of the Claude Code IDE integration: the server
+// ideLink is the editor's side of the Claude Code IDE integration: the server
 // cmd made, the selection last reported, and the calls that wait for the user's
 // decision on a proposal.
-type IDELink struct {
+type ideLink struct {
 	server *ide.Server
 	sel    ide.SelectionTracker
 	asked  map[proposal.ID]chan<- ide.Reply // who gets the answer to each proposal waiting (State.proposals)
@@ -31,7 +31,7 @@ type IDELink struct {
 
 // SetServer attaches the MCP server cmd made for the program, so the
 // editor can push events.
-func (il *IDELink) SetServer(s *ide.Server) { il.server = s }
+func (il *ideLink) SetServer(s *ide.Server) { il.server = s }
 
 // IDEEnvKeys are the environment variables that point a Claude Code at the
 // IDE server; a terminal started for a shell clears them.
@@ -101,15 +101,15 @@ func (a *State) currentSelection() (ide.Selection, bool) {
 // NotifySelection pushes selection_changed when the cursor or selection of
 // the active file moved since the last push.
 func (a *State) NotifySelection() {
-	if a.ide.server == nil || !a.ide.server.Connected() {
+	if a.out.ide.server == nil || !a.out.ide.server.Connected() {
 		return
 	}
 	sel, ok := a.currentSelection()
 	if !ok {
 		return
 	}
-	if a.ide.sel.Observe(sel) {
-		a.ide.server.Notify("selection_changed", sel)
+	if a.out.ide.sel.Observe(sel) {
+		a.out.ide.server.Notify("selection_changed", sel)
 	}
 }
 
@@ -117,7 +117,7 @@ func (a *State) NotifySelection() {
 // cursor line) so it can refer to it; it returns false when no agent is
 // connected.
 func (a *State) mentionContext() bool {
-	if a.ide.server == nil || !a.ide.server.Connected() {
+	if a.out.ide.server == nil || !a.out.ide.server.Connected() {
 		return false
 	}
 	sel, ok := a.currentSelection()
@@ -125,7 +125,7 @@ func (a *State) mentionContext() bool {
 		return false
 	}
 	start, end := sel.MentionRange()
-	a.ide.server.Notify("at_mentioned", map[string]any{
+	a.out.ide.server.Notify("at_mentioned", map[string]any{
 		"filePath":  sel.FilePath,
 		"lineStart": start,
 		"lineEnd":   end,
@@ -149,7 +149,7 @@ var lspSeverity = map[lspdata.Severity]string{
 }
 
 // handleIDE runs an IDE tool call. An answer that is ready goes out as a
-// ReplyIDE Effect; openDiff keeps the channel (IDELink.asked) and answers
+// ReplyIDE Effect; openDiff keeps the channel (ideLink.asked) and answers
 // when the user decides.
 func (a *State) handleIDE(m IDECall) []Effect {
 	res, cmd, pending := a.ideCall(m)
@@ -189,7 +189,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 			return ok(map[string]any{"success": true, "text": sel.Text, "filePath": sel.FilePath,
 				"fileUrl": sel.FileURL, "selection": sel.Selection})
 		}
-		if last := a.ide.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
+		if last := a.out.ide.sel.Last(); m.Tool == "getLatestSelection" && last != nil {
 			return ok(map[string]any{"success": true, "text": last.Text, "filePath": last.FilePath,
 				"fileUrl": last.FileURL, "selection": last.Selection})
 		}
@@ -219,7 +219,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if args.URI != "" {
 			paths = []string{a.ideFile(args.URI)}
 		} else {
-			for p := range a.lsp.Diags {
+			for p := range a.out.lsp.Diags {
 				paths = append(paths, p)
 			}
 			slices.Sort(paths)
@@ -227,7 +227,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		out := []map[string]any{}
 		for _, p := range paths {
 			ds := []map[string]any{}
-			for _, d := range a.lsp.Diagnostics(p) {
+			for _, d := range a.out.lsp.Diagnostics(p) {
 				ds = append(ds, map[string]any{
 					"message": d.Message, "severity": lspSeverity[lspdata.SeverityOf(d.Severity)], "source": d.Source,
 					"range": map[string]any{

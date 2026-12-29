@@ -218,10 +218,10 @@ func (a *State) ExecCommand(line string) []Effect {
 			a.SetTerm(true)
 			a.SetFocus(FocusTerminal)
 		} else if arg == "hide" {
-			a.port.ShowTerm(false)
+			a.out.ui.ShowTerm(false)
 			return nil
 		}
-		a.port.TermRun(arg)
+		a.out.ui.TermRun(arg)
 		return nil
 	case "preview", "md":
 		return a.TogglePreview()
@@ -242,7 +242,7 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "replace", "rep":
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":
-		a.lsp.Restart()
+		a.out.lsp.Restart()
 		for _, t := range a.tabs.All() {
 			if t.Kind() == TabText {
 				a.attachLSP(t)
@@ -266,9 +266,9 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		a.cfg = cfg
 		prhost.UseSettings(cfg, a.build().Config)
-		a.port.ConfigRead(a.cfg)
+		a.out.ui.ConfigRead(a.cfg)
 		a.commands = defaultCommands()
-		a.lsp.Cfg = a.cfg
+		a.out.lsp.Cfg = a.cfg
 		a.explorer.Icons = a.cfg.Editor.FileIcons
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.cfg.Editor.Theme; name == "" || !a.setTheme(name) {

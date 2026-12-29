@@ -42,12 +42,11 @@ type State struct {
 
 	root     string
 	cfg      *config.Config
-	port     Port // the UI's side of what the core cannot do itself (New)
 	releases bool // the terminal reports key releases (the ReleasesReported input)
 	restarts bool // the UI can start the editor again (the RestartReported input)
-	lsp      *lsp.Manager
 	focus    Focus
 	explorer *explorer.Tree // the file tree (explorer.go)
+	out      outside        // what it reaches outside itself (outside.go)
 	shared   *Shared        // what the process has one of (open files, the build)
 	pal      *Palette
 	search   *search.Panel
@@ -70,7 +69,6 @@ type State struct {
 	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
 	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 
-	ide       IDELink        // the Claude Code IDE integration (idecall.go)
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
@@ -142,7 +140,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		root:     root,
 		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
 		cfg:      cfg,
-		lsp:      lsp.NewManager(cfg, root),
 		explorer: tree,
 		shared:   sh,
 		pal:      newPalette(portOrNop(p).Text),
@@ -151,7 +148,12 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		gd:       gitdiff.NewState(),
 		embedded: nil,
 		single:   single,
-		port:     portOrNop(p),
+		out: outside{
+			ui:  portOrNop(p),
+			lsp: lsp.NewManager(cfg, root),
+			ide: ideLink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
+			app: nil,
+		},
 		find:     find.New(),
 		cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
 		commands: commands,
@@ -196,7 +198,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		},
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
-		ide:       IDELink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 		proposals: proposal.State{},
 		status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
 		leaving:   nil,
@@ -217,7 +218,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {
-		a.port.SetPalette(theme.OrDefault(cfg.Editor.Theme))
+		a.out.ui.SetPalette(theme.OrDefault(cfg.Editor.Theme))
 	}
 	return a, nil
 }
@@ -236,7 +237,7 @@ func (a *State) Close() {
 			t.Buf.Release()
 		}
 	}
-	a.lsp.StopAll()
+	a.out.lsp.StopAll()
 	extcmd.Restrict(a.root, extcmd.Off)
 }
 
@@ -245,4 +246,4 @@ func (a *State) Rel(p string) string { return paths.RelTo(a.root, p) }
 
 // text is m in the UI's language. The core uses it only where it has to lay out
 // or match words (see Port.Text).
-func (a *State) text(m msg.Msg) string { return a.port.Text(m) }
+func (a *State) text(m msg.Msg) string { return a.out.ui.Text(m) }
