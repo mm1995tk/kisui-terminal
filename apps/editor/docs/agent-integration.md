@@ -62,7 +62,7 @@ Issue #13 の検討結果です。機能を 5 つに分け、それぞれ個別�
 - 選択が 200 行を超えるときは、200 行で切って「残り N 行を省略」と書きます（`maxContextLines`）。
 - 貼り付けは末尾に Enter を付けません。送り先のプログラムが括弧付き貼り付け（`ESC[?2004h`）を有効にしているときは、それで包みます。
 - 送り先は、ターミナルパネルのシェルです。シェルが無い（終了した）ときは新しく起動します。
-- キーは `Space a` です。キーは `internal/core/internal/editor/spacemenu.go`、コマンドパレットの行は `internal/core/internal/editor/commands.go` の表で変えられます。
+- キーは `Space a` です。キーは `internal/core/internal/state/spacemenu.go`、コマンドパレットの行は `internal/core/internal/state/commands.go` の表で変えられます。
 
 ## C の実装で決めうちした点
 
@@ -96,7 +96,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 
 ### 道具（`tools/call`）
 
-`getCurrentSelection`、`getLatestSelection`、`getOpenEditors`、`getWorkspaceFolders`、`getDiagnostics`、`openFile`、`openDiff`、`closeAllDiffTabs`、`close_tab`、`checkDocumentDirty`、`saveDocument`。一覧は `internal/core/internal/external/ide/editor.go` の `Tools` です。受けた呼び出しに答えるのは `internal/core/internal/editor/idecall.go`、`openDiff` の提案を並べて判断を受けるのは `internal/core/internal/feature/proposal` です。
+`getCurrentSelection`、`getLatestSelection`、`getOpenEditors`、`getWorkspaceFolders`、`getDiagnostics`、`openFile`、`openDiff`、`closeAllDiffTabs`、`close_tab`、`checkDocumentDirty`、`saveDocument`。一覧は `internal/core/internal/external/ide/editor.go` の `Tools` です。受けた呼び出しに答えるのは `internal/core/internal/state/idecall.go`、`openDiff` の提案を並べて判断を受けるのは `internal/core/internal/feature/proposal` です。
 
 - `openFile` はフォーカスを動かしません（エージェントを使っているターミナルに残ります）。存在しないファイルはエラーにします。
 - `getDiagnostics` は LSP の診断です。`severity` は `Error` / `Warning` / `Information` / `Hint` です。位置は 0 始まりで、`character` は LSP の値をそのまま返します。
@@ -121,7 +121,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 
 - `shj point <path> <行>[-<終わりの行>] [一言]` は、制御用ソケットに `{cmd: "point", path: <絶対パス>, line: "35-37", text: <一言>}` を送ります。制御用ソケットは版を付けない決まりなので、版は上げません。
 - shj はファイルを開き（差分モードの CHANGES にあるファイルは、その差分を開いて右側の行を指す）、カーソルを先頭の行へ移し、範囲が見えるようにスクロールし、行を 3 秒だけ黄色にし、行の下に吹き出しで一言を出します。キーの行き先（フォーカス）は変えません。
-- 作りは `internal/core/internal/editor/point.go`（ファイルを開いてカーソルを動かす所）と `internal/core/internal/feature/agent/point.go`（指している所と吹き出し）です。指している所は `State.Agent.Point`（`agent.Pointing`。`Pointer`：ファイル・行・一言・吹き出しの見出しと下の案内・色が付いているか・吹き出しが出ているか）で、`pointAt` がそこへ移して出します。色が消えるのは `StartTimer` の `PointFade` です（通し番号で古いものを捨てます）。行の地は `core.PaneLine.Point`、吹き出しは `State.Popups` の `point` で、TUI では `ui/tui/popups.go`（`bubbleBox`）が置く場所を決めます。
+- 作りは `internal/core/internal/state/point.go`（ファイルを開いてカーソルを動かす所）と `internal/core/internal/feature/agent/point.go`（指している所と吹き出し）です。指している所は `State.Agent.Point`（`agent.Pointing`。`Pointer`：ファイル・行・一言・吹き出しの見出しと下の案内・色が付いているか・吹き出しが出ているか）で、`pointAt` がそこへ移して出します。色が消えるのは `StartTimer` の `PointFade` です（通し番号で古いものを捨てます）。行の地は `core.PaneLine.Point`、吹き出しは `State.Popups` の `point` で、TUI では `ui/tui/popups.go`（`bubbleBox`）が置く場所を決めます。
 - ツアー（#698）は、止まる所ごとに `Pointer` の見出し（`Tour 2/5`）と下の案内（`n next  p prev  q end`）を替え、色を消さない（`pointAt` の `fade` を 0）で同じ `pointAt` を呼べば、同じ吹き出しと黄色で出せます。
 
 ### 決めうちした点
@@ -139,9 +139,9 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 エージェントが PR などを解説するとき、見てほしい所を順に並べた「ツアー」を作り、人が自分のペースで進んだり戻ったりできるようにします。
 
 - `shj tour <file.json>`（`-` なら標準入力）は、止まる所の配列 `[{"path": ..., "line": "35-37", "text": ...}]` を読み、制御用ソケットに `{cmd: "tour", stops: [{path: <絶対パス>, line, text}, ...]}` を送ります。相対パスは、`shj point` と同じく今のディレクトリから読みます。`line` は文字列（`"35"`・`"35-37"`）のほかに数（`35`）も受けます。`Request` に項目 `stops` を足しただけなので、版は上げません。
-- 作りは `internal/core/internal/editor/tour.go`（制御用ソケットとキー）と `internal/core/internal/feature/agent/tour.go`（ツアーの状態）です。ツアーは `State.Agent.Tour`（`agent.Tour`：止まる所と今の所）で、止まる所ごとに（`Tour.Stop`） `Pointer` の見出し（`Tour 2/5`）と下の案内（`n next  p prev  q end`。最初の所では `p prev`、最後の所では `n next` を出さない）を替え、`pointAt` を `fade` 0 で呼びます。吹き出しの一言は指差しと同じく `Visible` を通して描きます。
+- 作りは `internal/core/internal/state/tour.go`（制御用ソケットとキー）と `internal/core/internal/feature/agent/tour.go`（ツアーの状態）です。ツアーは `State.Agent.Tour`（`agent.Tour`：止まる所と今の所）で、止まる所ごとに（`Tour.Stop`） `Pointer` の見出し（`Tour 2/5`）と下の案内（`n next  p prev  q end`。最初の所では `p prev`、最後の所では `n next` を出さない）を替え、`pointAt` を `fade` 0 で呼びます。吹き出しの一言は指差しと同じく `Visible` を通して描きます。
 - 始める前に、全部の止まる所を `pointTarget` で確かめます。1 つでも指せなければ、何番目の所かを書いたエラーを返し、何も変えません（動いているツアーはそのまま続く）。
-- キーは場所のキーの表 `AreaTour`（`internal/core/internal/editor/areakeys.go` と同じ仕組み）で、`?` の一覧もこの表から出ます。表がキーを受けるのは、ツアーがあり、エディタにキーがあり、Normal モードで、キーの続き（`Space`・`g` など）も数も入力中でなく、検索の欄が閉じているときです（`tourHasKeys`）。
+- キーは場所のキーの表 `AreaTour`（`internal/core/internal/state/areakeys.go` と同じ仕組み）で、`?` の一覧もこの表から出ます。表がキーを受けるのは、ツアーがあり、エディタにキーがあり、Normal モードで、キーの続き（`Space`・`g` など）も数も入力中でなく、検索の欄が閉じているときです（`tourHasKeys`）。
 - 状態行は `screen.Status.Tour`（`TOUR 2/5`）で、TUI はモードの右に `point` の色の地で出します。
 
 ### 決めうちした点
@@ -161,7 +161,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 エージェントが PR の解説やレビューの途中で、すぐには判断できない所に「後で見て」の印を行に残し、人が見て消すまで残るようにします。GitHub には送らない、手元だけのものです。
 
 - `shj mark add <path> <行> <一言>`・`shj mark list`・`shj mark clear [path]` は、制御用ソケットに `{cmd: "mark", op: "add" | "list" | "clear", path, line, text}` を送ります。`Request` に項目 `op` を足しただけなので、版は上げません。相対パスは `shj point` と同じく今のディレクトリから読みます。`list` は返事の `message` に `path:行: 一言`（パスはエディタのフォルダからの相対パス）を 1 行ずつ入れます。
-- 作りは `internal/core/internal/editor/mark.go`（制御用ソケット・キー・タブを要る所）と `internal/core/internal/feature/agent/mark.go`（印・印のファイル・印の行）です。印は `agent.LineMark`（ID・パス・行・その行の本文・一言）で、`State.Agent.Marks`（`agent.Marks`）に開いているフォルダの分を持ちます。変えるたびに `Marks.Gen` を進め、ファイルへの書き込みは、`agent` が返す `Save` を `core` が `Run` の Effect にして主のループの外でします（`writeMarks`）。書き込みは、メモリの一覧をまるごと書くのではなく、印のファイルを読み直して、足した・消した・移した印だけを、した順に当てます。同じフォルダを 2 つの shj で開いていても、互いの印を消しません。変更は印を ID（付けたときに作る乱数）で見分けるので、ほかの shj が保存で動かした印も消せます。印を付けるときに置き換える「その行の印」も、書くときのファイルの一覧から決めます。読み直しから書き終わりまでは、隣の `.lock` のファイルを `flock` で押さえます。書き込みに失敗した変更は捨てずに残し、次の書き込みで一緒に書きます。書き終えたファイルの中身（ほかの shj の印を含む）は、まだ書いていない変更が無く、あとの書き込みの終わりがまだ届いていなければ、メモリの一覧にします（書き込みに番号を振り、古い書き込みの終わりは捨てます）。エディタを終えるときは、まだ書いていない変更を同期で書きます（`:wq` のように保存のすぐあとで終わるときのため）。
+- 作りは `internal/core/internal/state/mark.go`（制御用ソケット・キー・タブを要る所）と `internal/core/internal/feature/agent/mark.go`（印・印のファイル・印の行）です。印は `agent.LineMark`（ID・パス・行・その行の本文・一言）で、`State.Agent.Marks`（`agent.Marks`）に開いているフォルダの分を持ちます。変えるたびに `Marks.Gen` を進め、ファイルへの書き込みは、`agent` が返す `Save` を `core` が `Run` の Effect にして主のループの外でします（`writeMarks`）。書き込みは、メモリの一覧をまるごと書くのではなく、印のファイルを読み直して、足した・消した・移した印だけを、した順に当てます。同じフォルダを 2 つの shj で開いていても、互いの印を消しません。変更は印を ID（付けたときに作る乱数）で見分けるので、ほかの shj が保存で動かした印も消せます。印を付けるときに置き換える「その行の印」も、書くときのファイルの一覧から決めます。読み直しから書き終わりまでは、隣の `.lock` のファイルを `flock` で押さえます。書き込みに失敗した変更は捨てずに残し、次の書き込みで一緒に書きます。書き終えたファイルの中身（ほかの shj の印を含む）は、まだ書いていない変更が無く、あとの書き込みの終わりがまだ届いていなければ、メモリの一覧にします（書き込みに番号を振り、古い書き込みの終わりは捨てます）。エディタを終えるときは、まだ書いていない変更を同期で書きます（`:wq` のように保存のすぐあとで終わるときのため）。
 - 保存先は、信頼したフォルダの一覧と同じ利用者の状態のディレクトリ（`stateDir`）の `marks/<フォルダの絶対パスの SHA-256 の先頭 8 バイト>.json` です。フォルダの絶対パスもファイルの中に書きます。印が無くなったらファイルを消します。リポジトリの中には書きません。
 - 印の行は、見せるたびにその時のバッファで決めます（`agent.PlaceMark`）。覚えた行にまだ同じ本文があればその行、無ければ近くの同じ本文の行、どこにも無ければ覚えた行の番号です。ファイルを保存したとき、本文の見つかった行を新しい番号として書き戻します（`settleMarks`）。
 - 普通のエディタでは、`BuildTextPane` が印の行の下に一言の行（`core.PaneLine.Note`）をはさみます。行と画面の行がずれるので、スクロールの上限（`agent.MaxScrollNotes`）・カーソルを見える所に保つ処理（`keepCursorAboveNotes`）・マウスとポップアップの位置（`TextLineAt` / `TextRowOf`）は、はさんだ行を数えます。差分では、`gitdiff.View.Build`（internal/core/internal/feature/gitdiff）が表示行に一言の行（`gitdiff.Row.Note`）を入れるので、スクロールやマウスの処理はそのまま使えます。分割の差分の左側は空の行（`Blank`）です。

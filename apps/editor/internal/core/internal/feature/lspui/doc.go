@@ -5,7 +5,7 @@
 // from, and the roles that semantic tokens give the text. It takes what a
 // server answered (internal/core/internal/base/lspdata) and the file shown, drops the
 // answers that are stale, and gives back what is left to do as Outcomes; editor
-// asks the servers and carries the outcomes out (internal/core/internal/editor/lspui.go). The types the
+// asks the servers and carries the outcomes out (internal/core/internal/state/lspui.go). The types the
 // UIs draw are named in internal/core/api_lspui.go.
 package lspui
 
