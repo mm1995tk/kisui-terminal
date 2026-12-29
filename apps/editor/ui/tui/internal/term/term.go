@@ -1,7 +1,7 @@
 // Package term runs a shell on a PTY. It is the part of the terminal that has
 // no screen: the terminal panel feeds the output to its emulator (ui/tui/internal/vt) and
 // draws it. Neither bubbletea nor lipgloss nor terminal cell widths come in here.
-// See docs/design/gui-protocol.md.
+// See docs/design/core-and-ui.md.
 package term
 
 import (
