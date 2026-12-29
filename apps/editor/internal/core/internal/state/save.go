@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // save writes the current file, asking for a name when it has none.
@@ -41,7 +42,7 @@ func (a *State) writeTab(t *Tab) bool {
 		c.DidSave(t.Buf.Path)
 	}
 	a.explorer.LoadGitStatus()
-	a.status.Info("app.saved", a.Rel(t.Buf.Path))
+	a.status.Info(msg.T1(dict.Dict.Saved, a.Rel(t.Buf.Path)))
 	return true
 }
 
@@ -59,7 +60,7 @@ func (a *State) saveAll() []Effect {
 			n++
 		}
 	}
-	a.status.Info("app.savedmany", n)
+	a.status.Info(msg.T1(dict.Dict.SavedMany, n))
 	return marks
 }
 
@@ -69,14 +70,14 @@ func (a *State) saveAs() []Effect {
 		return nil
 	}
 	if t.Buf.ReadOnly {
-		a.status.Fail(msg.Err("buffer.readonly"))
+		a.status.Fail(msg.Err(dict.Dict.BufferReadOnly))
 		return nil
 	}
 	initial := a.explorer.TargetDir() + string(filepath.Separator)
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
 	}
-	return a.pal.Ask(msg.T("app.saveas"), initial, func(v string) []Effect {
+	return a.pal.Ask(msg.T(dict.Dict.SaveAs), initial, func(v string) []Effect {
 		return a.saveTo(t, v)
 	})
 }
@@ -84,7 +85,7 @@ func (a *State) saveAs() []Effect {
 func (a *State) saveTo(t *Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
-		a.status.Fail(msg.Err("buffer.readonly"))
+		a.status.Fail(msg.Err(dict.Dict.BufferReadOnly))
 		return nil
 	}
 	v = strings.TrimSpace(v)

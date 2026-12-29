@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 type symbolsMsg struct{ syms []lspdata.Symbol }
@@ -39,17 +40,17 @@ func (a *State) workspaceSymbols() []Effect {
 		return nil
 	}
 	if t.Lang == nil {
-		a.status.Fail(msg.Err("lspui.noserver"))
+		a.status.Fail(msg.Err(dict.Dict.LSPNoServer))
 		return nil
 	}
 	c := a.clientWith(t, "workspaceSymbolProvider")
 	if c == nil {
-		a.status.Fail(msg.Err("symui.wsunsupported"))
+		a.status.Fail(msg.Err(dict.Dict.SymbolsWorkspaceUnsupported))
 		return nil
 	}
 	a.SyncLSP()
 	a.lspUI.Symbols.Open()
-	return a.pal.pickLive(msg.T("space.wsymbols"), func(i int) []Effect {
+	return a.pal.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []Effect {
 		return a.lspDid(a.lspUI.Symbols.Picked(i))
 	}, func(w lspui.SymbolsWanted) []Effect {
 		return a.querySymbols(c, w)

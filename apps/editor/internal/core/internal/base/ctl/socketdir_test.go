@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // socketDirIn makes base the directory the socket directory goes under, by
@@ -24,11 +26,11 @@ func socketDirIn(t *testing.T, base string, xdg bool) string {
 	return filepath.Join(base, fmt.Sprintf("shijimi-%d", os.Getuid()))
 }
 
-func wantKey(t *testing.T, err error, key string) {
+func wantKey(t *testing.T, err error, want any) {
 	t.Helper()
 	var e *msg.Error
-	if !errors.As(err, &e) || e.Msg.Key != key {
-		t.Fatalf("err = %v, want %s", err, key)
+	if !errors.As(err, &e) || !dicttest.Is(e.Msg, want) {
+		t.Fatalf("err = %v", err)
 	}
 }
 
@@ -68,7 +70,7 @@ func TestSocketDirRefusesWhatIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := SocketDir("", true)
-		wantKey(t, err, "socketdir.symlink")
+		wantKey(t, err, dict.Dict.SocketDirSymlink)
 	})
 	t.Run("file", func(t *testing.T) {
 		dir := socketDirIn(t, t.TempDir(), false)
@@ -76,7 +78,7 @@ func TestSocketDirRefusesWhatIsThere(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := SocketDir("", true)
-		wantKey(t, err, "socketdir.notdir")
+		wantKey(t, err, dict.Dict.SocketDirNotDir)
 	})
 	t.Run("mode", func(t *testing.T) {
 		dir := socketDirIn(t, t.TempDir(), false)
@@ -85,7 +87,7 @@ func TestSocketDirRefusesWhatIsThere(t *testing.T) {
 		}
 		os.Chmod(dir, 0o777)
 		_, err := SocketDir("", true)
-		wantKey(t, err, "socketdir.mode")
+		wantKey(t, err, dict.Dict.SocketDirMode)
 		if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o777 {
 			t.Fatalf("permission was changed to %04o", fi.Mode().Perm())
 		}
@@ -105,5 +107,5 @@ func TestCheckSocketDirOwner(t *testing.T) {
 	if err := os.Chown(dir, 12345, 12345); err != nil {
 		t.Fatal(err)
 	}
-	wantKey(t, CheckSocketDir(dir), "socketdir.owner")
+	wantKey(t, CheckSocketDir(dir), dict.Dict.SocketDirOwner)
 }

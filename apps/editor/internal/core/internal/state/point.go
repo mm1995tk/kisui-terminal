@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // point.go is the pointing of an agent (shj point, #697): lines of a file lit
@@ -31,14 +32,14 @@ func (PointFade) isEvent() {}
 func (a *State) ctlPoint(r ctl.Request) (CtlAnswer, []Effect) {
 	p, m := agent.PointerOf(r.Path, r.Line, r.Text)
 	if !m.IsZero() {
-		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.S("")}, nil
 	}
-	p.Title, p.Hint = msg.T("point.title"), msg.T("point.hint")
+	p.Title, p.Hint = msg.T(dict.Dict.PointTitle), msg.T(dict.Dict.PointHint)
 	m, effs := a.pointAt(p, pointFade)
 	if !m.IsZero() {
-		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.S("")}, nil
 	}
-	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, effs
+	return CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}, effs
 }
 
 // pointAt shows p: it opens its file (the diff of it when it is one of the
@@ -62,9 +63,9 @@ func (a *State) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect)
 	seq := a.agent.Point.Show(p)
 	a.placeAtPoint(t, p) // once it is shown: the scroll counts the room of its bubble
 	if fade <= 0 {
-		return msg.Msg{Key: "", Args: nil}, nil
+		return msg.S(""), nil
 	}
-	return msg.Msg{Key: "", Args: nil}, []Effect{StartTimer{After: fade, Fire: PointFade{seq: seq}}}
+	return msg.S(""), []Effect{StartTimer{After: fade, Fire: PointFade{seq: seq}}}
 }
 
 // pointTarget checks, changing nothing, that p can be shown: the file is
@@ -77,26 +78,26 @@ func (a *State) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 	rel := a.Rel(p.Path)
 	st, err := os.Stat(p.Path)
 	if err != nil || st.IsDir() {
-		return p, msg.T("ctl.point.nofile", rel)
+		return p, msg.T1(dict.Dict.ControlPointNoFile, rel)
 	}
 	if picture.Readable(p.Path) || isMedia(p.Path) {
-		return p, msg.T("ctl.cantopen").Add(rel) // it has no lines to point at
+		return p, msg.T(dict.Dict.ControlCantOpen).Add(rel) // it has no lines to point at
 	}
 	open := a.openTab(p.Path)
 	if st.Size() > maxOpenSize && open == nil {
-		return p, msg.T("app.toolarge", rel) // as OpenFile, before reading it to count the lines
+		return p, msg.T1(dict.Dict.FileTooLarge, rel) // as OpenFile, before reading it to count the lines
 	}
 	n, err := a.lineCount(p.Path)
 	if err != nil {
-		return p, msg.Cat(msg.T("ctl.cantopen"), rel, ": ", msg.Of(err))
+		return p, msg.Cat(msg.T(dict.Dict.ControlCantOpen), rel, ": ", msg.Of(err))
 	}
 	if p.End >= n {
-		return p, msg.T("ctl.point.outside", p.End+1, rel, n)
+		return p, msg.T3(dict.Dict.ControlPointOutside, p.End+1, rel, n)
 	}
 	if open != nil {
 		p.Path = open.Path() // the tab open through a symbolic link, not a second one
 	}
-	return p, msg.Msg{Key: "", Args: nil}
+	return p, msg.S("")
 }
 
 // openPointed shows the file of p, which pointTarget checked: in the diff of
@@ -111,15 +112,15 @@ func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 		a.gd.Left = false // the changed side, where the lines are
 	}
 	if !a.OpenFile(p.Path) {
-		return nil, msg.T("ctl.cantopen").Add(rel)
+		return nil, msg.T(dict.Dict.ControlCantOpen).Add(rel)
 	}
 	a.syncHeads() // a tab just opened gets its HEAD view now, which is what is shown
 	t := a.CurText()
 	if t == nil || !sameFile(t.Path(), p.Path) {
-		return nil, msg.T("ctl.cantopen").Add(rel)
+		return nil, msg.T(dict.Dict.ControlCantOpen).Add(rel)
 	}
 	t.Md.ShowText() // the lines are not shown in the full preview
-	return t, msg.Msg{Key: "", Args: nil}
+	return t, msg.S("")
 }
 
 // placeAtPoint closes what hangs from the cursor, puts the cursor on the

@@ -10,9 +10,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // answered is a core with text in insert mode, the cursor at its end, and the
@@ -85,11 +88,11 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.HandleEvent(HoverMsg{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.CurText().Buf)})
-	if a.status.Msg.Key != "app.nohover" || a.status.Err {
+	if !dicttest.Is(a.status.Msg, dict.Dict.NoHover) || a.status.Err {
 		t.Errorf("hover: %+v", a.status)
 	}
 	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
-	if a.status.Msg.Key != "sig.none" || a.status.Err {
+	if !dicttest.Is(a.status.Msg, dict.Dict.SignatureNone) || a.status.Err {
 		t.Errorf("signature: %+v", a.status)
 	}
 }
@@ -165,7 +168,7 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if a.status.Msg.String() != "lspui.notfound(lspui.definition())" || !a.status.Err {
+	if a.status.Msg.String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Err {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
@@ -250,7 +253,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		t.Fatalf("effects = %#v", effs)
 	}
 	ask(t, a, a.HandleEvent(timer.Fire))
-	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "run" || a.pal.Rows[0].Detail.String() != "sym.function()  a.go:3" {
+	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "run" || a.pal.Rows[0].Detail.String() != dict.Current().SymbolFunction()+"  a.go:3" {
 		t.Fatalf("list: %+v", a.pal.Rows)
 	}
 	a.pal.Close()

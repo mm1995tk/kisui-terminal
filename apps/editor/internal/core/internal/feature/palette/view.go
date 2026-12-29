@@ -17,13 +17,13 @@ func (s *State) head() (title msg.Msg, prefix string) {
 	case s.picking:
 		return s.title, ">"
 	}
-	return msg.Msg{Key: "", Args: nil}, ">"
+	return msg.S(""), ">"
 }
 
 // Label is what precedes the input: the heading and the mark after it.
 func (s *State) Label() string {
 	title, prefix := s.head()
-	switch name := cells.Visible(s.text(title)); {
+	switch name := cells.Visible(title.String()); {
 	case prefix == ":":
 		return " " + name + ": "
 	case name != "":

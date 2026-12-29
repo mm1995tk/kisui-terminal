@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Position is an LSP position (UTF-16 character offset).
@@ -108,15 +109,15 @@ func DiagStyle(sev Severity) style.Style {
 func SeverityName(sev int) msg.Msg {
 	switch sev {
 	case 0, 1:
-		return msg.T("diag.error")
+		return msg.T(dict.Dict.SeverityError)
 	case 2:
-		return msg.T("diag.warning")
+		return msg.T(dict.Dict.SeverityWarning)
 	case 3:
-		return msg.T("diag.info")
+		return msg.T(dict.Dict.SeverityInfo)
 	case 4:
-		return msg.T("diag.hint")
+		return msg.T(dict.Dict.SeverityHint)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // TextEdit is an LSP text edit.

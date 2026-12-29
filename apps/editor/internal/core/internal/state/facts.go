@@ -40,8 +40,8 @@ func (a *State) SetIDE(s *ide.Server) { a.out.ide.SetServer(s) }
 // Fail shows err on the status line.
 func (a *State) Fail(err error) { a.status.Fail(err) }
 
-// Info shows the notice of key on the status line.
-func (a *State) Info(key string, args ...any) { a.status.InfoText(msg.T(key, args...)) }
+// Info shows the notice m on the status line.
+func (a *State) Info(m msg.Msg) { a.status.Info(m) }
 
 // ClearStatus takes the message off the status line.
 func (a *State) ClearStatus() { a.status.Clear() }

@@ -332,7 +332,7 @@ scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 
 push の前に `scripts/tidy.sh` を実行してください（devShell の外では `nix run .#tidy` で同じことができます）。CI も同じスクリプトを動かし、差分が出たら失敗します。`go.mod` を変えたときの `gomod2nix.toml` の更新も、このスクリプトがします。
 
-画面に出る文字列は [`internal/dict/`](internal/dict/) に、話題ごとのファイル（`app.go`・`diff.go` など）に分けて、両方の言語を並べて書いています。コードは `dict.T("キー")` で取り出し、画面の文字を直接は書きません。文字列を足すときは両方の言語を書いてください（linter とテストで確かめます）。操作の名前のキー（[`internal/dict/opnames.go`](internal/dict/opnames.go) で決めます）は、どちらの言語も同じ英語にして `same("...")` と書きます（テストで確かめます）。
+画面に出る文字列は [`internal/dict/`](internal/dict/) に、話題ごとのファイル（`app.go`・`diff.go` など）に分けて、両方の言語を並べて書いています。1 つの文字列が `dict.Dict` のメソッド 1 つです。コードは `dict.Current().名前(...)` で取り出し（言語を後で決める所には、メソッドそのもの `dict.Dict.名前` を渡します）、画面の文字を直接は書きません。文字列を足すときは両方の言語を書いてください（linter とテストで確かめます）。操作の名前（[`internal/dict/dict_test.go`](internal/dict/dict_test.go) の `opPrefixes` と `opNames` で決めます）は、どちらの言語も同じ英語にして `same("...")` と書きます（テストで確かめます）。
 
 ### 全文検索・置換
 

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 )
@@ -211,8 +210,6 @@ func TestGitHubReviewErrors(t *testing.T) {
 		t.Errorf("requests = %q", *reqs)
 	}
 }
-
-func tt(m msg.Msg) string { return m.String() }
 
 // untrusted makes every folder untrusted for the test: the trusted folders
 // are kept in a state directory of its own.

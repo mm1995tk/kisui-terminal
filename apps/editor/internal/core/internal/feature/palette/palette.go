@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // State is the palette: what it is open for, what is typed and the row chosen.
@@ -30,26 +31,22 @@ type State struct {
 	live    bool   // something else filters Rows (PickLive)
 
 	PickKeys []string // the keys besides Enter that pick a row of Rows; Pick clears them
-
-	// text turns a message into words, to match and measure them.
-	text func(msg.Msg) string
 }
 
-// New is the closed palette. text gives a message in the language of the UI.
-func New(text func(msg.Msg) string) State {
+// New is the closed palette.
+func New() State {
 	return State{
 		Open:     false,
 		Input:    widget.NewInputField(4096),
 		Sel:      0,
 		items:    nil,
 		files:    nil,
-		Prompt:   msg.Msg{Key: "", Args: nil},
+		Prompt:   msg.S(""),
 		picking:  false,
-		title:    msg.Msg{Key: "", Args: nil},
+		title:    msg.S(""),
 		Rows:     nil,
 		live:     false,
 		PickKeys: nil,
-		text:     text,
 	}
 }
 
@@ -58,9 +55,9 @@ func New(text func(msg.Msg) string) State {
 func (s *State) Show(root, initial string) {
 	s.picking = false
 	s.live = false
-	s.Prompt = msg.Msg{Key: "", Args: nil}
+	s.Prompt = msg.S("")
 	s.files = filesUnder(root)
-	s.open(msg.T("palette.placeholder"), initial)
+	s.open(msg.T(dict.Dict.PalettePlaceholder), initial)
 }
 
 // Ask opens the palette as the question prompt, with initial typed in as the
@@ -70,18 +67,18 @@ func (s *State) Ask(prompt msg.Msg, initial string) {
 	s.live = false
 	s.Prompt = prompt
 	s.items = nil
-	s.open(msg.Msg{Key: "", Args: nil}, initial)
+	s.open(msg.S(""), initial)
 }
 
 // Pick opens the palette as a list of rows that what is typed filters.
 func (s *State) Pick(title msg.Msg, rows []Item) {
 	s.picking = true
 	s.live = false
-	s.Prompt = msg.Msg{Key: "", Args: nil}
+	s.Prompt = msg.S("")
 	s.title = title
 	s.PickKeys = nil
 	s.setRows(rows)
-	s.open(msg.T("palette.filter"), "")
+	s.open(msg.T(dict.Dict.PaletteFilter), "")
 }
 
 // PickLive is Pick for a list that something else filters: it starts empty, and
@@ -89,7 +86,7 @@ func (s *State) Pick(title msg.Msg, rows []Item) {
 func (s *State) PickLive(title msg.Msg) {
 	s.Pick(title, nil)
 	s.live = true
-	s.Input.Placeholder = msg.T("palette.typename")
+	s.Input.Placeholder = msg.T(dict.Dict.PaletteTypeName)
 }
 
 // Live reports whether the palette is open on a list of PickLive.

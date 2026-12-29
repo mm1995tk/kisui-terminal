@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Forgejo (Codeberg, or a server of one's own) and Gitea as the host of pull
@@ -112,14 +113,14 @@ func (h forgejoHost) call(method, endpoint string, body any) ([]byte, int, error
 		// tea used another login: the answer is not this repository's. The
 		// words before these differ by version ("no gitea login detected"
 		// up to 0.14, "no login matched this repository" from 0.15)
-		return nil, -1, msg.Err("fj.nologin")
+		return nil, -1, msg.Err(dict.Dict.ForgejoNoLogin)
 	}
 	if err != nil {
 		return nil, -1, err
 	}
 	status, total := fjHead(stderr)
 	if status == 0 {
-		return nil, -1, msg.Err("fj.oldtea")
+		return nil, -1, msg.Err(dict.Dict.ForgejoOldTea)
 	}
 	if status >= 400 {
 		var e struct {
@@ -294,7 +295,7 @@ func (p *fjPull) info() (*prdata.Info, error) {
 	}
 	pr.Author.Login = p.User.name()
 	if !usablePR(pr) {
-		return nil, msg.Err("fj.badpr")
+		return nil, msg.Err(dict.Dict.ForgejoBadPR)
 	}
 	return pr, nil
 }
@@ -355,7 +356,7 @@ func (h forgejoHost) viewPR(num int) (*prdata.Info, error) {
 			return nil, err
 		}
 		if len(pulls) == 0 {
-			return nil, msg.Err("fj.nopr")
+			return nil, msg.Err(dict.Dict.ForgejoNoPR)
 		}
 		return pulls[0].info()
 	}
@@ -370,7 +371,7 @@ func (h forgejoHost) viewPR(num int) (*prdata.Info, error) {
 // path tea is given, so it is a number and nothing else.
 func (h forgejoHost) pullPath(pr *prdata.Info) (string, error) {
 	if pr.Number <= 0 {
-		return "", msg.Err("fj.badpr")
+		return "", msg.Err(dict.Dict.ForgejoBadPR)
 	}
 	return fmt.Sprintf("%s/pulls/%d", fjRepo, pr.Number), nil
 }
@@ -401,7 +402,7 @@ func (h forgejoHost) checkoutPR(pr *prdata.Info) error {
 	branch := p.head().Ref
 	// a head whose branch is gone is the ref of the pull request
 	if !branchName(branch) || strings.HasPrefix(branch, "refs/") {
-		return msg.Err("fj.nobranch")
+		return msg.Err(dict.Dict.ForgejoNoBranch)
 	}
 	if p.head().RepoID != 0 && p.head().RepoID == p.base().RepoID {
 		return h.checkoutOwn(branch)
@@ -442,7 +443,7 @@ func (h forgejoHost) checkoutFork(num int, branch string) error {
 	ref := fjPullRef(num)
 	if h.hasBranch(branch) {
 		if merge, _ := h.git("config", "--get", "branch."+branch+".merge"); merge != ref {
-			return msg.Err("fj.branchtaken", branch)
+			return msg.Err1(dict.Dict.ForgejoBranchTaken, branch)
 		}
 		_, err := h.git("checkout", "--quiet", branch, "--")
 		return err
@@ -534,7 +535,7 @@ func fjThreadOf(id string) (comment, review int64, line int, path string, err er
 		path = f[3]
 	}
 	if comment <= 0 || review <= 0 || path == "" {
-		return 0, 0, 0, "", msg.Err("fj.badpr")
+		return 0, 0, 0, "", msg.Err(dict.Dict.ForgejoBadPR)
 	}
 	return comment, review, line, path, nil
 }
@@ -877,7 +878,7 @@ func (h forgejoHost) replyThread(pr *prdata.Info, id, body string) error {
 		note["new_position"] = line
 	}
 	if err = h.api("POST", fmt.Sprintf("%s/reviews/%d/comments", path, review), note, nil); fjMissing(err) {
-		return msg.Err("fj.noreply", pr.URL)
+		return msg.Err1(dict.Dict.ForgejoNoReply, pr.URL)
 	}
 	return err
 }
@@ -895,7 +896,7 @@ func (h forgejoHost) resolveThread(pr *prdata.Info, id string, resolve bool) err
 		action = "unresolve"
 	}
 	if err = h.api("POST", fmt.Sprintf("%s/pulls/comments/%d/%s", fjRepo, comment, action), nil, nil); fjMissing(err) {
-		return msg.Err("fj.noresolve", pr.URL)
+		return msg.Err1(dict.Dict.ForgejoNoResolve, pr.URL)
 	}
 	return err
 }
@@ -924,10 +925,10 @@ func (h forgejoHost) submitReview(pr *prdata.Info, event, body string, threads [
 	for _, t := range threads {
 		switch {
 		case t.File:
-			return msg.Err("fj.nofile.pending", t.Path)
+			return msg.Err1(dict.Dict.ForgejoNoFilePending, t.Path)
 		case !t.Lines.Single():
 			first, last, _ := t.Lines.On(t.Lines.Side())
-			return msg.Err("fj.norange.pending", t.Path, first, last)
+			return msg.Err3(dict.Dict.ForgejoNoRangePending, t.Path, first, last)
 		}
 		// the server takes the line of the base as old_position and the
 		// line of the head as new_position (CreatePullReviewComment)
@@ -945,14 +946,14 @@ func (h forgejoHost) submitReview(pr *prdata.Info, event, body string, threads [
 		return err
 	}
 	if now.head().Sha != pr.HeadRefOid {
-		return msg.Err("fj.moved")
+		return msg.Err(dict.Dict.ForgejoMoved)
 	}
 	mine, unknown, err := h.pendingReviews(path)
 	if err != nil {
 		return err
 	}
 	if len(mine)+len(unknown) > 0 {
-		return msg.Err("fj.pendingdraft", pr.URL)
+		return msg.Err1(dict.Dict.ForgejoPendingDraft, pr.URL)
 	}
 	review := map[string]any{"event": fjEvents[event], "commit_id": pr.HeadRefOid, "comments": comments}
 	if body != "" {
@@ -971,7 +972,7 @@ func (h forgejoHost) submitReview(pr *prdata.Info, event, body string, threads [
 		return err
 	}
 	if sent.State != "" && sent.State != fjEvents[event] {
-		sentBut := SentBut{Msg: msg.T("fj.sentas", sent.State, pr.URL)}
+		sentBut := SentBut{Msg: msg.T2(dict.Dict.ForgejoSentAs, sent.State, pr.URL)}
 		return &sentBut
 	}
 	return nil

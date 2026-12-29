@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func ctlCall(a *State, r ctl.Request) ctl.Response {
@@ -15,7 +16,7 @@ func ctlCall(a *State, r ctl.Request) ctl.Response {
 			rc.To <- rc.Resp
 		}
 	}
-	return (<-ch).Wire(tt)
+	return (<-ch).Wire()
 }
 
 func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
@@ -52,7 +53,7 @@ func TestCtlExec(t *testing.T) {
 		Text:  "",
 		Stops: nil,
 	})
-	if r.OK || r.Error != "ex.unknowncmd(nosuch)" {
+	if r.OK || r.Error != dict.Current().ExUnknownCmd("nosuch") {
 		t.Errorf("unknown: %+v", r)
 	}
 	for _, line := range []string{":q", ":q!", ":wq", ":bc!", "qa"} {

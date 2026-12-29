@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // MinSplitW is the narrowest editor area that is split: two panes of at
@@ -24,18 +25,18 @@ func (a *State) SplitOpen() []Effect {
 	case a.single:
 		return nil
 	case a.tabs.IsSplit():
-		a.status.InfoText(msg.T("win.already"))
+		a.status.Info(msg.T(dict.Dict.WindowAlready))
 		return nil
 	case a.gd.On:
-		a.status.InfoText(msg.T("win.nodiff"))
+		a.status.Info(msg.T(dict.Dict.WindowNoDiff))
 		return nil
 	case a.EditorCols() < MinSplitW:
-		a.status.InfoText(msg.T("win.narrow"))
+		a.status.Info(msg.T(dict.Dict.WindowNarrow))
 		return nil
 	}
 	cur := a.curTab()
 	if cur == nil {
-		a.status.InfoText(msg.T("win.nofile"))
+		a.status.Info(msg.T(dict.Dict.WindowNoFile))
 		return nil
 	}
 	cur.Transient = false
@@ -54,9 +55,9 @@ func (a *State) FocusPane(side int) []Effect {
 	}
 	if !a.SplitWanted() {
 		if a.tabs.IsSplit() {
-			a.status.InfoText(msg.T("win.nodiff"))
+			a.status.Info(msg.T(dict.Dict.WindowNoDiff))
 		} else {
-			a.status.InfoText(msg.T("win.nosplit"))
+			a.status.Info(msg.T(dict.Dict.WindowNoSplit))
 		}
 		return nil
 	}
@@ -85,7 +86,7 @@ func (a *State) paneChanged() {
 // the other file stays open, only not shown.
 func (a *State) closeSplit(keepFocused bool) {
 	if !a.tabs.IsSplit() {
-		a.status.InfoText(msg.T("win.nosplit"))
+		a.status.Info(msg.T(dict.Dict.WindowNoSplit))
 		return
 	}
 	if a.tabs.Unsplit(keepFocused) {

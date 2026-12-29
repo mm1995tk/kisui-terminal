@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Loaded is the list of changed files Load found, for the diff mode of
@@ -63,11 +64,11 @@ func Load(gen int, root, base, right string, pr *prdata.Info) Loaded {
 	}
 	head := right == RightHead
 	if head && base != BasePR {
-		return msgOf(nil, msg.Err("gd.nopr")) // HEAD <- HEAD is no pair
+		return msgOf(nil, msg.Err(dict.Dict.DiffNoPR)) // HEAD <- HEAD is no pair
 	}
 	if base == BasePR {
 		if pr == nil {
-			return msgOf(nil, msg.Err("gd.nopr"))
+			return msgOf(nil, msg.Err(dict.Dict.DiffNoPR))
 		}
 		ref := "origin/" + pr.BaseRefName
 		if _, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {

@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestAutoSave(t *testing.T) {
@@ -202,7 +204,7 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
 	a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
-	if a.status.Msg.Key != "app.closeunsavedn" {
+	if !dicttest.Is(a.status.Msg, dict.Dict.CloseUnsavedMany) {
 		t.Fatalf("the status line says %v", a.status.Msg)
 	}
 	if a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version}); tb.Buf.Dirty {

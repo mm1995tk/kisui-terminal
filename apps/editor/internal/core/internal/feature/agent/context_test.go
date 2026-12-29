@@ -7,7 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func TestPlaceText(t *testing.T) {
@@ -32,16 +32,16 @@ func TestPlaceText(t *testing.T) {
 		},
 	}
 	text := func(from, to int, selected string, diags []lspdata.Diagnostic) string {
-		return Place{Path: "a.go", From: from, To: to, Selected: selected, Diags: diags}.Text(msg.Msg.String)
+		return Place{Path: "a.go", From: from, To: to, Selected: selected, Diags: diags}.Text()
 	}
-	want := "a.go:2-3\n```\nx := 1\ny\n```\na.go:2: [diag.error()] bad (gopls)\n"
+	want := "a.go:2-3\n```\nx := 1\ny\n```\na.go:2: [Error] bad (gopls)\n"
 	if got := text(1, 2, "x := 1\ny", diags); got != want {
 		t.Errorf("got %q want %q", got, want)
 	}
 	if got := text(4, 4, "", nil); got != "a.go:5\n" {
 		t.Errorf("cursor only: %q", got)
 	}
-	if got := text(0, 299, strings.Repeat("l\n", 300), nil); !strings.Contains(got, "ctx.elided(101)") {
+	if got := text(0, 299, strings.Repeat("l\n", 300), nil); !strings.Contains(got, dict.Current().AgentContextElided(101)) {
 		t.Errorf("not truncated: %q", got[len(got)-60:])
 	}
 }

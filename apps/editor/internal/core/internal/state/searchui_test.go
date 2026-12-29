@@ -6,6 +6,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // Typing in the search window waits, searches and takes the result, each step
@@ -70,7 +72,7 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 			if a.search.Open || a.editKeys.Search.Cond.Text != c.want {
 				t.Fatalf("open=%v for=%q", a.search.Open, a.editKeys.Search.Cond.Text)
 			}
-			if pressKeys(a, "/"); (a.find.Input.Placeholder.Key == "app.find") != (c.want == "") {
+			if pressKeys(a, "/"); (dicttest.Is(a.find.Input.Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
 				t.Errorf("the empty find box shows %+v", a.find.Input.Placeholder)
 			}
 			pressKeys(a, "esc")

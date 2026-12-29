@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The marks of an agent (shj mark, #699): "look at this later", left on a
@@ -301,7 +302,7 @@ func (am *Marks) change(op markOp) []Outcome {
 // newer). It tells of a write that failed.
 func (am *Marks) Saved(w MarksWrite) []Outcome {
 	if w.Err != nil {
-		return []Outcome{Notice{Msg: msg.T("mark.savefail", w.Err), Bad: true}}
+		return []Outcome{Notice{Msg: msg.T1(dict.Dict.MarkSaveFail, w.Err), Bad: true}}
 	}
 	s := am.state
 	if w.File != s.file || w.Gen <= s.gen {
@@ -417,7 +418,7 @@ func (am *Marks) Placed(linesOf func(path string) [][]rune) []PlacedMark {
 // and round from the last mark to the first.
 func Step(ms []PlacedMark, path string, row, d int) []Outcome {
 	if len(ms) == 0 {
-		return said(msg.T("mark.none"))
+		return said(msg.T(dict.Dict.MarkNone))
 	}
 	return []Outcome{Goto{Mark: ms[next(ms, path, row, d)]}}
 }
@@ -425,7 +426,7 @@ func Step(ms []PlacedMark, path string, row, d int) []Outcome {
 // Choose lets the person pick one of the marks ms (Marks.Placed) to move to.
 func Choose(ms []PlacedMark) []Outcome {
 	if len(ms) == 0 {
-		return said(msg.T("mark.none"))
+		return said(msg.T(dict.Dict.MarkNone))
 	}
 	return []Outcome{Pick{Marks: ms}}
 }
@@ -465,18 +466,18 @@ func (am *Marks) RemoveLine(path string, lines [][]rune, row int) []Outcome {
 		}
 	}
 	if len(gone) == 0 {
-		return said(msg.T("mark.noneline"))
+		return said(msg.T(dict.Dict.MarkNoneLine))
 	}
-	return append(said(msg.T("mark.removed")), am.change(removeOp(gone))...)
+	return append(said(msg.T(dict.Dict.MarkRemoved)), am.change(removeOp(gone))...)
 }
 
 // RemoveFile removes the marks of the file at path.
 func (am *Marks) RemoveFile(path string) []Outcome {
 	n := am.Count(path)
 	if n == 0 {
-		return said(msg.T("mark.nonefile"))
+		return said(msg.T(dict.Dict.MarkNoneFile))
 	}
-	return append(said(msg.T("mark.cleared", n)), am.change(clearOp(path))...)
+	return append(said(msg.T1(dict.Dict.MarkCleared, n)), am.change(clearOp(path))...)
 }
 
 // Settle writes down where the marks of the file at path are now, when it is
@@ -507,16 +508,16 @@ func (am *Marks) Settle(path string, lines [][]rune) []Outcome {
 func MarkOf(path, line, text string) (p Pointer, note string, why msg.Msg) {
 	n, err := strconv.Atoi(strings.TrimSpace(line))
 	if err != nil || n < 1 {
-		return PointerTo("", 0, 0), "", msg.T("ctl.mark.badline", line)
+		return PointerTo("", 0, 0), "", msg.T1(dict.Dict.ControlMarkBadLine, line)
 	}
 	note = strings.Join(strings.Fields(text), " ") // one line
 	if note == "" {
-		return PointerTo("", 0, 0), "", msg.T("ctl.mark.nonote")
+		return PointerTo("", 0, 0), "", msg.T(dict.Dict.ControlMarkNoNote)
 	}
 	if !filepath.IsAbs(path) {
-		return PointerTo("", 0, 0), "", msg.T("ctl.cantopen").Add(path)
+		return PointerTo("", 0, 0), "", msg.T(dict.Dict.ControlCantOpen).Add(path)
 	}
-	return PointerTo(path, n-1, n-1), note, msg.Msg{Key: "", Args: nil}
+	return PointerTo(path, n-1, n-1), note, msg.S("")
 }
 
 // Put puts a mark with note on the line p.Start of lines, the lines of the file
@@ -526,10 +527,10 @@ func MarkOf(path, line, text string) (p Pointer, note string, why msg.Msg) {
 // shorter since.
 func (am *Marks) Put(p Pointer, rel string, lines [][]rune, note string) (msg.Msg, []Outcome) {
 	if p.Start >= len(lines) {
-		return msg.T("ctl.point.outside", p.Start+1, rel, len(lines)), nil
+		return msg.T3(dict.Dict.ControlPointOutside, p.Start+1, rel, len(lines)), nil
 	}
 	mk := LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
-	return msg.Msg{Key: "", Args: nil}, am.change(putOp(mk, lines))
+	return msg.S(""), am.change(putOp(mk, lines))
 }
 
 // Clear removes the marks of the file at path, or all of them when path is "",

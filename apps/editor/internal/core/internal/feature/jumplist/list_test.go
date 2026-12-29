@@ -3,6 +3,9 @@ package jumplist
 import (
 	"reflect"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func at(row int) Loc { return Loc{Path: "/a.txt", Row: row, Col: 0} }
@@ -30,13 +33,13 @@ func shown(t *testing.T, jl *List, outs []Outcome) int {
 	return s.To.Row
 }
 
-func said(t *testing.T, outs []Outcome, key string) {
+func said(t *testing.T, outs []Outcome, want any) {
 	t.Helper()
 	if len(outs) != 1 {
 		t.Fatalf("outcomes = %+v", outs)
 	}
-	if n, ok := outs[0].(Notice); !ok || n.Msg.Key != key {
-		t.Errorf("outcomes = %+v, want the notice %s", outs, key)
+	if n, ok := outs[0].(Notice); !ok || !dicttest.Is(n.Msg, want) {
+		t.Errorf("outcomes = %+v", outs)
 	}
 }
 
@@ -48,14 +51,14 @@ func TestBackRemembersWhereItLeft(t *testing.T) {
 	if r := shown(t, jl, jl.Move(-1, &here)); r != 1 {
 		t.Errorf("back -> %d", r)
 	}
-	said(t, jl.Move(-1, &here), "jump.noback")
+	said(t, jl.Move(-1, &here), dict.Dict.JumpNoBack)
 	if r := shown(t, jl, jl.Move(1, &here)); r != 2 {
 		t.Errorf("forward -> %d", r)
 	}
 	if r := shown(t, jl, jl.Move(1, &here)); r != 9 {
 		t.Errorf("forward -> %d", r)
 	}
-	said(t, jl.Move(1, &here), "jump.noforward")
+	said(t, jl.Move(1, &here), dict.Dict.JumpNoForward)
 }
 
 func TestBackFromNowhere(t *testing.T) {
@@ -64,8 +67,8 @@ func TestBackFromNowhere(t *testing.T) {
 		t.Errorf("back -> %d, %d positions", r, jl.Len())
 	}
 	var empty List
-	said(t, empty.Move(-1, nil), "jump.noback")
-	said(t, empty.Move(1, nil), "jump.noforward")
+	said(t, empty.Move(-1, nil), dict.Dict.JumpNoBack)
+	said(t, empty.Move(1, nil), dict.Dict.JumpNoForward)
 }
 
 func TestPush(t *testing.T) {
@@ -101,7 +104,7 @@ func TestGoneIsSkipped(t *testing.T) {
 		t.Errorf("forward over a missing file -> %d, %d positions", r, jl.Len())
 	}
 	only := of(1)
-	said(t, only.Gone(only.Move(-1, nil)[0].(Show)), "jump.noback")
+	said(t, only.Gone(only.Move(-1, nil)[0].(Show)), dict.Dict.JumpNoBack)
 	if only.Len() != 0 {
 		t.Errorf("%d positions", only.Len())
 	}

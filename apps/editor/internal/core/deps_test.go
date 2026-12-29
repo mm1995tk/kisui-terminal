@@ -34,7 +34,8 @@ func inCore(pkg string) bool {
 
 // isTestHelper reports whether pkg is only for tests: internal/core/coretest,
 // which hands the tests of ui what they need of internal/core/internal, or a fake
-// that stands in for the outside. The name of the package says it.
+// that stands in for the outside, or internal/dict/dicttest, which says which string
+// a text is. The name of the package says it.
 func isTestHelper(pkg string) bool {
 	return strings.HasSuffix(pkg, "test") || strings.HasSuffix(pkg, "fake")
 }
@@ -83,8 +84,14 @@ func layerOf(pkg string) (layer, name string) {
 	return layer, name
 }
 
+// isDict reports whether pkg is the strings, which every part of core uses, or the
+// help of their tests (TestOnlyTestsImportTestHelpers keeps it in the tests).
+func isDict(pkg string) bool {
+	return pkg == "internal/dict" || pkg == "internal/dict/dicttest"
+}
+
 // Every package under internal/core/internal is in a layer and imports only what its
-// layer may, in its tests too. The tests of external may also use the fakes there.
+// layer may, in its tests too. All of them may use the strings (internal/dict). The tests of external may also use the fakes there.
 // What lies under a package of a layer is a fake of it, so that nothing else
 // passes for a part of that package.
 func TestLayersOfCore(t *testing.T) {
@@ -110,10 +117,10 @@ func TestLayersOfCore(t *testing.T) {
 			impLayer, impName := layerOf(imp)
 			same := impLayer == layer && impName == name
 			fake := layer == "external" && impLayer == "external" && isTestHelper(imp)
-			if same || impLayer == "base" || fake {
+			if same || impLayer == "base" || fake || isDict(imp) {
 				continue
 			}
-			t.Errorf("%s imports %s: a package of %s imports only packages of base", pkg, imp, layer)
+			t.Errorf("%s imports %s: a package of %s imports only packages of base and internal/dict", pkg, imp, layer)
 		}
 	}
 }
@@ -137,7 +144,7 @@ func TestOnlyCoreImportsExternal(t *testing.T) {
 // bannedDeps are the import path prefixes core must not depend on
 // (docs/design/core-and-ui.md): the terminal UI libraries, every UI (ui/, which
 // includes the terminal image protocol), and what the UIs share (the rest of
-// internal/).
+// internal/, but for the strings, internal/dict).
 var bannedDeps = []string{
 	"charm.land/",
 	"github.com/charmbracelet/",
@@ -154,7 +161,7 @@ var allowedDeps = []string{
 }
 
 func TestNoTerminalDeps(t *testing.T) {
-	noDeps(t, ".", bannedDeps, append([]string{module + "internal/core"}, allowedDeps...))
+	noDeps(t, ".", bannedDeps, append([]string{module + "internal/core", module + "internal/dict"}, allowedDeps...))
 }
 
 // The App in a pane of kisui-terminal is drawn by the window: it needs nothing
@@ -164,7 +171,8 @@ func TestAppHasNoTerminalUI(t *testing.T) {
 }
 
 // What the UIs share (internal/, but for core) is below them and above core: it
-// imports no UI, and core does not import it (TestCoreAndPartsImportNoUI). Its
+// imports no UI, and core does not import it (TestCoreAndPartsImportNoUI) but for the
+// strings (internal/dict), which import nothing of this repository. Its
 // tests do not import a UI either.
 func TestSharedImportsNoUI(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../...") {
@@ -199,15 +207,15 @@ next:
 	}
 }
 
-// The core and its parts say what they mean as a msg.Msg (a key and values);
-// the UI translates it. So nothing under internal/core/ imports a UI package (ui/)
-// nor what the UIs share (the rest of internal/: the translation tables, the build information and the
-// settings only the UIs read), and its tests do not either: they look at the keys
-// and values of a message, not at words in a language.
+// The core and its parts say what they mean as a msg.Msg: a string of internal/dict
+// and values, whose language is chosen when it is shown. So nothing under
+// internal/core/ imports a UI package (ui/) nor what the UIs share (the rest of
+// internal/ but for internal/dict: the build information and the settings only the
+// UIs read), and its tests do not either.
 func TestCoreAndPartsImportNoUI(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "./...") {
 		for _, imp := range imports {
-			if !inCore(imp) {
+			if !inCore(imp) && !isDict(imp) {
 				t.Errorf("%s imports %s", pkg, imp)
 			}
 		}
@@ -350,4 +358,13 @@ func paramNames(f *ast.FuncType) []string {
 		}
 	}
 	return out
+}
+
+// The strings are under everything else: they import nothing of this repository.
+func TestDictImportsNothing(t *testing.T) {
+	for pkg, imports := range importsOf(t, false, "../dict") {
+		for _, imp := range imports {
+			t.Errorf("%s imports %s", pkg, imp)
+		}
+	}
 }

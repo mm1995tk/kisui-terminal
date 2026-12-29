@@ -123,13 +123,5 @@ func (a *App) hideTermPanel() {
 // rewrites the palette variables and the styles built from them). State keeps which theme is chosen; how it looks is the UI's.
 func (a *App) SetPalette(t *core.Theme) { theme.Apply(t) }
 
-// Text is m in the language the terminal shows. The TUI translates where it
-// draws; the core asks it for text only where it has to lay words out.
-func (a *App) Text(m core.Msg) string { return dict.Text(m) }
-
-// ConfigRead takes the UI language from the settings and selects it for the
-// tables the TUI translates with.
+// ConfigRead takes the UI language from the settings and selects it.
 func (a *App) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
-
-// tr is m in the selected language, for the drawing code.
-func tr(m core.Msg) string { return dict.Text(m) }

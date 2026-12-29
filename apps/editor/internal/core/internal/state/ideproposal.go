@@ -2,8 +2,10 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The changes Claude Code asks to make (openDiff;
@@ -31,16 +33,16 @@ func (a *State) decided(outcomes []proposal.Outcome) {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case proposal.Accepted:
-			a.status.Info("idep.accepted", a.Rel(o.Path))
+			a.status.Info(msg.T1(dict.Dict.ProposalAccepted, a.Rel(o.Path)))
 			a.explorer.RefreshIn(2) // the client writes the file after this reply
 			a.out.ide.answer(o.ID, ide.Saved(o.Text))
 		case proposal.Rejected:
-			a.status.Info("idep.rejected", a.Rel(o.Path))
+			a.status.Info(msg.T1(dict.Dict.ProposalRejected, a.Rel(o.Path)))
 			a.out.ide.answer(o.ID, ide.Rejected(o.Name))
 		case proposal.Closed:
 			// the call is still answered, but the user rejected nothing, so the
 			// status bar must not say so
-			a.status.Info("idep.decided", a.Rel(o.Path))
+			a.status.Info(msg.T1(dict.Dict.ProposalDecided, a.Rel(o.Path)))
 			a.out.ide.answer(o.ID, ide.Rejected(o.Name))
 		}
 	}

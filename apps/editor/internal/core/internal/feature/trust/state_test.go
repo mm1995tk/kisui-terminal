@@ -2,15 +2,17 @@ package trust
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 var opts = config.Options{DirSuffix: "", Sections: nil, NoProject: false}
@@ -50,8 +52,9 @@ func press(s *State, root string, keys ...string) []Outcome {
 
 func same(t *testing.T, got []Outcome, want ...Outcome) {
 	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %#v, want %#v", got, want)
+	// %+v writes the text of the messages, whose values cannot be compared
+	if got, want := fmt.Sprintf("%T %+v", got, got), fmt.Sprintf("%T %+v", want, want); got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
@@ -145,7 +148,7 @@ func TestTrustThatCannotBeKept(t *testing.T) {
 		t.Fatalf("got %#v", outs)
 	}
 	var key *msg.Error
-	if o, ok := outs[0].(Trusted); !ok || !errors.As(o.Err, &key) || key.Msg.Key != "trust.err.save" {
+	if o, ok := outs[0].(Trusted); !ok || !errors.As(o.Err, &key) || !dicttest.Is(key.Msg, dict.Dict.TrustErrorSave) {
 		t.Errorf("got %#v", outs[0])
 	}
 	is(t, s, root, false, extcmd.Off)
@@ -178,7 +181,7 @@ func TestCommandInATrustedFolder(t *testing.T) {
 	if err := Add(opts, root); err != nil {
 		t.Fatal(err)
 	}
-	same(t, s.Command(opts, root), Notice{Msg: msg.T("trust.already", root)})
+	same(t, s.Command(opts, root), Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)})
 	if s.Ask != nil {
 		t.Error("asked")
 	}

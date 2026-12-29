@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Key handles a key pressed while on is shown and has the keys.
@@ -77,7 +78,7 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 		b.ClearExtra()
 	case "s":
 		if _, _, ok := b.Selection(); !ok && !b.HasExtra() {
-			return said(msg.T("editkeys.selectfirst"))
+			return said(msg.T(dict.Dict.EditingSelectFirst))
 		}
 		return []Outcome{Prompt{Kind: key}}
 
@@ -161,7 +162,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 		}
 	case "m i", "m a":
 		if single && !b.SelectTextObject(r, p == "m a") {
-			return said(msg.T("editkeys.notfoundc", r))
+			return said(msg.T1(dict.Dict.EditingNotFoundC, r))
 		}
 		s.Pick(b)
 	case "]":
@@ -184,7 +185,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 				b.Anchor = nil
 			}
 			if !b.FindChar(r, p == "f" || p == "t", p == "t" || p == "T", true) {
-				return said(msg.T("editkeys.notfoundc", r))
+				return said(msg.T1(dict.Dict.EditingNotFoundC, r))
 			}
 		}
 	case "r":

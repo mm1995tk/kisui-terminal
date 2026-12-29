@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // setup makes a user directory and a project directory and returns a function
@@ -213,7 +214,7 @@ func TestValidConfigHasNoError(t *testing.T) {
 	}
 }
 
-// The reason is data, type names included: the UI translates all of it in the
+// The reason is data, type names included: all of it is shown in the
 // language it has selected, not in the language of the moment Load ran.
 func TestReasonIsAMsg(t *testing.T) {
 	root, _, write := setup(t)
@@ -223,8 +224,8 @@ func TestReasonIsAMsg(t *testing.T) {
 	if !ok || len(ce.Problems) != 1 {
 		t.Fatalf("err = %v", err)
 	}
-	want := msg.T("config.err.type", msg.T("config.type.bool"), msg.T("config.type.string"))
-	if got := ce.Problems[0].Reason(); got.String() != want.String() {
+	want := dict.Current().ConfigErrorType(msg.T(dict.Dict.ConfigTypeBool), msg.T(dict.Dict.ConfigTypeString))
+	if got := ce.Problems[0].Reason; got.String() != want {
 		t.Fatalf("reason = %v, want %v", got, want)
 	}
 }

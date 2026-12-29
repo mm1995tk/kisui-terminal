@@ -1,10 +1,12 @@
 package review
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Verdict is what a review says of the pull request, as the hosts are asked.
@@ -19,13 +21,13 @@ const (
 func (v Verdict) name() msg.Msg {
 	switch v {
 	case Approve:
-		return msg.T("rv.event.approve")
+		return msg.T(dict.Dict.ReviewEventApprove)
 	case RequestChanges:
-		return msg.T("rv.event.request")
+		return msg.T(dict.Dict.ReviewEventRequest)
 	case CommentOnly:
 		// handled after the switch
 	}
-	return msg.T("rv.event.comment")
+	return msg.T(dict.Dict.ReviewEventComment)
 }
 
 // StartSend opens the comment editor for the body of a review of pr that says
@@ -36,11 +38,11 @@ func (s *State) StartSend(v Verdict, pr *prdata.Info) []Outcome {
 		return nil
 	}
 	n := len(s.Pending)
-	return s.compose(msg.T("rv.submitprompt", v.name(), n), "", nil, true, func(body string) []Outcome {
+	return s.compose(msg.T2[fmt.Stringer](dict.Dict.ReviewSubmitPrompt, v.name(), n), "", nil, true, func(body string) []Outcome {
 		if v != Approve && body == "" && n == 0 {
-			return refused(msg.T("rv.needbody"))
+			return refused(msg.T(dict.Dict.ReviewNeedBody))
 		}
-		return append(said(msg.T("rv.submitting")), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
+		return append(said(msg.T(dict.Dict.ReviewSubmitting)), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
 	})
 }
 
@@ -54,7 +56,7 @@ type Sent struct {
 
 // Sent is how the review went to pull request num.
 func (o Send) Sent(num int, err error) Sent {
-	return Sent{Num: num, Done: msg.T("rv.submitted", o.Verdict.name()), Threads: o.Threads, Err: err}
+	return Sent{Num: num, Done: msg.T1[fmt.Stringer](dict.Dict.ReviewSubmitted, o.Verdict.name()), Threads: o.Threads, Err: err}
 }
 
 // SentAs is a review that went out to pull request num, but not as it was asked
@@ -65,14 +67,14 @@ func (o Send) SentAs(num int, done msg.Msg) Sent {
 
 // Sent is how the reply went to pull request num.
 func (o Reply) Sent(num int, err error) Sent {
-	return Sent{Num: num, Done: msg.T("rv.replied"), Threads: nil, Err: err}
+	return Sent{Num: num, Done: msg.T(dict.Dict.ReviewReplied), Threads: nil, Err: err}
 }
 
 // Sent is how resolving the thread, or reopening it, went on pull request num.
 func (o Resolve) Sent(num int, err error) Sent {
-	done := msg.T("rv.resolved")
+	done := msg.T(dict.Dict.ReviewResolved)
 	if !o.Resolve {
-		done = msg.T("rv.reopened")
+		done = msg.T(dict.Dict.ReviewReopened)
 	}
 	return Sent{Num: num, Done: done, Threads: nil, Err: err}
 }

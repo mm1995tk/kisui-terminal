@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // NodeAct is something to do with a node of the file tree besides opening it: an
@@ -49,7 +50,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 		i = slices.IndexFunc(e.Flat, is)
 	}
 	if i < 0 {
-		a.status.Fail(msg.Err("app.nodegone", cells.Visible(id)))
+		a.status.Fail(msg.Err1(dict.Dict.TreeNodeGone, cells.Visible(id)))
 		return nil
 	}
 	e.Sel = i
@@ -58,7 +59,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	switch act {
 	case NodeCopyName:
 		a.CopyText(n.Name)
-		a.status.Info("app.pathcopied", n.Name)
+		a.status.Info(msg.T1(dict.Dict.PathCopied, n.Name))
 	case NodeCopyRel:
 		a.copyPath(n.Path, false)
 	case NodeCopyAbs:
@@ -76,7 +77,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 			break
 		}
 		if !typable(n.Path) {
-			a.status.Fail(msg.Err("app.cdcontrol", cells.Visible(n.Name)))
+			a.status.Fail(msg.Err1(dict.Dict.TermCDControl, cells.Visible(n.Name)))
 			break
 		}
 		a.status.Clear() // why the last one was refused; what refuses this one comes back

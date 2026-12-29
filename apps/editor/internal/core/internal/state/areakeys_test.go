@@ -5,12 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears
@@ -28,7 +31,7 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 		help := false
 		for i := range tbl.rows {
 			n := &tbl.rows[i]
-			if n.label == "" || n.run == nil || n.rows != nil {
+			if n.label == nil || n.run == nil || n.rows != nil {
 				t.Errorf("area %d %s: a row needs a label and run, and no rows", ar, n.key)
 			}
 			help = help || n.key == "?"
@@ -39,8 +42,8 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 				seen[k] = n
 			}
 		}
-		if wantHelp := ar != AreaSearch && ar != AreaFind; help != wantHelp || (tbl.title != "") != wantHelp {
-			t.Errorf("area %d: ? row %v and heading %q, want both only outside the two searches", ar, help, tbl.title)
+		if wantHelp := ar != AreaSearch && ar != AreaFind; help != wantHelp || (tbl.title != nil) != wantHelp {
+			t.Errorf("area %d: ? row %v and heading %v, want both only outside the two searches", ar, help, tbl.title != nil)
 		}
 	}
 }
@@ -180,25 +183,25 @@ func TestCardKeyHelp(t *testing.T) {
 	if a.review.Card == nil {
 		t.Fatal("closing the list closed the card")
 	}
-	label := func(key string) string {
+	label := func(key string) msg.Msg {
 		_, items, _ := a.KeyHelp()
 		for _, it := range items {
 			if it.Key == key {
-				return it.Label
+				return msg.T(it.Label)
 			}
 		}
-		return ""
+		return msg.S("")
 	}
 	pressKeys(a, "?")
-	if label("x") != "areakey.card.resolve" || label("r") != "areakey.card.reply" || label("s") != "" {
+	if !dicttest.Is(label("x"), dict.Dict.KeyCardResolve) || !dicttest.Is(label("r"), dict.Dict.KeyCardReply) || !label("s").IsZero() {
 		t.Errorf("open thread: x=%q r=%q s=%q", label("x"), label("r"), label("s"))
 	}
 	th.Resolved = true
-	if label("x") != "areakey.card.reopen" {
+	if !dicttest.Is(label("x"), dict.Dict.KeyCardReopen) {
 		t.Errorf("resolved thread: x=%q", label("x"))
 	}
 	th.Resolved, th.Pending = false, true
-	if label("x") != "areakey.card.delete" || label("r") != "areakey.card.edit" {
+	if !dicttest.Is(label("x"), dict.Dict.KeyCardDelete) || !dicttest.Is(label("r"), dict.Dict.KeyCardEdit) {
 		t.Errorf("unsent comment: x=%q r=%q", label("x"), label("r"))
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor

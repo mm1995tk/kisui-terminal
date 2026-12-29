@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Event is an asynchronous notification from a server.
@@ -91,11 +92,11 @@ type Client struct {
 // background. Events (diagnostics, messages) are sent to events.
 func Start(s *config.Server, root string, events chan<- Event) (*Client, error) {
 	if s.Command == "" {
-		return nil, msg.Err("lsp.nocommand", s.Name)
+		return nil, msg.Err1(dict.Dict.LSPNoCommand, s.Name)
 	}
 	path, err := exec.LookPath(s.Command)
 	if err != nil {
-		return nil, msg.Err("acp.notfound", s.Command)
+		return nil, msg.Err1(dict.Dict.AgentNotFound, s.Command)
 	}
 	cmd := exec.Command(path, s.Args...)
 	cmd.Dir = root
@@ -231,7 +232,7 @@ func (c *Client) initialize() {
 		c.dmu.Unlock()
 		c.events <- Event{
 			Server:      c.Name,
-			Err:         msg.Err("lsp.initfail", c.Name, err),
+			Err:         msg.Err2(dict.Dict.LSPInitFail, c.Name, err),
 			URI:         "",
 			Diagnostics: nil,
 			Message:     "",
@@ -384,7 +385,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-c.dead:
-			return msg.Err("lsp.exited")
+			return msg.Err(dict.Dict.LSPExited)
 		}
 	}
 	c.mu.Lock()
@@ -418,7 +419,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 		c.Notify("$/cancelRequest", map[string]any{"id": id})
 		return ctx.Err()
 	case <-c.dead:
-		return msg.Err("lsp.exited")
+		return msg.Err(dict.Dict.LSPExited)
 	}
 }
 

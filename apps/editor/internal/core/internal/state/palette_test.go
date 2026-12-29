@@ -48,17 +48,17 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Repeat:      false,
 	}
 	a := newCoreAt(t.TempDir(), "")
-	a.pal.Pick(msg.Msg{Key: "", Args: nil}, []palette.Item{{
-		Label:  msg.Msg{Key: "", Args: nil},
-		Detail: msg.Msg{Key: "", Args: nil},
+	a.pal.Pick(msg.S(""), []palette.Item{{
+		Label:  msg.S(""),
+		Detail: msg.S(""),
 		About:  nil,
 	}, {
-		Label:  msg.Msg{Key: "", Args: nil},
-		Detail: msg.Msg{Key: "", Args: nil},
+		Label:  msg.S(""),
+		Detail: msg.S(""),
 		About:  nil,
 	}, {
-		Label:  msg.Msg{Key: "", Args: nil},
-		Detail: msg.Msg{Key: "", Args: nil},
+		Label:  msg.S(""),
+		Detail: msg.S(""),
 		About:  nil,
 	}}, nil)
 	a.fitPalette()

@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // searchPopup is the search window. Its body is, from the top, the conditions that
@@ -28,7 +29,7 @@ func (a *State) searchPopup() (p view.Popup, ok bool) {
 		fields[i].Placeholder = a.say(hints[i])
 	}
 	return view.Popup{
-		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T("search.title")), More: "", Fields: fields,
+		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T(dict.Dict.SearchTitle)), More: "", Fields: fields,
 		Body: []view.View{
 			a.toggleList(AreaSearch, []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}, true),
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
@@ -73,7 +74,7 @@ func (a *State) toggleList(ar Area, on []bool, named bool) view.List {
 		if on[i] {
 			state = view.ToggleOn
 		}
-		label := a.say(searchSigns[n.label])
+		label := a.say(msg.T(searchSigns[n.key]))
 		if named {
 			label += " " + a.say(msg.T(n.label))
 		}
@@ -91,17 +92,17 @@ func (a *State) searchStatus() style.Span {
 	case s.Res.Err != nil:
 		return view.Say(" "+cells.Visible(FirstLine(s.Res.Err.Error())), style.StyleError)
 	case s.In[search.FQuery].Value() == "":
-		return view.Say(a.say(msg.T("search.needquery")), style.StyleLineNo)
+		return view.Say(a.say(msg.T(dict.Dict.SearchNeedQuery)), style.StyleLineNo)
 	case s.Busy:
-		return view.Say(a.say(msg.T("search.searching")), style.StyleLineNo)
+		return view.Say(a.say(msg.T(dict.Dict.SearchSearching)), style.StyleLineNo)
 	}
 	more := msg.S("")
 	if s.Res.Truncated {
-		more = msg.T("search.more")
+		more = msg.T(dict.Dict.SearchMore)
 	}
-	said := a.say(msg.T("search.summary", s.Res.Files, len(s.Res.Hits), more))
+	said := a.say(msg.T3[int, int, fmt.Stringer](dict.Dict.SearchSummary, s.Res.Files, len(s.Res.Hits), more))
 	if target, skipped := s.Counts(); s.In[search.FRepl].Value() != "" || skipped > 0 {
-		said += a.say(msg.T("search.replacetargets", target, skipped))
+		said += a.say(msg.T2(dict.Dict.SearchReplaceTargets, target, skipped))
 	}
 	return view.Say(said, "")
 }
@@ -147,7 +148,7 @@ func (a *State) searchHits() view.List {
 	}
 	empty := ""
 	if len(hits) == 0 && s.In[search.FQuery].Value() != "" && !s.Busy && s.Res.Err == nil {
-		empty = a.say(msg.T("search.nolines"))
+		empty = a.say(msg.T(dict.Dict.SearchNoLines))
 	}
 	return view.List{Items: items, Active: s.Cursor - top, Top: top, Total: len(hits), Flow: view.FlowRows, Empty: empty}
 }

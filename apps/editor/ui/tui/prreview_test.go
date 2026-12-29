@@ -145,7 +145,7 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Fatalf("pending=%q", inside(a).EditKeys.Pending)
 	}
 	press(a, "C")
-	if inside(a).Review.Composer == nil || !strings.Contains(tr(inside(a).Review.Composer.Title), "Comment on the file: a.txt") {
+	if inside(a).Review.Composer == nil || !strings.Contains(inside(a).Review.Composer.Title.String(), "Comment on the file: a.txt") {
 		t.Fatal("Space v C did not open the editor")
 	}
 	inside(a).Review.Composer.Ta.SetValue("全体")
@@ -352,7 +352,7 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	a.core.ReloadPR()
-	if !strings.Contains(tr(inside(a).Status.Msg), "git pull") {
+	if !strings.Contains(inside(a).Status.Msg.String(), "git pull") {
 		t.Errorf("r: %q", inside(a).Status.Msg)
 	}
 	inside(a).Review.Sync = core.PrSync{
@@ -362,7 +362,7 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	a.core.ReloadPR()
-	if strings.Contains(tr(inside(a).Status.Msg), "git pull") {
+	if strings.Contains(inside(a).Status.Msg.String(), "git pull") {
 		t.Error("r pulled a diverged branch")
 	}
 }
@@ -624,7 +624,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	})
-	if *inside(a).Confirm == nil || !strings.Contains(tr((*inside(a).Confirm).Prompt), "PR #7 の未送信コメントが 1 件あります") {
+	if *inside(a).Confirm == nil || !strings.Contains((*inside(a).Confirm).Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
 		t.Fatal("no question before dropping comments")
 	}
 	press(a, "n")
@@ -729,13 +729,13 @@ func TestReviewPRURLCommands(t *testing.T) {
 	remote := false
 	isRemoteSession = func() bool { return remote }
 	reset := func() {
-		opened, inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err = "", "", core.Msg{Key: "", Args: nil}, false
+		opened, inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err = "", "", core.MsgS(""), false
 	}
 	const url = "https://github.com/o/r/pull/7"
 
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("y")))
-	if inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(tr(inside(a).Status.Msg), url) {
+	if inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), url) {
 		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register, inside(a).Status.Msg)
 	}
 	reset()
@@ -746,14 +746,14 @@ func TestReviewPRURLCommands(t *testing.T) {
 	reset()
 	remote = true
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != "" || inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(tr(inside(a).Status.Msg), "SSH") {
+	if opened != "" || inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "SSH") {
 		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
 	}
 	remote = false
 	reset()
 	openErr = fmt.Errorf("boom")
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if inside(a).EditKeys.Register != url || inside(a).Status.Err || strings.Contains(tr(inside(a).Status.Msg), "boom") {
+	if inside(a).EditKeys.Register != url || inside(a).Status.Err || strings.Contains(inside(a).Status.Msg.String(), "boom") {
 		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err)
 	}
 	// Not comparing with a PR base: palette commands only say so.
@@ -761,7 +761,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 	inside(a).Gd.Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
-	if opened != "" || inside(a).EditKeys.Register != "" || tr(inside(a).Status.Msg) != dict.T("rv.needpr") {
+	if opened != "" || inside(a).EditKeys.Register != "" || inside(a).Status.Msg.String() != dict.Current().ReviewNeedPR() {
 		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
 	}
 }
@@ -773,7 +773,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	st := draw.InputStyleOn(theme.CPaletteBg)
 	caret := func(s string) string { return st.Cursor.Inline(true).Render(s) }
 	// empty: on the placeholder's first character
-	if row := input(); !strings.Contains(row, caret(string([]rune(dict.T("rv.markdownok"))[0]))) {
+	if row := input(); !strings.Contains(row, caret(string([]rune(dict.Current().ReviewMarkdownOK())[0]))) {
 		t.Errorf("no caret on the placeholder: %q", row)
 	}
 	inside(a).Review.Composer.Ta.InsertString("日本語")

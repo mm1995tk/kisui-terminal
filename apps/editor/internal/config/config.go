@@ -18,9 +18,9 @@ const Name = "ui"
 
 // Settings are the shared settings of config.toml.
 type Settings struct {
-	// UILanguage is the language of the UI text: "en" (default) or "ja".
-	// It is set by ui-language in config.toml.
-	UILanguage string
+	// UILanguage is the language of the UI text. It is set by ui-language in
+	// config.toml.
+	UILanguage dict.Lang
 }
 
 // Default is the settings of a config that says nothing.
@@ -53,14 +53,16 @@ func Of(c *core.Config) *Settings {
 
 // Merge reads the shared keys of a decoded config.toml or config.local.toml.
 func (s *Settings) Merge(raw map[string]any, user bool) {
-	if v, ok := raw["ui-language"].(string); ok && dict.Valid(v) {
-		s.UILanguage = v
+	v, _ := raw["ui-language"].(string)
+	if lang, ok := dict.ParseLang(v); ok {
+		s.UILanguage = lang
 	}
 }
 
-func checkUILanguage(v any) (string, []any) {
-	if s, _ := v.(string); !dict.Valid(s) {
-		return "config.err.oneof", []any{dict.English + ", " + dict.Japanese}
+func checkUILanguage(v any) core.Msg {
+	s, _ := v.(string)
+	if _, ok := dict.ParseLang(s); !ok {
+		return core.MsgT1(dict.Dict.ConfigErrorOneOf, string(dict.En+", "+dict.Ja))
 	}
-	return "", nil
+	return core.MsgS("")
 }

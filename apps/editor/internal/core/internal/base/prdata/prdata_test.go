@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The mark of a thread is on the last of its lines, on the side it is on, and
@@ -43,11 +44,11 @@ func TestSyncText(t *testing.T) {
 	}{
 		{s: Sync{Known: true, Ahead: 0, Behind: 0, NotFetched: false}, want: ""},
 		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}, want: ""},
-		{s: Sync{Known: true, Ahead: 3, Behind: 0, NotFetched: false}, want: "gh.unpushed(3)"},
-		{s: Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}, want: "gh.prupdated()"},
-		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: false}, want: "gh.diverged()"},
-		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: true}, want: "gh.notfetched.stale()"},
-		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: true}, want: "gh.notfetched.nohead()"},
+		{s: Sync{Known: true, Ahead: 3, Behind: 0, NotFetched: false}, want: dict.Current().GitHubUnpushed(3)},
+		{s: Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}, want: dict.Current().GitHubPRUpdated()},
+		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: false}, want: dict.Current().GitHubDiverged()},
+		{s: Sync{Known: true, Ahead: 1, Behind: 1, NotFetched: true}, want: dict.Current().GitHubNotFetchedStale()},
+		{s: Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: true}, want: dict.Current().GitHubNotFetchedNoHead()},
 	} {
 		if got := c.s.Text().String(); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.s, got, c.want)

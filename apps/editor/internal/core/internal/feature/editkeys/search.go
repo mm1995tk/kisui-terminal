@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // lit is the text whose matches are shown, as it was then: an edit puts them out.
@@ -33,9 +34,9 @@ func (s *State) Lit(b *buffer.Buffer) *match.Search {
 func (s *State) Found(b *buffer.Buffer) []Outcome {
 	s.lit = lit{doc: b.Doc, ver: b.Version}
 	if at := s.Search.Selected(b); at >= 0 {
-		return said(msg.T("editkeys.found", s.Search.Cond.Text, at+1, len(s.Search.Hits(b))))
+		return said(msg.T3(dict.Dict.EditingFound, s.Search.Cond.Text, at+1, len(s.Search.Hits(b))))
 	}
-	return said(msg.T("editkeys.search", s.Search.Cond.Text))
+	return said(msg.T1(dict.Dict.EditingSearch, s.Search.Cond.Text))
 }
 
 // Next goes to the next match in b of the last search, or with opposite to the
@@ -51,7 +52,7 @@ func (s *State) Next(b *buffer.Buffer, opposite bool) []Outcome {
 	}
 	at := s.Search.Next(b, from, backward)
 	if at < 0 {
-		return []Outcome{Notice{Msg: msg.T("app.notfound").Add(s.Search.Cond.Text), Bad: true}}
+		return []Outcome{Notice{Msg: msg.T(dict.Dict.NotFound).Add(s.Search.Cond.Text), Bad: true}}
 	}
 	s.Reach(b, s.Search.Hits(b)[at])
 	return append(s.Found(b), Follow{Cursor: true})
@@ -80,5 +81,5 @@ func (s *State) SelectMatches(b *buffer.Buffer, pattern string) []Outcome {
 		return failed(err)
 	}
 	s.Mode = Normal
-	return []Outcome{Follow{Cursor: true}, Notice{Msg: msg.T("editkeys.cursors", len(b.Extra())+1), Bad: false}}
+	return []Outcome{Follow{Cursor: true}, Notice{Msg: msg.T1(dict.Dict.EditingCursors, len(b.Extra())+1), Bad: false}}
 }

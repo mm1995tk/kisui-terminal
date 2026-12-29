@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // debounce is how long the inputs must be idle before a search starts.
@@ -27,12 +28,12 @@ const (
 
 // Labels are the labels of the search window's fields.
 func Labels() [NumFields]msg.Msg {
-	return [NumFields]msg.Msg{msg.T("app.find"), msg.T("search.replace"), msg.T("search.include"), msg.T("search.exclude")}
+	return [NumFields]msg.Msg{msg.T(dict.Dict.FindTitle), msg.T(dict.Dict.SearchReplace), msg.T(dict.Dict.SearchInclude), msg.T(dict.Dict.SearchExclude)}
 }
 
 // Placeholders are the placeholders of the search window's fields.
 func Placeholders() [NumFields]msg.Msg {
-	return [NumFields]msg.Msg{msg.T("app.find"), msg.T("search.replace"), msg.T("search.includeph"), msg.T("search.excludeph")}
+	return [NumFields]msg.Msg{msg.T(dict.Dict.FindTitle), msg.T(dict.Dict.SearchReplace), msg.T(dict.Dict.SearchIncludePlaceholder), msg.T(dict.Dict.SearchExcludePlaceholder)}
 }
 
 // View is the file shown beside the matched lines, with its syntax colors.
@@ -320,10 +321,10 @@ func (p *Panel) Choose() []Outcome {
 // ReplaceAll closes the window to replace the lines that are not left out.
 func (p *Panel) ReplaceAll() []Outcome {
 	if p.Busy {
-		return refused(msg.T("search.busy"))
+		return refused(msg.T(dict.Dict.SearchBusy))
 	}
 	if p.Res.Truncated {
-		return refused(msg.T("search.toomany", MaxHits))
+		return refused(msg.T1(dict.Dict.SearchTooMany, MaxHits))
 	}
 	var hits []*Hit
 	for _, h := range p.Res.Hits {
@@ -332,7 +333,7 @@ func (p *Panel) ReplaceAll() []Outcome {
 		}
 	}
 	if len(hits) == 0 {
-		return refused(msg.T("search.nothingtoreplace"))
+		return refused(msg.T(dict.Dict.SearchNothingToReplace))
 	}
 	p.Close()
 	return []Outcome{Replace{Files: byFile(hits), then: nil}}
@@ -342,11 +343,11 @@ func (p *Panel) ReplaceAll() []Outcome {
 // searches again, so the cursor lands on the next hit.
 func (p *Panel) ReplaceOne() []Outcome {
 	if p.Busy {
-		return refused(msg.T("search.busy"))
+		return refused(msg.T(dict.Dict.SearchBusy))
 	}
 	h := p.Cur()
 	if h == nil {
-		return refused(msg.T("search.nothingtoreplace"))
+		return refused(msg.T(dict.Dict.SearchNothingToReplace))
 	}
 	if h.Skip {
 		// picking a line to replace is explicit, so it overrides the exclusion
@@ -360,11 +361,11 @@ func (p *Panel) ReplaceOne() []Outcome {
 // which files could not be opened, and after a single line it searches again.
 func (p *Panel) Replaced(r Replace, e Edited) []Outcome {
 	if len(e.notOpened) > 0 {
-		return refused(msg.T("search.openfail", strings.Join(e.notOpened, ", ")))
+		return refused(msg.T1(dict.Dict.SearchOpenFail, strings.Join(e.notOpened, ", ")))
 	}
-	said := Notice{Msg: msg.T("search.replaced", e.lines, e.files), Bad: false}
+	said := Notice{Msg: msg.T2(dict.Dict.SearchReplaced, e.lines, e.files), Bad: false}
 	if e.stale > 0 {
-		said = Notice{Msg: msg.T("search.skipped", said.Msg, e.stale), Bad: true}
+		said = Notice{Msg: msg.T2[fmt.Stringer](dict.Dict.SearchSkipped, said.Msg, e.stale), Bad: true}
 	}
 	if r.then == nil {
 		return []Outcome{said}

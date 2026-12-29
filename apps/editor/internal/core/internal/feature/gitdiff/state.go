@@ -57,7 +57,7 @@ func NewState() State {
 		Closed:   nil,
 		Scroll:   0,
 		Loading:  false,
-		Err:      msg.Msg{Key: "", Args: nil},
+		Err:      msg.S(""),
 		Gen:      0,
 		Ticks:    0,
 		PrSeq:    0,
@@ -73,11 +73,11 @@ func NewState() State {
 // working tree"), whatever the drift.
 func (g *State) DriftSides() (left, right bool, note msg.Msg) {
 	if !g.On || !g.Drift.Drifted() {
-		return false, false, msg.Msg{Key: "", Args: nil}
+		return false, false, msg.S("")
 	}
 	left, right = g.Base == BaseHead, g.RightSide() == RightHead
 	if !left && !right {
-		return false, false, msg.Msg{Key: "", Args: nil}
+		return false, false, msg.S("")
 	}
 	return left, right, g.Drift.Text()
 }
@@ -96,12 +96,12 @@ func (g *State) Apply(m Loaded, top string) []Outcome {
 		if m.Base == BasePR {
 			// fall back to HEAD <- working tree so the mode stays usable
 			g.Base, g.Right, g.Pr = BaseHead, RightWork, nil
-			g.Err = msg.Msg{Key: "", Args: nil}
+			g.Err = msg.S("")
 			return refused(msg.Of(m.Err))
 		}
 		return nil
 	}
-	g.Err = msg.Msg{Key: "", Args: nil}
+	g.Err = msg.S("")
 	g.Rev, g.Head = m.Rev, m.Head
 	if m.Pr != nil {
 		g.Pr = m.Pr

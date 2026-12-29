@@ -168,7 +168,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 		Copied:   false,
 		Added:    0,
 		Deleted:  0,
-		Note:     msg.Msg{Key: "", Args: nil},
+		Note:     msg.S(""),
 		NoteWarn: false,
 	}
 	if o.title != nil {
@@ -187,7 +187,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 		Cursors:    cursors,
 		Selections: selections,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    msg.S(""),
 		Diff:       nil,
 		Preview:    nil,
 		Dim:        false,
@@ -214,7 +214,7 @@ func (a *State) TitleOf(t *Tab) *Title {
 		Peer:     "",
 		Added:    0,
 		Deleted:  0,
-		Note:     msg.Msg{Key: "", Args: nil},
+		Note:     msg.S(""),
 		NoteWarn: false,
 	}
 	return &title

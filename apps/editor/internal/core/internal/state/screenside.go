@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // sideView is the side bar in the room r: the file tree, and in the diff mode
@@ -113,11 +114,11 @@ func (a *State) changesTree(l gitdiff.ChangesList) view.Tree {
 	if l.Total == 0 {
 		switch {
 		case l.Loading:
-			empty = a.say(msg.T("gd.loading"))
+			empty = a.say(msg.T(dict.Dict.DiffLoading))
 		case !l.Err.IsZero():
-			empty = a.say(msg.T("gd.error")) + a.say(l.Err)
+			empty = a.say(msg.T(dict.Dict.DiffError)) + a.say(l.Err)
 		default:
-			empty = a.say(msg.T("gd.nochanges"))
+			empty = a.say(msg.T(dict.Dict.DiffNoChanges))
 		}
 	}
 	nodes := make([]view.Node, len(l.Rows))

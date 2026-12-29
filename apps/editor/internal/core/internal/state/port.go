@@ -3,7 +3,6 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
 )
 
@@ -90,11 +89,6 @@ type DisplayPort interface {
 	// ImageClosed says the image Id is not shown any more, so that a UI frees
 	// what it holds for it (the TUI's terminal graphics).
 	ImageClosed(id uint32)
-	// Text returns m in the language the UI shows. The core builds every message
-	// as a msg.Msg and leaves it to the UI to translate; it asks only where it has to
-	// lay text out or match it (wrapping, the palette's search), which needs the
-	// words themselves.
-	Text(m msg.Msg) string
 	// ConfigRead says the core read its configuration: at start (also when it
 	// had mistakes, so that they are reported in the user's language) and at
 	// :config-reload. The UI takes its own settings from cfg, such as the UI
@@ -128,7 +122,6 @@ func (nopPort) TermCd(string)             {}
 func (nopPort) TermClose()                {}
 func (nopPort) ImageClosed(uint32)        {}
 func (nopPort) SetPalette(*theme.Theme)   {}
-func (nopPort) Text(m msg.Msg) string     { return m.String() }
 func (nopPort) ConfigRead(*config.Config) {}
 func (nopPort) SelectionCopied()          {}
 

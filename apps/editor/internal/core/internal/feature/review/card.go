@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Card is a thread shown like a hover popup. It takes the keys while open.
@@ -51,7 +52,7 @@ func (s *State) CloseCard() { s.Card = nil }
 // cursor is in), the only one of the file, or the one the person picks.
 func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 	if p == "" {
-		return refused(msg.T("rv.openfile"))
+		return refused(msg.T(dict.Dict.ReviewOpenFile))
 	}
 	if ts := s.MarkedAt(p, lines...); len(ts) == 1 {
 		s.open(ts[0], p)
@@ -60,7 +61,7 @@ func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 	all := s.ThreadsIn(p)
 	switch len(all) {
 	case 0:
-		return said(msg.T("rv.nocomments"))
+		return said(msg.T(dict.Dict.ReviewNoComments))
 	case 1:
 		s.open(all[0], p)
 		return nil
@@ -74,7 +75,7 @@ func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 			thread: t,
 		}
 	}
-	return []Outcome{Pick{Title: msg.T("rv.commentlabel").Add(p), Rows: rows}}
+	return []Outcome{Pick{Title: msg.T(dict.Dict.ReviewCommentLabel).Add(p), Rows: rows}}
 }
 
 // Picked opens the thread that was picked from a list (Pick).
@@ -107,17 +108,17 @@ func (c *Card) InView(n, maxH int) (top, rows int) { return c.top(n, maxH), min(
 func (c *Card) Hint() msg.Msg {
 	t := c.Thread
 	if t.Pending {
-		return msg.T("rv.hint.own")
+		return msg.T(dict.Dict.ReviewHintOwn)
 	}
-	resolve := msg.T("rv.resolve")
+	resolve := msg.T(dict.Dict.ReviewResolve)
 	if t.Resolved {
-		resolve = msg.T("rv.unresolve")
+		resolve = msg.T(dict.Dict.ReviewUnresolve)
 	}
 	var s msg.Msg
 	if Suggestion(t) != nil {
-		s = msg.T("rv.applysuggestion")
+		s = msg.T(dict.Dict.ReviewApplySuggestion)
 	}
-	return msg.Cat(msg.T("rv.hint.reply1"), resolve, s, msg.T("rv.hint.reply2"))
+	return msg.Cat(msg.T(dict.Dict.ReviewHintReply1), resolve, s, msg.T(dict.Dict.ReviewHintReply2))
 }
 
 // ---- the keys of the card ----
@@ -139,7 +140,7 @@ func (s *State) GotoThread() []Outcome {
 // sent yet. orig is the lines a suggestion starts from (nil: none).
 func (s *State) EditCard(orig []string) []Outcome {
 	t := s.Card.Thread
-	return s.Compose(msg.T("rv.editlabel").Add(where(t)), t.Comments[0].Body, orig, func(body string) []Outcome {
+	return s.Compose(msg.T(dict.Dict.ReviewEditLabel).Add(where(t)), t.Comments[0].Body, orig, func(body string) []Outcome {
 		t.Comments[0].Body = body
 		// written again: giving it up was agreed to before that
 		s.leaving = slices.DeleteFunc(s.leaving, func(p *prdata.Thread) bool { return p == t })
@@ -157,14 +158,14 @@ func (s *State) DeleteCard() []Outcome {
 		}
 	}
 	s.Card = nil
-	return said(msg.T("rv.deletedunsent"))
+	return said(msg.T(dict.Dict.ReviewDeletedUnsent))
 }
 
 // ReplyCard opens the comment editor for a reply to the thread of the card.
 func (s *State) ReplyCard() []Outcome {
 	t := s.Card.Thread
-	return s.Compose(msg.T("rv.replylabel").Add(where(t)), "", nil, func(body string) []Outcome {
-		return append(said(msg.T("rv.replying")), Reply{PR: s.pr, ID: t.ID, Body: body})
+	return s.Compose(msg.T(dict.Dict.ReviewReplyLabel).Add(where(t)), "", nil, func(body string) []Outcome {
+		return append(said(msg.T(dict.Dict.ReviewReplying)), Reply{PR: s.pr, ID: t.ID, Body: body})
 	})
 }
 
@@ -179,7 +180,7 @@ func (s *State) ResolveCard() []Outcome {
 // others.
 func (s *State) ApplySuggestion(stale bool) []Outcome {
 	if stale {
-		return refused(msg.T("rv.sugglocal"))
+		return refused(msg.T(dict.Dict.ReviewSuggestionLocal))
 	}
 	c := s.Card
 	return []Outcome{Apply{Path: c.Path, at: c.Thread.Lines, lines: Suggestion(c.Thread)}}

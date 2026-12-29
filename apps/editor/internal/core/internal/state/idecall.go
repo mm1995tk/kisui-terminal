@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // ideLink is the editor's side of the Claude Code IDE integration: the server
@@ -130,7 +131,7 @@ func (a *State) mentionContext() bool {
 		"lineStart": start,
 		"lineEnd":   end,
 	})
-	a.status.Info("ide.sent", a.Rel(sel.FilePath))
+	a.status.Info(msg.T1(dict.Dict.IDESent, a.Rel(sel.FilePath)))
 	return true
 }
 
@@ -165,8 +166,8 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 	ok := func(v any) (ide.Reply, []Effect, bool) {
 		return ide.Reply{Content: []ide.Content{ide.JSON(v)}, Err: nil}, nil, false
 	}
-	fail := func(key string, args ...any) (ide.Reply, []Effect, bool) {
-		return ide.Reply{Err: errors.New(a.text(msg.T(key, args...))), Content: nil}, nil, false
+	fail := func(why msg.Msg) (ide.Reply, []Effect, bool) {
+		return ide.Reply{Err: errors.New(why.String()), Content: nil}, nil, false
 	}
 	var args struct {
 		URI       string `json:"uri"`
@@ -180,7 +181,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 	}
 	if len(m.Args) > 0 {
 		if err := json.Unmarshal(m.Args, &args); err != nil {
-			return fail("ide.badargs", err)
+			return fail(msg.T1(dict.Dict.IDEBadArgs, err))
 		}
 	}
 	switch m.Tool {
@@ -243,14 +244,14 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		return ok(out)
 	case "openFile":
 		if args.FilePath == "" {
-			return fail("ide.nofilepath")
+			return fail(msg.T(dict.Dict.IDENoFilePath))
 		}
 		p := a.ideAbs(args.FilePath)
 		if _, err := os.Stat(p); err != nil {
-			return fail("ide.nofile", p)
+			return fail(msg.T1(dict.Dict.IDENoFile, p))
 		}
 		if !a.OpenFile(p) {
-			return fail("ide.cantopen", p)
+			return fail(msg.T1(dict.Dict.IDECantOpen, p))
 		}
 		a.follow = true
 		if t := a.CurText(); t != nil && args.StartText != "" {
@@ -273,13 +274,13 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if t.dirty() {
 			cmd = a.saveTab(t)
 			if a.status.Err {
-				return fail("ide.cantsave", a.status.Msg)
+				return fail(msg.T1[fmt.Stringer](dict.Dict.IDECantSave, a.status.Msg))
 			}
 		}
 		return ide.Reply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}, Err: nil}, cmd, false
 	case "openDiff":
 		if args.NewPath == "" || args.OldPath == "" {
-			return fail("ide.needpaths")
+			return fail(msg.T(dict.Dict.IDENeedPaths))
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
@@ -295,7 +296,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		a.decided(a.proposals.CloseNamed(args.TabName))
 		return ide.Reply{Content: []ide.Content{ide.Text("TAB_CLOSED")}, Err: nil}, nil, false
 	}
-	return fail("ide.unknowntool", m.Tool)
+	return fail(msg.T1(dict.Dict.IDEUnknownTool, m.Tool))
 }
 
 // IDEHandler adapts the MCP server to a running program: each call is

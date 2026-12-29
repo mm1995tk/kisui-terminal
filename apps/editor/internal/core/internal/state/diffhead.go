@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // diffhead.go is the right side of diff mode when it is HEAD (RightHead): a
@@ -105,18 +106,18 @@ func (a *State) leaveReadOnly() {
 func (a *State) tellRefused() {
 	if t := a.CurText(); t != nil && t.Dv != nil && t.Dv.Left != nil && t.Dv.Left.Buf.Refused {
 		t.Dv.Left.Buf.Refused = false
-		a.status.Fail(msg.Err("gd.readonlyleft"))
+		a.status.Fail(msg.Err(dict.Dict.DiffReadOnlyLeft))
 	}
 	for _, h := range a.heads() {
 		if h.Buf.Refused {
 			h.Buf.Refused = false
-			a.status.Fail(msg.Err("gd.readonly"))
+			a.status.Fail(msg.Err(dict.Dict.DiffReadOnly))
 		}
 	}
 	for _, t := range a.tabs.All() {
 		if t.IsText() && t.Buf.Refused {
 			t.Buf.Refused = false
-			a.status.Fail(msg.Err("readonly.tour"))
+			a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
 		}
 	}
 }

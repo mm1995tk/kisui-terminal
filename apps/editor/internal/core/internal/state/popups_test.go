@@ -24,6 +24,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // popupRoom is a room with space for the popups that hang in the text.
@@ -294,7 +295,7 @@ func TestHoverPopup(t *testing.T) {
 	a.lspUI.Hover.At = &pos
 	p := popupNamed(t, a, view.PopupHover)
 	text := popupText(t, p)
-	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "hover.keys()" {
+	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
 		t.Errorf("popup = %+v", p)
 	}
 	if len(text.Lines) != text.View.Rows || text.View.Total <= text.View.Rows {
@@ -369,7 +370,7 @@ func TestSpaceMenuPopup(t *testing.T) {
 		t.Fatalf("list = %+v", list)
 	}
 	for i, it := range list.Items {
-		if it.Key != KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label+"()" {
+		if it.Key != KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label(dict.Current()) {
 			t.Errorf("item %d = %+v, want %+v", i, it, items[i])
 		}
 	}
@@ -382,7 +383,7 @@ func TestProposalPopup(t *testing.T) {
 	a.proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
 	a.proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
-	if p.Title != "idep.title(a.txt)" || p.More != "idep.waiting(1)" {
+	if p.Title != dict.Current().ProposalTitle("a.txt") || p.More != dict.Current().ProposalWaiting(1) {
 		t.Errorf("title = %q", p.Title)
 	}
 	text := popupText(t, p)
@@ -564,7 +565,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 	long := strings.Repeat("word ", 60)
 	a.lspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
 	p := popupNamed(t, a, view.PopupHover)
-	if len(p.Keys) != 1 || len(p.Sections) != 2 {
+	if len(p.Keys) != 4 || len(p.Sections) != 2 {
 		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
 	}
 	sig, doc := p.Sections[0], p.Sections[1]
@@ -611,7 +612,7 @@ func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 
 func TestStatusShown(t *testing.T) {
 	a := popupCore(t)
-	a.status.InfoText(msg.S(" saved "))
+	a.status.Info(msg.S(" saved "))
 	s := a.StatusShown()
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)

@@ -2,7 +2,10 @@
 // forward among them (Ctrl+O and Ctrl+I).
 package jumplist
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+)
 
 // Max caps the list.
 const Max = 100
@@ -78,9 +81,9 @@ func (jl *List) show(i, dir int) []Outcome {
 	case i >= 0 && i < len(jl.locs):
 		return []Outcome{Show{To: jl.locs[i], i: i, dir: dir}}
 	case dir < 0:
-		return []Outcome{Notice{Msg: msg.T("jump.noback")}}
+		return []Outcome{Notice{Msg: msg.T(dict.Dict.JumpNoBack)}}
 	default:
-		return []Outcome{Notice{Msg: msg.T("jump.noforward")}}
+		return []Outcome{Notice{Msg: msg.T(dict.Dict.JumpNoForward)}}
 	}
 }
 

@@ -1,7 +1,9 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Layout is what the UI shows of the regions it lays out, as far as the core
@@ -70,7 +72,7 @@ func (a *State) StartResize() []Effect {
 	a.CloseCompletion()
 	a.lspUI.Hover.Close()
 	a.layout.ResizeMode = true
-	a.status.Info("resize.hint")
+	a.status.Info(msg.T(dict.Dict.ResizeHint))
 	a.out.ui.StartResize()
 	return nil
 }

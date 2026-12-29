@@ -51,7 +51,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", cfgDir)
 	// a test that changes HOME keeps the trusted folders
 	os.Setenv("XDG_STATE_HOME", filepath.Join(cfgDir, ".local", "state"))
-	dict.SetLang(dict.Japanese)
+	dict.SetLang(dict.Ja)
 	code := m.Run()
 	os.RemoveAll(cfgDir)
 	os.Exit(code)

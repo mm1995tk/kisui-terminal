@@ -210,9 +210,6 @@ func (s *Session) SetPalette(t *core.Theme) { core.ActivateTheme(t) }
 // ImageClosed does nothing: the window drops an image that nothing shows.
 func (s *Session) ImageClosed(uint32) {}
 
-// Text is m in the language of the settings.
-func (s *Session) Text(m core.Msg) string { return dict.Text(m) }
-
 // ConfigRead takes the language from the settings.
 func (s *Session) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
 

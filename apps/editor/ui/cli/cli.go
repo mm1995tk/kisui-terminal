@@ -10,7 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
 )
@@ -39,7 +38,7 @@ func Main() {
 		sa, err := args.Parse(os.Args[1:])
 		if err != nil {
 			setLangFromConfig(dir)
-			fmt.Fprintln(os.Stderr, dict.ErrText(err))
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
 		dir, file, single, preview, inTerminal = sa.Dir, sa.File, sa.Single, sa.Preview, sa.TUI

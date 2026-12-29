@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // wrapHover wraps each logical line to w cells. A rule and a heading are left
@@ -69,27 +70,27 @@ func cellsWidth(cs []HoverCell) int {
 func hoverTitle(k HoverKind) msg.Msg {
 	switch k {
 	case HoverDiagnostic:
-		return msg.T("hover.sec.diagnostic")
+		return msg.T(dict.Dict.HoverSectionDiagnostic)
 	case HoverSignature:
-		return msg.T("hover.sec.signature")
+		return msg.T(dict.Dict.HoverSectionSignature)
 	case HoverDoc:
 		// handled after the switch
 	}
-	return msg.T("hover.sec.doc")
+	return msg.T(dict.Dict.HoverSectionDoc)
 }
 
 func hoverSeverity(sev int) msg.Msg {
 	switch lspdata.SeverityOf(sev) {
 	case lspdata.SeverityWarning:
-		return msg.T("hover.sev.warning")
+		return msg.T(dict.Dict.HoverSeverityWarning)
 	case lspdata.SeverityInfo:
-		return msg.T("hover.sev.info")
+		return msg.T(dict.Dict.HoverSeverityInfo)
 	case lspdata.SeverityHint:
-		return msg.T("hover.sev.hint")
+		return msg.T(dict.Dict.HoverSeverityHint)
 	case lspdata.SeverityError:
 		// handled after the switch
 	}
-	return msg.T("hover.sev.error")
+	return msg.T(dict.Dict.HoverSeverityError)
 }
 
 // hoverMinWidth is the narrowest text of a popup, so that a heading (the
@@ -196,7 +197,7 @@ func (v HoverView) head(l hoverLine) *HoverHead {
 // headOf is the heading of section i.
 func (v HoverView) headOf(i int) HoverHead {
 	s := v.secs[i]
-	severity := msg.Msg{Key: "", Args: nil}
+	severity := msg.S("")
 	if s.kind == HoverDiagnostic {
 		severity = hoverSeverity(s.sev)
 	}

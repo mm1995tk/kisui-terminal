@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // openers lists the commands that open a URL in the default browser, per OS.
@@ -30,16 +31,16 @@ func Open(url string) error {
 		cmd.Stderr = &stderr
 		if err := cmd.Run(); err != nil {
 			if out := strings.TrimSpace(stderr.String()); out != "" {
-				return msg.Err("open.failed", name, out)
+				return msg.Err2(dict.Dict.OpenFailed, name, out)
 			}
-			return msg.Err("open.failedv", name, err)
+			return msg.Err2(dict.Dict.OpenFailedErr, name, err)
 		}
 		return nil
 	}
 	if len(openers[runtime.GOOS]) == 0 {
-		return msg.Err("open.unsupportedos", runtime.GOOS)
+		return msg.Err1(dict.Dict.OpenUnsupportedOS, runtime.GOOS)
 	}
-	return msg.Err("open.noopener", strings.Join(openers[runtime.GOOS], " / "))
+	return msg.Err1(dict.Dict.OpenNoOpener, strings.Join(openers[runtime.GOOS], " / "))
 }
 
 // Remote reports whether the editor runs over SSH, where a browser opened here

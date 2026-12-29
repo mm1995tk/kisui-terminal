@@ -334,7 +334,7 @@ scripts/tidy.sh        # go mod tidy / gomod2nix / go fix / nix fmt
 
 Run `scripts/tidy.sh` before you push (outside the devShell, `nix run .#tidy` does the same); CI runs it and fails if it changes anything. It also updates `gomod2nix.toml` after you change `go.mod`.
 
-User-visible strings live in [`internal/dict/`](internal/dict/), in the file of their subject (`app.go`, `diff.go`, ...), with both languages side by side. Code asks for a string with `dict.T("key")` and does not contain UI text. When you add a string, write both languages (a linter and a test check it). A key that holds a name of an operation (see [`internal/dict/opnames.go`](internal/dict/opnames.go)) has the same English string in both languages, written `same("...")` (a test checks it).
+User-visible strings live in [`internal/dict/`](internal/dict/), in the file of their subject (`app.go`, `diff.go`, ...), with both languages side by side. A string is a method of `dict.Dict`: code asks for it with `dict.Current().Name(...)`, or passes the method itself (`dict.Dict.Name`) where the language is chosen later, and does not contain UI text. When you add a string, write both languages (a linter and a test check it). A name of an operation (see `opPrefixes` and `opNames` in [`internal/dict/dict_test.go`](internal/dict/dict_test.go)) is the same English string in both languages, written `same("...")` (a test checks it).
 
 ### Search in files
 

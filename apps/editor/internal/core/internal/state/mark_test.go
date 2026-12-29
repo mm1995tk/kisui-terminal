@@ -12,6 +12,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // markCall sends "mark" and returns the reply; the writes of the marks file it
@@ -33,7 +35,7 @@ func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response 
 			rc.To <- rc.Resp
 		}
 	}
-	return (<-ch).Wire(tt)
+	return (<-ch).Wire()
 }
 
 // runMarkWrites carries out the writes of the marks file among effs.
@@ -74,7 +76,7 @@ func TestMarkAddListClear(t *testing.T) {
 	if a.MarkCount(fa) != 2 || a.MarkCount(fb) != 1 {
 		t.Errorf("counts = %d %d", a.MarkCount(fa), a.MarkCount(fb))
 	}
-	if r := markCall(t, a, "clear", fa, "", ""); !r.OK || r.Message != tt(msg.T("mark.cleared", 2)) {
+	if r := markCall(t, a, "clear", fa, "", ""); !r.OK || r.Message != msg.T1(dict.Dict.MarkCleared, 2).String() {
 		t.Errorf("clear a = %+v", r)
 	}
 	if r := markCall(t, a, "list", "", "", ""); r.Message != "b.txt:2: b two" {
@@ -313,18 +315,18 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	at(fb, 2)
 
 	// the hint shows on a line with a mark
-	if h := a.StatusOf().Msg; h.Key != "mark.hint" {
+	if h := a.StatusOf().Msg; !dicttest.Is(h, dict.Dict.MarkHint) {
 		t.Errorf("status on a mark = %v", h)
 	}
 	pressKeys(a, "space", "k", "d")
 	if a.MarkCount(fb) != 0 || a.MarkCount(fa) != 2 {
 		t.Errorf("after done: %d %d", a.MarkCount(fa), a.MarkCount(fb))
 	}
-	if h := a.StatusOf().Msg; h.Key == "mark.hint" {
+	if h := a.StatusOf().Msg; dicttest.Is(h, dict.Dict.MarkHint) {
 		t.Error("the hint stays after the mark is gone")
 	}
 	pressKeys(a, "space", "k", "d")
-	if a.status.Msg.Key != "mark.noneline" {
+	if !dicttest.Is(a.status.Msg, dict.Dict.MarkNoneLine) {
 		t.Errorf("done on a line without a mark: %v", a.status.Msg)
 	}
 	a.OpenFile(fa)
@@ -333,7 +335,7 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Errorf("after D: %d", a.MarkCount(fa))
 	}
 	pressKeys(a, "]", "m")
-	if a.status.Msg.Key != "mark.none" {
+	if !dicttest.Is(a.status.Msg, dict.Dict.MarkNone) {
 		t.Errorf("]m with no marks: %v", a.status.Msg)
 	}
 }
@@ -348,7 +350,7 @@ func TestMarkList(t *testing.T) {
 	}
 	var labels []string
 	for _, it := range a.pal.Rows {
-		labels = append(labels, tt(it.Label))
+		labels = append(labels, it.Label.String())
 	}
 	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
 		t.Errorf("items = %s", s)
@@ -430,7 +432,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	if n := s.marksOn(tb); n != nil {
 		t.Errorf("marks = %v", n)
 	}
-	if h := s.StatusOf().Msg; h.Key == "mark.hint" {
+	if h := s.StatusOf().Msg; dicttest.Is(h, dict.Dict.MarkHint) {
 		t.Error("the keys of the marks are hinted")
 	}
 	pressKeys(s, "]", "m")

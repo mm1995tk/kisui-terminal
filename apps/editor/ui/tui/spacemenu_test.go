@@ -16,7 +16,7 @@ import (
 // rows: every key of the file tree is on the screen at 80x20, in both
 // languages.
 func TestKeyHelpFitsALowScreen(t *testing.T) {
-	for _, lang := range []string{dict.English, dict.Japanese} {
+	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
 		a := newTestApp(t, "x\n")
 		dict.SetLang(lang)
 		a.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
@@ -30,7 +30,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 		lines := strings.Split(ansi.Strip(a.render()), "\n")
 		top := -1
 		for i, l := range lines {
-			if strings.Contains(l, strings.TrimSpace(tr(title))) {
+			if strings.Contains(l, strings.TrimSpace(title.String())) {
 				top = i
 			}
 		}
@@ -44,7 +44,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 			}
 		}
 	}
-	dict.SetLang(dict.Japanese) // the language of the other tests
+	dict.SetLang(dict.Ja) // the language of the other tests
 }
 
 // The guide tells a group (its key opens another level) from a leaf (its key
@@ -55,7 +55,7 @@ func TestMenuMarksGroups(t *testing.T) {
 	_, items, _ := a.core.SpaceMenu()
 	box := ansi.Strip(strings.Join(boxOf(t, a, core.PopupMenu).Rows, "\n"))
 	for _, it := range items {
-		label := dict.T(it.Label)
+		label := it.Label(dict.Current())
 		marked := strings.Contains(box, label+draw.GroupMark)
 		if it.Group != marked {
 			t.Errorf("%s (%q): group=%v, marked=%v", it.Key, label, it.Group, marked)

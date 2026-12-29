@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // pull is pull request num on host ("" is GitHub).
@@ -59,8 +61,8 @@ func reviewing(threads ...*prdata.Thread) *State {
 	return &s
 }
 
-// notice checks that outs is one Notice, and gives its key.
-func notice(t *testing.T, outs []Outcome) string {
+// notice checks that outs is one Notice, and gives its message.
+func notice(t *testing.T, outs []Outcome) msg.Msg {
 	t.Helper()
 	if len(outs) != 1 {
 		t.Fatalf("outcomes = %#v", outs)
@@ -69,7 +71,7 @@ func notice(t *testing.T, outs []Outcome) string {
 	if !ok {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	return n.Msg.Key
+	return n.Msg
 }
 
 // write types text in the comment editor and submits it.
@@ -173,10 +175,10 @@ func TestTakeTheLastLoadOnly(t *testing.T) {
 func TestOpenThread(t *testing.T) {
 	one, two := thread("1", head(3), "first\nmore"), thread("2", prline.Line(prline.Base, 3), "x")
 	s := reviewing(one)
-	if key := notice(t, s.OpenThread("", nil)); key != "rv.openfile" {
+	if key := notice(t, s.OpenThread("", nil)); !dicttest.Is(key, dict.Dict.ReviewOpenFile) {
 		t.Errorf("no file: %s", key)
 	}
-	if key := notice(t, s.OpenThread("b.go", nil)); key != "rv.nocomments" {
+	if key := notice(t, s.OpenThread("b.go", nil)); !dicttest.Is(key, dict.Dict.ReviewNoComments) {
 		t.Errorf("no threads: %s", key)
 	}
 	if outs := s.OpenThread("a.go", nil); outs != nil || s.Card == nil || s.Card.Thread != one {
@@ -213,7 +215,7 @@ func TestCommentOnLines(t *testing.T) {
 	if outs := write(t, s, "  "); outs != nil || s.Composer == nil {
 		t.Errorf("an empty comment was taken: %#v", outs)
 	}
-	if key := notice(t, write(t, s, " why? ")); key != "rv.commentadded" || s.Composer != nil {
+	if key := notice(t, write(t, s, " why? ")); !dicttest.Is(key, dict.Dict.ReviewCommentAdded) || s.Composer != nil {
 		t.Errorf("written: %s", key)
 	}
 	if len(s.Pending) != 1 {
@@ -227,7 +229,7 @@ func TestCommentOnLines(t *testing.T) {
 	if len(s.Pending) != 2 || !s.Pending[1].File || s.Pending[1].Lines.HasLine() {
 		t.Errorf("a comment on a file: %+v", s.Pending)
 	}
-	if key := s.Note("a.go", false).Key; key != "rv.filethreadcount" {
+	if key := s.Note("a.go", false); !dicttest.Is(key, dict.Dict.ReviewFileThreadCount) {
 		t.Errorf("the note of the file is %s", key)
 	}
 	if s.Unsent().IsZero() {
@@ -235,7 +237,7 @@ func TestCommentOnLines(t *testing.T) {
 	}
 	// Esc leaves everything as it was
 	s.CommentOnFile("a.go", pr, you)
-	if key := notice(t, s.Key(press(keys.KeyEscape, 0))); key != "rv.inputcancelled" || s.Composer != nil || len(s.Pending) != 2 {
+	if key := notice(t, s.Key(press(keys.KeyEscape, 0))); !dicttest.Is(key, dict.Dict.ReviewInputCancelled) || s.Composer != nil || len(s.Pending) != 2 {
 		t.Errorf("Esc: %s, %d pending", key, len(s.Pending))
 	}
 }
@@ -246,19 +248,19 @@ func TestCommentsAHostDoesNotTake(t *testing.T) {
 	for _, c := range []struct {
 		host string
 		at   Spot
-		want string
+		want any
 	}{
-		{host: "", at: spot(run, false), want: "rv.outofdiff"},
-		{host: prdata.GitLab, at: spot(run, false), want: "rv.outofdiff.near"},
-		{host: prdata.Forgejo, at: spot(run, true), want: "fj.norange"},
+		{host: "", at: spot(run, false), want: dict.Dict.ReviewOutOfDiff},
+		{host: prdata.GitLab, at: spot(run, false), want: dict.Dict.ReviewOutOfDiffNear},
+		{host: prdata.Forgejo, at: spot(run, true), want: dict.Dict.ForgejoNoRange},
 	} {
 		s := reviewing()
-		if key := notice(t, s.CommentOnLines(c.at, pull(7, c.host), you)); key != c.want || s.Composer != nil {
-			t.Errorf("host %q: %s, want %s", c.host, key, c.want)
+		if key := notice(t, s.CommentOnLines(c.at, pull(7, c.host), you)); !dicttest.Is(key, c.want) || s.Composer != nil {
+			t.Errorf("host %q: %s", c.host, key)
 		}
 	}
 	s := reviewing()
-	if key := notice(t, s.CommentOnFile("a.go", pull(7, prdata.Forgejo), you)); key != "fj.nofile" || s.Composer != nil {
+	if key := notice(t, s.CommentOnFile("a.go", pull(7, prdata.Forgejo), you)); !dicttest.Is(key, dict.Dict.ForgejoNoFile) || s.Composer != nil {
 		t.Errorf("a file on Forgejo: %s", key)
 	}
 }
@@ -273,7 +275,7 @@ func TestSuggestionBlock(t *testing.T) {
 		t.Errorf("the block is %q", got)
 	}
 	s.CommentOnLines(spot(prline.Line(prline.Base, 3), true), pull(7, ""), you)
-	if key := notice(t, s.Key(press('s', keys.ModCtrl))); key != "rv.suggestonline" || s.Composer.Ta.Value() != "" {
+	if key := notice(t, s.Key(press('s', keys.ModCtrl))); !dicttest.Is(key, dict.Dict.ReviewSuggestOnLine) || s.Composer.Ta.Value() != "" {
 		t.Errorf("without lines: %s", key)
 	}
 }
@@ -298,8 +300,8 @@ func TestSendTheReview(t *testing.T) {
 	later := thread("", head(5), "two")
 	s.Pending = append(s.Pending, later)
 	s.open(first, "a.go")
-	outs = s.TakeSent(send.Sent(7, msg.Err("no")), pull(7, ""))
-	if key := notice(t, outs); key != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.Card == nil {
+	outs = s.TakeSent(send.Sent(7, msg.ErrOf(msg.S("no"))), pull(7, ""))
+	if key := notice(t, outs); key.String() != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.Card == nil {
 		t.Errorf("a failed send: %#v, %d pending", outs, len(s.Pending))
 	}
 	shown := pull(7, "")
@@ -308,7 +310,7 @@ func TestSendTheReview(t *testing.T) {
 		t.Errorf("sent: %#v, pending %v", outs, s.Pending)
 	}
 	// it went to a pull request that is not shown any more
-	if key := notice(t, s.TakeSent(send.SentAs(7, msg.T("but")), pull(8, ""))); key != "but" {
+	if key := notice(t, s.TakeSent(send.SentAs(7, msg.S("but")), pull(8, ""))); key.String() != "but" {
 		t.Errorf("another one is shown: %s", key)
 	}
 }
@@ -354,7 +356,7 @@ func TestCardKeys(t *testing.T) {
 	if outs := write(t, s, "better"); outs != nil || mine.Comments[0].Body != "better" {
 		t.Errorf("edited: %#v, %q", outs, mine.Comments[0].Body)
 	}
-	if key := notice(t, s.DeleteCard()); key != "rv.deletedunsent" || s.Card != nil || len(s.Pending) != 0 {
+	if key := notice(t, s.DeleteCard()); !dicttest.Is(key, dict.Dict.ReviewDeletedUnsent) || s.Card != nil || len(s.Pending) != 0 {
 		t.Errorf("deleted: %s, %d pending", key, len(s.Pending))
 	}
 	s.open(theirs, "a.go")
@@ -370,7 +372,7 @@ func TestCardKeys(t *testing.T) {
 	if len(outs) != 1 || outs[0] != (Resolve{PR: s.pr, ID: "T", Resolve: false}) {
 		t.Errorf("reopen: %#v", outs)
 	}
-	if r, ok := outs[0].(Resolve); !ok || r.Sent(7, nil).Done.Key != "rv.reopened" {
+	if r, ok := outs[0].(Resolve); !ok || !dicttest.Is(r.Sent(7, nil).Done, dict.Dict.ReviewReopened) {
 		t.Errorf("reopened: %#v", outs)
 	}
 }
@@ -434,7 +436,7 @@ func TestApplySuggestion(t *testing.T) {
 		th := thread("T", c.lines, "```suggestion\n"+c.block+"```")
 		s := reviewing(th)
 		s.open(th, "a.go")
-		if key := notice(t, s.ApplySuggestion(true)); key != "rv.sugglocal" {
+		if key := notice(t, s.ApplySuggestion(true)); !dicttest.Is(key, dict.Dict.ReviewSuggestionLocal) {
 			t.Errorf("%s, stale: %s", c.at, key)
 		}
 		outs := s.ApplySuggestion(false)
@@ -454,7 +456,7 @@ func TestApplySuggestion(t *testing.T) {
 // words say so. An answer for another pull request is dropped.
 func TestViewed(t *testing.T) {
 	s := reviewing()
-	if key := notice(t, s.ToggleViewed("", pull(7, ""))); key != "rv.openfile" {
+	if key := notice(t, s.ToggleViewed("", pull(7, ""))); !dicttest.Is(key, dict.Dict.ReviewOpenFile) {
 		t.Errorf("no file: %s", key)
 	}
 	if outs := s.ToggleViewed("a.go", s.pr); len(outs) != 1 || outs[0] != (SetViewed{PR: s.pr, Path: "a.go", Viewed: true}) {
@@ -465,11 +467,11 @@ func TestViewed(t *testing.T) {
 	if outs := s.TakeViewed(set, pull(8, "")); outs != nil || s.Viewed["a.go"] {
 		t.Errorf("another pull request: %#v", outs)
 	}
-	for host, want := range map[string]string{"": "rv.viewedon", prdata.GitLab: "rv.viewedon.local", prdata.Forgejo: "rv.viewedon.local.fj"} {
-		if key := notice(t, s.TakeViewed(off, pull(7, host))); key != "rv.viewedoff" || s.Viewed["a.go"] {
+	for host, want := range map[string]any{"": dict.Dict.ReviewViewedOn, prdata.GitLab: dict.Dict.ReviewViewedOnLocal, prdata.Forgejo: dict.Dict.ReviewViewedOnLocalForgejo} {
+		if key := notice(t, s.TakeViewed(off, pull(7, host))); !dicttest.Is(key, dict.Dict.ReviewViewedOff) || s.Viewed["a.go"] {
 			t.Errorf("host %q, not viewed: %s", host, key)
 		}
-		if key := notice(t, s.TakeViewed(set, pull(7, host))); key != want || !s.Viewed["a.go"] {
+		if key := notice(t, s.TakeViewed(set, pull(7, host))); !dicttest.Is(key, want) || !s.Viewed["a.go"] {
 			t.Errorf("host %q: %s", host, key)
 		}
 	}

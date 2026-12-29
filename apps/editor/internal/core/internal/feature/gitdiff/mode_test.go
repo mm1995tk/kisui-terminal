@@ -7,6 +7,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func file(path, status string) *diff.File {
@@ -91,8 +93,8 @@ func last(t *testing.T, outs []Outcome, n int) Outcome {
 	return outs[n-1]
 }
 
-// notice is the key of the first of outs, a Notice.
-func notice(t *testing.T, outs []Outcome) string {
+// notice is the message of the first of outs, a Notice.
+func notice(t *testing.T, outs []Outcome) msg.Msg {
 	t.Helper()
 	if len(outs) == 0 {
 		t.Fatal("nothing is said")
@@ -101,7 +103,7 @@ func notice(t *testing.T, outs []Outcome) string {
 	if !ok {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	return n.Msg.Key
+	return n.Msg
 }
 
 // Opening the mode reads the list, the same pair again reads it again without
@@ -124,7 +126,7 @@ func TestOpenReloadClose(t *testing.T) {
 	if outs := g.Command("off"); outs != nil {
 		t.Errorf("closing it twice: %#v", outs)
 	}
-	if notice(t, g.Command("sideways")) != "gd.usage" {
+	if !dicttest.Is(notice(t, g.Command("sideways")), dict.Dict.DiffUsage) {
 		t.Error("an unknown word is taken")
 	}
 }
@@ -199,10 +201,10 @@ func TestTakeBranchPRs(t *testing.T) {
 		t.Errorf("none: %#v", outs)
 	}
 	outs = g.TakeBranchPRs(answer(g, true))
-	if last(t, outs, 1); notice(t, outs) != "gd.nobranchprhead" {
+	if last(t, outs, 1); !dicttest.Is(notice(t, outs), dict.Dict.DiffNoBranchPRHead) {
 		t.Errorf("none, quiet: %#v", outs)
 	}
-	if notice(t, g.TakePRs(PRList{PRs: nil, Right: "", Err: nil})) != "gd.noopenprs" {
+	if !dicttest.Is(notice(t, g.TakePRs(PRList{PRs: nil, Right: "", Err: nil})), dict.Dict.DiffNoOpenPRs) {
 		t.Error("an empty list is not told")
 	}
 }
@@ -265,7 +267,7 @@ func TestCheckoutAndPull(t *testing.T) {
 		t.Error("opened though the checkout failed")
 	}
 	outs = g.TakeCheckout(done, "b")
-	if n, ok := last(t, outs, 4).(Notice); !ok || n.Msg.Key != "gd.switched" || g.Pr != pr {
+	if n, ok := last(t, outs, 4).(Notice); !ok || !dicttest.Is(n.Msg, dict.Dict.DiffSwitched) || g.Pr != pr {
 		t.Errorf("checked out: %#v", outs)
 	}
 	outs = g.RefreshPR(true)
@@ -282,17 +284,17 @@ func TestCheckoutAndPull(t *testing.T) {
 // The end of a checkout or a pull that diff mode did not wait for (it went to
 // HEAD, or closed) opens nothing, but is told, and the list is read again.
 func TestLateCheckoutAndPull(t *testing.T) {
-	no := msg.Err("no")
+	no := msg.ErrOf(msg.S("no"))
 	for what, c := range map[string]struct {
 		took func(g *State) []Outcome
-		says string
+		says any
 		bad  bool
 	}{
 		"checkout": {
 			took: func(g *State) []Outcome {
 				return g.TakeCheckout(CheckedOut{Seq: g.PrSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: nil}, "b")
 			},
-			says: "gd.switched",
+			says: dict.Dict.DiffSwitched,
 			bad:  false,
 		},
 		"checkout failed": {
@@ -304,7 +306,7 @@ func TestLateCheckoutAndPull(t *testing.T) {
 		},
 		"pull": {
 			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.PrSeq - 1, Err: nil}) },
-			says: "gd.pulled",
+			says: dict.Dict.DiffPulled,
 			bad:  false,
 		},
 		"pull failed": {
@@ -318,7 +320,7 @@ func TestLateCheckoutAndPull(t *testing.T) {
 		if last(t, outs, 2) != (Read{Gen: g.Gen, Base: BaseHead, Right: RightWork, PR: nil}) || g.Pr != nil {
 			t.Errorf("%s, against HEAD: %#v", what, outs)
 		}
-		if n, ok := outs[0].(Notice); !ok || n.Msg.Key != c.says || n.Bad != c.bad {
+		if n, ok := outs[0].(Notice); !ok || !dicttest.Is(n.Msg, c.says) || n.Bad != c.bad {
 			t.Errorf("%s says %#v", what, outs[0])
 		}
 		shown := pull(9, "c")
@@ -327,7 +329,7 @@ func TestLateCheckoutAndPull(t *testing.T) {
 			t.Errorf("%s, with #9 shown: %#v", what, outs)
 		}
 		g.Close()
-		if outs := c.took(g); notice(t, outs) != c.says || len(outs) != 1 || g.On {
+		if outs := c.took(g); !dicttest.Is(notice(t, outs), c.says) || len(outs) != 1 || g.On {
 			t.Errorf("%s, closed: %#v", what, outs)
 		}
 	}
@@ -370,7 +372,7 @@ func TestTick(t *testing.T) {
 // The cursor goes to the left side only where there is one.
 func TestCross(t *testing.T) {
 	g := showing(file("a.go", "modified"), file("new.go", "added"))
-	if outs, ok := g.Cross(g.FileAt("/top/new.go"), true); ok || notice(t, outs) != "gd.noleft" {
+	if outs, ok := g.Cross(g.FileAt("/top/new.go"), true); ok || !dicttest.Is(notice(t, outs), dict.Dict.DiffNoLeft) {
 		t.Errorf("a new file: %#v", outs)
 	}
 	a := g.FileAt("/top/a.go")
@@ -400,7 +402,7 @@ func TestChooseInTheList(t *testing.T) {
 		t.Error("the selected file is not opened on the right side")
 	}
 	g.Move(1)
-	if notice(t, g.Peek()) != "gd.deleted" {
+	if !dicttest.Is(notice(t, g.Peek()), dict.Dict.DiffDeleted) {
 		t.Error("a deleted file is opened")
 	}
 	g.Parent() // to the folder

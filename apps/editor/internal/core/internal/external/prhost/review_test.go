@@ -9,6 +9,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // stubGH replaces gh with f for the test.
@@ -112,7 +114,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 	q = stubGH(t, func(req map[string]any) string {
 		return `{"data":{"node":{"reviews":{"nodes":[{"viewerDidAuthor":true}]}}}}`
 	})
-	if err := Submit("", pr, "APPROVE", "", nil); err == nil || !strings.Contains(tt(msg.Of(err)), "gh.pendingdraft") {
+	if err := Submit("", pr, "APPROVE", "", nil); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitHubPendingDraft) {
 		t.Errorf("err = %v", err)
 	}
 	if len(*q) != 1 {

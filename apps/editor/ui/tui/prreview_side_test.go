@@ -277,7 +277,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	if inside(a).Review.Composer == nil {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg)
 	}
-	if title := tr(inside(a).Review.Composer.Title); !strings.Contains(title, "a.txt (左) の 10 行目") {
+	if title := inside(a).Review.Composer.Title.String(); !strings.Contains(title, "a.txt (左) の 10 行目") {
 		t.Errorf("title = %q", title)
 	}
 	// a suggestion replaces lines of the file: none on the base, and not

@@ -2,7 +2,6 @@ package ctlclient
 
 import (
 	_ "embed"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -35,7 +34,7 @@ func InstallSkill(dir string) (string, error) {
 
 func runSkill(args []string, stdout, stderr func(string)) int {
 	if len(args) < 1 || len(args) > 2 || args[0] != "install" {
-		stderr(dict.T("skill.usage"))
+		stderr(dict.Current().SkillUsage())
 		return 2
 	}
 	var dir string
@@ -54,6 +53,6 @@ func runSkill(args []string, stdout, stderr func(string)) int {
 		stderr(err.Error())
 		return 1
 	}
-	stdout(fmt.Sprintf(dict.T("skill.written"), path))
+	stdout(dict.Current().SkillWritten(path))
 	return 0
 }

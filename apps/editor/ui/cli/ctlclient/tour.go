@@ -39,13 +39,13 @@ func readTour(name string) ([]core.TourStop, error) {
 	}
 	var in []tourStop
 	if err := json.Unmarshal(data, &in); err != nil {
-		return nil, fmt.Errorf(dict.T("ctl.tour.badjson"), err)
+		return nil, core.MsgErr1(dict.Dict.ControlTourBadJSON, err.Error())
 	}
 	out := make([]core.TourStop, 0, len(in))
 	for _, s := range in {
 		abs, err := filepath.Abs(s.Path)
 		if s.Path == "" || err != nil {
-			return nil, fmt.Errorf(dict.T("ctl.tour.badjson"), fmt.Sprintf("path %q", s.Path))
+			return nil, core.MsgErr1(dict.Dict.ControlTourBadJSON, fmt.Sprintf("path %q", s.Path))
 		}
 		out = append(out, core.TourStop{Path: abs, Line: tourLine(s.Line), Text: s.Text})
 	}

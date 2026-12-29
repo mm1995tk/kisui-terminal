@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The editor starts again in the version that is installed now (Space q r): the
@@ -69,11 +70,11 @@ const (
 // are not sent.
 func (a *State) Restart() []Effect {
 	if n := a.dirtyCount(); n > 0 {
-		a.status.Fail(msg.Err("app.restartunsaved", n))
+		a.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
 	if n, writing := a.review.Discards(0); n > 0 || writing {
-		a.status.Fail(msg.Err("app.restartunsent"))
+		a.status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}
 	left, err := json.Marshal(a.session())

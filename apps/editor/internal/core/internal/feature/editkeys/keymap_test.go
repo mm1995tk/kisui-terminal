@@ -5,6 +5,9 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestDefaultKeysRunCommands(t *testing.T) {
@@ -24,17 +27,13 @@ func TestBind(t *testing.T) {
 		Select: map[string]string{"Z": "yank"},
 		Insert: map[string]string{"A-o": "open_below"},
 	}, func(name string) bool { return name == "file_picker" })
-	var said []string
-	for _, m := range w {
-		said = append(said, m.Key)
-	}
-	if len(w) != 3 || said[0] != "keys.unknowncmd" || said[1] != "keys.badkey" || said[2] != "keys.unknowncmd" {
+	if len(w) != 3 || !dicttest.Is(w[0], dict.Dict.ConfigUnknownCommand) || !dicttest.Is(w[1], dict.Dict.ConfigBadKey) || !dicttest.Is(w[2], dict.Dict.ConfigUnknownCommand) {
 		t.Errorf("warnings = %v", w)
 	}
 	same(t, "a leaf", e.press("alt+f"), follow, Leaf{Name: "file_picker"})
 	same(t, "a : command", e.press("Z"), follow, Ex{Line: "write a"})
 	same(t, "a leaf in select mode", e.press("v", "alt+f"), follow, Leaf{Name: "file_picker"})
-	same(t, "another command in select mode", e.press("Z"), follow, Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said1("editkeys.yanked", 1))
+	same(t, "another command in select mode", e.press("Z"), follow, Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T1(dict.Dict.EditingYanked, 1)))
 	e.press("esc", "l", "h") // the key of the unknown command keeps its default
 	if e.b.Cur.Col != 0 {
 		t.Errorf("h: column %d", e.b.Cur.Col)

@@ -1,12 +1,15 @@
 package explorer
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // treeWith is the tree of a new folder with dir/in.txt and top.txt in it. The
@@ -38,8 +41,9 @@ func asked(t *testing.T, outs []Outcome) Ask {
 
 func same(t *testing.T, got []Outcome, want ...Outcome) {
 	t.Helper()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %#v, want %#v", got, want)
+	// %+v writes the text of the messages, whose values cannot be compared
+	if got, want := fmt.Sprintf("%T %+v", got, got), fmt.Sprintf("%T %+v", want, want); got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }
 
@@ -58,7 +62,7 @@ func names(tree *Tree) []string {
 
 func TestCreateFile(t *testing.T) {
 	tree, root := treeWith(t)
-	if q := asked(t, tree.NewFileAtRoot()); q.Initial != root+"/" || q.Question.Key != "app.newfile" {
+	if q := asked(t, tree.NewFileAtRoot()); q.Initial != root+"/" || !dicttest.Is(q.Question, dict.Dict.NewFile) {
 		t.Errorf("at the root: %+v", q)
 	}
 	q := asked(t, tree.NewFileHere())
@@ -93,7 +97,7 @@ func TestCreateFile(t *testing.T) {
 func TestCreateFolder(t *testing.T) {
 	tree, root := treeWith(t)
 	q := asked(t, tree.NewFolderHere())
-	if q.Initial != filepath.Join(root, "dir")+"/" || q.Question.Key != "app.newfolder" {
+	if q.Initial != filepath.Join(root, "dir")+"/" || !dicttest.Is(q.Question, dict.Dict.NewFolder) {
 		t.Errorf("%+v", q)
 	}
 	same(t, tree.Answered(q, ""))
@@ -110,13 +114,13 @@ func TestRename(t *testing.T) {
 	top, dir := filepath.Join(root, "top.txt"), filepath.Join(root, "dir")
 	tree.Reveal(top)
 	q := asked(t, tree.Rename())
-	if q.Initial != top || q.Question.Key != "app.newname" {
+	if q.Initial != top || !dicttest.Is(q.Question, dict.Dict.NewName) {
 		t.Errorf("%+v", q)
 	}
 	tree.Reveal(dir) // the question stays about the entry it was asked for
 	same(t, tree.Answered(q, ""))
 	same(t, tree.Answered(q, top))
-	same(t, tree.Answered(q, "dir"), Notice{Msg: msg.T("app.exists", "dir"), Bad: true})
+	same(t, tree.Answered(q, "dir"), Notice{Msg: msg.T1(dict.Dict.Exists, "dir"), Bad: true})
 	if !exists(top) {
 		t.Fatal("renamed too early")
 	}
@@ -126,7 +130,7 @@ func TestRename(t *testing.T) {
 	if exists(top) || !exists(to) {
 		t.Error("not renamed on disk")
 	}
-	same(t, tree.ShowRenamed(r), Notice{Msg: msg.T("app.renamed", "moved.txt"), Bad: false})
+	same(t, tree.ShowRenamed(r), Notice{Msg: msg.T1(dict.Dict.Renamed, "moved.txt"), Bad: false})
 	if n := tree.Selected(); n == nil || n.Path != to {
 		t.Errorf("the cursor is on %+v", n)
 	}
@@ -135,13 +139,13 @@ func TestRename(t *testing.T) {
 func TestDelete(t *testing.T) {
 	tree, root := treeWith(t)
 	dir := filepath.Join(root, "dir")
-	q := Confirm{Question: msg.T("app.confirmdelete", "dir"), Yes: msg.T("confirm.delete"), No: msg.T("confirm.keep"), path: dir}
+	q := Confirm{Question: msg.T1(dict.Dict.DeleteAsk, "dir"), Yes: msg.T(dict.Dict.ConfirmDelete), No: msg.T(dict.Dict.ConfirmKeep), path: dir}
 	same(t, tree.Delete(), q)
 	if !exists(dir) {
 		t.Fatal("deleted without a yes")
 	}
 	tree.Reveal(filepath.Join(root, "top.txt")) // the question stays about the entry it was asked for
-	same(t, tree.Confirmed(q), Notice{Msg: msg.T("app.deleted", "dir"), Bad: false})
+	same(t, tree.Confirmed(q), Notice{Msg: msg.T1(dict.Dict.Deleted, "dir"), Bad: false})
 	if exists(dir) || !reflect.DeepEqual(names(tree), []string{"top.txt"}) {
 		t.Errorf("not deleted: rows = %v", names(tree))
 	}

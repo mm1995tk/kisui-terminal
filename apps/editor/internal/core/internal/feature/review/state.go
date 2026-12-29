@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // State is the review of the pull request shown. Paths of files are from the
@@ -173,9 +174,9 @@ func (s *State) MarkedLines(p string) map[prline.Range]bool {
 func (s *State) Note(p string, stale bool) msg.Msg {
 	threads := s.ThreadsIn(p)
 	if stale {
-		m := msg.T("rv.localdiff")
+		m := msg.T(dict.Dict.ReviewLocalDiff)
 		if n := len(threads); n > 0 {
-			m = m.Add(msg.T("rv.threadcount", n))
+			m = m.Add(msg.T1(dict.Dict.ReviewThreadCount, n))
 		}
 		return m
 	}
@@ -186,18 +187,18 @@ func (s *State) Note(p string, stale bool) msg.Msg {
 		}
 	}
 	if onFile > 0 {
-		return msg.T("rv.filethreadcount", onFile)
+		return msg.T1(dict.Dict.ReviewFileThreadCount, onFile)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // Unsent is the count of the comments not sent yet, for the status line, or
 // nothing.
 func (s *State) Unsent() msg.Msg {
 	if n := len(s.Pending); n > 0 {
-		return msg.T("app.pendingcomments", n)
+		return msg.T1(dict.Dict.PendingComments, n)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // ---- viewed files ----
@@ -226,7 +227,7 @@ type ViewedSet struct {
 // when there is no file to mark.
 func (s *State) ToggleViewed(p string, pr *prdata.Info) []Outcome {
 	if p == "" {
-		return refused(msg.T("rv.openfile"))
+		return refused(msg.T(dict.Dict.ReviewOpenFile))
 	}
 	if pr.ID == "" {
 		return nil
@@ -250,11 +251,11 @@ func (s *State) TakeViewed(m ViewedSet, shown *prdata.Info) []Outcome {
 	switch {
 	case m.Viewed && shown.Host == prdata.GitLab:
 		// the mark is the editor's own there
-		return said(msg.T("rv.viewedon.local", m.Path))
+		return said(msg.T1(dict.Dict.ReviewViewedOnLocal, m.Path))
 	case m.Viewed && shown.Host == prdata.Forgejo:
-		return said(msg.T("rv.viewedon.local.fj", m.Path))
+		return said(msg.T1(dict.Dict.ReviewViewedOnLocalForgejo, m.Path))
 	case m.Viewed:
-		return said(msg.T("rv.viewedon", m.Path))
+		return said(msg.T1(dict.Dict.ReviewViewedOn, m.Path))
 	}
-	return said(msg.T("rv.viewedoff", m.Path))
+	return said(msg.T1(dict.Dict.ReviewViewedOff, m.Path))
 }

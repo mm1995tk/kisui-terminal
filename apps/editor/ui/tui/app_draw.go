@@ -185,7 +185,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		return "", nil
 	}
 	if a.w < 30 || a.h < 8 {
-		return dict.T("app.toosmall"), nil
+		return dict.Current().WindowTooSmall(), nil
 	}
 	l := a.layout()
 

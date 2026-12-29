@@ -1,203 +1,346 @@
 package dict
 
-// lsp is the strings about what the language servers know: diagnostics, completion,
+// This file has the strings about what the language servers know: diagnostics, completion,
 // hover, signatures and symbols.
-var lsp = table{
-	"diag.error": {
+
+import "fmt"
+
+func (d Dict) SeverityError() string {
+	return d.pick({
 		ja: "エラー",
 		en: "Error",
-	},
-	"diag.hint": {
+	})
+}
+
+func (d Dict) SeverityHint() string {
+	return d.pick({
 		ja: "ヒント",
 		en: "Hint",
-	},
-	"diag.info": {
+	})
+}
+
+func (d Dict) SeverityInfo() string {
+	return d.pick({
 		ja: "情報",
 		en: "Info",
-	},
-	"diag.warning": {
+	})
+}
+
+func (d Dict) SeverityWarning() string {
+	return d.pick({
 		ja: "警告",
 		en: "Warning",
-	},
-	"hover.keys":           same("tab:next  y:copy  ^D/^U:scroll  z:zoom"),
-	"hover.sec.diagnostic": same("Diagnostic"),
-	"hover.sec.signature":  same("Signature"),
-	"hover.sec.doc":        same("Doc"),
-	"hover.sev.error":      same("error"),
-	"hover.sev.warning":    same("warning"),
-	"hover.sev.info":       same("info"),
-	"hover.sev.hint":       same("hint"),
-	"lsp.exited": {
+	})
+}
+
+func (d Dict) HoverKeys() string              { return d.pick(same("tab:next  y:copy  ^D/^U:scroll  z:zoom")) }
+func (d Dict) HoverSectionDiagnostic() string { return d.pick(same("Diagnostic")) }
+func (d Dict) HoverSectionSignature() string  { return d.pick(same("Signature")) }
+func (d Dict) HoverSectionDoc() string        { return d.pick(same("Doc")) }
+func (d Dict) HoverSeverityError() string     { return d.pick(same("error")) }
+func (d Dict) HoverSeverityWarning() string   { return d.pick(same("warning")) }
+func (d Dict) HoverSeverityInfo() string      { return d.pick(same("info")) }
+func (d Dict) HoverSeverityHint() string      { return d.pick(same("hint")) }
+
+func (d Dict) LSPExited() string {
+	return d.pick({
 		ja: "サーバーが終了しました",
 		en: "The server exited",
-	},
-	"lsp.initfail": {
-		ja: "%s の初期化に失敗: %s",
-		en: "Failed to initialize %s: %s",
-	},
-	"lsp.nocommand": {
-		ja: "%s: command が設定されていません",
-		en: "%s: command is not set",
-	},
-	"lspui.applied": {
-		ja: "%d 個のファイルで %d 箇所を変更しました（未保存）",
-		en: "Updated %d files (%d places, unsaved)",
-	},
-	"lspui.codeactions": same("Code actions"),
-	"lspui.definition":  same("Definition"),
-	"lspui.noactions": {
+	})
+}
+
+func (d Dict) LSPInitFail(name string, err error) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s の初期化に失敗: %s", name, err),
+		en: fmt.Sprintf("Failed to initialize %s: %s", name, err),
+	})
+}
+
+func (d Dict) LSPNoCommand(name string) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s: command が設定されていません", name),
+		en: fmt.Sprintf("%s: command is not set", name),
+	})
+}
+
+func (d Dict) LSPApplied(files, n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%d 個のファイルで %d 箇所を変更しました（未保存）", files, n),
+		en: fmt.Sprintf("Updated %d files (%d places, unsaved)", files, n),
+	})
+}
+
+func (d Dict) LSPCodeActions() string { return d.pick(same("Code actions")) }
+func (d Dict) LSPDefinition() string  { return d.pick(same("Definition")) }
+
+func (d Dict) LSPNoActions() string {
+	return d.pick({
 		ja: "ここで使えるコードアクションはありません",
 		en: "No code actions are available here",
-	},
-	"lspui.noconfig": {
-		ja: "言語サーバー %q の設定がありません",
-		en: "No configuration for the language server %q",
-	},
-	"lspui.nodiag": {
+	})
+}
+
+func (d Dict) LSPNoConfig(name string) string {
+	return d.pick({
+		ja: fmt.Sprintf("言語サーバー %q の設定がありません", name),
+		en: fmt.Sprintf("No configuration for the language server %q", name),
+	})
+}
+
+func (d Dict) LSPNoDiagnostics() string {
+	return d.pick({
 		ja: "診断はありません",
 		en: "No diagnostics",
-	},
-	"lspui.nodiagfile": {
+	})
+}
+
+func (d Dict) LSPNoDiagnosticsInFile() string {
+	return d.pick({
 		ja: "このファイルに診断はありません",
 		en: "No diagnostics in this file",
-	},
-	"lspui.noedit": {
+	})
+}
+
+func (d Dict) LSPNoEdit() string {
+	return d.pick({
 		ja: "このコードアクションには変更がありません",
 		en: "This code action makes no changes",
-	},
-	"lspui.noserver": {
+	})
+}
+
+func (d Dict) LSPNoServer() string {
+	return d.pick({
 		ja: "この言語の言語サーバーは設定されていません",
 		en: "No language server is configured for this language",
-	},
-	"lspui.notfound": {
-		ja: "%sが見つかりません",
-		en: "%s not found",
-	},
-	"lspui.references": same("References"),
-	"lspui.unsupported": {
-		ja: "言語サーバーが %s に対応していないか、起動中です",
-		en: "The language server does not support %s, or is still starting",
-	},
-	"sig.none": {
+	})
+}
+
+func (d Dict) LSPNotFound(what fmt.Stringer) string {
+	return d.pick({
+		ja: fmt.Sprintf("%sが見つかりません", what),
+		en: fmt.Sprintf("%s not found", what),
+	})
+}
+
+func (d Dict) LSPReferences() string { return d.pick(same("References")) }
+
+func (d Dict) LSPUnsupported(capability string) string {
+	return d.pick({
+		ja: fmt.Sprintf("言語サーバーが %s に対応していないか、起動中です", capability),
+		en: fmt.Sprintf("The language server does not support %s, or is still starting", capability),
+	})
+}
+
+func (d Dict) SignatureNone() string {
+	return d.pick({
 		ja: "シグネチャ情報はありません",
 		en: "No signature information",
-	},
-	"sym.array": {
+	})
+}
+
+func (d Dict) SymbolArray() string {
+	return d.pick({
 		ja: "配列",
 		en: "Array",
-	},
-	"sym.boolean": {
+	})
+}
+
+func (d Dict) SymbolBoolean() string {
+	return d.pick({
 		ja: "真偽値",
 		en: "Boolean",
-	},
-	"sym.class": {
+	})
+}
+
+func (d Dict) SymbolClass() string {
+	return d.pick({
 		ja: "クラス",
 		en: "Class",
-	},
-	"sym.constant": {
+	})
+}
+
+func (d Dict) SymbolConstant() string {
+	return d.pick({
 		ja: "定数",
 		en: "Constant",
-	},
-	"sym.constructor": {
+	})
+}
+
+func (d Dict) SymbolConstructor() string {
+	return d.pick({
 		ja: "コンストラクタ",
 		en: "Constructor",
-	},
-	"sym.enum": {
+	})
+}
+
+func (d Dict) SymbolEnum() string {
+	return d.pick({
 		ja: "列挙型",
 		en: "Enum",
-	},
-	"sym.enummember": {
+	})
+}
+
+func (d Dict) SymbolEnumMember() string {
+	return d.pick({
 		ja: "列挙値",
 		en: "Enum member",
-	},
-	"sym.event": {
+	})
+}
+
+func (d Dict) SymbolEvent() string {
+	return d.pick({
 		ja: "イベント",
 		en: "Event",
-	},
-	"sym.field": {
+	})
+}
+
+func (d Dict) SymbolField() string {
+	return d.pick({
 		ja: "フィールド",
 		en: "Field",
-	},
-	"sym.file": {
+	})
+}
+
+func (d Dict) SymbolFile() string {
+	return d.pick({
 		ja: "ファイル",
 		en: "File",
-	},
-	"sym.function": {
+	})
+}
+
+func (d Dict) SymbolFunction() string {
+	return d.pick({
 		ja: "関数",
 		en: "Function",
-	},
-	"sym.interface": {
+	})
+}
+
+func (d Dict) SymbolInterface() string {
+	return d.pick({
 		ja: "インターフェース",
 		en: "Interface",
-	},
-	"sym.key": {
+	})
+}
+
+func (d Dict) SymbolKey() string {
+	return d.pick({
 		ja: "キー",
 		en: "Key",
-	},
-	"sym.method": {
+	})
+}
+
+func (d Dict) SymbolMethod() string {
+	return d.pick({
 		ja: "メソッド",
 		en: "Method",
-	},
-	"sym.module": {
+	})
+}
+
+func (d Dict) SymbolModule() string {
+	return d.pick({
 		ja: "モジュール",
 		en: "Module",
-	},
-	"sym.namespace": {
+	})
+}
+
+func (d Dict) SymbolNamespace() string {
+	return d.pick({
 		ja: "名前空間",
 		en: "Namespace",
-	},
-	"sym.null": same("null"),
-	"sym.number": {
+	})
+}
+
+func (d Dict) SymbolNull() string { return d.pick(same("null")) }
+
+func (d Dict) SymbolNumber() string {
+	return d.pick({
 		ja: "数値",
 		en: "Number",
-	},
-	"sym.object": {
+	})
+}
+
+func (d Dict) SymbolObject() string {
+	return d.pick({
 		ja: "オブジェクト",
 		en: "Object",
-	},
-	"sym.operator": {
+	})
+}
+
+func (d Dict) SymbolOperator() string {
+	return d.pick({
 		ja: "演算子",
 		en: "Operator",
-	},
-	"sym.other": {
+	})
+}
+
+func (d Dict) SymbolOther() string {
+	return d.pick({
 		ja: "その他",
 		en: "Other",
-	},
-	"sym.package": {
+	})
+}
+
+func (d Dict) SymbolPackage() string {
+	return d.pick({
 		ja: "パッケージ",
 		en: "Package",
-	},
-	"sym.property": {
+	})
+}
+
+func (d Dict) SymbolProperty() string {
+	return d.pick({
 		ja: "プロパティ",
 		en: "Property",
-	},
-	"sym.string": {
+	})
+}
+
+func (d Dict) SymbolString() string {
+	return d.pick({
 		ja: "文字列",
 		en: "String",
-	},
-	"sym.struct": {
+	})
+}
+
+func (d Dict) SymbolStruct() string {
+	return d.pick({
 		ja: "構造体",
 		en: "Struct",
-	},
-	"sym.typeparam": {
+	})
+}
+
+func (d Dict) SymbolTypeParam() string {
+	return d.pick({
 		ja: "型引数",
 		en: "Type parameter",
-	},
-	"sym.variable": {
+	})
+}
+
+func (d Dict) SymbolVariable() string {
+	return d.pick({
 		ja: "変数",
 		en: "Variable",
-	},
-	"symui.line": {
-		ja: "%s行目",
-		en: "line %s",
-	},
-	"symui.none": {
+	})
+}
+
+func (d Dict) SymbolsLine(line string) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s行目", line),
+		en: fmt.Sprintf("line %s", line),
+	})
+}
+
+func (d Dict) SymbolsNone() string {
+	return d.pick({
 		ja: "シンボルがありません",
 		en: "No symbols",
-	},
-	"symui.title": same("Symbols"),
-	"symui.wsunsupported": {
+	})
+}
+
+func (d Dict) SymbolsTitle() string { return d.pick(same("Symbols")) }
+
+func (d Dict) SymbolsWorkspaceUnsupported() string {
+	return d.pick({
 		ja: "言語サーバーが workspaceSymbolProvider に対応していないか、起動中です",
 		en: "The language server does not support workspaceSymbolProvider, or is still starting",
-	},
+	})
 }

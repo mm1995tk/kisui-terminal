@@ -96,7 +96,7 @@ func TestBuildImagePane(t *testing.T) {
 		t.Fatalf("the Blob does not name the image: %+v", p.Image)
 	}
 	want := core.PaneImage{Blob: p.Image.Blob, Width: 400, Height: 300, Format: "png", Size: 2048}
-	if p.Kind != core.KindImage || p.Title.Text != "a.png" || *p.Image != want || tr(p.Caption) != "PNG  400×300  2.0 KB" {
+	if p.Kind != core.KindImage || p.Title.Text != "a.png" || *p.Image != want || p.Caption.String() != "PNG  400×300  2.0 KB" {
 		t.Fatalf("pane = %+v", p)
 	}
 	if p.Viewport.Cols != 30 || p.Viewport.Rows != 12 {
@@ -123,7 +123,7 @@ func TestBuildImagePane(t *testing.T) {
 	bad := &imageView2
 	inside(a).Tabs.Add(core.NewImageTab(bad))
 	p = a.core.BuildImagePane(inside(a).Tabs.All()[1], 30, 4)
-	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
+	if p.Image != nil || !strings.Contains(p.Caption.String(), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
 	if first := strings.TrimSpace(ansi.Strip(a.drawLines(inside(a).Tabs.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {

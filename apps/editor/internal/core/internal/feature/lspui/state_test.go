@@ -5,7 +5,10 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // typing is a buffer that holds text with the cursor at its end.
@@ -46,17 +49,17 @@ func completing(t *testing.T, b *buffer.Buffer, items ...lspdata.CompletionItem)
 	return s
 }
 
-// notice is the key of the only outcome, a Notice, or "" when there is none.
-func notice(t *testing.T, outs []Outcome) string {
+// notice is the message of the only outcome, a Notice, or nothing when there is none.
+func notice(t *testing.T, outs []Outcome) msg.Msg {
 	t.Helper()
 	if len(outs) == 0 {
-		return ""
+		return msg.S("")
 	}
 	n, ok := outs[0].(Notice)
 	if !ok || len(outs) != 1 {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	return n.Msg.Key
+	return n.Msg
 }
 
 func TestCompletionReplyIsDroppedWhenTheCursorLeft(t *testing.T) {
@@ -179,11 +182,11 @@ func TestSignatureReplies(t *testing.T) {
 	}
 
 	// Only a person who asked is told that there is nothing.
-	if k := notice(t, sh.Take(SignatureReply{Asked: sh.Ask(b, false), Help: nil}, b, true)); k != "" || sh.Open() {
+	if k := notice(t, sh.Take(SignatureReply{Asked: sh.Ask(b, false), Help: nil}, b, true)); !k.IsZero() || sh.Open() {
 		t.Errorf("typing: said %q, open %v", k, sh.Open())
 	}
 	asked := sh.Ask(b, true)
-	if k := notice(t, sh.Take(SignatureReply{Asked: asked, Help: nil}, b, false)); k != "sig.none" {
+	if k := notice(t, sh.Take(SignatureReply{Asked: asked, Help: nil}, b, false)); !dicttest.Is(k, dict.Dict.SignatureNone) {
 		t.Errorf("asked for: said %q", k)
 	}
 	asked = sh.Ask(b, true)
@@ -311,7 +314,7 @@ func TestHoverOfThePointer(t *testing.T) {
 func TestHoverAtTheCursorWithNothingToShow(t *testing.T) {
 	hp := &closed().Hover
 	b := typing("x")
-	if k := notice(t, hp.Take(HoverReply{Text: " \n", Mouse: nil, Cursor: AtCursor(b)}, b, nil)); k != "app.nohover" || hp.Open() {
+	if k := notice(t, hp.Take(HoverReply{Text: " \n", Mouse: nil, Cursor: AtCursor(b)}, b, nil)); !dicttest.Is(k, dict.Dict.NoHover) || hp.Open() {
 		t.Errorf("said %q, open %v", k, hp.Open())
 	}
 	if outs := hp.Take(HoverReply{Text: "docs", Mouse: nil, Cursor: AtCursor(nil)}, nil, nil); outs != nil || !hp.Open() || hp.ByPointer() {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -105,7 +106,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 // region.
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	a.status.Msg = msg.Msg{Key: "", Args: nil}
+	a.status.Msg = msg.S("")
 	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.lspUI.Sig.Close()
 	}
@@ -161,7 +162,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			a.layout.ResizeMode = false
 			a.status.Clear()
 		} else {
-			a.status.Info("resize.hint")
+			a.status.Info(msg.T(dict.Dict.ResizeHint))
 		}
 		a.out.ui.ResizeKey(key)
 		return nil

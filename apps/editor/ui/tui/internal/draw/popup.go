@@ -164,7 +164,7 @@ func panel(p core.Popup, w, h int, m margins) []string {
 				out = append(out, blank)
 			}
 			if v.View.Total > v.View.Rows {
-				at := fmt.Sprintf(dict.T("ctx.lines"), v.View.Top+1, v.View.Top+len(v.Lines), v.View.Total)
+				at := dict.Current().AgentContextLines(v.View.Top+1, v.View.Top+len(v.Lines), v.View.Total)
 				out = append(out, theme.StPaletteDim.Render(core.FitCells(at, w)))
 			}
 		case core.List:

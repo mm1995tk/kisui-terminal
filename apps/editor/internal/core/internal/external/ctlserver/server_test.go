@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 )
 
 func TestServerRoundTrip(t *testing.T) {
@@ -23,7 +22,7 @@ func TestServerRoundTrip(t *testing.T) {
 			return ctl.Response{OK: true, Error: "", Message: ""}
 		}
 		return ctl.Response{Error: "bad " + r.Cmd, OK: false, Message: ""}
-	}, func(m msg.Msg) string { return m.String() })
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -235,10 +235,6 @@ func testBuild() Build {
 	}
 }
 
-// tt is m as the test front end shows it (the key and values, not words in a
-// language), for tests that look at what a message says.
-func tt(m msg.Msg) string { return m.String() }
-
 // errString is an error that says only the string.
 type errString string
 

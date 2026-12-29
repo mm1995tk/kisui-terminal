@@ -1,6 +1,7 @@
 package review
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Composer is the input for a comment, a reply or a review body, with a
@@ -46,7 +48,7 @@ func (s *State) Key(in keys.Key) []Outcome {
 	switch in.String() {
 	case "esc":
 		s.Composer = nil
-		return said(msg.T("rv.inputcancelled"))
+		return said(msg.T(dict.Dict.ReviewInputCancelled))
 	case "ctrl+enter", "alt+enter":
 		// Alt+Enter is for the terminals that send Ctrl+Enter as a plain Enter.
 		body := strings.TrimSpace(c.Ta.Value())
@@ -60,7 +62,7 @@ func (s *State) Key(in keys.Key) []Outcome {
 		return nil
 	case "ctrl+s":
 		if c.orig == nil {
-			return said(msg.T("rv.suggestonline"))
+			return said(msg.T(dict.Dict.ReviewSuggestOnLine))
 		}
 		block := "```suggestion\n" + strings.Join(c.orig, "\n") + "\n```\n"
 		if c.Ta.Column() > 0 {
@@ -76,9 +78,9 @@ func (s *State) Key(in keys.Key) []Outcome {
 // Hint is the keys of the comment editor.
 func (c *Composer) Hint() msg.Msg {
 	if c.orig != nil {
-		return msg.T("rv.hint.inputsugg")
+		return msg.T(dict.Dict.ReviewHintInputSuggestion)
 	}
-	return msg.T("rv.hint.input")
+	return msg.T(dict.Dict.ReviewHintInput)
 }
 
 // ComposerSize is the content width of the comment editor in an area areaW x
@@ -108,15 +110,15 @@ func (s *State) CommentOnLines(at Spot, pr *prdata.Info, you func() string) []Ou
 	switch {
 	case !at.InDiff && pr.Host != "":
 		// not GitHub: the limit is the editor's own
-		return refused(msg.T("rv.outofdiff.near"))
+		return refused(msg.T(dict.Dict.ReviewOutOfDiffNear))
 	case !at.InDiff:
-		return refused(msg.T("rv.outofdiff"))
+		return refused(msg.T(dict.Dict.ReviewOutOfDiff))
 	case pr.Host == prdata.Forgejo && !at.Lines.Single():
-		return refused(msg.T("fj.norange"))
+		return refused(msg.T(dict.Dict.ForgejoNoRange))
 	}
-	return s.Compose(msg.T("rv.commentlabel").Add(linesOf(at.Path, at.Lines)), "", at.Text, func(body string) []Outcome {
+	return s.Compose(msg.T(dict.Dict.ReviewCommentLabel).Add(linesOf(at.Path, at.Lines)), "", at.Text, func(body string) []Outcome {
 		s.add(at.Path, at.Lines, false, you(), body)
-		return said(msg.T("rv.commentadded"))
+		return said(msg.T(dict.Dict.ReviewCommentAdded))
 	})
 }
 
@@ -124,11 +126,11 @@ func (s *State) CommentOnLines(at Spot, pr *prdata.Info, you func() string) []Ou
 // in the diff of pr.
 func (s *State) CommentOnFile(p string, pr *prdata.Info, you func() string) []Outcome {
 	if pr != nil && pr.Host == prdata.Forgejo {
-		return refused(msg.T("fj.nofile"))
+		return refused(msg.T(dict.Dict.ForgejoNoFile))
 	}
-	return s.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Outcome {
+	return s.Compose(msg.T(dict.Dict.ReviewFileCommentLabel).Add(p), "", nil, func(body string) []Outcome {
 		s.add(p, prline.None(prline.Head), true, you(), body)
-		return said(msg.T("rv.filecommentadded"))
+		return said(msg.T(dict.Dict.ReviewFileCommentAdded))
 	})
 }
 
@@ -153,11 +155,11 @@ func linesOf(p string, at prline.Range) msg.Msg {
 	side := at.Side()
 	file := msg.S(p)
 	if side == prline.Base {
-		file = msg.Cat(p, " (", msg.T("rv.left"), ")")
+		file = msg.Cat(p, " (", msg.T(dict.Dict.ReviewLeftSide), ")")
 	}
 	first, last, _ := at.On(side)
 	if at.Single() {
-		return msg.T("rv.lineof", file, last)
+		return msg.T2[fmt.Stringer](dict.Dict.ReviewLineOf, file, last)
 	}
-	return msg.T("rv.rangeof", file, first, last)
+	return msg.T3[fmt.Stringer](dict.Dict.ReviewRangeOf, file, first, last)
 }

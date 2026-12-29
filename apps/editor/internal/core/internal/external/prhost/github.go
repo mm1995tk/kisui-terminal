@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // External commands (git, gh), and GitHub as the host of pull requests.
@@ -276,7 +277,7 @@ func (h githubHost) submitReview(pr *prdata.Info, event, body string, threads []
 	}
 	for _, r := range drafts.Node.Reviews.Nodes {
 		if r.ViewerDidAuthor {
-			return msg.Err("gh.pendingdraft", pr.URL)
+			return msg.Err1(dict.Dict.GitHubPendingDraft, pr.URL)
 		}
 	}
 	var created struct {
@@ -307,7 +308,7 @@ func (h githubHost) submitReview(pr *prdata.Info, event, body string, threads []
 			side := ghSide(t.Lines.Side())
 			first, last, ok := t.Lines.On(t.Lines.Side())
 			if !ok {
-				return fail(fmt.Errorf("%s: %w", t.Path, msg.Err("rv.nolinefile")))
+				return fail(fmt.Errorf("%s: %w", t.Path, msg.Err(dict.Dict.ReviewNoLineFile)))
 			}
 			vars["line"] = last
 			args += ", line: $line, side: " + side

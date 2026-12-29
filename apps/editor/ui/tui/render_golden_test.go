@@ -66,7 +66,7 @@ const goldenSrc = "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Printl
 // does not depend on what is installed. The UI language is fixed to Japanese.
 func goldenApp(t *testing.T) *App {
 	t.Helper()
-	dict.SetLang(dict.Japanese)
+	dict.SetLang(dict.Ja)
 	t.Cleanup(func() { dict.SetLang(dict.Default) })
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.txt")
@@ -181,7 +181,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-pick", func(t *testing.T) {
 		a := goldenApp(t)
-		inside(a).Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク"), About: nil}, {Label: core.MsgS("light"), Detail: core.Msg{Key: "", Args: nil}, About: nil}, {Label: core.MsgS("solar"), Detail: core.Msg{Key: "", Args: nil}, About: nil}}, func(int) []core.Effect { return nil })
+		inside(a).Pal.Pick(core.MsgS("テーマ"), []core.PaletteItem{{Label: core.MsgS("dark"), Detail: core.MsgS("ダーク"), About: nil}, {Label: core.MsgS("light"), Detail: core.MsgS(""), About: nil}, {Label: core.MsgS("solar"), Detail: core.MsgS(""), About: nil}}, func(int) []core.Effect { return nil })
 		keys(a, "l")
 		checkGolden(t, "palette-pick", a)
 	})
@@ -262,7 +262,7 @@ func TestLineStates(t *testing.T) {
 		t.Errorf("pane title = %+v", p.Title)
 	}
 	s := a.core.StatusOf()
-	if s.Mode != "NOR" || tr(s.Msg) != "失敗" || !s.MsgErr || tr(s.Position) != "1:2" {
+	if s.Mode != "NOR" || s.Msg.String() != "失敗" || !s.MsgErr || s.Position.String() != "1:2" {
 		t.Errorf("status = %+v", s)
 	}
 	if ps := a.core.Popups(a.room(a.layout())); len(ps) != 0 {

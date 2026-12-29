@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // FormatterDoneMsg carries the output of an external formatter.
@@ -39,7 +40,7 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	}
 	b := res.tab.Buf
 	if b.Text() != res.in {
-		a.status.Fail(msg.Err("fmt.stale"))
+		a.status.Fail(msg.Err(dict.Dict.FormatterStale))
 		return nil
 	}
 	if edit, ok := b.EditTo(res.out); ok {
@@ -48,7 +49,7 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if res.save {
 		return a.saveTab(res.tab)
 	}
-	a.status.InfoText(msg.T("app.formatted"))
+	a.status.Info(msg.T(dict.Dict.Formatted))
 	return nil
 }
 

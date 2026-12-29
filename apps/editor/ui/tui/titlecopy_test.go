@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -66,7 +65,7 @@ func TestTitleCopyIcon(t *testing.T) {
 	if inside(a).EditKeys.Register != "a.txt" {
 		t.Fatalf("clipboard %q", inside(a).EditKeys.Register)
 	}
-	if got, want := ansi.Strip(a.renderStatus()), fmt.Sprintf(dict.T("app.pathcopied"), "a.txt"); !strings.Contains(got, want) {
+	if got, want := ansi.Strip(a.renderStatus()), dict.Current().PathCopied("a.txt"); !strings.Contains(got, want) {
 		t.Fatalf("status %q lacks %q", got, want)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
@@ -103,7 +102,7 @@ func TestTitleCopyWord(t *testing.T) {
 	inside(a).Cfg.Editor.FileIcons = false
 	l := a.layout()
 	row := ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
-	if !strings.HasPrefix(row, dict.T("title.copy")) {
+	if !strings.HasPrefix(row, dict.Current().TitleCopy()) {
 		t.Fatalf("title %q", row)
 	}
 	at := strings.Index(row, "a.txt")
@@ -112,7 +111,7 @@ func TestTitleCopyWord(t *testing.T) {
 		t.Fatalf("clipboard %q", inside(a).EditKeys.Register)
 	}
 	row = ansi.Strip(a.renderTitle(a.core.Cur(), l.rightW))
-	if !strings.HasPrefix(row, dict.T("title.copied")) || strings.Index(row, "a.txt") != at {
+	if !strings.HasPrefix(row, dict.Current().TitleCopied()) || strings.Index(row, "a.txt") != at {
 		t.Fatalf("after the copy %q", row)
 	}
 }
@@ -198,7 +197,7 @@ func TestDiffHeaderNarrowKeepsWidth(t *testing.T) {
 	for _, icons := range []bool{true, false} {
 		inside(a).Cfg.Editor.FileIcons = icons
 		head := a.titleBar(a.core.CurText())
-		for w := hw; w < hw+draw.ButtonRoom+ansi.StringWidth(dict.T("title.copied")); w++ {
+		for w := hw; w < hw+draw.ButtonRoom+ansi.StringWidth(dict.Current().TitleCopied()); w++ {
 			if got := ansi.StringWidth(draw.Bar(head, w)); got != w {
 				t.Fatalf("icons=%v w=%d: header is %d wide", icons, w, got)
 			}
@@ -236,5 +235,5 @@ func TestDiffHeaderMarksUnsaved(t *testing.T) {
 
 // splitToggle is the button that switches the two layouts of a diff.
 func splitToggle() string {
-	return "[" + dict.T("gd.layout.split") + " ⇄ " + dict.T("gd.layout.unified") + "]"
+	return "[" + dict.Current().DiffLayoutSplit() + " ⇄ " + dict.Current().DiffLayoutUnified() + "]"
 }

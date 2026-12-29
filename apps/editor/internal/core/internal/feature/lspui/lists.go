@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Row is a place, a symbol or a code action among others for the person to
@@ -48,7 +49,7 @@ func WithoutLocation(locs []lspdata.Location, path string, pos lspdata.Position)
 func Locations(title msg.Msg, locs []lspdata.Location, rel func(path string) string, line func(path string, n int) string) []Outcome {
 	switch len(locs) {
 	case 0:
-		return []Outcome{Notice{Msg: msg.T("lspui.notfound", title), Bad: true}}
+		return []Outcome{Notice{Msg: msg.T1[fmt.Stringer](dict.Dict.LSPNotFound, title), Bad: true}}
 	case 1:
 		return []Outcome{Goto{To: locs[0]}}
 	}
@@ -92,9 +93,9 @@ func Diagnostics(files []FileDiagnostics, rel func(path string) string) []Outcom
 		}
 	}
 	if len(rows) == 0 {
-		return said(msg.T("lspui.nodiag"))
+		return said(msg.T(dict.Dict.LSPNoDiagnostics))
 	}
-	return []Outcome{Pick{Title: msg.T("ctx.diagnostics"), Rows: rows}}
+	return []Outcome{Pick{Title: msg.T(dict.Dict.AgentContextDiagnostics), Rows: rows}}
 }
 
 // StepDiagnostic moves from the cursor of b to the next (dir 1) or previous
@@ -102,7 +103,7 @@ func Diagnostics(files []FileDiagnostics, rel func(path string) string) []Outcom
 // in the order of the file.
 func StepDiagnostic(b *buffer.Buffer, ds []lspdata.Diagnostic, dir int) []Outcome {
 	if len(ds) == 0 {
-		return said(msg.T("lspui.nodiagfile"))
+		return said(msg.T(dict.Dict.LSPNoDiagnosticsInFile))
 	}
 	at := func(d lspdata.Diagnostic) buffer.Pos { return lspdata.PosIn(b, d.Range.Start) }
 	var target lspdata.Diagnostic
@@ -134,10 +135,10 @@ func firstLine(s string) string {
 // Symbols lists the symbols of a file.
 func Symbols(syms []lspdata.Symbol) []Outcome {
 	if len(syms) == 0 {
-		return said(msg.T("symui.none"))
+		return said(msg.T(dict.Dict.SymbolsNone))
 	}
 	return []Outcome{Pick{
-		Title: msg.T("symui.title"),
+		Title: msg.T(dict.Dict.SymbolsTitle),
 		Rows:  symbolRows(syms, func(string) string { return "" }),
 	}}
 }
@@ -168,7 +169,7 @@ func symbolDetail(s lspdata.Symbol, file string) msg.Msg {
 	if file != "" {
 		return d.Add("  ", file, ":", line)
 	}
-	return d.Add("  ", msg.T("symui.line", line))
+	return d.Add("  ", msg.T1(dict.Dict.SymbolsLine, line))
 }
 
 // symbolsDelay is how long the input rests before the server is asked for the

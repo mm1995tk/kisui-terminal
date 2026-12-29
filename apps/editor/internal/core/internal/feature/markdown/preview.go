@@ -4,8 +4,8 @@ import (
 	"github.com/alecthomas/chroma/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The Markdown preview: a read-only rendering shown to the right of the
@@ -115,12 +115,12 @@ func (s *State) render(v Shown) Doc {
 			}
 			return def
 		},
-		DetailsName: k.Text(msg.T("preview.details.name")),
+		DetailsName: dict.Current().PreviewDetailsName(),
 		DetailsHint: func(open bool) string {
 			if open {
-				return k.Text(msg.T("preview.details.close"))
+				return dict.Current().PreviewDetailsClose()
 			}
-			return k.Text(msg.T("preview.details.open"))
+			return dict.Current().PreviewDetailsOpen()
 		},
 		Wrapped: nil,
 		Exact:   nil,

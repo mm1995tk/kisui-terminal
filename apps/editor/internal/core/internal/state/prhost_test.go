@@ -16,6 +16,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // With a pull request of Forgejo shown, what Forgejo does not have is said
@@ -30,7 +32,7 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
 		if a.review.Composer == nil {
-			t.Fatalf("host %q: no comment on a line (%s)", host, tt(a.status.Msg))
+			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg.String())
 		}
 		a.review.Composer = nil
 		// a range of lines
@@ -38,14 +40,14 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.CurText().Buf.Anchor = &pos
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
-		if refused := a.review.Composer == nil && a.status.Msg.Key == "fj.norange"; refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review.Composer != nil, tt(a.status.Msg))
+		if refused := a.review.Composer == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoRange); refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review.Composer != nil, a.status.Msg.String())
 		}
 		a.review.Composer, a.CurText().Buf.Anchor = nil, nil
 		// a whole file
 		a.ReviewKey("C")
-		if refused := a.review.Composer == nil && a.status.Msg.Key == "fj.nofile"; refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review.Composer != nil, tt(a.status.Msg))
+		if refused := a.review.Composer == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoFile); refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review.Composer != nil, a.status.Msg.String())
 		}
 		a.review.Composer = nil
 		// the mark is said to be kept here
@@ -55,8 +57,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 			Viewed: true,
 			Err:    nil,
 		})
-		if want := map[bool]string{true: "rv.viewedon.local.fj", false: "rv.viewedon"}[forgejo]; a.status.Msg.Key != want {
-			t.Errorf("host %q: viewed says %s, want %s", host, a.status.Msg.Key, want)
+		if want := map[bool]any{true: dict.Dict.ReviewViewedOnLocalForgejo, false: dict.Dict.ReviewViewedOn}[forgejo]; !dicttest.Is(a.status.Msg, want) {
+			t.Errorf("host %q: viewed says %s", host, a.status.Msg)
 		}
 	}
 }
@@ -138,19 +140,19 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 	} {
 		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
 		m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads})
-		if m.Err != nil || m.Done.Key != "gl.notrequested" || len(m.Threads) != 1 {
+		if m.Err != nil || !dicttest.Is(m.Done, dict.Dict.GitLabNotRequested) || len(m.Threads) != 1 {
 			t.Errorf("%s: the end of sending is %+v", c.what, m)
 		}
 	}
 	// taken: the usual words
 	fakeGlab(t, glabfake.New().Answer)
-	if m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || m.Done.Key != "rv.submitted" {
+	if m := sendReview(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
 		t.Errorf("a request GitLab took: the end of sending is %+v", m)
 	}
 	// a comment and an approval do not ask who requested changes
 	for _, event := range []review.Verdict{review.CommentOnly, review.Approve} {
 		calls := fakeGlab(t, glabfake.NewWith(`[]`, "").Answer)
-		if m := sendReview(root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || m.Done.Key != "rv.submitted" {
+		if m := sendReview(root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
 			t.Errorf("%s: the end of sending is %+v", event, m)
 		}
 		for _, call := range *calls {
@@ -200,15 +202,15 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		})
 	}
 	// done takes the end of sending and checks what it said and asked for
-	done := func(what string, effs []Effect, says string) {
+	done := func(what string, effs []Effect, says any) {
 		t.Helper()
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
 		}
 		loads := a.review.Seq
 		effs = a.HandleEvent(runOf(t, effs))
-		if a.status.Msg.Key != says || a.status.Err || len(effs) != 1 || a.review.Seq != loads+1 {
-			t.Errorf("%s: says %s, %d effects, load %d after %d", what, tt(a.status.Msg), len(effs), a.review.Seq, loads)
+		if !dicttest.Is(a.status.Msg, says) || a.status.Err || len(effs) != 1 || a.review.Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg.String(), len(effs), a.review.Seq, loads)
 		}
 	}
 	card := func(p *prdata.Thread) {
@@ -232,10 +234,10 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	}}
 	a.ReviewKey("R")
 	effs := submit("all in all")
-	if a.status.Msg.Key != "rv.submitting" || len(posts()) != 0 {
-		t.Errorf("sent on the main loop: %s", tt(a.status.Msg))
+	if !dicttest.Is(a.status.Msg, dict.Dict.ReviewSubmitting) || len(posts()) != 0 {
+		t.Errorf("sent on the main loop: %s", a.status.Msg.String())
 	}
-	done("review", effs, "rv.submitted")
+	done("review", effs, dict.Dict.ReviewSubmitted)
 	drafts, published := 0, 0 // the body is a draft too
 	for _, p := range posts() {
 		if strings.Contains(p, "bulk_publish") {
@@ -259,13 +261,13 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	}
 	card(&thread)
 	a.areaKey(AreaCard, "r")
-	done("reply", submit("yes"), "rv.replied")
+	done("reply", submit("yes"), dict.Dict.ReviewReplied)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9/notes") || !strings.Contains(got[0], "yes") {
 		t.Errorf("the reply ran %q", got)
 	}
 	card(&thread)
 	effs, _ = a.areaKey(AreaCard, "x")
-	done("resolve", effs, "rv.resolved")
+	done("resolve", effs, dict.Dict.ReviewResolved)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9") || !strings.Contains(got[0], "resolved") {
 		t.Errorf("resolving ran %q", got)
 	}
@@ -278,11 +280,11 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
 	a.root, a.repo.Branch = root, "feature"
 	effs := a.SpaceMode("g", "p")
-	if tt(a.status.Msg) != "gd.findingpr()" || calls() != "" {
-		t.Errorf("asked on the main loop: %s", tt(a.status.Msg))
+	if a.status.Msg.String() != dict.Current().DiffFindingPR() || calls() != "" {
+		t.Errorf("asked on the main loop: %s", a.status.Msg.String())
 	}
 	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.pal.Open || !a.status.Msg.IsZero() {
-		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open, tt(a.status.Msg), effs)
+		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open, a.status.Msg.String(), effs)
 	}
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
@@ -305,8 +307,8 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 		Repeat:      false,
 	})
 	runOf(t, effs)
-	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || tt(a.status.Msg) != "gd.findingpr()" {
-		t.Errorf("the one picked ran gh with %q (%s)", got, tt(a.status.Msg))
+	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || a.status.Msg.String() != dict.Current().DiffFindingPR() {
+		t.Errorf("the one picked ran gh with %q (%s)", got, a.status.Msg.String())
 	}
 }
 
@@ -329,6 +331,6 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	}
 	t.Setenv("GH_EXIT", "1")
 	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.status.Err {
-		t.Errorf("a list that failed says %s", tt(a.status.Msg))
+		t.Errorf("a list that failed says %s", a.status.Msg.String())
 	}
 }

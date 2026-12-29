@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The viewed marks of the files of a pull request, for a host that does not
@@ -90,7 +91,7 @@ func (s viewedStore) load(root string, pr *prdata.Info) map[string]bool {
 // set marks path of pr as viewed, or takes the mark away.
 func (s viewedStore) set(root string, pr *prdata.Info, path string, viewed bool) error {
 	if s.file == "" {
-		return msg.Err("rv.viewed.nostate")
+		return msg.Err(dict.Dict.ReviewViewedNoState)
 	}
 	f := s.read()
 	if f.Files == nil {

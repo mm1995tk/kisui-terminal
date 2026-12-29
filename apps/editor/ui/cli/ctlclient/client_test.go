@@ -9,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func TestIsSubcommand(t *testing.T) {
@@ -70,7 +69,7 @@ func TestRunExec(t *testing.T) {
 			return core.CtlResponse{Error: "no", OK: false, Message: ""}
 		}
 		return core.CtlResponse{OK: true, Message: "done", Error: ""}
-	}, dict.Text)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +107,7 @@ func isolate(t *testing.T) string {
 
 func listen(t *testing.T, path string) *core.CtlServer {
 	t.Helper()
-	srv, err := core.ListenCtl(path, func(core.CtlRequest) core.CtlResponse { return core.CtlResponse{OK: true, Error: "", Message: ""} }, dict.Text)
+	srv, err := core.ListenCtl(path, func(core.CtlRequest) core.CtlResponse { return core.CtlResponse{OK: true, Error: "", Message: ""} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +297,7 @@ func TestRunPoint(t *testing.T) {
 			return core.CtlResponse{Error: "outside", OK: false, Message: ""}
 		}
 		return core.CtlResponse{OK: true, Error: "", Message: ""}
-	}, dict.Text)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +338,7 @@ func TestRunTour(t *testing.T) {
 	srv, err := core.ListenCtl(sock, func(r core.CtlRequest) core.CtlResponse {
 		got = r
 		return core.CtlResponse{OK: true, Error: "", Message: ""}
-	}, dict.Text)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

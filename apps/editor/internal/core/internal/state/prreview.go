@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Reviewing a pull request inside diff mode (base PR): comments on lines,
@@ -127,7 +128,7 @@ func (a *State) RepoPath(abs string) string {
 // ReviewCommand runs Space v <key> from the command palette.
 func (a *State) ReviewCommand(key string) []Effect {
 	if !a.gd.PrShown() {
-		a.status.InfoText(msg.T("rv.needpr")) // says where reviewing works
+		a.status.Info(msg.T(dict.Dict.ReviewNeedPR)) // says where reviewing works
 		return nil
 	}
 	return a.ReviewKey(key)
@@ -163,13 +164,13 @@ func (a *State) reviewTarget() (string, *Tab) {
 // checkCommentable reports why file p of tab t cannot take comments, or nil.
 func (a *State) checkCommentable(p string, t *Tab) error {
 	if p == "" || a.gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
-		return msg.Err("rv.needchanged")
+		return msg.Err(dict.Dict.ReviewNeedChanged)
 	}
 	if a.gd.IsStale(p) {
-		return msg.Err("rv.localchanged")
+		return msg.Err(dict.Dict.ReviewLocalChanged)
 	}
 	if t != nil && t.dirty() {
-		return msg.Err("rv.unsaved")
+		return msg.Err(dict.Dict.ReviewUnsaved)
 	}
 	return nil
 }
@@ -180,7 +181,7 @@ func (a *State) checkCommentable(p string, t *Tab) error {
 func (a *State) commentLines() []Effect {
 	p, t := a.reviewTarget()
 	if a.focus == FocusChanges || t == nil {
-		a.status.Fail(msg.Err("rv.selectline"))
+		a.status.Fail(msg.Err(dict.Dict.ReviewSelectLine))
 		return nil
 	}
 	if err := a.checkCommentable(p, t); err != nil {
@@ -198,7 +199,7 @@ func (a *State) commentLines() []Effect {
 }
 
 // you names the person in a comment that is not sent yet.
-func (a *State) you() string { return a.text(msg.T("rv.you")) }
+func (a *State) you() string { return dict.Current().ReviewYou() }
 
 // commentFile starts a comment on the whole current file.
 func (a *State) commentFile() []Effect {
@@ -285,10 +286,10 @@ func (a *State) cardDoc(c *review.Card, w int) markdown.Doc {
 		if i > 0 {
 			lines = append(lines, markdown.Row(review.Rule(w)))
 		}
-		lines = append(lines, markdown.Row(markdown.Graphemes(review.Heading(t, i, a.text)).Prefix(w).Spans()...))
+		lines = append(lines, markdown.Row(markdown.Graphemes(review.Heading(t, i)).Prefix(w).Spans()...))
 		body := markdown.Render(cm.Body, w, markdown.Opts{
 			Mermaid:     a.MermaidLines,
-			DetailsName: a.text(msg.T("preview.details.name")),
+			DetailsName: dict.Current().PreviewDetailsName(),
 			Image:       nil,
 			Wrapped:     nil,
 			Exact:       nil,
@@ -376,12 +377,12 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	t := a.CurText()
 	b := t.Buf
 	if t.dirty() {
-		a.status.Fail(msg.Err("rv.suggunsaved"))
+		a.status.Fail(msg.Err(dict.Dict.ReviewSuggestionUnsaved))
 		return nil
 	}
 	edit, row, ok := o.Edit(b.Lines)
 	if !ok {
-		a.status.Fail(msg.Err("rv.nolinefile"))
+		a.status.Fail(msg.Err(dict.Dict.ReviewNoLineFile))
 		return nil
 	}
 	b.ApplyEdits([]buffer.Edit{edit})
@@ -391,7 +392,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	a.follow = true
 	cmd := a.saveTab(t)
 	if !a.status.Err {
-		a.status.Info("rv.suggapplied", o.Path)
+		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
 }
@@ -409,7 +410,7 @@ func (a *State) composerPreview(text string, w, rows int) ([]style.Line, []markd
 	}
 	doc := markdown.Render(text, w, markdown.Opts{
 		Mermaid:     a.MermaidLines,
-		DetailsName: a.text(msg.T("preview.details.name")),
+		DetailsName: dict.Current().PreviewDetailsName(),
 		Image:       nil,
 		Wrapped:     nil,
 		Exact:       nil,
@@ -451,7 +452,7 @@ func (a *State) reviewMermaid() []string {
 // that have no line to sit on.
 func (a *State) reviewNote(t *Tab) msg.Msg {
 	if !a.gd.PrShown() {
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	}
 	p := a.RepoPath(t.Buf.Path)
 	return a.review.Note(p, a.gd.IsStale(p))
@@ -460,7 +461,7 @@ func (a *State) reviewNote(t *Tab) msg.Msg {
 // statusUnsent is the count of the review comments not sent yet, or nothing.
 func (a *State) statusUnsent() msg.Msg {
 	if !a.gd.PrShown() {
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	}
 	return a.review.Unsent()
 }

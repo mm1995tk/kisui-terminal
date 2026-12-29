@@ -16,6 +16,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 const TabWidth = 4
@@ -321,7 +322,7 @@ func Open(path string) (*Buffer, error) {
 		probe = probe[:8000]
 	}
 	if bytes.IndexByte(probe, 0) >= 0 {
-		return nil, msg.Err("buffer.binary")
+		return nil, msg.Err(dict.Dict.BufferBinary)
 	}
 	text := string(data)
 	if strings.Contains(text, "\r\n") {
@@ -377,10 +378,10 @@ func (b *Buffer) Encoded() string {
 // Save writes the buffer to its path.
 func (b *Buffer) Save() error {
 	if b.ReadOnly {
-		return msg.Err("buffer.readonly")
+		return msg.Err(dict.Dict.BufferReadOnly)
 	}
 	if b.Path == "" {
-		return msg.Err("buffer.noname")
+		return msg.Err(dict.Dict.BufferNoName)
 	}
 	text := b.Encoded()
 	mode := os.FileMode(0o644)

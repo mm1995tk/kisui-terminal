@@ -9,6 +9,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestProjectLanguages(t *testing.T) {
@@ -88,7 +91,7 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			if !errors.As(err, &cerr) || len(cerr.Problems) != 1 {
 				t.Fatalf("err = %v", err)
 			}
-			if p := cerr.Problems[0]; p.Key != tc.key || p.code != "config.err.useronly" {
+			if p := cerr.Problems[0]; p.Key != tc.key || !dicttest.Is(p.Reason, dict.Dict.ConfigErrorUserOnly) {
 				t.Fatalf("problem = %+v", p)
 			}
 			if c.Editor.MermaidCommand != want.Editor.MermaidCommand {
@@ -609,15 +612,15 @@ func TestPRHosts(t *testing.T) {
 		t.Errorf("hosts = %v", c.PR.Hosts)
 	}
 
-	for text, code := range map[string]string{
-		"[pr.hosts]\n\"git.example.com\" = \"bitbucket\"\n": "config.err.oneof",
-		"[pr.hosts]\n\"git.example.com\" = 1\n":             "config.err.type",
-		"[pr]\nhosts = \"gitlab\"\n":                        "config.err.type",
+	for text, why := range map[string]any{
+		"[pr.hosts]\n\"git.example.com\" = \"bitbucket\"\n": dict.Dict.ConfigErrorOneOf,
+		"[pr.hosts]\n\"git.example.com\" = 1\n":             dict.Dict.ConfigErrorType,
+		"[pr]\nhosts = \"gitlab\"\n":                        dict.Dict.ConfigErrorType,
 	} {
 		os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte(text), 0o644)
 		_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 		var cerr *Error
-		if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != code {
+		if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || !dicttest.Is(cerr.Problems[0].Reason, why) {
 			t.Errorf("%q: err = %v", text, err)
 		}
 	}
@@ -628,7 +631,7 @@ func TestPRHosts(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[pr.hosts]\n\"github.com\" = \"gitlab\"\n"), 0o644)
 	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
 	var cerr *Error
-	if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || cerr.Problems[0].code != "config.err.useronly" || cerr.Problems[0].Key != "pr" {
+	if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || !dicttest.Is(cerr.Problems[0].Reason, dict.Dict.ConfigErrorUserOnly) || cerr.Problems[0].Key != "pr" {
 		t.Errorf("in a project: err = %v", err)
 	}
 	if _, ok := c.PR.Hosts["github.com"]; ok || len(c.PR.Hosts) != 2 {

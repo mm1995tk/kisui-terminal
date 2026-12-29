@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // mark.go is the marks of an agent (shj mark, #699): "look at this later",
@@ -85,12 +86,12 @@ func (a *State) markTab() *Tab {
 // the editor is on a line with a mark; nothing otherwise.
 func (a *State) MarkHint() msg.Msg {
 	if a.focus != FocusEditor {
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	}
 	if _, ok := a.markAtCursor(); !ok {
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	}
-	return msg.T("mark.hint")
+	return msg.T(dict.Dict.MarkHint)
 }
 
 // gotoMark moves to the next mark (d = 1) or the previous one (d = -1) after
@@ -163,17 +164,17 @@ func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
 		items[i] = palette.Item{
 			Label:  msg.S(at + cells.Visible(m.Note)),
 			About:  about,
-			Detail: msg.Msg{Key: "", Args: nil},
+			Detail: msg.S(""),
 		}
 	}
-	return a.pal.Pick(msg.T("mark.list.title"), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
+	return a.pal.Pick(msg.T(dict.Dict.MarkListTitle), items, func(i int) []Effect { return a.showMark(a.Cur(), ms[i]) })
 }
 
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>
 // <note>, shj mark list and shj mark clear [path].
 func (a *State) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 	if a.single {
-		return CtlAnswer{Error: msg.T("ctl.mark.single"), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: msg.T(dict.Dict.ControlMarkSingle), OK: false, Message: msg.S("")}, nil
 	}
 	switch r.Op {
 	case "add":
@@ -183,12 +184,12 @@ func (a *State) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 		for _, m := range a.placedMarks() {
 			out = append(out, fmt.Sprintf("%s:%d: %s", a.Rel(m.Path), m.At+1, m.Note))
 		}
-		return CtlAnswer{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{OK: true, Message: msg.S(strings.Join(out, "\n")), Error: msg.S("")}, nil
 	case "clear":
 		path := ""
 		if r.Path != "" {
 			if !filepath.IsAbs(r.Path) {
-				return CtlAnswer{Error: msg.T("ctl.cantopen").Add(r.Path), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+				return CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(r.Path), OK: false, Message: msg.S("")}, nil
 			}
 			path = filepath.Clean(r.Path)
 			if t := a.openTab(path); t != nil {
@@ -196,13 +197,13 @@ func (a *State) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 			}
 		}
 		n, outs := a.marks().Clear(path)
-		message := msg.Msg{Key: "", Args: nil}
+		message := msg.S("")
 		if n > 0 {
-			message = msg.T("mark.cleared", n)
+			message = msg.T1(dict.Dict.MarkCleared, n)
 		}
-		return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: message}, a.agentDid(outs)
+		return CtlAnswer{OK: true, Error: msg.S(""), Message: message}, a.agentDid(outs)
 	}
-	return CtlAnswer{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op), OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+	return CtlAnswer{Error: msg.T(dict.Dict.ControlUnknownCmd).Add("mark " + r.Op), OK: false, Message: msg.S("")}, nil
 }
 
 // ctlMarkAdd puts a mark: the line (1-based, one line) of the file must be
@@ -210,7 +211,7 @@ func (a *State) ctlMark(r ctl.Request) (CtlAnswer, []Effect) {
 // new note.
 func (a *State) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 	refuse := func(m msg.Msg) (CtlAnswer, []Effect) {
-		return CtlAnswer{Error: m, OK: false, Message: msg.Msg{Key: "", Args: nil}}, nil
+		return CtlAnswer{Error: m, OK: false, Message: msg.S("")}, nil
 	}
 	p, note, m := agent.MarkOf(r.Path, r.Line, r.Text)
 	if !m.IsZero() {
@@ -221,13 +222,13 @@ func (a *State) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 	}
 	lines, err := a.shownLines(p.Path)
 	if err != nil {
-		return refuse(msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err)))
+		return refuse(msg.Cat(msg.T(dict.Dict.ControlCantOpen), a.Rel(p.Path), ": ", msg.Of(err)))
 	}
 	m, outs := a.marks().Put(p, a.Rel(p.Path), lines, note)
 	if !m.IsZero() {
 		return refuse(m)
 	}
-	return CtlAnswer{OK: true, Error: msg.Msg{Key: "", Args: nil}, Message: msg.Msg{Key: "", Args: nil}}, a.agentDid(outs)
+	return CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}, a.agentDid(outs)
 }
 
 // ---- the rows under the lines of the plain editor ----

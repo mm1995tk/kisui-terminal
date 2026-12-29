@@ -1,6 +1,7 @@
 package review
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -9,41 +10,42 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // where names what a thread is about: "右 99 行目", "ファイル", ….
 func where(t *prdata.Thread) msg.Msg {
-	side := msg.T("rv.right")
+	side := msg.T(dict.Dict.ReviewRightSide)
 	if t.Lines.Side() == prline.Base {
-		side = msg.T("rv.left")
+		side = msg.T(dict.Dict.ReviewLeftSide)
 	}
 	first, last, _ := t.Lines.On(t.Lines.Side())
 	switch {
 	case t.File:
-		return msg.T("sym.file")
+		return msg.T(dict.Dict.SymbolFile)
 	case t.Outdated:
-		return msg.T("rv.outdated")
+		return msg.T(dict.Dict.ReviewOutdated)
 	case !t.Lines.Single():
-		return msg.T("rv.range", side, first, last)
+		return msg.T3[fmt.Stringer](dict.Dict.ReviewRange, side, first, last)
 	}
-	return msg.T("rv.line", side, last)
+	return msg.T2[fmt.Stringer](dict.Dict.ReviewLine, side, last)
 }
 
 // tag is the word beside a thread that is not sent yet, or resolved.
 func tag(t *prdata.Thread) msg.Msg {
 	switch {
 	case t.Pending:
-		return msg.T("rv.unsent")
+		return msg.T(dict.Dict.ReviewUnsent)
 	case t.Resolved:
-		return msg.T("rv.resolvedtag")
+		return msg.T(dict.Dict.ReviewResolvedTag)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // Heading is the line over comment i of thread t in a card: who wrote it and
 // when, and on the first what the thread is about. text is a message in the
 // language of the UI.
-func Heading(t *prdata.Thread, i int, text func(msg.Msg) string) []style.Span {
+func Heading(t *prdata.Thread, i int) []style.Span {
 	cm := t.Comments[i]
 	head := []style.Span{
 		{
@@ -56,10 +58,10 @@ func Heading(t *prdata.Thread, i int, text func(msg.Msg) string) []style.Span {
 			Strike:    false,
 			Link:      "",
 		},
-		dim("  " + text(msg.Ago(cm.Created))),
+		dim("  " + msg.Ago(cm.Created).String()),
 	}
 	if i == 0 {
-		head = append(head, dim(" · "+text(where(t))+text(tag(t))))
+		head = append(head, dim(" · "+where(t).String()+tag(t).String()))
 	}
 	return head
 }

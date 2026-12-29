@@ -6,6 +6,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestEditKeysRemap(t *testing.T) {
@@ -83,7 +85,7 @@ func TestSpaceLeavesHaveCommandNames(t *testing.T) {
 				continue
 			}
 			if n.cmd == "" && n.ex == "" {
-				t.Errorf("Space %s (%s) has neither a command name nor a : command", p, n.label)
+				t.Errorf("Space %s (%s) has neither a command name nor a : command", p, n.label(dict.Current()))
 			}
 			if n.cmd != "" {
 				if !isSpaceCommand(n.cmd) {
@@ -113,7 +115,7 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 func TestHoverIsACommand(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "K")
-	if a.status.Msg.Key != "lspui.noserver" {
+	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) {
 		t.Fatalf("K: %+v", a.status)
 	}
 }
@@ -146,7 +148,7 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
 	}
 	a.Update(altKey("k"))
-	if a.status.Msg.Key != "lspui.noserver" { // reaches hover, which has no server to ask
+	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask
 		t.Fatalf("A-k: %+v", a.status)
 	}
 }

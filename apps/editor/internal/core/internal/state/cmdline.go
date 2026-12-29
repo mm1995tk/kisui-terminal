@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // CmdLine is the bottom command line: whether it is open, which line it is
@@ -43,7 +44,7 @@ func (cl *CmdLine) close() {
 // opened it ("s"), or the name of Go to line.
 func (cl *CmdLine) prefix() msg.Msg {
 	if cl.kind == "#" {
-		return msg.T("cmdline.goto")
+		return msg.T(dict.Dict.PromptGoTo)
 	}
 	return msg.S(cl.kind)
 }
@@ -109,5 +110,5 @@ func (cl *CmdLine) Fit(w int) {
 func (a *State) CmdlineCaretCols() int {
 	v := []rune(a.cmd.input.Value())
 	pos := Clamp(a.cmd.input.Position(), 0, len(v))
-	return ansi.StringWidth(a.text(a.cmd.prefix())) + ansi.StringWidth(string(v[:pos]))
+	return ansi.StringWidth(a.cmd.prefix().String()) + ansi.StringWidth(string(v[:pos]))
 }

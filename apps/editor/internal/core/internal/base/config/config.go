@@ -16,6 +16,9 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Server describes how to start a language server.
@@ -283,32 +286,29 @@ func readTOML(path string, schema map[string]field, user bool) (raw map[string]a
 		}
 		return nil, []Problem{{
 			File:    path,
-			code:    "config.err.read",
-			args:    []any{err.Error()},
+			Reason:  msg.T1(dict.Dict.ConfigErrorRead, err.Error()),
 			Line:    0,
 			Key:     "",
 			Warning: false,
 		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		line, args := 0, []any{err.Error()}
+		line, reason := 0, err.Error()
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
 			line = pe.Position.Line
-			msg := pe.Message
-			if msg == "" {
-				msg = tomlPrefix.ReplaceAllString(err.Error(), "")
+			reason = pe.Message
+			if reason == "" {
+				reason = tomlPrefix.ReplaceAllString(err.Error(), "")
 			}
 			// The decoder counts the newline that ended the line as part of the
 			// next one when it was not expected there.
-			if line > 1 && strings.Contains(msg, `'\n'`) {
+			if line > 1 && strings.Contains(reason, `'\n'`) {
 				line--
 			}
-			args = []any{msg}
 		}
 		p := Problem{
 			File:    path,
-			code:    "config.err.syntax",
-			args:    args,
+			Reason:  msg.T1(dict.Dict.ConfigErrorSyntax, reason),
 			Line:    line,
 			Key:     "",
 			Warning: false,

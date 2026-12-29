@@ -40,7 +40,7 @@ func (a *State) BuildImagePane(t *Tab, w, h int) Pane {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     msg.S(""),
 			NoteWarn: false,
 		},
 		Viewport: style.Viewport{

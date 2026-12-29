@@ -11,6 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func pressKeys(a *State, ks ...string) {
@@ -162,7 +164,7 @@ func TestEditKeysSelectRegex(t *testing.T) {
 // capability, which was asked for.
 func unsupported(a *State, capability string) bool {
 	m := a.status.Msg
-	return m.Key == "lspui.unsupported" && len(m.Args) == 1 && m.Args[0] == capability
+	return dicttest.Is(m, dict.Dict.LSPUnsupported) && strings.Contains(m.String(), capability)
 }
 
 // What the modal editing asks for reaches the rest of the editor.
@@ -175,11 +177,11 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
 		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
 		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
-		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "app.nolast" }},
-		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "lspui.nodiagfile" }},
-		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "mark.none" }},
-		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return a.status.Msg.Key == "mark.none" }},
+		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.NoLast) }},
+		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.LSPNoDiagnosticsInFile) }},
+		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.LSPNoDiagnosticsInFile) }},
+		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.MarkNone) }},
+		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.MarkNone) }},
 		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
 		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
 		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
@@ -297,7 +299,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 func TestEditKeysSaysOnTheStatusLine(t *testing.T) {
 	a := newCoreWithText(t, "foo\n")
 	pressKeys(a, "m", "i", "[")
-	if a.status.Msg.Key != "editkeys.notfoundc" {
+	if !dicttest.Is(a.status.Msg, dict.Dict.EditingNotFoundC) {
 		t.Errorf("status = %+v", a.status)
 	}
 }

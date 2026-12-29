@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // GitLab as the host of pull requests: its merge requests.
@@ -62,7 +63,7 @@ func (h gitlabHost) glTarget() (glServer, error) {
 	remote := originURL(h.root)
 	host, path, ssh := remoteHost(remote), remoteProject(remote), sshRemote(remote)
 	if host == "" || path == "" {
-		return glServer{host: "", path: "", ssh: false}, msg.Err("gl.noproject")
+		return glServer{host: "", path: "", ssh: false}, msg.Err(dict.Dict.GitLabNoProject)
 	}
 	if ssh {
 		if _, known := knownPRHosts[host]; !known {
@@ -116,7 +117,7 @@ func (s glServer) projectUnder(sub string) (string, error) {
 		return s.path, nil
 	}
 	if !strings.Contains(rest, "/") {
-		return "", msg.Err("gl.noproject")
+		return "", msg.Err(dict.Dict.GitLabNoProject)
 	}
 	return rest, nil
 }
@@ -399,7 +400,7 @@ func (h gitlabHost) viewPR(num int) (*prdata.Info, error) {
 			return nil, err
 		}
 		if len(prs) == 0 {
-			return nil, msg.Err("gl.nomr")
+			return nil, msg.Err(dict.Dict.GitLabNoMR)
 		}
 		num = prs[0].Number
 	}
@@ -436,7 +437,7 @@ func (h gitlabHost) viewPR(num int) (*prdata.Info, error) {
 	}
 	pr.Author.Login = m.Author.Username
 	if !usablePR(pr) {
-		return nil, msg.Err("gl.badpr")
+		return nil, msg.Err(dict.Dict.GitLabBadPR)
 	}
 	return pr, nil
 }
@@ -469,7 +470,7 @@ func (h gitlabHost) fetchPR(pr *prdata.Info) {
 // glab is given, so they are numbers and nothing else.
 func (h gitlabHost) mrPath(pr *prdata.Info) (string, error) {
 	if id, err := strconv.ParseInt(pr.ID, 10, 64); err != nil || id <= 0 || pr.Number <= 0 {
-		return "", msg.Err("gl.badpr")
+		return "", msg.Err(dict.Dict.GitLabBadPR)
 	}
 	return fmt.Sprintf("projects/%s/merge_requests/%d", pr.ID, pr.Number), nil
 }
@@ -482,7 +483,7 @@ func (h gitlabHost) discussionPath(pr *prdata.Info, id string) (string, error) {
 		return "", err
 	}
 	if id == "" || strings.Trim(id, "0123456789abcdef") != "" {
-		return "", msg.Err("gl.badpr")
+		return "", msg.Err(dict.Dict.GitLabBadPR)
 	}
 	return mr + "/discussions/" + id, nil
 }
@@ -713,7 +714,7 @@ func (h gitlabHost) submitReview(pr *prdata.Info, event, body string, threads []
 	// (it then sets "reviewed", or nothing): the comments are out all the
 	// same, so this is said, not undone
 	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
-		sentBut := SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
+		sentBut := SentBut{Msg: msg.T1(dict.Dict.GitLabNotRequested, pr.URL)}
 		return &sentBut
 	}
 	return nil
@@ -750,7 +751,7 @@ func (h gitlabHost) requestedChanges(mr string) bool {
 func (h gitlabHost) sendable(mr string, pr *prdata.Info, event string) (glDiffRefs, error) {
 	if event == "REQUEST_CHANGES" {
 		if ok, version := h.canRequestChanges(); !ok {
-			return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.norequest", version)
+			return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err1(dict.Dict.GitLabNoRequest, version)
 		}
 	}
 	// publishing publishes every draft of the user on the merge request: one
@@ -761,7 +762,7 @@ func (h gitlabHost) sendable(mr string, pr *prdata.Info, event string) (glDiffRe
 		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, err
 	}
 	if len(left) > 0 {
-		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.pendingdraft", pr.URL)
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err1(dict.Dict.GitLabPendingDraft, pr.URL)
 	}
 	// the merge request moved on since it was read: the lines may not agree
 	var now glMR
@@ -770,7 +771,7 @@ func (h gitlabHost) sendable(mr string, pr *prdata.Info, event string) (glDiffRe
 	}
 	refs := now.DiffRefs
 	if refs == nil || now.head() != pr.HeadRefOid || refs.HeadSha != pr.HeadRefOid {
-		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err("gl.moved")
+		return glDiffRefs{BaseSha: "", StartSha: "", HeadSha: ""}, msg.Err(dict.Dict.GitLabMoved)
 	}
 	return *refs, nil
 }
@@ -850,7 +851,7 @@ func (h gitlabHost) approve(mr string, pr *prdata.Info) (bool, error) {
 func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *prdata.Thread) (map[string]any, error) {
 	f, ok := diffs[t.Path]
 	if !ok {
-		return nil, msg.Err("gl.notindiff")
+		return nil, msg.Err(dict.Dict.GitLabNotInDiff)
 	}
 	pos := map[string]any{
 		"base_sha": refs.BaseSha, "start_sha": refs.StartSha, "head_sha": refs.HeadSha,
@@ -873,7 +874,7 @@ func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *pr
 	side := t.Lines.Side()
 	first, last, ok := t.Lines.On(side)
 	if !ok {
-		return nil, msg.Err("gl.notindiff")
+		return nil, msg.Err(dict.Dict.GitLabNotInDiff)
 	}
 	end := glLineOf(text, side, last)
 	if !end.removed {

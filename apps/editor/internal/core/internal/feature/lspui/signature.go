@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // SigHelp is the signature help popup and the count that tells a stale reply.
@@ -57,7 +58,7 @@ func (sh *SigHelp) Take(r SignatureReply, b *buffer.Buffer, inserting bool) []Ou
 	if r.Help == nil {
 		sh.popup = nil
 		if q.manual {
-			return said(msg.T("sig.none"))
+			return said(msg.T(dict.Dict.SignatureNone))
 		}
 		return nil
 	}

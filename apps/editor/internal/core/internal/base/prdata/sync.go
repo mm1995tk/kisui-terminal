@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Sync is how the local HEAD stands against the pull request's head commit.
@@ -24,19 +25,19 @@ type Sync struct {
 func (s Sync) Text() msg.Msg {
 	switch {
 	case s.NotFetched && !s.Known:
-		return msg.T("gh.notfetched.nohead")
+		return msg.T(dict.Dict.GitHubNotFetchedNoHead)
 	case s.NotFetched:
-		return msg.T("gh.notfetched.stale")
+		return msg.T(dict.Dict.GitHubNotFetchedStale)
 	case !s.Known:
-		return msg.Msg{Key: "", Args: nil}
+		return msg.S("")
 	case s.Ahead > 0 && s.Behind > 0:
-		return msg.T("gh.diverged")
+		return msg.T(dict.Dict.GitHubDiverged)
 	case s.Behind > 0:
-		return msg.T("gh.prupdated")
+		return msg.T(dict.Dict.GitHubPRUpdated)
 	case s.Ahead > 0:
-		return msg.T("gh.unpushed", s.Ahead)
+		return msg.T1(dict.Dict.GitHubUnpushed, s.Ahead)
 	}
-	return msg.Msg{Key: "", Args: nil}
+	return msg.S("")
 }
 
 // SyncWith compares HEAD with the pull request's head commit oid.

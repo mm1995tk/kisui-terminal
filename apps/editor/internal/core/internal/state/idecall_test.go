@@ -21,6 +21,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // ideCall runs a tool and returns the first text block; pending replies are
@@ -186,7 +188,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("closed tab reply = %+v", r)
 	}
-	if strings.Contains(a.text(a.status.Msg), "idep.rejected") || !strings.Contains(a.text(a.status.Msg), "idep.decided") {
+	if dicttest.In(a.status.Msg.String(), dict.Dict.ProposalRejected) || !dicttest.In(a.status.Msg.String(), dict.Dict.ProposalDecided) {
 		t.Errorf("close_tab status = %q", a.status.Msg)
 	}
 	a.cancelProposal(c3)
@@ -222,7 +224,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "FILE_SAVED" || len(c2) != 0 {
 		t.Fatalf("y: the first got %+v", r)
 	}
-	if a.status.Msg.Key != "idep.accepted" || a.status.Msg.Args[0] != "new.txt" || a.status.Err {
+	if !dicttest.Is(a.status.Msg, dict.Dict.ProposalAccepted) || !strings.Contains(a.status.Msg.String(), "new.txt") || a.status.Err {
 		t.Errorf("y: status %+v", a.status)
 	}
 	os.WriteFile(made, []byte("x\n"), 0o644)
@@ -239,7 +241,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c2; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("n: the second got %+v", r)
 	}
-	if a.status.Msg.Key != "idep.rejected" || a.status.Msg.Args[0] != "a.txt" || a.status.Err {
+	if !dicttest.Is(a.status.Msg, dict.Dict.ProposalRejected) || !strings.Contains(a.status.Msg.String(), "a.txt") || a.status.Err {
 		t.Errorf("n: status %+v", a.status)
 	}
 	if a.proposals.Len() > 0 {

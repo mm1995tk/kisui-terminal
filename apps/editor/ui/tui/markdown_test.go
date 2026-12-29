@@ -435,7 +435,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	load()
 	job := inside(a).Previews.Images[path]
 	if !job.Err.IsZero() || job.Img == nil {
-		t.Fatalf("image expected after the file was made: %q", tr(job.Err))
+		t.Fatalf("image expected after the file was made: %q", job.Err.String())
 	}
 	first := job.Img.RowsFor(30)
 

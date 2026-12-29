@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Range is one cursor with its optional selection anchor.
@@ -235,7 +236,7 @@ func (b *Buffer) shiftRows(r Range, dir int) (Range, bool) {
 	}, true
 }
 
-func errNoMatch() error { return msg.Err("buffer.nomatch") }
+func errNoMatch() error { return msg.Err(dict.Dict.BufferNoMatch) }
 
 // SelectMatches replaces every selection (or the character under a cursor
 // that has none) with a cursor for each non-empty match of re inside it.

@@ -22,8 +22,8 @@ type Palette struct {
 	yanks    *yankList                          // the texts of the rows, while they are those of the history of yanks
 }
 
-func newPalette(text func(msg.Msg) string) *Palette {
-	p := Palette{State: palette.New(text), OnPick: nil, onSubmit: nil, onWanted: nil, yanks: nil}
+func newPalette() *Palette {
+	p := Palette{State: palette.New(), OnPick: nil, onSubmit: nil, onWanted: nil, yanks: nil}
 	return &p
 }
 

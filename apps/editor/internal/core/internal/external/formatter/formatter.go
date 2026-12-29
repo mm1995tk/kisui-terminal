@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // timeout bounds one run.
@@ -36,7 +37,7 @@ func Run(f *config.Formatter, root, name, text string) (string, error) {
 	err := cmd.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return "", msg.Err("fmt.timeout", f.Command, int(timeout.Seconds()))
+		return "", msg.Err2(dict.Dict.FormatterTimeout, f.Command, int(timeout.Seconds()))
 	case err != nil:
 		return "", errors.New(firstNonEmptyLine(stderr.String(), err.Error()))
 	}

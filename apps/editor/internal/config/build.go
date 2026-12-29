@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -39,7 +38,7 @@ func SetLangFrom(cfg *core.Config) { dict.SetLang(Of(cfg).UILanguage) }
 // its count.
 func ErrText(err error) string {
 	if ce, ok := errors.AsType[*core.ConfigError](err); ok {
-		return fmt.Sprintf(dict.T("config.err.head"), len(ce.Problems)) + "\n" + dict.ErrText(ce)
+		return dict.Current().ConfigErrorHead(len(ce.Problems)) + "\n" + ce.Error()
 	}
-	return dict.ErrText(err)
+	return err.Error()
 }

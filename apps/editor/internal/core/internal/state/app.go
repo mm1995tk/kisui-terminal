@@ -142,7 +142,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		cfg:      cfg,
 		explorer: tree,
 		shared:   sh,
-		pal:      newPalette(portOrNop(p).Text),
+		pal:      newPalette(),
 		search:   search.NewPanel(cfg.Search),
 		focus:    focus,
 		gd:       gitdiff.NewState(),
@@ -199,9 +199,9 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},
-		status:    StatusMsg{Msg: msg.Msg{Key: "", Args: nil}, Err: false},
+		status:    StatusMsg{Msg: msg.S(""), Err: false},
 		leaving:   nil,
-		closing:   closeAsk{refused: "", window: false, left: false},
+		closing:   closeAsk{refused: msg.S(""), window: false, left: false},
 		follow:    false,
 		lineFlip:  false,
 		previews: markdown.State{
@@ -243,7 +243,3 @@ func (a *State) Close() {
 
 // Rel is p relative to the project root.
 func (a *State) Rel(p string) string { return paths.RelTo(a.root, p) }
-
-// text is m in the UI's language. The core uses it only where it has to lay out
-// or match words (see Port.Text).
-func (a *State) text(m msg.Msg) string { return a.out.ui.Text(m) }

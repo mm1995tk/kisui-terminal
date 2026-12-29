@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // ctx is what a command sees when it runs.
@@ -181,7 +182,7 @@ func init() {
 	def("yank", true, func(s *State, c *ctx) []Outcome {
 		from, to := c.Buf.SelectionOrChar()
 		text := c.Buf.TextRange(from, to)
-		return append(s.take(text, from), said(msg.T("editkeys.yanked", len([]rune(text))))...)
+		return append(s.take(text, from), said(msg.T1(dict.Dict.EditingYanked, len([]rune(text))))...)
 	}, "y")
 	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
 	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")

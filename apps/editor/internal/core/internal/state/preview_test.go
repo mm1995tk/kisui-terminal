@@ -11,6 +11,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // previewFront is a testFront that records the images it is told are closed.
@@ -124,7 +126,7 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 	if a.editKeys.Register != want || f.clip != want || f.selCopied != 1 {
 		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.editKeys.Register, f.clip, f.selCopied)
 	}
-	if a.status.Msg.Key != "preview.selcopied" || a.status.Err {
+	if !dicttest.Is(a.status.Msg, dict.Dict.PreviewSelCopied) || a.status.Err {
 		t.Fatalf("status %+v", a.status)
 	}
 }

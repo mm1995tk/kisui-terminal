@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // insertKey handles a key in insert mode.
@@ -156,7 +157,7 @@ func modeless(k keys.Key, on Shown) []Outcome {
 		if text == "" {
 			text, at = string(b.Lines[b.Cur.Row])+"\n", buffer.Pos{Row: b.Cur.Row, Col: 0}
 		}
-		return append([]Outcome{Copied{Text: text, At: at}}, said(msg.T("app.copied"))...)
+		return append([]Outcome{Copied{Text: text, At: at}}, said(msg.T(dict.Dict.Copied))...)
 	case "ctrl+v":
 		return do(PasteClipboard)
 	case "ctrl+f":

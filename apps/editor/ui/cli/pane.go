@@ -36,7 +36,7 @@ func runInPane(args []string) (code int, problem string, ok bool) {
 	}
 	if !ok {
 		setLangFromConfig(".")
-		return 1, dict.ErrText(core.MsgErr("cli.app.lost")), true
+		return 1, dict.Current().ShjAppLost(), true
 	}
 	if end.Exit < 0 || end.Exit > 255 { // killed after kisui serve was replaced: the code is not known
 		end.Exit = 1

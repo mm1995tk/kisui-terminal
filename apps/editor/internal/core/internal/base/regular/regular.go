@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Open opens p for reading when it is a regular file (a symlink is
@@ -19,7 +20,7 @@ func Open(p string) (*os.File, os.FileInfo, error) {
 	if st, err := os.Stat(p); err != nil {
 		return nil, nil, err
 	} else if !st.Mode().IsRegular() {
-		return nil, nil, msg.Err("app.notregular", p)
+		return nil, nil, msg.Err1(dict.Dict.NotRegular, p)
 	}
 	f, err := os.Open(p)
 	if err != nil {
@@ -32,7 +33,7 @@ func Open(p string) (*os.File, os.FileInfo, error) {
 	}
 	if !st.Mode().IsRegular() {
 		f.Close()
-		return nil, nil, msg.Err("app.notregular", p)
+		return nil, nil, msg.Err1(dict.Dict.NotRegular, p)
 	}
 	return f, st, nil
 }

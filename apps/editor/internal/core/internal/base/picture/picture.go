@@ -22,6 +22,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 var exts = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".bmp": true, ".webp": true, ".tif": true, ".tiff": true}
@@ -88,7 +89,7 @@ func decode(r io.ReadSeeker) (image.Image, string, error) {
 		return nil, "", err
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxPixels {
-		return nil, format, msg.Err("image.toolarge", cfg.Width, cfg.Height)
+		return nil, format, msg.Err2(dict.Dict.ImageTooLarge, cfg.Width, cfg.Height)
 	}
 	if _, err := r.Seek(0, io.SeekStart); err != nil {
 		return nil, "", err
@@ -124,7 +125,7 @@ func (v *View) Name() string { return filepath.Base(v.Path) }
 // not be loaded.
 func (v *View) Info() msg.Msg {
 	if v.Err != nil {
-		return msg.T("image.cantload").Add(v.Err)
+		return msg.T(dict.Dict.ImageCantLoad).Add(v.Err)
 	}
 	b := v.Img.Bounds()
 	return msg.S(fmt.Sprintf("%s  %d×%d  %s", strings.ToUpper(v.Format), b.Dx(), b.Dy(), humanSize(v.Size)))

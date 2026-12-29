@@ -1,238 +1,410 @@
 package dict
 
-// review is the strings about the review of a pull request.
-var review = table{
-	"rv.applysuggestion": same("  s:apply suggestion"),
-	"rv.commentadded": {
+// This file has the strings about the review of a pull request.
+
+import "fmt"
+
+func (d Dict) ReviewApplySuggestion() string { return d.pick(same("  s:apply suggestion")) }
+
+func (d Dict) ReviewCommentAdded() string {
+	return d.pick({
 		ja: "コメントを追加しました。Space v A / R / S で送信します",
 		en: "Added the comment. Submit with Space v A / R / S",
-	},
-	"rv.commentlabel": same("Comment: "),
-	"rv.dayago": {
-		ja: "%d 日前",
-		en: "%d d ago",
-	},
-	"rv.deletedunsent": {
+	})
+}
+
+func (d Dict) ReviewCommentLabel() string { return d.pick(same("Comment: ")) }
+
+func (d Dict) DaysAgo(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%d 日前", n),
+		en: fmt.Sprintf("%d d ago", n),
+	})
+}
+
+func (d Dict) ReviewDeletedUnsent() string {
+	return d.pick({
 		ja: "未送信のコメントを削除しました",
 		en: "Deleted the unsent comment",
-	},
-	"rv.editlabel":     same("Edit comment: "),
-	"rv.event.approve": same("Approve"),
-	"rv.event.comment": same("Comment only"),
-	"rv.event.request": same("Request changes"),
-	"rv.filecommentadded": {
+	})
+}
+
+func (d Dict) ReviewEditLabel() string    { return d.pick(same("Edit comment: ")) }
+func (d Dict) ReviewEventApprove() string { return d.pick(same("Approve")) }
+func (d Dict) ReviewEventComment() string { return d.pick(same("Comment only")) }
+func (d Dict) ReviewEventRequest() string { return d.pick(same("Request changes")) }
+
+func (d Dict) ReviewFileCommentAdded() string {
+	return d.pick({
 		ja: "ファイルへのコメントを追加しました。Space v A / R / S で送信します",
 		en: "Added the file comment. Submit with Space v A / R / S",
-	},
-	"rv.filecommentlabel": same("Comment on the file: "),
-	"rv.filethreadcount": {
-		ja: "  ● ファイルへのコメント %d",
-		en: "  ● %d file comments",
-	},
-	"rv.hint.input":     same("Ctrl+Enter:send  Enter:newline  Esc:cancel"),
-	"rv.hint.inputsugg": same("Ctrl+Enter:send  Enter:newline  Ctrl+S:suggestion  Esc:cancel"),
-	"rv.hint.own":       same("r:edit  x:delete  Enter:go to line  Esc:close  ?:keys"),
-	"rv.hint.reply1":    same("r:reply  x:"),
-	"rv.hint.reply2":    same("  Enter:go to line  Esc:close  ?:keys"),
-	"rv.hourago": {
-		ja: "%d 時間前",
-		en: "%d h ago",
-	},
-	"rv.inputcancelled": {
+	})
+}
+
+func (d Dict) ReviewFileCommentLabel() string { return d.pick(same("Comment on the file: ")) }
+
+func (d Dict) ReviewFileThreadCount(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("  ● ファイルへのコメント %d", n),
+		en: fmt.Sprintf("  ● %d file comments", n),
+	})
+}
+
+func (d Dict) ReviewHintInput() string {
+	return d.pick(same("Ctrl+Enter:send  Enter:newline  Esc:cancel"))
+}
+func (d Dict) ReviewHintInputSuggestion() string {
+	return d.pick(same("Ctrl+Enter:send  Enter:newline  Ctrl+S:suggestion  Esc:cancel"))
+}
+func (d Dict) ReviewHintOwn() string {
+	return d.pick(same("r:edit  x:delete  Enter:go to line  Esc:close  ?:keys"))
+}
+func (d Dict) ReviewHintReply1() string { return d.pick(same("r:reply  x:")) }
+func (d Dict) ReviewHintReply2() string { return d.pick(same("  Enter:go to line  Esc:close  ?:keys")) }
+
+func (d Dict) HoursAgo(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%d 時間前", n),
+		en: fmt.Sprintf("%d h ago", n),
+	})
+}
+
+func (d Dict) ReviewInputCancelled() string {
+	return d.pick({
 		ja: "入力を取り消しました",
 		en: "Cancelled the input",
-	},
-	"rv.item.approve":     same("Approve and submit"),
-	"rv.item.comment":     same("Comment on a line / range"),
-	"rv.item.commentonly": same("Submit as comments only"),
-	"rv.item.copyurl":     same("Copy the PR URL"),
-	"rv.item.openurl":     same("Open the PR in the external browser"),
-	"rv.urlcopied": {
-		ja: "PR の URL をコピーしました: %s",
-		en: "Copied the PR URL: %s",
-	},
-	"rv.sshcopied": {
-		ja: "SSH 先なので URL をコピーした: %s",
-		en: "Over SSH, so copied the URL instead of opening it: %s",
-	},
-	"rv.openfailedcopied": {
-		ja: "開けなかったので URL をコピーした: %s",
-		en: "Could not open it, so copied the URL: %s",
-	},
-	"rv.item.filecomment": same("Comment on the file"),
-	"rv.item.request":     same("Request changes and submit"),
-	"rv.item.thread":      same("Open the thread"),
-	"rv.item.viewed":      same("Mark / unmark as viewed"),
-	"rv.justnow": {
+	})
+}
+
+func (d Dict) ReviewItemApprove() string     { return d.pick(same("Approve and submit")) }
+func (d Dict) ReviewItemComment() string     { return d.pick(same("Comment on a line / range")) }
+func (d Dict) ReviewItemCommentOnly() string { return d.pick(same("Submit as comments only")) }
+func (d Dict) ReviewItemCopyURL() string     { return d.pick(same("Copy the PR URL")) }
+func (d Dict) ReviewItemOpenURL() string     { return d.pick(same("Open the PR in the external browser")) }
+
+func (d Dict) ReviewURLCopied(url string) string {
+	return d.pick({
+		ja: fmt.Sprintf("PR の URL をコピーしました: %s", url),
+		en: fmt.Sprintf("Copied the PR URL: %s", url),
+	})
+}
+
+func (d Dict) ReviewSSHCopied(url string) string {
+	return d.pick({
+		ja: fmt.Sprintf("SSH 先なので URL をコピーした: %s", url),
+		en: fmt.Sprintf("Over SSH, so copied the URL instead of opening it: %s", url),
+	})
+}
+
+func (d Dict) ReviewOpenFailedCopied(url string) string {
+	return d.pick({
+		ja: fmt.Sprintf("開けなかったので URL をコピーした: %s", url),
+		en: fmt.Sprintf("Could not open it, so copied the URL: %s", url),
+	})
+}
+
+func (d Dict) ReviewItemFileComment() string { return d.pick(same("Comment on the file")) }
+func (d Dict) ReviewItemRequest() string     { return d.pick(same("Request changes and submit")) }
+func (d Dict) ReviewItemThread() string      { return d.pick(same("Open the thread")) }
+func (d Dict) ReviewItemViewed() string      { return d.pick(same("Mark / unmark as viewed")) }
+
+func (d Dict) JustNow() string {
+	return d.pick({
 		ja: "たった今",
 		en: "just now",
-	},
-	"rv.left": {
+	})
+}
+
+func (d Dict) ReviewLeftSide() string {
+	return d.pick({
 		ja: "左",
 		en: "Left",
-	},
-	"rv.line": {
-		ja: "%s %d 行目",
-		en: "%s line %d",
-	},
-	"rv.lineof": {
-		ja: "%s の %d 行目",
-		en: "%s, line %d",
-	},
-	"rv.localchanged": {
+	})
+}
+
+func (d Dict) ReviewLine(side fmt.Stringer, line int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s %d 行目", side, line),
+		en: fmt.Sprintf("%s line %d", side, line),
+	})
+}
+
+func (d Dict) ReviewLineOf(file fmt.Stringer, line int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s の %d 行目", file, line),
+		en: fmt.Sprintf("%s, line %d", file, line),
+	})
+}
+
+func (d Dict) ReviewLocalChanged() string {
+	return d.pick({
 		ja: "このファイルは手元で変更があるため、行にコメントできません",
 		en: "This file has local changes, so you cannot comment on its lines",
-	},
-	"rv.localdiff": {
+	})
+}
+
+func (d Dict) ReviewLocalDiff() string {
+	return d.pick({
 		ja: "  ✎ 手元で変更あり（PR の最新コミットと違う）",
 		en: "  ✎ Changed locally (differs from the PR's latest commit)",
-	},
-	"rv.markdownok": {
+	})
+}
+
+func (d Dict) ReviewMarkdownOK() string {
+	return d.pick({
 		ja: "Markdown で書けます",
 		en: "You can write Markdown",
-	},
-	"rv.minago": {
-		ja: "%d 分前",
-		en: "%d min ago",
-	},
-	"rv.needbody": {
+	})
+}
+
+func (d Dict) MinutesAgo(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%d 分前", n),
+		en: fmt.Sprintf("%d min ago", n),
+	})
+}
+
+func (d Dict) ReviewNeedBody() string {
+	return d.pick({
 		ja: "本文かコメントを書いてから送信してください",
 		en: "Write a body or a comment before submitting",
-	},
-	"rv.needchanged": {
+	})
+}
+
+func (d Dict) ReviewNeedChanged() string {
+	return d.pick({
 		ja: "PR で変更されたファイルを開いてください",
 		en: "Open a file changed in the PR",
-	},
-	"rv.needpr": {
+	})
+}
+
+func (d Dict) ReviewNeedPR() string {
+	return d.pick({
 		ja: "レビューは PR の base と比べているときに使えます（Space g p）",
 		en: "Review is available while comparing with the PR base (Space g p)",
-	},
-	"rv.nocomments": {
+	})
+}
+
+func (d Dict) ReviewNoComments() string {
+	return d.pick({
 		ja: "このファイルにコメントはありません",
 		en: "This file has no comments",
-	},
-	"rv.nolinefile": {
+	})
+}
+
+func (d Dict) ReviewNoLineFile() string {
+	return d.pick({
 		ja: "コメントの行がファイルにありません",
 		en: "The commented line is not in the file",
-	},
-	"rv.openfile": {
+	})
+}
+
+func (d Dict) ReviewOpenFile() string {
+	return d.pick({
 		ja: "ファイルを開いてください",
 		en: "Open a file",
-	},
-	"rv.outdated": {
+	})
+}
+
+func (d Dict) ReviewOutdated() string {
+	return d.pick({
 		ja: "古いコメント",
 		en: "Outdated comment",
-	},
-	"rv.outofdiff": {
+	})
+}
+
+func (d Dict) ReviewOutOfDiff() string {
+	return d.pick({
 		ja: "GitHub では差分の周り（変更の前後 3 行まで）にしかコメントできません",
 		en: "GitHub only allows comments near the diff (up to 3 lines around a change)",
-	},
-	"rv.outofdiff.near": {
+	})
+}
+
+func (d Dict) ReviewOutOfDiffNear() string {
+	return d.pick({
 		ja: "コメントできるのは差分の周り（変更の前後 3 行まで）だけです",
 		en: "Comments go only near the diff (up to 3 lines around a change)",
-	},
-	"rv.preview": same(" Preview"),
-	"rv.range": {
-		ja: "%s %d〜%d 行目",
-		en: "%s lines %d-%d",
-	},
-	"rv.rangeof": {
-		ja: "%s の %d〜%d 行目",
-		en: "%s, lines %d-%d",
-	},
-	"rv.reopened": {
+	})
+}
+
+func (d Dict) ReviewPreview() string { return d.pick(same(" Preview")) }
+
+func (d Dict) ReviewRange(side fmt.Stringer, first, last int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s %d〜%d 行目", side, first, last),
+		en: fmt.Sprintf("%s lines %d-%d", side, first, last),
+	})
+}
+
+func (d Dict) ReviewRangeOf(file fmt.Stringer, first, last int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%s の %d〜%d 行目", file, first, last),
+		en: fmt.Sprintf("%s, lines %d-%d", file, first, last),
+	})
+}
+
+func (d Dict) ReviewReopened() string {
+	return d.pick({
 		ja: "未解決に戻しました",
 		en: "Reopened",
-	},
-	"rv.replied": {
+	})
+}
+
+func (d Dict) ReviewReplied() string {
+	return d.pick({
 		ja: "返信しました",
 		en: "Replied",
-	},
-	"rv.replying": {
+	})
+}
+
+func (d Dict) ReviewReplying() string {
+	return d.pick({
 		ja: "返信を送信しています…",
 		en: "Sending the reply…",
-	},
-	"rv.replylabel": same("Reply: "),
-	"rv.resolve":    same("resolve"),
-	"rv.resolved": {
+	})
+}
+
+func (d Dict) ReviewReplyLabel() string { return d.pick(same("Reply: ")) }
+func (d Dict) ReviewResolve() string    { return d.pick(same("resolve")) }
+
+func (d Dict) ReviewResolved() string {
+	return d.pick({
 		ja: "解決しました",
 		en: "Resolved",
-	},
-	"rv.resolvedtag": {
+	})
+}
+
+func (d Dict) ReviewResolvedTag() string {
+	return d.pick({
 		ja: "  解決済み",
 		en: "  Resolved",
-	},
-	"rv.right": {
+	})
+}
+
+func (d Dict) ReviewRightSide() string {
+	return d.pick({
 		ja: "右",
 		en: "Right",
-	},
-	"rv.selectline": {
+	})
+}
+
+func (d Dict) ReviewSelectLine() string {
+	return d.pick({
 		ja: "エディタで行を選んでからコメントしてください",
 		en: "Select a line in the editor, then comment",
-	},
-	"rv.submitprompt": {
-		ja: "レビューを送信（%s、コメント %d 件）: 本文（空でも可）",
-		en: "Submit review (%s, %d comments): body (may be empty)",
-	},
-	"rv.submitted": {
-		ja: "レビューを送信しました（%s）",
-		en: "Submitted the review (%s)",
-	},
-	"rv.submitting": {
+	})
+}
+
+func (d Dict) ReviewSubmitPrompt(verdict fmt.Stringer, n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("レビューを送信（%s、コメント %d 件）: 本文（空でも可）", verdict, n),
+		en: fmt.Sprintf("Submit review (%s, %d comments): body (may be empty)", verdict, n),
+	})
+}
+
+func (d Dict) ReviewSubmitted(verdict fmt.Stringer) string {
+	return d.pick({
+		ja: fmt.Sprintf("レビューを送信しました（%s）", verdict),
+		en: fmt.Sprintf("Submitted the review (%s)", verdict),
+	})
+}
+
+func (d Dict) ReviewSubmitting() string {
+	return d.pick({
 		ja: "レビューを送信しています…",
 		en: "Submitting the review…",
-	},
-	"rv.suggapplied": {
-		ja: "suggestion を適用して保存しました: %s",
-		en: "Applied the suggestion and saved: %s",
-	},
-	"rv.suggestonline": {
+	})
+}
+
+func (d Dict) ReviewSuggestionApplied(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("suggestion を適用して保存しました: %s", path),
+		en: fmt.Sprintf("Applied the suggestion and saved: %s", path),
+	})
+}
+
+func (d Dict) ReviewSuggestOnLine() string {
+	return d.pick({
 		ja: "suggestion は行へのコメントで使えます",
 		en: "Suggestions can be used on line comments",
-	},
-	"rv.sugglocal": {
+	})
+}
+
+func (d Dict) ReviewSuggestionLocal() string {
+	return d.pick({
 		ja: "このファイルは手元で変更があるため、suggestion を適用できません",
 		en: "This file has local changes, so the suggestion cannot be applied",
-	},
-	"rv.suggunsaved": {
+	})
+}
+
+func (d Dict) ReviewSuggestionUnsaved() string {
+	return d.pick({
 		ja: "未保存の変更があります。保存してから適用してください",
 		en: "There are unsaved changes. Save before applying",
-	},
-	"rv.threadcount": {
-		ja: "  ● コメント %d（行には表示しません。Space v t で一覧）",
-		en: "  ● %d comments (not shown on lines; list with Space v t)",
-	},
-	"rv.unresolve": same("reopen"),
-	"rv.unsaved": {
+	})
+}
+
+func (d Dict) ReviewThreadCount(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("  ● コメント %d（行には表示しません。Space v t で一覧）", n),
+		en: fmt.Sprintf("  ● %d comments (not shown on lines; list with Space v t)", n),
+	})
+}
+
+func (d Dict) ReviewUnresolve() string { return d.pick(same("reopen")) }
+
+func (d Dict) ReviewUnsaved() string {
+	return d.pick({
 		ja: "未保存の変更があります。保存してからコメントしてください",
 		en: "There are unsaved changes. Save before commenting",
-	},
-	"rv.unsent": {
+	})
+}
+
+func (d Dict) ReviewUnsent() string {
+	return d.pick({
 		ja: "  未送信",
 		en: "  Unsent",
-	},
-	"rv.viewed.nostate": {
+	})
+}
+
+func (d Dict) ReviewViewedNoState() string {
+	return d.pick({
 		ja: "viewed を保存できません。この端末に保存する場所（状態のディレクトリ）が見つかりません",
 		en: "Cannot keep the viewed mark: there is no place on this computer to save it (the state directory cannot be found)",
-	},
-	"rv.viewedoff": {
-		ja: "viewed を外しました: %s",
-		en: "Unmarked as viewed: %s",
-	},
-	"rv.viewedon": {
-		ja: "viewed にしました: %s",
-		en: "Marked as viewed: %s",
-	},
-	"rv.viewedon.local": {
-		ja: "viewed にしました: %s（この端末に保存します。GitLab には共有されません）",
-		en: "Marked as viewed: %s (kept on this computer: GitLab does not share the mark)",
-	},
-	"rv.viewedon.local.fj": {
-		ja: "viewed にしました: %s（この端末に保存します。Forgejo の API には viewed がありません）",
-		en: "Marked as viewed: %s (kept on this computer: the API of Forgejo does not have the mark)",
-	},
-	"rv.you": {
+	})
+}
+
+func (d Dict) ReviewViewedOff(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("viewed を外しました: %s", path),
+		en: fmt.Sprintf("Unmarked as viewed: %s", path),
+	})
+}
+
+func (d Dict) ReviewViewedOn(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("viewed にしました: %s", path),
+		en: fmt.Sprintf("Marked as viewed: %s", path),
+	})
+}
+
+func (d Dict) ReviewViewedOnLocal(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("viewed にしました: %s（この端末に保存します。GitLab には共有されません）", path),
+		en: fmt.Sprintf("Marked as viewed: %s (kept on this computer: GitLab does not share the mark)", path),
+	})
+}
+
+func (d Dict) ReviewViewedOnLocalForgejo(path string) string {
+	return d.pick({
+		ja: fmt.Sprintf("viewed にしました: %s（この端末に保存します。Forgejo の API には viewed がありません）", path),
+		en: fmt.Sprintf("Marked as viewed: %s (kept on this computer: the API of Forgejo does not have the mark)", path),
+	})
+}
+
+func (d Dict) ReviewYou() string {
+	return d.pick({
 		ja: "あなた",
 		en: "You",
-	},
+	})
 }

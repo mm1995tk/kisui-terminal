@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // watchInterval is how often open files are compared with the disk.
@@ -55,9 +56,9 @@ func (a *State) checkDiskChanges() (reloaded bool) {
 	}
 	switch {
 	case len(conflicts) > 0:
-		a.status.Msg, a.status.Err = msg.Cat(msg.T("watch.changed1"), a.Rel(conflicts[0].Buf.Path), msg.T("watch.changed2")), true
+		a.status.Msg, a.status.Err = msg.Cat(msg.T(dict.Dict.WatchChanged), a.Rel(conflicts[0].Buf.Path), msg.T(dict.Dict.WatchChangedHow)), true
 	case len(reloadedTabs) > 0:
-		a.status.Info("watch.reflected", a.Rel(reloadedTabs[0].Buf.Path))
+		a.status.Info(msg.T1(dict.Dict.WatchReflected, a.Rel(reloadedTabs[0].Buf.Path)))
 	}
 	return len(reloadedTabs) > 0
 }
