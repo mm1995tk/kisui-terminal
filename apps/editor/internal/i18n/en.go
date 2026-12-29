@@ -404,6 +404,7 @@ var en = map[string]string{
 	"hover.sev.hint":            "hint",
 	"point.hint":                "Esc:close",
 	"point.title":               " AI ",
+	"readonly.tour":             "Files cannot be edited during a tour. q ends the tour",
 	"tour.key.end":              "q:end",
 	"tour.key.next":             "n:next",
 	"tour.key.prev":             "p:prev",

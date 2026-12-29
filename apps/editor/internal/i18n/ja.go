@@ -404,6 +404,7 @@ var ja = map[string]string{
 	"hover.sev.hint":            "hint",
 	"point.hint":                "Esc:close",
 	"point.title":               " AI ",
+	"readonly.tour":             "ツアー中は編集できません。q でツアーを終えると編集できます",
 	"tour.key.end":              "q:end",
 	"tour.key.next":             "n:next",
 	"tour.key.prev":             "p:prev",

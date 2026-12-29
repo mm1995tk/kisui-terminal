@@ -24,6 +24,9 @@ func (a *Core) searched(outcomes []search.Outcome) []Effect {
 		case search.Chosen:
 			effs = append(effs, a.showChosen(o)...)
 		case search.Replace:
+			if a.refusedByTour() {
+				continue
+			}
 			effs = append(effs, a.searched(a.Search.Replaced(o, a.replaceIn(o.Files)))...)
 		case search.Notice:
 			a.Status.Msg, a.Status.Err = o.Msg, o.Bad

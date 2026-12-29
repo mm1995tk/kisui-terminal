@@ -93,6 +93,10 @@ type Doc struct {
 	ReadOnly bool
 	Refused  bool
 
+	// Locked refuses every edit too, for a while: the Doc still holds the
+	// file's text, and is saved, reloaded and renamed as ever.
+	Locked bool
+
 	// Version increments on every content change (used by highlight caches).
 	Version int
 
@@ -117,6 +121,7 @@ func New() *Buffer {
 		Dirty:      false,
 		ReadOnly:   false,
 		Refused:    false,
+		Locked:     false,
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
@@ -143,6 +148,7 @@ func NewReadOnly(path, text string) *Buffer {
 		ReadOnly:   true,
 		Dirty:      false,
 		Refused:    false,
+		Locked:     false,
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
@@ -159,13 +165,14 @@ func NewReadOnly(path, text string) *Buffer {
 	return d.NewView()
 }
 
-// Refuse reports whether the buffer is read-only, noting the refused edit for
+// Refuse reports whether the buffer is read-only or locked, noting the refused edit for
 // the editor to tell.
 func (b *Buffer) Refuse() bool {
-	if b.ReadOnly {
+	no := b.ReadOnly || b.Locked
+	if no {
 		b.Refused = true
 	}
-	return b.ReadOnly
+	return no
 }
 
 // NewView is a new view of d, with its cursor at the start and its own scroll

@@ -69,7 +69,8 @@ func (p *Pool) Len() int {
 // file tree), and the Pool follows: the file is then found under its new
 // name, not the old one.
 func (b *Buffer) SetPath(path string) {
-	if b.Refuse() {
+	if b.ReadOnly {
+		b.Refused = true
 		return
 	}
 	d := b.Doc

@@ -323,6 +323,9 @@ func (a *Core) codeAction() []Effect {
 }
 
 func (a *Core) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
+	if a.refusedByTour() {
+		return
+	}
 	files, n := 0, 0
 	for uri, edits := range we {
 		path := lspdata.Path(uri)
