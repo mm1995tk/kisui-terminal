@@ -122,7 +122,9 @@ func (s *State) Take(m Loaded, shown *prdata.Info) []Outcome {
 		s.card = nil
 		for _, t := range s.Threads {
 			if t.ID == c.Thread.ID {
-				s.OpenCard(t, c.Path)
+				again := *c // it takes keys and hangs as before
+				again.Thread, again.scroll = t, 0
+				s.card = &again
 			}
 		}
 	}
