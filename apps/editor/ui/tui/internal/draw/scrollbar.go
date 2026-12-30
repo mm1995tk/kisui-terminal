@@ -20,7 +20,7 @@ func ScrollBar(b core.Scroll, h int) []string {
 			bg = theme.CBarView
 		}
 		if fg := stripeColor(k); fg == "" {
-			out[i] = theme.BgFg(bg, theme.CEditorFg).Render(" ")
+			out[i] = plainBar(bg)
 		} else if b.Dim {
 			out[i] = theme.BgFg(bg, core.CurTheme().Dim).Render("▐")
 		} else {
@@ -28,6 +28,19 @@ func ScrollBar(b core.Scroll, h int) []string {
 		}
 	}
 	return out
+}
+
+// plainBar is a cell of the bar without a mark, in the color bg. The part over
+// the rows on screen is drawn in reverse video. The renderer takes a plain
+// space at the end of a line as what an erase leaves there, and then deletes
+// characters in the line (DCH) for the terminal to fill its end with bg.
+// Terminal.app of macOS leaves bg on more cells than the last one after that. A
+// cell in reverse video is never left to an erase.
+func plainBar(bg string) string {
+	if bg == theme.CEditorBg {
+		return theme.StEmpty.Render(" ")
+	}
+	return theme.BgFg(theme.CEditorFg, bg).Reverse(true).Render(" ")
 }
 
 // stripeColor is the color of the mark of a change of kind k, "" for none.
