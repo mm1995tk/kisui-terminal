@@ -178,7 +178,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
-	cmd := a.pullDid(a.pulls.Refresh(&a.desk))
+	cmd := a.pullDid(a.pulls.Reload(&a.desk))
 	if cmd == nil || a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("r: msg = %s", a.status.Msg().String())
 	}
