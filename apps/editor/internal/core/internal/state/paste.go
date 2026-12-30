@@ -3,6 +3,7 @@ package state
 import (
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -30,12 +31,12 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 	case a.regions.Focus() != regions.FocusEditor:
 		return nil
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.pasteInEditor(t, in) })
+	return a.onSide(func(t *desk.Tab) []Effect { return a.pasteInEditor(t, in) })
 }
 
 // pasteInEditor takes a paste while the editor has the keys: it goes to the
 // text of t in insert mode.
-func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
+func (a *State) pasteInEditor(t *desk.Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}

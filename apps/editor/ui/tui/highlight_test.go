@@ -11,15 +11,15 @@ import (
 // Rendering never lexes: colors come from a lexing command.
 func TestHighlightLexesOutsideRender(t *testing.T) {
 	a, tb := newGoApp(t, "package main\n")
-	if tb.Hl.Colors(tb.Buf) != nil {
+	if tb.Syntax().Colors(tb.Buf) != nil {
 		t.Fatal("colors before any lexing")
 	}
 	a.render()
-	if tb.Hl.Colors(tb.Buf) != nil {
+	if tb.Syntax().Colors(tb.Buf) != nil {
 		t.Fatal("render lexed the buffer")
 	}
 	lex(t, a, tb)
-	if c := tb.Hl.Colors(tb.Buf); len(c) == 0 || c[0][0] == "" {
+	if c := tb.Syntax().Colors(tb.Buf); len(c) == 0 || c[0][0] == "" {
 		t.Fatalf("package keyword not colored: %v", c)
 	}
 }
@@ -27,7 +27,7 @@ func TestHighlightLexesOutsideRender(t *testing.T) {
 // lexing returns the command lexing the tab. Update starts one whenever the
 // colors fall behind, but tests drop the commands Update returns.
 func lexing(a *App, tb *core.Tab) tea.Cmd {
-	tb.Hl.Running = false
+	tb.Syntax().Running = false
 	return cmdOf(a, a.core.LexTabs())
 }
 
@@ -55,11 +55,11 @@ func TestHighlightCatchesUpAfterBurst(t *testing.T) {
 		}
 	}
 	a.Update(running()) // lexed before あいう
-	if tb.Hl.Version == tb.Buf.Version {
+	if tb.Syntax().Version == tb.Buf.Version {
 		t.Fatal("stale lexing claims the latest version")
 	}
 	lex(t, a, tb)
-	if tb.Hl.Version != tb.Buf.Version {
+	if tb.Syntax().Version != tb.Buf.Version {
 		t.Fatal("colors did not catch up")
 	}
 }

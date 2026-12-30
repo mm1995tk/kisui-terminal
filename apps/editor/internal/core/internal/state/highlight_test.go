@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -22,7 +23,7 @@ import (
 // goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
 // have an indented "//x" comment that is not a directive, with the
 // highlighter of its tab up to date.
-func goCommentDiffApp(t *testing.T) (*State, *Tab) {
+func goCommentDiffApp(t *testing.T) (*State, *desk.Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -36,8 +37,8 @@ func goCommentDiffApp(t *testing.T) (*State, *Tab) {
 	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.gd.On, a.gd.Base, a.gd.Split = true, gitdiff.BaseHead, true
-	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.desk.Diff().On, a.desk.Diff().Base, a.desk.Diff().Split = true, gitdiff.BaseHead, true
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	tb := a.CurText()
 	lexed(a)
@@ -47,8 +48,8 @@ func goCommentDiffApp(t *testing.T) (*State, *Tab) {
 // lexed runs the lexings a's tabs are behind with, as the UI does. One that a
 // test dropped with the Effects of an event is started again.
 func lexed(a *State) {
-	for _, t := range a.tabs.All() {
-		t.Hl.Running = false
+	for _, t := range a.desk.All() {
+		t.Syntax().Running = false
 	}
 	for _, e := range a.LexTabs() {
 		a.HandleEvent(e.(Run).Run())
@@ -61,19 +62,19 @@ func TestLexTabs(t *testing.T) {
 	prev := theme.Current()
 	t.Cleanup(func() { theme.Activate(prev) })
 	tb := paneTab("package a")
-	tb.Hl = syntax.NewHighlighter("a.go")
+	tb.SaveAs("a.go")
 	a := newCoreWithText(t, "no lexer\n")
-	a.tabs.Add(tb)
+	a.desk.Add(tb)
 
 	effs := a.LexTabs()
-	if len(effs) != 1 || tb.Hl.Colors(tb.Buf) != nil {
-		t.Fatalf("%d lexings, colors %v before one ran", len(effs), tb.Hl.Colors(tb.Buf))
+	if len(effs) != 1 || tb.Syntax().Colors(tb.Buf) != nil {
+		t.Fatalf("%d lexings, colors %v before one ran", len(effs), tb.Syntax().Colors(tb.Buf))
 	}
 	if again := a.LexTabs(); again != nil {
 		t.Errorf("a second lexing started while one runs: %v", again)
 	}
 	a.HandleEvent(effs[0].(Run).Run())
-	if c := tb.Hl.Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
+	if c := tb.Syntax().Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
 		t.Fatalf("package has no color: %v", c)
 	}
 	if again := a.LexTabs(); again != nil {
@@ -81,7 +82,7 @@ func TestLexTabs(t *testing.T) {
 	}
 	theme.Activate(&theme.LightPlus)
 	lexed(a)
-	if c := tb.Hl.Colors(tb.Buf); c[0][0] != theme.LightPlus.Syntax.Namespace {
+	if c := tb.Syntax().Colors(tb.Buf); c[0][0] != theme.LightPlus.Syntax.Namespace {
 		t.Errorf("package = %q after the theme changed, want %q", c[0][0], theme.LightPlus.Syntax.Namespace)
 	}
 }

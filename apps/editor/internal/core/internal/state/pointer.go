@@ -3,6 +3,7 @@ package state
 import (
 	"cmp"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -20,7 +21,7 @@ import (
 // ScrollText puts display row row of the text of t at the top of its view, and
 // column col at its left, or as near as its lines allow. The view does not
 // follow the cursor for it.
-func (a *State) ScrollText(t *Tab, row, col int) {
+func (a *State) ScrollText(t *desk.Tab, row, col int) {
 	if !t.IsText() {
 		return
 	}
@@ -35,11 +36,11 @@ func (a *State) ScrollText(t *Tab, row, col int) {
 }
 
 // ScrollPreview puts row row of the Markdown preview of t at the top of its view.
-func (a *State) ScrollPreview(t *Tab, row int) { t.Md.ScrollTo(row) }
+func (a *State) ScrollPreview(t *desk.Tab, row int) { t.Preview().ScrollTo(row) }
 
 // PlaceOf is where the character at p is in the text of t, or when base is set,
 // where the character at p of the base is in the text beside it.
-func (a *State) PlaceOf(t *Tab, base bool, p buffer.Pos) view.AtText {
+func (a *State) PlaceOf(t *desk.Tab, base bool, p buffer.Pos) view.AtText {
 	dv := a.DiffOf(t)
 	if !base || dv == nil || dv.Left == nil || len(dv.Old) == 0 {
 		return a.textAt(t, p)
@@ -61,7 +62,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	if t == nil {
 		return nil, false
 	}
-	if a.DiffFileOf(t) != nil {
+	if a.desk.DiffFileOf(t) != nil {
 		if !base {
 			a.SetDiffSide(false)
 		}
@@ -78,11 +79,11 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	onText := a.PointAt(row, col, false)
 	switch {
 	case onText && word:
-		a.SelectWordAtPointer()
+		a.desk.SelectWord()
 		a.editKeys.Pick(t.Buf)
 	case col >= 0 && a.editKeys.Mode() == editkeys.Insert:
 		b := t.Buf
-		if left := a.DiffLeft(t); left != nil {
+		if left := a.desk.DiffLeft(t); left != nil {
 			b = left.Buf
 		}
 		b.SetCursorBeside(col, right)
@@ -92,9 +93,9 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 
 // threadAt is the review thread whose mark is at row and col of the diff of t,
 // nil when there is none. The mark is in the first cell of the line numbers.
-func (a *State) threadAt(t *Tab, base bool, row, col int) *prdata.Thread {
+func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
 	dv := a.DiffFor(t)
-	if dv == nil || !a.gd.PrShown() {
+	if dv == nil || !a.desk.Diff().PrShown() {
 		return nil
 	}
 	lines := len(t.Buf.Lines)
@@ -123,7 +124,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 		return false
 	}
 	b, textW := t.Buf, a.regions.Sizes().TextCols-GutterWidth(t.Buf)
-	dv, left := a.DiffFor(t), a.DiffLeft(t)
+	dv, left := a.DiffFor(t), a.desk.DiffLeft(t)
 	if left != nil {
 		b, textW = left.Buf, a.regions.Sizes().DiffBaseCols-GutterWidthFor(len(dv.Old))
 	}
@@ -155,14 +156,14 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 // lineAt is the line that display row row of t shows, on the side of its diff
 // that the cursor is on. ok is false when the row has none there, and line the
 // one it stands for: the next line, or the last one (-1: there is none).
-func (a *State) lineAt(t *Tab, row int) (line int, ok bool) {
+func (a *State) lineAt(t *desk.Tab, row int) (line int, ok bool) {
 	dv := a.DiffFor(t)
 	if dv == nil {
 		n := len(t.Buf.Lines)
 		l, under := a.under(t).LineAt(0, row)
 		return min(l, n-1), !under && l < n
 	}
-	if a.DiffLeft(t) != nil {
+	if a.desk.DiffLeft(t) != nil {
 		return dv.NearestOld(row), dv.HasOld(row)
 	}
 	return dv.NearestNew(row), dv.HasNew(row)
@@ -209,7 +210,7 @@ func (a *State) rest(r Resting) []Effect {
 		}
 		return nil
 	}
-	if onText && a.DiffFileOf(t) != nil {
+	if onText && a.desk.DiffFileOf(t) != nil {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
 			if a.review.RestOnMark(th, a.RepoPath(t.Buf.Path)) {
 				a.lspUI.Hover.Close()
@@ -234,7 +235,7 @@ func (a *State) rest(r Resting) []Effect {
 
 // wordAt is the character at row and col of t and its word. ok is false outside
 // the text of a plain editor, past the end of a line too.
-func (a *State) wordAt(t *Tab, row, col int) (pos buffer.Pos, word lspui.WordSpan, ok bool) {
+func (a *State) wordAt(t *desk.Tab, row, col int) (pos buffer.Pos, word lspui.WordSpan, ok bool) {
 	if a.DiffFor(t) != nil || col < 0 || row < 0 {
 		return pos, word, false
 	}

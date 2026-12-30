@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -85,9 +86,9 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerContext:
 		return a.HandleContextKey(in), true
 	case takerCmdline:
-		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
+		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*Tab) []Effect { return a.handleFindKey(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { return a.handleFindKey(in) }), true
 	case takerResizeMode:
 		a.resizeKey(in.String())
 		return nil, true
@@ -119,7 +120,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerCmdline:
 		a.cmd.Type(a.pasted(in))
 	case takerFind:
-		return a.onSide(func(*Tab) []Effect { return a.findInput(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { return a.findInput(in) }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

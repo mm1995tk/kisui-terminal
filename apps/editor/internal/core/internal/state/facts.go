@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
@@ -9,10 +10,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -21,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
 // facts.go is what a UI may ask and tell of the parts of State, whose fields it
@@ -53,23 +53,37 @@ func (a *State) ClearStatus() { a.status.Clear() }
 // ---- the panes ----
 
 // PaneSide is the pane that has the focus (0 = left, 1 = right).
-func (a *State) PaneSide() int { return a.tabs.Side() }
+func (a *State) PaneSide() int { return a.desk.PaneSide() }
 
 // OtherSide is the pane beside the one that has the focus.
-func (a *State) OtherSide() int { return a.tabs.OtherSide() }
+func (a *State) OtherSide() int { return a.desk.OtherSide() }
+
+// OtherTab is the file of the pane that is not focused while the editor is
+// split (nil = empty or not split).
+func (a *State) OtherTab() *desk.Tab { return a.desk.Other() }
+
+// SplitWanted reports whether the editor area is split now.
+func (a *State) SplitWanted() bool { return a.desk.SplitWanted() }
+
+// DiffFileOf is the changed file shown by t in diff mode, or nil
+// when t is shown as a plain editor.
+func (a *State) DiffFileOf(t *desk.Tab) *diff.File { return a.desk.DiffFileOf(t) }
+
+// DiffLeft is the left side of the diff of t when the cursor is there, or nil.
+func (a *State) DiffLeft(t *desk.Tab) *desk.Tab { return a.desk.DiffLeft(t) }
 
 // DiffOn reports whether the diff mode is on.
-func (a *State) DiffOn() bool { return a.gd.On }
+func (a *State) DiffOn() bool { return a.desk.Diff().On }
 
 // DiffBandRows is how many rows the band under the compare bar takes, 0 without one.
-func (a *State) DiffBandRows() int { return a.gd.BandRows() }
+func (a *State) DiffBandRows() int { return a.desk.Diff().BandRows() }
 
 // DiffSplit reports whether t shows its diff in two sides.
-func (a *State) DiffSplit(t *Tab) bool { return a.gd.SplitShown(a.DiffFileOf(t)) }
+func (a *State) DiffSplit(t *desk.Tab) bool { return a.desk.Diff().SplitShown(a.desk.DiffFileOf(t)) }
 
 // KeepScroll leaves the view where it is, though the cursor has moved: for a UI
 // where what is pressed is in view.
-func (a *State) KeepScroll() { a.follow = false }
+func (a *State) KeepScroll() { a.desk.Stay() }
 
 // PreviewImage is the image called blob of the Markdown previews.
 func (a *State) PreviewImage(blob string) *picture.View { return a.previews.Image(blob) }
@@ -147,9 +161,8 @@ type Parts struct {
 	Explorer  *explorer.Tree
 	Pal       *Palette
 	Search    *search.Panel
-	Tabs      *panes.State[*Tab]
+	Desk      *desk.State
 	Repo      *worktree.Repo
-	Gd        *gitdiff.State
 	Ask       *ask.State[func() []Effect]
 	Trust     *folderTrust
 	EditKeys  *editkeys.State
@@ -160,7 +173,6 @@ type Parts struct {
 	Proposals *proposal.State
 	Review    *review.State
 	Status    *statusline.State
-	Follow    *bool
 	LineFlip  *bool
 	Commands  *[]Command
 	Previews  *markdown.State
@@ -175,9 +187,8 @@ func PartsOf(a *State) Parts {
 		Explorer:  a.explorer,
 		Pal:       a.pal,
 		Search:    a.search,
-		Tabs:      &a.tabs,
+		Desk:      &a.desk,
 		Repo:      &a.repo,
-		Gd:        &a.gd,
 		Ask:       &a.ask,
 		Trust:     &a.trust,
 		EditKeys:  &a.editKeys,
@@ -188,7 +199,6 @@ func PartsOf(a *State) Parts {
 		Proposals: &a.proposals,
 		Review:    &a.review,
 		Status:    &a.status,
-		Follow:    &a.follow,
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,
 		Previews:  &a.previews,

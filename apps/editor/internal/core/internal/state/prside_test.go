@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -24,13 +25,13 @@ import (
 // prSidesApp is prApp with two lines added after line 4 of a.txt, so that the
 // lines after them have another number on each side: base line 10 (linej) is
 // changed, and is head line 12.
-func prSidesApp(t *testing.T, split bool) (*State, *Tab, *DiffView) {
+func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 	t.Helper()
 	a, _ := prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	a.gd.Split = split
+	a.desk.Diff().Split = split
 	tb := a.CurText()
 	return a, tb, a.DiffFor(tb)
 }
@@ -98,7 +99,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
 	// one pane: on the row that shows the line, a deleted one too
-	a.gd.Split = false
+	a.desk.Diff().Split = false
 	a.DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
@@ -130,10 +131,10 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
-	a.gd.Right = gitdiff.RightHead
+	a.desk.Diff().Right = gitdiff.RightHead
 	loadSides(a)
 	shown := a.CurText()
-	if !shown.ReadOnlyShown() || a.curTab().Path() != file {
+	if !shown.ReadOnlyShown() || a.desk.CurTab().Path() != file {
 		t.Fatal("the HEAD view is not shown")
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}

@@ -14,20 +14,20 @@ import (
 func TestSwitchLastFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.root, "b.txt", "c.txt")
-	a.tabs.Settle()
+	a.desk.Settle()
 	for _, p := range ps {
 		a.OpenFile(p)
-		a.tabs.Settle()
+		a.desk.Settle()
 	}
-	a.SwitchLast(a.Cur())
-	a.tabs.Settle()
-	if a.tabs.Cur().Path() != ps[0] {
-		t.Fatalf("active = %q", a.tabs.Cur().Path())
+	a.desk.ShowLast(a.Cur())
+	a.desk.Settle()
+	if a.desk.CurTab().Path() != ps[0] {
+		t.Fatalf("active = %q", a.desk.CurTab().Path())
 	}
 	pressKeys(a, "g", "a")
-	a.tabs.Settle()
-	if a.tabs.Cur().Path() != ps[1] {
-		t.Fatalf("active = %q", a.tabs.Cur().Path())
+	a.desk.Settle()
+	if a.desk.CurTab().Path() != ps[1] {
+		t.Fatalf("active = %q", a.desk.CurTab().Path())
 	}
 }
 
@@ -62,7 +62,7 @@ func TestOldTabKeysGone(t *testing.T) {
 		},
 	} {
 		a.HandleKey(k)
-		if a.tabs.Cur() != a.tabs.All()[1] {
+		if a.desk.CurTab() != a.desk.All()[1] {
 			t.Fatalf("%v switched to %s", k, a.Cur().Path())
 		}
 	}
@@ -72,7 +72,7 @@ func TestOldTabKeysGone(t *testing.T) {
 // unsaved changes: only y closes it, not Enter nor press again.
 func asksToClose(t *testing.T, a *State, press func()) {
 	t.Helper()
-	n := len(a.tabs.All())
+	n := len(a.desk.All())
 	for _, no := range []string{"n", "esc", "ctrl+c"} {
 		press()
 		p := popupNamed(t, a, view.PopupConfirm)
@@ -80,16 +80,16 @@ func asksToClose(t *testing.T, a *State, press func()) {
 			t.Fatalf("asked %q, answers %q", p.Title, got)
 		}
 		press()
-		if pressKeys(a, "enter", "j"); len(a.tabs.All()) != n || !a.ask.Asking() {
-			t.Fatalf("tabs %d, asked %v after keys that are no answers", len(a.tabs.All()), a.ask.Current())
+		if pressKeys(a, "enter", "j"); len(a.desk.All()) != n || !a.ask.Asking() {
+			t.Fatalf("tabs %d, asked %v after keys that are no answers", len(a.desk.All()), a.ask.Current())
 		}
-		if pressKeys(a, no); len(a.tabs.All()) != n || a.ask.Asking() {
-			t.Fatalf("%s: tabs %d, asked %v", no, len(a.tabs.All()), a.ask.Current())
+		if pressKeys(a, no); len(a.desk.All()) != n || a.ask.Asking() {
+			t.Fatalf("%s: tabs %d, asked %v", no, len(a.desk.All()), a.ask.Current())
 		}
 	}
 	press()
-	if pressKeys(a, "y"); len(a.tabs.All()) != n-1 || a.ask.Asking() {
-		t.Fatalf("y: tabs %d, asked %v", len(a.tabs.All()), a.ask.Current())
+	if pressKeys(a, "y"); len(a.desk.All()) != n-1 || a.ask.Asking() {
+		t.Fatalf("y: tabs %d, asked %v", len(a.desk.All()), a.ask.Current())
 	}
 }
 
@@ -125,24 +125,24 @@ func TestCloseAnswersForItsFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	files := writeFiles(t, a.root, "b.txt", "c.txt")
 	a.OpenFile(files[0])
-	b := a.curTab()
+	b := a.desk.CurTab()
 	b.Buf.Dirty = true
 	a.CloseTab(false)
 	a.OpenFile(files[1])
-	c := a.curTab()
+	c := a.desk.CurTab()
 	c.Buf.Dirty = true
-	if pressKeys(a, "y"); a.tabs.Has(b) || a.curTab() != c {
-		t.Fatalf("b.txt open %v, shown %s", a.tabs.Has(b), a.curTab().Path())
+	if pressKeys(a, "y"); a.desk.Has(b) || a.desk.CurTab() != c {
+		t.Fatalf("b.txt open %v, shown %s", a.desk.Has(b), a.desk.CurTab().Path())
 	}
 
 	// the file is gone when the answer comes
 	a.CloseTab(false)
-	n := len(a.tabs.All())
+	n := len(a.desk.All())
 	a.ExecCommand("bc!")
-	if a.tabs.Has(c) || len(a.tabs.All()) != n-1 {
+	if a.desk.Has(c) || len(a.desk.All()) != n-1 {
 		t.Fatal(":bc! did not close")
 	}
-	if pressKeys(a, "y"); len(a.tabs.All()) != n-1 {
+	if pressKeys(a, "y"); len(a.desk.All()) != n-1 {
 		t.Error("y closed another file")
 	}
 }

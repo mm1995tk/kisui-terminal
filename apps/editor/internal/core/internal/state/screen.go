@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -22,14 +23,14 @@ import (
 func (a *State) Fit(r frame.Room) {
 	a.fitPane(a.Cur(), r.Main)
 	if r.Split {
-		a.fitPane(a.OtherTab(), r.Other)
+		a.fitPane(a.desk.Other(), r.Other)
 	}
 	if !r.Whole { // a UI that scrolls by itself keeps these where they are
 		if !a.FocusIn(regions.FocusEditor) {
 			a.keepCursorIn(a.Cur(), r.Main)
 		}
 		if r.Split {
-			a.keepCursorIn(a.OtherTab(), r.Other)
+			a.keepCursorIn(a.desk.Other(), r.Other)
 		}
 	}
 	if t := a.CurText(); t != nil {
@@ -42,7 +43,7 @@ func (a *State) Fit(r frame.Room) {
 }
 
 // fitPane makes the diff and the preview of t for the pane it is in.
-func (a *State) fitPane(t *Tab, r frame.PaneRoom) {
+func (a *State) fitPane(t *desk.Tab, r frame.PaneRoom) {
 	if !t.IsText() {
 		return
 	}
@@ -54,7 +55,7 @@ func (a *State) fitPane(t *Tab, r frame.PaneRoom) {
 
 // keepCursorIn scrolls t, which is not being edited, to its cursor: the width of its
 // pane can have changed under it.
-func (a *State) keepCursorIn(t *Tab, r frame.PaneRoom) {
+func (a *State) keepCursorIn(t *desk.Tab, r frame.PaneRoom) {
 	if t.IsText() && !a.FullPreview(t) {
 		EnsureCursorVisible(t.Buf, r.Cols, r.Rows)
 	}
@@ -64,7 +65,7 @@ func (a *State) keepCursorIn(t *Tab, r frame.PaneRoom) {
 // terminal panel, which is the UI's own.
 func (a *State) Screen(r frame.Room) view.Screen {
 	return view.Screen{
-		Head: shape.HeadBars(&a.gd, a.repo.Branch),
+		Head: shape.HeadBars(a.desk.Diff(), a.repo.Branch),
 		Side: a.sideView(r),
 		Main: a.mainView(r),
 		Foot: a.footBars(),
@@ -76,8 +77,8 @@ func (a *State) mainView(r frame.Room) view.View {
 	if !r.Split {
 		return cur
 	}
-	other := a.PaneView(a.OtherTab(), r.Other, false)
-	if a.tabs.Side() == 0 {
+	other := a.PaneView(a.desk.Other(), r.Other, false)
+	if a.desk.PaneSide() == 0 {
 		return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: cur, Second: other, Active: 0}
 	}
 	return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: other, Second: cur, Active: 1}
@@ -86,19 +87,19 @@ func (a *State) mainView(r frame.Room) view.View {
 // PaneView is what the pane of t shows in the room r: the file, its diff, its
 // Markdown preview, an image, or the first screen when no file is open.
 // current says whether it is the pane the editor is in.
-func (a *State) PaneView(t *Tab, r frame.PaneRoom, current bool) view.View {
+func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View {
 	focused := current && a.FocusIn(regions.FocusEditor)
 	switch {
 	case t == nil:
 		return shape.Welcome(r)
-	case t.Kind() == TabImage:
+	case t.Kind() == desk.TabImage:
 		return a.imageView(t, r, current)
 	}
 	if dv := a.DiffOf(t); dv != nil {
 		return a.diffView(t, dv, r, focused)
 	}
 	head := shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons)
-	switch t.Md.Mode {
+	switch t.Preview().Mode {
 	case markdown.PreviewFull:
 		return a.previewView(t, r, head)
 	case markdown.PreviewSplit:
@@ -117,7 +118,7 @@ func (a *State) PaneView(t *Tab, r frame.PaneRoom, current bool) view.View {
 
 // editOf is what o and p say of the cursors, the selections and the line
 // numbers of a pane of text, which is that of t.
-func (a *State) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
+func (a *State) editOf(t *desk.Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 	sel := make([]view.Range, len(p.Selections))
 	for i, s := range p.Selections {
 		sel[i] = view.Range(s)
@@ -138,7 +139,7 @@ func (a *State) editOf(t *Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 }
 
 // textView is the text of t with nothing beside it.
-func (a *State) textView(t *Tab, r frame.PaneRoom, focused bool, head view.Bar) view.Text {
+func (a *State) textView(t *desk.Tab, r frame.PaneRoom, focused bool, head view.Bar) view.Text {
 	o := a.EditorOpts(t, focused)
 	total, top := a.TextBarRows(t) // with the rows that hang under the lines
 	hold := r.Hold.OrView(top, r.Rows, total)
@@ -162,11 +163,11 @@ func (a *State) textView(t *Tab, r frame.PaneRoom, focused bool, head view.Bar) 
 
 // diffView is the diff of t: the base and the file side by side, or one text
 // with the deleted lines among the others.
-func (a *State) diffView(t *Tab, dv *DiffView, r frame.PaneRoom, focused bool) view.View {
+func (a *State) diffView(t *desk.Tab, dv *desk.DiffView, r frame.PaneRoom, focused bool) view.View {
 	o := a.EditorOpts(t, focused)
 	hold := r.Hold.OrView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows))
 	panes := a.buildDiffPanes(t, dv, r.Diff, o.PaneOpts, hold)
-	onLeft := a.DiffLeft(t) != nil
+	onLeft := a.desk.DiffLeft(t) != nil
 	marked := a.CommentMark(t)
 	side := func(p Pane, left bool, head view.Bar) view.Text {
 		so, of := o, t
@@ -202,7 +203,7 @@ func (a *State) diffView(t *Tab, dv *DiffView, r frame.PaneRoom, focused bool) v
 		}
 	}
 	cur := panes[len(panes)-1]
-	head := shape.DiffBar(cur.Title, dv.Single, a.gd.Split, cur.Dim, a.cfg.Editor.FileIcons)
+	head := shape.DiffBar(cur.Title, dv.Single, a.desk.Diff().Split, cur.Dim, a.cfg.Editor.FileIcons)
 	if len(panes) == 1 {
 		return side(cur, false, head)
 	}
@@ -220,7 +221,7 @@ func (a *State) diffView(t *Tab, dv *DiffView, r frame.PaneRoom, focused bool) v
 }
 
 // previewView is the Markdown preview of t.
-func (a *State) previewView(t *Tab, r frame.PaneRoom, head view.Bar) view.Text {
+func (a *State) previewView(t *desk.Tab, r frame.PaneRoom, head view.Bar) view.Text {
 	p := a.BuildPreviewPane(t, r.PreviewCols, r.Rows)
 	from, rows := p.Viewport.Top, *p.Preview
 	if h := r.HoldPreview; h.From < h.To {
@@ -244,7 +245,7 @@ func (a *State) previewView(t *Tab, r frame.PaneRoom, head view.Bar) view.Text {
 
 // imageView is the image tab t: a line that says what the image is, and the
 // image under it.
-func (a *State) imageView(t *Tab, r frame.PaneRoom, current bool) view.Text {
+func (a *State) imageView(t *desk.Tab, r frame.PaneRoom, current bool) view.Text {
 	p := a.BuildImagePane(t, r.Cols, r.Rows)
 	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+shape.Say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
 	var images []view.Image
@@ -273,7 +274,7 @@ func (a *State) imageView(t *Tab, r frame.PaneRoom, current bool) view.Text {
 // line.
 func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
-	if a.gd.On {
+	if a.desk.Diff().On {
 		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.diffKeys().Help()), style.StyleDim)))
 	}
 	return append(bars, shape.StatusBar(a.StatusOf(), a.ask.Current()))

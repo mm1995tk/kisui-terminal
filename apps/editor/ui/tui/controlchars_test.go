@@ -86,7 +86,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(*inside(a).Root, name), []byte("n\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	list := strings.Join(a.renderChanges(60, 10, false), "\n")
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)

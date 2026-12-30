@@ -151,8 +151,8 @@ func TestHitTestOtherPane(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Tabs.Side() == 1 || a.ptr.capture != mouse.RegionEditor {
-		t.Errorf("pane %d, capture %v", inside(a).Tabs.Side(), a.ptr.capture)
+	if inside(a).Desk.PaneSide() == 1 || a.ptr.capture != mouse.RegionEditor {
+		t.Errorf("pane %d, capture %v", inside(a).Desk.PaneSide(), a.ptr.capture)
 	}
 }
 

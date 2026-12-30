@@ -288,7 +288,7 @@ func treeTable() areaTable {
 			title: nil,
 		},
 		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
-			if len(a.tabs.All()) > 0 {
+			if len(a.desk.All()) > 0 {
 				return a.SetFocus(regions.FocusEditor)
 			}
 			return nil
@@ -311,7 +311,7 @@ func changesTable() areaTable {
 			key:   "j",
 			also:  []string{"down"},
 			label: dict.Dict.KeyDown,
-			run:   func(a *State) []Effect { a.gd.Move(1); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -323,7 +323,7 @@ func changesTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: dict.Dict.KeyUp,
-			run:   func(a *State) []Effect { a.gd.Move(-1); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -335,7 +335,7 @@ func changesTable() areaTable {
 			key:   "g",
 			also:  []string{"home"},
 			label: dict.Dict.KeyTop,
-			run:   func(a *State) []Effect { a.gd.Move(-len(a.gd.Rows)); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(-len(a.desk.Diff().Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -347,7 +347,7 @@ func changesTable() areaTable {
 			key:   "G",
 			also:  []string{"end"},
 			label: dict.Dict.KeyBottom,
-			run:   func(a *State) []Effect { a.gd.Move(len(a.gd.Rows)); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(len(a.desk.Diff().Rows)); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -359,7 +359,7 @@ func changesTable() areaTable {
 			key:   "enter",
 			also:  []string{"o"},
 			label: dict.Dict.KeyChangesOpen,
-			run:   func(a *State) []Effect { return a.diffDid(a.gd.Enter()) },
+			run:   func(a *State) []Effect { return a.diffDid(a.desk.Diff().Enter()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -371,7 +371,7 @@ func changesTable() areaTable {
 			key:   "l",
 			also:  []string{"right"},
 			label: dict.Dict.KeyChangesPeek,
-			run:   func(a *State) []Effect { return a.diffDid(a.gd.Peek()) },
+			run:   func(a *State) []Effect { return a.diffDid(a.desk.Diff().Peek()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -383,7 +383,7 @@ func changesTable() areaTable {
 			key:   "h",
 			also:  []string{"left"},
 			label: dict.Dict.KeyTreeParent,
-			run:   func(a *State) []Effect { a.gd.Parent(); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Parent(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -416,7 +416,7 @@ func changesTable() areaTable {
 			title: nil,
 		},
 		{key: "r", also: []string{"R"}, label: dict.Dict.KeyChangesReload, run: func(a *State) []Effect {
-			if a.gd.Base == gitdiff.BasePR && a.gd.Pr != nil {
+			if a.desk.Diff().Base == gitdiff.BasePR && a.desk.Diff().Pr != nil {
 				return a.ReloadPR()
 			}
 			return a.ReloadChanges()
@@ -441,7 +441,7 @@ func changesTable() areaTable {
 			title: nil,
 		},
 		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
-			if len(a.tabs.All()) > 0 {
+			if len(a.desk.All()) > 0 {
 				return a.SetFocus(regions.FocusEditor)
 			}
 			return a.SetFocus(regions.FocusExplorer)
@@ -1018,10 +1018,10 @@ func (a *State) treeCopyPath(abs bool) []Effect {
 
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *State) treeNext() []Effect {
-	if a.gd.On {
+	if a.desk.Diff().On {
 		return a.SetFocus(regions.FocusChanges)
 	}
-	if len(a.tabs.All()) > 0 {
+	if len(a.desk.All()) > 0 {
 		return a.SetFocus(regions.FocusEditor)
 	}
 	return nil

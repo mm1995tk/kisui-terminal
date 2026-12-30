@@ -8,7 +8,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -21,8 +20,6 @@ type (
 	// State is the editor. The UIs hold it, hand it what happens, and draw what it
 	// answers with.
 	State = state.State
-	// Tab is one item in the editor area: a text or an image.
-	Tab = state.Tab
 	// Command is an entry of the command palette.
 	Command = state.Command
 	// NodeAct is something to do with a node of the file tree besides opening it.
@@ -53,8 +50,6 @@ type (
 	Pane = state.Pane
 	// PaneImage is the image a Pane shows.
 	PaneImage = state.PaneImage
-	// DiffView is the comparison of a tab's text with its base.
-	DiffView = state.DiffView
 	// Resting is where a pointer with no button held is.
 	Resting = state.Resting
 	// PointerAct is what the pointer did.
@@ -108,10 +103,6 @@ type (
 type CtlAnswer = state.CtlAnswer
 
 // The kinds of a Tab.
-const (
-	TabText  = state.TabText
-	TabImage = state.TabImage
-)
 
 // The parts of the screen that take the keys.
 
@@ -134,8 +125,6 @@ const (
 	HscrollWheel = state.HscrollWheel
 	// MinSideSectionH is the least height of a section of the diff mode sidebar.
 	MinSideSectionH = state.MinSideSectionH
-	// MinSplitW is the narrowest editor area that is split.
-	MinSplitW = state.MinSplitW
 )
 
 // New creates the core rooted at dir, optionally opening file (state.New).
@@ -148,12 +137,6 @@ func NewSingle(p Port, file string, b Build) (*State, error) { return state.NewS
 func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	return state.NewField(p, h, name, b)
 }
-
-// NewTab is a text tab holding b.
-func NewTab(b *buffer.Buffer) *Tab { return state.NewTab(b) }
-
-// NewImageTab is a tab that shows the image v.
-func NewImageTab(v *picture.View) *Tab { return state.NewImageTab(v) }
 
 // ControlHandler hands the requests of the control socket to a running UI through
 // send (state.ControlHandler).

@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -39,7 +40,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 
 // showChosen shows a line that was found in the editor.
 func (a *State) showChosen(c search.Chosen) []Effect {
-	a.pushJump()
+	a.desk.MarkJump(a.Cur())
 	if !a.OpenFile(c.Path) {
 		return nil
 	}
@@ -52,7 +53,7 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 		a.editKeys.SearchFor(match.New(c.Cond), false)
 		a.edited(t, a.editKeys.Found(t.Buf))
 	}
-	a.follow = true
+	a.desk.Follow()
 	return a.SetFocus(regions.FocusEditor)
 }
 
@@ -66,8 +67,8 @@ func (a *State) replaceIn(files []search.FileHits) search.Edited {
 			done.NotOpened(a.Rel(f.Path))
 			continue
 		}
-		t := a.curTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind() != TabText {
+		t := a.desk.CurTab() // the file, not the HEAD view diff mode may show in its place
+		if t == nil || t.Kind() != desk.TabText {
 			continue
 		}
 		if edits := done.Plan(f, t.Buf.Lines); len(edits) > 0 {
@@ -81,8 +82,8 @@ func (a *State) replaceIn(files []search.FileHits) search.Edited {
 // from the files on disk.
 func (a *State) openBufferLines() map[string][]string {
 	open := map[string][]string{}
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText && t.Buf.Path != "" {
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText && t.Buf.Path != "" {
 			lines := make([]string, len(t.Buf.Lines))
 			for i, l := range t.Buf.Lines {
 				lines[i] = string(l)
@@ -144,9 +145,9 @@ func (a *State) fitSearch() {
 	if !ok {
 		return
 	}
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText && t.Buf.Path == path {
-			a.search.SetView(path, t.Buf.Lines, t.Hl.Colors(t.Buf))
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText && t.Buf.Path == path {
+			a.search.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
 			return
 		}
 	}

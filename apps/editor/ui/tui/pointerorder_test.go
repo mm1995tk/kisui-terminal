@@ -93,7 +93,7 @@ func TestPressAroundTheCard(t *testing.T) {
 	open := func(t *testing.T) *App {
 		t.Helper()
 		a, _ := prApp(t)
-		inside(a).Gd.Split = false
+		inside(a).Desk.Diff().Split = false
 		th := core.PrThread{
 			ID:       "T1",
 			Path:     "a.txt",

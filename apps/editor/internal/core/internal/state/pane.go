@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -89,19 +90,19 @@ type PaneOpts struct {
 // the pane with the line numbers; the line numbers themselves, the widths of
 // characters and the tab stops are the drawing side's work (the mapping from
 // a screen column back to a rune is buffer.ColFromVisual).
-func BuildTextPane(t *Tab, w, h int, o PaneOpts) Pane {
+func BuildTextPane(t *desk.Tab, w, h int, o PaneOpts) Pane {
 	b := t.Buf
 	p := textPaneHead(t, w, h, o)
-	colors := t.Hl.Colors(b)
+	colors := t.Syntax().Colors(b)
 	p.Lines = o.view(b).Lines(b, colors, paneBlock(b, colors, o), h)
 	return p
 }
 
 // buildTextPane is BuildTextPane with the display rows in hold for its lines.
-func buildTextPane(t *Tab, w, h int, o PaneOpts, hold frame.RowRange) Pane {
+func buildTextPane(t *desk.Tab, w, h int, o PaneOpts, hold frame.RowRange) Pane {
 	b := t.Buf
 	p := textPaneHead(t, w, h, o)
-	colors := t.Hl.Colors(b)
+	colors := t.Syntax().Colors(b)
 	p.Lines = o.view(b).Window(b, colors, paneBlock(b, colors, o), hold.From, hold.To)
 	return p
 }
@@ -126,7 +127,7 @@ func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guide.Block {
 
 // textPaneHead is BuildTextPane without the lines: the title, the viewport and
 // the cursors and selections of the buffer of t.
-func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
+func textPaneHead(t *desk.Tab, w, h int, o PaneOpts) Pane {
 	b := t.Buf
 	// Cursors[0] is the main one; Selections is parallel to Cursors.
 	cursors := []buffer.Pos{o.cursorAt}
@@ -147,7 +148,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 	}
 	title := shape.Title{
 		Text:     t.Title(),
-		Dirty:    t.dirty(),
+		Dirty:    t.Dirty(),
 		ReadOnly: false,
 		Peer:     "",
 		Copy:     false,
@@ -183,7 +184,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 // TitleOf is the title row of the pane showing t: the path of the file being
 // edited relative to the root (just the name in single-file mode), and ● when
 // it is unsaved. It is nil when no file is open.
-func (a *State) TitleOf(t *Tab) *shape.Title {
+func (a *State) TitleOf(t *desk.Tab) *shape.Title {
 	if t == nil {
 		return nil
 	}
@@ -193,7 +194,7 @@ func (a *State) TitleOf(t *Tab) *shape.Title {
 	}
 	title := shape.Title{
 		Text:     name,
-		Dirty:    t.dirty(),
+		Dirty:    t.Dirty(),
 		Copy:     t.Path() != "",
 		Copied:   a.copied.justCopied(t.Path()),
 		ReadOnly: false,

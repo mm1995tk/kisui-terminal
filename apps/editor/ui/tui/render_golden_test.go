@@ -88,7 +88,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !inside(a).Tabs.IsSplit() {
+		if !inside(a).Desk.IsSplit() {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -232,7 +232,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Setenv("GIT_CONFIG_KEY_0", "init.defaultBranch")
 		t.Setenv("GIT_CONFIG_VALUE_0", "main")
 		a, _ := gitDiffApp(t)
-		inside(a).Gd.Split = true
+		inside(a).Desk.Diff().Split = true
 		checkGolden(t, "diff", a)
 	})
 }

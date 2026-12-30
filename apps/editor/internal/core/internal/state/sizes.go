@@ -8,7 +8,7 @@ import (
 // follow the cursor again.
 func (a *State) SetSizes(s frame.Sizes) {
 	if a.regions.Resize(s) {
-		a.follow = true
+		a.desk.Follow()
 	}
 }
 

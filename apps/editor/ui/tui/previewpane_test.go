@@ -39,14 +39,14 @@ func previewApp(t *testing.T, dir, src string) *App {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	inside(a).Tabs.All()[0].Buf.Cur.Row = 0
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Desk.All()[0].Buf.Cur.Row = 0
+	inside(a).Desk.All()[0].Preview().Mode = core.PreviewSplit
 	return a
 }
 
 func TestBuildPreviewPane(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# 見出し\n\n段落に **太字** と `code`。\n\n- 項目\n\n```go\nfunc main() {}\n```\n")
-	p := a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 7)
+	p := a.core.BuildPreviewPane(inside(a).Desk.All()[0], 30, 7)
 	if p.Kind != core.KindPreview || p.Viewport.Cols != 30 || p.Viewport.Rows != 5 || len(p.Preview.Lines) != 5 {
 		t.Fatalf("pane = %+v", p)
 	}
@@ -81,7 +81,7 @@ func TestBuildPreviewPane(t *testing.T) {
 	}
 
 	// the lines are the visible ones: the cursor at the end scrolls the pane
-	tb := inside(a).Tabs.All()[0]
+	tb := inside(a).Desk.All()[0]
 	tb.Buf.Cur.Row = len(tb.Buf.Lines) - 1
 	p = a.core.BuildPreviewPane(tb, 30, 7)
 	if p.Preview.Top != p.Preview.Rows-5 || p.Preview.Lines[0].No != p.Preview.Top || len(p.Preview.Lines) != 5 {
@@ -91,13 +91,13 @@ func TestBuildPreviewPane(t *testing.T) {
 
 func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("あ", 30)+"\n")
-	tb := inside(a).Tabs.All()[0]
+	tb := inside(a).Desk.All()[0]
 	a.core.FitPreview(tb, 20)
 	narrow := a.core.BuildPreviewPane(tb, 20, 10)
 	a.core.FitPreview(tb, 80)
 	wide := a.core.BuildPreviewPane(tb, 80, 10)
-	if len(narrow.Preview.Lines) <= len(wide.Preview.Lines) || tb.Md.W != 80 {
-		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Preview.Lines), len(wide.Preview.Lines), tb.Md.W)
+	if len(narrow.Preview.Lines) <= len(wide.Preview.Lines) || tb.Preview().W != 80 {
+		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Preview.Lines), len(wide.Preview.Lines), tb.Preview().W)
 	}
 }
 
@@ -111,21 +111,21 @@ func TestDrawingLeavesPreviewCache(t *testing.T) {
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	tb := a.core.CurText()
-	tb.Md.Mode = core.PreviewSplit
+	tb.Preview().Mode = core.PreviewSplit
 	before := a.renderFrameText()
-	if tb.Md.W != 0 {
-		t.Fatalf("drawing cached the preview at width %d", tb.Md.W)
+	if tb.Preview().W != 0 {
+		t.Fatalf("drawing cached the preview at width %d", tb.Preview().W)
 	}
 	a.fit()
 	w := a.previewW(tb, a.layout())
-	if w <= 0 || tb.Md.W != w {
-		t.Fatalf("fit cached width %d, want %d", tb.Md.W, w)
+	if w <= 0 || tb.Preview().W != w {
+		t.Fatalf("fit cached width %d, want %d", tb.Preview().W, w)
 	}
 	if after := a.renderFrameText(); after != before {
 		t.Errorf("the frame changed with the cache:\n%s\n---\n%s", before, after)
 	}
-	if tb.Md.W != w {
-		t.Errorf("drawing changed the cached width to %d", tb.Md.W)
+	if tb.Preview().W != w {
+		t.Errorf("drawing changed the cached width to %d", tb.Preview().W)
 	}
 }
 
@@ -133,12 +133,12 @@ func TestPreviewPaneImages(t *testing.T) {
 	dir := t.TempDir()
 	writePNG(t, filepath.Join(dir, "a.png"), 40, 400)
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
-	p := a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 100)
+	p := a.core.BuildPreviewPane(inside(a).Desk.All()[0], 30, 100)
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
 	loadImages(a, a.core.SyncPreview())
-	p = a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 100)
+	p = a.core.BuildPreviewPane(inside(a).Desk.All()[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
@@ -165,7 +165,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	}
 
 	// only the images in view are in the pane
-	p = a.core.BuildPreviewPane(inside(a).Tabs.All()[0], 30, 2)
+	p = a.core.BuildPreviewPane(inside(a).Desk.All()[0], 30, 2)
 	if len(p.Preview.Images) != 1 || p.Preview.Images[0].Row != 0 {
 		t.Fatalf("images in view = %+v", p.Preview.Images)
 	}
@@ -181,7 +181,7 @@ func TestPreviewMermaidFallback(t *testing.T) {
 
 func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("段落\n\n", 30))
-	tb := inside(a).Tabs.All()[0]
+	tb := inside(a).Desk.All()[0]
 	if p := a.core.BuildPreviewPane(tb, 30, 5); p.Preview.Top != 0 {
 		t.Fatalf("top = %d", p.Preview.Top)
 	}
@@ -211,7 +211,7 @@ func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 func TestWheelOverSplitPreview(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("段落\n\n", 60))
 	tb := a.core.CurText()
-	tb.Md.Mode = core.PreviewSplit
+	tb.Preview().Mode = core.PreviewSplit
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
@@ -228,13 +228,13 @@ func TestWheelOverSplitPreview(t *testing.T) {
 		}))
 	}
 	wheel(l.rightX + a.editW(tb, l) + 2)
-	if tb.Md.Top == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
-		t.Fatalf("over the preview: top %d scroll %d cursor %d", tb.Md.Top, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
+	if tb.Preview().Top == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
+		t.Fatalf("over the preview: top %d scroll %d cursor %d", tb.Preview().Top, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 	}
-	top := tb.Md.Top
+	top := tb.Preview().Top
 	wheel(l.rightX + a.editW(tb, l) - 1)
-	if tb.Md.Top != top || tb.Buf.ScrollRow == 0 {
-		t.Fatalf("over the text: top %d scroll %d", tb.Md.Top, tb.Buf.ScrollRow)
+	if tb.Preview().Top != top || tb.Buf.ScrollRow == 0 {
+		t.Fatalf("over the text: top %d scroll %d", tb.Preview().Top, tb.Buf.ScrollRow)
 	}
 }
 
@@ -245,7 +245,7 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	inside(a).EditKeys.StartInsert()
 	tb := a.core.CurText()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-	tb.Md.Mode = core.PreviewSplit
+	tb.Preview().Mode = core.PreviewSplit
 	a.Update(tea.WindowSizeMsg{Width: 78, Height: 8})
 	a.fit()
 	l := a.layout()

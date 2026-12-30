@@ -4,6 +4,8 @@ import (
 	"sort"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // BarRange returns the display rows [lo, hi) that cell i of a bar h cells
@@ -77,4 +79,13 @@ func HunkMark(k HunkKind) style.MarkKind {
 func BarTarget(i, h, n int) int {
 	lo, _ := BarRange(i, h, n)
 	return max(0, lo-h/2)
+}
+
+// BarClick scrolls the view, laid out by g, of the buffer b to the part
+// of the file that the bar cell at row y stands for.
+func (dv *View) BarClick(b *buffer.Buffer, g frame.DiffGeom, y int) {
+	if y < g.Top || y >= g.Top+g.H {
+		return
+	}
+	dv.SetTop(b, BarTarget(y-g.Top, g.H, len(dv.Rows)), g.H) // g.H is the rows of the diff; the top may lie in a deletion
 }

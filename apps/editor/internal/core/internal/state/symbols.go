@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -23,7 +24,7 @@ type workspaceSymbolsMsg struct {
 
 // documentSymbols lists the functions, types and variables of the current file.
 func (a *State) documentSymbols() []Effect {
-	return a.lspRequest(a.Cur(), "documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(a.Cur(), "documentSymbolProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		syms, err := c.DocumentSymbols(ctx, t.Buf.Path)
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -36,10 +37,10 @@ func (a *State) documentSymbols() []Effect {
 // server does the matching: the list is asked for again as the input changes.
 func (a *State) workspaceSymbols() []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
-	if t.Lang == nil {
+	if t.Lang() == nil {
 		a.status.Fail(msg.Err(dict.Dict.LSPNoServer))
 		return nil
 	}

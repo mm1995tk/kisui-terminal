@@ -58,7 +58,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 	}
 	orig, _ := os.ReadFile(file)
 	os.WriteFile(file, append(orig, []byte("more\n")...), 0o644)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BasePR, inside(a).Desk.Diff().Pr).(core.ChangesLoadedMsg))
 	view = ansi.Strip(a.render())
 	for _, s := range []string{"a.txt ✎", "✎ 手元で変更あり（PR の最新コミットと違う）", "● コメント 2（行には表示しません。Space v t で一覧）"} {
 		if !strings.Contains(view, s) {
@@ -199,7 +199,7 @@ func TestApplySuggestion(t *testing.T) {
 		t.Error("card still open")
 	}
 	// the file now differs from the pull request: no more suggestions
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BasePR, inside(a).Desk.Diff().Pr).(core.ChangesLoadedMsg))
 	inside(a).Review.OpenCard(th, "a.txt")
 	a.core.HandleKey(textKey("s"))
 	if !inside(a).Status.Bad() {
@@ -276,7 +276,7 @@ func TestSwitchToPR(t *testing.T) {
 	}
 	pr := &info
 	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
@@ -292,11 +292,11 @@ func TestSwitchToPR(t *testing.T) {
 		t.Fatal("question closed by another key")
 	}
 	press(a, "n")
-	if inside(a).Ask.Asking() || inside(a).Gd.Base == core.BasePR {
+	if inside(a).Ask.Asking() || inside(a).Desk.Diff().Base == core.BasePR {
 		t.Fatal("n did not cancel")
 	}
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
@@ -308,7 +308,7 @@ func TestSwitchToPR(t *testing.T) {
 	// unsaved buffers stop the switch before anything runs
 	a.core.CurText().Buf.Insert("x")
 	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
@@ -566,7 +566,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 
 func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	a, _ := prApp(t)
-	pr := inside(a).Gd.Pr
+	pr := inside(a).Desk.Diff().Pr
 	inside(a).Review.Pending = []*core.PrThread{{
 		Path:     "a.txt",
 		Lines:    core.PrLineRange(core.PrHead, 0, 10),
@@ -579,7 +579,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	}}
 	a.core.OpenDiff(core.BaseHead)
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
@@ -606,7 +606,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	}
 	other := &info
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
@@ -616,25 +616,25 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		t.Fatal("no question before dropping comments")
 	}
 	press(a, "n")
-	if len(inside(a).Review.Pending) != 1 || inside(a).Gd.Pr.Number != 7 {
+	if len(inside(a).Review.Pending) != 1 || inside(a).Desk.Diff().Pr.Number != 7 {
 		t.Error("n dropped the comments")
 	}
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq,
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
 		Right:   "",
 	})
 	press(a, "y")
-	if len(inside(a).Review.Pending) != 0 || inside(a).Gd.Pr.Number != 8 {
-		t.Errorf("y: pending=%d pr=%d", len(inside(a).Review.Pending), inside(a).Gd.Pr.Number)
+	if len(inside(a).Review.Pending) != 0 || inside(a).Desk.Diff().Pr.Number != 8 {
+		t.Errorf("y: pending=%d pr=%d", len(inside(a).Review.Pending), inside(a).Desk.Diff().Pr.Number)
 	}
 }
 
 func TestCommentOnNewFileInOnePane(t *testing.T) {
 	a, _ := prApp(t)
-	b := filepath.Join(a.core.GitTopDir(), "b.txt")
+	b := filepath.Join(inside(a).Desk.Top(), "b.txt")
 	if !a.core.OpenFile(b) {
 		t.Fatal("b.txt not opened")
 	}
@@ -701,14 +701,14 @@ func TestCheckoutPRStashes(t *testing.T) {
 		t.Errorf("changes not restored: %q", got)
 	}
 	a.core.HandlePRCheckedOut(msg)
-	if !inside(a).Status.Bad() || inside(a).Gd.Base == core.BasePR {
+	if !inside(a).Status.Bad() || inside(a).Desk.Diff().Base == core.BasePR {
 		t.Error("failed checkout opened the pull request")
 	}
 }
 
 func TestReviewPRURLCommands(t *testing.T) {
 	a, _ := prApp(t)
-	inside(a).Gd.Pr.URL = "https://github.com/o/r/pull/7"
+	inside(a).Desk.Diff().Pr.URL = "https://github.com/o/r/pull/7"
 	oldOpen, oldSSH := openExternal, isRemoteSession
 	defer func() { openExternal, isRemoteSession = oldOpen, oldSSH }()
 	var opened string
@@ -748,7 +748,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 	}
 	// Not comparing with a PR base: palette commands only say so.
 	reset()
-	inside(a).Gd.Base = core.BaseHead
+	inside(a).Desk.Diff().Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
 	if opened != "" || inside(a).EditKeys.Register() != "" || inside(a).Status.Msg().String() != dict.Current().ReviewNeedPR() {

@@ -156,11 +156,11 @@ func TestSpaceHasNoHoverOrComment(t *testing.T) {
 func TestSpaceGroupLeavesRun(t *testing.T) {
 	a, front, f := spaceApp(t)
 	pressKeys(a, "i", "x", "esc")
-	if !a.CurText().dirty() {
+	if !a.CurText().Dirty() {
 		t.Fatal("the edit did not make the buffer dirty")
 	}
 	a.SpaceMode("b", "s")
-	if b, _ := os.ReadFile(f); string(b) != "xhello\n" || a.CurText().dirty() {
+	if b, _ := os.ReadFile(f); string(b) != "xhello\n" || a.CurText().Dirty() {
 		t.Errorf("Space b s did not save: %q", b)
 	}
 	a.SpaceMode("w", "r")
@@ -174,8 +174,8 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 		t.Error("Space w b did not toggle the file tree")
 	}
 	a.SpaceMode("b", "d")
-	if len(a.tabs.All()) != 0 {
-		t.Errorf("Space b d did not close the tab: %d tabs", len(a.tabs.All()))
+	if len(a.desk.All()) != 0 {
+		t.Errorf("Space b d did not close the tab: %d tabs", len(a.desk.All()))
 	}
 	a.SpaceMode("q", "q")
 	if !front.exited {

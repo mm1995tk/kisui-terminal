@@ -59,19 +59,9 @@ func (a *State) tourHasKeys() bool {
 		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 
-// lockForTour makes the open files refuse edits while there is a tour: its stops
-// are lines of the files as they were when the agent wrote it.
-func (a *State) lockForTour() {
-	for _, t := range a.tabs.All() {
-		if t.IsText() {
-			t.Buf.Locked = a.agent.Tour() != nil
-		}
-	}
-}
-
 // refusedByTour reports whether there is a tour, which allows no edits, and
 // tells the person so. What opens a file and edits it at once asks this first:
-// lockForTour has not come to that file yet.
+// the lock of round has not come to that file yet.
 func (a *State) refusedByTour() bool {
 	if a.agent.Tour() == nil {
 		return false

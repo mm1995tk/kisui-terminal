@@ -120,7 +120,7 @@ func TestSearchPanelFlow(t *testing.T) {
 		t.Fatal("panel must close after replacing")
 	}
 	var text string
-	for _, tb := range inside(a).Tabs.All() {
+	for _, tb := range inside(a).Desk.All() {
 		if tb.Kind() == core.TabText && tb.Buf.Path == filepath.Join(*inside(a).Root, "a.txt") {
 			text = tb.Buf.Text()
 			tb.Buf.Undo()

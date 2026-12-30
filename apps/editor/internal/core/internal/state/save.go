@@ -2,10 +2,9 @@ package state
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -29,7 +28,7 @@ func (a *State) save() ([]Effect, error) {
 }
 
 // saveTab writes t to its file, and does what follows from it.
-func (a *State) saveTab(t *Tab) ([]Effect, error) {
+func (a *State) saveTab(t *desk.Tab) ([]Effect, error) {
 	if err := a.writeTab(t); err != nil {
 		return nil, err
 	}
@@ -37,7 +36,7 @@ func (a *State) saveTab(t *Tab) ([]Effect, error) {
 }
 
 // writeTab writes t to its file and tells the language servers.
-func (a *State) writeTab(t *Tab) error {
+func (a *State) writeTab(t *desk.Tab) error {
 	if err := t.Buf.Save(); err != nil {
 		a.status.Fail(err)
 		return err
@@ -58,8 +57,8 @@ func (a *State) writeTab(t *Tab) error {
 func (a *State) saveAll() ([]Effect, error) {
 	n := 0
 	var marks []Effect
-	for _, t := range a.tabs.All() {
-		if t.dirty() && t.Buf.Path != "" {
+	for _, t := range a.desk.All() {
+		if t.Dirty() && t.Buf.Path != "" {
 			if err := a.writeTab(t); err != nil {
 				return marks, err
 			}
@@ -89,7 +88,7 @@ func (a *State) saveAs() []Effect {
 	})
 }
 
-func (a *State) saveTo(t *Tab, v string) []Effect {
+func (a *State) saveTo(t *desk.Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
 		a.status.Fail(msg.Err(dict.Dict.BufferReadOnly))
@@ -102,9 +101,7 @@ func (a *State) saveTo(t *Tab, v string) []Effect {
 	if !filepath.IsAbs(v) {
 		v = filepath.Join(a.root, v)
 	}
-	isNew := t.Buf.Path != v
-	t.Buf.SetPath(v)
-	t.Hl = syntax.NewHighlighter(v)
+	isNew := t.SaveAs(v)
 	cmd := shown(a.saveTab(t))
 	if isNew {
 		a.attachLSP(t)
@@ -113,10 +110,6 @@ func (a *State) saveTo(t *Tab, v string) []Effect {
 	a.explorer.Reveal(v)
 	return cmd
 }
-
-// noTimer is the Tab.AutoVer of a tab whose timer fired without saving, so that
-// ScheduleAutoSave starts another. No buffer has it as its version.
-const noTimer = -1
 
 // ScheduleAutoSave starts a timer for every named tab edited since the last
 // call. The timer is ignored if the buffer changed again before it fires. While
@@ -127,29 +120,20 @@ func (a *State) ScheduleAutoSave() []Effect {
 		return nil
 	}
 	var effs []Effect
-	for _, t := range a.tabs.All() {
-		if !t.dirty() || t.Buf.Path == "" || t.AutoVer == t.Buf.Version {
-			continue
-		}
-		t.AutoVer = t.Buf.Version
-		effs = append(effs, StartTimer{After: a.cfg.Editor.AutoSaveDelay, Fire: AutoSaveDue{tab: t, ver: t.Buf.Version}})
+	for _, d := range a.desk.TimeSaves() {
+		effs = append(effs, StartTimer{After: a.cfg.Editor.AutoSaveDelay, Fire: AutoSaveDue{SaveDue: d}})
 	}
 	return effs
 }
 
 func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
-	t := m.tab
 	if a.ask.MayDiscard() {
-		if t.AutoVer == m.ver {
-			t.AutoVer = noTimer
-		}
+		a.desk.PutOff(m.SaveDue)
 		return nil
 	}
-	if !t.dirty() || t.Buf.Version != m.ver || t.Buf.Path == "" || !slices.Contains(a.tabs.All(), t) {
+	t := a.desk.TakeDue(m.SaveDue)
+	if t == nil {
 		return nil
-	}
-	if t.Buf.DiskChanged() {
-		return nil // never overwrite another process's change silently
 	}
 	return shown(a.saveTab(t))
 }

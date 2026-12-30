@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
@@ -14,11 +15,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -48,10 +46,8 @@ type State struct {
 	shared   *Shared        // what the process has one of (open files, the build)
 	pal      *Palette
 	search   *search.Panel
-	tabs     panes.State[*Tab] // the open files, and what the one or two panes show (tabs.go, window.go)
-	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
-	repo     worktree.Repo     // the git repository Root is in
-	gd       gitdiff.State
+	desk     desk.State                 // the open files, what the one or two panes show of them, and diff mode (desk.go)
+	repo     worktree.Repo              // the git repository Root is in
 	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
 	trust    folderTrust                // whether the folder is trusted, and the questions about it (trust.go)
 
@@ -71,7 +67,6 @@ type State struct {
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
 	status   statusline.State // the message of the status line
-	follow   bool             // scroll to the cursor on next render
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
@@ -93,7 +88,6 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 		return nil, err
 	}
 	a.marks() // the marks of agents kept for the folder (mark.go)
-	a.repo = worktree.Read(abs)
 	if file != "" && a.OpenFile(file) {
 		a.regions.SetFocus(regions.FocusEditor)
 	}
@@ -130,6 +124,10 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		return nil, err
 	}
 	prhost.UseSettings(cfg, o)
+	repo := worktree.Repo{Top: "", Branch: ""} // single-file mode asks nothing of git
+	if !single {
+		repo = worktree.Read(root)
+	}
 	tree, focus, commands := startView(root, single)
 	tree.UseIcons(cfg.Editor.FileIcons)
 	core := State{
@@ -141,7 +139,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		pal:      newPalette(),
 		search:   search.NewPanel(cfg.Search),
 		regions:  regions.Start(focus),
-		gd:       gitdiff.NewState(),
 		embedded: nil,
 		single:   single,
 		out: outside{
@@ -155,9 +152,8 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		commands:  commands,
 		releases:  false,
 		restarts:  false,
-		tabs:      panes.State[*Tab]{},
-		jumps:     jumplist.List{},
-		repo:      worktree.Repo{Top: "", Branch: ""},
+		desk:      desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
+		repo:      repo,
 		review:    review.NewState(),
 		editKeys:  editkeys.State{},
 		yanks:     yanks.History{},
@@ -169,7 +165,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		proposals: proposal.State{},
 		status:    statusline.State{},
 		ask:       ask.State[func() []Effect]{},
-		follow:    false,
 		lineFlip:  false,
 		previews: markdown.State{
 			Mermaid: nil,
@@ -199,11 +194,7 @@ func (a *State) finishStart() {
 
 // Close stops language servers; call after the program exits.
 func (a *State) Close() {
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText {
-			t.Buf.Release()
-		}
-	}
+	a.desk.Leave()
 	a.out.lsp.StopAll()
 	extcmd.Restrict(a.root, extcmd.Off)
 }

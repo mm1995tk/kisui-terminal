@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
@@ -21,7 +22,7 @@ import (
 
 // keepYank adds text, which is from at on in t, to the history. t is nil for a
 // text that is not from a file.
-func (a *State) keepYank(t *Tab, text string, at buffer.Pos) {
+func (a *State) keepYank(t *desk.Tab, text string, at buffer.Pos) {
 	path, line := "", 0
 	if t.IsText() && t.Buf.Path != "" {
 		path, line = t.Buf.Path, at.Row+1
@@ -93,7 +94,7 @@ func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 		return nil
 	}
 	a.editKeys.Keep(y.Text)
-	t := a.editTab()
+	t := a.desk.Editable()
 	if t == nil {
 		return nil
 	}

@@ -84,20 +84,20 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On = true
-	inside(a).Gd.Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().On = true
+	inside(a).Desk.Diff().Base = core.BaseHead
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	return a, file
 }
 
 func openNewFile(t *testing.T, a *App) *core.DiffView {
 	t.Helper()
-	for i, f := range inside(a).Gd.Files {
+	for i, f := range inside(a).Desk.Diff().Files {
 		if f.Path() == "new.txt" {
-			inside(a).Gd.Sel = i
+			inside(a).Desk.Diff().Sel = i
 		}
 	}
-	a.core.OpenChange(inside(a).Gd.File())
+	a.core.OpenChange(inside(a).Desk.Diff().File())
 	dv := a.core.DiffFor(a.core.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
@@ -344,7 +344,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	}
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file
 }
@@ -375,9 +375,9 @@ func splitApp(t *testing.T) (*App, []string) {
 		Repeat:      false,
 	})
 	a.core.OpenFile(ps[0])
-	inside(a).Tabs.Settle()
-	a.core.OpenFile(inside(a).Tabs.All()[0].Path())
-	inside(a).Tabs.Settle()
+	inside(a).Desk.Settle()
+	a.core.OpenFile(inside(a).Desk.All()[0].Path())
+	inside(a).Desk.Settle()
 	keys(a, "space", "w", "v")
 	return a, ps
 }
@@ -392,9 +392,9 @@ func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 		coretest.SetConfig(a.core, cfg)
 	}
 	for _, t := range tabs {
-		inside(a).Tabs.Add(t)
+		inside(a).Desk.Add(t)
 	}
-	inside(a).Tabs.Show(tabs[0])
+	inside(a).Desk.Show(tabs[0])
 	a.core.SetFocus(core.FocusEditor)
 	return a
 }

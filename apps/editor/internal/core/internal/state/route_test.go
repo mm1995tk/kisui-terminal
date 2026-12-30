@@ -34,7 +34,7 @@ func takers() []takes {
 		{
 			name: "the trust of the folder",
 			open: func(a *State) {
-				a.trust.pr = waitingPR{open: func() []Effect { return nil }, seq: a.gd.PrSeq}
+				a.trust.pr = waitingPR{open: func() []Effect { return nil }, seq: a.desk.Diff().PrSeq}
 				a.trust.AskForPR()
 			},
 			shown: func(a *State) bool { return a.trust.Ask() != nil },

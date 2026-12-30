@@ -260,7 +260,7 @@ func TestDiffSplitResize(t *testing.T) {
 
 func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Split = true
 	a.areas.showTerm = true
 	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
@@ -312,7 +312,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 // On a wide screen one percent is more than a key step; the border still moves.
 func TestResizeKeysWideScreen(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Split = true
 	a.Update(tea.WindowSizeMsg{Width: 300, Height: 300})
 	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
@@ -353,7 +353,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	}
 
 	// the Markdown preview: its left edge
-	a.core.CurText().Md.Mode = core.PreviewSplit
+	a.core.CurText().Preview().Mode = core.PreviewSplit
 	l := a.layout()
 	edit := a.editW(a.core.CurText(), l)
 	press(a, "l")

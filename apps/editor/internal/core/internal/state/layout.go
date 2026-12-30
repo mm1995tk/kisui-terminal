@@ -45,11 +45,11 @@ func (a *State) ResetPanes() {
 func (a *State) EditorBorder() frame.ResizeTarget {
 	switch t := a.CurText(); {
 	case t == nil:
-	case a.DiffFileOf(t) != nil:
+	case a.desk.DiffFileOf(t) != nil:
 		if a.SplitShown() {
 			return frame.ResizeDiff
 		}
-	case t.Md.Mode == markdown.PreviewSplit:
+	case t.Preview().Mode == markdown.PreviewSplit:
 		return frame.ResizePreview
 	}
 	return frame.ResizeNone

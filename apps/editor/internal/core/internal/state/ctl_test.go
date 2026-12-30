@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -35,8 +36,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.gd.On || a.CurText() == nil || a.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.gd.On, a.CurText())
+	if !a.desk.Diff().On || a.CurText() == nil || a.CurText().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.desk.Diff().On, a.CurText())
 	}
 }
 
@@ -104,8 +105,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.tabs.All()) != 1 || a.ask.Current() != nil {
-		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.tabs.All()), a.ask.Current())
+	if len(a.desk.All()) != 1 || a.ask.Current() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.desk.All()), a.ask.Current())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -121,11 +122,12 @@ func TestCtlExec(t *testing.T) {
 
 func TestReviewToRoot(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.root, a.repo.Top = "/repo/sub", "/repo"
+	a.root = "/repo/sub"
+	a.desk = desk.New(desk.Place{Root: a.root, Top: "/repo", Single: false}, nil)
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)
 	}
-	a.repo.Top = ""
+	a.desk = desk.New(desk.Place{Root: a.root, Top: "", Single: false}, nil)
 	if got := a.ReviewToRoot("pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("without gitTop: %q", got)
 	}

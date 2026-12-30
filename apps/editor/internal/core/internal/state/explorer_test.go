@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -29,7 +30,7 @@ func explorerApp(t *testing.T) (*State, string) {
 	if err := os.WriteFile(big, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(big, maxOpenSize+1); err != nil {
+	if err := os.Truncate(big, desk.MaxOpenSize+1); err != nil {
 		t.Fatal(err)
 	}
 	a, _ := newTestCore(t, dir, "", 100, 30)
@@ -55,18 +56,18 @@ func TestTreeKeysOpenFiles(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.explorer.Reveal(filepath.Join(dir, "a.txt"))
 	pressKeys(a, "l")
-	if len(a.tabs.All()) != 1 || !a.tabs.All()[0].Transient || a.regions.Focus() != regions.FocusExplorer {
-		t.Fatalf("l: %d tabs, focus %v", len(a.tabs.All()), a.regions.Focus())
+	if len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusExplorer {
+		t.Fatalf("l: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
 	}
 	pressKeys(a, "enter")
-	if len(a.tabs.All()) != 1 || a.tabs.All()[0].Transient || a.regions.Focus() != regions.FocusEditor {
-		t.Fatalf("enter: %d tabs, focus %v", len(a.tabs.All()), a.regions.Focus())
+	if len(a.desk.All()) != 1 || a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("enter: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
 	}
 	a.SetFocus(regions.FocusExplorer)
 	a.explorer.Reveal(filepath.Join(dir, "big.txt"))
 	pressKeys(a, "enter")
-	if len(a.tabs.All()) != 1 || a.regions.Focus() != regions.FocusExplorer || !a.status.Bad() {
-		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.tabs.All()), a.regions.Focus(), a.status)
+	if len(a.desk.All()) != 1 || a.regions.Focus() != regions.FocusExplorer || !a.status.Bad() {
+		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.desk.All()), a.regions.Focus(), a.status)
 	}
 }
 
@@ -81,16 +82,16 @@ func TestClickSideOnTheTree(t *testing.T) {
 	y := row("a.txt")
 	a.SetFocus(regions.FocusEditor)
 	a.ClickSide(y, false)
-	if a.regions.Focus() != regions.FocusExplorer || len(a.tabs.All()) != 1 || !a.tabs.All()[0].Transient {
-		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.tabs.All()))
+	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() {
+		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
 	a.ClickSide(y, true)
-	if a.regions.Focus() != regions.FocusEditor || a.tabs.All()[0].Transient {
+	if a.regions.Focus() != regions.FocusEditor || a.desk.All()[0].Transient() {
 		t.Fatalf("a double press: focus %v", a.regions.Focus())
 	}
 	a.ClickSide(row("big.txt"), true)
-	if a.regions.Focus() != regions.FocusExplorer || len(a.tabs.All()) != 1 {
-		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.tabs.All()))
+	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 {
+		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
 	a.SetFocus(regions.FocusEditor)
 	a.ClickSide(0, false)

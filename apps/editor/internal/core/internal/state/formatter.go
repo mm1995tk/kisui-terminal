@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -14,7 +15,7 @@ import (
 
 // FormatterDoneMsg carries the output of an external formatter.
 type FormatterDoneMsg struct {
-	tab  *Tab
+	tab  *desk.Tab
 	in   string // buffer text the formatter was given
 	out  string
 	Err  error
@@ -23,7 +24,7 @@ type FormatterDoneMsg struct {
 
 // runFormatter formats the current buffer with the language's formatter
 // command.
-func (a *State) runFormatter(t *Tab, f *config.Formatter, save bool) []Effect {
+func (a *State) runFormatter(t *desk.Tab, f *config.Formatter, save bool) []Effect {
 	in, root, name := t.Buf.Text(), a.root, a.Rel(t.Buf.Path)
 	return async(func() Event {
 		out, err := formatter.Run(f, root, name, in)
@@ -54,14 +55,14 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 }
 
 type formatMsg struct {
-	tab   *Tab
+	tab   *desk.Tab
 	edits []lspdata.TextEdit
 	save  bool
 }
 
 // formatNow formats the current file because the person asked for it.
 func (a *State) formatNow() []Effect {
-	if a.editTab() == nil {
+	if a.desk.Editable() == nil {
 		return nil
 	}
 	return a.Format(false)
@@ -71,14 +72,14 @@ func (a *State) formatNow() []Effect {
 // saves it afterwards.
 func (a *State) Format(save bool) []Effect {
 	t := a.Cur()
-	if t == nil || t.Kind() != TabText {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
-	if t.Lang != nil && t.Lang.Formatter != nil {
-		return a.runFormatter(t, t.Lang.Formatter, save)
+	if t.Lang() != nil && t.Lang().Formatter != nil {
+		return a.runFormatter(t, t.Lang().Formatter, save)
 	}
 	unit := t.Buf.IndentUnit()
-	return a.lspRequest(t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		edits, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
 		if err != nil {
 			return lspErrMsg{err: err}

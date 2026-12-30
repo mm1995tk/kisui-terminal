@@ -68,7 +68,7 @@ func TestScreenOfTwoPanes(t *testing.T) {
 	a := newCoreAt(dir, file)
 	a.SplitOpen()
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
-	if !ok || s.Border != view.BorderPanes || s.Active != a.tabs.Side() {
+	if !ok || s.Border != view.BorderPanes || s.Active != a.desk.PaneSide() {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
 	}
 }
@@ -117,7 +117,7 @@ func TestScreenOfAPreview(t *testing.T) {
 	}
 	a := newCoreAt(dir, file)
 	tb := a.CurText()
-	tb.Md.Mode = markdown.PreviewSplit
+	tb.Preview().Mode = markdown.PreviewSplit
 	a.FitPreview(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPreview {
@@ -135,8 +135,8 @@ func TestScreenOfAPreview(t *testing.T) {
 // changes is under the file tree.
 func TestScreenOfDiffMode(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.gd.On, a.gd.Base = true, gitdiff.BaseHead
-	a.gd.Files, a.gd.Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
+	a.desk.Diff().On, a.desk.Diff().Base = true, gitdiff.BaseHead
+	a.desk.Diff().Files, a.desk.Diff().Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
 	s := a.Screen(testRoom(false))
 	if len(s.Head) != 1 || len(s.Foot) != 2 {
 		t.Errorf("bars = %+v %+v", s.Head, s.Foot)

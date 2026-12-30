@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -22,7 +22,7 @@ import (
 // shortenedApp is diff mode on a.txt, of which the working tree has kept the
 // first two of the lines "line 1" to "line 9" that HEAD has, with the cursor on
 // the last line of the left side.
-func shortenedApp(t *testing.T) (a *State, right, left *Tab) {
+func shortenedApp(t *testing.T) (a *State, right, left *desk.Tab) {
 	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "a.txt")
@@ -39,7 +39,7 @@ func shortenedApp(t *testing.T) (a *State, right, left *Tab) {
 		t.Fatal("setup: no left side")
 	}
 	right = a.CurText()
-	left = a.DiffLeft(right)
+	left = a.desk.DiffLeft(right)
 	left.Buf.Cur = buffer.Pos{Row: 8, Col: 0}
 	return a, right, left
 }
@@ -136,11 +136,12 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 	left.Buf.Cur = buffer.Pos{Row: 6, Col: 0}
 	right.Buf.ScrollCol = 3 // the two sides scroll sideways together
 	pressKeys(a, "]", "m")
-	if a.gd.Left || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
-		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.gd.Left, right.Buf.Cur.Row, right.Buf.ScrollCol)
+	if a.desk.Diff().Left || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
+		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.desk.Diff().Left, right.Buf.Cur.Row, right.Buf.ScrollCol)
 	}
-	if to := a.jumps.Move(-1, cursorLoc(right)); len(to) != 1 || to[0].(jumplist.Show).To.Row != 6 {
-		t.Errorf("the way back: %+v", to)
+	a.SetDiffSide(true)
+	if a.jump(left, -1); left.Buf.Cur.Row != 6 {
+		t.Errorf("the way back: row %d", left.Buf.Cur.Row)
 	}
 }
 
@@ -180,17 +181,17 @@ func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
-	a.sideTab().Buf.Cur = buffer.Pos{Row: 25, Col: 0}
+	a.desk.Side().Buf.Cur = buffer.Pos{Row: 25, Col: 0}
 	pressKeys(a, "g", "a")
 	gitIn(t, a.root, "commit", "-q", "-m", "c", "c.txt")
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
 	a.SetDiffSide(true)
-	if a.Cur().Title() != "a.txt" || a.sideTab() == a.Cur() {
-		t.Fatalf("setup: %s, left side %v", a.Cur().Title(), a.sideTab() != a.Cur())
+	if a.Cur().Title() != "a.txt" || a.desk.Side() == a.Cur() {
+		t.Fatalf("setup: %s, left side %v", a.Cur().Title(), a.desk.Side() != a.Cur())
 	}
 	ctrlO(a)
-	if l := a.sideTab(); a.Cur().Title() != "b.txt" || l.leftOf == nil || l.Buf.Cur.Row != 25 {
-		t.Errorf("back in %s, left side %v, row %d", a.Cur().Title(), l.leftOf != nil, l.Buf.Cur.Row)
+	if l := a.desk.Side(); a.Cur().Title() != "b.txt" || !l.IsBase() || l.Buf.Cur.Row != 25 {
+		t.Errorf("back in %s, left side %v, row %d", a.Cur().Title(), l.IsBase(), l.Buf.Cur.Row)
 	}
 }
 
@@ -205,15 +206,15 @@ func TestJumpBackToAFileOnlySeenOnTheRight(t *testing.T) {
 	}
 	ctrlO(a)
 	a.DiffFor(a.CurText()) // as drawing does
-	if a.Cur().Title() != "b.txt" || a.Cur().Buf.Cur.Row != 5 || a.sideTab().Buf.Cur.Row != 15 {
-		t.Errorf("back in %s, row %d, left side at %d", a.Cur().Title(), a.Cur().Buf.Cur.Row, a.sideTab().Buf.Cur.Row)
+	if a.Cur().Title() != "b.txt" || a.Cur().Buf.Cur.Row != 5 || a.desk.Side().Buf.Cur.Row != 15 {
+		t.Errorf("back in %s, row %d, left side at %d", a.Cur().Title(), a.Cur().Buf.Cur.Row, a.desk.Side().Buf.Cur.Row)
 	}
 }
 
 // checkRefused does each command that changes a text in a side of a diff that
 // is read-only: the cursor stays in normal mode where it was, the register keeps
 // what it had, and the person is told with why.
-func checkRefused(t *testing.T, a *State, side *Tab, why string) {
+func checkRefused(t *testing.T, a *State, side *desk.Tab, why string) {
 	t.Helper()
 	for _, ks := range [][]string{
 		{"i"},

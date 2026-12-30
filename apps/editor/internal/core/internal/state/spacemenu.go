@@ -3,6 +3,7 @@ package state
 import (
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -376,7 +377,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceRename,
 				cmd:   "rename_symbol",
 				when:  textTab,
-				run:   func(a *State) []Effect { return a.rename(a.editTab()) },
+				run:   func(a *State) []Effect { return a.rename(a.desk.Editable()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -780,7 +781,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.WindowItemClose,
 				cmd:   "wclose",
 				when:  inFull,
-				run:   func(a *State) []Effect { a.closeSplit(false); return nil },
+				run:   func(a *State) []Effect { a.deskDid(a.desk.Unsplit(false)); return nil },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -792,7 +793,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.WindowItemOnly,
 				ex:    "only",
 				when:  inFull,
-				run:   func(a *State) []Effect { a.closeSplit(true); return nil },
+				run:   func(a *State) []Effect { a.deskDid(a.desk.Unsplit(true)); return nil },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -977,16 +978,16 @@ func (a *State) usable(n *keyNode) bool {
 		return false
 	}
 	t := a.Cur()
-	if w&textTab != 0 && (t == nil || t.Kind() != TabText) {
+	if w&textTab != 0 && (t == nil || t.Kind() != desk.TabText) {
 		return false
 	}
-	if w&inFull == 0 && t != nil && t.Kind() == TabText && a.FullPreview(t) {
+	if w&inFull == 0 && t != nil && t.Kind() == desk.TabText && a.FullPreview(t) {
 		return false
 	}
-	if w&diffMode != 0 && !a.gd.On {
+	if w&diffMode != 0 && !a.desk.Diff().On {
 		return false
 	}
-	if w&prShown != 0 && !a.gd.PrShown() {
+	if w&prShown != 0 && !a.desk.Diff().PrShown() {
 		return false
 	}
 	if !a.rowOK(n) {
@@ -1006,7 +1007,7 @@ func (a *State) usable(n *keyNode) bool {
 // spaceKey runs key on the level of the Space tree that waits for it, and
 // leaves the tree. What it runs acts on the file (Cur), also with the cursor on
 // the left side of a diff, except that what edits at the cursor is refused there
-// (editTab): a leaf runs, a group waits for the next key. A key that is not a usable row of the level does nothing.
+// (desk.State.Editable): a leaf runs, a group waits for the next key. A key that is not a usable row of the level does nothing.
 func (a *State) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
 	a.editKeys.LeaveSpace()
@@ -1080,7 +1081,7 @@ func (a *State) spaceTreeFocus() []Effect {
 // copySystem is Space y: copy the selection (or the character under the
 // cursor) to the system clipboard.
 func (a *State) copySystem() []Effect {
-	if t := a.sideTab(); t != nil && t.Kind() == TabText {
+	if t := a.desk.Side(); t != nil && t.Kind() == desk.TabText {
 		s, e := t.Buf.SelectionOrChar()
 		text := t.Buf.TextRange(s, e)
 		a.keepYank(t, text, s)
@@ -1093,7 +1094,7 @@ func (a *State) copySystem() []Effect {
 // pasteSystem is Space p / Space P: paste the system clipboard after or
 // before the selection.
 func (a *State) pasteSystem(after bool) []Effect {
-	t := a.editTab()
+	t := a.desk.Editable()
 	if t == nil {
 		return nil
 	}

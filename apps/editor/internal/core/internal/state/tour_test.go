@@ -207,8 +207,8 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		}
 	}
 	at(t, a, 1, 2, fb, 3)
-	if len(a.tabs.All()) != 1 {
-		t.Errorf("a refused tour opened a tab: %d", len(a.tabs.All()))
+	if len(a.desk.All()) != 1 {
+		t.Errorf("a refused tour opened a tab: %d", len(a.desk.All()))
 	}
 
 	// a new tour replaces the one running
@@ -258,8 +258,8 @@ func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 		}
 	}
 	at(t, a, 0, 2, fb, 1)
-	if len(a.tabs.All()) != 1 {
-		t.Errorf("a refused stop opened a tab: %d", len(a.tabs.All()))
+	if len(a.desk.All()) != 1 {
+		t.Errorf("a refused stop opened a tab: %d", len(a.desk.All()))
 	}
 }
 
@@ -345,7 +345,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if _, err := a.save(); err != nil {
 		t.Fatal(err)
 	}
-	if disk, _ := os.ReadFile(fb); a.CurText() != typed || typed.dirty() || string(disk) != text {
+	if disk, _ := os.ReadFile(fb); a.CurText() != typed || typed.Dirty() || string(disk) != text {
 		t.Errorf("the change was not saved: %q", disk)
 	}
 

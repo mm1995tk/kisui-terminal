@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
@@ -16,7 +17,7 @@ import (
 // tree deletes lines 20 to 59 of the 100 lines of HEAD: display rows 20 to 59
 // exist only on the base side. It returns the core after the first frame,
 // the tab and its diff view, and the rows of text the view shows.
-func longDeletionDiff(t *testing.T, split bool) (*State, *Tab, *DiffView, int) {
+func longDeletionDiff(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView, int) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -42,8 +43,8 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *Tab, *DiffView, int) {
 	}
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.gd.On, a.gd.Base, a.gd.Split = true, gitdiff.BaseHead, split
-	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.desk.Diff().On, a.desk.Diff().Base, a.desk.Diff().Split = true, gitdiff.BaseHead, split
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	resized(a, 100, 30) // the rows to edit again, now that the diff's heading takes one
 	tb := a.CurText()

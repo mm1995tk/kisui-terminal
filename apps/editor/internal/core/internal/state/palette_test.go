@@ -205,7 +205,7 @@ func TestQuickOpenAtALine(t *testing.T) {
 			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
 		}
 	}
-	if n := len(a.tabs.All()); n != 1 {
+	if n := len(a.desk.All()); n != 1 {
 		t.Errorf("%d tabs", n)
 	}
 }

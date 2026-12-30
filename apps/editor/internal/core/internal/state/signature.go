@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -13,13 +14,13 @@ type signatureMsg lspui.SignatureReply
 
 // signatureHelp asks the server for the signature at the cursor of t. Typing must
 // not report a missing or starting server; only an explicit request does.
-func (a *State) signatureHelp(t *Tab, manual bool) []Effect {
+func (a *State) signatureHelp(t *desk.Tab, manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
 	asked := a.lspUI.Sig.Ask(t.Buf, manual)
 	lp := lspdata.PosOf(t.Buf, asked.Pos())
-	req := func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	req := func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		h, err := c.SignatureHelp(ctx, t.Buf.Path, lp)
 		if err != nil {
 			if !manual {
@@ -42,7 +43,7 @@ func (a *State) signatureHelp(t *Tab, manual bool) []Effect {
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a
 // trigger character (re)opens it.
-func (a *State) signatureTyped(t *Tab, r rune) []Effect {
+func (a *State) signatureTyped(t *desk.Tab, r rune) []Effect {
 	if r == ')' {
 		a.lspUI.Sig.Close()
 		return nil

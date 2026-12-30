@@ -5,20 +5,20 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-func paneTab(src string) *Tab {
+func paneTab(src string) *desk.Tab {
 	b := buffer.New()
 	b.Lines = nil
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	return NewTab(b)
+	return desk.NewTab(b)
 }
 
 // The Pane has the lines in view with their text whole, colors as names of
@@ -118,8 +118,8 @@ func TestBuildTextPaneBrightGuide(t *testing.T) {
 func TestPaneSyntaxStyles(t *testing.T) {
 	tb := paneTab(`if "x"`)
 	kw := theme.Current().Syntax.Keyword
-	tb.Hl = syntax.NewHighlighter("a.go")
-	tb.Hl.Apply(tb.Hl.Lex(tb.Buf)())
+	tb.SaveAs("a.go")
+	tb.Syntax().Apply(tb.Syntax().Lex(tb.Buf)())
 	p := BuildTextPane(tb, 20, 1, PaneOpts{
 		cursorAt:     buffer.Pos{Row: 0, Col: 0},
 		extras:       nil,

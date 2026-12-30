@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -20,8 +21,8 @@ func (a *State) StatusOf() shape.Status {
 		errs, warns = shape.CountProblems(a.out.lsp.Diagnostics(t.Buf.Path))
 	}
 	cursor, position, indent, lang := buffer.Pos{Row: 0, Col: 0}, msg.S(""), msg.S(""), msg.S("")
-	if t := a.sideTab(); t != nil && t.Kind() == TabText {
-		cursor, lang = t.Buf.Cur, msg.S(t.Hl.Language())
+	if t := a.desk.Side(); t != nil && t.Kind() == desk.TabText {
+		cursor, lang = t.Buf.Cur, msg.S(t.Syntax().Language())
 		position, indent = shape.CursorStatus(t.Buf)
 		if on := a.lspStatus(); on != "" {
 			lang = lang.Add(" [", on, "]")
@@ -46,9 +47,9 @@ func (a *State) statusMsg() (m msg.Msg, bad, keys bool) {
 		// the question takes the place of the message (shape.StatusBar)
 	case !a.status.Msg().IsZero():
 		return a.status.Msg(), a.status.Bad(), false
-	case a.gd.PrShown() && !a.review.Sync.Text().IsZero():
+	case a.desk.Diff().PrShown() && !a.review.Sync.Text().IsZero():
 		return a.review.Sync.Text(), false, false
-	case !a.gd.On:
+	case !a.desk.Diff().On:
 		h := a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (diffHelp)
 		return h, false, !h.IsZero()
 	}

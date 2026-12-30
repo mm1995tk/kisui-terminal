@@ -66,7 +66,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 
 func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Split = true
 	point(t, a, file, "4", "x を足した")
 	rows := frameRows(a)
 	at := -1
@@ -263,7 +263,7 @@ func TestPointBubbleOfLinesHigherThanThePane(t *testing.T) {
 func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 	for _, split := range []bool{true, false} {
 		a, file := gitDiffApp(t)
-		inside(a).Gd.Split = split
+		inside(a).Desk.Diff().Split = split
 		frameRows(a)
 		dv := a.core.DiffFor(a.core.CurText())
 		before := len(dv.Rows)

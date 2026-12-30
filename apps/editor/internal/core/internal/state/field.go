@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -74,16 +74,10 @@ func (a *State) StartField(text string) {
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
-	t := NewTab(b)
-	t.Hl = syntax.NewHighlighter(a.embedded.name)
 	a.CloseCompletion()
 	a.embedded.asked++ // an answer still to come is for the text before
 	a.embedded.accept = false
-	if old := a.Cur(); old != nil {
-		a.release(old)
-		a.tabs.Close(old)
-	}
-	a.addTab(t)
+	a.deskDid(a.desk.Restart(b, a.embedded.name))
 	if text == "" {
 		a.editKeys.StartInsert()
 	}
@@ -101,7 +95,7 @@ func (a *State) SetField(text string) {
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
-	a.follow = true
+	a.desk.Follow()
 }
 
 // lfOnly is text with the line ends the editor has.
@@ -110,7 +104,7 @@ func lfOnly(text string) string {
 }
 
 // FieldText is the text and its version, which another text does not have.
-func (a *State) FieldText() (text string, tab *Tab, version int) {
+func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
 	t := a.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
@@ -232,7 +226,7 @@ func (a *State) fieldTyped(in any, ver int) {
 }
 
 // syntaxName is the file name that decides the syntax of t.
-func (a *State) syntaxName(t *Tab) string {
+func (a *State) syntaxName(t *desk.Tab) string {
 	if a.embedded != nil {
 		return a.embedded.name
 	}
