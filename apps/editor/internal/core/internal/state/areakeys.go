@@ -478,13 +478,13 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *State) bool { return a.review.Card.Thread.Pending }
+	pending := func(a *State) bool { return a.review.Card().Thread.Pending }
 	return areaTable{title: dict.Dict.KeyCardTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
 			label: dict.Dict.KeyScrollDown,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(1); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -496,7 +496,7 @@ func cardTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: dict.Dict.KeyScrollUp,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-1); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -508,7 +508,7 @@ func cardTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: dict.Dict.KeyScrollDown5,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(5); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -520,7 +520,7 @@ func cardTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: dict.Dict.KeyScrollUp5,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-5); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -581,7 +581,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardResolve,
-			ok:    func(a *State) bool { return !pending(a) && !a.review.Card.Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && !a.review.Card().Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -593,7 +593,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardReopen,
-			ok:    func(a *State) bool { return !pending(a) && a.review.Card.Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && a.review.Card().Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -605,7 +605,7 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: dict.Dict.KeyCardApply,
-			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card.Thread) != nil },
+			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card().Thread) != nil },
 			run:   (*State).cardApply,
 			also:  nil,
 			when:  0,
@@ -945,7 +945,7 @@ func (a *State) activeArea() Area {
 		return AreaNone
 	case a.search.Open:
 		return AreaSearch
-	case a.pal.Open || a.review.Composer != nil || a.confirm != nil:
+	case a.pal.Open || a.review.Composing() || a.confirm != nil:
 		return AreaNone
 	case a.proposals.Len() > 0:
 		return AreaProposal
@@ -953,7 +953,7 @@ func (a *State) activeArea() Area {
 		return AreaNone
 	case a.finding():
 		return AreaFind
-	case a.review.Card != nil && !a.review.Card.ByPointer:
+	case a.review.CardTakesKeys():
 		return AreaCard
 	}
 	switch a.focus {

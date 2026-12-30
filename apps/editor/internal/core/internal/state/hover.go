@@ -33,7 +33,7 @@ func (a *State) hover(t *Tab) []Effect {
 // project search, context menu, command line, find box, resize mode, agent proposal), so
 // a popup must not appear over it.
 func (a *State) hoverBlocked() bool {
-	return a.agent.Context != nil || a.overlayOpen() || a.cmd.Open || a.finding() || a.InResizeMode() || a.proposals.Len() > 0 || a.review.Composer != nil || a.yesNo() != nil
+	return a.agent.Context != nil || a.overlayOpen() || a.cmd.Open || a.finding() || a.InResizeMode() || a.proposals.Len() > 0 || a.review.Composing() || a.yesNo() != nil
 }
 
 // DragHover is the pointer, whose press began on the text of the hover popup

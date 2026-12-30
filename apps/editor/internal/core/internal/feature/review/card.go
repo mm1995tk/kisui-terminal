@@ -15,20 +15,46 @@ type Card struct {
 	Thread    *prdata.Thread
 	Path      string
 	scroll    int
-	ByPointer bool // opened by resting the pointer: it takes no keys, like a hover
-	OnMark    bool // opened from the mark of its thread with the pointer: it hangs there, not from the cursor
+	byPointer bool // opened by resting the pointer: it takes no keys, like a hover
+	onMark    bool // opened from the mark of its thread with the pointer: it hangs there, not from the cursor
 }
 
-// open shows thread t of file p as a card.
-func (s *State) open(t *prdata.Thread, p string) {
+// OnMark reports whether the card hangs from the mark of its thread, and not from
+// the cursor.
+func (c *Card) OnMark() bool { return c.onMark }
+
+// Card is the open card, nil when there is none.
+func (s *State) Card() *Card { return s.card }
+
+// CardShown reports whether a card is on the screen: it gives way to the comment
+// editor.
+func (s *State) CardShown() bool { return s.card != nil && s.composer == nil }
+
+// CardTakesKeys reports whether there is a card that the keys go to, which is one
+// that the pointer's hover did not open.
+func (s *State) CardTakesKeys() bool { return s.card != nil && !s.card.byPointer }
+
+// PointerCard reports whether the open card was opened by the pointer's hover.
+func (s *State) PointerCard() bool { return s.card != nil && s.card.byPointer }
+
+// ClosePointerCard closes the card if the pointer's hover opened it: a key does, and
+// the pointer going elsewhere.
+func (s *State) ClosePointerCard() {
+	if s.PointerCard() {
+		s.CloseCard()
+	}
+}
+
+// OpenCard shows thread t of file p as a card.
+func (s *State) OpenCard(t *prdata.Thread, p string) {
 	card := Card{
 		Thread:    t,
 		Path:      p,
 		scroll:    0,
-		ByPointer: false,
-		OnMark:    false,
+		byPointer: false,
+		onMark:    false,
 	}
-	s.Card = &card
+	s.card = &card
 }
 
 // OpenOnMark shows thread t of file p as a card that hangs from the mark of the
@@ -38,14 +64,24 @@ func (s *State) OpenOnMark(t *prdata.Thread, p string, byPointer bool) {
 		Thread:    t,
 		Path:      p,
 		scroll:    0,
-		ByPointer: byPointer,
-		OnMark:    true,
+		byPointer: byPointer,
+		onMark:    true,
 	}
-	s.Card = &card
+	s.card = &card
+}
+
+// RestOnMark is the pointer resting on the mark of thread t of file p. It shows the
+// thread, unless the open card is on it already; opened says whether it did.
+func (s *State) RestOnMark(t *prdata.Thread, p string) (opened bool) {
+	if s.card != nil && s.card.Thread == t {
+		return false
+	}
+	s.OpenOnMark(t, p, true)
+	return true
 }
 
 // CloseCard closes the card.
-func (s *State) CloseCard() { s.Card = nil }
+func (s *State) CloseCard() { s.card = nil }
 
 // OpenThread opens a thread of file p ("" when there is no file): the one whose
 // mark is at one of lines (those on the row of the cursor, in the pane the
@@ -55,7 +91,7 @@ func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 		return refused(msg.T(dict.Dict.ReviewOpenFile))
 	}
 	if ts := s.MarkedAt(p, lines...); len(ts) == 1 {
-		s.open(ts[0], p)
+		s.OpenCard(ts[0], p)
 		return nil
 	}
 	all := s.ThreadsIn(p)
@@ -63,7 +99,7 @@ func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 	case 0:
 		return said(msg.T(dict.Dict.ReviewNoComments))
 	case 1:
-		s.open(all[0], p)
+		s.OpenCard(all[0], p)
 		return nil
 	}
 	rows := make([]Row, len(all))
@@ -79,7 +115,7 @@ func (s *State) OpenThread(p string, lines []prline.Range) []Outcome {
 }
 
 // Picked opens the thread that was picked from a list (Pick).
-func (s *State) Picked(r Row) { s.open(r.thread, r.thread.Path) }
+func (s *State) Picked(r Row) { s.OpenCard(r.thread, r.thread.Path) }
 
 // ---- the card as it is drawn ----
 
@@ -127,8 +163,8 @@ func (c *Card) Hint() msg.Msg {
 // base, on the file or on a line that is gone counts its lines in another
 // version of the file, so it moves to none.
 func (s *State) GotoThread() []Outcome {
-	c := s.Card
-	s.Card = nil
+	c := s.card
+	s.card = nil
 	line := 0
 	if _, last, ok := Replaceable(c.Thread); ok && !c.Thread.Outdated {
 		line = last
@@ -139,7 +175,7 @@ func (s *State) GotoThread() []Outcome {
 // EditCard opens the comment editor on the comment of the card, which is not
 // sent yet. orig is the lines a suggestion starts from (nil: none).
 func (s *State) EditCard(orig []string) []Outcome {
-	t := s.Card.Thread
+	t := s.card.Thread
 	return s.Compose(msg.T(dict.Dict.ReviewEditLabel).Add(where(t)), t.Comments[0].Body, orig, func(body string) []Outcome {
 		t.Comments[0].Body = body
 		// written again: giving it up was agreed to before that
@@ -150,20 +186,20 @@ func (s *State) EditCard(orig []string) []Outcome {
 
 // DeleteCard deletes the comment of the card, which is not sent yet.
 func (s *State) DeleteCard() []Outcome {
-	t := s.Card.Thread
+	t := s.card.Thread
 	for i, p := range s.Pending {
 		if p == t {
 			s.Pending = append(s.Pending[:i], s.Pending[i+1:]...)
 			break
 		}
 	}
-	s.Card = nil
+	s.card = nil
 	return said(msg.T(dict.Dict.ReviewDeletedUnsent))
 }
 
 // ReplyCard opens the comment editor for a reply to the thread of the card.
 func (s *State) ReplyCard() []Outcome {
-	t := s.Card.Thread
+	t := s.card.Thread
 	return s.Compose(msg.T(dict.Dict.ReviewReplyLabel).Add(where(t)), "", nil, func(body string) []Outcome {
 		return append(said(msg.T(dict.Dict.ReviewReplying)), Reply{PR: s.pr, ID: t.ID, Body: body})
 	})
@@ -171,7 +207,7 @@ func (s *State) ReplyCard() []Outcome {
 
 // ResolveCard resolves the thread of the card, or reopens it.
 func (s *State) ResolveCard() []Outcome {
-	t := s.Card.Thread
+	t := s.card.Thread
 	return []Outcome{Resolve{PR: s.pr, ID: t.ID, Resolve: !t.Resolved}}
 }
 
@@ -182,6 +218,6 @@ func (s *State) ApplySuggestion(stale bool) []Outcome {
 	if stale {
 		return refused(msg.T(dict.Dict.ReviewSuggestionLocal))
 	}
-	c := s.Card
+	c := s.card
 	return []Outcome{Apply{Path: c.Path, at: c.Thread.Lines, lines: Suggestion(c.Thread)}}
 }
