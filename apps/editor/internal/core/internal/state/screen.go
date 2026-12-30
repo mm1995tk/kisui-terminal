@@ -1,13 +1,11 @@
 package state
 
 import (
-	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
@@ -95,10 +93,10 @@ func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View 
 	case t == nil:
 		return shape.Welcome(r)
 	case t.Kind() == desk.TabImage:
-		return a.imageView(t, r, current)
+		return shape.Image(t.Image(), r, shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons))
 	}
 	if dv := a.DiffOf(t); dv != nil {
-		return a.diffView(t, dv, r, focused)
+		return a.DiffSource(t, dv).Shown(a.look(focused), r, a.cfg.Editor.FileIcons)
 	}
 	head := shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons)
 	switch t.Preview().Mode() {
@@ -108,118 +106,14 @@ func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View 
 		return view.Split{
 			Head:   head,
 			Border: view.BorderPreview,
-			First:  a.textView(t, r, focused, view.NoBar()),
+			First:  shape.Text(a.TextSource(t), a.look(focused), r, view.NoBar()),
 			Second: a.previewView(t, r, view.NoBar()),
 			Active: 0,
 		}
 	case markdown.PreviewOff:
 		// handled after the switch
 	}
-	return a.textView(t, r, focused, head)
-}
-
-// editOf is what o and p say of the cursors, the selections and the line
-// numbers of a pane of text, which is that of t.
-func (a *State) editOf(t *desk.Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
-	sel := make([]view.Range, len(p.Selections))
-	for i, s := range p.Selections {
-		sel[i] = view.Range(s)
-	}
-	found := a.foundIn(t, p.Lines)
-	edit := view.Edit{
-		CurLine:    p.CurLine,
-		Lit:        lit,
-		Cursors:    p.Cursors,
-		Selections: withoutFound(sel, found),
-		Cursor:     o.Cursor,
-		Focused:    o.Focused,
-		Relative:   o.Relative,
-		Numbers:    p.Viewport.Total,
-		Found:      found,
-	}
-	return &edit
-}
-
-// textView is the text of t with nothing beside it.
-func (a *State) textView(t *desk.Tab, r frame.PaneRoom, focused bool, head view.Bar) view.Text {
-	o := a.EditorOpts(t, focused)
-	total, top := desk.BarRows(t, a.hang(t)) // with the rows that hang under the lines
-	hold := r.Hold.OrView(top, r.Rows, total)
-	p := buildTextPane(t, r.Cols, r.Rows, o.PaneOpts, hold)
-	vw := p.Viewport
-	vw.Top, vw.Total = top, total
-	return view.Text{
-		ID:     p.ID,
-		Head:   head,
-		View:   vw,
-		From:   hold.From,
-		Lines:  p.Lines,
-		Edit:   a.editOf(t, p, o, true),
-		Side:   view.SideNone,
-		Dim:    false,
-		Images: nil,
-		Bar:    shape.ScrollOf(vw, nil, false),
-		Start:  nil,
-	}
-}
-
-// diffView is the diff of t: the base and the file side by side, or one text
-// with the deleted lines among the others.
-func (a *State) diffView(t *desk.Tab, dv *desk.DiffView, r frame.PaneRoom, focused bool) view.View {
-	o := a.EditorOpts(t, focused)
-	hold := r.Hold.OrView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows()))
-	panes := a.buildDiffPanes(t, dv, r.Diff, o.PaneOpts, hold)
-	onLeft := a.desk.DiffLeft(t) != nil
-	marked := a.CommentMark(t)
-	side := func(p Pane, left bool, head view.Bar) view.Text {
-		so, of := o, t
-		if left {
-			of = dv.Left
-		}
-		so.Focused = o.Focused && left == onLeft // the cursor is on one side only
-		vw := p.Viewport
-		vw.Top, vw.Total = p.Diff.Top, p.Diff.Rows
-		if marked != nil {
-			for i := range p.Lines {
-				if marked(hold.From+i, left) && !p.Lines[i].Blank {
-					p.Lines[i].Marks = append(p.Lines[i].Marks, style.Mark{Kind: style.MarkThread, Style: style.StyleGitRenamed})
-				}
-			}
-		}
-		var bar *view.Scroll
-		if !left {
-			bar = shape.ScrollOf(vw, p.Diff.Hunks, p.Dim)
-		}
-		return view.Text{
-			ID:     p.ID,
-			Head:   head,
-			View:   vw,
-			From:   hold.From,
-			Lines:  p.Lines,
-			Edit:   a.editOf(of, p, so, left == onLeft),
-			Side:   p.Diff.Side,
-			Dim:    p.Dim,
-			Images: nil,
-			Bar:    bar,
-			Start:  nil,
-		}
-	}
-	cur := panes[len(panes)-1]
-	head := shape.DiffBar(cur.Title, dv.Single(), a.desk.Diff().Split(), cur.Dim, a.cfg.Editor.FileIcons)
-	if len(panes) == 1 {
-		return side(cur, false, head)
-	}
-	active := 1
-	if onLeft {
-		active = 0
-	}
-	return view.Split{
-		Head:   head,
-		Border: view.BorderDiff,
-		First:  side(panes[0], true, view.NoBar()),
-		Second: side(cur, false, view.NoBar()),
-		Active: active,
-	}
+	return shape.Text(a.TextSource(t), a.look(focused), r, head)
 }
 
 // previewView is the Markdown preview of t.
@@ -230,46 +124,7 @@ func (a *State) previewView(t *desk.Tab, r frame.PaneRoom, head view.Bar) view.T
 		h = h.OrView(0, 0, p.Viewport.Total)
 		from, rows = h.From, a.desk.Previews().Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
 	}
-	return view.Text{
-		ID:     p.ID,
-		Head:   head,
-		View:   p.Viewport,
-		From:   from,
-		Lines:  shape.PlainLines(rows.Lines),
-		Edit:   nil,
-		Side:   view.SideNone,
-		Dim:    false,
-		Images: shape.TextImages(rows.Images),
-		Bar:    shape.ScrollOf(p.Viewport, nil, false),
-		Start:  nil,
-	}
-}
-
-// imageView is the image tab t: a line that says what the image is, and the
-// image under it.
-func (a *State) imageView(t *desk.Tab, r frame.PaneRoom, current bool) view.Text {
-	p := a.BuildImagePane(t, r.Cols, r.Rows)
-	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+shape.Say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
-	var images []view.Image
-	if im := p.Image; im != nil && r.Rows > 1 {
-		images = []view.Image{{Row: 1, Rows: r.Rows - 1, Col: 0, Blob: im.Blob, W: im.Width, H: im.Height}}
-	}
-	for i := 1; i < r.Rows; i++ {
-		lines = append(lines, textline.Plain(i, nil))
-	}
-	return view.Text{
-		ID:     p.ID,
-		Head:   shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons),
-		View:   p.Viewport,
-		From:   0,
-		Lines:  lines,
-		Edit:   nil,
-		Side:   view.SideNone,
-		Dim:    false,
-		Images: images,
-		Bar:    nil,
-		Start:  nil,
-	}
+	return shape.Preview(p, from, rows, head)
 }
 
 // footBars is what is below everything: the keys of diff mode, and the status

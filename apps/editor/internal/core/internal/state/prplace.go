@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
 // prplace.go is the one place that says which line of which side of a pull
@@ -115,11 +116,7 @@ func (a *State) markAt(t *desk.Tab, th *prdata.Thread) (at view.AtText, ok bool)
 	idx, ok := dv.RowOf(th.Lines.End())
 	id := t.Path()
 	if th.Lines.Side() == prline.Base && dv.TwoPanes() {
-		id = basePaneID(id)
+		id = shape.BasePaneID(id)
 	}
 	return view.AtText{ID: id, Row: idx, Rows: 1, Col: 0, Above: false}, ok
 }
-
-// basePaneID is the ID of the Pane that shows the base of the file at path
-// in a side by side diff.
-func basePaneID(path string) string { return path + ":base" }

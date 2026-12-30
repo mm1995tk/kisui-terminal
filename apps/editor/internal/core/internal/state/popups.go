@@ -78,7 +78,7 @@ func (a *State) CursorAt(t *desk.Tab) view.AtText {
 	}
 	cur := lt.Buf.Cur
 	return view.AtText{
-		ID: basePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
+		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
 		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
 	}
 }

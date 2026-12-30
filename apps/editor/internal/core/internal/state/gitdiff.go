@@ -4,9 +4,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
@@ -14,13 +11,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -390,204 +383,6 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 
 // SplitShown reports whether the current tab's diff has a base pane.
 func (a *State) SplitShown() bool { return a.desk.Diff().SplitShown(a.desk.DiffFileOf(a.CurText())) }
-
-// ---- the change bar ----
-
-// ---- the diff Panes ----
-
-// BuildDiffPanes makes the Panes of the diff view of t that g lays out: the
-// base and the buffer side by side when the diff is split (rows that have no
-// line on one side are a Blank line there), otherwise one Pane with the
-// deleted lines between the current ones. It changes nothing.
-func (a *State) BuildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, o PaneOpts) []Pane {
-	top := dv.Start(t.Buf.ScrollRow)
-	return a.buildDiffPanes(t, dv, g, o, frame.RowRange{From: top, To: top + g.H})
-}
-
-// buildDiffPanes is BuildDiffPanes with the display rows in hold for the lines
-// of its Panes.
-func (a *State) buildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, o PaneOpts, hold frame.RowRange) []Pane {
-	b := t.Buf
-	two := dv.Split() && !dv.Single()
-	start := hold.From
-	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
-		diffInfo := gitdiff.DiffInfo{Side: side, Top: dv.Start(b.ScrollRow), Rows: len(dv.Rows()), Hunks: dv.Hunks()}
-		return &diffInfo
-	}
-
-	right := textPaneHead(t, g.RightW, g.H, o)
-	right.Kind = KindDiff
-	right.Title = shape.Title{
-		Text:     a.Rel(b.Path),
-		Dirty:    t.Dirty(),
-		Copy:     b.Path != "",
-		Copied:   a.copied.justCopied(b.Path),
-		ReadOnly: b.ReadOnly,
-		Peer:     "",
-		Added:    0,
-		Deleted:  0,
-		Note:     msg.S(""),
-		NoteWarn: false,
-	}
-	if f := a.desk.DiffFileOf(t); f != nil {
-		right.Title.Added, right.Title.Deleted = f.Added, f.Deleted
-	}
-	right.Title.Note = a.reviewNote(t)
-	right.Title.NoteWarn = a.desk.Diff().PrShown() && a.desk.Diff().IsStale(a.RepoPath(b.Path))
-	side := gitdiff.SideUnified
-	if two {
-		side = gitdiff.SideNew
-	}
-	right.Diff = info(side)
-	var leftLines []textline.Line
-	leftTop := 0
-
-	colors := t.Syntax().Colors(b)
-	view := o.view(b)
-	block := paneBlock(b, colors, o)
-	var leftBlock *guide.Block // of the cursor of the left side
-	if lt := dv.Left; two && lt != nil {
-		lo := a.EditorOpts(lt, false).PaneOpts
-		lo.IndentGuides = o.IndentGuides
-		leftBlock = paneBlock(lt.Buf, lt.Syntax().Colors(lt.Buf), lo)
-	}
-	lastNew := -1 // the last line of the buffer before the row
-	for i := min(start, len(dv.Rows())) - 1; i >= 0 && lastNew < 0; i-- {
-		lastNew = dv.Rows()[i].New // -1 on a row that has none
-	}
-	notes := a.marksOn(t)
-	topOld := true
-	for i := 0; start+i < min(hold.To, len(dv.Rows())); i++ {
-		r := dv.Rows()[start+i]
-		if topOld && r.Old >= 0 {
-			leftTop, topOld = r.Old, false
-		}
-		switch {
-		case r.Note:
-			right.Lines = append(right.Lines, textline.Note(r.NoteOf, notes[r.NoteOf]))
-		case r.New >= 0:
-			ln := view.Line(b, colors, r.New)
-			lastNew = r.New
-			if block.Has(r.New) {
-				ln.Brighten(block)
-			}
-			if r.Changed {
-				kind := gitdiff.HunkMark(r.Hunk)
-				sign := style.StyleDiffAddSign
-				if kind == style.MarkModified {
-					sign = style.StyleDiffModSign
-				}
-				m := style.Mark{Kind: kind, Style: sign}
-				ln.Marks = append(ln.Marks, m)
-				ln.Words = ColsOf(dv.NewSpans()[r.New])
-			}
-			right.Lines = append(right.Lines, ln)
-		case two || r.Bubble: // the bubble is drawn over its rows
-			right.Lines = append(right.Lines, textline.Blank())
-		default:
-			ln := oldLine(dv, r, view.Unit)
-			// a deleted line does not cut the bright guide of the lines around it
-			if block.Has(lastNew) || block.Has(lastNew+1) {
-				ln.Brighten(block)
-			}
-			right.Lines = append(right.Lines, ln)
-		}
-		if two {
-			if r.Old >= 0 {
-				ln := oldLine(dv, r, view.Unit)
-				if leftBlock.Has(r.Old) {
-					ln.Brighten(leftBlock)
-				}
-				leftLines = append(leftLines, ln)
-			} else {
-				leftLines = append(leftLines, textline.Blank())
-			}
-		}
-	}
-	// HEAD has drifted from its remote: the lines that come from HEAD are drawn gray
-	dl, dr, _ := a.desk.Diff().DriftSides()
-	right.Dim = dr
-	for i := range right.Lines {
-		if ln := &right.Lines[i]; !ln.Blank {
-			ln.Dim = dr || (dl && !two && ln.HasMark(style.MarkDeleted))
-		}
-	}
-	if two {
-		for i := range leftLines {
-			leftLines[i].Dim = dl && !leftLines[i].Blank
-		}
-		return []Pane{a.diffLeftPane(t, dv, g, info(gitdiff.SideOld), leftLines, leftTop, dl), right}
-	}
-	return []Pane{right}
-}
-
-// diffLeftPane is the base side of the split diff view of t: lines from the
-// row of the base at top, gray when dim.
-func (a *State) diffLeftPane(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, info *gitdiff.DiffInfo, lines []textline.Line, top int, dim bool) Pane {
-	b := t.Buf
-	var curLine int
-	var cursors []buffer.Pos
-	var selections []Range
-	if lt := dv.Left; lt != nil { // the cursor and selection of the left side
-		lp := textPaneHead(lt, g.LeftW, g.H, a.EditorOpts(lt, false).PaneOpts)
-		curLine, cursors, selections = lp.CurLine, lp.Cursors, lp.Selections
-	}
-	return Pane{
-		ID: basePaneID(b.Path), Kind: KindDiff,
-		Title: shape.Title{
-			Text:     dv.Path(),
-			ReadOnly: true,
-			Dirty:    false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     msg.S(""),
-			NoteWarn: false,
-		},
-		Viewport: style.Viewport{
-			Rows:  g.H,
-			Cols:  max(0, g.LeftW-textline.GutterWidthFor(len(dv.Old()))),
-			Left:  b.ScrollCol,
-			Total: len(dv.Old()),
-			Top:   top,
-		},
-		Diff:       info,
-		Lines:      lines,
-		CurLine:    curLine,
-		Cursors:    cursors,
-		Selections: selections,
-		Image:      nil,
-		Caption:    msg.S(""),
-		Preview:    nil,
-		Dim:        dim,
-	}
-}
-
-// oldLine is the line of the base that row r shows: textline.Source, as a line
-// of the buffer's side is made, with the changed parts of the line and
-// marked deleted when it is part of a change.
-func oldLine(dv *desk.DiffView, r gitdiff.Row, unit int) textline.Line {
-	line := func(i int) []rune { return []rune(dv.Old()[i]) }
-	ln := textline.Source(len(dv.Old()), line, syntax.Line(dv.Old()[r.Old], dv.Lexer()), r.Old, unit)
-	ln.Words = ColsOf(dv.OldSpans()[r.Old])
-	if r.Changed {
-		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
-	}
-	return ln
-}
-
-// ColsOf is spans as the column ranges of a PaneLine.
-func ColsOf(spans []diff.Span) []textline.Cols {
-	var out []textline.Cols
-	for _, s := range spans {
-		out = append(out, textline.Cols{Start: s.Start, End: s.End})
-	}
-	return out
-}
-
-// ---- rendering ----
 
 // afterSave refreshes what depends on the files on disk.
 func (a *State) afterSave() []Effect {

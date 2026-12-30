@@ -133,18 +133,6 @@ func (a *State) foundIn(t *desk.Tab, lines []textline.Line) []view.Found {
 	return find.VisibleHits(t.Buf, s, at, lines)
 }
 
-// withoutFound is sel, the selections of a text, without the first one when it is the
-// match in found that the text is at: that has a color of its own.
-func withoutFound(sel []view.Range, found []view.Found) []view.Range {
-	for _, f := range found {
-		h := match.Hit{Row: f.Row, Start: f.Cols.Start, End: f.Cols.End}
-		if f.Now && len(sel) > 0 && sel[0].Start == h.From() && sel[0].End == h.To() {
-			sel[0] = view.Range{Start: h.To(), End: h.To()}
-		}
-	}
-	return sel
-}
-
 // ---- the box ----
 
 // The places of the lists of the find box among the lists of its body.

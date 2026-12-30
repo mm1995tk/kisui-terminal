@@ -36,7 +36,7 @@ func newFindCore(t *testing.T, content string) *State {
 func litOn(a *State, t *desk.Tab) string {
 	b := t.Buf
 	var out []string
-	for _, f := range a.foundIn(t, BuildTextPane(t, 200, len(b.Lines), a.EditorOpts(t, true).PaneOpts).Lines) {
+	for _, f := range a.foundIn(t, textPane(a, t, 200, len(b.Lines)).Lines) {
 		s := fmt.Sprintf("%d:%d-%d", f.Row, f.Cols.Start, f.Cols.End)
 		if f.Now {
 			s += "*"

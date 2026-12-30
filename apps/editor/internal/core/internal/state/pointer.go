@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -42,7 +43,7 @@ func (a *State) PlaceOf(t *desk.Tab, base bool, p buffer.Pos) view.AtText {
 		return a.textAt(t, p)
 	}
 	return view.AtText{
-		ID: basePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
+		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
 		Col: buffer.VisualCol(dv.Left.Buf.Lines[p.Row], p.Col), Above: false,
 	}
 }

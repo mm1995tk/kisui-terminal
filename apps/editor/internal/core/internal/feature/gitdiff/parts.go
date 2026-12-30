@@ -48,3 +48,12 @@ func PartsForTest(g *State) Parts {
 		PrSeq:   &g.prSeq,
 	}
 }
+
+// ViewForTest is the view of the file at path whose base has the lines old, without git
+// being asked for them. It is not built yet.
+func ViewForTest(path string, old []string) View {
+	f := diff.File{OldPath: "", NewPath: path, Status: "added", Hunks: nil, Added: 0, Deleted: 0} // git is not asked for the base of an added file
+	dv := NewView(&f, "", "")
+	dv.single, dv.old = false, old
+	return dv
+}

@@ -82,11 +82,10 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	tb := a.core.CurText()
-	o := a.core.EditorOpts(tb, true).PaneOpts
-	o.IndentGuides = true
+	inside(a).Cfg.Editor.IndentGuides = true
 
 	inside(a).Desk.Diff().Command("split")
-	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -105,14 +104,14 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	}
 
 	inside(a).Desk.Diff().Command("unified")
-	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
-	o.IndentGuides = false
+	inside(a).Cfg.Editor.IndentGuides = false
 	inside(a).Desk.Diff().Command("split")
-	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
 	}
@@ -146,9 +145,8 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	tb := a.core.CurText()
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
 	dv := a.core.DiffFor(tb)
-	o := a.core.EditorOpts(tb, false)
-	o.IndentGuides = true
-	panes := a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
+	inside(a).Cfg.Editor.IndentGuides = true
+	panes := diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
 	p := panes[len(panes)-1]
 	var added core.PaneLine
 	for _, ln := range p.Lines {
@@ -223,9 +221,8 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	tb := a.core.CurText()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
-	o := a.core.EditorOpts(tb, true).PaneOpts
-	o.IndentGuides = true
-	lines := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)[0].Lines
+	inside(a).Cfg.Editor.IndentGuides = true
+	lines := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))[0].Lines
 	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
 	for _, ln := range lines {
 		text := ""
@@ -247,7 +244,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	g := a.dvGeom(a.layout())
 	g.H = 1
 	dv.SetTop(tb.Buf, dv.NewRow(1)+1, g.H) // one row below "    a()"
-	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
+	ln := diffPanes(a.core, tb, dv, g)[0].Lines[0]
 	if !ln.HasMark(core.MarkDeleted) {
 		t.Fatalf("the view does not start at the deleted line: %+v", ln)
 	}

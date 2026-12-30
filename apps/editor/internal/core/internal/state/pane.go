@@ -3,182 +3,103 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-// PaneKind は Pane の中身の種類。
-type PaneKind string
+// pane.go hands package shape what the panes of the editor show: the texts and the diffs
+// with what the parts of the editor have on them.
 
-const (
-	KindText    PaneKind = "text"
-	KindImage   PaneKind = "image"
-	KindDiff    PaneKind = "diff"
-	KindPreview PaneKind = "preview"
-	KindWelcome PaneKind = "welcome"
-)
-
-// Pane はエディタの 1 つの区画。差分は左右の Pane を 2 つ返す。
-type Pane struct {
-	ID         string
-	Title      shape.Title
-	Kind       PaneKind
-	Viewport   style.Viewport
-	Lines      []textline.Line       // 見えている行だけ。Kind が KindPreview のときは空で、行は Preview.Lines
-	CurLine    int                   // カーソルのある行（バッファの行番号）。行の強調と相対行番号の基準。Cursors の描く位置とは別（選択が前向きのとき、描く位置は 1 つ前の文字になる）
-	Cursors    []buffer.Pos          // 描くカーソルの位置。先頭が主のカーソルで、残りが複数カーソルの追加分
-	Selections []Range               // Cursors と同じ並び。選択が無いカーソルは Start == End の空の範囲
-	Image      *PaneImage            // Kind が KindImage のとき。読めなかったときは nil
-	Caption    msg.Msg               // Kind が KindImage のとき、画像の説明の行（形式・大きさ・容量。読めなかったときはその理由）
-	Diff       *gitdiff.DiffInfo     // Kind が KindDiff のとき
-	Preview    *markdown.PreviewInfo // Kind が KindPreview のとき
-	Dim        bool                  // Kind が KindDiff のとき、HEAD が remote とずれていて、この Pane が HEAD 側。Pane 全体（見出しと変更の帯も）を灰色に落として描く
-}
-
-// Range は [Start, End) の範囲。
-type Range struct {
-	Start buffer.Pos
-	End   buffer.Pos
-}
-
-// PaneImage は画像の Pane の画像。実体は Blob で引く（State.BlobImage）。
-type PaneImage struct {
-	Blob   string
-	Width  int
-	Height int
-
-	Format string // 画像の形式（png など）。Pane.Kind が KindImage のとき
-	Size   int64  // ファイルの大きさ（バイト）。同上
-}
-
-// PaneOpts is what App decides about the contents of a text pane, apart from
-// the buffer itself. How it is drawn (focus, search highlight, line number
-// style, diff colors) stays with EditorOpts.
-// extraCursor is a cursor of a multi-cursor edit with its selection (an empty pair
-// when it selects nothing).
-type extraCursor struct {
-	cursor buffer.Pos
-	sel    [2]buffer.Pos
-}
-
-// PaneOpts are the options a text pane is built with.
-type PaneOpts struct {
-	cursorAt     buffer.Pos    // where the cursor is drawn
-	extras       []extraCursor // cursors of a multi-cursor edit
-	IndentGuides bool          // fill Line.Guides
-	title        *shape.Title  // the title row of the pane, nil = just the file name
-	diags        []lspdata.Diagnostic
-	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
-	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
-	bubble       hang.Bubble    // the room for the bubble of the pointing; no rows = none
-}
-
-// BuildTextPane makes the Pane of the buffer of t as it is now: the
-// lines in view (scrolled by the buffer's ScrollRow, h rows of them at most)
-// with their text split into spans by syntax color, the cursors and
-// selections, the diagnostics and the indent guides, and the note row of each
-// line with a mark (o.marks) under it, and blank rows where the bubble of the
-// pointing goes (o.bubble). It changes nothing. w is the width of
-// the pane with the line numbers; the line numbers themselves, the widths of
-// characters and the tab stops are the drawing side's work (the mapping from
-// a screen column back to a rune is buffer.ColFromVisual).
-func BuildTextPane(t *desk.Tab, w, h int, o PaneOpts) Pane {
-	b := t.Buf
-	p := textPaneHead(t, w, h, o)
-	colors := t.Syntax().Colors(b)
-	p.Lines = o.view(b).Lines(b, colors, paneBlock(b, colors, o), h)
-	return p
-}
-
-// buildTextPane is BuildTextPane with the display rows in hold for its lines.
-func buildTextPane(t *desk.Tab, w, h int, o PaneOpts, hold frame.RowRange) Pane {
-	b := t.Buf
-	p := textPaneHead(t, w, h, o)
-	colors := t.Syntax().Colors(b)
-	p.Lines = o.view(b).Window(b, colors, paneBlock(b, colors, o), hold.From, hold.To)
-	return p
-}
-
-// view is how the lines of b are made with o.
-func (o PaneOpts) view(b *buffer.Buffer) textline.View {
-	unit := 0
-	if o.IndentGuides {
-		unit = guide.UnitWidth(b)
+// TextSource is the text of t, which holds one, with what the editor has on it: the
+// cursors, the diagnostics, the marks, the pointing and the matches of a search.
+func (a *State) TextSource(t *desk.Tab) shape.Source {
+	var point *[2]int
+	if s, e, ok := a.pointLit(t); ok {
+		point = &[2]int{s, e}
 	}
-	return textline.View{Unit: unit, Diags: o.diags, Point: o.point, Under: hang.Rows{Notes: o.marks, Bubble: o.bubble}}
+	return shape.Source{
+		ID:     t.Path(),
+		Title:  *a.TitleOf(t),
+		Buf:    t.Buf,
+		Colors: t.Syntax().Colors(t.Buf),
+		// Helix draws the cursor on the last selected character
+		CursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		Extras:       a.extraCursors(t.Buf),
+		IndentGuides: a.cfg.Editor.IndentGuides,
+		Diags:        a.out.lsp.Diagnostics(t.Buf.Path),
+		Point:        point,
+		Under:        a.hang(t).Rows,
+		Found:        func(lines []textline.Line) []view.Found { return a.foundIn(t, lines) },
+	}
 }
 
-// paneBlock is the block of the cursor in b, nil when there is none or when o
-// asks for no indent guides.
-func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guide.Block {
-	if !o.IndentGuides {
-		return nil
-	}
-	return guide.Around(b, colors, o.cursorAt)
-}
-
-// textPaneHead is BuildTextPane without the lines: the title, the viewport and
-// the cursors and selections of the buffer of t.
-func textPaneHead(t *desk.Tab, w, h int, o PaneOpts) Pane {
-	b := t.Buf
-	// Cursors[0] is the main one; Selections is parallel to Cursors.
-	cursors := []buffer.Pos{o.cursorAt}
-	var selections []Range
-	if s, e, ok := b.Selection(); ok {
-		selections = append(selections, Range{Start: s, End: e})
-	} else {
-		selections = append(selections, Range{Start: cursors[0], End: cursors[0]})
-	}
-	for _, x := range o.extras {
-		sp := x.cursor
-		r := Range{Start: sp, End: sp}
-		if s := x.sel; s[0] != s[1] {
-			r = Range{Start: s[0], End: s[1]}
+// extraCursors are the cursors of a multi-cursor edit of b.
+func (a *State) extraCursors(b *buffer.Buffer) []shape.ExtraCursor {
+	var out []shape.ExtraCursor
+	for _, r := range b.Extra() {
+		var anchor *buffer.Pos
+		if r.HasAnchor {
+			anchor = &r.Anchor
 		}
-		cursors = append(cursors, sp)
-		selections = append(selections, r)
+		c := a.editKeys.CursorCell(b, anchor, r.Cur)
+		sel := view.Range{Start: c, End: c}
+		if r.HasAnchor && r.Anchor != r.Cur {
+			sel = view.Range{Start: r.Start(), End: r.End()}
+		}
+		out = append(out, shape.ExtraCursor{At: c, Sel: sel})
 	}
-	title := shape.Title{
-		Text:     t.Title(),
-		Dirty:    t.Dirty(),
-		ReadOnly: false,
-		Peer:     "",
-		Copy:     false,
-		Copied:   false,
-		Added:    0,
-		Deleted:  0,
-		Note:     msg.S(""),
-		NoteWarn: false,
+	return out
+}
+
+// look is how the text of a pane is drawn; focused says whether the pane has the focus.
+func (a *State) look(focused bool) shape.Look {
+	cursor := style.StyleCursor
+	switch a.editKeys.Mode() {
+	case editkeys.Insert:
+		cursor = style.StyleModeInsert
+	case editkeys.Select:
+		cursor = style.StyleModeSelect
+	case editkeys.Normal:
+		// the theme's cursor color
 	}
-	if o.title != nil {
-		title = *o.title
+	return shape.Look{
+		Focused:  focused && !a.find.Open() && !a.cmd.IsOpen(),
+		Cursor:   cursor,
+		Relative: a.relativeLineNumbers(),
 	}
-	return Pane{
-		ID:    t.Path(),
-		Kind:  KindText,
-		Title: title,
-		Viewport: style.Viewport{
-			Top: b.ScrollRow, Rows: h, Cols: max(0, w-textline.GutterWidth(b)),
-			Left: b.ScrollCol, Total: len(b.Lines),
-		},
-		CurLine:    b.Cur.Row,
-		Lines:      nil,
-		Cursors:    cursors,
-		Selections: selections,
-		Image:      nil,
-		Caption:    msg.S(""),
-		Diff:       nil,
-		Preview:    nil,
-		Dim:        false,
+}
+
+// DiffSource is dv, the diff of t, with what the editor has on the two sides of it.
+func (a *State) DiffSource(t *desk.Tab, dv *desk.DiffView) shape.Diff {
+	file := a.TextSource(t)
+	file.Title = a.diffTitle(t)
+	var base *shape.Source
+	if dv.Left != nil {
+		s := a.TextSource(dv.Left)
+		base = &s
 	}
+	return shape.Diff{
+		View: &dv.View, File: file, Base: base, Mode: a.desk.Diff(),
+		OnBase: a.desk.DiffLeft(t) != nil, Marked: a.CommentMark(t),
+	}
+}
+
+// diffTitle is the title of the diff of t: the path of the file, how much of it changed,
+// and what the review says of it.
+func (a *State) diffTitle(t *desk.Tab) shape.Title {
+	b := t.Buf
+	title := shape.PlainTitle(a.Rel(b.Path), t.Dirty())
+	title.ReadOnly = b.ReadOnly
+	title.Copy, title.Copied = b.Path != "", a.copied.justCopied(b.Path)
+	if f := a.desk.DiffFileOf(t); f != nil {
+		title.Added, title.Deleted = f.Added, f.Deleted
+	}
+	title.Note = a.reviewNote(t)
+	title.NoteWarn = a.desk.Diff().PrShown() && a.desk.Diff().IsStale(a.RepoPath(b.Path))
+	return title
 }
 
 // TitleOf is the title row of the pane showing t: the path of the file being
@@ -192,17 +113,7 @@ func (a *State) TitleOf(t *desk.Tab) *shape.Title {
 	if !a.single && t.Path() != "" {
 		name = a.Rel(t.Path())
 	}
-	title := shape.Title{
-		Text:     name,
-		Dirty:    t.Dirty(),
-		Copy:     t.Path() != "",
-		Copied:   a.copied.justCopied(t.Path()),
-		ReadOnly: false,
-		Peer:     "",
-		Added:    0,
-		Deleted:  0,
-		Note:     msg.S(""),
-		NoteWarn: false,
-	}
+	title := shape.PlainTitle(name, t.Dirty())
+	title.Copy, title.Copied = t.Path() != "", a.copied.justCopied(t.Path())
 	return &title
 }

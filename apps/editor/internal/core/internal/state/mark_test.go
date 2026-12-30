@@ -148,7 +148,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	markCall(t, a, "add", fa, "3", "look")
 	a.OpenFile(fa)
 	tb := a.CurText()
-	p := BuildTextPane(tb, 80, 6, a.EditorOpts(tb, true).PaneOpts)
+	p := textPane(a, tb, 80, 6)
 	var got []string
 	for _, l := range p.Lines {
 		switch {
@@ -268,14 +268,14 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if r := dv.Rows()[i+1]; !r.Note || r.NoteOf != 3 || r.Hunk != dv.Rows()[i].Hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
-	panes := a.BuildDiffPanes(tb, dv, frame.DiffGeom{
+	panes := diffPanes(a, tb, dv, frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,
 		LeftW:  40,
 		RightX: 0,
 		BarX:   0,
-	}, a.EditorOpts(tb, true).PaneOpts)
+	})
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d", len(panes))
 	}

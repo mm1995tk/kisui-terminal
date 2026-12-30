@@ -495,7 +495,7 @@ func TestDiffPanes(t *testing.T) {
 	inside(a).Desk.Diff().Command("split")
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
-	panes := a.core.BuildDiffPanes(tb, dv, g, a.core.EditorOpts(tb, true).PaneOpts)
+	panes := diffPanes(a.core, tb, dv, g)
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -526,7 +526,7 @@ func TestDiffPanes(t *testing.T) {
 
 	inside(a).Desk.Diff().Command("unified")
 	dv = a.core.DiffFor(tb)
-	panes = a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
+	panes = diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
 	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)
 	}

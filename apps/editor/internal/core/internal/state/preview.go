@@ -135,40 +135,9 @@ func (a *State) FitPreview(t *desk.Tab, w int) { a.desk.Previews().Fit(a.mdShown
 // wide and h rows high: the part of the document in view (State.Window). It
 // only keeps the place it is scrolled to in the tab. Viewport.Rows is the text
 // height, shared by scrolling and the scroll bar.
-func (a *State) BuildPreviewPane(t *desk.Tab, w, h int) Pane {
+func (a *State) BuildPreviewPane(t *desk.Tab, w, h int) shape.Pane {
 	info, rows := a.desk.Previews().Window(a.mdShown(t, w), h)
-	return Pane{
-		ID:   t.Path() + "#preview",
-		Kind: KindPreview,
-		Title: shape.Title{
-			Text:     t.Title(),
-			Dirty:    t.Dirty(),
-			ReadOnly: false,
-			Peer:     "",
-			Copy:     false,
-			Copied:   false,
-			Added:    0,
-			Deleted:  0,
-			Note:     msg.S(""),
-			NoteWarn: false,
-		},
-		Viewport: style.Viewport{
-			Top:   info.Top,
-			Rows:  rows,
-			Cols:  w,
-			Total: info.Rows,
-			Left:  0,
-		},
-		CurLine:    t.Buf.Cur.Row,
-		Preview:    &info,
-		Lines:      nil,
-		Cursors:    nil,
-		Selections: nil,
-		Image:      nil,
-		Caption:    msg.S(""),
-		Diff:       nil,
-		Dim:        false,
-	}
+	return shape.PreviewPane(t.Path(), shape.PlainTitle(t.Title(), t.Dirty()), t.Buf.Cur.Row, w, rows, &info)
 }
 
 // PreviewBarClick scrolls t's Markdown preview, w text columns by h rows,
