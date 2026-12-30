@@ -82,8 +82,8 @@ function placeOf(b: Bounds, zoom: number): Placement {
   );
 }
 
-/** ページを隠している理由。covered は、Dialog などを上に出している。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
-export type HiddenBy = "covered" | "low";
+/** ページを隠している理由。covered は、Dialog などを上に出している。under は、中身がページの Floating Pane の下に重なっている。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
+export type HiddenBy = "covered" | "under" | "low";
 
 /** ページ 1 つの、画面に伝える様子。 */
 export interface PageStatus {
@@ -236,11 +236,15 @@ export function createPageViews(props: {
       modal || around.under,
       top,
     );
+    const hiddenBy = (): HiddenBy => {
+      if (noRoom(areaRect, top)) return "low";
+      return around.under && !modal ? "under" : "covered";
+    };
     return {
       b: b && placeOf(b, props.zoom()),
       floating:
         native && b !== null && (holding() || floatsOver(areaRect, floats)),
-      hiddenBy: b ? undefined : noRoom(areaRect, top) ? "low" : "covered",
+      hiddenBy: b ? undefined : hiddenBy(),
     };
   }
 

@@ -94,6 +94,8 @@ export const en = {
     "Could not open {url}. You can edit the URL with a u in the leader.",
   "browser.hidden":
     "The page is hidden while a dialog, notice or guide is shown",
+  "browser.underFloat":
+    "This page is hidden because the floating pane overlaps it. Move or hide the floating pane to see it",
   "browser.tooLow":
     "The pane is too low to show the page. Make the pane taller to see it",
   "browser.detached": "This page is shown in a Detached Window",
