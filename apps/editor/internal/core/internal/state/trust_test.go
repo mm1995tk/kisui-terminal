@@ -116,8 +116,8 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
 	b := newCoreAt(bad, "")
 	pressKeys(b, "j", "enter")
-	if !b.status.Err || !strings.Contains(b.status.Msg.String(), "config.toml") {
-		t.Fatalf("msg = %q, err = %v", b.status.Msg.String(), b.status.Err)
+	if !b.status.Bad() || !strings.Contains(b.status.Msg().String(), "config.toml") {
+		t.Fatalf("msg = %q, err = %v", b.status.Msg().String(), b.status.Bad())
 	}
 }
 
@@ -252,21 +252,21 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 	}
 	a := open("[search]\nexclude = [\"*.log\"]\n")
 	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg, dict.Dict.TrustTrusted) || !strings.Contains(a.status.Msg.String(), a.root) || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustTrusted) || !strings.Contains(a.status.Msg().String(), a.root) || a.status.Bad() {
 		t.Errorf("trusted: status %+v", a.status)
 	}
 	if got := a.search.In[search.FExclude].Value(); got != "*.log" {
 		t.Errorf("the search excludes %q", got)
 	}
 	a.ExecCommand("trust")
-	if !dicttest.Is(a.status.Msg, dict.Dict.TrustAlready) || a.status.Err || a.trust.Ask != nil {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustAlready) || a.status.Bad() || a.trust.Ask != nil {
 		t.Errorf("trust again: status %+v", a.status)
 	}
 
 	// a mistake in the project's settings is not hidden by the answer
 	a = open("[search]\nexclude = 1\n")
 	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg, dict.Dict.ConfigErrorReload) || !a.status.Err || a.trust.Restricted {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.ConfigErrorReload) || !a.status.Bad() || a.trust.Restricted {
 		t.Errorf("with a mistake: status %+v", a.status)
 	}
 
@@ -278,7 +278,7 @@ func TestTrustAnswerOnTheStatusLine(t *testing.T) {
 	}
 	t.Setenv("XDG_STATE_HOME", file)
 	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg, dict.Dict.TrustErrorSave) || !a.status.Err || a.trust.Restricted {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustErrorSave) || !a.status.Bad() || a.trust.Restricted {
 		t.Errorf("not kept: status %+v", a.status)
 	}
 }

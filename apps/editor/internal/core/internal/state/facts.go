@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -155,7 +156,7 @@ type Parts struct {
 	Agent     *agent.State
 	Proposals *proposal.State
 	Review    *review.State
-	Status    *StatusMsg
+	Status    *statusline.State
 	Follow    *bool
 	LineFlip  *bool
 	Commands  *[]Command

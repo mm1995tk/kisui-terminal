@@ -187,8 +187,8 @@ func TestSpaceQuitKeepsUnsavedChanges(t *testing.T) {
 	a, front, _ := spaceApp(t)
 	pressKeys(a, "i", "x", "esc")
 	a.SpaceMode("q", "q")
-	if front.exited || !a.status.Err {
-		t.Errorf("Space q q quit with unsaved changes (msg %q)", a.status.Msg)
+	if front.exited || !a.status.Bad() {
+		t.Errorf("Space q q quit with unsaved changes (msg %q)", a.status.Msg())
 	}
 	a.SpaceMode("q", "Q")
 	if !front.exited {

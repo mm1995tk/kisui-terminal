@@ -30,8 +30,8 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
-	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.status.Err {
-		t.Fatalf("url %v err %v", f.urls, a.status.Err)
+	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.status.Bad() {
+		t.Fatalf("url %v err %v", f.urls, a.status.Bad())
 	}
 	if ran, _ := filepath.Glob(filepath.Join(bin, "*.ran")); len(ran) != 0 {
 		t.Fatalf("opened in the core: %v", ran)
@@ -42,16 +42,16 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: nil})
-	if a.status.Err || a.status.Msg.IsZero() {
-		t.Fatalf("opened: msg %q err %v", a.status.Msg, a.status.Err)
+	if a.status.Bad() || a.status.Msg().IsZero() {
+		t.Fatalf("opened: msg %q err %v", a.status.Msg(), a.status.Bad())
 	}
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: errors.New("boom")})
-	if !a.status.Err {
-		t.Fatalf("failure not shown: %q", a.status.Msg)
+	if !a.status.Bad() {
+		t.Fatalf("failure not shown: %q", a.status.Msg())
 	}
 	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: RemoteSessionError{}})
-	if !a.status.Err {
-		t.Fatalf("remote not shown as error: %q", a.status.Msg)
+	if !a.status.Bad() {
+		t.Fatalf("remote not shown as error: %q", a.status.Msg())
 	}
 }
 
@@ -104,8 +104,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
 		a.Update(OpenURLResult{Asked: f.urls[0], Err: err})
-		if a.editKeys.Register() != url || a.status.Err {
-			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register(), a.status.Err, a.status.Msg)
+		if a.editKeys.Register() != url || a.status.Bad() {
+			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register(), a.status.Bad(), a.status.Msg())
 		}
 	}
 	a := newCoreWithText(t, "x\n")
@@ -129,12 +129,12 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.openURL(url)
 	f := a.out.ui.(*testFront)
 	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
-	if a.editKeys.Register() != "" || !a.status.Err {
-		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register(), a.status.Err)
+	if a.editKeys.Register() != "" || !a.status.Bad() {
+		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register(), a.status.Bad())
 	}
 	a.Update(OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
-	if a.editKeys.Register() != url || a.status.Err {
-		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register(), a.status.Err)
+	if a.editKeys.Register() != url || a.status.Bad() {
+		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register(), a.status.Bad())
 	}
 }
 
@@ -201,8 +201,8 @@ func TestOpenURLRejectsBadURL(t *testing.T) {
 		a := newCoreWithText(t, "x\n")
 		f := a.out.ui.(*testFront)
 		a.openURL(bad)
-		if len(f.urls) != 0 || !a.status.Err {
-			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Err)
+		if len(f.urls) != 0 || !a.status.Bad() {
+			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Bad())
 		}
 	}
 }

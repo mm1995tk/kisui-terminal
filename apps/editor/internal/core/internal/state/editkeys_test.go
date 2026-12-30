@@ -163,7 +163,7 @@ func TestEditKeysSelectRegex(t *testing.T) {
 // unsupported reports whether the status line says that no server has the
 // capability, which was asked for.
 func unsupported(a *State, capability string) bool {
-	m := a.status.Msg
+	m := a.status.Msg()
 	return dicttest.Is(m, dict.Dict.LSPUnsupported) && strings.Contains(m.String(), capability)
 }
 
@@ -177,11 +177,15 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "K", keys: []keys.Key{textKey("K")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "hoverProvider") }},
 		{name: "gd", keys: []keys.Key{textKey("gd")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "definitionProvider") }},
 		{name: "gr", keys: []keys.Key{textKey("gr")}, did: func(a *State, _ *testFront) bool { return unsupported(a, "referencesProvider") }},
-		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.NoLast) }},
-		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.LSPNoDiagnosticsInFile) }},
-		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.LSPNoDiagnosticsInFile) }},
-		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.MarkNone) }},
-		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg, dict.Dict.MarkNone) }},
+		{name: "ga", keys: []keys.Key{textKey("ga")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.NoLast) }},
+		{name: "]d", keys: []keys.Key{textKey("]d")}, did: func(a *State, _ *testFront) bool {
+			return dicttest.Is(a.status.Msg(), dict.Dict.LSPNoDiagnosticsInFile)
+		}},
+		{name: "[d", keys: []keys.Key{textKey("[d")}, did: func(a *State, _ *testFront) bool {
+			return dicttest.Is(a.status.Msg(), dict.Dict.LSPNoDiagnosticsInFile)
+		}},
+		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
+		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
 		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
 		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
 		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
@@ -299,7 +303,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 func TestEditKeysSaysOnTheStatusLine(t *testing.T) {
 	a := newCoreWithText(t, "foo\n")
 	pressKeys(a, "m", "i", "[")
-	if !dicttest.Is(a.status.Msg, dict.Dict.EditingNotFoundC) {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.EditingNotFoundC) {
 		t.Errorf("status = %+v", a.status)
 	}
 }

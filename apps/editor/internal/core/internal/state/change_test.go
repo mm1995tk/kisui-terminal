@@ -112,8 +112,8 @@ func TestQuitAfterSaving(t *testing.T) {
 		tb := a.CurText()
 		tb.Buf.SetPath(filepath.Join(file, "under-a-file.txt")) // it cannot be written there
 		a.ExecCommand(line)
-		if front.exited || !a.status.Err || !tb.dirty() {
-			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Err, tb.dirty())
+		if front.exited || !a.status.Bad() || !tb.dirty() {
+			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Bad(), tb.dirty())
 		}
 		tb.Buf.SetPath(file)
 		a.ExecCommand(line)

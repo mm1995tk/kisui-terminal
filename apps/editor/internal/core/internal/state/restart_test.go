@@ -23,7 +23,7 @@ func restarted(t *testing.T, a *State) *State {
 	a.SetFocus(a.focus)
 	a.Apply(a.Restart)
 	if !f.exited || f.left == nil {
-		t.Fatalf("it did not end: %s", a.status.Msg)
+		t.Fatalf("it did not end: %s", a.status.Msg())
 	}
 	b := newCoreAt(a.root, "")
 	resized(b, 100, 30)
@@ -139,8 +139,8 @@ func TestRestartRefuses(t *testing.T) {
 	a.Update(RestartReported{On: true})
 	a.CurText().Buf.Insert("x")
 	pressKeys(a, "space", "q", "r")
-	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg, dict.Dict.RestartUnsaved) {
-		t.Fatalf("with unsaved changes: %s", a.status.Msg)
+	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsaved) {
+		t.Fatalf("with unsaved changes: %s", a.status.Msg())
 	}
 	if a.mayDiscard() {
 		t.Error("auto-save waits after the refusal")
@@ -151,13 +151,13 @@ func TestRestartRefuses(t *testing.T) {
 	var th prdata.Thread
 	a.review.Num, a.review.Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
-	if f.exited || !dicttest.Is(a.status.Msg, dict.Dict.RestartUnsent) {
-		t.Fatalf("with a comment that is not sent: %s", a.status.Msg)
+	if f.exited || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsent) {
+		t.Fatalf("with a comment that is not sent: %s", a.status.Msg())
 	}
 	a.review.Pending = nil
 	pressKeys(a, "space", "q", "r")
 	if !f.exited || f.left == nil {
-		t.Errorf("it did not end: %s", a.status.Msg)
+		t.Errorf("it did not end: %s", a.status.Msg())
 	}
 }
 

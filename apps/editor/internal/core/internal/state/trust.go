@@ -45,7 +45,7 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 				effs = append(effs, a.loadReview()...)
 			}
 		case trust.Notice:
-			a.status.Msg, a.status.Err = o.Msg, false
+			a.status.Say(o.Msg, false)
 		}
 	}
 	return effs
@@ -54,10 +54,10 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 // useTrusted reads and starts what was left out while the folder was not
 // trusted, and says so.
 func (a *State) useTrusted(t trust.Trusted) []Effect {
-	a.status.Msg, a.status.Err = msg.S(""), false
+	a.status.Clear()
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
-	reloadMsg, reloadErr := a.status.Msg, a.status.Err
+	reloadMsg, reloadErr := a.status.Msg(), a.status.Bad()
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
 	a.search.SetDefaults(a.cfg.Search)
@@ -67,7 +67,7 @@ func (a *State) useTrusted(t trust.Trusted) []Effect {
 	case t.Err != nil:
 		a.status.Fail(t.Err)
 	case reloadErr:
-		a.status.Msg, a.status.Err = reloadMsg, true
+		a.status.Say(reloadMsg, true)
 	default:
 		a.status.Info(msg.T1(dict.Dict.TrustTrusted, t.Dir))
 	}

@@ -18,8 +18,8 @@ func TestEditKeysRemap(t *testing.T) {
 		Select: nil,
 	}
 	a.loadKeymap()
-	if !a.status.Err || a.status.Msg.IsZero() {
-		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg)
+	if !a.status.Bad() || a.status.Msg().IsZero() {
+		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
 	b := a.CurText().Buf
 	pressKeys(a, "h")
@@ -103,8 +103,8 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	if a.status.Err {
-		t.Fatalf("keymap: %v", a.status.Msg)
+	if a.status.Bad() {
+		t.Fatalf("keymap: %v", a.status.Msg())
 	}
 	a.Update(altKey("f"))
 	if !a.pal.Open {
@@ -115,7 +115,7 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 func TestHoverIsACommand(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "K")
-	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) {
 		t.Fatalf("K: %+v", a.status)
 	}
 }
@@ -148,7 +148,7 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
 	}
 	a.Update(altKey("k"))
-	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask
+	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask
 		t.Fatalf("A-k: %+v", a.status)
 	}
 }

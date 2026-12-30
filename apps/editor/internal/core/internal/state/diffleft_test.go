@@ -244,7 +244,7 @@ func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 		a.status.Clear()
 		pressKeys(a, ks...)
 		what := strings.Join(ks, " ")
-		if got := a.status.Msg.String(); !a.status.Err || got != why {
+		if got := a.status.Msg().String(); !a.status.Bad() || got != why {
 			t.Errorf("%s: the status line says %q, want %q", what, got, why)
 		}
 		if a.editKeys.Mode() != editkeys.Normal || a.pal.Open {
@@ -272,7 +272,7 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 		i := slices.IndexFunc(a.commands, func(c Command) bool { return c.Name.String() == name })
 		a.status.Clear()
 		a.Apply(func() []Effect { return a.commands[i].run(a) })
-		if got := a.status.Msg.String(); got != dict.Current().DiffReadOnlyLeft() {
+		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("%s: the status line says %q", name, got)
 		}
 	}
@@ -292,7 +292,7 @@ func TestPasteOnTheLeftSide(t *testing.T) {
 		if right.Buf.Text() != file || strings.Contains(left.Buf.Text(), "pasted") {
 			t.Fatalf("after %v: the file is %q, the left side %q", ks, right.Buf.Text(), left.Buf.Text())
 		}
-		if got := a.status.Msg.String(); got != dict.Current().DiffReadOnlyLeft() {
+		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("after %v: the status line says %q", ks, got)
 		}
 	}
@@ -307,8 +307,8 @@ func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
 		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)
 	}
-	if right.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || a.status.Err {
-		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, a.status.Msg.String())
+	if right.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || a.status.Bad() {
+		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, a.status.Msg().String())
 	}
 }
 

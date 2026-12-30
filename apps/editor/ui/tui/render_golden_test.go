@@ -223,7 +223,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		inside(a).Status.Msg = core.MsgS("保存しました")
+		inside(a).Status.Info(core.MsgS("保存しました"))
 		checkGolden(t, "status", a)
 	})
 
@@ -253,7 +253,7 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	inside(a).Status.Msg, inside(a).Status.Err = core.MsgS("失敗"), true
+	inside(a).Status.Say(core.MsgS("失敗"), true)
 
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)

@@ -29,7 +29,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 			}
 			effs = append(effs, a.searched(a.search.Replaced(o, a.replaceIn(o.Files)))...)
 		case search.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs

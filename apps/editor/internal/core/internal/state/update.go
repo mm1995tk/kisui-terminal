@@ -4,7 +4,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -104,7 +103,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 // it: what takes every key while it is open (taker), or the focused region.
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
-	a.status.Msg = msg.S("")
+	a.status.Clear()
 	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.lspUI.Sig.Close()
 	}

@@ -177,8 +177,8 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
 	cmd := a.ReloadPR()
-	if cmd == nil || a.status.Msg.String() != dict.Current().DiffFindingPR() {
-		t.Fatalf("r: msg = %s", a.status.Msg.String())
+	if cmd == nil || a.status.Msg().String() != dict.Current().DiffFindingPR() {
+		t.Fatalf("r: msg = %s", a.status.Msg().String())
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {
 		t.Fatal("r pulled")
@@ -211,8 +211,8 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if a.confirm != nil || !a.status.Err || a.status.Msg.String() != dict.Current().DiffUntrustedSwitch(7) {
-		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, a.status.Msg.String())
+	if a.confirm != nil || !a.status.Bad() || a.status.Msg().String() != dict.Current().DiffUntrustedSwitch(7) {
+		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, a.status.Msg().String())
 	}
 	if a.repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("checked out or stashed")

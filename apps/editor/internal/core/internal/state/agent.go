@@ -46,7 +46,7 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 			}
 			a.out.ui.TermPaste(o.Text)
 		case agent.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs

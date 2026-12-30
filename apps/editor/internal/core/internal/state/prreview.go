@@ -69,7 +69,7 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Resolve(root, pr, o.ID, o.Resolve)))
 			})...)
 		case review.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs

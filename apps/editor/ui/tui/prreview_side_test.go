@@ -263,13 +263,13 @@ func TestCommentFromLeftSide(t *testing.T) {
 	// base line 16 is outside the hunks
 	lt.Buf.SetCursor(15, 0, false)
 	a.core.ReviewKey("c")
-	if inside(a).Review.Composer() != nil || !inside(a).Status.Err {
-		t.Fatalf("comment outside the hunk was accepted (%s)", inside(a).Status.Msg)
+	if inside(a).Review.Composer() != nil || !inside(a).Status.Bad() {
+		t.Fatalf("comment outside the hunk was accepted (%s)", inside(a).Status.Msg())
 	}
 	lt.Buf.SetCursor(9, 0, false) // base line 10, linej (deleted)
 	keys(a, "space", "v", "c")
 	if inside(a).Review.Composer() == nil {
-		t.Fatalf("no editor: %s", inside(a).Status.Msg)
+		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
 	if title := inside(a).Review.Composer().Title.String(); !strings.Contains(title, "a.txt (左) の 10 行目") {
 		t.Errorf("title = %q", title)
@@ -327,7 +327,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	lt.Buf.Anchor, lt.Buf.Cur = &anchor, core.Pos{Row: 11, Col: 0} // lines 9..11, as Helix x selects them
 	a.core.ReviewKey("c")
 	if inside(a).Review.Composer() == nil {
-		t.Fatalf("no editor for a range: %s", inside(a).Status.Msg)
+		t.Fatalf("no editor for a range: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Ta.SetValue("range")
 	a.core.HandleComposerKey(core.Key{

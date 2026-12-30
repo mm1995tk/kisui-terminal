@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 )
 
 // The UIs hold a State, so what it is made of has no public name: they ask with its
@@ -22,6 +23,7 @@ func TestStateHidesItsFields(t *testing.T) {
 func TestPartsHideTheirFields(t *testing.T) {
 	for _, part := range []reflect.Type{
 		reflect.TypeFor[editkeys.State](),
+		reflect.TypeFor[statusline.State](),
 	} {
 		for f := range part.Fields() {
 			if f.IsExported() {

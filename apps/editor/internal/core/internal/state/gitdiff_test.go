@@ -127,7 +127,7 @@ func TestGitDiffCommand(t *testing.T) {
 		t.Error("off")
 	}
 	a.ExecCommand("gitdiff bogus")
-	if !a.status.Err {
+	if !a.status.Bad() {
 		t.Error("bogus accepted")
 	}
 }
@@ -416,8 +416,8 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 		Num:     3,
 		Refresh: true,
 		Right:   "",
-	}.Found(nil, errString("gh: offline")))); cmd == nil || a.gd.Gen == gen || !a.status.Err {
-		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.gd.Gen, a.status.Err)
+	}.Found(nil, errString("gh: offline")))); cmd == nil || a.gd.Gen == gen || !a.status.Bad() {
+		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.gd.Gen, a.status.Bad())
 	}
 }
 

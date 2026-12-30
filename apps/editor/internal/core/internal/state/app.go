@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -72,11 +73,11 @@ type State struct {
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
-	status   StatusMsg // the message of the status line
-	leaving  *YesNo    // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
-	closing  closeAsk  // what else auto-save waits for before unsaved changes are lost (quit.go)
-	follow   bool      // scroll to the cursor on next render
-	lineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
+	status   statusline.State // the message of the status line
+	leaving  *YesNo           // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
+	closing  closeAsk         // what else auto-save waits for before unsaved changes are lost (quit.go)
+	follow   bool             // scroll to the cursor on next render
+	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
@@ -193,7 +194,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},
-		status:    StatusMsg{Msg: msg.S(""), Err: false},
+		status:    statusline.State{},
 		leaving:   nil,
 		closing:   closeAsk{refused: msg.S(""), window: false, left: false},
 		follow:    false,
@@ -220,7 +221,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.status.warnConfig(a.cfg.Warnings)
+	a.status.WarnConfig(a.cfg.Warnings)
 	a.loadKeymap()
 }
 

@@ -138,7 +138,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
 	if a.review.Composer() == nil {
-		t.Fatalf("no comment editor: %q", a.status.Msg.String())
+		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
 		Code:        's',

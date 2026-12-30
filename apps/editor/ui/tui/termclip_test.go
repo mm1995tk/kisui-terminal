@@ -33,8 +33,8 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
 	}
-	if inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "3 文字") {
-		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", inside(a).Status.Msg, inside(a).Status.Err)
+	if inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), "3 文字") {
+		t.Fatalf("msg = %q (err=%v), want a notice with 3 文字", inside(a).Status.Msg(), inside(a).Status.Bad())
 	}
 }
 
@@ -44,8 +44,8 @@ func TestTerminalOSC52TooLarge(t *testing.T) {
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if inside(a).EditKeys.Register() != "keep" || !inside(a).Status.Err {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", inside(a).EditKeys.Register(), inside(a).Status.Msg, inside(a).Status.Err)
+	if inside(a).EditKeys.Register() != "keep" || !inside(a).Status.Bad() {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", inside(a).EditKeys.Register(), inside(a).Status.Msg(), inside(a).Status.Bad())
 	}
 }
 
@@ -97,8 +97,8 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(inside(a).Status.Msg.String(), "8 文字") {
-		t.Fatalf("focus = %v msg = %q", *inside(a).Focus, inside(a).Status.Msg)
+	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(inside(a).Status.Msg().String(), "8 文字") {
+		t.Fatalf("focus = %v msg = %q", *inside(a).Focus, inside(a).Status.Msg())
 	}
 	if !a.term.Selected() {
 		t.Fatal("selection should stay drawn after the release")

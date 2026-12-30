@@ -87,11 +87,11 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.HandleEvent(HoverMsg{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.CurText().Buf)})
-	if !dicttest.Is(a.status.Msg, dict.Dict.NoHover) || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.NoHover) || a.status.Bad() {
 		t.Errorf("hover: %+v", a.status)
 	}
 	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
-	if !dicttest.Is(a.status.Msg, dict.Dict.SignatureNone) || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.SignatureNone) || a.status.Bad() {
 		t.Errorf("signature: %+v", a.status)
 	}
 }
@@ -141,7 +141,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 func ask(t *testing.T, a *State, effs []Effect) []Effect {
 	t.Helper()
 	if len(effs) != 1 {
-		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg)
+		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg())
 	}
 	r, ok := effs[0].(RunLSP)
 	if !ok {
@@ -167,7 +167,7 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if a.status.Msg.String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Err {
+	if a.status.Msg().String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Bad() {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
@@ -280,8 +280,8 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		CodeDescription: nil,
 	}}}
 	pressKeys(a, "]", "d")
-	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.status.Msg.String() != "hm" || !a.follow {
-		t.Errorf("step: %+v, said %s", got, a.status.Msg)
+	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.status.Msg().String() != "hm" || !a.follow {
+		t.Errorf("step: %+v, said %s", got, a.status.Msg())
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.diagnosticPicker()
@@ -313,7 +313,7 @@ func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
 	if got := a.CurText().Buf.Text(); got != "abc" {
 		t.Fatalf("text = %q, want %q", got, "abc")
 	}
-	if a.status.Err {
-		t.Fatalf("typing reported an error: %q", a.status.Msg)
+	if a.status.Bad() {
+		t.Fatalf("typing reported an error: %q", a.status.Msg())
 	}
 }
