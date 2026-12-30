@@ -184,6 +184,9 @@ func (t *Tree) Tick(changed bool) {
 	}
 }
 
+// UseIcons draws the entries with Nerd Font icons, or with ▸ and ▾.
+func (t *Tree) UseIcons(on bool) { t.Icons = on }
+
 // RefreshIn makes the reload due in n watch ticks.
 func (t *Tree) RefreshIn(n int) { t.ticks = RefreshTicks - n }
 
@@ -196,6 +199,9 @@ func (t *Tree) Selected() *Node {
 	}
 	return t.Flat[t.Sel]
 }
+
+// SelectRow puts the cursor on row i of Flat.
+func (t *Tree) SelectRow(i int) { t.Sel = i }
 
 // Down and Up move the cursor n rows, Top and Bottom to the ends.
 func (t *Tree) Down(n int) { t.Sel = min(len(t.Flat)-1, t.Sel+n) }

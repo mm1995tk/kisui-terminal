@@ -269,7 +269,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		a.out.ui.ConfigRead(a.cfg)
 		a.commands = defaultCommands()
 		a.out.lsp.Cfg = a.cfg
-		a.explorer.Icons = a.cfg.Editor.FileIcons
+		a.explorer.UseIcons(a.cfg.Editor.FileIcons)
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.cfg.Editor.Theme; name == "" || !a.setTheme(name) {
 			a.setTheme(theme.Default().Name)

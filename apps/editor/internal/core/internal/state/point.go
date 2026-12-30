@@ -109,7 +109,7 @@ func (a *State) pointTarget(p agent.Pointer) (agent.Pointer, msg.Msg) {
 func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
 	if f := a.gd.ByAbs[p.Path]; a.gd.On && f != nil {
-		a.gd.Left = false // the changed side, where the lines are
+		_, _ = a.gd.Cross(f, false) // the changed side, where the lines are
 	}
 	if !a.OpenFile(p.Path) {
 		return nil, msg.T(dict.Dict.ControlCantOpen).Add(rel)

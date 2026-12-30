@@ -81,6 +81,9 @@ func (s *State) Pick(title msg.Msg, rows []Item) {
 	s.open(msg.T(dict.Dict.PaletteFilter), "")
 }
 
+// PickAlsoWith has keys pick a row of the list that is open, as Enter does.
+func (s *State) PickAlsoWith(keys ...string) { s.PickKeys = keys }
+
 // PickLive is Pick for a list that something else filters: it starts empty, and
 // each change of the query is a Typed, which Relist answers.
 func (s *State) PickLive(title msg.Msg) {

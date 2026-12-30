@@ -7,6 +7,7 @@
 //     never &T{...}.
 //   - A struct made in a function gets its fields in its literal: after
 //     var x T, x := T{...} or x := new(T), no x.F = ... follows.
+//   - What a feature holds is changed by the feature only (held.go).
 package stylecheck
 
 import (
@@ -114,9 +115,12 @@ func Check(dir string) ([]Finding, error) {
 			if files[0] == firstOf(p.XTestGoFiles) {
 				path += "_test"
 			}
-			conf.Check(path, fset, syntax, info)
+			pkg, _ := conf.Check(path, fset, syntax, info)
 			for _, af := range syntax {
 				found = append(found, checkFile(fset, af, info)...)
+				if !strings.HasSuffix(fset.Position(af.Pos()).Filename, "_test.go") {
+					found = append(found, checkHeld(fset, af, pkg, info)...)
+				}
 			}
 		}
 	}

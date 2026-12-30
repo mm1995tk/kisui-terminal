@@ -69,6 +69,13 @@ func (p *Preview) ShowText() {
 	}
 }
 
+// Restore shows the preview in mode, as it was when the editor was left.
+func (p *Preview) Restore(mode PreviewMode) { p.Mode = mode }
+
+// ScrollTo puts row row of the rendered document at the top, and leaves the cursor
+// of the buffer where it is.
+func (p *Preview) ScrollTo(row int) { p.Top = max(0, row) }
+
 // Scroll moves the preview by rows of the rendered document, and leaves the
 // cursor of the buffer where it is.
 func (p *Preview) Scroll(rows int) {
