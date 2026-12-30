@@ -274,6 +274,14 @@
   /* キーを向けている Pane の影。まわりを青く光らせる。ぼけた端が、Window の端（--window-edge）で切れない広さにする */
   --shadow-pane-focus:
     0 0 0 2px rgb(88 166 255 / 40%), 0 1px 4px rgb(0 0 0 / 28%);
+  /* 並びの上に浮かせた Pane の影。下の Pane から離れて見えるように、大きくぼかす */
+  --shadow-pane-float:
+    0 0 0 0.5px var(--glass-edge-out), 0 18px 48px rgb(0 0 0 / 50%),
+    0 4px 12px rgb(0 0 0 / 35%);
+  /* 並びの上に浮かせた、キーを向けている Pane の影 */
+  --shadow-pane-float-focus:
+    0 0 0 2px rgb(88 166 255 / 40%), 0 18px 48px rgb(0 0 0 / 50%),
+    0 4px 12px rgb(0 0 0 / 35%);
   /* キーを向けている Pane の縁の線（Focus frame） */
   --pane-focus-line: var(--gh-accent-text);
   /* Pane の上の縁の、細い光 */

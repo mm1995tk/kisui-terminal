@@ -104,6 +104,7 @@ function BrowserTabView(
     if (s.view === "opening")
       return T("browser.opening", { url: props.tab.url });
     if (s.view === "failed") return T("browser.failed", { url: props.tab.url });
+    if (s.hiddenBy === "under") return T("browser.underFloat");
     return s.hiddenBy === "covered" ? T("browser.hidden") : "";
   };
   /** ページの後ろに塗る、ページの地の色。ここに案内を出している間は塗らない */

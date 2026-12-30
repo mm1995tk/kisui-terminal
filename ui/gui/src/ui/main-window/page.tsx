@@ -311,7 +311,7 @@ function MainWindow(props: {
   // 右の欄の配置（隠している間は 1 つだけ出るので、分けていないものとする）
   const termLayout = () => {
     const t = tabPanes.shown();
-    if (t?.mixed) return t.zoomed ? undefined : t.tree;
+    if (t?.mixed || t?.float) return t.zoomed ? undefined : t.tree;
     return terminals.zoomed() ? undefined : terminals.termLayout();
   };
   const resize = createPaneResize({

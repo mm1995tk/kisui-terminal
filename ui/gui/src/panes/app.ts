@@ -54,8 +54,22 @@ export interface PaneView {
   focusRef(focus: (() => void) | undefined): void;
   /** 最初の画面が出た（drawsLater の Pane だけが呼ぶ） */
   onDrawn(): void;
+  /**
+   * 並びの上に浮かせている間だけある、その操作。Tab を切り替えて残している間・見せずに描いておく間もある（帯が消えて中身の
+   * 大きさが変わらないように。押しても何もしない）。ある間は、要素に data-float を付け、上の端に、つかんで動かす帯と隠すボタンを出す
+   * （ui/modules/pane-head/PaneHead.tsx）。浮かせない画面では渡さない
+   */
+  float?(): PaneFloat | undefined;
   /** サイドバーに出す口。サイドバーの無い画面では undefined（App は、同じものを Pane の中に描く） */
   readonly sidebar?: PaneSidebar;
+}
+
+/** 浮かせた Pane の操作。 */
+export interface PaneFloat {
+  /** 帯を押した（pointerdown）。帯の中のボタンや入力欄を押したときは、つかまない */
+  grab(e: PointerEvent): void;
+  /** 右端に隠す */
+  hide(): void;
 }
 
 /**

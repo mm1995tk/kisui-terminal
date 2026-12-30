@@ -2,6 +2,11 @@
 // Pane の種類ごとの操作（DB の Run）も、同じ帯に出す。出すものが無いターミナルでは、呼ぶ側が帯ごと出さない（ui/modules/apps/ProgramPane.tsx）。
 import { children, Show, type JSX } from "solid-js";
 
+import type { PaneFloat } from "../../../panes/app.ts";
+import { leaderKeyName } from "../../../features/commands/commands.ts";
+import { IS_MAC } from "../../../features/commands/guiKeys.ts";
+import { T } from "../../../i18n/index.ts";
+import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import { ProxyMark } from "./ProxyMark.tsx";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import { glassBarRef } from "#ui-kit/components/glass/glassBars.ts";
@@ -43,8 +48,10 @@ export function PaneHead(props: {
   body?: JSX.Element;
   /** 通信を記録しているか（プロキシに通している） */
   proxied?: boolean;
-  /** 場所ごと消すか */
+  /** 場所ごと消すか。浮かせている間は、つかむ所が要るので消さない */
   hidden?: boolean;
+  /** 浮かせている間の操作（PaneView の float）。帯をつかんで動かし、右の端に、隠すボタンを出す */
+  float?: PaneFloat;
   /** 右の端に出すもの（印・ボタン） */
   children?: JSX.Element;
 }): JSX.Element {
@@ -53,12 +60,17 @@ export function PaneHead(props: {
     <div
       class="pane-head"
       ref={glassBarRef}
-      hidden={props.hidden}
+      hidden={props.hidden && !props.float}
+      data-grab={props.float ? "" : undefined}
+      onPointerDown={(e) => props.float?.grab(e)}
       {...glass("bar")}
       style={
         props.machine ? { "--machine-color": props.machine.color } : undefined
       }
     >
+      <Show when={props.float}>
+        <span class="pane-head-grip" aria-hidden="true" />
+      </Show>
       <Show when={props.machine}>{(m) => <MachineMark machine={m()} />}</Show>
       <Show
         when={props.appRef}
@@ -81,6 +93,25 @@ export function PaneHead(props: {
         <ProxyMark />
       </Show>
       {props.children}
+      <Show when={props.float}>
+        {(float) => (
+          <button
+            type="button"
+            class="pane-head-hide"
+            tabIndex={-1}
+            // キーは、隠したあとに向く Pane に任せる
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onClick={() => float().hide()}
+          >
+            {T("button.hideFloat")}
+            <Kbd>{leaderKeyName(IS_MAC)}</Kbd>
+            <Kbd>f</Kbd>
+          </button>
+        )}
+      </Show>
     </div>
   );
 }

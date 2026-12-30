@@ -23,6 +23,8 @@ export type PanesDialogKey =
   | { kind: "leave" }
   /** 選んでいるペインを、その向きの隣と入れ替える */
   | { kind: "swap"; dir: Direction }
+  /** 選んでいるペインを浮かせる・浮いているなら元の並びに戻す */
+  | { kind: "float" }
   /** 選んでいるペインを閉じる */
   | { kind: "close" }
   /** フォーカスしているペインだけを出す・全部を戻す */
@@ -79,6 +81,8 @@ export function panesDialogKey(e: KeyLike): PanesDialogKey | null {
       return { kind: "split" };
     case "o":
       return { kind: "leave" };
+    case "f":
+      return { kind: "float" };
     case "x":
       return { kind: "close" };
     case "z":
@@ -138,6 +142,8 @@ export interface PanesDialogState {
   kinds: readonly What[];
   /** 選んでいるペインを、自分だけのタブに出せるか */
   canLeave: boolean;
+  /** 選んでいるペインに f が効くか。float は浮かせる、dock は元の並びに戻す */
+  float?: "float" | "dock";
   /** ペインを出せない間か */
   empty: boolean;
   /** 選んでいるペインに、入れ替えられる隣があるか */
@@ -203,6 +209,7 @@ export function panesDialogFooter(s: PanesDialogState): FooterRow[] {
         ...on(live, item("s", "termWindow.keys.split")),
         ...on(live && s.swappable, item("H J K L", "termWindow.keys.swap")),
         ...on(live && s.canLeave, item("o", "termWindow.keys.leave")),
+        ...(live && s.float ? [item("f", `termWindow.keys.${s.float}`)] : []),
         ...on(live, item("x", "termWindow.keys.close")),
       ],
     },

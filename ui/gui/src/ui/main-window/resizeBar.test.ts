@@ -10,6 +10,7 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
   const panes: ResizeBarState = {
     scope: "panes",
     canPick: false,
+    float: false,
     picked: false,
     tabsShown: false,
   };

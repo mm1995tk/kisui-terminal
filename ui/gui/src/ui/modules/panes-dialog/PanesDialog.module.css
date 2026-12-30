@@ -55,6 +55,13 @@
   color: var(--card-muted);
 }
 
+/* 浮いているペイン：ほかのペインの上に、影を付けて重ねる */
+.cell[data-floating] {
+  z-index: 1;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
 .name {
   max-width: 100%;
   overflow: hidden;
