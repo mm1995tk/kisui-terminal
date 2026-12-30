@@ -29,12 +29,9 @@ func (a *State) hover(t *Tab) []Effect {
 	})
 }
 
-// hoverBlocked reports whether something that owns the keys is open (palette,
-// project search, context menu, command line, find box, resize mode, agent proposal), so
-// a popup must not appear over it.
-func (a *State) hoverBlocked() bool {
-	return a.agent.Context != nil || a.overlayOpen() || a.cmd.Open || a.finding() || a.InResizeMode() || a.proposals.Len() > 0 || a.review.Composing() || a.yesNo() != nil
-}
+// hoverBlocked reports whether something that owns the keys is open, so a popup must
+// not appear over it.
+func (a *State) hoverBlocked() bool { return a.leaving != nil || a.takerInside() != takerNone }
 
 // DragHover is the pointer, whose press began on the text of the hover popup
 // (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
