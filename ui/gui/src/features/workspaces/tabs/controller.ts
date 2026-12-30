@@ -705,18 +705,20 @@ export function createTabs(deps: {
           const to = deps.workspaces.switchingTo();
           if (g.tabs.some((r) => refKey(r) === to)) continue;
           const back = contentAfter(was, g.tabs, key!);
-          if (back && shownKeyOf(g) !== refKey(back)) {
-            if (back.kind === "term") {
-              setGws((x) => setActiveTerm(x, back.target, back.ws));
-              shownPages.show(g.id, null);
-            } else shownPages.show(g.id, back);
-          }
+          if (back && shownKeyOf(g) !== refKey(back)) putShown(g.id, back);
           if (back && untrack(currentGws)?.id === g.id) focusTerminal();
         }
       },
       { defer: true },
     ),
   );
+  /** ワークスペース gid で出すものを、中身 ref に替える。そこへは移らず、キーも動かさない（移るのは activateTab）。 */
+  function putShown(gid: string, ref: TabRef) {
+    if (ref.kind === "term") {
+      setGws((x) => setActiveTerm(x, ref.target, ref.ws));
+      shownPages.show(gid, null);
+    } else shownPages.show(gid, ref);
+  }
   /** ワークスペース g が出しているタブの key（model.ts の shownTabKey）。 */
   function shownKeyOf(g: Gws): string | undefined {
     return untrack(() => shownPages.keyOf(g));
@@ -736,10 +738,7 @@ export function createTabs(deps: {
       activateTab(gid, ref);
       return;
     }
-    if (ref.kind === "term") {
-      setGws((x) => setActiveTerm(x, ref.target, ref.ws));
-      shownPages.show(gid, null);
-    } else shownPages.show(gid, ref);
+    putShown(gid, ref);
   }
 
   /** newTerminalTabAt・newCommandTabAt の共通の部分。 */
