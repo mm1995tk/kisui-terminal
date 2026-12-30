@@ -24,7 +24,7 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	a.focus = FocusEditor
+	a.SetFocus(FocusEditor)
 	text := ""
 	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode() == editkeys.Insert {
 		text = t.Buf.SelectedText()
@@ -247,7 +247,7 @@ func (a *State) pressFind(list, row int) []Effect {
 	if !a.find.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return nil
 	}
-	a.focus = FocusEditor
+	a.SetFocus(FocusEditor)
 	key := lists[list][row].Key
 	return a.onSide(func(*Tab) []Effect {
 		if a.findTab() == nil {

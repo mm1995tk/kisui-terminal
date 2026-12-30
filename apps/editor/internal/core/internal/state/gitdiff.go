@@ -46,7 +46,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.Closed:
 			a.review.CloseCard()
 			if a.focus == FocusChanges {
-				a.focus = FocusExplorer
+				a.SetFocus(FocusExplorer)
 			}
 			a.follow = true
 		case gitdiff.Crossed:

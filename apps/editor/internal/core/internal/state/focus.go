@@ -10,7 +10,8 @@ const (
 	FocusChanges // the CHANGES list in diff mode
 )
 
-// SetFocus moves the keys to f (always the editor in single-file mode).
+// SetFocus moves the keys to f (always the editor in single-file mode). After
+// the start nothing else moves them, so that the `?` list closes with them.
 func (a *State) SetFocus(f Focus) []Effect {
 	if a.single {
 		f = FocusEditor
