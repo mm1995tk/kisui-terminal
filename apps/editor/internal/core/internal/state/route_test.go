@@ -1,0 +1,139 @@
+package state
+
+import (
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+)
+
+// takes is something that takes every key while it is open.
+type takes struct {
+	name  string
+	open  func(a *State)
+	shown func(a *State) bool
+	typed func(a *State) string // the text typed into it; nil when it takes none
+}
+
+// takers is all of them, the one that has the keys first when all are open.
+func takers() []takes {
+	question := func() *YesNo {
+		q := YesNo{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), yes: nothing, no: nothing, discards: false}
+		return &q
+	}
+	return []takes{
+		{
+			name:  "the question before quitting",
+			open:  func(a *State) { a.leaving = question() },
+			shown: func(a *State) bool { return a.leaving != nil },
+			typed: nil,
+		},
+		{
+			name:  "the trust of the folder",
+			open:  func(a *State) { q := trust.Ask{Sel: trust.ChoiceNot, Reason: trust.OnPR}; a.trust.Ask = &q },
+			shown: func(a *State) bool { return a.trust.Ask != nil },
+			typed: nil,
+		},
+		{
+			name:  "the project search",
+			open:  func(a *State) { a.OpenSearch(search.FQuery) },
+			shown: func(a *State) bool { return a.search.Open },
+			typed: func(a *State) string { return a.search.In[search.FQuery].Value() },
+		},
+		{
+			name:  "the palette",
+			open:  func(a *State) { a.pal.Show(a.root, "") },
+			shown: func(a *State) bool { return a.pal.Open },
+			typed: func(a *State) string { return a.pal.Input.Value() },
+		},
+		{
+			name: "the comment editor",
+			open: func(a *State) {
+				a.review.Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
+			},
+			shown: func(a *State) bool { return a.review.Composing() },
+			typed: func(a *State) string { return a.review.Composer().Ta.Value() },
+		},
+		{
+			name:  "a question",
+			open:  func(a *State) { a.confirm = question() },
+			shown: func(a *State) bool { return a.confirm != nil },
+			typed: nil,
+		},
+		{
+			name: "the change an agent asks to make",
+			open: func(a *State) {
+				a.propose("x", a.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
+			},
+			shown: func(a *State) bool { return a.proposals.Len() > 0 },
+			typed: nil,
+		},
+		{
+			name:  "the context for the agent",
+			open:  func(a *State) { a.agent.OfferContext("context") },
+			shown: func(a *State) bool { return a.agent.Context != nil },
+			typed: nil,
+		},
+		{
+			name:  "the command line",
+			open:  func(a *State) { a.openCmdLine("#") },
+			shown: func(a *State) bool { return a.cmd.Open },
+			typed: func(a *State) string { return a.cmd.input.Value() },
+		},
+		{
+			name:  "the find box",
+			open:  func(a *State) { a.OpenFind(a.Cur(), false) },
+			shown: func(a *State) bool { return a.find.Open },
+			typed: func(a *State) string { return a.find.Input.Value() },
+		},
+		{
+			name:  "the resize mode",
+			open:  func(a *State) { a.StartResize() },
+			shown: func(a *State) bool { return a.InResizeMode() },
+			typed: nil,
+		},
+	}
+}
+
+// Of two things open together, which can be opened in either order, the one before
+// the other takes the paste and the key, once, and the other and the text under them
+// stay as they are.
+func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
+	all := takers()
+	for i, first := range all {
+		for _, second := range all[i+1:] {
+			for _, swapped := range []bool{false, true} {
+				a := newFindCore(t, "one\ntwo\n")
+				pressKeys(a, "i") // a key or a paste that gets through is typed
+				if swapped {
+					first.open(a)
+					second.open(a)
+				} else {
+					second.open(a)
+					first.open(a)
+				}
+				if !first.shown(a) || !second.shown(a) {
+					t.Fatalf("setup: %s and %s are not both open", first.name, second.name)
+				}
+				a.HandlePaste(keys.Paste{Content: "p"})
+				if first.typed != nil && first.typed(a) != "p" {
+					t.Errorf("%s over %s: it has %q after a paste", first.name, second.name, first.typed(a))
+				}
+				if second.typed != nil && second.typed(a) != "" {
+					t.Errorf("%s over %s: the paste went to the second: %q", first.name, second.name, second.typed(a))
+				}
+				a.HandleKey(textKey("esc"))
+				if first.shown(a) || !second.shown(a) {
+					t.Errorf("%s over %s: after Esc, open: %v and %v; want only the second", first.name, second.name, first.shown(a), second.shown(a))
+				}
+				if got := a.CurText().Buf.Text(); got != "one\ntwo\n" {
+					t.Errorf("%s over %s: the text is %q", first.name, second.name, got)
+				}
+			}
+		}
+	}
+}

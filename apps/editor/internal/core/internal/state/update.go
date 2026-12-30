@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -102,8 +101,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 
 // HandleKey is the entry for every key press: it closes what a key closes (the
 // pointer's popups, the signature help) and hands the key to whatever takes
-// it: an open overlay, the command line, the resize mode, or the focused
-// region.
+// it: what takes every key while it is open (taker), or the focused region.
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	a.status.Msg = msg.S("")
@@ -125,45 +123,8 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.embedded != nil && a.fieldKey(in) {
 		return nil
 	}
-	if a.leaving != nil {
-		return a.handleConfirmKey(key)
-	}
-	if a.trust.Ask != nil {
-		return a.handleTrustKey(key)
-	}
-	if a.search.Open {
-		return a.HandleSearchKey(in)
-	}
-	if a.pal.Open {
-		return a.paletteInput(in)
-	}
-	if a.review.Composing() {
-		return a.HandleComposerKey(in)
-	}
-	if a.confirm != nil {
-		return a.handleConfirmKey(key)
-	}
-	if a.proposals.Len() > 0 {
-		return a.handleProposalKey(in)
-	}
-	if a.agent.Context != nil {
-		return a.HandleContextKey(in)
-	}
-	if a.cmd.Open {
-		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) })
-	}
-	if a.finding() {
-		return a.onSide(func(*Tab) []Effect { return a.handleFindKey(in) })
-	}
-	if a.InResizeMode() {
-		if ResizeExitKey(key) {
-			a.layout.ResizeMode = false
-			a.status.Clear()
-		} else {
-			a.status.Info(msg.T(dict.Dict.ResizeHint))
-		}
-		a.out.ui.ResizeKey(key)
-		return nil
+	if effs, handled := a.keyTo(a.taker(), in); handled {
+		return effs
 	}
 	if a.review.CardTakesKeys() {
 		if cmd, handled := a.handleCardKey(in); handled {
