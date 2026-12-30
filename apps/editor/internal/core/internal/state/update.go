@@ -115,9 +115,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		// focus, and the key goes on to it.
 		a.lspUI.Hover.Close()
 	}
-	if c := a.review.Card; c != nil && c.ByPointer {
-		a.review.CloseCard() // the same for a comment card the pointer opened
-	}
+	a.review.ClosePointerCard() // the same for a comment card the pointer opened
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
@@ -139,7 +137,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.pal.Open {
 		return a.paletteInput(in)
 	}
-	if a.review.Composer != nil {
+	if a.review.Composing() {
 		return a.HandleComposerKey(in)
 	}
 	if a.confirm != nil {
@@ -167,7 +165,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		a.out.ui.ResizeKey(key)
 		return nil
 	}
-	if a.review.Card != nil {
+	if a.review.CardTakesKeys() {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}

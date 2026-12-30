@@ -76,17 +76,17 @@ func TestCommentOnLines(t *testing.T) {
 	// far from the change: GitHub would refuse it
 	b.Cur = core.Pos{Row: 0, Col: 0}
 	a.core.ReviewKey("c")
-	if inside(a).Review.Composer != nil || !inside(a).Status.Err {
+	if inside(a).Review.Composer() != nil || !inside(a).Status.Err {
 		t.Fatal("comment outside the hunk was accepted")
 	}
 	// lines 9..11 selected (Helix x on 9, then extended)
 	anchor := core.Pos{Row: 8, Col: 0}
 	b.Anchor, b.Cur = &anchor, core.Pos{Row: 11, Col: 0}
 	a.core.ReviewKey("c")
-	if inside(a).Review.Composer == nil {
+	if inside(a).Review.Composer() == nil {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg)
 	}
-	inside(a).Review.Composer.Ta.InsertString("前置き")
+	inside(a).Review.Composer().Ta.InsertString("前置き")
 	a.core.HandleComposerKey(core.Key{
 		Code:        's',
 		Mod:         core.ModCtrl,
@@ -95,10 +95,10 @@ func TestCommentOnLines(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if v := inside(a).Review.Composer.Ta.Value(); !strings.HasPrefix(v, "前置き\n```suggestion\nlinei\nchanged\nlinek\n```") {
+	if v := inside(a).Review.Composer().Ta.Value(); !strings.HasPrefix(v, "前置き\n```suggestion\nlinei\nchanged\nlinek\n```") {
 		t.Errorf("suggestion block: %q", v)
 	}
-	inside(a).Review.Composer.Ta.SetValue("見てください")
+	inside(a).Review.Composer().Ta.SetValue("見てください")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -107,7 +107,7 @@ func TestCommentOnLines(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if inside(a).Review.Composer != nil || len(inside(a).Review.Pending) != 1 {
+	if inside(a).Review.Composer() != nil || len(inside(a).Review.Pending) != 1 {
 		t.Fatal("comment not added")
 	}
 	th := inside(a).Review.Pending[0]
@@ -120,7 +120,7 @@ func TestCommentOnLines(t *testing.T) {
 	// the marker shows on the last line, and Space v t opens the card
 	b.Anchor, b.Cur = nil, core.Pos{Row: 10, Col: 0}
 	a.core.ReviewKey("t")
-	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread != th {
+	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread != th {
 		t.Fatal("card not opened")
 	}
 	if !strings.Contains(ansi.Strip(a.render()), "見てください") {
@@ -128,7 +128,7 @@ func TestCommentOnLines(t *testing.T) {
 	}
 	// x deletes a comment that was not sent
 	a.core.HandleKey(textKey("x"))
-	if inside(a).Review.Card != nil || len(inside(a).Review.Pending) != 0 {
+	if inside(a).Review.Card() != nil || len(inside(a).Review.Pending) != 0 {
 		t.Error("x did not delete the pending comment")
 	}
 }
@@ -145,10 +145,10 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Fatalf("pending=%q", inside(a).EditKeys.Pending)
 	}
 	press(a, "C")
-	if inside(a).Review.Composer == nil || !strings.Contains(inside(a).Review.Composer.Title.String(), "Comment on the file: a.txt") {
+	if inside(a).Review.Composer() == nil || !strings.Contains(inside(a).Review.Composer().Title.String(), "Comment on the file: a.txt") {
 		t.Fatal("Space v C did not open the editor")
 	}
-	inside(a).Review.Composer.Ta.SetValue("全体")
+	inside(a).Review.Composer().Ta.SetValue("全体")
 	a.core.HandleKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -186,13 +186,7 @@ func TestApplySuggestion(t *testing.T) {
 	}
 	th := &thread
 	inside(a).Review.Threads = []*core.PrThread{th}
-	prCard := core.PrCard{
-		Thread:    th,
-		Path:      "a.txt",
-		ByPointer: false,
-		OnMark:    false,
-	}
-	inside(a).Review.Card = &prCard
+	inside(a).Review.OpenCard(th, "a.txt")
 	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
 		t.Error("hint lacks s")
 	}
@@ -201,18 +195,12 @@ func TestApplySuggestion(t *testing.T) {
 	if !strings.Contains(string(data), "linei\nfixed\nlinel\n") {
 		t.Errorf("file = %q", data)
 	}
-	if inside(a).Review.Card != nil {
+	if inside(a).Review.Card() != nil {
 		t.Error("card still open")
 	}
 	// the file now differs from the pull request: no more suggestions
 	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
-	prCard2 := core.PrCard{
-		Thread:    th,
-		Path:      "a.txt",
-		ByPointer: false,
-		OnMark:    false,
-	}
-	inside(a).Review.Card = &prCard2
+	inside(a).Review.OpenCard(th, "a.txt")
 	a.core.HandleKey(textKey("s"))
 	if !inside(a).Status.Err {
 		t.Error("suggestion applied to a stale file")
@@ -250,7 +238,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card == nil || inside(a).Review.Card.Thread != th {
+	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread != th {
 		t.Fatal("click on the marker did not open the card")
 	}
 	a.HandleMouse(a.locate(g.RightX+30, g.Top, mouse.Event{
@@ -264,7 +252,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card != nil {
+	if inside(a).Review.Card() != nil {
 		t.Error("click elsewhere did not close the card")
 	}
 }
@@ -370,7 +358,7 @@ func TestSyncWith(t *testing.T) {
 func TestComposerNewlineAndPreview(t *testing.T) {
 	a, _ := prApp(t)
 	inside(a).Review.Compose(core.MsgS("t"), "", nil, nil)
-	inside(a).Review.Composer.Ta.InsertString("# 見出し")
+	inside(a).Review.Composer().Ta.InsertString("# 見出し")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
@@ -379,7 +367,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	inside(a).Review.Composer.Ta.InsertString("本文")
+	inside(a).Review.Composer().Ta.InsertString("本文")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModShift,
@@ -388,10 +376,10 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if v := inside(a).Review.Composer.Ta.Value(); v != "# 見出し\n本文\n" {
+	if v := inside(a).Review.Composer().Ta.Value(); v != "# 見出し\n本文\n" {
 		t.Errorf("value %q", v)
 	}
-	if inside(a).Review.Composer == nil {
+	if inside(a).Review.Composer() == nil {
 		t.Fatal("Enter sent the comment")
 	}
 	view := ansi.Strip(a.render())
@@ -521,13 +509,13 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card == nil || !inside(a).Review.Card.ByPointer {
+	if inside(a).Review.Card() == nil || !inside(a).Review.PointerCard() {
 		t.Fatal("resting on the marker did not show the card")
 	}
 	// a key closes it and goes to the editor: x selects the line, nothing is sent
 	cmd := a.core.HandleKey(textKey("x"))
-	if inside(a).Review.Card != nil || cmd != nil {
-		t.Errorf("x went to the card: card=%v cmd=%v", inside(a).Review.Card != nil, cmd != nil)
+	if inside(a).Review.Card() != nil || cmd != nil {
+		t.Errorf("x went to the card: card=%v cmd=%v", inside(a).Review.Card() != nil, cmd != nil)
 	}
 	if _, _, ok := a.core.CurText().Buf.Selection(); !ok {
 		t.Error("x did not reach the editor")
@@ -555,7 +543,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card != nil {
+	if inside(a).Review.Card() != nil {
 		t.Error("card stayed after the pointer left")
 	}
 	// without mouse hover, resting opens nothing
@@ -571,7 +559,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card != nil {
+	if inside(a).Review.Card() != nil {
 		t.Error("card opened with mouse hover off")
 	}
 }
@@ -660,10 +648,10 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	}
 	tb.Buf.Anchor, tb.Buf.Cur = nil, core.Pos{Row: 1, Col: 0}
 	a.core.ReviewKey("c")
-	if inside(a).Review.Composer == nil {
+	if inside(a).Review.Composer() == nil {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg)
 	}
-	inside(a).Review.Composer.Ta.SetValue("新規ファイルへ")
+	inside(a).Review.Composer().Ta.SetValue("新規ファイルへ")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -776,7 +764,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	if row := input(); !strings.Contains(row, caret(string([]rune(dict.Current().ReviewMarkdownOK())[0]))) {
 		t.Errorf("no caret on the placeholder: %q", row)
 	}
-	inside(a).Review.Composer.Ta.InsertString("日本語")
+	inside(a).Review.Composer().Ta.InsertString("日本語")
 	if row := input(); !strings.Contains(row, caret(" ")) || !strings.HasPrefix(ansi.Strip(row), "│ 日本語 ") {
 		t.Errorf("no caret after the text: %q", row)
 	}

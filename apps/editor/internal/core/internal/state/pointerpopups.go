@@ -120,7 +120,7 @@ func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
 		a.lspUI.Hover.DropSel()
 		switch {
-		case a.review.Card == nil:
+		case a.review.Card() == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				a.ScrollPopup(view.PopupCard, act.Wheel)

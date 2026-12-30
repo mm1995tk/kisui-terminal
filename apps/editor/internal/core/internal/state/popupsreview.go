@@ -15,11 +15,11 @@ import (
 // comment editor its width.
 func (a *State) fitReview(r PaneRoom) {
 	if cols, maxH, ok := review.Size(r.Width, r.Rows); ok && a.CardOpen() {
-		c := a.review.Card
+		c := a.review.Card()
 		c.Fit(len(a.cardDoc(c, cols).Lines), maxH)
 	}
 	if a.Composing() {
-		ta := a.review.Composer.Ta
+		ta := a.review.Composer().Ta
 		cols, _ := a.composerSize(r, ta)
 		ta.SetWidth(cols)
 	}
@@ -36,7 +36,7 @@ func (a *State) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !ok {
 		return p, false
 	}
-	c := a.review.Card
+	c := a.review.Card()
 	doc := a.cardDoc(c, cols)
 	top, rows := c.InView(len(doc.Lines), maxH)
 	lines := doc.Lines[top : top+rows]
@@ -55,7 +55,7 @@ func (a *State) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 // cardAt is where the review card c hangs.
 func (a *State) cardAt(c *review.Card) view.Anchor {
 	if t := a.CurText(); t != nil && t.Path() != "" && a.RepoPath(t.Path()) == c.Path {
-		if at, ok := a.markAt(t, c.Thread); ok && c.OnMark {
+		if at, ok := a.markAt(t, c.Thread); ok && c.OnMark() {
 			return at
 		}
 		if a.CursorOnThread(t, c.Thread) {
@@ -88,7 +88,7 @@ func (a *State) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !a.Composing() {
 		return p, false
 	}
-	c := a.review.Composer
+	c := a.review.Composer()
 	cols, rows := a.composerSize(r, c.Ta)
 	var body []view.View
 	if rows > 0 {

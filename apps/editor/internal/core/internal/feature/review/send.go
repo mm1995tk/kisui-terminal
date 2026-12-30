@@ -95,8 +95,8 @@ func (s *State) TakeSent(m Sent, shown *prdata.Info) []Outcome {
 		}
 		s.Pending = keep
 	}
-	if s.Card != nil && s.Card.Thread.Pending {
-		s.Card = nil
+	if s.card != nil && s.card.Thread.Pending {
+		s.card = nil
 	}
 	out := said(m.Done)
 	if shown == nil || shown.Number != m.Num {

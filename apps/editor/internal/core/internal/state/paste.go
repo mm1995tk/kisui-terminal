@@ -23,8 +23,8 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 		return a.searchInput(in)
 	case a.pal.Open:
 		return a.paletteInput(in)
-	case a.review.Composer != nil:
-		a.review.Composer.Ta.InsertString(in.Content)
+	case a.review.Composing():
+		a.review.Paste(in.Content)
 		return nil
 	case a.confirm != nil:
 		return nil
