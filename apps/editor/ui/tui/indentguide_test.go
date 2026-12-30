@@ -248,7 +248,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	g.H = 1
-	tb.Buf.ScrollRow, dv.SubRow, dv.Sub = 1, 1, 1 // one row below "    a()"
+	dv.SetTop(tb.Buf, dv.NewRow(1)+1, g.H) // one row below "    a()"
 	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
 	if !ln.HasMark(core.MarkDeleted) {
 		t.Fatalf("the view does not start at the deleted line: %+v", ln)

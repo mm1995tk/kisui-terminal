@@ -76,7 +76,7 @@ func TestCycleSides(t *testing.T) {
 		t.Error("the file's own buffer changed")
 	}
 	dv := a.DiffFor(h)
-	if dv == nil || dv.Rows[dv.NewIdx[9]].Changed != true || dv.Rows[dv.NewIdx[0]].Changed {
+	if dv == nil || dv.Rows[dv.NewRow(9)].Changed != true || dv.Rows[dv.NewRow(0)].Changed {
 		t.Error("the diff of HEAD does not mark line 10 alone")
 	}
 

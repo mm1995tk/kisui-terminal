@@ -67,8 +67,8 @@ func (a *State) fitPopups(r Room) {
 // of t shows.
 func (a *State) textAt(t *Tab, p buffer.Pos) view.AtText {
 	row := p.Row + a.under(t).In(0, p.Row)
-	if dv := a.DiffOf(t); dv != nil && len(dv.NewIdx) > 0 {
-		row = dv.NewIdx[min(p.Row, len(dv.NewIdx)-1)]
+	if dv := a.DiffOf(t); dv != nil {
+		row = dv.NewRow(p.Row)
 	}
 	return view.AtText{ID: t.Path(), Row: row, Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
 }
@@ -77,12 +77,12 @@ func (a *State) textAt(t *Tab, p buffer.Pos) view.AtText {
 // of the base while it is on the left side of a diff.
 func (a *State) CursorAt(t *Tab) view.AtText {
 	lt, dv := a.DiffLeft(t), a.DiffOf(t)
-	if lt == nil || dv == nil || len(dv.OldIdx) == 0 {
+	if lt == nil || dv == nil || len(dv.Old) == 0 {
 		return a.textAt(t, t.Buf.Cur)
 	}
 	cur := lt.Buf.Cur
 	return view.AtText{
-		ID: basePaneID(t.Path()), Row: dv.OldIdx[min(cur.Row, len(dv.OldIdx)-1)], Rows: 1,
+		ID: basePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
 		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
 	}
 }

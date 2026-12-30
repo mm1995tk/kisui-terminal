@@ -43,10 +43,7 @@ func newLeftTab(dv *DiffView, t *Tab) *Tab {
 	l := NewTab(buffer.NewReadOnly(t.Buf.Path, strings.Join(dv.Old, "\n")))
 	l.leftOf = t
 	l.Buf.UseTabs = t.Buf.UseTabs
-	if len(dv.NewIdx) > 0 {
-		r := dv.NewIdx[min(t.Buf.Cur.Row, len(dv.NewIdx)-1)]
-		l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(r), Col: 0})
-	}
+	l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(dv.NewRow(t.Buf.Cur.Row)), Col: 0})
 	return l
 }
 
@@ -96,8 +93,8 @@ func (a *State) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 	if l.Buf.ScrollCol != col { // otherwise the key may have scrolled the file (to a mark)
 		t.Buf.ScrollCol = l.Buf.ScrollCol
 	}
-	if l.Buf.ScrollRow != top && len(dv.OldIdx) > 0 { // a key that scrolls (Ctrl+D)
-		dv.SetTop(t.Buf, dv.OldIdx[Clamp(l.Buf.ScrollRow, 0, len(dv.OldIdx)-1)], diffRows(a.EditRows()))
+	if l.Buf.ScrollRow != top { // a key that scrolls (Ctrl+D)
+		dv.SetLeftTop(t.Buf, l.Buf.ScrollRow, diffRows(a.EditRows()))
 	}
 	return effs
 }
@@ -110,21 +107,7 @@ func (a *State) ensureLeftVisible(t *Tab, dv *DiffView, l *Tab, h int) {
 	lb.ScrollCol = t.Buf.ScrollCol
 	EnsureCursorVisible(lb, a.DiffBaseCols(), h)
 	t.Buf.ScrollCol = lb.ScrollCol
-	if h <= 0 || len(dv.OldIdx) == 0 {
-		return
-	}
-	margin := min(3, (h-1)/2)
-	r := dv.OldIdx[Clamp(lb.Cur.Row, 0, len(dv.OldIdx)-1)]
-	top := dv.Start(t.Buf.ScrollRow)
-	switch {
-	case r < top+margin:
-		top = max(0, r-margin)
-	case r >= top+h-margin:
-		top = r - h + margin + 1
-	default:
-		return
-	}
-	dv.SetTop(t.Buf, top, h)
+	dv.FollowOld(t.Buf, lb.Cur.Row, h)
 }
 
 // sideTab is the tab the cursor is in: the left side of the diff when the
