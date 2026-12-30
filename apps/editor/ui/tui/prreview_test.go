@@ -58,7 +58,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 	}
 	orig, _ := os.ReadFile(file)
 	os.WriteFile(file, append(orig, []byte("more\n")...), 0o644)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BasePR, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, inside(a).Desk.Diff().Pr())
 	view = ansi.Strip(a.render())
 	for _, s := range []string{"a.txt ✎", "✎ 手元で変更あり（PR の最新コミットと違う）", "● コメント 2（行には表示しません。Space v t で一覧）"} {
 		if !strings.Contains(view, s) {
@@ -199,7 +199,7 @@ func TestApplySuggestion(t *testing.T) {
 		t.Error("card still open")
 	}
 	// the file now differs from the pull request: no more suggestions
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BasePR, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, inside(a).Desk.Diff().Pr())
 	inside(a).Review.OpenCard(th, "a.txt")
 	a.core.HandleKey(textKey("s"))
 	if !inside(a).Status.Bad() {
@@ -275,13 +275,13 @@ func TestSwitchToPR(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
+	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || !inside(a).Ask.Asking() {
+	})); cmd != nil || !inside(a).Ask.Asking() {
 		t.Fatal("no question about stashing")
 	}
 	if !strings.Contains(ansi.Strip(a.renderStatus()), "未コミットの変更を stash して切り替えますか？ (y/n)") {
@@ -295,25 +295,25 @@ func TestSwitchToPR(t *testing.T) {
 	if inside(a).Ask.Asking() || inside(a).Desk.Diff().Base() == core.BasePR {
 		t.Fatal("n did not cancel")
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	if cmd := a.core.HandleKey(textKey("y")); cmd == nil || inside(a).Ask.Asking() {
 		t.Fatal("y did not start the checkout")
 	}
 	// unsaved buffers stop the switch before anything runs
 	a.core.CurText().Buf.Insert("x")
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
+	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || inside(a).Ask.Asking() || !inside(a).Status.Bad() {
+	})); cmd != nil || inside(a).Ask.Asking() || !inside(a).Status.Bad() {
 		t.Error("switched with unsaved buffers")
 	}
 }
@@ -339,7 +339,8 @@ func TestSyncWith(t *testing.T) {
 		Ahead:      0,
 		NotFetched: false,
 	}
-	a.core.ReloadPR()
+	inside(a).Regions.SetFocus(core.FocusChanges)
+	press(a, "r")
 	if !strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Errorf("r: %q", inside(a).Status.Msg())
 	}
@@ -349,7 +350,8 @@ func TestSyncWith(t *testing.T) {
 		Behind:     1,
 		NotFetched: false,
 	}
-	a.core.ReloadPR()
+	inside(a).Regions.SetFocus(core.FocusChanges)
+	press(a, "r")
 	if strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Error("r pulled a diverged branch")
 	}
@@ -578,13 +580,13 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Outdated: false,
 	}}
 	a.core.OpenDiff(core.BaseHead)
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 {
 		t.Fatal("Space g h then Space g p lost the comment")
 	}
@@ -605,13 +607,13 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Host: "",
 	}
 	other := &info
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	if !inside(a).Ask.Asking() || !strings.Contains(inside(a).Ask.Current().Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
 		t.Fatal("no question before dropping comments")
 	}
@@ -619,13 +621,13 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 || inside(a).Desk.Diff().Pr().Number != 7 {
 		t.Error("n dropped the comments")
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	press(a, "y")
 	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 0 || inside(a).Desk.Diff().Pr().Number != 8 {
 		t.Errorf("y: pending=%d pr=%d", len(*coretest.ReviewParts(inside(a).Review).Pending), inside(a).Desk.Diff().Pr().Number)
@@ -668,41 +670,6 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	}
 	if got := inside(a).Review.MarkedAt("b.txt", core.PrLineRange(core.PrHead, 0, 2)); len(got) != 1 {
 		t.Errorf("thread not found on line 2: %v", got)
-	}
-}
-
-func TestCheckoutPRStashes(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	info := core.PrInfo{
-		Number:      9,
-		HeadRefName: "other",
-		BaseRefName: "main",
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	pr := &info
-	msg := cmdOf(a, a.core.CheckoutPR(pr, true, core.RightWork))().(core.PrCheckedOutMsg)
-	if msg.Err == nil {
-		t.Skip("gh pr checkout worked here; nothing to check")
-	}
-	// the checkout failed on the same branch: the stash is popped again
-	if got := gitOut(t, *inside(a).Root, "stash", "list"); got != "" {
-		t.Errorf("stash list = %q", got)
-	}
-	if got := gitOut(t, *inside(a).Root, "status", "--porcelain"); !strings.Contains(got, "a.txt") || !strings.Contains(got, "new.txt") {
-		t.Errorf("changes not restored: %q", got)
-	}
-	a.core.HandlePRCheckedOut(msg)
-	if !inside(a).Status.Bad() || inside(a).Desk.Diff().Base() == core.BasePR {
-		t.Error("failed checkout opened the pull request")
 	}
 }
 

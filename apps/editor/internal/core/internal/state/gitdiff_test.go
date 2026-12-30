@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 )
 
@@ -41,7 +42,7 @@ func gitDiffApp(t *testing.T) (*State, string) {
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	return a, file
 }
 
@@ -98,7 +99,7 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 		t.Fatal("not on")
 	}
 	a.SetFocus(regions.FocusChanges)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	a.handleChangesKey(textKey("s"))
 	if a.desk.Diff().Split() {
 		t.Errorf("s did not switch to unified")
@@ -147,7 +148,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
 	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 
 	tb := a.CurText()
 	tb.Preview().Restore(markdown.PreviewFull)
@@ -166,18 +167,18 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 func TestBranchPRsPicksThePR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// none: the list of every pull request is asked for
-	if cmd := a.HandleEvent(branchPRsMsg{
+	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq:   a.desk.Diff().PrSeq(),
 		PRs:   nil,
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.desk.Diff().Base() != gitdiff.BaseHead || a.pal.Open() {
+	}}); cmd == nil || a.desk.Diff().Base() != gitdiff.BaseHead || a.pal.Open() {
 		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.desk.Diff().Base())
 	}
 	// one: it is looked up at once, without a list
 	seq := a.desk.Diff().PrSeq()
-	if cmd := a.HandleEvent(branchPRsMsg{
+	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq: seq,
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -192,11 +193,11 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.pal.Open() || a.desk.Diff().PrSeq() == seq {
+	}}); cmd == nil || a.pal.Open() || a.desk.Diff().PrSeq() == seq {
 		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open())
 	}
 	// several: a list of just those
-	a.HandleEvent(branchPRsMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -220,13 +221,13 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	})
+	}})
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 {
 		t.Errorf("two PRs: open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
 	}
 	a.pal.Close()
 	// an answer for an older lookup is dropped
-	if cmd := a.HandleEvent(branchPRsMsg{
+	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq() - 1,
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -241,7 +242,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd != nil {
+	}}); cmd != nil {
 		t.Error("stale answer used")
 	}
 }
@@ -269,13 +270,13 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.HandlePRFound(PrFoundMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
 		Seq:     seq,
 		Pr:      &info,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
-	})
+	}})
 	if a.desk.Diff().On() || a.desk.Diff().Base() == gitdiff.BasePR {
 		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
 	}
@@ -411,12 +412,12 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a.SetFocus(regions.FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.desk.Diff().Gen()
-	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{
+	if cmd := a.HandleEvent(PullReply{Reply: pullreq.Found(gitdiff.FindPR{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     3,
 		Refresh: true,
 		Right:   "",
-	}.Found(nil, errString("gh: offline")))); cmd == nil || a.desk.Diff().Gen() == gen || !a.status.Bad() {
+	}.Found(nil, errString("gh: offline")))}); cmd == nil || a.desk.Diff().Gen() == gen || !a.status.Bad() {
 		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.desk.Diff().Gen(), a.status.Bad())
 	}
 }

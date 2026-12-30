@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -60,7 +59,6 @@ type Event = state.Event
 // The events.
 type (
 	AutoSaveDue      = state.AutoSaveDue
-	ChangesLoadedMsg = state.ChangesLoadedMsg
 	CtlCall          = state.CtlCall
 	HoldScrollTick   = state.HoldScrollTick
 	HoverDwell       = state.HoverDwell
@@ -69,8 +67,6 @@ type (
 	MdImageDoneMsg   = state.MdImageDoneMsg
 	MermaidDoneMsg   = state.MermaidDoneMsg
 	MermaidStartMsg  = state.MermaidStartMsg
-	PrCheckedOutMsg  = state.PrCheckedOutMsg
-	PrFoundMsg       = state.PrFoundMsg
 	ReleasesReported = state.ReleasesReported
 	RestartReported  = state.RestartReported
 	TitleCopiedFade  = state.TitleCopiedFade
@@ -145,16 +141,6 @@ func IDEEnvKeys() []string { return state.IDEEnvKeys() }
 // ReachEnv is the environment ("NAME=value") that lets the programs of a terminal
 // beside the editor reach it.
 func ReachEnv() []string { return state.ReachEnv() }
-
-// LoadChanges lists the files changed against base (state.LoadChanges).
-func LoadChanges(gen int, root, base string, pr *prdata.Info) Event {
-	return state.LoadChanges(gen, root, base, pr)
-}
-
-// LoadSides lists the files changed from base to right (state.LoadSides).
-func LoadSides(gen int, root, base, right string, pr *prdata.Info) Event {
-	return state.LoadSides(gen, root, base, right, pr)
-}
 
 // WatchTimer schedules the next look at the files on disk.
 func WatchTimer() Effect { return state.WatchTimer() }

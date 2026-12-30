@@ -48,7 +48,7 @@ func (a *State) takerInside() taker {
 		return takerSearch
 	case a.pal.Open():
 		return takerPalette
-	case a.review.Composing():
+	case a.review().Composing():
 		return takerComposer
 	case a.ask.Asking():
 		return takerConfirm
@@ -116,7 +116,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
-		a.review.Paste(in.Content)
+		a.review().Paste(in.Content)
 	case takerCmdline:
 		a.cmd.Type(a.pasted(in))
 	case takerFind:

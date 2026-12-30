@@ -112,10 +112,10 @@ func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a
 // changesFrom is the list of changes: rows of it from top on.
 func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 	top := a.desk.Top()
-	return a.desk.Diff().Changes(first, rows, a.review.ViewedCount(a.desk.Diff().Files()), func(path string) gitdiff.FileNotes {
+	return a.desk.Diff().Changes(first, rows, a.review().ViewedCount(a.desk.Diff().Files()), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{
-			Viewed:  a.review.IsViewed(path),
-			Threads: len(a.review.ThreadsIn(path)),
+			Viewed:  a.review().IsViewed(path),
+			Threads: len(a.review().ThreadsIn(path)),
 			Marks:   a.MarkCount(filepath.Join(top, path)),
 		}
 	})

@@ -17,9 +17,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
@@ -138,7 +139,9 @@ func (a *State) PaletteCaretCols() int { return a.pal.CaretCols() }
 
 // ComposerCaret is the cell of the cursor in the comment editor, which is open
 // (Composing); ok is false when it is out of view.
-func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer().Input().CursorCell() }
+func (a *State) ComposerCaret() (x, y int, ok bool) {
+	return a.review().Composer().Input().CursorCell()
+}
 
 // TreeCursor is the selected row of the file tree, counted from the first of the
 // rows in view, and how many levels down its name is. ok is false when it is out
@@ -154,7 +157,7 @@ func (a *State) TreeCursor(rows int) (row, depth int, ok bool) {
 // ---- the hover popup and the review card ----
 
 // Card is the open review card, nil when there is none.
-func (a *State) Card() *review.Card { return a.review.Card() }
+func (a *State) Card() *review.Card { return a.review().Card() }
 
 // HoverOpen reports whether the hover popup is open.
 func (a *State) HoverOpen() bool { return a.lang.Popups().Hover().Open() }
@@ -195,9 +198,9 @@ type Parts struct {
 	Pal       *Palette
 	Search    *search.Panel
 	Desk      *desk.State
-	Repo      *worktree.Repo
+	Pulls     *pullreq.State
 	Ask       *ask.State[func() []Effect]
-	Trust     *folderTrust
+	Trust     *trust.State
 	EditKeys  *editkeys.State
 	Cmd       *cmdline.State
 	Find      *find.Box
@@ -221,7 +224,7 @@ func PartsOf(a *State) Parts {
 		Pal:       a.pal,
 		Search:    a.search,
 		Desk:      &a.desk,
-		Repo:      &a.repo,
+		Pulls:     &a.pulls,
 		Ask:       &a.ask,
 		Trust:     &a.trust,
 		EditKeys:  &a.editKeys,
@@ -230,7 +233,7 @@ func PartsOf(a *State) Parts {
 		LspUI:     a.lang.Popups(),
 		Agent:     &a.agent,
 		Proposals: &a.proposals,
-		Review:    &a.review,
+		Review:    a.review(),
 		Status:    &a.status,
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,

@@ -16,13 +16,13 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -45,9 +45,8 @@ type State struct {
 	pal      *Palette
 	search   *search.Panel
 	desk     desk.State                 // the open files, what the one or two panes show of them, and diff mode (desk.go)
-	repo     worktree.Repo              // the git repository Root is in
 	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
-	trust    folderTrust                // whether the folder is trusted, and the questions about it (trust.go)
+	trust    trust.State                // whether the folder is trusted, and the questions about it (trust.go)
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
@@ -61,7 +60,7 @@ type State struct {
 	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
-	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
+	pulls     pullreq.State  // the branch checked out, the pull request compared with and its review (pullreq.go)
 
 	status   statusline.State // the message of the status line
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
@@ -128,7 +127,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	tree.UseIcons(cfg.Editor.FileIcons)
 	core := State{
 		root:     root,
-		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
+		trust:    folder,
 		cfg:      cfg,
 		explorer: tree,
 		shared:   sh,
@@ -148,8 +147,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		releases:  false,
 		restarts:  false,
 		desk:      desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
-		repo:      repo,
-		review:    review.NewState(),
+		pulls:     pullreq.New(root, repo),
 		editKeys:  editkeys.State{},
 		yanks:     yanks.History{},
 		lang:      language.New(cfg, root),

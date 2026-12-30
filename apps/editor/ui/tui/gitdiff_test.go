@@ -193,7 +193,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		Title:       "差分モードを 1 つにする",
 		State:       "OPEN",
 		BaseRefName: "main",
-		HeadRefName: inside(a).Repo.Branch,
+		HeadRefName: inside(a).Pulls.Branch(),
 		ID:          "",
 		URL:         "",
 		HeadRefOid:  "",
@@ -205,13 +205,13 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	}
 	pr := &info
 	pr.Author.Login = "someone"
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Pr:      pr,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	if inside(a).Desk.Diff().Base() != core.BasePR || inside(a).Desk.Diff().Pr() != pr {
 		t.Fatalf("base=%s pr=%v", inside(a).Desk.Diff().Base(), inside(a).Desk.Diff().Pr())
 	}
@@ -227,13 +227,13 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead || inside(a).Desk.Diff().Pr() != nil {
 		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Pr:      pr,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	a.core.OpenDiff(core.BasePR)
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BasePR {
 		t.Errorf("Space g p with the PR shown: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
@@ -278,7 +278,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	}
 	tb.Buf.Lines[150] = []rune("changed")
 	tb.Buf.Version++
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	file2 := core.DiffFile{
 		NewPath: "a.txt",
 		Status:  "modified",
@@ -421,7 +421,7 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 	a := mustNew(dir, "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	open := func(name string) *core.Tab {
 		t.Helper()
 		f := inside(a).Desk.Diff().ByAbs()[filepath.Join(dir, name)]
@@ -607,13 +607,13 @@ func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 	*coretest.DiffParts(inside(a).Desk.Diff()).Files, *coretest.DiffParts(inside(a).Desk.Diff()).Rows = nil, nil
 	*coretest.DiffParts(inside(a).Desk.Diff()).Loading = false
 	*coretest.DiffParts(inside(a).Desk.Diff()).PrSeq++
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
+	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     3,
 		Refresh: true,
 		Pr:      pr,
 		Right:   "",
-	}); cmd == nil {
+	})); cmd == nil {
 		t.Fatal("no command")
 	}
 	got := strings.Join(a.renderChanges(40, 6, true), "\n")
@@ -779,7 +779,7 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 	}
 	a.core.CycleSides()
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen(), *inside(a).Root, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
+		coretest.ReadChanges(a.core, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr())
 		return nil
 	})
 	view = ansi.Strip(a.render())

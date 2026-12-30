@@ -10,5 +10,6 @@
 // does, and which lines the cursor is on, and hands both over.
 //
 // What a person does and what a host answers change State, which gives back
-// what is left to do as Outcomes; reviewed in state does them.
+// what is left to do as Outcomes; package pullreq
+// (internal/core/internal/flow/pullreq) and state do them.
 package review

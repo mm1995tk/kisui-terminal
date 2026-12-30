@@ -97,8 +97,8 @@ func (a *State) diffTitle(t *desk.Tab) shape.Title {
 	if f := a.desk.DiffFileOf(t); f != nil {
 		title.Added, title.Deleted = f.Added, f.Deleted
 	}
-	title.Note = a.reviewNote(t)
-	title.NoteWarn = a.desk.Diff().PrShown() && a.desk.Diff().IsStale(a.RepoPath(b.Path))
+	title.Note = a.pulls.Note(&a.desk, t)
+	title.NoteWarn = a.desk.Diff().PrShown() && a.desk.Diff().IsStale(a.desk.RepoPath(b.Path))
 	return title
 }
 

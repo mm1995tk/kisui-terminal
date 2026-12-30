@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
@@ -183,7 +184,7 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	gitIn(t, *inside(a).Root, "commit", "-q", "-m", "long")
 	os.WriteFile(file, []byte(strings.Join(cur, "\n")+"\n"), 0o644)
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+		coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 		return nil
 	})
 	a.core.OpenChange(inside(a).Desk.Diff().File())

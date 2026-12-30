@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
@@ -78,5 +79,21 @@ func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core
 	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
 }
 
+// PullParts is the parts of what an editor knows of pull requests.
+func PullParts(s *pullreq.State) pullreq.Parts { return pullreq.PartsForTest(s) }
+
 // ReviewParts is the parts of the review s of a pull request.
 func ReviewParts(s *review.State) review.Parts { return review.PartsForTest(s) }
+
+// PRFound is a pull request that was looked up at the host.
+type PRFound = pullreq.Found
+
+// PullReplied is what came of something asked about a pull request, r.
+func PullReplied(r pullreq.Reply) core.Event { return state.PullReply{Reply: r} }
+
+// ReadChanges reads the changes of base (or of the pull request pr) against right into the
+// diff mode of c, as it does itself off the main loop.
+func ReadChanges(c *core.State, base, right string, pr *prdata.Info) {
+	in := Inside(c)
+	c.HandleEvent(PullReplied(pullreq.Changes(gitdiff.Load(in.Desk.Diff().Gen(), *in.Root, base, right, pr))))
+}

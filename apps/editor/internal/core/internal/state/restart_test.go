@@ -152,12 +152,12 @@ func TestRestartRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var th prdata.Thread
-	*review.PartsForTest(&a.review).Num, *review.PartsForTest(&a.review).Pending = 7, []*prdata.Thread{&th}
+	*review.PartsForTest(a.review()).Num, *review.PartsForTest(a.review()).Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
 	if f.exited || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsent) {
 		t.Fatalf("with a comment that is not sent: %s", a.status.Msg())
 	}
-	*review.PartsForTest(&a.review).Pending = nil
+	*review.PartsForTest(a.review()).Pending = nil
 	pressKeys(a, "space", "q", "r")
 	if !f.exited || f.left == nil {
 		t.Errorf("it did not end: %s", a.status.Msg())

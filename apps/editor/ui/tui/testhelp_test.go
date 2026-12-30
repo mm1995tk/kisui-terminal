@@ -85,7 +85,7 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	return a, file
 }
 
@@ -343,7 +343,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	}
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, pr)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file
 }

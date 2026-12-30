@@ -104,7 +104,7 @@ func (a *State) wantedMermaid() []string {
 	if t := a.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		out = t.Preview().Diagrams(t.Buf)
 	}
-	return append(append([]string(nil), out...), a.reviewMermaid()...)
+	return append(append([]string(nil), out...), a.pulls.Diagrams()...)
 }
 
 // HandleMermaidStart has a diagram drawn, unless it left the file meanwhile.
