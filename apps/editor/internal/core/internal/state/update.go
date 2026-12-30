@@ -3,6 +3,7 @@ package state
 import (
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -13,7 +14,7 @@ import (
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
 func (a *State) Update(msg any) []Effect {
-	a.settleViews()
+	a.desk.SettleTexts()
 	if a.embedded == nil {
 		return a.round(a.handle(msg))
 	}
@@ -27,20 +28,19 @@ func (a *State) Update(msg any) []Effect {
 // (the TUI's mouse handling and terminal events), and the round's bookkeeping follows
 // as after any message.
 func (a *State) Apply(fn func() []Effect) []Effect {
-	a.settleViews()
+	a.desk.SettleTexts()
 	return a.round(fn())
 }
 
 // round brings the state up to date after a message and adds the Effects
 // every round owes to effs.
 func (a *State) round(effs []Effect) []Effect {
-	a.KeepTransients()
-	a.settlePanes()
+	a.desk.Settle()
 	a.findTab()
-	a.syncHeads()
-	a.lockForTour()
+	a.desk.SyncHeads()
+	a.desk.Lock(a.agent.Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.leaveReadOnly()
-	a.tellRefused()
+	a.deskDid(a.desk.TakeRefused())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.SyncLSP()
 	a.NotifySelection()
@@ -148,7 +148,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return a.lspDid(outs)
 	}
 	if a.snip.Key(key, a.typedInto()) {
-		a.follow = true
+		a.desk.Follow()
 		return nil
 	}
 
@@ -202,7 +202,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return nil
 	}
 	switch t.Kind() {
-	case TabImage:
+	case desk.TabImage:
 		if a.editKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
@@ -213,7 +213,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			a.editKeys.EnterSpace("")
 		}
 		return nil
-	case TabText:
+	case desk.TabText:
 		// the editor's keys, after the switch
 	}
 	if a.tourHasKeys() {
@@ -226,5 +226,5 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.HandleEditKey(t, in) })
+	return a.onSide(func(t *desk.Tab) []Effect { return a.HandleEditKey(t, in) })
 }

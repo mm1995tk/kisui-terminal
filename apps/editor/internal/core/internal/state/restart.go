@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -89,7 +90,7 @@ func (a *State) Restart() []Effect {
 
 // session is what the editor is at.
 func (a *State) session() session {
-	all := a.tabs.All()
+	all := a.desk.All()
 	tabs := make([]openTab, len(all))
 	for i, t := range all {
 		tabs[i] = whereIs(t)
@@ -99,7 +100,7 @@ func (a *State) session() session {
 		selected = n.Path
 	}
 	return session{
-		Tabs: tabs, Recent: a.lastShown(), Beside: slices.Index(all, a.tabs.Other()), Split: a.tabs.IsSplit(), Side: a.tabs.Side(),
+		Tabs: tabs, Recent: a.lastShown(), Beside: slices.Index(all, a.desk.OtherTab()), Split: a.desk.IsSplit(), Side: a.desk.PaneSide(),
 		Focus: a.focusName(), SideBar: a.regions.Layout().SideShown, Folders: a.explorer.Expanded(), Selected: selected, Diff: a.compared(),
 	}
 }
@@ -107,13 +108,13 @@ func (a *State) session() session {
 // lastShown is the tabs as indices, the one shown now first and those shown
 // before it after.
 func (a *State) lastShown() []int {
-	recent := a.tabs.Recent()
-	if n := len(recent) - 1; n > 0 && a.tabs.Cur() != nil {
-		recent = append([]*Tab{recent[n]}, recent[:n]...)
+	recent := a.desk.Recent()
+	if n := len(recent) - 1; n > 0 && a.desk.CurTab() != nil {
+		recent = append([]*desk.Tab{recent[n]}, recent[:n]...)
 	}
 	out := make([]int, len(recent))
 	for i, t := range recent {
-		out[i] = slices.Index(a.tabs.All(), t)
+		out[i] = slices.Index(a.desk.All(), t)
 	}
 	return out
 }
@@ -130,25 +131,25 @@ func (a *State) focusName() string {
 }
 
 func (a *State) compared() *diffing {
-	if !a.gd.On {
+	if !a.desk.Diff().On {
 		return nil
 	}
 	pr := 0
-	if p := a.gd.ShownPR(); p != nil {
+	if p := a.desk.Diff().ShownPR(); p != nil {
 		pr = p.Number
 	}
-	sides := a.gd.Sides()
+	sides := a.desk.Diff().Sides()
 	d := diffing{Base: sides.Left, Right: sides.Right, PR: pr}
 	return &d
 }
 
 // whereIs is t with where it is.
-func whereIs(t *Tab) openTab {
-	if t.Kind() != TabText {
-		return openTab{Path: t.Path(), Transient: t.Transient, Cur: buffer.Pos{Row: 0, Col: 0}, Anchor: nil, Top: 0, Left: 0, Preview: markdown.PreviewOff}
+func whereIs(t *desk.Tab) openTab {
+	if t.Kind() != desk.TabText {
+		return openTab{Path: t.Path(), Transient: t.Transient(), Cur: buffer.Pos{Row: 0, Col: 0}, Anchor: nil, Top: 0, Left: 0, Preview: markdown.PreviewOff}
 	}
 	b := t.Buf
-	return openTab{Path: t.Path(), Transient: t.Transient, Cur: b.Cur, Anchor: b.Anchor, Top: b.ScrollRow, Left: b.ScrollCol, Preview: t.Md.Mode}
+	return openTab{Path: t.Path(), Transient: t.Transient(), Cur: b.Cur, Anchor: b.Anchor, Top: b.ScrollRow, Left: b.ScrollCol, Preview: t.Preview().Mode}
 }
 
 // Resume goes on from what the editor whose place this one takes left (Restart).
@@ -158,27 +159,23 @@ func (a *State) Resume(left []byte) []Effect {
 	if json.Unmarshal(left, &s) != nil {
 		return nil // of a version that this one does not know
 	}
-	tabs := make([]*Tab, len(s.Tabs)) // nil: gone since
+	tabs := make([]*desk.Tab, len(s.Tabs)) // nil: gone since
 	for i, o := range s.Tabs {
 		tabs[i] = a.reopen(o)
 	}
-	at := func(i int) *Tab {
+	at := func(i int) *desk.Tab {
 		if i < 0 || i >= len(tabs) {
 			return nil
 		}
 		return tabs[i]
 	}
-	for _, i := range slices.Backward(s.Recent) {
-		if t := at(i); t != nil {
-			a.tabs.Show(t)
-			a.tabs.Settle()
-		}
+	recent := make([]*desk.Tab, len(s.Recent))
+	for i, n := range s.Recent {
+		recent[i] = at(n)
 	}
-	if s.Split && !a.single {
-		a.tabs.Beside(at(s.Beside), s.Side)
-	}
+	a.desk.Arrange(recent, s.Split, at(s.Beside), s.Side)
 	if a.single {
-		a.follow = false
+		a.desk.Stay()
 		return nil
 	}
 	a.explorer.Restore(s.Folders, s.Selected)
@@ -191,30 +188,31 @@ func (a *State) Resume(left []byte) []Effect {
 	}
 	focus := regions.FocusEditor
 	switch {
-	case s.Focus == focusChanges && a.gd.On:
+	case s.Focus == focusChanges && a.desk.Diff().On:
 		focus = regions.FocusChanges
-	case s.Focus != focusText || a.tabs.Cur() == nil && !a.tabs.IsSplit():
+	case s.Focus != focusText || a.desk.CurTab() == nil && !a.desk.IsSplit():
 		focus = regions.FocusExplorer
 	}
 	effs = Batch(effs, a.SetFocus(focus))
-	a.follow = false // each text is scrolled to where it was, with the cursor in view or not
+	a.desk.Stay() // each text is scrolled to where it was, with the cursor in view or not
 	return effs
 }
 
 // reopen opens o as it was, or gives nil when it cannot be.
-func (a *State) reopen(o openTab) *Tab {
+func (a *State) reopen(o openTab) *desk.Tab {
 	if _, err := os.Stat(o.Path); err != nil || !a.OpenFile(o.Path) {
 		return nil
 	}
-	t := a.curTab()
-	t.Transient = o.Transient
-	if t.Kind() != TabText {
+	t := a.desk.CurTab()
+	if o.Transient {
+		t.Lend()
+	}
+	if t.Kind() != desk.TabText {
 		return t
 	}
-	t.transientVer = t.Buf.Version
 	t.Buf.Place(o.Cur, o.Anchor, o.Top, o.Left)
 	if markdown.IsMarkdown(o.Path) && o.Preview > markdown.PreviewOff && o.Preview <= markdown.PreviewFull {
-		t.Md.Restore(o.Preview)
+		t.Preview().Restore(o.Preview)
 	}
 	return t
 }
@@ -222,7 +220,7 @@ func (a *State) reopen(o openTab) *Tab {
 // compareAgain opens diff mode as d has it.
 func (a *State) compareAgain(d diffing) []Effect {
 	if d.PR != 0 {
-		return a.diffDid(a.gd.Compare(d.PR, d.Right))
+		return a.diffDid(a.desk.Diff().Compare(d.PR, d.Right))
 	}
-	return a.diffDid(a.gd.Show(gitdiff.BaseHead, gitdiff.RightWork, nil))
+	return a.diffDid(a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil))
 }

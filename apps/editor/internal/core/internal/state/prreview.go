@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
@@ -82,10 +83,10 @@ type prReviewMsg review.Loaded
 
 // loadReview reads the review of the pull request compared with.
 func (a *State) loadReview() []Effect {
-	if a.gd.Pr == nil {
+	if a.desk.Diff().Pr == nil {
 		return nil
 	}
-	return a.reviewed(a.review.Load(a.gd.Pr))
+	return a.reviewed(a.review.Load(a.desk.Diff().Pr))
 }
 
 // fetchReview fetches the pull request's head commit, compares it with HEAD
@@ -117,7 +118,7 @@ func (a *State) fetchReview(o review.Load) []Effect {
 
 // RepoPath is abs relative to the repository top, as GitHub names files.
 func (a *State) RepoPath(abs string) string {
-	if r, err := filepath.Rel(a.GitTopDir(), abs); err == nil {
+	if r, err := filepath.Rel(a.desk.Top(), abs); err == nil {
 		return filepath.ToSlash(r)
 	}
 	return abs
@@ -127,7 +128,7 @@ func (a *State) RepoPath(abs string) string {
 
 // ReviewCommand runs Space v <key> from the command palette.
 func (a *State) ReviewCommand(key string) []Effect {
-	if !a.gd.PrShown() {
+	if !a.desk.Diff().PrShown() {
 		a.status.Info(msg.T(dict.Dict.ReviewNeedPR)) // says where reviewing works
 		return nil
 	}
@@ -142,11 +143,11 @@ func (a *State) ReviewKey(key string) []Effect {
 
 // reviewTarget is the file a review command acts on: the selected one in
 // CHANGES, otherwise the current tab's.
-func (a *State) reviewTarget() (string, *Tab) {
+func (a *State) reviewTarget() (string, *desk.Tab) {
 	if a.regions.Focus() == regions.FocusChanges {
-		if f := a.gd.File(); f != nil {
-			abs := filepath.Join(a.GitTopDir(), f.Path())
-			for _, t := range a.tabs.All() {
+		if f := a.desk.Diff().File(); f != nil {
+			abs := filepath.Join(a.desk.Top(), f.Path())
+			for _, t := range a.desk.All() {
 				if t.Path() == abs {
 					return f.Path(), t
 				}
@@ -162,14 +163,14 @@ func (a *State) reviewTarget() (string, *Tab) {
 }
 
 // checkCommentable reports why file p of tab t cannot take comments, or nil.
-func (a *State) checkCommentable(p string, t *Tab) error {
-	if p == "" || a.gd.ByAbs[filepath.Join(a.GitTopDir(), p)] == nil {
+func (a *State) checkCommentable(p string, t *desk.Tab) error {
+	if p == "" || a.desk.Diff().ByAbs[filepath.Join(a.desk.Top(), p)] == nil {
 		return msg.Err(dict.Dict.ReviewNeedChanged)
 	}
-	if a.gd.IsStale(p) {
+	if a.desk.Diff().IsStale(p) {
 		return msg.Err(dict.Dict.ReviewLocalChanged)
 	}
-	if t != nil && t.dirty() {
+	if t != nil && t.Dirty() {
 		return msg.Err(dict.Dict.ReviewUnsaved)
 	}
 	return nil
@@ -195,7 +196,7 @@ func (a *State) commentLines() []Effect {
 		Lines:  at,
 		InDiff: dv != nil && dv.InHunk(at),
 		Text:   a.suggestFrom(p, at),
-	}, a.gd.Pr, a.you))
+	}, a.desk.Diff().Pr, a.you))
 }
 
 // you names the person in a comment that is not sent yet.
@@ -208,7 +209,7 @@ func (a *State) commentFile() []Effect {
 		a.status.Fail(err)
 		return nil
 	}
-	return a.reviewed(a.review.CommentOnFile(p, a.gd.Pr, a.you))
+	return a.reviewed(a.review.CommentOnFile(p, a.desk.Diff().Pr, a.you))
 }
 
 // openThread opens the thread on the cursor line as a card (a thread whose
@@ -217,7 +218,7 @@ func (a *State) commentFile() []Effect {
 func (a *State) openThread() []Effect {
 	p, t := a.reviewTarget()
 	var lines []prline.Range
-	if p != "" && t != nil && a.regions.Focus() != regions.FocusChanges && !a.gd.IsStale(p) {
+	if p != "" && t != nil && a.regions.Focus() != regions.FocusChanges && !a.desk.Diff().IsStale(p) {
 		lines = a.cursorRowLines(t)
 	}
 	return a.reviewed(a.review.OpenThread(p, lines))
@@ -228,7 +229,7 @@ type viewedMsg review.ViewedSet
 
 func (a *State) toggleViewed() []Effect {
 	p, _ := a.reviewTarget()
-	return a.reviewed(a.review.ToggleViewed(p, a.gd.Pr))
+	return a.reviewed(a.review.ToggleViewed(p, a.desk.Diff().Pr))
 }
 
 // ---- sending ----
@@ -239,7 +240,7 @@ type reviewSentMsg review.Sent
 
 // startSubmit starts a review of the pull request that says v.
 func (a *State) startSubmit(v review.Verdict) []Effect {
-	return a.reviewed(a.review.StartSend(v, a.gd.Pr))
+	return a.reviewed(a.review.StartSend(v, a.desk.Diff().Pr))
 }
 
 // sendReview sends the review o. A review that went out, but not as it was
@@ -290,13 +291,13 @@ func (a *State) cardEdit() []Effect {
 
 // gotoThread opens the file of a thread with the cursor on its line.
 func (a *State) gotoThread(o review.Goto) []Effect {
-	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
+	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
 	if t := a.CurText(); t != nil && o.Line > 0 {
 		t.Buf.Anchor = nil
 		t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: o.Line - 1, Col: 0})
-		a.follow = true
+		a.desk.Follow()
 	}
 	return a.SetFocus(regions.FocusEditor)
 }
@@ -311,10 +312,10 @@ func (a *State) suggestFrom(p string, at prline.Range) []string {
 	if !ok {
 		return nil
 	}
-	abs := filepath.Join(a.GitTopDir(), p)
-	for _, tb := range a.tabs.All() {
-		if tb.Path() == abs && tb.Kind() == TabText && tb.leftOf == nil {
-			lines := a.shownTab(tb).Buf.Lines
+	abs := filepath.Join(a.desk.Top(), p)
+	for _, tb := range a.desk.All() {
+		if tb.Path() == abs && tb.Kind() == desk.TabText && !tb.IsBase() {
+			lines := a.desk.Shown(tb).Buf.Lines
 			var out []string
 			for r := first - 1; r < last && r < len(lines); r++ {
 				out = append(out, string(lines[r]))
@@ -336,12 +337,12 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	if a.refusedByTour() {
 		return nil
 	}
-	if !a.OpenFile(filepath.Join(a.GitTopDir(), o.Path)) {
+	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
 	t := a.CurText()
 	b := t.Buf
-	if t.dirty() {
+	if t.Dirty() {
 		a.status.Fail(msg.Err(dict.Dict.ReviewSuggestionUnsaved))
 		return nil
 	}
@@ -354,7 +355,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.Anchor = nil
 	b.Cur = b.ClampPos(buffer.Pos{Row: row, Col: 0})
 	a.review.CloseCard()
-	a.follow = true
+	a.desk.Follow()
 	cmd, err := a.saveTab(t)
 	if err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
@@ -384,17 +385,17 @@ func (a *State) reviewMermaid() []string {
 // reviewNote is what the file name line of a diff says about the review of
 // t's file: whether it differs from the pull request, and its comments
 // that have no line to sit on.
-func (a *State) reviewNote(t *Tab) msg.Msg {
-	if !a.gd.PrShown() {
+func (a *State) reviewNote(t *desk.Tab) msg.Msg {
+	if !a.desk.Diff().PrShown() {
 		return msg.S("")
 	}
 	p := a.RepoPath(t.Buf.Path)
-	return a.review.Note(p, a.gd.IsStale(p))
+	return a.review.Note(p, a.desk.Diff().IsStale(p))
 }
 
 // statusUnsent is the count of the review comments not sent yet, or nothing.
 func (a *State) statusUnsent() msg.Msg {
-	if !a.gd.PrShown() {
+	if !a.desk.Diff().PrShown() {
 		return msg.S("")
 	}
 	return a.review.Unsent()

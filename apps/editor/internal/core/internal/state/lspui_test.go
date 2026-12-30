@@ -46,8 +46,8 @@ func answered(t *testing.T, text, insert string, format int) *State {
 func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 	a := answered(t, "x = fo", "foo", 0)
 	pressKeys(a, "enter")
-	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Completion() != nil || !a.follow {
-		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Completion(), a.follow)
+	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Completion() != nil || !a.desk.Follows() {
+		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Completion(), a.desk.Follows())
 	}
 
 	a = answered(t, "fo", "foo(${1:a})", 2)
@@ -281,7 +281,7 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		CodeDescription: nil,
 	}}}
 	pressKeys(a, "]", "d")
-	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.status.Msg().String() != "hm" || !a.follow {
+	if got := a.CurText().Buf.Cur; got != (buffer.Pos{Row: 1, Col: 1}) || a.status.Msg().String() != "hm" || !a.desk.Follows() {
 		t.Errorf("step: %+v, said %s", got, a.status.Msg())
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}

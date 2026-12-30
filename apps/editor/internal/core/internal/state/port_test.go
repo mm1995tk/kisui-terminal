@@ -98,7 +98,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			}{Login: ""},
 			Host: "",
 		}
-		a.gd.Pr = &info
+		a.desk.Diff().Pr = &info
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
@@ -124,7 +124,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.gd.Pr = &info2
+	a.desk.Diff().Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
 	f := a.out.ui.(*testFront)

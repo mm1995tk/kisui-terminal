@@ -32,7 +32,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 	if a.core.DiffFileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
-	switch t.Md.Mode {
+	switch t.Preview().Mode {
 	case core.PreviewSplit:
 		return a.editorWidth(l.rightW)
 	case core.PreviewFull:
@@ -47,10 +47,10 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Md.Mode == core.PreviewOff || a.core.DiffFileOf(t) != nil {
+	if t.Preview().Mode == core.PreviewOff || a.core.DiffFileOf(t) != nil {
 		return 0
 	}
-	if t.Md.Mode == core.PreviewFull {
+	if t.Preview().Mode == core.PreviewFull {
 		return l.rightW
 	}
 	return l.rightW - a.editAreaW(t, l) - 1

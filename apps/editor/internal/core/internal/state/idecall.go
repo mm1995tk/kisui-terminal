@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -135,9 +136,9 @@ func (a *State) mentionContext() bool {
 	return true
 }
 
-func (a *State) tabFor(path string) *Tab {
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText && t.Buf.Path == path {
+func (a *State) tabFor(path string) *desk.Tab {
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText && t.Buf.Path == path {
 			return t
 		}
 	}
@@ -197,17 +198,17 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		return ok(map[string]any{"success": false, "message": "No active editor found"})
 	case "getOpenEditors":
 		tabs := []map[string]any{}
-		for _, t := range a.tabs.All() {
-			if t.Kind() != TabText || t.Buf.Path == "" {
+		for _, t := range a.desk.All() {
+			if t.Kind() != desk.TabText || t.Buf.Path == "" {
 				continue
 			}
 			lang := ""
-			if t.Lang != nil {
-				lang = t.Lang.ID()
+			if t.Lang() != nil {
+				lang = t.Lang().ID()
 			}
 			tabs = append(tabs, map[string]any{
-				"uri": ide.FileURL(t.Buf.Path), "isActive": t == a.curTab(), "label": filepath.Base(t.Buf.Path),
-				"languageId": lang, "isDirty": t.dirty(),
+				"uri": ide.FileURL(t.Buf.Path), "isActive": t == a.desk.CurTab(), "label": filepath.Base(t.Buf.Path),
+				"languageId": lang, "isDirty": t.Dirty(),
 			})
 		}
 		return ok(map[string]any{"tabs": tabs})
@@ -253,7 +254,7 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if !a.OpenFile(p) {
 			return fail(msg.T1(dict.Dict.IDECantOpen, p))
 		}
-		a.follow = true
+		a.desk.Follow()
 		if t := a.CurText(); t != nil && args.StartText != "" {
 			ide.SelectText(t.Buf, args.StartText, args.EndText)
 		}
@@ -264,14 +265,14 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if t == nil {
 			return ok(map[string]any{"success": false, "message": "Document not open: " + p})
 		}
-		return ok(map[string]any{"success": true, "filePath": p, "isDirty": t.dirty(), "isUntitled": false})
+		return ok(map[string]any{"success": true, "filePath": p, "isDirty": t.Dirty(), "isUntitled": false})
 	case "saveDocument":
 		p := a.ideAbs(args.FilePath)
 		t := a.tabFor(p)
 		if t == nil {
 			return ok(map[string]any{"success": false, "message": "Document not open: " + p})
 		}
-		if t.dirty() {
+		if t.Dirty() {
 			effs, err := a.saveTab(t)
 			if err != nil {
 				return fail(msg.T1[fmt.Stringer](dict.Dict.IDECantSave, msg.Of(err)))

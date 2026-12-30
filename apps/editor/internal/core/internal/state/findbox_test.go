@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -32,7 +33,7 @@ func newFindCore(t *testing.T, content string) *State {
 
 // litOn is the matches that are lit in the text of t, "row:start-end" each, the one
 // that the text is at with a star.
-func litOn(a *State, t *Tab) string {
+func litOn(a *State, t *desk.Tab) string {
 	b := t.Buf
 	var out []string
 	for _, f := range a.foundIn(t, BuildTextPane(t, 200, len(b.Lines), a.EditorOpts(t, true).PaneOpts).Lines) {
@@ -265,7 +266,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 		goes func(a *State) []Effect
 	}{
 		{what: "an image in its place", goes: func(a *State) []Effect { a.OpenFile(filepath.Join(a.root, pic)); return nil }},
-		{what: "no tab left", goes: func(a *State) []Effect { return a.closeTab(a.curTab()) }},
+		{what: "no tab left", goes: func(a *State) []Effect { return a.closeTab(a.desk.CurTab()) }},
 	} {
 		for _, r := range []struct {
 			how string
@@ -304,7 +305,7 @@ func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			a := newFindCore(t, "ab ab\n")
 			pressKeys(a, "/", "a")
-			a.closeTab(a.curTab())
+			a.closeTab(a.desk.CurTab())
 			a.regions.SetFocus(regions.FocusEditor)
 			do(a)
 			if a.find.Open() {

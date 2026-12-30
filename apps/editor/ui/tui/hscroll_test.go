@@ -155,10 +155,10 @@ func TestHScrollSplitDiffMovesBaseSideAndHidesCaret(t *testing.T) {
 	os.WriteFile(file, []byte(long("new")), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On = true
-	inside(a).Gd.Base = core.BaseHead
-	inside(a).Gd.Split = true
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().On = true
+	inside(a).Desk.Diff().Base = core.BaseHead
+	inside(a).Desk.Diff().Split = true
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	if a.render(); !a.core.SplitShown() {
 		t.Skip("split is not shown")
 	}

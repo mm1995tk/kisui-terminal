@@ -60,7 +60,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 	}
 	diff := func(t *testing.T, s *Session) {
 		s.apply(s.core.ToggleGitDiff)
-		until(t, s, func() bool { return !inside(s).Gd.Loading })
+		until(t, s, func() bool { return !inside(s).Desk.Diff().Loading })
 	}
 	for seed, c := range []struct {
 		name, file string
@@ -78,7 +78,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		}, texts: []string{"0.text"}},
 		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
 		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
-		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Md.Mode = core.PreviewFull }, texts: []string{"0.preview"}},
+		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Preview().Mode = core.PreviewFull }, texts: []string{"0.preview"}},
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")
@@ -447,7 +447,7 @@ func BenchmarkTyping(b *testing.B) {
 	}
 	dir := folder(b, map[string]string{"a.go": text.String()})
 	s := newTestSession(b, dir, filepath.Join(dir, "a.go"))
-	until(b, s, func() bool { return s.core.CurText().Hl.Colors(s.core.CurText().Buf) != nil })
+	until(b, s, func() bool { return s.core.CurText().Syntax().Colors(s.core.CurText().Buf) != nil })
 	press(s, "4", "0", "0", "0", "G", "i")
 	s.frame()
 	send(s, `{"t":"hold","key":"0.text","from":3800,"to":4200}`)

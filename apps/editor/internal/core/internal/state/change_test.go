@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -37,16 +38,16 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		mode   editkeys.Mode
-		change func(a *State, t *Tab) []Effect
+		change func(a *State, t *desk.Tab) []Effect
 		want   string
 	}{
-		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *Tab) []Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
-		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *Tab) []Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
-		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *Tab) []Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
-		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *Tab) []Effect {
+		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
+		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
+		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
+		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
 			return a.Update(FormatterDoneMsg{tab: tb, in: before, out: "one\n\ntwo\n", Err: nil, save: false})
 		}, want: "one\n\ntwo\n"},
-		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *Tab) []Effect {
+		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
 			return a.Update(formatMsg{tab: tb, edits: []lspdata.TextEdit{lspEdit}, save: false})
 		}, want: "ONE\ntwo\n"},
 	} {
@@ -62,20 +63,20 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 			if got != c.want {
 				t.Fatalf("text = %q, want %q", got, c.want)
 			}
-			if !tb.dirty() {
+			if !tb.Dirty() {
 				t.Error("the change is not unsaved")
 			}
 			due := timersOf(effs)
-			if len(due) != 1 || due[0].tab != tb || due[0].ver != tb.Buf.Version {
+			if len(due) != 1 || due[0].SaveDue != desk.Due(tb) {
 				t.Fatalf("autosave timers = %+v, want one for version %d", due, tb.Buf.Version)
 			}
 			a.Update(due[0])
-			if b, _ := os.ReadFile(tb.Buf.Path); string(b) != got || tb.dirty() {
-				t.Errorf("saved %q, unsaved %v; want %q", b, tb.dirty(), got)
+			if b, _ := os.ReadFile(tb.Buf.Path); string(b) != got || tb.Dirty() {
+				t.Errorf("saved %q, unsaved %v; want %q", b, tb.Dirty(), got)
 			}
 			effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
-			if tb.Buf.Text() != before || !tb.dirty() || len(timersOf(effs)) != 1 {
-				t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+			if tb.Buf.Text() != before || !tb.Dirty() || len(timersOf(effs)) != 1 {
+				t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 			}
 		})
 	}
@@ -89,12 +90,12 @@ func TestReloadIsNoChangeToSave(t *testing.T) {
 	tb := a.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	effs := a.Update(WatchTick{})
-	if tb.Buf.Text() != "agent\n" || tb.dirty() || len(timersOf(effs)) != 0 {
-		t.Errorf("reloaded: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+	if tb.Buf.Text() != "agent\n" || tb.Dirty() || len(timersOf(effs)) != 0 {
+		t.Errorf("reloaded: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 	}
 	effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
-	if tb.Buf.Text() != "one\n" || !tb.dirty() || len(timersOf(effs)) != 1 {
-		t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+	if tb.Buf.Text() != "one\n" || !tb.Dirty() || len(timersOf(effs)) != 1 {
+		t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 	}
 }
 
@@ -112,8 +113,8 @@ func TestQuitAfterSaving(t *testing.T) {
 		tb := a.CurText()
 		tb.Buf.SetPath(filepath.Join(file, "under-a-file.txt")) // it cannot be written there
 		a.ExecCommand(line)
-		if front.exited || !a.status.Bad() || !tb.dirty() {
-			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Bad(), tb.dirty())
+		if front.exited || !a.status.Bad() || !tb.Dirty() {
+			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Bad(), tb.Dirty())
 		}
 		tb.Buf.SetPath(file)
 		a.ExecCommand(line)

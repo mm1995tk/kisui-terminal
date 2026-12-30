@@ -199,8 +199,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.tabs.All()) != 0 || a.agent.Point().Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.tabs.All()), a.agent.Point().Cur())
+	if len(a.desk.All()) != 0 || a.agent.Point().Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.desk.All()), a.agent.Point().Cur())
 	}
 }
 
@@ -208,14 +208,14 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	other := filepath.Join(a.root, "new.txt")
 	a.OpenFile(other)
-	a.gd.Left = true
+	a.desk.Diff().Left = true
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
 	tb := a.CurText()
-	if tb.Buf.Path != file || a.gd.Left || a.DiffFor(tb) == nil {
-		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.gd.Left)
+	if tb.Buf.Path != file || a.desk.Diff().Left || a.DiffFor(tb) == nil {
+		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left)
 	}
 	o := a.EditorOpts(tb, true)
 	g := frame.DiffGeom{
@@ -246,12 +246,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Md.Mode = markdown.PreviewFull
+	a.CurText().Preview().Mode = markdown.PreviewFull
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Md.Mode != markdown.PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Md.Mode)
+	if a.CurText().Preview().Mode != markdown.PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview().Mode)
 	}
 }
 
@@ -307,7 +307,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
 	pressKeys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
-	if !a.gd.HeadShown() {
+	if !a.desk.Diff().HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
 	a.CloseTab(true)
@@ -399,8 +399,8 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 		t.Fatalf("point at the real path of a file open through a link: %+v", r)
 	}
 	tb := a.CurText()
-	if len(a.tabs.All()) != 1 || tb.Buf.Cur.Row != 4 {
-		t.Errorf("tabs=%d row=%d", len(a.tabs.All()), tb.Buf.Cur.Row)
+	if len(a.desk.All()) != 1 || tb.Buf.Cur.Row != 4 {
+		t.Errorf("tabs=%d row=%d", len(a.desk.All()), tb.Buf.Cur.Row)
 	}
 	if _, _, ok := a.PointBubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")

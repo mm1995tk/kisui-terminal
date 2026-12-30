@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
@@ -24,7 +25,7 @@ import (
 // copy has lines deleted and changed near the end (the first change is there),
 // so that the diff view has more rows than the file has lines. With diff set
 // it is in the diff mode; otherwise the same file is shown plain.
-func scrollLimitApp(t *testing.T, diff bool) (*State, *Tab) {
+func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -51,9 +52,9 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *Tab) {
 
 	a, f := newTestCore(t, dir, file, 100, 30)
 	if diff {
-		a.gd.On = true
-		a.gd.Base = gitdiff.BaseHead
-		a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+		a.desk.Diff().On = true
+		a.desk.Diff().Base = gitdiff.BaseHead
+		a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	}
 	f.push() // the sizes of the editor in the diff mode
 	tb := a.CurText()
@@ -65,7 +66,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *Tab) {
 
 // lastRowOnBottom reports whether the scroll s of tb is the first at which
 // the last row of the view is on screen, which is the lowest the view may go.
-func lastRowOnBottom(a *State, tb *Tab, s int) (ok bool, detail string) {
+func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
 	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
 	if dv := a.DiffFor(tb); dv != nil {
 		rows, h, start = len(dv.Rows), diffRows(a.regions.Sizes().EditRows), dv.Start
@@ -80,43 +81,43 @@ func lastRowOnBottom(a *State, tb *Tab, s int) (ok bool, detail string) {
 var scrollRoutes = []struct {
 	name string
 	only string // "", "plain" or "diff"
-	run  func(t *testing.T, a *State, tb *Tab)
+	run  func(t *testing.T, a *State, tb *desk.Tab)
 }{
-	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *Tab) { a.WheelEditor(10000) }},
-	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.WheelEditor(10000) }},
+	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
-		a.follow = true
+		a.desk.Follow()
 		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
-	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		for range 40 {
 			a.Update(ctrlD)
 		}
 	}},
-	{name: "half page, view only", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "half page, view only", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		for range 40 {
 			a.Update(ctrlAltD)
 		}
 	}},
-	{name: "held half page", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "held half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
 		}
 	}},
-	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		a.Update(ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
 			a.Update(HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
 		}
 	}},
-	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		a.showFirstChange(tb)
 		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
-	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *Tab) {
+	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
 			g := frame.DiffGeom{
 				Top:    2,

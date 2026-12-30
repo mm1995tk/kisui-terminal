@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
@@ -19,8 +20,8 @@ import (
 
 // HandleEditKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
 	if a.FullPreview(t) {
@@ -44,7 +45,7 @@ func (a *State) fullPreviewKey(key string) bool {
 }
 
 // shownText is the text of t as the keys of the editor need to know it.
-func (a *State) shownText(t *Tab) editkeys.Shown {
+func (a *State) shownText(t *desk.Tab) editkeys.Shown {
 	return editkeys.Shown{
 		Buf:      t.Buf,
 		Rows:     a.regions.Sizes().EditRows,
@@ -58,19 +59,23 @@ func (a *State) shownText(t *Tab) editkeys.Shown {
 func (a *State) PageSize() int { return max(1, a.regions.Sizes().EditRows-2) }
 
 // edited does what the outcomes of the modal editing in t ask of the editor.
-func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
+func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 	var effs []Effect
 	for len(outcomes) > 0 {
 		o := outcomes[0]
 		outcomes = outcomes[1:]
-		t = a.sameSide(t)
+		t = a.desk.SameSide(t, a.hang)
 		switch o := o.(type) {
 		case editkeys.Follow:
-			a.follow = o.Cursor
+			if o.Cursor {
+				a.desk.Follow()
+			} else {
+				a.desk.Stay()
+			}
 		case editkeys.Notice:
 			a.status.Say(o.Msg, o.Bad)
 		case editkeys.Leap:
-			a.pushJumpFrom(t, o.From)
+			a.desk.MarkJumpFrom(t, o.From)
 		case editkeys.Copied:
 			a.keepYank(t, o.Text, o.At)
 			a.copyOnly(o.Text)
@@ -118,7 +123,7 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 }
 
 // editCommand runs a command that a key of the modal editing in t asked for.
-func (a *State) editCommand(t *Tab, c editkeys.Command) []Effect {
+func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	switch c {
 	case editkeys.Hover:
 		return a.hover(t)
@@ -139,11 +144,11 @@ func (a *State) editCommand(t *Tab, c editkeys.Command) []Effect {
 	case editkeys.PrevMark:
 		return a.gotoMark(t, -1)
 	case editkeys.JumpBackward:
-		return a.jumpMove(t, -1)
+		return a.jump(t, -1)
 	case editkeys.JumpForward:
-		return a.jumpMove(t, 1)
+		return a.jump(t, 1)
 	case editkeys.LastFile:
-		a.SwitchLast(t)
+		a.deskDid(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
 		a.toggleComment(t)
 	case editkeys.ScrollLeft:
@@ -179,7 +184,7 @@ func (a *State) loadKeymap() {
 }
 
 // aboutTab is what the row of t in the buffer picker is about.
-func (a *State) aboutTab(t *Tab) *view.About {
+func (a *State) aboutTab(t *desk.Tab) *view.About {
 	if t.Path() == "" {
 		return nil
 	}
@@ -194,11 +199,11 @@ func (a *State) aboutTab(t *Tab) *view.About {
 // BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
 func (a *State) BufferPicker() []Effect {
-	tabs := a.tabs.Recent()
+	tabs := a.desk.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {
 		label := t.Title()
-		if t.dirty() {
+		if t.Dirty() {
 			label += " ●"
 		}
 		items[i] = palette.Item{
@@ -208,8 +213,8 @@ func (a *State) BufferPicker() []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
-		a.pushJump()
-		a.showInPane(tabs[i])
+		a.desk.MarkJump(a.Cur())
+		a.deskDid(a.desk.ShowHere(tabs[i]))
 		return a.SetFocus(regions.FocusEditor)
 	})
 }

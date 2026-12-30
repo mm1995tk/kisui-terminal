@@ -33,7 +33,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 			resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 			break
 		}
-		a.pushJump()
+		a.desk.MarkJump(a.Cur())
 		if !a.OpenFile(m.Req.Path) {
 			resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 			break
@@ -57,7 +57,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 // ReviewToRoot turns a repository-relative review path into one relative to
 // the editor root, which is the terminal's working directory.
 func (a *State) ReviewToRoot(p string) string {
-	return a.Rel(filepath.Join(a.GitTopDir(), p))
+	return a.Rel(filepath.Join(a.desk.Top(), p))
 }
 
 // agentForbidden lists ":" commands that an agent may not run: quitting would
@@ -102,7 +102,7 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	}
 	switch name {
 	case "reload", "rl", "bc", "bclose", "buffer-close":
-		if t := a.curTab(); t != nil && t.dirty() {
+		if t := a.desk.CurTab(); t != nil && t.Dirty() {
 			return CtlAnswer{Error: msg.Cat(msg.T(dict.Dict.ControlUnsavedBefore), name, msg.T(dict.Dict.ControlUnsavedAfter)), OK: false, Message: msg.S("")}, nil
 		}
 	}
@@ -112,7 +112,7 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	a.status.Clear()
 	before := a.ask.Mark()
 	cmd := a.ExecCommand(line)
-	a.tellRefused() // now, not at the end of the round: the answer says it
+	a.deskDid(a.desk.TakeRefused()) // now, not at the end of the round: the answer says it
 	if a.ask.Withdraw(before) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}

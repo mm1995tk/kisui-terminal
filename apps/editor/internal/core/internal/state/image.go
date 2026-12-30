@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -21,7 +22,7 @@ func LimitImageCells(n int) { picture.LimitCells(n) }
 // BuildImagePane makes the Pane of the image tab t, w columns wide and h rows
 // high: what the image is (Caption, and Image when it could be read; the pixels
 // are what Image.Blob names). It changes nothing.
-func (a *State) BuildImagePane(t *Tab, w, h int) Pane {
+func (a *State) BuildImagePane(t *desk.Tab, w, h int) Pane {
 	v := t.Image()
 	var img *PaneImage
 	if v.Err == nil {
@@ -70,8 +71,8 @@ func (a *State) BlobImage(blob string) *picture.View {
 		return iv
 	}
 	if path, ok := strings.CutPrefix(blob, picture.BlobFile); ok {
-		for _, t := range a.tabs.All() {
-			if t.Kind() == TabImage && t.Image().Path == path {
+		for _, t := range a.desk.All() {
+			if t.Kind() == desk.TabImage && t.Image().Path == path {
 				return t.Image()
 			}
 		}

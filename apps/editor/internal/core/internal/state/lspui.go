@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -27,15 +28,15 @@ const LspTimeout = 10 * time.Second
 
 // clientsFor returns the running clients of the servers t is open on, starting
 // them if needed, and what went wrong (lsp.Manager.Clients).
-func (a *State) clientsFor(t *Tab) ([]*lsp.Client, []error) {
-	if t.Kind() != TabText || t.Lang == nil || t.Buf.Path == "" {
+func (a *State) clientsFor(t *desk.Tab) ([]*lsp.Client, []error) {
+	if t.Kind() != desk.TabText || t.Lang() == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
-	return a.out.lsp.Clients(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.out.lsp.Clients(t.Lang(), t.Buf.Path, t.Servers())
 }
 
 // clientWith returns the first client for t that supports capability.
-func (a *State) clientWith(t *Tab, capability string) *lsp.Client {
+func (a *State) clientWith(t *desk.Tab, capability string) *lsp.Client {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		if c.Supports(capability) {
@@ -72,7 +73,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 			b := o.In
 			b.Anchor = nil
 			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
-			a.follow = true
+			a.desk.Follow()
 		case lspui.Pick:
 			effs = append(effs, a.pal.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
 				return a.lspAnswered(c, o.Rows[i].Picked())
@@ -138,26 +139,23 @@ func (a *State) shownBuf() *buffer.Buffer {
 
 // attachLSP configures a newly opened text tab for its language and opens
 // it on the language servers.
-func (a *State) attachLSP(t *Tab) {
-	if a.single || t.Kind() != TabText || t.Buf.Path == "" {
+func (a *State) attachLSP(t *desk.Tab) {
+	if a.single || t.Kind() != desk.TabText || t.Buf.Path == "" {
 		return
 	}
-	t.Lang = a.cfg.LanguageFor(t.Buf.Path)
-	if t.Lang == nil {
+	t.Speak(a.cfg.LanguageFor(t.Buf.Path))
+	if t.Lang() == nil {
 		return
 	}
-	if t.Lang.IndentUnit != "" {
-		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
-	}
-	t.lspOn.servers = a.out.lsp.ServersFor(t.Lang)
+	t.Serve(a.out.lsp.ServersFor(t.Lang()))
 	cs, errs := a.clientsFor(t)
 	for _, err := range errs {
 		a.status.Fail(err)
 	}
 	for _, c := range cs {
-		c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
+		c.DidOpen(t.Buf.Path, t.Lang().ID(), t.Buf.Text(), t.Buf.Version+1)
 	}
-	t.lspOn.version = t.Buf.Version
+	t.Sent()
 }
 
 // tsgoResolved takes the answer of `tsc --version`: each open tab with a
@@ -167,35 +165,30 @@ func (a *State) tsgoResolved(r lsp.Resolved) {
 	if !a.out.lsp.Found(r) {
 		return
 	}
-	for _, t := range a.tabs.All() {
-		if t.Kind() != TabText || t.Lang == nil || !t.waitsForServer() {
+	for _, t := range a.desk.All() {
+		if t.Kind() != desk.TabText || t.Lang() == nil || !t.AwaitsServer() {
 			continue
 		}
 		// the servers it has are brought up to date first, so that its
 		// version is the one sent with didOpen
 		a.syncTab(t)
-		for i, s := range t.lspOn.servers {
+		for i, s := range t.Servers() {
 			if !s.Waiting() {
 				continue
 			}
-			filled, c, err := a.out.lsp.Fill(t.Lang, t.Buf.Path, s)
-			t.lspOn.servers[i] = filled
+			filled, c, err := a.out.lsp.Fill(t.Lang(), t.Buf.Path, s)
+			t.Filled(i, filled)
 			if err != nil {
 				a.status.Fail(err)
 			}
 			if c != nil {
-				c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
+				c.DidOpen(t.Buf.Path, t.Lang().ID(), t.Buf.Text(), t.Buf.Version+1)
 			}
 		}
 	}
 }
 
-// waitsForServer reports whether one of t's server slots is still waiting.
-func (t *Tab) waitsForServer() bool {
-	return slices.ContainsFunc(t.lspOn.servers, lsp.Slot.Waiting)
-}
-
-func (a *State) detachLSP(t *Tab) {
+func (a *State) detachLSP(t *desk.Tab) {
 	cs, _ := a.clientsFor(t)
 	for _, c := range cs {
 		c.DidClose(t.Buf.Path)
@@ -204,14 +197,14 @@ func (a *State) detachLSP(t *Tab) {
 
 // SyncLSP sends didChange for buffers edited since the last sync.
 func (a *State) SyncLSP() {
-	for _, t := range a.tabs.All() {
+	for _, t := range a.desk.All() {
 		a.syncTab(t)
 	}
 }
 
 // syncTab sends didChange for t if it was edited since the last sync.
-func (a *State) syncTab(t *Tab) {
-	if t.Kind() != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
+func (a *State) syncTab(t *desk.Tab) {
+	if t.Kind() != desk.TabText || t.Lang() == nil || t.IsSent() {
 		return
 	}
 	cs, _ := a.clientsFor(t)
@@ -219,7 +212,7 @@ func (a *State) syncTab(t *Tab) {
 	for _, c := range cs {
 		c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
 	}
-	t.lspOn.version = t.Buf.Version
+	t.Sent()
 }
 
 // HoverMsg is the language server's hover text.
@@ -238,11 +231,11 @@ func (a *State) lspReq(run func(ctx context.Context) Event) []Effect {
 }
 
 // lspRequest asks the language server of t that has capability, with f.
-func (a *State) lspRequest(t *Tab, capability string, f func(ctx context.Context, c *lsp.Client, t *Tab) Event) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) lspRequest(t *desk.Tab, capability string, f func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
-	if t.Lang == nil {
+	if t.Lang() == nil {
 		a.status.Fail(msg.Err(dict.Dict.LSPNoServer))
 		return nil
 	}
@@ -255,8 +248,8 @@ func (a *State) lspRequest(t *Tab, capability string, f func(ctx context.Context
 	return a.lspReq(func(ctx context.Context) Event { return f(ctx, c, t) })
 }
 
-func (a *State) gotoDefinition(t *Tab) []Effect {
-	return a.lspRequest(t, "definitionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+func (a *State) gotoDefinition(t *desk.Tab) []Effect {
+	return a.lspRequest(t, "definitionProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		pos := lspdata.PosOf(t.Buf, t.Buf.Cur)
 		locs, err := c.Definition(ctx, t.Buf.Path, pos)
 		if err != nil {
@@ -274,8 +267,8 @@ func (a *State) gotoDefinition(t *Tab) []Effect {
 	})
 }
 
-func (a *State) references(t *Tab) []Effect {
-	return a.lspRequest(t, "referencesProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+func (a *State) references(t *desk.Tab) []Effect {
+	return a.lspRequest(t, "referencesProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		locs, err := c.References(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, t.Buf.Cur))
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -284,8 +277,8 @@ func (a *State) references(t *Tab) []Effect {
 	})
 }
 
-func (a *State) rename(t *Tab) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) rename(t *desk.Tab) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
 	pos := t.Buf.Cur
@@ -295,7 +288,7 @@ func (a *State) rename(t *Tab) []Effect {
 		if v == "" || v == old {
 			return nil
 		}
-		return a.lspRequest(t, "renameProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+		return a.lspRequest(t, "renameProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 			we, err := c.Rename(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos), v)
 			if err != nil {
 				return lspErrMsg{err: err}
@@ -317,12 +310,12 @@ type codeActionResolvedMsg struct {
 // codeAction lists the quick fixes and refactorings for the selection, or
 // for the cursor position when nothing is selected.
 func (a *State) codeAction() []Effect {
-	t := a.editTab()
+	t := a.desk.Editable()
 	if t == nil {
 		return nil
 	}
 	rng, diags := lspui.ActionRange(t.Buf, a.out.lsp.Diagnostics(t.Buf.Path))
-	return a.lspRequest(t, "codeActionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "codeActionProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		actions, err := c.CodeActions(ctx, t.Buf.Path, rng, diags)
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -341,8 +334,8 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 		if !a.OpenFile(path) {
 			continue
 		}
-		t := a.curTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind() != TabText {
+		t := a.desk.CurTab() // the file, not the HEAD view diff mode may show in its place
+		if t == nil || t.Kind() != desk.TabText {
 			continue
 		}
 		t.Buf.ApplyEdits(lspdata.EditsIn(t.Buf, edits))
@@ -354,8 +347,8 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 
 // lineOf returns line n of a file, from an open buffer when possible.
 func (a *State) lineOf(path string, n int) string {
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText && t.Buf.Path == path && n < len(t.Buf.Lines) {
 			return string(t.Buf.Lines[n])
 		}
 	}
@@ -382,7 +375,7 @@ func (a *State) diagnosticPicker() []Effect {
 
 // gotoDiagnostic jumps to the next (dir=1) or previous (dir=-1) diagnostic
 // of t.
-func (a *State) gotoDiagnostic(t *Tab, dir int) []Effect {
+func (a *State) gotoDiagnostic(t *desk.Tab, dir int) []Effect {
 	if !t.IsText() {
 		return nil
 	}
@@ -393,15 +386,15 @@ func (a *State) gotoDiagnostic(t *Tab, dir int) []Effect {
 // them.
 func (a *State) lspStatus() string {
 	t := a.Cur()
-	if t == nil || t.Kind() != TabText || t.Lang == nil {
+	if t == nil || t.Kind() != desk.TabText || t.Lang() == nil {
 		return ""
 	}
-	return a.out.lsp.Running(t.Lang, t.Buf.Path, t.lspOn.servers)
+	return a.out.lsp.Running(t.Lang(), t.Buf.Path, t.Servers())
 }
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
 func (a *State) jumpTo(l lspdata.Location) []Effect {
-	a.pushJump()
+	a.desk.MarkJump(a.Cur())
 	if !a.OpenFile(lspdata.Path(l.URI)) {
 		return nil
 	}
@@ -409,7 +402,7 @@ func (a *State) jumpTo(l lspdata.Location) []Effect {
 	t.Buf.Anchor = nil
 	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
-	a.follow = true
+	a.desk.Follow()
 	return a.SetFocus(regions.FocusEditor)
 }
 

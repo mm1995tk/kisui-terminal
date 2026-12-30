@@ -66,12 +66,12 @@ func TestPressInTheOtherPane(t *testing.T) {
 	if _, ok := w.lines["1.text"]; !ok {
 		t.Fatalf("no second pane: %v", w.lines)
 	}
-	if inside(s).Tabs.Side() != 1 {
+	if inside(s).Desk.PaneSide() != 1 {
 		t.Fatal("the new pane does not have the keys")
 	}
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
-	if at := s.core.CurText().Buf.Cur; inside(s).Tabs.Side() != 0 || at.Row != 4 || at.Col != 2 {
-		t.Errorf("the keys are in pane %d, at %v", inside(s).Tabs.Side(), at)
+	if at := s.core.CurText().Buf.Cur; inside(s).Desk.PaneSide() != 0 || at.Row != 4 || at.Col != 2 {
+		t.Errorf("the keys are in pane %d, at %v", inside(s).Desk.PaneSide(), at)
 	}
 	w.take(t, s.frame())
 	w.same(t, s, "after the press")
@@ -106,14 +106,14 @@ func TestPressInAWiderPane(t *testing.T) {
 	} {
 		s.apply(func() []core.Effect { return s.core.FocusPane(1) }) // the narrow one
 		w.take(t, s.frame())
-		if inside(s).Tabs.Side() != 1 {
+		if inside(s).Desk.PaneSide() != 1 {
 			t.Fatal("the narrow pane does not have the keys")
 		}
 		send(s, `{"t":"view","key":"0.text","top":20,"left":0}`)
 		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":40,"col":50,"clicks":%d}`, c.clicks), `{"t":"drag","key":"0.text","row":41,"col":60}`)
 		b := s.core.CurText().Buf
-		if start, end, ok := b.Selection(); inside(s).Tabs.Side() != 0 || !ok || start != c.start || end != c.end {
-			t.Errorf("%d clicks select %v to %v in pane %d, want %v to %v", c.clicks, start, end, inside(s).Tabs.Side(), c.start, c.end)
+		if start, end, ok := b.Selection(); inside(s).Desk.PaneSide() != 0 || !ok || start != c.start || end != c.end {
+			t.Errorf("%d clicks select %v to %v in pane %d, want %v to %v", c.clicks, start, end, inside(s).Desk.PaneSide(), c.start, c.end)
 		}
 		if got := next(t, s, w, "scroll 0.text"); got != "" {
 			t.Errorf("the pane scrolls to where its cursor was: %s", got)

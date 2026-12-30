@@ -5,6 +5,7 @@ package coretest
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -41,3 +42,9 @@ func SetConfig(c *core.State, cfg *core.Config) { state.SetParts(c, cfg, nil) }
 
 // SetTree puts t in the place of the file tree of c.
 func SetTree(c *core.State, t *explorer.Tree) { state.SetParts(c, nil, t) }
+
+// KeptDiff is the diff view that t keeps, which drawing uses, or nil.
+func KeptDiff(t *core.Tab) *core.DiffView { return desk.KeptDiff(t) }
+
+// ForgetDiff drops it, so that it is made again.
+func ForgetDiff(t *core.Tab) { desk.ForgetDiff(t) }

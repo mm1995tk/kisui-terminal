@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -14,14 +15,14 @@ import (
 // a word.
 
 // hover asks the language server about the word under the cursor.
-func (a *State) hover(t *Tab) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) hover(t *desk.Tab) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
 	// The place is taken now: the cursor may move before the request runs.
 	asked := lspui.AtCursor(t.Buf)
 	path, lp := t.Buf.Path, lspdata.PosOf(t.Buf, asked.Pos())
-	return a.lspRequest(t, "hoverProvider", func(ctx context.Context, c *lsp.Client, _ *Tab) Event {
+	return a.lspRequest(t, "hoverProvider", func(ctx context.Context, c *lsp.Client, _ *desk.Tab) Event {
 		text, err := c.Hover(ctx, path, lp)
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -59,7 +60,7 @@ func (a *State) HoverDwell(msg HoverDwell) []Effect {
 		return nil
 	}
 	t := a.Cur()
-	if t == nil || t.Kind() != TabText || t.Lang == nil {
+	if t == nil || t.Kind() != desk.TabText || t.Lang() == nil {
 		return nil
 	}
 	c := a.clientWith(t, "hoverProvider")

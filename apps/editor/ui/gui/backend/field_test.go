@@ -283,8 +283,8 @@ func TestFieldStaysOnItsText(t *testing.T) {
 			press(s, k)
 		}
 		press(s, "esc", "esc")
-		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Tabs.All()) != 1 {
-			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Tabs.All()))
+		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Desk.All()) != 1 {
+			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Desk.All()))
 		}
 	}
 }

@@ -401,7 +401,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 		}
 	}
 	tb.Buf.SetCursor(39, 0, false)
-	a.follow = true
+	a.desk.Follow()
 	a.fitCursor(tb, a.regions.Sizes().TextCols, h)
 	for range 8 {
 		a.Update(ctrlAltU)

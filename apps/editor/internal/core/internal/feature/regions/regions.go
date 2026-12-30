@@ -16,7 +16,9 @@ type State struct {
 
 // Start is the regions with the keys in f.
 func Start(f Focus) State {
-	return State{focus: f, help: AreaNone, sizes: frame.Sizes{}, layout: frame.Layout{}}
+	var sizes frame.Sizes
+	var layout frame.Layout
+	return State{focus: f, help: AreaNone, sizes: sizes, layout: layout}
 }
 
 // Focus is the region that takes the keys.

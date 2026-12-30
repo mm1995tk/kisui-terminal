@@ -145,9 +145,9 @@ func TestDragPreviewScrolls(t *testing.T) {
 		{name: "above", row: 7, top: 9},
 		{name: "below", row: 30, top: 11},
 	} {
-		tb.Md.Top = 10
-		if a.DragPreview(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Md.Top != c.top {
-			t.Errorf("%s: the top is %d, want %d", c.name, tb.Md.Top, c.top)
+		tb.Preview().Top = 10
+		if a.DragPreview(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top != c.top {
+			t.Errorf("%s: the top is %d, want %d", c.name, tb.Preview().Top, c.top)
 		}
 	}
 }

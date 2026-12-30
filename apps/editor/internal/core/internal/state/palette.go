@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -77,7 +78,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 				effs = append(effs, a.pal.onSubmit(o.Text)...)
 			}
 		case palette.Open:
-			a.pushJump()
+			a.desk.MarkJump(a.Cur())
 			if a.OpenFile(filepath.Join(a.root, o.File)) {
 				a.gotoPlace(a.CurText(), o.Line, o.Col)
 				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
@@ -95,7 +96,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 
 // gotoPlace puts the cursor of t on line and col, counted from 1 and kept in the
 // text. Without a line (0) it stays where it is.
-func (a *State) gotoPlace(t *Tab, line, col int) {
+func (a *State) gotoPlace(t *desk.Tab, line, col int) {
 	if t == nil || line == 0 {
 		return
 	}
@@ -105,7 +106,7 @@ func (a *State) gotoPlace(t *Tab, line, col int) {
 		row := b.Cur.Row
 		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
 	}
-	a.follow = true
+	a.desk.Follow()
 }
 
 // paletteCommands is the commands as the palette lists them.

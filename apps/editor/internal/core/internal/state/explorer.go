@@ -21,7 +21,8 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 				effs = append(effs, a.explored(a.explorer.NotOpened(o))...)
 			}
 		case explorer.Peek:
-			a.openTransient(o.Path)
+			outs, _ := a.desk.OpenTransient(o.Path)
+			a.deskDid(outs)
 		case explorer.Focus:
 			effs = append(effs, a.SetFocus(regions.FocusExplorer)...)
 		case explorer.Ask:
@@ -39,7 +40,7 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 				Discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
 			})
 		case explorer.Renamed:
-			a.MovePaths(o.From, o.To)
+			a.desk.Move(o.From, o.To)
 			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)
 		case explorer.Notice:
 			a.status.Say(o.Msg, o.Bad)

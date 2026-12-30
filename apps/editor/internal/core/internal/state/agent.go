@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -22,7 +23,7 @@ func (MarksSaved) isEvent() {}
 func (a *State) agentDid(outcomes []agent.Outcome) []Effect { return a.agentDidIn(a.Cur(), outcomes) }
 
 // agentDidIn is agentDid for a key that acts on t.
-func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
+func (a *State) agentDidIn(t *desk.Tab, outcomes []agent.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {

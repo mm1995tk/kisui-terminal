@@ -130,7 +130,7 @@ func TestWholeTrees(t *testing.T) {
 	}
 
 	g, _ := gitDiffApp(t)
-	g.gd.Scroll = 1
+	g.desk.Diff().Scroll = 1
 	split := g.Screen(r).Side.(view.Split)
 	changes := split.Second.(view.Tree)
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
@@ -260,7 +260,7 @@ func TestPressOutOfTheView(t *testing.T) {
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
 	d.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
 	d.PressText(true, 55, 6, false, false)
-	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
+	if l := d.desk.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
 	}
 	d.PressText(false, 70, 6, false, false)
@@ -275,7 +275,7 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
 	a.ScrollText(tb, 20, 0)
 	a.PressText(true, 25, 3, false, false)
-	l := a.DiffLeft(tb)
+	l := a.desk.DiffLeft(tb)
 	if l == nil || l.Buf.Cur != (buffer.Pos{Row: 25, Col: 3}) {
 		t.Fatalf("the cursor of the base is at %+v", l)
 	}
@@ -283,7 +283,7 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 		t.Errorf("the cursor is at %+v", at)
 	}
 	a.PressText(false, 25, 3, false, false) // no line there: the next one
-	if a.DiffLeft(tb) != nil || tb.Buf.Cur.Row != 20 {
+	if a.desk.DiffLeft(tb) != nil || tb.Buf.Cur.Row != 20 {
 		t.Errorf("the cursor of the file is on line %d", tb.Buf.Cur.Row)
 	}
 }

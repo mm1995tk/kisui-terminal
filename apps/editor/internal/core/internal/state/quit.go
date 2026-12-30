@@ -63,11 +63,5 @@ func (a *State) dirtyCount() int {
 	if a.embedded != nil { // the App it is in keeps the text
 		return 0
 	}
-	n := 0
-	for _, t := range a.tabs.All() {
-		if t.dirty() {
-			n++
-		}
-	}
-	return n
+	return a.desk.Unsaved(nil)
 }

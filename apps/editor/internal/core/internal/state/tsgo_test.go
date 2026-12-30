@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -291,7 +292,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 	return a, dir
 }
 
-func open(t *testing.T, a *State, path string) *Tab {
+func open(t *testing.T, a *State, path string) *desk.Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
 		t.Fatalf("open %s: %s", path, a.status.Msg().String())
@@ -299,9 +300,9 @@ func open(t *testing.T, a *State, path string) *Tab {
 	return a.CurText()
 }
 
-func slotNames(t *Tab) []string {
+func slotNames(t *desk.Tab) []string {
 	var out []string
-	for _, s := range t.lspOn.servers {
+	for _, s := range t.Servers() {
 		if s.Waiting() {
 			out = append(out, "(waiting)")
 		} else {
@@ -311,7 +312,7 @@ func slotNames(t *Tab) []string {
 	return out
 }
 
-func wantServers(t *testing.T, tab *Tab, want ...string) {
+func wantServers(t *testing.T, tab *desk.Tab, want ...string) {
 	t.Helper()
 	if got := slotNames(tab); !slices.Equal(got, want) {
 		t.Fatalf("%s: servers %v, want %v", filepath.Base(tab.Buf.Path), got, want)
@@ -335,7 +336,7 @@ func resolve(t *testing.T, a *State) {
 	}
 }
 
-func ready(t *testing.T, a *State, tab *Tab) {
+func ready(t *testing.T, a *State, tab *desk.Tab) {
 	t.Helper()
 	cs, _ := a.clientsFor(tab)
 	for _, c := range cs {
@@ -693,7 +694,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 				continue
 			}
 			a.handleLSPEvent(ev)
-			if !tab.waitsForServer() {
+			if !tab.AwaitsServer() {
 				break
 			}
 		}

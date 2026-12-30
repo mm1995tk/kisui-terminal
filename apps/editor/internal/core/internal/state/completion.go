@@ -3,6 +3,7 @@ package state
 import (
 	"context"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -12,8 +13,8 @@ import (
 type CompletionMsg lspui.CompletionReply
 
 // completion asks the language server what can be typed at the cursor of t.
-func (a *State) completion(t *Tab) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) completion(t *desk.Tab) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
 	if a.embedded != nil {
@@ -22,7 +23,7 @@ func (a *State) completion(t *Tab) []Effect {
 	}
 	start := lspui.WordStart(t.Buf)
 	pos := t.Buf.Cur
-	return a.lspRequest(t, "completionProvider", func(ctx context.Context, c *lsp.Client, t *Tab) Event {
+	return a.lspRequest(t, "completionProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
 		if err != nil {
 			return lspErrMsg{err: err}
@@ -32,11 +33,11 @@ func (a *State) completion(t *Tab) []Effect {
 }
 
 // afterTyping opens or refreshes the completion and signature popups.
-func (a *State) afterTyping(t *Tab, typed rune) []Effect {
+func (a *State) afterTyping(t *desk.Tab, typed rune) []Effect {
 	return Batch(a.signatureTyped(t, typed), a.completionTyped(t, typed))
 }
 
-func (a *State) completionTyped(t *Tab, r rune) []Effect {
+func (a *State) completionTyped(t *desk.Tab, r rune) []Effect {
 	if a.lspUI.CompletionTyped(r) {
 		return nil
 	}
@@ -65,7 +66,7 @@ func (a *State) Completing() bool { return a.lspUI.Completing(a.shownBuf()) }
 // that "." repeats.
 func (a *State) insertCompletion(in lspui.Insert) {
 	b, start := a.CurText().Buf, in.Start
-	a.follow = true
+	a.desk.Follow()
 	if in.Snippet {
 		a.snip.Start(b, start, in.Text)
 		return

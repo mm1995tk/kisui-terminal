@@ -59,17 +59,17 @@ func TestRepeatLastInsert(t *testing.T) {
 // but a key the user bound to \ follows the cursor as its command does.
 func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a := newCoreWithText(t, "x\ny\n")
-	a.follow = true
+	a.desk.Follow()
 	pressKeys(a, "\\")
-	if a.follow || !a.lineFlip {
-		t.Fatalf("\\ flipping: follow=%v flip=%v", a.follow, a.lineFlip)
+	if a.desk.Follows() || !a.lineFlip {
+		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip)
 	}
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.follow = false
+	a.desk.Stay()
 	pressKeys(a, "\\")
-	if !a.follow || a.CurText().Buf.Cur.Row != 1 {
-		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.follow, a.CurText().Buf.Cur.Row)
+	if !a.desk.Follows() || a.CurText().Buf.Cur.Row != 1 {
+		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.desk.Follows(), a.CurText().Buf.Cur.Row)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.CurText().Md.Mode = markdown.PreviewFull
+	a.CurText().Preview().Mode = markdown.PreviewFull
 	a.Update(altKey("r"))
 	if a.pal.Open() {
 		t.Fatal("rename_symbol should not run over the full preview")

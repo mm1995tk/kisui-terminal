@@ -270,7 +270,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 		}
 		return a.pressInEditor(l, msg, true, double)
 	}
-	if t.Md.Mode != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
+	if t.Preview().Mode != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 		if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
 			a.core.PreviewBarClick(t, a.previewW(t, l), l.editH, row)
 			return nil
@@ -278,7 +278,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 		// the preview text is read-only; a drag selects and copies it
 		if px, py := a.previewOrigin(t, l); x >= px {
 			// a click with no drag on the summary of a <details> opens or closes it
-			a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.Md.Top + y - py, Col: x - px})
+			a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top + y - py, Col: x - px})
 		}
 		return nil
 	}
@@ -438,7 +438,7 @@ func (a *App) diffHeaderShown() bool {
 // Markdown preview, in its first row.
 func (a *App) previewOrigin(t *core.Tab, l layout) (x, y int) {
 	x = l.rightX
-	if t.Md.Mode != core.PreviewFull {
+	if t.Preview().Mode != core.PreviewFull {
 		x += a.editAreaW(t, l) + 1 // the editor and the line between
 	}
 	return x, l.editY

@@ -188,13 +188,13 @@ func TestKeysReachTheEditor(t *testing.T) {
 		}},
 		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
 		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
-		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
-		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
+		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.desk.Follows() }},
+		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.desk.Follows() }},
 		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.IsOpen() && a.cmd.Prefix().String() == "s" }},
 		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open() }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
-			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.follow
+			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.desk.Follows()
 		}},
 		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
@@ -212,7 +212,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 			a.Update(k)
 		}
 		if !c.did(a, f) {
-			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.follow)
+			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.desk.Follows())
 		}
 	}
 }
@@ -239,8 +239,8 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
 	a.OpenFile(other)
-	a.pushJump() // of b.txt
-	a.showInPane(a.tabs.All()[0])
+	a.desk.MarkJump(a.Cur()) // of b.txt
+	a.desk.ShowHere(a.desk.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
 	if a.CurText().Buf.Path != other || a.editKeys.Mode() != editkeys.Insert {

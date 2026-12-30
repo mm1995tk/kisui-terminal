@@ -19,12 +19,15 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
 //	internal/core/internal/state    the editor itself (State): connects the parts
+//	internal/core/internal/desk     what is open: the files, the panes and diff mode
 //	internal/core/internal/shape    makes the shapes the UIs draw from the features
+//	internal/core/internal/desk     what is open in the editor, built from the features
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/external the connections to the outside
 //	internal/core/internal/...      the parts the others are built from (partFolders)
 //
-// state may import all below it. shape may import the features and the parts. feature
+// state may import all below it. desk may import the features, the parts and the
+// connections to the outside. shape may import the features and the parts. feature
 // and external may import the parts, and neither the other nor one another.
 
 // partFolders are the folders of the parts under internal/core/internal, named
@@ -116,7 +119,7 @@ func TestLayersOfCore(t *testing.T) {
 		switch at := slices.Index(partFolders, layer); {
 		case layer == "":
 			continue // TestOnlyCoreImportsExternal
-		case layer == "state" || layer == "shape":
+		case layer == "state" || layer == "desk" || layer == "shape":
 			if name != "" {
 				t.Errorf("%s: internal/core/internal/%s is one package", pkg, layer)
 			}
@@ -124,10 +127,13 @@ func TestLayersOfCore(t *testing.T) {
 				continue // it may import every layer
 			}
 			below = append(slices.Clone(partFolders), "feature")
+			if layer == "desk" {
+				below = append(below, "external")
+			}
 		case at >= 0:
 			below = partFolders[:at+1]
 		case layer != "feature" && layer != "external":
-			t.Errorf("%s is in no layer: put it in internal/core/internal/state or shape, under feature or external, or in one of partFolders", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/state, desk or shape, under feature or external, or in one of partFolders", pkg)
 			continue
 		}
 		if pkg != path.Join("internal/core/internal", layer, name) && !isTestHelper(pkg) {
@@ -145,12 +151,12 @@ func TestLayersOfCore(t *testing.T) {
 	}
 }
 
-// Outside external itself only the editor, and core for the names it gives, import
+// Outside external itself only the editor and its desk, and core for the names it gives, import
 // the connections to the outside, and only tests of the editor use their fakes
 // (TestOnlyTestsImportTestHelpers).
 func TestOnlyCoreImportsExternal(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "../../...") {
-		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "state" || layer == "external" {
+		if layer, _ := layerOf(pkg); pkg == "internal/core" || layer == "state" || layer == "desk" || layer == "external" {
 			continue
 		}
 		for _, imp := range imports {

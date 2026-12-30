@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -20,7 +21,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 			out = append(out, p)
 		}
 	}
-	if a.find.Open() && a.sideTab().IsText() {
+	if a.find.Open() && a.desk.Side().IsText() {
 		add(shape.Find(a.findIn()), true)
 	}
 	add(a.pointPopup(r.Main))
@@ -64,7 +65,7 @@ func (a *State) fitPopups(r frame.Room) {
 
 // textAt is where the character at p of t's buffer is in the text that the pane
 // of t shows.
-func (a *State) textAt(t *Tab, p buffer.Pos) view.AtText {
+func (a *State) textAt(t *desk.Tab, p buffer.Pos) view.AtText {
 	row := p.Row + a.under(t).In(0, p.Row)
 	if dv := a.DiffOf(t); dv != nil {
 		row = dv.NewRow(p.Row)
@@ -74,8 +75,8 @@ func (a *State) textAt(t *Tab, p buffer.Pos) view.AtText {
 
 // CursorAt is where the cursor is in the texts that the pane of t shows: in that
 // of the base while it is on the left side of a diff.
-func (a *State) CursorAt(t *Tab) view.AtText {
-	lt, dv := a.DiffLeft(t), a.DiffOf(t)
+func (a *State) CursorAt(t *desk.Tab) view.AtText {
+	lt, dv := a.desk.DiffLeft(t), a.DiffOf(t)
 	if lt == nil || dv == nil || len(dv.Old) == 0 {
 		return a.textAt(t, t.Buf.Cur)
 	}
@@ -88,7 +89,7 @@ func (a *State) CursorAt(t *Tab) view.AtText {
 
 // TextTop is the row at the top of the view of the text of t, counted as
 // AtText.Row is.
-func (a *State) TextTop(t *Tab) int {
+func (a *State) TextTop(t *desk.Tab) int {
 	if dv := a.DiffOf(t); dv != nil {
 		return dv.Start(t.Buf.ScrollRow)
 	}

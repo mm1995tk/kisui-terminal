@@ -4,13 +4,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
 // handleCmdlineKey handles a key of the open line, which acts on the text of t.
-func (a *State) handleCmdlineKey(t *Tab, key keys.Key) []Effect {
+func (a *State) handleCmdlineKey(t *desk.Tab, key keys.Key) []Effect {
 	entered, handled := a.cmd.Key(key.String())
 	if !handled {
 		a.cmd.Type(a.pasted(key))
@@ -31,14 +32,14 @@ func (a *State) handleCmdlineKey(t *Tab, key keys.Key) []Effect {
 // gotoLineInput goes to the line number typed in the line that Go to line
 // opens, in t, and moves the focus to the editor (Go to line may be chosen while
 // the file tree has it). Anything but a number does nothing.
-func (a *State) gotoLineInput(t *Tab, v string) []Effect {
+func (a *State) gotoLineInput(t *desk.Tab, v string) []Effect {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
 	if err != nil || n < 1 || !t.IsText() {
 		return nil
 	}
-	a.pushJumpIn(t)
+	a.desk.MarkJump(t)
 	t.Buf.GotoLine(n)
-	a.follow = true
+	a.desk.Follow()
 	return a.SetFocus(regions.FocusEditor)
 }
 

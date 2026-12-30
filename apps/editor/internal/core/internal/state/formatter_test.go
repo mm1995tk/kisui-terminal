@@ -25,7 +25,7 @@ func TestFormatterCommand(t *testing.T) {
 		ServersChosen: false,
 		IndentUnit:    "",
 	}
-	tb.Lang = &language
+	tb.Speak(&language)
 	b.Cur = buffer.Pos{Row: 2, Col: 2}
 	msg := runOf(t, a.Format(false))
 	a.Update(msg)
@@ -59,14 +59,14 @@ func TestFormatterFailureKeepsBuffer(t *testing.T) {
 			ServersChosen: false,
 			IndentUnit:    "",
 		}
-		tb.Lang = &language
+		tb.Speak(&language)
 		a.Update(runOf(t, a.Format(false)))
 		if got := tb.Buf.Text(); got != "one\n" {
 			t.Fatalf("buffer changed: %q", got)
 		}
 	}
 	formatter := config.Formatter{Command: "sh", Args: []string{"-c", "echo boom >&2; exit 1"}}
-	tb.Lang.Formatter = &formatter
+	tb.Lang().Formatter = &formatter
 	msg := runOf(t, a.Format(false)).(FormatterDoneMsg)
 	if msg.Err == nil || !strings.Contains(msg.Err.Error(), "boom") {
 		t.Fatalf("err = %v", msg.Err)

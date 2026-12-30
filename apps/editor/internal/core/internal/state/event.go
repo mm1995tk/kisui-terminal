@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -30,10 +31,7 @@ type WatchTick struct{}
 
 // AutoSaveDue fires when a tab has been idle for the auto-save delay. It is
 // ignored if the buffer changed again before it fires.
-type AutoSaveDue struct {
-	tab *Tab
-	ver int
-}
+type AutoSaveDue struct{ desk.SaveDue }
 
 // HoldScrollTick is one frame of a held Ctrl+D / Ctrl+U scroll. seq tells the
 // current chain of ticks from a stale one.
@@ -274,19 +272,19 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case PrFoundMsg:
 		return a.HandlePRFound(ev)
 	case branchPRsMsg:
-		return a.diffDid(a.gd.TakeBranchPRs(gitdiff.BranchPRs(ev)))
+		return a.diffDid(a.desk.Diff().TakeBranchPRs(gitdiff.BranchPRs(ev)))
 	case PrCheckedOutMsg:
 		return a.HandlePRCheckedOut(ev)
 	case prPulledMsg:
 		return a.handlePRPulled(ev)
 	case prReviewMsg:
-		return a.reviewed(a.review.Take(review.Loaded(ev), a.gd.ShownPR()))
+		return a.reviewed(a.review.Take(review.Loaded(ev), a.desk.Diff().ShownPR()))
 	case viewedMsg:
-		return a.reviewed(a.review.TakeViewed(review.ViewedSet(ev), a.gd.ShownPR()))
+		return a.reviewed(a.review.TakeViewed(review.ViewedSet(ev), a.desk.Diff().ShownPR()))
 	case reviewSentMsg:
-		return a.reviewed(a.review.TakeSent(review.Sent(ev), a.gd.ShownPR()))
+		return a.reviewed(a.review.TakeSent(review.Sent(ev), a.desk.Diff().ShownPR()))
 	case prListMsg:
-		return a.diffDid(a.gd.TakePRs(gitdiff.PRList(ev)))
+		return a.diffDid(a.desk.Diff().TakePRs(gitdiff.PRList(ev)))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)

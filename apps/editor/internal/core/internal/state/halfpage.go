@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -12,7 +13,7 @@ import (
 
 // halfPage scrolls by half a page, for one press of Ctrl+D or Ctrl+U: the
 // cursor's line goes to the middle of the screen, or the cursor stays.
-func (a *State) halfPage(t *Tab, o editkeys.HalfPage) {
+func (a *State) halfPage(t *desk.Tab, o editkeys.HalfPage) {
 	b, n := t.Buf, o.Dir*a.PageSize()/2
 	if o.Keep {
 		a.scrollKeepCursor(t, b, n, o.Extend)
@@ -31,7 +32,7 @@ func (a *State) halfPage(t *Tab, o editkeys.HalfPage) {
 // (not at the start or end of the file). It moves the cursor and the view one
 // line together, so the cursor stays on its screen row while the text flows
 // past it.
-func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
+func (a *State) scrollLine(t *desk.Tab, o editkeys.ScrollLine) bool {
 	b := o.Buf
 	if o.Keep {
 		return a.scrollKeepCursor(t, b, o.Dir, o.Extend)
@@ -42,7 +43,7 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 		return false
 	}
 	b.ScrollRow = Clamp(b.ScrollRow+o.Dir, 0, a.maxScrollRowOf(t, b))
-	a.follow = true
+	a.desk.Follow()
 	return true
 }
 
@@ -60,7 +61,7 @@ func (a *State) WantKeyReleases() bool {
 // the same margin that keeps the cursor in view) the cursor is pushed along
 // the edge. It reports whether the view moved; the view stops when the first
 // or the last line is at the edge of the screen.
-func (a *State) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool {
+func (a *State) scrollKeepCursor(t *desk.Tab, b *buffer.Buffer, n int, ext bool) bool {
 	h := a.regions.Sizes().EditRows
 	if h <= 0 {
 		return false
@@ -80,6 +81,6 @@ func (a *State) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool
 	if row != b.Cur.Row {
 		b.MoveLines(row-b.Cur.Row, ext)
 	}
-	a.follow = false // the view must not be pulled back to the cursor
+	a.desk.Stay() // the view must not be pulled back to the cursor
 	return moved
 }

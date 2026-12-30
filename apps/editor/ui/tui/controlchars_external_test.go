@@ -130,6 +130,6 @@ func prDiff(t *testing.T, pr *core.PrInfo) core.Screen {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On, inside(a).Gd.Base, inside(a).Gd.Pr, inside(a).Gd.Err = true, core.BasePR, pr, core.MsgS(bad)
+	inside(a).Desk.Diff().On, inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Pr, inside(a).Desk.Diff().Err = true, core.BasePR, pr, core.MsgS(bad)
 	return a.core.Screen(a.room(a.layout()))
 }

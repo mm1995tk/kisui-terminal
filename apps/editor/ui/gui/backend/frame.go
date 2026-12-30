@@ -149,9 +149,9 @@ func (s *Session) paneRoom(t *core.Tab, w int) core.PaneRoom {
 			rightX, rightW = leftW+1, max(0, w-2-leftW)
 		}
 		cols = rightW
-	case t.Md.Mode == core.PreviewFull:
+	case t.Preview().Mode == core.PreviewFull:
 		cols, preview = 0, bar
-	case t.Md.Mode == core.PreviewSplit:
+	case t.Preview().Mode == core.PreviewSplit:
 		left := part(bar, s.share(core.BorderPreview))
 		cols, preview = max(0, left-1), max(0, w-left-2)
 	}

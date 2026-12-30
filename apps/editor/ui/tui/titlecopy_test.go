@@ -164,18 +164,18 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 	if !strings.HasPrefix(head, " "+core.GlyphCopy+" ") {
 		t.Fatalf("header %q", head)
 	}
-	split := inside(a).Gd.Split
+	split := inside(a).Desk.Diff().Split
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, "+")]), l.top) // on the count of the added lines
-	if inside(a).Gd.Split == split {
+	if inside(a).Desk.Diff().Split == split {
 		t.Fatal("a press outside the icon and the name must switch the split")
 	}
-	split = inside(a).Gd.Split
+	split = inside(a).Desk.Diff().Split
 	inside(a).EditKeys.Keep("")
 	for _, x := range []int{1, 6} { // on the icon, on the name
 		inside(a).EditKeys.Keep("")
 		pressAt(a, l.rightX+x, l.top)
-		if inside(a).EditKeys.Register() == "" || inside(a).Gd.Split != split {
-			t.Fatalf("at %d: clipboard %q split %v", x, inside(a).EditKeys.Register(), inside(a).Gd.Split)
+		if inside(a).EditKeys.Register() == "" || inside(a).Desk.Diff().Split != split {
+			t.Fatalf("at %d: clipboard %q split %v", x, inside(a).EditKeys.Register(), inside(a).Desk.Diff().Split)
 		}
 	}
 	head = ansi.Strip(diffHeader(a, l))
@@ -185,7 +185,7 @@ func TestDiffHeaderCopyIcon(t *testing.T) {
 	inside(a).EditKeys.Keep("")
 	hint := splitToggle()
 	pressAt(a, l.rightX+ansi.StringWidth(head[:strings.Index(head, hint)])+1, l.top) // on the hint
-	if inside(a).Gd.Split == split || inside(a).EditKeys.Register() != "" {
+	if inside(a).Desk.Diff().Split == split || inside(a).EditKeys.Register() != "" {
 		t.Fatal("a press on the hint must switch the split only")
 	}
 }

@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -16,7 +17,7 @@ import (
 
 // OpenFind opens the find box on the text of t, to search towards its end, or with
 // backward towards its start. In insert mode the selected text is in it.
-func (a *State) OpenFind(t *Tab, backward bool) []Effect {
+func (a *State) OpenFind(t *desk.Tab, backward bool) []Effect {
 	if !t.IsText() {
 		return nil
 	}
@@ -37,11 +38,11 @@ func (a *State) finding() bool { return a.find.Open() && a.regions.Focus() == re
 // without a key or a press too (by another process, by an agent). It is nil when the box
 // is closed, and closes it when there is no text for it (an image, no tab). What reads
 // the box together with a text gets the text here.
-func (a *State) findTab() *Tab {
+func (a *State) findTab() *desk.Tab {
 	if !a.find.Open() {
 		return nil
 	}
-	t := a.sideTab()
+	t := a.desk.Side()
 	if !t.IsText() {
 		a.find.Close()
 		return nil
@@ -83,15 +84,15 @@ func inFind(do func(x *find.Box) []find.Outcome) func(a *State) []Effect {
 }
 
 // found does what the outcomes of the find box, which searches t, ask of the editor.
-func (a *State) found(t *Tab, outcomes []find.Outcome) []Effect {
+func (a *State) found(t *desk.Tab, outcomes []find.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case find.Reached:
 			a.editKeys.Reach(t.Buf, o.Hit)
-			a.showHit(t, o.Hit.Row)
+			a.desk.ShowMatch(t, o.Hit.Row, a.regions.Sizes().EditRows, underBox, a.hang(t.File()))
 		case find.Decided:
-			a.pushJumpFrom(t, o.From)
+			a.desk.MarkJumpFrom(t, o.From)
 			a.editKeys.SearchFor(o.Search, o.Backward)
 			effs = append(effs, a.edited(t, a.editKeys.Found(t.Buf))...)
 		}
@@ -102,33 +103,6 @@ func (a *State) found(t *Tab, outcomes []find.Outcome) []Effect {
 // underBox is the rows at the top of the text that a UI may have the find box over, in
 // a narrow pane too.
 const underBox = 9
-
-// showHit brings the line row of t, which a match is on, into view: to the middle when
-// it is out of it, or under the find box.
-func (a *State) showHit(t *Tab, row int) {
-	a.follow = true
-	file, rows := t, a.regions.Sizes().EditRows
-	if t.leftOf != nil {
-		file = t.leftOf
-	}
-	b := file.Buf
-	away := func(at int) bool { return at < min(underBox, rows/2) || at >= rows }
-	dv := a.DiffFor(file)
-	if dv == nil {
-		if away(a.TextRowOf(t, row)) {
-			b.ScrollRow = max(0, row-rows/2)
-		}
-		return
-	}
-	// the view of a diff has rows of its own
-	at := dv.NewRow(row)
-	if t.leftOf != nil {
-		at = dv.OldRow(row)
-	}
-	if away(at - dv.Start(b.ScrollRow)) {
-		dv.SetTop(b, at-rows/2, diffRows(rows))
-	}
-}
 
 // LeaveFind closes the find box because the person goes on elsewhere: a press outside
 // it does what Enter does.
@@ -145,8 +119,8 @@ func (a *State) LeaveFind() []Effect {
 // foundIn is the matches on lines, which are of the text of t: those of the find box
 // while it is open, and of the last search while they are shown. Only the text that
 // the cursor is in has any.
-func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
-	if t != a.sideTab() {
+func (a *State) foundIn(t *desk.Tab, lines []textline.Line) []view.Found {
+	if t != a.desk.Side() {
 		return nil
 	}
 	var s *match.Search
@@ -205,7 +179,7 @@ func (a *State) pressFind(list, row int) []Effect {
 	}
 	a.SetFocus(regions.FocusEditor)
 	key := lists[list][row].Key
-	return a.onSide(func(*Tab) []Effect {
+	return a.onSide(func(*desk.Tab) []Effect {
 		if a.findTab() == nil {
 			return nil
 		}
@@ -218,7 +192,7 @@ func (a *State) pressFind(list, row int) []Effect {
 func (a *State) findIn() shape.FindIn {
 	lists := a.findLists()
 	return shape.FindIn{
-		Box: &a.find, Text: a.sideTab().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
+		Box: &a.find, Text: a.desk.Side().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
 		Toggles: toggleKeys(regions.AreaFind, a.find.Case(), a.find.Word(), a.find.Regex()),
 	}
 }

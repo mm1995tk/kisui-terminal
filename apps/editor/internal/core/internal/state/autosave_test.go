@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -21,14 +22,14 @@ func TestAutoSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x")
 	tb := a.CurText()
-	ver := tb.Buf.Version
+	stale := AutoSaveDue{SaveDue: desk.Due(tb)}
 	// a stale timer (buffer edited again afterwards) must not save
 	pressKeys(a, "y")
-	a.Update(AutoSaveDue{tab: tb, ver: ver})
+	a.Update(stale)
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "one\n" {
 		t.Fatalf("stale timer saved: %q", b)
 	}
-	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
+	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "xyone\n" || tb.Buf.Dirty {
 		t.Fatalf("not saved: %q", b)
 	}
@@ -36,10 +37,10 @@ func TestAutoSave(t *testing.T) {
 
 func TestAutoSaveSkipsUnnamed(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.addTab(NewTab(buffer.New()))
+	a.desk.Add(desk.NewTab(buffer.New()))
 	pressKeys(a, "i", "x")
 	tb := a.CurText()
-	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
+	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
 	if !tb.Buf.Dirty || tb.Buf.Path != "" {
 		t.Fatal("unnamed buffer must not be auto-saved")
 	}
@@ -47,19 +48,19 @@ func TestAutoSaveSkipsUnnamed(t *testing.T) {
 
 func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	n := len(a.tabs.All())
+	n := len(a.desk.All())
 	a.ExecCommand("new")
-	if len(a.tabs.All()) != n || !a.status.Bad() {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.tabs.All()), a.status.Bad())
+	if len(a.desk.All()) != n || !a.status.Bad() {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.desk.All()), a.status.Bad())
 	}
 	a.ExecCommand("new sub/foo.go")
 	tb := a.CurText()
 	want := filepath.Join(a.root, "sub", "foo.go")
-	if len(a.tabs.All()) != n+1 || tb.Buf.Path != want {
+	if len(a.desk.All()) != n+1 || tb.Buf.Path != want {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
 	pressKeys(a, "i", "x")
-	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
+	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(want); string(b) != "x" {
 		t.Fatalf("not saved: %q", b)
 	}
@@ -92,14 +93,14 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "y"}, keep: []string{"esc"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			edited := func() (a *State, tb *Tab, onDisk func() string) {
+			edited := func() (a *State, tb *desk.Tab, onDisk func() string) {
 				a = newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb = a.CurText()
 				path := tb.Buf.Path
 				return a, tb, func() string { b, _ := os.ReadFile(path); return string(b) }
 			}
-			due := func(tb *Tab) AutoSaveDue { return AutoSaveDue{tab: tb, ver: tb.Buf.Version} }
+			due := func(tb *desk.Tab) AutoSaveDue { return AutoSaveDue{SaveDue: desk.Due(tb)} }
 
 			a, tb, onDisk := edited()
 			q.ask(a)
@@ -119,7 +120,7 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 				t.Fatalf("saved while it is asked: %q", got)
 			}
 			pressKeys(a, q.keep...)
-			if tb.AutoVer != tb.Buf.Version {
+			if tb.Timed() != tb.Buf.Version {
 				t.Fatal("no timer is started for the changes that are kept")
 			}
 			a.Update(due(tb))
@@ -157,13 +158,13 @@ func TestAutoSaveAfterRefusalIsGone(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb := a.CurText()
-				due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+				due := AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, leaf...)
 				if a.Update(due); !tb.Buf.Dirty {
 					t.Fatal("saved while the message names the keys that discard")
 				}
 				act(a)
-				if tb.AutoVer != tb.Buf.Version {
+				if tb.Timed() != tb.Buf.Version {
 					t.Fatal("no timer is started")
 				}
 				if a.Update(due); tb.Buf.Dirty {
@@ -183,7 +184,7 @@ func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb := a.CurText()
-				due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+				due := AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, ask...)
 				act(a)
 				a.Update(due)
@@ -209,7 +210,7 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	if !dicttest.Is(a.status.Msg(), dict.Dict.CloseUnsavedMany) {
 		t.Fatalf("the status line says %v", a.status.Msg())
 	}
-	if a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version}); tb.Buf.Dirty {
+	if a.Update(AutoSaveDue{SaveDue: desk.Due(tb)}); tb.Buf.Dirty {
 		t.Error("not saved")
 	}
 }
@@ -219,7 +220,7 @@ func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
-	due := AutoSaveDue{tab: tb, ver: tb.AutoVer}
+	due := AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.Apply(a.AskQuit)
 	pressKeys(a, "n")
 	if a.Update(due); tb.Buf.Dirty {
@@ -233,7 +234,7 @@ func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
-	due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
+	due := AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.SetFocus(regions.FocusExplorer)
 	a.explorer.Reveal(tb.Buf.Path)
 	if pressKeys(a, "d"); !a.ask.Asking() {

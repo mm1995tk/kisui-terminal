@@ -3,8 +3,8 @@ package state
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
@@ -14,22 +14,22 @@ import (
 // is the only thing core does here; the colors are syntax's).
 func TestSemanticReply(t *testing.T) {
 	tb := paneTab("var x int")
-	tb.Hl = syntax.NewHighlighter("a.go")
+	tb.SaveAs("a.go")
 	a := newCoreWithText(t, "x\n")
-	a.tabs.Add(tb)
+	a.desk.Add(tb)
 	lexed(a)
-	lines := tb.Hl.SemanticAsked(tb.Buf)
-	if tb.Hl.SemanticBehind(tb.Buf) {
+	lines := tb.Syntax().SemanticAsked(tb.Buf)
+	if tb.Syntax().SemanticBehind(tb.Buf) {
 		t.Error("asked again while a request is under way")
 	}
-	a.HandleEvent(SemanticMsg{H: tb.Hl, Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
+	a.HandleEvent(SemanticMsg{H: tb.Syntax(), Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
 		Line:      0,
 		StartChar: 4,
 		Length:    1,
 		Type:      "function",
 		Modifiers: nil,
 	}})})
-	if c := tb.Hl.Colors(tb.Buf); c[0][4] != theme.Current().Syntax.Function || c[0][0] == "" {
+	if c := tb.Syntax().Colors(tb.Buf); c[0][4] != theme.Current().Syntax.Function || c[0][0] == "" {
 		t.Errorf("colors = %q", c)
 	}
 }
@@ -37,7 +37,7 @@ func TestSemanticReply(t *testing.T) {
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.addTab(NewImageTab(picture.Load("x.png")))
+	a.desk.Add(desk.NewImageTab(picture.Load("x.png")))
 	if got := a.SemanticTabs(); got != nil {
 		t.Errorf("SemanticTabs() = %v, want nil", got)
 	}

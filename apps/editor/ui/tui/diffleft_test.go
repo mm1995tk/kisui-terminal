@@ -18,7 +18,7 @@ import (
 func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Split = true
 	a.core.DiffFor(a.core.CurText())
 	return a
 }
@@ -91,13 +91,13 @@ func TestLeftSideBackToRight(t *testing.T) {
 
 func TestLeftSideNeedsSplit(t *testing.T) {
 	a := leftDiffApp(t)
-	inside(a).Gd.Split = false
+	inside(a).Desk.Diff().Split = false
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil {
 		t.Error("the unified diff has a left side")
 	}
 	dv := openNewFile(t, a)
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Split = true
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil || dv.Left != nil {
 		t.Error("a new file has a left side")
@@ -183,11 +183,11 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	gitIn(t, *inside(a).Root, "commit", "-q", "-m", "long")
 	os.WriteFile(file, []byte(strings.Join(cur, "\n")+"\n"), 0o644)
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 		return nil
 	})
-	a.core.OpenChange(inside(a).Gd.File())
-	inside(a).Gd.Split = true
+	a.core.OpenChange(inside(a).Desk.Diff().File())
+	inside(a).Desk.Diff().Split = true
 	a.core.Apply(func() []core.Effect { a.core.FocusDiffSide(true); return nil })
 	keys(a, "G") // the last base line
 	view := ansi.Strip(a.render())
@@ -358,7 +358,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 		t.Errorf("an empty row of the right side selected %q", got)
 	}
 	// unified: a deleted line is not on the right side
-	inside(a).Gd.Split = false
+	inside(a).Desk.Diff().Split = false
 	dv = a.core.DiffFor(right)
 	g = a.dvGeom(l)
 	noNew = -1

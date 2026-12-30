@@ -3,6 +3,7 @@ package state
 import (
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -16,21 +17,12 @@ import (
 // cursor line, where a card hangs, writing a comment) asks here, and gets a
 // prline.Range: the side together with the line.
 
-// fileTab is the tab of the file when t is the left side of its diff, and t
-// otherwise.
-func (t *Tab) fileTab() *Tab {
-	if t.IsText() && t.leftOf != nil {
-		return t.leftOf
-	}
-	return t
-}
-
 // cursorLines are the lines the cursor of the diff of t is on, or the lines
 // it selects: lines of the base while the cursor is on the left side,
 // otherwise lines of the file (the head commit, while the file equals it).
-func (a *State) cursorLines(t *Tab) prline.Range {
+func (a *State) cursorLines(t *desk.Tab) prline.Range {
 	side, b := prline.Head, t.Buf
-	if lt := a.DiffLeft(t); lt != nil {
+	if lt := a.desk.DiffLeft(t); lt != nil {
 		side, b = prline.Base, lt.Buf
 	}
 	first, last := b.Cur.Row, b.Cur.Row
@@ -46,9 +38,9 @@ func (a *State) cursorLines(t *Tab) prline.Range {
 // cursorRowLines are the lines shown on the row of the cursor of the diff of
 // t, in the pane the cursor is in (RowLines). Outside a diff it is the cursor
 // line of the file.
-func (a *State) cursorRowLines(t *Tab) []prline.Range {
+func (a *State) cursorRowLines(t *desk.Tab) []prline.Range {
 	at := prline.Line(prline.Head, t.Buf.Cur.Row+1)
-	if lt := a.DiffLeft(t); lt != nil {
+	if lt := a.desk.DiffLeft(t); lt != nil {
 		at = prline.Line(prline.Base, lt.Buf.Cur.Row+1)
 	}
 	dv := a.DiffOf(t)
@@ -64,13 +56,13 @@ func (a *State) cursorRowLines(t *Tab) []prline.Range {
 
 // RowThreads are the review threads whose mark is on display row idx of the
 // diff of t, in the pane of the base (left) or the pane of the file.
-func (a *State) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
+func (a *State) RowThreads(t *desk.Tab, idx int, left bool) []*prdata.Thread {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.gd.PrShown() {
+	if dv == nil || !a.desk.Diff().PrShown() {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.gd.IsStale(p) {
+	if a.desk.Diff().IsStale(p) {
 		return nil // the marks would be on the wrong lines
 	}
 	return a.review.MarkedAt(p, dv.RowLines(idx, left)...)
@@ -79,13 +71,13 @@ func (a *State) RowThreads(t *Tab, idx int, left bool) []*prdata.Thread {
 // CommentMark says which display rows of the diff of t, in which pane of it
 // (left is the pane of the base), have the mark of a review thread. It is nil
 // when no row has one.
-func (a *State) CommentMark(t *Tab) func(idx int, left bool) bool {
+func (a *State) CommentMark(t *desk.Tab) func(idx int, left bool) bool {
 	dv := a.DiffOf(t)
-	if dv == nil || !a.gd.PrShown() || t.Buf.Path == "" {
+	if dv == nil || !a.desk.Diff().PrShown() || t.Buf.Path == "" {
 		return nil
 	}
 	p := a.RepoPath(t.Buf.Path)
-	if a.gd.IsStale(p) {
+	if a.desk.Diff().IsStale(p) {
 		return nil // the marks would land on the wrong lines
 	}
 	marked := a.review.MarkedLines(p)
@@ -104,8 +96,8 @@ func (a *State) CommentMark(t *Tab) func(idx int, left bool) bool {
 
 // CursorOnThread reports whether the cursor of the diff of t is on the row,
 // and in the pane, that shows the mark of th.
-func (a *State) CursorOnThread(t *Tab, th *prdata.Thread) bool {
-	if t = t.fileTab(); t == nil {
+func (a *State) CursorOnThread(t *desk.Tab, th *prdata.Thread) bool {
+	if t = t.File(); t == nil {
 		return false
 	}
 	return slices.ContainsFunc(a.cursorRowLines(t), th.MarkAt)
@@ -115,7 +107,7 @@ func (a *State) CursorOnThread(t *Tab, th *prdata.Thread) bool {
 // file. Side by side, a thread on the base is in the pane of the base; in one
 // pane it is on the row that shows the line of the base, a deleted one too. ok is
 // false when no row has the mark.
-func (a *State) markAt(t *Tab, th *prdata.Thread) (at view.AtText, ok bool) {
+func (a *State) markAt(t *desk.Tab, th *prdata.Thread) (at view.AtText, ok bool) {
 	dv := a.DiffOf(t)
 	if th.File || th.Outdated || dv == nil {
 		return at, false
