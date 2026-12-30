@@ -2,6 +2,7 @@ package gitdiff
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -68,7 +69,7 @@ func TestFollowEitherSide(t *testing.T) {
 		dv.FollowOld(b, i, h)
 		shown("down: base", i, dv.OldRow(i))
 	}
-	for i := len(dv.Old) - 1; i >= 0; i-- {
+	for i := range slices.Backward(dv.Old) {
 		dv.FollowOld(b, i, h)
 		shown("up: base", i, dv.OldRow(i))
 	}
