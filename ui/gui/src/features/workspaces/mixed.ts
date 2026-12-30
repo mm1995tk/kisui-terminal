@@ -348,19 +348,6 @@ export function moveDisplayTab(
   };
 }
 
-/**
- * 中身 key を閉じたあとに、同じ Tab で出す中身（並びで次のもの、無ければ前のもの）。1 つだけの Tab なら undefined
- * （隣の Tab に移る。model.ts の after）。
- */
-export function sameTabAfter(
-  g: Pick<Gws, "tabs" | "mixed">,
-  key: string,
-): TabRef | undefined {
-  const refs = displayTabOf(g, key)?.refs ?? [];
-  const i = refs.findIndex((r) => refKey(r) === key);
-  return refs[i + 1] ?? refs[i - 1];
-}
-
 /** 作ったばかりのターミナルのタブが、場所だけ取っている葉（sharedTree の中だけの印）。 */
 const PENDING = "new";
 
