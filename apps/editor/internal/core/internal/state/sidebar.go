@@ -99,7 +99,7 @@ func (a *State) ToggleSide() {
 	}
 	a.SetSide(!a.SideShown())
 	if !a.SideShown() && (a.focus == FocusExplorer || a.focus == FocusChanges) {
-		a.focus = FocusEditor
+		a.SetFocus(FocusEditor)
 	}
 }
 

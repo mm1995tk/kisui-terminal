@@ -3,7 +3,6 @@ package stylecheck
 import (
 	"fmt"
 	"go/ast"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -28,6 +27,14 @@ func (s *State) List() []int          { return s.list }
 func (s *State) Set() map[string]bool { return s.set }
 func (s *State) Row() *Row            { return s.row }
 func (s *State) Rows() []*Row         { return nil }
+`
+
+// sorting stands in for the package slices, because the source of the standard
+// library is not there in every place the test runs.
+const sorting = `package slices
+
+func Sort(l []int)        {}
+func Clone(l []int) []int { return append([]int(nil), l...) }
 `
 
 // The lines that end in "// no" are the ones the check stops at.
@@ -93,7 +100,6 @@ func (a *all) missed() {
 
 func TestHeld(t *testing.T) {
 	fset := token.NewFileSet()
-	std := importer.ForCompiler(fset, "source", nil)
 	made := map[string]*types.Package{}
 	check := func(path, src string) (*ast.File, *types.Package, *types.Info) {
 		f, err := parser.ParseFile(fset, path+".go", src, parser.SkipObjectResolution)
@@ -110,7 +116,7 @@ func TestHeld(t *testing.T) {
 			if pkg := made[p]; pkg != nil {
 				return pkg, nil
 			}
-			return std.Import(p)
+			return nil, fmt.Errorf("the test has no package %s", p)
 		})}
 		pkg, err := conf.Check(path, fset, []*ast.File{f}, &info)
 		if err != nil {
@@ -119,6 +125,7 @@ func TestHeld(t *testing.T) {
 		made[path] = pkg
 		return f, pkg, &info
 	}
+	check("slices", sorting)
 	check("m/internal/core/internal/feature/part", feature)
 	f, pkg, info := check("m/internal/core/internal/state", user)
 	var got, want []string
