@@ -146,8 +146,8 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "q!", "quit!", "qa!", "quit-all!":
 		return a.exit()
 	case "wq", "x", "write-quit", "x!", "wq!":
-		if _, err := a.save(); err != nil {
-			return nil
+		if effs, err := a.save(); err != nil {
+			return effs // asking for the name of a text that has none
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
 			a.status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
@@ -155,7 +155,11 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
-		if _, err := a.saveAll(); err != nil {
+		if effs, err := a.saveAll(); err != nil {
+			return effs
+		}
+		if d := a.dirtyCount(); d > 0 { // they have no file name to be saved under
+			a.status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
 			return nil
 		}
 		return a.exit()
