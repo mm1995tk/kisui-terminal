@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 )
@@ -22,13 +23,13 @@ func TestSemanticReply(t *testing.T) {
 	if tb.Syntax().SemanticBehind(tb.Buf) {
 		t.Error("asked again while a request is under way")
 	}
-	a.HandleEvent(SemanticMsg{H: tb.Syntax(), Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
+	a.HandleEvent(LSPReply{Reply: language.Semantic{H: tb.Syntax(), Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
 		Line:      0,
 		StartChar: 4,
 		Length:    1,
 		Type:      "function",
 		Modifiers: nil,
-	}})})
+	}})}})
 	if c := tb.Syntax().Colors(tb.Buf); c[0][4] != theme.Current().Syntax.Function || c[0][0] == "" {
 		t.Errorf("colors = %q", c)
 	}
@@ -38,7 +39,7 @@ func TestSemanticReply(t *testing.T) {
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.desk.Add(desk.NewImageTab(picture.Load("x.png")))
-	if got := a.SemanticTabs(); got != nil {
-		t.Errorf("SemanticTabs() = %v, want nil", got)
+	if got := a.lang.Semantic(a.desk.All()); got != nil {
+		t.Errorf("Semantic() = %v, want nil", got)
 	}
 }

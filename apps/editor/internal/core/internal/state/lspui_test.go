@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -27,7 +28,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 	a.editKeys.StartInsert()
 	b := a.CurText().Buf
 	b.Insert(text)
-	a.HandleEvent(CompletionMsg{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
+	a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
 		Label:            insert,
 		Detail:           "",
 		Kind:             0,
@@ -36,7 +37,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 		SortText:         "",
 		TextEdit:         nil,
 		InsertTextFormat: format,
-	}}})
+	}}}})
 	if !a.Completing() {
 		t.Fatal("no completion list")
 	}
@@ -46,8 +47,8 @@ func answered(t *testing.T, text, insert string, format int) *State {
 func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 	a := answered(t, "x = fo", "foo", 0)
 	pressKeys(a, "enter")
-	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Completion() != nil || !a.desk.Follows() {
-		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Completion(), a.desk.Follows())
+	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lang.Popups().Completion() != nil || !a.desk.Follows() {
+		t.Errorf("text = %q, list %+v, follow %v", got, a.lang.Popups().Completion(), a.desk.Follows())
 	}
 
 	a = answered(t, "fo", "foo(${1:a})", 2)
@@ -70,28 +71,28 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	}
 	erase()
 	erase()
-	if a.lspUI.Completion() != nil {
+	if a.lang.Popups().Completion() != nil {
 		t.Error("the list stays after its word was erased")
 	}
 
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, false), Help: &help})
-	if !a.sigVisible() {
+	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.CurText().Buf, false), Help: &help}})
+	if !a.lang.SignatureShown(&a.desk) {
 		t.Fatal("no signature")
 	}
-	if pressKeys(a, ")"); a.sigVisible() {
+	if pressKeys(a, ")"); a.lang.SignatureShown(&a.desk) {
 		t.Error("the signature stays after the call was closed")
 	}
 }
 
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.HandleEvent(HoverMsg{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.CurText().Buf)})
+	a.HandleEvent(LSPReply{Reply: language.Hover{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.CurText().Buf)}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.NoHover) || a.status.Bad() {
 		t.Errorf("hover: %+v", a.status)
 	}
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, true), Help: nil})
+	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.CurText().Buf, true), Help: nil}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.SignatureNone) || a.status.Bad() {
 		t.Errorf("signature: %+v", a.status)
 	}
@@ -107,7 +108,7 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(&a.lspUI).Seq {
+	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(a.lang.Popups()).Seq {
 		t.Errorf("the timer fires %#v", timer.Fire)
 	}
 }
@@ -122,13 +123,13 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, "")
-	a.out.lsp.Launch = lsptest.Start(map[string]any{
+	language.ServersForTest(&a.lang).Launch = lsptest.Start(map[string]any{
 		"completionProvider":      map[string]any{},
 		"definitionProvider":      true,
 		"codeActionProvider":      map[string]any{"resolveProvider": true},
 		"workspaceSymbolProvider": true,
 	}, answer)
-	t.Cleanup(a.out.lsp.StopAll)
+	t.Cleanup(language.ServersForTest(&a.lang).StopAll)
 	resized(a, 100, 30)
 	if !a.OpenFile(f) {
 		t.Fatal("a.go did not open")
@@ -167,18 +168,18 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var a *State
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
-	request(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.Cur())))
 	if a.status.Msg().String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Bad() {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
-	request(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.Cur())))
 	if got := a.CurText().Buf.Cur.Row; got != 2 || a.pal.Open() {
 		t.Errorf("one: row %d, list %v", got, a.pal.Open())
 	}
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
-	request(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.Cur())))
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.pal.Rows())
 	}
@@ -271,7 +272,7 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	a.regions.SetFocus(regions.FocusEditor)
 	path := a.CurText().Buf.Path
 	at := lspdata.Position{Line: 1, Character: 1}
-	a.out.lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
+	language.ServersForTest(&a.lang).Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
 		Range:           lspdata.Range{Start: at, End: at},
 		Severity:        2,
 		Message:         "hm",
@@ -285,25 +286,13 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		t.Errorf("step: %+v, said %s", got, a.status.Msg())
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
-	a.diagnosticPicker()
+	a.langDid(a.lang.ListDiagnostics())
 	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "a.txt:2 hm" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
 	a.pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 1 {
 		t.Errorf("picked: row %d", got)
-	}
-}
-
-// The line of a place in a file that is not open is read from the file, which a
-// device is not.
-func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
-	zero := filepath.Join(t.TempDir(), "zero")
-	if err := os.Symlink("/dev/zero", zero); err != nil {
-		t.Fatal(err)
-	}
-	if got := newCoreAt(t.TempDir(), "").lineOf(zero, 0); got != "" {
-		t.Errorf("read /dev/zero: %q", got)
 	}
 }
 

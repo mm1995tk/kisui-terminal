@@ -9,11 +9,4 @@ type (
 	ScreenPt = lspui.ScreenPt
 	// WordSpan is the word under the pointer.
 	WordSpan = lspui.WordSpan
-	// MouseHover says which pointer position a hover reply belongs to.
-	MouseHover = lspui.MouseHover
-	// CursorHover says which cursor position a hover reply belongs to.
-	CursorHover = lspui.CursorHover
 )
-
-// HoverAtCursor is the place of the cursor in b, for a hover asked there.
-func HoverAtCursor(b *Buffer) CursorHover { return lspui.AtCursor(b) }

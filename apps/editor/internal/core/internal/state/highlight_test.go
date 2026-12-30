@@ -162,7 +162,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	}, "//foo")
 
 	var hover []string
-	a.lspUI.Hover().Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
+	a.lang.Popups().Hover().Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
 	for _, l := range popupText(t, popupNamed(t, a, view.PopupHover)).Lines {
 		var text string
 		for _, sp := range l.Spans {

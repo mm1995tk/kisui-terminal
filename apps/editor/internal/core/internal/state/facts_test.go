@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 )
 
 // The UIs hold a State, so what it is made of has no public name: they ask with its
@@ -43,6 +44,7 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[find.Box](),
 		reflect.TypeFor[gitdiff.State](),
 		reflect.TypeFor[gitdiff.View](),
+		reflect.TypeFor[language.State](),
 		reflect.TypeFor[lspui.State](),
 		reflect.TypeFor[lspui.HoverPopup](),
 		reflect.TypeFor[lspui.CompletionPopup](),

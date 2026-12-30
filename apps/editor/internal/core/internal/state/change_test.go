@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 )
@@ -48,7 +49,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 			return a.Update(FormatterDoneMsg{tab: tb, in: before, out: "one\n\ntwo\n", Err: nil, save: false})
 		}, want: "one\n\ntwo\n"},
 		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
-			return a.Update(formatMsg{tab: tb, edits: []lspdata.TextEdit{lspEdit}, save: false})
+			return a.Update(LSPReply{Reply: language.Formatting{Tab: tb, Edits: []lspdata.TextEdit{lspEdit}, Save: false}})
 		}, want: "ONE\ntwo\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 )
 
 // The core answers an Event with Effects and never touches bubbletea.
@@ -47,7 +48,7 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 	}))
 	var waits int
 	for _, e := range effs {
-		if w, ok := e.(WaitLSP); ok && w.From == a.out.lsp.Events() {
+		if w, ok := e.(WaitLSP); ok && w.From == language.ServersForTest(&a.lang).Events() {
 			waits++
 		}
 	}

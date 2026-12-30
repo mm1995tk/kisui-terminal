@@ -62,9 +62,9 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
 			inside(a).EditKeys.StartInsert()
 			b := a.core.CurText().Buf
-			a.core.HandleEvent(core.CompletionMsg{Buf: b, Start: b.Cur, Items: []core.CompletionItem{{
+			a.core.HandleEvent(coretest.Completed(b, b.Cur, []core.CompletionItem{{
 				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
-			}}})
+			}}))
 		}),
 		"palette item": badPopup(t, core.PopupPalette, func(a *App) {
 			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad), About: nil}}

@@ -68,16 +68,16 @@ func defaultCommands() []Command {
 		{Name: msg.T(dict.Dict.CommandToggleComment), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *State) []Effect { a.toggleComment(a.desk.Editable()); return nil }},
 		{Name: msg.T(dict.Dict.CommandGrep), Key: msg.S("Space /"), run: func(a *State) []Effect { return a.OpenSearch(search.FQuery) }},
 		{Name: msg.T(dict.Dict.CommandSendContext), Key: msg.S("Space a"), run: func(a *State) []Effect { return a.SendContext() }},
-		{Name: msg.T(dict.Dict.CommandSignature), Key: msg.S("Space l p"), run: func(a *State) []Effect { return a.signatureHelp(a.CurText(), true) }},
-		{Name: msg.T(dict.Dict.CommandHover), Key: msg.S("K"), run: func(a *State) []Effect { return a.hover(a.Cur()) }},
-		{Name: msg.T(dict.Dict.CommandDefinition), Key: msg.S("gd / F12"), run: func(a *State) []Effect { return a.gotoDefinition(a.Cur()) }},
-		{Name: msg.T(dict.Dict.CommandReferences), Key: msg.S("gr / Shift+F12"), run: func(a *State) []Effect { return a.references(a.Cur()) }},
+		{Name: msg.T(dict.Dict.CommandSignature), Key: msg.S("Space l p"), run: func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.CurText())) }},
+		{Name: msg.T(dict.Dict.CommandHover), Key: msg.S("K"), run: func(a *State) []Effect { return a.langDid(a.lang.Hover(&a.desk, a.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandDefinition), Key: msg.S("gd / F12"), run: func(a *State) []Effect { return a.langDid(a.lang.Definition(&a.desk, a.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandReferences), Key: msg.S("gr / Shift+F12"), run: func(a *State) []Effect { return a.langDid(a.lang.References(&a.desk, a.Cur())) }},
 		{Name: msg.T(dict.Dict.CommandRename), Key: msg.S("Space l r / F2"), run: func(a *State) []Effect { return a.rename(a.desk.Editable()) }},
 		{Name: msg.T(dict.Dict.CommandCodeAction), Key: msg.S("Space l ."), run: func(a *State) []Effect { return a.codeAction() }},
-		{Name: msg.T(dict.Dict.CommandSymbols), Key: msg.S("Space l s"), run: func(a *State) []Effect { return a.documentSymbols() }},
+		{Name: msg.T(dict.Dict.CommandSymbols), Key: msg.S("Space l s"), run: func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.Cur())) }},
 		{Name: msg.T(dict.Dict.CommandWorkspaceSymbols), Key: msg.S("Space l S"), run: func(a *State) []Effect { return a.workspaceSymbols() }},
 		{Name: msg.T(dict.Dict.CommandFormat), Key: msg.S("Space l f"), run: func(a *State) []Effect { return a.formatNow() }},
-		{Name: msg.T(dict.Dict.CommandDiagnostics), Key: msg.S("Space l d"), run: func(a *State) []Effect { return a.diagnosticPicker() }},
+		{Name: msg.T(dict.Dict.CommandDiagnostics), Key: msg.S("Space l d"), run: func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) }},
 		{Name: msg.T(dict.Dict.CommandLSPRestart), Key: msg.S("Space l R"), run: func(a *State) []Effect { return a.ExecCommand("lsp-restart") }},
 		{Name: msg.T(dict.Dict.CommandDiffHead), Key: msg.S("Space g h"), run: func(a *State) []Effect { return a.OpenDiff(gitdiff.BaseHead) }},
 		{Name: msg.T(dict.Dict.CommandDiffPR), Key: msg.S("Space g p"), run: func(a *State) []Effect { return a.OpenDiff(gitdiff.BasePR) }},
@@ -194,11 +194,11 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "fmt", "format":
 		return a.formatNow()
 	case "signature", "sig":
-		return a.signatureHelp(a.CurText(), true)
+		return a.langDid(a.lang.Signature(&a.desk, a.CurText()))
 	case "action", "code-action", "ca":
 		return a.codeAction()
 	case "symbol", "sym":
-		return a.documentSymbols()
+		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.Cur()))
 	case "symbol-all", "sym-all":
 		return a.workspaceSymbols()
 	case "copy-rel":
@@ -245,7 +245,7 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "replace", "rep":
 		return a.OpenSearchArgs(arg, true)
 	case "lsp-restart":
-		a.out.lsp.Restart()
+		a.lang.Restart()
 		for _, t := range a.desk.All() {
 			if t.Kind() == desk.TabText {
 				a.attachLSP(t)
@@ -271,7 +271,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		prhost.UseSettings(cfg, a.build().Config)
 		a.out.ui.ConfigRead(a.cfg)
 		a.commands = defaultCommands()
-		a.out.lsp.Cfg = a.cfg
+		a.lang.Configure(a.cfg)
 		a.explorer.UseIcons(a.cfg.Editor.FileIcons)
 		// No theme (or an unknown one) falls back to the default theme, as at startup.
 		if name := a.cfg.Editor.Theme; name == "" || !a.setTheme(name) {

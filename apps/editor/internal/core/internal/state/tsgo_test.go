@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -77,9 +78,9 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 
 // install makes a use f.
 func (f *fakeLSP) install(t *testing.T, a *State) {
-	a.out.lsp.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
-	a.out.lsp.Launch = f.start
-	t.Cleanup(a.out.lsp.StopAll)
+	language.ServersForTest(&a.lang).Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
+	language.ServersForTest(&a.lang).Launch = f.start
+	t.Cleanup(language.ServersForTest(&a.lang).StopAll)
 }
 
 func (f *fakeLSP) lookPath(name string) (string, error) {
@@ -325,9 +326,9 @@ func resolve(t *testing.T, a *State) {
 	timeout := time.After(5 * time.Second)
 	for {
 		select {
-		case ev := <-a.out.lsp.Events():
+		case ev := <-language.ServersForTest(&a.lang).Events():
 			if ev.Resolved != nil {
-				a.handleLSPEvent(ev)
+				a.HandleEvent(LspEventMsg(ev))
 				return
 			}
 		case <-timeout:
@@ -338,7 +339,7 @@ func resolve(t *testing.T, a *State) {
 
 func ready(t *testing.T, a *State, tab *desk.Tab) {
 	t.Helper()
-	cs, _ := a.clientsFor(tab)
+	cs, _ := language.ServersForTest(&a.lang).Clients(tab.Lang(), tab.Buf.Path, tab.Servers())
 	for _, c := range cs {
 		select {
 		case <-c.Ready():
@@ -585,7 +586,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		tb := open(t, a, filepath.Join(dir, "b.tsx"))
 		// edited while waiting
 		ta.Buf.Insert("// edited\n")
-		a.SyncLSP()
+		a.lang.Sync(a.desk.All())
 		call := <-f.calls
 		call.reply <- goVersion
 		resolve(t, a)
@@ -614,7 +615,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		eslint := f.only(t, "eslint", "eslint")
 		ready(t, a, tab)
 		tab.Buf.Insert("// one\n")
-		a.SyncLSP()
+		a.lang.Sync(a.desk.All())
 		tab.Buf.Insert("// two\n")
 		(<-f.calls).reply <- goVersion
 		resolve(t, a)
@@ -671,7 +672,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		// the search started before the restart answers: it is dropped
 		first.reply <- goVersion
 		resolved := lsp.Resolved{Server: "tsgo", Gen: 0, Path: tscBin}
-		a.handleLSPEvent(lsp.Event{
+		a.HandleEvent(LspEventMsg{
 			Resolved:    &resolved,
 			Server:      "",
 			URI:         "",
@@ -689,11 +690,11 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		second.reply <- oldTSC
 		// the first answer (if it came at all) is still in the queue
 		for {
-			ev := <-a.out.lsp.Events()
+			ev := <-language.ServersForTest(&a.lang).Events()
 			if ev.Resolved == nil {
 				continue
 			}
-			a.handleLSPEvent(ev)
+			a.HandleEvent(LspEventMsg(ev))
 			if !tab.AwaitsServer() {
 				break
 			}
@@ -712,8 +713,8 @@ func TestTSGoResolvingDoesNotBlock(t *testing.T) {
 	go func() {
 		a.OpenFile(filepath.Join(dir, "a.ts"))
 		a.OpenFile(filepath.Join(dir, "b.tsx"))
-		a.SyncLSP()
-		a.lspStatus()
+		a.lang.Sync(a.desk.All())
+		a.lang.Running(a.Cur())
 		close(done)
 	}()
 	select {
@@ -743,7 +744,7 @@ func TestTSGoConfigReload(t *testing.T) {
 	wantServers(t, ta, "tsgo")
 	wantServers(t, tb, "tsgo")
 	ta.Buf.Insert("// edited\n")
-	a.SyncLSP()
+	a.lang.Sync(a.desk.All())
 	srv.waitFor(t, "textDocument/didChange", ta.Buf.Path)
 	f.only(t, "tsgo", tsgoBin)
 	// closing goes to the server the tab is open on
@@ -767,11 +768,11 @@ func TestTSGoStatus(t *testing.T) {
 	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	tab := open(t, a, filepath.Join(dir, "a.ts"))
-	if got := a.lspStatus(); got != "tsgo" && got != "tsgo…" {
+	if got := a.lang.Running(a.Cur()); got != "tsgo" && got != "tsgo…" {
 		t.Errorf("status %q", got)
 	}
 	ready(t, a, tab)
-	if got := a.lspStatus(); got != "tsgo" {
+	if got := a.lang.Running(a.Cur()); got != "tsgo" {
 		t.Errorf("status %q", got)
 	}
 
@@ -779,7 +780,7 @@ func TestTSGoStatus(t *testing.T) {
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	tab2 := open(t, a2, filepath.Join(dir2, "a.ts"))
 	ready(t, a2, tab2)
-	if got := a2.lspStatus(); got != tsls {
+	if got := a2.lang.Running(a2.Cur()); got != tsls {
 		t.Errorf("status %q", got)
 	}
 
@@ -788,11 +789,11 @@ func TestTSGoStatus(t *testing.T) {
 	f3.calls = make(chan *versionCall, 4)
 	a3, dir3 := tsgoProject(t, f3, "", "")
 	open(t, a3, filepath.Join(dir3, "a.ts"))
-	if got := a3.lspStatus(); got != "" {
+	if got := a3.lang.Running(a3.Cur()); got != "" {
 		t.Errorf("status %q", got)
 	}
 	<-f3.calls
-	a3.lspStatus()
+	a3.lang.Running(a3.Cur())
 	time.Sleep(20 * time.Millisecond)
 	if n := f3.runs.Load(); n != 1 {
 		t.Errorf("--version ran %d times", n)

@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -334,7 +335,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
-	a.HandleEvent(CompletionMsg{
+	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},
 		Items: []lspdata.CompletionItem{{
@@ -347,7 +348,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
+	}})
 	if !a.Completing() {
 		t.Fatal("no completion popup")
 	}
@@ -366,8 +367,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.lspUI.Completion() != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Completion())
+	if len(tb.Buf.Lines) != n+1 || a.lang.Popups().Completion() != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lang.Popups().Completion())
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

@@ -1,14 +1,10 @@
 package state
 
 import (
-	"context"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -47,17 +43,17 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 	if edit, ok := b.EditTo(res.out); ok {
 		b.ApplyEdits([]buffer.Edit{edit})
 	}
-	if res.save {
-		return shown(a.saveTab(res.tab))
+	return a.formatted(res.tab, res.save)
+}
+
+// formatted is what follows the text of t being formatted: it is saved, or the person is
+// told.
+func (a *State) formatted(t *desk.Tab, save bool) []Effect {
+	if save {
+		return shown(a.saveTab(t))
 	}
 	a.status.Info(msg.T(dict.Dict.Formatted))
 	return nil
-}
-
-type formatMsg struct {
-	tab   *desk.Tab
-	edits []lspdata.TextEdit
-	save  bool
 }
 
 // formatNow formats the current file because the person asked for it.
@@ -78,12 +74,5 @@ func (a *State) Format(save bool) []Effect {
 	if t.Lang() != nil && t.Lang().Formatter != nil {
 		return a.runFormatter(t, t.Lang().Formatter, save)
 	}
-	unit := t.Buf.IndentUnit()
-	return a.lspRequest(t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
-		edits, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
-		if err != nil {
-			return lspErrMsg{err: err}
-		}
-		return formatMsg{tab: t, edits: edits, save: save}
-	})
+	return a.langDid(a.lang.Format(&a.desk, t, save))
 }

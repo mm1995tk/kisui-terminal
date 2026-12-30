@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
@@ -15,7 +14,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -24,6 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -55,11 +54,11 @@ type State struct {
 	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
 	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
-	yanks  yanks.History // the texts that were yanked (yanks.go)
-	lspUI  lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
-	snip   snippet.State // the snippet of a completion being filled in
-	agent  agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
-	copied titleCopied   // the copy icon of the title row showing a copy (copypath.go)
+	yanks  yanks.History  // the texts that were yanked (yanks.go)
+	lang   language.State // the language servers, and what is shown of them (language.go)
+	snip   snippet.State  // the snippet of a completion being filled in
+	agent  agent.State    // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
+	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
@@ -140,7 +139,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		single:   single,
 		out: outside{
 			ui:  portOrNop(p),
-			lsp: lsp.NewManager(cfg, root),
 			ide: ideLink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 			app: nil,
 		},
@@ -154,7 +152,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		review:    review.NewState(),
 		editKeys:  editkeys.State{},
 		yanks:     yanks.History{},
-		lspUI:     lspui.NewState(),
+		lang:      language.New(cfg, root),
 		snip:      snippet.State{},
 		agent:     agent.State{},
 		copied:    titleCopied{path: "", seq: 0},
@@ -180,7 +178,7 @@ func (a *State) finishStart() {
 // Close stops language servers; call after the program exits.
 func (a *State) Close() {
 	a.desk.Leave()
-	a.out.lsp.StopAll()
+	a.lang.Stop()
 	extcmd.Restrict(a.root, extcmd.Off)
 }
 

@@ -81,15 +81,14 @@ func TestMouseHoverPopupStaysOnPointerAndCloses(t *testing.T) {
 func TestMouseHoverReplyDroppedWhenStale(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	tb := a.core.Cur()
-	mouseHover := core.MouseHover{Buf: tb.Buf, Seq: *coretest.HoverParts(inside(a).LspUI).Seq}
-	m := &mouseHover
+	seq := *coretest.HoverParts(inside(a).LspUI).Seq
 	*coretest.HoverParts(inside(a).LspUI).Seq++
-	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
+	a.Update(coretest.HoveredAt("x", tb.Buf, seq))
 	if inside(a).LspUI.Hover().Open() {
 		t.Fatal("reply for an old pointer position was shown")
 	}
-	m.Seq = *coretest.HoverParts(inside(a).LspUI).Seq
-	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
+	seq = *coretest.HoverParts(inside(a).LspUI).Seq
+	a.Update(coretest.HoveredAt("x", tb.Buf, seq))
 	if *coretest.HoverParts(inside(a).LspUI).Text != "x" || !inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("current reply should show at the pointer")
 	}

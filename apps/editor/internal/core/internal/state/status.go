@@ -18,13 +18,13 @@ func (a *State) StatusOf() shape.Status {
 	}
 	errs, warns := 0, 0
 	if t := a.CurText(); t != nil {
-		errs, warns = shape.CountProblems(a.out.lsp.Diagnostics(t.Buf.Path))
+		errs, warns = shape.CountProblems(a.lang.Diagnostics(t.Buf.Path))
 	}
 	cursor, position, indent, lang := buffer.Pos{Row: 0, Col: 0}, msg.S(""), msg.S(""), msg.S("")
 	if t := a.desk.Side(); t != nil && t.Kind() == desk.TabText {
 		cursor, lang = t.Buf.Cur, msg.S(t.Syntax().Language())
 		position, indent = shape.CursorStatus(t.Buf)
-		if on := a.lspStatus(); on != "" {
+		if on := a.lang.Running(t); on != "" {
 			lang = lang.Add(" [", on, "]")
 		}
 	}

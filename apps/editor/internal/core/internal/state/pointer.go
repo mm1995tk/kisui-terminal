@@ -144,15 +144,15 @@ func (a *State) rest(r Resting) []Effect {
 	t := a.CurText()
 	onText := r.OnText && t != nil
 	if a.regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
-		if a.lspUI.Hover().ByPointer() {
-			a.lspUI.Hover().Close()
+		if a.lang.Popups().Hover().ByPointer() {
+			a.lang.Popups().Hover().Close()
 		}
 		return nil
 	}
 	if onText && a.desk.DiffFileOf(t) != nil {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
 			if a.review.RestOnMark(th, a.RepoPath(t.Buf.Path)) {
-				a.lspUI.Hover().Close()
+				a.lang.Popups().Hover().Close()
 			}
 			return nil
 		}
@@ -160,7 +160,7 @@ func (a *State) rest(r Resting) []Effect {
 	if !r.OnCard {
 		a.review.ClosePointerCard()
 	}
-	if a.lspUI.Hover().RestedOn(r.Cell) {
+	if a.lang.Popups().Hover().RestedOn(r.Cell) {
 		return nil
 	}
 	var pos buffer.Pos
@@ -179,7 +179,7 @@ func (a *State) rest(r Resting) []Effect {
 func (a *State) PressElsewhere() {
 	a.LeaveFind()
 	a.review.CloseCard()
-	a.lspUI.Hover().PointerMoved()
+	a.lang.Popups().Hover().PointerMoved()
 }
 
 // Dismiss is a press outside the popup called name, which closes it if it is one
@@ -207,7 +207,7 @@ func (a *State) Dismiss(name view.PopupName) {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		return a.lspDid(a.lspUI.PickCompletion(row, a.shownBuf()))
+		return a.lspDid(a.lang.Popups().PickCompletion(row, a.shownBuf()))
 	case view.PopupPalette:
 		if a.pal.Open() {
 			return a.paletteDid(a.pal.Choose(row))
@@ -230,7 +230,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 func (a *State) ScrollPopup(name view.PopupName, by int) {
 	switch name {
 	case view.PopupHover:
-		a.lspUI.Hover().ScrollBy(by)
+		a.lang.Popups().Hover().ScrollBy(by)
 	case view.PopupCard:
 		if c := a.review.Card(); c != nil {
 			c.ScrollBy(by)

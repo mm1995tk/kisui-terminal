@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -221,15 +220,12 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		if args.URI != "" {
 			paths = []string{a.ideFile(args.URI)}
 		} else {
-			for p := range a.out.lsp.Diags {
-				paths = append(paths, p)
-			}
-			slices.Sort(paths)
+			paths = a.lang.Diagnosed()
 		}
 		out := []map[string]any{}
 		for _, p := range paths {
 			ds := []map[string]any{}
-			for _, d := range a.out.lsp.Diagnostics(p) {
+			for _, d := range a.lang.Diagnostics(p) {
 				ds = append(ds, map[string]any{
 					"message": d.Message, "severity": lspSeverity[lspdata.SeverityOf(d.Severity)], "source": d.Source,
 					"range": map[string]any{

@@ -91,12 +91,12 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.Prompt:
 			a.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
-			asked := a.afterTyping(t, o.Rune)
+			asked := a.langDid(a.lang.Typed(&a.desk, t, o.Rune))
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
 		case editkeys.Erased:
-			a.lspUI.CompletionErased()
+			a.lang.Popups().CompletionErased()
 		case editkeys.EndCompletion:
 			a.CloseCompletion()
 		case editkeys.Record:
@@ -123,19 +123,19 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	switch c {
 	case editkeys.Hover:
-		return a.hover(t)
+		return a.langDid(a.lang.Hover(&a.desk, t))
 	case editkeys.Definition:
-		return a.gotoDefinition(t)
+		return a.langDid(a.lang.Definition(&a.desk, t))
 	case editkeys.References:
-		return a.references(t)
+		return a.langDid(a.lang.References(&a.desk, t))
 	case editkeys.Complete:
 		return a.completion(t)
 	case editkeys.Rename:
 		return a.rename(t)
 	case editkeys.NextDiagnostic:
-		return a.gotoDiagnostic(t, 1)
+		return a.langDid(a.lang.StepDiagnostic(t, 1))
 	case editkeys.PrevDiagnostic:
-		return a.gotoDiagnostic(t, -1)
+		return a.langDid(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
 		return a.gotoMark(t, 1)
 	case editkeys.PrevMark:

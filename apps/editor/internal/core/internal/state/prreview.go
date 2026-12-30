@@ -36,7 +36,7 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 			effs = append(effs, a.ReloadChanges()...)
 		case review.Composing:
 			a.CloseCompletion()
-			a.lspUI.Hover().Close()
+			a.lang.Popups().Hover().Close()
 		case review.Pick:
 			items := make([]palette.Item, len(o.Rows))
 			for i, r := range o.Rows {

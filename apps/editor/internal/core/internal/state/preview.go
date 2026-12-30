@@ -67,7 +67,7 @@ func (a *State) TogglePreview() []Effect {
 	}
 	a.desk.NextPreview(t)
 	a.CloseCompletion()
-	a.lspUI.Hover().Close() // popups are anchored to the hidden buffer
+	a.lang.Popups().Hover().Close() // popups are anchored to the hidden buffer
 	if t.Preview().Mode() == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
 		a.editKeys.BackToNormal() // keystrokes must not edit a buffer that is not visible
 	}
