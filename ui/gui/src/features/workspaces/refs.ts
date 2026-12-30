@@ -100,13 +100,6 @@ export const dbKey = (id: string): string => JSON.stringify(["d", id]);
 /** 空のタブ（id）を指すキー。 */
 export const emptyKey = (id: string): string => JSON.stringify(["e", id]);
 
-/** ページのタブの id を指しうるキー（種類が分からないとき。id は種類をまたいで重ならない）。 */
-export const pageKeys = (id: string): string[] => [
-  browserKey(id),
-  dbKey(id),
-  emptyKey(id),
-];
-
 /** タブを指すキー（サイドバーの行・出しているタブの印）。termKey・browserKey・dbKey・emptyKey と同じ形。 */
 export function refKey(r: TabRef): string {
   switch (r.kind) {

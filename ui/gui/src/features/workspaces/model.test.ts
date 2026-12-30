@@ -34,7 +34,7 @@ import {
   moveTabBefore,
   moveTabStep,
   moveTabTo,
-  shownTabKey,
+  shownContent,
   gwsOfTab,
   steppableTabs,
   visibleTabs,
@@ -851,14 +851,17 @@ describe("タブを移したあとに、移動先が出すタブ（moveTabTo と
   });
 });
 
-describe("shownTabKey", () => {
+describe("shownContent", () => {
   it("ブラウザのタブを出していればそれ、そうでなければ最後に使ったターミナルのタブ。タブが無ければ undefined", () => {
     const s = addBrowser(two(), "g1", "t1");
     const has = () => true;
-    assert.equal(shownTabKey(s.list[0], "t1", has), browserKey("t1"));
-    assert.equal(shownTabKey(s.list[0], undefined, has), termKey("a", "w1"));
+    assert.equal(refKey(shownContent(s.list[0], "t1", has)!), browserKey("t1"));
     assert.equal(
-      shownTabKey({ id: "g", name: "", num: 9, tabs: [] }, undefined, has),
+      refKey(shownContent(s.list[0], undefined, has)!),
+      termKey("a", "w1"),
+    );
+    assert.equal(
+      shownContent({ id: "g", name: "", num: 9, tabs: [] }, undefined, has),
       undefined,
     );
   });
@@ -1128,8 +1131,11 @@ describe("DB のタブ（#347）", () => {
     assert.deepEqual(shownPage(g1, "db1", none), db("db1"));
     assert.equal(shownPage(g1, undefined, none), undefined);
     assert.deepEqual(shownPage(g2, undefined, none), db("db2", "b", "dev"));
-    assert.equal(shownTabKey(g1, "db1", none), dbKey("db1"));
-    assert.equal(shownTabKey(g1, undefined, none), termKey("a", "w1"));
+    assert.deepEqual(shownContent(g1, "db1", none), db("db1"));
+    assert.equal(
+      refKey(shownContent(g1, undefined, none)!),
+      termKey("a", "w1"),
+    );
   });
 
   it("ブラウザのタブより前にある DB のタブは、ターミナルのタブが無いワークスペースで先に出る", () => {

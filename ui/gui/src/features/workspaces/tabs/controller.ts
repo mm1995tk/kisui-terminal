@@ -30,10 +30,8 @@ import type { ShownPages } from "../shownPages.ts";
 import {
   addBrowser,
   addTerm,
-  browserKey,
   browserOriginOf,
   dropTerm,
-  emptyKey,
   gwsOfTab,
   gwsOfTerm,
   moveTabStep,
@@ -105,6 +103,7 @@ export function createTabs(deps: {
     creatable,
     cannot,
     currentTarget,
+    shownContent,
   } = deps.workspaces;
   const { pageTabs } = deps;
   const { shownPages } = deps;
@@ -129,10 +128,8 @@ export function createTabs(deps: {
   }
   /** 今いるワークスペースで出している空のタブ。ほかのタブを出していれば undefined。 */
   const shownEmptyTab = createMemo((): EmptyRef | undefined => {
-    const g = currentGws();
-    if (!g) return undefined;
-    const p = shownPages.pageOf(g);
-    return p?.kind === "empty" ? p : undefined;
+    const r = shownContent();
+    return r?.kind === "empty" ? r : undefined;
   });
   /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。model.ts の shownPage）。 */
   function shownIdOf(g: Gws): string | undefined {
@@ -295,8 +292,8 @@ export function createTabs(deps: {
 
   /** 今いるワークスペースで、ページのタブ ref を出しているか */
   const isShown = (ref: PageRef) => {
-    const g = currentGws();
-    return !!g && shownPages.pageOf(g)?.id === ref.id;
+    const r = shownContent();
+    return r !== undefined && refKey(r) === refKey(ref);
   };
 
   /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
@@ -719,7 +716,7 @@ export function createTabs(deps: {
       shownPages.show(gid, null);
     } else shownPages.show(gid, ref);
   }
-  /** ワークスペース g が出しているタブの key（model.ts の shownTabKey）。 */
+  /** ワークスペース g が出しているタブの key（shownPages.ts の keyOf）。 */
   function shownKeyOf(g: Gws): string | undefined {
     return untrack(() => shownPages.keyOf(g));
   }
@@ -858,14 +855,12 @@ export function createTabs(deps: {
   const hasBrowserTab = (id: string) =>
     pageTabs.list().some((t) => t.id === id);
 
-  /** 今出しているタブの key（refKey）。ページのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ。無ければ undefined。 */
+  /** 今出しているタブの key（refKey）。無ければ undefined。 */
   function currentTabKey(): string | undefined {
-    const g = currentGws();
-    const page = g && shownPages.pageOf(g);
-    if (page) return refKey(page);
-    // キーで移っている途中（返事が返るまで focus() が前のまま）は、向かっている先から数える（続けて押せるように）
-    const f = deps.workspaces.heading() ?? untrack(focus);
-    return f ? termKey(f.target, f.id) : undefined;
+    const r = shownContent();
+    // キーで移っている途中（返事が返るまで shownContent() が前のターミナルのまま）は、向かっている先から数える（続けて押せるように）
+    const to = r && r.kind !== "term" ? null : deps.workspaces.heading();
+    return to ? termKey(to.target, to.id) : r && refKey(r);
   }
 
   /** コマンド tab.step。今のワークスペースのタブ（ターミナルのタブもブラウザのタブも、並びの順）を順に回る。端では反対の端へ回る。 */

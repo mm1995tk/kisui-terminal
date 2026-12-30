@@ -2,7 +2,14 @@
 // 覚えない（起動したときは、どのワークスペースもターミナルから始める）。DOM も Tauri も使わない。
 import { createSignal } from "solid-js";
 
-import { shownPage, shownTabKey, type Gws, type PageRef } from "./model.ts";
+import {
+  refKey,
+  shownContent,
+  shownPage,
+  type Gws,
+  type PageRef,
+  type TabRef,
+} from "./model.ts";
 
 /** ワークスペースの id → 出しているページのタブの id。無ければターミナルのタブを出している。 */
 export type Views = Readonly<Record<string, string>>;
@@ -56,15 +63,21 @@ export function createShownPages(deps: {
 }) {
   const [views, setViews] = createSignal<Views>({});
   const { hasBrowser } = deps;
+  const contentOf = (g: Gws): TabRef | undefined =>
+    shownContent(g, views()[g.id], hasBrowser);
   return {
     views,
     hasBrowser,
     /** ワークスペース g が今出しているページのタブ。ターミナルのタブを出していれば undefined */
     pageOf: (g: Gws): PageRef | undefined =>
       shownPage(g, views()[g.id], hasBrowser),
-    /** ワークスペース g が今出しているタブの key（model.ts の shownTabKey） */
-    keyOf: (g: Gws): string | undefined =>
-      shownTabKey(g, views()[g.id], hasBrowser),
+    /** ワークスペース g が今出している中身（model.ts の shownContent）。今いるワークスペースのものは、controller.ts の shownContent で読む */
+    contentOf,
+    /** contentOf の key（refKey） */
+    keyOf: (g: Gws): string | undefined => {
+      const r = contentOf(g);
+      return r && refKey(r);
+    },
     /** ワークスペース gid で、ページのタブ ref を出す（null はターミナルのタブ）。出せないものなら、替えない */
     show(gid: string, ref: Pick<PageRef, "kind" | "id"> | null): void {
       if (ref?.kind === "browser" && !hasBrowser(ref.id)) return;

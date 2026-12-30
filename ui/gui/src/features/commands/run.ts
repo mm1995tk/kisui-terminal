@@ -25,7 +25,7 @@ import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command } from "./commands.ts";
-import { currentTabKind, type TabKind } from "./tabWindow.ts";
+import { tabKindOf, type TabKind } from "./tabWindow.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。
@@ -105,7 +105,7 @@ export function createCommandRunner(deps: {
     "shown" | "move" | "swap" | "split" | "close" | "setZoom"
   >;
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "show" | "pageOf">;
+  shownPages: Pick<ShownPages, "show">;
   /** App が受け持つコマンド */
   apps: AppCommandRunners;
   workspaceContext: Pick<WorkspaceContext, "openDialog" | "addCurrent">;
@@ -143,18 +143,12 @@ export function createCommandRunner(deps: {
   const { lastDownload, useDownload } = deps.downloads;
   const { changeScale } = deps.scale;
 
-  /** 今いるワークスペースで出している、ページのタブ */
-  const shownPage = () => {
-    const g = currentGws();
-    return g && deps.shownPages.pageOf(g);
-  };
-
   /**
    * 今出しているタブの種類（無ければ undefined）。リーダーの a で開く Dialog の種類を決めるのも、
    * 出している Dialog を閉じるか（種類が変わったか）と、リーダーの案内に a を出すかを画面が決めるのも、これを使う（決め方を 2 か所に書かない）。
    */
   const shownKind = (): TabKind | undefined =>
-    currentTabKind({ page: shownPage()?.kind, focus: focus() });
+    tabKindOf(deps.workspaces.shownContent());
 
   /** キャラクターの読み直し・選び直しの結果。できなかったときは、その理由を伝える */
   function failed(f: Failure) {
@@ -218,7 +212,7 @@ export function createCommandRunner(deps: {
       c.id !== "pane.resize" &&
       !mixed &&
       f &&
-      shownPage()
+      shownKind() !== "terminal"
     ) {
       const g = currentGws();
       if (g) deps.shownPages.show(g.id, null);

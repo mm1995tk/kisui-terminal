@@ -61,7 +61,6 @@ function connect(
     store,
     sessions,
     workspaces,
-    shownPages,
     activateTab: (gid, ref) => host.tabs().activateTab(gid, ref),
     focusTerminal,
     saveFile: os.saveFile,
