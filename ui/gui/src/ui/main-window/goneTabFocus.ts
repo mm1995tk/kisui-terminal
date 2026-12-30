@@ -1,7 +1,7 @@
 // 今のターミナルのタブが、マシンの側で閉じられた（シェルが終わった：exit・Ctrl+D、`kisui tab close` など）あとに、
 // 閉じたあとに出るタブへキーを向け直すかを決める。
 // GUI の操作（サイドバーの ✕・コマンド tab.close）で閉じたときは、閉じる手順の本体が向け直す
-// （features/workspaces/tabs/controller.ts の closeTermTabNow）。マシンの側で閉じたときは、一覧の知らせで記録から外れるだけで、
+// （features/workspaces/tabs/closing.ts の closeTermTabNow）。マシンの側で閉じたときは、一覧の知らせで記録から外れるだけで、
 // 消えたターミナルの欄が持っていたキーが body に落ちたままになる。
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
 

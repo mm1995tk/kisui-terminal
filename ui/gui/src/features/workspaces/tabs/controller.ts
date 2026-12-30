@@ -1,7 +1,6 @@
-// ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・削除・並び順・選択・名前の変更。
+// ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・並び順・選択。閉じるのは closing.ts、名前の変更は renaming.ts。
 // ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/features/、DB のタブの中身は apps/db/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
 // 画面にも Tauri にも触らない。
-import { heldIn } from "../closeAsk.ts";
 import type { AppStates } from "../../apps/states.ts";
 import { T } from "../../../i18n/index.ts";
 import {
@@ -18,54 +17,42 @@ import type { PageOpener, PageTabs } from "../../apps/pageTabs.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
-import {
-  closeRefusal,
-  type CloseForce,
-  type CloseRefusal,
-} from "../../sessions/closing.ts";
-import type { AskPlace, CloseAsk, CloseLoss } from "../closeAsk.ts";
-import { contentAfter, tabAfter } from "../afterClose.ts";
+import { contentAfter } from "../afterClose.ts";
 import type { Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";
+import { createTabClosing } from "./closing.ts";
+import { createTabRenaming } from "./renaming.ts";
 import {
   addBrowser,
   addTerm,
   browserOriginOf,
-  dropTerm,
   gwsOfTab,
-  gwsOfTerm,
   moveTabStep,
   moveTabTo,
-  nameErrorText,
   refKey,
-  removePage,
-  renamePage,
   repTerm,
   setActiveTerm,
   steppableTabs,
   termKey,
-  termsOf,
   visibleTabs,
   type EmptyRef,
   type Gws,
   type GwsState,
-  type PageRef,
   type TabRef,
 } from "../model.ts";
 import {
   displayTabOf,
   displayTabs,
   mixedOf,
-  renameMixed,
   stepDisplay,
   type DisplayTab,
 } from "../mixed.ts";
-import { band, type Step } from "../rows.ts";
+import type { Step } from "../rows.ts";
 
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;
 
-/** タブの操作を作る。タブを選ぶ・足す・閉じる・順に回る・並べ替える・名前を変えるを受け持ち、閉じたあとにどのタブ・ワークスペースへ移るかを決める。 */
+/** タブの操作を作る。タブを選ぶ・足す・順に回る・並べ替えるを受け持ち、閉じる操作（closing.ts）と名前を変える操作（renaming.ts）を合わせて返す。 */
 export function createTabs(deps: {
   sessions: Sessions;
   workspaces: Workspaces;
@@ -99,7 +86,6 @@ export function createTabs(deps: {
     switchWorkspace,
     goWorkspace,
     createMachineWorkspace,
-    justCreated,
     creatable,
     cannot,
     currentTarget,
@@ -109,23 +95,6 @@ export function createTabs(deps: {
   const { shownPages } = deps;
   const { openNewTab } = deps.pages;
 
-  /**
-   * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
-   * back も同じ）。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
-   * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
-   */
-  function removeTab(ref: PageRef, back?: string) {
-    const key = refKey(ref);
-    const was = gwsOfTab(untrack(gws), key);
-    const shown = was && shownIdOf(was) === ref.id;
-    if (ref.kind === "browser") pageTabs.close(ref.id);
-    shownPages.drop(ref.id);
-    setGws((x) => removePage(x, key));
-    if (!shown) return;
-    const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
-    const next = tabAfter(was, left, key, back);
-    if (next) activateTab(was.id, next);
-  }
   /** 今いるワークスペースで出している空のタブ。ほかのタブを出していれば undefined。 */
   const shownEmptyTab = createMemo((): EmptyRef | undefined => {
     const r = shownContent();
@@ -202,330 +171,26 @@ export function createTabs(deps: {
     deps.revealDetached?.(ref);
   }
 
-  /**
-   * タブの行の ✕・Workspace switcher の x・コマンド tab.close。種類の違う Pane を並べた Tab は、中身を全部閉じる。
-   * 閉じる前に聞くことがあれば、place で聞く（AskPlace）。閉じ終えるか、聞いたら済む。
-   */
-  async function closeTabRow(
-    gid: string,
-    key: string,
-    place: AskPlace = "dialog",
-  ) {
-    const g = untrack(gws).list.find((x) => x.id === gid);
-    const d = g && displayTabOf(g, key);
-    if (d) await closeAll(d.refs, { place, gws: gid, key: d.key });
-  }
-
-  /**
-   * タブの中身 refs を、全部閉じる（種類の違う Pane を並べた Tab なら、その全部。ふつうは 1 つ）。失うものがあれば、そこで止めて
-   * at で聞く（confirmCloseTab。答えは answerCloseTab）：書きかけの SQL、保存していない App、動いているプログラム。
-   * 先にターミナルのタブを順に閉じ、ページは最後に閉じる。sure は、聞いて閉じると決めたこと（残りを続ける）。
-   */
-  async function closeAll(
-    refs: readonly TabRef[],
-    at: Pick<CloseAsk, "place" | "gws" | "key">,
-    sure: { force: CloseForce; held: boolean } = { force: false, held: false },
-  ) {
-    const key = untrack(currentTabKey);
-    const shown = refs.some((r) => refKey(r) === key);
-    const name = closeName(refs, at);
-    const ask = (loss: CloseLoss) =>
-      setConfirmCloseTab({ ...at, name, loss, refs, sure });
-    setConfirmCloseTab(null);
-    setFocusError(null);
-    const held = sure.held ? undefined : heldIn(refs, deps.appStates);
-    if (held) {
-      ask(held);
-      return;
-    }
-    try {
-      for (const r of refs) {
-        if (r.kind !== "term") continue;
-        const done = await closeTermTabNow(r.target, r.ws, sure.force);
-        if (done === "running" || done === "unsaved") {
-          ask(done);
-          return;
-        }
-      }
-      for (const r of refs) if (r.kind !== "term") closeContent(r);
-      if (shown) focusTerminal();
-    } catch (e) {
-      setFocusError({
-        title: T("err.workspace.close", { name }),
-        error: e instanceof Error ? e.message : String(e),
-      });
-    }
-  }
-
-  /** 1 つの Tab に並べた中身 refs（Detached Window が持っていたもの）を、全部閉じる。1 つだけなら、そのタブの ✕ と同じ。 */
-  function closeTogether(refs: readonly TabRef[]) {
-    const [first] = refs;
-    const g = first && gwsOfTab(untrack(gws), refKey(first));
-    const d = g && displayTabOf(g, refKey(first));
-    if (refs.length > 1 && g && d)
-      void closeAll(refs, { place: "dialog", gws: g.id, key: d.key });
-    else if (first) closePage(first);
-  }
-
-  /** 人が、行の無い所（ペインを閉じる操作・Detached Window）で中身 ref を閉じた。失うものがあれば、Dialog で聞く。 */
-  function closePage(ref: TabRef): Promise<void> {
-    const g = gwsOfTab(untrack(gws), refKey(ref));
-    return g
-      ? closeAll([ref], { place: "dialog", gws: g.id, key: refKey(ref) })
-      : Promise.resolve();
-  }
-
-  /** 閉じるもの refs の名前：タブの行の名前。並べた中身の 1 つだけなら、その名前。 */
-  function closeName(
-    refs: readonly TabRef[],
-    at: Pick<CloseAsk, "gws" | "key">,
-  ): string {
-    const items = untrack(rows).find((r) => r.gws === at.gws)?.tabs.items ?? [];
-    const row = items.find((t) => t.key === at.key);
-    if (row) return row.title;
-    const key = refs[0] && refKey(refs[0]);
-    return (
-      items.flatMap((t) => t.members ?? []).find((m) => m.key === key)?.title ??
-      ""
-    );
-  }
-
-  /** 今いるワークスペースで、ページのタブ ref を出しているか */
-  const isShown = (ref: PageRef) => {
-    const r = shownContent();
-    return r !== undefined && refKey(r) === refKey(ref);
-  };
-
-  /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
-  function closeContent(ref: PageRef) {
-    const shown = isShown(ref);
-    removeTab(ref);
-    if (shown) focusTerminal();
-  }
-
-  // 閉じてよいかを聞いているタブと、閉じる中身・ここまでに確かめたこと
-  const [confirmCloseTab, setConfirmCloseTab] = createSignal<
-    | (CloseAsk & {
-        refs: readonly TabRef[];
-        sure: { force: CloseForce; held: boolean };
-      })
-    | null
-  >(null);
-  // 聞いているタブが、ほかの理由（シェルが終わったなど）で閉じたら、聞くのをやめる
-  createEffect(() => {
-    const c = confirmCloseTab();
-    if (!c || c.refs.some((r) => gwsOfTab(gws(), refKey(r)))) return;
-    cancelCloseTab();
-    // タブの行の中の問いに向いていたキーを、ペインに戻す
-    if (c.place === "sidebar") focusTerminal();
+  const closing = createTabClosing({
+    sessions: deps.sessions,
+    workspaces: deps.workspaces,
+    pageTabs,
+    shownPages,
+    appStates: deps.appStates,
+    setFocusError,
+    focusTerminal,
+    activateTab,
+    currentTabKey,
   });
-  /** 聞くのをやめる。 */
-  const cancelCloseTab = () => setConfirmCloseTab(null);
-  /** 閉じてよいかの問い（confirmCloseTab）に答えた。閉じるなら、聞いたことまでは終わらせて、残りを続ける。 */
-  function answerCloseTab(yes: boolean) {
-    const c = untrack(confirmCloseTab);
-    cancelCloseTab();
-    if (!c) return;
-    // タブの行の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）
-    if (c.place === "sidebar") focusTerminal();
-    if (yes)
-      void closeAll(
-        c.refs,
-        c,
-        typeof c.loss === "object"
-          ? { ...c.sure, held: true }
-          : { ...c.sure, force: c.loss ?? c.sure.force },
-      );
-  }
-
-  /**
-   * ターミナルのタブ 1 つを閉じる（Detached Window を閉じたとき）。ワークスペースの最後のターミナルのタブも閉じられる
-   * （ワークスペースの最後のタブでも、ワークスペースは空になって残る。#307）。失うものがあれば、Dialog で聞く。
-   */
-  async function closeTermTab(target: string, ws: WorkspaceId) {
-    const g = gwsOfTerm(untrack(gws), target, ws);
-    const ref = g && termsOf(g).find((r) => r.target === target && r.ws === ws);
-    if (ref) await closePage(ref);
-  }
-
-  /**
-   * Terminal tab 1 つを、人に聞かずに閉じる。閉じる手順の本体で、closeAll（Sidebar の ✕・Command tab.close）と
-   * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
-   * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
-   * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
-   * 変わらず、出るものは記録から決まる（model.ts の passActiveTerm と shownPage）。
-   */
-  async function closeTermTabNow(
-    target: string,
-    ws: WorkspaceId,
-    force: CloseForce,
-  ): Promise<"closed" | CloseRefusal | "gone"> {
-    if (!gwsOfTerm(untrack(gws), target, ws)) return "gone";
-    justCreated.delete(termKey(target, ws)); // 閉じたタブを、整理で守り続けない
-    const s = sessions()[target];
-    if (!s || states()[target]?.kind !== "connected") {
-      setGws(dropTerm(untrack(gws), target, ws));
-      return "closed";
-    }
-    const f = untrack(focus);
-    const shown = f?.target === target && f.id === ws;
-    try {
-      await s.closeWorkspace(ws, force);
-    } catch (e) {
-      const refused = closeRefusal(e, force);
-      if (refused) return refused;
-      throw e;
-    }
-    // Machine の一覧の知らせが遅れても、すぐ隣の Tab を出すように、先に記録から外す
-    setGws((x) => dropTerm(x, target, ws));
-    if (shown) focusTerminal();
-    return "closed";
-  }
-
-  // 名前をその場で変えているタブ（サイドバーのタブの行が入力欄になる。current は入力欄の初めの値、auto は空にしたときの名前）と、断られた理由
-  const [renamingTab, setRenamingTab] = createSignal<{
-    gws: string;
-    key: string;
-    current: string;
-    auto: string;
-  } | null>(null);
-  const [tabRenameError, setTabRenameError] = createSignal<
-    string | undefined
-  >();
-
-  /**
-   * タブの名前をその場で変え始める（サイドバーのタブの行の鉛筆・tab.rename・browser.rename）。ブラウザのタブもターミナルのタブも同じ。
-   * 空にして決めると、自動の名前（ターミナルはフォルダ名、ブラウザはページの題）に戻る。
-   */
-  function renameTabRow(gid: string, key: string) {
-    const init = tabRenameInit(gid, key);
-    if (!init) return;
-    // 閉じているサイドバーの中には入力欄が見えず、フォーカスも取れないので、先に開ける
-    deps.revealSidebar();
-    setTabRenameError(undefined);
-    setRenamingTab({ gws: gid, key, ...init });
-  }
-
-  /**
-   * タブの名前の入力欄の初めの値（current）と、空にしたときの名前（auto）。タブが無ければ undefined。
-   * サイドバーの入力欄（renameTabRow）も、Workspace switcher の入力欄も、これで開く。
-   */
-  function tabRenameInit(
-    gid: string,
-    key: string,
-  ): { current: string; auto: string } | undefined {
-    const g = untrack(gws).list.find((x) => x.id === gid);
-    const d = g && displayTabOf(g, key);
-    if (d?.mixed)
-      return {
-        current: d.mixed.name ?? "",
-        auto:
-          untrack(rows)
-            .find((r) => r.gws === gid)
-            ?.tabs.items.find((t) => t.key === d.key)?.members?.[0]?.title ??
-          "",
-      };
-    const ref = untrack(gws)
-      .list.find((g) => g.id === gid)
-      ?.tabs.find((r) => refKey(r) === key);
-    if (!ref) return undefined;
-    if (ref.kind === "browser")
-      return {
-        current: ref.name ?? "",
-        auto: untrack(pageTabs.list).find((t) => t.id === ref.id)?.title ?? "",
-      };
-    if (ref.kind === "db")
-      return { current: ref.name ?? "", auto: deps.appStates.titleOf(key) };
-    if (ref.kind === "empty")
-      return { current: ref.name ?? "", auto: T("emptyTab.name") };
-    const w = untrack(workspaces)[ref.target]?.find((x) => x.id === ref.ws);
-    return {
-      current: w?.label ?? "",
-      auto: w ? band({ ...w, label: "" }, false).title : "",
-    };
-  }
-
-  /**
-   * タブ key の名前を name にする（ブラウザのタブもターミナルのタブも）。付けられない名前なら、その理由を返して何も変えない。
-   * 返ったあとの、ターミナルのタブのマシンへの知らせは待たない（失敗したら、フォーカスのあるペインにエラーを出す）。
-   * Workspace switcher の入力欄が使う。サイドバーを開かずに変えられる。
-   */
-  function renameTab(
-    gid: string,
-    key: string,
-    name: string,
-  ): string | undefined {
-    const r = tryRenameTab(gid, key, name);
-    return typeof r === "string" ? r : undefined;
-  }
-
-  /** 名前を検査して、通れば変え始める。断る理由（string）か、変え終わるのを待つ Promise を返す。検査は、ここ 1 か所だけでする。 */
-  function tryRenameTab(
-    gid: string,
-    key: string,
-    name: string,
-  ): string | Promise<void> {
-    return nameErrorText(name) ?? applyTabRename(gid, key, name);
-  }
-
-  /** Tab key の名前を name にする。名前の検査は済んでいるものとする。Terminal tab の Machine が断ったら、フォーカスのある Pane にエラーを出す。 */
-  async function applyTabRename(gid: string, key: string, name: string) {
-    const g = untrack(gws).list.find((x) => x.id === gid);
-    const m = g && mixedOf(g, key);
-    if (m) {
-      setGws((s) => renameMixed(s, m.id, name));
-      return;
-    }
-    const ref = untrack(gws)
-      .list.find((g) => g.id === gid)
-      ?.tabs.find((x) => refKey(x) === key);
-    try {
-      await setTabName(gid, key, name);
-    } catch (e) {
-      setFocusError({
-        title: T("err.workspace.rename", {
-          machine: ref?.kind === "term" ? labelOf(ref.target) : "",
-        }),
-        error: e instanceof Error ? e.message : String(e),
-      });
-    }
-  }
-
-  /**
-   * Tab key の名前を name にする（空なら自動の名前に戻す）。名前の検査は済んでいるものとする。Terminal tab の名前は、Machine の
-   * kisui serve が持つ名前なので、Machine が断ったら投げる（CLI の `kisui tab rename` は、その理由を返す。#511）。
-   */
-  async function setTabName(gid: string, key: string, name: string) {
-    const ref = untrack(gws)
-      .list.find((g) => g.id === gid)
-      ?.tabs.find((x) => refKey(x) === key);
-    if (ref && ref.kind !== "term") setGws((g) => renamePage(g, key, name));
-    else if (ref)
-      await sessions()[ref.target]?.renameWorkspace(ref.ws, name.trim());
-  }
-
-  /** 入力欄の Enter。断られたら入力欄の下に理由を出し、入力欄は開けておく。 */
-  async function submitTabRename(name: string) {
-    const r = renamingTab();
-    if (!r) return;
-    const done = tryRenameTab(r.gws, r.key, name);
-    if (typeof done === "string") {
-      setTabRenameError(done);
-      return;
-    }
-    setRenamingTab(null);
-    setTabRenameError(undefined);
-    await done;
-    focusTerminal();
-  }
-
-  /** 入力欄の Esc（byKey）・フォーカスが外れたとき。Esc のときだけ、キーを今のペインに戻す。 */
-  function cancelTabRename(byKey?: boolean) {
-    if (!renamingTab()) return;
-    setRenamingTab(null);
-    setTabRenameError(undefined);
-    if (byKey) focusTerminal();
-  }
+  const renaming = createTabRenaming({
+    sessions: deps.sessions,
+    workspaces: deps.workspaces,
+    pageTabs,
+    appStates: deps.appStates,
+    setFocusError,
+    focusTerminal,
+    revealSidebar: deps.revealSidebar,
+  });
 
   // タブを足すマシンを選んでいる Dialog（コマンド tab.newPick）。足すワークスペースの id
   const [pickingFor, setPickingFor] = createSignal<string | null>(null);
@@ -886,17 +551,6 @@ export function createTabs(deps: {
   }
 
   /**
-   * コマンド tab.close。今出しているタブを閉じる。ブラウザのタブはそのページを閉じ、ターミナルのタブはそのターミナルを終わらせる
-   * （失うものがあれば Dialog で聞く。closeAll）。ワークスペースの最後のタブを閉じても、ワークスペースは空になって残る（#307）。
-   */
-  function closeCurrentTab() {
-    const g = currentGws();
-    const key = currentTabKey();
-    if (!g || !key) return;
-    void closeTabRow(g.id, key);
-  }
-
-  /**
    * タブ key（refKey）を、ワークスペース to の before のタブの前へ移す（before が null なら一番後ろ）。別のワークスペースへも移せる（#308）。
    * 書き換えるのは、記録の所属と並び（model.ts の moveTabTo）と、ワークスペースごとに出しているタブだけで、1 回の書き換えにまとめる
    * （途中の状態を画面に出さない）。タブを閉じたり作り直したりしない：ターミナルのタブはマシンの同じワークスペースのまま、
@@ -999,30 +653,12 @@ export function createTabs(deps: {
   }
 
   return {
+    ...closing,
+    ...renaming,
     /** 今いるワークスペースで出している空のタブ（出していなければ undefined） */
     shownEmptyTab,
-    removeTab,
     activateTab,
     selectTab,
-    closeTabRow,
-    closeTogether,
-    closeContent,
-    closePage,
-    /** 閉じてよいかを聞いているタブ（無ければ null） */
-    confirmCloseTab,
-    cancelCloseTab,
-    answerCloseTab,
-    closeTermTab,
-    closeTermTabNow,
-    setTabName,
-    renameTabRow,
-    tabRenameInit,
-    renameTab,
-    /** 名前をその場で変えているタブ（無ければ null） */
-    renamingTab,
-    tabRenameError,
-    submitTabRename,
-    cancelTabRename,
     /** タブを足すマシンを選んでいる途中の、足す先のワークスペースの id（無ければ null） */
     pickingFor,
     closeTabMachinePicker: () => setPickingFor(null),
@@ -1038,7 +674,6 @@ export function createTabs(deps: {
     openBrowserTab,
     currentTabKey,
     stepTab,
-    closeCurrentTab,
     /** タブ key を、ワークスペース gid の before の前へ動かす（ドラッグ。before が null なら最後へ）。今いるワークスペースは変えない */
     moveTabBefore(gid: string, key: string, before: string | null) {
       moveTab(key, gid, before, "stay");
@@ -1081,7 +716,7 @@ export function createTabs(deps: {
     renameCurrentTab() {
       const g = currentGws();
       const key = currentTabKey();
-      if (g && key) renameTabRow(g.id, key);
+      if (g && key) renaming.renameTabRow(g.id, key);
     },
   };
 }

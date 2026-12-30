@@ -77,7 +77,7 @@ export function createPages(deps: {
   machines: () => readonly NamedMachine[];
   /** URL を手元の外部ブラウザで開く */
   openUrlExternally: OpenUrlExternally;
-  /** ブラウザのタブを閉じる（出すタブの移り先も決める。features/workspaces/tabs/controller.ts の removeTab） */
+  /** ブラウザのタブを閉じる（出すタブの移り先も決める。features/workspaces/tabs/closing.ts の removeTab） */
   removeTab: (id: string, back?: string) => void;
   /** プロキシの単位 scope に、リモートのマシンのポート port が手元の 127.0.0.1 の local に中継されていることを伝える */
   relayToProxy: (scope: string, port: number, local: number) => Promise<void>;
