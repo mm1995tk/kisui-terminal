@@ -85,6 +85,10 @@ function fakeGroup(
       calls.push(`${name} border ${id} ${ratio}`);
       return true;
     },
+    resizeToward(id: string, dir: string, steps: number) {
+      calls.push(`${name} resize ${id} ${dir} ${steps}`);
+      return true;
+    },
     /** 閉じる頼みを App が受けるペイン（自分の中で確かめる） */
     asks: undefined as string | undefined,
     closePane(id: string) {
@@ -136,6 +140,7 @@ function setup(tree?: PaneLayout) {
   const shownPages = createShownPages({
     hasBrowser: (id) => tabs().tabs.some((t) => t.id === id),
   });
+  const [detached, detach] = createSignal(false);
   const [version, bump] = createSignal(0, { equals: false });
   changed.run = () => void bump(0);
   let dispose!: () => void;
@@ -168,13 +173,14 @@ function setup(tree?: PaneLayout) {
         return "t3";
       },
       closePage: (ref: PageRef) => void calls.push(`closePage ${ref.id}`),
+      detached: (ref) => detached() && ref.kind === "term" && ref.ws === "w1",
       labelOf: (target) => target,
       appTitleOf: (key) => (key === D ? "main" : ""),
       focusTerminal: () => void calls.push("focus"),
     });
   });
   const treeNow = () => gwsOfTab(gws(), termKey("dev", "w1"))?.mixed?.[0].tree;
-  return { panes, calls, groups, shownPages, gws, treeNow, dispose };
+  return { panes, calls, groups, shownPages, gws, treeNow, detach, dispose };
 }
 
 const MIXED = right(leaf(T1), {
@@ -445,5 +451,38 @@ describe("浮かせた Pane", () => {
     assert.equal(panes.toggleFloat(), false);
     assert.equal(panes.shown()?.float, undefined);
     dispose();
+  });
+
+  it("右端に隠している間は、大きさを変えない", () => {
+    const { panes, dispose } = setup(MIXED);
+    panes.floatPane(T1);
+    panes.toggleFloat();
+    const was = panes.shown()!.float!.rect;
+    const tab = panes.tabWith("dev", "w1");
+    assert.equal(panes.resizeToward(T1, "left", 1, tab), false);
+    assert.deepEqual(panes.shown()!.float!.rect, was);
+    dispose();
+  });
+
+  it("Detached Window に出している Tab では、並びの元の場所にあるものとして扱う", () => {
+    for (const tree of [undefined, MIXED]) {
+      const { panes, calls, treeNow, detach, dispose } = setup(tree);
+      panes.floatPane(T1);
+      const was = panes.shown()!.float!.rect;
+      detach(true);
+      const tab = panes.tabWith("dev", "w1")!;
+      assert.equal(tab.float, undefined);
+      assert.deepEqual(tab.tree, tab.whole);
+      assert.equal(panes.resizeToward(T1, "right", 1, tab), true);
+      assert.equal(panes.swap("right", T1, tab), true);
+      if (tree) assert.notDeepEqual(treeNow(), MIXED);
+      else assert.ok(calls.includes("w1 swap t1 right"));
+      assert.equal(panes.floatPane(T1), false);
+      assert.equal(panes.toggleFloat(), false);
+      // Main Window に戻すと、また浮く。見えない間の操作で、大きさは変わっていない
+      detach(false);
+      assert.deepEqual(panes.shown()!.float?.rect, was);
+      dispose();
+    }
   });
 });

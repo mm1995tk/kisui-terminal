@@ -124,6 +124,8 @@ export function createTabPanes(deps: {
     dir: SplitDir,
     opts?: { proxy?: boolean },
   ) => Promise<string | undefined>;
+  /** Detached Window に出している中身か。その Tab では、Pane を浮かせない */
+  detached: (ref: TabRef) => boolean;
   /** マシンの名前 */
   labelOf: (target: string) => string;
   /** Tab に置いた App（key は refKey）が知らせた名前。無ければ空 */
@@ -188,12 +190,15 @@ export function createTabPanes(deps: {
   const [floating, setFloating] = createSignal<FloatingPane>();
   /** 最後に浮かせていた場所。次に浮かせるとき、ここに出す */
   let lastRect = FLOAT_RECT;
-  /** 木 whole から、浮かせた Pane を外す */
+  /** 中身 refs の Tab を、Detached Window に出しているか（一部だけでも、Tab 全体を出していると扱う） */
+  const away = (refs: readonly TabRef[]) => refs.some(deps.detached);
+  /** 中身 refs の Tab の木 whole から、浮かせた Pane を外す。Detached Window では並びの元の場所に出るので、外さない */
   function lift(
+    refs: readonly TabRef[],
     whole: PaneLayout | undefined,
     zoomed: boolean,
   ): Pick<ShownTab, "tree" | "whole" | "float"> {
-    const f = zoomed ? undefined : floating();
+    const f = zoomed || away(refs) ? undefined : floating();
     const tree =
       f && layoutPanes(whole).includes(f.leaf)
         ? keepPanes(whole, (l) => l !== f.leaf)
@@ -234,7 +239,7 @@ export function createTabPanes(deps: {
       const zoomed = !!t && deps.termZoom.zoomed(t.target, t.ws);
       return {
         ...d,
-        ...lift(whole, zoomed),
+        ...lift(d.refs, whole, zoomed),
         active: activeLeaf(ref, whole),
         zoomed,
       };
@@ -254,7 +259,7 @@ export function createTabPanes(deps: {
     return {
       ...d,
       refs,
-      ...lift(whole, zoomed),
+      ...lift(d.refs, whole, zoomed),
       active: activeLeaf(ref, whole),
       zoomed,
     };
@@ -426,7 +431,7 @@ export function createTabPanes(deps: {
     return true;
   }
 
-  /** Pane leaf の、dir の向きに面した Pane border を、その向きへ steps 回分動かす（リサイズモード・`kisui pane resize`）。動かせなければ false。 */
+  /** Pane leaf の、dir の向きに面した Pane border を、その向きへ steps 回分動かす（リサイズモード・`kisui pane resize`）。浮かせた Pane は、右下の角を動かす。動かせなければ（右端に隠している間も）false。 */
   function resizeToward(
     leaf: string,
     dir: Direction,
@@ -434,7 +439,8 @@ export function createTabPanes(deps: {
     t: ShownTab | undefined = untrack(shown),
   ): boolean {
     if (t?.float?.leaf === leaf) {
-      const { rect } = t.float;
+      const { rect, hidden } = t.float;
+      if (hidden) return false;
       const to = nudgeFloat(rect, dir, steps);
       if (to.w === rect.w && to.h === rect.h) return false;
       setFloatRect(to);
@@ -511,14 +517,15 @@ export function createTabPanes(deps: {
 
   /**
    * Pane leaf を浮かせてキーを向ける。もう浮いていれば、元の場所に戻す。前に浮かせていた Pane は、元の場所に戻る。
-   * Tab に Pane が 1 つしか無ければ false。
+   * Tab に Pane が 1 つしか無いか、Detached Window に出していれば false。
    */
   function floatPane(leaf: string): boolean {
     const t = untrack(shown);
     const leaves = layoutPanes(t?.whole);
+    if (!t || away(t.refs)) return false;
     if (!leaves.includes(leaf) || leaves.length < 2) return false;
     batch(() => {
-      if (t?.float?.leaf === leaf) setFloating(undefined);
+      if (t.float?.leaf === leaf) setFloating(undefined);
       else {
         setZoom(false);
         setFloating({ leaf, rect: lastRect, hidden: false });
@@ -536,7 +543,7 @@ export function createTabPanes(deps: {
     const f = untrack(floating);
     const t = untrack(shown);
     const leaves = layoutPanes(t?.whole);
-    if (!f || !t || !leaves.includes(f.leaf)) return false;
+    if (!f || !t || away(t.refs) || !leaves.includes(f.leaf)) return false;
     if (t.zoomed || f.hidden) {
       setZoom(false);
       batch(() => {

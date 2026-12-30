@@ -400,6 +400,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     },
     splitTerminal: (at, dir, opts) => terminals.splitPane(dir, at, opts),
     closePage: (ref) => void tabs.closePage(ref),
+    detached: (ref) => detachMade()?.isDetached(ref) ?? false,
     labelOf: sessions.labelOf,
     appTitleOf: appStates.titleOf,
     focusTerminal,
