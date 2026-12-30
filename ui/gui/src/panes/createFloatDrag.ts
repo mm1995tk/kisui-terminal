@@ -40,7 +40,7 @@ export function createFloatDrag(deps: {
     if (started) el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
-      // 離したことが届かなかった（窓の外で離したなど）
+      // 離したことが届かなかった（Window の外で離したなど）
       if (ev.buttons === 0) return end();
       const [x, y] = [ev.clientX - e.clientX, ev.clientY - e.clientY];
       if (!started) {
