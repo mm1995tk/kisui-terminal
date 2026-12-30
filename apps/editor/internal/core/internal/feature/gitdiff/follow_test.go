@@ -56,7 +56,7 @@ func TestFollowEitherSide(t *testing.T) {
 	dv, cur := longDeletion()
 	b := holding(cur...)
 	build(dv, b, true)
-	last := len(dv.Rows) - h
+	last := len(dv.rows) - h
 	shown := func(what string, line, row int) {
 		t.Helper()
 		top := dv.Start(b.ScrollRow)
@@ -65,11 +65,11 @@ func TestFollowEitherSide(t *testing.T) {
 		}
 	}
 	b.ScrollRow = 0
-	for i := range dv.Old {
+	for i := range dv.old {
 		dv.FollowOld(b, i, h)
 		shown("down: base", i, dv.OldRow(i))
 	}
-	for i := range slices.Backward(dv.Old) {
+	for i := range slices.Backward(dv.old) {
 		dv.FollowOld(b, i, h)
 		shown("up: base", i, dv.OldRow(i))
 	}

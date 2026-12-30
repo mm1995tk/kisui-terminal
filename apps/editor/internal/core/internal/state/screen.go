@@ -101,7 +101,7 @@ func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View 
 		return a.diffView(t, dv, r, focused)
 	}
 	head := shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons)
-	switch t.Preview().Mode {
+	switch t.Preview().Mode() {
 	case markdown.PreviewFull:
 		return a.previewView(t, r, head)
 	case markdown.PreviewSplit:
@@ -167,7 +167,7 @@ func (a *State) textView(t *desk.Tab, r frame.PaneRoom, focused bool, head view.
 // with the deleted lines among the others.
 func (a *State) diffView(t *desk.Tab, dv *desk.DiffView, r frame.PaneRoom, focused bool) view.View {
 	o := a.EditorOpts(t, focused)
-	hold := r.Hold.OrView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows))
+	hold := r.Hold.OrView(dv.Start(t.Buf.ScrollRow), r.Diff.H, len(dv.Rows()))
 	panes := a.buildDiffPanes(t, dv, r.Diff, o.PaneOpts, hold)
 	onLeft := a.desk.DiffLeft(t) != nil
 	marked := a.CommentMark(t)
@@ -205,7 +205,7 @@ func (a *State) diffView(t *desk.Tab, dv *desk.DiffView, r frame.PaneRoom, focus
 		}
 	}
 	cur := panes[len(panes)-1]
-	head := shape.DiffBar(cur.Title, dv.Single, a.desk.Diff().Split, cur.Dim, a.cfg.Editor.FileIcons)
+	head := shape.DiffBar(cur.Title, dv.Single(), a.desk.Diff().Split(), cur.Dim, a.cfg.Editor.FileIcons)
 	if len(panes) == 1 {
 		return side(cur, false, head)
 	}
@@ -276,7 +276,7 @@ func (a *State) imageView(t *desk.Tab, r frame.PaneRoom, current bool) view.Text
 // line.
 func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.diffKeys().Help()), style.StyleDim)))
 	}
 	return append(bars, shape.StatusBar(a.StatusOf(), a.ask.Current()))

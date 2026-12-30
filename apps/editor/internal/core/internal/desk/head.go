@@ -23,7 +23,7 @@ import (
 // Shown is what is shown for t: its HEAD view while diff mode shows HEAD on
 // the right and t's file is one of the changes, t itself otherwise.
 func (s *State) Shown(t *Tab) *Tab {
-	if t.IsText() && t.head.tab != nil && s.diff.HeadShown() && t.head.rev == s.diff.Head {
+	if t.IsText() && t.head.tab != nil && s.diff.HeadShown() && t.head.rev == s.diff.Head() {
 		return t.head.tab
 	}
 	return t
@@ -38,19 +38,19 @@ func (s *State) SyncHeads() {
 		if t.Kind() != TabText {
 			continue
 		}
-		f := s.diff.ByAbs[t.Buf.Path]
+		f := s.diff.ByAbs()[t.Buf.Path]
 		if !on || t.Buf.Path == "" || !hasHeadView(f) {
 			t.head.tab, t.head.rev = nil, ""
 			continue
 		}
-		if t.head.tab != nil && t.head.rev == s.diff.Head {
+		if t.head.tab != nil && t.head.rev == s.diff.Head() {
 			continue
 		}
 		h := NewTab(buffer.NewReadOnly(t.Buf.Path, s.headText(f)))
 		h.Buf.UseTabs = t.Buf.UseTabs
 		h.Buf.Cur = h.Buf.ClampPos(buffer.Pos{Row: t.Buf.Cur.Row, Col: 0})
 		h.Buf.ScrollRow = min(t.Buf.ScrollRow, max(0, len(h.Buf.Lines)-1))
-		t.head.tab, t.head.rev = h, s.diff.Head
+		t.head.tab, t.head.rev = h, s.diff.Head()
 		s.follow = true
 	}
 }
@@ -63,7 +63,7 @@ func hasHeadView(f *diff.File) bool {
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
 func (s *State) headText(f *diff.File) string {
-	if out, err := extcmd.Run(s.Top(), nil, "git", "show", s.diff.Head+":"+f.Path()); err == nil {
+	if out, err := extcmd.Run(s.Top(), nil, "git", "show", s.diff.Head()+":"+f.Path()); err == nil {
 		return string(out)
 	}
 	return ""
@@ -88,7 +88,7 @@ func (s *State) Lines(path string) ([][]rune, error) {
 	if t := s.TextTab(path); t != nil {
 		return s.Shown(t).Buf.Lines, nil
 	}
-	if f := s.diff.ByAbs[path]; s.diff.HeadShown() && hasHeadView(f) {
+	if f := s.diff.ByAbs()[path]; s.diff.HeadShown() && hasHeadView(f) {
 		return buffer.NewReadOnly(path, s.headText(f)).Lines, nil
 	}
 	b, err := buffer.Open(path)

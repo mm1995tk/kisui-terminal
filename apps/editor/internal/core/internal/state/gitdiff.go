@@ -43,7 +43,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case gitdiff.Opened:
-			a.review.Show(a.desk.Diff().Pr)
+			a.review.Show(a.desk.Diff().Pr())
 			a.SetSide(true)
 			a.desk.Follow()
 		case gitdiff.Closed:
@@ -314,7 +314,7 @@ func (a *State) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 	a.refreshBranch()
 	end := gitdiff.CheckedOut(m)
 	open := func() []Effect { return a.diffDid(a.desk.Diff().TakeCheckout(end, a.repo.Branch)) }
-	if m.Seq == a.desk.Diff().PrSeq && m.Err == nil && a.review.WroteSinceLeaving() {
+	if m.Seq == a.desk.Diff().PrSeq() && m.Err == nil && a.review.WroteSinceLeaving() {
 		// what was not sent by then was asked about before the switch
 		return a.unlessUnsent(m.PR.Number, open, func() []Effect {
 			return a.diffDid(a.desk.Diff().StayAfterCheckout(end, a.repo.Branch))
@@ -408,10 +408,10 @@ func (a *State) BuildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom,
 // of its Panes.
 func (a *State) buildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, o PaneOpts, hold frame.RowRange) []Pane {
 	b := t.Buf
-	two := dv.Split && !dv.Single
+	two := dv.Split() && !dv.Single()
 	start := hold.From
 	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
-		diffInfo := gitdiff.DiffInfo{Side: side, Top: dv.Start(b.ScrollRow), Rows: len(dv.Rows), Hunks: dv.Hunks}
+		diffInfo := gitdiff.DiffInfo{Side: side, Top: dv.Start(b.ScrollRow), Rows: len(dv.Rows()), Hunks: dv.Hunks()}
 		return &diffInfo
 	}
 
@@ -452,13 +452,13 @@ func (a *State) buildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom,
 		leftBlock = paneBlock(lt.Buf, lt.Syntax().Colors(lt.Buf), lo)
 	}
 	lastNew := -1 // the last line of the buffer before the row
-	for i := min(start, len(dv.Rows)) - 1; i >= 0 && lastNew < 0; i-- {
-		lastNew = dv.Rows[i].New // -1 on a row that has none
+	for i := min(start, len(dv.Rows())) - 1; i >= 0 && lastNew < 0; i-- {
+		lastNew = dv.Rows()[i].New // -1 on a row that has none
 	}
 	notes := a.marksOn(t)
 	topOld := true
-	for i := 0; start+i < min(hold.To, len(dv.Rows)); i++ {
-		r := dv.Rows[start+i]
+	for i := 0; start+i < min(hold.To, len(dv.Rows())); i++ {
+		r := dv.Rows()[start+i]
 		if topOld && r.Old >= 0 {
 			leftTop, topOld = r.Old, false
 		}
@@ -479,7 +479,7 @@ func (a *State) buildDiffPanes(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom,
 				}
 				m := style.Mark{Kind: kind, Style: sign}
 				ln.Marks = append(ln.Marks, m)
-				ln.Words = ColsOf(dv.NewSpans[r.New])
+				ln.Words = ColsOf(dv.NewSpans()[r.New])
 			}
 			right.Lines = append(right.Lines, ln)
 		case two || r.Bubble: // the bubble is drawn over its rows
@@ -535,7 +535,7 @@ func (a *State) diffLeftPane(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, i
 	return Pane{
 		ID: basePaneID(b.Path), Kind: KindDiff,
 		Title: shape.Title{
-			Text:     dv.Path,
+			Text:     dv.Path(),
 			ReadOnly: true,
 			Dirty:    false,
 			Peer:     "",
@@ -548,9 +548,9 @@ func (a *State) diffLeftPane(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, i
 		},
 		Viewport: style.Viewport{
 			Rows:  g.H,
-			Cols:  max(0, g.LeftW-textline.GutterWidthFor(len(dv.Old))),
+			Cols:  max(0, g.LeftW-textline.GutterWidthFor(len(dv.Old()))),
 			Left:  b.ScrollCol,
-			Total: len(dv.Old),
+			Total: len(dv.Old()),
 			Top:   top,
 		},
 		Diff:       info,
@@ -569,9 +569,9 @@ func (a *State) diffLeftPane(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, i
 // of the buffer's side is made, with the changed parts of the line and
 // marked deleted when it is part of a change.
 func oldLine(dv *desk.DiffView, r gitdiff.Row, unit int) textline.Line {
-	line := func(i int) []rune { return []rune(dv.Old[i]) }
-	ln := textline.Source(len(dv.Old), line, syntax.Line(dv.Old[r.Old], dv.Lexer), r.Old, unit)
-	ln.Words = ColsOf(dv.OldSpans[r.Old])
+	line := func(i int) []rune { return []rune(dv.Old()[i]) }
+	ln := textline.Source(len(dv.Old()), line, syntax.Line(dv.Old()[r.Old], dv.Lexer()), r.Old, unit)
+	ln.Words = ColsOf(dv.OldSpans()[r.Old])
 	if r.Changed {
 		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
 	}
@@ -591,14 +591,14 @@ func ColsOf(spans []diff.Span) []textline.Cols {
 
 // afterSave refreshes what depends on the files on disk.
 func (a *State) afterSave() []Effect {
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		return a.ReloadChanges()
 	}
 	return nil
 }
 
 func (a *State) focusChangesList() []Effect {
-	if !a.desk.Diff().On {
+	if !a.desk.Diff().On() {
 		return a.ToggleGitDiff()
 	}
 	a.SetSide(true)

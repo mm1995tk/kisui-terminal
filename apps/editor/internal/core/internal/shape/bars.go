@@ -119,7 +119,7 @@ func DiffBar(title Title, single, split, dim, icons bool) view.Bar {
 // HeadBars is what is above everything in the diff mode gd, with branch checked out: what is compared with
 // what, and why a side that is HEAD is gray.
 func HeadBars(gd *gitdiff.State, branch string) []view.Bar {
-	if !gd.On {
+	if !gd.On() {
 		return nil
 	}
 	bars := []view.Bar{compareBar(gd, branch)}
@@ -139,7 +139,7 @@ func compareBar(gd *gitdiff.State, branch string) view.Bar {
 		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(Say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
 	}
 	left := []style.Span{view.Say(" ", "")}
-	if pr := gd.Pr; gd.Base == gitdiff.BasePR && pr != nil {
+	if pr := gd.Pr(); gd.Base() == gitdiff.BasePR && pr != nil {
 		state, st := pr.State, style.StyleDiffAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":

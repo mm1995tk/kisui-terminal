@@ -81,9 +81,9 @@ func hasCommit(root, oid string) bool {
 
 // prFound hands the core the pull request found, as the lookup would.
 func prFound(a *State, pr *prdata.Info, refresh bool) []Effect {
-	a.desk.Diff().PrSeq++
+	*gitdiff.PartsForTest(a.desk.Diff()).PrSeq++
 	return a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     pr.Number,
 		Refresh: refresh,
 		Right:   gitdiff.RightWork,
@@ -185,7 +185,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	}
 	// the lookup answers: the review is read again, without asking
 	if settle(a, a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,
 		Right:   gitdiff.RightWork,
@@ -251,7 +251,7 @@ func TestTrustAnswerDropsAStalePR(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	a.desk.Diff().PrSeq++ // diff mode closed, or another lookup started
+	*gitdiff.PartsForTest(a.desk.Diff()).PrSeq++ // diff mode closed, or another lookup started
 	if settle(a, trustIt(a)); a.desk.Diff().PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the stale pull request was opened")
 	}

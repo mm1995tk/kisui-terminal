@@ -31,7 +31,7 @@ func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	a.desk.Diff().Split = split
+	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
 	tb := a.CurText()
 	return a, tb, a.DiffFor(tb)
 }
@@ -99,7 +99,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
 	// one pane: on the row that shows the line, a deleted one too
-	a.desk.Diff().Split = false
+	a.desk.Diff().Command("unified")
 	a.DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
@@ -131,7 +131,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
-	a.desk.Diff().Right = gitdiff.RightHead
+	*gitdiff.PartsForTest(a.desk.Diff()).Right = gitdiff.RightHead
 	loadSides(a)
 	shown := a.CurText()
 	if !shown.ReadOnlyShown() || a.desk.CurTab().Path() != file {

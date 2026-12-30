@@ -131,12 +131,12 @@ func TestFileTreeKeyHelp(t *testing.T) {
 func TestChangesKeyHelp(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.SetFocus(regions.FocusChanges)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	checkHelp(t, a, regions.AreaChanges)
-	split := a.desk.Diff().Split
+	split := a.desk.Diff().Split()
 	pressKeys(a, "?", "s")
-	if helpKeys(a) != nil || a.desk.Diff().Split == split {
-		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.desk.Diff().Split)
+	if helpKeys(a) != nil || a.desk.Diff().Split() == split {
+		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.desk.Diff().Split())
 	}
 }
 

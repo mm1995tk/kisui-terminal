@@ -37,7 +37,7 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 		case trust.OpenPR:
 			pr := a.trust.pr
 			a.trust.pr = waitingPR{open: nil, seq: 0}
-			if pr.seq == a.desk.Diff().PrSeq {
+			if pr.seq == a.desk.Diff().PrSeq() {
 				effs = append(effs, pr.open()...)
 			}
 		case trust.FetchPR:
@@ -92,7 +92,7 @@ func (a *State) handleTrustKey(key string) []Effect {
 // waited.
 func (a *State) askTrustForPR(open func() []Effect) {
 	a.trust.AskForPR()
-	a.trust.pr = waitingPR{open: open, seq: a.desk.Diff().PrSeq}
+	a.trust.pr = waitingPR{open: open, seq: a.desk.Diff().PrSeq()}
 }
 
 // trustCommand is :trust.

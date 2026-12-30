@@ -67,13 +67,13 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	next := *pr
 	next.HeadRefOid = second
 	settle(a, a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,
 		Right:   gitdiff.RightWork,
 		Pr:      &next,
 	}))
-	if got := a.desk.Diff().Pr.HeadRefOid; got != second {
+	if got := a.desk.Diff().Pr().HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
 	if s := a.review.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || s.Text().String() != dict.Current().GitHubPRUpdated() {
@@ -108,8 +108,8 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 	if a.desk.Diff().PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	settle(a, a.Update(prPulledMsg{Seq: a.desk.Diff().PrSeq, Err: nil}))
-	if a.desk.Diff().PrShown() || a.desk.Diff().Loading || !a.desk.Diff().Err.IsZero() {
+	settle(a, a.Update(prPulledMsg{Seq: a.desk.Diff().PrSeq(), Err: nil}))
+	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || !gitdiff.PartsForTest(a.desk.Diff()).Err.IsZero() {
 		t.Errorf("after the pull: %+v", a.desk.Diff())
 	}
 }
@@ -118,20 +118,20 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 // request, but the editor is on the new branch and says so.
 func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	a, file := prApp(t)
-	pr := *a.desk.Diff().Pr
+	pr := *a.desk.Diff().Pr()
 	pr.Number, pr.HeadRefName = 8, "other"
 	if a.CheckoutPR(&pr, false, gitdiff.RightWork); a.status.Msg().String() != dict.Current().DiffCheckout(8) {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
-	seq := a.desk.Diff().PrSeq
+	seq := a.desk.Diff().PrSeq()
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
 	gitIn(t, a.root, "checkout", "-q", "-b", "other", "main") // what the checkout does
 	settle(a, a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}))
 	if a.repo.Branch != "other" || a.status.Msg().String() != dict.Current().DiffSwitched(8, "other") {
 		t.Errorf("on branch %s, msg = %s", a.repo.Branch, a.status.Msg().String())
 	}
-	if a.desk.Diff().PrShown() || a.desk.Diff().Loading || a.desk.Diff().Head != gitOut(t, a.root, "rev-parse", "HEAD") {
-		t.Errorf("the pull request is shown: %v, compared with %s", a.desk.Diff().PrShown(), a.desk.Diff().Head)
+	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || a.desk.Diff().Head() != gitOut(t, a.root, "rev-parse", "HEAD") {
+		t.Errorf("the pull request is shown: %v, compared with %s", a.desk.Diff().PrShown(), a.desk.Diff().Head())
 	}
 	if disk, _ := os.ReadFile(file); a.CurText().Buf.Text() != string(disk) {
 		t.Error("the open file is not the one of the new branch")

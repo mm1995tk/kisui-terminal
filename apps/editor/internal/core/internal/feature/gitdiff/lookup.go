@@ -18,8 +18,8 @@ import (
 // there is none, the list of every open pull request (quiet: only a word that
 // there is none).
 func (g *State) findBranchPR(right string, quiet bool) []Outcome {
-	g.PrSeq++
-	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindBranchPR{Seq: g.PrSeq, Right: right, Quiet: quiet})
+	g.prSeq++
+	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindBranchPR{Seq: g.prSeq, Right: right, Quiet: quiet})
 }
 
 // BranchPRs is what a FindBranchPR found.
@@ -34,7 +34,7 @@ type BranchPRs struct {
 // TakeBranchPRs takes the open pull requests of the branch.
 func (g *State) TakeBranchPRs(m BranchPRs) []Outcome {
 	switch {
-	case m.Seq != g.PrSeq:
+	case m.Seq != g.prSeq:
 		return nil
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
@@ -99,8 +99,8 @@ func (g *State) Compare(num int, right string) []Outcome { return g.find(num, fa
 // find looks up pull request num to compare right (RightWork or RightHead) with
 // its base. refresh says that it is the one shown, looked up again.
 func (g *State) find(num int, refresh bool, right string) []Outcome {
-	g.PrSeq++
-	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindPR{Seq: g.PrSeq, Num: num, Refresh: refresh, Right: right})
+	g.prSeq++
+	return append(said(msg.T(dict.Dict.DiffFindingPR)), FindPR{Seq: g.prSeq, Num: num, Refresh: refresh, Right: right})
 }
 
 // PRFound is what a FindPR found. Num is the number asked for. Refresh is set
@@ -124,7 +124,7 @@ func (o FindPR) Found(pr *prdata.Info, err error) PRFound {
 // TakePR takes the pull request that was looked up. When the one shown could
 // not be looked up again, its list of changes is still read again.
 func (g *State) TakePR(m PRFound) []Outcome {
-	if m.Seq != g.PrSeq {
+	if m.Seq != g.prSeq {
 		return nil // the mode was closed or switched meanwhile
 	}
 	if m.err != nil {
@@ -138,7 +138,7 @@ func (g *State) TakePR(m PRFound) []Outcome {
 }
 
 // shows reports whether pull request num is the one compared with.
-func (g *State) shows(num int) bool { return g.PrShown() && g.Pr.Number == num }
+func (g *State) shows(num int) bool { return g.PrShown() && g.pr.Number == num }
 
 // OpenFound opens the pull request that was looked up. branch is the one
 // checked out: a pull request of another branch needs a switch first. The one
@@ -148,7 +148,7 @@ func (g *State) OpenFound(o Found, branch string) []Outcome {
 	case !o.Refresh && o.PR.HeadRefName != branch:
 		return []Outcome{Switch{PR: o.PR, Right: o.Right}}
 	case o.Refresh && g.shows(o.PR.Number):
-		g.Pr = o.PR
+		g.pr = o.PR
 		return append(g.Reload(), ReadReview{})
 	}
 	return g.openPR(o.PR, o.Right)
@@ -163,8 +163,8 @@ func (g *State) openPR(pr *prdata.Info, right string) []Outcome {
 // Checkout checks out the branch of pr, stashing the changes first when stash
 // is set, to open it with right as the right side.
 func (g *State) Checkout(pr *prdata.Info, stash bool, right string) []Outcome {
-	g.PrSeq++
-	return append(said(msg.T1(dict.Dict.DiffCheckout, pr.Number)), Checkout{Seq: g.PrSeq, PR: pr, Stash: stash, Right: right})
+	g.prSeq++
+	return append(said(msg.T1(dict.Dict.DiffCheckout, pr.Number)), Checkout{Seq: g.prSeq, PR: pr, Stash: stash, Right: right})
 }
 
 // CheckedOut is how a Checkout went.
@@ -178,7 +178,7 @@ type CheckedOut struct {
 // TakeCheckout opens the pull request whose branch, branch, was checked out.
 func (g *State) TakeCheckout(m CheckedOut, branch string) []Outcome {
 	switch {
-	case m.Seq != g.PrSeq:
+	case m.Seq != g.prSeq:
 		return g.StayAfterCheckout(m, branch)
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))
@@ -200,7 +200,7 @@ func (g *State) late(done msg.Msg, err error) []Outcome {
 	if err != nil {
 		outs = refused(msg.Of(err))
 	}
-	if g.On {
+	if g.on {
 		outs = append(outs, g.Reload()...)
 	}
 	if g.PrShown() {
@@ -214,10 +214,10 @@ func (g *State) late(done msg.Msg, err error) []Outcome {
 // may be pulled: it is, first.
 func (g *State) RefreshPR(pull bool) []Outcome {
 	if !pull {
-		return g.find(g.Pr.Number, true, g.RightSide())
+		return g.find(g.pr.Number, true, g.RightSide())
 	}
-	g.PrSeq++
-	return append(said(msg.T(dict.Dict.DiffPulling)), Pull{Seq: g.PrSeq})
+	g.prSeq++
+	return append(said(msg.T(dict.Dict.DiffPulling)), Pull{Seq: g.prSeq})
 }
 
 // Pulled is how a Pull went.
@@ -231,7 +231,7 @@ type Pulled struct {
 // read again: HEAD has moved.
 func (g *State) TakePull(m Pulled) []Outcome {
 	switch {
-	case m.Seq != g.PrSeq:
+	case m.Seq != g.prSeq:
 		return g.late(msg.T(dict.Dict.DiffPulled), m.Err)
 	case m.Err != nil:
 		return refused(msg.Of(m.Err))

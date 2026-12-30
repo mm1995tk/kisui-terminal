@@ -53,7 +53,7 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	}
 	a.CurText().Lend()
 	a.OpenFile(ps[1])
-	a.CurText().Preview().Mode = markdown.PreviewSplit
+	a.CurText().Preview().Restore(markdown.PreviewSplit)
 	a.desk.Settle()
 	first := a.desk.All()[0]
 	a.desk.Show(first)
@@ -79,8 +79,8 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	if x := cur.Buf; x.Cur != (buffer.Pos{Row: 120, Col: 4}) || x.Anchor == nil || *x.Anchor != from || x.ScrollRow != 110 || x.ScrollCol != 3 {
 		t.Errorf("cursor %v, anchor %v, scroll %d %d", x.Cur, x.Anchor, x.ScrollRow, x.ScrollCol)
 	}
-	if other.Preview().Mode != markdown.PreviewSplit {
-		t.Errorf("preview: %v", other.Preview().Mode)
+	if other.Preview().Mode() != markdown.PreviewSplit {
+		t.Errorf("preview: %v", other.Preview().Mode())
 	}
 	if got, want := namesOf(b.desk.Recent()), slices.DeleteFunc(recent, func(p string) bool { return p == "gone.txt" }); !slices.Equal(got, want) {
 		t.Errorf("recent: %v, want %v", got, want)
@@ -125,8 +125,8 @@ func TestRestartKeepsDiffMode(t *testing.T) {
 	a.OpenDiff(gitdiff.BaseHead)
 	a.SetFocus(regions.FocusChanges)
 	b := restarted(t, a)
-	if !b.desk.Diff().On || b.desk.Diff().Base != gitdiff.BaseHead || b.regions.Focus() != regions.FocusChanges {
-		t.Errorf("diff mode %v, base %q, focus %d", b.desk.Diff().On, b.desk.Diff().Base, b.regions.Focus())
+	if !b.desk.Diff().On() || b.desk.Diff().Base() != gitdiff.BaseHead || b.regions.Focus() != regions.FocusChanges {
+		t.Errorf("diff mode %v, base %q, focus %d", b.desk.Diff().On(), b.desk.Diff().Base(), b.regions.Focus())
 	}
 }
 

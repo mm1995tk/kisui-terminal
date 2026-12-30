@@ -77,11 +77,11 @@ func TestWheelOfThePreview(t *testing.T) {
 		t.Error("the text is beside the preview first")
 	}
 	s.NextPreview(tb)
-	if !s.FullPreview(tb) || tb.Preview().Mode != markdown.PreviewFull {
+	if !s.FullPreview(tb) || tb.Preview().Mode() != markdown.PreviewFull {
 		t.Fatal("the preview is not alone")
 	}
-	if s.Wheel(3, sight(0, notes())); tb.Buf.ScrollRow != 0 || tb.Preview().Top != 3 {
-		t.Errorf("text at %d, preview at %d", tb.Buf.ScrollRow, tb.Preview().Top)
+	if s.Wheel(3, sight(0, notes())); tb.Buf.ScrollRow != 0 || tb.Preview().Top() != 3 {
+		t.Errorf("text at %d, preview at %d", tb.Buf.ScrollRow, tb.Preview().Top())
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -208,14 +209,14 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	other := filepath.Join(a.root, "new.txt")
 	a.OpenFile(other)
-	a.desk.Diff().Left = true
+	*gitdiff.PartsForTest(a.desk.Diff()).Left = true
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
 	tb := a.CurText()
-	if tb.Buf.Path != file || a.desk.Diff().Left || a.DiffFor(tb) == nil {
-		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left)
+	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffFor(tb) == nil {
+		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
 	o := a.EditorOpts(tb, true)
 	g := frame.DiffGeom{
@@ -246,12 +247,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Preview().Mode = markdown.PreviewFull
+	a.CurText().Preview().Restore(markdown.PreviewFull)
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Preview().Mode != markdown.PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview().Mode)
+	if a.CurText().Preview().Mode() != markdown.PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview().Mode())
 	}
 }
 

@@ -22,7 +22,7 @@ import (
 func TestRenderDiffTextShowsWholeFile(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	for _, split := range []bool{true, false} {
-		inside(a).Desk.Diff().Split = split
+		*coretest.DiffParts(inside(a).Desk.Diff()).Split = split
 		view := ansi.Strip(a.render())
 		for _, s := range []string{"a.txt", "比較 HEAD ← 作業ツリー", "DIFF", "CHANGES", "new.txt"} {
 			if !strings.Contains(view, s) {
@@ -41,7 +41,7 @@ func TestSidebarSplit7to3(t *testing.T) {
 	if got, want := a.core.ExplorerH(), (a.h-3)*7/10; got != want {
 		t.Errorf("explorerH = %d, want %d", got, want)
 	}
-	inside(a).Desk.Diff().On = false
+	inside(a).Desk.Diff().Close()
 	if got := a.core.ExplorerH(); got != a.h-1 {
 		t.Errorf("explorerH off = %d", got)
 	}
@@ -50,15 +50,15 @@ func TestSidebarSplit7to3(t *testing.T) {
 func TestOpenNewFileAgainstHeadIsOnePane(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	dv := openNewFile(t, a)
-	for i := range dv.Changed {
-		if dv.Changed[i] {
+	for i := range dv.Changed() {
+		if dv.Changed()[i] {
 			t.Errorf("line %d of the new file is marked", i)
 		}
 	}
 	if g := a.dvGeom(a.layout()); g.LeftW != 0 || g.RightX != a.layout().rightX {
 		t.Errorf("new file is split: %+v", g)
 	}
-	for _, k := range core.BarKinds(len(dv.Rows), len(dv.Rows), dv.Hunks) {
+	for _, k := range core.BarKinds(len(dv.Rows()), len(dv.Rows()), dv.Hunks()) {
 		if k != core.MarkAdded {
 			t.Errorf("bar cell %v, want added", k)
 		}
@@ -74,7 +74,7 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	if strings.Contains(head(), "分割 ⇄ 統合") {
 		t.Errorf("one pane shows the split hint: %q", head())
 	}
-	split := inside(a).Desk.Diff().Split
+	split := inside(a).Desk.Diff().Split()
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+2, l.top, mouse.Event{
 		Action: mouse.Press,
@@ -87,10 +87,10 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Desk.Diff().Split != split || !dv.Single {
+	if inside(a).Desk.Diff().Split() != split || !dv.Single() {
 		t.Error("clicking the header of a one-pane file switched split")
 	}
-	inside(a).Desk.Diff().Base = core.BasePR
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base = core.BasePR
 	if strings.Contains(head(), "分割 ⇄ 統合") {
 		t.Errorf("one pane against a PR shows the split hint: %q", head())
 	}
@@ -98,9 +98,9 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 
 func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	inside(a).Desk.Diff().Base = core.BasePR
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base = core.BasePR
 	dv := openNewFile(t, a)
-	if !dv.Single {
+	if !dv.Single() {
 		t.Error("new file against a PR is not one pane")
 	}
 	if g := a.dvGeom(a.layout()); g.LeftW != 0 {
@@ -173,20 +173,20 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// Space g h with HEAD shown reloads it; Space g q closes the mode
 	a.core.OpenDiff(core.BaseHead)
-	if !inside(a).Desk.Diff().On || inside(a).Desk.Diff().Base != core.BaseHead {
+	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatal("Space g h with HEAD shown did not keep it")
 	}
 	a.core.SpaceMode("g", "q")
-	if inside(a).Desk.Diff().On {
+	if inside(a).Desk.Diff().On() {
 		t.Fatal("Space g q did not close")
 	}
 	a.core.OpenDiff(core.BaseHead)
-	if !inside(a).Desk.Diff().On || inside(a).Desk.Diff().Base != core.BaseHead {
+	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatal("Space g h did not open")
 	}
 	// Space g looks up the pull request first; the mode is unchanged until then
-	if cmd := a.core.OpenDiff(core.BasePR); cmd == nil || inside(a).Desk.Diff().Base != core.BaseHead {
-		t.Fatalf("Space g p: cmd=%v base=%s", cmd, inside(a).Desk.Diff().Base)
+	if cmd := a.core.OpenDiff(core.BasePR); cmd == nil || inside(a).Desk.Diff().Base() != core.BaseHead {
+		t.Fatalf("Space g p: cmd=%v base=%s", cmd, inside(a).Desk.Diff().Base())
 	}
 	info := core.PrInfo{
 		Number:      12,
@@ -206,14 +206,14 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	pr := &info
 	pr.Author.Login = "someone"
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Desk.Diff().PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Pr:      pr,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
 	})
-	if inside(a).Desk.Diff().Base != core.BasePR || inside(a).Desk.Diff().Pr != pr {
-		t.Fatalf("base=%s pr=%v", inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Pr)
+	if inside(a).Desk.Diff().Base() != core.BasePR || inside(a).Desk.Diff().Pr() != pr {
+		t.Fatalf("base=%s pr=%v", inside(a).Desk.Diff().Base(), inside(a).Desk.Diff().Pr())
 	}
 	view := ansi.Strip(a.render())
 	for _, s := range []string{"PR #12", "差分モードを 1 つにする", "OPEN", "@someone", "比較 main（PR の base）← 作業ツリー", "Space g q:close  Space g h:compare with HEAD", "Space g q:close "} {
@@ -224,22 +224,22 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	// Space g h switches back to HEAD; Space g p with the PR shown keeps it,
 	// and Space g q closes
 	a.core.OpenDiff(core.BaseHead)
-	if !inside(a).Desk.Diff().On || inside(a).Desk.Diff().Base != core.BaseHead || inside(a).Desk.Diff().Pr != nil {
-		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", inside(a).Desk.Diff().On, inside(a).Desk.Diff().Base)
+	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead || inside(a).Desk.Diff().Pr() != nil {
+		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
 	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Desk.Diff().PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Pr:      pr,
 		Num:     0,
 		Refresh: false,
 		Right:   "",
 	})
 	a.core.OpenDiff(core.BasePR)
-	if !inside(a).Desk.Diff().On || inside(a).Desk.Diff().Base != core.BasePR {
-		t.Errorf("Space g p with the PR shown: on=%v base=%s", inside(a).Desk.Diff().On, inside(a).Desk.Diff().Base)
+	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BasePR {
+		t.Errorf("Space g p with the PR shown: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
 	a.core.SpaceMode("g", "q")
-	if inside(a).Desk.Diff().On {
+	if inside(a).Desk.Diff().On() {
 		t.Error("Space g q with the PR shown did not close")
 	}
 }
@@ -257,7 +257,7 @@ func TestDiffModeLayout(t *testing.T) {
 	if l.top != 1 || l.bodyH != a.h-3 || l.editY != 2 {
 		t.Errorf("layout %+v", l)
 	}
-	inside(a).Desk.Diff().On = false
+	inside(a).Desk.Diff().Close()
 	if l := a.layout(); l.top != 0 || l.editY != 1 || l.bodyH != a.h-1 {
 		t.Errorf("layout off %+v", l)
 	}
@@ -278,7 +278,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	}
 	tb.Buf.Lines[150] = []rune("changed")
 	tb.Buf.Version++
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	file2 := core.DiffFile{
 		NewPath: "a.txt",
 		Status:  "modified",
@@ -287,7 +287,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 		Added:   0,
 		Deleted: 0,
 	}
-	inside(a).Desk.Diff().ByAbs[file] = &file2
+	inside(a).Desk.Diff().ByAbs()[file] = &file2
 	coretest.ForgetDiff(tb)
 	l := a.layout()
 	g := a.dvGeom(l)
@@ -307,8 +307,8 @@ func TestChangeBarClickScrolls(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if s := dv.Start(tb.Buf.ScrollRow); s < len(dv.Rows)-g.H-1 {
-		t.Errorf("click at the bottom of the bar scrolled to row %d of %d", s, len(dv.Rows))
+	if s := dv.Start(tb.Buf.ScrollRow); s < len(dv.Rows())-g.H-1 {
+		t.Errorf("click at the bottom of the bar scrolled to row %d of %d", s, len(dv.Rows()))
 	}
 	if tb.Buf.Cur.Row != 0 {
 		t.Errorf("the bar moved the cursor to %d", tb.Buf.Cur.Row)
@@ -420,12 +420,11 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 	write("del.txt", slices.Delete(slices.Clone(lines), 20, 22))
 	a := mustNew(dir, "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Desk.Diff().On = true
-	inside(a).Desk.Diff().Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	open := func(name string) *core.Tab {
 		t.Helper()
-		f := inside(a).Desk.Diff().ByAbs[filepath.Join(dir, name)]
+		f := inside(a).Desk.Diff().ByAbs()[filepath.Join(dir, name)]
 		if f == nil {
 			t.Fatalf("%s is not in the changes", name)
 		}
@@ -493,7 +492,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 func TestDiffPanes(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.CurText()
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	panes := a.core.BuildDiffPanes(tb, dv, g, a.core.EditorOpts(tb, true).PaneOpts)
@@ -505,8 +504,8 @@ func TestDiffPanes(t *testing.T) {
 		left.Diff.Side != core.SideOld || right.Diff.Side != core.SideNew {
 		t.Errorf("kinds/sides: %+v %+v", left.Diff, right.Diff)
 	}
-	if len(left.Lines) != len(dv.Rows) || len(right.Lines) != len(dv.Rows) {
-		t.Fatalf("rows: %d %d, want %d", len(left.Lines), len(right.Lines), len(dv.Rows))
+	if len(left.Lines) != len(dv.Rows()) || len(right.Lines) != len(dv.Rows()) {
+		t.Fatalf("rows: %d %d, want %d", len(left.Lines), len(right.Lines), len(dv.Rows()))
 	}
 	// row 1: b is deleted (nothing on the right); row 4: x is added (nothing on the left)
 	if l := left.Lines[1]; l.Blank || l.No != 1 || !draw.IsDeletedLine(l) || !right.Lines[1].Blank {
@@ -525,7 +524,7 @@ func TestDiffPanes(t *testing.T) {
 		t.Errorf("title = %+v", right.Title)
 	}
 
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	dv = a.core.DiffFor(tb)
 	panes = a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
@@ -561,7 +560,7 @@ func TestChangesTitleShowsBase(t *testing.T) {
 	if got := ansi.Strip(strings.Join(a.renderChanges(30, 5, true), "\n")); !strings.Contains(got, "CHANGES (2)") || !strings.Contains(got, "DIFF") {
 		t.Errorf("HEAD title: %q", got)
 	}
-	inside(a).Desk.Diff().Base = core.BasePR
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base = core.BasePR
 	if got := ansi.Strip(a.renderChanges(30, 5, true)[0]); !strings.HasSuffix(strings.TrimSpace(got), "PR") {
 		t.Errorf("PR title: %q", got)
 	}
@@ -569,8 +568,8 @@ func TestChangesTitleShowsBase(t *testing.T) {
 
 func TestReloadChangesKeepsEmptyListFromFlickering(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	inside(a).Desk.Diff().Files, inside(a).Desk.Diff().Rows = nil, nil
-	inside(a).Desk.Diff().Loading = false
+	*coretest.DiffParts(inside(a).Desk.Diff()).Files, *coretest.DiffParts(inside(a).Desk.Diff()).Rows = nil, nil
+	*coretest.DiffParts(inside(a).Desk.Diff()).Loading = false
 	view := func() string { return strings.Join(a.renderChanges(40, 6, true), "\n") }
 	before := view()
 	if !strings.Contains(before, "変更はありません") {
@@ -604,12 +603,12 @@ func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Pr = core.BasePR, pr
-	inside(a).Desk.Diff().Files, inside(a).Desk.Diff().Rows = nil, nil
-	inside(a).Desk.Diff().Loading = false
-	inside(a).Desk.Diff().PrSeq++
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Pr = core.BasePR, pr
+	*coretest.DiffParts(inside(a).Desk.Diff()).Files, *coretest.DiffParts(inside(a).Desk.Diff()).Rows = nil, nil
+	*coretest.DiffParts(inside(a).Desk.Diff()).Loading = false
+	*coretest.DiffParts(inside(a).Desk.Diff()).PrSeq++
 	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Desk.Diff().PrSeq,
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     3,
 		Refresh: true,
 		Pr:      pr,
@@ -726,7 +725,7 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 		tb := a.core.CurText()
 		if preview {
-			tb.Preview().Mode = core.PreviewSplit
+			tb.Preview().Restore(core.PreviewSplit)
 		}
 		a.pushSizes()
 		l := a.layout()
@@ -780,7 +779,7 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 	}
 	a.core.CycleSides()
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen, *inside(a).Root, inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Right, inside(a).Desk.Diff().Pr).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen(), *inside(a).Root, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
 		return nil
 	})
 	view = ansi.Strip(a.render())

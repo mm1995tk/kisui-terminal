@@ -49,9 +49,9 @@ func (g *State) Changes(top, n, viewed int, notes func(path string) FileNotes) C
 	pr := g.PrShown()
 	vis := g.Vis()
 	base := "DIFF"
-	if g.Base == BasePR && g.RightSide() == RightHead {
+	if g.base == BasePR && g.RightSide() == RightHead {
 		base = "PR←HEAD"
-	} else if g.Base == BasePR {
+	} else if g.base == BasePR {
 		base = "PR"
 	}
 	if !pr {
@@ -59,15 +59,15 @@ func (g *State) Changes(top, n, viewed int, notes func(path string) FileNotes) C
 	}
 	var rows []ChangeRow
 	for idx := top; idx < min(top+n, len(vis)); idx++ {
-		rows = append(rows, g.changesRowOf(g.Rows[vis[idx]], pr, notes))
+		rows = append(rows, g.changesRowOf(g.rows[vis[idx]], pr, notes))
 	}
 	return ChangesList{
-		Files:   len(g.Files),
+		Files:   len(g.files),
 		PR:      pr,
 		Top:     top,
 		Total:   len(vis),
-		Loading: g.Loading,
-		Err:     g.Err,
+		Loading: g.loading,
+		Err:     g.err,
 		Viewed:  viewed,
 		Base:    base,
 		Rows:    rows,
@@ -82,8 +82,8 @@ func (g *State) changesRowOf(row TreeRow, pr bool, notes func(path string) FileN
 			Depth:    row.Depth,
 			Name:     row.Name,
 			Dir:      true,
-			Closed:   g.Closed[row.Path],
-			Selected: g.SelDir == row.Path,
+			Closed:   g.closed[row.Path],
+			Selected: g.selDir == row.Path,
 			Status:   "",
 			Added:    0,
 			Deleted:  0,
@@ -93,7 +93,7 @@ func (g *State) changesRowOf(row TreeRow, pr bool, notes func(path string) FileN
 			Marks:    0,
 		}
 	}
-	f := g.Files[row.File]
+	f := g.files[row.File]
 	n := notes(f.Path())
 	stale := false
 	if pr {
@@ -106,7 +106,7 @@ func (g *State) changesRowOf(row TreeRow, pr bool, notes func(path string) FileN
 		Name:     row.Name,
 		Dir:      false,
 		Closed:   false,
-		Selected: row.File == g.Sel && g.SelDir == "",
+		Selected: row.File == g.sel && g.selDir == "",
 		Status:   f.Status,
 		Added:    f.Added,
 		Deleted:  f.Deleted,

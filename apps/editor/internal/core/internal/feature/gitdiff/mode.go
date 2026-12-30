@@ -20,18 +20,18 @@ const refreshTicks = 3
 // on screen stays as it is until the result arrives; only Show marks it as
 // loading.
 func (g *State) Reload() []Outcome {
-	g.Gen++
-	return []Outcome{Read{Gen: g.Gen, Base: g.Base, Right: g.Right, PR: g.Pr}}
+	g.gen++
+	return []Outcome{Read{Gen: g.gen, Base: g.base, Right: g.right, PR: g.pr}}
 }
 
 // Tick is called at every tick of the watch over the files: the list of changes
 // is read again every few ticks, and at once when an open file changed on disk.
 func (g *State) Tick(changed bool) []Outcome {
-	if !g.On {
+	if !g.on {
 		return nil
 	}
-	g.Ticks++
-	if !changed && g.Ticks%refreshTicks != 0 {
+	g.ticks++
+	if !changed && g.ticks%refreshTicks != 0 {
 		return nil
 	}
 	return g.Reload()
@@ -41,7 +41,7 @@ func (g *State) Tick(changed bool) []Outcome {
 // working tree, as base says. It reloads the list when the left side already is
 // base, and otherwise goes to that pair.
 func (g *State) Open(base string) []Outcome {
-	if g.On && g.Base == base {
+	if g.on && g.base == base {
 		return g.Reload()
 	}
 	if base == BasePR {
@@ -52,7 +52,7 @@ func (g *State) Open(base string) []Outcome {
 
 // Toggle opens diff mode against HEAD, or closes it.
 func (g *State) Toggle() []Outcome {
-	if g.On {
+	if g.on {
 		return g.Close()
 	}
 	return g.Show(BaseHead, RightWork, nil)
@@ -62,7 +62,7 @@ func (g *State) Toggle() []Outcome {
 // looks up the branch's pull request first, and stays where it is when the
 // branch has none.
 func (g *State) Cycle() []Outcome {
-	if !g.On {
+	if !g.on {
 		return nil
 	}
 	i := slices.Index(SideCycle, g.Sides())
@@ -77,7 +77,7 @@ func (g *State) openSides(s Sides) []Outcome {
 		return g.Show(BaseHead, RightWork, nil)
 	}
 	if g.PrShown() {
-		return g.Show(BasePR, s.Right, g.Pr)
+		return g.Show(BasePR, s.Right, g.pr)
 	}
 	return g.findBranchPR(s.Right, true)
 }
@@ -85,19 +85,19 @@ func (g *State) openSides(s Sides) []Outcome {
 // Show opens the diff mode of right (RightWork or RightHead) against base (or
 // the pull request pr).
 func (g *State) Show(base, right string, pr *prdata.Info) []Outcome {
-	g.PrSeq++
-	g.On = true
-	g.Base, g.Right, g.Pr = base, right, pr
-	g.Stale, g.StaleAll, g.Drift = nil, false, noDrift()
-	g.Loading = true // just opened or switched: nothing trustworthy to show yet
+	g.prSeq++
+	g.on = true
+	g.base, g.right, g.pr = base, right, pr
+	g.stale, g.staleAll, g.drift = nil, false, noDrift()
+	g.loading = true // just opened or switched: nothing trustworthy to show yet
 	return append([]Outcome{Opened{}}, g.Reload()...)
 }
 
 // Close closes diff mode.
 func (g *State) Close() []Outcome {
-	g.PrSeq++
-	g.On = false
-	g.Left = false
+	g.prSeq++
+	g.on = false
+	g.left = false
 	return append([]Outcome{Closed{}}, said(msg.T(dict.Dict.DiffClosed))...)
 }
 
@@ -119,22 +119,22 @@ func (g *State) Command(arg string) []Outcome {
 			right = RightHead
 		}
 		s := Sides{Left: BasePR, Right: right}
-		if g.On && g.Sides() == s {
+		if g.on && g.Sides() == s {
 			return g.Reload()
 		}
 		return g.openSides(s)
 	case "cycle":
 		return g.Cycle()
 	case "off":
-		if g.On {
+		if g.on {
 			return g.Close()
 		}
 		return nil
 	case "split":
-		g.Split = true
+		g.split = true
 		return []Outcome{Follow{}}
 	case "unified":
-		g.Split = false
+		g.split = false
 		return []Outcome{Follow{}}
 	}
 	return refused(msg.T(dict.Dict.DiffUsage))
@@ -142,8 +142,8 @@ func (g *State) Command(arg string) []Outcome {
 
 // ToggleSplit switches the diff view between side by side and unified.
 func (g *State) ToggleSplit() []Outcome {
-	g.Split = !g.Split
-	g.Left = false // the unified diff has no left side
+	g.split = !g.split
+	g.left = false // the unified diff has no left side
 	return []Outcome{Follow{}}
 }
 
@@ -154,26 +154,26 @@ func (g *State) Cross(f *diff.File, left bool) (outs []Outcome, ok bool) {
 	if left && !g.SplitShown(f) {
 		return said(msg.T(dict.Dict.DiffNoLeft)), false
 	}
-	if g.Left != left {
+	if g.left != left {
 		outs = []Outcome{Crossed{}}
 	}
-	g.Left = left
+	g.left = left
 	return outs, true
 }
 
 // SplitShown reports whether the diff of the changed file f has a pane for the
 // base.
-func (g *State) SplitShown(f *diff.File) bool { return g.Split && !Single(f) }
+func (g *State) SplitShown(f *diff.File) bool { return g.split && !Single(f) }
 
 // ---- the files ----
 
 // FileAt returns the changed file at path (an absolute one) whose diff is
 // shown, or nil when the file is shown as it is.
 func (g *State) FileAt(path string) *diff.File {
-	if !g.On || path == "" {
+	if !g.on || path == "" {
 		return nil
 	}
-	f := g.ByAbs[path]
+	f := g.byAbs[path]
 	if f == nil || f.Status == "binary" || f.Status == "deleted" {
 		return nil
 	}
@@ -185,12 +185,12 @@ func (g *State) Choose(f *diff.File) []Outcome {
 	if f.Status == "deleted" {
 		return said(msg.T1(dict.Dict.DiffDeleted, f.Path()))
 	}
-	g.Left = false
+	g.left = false
 	return []Outcome{Chosen{Path: f.Path()}}
 }
 
 // Fresh reports whether dv compares against the base of the changed file f as
 // diff mode has it now.
 func (g *State) Fresh(dv *View, f *diff.File) bool {
-	return dv.Rev == g.Rev && dv.Single == Single(f)
+	return dv.rev == g.rev && dv.single == Single(f)
 }

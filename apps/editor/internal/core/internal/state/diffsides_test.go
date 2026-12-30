@@ -36,14 +36,14 @@ func sidesApp(t *testing.T) (*State, string) {
 // ReloadChanges would, and ends the round (which gives the tabs their HEAD view).
 func loadSides(a *State) {
 	a.Apply(func() []Effect {
-		a.ApplyChanges(LoadSides(a.desk.Diff().Gen, a.root, a.desk.Diff().Base, a.desk.Diff().Right, a.desk.Diff().Pr).(ChangesLoadedMsg))
+		a.ApplyChanges(LoadSides(a.desk.Diff().Gen(), a.root, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr()).(ChangesLoadedMsg))
 		return nil
 	})
 }
 
 func changedPaths(a *State) string {
 	var got []string
-	for _, f := range a.desk.Diff().Files {
+	for _, f := range a.desk.Diff().Files() {
 		got = append(got, f.Path())
 	}
 	return strings.Join(got, ",")
@@ -61,8 +61,8 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	pressKeys(a, "space", "g", "x")
-	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) || !a.desk.Diff().Loading {
-		t.Fatalf("Space g x: sides=%v loading=%v", a.desk.Diff().Sides(), a.desk.Diff().Loading)
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) || !*gitdiff.PartsForTest(a.desk.Diff()).Loading {
+		t.Fatalf("Space g x: sides=%v loading=%v", a.desk.Diff().Sides(), *gitdiff.PartsForTest(a.desk.Diff()).Loading)
 	}
 	loadSides(a)
 	// what is not committed is not in the list: no u.txt
@@ -77,7 +77,7 @@ func TestCycleSides(t *testing.T) {
 		t.Error("the file's own buffer changed")
 	}
 	dv := a.DiffFor(h)
-	if dv == nil || dv.Rows[dv.NewRow(9)].Changed != true || dv.Rows[dv.NewRow(0)].Changed {
+	if dv == nil || dv.Rows()[dv.NewRow(9)].Changed != true || dv.Rows()[dv.NewRow(0)].Changed {
 		t.Error("the diff of HEAD does not mark line 10 alone")
 	}
 
@@ -96,7 +96,7 @@ func TestCycleSides(t *testing.T) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.desk.Diff().Sides())
 	}
 	a.HandleEvent(branchPRsMsg{
-		Seq: a.desk.Diff().PrSeq,
+		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      7,
 			ID:          "",
@@ -128,14 +128,14 @@ func TestCycleSides(t *testing.T) {
 	}
 	pr := &info
 	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
 	})
-	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || a.desk.Diff().Pr != pr {
-		t.Errorf("after the lookup: sides=%v pr=%v", a.desk.Diff().Sides(), a.desk.Diff().Pr)
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || a.desk.Diff().Pr() != pr {
+		t.Errorf("after the lookup: sides=%v pr=%v", a.desk.Diff().Sides(), a.desk.Diff().Pr())
 	}
 }
 
@@ -145,7 +145,7 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.CycleSides()
 	if a.HandleEvent(branchPRsMsg{
-		Seq:   a.desk.Diff().PrSeq,
+		Seq:   a.desk.Diff().PrSeq(),
 		Quiet: true,
 		PRs:   nil,
 		Err:   nil,
@@ -261,7 +261,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	}
 	pr := &info
 	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Right:   gitdiff.RightHead,
 		Pr:      pr,
@@ -271,7 +271,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		t.Errorf("sides = %v", a.desk.Diff().Sides())
 	}
 	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.desk.Diff().PrSeq,
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,

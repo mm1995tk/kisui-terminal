@@ -146,7 +146,7 @@ func (s *State) OtherSide() int { return s.tabs.OtherSide() }
 // SplitWanted reports whether the editor area is split now. Diff mode and
 // single-file mode use the whole area for one file, and the split comes back
 // when they end.
-func (s *State) SplitWanted() bool { return s.tabs.IsSplit() && !s.at.Single && !s.diff.On }
+func (s *State) SplitWanted() bool { return s.tabs.IsSplit() && !s.at.Single && !s.diff.On() }
 
 // ---- the scroll that follows the cursor ----
 

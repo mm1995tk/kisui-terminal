@@ -23,6 +23,8 @@ type State struct {
 	row  *Row
 }
 
+func PartsForTest(s *State) *bool { return &s.Open }
+
 func (s *State) List() []int          { return s.list }
 func (s *State) Set() map[string]bool { return s.set }
 func (s *State) Row() *Row            { return s.row }
@@ -55,6 +57,7 @@ type all struct {
 
 func (a *all) direct() {
 	a.part.Open = true // no
+	_ = part.PartsForTest(&a.part) // no
 	a.part.List()[0] = 1 // no
 	a.part.Set()["x"] = true // no
 	a.part.Row().N++ // no

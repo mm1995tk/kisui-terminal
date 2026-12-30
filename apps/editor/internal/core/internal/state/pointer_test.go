@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -95,7 +96,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 // A UI that scrolls by itself says a display row: it is at the top after that.
 func TestScrollTextToADisplayRow(t *testing.T) {
 	a, tb, dv, h := longDeletionDiff(t, true)
-	for row := range len(dv.Rows) - h {
+	for row := range len(dv.Rows()) - h {
 		a.ScrollText(tb, row, 3)
 		if top := a.TextTop(tb); top != row || tb.Buf.ScrollCol != 3 {
 			t.Fatalf("row %d: top %d, column %d", row, top, tb.Buf.ScrollCol)
@@ -131,7 +132,7 @@ func TestWholeTrees(t *testing.T) {
 	}
 
 	g, _ := gitDiffApp(t)
-	g.desk.Diff().Scroll = 1
+	*gitdiff.PartsForTest(g.desk.Diff()).Scroll = 1
 	split := g.Screen(r).Side.(view.Split)
 	changes := split.Second.(view.Tree)
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
@@ -306,7 +307,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
-	mark := -textline.GutterWidthFor(len(dv.Old))
+	mark := -textline.GutterWidthFor(len(dv.Old()))
 	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
 		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}
@@ -320,7 +321,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if a.CardOpen() {
 		t.Error("the card stays after the pointer left the mark")
 	}
-	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
+	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows()[row].New {
 		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card(), tb.Buf.Cur)
 	}
 }

@@ -117,7 +117,7 @@ func TestScreenOfAPreview(t *testing.T) {
 	}
 	a := newCoreAt(dir, file)
 	tb := a.CurText()
-	tb.Preview().Mode = markdown.PreviewSplit
+	tb.Preview().Restore(markdown.PreviewSplit)
 	a.FitPreview(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPreview {
@@ -135,8 +135,8 @@ func TestScreenOfAPreview(t *testing.T) {
 // changes is under the file tree.
 func TestScreenOfDiffMode(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.desk.Diff().On, a.desk.Diff().Base = true, gitdiff.BaseHead
-	a.desk.Diff().Files, a.desk.Diff().Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
+	*gitdiff.PartsForTest(a.desk.Diff()).On, *gitdiff.PartsForTest(a.desk.Diff()).Base = true, gitdiff.BaseHead
+	*gitdiff.PartsForTest(a.desk.Diff()).Files, *gitdiff.PartsForTest(a.desk.Diff()).Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
 	s := a.Screen(testRoom(false))
 	if len(s.Head) != 1 || len(s.Foot) != 2 {
 		t.Errorf("bars = %+v %+v", s.Head, s.Foot)

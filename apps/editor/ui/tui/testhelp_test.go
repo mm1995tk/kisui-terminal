@@ -84,17 +84,16 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Desk.Diff().On = true
-	inside(a).Desk.Diff().Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	return a, file
 }
 
 func openNewFile(t *testing.T, a *App) *core.DiffView {
 	t.Helper()
-	for i, f := range inside(a).Desk.Diff().Files {
+	for i, f := range inside(a).Desk.Diff().Files() {
 		if f.Path() == "new.txt" {
-			inside(a).Desk.Diff().Sel = i
+			*coretest.DiffParts(inside(a).Desk.Diff()).Sel = i
 		}
 	}
 	a.core.OpenChange(inside(a).Desk.Diff().File())
@@ -344,7 +343,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	}
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file
 }

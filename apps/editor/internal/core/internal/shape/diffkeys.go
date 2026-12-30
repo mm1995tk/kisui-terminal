@@ -21,7 +21,7 @@ func (k DiffKeys) Help() msg.Msg {
 		return k.Mark
 	}
 	bases := k.bases()
-	if k.Diff.Base == gitdiff.BasePR {
+	if k.Diff.Base() == gitdiff.BasePR {
 		bases = bases.Add(msg.T(dict.Dict.DiffBarReview))
 	}
 	if k.OnList {
@@ -39,7 +39,7 @@ func (k DiffKeys) Help() msg.Msg {
 
 // bases is the keys that work everywhere in diff mode.
 func (k DiffKeys) bases() msg.Msg {
-	if k.Diff.Base == gitdiff.BasePR {
+	if k.Diff.Base() == gitdiff.BasePR {
 		return msg.T(dict.Dict.DiffBarPRReview)
 	}
 	return msg.T(dict.Dict.DiffBarPR)
@@ -49,7 +49,7 @@ func (k DiffKeys) bases() msg.Msg {
 // UI that has buttons for the rest; nothing outside diff mode.
 func (k DiffKeys) Hints() []view.Hint {
 	switch {
-	case !k.Diff.On:
+	case !k.Diff.On():
 		return nil
 	case !k.Mark.IsZero():
 		return HintsIn(k.Mark)

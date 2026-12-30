@@ -98,7 +98,7 @@ func newText(b *buffer.Buffer, name string) *Tab {
 		timedVer: 0,
 		conflict: false,
 		view:     nil, head: headView{tab: nil, rev: ""}, leftOf: nil,
-		md: markdown.Preview{Mode: markdown.PreviewOff, W: 0, Top: 0},
+		md: markdown.NewPreview(),
 	}
 	t := Tab{textPart: &text, img: nil, transient: false, openedVer: 0}
 	return &t

@@ -54,13 +54,13 @@ func TestWheelKeepsTheSelectionOnScreen(t *testing.T) {
 		paths = append(paths, fmt.Sprintf("d%d/f.go", i))
 	}
 	g := showing(modified(paths...)...) // folder, file, folder, file, ...
-	g.Scroll = 6
+	g.scroll = 6
 	g.KeepSelVisible(3)
 	if r := g.SelRow(); r < 6 || r > 8 {
 		t.Errorf("scrolled down: row %d", r)
 	}
 	g.SelectRow(g.RowOf(9))
-	g.Scroll = 0
+	g.scroll = 0
 	g.KeepSelVisible(3)
 	if r := g.SelRow(); r > 2 {
 		t.Errorf("scrolled up: row %d", r)
@@ -71,20 +71,20 @@ func TestFolderCollapse(t *testing.T) {
 	g := showing(modified("a/x.go", "a/y.go", "b/z.go")...) // a, x, y, b, z
 	g.SelectRow(g.RowOf(1))                                 // a/y.go
 	g.SetFolder(g.FolderRow("a"), false)
-	if g.SelDir != "a" || len(g.Vis()) != 3 {
-		t.Fatalf("selDir = %q, vis = %v", g.SelDir, g.Vis())
+	if g.selDir != "a" || len(g.Vis()) != 3 {
+		t.Fatalf("selDir = %q, vis = %v", g.selDir, g.Vis())
 	}
 	g.Move(1) // skips the files of the closed folder
-	if g.SelDir != "b" {
-		t.Errorf("j from a: selDir = %q, sel = %d", g.SelDir, g.Sel)
+	if g.selDir != "b" {
+		t.Errorf("j from a: selDir = %q, sel = %d", g.selDir, g.sel)
 	}
 	g.Move(1)
-	if g.SelDir != "" || g.File().Path() != "b/z.go" {
-		t.Errorf("j from b: selDir = %q", g.SelDir)
+	if g.selDir != "" || g.File().Path() != "b/z.go" {
+		t.Errorf("j from b: selDir = %q", g.selDir)
 	}
 	g.SetFolder(g.FolderRow("a"), true)
-	if len(g.Vis()) != 5 || g.SelDir != "" {
-		t.Errorf("open: vis = %v, selDir = %q", g.Vis(), g.SelDir)
+	if len(g.Vis()) != 5 || g.selDir != "" {
+		t.Errorf("open: vis = %v, selDir = %q", g.Vis(), g.selDir)
 	}
 }
 
@@ -98,8 +98,8 @@ func TestReloadKeepsTheFolders(t *testing.T) {
 	g.SetFolder(g.FolderRow("c"), false)
 	g.SelectRow(g.FolderRow("c"))
 	reload("a/x.go", "b/y.go", "c/z.go")
-	if g.SelDir != "c" || !g.Closed["c"] {
-		t.Errorf("after reload: selDir = %q, closed = %v", g.SelDir, g.Closed)
+	if g.selDir != "c" || !g.closed["c"] {
+		t.Errorf("after reload: selDir = %q, closed = %v", g.selDir, g.closed)
 	}
 	// the selected file goes away and the next one is in the closed folder
 	g.SelectRow(g.RowOf(1))

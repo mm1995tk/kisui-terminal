@@ -984,7 +984,7 @@ func (a *State) usable(n *keyNode) bool {
 	if w&inFull == 0 && t != nil && t.Kind() == desk.TabText && a.desk.FullPreview(t) {
 		return false
 	}
-	if w&diffMode != 0 && !a.desk.Diff().On {
+	if w&diffMode != 0 && !a.desk.Diff().On() {
 		return false
 	}
 	if w&prShown != 0 && !a.desk.Diff().PrShown() {

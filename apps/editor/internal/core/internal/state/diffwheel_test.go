@@ -43,8 +43,9 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffVi
 	}
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.desk.Diff().On, a.desk.Diff().Base, a.desk.Diff().Split = true, gitdiff.BaseHead, split
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	resized(a, 100, 30) // the rows to edit again, now that the diff's heading takes one
 	tb := a.CurText()
@@ -53,8 +54,8 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffVi
 		t.Fatal("no diff view")
 	}
 	h := max(0, a.regions.Sizes().EditRows)
-	if h <= 0 || len(dv.Rows) < 100 {
-		t.Fatalf("split %v: %d rows to show, %d display rows", split, h, len(dv.Rows))
+	if h <= 0 || len(dv.Rows()) < 100 {
+		t.Fatalf("split %v: %d rows to show, %d display rows", split, h, len(dv.Rows()))
 	}
 	fit(a, tb, 80, a.regions.Sizes().EditRows) // the frame after opening the file
 	return a, tb, dv, h
@@ -66,7 +67,7 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffVi
 func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 	for _, split := range []bool{true, false} {
 		a, tb, dv, h := longDeletionDiff(t, split)
-		last := len(dv.Rows) - h
+		last := len(dv.Rows()) - h
 		for want := 1; want <= last; want++ {
 			a.WheelEditor(1)
 			fit(a, tb, 80, a.regions.Sizes().EditRows)
@@ -101,7 +102,7 @@ func TestDiffBarClickStopsInDeletion(t *testing.T) {
 		BarX:   0,
 	}
 	for y := g.Top; y < g.Top+g.H; y++ {
-		want := min(gitdiff.BarTarget(y-g.Top, g.H, len(dv.Rows)), len(dv.Rows)-h)
+		want := min(gitdiff.BarTarget(y-g.Top, g.H, len(dv.Rows())), len(dv.Rows())-h)
 		dv.BarClick(tb.Buf, g, y)
 		fit(a, tb, 80, a.regions.Sizes().EditRows)
 		if got := dv.Start(tb.Buf.ScrollRow); got != want {

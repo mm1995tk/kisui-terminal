@@ -52,9 +52,8 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 
 	a, f := newTestCore(t, dir, file, 100, 30)
 	if diff {
-		a.desk.Diff().On = true
-		a.desk.Diff().Base = gitdiff.BaseHead
-		a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+		a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+		a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	}
 	f.push() // the sizes of the editor in the diff mode
 	tb := a.CurText()
@@ -69,7 +68,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
 	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
 	if dv := a.DiffFor(tb); dv != nil {
-		rows, h, start = len(dv.Rows), max(0, a.regions.Sizes().EditRows), dv.Start
+		rows, h, start = len(dv.Rows()), max(0, a.regions.Sizes().EditRows), dv.Start
 	}
 	shown := func(s int) bool { return start(s)+h >= rows }
 	ok = shown(s) && (s == 0 || !shown(s-1))

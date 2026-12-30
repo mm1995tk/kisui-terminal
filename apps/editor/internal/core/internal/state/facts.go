@@ -73,7 +73,7 @@ func (a *State) DiffFileOf(t *desk.Tab) *diff.File { return a.desk.DiffFileOf(t)
 func (a *State) DiffLeft(t *desk.Tab) *desk.Tab { return a.desk.DiffLeft(t) }
 
 // DiffOn reports whether the diff mode is on.
-func (a *State) DiffOn() bool { return a.desk.Diff().On }
+func (a *State) DiffOn() bool { return a.desk.Diff().On() }
 
 // DiffBandRows is how many rows the band under the compare bar takes, 0 without one.
 func (a *State) DiffBandRows() int { return a.desk.Diff().BandRows() }

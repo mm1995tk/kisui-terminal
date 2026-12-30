@@ -49,7 +49,7 @@ func (a *State) EditorBorder() frame.ResizeTarget {
 		if a.SplitShown() {
 			return frame.ResizeDiff
 		}
-	case t.Preview().Mode == markdown.PreviewSplit:
+	case t.Preview().Mode() == markdown.PreviewSplit:
 		return frame.ResizePreview
 	}
 	return frame.ResizeNone

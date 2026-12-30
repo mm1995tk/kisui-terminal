@@ -14,22 +14,7 @@ import (
 
 // newState is what the previews of an editor just started share.
 func newState() *State {
-	state := State{
-		Mermaid: nil,
-		Images:  nil,
-		Gen:     0,
-		Sel: Sel{
-			On:       false,
-			Dragging: false,
-			A:        TextPos{Row: 0, Col: 0},
-			B:        TextPos{Row: 0, Col: 0},
-			of:       nil,
-			w:        0,
-			ver:      0,
-			gen:      0,
-			details:  0,
-		},
-	}
+	state := NewState()
 	return &state
 }
 
@@ -84,11 +69,11 @@ func TestDiagramIsDrawnOnceAfterAWait(t *testing.T) {
 	if m := s.DiagramLines(k, "A-->B", 30); m.Image != nil || !dicttest.In(mediaText(m), dict.Dict.PreviewRendering) {
 		t.Fatalf("while it is drawn the source and a note are shown, got %q", mediaText(m))
 	}
-	gen := s.Gen
+	gen := s.gen
 	s.Drawn(only[Draw](t, s.Due(wait.Diagram, k.Command, blocks)).Run())
 	m := s.DiagramLines(k, "A-->B", 30)
-	if m.Image == nil || s.Image(m.Image.Blob) == nil || s.Gen == gen {
-		t.Fatalf("the diagram is not shown: %q, gen %d", mediaText(m), s.Gen)
+	if m.Image == nil || s.Image(m.Image.Blob) == nil || s.gen == gen {
+		t.Fatalf("the diagram is not shown: %q, gen %d", mediaText(m), s.gen)
 	}
 
 	// another editor finds the file, and needs no command for it
@@ -125,8 +110,8 @@ func TestDiagramThatLeftIsDropped(t *testing.T) {
 		t.Fatalf("a diagram no longer there must not be drawn, got %#v", outs)
 	}
 	s.Drawn(DiagramDone{key: wait.Diagram.Key, png: "", Err: nil}) // the end of a drawing begun before
-	if len(s.Mermaid) != 0 || s.Gen != 0 {
-		t.Fatalf("a dropped diagram came back: %v, gen %d", s.Mermaid, s.Gen)
+	if len(s.mermaid) != 0 || s.gen != 0 {
+		t.Fatalf("a dropped diagram came back: %v, gen %d", s.mermaid, s.gen)
 	}
 	only[Wait](t, s.SyncDiagrams(command, []string{"A-->B"})) // it is back in the document
 }
@@ -162,24 +147,24 @@ func TestImagesFollowTheirFiles(t *testing.T) {
 	if outs := s.Loaded(first.Run()); outs != nil {
 		t.Fatalf("no image was shown before, got %#v", outs)
 	}
-	shown := s.Images[path].Img
+	shown := s.images[path].Img
 
 	// the file changes twice; the end of the first read is out of date
 	writePNG(t, path, 40, 400)
 	stale := only[Load](t, s.SyncImages(md, []string{"a.png"})).Run()
 	writePNG(t, path, 40, 4000)
 	last := only[Load](t, s.SyncImages(md, []string{"a.png"})).Run()
-	if outs := s.Loaded(stale); outs != nil || s.Images[path].Img != shown {
+	if outs := s.Loaded(stale); outs != nil || s.images[path].Img != shown {
 		t.Fatalf("a read out of date must change nothing, got %#v", outs)
 	}
-	if o := only[Closed](t, s.Loaded(last)); o.ID != shown.Id || s.Images[path].Img != last.Img {
+	if o := only[Closed](t, s.Loaded(last)); o.ID != shown.Id || s.images[path].Img != last.Img {
 		t.Fatalf("closed %d, want %d", o.ID, shown.Id)
 	}
 
 	// the image leaves the document
-	gen := s.Gen
-	if o := only[Closed](t, s.SyncImages(md, nil)); o.ID != last.Img.Id || len(s.Images) != 0 || s.Gen == gen {
-		t.Fatalf("closed %d, want %d; left %v", o.ID, last.Img.Id, s.Images)
+	gen := s.gen
+	if o := only[Closed](t, s.SyncImages(md, nil)); o.ID != last.Img.Id || len(s.images) != 0 || s.gen == gen {
+		t.Fatalf("closed %d, want %d; left %v", o.ID, last.Img.Id, s.images)
 	}
 	if outs := s.Loaded(last); outs != nil {
 		t.Fatalf("an image that left came back: %#v", outs)

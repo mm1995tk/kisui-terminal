@@ -38,7 +38,7 @@ func (a *State) ScrollPreview(t *desk.Tab, row int) { t.Preview().ScrollTo(row) 
 // where the character at p of the base is in the text beside it.
 func (a *State) PlaceOf(t *desk.Tab, base bool, p buffer.Pos) view.AtText {
 	dv := a.DiffOf(t)
-	if !base || dv == nil || dv.Left == nil || len(dv.Old) == 0 {
+	if !base || dv == nil || dv.Left == nil || len(dv.Old()) == 0 {
 		return a.textAt(t, p)
 	}
 	return view.AtText{
@@ -96,7 +96,7 @@ func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
 	}
 	lines := len(t.Buf.Lines)
 	if base {
-		lines = len(dv.Old)
+		lines = len(dv.Old())
 	}
 	if col > -textline.GutterWidthFor(lines) {
 		return nil

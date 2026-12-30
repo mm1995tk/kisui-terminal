@@ -41,7 +41,7 @@ func (dv *View) FollowNew(b *buffer.Buffer, h int) {
 // FollowOld scrolls b, the buffer of the file, so that line of the base, which
 // the cursor of the left side is on, is in a view h rows high.
 func (dv *View) FollowOld(b *buffer.Buffer, line, h int) {
-	if h <= 0 || len(dv.Old) == 0 {
+	if h <= 0 || len(dv.old) == 0 {
 		return
 	}
 	margin := followMargin(h)
@@ -56,7 +56,7 @@ func (dv *View) FollowOld(b *buffer.Buffer, line, h int) {
 
 // SetLeftTop is SetTop with line of the base in the first row.
 func (dv *View) SetLeftTop(b *buffer.Buffer, line, h int) {
-	if len(dv.Old) > 0 {
+	if len(dv.old) > 0 {
 		dv.SetTop(b, dv.OldRow(line), h)
 	}
 }

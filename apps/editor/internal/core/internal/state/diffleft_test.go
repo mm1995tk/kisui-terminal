@@ -136,8 +136,8 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 	left.Buf.Cur = buffer.Pos{Row: 6, Col: 0}
 	right.Buf.ScrollCol = 3 // the two sides scroll sideways together
 	pressKeys(a, "]", "m")
-	if a.desk.Diff().Left || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
-		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.desk.Diff().Left, right.Buf.Cur.Row, right.Buf.ScrollCol)
+	if a.desk.Diff().Left() || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
+		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.desk.Diff().Left(), right.Buf.Cur.Row, right.Buf.ScrollCol)
 	}
 	a.SetDiffSide(true)
 	if a.jump(left, -1); left.Buf.Cur.Row != 6 {

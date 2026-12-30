@@ -8,8 +8,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -77,13 +77,13 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 		if !a.toast.on {
 			t.Fatalf("full %v: no Copied notice", full)
 		}
-		if !strings.Contains(inside(a).Status.Msg().String(), "15") || !inside(a).Previews.Sel.On {
-			t.Fatalf("msg = %q sel = %+v", inside(a).Status.Msg().String(), inside(a).Previews.Sel)
+		if !strings.Contains(inside(a).Status.Msg().String(), "15") || !*coretest.PreviewParts(inside(a).Previews).Selected {
+			t.Fatalf("msg = %q sel = %+v", inside(a).Status.Msg().String(), inside(a).Previews)
 		}
 		drawn := a.renderFrameText()
-		inside(a).Previews.Sel.On = false
+		*coretest.PreviewParts(inside(a).Previews).Selected = false
 		plain := a.renderFrameText()
-		inside(a).Previews.Sel.On = true
+		*coretest.PreviewParts(inside(a).Previews).Selected = true
 		if drawn == plain || ansi.Strip(drawn) != ansi.Strip(plain) {
 			t.Fatalf("full %v: selection should change only the style of the text", full)
 		}
@@ -95,7 +95,7 @@ func TestPreviewDragSelectCopies(t *testing.T) {
 			Mod:         0,
 			Repeat:      false,
 		})
-		if inside(a).Previews.Sel.On {
+		if *coretest.PreviewParts(inside(a).Previews).Selected {
 			t.Fatal("a key press should clear the selection")
 		}
 	}
@@ -106,8 +106,8 @@ func TestPreviewClickDoesNotCopy(t *testing.T) {
 	inside(a).EditKeys.Keep("keep")
 	px, py := a.previewOrigin(a.core.CurText(), l)
 	drag(a, px+2, py, px+2, py)
-	if inside(a).EditKeys.Register() != "keep" || inside(a).Previews.Sel.On {
-		t.Fatalf("a click copied %q (sel %+v)", inside(a).EditKeys.Register(), inside(a).Previews.Sel)
+	if inside(a).EditKeys.Register() != "keep" || *coretest.PreviewParts(inside(a).Previews).Selected {
+		t.Fatalf("a click copied %q (sel %+v)", inside(a).EditKeys.Register(), inside(a).Previews)
 	}
 }
 

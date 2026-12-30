@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -48,3 +49,9 @@ func KeptDiff(t *core.Tab) *core.DiffView { return desk.KeptDiff(t) }
 
 // ForgetDiff drops it, so that it is made again.
 func ForgetDiff(t *core.Tab) { desk.ForgetDiff(t) }
+
+// DiffParts is the parts of the diff mode g of an editor.
+func DiffParts(g *gitdiff.State) gitdiff.Parts { return gitdiff.PartsForTest(g) }
+
+// PreviewParts is the parts of what the previews s of an editor share.
+func PreviewParts(s *markdown.State) markdown.Parts { return markdown.PartsForTest(s) }

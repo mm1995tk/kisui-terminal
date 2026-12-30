@@ -232,7 +232,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Setenv("GIT_CONFIG_KEY_0", "init.defaultBranch")
 		t.Setenv("GIT_CONFIG_VALUE_0", "main")
 		a, _ := gitDiffApp(t)
-		inside(a).Desk.Diff().Split = true
+		inside(a).Desk.Diff().Command("split")
 		checkGolden(t, "diff", a)
 	})
 }

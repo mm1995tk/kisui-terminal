@@ -87,7 +87,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string
 	}
 	pr := &info
 	a.ShowDiff(gitdiff.BasePR, pr)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BasePR, pr).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BasePR, pr).(ChangesLoadedMsg))
 	a.regions.SetFocus(regions.FocusEditor)
 	return a, file
 }
@@ -95,7 +95,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	a.desk.Diff().Stale = map[string]bool{"a.txt": true}
+	*gitdiff.PartsForTest(a.desk.Diff()).Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
 	if a.review.Composer() != nil || a.status.Msg().String() != dict.Current().ReviewLocalChanged() {
 		t.Errorf("stale: composer=%v msg=%q", a.review.Composer() != nil, a.status.Msg().String())
@@ -104,7 +104,7 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	if a.review.Composer() != nil {
 		t.Error("file comment on a stale file")
 	}
-	a.desk.Diff().Stale = nil
+	*gitdiff.PartsForTest(a.desk.Diff()).Stale = nil
 	a.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
 	if a.review.Composer() != nil || !a.status.Bad() {
@@ -334,10 +334,10 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		t.Errorf("file = %q", data)
 	}
 	// the last line: the line break before it goes
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BasePR, a.desk.Diff().Pr).(ChangesLoadedMsg))
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BasePR, a.desk.Diff().Pr()).(ChangesLoadedMsg))
 	gitIn(t, a.root, "commit", "-qam", "x")
-	a.desk.Diff().Pr.HeadRefOid = gitOut(t, a.root, "rev-parse", "HEAD")
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BasePR, a.desk.Diff().Pr).(ChangesLoadedMsg))
+	a.desk.Diff().Pr().HeadRefOid = gitOut(t, a.root, "rev-parse", "HEAD")
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BasePR, a.desk.Diff().Pr()).(ChangesLoadedMsg))
 	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
 	thread2 := prdata.Thread{
 		ID:       "U",
@@ -533,7 +533,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 	comes := map[string]func(a *State, pr *prdata.Info){
 		"found": func(a *State, pr *prdata.Info) { prFound(a, pr, false) },
 		"checked out": func(a *State, pr *prdata.Info) {
-			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.desk.Diff().PrSeq, PR: pr, Right: gitdiff.RightWork, Err: nil})
+			a.HandlePRCheckedOut(PrCheckedOutMsg{Seq: a.desk.Diff().PrSeq(), PR: pr, Right: gitdiff.RightWork, Err: nil})
 		},
 	}
 	for how, come := range comes {
@@ -552,11 +552,11 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
 				a.review.Composer().Ta.SetValue("mine")
-				other := *a.desk.Diff().Pr
+				other := *a.desk.Diff().Pr()
 				other.Number, other.ID = 8, "PR_8"
 				come(a, &other)
-				if a.desk.Diff().Pr.Number != 7 || a.review.Composer() == nil {
-					t.Fatalf("#%d is shown, writing %v", a.desk.Diff().Pr.Number, a.review.Composer() != nil)
+				if a.desk.Diff().Pr().Number != 7 || a.review.Composer() == nil {
+					t.Fatalf("#%d is shown, writing %v", a.desk.Diff().Pr().Number, a.review.Composer() != nil)
 				}
 				effs := press(a, keys.KeyEnter, keys.ModCtrl)
 				if a.review.Num != 7 || len(a.review.Pending) != c.waiting {
@@ -571,8 +571,8 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 					t.Fatalf("asked: %+v", a.ask.Current())
 				}
 				press(a, 'y', 0)
-				if a.desk.Diff().Pr.Number != 8 || a.review.Num != 8 || len(a.review.Pending) != 0 {
-					t.Errorf("after y: #%d is shown, #%d has %d comments", a.desk.Diff().Pr.Number, a.review.Num, len(a.review.Pending))
+				if a.desk.Diff().Pr().Number != 8 || a.review.Num != 8 || len(a.review.Pending) != 0 {
+					t.Errorf("after y: #%d is shown, #%d has %d comments", a.desk.Diff().Pr().Number, a.review.Num, len(a.review.Pending))
 				}
 			})
 		}
@@ -596,18 +596,18 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if before > 0 {
 				write(9)
 			}
-			other := *a.desk.Diff().Pr
+			other := *a.desk.Diff().Pr()
 			other.Number, other.ID = 8, "PR_8"
 			a.CheckoutPR(&other, false, gitdiff.RightWork)
-			ended := PrCheckedOutMsg{Seq: a.desk.Diff().PrSeq, PR: &other, Right: gitdiff.RightWork, Err: nil}
+			ended := PrCheckedOutMsg{Seq: a.desk.Diff().PrSeq(), PR: &other, Right: gitdiff.RightWork, Err: nil}
 			write(8)
 			a.HandlePRCheckedOut(ended)
 			want := dict.Current().DiffDiscardComments(7, before+1, 8)
-			if a.desk.Diff().Pr.Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
-				t.Fatalf("#%d is shown, asked %+v, want %s", a.desk.Diff().Pr.Number, a.ask.Current(), want)
+			if a.desk.Diff().Pr().Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
+				t.Fatalf("#%d is shown, asked %+v, want %s", a.desk.Diff().Pr().Number, a.ask.Current(), want)
 			}
-			if a.answer("n"); a.desk.Diff().Pr.Number != 7 || len(a.review.Pending) != before+1 {
-				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr.Number, len(a.review.Pending))
+			if a.answer("n"); a.desk.Diff().Pr().Number != 7 || len(a.review.Pending) != before+1 {
+				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr().Number, len(a.review.Pending))
 			}
 			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg().String() != want {
 				t.Errorf("after n: msg = %s, want %s", a.status.Msg().String(), want)

@@ -14,20 +14,8 @@ func shownOver(text string, w int) Shown {
 	b.Insert(text)
 	b.Path = "/doc/x.md"
 	b.Cur = buffer.Pos{Row: 0, Col: 0}
-	preview := Preview{
-		Mode:        PreviewSplit,
-		cache:       nil,
-		W:           0,
-		ver:         0,
-		gen:         0,
-		Top:         0,
-		cur:         buffer.Pos{Row: 0, Col: 0},
-		detailsOpen: nil,
-		scanned:     false,
-		scanVer:     0,
-		scanBlocks:  nil,
-		scanImages:  nil,
-	}
+	preview := NewPreview()
+	preview.Restore(PreviewSplit)
 	return Shown{Preview: &preview, Buf: b, Width: w, Kit: testKit("")}
 }
 
@@ -44,17 +32,17 @@ func rowsText(s *State, v Shown, h int) string {
 func TestPreviewModes(t *testing.T) {
 	v := shownOver("text", 20)
 	v.ShowText()
-	if v.Mode != PreviewSplit {
-		t.Fatalf("a preview beside the text: mode %v", v.Mode)
+	if v.mode != PreviewSplit {
+		t.Fatalf("a preview beside the text: mode %v", v.mode)
 	}
 	v.Next()
 	v.ShowText()
-	if v.Mode != PreviewSplit {
-		t.Fatalf("a full preview gives the text its place: mode %v", v.Mode)
+	if v.mode != PreviewSplit {
+		t.Fatalf("a full preview gives the text its place: mode %v", v.mode)
 	}
 	for _, want := range []PreviewMode{PreviewFull, PreviewOff, PreviewSplit} {
-		if v.Next(); v.Mode != want {
-			t.Fatalf("mode %v, want %v", v.Mode, want)
+		if v.Next(); v.mode != want {
+			t.Fatalf("mode %v, want %v", v.mode, want)
 		}
 	}
 }
@@ -97,7 +85,7 @@ func TestFitRendersAgainOnlyWhenSomethingChanged(t *testing.T) {
 		t.Fatalf("the buffer changed: %q", rowsText(s, v, 5))
 	}
 	doc = v.cache
-	s.Gen++
+	s.gen++
 	if s.Fit(v); v.cache == doc {
 		t.Fatal("an image changed, and it was not rendered again")
 	}
@@ -111,8 +99,8 @@ func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
 	}
 
 	s.SelStart(v, at(0))
-	if outs := s.SelMove(v, at(4), false); outs != nil || !s.Sel.On {
-		t.Fatalf("a drag not released: %#v, sel %+v", outs, s.Sel)
+	if outs := s.SelMove(v, at(4), false); outs != nil || !s.sel.on {
+		t.Fatalf("a drag not released: %#v, sel %+v", outs, s.sel)
 	}
 	if o := only[Copied](t, s.SelMove(v, at(4), true)); o.Text != "Title" {
 		t.Fatalf("copied %q", o.Text)
@@ -146,7 +134,7 @@ func TestSelectionEndsWithItsDocument(t *testing.T) {
 	for name, change := range map[string]func() Shown{
 		"another preview": func() Shown { return shownOver("hello world", 40) },
 		"another width":   func() Shown { return narrow },
-		"an image":        func() Shown { s.Gen++; return v },
+		"an image":        func() Shown { s.gen++; return v },
 		"an edit":         func() Shown { v.Buf.Insert("x"); return v },
 	} {
 		start()
@@ -154,8 +142,8 @@ func TestSelectionEndsWithItsDocument(t *testing.T) {
 		if c0, c1 := s.SelCols(now, 0, s.doc(now).Lines[0]); c0 != c1 {
 			t.Errorf("%s: still drawn on [%d, %d)", name, c0, c1)
 		}
-		if outs := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); outs != nil || s.Sel.Dragging {
-			t.Errorf("%s: %#v, dragging %v", name, outs, s.Sel.Dragging)
+		if outs := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); outs != nil || s.sel.dragging {
+			t.Errorf("%s: %#v, dragging %v", name, outs, s.sel.dragging)
 		}
 	}
 }
@@ -202,7 +190,7 @@ func TestWindowMarginAndScrollLimits(t *testing.T) {
 					t.Fatalf("%v: cursor follow stopped at %d, want %d", size, info.Top, end)
 				}
 				v.Buf.Cur.Row = 0
-				v.Top = 0
+				v.top = 0
 				s.Window(v, h)
 			}
 		})
@@ -211,9 +199,9 @@ func TestWindowMarginAndScrollLimits(t *testing.T) {
 
 func TestWindowOfOneRowReachesEveryRow(t *testing.T) {
 	s, v := newState(), shownOver("```\none\ntwo\nthree\n```\n", 20)
-	v.Mode = PreviewFull
+	v.mode = PreviewFull
 	for _, h := range []int{1, 2, 3} {
-		v.Top = 0
+		v.top = 0
 		info, _ := s.Window(v, h)
 		for row := range info.Rows {
 			info, _ = s.Window(v, h)

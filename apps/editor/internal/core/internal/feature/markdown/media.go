@@ -148,17 +148,17 @@ func (s *State) SyncDiagrams(command string, blocks []string) []Outcome {
 	if len(blocks) == 0 {
 		return nil
 	}
-	if s.Mermaid == nil {
-		s.Mermaid = map[string]*Job{}
+	if s.mermaid == nil {
+		s.mermaid = map[string]*Job{}
 	}
 	var outs []Outcome
 	for _, code := range blocks {
 		key := DiagramKey(command, code)
-		if _, ok := s.Mermaid[key]; ok {
+		if _, ok := s.mermaid[key]; ok {
 			continue
 		}
 		job := newJob()
-		s.Mermaid[key] = job
+		s.mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		// one that cannot be read (cut short, or too large) is drawn again
 		if img := picture.Load(png); img.Err == nil {
@@ -184,7 +184,7 @@ func (s *State) Due(d Diagram, command string, blocks []string) []Outcome {
 		}
 	}
 	if !wanted {
-		delete(s.Mermaid, d.Key)
+		delete(s.mermaid, d.Key)
 		return nil
 	}
 	return []Outcome{Draw{diagram: d, command: command}}
@@ -224,12 +224,12 @@ func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 
 // Drawn keeps a drawn diagram for the preview, unless it was dropped meanwhile.
 func (s *State) Drawn(d DiagramDone) {
-	job := s.Mermaid[d.key]
+	job := s.mermaid[d.key]
 	if job == nil {
 		return
 	}
 	job.done = true
-	s.Gen++
+	s.gen++
 	if d.Err != nil {
 		job.Err = msg.Of(d.Err)
 		return
@@ -255,30 +255,30 @@ func (s *State) SyncImages(mdPath string, srcs []string) []Outcome {
 		}
 		wanted[path] = true
 		stamp := statStamp(path)
-		job, ok := s.Images[path]
+		job, ok := s.images[path]
 		if ok && job.Stamp == stamp {
 			continue
 		}
 		if !ok {
-			if s.Images == nil {
-				s.Images = map[string]*Job{}
+			if s.images == nil {
+				s.images = map[string]*Job{}
 			}
 			job = newJob()
-			s.Images[path] = job
+			s.images[path] = job
 		}
 		// a job being read again keeps showing the old result until the new one arrives
 		job.Stamp = stamp
 		outs = append(outs, Load{path: path, stamp: stamp})
 	}
-	for path, job := range s.Images {
+	for path, job := range s.images {
 		if !wanted[path] {
 			if job.Img != nil {
 				outs = append(outs, Closed{ID: job.Img.Id})
 			}
-			delete(s.Images, path)
+			delete(s.images, path)
 			// a preview drawn before (another tab's) still refers to the
 			// freed image; draw it again so it says the image is loading
-			s.Gen++
+			s.gen++
 		}
 	}
 	return outs
@@ -293,7 +293,7 @@ func (l Load) Run() ImageDone {
 // Loaded keeps a loaded image for the preview, unless it was dropped or its
 // file changed again while it was read.
 func (s *State) Loaded(d ImageDone) []Outcome {
-	job := s.Images[d.Path]
+	job := s.images[d.Path]
 	if job == nil || job.Stamp != d.Stamp {
 		return nil
 	}
@@ -302,7 +302,7 @@ func (s *State) Loaded(d ImageDone) []Outcome {
 		outs = append(outs, Closed{ID: job.Img.Id})
 	}
 	job.done, job.Img, job.Err = true, nil, msg.S("")
-	s.Gen++
+	s.gen++
 	if err := d.Img.Err; err != nil {
 		// the path is shown already; keep only the reason
 		if pe, ok := errors.AsType[*fs.PathError](err); ok {
@@ -323,12 +323,12 @@ const blobMermaid = "mermaid:"
 // gone.
 func (s *State) Image(blob string) *picture.View {
 	if path, ok := strings.CutPrefix(blob, picture.BlobFile); ok {
-		if job := s.Images[path]; job != nil {
+		if job := s.images[path]; job != nil {
 			return job.Img
 		}
 	}
 	if key, ok := strings.CutPrefix(blob, blobMermaid); ok {
-		if job := s.Mermaid[key]; job != nil {
+		if job := s.mermaid[key]; job != nil {
 			return job.Img
 		}
 	}
@@ -342,7 +342,7 @@ func (s *State) DiagramLines(k Kit, code string, w int) *Media {
 		return CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w)
 	}
 	key := DiagramKey(k.Command, code)
-	return s.Mermaid[key].lines(blobMermaid+key, w, msg.T(dict.Dict.PreviewRendering), "mermaid: ", source)
+	return s.mermaid[key].lines(blobMermaid+key, w, msg.T(dict.Dict.PreviewRendering), "mermaid: ", source)
 }
 
 // imageLines makes the rows of an image that has a line of its own in the
@@ -367,7 +367,7 @@ func (s *State) imageLines(_ Kit, mdPath string) func(alt, src string, w int) *M
 				Link:      "",
 			}), w)...)}, nil
 		}
-		return s.Images[path].lines(picture.BlobFile+path, w, msg.T(dict.Dict.PreviewLoadingImage), src+": ", label)
+		return s.images[path].lines(picture.BlobFile+path, w, msg.T(dict.Dict.PreviewLoadingImage), src+": ", label)
 	}
 }
 

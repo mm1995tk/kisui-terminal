@@ -71,6 +71,9 @@ func checkHeld(fset *token.FileSet, f *ast.File, pkg *types.Package, info *types
 					h.assign(n.Value, n.X)
 				}
 			case *ast.CallExpr:
+				if forTests(n) && !strings.HasSuffix(pkg.Path(), "/coretest") {
+					report(n, types.ExprString(n.Fun)+" is only for tests")
+				}
 				if len(n.Args) > 0 && writers[types.ExprString(n.Fun)] && (h.reaches(n.Args[0]) || h.ofFeature(n.Args[0])) {
 					report(n, types.ExprString(n.Fun)+" of what a feature holds: it is the state itself, not a copy")
 				}
@@ -79,6 +82,13 @@ func checkHeld(fset *token.FileSet, f *ast.File, pkg *types.Package, info *types
 		})
 	}
 	return out
+}
+
+// forTests reports whether c calls a function that gives a test the insides of a
+// feature: its name says so.
+func forTests(c *ast.CallExpr) bool {
+	sel, ok := c.Fun.(*ast.SelectorExpr)
+	return ok && strings.HasSuffix(sel.Sel.Name, "ForTest")
 }
 
 // held follows, in one function of pkg, what methods of other packages gave.

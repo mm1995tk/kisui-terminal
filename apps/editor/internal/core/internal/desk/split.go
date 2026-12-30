@@ -21,7 +21,7 @@ func (s *State) Split(cols int) (outs []Outcome, ok bool) {
 		return nil, false
 	case s.tabs.IsSplit():
 		return info(msg.T(dict.Dict.WindowAlready)), false
-	case s.diff.On:
+	case s.diff.On():
 		return info(msg.T(dict.Dict.WindowNoDiff)), false
 	case cols < MinSplitW:
 		return info(msg.T(dict.Dict.WindowNarrow)), false

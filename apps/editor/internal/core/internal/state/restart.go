@@ -131,7 +131,7 @@ func (a *State) focusName() string {
 }
 
 func (a *State) compared() *diffing {
-	if !a.desk.Diff().On {
+	if !a.desk.Diff().On() {
 		return nil
 	}
 	pr := 0
@@ -149,7 +149,7 @@ func whereIs(t *desk.Tab) openTab {
 		return openTab{Path: t.Path(), Transient: t.Transient(), Cur: buffer.Pos{Row: 0, Col: 0}, Anchor: nil, Top: 0, Left: 0, Preview: markdown.PreviewOff}
 	}
 	b := t.Buf
-	return openTab{Path: t.Path(), Transient: t.Transient(), Cur: b.Cur, Anchor: b.Anchor, Top: b.ScrollRow, Left: b.ScrollCol, Preview: t.Preview().Mode}
+	return openTab{Path: t.Path(), Transient: t.Transient(), Cur: b.Cur, Anchor: b.Anchor, Top: b.ScrollRow, Left: b.ScrollCol, Preview: t.Preview().Mode()}
 }
 
 // Resume goes on from what the editor whose place this one takes left (Restart).
@@ -188,7 +188,7 @@ func (a *State) Resume(left []byte) []Effect {
 	}
 	focus := regions.FocusEditor
 	switch {
-	case s.Focus == focusChanges && a.desk.Diff().On:
+	case s.Focus == focusChanges && a.desk.Diff().On():
 		focus = regions.FocusChanges
 	case s.Focus != focusText || a.desk.CurTab() == nil && !a.desk.IsSplit():
 		focus = regions.FocusExplorer
