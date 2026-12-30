@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -15,6 +16,7 @@ import (
 type State struct {
 	msg msg.Msg
 	bad bool
+	of  *buffer.Doc // the text it is about, nil for none
 }
 
 // Msg is the message shown, empty for none.
@@ -24,7 +26,19 @@ func (s *State) Msg() msg.Msg { return s.msg }
 func (s *State) Bad() bool { return s.bad }
 
 // Say shows m, as an error when bad.
-func (s *State) Say(m msg.Msg, bad bool) { s.msg, s.bad = m, bad }
+func (s *State) Say(m msg.Msg, bad bool) { s.msg, s.bad, s.of = m, bad, nil }
+
+// About shows m, which is about text: it goes when the cursor is in another
+// (Settle).
+func (s *State) About(text *buffer.Doc, m msg.Msg) { s.msg, s.bad, s.of = m, false, text }
+
+// Settle takes the message away when it is about another text than in, the one the
+// cursor is in (nil: in none).
+func (s *State) Settle(in *buffer.Doc) {
+	if s.of != nil && s.of != in {
+		s.Clear()
+	}
+}
 
 // Info shows m.
 func (s *State) Info(m msg.Msg) { s.Say(m, false) }

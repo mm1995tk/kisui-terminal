@@ -239,6 +239,30 @@ func TestFindBoxInOnePaneOfTwo(t *testing.T) {
 	}
 }
 
+// A press on the text closes the find box as Enter does, and the count of its matches is
+// shown only while the cursor stays in the text that was searched.
+func TestCountGoesWithTheTextSearched(t *testing.T) {
+	a := newFindCore(t, "ab\nab\n")
+	pressKeys(a, "/", "a")
+	a.Apply(func() []Effect { a.PressElsewhere(); effs, _ := a.PressText(false, 1, 0, false, false); return effs })
+	if want := dict.Current().EditingFound("a", 1, 2); a.find.Open() || a.status.Msg().String() != want {
+		t.Errorf("after a press on the same text: the box is open %v, %q; want %q", a.find.Open(), a.status.Msg(), want)
+	}
+
+	a.SplitOpen()
+	a.pal.Close()
+	if err := os.WriteFile(filepath.Join(a.root, "b.txt"), []byte("ba\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.OpenFile(filepath.Join(a.root, "b.txt"))
+	pressKeys(a, "/", "a")
+	other := a.desk.Other()
+	a.Apply(func() []Effect { a.PressElsewhere(); return a.FocusPane(0) })
+	if a.desk.Cur() != other || a.find.Open() || !a.status.Msg().IsZero() {
+		t.Errorf("after a press on the other pane: moved %v, the box is open %v, %q", a.desk.Cur() == other, a.find.Open(), a.status.Msg())
+	}
+}
+
 // In a diff the side with the cursor is searched, and a deleted line of a unified
 // one is not a line of the file.
 func TestFindBoxInADiff(t *testing.T) {

@@ -26,6 +26,10 @@ type Notice struct {
 	Bad bool
 }
 
+// Counted is a line for the person about the matches in the text that was searched,
+// which says nothing of another text.
+type Counted struct{ Msg msg.Msg }
+
 // Leap says that the cursor went far away from From, a place to come back to.
 type Leap struct{ From buffer.Pos }
 
@@ -107,6 +111,7 @@ type NextLine struct {
 
 func (Follow) isOutcome()        {}
 func (Notice) isOutcome()        {}
+func (Counted) isOutcome()       {}
 func (Leap) isOutcome()          {}
 func (Copied) isOutcome()        {}
 func (Yanked) isOutcome()        {}
