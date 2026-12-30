@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { addPage, reconcile } from "./membership.ts";
 import { paneKey, renameMixed } from "./mixed.ts";
 import { browserKey } from "./refs.ts";
 import { describe, it } from "node:test";
@@ -7,12 +8,10 @@ import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import {
-  addDb,
   addEmptyWorkspace,
   addWorkspace,
   dbKey,
   EMPTY_GWS,
-  reconcile,
   termKey,
   type GwsState,
 } from "./model.ts";
@@ -1056,9 +1055,9 @@ describe("DB のタブの行（#347）", () => {
     }) as const;
   function rows(views: Record<string, string>, name?: string): Row[] {
     let s = addWorkspace(EMPTY_GWS, "a", "a1", "a1", "g1");
-    s = addDb(s, "g1", db("d1", name));
+    s = addPage(s, "g1", db("d1", name));
     s = addEmptyWorkspace(s, "", "g2");
-    s = addDb(s, "g2", db("d2"));
+    s = addPage(s, "g2", db("d2"));
     const groups = buildSidebar(["a", "b"], {}, lists, null, {});
     return gwsRows(s, {
       groups,

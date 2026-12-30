@@ -23,13 +23,8 @@ import {
 import type { Sessions } from "../sessions/controller.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { Workspaces } from "./controller.ts";
-import {
-  displayTabOf,
-  joinTab,
-  leafRef,
-  leaveTab,
-  paneOfKey,
-} from "./mixed.ts";
+import { joinTab, leaveTab } from "./membership.ts";
+import { displayTabOf, leafRef, paneOfKey } from "./mixed.ts";
 import {
   browserKey,
   gwsOfTerm,

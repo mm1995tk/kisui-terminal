@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { approveLosses, inOneTab, type Sure } from "./closeConsent.ts";
-import { joinTab, leaveTab, paneKey } from "./mixed.ts";
+import { joinTab, leaveTab } from "./membership.ts";
+import { paneKey } from "./mixed.ts";
 import { termKey, type GwsState } from "./model.ts";
 
 const NONE: Sure = { force: false, held: false };

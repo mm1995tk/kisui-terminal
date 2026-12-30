@@ -27,11 +27,8 @@ import {
 } from "#gui/features/urlOpen.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
 import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
-import {
-  addBrowser,
-  gwsOfBrowser,
-  gwsOfTerm,
-} from "#gui/features/workspaces/model.ts";
+import { addPage } from "#gui/features/workspaces/membership.ts";
+import { gwsOfBrowser, gwsOfTerm } from "#gui/features/workspaces/model.ts";
 import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
 import { toLoadError } from "./loadError.ts";
 import {
@@ -302,7 +299,7 @@ export function createPages(deps: {
       setTabs((s) => addTab(s, tab));
       if (gid) {
         shownPages.show(gid, { kind: "browser", id: tab.id });
-        setGws((g) => addBrowser(g, gid, tab.id));
+        setGws((g) => addPage(g, gid, { kind: "browser", id: tab.id }));
       }
     });
     const f = untrack(focus);
@@ -334,7 +331,7 @@ export function createPages(deps: {
     batch(() => {
       setTabs((s) => addTab(s, tab));
       shownPages.show(owner, { kind: "browser", id: tab.id });
-      setGws((g) => addBrowser(g, owner, tab.id));
+      setGws((g) => addPage(g, owner, { kind: "browser", id: tab.id }));
     });
     return tab.id;
   }
@@ -367,7 +364,7 @@ export function createPages(deps: {
       );
       if (gid) {
         shownPages.show(gid, { kind: "browser", id });
-        setGws((g) => addBrowser(g, gid, id));
+        setGws((g) => addPage(g, gid, { kind: "browser", id: id }));
       }
     });
     return id;
@@ -404,7 +401,7 @@ export function createPages(deps: {
       setTabs((s) => addTab(s, tab));
       if (gid) {
         shownPages.show(gid, { kind: "browser", id: tab.id });
-        setGws((g) => addBrowser(g, gid, tab.id));
+        setGws((g) => addPage(g, gid, { kind: "browser", id: tab.id }));
       }
     });
     if (gid && untrack(currentGws)?.id === gid) focusTerminal();

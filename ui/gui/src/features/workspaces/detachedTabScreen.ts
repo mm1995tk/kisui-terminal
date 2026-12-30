@@ -16,7 +16,7 @@ import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { Batcher } from "../batcher.ts";
 import { choiceIn } from "./detachedChoice.ts";
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
-import { tidy } from "./mixed.ts";
+import { settle } from "./membership.ts";
 import {
   EMPTY_GWS,
   refKey,
@@ -82,7 +82,10 @@ export function createDetachedTab(deps: {
   /** 並びを変える。組の木が変わったら、Main Window の画面に渡す。 */
   function setGws(next: GwsState | ((g: GwsState) => GwsState)): void {
     const before = untrack(gws);
-    const now = tidy(typeof next === "function" ? next(before) : next);
+    const now = settle(
+      before,
+      typeof next === "function" ? next(before) : next,
+    );
     if (now === before) return;
     setGwsState(now);
     const [was, is] = [before, now].map((s) => s.list[0]?.mixed?.[0]);
@@ -112,7 +115,7 @@ export function createDetachedTab(deps: {
       setMachines(s.machines);
       setContext(s.context);
       setGwsState(
-        tidy({
+        settle(untrack(gws), {
           list: [
             {
               id: HERE,

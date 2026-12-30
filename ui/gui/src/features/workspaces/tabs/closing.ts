@@ -32,13 +32,12 @@ import {
   type Losses,
 } from "../closeConsent.ts";
 import type { Workspaces } from "../controller.ts";
+import { dropTab } from "../membership.ts";
 import { displayTabOf } from "../mixed.ts";
 import {
-  dropTerm,
   gwsOfTab,
   gwsOfTerm,
   refKey,
-  removePage,
   termKey,
   termsOf,
   type PageRef,
@@ -88,7 +87,7 @@ export function createTabClosing(deps: {
     const shown = was && untrack(() => shownPages.keyOf(was)) === key;
     if (ref.kind === "browser") pageTabs.close(ref.id);
     shownPages.drop(ref.id);
-    setGws((x) => removePage(x, key));
+    setGws((x) => dropTab(x, key));
     if (!shown) return;
     const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
     const next = tabAfter(was, left, key, back);
@@ -276,7 +275,7 @@ export function createTabClosing(deps: {
    * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
-   * 変わらず、出るものは記録から決まる（model.ts の passActiveTerm と shownPage）。
+   * 変わらず、出るものは記録から決まる（membership.ts の settle と、model.ts の shownPage）。
    */
   async function closeTermTabNow(
     target: string,
@@ -287,7 +286,7 @@ export function createTabClosing(deps: {
     justCreated.delete(termKey(target, ws)); // 閉じたタブを、整理で守り続けない
     const s = sessions()[target];
     if (!s || states()[target]?.kind !== "connected") {
-      setGws(dropTerm(untrack(gws), target, ws));
+      setGws(dropTab(untrack(gws), termKey(target, ws)));
       return "closed";
     }
     const f = untrack(focus);
@@ -300,7 +299,7 @@ export function createTabClosing(deps: {
       throw e;
     }
     // Machine の一覧の知らせが遅れても、すぐ隣の Tab を出すように、先に記録から外す
-    setGws((x) => dropTerm(x, target, ws));
+    setGws((x) => dropTab(x, termKey(target, ws)));
     if (shown) focusTerminal();
     return "closed";
   }

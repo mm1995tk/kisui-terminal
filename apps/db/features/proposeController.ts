@@ -10,8 +10,8 @@ import type {
   DbProposeReport,
   DbProposeRequest,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import { addPage } from "#gui/features/workspaces/membership.ts";
 import {
-  addDb,
   dbRefLabel,
   newDbTabId,
   type DbRef,
@@ -113,7 +113,7 @@ export function createDbPropose(deps: {
         connection: rq.connection,
         ...(rq.variant ? { variant: rq.variant } : {}),
       };
-      deps.setGws((s) => addDb(s, g.id, made));
+      deps.setGws((s) => addPage(s, g.id, made));
       ref = made;
     }
     const tab = ref.id;

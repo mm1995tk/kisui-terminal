@@ -16,13 +16,12 @@ import type { Sessions } from "../sessions/controller.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { T } from "../../i18n/index.ts";
 import type { Workspaces } from "./controller.ts";
+import { addPage, fillEmpty } from "./membership.ts";
 import {
-  addEmptyTab,
   browserKey,
   browserOriginOf,
   emptyKey,
   emptyTabOf,
-  fillEmpty,
   gwsOfTab,
   newEmptyTabId,
   repTerm,
@@ -87,7 +86,7 @@ export function createEmptyTabs(deps: {
       id: newEmptyTabId(),
       ...(machine === undefined ? {} : { target: machine }),
     };
-    setGws((s) => addEmptyTab(s, gid, ref));
+    setGws((s) => addPage(s, gid, ref));
     return emptyKey(ref.id);
   }
 
