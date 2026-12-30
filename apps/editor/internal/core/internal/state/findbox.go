@@ -125,12 +125,12 @@ func (a *State) showHit(t *Tab, row int) {
 		return
 	}
 	// the view of a diff has rows of its own
-	at := dv.NewIdx
+	at := dv.NewRow(row)
 	if t.leftOf != nil {
-		at = dv.OldIdx
+		at = dv.OldRow(row)
 	}
-	if row < len(at) && away(at[row]-dv.Start(b.ScrollRow)) {
-		dv.SetTop(b, max(0, at[row]-rows/2), diffRows(rows))
+	if away(at - dv.Start(b.ScrollRow)) {
+		dv.SetTop(b, at-rows/2, diffRows(rows))
 	}
 }
 

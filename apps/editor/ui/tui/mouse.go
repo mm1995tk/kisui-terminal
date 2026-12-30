@@ -328,7 +328,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	left := core.GutterWidth(t.Buf)
 	if dv := a.core.DiffFor(t); dv != nil {
 		if base {
-			left = core.GutterWidthFor(len(dv.OldIdx))
+			left = core.GutterWidthFor(len(dv.Old))
 		} else {
 			left += a.dvGeom(l).RightX - l.rightX
 		}

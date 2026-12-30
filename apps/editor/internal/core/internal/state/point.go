@@ -215,9 +215,9 @@ func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 	under := a.under(t)
 	row := func(line int) int { return line + under.In(0, line) }
 	dv := a.DiffFor(t)
-	if dv != nil && len(dv.NewIdx) > 0 {
+	if dv != nil {
 		h = diffRows(h)
-		row = func(line int) int { return dv.NewIdx[min(line, len(dv.NewIdx)-1)] }
+		row = dv.NewRow
 	}
 	s, e := row(start), row(end)
 	if _, ok := notes[end]; ok {
@@ -229,9 +229,8 @@ func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 	}
 	top = min(top, s) // the first line stays in view
 	b := t.Buf
-	if dv != nil && len(dv.NewIdx) > 0 {
-		dv.Sub = 0
-		b.ScrollRow = dv.ScrollFor(top)
+	if dv != nil {
+		dv.StartNear(b, top)
 	} else {
 		b.ScrollRow = 0
 		for b.ScrollRow < len(b.Lines)-1 && row(b.ScrollRow) < top {

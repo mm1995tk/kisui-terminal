@@ -67,7 +67,7 @@ func (a *App) cellOf(at core.AtText, l layout) (x, y int) {
 		if at.ID == t.Path() {
 			x = a.dvGeom(l).RightX
 		} else { // the base, beside it
-			lines = len(dv.OldIdx)
+			lines = len(dv.Old)
 		}
 	}
 	return x + core.GutterWidthFor(lines) + at.Col - t.Buf.ScrollCol, l.editY + at.Row - a.core.TextTop(t)

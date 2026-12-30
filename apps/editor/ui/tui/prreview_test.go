@@ -53,7 +53,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 		}
 	}
 	dv := a.core.DiffFor(a.core.CurText())
-	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || !mark(dv.NewIdx[9], false) || mark(dv.NewIdx[8], false) {
+	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)
@@ -226,7 +226,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	g := a.dvGeom(l)
 	tb := a.core.CurText()
 	dv := a.core.DiffFor(tb)
-	y := g.Top + dv.NewIdx[9] - dv.Start(tb.Buf.ScrollRow)
+	y := g.Top + dv.NewRow(9) - dv.Start(tb.Buf.ScrollRow)
 	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
 		Button: mouse.Left,
 		Action: mouse.Press,
@@ -479,7 +479,7 @@ func markerCell(a *App, row int) (x, y int) {
 	g := a.dvGeom(a.layout())
 	tb := a.core.CurText()
 	dv := a.core.DiffFor(tb)
-	return g.RightX, g.Top + dv.NewIdx[row] - dv.Start(tb.Buf.ScrollRow)
+	return g.RightX, g.Top + dv.NewRow(row) - dv.Start(tb.Buf.ScrollRow)
 }
 
 func TestPointerCardTakesNoKeys(t *testing.T) {
@@ -643,7 +643,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	if dv == nil || !dv.Single {
 		t.Fatalf("new file against a PR is not one pane: %+v", dv)
 	}
-	if in := func(row int) bool { return dv.InHunk(core.PrLineRange(core.PrHead, 0, row+1)) }; !in(0) || !in(1) || in(len(dv.NewIdx)) {
+	if in := func(row int) bool { return dv.InHunk(core.PrLineRange(core.PrHead, 0, row+1)) }; !in(0) || !in(1) || in(len(tb.Buf.Lines)) {
 		t.Error("inHunk of a one-pane file")
 	}
 	tb.Buf.Anchor, tb.Buf.Cur = nil, core.Pos{Row: 1, Col: 0}

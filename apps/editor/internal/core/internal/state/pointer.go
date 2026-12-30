@@ -39,11 +39,11 @@ func (a *State) ScrollPreview(t *Tab, row int) { t.Md.Top = max(0, row) }
 // where the character at p of the base is in the text beside it.
 func (a *State) PlaceOf(t *Tab, base bool, p buffer.Pos) view.AtText {
 	dv := a.DiffOf(t)
-	if !base || dv == nil || dv.Left == nil || len(dv.OldIdx) == 0 {
+	if !base || dv == nil || dv.Left == nil || len(dv.Old) == 0 {
 		return a.textAt(t, p)
 	}
 	return view.AtText{
-		ID: basePaneID(t.Path()), Row: dv.OldIdx[min(p.Row, len(dv.OldIdx)-1)], Rows: 1,
+		ID: basePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
 		Col: buffer.VisualCol(dv.Left.Buf.Lines[p.Row], p.Col), Above: false,
 	}
 }
@@ -97,7 +97,7 @@ func (a *State) threadAt(t *Tab, base bool, row, col int) *prdata.Thread {
 	}
 	lines := len(t.Buf.Lines)
 	if base {
-		lines = len(dv.OldIdx)
+		lines = len(dv.Old)
 	}
 	if col > -GutterWidthFor(lines) {
 		return nil
@@ -123,7 +123,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	b, textW := t.Buf, a.TextCols()-GutterWidth(t.Buf)
 	dv, left := a.DiffFor(t), a.DiffLeft(t)
 	if left != nil {
-		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.OldIdx))
+		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.Old))
 	}
 	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
 	if extend {

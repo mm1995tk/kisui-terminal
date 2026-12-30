@@ -278,11 +278,11 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows), before)
 		}
 		for i := range 3 { // the rows under the bubble are the room, not lines
-			if r := dv.Rows[dv.NewIdx[1]+1+i]; !r.Bubble || r.New >= 0 || r.Old >= 0 {
+			if r := dv.Rows[dv.NewRow(1)+1+i]; !r.Bubble || r.New >= 0 || r.Old >= 0 {
 				t.Errorf("split %v: row %d under the line = %+v", split, i, r)
 			}
 		}
-		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewIdx[1]+1-dv.Start(a.core.CurText().Buf.ScrollRow) {
+		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewRow(1)+1-dv.Start(a.core.CurText().Buf.ScrollRow) {
 			t.Errorf("split %v: the bubble is not in its room:\n%s", split, strings.Join(rows, "\n"))
 		}
 		keys(a, "esc")

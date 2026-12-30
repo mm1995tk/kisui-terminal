@@ -261,7 +261,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	i := dv.NewIdx[3]
+	i := dv.NewRow(3)
 	if r := dv.Rows[i+1]; !r.Note || r.NoteOf != 3 || r.Hunk != dv.Rows[i].Hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
