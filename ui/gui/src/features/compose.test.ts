@@ -871,7 +871,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         serves: { [LOCAL]: { ids: ["a", "b", "c"], focus: "a", focusWait } },
       });
       await settle();
-      const { f, ui } = x;
+      const { f, ui, serve } = x;
       const hold = (id: string) => {
         let resolve!: () => void;
         let reject!: (why: string) => void;
@@ -901,7 +901,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         f.commands.runCommand({ id: "workspace.step", arg });
       const at = () => f.workspaces.focus()?.id;
       ui.length = 0;
-      return { f, ui, hold, nth, step, at };
+      return { f, ui, serve: () => serve(LOCAL), hold, nth, step, at };
     }
 
     it("返事が来るまでは前のワークスペースのまま。来たら移って、キーを向ける", async () => {
@@ -981,6 +981,87 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         assert.equal(at(), "a", answer);
         assert.equal(f.focusError(), null, answer);
       }
+    });
+
+    it("ターミナルの無いワークスペースを後から選んだら、前の返事が来ても、そこにいる", async () => {
+      const { f, hold, nth } = await moving();
+      const made = f.workspaces.createEmptyWorkspace("empty");
+      assert.ok("id" in made);
+      const b = hold("b");
+      nth(1);
+      await settle();
+      nth(3);
+      assert.equal(f.workspaces.currentId(), made.id);
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), made.id);
+    });
+
+    it("今いるワークスペースのページを後から選んだら、前の返事が来ても、そのページを出している", async () => {
+      const { f, hold, nth } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const g = f.workspaces.currentGws()!;
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      f.tabs.selectTab(g.id, termKey(LOCAL, "a"));
+      await settle();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.selectTab(g.id, browserKey(page));
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), g.id);
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
+    });
+
+    it("待つ間にページのタブが閉じて、隣のページを出しても、頼んだ移動は続ける", async () => {
+      const { f, hold, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const first = f.apps.pages.shownBrowserTab()!.id;
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, first);
+      await b.reply();
+      assert.equal(at(), "b");
+    });
+
+    it("移るのをやめたら、kisui serve のフォーカスも、出しているターミナルに戻す", async () => {
+      const { f, serve, hold, nth } = await moving();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      const asked = () =>
+        serve().methods.filter((m) => m === "workspace.focus").length;
+      const before = asked();
+      f.workspaces.cancelSwitch();
+      await settle();
+      assert.equal(asked(), before + 1);
+      assert.equal(serve().focus, "a");
+      await b.reply();
+      assert.equal(f.workspaces.focus()?.id, "a");
+    });
+
+    it("キーで続けて移る途中でターミナルの無いワークスペースに着いたら、次はそこから数える", async () => {
+      const { f, hold, step } = await moving();
+      const made = f.workspaces.createEmptyWorkspace("empty");
+      assert.ok("id" in made);
+      const c = hold("c");
+      step("next");
+      await settle();
+      step("next");
+      await settle();
+      step("next");
+      assert.equal(f.workspaces.currentId(), made.id);
+      step("next");
+      await settle();
+      assert.equal(f.workspaces.focus()?.id, "a");
+      await c.reply();
+      assert.equal(f.workspaces.focus()?.id, "a");
     });
   });
 
