@@ -5,7 +5,13 @@
 // 状態を持たず、DOM も Tauri も Solid も使わない（node --test で確かめられる）。
 
 import type { Gws } from "./model.ts";
-import { isTerm, refKey, type PageRef, type TabRef, type TermRef } from "./refs.ts";
+import {
+  isTerm,
+  refKey,
+  type PageRef,
+  type TabRef,
+  type TermRef,
+} from "./refs.ts";
 
 /** 受ける前に、この画面で選んでいたもの。 */
 export interface Before {
