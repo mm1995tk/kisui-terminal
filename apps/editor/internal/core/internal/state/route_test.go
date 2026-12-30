@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -20,21 +21,19 @@ type takes struct {
 
 // takers is all of them, the one that has the keys first when all are open.
 func takers() []takes {
-	question := func() *YesNo {
-		q := YesNo{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), yes: nothing, no: nothing, discards: false}
-		return &q
+	question := func() Question {
+		return Question{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), OnYes: nothing, OnNo: nothing, Discards: false}
 	}
 	return []takes{
 		{
 			name:  "the question before quitting",
-			open:  func(a *State) { a.leaving = question() },
-			shown: func(a *State) bool { return a.leaving != nil },
+			open:  func(a *State) { a.ask.OpenLeaving(question()) },
+			shown: func(a *State) bool { return a.ask.Leaving() },
 			typed: nil,
 		},
 		{
 			name: "the trust of the folder",
 			open: func(a *State) {
-				a.trust.pr = waitingPR{open: func() []Effect { return nil }, seq: a.gd.PrSeq}
 				a.trust.AskForPR()
 			},
 			shown: func(a *State) bool { return a.trust.Ask() != nil },
@@ -55,47 +54,47 @@ func takers() []takes {
 		{
 			name: "the comment editor",
 			open: func(a *State) {
-				a.review.Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
+				a.review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
 			},
-			shown: func(a *State) bool { return a.review.Composing() },
-			typed: func(a *State) string { return a.review.Composer().Ta.Value() },
+			shown: func(a *State) bool { return a.review().Composing() },
+			typed: func(a *State) string { return a.review().Composer().Input().Value() },
 		},
 		{
 			name:  "a question",
-			open:  func(a *State) { a.confirm = question() },
-			shown: func(a *State) bool { return a.confirm != nil },
+			open:  func(a *State) { a.ask.Open(question()) },
+			shown: func(a *State) bool { return a.ask.Asking() },
 			typed: nil,
 		},
 		{
 			name: "the change an agent asks to make",
 			open: func(a *State) {
-				a.propose("x", a.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
+				a.link.Propose("x", a.desk.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
 			},
-			shown: func(a *State) bool { return a.proposals.Len() > 0 },
+			shown: func(a *State) bool { return a.link.Proposals().Len() > 0 },
 			typed: nil,
 		},
 		{
 			name:  "the context for the agent",
-			open:  func(a *State) { a.agent.OfferContext("context") },
-			shown: func(a *State) bool { return a.agent.Context() != nil },
+			open:  func(a *State) { a.link.Agent().OfferContext("context") },
+			shown: func(a *State) bool { return a.link.Agent().Context() != nil },
 			typed: nil,
 		},
 		{
 			name:  "the command line",
-			open:  func(a *State) { a.openCmdLine("#") },
-			shown: func(a *State) bool { return a.cmd.Open },
-			typed: func(a *State) string { return a.cmd.input.Value() },
+			open:  func(a *State) { a.cmd.Open(cmdline.GoTo, "") },
+			shown: func(a *State) bool { return a.cmd.IsOpen() },
+			typed: func(a *State) string { return a.cmd.Input().Value() },
 		},
 		{
 			name:  "the find box",
-			open:  func(a *State) { a.OpenFind(a.Cur(), false) },
+			open:  func(a *State) { a.OpenFind(a.desk.Cur(), false) },
 			shown: func(a *State) bool { return a.find.Open() },
 			typed: func(a *State) string { return a.find.Input().Value() },
 		},
 		{
 			name:  "the resize mode",
 			open:  func(a *State) { a.StartResize() },
-			shown: func(a *State) bool { return a.InResizeMode() },
+			shown: func(a *State) bool { return a.regions.Layout().ResizeMode },
 			typed: nil,
 		},
 	}
@@ -132,7 +131,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if first.shown(a) || !second.shown(a) {
 					t.Errorf("%s over %s: after Esc, open: %v and %v; want only the second", first.name, second.name, first.shown(a), second.shown(a))
 				}
-				if got := a.CurText().Buf.Text(); got != "one\ntwo\n" {
+				if got := a.desk.CurText().Buf.Text(); got != "one\ntwo\n" {
 					t.Errorf("%s over %s: the text is %q", first.name, second.name, got)
 				}
 			}

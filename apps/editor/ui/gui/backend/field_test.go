@@ -69,7 +69,7 @@ func TestFieldStartsReadyToType(t *testing.T) {
 	if text, _, _ := s.core.FieldText(); text != "select 1" {
 		t.Errorf("the text it starts with was undone: %q", text)
 	}
-	if s.core.Unsaved() {
+	if s.core.Facts().Unsaved {
 		t.Error("a field has unsaved changes")
 	}
 }
@@ -283,8 +283,8 @@ func TestFieldStaysOnItsText(t *testing.T) {
 			press(s, k)
 		}
 		press(s, "esc", "esc")
-		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Tabs.All()) != 1 {
-			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Tabs.All()))
+		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Desk.All()) != 1 {
+			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Desk.All()))
 		}
 	}
 }

@@ -60,7 +60,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 	}
 	diff := func(t *testing.T, s *Session) {
 		s.apply(s.core.ToggleGitDiff)
-		until(t, s, func() bool { return !inside(s).Gd.Loading })
+		until(t, s, func() bool { return !*coretest.DiffParts(inside(s).Desk.Diff()).Loading })
 	}
 	for seed, c := range []struct {
 		name, file string
@@ -78,7 +78,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		}, texts: []string{"0.text"}},
 		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
 		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
-		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Md.Mode = core.PreviewFull }, texts: []string{"0.preview"}},
+		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.Facts().Cur.Text().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")
@@ -208,7 +208,7 @@ func TestScrollIsTheWindows(t *testing.T) {
 	}
 	// What the window said before it had that scroll is old.
 	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":150,"left":0,"n":%d}`, m.N-1))
-	if w.take(t, s.frame()); s.core.CurText().Buf.ScrollRow != 0 {
+	if w.take(t, s.frame()); s.core.Facts().Cur.Text().Buf.ScrollRow != 0 {
 		t.Error("an old place moved the text")
 	}
 	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":0,"left":0,"n":%d}`, m.N))
@@ -339,7 +339,7 @@ func TestCloseAsks(t *testing.T) {
 	s.frame()
 	ask()
 	press(s, "n")
-	if s.leaving || s.core.CurText() == nil {
+	if s.leaving || s.core.Facts().Cur.Text() == nil {
 		t.Fatal("n closes it")
 	}
 	ask()
@@ -447,7 +447,7 @@ func BenchmarkTyping(b *testing.B) {
 	}
 	dir := folder(b, map[string]string{"a.go": text.String()})
 	s := newTestSession(b, dir, filepath.Join(dir, "a.go"))
-	until(b, s, func() bool { return s.core.CurText().Hl.Colors(s.core.CurText().Buf) != nil })
+	until(b, s, func() bool { return s.core.Facts().Cur.Text().Syntax().Colors(s.core.Facts().Cur.Text().Buf) != nil })
 	press(s, "4", "0", "0", "0", "G", "i")
 	s.frame()
 	send(s, `{"t":"hold","key":"0.text","from":3800,"to":4200}`)
@@ -491,7 +491,7 @@ func TestDiscardAsked(t *testing.T) {
 		inside(s).Cfg.Editor.AutoSaveDelay = time.Millisecond
 		saved := func(within time.Duration) bool {
 			over := time.After(within)
-			for s.core.Unsaved() {
+			for s.core.Facts().Unsaved {
 				select {
 				case do := <-s.events:
 					do()

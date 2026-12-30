@@ -7,7 +7,7 @@ import (
 )
 
 // pointerpopups.go decides which popup the pointer is for, and what it closes. A UI
-// says what the pointer did and what it is on; it asks in this order: PointerOwner
+// says what the pointer did and what it is on; it asks in this order: Facts.PointerOwner
 // (and PointOwner), SelectHover while a selection is dragged, PointHover, PointPopups.
 // What none of them takes is for the panes.
 
@@ -19,9 +19,9 @@ type PointerAct struct {
 	Wheel          int  // the rows the wheel turns, down when positive
 }
 
-// PointerOwner is the open popup that owns the pointer wherever it is, "" when there
+// pointerOwner is the open popup that owns the pointer wherever it is, "" when there
 // is none.
-func (a *State) PointerOwner() view.PopupName {
+func (a *State) pointerOwner() view.PopupName {
 	switch {
 	case a.trust.Ask() != nil:
 		return view.PopupTrust
@@ -33,11 +33,11 @@ func (a *State) PointerOwner() view.PopupName {
 	return ""
 }
 
-// PointOwner is the pointer doing act while PointerOwner is open. inside says that
+// PointOwner is the pointer doing act while Facts.PointerOwner is open. inside says that
 // it is on the popup. The wheel scrolls it, and a press outside it closes it; the
 // question of the trust is answered with keys only.
 func (a *State) PointOwner(act PointerAct, inside bool) {
-	owner := a.PointerOwner()
+	owner := a.pointerOwner()
 	switch {
 	case owner == "" || owner == view.PopupTrust || !act.Press:
 		return
@@ -62,7 +62,7 @@ type OverHover struct {
 // a press on it: on a heading, or to select its text. taken is false when the act is
 // not for the popup.
 func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.lspUI.Hover
+	hover := a.lang.Popups().Hover()
 	if !hover.Open() {
 		return nil, false
 	}
@@ -89,7 +89,7 @@ func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bo
 // link when nothing was selected. The popup stays open throughout. taken is false
 // when the act is not for the selection.
 func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.lspUI.Hover
+	hover := a.lang.Popups().Hover()
 	switch {
 	case !hover.Selecting():
 		if !act.Press || !act.Left || !h.On {
@@ -118,19 +118,19 @@ func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken b
 // to the panes; the hover that the pointer opened is over then.
 func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
-		a.lspUI.Hover.DropSel()
+		a.lang.Popups().Hover().DropSel()
 		switch {
-		case a.review.Card() == nil:
+		case a.review().Card() == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				a.ScrollPopup(view.PopupCard, act.Wheel)
 			}
 			return true // reading the card
 		case act.Wheel == 0:
-			a.review.CloseCard()
+			a.review().CloseCard()
 		}
 	}
-	a.lspUI.Hover.PointerMoved()
+	a.lang.Popups().Hover().PointerMoved()
 	return false
 }
 
@@ -145,15 +145,15 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
-			a.previews.EndDrag() // the release was lost
+			a.desk.Previews().EndDrag() // the release was lost
 		}
 		return nil, false
 	}
-	t := a.CurText()
-	if t == nil || t.Md.Mode == markdown.PreviewOff || a.DiffFileOf(t) != nil {
-		a.previews.DropSel()
+	t := a.desk.CurText()
+	if t == nil || t.Preview().Mode() == markdown.PreviewOff || a.desk.DiffFileOf(t) != nil {
+		a.desk.Previews().DropSel()
 		return nil, true
 	}
-	top, rows := t.Md.Top, a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows
+	top, rows := t.Preview().Top(), a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows
 	return a.DragPreview(t, p.Cols, top, rows, markdown.TextPos{Row: top + p.Row, Col: p.Col}, act.Release), true
 }

@@ -17,7 +17,7 @@ func noHoverSel() hoverSel {
 
 // StartSel is a press at p of the text of the popup.
 func (hp *HoverPopup) StartSel(p HoverPt) {
-	hp.sel = hoverSel{text: hp.Text, dragging: true, on: false, a: p, b: p}
+	hp.sel = hoverSel{text: hp.text, dragging: true, on: false, a: p, b: p}
 }
 
 // DragSel widens the selection to p. Letting go (release) copies what it covers.
@@ -61,7 +61,7 @@ func (hp *HoverPopup) SelCols(row, w int) (s0, s1 int) {
 }
 
 // SelLive reports whether the last press was on the text the popup shows now.
-func (hp *HoverPopup) SelLive() bool { return hp.Open() && hp.sel.text == hp.Text }
+func (hp *HoverPopup) SelLive() bool { return hp.Open() && hp.sel.text == hp.text }
 
 // HasSel reports whether some of the text the popup shows is selected.
 func (hp *HoverPopup) HasSel() bool { return hp.sel.on && hp.SelLive() }

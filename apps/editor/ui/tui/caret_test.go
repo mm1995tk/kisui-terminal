@@ -1,12 +1,13 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 func TestCaretFollowsTyping(t *testing.T) {
@@ -14,7 +15,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	l := a.layout()
 
 	keys(a, "l", "l")
-	want, wantY := a.cursorScreen(a.core.CurText(), l)
+	want, wantY := a.cursorScreen(a.core.Facts().Cur.Text(), l)
 	if x, y, ok := a.caretPos(l); !ok || x != want || y != wantY {
 		t.Errorf("editor caret = (%d,%d,%v), want (%d,%d)", x, y, ok, want, wantY)
 	}
@@ -25,7 +26,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	}
 	keys(a, "esc")
 
-	*inside(a).Focus = core.FocusExplorer
+	inside(a).Regions.SetFocus(core.FocusExplorer)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Error("explorer focused: want no caret")
 	}
@@ -82,7 +83,7 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	check("palette", "日本語")
 	inside(a).Pal.Close()
 
-	a.core.OpenFind(a.core.Cur(), false)
+	a.core.OpenFind(a.core.Facts().Cur.Tab, false)
 	inside(a).Find.Input().SetValue("日本語")
 	inside(a).Find.Input().CursorEnd()
 	check("find", "日本語")
@@ -132,7 +133,7 @@ func TestRestPos(t *testing.T) {
 
 	// The first screen: no file open.
 	a.core.CloseTab(true)
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")
 	}
@@ -145,7 +146,7 @@ func TestRestPos(t *testing.T) {
 	}
 
 	// The tree: the selected row.
-	*inside(a).Focus = core.FocusExplorer
+	inside(a).Regions.SetFocus(core.FocusExplorer)
 	inside(a).Explorer.SelectRow(min(1, len(inside(a).Explorer.Flat())-1))
 	x, y, ok = a.restPos(l)
 	if !ok {
@@ -164,18 +165,13 @@ func TestRestPosInChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
 	a.core.SetFocus(core.FocusChanges)
-	rows := a.core.ChangesOf(l.bodyH - a.core.ExplorerH()).Rows
-	sel := -1
-	for i, r := range rows {
-		if r.Selected {
-			sel = i
-		}
-	}
+	d := inside(a).Desk.Diff()
+	sel := slices.Index(d.Vis(), d.SelRow())
 	if sel < 0 {
 		t.Skip("no selected row in the list")
 	}
 	x, y, ok := a.restPos(l)
-	if !ok || y != l.top+a.core.ExplorerH()+1+sel || x != sideRowX(rows[sel].Depth, l) {
+	if !ok || y != l.top+a.core.Facts().ExplorerH+1+sel-d.Scroll() || x != sideRowX((*coretest.DiffParts(d).Rows)[d.SelRow()].Depth, l) {
 		t.Errorf("changes: rest = (%d,%d,%v), want row %d", x, y, ok, sel)
 	}
 }

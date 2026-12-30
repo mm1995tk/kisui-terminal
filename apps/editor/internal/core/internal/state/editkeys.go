@@ -3,8 +3,11 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -17,11 +20,11 @@ import (
 
 // HandleEditKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
-	if t == nil || t.Kind() != TabText {
+func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
+	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
-	if a.FullPreview(t) {
+	if a.desk.FullPreview(t) {
 		a.editKeys.BackToNormal() // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
 			a.editKeys.Forget()
@@ -42,33 +45,34 @@ func (a *State) fullPreviewKey(key string) bool {
 }
 
 // shownText is the text of t as the keys of the editor need to know it.
-func (a *State) shownText(t *Tab) editkeys.Shown {
+func (a *State) shownText(t *desk.Tab) editkeys.Shown {
 	return editkeys.Shown{
 		Buf:      t.Buf,
-		Rows:     a.EditRows(),
-		Page:     a.PageSize(),
-		LineAt:   func(row int) int { return a.screenLine(t, t.Buf, row) },
+		Rows:     a.regions.Sizes().EditRows,
+		Page:     desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}.Page(),
+		LineAt:   func(row int) int { return a.desk.LineOn(t, t.Buf, row, a.hang(t)) },
 		Releases: a.releases,
 	}
 }
 
-// PageSize is how many rows a page scroll moves.
-func (a *State) PageSize() int { return max(1, a.EditRows()-2) }
-
 // edited does what the outcomes of the modal editing in t ask of the editor.
-func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
+func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 	var effs []Effect
 	for len(outcomes) > 0 {
 		o := outcomes[0]
 		outcomes = outcomes[1:]
-		t = a.sameSide(t)
+		t = a.desk.SameSide(t, a.hang)
 		switch o := o.(type) {
 		case editkeys.Follow:
-			a.follow = o.Cursor
+			if o.Cursor {
+				a.desk.Follow()
+			} else {
+				a.desk.Stay()
+			}
 		case editkeys.Notice:
 			a.status.Say(o.Msg, o.Bad)
 		case editkeys.Leap:
-			a.pushJumpFrom(t, o.From)
+			a.desk.MarkJumpFrom(t, o.From)
 		case editkeys.Copied:
 			a.keepYank(t, o.Text, o.At)
 			a.copyOnly(o.Text)
@@ -78,21 +82,21 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 			effs = append(effs, a.editCommand(t, o.What)...)
 		case editkeys.Leaf:
 			effs = append(effs, spaceCommands[o.Name](a)...)
-			t = a.Cur()
+			t = a.desk.Cur()
 		case editkeys.Ex:
 			effs = append(effs, a.ExecCommand(o.Line)...)
 		case editkeys.SpaceKey:
 			effs = append(effs, a.spaceKey(o.Key)...)
-			t = a.Cur()
+			t = a.desk.Cur()
 		case editkeys.Prompt:
-			effs = append(effs, a.openCmdLine(o.Kind)...)
+			a.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
-			asked := a.afterTyping(t, o.Rune)
+			asked := a.langDid(a.lang.Typed(&a.desk, t, o.Rune))
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
 		case editkeys.Erased:
-			a.lspUI.CompletionErased()
+			a.lang.Popups().CompletionErased()
 		case editkeys.EndCompletion:
 			a.CloseCompletion()
 		case editkeys.Record:
@@ -105,9 +109,9 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 			}
 			outcomes = append(a.editKeys.PlayOn(on), outcomes...)
 		case editkeys.HalfPage:
-			a.halfPage(t, o)
+			a.desk.HalfPage(t, o, a.sight(t))
 		case editkeys.ScrollLine:
-			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.scrollLine(t, o)))...)
+			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.desk.ScrollLine(t, o, a.sight(t))))...)
 		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
@@ -116,38 +120,38 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 }
 
 // editCommand runs a command that a key of the modal editing in t asked for.
-func (a *State) editCommand(t *Tab, c editkeys.Command) []Effect {
+func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	switch c {
 	case editkeys.Hover:
-		return a.hover(t)
+		return a.langDid(a.lang.Hover(&a.desk, t))
 	case editkeys.Definition:
-		return a.gotoDefinition(t)
+		return a.langDid(a.lang.Definition(&a.desk, t))
 	case editkeys.References:
-		return a.references(t)
+		return a.langDid(a.lang.References(&a.desk, t))
 	case editkeys.Complete:
 		return a.completion(t)
 	case editkeys.Rename:
 		return a.rename(t)
 	case editkeys.NextDiagnostic:
-		return a.gotoDiagnostic(t, 1)
+		return a.langDid(a.lang.StepDiagnostic(t, 1))
 	case editkeys.PrevDiagnostic:
-		return a.gotoDiagnostic(t, -1)
+		return a.langDid(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
-		return a.gotoMark(t, 1)
+		return a.stepMark(t, 1)
 	case editkeys.PrevMark:
-		return a.gotoMark(t, -1)
+		return a.stepMark(t, -1)
 	case editkeys.JumpBackward:
-		return a.jumpMove(t, -1)
+		return a.jump(t, -1)
 	case editkeys.JumpForward:
-		return a.jumpMove(t, 1)
+		return a.jump(t, 1)
 	case editkeys.LastFile:
-		a.SwitchLast(t)
+		a.deskDid(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
 		a.toggleComment(t)
 	case editkeys.ScrollLeft:
-		a.scrollHalfScreen(t, -1)
+		a.desk.ScrollHalfScreen(t, -1, a.sight(t))
 	case editkeys.ScrollRight:
-		a.scrollHalfScreen(t, 1)
+		a.desk.ScrollHalfScreen(t, 1, a.sight(t))
 	case editkeys.FlipLineNumbers:
 		a.flipLineNumbers()
 	case editkeys.Find:
@@ -177,7 +181,7 @@ func (a *State) loadKeymap() {
 }
 
 // aboutTab is what the row of t in the buffer picker is about.
-func (a *State) aboutTab(t *Tab) *view.About {
+func (a *State) aboutTab(t *desk.Tab) *view.About {
 	if t.Path() == "" {
 		return nil
 	}
@@ -192,11 +196,11 @@ func (a *State) aboutTab(t *Tab) *view.About {
 // BufferPicker lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
 func (a *State) BufferPicker() []Effect {
-	tabs := a.tabs.Recent()
+	tabs := a.desk.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {
 		label := t.Title()
-		if t.dirty() {
+		if t.Dirty() {
 			label += " ●"
 		}
 		items[i] = palette.Item{
@@ -206,8 +210,17 @@ func (a *State) BufferPicker() []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
-		a.pushJump()
-		a.showInPane(tabs[i])
-		return a.SetFocus(FocusEditor)
+		a.desk.MarkJump(a.desk.Cur())
+		a.deskDid(a.desk.ShowHere(tabs[i]))
+		return a.SetFocus(regions.FocusEditor)
 	})
+}
+
+// wantsReleases reports whether Ctrl+D / Ctrl+U would scroll now: the Helix
+// normal or select mode in the editor, with nothing open on top (the comment
+// editor included). Text is not typed there, so losing IME input to
+// key-release reporting does no harm.
+func (a *State) wantsReleases() bool {
+	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil &&
+		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.link.Proposals().Len() == 0 && a.link.Agent().Context() == nil && !a.review().Composing()
 }

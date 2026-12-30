@@ -151,8 +151,8 @@ func TestHitTestOtherPane(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Tabs.Side() == 1 || a.ptr.capture != mouse.RegionEditor {
-		t.Errorf("pane %d, capture %v", inside(a).Tabs.Side(), a.ptr.capture)
+	if inside(a).Desk.PaneSide() == 1 || a.ptr.capture != mouse.RegionEditor {
+		t.Errorf("pane %d, capture %v", inside(a).Desk.PaneSide(), a.ptr.capture)
 	}
 }
 
@@ -204,17 +204,17 @@ func TestDoubleClickSelectsWord(t *testing.T) {
 	a := newTestApp(t, "foo.bar baz\n")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+5, l.editY // on "bar"
+	x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+5, l.editY // on "bar"
 	click := func() {
 		a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 		a.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
 	}
 	click()
-	if got := a.core.CurText().Buf.SelectedText(); got != "" {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "" {
 		t.Fatalf("a single click selected %q", got)
 	}
 	click()
-	if got := a.core.CurText().Buf.SelectedText(); got != "bar" {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "bar" {
 		t.Errorf("a double click selected %q, want %q", got, "bar")
 	}
 }
@@ -226,13 +226,13 @@ func TestDoubleClickOutsideTextSelectsNothing(t *testing.T) {
 	l := a.layout()
 	for _, c := range []struct{ x, y int }{
 		{x: l.rightX, y: l.editY}, // the gutter
-		{x: l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, y: l.editY + 5}, // below the last line
+		{x: l.rightX + core.GutterWidth(a.core.Facts().Cur.Text().Buf) + 1, y: l.editY + 5}, // below the last line
 	} {
 		for range 2 {
 			a.Update(tea.MouseClickMsg{X: c.x, Y: c.y, Button: tea.MouseLeft})
 			a.Update(tea.MouseReleaseMsg{X: c.x, Y: c.y, Button: tea.MouseLeft})
 		}
-		if got := a.core.CurText().Buf.SelectedText(); got != "" {
+		if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "" {
 			t.Errorf("(%d,%d) selected %q", c.x, c.y, got)
 		}
 	}
@@ -244,12 +244,12 @@ func TestDoubleClickBelowTheLastWordsSelectsNothing(t *testing.T) {
 	a := newTestApp(t, "foo bar")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY+5
+	x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+1, l.editY+5
 	for range 2 {
 		a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 		a.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
 	}
-	if got := a.core.CurText().Buf.SelectedText(); got != "" {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "" {
 		t.Errorf("selected %q", got)
 	}
 }
@@ -262,18 +262,18 @@ func TestMotionWithNoButtonEndsALostDrag(t *testing.T) {
 	a := newTestApp(t, "foo.bar baz\nsecond line here\nthird\n")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+5, l.editY // on "bar"
+	x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+5, l.editY // on "bar"
 	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	a.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
 	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	a.Update(tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft}) // held, not moved
-	want := a.core.CurText().Buf.SelectedText()
+	want := a.core.Facts().Cur.Text().Buf.SelectedText()
 	// the release is lost
 	a.Update(tea.MouseMotionMsg{X: x + 3, Y: y + 1})
 	if a.ptr.dragging {
 		t.Fatal("motion with no button did not end the drag")
 	}
-	if got := a.core.CurText().Buf.SelectedText(); got != want {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != want {
 		t.Errorf("selected %q after the button was up, want %q", got, want)
 	}
 }
@@ -284,11 +284,11 @@ func TestMotionWithNoButtonDragsWhereTheTerminalNeverSaysTheButton(t *testing.T)
 	a := newTestApp(t, "foo.bar baz\nsecond line here\nthird\n")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf), l.editY
+	x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf), l.editY
 	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	a.Update(tea.MouseMotionMsg{X: x + 2, Y: y})
 	a.Update(tea.MouseReleaseMsg{X: x + 2, Y: y, Button: tea.MouseLeft})
-	if got := a.core.CurText().Buf.SelectedText(); got != "foo" {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "foo" {
 		t.Errorf("selected %q, want %q", got, "foo")
 	}
 }
@@ -299,15 +299,15 @@ func TestDragGoesOnInATextGotShorter(t *testing.T) {
 	a := newTestApp(t, "a long first line\nb\nc\n")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	l := a.layout()
-	x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+12, l.editY
+	x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+12, l.editY
 	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	keys(a, "x", "d")
-	if got := a.core.CurText().Buf.Text(); got != "b\nc\n" {
+	if got := a.core.Facts().Cur.Text().Buf.Text(); got != "b\nc\n" {
 		t.Fatalf("setup: the text is %q", got)
 	}
 	a.Update(tea.MouseMotionMsg{X: x, Y: y + 1, Button: tea.MouseLeft})
 	a.render()
-	if got := a.core.CurText().Buf.SelectedText(); got != "\nc" {
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "\nc" {
 		t.Errorf("selected %q", got)
 	}
 }

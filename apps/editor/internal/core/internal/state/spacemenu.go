@@ -3,25 +3,17 @@ package state
 import (
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
-
-// KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
-// list of a place, the foot of the search window): the key and the key of its
-// translated label. Group is set on a group of the Space tree: its key waits
-// for another key instead of running something, and the guide shows it apart
-// from the leaves, as the leader guide of kisui-terminal does.
-type KeyItem struct {
-	Key   string
-	Label dict.Sentence
-	Group bool
-}
 
 // when holds the states a row of the Space tree is usable in. A row with no
 // bit is usable in any state except while the Markdown preview fills the
@@ -385,7 +377,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceRename,
 				cmd:   "rename_symbol",
 				when:  textTab,
-				run:   func(a *State) []Effect { return a.rename(a.editTab()) },
+				run:   func(a *State) []Effect { return a.rename(a.desk.Editable()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -409,7 +401,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceSymbols,
 				cmd:   "symbol_picker",
 				when:  textTab | notSingle,
-				run:   (*State).documentSymbols,
+				run:   func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -433,7 +425,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceDiagnostics,
 				cmd:   "diagnostics_picker",
 				when:  inFull | notSingle,
-				run:   (*State).diagnosticPicker,
+				run:   func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -457,7 +449,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceSignature,
 				ex:    "signature",
 				when:  textTab,
-				run:   func(a *State) []Effect { return a.signatureHelp(a.CurText(), true) },
+				run:   func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText())) },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -489,7 +481,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksNext,
 				cmd:   "goto_next_mark",
 				when:  notSingle,
-				run:   func(a *State) []Effect { return a.gotoMark(a.CurText(), 1) },
+				run:   func(a *State) []Effect { return a.stepMark(a.desk.CurText(), 1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -501,7 +493,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksPrev,
 				cmd:   "goto_prev_mark",
 				when:  notSingle,
-				run:   func(a *State) []Effect { return a.gotoMark(a.CurText(), -1) },
+				run:   func(a *State) []Effect { return a.stepMark(a.desk.CurText(), -1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -513,7 +505,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksDone,
 				cmd:   "remove_mark",
 				when:  textTab,
-				run:   (*State).removeMarkAtCursor,
+				run:   func(a *State) []Effect { return a.linkDid(a.link.RemoveMark(&a.desk)) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -525,7 +517,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksClearFile,
 				cmd:   "remove_file_marks",
 				when:  textTab,
-				run:   (*State).removeFileMarks,
+				run:   func(a *State) []Effect { return a.linkDid(a.link.RemoveFileMarks(&a.desk)) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -537,7 +529,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksList,
 				cmd:   "mark_picker",
 				when:  notSingle,
-				run:   (*State).markPicker,
+				run:   func(a *State) []Effect { return a.linkDid(a.link.PickMark(&a.desk)) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -789,7 +781,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.WindowItemClose,
 				cmd:   "wclose",
 				when:  inFull,
-				run:   func(a *State) []Effect { a.closeSplit(false); return nil },
+				run:   func(a *State) []Effect { a.deskDid(a.desk.Unsplit(false)); return nil },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -801,7 +793,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.WindowItemOnly,
 				ex:    "only",
 				when:  inFull,
-				run:   func(a *State) []Effect { a.closeSplit(true); return nil },
+				run:   func(a *State) []Effect { a.deskDid(a.desk.Unsplit(true)); return nil },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -985,17 +977,17 @@ func (a *State) usable(n *keyNode) bool {
 	if a.single && w&notSingle != 0 || a.embedded != nil && w&inField == 0 {
 		return false
 	}
-	t := a.Cur()
-	if w&textTab != 0 && (t == nil || t.Kind() != TabText) {
+	t := a.desk.Cur()
+	if w&textTab != 0 && (t == nil || t.Kind() != desk.TabText) {
 		return false
 	}
-	if w&inFull == 0 && t != nil && t.Kind() == TabText && a.FullPreview(t) {
+	if w&inFull == 0 && t != nil && t.Kind() == desk.TabText && a.desk.FullPreview(t) {
 		return false
 	}
-	if w&diffMode != 0 && !a.gd.On {
+	if w&diffMode != 0 && !a.desk.Diff().On() {
 		return false
 	}
-	if w&prShown != 0 && !a.gd.PrShown() {
+	if w&prShown != 0 && !a.desk.Diff().PrShown() {
 		return false
 	}
 	if !a.rowOK(n) {
@@ -1015,7 +1007,7 @@ func (a *State) usable(n *keyNode) bool {
 // spaceKey runs key on the level of the Space tree that waits for it, and
 // leaves the tree. What it runs acts on the file (Cur), also with the cursor on
 // the left side of a diff, except that what edits at the cursor is refused there
-// (editTab): a leaf runs, a group waits for the next key. A key that is not a usable row of the level does nothing.
+// (desk.State.Editable): a leaf runs, a group waits for the next key. A key that is not a usable row of the level does nothing.
 func (a *State) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
 	a.editKeys.LeaveSpace()
@@ -1057,8 +1049,8 @@ func (a *State) SpaceMode(keys ...string) []Effect {
 
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
-func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.editKeys.InSpaceTree() || a.pal.Open() || a.cmd.Open {
+func (a *State) SpaceMenu() (title msg.Msg, items []shape.KeyItem, ok bool) {
+	if !a.editKeys.InSpaceTree() || a.pal.Open() || a.cmd.IsOpen() {
 		return msg.S(""), nil, false
 	}
 	rows, group := a.spaceLevel()
@@ -1068,7 +1060,7 @@ func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	}
 	for i := range rows {
 		if a.usable(&rows[i]) {
-			items = append(items, KeyItem{Key: rows[i].key, Label: rows[i].label, Group: rows[i].rows != nil})
+			items = append(items, shape.KeyItem{Key: rows[i].key, Label: rows[i].label, Group: rows[i].rows != nil})
 		}
 	}
 	return title, items, true
@@ -1080,16 +1072,16 @@ func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 func (a *State) spaceTreeFocus() []Effect {
 	a.SetSide(true)
 	// The tree opens on the file being edited, also after its cursor went elsewhere.
-	if t := a.Cur(); t != nil && t.Path() != "" {
+	if t := a.desk.Cur(); t != nil && t.Path() != "" {
 		a.reveal(t.Path())
 	}
-	return a.SetFocus(FocusExplorer)
+	return a.SetFocus(regions.FocusExplorer)
 }
 
 // copySystem is Space y: copy the selection (or the character under the
 // cursor) to the system clipboard.
 func (a *State) copySystem() []Effect {
-	if t := a.sideTab(); t != nil && t.Kind() == TabText {
+	if t := a.desk.Side(); t != nil && t.Kind() == desk.TabText {
 		s, e := t.Buf.SelectionOrChar()
 		text := t.Buf.TextRange(s, e)
 		a.keepYank(t, text, s)
@@ -1102,7 +1094,7 @@ func (a *State) copySystem() []Effect {
 // pasteSystem is Space p / Space P: paste the system clipboard after or
 // before the selection.
 func (a *State) pasteSystem(after bool) []Effect {
-	t := a.editTab()
+	t := a.desk.Editable()
 	if t == nil {
 		return nil
 	}
@@ -1127,7 +1119,7 @@ func KeyTableLabels() []dict.Sentence {
 		}
 	}
 	walk(spaceTree)
-	for _, ar := range Areas() {
+	for _, ar := range regions.Areas() {
 		if t := areaTables[ar]; t.title != nil {
 			out = append(out, t.title)
 		}

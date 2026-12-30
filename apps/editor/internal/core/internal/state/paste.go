@@ -3,8 +3,10 @@ package state
 import (
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -22,26 +24,26 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 		return effs
 	}
 	switch {
-	case a.focus == FocusTerminal:
+	case a.regions.Focus() == regions.FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.out.ui.TermPaste(s)
 		return nil
-	case a.focus != FocusEditor:
+	case a.regions.Focus() != regions.FocusEditor:
 		return nil
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.pasteInEditor(t, in) })
+	return a.onSide(func(t *desk.Tab) []Effect { return a.pasteInEditor(t, in) })
 }
 
 // pasteInEditor takes a paste while the editor has the keys: it goes to the
 // text of t in insert mode.
-func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
+func (a *State) pasteInEditor(t *desk.Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
 	if t.Buf.Refuse() || a.editKeys.Mode() != editkeys.Insert {
 		return nil
 	}
-	if a.FullPreview(t) {
+	if a.desk.FullPreview(t) {
 		a.status.Info(msg.T(dict.Dict.FullPreview))
 		return nil
 	}

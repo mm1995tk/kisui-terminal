@@ -31,11 +31,11 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	lines := a.drawLines(inside(a).Tabs.All()[0], 30, 12)
+	lines := a.drawLines(inside(a).Desk.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("drawing sent the image")
 	}
-	a.sendImagePane(inside(a).Tabs.All()[0], 30, 12)
+	a.sendImagePane(inside(a).Desk.All()[0], 30, 12)
 	if len(lines) != 12 {
 		t.Fatalf("got %d lines", len(lines))
 	}
@@ -49,8 +49,8 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 		t.Errorf("transmit not queued: %q", g[:min(len(g), 60)])
 	}
 	core.ActivateTheme(core.CurTheme()) // rebuild the lines without changing the size
-	a.sendImagePane(inside(a).Tabs.All()[0], 30, 12)
-	a.drawLines(inside(a).Tabs.All()[0], 30, 12)
+	a.sendImagePane(inside(a).Desk.All()[0], 30, 12)
+	a.drawLines(inside(a).Desk.All()[0], 30, 12)
 	if g := takeGraphics(); g != "" {
 		t.Errorf("same size sent again")
 	}
@@ -65,11 +65,11 @@ func TestImageViewOfAFile(t *testing.T) {
 	path := filepath.Join(dir, "page.png")
 	writePNG(t, path, 4, 4)
 	a := mustNew(dir, path)
-	v := a.core.Cur().Image()
+	v := a.core.Facts().Cur.Tab.Image()
 	if v == nil || v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(a.drawLines(a.core.Cur(), 10, 5)); got != 5 {
+	if got := len(a.drawLines(a.core.Facts().Cur.Tab, 10, 5)); got != 5 {
 		t.Fatalf("render lines = %d", got)
 	}
 }
@@ -91,7 +91,7 @@ func TestBuildImagePane(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	p := a.core.BuildImagePane(inside(a).Tabs.All()[0], 30, 12)
+	p := a.core.BuildImagePane(inside(a).Desk.All()[0], 30, 12)
 	if p.Image == nil || a.core.BlobImage(p.Image.Blob) != v {
 		t.Fatalf("the Blob does not name the image: %+v", p.Image)
 	}
@@ -121,15 +121,15 @@ func TestBuildImagePane(t *testing.T) {
 		Cache:     nil,
 	}
 	bad := &imageView2
-	inside(a).Tabs.Add(core.NewImageTab(bad))
-	p = a.core.BuildImagePane(inside(a).Tabs.All()[1], 30, 4)
+	inside(a).Desk.Add(core.NewImageTab(bad))
+	p = a.core.BuildImagePane(inside(a).Desk.All()[1], 30, 4)
 	if p.Image != nil || !strings.Contains(p.Caption.String(), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
-	if first := strings.TrimSpace(ansi.Strip(a.drawLines(inside(a).Tabs.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {
+	if first := strings.TrimSpace(ansi.Strip(a.drawLines(inside(a).Desk.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {
 		t.Errorf("a reason that does not fit ends with %q", first)
 	}
-	lines := a.drawLines(inside(a).Tabs.All()[1], 30, 4)
+	lines := a.drawLines(inside(a).Desk.All()[1], 30, 4)
 	if len(lines) != 4 {
 		t.Fatalf("got %d lines", len(lines))
 	}

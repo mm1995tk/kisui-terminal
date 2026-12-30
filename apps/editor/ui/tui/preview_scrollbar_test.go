@@ -26,9 +26,9 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 	for _, mode := range []core.PreviewMode{core.PreviewSplit, core.PreviewFull} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
 			a := newTestApp(t, "```text\n"+strings.Repeat(strings.Repeat("long word ", 24)+"\n", 80)+"```\n")
-			tb := a.core.CurText()
+			tb := a.core.Facts().Cur.Text()
 			tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-			tb.Md.Mode = mode
+			tb.Preview().Restore(mode)
 			tb.Buf.SetCursor(7, 3, false)
 			cursor, scroll := tb.Buf.Cur, tb.Buf.ScrollRow
 			for _, width := range []int{100, 76, 120} {
@@ -36,8 +36,8 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 				a.fit()
 				l := a.layout()
 				pw := a.previewW(tb, l)
-				if tb.Md.W != pw || pw+1 != a.previewAreaW(tb, l) {
-					t.Fatalf("cached width %d, text width %d, area %d", tb.Md.W, pw, a.previewAreaW(tb, l))
+				if tb.Preview().Width() != pw || pw+1 != a.previewAreaW(tb, l) {
+					t.Fatalf("cached width %d, text width %d, area %d", tb.Preview().Width(), pw, a.previewAreaW(tb, l))
 				}
 				p := a.core.BuildPreviewPane(tb, pw, l.editH)
 				if p.Viewport.Total <= len(tb.Buf.Lines) {
@@ -91,26 +91,26 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 					point(barX, l.editY+2, mouse.WheelDown)
 				}
 				after := check()
-				if tb.Md.Top != 30 || slices.Equal(before, after) {
-					t.Fatalf("wheel did not move preview and scrollbar: top %d", tb.Md.Top)
+				if tb.Preview().Top() != 30 || slices.Equal(before, after) {
+					t.Fatalf("wheel did not move preview and scrollbar: top %d", tb.Preview().Top())
 				}
 				for _, i := range []int{p.Viewport.Rows / 2, p.Viewport.Rows - 1, 0} {
 					point(barX, l.editY+i, mouse.Left)
 					want := min(core.BarTarget(i, p.Viewport.Rows, p.Viewport.Total), p.Viewport.Total-p.Viewport.Rows)
-					if tb.Md.Top != want {
-						t.Fatalf("bar cell %d: top %d, want %d", i, tb.Md.Top, want)
+					if tb.Preview().Top() != want {
+						t.Fatalf("bar cell %d: top %d, want %d", i, tb.Preview().Top(), want)
 					}
 					check()
 				}
 				point(barX, l.editY+l.editH/2, mouse.Left)
-				top := tb.Md.Top
+				top := tb.Preview().Top()
 				point(barX-1, l.editY+2, mouse.Left)
 				point(barX, l.editY-1, mouse.Left)
 				point(barX, l.editY+l.editH, mouse.Left)
 				for i := p.Viewport.Rows; i < l.editH; i++ {
 					point(barX, l.editY+i, mouse.Left)
 				}
-				if tb.Md.Top != top {
+				if tb.Preview().Top() != top {
 					t.Fatal("click beside or outside the bar scrolled the preview")
 				}
 				check()
@@ -129,8 +129,8 @@ func TestPreviewScrollBarImages(t *testing.T) {
 				t.Fatal(err)
 			}
 			a := mustNew(dir, path)
-			tb := a.core.CurText()
-			tb.Md.Mode = mode
+			tb := a.core.Facts().Cur.Text()
+			tb.Preview().Restore(mode)
 			loadImages(a, a.core.SyncPreview())
 			for _, width := range []int{100, 76, 120} {
 				a.Update(tea.WindowSizeMsg{Width: width, Height: 30})
@@ -167,7 +167,7 @@ func TestPreviewScrollBarSmallArea(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# text\n\n> quoted\n")
 	for _, w := range []int{0, 1, 2, 20} {
 		for _, h := range []int{0, 1, 2, 3, 4, 20} {
-			rows := a.renderPreview(inside(a).Tabs.All()[0], w, h)
+			rows := a.renderPreview(inside(a).Desk.All()[0], w, h)
 			if len(rows) != h {
 				t.Fatalf("area %dx%d: %d rows", w, h, len(rows))
 			}
@@ -185,9 +185,9 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 		for _, emoji := range []string{"❤️", "👩‍💻", "🇯🇵", "é"} {
 			t.Run(fmt.Sprintf("%d/%s", mode, emoji), func(t *testing.T) {
 				a := newTestApp(t, "")
-				tb := a.core.CurText()
+				tb := a.core.Facts().Cur.Text()
 				tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-				tb.Md.Mode = mode
+				tb.Preview().Restore(mode)
 				a.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
 				a.fit()
 				l := a.layout()
@@ -232,7 +232,7 @@ func TestPreviewScrollBarWrapsTabAtRightEdge(t *testing.T) {
 	const width = 60
 	prefix := strings.Repeat("x", width-3)
 	a := previewApp(t, t.TempDir(), prefix+"\tZ")
-	rows := a.renderPreview(inside(a).Tabs.All()[0], width+1, 4)
+	rows := a.renderPreview(inside(a).Desk.All()[0], width+1, 4)
 	bar := scrollBar(2, 0, 2)
 	for i, want := range []string{prefix, "Z"} {
 		row := ansi.Strip(strings.TrimSuffix(rows[i], bar[i]))
@@ -246,9 +246,9 @@ func TestPreviewBottomMarginInBothLayouts(t *testing.T) {
 	for _, mode := range []core.PreviewMode{core.PreviewSplit, core.PreviewFull} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
 			a := newTestApp(t, "```text\n"+strings.Repeat("body\n", 50)+"```")
-			tb := a.core.CurText()
+			tb := a.core.Facts().Cur.Text()
 			tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-			tb.Md.Mode = mode
+			tb.Preview().Restore(mode)
 			tb.Buf.Cur.Row = 0
 			for _, size := range [][2]int{{100, 30}, {76, 12}, {120, 8}, {100, 30}} {
 				a.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -286,9 +286,9 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 		for _, height := range []int{11, 12} {
 			t.Run(fmt.Sprintf("mode_%d/height_%d", mode, height), func(t *testing.T) {
 				a := newTestApp(t, "```text\n"+strings.Repeat("body\n", 12)+"```")
-				tb := a.core.CurText()
+				tb := a.core.Facts().Cur.Text()
 				tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
-				tb.Md.Mode = mode
+				tb.Preview().Restore(mode)
 				tb.Buf.Cur.Row = 0
 				a.areas.showTerm = true
 				a.Update(tea.WindowSizeMsg{Width: 100, Height: height})

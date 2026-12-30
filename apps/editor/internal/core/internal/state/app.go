@@ -5,27 +5,22 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -36,53 +31,40 @@ import (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type State struct {
-	sizes  Sizes  // the sizes the UI last gave (SetSizes)
-	layout Layout // the regions the UI last said it shows (SetLayout)
-	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
-	keyHelp Area
+	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
 	cfg      *config.Config
-	releases bool // the terminal reports key releases (the ReleasesReported input)
-	restarts bool // the UI can start the editor again (the RestartReported input)
-	focus    Focus
+	releases bool           // the terminal reports key releases (the ReleasesReported input)
+	restarts bool           // the UI can start the editor again (the RestartReported input)
 	explorer *explorer.Tree // the file tree (explorer.go)
 	out      outside        // what it reaches outside itself (outside.go)
 	shared   *Shared        // what the process has one of (open files, the build)
 	pal      *Palette
 	search   *search.Panel
-	tabs     panes.State[*Tab] // the open files, and what the one or two panes show (tabs.go, window.go)
-	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
-	repo     worktree.Repo     // the git repository Root is in
-	gd       gitdiff.State
-	confirm  *YesNo      // a y/n question on the status line
-	trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
+	desk     desk.State                 // the open files, what the one or two panes show of them, and diff mode (desk.go)
+	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
+	trust    trust.State                // whether the folder is trusted, and the questions about it (trust.go)
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
-	cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
-	find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
+	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
+	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
-	yanks   yanks.History // the texts that were yanked (yanks.go)
-	lspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
-	snip    snippet.State // the snippet of a completion being filled in
-	agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
-	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
-	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (fitCursor)
+	yanks  yanks.History  // the texts that were yanked (yanks.go)
+	lang   language.State // the language servers, and what is shown of them (language.go)
+	snip   snippet.State  // the snippet of a completion being filled in
+	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
-	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
-	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
+	link  agentlink.State // the coding agents: what they show, the changes they ask to make, and the IDE connection (agent.go)
+	pulls pullreq.State   // the branch checked out, the pull request compared with and its review (pullreq.go)
 
 	status   statusline.State // the message of the status line
-	leaving  *YesNo           // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
-	closing  closeAsk         // what else auto-save waits for before unsaved changes are lost (quit.go)
-	follow   bool             // scroll to the cursor on next render
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	commands []Command
-	previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -97,10 +79,9 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.marks() // the marks of agents kept for the folder (mark.go)
-	a.repo = worktree.Read(abs)
+	a.link.ReadMarks()
 	if file != "" && a.OpenFile(file) {
-		a.focus = FocusEditor
+		a.regions.SetFocus(regions.FocusEditor)
 	}
 	a.trust.AskIfRestricted()
 	a.finishStart()
@@ -113,11 +94,11 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 // focus, and there are no commands (the command palette is not reachable in
 // this mode; with no commands, it cannot open the views single-file mode
 // leaves out even if it were).
-func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
+func startView(root string, single bool) (*explorer.Tree, regions.Focus, []Command) {
 	if single {
-		return explorer.Unread(root), FocusEditor, nil
+		return explorer.Unread(root), regions.FocusEditor, nil
 	}
-	return explorer.New(root), FocusExplorer, defaultCommands()
+	return explorer.New(root), regions.FocusExplorer, defaultCommands()
 }
 
 // build is what New and NewSingle share: the trust of the folder root, the
@@ -135,76 +116,43 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		return nil, err
 	}
 	prhost.UseSettings(cfg, o)
+	repo := worktree.Repo{Top: "", Branch: ""} // single-file mode asks nothing of git
+	if !single {
+		repo = worktree.Read(root)
+	}
 	tree, focus, commands := startView(root, single)
 	tree.UseIcons(cfg.Editor.FileIcons)
 	core := State{
 		root:     root,
-		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
+		trust:    folder,
 		cfg:      cfg,
 		explorer: tree,
 		shared:   sh,
 		pal:      newPalette(),
 		search:   search.NewPanel(cfg.Search),
-		focus:    focus,
-		gd:       gitdiff.NewState(),
+		regions:  regions.Start(focus),
 		embedded: nil,
 		single:   single,
 		out: outside{
 			ui:  portOrNop(p),
-			lsp: lsp.NewManager(cfg, root),
-			ide: ideLink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 			app: nil,
 		},
 		find:     find.New(),
-		cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
+		cmd:      cmdline.New(),
 		commands: commands,
-		sizes: Sizes{
-			ScreenW:      0,
-			ScreenH:      0,
-			EditRows:     0,
-			EditorCols:   0,
-			TextCols:     0,
-			DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
-		},
-		layout: Layout{
-			SideShown:     false,
-			TermShown:     false,
-			ExplorerShare: 0,
-			ResizeMode:    false,
-			TermInPane:    false,
-		},
-		keyHelp:   0,
-		releases:  false,
-		restarts:  false,
-		tabs:      panes.State[*Tab]{},
-		jumps:     jumplist.List{},
-		repo:      worktree.Repo{Top: "", Branch: ""},
-		confirm:   nil,
-		review:    review.NewState(),
-		editKeys:  editkeys.State{},
-		yanks:     yanks.History{},
-		lspUI:     lspui.NewState(),
-		snip:      snippet.State{},
-		agent:     agent.State{},
-		copied:    titleCopied{path: "", seq: 0},
-		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
-		proposals: proposal.State{},
-		status:    statusline.State{},
-		leaving:   nil,
-		closing:   closeAsk{refused: msg.S(""), window: false, left: false},
-		follow:    false,
-		lineFlip:  false,
-		previews: markdown.State{
-			Mermaid: nil,
-			Images:  nil,
-			Gen:     0,
-			Sel: markdown.Sel{
-				On:       false,
-				Dragging: false,
-				A:        markdown.TextPos{Row: 0, Col: 0},
-				B:        markdown.TextPos{Row: 0, Col: 0},
-			},
-		},
+		releases: false,
+		restarts: false,
+		desk:     desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
+		pulls:    pullreq.New(root, repo),
+		editKeys: editkeys.State{},
+		yanks:    yanks.History{},
+		lang:     language.New(cfg, root),
+		snip:     snippet.State{},
+		copied:   titleCopied{path: "", seq: 0},
+		link:     agentlink.New(root, single, sh.Build.Config),
+		status:   statusline.State{},
+		ask:      ask.State[func() []Effect]{},
+		lineFlip: false,
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {
@@ -222,12 +170,8 @@ func (a *State) finishStart() {
 
 // Close stops language servers; call after the program exits.
 func (a *State) Close() {
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText {
-			t.Buf.Release()
-		}
-	}
-	a.out.lsp.StopAll()
+	a.desk.Leave()
+	a.lang.Stop()
 	extcmd.Restrict(a.root, extcmd.Off)
 }
 

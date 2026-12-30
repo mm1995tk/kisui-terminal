@@ -12,15 +12,15 @@ import (
 
 func TestHalfPageCentersCursorWithoutKeyReleases(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	keys(a, "1", "0", "0", "g")
 	mid := a.layout().editH / 2
 	for _, k := range []core.Key{ctrlD, ctrlD, ctrlU} {
 		row := b.Cur.Row
 		a.Update(k)
 		a.render()
-		if got := abs(b.Cur.Row - row); got != a.core.PageSize()/2 {
-			t.Fatalf("%v moved %d lines, want %d", k, got, a.core.PageSize()/2)
+		if got := abs(b.Cur.Row - row); got != (inside(a).Regions.Sizes().EditRows-2)/2 {
+			t.Fatalf("%v moved %d lines, want %d", k, got, (inside(a).Regions.Sizes().EditRows-2)/2)
 		}
 		if got := b.Cur.Row - b.ScrollRow; got != mid {
 			t.Fatalf("%v: cursor at screen row %d, want %d", k, got, mid)
@@ -30,7 +30,7 @@ func TestHalfPageCentersCursorWithoutKeyReleases(t *testing.T) {
 
 func TestHalfPageScrollsWhileHeld(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	keys(a, "1", "0", "0", "g")
 	a.render()
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
@@ -87,7 +87,7 @@ func TestKeyReleasesOnlyInNormalMode(t *testing.T) {
 
 func TestScrollKeepCursorHalfPage(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	keys(a, "1", "0", "0", "g")
 	a.render()
 	// Put the cursor near the bottom of the screen (below the margin) so a
@@ -96,7 +96,7 @@ func TestScrollKeepCursorHalfPage(t *testing.T) {
 	row, scroll := b.Cur.Row, b.ScrollRow
 	a.Update(ctrlAltD)
 	a.render()
-	if b.Cur.Row != row || b.ScrollRow != scroll+a.core.PageSize()/2 {
+	if b.Cur.Row != row || b.ScrollRow != scroll+(inside(a).Regions.Sizes().EditRows-2)/2 {
 		t.Fatalf("cursor row %d (was %d), scroll %d (was %d)", b.Cur.Row, row, b.ScrollRow, scroll)
 	}
 	// Keep going: the cursor is pushed along the top edge.
@@ -115,7 +115,7 @@ func TestScrollKeepCursorHalfPage(t *testing.T) {
 
 func TestScrollKeepCursorWhileHeld(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	keys(a, "1", "0", "0", "g")
 	a.render()
 	b.ScrollRow = b.Cur.Row - a.layout().editH/2
@@ -164,7 +164,7 @@ func TestScrollKeepCursorWhileHeld(t *testing.T) {
 
 func TestScrollKeepCursorStopsAtEnds(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	a.render()
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	a.Update(ctrlAltD)
@@ -185,7 +185,7 @@ func TestScrollKeepCursorStopsAtEnds(t *testing.T) {
 
 func TestHalfPageStopsAtEndOfFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\n")
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	a.Update(tea.KeyboardEnhancementsMsg{Flags: ansi.KittyReportEventTypes})
 	a.Update(ctrlD)
 	for range 10 {

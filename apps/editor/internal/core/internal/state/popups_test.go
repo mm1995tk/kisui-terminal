@@ -14,19 +14,23 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // popupRoom is a room with space for the popups that hang in the text.
-func popupRoom() Room {
+func popupRoom() frame.Room {
 	r := testRoom(false)
 	r.Main.Rows = 26
 	return r
@@ -87,7 +91,7 @@ func popupCore(t *testing.T) *State {
 	}
 	a, _ := newTestCore(t, dir, file, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	return a
 }
@@ -99,7 +103,7 @@ const nasty = "あ\x1b[31m\x07b"
 // some.
 func openers() map[view.PopupName]func(a *State) {
 	complete := func(a *State) {
-		b := a.CurText().Buf
+		b := a.desk.CurText().Buf
 		b.Cur = buffer.Pos{Row: 0, Col: 3}
 		items := []lspdata.CompletionItem{}
 		for _, l := range []string{"one", "one" + nasty} {
@@ -107,22 +111,22 @@ func openers() map[view.PopupName]func(a *State) {
 				Label: l, Detail: nasty, Kind: 3, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 			})
 		}
-		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
+		a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.find.Input().SetValue("tw") },
+		view.PopupFind: func(a *State) { a.OpenFind(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
 		view.PopupPoint: func(a *State) {
-			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
+			if r, _ := pointCall(a, a.desk.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
 			}
 		},
 		view.PopupCompletion: complete,
 		view.PopupHover: func(a *State) {
-			a.lspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
+			a.lang.Popups().Hover().Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
 		},
 		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
-			a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+			a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 		},
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
@@ -136,14 +140,14 @@ func openers() map[view.PopupName]func(a *State) {
 			a.fitSearch()
 		},
 		view.PopupContext: func(a *State) {
-			a.agent.OfferContext("a.txt:1\n\tx" + nasty + "\n")
+			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
 		},
 		view.PopupProposal: func(a *State) {
-			a.proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
+			a.link.Proposals().Add("x", a.desk.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
 		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
-			a.SetFocus(FocusExplorer)
+			a.SetFocus(regions.FocusExplorer)
 			a.HandleKey(textKey("?"))
 		},
 		view.PopupTrust: func(a *State) {
@@ -154,18 +158,17 @@ func openers() map[view.PopupName]func(a *State) {
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
-			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}
-			a.confirm = &yesNo
+			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
-			a.review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+			a.review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
 		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,
 			}
-			a.ShowCard(&thread, a.CurText().Path(), false)
+			a.ShowCard(&thread, a.desk.CurText().Path(), false)
 		},
 	}
 }
@@ -240,7 +243,7 @@ func TestPopupsFromTheBottom(t *testing.T) {
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	a.confirm = nil
+	a.ask.Answer("n")
 	want = []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust}
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("without a question: got %v, want %v", got, want)
@@ -253,12 +256,12 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	a := popupCore(t)
 	open := openers()
 	open[view.PopupSignature](a)
-	cur := a.CursorAt(a.CurText())
+	cur := a.CursorAt(a.desk.CurText())
 	cur.Above = true
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
 	}
-	a.lspUI.Hover.Show("text", nil)
+	a.lang.Popups().Hover().Show("text", nil)
 	if got := popupNames(a); !slices.Equal(got, []view.PopupName{view.PopupHover}) {
 		t.Errorf("a hover and a signature: %v", got)
 	}
@@ -275,7 +278,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 func TestSignaturePopupMarksTheParameter(t *testing.T) {
 	a := popupCore(t)
 	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
 	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
@@ -288,12 +291,12 @@ func TestSignaturePopupMarksTheParameter(t *testing.T) {
 func TestHoverPopup(t *testing.T) {
 	a := popupCore(t)
 	long := "```go\nfunc f()\n```\n---\n" + strings.Repeat("line\n\n", 30)
-	a.lspUI.Hover.Show(long, nil)
+	a.lang.Popups().Hover().Show(long, nil)
 	pos := buffer.Pos{Row: 2, Col: 3}
-	a.lspUI.Hover.At = &pos
+	*lspui.HoverPartsForTest(a.lang.Popups()).At = &pos
 	p := popupNamed(t, a, view.PopupHover)
 	text := popupText(t, p)
-	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
+	if p.At != (view.AtText{ID: a.desk.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
 		t.Errorf("popup = %+v", p)
 	}
 	if len(text.Lines) != text.View.Rows || text.View.Total <= text.View.Rows {
@@ -301,26 +304,26 @@ func TestHoverPopup(t *testing.T) {
 	}
 	link := func(ss []style.Span) string { return ss[0].Link }
 	head := text.Lines[0]
-	if link(head.Spans) != view.ActionPrefix+PressHoverSection+"0" || link(head.Right) != view.ActionPrefix+PressHoverCopy+"0" || !head.Spans[1].Bold {
+	if link(head.Spans) != view.ActionPrefix+shape.PressHoverSection+"0" || link(head.Right) != view.ActionPrefix+shape.PressHoverCopy+"0" || !head.Spans[1].Bold {
 		t.Errorf("first heading = %+v", head)
 	}
 	if second := text.Lines[3]; !text.Lines[2].Rule || len(second.Right) != 1 || second.Spans[1].Bold {
 		t.Errorf("rule and second heading = %+v", text.Lines[2:4])
 	}
-	a.Press(PressHoverSection + "1")
-	if a.lspUI.Hover.Focus() != 1 {
-		t.Errorf("the button of a heading left section %d the current one", a.lspUI.Hover.Focus())
+	a.Press(shape.PressHoverSection + "1")
+	if a.lang.Popups().Hover().Focus() != 1 {
+		t.Errorf("the button of a heading left section %d the current one", a.lang.Popups().Hover().Focus())
 	}
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], buffer.Pos{Row: 0, Col: 0}
 	if at, ok := popupNamed(t, a, view.PopupHover).At.(view.AtText); !ok || at.Row != 0 {
 		t.Errorf("the file got shorter: %+v", at)
 	}
-	a.lspUI.Hover.At = nil
-	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.CurText()) {
+	*lspui.HoverPartsForTest(a.lang.Popups()).At = nil
+	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.desk.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
-	a.lspUI.Hover.ToggleZoom()
+	a.lang.Popups().Hover().ToggleZoom()
 	if at := popupNamed(t, a, view.PopupHover).At; at != (view.AtPlace{Place: view.PlaceMiddle}) {
 		t.Errorf("zoomed: %+v", at)
 	}
@@ -368,7 +371,7 @@ func TestSpaceMenuPopup(t *testing.T) {
 		t.Fatalf("list = %+v", list)
 	}
 	for i, it := range list.Items {
-		if it.Key != KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label(dict.Current()) {
+		if it.Key != shape.KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label(dict.Current()) {
 			t.Errorf("item %d = %+v, want %+v", i, it, items[i])
 		}
 	}
@@ -378,8 +381,8 @@ func TestSpaceMenuPopup(t *testing.T) {
 // the text they are in.
 func TestProposalPopup(t *testing.T) {
 	a := popupCore(t)
-	a.proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
-	a.proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
+	a.link.Proposals().Add("x", a.desk.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
+	a.link.Proposals().Add("y", a.desk.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
 	if p.Title != dict.Current().ProposalTitle("a.txt") || p.More != dict.Current().ProposalWaiting(1) {
 		t.Errorf("title = %q", p.Title)
@@ -438,80 +441,11 @@ func TestSearchPopup(t *testing.T) {
 	}
 }
 
-// A search can match where there is no character, as "^" does: a span with no
-// text says where.
-func TestHitSpans(t *testing.T) {
-	line := []rune("\ta b")
-	got := func(hits [][2]int, from, to int) string {
-		out := ""
-		for _, s := range hitSpans(line, nil, hits, from, to) {
-			switch {
-			case s.Bg == style.StyleMatch:
-				out += "[" + s.Text + "]"
-			case s.Text == "":
-				out += "|" // between two hits that touch
-			default:
-				out += s.Text
-			}
-		}
-		return out
-	}
-	for _, c := range []struct {
-		hits [][2]int
-		from int
-		want string
-	}{
-		{hits: nil, from: 0, want: " a b"},
-		{hits: [][2]int{{1, 2}, {3, 4}}, from: 1, want: "[a] [b]"},
-		{hits: [][2]int{{0, 0}}, from: 0, want: "[] a b"},
-		{hits: [][2]int{{4, 4}}, from: 1, want: "a b[]"},
-		{hits: [][2]int{{1, 2}, {2, 4}}, from: 0, want: " [a]|[ b]"},
-		{hits: [][2]int{{2, 9}, {9, 12}}, from: 0, want: " a[ b]"},
-		{hits: [][2]int{{8, 9}, {9, 9}}, from: 0, want: " a b"},
-	} {
-		if g := got(c.hits, c.from, len(line)); g != c.want {
-			t.Errorf("%v from %d: %q, want %q", c.hits, c.from, g, c.want)
-		}
-	}
-	if g, want := got([][2]int{{0, 1}, {2, 4}, {4, 4}}, 1, 3), "a[ ]"; g != want {
-		t.Errorf("a part of the line: %q, want %q", g, want)
-	}
-}
-
-// Of a long line the list has the part around its first match, which is what a row has
-// room for, and making it does not take longer for each match.
-func TestSearchPopupWithALongLine(t *testing.T) {
-	a := popupCore(t)
-	openers()[view.PopupSearch](a)
-	const n, first = 200_000, 50_000
-	line := []rune(strings.Repeat("b", first) + strings.Repeat("a", n-first))
-	var spans [][2]int
-	for i := first; i < n; i++ {
-		spans = append(spans, [2]int{i, i + 1})
-	}
-	hit := *a.search.Res().Hits[0]
-	hit.Line, hit.Spans = string(line), spans
-	a.search.Res().Hits[0] = &hit
-
-	start := time.Now()
-	detail := a.searchHits().Items[0].Detail
-	marked := hitSpans(line, nil, spans, 0, n)
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("it took %v", took)
-	}
-	if text := spansText(detail); text != strings.Repeat("b", hitRoom)+strings.Repeat("a", hitRoom) || detail[1].Bg != style.StyleMatch {
-		t.Errorf("the list has %d characters of the line", len(text))
-	}
-	if got, want := len(marked), 1+2*len(spans)-1; got != want { // a space between two matches
-		t.Errorf("%d spans, want %d", got, want)
-	}
-}
-
 func TestContextPopupScrolls(t *testing.T) {
 	a := popupCore(t)
-	a.agent.OfferContext(strings.Repeat("line\n", 200))
-	a.agent.Context().Scroll = 1000
-	a.fitContext()
+	a.link.Agent().OfferContext(strings.Repeat("line\n", 200))
+	a.link.Agent().Context().Scroll = 1000
+	a.link.Fit(a.regions.Sizes().PopupH())
 	text := popupText(t, popupNamed(t, a, view.PopupContext))
 	if vw := text.View; vw.Total != 200 || vw.Top != 200-vw.Rows || len(text.Lines) != vw.Rows || text.Lines[0].No != vw.Top {
 		t.Errorf("view = %+v, %d lines", text.View, len(text.Lines))
@@ -525,7 +459,7 @@ func TestComposerPopup(t *testing.T) {
 	r := popupRoom()
 	a.fitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
-	if f.Rows != a.review.Composer().Ta.Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+	if f.Rows != a.review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
 	}
 	for rows, preview := range map[int]bool{9: false, 30: true} {
@@ -542,7 +476,7 @@ func TestComposerPopup(t *testing.T) {
 func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupComposer](a)
-	s := a.sizes
+	s := a.regions.Sizes()
 	s.PopupPadCols = 6
 	a.SetSizes(s)
 	r := popupRoom()
@@ -563,13 +497,13 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 func TestPopupsHaveTheirParts(t *testing.T) {
 	a := popupCore(t)
 	long := strings.Repeat("word ", 60)
-	a.lspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
+	a.lang.Popups().Hover().Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
 	p := popupNamed(t, a, view.PopupHover)
 	if len(p.Keys) != 4 || len(p.Sections) != 2 {
 		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
 	}
 	sig, doc := p.Sections[0], p.Sections[1]
-	if !sig.Current || doc.Current || doc.Copy != PressHoverCopy+"1" || doc.Focus != PressHoverSection+"1" {
+	if !sig.Current || doc.Current || doc.Copy != shape.PressHoverCopy+"1" || doc.Focus != shape.PressHoverSection+"1" {
 		t.Errorf("sections = %+v", p.Sections)
 	}
 	if len(sig.Blocks) != 1 || !sig.Blocks[0].Code || len(sig.Blocks[0].Lines) != 2 {

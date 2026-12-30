@@ -245,7 +245,7 @@ func TestSymbolsOfAFile(t *testing.T) {
 // Typing asks the server once it rests, and an answer to what was typed before
 // changes nothing.
 func TestProjectSymbolsFollowTyping(t *testing.T) {
-	p := &closed().Symbols
+	p := &closed().symbols
 	p.Open()
 	first := p.Typed()[0].(SymbolsTyped)
 	second := p.Typed()[0].(SymbolsTyped)

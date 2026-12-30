@@ -22,15 +22,15 @@ const (
 
 // Preview is the Markdown preview of one buffer.
 type Preview struct {
-	Mode  PreviewMode
+	mode  PreviewMode
 	cache *Doc
-	W     int // the width cache was rendered at
+	w     int // the width cache was rendered at
 	ver   int
 	gen   int
 	// where the preview is scrolled to (a row of the rendered document), and
 	// the cursor position it was made for: a cursor that moved takes the preview
 	// along, the wheel moves it alone.
-	Top int
+	top int
 	cur buffer.Pos
 	// the <details> of the preview opened or closed with a click, by their ID
 	// (DetailsRow); the others are as written
@@ -44,6 +44,24 @@ type Preview struct {
 	scanImages []string
 }
 
+// NewPreview is a preview that is not shown.
+func NewPreview() Preview {
+	return Preview{
+		mode:        PreviewOff,
+		cache:       nil,
+		w:           0,
+		ver:         0,
+		gen:         0,
+		top:         0,
+		cur:         buffer.Pos{Row: 0, Col: 0},
+		detailsOpen: nil,
+		scanned:     false,
+		scanVer:     0,
+		scanBlocks:  nil,
+		scanImages:  nil,
+	}
+}
+
 // Shown is a preview as the screen shows it: that of the buffer Buf, Width columns
 // of text wide, made with Kit.
 type Shown struct {
@@ -53,10 +71,19 @@ type Shown struct {
 	Kit   Kit
 }
 
+// Mode is how the preview is shown.
+func (p *Preview) Mode() PreviewMode { return p.mode }
+
+// Top is the row of the rendered document the preview is scrolled to.
+func (p *Preview) Top() int { return p.top }
+
+// Width is the width it was last made for.
+func (p *Preview) Width() int { return p.w }
+
 // Next cycles off → beside the buffer → full width → off.
 func (p *Preview) Next() {
-	p.Mode = (p.Mode + 1) % (PreviewFull + 1)
-	if p.Mode == PreviewOff {
+	p.mode = (p.mode + 1) % (PreviewFull + 1)
+	if p.mode == PreviewOff {
 		p.detailsOpen, p.cache = nil, nil // a <details> opened in the preview is closed again
 	}
 	p.scanned = false
@@ -64,22 +91,22 @@ func (p *Preview) Next() {
 
 // ShowText puts a preview that hides the buffer beside it.
 func (p *Preview) ShowText() {
-	if p.Mode == PreviewFull {
-		p.Mode, p.scanned = PreviewSplit, false
+	if p.mode == PreviewFull {
+		p.mode, p.scanned = PreviewSplit, false
 	}
 }
 
 // Restore shows the preview in mode, as it was when the editor was left.
-func (p *Preview) Restore(mode PreviewMode) { p.Mode = mode }
+func (p *Preview) Restore(mode PreviewMode) { p.mode = mode }
 
 // ScrollTo puts row row of the rendered document at the top, and leaves the cursor
 // of the buffer where it is.
-func (p *Preview) ScrollTo(row int) { p.Top = max(0, row) }
+func (p *Preview) ScrollTo(row int) { p.top = max(0, row) }
 
 // Scroll moves the preview by rows of the rendered document, and leaves the
 // cursor of the buffer where it is.
 func (p *Preview) Scroll(rows int) {
-	p.Top = max(0, p.Top+rows) // Window clamps it to the end
+	p.top = max(0, p.top+rows) // Window clamps it to the end
 }
 
 // Diagrams returns the mermaid fences of b, the buffer of the preview.
@@ -106,7 +133,7 @@ func (p *Preview) scan(b *buffer.Buffer) {
 // fresh reports whether the document cached in v is the one rendered at its
 // width as the buffer and the images are now.
 func (s *State) fresh(v Shown) bool {
-	return v.cache != nil && v.W == v.Width && v.ver == v.Buf.Version && v.gen == s.Gen
+	return v.cache != nil && v.w == v.Width && v.ver == v.Buf.Version && v.gen == s.gen
 }
 
 // render renders the document of v.
@@ -153,7 +180,7 @@ func (s *State) Fit(v Shown) {
 	}
 	doc := s.render(v)
 	v.cache = &doc
-	v.W, v.ver, v.gen = v.Width, v.Buf.Version, s.Gen
+	v.w, v.ver, v.gen = v.Width, v.Buf.Version, s.gen
 }
 
 // Window is the part of the document of v in view on a preview h rows high, and
@@ -177,11 +204,11 @@ func (s *State) Window(v Shown, h int) (PreviewInfo, int) {
 				top = v.Buf.Cur.Row * span / (len(v.Buf.Lines) - 1)
 			}
 		} else {
-			top = v.Top
+			top = v.top
 		}
 		top = max(0, min(top, span))
 	}
-	v.Top, v.cur = top, v.Buf.Cur
+	v.top, v.cur = top, v.Buf.Cur
 	info := doc.part(top, min(len(all), top+rows))
 	info.Top = top
 	return info, rows
@@ -236,7 +263,7 @@ func (s *State) toggleDetails(v Shown, id int) {
 	}
 	v.detailsOpen[id] = !open
 	s.DropSel()
-	s.Gen++ // the preview is made again
+	s.gen++ // the preview is made again
 }
 
 // detailsDefaults is how each <details> of the document is written, by its ID:

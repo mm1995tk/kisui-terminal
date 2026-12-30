@@ -43,7 +43,7 @@ func (s *Session) forget() {
 // window nothing is said to it, and what is to be said waits.
 func (s *Session) frame() []byte {
 	var out []byte
-	if on := s.core.Unsaved(); on != s.unsaved {
+	if on := s.core.Facts().Unsaved; on != s.unsaved {
 		s.unsaved = on
 		out = s.host.Unsaved(on)
 	}
@@ -54,7 +54,7 @@ func (s *Session) frame() []byte {
 	if !s.attached {
 		return out
 	}
-	if s.core.IsField() {
+	if s.core.Facts().Field {
 		s.tellField()
 	}
 	f := framer{s: s, out: out, seen: map[string]bool{}, ids: map[string]string{}, after: nil}
@@ -81,9 +81,10 @@ func (s *Session) fit() core.Room {
 	c := s.core
 	room, side := s.measure()
 	c.Fit(room)
-	s.holdRows(c.Cur(), side, &room.Main)
+	f := c.Facts()
+	s.holdRows(f.Cur.Tab, side, &room.Main)
 	if room.Split {
-		s.holdRows(c.OtherTab(), 1-side, &room.Other)
+		s.holdRows(f.Other.Tab, 1-side, &room.Other)
 	}
 	return room
 }
@@ -93,22 +94,23 @@ func (s *Session) fit() core.Room {
 // focus to a pane of another width, and is on the text as the window shows it.
 func (s *Session) measure() (room core.Room, side int) {
 	c := s.core
+	f := c.Facts()
 	cols := s.size.Main.Cols
 	first := cols
-	split := c.SplitWanted() && cols >= core.MinSplitW
+	split := f.Split && cols >= core.MinSplitW
 	s.split = split
 	if split {
 		first = part(cols-1, s.share(core.BorderPanes))
 	}
 	widths := [2]int{first, cols - 1 - first}
 	if split {
-		side = c.PaneSide()
+		side = f.Side
 	}
 	var other core.PaneRoom
 	if split {
-		other = s.paneRoom(c.OtherTab(), widths[1-side])
+		other = s.paneRoom(f.Other.Tab, widths[1-side])
 	}
-	room = core.Room{Main: s.paneRoom(c.Cur(), widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
+	room = core.Room{Main: s.paneRoom(f.Cur.Tab, widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
 	c.SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
 		PopupPad: popupPad, PopupPadCols: popupPadCols,
@@ -143,15 +145,15 @@ func (s *Session) paneRoom(t *core.Tab, w int) core.PaneRoom {
 	switch {
 	case !t.IsText():
 		cols = w
-	case s.core.DiffFileOf(t) != nil:
-		if s.core.DiffSplit(t) {
+	case s.core.Facts().Of(t).Diff != nil:
+		if s.core.Facts().Of(t).Split {
 			leftW = part(max(0, w-2), s.share(core.BorderDiff))
 			rightX, rightW = leftW+1, max(0, w-2-leftW)
 		}
 		cols = rightW
-	case t.Md.Mode == core.PreviewFull:
+	case t.Preview().Mode() == core.PreviewFull:
 		cols, preview = 0, bar
-	case t.Md.Mode == core.PreviewSplit:
+	case t.Preview().Mode() == core.PreviewSplit:
 		left := part(bar, s.share(core.BorderPreview))
 		cols, preview = max(0, left-1), max(0, w-left-2)
 	}
@@ -300,8 +302,8 @@ func (f *framer) draw(room core.Room) {
 }
 
 func titleOf(c *core.State) schema.TitleMsg {
-	folder := core.VisibleText(filepath.Base(c.Root()))
-	t := c.TitleOf(c.Cur())
+	folder := core.VisibleText(filepath.Base(c.Facts().Root))
+	t := c.TitleOf(c.Facts().Cur.Tab)
 	if t == nil {
 		return schema.TitleMsg{T: "title", Path: "", Dirty: false, Folder: folder}
 	}
@@ -320,16 +322,16 @@ func (f *framer) panes(v core.View) any {
 	c := f.s.core
 	if v, ok := v.(core.Split); ok && v.Border == core.BorderPanes {
 		at := func(side int) place {
-			if side == c.PaneSide() {
-				return place{side: side, tab: c.Cur(), focus: true}
+			if side == c.Facts().Side {
+				return place{side: side, tab: c.Facts().Cur.Tab, focus: true}
 			}
-			return place{side: side, tab: c.OtherTab(), focus: false}
+			return place{side: side, tab: c.Facts().Other.Tab, focus: false}
 		}
 		return schema.SplitView{
 			Kind: "split", Head: nil, Border: v.Border, Down: false, First: f.shape(v.First, at(0)), Second: f.shape(v.Second, at(1)), Active: v.Active,
 		}
 	}
-	return f.shape(v, place{side: 0, tab: c.Cur(), focus: true})
+	return f.shape(v, place{side: 0, tab: c.Facts().Cur.Tab, focus: true})
 }
 
 // shape is v, a part of the pane at.

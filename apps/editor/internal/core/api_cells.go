@@ -25,3 +25,6 @@ func VisibleRune(r rune) rune { return cells.VisibleRune(r) }
 
 // OverlayCells draws box lines over base lines starting at (x, y).
 func OverlayCells(base, box []string, x, y int) []string { return cells.Overlay(base, box, x, y) }
+
+// FirstLine is s up to its first line break.
+func FirstLine(s string) string { return cells.FirstLine(s) }

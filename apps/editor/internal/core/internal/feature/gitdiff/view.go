@@ -50,27 +50,27 @@ type inlinePair struct {
 
 // View caches the comparison of one tab's buffer with its base.
 type View struct {
-	Rev   string
-	Path  string // base path
-	Old   []string
-	Lexer chroma.Lexer
+	rev   string
+	path  string // base path
+	old   []string
+	lexer chroma.Lexer
 
-	Single  bool // a new file shown in one pane, with no line marked
+	single  bool // a new file shown in one pane, with no line marked
 	ver     int
-	Split   bool
+	split   bool
 	marks   int         // the generation of the marks the note rows were placed with
 	bubble  hang.Bubble // the room for the bubble of the pointing the rows have
 	valid   bool
-	Rows    []Row
+	rows    []Row
 	newIdx  []int  // display row of every buffer line
 	oldIdx  []int  // display row of every base line (none for a new file)
-	Changed []bool // buffer lines that are part of a change
+	changed []bool // buffer lines that are part of a change
 
 	// changed parts of the lines paired up in a hunk, by line index
-	OldSpans, NewSpans map[int][]diff.Span
+	oldSpans, newSpans map[int][]diff.Span
 	inline             map[[2]string]inlinePair // reused across builds
 
-	Hunks []Hunk // runs of rows of one kind of change, for the change bar
+	hunks []Hunk // runs of rows of one kind of change, for the change bar
 
 	// the view starts sub rows below the display row of buffer line subRow,
 	// to reach base rows that lie between two buffer lines (SetTop)
@@ -101,28 +101,62 @@ func NewView(f *diff.File, rev, top string) View {
 		lexer = chroma.Coalesce(m)
 	}
 	return View{
-		Rev:      rev,
-		Single:   Single(f),
-		Path:     path,
-		Old:      old,
-		Lexer:    lexer,
+		rev:      rev,
+		single:   Single(f),
+		path:     path,
+		old:      old,
+		lexer:    lexer,
 		ver:      0,
-		Split:    false,
+		split:    false,
 		marks:    0,
 		bubble:   hang.Bubble{After: 0, Rows: 0},
 		valid:    false,
-		Rows:     nil,
+		rows:     nil,
 		newIdx:   nil,
 		oldIdx:   nil,
-		Changed:  nil,
-		OldSpans: nil,
-		NewSpans: nil,
+		changed:  nil,
+		oldSpans: nil,
+		newSpans: nil,
 		inline:   nil,
-		Hunks:    nil,
+		hunks:    nil,
 		sub:      0,
 		subRow:   0,
 	}
 }
+
+// Path is the path of the base.
+func (dv *View) Path() string { return dv.path }
+
+// Rev is the revision of the base.
+func (dv *View) Rev() string { return dv.rev }
+
+// Old is the lines of the base.
+func (dv *View) Old() []string { return dv.old }
+
+// Lexer colors the base.
+func (dv *View) Lexer() chroma.Lexer { return dv.lexer }
+
+// Single reports whether it is a new file shown in one pane, with no line marked.
+func (dv *View) Single() bool { return dv.single }
+
+// Split reports whether the rows are made for two panes.
+func (dv *View) Split() bool { return dv.split }
+
+// Rows is the display rows.
+func (dv *View) Rows() []Row { return dv.rows }
+
+// Hunks is the runs of rows of one kind of change, for the change bar.
+func (dv *View) Hunks() []Hunk { return dv.hunks }
+
+// Changed is the lines of the buffer that are part of a change.
+func (dv *View) Changed() []bool { return dv.changed }
+
+// OldSpans and NewSpans are the changed parts of the lines paired up in a hunk, by the
+// index of the line.
+func (dv *View) OldSpans() map[int][]diff.Span { return dv.oldSpans }
+
+// NewSpans is OldSpans for the buffer.
+func (dv *View) NewSpans() map[int][]diff.Span { return dv.newSpans }
 
 func splitText(s string) []string {
 	return strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
@@ -137,16 +171,16 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 	for i, l := range b.Lines {
 		lines[i] = string(l)
 	}
-	dv.ver, dv.Split, dv.marks, dv.bubble, dv.valid = b.Version, split, gen, under.Bubble, true
+	dv.ver, dv.split, dv.marks, dv.bubble, dv.valid = b.Version, split, gen, under.Bubble, true
 	defer func() {
 		dv.endHunkAboveBubble()
-		dv.Hunks = HunksOf(dv.Rows)
+		dv.hunks = HunksOf(dv.rows)
 	}()
-	dv.Rows = dv.Rows[:0]
+	dv.rows = dv.rows[:0]
 	dv.newIdx = make([]int, len(lines))
-	dv.oldIdx = make([]int, len(dv.Old))
-	dv.Changed = make([]bool, len(lines))
-	dv.OldSpans, dv.NewSpans = map[int][]diff.Span{}, map[int][]diff.Span{}
+	dv.oldIdx = make([]int, len(dv.old))
+	dv.changed = make([]bool, len(lines))
+	dv.oldSpans, dv.newSpans = map[int][]diff.Span{}, map[int][]diff.Span{}
 	prevInline := dv.inline
 	dv.inline = map[[2]string]inlinePair{}
 	budget := inlineBudget
@@ -155,12 +189,12 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 	// belong to the same change as the line, so that the change bar does not
 	// break there.
 	push := func(r Row) {
-		dv.Rows = append(dv.Rows, r)
+		dv.rows = append(dv.rows, r)
 		if r.New < 0 {
 			return
 		}
 		if _, ok := under.Notes[r.New]; ok {
-			dv.Rows = append(dv.Rows, Row{
+			dv.rows = append(dv.rows, Row{
 				Old:     -1,
 				New:     -1,
 				Hunk:    r.Hunk,
@@ -174,7 +208,7 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 			return
 		}
 		for range under.Bubble.Rows {
-			dv.Rows = append(dv.Rows, Row{
+			dv.rows = append(dv.rows, Row{
 				Old:     -1,
 				New:     -1,
 				Hunk:    r.Hunk,
@@ -187,9 +221,9 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 	}
 	ctx := func(n int) {
 		for ; n > 0; n-- {
-			dv.newIdx[ni] = len(dv.Rows)
+			dv.newIdx[ni] = len(dv.rows)
 			if oi < len(dv.oldIdx) {
-				dv.oldIdx[oi] = len(dv.Rows)
+				dv.oldIdx[oi] = len(dv.rows)
 			}
 			push(Row{
 				Old:     oi,
@@ -204,15 +238,15 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 			ni++
 		}
 	}
-	if dv.Single {
+	if dv.single {
 		// the whole file is an addition: the bar shows it, the lines are not marked
 		ctx(len(lines))
-		for i := range dv.Rows {
-			dv.Rows[i].Hunk = HunkAdd
+		for i := range dv.rows {
+			dv.rows[i].Hunk = HunkAdd
 		}
 		return
 	}
-	for _, b := range diff.Lines(dv.Old, lines) {
+	for _, b := range diff.Lines(dv.old, lines) {
 		ctx(b.OldStart - oi)
 		dels, adds := b.OldEnd-b.OldStart, b.NewEnd-b.NewStart
 		kind := HunkMod
@@ -224,11 +258,11 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 		}
 		add := func(o, n int) {
 			if n >= 0 {
-				dv.newIdx[n] = len(dv.Rows)
-				dv.Changed[n] = true
+				dv.newIdx[n] = len(dv.rows)
+				dv.changed[n] = true
 			}
 			if o >= 0 {
-				dv.oldIdx[o] = len(dv.Rows)
+				dv.oldIdx[o] = len(dv.rows)
 			}
 			push(Row{
 				Old:     o,
@@ -244,7 +278,7 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 		// view shows them side by side
 		for k := 0; k < min(dels, adds); k++ {
 			o, n := b.OldStart+k, b.NewStart+k
-			key := [2]string{dv.Old[o], lines[n]}
+			key := [2]string{dv.old[o], lines[n]}
 			p, seen := prevInline[key]
 			if !seen {
 				if budget -= len(key[0]) + len(key[1]); budget < 0 {
@@ -254,10 +288,10 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 			}
 			dv.inline[key] = p
 			if p.ok && len(p.old) > 0 {
-				dv.OldSpans[o] = p.old
+				dv.oldSpans[o] = p.old
 			}
 			if p.ok && len(p.cur) > 0 {
-				dv.NewSpans[n] = p.cur
+				dv.newSpans[n] = p.cur
 			}
 		}
 		if split {
@@ -288,16 +322,16 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 // when that change ends there, so that the change bar does not show the change
 // longer than it is. Room in the middle of a change stays part of it.
 func (dv *View) endHunkAboveBubble() {
-	first := slices.IndexFunc(dv.Rows, func(r Row) bool { return r.Bubble })
+	first := slices.IndexFunc(dv.rows, func(r Row) bool { return r.Bubble })
 	if first < 0 {
 		return
 	}
 	next := first + dv.bubble.Rows
-	if next < len(dv.Rows) && dv.Rows[next].Hunk == dv.Rows[first].Hunk {
+	if next < len(dv.rows) && dv.rows[next].Hunk == dv.rows[first].Hunk {
 		return
 	}
 	for i := first; i < next; i++ {
-		dv.Rows[i].Hunk = HunkNone
+		dv.rows[i].Hunk = HunkNone
 	}
 }
 
@@ -305,7 +339,7 @@ func (dv *View) endHunkAboveBubble() {
 // split or unified as split says, with the marks of generation marks and the
 // room bubble for the bubble of the pointing.
 func (dv *View) Built(ver int, split bool, marks int, bubble hang.Bubble) bool {
-	return dv.valid && dv.ver == ver && dv.Split == split && dv.marks == marks && dv.bubble == bubble
+	return dv.valid && dv.ver == ver && dv.split == split && dv.marks == marks && dv.bubble == bubble
 }
 
 // DropStaleSub forgets the rows below buffer line subRow that the view
@@ -328,7 +362,7 @@ func (dv *View) Start(scrollRow int) int {
 	if dv.sub > 0 && scrollRow == dv.subRow {
 		base += dv.sub
 	}
-	return min(base, max(0, len(dv.Rows)-1))
+	return min(base, max(0, len(dv.rows)-1))
 }
 
 // ScrollFor is the buffer scroll that puts display row r at the top, or
@@ -348,20 +382,20 @@ func (dv *View) ScrollFor(r int) int {
 // deleted rows lie where the bottom row would be it stops a few rows lower
 // instead, never at one that hides the last line from the cursor.
 func (dv *View) MaxScroll(h int) int {
-	return dv.ScrollFor(max(0, len(dv.Rows)-max(1, h)))
+	return dv.ScrollFor(max(0, len(dv.rows)-max(1, h)))
 }
 
 // NearestOld is the line of the base that is on display row r, or the next
 // one below it (the one above when there is none).
 func (dv *View) NearestOld(r int) int {
-	r = clamp(r, 0, len(dv.Rows)-1)
-	for i := r; i < len(dv.Rows); i++ {
-		if o := dv.Rows[i].Old; o >= 0 {
+	r = clamp(r, 0, len(dv.rows)-1)
+	for i := r; i < len(dv.rows); i++ {
+		if o := dv.rows[i].Old; o >= 0 {
 			return o
 		}
 	}
 	for i := r; i >= 0; i-- {
-		if o := dv.Rows[i].Old; o >= 0 {
+		if o := dv.rows[i].Old; o >= 0 {
 			return o
 		}
 	}
@@ -371,14 +405,14 @@ func (dv *View) NearestOld(r int) int {
 // NearestNew is NearestOld for the working tree side; -1 when no row has a line
 // there.
 func (dv *View) NearestNew(r int) int {
-	r = clamp(r, 0, len(dv.Rows)-1)
-	for i := r; i >= 0 && i < len(dv.Rows); i++ {
-		if n := dv.Rows[i].New; n >= 0 {
+	r = clamp(r, 0, len(dv.rows)-1)
+	for i := r; i >= 0 && i < len(dv.rows); i++ {
+		if n := dv.rows[i].New; n >= 0 {
 			return n
 		}
 	}
 	for i := r; i >= 0; i-- {
-		if n := dv.Rows[i].New; n >= 0 {
+		if n := dv.rows[i].New; n >= 0 {
 			return n
 		}
 	}
@@ -389,31 +423,31 @@ func (dv *View) NearestNew(r int) int {
 // line after it when it only deletes lines), and row the first display row of
 // it. ok is false when nothing changed.
 func (dv *View) FirstChange() (line, row int, ok bool) {
-	row = slices.IndexFunc(dv.Rows, func(r Row) bool { return r.Changed })
+	row = slices.IndexFunc(dv.rows, func(r Row) bool { return r.Changed })
 	if row < 0 {
 		return 0, 0, false
 	}
-	if j := slices.IndexFunc(dv.Rows[row:], func(r Row) bool { return r.New >= 0 }); j >= 0 {
-		return dv.Rows[row+j].New, row, true
+	if j := slices.IndexFunc(dv.rows[row:], func(r Row) bool { return r.New >= 0 }); j >= 0 {
+		return dv.rows[row+j].New, row, true
 	}
 	return len(dv.newIdx) - 1, row, true
 }
 
 // HasNew reports whether display row r has a line on the working tree side.
-func (dv *View) HasNew(r int) bool { return r >= 0 && r < len(dv.Rows) && dv.Rows[r].New >= 0 }
+func (dv *View) HasNew(r int) bool { return r >= 0 && r < len(dv.rows) && dv.rows[r].New >= 0 }
 
 // HasOld reports whether display row r has a line on the base side.
-func (dv *View) HasOld(r int) bool { return r >= 0 && r < len(dv.Rows) && dv.Rows[r].Old >= 0 }
+func (dv *View) HasOld(r int) bool { return r >= 0 && r < len(dv.rows) && dv.rows[r].Old >= 0 }
 
 // LeftTop is the first line of the base on screen when the view starts at
 // buffer line scrollRow.
 func (dv *View) LeftTop(scrollRow int) int {
-	for i := dv.Start(scrollRow); i < len(dv.Rows); i++ {
-		if o := dv.Rows[i].Old; o >= 0 {
+	for i := dv.Start(scrollRow); i < len(dv.rows); i++ {
+		if o := dv.rows[i].Old; o >= 0 {
 			return o
 		}
 	}
-	return max(0, len(dv.Old)-1)
+	return max(0, len(dv.old)-1)
 }
 
 // ScrollAtMost is the last buffer scroll whose first display row is at or
@@ -427,7 +461,7 @@ func (dv *View) ScrollAtMost(r int) int {
 // below it that exist only on the base side (a long deletion) are reached by
 // starting sub rows under that line.
 func (dv *View) SetTop(b *buffer.Buffer, top, h int) {
-	top = clamp(top, 0, max(0, len(dv.Rows)-max(1, h)))
+	top = clamp(top, 0, max(0, len(dv.rows)-max(1, h)))
 	i := dv.ScrollAtMost(top)
 	base := 0
 	if i > 0 {
@@ -444,7 +478,7 @@ func (dv *View) SetTop(b *buffer.Buffer, top, h int) {
 // lower) does not scroll on, nor back up when scrolled down.
 func (dv *View) Wheel(b *buffer.Buffer, wheel, h int) {
 	cur := dv.Start(b.ScrollRow)
-	if wheel > 0 && cur >= len(dv.Rows)-max(1, h) {
+	if wheel > 0 && cur >= len(dv.rows)-max(1, h) {
 		return
 	}
 	dv.SetTop(b, cur+wheel, h)

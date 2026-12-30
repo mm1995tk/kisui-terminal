@@ -120,7 +120,7 @@ func TestSearchPanelFlow(t *testing.T) {
 		t.Fatal("panel must close after replacing")
 	}
 	var text string
-	for _, tb := range inside(a).Tabs.All() {
+	for _, tb := range inside(a).Desk.All() {
 		if tb.Kind() == core.TabText && tb.Buf.Path == filepath.Join(*inside(a).Root, "a.txt") {
 			text = tb.Buf.Text()
 			tb.Buf.Undo()
@@ -151,7 +151,7 @@ func TestSearchPanelOpenHit(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	if inside(a).Search.Open() || b.Cur.Row != 2 || b.Cur.Col != 12 || b.SelectedText() != "needle" {
 		t.Fatalf("open=%v cur=%+v", inside(a).Search.Open(), b.Cur)
 	}
@@ -175,7 +175,7 @@ func TestSearchReplaceOne(t *testing.T) {
 	if !inside(a).Search.Open() {
 		t.Fatal("panel must stay open")
 	}
-	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "foo one\nbar\nX two\nfoo three") {
+	if got := a.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "foo one\nbar\nX two\nfoo three") {
 		t.Fatalf("text = %q", got)
 	}
 	if len(inside(a).Search.Res().Hits) != 2 || inside(a).Search.Cursor() != 1 {
@@ -201,7 +201,7 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 		t.Fatal("ctrl+x must exclude the line")
 	}
 	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
-	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "X one\nfoo two") {
+	if got := a.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "X one\nfoo two") {
 		t.Fatalf("text = %q", got)
 	}
 	if len(inside(a).Search.Skipped()) != 0 {
@@ -216,7 +216,7 @@ func TestSearchReplaceOneStillMatching(t *testing.T) {
 	if h := inside(a).Search.Cur(); h == nil || h.Row != 1 {
 		t.Fatalf("cursor must move past the replaced line: %+v", h)
 	}
-	if got := a.core.CurText().Buf.Text(); !strings.HasPrefix(got, "foobar\nfoo") {
+	if got := a.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "foobar\nfoo") {
 		t.Fatalf("text = %q", got)
 	}
 }
@@ -251,7 +251,7 @@ func TestSearchKeysLine(t *testing.T) {
 // The items of the find box can be pressed, and a press on the text closes it.
 func TestPressesOnTheFindRow(t *testing.T) {
 	a := newTestApp(t, "ab AB\nab\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.w = 140
 	keys(a, "/", "a", "b")
 	row := func() (string, int) {

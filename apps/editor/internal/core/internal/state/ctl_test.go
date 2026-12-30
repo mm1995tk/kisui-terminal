@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func ctlCall(a *State, r ctl.Request) ctl.Response {
-	ch := make(chan CtlAnswer, 1)
+	ch := make(chan agentlink.Answer, 1)
 	for _, e := range a.handleCtl(CtlCall{Req: r, Reply: ch}) {
 		if rc, ok := e.(ReplyCtl); ok {
 			rc.To <- rc.Resp
@@ -34,8 +36,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.gd.On || a.CurText() == nil || a.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.gd.On, a.CurText())
+	if !a.desk.Diff().On() || a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.desk.Diff().On(), a.desk.CurText())
 	}
 }
 
@@ -90,7 +92,7 @@ func TestCtlExec(t *testing.T) {
 	}); r.OK {
 		t.Errorf("empty: %+v", r)
 	}
-	a.CurText().Buf.Dirty = true
+	a.desk.CurText().Buf.Dirty = true
 	for range 2 {
 		if r := ctlCall(a, ctl.Request{
 			Cmd:   "exec",
@@ -103,8 +105,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.tabs.All()) != 1 || a.yesNo() != nil {
-		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.tabs.All()), a.yesNo())
+	if len(a.desk.All()) != 1 || a.ask.Current() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.desk.All()), a.ask.Current())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -118,24 +120,12 @@ func TestCtlExec(t *testing.T) {
 	}
 }
 
-func TestReviewToRoot(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	a.root, a.repo.Top = "/repo/sub", "/repo"
-	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
-		t.Errorf("with gitTop: %q", got)
-	}
-	a.repo.Top = ""
-	if got := a.ReviewToRoot("pkg/f.go"); got != "pkg/f.go" {
-		t.Errorf("without gitTop: %q", got)
-	}
-}
-
 func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "b.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
 		Path:  f,
@@ -146,8 +136,8 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if a.CurText() == nil || a.CurText().Buf.Path != f || a.focus != FocusEditor {
-		t.Errorf("cur=%v focus=%v", a.CurText(), a.focus)
+	if a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("cur=%v focus=%v", a.desk.CurText(), a.regions.Focus())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
@@ -171,10 +161,10 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	a.CurText().Buf.Insert("x")
+	a.desk.CurText().Buf.Insert("x")
 	a.OpenFile(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
-	if r.OK || a.yesNo() != nil || a.out.ui.(*testFront).exited {
-		t.Errorf("answer %+v, asked %v", r, a.yesNo())
+	if r.OK || a.ask.Current() != nil || a.out.ui.(*testFront).exited {
+		t.Errorf("answer %+v, asked %v", r, a.ask.Current())
 	}
 }

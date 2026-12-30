@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 )
@@ -21,11 +22,11 @@ func touchLater(t *testing.T, path, content string) {
 
 func TestWatchReloadsCleanBuffer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
-	if got := tb.Buf.Text(); got != "agent\n" || tb.dirty() {
-		t.Fatalf("not reloaded: %q dirty=%v", got, tb.dirty())
+	if got := tb.Buf.Text(); got != "agent\n" || tb.Dirty() {
+		t.Fatalf("not reloaded: %q dirty=%v", got, tb.Dirty())
 	}
 	if a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("no info message: %q", a.status.Msg())
@@ -34,15 +35,15 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 
 func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	pressKeys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
-	if got := tb.Buf.Text(); got != "xone\n" || !tb.conflict || !a.status.Bad() {
-		t.Fatalf("edits lost or no warning: %q conflict=%v", got, tb.conflict)
+	if got := tb.Buf.Text(); got != "xone\n" || !a.status.Bad() {
+		t.Fatalf("edits lost or no warning: %q", got)
 	}
 	// auto-save must not overwrite the other process's change
-	a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version})
+	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "agent\n" {
 		t.Fatalf("auto-save overwrote disk: %q", b)
 	}
@@ -51,16 +52,12 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	if got := tb.Buf.Text(); got != "agent\n" || tb.Buf.DiskChanged() {
 		t.Fatalf("reload: %q", got)
 	}
-	a.Update(WatchTick{})
-	if tb.conflict {
-		t.Fatal("conflict not cleared")
-	}
 }
 
 func TestWatchDisabled(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.cfg.Editor.WatchFiles = false
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
 	if tb.Buf.Text() != "one\n" {
@@ -70,10 +67,10 @@ func TestWatchDisabled(t *testing.T) {
 
 func TestWatchIgnoresDeletedFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	os.Remove(tb.Buf.Path)
 	a.Update(WatchTick{})
-	if got := tb.Buf.Text(); got != "one\n" || tb.dirty() {
+	if got := tb.Buf.Text(); got != "one\n" || tb.Dirty() {
 		t.Fatalf("buffer changed after delete: %q", got)
 	}
 }

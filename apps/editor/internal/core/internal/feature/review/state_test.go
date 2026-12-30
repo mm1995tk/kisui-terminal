@@ -57,7 +57,7 @@ func thread(id string, at prline.Range, bodies ...string) *prdata.Thread {
 func reviewing(threads ...*prdata.Thread) *State {
 	s := NewState()
 	s.Show(pull(7, ""))
-	s.Threads = threads
+	s.threads = threads
 	return &s
 }
 
@@ -80,7 +80,7 @@ func write(t *testing.T, s *State, text string) []Outcome {
 	if s.composer == nil {
 		t.Fatal("no comment editor")
 	}
-	s.composer.Ta.SetValue(text)
+	s.composer.input.SetValue(text)
 	return s.Key(press(keys.KeyEnter, keys.ModCtrl))
 }
 
@@ -100,8 +100,8 @@ func spot(at prline.Range, inDiff bool, text ...string) Spot {
 // read and written, also a comment being written. The card closes either way.
 func TestShowKeepsOrDropsTheReview(t *testing.T) {
 	s := reviewing(thread("T", head(3), "x"))
-	s.Pending = []*prdata.Thread{thread("", head(4), "mine")}
-	s.Seq = 3
+	s.pending = []*prdata.Thread{thread("", head(4), "mine")}
+	s.seq = 3
 	s.Compose(msg.S("t"), "", nil, nil)
 	if n, writing := s.Discards(7); n != 0 || writing {
 		t.Errorf("the same one discards %d, writing %v", n, writing)
@@ -110,14 +110,14 @@ func TestShowKeepsOrDropsTheReview(t *testing.T) {
 		t.Errorf("another one discards %d, writing %v", n, writing)
 	}
 	for _, pr := range []*prdata.Info{nil, pull(7, "")} {
-		s.OpenCard(s.Threads[0], "a.go")
+		s.OpenCard(s.threads[0], "a.go")
 		s.Show(pr)
-		if s.card != nil || len(s.Threads) != 1 || len(s.Pending) != 1 || s.Num != 7 || s.Seq != 3 || s.composer == nil {
+		if s.card != nil || len(s.threads) != 1 || len(s.pending) != 1 || s.num != 7 || s.seq != 3 || s.composer == nil {
 			t.Fatalf("shown again: %+v", s)
 		}
 	}
 	s.Show(pull(8, ""))
-	if s.Num != 8 || s.Threads != nil || s.Pending != nil || s.Seq != 0 || s.composer != nil {
+	if s.num != 8 || s.threads != nil || s.pending != nil || s.seq != 0 || s.composer != nil {
 		t.Errorf("another pull request: %+v", s)
 	}
 }
@@ -149,19 +149,19 @@ func TestTakeTheLastLoadOnly(t *testing.T) {
 		"another one shown since": s.Take(loaded(load.Seq, 7, nil, fresh), pull(8, "")),
 		"none shown since":        s.Take(loaded(load.Seq, 7, nil, fresh), nil),
 	} {
-		if outs != nil || s.Threads[0] != was || s.Sync.Known {
+		if outs != nil || s.threads[0] != was || s.sync.Known {
 			t.Fatalf("%s was taken: %#v", what, outs)
 		}
 	}
 	outs := s.Take(loaded(load.Seq, 7, errors.New("no"), fresh), pull(7, ""))
-	if len(outs) != 2 || outs[1] != (Reread{}) || s.Threads[0] != was || s.Sync.Behind != 2 {
+	if len(outs) != 2 || outs[1] != (Reread{}) || s.threads[0] != was || s.sync.Behind != 2 {
 		t.Errorf("a review that could not be read: %#v", outs)
 	}
 	if n, ok := outs[0].(Notice); !ok || !n.Bad {
 		t.Errorf("the error is not told: %#v", outs)
 	}
 	outs = s.Take(loaded(load.Seq, 7, nil, fresh), pull(7, ""))
-	if len(outs) != 1 || outs[0] != (Reread{}) || s.card == nil || s.card.Thread != fresh {
+	if len(outs) != 1 || outs[0] != (Reread{}) || s.card == nil || s.card.thread != fresh {
 		t.Errorf("taken: %#v, card %+v", outs, s.card)
 	}
 	s.Take(loaded(load.Seq, 7, nil), pull(7, ""))
@@ -181,11 +181,11 @@ func TestOpenThread(t *testing.T) {
 	if key := notice(t, s.OpenThread("b.go", nil)); !dicttest.Is(key, dict.Dict.ReviewNoComments) {
 		t.Errorf("no threads: %s", key)
 	}
-	if outs := s.OpenThread("a.go", nil); outs != nil || s.card == nil || s.card.Thread != one {
+	if outs := s.OpenThread("a.go", nil); outs != nil || s.card == nil || s.card.thread != one {
 		t.Errorf("the only thread: %#v, card %+v", outs, s.card)
 	}
 	s = reviewing(one, two)
-	if outs := s.OpenThread("a.go", []prline.Range{prline.Line(prline.Base, 3)}); outs != nil || s.card.Thread != two {
+	if outs := s.OpenThread("a.go", []prline.Range{prline.Line(prline.Base, 3)}); outs != nil || s.card.thread != two {
 		t.Errorf("the thread of the cursor line: %#v, card %+v", outs, s.card)
 	}
 	s.CloseCard()
@@ -198,7 +198,7 @@ func TestOpenThread(t *testing.T) {
 		t.Errorf("the row of a thread is %q, want its first line", label)
 	}
 	s.Picked(pick.Rows[1])
-	if s.card == nil || s.card.Thread != two || s.card.Path != "a.go" {
+	if s.card == nil || s.card.thread != two || s.card.path != "a.go" {
 		t.Errorf("picked: card %+v", s.card)
 	}
 }
@@ -218,16 +218,16 @@ func TestCommentOnLines(t *testing.T) {
 	if key := notice(t, write(t, s, " why? ")); !dicttest.Is(key, dict.Dict.ReviewCommentAdded) || s.composer != nil {
 		t.Errorf("written: %s", key)
 	}
-	if len(s.Pending) != 1 {
-		t.Fatalf("pending = %v", s.Pending)
+	if len(s.pending) != 1 {
+		t.Fatalf("pending = %v", s.pending)
 	}
-	if p := s.Pending[0]; !p.Pending || p.File || p.Lines != prline.Lines(prline.Head, 3, 4) || p.Comments[0].Body != "why?" || p.Comments[0].Author != "you" {
+	if p := s.pending[0]; !p.Pending || p.File || p.Lines != prline.Lines(prline.Head, 3, 4) || p.Comments[0].Body != "why?" || p.Comments[0].Author != "you" {
 		t.Errorf("the comment is %+v", p)
 	}
 	s.CommentOnFile("a.go", pr, you)
 	write(t, s, "all of it")
-	if len(s.Pending) != 2 || !s.Pending[1].File || s.Pending[1].Lines.HasLine() {
-		t.Errorf("a comment on a file: %+v", s.Pending)
+	if len(s.pending) != 2 || !s.pending[1].File || s.pending[1].Lines.HasLine() {
+		t.Errorf("a comment on a file: %+v", s.pending)
 	}
 	if key := s.Note("a.go", false); !dicttest.Is(key, dict.Dict.ReviewFileThreadCount) {
 		t.Errorf("the note of the file is %s", key)
@@ -237,8 +237,8 @@ func TestCommentOnLines(t *testing.T) {
 	}
 	// Esc leaves everything as it was
 	s.CommentOnFile("a.go", pr, you)
-	if key := notice(t, s.Key(press(keys.KeyEscape, 0))); !dicttest.Is(key, dict.Dict.ReviewInputCancelled) || s.composer != nil || len(s.Pending) != 2 {
-		t.Errorf("Esc: %s, %d pending", key, len(s.Pending))
+	if key := notice(t, s.Key(press(keys.KeyEscape, 0))); !dicttest.Is(key, dict.Dict.ReviewInputCancelled) || s.composer != nil || len(s.pending) != 2 {
+		t.Errorf("Esc: %s, %d pending", key, len(s.pending))
 	}
 }
 
@@ -269,13 +269,13 @@ func TestCommentsAHostDoesNotTake(t *testing.T) {
 func TestSuggestionBlock(t *testing.T) {
 	s := reviewing()
 	s.CommentOnLines(spot(head(3), true, "a", "b"), pull(7, ""), you)
-	s.composer.Ta.InsertString("see")
+	s.composer.input.InsertString("see")
 	s.Key(press('s', keys.ModCtrl))
-	if got := s.composer.Ta.Value(); got != "see\n```suggestion\na\nb\n```\n" {
+	if got := s.composer.input.Value(); got != "see\n```suggestion\na\nb\n```\n" {
 		t.Errorf("the block is %q", got)
 	}
 	s.CommentOnLines(spot(prline.Line(prline.Base, 3), true), pull(7, ""), you)
-	if key := notice(t, s.Key(press('s', keys.ModCtrl))); !dicttest.Is(key, dict.Dict.ReviewSuggestOnLine) || s.composer.Ta.Value() != "" {
+	if key := notice(t, s.Key(press('s', keys.ModCtrl))); !dicttest.Is(key, dict.Dict.ReviewSuggestOnLine) || s.composer.input.Value() != "" {
 		t.Errorf("without lines: %s", key)
 	}
 }
@@ -285,7 +285,7 @@ func TestSuggestionBlock(t *testing.T) {
 func TestSendTheReview(t *testing.T) {
 	s := reviewing()
 	first := thread("", head(3), "one")
-	s.Pending = []*prdata.Thread{first}
+	s.pending = []*prdata.Thread{first}
 	if outs := s.StartSend(RequestChanges, pull(7, "")); len(outs) != 1 || outs[0] != (Composing{}) {
 		t.Fatalf("outcomes = %#v", outs)
 	}
@@ -294,20 +294,20 @@ func TestSendTheReview(t *testing.T) {
 		t.Fatalf("outcomes = %#v", outs)
 	}
 	send, ok := outs[1].(Send)
-	if !ok || send.Verdict != RequestChanges || send.Body != "" || !slices.Equal(send.Threads, s.Pending) {
+	if !ok || send.Verdict != RequestChanges || send.Body != "" || !slices.Equal(send.Threads, s.pending) {
 		t.Fatalf("to send: %#v", outs[1])
 	}
 	later := thread("", head(5), "two")
-	s.Pending = append(s.Pending, later)
+	s.pending = append(s.pending, later)
 	s.OpenCard(first, "a.go")
 	outs = s.TakeSent(send.Sent(7, msg.ErrOf(msg.S("no"))), pull(7, ""))
-	if key := notice(t, outs); key.String() != "no" || !outs[0].(Notice).Bad || len(s.Pending) != 2 || s.card == nil {
-		t.Errorf("a failed send: %#v, %d pending", outs, len(s.Pending))
+	if key := notice(t, outs); key.String() != "no" || !outs[0].(Notice).Bad || len(s.pending) != 2 || s.card == nil {
+		t.Errorf("a failed send: %#v, %d pending", outs, len(s.pending))
 	}
 	shown := pull(7, "")
 	outs = s.TakeSent(send.Sent(7, nil), shown)
-	if len(outs) != 2 || outs[1] != (Load{Seq: s.Seq, PR: shown}) || !slices.Equal(s.Pending, []*prdata.Thread{later}) || s.card != nil {
-		t.Errorf("sent: %#v, pending %v", outs, s.Pending)
+	if len(outs) != 2 || outs[1] != (Load{Seq: s.seq, PR: shown}) || !slices.Equal(s.pending, []*prdata.Thread{later}) || s.card != nil {
+		t.Errorf("sent: %#v, pending %v", outs, s.pending)
 	}
 	// it went to a pull request that is not shown any more
 	if key := notice(t, s.TakeSent(send.SentAs(7, msg.S("but")), pull(8, ""))); key.String() != "but" {
@@ -347,17 +347,17 @@ func TestSendToThePullRequestOfTheReview(t *testing.T) {
 func TestCardKeys(t *testing.T) {
 	mine, theirs := thread("", head(4), "mine"), thread("T", head(3), "x")
 	s := reviewing(theirs)
-	s.Pending = []*prdata.Thread{mine}
+	s.pending = []*prdata.Thread{mine}
 	s.OpenCard(mine, "a.go")
 	s.EditCard(nil)
-	if v := s.composer.Ta.Value(); v != "mine" {
+	if v := s.composer.input.Value(); v != "mine" {
 		t.Errorf("editing starts from %q", v)
 	}
 	if outs := write(t, s, "better"); outs != nil || mine.Comments[0].Body != "better" {
 		t.Errorf("edited: %#v, %q", outs, mine.Comments[0].Body)
 	}
-	if key := notice(t, s.DeleteCard()); !dicttest.Is(key, dict.Dict.ReviewDeletedUnsent) || s.card != nil || len(s.Pending) != 0 {
-		t.Errorf("deleted: %s, %d pending", key, len(s.Pending))
+	if key := notice(t, s.DeleteCard()); !dicttest.Is(key, dict.Dict.ReviewDeletedUnsent) || s.card != nil || len(s.pending) != 0 {
+		t.Errorf("deleted: %s, %d pending", key, len(s.pending))
 	}
 	s.OpenCard(theirs, "a.go")
 	s.ReplyCard()
@@ -464,14 +464,14 @@ func TestViewed(t *testing.T) {
 	}
 	set := ViewedSet{Num: 7, Path: "a.go", Viewed: true, Err: nil}
 	off := ViewedSet{Num: 7, Path: "a.go", Viewed: false, Err: nil}
-	if outs := s.TakeViewed(set, pull(8, "")); outs != nil || s.Viewed["a.go"] {
+	if outs := s.TakeViewed(set, pull(8, "")); outs != nil || s.viewed["a.go"] {
 		t.Errorf("another pull request: %#v", outs)
 	}
 	for host, want := range map[string]any{"": dict.Dict.ReviewViewedOn, prdata.GitLab: dict.Dict.ReviewViewedOnLocal, prdata.Forgejo: dict.Dict.ReviewViewedOnLocalForgejo} {
-		if key := notice(t, s.TakeViewed(off, pull(7, host))); !dicttest.Is(key, dict.Dict.ReviewViewedOff) || s.Viewed["a.go"] {
+		if key := notice(t, s.TakeViewed(off, pull(7, host))); !dicttest.Is(key, dict.Dict.ReviewViewedOff) || s.viewed["a.go"] {
 			t.Errorf("host %q, not viewed: %s", host, key)
 		}
-		if key := notice(t, s.TakeViewed(set, pull(7, host))); !dicttest.Is(key, want) || !s.Viewed["a.go"] {
+		if key := notice(t, s.TakeViewed(set, pull(7, host))); !dicttest.Is(key, want) || !s.viewed["a.go"] {
 			t.Errorf("host %q: %s", host, key)
 		}
 	}
@@ -517,7 +517,7 @@ func TestWroteSinceLeaving(t *testing.T) {
 		},
 		{
 			what: "a new comment",
-			do:   func(s *State, _ *prdata.Thread) { s.Pending = append(s.Pending, thread("", head(5), "new")) },
+			do:   func(s *State, _ *prdata.Thread) { s.pending = append(s.pending, thread("", head(5), "new")) },
 			want: true,
 		},
 		{
@@ -537,7 +537,7 @@ func TestWroteSinceLeaving(t *testing.T) {
 		},
 	} {
 		s, given := reviewing(), thread("", head(4), "mine")
-		s.Pending = []*prdata.Thread{given, thread("", head(3), "too")}
+		s.pending = []*prdata.Thread{given, thread("", head(3), "too")}
 		s.Leave()
 		if c.do(s, given); s.WroteSinceLeaving() != c.want {
 			t.Errorf("%s: written since: %v, want %v", c.what, !c.want, c.want)
@@ -560,9 +560,9 @@ func TestWhoOpenedTheCard(t *testing.T) {
 		{what: "the pointer", open: func(s *State) { s.RestOnMark(th, "a.go") }, keys: false, onMark: true, staysForPointer: false},
 	} {
 		s := NewState()
-		s.Threads = []*prdata.Thread{th, other}
+		s.threads = []*prdata.Thread{th, other}
 		c.open(&s)
-		if s.Card() == nil || s.Card().Thread != th {
+		if s.Card() == nil || s.Card().thread != th {
 			t.Fatalf("%s: card %+v", c.what, s.Card())
 		}
 		if s.CardTakesKeys() != c.keys || s.PointerCard() == c.keys || s.Card().OnMark() != c.onMark {
@@ -575,7 +575,7 @@ func TestWhoOpenedTheCard(t *testing.T) {
 		if s.ClosePointerCard(); (s.Card() != nil) != c.staysForPointer {
 			t.Errorf("%s: the pointer going leaves card %+v", c.what, s.Card())
 		}
-		if !s.RestOnMark(other, "a.go") || s.Card().Thread != other || s.CardTakesKeys() {
+		if !s.RestOnMark(other, "a.go") || s.Card().thread != other || s.CardTakesKeys() {
 			t.Errorf("%s: then resting on another mark: card %+v", c.what, s.Card())
 		}
 	}
@@ -595,16 +595,16 @@ func TestCardStaysAsItWasOpenedOnReread(t *testing.T) {
 		{what: "the pointer", open: func(s *State) { s.RestOnMark(old, "a.go") }, keys: false, onMark: true},
 	} {
 		s := NewState()
-		s.Threads = []*prdata.Thread{old}
+		s.threads = []*prdata.Thread{old}
 		c.open(&s)
 		s.Load(pull(7, ""))
 		read := thread("T", head(3), "x")
 		s.Take(Loaded{
-			Seq: s.Seq, Num: 7, Sync: s.Sync,
+			Seq: s.seq, Num: 7, Sync: s.sync,
 			Data: prdata.Review{Threads: []*prdata.Thread{read}, Viewed: nil},
 			Err:  nil,
 		}, pull(7, ""))
-		if s.Card() == nil || s.Card().Thread != read {
+		if s.Card() == nil || s.Card().thread != read {
 			t.Fatalf("%s: card %+v", c.what, s.Card())
 		}
 		if s.CardTakesKeys() != c.keys || s.Card().OnMark() != c.onMark {
@@ -625,7 +625,7 @@ func TestCardUnderTheCommentEditor(t *testing.T) {
 		t.Errorf("replying: the card is shown %v, writing %v, card %+v", s.CardShown(), s.Composing(), s.Card())
 	}
 	s.Paste("a\nb")
-	if got := s.Composer().Ta.Value(); got != "a\nb" {
+	if got := s.Composer().input.Value(); got != "a\nb" {
 		t.Errorf("pasted: %q", got)
 	}
 	s.Key(press(keys.KeyEscape, 0))

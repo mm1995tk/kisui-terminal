@@ -22,11 +22,11 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ShowPreview()
-	if got := c.CurText().Md.Mode; got != markdown.PreviewSplit {
+	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewSplit {
 		t.Errorf("markdown: preview = %v, want split", got)
 	}
 	c.ShowPreview() // a second call does not cycle on to the full preview
-	if got := c.CurText().Md.Mode; got != markdown.PreviewSplit {
+	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewSplit {
 		t.Errorf("markdown, second call: preview = %v, want split", got)
 	}
 	c, err = newSingleCore(txt)
@@ -34,7 +34,7 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.ShowPreview()
-	if got := c.CurText().Md.Mode; got != markdown.PreviewOff {
+	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewOff {
 		t.Errorf("not markdown: preview = %v, want off", got)
 	}
 	if !c.status.Msg().IsZero() {
@@ -45,8 +45,8 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 // The pane says how many rows of text it shows, and the wheel scrolls it.
 func TestPreviewPaneScrolls(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("paragraph\n\n", 12))
-	tb := a.CurText()
-	tb.Md.Mode = markdown.PreviewSplit
+	tb := a.desk.CurText()
+	tb.Preview().Restore(markdown.PreviewSplit)
 	a.FitPreview(tb, 30) // as the front end does before it draws
 	p := a.BuildPreviewPane(tb, 30, 8)
 	if p.Viewport.Rows != 6 || p.Viewport.Total != p.Preview.Rows || len(p.Preview.Lines) != 6 {

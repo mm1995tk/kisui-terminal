@@ -13,7 +13,7 @@ import (
 func TestScheduleAutoSave(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	inside(a).Cfg.Editor.AutoSaveDelay = time.Millisecond
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 
 	// no edit: nothing is scheduled
 	if _, cmd := a.Update(core.Key{
@@ -23,15 +23,15 @@ func TestScheduleAutoSave(t *testing.T) {
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
-	}); cmd != nil && tb.AutoVer != 0 {
+	}); cmd != nil && tb.Timed() != 0 {
 		t.Fatal("scheduled without an edit")
 	}
 
 	// an edit schedules a timer; running it yields the save message
 	keys(a, "i")
 	_, cmd := a.Update(textKey("x"))
-	if cmd == nil || tb.AutoVer != tb.Buf.Version {
-		t.Fatalf("edit did not schedule auto-save (autoVer=%d, version=%d)", tb.AutoVer, tb.Buf.Version)
+	if cmd == nil || tb.Timed() != tb.Buf.Version {
+		t.Fatalf("edit did not schedule auto-save (autoVer=%d, version=%d)", tb.Timed(), tb.Buf.Version)
 	}
 	var msg core.AutoSaveDue
 	found := false

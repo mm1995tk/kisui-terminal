@@ -3,10 +3,13 @@ package state
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -16,14 +19,13 @@ import (
 type Palette struct {
 	palette.State
 
-	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
-	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
-	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
-	yanks    *yankList                          // the texts of the rows, while they are those of the history of yanks
+	OnPick   func(index int) []Effect    // what a pick from the list (Pick) does
+	onSubmit func(value string) []Effect // what the answer to the question (Ask) does
+	yanks    *yanks.List                 // the texts of the rows, while they are those of the history of yanks
 }
 
 func newPalette() *Palette {
-	p := Palette{State: palette.New(), OnPick: nil, onSubmit: nil, onWanted: nil, yanks: nil}
+	p := Palette{State: palette.New(), OnPick: nil, onSubmit: nil, yanks: nil}
 	return &p
 }
 
@@ -52,10 +54,10 @@ func (p *Palette) Pick(title msg.Msg, items []palette.Item, onPick func(int) []E
 }
 
 // pickLive is Pick for a list that a language server filters (paletteDid,
-// lspui.Relist): onWanted asks it for the rows that match the input.
-func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted func(lspui.SymbolsWanted) []Effect) []Effect {
+// lspui.Relist).
+func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
 	p.State.PickLive(title)
-	p.OnPick, p.onWanted, p.yanks = onPick, onWanted, nil
+	p.OnPick, p.yanks = onPick, nil
 	return nil
 }
 
@@ -66,7 +68,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		switch o := o.(type) {
 		case palette.Picked:
 			if y := a.pal.yanks; y != nil {
-				effs = append(effs, a.pickYank(y.list[o.Index], o.Key)...)
+				effs = append(effs, a.pickYank(y.All()[o.Index], o.Key)...)
 			} else if a.pal.OnPick != nil {
 				effs = append(effs, a.pal.OnPick(o.Index)...)
 			}
@@ -75,17 +77,17 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 				effs = append(effs, a.pal.onSubmit(o.Text)...)
 			}
 		case palette.Open:
-			a.pushJump()
+			a.desk.MarkJump(a.desk.Cur())
 			if a.OpenFile(filepath.Join(a.root, o.File)) {
-				a.gotoPlace(a.CurText(), o.Line, o.Col)
-				effs = append(effs, a.SetFocus(FocusEditor)...)
+				a.gotoPlace(a.desk.CurText(), o.Line, o.Col)
+				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 			}
 		case palette.Run:
 			effs = append(effs, a.commands[o.Index].run(a)...)
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.lspDid(a.lspUI.Symbols.Typed())...)
+			effs = append(effs, a.lspDid(a.lang.Popups().Symbols().Typed())...)
 		}
 	}
 	return effs
@@ -93,7 +95,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 
 // gotoPlace puts the cursor of t on line and col, counted from 1 and kept in the
 // text. Without a line (0) it stays where it is.
-func (a *State) gotoPlace(t *Tab, line, col int) {
+func (a *State) gotoPlace(t *desk.Tab, line, col int) {
 	if t == nil || line == 0 {
 		return
 	}
@@ -103,7 +105,7 @@ func (a *State) gotoPlace(t *Tab, line, col int) {
 		row := b.Cur.Row
 		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
 	}
-	a.follow = true
+	a.desk.Follow()
 }
 
 // paletteCommands is the commands as the palette lists them.
@@ -117,19 +119,19 @@ func (a *State) paletteCommands() []palette.Command {
 
 // paletteInput passes a key or a paste to the open palette.
 func (a *State) paletteInput(in keys.Event) []Effect {
-	if k, ok := in.(keys.Key); ok && a.pal.yanks.page(k.String()) {
+	if k, ok := in.(keys.Key); ok && a.pal.yanks.Page(k.String()) {
 		return nil
 	}
 	return a.paletteDid(a.pal.Take(a.pasted(in), a.paletteCommands()))
 }
 
-// PaletteWidth is the width of the palette window.
-func (a *State) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
+// paletteWidth is the width of the palette window.
+func (a *State) paletteWidth() int { return frame.Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {
 	if a.pal.Open() {
-		a.pal.Fit(a.paletteCommands(), a.PaletteWidth())
+		a.pal.Fit(a.paletteCommands(), a.paletteWidth())
 		a.fitYanks()
 	}
 }

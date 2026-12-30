@@ -1106,6 +1106,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       }
     });
 
+    it("待つ間に、同じターミナルのタブの別の Pane を人が選んでも同じ。元の Pane にキーが戻っただけなら、頼んだ移動を続ける", async () => {
+      for (const other of [true, false]) {
+        const { f, serve, hold, nth, at } = await moving();
+        const s = serve();
+        s.workspaces = s.workspaces.map((w) =>
+          w.id === "a" ? { ...w, terms: ["t-a", "t-a2"] } : w,
+        );
+        s.notify("workspace.changed", { updated: [s.workspaces[0]] });
+        await settle();
+        const upper = paneKey(LOCAL, "a", "t-a");
+        const lower = paneKey(LOCAL, "a", "t-a2");
+        assert.ok(f.tabPanes.activate(upper));
+        const b = hold("b");
+        nth(1);
+        await settle();
+        assert.ok(f.tabPanes.activate(other ? lower : upper));
+        await b.reply();
+        assert.equal(at(), other ? "a" : "b");
+        if (other) assert.equal(f.tabPanes.shown()?.active, lower);
+      }
+    });
+
     it("移ったあとに、前のワークスペースで出していたページのタブが閉じても、今いる所に留まる", async () => {
       const { f, nth, at } = await moving();
       f.commands.runCommand({ id: "browser.new" });
@@ -1286,6 +1308,64 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
           f.workspaces.confirmClose()?.gws,
           way === "in" ? ga : undefined,
         );
+      }
+    });
+
+    it("聞いたあとに出ていって、閉じる返事を待つ間に戻ってきたタブは、閉じずに残して聞き直す。閉じ終えたタブには、もう頼まない", async () => {
+      // before：答える前に出ていく。during：a の返事を待つ間に出ていき、c の返事を待つ間に戻る
+      for (const way of ["before", "during"] as const) {
+        const closeWait = new Map<string, Promise<void>>();
+        const ids = way === "before" ? ["a", "b"] : ["a", "b", "c"];
+        const { f, serve } = start({
+          serves: {
+            [LOCAL]: {
+              ids,
+              focus: "a",
+              busy: { a: "unsaved", b: "unsaved" },
+              closeWait,
+            },
+          },
+        });
+        await settle();
+        const [x, y] = f.workspaces.rows().map((r) => r.gws);
+        const move = (id: string, to: string) =>
+          assert.ok(f.tabs.moveTabToWorkspace(termKey(LOCAL, id), to));
+        const hold = (id: string) => {
+          let done!: () => void;
+          closeWait.set(id, new Promise((r) => (done = r)));
+          return done;
+        };
+        for (const id of ids.slice(1)) move(id, x!);
+        const left = () => serve(LOCAL).workspaces.map((w) => w.id);
+        const closes = () =>
+          serve(LOCAL).methods.filter((m) => m === "workspace.close").length;
+        await f.workspaces.askCloseWorkspace(x!);
+        if (way === "before") move("b", y!);
+        const a = hold("a");
+        const c = hold("c");
+        f.workspaces.answerClose(true);
+        await settle();
+        if (way === "during") {
+          move("b", y!);
+          a();
+          await settle();
+        }
+        move("b", x!);
+        a();
+        c();
+        await settle();
+        assert.deepEqual(left(), ["b"], way);
+        assert.equal(gwsOfTerm(f.workspaces.gws(), LOCAL, "b")?.id, x, way);
+        assert.equal(f.workspaces.confirmClose()?.gws, x, way);
+        const asked = closes();
+        f.workspaces.answerClose(false);
+        await settle();
+        assert.deepEqual(left(), ["b"], way);
+        await f.workspaces.askCloseWorkspace(x!);
+        f.workspaces.answerClose(true);
+        await settle();
+        assert.deepEqual(left(), [], way);
+        assert.equal(closes(), asked + 1, way);
       }
     });
 

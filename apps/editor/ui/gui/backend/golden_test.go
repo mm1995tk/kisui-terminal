@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -124,7 +125,7 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "diff", file: "a.txt", git: true, run: func(sc *scene) {
 			sc.s.apply(sc.s.core.ToggleGitDiff)
-			sc.wait(func() bool { return !inside(sc.s).Gd.Loading })
+			sc.wait(func() bool { return !*coretest.DiffParts(inside(sc.s).Desk.Diff()).Loading })
 			sc.say(`{"t":"node","key":"changes","row":0,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.base","row":2,"col":3,"clicks":1}`)
 			sc.say(`{"t":"do","do":"diff-split"}`)
@@ -138,20 +139,20 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "completion", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.keys("o", "p", "r")
-			b := sc.s.core.CurText().Buf
+			b := sc.s.core.Facts().Cur.Text().Buf
 			item := func(label, detail string, kind int) core.CompletionItem {
 				return core.CompletionItem{
 					Label: label, Detail: detail, Kind: kind, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 				}
 			}
-			sc.s.update(core.CompletionMsg{Buf: b, Start: core.Pos{Row: b.Cur.Row, Col: 0}, Items: []core.CompletionItem{
+			sc.s.update(coretest.Completed(b, core.Pos{Row: b.Cur.Row, Col: 0}, []core.CompletionItem{
 				item("print", "func(args ...Type)", 3), item("println", "func(args ...Type)", 3), item("protocol", "", 6),
-			}})
+			}))
 			sc.frame()
 			sc.keys("down", "enter")
 		}},
 		{name: "hover", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.update(core.HoverMsg{Text: "```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", Mouse: nil, Cursor: core.HoverAtCursor(sc.s.core.CurText().Buf)})
+			sc.s.update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.Facts().Cur.Text().Buf))
 			sc.frame()
 			sc.say(`{"t":"press","name":"hover","row":1,"col":0,"clicks":1}`, `{"t":"drag","name":"hover","row":1,"col":3}`)
 			sc.say(`{"t":"release","name":"hover","row":1,"col":3}`)

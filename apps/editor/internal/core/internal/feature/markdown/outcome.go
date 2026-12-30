@@ -49,11 +49,21 @@ func (Copied) isOutcome() {}
 // State is what the previews share: the diagrams and images they show, and the
 // text picked in one of them. What each preview has of its own is a Preview.
 type State struct {
-	Mermaid map[string]*Job // by the key of the diagram (DiagramKey)
-	Images  map[string]*Job // by file path
+	mermaid map[string]*Job // by the key of the diagram (DiagramKey)
+	images  map[string]*Job // by file path
 	// Gen counts finished jobs, so the preview is drawn again when one finishes.
-	Gen int
-	Sel Sel
+	gen int
+	sel Sel
+}
+
+// NewState is the previews with nothing in them.
+func NewState() State {
+	return State{
+		mermaid: nil,
+		images:  nil,
+		gen:     0,
+		sel:     Sel{on: false, dragging: false, a: TextPos{Row: 0, Col: 0}, b: TextPos{Row: 0, Col: 0}, of: nil, w: 0, ver: 0, gen: 0, details: 0},
+	}
 }
 
 // Kit is what the editor brings to the making of a preview.

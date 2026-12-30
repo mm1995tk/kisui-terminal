@@ -8,13 +8,16 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
-func testRoom(split bool) Room {
-	pane := PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}, Hold: RowRange{From: 0, To: 0}, HoldPreview: RowRange{From: 0, To: 0}}
-	return Room{Main: pane, Other: pane, Split: split, SideRows: 20, Whole: false}
+func testRoom(split bool) frame.Room {
+	pane := frame.PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: frame.DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}, Hold: frame.RowRange{From: 0, To: 0}, HoldPreview: frame.RowRange{From: 0, To: 0}}
+	return frame.Room{Main: pane, Other: pane, Split: split, SideRows: 20, Whole: false}
 }
 
 func spansText(spans []style.Span) string {
@@ -34,8 +37,8 @@ func TestScreenOfAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	a.SetFocus(FocusEditor)
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetFocus(regions.FocusEditor)
 	s := a.Screen(testRoom(false))
 	text, ok := s.Main.(view.Text)
 	if !ok || text.Edit == nil || text.Bar == nil {
@@ -44,7 +47,7 @@ func TestScreenOfAFile(t *testing.T) {
 	if text.ID != file || len(text.Lines) < 2 || spansText(text.Lines[1].Spans) != "two" || !text.Edit.Focused || !text.Edit.Lit {
 		t.Errorf("text = %+v, edit = %+v", text, text.Edit)
 	}
-	if left := text.Head.Left; len(left) != 2 || left[0].Link != view.ActionPrefix+PressCopyPath || left[1].Link != left[0].Link {
+	if left := text.Head.Left; len(left) != 2 || left[0].Link != view.ActionPrefix+shape.PressCopyPath || left[1].Link != left[0].Link {
 		t.Errorf("the title is not the icon and the name as one button that copies the path: %+v", left)
 	}
 	if files, ok := s.Side.(view.Tree); !ok || len(files.Nodes) != 1 || files.Nodes[0].Label.Text != "a.txt" || !files.Nodes[0].Current {
@@ -65,7 +68,7 @@ func TestScreenOfTwoPanes(t *testing.T) {
 	a := newCoreAt(dir, file)
 	a.SplitOpen()
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
-	if !ok || s.Border != view.BorderPanes || s.Active != a.tabs.Side() {
+	if !ok || s.Border != view.BorderPanes || s.Active != a.desk.PaneSide() {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
 	}
 }
@@ -80,7 +83,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.SetSizes(Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	a.SplitOpen()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
@@ -95,11 +98,11 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		t.Fatalf("split = %+v", s)
 	}
 	for _, b := range other.Head.Left {
-		if b.Link != view.ActionPrefix+PressCopyOther {
+		if b.Link != view.ActionPrefix+shape.PressCopyOther {
 			t.Errorf("not a button that copies the path of the other pane: %+v", b)
 		}
 	}
-	a.Press(PressCopyOther)
+	a.Press(shape.PressCopyOther)
 	if a.editKeys.Register() != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
 		t.Errorf("copied %q, in %q", a.editKeys.Register(), a.activePath())
 	}
@@ -113,8 +116,8 @@ func TestScreenOfAPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	tb := a.CurText()
-	tb.Md.Mode = markdown.PreviewSplit
+	tb := a.desk.CurText()
+	tb.Preview().Restore(markdown.PreviewSplit)
 	a.FitPreview(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPreview {
@@ -132,8 +135,8 @@ func TestScreenOfAPreview(t *testing.T) {
 // changes is under the file tree.
 func TestScreenOfDiffMode(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.gd.On, a.gd.Base = true, gitdiff.BaseHead
-	a.gd.Files, a.gd.Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
+	*gitdiff.PartsForTest(a.desk.Diff()).On, *gitdiff.PartsForTest(a.desk.Diff()).Base = true, gitdiff.BaseHead
+	*gitdiff.PartsForTest(a.desk.Diff()).Files, *gitdiff.PartsForTest(a.desk.Diff()).Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
 	s := a.Screen(testRoom(false))
 	if len(s.Head) != 1 || len(s.Foot) != 2 {
 		t.Errorf("bars = %+v %+v", s.Head, s.Foot)

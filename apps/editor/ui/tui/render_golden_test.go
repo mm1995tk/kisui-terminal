@@ -9,8 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -88,7 +88,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !inside(a).Tabs.IsSplit() {
+		if !inside(a).Desk.IsSplit() {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -97,10 +97,10 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("completion", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "G", "o", "f", "m")
-		cur := a.core.CurText()
+		cur := a.core.Facts().Cur.Text()
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
-		a.Update(core.CompletionMsg{Buf: cur.Buf, Start: start, Items: []core.CompletionItem{
+		a.Update(coretest.Completed(cur.Buf, start, []core.CompletionItem{
 			{
 				Label:            "fmt",
 				Detail:           "package",
@@ -131,7 +131,7 @@ func TestRenderGolden(t *testing.T) {
 				TextEdit:         nil,
 				InsertTextFormat: 0,
 			},
-		}})
+		}))
 		if inside(a).LspUI.Completion() == nil {
 			t.Fatal("no completion popup")
 		}
@@ -141,14 +141,13 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		inside(a).LspUI.Hover.Text = goplsHover
+		*coretest.HoverParts(inside(a).LspUI).Text = goplsHover
 		checkGolden(t, "hover", a)
 	})
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing")}
-		*inside(a).Confirm = &yesNo
+		inside(a).Ask.Open(coretest.Question{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing"), OnYes: nil, OnNo: nil, Discards: false})
 		checkGolden(t, "confirm", a)
 	})
 
@@ -204,7 +203,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "%", "s", "w", "r", "i")
-		if !inside(a).Cmd.Open {
+		if !inside(a).Cmd.IsOpen() {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)
@@ -212,7 +211,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur(), false)...))
+		drive(a, a.effectCmd(a.core.OpenFind(a.core.Facts().Cur.Tab, false)...))
 		keys(a, "f", "m", "t")
 		if !inside(a).Find.Open() {
 			t.Fatal("the find box is not open")
@@ -233,7 +232,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Setenv("GIT_CONFIG_KEY_0", "init.defaultBranch")
 		t.Setenv("GIT_CONFIG_VALUE_0", "main")
 		a, _ := gitDiffApp(t)
-		inside(a).Gd.Split = true
+		inside(a).Desk.Diff().Command("split")
 		checkGolden(t, "diff", a)
 	})
 }
@@ -255,10 +254,10 @@ func TestLineStates(t *testing.T) {
 	keys(a, "i", "x", "esc")
 	inside(a).Status.Say(core.MsgS("失敗"), true)
 
-	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
+	if ti := a.core.TitleOf(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
-	if p := core.BuildTextPane(a.core.Cur(), 40, 3, a.core.EditorOpts(a.core.Cur(), true).PaneOpts); p.Title.Text != "a.txt" || !p.Title.Dirty {
+	if p := textPane(a.core, a.core.Facts().Cur.Tab, 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {
 		t.Errorf("pane title = %+v", p.Title)
 	}
 	s := a.core.StatusOf()

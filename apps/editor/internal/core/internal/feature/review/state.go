@@ -13,13 +13,13 @@ import (
 // State is the review of the pull request shown. Paths of files are from the
 // top of the repository, as the hosts name them.
 type State struct {
-	Num     int              // the pull request this state belongs to
+	num     int              // the pull request this state belongs to
 	pr      *prdata.Info     // that pull request as it was last read; nil = none
-	Threads []*prdata.Thread // from the host
-	Pending []*prdata.Thread // written here, sent with the review
-	Viewed  map[string]bool
-	Sync    prdata.Sync      // HEAD against the pull request's head commit
-	Seq     int              // bumped on every load; older answers are dropped
+	threads []*prdata.Thread // from the host
+	pending []*prdata.Thread // written here, sent with the review
+	viewed  map[string]bool
+	sync    prdata.Sync      // HEAD against the pull request's head commit
+	seq     int              // bumped on every load; older answers are dropped
 	leaving []*prdata.Thread // of Pending, those given up when a switch to another pull request started (Leave)
 
 	card     *Card     // the thread shown like a hover; nil = none
@@ -29,18 +29,18 @@ type State struct {
 // newState is the review of pull request num, which is pr, with nothing read.
 func newState(num int, pr *prdata.Info) State {
 	return State{
-		Num:     num,
+		num:     num,
 		pr:      pr,
-		Threads: nil,
-		Pending: nil,
-		Viewed:  nil,
-		Sync: prdata.Sync{
+		threads: nil,
+		pending: nil,
+		viewed:  nil,
+		sync: prdata.Sync{
 			Known:      false,
 			Ahead:      0,
 			Behind:     0,
 			NotFetched: false,
 		},
-		Seq:      0,
+		seq:      0,
 		leaving:  nil,
 		card:     nil,
 		composer: nil,
@@ -59,7 +59,7 @@ func (s *State) Show(pr *prdata.Info) {
 	if pr == nil {
 		return
 	}
-	if s.Num == pr.Number {
+	if s.num == pr.Number {
 		s.pr = pr
 		return
 	}
@@ -69,23 +69,29 @@ func (s *State) Show(pr *prdata.Info) {
 // Discards is what would go if pull request num were opened: how many comments
 // not sent yet (n), and whether something is being written.
 func (s *State) Discards(num int) (n int, writing bool) {
-	if s.Num == num {
+	if s.num == num {
 		return 0, false
 	}
-	return len(s.Pending), s.Composing()
+	return len(s.pending), s.Composing()
 }
 
 // Leave takes a switch to the branch of another pull request starting: the
 // person has agreed to lose the comments not sent yet.
-func (s *State) Leave() { s.leaving = slices.Clone(s.Pending) }
+func (s *State) Leave() { s.leaving = slices.Clone(s.pending) }
 
 // WroteSinceLeaving reports whether a comment was written or edited since Leave,
 // or something is being written.
 func (s *State) WroteSinceLeaving() bool {
-	return s.Composing() || slices.ContainsFunc(s.Pending, func(t *prdata.Thread) bool {
+	return s.Composing() || slices.ContainsFunc(s.pending, func(t *prdata.Thread) bool {
 		return !slices.Contains(s.leaving, t)
 	})
 }
+
+// Num is the pull request that the review belongs to.
+func (s *State) Num() int { return s.num }
+
+// Sync is how HEAD stands against the head commit of that pull request.
+func (s *State) Sync() prdata.Sync { return s.sync }
 
 // ---- loading ----
 
@@ -100,9 +106,9 @@ type Loaded struct {
 
 // Load reads the review of pr, the pull request shown.
 func (s *State) Load(pr *prdata.Info) []Outcome {
-	s.Seq++
+	s.seq++
 	s.pr = pr
-	return []Outcome{Load{Seq: s.Seq, PR: pr}}
+	return []Outcome{Load{Seq: s.seq, PR: pr}}
 }
 
 // Take takes what a load found, unless a newer one was started or shown (the
@@ -110,20 +116,20 @@ func (s *State) Load(pr *prdata.Info) []Outcome {
 // card goes on with its thread as it was read, and closes when the thread is
 // gone.
 func (s *State) Take(m Loaded, shown *prdata.Info) []Outcome {
-	if m.Seq != s.Seq || shown == nil || shown.Number != m.Num {
+	if m.Seq != s.seq || shown == nil || shown.Number != m.Num {
 		return nil
 	}
-	s.Sync = m.Sync
+	s.sync = m.Sync
 	if m.Err != nil {
 		return append(refused(msg.Of(m.Err)), Reread{})
 	}
-	s.Threads, s.Viewed = m.Data.Threads, m.Data.Viewed
-	if c := s.card; c != nil && !c.Thread.Pending {
+	s.threads, s.viewed = m.Data.Threads, m.Data.Viewed
+	if c := s.card; c != nil && !c.thread.Pending {
 		s.card = nil
-		for _, t := range s.Threads {
-			if t.ID == c.Thread.ID {
+		for _, t := range s.threads {
+			if t.ID == c.thread.ID {
 				again := *c // it takes keys and hangs as before
-				again.Thread, again.scroll = t, 0
+				again.thread, again.scroll = t, 0
 				s.card = &again
 			}
 		}
@@ -136,7 +142,7 @@ func (s *State) Take(m Loaded, shown *prdata.Info) []Outcome {
 // ThreadsIn returns the threads of file p, sent ones first.
 func (s *State) ThreadsIn(p string) []*prdata.Thread {
 	var out []*prdata.Thread
-	for _, ts := range [][]*prdata.Thread{s.Threads, s.Pending} {
+	for _, ts := range [][]*prdata.Thread{s.threads, s.pending} {
 		for _, t := range ts {
 			if t.Path == p {
 				out = append(out, t)
@@ -197,7 +203,7 @@ func (s *State) Note(p string, stale bool) msg.Msg {
 // Unsent is the count of the comments not sent yet, for the status line, or
 // nothing.
 func (s *State) Unsent() msg.Msg {
-	if n := len(s.Pending); n > 0 {
+	if n := len(s.pending); n > 0 {
 		return msg.T1(dict.Dict.PendingComments, n)
 	}
 	return msg.S("")
@@ -205,11 +211,14 @@ func (s *State) Unsent() msg.Msg {
 
 // ---- viewed files ----
 
+// IsViewed reports whether file p is marked as viewed.
+func (s *State) IsViewed(p string) bool { return s.viewed[p] }
+
 // ViewedCount is how many of files are marked as viewed.
 func (s *State) ViewedCount(files []*diff.File) int {
 	n := 0
 	for _, f := range files {
-		if s.Viewed[f.Path()] {
+		if s.viewed[f.Path()] {
 			n++
 		}
 	}
@@ -234,7 +243,7 @@ func (s *State) ToggleViewed(p string, pr *prdata.Info) []Outcome {
 	if pr.ID == "" {
 		return nil
 	}
-	return []Outcome{SetViewed{PR: pr, Path: p, Viewed: !s.Viewed[p]}}
+	return []Outcome{SetViewed{PR: pr, Path: p, Viewed: !s.viewed[p]}}
 }
 
 // TakeViewed takes how marking a file went, unless shown (the pull request
@@ -246,10 +255,10 @@ func (s *State) TakeViewed(m ViewedSet, shown *prdata.Info) []Outcome {
 	if m.Err != nil {
 		return refused(msg.Of(m.Err))
 	}
-	if s.Viewed == nil {
-		s.Viewed = map[string]bool{}
+	if s.viewed == nil {
+		s.viewed = map[string]bool{}
 	}
-	s.Viewed[m.Path] = m.Viewed
+	s.viewed[m.Path] = m.Viewed
 	switch {
 	case m.Viewed && shown.Host == prdata.GitLab:
 		// the mark is the editor's own there

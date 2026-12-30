@@ -57,12 +57,12 @@ func summaries(nums ...int) []prdata.Summary {
 // loaded is the list of files read for the mode as it is.
 func loaded(g *State, err error, files ...*diff.File) Loaded {
 	return Loaded{
-		Gen:      g.Gen,
-		Base:     g.Base,
-		Right:    g.Right,
+		Gen:      g.gen,
+		Base:     g.base,
+		Right:    g.right,
 		Head:     "h",
 		Rev:      "r",
-		Pr:       g.Pr,
+		Pr:       g.pr,
 		Files:    files,
 		Stale:    nil,
 		StaleAll: false,
@@ -111,16 +111,16 @@ func notice(t *testing.T, outs []Outcome) msg.Msg {
 func TestOpenReloadClose(t *testing.T) {
 	g := closed()
 	outs := g.Open(BaseHead)
-	if last(t, outs, 2) != (Read{Gen: 1, Base: BaseHead, Right: RightWork, PR: nil}) || outs[0] != (Opened{}) || !g.On || !g.Loading {
+	if last(t, outs, 2) != (Read{Gen: 1, Base: BaseHead, Right: RightWork, PR: nil}) || outs[0] != (Opened{}) || !g.on || !g.loading {
 		t.Fatalf("opened: %#v, %+v", outs, g)
 	}
 	g.Apply(loaded(g, nil), "/top")
-	if last(t, g.Open(BaseHead), 1) != (Read{Gen: 2, Base: BaseHead, Right: RightWork, PR: nil}) || g.Loading {
+	if last(t, g.Open(BaseHead), 1) != (Read{Gen: 2, Base: BaseHead, Right: RightWork, PR: nil}) || g.loading {
 		t.Error("the same pair does not just read the list again")
 	}
-	g.Left = true
+	g.left = true
 	outs = g.Toggle()
-	if len(outs) != 2 || outs[0] != (Closed{}) || g.On || g.Left {
+	if len(outs) != 2 || outs[0] != (Closed{}) || g.on || g.left {
 		t.Errorf("closed: %#v", outs)
 	}
 	if outs := g.Command("off"); outs != nil {
@@ -138,14 +138,14 @@ func TestApplyTheLastListOnly(t *testing.T) {
 	g.Show(BasePR, RightHead, pull(7, "b"))
 	old := loaded(g, nil, file("a.go", "modified"))
 	g.Reload()
-	if outs := g.Apply(old, "/top"); outs != nil || !g.Loading || g.Files != nil {
+	if outs := g.Apply(old, "/top"); outs != nil || !g.loading || g.files != nil {
 		t.Errorf("an older list was taken: %#v", outs)
 	}
 	outs := g.Apply(loaded(g, errors.New("no")), "/top")
 	if n, ok := last(t, outs, 1).(Notice); !ok || !n.Bad {
 		t.Errorf("not told: %#v", outs)
 	}
-	if g.Loading || g.Pr != nil || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+	if g.loading || g.pr != nil || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Errorf("after an error: %+v", g)
 	}
 }
@@ -160,7 +160,7 @@ func TestCycle(t *testing.T) {
 	pr := pull(7, "b")
 	g.Show(BasePR, RightWork, pr)
 	g.Cycle()
-	if g.Sides() != (Sides{Left: BasePR, Right: RightHead}) || g.Pr != pr {
+	if g.Sides() != (Sides{Left: BasePR, Right: RightHead}) || g.pr != pr {
 		t.Errorf("sides = %v", g.Sides())
 	}
 	g.Cycle()
@@ -168,7 +168,7 @@ func TestCycle(t *testing.T) {
 		t.Errorf("sides = %v", g.Sides())
 	}
 	outs := g.Cycle()
-	if last(t, outs, 2) != (FindBranchPR{Seq: g.PrSeq, Right: RightWork, Quiet: true}) || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+	if last(t, outs, 2) != (FindBranchPR{Seq: g.prSeq, Right: RightWork, Quiet: true}) || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
 		t.Errorf("from HEAD: %#v", outs)
 	}
 }
@@ -177,13 +177,13 @@ func TestCycle(t *testing.T) {
 // picked, and with none every open one is listed, unless only a word is wanted.
 func TestTakeBranchPRs(t *testing.T) {
 	answer := func(g *State, quiet bool, nums ...int) BranchPRs {
-		return BranchPRs{Seq: g.PrSeq, PRs: summaries(nums...), Right: RightHead, Quiet: quiet, Err: nil}
+		return BranchPRs{Seq: g.prSeq, PRs: summaries(nums...), Right: RightHead, Quiet: quiet, Err: nil}
 	}
 	g := closed()
 	g.Open(BasePR)
 	stale := answer(g, false, 4)
 	outs := g.TakeBranchPRs(stale)
-	if last(t, outs, 2) != (FindPR{Seq: g.PrSeq, Num: 4, Refresh: false, Right: RightHead}) {
+	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 4, Refresh: false, Right: RightHead}) {
 		t.Errorf("one: %#v", outs)
 	}
 	if outs := g.TakeBranchPRs(stale); outs != nil {
@@ -194,7 +194,7 @@ func TestTakeBranchPRs(t *testing.T) {
 		t.Fatalf("two: %#v", pick)
 	}
 	outs = g.Picked(pick.Rows[1])
-	if last(t, outs, 2) != (FindPR{Seq: g.PrSeq, Num: 9, Refresh: false, Right: RightHead}) {
+	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 9, Refresh: false, Right: RightHead}) {
 		t.Errorf("picked: %#v", outs)
 	}
 	if outs := g.TakeBranchPRs(answer(g, false)); last(t, outs, 2) != (ListPRs{Right: RightHead}) {
@@ -221,19 +221,19 @@ func TestOpenFound(t *testing.T) {
 		}
 		return f
 	}
-	lookup := func(refresh bool) FindPR { return FindPR{Seq: g.PrSeq, Num: 7, Refresh: refresh, Right: RightHead} }
+	lookup := func(refresh bool) FindPR { return FindPR{Seq: g.prSeq, Num: 7, Refresh: refresh, Right: RightHead} }
 	f := found(g.TakePR(lookup(false).Found(pr, nil)))
-	if last(t, g.OpenFound(f, "main"), 1) != (Switch{PR: pr, Right: RightHead}) || g.On {
+	if last(t, g.OpenFound(f, "main"), 1) != (Switch{PR: pr, Right: RightHead}) || g.on {
 		t.Error("opened on another branch")
 	}
 	outs := g.OpenFound(f, "b")
-	if last(t, outs, 3) != (ReadReview{}) || outs[0] != (Opened{}) || g.Pr != pr || g.RightSide() != RightHead {
+	if last(t, outs, 3) != (ReadReview{}) || outs[0] != (Opened{}) || g.pr != pr || g.RightSide() != RightHead {
 		t.Errorf("opened: %#v", outs)
 	}
 	g.Apply(loaded(g, nil, file("a.go", "modified")), "/top")
 	newer := pull(7, "b")
 	outs = g.OpenFound(found(g.TakePR(lookup(true).Found(newer, nil))), "main")
-	if last(t, outs, 2) != (ReadReview{}) || g.Pr != newer || g.Loading || len(g.Files) != 1 {
+	if last(t, outs, 2) != (ReadReview{}) || g.pr != newer || g.loading || len(g.files) != 1 {
 		t.Errorf("looked up again: %#v", outs)
 	}
 	// it cannot be looked up again: the list is still read
@@ -258,25 +258,25 @@ func TestCheckoutAndPull(t *testing.T) {
 	g := closed()
 	pr := pull(7, "b")
 	outs := g.Checkout(pr, true, RightWork)
-	if last(t, outs, 2) != (Checkout{Seq: g.PrSeq, PR: pr, Stash: true, Right: RightWork}) {
+	if last(t, outs, 2) != (Checkout{Seq: g.prSeq, PR: pr, Stash: true, Right: RightWork}) {
 		t.Fatalf("checkout: %#v", outs)
 	}
-	done := CheckedOut{Seq: g.PrSeq, PR: pr, Right: RightWork, Err: nil}
-	failed := CheckedOut{Seq: g.PrSeq, PR: pr, Right: RightWork, Err: errors.New("no")}
-	if last(t, g.TakeCheckout(failed, "main"), 1); g.On {
+	done := CheckedOut{Seq: g.prSeq, PR: pr, Right: RightWork, Err: nil}
+	failed := CheckedOut{Seq: g.prSeq, PR: pr, Right: RightWork, Err: errors.New("no")}
+	if last(t, g.TakeCheckout(failed, "main"), 1); g.on {
 		t.Error("opened though the checkout failed")
 	}
 	outs = g.TakeCheckout(done, "b")
-	if n, ok := last(t, outs, 4).(Notice); !ok || !dicttest.Is(n.Msg, dict.Dict.DiffSwitched) || g.Pr != pr {
+	if n, ok := last(t, outs, 4).(Notice); !ok || !dicttest.Is(n.Msg, dict.Dict.DiffSwitched) || g.pr != pr {
 		t.Errorf("checked out: %#v", outs)
 	}
 	outs = g.RefreshPR(true)
-	if last(t, outs, 2) != (Pull{Seq: g.PrSeq}) {
+	if last(t, outs, 2) != (Pull{Seq: g.prSeq}) {
 		t.Fatalf("pull: %#v", outs)
 	}
-	last(t, g.TakePull(Pulled{Seq: g.PrSeq, Err: errors.New("no")}), 1)
-	outs = g.TakePull(Pulled{Seq: g.PrSeq, Err: nil})
-	if last(t, outs, 2) != (FindPR{Seq: g.PrSeq, Num: 7, Refresh: true, Right: RightWork}) {
+	last(t, g.TakePull(Pulled{Seq: g.prSeq, Err: errors.New("no")}), 1)
+	outs = g.TakePull(Pulled{Seq: g.prSeq, Err: nil})
+	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 7, Refresh: true, Right: RightWork}) {
 		t.Errorf("pulled: %#v", outs)
 	}
 }
@@ -292,32 +292,32 @@ func TestLateCheckoutAndPull(t *testing.T) {
 	}{
 		"checkout": {
 			took: func(g *State) []Outcome {
-				return g.TakeCheckout(CheckedOut{Seq: g.PrSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: nil}, "b")
+				return g.TakeCheckout(CheckedOut{Seq: g.prSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: nil}, "b")
 			},
 			says: dict.Dict.DiffSwitched,
 			bad:  false,
 		},
 		"checkout failed": {
 			took: func(g *State) []Outcome {
-				return g.TakeCheckout(CheckedOut{Seq: g.PrSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: no}, "main")
+				return g.TakeCheckout(CheckedOut{Seq: g.prSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: no}, "main")
 			},
 			says: "no",
 			bad:  true,
 		},
 		"pull": {
-			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.PrSeq - 1, Err: nil}) },
+			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.prSeq - 1, Err: nil}) },
 			says: dict.Dict.DiffPulled,
 			bad:  false,
 		},
 		"pull failed": {
-			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.PrSeq - 1, Err: no}) },
+			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.prSeq - 1, Err: no}) },
 			says: "no",
 			bad:  true,
 		},
 	} {
 		g := showing()
 		outs := c.took(g)
-		if last(t, outs, 2) != (Read{Gen: g.Gen, Base: BaseHead, Right: RightWork, PR: nil}) || g.Pr != nil {
+		if last(t, outs, 2) != (Read{Gen: g.gen, Base: BaseHead, Right: RightWork, PR: nil}) || g.pr != nil {
 			t.Errorf("%s, against HEAD: %#v", what, outs)
 		}
 		if n, ok := outs[0].(Notice); !ok || !dicttest.Is(n.Msg, c.says) || n.Bad != c.bad {
@@ -325,11 +325,11 @@ func TestLateCheckoutAndPull(t *testing.T) {
 		}
 		shown := pull(9, "c")
 		g.Show(BasePR, RightHead, shown)
-		if outs := c.took(g); last(t, outs, 3) != (ReadReview{}) || g.Pr != shown {
+		if outs := c.took(g); last(t, outs, 3) != (ReadReview{}) || g.pr != shown {
 			t.Errorf("%s, with #9 shown: %#v", what, outs)
 		}
 		g.Close()
-		if outs := c.took(g); !dicttest.Is(notice(t, outs), c.says) || len(outs) != 1 || g.On {
+		if outs := c.took(g); !dicttest.Is(notice(t, outs), c.says) || len(outs) != 1 || g.on {
 			t.Errorf("%s, closed: %#v", what, outs)
 		}
 	}
@@ -347,8 +347,8 @@ func TestPulledAfterTheListFailed(t *testing.T) {
 	if g.Apply(failed, ""); g.PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	outs := g.TakePull(Pulled{Seq: g.PrSeq, Err: nil})
-	if last(t, outs, 1) != (Read{Gen: g.Gen, Base: BaseHead, Right: RightWork, PR: nil}) {
+	outs := g.TakePull(Pulled{Seq: g.prSeq, Err: nil})
+	if last(t, outs, 1) != (Read{Gen: g.gen, Base: BaseHead, Right: RightWork, PR: nil}) {
 		t.Errorf("pulled: %#v", outs)
 	}
 }
@@ -376,13 +376,13 @@ func TestCross(t *testing.T) {
 		t.Errorf("a new file: %#v", outs)
 	}
 	a := g.FileAt("/top/a.go")
-	if outs, ok := g.Cross(a, true); !ok || last(t, outs, 1) != (Crossed{}) || !g.Left {
+	if outs, ok := g.Cross(a, true); !ok || last(t, outs, 1) != (Crossed{}) || !g.left {
 		t.Errorf("to the left: %#v", outs)
 	}
 	if outs, ok := g.Cross(a, true); !ok || outs != nil {
 		t.Errorf("there already: %#v", outs)
 	}
-	if last(t, g.ToggleSplit(), 1) != (Follow{}) || g.Left || g.Split {
+	if last(t, g.ToggleSplit(), 1) != (Follow{}) || g.left || g.split {
 		t.Error("the unified diff has a left side")
 	}
 	if _, ok := g.Cross(a, true); ok {
@@ -397,8 +397,8 @@ func TestChooseInTheList(t *testing.T) {
 	if g.FileAt("/top/d/y.go") != nil || g.FileAt("/top/d/x.go") == nil {
 		t.Error("the files with a diff are wrong")
 	}
-	g.Left = true
-	if last(t, g.Enter(), 1) != (Chosen{Path: "d/x.go"}) || g.Left {
+	g.left = true
+	if last(t, g.Enter(), 1) != (Chosen{Path: "d/x.go"}) || g.left {
 		t.Error("the selected file is not opened on the right side")
 	}
 	g.Move(1)
@@ -407,8 +407,8 @@ func TestChooseInTheList(t *testing.T) {
 	}
 	g.Parent() // to the folder
 	g.Parent() // closes it
-	if g.SelDir != "d" || len(g.Vis()) != 1 {
-		t.Fatalf("selected %q, %d rows", g.SelDir, len(g.Vis()))
+	if g.selDir != "d" || len(g.Vis()) != 1 {
+		t.Fatalf("selected %q, %d rows", g.selDir, len(g.Vis()))
 	}
 	if g.Enter(); len(g.Vis()) != 3 {
 		t.Error("Enter does not open the folder")

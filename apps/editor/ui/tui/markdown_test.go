@@ -64,7 +64,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	}
 	cfg := &config2
 	a := appWithTabs(t, cfg, core.NewTab(b))
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 
 	start := diagramOf(t, a.core.SyncPreview())
 	code := start.Code
@@ -117,21 +117,21 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(a1), core.NewTab(b1))
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 
 	start := diagramOf(t, a.core.SyncPreview())
-	inside(a).Tabs.Show(inside(a).Tabs.All()[1]) // switch away before the timer fires
+	inside(a).Desk.Show(inside(a).Desk.All()[1]) // switch away before the timer fires
 	if cmd := a.core.HandleMermaidStart(start); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
 	}
-	if _, ok := inside(a).Previews.Mermaid[start.Key]; ok {
+	if _, ok := coretest.PreviewParts(inside(a).Previews).Mermaid[start.Key]; ok {
 		t.Fatal("job should have been dropped")
 	}
-	inside(a).Tabs.Show(inside(a).Tabs.All()[0]) // back, without editing
+	inside(a).Desk.Show(inside(a).Desk.All()[0]) // back, without editing
 	if a.core.SyncPreview() == nil {
 		t.Fatal("job must be re-registered after returning to the tab")
 	}
-	if _, ok := inside(a).Previews.Mermaid[start.Key]; !ok {
+	if _, ok := coretest.PreviewParts(inside(a).Previews).Mermaid[start.Key]; !ok {
 		t.Fatal("job missing after return")
 	}
 }
@@ -178,7 +178,7 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 		panelH:  0,
 		statusY: 0,
 	}
-	tb := inside(a).Tabs.All()[0]
+	tb := inside(a).Desk.All()[0]
 
 	want := []struct {
 		mode  core.PreviewMode
@@ -186,12 +186,12 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	}{{mode: core.PreviewSplit, editW: 39}, {mode: core.PreviewFull, editW: 0}, {mode: core.PreviewOff, editW: 80}}
 	for _, w := range want {
 		a.core.TogglePreview()
-		if tb.Md.Mode != w.mode || a.editW(tb, l) != w.editW {
-			t.Fatalf("mode %v editW %d, want %v %d", tb.Md.Mode, a.editW(tb, l), w.mode, w.editW)
+		if tb.Preview().Mode() != w.mode || a.editW(tb, l) != w.editW {
+			t.Fatalf("mode %v editW %d, want %v %d", tb.Preview().Mode(), a.editW(tb, l), w.mode, w.editW)
 		}
 	}
 
-	tb.Md.Mode = core.PreviewFull
+	tb.Preview().Restore(core.PreviewFull)
 	lines := a.renderText(tb, l)
 	if len(lines) != l.editH || !strings.Contains(ansi.Strip(lines[0]), "見出し") {
 		t.Fatalf("full preview: %q", lines)
@@ -229,12 +229,12 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
 	inside(a).EditKeys.StartInsert()
-	tb := inside(a).Tabs.All()[0]
-	tb.Md.Mode = core.PreviewFull
+	tb := inside(a).Desk.All()[0]
+	tb.Preview().Restore(core.PreviewFull)
 	ver := b.Version
 
 	press := func(s string) {
-		a.core.HandleEditKey(a.core.Cur(), textKey(s))
+		a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey(s))
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
@@ -248,9 +248,9 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		t.Fatalf("pending %q", inside(a).EditKeys.Pending())
 	}
 
-	a.Update(core.HoverMsg{Text: "doc", Mouse: nil, Cursor: core.HoverAtCursor(b)})
-	if inside(a).LspUI.Hover.Text != "" {
-		t.Fatalf("hover shown in full preview: %q", inside(a).LspUI.Hover.Text)
+	a.Update(coretest.Hovered("doc", b))
+	if inside(a).LspUI.Hover().Open() {
+		t.Fatalf("hover shown in full preview: %q", *coretest.HoverParts(inside(a).LspUI).Text)
 	}
 }
 
@@ -279,11 +279,11 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewFull
+	inside(a).Desk.All()[0].Preview().Restore(core.PreviewFull)
 	ver := b.Version
 
-	a.core.HandleEditKey(a.core.Cur(), textKey(" "))
-	a.core.HandleEditKey(a.core.Cur(), textKey("p"))
+	a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey(" "))
+	a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey("p"))
 	if b.Version != ver || inside(a).EditKeys.Pending() != "" {
 		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, inside(a).EditKeys.Pending())
 	}
@@ -297,20 +297,20 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 
 func TestLeavingPreviewKeepsNoSidewaysScroll(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 60)+"\n")
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Path = "x.md"
 	tb.Buf.Cur.Col = 50
-	*inside(a).Follow = true
+	inside(a).Desk.Follow()
 	a.render()
 	if tb.Buf.ScrollCol != 0 {
 		t.Fatalf("scrolled %d before the preview", tb.Buf.ScrollCol)
 	}
 	for _, mode := range []core.PreviewMode{core.PreviewSplit, core.PreviewFull, core.PreviewOff} {
 		a.core.TogglePreview()
-		*inside(a).Follow = true // as after a cursor move
+		inside(a).Desk.Follow() // as after a cursor move
 		a.render()
-		if tb.Md.Mode != mode {
-			t.Fatalf("mode %v, want %v", tb.Md.Mode, mode)
+		if tb.Preview().Mode() != mode {
+			t.Fatalf("mode %v, want %v", tb.Preview().Mode(), mode)
 		}
 	}
 	if tb.Buf.ScrollCol != 0 {
@@ -348,10 +348,10 @@ func TestMarkdownImageInPreview(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 	const w = 30
 
-	plain := func() string { return ansi.Strip(strings.Join(a.renderPreview(inside(a).Tabs.All()[0], w, 40), "\n")) }
+	plain := func() string { return ansi.Strip(strings.Join(a.renderPreview(inside(a).Desk.All()[0], w, 40), "\n")) }
 	if got := plain(); !strings.Contains(got, "読み込み中") || !strings.Contains(got, "🖼 図") {
 		t.Fatalf("pending placeholder expected:\n%s", got)
 	}
@@ -359,11 +359,11 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected images to load")
 	}
-	if len(inside(a).Previews.Images) != 2 {
-		t.Fatalf("only local images should load: %v", inside(a).Previews.Images)
+	if len(coretest.PreviewParts(inside(a).Previews).Images) != 2 {
+		t.Fatalf("only local images should load: %v", coretest.PreviewParts(inside(a).Previews).Images)
 	}
 	loadImages(a, cmd)
-	lines := a.renderPreview(inside(a).Tabs.All()[0], w, 40)
+	lines := a.renderPreview(inside(a).Desk.All()[0], w, 40)
 	for _, l := range lines {
 		if ansi.StringWidth(l) != w {
 			t.Fatalf("width %d: %q", ansi.StringWidth(l), ansi.Strip(l))
@@ -411,7 +411,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	inside(a).Tabs.All()[0].Md.Mode = core.PreviewSplit
+	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 	// read reads the image, for the preview to take
 	read := func() core.MdImageDoneMsg {
 		t.Helper()
@@ -428,12 +428,12 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 
 	// written in the document before the file exists
 	load()
-	if inside(a).Previews.Images[path].Err.IsZero() {
+	if coretest.PreviewParts(inside(a).Previews).Images[path].Err.IsZero() {
 		t.Fatal("missing file should be an error")
 	}
 	writePNG(t, path, 40, 20)
 	load()
-	job := inside(a).Previews.Images[path]
+	job := coretest.PreviewParts(inside(a).Previews).Images[path]
 	if !job.Err.IsZero() || job.Img == nil {
 		t.Fatalf("image expected after the file was made: %q", job.Err.String())
 	}
@@ -461,12 +461,12 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	// removing the image from the document frees it
 	b.Undo()
 	b.Insert("text\n")
-	gen := inside(a).Previews.Gen
+	gen := *coretest.PreviewParts(inside(a).Previews).Gen
 	a.core.SyncPreview()
-	if len(inside(a).Previews.Images) != 0 {
-		t.Fatalf("unused image should be dropped: %v", inside(a).Previews.Images)
+	if len(coretest.PreviewParts(inside(a).Previews).Images) != 0 {
+		t.Fatalf("unused image should be dropped: %v", coretest.PreviewParts(inside(a).Previews).Images)
 	}
-	if inside(a).Previews.Gen == gen {
+	if *coretest.PreviewParts(inside(a).Previews).Gen == gen {
 		t.Fatal("previews drawn with the freed image must be drawn again")
 	}
 }
@@ -588,7 +588,7 @@ func TestLongFenceNotClosedByShorter(t *testing.T) {
 	src := "````md\n```mermaid\ngraph TD\n```\n````\n\nafter text\n"
 	b := core.NewBuffer()
 	b.Insert(src)
-	if got := core.NewTab(b).Md.Diagrams(b); len(got) != 0 {
+	if got := core.NewTab(b).Preview().Diagrams(b); len(got) != 0 {
 		t.Fatalf("example inside a longer fence must not be drawn: %q", got)
 	}
 	plain := ansi.Strip(strings.Join(testMd(src, 40, core.MdOpts{

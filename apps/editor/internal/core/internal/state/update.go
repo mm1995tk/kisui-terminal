@@ -3,7 +3,10 @@ package state
 import (
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -11,7 +14,7 @@ import (
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
 func (a *State) Update(msg any) []Effect {
-	a.settleViews()
+	a.desk.SettleTexts()
 	if a.embedded == nil {
 		return a.round(a.handle(msg))
 	}
@@ -25,24 +28,23 @@ func (a *State) Update(msg any) []Effect {
 // (the TUI's mouse handling and terminal events), and the round's bookkeeping follows
 // as after any message.
 func (a *State) Apply(fn func() []Effect) []Effect {
-	a.settleViews()
+	a.desk.SettleTexts()
 	return a.round(fn())
 }
 
 // round brings the state up to date after a message and adds the Effects
 // every round owes to effs.
 func (a *State) round(effs []Effect) []Effect {
-	a.KeepTransients()
-	a.settlePanes()
+	a.desk.Settle()
 	a.findTab()
-	a.syncHeads()
-	a.lockForTour()
+	a.desk.SyncHeads()
+	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.leaveReadOnly()
-	a.tellRefused()
-	a.settleRefusal()
-	a.SyncLSP()
-	a.NotifySelection()
-	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())
+	a.deskDid(a.desk.TakeRefused())
+	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
+	a.lang.Sync(a.desk.All())
+	a.link.TellSelection(&a.desk)
+	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
 }
 
 func (a *State) handle(msg any) []Effect {
@@ -58,9 +60,9 @@ func (a *State) handle(msg any) []Effect {
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
-	case Sizes:
+	case frame.Sizes:
 		a.SetSizes(msg)
-	case Layout:
+	case frame.Layout:
 		a.SetLayout(msg)
 	}
 	return nil
@@ -70,10 +72,10 @@ func (a *State) handle(msg any) []Effect {
 func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
-		a.previews.DropSel()
+		a.desk.Previews().DropSel()
 		a.editKeys.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
-		a.lspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
+		a.lang.Popups().Hover().StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -92,7 +94,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case keys.Paste:
-		a.lspUI.Hover.StaleMouse()
+		a.lang.Popups().Hover().StaleMouse()
 		return a.HandlePaste(msg)
 	}
 	return nil
@@ -104,19 +106,19 @@ func (a *State) handleInput(in keys.Event) []Effect {
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	a.status.Clear()
-	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
-		a.lspUI.Sig.Close()
+	if a.lang.Popups().Sig().Open() && (key == "esc" || !a.lang.SignatureShown(&a.desk)) {
+		a.lang.Popups().Sig().Close()
 	}
-	if a.lspUI.Hover.ByPointer() {
+	if a.lang.Popups().Hover().ByPointer() {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.lspUI.Hover.Close()
+		a.lang.Popups().Hover().Close()
 	}
-	a.review.ClosePointerCard() // the same for a comment card the pointer opened
-	if a.keyHelp != a.activeArea() {
+	a.review().ClosePointerCard() // the same for a comment card the pointer opened
+	if a.regions.Help() != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
-		a.keyHelp = AreaNone
+		a.regions.CloseHelp()
 	}
 
 	if a.embedded != nil && a.fieldKey(in) {
@@ -125,32 +127,32 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if effs, handled := a.keyTo(a.taker(), in); handled {
 		return effs
 	}
-	if a.review.CardTakesKeys() {
+	if a.review().CardTakesKeys() {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}
 	}
-	if p := a.agent.Point().Cur(); p != nil && p.Bubble && a.focus != FocusTerminal {
+	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble && a.regions.Focus() != regions.FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.agent.Point().CloseBubble()
+		a.link.Agent().Point().CloseBubble()
 		if key == "esc" {
 			return nil
 		}
 	}
-	if outs, handled := a.lspUI.Hover.Key(key); handled {
+	if outs, handled := a.lang.Popups().Hover().Key(key); handled {
 		return a.lspDid(outs)
 	}
-	if outs, handled := a.lspUI.CompletionKey(key, a.shownBuf()); handled {
+	if outs, handled := a.lang.Popups().CompletionKey(key, a.shownBuf()); handled {
 		return a.lspDid(outs)
 	}
 	if a.snip.Key(key, a.typedInto()) {
-		a.follow = true
+		a.desk.Follow()
 		return nil
 	}
 
-	if a.focus == FocusTerminal {
+	if a.regions.Focus() == regions.FocusTerminal {
 		// The shell owns the keyboard; only these two stay global. Ctrl+J is not
 		// one of them: many terminals send Shift+Enter as LF, which arrives as
 		// ctrl+j, and the program in the shell takes it as a newline.
@@ -176,15 +178,15 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return a.ToggleTerm()
 	}
 
-	switch a.focus {
-	case FocusExplorer:
+	switch a.regions.Focus() {
+	case regions.FocusExplorer:
 		return a.HandleExplorerKey(in)
-	case FocusChanges:
+	case regions.FocusChanges:
 		return a.handleChangesKey(in)
-	case FocusEditor, FocusTerminal:
+	case regions.FocusEditor, regions.FocusTerminal:
 		// the editor's keys, after the switch
 	}
-	t := a.Cur()
+	t := a.desk.Cur()
 	if t == nil {
 		// The first screen: its keys are those of the Space tree.
 		if a.editKeys.InSpaceTree() {
@@ -195,12 +197,12 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			a.editKeys.EnterSpace("")
 		case "esc", "tab":
 			a.SetSide(true)
-			return a.SetFocus(FocusExplorer)
+			return a.SetFocus(regions.FocusExplorer)
 		}
 		return nil
 	}
 	switch t.Kind() {
-	case TabImage:
+	case desk.TabImage:
 		if a.editKeys.InSpaceTree() {
 			return a.spaceKey(key)
 		}
@@ -211,18 +213,18 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			a.editKeys.EnterSpace("")
 		}
 		return nil
-	case TabText:
+	case desk.TabText:
 		// the editor's keys, after the switch
 	}
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
-		if key == "p" && a.agent.Tour().At == 0 {
+		if key == "p" && a.link.Agent().Tour().At == 0 {
 			a.refusedByTour() // there is no stop before: the person means to paste
 		}
-		if cmd, handled := a.areaKey(AreaTour, key); handled {
+		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
 			return cmd
 		}
 	}
-	return a.onSide(func(t *Tab) []Effect { return a.HandleEditKey(t, in) })
+	return a.onSide(func(t *desk.Tab) []Effect { return a.HandleEditKey(t, in) })
 }

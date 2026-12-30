@@ -84,21 +84,20 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On = true
-	inside(a).Gd.Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	return a, file
 }
 
 func openNewFile(t *testing.T, a *App) *core.DiffView {
 	t.Helper()
-	for i, f := range inside(a).Gd.Files {
+	for i, f := range inside(a).Desk.Diff().Files() {
 		if f.Path() == "new.txt" {
-			inside(a).Gd.Sel = i
+			*coretest.DiffParts(inside(a).Desk.Diff()).Sel = i
 		}
 	}
-	a.core.OpenChange(inside(a).Gd.File())
-	dv := a.core.DiffFor(a.core.CurText())
+	a.core.OpenChange(inside(a).Desk.Diff().File())
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -227,7 +226,7 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 	os.WriteFile(p, []byte(src), 0o644)
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	return a, a.core.CurText()
+	return a, a.core.Facts().Cur.Text()
 }
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"
@@ -344,8 +343,8 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	}
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
-	*inside(a).Focus = core.FocusEditor
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, pr)
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file
 }
 
@@ -375,9 +374,9 @@ func splitApp(t *testing.T) (*App, []string) {
 		Repeat:      false,
 	})
 	a.core.OpenFile(ps[0])
-	inside(a).Tabs.Settle()
-	a.core.OpenFile(inside(a).Tabs.All()[0].Path())
-	inside(a).Tabs.Settle()
+	inside(a).Desk.Settle()
+	a.core.OpenFile(inside(a).Desk.All()[0].Path())
+	inside(a).Desk.Settle()
 	keys(a, "space", "w", "v")
 	return a, ps
 }
@@ -392,9 +391,9 @@ func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 		coretest.SetConfig(a.core, cfg)
 	}
 	for _, t := range tabs {
-		inside(a).Tabs.Add(t)
+		inside(a).Desk.Add(t)
 	}
-	inside(a).Tabs.Show(tabs[0])
+	inside(a).Desk.Show(tabs[0])
 	a.core.SetFocus(core.FocusEditor)
 	return a
 }
@@ -418,3 +417,15 @@ func testBuild() core.Build {
 
 // inside is the parts of the core of a, which a test sets and looks at.
 func inside(a *App) coretest.Parts { return coretest.Inside(a.core) }
+
+// diffPanes is the panes of the diff dv of t that g lays out, as they are in view.
+func diffPanes(a *core.State, t *core.Tab, dv *core.DiffView, g core.DiffGeom) []core.Pane {
+	d := a.DiffSource(t, dv)
+	return d.Panes(g, d.InView(g))
+}
+
+// textPane is the pane of the text of t, w columns wide and h rows high.
+func textPane(a *core.State, t *core.Tab, w, h int) core.Pane {
+	s := a.TextSource(t)
+	return s.Pane(w, h, s.InView(h))
+}

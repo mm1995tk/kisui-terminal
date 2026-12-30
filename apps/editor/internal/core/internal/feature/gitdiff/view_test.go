@@ -17,7 +17,7 @@ import (
 // yet.
 func comparing(old ...string) *View {
 	dv := NewView(file("f", "added"), "", "") // "added": NewView runs no git
-	dv.Single, dv.Old = false, old
+	dv.single, dv.old = false, old
 	return &dv
 }
 
@@ -45,46 +45,46 @@ func TestRowsOfAView(t *testing.T) {
 		row(0, 0, HunkNone), row(1, -1, HunkDel), row(2, 1, HunkNone), row(3, 2, HunkNone),
 		row(-1, 3, HunkAdd), row(4, 4, HunkNone), row(5, 5, HunkNone),
 	}
-	if !slices.Equal(dv.Rows, want) {
-		t.Errorf("split rows = %v, want %v", dv.Rows, want)
+	if !slices.Equal(dv.rows, want) {
+		t.Errorf("split rows = %v, want %v", dv.rows, want)
 	}
 	build(dv, b, false)
-	if !slices.Equal(dv.Rows, want) { // no line is on both sides of a change, so unified is the same
-		t.Errorf("unified rows = %v, want %v", dv.Rows, want)
+	if !slices.Equal(dv.rows, want) { // no line is on both sides of a change, so unified is the same
+		t.Errorf("unified rows = %v, want %v", dv.rows, want)
 	}
-	if !dv.Changed[3] || dv.Changed[0] {
-		t.Errorf("changed = %v", dv.Changed)
+	if !dv.changed[3] || dv.changed[0] {
+		t.Errorf("changed = %v", dv.changed)
 	}
 
 	build(dv, holding("a", "B", "c", "d", "x", "e", ""), true) // b rewritten, x added
-	if dv.Rows[1].Hunk != HunkMod || dv.Rows[dv.NewRow(4)].Hunk != HunkAdd {
-		t.Errorf("a line rewritten and one added: rows = %v", dv.Rows)
+	if dv.rows[1].Hunk != HunkMod || dv.rows[dv.NewRow(4)].Hunk != HunkAdd {
+		t.Errorf("a line rewritten and one added: rows = %v", dv.rows)
 	}
 }
 
 func TestInlineSpansFollowEdits(t *testing.T) {
 	dv, b := comparing("alpha beta", "c", ""), holding("alpha gamma", "c")
 	build(dv, b, true)
-	if got := dv.NewSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
+	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
 		t.Errorf("new spans = %v", got)
 	}
-	if got := dv.OldSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
+	if got := dv.oldSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
 		t.Errorf("old spans = %v", got)
 	}
 	// an edit recomputes the spans
 	b.Lines[0] = []rune("alpha betaX")
 	build(dv, b, true)
-	if got := dv.NewSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
+	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
 		t.Errorf("after edit: new spans = %v", got)
 	}
-	if _, ok := dv.OldSpans[0]; ok {
-		t.Errorf("after edit: old spans = %v (insertion only)", dv.OldSpans[0])
+	if _, ok := dv.oldSpans[0]; ok {
+		t.Errorf("after edit: old spans = %v (insertion only)", dv.oldSpans[0])
 	}
 	// an unrelated line is marked as a whole
 	b.Lines[0] = []rune("zzzzzzzzzzzzzz")
 	build(dv, b, true)
-	if len(dv.NewSpans) != 0 || len(dv.OldSpans) != 0 {
-		t.Errorf("unrelated: %v %v", dv.OldSpans, dv.NewSpans)
+	if len(dv.newSpans) != 0 || len(dv.oldSpans) != 0 {
+		t.Errorf("unrelated: %v %v", dv.oldSpans, dv.newSpans)
 	}
 }
 
@@ -96,13 +96,13 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 	}
 	dv, b := comparing(was...), holding(now...)
 	build(dv, b, true)
-	first := len(dv.NewSpans)
+	first := len(dv.newSpans)
 	if first == 0 || first >= 5000 {
 		t.Errorf("first build compared %d of 5000 pairs", first)
 	}
 	// later builds go on from the pairs already compared
 	build(dv, b, true)
-	if n := len(dv.NewSpans); n <= first {
+	if n := len(dv.newSpans); n <= first {
 		t.Errorf("second build: %d after %d", n, first)
 	}
 }
@@ -179,7 +179,7 @@ func TestRowLines(t *testing.T) {
 		{row: dv.NewRow(4), left: false, lines: []prline.Range{head(5)}}, // new1: the base has no line there
 		{row: dv.NewRow(4), left: true, lines: nil},
 		{row: -1, left: false, lines: nil},
-		{row: len(dv.Rows), left: true, lines: nil},
+		{row: len(dv.rows), left: true, lines: nil},
 	} {
 		if got := dv.RowLines(c.row, c.left); !slices.Equal(got, c.lines) {
 			t.Errorf("side by side, row %d, left=%v: %v, want %v", c.row, c.left, got, c.lines)

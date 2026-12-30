@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
@@ -79,15 +80,13 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	os.WriteFile(file, []byte("func f() {\n    a()\n}\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On = true
-	inside(a).Gd.Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
-	tb := a.core.CurText()
-	o := a.core.EditorOpts(tb, true).PaneOpts
-	o.IndentGuides = true
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
+	tb := a.core.Facts().Cur.Text()
+	inside(a).Cfg.Editor.IndentGuides = true
 
-	inside(a).Gd.Split = true
-	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	inside(a).Desk.Diff().Command("split")
+	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -105,15 +104,15 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 		t.Errorf("left row 0 guides = %v, want none", got)
 	}
 
-	inside(a).Gd.Split = false
-	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	inside(a).Desk.Diff().Command("unified")
+	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
-	o.IndentGuides = false
-	inside(a).Gd.Split = true
-	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)
+	inside(a).Cfg.Editor.IndentGuides = false
+	inside(a).Desk.Diff().Command("split")
+	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
 	}
@@ -144,12 +143,11 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 
 	// the added line of a diff draws its guide in that color
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
 	dv := a.core.DiffFor(tb)
-	o := a.core.EditorOpts(tb, false)
-	o.IndentGuides = true
-	panes := a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
+	inside(a).Cfg.Editor.IndentGuides = true
+	panes := diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
 	p := panes[len(panes)-1]
 	var added core.PaneLine
 	for _, ln := range p.Lines {
@@ -219,15 +217,13 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	os.WriteFile(file, []byte("func f() {\n    a()\n    c()\n}\n\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On = true
-	inside(a).Gd.Base = core.BaseHead
-	inside(a).Gd.Split = false
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
-	tb := a.core.CurText()
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	inside(a).Desk.Diff().Command("unified")
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
-	o := a.core.EditorOpts(tb, true).PaneOpts
-	o.IndentGuides = true
-	lines := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)[0].Lines
+	inside(a).Cfg.Editor.IndentGuides = true
+	lines := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))[0].Lines
 	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
 	for _, ln := range lines {
 		text := ""
@@ -249,7 +245,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	g := a.dvGeom(a.layout())
 	g.H = 1
 	dv.SetTop(tb.Buf, dv.NewRow(1)+1, g.H) // one row below "    a()"
-	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
+	ln := diffPanes(a.core, tb, dv, g)[0].Lines[0]
 	if !ln.HasMark(core.MarkDeleted) {
 		t.Fatalf("the view does not start at the deleted line: %+v", ln)
 	}

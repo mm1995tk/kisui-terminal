@@ -13,12 +13,15 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -29,7 +32,7 @@ import (
 func ideCallRaw(a *State, tool string, args any) (chan ide.Reply, ide.Reply, bool) {
 	b, _ := json.Marshal(args)
 	ch := make(chan ide.Reply, 1)
-	for _, e := range a.handleIDE(IDECall{Tool: tool, Args: b, Reply: ch}) {
+	for _, e := range a.HandleEvent(IDECall{Tool: tool, Args: b, Reply: ch}) {
 		if r, ok := e.(ReplyIDE); ok {
 			r.To <- r.Reply
 		}
@@ -95,7 +98,7 @@ func TestIDEDirtyAndSave(t *testing.T) {
 	if m := ideJSON(t, a, "checkDocumentDirty", map[string]any{"filePath": f}); m["isDirty"] != false {
 		t.Errorf("clean: %v", m)
 	}
-	a.CurText().Buf.Insert("X")
+	a.desk.CurText().Buf.Insert("X")
 	if m := ideJSON(t, a, "checkDocumentDirty", map[string]any{"filePath": f}); m["isDirty"] != true {
 		t.Errorf("dirty: %v", m)
 	}
@@ -110,10 +113,10 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	a.OpenFile(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
-	if done || a.proposals.Len() != 1 {
-		t.Fatalf("done=%v props=%d", done, a.proposals.Len())
+	if done || a.link.Proposals().Len() != 1 {
+		t.Fatalf("done=%v props=%d", done, a.link.Proposals().Len())
 	}
-	if pressKeys(a, "enter"); a.proposals.Len() != 1 || len(ch) != 0 {
+	if pressKeys(a, "enter"); a.link.Proposals().Len() != 1 || len(ch) != 0 {
 		t.Fatal("Enter answered")
 	}
 	pressKeys(a, "y")
@@ -124,7 +127,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("editor wrote the file; Claude Code does that: %q", b)
 	}
-	if a.proposals.Len() != 0 {
+	if a.link.Proposals().Len() != 0 {
 		t.Error("proposal remains")
 	}
 }
@@ -154,15 +157,17 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 // until the question is answered: a y meant for the proposal cannot answer it.
 func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 	a, f := ideApp(t)
-	question := YesNo{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: func() []Effect { return nil }, discards: false}
-	a.confirm = &question
+	a.ask.Open(Question{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: func() []Effect { return nil }, Discards: false})
 	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
-	if _, ok := a.proposalPopup(); ok {
+	shown := func() bool {
+		return slices.ContainsFunc(a.Popups(testRoom(false)), func(p view.Popup) bool { return p.Name == view.PopupProposal })
+	}
+	if shown() {
 		t.Error("the proposal is shown over the question")
 	}
 	pressKeys(a, "n")
-	if _, ok := a.proposalPopup(); !ok || a.confirm != nil {
-		t.Fatalf("after the answer: shown %v, question %v", ok, a.confirm)
+	if !shown() || a.ask.Asking() {
+		t.Fatalf("after the answer: shown %v, question %v", shown(), a.ask.Current())
 	}
 	pressKeys(a, "y")
 	if r := <-ch; r.Content[0].Text != "FILE_SAVED" {
@@ -190,9 +195,9 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if dicttest.In(a.status.Msg().String(), dict.Dict.ProposalRejected) || !dicttest.In(a.status.Msg().String(), dict.Dict.ProposalDecided) {
 		t.Errorf("close_tab status = %q", a.status.Msg())
 	}
-	a.cancelProposal(c3)
-	if a.proposals.Len() != 1 {
-		t.Errorf("props after cancel = %d", a.proposals.Len())
+	a.link.Withdraw(c3)
+	if a.link.Proposals().Len() != 1 {
+		t.Errorf("props after cancel = %d", a.link.Proposals().Len())
 	}
 	if _, r, _ := ideCallRaw(a, "closeAllDiffTabs", nil); r.Content[0].Text != "CLOSED_1_DIFF_TABS" {
 		t.Errorf("closeAll = %+v", r)
@@ -203,7 +208,7 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if len(c3) != 0 {
 		t.Errorf("the cancelled call was answered: %+v", <-c3)
 	}
-	if a.proposals.Len() != 0 {
+	if a.link.Proposals().Len() != 0 {
 		t.Error("proposals remain")
 	}
 }
@@ -243,7 +248,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if !dicttest.Is(a.status.Msg(), dict.Dict.ProposalRejected) || !strings.Contains(a.status.Msg().String(), "a.txt") || a.status.Bad() {
 		t.Errorf("n: status %+v", a.status)
 	}
-	if a.proposals.Len() > 0 {
+	if a.link.Proposals().Len() > 0 {
 		t.Error("a proposal is still open")
 	}
 }
@@ -256,8 +261,8 @@ func TestProposalKeysScroll(t *testing.T) {
 		"new_file_contents": strings.Repeat("y\n", 30)})
 	scroll := func(ks ...string) int {
 		pressKeys(a, ks...)
-		a.fitProposals()
-		return a.proposals.First().Scroll
+		a.link.Fit(a.regions.Sizes().PopupH())
+		return a.link.Proposals().First().Scroll
 	}
 	if got := scroll("k"); got != 0 {
 		t.Errorf("above the top: %d", got)
@@ -265,8 +270,8 @@ func TestProposalKeysScroll(t *testing.T) {
 	if got := scroll("j", "j", "k"); got != 1 {
 		t.Errorf("scroll = %d", got)
 	}
-	a.proposals.Scroll(99)
-	if got, want := scroll("j"), len(a.proposals.First().Lines)-a.proposalRows(); got != want {
+	a.link.Proposals().Scroll(99)
+	if got, want := scroll("j"), len(a.link.Proposals().First().Lines)-agentlink.ProposalRows(a.regions.Sizes().PopupH()); got != want {
 		t.Errorf("at the end: %d, want %d", got, want)
 	}
 }
@@ -279,11 +284,12 @@ func TestIDENotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer srv.Close()
-	a.out.ide.SetServer(srv)
+	a.link.Serve(srv)
 	a.OpenFile(f)
-	if a.mentionContext() {
-		t.Error("mentioned without a client")
+	if a.SendContext(); a.link.Agent().Context() == nil {
+		t.Error("without a client the place is offered to paste")
 	}
+	pressKeys(a, "esc")
 	c, _, err := websocket.DefaultDialer.Dial(fmt.Sprintf("ws://127.0.0.1:%d", srv.Port()), http.Header{ide.AuthHeader: {srv.Token()}})
 	if err != nil {
 		t.Fatal(err)
@@ -299,15 +305,15 @@ func TestIDENotifications(t *testing.T) {
 		}
 		return m
 	}
-	a.NotifySelection()
-	a.NotifySelection() // unchanged: no second message
-	a.CurText().Buf.GotoLine(2)
-	a.NotifySelection()
+	a.link.TellSelection(&a.desk)
+	a.link.TellSelection(&a.desk) // unchanged: no second message
+	a.desk.CurText().Buf.GotoLine(2)
+	a.link.TellSelection(&a.desk)
 	m1, m2 := read(), read()
 	if m1["method"] != "selection_changed" || m2["params"].(map[string]any)["selection"].(map[string]any)["start"].(map[string]any)["line"] != float64(1) {
 		t.Errorf("notifications = %v %v", m1, m2)
 	}
-	if !a.mentionContext() {
+	if a.SendContext(); a.link.Agent().Context() != nil {
 		t.Fatal("not mentioned")
 	}
 	if m := read(); m["method"] != "at_mentioned" || m["params"].(map[string]any)["lineStart"] != float64(1) {
@@ -327,11 +333,11 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte(src.String()), 0o644)
 	a := newCoreAt(dir, f)
-	a.focus = FocusEditor
-	tb := a.CurText()
+	a.regions.SetFocus(regions.FocusEditor)
+	tb := a.desk.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
-	a.HandleEvent(CompletionMsg{
+	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},
 		Items: []lspdata.CompletionItem{{
@@ -344,7 +350,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
+	}})
 	if !a.Completing() {
 		t.Fatal("no completion popup")
 	}
@@ -363,8 +369,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.lspUI.Completion() != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Completion())
+	if len(tb.Buf.Lines) != n+1 || a.lang.Popups().Completion() != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lang.Popups().Completion())
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

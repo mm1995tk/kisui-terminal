@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -28,12 +30,12 @@ func explorerApp(t *testing.T) (*State, string) {
 	if err := os.WriteFile(big, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(big, maxOpenSize+1); err != nil {
+	if err := os.Truncate(big, desk.MaxOpenSize+1); err != nil {
 		t.Fatal(err)
 	}
 	a, _ := newTestCore(t, dir, "", 100, 30)
-	if a.focus != FocusExplorer {
-		t.Fatalf("focus = %v, want the tree", a.focus)
+	if a.regions.Focus() != regions.FocusExplorer {
+		t.Fatalf("focus = %v, want the tree", a.regions.Focus())
 	}
 	return a, dir
 }
@@ -54,18 +56,18 @@ func TestTreeKeysOpenFiles(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.explorer.Reveal(filepath.Join(dir, "a.txt"))
 	pressKeys(a, "l")
-	if len(a.tabs.All()) != 1 || !a.tabs.All()[0].Transient || a.focus != FocusExplorer {
-		t.Fatalf("l: %d tabs, focus %v", len(a.tabs.All()), a.focus)
+	if len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusExplorer {
+		t.Fatalf("l: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
 	}
 	pressKeys(a, "enter")
-	if len(a.tabs.All()) != 1 || a.tabs.All()[0].Transient || a.focus != FocusEditor {
-		t.Fatalf("enter: %d tabs, focus %v", len(a.tabs.All()), a.focus)
+	if len(a.desk.All()) != 1 || a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("enter: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
 	}
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusExplorer)
 	a.explorer.Reveal(filepath.Join(dir, "big.txt"))
 	pressKeys(a, "enter")
-	if len(a.tabs.All()) != 1 || a.focus != FocusExplorer || !a.status.Bad() {
-		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.tabs.All()), a.focus, a.status)
+	if len(a.desk.All()) != 1 || a.regions.Focus() != regions.FocusExplorer || !a.status.Bad() {
+		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.desk.All()), a.regions.Focus(), a.status)
 	}
 }
 
@@ -78,23 +80,23 @@ func TestClickSideOnTheTree(t *testing.T) {
 		return a.explorer.Sel() - a.explorer.Scroll() + 1 // under the title
 	}
 	y := row("a.txt")
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	a.ClickSide(y, false)
-	if a.focus != FocusExplorer || len(a.tabs.All()) != 1 || !a.tabs.All()[0].Transient {
-		t.Fatalf("a press: focus %v, %d tabs", a.focus, len(a.tabs.All()))
+	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() {
+		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
 	a.ClickSide(y, true)
-	if a.focus != FocusEditor || a.tabs.All()[0].Transient {
-		t.Fatalf("a double press: focus %v", a.focus)
+	if a.regions.Focus() != regions.FocusEditor || a.desk.All()[0].Transient() {
+		t.Fatalf("a double press: focus %v", a.regions.Focus())
 	}
 	a.ClickSide(row("big.txt"), true)
-	if a.focus != FocusExplorer || len(a.tabs.All()) != 1 {
-		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.focus, len(a.tabs.All()))
+	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 {
+		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	a.ClickSide(0, false)
-	if a.focus != FocusExplorer {
-		t.Errorf("a press on the title: focus %v", a.focus)
+	if a.regions.Focus() != regions.FocusExplorer {
+		t.Errorf("a press on the title: focus %v", a.regions.Focus())
 	}
 }
 
@@ -107,11 +109,11 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	a.explorer.Reveal(at("a.txt"))
 	pressKeys(a, "a")
 	answer(t, a, dict.Dict.NewFile, "made.txt")
-	if a.activePath() != at("made.txt") || a.focus != FocusEditor {
-		t.Fatalf("a: shows %q, focus %v", a.activePath(), a.focus)
+	if a.activePath() != at("made.txt") || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("a: shows %q, focus %v", a.activePath(), a.regions.Focus())
 	}
 
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "renamed.txt")
 	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Renamed) || a.status.Bad() {
@@ -134,12 +136,12 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		if got := answers(p); p.Title != dict.Current().DeleteAsk("renamed.txt") || !slices.Equal(got, []string{"y " + dict.Current().ConfirmDelete(), "n " + dict.Current().ConfirmKeep()}) {
 			t.Fatalf("d asks %q, answers %q", p.Title, got)
 		}
-		if pressKeys(a, "enter", "d"); a.confirm == nil {
+		if pressKeys(a, "enter", "d"); !a.ask.Asking() {
 			t.Fatal("answered by a key that is not an answer")
 		}
 		pressKeys(a, no)
-		if _, err := os.Stat(at("renamed.txt")); err != nil || a.confirm != nil {
-			t.Fatalf("%s: %v, asked %v", no, err, a.confirm)
+		if _, err := os.Stat(at("renamed.txt")); err != nil || a.ask.Asking() {
+			t.Fatalf("%s: %v, asked %v", no, err, a.ask.Current())
 		}
 	}
 	pressKeys(a, "d", "y")
@@ -149,8 +151,8 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 
 	pressKeys(a, "A")
 	answer(t, a, dict.Dict.NewFolder, "folder")
-	if n := a.explorer.Selected(); n == nil || n.Path != at("folder") || a.focus != FocusExplorer {
-		t.Errorf("A: the tree is on %+v, focus %v", n, a.focus)
+	if n := a.explorer.Selected(); n == nil || n.Path != at("folder") || a.regions.Focus() != regions.FocusExplorer {
+		t.Errorf("A: the tree is on %+v, focus %v", n, a.regions.Focus())
 	}
 }
 
@@ -158,8 +160,8 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 func TestNewFileCommand(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.ExecCommand("new dir/x.txt")
-	if a.activePath() != filepath.Join(dir, "dir", "x.txt") || a.focus != FocusEditor {
-		t.Errorf(":new shows %q, focus %v", a.activePath(), a.focus)
+	if a.activePath() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf(":new shows %q, focus %v", a.activePath(), a.regions.Focus())
 	}
 	a.newFile()
 	if got := a.pal.Input().Value(); got != dir+"/" {

@@ -12,12 +12,18 @@ import (
 
 // Card is a thread shown like a hover popup. It takes the keys while open.
 type Card struct {
-	Thread    *prdata.Thread
-	Path      string
+	thread    *prdata.Thread
+	path      string
 	scroll    int
 	byPointer bool // opened by resting the pointer: it takes no keys, like a hover
 	onMark    bool // opened from the mark of its thread with the pointer: it hangs there, not from the cursor
 }
+
+// Thread is the thread shown.
+func (c *Card) Thread() *prdata.Thread { return c.thread }
+
+// Path is the file of the thread, from the top of the repository.
+func (c *Card) Path() string { return c.path }
 
 // OnMark reports whether the card hangs from the mark of its thread, and not from
 // the cursor.
@@ -48,8 +54,8 @@ func (s *State) ClosePointerCard() {
 // OpenCard shows thread t of file p as a card.
 func (s *State) OpenCard(t *prdata.Thread, p string) {
 	card := Card{
-		Thread:    t,
-		Path:      p,
+		thread:    t,
+		path:      p,
 		scroll:    0,
 		byPointer: false,
 		onMark:    false,
@@ -61,8 +67,8 @@ func (s *State) OpenCard(t *prdata.Thread, p string) {
 // thread; byPointer says the pointer's hover opened it.
 func (s *State) OpenOnMark(t *prdata.Thread, p string, byPointer bool) {
 	card := Card{
-		Thread:    t,
-		Path:      p,
+		thread:    t,
+		path:      p,
 		scroll:    0,
 		byPointer: byPointer,
 		onMark:    true,
@@ -73,7 +79,7 @@ func (s *State) OpenOnMark(t *prdata.Thread, p string, byPointer bool) {
 // RestOnMark is the pointer resting on the mark of thread t of file p. It shows the
 // thread, unless the open card is on it already; opened says whether it did.
 func (s *State) RestOnMark(t *prdata.Thread, p string) (opened bool) {
-	if s.card != nil && s.card.Thread == t {
+	if s.card != nil && s.card.thread == t {
 		return false
 	}
 	s.OpenOnMark(t, p, true)
@@ -142,7 +148,7 @@ func (c *Card) InView(n, maxH int) (top, rows int) { return c.top(n, maxH), min(
 
 // Hint lists the card's keys.
 func (c *Card) Hint() msg.Msg {
-	t := c.Thread
+	t := c.thread
 	if t.Pending {
 		return msg.T(dict.Dict.ReviewHintOwn)
 	}
@@ -166,16 +172,16 @@ func (s *State) GotoThread() []Outcome {
 	c := s.card
 	s.card = nil
 	line := 0
-	if _, last, ok := Replaceable(c.Thread); ok && !c.Thread.Outdated {
+	if _, last, ok := Replaceable(c.thread); ok && !c.thread.Outdated {
 		line = last
 	}
-	return []Outcome{Goto{Path: c.Path, Line: line}}
+	return []Outcome{Goto{Path: c.path, Line: line}}
 }
 
 // EditCard opens the comment editor on the comment of the card, which is not
 // sent yet. orig is the lines a suggestion starts from (nil: none).
 func (s *State) EditCard(orig []string) []Outcome {
-	t := s.card.Thread
+	t := s.card.thread
 	return s.Compose(msg.T(dict.Dict.ReviewEditLabel).Add(where(t)), t.Comments[0].Body, orig, func(body string) []Outcome {
 		t.Comments[0].Body = body
 		// written again: giving it up was agreed to before that
@@ -186,10 +192,10 @@ func (s *State) EditCard(orig []string) []Outcome {
 
 // DeleteCard deletes the comment of the card, which is not sent yet.
 func (s *State) DeleteCard() []Outcome {
-	t := s.card.Thread
-	for i, p := range s.Pending {
+	t := s.card.thread
+	for i, p := range s.pending {
 		if p == t {
-			s.Pending = append(s.Pending[:i], s.Pending[i+1:]...)
+			s.pending = append(s.pending[:i], s.pending[i+1:]...)
 			break
 		}
 	}
@@ -199,7 +205,7 @@ func (s *State) DeleteCard() []Outcome {
 
 // ReplyCard opens the comment editor for a reply to the thread of the card.
 func (s *State) ReplyCard() []Outcome {
-	t := s.card.Thread
+	t := s.card.thread
 	return s.Compose(msg.T(dict.Dict.ReviewReplyLabel).Add(where(t)), "", nil, func(body string) []Outcome {
 		return append(said(msg.T(dict.Dict.ReviewReplying)), Reply{PR: s.pr, ID: t.ID, Body: body})
 	})
@@ -207,7 +213,7 @@ func (s *State) ReplyCard() []Outcome {
 
 // ResolveCard resolves the thread of the card, or reopens it.
 func (s *State) ResolveCard() []Outcome {
-	t := s.card.Thread
+	t := s.card.thread
 	return []Outcome{Resolve{PR: s.pr, ID: t.ID, Resolve: !t.Resolved}}
 }
 
@@ -219,5 +225,5 @@ func (s *State) ApplySuggestion(stale bool) []Outcome {
 		return refused(msg.T(dict.Dict.ReviewSuggestionLocal))
 	}
 	c := s.card
-	return []Outcome{Apply{Path: c.Path, at: c.Thread.Lines, lines: Suggestion(c.Thread)}}
+	return []Outcome{Apply{Path: c.path, at: c.thread.Lines, lines: Suggestion(c.thread)}}
 }

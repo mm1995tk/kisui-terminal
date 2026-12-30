@@ -18,29 +18,29 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 
 	t.Run("insert mode keeps editor focus", func(t *testing.T) {
 		a := newTestApp(t, "hello")
-		*inside(a).Focus = core.FocusEditor
+		inside(a).Regions.SetFocus(core.FocusEditor)
 		inside(a).EditKeys.StartInsert()
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
+		if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
 		}
 	})
 
 	t.Run("normal mode does not toggle the terminal", func(t *testing.T) {
 		a := newTestApp(t, "hello")
-		*inside(a).Focus = core.FocusEditor
+		inside(a).Regions.SetFocus(core.FocusEditor)
 		inside(a).EditKeys.BackToNormal()
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
+		if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
 		}
 	})
 }
 
 func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a := newTestApp(t, "hello")
-	inside(a).Tabs.CloseAllBut(nil)
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Desk.CloseAllBut(nil)
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.Update(core.Key{
 		Code:        KeySpace,
 		Mod:         core.ModCtrl,
@@ -49,7 +49,7 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
-		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
+	if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
+		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
 	}
 }

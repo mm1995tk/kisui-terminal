@@ -4,11 +4,18 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
-// features is in the path of every package of a feature.
-const features = "/internal/core/internal/feature/"
+// holders are in the paths of the packages that hold state: those of the features, and
+// the desk.
+var holders = []string{"/internal/core/internal/feature/", "/internal/core/internal/desk"}
+
+// holds reports whether pkg is one of them.
+func holds(pkg *types.Package) bool {
+	return slices.ContainsFunc(holders, func(h string) bool { return strings.Contains(pkg.Path(), h) })
+}
 
 // writers are the functions that change the slice or map given first. append is not
 // one of them: it is how a list made for the caller is added to.
@@ -64,6 +71,9 @@ func checkHeld(fset *token.FileSet, f *ast.File, pkg *types.Package, info *types
 					h.assign(n.Value, n.X)
 				}
 			case *ast.CallExpr:
+				if forTests(n) && !strings.HasSuffix(pkg.Path(), "/coretest") {
+					report(n, types.ExprString(n.Fun)+" is only for tests")
+				}
 				if len(n.Args) > 0 && writers[types.ExprString(n.Fun)] && (h.reaches(n.Args[0]) || h.ofFeature(n.Args[0])) {
 					report(n, types.ExprString(n.Fun)+" of what a feature holds: it is the state itself, not a copy")
 				}
@@ -72,6 +82,13 @@ func checkHeld(fset *token.FileSet, f *ast.File, pkg *types.Package, info *types
 		})
 	}
 	return out
+}
+
+// forTests reports whether c calls a function that gives a test the insides of a
+// feature: its name says so.
+func forTests(c *ast.CallExpr) bool {
+	sel, ok := c.Fun.(*ast.SelectorExpr)
+	return ok && strings.HasSuffix(sel.Sel.Name, "ForTest")
 }
 
 // held follows, in one function of pkg, what methods of other packages gave.
@@ -150,7 +167,7 @@ func (h held) ofGetter(l ast.Expr) bool {
 func (h held) ofFeature(l ast.Expr) bool {
 	for {
 		l = ast.Unparen(l)
-		if v := h.field(l); v != nil && v.Pkg() != nil && v.Pkg() != h.pkg && strings.Contains(v.Pkg().Path(), features) {
+		if v := h.field(l); v != nil && v.Pkg() != nil && v.Pkg() != h.pkg && holds(v.Pkg()) {
 			return !h.copied(l)
 		}
 		switch e := l.(type) {

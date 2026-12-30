@@ -2,9 +2,6 @@ package state
 
 import (
 	"time"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // watchInterval is how often open files are compared with the disk.
@@ -12,6 +9,20 @@ const watchInterval = time.Second
 
 // WatchTimer schedules the next WatchTick.
 func WatchTimer() Effect { return StartTimer{After: watchInterval, Fire: WatchTick{}} }
+
+// Begin is what the UI starts with once it is there: the look at the files on disk,
+// and waiting for the language servers. A field has no files, and one file open by
+// itself has no servers.
+func (a *State) Begin() []Effect {
+	var effs []Effect
+	if !a.isField() {
+		effs = append(effs, WatchTimer())
+	}
+	if !a.single {
+		effs = append(effs, WaitLSP{From: a.lang.Events()})
+	}
+	return effs
+}
 
 // handleWatch runs one WatchTick and schedules the next.
 func (a *State) handleWatch() []Effect {
@@ -21,44 +32,16 @@ func (a *State) handleWatch() []Effect {
 	}
 	reload := a.checkDiskChanges()
 	a.explorer.Tick(reload)
-	return Batch([]Effect{WatchTimer()}, a.diffDid(a.gd.Tick(reload)))
+	return Batch([]Effect{WatchTimer()}, a.diffDid(a.desk.Diff().Tick(reload)))
 }
 
 // checkDiskChanges follows edits other processes (e.g. an AI agent) made to
-// open files. A clean buffer is reloaded; a buffer with unsaved edits is left
-// alone and the user decides: :reload takes the disk version, saving keeps
-// theirs.
+// open files, unless the settings leave the files alone.
 func (a *State) checkDiskChanges() (reloaded bool) {
 	if !a.cfg.Editor.WatchFiles {
 		return false
 	}
-	var reloadedTabs, conflicts []*Tab
-	for _, t := range a.tabs.All() {
-		if t.Kind() != TabText {
-			continue
-		}
-		if !t.Buf.DiskChanged() {
-			t.conflict = false
-			continue
-		}
-		if t.dirty() {
-			if !t.conflict {
-				t.conflict = true
-				conflicts = append(conflicts, t)
-			}
-			continue
-		}
-		if err := t.reload(); err != nil {
-			a.status.Fail(err)
-			continue
-		}
-		reloadedTabs = append(reloadedTabs, t)
-	}
-	switch {
-	case len(conflicts) > 0:
-		a.status.Say(msg.Cat(msg.T(dict.Dict.WatchChanged), a.Rel(conflicts[0].Buf.Path), msg.T(dict.Dict.WatchChangedHow)), true)
-	case len(reloadedTabs) > 0:
-		a.status.Info(msg.T1(dict.Dict.WatchReflected, a.Rel(reloadedTabs[0].Buf.Path)))
-	}
-	return len(reloadedTabs) > 0
+	outs, reloaded := a.desk.FollowDisk()
+	a.deskDid(outs)
+	return reloaded
 }

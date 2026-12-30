@@ -6,8 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
@@ -55,16 +55,16 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		Pending:  false,
 	}
 	cases := map[string][]string{
-		"hover": badPopup(t, core.PopupHover, func(a *App) { inside(a).LspUI.Hover.Text = bad }),
+		"hover": badPopup(t, core.PopupHover, func(a *App) { *coretest.HoverParts(inside(a).LspUI).Text = bad }),
 		"point bubble": badPopup(t, core.PopupPoint, func(a *App) {
-			point(t, a, a.core.CurText().Path(), "1", bad)
+			point(t, a, a.core.Facts().Cur.Text().Path(), "1", bad)
 		}),
 		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
 			inside(a).EditKeys.StartInsert()
-			b := a.core.CurText().Buf
-			a.core.HandleEvent(core.CompletionMsg{Buf: b, Start: b.Cur, Items: []core.CompletionItem{{
+			b := a.core.Facts().Cur.Text().Buf
+			a.core.HandleEvent(coretest.Completed(b, b.Cur, []core.CompletionItem{{
 				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
-			}}})
+			}}))
 		}),
 		"palette item": badPopup(t, core.PopupPalette, func(a *App) {
 			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad), About: nil}}
@@ -77,7 +77,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			inside(a).Review.Compose(core.MsgS(bad), "", nil, nil)
 		}),
 		"proposal": badPopup(t, core.PopupProposal, func(a *App) {
-			inside(a).Proposals.Add("x", a.core.CurText().Path(), "foo\n", bad+"\n")
+			inside(a).Proposals.Add("x", a.core.Facts().Cur.Text().Path(), "foo\n", bad+"\n")
 		}),
 		"compare bar":   {draw.Bar(prDiff(t, pr).Head[0], 300)},
 		"changes error": draw.Tree(prDiff(t, pr).Side.(core.Split).Second.(core.Tree), 60, 2, false),
@@ -130,6 +130,6 @@ func prDiff(t *testing.T, pr *core.PrInfo) core.Screen {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Gd.On, inside(a).Gd.Base, inside(a).Gd.Pr, inside(a).Gd.Err = true, core.BasePR, pr, core.MsgS(bad)
+	*coretest.DiffParts(inside(a).Desk.Diff()).On, *coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Pr, *coretest.DiffParts(inside(a).Desk.Diff()).Err = true, core.BasePR, pr, core.MsgS(bad)
 	return a.core.Screen(a.room(a.layout()))
 }

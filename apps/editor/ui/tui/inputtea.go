@@ -186,7 +186,7 @@ func (a *App) locate(x, y int, m mouse.Event) mouse.Event {
 // pointerHeld reports whether something is being dragged, for the terminals
 // that report a drag as motion with no button.
 func (a *App) pointerHeld() bool {
-	return a.areas.resizing != core.ResizeNone || a.ptr.dragging || a.term.Selecting() || a.core.HoverSelecting() || a.term.Grabbed() || a.core.PreviewDragging()
+	return a.areas.resizing != core.ResizeNone || a.ptr.dragging || a.term.Selecting() || a.core.Facts().HoverSelecting || a.term.Grabbed() || a.core.Facts().PreviewDragging
 }
 
 // regionOrigin is the screen cell that is row 0, column 0 of a region.
@@ -211,7 +211,7 @@ func (a *App) hitTest(l layout, x, y int) (mouse.Region, int, int) {
 	switch {
 	case y < l.top || y >= l.top+l.bodyH:
 		return mouse.RegionNone, y, x
-	case a.core.SideShown() && x < l.sideW:
+	case a.core.Facts().Layout.SideShown && x < l.sideW:
 		return mouse.RegionExplorer, y - l.top, x
 	case a.areas.showTerm && y >= l.panelY:
 		return mouse.RegionTerminal, y - l.panelY - 2, x - l.fullX // row 0 is the first body line, under the frame and title

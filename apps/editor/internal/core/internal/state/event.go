@@ -2,16 +2,19 @@ package state
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
@@ -30,10 +33,7 @@ type WatchTick struct{}
 
 // AutoSaveDue fires when a tab has been idle for the auto-save delay. It is
 // ignored if the buffer changed again before it fires.
-type AutoSaveDue struct {
-	tab *Tab
-	ver int
-}
+type AutoSaveDue struct{ desk.SaveDue }
 
 // HoldScrollTick is one frame of a held Ctrl+D / Ctrl+U scroll. seq tells the
 // current chain of ticks from a stale one.
@@ -47,7 +47,7 @@ type HoverDwell struct{ Seq int }
 // for the answer, which the core hands back as a ReplyCtl Effect.
 type CtlCall struct {
 	Req   ctl.Request
-	Reply chan<- CtlAnswer
+	Reply chan<- agentlink.Answer
 }
 
 func (CtlCall) isEvent() {}
@@ -67,51 +67,28 @@ func (AutoSaveDue) isEvent()    {}
 func (HoldScrollTick) isEvent() {}
 func (HoverDwell) isEvent()     {}
 
-// The language servers' side. A reply carries what the request was made for
-// (the file, a sequence number) so that a stale one can be dropped when it
-// arrives, which lspui.State does.
-
-// LspEventMsg is something a server sent on its own: a diagnostic, a message,
+// LspEventMsg is something a language server sent on its own: a diagnostic, a message,
 // an edit it wants applied, a document it wants shown.
 type LspEventMsg lsp.Event
 
-func (LspEventMsg) isEvent() {}
+// LSPReply is what a language server answered to a RunLSP.
+type LSPReply struct{ Reply language.Reply }
 
-// lspReply is an Event that a language server's reply becomes (handleLSPReply).
-//
-//sumtype:decl
-type lspReply interface {
-	Event
-	isLSPReply()
-}
+// symbolsSettled fires a moment after an edit of the input of the project's
+// symbols.
+type symbolsSettled struct{ typed lspui.SymbolsTyped }
 
-func (HoverMsg) isEvent()              {}
-func (locationsMsg) isEvent()          {}
-func (CompletionMsg) isEvent()         {}
-func (signatureMsg) isEvent()          {}
-func (workspaceEditMsg) isEvent()      {}
-func (symbolsMsg) isEvent()            {}
-func (symbolQueryMsg) isEvent()        {}
-func (workspaceSymbolsMsg) isEvent()   {}
-func (codeActionsMsg) isEvent()        {}
-func (codeActionResolvedMsg) isEvent() {}
-func (formatMsg) isEvent()             {}
-func (lspErrMsg) isEvent()             {}
-func (SemanticMsg) isEvent()           {}
+// PullReply is what came of a Run of comparing with a pull request.
+type PullReply struct{ Reply pullreq.Reply }
 
-func (HoverMsg) isLSPReply()              {}
-func (locationsMsg) isLSPReply()          {}
-func (CompletionMsg) isLSPReply()         {}
-func (signatureMsg) isLSPReply()          {}
-func (workspaceEditMsg) isLSPReply()      {}
-func (symbolsMsg) isLSPReply()            {}
-func (symbolQueryMsg) isLSPReply()        {}
-func (workspaceSymbolsMsg) isLSPReply()   {}
-func (codeActionsMsg) isLSPReply()        {}
-func (codeActionResolvedMsg) isLSPReply() {}
-func (formatMsg) isLSPReply()             {}
-func (lspErrMsg) isLSPReply()             {}
-func (SemanticMsg) isLSPReply()           {}
+// AgentReply is what came of something to do for an agent off the main loop, or later.
+type AgentReply struct{ Reply agentlink.Reply }
+
+func (AgentReply) isEvent()     {}
+func (PullReply) isEvent()      {}
+func (LspEventMsg) isEvent()    {}
+func (LSPReply) isEvent()       {}
+func (symbolsSettled) isEvent() {}
 
 // Effect is what the core asks its front end to do.
 //
@@ -139,18 +116,14 @@ type WaitLSP struct{ From <-chan lsp.Event }
 // ReplyCtl hands the answer to a CtlCall back to the control socket. The
 // channel is buffered, so carrying it out never blocks.
 type ReplyCtl struct {
-	To   chan<- CtlAnswer
-	Resp CtlAnswer
+	To   chan<- agentlink.Answer
+	Resp agentlink.Answer
 }
 
 // IDECall is a tool call from Claude Code over the IDE connection. The caller
 // waits for the answer, which the core hands back as a ReplyIDE Effect. Most
 // calls are answered at once; OpenDiff is answered when the user decides.
-type IDECall struct {
-	Tool  string
-	Args  json.RawMessage
-	Reply chan<- ide.Reply
-}
+type IDECall agentlink.Call
 
 // IDECancel withdraws a pending IDECall whose client went away.
 type IDECancel struct{ Reply chan<- ide.Reply }
@@ -203,15 +176,6 @@ func Batch(lists ...[]Effect) []Effect { return slices.Concat(lists...) }
 
 // The work that used to travel as a tea.Msg: what the diff and review screens,
 // the formatters, the highlighter and the preview send back from their Run.
-func (ChangesLoadedMsg) isEvent() {}
-func (PrFoundMsg) isEvent()       {}
-func (branchPRsMsg) isEvent()     {}
-func (PrCheckedOutMsg) isEvent()  {}
-func (prPulledMsg) isEvent()      {}
-func (prListMsg) isEvent()        {}
-func (prReviewMsg) isEvent()      {}
-func (viewedMsg) isEvent()        {}
-func (reviewSentMsg) isEvent()    {}
 func (FormatterDoneMsg) isEvent() {}
 func (HighlightMsg) isEvent()     {}
 func (MermaidStartMsg) isEvent()  {}
@@ -228,34 +192,28 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:
-		return a.edited(a.Cur(), a.editKeys.Tick(ev.Seq))
+		return a.edited(a.desk.Cur(), a.editKeys.Tick(ev.Seq))
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:
 		return a.searched(a.search.Settled(ev.typed))
-	case PointFade:
-		a.agent.Point().Faded(ev.seq)
-		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.lspUI.Hover.CopiedFaded(ev.copied)
+		a.lang.Popups().Hover().CopiedFaded(ev.copied)
 		return nil
-	case MarksSaved:
-		return a.agentDid(a.marks().Saved(ev.MarksWrite))
+	case AgentReply:
+		return a.linkDid(a.link.Take(ev.Reply))
 	case SearchDone:
 		a.search.Take(ev.found)
 		return nil
 	case CtlCall:
 		return a.handleCtl(ev)
 	case IDECall:
-		return a.handleIDE(ev)
+		return a.linkDid(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
 	case IDECancel:
-		a.cancelProposal(ev.Reply)
-		return nil
-	case ChangesLoadedMsg:
-		a.ApplyChanges(ev)
+		a.link.Withdraw(ev.Reply)
 		return nil
 	case HighlightMsg:
 		ev.H.Apply(syntax.Lexed(ev))
@@ -271,29 +229,17 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.handleFormatterDone(ev)
 	case OpenURLResult:
 		return a.handleOpenURLResult(ev)
-	case PrFoundMsg:
-		return a.HandlePRFound(ev)
-	case branchPRsMsg:
-		return a.diffDid(a.gd.TakeBranchPRs(gitdiff.BranchPRs(ev)))
-	case PrCheckedOutMsg:
-		return a.HandlePRCheckedOut(ev)
-	case prPulledMsg:
-		return a.handlePRPulled(ev)
-	case prReviewMsg:
-		return a.reviewed(a.review.Take(review.Loaded(ev), a.gd.ShownPR()))
-	case viewedMsg:
-		return a.reviewed(a.review.TakeViewed(review.ViewedSet(ev), a.gd.ShownPR()))
-	case reviewSentMsg:
-		return a.reviewed(a.review.TakeSent(review.Sent(ev), a.gd.ShownPR()))
-	case prListMsg:
-		return a.diffDid(a.gd.TakePRs(gitdiff.PRList(ev)))
+	case PullReply:
+		return a.pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
-	case HoverMsg, locationsMsg, CompletionMsg, signatureMsg, workspaceEditMsg,
-		symbolsMsg, symbolQueryMsg, workspaceSymbolsMsg, codeActionsMsg,
-		codeActionResolvedMsg, formatMsg, lspErrMsg, SemanticMsg:
-		return a.handleLSPReply(ev.(lspReply))
+		return append([]Effect{WaitLSP{From: a.lang.Events()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
+	case LSPReply:
+		return a.langDid(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
+	case symbolsSettled:
+		if a.pal.Live() {
+			return a.lspDid(a.lang.Popups().Symbols().Settled(ev.typed))
+		}
 	}
 	return nil
 }

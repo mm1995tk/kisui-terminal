@@ -8,7 +8,9 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -24,7 +26,7 @@ func sidesApp(t *testing.T) (*State, string) {
 	orig, _ := os.ReadFile(file)
 	os.WriteFile(file, []byte("local"+strings.TrimPrefix(string(orig), "linea")), 0o644)
 	os.WriteFile(filepath.Join(a.root, "u.txt"), []byte("u\n"), 0o644)
-	if err := a.curTab().reload(); err != nil {
+	if err := a.desk.CurTab().Reload(); err != nil {
 		t.Fatal(err)
 	}
 	loadSides(a)
@@ -35,14 +37,14 @@ func sidesApp(t *testing.T) (*State, string) {
 // ReloadChanges would, and ends the round (which gives the tabs their HEAD view).
 func loadSides(a *State) {
 	a.Apply(func() []Effect {
-		a.ApplyChanges(LoadSides(a.gd.Gen, a.root, a.gd.Base, a.gd.Right, a.gd.Pr).(ChangesLoadedMsg))
+		readChanges(a, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr())
 		return nil
 	})
 }
 
 func changedPaths(a *State) string {
 	var got []string
-	for _, f := range a.gd.Files {
+	for _, f := range a.desk.Diff().Files() {
 		got = append(got, f.Path())
 	}
 	return strings.Join(got, ",")
@@ -52,50 +54,50 @@ func changedPaths(a *State) string {
 // working tree, and each pair lists its own changes.
 func TestCycleSides(t *testing.T) {
 	a, _ := sidesApp(t)
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
-		t.Fatalf("PR <- work: sides=%v files=%s", a.gd.Sides(), changedPaths(a))
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
+		t.Fatalf("PR <- work: sides=%v files=%s", a.desk.Diff().Sides(), changedPaths(a))
 	}
-	if a.Cur().ReadOnlyShown() || a.Cur().Buf.Lines[0] == nil || string(a.Cur().Buf.Lines[0]) != "local" {
-		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.Cur().Buf.Lines[0]), a.Cur().ReadOnlyShown())
+	if a.desk.Cur().ReadOnlyShown() || a.desk.Cur().Buf.Lines[0] == nil || string(a.desk.Cur().Buf.Lines[0]) != "local" {
+		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.desk.Cur().Buf.Lines[0]), a.desk.Cur().ReadOnlyShown())
 	}
 
 	pressKeys(a, "space", "g", "x")
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) || !a.gd.Loading {
-		t.Fatalf("Space g x: sides=%v loading=%v", a.gd.Sides(), a.gd.Loading)
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) || !*gitdiff.PartsForTest(a.desk.Diff()).Loading {
+		t.Fatalf("Space g x: sides=%v loading=%v", a.desk.Diff().Sides(), *gitdiff.PartsForTest(a.desk.Diff()).Loading)
 	}
 	loadSides(a)
 	// what is not committed is not in the list: no u.txt
 	if changedPaths(a) != "a.txt,b.txt" {
 		t.Errorf("PR <- HEAD: files=%s", changedPaths(a))
 	}
-	h := a.Cur()
-	if !h.ReadOnlyShown() || string(h.Buf.Lines[0]) != "linea" || h == a.curTab() {
+	h := a.desk.Cur()
+	if !h.ReadOnlyShown() || string(h.Buf.Lines[0]) != "linea" || h == a.desk.CurTab() {
 		t.Fatalf("PR <- HEAD shows %q (read-only %v)", string(h.Buf.Lines[0]), h.ReadOnlyShown())
 	}
-	if string(a.curTab().Buf.Lines[0]) != "local" {
+	if string(a.desk.CurTab().Buf.Lines[0]) != "local" {
 		t.Error("the file's own buffer changed")
 	}
 	dv := a.DiffFor(h)
-	if dv == nil || dv.Rows[dv.NewRow(9)].Changed != true || dv.Rows[dv.NewRow(0)].Changed {
+	if dv == nil || dv.Rows()[dv.NewRow(9)].Changed != true || dv.Rows()[dv.NewRow(0)].Changed {
 		t.Error("the diff of HEAD does not mark line 10 alone")
 	}
 
 	// HEAD <- working tree
 	pressKeys(a, "space", "g", "x")
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
-		t.Fatalf("Space g x: sides=%v", a.gd.Sides())
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
+		t.Fatalf("Space g x: sides=%v", a.desk.Diff().Sides())
 	}
 	loadSides(a)
-	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || a.curTab().head.tab != nil {
-		t.Errorf("HEAD <- work: files=%s read-only=%v", changedPaths(a), a.Cur().ReadOnlyShown())
+	if changedPaths(a) != "a.txt,u.txt" || a.desk.Cur().ReadOnlyShown() || len(a.desk.Heads()) != 0 {
+		t.Errorf("HEAD <- work: files=%s read-only=%v", changedPaths(a), a.desk.Cur().ReadOnlyShown())
 	}
 
 	// back to the pull request: the branch's pull request is looked up first
-	if cmd := a.CycleSides(); cmd == nil || a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
-		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.gd.Sides())
+	if cmd := a.CycleSides(); cmd == nil || a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
+		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.desk.Diff().Sides())
 	}
-	a.HandleEvent(branchPRsMsg{
-		Seq: a.gd.PrSeq,
+	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      7,
 			ID:          "",
@@ -109,7 +111,7 @@ func TestCycleSides(t *testing.T) {
 		Quiet: true,
 		Err:   nil,
 		Right: "",
-	})
+	}})
 	info := prdata.Info{
 		ID:          "PR_1",
 		Number:      7,
@@ -126,15 +128,15 @@ func TestCycleSides(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.gd.PrSeq,
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || a.gd.Pr != pr {
-		t.Errorf("after the lookup: sides=%v pr=%v", a.gd.Sides(), a.gd.Pr)
+	}})
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || a.desk.Diff().Pr() != pr {
+		t.Errorf("after the lookup: sides=%v pr=%v", a.desk.Diff().Sides(), a.desk.Diff().Pr())
 	}
 }
 
@@ -143,27 +145,27 @@ func TestCycleSides(t *testing.T) {
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.CycleSides()
-	if a.HandleEvent(branchPRsMsg{
-		Seq:   a.gd.PrSeq,
+	if a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+		Seq:   a.desk.Diff().PrSeq(),
 		Quiet: true,
 		PRs:   nil,
 		Err:   nil,
 		Right: "",
-	}) != nil {
+	}}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffNoBranchPRHead) {
-		t.Errorf("sides=%v msg=%q", a.gd.Sides(), a.status.Msg().String())
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffNoBranchPRHead) {
+		t.Errorf("sides=%v msg=%q", a.desk.Diff().Sides(), a.status.Msg().String())
 	}
 }
 
 // The right side HEAD cannot be edited or saved; the file stays as it is.
 func TestHeadSideIsReadOnly(t *testing.T) {
 	a, file := sidesApp(t)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	pressKeys(a, "space", "g", "x")
 	loadSides(a)
-	h := a.Cur()
+	h := a.desk.Cur()
 	pressKeys(a, "i", "z", "esc", "d")
 	if string(h.Buf.Lines[0]) != "linea" || h.Buf.Dirty {
 		t.Errorf("HEAD view edited: %q dirty=%v", string(h.Buf.Lines[0]), h.Buf.Dirty)
@@ -184,8 +186,8 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	}
 	// closing closes the file's tab, not the view
 	a.CloseTab(true)
-	if len(a.tabs.All()) != 0 || a.Cur() != nil {
-		t.Errorf("tabs left: %d", len(a.tabs.All()))
+	if len(a.desk.All()) != 0 || a.desk.Cur() != nil {
+		t.Errorf("tabs left: %d", len(a.desk.All()))
 	}
 }
 
@@ -199,8 +201,8 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.root, "other.txt")); err == nil {
 		t.Error("other.txt was written")
 	}
-	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.DiffFileOf(h) == nil {
-		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.DiffFileOf(h) != nil)
+	if h := a.desk.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.desk.DiffFileOf(h) == nil {
+		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.desk.DiffFileOf(h) != nil)
 	}
 	if !a.status.Bad() || !dicttest.In(a.status.Msg().String(), dict.Dict.BufferReadOnly) {
 		t.Errorf("msg = %q", a.status.Msg().String())
@@ -213,7 +215,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a, file := sidesApp(t)
 	a.CycleSides()
 	loadSides(a)
-	h := a.Cur()
+	h := a.desk.Cur()
 	hit := search.Hit{
 		Path:  file,
 		Row:   0,
@@ -228,7 +230,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	if a.status.Bad() {
 		t.Fatalf("msg = %q", a.status.Msg().String())
 	}
-	if got := string(a.curTab().Buf.Lines[0]); got != "LOCAL" {
+	if got := string(a.desk.CurTab().Buf.Lines[0]); got != "LOCAL" {
 		t.Errorf("the file's line = %q", got)
 	}
 	if got := string(h.Buf.Lines[0]); got != "linea" || h.Buf.Refused {
@@ -241,7 +243,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	gitIn(t, a.root, "checkout", "-q", "-b", "feature")
-	a.refreshBranch()
+	pullreq.PartsForTest(&a.pulls).Repo.ReadBranch(a.root)
 	a.ExecCommand("gitdiff pr-head")
 	info := prdata.Info{
 		Number:      7,
@@ -259,25 +261,25 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.gd.PrSeq,
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Right:   gitdiff.RightHead,
 		Pr:      pr,
 		Refresh: false,
-	})
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) {
-		t.Errorf("sides = %v", a.gd.Sides())
+	}})
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) {
+		t.Errorf("sides = %v", a.desk.Diff().Sides())
 	}
-	a.HandlePRFound(PrFoundMsg{
-		Seq:     a.gd.PrSeq,
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
+		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) {
-		t.Errorf("no Right: sides = %v", a.gd.Sides())
+	}})
+	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) {
+		t.Errorf("no Right: sides = %v", a.desk.Diff().Sides())
 	}
 }
 
@@ -291,16 +293,16 @@ func TestHeadCannotBeEdited(t *testing.T) {
 	}
 	a.Apply(func() []Effect { return a.CycleSides() })
 	loadSides(a)
-	if !a.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
-		t.Fatalf("HEAD shown: %v, mode %v", a.Cur().ReadOnlyShown(), a.editKeys.Mode())
+	if !a.desk.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("HEAD shown: %v, mode %v", a.desk.Cur().ReadOnlyShown(), a.editKeys.Mode())
 	}
-	file := a.curTab().Buf.Text()
-	checkRefused(t, a, a.Cur(), dict.Current().DiffReadOnly())
+	file := a.desk.CurTab().Buf.Text()
+	checkRefused(t, a, a.desk.Cur(), dict.Current().DiffReadOnly())
 	a.Update(keys.Paste{Content: "pasted"})
 	if got := a.status.Msg().String(); got != dict.Current().DiffReadOnly() {
 		t.Errorf("paste: the status line says %q", got)
 	}
-	if got := a.curTab().Buf.Text(); got != file {
+	if got := a.desk.CurTab().Buf.Text(); got != file {
 		t.Errorf("the file changed: %q", got)
 	}
 }

@@ -17,7 +17,7 @@ import (
 // scroll bar in its last column (the diff view has its change bar there too).
 // Zero while the Markdown preview fills the area.
 func (a *App) editW(t *core.Tab, l layout) int {
-	if a.core.DiffFileOf(t) != nil {
+	if a.core.Facts().Of(t).Diff != nil {
 		return a.dvGeom(l).RightW
 	}
 	return max(0, a.editAreaW(t, l)-1)
@@ -29,10 +29,10 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 	if !t.IsText() {
 		return l.rightW
 	}
-	if a.core.DiffFileOf(t) != nil {
+	if a.core.Facts().Of(t).Diff != nil {
 		return a.dvGeom(l).RightW
 	}
-	switch t.Md.Mode {
+	switch t.Preview().Mode() {
 	case core.PreviewSplit:
 		return a.editorWidth(l.rightW)
 	case core.PreviewFull:
@@ -47,10 +47,10 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Md.Mode == core.PreviewOff || a.core.DiffFileOf(t) != nil {
+	if t.Preview().Mode() == core.PreviewOff || a.core.Facts().Of(t).Diff != nil {
 		return 0
 	}
-	if t.Md.Mode == core.PreviewFull {
+	if t.Preview().Mode() == core.PreviewFull {
 		return l.rightW
 	}
 	return l.rightW - a.editAreaW(t, l) - 1
@@ -64,12 +64,13 @@ func (a *App) previewW(t *core.Tab, l layout) int {
 
 // room is the room layout l has for the parts of the screen.
 func (a *App) room(l layout) core.Room {
+	f := a.core.Facts()
 	other := core.PaneRoom{Width: 0, Cols: 0, Rows: 0, PreviewCols: 0, Diff: core.DiffGeom{Top: 0, H: 0, LeftW: 0, RightX: 0, RightW: 0, BarX: 0},
 		Hold: noRows, HoldPreview: noRows}
 	if l.split {
-		other = a.paneRoom(a.core.OtherTab(), l.otherLayout())
+		other = a.paneRoom(f.Other.Tab, l.otherLayout())
 	}
-	return core.Room{Main: a.paneRoom(a.core.Cur(), l), Other: other, Split: l.split, SideRows: l.bodyH, Whole: false}
+	return core.Room{Main: a.paneRoom(f.Cur.Tab, l), Other: other, Split: l.split, SideRows: l.bodyH, Whole: false}
 }
 
 // noRows asks for the rows in view.
@@ -91,7 +92,7 @@ func (a *App) paneRoom(t *core.Tab, l layout) core.PaneRoom {
 func (a *App) drawPane(t *core.Tab, v core.View, l layout, current bool) []string {
 	rows := make([]string, 0, l.editH+2)
 	rows = append(rows, draw.Bar(headOf(v), l.rightW))
-	if a.core.FindOpen() {
+	if a.core.Facts().FindOpen {
 		if current {
 			rows = append(rows, a.findBar(l))
 		} else {
@@ -163,7 +164,7 @@ func (a *App) drawBody(t *core.Tab, v core.View, l layout, w int) []string {
 
 // drawSide draws v, the side bar, in layout l.
 func (a *App) drawSide(v core.View, l layout) []string {
-	h, below := a.core.ExplorerH(), l.bodyH-a.core.ExplorerH()
+	h, below := a.core.Facts().ExplorerH, l.bodyH-a.core.Facts().ExplorerH
 	switch v := v.(type) {
 	case core.Tree: // the file tree, or the list of changes in its place
 		return draw.Tree(v, l.sideW, max(h, below), h == 0 && a.borderLit(l, core.ResizeExplorer))
@@ -188,23 +189,24 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		return dict.Current().WindowTooSmall(), nil
 	}
 	l := a.layout()
+	f := a.core.Facts()
 
 	room := a.room(l)
 	screen, popups := a.core.Screen(room), a.core.Popups(room)
 
 	right := make([]string, 0, l.bodyH)
 	if v, ok := screen.Main.(core.Split); ok && v.Border == core.BorderPanes {
-		l1, l2, t1, t2 := l, l.otherLayout(), a.core.Cur(), a.core.OtherTab()
+		l1, l2, t1, t2 := l, l.otherLayout(), f.Cur.Tab, f.Other.Tab
 		if v.Active == 1 {
 			l1, l2, t1, t2 = l2, l1, t2, t1
 		}
 		first, second := a.drawPane(t1, v.First, l1, v.Active == 0), a.drawPane(t2, v.Second, l2, v.Active == 1)
 		right = append(right, draw.JoinPanes(first, second, l1.rightW, l2.rightW)...)
 	} else {
-		right = append(right, a.drawPane(a.core.Cur(), screen.Main, l, true)...)
+		right = append(right, a.drawPane(f.Cur.Tab, screen.Main, l, true)...)
 	}
 	if a.areas.showTerm {
-		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
+		panel := a.term.Render(l.fullW, l.panelH, f.Focus == core.FocusTerminal && !f.Overlaid)
 		if len(panel) > 0 && a.borderLit(l, core.ResizeTerm) {
 			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
@@ -273,7 +275,7 @@ func (a *App) fit() {
 	// for only where those keys scroll. The request is frozen once quitting
 	// (see exit).
 	if !a.quitting {
-		a.askReleases = a.core.WantKeyReleases()
+		a.askReleases = a.core.Facts().WantsReleases
 	}
 	if a.w < 30 || a.h < 8 {
 		return
@@ -291,9 +293,9 @@ func (a *App) fit() {
 // terminal: an image tab's, and those of a Markdown preview in view. It runs
 // after the scroll is fitted, which the part of the preview in view follows.
 func (a *App) fitPaneImages(l layout) {
-	a.fitImagesOf(a.core.Cur(), l)
+	a.fitImagesOf(a.core.Facts().Cur.Tab, l)
 	if l.split {
-		a.fitImagesOf(a.core.OtherTab(), l.otherLayout())
+		a.fitImagesOf(a.core.Facts().Other.Tab, l.otherLayout())
 	}
 }
 

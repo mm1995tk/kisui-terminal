@@ -21,7 +21,7 @@ func TestEditKeysRemap(t *testing.T) {
 	if !a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, "h")
 	if b.Cur.Col != 1 {
 		t.Fatalf("h should move right, col = %d", b.Cur.Col)
@@ -43,7 +43,7 @@ func TestEditKeysRemap(t *testing.T) {
 
 func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
 	if a.editKeys.Mode() != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
@@ -59,17 +59,17 @@ func TestRepeatLastInsert(t *testing.T) {
 // but a key the user bound to \ follows the cursor as its command does.
 func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a := newCoreWithText(t, "x\ny\n")
-	a.follow = true
+	a.desk.Follow()
 	pressKeys(a, "\\")
-	if a.follow || !a.lineFlip {
-		t.Fatalf("\\ flipping: follow=%v flip=%v", a.follow, a.lineFlip)
+	if a.desk.Follows() || !a.lineFlip {
+		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip)
 	}
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.follow = false
+	a.desk.Stay()
 	pressKeys(a, "\\")
-	if !a.follow || a.CurText().Buf.Cur.Row != 1 {
-		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.follow, a.CurText().Buf.Cur.Row)
+	if !a.desk.Follows() || a.desk.CurText().Buf.Cur.Row != 1 {
+		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.desk.Follows(), a.desk.CurText().Buf.Cur.Row)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.CurText().Md.Mode = markdown.PreviewFull
+	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	a.Update(altKey("r"))
 	if a.pal.Open() {
 		t.Fatal("rename_symbol should not run over the full preview")
@@ -142,10 +142,10 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	before := a.focus
+	before := a.regions.Focus()
 	a.Update(altKey("c")) // not in diff mode
-	if a.focus != before {
-		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
+	if a.regions.Focus() != before {
+		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.regions.Focus())
 	}
 	a.Update(altKey("k"))
 	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask

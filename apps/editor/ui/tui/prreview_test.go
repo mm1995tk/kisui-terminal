@@ -23,7 +23,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 	a, file := prApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 220, Height: 40})
 	a.areas.sideW = 40
-	inside(a).Review.Threads = []*core.PrThread{
+	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{
 		{
 			ID:       "T1",
 			Path:     "a.txt",
@@ -45,34 +45,34 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			Pending:  false,
 		},
 	}
-	inside(a).Review.Viewed = map[string]bool{"b.txt": true}
+	*coretest.ReviewParts(inside(a).Review).Viewed = map[string]bool{"b.txt": true}
 	view := ansi.Strip(a.render())
 	for _, s := range []string{"● ファイルへのコメント 1", "viewed 1/2", "●2"} {
 		if !strings.Contains(view, s) {
 			t.Errorf("clean: view lacks %q", s)
 		}
 	}
-	dv := a.core.DiffFor(a.core.CurText())
-	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	if mark := a.core.CommentMark(a.core.Facts().Cur.Text()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)
 	os.WriteFile(file, append(orig, []byte("more\n")...), 0o644)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, inside(a).Desk.Diff().Pr())
 	view = ansi.Strip(a.render())
 	for _, s := range []string{"a.txt ✎", "✎ 手元で変更あり（PR の最新コミットと違う）", "● コメント 2（行には表示しません。Space v t で一覧）"} {
 		if !strings.Contains(view, s) {
 			t.Errorf("stale: view lacks %q", s)
 		}
 	}
-	if a.core.CommentMark(a.core.CurText()) != nil {
+	if a.core.CommentMark(a.core.Facts().Cur.Text()) != nil {
 		t.Error("markers drawn on a stale file")
 	}
 }
 
 func TestCommentOnLines(t *testing.T) {
 	a, _ := prApp(t)
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	// far from the change: GitHub would refuse it
 	b.Cur = core.Pos{Row: 0, Col: 0}
 	a.core.ReviewKey("c")
@@ -86,7 +86,7 @@ func TestCommentOnLines(t *testing.T) {
 	if inside(a).Review.Composer() == nil {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
-	inside(a).Review.Composer().Ta.InsertString("前置き")
+	inside(a).Review.Composer().Input().InsertString("前置き")
 	a.core.HandleComposerKey(core.Key{
 		Code:        's',
 		Mod:         core.ModCtrl,
@@ -95,10 +95,10 @@ func TestCommentOnLines(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if v := inside(a).Review.Composer().Ta.Value(); !strings.HasPrefix(v, "前置き\n```suggestion\nlinei\nchanged\nlinek\n```") {
+	if v := inside(a).Review.Composer().Input().Value(); !strings.HasPrefix(v, "前置き\n```suggestion\nlinei\nchanged\nlinek\n```") {
 		t.Errorf("suggestion block: %q", v)
 	}
-	inside(a).Review.Composer().Ta.SetValue("見てください")
+	inside(a).Review.Composer().Input().SetValue("見てください")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -107,10 +107,10 @@ func TestCommentOnLines(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if inside(a).Review.Composer() != nil || len(inside(a).Review.Pending) != 1 {
+	if inside(a).Review.Composer() != nil || len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 {
 		t.Fatal("comment not added")
 	}
-	th := inside(a).Review.Pending[0]
+	th := (*coretest.ReviewParts(inside(a).Review).Pending)[0]
 	if th.Path != "a.txt" || th.Lines != core.PrLineRange(core.PrHead, 9, 11) || th.Comments[0].Body != "見てください" {
 		t.Errorf("thread = %+v", th)
 	}
@@ -120,7 +120,7 @@ func TestCommentOnLines(t *testing.T) {
 	// the marker shows on the last line, and Space v t opens the card
 	b.Anchor, b.Cur = nil, core.Pos{Row: 10, Col: 0}
 	a.core.ReviewKey("t")
-	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread != th {
+	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread() != th {
 		t.Fatal("card not opened")
 	}
 	if !strings.Contains(ansi.Strip(a.render()), "見てください") {
@@ -128,14 +128,14 @@ func TestCommentOnLines(t *testing.T) {
 	}
 	// x deletes a comment that was not sent
 	a.core.HandleKey(textKey("x"))
-	if inside(a).Review.Card() != nil || len(inside(a).Review.Pending) != 0 {
+	if inside(a).Review.Card() != nil || len(*coretest.ReviewParts(inside(a).Review).Pending) != 0 {
 		t.Error("x did not delete the pending comment")
 	}
 }
 
 func TestSpaceVMenu(t *testing.T) {
 	a, _ := prApp(t)
-	a.core.CurText().Buf.Cur = core.Pos{Row: 9, Col: 0}
+	a.core.Facts().Cur.Text().Buf.Cur = core.Pos{Row: 9, Col: 0}
 	press(a, " ")
 	if !strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu lacks v")
@@ -145,10 +145,10 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Fatalf("pending=%q", inside(a).EditKeys.Pending())
 	}
 	press(a, "C")
-	if inside(a).Review.Composer() == nil || !strings.Contains(inside(a).Review.Composer().Title.String(), "Comment on the file: a.txt") {
+	if inside(a).Review.Composer() == nil || !strings.Contains(inside(a).Review.Composer().Title().String(), "Comment on the file: a.txt") {
 		t.Fatal("Space v C did not open the editor")
 	}
-	inside(a).Review.Composer().Ta.SetValue("全体")
+	inside(a).Review.Composer().Input().SetValue("全体")
 	a.core.HandleKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -157,7 +157,7 @@ func TestSpaceVMenu(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if len(inside(a).Review.Pending) != 1 || !inside(a).Review.Pending[0].File {
+	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 || !(*coretest.ReviewParts(inside(a).Review).Pending)[0].File {
 		t.Fatal("file comment not added")
 	}
 	// outside a pull request, the guide has no Space v and the key does nothing
@@ -185,7 +185,7 @@ func TestApplySuggestion(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	inside(a).Review.Threads = []*core.PrThread{th}
+	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{th}
 	inside(a).Review.OpenCard(th, "a.txt")
 	if !strings.Contains(ansi.Strip(a.render()), "s apply suggestion") {
 		t.Error("hint lacks s")
@@ -199,7 +199,7 @@ func TestApplySuggestion(t *testing.T) {
 		t.Error("card still open")
 	}
 	// the file now differs from the pull request: no more suggestions
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, inside(a).Desk.Diff().Pr())
 	inside(a).Review.OpenCard(th, "a.txt")
 	a.core.HandleKey(textKey("s"))
 	if !inside(a).Status.Bad() {
@@ -220,11 +220,11 @@ func TestMarkerClickOpensCard(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	inside(a).Review.Threads = []*core.PrThread{th}
+	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{th}
 	a.render()
 	l := a.layout()
 	g := a.dvGeom(l)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	y := g.Top + dv.NewRow(9) - dv.Start(tb.Buf.ScrollRow)
 	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
@@ -238,7 +238,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread != th {
+	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread() != th {
 		t.Fatal("click on the marker did not open the card")
 	}
 	a.HandleMouse(a.locate(g.RightX+30, g.Top, mouse.Event{
@@ -275,45 +275,45 @@ func TestSwitchToPR(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || *inside(a).Confirm == nil {
+	})); cmd != nil || !inside(a).Ask.Asking() {
 		t.Fatal("no question about stashing")
 	}
 	if !strings.Contains(ansi.Strip(a.renderStatus()), "未コミットの変更を stash して切り替えますか？ (y/n)") {
 		t.Error("question not shown")
 	}
 	press(a, "q") // other keys leave the question open
-	if *inside(a).Confirm == nil {
+	if !inside(a).Ask.Asking() {
 		t.Fatal("question closed by another key")
 	}
 	press(a, "n")
-	if *inside(a).Confirm != nil || inside(a).Gd.Base == core.BasePR {
+	if inside(a).Ask.Asking() || inside(a).Desk.Diff().Base() == core.BasePR {
 		t.Fatal("n did not cancel")
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
-	if cmd := a.core.HandleKey(textKey("y")); cmd == nil || *inside(a).Confirm != nil {
+	}))
+	if cmd := a.core.HandleKey(textKey("y")); cmd == nil || inside(a).Ask.Asking() {
 		t.Fatal("y did not start the checkout")
 	}
 	// unsaved buffers stop the switch before anything runs
-	a.core.CurText().Buf.Insert("x")
-	if cmd := a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	a.core.Facts().Cur.Text().Buf.Insert("x")
+	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || *inside(a).Confirm != nil || !inside(a).Status.Bad() {
+	})); cmd != nil || inside(a).Ask.Asking() || !inside(a).Status.Bad() {
 		t.Error("switched with unsaved buffers")
 	}
 }
@@ -328,28 +328,30 @@ func TestSyncWith(t *testing.T) {
 	if s := coretest.SyncWith(*inside(a).Root, base); s.Ahead != 1 || s.Behind != 0 {
 		t.Errorf("local ahead: %+v", s)
 	}
-	inside(a).Review.Sync = coretest.SyncWith(*inside(a).Root, base)
+	*coretest.ReviewParts(inside(a).Review).Sync = coretest.SyncWith(*inside(a).Root, base)
 	if !strings.Contains(ansi.Strip(a.renderStatus()), "push していないコミットが 1 個あります") {
 		t.Error("status lacks the note")
 	}
 	// r with only the pull request ahead pulls; otherwise it reloads
-	inside(a).Review.Sync = core.PrSync{
+	*coretest.ReviewParts(inside(a).Review).Sync = core.PrSync{
 		Known:      true,
 		Behind:     1,
 		Ahead:      0,
 		NotFetched: false,
 	}
-	a.core.ReloadPR()
+	inside(a).Regions.SetFocus(core.FocusChanges)
+	press(a, "r")
 	if !strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Errorf("r: %q", inside(a).Status.Msg())
 	}
-	inside(a).Review.Sync = core.PrSync{
+	*coretest.ReviewParts(inside(a).Review).Sync = core.PrSync{
 		Known:      true,
 		Ahead:      1,
 		Behind:     1,
 		NotFetched: false,
 	}
-	a.core.ReloadPR()
+	inside(a).Regions.SetFocus(core.FocusChanges)
+	press(a, "r")
 	if strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Error("r pulled a diverged branch")
 	}
@@ -358,7 +360,7 @@ func TestSyncWith(t *testing.T) {
 func TestComposerNewlineAndPreview(t *testing.T) {
 	a, _ := prApp(t)
 	inside(a).Review.Compose(core.MsgS("t"), "", nil, nil)
-	inside(a).Review.Composer().Ta.InsertString("# 見出し")
+	inside(a).Review.Composer().Input().InsertString("# 見出し")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
@@ -367,7 +369,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	inside(a).Review.Composer().Ta.InsertString("本文")
+	inside(a).Review.Composer().Input().InsertString("本文")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModShift,
@@ -376,7 +378,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if v := inside(a).Review.Composer().Ta.Value(); v != "# 見出し\n本文\n" {
+	if v := inside(a).Review.Composer().Input().Value(); v != "# 見出し\n本文\n" {
 		t.Errorf("value %q", v)
 	}
 	if inside(a).Review.Composer() == nil {
@@ -477,7 +479,7 @@ func TestResizeDragInDiffMode(t *testing.T) {
 func markerCell(a *App, row int) (x, y int) {
 	a.render()
 	g := a.dvGeom(a.layout())
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	return g.RightX, g.Top + dv.NewRow(row) - dv.Start(tb.Buf.ScrollRow)
 }
@@ -496,7 +498,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	inside(a).Review.Threads = []*core.PrThread{th}
+	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{th}
 	x, y := markerCell(a, 9)
 	a.HandleMouse(a.locate(x, y, mouse.Event{
 		Action: mouse.Motion,
@@ -517,7 +519,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 	if inside(a).Review.Card() != nil || cmd != nil {
 		t.Errorf("x went to the card: card=%v cmd=%v", inside(a).Review.Card() != nil, cmd != nil)
 	}
-	if _, _, ok := a.core.CurText().Buf.Selection(); !ok {
+	if _, _, ok := a.core.Facts().Cur.Text().Buf.Selection(); !ok {
 		t.Error("x did not reach the editor")
 	}
 	// leaving the marker closes it
@@ -566,8 +568,8 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 
 func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	a, _ := prApp(t)
-	pr := inside(a).Gd.Pr
-	inside(a).Review.Pending = []*core.PrThread{{
+	pr := inside(a).Desk.Diff().Pr()
+	*coretest.ReviewParts(inside(a).Review).Pending = []*core.PrThread{{
 		Path:     "a.txt",
 		Lines:    core.PrLineRange(core.PrHead, 0, 10),
 		Pending:  true,
@@ -578,14 +580,14 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Outdated: false,
 	}}
 	a.core.OpenDiff(core.BaseHead)
-	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
-	if len(inside(a).Review.Pending) != 1 {
+	}))
+	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 {
 		t.Fatal("Space g h then Space g p lost the comment")
 	}
 	// another pull request asks first
@@ -605,42 +607,42 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Host: "",
 	}
 	other := &info
-	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
 		Right:   "",
-	})
-	if *inside(a).Confirm == nil || !strings.Contains((*inside(a).Confirm).Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
+	}))
+	if !inside(a).Ask.Asking() || !strings.Contains(inside(a).Ask.Current().Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
 		t.Fatal("no question before dropping comments")
 	}
 	press(a, "n")
-	if len(inside(a).Review.Pending) != 1 || inside(a).Gd.Pr.Number != 7 {
+	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 || inside(a).Desk.Diff().Pr().Number != 7 {
 		t.Error("n dropped the comments")
 	}
-	a.core.HandlePRFound(core.PrFoundMsg{
-		Seq:     inside(a).Gd.PrSeq,
+	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
+		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     8,
 		Pr:      other,
 		Refresh: false,
 		Right:   "",
-	})
+	}))
 	press(a, "y")
-	if len(inside(a).Review.Pending) != 0 || inside(a).Gd.Pr.Number != 8 {
-		t.Errorf("y: pending=%d pr=%d", len(inside(a).Review.Pending), inside(a).Gd.Pr.Number)
+	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 0 || inside(a).Desk.Diff().Pr().Number != 8 {
+		t.Errorf("y: pending=%d pr=%d", len(*coretest.ReviewParts(inside(a).Review).Pending), inside(a).Desk.Diff().Pr().Number)
 	}
 }
 
 func TestCommentOnNewFileInOnePane(t *testing.T) {
 	a, _ := prApp(t)
-	b := filepath.Join(a.core.GitTopDir(), "b.txt")
+	b := filepath.Join(inside(a).Desk.Top(), "b.txt")
 	if !a.core.OpenFile(b) {
 		t.Fatal("b.txt not opened")
 	}
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
-	if dv == nil || !dv.Single {
+	if dv == nil || !dv.Single() {
 		t.Fatalf("new file against a PR is not one pane: %+v", dv)
 	}
 	if in := func(row int) bool { return dv.InHunk(core.PrLineRange(core.PrHead, 0, row+1)) }; !in(0) || !in(1) || in(len(tb.Buf.Lines)) {
@@ -651,7 +653,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	if inside(a).Review.Composer() == nil {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
-	inside(a).Review.Composer().Ta.SetValue("新規ファイルへ")
+	inside(a).Review.Composer().Input().SetValue("新規ファイルへ")
 	a.core.HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
@@ -660,10 +662,10 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if len(inside(a).Review.Pending) != 1 {
+	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 {
 		t.Fatal("comment not added")
 	}
-	if th := inside(a).Review.Pending[0]; th.Path != "b.txt" || th.Lines != core.PrLineRange(core.PrHead, 0, 2) {
+	if th := (*coretest.ReviewParts(inside(a).Review).Pending)[0]; th.Path != "b.txt" || th.Lines != core.PrLineRange(core.PrHead, 0, 2) {
 		t.Errorf("thread = %+v", th)
 	}
 	if got := inside(a).Review.MarkedAt("b.txt", core.PrLineRange(core.PrHead, 0, 2)); len(got) != 1 {
@@ -671,44 +673,9 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	}
 }
 
-func TestCheckoutPRStashes(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	info := core.PrInfo{
-		Number:      9,
-		HeadRefName: "other",
-		BaseRefName: "main",
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	pr := &info
-	msg := cmdOf(a, a.core.CheckoutPR(pr, true, core.RightWork))().(core.PrCheckedOutMsg)
-	if msg.Err == nil {
-		t.Skip("gh pr checkout worked here; nothing to check")
-	}
-	// the checkout failed on the same branch: the stash is popped again
-	if got := gitOut(t, *inside(a).Root, "stash", "list"); got != "" {
-		t.Errorf("stash list = %q", got)
-	}
-	if got := gitOut(t, *inside(a).Root, "status", "--porcelain"); !strings.Contains(got, "a.txt") || !strings.Contains(got, "new.txt") {
-		t.Errorf("changes not restored: %q", got)
-	}
-	a.core.HandlePRCheckedOut(msg)
-	if !inside(a).Status.Bad() || inside(a).Gd.Base == core.BasePR {
-		t.Error("failed checkout opened the pull request")
-	}
-}
-
 func TestReviewPRURLCommands(t *testing.T) {
 	a, _ := prApp(t)
-	inside(a).Gd.Pr.URL = "https://github.com/o/r/pull/7"
+	inside(a).Desk.Diff().Pr().URL = "https://github.com/o/r/pull/7"
 	oldOpen, oldSSH := openExternal, isRemoteSession
 	defer func() { openExternal, isRemoteSession = oldOpen, oldSSH }()
 	var opened string
@@ -748,7 +715,7 @@ func TestReviewPRURLCommands(t *testing.T) {
 	}
 	// Not comparing with a PR base: palette commands only say so.
 	reset()
-	inside(a).Gd.Base = core.BaseHead
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
 	if opened != "" || inside(a).EditKeys.Register() != "" || inside(a).Status.Msg().String() != dict.Current().ReviewNeedPR() {
@@ -766,7 +733,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	if row := input(); !strings.Contains(row, caret(string([]rune(dict.Current().ReviewMarkdownOK())[0]))) {
 		t.Errorf("no caret on the placeholder: %q", row)
 	}
-	inside(a).Review.Composer().Ta.InsertString("日本語")
+	inside(a).Review.Composer().Input().InsertString("日本語")
 	if row := input(); !strings.Contains(row, caret(" ")) || !strings.HasPrefix(ansi.Strip(row), "│ 日本語 ") {
 		t.Errorf("no caret after the text: %q", row)
 	}

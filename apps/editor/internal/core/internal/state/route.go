@@ -1,6 +1,8 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -32,7 +34,7 @@ const (
 // process and the pointer open things without a key.
 func (a *State) taker() taker {
 	switch {
-	case a.leaving != nil:
+	case a.ask.Leaving():
 		return takerLeaving
 	case a.trust.Ask() != nil:
 		return takerTrust
@@ -47,19 +49,19 @@ func (a *State) takerInside() taker {
 		return takerSearch
 	case a.pal.Open():
 		return takerPalette
-	case a.review.Composing():
+	case a.review().Composing():
 		return takerComposer
-	case a.confirm != nil:
+	case a.ask.Asking():
 		return takerConfirm
-	case a.proposals.Len() > 0:
+	case a.link.Proposals().Len() > 0:
 		return takerProposal
-	case a.agent.Context() != nil:
+	case a.link.Agent().Context() != nil:
 		return takerContext
-	case a.cmd.Open:
+	case a.cmd.IsOpen():
 		return takerCmdline
 	case a.finding():
 		return takerFind
-	case a.InResizeMode():
+	case a.regions.Layout().ResizeMode:
 		return takerResizeMode
 	}
 	return takerNone
@@ -71,7 +73,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return a.handleConfirmKey(in.String()), true
+		return a.answer(in.String()), true
 	case takerTrust:
 		return a.handleTrustKey(in.String()), true
 	case takerSearch:
@@ -81,13 +83,15 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerComposer:
 		return a.HandleComposerKey(in), true
 	case takerProposal:
-		return a.handleProposalKey(in), true
+		// y accepts, n and Esc reject (AreaProposal)
+		effs, _ := a.areaKey(regions.AreaProposal, in.String())
+		return effs, true
 	case takerContext:
-		return a.HandleContextKey(in), true
+		return a.linkDid(a.link.ContextKey(in)), true
 	case takerCmdline:
-		return a.onSide(func(t *Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
+		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*Tab) []Effect { return a.handleFindKey(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { return a.handleFindKey(in) }), true
 	case takerResizeMode:
 		a.resizeKey(in.String())
 		return nil, true
@@ -97,8 +101,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 
 // resizeKey is a key of the resize mode: the front end moves the border.
 func (a *State) resizeKey(key string) {
-	if ResizeExitKey(key) {
-		a.layout.ResizeMode = false
+	if a.regions.ResizeKey(key) {
 		a.status.Clear()
 	} else {
 		a.status.Info(msg.T(dict.Dict.ResizeHint))
@@ -116,11 +119,11 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
-		a.review.Paste(in.Content)
+		a.review().Paste(in.Content)
 	case takerCmdline:
-		return a.cmdlineInput(in), true
+		a.cmd.Type(a.pasted(in))
 	case takerFind:
-		return a.onSide(func(*Tab) []Effect { return a.findInput(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { return a.findInput(in) }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

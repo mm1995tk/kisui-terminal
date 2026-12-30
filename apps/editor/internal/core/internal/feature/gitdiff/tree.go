@@ -77,7 +77,7 @@ func ChangeTree(files []*diff.File) ([]*diff.File, []TreeRow) {
 
 // RowOf returns the row that shows file i.
 func (g *State) RowOf(i int) int {
-	for r, row := range g.Rows {
+	for r, row := range g.rows {
 		if row.File == i {
 			return r
 		}
@@ -91,7 +91,7 @@ func (g *State) HasFolder(path string) bool {
 }
 
 func (g *State) FolderRow(path string) int {
-	for r, row := range g.Rows {
+	for r, row := range g.rows {
 		if row.File < 0 && row.Path == path {
 			return r
 		}
@@ -102,9 +102,9 @@ func (g *State) FolderRow(path string) int {
 // Vis returns the rows shown: all rows except those inside a collapsed
 // folder.
 func (g *State) Vis() []int {
-	out := make([]int, 0, len(g.Rows))
+	out := make([]int, 0, len(g.rows))
 	hide := -1 // depth of the collapsed folder being skipped
-	for r, row := range g.Rows {
+	for r, row := range g.rows {
 		if hide >= 0 {
 			if row.Depth > hide {
 				continue
@@ -112,7 +112,7 @@ func (g *State) Vis() []int {
 			hide = -1
 		}
 		out = append(out, r)
-		if row.File < 0 && g.Closed[row.Path] {
+		if row.File < 0 && g.closed[row.Path] {
 			hide = row.Depth
 		}
 	}
@@ -121,20 +121,20 @@ func (g *State) Vis() []int {
 
 // SelRow is the row of the selection.
 func (g *State) SelRow() int {
-	if g.SelDir != "" {
-		if r := g.FolderRow(g.SelDir); r >= 0 {
+	if g.selDir != "" {
+		if r := g.FolderRow(g.selDir); r >= 0 {
 			return r
 		}
 	}
-	return g.RowOf(g.Sel)
+	return g.RowOf(g.sel)
 }
 
 // SelectRow moves the selection onto row r.
 func (g *State) SelectRow(r int) {
-	if row := g.Rows[r]; row.File >= 0 {
-		g.Sel, g.SelDir = row.File, ""
+	if row := g.rows[r]; row.File >= 0 {
+		g.sel, g.selDir = row.File, ""
 	} else {
-		g.SelDir = row.Path
+		g.selDir = row.Path
 	}
 }
 
@@ -161,15 +161,15 @@ func (g *State) Move(d int) {
 // SetFolder opens or closes the folder at row r. When the selection was
 // inside the folder just closed, it moves to the folder.
 func (g *State) SetFolder(r int, open bool) {
-	if g.Closed == nil {
-		g.Closed = map[string]bool{}
+	if g.closed == nil {
+		g.closed = map[string]bool{}
 	}
 	if open {
-		delete(g.Closed, g.Rows[r].Path)
+		delete(g.closed, g.rows[r].Path)
 		return
 	}
-	g.Closed[g.Rows[r].Path] = true
-	for i := r + 1; i < len(g.Rows) && g.Rows[i].Depth > g.Rows[r].Depth; i++ {
+	g.closed[g.rows[r].Path] = true
+	for i := r + 1; i < len(g.rows) && g.rows[i].Depth > g.rows[r].Depth; i++ {
 		if i == g.SelRow() {
 			g.SelectRow(r)
 			return
@@ -180,7 +180,7 @@ func (g *State) SetFolder(r int, open bool) {
 // ParentRow is the folder row that holds row r, or -1.
 func (g *State) ParentRow(r int) int {
 	for i := r - 1; i >= 0; i-- {
-		if g.Rows[i].File < 0 && g.Rows[i].Depth < g.Rows[r].Depth {
+		if g.rows[i].File < 0 && g.rows[i].Depth < g.rows[r].Depth {
 			return i
 		}
 	}
@@ -189,8 +189,8 @@ func (g *State) ParentRow(r int) int {
 
 // Enter opens the selected file, or opens or closes the selected folder.
 func (g *State) Enter() []Outcome {
-	if g.SelDir != "" {
-		g.SetFolder(g.SelRow(), g.Closed[g.SelDir])
+	if g.selDir != "" {
+		g.SetFolder(g.SelRow(), g.closed[g.selDir])
 		return nil
 	}
 	return g.chooseSelected()
@@ -198,7 +198,7 @@ func (g *State) Enter() []Outcome {
 
 // Peek opens the selected file, or the selected folder.
 func (g *State) Peek() []Outcome {
-	if g.SelDir != "" {
+	if g.selDir != "" {
 		g.SetFolder(g.SelRow(), true)
 		return nil
 	}
@@ -215,11 +215,11 @@ func (g *State) chooseSelected() []Outcome {
 // Parent closes the selected folder, or goes to the folder that holds the
 // selection.
 func (g *State) Parent() {
-	if len(g.Rows) == 0 {
+	if len(g.rows) == 0 {
 		return
 	}
 	r := g.SelRow()
-	if g.SelDir != "" && !g.Closed[g.SelDir] {
+	if g.selDir != "" && !g.closed[g.selDir] {
 		g.SetFolder(r, false)
 	} else if p := g.ParentRow(r); p >= 0 {
 		g.SelectRow(p)
@@ -229,7 +229,7 @@ func (g *State) Parent() {
 // Click is a press on row i of the list as it is shown: it selects the row, and
 // opens the file, or opens or closes the folder. Nil means that no file is
 // chosen: the list has the keys.
-func (g *State) Click(i int) []Outcome { return g.ClickNode(i + g.Scroll) }
+func (g *State) Click(i int) []Outcome { return g.ClickNode(i + g.scroll) }
 
 // ClickNode is Click on row i of the whole list.
 func (g *State) ClickNode(i int) []Outcome {
@@ -239,17 +239,17 @@ func (g *State) ClickNode(i int) []Outcome {
 	}
 	r := vis[i]
 	g.SelectRow(r)
-	if g.Rows[r].File < 0 {
-		g.SetFolder(r, g.Closed[g.Rows[r].Path])
+	if g.rows[r].File < 0 {
+		g.SetFolder(r, g.closed[g.rows[r].Path])
 		return nil
 	}
-	return g.Choose(g.Files[g.Sel])
+	return g.Choose(g.files[g.sel])
 }
 
 // Wheel scrolls the list, whose body is body rows high, by d rows. The
 // selection stays in view.
 func (g *State) Wheel(d, body int) {
-	g.Scroll = clamp(g.Scroll+d, 0, max(0, len(g.Vis())-body))
+	g.scroll = clamp(g.scroll+d, 0, max(0, len(g.Vis())-body))
 	g.KeepSelVisible(body)
 }
 
@@ -261,11 +261,11 @@ func (g *State) KeepSelVisible(h int) {
 		return
 	}
 	p := VisPos(vis, g.SelRow())
-	if p >= g.Scroll && p < g.Scroll+h {
+	if p >= g.scroll && p < g.scroll+h {
 		return
 	}
-	g.SelectRow(vis[clamp(g.Scroll+h-1, 0, len(vis)-1)])
-	if p < g.Scroll {
-		g.SelectRow(vis[clamp(g.Scroll, 0, len(vis)-1)])
+	g.SelectRow(vis[clamp(g.scroll+h-1, 0, len(vis)-1)])
+	if p < g.scroll {
+		g.SelectRow(vis[clamp(g.scroll, 0, len(vis)-1)])
 	}
 }

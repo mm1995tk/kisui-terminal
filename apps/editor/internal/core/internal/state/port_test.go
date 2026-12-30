@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 )
@@ -97,7 +99,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			}{Login: ""},
 			Host: "",
 		}
-		a.gd.Pr = &info
+		*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
@@ -123,7 +125,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.gd.Pr = &info2
+	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
 	f := a.out.ui.(*testFront)
@@ -141,11 +143,11 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 func TestTerminalGoesToPort(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	f := a.out.ui.(*testFront)
-	a.SetFocus(FocusTerminal)
+	a.SetFocus(regions.FocusTerminal)
 	if !f.termFocused {
 		t.Fatal("the terminal was not given the keys")
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	if f.termFocused {
 		t.Fatal("the terminal kept the keys")
 	}
@@ -168,8 +170,8 @@ func TestTerminalInPane(t *testing.T) {
 	f.push()
 
 	a.ToggleTerm()
-	if f.termToggled != 1 || f.term || a.focus != FocusEditor {
-		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.focus)
+	if f.termToggled != 1 || f.term || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.regions.Focus())
 	}
 	a.ExecCommand("sh make")
 	if len(f.termRuns) != 1 || f.termRuns[0] != "make" || f.term || f.termFocused {
@@ -179,8 +181,8 @@ func TestTerminalInPane(t *testing.T) {
 	if len(f.termRuns) != 1 || f.termShows != "hide" {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
-	a.agent.OfferContext("ctx")
-	a.HandleContextKey(keys.Key{
+	a.link.Agent().OfferContext("ctx")
+	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,

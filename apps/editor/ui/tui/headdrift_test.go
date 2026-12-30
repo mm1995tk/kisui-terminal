@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
@@ -32,16 +32,16 @@ func driftDiffApp(t *testing.T) *App {
 
 func reloadSides(a *App) {
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(inside(a).Gd.Gen, *inside(a).Root, inside(a).Gd.Base, inside(a).Gd.Right, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
+		coretest.ReadChanges(a.core, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr())
 		return nil
 	})
 }
 
 func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
-	inside(a).Gd.Split = true
-	tb := a.core.CurText()
-	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
+	inside(a).Desk.Diff().Command("split")
+	tb := a.core.Facts().Cur.Text()
+	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	left, right := panes[0], panes[1]
 	if !left.Dim || right.Dim {
 		t.Fatalf("pane dim: left=%v right=%v", left.Dim, right.Dim)
@@ -63,9 +63,9 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// unified: only what comes from HEAD (the deleted line) is gray
-	inside(a).Gd.Split = false
-	tb = a.core.CurText()
-	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
+	inside(a).Desk.Diff().Command("unified")
+	tb = a.core.Facts().Cur.Text()
+	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	for i, l := range panes[0].Lines {
 		if l.Dim != draw.IsDeletedLine(l) {
 			t.Errorf("unified line %d: dim=%v deleted=%v", i, l.Dim, draw.IsDeletedLine(l))
@@ -73,7 +73,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// the gray rows have no color of their own: no green background is drawn
-	inside(a).Gd.Split = true
+	inside(a).Desk.Diff().Command("split")
 	raw := a.render()
 	if strings.Count(raw, theme.CDelBg) != 0 {
 		t.Errorf("the HEAD side still draws the deleted-line background %s", theme.CDelBg)
@@ -82,7 +82,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 
 func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	a := driftDiffApp(t)
-	inside(a).Gd.Base, inside(a).Gd.Right = core.BasePR, core.RightHead
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Right = core.BasePR, core.RightHead
 	info := core.PrInfo{
 		Number:      7,
 		BaseRefName: "main",
@@ -98,13 +98,13 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	inside(a).Gd.Pr = &info
+	*coretest.DiffParts(inside(a).Desk.Diff()).Pr = &info
 	gitIn(t, *inside(a).Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
-	inside(a).Gd.Split = true
-	a.core.OpenChange(inside(a).Gd.File())
-	tb := a.core.CurText()
-	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
+	inside(a).Desk.Diff().Command("split")
+	a.core.OpenChange(inside(a).Desk.Diff().File())
+	tb := a.core.Facts().Cur.Text()
+	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {
 		t.Errorf("pane dim: left=%v right=%v", panes[0].Dim, panes[1].Dim)
 	}
@@ -118,14 +118,14 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 
 func TestHeadDriftBandGoesWhenPushed(t *testing.T) {
 	a := driftDiffApp(t)
-	body := a.core.BodyH()
+	body := a.core.Facts().BodyH
 	gitIn(t, *inside(a).Root, "push", "-q")
 	reloadSides(a)
 	view := ansi.Strip(a.render())
 	if strings.Contains(view, "一致していません") {
 		t.Errorf("the band stays after the push\n%s", view)
 	}
-	if a.core.BodyH() != body+1 {
-		t.Errorf("the body is %d rows, want %d without the band", a.core.BodyH(), body+1)
+	if a.core.Facts().BodyH != body+1 {
+		t.Errorf("the body is %d rows, want %d without the band", a.core.Facts().BodyH, body+1)
 	}
 }

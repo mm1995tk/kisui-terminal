@@ -55,13 +55,3 @@ func (s *Shared) buffers() *buffer.Pool {
 	}
 	return s.Buffers
 }
-
-// settleViews makes the cursors of the core's buffers fit the text, which
-// another core that has the same file open may have edited since.
-func (a *State) settleViews() {
-	for _, t := range a.tabs.All() {
-		if t.Kind() == TabText {
-			t.Buf.Settle()
-		}
-	}
-}

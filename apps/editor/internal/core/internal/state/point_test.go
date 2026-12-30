@@ -6,13 +6,19 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -20,7 +26,7 @@ import (
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
 func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
-	ch := make(chan CtlAnswer, 1)
+	ch := make(chan agentlink.Answer, 1)
 	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "point",
 		Path:  path,
@@ -37,15 +43,16 @@ func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
 	return (<-ch).Wire(), effs
 }
 
-func fadeTimer(effs []Effect) (PointFade, bool) {
+func fadeTimer(effs []Effect) (AgentReply, bool) {
 	for _, e := range effs {
 		if st, ok := e.(StartTimer); ok {
-			if f, ok := st.Fire.(PointFade); ok {
-				return f, st.After == pointFade
+			if r, ok := st.Fire.(AgentReply); ok {
+				_, fades := r.Reply.(agentlink.Faded)
+				return r, fades && st.After == 3*time.Second
 			}
 		}
 	}
-	return PointFade{seq: 0}, false
+	return AgentReply{Reply: nil}, false
 }
 
 func numbered(n int) string {
@@ -64,26 +71,26 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	os.WriteFile(g, []byte("b\n"), 0o644)
 	a, _ := newTestCore(t, dir, g, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusTerminal
-	if a.EditRows() < 10 {
-		t.Fatalf("edit rows = %d", a.EditRows())
+	a.regions.SetFocus(regions.FocusTerminal)
+	if a.regions.Sizes().EditRows < 10 {
+		t.Fatalf("edit rows = %d", a.regions.Sizes().EditRows)
 	}
 
 	r, effs := pointCall(a, f, "50-52", "the words")
 	if !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if tb == nil || tb.Buf.Path != f || tb.Buf.Cur.Row != 49 || tb.Buf.Cur.Col != 0 {
 		t.Fatalf("cur = %v", tb)
 	}
-	if a.focus != FocusTerminal {
-		t.Errorf("the keys moved to %v", a.focus)
+	if a.regions.Focus() != regions.FocusTerminal {
+		t.Errorf("the keys moved to %v", a.regions.Focus())
 	}
-	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.EditRows() {
-		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.EditRows())
+	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.regions.Sizes().EditRows {
+		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.regions.Sizes().EditRows)
 	}
-	p := BuildTextPane(tb, 80, a.EditRows(), a.EditorOpts(tb, true).PaneOpts)
+	p := textPane(a, tb, 80, a.regions.Sizes().EditRows)
 	var lit []int
 	for _, l := range p.Lines {
 		if l.Point {
@@ -93,7 +100,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if fmt.Sprint(lit) != "[49 50 51]" {
 		t.Errorf("lit lines = %v", lit)
 	}
-	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 51 {
+	if s, e, ok := a.link.Bubble(tb); !ok || s != 49 || e != 51 {
 		t.Errorf("bubble = %d %d %v", s, e, ok)
 	}
 	bubble := popupNamed(t, a, view.PopupPoint)
@@ -110,10 +117,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Fatalf("no fade timer in %v", effs)
 	}
 	a.Update(fade)
-	if _, _, ok := a.pointLit(tb); ok {
+	if _, _, ok := a.link.Lit(tb); ok {
 		t.Error("still lit after the fade")
 	}
-	if _, _, ok := a.PointBubble(tb); !ok {
+	if _, _, ok := a.link.Bubble(tb); !ok {
 		t.Error("the bubble went with the light")
 	}
 
@@ -126,10 +133,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point().Cur() == nil {
+	if a.link.Agent().Point().Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEscape,
@@ -139,8 +146,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point().Cur() != nil || a.editKeys.Mode() != editkeys.Insert {
-		t.Errorf("Esc: point=%v mode=%v", a.agent.Point().Cur(), a.editKeys.Mode())
+	if a.link.Agent().Point().Cur() != nil || a.editKeys.Mode() != editkeys.Insert {
+		t.Errorf("Esc: point=%v mode=%v", a.link.Agent().Point().Cur(), a.editKeys.Mode())
 	}
 }
 
@@ -150,7 +157,7 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(10)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
@@ -162,19 +169,19 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point().Cur() == nil || a.agent.Point().Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.agent.Point().Cur(), a.CurText().Buf.Cur.Row)
+	if a.link.Agent().Point().Cur() == nil || a.link.Agent().Point().Cur().Bubble || a.desk.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.link.Agent().Point().Cur(), a.desk.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
-	if _, _, ok := a.PointBubble(a.CurText()); ok {
+	if _, _, ok := a.link.Bubble(a.desk.CurText()); ok {
 		t.Error("a bubble without text")
 	}
 	fade, _ := fadeTimer(effs)
 	// The fade of an older pointing does not end a newer one.
 	pointCall(a, f, "6", "")
 	a.Update(fade)
-	if _, _, ok := a.pointLit(a.CurText()); !ok {
+	if _, _, ok := a.link.Lit(a.desk.CurText()); !ok {
 		t.Error("an old fade put out the new light")
 	}
 }
@@ -197,8 +204,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.tabs.All()) != 0 || a.agent.Point().Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.tabs.All()), a.agent.Point().Cur())
+	if len(a.desk.All()) != 0 || a.link.Agent().Point().Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.desk.All()), a.link.Agent().Point().Cur())
 	}
 }
 
@@ -206,17 +213,16 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	other := filepath.Join(a.root, "new.txt")
 	a.OpenFile(other)
-	a.gd.Left = true
+	*gitdiff.PartsForTest(a.desk.Diff()).Left = true
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	tb := a.CurText()
-	if tb.Buf.Path != file || a.gd.Left || a.DiffFor(tb) == nil {
-		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.gd.Left)
+	tb := a.desk.CurText()
+	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffFor(tb) == nil {
+		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
-	o := a.EditorOpts(tb, true)
-	g := DiffGeom{
+	g := frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,
@@ -224,7 +230,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		RightX: 0,
 		BarX:   0,
 	}
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), g, o.PaneOpts)
+	panes := diffPanes(a, tb, a.DiffFor(tb), g)
 	var lit []string
 	for _, p := range panes {
 		for _, l := range p.Lines {
@@ -244,12 +250,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Md.Mode = markdown.PreviewFull
+	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Md.Mode != markdown.PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Md.Mode)
+	if a.desk.CurText().Preview().Mode() != markdown.PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.desk.CurText().Preview().Mode())
 	}
 }
 
@@ -259,9 +265,9 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	a.editKeys.StartInsert()
-	a.HandleEvent(CompletionMsg{
+	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: []lspdata.CompletionItem{{
@@ -274,14 +280,14 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
+	}})
 	if !a.Completing() {
 		t.Fatal("no completion popup")
 	}
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.lspUI.Completion() != nil {
+	if a.lang.Popups().Completion() != nil {
 		t.Error("the completion of the old cursor is still open")
 	}
 }
@@ -305,7 +311,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	a, file := sidesApp(t)
 	pressKeys(a, "space", "g", "x") // the right side is HEAD
 	loadSides(a)
-	if !a.gd.HeadShown() {
+	if !a.desk.Diff().HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
 	a.CloseTab(true)
@@ -314,15 +320,15 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	if r, _ := pointCall(a, file, "15", "x"); !r.OK {
 		t.Fatalf("point at a line of HEAD: %+v", r)
 	}
-	if a.Cur().Buf.Cur.Row != 14 || !a.Cur().Buf.ReadOnly {
-		t.Errorf("cursor row = %d, HEAD view = %v", a.Cur().Buf.Cur.Row, a.Cur().Buf.ReadOnly)
+	if a.desk.Cur().Buf.Cur.Row != 14 || !a.desk.Cur().Buf.ReadOnly {
+		t.Errorf("cursor row = %d, HEAD view = %v", a.desk.Cur().Buf.Cur.Row, a.desk.Cur().Buf.ReadOnly)
 	}
 	// HEAD ends with a newline: 20 lines and the empty 21st.
 	if r, _ := pointCall(a, file, "22", "x"); r.OK {
 		t.Error("a line past HEAD's end was taken")
 	}
-	if a.Cur().Buf.Cur.Row != 14 {
-		t.Errorf("cursor row = %d", a.Cur().Buf.Cur.Row)
+	if a.desk.Cur().Buf.Cur.Row != 14 {
+		t.Errorf("cursor row = %d", a.desk.Cur().Buf.Cur.Row)
 	}
 }
 
@@ -332,14 +338,14 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(CompletionMsg{
+	a.Update(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: old,
 		Items: []lspdata.CompletionItem{{
@@ -352,8 +358,8 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
-	if a.lspUI.Completion() != nil {
+	}})
+	if a.lang.Popups().Completion() != nil {
 		t.Error("a reply for the old cursor opened the completion")
 	}
 }
@@ -364,8 +370,8 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
-	b := a.CurText().Buf
+	a.regions.SetFocus(regions.FocusEditor)
+	b := a.desk.CurText().Buf
 	b.SetCursor(0, 5, false) // j/k keep column 5
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -396,11 +402,11 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 	if r, _ := pointCall(a, real, "5", "x"); !r.OK {
 		t.Fatalf("point at the real path of a file open through a link: %+v", r)
 	}
-	tb := a.CurText()
-	if len(a.tabs.All()) != 1 || tb.Buf.Cur.Row != 4 {
-		t.Errorf("tabs=%d row=%d", len(a.tabs.All()), tb.Buf.Cur.Row)
+	tb := a.desk.CurText()
+	if len(a.desk.All()) != 1 || tb.Buf.Cur.Row != 4 {
+		t.Errorf("tabs=%d row=%d", len(a.desk.All()), tb.Buf.Cur.Row)
 	}
-	if _, _, ok := a.PointBubble(tb); !ok {
+	if _, _, ok := a.link.Bubble(tb); !ok {
 		t.Error("no bubble on the tab of the link")
 	}
 }
@@ -411,14 +417,14 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
-	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: a.lspUI.Hover.Seq}
+	a.regions.SetFocus(regions.FocusEditor)
+	mouseHover := lspui.MouseHover{Buf: a.desk.CurText().Buf, Seq: *lspui.HoverPartsForTest(a.lang.Popups()).Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(HoverMsg{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)})
-	if a.lspUI.Hover.Open() {
+	a.Update(LSPReply{Reply: language.Hover{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)}})
+	if a.lang.Popups().Hover().Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -62,8 +62,8 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	return a, nil
 }
 
-// IsField reports whether this is a field.
-func (a *State) IsField() bool { return a.embedded != nil }
+// isField reports whether this is a field.
+func (a *State) isField() bool { return a.embedded != nil }
 
 // StartField begins again with text, with nothing to undo: in insert mode when it
 // is empty, to be typed at once, and in normal mode otherwise.
@@ -74,16 +74,10 @@ func (a *State) StartField(text string) {
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
-	t := NewTab(b)
-	t.Hl = syntax.NewHighlighter(a.embedded.name)
 	a.CloseCompletion()
 	a.embedded.asked++ // an answer still to come is for the text before
 	a.embedded.accept = false
-	if old := a.Cur(); old != nil {
-		a.release(old)
-		a.tabs.Close(old)
-	}
-	a.addTab(t)
+	a.deskDid(a.desk.Restart(b, a.embedded.name))
 	if text == "" {
 		a.editKeys.StartInsert()
 	}
@@ -91,7 +85,7 @@ func (a *State) StartField(text string) {
 
 // SetField replaces the text, as one step that can be undone.
 func (a *State) SetField(text string) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	text = lfOnly(text)
 	if text == b.Text() {
 		return
@@ -101,7 +95,7 @@ func (a *State) SetField(text string) {
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
-	a.follow = true
+	a.desk.Follow()
 }
 
 // lfOnly is text with the line ends the editor has.
@@ -110,8 +104,8 @@ func lfOnly(text string) string {
 }
 
 // FieldText is the text and its version, which another text does not have.
-func (a *State) FieldText() (text string, tab *Tab, version int) {
-	t := a.CurText()
+func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
+	t := a.desk.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
 
@@ -119,7 +113,7 @@ func (a *State) FieldText() (text string, tab *Tab, version int) {
 // cursor twice when they picked none. What a motion such as "w" leaves selected
 // is not picked.
 func (a *State) FieldPicked() (from, to int) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	if s, e, ok := a.editKeys.Picked(b); ok {
 		return offsetOf(b, s), offsetOf(b, e)
 	}
@@ -150,7 +144,7 @@ func posAt(b *buffer.Buffer, n int) buffer.Pos {
 
 // askField asks the host what can be typed at the cursor.
 func (a *State) askField(explicit bool) {
-	f, b := a.embedded, a.CurText().Buf
+	f, b := a.embedded, a.desk.CurText().Buf
 	f.asked++
 	f.ver, f.cur = b.Version, b.Cur
 	a.out.app.FieldComplete(f.asked, b.Text(), offsetOf(b, b.Cur), explicit)
@@ -160,7 +154,7 @@ func (a *State) askField(explicit bool) {
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
-	f, t := a.embedded, a.CurText()
+	f, t := a.embedded, a.desk.CurText()
 	b := t.Buf
 	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
 		return nil
@@ -171,9 +165,9 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	a.lspUI.Offer(b, posAt(b, from), all)
+	a.lang.Popups().Offer(b, posAt(b, from), all)
 	if accept {
-		return a.lspDid(a.lspUI.AcceptCompletion())
+		return a.lspDid(a.lang.Popups().AcceptCompletion())
 	}
 	return nil
 }
@@ -206,16 +200,16 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
-	b := a.CurText().Buf
-	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
-		!a.pal.Open() && !a.cmd.Open && !a.finding() && a.yesNo() == nil
+	b := a.desk.CurText().Buf
+	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lang.Popups().Hover().Open() &&
+		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version
 // was ver: typing asks for the completion, and taking a character away asks again
 // while the list is open.
 func (a *State) fieldTyped(in any, ver int) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	if a.editKeys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
@@ -226,13 +220,13 @@ func (a *State) fieldTyped(in any, ver int) {
 	switch key := k.String(); {
 	case keys.Typed(k) != "" && key != "enter" && key != "tab":
 		a.askField(false)
-	case (key == "backspace" || key == "ctrl+h") && a.lspUI.CompletionOpen():
+	case (key == "backspace" || key == "ctrl+h") && a.lang.Popups().CompletionOpen():
 		a.askField(false)
 	}
 }
 
 // syntaxName is the file name that decides the syntax of t.
-func (a *State) syntaxName(t *Tab) string {
+func (a *State) syntaxName(t *desk.Tab) string {
 	if a.embedded != nil {
 		return a.embedded.name
 	}

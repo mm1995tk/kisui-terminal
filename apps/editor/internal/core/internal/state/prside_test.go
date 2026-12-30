@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -23,14 +25,14 @@ import (
 // prSidesApp is prApp with two lines added after line 4 of a.txt, so that the
 // lines after them have another number on each side: base line 10 (linej) is
 // changed, and is head line 12.
-func prSidesApp(t *testing.T, split bool) (*State, *Tab, *DiffView) {
+func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 	t.Helper()
 	a, _ := prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	a.gd.Split = split
-	tb := a.CurText()
+	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
+	tb := a.desk.CurText()
 	return a, tb, a.DiffFor(tb)
 }
 
@@ -70,22 +72,13 @@ func TestCardOfBaseThread(t *testing.T) {
 		}
 		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
-	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
+	file, base := tb.Path(), diffPanes(a, tb, a.DiffFor(tb), frame.DiffGeom{
 		H:      10,
 		LeftW:  40,
 		RightW: 40,
 		Top:    0,
 		RightX: 0,
 		BarX:   0,
-	}, PaneOpts{
-		cursorAt:     buffer.Pos{Row: 0, Col: 0},
-		extras:       nil,
-		IndentGuides: false,
-		title:        nil,
-		diags:        nil,
-		point:        nil,
-		marks:        nil,
-		bubble:       hang.Bubble{After: 0, Rows: 0},
 	})[0].ID
 	if base == file {
 		t.Fatalf("the pane of the base has the ID of the file's: %q", base)
@@ -97,7 +90,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
 	// one pane: on the row that shows the line, a deleted one too
-	a.gd.Split = false
+	a.desk.Diff().Command("unified")
 	a.DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
@@ -111,10 +104,10 @@ func TestCardOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	if got := a.suggestFrom("a.txt", prline.Lines(prline.Head, 9, 10)); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Head, 9, 10)); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	if got := a.suggestFrom("a.txt", prline.Lines(prline.Base, 9, 10)); got != nil {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Base, 9, 10)); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
 }
@@ -124,20 +117,20 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 // not from the lines of the file with the same numbers.
 func TestSuggestFromTheShownHead(t *testing.T) {
 	a, file := prApp(t)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.InsertAt(buffer.Pos{Row: 0, Col: 0}, "local1\nlocal2\n")
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
-	a.gd.Right = gitdiff.RightHead
+	*gitdiff.PartsForTest(a.desk.Diff()).Right = gitdiff.RightHead
 	loadSides(a)
-	shown := a.CurText()
-	if !shown.ReadOnlyShown() || a.curTab().Path() != file {
+	shown := a.desk.CurText()
+	if !shown.ReadOnlyShown() || a.desk.CurTab().Path() != file {
 		t.Fatal("the HEAD view is not shown")
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
-	if a.review.Composer() == nil {
+	if a.review().Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
@@ -148,7 +141,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.review.Composer().Ta.Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
@@ -162,7 +155,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		Pending:  false,
 		Comments: nil,
 	}
-	if got := a.suggestFrom("a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

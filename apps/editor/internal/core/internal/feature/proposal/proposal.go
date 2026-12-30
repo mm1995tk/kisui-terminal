@@ -1,7 +1,7 @@
 // Package proposal is the changes an agent asks to make, which wait for the
 // user's decision: what each would change, drawn as a diff, and the queue they
 // wait in. It does not answer the agent: what was decided it gives back as
-// Outcomes, and core answers.
+// Outcomes, and the flow agentlink answers.
 package proposal
 
 import "slices"

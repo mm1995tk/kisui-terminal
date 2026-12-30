@@ -5,11 +5,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -34,7 +40,7 @@ func holdsTheView(t *testing.T, a *State, scroll func(row int), rows int) {
 		scroll(row)
 		seen := testRoom(false)
 		all := seen
-		all.Main.Hold, all.Main.HoldPreview = RowRange{From: 0, To: 10000}, RowRange{From: 0, To: 10000}
+		all.Main.Hold, all.Main.HoldPreview = frame.RowRange{From: 0, To: 10000}, frame.RowRange{From: 0, To: 10000}
 		inView, whole := textsIn(a.Screen(seen).Main), textsIn(a.Screen(all).Main)
 		for i, v := range inView {
 			w := whole[i]
@@ -56,7 +62,7 @@ func holdsTheView(t *testing.T, a *State, scroll func(row int), rows int) {
 // held is the rows [from, to) of the text i of the screen.
 func held(a *State, i, from, to int) []textline.Line {
 	r := testRoom(false)
-	r.Main.Hold, r.Main.HoldPreview = RowRange{From: from, To: to}, RowRange{From: from, To: to}
+	r.Main.Hold, r.Main.HoldPreview = frame.RowRange{From: from, To: to}, frame.RowRange{From: from, To: to}
 	return textsIn(a.Screen(r).Main)[i].Lines
 }
 
@@ -66,12 +72,12 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 		markCall(t, a, "add", fa, "3", "look")
 		markCall(t, a, "add", fa, "9", "here")
 		pointCall(a, fa, "5-6", "the words")
-		tb := a.CurText()
-		if a.BubbleRows(tb) == 0 {
+		tb := a.desk.CurText()
+		if a.link.BubbleRows(&a.desk, a.regions.Sizes(), tb) == 0 {
 			t.Fatal("no bubble")
 		}
 		holdsTheView(t, a, func(row int) { tb.Buf.ScrollRow = row }, len(tb.Buf.Lines))
-		total, _ := a.TextBarRows(tb)
+		total, _ := desk.BarRows(tb, a.hang(tb))
 		if got := held(a, 0, 0, 10000); len(got) != total {
 			t.Errorf("%d rows, want %d", len(got), total)
 		}
@@ -82,7 +88,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 	}
 	t.Run("a preview", func(t *testing.T) {
 		a, _, _ := coreWithPreview(t, "# T\n\na\n\n![](a.png)\n\nb\n\nc\n\nd\n\ne\n\nf\n\ng\n")
-		tb := a.CurText()
+		tb := a.desk.CurText()
 		a.BuildPreviewPane(tb, 30, 10) // where the cursor is
 		holdsTheView(t, a, func(row int) { a.ScrollPreview(tb, row) }, 8)
 	})
@@ -91,7 +97,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 // A UI that scrolls by itself says a display row: it is at the top after that.
 func TestScrollTextToADisplayRow(t *testing.T) {
 	a, tb, dv, h := longDeletionDiff(t, true)
-	for row := range len(dv.Rows) - h {
+	for row := range len(dv.Rows()) - h {
 		a.ScrollText(tb, row, 3)
 		if top := a.TextTop(tb); top != row || tb.Buf.ScrollCol != 3 {
 			t.Fatalf("row %d: top %d, column %d", row, top, tb.Buf.ScrollCol)
@@ -100,7 +106,7 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 	b, fa, _ := tourApp(t)
 	markCall(t, b, "add", fa, "3", "look")
 	b.OpenFile(fa)
-	tb = b.CurText()
+	tb = b.desk.CurText()
 	for row, top := range []int{0, 1, 2, 2, 4, 5} { // the note is no place to start: its line is
 		if b.ScrollText(tb, row, 0); b.TextTop(tb) != top {
 			t.Errorf("row %d: top %d, want %d", row, b.TextTop(tb), top)
@@ -117,36 +123,36 @@ func TestWholeTrees(t *testing.T) {
 	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
 		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
-	a.PressNode(TreeFiles, 0, false) // dir opens
+	a.PressNode(shape.TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
-	a.PressNode(TreeFiles, 2, true)
-	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.focus != FocusEditor {
-		t.Errorf("a double press opened %v, focus %v", tb, a.focus)
+	a.PressNode(shape.TreeFiles, 2, true)
+	if tb := a.desk.Cur(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("a double press opened %v, focus %v", tb, a.regions.Focus())
 	}
 
 	g, _ := gitDiffApp(t)
-	g.gd.Scroll = 1
+	*gitdiff.PartsForTest(g.desk.Diff()).Scroll = 1
 	split := g.Screen(r).Side.(view.Split)
 	changes := split.Second.(view.Tree)
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
 		t.Fatalf("changes = %+v", changes)
 	}
-	g.PressNode(TreeChanges, 1, false)
-	if tb := g.Cur(); tb == nil || tb.Title() != "new.txt" {
+	g.PressNode(shape.TreeChanges, 1, false)
+	if tb := g.desk.Cur(); tb == nil || tb.Title() != "new.txt" {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
-	g.PressNode(TreeChanges, 9, false) // below the last one
-	if g.focus != FocusChanges {
-		t.Errorf("focus = %v", g.focus)
+	g.PressNode(shape.TreeChanges, 9, false) // below the last one
+	if g.regions.Focus() != regions.FocusChanges {
+		t.Errorf("focus = %v", g.regions.Focus())
 	}
 }
 
 func TestPressAndDragOnText(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	tb := a.CurText()
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	tb := a.desk.CurText()
 	press := func(row, col int, word bool) buffer.Pos {
 		if _, drag := a.PressText(false, row, col, false, word); !drag {
 			t.Errorf("a press at %d %d begins no drag", row, col)
@@ -182,8 +188,8 @@ func TestPressAndDragOnText(t *testing.T) {
 // nearer to; in normal mode it stays on the character.
 func TestPressBesideACharacter(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	b := a.CurText().Buf
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	b := a.desk.CurText().Buf
 	for _, c := range []struct {
 		name           string
 		row, col       int
@@ -228,8 +234,8 @@ func TestPressBesideACharacter(t *testing.T) {
 // where it says, and only a drag stops at the edge of the view.
 func TestPressOutOfTheView(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("some words in a line\n", 200))
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	tb := a.CurText()
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	tb := a.desk.CurText()
 	for _, c := range []struct {
 		row, col int
 		want     buffer.Pos
@@ -255,9 +261,9 @@ func TestPressOutOfTheView(t *testing.T) {
 	}
 
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
-	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
+	d.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
 	d.PressText(true, 55, 6, false, false)
-	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
+	if l := d.desk.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
 	}
 	d.PressText(false, 70, 6, false, false)
@@ -269,10 +275,10 @@ func TestPressOutOfTheView(t *testing.T) {
 // A press on the base side of a diff takes the cursor there.
 func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
-	a.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
 	a.ScrollText(tb, 20, 0)
 	a.PressText(true, 25, 3, false, false)
-	l := a.DiffLeft(tb)
+	l := a.desk.DiffLeft(tb)
 	if l == nil || l.Buf.Cur != (buffer.Pos{Row: 25, Col: 3}) {
 		t.Fatalf("the cursor of the base is at %+v", l)
 	}
@@ -280,15 +286,15 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 		t.Errorf("the cursor is at %+v", at)
 	}
 	a.PressText(false, 25, 3, false, false) // no line there: the next one
-	if a.DiffLeft(tb) != nil || tb.Buf.Cur.Row != 20 {
+	if a.desk.DiffLeft(tb) != nil || tb.Buf.Cur.Row != 20 {
 		t.Errorf("the cursor of the file is on line %d", tb.Buf.Cur.Row)
 	}
 }
 
 // cardOn reports whether the open card is on the thread th.
 func cardOn(a *State, th *prdata.Thread) bool {
-	c := a.review.Card()
-	return c != nil && c.Thread == th
+	c := a.review().Card()
+	return c != nil && c.Thread() == th
 }
 
 // The mark of a review thread takes a press, and a pointer that rests on it.
@@ -297,33 +303,33 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	th := prdata.Thread{
 		ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: nil, File: false, Resolved: false, Outdated: false, Pending: false,
 	}
-	a.review.Threads = append(a.review.Threads, &th)
+	*review.PartsForTest(a.review()).Threads = append(*review.PartsForTest(a.review()).Threads, &th)
 	row, ok := dv.RowOf(th.Lines.End())
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
-	mark := -GutterWidthFor(len(dv.Old))
-	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
-		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
+	mark := -textline.GutterWidthFor(len(dv.Old()))
+	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.review().PointerCard() {
+		t.Errorf("a press on the mark: card %+v, drag %v", a.review().Card(), drag)
 	}
 	a.PressElsewhere()
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	a.RestOnText(true, row, mark)
-	if !cardOn(a, &th) || !a.PointerCard() {
-		t.Errorf("resting on the mark: card %+v", a.review.Card())
+	if !cardOn(a, &th) || !a.review().PointerCard() {
+		t.Errorf("resting on the mark: card %+v", a.review().Card())
 	}
 	a.RestOnText(true, row, 3)
-	if a.CardOpen() {
+	if a.review().CardShown() {
 		t.Error("the card stays after the pointer left the mark")
 	}
-	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
-		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card(), tb.Buf.Cur)
+	if a.PressText(false, row, 0, false, false); a.review().CardShown() || tb.Buf.Cur.Row != dv.Rows()[row].New {
+		t.Errorf("a press beside it: card %+v, cursor %+v", a.review().Card(), tb.Buf.Cur)
 	}
 }
 
 func TestRestOnAWord(t *testing.T) {
 	a := newCoreWithText(t, "one two\n")
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	for _, c := range []struct {
 		name     string
 		row, col int

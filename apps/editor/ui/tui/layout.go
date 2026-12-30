@@ -26,36 +26,37 @@ type layout struct {
 }
 
 func (a *App) layout() layout {
+	f := a.core.Facts()
 	top := 0
-	if a.core.DiffOn() {
-		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
+	if f.DiffOn {
+		top = 1 + f.DiffBandRows // the compare bar, and the band under it while HEAD has drifted
 	}
 	sideW, fullX := 0, 0
-	if a.core.SideShown() {
+	if f.Layout.SideShown {
 		sideW = a.sideWidth()
 		fullX = sideW + 1
 	}
 	fullW := max(0, a.w-fullX)
 	rightX, rightW, otherX, otherW := fullX, fullW, 0, 0
-	split := a.core.SplitWanted() && fullW >= core.MinSplitW
+	split := f.Split && fullW >= core.MinSplitW
 	if split {
 		first := (fullW - 1) / 2
 		second := fullW - 1 - first
-		if a.core.PaneSide() == 0 {
+		if f.Side == 0 {
 			rightW, otherX, otherW = first, fullX+first+1, second
 		} else {
 			rightX, rightW, otherX, otherW = fullX+first+1, second, fullX, first
 		}
 	}
 	editY := top + 1
-	if a.core.FindOpen() {
+	if f.FindOpen {
 		editY++
 	}
 	panelH := 0
 	if a.areas.showTerm {
 		panelH = a.panelHeight()
 	}
-	bodyH := a.core.BodyH()
+	bodyH := f.BodyH
 	editH := max(0, top+bodyH-editY-panelH)
 	return layout{
 		top:     top,
@@ -81,7 +82,7 @@ func (a *App) layout() layout {
 func (a *App) sizes() core.Sizes {
 	l := a.layout()
 	textCols := l.rightW
-	if t := a.core.Cur(); t != nil {
+	if t := a.core.Facts().Cur.Tab; t != nil {
 		textCols = a.editW(t, l)
 	}
 	return core.Sizes{
@@ -102,8 +103,9 @@ func (a *App) pushSizes() { a.core.SetSizes(a.sizes()) }
 // inEditorText reports whether the pointer is over the text of the current text
 // tab, where the sideways wheel scrolls it.
 func (a *App) inEditorText(l layout, msg mouse.Event) bool {
-	t := a.core.Cur()
-	if t == nil || t.Kind() != core.TabText || a.core.FullPreview(t) || msg.Region != mouse.RegionEditor {
+	f := a.core.Facts()
+	t := f.Cur.Tab
+	if t == nil || t.Kind() != core.TabText || f.Cur.Full || msg.Region != mouse.RegionEditor {
 		return false
 	}
 	top := l.editY - l.top
@@ -113,8 +115,9 @@ func (a *App) inEditorText(l layout, msg mouse.Event) bool {
 // overPreview reports whether the pointer is over the Markdown preview beside
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg mouse.Event) bool {
-	t := a.core.Cur()
-	return t != nil && t.Kind() == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.DiffFileOf(t) == nil &&
+	f := a.core.Facts()
+	t := f.Cur.Tab
+	return t != nil && t.Kind() == core.TabText && t.Preview().Mode() == core.PreviewSplit && f.Cur.Diff == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 
@@ -125,8 +128,8 @@ func (a *App) cursorShown(t *core.Tab, l layout, x, y int) bool {
 	left, w, top, h := l.rightX, a.editW(t, l), l.editY, l.editH
 	if dv := a.core.DiffOf(t); dv != nil {
 		g := a.dvGeom(l)
-		if a.core.DiffLeft(t) != nil { // the cursor is on the base side
-			return x >= l.rightX+core.GutterWidthFor(len(dv.Old)) && x < l.rightX+g.LeftW && x < a.w && y >= g.Top && y < g.Top+g.H
+		if a.core.Facts().Of(t).Left != nil { // the cursor is on the base side
+			return x >= l.rightX+core.GutterWidthFor(len(dv.Old())) && x < l.rightX+g.LeftW && x < a.w && y >= g.Top && y < g.Top+g.H
 		}
 		left, top, h = g.RightX, g.Top, g.H
 	}
