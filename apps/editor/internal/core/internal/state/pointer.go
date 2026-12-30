@@ -189,8 +189,8 @@ type Resting struct {
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
-	if a.PointerCard() && !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
-		a.review.CloseCard()
+	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
+		a.review.ClosePointerCard()
 	}
 	return a.rest(r)
 }
@@ -209,15 +209,14 @@ func (a *State) rest(r Resting) []Effect {
 	}
 	if onText && a.DiffFileOf(t) != nil {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
-			if !a.CardOnThread(th) {
-				a.ShowCard(th, t.Buf.Path, true)
+			if a.review.RestOnMark(th, a.RepoPath(t.Buf.Path)) {
 				a.lspUI.Hover.Close()
 			}
 			return nil
 		}
 	}
-	if a.PointerCard() && !r.OnCard {
-		a.review.CloseCard()
+	if !r.OnCard {
+		a.review.ClosePointerCard()
 	}
 	if a.lspUI.Hover.RestedOn(r.Cell) {
 		return nil
@@ -310,8 +309,8 @@ func (a *State) ScrollPopup(name view.PopupName, by int) {
 	case view.PopupHover:
 		a.lspUI.Hover.ScrollBy(by)
 	case view.PopupCard:
-		if a.review.Card != nil {
-			a.review.Card.ScrollBy(by)
+		if c := a.review.Card(); c != nil {
+			c.ScrollBy(by)
 		}
 	case view.PopupSearch:
 		a.search.Move(by)

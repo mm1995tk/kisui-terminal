@@ -31,25 +31,26 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		// a line
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
-		if a.review.Composer == nil {
+		if a.review.Composer() == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg.String())
 		}
-		a.review.Composer = nil
+		pressKeys(a, "esc")
 		// a range of lines
 		pos := buffer.Pos{Row: 8, Col: 0}
 		a.CurText().Buf.Anchor = &pos
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
-		if refused := a.review.Composer == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoRange); refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review.Composer != nil, a.status.Msg.String())
+		if refused := a.review.Composer() == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoRange); refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review.Composer() != nil, a.status.Msg.String())
 		}
-		a.review.Composer, a.CurText().Buf.Anchor = nil, nil
+		pressKeys(a, "esc")
+		a.CurText().Buf.Anchor = nil
 		// a whole file
 		a.ReviewKey("C")
-		if refused := a.review.Composer == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoFile); refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review.Composer != nil, a.status.Msg.String())
+		if refused := a.review.Composer() == nil && dicttest.Is(a.status.Msg, dict.Dict.ForgejoNoFile); refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review.Composer() != nil, a.status.Msg.String())
 		}
-		a.review.Composer = nil
+		pressKeys(a, "esc")
 		// the mark is said to be kept here
 		a.HandleEvent(viewedMsg{
 			Num:    7,
@@ -191,7 +192,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		return out
 	}
 	submit := func(text string) []Effect {
-		a.review.Composer.Ta.SetValue(text)
+		a.review.Composer().Ta.SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
 			Mod:         keys.ModCtrl,
@@ -214,13 +215,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		}
 	}
 	card := func(p *prdata.Thread) {
-		c := review.Card{
-			Thread:    p,
-			Path:      p.Path,
-			ByPointer: false,
-			OnMark:    false,
-		}
-		a.review.Card = &c
+		a.review.OpenCard(p, p.Path)
 	}
 	a.review.Pending = []*prdata.Thread{{
 		Path:     "a.go",

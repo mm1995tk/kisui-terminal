@@ -105,8 +105,7 @@ func TestPressAroundTheCard(t *testing.T) {
 			Pending:  false,
 		}
 		inside(a).Review.Threads = []*core.PrThread{&th}
-		card := core.PrCard{Thread: &th, Path: "a.txt", ByPointer: false, OnMark: false}
-		inside(a).Review.Card = &card
+		inside(a).Review.OpenCard(&th, "a.txt")
 		a.fit()
 		return a
 	}
@@ -115,18 +114,18 @@ func TestPressAroundTheCard(t *testing.T) {
 	cur := a.core.CurText().Buf.Cur
 	before := slices.Clone(b.Rows)
 	buttonAt(a, mouse.Left, b.X+2, b.Y+2)
-	if inside(a).Review.Card == nil || a.core.CurText().Buf.Cur != cur {
-		t.Fatalf("a press on the card: card %v, cursor %v", inside(a).Review.Card, a.core.CurText().Buf.Cur)
+	if inside(a).Review.Card() == nil || a.core.CurText().Buf.Cur != cur {
+		t.Fatalf("a press on the card: card %v, cursor %v", inside(a).Review.Card(), a.core.CurText().Buf.Cur)
 	}
 	buttonAt(a, mouse.WheelDown, b.X+2, b.Y+2)
-	if inside(a).Review.Card == nil || slices.Equal(boxOf(t, a, core.PopupCard).Rows, before) {
+	if inside(a).Review.Card() == nil || slices.Equal(boxOf(t, a, core.PopupCard).Rows, before) {
 		t.Error("the wheel on the card does not scroll it")
 	}
 	l := a.layout()
-	if buttonAt(a, mouse.WheelUp, l.rightX+1, l.editY); inside(a).Review.Card == nil {
+	if buttonAt(a, mouse.WheelUp, l.rightX+1, l.editY); inside(a).Review.Card() == nil {
 		t.Error("the wheel outside the card closes it")
 	}
-	if buttonAt(a, mouse.Right, l.rightX+1, l.editY); inside(a).Review.Card != nil {
+	if buttonAt(a, mouse.Right, l.rightX+1, l.editY); inside(a).Review.Card() != nil {
 		t.Error("a right press outside the card does not close it")
 	}
 }

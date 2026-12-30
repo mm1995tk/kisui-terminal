@@ -137,7 +137,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
-	if a.review.Composer == nil {
+	if a.review.Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg.String())
 	}
 	a.HandleKey(keys.Key{
@@ -148,7 +148,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.review.Composer.Ta.Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.review.Composer().Ta.Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way

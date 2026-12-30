@@ -282,6 +282,12 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 	}
 }
 
+// cardOn reports whether the open card is on the thread th.
+func cardOn(a *State, th *prdata.Thread) bool {
+	c := a.review.Card()
+	return c != nil && c.Thread == th
+}
+
 // The mark of a review thread takes a press, and a pointer that rests on it.
 func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	a, tb, dv := prSidesApp(t, true)
@@ -294,21 +300,21 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 		t.Fatal("no row has the thread")
 	}
 	mark := -GutterWidthFor(len(dv.OldIdx))
-	if _, drag := a.PressText(true, row, mark, false, false); drag || !a.CardOnThread(&th) || a.PointerCard() {
-		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card, drag)
+	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
+		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}
 	a.PressElsewhere()
 	a.SetFocus(FocusEditor)
 	a.RestOnText(true, row, mark)
-	if !a.CardOnThread(&th) || !a.PointerCard() {
-		t.Errorf("resting on the mark: card %+v", a.review.Card)
+	if !cardOn(a, &th) || !a.PointerCard() {
+		t.Errorf("resting on the mark: card %+v", a.review.Card())
 	}
 	a.RestOnText(true, row, 3)
 	if a.CardOpen() {
 		t.Error("the card stays after the pointer left the mark")
 	}
 	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
-		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card, tb.Buf.Cur)
+		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card(), tb.Buf.Cur)
 	}
 }
 
