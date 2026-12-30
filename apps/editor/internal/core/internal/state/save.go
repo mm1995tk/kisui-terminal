@@ -41,11 +41,7 @@ func (a *State) writeTab(t *desk.Tab) error {
 		a.status.Fail(err)
 		return err
 	}
-	cs, _ := a.clientsFor(t)
-	a.SyncLSP()
-	for _, c := range cs {
-		c.DidSave(t.Buf.Path)
-	}
+	a.lang.Saved(a.desk.All(), t)
 	a.explorer.LoadGitStatus()
 	a.status.Info(msg.T1(dict.Dict.Saved, a.Rel(t.Buf.Path)))
 	return nil

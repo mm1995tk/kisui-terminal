@@ -100,7 +100,7 @@ func TestRenderGolden(t *testing.T) {
 		cur := a.core.CurText()
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
-		a.Update(core.CompletionMsg{Buf: cur.Buf, Start: start, Items: []core.CompletionItem{
+		a.Update(coretest.Completed(cur.Buf, start, []core.CompletionItem{
 			{
 				Label:            "fmt",
 				Detail:           "package",
@@ -131,7 +131,7 @@ func TestRenderGolden(t *testing.T) {
 				TextEdit:         nil,
 				InsertTextFormat: 0,
 			},
-		}})
+		}))
 		if inside(a).LspUI.Completion() == nil {
 			t.Fatal("no completion popup")
 		}

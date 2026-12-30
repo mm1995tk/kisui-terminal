@@ -165,9 +165,9 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	a.lspUI.Offer(b, posAt(b, from), all)
+	a.lang.Popups().Offer(b, posAt(b, from), all)
 	if accept {
-		return a.lspDid(a.lspUI.AcceptCompletion())
+		return a.lspDid(a.lang.Popups().AcceptCompletion())
 	}
 	return nil
 }
@@ -201,7 +201,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
-	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover().Open() &&
+	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lang.Popups().Hover().Open() &&
 		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
 }
 
@@ -220,7 +220,7 @@ func (a *State) fieldTyped(in any, ver int) {
 	switch key := k.String(); {
 	case keys.Typed(k) != "" && key != "enter" && key != "tab":
 		a.askField(false)
-	case (key == "backspace" || key == "ctrl+h") && a.lspUI.CompletionOpen():
+	case (key == "backspace" || key == "ctrl+h") && a.lang.Popups().CompletionOpen():
 		a.askField(false)
 	}
 }

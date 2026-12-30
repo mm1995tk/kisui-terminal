@@ -19,9 +19,7 @@ func (a *State) deskDid(outcomes []desk.Outcome) {
 			a.editKeys.BackToNormal()
 			a.attachLSP(o.Tab)
 		case desk.Closed:
-			if o.Tab.Kind() == desk.TabText && o.Tab.Lang() != nil {
-				a.detachLSP(o.Tab)
-			}
+			a.lang.Detach(o.Tab)
 			if o.Tab.Image() != nil {
 				a.out.ui.ImageClosed(o.Tab.Image().Id)
 			}

@@ -326,7 +326,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	at(t, a, 0, 2, fa, 2)
 
 	a.status.Clear()
-	a.applyWorkspaceEdit(lspdata.WorkspaceEdit{})
+	a.lspDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
 	refused("an edit of a language server", b, text)
 
 	a.status.Clear()

@@ -16,7 +16,7 @@ func (a *State) completionPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	if t == nil || a.desk.FullPreview(t) || !a.Completing() {
 		return p, false
 	}
-	c := a.lspUI.Completion()
+	c := a.lang.Popups().Completion()
 	if a.IsField() {
 		// a field is only a few rows high, and its list goes beyond it
 		return shape.Completion(c, a.textAt(t, c.Start()), fieldListRows, t.Buf.Cur.Col-c.Start().Col), true
@@ -27,16 +27,10 @@ func (a *State) completionPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 // signaturePopup is the signature of the call the cursor is in. A completion or a
 // hover takes its place.
 func (a *State) signaturePopup() (p view.Popup, ok bool) {
-	if a.lspUI.CompletionOpen() || a.lspUI.Hover().Open() || !a.sigVisible() {
+	if a.lang.Popups().CompletionOpen() || a.lang.Popups().Hover().Open() || !a.lang.SignatureShown(&a.desk) {
 		return p, false
 	}
-	return shape.Signature(a.lspUI.Sig(), a.CursorAt(a.CurText())), true
-}
-
-// hoverShown reports whether the hover popup is on the screen.
-func (a *State) hoverShown() bool {
-	t := a.CurText()
-	return a.lspUI.Hover().Open() && t != nil && !a.desk.FullPreview(t) && !a.Completing()
+	return shape.Signature(a.lang.Popups().Sig(), a.CursorAt(a.CurText())), true
 }
 
 // hoverView is the hover popup laid out in the room r. Its height is that of the
@@ -45,22 +39,22 @@ func (a *State) hoverShown() bool {
 // never narrower than it was.
 func (a *State) hoverView(r frame.PaneRoom) lspui.HoverView {
 	w, h := min(80, r.Width-2), r.Rows*2/3-a.regions.Sizes().PopupPad/2
-	if a.lspUI.Hover().Zoomed() {
-		return a.lspUI.Hover().View(max(r.Width*2/3, w, 20), max(h, 8))
+	if a.lang.Popups().Hover().Zoomed() {
+		return a.lang.Popups().Hover().View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.CurText()
-	above := a.textAt(t, a.lspUI.Anchor(t.Buf)).Row - a.desk.TextTop(t, a.hang(t))
-	return a.lspUI.Hover().View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
+	above := a.textAt(t, a.lang.Popups().Anchor(t.Buf)).Row - a.desk.TextTop(t, a.hang(t))
+	return a.lang.Popups().Hover().View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
 }
 
 // fitHover keeps the scroll of the hover popup inside its rows in the room r. A
 // popup that opens again starts without the old selection.
 func (a *State) fitHover(r frame.PaneRoom) {
-	if hp := a.lspUI.Hover(); !hp.Open() && !hp.Selecting() {
+	if hp := a.lang.Popups().Hover(); !hp.Open() && !hp.Selecting() {
 		hp.DropSel()
 	}
-	if a.hoverShown() {
-		a.lspUI.Hover().Fit(a.hoverView(r))
+	if a.lang.HoverShown(&a.desk) {
+		a.lang.Popups().Hover().Fit(a.hoverView(r))
 	}
 }
 
@@ -68,13 +62,13 @@ func (a *State) fitHover(r frame.PaneRoom) {
 // pointer's for a hover it triggered, the cursor's otherwise), and stands in the
 // middle of the pane while it is zoomed.
 func (a *State) hoverPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
-	if !a.hoverShown() {
+	if !a.lang.HoverShown(&a.desk) {
 		return p, false
 	}
-	hp, t := a.lspUI.Hover(), a.CurText()
+	hp, t := a.lang.Popups().Hover(), a.CurText()
 	var at view.Anchor = view.AtPlace{Place: view.PlaceMiddle}
 	if !hp.Zoomed() {
-		at = a.textAt(t, a.lspUI.Anchor(t.Buf))
+		at = a.textAt(t, a.lang.Popups().Anchor(t.Buf))
 	}
 	return shape.Hover(hp, a.hoverView(r), at, a.cfg.Editor.FileIcons), true
 }

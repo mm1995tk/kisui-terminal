@@ -61,11 +61,9 @@ type Event = state.Event
 type (
 	AutoSaveDue      = state.AutoSaveDue
 	ChangesLoadedMsg = state.ChangesLoadedMsg
-	CompletionMsg    = state.CompletionMsg
 	CtlCall          = state.CtlCall
 	HoldScrollTick   = state.HoldScrollTick
 	HoverDwell       = state.HoverDwell
-	HoverMsg         = state.HoverMsg
 	KeyReleased      = state.KeyReleased
 	LspEventMsg      = state.LspEventMsg
 	MdImageDoneMsg   = state.MdImageDoneMsg

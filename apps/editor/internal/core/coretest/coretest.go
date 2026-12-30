@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
@@ -59,3 +60,19 @@ func PreviewParts(s *markdown.State) markdown.Parts { return markdown.PartsForTe
 
 // HoverParts is the parts of the hover popup of s.
 func HoverParts(s *lspui.State) lspui.HoverParts { return lspui.HoverPartsForTest(s) }
+
+// Hovered is the answer text to a hover asked for at the cursor of b.
+func Hovered(text string, b *core.Buffer) core.Event {
+	return state.LSPReply{Reply: language.Hover{Text: text, Mouse: nil, Cursor: lspui.AtCursor(b)}}
+}
+
+// HoveredAt is the answer text to a hover the pointer asked for in b with its dwell seq.
+func HoveredAt(text string, b *core.Buffer, seq int) core.Event {
+	mouse := lspui.MouseHover{Buf: b, Seq: seq}
+	return state.LSPReply{Reply: language.Hover{Text: text, Mouse: &mouse, Cursor: lspui.AtCursor(nil)}}
+}
+
+// Completed is the answer items to a completion of the word that begins at start of b.
+func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core.Event {
+	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
+}

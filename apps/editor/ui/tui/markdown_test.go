@@ -248,7 +248,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		t.Fatalf("pending %q", inside(a).EditKeys.Pending())
 	}
 
-	a.Update(core.HoverMsg{Text: "doc", Mouse: nil, Cursor: core.HoverAtCursor(b)})
+	a.Update(coretest.Hovered("doc", b))
 	if inside(a).LspUI.Hover().Open() {
 		t.Fatalf("hover shown in full preview: %q", *coretest.HoverParts(inside(a).LspUI).Text)
 	}

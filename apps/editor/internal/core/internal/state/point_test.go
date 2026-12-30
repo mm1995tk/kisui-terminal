@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -263,7 +264,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	a.editKeys.StartInsert()
-	a.HandleEvent(CompletionMsg{
+	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: []lspdata.CompletionItem{{
@@ -276,14 +277,14 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
+	}})
 	if !a.Completing() {
 		t.Fatal("no completion popup")
 	}
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.lspUI.Completion() != nil {
+	if a.lang.Popups().Completion() != nil {
 		t.Error("the completion of the old cursor is still open")
 	}
 }
@@ -341,7 +342,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(CompletionMsg{
+	a.Update(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: old,
 		Items: []lspdata.CompletionItem{{
@@ -354,8 +355,8 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 			TextEdit:         nil,
 			InsertTextFormat: 0,
 		}},
-	})
-	if a.lspUI.Completion() != nil {
+	}})
+	if a.lang.Popups().Completion() != nil {
 		t.Error("a reply for the old cursor opened the completion")
 	}
 }
@@ -414,13 +415,13 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.regions.SetFocus(regions.FocusEditor)
-	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: *lspui.HoverPartsForTest(&a.lspUI).Seq}
+	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: *lspui.HoverPartsForTest(a.lang.Popups()).Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(HoverMsg{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)})
-	if a.lspUI.Hover().Open() {
+	a.Update(LSPReply{Reply: language.Hover{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)}})
+	if a.lang.Popups().Hover().Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}
 }

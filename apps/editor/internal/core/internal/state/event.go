@@ -10,9 +10,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
@@ -65,51 +68,20 @@ func (AutoSaveDue) isEvent()    {}
 func (HoldScrollTick) isEvent() {}
 func (HoverDwell) isEvent()     {}
 
-// The language servers' side. A reply carries what the request was made for
-// (the file, a sequence number) so that a stale one can be dropped when it
-// arrives, which lspui.State does.
-
-// LspEventMsg is something a server sent on its own: a diagnostic, a message,
+// LspEventMsg is something a language server sent on its own: a diagnostic, a message,
 // an edit it wants applied, a document it wants shown.
 type LspEventMsg lsp.Event
 
-func (LspEventMsg) isEvent() {}
+// LSPReply is what a language server answered to a RunLSP.
+type LSPReply struct{ Reply language.Reply }
 
-// lspReply is an Event that a language server's reply becomes (handleLSPReply).
-//
-//sumtype:decl
-type lspReply interface {
-	Event
-	isLSPReply()
-}
+// symbolsSettled fires a moment after an edit of the input of the project's
+// symbols.
+type symbolsSettled struct{ typed lspui.SymbolsTyped }
 
-func (HoverMsg) isEvent()              {}
-func (locationsMsg) isEvent()          {}
-func (CompletionMsg) isEvent()         {}
-func (signatureMsg) isEvent()          {}
-func (workspaceEditMsg) isEvent()      {}
-func (symbolsMsg) isEvent()            {}
-func (symbolQueryMsg) isEvent()        {}
-func (workspaceSymbolsMsg) isEvent()   {}
-func (codeActionsMsg) isEvent()        {}
-func (codeActionResolvedMsg) isEvent() {}
-func (formatMsg) isEvent()             {}
-func (lspErrMsg) isEvent()             {}
-func (SemanticMsg) isEvent()           {}
-
-func (HoverMsg) isLSPReply()              {}
-func (locationsMsg) isLSPReply()          {}
-func (CompletionMsg) isLSPReply()         {}
-func (signatureMsg) isLSPReply()          {}
-func (workspaceEditMsg) isLSPReply()      {}
-func (symbolsMsg) isLSPReply()            {}
-func (symbolQueryMsg) isLSPReply()        {}
-func (workspaceSymbolsMsg) isLSPReply()   {}
-func (codeActionsMsg) isLSPReply()        {}
-func (codeActionResolvedMsg) isLSPReply() {}
-func (formatMsg) isLSPReply()             {}
-func (lspErrMsg) isLSPReply()             {}
-func (SemanticMsg) isLSPReply()           {}
+func (LspEventMsg) isEvent()    {}
+func (LSPReply) isEvent()       {}
+func (symbolsSettled) isEvent() {}
 
 // Effect is what the core asks its front end to do.
 //
@@ -238,7 +210,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.lspUI.Hover().CopiedFaded(ev.copied)
+		a.lang.Popups().Hover().CopiedFaded(ev.copied)
 		return nil
 	case MarksSaved:
 		return a.agentDid(a.marks().Saved(ev.MarksWrite))
@@ -287,11 +259,13 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.diffDid(a.desk.Diff().TakePRs(gitdiff.PRList(ev)))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.handleLSPEvent(lsp.Event(ev))...)
-	case HoverMsg, locationsMsg, CompletionMsg, signatureMsg, workspaceEditMsg,
-		symbolsMsg, symbolQueryMsg, workspaceSymbolsMsg, codeActionsMsg,
-		codeActionResolvedMsg, formatMsg, lspErrMsg, SemanticMsg:
-		return a.handleLSPReply(ev.(lspReply))
+		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
+	case LSPReply:
+		return a.langDid(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
+	case symbolsSettled:
+		if a.pal.Live() {
+			return a.lspDid(a.lang.Popups().Symbols().Settled(ev.typed))
+		}
 	}
 	return nil
 }

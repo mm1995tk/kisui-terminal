@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -330,7 +331,7 @@ func TestDragInThePreview(t *testing.T) {
 // A press on the space around the text of the hover popup selects from its edge.
 func TestPressAroundTheHoverText(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
-	s.update(core.HoverMsg{Text: "first words\n\nsecond", Mouse: nil, Cursor: core.HoverAtCursor(s.core.CurText().Buf)})
+	s.update(coretest.Hovered("first words\n\nsecond", s.core.CurText().Buf))
 	w.take(t, s.frame())
 	for _, c := range []struct { // row 0 is the heading
 		from, to string

@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
@@ -20,14 +19,13 @@ import (
 type Palette struct {
 	palette.State
 
-	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
-	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
-	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
-	yanks    *yanks.List                        // the texts of the rows, while they are those of the history of yanks
+	OnPick   func(index int) []Effect    // what a pick from the list (Pick) does
+	onSubmit func(value string) []Effect // what the answer to the question (Ask) does
+	yanks    *yanks.List                 // the texts of the rows, while they are those of the history of yanks
 }
 
 func newPalette() *Palette {
-	p := Palette{State: palette.New(), OnPick: nil, onSubmit: nil, onWanted: nil, yanks: nil}
+	p := Palette{State: palette.New(), OnPick: nil, onSubmit: nil, yanks: nil}
 	return &p
 }
 
@@ -56,10 +54,10 @@ func (p *Palette) Pick(title msg.Msg, items []palette.Item, onPick func(int) []E
 }
 
 // pickLive is Pick for a list that a language server filters (paletteDid,
-// lspui.Relist): onWanted asks it for the rows that match the input.
-func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect, onWanted func(lspui.SymbolsWanted) []Effect) []Effect {
+// lspui.Relist).
+func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
 	p.State.PickLive(title)
-	p.OnPick, p.onWanted, p.yanks = onPick, onWanted, nil
+	p.OnPick, p.yanks = onPick, nil
 	return nil
 }
 
@@ -89,7 +87,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.lspDid(a.lspUI.Symbols().Typed())...)
+			effs = append(effs, a.lspDid(a.lang.Popups().Symbols().Typed())...)
 		}
 	}
 	return effs

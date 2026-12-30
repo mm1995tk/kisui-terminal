@@ -145,14 +145,14 @@ func TestScenes(t *testing.T) {
 					Label: label, Detail: detail, Kind: kind, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 				}
 			}
-			sc.s.update(core.CompletionMsg{Buf: b, Start: core.Pos{Row: b.Cur.Row, Col: 0}, Items: []core.CompletionItem{
+			sc.s.update(coretest.Completed(b, core.Pos{Row: b.Cur.Row, Col: 0}, []core.CompletionItem{
 				item("print", "func(args ...Type)", 3), item("println", "func(args ...Type)", 3), item("protocol", "", 6),
-			}})
+			}))
 			sc.frame()
 			sc.keys("down", "enter")
 		}},
 		{name: "hover", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.update(core.HoverMsg{Text: "```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", Mouse: nil, Cursor: core.HoverAtCursor(sc.s.core.CurText().Buf)})
+			sc.s.update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.CurText().Buf))
 			sc.frame()
 			sc.say(`{"t":"press","name":"hover","row":1,"col":0,"clicks":1}`, `{"t":"drag","name":"hover","row":1,"col":3}`)
 			sc.say(`{"t":"release","name":"hover","row":1,"col":3}`)

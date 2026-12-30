@@ -29,7 +29,7 @@ func (a *State) TextSource(t *desk.Tab) shape.Source {
 		CursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Extras:       a.extraCursors(t.Buf),
 		IndentGuides: a.cfg.Editor.IndentGuides,
-		Diags:        a.out.lsp.Diagnostics(t.Buf.Path),
+		Diags:        a.lang.Diagnostics(t.Buf.Path),
 		Point:        point,
 		Under:        a.hang(t).Rows,
 		Found:        func(lines []textline.Line) []view.Found { return a.foundIn(t, lines) },

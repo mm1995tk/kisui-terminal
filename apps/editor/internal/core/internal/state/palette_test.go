@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -91,18 +92,18 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
 	a.editKeys.StartInsert()
-	a.HandleEvent(CompletionMsg{
+	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   a.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: make([]lspdata.CompletionItem, 3),
-	})
+	}})
 	for _, c := range []struct {
 		key  keys.Key
 		want int
 	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
-		a.lspUI.CompletionKey(c.key.String(), a.shownBuf())
-		if a.lspUI.Completion().Sel() != c.want {
-			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lspUI.Completion().Sel(), c.want)
+		a.lang.Popups().CompletionKey(c.key.String(), a.shownBuf())
+		if a.lang.Popups().Completion().Sel() != c.want {
+			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lang.Popups().Completion().Sel(), c.want)
 		}
 	}
 }
