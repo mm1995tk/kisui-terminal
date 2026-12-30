@@ -567,7 +567,7 @@ describe("Floating Pane と重なるページ（#1013）", () => {
     page.pane = [pane];
     await s.painted();
     await s.painted();
-    assert.equal(s.views.statusOf("b1").hiddenBy, "covered");
+    assert.equal(s.views.statusOf("b1").hiddenBy, "under");
     assert.equal(s.views.statusOf("b2").hiddenBy, undefined);
     assert.equal(s.layers.includes("ui"), false);
     s.dispose();
