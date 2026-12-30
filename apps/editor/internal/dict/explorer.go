@@ -25,6 +25,15 @@ func (d Dict) ExMoreUnsaved(n int) string {
 	})
 }
 
+// ExUnnamedUnsaved is on the status line when :wqa does not quit: n texts have unsaved
+// changes and no file name to save them under.
+func (d Dict) ExUnnamedUnsaved(n int) string {
+	return d.pick({
+		ja: fmt.Sprintf("ファイル名の無い未保存の本文が %d 個あります（:w <パス> で保存、:q! で破棄して終了）", n),
+		en: fmt.Sprintf("%d unsaved without a file name (:w <path> saves, :q! discards and quits)", n),
+	})
+}
+
 func (d Dict) ExNewFileUsage() string {
 	return d.pick({
 		ja: "使い方: :new <パス>（ファイルには名前が必要です）",

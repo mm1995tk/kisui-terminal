@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 
@@ -15,14 +16,23 @@ import (
 // shown is the Effects of a save whose caller does not ask how it went.
 func shown(effs []Effect, _ error) []Effect { return effs }
 
-// save writes the current file, asking for a name when it has none.
+// errUnnamed is the reason a text without a file name was not written: the person has to
+// give it a name first. It is never shown.
+var errUnnamed = errors.New("the text has no file name")
+
+// save writes the current file, asking for a name when it has none. Until the name is
+// given its changes are not written, which is errUnnamed.
 func (a *State) save() ([]Effect, error) {
 	t := a.desk.CurText()
 	if t == nil {
 		return nil, nil
 	}
 	if t.Buf.Path == "" {
-		return a.saveAs(), nil
+		effs := a.saveAs()
+		if t.Dirty() {
+			return effs, errUnnamed
+		}
+		return effs, nil
 	}
 	return a.saveTab(t)
 }
@@ -47,7 +57,7 @@ func (a *State) writeTab(t *desk.Tab) error {
 	return nil
 }
 
-// saveAll writes every changed file, up to the first that cannot be written. The
+// saveAll writes every changed file that has a name, up to the first that cannot be written. The
 // Effects are the writes of the marks file for the marks whose lines moved
 // (agentlink.State.SettleMarks).
 func (a *State) saveAll() ([]Effect, error) {
