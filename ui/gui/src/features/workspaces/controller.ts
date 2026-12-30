@@ -37,6 +37,7 @@ import {
 } from "./closeAsk.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
+import type { Session } from "../sessions/session.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
 import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
 import { LOCAL } from "../sessions/shell.ts";
@@ -93,6 +94,40 @@ import {
 /** 今いる所を決めたのは、人か、アプリか（createWorkspaces の arrival）。 */
 export interface Arrival {
   by: "user" | "app";
+}
+
+/** ターミナルのタブの始め方。 */
+export type TermStart =
+  /**
+   * シェル。from（同じマシンのターミナルのタブ）があれば、そのフォーカスしているペインの cwd で始める（from を知らない古い kisui serve は、
+   * dir で始める）。どちらも無ければ、マシンの start_dir
+   */
+  | { kind: "shell"; dir?: string; from?: WorkspaceId }
+  /** シェルを、dir でだけ始める。フォルダでなければ、ほかのフォルダでは始めずに断る（Workspace context のパス。#607） */
+  | { kind: "onlyDir"; dir: string }
+  /**
+   * シェルの代わりに argv を動かす（Workspace context のメモを書く・プレビューする。#612）。古い kisui serve は断る。closeOnExit なら、
+   * 終わればタブを閉じる（無ければ、出力と一緒に残る）
+   */
+  | { kind: "command"; argv: string[]; closeOnExit: boolean };
+
+/** つないでいるマシン s に、ターミナルのタブを start の始め方で作ってもらう。 */
+function startIn(
+  s: Pick<Session, "createWorkspace" | "createWorkspaceAt">,
+  start: TermStart,
+): Promise<{ id: WorkspaceId }> {
+  switch (start.kind) {
+    case "shell":
+      return s.createWorkspace(start.dir, undefined, start.from);
+    case "onlyDir":
+      return s.createWorkspaceAt(start.dir);
+    case "command":
+      return s.createWorkspace(undefined, {
+        argv: start.argv,
+        name: "",
+        closeOnExit: start.closeOnExit,
+      });
+  }
 }
 
 /** createWorkspaces が返す持ち物。 */
@@ -316,39 +351,43 @@ export function createWorkspaces(deps: {
    */
   function createWorkspace(target: string, by: Arrival["by"] = "user") {
     // 新しいワークスペースは、ターミナルのタブ 1 つを持って、並びの一番下に入る
-    return createMachineWorkspaceBy(by, target, "err.workspace.create", (id) =>
-      setGws((g) => addWorkspace(g, target, id)),
-    );
+    return createMachineWorkspace({
+      target,
+      errKey: "err.workspace.create",
+      by,
+      place: (id) => setGws((g) => addWorkspace(g, target, id)),
+    });
   }
 
   /**
    * マシンにワークスペース（ターミナルのタブ）を 1 つ作り、place で GUI の記録に入れ、フォーカスして、ターミナルにキーを向ける。
    * 記録には、マシンの一覧の知らせより先に入れてよい（二重には入らない）。作れなければ errKey の題で理由を伝える。
-   * ワークスペースを作る（リーダーの w の Workspace switcher の n）・ターミナルのタブを足す（空のタブの「ターミナル」・`tab.new`）の共通の部分。from（今のタブ）があれば、そのフォーカスしているペインの cwd でシェルを始める（from を知らない古い kisui serve は、dir のフォルダで始める）。name があれば、その名前にする。onlyDir（Workspace context のパス。#607）があれば、dir と from を使わず、そのフォルダでだけ始める（フォルダでなければ、ほかのフォルダでは始めずに理由を伝える）。argv（Workspace context のメモを書く・プレビューするコマンド。#612）があれば、シェルの代わりにそれを動かす（dir と from は使わない。古い kisui serve は断る）。closeOnExit なら、そのコマンドが終わればタブを閉じる（メモを書くエディタ。無ければ出力と一緒に残る）。作ったワークスペースの id を返す（作れなければ undefined）。
-   * by は、人が作るのか、アプリが自分で作るのか（arrival）。
+   * ワークスペースを作る・ターミナルのタブを足す操作の共通の部分。作ったワークスペースの id を返す（作れなければ undefined）。
    */
-  async function createMachineWorkspaceBy(
-    by: Arrival["by"],
-    target: string,
-    errKey: "err.workspace.create" | "err.tab.add",
-    place: (id: WorkspaceId) => void,
-    dir?: string,
-    name?: string,
-    from?: WorkspaceId,
-    onlyDir?: string,
-    argv?: string[],
-    closeOnExit?: boolean,
-  ): Promise<WorkspaceId | undefined> {
+  async function createMachineWorkspace({
+    target,
+    errKey,
+    place,
+    start = { kind: "shell" },
+    name,
+    by = "user",
+  }: {
+    target: string;
+    errKey: "err.workspace.create" | "err.tab.add";
+    place: (id: WorkspaceId) => void;
+    /** 始め方。省くと、マシンの start_dir でシェル */
+    start?: TermStart;
+    /** 付ける名前（空なら付けない） */
+    name?: string;
+    /** 人が作るのか、アプリが自分で作るのか（arrival） */
+    by?: Arrival["by"];
+  }): Promise<WorkspaceId | undefined> {
     const s = sessions()[target];
     if (!s) return undefined;
     if (by === "user") arrive(by);
     setFocusError(null);
     try {
-      const { id } = argv
-        ? await s.createWorkspace(undefined, { argv, name: "", closeOnExit })
-        : onlyDir === undefined
-          ? await s.createWorkspace(dir, undefined, from)
-          : await s.createWorkspaceAt(onlyDir);
+      const { id } = await startIn(s, start);
       // 名前（空でなければ）は、ターミナルのタブの名前＝マシンのワークスペースの名前。付けられなくても、タブは作ってある
       if (name?.trim()) {
         try {
@@ -378,9 +417,6 @@ export function createWorkspaces(deps: {
       return undefined;
     }
   }
-
-  /** 人が、マシンにワークスペース（ターミナルのタブ）を 1 つ作る（createMachineWorkspaceBy）。 */
-  const createMachineWorkspace = createMachineWorkspaceBy.bind(null, "user");
 
   // 閉じてよいかを聞いているワークスペース
   const [confirmClose, setConfirmClose] = createSignal<CloseAsk | null>(null);

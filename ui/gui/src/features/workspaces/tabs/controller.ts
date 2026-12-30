@@ -18,7 +18,7 @@ import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/shell.ts";
 import { contentAfter } from "../afterClose.ts";
-import type { Workspaces } from "../controller.ts";
+import type { TermStart, Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";
 import { createTabClosing } from "./closing.ts";
 import { createTabRenaming } from "./renaming.ts";
@@ -201,17 +201,17 @@ export function createTabs(deps: {
    * from を知らない古い kisui serve は、dir（今のタブのフォルダ。未定なら start_dir）で始める。
    * 入口ごとにこれを書くと漏れるので（#558）、ここに 1 か所だけ置く。
    */
-  function startFrom(
-    g: Gws,
-  ):
-    { target: string; dir: string | undefined; from: WorkspaceId } | undefined {
+  function startFrom(g: Gws): { target: string; start: TermStart } | undefined {
     const up = (m: string) => states()[m]?.kind === "connected";
     const rep = repTerm(g, untrack(focus), up);
     if (!rep) return undefined;
     const folder = untrack(workspaces)[rep.target]?.find(
       (w) => w.id === rep.ws,
     )?.folder;
-    return { target: rep.target, dir: folder ?? undefined, from: rep.ws };
+    return {
+      target: rep.target,
+      start: { kind: "shell", dir: folder ?? undefined, from: rep.ws },
+    };
   }
 
   /**
@@ -222,67 +222,66 @@ export function createTabs(deps: {
     const g = untrack(currentGws);
     if (!g) return;
     const s = pick ? undefined : startFrom(g);
-    if (s) await newTerminalTab(g.id, s.target, s.dir, undefined, s.from);
-    else await newTerminalTab(g.id);
+    if (s) await addTermTab(g.id, s.target, { start: s.start });
+    else if (creatable().length === 0)
+      cannot(T("cannot.workspace.title"), T("cannot.workspace.text"));
+    else setPickingFor(g.id);
   }
 
   /**
-   * ワークスペース gid にターミナルのタブを足す。target があればそのマシンに、無ければマシンを選ぶ Dialog を出して、選んだマシンに。
-   * from（今のタブ）があれば、そのフォーカスしているペインの cwd で、無ければ dir のフォルダで始める。どちらも無ければ、マシンの start_dir で始まる（マシンを選ぶときは、別のマシンのフォルダは使えない）。
-   * name があれば、その名前にする。place は、足した記録と、そのタブの key を受けて、置く場所を変える（省くと、一番後ろ）。
-   * 作ったタブの key を返す（作れなければ undefined）。
+   * ワークスペース gid に、マシン target のターミナルのタブを足して出す。画面から足す操作は、どれもここを通る（`kisui pane open` は paneOpen.ts）。
+   * つながっていないマシンなら、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
    */
-  async function newTerminalTab(
+  async function addTermTab(
     gid: string,
-    target?: string,
-    dir?: string,
-    name?: string,
-    from?: WorkspaceId,
-    place: (s: GwsState, key: string) => GwsState = (s) => s,
+    target: string,
+    opts: {
+      start?: TermStart;
+      name?: string;
+      /** 足した記録と、そのタブの key を受けて、置く場所を変える（省くと、一番後ろ） */
+      place?: (s: GwsState, key: string) => GwsState;
+      /** 出しているページを隠さない（出している Tab に並べるとき） */
+      keepPage?: boolean;
+      /** 記録に入れる直前に、タブの key を受ける */
+      onAdd?: (key: string) => void;
+    } = {},
   ): Promise<string | undefined> {
-    if (target === undefined) {
-      if (creatable().length === 0)
-        cannot(T("cannot.workspace.title"), T("cannot.workspace.text"));
-      else setPickingFor(gid);
-      return undefined;
-    }
     if (!canAddTo(target)) return undefined;
-    const id = await createMachineWorkspace(
+    const { place = (s) => s } = opts;
+    const id = await createMachineWorkspace({
       target,
-      "err.tab.add",
-      (id) => {
-        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id)));
-        shownPages.show(gid, null);
+      errKey: "err.tab.add",
+      start: opts.start,
+      name: opts.name,
+      place: (id) => {
+        const key = termKey(target, id);
+        opts.onAdd?.(key);
+        setGws((x) => place(addTerm(x, gid, target, id), key));
+        if (!opts.keepPage) shownPages.show(gid, null);
       },
-      dir,
-      name,
-      from,
-    );
+    });
     return id === undefined ? undefined : termKey(target, id);
   }
 
+  /** ワークスペース gid に、マシン target のターミナルのタブを、マシンの start_dir で足す（マシンを選ぶ Dialog で選んだとき）。 */
+  const newTerminalTab = (gid: string, target: string) =>
+    addTermTab(gid, target);
+
   /**
-   * ワークスペース gid に、マシン target のターミナルのタブを足し、place（足した記録と、そのタブの key を受ける）で、出している Tab に並べて
-   * 出す（beside.ts。#753）。from は newTerminalTab と同じ。作ったタブの key を返す（作れなければ undefined）。
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、place で、出している Tab に並べて出す（beside.ts。#753）。
+   * from（同じマシンのターミナルのタブ）があれば、そのフォーカスしているペインの cwd で始める。
    */
-  async function newTerminalTabBeside(
+  const newTerminalTabBeside = (
     gid: string,
     target: string,
     place: (s: GwsState, key: string) => GwsState,
     from?: WorkspaceId,
-  ): Promise<string | undefined> {
-    if (!canAddTo(target)) return undefined;
-    const id = await createMachineWorkspace(
-      target,
-      "err.tab.add",
-      (id) =>
-        setGws((x) => place(addTerm(x, gid, target, id), termKey(target, id))),
-      undefined,
-      undefined,
-      from,
-    );
-    return id === undefined ? undefined : termKey(target, id);
-  }
+  ) =>
+    addTermTab(gid, target, {
+      start: { kind: "shell", from },
+      place,
+      keepPage: true,
+    });
 
   /** マシン target に、ターミナルのタブを足せるか。つながっていなければ、できないことを伝える。 */
   function canAddTo(target: string): boolean {
@@ -306,7 +305,7 @@ export function createTabs(deps: {
     target: string,
     dir: string,
   ): Promise<string | undefined> {
-    return newTabWith(gid, target, { dir });
+    return addTermTab(gid, target, { start: { kind: "onlyDir", dir } });
   }
 
   /**
@@ -322,7 +321,15 @@ export function createTabs(deps: {
     argv: string[],
     closeOnExit = false,
   ): Promise<string | undefined> {
-    return newTabWith(gid, target, { argv, closeOnExit });
+    const home = untrack(gws).list.find((x) => x.id === gid);
+    const back = closeOnExit && home ? shownKeyOf(home) : undefined;
+    return addTermTab(gid, target, {
+      start: { kind: "command", argv, closeOnExit },
+      // 戻る先は、タブを入れるときに覚える（入れたあと、フォーカスの返事を待つ間にコマンドが終わっても戻れるように）
+      onAdd: (key) => {
+        if (back !== undefined) returnOnClose.set(key, { gid, back });
+      },
+    });
   }
 
   /**
@@ -403,49 +410,10 @@ export function createTabs(deps: {
     putShown(gid, ref);
   }
 
-  /** newTerminalTabAt・newCommandTabAt の共通の部分。 */
-  async function newTabWith(
-    gid: string,
-    target: string,
-    start: { dir: string } | { argv: string[]; closeOnExit: boolean },
-  ): Promise<string | undefined> {
-    const s = sessions()[target];
-    if (!s || states()[target]?.kind !== "connected") {
-      cannot(
-        T("err.tab.add", { machine: labelOf(target) }),
-        T("cannot.tab.disconnected", { machine: labelOf(target) }),
-      );
-      return undefined;
-    }
-    const home = untrack(gws).list.find((x) => x.id === gid);
-    const back =
-      "argv" in start && start.closeOnExit && home
-        ? shownKeyOf(home)
-        : undefined;
-    const id = await createMachineWorkspace(
-      target,
-      "err.tab.add",
-      (id) => {
-        // 戻る先は、タブを入れるときに覚える（入れたあと、フォーカスの返事を待つ間にコマンドが終わっても戻れるように）
-        if (back !== undefined)
-          returnOnClose.set(termKey(target, id), { gid, back });
-        setGws((x) => addTerm(x, gid, target, id));
-        shownPages.show(gid, null);
-      },
-      undefined,
-      undefined,
-      undefined,
-      "dir" in start ? start.dir : undefined,
-      "argv" in start ? start.argv : undefined,
-      "argv" in start ? start.closeOnExit : undefined,
-    );
-    return id === undefined ? undefined : termKey(target, id);
-  }
-
   /**
-   * ワークスペース gid に、マシン machine のターミナルのタブを足す（空のタブで「ターミナル」を選んだとき）。name と place は
-   * newTerminalTab と同じ。今のターミナルのタブと同じマシンなら、フォーカスしているペインの cwd で始める（#558）。別のマシンのフォルダは
-   * 使えない。
+   * ワークスペース gid に、マシン machine のターミナルのタブを足す（空のタブで「ターミナル」を選んだとき）。name は付ける名前、place は
+   * 置く場所（addTermTab と同じ）。今のターミナルのタブと同じマシンなら、フォーカスしているペインの cwd で始める（#558）。別のマシンの
+   * フォルダは使えない。
    */
   function newTerminalTabOn(
     gid: string,
@@ -454,10 +422,12 @@ export function createTabs(deps: {
     place?: (s: GwsState, key: string) => GwsState,
   ): Promise<string | undefined> {
     const g = untrack(gws).list.find((x) => x.id === gid);
-    const st = g ? startFrom(g) : undefined;
-    return st && st.target === machine
-      ? newTerminalTab(gid, machine, st.dir, name, st.from, place)
-      : newTerminalTab(gid, machine, undefined, name, undefined, place);
+    const from = g && startFrom(g);
+    return addTermTab(gid, machine, {
+      start: from?.target === machine ? from.start : undefined,
+      name,
+      place,
+    });
   }
 
   /** ワークスペース g にブラウザのタブを足す（新しいタブのページを出す。incognito ならシークレットのタブ。browser.new・browser.incognito と同じ）。 */
