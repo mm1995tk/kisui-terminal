@@ -20,11 +20,17 @@ import {
 import type { Sessions } from "../../sessions/controller.ts";
 import { tabAfter } from "../afterClose.ts";
 import {
-  heldIn,
+  worstOf,
   type AskPlace,
   type CloseAsk,
   type CloseLoss,
 } from "../closeAsk.ts";
+import {
+  createCloseConsents,
+  inOneTab,
+  type CloseConsent,
+  type Losses,
+} from "../closeConsent.ts";
 import type { Workspaces } from "../controller.ts";
 import { displayTabOf } from "../mixed.ts";
 import {
@@ -69,6 +75,7 @@ export function createTabClosing(deps: {
   const { sessions, states } = deps.sessions;
   const { focus, gws, setGws, currentGws, shownContent, rows, justCreated } =
     deps.workspaces;
+  const consents = createCloseConsents({ ...deps, gws });
 
   /**
    * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
@@ -105,41 +112,69 @@ export function createTabClosing(deps: {
   /**
    * タブの中身 refs を、全部閉じる（種類の違う Pane を並べた Tab なら、その全部。ふつうは 1 つ）。失うものがあれば、そこで止めて
    * at で聞く（confirmCloseTab。答えは answerCloseTab）：書きかけの SQL、保存していない App、動いているプログラム。
-   * 先にターミナルのタブを順に閉じ、ページは最後に閉じる。sure は、聞いて閉じると決めたこと（残りを続ける）。
+   * 先にターミナルのタブを順に閉じ、ページは最後に閉じる。consent は、聞いて閉じると決めたこと（残りを続ける）。聞いたあとに Tab から出た
+   * 中身は、閉じずに残す。
    */
   async function closeAll(
     refs: readonly TabRef[],
     at: Pick<CloseAsk, "place" | "gws" | "key">,
-    sure: { force: CloseForce; held: boolean } = { force: false, held: false },
+    consent?: CloseConsent,
   ) {
     const key = untrack(currentTabKey);
     const shown = refs.some((r) => refKey(r) === key);
     const name = closeName(refs, at);
-    const ask = (loss: CloseLoss) =>
-      setConfirmCloseTab({ ...at, name, loss, refs, sure });
-    setConfirmCloseTab(null);
+    cancelCloseTab();
     setFocusError(null);
-    const held = sure.held ? undefined : heldIn(refs, deps.appStates);
-    if (held) {
-      ask(held);
-      return;
-    }
+    const mixed = displayTabOf(
+      untrack(gws).list.find((g) => g.id === at.gws) ?? { tabs: [] },
+      refKey(refs[0]!),
+    )?.mixed?.id;
+    const sure = consent ?? consents.open(refs, inOneTab(mixed));
+    const left = () => refs.filter((r) => sure.has(refKey(r)));
+    let asked = false;
+    /** 失うもの losses（無ければ、App が知らせたもの loss）を見せて聞く。答えは、残っている中身にだけ効く */
+    const ask = (loss: CloseLoss, losses: Losses = new Map()) => {
+      if (!left().length) return; // 待つ間に、全部が Tab から出た
+      sure.approve(losses, typeof loss === "object" ? left() : []);
+      asked = true;
+      setConfirmCloseTab({ ...at, name, loss, refs, consent: sure });
+    };
     try {
+      const held = sure.unasked(left());
+      if (held) {
+        ask(held);
+        return;
+      }
       for (const r of refs) {
-        if (r.kind !== "term") continue;
-        const done = await closeTermTabNow(r.target, r.ws, sure.force);
+        const rk = refKey(r);
+        if (r.kind !== "term" || !sure.has(rk)) continue;
+        const done = await closeTermTabNow(r.target, r.ws, sure.forceOf(rk));
         if (done === "running" || done === "unsaved") {
-          ask(done);
+          // 残りが失うものも一緒に調べて、1 回で聞く
+          const turn = asks;
+          const losses = new Map([
+            ...(await consents.losses(left())),
+            [rk, done] as const,
+          ]);
+          if (turn === asks) ask(worstOf([...losses.values()]) ?? done, losses);
           return;
         }
       }
-      for (const r of refs) if (r.kind !== "term") closeContent(r);
+      // 待つ間に、書きかけの SQL ができていたら、捨てる前に聞く
+      const late = sure.unasked(left());
+      if (late) {
+        ask(late);
+        return;
+      }
+      for (const r of left()) if (r.kind !== "term") closeContent(r);
       if (shown) focusTerminal();
     } catch (e) {
       setFocusError({
         title: T("err.workspace.close", { name }),
         error: e instanceof Error ? e.message : String(e),
       });
+    } finally {
+      if (!asked) sure.end();
     }
   }
 
@@ -189,39 +224,41 @@ export function createTabClosing(deps: {
     if (shown) focusTerminal();
   }
 
-  // 閉じてよいかを聞いているタブと、閉じる中身・ここまでに確かめたこと
+  // 閉じてよいかを聞いているタブと、閉じる中身・ここまでに承認したこと
   const [confirmCloseTab, setConfirmCloseTab] = createSignal<
     | (CloseAsk & {
         refs: readonly TabRef[];
-        sure: { force: CloseForce; held: boolean };
+        consent: CloseConsent;
       })
     | null
   >(null);
-  // 聞いているタブが、ほかの理由（シェルが終わったなど）で閉じたら、聞くのをやめる
+  /** 聞いた回数。残りが失うものを調べている間に、聞くのをやめた・別のものを聞いたら、前の分は捨てる */
+  let asks = 0;
+  // 聞いているタブが、ほかの理由（シェルが終わったなど）で閉じた・中身が Tab から出て、閉じるものが無くなったら、聞くのをやめる
   createEffect(() => {
     const c = confirmCloseTab();
-    if (!c || c.refs.some((r) => gwsOfTab(gws(), refKey(r)))) return;
+    gws();
+    if (!c || c.refs.some((r) => c.consent.has(refKey(r)))) return;
     cancelCloseTab();
     // タブの行の中の問いに向いていたキーを、ペインに戻す
     if (c.place === "sidebar") focusTerminal();
   });
   /** 聞くのをやめる。 */
-  const cancelCloseTab = () => setConfirmCloseTab(null);
+  function cancelCloseTab() {
+    asks++;
+    untrack(confirmCloseTab)?.consent.end();
+    setConfirmCloseTab(null);
+  }
   /** 閉じてよいかの問い（confirmCloseTab）に答えた。閉じるなら、聞いたことまでは終わらせて、残りを続ける。 */
   function answerCloseTab(yes: boolean) {
     const c = untrack(confirmCloseTab);
-    cancelCloseTab();
+    if (yes)
+      setConfirmCloseTab(null); // 承認は、閉じる手順に渡す
+    else cancelCloseTab();
     if (!c) return;
     // タブの行の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）
     if (c.place === "sidebar") focusTerminal();
-    if (yes)
-      void closeAll(
-        c.refs,
-        c,
-        typeof c.loss === "object"
-          ? { ...c.sure, held: true }
-          : { ...c.sure, force: c.loss ?? c.sure.force },
-      );
+    if (yes) void closeAll(c.refs, c, c.consent);
   }
 
   /**
