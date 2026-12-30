@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 // A control character in a file's text or in a file name is drawn as a visible
@@ -66,8 +66,7 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	clean("file palette", a.render())
 
 	a = open()
-	yesNo := core.YesNo{Prompt: core.MsgS(name), Yes: core.MsgS("Discard " + name), No: core.MsgS("Keep")}
-	*inside(a).Confirm = &yesNo
+	inside(a).Ask.Open(coretest.Question{Prompt: core.MsgS(name), Yes: core.MsgS("Discard " + name), No: core.MsgS("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	clean("confirmation", a.render())
 
 	a = open()

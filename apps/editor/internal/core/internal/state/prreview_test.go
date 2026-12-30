@@ -566,8 +566,8 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 						t.Errorf("sent: %+v", sent)
 					}
 				}
-				if a.confirm == nil || a.confirm.Prompt.String() != dict.Current().DiffDiscardWriting(7, 8) {
-					t.Fatalf("asked: %+v", a.confirm)
+				if !a.ask.Asking() || a.ask.Current().Prompt.String() != dict.Current().DiffDiscardWriting(7, 8) {
+					t.Fatalf("asked: %+v", a.ask.Current())
 				}
 				press(a, 'y', 0)
 				if a.gd.Pr.Number != 8 || a.review.Num != 8 || len(a.review.Pending) != 0 {
@@ -602,10 +602,10 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			write(8)
 			a.HandlePRCheckedOut(ended)
 			want := dict.Current().DiffDiscardComments(7, before+1, 8)
-			if a.gd.Pr.Number != 7 || a.confirm == nil || a.confirm.Prompt.String() != want {
-				t.Fatalf("#%d is shown, asked %+v, want %s", a.gd.Pr.Number, a.confirm, want)
+			if a.gd.Pr.Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
+				t.Fatalf("#%d is shown, asked %+v, want %s", a.gd.Pr.Number, a.ask.Current(), want)
 			}
-			if a.confirm.no(); a.gd.Pr.Number != 7 || len(a.review.Pending) != before+1 {
+			if a.answer("n"); a.gd.Pr.Number != 7 || len(a.review.Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.gd.Pr.Number, len(a.review.Pending))
 			}
 			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg().String() != want {

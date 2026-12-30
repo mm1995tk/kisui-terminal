@@ -154,15 +154,14 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 // until the question is answered: a y meant for the proposal cannot answer it.
 func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 	a, f := ideApp(t)
-	question := YesNo{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), yes: nil, no: func() []Effect { return nil }, discards: false}
-	a.confirm = &question
+	a.ask.Open(Question{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: func() []Effect { return nil }, Discards: false})
 	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
 	if _, ok := a.proposalPopup(); ok {
 		t.Error("the proposal is shown over the question")
 	}
 	pressKeys(a, "n")
-	if _, ok := a.proposalPopup(); !ok || a.confirm != nil {
-		t.Fatalf("after the answer: shown %v, question %v", ok, a.confirm)
+	if _, ok := a.proposalPopup(); !ok || a.ask.Asking() {
+		t.Fatalf("after the answer: shown %v, question %v", ok, a.ask.Current())
 	}
 	pressKeys(a, "y")
 	if r := <-ch; r.Content[0].Text != "FILE_SAVED" {

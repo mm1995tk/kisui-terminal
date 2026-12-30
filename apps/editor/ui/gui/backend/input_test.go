@@ -411,8 +411,8 @@ func TestMenuOfANode(t *testing.T) {
 		t.Errorf("delete asks with %s", got)
 	}
 	answer(1)
-	if _, err := os.Stat(dir); err != nil || *inside(s).Confirm != nil {
-		t.Errorf("n: %v, asked %v", err, *inside(s).Confirm)
+	if _, err := os.Stat(dir); err != nil || inside(s).Ask.Asking() {
+		t.Errorf("n: %v, asked %v", err, inside(s).Ask.Current())
 	}
 	do(0, "delete")
 	answer(0)
@@ -475,7 +475,7 @@ func TestMenuOfANodeThatMoved(t *testing.T) {
 	}
 	inside(s).Explorer.Refresh()
 	do("delete")
-	if *inside(s).Confirm != nil {
+	if inside(s).Ask.Asking() {
 		t.Error("asks about another file when b.txt is gone")
 	}
 	if got := next(t, s, w, "foot"); !strings.Contains(got, "b.txt") {

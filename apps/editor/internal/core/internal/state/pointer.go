@@ -3,6 +3,7 @@ package state
 import (
 	"cmp"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -292,8 +293,8 @@ func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	case view.PopupFind:
 		return a.pressFind(list, row)
 	case view.PopupConfirm:
-		if keys := confirmKeys(); a.yesNo() != nil && row >= 0 && row < len(keys) {
-			return a.handleConfirmKey(keys[row])
+		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
+			return a.answer(keys[row])
 		}
 	case view.PopupPoint, view.PopupHover, view.PopupSignature, view.PopupCard, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline:
 		// chosen with the keys

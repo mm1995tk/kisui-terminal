@@ -70,11 +70,10 @@ func TestPressItemOfConfirm(t *testing.T) {
 	for row, want := range []string{"yes", "no"} {
 		got := ""
 		answer := func(s string) func() []Effect { return func() []Effect { got = s; return nil } }
-		question := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: answer("yes"), no: answer("no"), discards: false}
-		a.confirm = &question
+		a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: answer("yes"), OnNo: answer("no"), Discards: false})
 		a.PressItem(view.PopupConfirm, 0, 2)
 		a.PressItem(view.PopupConfirm, 0, row)
-		if got != want || a.confirm != nil {
+		if got != want || a.ask.Asking() {
 			t.Errorf("a press on answer %d said %q, want %q", row, got, want)
 		}
 	}

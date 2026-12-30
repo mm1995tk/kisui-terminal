@@ -142,7 +142,7 @@ func TestRestartRefuses(t *testing.T) {
 	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsaved) {
 		t.Fatalf("with unsaved changes: %s", a.status.Msg())
 	}
-	if a.mayDiscard() {
+	if a.ask.MayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
 	if _, err := a.saveAll(); err != nil {

@@ -103,8 +103,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.tabs.All()) != 1 || a.yesNo() != nil {
-		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.tabs.All()), a.yesNo())
+	if len(a.tabs.All()) != 1 || a.ask.Current() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.tabs.All()), a.ask.Current())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -174,7 +174,7 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 	a.CurText().Buf.Insert("x")
 	a.OpenFile(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
-	if r.OK || a.yesNo() != nil || a.out.ui.(*testFront).exited {
-		t.Errorf("answer %+v, asked %v", r, a.yesNo())
+	if r.OK || a.ask.Current() != nil || a.out.ui.(*testFront).exited {
+		t.Errorf("answer %+v, asked %v", r, a.ask.Current())
 	}
 }

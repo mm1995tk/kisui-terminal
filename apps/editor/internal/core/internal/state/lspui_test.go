@@ -137,8 +137,8 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 	return a
 }
 
-// ask makes the request that effs asks for and hands the core its reply.
-func ask(t *testing.T, a *State, effs []Effect) []Effect {
+// request makes the request that effs asks for and hands the core its reply.
+func request(t *testing.T, a *State, effs []Effect) []Effect {
 	t.Helper()
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg())
@@ -166,18 +166,18 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var a *State
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
-	ask(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.gotoDefinition(a.Cur()))
 	if a.status.Msg().String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Bad() {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
-	ask(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.gotoDefinition(a.Cur()))
 	if got := a.CurText().Buf.Cur.Row; got != 2 || a.pal.Open() {
 		t.Errorf("one: row %d, list %v", got, a.pal.Open())
 	}
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
-	ask(t, a, a.gotoDefinition(a.Cur()))
+	request(t, a, a.gotoDefinition(a.Cur()))
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.pal.Rows())
 	}
@@ -216,15 +216,15 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		}
 		return nil
 	})
-	ask(t, a, a.codeAction())
+	request(t, a, a.codeAction())
 	if len(a.pal.Rows()) != 2 || a.pal.Rows()[0].Label.String() != "fix" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
-	effs := ask(t, a, a.pal.OnPick(0))
+	effs := request(t, a, a.pal.OnPick(0))
 	if got := a.CurText().Buf.Text(); got != "package b\n" {
 		t.Errorf("text = %q", got)
 	}
-	ask(t, a, effs)
+	request(t, a, effs)
 	select {
 	case got := <-ran:
 		if got != "after fix" {
@@ -251,7 +251,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	ask(t, a, a.HandleEvent(timer.Fire))
+	request(t, a, a.HandleEvent(timer.Fire))
 	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "run" || a.pal.Rows()[0].Detail.String() != dict.Current().SymbolFunction()+"  a.go:3" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}

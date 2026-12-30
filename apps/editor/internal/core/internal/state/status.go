@@ -211,7 +211,7 @@ func (a *State) statusCursor() statusCursorPart {
 // statusMsg is the message of the status line and whether it is an error.
 func (a *State) statusMsg() (msg.Msg, bool) {
 	switch {
-	case a.yesNo() != nil:
+	case a.ask.Current() != nil:
 		// the question takes the place of the message (statusBar)
 	case !a.status.Msg().IsZero():
 		return a.status.Msg(), a.status.Bad()

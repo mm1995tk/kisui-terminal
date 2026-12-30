@@ -109,14 +109,10 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedArg)), OK: false, Message: msg.S("")}, nil
 	}
 	a.status.Clear()
-	before, refused := a.yesNo(), a.closing.refused
+	before := a.ask.Mark()
 	cmd := a.ExecCommand(line)
-	a.tellRefused()             // now, not at the end of the round: the answer says it
-	a.closing.refused = refused // an agent that is refused is not a person who chooses
-	if q := a.yesNo(); q != nil && q != before {
-		// a question that the person did not ask for: an answer to it would be
-		// taken for theirs
-		a.answered()
+	a.tellRefused() // now, not at the end of the round: the answer says it
+	if a.ask.Withdraw(before) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
 	if a.pal.Open() || a.cmd.Open {

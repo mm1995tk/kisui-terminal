@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -24,7 +25,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -55,8 +55,8 @@ type State struct {
 	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	repo     worktree.Repo     // the git repository Root is in
 	gd       gitdiff.State
-	confirm  *YesNo      // a y/n question on the status line
-	trust    folderTrust // whether the folder is trusted, and the questions about it (trust.go)
+	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
+	trust    folderTrust                // whether the folder is trusted, and the questions about it (trust.go)
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
@@ -74,8 +74,6 @@ type State struct {
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
 	status   statusline.State // the message of the status line
-	leaving  *YesNo           // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
-	closing  closeAsk         // what else auto-save waits for before unsaved changes are lost (quit.go)
 	follow   bool             // scroll to the cursor on next render
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
@@ -179,7 +177,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		tabs:      panes.State[*Tab]{},
 		jumps:     jumplist.List{},
 		repo:      worktree.Repo{Top: "", Branch: ""},
-		confirm:   nil,
 		review:    review.NewState(),
 		editKeys:  editkeys.State{},
 		yanks:     yanks.History{},
@@ -190,8 +187,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},
 		status:    statusline.State{},
-		leaving:   nil,
-		closing:   closeAsk{refused: msg.S(""), window: false, left: false},
+		ask:       ask.State[func() []Effect]{},
 		follow:    false,
 		lineFlip:  false,
 		previews: markdown.State{

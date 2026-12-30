@@ -136,16 +136,15 @@ func (a *State) CloseTab(force bool) []Effect {
 	if force || !t.dirty() {
 		return a.closeTab(t)
 	}
-	yesNo := YesNo{
+	a.ask.Open(Question{
 		Prompt: msg.T1(dict.Dict.CloseUnsaved, a.Rel(t.Path())),
 		Yes:    msg.T(dict.Dict.ConfirmClose),
 		No:     msg.T(dict.Dict.ConfirmEdit),
-		yes:    func() []Effect { return a.closeTab(t) },
-		no:     nothing,
+		OnYes:  func() []Effect { return a.closeTab(t) },
+		OnNo:   nothing,
 
-		discards: true,
-	}
-	a.confirm = &yesNo
+		Discards: true,
+	})
 	return nil
 }
 

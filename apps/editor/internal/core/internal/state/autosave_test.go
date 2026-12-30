@@ -185,8 +185,8 @@ func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
 				pressKeys(a, ask...)
 				act(a)
 				a.Update(due)
-				if a.yesNo() == nil || !tb.Buf.Dirty {
-					t.Fatalf("asked %v, unsaved %v", a.yesNo(), tb.Buf.Dirty)
+				if a.ask.Current() == nil || !tb.Buf.Dirty {
+					t.Fatalf("asked %v, unsaved %v", a.ask.Current(), tb.Buf.Dirty)
 				}
 				pressKeys(a, "n")
 				if a.Update(due); tb.Buf.Dirty {
@@ -234,7 +234,7 @@ func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
 	a.SetFocus(FocusExplorer)
 	a.explorer.Reveal(tb.Buf.Path)
-	if pressKeys(a, "d"); a.confirm == nil {
+	if pressKeys(a, "d"); !a.ask.Asking() {
 		t.Fatal("deleting is not asked about")
 	}
 	a.Update(due)

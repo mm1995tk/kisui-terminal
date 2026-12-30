@@ -9,8 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -147,8 +147,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("confirm", func(t *testing.T) {
 		a := goldenApp(t)
-		yesNo := core.YesNo{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing")}
-		*inside(a).Confirm = &yesNo
+		inside(a).Ask.Open(coretest.Question{Prompt: core.MsgS("a.txt を閉じますか？"), Yes: core.MsgS("Discard and close"), No: core.MsgS("Keep editing"), OnYes: nil, OnNo: nil, Discards: false})
 		checkGolden(t, "confirm", a)
 	})
 

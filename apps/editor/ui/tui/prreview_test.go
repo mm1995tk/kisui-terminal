@@ -281,18 +281,18 @@ func TestSwitchToPR(t *testing.T) {
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || *inside(a).Confirm == nil {
+	}); cmd != nil || !inside(a).Ask.Asking() {
 		t.Fatal("no question about stashing")
 	}
 	if !strings.Contains(ansi.Strip(a.renderStatus()), "未コミットの変更を stash して切り替えますか？ (y/n)") {
 		t.Error("question not shown")
 	}
 	press(a, "q") // other keys leave the question open
-	if *inside(a).Confirm == nil {
+	if !inside(a).Ask.Asking() {
 		t.Fatal("question closed by another key")
 	}
 	press(a, "n")
-	if *inside(a).Confirm != nil || inside(a).Gd.Base == core.BasePR {
+	if inside(a).Ask.Asking() || inside(a).Gd.Base == core.BasePR {
 		t.Fatal("n did not cancel")
 	}
 	a.core.HandlePRFound(core.PrFoundMsg{
@@ -302,7 +302,7 @@ func TestSwitchToPR(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	})
-	if cmd := a.core.HandleKey(textKey("y")); cmd == nil || *inside(a).Confirm != nil {
+	if cmd := a.core.HandleKey(textKey("y")); cmd == nil || inside(a).Ask.Asking() {
 		t.Fatal("y did not start the checkout")
 	}
 	// unsaved buffers stop the switch before anything runs
@@ -313,7 +313,7 @@ func TestSwitchToPR(t *testing.T) {
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || *inside(a).Confirm != nil || !inside(a).Status.Bad() {
+	}); cmd != nil || inside(a).Ask.Asking() || !inside(a).Status.Bad() {
 		t.Error("switched with unsaved buffers")
 	}
 }
@@ -612,7 +612,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	})
-	if *inside(a).Confirm == nil || !strings.Contains((*inside(a).Confirm).Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
+	if !inside(a).Ask.Asking() || !strings.Contains(inside(a).Ask.Current().Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
 		t.Fatal("no question before dropping comments")
 	}
 	press(a, "n")

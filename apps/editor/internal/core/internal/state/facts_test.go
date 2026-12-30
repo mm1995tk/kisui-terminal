@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -29,6 +30,7 @@ func TestStateHidesItsFields(t *testing.T) {
 func TestPartsHideTheirFields(t *testing.T) {
 	for _, part := range []reflect.Type{
 		reflect.TypeFor[agent.State](),
+		reflect.TypeFor[ask.State[func() []Effect]](),
 		reflect.TypeFor[editkeys.State](),
 		reflect.TypeFor[explorer.Tree](),
 		reflect.TypeFor[find.Box](),

@@ -134,12 +134,12 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		if got := answers(p); p.Title != dict.Current().DeleteAsk("renamed.txt") || !slices.Equal(got, []string{"y " + dict.Current().ConfirmDelete(), "n " + dict.Current().ConfirmKeep()}) {
 			t.Fatalf("d asks %q, answers %q", p.Title, got)
 		}
-		if pressKeys(a, "enter", "d"); a.confirm == nil {
+		if pressKeys(a, "enter", "d"); !a.ask.Asking() {
 			t.Fatal("answered by a key that is not an answer")
 		}
 		pressKeys(a, no)
-		if _, err := os.Stat(at("renamed.txt")); err != nil || a.confirm != nil {
-			t.Fatalf("%s: %v, asked %v", no, err, a.confirm)
+		if _, err := os.Stat(at("renamed.txt")); err != nil || a.ask.Asking() {
+			t.Fatalf("%s: %v, asked %v", no, err, a.ask.Current())
 		}
 	}
 	pressKeys(a, "d", "y")
