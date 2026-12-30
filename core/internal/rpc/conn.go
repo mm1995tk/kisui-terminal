@@ -96,8 +96,10 @@ func (c *Conn) Err() error {
 // Close は接続を閉じる。待っている Call は ErrClosed で戻る。実行中の Handler の終わりも待つ。
 // Handler の中から呼んではいけない（自分を待って詰まる）。閉じるなら別の goroutine で。
 func (c *Conn) Close() error {
-	c.shutdown(ErrClosed)
+	c.markClosed(ErrClosed)
+	// ctx を取り消すのは rwc を閉じた後。先に取り消すと、ctx の終わりで戻った Handler の応答が相手に届くことがある。
 	err := c.closer.Close()
+	c.cancel()
 	<-c.done
 	c.wg.Wait()
 	return err
@@ -189,11 +191,12 @@ func marshalParams(params any) (json.RawMessage, error) {
 	return b, nil
 }
 
-// shutdown は閉じた印を付け、待っている Call を起こす。
-func (c *Conn) shutdown(reason error) {
+// markClosed は閉じた印を付け、待っている Call を起こす。もう閉じていれば何もしない。
+// Handler の ctx は取り消さない（呼んだ側が取り消す）。
+func (c *Conn) markClosed(reason error) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.closed {
-		c.mu.Unlock()
 		return
 	}
 	c.closed = true
@@ -202,8 +205,6 @@ func (c *Conn) shutdown(reason error) {
 		close(ch)
 		delete(c.pending, id)
 	}
-	c.mu.Unlock()
-	c.cancel()
 }
 
 func (c *Conn) readLoop() {
@@ -222,7 +223,8 @@ func (c *Conn) readLoop() {
 				})
 				continue
 			}
-			c.shutdown(err)
+			c.markClosed(err)
+			c.cancel()
 			return
 		}
 		c.dispatch(m)
