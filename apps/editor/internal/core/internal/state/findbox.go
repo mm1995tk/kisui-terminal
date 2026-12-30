@@ -156,29 +156,11 @@ func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
 	var s *match.Search
 	at := -1
 	if a.find.Open {
-		s, at = a.find.Search, a.find.At
+		s, at = a.find.Current()
 	} else if s = a.editKeys.Lit(t.Buf); s != nil {
 		at = s.Selected(t.Buf)
 	}
-	from, to := len(t.Buf.Lines), 0
-	for _, l := range lines {
-		if l.No >= 0 {
-			from, to = min(from, l.No), max(to, l.No+1)
-		}
-	}
-	if s == nil || from >= to {
-		return nil
-	}
-	hits := s.On(t.Buf, from, to)
-	now := match.Hit{Row: -1, Start: 0, End: 0}
-	if all := s.Hits(t.Buf); at >= 0 && at < len(all) {
-		now = all[at]
-	}
-	out := make([]view.Found, len(hits))
-	for i, h := range hits {
-		out[i] = view.Found{Row: h.Row, Cols: textline.Cols{Start: h.Start, End: h.End}, Now: h == now}
-	}
-	return out
+	return find.VisibleHits(t.Buf, s, at, lines)
 }
 
 // withoutFound is sel, the selections of a text, without the first one when it is the
@@ -247,18 +229,16 @@ func findLabel() msg.Msg { return msg.T(dict.Dict.FindLabel) }
 
 // findStatus is what the find box says about its search: "3 / 12".
 func (a *State) findStatus() style.Span {
-	s := a.find.Search
+	s := a.find.Status(a.sideTab().Buf)
 	switch {
 	case s.Err != nil:
 		return view.Say(cells.Visible(FirstLine(s.Err.Error())), style.StyleError)
-	case s.Cond.Text == "":
+	case s.Empty:
 		return view.Say("", "")
-	}
-	n := len(s.Hits(a.sideTab().Buf))
-	if n == 0 {
+	case s.Of == 0:
 		return view.Say(a.say(msg.T(dict.Dict.FindNone)), style.StyleError)
 	}
-	return view.Say(a.say(msg.T2(dict.Dict.FindCount, a.find.At+1, n)), "")
+	return view.Say(a.say(msg.T2(dict.Dict.FindCount, s.At, s.Of)), "")
 }
 
 // pressFind is a press on the item row of the list at list of the find box.
