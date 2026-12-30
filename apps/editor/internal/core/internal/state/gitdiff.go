@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -428,62 +429,6 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 
 // ---- header and help lines ----
 
-// CompareBase is the branch checked out, the pull request whose base is the
-// left side of diff mode (nil when the left side is HEAD) and the right side
-// (RightWork or RightHead).
-func (a *State) CompareBase() (branch string, pr *prdata.Info, right string) {
-	if a.gd.Base == gitdiff.BasePR {
-		pr = a.gd.Pr
-	}
-	return a.repo.Branch, pr, a.gd.RightSide()
-}
-
-// DiffHelp lists the keys usable in diff mode right now: the keys of the
-// marks while the cursor is on a line with one (MarkHint).
-func (a *State) DiffHelp() msg.Msg {
-	if h := a.MarkHint(); !h.IsZero() {
-		return h
-	}
-	bases := a.diffBases()
-	if a.gd.Base == gitdiff.BasePR {
-		bases = bases.Add(msg.T(dict.Dict.DiffBarReview))
-	}
-	if a.regions.Focus() == regions.FocusChanges {
-		return bases.Add(msg.T(dict.Dict.DiffBarList))
-	}
-	side := msg.T(dict.Dict.DiffSideEditable)
-	if a.gd.RightSide() == gitdiff.RightHead {
-		side = msg.T(dict.Dict.DiffSideReadOnly)
-	}
-	if f := a.DiffFileOf(a.Cur()); f == nil || gitdiff.Single(f) { // no diff, or one pane: there is no button to switch the layouts
-		return bases.Add(side, msg.T(dict.Dict.DiffBarClick))
-	}
-	return bases.Add(side, msg.T(dict.Dict.DiffBarSplit), msg.T(dict.Dict.DiffBarClick))
-}
-
-// diffBases is the keys that work everywhere in diff mode.
-func (a *State) diffBases() msg.Msg {
-	if a.gd.Base == gitdiff.BasePR {
-		return msg.T(dict.Dict.DiffBarPRReview)
-	}
-	return msg.T(dict.Dict.DiffBarPR)
-}
-
-// DiffKeys is the keys of DiffHelp alone, those of CHANGES first while it has the
-// keys, for a UI that has buttons for the rest; nothing outside diff mode.
-func (a *State) DiffKeys() []view.Hint {
-	h := a.MarkHint()
-	switch {
-	case !a.gd.On:
-		return nil
-	case !h.IsZero():
-		return shape.HintsIn(h)
-	case a.regions.Focus() == regions.FocusChanges:
-		return shape.HintsIn(msg.T(dict.Dict.DiffBarList).Add(a.diffBases()))
-	}
-	return shape.HintsIn(a.diffBases())
-}
-
 // ---- per-tab diff view ----
 
 // DiffFileOf returns the changed file shown by tab t in diff mode, or nil
@@ -560,7 +505,7 @@ func (a *State) newDiffView(f *diff.File) *DiffView {
 
 // BarClick scrolls the diff view, laid out by g, of the buffer b to the part
 // of the file that the bar cell at row y stands for.
-func (dv *DiffView) BarClick(b *buffer.Buffer, g DiffGeom, y int) {
+func (dv *DiffView) BarClick(b *buffer.Buffer, g frame.DiffGeom, y int) {
 	if y < g.Top || y >= g.Top+g.H {
 		return
 	}
@@ -606,14 +551,14 @@ func lineOfRow(under hang.Rows, n, r int) int {
 // base and the buffer side by side when the diff is split (rows that have no
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
-func (a *State) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
+func (a *State) BuildDiffPanes(t *Tab, dv *DiffView, g frame.DiffGeom, o PaneOpts) []Pane {
 	top := dv.Start(t.Buf.ScrollRow)
-	return a.buildDiffPanes(t, dv, g, o, RowRange{From: top, To: top + g.H})
+	return a.buildDiffPanes(t, dv, g, o, frame.RowRange{From: top, To: top + g.H})
 }
 
 // buildDiffPanes is BuildDiffPanes with the display rows in hold for the lines
 // of its Panes.
-func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hold RowRange) []Pane {
+func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g frame.DiffGeom, o PaneOpts, hold frame.RowRange) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
 	start := hold.From
@@ -624,7 +569,7 @@ func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hol
 
 	right := textPaneHead(t, g.RightW, g.H, o)
 	right.Kind = KindDiff
-	right.Title = Title{
+	right.Title = shape.Title{
 		Text:     a.Rel(b.Path),
 		Dirty:    t.dirty(),
 		Copy:     b.Path != "",
@@ -730,7 +675,7 @@ func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hol
 
 // diffLeftPane is the base side of the split diff view of t: lines from the
 // row of the base at top, gray when dim.
-func (a *State) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.DiffInfo, lines []textline.Line, top int, dim bool) Pane {
+func (a *State) diffLeftPane(t *Tab, dv *DiffView, g frame.DiffGeom, info *gitdiff.DiffInfo, lines []textline.Line, top int, dim bool) Pane {
 	b := t.Buf
 	var curLine int
 	var cursors []buffer.Pos
@@ -741,7 +686,7 @@ func (a *State) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.Dif
 	}
 	return Pane{
 		ID: basePaneID(b.Path), Kind: KindDiff,
-		Title: Title{
+		Title: shape.Title{
 			Text:     dv.Path,
 			ReadOnly: true,
 			Dirty:    false,
@@ -826,10 +771,14 @@ func listPRs(root, right string) []Effect {
 // high. Its heading is in the place of the title row, so it takes none of them.
 func diffRows(editH int) int { return max(0, editH) }
 
-// DiffGeom is where the parts of a diff view sit on screen, in cells.
-type DiffGeom struct {
-	Top, H         int // first content row and number of content rows
-	LeftW          int // width of the base pane (0 when unified)
-	RightX, RightW int // the editable pane
-	BarX           int // the change bar at the right edge
+// diffKeys is what the keys of diff mode are listed from.
+func (a *State) diffKeys() shape.DiffKeys {
+	f := a.DiffFileOf(a.Cur())
+	return shape.DiffKeys{
+		Diff: &a.gd, Mark: a.MarkHint(), OnList: a.regions.Focus() == regions.FocusChanges,
+		Layouts: f != nil && !gitdiff.Single(f), // with no diff, or one pane, there is no button to switch the layouts
+	}
 }
+
+// DiffKeys is the keys of diff mode for a UI that has buttons for the rest.
+func (a *State) DiffKeys() []view.Hint { return a.diffKeys().Hints() }

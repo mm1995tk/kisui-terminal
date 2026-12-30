@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -70,7 +71,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		}
 		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
-	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
+	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), frame.DiffGeom{
 		H:      10,
 		LeftW:  40,
 		RightW: 40,

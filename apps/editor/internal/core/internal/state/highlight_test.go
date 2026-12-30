@@ -10,11 +10,11 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
@@ -117,7 +117,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	panes := a.BuildDiffPanes(tb, dv, DiffGeom{
+	panes := a.BuildDiffPanes(tb, dv, frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,
@@ -183,7 +183,7 @@ func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
 	o := a.EditorOpts(tb, true).PaneOpts
 	o.IndentGuides = true
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
+	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,

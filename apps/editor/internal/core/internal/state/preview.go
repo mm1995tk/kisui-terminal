@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -141,7 +142,7 @@ func (a *State) BuildPreviewPane(t *Tab, w, h int) Pane {
 	return Pane{
 		ID:   t.Path() + "#preview",
 		Kind: KindPreview,
-		Title: Title{
+		Title: shape.Title{
 			Text:     t.Title(),
 			Dirty:    t.dirty(),
 			ReadOnly: false,

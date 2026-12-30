@@ -11,12 +11,13 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
-func testRoom(split bool) Room {
-	pane := PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}, Hold: RowRange{From: 0, To: 0}, HoldPreview: RowRange{From: 0, To: 0}}
-	return Room{Main: pane, Other: pane, Split: split, SideRows: 20, Whole: false}
+func testRoom(split bool) frame.Room {
+	pane := frame.PaneRoom{Width: 45, Cols: 40, Rows: 10, PreviewCols: 30, Diff: frame.DiffGeom{Top: 0, H: 10, LeftW: 20, RightX: 21, RightW: 20, BarX: 41}, Hold: frame.RowRange{From: 0, To: 0}, HoldPreview: frame.RowRange{From: 0, To: 0}}
+	return frame.Room{Main: pane, Other: pane, Split: split, SideRows: 20, Whole: false}
 }
 
 func spansText(spans []style.Span) string {
@@ -46,7 +47,7 @@ func TestScreenOfAFile(t *testing.T) {
 	if text.ID != file || len(text.Lines) < 2 || spansText(text.Lines[1].Spans) != "two" || !text.Edit.Focused || !text.Edit.Lit {
 		t.Errorf("text = %+v, edit = %+v", text, text.Edit)
 	}
-	if left := text.Head.Left; len(left) != 2 || left[0].Link != view.ActionPrefix+PressCopyPath || left[1].Link != left[0].Link {
+	if left := text.Head.Left; len(left) != 2 || left[0].Link != view.ActionPrefix+shape.PressCopyPath || left[1].Link != left[0].Link {
 		t.Errorf("the title is not the icon and the name as one button that copies the path: %+v", left)
 	}
 	if files, ok := s.Side.(view.Tree); !ok || len(files.Nodes) != 1 || files.Nodes[0].Label.Text != "a.txt" || !files.Nodes[0].Current {
@@ -97,11 +98,11 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		t.Fatalf("split = %+v", s)
 	}
 	for _, b := range other.Head.Left {
-		if b.Link != view.ActionPrefix+PressCopyOther {
+		if b.Link != view.ActionPrefix+shape.PressCopyOther {
 			t.Errorf("not a button that copies the path of the other pane: %+v", b)
 		}
 	}
-	a.Press(PressCopyOther)
+	a.Press(shape.PressCopyOther)
 	if a.editKeys.Register() != "a.txt" || a.activePath() != filepath.Join(dir, "a.txt") {
 		t.Errorf("copied %q, in %q", a.editKeys.Register(), a.activePath())
 	}

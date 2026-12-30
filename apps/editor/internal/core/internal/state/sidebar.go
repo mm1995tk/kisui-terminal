@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
@@ -120,7 +121,7 @@ func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 
 // sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
-func (a *State) sideView(r Room) view.View {
+func (a *State) sideView(r frame.Room) view.View {
 	if !a.regions.Layout().SideShown {
 		return nil
 	}

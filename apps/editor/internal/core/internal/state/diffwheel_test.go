@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 // longDeletionDiff is diff mode (split or unified) on a.txt, whose working
@@ -90,7 +91,7 @@ func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 // of the deletion, not the line after it.
 func TestDiffBarClickStopsInDeletion(t *testing.T) {
 	a, tb, dv, h := longDeletionDiff(t, true)
-	g := DiffGeom{
+	g := frame.DiffGeom{
 		Top:    2,
 		H:      h,
 		LeftW:  0,

@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -217,7 +218,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.gd.Left)
 	}
 	o := a.EditorOpts(tb, true)
-	g := DiffGeom{
+	g := frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,

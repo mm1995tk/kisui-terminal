@@ -37,7 +37,7 @@ func holdsTheView(t *testing.T, a *State, scroll func(row int), rows int) {
 		scroll(row)
 		seen := testRoom(false)
 		all := seen
-		all.Main.Hold, all.Main.HoldPreview = RowRange{From: 0, To: 10000}, RowRange{From: 0, To: 10000}
+		all.Main.Hold, all.Main.HoldPreview = frame.RowRange{From: 0, To: 10000}, frame.RowRange{From: 0, To: 10000}
 		inView, whole := textsIn(a.Screen(seen).Main), textsIn(a.Screen(all).Main)
 		for i, v := range inView {
 			w := whole[i]
@@ -59,7 +59,7 @@ func holdsTheView(t *testing.T, a *State, scroll func(row int), rows int) {
 // held is the rows [from, to) of the text i of the screen.
 func held(a *State, i, from, to int) []textline.Line {
 	r := testRoom(false)
-	r.Main.Hold, r.Main.HoldPreview = RowRange{From: from, To: to}, RowRange{From: from, To: to}
+	r.Main.Hold, r.Main.HoldPreview = frame.RowRange{From: from, To: to}, frame.RowRange{From: from, To: to}
 	return textsIn(a.Screen(r).Main)[i].Lines
 }
 

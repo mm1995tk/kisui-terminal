@@ -1,226 +1,56 @@
 package state
 
 import (
-	"fmt"
-	"strings"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// Status は状態行。文言は言語を決めていない msg.Msg で持つ。左（モード・領域・ブランチ・診断・メッセージ）と
-// 右（位置・字下げ・言語・版）に分かれる。右は Position が空なら（テキスト以外のとき）出さない。
-type Status struct {
-	Mode    string      // モードの表示（"NOR" など）。空ならモードの欄を出さない
-	Pending string      // 途中まで押されたキー（"space" など）
-	Style   style.Style // モードの色（StyleModeNormal など）
-	Tour    msg.Msg     // ツアー（shj tour）の今の所（"TOUR 2/5"）。モードの右に StylePoint の地で出す。空ならツアーは無い
-
-	Pane       msg.Msg // キーを受けているエディタ以外の領域の名前
-	Restricted msg.Msg // 信頼していないフォルダを制限モードで開いているときの印
-	Branch     string  // git のブランチ
-	Errors     int     // 診断の数
-	Warnings   int     // 診断の数
-
-	Msg    msg.Msg // メッセージ（保存の結果、同期の状況など）
-	MsgErr bool    // Msg がエラー
-
-	Cursor   buffer.Pos // カーソルの位置
-	Position msg.Msg    // 「行:桁」に複数カーソルと選択の文字数を足したもの
-	Indent   msg.Msg    // 字下げの種類
-	Language msg.Msg    // 言語と言語サーバーの状態
-	Unsent   msg.Msg    // 未送信のレビューコメントの数
-	Version  string     // shj の版
-}
-
 // StatusOf is the status line as it is now.
-func (a *State) StatusOf() Status {
-	mode, st, pending := a.statusMode()
-	errs, warns := a.statusDiagnostics()
-	cur := a.statusCursor()
-	m, mErr := a.statusMsg()
-	return Status{
-		Mode:       mode,
-		Pending:    pending,
-		Style:      st,
-		Tour:       a.TourStatus(),
-		Pane:       a.statusPane(),
-		Restricted: a.trust.StatusMark(),
-		Branch:     a.repo.Branch,
-		Errors:     errs,
-		Warnings:   warns,
-		Msg:        m,
-		MsgErr:     mErr,
-		Cursor:     cur.Cursor,
-		Position:   cur.Position,
-		Indent:     cur.Indent,
-		Language:   cur.Language,
-		Unsent:     a.statusUnsent(),
-		Version:    a.build().Version,
+func (a *State) StatusOf() shape.Status {
+	var mode, pending string
+	var st style.Style
+	if a.regions.Focus() == regions.FocusEditor && a.CurText() != nil {
+		mode, st, pending = shape.ModeStatus(&a.editKeys)
 	}
-}
-
-// StatusShown is the status line as a UI with parts of its own for it shows it:
-// Status in words of the language of the person.
-type StatusShown struct {
-	Mode     string      // "" while the editor does not have the keys
-	Style    style.Style // the color of the mode
-	Pending  string      // the keys typed so far
-	Tour     string
-	Marks    []string // what is so of the folder and the pane: restricted, the name of the area with the keys
-	Branch   string
-	Errors   int
-	Warnings int
-	Msg      string
-	MsgErr   bool
-	Keys     []view.Hint // in place of Msg
-	Facts    []string    // at the right end: the unsent comments, the place, the indentation, the language, the version
-}
-
-// StatusShown is the status line as it is now.
-func (a *State) StatusShown() StatusShown {
-	s := a.StatusOf()
-	said := func(ms ...msg.Msg) []string {
-		var out []string
-		for _, m := range ms {
-			if text := strings.TrimSpace(shape.Say(m)); text != "" {
-				out = append(out, text)
-			}
-		}
-		return out
+	errs, warns := 0, 0
+	if t := a.CurText(); t != nil {
+		errs, warns = shape.CountProblems(a.out.lsp.Diagnostics(t.Buf.Path))
 	}
-	var keys []view.Hint
-	text := strings.TrimSpace(shape.Say(s.Msg))
-	if h := a.MarkHint(); !h.IsZero() && s.Msg.Same(h) {
-		keys, text = shape.HintsIn(h), ""
-	}
-	pending := s.Pending
-	if rest, ok := strings.CutPrefix(pending, "space"); ok {
-		pending = shape.KeyName("space") + rest
-	}
-	return StatusShown{
-		Mode: s.Mode, Style: s.Style, Pending: pending, Tour: shape.Say(s.Tour), Marks: said(s.Restricted, s.Pane),
-		Branch: cells.Visible(s.Branch), Errors: s.Errors, Warnings: s.Warnings, Msg: text, MsgErr: s.MsgErr, Keys: keys,
-		Facts: said(s.Unsent, s.Position, s.Indent, s.Language, msg.S(s.Version)),
-	}
-}
-
-// modeStyleName is the name of the color of the mode m in the status line.
-func modeStyleName(m editkeys.Mode) style.Style {
-	switch m {
-	case editkeys.Insert:
-		return style.StyleModeInsert
-	case editkeys.Select:
-		return style.StyleModeSelect
-	case editkeys.Normal:
-		// handled after the switch
-	}
-	return style.StyleModeNormal
-}
-
-// statusMode is the mode the status line shows, its color and the keys of a
-// command typed partly; all empty when the editor does not have the keys.
-func (a *State) statusMode() (mode string, st style.Style, pending string) {
-	if a.regions.Focus() != regions.FocusEditor || a.CurText() == nil {
-		return "", "", ""
-	}
-	m := a.editKeys.Mode()
-	return m.Label(), modeStyleName(m), a.editKeys.Pending()
-}
-
-// statusPane is the name of the area other than the editor that has the keys.
-func (a *State) statusPane() msg.Msg {
-	switch a.regions.Focus() {
-	case regions.FocusExplorer:
-		return msg.T(dict.Dict.PaneTree)
-	case regions.FocusChanges:
-		return msg.T(dict.Dict.PaneChanges)
-	case regions.FocusTerminal:
-		return msg.T(dict.Dict.PaneTerminal)
-	case regions.FocusEditor:
-		// the editor names no pane
-	}
-	return msg.S("")
-}
-
-// statusDiagnostics counts the errors and warnings of the current file.
-func (a *State) statusDiagnostics() (errs, warns int) {
-	t := a.CurText()
-	if t == nil {
-		return 0, 0
-	}
-	for _, d := range a.out.lsp.Diagnostics(t.Buf.Path) {
-		switch lspdata.SeverityOf(d.Severity) {
-		case lspdata.SeverityError:
-			errs++
-		case lspdata.SeverityWarning:
-			warns++
-		case lspdata.SeverityInfo, lspdata.SeverityHint:
-			// not counted
+	cursor, position, indent, lang := buffer.Pos{Row: 0, Col: 0}, msg.S(""), msg.S(""), msg.S("")
+	if t := a.sideTab(); t != nil && t.Kind() == TabText {
+		cursor, lang = t.Buf.Cur, msg.S(t.Hl.Language())
+		position, indent = shape.CursorStatus(t.Buf)
+		if on := a.lspStatus(); on != "" {
+			lang = lang.Add(" [", on, "]")
 		}
 	}
-	return errs, warns
+	m, bad, keys := a.statusMsg()
+	return shape.Status{
+		Mode: mode, Style: st, Pending: pending, Tour: a.TourStatus(), Pane: shape.FocusName(a.regions.Focus()),
+		Restricted: a.trust.StatusMark(), Branch: a.repo.Branch, Errors: errs, Warnings: warns, Msg: m, MsgErr: bad, Keys: keys,
+		Cursor: cursor, Position: position, Indent: indent, Language: lang, Unsent: a.statusUnsent(), Version: a.build().Version,
+	}
 }
 
-// statusCursorPart is the part of the status line about the file beside the
-// cursor.
-type statusCursorPart struct {
-	Cursor   buffer.Pos
-	Position msg.Msg
-	Indent   msg.Msg
-	Language msg.Msg
-}
+// StatusShown is the status line in words, for a UI with parts of its own for it.
+func (a *State) StatusShown() shape.StatusShown { return a.StatusOf().Shown() }
 
-// statusCursor is where the cursor is, the indentation and the language of
-// the text file shown; zero when none is.
-func (a *State) statusCursor() statusCursorPart {
-	t := a.sideTab()
-	if t == nil || t.Kind() != TabText {
-		return statusCursorPart{
-			Cursor:   buffer.Pos{Row: 0, Col: 0},
-			Position: msg.S(""),
-			Indent:   msg.S(""),
-			Language: msg.S(""),
-		}
-	}
-	b := t.Buf
-	indent := msg.T1(dict.Dict.IndentSpaces, len(b.IndentUnit()))
-	if b.IndentUnit() == "\t" {
-		indent = msg.T(dict.Dict.IndentTab)
-	}
-	pos := msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)+1))
-	if b.HasExtra() {
-		pos = msg.T1(dict.Dict.Cursors, len(b.Extra())+1).Add(pos)
-	}
-	if sel := b.SelectedText(); sel != "" {
-		pos = pos.Add(msg.T1(dict.Dict.Selected, len([]rune(sel))))
-	}
-	lang := msg.S(t.Hl.Language())
-	if st := a.lspStatus(); st != "" {
-		lang = lang.Add(" [", st, "]")
-	}
-	return statusCursorPart{Cursor: b.Cur, Position: pos, Indent: indent, Language: lang}
-}
-
-// statusMsg is the message of the status line and whether it is an error.
-func (a *State) statusMsg() (msg.Msg, bool) {
+// statusMsg is the message of the status line, whether it is an error, and whether it
+// is a list of keys.
+func (a *State) statusMsg() (m msg.Msg, bad, keys bool) {
 	switch {
 	case a.ask.Current() != nil:
-		// the question takes the place of the message (statusBar)
+		// the question takes the place of the message (shape.StatusBar)
 	case !a.status.Msg().IsZero():
-		return a.status.Msg(), a.status.Bad()
+		return a.status.Msg(), a.status.Bad(), false
 	case a.gd.PrShown() && !a.review.Sync.Text().IsZero():
-		return a.review.Sync.Text(), false
+		return a.review.Sync.Text(), false, false
 	case !a.gd.On:
-		return a.MarkHint(), false // the keys of the marks; diff mode has them in its row of keys (DiffHelp)
+		h := a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (diffHelp)
+		return h, false, !h.IsZero()
 	}
-	return msg.S(""), false
+	return msg.S(""), false, false
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 // How far the editor may scroll is decided in one place (maxScrollRow), and
@@ -117,7 +118,7 @@ var scrollRoutes = []struct {
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
-			g := DiffGeom{
+			g := frame.DiffGeom{
 				Top:    2,
 				H:      diffRows(a.regions.Sizes().EditRows),
 				LeftW:  0,
