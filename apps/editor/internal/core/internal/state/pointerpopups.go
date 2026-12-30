@@ -23,11 +23,11 @@ type PointerAct struct {
 // is none.
 func (a *State) PointerOwner() view.PopupName {
 	switch {
-	case a.trust.Ask != nil:
+	case a.trust.Ask() != nil:
 		return view.PopupTrust
-	case a.search.Open:
+	case a.search.Open():
 		return view.PopupSearch
-	case a.pal.Open:
+	case a.pal.Open():
 		return view.PopupPalette
 	}
 	return ""
@@ -120,7 +120,7 @@ func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
 		a.lspUI.Hover.DropSel()
 		switch {
-		case a.review.Card == nil:
+		case a.review.Card() == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				a.ScrollPopup(view.PopupCard, act.Wheel)
@@ -145,7 +145,7 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
-			a.previews.Sel.Dragging = false // the release was lost
+			a.previews.EndDrag() // the release was lost
 		}
 		return nil, false
 	}

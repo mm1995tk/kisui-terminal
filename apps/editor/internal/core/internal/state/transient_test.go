@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -58,7 +57,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 
 	a.openTransient(ps[0])
 	a.focus = FocusEditor
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",
@@ -117,8 +116,8 @@ func TestCloseAllAndOthers(t *testing.T) {
 	}
 	a.tabs.All()[0].Buf.Dirty = true
 	a.ExecCommand("bco")
-	if len(a.tabs.All()) != 3 || !a.status.Err {
-		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.tabs.All()), a.status.Err)
+	if len(a.tabs.All()) != 3 || !a.status.Bad() {
+		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.tabs.All()), a.status.Bad())
 	}
 	a.ExecCommand("bca")
 	if len(a.tabs.All()) != 3 {

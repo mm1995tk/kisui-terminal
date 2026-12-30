@@ -48,7 +48,7 @@ func TestLoadGitStatus(t *testing.T) {
 
 	e := New(root)
 	for name, want := range map[string]string{"a.txt": "M", "new.txt": "U", ".gitignore": "", "out": ""} {
-		if got := e.Git[filepath.Join(root, name)]; got != want {
+		if got := e.git[filepath.Join(root, name)]; got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
@@ -59,7 +59,7 @@ func TestLoadGitStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.LoadGitStatus()
-	if got := e.Git[filepath.Join(root, "new.txt")]; got != "" {
+	if got := e.git[filepath.Join(root, "new.txt")]; got != "" {
 		t.Errorf("after a change: %q", got)
 	}
 }

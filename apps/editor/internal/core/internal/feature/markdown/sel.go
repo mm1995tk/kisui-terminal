@@ -56,6 +56,9 @@ func (s *State) DropSel() {
 	}
 }
 
+// EndDrag ends the drag, as when its release was lost. What is selected stays.
+func (s *State) EndDrag() { s.Sel.Dragging = false }
+
 // selLive reports whether the selection is of the document v shows now.
 func (s *State) selLive(v Shown) bool {
 	l := s.Sel

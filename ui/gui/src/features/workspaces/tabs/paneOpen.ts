@@ -144,7 +144,7 @@ export function createPaneOpen(deps: {
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
-    // 一覧の知らせが返事より先に届いていれば、整理はもう済んでいる（createMachineWorkspace と同じ）
+    // 一覧の知らせが返事より先に届いていれば、整理はもう済んでいる（workspaces/controller.ts の createMachineWorkspace と同じ）
     if (!untrack(workspaces)[target]?.some((w) => w.id === made.id))
       deps.justCreated.add(termKey(target, made.id));
     deps.setGws((g) => placeOpenedTab(g, plan, rq.workspace, target, made.id));

@@ -46,7 +46,7 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 			}
 			a.out.ui.TermPaste(o.Text)
 		case agent.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -54,6 +54,7 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 
 // marks is the marks of the folder open now.
 func (a *State) marks() *agent.Marks {
-	a.agent.Marks.Read(a.root, a.single, func() config.Options { return a.build().Config })
-	return &a.agent.Marks
+	m := a.agent.Marks()
+	m.Read(a.root, a.single, func() config.Options { return a.build().Config })
+	return m
 }

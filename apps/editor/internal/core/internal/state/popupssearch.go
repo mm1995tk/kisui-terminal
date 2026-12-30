@@ -19,19 +19,19 @@ import (
 // selected one, and the keys.
 func (a *State) searchPopup() (p view.Popup, ok bool) {
 	s := a.search
-	if !s.Open {
+	if !s.Open() {
 		return p, false
 	}
 	labels, hints := search.Labels(), search.Placeholders()
-	fields := make([]view.Field, len(s.In))
-	for i := range s.In {
-		fields[i] = a.field(&s.In[i], a.say(labels[i]))
+	fields := make([]view.Field, search.NumFields)
+	for i := range search.NumFields {
+		fields[i] = a.field(s.In(i), a.say(labels[i]))
 		fields[i].Placeholder = a.say(hints[i])
 	}
 	return view.Popup{
 		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T(dict.Dict.SearchTitle)), More: "", Fields: fields,
 		Body: []view.View{
-			a.toggleList(AreaSearch, []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}, true),
+			a.toggleList(AreaSearch, []bool{s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()}, true),
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
 			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: a.searchHits(), Second: a.searchFile(), Active: 0},
 			a.keyList(a.SearchKeys(), view.FlowLine),
@@ -49,7 +49,7 @@ const (
 // pressSearch is a press on the item row of the list at list of the window.
 func (a *State) pressSearch(list, row int) []Effect {
 	s := a.search
-	if !s.Open {
+	if !s.Open() {
 		return nil
 	}
 	switch list {
@@ -89,19 +89,19 @@ func (a *State) toggleList(ar Area, on []bool, named bool) view.List {
 func (a *State) searchStatus() style.Span {
 	s := a.search
 	switch {
-	case s.Res.Err != nil:
-		return view.Say(" "+cells.Visible(FirstLine(s.Res.Err.Error())), style.StyleError)
-	case s.In[search.FQuery].Value() == "":
+	case s.Res().Err != nil:
+		return view.Say(" "+cells.Visible(FirstLine(s.Res().Err.Error())), style.StyleError)
+	case s.In(search.FQuery).Value() == "":
 		return view.Say(a.say(msg.T(dict.Dict.SearchNeedQuery)), style.StyleLineNo)
-	case s.Busy:
+	case s.Busy():
 		return view.Say(a.say(msg.T(dict.Dict.SearchSearching)), style.StyleLineNo)
 	}
 	more := msg.S("")
-	if s.Res.Truncated {
+	if s.Res().Truncated {
 		more = msg.T(dict.Dict.SearchMore)
 	}
-	said := a.say(msg.T3[int, int, fmt.Stringer](dict.Dict.SearchSummary, s.Res.Files, len(s.Res.Hits), more))
-	if target, skipped := s.Counts(); s.In[search.FRepl].Value() != "" || skipped > 0 {
+	said := a.say(msg.T3[int, int, fmt.Stringer](dict.Dict.SearchSummary, s.Res().Files, len(s.Res().Hits), more))
+	if target, skipped := s.Counts(); s.In(search.FRepl).Value() != "" || skipped > 0 {
 		said += a.say(msg.T2(dict.Dict.SearchReplaceTargets, target, skipped))
 	}
 	return view.Say(said, "")
@@ -117,12 +117,12 @@ const hitRoom = 1000
 // of the replacement ("x").
 func (a *State) searchHits() view.List {
 	s := a.search
-	hits := s.Res.Hits
-	top := min(s.Scroll, len(hits))
+	hits := s.Res().Hits
+	top := min(s.Scroll(), len(hits))
 	shown := hits[top:min(len(hits), top+a.SearchGeom().BodyH)]
 	items := make([]view.Item, len(shown))
 	for i, h := range shown {
-		selected := top+i == s.Cursor
+		selected := top+i == s.Cursor()
 		mark := ""
 		switch {
 		case h.Skip:
@@ -147,10 +147,10 @@ func (a *State) searchHits() view.List {
 		}
 	}
 	empty := ""
-	if len(hits) == 0 && s.In[search.FQuery].Value() != "" && !s.Busy && s.Res.Err == nil {
+	if len(hits) == 0 && s.In(search.FQuery).Value() != "" && !s.Busy() && s.Res().Err == nil {
 		empty = a.say(msg.T(dict.Dict.SearchNoLines))
 	}
-	return view.List{Items: items, Active: s.Cursor - top, Top: top, Total: len(hits), Flow: view.FlowRows, Empty: empty}
+	return view.List{Items: items, Active: s.Cursor() - top, Top: top, Total: len(hits), Flow: view.FlowRows, Empty: empty}
 }
 
 // aboutHit is what the item of a line found in the file at path is about.
@@ -167,8 +167,8 @@ func (a *State) searchFile() view.Text {
 	if hit == nil {
 		return readText("", nil, 0, 0, 0, 0)
 	}
-	file := a.search.View // read by fitSearch
-	replaced := a.search.In[search.FRepl].Value() != "" && hit.New != hit.Line
+	file := a.search.View() // read by fitSearch
+	replaced := a.search.In(search.FRepl).Value() != "" && hit.New != hit.Line
 	rows := max(1, a.SearchGeom().BodyH-2) // the heading and the space under it
 	if replaced {
 		rows = max(1, rows-2)

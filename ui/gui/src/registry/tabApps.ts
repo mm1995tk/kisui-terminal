@@ -61,7 +61,6 @@ function connect(
     store,
     sessions,
     workspaces,
-    shownPages,
     activateTab: (gid, ref) => host.tabs().activateTab(gid, ref),
     focusTerminal,
     saveFile: os.saveFile,
@@ -82,7 +81,8 @@ function connect(
         .targets()
         .map((target) => ({ target, label: sessions.labelOf(target) })),
     openUrlExternally: host.openUrlExternally,
-    removeTab: (id, back) => host.tabs().removeTab(id, back),
+    removeTab: (id, back) =>
+      host.tabs().removeTab({ kind: "browser", id }, back),
     relayToProxy: host.relayToProxy,
     setFocusError,
     focusTerminal,

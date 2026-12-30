@@ -67,9 +67,10 @@ func (a *State) TogglePreview() []Effect {
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.follow = 0, true
-	a.lspUI.Comp, a.lspUI.Hover.Text = nil, "" // popups are anchored to the hidden buffer
-	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode == editkeys.Insert {
-		a.editKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
+	a.CloseCompletion()
+	a.lspUI.Hover.Close() // popups are anchored to the hidden buffer
+	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
+		a.editKeys.BackToNormal() // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }
@@ -182,7 +183,7 @@ func (a *State) PreviewBarClick(t *Tab, w, h, i int) {
 	if i >= rows {
 		return
 	}
-	t.Md.Top = min(gitdiff.BarTarget(i, rows, p.Viewport.Total), max(0, p.Viewport.Total-rows))
+	t.Md.ScrollTo(min(gitdiff.BarTarget(i, rows, p.Viewport.Total), p.Viewport.Total-rows))
 }
 
 // FullPreview reports whether t is showing the Markdown preview alone. In

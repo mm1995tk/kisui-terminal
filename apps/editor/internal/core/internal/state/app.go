@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -72,11 +73,11 @@ type State struct {
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
 
-	status   StatusMsg // the message of the status line
-	leaving  *YesNo    // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
-	closing  closeAsk  // what else auto-save waits for before unsaved changes are lost (quit.go)
-	follow   bool      // scroll to the cursor on next render
-	lineFlip bool      // line numbers shown the other way (\ held, or toggled with \)
+	status   statusline.State // the message of the status line
+	leaving  *YesNo           // the question before quitting with unsaved changes, which is before every other one and takes the keys from everything (quit.go)
+	closing  closeAsk         // what else auto-save waits for before unsaved changes are lost (quit.go)
+	follow   bool             // scroll to the cursor on next render
+	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
@@ -125,7 +126,7 @@ func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
-	o.NoProject = o.NoProject || folder.Restricted
+	o.NoProject = o.NoProject || folder.Restricted()
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
@@ -135,7 +136,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	}
 	prhost.UseSettings(cfg, o)
 	tree, focus, commands := startView(root, single)
-	tree.Icons = cfg.Editor.FileIcons
+	tree.UseIcons(cfg.Editor.FileIcons)
 	core := State{
 		root:     root,
 		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},
@@ -172,34 +173,23 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		keyHelp:  0,
-		releases: false,
-		restarts: false,
-		tabs:     panes.State[*Tab]{},
-		jumps:    jumplist.List{},
-		repo:     worktree.Repo{Top: "", Branch: ""},
-		confirm:  nil,
-		review:   review.NewState(),
-		editKeys: editkeys.State{
-			Mode:     editkeys.Normal,
-			Pending:  "",
-			Register: "",
-			Search:   nil,
-			Hold:     editkeys.Hold{Buf: nil, Keep: false, Seq: 0},
-		},
-		yanks: yanks.History{},
-		lspUI: lspui.NewState(),
-		snip:  snippet.State{},
-		agent: agent.State{
-			Point:   agent.Pointing{},
-			Tour:    nil,
-			Marks:   agent.Marks{},
-			Context: nil,
-		},
+		keyHelp:   0,
+		releases:  false,
+		restarts:  false,
+		tabs:      panes.State[*Tab]{},
+		jumps:     jumplist.List{},
+		repo:      worktree.Repo{Top: "", Branch: ""},
+		confirm:   nil,
+		review:    review.NewState(),
+		editKeys:  editkeys.State{},
+		yanks:     yanks.History{},
+		lspUI:     lspui.NewState(),
+		snip:      snippet.State{},
+		agent:     agent.State{},
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},
-		status:    StatusMsg{Msg: msg.S(""), Err: false},
+		status:    statusline.State{},
 		leaving:   nil,
 		closing:   closeAsk{refused: msg.S(""), window: false, left: false},
 		follow:    false,
@@ -226,7 +216,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.status.warnConfig(a.cfg.Warnings)
+	a.status.WarnConfig(a.cfg.Warnings)
 	a.loadKeymap()
 }
 

@@ -123,10 +123,10 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 		t.Fatalf("got %#v", effs)
 	}
 	const want = "func main() {  }"
-	if a.editKeys.Register != want || f.clip != want || f.selCopied != 1 {
-		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.editKeys.Register, f.clip, f.selCopied)
+	if a.editKeys.Register() != want || f.clip != want || f.selCopied != 1 {
+		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.editKeys.Register(), f.clip, f.selCopied)
 	}
-	if !dicttest.Is(a.status.Msg, dict.Dict.PreviewSelCopied) || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.PreviewSelCopied) || a.status.Bad() {
 		t.Fatalf("status %+v", a.status)
 	}
 }

@@ -13,7 +13,7 @@ type Outcome interface{ isOutcome() }
 // the rows the list was made of.
 type Picked struct {
 	Index int
-	Key   string // the key that picked it: "enter", or one of State.PickKeys
+	Key   string // the key that picked it: "enter", or one of State.PickAlsoWith
 }
 
 // Answered is what the person entered for a question (State.Ask).

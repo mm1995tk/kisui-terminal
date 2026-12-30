@@ -13,14 +13,12 @@ import {
   paneKey,
   paneOfKey,
   renameMixed,
-  sameTabAfter,
   setSharedTree,
   sharedTree,
   stepDisplay,
   tidy,
 } from "./mixed.ts";
 import {
-  after,
   browserKey,
   dbKey,
   dropTerm,
@@ -29,7 +27,7 @@ import {
   moveTabTo,
   parseGws,
   refKey,
-  removeBrowser,
+  removePage,
   termKey,
   type Gws,
   type GwsState,
@@ -183,7 +181,7 @@ describe("leaveTab", () => {
 
 describe("tidy", () => {
   it("閉じた中身の Pane を外し、中身が 1 つになった組を外す", () => {
-    const a = tidy(removeBrowser(three(), "b1"));
+    const a = tidy(removePage(three(), browserKey("b1")));
     assert.deepEqual(
       a.list[0].mixed?.[0].tree,
       right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
@@ -249,14 +247,6 @@ describe("Tab を動かす", () => {
 });
 
 describe("閉じたあと・順に回る", () => {
-  it("組の中身を閉じると、同じ Tab の次の中身（無ければ前）を出す", () => {
-    const g = three().list[0];
-    assert.equal(refKey(after(g, B)!), D);
-    assert.equal(refKey(after(g, D)!), B);
-    assert.equal(sameTabAfter(g, T2), undefined);
-    assert.equal(refKey(after(g, T2)!), D);
-  });
-
   it("同じ Tab に別のターミナルのタブがあれば、最後に使ったターミナルのタブを、そこへ渡す", () => {
     const joined = joinTab(
       state({ tabs: [term("w1"), term("w3"), term("w2")] }),

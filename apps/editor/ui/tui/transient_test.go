@@ -13,7 +13,7 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 	inside(a).Explorer.Refresh()
 	inside(a).Explorer.Reveal(ps[0])
 	l := a.layout()
-	y := l.top + 1 + inside(a).Explorer.Sel - inside(a).Explorer.Scroll
+	y := l.top + 1 + inside(a).Explorer.Sel() - inside(a).Explorer.Scroll()
 	click := func() {
 		// the adapter counts the presses (App.clicks), not the core
 		a.HandleMouse(a.locate(2, y, mouse.Event{

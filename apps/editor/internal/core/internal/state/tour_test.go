@@ -53,8 +53,8 @@ func tourApp(t *testing.T) (a *State, fa, fb string) {
 // at checks that the tour shows stop i (0-based) of n at row of file.
 func at(t *testing.T, a *State, i, n int, file string, row int) {
 	t.Helper()
-	if a.agent.Tour == nil || a.agent.Tour.At != i || len(a.agent.Tour.Stops) != n {
-		t.Fatalf("tour = %+v, want stop %d of %d", a.agent.Tour, i, n)
+	if a.agent.Tour() == nil || a.agent.Tour().At != i || len(a.agent.Tour().Stops) != n {
+		t.Fatalf("tour = %+v, want stop %d of %d", a.agent.Tour(), i, n)
 	}
 	tb := a.CurText()
 	if tb == nil || tb.Buf.Path != file || tb.Buf.Cur.Row != row {
@@ -66,8 +66,8 @@ func at(t *testing.T, a *State, i, n int, file string, row int) {
 	if got := a.StatusOf().Tour; !dicttest.Is(got, dict.Dict.TourStatus) || got.String() != msg.T2(dict.Dict.TourStatus, i+1, n).String() {
 		t.Errorf("stop %d: status = %v", i, got)
 	}
-	if a.agent.Point.Cur().Title.String() != msg.T2(dict.Dict.TourTitle, i+1, n).String() {
-		t.Errorf("stop %d: title = %v", i, a.agent.Point.Cur().Title)
+	if a.agent.Point().Cur().Title.String() != msg.T2(dict.Dict.TourTitle, i+1, n).String() {
+		t.Errorf("stop %d: title = %v", i, a.agent.Point().Cur().Title)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Error("the light of a stop fades")
 	}
 	at(t, a, 0, 3, fa, 49)
-	if h := a.agent.Point.Cur().Hint.String(); !dicttest.In(h, dict.Dict.TourKeyNext) || dicttest.In(h, dict.Dict.TourKeyPrev) || !dicttest.In(h, dict.Dict.TourKeyEnd) {
+	if h := a.agent.Point().Cur().Hint.String(); !dicttest.In(h, dict.Dict.TourKeyNext) || dicttest.In(h, dict.Dict.TourKeyPrev) || !dicttest.In(h, dict.Dict.TourKeyEnd) {
 		t.Errorf("first stop hint = %s", h)
 	}
 	// p on the first stop does nothing (and does not paste)
@@ -96,31 +96,31 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 	}
 	pressKeys(a, "n")
 	at(t, a, 1, 3, fb, 2)
-	if h := a.agent.Point.Cur().Hint.String(); !dicttest.In(h, dict.Dict.TourKeyNext) || !dicttest.In(h, dict.Dict.TourKeyPrev) {
+	if h := a.agent.Point().Cur().Hint.String(); !dicttest.In(h, dict.Dict.TourKeyNext) || !dicttest.In(h, dict.Dict.TourKeyPrev) {
 		t.Errorf("middle stop hint = %s", h)
 	}
 	// Esc closes the bubble only; the tour, the light and n stay, and n shows the bubble again
 	pressKeys(a, "esc")
-	if a.agent.Tour == nil || a.agent.Point.Cur() == nil || a.agent.Point.Cur().Bubble || !a.agent.Point.Cur().Lit {
-		t.Fatalf("Esc: tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
+	if a.agent.Tour() == nil || a.agent.Point().Cur() == nil || a.agent.Point().Cur().Bubble || !a.agent.Point().Cur().Lit {
+		t.Fatalf("Esc: tour=%v point=%+v", a.agent.Tour(), a.agent.Point().Cur())
 	}
 	pressKeys(a, "j") // another key goes on to the editor
-	if a.CurText().Buf.Cur.Row != 3 || a.agent.Tour == nil {
-		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.agent.Tour)
+	if a.CurText().Buf.Cur.Row != 3 || a.agent.Tour() == nil {
+		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.agent.Tour())
 	}
 	pressKeys(a, "n")
 	at(t, a, 2, 3, fa, 9)
-	if !a.agent.Point.Cur().Bubble {
+	if !a.agent.Point().Cur().Bubble {
 		t.Error("n did not show the bubble again")
 	}
-	if h := a.agent.Point.Cur().Hint.String(); dicttest.In(h, dict.Dict.TourKeyNext) {
+	if h := a.agent.Point().Cur().Hint.String(); dicttest.In(h, dict.Dict.TourKeyNext) {
 		t.Errorf("last stop hint = %s", h)
 	}
 	pressKeys(a, "p")
 	at(t, a, 1, 3, fb, 2)
 	pressKeys(a, "n", "n") // n on the last stop ends the tour
-	if a.agent.Tour != nil || a.agent.Point.Cur() != nil || !a.StatusOf().Tour.IsZero() {
-		t.Fatalf("n on the last stop: tour=%v point=%v", a.agent.Tour, a.agent.Point.Cur())
+	if a.agent.Tour() != nil || a.agent.Point().Cur() != nil || !a.StatusOf().Tour.IsZero() {
+		t.Fatalf("n on the last stop: tour=%v point=%v", a.agent.Tour(), a.agent.Point().Cur())
 	}
 	// n and p are the editor's again
 	a.CurText().Buf.SetCursor(0, 0, false)
@@ -136,17 +136,17 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	pressKeys(a, "v", "n", "q", "esc")
-	if a.agent.Tour == nil || a.agent.Tour.At != 0 {
-		t.Fatalf("n and q in select mode: tour = %+v", a.agent.Tour)
+	if a.agent.Tour() == nil || a.agent.Tour().At != 0 {
+		t.Fatalf("n and q in select mode: tour = %+v", a.agent.Tour())
 	}
 	a.focus = FocusExplorer
 	pressKeys(a, "q")
-	if a.agent.Tour == nil {
+	if a.agent.Tour() == nil {
 		t.Error("q in the file tree ended the tour")
 	}
 	a.focus = FocusEditor
 	pressKeys(a, "q")
-	if a.agent.Tour != nil {
+	if a.agent.Tour() != nil {
 		t.Error("q in the editor did not end the tour")
 	}
 }
@@ -169,8 +169,8 @@ func TestTourKeyHelp(t *testing.T) {
 		t.Errorf("first stop: n=%q p=%q q=%q", label("n"), label("p"), label("q"))
 	}
 	pressKeys(a, "n") // closes the list and goes on
-	if helpKeys(a) != nil || a.agent.Tour.At != 1 {
-		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.agent.Tour.At)
+	if helpKeys(a) != nil || a.agent.Tour().At != 1 {
+		t.Fatalf("n with the list open: list %v at %d", helpKeys(a), a.agent.Tour().At)
 	}
 	pressKeys(a, "n", "?")
 	if !dicttest.Is(label("n"), dict.Dict.KeyTourEnd) || !dicttest.Is(label("p"), dict.Dict.KeyTourPrev) {
@@ -215,7 +215,7 @@ func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
 		t.Fatalf("tour: %+v", r)
 	}
 	at(t, a, 0, 1, fa, 19)
-	if h := a.agent.Point.Cur().Hint.String(); dicttest.In(h, dict.Dict.TourKeyNext) || dicttest.In(h, dict.Dict.TourKeyPrev) {
+	if h := a.agent.Point().Cur().Hint.String(); dicttest.In(h, dict.Dict.TourKeyNext) || dicttest.In(h, dict.Dict.TourKeyPrev) {
 		t.Errorf("a tour of one stop: hint = %s", h)
 	}
 }
@@ -228,12 +228,12 @@ func TestPointDuringATour(t *testing.T) {
 	if r, _ := pointCall(a, fb, "2", "look"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.agent.Tour == nil || a.agent.Point.Cur().Path != fb {
-		t.Fatalf("tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
+	if a.agent.Tour() == nil || a.agent.Point().Cur().Path != fb {
+		t.Fatalf("tour=%v point=%+v", a.agent.Tour(), a.agent.Point().Cur())
 	}
 	pressKeys(a, "esc", "q")
-	if a.agent.Tour != nil || a.agent.Point.Cur() == nil || !a.agent.Point.Cur().Lit {
-		t.Errorf("q: tour=%v point=%+v", a.agent.Tour, a.agent.Point.Cur())
+	if a.agent.Tour() != nil || a.agent.Point().Cur() == nil || !a.agent.Point().Cur().Lit {
+		t.Errorf("q: tour=%v point=%+v", a.agent.Tour(), a.agent.Point().Cur())
 	}
 }
 
@@ -279,11 +279,11 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	}
 	// Esc closes it as any bubble, and n / p show it again
 	pressKeys(a, "esc")
-	if a.agent.Point.Cur().Bubble {
+	if a.agent.Point().Cur().Bubble {
 		t.Error("Esc did not close the bubble")
 	}
 	pressKeys(a, "n", "p")
-	if !a.agent.Point.Cur().Bubble {
+	if !a.agent.Point().Cur().Bubble {
 		t.Error("p did not show the bubble again")
 	}
 	// shj point without text still has no bubble
@@ -302,21 +302,21 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	if a.editKeys.Mode != editkeys.Normal {
-		t.Errorf("mode %v", a.editKeys.Mode)
+	if a.editKeys.Mode() != editkeys.Normal {
+		t.Errorf("mode %v", a.editKeys.Mode())
 	}
 	refused := func(what string, b *buffer.Buffer, text string) {
 		t.Helper()
-		if got := a.status.Msg.String(); !a.status.Err || got != dict.Current().ReadOnlyInTour() {
+		if got := a.status.Msg().String(); !a.status.Bad() || got != dict.Current().ReadOnlyInTour() {
 			t.Errorf("%s: the status line says %q", what, got)
 		}
-		if b.Text() != text || a.editKeys.Mode != editkeys.Normal {
-			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode)
+		if b.Text() != text || a.editKeys.Mode() != editkeys.Normal {
+			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode())
 		}
 	}
 	b := a.CurText().Buf
 	text := b.Text()
-	a.editKeys.Register = "kept"
+	a.editKeys.Keep("kept")
 	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
 		a.status.Clear()
 		pressKeys(a, key)
@@ -341,7 +341,9 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 
 	pressKeys(a, "n") // to b.txt, which has a change
 	text = typed.Buf.Text()
-	a.save()
+	if _, err := a.save(); err != nil {
+		t.Fatal(err)
+	}
 	if disk, _ := os.ReadFile(fb); a.CurText() != typed || typed.dirty() || string(disk) != text {
 		t.Errorf("the change was not saved: %q", disk)
 	}

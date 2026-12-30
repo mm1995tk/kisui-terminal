@@ -394,7 +394,7 @@ func TestMenuOfANode(t *testing.T) {
 		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir},
 	} {
 		do(0, c.act)
-		if !inside(s).Pal.Open || *inside(s).Focus != core.FocusExplorer {
+		if !inside(s).Pal.Open() || *inside(s).Focus != core.FocusExplorer {
 			t.Errorf("%s asks nothing", c.act)
 		}
 		if got := next(t, s, w, "popups"); !strings.Contains(got, fmt.Sprintf(`"text":%q`, c.initial)) {

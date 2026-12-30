@@ -91,7 +91,7 @@ func (p Place) Text() string {
 // OfferContext opens the box with text.
 func (s *State) OfferContext(text string) {
 	c := Context{Text: text, Scroll: 0}
-	s.Context = &c
+	s.context = &c
 }
 
 // ContextKey is a key pressed while the box is open: Enter pastes the text, Esc
@@ -99,15 +99,15 @@ func (s *State) OfferContext(text string) {
 func (s *State) ContextKey(k keys.Key) []Outcome {
 	switch k.String() {
 	case "enter":
-		text := s.Context.Text
-		s.Context = nil
+		text := s.context.Text
+		s.context = nil
 		return []Outcome{Paste{Text: text}}
 	case "esc", "ctrl+c", "q":
-		s.Context = nil
+		s.context = nil
 	case "ctrl+d", "pgdown", "down", "j":
-		s.Context.Scroll++
+		s.context.Scroll++
 	case "ctrl+u", "pgup", "up", "k":
-		s.Context.Scroll = max(0, s.Context.Scroll-1)
+		s.context.Scroll = max(0, s.context.Scroll-1)
 	}
 	return nil
 }
@@ -115,8 +115,8 @@ func (s *State) ContextKey(k keys.Key) []Outcome {
 // FitContext keeps the scroll of the box inside its text, body rows of which
 // are shown.
 func (s *State) FitContext(body int) {
-	if s.Context == nil {
+	if s.context == nil {
 		return
 	}
-	s.Context.Scroll = max(0, min(s.Context.Scroll, len(s.Context.Lines())-body))
+	s.context.Scroll = max(0, min(s.context.Scroll, len(s.context.Lines())-body))
 }

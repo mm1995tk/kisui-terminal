@@ -33,17 +33,17 @@ func (a *State) ScrollText(t *Tab, row, col int) {
 }
 
 // ScrollPreview puts row row of the Markdown preview of t at the top of its view.
-func (a *State) ScrollPreview(t *Tab, row int) { t.Md.Top = max(0, row) }
+func (a *State) ScrollPreview(t *Tab, row int) { t.Md.ScrollTo(row) }
 
 // PlaceOf is where the character at p is in the text of t, or when base is set,
 // where the character at p of the base is in the text beside it.
 func (a *State) PlaceOf(t *Tab, base bool, p buffer.Pos) view.AtText {
 	dv := a.DiffOf(t)
-	if !base || dv == nil || dv.Left == nil || len(dv.OldIdx) == 0 {
+	if !base || dv == nil || dv.Left == nil || len(dv.Old) == 0 {
 		return a.textAt(t, p)
 	}
 	return view.AtText{
-		ID: basePaneID(t.Path()), Row: dv.OldIdx[min(p.Row, len(dv.OldIdx)-1)], Rows: 1,
+		ID: basePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
 		Col: buffer.VisualCol(dv.Left.Buf.Lines[p.Row], p.Col), Above: false,
 	}
 }
@@ -78,7 +78,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	case onText && word:
 		a.SelectWordAtPointer()
 		a.editKeys.Pick(t.Buf)
-	case col >= 0 && a.editKeys.Mode == editkeys.Insert:
+	case col >= 0 && a.editKeys.Mode() == editkeys.Insert:
 		b := t.Buf
 		if left := a.DiffLeft(t); left != nil {
 			b = left.Buf
@@ -97,7 +97,7 @@ func (a *State) threadAt(t *Tab, base bool, row, col int) *prdata.Thread {
 	}
 	lines := len(t.Buf.Lines)
 	if base {
-		lines = len(dv.OldIdx)
+		lines = len(dv.Old)
 	}
 	if col > -GutterWidthFor(lines) {
 		return nil
@@ -123,7 +123,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	b, textW := t.Buf, a.TextCols()-GutterWidth(t.Buf)
 	dv, left := a.DiffFor(t), a.DiffLeft(t)
 	if left != nil {
-		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.OldIdx))
+		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.Old))
 	}
 	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
 	if extend {
@@ -189,8 +189,8 @@ type Resting struct {
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
-	if a.PointerCard() && !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
-		a.review.CloseCard()
+	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
+		a.review.ClosePointerCard()
 	}
 	return a.rest(r)
 }
@@ -209,15 +209,14 @@ func (a *State) rest(r Resting) []Effect {
 	}
 	if onText && a.DiffFileOf(t) != nil {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
-			if !a.CardOnThread(th) {
-				a.ShowCard(th, t.Buf.Path, true)
+			if a.review.RestOnMark(th, a.RepoPath(t.Buf.Path)) {
 				a.lspUI.Hover.Close()
 			}
 			return nil
 		}
 	}
-	if a.PointerCard() && !r.OnCard {
-		a.review.CloseCard()
+	if !r.OnCard {
+		a.review.ClosePointerCard()
 	}
 	if a.lspUI.Hover.RestedOn(r.Cell) {
 		return nil
@@ -283,11 +282,9 @@ func (a *State) Dismiss(name view.PopupName) {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		if a.Completing() && a.lspUI.Comp.Select(row) {
-			return a.lspDid(a.lspUI.AcceptCompletion())
-		}
+		return a.lspDid(a.lspUI.PickCompletion(row, a.shownBuf()))
 	case view.PopupPalette:
-		if a.pal.Open {
+		if a.pal.Open() {
 			return a.paletteDid(a.pal.Choose(row))
 		}
 	case view.PopupSearch:
@@ -310,8 +307,8 @@ func (a *State) ScrollPopup(name view.PopupName, by int) {
 	case view.PopupHover:
 		a.lspUI.Hover.ScrollBy(by)
 	case view.PopupCard:
-		if a.review.Card != nil {
-			a.review.Card.ScrollBy(by)
+		if c := a.review.Card(); c != nil {
+			c.ScrollBy(by)
 		}
 	case view.PopupSearch:
 		a.search.Move(by)

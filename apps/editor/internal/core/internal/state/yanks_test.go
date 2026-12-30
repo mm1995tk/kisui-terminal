@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -26,10 +25,10 @@ func yankPopup(t *testing.T, a *State) (list view.List, text view.Text, p view.P
 func TestYankHistory(t *testing.T) {
 	a := popupCore(t)
 	b := a.CurText().Buf
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 	pressKeys(a, " ", "r")
-	if a.pal.Open || !dicttest.Is(a.status.Msg, dict.Dict.YankNone) {
-		t.Fatalf("with no history: open %v, status %v", a.pal.Open, a.status.Msg)
+	if a.pal.Open() || !dicttest.Is(a.status.Msg(), dict.Dict.YankNone) {
+		t.Fatalf("with no history: open %v, status %v", a.pal.Open(), a.status.Msg())
 	}
 	pressKeys(a, "x", "y")
 	b.SetCursor(1, 0, false)
@@ -50,8 +49,8 @@ func TestYankHistory(t *testing.T) {
 		t.Errorf("after down the text is %+v", text.Lines)
 	}
 	a.HandleKey(yankKey(keys.KeyEnter, keys.ModShift))
-	if got := b.Text(); got != "one\none\nthree\n" || a.editKeys.Register != "one\n" || a.pal.Open {
-		t.Errorf("pasted before: %q, register %q, open %v", got, a.editKeys.Register, a.pal.Open)
+	if got := b.Text(); got != "one\none\nthree\n" || a.editKeys.Register() != "one\n" || a.pal.Open() {
+		t.Errorf("pasted before: %q, register %q, open %v", got, a.editKeys.Register(), a.pal.Open())
 	}
 	if first := a.yanks.All()[0].Text; first != "two\n" {
 		t.Errorf("pasting moved the history: %q is first", first)
@@ -68,8 +67,8 @@ func TestYankHistory(t *testing.T) {
 	a.fitPalette()
 	before := b.Text()
 	a.HandleKey(yankKey('y', keys.ModCtrl))
-	if a.pal.Open || b.Text() != before || a.editKeys.Register != "two\n" || !dicttest.Is(a.status.Msg, dict.Dict.EditingCopied) {
-		t.Errorf("copied: open %v, register %q, status %v", a.pal.Open, a.editKeys.Register, a.status.Msg)
+	if a.pal.Open() || b.Text() != before || a.editKeys.Register() != "two\n" || !dicttest.Is(a.status.Msg(), dict.Dict.EditingCopied) {
+		t.Errorf("copied: open %v, register %q, status %v", a.pal.Open(), a.editKeys.Register(), a.status.Msg())
 	}
 }
 
@@ -86,15 +85,15 @@ func TestInsertCopyKeepsItsPlace(t *testing.T) {
 	if len(all) != 2 || all[1].Text != "two\n" || all[1].Path != b.Path || all[1].Line != 2 {
 		t.Fatalf("the copied line: %+v", all)
 	}
-	if all[0].Text != "hr" || all[0].Path != b.Path || all[0].Line != 3 || a.editKeys.Register != "hr" {
-		t.Errorf("the copied selection: %+v, register %q", all[0], a.editKeys.Register)
+	if all[0].Text != "hr" || all[0].Path != b.Path || all[0].Line != 3 || a.editKeys.Register() != "hr" {
+		t.Errorf("the copied selection: %+v, register %q", all[0], a.editKeys.Register())
 	}
 }
 
 // A text that is longer than its place scrolls, and only then its keys are shown.
 func TestLongYankScrolls(t *testing.T) {
 	a := popupCore(t)
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 	a.CopyText(strings.Repeat("x\n", 30))
 	pressKeys(a, " ", "r")
 	_, text, p := yankPopup(t, a)

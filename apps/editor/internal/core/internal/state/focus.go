@@ -10,7 +10,8 @@ const (
 	FocusChanges // the CHANGES list in diff mode
 )
 
-// SetFocus moves the keys to f (always the editor in single-file mode).
+// SetFocus moves the keys to f (always the editor in single-file mode). After
+// the start nothing else moves them, so that the `?` list closes with them.
 func (a *State) SetFocus(f Focus) []Effect {
 	if a.single {
 		f = FocusEditor
@@ -29,4 +30,4 @@ func (a *State) FocusIn(f Focus) bool { return a.focus == f && !a.overlayOpen() 
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.
-func (a *State) overlayOpen() bool { return a.pal.Open || a.search.Open }
+func (a *State) overlayOpen() bool { return a.pal.Open() || a.search.Open() }

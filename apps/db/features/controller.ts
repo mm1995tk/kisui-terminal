@@ -29,7 +29,6 @@ import type { Sessions } from "#gui/features/sessions/controller.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
 import type { PlaceTab } from "#gui/features/apps/tabPicker.ts";
-import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
 import {
   addDb,
   dbRefLabel,
@@ -143,8 +142,6 @@ export function createDbTabs(deps: {
   store: KeyValueStore | undefined;
   sessions: Sessions;
   workspaces: Workspaces;
-  /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "pageOf" | "keyOf">;
   /** ワークスペース gid のタブ ref を出す（features/workspaces/tabs/controller.ts の activateTab） */
   activateTab: (gid: string, ref: TabRef) => void;
   /** 今使っているペイン（DB のタブを出していれば SQL の入力欄）にキーを向ける */
@@ -162,23 +159,19 @@ export function createDbTabs(deps: {
 }) {
   const { store, focusTerminal } = deps;
   const { sessions, states, targets, labelOf, colors } = deps.sessions;
-  const { gws, setGws, currentGws, cannot } = deps.workspaces;
-  const { shownPages } = deps;
+  const { gws, setGws, currentGws, shownContent, cannot } = deps.workspaces;
 
   /** 今のワークスペースで出している DB のタブ。ほかのタブを出していれば undefined。 */
   const shownDbTab = createMemo(() => {
-    const g = currentGws();
-    if (!g) return undefined;
-    const p = shownPages.pageOf(g);
-    return p?.kind === "db" ? p : undefined;
+    const r = shownContent();
+    return r?.kind === "db" ? r : undefined;
   });
 
   /** 今出している Tab に並んでいる DB のタブ（キーを向けていない Pane も。サイドバーの木は、どの Pane にキーがあっても出る） */
   const visibleDbTabs = createMemo((): readonly DbRef[] => {
     const g = currentGws();
-    if (!g) return [];
-    const key = shownPages.keyOf(g);
-    const shown = key === undefined ? undefined : displayTabOf(g, key);
+    const r = shownContent();
+    const shown = g && r && displayTabOf(g, refKey(r));
     return shown?.refs.filter((r) => r.kind === "db") ?? [];
   });
 

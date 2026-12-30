@@ -29,7 +29,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 			}
 			effs = append(effs, a.searched(a.search.Replaced(o, a.replaceIn(o.Files)))...)
 		case search.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -132,7 +132,7 @@ func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.S
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
 func (a *State) fitSearch() {
-	if !a.search.Open {
+	if !a.search.Open() {
 		return
 	}
 	a.search.Fit(a.SearchGeom())

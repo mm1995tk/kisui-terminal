@@ -20,7 +20,7 @@ func TestInViewKeepsTheSelection(t *testing.T) {
 	if top, rows, total := s.InView(); top != 0 || len(rows) != MaxItems || total != 30 {
 		t.Errorf("at the start: %d rows from %d of %d", len(rows), top, total)
 	}
-	s.Sel = 20
+	s.sel = 20
 	top, rows, _ := s.InView()
 	if top != 21-MaxItems || len(rows) != MaxItems || rows[MaxItems-1].Label.String() != labels[20] {
 		t.Errorf("further down: %d rows from %d", len(rows), top)

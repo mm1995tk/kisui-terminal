@@ -20,11 +20,11 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if kinds := lspui.HoverKinds(a.lspUI.Hover.Text, a.lspUI.Hover.Diagnostics()); len(kinds) != 1 || kinds[0] != lspui.HoverDiagnostic {
 		t.Fatalf("kinds = %v", kinds)
 	}
-	eff := a.CopyHover()
+	eff := a.HandleKey(textKey("y"))
 	if len(eff) != 1 || a.lspUI.Hover.Copied() != 0 {
 		t.Fatalf("copy: %v, copied %d", eff, a.lspUI.Hover.Copied())
 	}
-	if got := a.editKeys.Register; got != "boom" {
+	if got := a.editKeys.Register(); got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
 	timer, ok := eff[0].(StartTimer)

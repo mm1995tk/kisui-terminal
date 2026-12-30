@@ -175,7 +175,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.marksOn(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := a.saveTab(tb)
+	effs := shown(a.saveTab(tb))
 	runMarkWrites(t, a, effs)
 	if m := a.marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
@@ -261,7 +261,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	i := dv.NewIdx[3]
+	i := dv.NewRow(3)
 	if r := dv.Rows[i+1]; !r.Note || r.NoteOf != 3 || r.Hunk != dv.Rows[i].Hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
@@ -326,8 +326,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Error("the hint stays after the mark is gone")
 	}
 	pressKeys(a, "space", "k", "d")
-	if !dicttest.Is(a.status.Msg, dict.Dict.MarkNoneLine) {
-		t.Errorf("done on a line without a mark: %v", a.status.Msg)
+	if !dicttest.Is(a.status.Msg(), dict.Dict.MarkNoneLine) {
+		t.Errorf("done on a line without a mark: %v", a.status.Msg())
 	}
 	a.OpenFile(fa)
 	pressKeys(a, "space", "k", "D")
@@ -335,8 +335,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Errorf("after D: %d", a.MarkCount(fa))
 	}
 	pressKeys(a, "]", "m")
-	if !dicttest.Is(a.status.Msg, dict.Dict.MarkNone) {
-		t.Errorf("]m with no marks: %v", a.status.Msg)
+	if !dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) {
+		t.Errorf("]m with no marks: %v", a.status.Msg())
 	}
 }
 
@@ -345,11 +345,11 @@ func TestMarkList(t *testing.T) {
 	markCall(t, a, "add", fa, "50", "a50")
 	markCall(t, a, "add", fb, "3", "b3")
 	pressKeys(a, "space", "k", "l")
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("the list did not open")
 	}
 	var labels []string
-	for _, it := range a.pal.Rows {
+	for _, it := range a.pal.Rows() {
 		labels = append(labels, it.Label.String())
 	}
 	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
@@ -436,8 +436,8 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 		t.Error("the keys of the marks are hinted")
 	}
 	pressKeys(s, "]", "m")
-	if tb.Buf.Cur.Row != 2 || !s.status.Msg.IsZero() {
-		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.status.Msg)
+	if tb.Buf.Cur.Row != 2 || !s.status.Msg().IsZero() {
+		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.status.Msg())
 	}
 	if r := markCall(t, s, "add", fa, "4", "x"); r.OK {
 		t.Errorf("add in single-file mode: %+v", r)
@@ -486,8 +486,8 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")
 			runMarkWrites(t, a, c.save(a))
-			if a.status.Err {
-				t.Fatalf("save: %v", a.status.Msg)
+			if a.status.Bad() {
+				t.Fatalf("save: %v", a.status.Msg())
 			}
 			if got := keptLine(t, a); got != 4 {
 				t.Errorf("kept line = %d, want 4", got)

@@ -54,7 +54,7 @@ func TestFindBox(t *testing.T) {
 	b := tab.Buf
 	step := func(what, says, lit string, cur buffer.Pos) {
 		t.Helper()
-		if got := findSays(a); a.find.Open && got != says {
+		if got := findSays(a); a.find.Open() && got != says {
 			t.Errorf("%s: it says %q, want %q", what, got, says)
 		}
 		if got := litOn(a, tab); got != lit {
@@ -76,8 +76,8 @@ func TestFindBox(t *testing.T) {
 	step("the case told apart", dict.Current().FindCount(1, 2), "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	pressKeys(a, "enter")
 	step("Enter", "", "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
-	if a.find.Open || b.SelectedText() != "retry" || a.editKeys.Mode != editkeys.Normal {
-		t.Fatalf("Enter: open %v, %q selected", a.find.Open, b.SelectedText())
+	if a.find.Open() || b.SelectedText() != "retry" || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("Enter: open %v, %q selected", a.find.Open(), b.SelectedText())
 	}
 	pressKeys(a, "n")
 	step("n", "", "1:2-7 2:0-5*", buffer.Pos{Row: 2, Col: 5})
@@ -103,8 +103,8 @@ func TestFindBoxEscGoesBack(t *testing.T) {
 			t.Fatalf("at the match: line %d, scrolled to %d", b.Cur.Row, b.ScrollRow)
 		}
 		pressKeys(a, esc)
-		if a.find.Open || b.Cur != from || b.ScrollRow != 0 || b.SelectedText() != "" || litOn(a, a.CurText()) != "" {
-			t.Errorf("%s: open %v, the cursor at %+v, scrolled to %d, %q lit", esc, a.find.Open, b.Cur, b.ScrollRow, litOn(a, a.CurText()))
+		if a.find.Open() || b.Cur != from || b.ScrollRow != 0 || b.SelectedText() != "" || litOn(a, a.CurText()) != "" {
+			t.Errorf("%s: open %v, the cursor at %+v, scrolled to %d, %q lit", esc, a.find.Open(), b.Cur, b.ScrollRow, litOn(a, a.CurText()))
 		}
 	}
 }
@@ -116,7 +116,7 @@ func TestFindBoxSaysWhatIsWrong(t *testing.T) {
 		t.Errorf("nothing found: %q", got)
 	}
 	pressKeys(a, "enter")
-	if !a.find.Open {
+	if !a.find.Open() {
 		t.Error("Enter with nothing found closed the box")
 	}
 	a.Update(altKey("r"))
@@ -173,17 +173,17 @@ func TestPressesOnTheFindBox(t *testing.T) {
 	}
 	press("↑")
 	press("Alt+C")
-	if got := findSays(a); got != dict.Current().FindCount(1, 2) || !a.find.Case {
+	if got := findSays(a); got != dict.Current().FindCount(1, 2) || !a.find.Case() {
 		t.Errorf("the case: %q", got)
 	}
 	a.PressItem(view.PopupFind, 9, 9) // nothing is there
 	press("Enter")
-	if a.find.Open || b.SelectedText() != "ab" {
-		t.Errorf("Enter: open %v, %q selected", a.find.Open, b.SelectedText())
+	if a.find.Open() || b.SelectedText() != "ab" {
+		t.Errorf("Enter: open %v, %q selected", a.find.Open(), b.SelectedText())
 	}
 	pressKeys(a, "/", "x")
 	a.Dismiss(view.PopupFind)
-	if a.find.Open {
+	if a.find.Open() {
 		t.Error("a press outside left the box open")
 	}
 }
@@ -279,8 +279,8 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 					t.Fatal("setup: a text is shown")
 				}
 				a.PressElsewhere()
-				if a.find.Open || a.editKeys.Search != nil {
-					t.Errorf("open %v, looked for %+v", a.find.Open, a.editKeys.Search)
+				if a.find.Open() || a.editKeys.Search() != nil {
+					t.Errorf("open %v, looked for %+v", a.find.Open(), a.editKeys.Search())
 				}
 			})
 		}
@@ -303,7 +303,7 @@ func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 			a.closeTab(a.curTab())
 			a.focus = FocusEditor
 			do(a)
-			if a.find.Open {
+			if a.find.Open() {
 				t.Error("the box is open")
 			}
 		})
@@ -335,8 +335,8 @@ func TestFindBoxWhenAnotherTextComes(t *testing.T) {
 	}
 	// Enter goes to a match in it, and Ctrl+O from there back to where it was
 	pressKeys(a, "enter")
-	if a.find.Open || second.Buf.Cur != (buffer.Pos{Row: 1, Col: 1}) || litOn(a, second) != "1:0-1* 1:3-4 2:0-1 2:3-4" {
-		t.Errorf("Enter: open %v, the cursor at %+v, lit are %q", a.find.Open, second.Buf.Cur, litOn(a, second))
+	if a.find.Open() || second.Buf.Cur != (buffer.Pos{Row: 1, Col: 1}) || litOn(a, second) != "1:0-1* 1:3-4 2:0-1 2:3-4" {
+		t.Errorf("Enter: open %v, the cursor at %+v, lit are %q", a.find.Open(), second.Buf.Cur, litOn(a, second))
 	}
 	pressKeys(a, "ctrl+o")
 	if a.CurText() != second || second.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) {
@@ -387,6 +387,112 @@ func TestFindBoxWhenADiffComes(t *testing.T) {
 		}
 	}
 	a.PressElsewhere()
+}
+
+// Esc after another text came under the open find box brings that one back to where it
+// was, and leaves the first at the match it was at. Nothing is looked for from then on.
+func TestFindBoxEscAfterAnotherTextCame(t *testing.T) {
+	a := newFindCore(t, "ab\nab\nab\n")
+	first := a.CurText()
+	path := filepath.Join(a.root, "b.txt")
+	if err := os.WriteFile(path, []byte("x\nab ab\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pressKeys(a, "/", "a", "down")
+	a.Apply(func() []Effect { a.OpenFile(path); return nil })
+	second := a.CurText()
+	pressKeys(a, "b")
+	if got := findSays(a); got != dict.Current().FindCount(1, 2) || second.Buf.SelectedText() != "ab" {
+		t.Fatalf("typed on: it says %q, %q selected", got, second.Buf.SelectedText())
+	}
+	pressKeys(a, "esc")
+	if a.find.Open() || a.editKeys.Search() != nil || litOn(a, second) != "" {
+		t.Errorf("open %v, looked for %+v, lit are %q", a.find.Open(), a.editKeys.Search(), litOn(a, second))
+	}
+	if second.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || second.Buf.SelectedText() != "" {
+		t.Errorf("the second: the cursor at %+v, %q selected", second.Buf.Cur, second.Buf.SelectedText())
+	}
+	if first.Buf.Cur != (buffer.Pos{Row: 1, Col: 1}) || first.Buf.SelectedText() != "a" {
+		t.Errorf("the first: the cursor at %+v, %q selected", first.Buf.Cur, first.Buf.SelectedText())
+	}
+}
+
+// A search that is given up leaves the one before it as it was: what is lit, what is
+// selected, what n goes to and where Ctrl+O goes back to.
+func TestFindBoxEscKeepsTheSearchBefore(t *testing.T) {
+	a := newFindCore(t, "x\nab\nab\ncd\n")
+	tab := a.CurText()
+	pressKeys(a, "/", "a", "b", "enter")
+	const lit = "1:0-2* 2:0-2"
+	if got := litOn(a, tab); got != lit {
+		t.Fatalf("setup: lit are %q", got)
+	}
+	pressKeys(a, "/", "c", "d")
+	if got := litOn(a, tab); got != "3:0-2*" {
+		t.Errorf("in the box: lit are %q", got)
+	}
+	pressKeys(a, "esc")
+	if got := litOn(a, tab); got != lit || tab.Buf.SelectedText() != "ab" || tab.Buf.Cur.Row != 1 {
+		t.Errorf("Esc: lit are %q, %q selected on line %d", got, tab.Buf.SelectedText(), tab.Buf.Cur.Row)
+	}
+	pressKeys(a, "n")
+	if got := litOn(a, tab); got != "1:0-2 2:0-2*" {
+		t.Errorf("n: lit are %q", got)
+	}
+	// back over the n, then over the first search: the one given up is no stop between them
+	for _, want := range []buffer.Pos{{Row: 1, Col: 2}, {Row: 0, Col: 0}} {
+		if pressKeys(a, "ctrl+o"); tab.Buf.Cur != want {
+			t.Errorf("Ctrl+O: the cursor at %+v, want %+v", tab.Buf.Cur, want)
+		}
+	}
+}
+
+// An image under the open find box closes it, and neither the text that was searched
+// nor the search before it changes.
+func TestFindBoxWhenAnImageComes(t *testing.T) {
+	a := newFindCore(t, "ab\ncd\nab\n")
+	tab := a.CurText()
+	pic := filepath.Join(a.root, "x.png")
+	writePNG(t, pic)
+	pressKeys(a, "/", "a", "b", "enter", "/", "c")
+	a.Apply(func() []Effect { a.OpenFile(pic); return nil })
+	if a.find.Open() || a.Cur().IsText() {
+		t.Fatalf("open %v, a text is shown %v", a.find.Open(), a.Cur().IsText())
+	}
+	a.Apply(func() []Effect { a.OpenFile(tab.Path()); return nil })
+	if a.CurText() != tab || a.find.Open() {
+		t.Fatalf("back on the text: open %v", a.find.Open())
+	}
+	if got := litOn(a, tab); got != "0:0-2 2:0-2" || tab.Buf.SelectedText() != "c" {
+		t.Errorf("lit are %q, %q selected", got, tab.Buf.SelectedText())
+	}
+}
+
+// Esc and Enter in a diff act on the side that is searched, and the other stays.
+func TestEndsOfTheFindBoxInADiff(t *testing.T) {
+	for _, c := range []struct {
+		key, selected, lit string
+		cur                buffer.Pos
+	}{
+		{key: "esc", selected: "", lit: "", cur: buffer.Pos{Row: 8, Col: 0}},
+		{key: "enter", selected: "line 5", lit: "4:0-6*", cur: buffer.Pos{Row: 4, Col: 6}},
+	} {
+		t.Run(c.key, func(t *testing.T) {
+			a, right, left := shortenedApp(t)
+			other := right.Buf.Cur
+			pressKeys(a, "/")
+			paste(a, "line 5")
+			pressKeys(a, c.key)
+			if a.find.Open() || left.Buf.SelectedText() != c.selected || left.Buf.Cur != c.cur || litOn(a, left) != c.lit {
+				t.Errorf("open %v, %q selected, the cursor at %+v, lit are %q",
+					a.find.Open(), left.Buf.SelectedText(), left.Buf.Cur, litOn(a, left))
+			}
+			if right.Buf.Cur != other || right.Buf.SelectedText() != "" || litOn(a, right) != "" {
+				t.Errorf("the other side: the cursor at %+v, %q selected, lit are %q",
+					right.Buf.Cur, right.Buf.SelectedText(), litOn(a, right))
+			}
+		})
+	}
 }
 
 func writePNG(t *testing.T, path string) {

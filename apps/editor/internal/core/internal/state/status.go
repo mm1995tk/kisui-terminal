@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -14,34 +13,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
-
-// StatusMsg is the message of the status line, and whether it is an error.
-type StatusMsg struct {
-	Msg msg.Msg
-	Err bool
-}
-
-// Info shows a message on the status line.
-func (sm *StatusMsg) Info(m msg.Msg) {
-	sm.Msg, sm.Err = m, false
-}
-
-// Fail shows err on the status line as an error.
-func (sm *StatusMsg) Fail(err error) {
-	sm.Msg, sm.Err = msg.Of(err), true
-}
-
-// Clear clears the message on the status line.
-func (sm *StatusMsg) Clear() { sm.Msg = msg.S("") }
-
-// warnConfig tells on the status line which keys of the configuration files
-// were ignored because this version does not read them (they may be for a
-// newer version), ws (config.Config.Warnings). The editor runs as usual.
-func (sm *StatusMsg) warnConfig(ws []config.Problem) {
-	if len(ws) > 0 {
-		sm.Msg, sm.Err = msg.T1[fmt.Stringer](dict.Dict.ConfigWarningIgnored, config.Summary(ws)), true
-	}
-}
 
 // Status は状態行。文言は言語を決めていない msg.Msg で持つ。左（モード・領域・ブランチ・診断・メッセージ）と
 // 右（位置・字下げ・言語・版）に分かれる。右は Position が空なら（テキスト以外のとき）出さない。
@@ -159,11 +130,8 @@ func (a *State) statusMode() (mode string, st style.Style, pending string) {
 	if a.focus != FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
-	pending = a.editKeys.Pending
-	if pending == " " {
-		pending = "space"
-	}
-	return a.editKeys.Mode.Label(), modeStyleName(a.editKeys.Mode), pending
+	m := a.editKeys.Mode()
+	return m.Label(), modeStyleName(m), a.editKeys.Pending()
 }
 
 // statusPane is the name of the area other than the editor that has the keys.
@@ -245,8 +213,8 @@ func (a *State) statusMsg() (msg.Msg, bool) {
 	switch {
 	case a.yesNo() != nil:
 		// the question takes the place of the message (statusBar)
-	case !a.status.Msg.IsZero():
-		return a.status.Msg, a.status.Err
+	case !a.status.Msg().IsZero():
+		return a.status.Msg(), a.status.Bad()
 	case a.gd.PrShown() && !a.review.Sync.Text().IsZero():
 		return a.review.Sync.Text(), false
 	case !a.gd.On:

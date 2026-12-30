@@ -12,7 +12,7 @@ import {
   newEmptyTabId,
   parseGws,
   refKey,
-  removeEmptyTab,
+  removePage,
   renamePage,
   setEmptyTarget,
   termKey,
@@ -52,8 +52,8 @@ describe("空のタブの記録", () => {
     const s = addEmptyTab({ list: [gws("g1", [])] }, "g1", empty("e1"));
     assert.deepEqual(keys(s), [emptyKey("e1")]);
     assert.equal(addEmptyTab(s, "g1", empty("e1")), s);
-    assert.deepEqual(removeEmptyTab(s, "e1").list[0]!.tabs, []);
-    assert.equal(removeEmptyTab(s, "e9"), s);
+    assert.deepEqual(removePage(s, emptyKey("e1")).list[0]!.tabs, []);
+    assert.equal(removePage(s, emptyKey("e9")), s);
   });
 
   it("Pane を作ると、空のタブと同じ場所で、作ったタブに替わる", () => {

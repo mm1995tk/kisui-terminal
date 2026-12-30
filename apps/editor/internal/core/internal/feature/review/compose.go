@@ -38,16 +38,25 @@ func (s *State) compose(title msg.Msg, initial string, orig []string, empty bool
 		empty:  empty,
 		submit: submit,
 	}
-	s.Composer = &composer
+	s.composer = &composer
 	return []Outcome{Composing{}}
 }
 
+// Composer is the open comment editor, nil when there is none.
+func (s *State) Composer() *Composer { return s.composer }
+
+// Composing reports whether the comment editor is open.
+func (s *State) Composing() bool { return s.composer != nil }
+
+// Paste puts pasted text in the comment editor.
+func (s *State) Paste(text string) { s.composer.Ta.InsertString(text) }
+
 // Key handles a key press in the comment editor.
 func (s *State) Key(in keys.Key) []Outcome {
-	c := s.Composer
+	c := s.composer
 	switch in.String() {
 	case "esc":
-		s.Composer = nil
+		s.composer = nil
 		return said(msg.T(dict.Dict.ReviewInputCancelled))
 	case "ctrl+enter", "alt+enter":
 		// Alt+Enter is for the terminals that send Ctrl+Enter as a plain Enter.
@@ -55,7 +64,7 @@ func (s *State) Key(in keys.Key) []Outcome {
 		if body == "" && !c.empty {
 			return nil
 		}
-		s.Composer = nil
+		s.composer = nil
 		return c.submit(body)
 	case "enter", "shift+enter", "ctrl+j":
 		c.Ta.InsertString("\n")

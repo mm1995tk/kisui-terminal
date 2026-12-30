@@ -24,7 +24,7 @@ func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if t == nil || a.FullPreview(t) || !a.Completing() {
 		return p, false
 	}
-	c := a.lspUI.Comp
+	c := a.lspUI.Completion()
 	rows, at, typed := max(3, r.Rows/2), t.Buf.Cur, 0
 	if a.IsField() {
 		// a field is only a few rows high, and its list goes beyond it
@@ -51,7 +51,7 @@ func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 // signaturePopup is the signature of the call the cursor is in, above it. A
 // completion or a hover takes its place.
 func (a *State) signaturePopup() (p view.Popup, ok bool) {
-	if a.lspUI.Comp != nil || a.lspUI.Hover.Open() || !a.sigVisible() {
+	if a.lspUI.CompletionOpen() || a.lspUI.Hover.Open() || !a.sigVisible() {
 		return p, false
 	}
 	before, param, after := a.lspUI.Sig.Parts()

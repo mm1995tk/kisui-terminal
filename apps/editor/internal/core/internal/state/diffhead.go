@@ -95,11 +95,11 @@ func (a *State) heads() []*Tab {
 // it may have become so while it was typed in (diff mode switched to HEAD, a tour
 // began).
 func (a *State) leaveReadOnly() {
-	if t := a.sideTab(); a.editKeys.Mode != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
+	if t := a.sideTab(); a.editKeys.Mode() != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
 		return
 	}
-	a.editKeys.Mode = editkeys.Normal
-	a.lspUI.Comp = nil
+	a.editKeys.BackToNormal()
+	a.CloseCompletion()
 }
 
 // tellRefused says so when a text refused an edit (it is read-only, or a tour is on).

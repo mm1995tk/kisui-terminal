@@ -35,7 +35,8 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 		case review.Reread:
 			effs = append(effs, a.ReloadChanges()...)
 		case review.Composing:
-			a.lspUI.Comp, a.lspUI.Hover.Text = nil, ""
+			a.CloseCompletion()
+			a.lspUI.Hover.Close()
 		case review.Pick:
 			items := make([]palette.Item, len(o.Rows))
 			for i, r := range o.Rows {
@@ -68,7 +69,7 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 				return reviewSentMsg(o.Sent(pr.Number, prhost.Resolve(root, pr, o.ID, o.Resolve)))
 			})...)
 		case review.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -136,7 +137,7 @@ func (a *State) ReviewCommand(key string) []Effect {
 
 // ReviewKey runs Space v <key>.
 func (a *State) ReviewKey(key string) []Effect {
-	a.editKeys.Pending = spaceGroupPending("v")
+	a.editKeys.EnterSpace("v")
 	return a.spaceKey(key)
 }
 
@@ -257,10 +258,10 @@ func sendReview(root string, o review.Send) reviewSentMsg {
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).
-func (a *State) CardOpen() bool { return a.review.Card != nil && a.review.Composer == nil }
+func (a *State) CardOpen() bool { return a.review.CardShown() }
 
 // Composing reports whether the review comment editor is open.
-func (a *State) Composing() bool { return a.review.Composer != nil }
+func (a *State) Composing() bool { return a.review.Composing() }
 
 // ShowCard opens the review thread th of the file path as a card, from its mark;
 // byPointer says the pointer's hover opened it.
@@ -268,13 +269,8 @@ func (a *State) ShowCard(th *prdata.Thread, path string, byPointer bool) {
 	a.review.OpenOnMark(th, a.RepoPath(path), byPointer)
 }
 
-// CardOnThread reports whether the open card is on the thread th.
-func (a *State) CardOnThread(th *prdata.Thread) bool {
-	return a.review.Card != nil && a.review.Card.Thread == th
-}
-
 // PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *State) PointerCard() bool { return a.review.Card != nil && a.review.Card.ByPointer }
+func (a *State) PointerCard() bool { return a.review.PointerCard() }
 
 // cardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
@@ -319,7 +315,7 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 
 // cardEdit is r on the card of an unsent comment: edit it.
 func (a *State) cardEdit() []Effect {
-	c := a.review.Card
+	c := a.review.Card()
 	return a.reviewed(a.review.EditCard(a.suggestFrom(c.Path, c.Thread.Lines)))
 }
 
@@ -362,7 +358,7 @@ func (a *State) suggestFrom(p string, at prline.Range) []string {
 
 // cardApply is s on the card of a thread with a suggestion: put it in the file.
 func (a *State) cardApply() []Effect {
-	stale := a.checkCommentable(a.review.Card.Path, nil) != nil
+	stale := a.checkCommentable(a.review.Card().Path, nil) != nil
 	return a.reviewed(a.review.ApplySuggestion(stale))
 }
 
@@ -390,8 +386,8 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.Cur = b.ClampPos(buffer.Pos{Row: row, Col: 0})
 	a.review.CloseCard()
 	a.follow = true
-	cmd := a.saveTab(t)
-	if !a.status.Err {
+	cmd, err := a.saveTab(t)
+	if err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
@@ -436,12 +432,12 @@ func (a *State) composerPreview(text string, w, rows int) ([]style.Line, []markd
 // reviewMermaid returns the mermaid blocks of the open card and editor.
 func (a *State) reviewMermaid() []string {
 	var out []string
-	if c := a.review.Card; c != nil {
+	if c := a.review.Card(); c != nil {
 		for _, cm := range c.Thread.Comments {
 			out = append(out, markdown.DiagramsIn(cm.Body)...)
 		}
 	}
-	if c := a.review.Composer; c != nil {
+	if c := a.review.Composer(); c != nil {
 		out = append(out, markdown.DiagramsIn(c.Ta.Value())...)
 	}
 	return out

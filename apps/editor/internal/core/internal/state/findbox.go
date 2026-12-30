@@ -24,17 +24,17 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	a.focus = FocusEditor
+	a.SetFocus(FocusEditor)
 	text := ""
-	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode == editkeys.Insert {
+	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode() == editkeys.Insert {
 		text = t.Buf.SelectedText()
 	}
-	a.find.Show(t.Buf, text, backward, a.editKeys.Search)
+	a.find.Show(t.Buf, text, backward, a.editKeys.Search())
 	return nil
 }
 
 // finding reports whether the find box has the keys.
-func (a *State) finding() bool { return a.find.Open && a.focus == FocusEditor }
+func (a *State) finding() bool { return a.find.Open() && a.focus == FocusEditor }
 
 // findTab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
@@ -42,7 +42,7 @@ func (a *State) finding() bool { return a.find.Open && a.focus == FocusEditor }
 // is closed, and closes it when there is no text for it (an image, no tab). What reads
 // the box together with a text gets the text here.
 func (a *State) findTab() *Tab {
-	if !a.find.Open {
+	if !a.find.Open() {
 		return nil
 	}
 	t := a.sideTab()
@@ -125,12 +125,12 @@ func (a *State) showHit(t *Tab, row int) {
 		return
 	}
 	// the view of a diff has rows of its own
-	at := dv.NewIdx
+	at := dv.NewRow(row)
 	if t.leftOf != nil {
-		at = dv.OldIdx
+		at = dv.OldRow(row)
 	}
-	if row < len(at) && away(at[row]-dv.Start(b.ScrollRow)) {
-		dv.SetTop(b, max(0, at[row]-rows/2), diffRows(rows))
+	if away(at - dv.Start(b.ScrollRow)) {
+		dv.SetTop(b, at-rows/2, diffRows(rows))
 	}
 }
 
@@ -155,30 +155,12 @@ func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
 	}
 	var s *match.Search
 	at := -1
-	if a.find.Open {
-		s, at = a.find.Search, a.find.At
+	if a.find.Open() {
+		s, at = a.find.Current()
 	} else if s = a.editKeys.Lit(t.Buf); s != nil {
 		at = s.Selected(t.Buf)
 	}
-	from, to := len(t.Buf.Lines), 0
-	for _, l := range lines {
-		if l.No >= 0 {
-			from, to = min(from, l.No), max(to, l.No+1)
-		}
-	}
-	if s == nil || from >= to {
-		return nil
-	}
-	hits := s.On(t.Buf, from, to)
-	now := match.Hit{Row: -1, Start: 0, End: 0}
-	if all := s.Hits(t.Buf); at >= 0 && at < len(all) {
-		now = all[at]
-	}
-	out := make([]view.Found, len(hits))
-	for i, h := range hits {
-		out[i] = view.Found{Row: h.Row, Cols: textline.Cols{Start: h.Start, End: h.End}, Now: h == now}
-	}
-	return out
+	return find.VisibleHits(t.Buf, s, at, lines)
 }
 
 // withoutFound is sel, the selections of a text, without the first one when it is the
@@ -221,7 +203,7 @@ func (a *State) findLists() [3][]KeyItem {
 
 // findPopup is the find box: what is typed, which match the text is at, and the keys.
 func (a *State) findPopup() (p view.Popup, ok bool) {
-	if !a.find.Open || !a.sideTab().IsText() {
+	if !a.find.Open() || !a.sideTab().IsText() {
 		return p, false
 	}
 	lists := a.findLists()
@@ -229,10 +211,10 @@ func (a *State) findPopup() (p view.Popup, ok bool) {
 	for i := range moves.Items {
 		moves.Items[i].Label = nil // the arrows say it
 	}
-	on := []bool{a.find.Case, a.find.Word, a.find.Regex}
+	on := []bool{a.find.Case(), a.find.Word(), a.find.Regex()}
 	return view.Popup{
 		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.find.Input, a.say(findLabel()))},
+		Fields: []view.Field{a.field(a.find.Input(), a.say(findLabel()))},
 		Body: []view.View{
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
 			a.toggleList(AreaFind, on, false),
@@ -247,27 +229,25 @@ func findLabel() msg.Msg { return msg.T(dict.Dict.FindLabel) }
 
 // findStatus is what the find box says about its search: "3 / 12".
 func (a *State) findStatus() style.Span {
-	s := a.find.Search
+	s := a.find.Status(a.sideTab().Buf)
 	switch {
 	case s.Err != nil:
 		return view.Say(cells.Visible(FirstLine(s.Err.Error())), style.StyleError)
-	case s.Cond.Text == "":
+	case s.Empty:
 		return view.Say("", "")
-	}
-	n := len(s.Hits(a.sideTab().Buf))
-	if n == 0 {
+	case s.Of == 0:
 		return view.Say(a.say(msg.T(dict.Dict.FindNone)), style.StyleError)
 	}
-	return view.Say(a.say(msg.T2(dict.Dict.FindCount, a.find.At+1, n)), "")
+	return view.Say(a.say(msg.T2(dict.Dict.FindCount, s.At, s.Of)), "")
 }
 
 // pressFind is a press on the item row of the list at list of the find box.
 func (a *State) pressFind(list, row int) []Effect {
 	lists := a.findLists()
-	if !a.find.Open || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
+	if !a.find.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return nil
 	}
-	a.focus = FocusEditor
+	a.SetFocus(FocusEditor)
 	key := lists[list][row].Key
 	return a.onSide(func(*Tab) []Effect {
 		if a.findTab() == nil {
@@ -287,14 +267,14 @@ const (
 
 // fitFind sizes the input of the find box, which has w cells, while it is open.
 func (a *State) fitFind(w int) {
-	if a.find.Open {
+	if a.find.Open() {
 		w -= ansi.StringWidth(a.say(findLabel())) + 1
-		a.find.Input.SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
+		a.find.Input().SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
 	}
 }
 
 // FindCaretCols is how far into the find box (its label, then what is typed) the
 // cursor is, in cells.
 func (a *State) FindCaretCols() int {
-	return ansi.StringWidth(findLabel().String()) + a.find.Input.Caret()
+	return ansi.StringWidth(findLabel().String()) + a.find.Input().Caret()
 }

@@ -89,7 +89,7 @@ function setup(
     granted?: boolean;
     askEach?: boolean;
     down?: string[];
-    close?: "closed" | "running" | "unsaved";
+    close?: "closed" | "running" | "unsaved" | "changed";
     rows?: Row[];
   } = {},
 ) {
@@ -330,6 +330,15 @@ describe("kisui workspace close", () => {
       ["close", "gcccccccccc", false],
       ["close", "gbbbbbbbbbb", "unsaved"],
     ]);
+  });
+
+  it("workspace.close：閉じている間に Tab が増えて閉じなかったら、断る", async () => {
+    const { run } = setup({ close: "changed" });
+    const e = await refusal(() =>
+      run("workspace.close", { workspace: "review", force: true }),
+    );
+    assert.equal(e.code, "busy");
+    assert.match(e.message, /added/);
   });
 
   it("プログラムが動いていれば、busy の印を付けて断る", async () => {

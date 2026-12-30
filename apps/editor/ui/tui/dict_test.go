@@ -101,12 +101,12 @@ func TestConfigReloadSwitchesLanguage(t *testing.T) {
 	write("ui-language = \"ja\"\n")
 	a := mustNew(dir, "")
 	last := func() string { return (*inside(a).Commands)[len(*inside(a).Commands)-1].Name.String() }
-	if last() != "Quit" || inside(a).Find.Input.Placeholder.String() != "Search" || dict.Current().WindowTooSmall() != "ウィンドウが小さすぎます" {
-		t.Fatalf("ja: %q %q %q", last(), inside(a).Find.Input.Placeholder.String(), dict.Current().WindowTooSmall())
+	if last() != "Quit" || inside(a).Find.Input().Placeholder.String() != "Search" || dict.Current().WindowTooSmall() != "ウィンドウが小さすぎます" {
+		t.Fatalf("ja: %q %q %q", last(), inside(a).Find.Input().Placeholder.String(), dict.Current().WindowTooSmall())
 	}
 	write("ui-language = \"en\"\n")
 	a.core.ExecCommand("config-reload")
-	if last() != "Quit" || inside(a).Find.Input.Placeholder.String() != "Search" || dict.Current().WindowTooSmall() != "The window is too small" {
-		t.Fatalf("en after reload: %q %q %q", last(), inside(a).Find.Input.Placeholder.String(), dict.Current().WindowTooSmall())
+	if last() != "Quit" || inside(a).Find.Input().Placeholder.String() != "Search" || dict.Current().WindowTooSmall() != "The window is too small" {
+		t.Fatalf("en after reload: %q %q %q", last(), inside(a).Find.Input().Placeholder.String(), dict.Current().WindowTooSmall())
 	}
 }

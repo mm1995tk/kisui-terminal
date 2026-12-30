@@ -76,8 +76,8 @@ func (s *State) Bind(k config.Keys, isLeaf func(name string) bool) (warnings []m
 // leader and command line, and ctrl chords. Anything else would edit a buffer
 // that is not visible.
 func (s *State) WithoutText(key string) bool {
-	if s.Pending != "" {
-		return s.Pending == "g"
+	if s.pending != "" {
+		return s.pending == "g"
 	}
 	if bd, ok := s.keymap.normal[key]; ok && bd.isLeaf() {
 		return true // the leaf checks its own conditions, so a hidden buffer is not edited
@@ -116,10 +116,10 @@ func (s *State) run(bd binding, on Shown, ext bool, count int, hadCount bool) []
 	} else {
 		outs = cmd.run(s, &c)
 	}
-	if picks(bd.name) || s.Mode == Select {
+	if picks(bd.name) || s.mode == Select {
 		s.Pick(on.Buf)
 	}
-	if insertCommands[bd.name] && s.Mode == Insert && s.dot.play == nil {
+	if insertCommands[bd.name] && s.mode == Insert && s.dot.play == nil {
 		rec := insertRecord{bd: bd, count: count, hadCount: hadCount, steps: nil}
 		s.dot.rec = &rec
 	}

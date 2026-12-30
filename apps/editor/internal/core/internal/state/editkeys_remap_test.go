@@ -18,8 +18,8 @@ func TestEditKeysRemap(t *testing.T) {
 		Select: nil,
 	}
 	a.loadKeymap()
-	if !a.status.Err || a.status.Msg.IsZero() {
-		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg)
+	if !a.status.Bad() || a.status.Msg().IsZero() {
+		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
 	b := a.CurText().Buf
 	pressKeys(a, "h")
@@ -32,11 +32,11 @@ func TestEditKeysRemap(t *testing.T) {
 	}
 	pressKeys(a, "q") // unknown command: the key stays unbound
 	pressKeys(a, "i")
-	if a.editKeys.Mode != editkeys.Insert {
+	if a.editKeys.Mode() != editkeys.Insert {
 		t.Fatal("i should enter insert mode")
 	}
 	a.Update(altKey("j"))
-	if a.editKeys.Mode != editkeys.Normal {
+	if a.editKeys.Mode() != editkeys.Normal {
 		t.Fatal("A-j in insert mode should return to normal mode")
 	}
 }
@@ -45,13 +45,13 @@ func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
-	if a.editKeys.Mode != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
+	if a.editKeys.Mode() != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
 	pressKeys(a, "o", "f", "o", "o", "esc")
 	pressKeys(a, "j", "j", ".")
-	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.editKeys.Mode != editkeys.Normal {
-		t.Fatalf("o foo then . : %q mode %v", got, a.editKeys.Mode)
+	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("o foo then . : %q mode %v", got, a.editKeys.Mode())
 	}
 }
 
@@ -103,11 +103,11 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	if a.status.Err {
-		t.Fatalf("keymap: %v", a.status.Msg)
+	if a.status.Bad() {
+		t.Fatalf("keymap: %v", a.status.Msg())
 	}
 	a.Update(altKey("f"))
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("alt+f = file_picker should open Quick Open")
 	}
 }
@@ -115,7 +115,7 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 func TestHoverIsACommand(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "K")
-	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) {
 		t.Fatalf("K: %+v", a.status)
 	}
 }
@@ -128,11 +128,11 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a.loadKeymap()
 	a.CurText().Md.Mode = markdown.PreviewFull
 	a.Update(altKey("r"))
-	if a.pal.Open {
+	if a.pal.Open() {
 		t.Fatal("rename_symbol should not run over the full preview")
 	}
 	a.Update(altKey("f"))
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("file_picker should open Quick Open over the full preview")
 	}
 }
@@ -148,7 +148,7 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
 	}
 	a.Update(altKey("k"))
-	if !dicttest.Is(a.status.Msg, dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask
+	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask
 		t.Fatalf("A-k: %+v", a.status)
 	}
 }

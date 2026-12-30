@@ -19,7 +19,7 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 	t.Run("insert mode keeps editor focus", func(t *testing.T) {
 		a := newTestApp(t, "hello")
 		*inside(a).Focus = core.FocusEditor
-		inside(a).EditKeys.Mode = core.ModeInsert
+		inside(a).EditKeys.StartInsert()
 		a.Update(ctrlSpace)
 		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
 			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)
@@ -29,7 +29,7 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 	t.Run("normal mode does not toggle the terminal", func(t *testing.T) {
 		a := newTestApp(t, "hello")
 		*inside(a).Focus = core.FocusEditor
-		inside(a).EditKeys.Mode = core.ModeNormal
+		inside(a).EditKeys.BackToNormal()
 		a.Update(ctrlSpace)
 		if a.areas.showTerm || *inside(a).Focus != core.FocusEditor {
 			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, *inside(a).Focus)

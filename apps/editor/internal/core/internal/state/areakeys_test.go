@@ -7,7 +7,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -119,9 +118,9 @@ func TestFileTreeKeyHelp(t *testing.T) {
 	}
 	// a key not in the table does nothing
 	a.SetFocus(FocusExplorer)
-	sel := a.explorer.Sel
+	sel := a.explorer.Sel()
 	for _, k := range []string{"z", "Z", "1", "x"} {
-		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel != sel {
+		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel() != sel {
 			t.Errorf("%s: not in the table but did something", k)
 		}
 	}
@@ -172,15 +171,9 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	th := &thread
 	a.review.Threads = []*prdata.Thread{th}
-	prCard := review.Card{
-		Thread:    th,
-		Path:      "a.txt",
-		ByPointer: false,
-		OnMark:    false,
-	}
-	a.review.Card = &prCard
+	a.review.OpenCard(th, "a.txt")
 	checkHelp(t, a, AreaCard)
-	if a.review.Card == nil {
+	if a.review.Card() == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) msg.Msg {
@@ -206,8 +199,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.review.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.review.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
+	if a.review.Card() != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.review.Card() != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
 	}
 }
 
@@ -228,7 +221,7 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	if helpKeys(a) != nil || !a.editKeys.InSpaceTree() {
 		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.editKeys.InSpaceTree())
 	}
-	a.editKeys.Pending = ""
+	a.editKeys.LeaveSpace()
 }
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.
@@ -256,7 +249,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
 		t.Errorf("no hits: %v", got)
 	}
-	a.search.Res.Hits = []*search.Hit{{
+	a.search.Res().Hits = []*search.Hit{{
 		Path:  "a.txt",
 		Spans: [][2]int{{0, 1}},
 		Row:   0,
@@ -270,8 +263,8 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	}
 	// ? is typed into the field, not a list
 	a.HandleSearchKey(textKey("?"))
-	if a.search.In[search.FQuery].Value() != "?" || a.keyHelp != AreaNone {
-		t.Errorf("? in the search window: field %q, list %d", a.search.In[search.FQuery].Value(), a.keyHelp)
+	if a.search.In(search.FQuery).Value() != "?" || a.keyHelp != AreaNone {
+		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.keyHelp)
 	}
 }
 

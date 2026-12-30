@@ -16,22 +16,22 @@ func TestThemeCommand(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 
 	a.ExecCommand("theme light")
-	if theme.Current() != &theme.LightPlus || a.status.Err || a.status.Msg.String() != dict.Current().ExThemeIs("light-plus") {
-		t.Errorf("theme %s, status %q (error %v)", theme.Current().Name, a.status.Msg.String(), a.status.Err)
+	if theme.Current() != &theme.LightPlus || a.status.Bad() || a.status.Msg().String() != dict.Current().ExThemeIs("light-plus") {
+		t.Errorf("theme %s, status %q (error %v)", theme.Current().Name, a.status.Msg().String(), a.status.Bad())
 	}
 	gen := theme.Gen()
 	a.ExecCommand("theme nope")
-	if theme.Current() != &theme.LightPlus || theme.Gen() != gen || !a.status.Err {
-		t.Errorf("an unknown name: theme %s, status %q", theme.Current().Name, a.status.Msg.String())
+	if theme.Current() != &theme.LightPlus || theme.Gen() != gen || !a.status.Bad() {
+		t.Errorf("an unknown name: theme %s, status %q", theme.Current().Name, a.status.Msg().String())
 	}
 
 	a.ExecCommand("theme")
 	names := theme.Names()
-	if !a.pal.Open || len(a.pal.Rows) != len(names) {
-		t.Fatalf("the list of themes: open %v, %d items", a.pal.Open, len(a.pal.Rows))
+	if !a.pal.Open() || len(a.pal.Rows()) != len(names) {
+		t.Fatalf("the list of themes: open %v, %d items", a.pal.Open(), len(a.pal.Rows()))
 	}
 	a.pal.OnPick(slices.Index(names, "dark-plus"))
-	if theme.Current() != &theme.DarkPlus || a.status.Msg.String() != dict.Current().ExThemeIs("dark-plus") {
-		t.Errorf("picked dark-plus: theme %s, status %q", theme.Current().Name, a.status.Msg.String())
+	if theme.Current() != &theme.DarkPlus || a.status.Msg().String() != dict.Current().ExThemeIs("dark-plus") {
+		t.Errorf("picked dark-plus: theme %s, status %q", theme.Current().Name, a.status.Msg().String())
 	}
 }

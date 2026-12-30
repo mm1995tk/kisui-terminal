@@ -130,15 +130,15 @@ func init() {
 		return nil
 	}, "alt+;")
 	def("select_mode", false, func(s *State, c *ctx) []Outcome {
-		if s.Mode == Select {
-			s.Mode = Normal
+		if s.mode == Select {
+			s.mode = Normal
 		} else {
-			s.Mode = Select
+			s.mode = Select
 		}
 		return nil
 	}, "v")
 	def("normal_mode", true, func(s *State, c *ctx) []Outcome {
-		s.Mode = Normal
+		s.mode = Normal
 		c.Buf.ClearSelection()
 		return []Outcome{EndCompletion{}}
 	}, "esc")
@@ -155,7 +155,7 @@ func init() {
 				text = strings.TrimPrefix(text, "\n") + "\n"
 				from = buffer.Pos{Row: from.Row + 1, Col: 0}
 			}
-			s.Mode = Normal
+			s.mode = Normal
 			if yank {
 				return s.take(text, from)
 			}
@@ -184,12 +184,12 @@ func init() {
 		text := c.Buf.TextRange(from, to)
 		return append(s.take(text, from), said(msg.T1(dict.Dict.EditingYanked, len([]rune(text))))...)
 	}, "y")
-	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, true) }, "p")
-	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.Register, false) }, "P")
+	edit("paste_after", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.register, true) }, "p")
+	edit("paste_before", true, func(s *State, c *ctx) []Outcome { return Put(c.Buf, s.register, false) }, "P")
 	edit("replace_with_yanked", true, func(s *State, c *ctx) []Outcome {
 		if from, to, ok := c.Buf.Selection(); ok {
 			c.Buf.DeleteRange(from, to)
-			c.Buf.InsertBlock(s.Register)
+			c.Buf.InsertBlock(s.register)
 		}
 		return nil
 	}, "R")
@@ -207,7 +207,7 @@ func init() {
 		if _, e, ok := b.Selection(); ok {
 			b.Cur = e
 		} else if b.Cur.Col < len(b.Lines[b.Cur.Row]) {
-			b.Cur.Col++
+			b.Cur.Col = buffer.NextCol(b.Lines[b.Cur.Row], b.Cur.Col)
 		}
 		b.ClearSelection()
 		return s.enterInsert()

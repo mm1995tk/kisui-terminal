@@ -127,7 +127,7 @@ func TestGitDiffCommand(t *testing.T) {
 		t.Error("off")
 	}
 	a.ExecCommand("gitdiff bogus")
-	if !a.status.Err {
+	if !a.status.Bad() {
 		t.Error("bogus accepted")
 	}
 }
@@ -172,7 +172,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.gd.Base != gitdiff.BaseHead || a.pal.Open {
+	}); cmd == nil || a.gd.Base != gitdiff.BaseHead || a.pal.Open() {
 		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.gd.Base)
 	}
 	// one: it is looked up at once, without a list
@@ -192,8 +192,8 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Err:   nil,
 		Right: "",
 		Quiet: false,
-	}); cmd == nil || a.pal.Open || a.gd.PrSeq == seq {
-		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open)
+	}); cmd == nil || a.pal.Open() || a.gd.PrSeq == seq {
+		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open())
 	}
 	// several: a list of just those
 	a.HandleEvent(branchPRsMsg{
@@ -221,8 +221,8 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		Right: "",
 		Quiet: false,
 	})
-	if !a.pal.Open || len(a.pal.Rows) != 2 {
-		t.Errorf("two PRs: open=%v items=%d", a.pal.Open, len(a.pal.Rows))
+	if !a.pal.Open() || len(a.pal.Rows()) != 2 {
+		t.Errorf("two PRs: open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
 	}
 	a.pal.Close()
 	// an answer for an older lookup is dropped
@@ -416,8 +416,8 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 		Num:     3,
 		Refresh: true,
 		Right:   "",
-	}.Found(nil, errString("gh: offline")))); cmd == nil || a.gd.Gen == gen || !a.status.Err {
-		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.gd.Gen, a.status.Err)
+	}.Found(nil, errString("gh: offline")))); cmd == nil || a.gd.Gen == gen || !a.status.Bad() {
+		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.gd.Gen, a.status.Bad())
 	}
 }
 

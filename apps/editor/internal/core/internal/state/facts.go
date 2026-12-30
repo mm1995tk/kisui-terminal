@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -76,36 +77,36 @@ func (a *State) PreviewImage(blob string) *picture.View { return a.previews.Imag
 func (a *State) CmdlineOpen() bool { return a.cmd.Open }
 
 // FindOpen reports whether the find box is open.
-func (a *State) FindOpen() bool { return a.find.Open }
+func (a *State) FindOpen() bool { return a.find.Open() }
 
 // SearchOpen reports whether the project search is open.
-func (a *State) SearchOpen() bool { return a.search.Open }
+func (a *State) SearchOpen() bool { return a.search.Open() }
 
 // PaletteOpen reports whether the palette is open.
-func (a *State) PaletteOpen() bool { return a.pal.Open }
+func (a *State) PaletteOpen() bool { return a.pal.Open() }
 
 // PaletteCaretCols is how many columns of the palette's input are before its cursor.
 func (a *State) PaletteCaretCols() int { return a.pal.CaretCols() }
 
 // ComposerCaret is the cell of the cursor in the comment editor, which is open
 // (Composing); ok is false when it is out of view.
-func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer.Ta.CursorCell() }
+func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer().Ta.CursorCell() }
 
 // TreeCursor is the selected row of the file tree, counted from the first of the
 // rows in view, and how many levels down its name is. ok is false when it is out
 // of view.
 func (a *State) TreeCursor(rows int) (row, depth int, ok bool) {
 	e := a.explorer
-	if e.Sel < e.Scroll || e.Sel >= min(len(e.Flat), e.Scroll+rows) {
+	if e.Sel() < e.Scroll() || e.Sel() >= min(len(e.Flat()), e.Scroll()+rows) {
 		return 0, 0, false
 	}
-	return e.Sel - e.Scroll, e.Flat[e.Sel].Depth(), true
+	return e.Sel() - e.Scroll(), e.Flat()[e.Sel()].Depth(), true
 }
 
 // ---- the hover popup and the review card ----
 
 // Card is the open review card, nil when there is none.
-func (a *State) Card() *review.Card { return a.review.Card }
+func (a *State) Card() *review.Card { return a.review.Card() }
 
 // HoverOpen reports whether the hover popup is open.
 func (a *State) HoverOpen() bool { return a.lspUI.Hover.Open() }
@@ -155,7 +156,7 @@ type Parts struct {
 	Agent     *agent.State
 	Proposals *proposal.State
 	Review    *review.State
-	Status    *StatusMsg
+	Status    *statusline.State
 	Follow    *bool
 	LineFlip  *bool
 	Commands  *[]Command

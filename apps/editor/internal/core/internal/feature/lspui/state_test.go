@@ -82,7 +82,7 @@ func TestCompletionReplyIsDroppedWhenTheCursorLeft(t *testing.T) {
 	} {
 		s := NewState()
 		take(&s)
-		if s.Comp != nil {
+		if s.comp != nil {
 			t.Errorf("%s: the list opened", name)
 		}
 	}
@@ -92,44 +92,44 @@ func TestCompletionFollowsTyping(t *testing.T) {
 	b := typing("a")
 	s := completing(t, b, item("abc"), item("axy"))
 	b.Insert("b")
-	if !s.CompletionTyped('b') || len(s.Comp.Items) != 1 || s.Comp.Items[0].Label != "abc" {
-		t.Fatalf("after b: %+v", s.Comp)
+	if !s.CompletionTyped('b') || len(s.comp.Items) != 1 || s.comp.Items[0].Label != "abc" {
+		t.Fatalf("after b: %+v", s.comp)
 	}
 	b.Backspace()
 	s.CompletionErased()
-	if s.Comp == nil || len(s.Comp.Items) != 2 {
-		t.Fatalf("after the erase: %+v", s.Comp)
+	if s.comp == nil || len(s.comp.Items) != 2 {
+		t.Fatalf("after the erase: %+v", s.comp)
 	}
 	b.Insert("z")
-	if !s.CompletionTyped('z') || s.Comp != nil {
-		t.Fatalf("nothing matches: %+v", s.Comp)
+	if !s.CompletionTyped('z') || s.comp != nil {
+		t.Fatalf("nothing matches: %+v", s.comp)
 	}
 
 	b = typing("x a")
 	s = completing(t, b, item("abc"))
 	b.Backspace()
 	b.Backspace()
-	if s.CompletionErased(); s.Comp != nil {
-		t.Fatalf("erased past the start of the word: %+v", s.Comp)
+	if s.CompletionErased(); s.comp != nil {
+		t.Fatalf("erased past the start of the word: %+v", s.comp)
 	}
 	s.CompletionErased() // no list: nothing to do
 
 	b = typing("a")
 	s = completing(t, b, item("abc"))
 	b.Insert("(")
-	if s.CompletionTyped('(') || s.Comp != nil {
-		t.Fatalf("a rune that ends the word: %+v", s.Comp)
+	if s.CompletionTyped('(') || s.comp != nil {
+		t.Fatalf("a rune that ends the word: %+v", s.comp)
 	}
 }
 
 func TestAcceptCompletion(t *testing.T) {
 	b := typing("x := fo")
 	s := completing(t, b, item("foo"), item("fop"))
-	s.Comp.Move(-1) // around the end
+	s.comp.move(-1) // around the end
 	outs := s.AcceptCompletion()
 	want := Insert{Start: buffer.Pos{Row: 0, Col: 5}, Text: "fop", Snippet: false}
-	if len(outs) != 1 || outs[0] != want || s.Comp != nil {
-		t.Fatalf("accepted %#v, list %+v", outs, s.Comp)
+	if len(outs) != 1 || outs[0] != want || s.comp != nil {
+		t.Fatalf("accepted %#v, list %+v", outs, s.comp)
 	}
 	if outs := s.AcceptCompletion(); outs != nil {
 		t.Errorf("no list: %#v", outs)
@@ -224,7 +224,7 @@ func TestCompletionInView(t *testing.T) {
 	for i := range items {
 		items[i] = item("a" + string(rune('a'+i%26)))
 	}
-	c := completing(t, typing("a"), items...).Comp
+	c := completing(t, typing("a"), items...).comp
 	for _, w := range []struct{ sel, room, top, rows int }{
 		{sel: 0, room: 40, top: 0, rows: maxShown},
 		{sel: 29, room: 40, top: 30 - maxShown, rows: maxShown},
@@ -377,5 +377,109 @@ func TestHoverAskedAtAPlaceTheCursorLeft(t *testing.T) {
 				t.Errorf("said %#v, open %v, want open %v", outs, hp.Open(), c.open)
 			}
 		})
+	}
+}
+
+func TestKeysOfTheCompletionList(t *testing.T) {
+	for _, c := range []struct {
+		keys    []string
+		handled bool // the last of keys
+		open    bool // the list after them
+		want    string
+	}{
+		{keys: []string{"down"}, handled: true, open: true, want: ""},
+		{keys: []string{"tab"}, handled: true, open: false, want: "aa"},
+		{keys: []string{"ctrl+j", "enter"}, handled: true, open: false, want: "ab"},
+		{keys: []string{"down", "down", "enter"}, handled: true, open: false, want: "aa"},
+		{keys: []string{"up", "enter"}, handled: true, open: false, want: "ab"},
+		{keys: []string{"down", "ctrl+k", "enter"}, handled: true, open: false, want: "aa"},
+		{keys: []string{"shift+tab", "enter"}, handled: true, open: false, want: "ab"},
+		{keys: []string{"esc"}, handled: false, open: false, want: ""},
+		{keys: []string{"left"}, handled: false, open: true, want: ""},
+	} {
+		b := typing("a")
+		s := completing(t, b, item("aa"), item("ab"))
+		var outs []Outcome
+		var handled bool
+		for _, k := range c.keys {
+			outs, handled = s.CompletionKey(k, b)
+		}
+		got := ""
+		if len(outs) == 1 {
+			got = outs[0].(Insert).Text
+		}
+		if handled != c.handled || s.CompletionOpen() != c.open || got != c.want {
+			t.Errorf("%v: handled %v, open %v, inserts %q", c.keys, handled, s.CompletionOpen(), got)
+		}
+	}
+}
+
+// A list that was asked for in another file, or whose word the cursor has left, takes
+// no key and no press, and inserts nothing in what is shown.
+func TestCompletionListOfAnotherPlace(t *testing.T) {
+	for what, shown := range map[string]func(b *buffer.Buffer) *buffer.Buffer{
+		"another file": func(*buffer.Buffer) *buffer.Buffer { return typing("a") },
+		"no file":      func(*buffer.Buffer) *buffer.Buffer { return nil },
+		"another line": func(b *buffer.Buffer) *buffer.Buffer { b.Insert("\n"); return b },
+	} {
+		b := typing("a")
+		s := completing(t, b, item("aa"), item("ab"))
+		now := shown(b)
+		if outs := s.PickCompletion(1, now); outs != nil || !s.CompletionOpen() {
+			t.Errorf("%s: a press gives %#v, open %v", what, outs, s.CompletionOpen())
+		}
+		if outs, handled := s.CompletionKey("enter", now); outs != nil || handled || s.CompletionOpen() {
+			t.Errorf("%s: Enter gives %#v, handled %v, open %v", what, outs, handled, s.CompletionOpen())
+		}
+	}
+	if outs, handled := closed().CompletionKey("enter", typing("a")); outs != nil || handled {
+		t.Errorf("no list: %#v, handled %v", outs, handled)
+	}
+}
+
+func TestPickCompletion(t *testing.T) {
+	b := typing("a")
+	s := completing(t, b, item("aa"), item("ab"))
+	for _, i := range []int{-1, 2} {
+		if outs := s.PickCompletion(i, b); outs != nil || !s.CompletionOpen() {
+			t.Errorf("no candidate %d: %#v, open %v", i, outs, s.CompletionOpen())
+		}
+	}
+	if outs := s.PickCompletion(1, b); len(outs) != 1 || outs[0].(Insert).Text != "ab" || s.CompletionOpen() {
+		t.Errorf("the second: %#v, open %v", outs, s.CompletionOpen())
+	}
+}
+
+func TestKeysOfTheHover(t *testing.T) {
+	const text = "```go\nfunc f()\n```\n\n---\n\ndocs"
+	for _, c := range []struct {
+		key           string
+		handled, open bool
+		scroll, focus int
+		zoomed        bool
+		outs          int
+	}{
+		{key: "ctrl+d", handled: true, open: true, scroll: 7, focus: 0, zoomed: false, outs: 0},
+		{key: "pgup", handled: true, open: true, scroll: 0, focus: 0, zoomed: false, outs: 0},
+		{key: "tab", handled: true, open: true, scroll: 2, focus: 1, zoomed: false, outs: 0},
+		{key: "z", handled: true, open: true, scroll: 2, focus: 0, zoomed: true, outs: 0},
+		{key: "y", handled: true, open: true, scroll: 2, focus: 0, zoomed: false, outs: 2},
+		{key: "esc", handled: true, open: false, scroll: 2, focus: 0, zoomed: false, outs: 0},
+		{key: "j", handled: false, open: false, scroll: 2, focus: 0, zoomed: false, outs: 0},
+	} {
+		hp := newHoverPopup()
+		hp.Show(text, nil)
+		hp.ScrollBy(2)
+		outs, handled := hp.Key(c.key)
+		if handled != c.handled || hp.Open() != c.open || len(outs) != c.outs {
+			t.Errorf("%s: handled %v, open %v, %#v", c.key, handled, hp.Open(), outs)
+		}
+		if hp.Scroll != c.scroll || hp.Focus() != c.focus || hp.Zoomed() != c.zoomed {
+			t.Errorf("%s: scrolled to %d, section %d, zoomed %v", c.key, hp.Scroll, hp.Focus(), hp.Zoomed())
+		}
+	}
+	hp := newHoverPopup()
+	if outs, handled := hp.Key("esc"); outs != nil || handled {
+		t.Errorf("closed: %#v, handled %v", outs, handled)
 	}
 }

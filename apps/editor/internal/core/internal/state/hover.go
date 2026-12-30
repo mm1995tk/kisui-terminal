@@ -29,12 +29,9 @@ func (a *State) hover(t *Tab) []Effect {
 	})
 }
 
-// hoverBlocked reports whether something that owns the keys is open (palette,
-// project search, context menu, command line, find box, resize mode, agent proposal), so
-// a popup must not appear over it.
-func (a *State) hoverBlocked() bool {
-	return a.agent.Context != nil || a.overlayOpen() || a.cmd.Open || a.finding() || a.InResizeMode() || a.proposals.Len() > 0 || a.review.Composer != nil || a.yesNo() != nil
-}
+// hoverBlocked reports whether something that owns the keys is open, so a popup must
+// not appear over it.
+func (a *State) hoverBlocked() bool { return a.leaving != nil || a.takerInside() != takerNone }
 
 // DragHover is the pointer, whose press began on the text of the hover popup
 // (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
@@ -79,17 +76,6 @@ func (a *State) HoverDwell(msg HoverDwell) []Effect {
 	}}}
 }
 
-// hoverScrollKey maps a key to a hover scroll amount (0 = not a scroll key).
-func hoverScrollKey(key string) int {
-	switch key {
-	case "ctrl+d", "pgdown":
-		return 5
-	case "ctrl+u", "pgup":
-		return -5
-	}
-	return 0
-}
-
 // hoverCopiedFor is how long a section's copy icon shows that it was copied.
 const hoverCopiedFor = titleCopiedFor
 
@@ -102,9 +88,6 @@ func (HoverCopiedFade) isEvent() {}
 // copyHoverSection copies section i of the hover popup (the copy icon of a
 // heading copies its section). Its icon shows the copy for a moment.
 func (a *State) copyHoverSection(i int) []Effect { return a.lspDid(a.lspUI.Hover.Copy(i)) }
-
-// CopyHover copies the current section of the popup (y).
-func (a *State) CopyHover() []Effect { return a.copyHoverSection(a.lspUI.Hover.Focus()) }
 
 // openHoverLink opens a link of the popup that was clicked.
 func (a *State) openHoverLink(url string) { a.openURL(url) }

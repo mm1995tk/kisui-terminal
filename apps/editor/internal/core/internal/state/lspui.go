@@ -107,7 +107,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 				return nil
 			})...)
 		case lspui.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -427,9 +427,9 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 	case locationsMsg:
 		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
-		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert)
+		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert)
 	case signatureMsg:
-		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert))
+		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
@@ -451,7 +451,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 			in.tab.Buf.ApplyEdits(lspdata.EditsIn(in.tab.Buf, in.edits))
 		}
 		if in.save {
-			return a.saveTab(in.tab)
+			return shown(a.saveTab(in.tab))
 		}
 		a.status.Info(msg.T(dict.Dict.Formatted))
 	case lspErrMsg:

@@ -57,7 +57,7 @@ func TestRowsOfAView(t *testing.T) {
 	}
 
 	build(dv, holding("a", "B", "c", "d", "x", "e", ""), true) // b rewritten, x added
-	if dv.Rows[1].Hunk != HunkMod || dv.Rows[dv.NewIdx[4]].Hunk != HunkAdd {
+	if dv.Rows[1].Hunk != HunkMod || dv.Rows[dv.NewRow(4)].Hunk != HunkAdd {
 		t.Errorf("a line rewritten and one added: rows = %v", dv.Rows)
 	}
 }
@@ -172,12 +172,12 @@ func TestRowLines(t *testing.T) {
 		left  bool
 		lines []prline.Range
 	}{
-		{row: dv.NewIdx[8], left: false, lines: []prline.Range{head(9)}}, // lineg: head line 9, base line 7
-		{row: dv.NewIdx[8], left: true, lines: []prline.Range{base(7)}},
-		{row: dv.OldIdx[9], left: true, lines: []prline.Range{base(10)}}, // linej, changed
-		{row: dv.OldIdx[9], left: false, lines: []prline.Range{head(12)}},
-		{row: dv.NewIdx[4], left: false, lines: []prline.Range{head(5)}}, // new1: the base has no line there
-		{row: dv.NewIdx[4], left: true, lines: nil},
+		{row: dv.NewRow(8), left: false, lines: []prline.Range{head(9)}}, // lineg: head line 9, base line 7
+		{row: dv.NewRow(8), left: true, lines: []prline.Range{base(7)}},
+		{row: dv.OldRow(9), left: true, lines: []prline.Range{base(10)}}, // linej, changed
+		{row: dv.OldRow(9), left: false, lines: []prline.Range{head(12)}},
+		{row: dv.NewRow(4), left: false, lines: []prline.Range{head(5)}}, // new1: the base has no line there
+		{row: dv.NewRow(4), left: true, lines: nil},
 		{row: -1, left: false, lines: nil},
 		{row: len(dv.Rows), left: true, lines: nil},
 	} {
@@ -193,16 +193,16 @@ func TestRowLines(t *testing.T) {
 		left  bool
 		lines []prline.Range
 	}{
-		{row: dv.OldIdx[9], left: false, lines: []prline.Range{base(10)}},
-		{row: dv.NewIdx[11], left: false, lines: []prline.Range{head(12)}},
-		{row: dv.NewIdx[8], left: false, lines: []prline.Range{head(9), base(7)}},
-		{row: dv.NewIdx[8], left: true, lines: nil}, // there is no pane of the base
+		{row: dv.OldRow(9), left: false, lines: []prline.Range{base(10)}},
+		{row: dv.NewRow(11), left: false, lines: []prline.Range{head(12)}},
+		{row: dv.NewRow(8), left: false, lines: []prline.Range{head(9), base(7)}},
+		{row: dv.NewRow(8), left: true, lines: nil}, // there is no pane of the base
 	} {
 		if got := dv.RowLines(c.row, c.left); !slices.Equal(got, c.lines) {
 			t.Errorf("unified, row %d, left=%v: %v, want %v", c.row, c.left, got, c.lines)
 		}
 	}
-	if dv.OldIdx[9] == dv.NewIdx[11] {
+	if dv.OldRow(9) == dv.NewRow(11) {
 		t.Error("the deleted and the added line share a row in a unified diff")
 	}
 }

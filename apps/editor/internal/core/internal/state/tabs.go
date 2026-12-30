@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -33,7 +32,7 @@ func (a *State) CurText() *Tab {
 func (a *State) addTab(t *Tab) {
 	a.tabs.Add(t)
 	a.follow = true
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
@@ -158,13 +157,13 @@ func (a *State) closeTab(t *Tab) []Effect {
 	}
 	a.release(t)
 	a.tabs.Close(t)
-	a.lspUI.Comp = nil
-	a.editKeys.Mode = editkeys.Normal
+	a.CloseCompletion()
+	a.editKeys.BackToNormal()
 	if a.single {
 		return a.Quit()
 	}
 	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.focus = FocusExplorer
+		a.SetFocus(FocusExplorer)
 	}
 	return nil
 }
@@ -188,10 +187,10 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 	for _, t := range a.tabs.CloseAllBut(keep) {
 		a.release(t)
 	}
-	a.lspUI.Comp = nil
-	a.editKeys.Mode = editkeys.Normal
+	a.CloseCompletion()
+	a.editKeys.BackToNormal()
 	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.focus = FocusExplorer
+		a.SetFocus(FocusExplorer)
 	}
 	return nil
 }

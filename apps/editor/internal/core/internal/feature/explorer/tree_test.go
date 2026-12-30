@@ -78,19 +78,19 @@ func TestNodeLessDirsFirstDotFirst(t *testing.T) {
 func TestOpenAndPeek(t *testing.T) {
 	tree, root := treeWith(t)
 	same(t, tree.OpenSelected())
-	if len(tree.Flat) != 3 {
+	if len(tree.flat) != 3 {
 		t.Fatalf("Enter did not open the folder: %v", names(tree))
 	}
 	same(t, tree.PeekSelected()) // expands only: an open folder stays open
-	if len(tree.Flat) != 3 {
+	if len(tree.flat) != 3 {
 		t.Fatalf("l closed the folder: %v", names(tree))
 	}
 	same(t, tree.OpenSelected())
-	if len(tree.Flat) != 2 {
+	if len(tree.flat) != 2 {
 		t.Fatalf("Enter did not close the folder: %v", names(tree))
 	}
 	same(t, tree.PeekSelected())
-	if len(tree.Flat) != 3 {
+	if len(tree.flat) != 3 {
 		t.Fatalf("l did not open the folder: %v", names(tree))
 	}
 	tree.Down(1)
@@ -100,8 +100,8 @@ func TestOpenAndPeek(t *testing.T) {
 	same(t, outs, Open{Path: in, clicked: false})
 	same(t, tree.NotOpened(outs[0].(Open)))
 	tree.CollapseOrParent()
-	if tree.Sel != 0 {
-		t.Errorf("h went to row %d", tree.Sel)
+	if tree.sel != 0 {
+		t.Errorf("h went to row %d", tree.sel)
 	}
 }
 
@@ -111,23 +111,23 @@ func TestClick(t *testing.T) {
 	tree, root := treeWith(t)
 	top := filepath.Join(root, "top.txt")
 	same(t, tree.Click(1, false), Peek{Path: top}, Focus{})
-	if tree.Sel != 1 {
-		t.Errorf("the cursor is on row %d", tree.Sel)
+	if tree.sel != 1 {
+		t.Errorf("the cursor is on row %d", tree.sel)
 	}
 	outs := tree.Click(1, true)
 	same(t, outs, Open{Path: top, clicked: true})
 	same(t, tree.NotOpened(outs[0].(Open)), Focus{})
 	for _, y := range []int{-1, 2} {
 		same(t, tree.Click(y, false), Focus{})
-		if tree.Sel != 1 {
+		if tree.sel != 1 {
 			t.Errorf("a press on row %d moved the cursor", y)
 		}
 	}
 	same(t, tree.Click(0, false), Focus{})
-	if len(tree.Flat) != 3 {
+	if len(tree.flat) != 3 {
 		t.Errorf("the folder did not open: %v", names(tree))
 	}
-	tree.Scroll = 1
+	tree.scroll = 1
 	same(t, tree.Click(1, false), Peek{Path: top}, Focus{})
 }
 
@@ -153,12 +153,12 @@ func TestCursorAndWheel(t *testing.T) {
 		{do: func() { tree.Wheel(9, 2) }, want: 3},  // rows 3 and 4
 		{do: func() { tree.Wheel(-9, 2) }, want: 1}, // rows 0 and 1
 	} {
-		if c.do(); tree.Sel != c.want {
-			t.Errorf("step %d: row %d, want %d", i, tree.Sel, c.want)
+		if c.do(); tree.sel != c.want {
+			t.Errorf("step %d: row %d, want %d", i, tree.sel, c.want)
 		}
 	}
-	if tree.Scroll != 0 {
-		t.Errorf("scroll = %d", tree.Scroll)
+	if tree.scroll != 0 {
+		t.Errorf("scroll = %d", tree.scroll)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestTick(t *testing.T) {
 	reloaded := func() bool {
 		t.Helper()
 		f := filepath.Join(root, "zz.txt")
-		seen := tree.Flat[len(tree.Flat)-1].Name == "zz.txt"
+		seen := tree.flat[len(tree.flat)-1].Name == "zz.txt"
 		if exists(f) == seen { // what the tree shows is up to date: change it
 			if seen {
 				os.Remove(f)
@@ -205,7 +205,7 @@ func TestTick(t *testing.T) {
 func TestUnread(t *testing.T) {
 	_, root := treeWith(t)
 	tree := Unread(root)
-	if len(tree.Flat) != 0 || tree.Selected() != nil || tree.TargetDir() != root || tree.RootName() != filepath.Base(root) {
+	if len(tree.flat) != 0 || tree.Selected() != nil || tree.TargetDir() != root || tree.RootName() != filepath.Base(root) {
 		t.Errorf("rows = %v, target = %s", names(tree), tree.TargetDir())
 	}
 }

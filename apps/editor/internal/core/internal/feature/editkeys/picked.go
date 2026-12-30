@@ -20,7 +20,7 @@ func (s *State) Pick(b *buffer.Buffer) {
 // Picked is the selection of b, when it is one the person made.
 func (s *State) Picked(b *buffer.Buffer) (from, to buffer.Pos, ok bool) {
 	from, to, ok = b.Selection()
-	return from, to, ok && (s.Mode != Normal || s.picked == picked{from: from, to: to})
+	return from, to, ok && (s.mode != Normal || s.picked == picked{from: from, to: to})
 }
 
 // picks reports whether the command called name selects, and does nothing else.

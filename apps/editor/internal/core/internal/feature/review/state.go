@@ -22,8 +22,8 @@ type State struct {
 	Seq     int              // bumped on every load; older answers are dropped
 	leaving []*prdata.Thread // of Pending, those given up when a switch to another pull request started (Leave)
 
-	Card     *Card     // the thread shown like a hover; nil = none
-	Composer *Composer // the editor of a comment; nil = none
+	card     *Card     // the thread shown like a hover; nil = none
+	composer *Composer // the editor of a comment; nil = none
 }
 
 // newState is the review of pull request num, which is pr, with nothing read.
@@ -42,8 +42,8 @@ func newState(num int, pr *prdata.Info) State {
 		},
 		Seq:      0,
 		leaving:  nil,
-		Card:     nil,
-		Composer: nil,
+		card:     nil,
+		composer: nil,
 	}
 }
 
@@ -53,9 +53,9 @@ func NewState() State { return newState(0, nil) }
 // Show takes diff mode opening, or going to other sides, with the pull request
 // pr (nil: against HEAD). The card closes. With another pull request, what was
 // read or written for the last one goes, with what is being written for it (ask
-// first: Discards, Composer); comparing with HEAD keeps it for coming back.
+// first: Discards, Composing); comparing with HEAD keeps it for coming back.
 func (s *State) Show(pr *prdata.Info) {
-	s.Card = nil
+	s.card = nil
 	if pr == nil {
 		return
 	}
@@ -72,7 +72,7 @@ func (s *State) Discards(num int) (n int, writing bool) {
 	if s.Num == num {
 		return 0, false
 	}
-	return len(s.Pending), s.Composer != nil
+	return len(s.Pending), s.Composing()
 }
 
 // Leave takes a switch to the branch of another pull request starting: the
@@ -82,7 +82,7 @@ func (s *State) Leave() { s.leaving = slices.Clone(s.Pending) }
 // WroteSinceLeaving reports whether a comment was written or edited since Leave,
 // or something is being written.
 func (s *State) WroteSinceLeaving() bool {
-	return s.Composer != nil || slices.ContainsFunc(s.Pending, func(t *prdata.Thread) bool {
+	return s.Composing() || slices.ContainsFunc(s.Pending, func(t *prdata.Thread) bool {
 		return !slices.Contains(s.leaving, t)
 	})
 }
@@ -118,11 +118,13 @@ func (s *State) Take(m Loaded, shown *prdata.Info) []Outcome {
 		return append(refused(msg.Of(m.Err)), Reread{})
 	}
 	s.Threads, s.Viewed = m.Data.Threads, m.Data.Viewed
-	if c := s.Card; c != nil && !c.Thread.Pending {
-		s.Card = nil
+	if c := s.card; c != nil && !c.Thread.Pending {
+		s.card = nil
 		for _, t := range s.Threads {
 			if t.ID == c.Thread.ID {
-				s.open(t, c.Path)
+				again := *c // it takes keys and hangs as before
+				again.Thread, again.scroll = t, 0
+				s.card = &again
 			}
 		}
 	}

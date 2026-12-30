@@ -133,7 +133,7 @@ func TestHScrollShiftWheelOutsideTextStaysVertical(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).Explorer.Scroll == 0 {
+	if inside(a).Explorer.Scroll() == 0 {
 		t.Fatalf("Shift+wheel over the explorer did not scroll it")
 	}
 	if c := a.core.CurText().Buf.ScrollCol; c != 0 {

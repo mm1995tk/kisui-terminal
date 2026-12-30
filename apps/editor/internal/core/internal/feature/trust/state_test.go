@@ -61,8 +61,8 @@ func same(t *testing.T, got []Outcome, want ...Outcome) {
 // is checks restricted mode and how the folder's git runs, which go together.
 func is(t *testing.T, s *State, root string, restricted bool, mode extcmd.Mode) {
 	t.Helper()
-	if s.Restricted != restricted || extcmd.ModeAt(root) != mode {
-		t.Errorf("restricted = %v, git mode = %v; want %v, %v", s.Restricted, extcmd.ModeAt(root), restricted, mode)
+	if s.restricted != restricted || extcmd.ModeAt(root) != mode {
+		t.Errorf("restricted = %v, git mode = %v; want %v, %v", s.restricted, extcmd.ModeAt(root), restricted, mode)
 	}
 	if s.StatusMark().IsZero() == restricted {
 		t.Errorf("restricted = %v, mark = %v", restricted, s.StatusMark())
@@ -73,15 +73,15 @@ func TestOpen(t *testing.T) {
 	s, root := opened(t, false)
 	is(t, s, root, false, extcmd.Guard)
 	s.AskIfRestricted()
-	if s.Ask != nil {
+	if s.question != nil {
 		t.Error("asked with nothing to restrict")
 	}
 
 	s, root = opened(t, true)
 	is(t, s, root, true, extcmd.Full)
 	s.AskIfRestricted()
-	if s.Ask == nil || s.Ask.Reason != OnOpen {
-		t.Errorf("question = %+v", s.Ask)
+	if s.question == nil || s.question.Reason != OnOpen {
+		t.Errorf("question = %+v", s.question)
 	}
 
 	if err := Add(opts, root); err != nil {
@@ -106,8 +106,8 @@ func TestKeysMoveTheChoice(t *testing.T) {
 		{key: "x", want: ChoiceNot},
 		{key: "up", want: ChoiceParent},
 	} {
-		if same(t, press(s, root, c.key)); s.Ask.Sel != c.want {
-			t.Errorf("%s: row %d, want %d", c.key, s.Ask.Sel, c.want)
+		if same(t, press(s, root, c.key)); s.question.Sel != c.want {
+			t.Errorf("%s: row %d, want %d", c.key, s.question.Sel, c.want)
 		}
 	}
 }
@@ -128,8 +128,8 @@ func TestTrustTheFolderOrItsParent(t *testing.T) {
 		}
 		same(t, press(s, root, c.keys...), Trusted{Dir: dir, Err: nil}, FetchPR{})
 		is(t, s, root, false, extcmd.Off)
-		if s.Ask != nil || !IsTrusted(opts, dir) || IsTrusted(opts, filepath.Dir(root)) != c.parent {
-			t.Errorf("%v: question = %+v, trusted = %v", c.keys, s.Ask, trustedFolders(opts))
+		if s.question != nil || !IsTrusted(opts, dir) || IsTrusted(opts, filepath.Dir(root)) != c.parent {
+			t.Errorf("%v: question = %+v, trusted = %v", c.keys, s.question, trustedFolders(opts))
 		}
 	}
 }
@@ -165,13 +165,13 @@ func TestDontTrust(t *testing.T) {
 
 		s, root = opened(t, false)
 		same(t, s.Command(opts, root))
-		if s.Ask == nil || s.Ask.Reason != OnCommand {
-			t.Fatalf("question = %+v", s.Ask)
+		if s.question == nil || s.question.Reason != OnCommand {
+			t.Fatalf("question = %+v", s.question)
 		}
 		same(t, press(s, root, no...), Restricted{})
 		is(t, s, root, true, extcmd.Full)
-		if s.Ask != nil || IsTrusted(opts, root) {
-			t.Errorf("%v: question = %+v, trusted = %v", no, s.Ask, IsTrusted(opts, root))
+		if s.question != nil || IsTrusted(opts, root) {
+			t.Errorf("%v: question = %+v, trusted = %v", no, s.question, IsTrusted(opts, root))
 		}
 	}
 }
@@ -182,7 +182,7 @@ func TestCommandInATrustedFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, s.Command(opts, root), Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)})
-	if s.Ask != nil {
+	if s.question != nil {
 		t.Error("asked")
 	}
 }
@@ -200,8 +200,8 @@ func TestAskForPR(t *testing.T) {
 		t.Fatal("would fetch without asking")
 	}
 	s.AskForPR()
-	if s.Ask.Reason != OnPR {
-		t.Errorf("question = %+v", s.Ask)
+	if s.question.Reason != OnPR {
+		t.Errorf("question = %+v", s.question)
 	}
 	same(t, press(s, root, "esc"), OpenPR{})
 	is(t, s, root, false, extcmd.Guard)
@@ -211,8 +211,8 @@ func TestAskForPR(t *testing.T) {
 
 	s.Command(opts, root)
 	s.AskForPR() // one question at a time: the pull request waits for this one
-	if s.Ask.Reason != OnCommand {
-		t.Errorf("question = %+v", s.Ask)
+	if s.question.Reason != OnCommand {
+		t.Errorf("question = %+v", s.question)
 	}
 	same(t, press(s, root, "j", "enter"), Trusted{Dir: root, Err: nil}, OpenPR{})
 	if s.AsksForPR(root) || GitRestricted(root) {
@@ -238,8 +238,8 @@ func TestRestrictIfNeeded(t *testing.T) {
 		addProject(t, root)
 		s.RestrictIfNeeded(root, single)
 		is(t, s, root, true, extcmd.Full)
-		if (s.Ask == nil) != single {
-			t.Errorf("single = %v: question = %+v", single, s.Ask)
+		if (s.question == nil) != single {
+			t.Errorf("single = %v: question = %+v", single, s.question)
 		}
 
 		// not in a folder that is trusted

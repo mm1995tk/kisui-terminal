@@ -110,12 +110,12 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 
 func TestWholeTrees(t *testing.T) {
 	a, _ := explorerApp(t)
-	a.explorer.Scroll = 2
+	a.explorer.Wheel(2, 1)
 	r := testRoom(false)
 	r.Whole = true
 	files := a.Screen(r).Side.(view.Tree)
-	if len(files.Nodes) != len(a.explorer.Flat) || files.Top != 0 {
-		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat))
+	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
+		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
 	a.PressNode(TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
@@ -202,14 +202,17 @@ func TestPressBesideACharacter(t *testing.T) {
 		{name: "tab, right half", row: 1, col: 2, right: false, insert: 1, normal: 0},
 	} {
 		for mode, want := range map[editkeys.Mode]int{editkeys.Insert: c.insert, editkeys.Normal: c.normal} {
-			a.editKeys.Mode = mode
+			a.editKeys.BackToNormal()
+			if mode == editkeys.Insert {
+				a.editKeys.StartInsert()
+			}
 			if a.PressText(false, c.row, c.col, c.right, false); b.Cur != (buffer.Pos{Row: c.row, Col: want}) {
 				t.Errorf("%s, %s: the cursor is at %+v, want column %d", c.name, mode.Label(), b.Cur, want)
 			}
 		}
 	}
 
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.PressText(false, 0, 2, true, true)
 	if got := b.SelectedText(); got != "one" {
 		t.Errorf("a double press on the right half of the last character selects %q", got)
@@ -282,6 +285,12 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 	}
 }
 
+// cardOn reports whether the open card is on the thread th.
+func cardOn(a *State, th *prdata.Thread) bool {
+	c := a.review.Card()
+	return c != nil && c.Thread == th
+}
+
 // The mark of a review thread takes a press, and a pointer that rests on it.
 func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	a, tb, dv := prSidesApp(t, true)
@@ -293,22 +302,22 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
-	mark := -GutterWidthFor(len(dv.OldIdx))
-	if _, drag := a.PressText(true, row, mark, false, false); drag || !a.CardOnThread(&th) || a.PointerCard() {
-		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card, drag)
+	mark := -GutterWidthFor(len(dv.Old))
+	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
+		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}
 	a.PressElsewhere()
 	a.SetFocus(FocusEditor)
 	a.RestOnText(true, row, mark)
-	if !a.CardOnThread(&th) || !a.PointerCard() {
-		t.Errorf("resting on the mark: card %+v", a.review.Card)
+	if !cardOn(a, &th) || !a.PointerCard() {
+		t.Errorf("resting on the mark: card %+v", a.review.Card())
 	}
 	a.RestOnText(true, row, 3)
 	if a.CardOpen() {
 		t.Error("the card stays after the pointer left the mark")
 	}
 	if a.PressText(false, row, 0, false, false); a.CardOpen() || tb.Buf.Cur.Row != dv.Rows[row].New {
-		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card, tb.Buf.Cur)
+		t.Errorf("a press beside it: card %+v, cursor %+v", a.review.Card(), tb.Buf.Cur)
 	}
 }
 

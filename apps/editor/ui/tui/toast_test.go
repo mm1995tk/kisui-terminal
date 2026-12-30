@@ -17,8 +17,8 @@ func selectInHover(t *testing.T, a *App) {
 	hoverMouse(a, mouse.Press, bx+2, by+2)
 	hoverMouse(a, mouse.Motion, bx+2+4, by+2)
 	hoverMouse(a, mouse.Release, bx+2+4, by+2)
-	if inside(a).EditKeys.Register != "alpha" {
-		t.Fatalf("clipboard = %q", inside(a).EditKeys.Register)
+	if inside(a).EditKeys.Register() != "alpha" {
+		t.Fatalf("clipboard = %q", inside(a).EditKeys.Register())
 	}
 }
 

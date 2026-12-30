@@ -62,8 +62,8 @@ type View struct {
 	bubble  hang.Bubble // the room for the bubble of the pointing the rows have
 	valid   bool
 	Rows    []Row
-	NewIdx  []int  // display row of every buffer line
-	OldIdx  []int  // display row of every base line (none for a new file)
+	newIdx  []int  // display row of every buffer line
+	oldIdx  []int  // display row of every base line (none for a new file)
 	Changed []bool // buffer lines that are part of a change
 
 	// changed parts of the lines paired up in a hunk, by line index
@@ -72,9 +72,9 @@ type View struct {
 
 	Hunks []Hunk // runs of rows of one kind of change, for the change bar
 
-	// the view starts Sub rows below the display row of buffer line SubRow,
-	// to reach base rows that lie between two buffer lines (internal/core/internal/state/diffleft.go)
-	Sub, SubRow int
+	// the view starts sub rows below the display row of buffer line subRow,
+	// to reach base rows that lie between two buffer lines (SetTop)
+	sub, subRow int
 }
 
 // Single reports whether f is shown in one pane: a file that is not in the
@@ -112,15 +112,15 @@ func NewView(f *diff.File, rev, top string) View {
 		bubble:   hang.Bubble{After: 0, Rows: 0},
 		valid:    false,
 		Rows:     nil,
-		NewIdx:   nil,
-		OldIdx:   nil,
+		newIdx:   nil,
+		oldIdx:   nil,
 		Changed:  nil,
 		OldSpans: nil,
 		NewSpans: nil,
 		inline:   nil,
 		Hunks:    nil,
-		Sub:      0,
-		SubRow:   0,
+		sub:      0,
+		subRow:   0,
 	}
 }
 
@@ -143,8 +143,8 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 		dv.Hunks = HunksOf(dv.Rows)
 	}()
 	dv.Rows = dv.Rows[:0]
-	dv.NewIdx = make([]int, len(lines))
-	dv.OldIdx = make([]int, len(dv.Old))
+	dv.newIdx = make([]int, len(lines))
+	dv.oldIdx = make([]int, len(dv.Old))
 	dv.Changed = make([]bool, len(lines))
 	dv.OldSpans, dv.NewSpans = map[int][]diff.Span{}, map[int][]diff.Span{}
 	prevInline := dv.inline
@@ -187,9 +187,9 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 	}
 	ctx := func(n int) {
 		for ; n > 0; n-- {
-			dv.NewIdx[ni] = len(dv.Rows)
-			if oi < len(dv.OldIdx) {
-				dv.OldIdx[oi] = len(dv.Rows)
+			dv.newIdx[ni] = len(dv.Rows)
+			if oi < len(dv.oldIdx) {
+				dv.oldIdx[oi] = len(dv.Rows)
 			}
 			push(Row{
 				Old:     oi,
@@ -224,11 +224,11 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under hang.Rows, gen int) {
 		}
 		add := func(o, n int) {
 			if n >= 0 {
-				dv.NewIdx[n] = len(dv.Rows)
+				dv.newIdx[n] = len(dv.Rows)
 				dv.Changed[n] = true
 			}
 			if o >= 0 {
-				dv.OldIdx[o] = len(dv.Rows)
+				dv.oldIdx[o] = len(dv.Rows)
 			}
 			push(Row{
 				Old:     o,
@@ -314,19 +314,19 @@ func (dv *View) Built(ver int, split bool, marks int, bubble hang.Bubble) bool {
 // leave sub as it was, and the view would start sub rows too low when the
 // scroll came back to subRow.
 func (dv *View) DropStaleSub(scrollRow int) {
-	if scrollRow != dv.SubRow {
-		dv.Sub = 0
+	if scrollRow != dv.subRow {
+		dv.sub = 0
 	}
 }
 
 // Start is the display row at the top of the view for the buffer's scroll.
 func (dv *View) Start(scrollRow int) int {
 	base := 0
-	if scrollRow > 0 && len(dv.NewIdx) > 0 {
-		base = dv.NewIdx[min(scrollRow, len(dv.NewIdx)-1)]
+	if scrollRow > 0 {
+		base = dv.NewRow(scrollRow)
 	}
-	if dv.Sub > 0 && scrollRow == dv.SubRow {
-		base += dv.Sub
+	if dv.sub > 0 && scrollRow == dv.subRow {
+		base += dv.sub
 	}
 	return min(base, max(0, len(dv.Rows)-1))
 }
@@ -334,12 +334,12 @@ func (dv *View) Start(scrollRow int) int {
 // ScrollFor is the buffer scroll that puts display row r at the top, or
 // as close to it as the rows that only exist on the base side allow.
 func (dv *View) ScrollFor(r int) int {
-	for i, idx := range dv.NewIdx {
+	for i, idx := range dv.newIdx {
 		if idx >= r {
 			return i
 		}
 	}
-	return max(0, len(dv.NewIdx)-1)
+	return max(0, len(dv.newIdx)-1)
 }
 
 // MaxScroll is the last buffer scroll of a view h display rows high: the
@@ -396,7 +396,7 @@ func (dv *View) FirstChange() (line, row int, ok bool) {
 	if j := slices.IndexFunc(dv.Rows[row:], func(r Row) bool { return r.New >= 0 }); j >= 0 {
 		return dv.Rows[row+j].New, row, true
 	}
-	return len(dv.NewIdx) - 1, row, true
+	return len(dv.newIdx) - 1, row, true
 }
 
 // HasNew reports whether display row r has a line on the working tree side.
@@ -419,7 +419,7 @@ func (dv *View) LeftTop(scrollRow int) int {
 // ScrollAtMost is the last buffer scroll whose first display row is at or
 // above display row r.
 func (dv *View) ScrollAtMost(r int) int {
-	return max(0, sort.Search(len(dv.NewIdx), func(i int) bool { return dv.NewIdx[i] > r })-1)
+	return max(0, sort.Search(len(dv.newIdx), func(i int) bool { return dv.newIdx[i] > r })-1)
 }
 
 // SetTop scrolls b, the buffer of the file, so that display row top is the
@@ -431,10 +431,10 @@ func (dv *View) SetTop(b *buffer.Buffer, top, h int) {
 	i := dv.ScrollAtMost(top)
 	base := 0
 	if i > 0 {
-		base = dv.NewIdx[i]
+		base = dv.newIdx[i]
 	}
 	b.ScrollRow = i
-	dv.SubRow, dv.Sub = i, top-base
+	dv.subRow, dv.sub = i, top-base
 }
 
 // Wheel scrolls the diff view of b, h rows high, by wheel display rows. It

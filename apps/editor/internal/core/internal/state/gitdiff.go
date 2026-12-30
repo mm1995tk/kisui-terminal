@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -47,12 +46,12 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.Closed:
 			a.review.CloseCard()
 			if a.focus == FocusChanges {
-				a.focus = FocusExplorer
+				a.SetFocus(FocusExplorer)
 			}
 			a.follow = true
 		case gitdiff.Crossed:
-			a.editKeys.Mode = editkeys.Normal
-			a.lspUI.Comp = nil
+			a.editKeys.BackToNormal()
+			a.CloseCompletion()
 			a.follow = true
 		case gitdiff.Follow:
 			a.follow = true
@@ -97,7 +96,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.Chosen:
 			effs = append(effs, a.openChosen(o)...)
 		case gitdiff.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -512,7 +511,7 @@ func (a *State) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks.Gen())
+		dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks().Gen())
 	}
 	if a.gd.Left && dv.Left == nil && a.gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -532,7 +531,7 @@ func (a *State) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks.Gen())
+	dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks().Gen())
 	return dv
 }
 
@@ -547,7 +546,7 @@ func (a *State) diffFresh(dv *DiffView, f *diff.File) bool {
 // bubble of the pointing as they are.
 func (a *State) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.marks() // reads the marks when they were not yet, which moves their generation
-	return dv.Built(t.Buf.Version, a.gd.Split, a.agent.Marks.Gen(), a.bubbleRoom(t))
+	return dv.Built(t.Buf.Version, a.gd.Split, a.agent.Marks().Gen(), a.bubbleRoom(t))
 }
 
 // newDiffView is the diff view of the changed file f against the compared
@@ -555,20 +554,6 @@ func (a *State) diffBuilt(dv *DiffView, t *Tab) bool {
 func (a *State) newDiffView(f *diff.File) *DiffView {
 	dv := DiffView{View: gitdiff.NewView(f, a.gd.Rev, a.GitTopDir()), Left: nil}
 	return &dv
-}
-
-// ensureVisible scrolls b, the buffer of the file, so the cursor is on screen, counting the rows
-// that exist only on the base side.
-func (dv *DiffView) ensureVisible(b *buffer.Buffer, w, h int) {
-	EnsureCursorVisible(b, w, h)
-	if h <= 0 || len(dv.NewIdx) == 0 {
-		return
-	}
-	margin := min(3, (h-1)/2)
-	cur := dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)]
-	for b.ScrollRow < b.Cur.Row && cur-dv.Start(b.ScrollRow) >= h-margin {
-		b.ScrollRow++
-	}
 }
 
 // ---- the change bar ----
@@ -656,10 +641,11 @@ func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hol
 	}
 	right.Title.Note = a.reviewNote(t)
 	right.Title.NoteWarn = a.gd.PrShown() && a.gd.IsStale(a.RepoPath(b.Path))
-	right.Diff = info(gitdiff.SideUnified)
+	side := gitdiff.SideUnified
 	if two {
-		right.Diff.Side = gitdiff.SideNew
+		side = gitdiff.SideNew
 	}
+	right.Diff = info(side)
 	var leftLines []textline.Line
 	leftTop := 0
 

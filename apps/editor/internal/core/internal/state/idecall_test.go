@@ -15,7 +15,6 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -188,8 +187,8 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("closed tab reply = %+v", r)
 	}
-	if dicttest.In(a.status.Msg.String(), dict.Dict.ProposalRejected) || !dicttest.In(a.status.Msg.String(), dict.Dict.ProposalDecided) {
-		t.Errorf("close_tab status = %q", a.status.Msg)
+	if dicttest.In(a.status.Msg().String(), dict.Dict.ProposalRejected) || !dicttest.In(a.status.Msg().String(), dict.Dict.ProposalDecided) {
+		t.Errorf("close_tab status = %q", a.status.Msg())
 	}
 	a.cancelProposal(c3)
 	if a.proposals.Len() != 1 {
@@ -224,12 +223,12 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "FILE_SAVED" || len(c2) != 0 {
 		t.Fatalf("y: the first got %+v", r)
 	}
-	if !dicttest.Is(a.status.Msg, dict.Dict.ProposalAccepted) || !strings.Contains(a.status.Msg.String(), "new.txt") || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.ProposalAccepted) || !strings.Contains(a.status.Msg().String(), "new.txt") || a.status.Bad() {
 		t.Errorf("y: status %+v", a.status)
 	}
 	os.WriteFile(made, []byte("x\n"), 0o644)
 	inTree := func() bool {
-		return slices.ContainsFunc(a.explorer.Flat, func(n *explorer.Node) bool { return n.Path == made })
+		return slices.ContainsFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return n.Path == made })
 	}
 	a.Update(WatchTick{})
 	early := inTree()
@@ -241,7 +240,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if r := <-c2; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("n: the second got %+v", r)
 	}
-	if !dicttest.Is(a.status.Msg, dict.Dict.ProposalRejected) || !strings.Contains(a.status.Msg.String(), "a.txt") || a.status.Err {
+	if !dicttest.Is(a.status.Msg(), dict.Dict.ProposalRejected) || !strings.Contains(a.status.Msg().String(), "a.txt") || a.status.Bad() {
 		t.Errorf("n: status %+v", a.status)
 	}
 	if a.proposals.Len() > 0 {
@@ -331,7 +330,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	a.focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.HandleEvent(CompletionMsg{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},
@@ -364,8 +363,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.lspUI.Comp != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Comp)
+	if len(tb.Buf.Lines) != n+1 || a.lspUI.Completion() != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Completion())
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

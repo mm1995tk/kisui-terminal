@@ -687,7 +687,7 @@ func TestPlainEditorScrollBar(t *testing.T) {
 	for i, c := range bar {
 		lo, hi := core.BarRange(i, l.editH, len(tb.Buf.Lines))
 		want := hi > 50 && lo < 60
-		if got := c == theme.BgFg(theme.CBarView, theme.CEditorFg).Render(" "); got != want {
+		if got := c == theme.BgFg(theme.CEditorFg, theme.CBarView).Reverse(true).Render(" "); got != want {
 			t.Errorf("cell %d lit = %v, want %v", i, got, want)
 		}
 		if want {

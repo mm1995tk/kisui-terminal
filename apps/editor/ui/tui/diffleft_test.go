@@ -33,7 +33,7 @@ func TestLeftSideSelectsAndCopies(t *testing.T) {
 		t.Fatal("Space w h did not put the cursor on the left side")
 	}
 	keys(a, "j", "x", "y") // the line "b", which the working tree deleted
-	if got := inside(a).EditKeys.Register; got != "b\n" {
+	if got := inside(a).EditKeys.Register(); got != "b\n" {
 		t.Errorf("copied %q, want \"b\\n\"", got)
 	}
 	if right.Buf.Cur != rightCur {
@@ -51,8 +51,8 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	keys(a, "space", "w", "h")
 	l := a.core.DiffLeft(a.core.CurText())
 	keys(a, "j", "x", "d") // delete the line
-	if inside(a).Status.Msg.IsZero() || !inside(a).Status.Err {
-		t.Errorf("a refused delete shows no error: %v", inside(a).Status.Msg)
+	if inside(a).Status.Msg().IsZero() || !inside(a).Status.Bad() {
+		t.Errorf("a refused delete shows no error: %v", inside(a).Status.Msg())
 	}
 	keys(a, "i", "z", "esc") // type into it
 	if got := string(l.Buf.Lines[1]); got != "b" {
@@ -110,7 +110,7 @@ func TestLeftSideMouse(t *testing.T) {
 	g := a.dvGeom(l)
 	dv := a.core.DiffFor(a.core.CurText())
 	// the display row of the base line "b" (index 1)
-	y := g.Top + dv.OldIdx[1] - dv.Start(a.core.CurText().Buf.ScrollRow)
+	y := g.Top + dv.OldRow(1) - dv.Start(a.core.CurText().Buf.ScrollRow)
 	press := func(x, y int) {
 		a.HandleMouse(a.locate(x, y, mouse.Event{
 			Action: mouse.Press,
@@ -124,7 +124,7 @@ func TestLeftSideMouse(t *testing.T) {
 			Clicks: 0,
 		}))
 	}
-	press(l.rightX+core.GutterWidthFor(len(dv.OldIdx)), y)
+	press(l.rightX+core.GutterWidthFor(len(dv.Old)), y)
 	lt := a.core.DiffLeft(a.core.CurText())
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
@@ -133,7 +133,7 @@ func TestLeftSideMouse(t *testing.T) {
 		t.Errorf("the left cursor is on row %d, want 1", got)
 	}
 	// drag to the next line selects across the two
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, mouse.Event{
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old))+1, y+1, mouse.Event{
 		Action: mouse.Motion,
 		Button: mouse.Left,
 		Region: 0,
@@ -144,7 +144,7 @@ func TestLeftSideMouse(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.OldIdx))+1, y+1, mouse.Event{
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old))+1, y+1, mouse.Event{
 		Action: mouse.Release,
 		Button: mouse.Left,
 		Region: 0,
@@ -212,8 +212,8 @@ func TestLeftSideSpaceYAndP(t *testing.T) {
 	a := leftDiffApp(t)
 	keys(a, "space", "w", "h")
 	keys(a, "j", "x", "space", "y")
-	if inside(a).EditKeys.Register != "b\n" {
-		t.Errorf("Space y copied %q, want the left selection", inside(a).EditKeys.Register)
+	if inside(a).EditKeys.Register() != "b\n" {
+		t.Errorf("Space y copied %q, want the left selection", inside(a).EditKeys.Register())
 	}
 	before := string(fileText(a))
 	keys(a, "space", "p")
@@ -255,8 +255,8 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 		}))
 	}
 	// the base line "b", which the working tree deleted
-	y := g.Top + dv.OldIdx[1] - dv.Start(right.Buf.ScrollRow)
-	x := l.rightX + core.GutterWidthFor(len(dv.OldIdx))
+	y := g.Top + dv.OldRow(1) - dv.Start(right.Buf.ScrollRow)
+	x := l.rightX + core.GutterWidthFor(len(dv.Old))
 	press(x, y, 1)
 	lt := a.core.DiffLeft(a.core.CurText())
 	if lt == nil {
@@ -273,7 +273,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 		t.Errorf("the right side selected %q", got)
 	}
 	// the right side: the line "c"
-	y = g.Top + dv.NewIdx[1] - dv.Start(right.Buf.ScrollRow)
+	y = g.Top + dv.NewRow(1) - dv.Start(right.Buf.ScrollRow)
 	press(g.RightX+core.GutterWidth(right.Buf), y, 1)
 	press(g.RightX+core.GutterWidth(right.Buf), y, 2)
 	if a.core.DiffLeft(a.core.CurText()) != nil {
@@ -327,7 +327,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 		}
 		return s
 	}
-	leftX := l.rightX + core.GutterWidthFor(len(dv.OldIdx))
+	leftX := l.rightX + core.GutterWidthFor(len(dv.Old))
 	rightX := g.RightX + core.GutterWidth(right.Buf)
 	var noOld, noNew = -1, -1
 	for i, r := range dv.Rows {
@@ -341,11 +341,11 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	if noNew < 0 || noOld < 0 {
 		t.Fatalf("the fixture has no one-sided rows: %d %d", noNew, noOld)
 	}
-	double(l.rightX, row(dv.NewIdx[1])) // the gutter of the left side
+	double(l.rightX, row(dv.NewRow(1))) // the gutter of the left side
 	if got := selected(); got != "" {
 		t.Errorf("the left gutter selected %q", got)
 	}
-	double(g.RightX, row(dv.NewIdx[1])) // the gutter of the right side
+	double(g.RightX, row(dv.NewRow(1))) // the gutter of the right side
 	if got := selected(); got != "" {
 		t.Errorf("the right gutter selected %q", got)
 	}

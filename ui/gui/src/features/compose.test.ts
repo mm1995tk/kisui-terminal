@@ -117,6 +117,12 @@ function fakeShell(
       connecting?: Promise<void>;
       /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
       exitOnFocus?: boolean;
+      /** workspace.focus の返事を待たせる（ワークスペースの id → 済めば返事をする。断れば、返事も断る） */
+      focusWait?: Map<string, Promise<void>>;
+      /** workspace.close の返事を待たせる（ワークスペースの id → 済めば閉じて返事をする） */
+      closeWait?: Map<string, Promise<void>>;
+      /** 閉じたワークスペースが一覧から消えた知らせを送らない（知らせが返事より遅れているとき） */
+      silentClose?: boolean;
     }
   >,
 ) {
@@ -292,22 +298,29 @@ function fakeShell(
           else reply({ cwd });
           break;
         }
-        case "workspace.focus":
-          if (
-            initial[target]?.exitOnFocus &&
-            closing.has(msg.params.id) &&
-            s.workspaces.some((w) => w.id === msg.params.id)
-          ) {
-            s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
-            s.notify("workspace.changed", { removed: [msg.params.id] });
-          }
-          if (!s.workspaces.some((w) => w.id === msg.params.id)) {
-            fail(`no such workspace: ${msg.params.id}`);
-            break;
-          }
-          s.focus = msg.params.id;
-          reply({ rev: 2 });
+        case "workspace.focus": {
+          const answer = () => {
+            if (
+              initial[target]?.exitOnFocus &&
+              closing.has(msg.params.id) &&
+              s.workspaces.some((w) => w.id === msg.params.id)
+            ) {
+              s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
+              s.notify("workspace.changed", { removed: [msg.params.id] });
+            }
+            if (!s.workspaces.some((w) => w.id === msg.params.id)) {
+              fail(`no such workspace: ${msg.params.id}`);
+              return;
+            }
+            s.focus = msg.params.id;
+            reply({ rev: 2 });
+          };
+          const wait = initial[target]?.focusWait?.get(msg.params.id);
+          // 待たせている間も、次の頼みは受ける（送る側は、前の send が済むまで次を送らない）
+          if (wait) void wait.then(answer, (e) => fail(String(e)));
+          else answer();
           break;
+        }
         case "db.connections":
           reply({ connections: [], problems: [] });
           break;
@@ -319,24 +332,52 @@ function fakeShell(
           if (initial[target]?.noCloseCheck) fail("no such method");
           else reply({ reason: initial[target]?.busy?.[msg.params.id] ?? "" });
           break;
-        case "workspace.close":
-          if (initial[target]?.busy?.[msg.params.id] && !msg.params.force) {
+        case "term.close": {
+          const at = s.workspaces.find((w) =>
+            w.terms.includes(msg.params.termId),
+          );
+          if (!at) {
+            fail(`no such terminal: ${msg.params.termId}`);
+            break;
+          }
+          const next = {
+            ...at,
+            terms: at.terms.filter((t) => t !== msg.params.termId),
+          };
+          s.workspaces = s.workspaces.map((w) => (w === at ? next : w));
+          s.notify("workspace.changed", { updated: [next] });
+          reply({});
+          break;
+        }
+        case "workspace.close": {
+          await initial[target]?.closeWait?.get(msg.params.id);
+          if (!s.workspaces.some((w) => w.id === msg.params.id)) {
+            fail(`no such workspace: ${msg.params.id}`);
+            break;
+          }
+          const why = initial[target]?.busy?.[msg.params.id];
+          if (
+            why &&
+            (!msg.params.force || (msg.params.keepUnsaved && why === "unsaved"))
+          ) {
             emit({
               jsonrpc: "2.0",
               id: msg.id,
               error: {
                 code: ErrorCode.Busy,
                 message: "not closed",
-                data: { reason: initial[target].busy[msg.params.id] },
+                data: { reason: why },
               },
             });
             break;
           }
           s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
           if (s.focus === msg.params.id) s.focus = null;
-          s.notify("workspace.changed", { removed: [msg.params.id] });
+          if (!initial[target]?.silentClose)
+            s.notify("workspace.changed", { removed: [msg.params.id] });
           reply({});
           break;
+        }
         case "proxy.list":
           reply({
             scopes: [...s.proxy].map(([scope, p]) => ({
@@ -836,6 +877,285 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.focusError(), null);
   });
 
+  describe("移る返事を待っている間の操作", () => {
+    /** ローカルに a・b・c があり a にいる。hold(id) は id へ移る返事を待たせ、答える関数を返す。 */
+    async function moving() {
+      const focusWait = new Map<string, Promise<void>>();
+      const x = start({
+        browser: true,
+        serves: { [LOCAL]: { ids: ["a", "b", "c"], focus: "a", focusWait } },
+      });
+      await settle();
+      const { f, ui, serve } = x;
+      const hold = (id: string) => {
+        let resolve!: () => void;
+        let reject!: (why: string) => void;
+        focusWait.set(
+          id,
+          new Promise((yes, no) => {
+            resolve = yes;
+            reject = no;
+          }),
+        );
+        return {
+          reply: async () => {
+            focusWait.delete(id);
+            resolve();
+            await settle();
+          },
+          refuse: async () => {
+            focusWait.delete(id);
+            reject("refused");
+            await settle();
+          },
+        };
+      };
+      const nth = (arg: number) =>
+        f.commands.runCommand({ id: "workspace.nth", arg });
+      const step = (arg: "next" | "prev") =>
+        f.commands.runCommand({ id: "workspace.step", arg });
+      const at = () => f.workspaces.focus()?.id;
+      ui.length = 0;
+      return { f, ui, serve: () => serve(LOCAL), hold, nth, step, at };
+    }
+
+    it("返事が来るまでは前のワークスペースのまま。来たら移って、キーを向ける", async () => {
+      const { f, ui, hold, nth, at } = await moving();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      assert.equal(at(), "a");
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "b"));
+      assert.deepEqual(ui, []);
+      await b.reply();
+      assert.equal(at(), "b");
+      assert.equal(f.workspaces.switchingTo(), undefined);
+      assert.deepEqual(ui, ["focusTerminal"]);
+    });
+
+    it("続けて選んだら、返事の順によらず、最後に選んだものに移る", async () => {
+      for (const last of ["b", "c"]) {
+        const { f, ui, hold, nth, at } = await moving();
+        const waits = { b: hold("b"), c: hold("c") };
+        nth(1);
+        nth(2);
+        await settle();
+        for (const id of last === "b"
+          ? (["c", "b"] as const)
+          : (["b", "c"] as const))
+          await waits[id].reply();
+        assert.equal(at(), "c", `最後の返事は ${last}`);
+        assert.equal(f.focusError(), null);
+        assert.equal(ui.filter((c) => c === "focusTerminal").length, 1);
+      }
+    });
+
+    it("前に選んだものの失敗は知らせない。最後に選んだものの失敗は知らせ、元の所に留まり、次の操作はできる", async () => {
+      const { f, hold, nth, at } = await moving();
+      const b = hold("b");
+      const c = hold("c");
+      nth(1);
+      nth(2);
+      await settle();
+      await b.refuse();
+      assert.equal(f.focusError(), null);
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "c"));
+      await c.refuse();
+      assert.notEqual(f.focusError(), null);
+      assert.equal(f.workspaces.switchingTo(), undefined);
+      assert.equal(at(), "a");
+      nth(1);
+      await settle();
+      assert.equal(at(), "b");
+      assert.equal(f.focusError(), null);
+    });
+
+    it("キーで続けて移ると、向かっている先から数える。返事が済めば、今いる所から数える", async () => {
+      const { hold, step, at } = await moving();
+      const b = hold("b");
+      step("next");
+      step("next");
+      await settle();
+      assert.equal(at(), "c");
+      await b.reply();
+      assert.equal(at(), "c");
+      step("prev");
+      await settle();
+      assert.equal(at(), "b");
+    });
+
+    it("移るのをやめたら（cancelSwitch）、返事が来ても移らず、失敗も知らせない", async () => {
+      for (const answer of ["reply", "refuse"] as const) {
+        const { f, hold, nth, at } = await moving();
+        const b = hold("b");
+        nth(1);
+        await settle();
+        f.workspaces.cancelSwitch();
+        assert.equal(f.workspaces.switchingTo(), undefined);
+        await b[answer]();
+        assert.equal(at(), "a", answer);
+        assert.equal(f.focusError(), null, answer);
+      }
+    });
+
+    it("ターミナルの無いワークスペースを後から選んだら、前の返事が来ても、そこにいる", async () => {
+      const { f, hold, nth } = await moving();
+      const made = f.workspaces.createEmptyWorkspace("empty");
+      assert.ok("id" in made);
+      const b = hold("b");
+      nth(1);
+      await settle();
+      nth(3);
+      assert.equal(f.workspaces.currentId(), made.id);
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), made.id);
+    });
+
+    it("今いるワークスペースのページを後から選んだら、前の返事が来ても、そのページを出している", async () => {
+      const { f, hold, nth } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const g = f.workspaces.currentGws()!;
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      f.tabs.selectTab(g.id, termKey(LOCAL, "a"));
+      await settle();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.selectTab(g.id, browserKey(page));
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), g.id);
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
+    });
+
+    it("待つ間にページのタブが閉じて、隣のページを出しても、頼んだ移動は続ける", async () => {
+      const { f, hold, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const first = f.apps.pages.shownBrowserTab()!.id;
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, first);
+      await b.reply();
+      assert.equal(at(), "b");
+    });
+
+    it("待つ間に最後のページのタブが閉じて、ターミナルのタブを出しても、頼んだ移動は続ける", async () => {
+      const { f, hold, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const home = f.workspaces.currentId();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.equal(f.workspaces.currentId(), home);
+      assert.equal(refKey(f.workspaces.shownContent()!), termKey(LOCAL, "a"));
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "b"));
+      await b.reply();
+      assert.equal(at(), "b");
+    });
+
+    it("待つ間に人が新しいページを開いたら、前の返事が来ても、そのページを出している", async () => {
+      const { f, serve, hold, nth } = await moving();
+      const home = f.workspaces.currentId();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()?.id;
+      assert.ok(page);
+      assert.equal(serve().focus, "a");
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), home);
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
+    });
+
+    it("待つ間に、並べた別の Pane を人が選んだら、前の返事が来ても、そこにいる。今の Pane にキーが向き直しただけなら、頼んだ移動を続ける", async () => {
+      for (const other of [true, false]) {
+        const { f, hold, nth } = await moving();
+        const home = f.workspaces.currentId();
+        f.commands.runCommand({ id: "browser.new" });
+        await settle();
+        const page = browserKey(f.apps.pages.shownBrowserTab()!.id);
+        const pane = paneKey(LOCAL, "a", "t-a");
+        f.workspaces.setGws((s) =>
+          joinTab(
+            s,
+            home!,
+            { leaf: pane, plain: { pane }, dir: "right" },
+            { pane: page },
+          ),
+        );
+        await settle();
+        assert.equal(f.tabPanes.shown()?.active, page);
+        const b = hold("b");
+        nth(1);
+        await settle();
+        assert.ok(f.tabPanes.activate(other ? pane : page));
+        await b.reply();
+        assert.equal(f.workspaces.currentId() === home, other);
+      }
+    });
+
+    it("移ったあとに、前のワークスペースで出していたページのタブが閉じても、今いる所に留まる", async () => {
+      const { f, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const home = f.workspaces.currentGws()!.id;
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      nth(1);
+      await settle();
+      assert.equal(at(), "b");
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.equal(at(), "b");
+      assert.notEqual(f.workspaces.currentId(), home);
+    });
+
+    it("移るのをやめたら、kisui serve のフォーカスも、出しているターミナルに戻す", async () => {
+      const { f, serve, hold, nth } = await moving();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      const asked = () =>
+        serve().methods.filter((m) => m === "workspace.focus").length;
+      const before = asked();
+      f.workspaces.cancelSwitch();
+      await settle();
+      assert.equal(asked(), before + 1);
+      assert.equal(serve().focus, "a");
+      await b.reply();
+      assert.equal(f.workspaces.focus()?.id, "a");
+    });
+
+    it("キーで続けて移る途中でターミナルの無いワークスペースに着いたら、次はそこから数える", async () => {
+      const { f, hold, step } = await moving();
+      const made = f.workspaces.createEmptyWorkspace("empty");
+      assert.ok("id" in made);
+      const c = hold("c");
+      step("next");
+      await settle();
+      step("next");
+      await settle();
+      step("next");
+      assert.equal(f.workspaces.currentId(), made.id);
+      step("next");
+      await settle();
+      assert.equal(f.workspaces.focus()?.id, "a");
+      await c.reply();
+      assert.equal(f.workspaces.focus()?.id, "a");
+    });
+  });
+
   it("ワークスペースを閉じる前に、失うものと一緒に 1 回だけ聞く。タブの無いワークスペースは聞かない", async () => {
     const { f, serve } = start({
       serves: {
@@ -873,6 +1193,118 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(f.workspaces.confirmClose(), null);
     assert.ok(!f.workspaces.gws().list.some((g) => g.id === made.id));
+  });
+
+  describe("ワークスペースを閉じてよいかを聞いたあとに、中のタブが変わったとき", () => {
+    /** ローカルの a（GUI のワークスペース ga）と b（gb）。どちらも保存していないものがある。 */
+    async function two(
+      opts: {
+        busy?: Readonly<Record<string, "running" | "unsaved">>;
+        closeWait?: Map<string, Promise<void>>;
+        silentClose?: boolean;
+      } = {},
+    ) {
+      const x = start({
+        serves: {
+          [LOCAL]: {
+            ids: ["a", "b"],
+            focus: "a",
+            busy: { a: "unsaved", b: "unsaved" },
+            ...opts,
+          },
+        },
+      });
+      await settle();
+      const [ga, gb] = x.f.workspaces.rows().map((r) => r.gws);
+      return {
+        f: x.f,
+        ga: ga!,
+        gb: gb!,
+        ids: () => x.serve(LOCAL).workspaces.map((w) => w.id),
+        closes: () =>
+          x.serve(LOCAL).methods.filter((m) => m === "workspace.close").length,
+        /** タブ id を、ワークスペース to の一番後ろへ移す（`kisui tab move --workspace` と同じ） */
+        move: (id: string, to: string) =>
+          assert.ok(x.f.tabs.moveTabToWorkspace(termKey(LOCAL, id), to)),
+      };
+    }
+
+    it("後から移ってきたタブは、前の答えでは閉じない。聞き直して、閉じると答えたら、全部閉じる", async () => {
+      const { f, ga, ids, closes, move } = await two();
+      await f.workspaces.askCloseWorkspace(ga, "sidebar");
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      move("b", ga);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), ["a", "b"]);
+      assert.equal(closes(), 0);
+      const ask = f.workspaces.confirmClose();
+      assert.deepEqual(
+        [ask?.gws, ask?.place, ask?.loss],
+        [ga, "sidebar", "unsaved"],
+      );
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), []);
+      assert.ok(!f.workspaces.gws().list.some((g) => g.id === ga));
+    });
+
+    it("聞いたあとに出ていったタブは、閉じない。残っているものだけを閉じる", async () => {
+      const { f, ga, gb, ids, move } = await two();
+      move("b", ga);
+      await f.workspaces.askCloseWorkspace(ga);
+      move("b", gb);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(f.workspaces.confirmClose(), null);
+      assert.deepEqual(
+        f.workspaces.gws().list.map((g) => g.id),
+        [gb],
+      );
+    });
+
+    it("閉じる返事を待つ間に移ってきたタブがあれば、ワークスペースごと外さずに聞き直す。出ていったタブは閉じない", async () => {
+      for (const way of ["in", "out"] as const) {
+        const closeWait = new Map<string, Promise<void>>();
+        const { f, ga, gb, ids, move } = await two({ closeWait });
+        if (way === "out") move("b", ga);
+        await f.workspaces.askCloseWorkspace(ga);
+        let done!: () => void;
+        closeWait.set("a", new Promise((r) => (done = r)));
+        f.workspaces.answerClose(true);
+        await settle();
+        move("b", way === "in" ? ga : gb);
+        done();
+        await settle();
+        assert.deepEqual(ids(), ["b"], way);
+        assert.equal(
+          gwsOfTerm(f.workspaces.gws(), LOCAL, "b")?.id,
+          way === "in" ? ga : gb,
+        );
+        assert.equal(
+          f.workspaces.confirmClose()?.gws,
+          way === "in" ? ga : undefined,
+        );
+      }
+    });
+
+    it("途中で断られて聞き直したあとは、閉じ終えたタブをもう一度閉じようとしない。消えた知らせが遅れても同じ", async () => {
+      const { f, ga, ids, closes, move } = await two({
+        busy: { b: "unsaved" },
+        silentClose: true,
+      });
+      move("b", ga);
+      await f.workspaces.closeWorkspace(ga, "running", "sidebar");
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(closes(), 2);
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.equal(f.focusError(), null);
+      assert.deepEqual(ids(), []);
+      assert.equal(closes(), 3);
+    });
   });
 
   it("失うものを聞けない古い serve では、閉じると答えたあとに断られたら、同じ所で聞き直す", async () => {
@@ -2172,6 +2604,148 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.tabPanes.shown()?.active, leaf(plain));
     assert.equal(f.tabs.confirmCloseTab(), null);
+  });
+
+  /**
+   * 上下に分けたターミナルのタブ 1 つ（split）と、ブラウザのページ 1 つを、1 つの Tab に並べ、上のターミナルにキーを向けた所から始める。
+   * 隣に、ふつうのターミナルのタブ（plain）がある。busy は、閉じるのを断るターミナルのタブの id と理由（後から足せる）。
+   */
+  async function splitStart() {
+    const busy: Record<string, "running" | "unsaved"> = {};
+    const x = start({ browser: true, serves: { [LOCAL]: { ids: [], busy } } });
+    await settle();
+    const { f } = x;
+    const local = x.serve(LOCAL);
+    const g = f.workspaces.currentGws()!.id;
+    const split = f.workspaces.focus()!.id;
+    f.tabs.newTerminalTabOn(g, LOCAL);
+    await settle();
+    const plain = f.workspaces.focus()!.id;
+    f.tabs.newBrowserTab(f.workspaces.currentGws()!);
+    await settle();
+    const page = f.apps.pages.shownBrowserTab()!.id;
+    const upper = paneKey(LOCAL, split, "t-upper");
+    const lower = paneKey(LOCAL, split, "t-lower");
+    local.workspaces = local.workspaces.map((w) =>
+      w.id === split ? { ...w, terms: ["t-upper", "t-lower"] } : w,
+    );
+    local.notify("workspace.changed", {
+      updated: local.workspaces.filter((w) => w.id === split),
+    });
+    await settle();
+    f.workspaces.setGws((s) =>
+      joinTab(
+        s,
+        g,
+        {
+          leaf: upper,
+          plain: {
+            dir: "down",
+            ratio: 0.5,
+            a: { pane: upper },
+            b: { pane: lower },
+          },
+          dir: "right",
+        },
+        { pane: browserKey(page) },
+      ),
+    );
+    await settle();
+    f.tabPanes.activate(upper);
+    await settle();
+    const refs = () => f.workspaces.currentGws()!.tabs.map(refKey);
+    return { ...x, busy, g, split, plain, page, upper, lower, local, refs };
+  }
+
+  it("同じ並びの Tab を 3 通りに閉じる：行の ✕ は Tab の全部、CLI は指した中身だけ、pane.close は今の Pane だけ", async () => {
+    // 行の ✕：上下のターミナルとページの全部。隣の Tab を出す
+    {
+      const { f, g, split, plain, refs } = await splitStart();
+      f.tabs.closeTabRow(g, termKey(LOCAL, split));
+      await settle();
+      assert.deepEqual(refs(), [termKey(LOCAL, plain)]);
+      assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
+      assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, plain));
+    }
+    // CLI（kisui tab close）でターミナルのタブを指す：上下のターミナル。同じ Tab のページを出し、最後に使ったターミナルは隣のタブ
+    {
+      const { f, split, plain, page, refs } = await splitStart();
+      assert.equal(await f.tabs.closeTermTabNow(LOCAL, split, false), "closed");
+      await settle();
+      assert.deepEqual(
+        refs().sort(),
+        [browserKey(page), termKey(LOCAL, plain)].sort(),
+      );
+      assert.equal(f.tabs.currentTabKey(), browserKey(page));
+      assert.equal(f.workspaces.currentGws()!.term?.ws, plain);
+    }
+    // CLI でページを指す：ページだけ。キーは上のターミナルのまま
+    {
+      const { f, split, page, plain, upper, refs } = await splitStart();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.deepEqual(refs(), [termKey(LOCAL, split), termKey(LOCAL, plain)]);
+      assert.equal(f.tabPanes.shown()?.active, upper);
+    }
+    // pane.close：上のターミナルだけ。下のターミナルにキーを向ける
+    {
+      const { f, split, page, lower, refs } = await splitStart();
+      f.commands.runCommand({ id: "pane.close" });
+      await settle();
+      assert.equal(refs().length, 3);
+      assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, split));
+      assert.deepEqual(f.tabPanes.shown()?.tree, {
+        dir: "down",
+        ratio: 0.5,
+        a: { pane: browserKey(page) },
+        b: { pane: lower },
+      });
+      assert.equal(f.tabPanes.shown()?.active, lower);
+    }
+  });
+
+  it("Tab の全部を閉じる途中で断られたら、実際に残った中身を出したまま聞く。やめれば、そのまま残る", async () => {
+    const { f, g, busy, split, plain, page, refs } = await splitStart();
+    // 隣のターミナルのタブも、同じ Tab に並べる。それだけが断る
+    f.workspaces.setGws((s) =>
+      joinTab(
+        s,
+        g,
+        { leaf: browserKey(page), plain: { pane: "" }, dir: "down" },
+        { pane: paneKey(LOCAL, plain, `t-${plain}`) },
+      ),
+    );
+    busy[plain] = "running";
+    await settle();
+    f.tabs.closeTabRow(g, termKey(LOCAL, split));
+    await settle();
+    assert.equal(f.tabs.confirmCloseTab()?.loss, "running");
+    const left = [browserKey(page), termKey(LOCAL, plain)];
+    assert.deepEqual(refs(), left);
+    assert.equal(f.tabs.currentTabKey(), left[0]);
+    f.tabs.answerCloseTab(false);
+    await settle();
+    assert.deepEqual(refs(), left);
+    assert.equal(f.tabs.currentTabKey(), left[0]);
+    // 閉じると答えれば、残りも閉じる。最後の Tab でも、Workspace は残る
+    f.tabs.closeTabRow(g, left[0]);
+    await settle();
+    f.tabs.answerCloseTab(true);
+    await settle();
+    assert.deepEqual(refs(), []);
+    assert.equal(f.workspaces.currentGws()?.id, g);
+    assert.equal(f.tabs.currentTabKey(), undefined);
+  });
+
+  it("閉じる返事を待つ間に人が選んだ Tab は、返事が来ても替えない", async () => {
+    const { f, g, split, plain, page, refs } = await splitStart();
+    const closing = f.tabs.closeTermTabNow(LOCAL, split, false);
+    f.tabs.selectTab(g, termKey(LOCAL, plain));
+    await closing;
+    await settle();
+    assert.equal(refs().length, 2);
+    assert.ok(refs().includes(browserKey(page)));
+    assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, plain));
   });
 
   it("つながっていないマシンのターミナルと並べた Tab も、行を押すと開き、並んでいるページにキーを向ける（#753）", async () => {

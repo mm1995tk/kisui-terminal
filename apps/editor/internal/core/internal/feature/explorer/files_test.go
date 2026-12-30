@@ -54,7 +54,7 @@ func exists(path string) bool {
 
 func names(tree *Tree) []string {
 	var out []string
-	for _, n := range tree.Flat {
+	for _, n := range tree.flat {
 		out = append(out, n.Name)
 	}
 	return out

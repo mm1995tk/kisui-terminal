@@ -16,8 +16,8 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	inside(a).LspUI.Hover.Text = goplsHover
 	keys(a, "y")
-	if inside(a).EditKeys.Register != "func Println(a ...any) (n int, err error)" || inside(a).LspUI.Hover.Text == "" || inside(a).LspUI.Hover.Copied() != 0 {
-		t.Fatalf("y: clipboard=%q hover=%v copied=%d", inside(a).EditKeys.Register, inside(a).LspUI.Hover.Text != "", inside(a).LspUI.Hover.Copied())
+	if inside(a).EditKeys.Register() != "func Println(a ...any) (n int, err error)" || inside(a).LspUI.Hover.Text == "" || inside(a).LspUI.Hover.Copied() != 0 {
+		t.Fatalf("y: clipboard=%q hover=%v copied=%d", inside(a).EditKeys.Register(), inside(a).LspUI.Hover.Text != "", inside(a).LspUI.Hover.Copied())
 	}
 	a.Update(core.Key{
 		Code:        KeyTab,
@@ -31,8 +31,8 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("tab: focus %d", inside(a).LspUI.Hover.Focus())
 	}
 	keys(a, "y")
-	if !strings.HasPrefix(inside(a).EditKeys.Register, "Println formats") || strings.Contains(inside(a).EditKeys.Register, "func Println") {
-		t.Fatalf("doc copy: %q", inside(a).EditKeys.Register)
+	if !strings.HasPrefix(inside(a).EditKeys.Register(), "Println formats") || strings.Contains(inside(a).EditKeys.Register(), "func Println") {
+		t.Fatalf("doc copy: %q", inside(a).EditKeys.Register())
 	}
 	a.Update(core.Key{
 		Code:        KeyTab,

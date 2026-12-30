@@ -43,36 +43,36 @@ func (tr *Tour) visit(i int) Visit { return Visit{At: i, Pointer: tr.Stop(i)} }
 // Begin makes tr the tour that is shown, in place of the one that was, once
 // its first stop is shown.
 func (s *State) Begin(tr *Tour) {
-	s.Tour = tr
+	s.tour = tr
 	s.Visited(tr.First())
 }
 
 // Visited records that the stop v of the tour is shown, as the pointing shown
 // last.
-func (s *State) Visited(v Visit) { s.Tour.At, s.Tour.seq = v.At, s.Point.seq }
+func (s *State) Visited(v Visit) { s.tour.At, s.tour.seq = v.At, s.point.seq }
 
 // StepTour moves the tour d stops (1 = next, -1 = previous). Past the last
 // stop the tour ends.
 func (s *State) StepTour(d int) []Outcome {
-	i := s.Tour.At + d
-	if i >= len(s.Tour.Stops) {
+	i := s.tour.At + d
+	if i >= len(s.tour.Stops) {
 		s.EndTour()
 		return nil
 	}
 	if i < 0 {
 		return nil
 	}
-	return []Outcome{s.Tour.visit(i)}
+	return []Outcome{s.tour.visit(i)}
 }
 
 // EndTour ends the tour, with the light and the bubble of its stop when that
 // is still the pointing shown.
 func (s *State) EndTour() {
-	if s.Tour == nil {
+	if s.tour == nil {
 		return
 	}
-	s.Point.drop(s.Tour.seq)
-	s.Tour = nil
+	s.point.drop(s.tour.seq)
+	s.tour = nil
 }
 
 // Last reports whether the tour is at its last stop.

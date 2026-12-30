@@ -3,7 +3,6 @@ package state
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -78,8 +77,8 @@ func (a *State) focusOtherPane() []Effect {
 // paneChanged follows when the focused pane shows another file.
 func (a *State) paneChanged() {
 	a.follow = true
-	a.editKeys.Mode = editkeys.Normal
-	a.lspUI.Comp = nil
+	a.editKeys.BackToNormal()
+	a.CloseCompletion()
 }
 
 // closeSplit goes back to one pane. keepFocused picks which file stays in it;

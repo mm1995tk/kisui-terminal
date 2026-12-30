@@ -13,27 +13,15 @@ import (
 // HandlePaste sends a bracketed paste to whatever has the keyboard, the same
 // way HandleKey routes keys. Overlays that take no text ignore it.
 func (a *State) HandlePaste(in keys.Paste) []Effect {
-	if a.trust.Ask != nil || a.leaving != nil {
-		// nothing happens until the question is answered (handleTrustKey, handleConfirmKey)
-		return nil
+	to := a.taker()
+	if to == takerLeaving || to == takerTrust {
+		return nil // nothing happens until the question is answered, and the status line stays
 	}
-	a.status.Msg = msg.S("")
+	a.status.Clear()
+	if effs, handled := a.pasteTo(to, in); handled {
+		return effs
+	}
 	switch {
-	case a.search.Open:
-		return a.searchInput(in)
-	case a.pal.Open:
-		return a.paletteInput(in)
-	case a.review.Composer != nil:
-		a.review.Composer.Ta.InsertString(in.Content)
-		return nil
-	case a.confirm != nil:
-		return nil
-	case a.proposals.Len() > 0, a.agent.Context != nil, a.InResizeMode():
-		return nil
-	case a.cmd.Open:
-		return a.cmdlineInput(in)
-	case a.finding():
-		return a.onSide(func(*Tab) []Effect { return a.findInput(in) })
 	case a.focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.out.ui.TermPaste(s)
@@ -50,7 +38,7 @@ func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || a.editKeys.Mode != editkeys.Insert {
+	if t.Buf.Refuse() || a.editKeys.Mode() != editkeys.Insert {
 		return nil
 	}
 	if a.FullPreview(t) {
@@ -75,5 +63,5 @@ func (a *State) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.editKeys.Register
+	return a.editKeys.Register()
 }

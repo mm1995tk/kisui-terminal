@@ -24,71 +24,79 @@ import (
 
 const holdFrame = 16 * time.Millisecond // one line per frame
 
-// Hold is the scroll that goes on while a key is held.
-type Hold struct {
-	Buf  *buffer.Buffer // nil when not scrolling
+// hold is the scroll that goes on while a key is held.
+type hold struct {
+	buf  *buffer.Buffer // nil when not scrolling
 	dir  int            // +1 down, -1 up
 	ext  bool           // extend the selection (select mode)
 	code rune           // the held key: 'd' or 'u'
-	Keep bool           // Ctrl+Alt: scroll the view only, the cursor stays on its line
-	Seq  int            // tells the current chain of NextLine from stale ones
+	keep bool           // Ctrl+Alt: scroll the view only, the cursor stays on its line
+	seq  int            // tells the current chain of NextLine from stale ones
 }
 
 // continues reports whether a key press is the held key itself (or its repeat),
 // so the running scroll goes on. Ctrl+D and Ctrl+Alt+D share a code but are
 // different scrolls.
-func (h *Hold) continues(k keys.Key) bool {
-	return h.Buf != nil && k.Code == h.code && k.Mod.Has(keys.ModCtrl) && k.Mod.Has(keys.ModAlt) == h.Keep
+func (h *hold) continues(k keys.Key) bool {
+	return h.buf != nil && k.Code == h.code && k.Mod.Has(keys.ModCtrl) && k.Mod.Has(keys.ModAlt) == h.keep
 }
 
-// Pressed ends the scroll when k is another key than the held one.
-func (h *Hold) Pressed(k keys.Key) {
-	if h.Buf != nil && !h.continues(k) {
-		h.stop()
+// Scrolling reports whether the text scrolls because a key is held.
+func (s *State) Scrolling() bool { return s.hold.buf != nil }
+
+// ScrollSeq is the Seq of the NextLine a held scroll waits for, for the tests that
+// let its time pass.
+func (s *State) ScrollSeq() int { return s.hold.seq }
+
+// Pressed ends the scroll of a held key when k is another one.
+func (s *State) Pressed(k keys.Key) {
+	if s.Scrolling() && !s.hold.continues(k) {
+		s.hold.stop()
 	}
 }
 
 // Released stops the scroll when the held letter is let go. The
 // release of D or U ends it even if Ctrl was let go first.
-func (h *Hold) Released(k keys.Key) {
-	if h.Buf != nil && k.Code == h.code {
-		h.stop()
+func (s *State) Released(k keys.Key) {
+	if s.Scrolling() && k.Code == s.hold.code {
+		s.hold.stop()
 	}
 }
 
-func (h *Hold) stop() {
-	*h = Hold{Buf: nil, dir: 0, ext: false, code: 0, Keep: false, Seq: h.Seq}
+func (h *hold) stop() {
+	*h = hold{buf: nil, dir: 0, ext: false, code: 0, keep: false, seq: h.seq}
 }
 
 // halfPage handles Ctrl+D (dir = 1) and Ctrl+U (dir = -1), and with Alt added
 // (Ctrl+Alt+D / Ctrl+Alt+U) the same scroll that leaves the cursor on its line.
 func (s *State) halfPage(dir int, k keys.Key, on Shown) []Outcome {
-	ext, keep := s.Mode == Select, k.Mod.Has(keys.ModAlt)
+	ext, keep := s.mode == Select, k.Mod.Has(keys.ModAlt)
 	if !on.Releases { // one press, half a page
 		return []Outcome{HalfPage{Dir: dir, Extend: ext, Keep: keep}}
 	}
-	h := &s.Hold
+	h := &s.hold
 	if k.Repeat || h.continues(k) {
 		return nil // already scrolling until the release
 	}
-	*h = Hold{Buf: on.Buf, dir: dir, ext: ext, code: k.Code, Keep: keep, Seq: h.Seq + 1}
-	return h.Tick(h.Seq)
+	*h = hold{buf: on.Buf, dir: dir, ext: ext, code: k.Code, keep: keep, seq: h.seq + 1}
+	return s.Tick(h.seq)
 }
 
 // Tick scrolls the next line of the scroll whose NextLine had seq.
-func (h *Hold) Tick(seq int) []Outcome {
-	if h.Buf == nil || seq != h.Seq {
+func (s *State) Tick(seq int) []Outcome {
+	h := &s.hold
+	if h.buf == nil || seq != h.seq {
 		return nil
 	}
-	return []Outcome{ScrollLine{Buf: h.Buf, Dir: h.dir, Extend: h.ext, Keep: h.Keep}}
+	return []Outcome{ScrollLine{Buf: h.buf, Dir: h.dir, Extend: h.ext, Keep: h.keep}}
 }
 
 // Scrolled takes whether a ScrollLine moved the text: at the start or the end
 // of the file the scroll stops.
-func (h *Hold) Scrolled(moved bool) []Outcome {
+func (s *State) Scrolled(moved bool) []Outcome {
 	if !moved {
-		h.stop()
+		s.hold.stop()
 		return nil
 	}
-	return []Outcome{NextLine{After: holdFrame, Seq: h.Seq}}
+	return []Outcome{NextLine{After: holdFrame, Seq: s.hold.seq}}
 }

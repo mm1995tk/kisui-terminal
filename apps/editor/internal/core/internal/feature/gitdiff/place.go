@@ -30,9 +30,9 @@ func (dv *View) RowLines(idx int, left bool) []prline.Range {
 
 // RowOf is the display row that shows l, one line of one side.
 func (dv *View) RowOf(l prline.Range) (idx int, ok bool) {
-	idxs := dv.NewIdx
+	idxs := dv.newIdx
 	if l.Side() == prline.Base {
-		idxs = dv.OldIdx
+		idxs = dv.oldIdx
 	}
 	_, last, ok := l.On(l.Side())
 	if !ok || last > len(idxs) {
@@ -55,7 +55,7 @@ func (dv *View) InHunk(at prline.Range) bool {
 func (dv *View) RowInHunk(side prline.Side, row int) bool {
 	if dv.Single {
 		// the whole file is one added hunk, and the base has no line
-		return side == prline.Head && row >= 0 && row < len(dv.NewIdx)
+		return side == prline.Head && row >= 0 && row < len(dv.newIdx)
 	}
 	next := 0 // line of side the rows so far end before
 	for _, r := range dv.Rows {

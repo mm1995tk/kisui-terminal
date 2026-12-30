@@ -14,6 +14,7 @@ import {
 import type { PageTab } from "../apps/pageTabs.ts";
 import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { Batcher } from "../batcher.ts";
+import { choiceIn } from "./detachedChoice.ts";
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
 import { tidy } from "./mixed.ts";
 import {
@@ -91,26 +92,21 @@ export function createDetachedTab(deps: {
   }
 
   /**
-   * Main Window の画面が渡した並びにする。キーを向けている Pane は、まだあればそのまま。Main Window で選んでいた中身が、この並びで
-   * 移ってきたなら、それにする。
+   * Main Window の画面が渡した並びにする。何を出すかは detachedChoice.ts の choiceIn が決める。
    */
   function receive(s: DetachedTabState): void {
     // 前の画面（読み込み直す前）宛て・自分の変えた分がまだ届いていない並びは捨てる（届いたら、もう一度返ってくる）
     if (s.client !== me || s.seq !== seq) return;
     const was = untrack(currentGws);
-    const terms = s.tabs.flatMap((r) => (r.kind === "term" ? r : []));
-    const pages = s.tabs.filter((r) => r.kind !== "term");
-    const came = s.tabs.find(
-      (r) =>
-        refKey(r) === s.active &&
-        !was?.tabs.some((x) => refKey(x) === s.active),
+    const { came, term, page } = choiceIn(
+      {
+        tabs: was?.tabs ?? [],
+        term: was?.term,
+        page: untrack(shownPages.views)[HERE],
+      },
+      s.tabs,
+      s.active,
     );
-    const term =
-      terms.find((r) => r === came) ??
-      terms.find(
-        (r) => r.target === was?.term?.target && r.ws === was.term.ws,
-      ) ??
-      terms[0];
     batch(() => {
       if (came) setArrived((n) => n + 1);
       setMachines(s.machines);
@@ -130,7 +126,7 @@ export function createDetachedTab(deps: {
         }),
       );
       setTabs(
-        pages.flatMap((r) =>
+        s.tabs.flatMap((r) =>
           r.kind === "browser"
             ? {
                 id: r.id,
@@ -139,18 +135,7 @@ export function createDetachedTab(deps: {
             : [],
         ),
       );
-      // 出しているページが閉じたら、ターミナル。ターミナルが無ければ、残っているページ
-      const shown = !came
-        ? untrack(shownPages.views)[HERE]
-        : came.kind === "term"
-          ? undefined
-          : came.id;
-      shownPages.show(
-        HERE,
-        pages.find((r) => r.id === shown) ??
-          (terms.length === 0 ? pages[0] : undefined) ??
-          null,
-      );
+      shownPages.show(HERE, page ?? null);
     });
   }
 
@@ -191,6 +176,8 @@ export function createDetachedTab(deps: {
       enter: (_gid: string, term?: Gws["term"]) => {
         if (term) setGws((s) => setActiveTerm(s, term.target, term.ws));
       },
+      // この Window のワークスペースは 1 つだけで、移る先が無い
+      chosen: () => {},
     },
     pageTabs: { list: tabs },
     shownPages,

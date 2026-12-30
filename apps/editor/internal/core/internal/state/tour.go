@@ -54,8 +54,8 @@ func (a *State) tourStep(d int) []Effect { return a.agentDid(a.agent.StepTour(d)
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find box closed.
 func (a *State) tourHasKeys() bool {
-	return a.agent.Tour != nil && a.focus == FocusEditor && a.CurText() != nil &&
-		a.editKeys.Mode == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open
+	return a.agent.Tour() != nil && a.focus == FocusEditor && a.CurText() != nil &&
+		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 
 // lockForTour makes the open files refuse edits while there is a tour: its stops
@@ -63,7 +63,7 @@ func (a *State) tourHasKeys() bool {
 func (a *State) lockForTour() {
 	for _, t := range a.tabs.All() {
 		if t.IsText() {
-			t.Buf.Locked = a.agent.Tour != nil
+			t.Buf.Locked = a.agent.Tour() != nil
 		}
 	}
 }
@@ -72,7 +72,7 @@ func (a *State) lockForTour() {
 // tells the person so. What opens a file and edits it at once asks this first:
 // lockForTour has not come to that file yet.
 func (a *State) refusedByTour() bool {
-	if a.agent.Tour == nil {
+	if a.agent.Tour() == nil {
 		return false
 	}
 	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
@@ -82,12 +82,12 @@ func (a *State) refusedByTour() bool {
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or
 // nothing when there is no tour.
 func (a *State) TourStatus() msg.Msg {
-	return a.agent.Tour.Status()
+	return a.agent.Tour().Status()
 }
 
 // tourTable is the table of the tour, while it has the keys (tourHasKeys).
 func tourTable() areaTable {
-	last := func(a *State) bool { return a.agent.Tour.Last() }
+	last := func(a *State) bool { return a.agent.Tour().Last() }
 	return areaTable{title: dict.Dict.KeyTourTitle, rows: []keyNode{
 		{
 			key:   "n",
@@ -116,7 +116,7 @@ func tourTable() areaTable {
 		{
 			key:   "p",
 			label: dict.Dict.KeyTourPrev,
-			ok:    func(a *State) bool { return a.agent.Tour.At > 0 },
+			ok:    func(a *State) bool { return a.agent.Tour().At > 0 },
 			run:   func(a *State) []Effect { return a.tourStep(-1) },
 			also:  nil,
 			when:  0,

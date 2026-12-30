@@ -74,7 +74,7 @@ var (
 	spaceRow = keyNode{
 		key:   "space",
 		label: dict.Dict.KeySpace,
-		run:   func(a *State) []Effect { a.editKeys.Pending = " "; return nil },
+		run:   func(a *State) []Effect { a.editKeys.EnterSpace(""); return nil },
 		also:  nil,
 		when:  0,
 		ok:    nil,
@@ -478,13 +478,13 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *State) bool { return a.review.Card.Thread.Pending }
+	pending := func(a *State) bool { return a.review.Card().Thread.Pending }
 	return areaTable{title: dict.Dict.KeyCardTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
 			label: dict.Dict.KeyScrollDown,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(1); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -496,7 +496,7 @@ func cardTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: dict.Dict.KeyScrollUp,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-1); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -508,7 +508,7 @@ func cardTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: dict.Dict.KeyScrollDown5,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(5); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -520,7 +520,7 @@ func cardTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: dict.Dict.KeyScrollUp5,
-			run:   func(a *State) []Effect { a.review.Card.ScrollBy(-5); return nil },
+			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -581,7 +581,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardResolve,
-			ok:    func(a *State) bool { return !pending(a) && !a.review.Card.Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && !a.review.Card().Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -593,7 +593,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardReopen,
-			ok:    func(a *State) bool { return !pending(a) && a.review.Card.Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && a.review.Card().Thread.Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -605,7 +605,7 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: dict.Dict.KeyCardApply,
-			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card.Thread) != nil },
+			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card().Thread) != nil },
 			run:   (*State).cardApply,
 			also:  nil,
 			when:  0,
@@ -776,7 +776,7 @@ func searchTable() areaTable {
 		{
 			key:   "tab",
 			label: dict.Dict.KeySearchNext,
-			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field + 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field() + 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -840,7 +840,7 @@ func searchTable() areaTable {
 		{
 			key:   "shift+tab",
 			label: dict.Dict.KeySearchPrev,
-			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field - 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field() - 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -940,20 +940,22 @@ func (a *State) areaItems(ar Area) []KeyItem {
 // activeArea is the place that gets the next key, as HandleKey routes it, or
 // AreaNone when that is not a place with its own keys.
 func (a *State) activeArea() Area {
-	switch {
-	case a.leaving != nil:
+	if a.leaving != nil {
 		return AreaNone
-	case a.search.Open:
+	}
+	switch a.takerInside() {
+	case takerSearch:
 		return AreaSearch
-	case a.pal.Open || a.review.Composer != nil || a.confirm != nil:
-		return AreaNone
-	case a.proposals.Len() > 0:
+	case takerProposal:
 		return AreaProposal
-	case a.agent.Context != nil || a.cmd.Open || a.InResizeMode():
-		return AreaNone
-	case a.finding():
+	case takerFind:
 		return AreaFind
-	case a.review.Card != nil && !a.review.Card.ByPointer:
+	case takerLeaving, takerTrust, takerPalette, takerComposer, takerConfirm, takerContext, takerCmdline, takerResizeMode:
+		return AreaNone
+	case takerNone:
+		// the place with the focus, after the switch
+	}
+	if a.review.CardTakesKeys() {
 		return AreaCard
 	}
 	switch a.focus {

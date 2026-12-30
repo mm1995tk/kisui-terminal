@@ -294,7 +294,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 func open(t *testing.T, a *State, path string) *Tab {
 	t.Helper()
 	if !a.OpenFile(path) {
-		t.Fatalf("open %s: %s", path, a.status.Msg.String())
+		t.Fatalf("open %s: %s", path, a.status.Msg().String())
 	}
 	return a.CurText()
 }
@@ -469,7 +469,7 @@ func TestTSGoNotInstalled(t *testing.T) {
 	f2 := newFakeLSP(map[string]string{})
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	open(t, a2, filepath.Join(dir2, "a.ts"))
-	if got := a2.status.Msg.String(); !dicttest.In(got, dict.Dict.AgentNotFound) || !strings.Contains(got, tsls) {
+	if got := a2.status.Msg().String(); !dicttest.In(got, dict.Dict.AgentNotFound) || !strings.Contains(got, tsls) {
 		t.Errorf("message %q", got)
 	}
 }
@@ -496,7 +496,7 @@ func TestTSGoCommandChosen(t *testing.T) {
 		if ss := f.started(); len(ss) != 0 {
 			t.Fatalf("started %d servers", len(ss))
 		}
-		if got := a.status.Msg.String(); !strings.Contains(got, "my-tsgo") {
+		if got := a.status.Msg().String(); !strings.Contains(got, "my-tsgo") {
 			t.Errorf("message %q", got)
 		}
 	})

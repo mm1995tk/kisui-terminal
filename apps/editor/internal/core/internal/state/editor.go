@@ -190,7 +190,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		point = &[2]int{s, e}
 	}
 	cursor := style.StyleCursor
-	switch a.editKeys.Mode {
+	switch a.editKeys.Mode() {
 	case editkeys.Insert:
 		cursor = style.StyleModeInsert
 	case editkeys.Select:
@@ -212,7 +212,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
 	return EditorOpts{
-		Focused: focused && !a.find.Open && !a.cmd.Open,
+		Focused: focused && !a.find.Open() && !a.cmd.Open,
 		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
 		cursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
@@ -238,7 +238,7 @@ func (a *State) editBuf(f func(b *buffer.Buffer)) {
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
 func (a *State) typedInto() *buffer.Buffer {
-	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode == editkeys.Insert {
+	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode() == editkeys.Insert {
 		return t.Buf
 	}
 	return nil

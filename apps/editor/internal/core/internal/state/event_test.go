@@ -26,7 +26,7 @@ func TestWatchTickEffects(t *testing.T) {
 
 func TestStaleHoldScrollTickIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	if effs := a.HandleEvent(HoldScrollTick{Seq: a.editKeys.Hold.Seq + 1}); len(effs) != 0 {
+	if effs := a.HandleEvent(HoldScrollTick{Seq: a.editKeys.ScrollSeq() + 1}); len(effs) != 0 {
 		t.Fatalf("stale tick produced %#v", effs)
 	}
 }
