@@ -43,12 +43,6 @@ func (a *State) reveal(path string) {
 	}
 }
 
-// Cur is the tab shown in the focused pane, or nil when there is none (desk.State.Cur).
-func (a *State) Cur() *desk.Tab { return a.desk.Cur() }
-
-// CurText is the current tab when it holds text, or nil.
-func (a *State) CurText() *desk.Tab { return a.desk.CurText() }
-
 // ---- opening and closing ----
 
 // OpenFile shows the file at path, opening a tab for it unless one is open. It
@@ -214,7 +208,7 @@ func (a *State) DiffOf(t *desk.Tab) *desk.DiffView {
 // the diff of the current file, and reports whether it can: there is a left
 // side only in the side by side diff of a file that is in the base.
 func (a *State) SetDiffSide(left bool) bool {
-	t := a.CurText()
+	t := a.desk.CurText()
 	f := a.desk.DiffFileOf(t)
 	if f == nil {
 		return false

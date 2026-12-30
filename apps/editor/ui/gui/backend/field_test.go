@@ -69,7 +69,7 @@ func TestFieldStartsReadyToType(t *testing.T) {
 	if text, _, _ := s.core.FieldText(); text != "select 1" {
 		t.Errorf("the text it starts with was undone: %q", text)
 	}
-	if s.core.Unsaved() {
+	if s.core.Facts().Unsaved {
 		t.Error("a field has unsaved changes")
 	}
 }

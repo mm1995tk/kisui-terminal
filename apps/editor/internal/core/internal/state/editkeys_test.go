@@ -114,7 +114,7 @@ func newCoreWithText(t *testing.T, content string) *State {
 
 func TestCmdline(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, ":")
 	if a.cmd.IsOpen() {
 		t.Fatal(": opened the command line")
@@ -142,7 +142,7 @@ func TestCmdline(t *testing.T) {
 
 func TestGroupedRunes(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	a.Update(textKey("3gx"))
 	if b.SelectedText() != "c\n" {
 		t.Fatalf("grouped runes -> %+v %q", b.Cur, b.SelectedText())
@@ -151,7 +151,7 @@ func TestGroupedRunes(t *testing.T) {
 
 func TestEditKeysSelectRegex(t *testing.T) {
 	a := newCoreWithText(t, "a1 b2\nc3\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, "%", "s")
 	for _, r := range `\d` {
 		pressKeys(a, string(r))
@@ -188,18 +188,18 @@ func TestKeysReachTheEditor(t *testing.T) {
 		}},
 		{name: "]m", keys: []keys.Key{textKey("]m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
 		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
-		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.desk.Follows() }},
-		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.desk.Follows() }},
+		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.desk.CurText().Buf.ScrollCol > 0 && !a.desk.Follows() }},
+		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.desk.CurText().Buf.ScrollCol == 0 && !a.desk.Follows() }},
 		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.IsOpen() && a.cmd.Prefix().String() == "s" }},
 		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open() }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
-			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.desk.Follows()
+			return strings.HasPrefix(a.desk.CurText().Buf.Text(), "// ") && a.desk.Follows()
 		}},
 		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
-			return f.clip == wideLine && strings.HasPrefix(a.CurText().Buf.Text(), wideLine+wideLine)
+			return f.clip == wideLine && strings.HasPrefix(a.desk.CurText().Buf.Text(), wideLine+wideLine)
 		}},
 	} {
 		dir := t.TempDir()
@@ -212,7 +212,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 			a.Update(k)
 		}
 		if !c.did(a, f) {
-			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.status, a.CurText().Buf.Text(), a.CurText().Buf.ScrollCol, a.desk.Follows())
+			t.Errorf("%s: status %+v, text %q, scroll %d, follow %v", c.name, a.status, a.desk.CurText().Buf.Text(), a.desk.CurText().Buf.ScrollCol, a.desk.Follows())
 		}
 	}
 }
@@ -235,20 +235,20 @@ var (
 // did when it was typed.
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	first := a.CurText()
+	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
 	a.OpenFile(other)
-	a.desk.MarkJump(a.Cur()) // of b.txt
+	a.desk.MarkJump(a.desk.Cur()) // of b.txt
 	a.desk.ShowHere(a.desk.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
-	if a.CurText().Buf.Path != other || a.editKeys.Mode() != editkeys.Insert {
-		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.editKeys.Mode())
+	if a.desk.CurText().Buf.Path != other || a.editKeys.Mode() != editkeys.Insert {
+		t.Fatalf("alt+left: %s, mode %v", a.desk.CurText().Buf.Path, a.editKeys.Mode())
 	}
 	pressKeys(a, "y", "esc")
-	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
-		t.Fatalf("typed: %q, %q", first.Buf.Text(), a.CurText().Buf.Text())
+	if first.Buf.Text() != "xone\n" || a.desk.CurText().Buf.Text() != "ytwo\n" {
+		t.Fatalf("typed: %q, %q", first.Buf.Text(), a.desk.CurText().Buf.Text())
 	}
 }
 
@@ -257,7 +257,7 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 	a := newCoreWithText(t, "one\n")
-	path := a.CurText().Buf.Path
+	path := a.desk.CurText().Buf.Path
 	a.cfg.Keys = config.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
 	a.loadKeymap()
 	pressKeys(a, "i", "x", "esc", "i")
@@ -265,13 +265,13 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	pressKeys(a, "n", "esc")
 	a.ExecCommand("w")
 	pressKeys(a, ".")
-	if a.CurText() != nil || a.editKeys.Mode() != editkeys.Normal {
-		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.editKeys.Mode())
+	if a.desk.CurText() != nil || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("the file is still shown: %v, mode %v", a.desk.CurText(), a.editKeys.Mode())
 	}
 	a.OpenFile(path)
 	a.SetFocus(regions.FocusEditor)
 	pressKeys(a, "i", "y", "esc", ".")
-	if got := a.CurText().Buf.Text(); got != "yyxone\n" {
+	if got := a.desk.CurText().Buf.Text(); got != "yyxone\n" {
 		t.Fatalf("the next repeat gives %q", got)
 	}
 }
@@ -296,7 +296,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 	if n := asked("w") + asked("o"); n != 0 {
 		t.Errorf("two cursors: asked %d times", n)
 	}
-	if got := a.CurText().Buf.Text(); strings.Count(got, "wo") != 3 {
+	if got := a.desk.CurText().Buf.Text(); strings.Count(got, "wo") != 3 {
 		t.Errorf("text %q", got)
 	}
 }

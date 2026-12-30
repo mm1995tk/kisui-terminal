@@ -25,7 +25,7 @@ func TestPressItem(t *testing.T) {
 	}
 	want := a.lang.Popups().Completion().Items()[1].Label
 	press(a, view.PopupCompletion, 0, 1)
-	if text := a.CurText().Buf.Text(); a.Completing() || !strings.HasPrefix(text, want) {
+	if text := a.desk.CurText().Buf.Text(); a.Completing() || !strings.HasPrefix(text, want) {
 		t.Errorf("a press on the candidate %q made %q", want, text)
 	}
 
@@ -60,8 +60,8 @@ func TestPressItemOfSearch(t *testing.T) {
 	}
 	press(1, 7)
 	press(1, 1)
-	if a.search.Open() || a.CurText().Buf.Cur.Row != 2 {
-		t.Errorf("a press on the selected line: open %v, row %d", a.search.Open(), a.CurText().Buf.Cur.Row)
+	if a.search.Open() || a.desk.CurText().Buf.Cur.Row != 2 {
+		t.Errorf("a press on the selected line: open %v, row %d", a.search.Open(), a.desk.CurText().Buf.Cur.Row)
 	}
 }
 

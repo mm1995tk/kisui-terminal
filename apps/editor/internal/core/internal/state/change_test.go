@@ -55,7 +55,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, before)
 			a.cfg.Editor.AutoSave = true
-			tb := a.CurText()
+			tb := a.desk.CurText()
 			if c.mode == editkeys.Insert {
 				a.editKeys.StartInsert()
 			}
@@ -88,7 +88,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 func TestReloadIsNoChangeToSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.cfg.Editor.AutoSave = true
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	effs := a.Update(WatchTick{})
 	if tb.Buf.Text() != "agent\n" || tb.Dirty() || len(timersOf(effs)) != 0 {
@@ -111,7 +111,7 @@ func TestQuitAfterSaving(t *testing.T) {
 		}
 		a, front := newTestCore(t, dir, file, 100, 30)
 		pressKeys(a, "i", "x", "esc")
-		tb := a.CurText()
+		tb := a.desk.CurText()
 		tb.Buf.SetPath(filepath.Join(file, "under-a-file.txt")) // it cannot be written there
 		a.ExecCommand(line)
 		if front.exited || !a.status.Bad() || !tb.Dirty() {

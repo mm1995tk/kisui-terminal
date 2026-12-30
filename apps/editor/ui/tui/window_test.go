@@ -15,8 +15,8 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 	if !inside(a).Desk.IsSplit() || inside(a).Desk.PaneSide() != 1 {
 		t.Fatalf("split=%v pane=%d", inside(a).Desk.IsSplit(), inside(a).Desk.PaneSide())
 	}
-	if inside(a).Desk.OtherTab() == nil || inside(a).Desk.OtherTab().Path() != inside(a).Desk.All()[0].Path() || a.core.Cur().Path() != ps[0] {
-		t.Fatalf("other=%v cur=%v", inside(a).Desk.OtherTab(), a.core.Cur())
+	if inside(a).Desk.OtherTab() == nil || inside(a).Desk.OtherTab().Path() != inside(a).Desk.All()[0].Path() || a.core.Facts().Cur.Tab.Path() != ps[0] {
+		t.Fatalf("other=%v cur=%v", inside(a).Desk.OtherTab(), a.core.Facts().Cur.Tab)
 	}
 	out := ansi.Strip(a.render())
 	for _, want := range []string{"a.txt", "b.txt"} {
@@ -77,13 +77,13 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if inside(a).Desk.PaneSide() != 0 || a.core.Cur().Path() != inside(a).Desk.All()[0].Path() || inside(a).Desk.OtherTab().Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s", inside(a).Desk.PaneSide(), a.core.Cur().Path())
+	if inside(a).Desk.PaneSide() != 0 || a.core.Facts().Cur.Tab.Path() != inside(a).Desk.All()[0].Path() || inside(a).Desk.OtherTab().Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s", inside(a).Desk.PaneSide(), a.core.Facts().Cur.Tab.Path())
 	}
 	// Space w l goes back right
 	keys(a, "space", "w", "l")
-	if inside(a).Desk.PaneSide() != 1 || a.core.Cur().Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s", inside(a).Desk.PaneSide(), a.core.Cur().Path())
+	if inside(a).Desk.PaneSide() != 1 || a.core.Facts().Cur.Tab.Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s", inside(a).Desk.PaneSide(), a.core.Facts().Cur.Tab.Path())
 	}
 	// Space b puts the chosen file in the focused pane; the other pane keeps its file
 	a.core.BufferPicker()
@@ -97,8 +97,8 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.Cur().Path() != inside(a).Desk.All()[0].Path() || inside(a).Desk.OtherTab().Path() != ps[0] {
-		t.Fatalf("cur=%s other=%s", a.core.Cur().Path(), inside(a).Desk.OtherTab().Path())
+	if a.core.Facts().Cur.Tab.Path() != inside(a).Desk.All()[0].Path() || inside(a).Desk.OtherTab().Path() != ps[0] {
+		t.Fatalf("cur=%s other=%s", a.core.Facts().Cur.Tab.Path(), inside(a).Desk.OtherTab().Path())
 	}
 }
 
@@ -114,8 +114,8 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if inside(a).Desk.PaneSide() != 0 || a.core.Cur().Path() != left || inside(a).Desk.OtherTab().Path() != ps[0] {
-		t.Fatalf("pane=%d cur=%s other=%s", inside(a).Desk.PaneSide(), a.core.Cur().Path(), inside(a).Desk.OtherTab().Path())
+	if inside(a).Desk.PaneSide() != 0 || a.core.Facts().Cur.Tab.Path() != left || inside(a).Desk.OtherTab().Path() != ps[0] {
+		t.Fatalf("pane=%d cur=%s other=%s", inside(a).Desk.PaneSide(), a.core.Facts().Cur.Tab.Path(), inside(a).Desk.OtherTab().Path())
 	}
 }
 
@@ -130,7 +130,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	inside(a).Desk.ShowLast(a.core.Cur())
+	inside(a).Desk.ShowLast(a.core.Facts().Cur.Tab)
 	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
@@ -139,16 +139,16 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.core.Cur().Path() != ps[0] || inside(a).Desk.PaneSide() != 1 || inside(a).Desk.OtherTab().Path() != inside(a).Desk.All()[0].Path() {
-		t.Fatalf("cur=%s pane=%d other=%s", a.core.Cur().Path(), inside(a).Desk.PaneSide(), inside(a).Desk.OtherTab().Path())
+	if a.core.Facts().Cur.Tab.Path() != ps[0] || inside(a).Desk.PaneSide() != 1 || inside(a).Desk.OtherTab().Path() != inside(a).Desk.All()[0].Path() {
+		t.Fatalf("cur=%s pane=%d other=%s", a.core.Facts().Cur.Tab.Path(), inside(a).Desk.PaneSide(), inside(a).Desk.OtherTab().Path())
 	}
 }
 
 func TestSplitClose(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "o")
-	if inside(a).Desk.IsSplit() || a.core.Cur().Path() != ps[0] || inside(a).Desk.OtherTab() != nil {
-		t.Fatalf("split=%v cur=%s", inside(a).Desk.IsSplit(), a.core.Cur().Path())
+	if inside(a).Desk.IsSplit() || a.core.Facts().Cur.Tab.Path() != ps[0] || inside(a).Desk.OtherTab() != nil {
+		t.Fatalf("split=%v cur=%s", inside(a).Desk.IsSplit(), a.core.Facts().Cur.Tab.Path())
 	}
 	// Space w q keeps the other pane's file
 	was := inside(a).Desk.CurTab()
@@ -158,7 +158,7 @@ func TestSplitClose(t *testing.T) {
 	inside(a).Desk.Settle()
 	keys(a, "space", "w", "v")
 	keys(a, "space", "w", "q")
-	if inside(a).Desk.IsSplit() || a.core.Cur().Path() != ps[0] || len(inside(a).Desk.All()) != 2 {
-		t.Fatalf("split=%v cur=%s tabs=%d", inside(a).Desk.IsSplit(), a.core.Cur().Path(), len(inside(a).Desk.All()))
+	if inside(a).Desk.IsSplit() || a.core.Facts().Cur.Tab.Path() != ps[0] || len(inside(a).Desk.All()) != 2 {
+		t.Fatalf("split=%v cur=%s tabs=%d", inside(a).Desk.IsSplit(), a.core.Facts().Cur.Tab.Path(), len(inside(a).Desk.All()))
 	}
 }

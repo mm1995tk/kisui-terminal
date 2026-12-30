@@ -32,7 +32,7 @@ func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
 	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	return a, tb, a.DiffFor(tb)
 }
 
@@ -117,14 +117,14 @@ func TestSuggestFromOnlyTheHead(t *testing.T) {
 // not from the lines of the file with the same numbers.
 func TestSuggestFromTheShownHead(t *testing.T) {
 	a, file := prApp(t)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.InsertAt(buffer.Pos{Row: 0, Col: 0}, "local1\nlocal2\n")
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Right = gitdiff.RightHead
 	loadSides(a)
-	shown := a.CurText()
+	shown := a.desk.CurText()
 	if !shown.ReadOnlyShown() || a.desk.CurTab().Path() != file {
 		t.Fatal("the HEAD view is not shown")
 	}

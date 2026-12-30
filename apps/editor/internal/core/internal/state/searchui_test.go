@@ -78,7 +78,7 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				t.Errorf("the empty find box shows %+v", a.find.Input().Placeholder)
 			}
 			pressKeys(a, "esc")
-			b := a.CurText().Buf
+			b := a.desk.CurText().Buf
 			if b.SelectedText() != "needle" || a.editKeys.Lit(b) == nil {
 				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.editKeys.Lit(b) != nil)
 			}

@@ -12,7 +12,7 @@ func snipSetup(t *testing.T, content string) (*State, *buffer.Buffer) {
 	a := newCoreWithText(t, content)
 	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.SetCursor(0, 1000, false)
 	return a, b
 }

@@ -38,7 +38,7 @@ func shortenedApp(t *testing.T) (a *State, right, left *desk.Tab) {
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
-	right = a.CurText()
+	right = a.desk.CurText()
 	left = a.desk.DiffLeft(right)
 	left.Buf.Cur = buffer.Pos{Row: 8, Col: 0}
 	return a, right, left
@@ -101,7 +101,7 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 // what is left, also when it finds nothing.
 func TestSearchInATextGotShorter(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\nfour\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.Cur = buffer.Pos{Row: 3, Col: 2}
 	pressKeys(a, "/", "z")
 	b.Lines = b.Lines[:1]
@@ -170,7 +170,7 @@ func twoShortened(t *testing.T) *State {
 	resized(a, 120, 40)
 	a.Apply(func() []Effect { a.OpenFile(filepath.Join(dir, "b.txt")); return nil })
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	a.DiffFor(a.CurText()) // as drawing does
+	a.DiffFor(a.desk.CurText()) // as drawing does
 	return a
 }
 
@@ -186,12 +186,12 @@ func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 	gitIn(t, a.root, "commit", "-q", "-m", "c", "c.txt")
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
 	a.SetDiffSide(true)
-	if a.Cur().Title() != "a.txt" || a.desk.Side() == a.Cur() {
-		t.Fatalf("setup: %s, left side %v", a.Cur().Title(), a.desk.Side() != a.Cur())
+	if a.desk.Cur().Title() != "a.txt" || a.desk.Side() == a.desk.Cur() {
+		t.Fatalf("setup: %s, left side %v", a.desk.Cur().Title(), a.desk.Side() != a.desk.Cur())
 	}
 	ctrlO(a)
-	if l := a.desk.Side(); a.Cur().Title() != "b.txt" || !l.IsBase() || l.Buf.Cur.Row != 25 {
-		t.Errorf("back in %s, left side %v, row %d", a.Cur().Title(), l.IsBase(), l.Buf.Cur.Row)
+	if l := a.desk.Side(); a.desk.Cur().Title() != "b.txt" || !l.IsBase() || l.Buf.Cur.Row != 25 {
+		t.Errorf("back in %s, left side %v, row %d", a.desk.Cur().Title(), l.IsBase(), l.Buf.Cur.Row)
 	}
 }
 
@@ -199,15 +199,15 @@ func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 // one of the file: the left side shows the line beside it.
 func TestJumpBackToAFileOnlySeenOnTheRight(t *testing.T) {
 	a := twoShortened(t)
-	a.CurText().Buf.Cur = buffer.Pos{Row: 5, Col: 0}
+	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 5, Col: 0}
 	pressKeys(a, "g", "a")
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
 	ctrlO(a)
-	a.DiffFor(a.CurText()) // as drawing does
-	if a.Cur().Title() != "b.txt" || a.Cur().Buf.Cur.Row != 5 || a.desk.Side().Buf.Cur.Row != 15 {
-		t.Errorf("back in %s, row %d, left side at %d", a.Cur().Title(), a.Cur().Buf.Cur.Row, a.desk.Side().Buf.Cur.Row)
+	a.DiffFor(a.desk.CurText()) // as drawing does
+	if a.desk.Cur().Title() != "b.txt" || a.desk.Cur().Buf.Cur.Row != 5 || a.desk.Side().Buf.Cur.Row != 15 {
+		t.Errorf("back in %s, row %d, left side at %d", a.desk.Cur().Title(), a.desk.Cur().Buf.Cur.Row, a.desk.Side().Buf.Cur.Row)
 	}
 }
 

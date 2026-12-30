@@ -19,7 +19,7 @@ func TestSwitchLastFile(t *testing.T) {
 		a.OpenFile(p)
 		a.desk.Settle()
 	}
-	a.desk.ShowLast(a.Cur())
+	a.desk.ShowLast(a.desk.Cur())
 	a.desk.Settle()
 	if a.desk.CurTab().Path() != ps[0] {
 		t.Fatalf("active = %q", a.desk.CurTab().Path())
@@ -63,7 +63,7 @@ func TestOldTabKeysGone(t *testing.T) {
 	} {
 		a.HandleKey(k)
 		if a.desk.CurTab() != a.desk.All()[1] {
-			t.Fatalf("%v switched to %s", k, a.Cur().Path())
+			t.Fatalf("%v switched to %s", k, a.desk.Cur().Path())
 		}
 	}
 }
@@ -96,7 +96,7 @@ func asksToClose(t *testing.T, a *State, press func()) {
 func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenFile(writeFiles(t, a.root, "b.txt")[0])
-	a.CurText().Buf.Dirty = true
+	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() { pressKeys(a, "space", "b", "d") })
 }
 
@@ -106,7 +106,7 @@ func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.OpenFile(writeFiles(t, a.root, "b.txt")[0])
-	a.CurText().Buf.Dirty = true
+	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() {
 		a.HandleKey(keys.Key{
 			Code:        'w',

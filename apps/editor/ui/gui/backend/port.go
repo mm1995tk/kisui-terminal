@@ -105,7 +105,7 @@ func (s *Session) ResizeKey(key string) {
 
 // borderAcross is the border that ← and → move.
 func (s *Session) borderAcross() core.Border {
-	switch s.core.BorderAcross() {
+	switch s.core.Facts().BorderAcross {
 	case core.ResizeDiff:
 		return core.BorderDiff
 	case core.ResizePreview:
@@ -118,7 +118,7 @@ func (s *Session) borderAcross() core.Border {
 
 // borderDown is the border that ↑ and ↓ move, "" when there is none.
 func (s *Session) borderDown() core.Border {
-	if s.core.DiffOn() {
+	if s.core.Facts().DiffOn {
 		return core.BorderTree
 	}
 	return ""

@@ -67,7 +67,7 @@ func (a *State) formatNow() []Effect {
 // Format formats the current file with its formatter or language server; save
 // saves it afterwards.
 func (a *State) Format(save bool) []Effect {
-	t := a.Cur()
+	t := a.desk.Cur()
 	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}

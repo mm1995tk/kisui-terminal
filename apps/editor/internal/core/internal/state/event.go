@@ -192,7 +192,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:
-		return a.edited(a.Cur(), a.editKeys.Tick(ev.Seq))
+		return a.edited(a.desk.Cur(), a.editKeys.Tick(ev.Seq))
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:
@@ -233,7 +233,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
+		return append([]Effect{WaitLSP{From: a.lang.Events()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
 	case LSPReply:
 		return a.langDid(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
 	case symbolsSettled:

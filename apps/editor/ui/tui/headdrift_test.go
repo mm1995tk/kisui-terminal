@@ -40,7 +40,7 @@ func reloadSides(a *App) {
 func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	left, right := panes[0], panes[1]
 	if !left.Dim || right.Dim {
@@ -64,7 +64,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 
 	// unified: only what comes from HEAD (the deleted line) is gray
 	inside(a).Desk.Diff().Command("unified")
-	tb = a.core.CurText()
+	tb = a.core.Facts().Cur.Text()
 	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	for i, l := range panes[0].Lines {
 		if l.Dim != draw.IsDeletedLine(l) {
@@ -103,7 +103,7 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	reloadSides(a)
 	inside(a).Desk.Diff().Command("split")
 	a.core.OpenChange(inside(a).Desk.Diff().File())
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {
 		t.Errorf("pane dim: left=%v right=%v", panes[0].Dim, panes[1].Dim)
@@ -118,14 +118,14 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 
 func TestHeadDriftBandGoesWhenPushed(t *testing.T) {
 	a := driftDiffApp(t)
-	body := a.core.BodyH()
+	body := a.core.Facts().BodyH
 	gitIn(t, *inside(a).Root, "push", "-q")
 	reloadSides(a)
 	view := ansi.Strip(a.render())
 	if strings.Contains(view, "一致していません") {
 		t.Errorf("the band stays after the push\n%s", view)
 	}
-	if a.core.BodyH() != body+1 {
-		t.Errorf("the body is %d rows, want %d without the band", a.core.BodyH(), body+1)
+	if a.core.Facts().BodyH != body+1 {
+		t.Errorf("the body is %d rows, want %d without the band", a.core.Facts().BodyH, body+1)
 	}
 }

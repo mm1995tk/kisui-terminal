@@ -22,7 +22,7 @@ func touchLater(t *testing.T, path, content string) {
 
 func TestWatchReloadsCleanBuffer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
 	if got := tb.Buf.Text(); got != "agent\n" || tb.Dirty() {
@@ -35,7 +35,7 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 
 func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	pressKeys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
@@ -57,7 +57,7 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 func TestWatchDisabled(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.cfg.Editor.WatchFiles = false
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})
 	if tb.Buf.Text() != "one\n" {
@@ -67,7 +67,7 @@ func TestWatchDisabled(t *testing.T) {
 
 func TestWatchIgnoresDeletedFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	os.Remove(tb.Buf.Path)
 	a.Update(WatchTick{})
 	if got := tb.Buf.Text(); got != "one\n" || tb.Dirty() {

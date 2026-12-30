@@ -30,7 +30,7 @@ func TestGutterWidthIsDigitsPlusTwo(t *testing.T) {
 // A click on a cell of the text and the drawn text agree.
 func TestGutterWidthDrawAndClick(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("abcdef\n", 99)+"abcdef")
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	if gw := core.GutterWidth(tb.Buf); gw != 5 {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
@@ -103,7 +103,7 @@ func TestGutterWidthDiffClick(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")

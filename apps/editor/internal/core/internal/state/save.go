@@ -17,7 +17,7 @@ func shown(effs []Effect, _ error) []Effect { return effs }
 
 // save writes the current file, asking for a name when it has none.
 func (a *State) save() ([]Effect, error) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil {
 		return nil, nil
 	}
@@ -67,7 +67,7 @@ func (a *State) saveAll() ([]Effect, error) {
 }
 
 func (a *State) saveAs() []Effect {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil {
 		return nil
 	}

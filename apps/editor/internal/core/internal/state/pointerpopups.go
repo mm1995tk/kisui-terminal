@@ -7,7 +7,7 @@ import (
 )
 
 // pointerpopups.go decides which popup the pointer is for, and what it closes. A UI
-// says what the pointer did and what it is on; it asks in this order: PointerOwner
+// says what the pointer did and what it is on; it asks in this order: Facts.PointerOwner
 // (and PointOwner), SelectHover while a selection is dragged, PointHover, PointPopups.
 // What none of them takes is for the panes.
 
@@ -19,9 +19,9 @@ type PointerAct struct {
 	Wheel          int  // the rows the wheel turns, down when positive
 }
 
-// PointerOwner is the open popup that owns the pointer wherever it is, "" when there
+// pointerOwner is the open popup that owns the pointer wherever it is, "" when there
 // is none.
-func (a *State) PointerOwner() view.PopupName {
+func (a *State) pointerOwner() view.PopupName {
 	switch {
 	case a.trust.Ask() != nil:
 		return view.PopupTrust
@@ -33,11 +33,11 @@ func (a *State) PointerOwner() view.PopupName {
 	return ""
 }
 
-// PointOwner is the pointer doing act while PointerOwner is open. inside says that
+// PointOwner is the pointer doing act while Facts.PointerOwner is open. inside says that
 // it is on the popup. The wheel scrolls it, and a press outside it closes it; the
 // question of the trust is answered with keys only.
 func (a *State) PointOwner(act PointerAct, inside bool) {
-	owner := a.PointerOwner()
+	owner := a.pointerOwner()
 	switch {
 	case owner == "" || owner == view.PopupTrust || !act.Press:
 		return
@@ -149,7 +149,7 @@ func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, take
 		}
 		return nil, false
 	}
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil || t.Preview().Mode() == markdown.PreviewOff || a.desk.DiffFileOf(t) != nil {
 		a.desk.Previews().DropSel()
 		return nil, true

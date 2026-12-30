@@ -19,19 +19,19 @@ import (
 // and the popups. A UI calls it once before Screen and Popups, which only read the
 // state.
 func (a *State) Fit(r frame.Room) {
-	a.fitPane(a.Cur(), r.Main)
+	a.fitPane(a.desk.Cur(), r.Main)
 	if r.Split {
 		a.fitPane(a.desk.Other(), r.Other)
 	}
 	if !r.Whole { // a UI that scrolls by itself keeps these where they are
-		if !a.FocusIn(regions.FocusEditor) {
-			a.keepCursorIn(a.Cur(), r.Main)
+		if !a.focusIn(regions.FocusEditor) {
+			a.keepCursorIn(a.desk.Cur(), r.Main)
 		}
 		if r.Split {
 			a.keepCursorIn(a.desk.Other(), r.Other)
 		}
 	}
-	if t := a.CurText(); t != nil {
+	if t := a.desk.CurText(); t != nil {
 		v := a.sight(t)
 		v.Sizes.TextCols, v.Sizes.EditRows = r.Main.Cols, r.Main.Rows
 		a.desk.Fit(t, v)
@@ -73,7 +73,7 @@ func (a *State) Screen(r frame.Room) view.Screen {
 }
 
 func (a *State) mainView(r frame.Room) view.View {
-	cur := a.PaneView(a.Cur(), r.Main, true)
+	cur := a.PaneView(a.desk.Cur(), r.Main, true)
 	if !r.Split {
 		return cur
 	}
@@ -88,7 +88,7 @@ func (a *State) mainView(r frame.Room) view.View {
 // Markdown preview, an image, or the first screen when no file is open.
 // current says whether it is the pane the editor is in.
 func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View {
-	focused := current && a.FocusIn(regions.FocusEditor)
+	focused := current && a.focusIn(regions.FocusEditor)
 	switch {
 	case t == nil:
 		return shape.Welcome(r)

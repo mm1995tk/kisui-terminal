@@ -31,7 +31,7 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		a.desk.Diff().Pr().Host = host
 		forgejo := host == prdata.Forgejo
 		// a line
-		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 		a.ReviewKey("c")
 		if a.review().Composer() == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg().String())
@@ -39,14 +39,14 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		pressKeys(a, "esc")
 		// a range of lines
 		pos := buffer.Pos{Row: 8, Col: 0}
-		a.CurText().Buf.Anchor = &pos
-		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
+		a.desk.CurText().Buf.Anchor = &pos
+		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
 		a.ReviewKey("c")
 		if refused := a.review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoRange); refused != forgejo {
 			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review().Composer() != nil, a.status.Msg().String())
 		}
 		pressKeys(a, "esc")
-		a.CurText().Buf.Anchor = nil
+		a.desk.CurText().Buf.Anchor = nil
 		// a whole file
 		a.ReviewKey("C")
 		if refused := a.review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoFile); refused != forgejo {

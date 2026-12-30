@@ -77,9 +77,9 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 				effs = append(effs, a.pal.onSubmit(o.Text)...)
 			}
 		case palette.Open:
-			a.desk.MarkJump(a.Cur())
+			a.desk.MarkJump(a.desk.Cur())
 			if a.OpenFile(filepath.Join(a.root, o.File)) {
-				a.gotoPlace(a.CurText(), o.Line, o.Col)
+				a.gotoPlace(a.desk.CurText(), o.Line, o.Col)
 				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 			}
 		case palette.Run:
@@ -125,13 +125,13 @@ func (a *State) paletteInput(in keys.Event) []Effect {
 	return a.paletteDid(a.pal.Take(a.pasted(in), a.paletteCommands()))
 }
 
-// PaletteWidth is the width of the palette window.
-func (a *State) PaletteWidth() int { return frame.Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
+// paletteWidth is the width of the palette window.
+func (a *State) paletteWidth() int { return frame.Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {
 	if a.pal.Open() {
-		a.pal.Fit(a.paletteCommands(), a.PaletteWidth())
+		a.pal.Fit(a.paletteCommands(), a.paletteWidth())
 		a.fitYanks()
 	}
 }

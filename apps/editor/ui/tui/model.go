@@ -25,7 +25,7 @@ func (a *App) View() tea.View {
 	}
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
-	if a.core.FollowsPointer() {
+	if a.core.Facts().FollowsPointer {
 		// A resting pointer is only noticed if motion without a button is reported.
 		v.MouseMode = tea.MouseModeAllMotion
 	}
@@ -40,10 +40,7 @@ func (a *App) View() tea.View {
 // Init is bubbletea's first call: the effects that start the app (the watch
 // timer; unless in single-file mode, waiting on the language servers).
 func (a *App) Init() tea.Cmd {
-	if a.core.SingleFile() {
-		return a.effectCmd(core.WatchTimer())
-	}
-	return a.effectCmd(core.WaitLSP{From: a.core.LspEvents()}, core.WatchTimer())
+	return a.effectCmd(a.core.Begin()...)
 }
 
 var _ tea.Model = (*App)(nil)

@@ -24,7 +24,7 @@ func yankPopup(t *testing.T, a *State) (list view.List, text view.Text, p view.P
 
 func TestYankHistory(t *testing.T) {
 	a := popupCore(t)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	a.editKeys.BackToNormal()
 	pressKeys(a, " ", "r")
 	if a.pal.Open() || !dicttest.Is(a.status.Msg(), dict.Dict.YankNone) {
@@ -75,7 +75,7 @@ func TestYankHistory(t *testing.T) {
 // What Ctrl+C copies in the insert mode tells where it was, as a yank does.
 func TestInsertCopyKeepsItsPlace(t *testing.T) {
 	a := popupCore(t)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.SetCursor(1, 2, false)
 	pressKeys(a, "ctrl+c")
 	b.SetCursor(2, 1, false)

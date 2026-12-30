@@ -38,7 +38,7 @@ func TestCloseAllAndOthers(t *testing.T) {
 		t.Fatalf("bca with unsaved changes: tabs=%d", len(a.desk.All()))
 	}
 	a.ExecCommand("bco!")
-	if len(a.desk.All()) != 1 || a.Cur() == nil || a.Cur().Path() != ps[1] {
+	if len(a.desk.All()) != 1 || a.desk.Cur() == nil || a.desk.Cur().Path() != ps[1] {
 		t.Fatalf("bco!: tabs=%d", len(a.desk.All()))
 	}
 	a.OpenFile(ps[0])

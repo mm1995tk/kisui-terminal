@@ -73,7 +73,7 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 	if effs := a.HandleEvent(onlyEffect[Run](t, a.HandleEvent(wait.Fire)).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	images := a.BuildPreviewPane(a.CurText(), 40, 20).Preview.Images
+	images := a.BuildPreviewPane(a.desk.CurText(), 40, 20).Preview.Images
 	if len(images) != 1 || a.BlobImage(images[0].Image.Blob) == nil {
 		t.Fatalf("the diagram is not in the preview: %+v", images)
 	}
@@ -106,7 +106,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 	if shown == nil || len(f.closed) != 0 {
 		t.Fatalf("shown %v, closed %v", shown, f.closed)
 	}
-	a.CurText().Buf.Insert("text ") // it has no line of its own any more
+	a.desk.CurText().Buf.Insert("text ") // it has no line of its own any more
 	if effs := a.SyncPreview(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
 		t.Fatalf("got %#v, closed %v, want %d", effs, f.closed, shown.Id)
 	}
@@ -116,7 +116,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 // person is told; code is copied whole though it is drawn in several colors.
 func TestPreviewCopiesTheSelection(t *testing.T) {
 	a, f, _ := coreWithPreview(t, "```go\nfunc main() {  }\n```\n")
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	info := a.BuildPreviewPane(tb, 40, 20).Preview
 	a.PreviewSelStart(tb, 40, markdown.TextPos{Row: 0, Col: 0})
 	if effs := a.PreviewSelMove(tb, 40, markdown.TextPos{Row: info.Rows - 1, Col: 39}, true); effs != nil {
@@ -135,7 +135,7 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 // row that comes into view.
 func TestDragPreviewScrolls(t *testing.T) {
 	a, _, _ := coreWithPreview(t, strings.Repeat("a line\n\n", 40))
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	a.PreviewSelStart(tb, 40, markdown.TextPos{Row: 12, Col: 0})
 	for _, c := range []struct {
 		name     string

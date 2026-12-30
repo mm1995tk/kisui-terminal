@@ -17,35 +17,35 @@ import (
 // a header and two rows.
 const MinSideSectionH = 3
 
-// BodyH is the number of rows between the diff mode header and the help and
+// bodyH is the number of rows between the diff mode header and the help and
 // status lines.
-func (a *State) BodyH() int {
+func (a *State) bodyH() int {
 	if a.desk.Diff().On() {
 		return max(0, a.regions.Sizes().ScreenH-3-a.desk.Diff().BandRows())
 	}
 	return max(0, a.regions.Sizes().ScreenH-1)
 }
 
-// ExplorerH is the height of the file tree: the user's share of the sidebar
+// explorerH is the height of the file tree: the user's share of the sidebar
 // (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
 // each keep at least MinSideSectionH rows.
-func (a *State) ExplorerH() int {
+func (a *State) explorerH() int {
 	if a.desk.Diff().On() {
-		body := a.BodyH()
+		body := a.bodyH()
 		if a.regions.Layout().ExplorerShare <= 0 {
 			return body * 7 / 10
 		}
 		return frame.Clamp(body*a.regions.Layout().ExplorerShare/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
 	}
-	return a.BodyH()
+	return a.bodyH()
 }
 
 // fitSide keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *State) fitSide(bodyH int) {
-	a.explorer.EnsureVisible(a.ExplorerH() - 1)
+	a.explorer.EnsureVisible(a.explorerH() - 1)
 	if a.desk.Diff().On() {
-		a.desk.Diff().Fit(bodyH - a.ExplorerH() - 1)
+		a.desk.Diff().Fit(bodyH - a.explorerH() - 1)
 	}
 }
 
@@ -53,19 +53,19 @@ func (a *State) fitSide(bodyH int) {
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (a *State) WheelSide(row, bodyH, wheel int) {
-	if a.desk.Diff().On() && row >= a.ExplorerH() {
-		a.desk.Diff().Wheel(wheel, bodyH-a.ExplorerH()-1)
+	if a.desk.Diff().On() && row >= a.explorerH() {
+		a.desk.Diff().Wheel(wheel, bodyH-a.explorerH()-1)
 	} else {
-		a.explorer.Wheel(wheel, a.ExplorerH()-1)
+		a.explorer.Wheel(wheel, a.explorerH()-1)
 	}
 }
 
 // ClickSide is a left press on row sy of the side bar (double: the second
 // press of a double click).
 func (a *State) ClickSide(sy int, double bool) []Effect {
-	if a.desk.Diff().On() && sy >= a.ExplorerH() {
-		if sy > a.ExplorerH() {
-			if outs := a.desk.Diff().Click(sy - 1 - a.ExplorerH()); outs != nil {
+	if a.desk.Diff().On() && sy >= a.explorerH() {
+		if sy > a.explorerH() {
+			if outs := a.desk.Diff().Click(sy - 1 - a.explorerH()); outs != nil {
 				return a.diffDid(outs)
 			}
 		}
@@ -101,8 +101,8 @@ func (a *State) ToggleSide() {
 	}
 }
 
-// ChangesOf is the list of changes, h rows high with the title.
-func (a *State) ChangesOf(h int) gitdiff.ChangesList {
+// changesOf is the list of changes, h rows high with the title.
+func (a *State) changesOf(h int) gitdiff.ChangesList {
 	return a.changesFrom(a.desk.Diff().Scroll(), max(0, h-1))
 }
 
@@ -127,16 +127,16 @@ func (a *State) sideView(r frame.Room) view.View {
 	if !a.regions.Layout().SideShown {
 		return nil
 	}
-	h, treeH := r.SideRows, a.ExplorerH()
-	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.ChangesOf
+	h, treeH := r.SideRows, a.explorerH()
+	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.changesOf
 	if r.Whole {
 		fileTop, fileRows, changes = 0, len(a.explorer.Flat()), func(int) gitdiff.ChangesList { return a.allChanges() }
 	}
 	open := ""
-	if t := a.Cur(); t != nil {
+	if t := a.desk.Cur(); t != nil {
 		open = t.Path()
 	}
-	files := shape.Files(a.explorer, a.root, open, fileTop, fileRows, a.FocusIn(regions.FocusExplorer))
+	files := shape.Files(a.explorer, a.root, open, fileTop, fileRows, a.focusIn(regions.FocusExplorer))
 	if !a.desk.Diff().On() {
 		return files
 	}
@@ -144,7 +144,7 @@ func (a *State) sideView(r frame.Room) view.View {
 		Head:   view.NoBar(),
 		Border: view.BorderTree,
 		First:  files,
-		Second: shape.Changes(changes(h-treeH), a.FocusIn(regions.FocusChanges)),
+		Second: shape.Changes(changes(h-treeH), a.focusIn(regions.FocusChanges)),
 		Active: 0,
 	}
 }

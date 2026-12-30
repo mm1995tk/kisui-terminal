@@ -32,7 +32,7 @@ func buttonAt(a *App, b mouse.Button, x, y int) {
 // textCell is the screen cell of column col of row row of the text shown.
 func textCell(a *App, row, col int) (x, y int) {
 	l := a.layout()
-	return l.rightX + core.GutterWidth(a.core.CurText().Buf) + col, l.editY + row
+	return l.rightX + core.GutterWidth(a.core.Facts().Cur.Text().Buf) + col, l.editY + row
 }
 
 func TestTheQuestionOfTheTrustTakesEveryPress(t *testing.T) {
@@ -44,8 +44,8 @@ func TestTheQuestionOfTheTrustTakesEveryPress(t *testing.T) {
 	for _, b := range []mouse.Button{mouse.Left, mouse.Right, mouse.WheelDown} {
 		buttonAt(a, b, x, y)
 	}
-	if inside(a).Trust.Ask() == nil || !inside(a).Pal.Open() || a.core.CurText().Buf.Cur.Row != 0 {
-		t.Errorf("asked %v, palette %v, cursor %v", inside(a).Trust.Ask(), inside(a).Pal.Open(), a.core.CurText().Buf.Cur)
+	if inside(a).Trust.Ask() == nil || !inside(a).Pal.Open() || a.core.Facts().Cur.Text().Buf.Cur.Row != 0 {
+		t.Errorf("asked %v, palette %v, cursor %v", inside(a).Trust.Ask(), inside(a).Pal.Open(), a.core.Facts().Cur.Text().Buf.Cur)
 	}
 }
 
@@ -65,7 +65,7 @@ func TestPressAroundTheSearch(t *testing.T) {
 	if buttonAt(a, mouse.Left, b.X-1, b.Y); inside(a).Search.Open() {
 		t.Error("a press outside it does not close it")
 	}
-	if a.core.CurText().Buf.Cur.Row != 0 {
+	if a.core.Facts().Cur.Text().Buf.Cur.Row != 0 {
 		t.Error("the press went on to the text")
 	}
 }
@@ -112,11 +112,11 @@ func TestPressAroundTheCard(t *testing.T) {
 	}
 	a := open(t)
 	b := boxOf(t, a, core.PopupCard)
-	cur := a.core.CurText().Buf.Cur
+	cur := a.core.Facts().Cur.Text().Buf.Cur
 	before := slices.Clone(b.Rows)
 	buttonAt(a, mouse.Left, b.X+2, b.Y+2)
-	if inside(a).Review.Card() == nil || a.core.CurText().Buf.Cur != cur {
-		t.Fatalf("a press on the card: card %v, cursor %v", inside(a).Review.Card(), a.core.CurText().Buf.Cur)
+	if inside(a).Review.Card() == nil || a.core.Facts().Cur.Text().Buf.Cur != cur {
+		t.Fatalf("a press on the card: card %v, cursor %v", inside(a).Review.Card(), a.core.Facts().Cur.Text().Buf.Cur)
 	}
 	buttonAt(a, mouse.WheelDown, b.X+2, b.Y+2)
 	if inside(a).Review.Card() == nil || slices.Equal(boxOf(t, a, core.PopupCard).Rows, before) {
@@ -139,8 +139,8 @@ func TestPressOutsideTheHoverGoesOnToTheText(t *testing.T) {
 		t.Fatal("the popup covers the last line")
 	}
 	buttonAt(a, mouse.Left, x, y)
-	if inside(a).LspUI.Hover().Open() || a.core.CurText().Buf.Cur != (core.Pos{Row: 7, Col: 2}) {
-		t.Errorf("open %v, cursor %v", inside(a).LspUI.Hover().Open(), a.core.CurText().Buf.Cur)
+	if inside(a).LspUI.Hover().Open() || a.core.Facts().Cur.Text().Buf.Cur != (core.Pos{Row: 7, Col: 2}) {
+		t.Errorf("open %v, cursor %v", inside(a).LspUI.Hover().Open(), a.core.Facts().Cur.Text().Buf.Cur)
 	}
 }
 
@@ -158,8 +158,8 @@ func TestOnlyALeftPressLeavesTheFindBox(t *testing.T) {
 	if buttonAt(a, mouse.Right, x, y); !typing() {
 		t.Fatal("a right press closed it")
 	}
-	if buttonAt(a, mouse.Left, x, y); a.core.CurText().Buf.Cur.Row != 1 {
-		t.Errorf("cursor %v", a.core.CurText().Buf.Cur)
+	if buttonAt(a, mouse.Left, x, y); a.core.Facts().Cur.Text().Buf.Cur.Row != 1 {
+		t.Errorf("cursor %v", a.core.Facts().Cur.Text().Buf.Cur)
 	}
 	if typing() {
 		t.Error("a press on the text does not leave it")

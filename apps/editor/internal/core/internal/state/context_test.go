@@ -16,7 +16,7 @@ func TestSendContextLineSelection(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("one\ntwo\nthree\n"), 0o644)
 	a := newCoreAt(dir, f)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: 0})
 	a.SendContext()
 	want := "a.txt:1-2\n```\none\ntwo\n```\n"

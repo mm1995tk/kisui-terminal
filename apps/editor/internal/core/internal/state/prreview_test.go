@@ -96,7 +96,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string
 
 func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
-	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	*gitdiff.PartsForTest(a.desk.Diff()).Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
 	if a.review().Composer() != nil || a.status.Msg().String() != dict.Current().ReviewLocalChanged() {
@@ -107,7 +107,7 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 		t.Error("file comment on a stale file")
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Stale = nil
-	a.CurText().Buf.Insert("x")
+	a.desk.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
 	if a.review().Composer() != nil || !a.status.Bad() {
 		t.Error("comment on an unsaved buffer")
@@ -129,7 +129,7 @@ func TestCardKeys(t *testing.T) {
 	th := &thread
 	*review.PartsForTest(a.review()).Threads = []*prdata.Thread{th}
 	a.review().OpenCard(th, "a.txt")
-	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
+	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
@@ -138,8 +138,8 @@ func TestCardKeys(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.review().Card() != nil || a.CurText().Buf.Cur.Row != 9 {
-		t.Errorf("Enter: card=%v row=%d", a.review().Card() != nil, a.CurText().Buf.Cur.Row)
+	if a.review().Card() != nil || a.desk.CurText().Buf.Cur.Row != 9 {
+		t.Errorf("Enter: card=%v row=%d", a.review().Card() != nil, a.desk.CurText().Buf.Cur.Row)
 	}
 	a.review().OpenCard(th, "a.txt")
 	a.HandleKey(textKey("r"))
@@ -171,8 +171,8 @@ func TestCardKeys(t *testing.T) {
 	// another key closes the card and goes on to the editor
 	a.review().OpenCard(th, "a.txt")
 	a.HandleKey(textKey("l"))
-	if a.review().Card() != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v col=%d", a.review().Card() != nil, a.CurText().Buf.Cur.Col)
+	if a.review().Card() != nil || a.desk.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v col=%d", a.review().Card() != nil, a.desk.CurText().Buf.Cur.Col)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 	gitIn(t, a.root, "commit", "-qam", "x")
 	a.desk.Diff().Pr().HeadRefOid = gitOut(t, a.root, "rev-parse", "HEAD")
 	readChanges(a, gitdiff.BasePR, gitdiff.RightWork, a.desk.Diff().Pr())
-	n := len(a.CurText().Buf.Lines) // the empty line after the last newline counts
+	n := len(a.desk.CurText().Buf.Lines) // the empty line after the last newline counts
 	thread2 := prdata.Thread{
 		ID:       "U",
 		Path:     "a.txt",
@@ -374,7 +374,7 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 	th := &thread
 	a.review().OpenCard(th, "a.txt")
-	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
+	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
@@ -383,8 +383,8 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.CurText().Buf.Cur.Row != 2 {
-		t.Errorf("moved to %d", a.CurText().Buf.Cur.Row)
+	if a.desk.CurText().Buf.Cur.Row != 2 {
+		t.Errorf("moved to %d", a.desk.CurText().Buf.Cur.Row)
 	}
 }
 
@@ -399,7 +399,7 @@ func TestCardPopup(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	a.ShowCard(&thread, a.CurText().Path(), false)
+	a.ShowCard(&thread, a.desk.CurText().Path(), false)
 	a.review().Card().ScrollBy(99)
 	r := popupRoom()
 	p := popupNamed(t, a, view.PopupCard)
@@ -427,8 +427,8 @@ func TestCardPopup(t *testing.T) {
 	if !strings.HasPrefix(p.Hint, " r reply  ") {
 		t.Errorf("hint = %q", p.Hint)
 	}
-	row, _ := a.DiffOf(a.CurText()).RowOf(thread.Lines.End())
-	if p.At != (view.AtText{ID: a.CurText().Path(), Row: row, Rows: 1, Col: 0, Above: false}) {
+	row, _ := a.DiffOf(a.desk.CurText()).RowOf(thread.Lines.End())
+	if p.At != (view.AtText{ID: a.desk.CurText().Path(), Row: row, Rows: 1, Col: 0, Above: false}) {
 		t.Errorf("a card opened from a mark hangs from its line: %+v", p.At)
 	}
 	a.review().Card().ScrollBy(-99)
@@ -446,14 +446,14 @@ func TestCardPopup(t *testing.T) {
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
 	a.editKeys.BackToNormal()
-	if !a.WantKeyReleases() {
+	if !a.wantsReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}
 	a.ReviewKey("S")
 	if a.review().Composer() == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if a.WantKeyReleases() {
+	if a.wantsReleases() {
 		t.Error("key releases asked for while composing")
 	}
 }
@@ -509,7 +509,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 				Pending:  false,
 			}
 			*review.PartsForTest(a.review()).Threads = []*prdata.Thread{&thread}
-			a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+			a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 			c.open(a)
 			gitIn(t, a.root, "branch", "-q", "-D", "main")
 			settle(a, a.ReloadChanges())
@@ -549,7 +549,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 			t.Run(how+" "+c.key, func(t *testing.T) {
 				fakeGH(t, "{}")
 				a, _ := prApp(t)
-				a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
+				a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 				if a.ReviewKey(c.key); a.review().Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
@@ -588,7 +588,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 		t.Run(strconv.Itoa(before)+" given up before", func(t *testing.T) {
 			a, _ := prApp(t)
 			write := func(row int) {
-				a.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
+				a.desk.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
 				if a.ReviewKey("c"); a.review().Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}

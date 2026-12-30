@@ -13,7 +13,7 @@ import (
 func TestScheduleAutoSave(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	inside(a).Cfg.Editor.AutoSaveDelay = time.Millisecond
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 
 	// no edit: nothing is scheduled
 	if _, cmd := a.Update(core.Key{

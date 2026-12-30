@@ -30,7 +30,7 @@ func sideApp(t *testing.T) *App {
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
 	inside(a).Desk.Diff().Command("split")
-	a.core.DiffFor(a.core.CurText())
+	a.core.DiffFor(a.core.Facts().Cur.Text())
 	cm := func(s string) []core.PrComment {
 		return []core.PrComment{{Author: "rev", Body: s, Created: time.Time{}}}
 	}
@@ -86,7 +86,7 @@ func markedLines(rows []string, from, to int) []string {
 // happens to have the same number.
 func TestCommentMarksPerSide(t *testing.T) {
 	a := sideApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
 	g := a.dvGeom(l)
 	rows := a.renderText(tb, l)
@@ -112,7 +112,7 @@ func TestCommentMarksPerSide(t *testing.T) {
 // cursor is on.
 func TestOpenThreadOnCursorSide(t *testing.T) {
 	a := sideApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.SetCursor(8, 0, false) // head line 9
 	a.core.ReviewKey("t")
 	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread().ID != "R9" {
@@ -127,7 +127,7 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 	}
 	keys(a, "esc")
 	keys(a, "space", "w", "h")
-	lt := a.core.DiffLeft(tb)
+	lt := a.core.Facts().Of(tb).Left
 	if lt == nil {
 		t.Fatal("no left side")
 	}
@@ -163,7 +163,7 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 // A click on a ● opens the thread of that side.
 func TestMarkerClickPerSide(t *testing.T) {
 	a := sideApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
 	g := a.dvGeom(l)
 	dv := a.core.DiffFor(tb)
@@ -207,7 +207,7 @@ func TestMarkerClickPerSide(t *testing.T) {
 // that has the same number.
 func TestCardHangsOnItsSide(t *testing.T) {
 	a := sideApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
 	left10 := (*coretest.ReviewParts(inside(a).Review).Threads)[1]
 	boxAt := func() (x, y int) {
@@ -228,7 +228,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	// the cursor on left line 10: under the cursor
 	inside(a).Review.CloseCard()
 	keys(a, "space", "w", "h")
-	lt := a.core.DiffLeft(tb)
+	lt := a.core.Facts().Of(tb).Left
 	if lt == nil {
 		t.Fatal("no left side")
 	}
@@ -253,10 +253,10 @@ func TestCardHangsOnItsSide(t *testing.T) {
 func TestCommentFromLeftSide(t *testing.T) {
 	a := sideApp(t)
 	*coretest.ReviewParts(inside(a).Review).Threads = nil
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.SetCursor(0, 0, false) // head line 1, outside the hunks
 	keys(a, "space", "w", "h")
-	lt := a.core.DiffLeft(tb)
+	lt := a.core.Facts().Of(tb).Left
 	if lt == nil {
 		t.Fatal("no left side")
 	}

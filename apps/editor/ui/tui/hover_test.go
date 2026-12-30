@@ -101,7 +101,7 @@ func TestHoverAnchorSurvivesShrinkingFile(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\nd\nlast line\n")
 	pos := core.Pos{Row: 4, Col: 6}
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	b.Lines, b.Cur = b.Lines[:1], core.Pos{Row: 0, Col: 0}
 	_ = a.render()
 	if box := boxOf(t, a, core.PopupHover); box.Y != a.layout().editY+1 {

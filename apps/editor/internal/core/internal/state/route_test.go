@@ -68,7 +68,7 @@ func takers() []takes {
 		{
 			name: "the change an agent asks to make",
 			open: func(a *State) {
-				a.link.Propose("x", a.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
+				a.link.Propose("x", a.desk.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
 			},
 			shown: func(a *State) bool { return a.link.Proposals().Len() > 0 },
 			typed: nil,
@@ -87,7 +87,7 @@ func takers() []takes {
 		},
 		{
 			name:  "the find box",
-			open:  func(a *State) { a.OpenFind(a.Cur(), false) },
+			open:  func(a *State) { a.OpenFind(a.desk.Cur(), false) },
 			shown: func(a *State) bool { return a.find.Open() },
 			typed: func(a *State) string { return a.find.Input().Value() },
 		},
@@ -131,7 +131,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if first.shown(a) || !second.shown(a) {
 					t.Errorf("%s over %s: after Esc, open: %v and %v; want only the second", first.name, second.name, first.shown(a), second.shown(a))
 				}
-				if got := a.CurText().Buf.Text(); got != "one\ntwo\n" {
+				if got := a.desk.CurText().Buf.Text(); got != "one\ntwo\n" {
 					t.Errorf("%s over %s: the text is %q", first.name, second.name, got)
 				}
 			}

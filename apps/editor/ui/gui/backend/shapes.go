@@ -277,7 +277,7 @@ func (f *framer) inPopup(v core.View, name core.PopupName) any {
 
 func (f *framer) popupText(v core.Text, name core.PopupName) schema.TextView {
 	var selected func(core.PaneLine) (from, to int)
-	if c := f.s.core; name == core.PopupHover && c.HoverSelected() {
+	if c := f.s.core; name == core.PopupHover && c.Facts().HoverSelected {
 		selected = func(l core.PaneLine) (int, int) { return c.HoverSelCols(l.No, v.View.Cols) }
 	}
 	var numbers *schema.Edit

@@ -53,7 +53,7 @@ func (tc *titleCopied) justCopied(p string) bool {
 
 // activePath is the file of the current tab, or "" when it has none.
 func (a *State) activePath() string {
-	if t := a.Cur(); t != nil {
+	if t := a.desk.Cur(); t != nil {
 		return t.Path()
 	}
 	return ""

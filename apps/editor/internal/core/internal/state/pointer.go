@@ -21,7 +21,7 @@ import (
 // PointAt moves the cursor of the current text to row and col, or extends the selection
 // to it (desk.State.PointAt). It reports whether the pointer is on text.
 func (a *State) PointAt(row, col int, extend bool) (onText bool) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil {
 		return false
 	}
@@ -55,7 +55,7 @@ func (a *State) PlaceOf(t *desk.Tab, base bool, p buffer.Pos) view.AtText {
 // right half of the cell. word also selects the word there, if the pointer is on
 // text. A press on the mark of a review thread opens the thread, and begins no drag.
 func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Effect, drag bool) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil {
 		return nil, false
 	}
@@ -141,7 +141,7 @@ func (a *State) rest(r Resting) []Effect {
 	if !a.cfg.Editor.MouseHover || a.hoverBlocked() {
 		return nil
 	}
-	t := a.CurText()
+	t := a.desk.CurText()
 	onText := r.OnText && t != nil
 	if a.regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
 		if a.lang.Popups().Hover().ByPointer() {

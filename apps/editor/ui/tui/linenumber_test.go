@@ -11,7 +11,7 @@ import (
 // firstLineNumber is the number in the gutter of the first line: 1 when
 // absolute, the cursor row when relative.
 func firstLineNumber(a *App) string {
-	rows := a.drawLines(a.core.CurText(), 40, 5)
+	rows := a.drawLines(a.core.Facts().Cur.Text(), 40, 5)
 	return strings.Fields(ansi.Strip(rows[0]))[0]
 }
 
@@ -67,7 +67,7 @@ func TestLineFlipTogglesWithoutKeyReleases(t *testing.T) {
 // out of the view, the view stays where it is.
 func TestLineFlipKeepsView(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x\n", 200))
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	a.render()
 	b.ScrollRow = 100 // as the wheel leaves it: the cursor (row 0) is out of view
 	a.render()

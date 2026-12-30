@@ -37,6 +37,30 @@ type (
 	RemoteSessionError = state.RemoteSessionError
 )
 
+// What a UI reads of the editor.
+type (
+	// Facts is how things are at the moment it is asked for (State.Facts).
+	Facts = state.Facts
+	// PaneFacts is what a UI reads of a pane.
+	PaneFacts = state.PaneFacts
+	// Typing is where the text that is typed goes (State.Typing).
+	Typing = state.Typing
+	// TypingIn is what that text goes into.
+	TypingIn = state.TypingIn
+)
+
+// The values of TypingIn.
+const (
+	TypingNowhere  = state.TypingNowhere
+	TypingComposer = state.TypingComposer
+	TypingCmdline  = state.TypingCmdline
+	TypingSearch   = state.TypingSearch
+	TypingPalette  = state.TypingPalette
+	TypingFind     = state.TypingFind
+	TypingTerminal = state.TypingTerminal
+	TypingText     = state.TypingText
+)
+
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
 	// Resting is where a pointer with no button held is.

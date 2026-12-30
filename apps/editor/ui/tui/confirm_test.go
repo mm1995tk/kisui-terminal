@@ -15,7 +15,7 @@ func TestAnswersOfAQuestion(t *testing.T) {
 	for _, w := range []int{120, 40} {
 		a := newTestApp(t, "one\n")
 		a.w = w
-		a.core.CurText().Buf.Insert("x")
+		a.core.Facts().Cur.Text().Buf.Insert("x")
 		at := func(answer string) (x, y int) {
 			rows := strings.Split(ansi.Strip(a.render()), "\n")
 			y = len(rows) - 2
@@ -31,16 +31,16 @@ func TestAnswersOfAQuestion(t *testing.T) {
 		if !inside(a).Ask.Asking() {
 			t.Fatal("answered by a press beside the answers")
 		}
-		if pressAt(a, x, y); inside(a).Ask.Asking() || a.core.CurText() == nil {
-			t.Fatalf("a press on n: asked %v, file %v", inside(a).Ask.Current(), a.core.CurText())
+		if pressAt(a, x, y); inside(a).Ask.Asking() || a.core.Facts().Cur.Text() == nil {
+			t.Fatalf("a press on n: asked %v, file %v", inside(a).Ask.Current(), a.core.Facts().Cur.Text())
 		}
 		if strings.Contains(ansi.Strip(a.render()), "Keep editing") {
 			t.Error("the answers stay")
 		}
 		a.core.CloseTab(false)
 		x, y = at("y Discard and close")
-		if pressAt(a, x+len("y Discard"), y); inside(a).Ask.Asking() || a.core.CurText() != nil {
-			t.Errorf("a press on y: asked %v, file %v", inside(a).Ask.Current(), a.core.CurText())
+		if pressAt(a, x+len("y Discard"), y); inside(a).Ask.Asking() || a.core.Facts().Cur.Text() != nil {
+			t.Errorf("a press on y: asked %v, file %v", inside(a).Ask.Current(), a.core.Facts().Cur.Text())
 		}
 	}
 }
@@ -48,7 +48,7 @@ func TestAnswersOfAQuestion(t *testing.T) {
 // The answers are pressed also while something else that takes the mouse is open.
 func TestAnswerOverThePalette(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.core.CurText().Buf.Insert("x")
+	a.core.Facts().Cur.Text().Buf.Insert("x")
 	inside(a).Pal.Show(*inside(a).Root, "")
 	a.core.AskQuit()
 	b := boxOf(t, a, core.PopupConfirm)

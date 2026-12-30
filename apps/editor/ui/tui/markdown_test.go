@@ -234,7 +234,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	ver := b.Version
 
 	press := func(s string) {
-		a.core.HandleEditKey(a.core.Cur(), textKey(s))
+		a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey(s))
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
@@ -282,8 +282,8 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	inside(a).Desk.All()[0].Preview().Restore(core.PreviewFull)
 	ver := b.Version
 
-	a.core.HandleEditKey(a.core.Cur(), textKey(" "))
-	a.core.HandleEditKey(a.core.Cur(), textKey("p"))
+	a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey(" "))
+	a.core.HandleEditKey(a.core.Facts().Cur.Tab, textKey("p"))
 	if b.Version != ver || inside(a).EditKeys.Pending() != "" {
 		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, inside(a).EditKeys.Pending())
 	}
@@ -297,7 +297,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 
 func TestLeavingPreviewKeepsNoSidewaysScroll(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 60)+"\n")
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Path = "x.md"
 	tb.Buf.Cur.Col = 50
 	inside(a).Desk.Follow()

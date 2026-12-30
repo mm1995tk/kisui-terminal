@@ -10,6 +10,20 @@ const watchInterval = time.Second
 // WatchTimer schedules the next WatchTick.
 func WatchTimer() Effect { return StartTimer{After: watchInterval, Fire: WatchTick{}} }
 
+// Begin is what the UI starts with once it is there: the look at the files on disk,
+// and waiting for the language servers. A field has no files, and one file open by
+// itself has no servers.
+func (a *State) Begin() []Effect {
+	var effs []Effect
+	if !a.isField() {
+		effs = append(effs, WatchTimer())
+	}
+	if !a.single {
+		effs = append(effs, WaitLSP{From: a.lang.Events()})
+	}
+	return effs
+}
+
 // handleWatch runs one WatchTick and schedules the next.
 func (a *State) handleWatch() []Effect {
 	if a.single {

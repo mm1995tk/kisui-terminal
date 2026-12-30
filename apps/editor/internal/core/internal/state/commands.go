@@ -53,7 +53,7 @@ func defaultCommands() []Command {
 		{Name: msg.T(dict.Dict.CommandTerminal), Key: msg.S("Ctrl+`"), run: func(a *State) []Effect { return a.ToggleTerm() }},
 		{Name: msg.T(dict.Dict.CommandResize), Key: msg.S("Space w r"), run: func(a *State) []Effect { return a.StartResize() }},
 		{Name: msg.T(dict.Dict.CommandResetSizes), Key: msg.T(dict.Dict.CommandResetSizesKey), run: func(a *State) []Effect { a.ResetPanes(); return nil }},
-		{Name: msg.T(dict.Dict.CommandLastFile), Key: msg.S("ga"), run: func(a *State) []Effect { a.deskDid(a.desk.ShowLast(a.Cur())); return nil }},
+		{Name: msg.T(dict.Dict.CommandLastFile), Key: msg.S("ga"), run: func(a *State) []Effect { a.deskDid(a.desk.ShowLast(a.desk.Cur())); return nil }},
 		{Name: msg.T(dict.Dict.CommandSplit), Key: msg.S("Space w v"), run: func(a *State) []Effect { return a.SplitOpen() }},
 		{Name: msg.T(dict.Dict.CommandSplitFocus), Key: msg.S("Space w h l w"), run: func(a *State) []Effect { return a.focusOtherPane() }},
 		{Name: msg.T(dict.Dict.CommandSplitClose), Key: msg.S("Space w q o"), run: func(a *State) []Effect { a.deskDid(a.desk.Unsplit(true)); return nil }},
@@ -61,20 +61,20 @@ func defaultCommands() []Command {
 			return a.OpenFind(a.desk.Side(), false)
 		}},
 		{Name: msg.T(dict.Dict.CommandGoTo), Key: msg.T(dict.Dict.CommandGoToKey), run: func(a *State) []Effect { a.cmd.Open(cmdline.GoTo, ""); return nil }},
-		{Name: msg.T(dict.Dict.CommandBack), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *State) []Effect { return a.jump(a.Cur(), -1) }},
-		{Name: msg.T(dict.Dict.CommandForward), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *State) []Effect { return a.jump(a.Cur(), 1) }},
+		{Name: msg.T(dict.Dict.CommandBack), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *State) []Effect { return a.jump(a.desk.Cur(), -1) }},
+		{Name: msg.T(dict.Dict.CommandForward), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *State) []Effect { return a.jump(a.desk.Cur(), 1) }},
 		{Name: msg.T(dict.Dict.CommandUndo), Key: msg.S("u / Ctrl+Z"), run: func(a *State) []Effect { a.editBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},
 		{Name: msg.T(dict.Dict.CommandRedo), Key: msg.S("U / Ctrl+Y"), run: func(a *State) []Effect { a.editBuf(func(b *buffer.Buffer) { b.Redo() }); return nil }},
 		{Name: msg.T(dict.Dict.CommandToggleComment), Key: msg.S("Ctrl+C / Ctrl+/"), run: func(a *State) []Effect { a.toggleComment(a.desk.Editable()); return nil }},
 		{Name: msg.T(dict.Dict.CommandGrep), Key: msg.S("Space /"), run: func(a *State) []Effect { return a.OpenSearch(search.FQuery) }},
 		{Name: msg.T(dict.Dict.CommandSendContext), Key: msg.S("Space a"), run: func(a *State) []Effect { return a.SendContext() }},
-		{Name: msg.T(dict.Dict.CommandSignature), Key: msg.S("Space l p"), run: func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.CurText())) }},
-		{Name: msg.T(dict.Dict.CommandHover), Key: msg.S("K"), run: func(a *State) []Effect { return a.langDid(a.lang.Hover(&a.desk, a.Cur())) }},
-		{Name: msg.T(dict.Dict.CommandDefinition), Key: msg.S("gd / F12"), run: func(a *State) []Effect { return a.langDid(a.lang.Definition(&a.desk, a.Cur())) }},
-		{Name: msg.T(dict.Dict.CommandReferences), Key: msg.S("gr / Shift+F12"), run: func(a *State) []Effect { return a.langDid(a.lang.References(&a.desk, a.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandSignature), Key: msg.S("Space l p"), run: func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText())) }},
+		{Name: msg.T(dict.Dict.CommandHover), Key: msg.S("K"), run: func(a *State) []Effect { return a.langDid(a.lang.Hover(&a.desk, a.desk.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandDefinition), Key: msg.S("gd / F12"), run: func(a *State) []Effect { return a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandReferences), Key: msg.S("gr / Shift+F12"), run: func(a *State) []Effect { return a.langDid(a.lang.References(&a.desk, a.desk.Cur())) }},
 		{Name: msg.T(dict.Dict.CommandRename), Key: msg.S("Space l r / F2"), run: func(a *State) []Effect { return a.rename(a.desk.Editable()) }},
 		{Name: msg.T(dict.Dict.CommandCodeAction), Key: msg.S("Space l ."), run: func(a *State) []Effect { return a.codeAction() }},
-		{Name: msg.T(dict.Dict.CommandSymbols), Key: msg.S("Space l s"), run: func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.Cur())) }},
+		{Name: msg.T(dict.Dict.CommandSymbols), Key: msg.S("Space l s"), run: func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) }},
 		{Name: msg.T(dict.Dict.CommandWorkspaceSymbols), Key: msg.S("Space l S"), run: func(a *State) []Effect { return a.workspaceSymbols() }},
 		{Name: msg.T(dict.Dict.CommandFormat), Key: msg.S("Space l f"), run: func(a *State) []Effect { return a.formatNow() }},
 		{Name: msg.T(dict.Dict.CommandDiagnostics), Key: msg.S("Space l d"), run: func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) }},
@@ -113,8 +113,8 @@ func (a *State) ExecCommand(line string) []Effect {
 		return nil
 	}
 	if n, err := strconv.Atoi(line); err == nil {
-		a.desk.MarkJump(a.Cur())
-		if t := a.CurText(); t != nil {
+		a.desk.MarkJump(a.desk.Cur())
+		if t := a.desk.CurText(); t != nil {
 			t.Buf.GotoLine(n)
 			a.desk.Follow()
 		}
@@ -129,7 +129,7 @@ func (a *State) ExecCommand(line string) []Effect {
 	switch name {
 	case "w", "write", "w!", "write!":
 		if arg != "" {
-			if t := a.CurText(); t != nil {
+			if t := a.desk.CurText(); t != nil {
 				return a.saveTo(t, arg)
 			}
 			return nil
@@ -167,7 +167,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(a.root, p)
 		}
-		a.desk.MarkJump(a.Cur())
+		a.desk.MarkJump(a.desk.Cur())
 		if a.OpenFile(p) {
 			return a.SetFocus(regions.FocusEditor)
 		}
@@ -194,11 +194,11 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "fmt", "format":
 		return a.formatNow()
 	case "signature", "sig":
-		return a.langDid(a.lang.Signature(&a.desk, a.CurText()))
+		return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText()))
 	case "action", "code-action", "ca":
 		return a.codeAction()
 	case "symbol", "sym":
-		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.Cur()))
+		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur()))
 	case "symbol-all", "sym-all":
 		return a.workspaceSymbols()
 	case "copy-rel":

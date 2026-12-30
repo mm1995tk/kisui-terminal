@@ -139,7 +139,7 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "completion", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.keys("o", "p", "r")
-			b := sc.s.core.CurText().Buf
+			b := sc.s.core.Facts().Cur.Text().Buf
 			item := func(label, detail string, kind int) core.CompletionItem {
 				return core.CompletionItem{
 					Label: label, Detail: detail, Kind: kind, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
@@ -152,7 +152,7 @@ func TestScenes(t *testing.T) {
 			sc.keys("down", "enter")
 		}},
 		{name: "hover", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.CurText().Buf))
+			sc.s.update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.Facts().Cur.Text().Buf))
 			sc.frame()
 			sc.say(`{"t":"press","name":"hover","row":1,"col":0,"clicks":1}`, `{"t":"drag","name":"hover","row":1,"col":3}`)
 			sc.say(`{"t":"release","name":"hover","row":1,"col":3}`)

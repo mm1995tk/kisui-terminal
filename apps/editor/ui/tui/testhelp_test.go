@@ -97,7 +97,7 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 		}
 	}
 	a.core.OpenChange(inside(a).Desk.Diff().File())
-	dv := a.core.DiffFor(a.core.CurText())
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -226,7 +226,7 @@ func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
 	os.WriteFile(p, []byte(src), 0o644)
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	return a, a.core.CurText()
+	return a, a.core.Facts().Cur.Text()
 }
 
 const goplsHover = "```go\nfunc Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. See `fmt` for [details](https://pkg.go.dev/fmt).\n"

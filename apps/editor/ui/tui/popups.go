@@ -12,7 +12,7 @@ import (
 // drawPopup is p as it is drawn in layout l; ok is false when it is not on the
 // screen now.
 func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
-	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.SearchGeom(), Img: a.core.PreviewImage}
+	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.Facts().SearchGeom, Img: a.core.PreviewImage}
 	rows := draw.Popup(p, r)
 	if len(rows) == 0 {
 		return b, false
@@ -22,7 +22,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 	switch at, hangs := p.At.(core.AtText); {
 	case p.Name == core.PopupPoint:
 		return a.bubbleBox(p, at, rows, l)
-	case p.Name == core.PopupCard && c.card == a.core.Card():
+	case p.Name == core.PopupCard && c.card == a.core.Facts().Card:
 		x, y = draw.PopupPos(r.Area, a.w, max(c.x-4, r.Area.X), c.y, rows)
 	case hangs:
 		cx, cy := a.cellOf(at, l)
@@ -30,7 +30,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 			cx = max(cx-4, r.Area.X)
 		}
 		if x, y = draw.PopupPos(r.Area, a.w, cx, cy, rows); at.Above {
-			if !a.cursorShown(a.core.CurText(), l, cx, cy) {
+			if !a.cursorShown(a.core.Facts().Cur.Text(), l, cx, cy) {
 				return b, false
 			}
 			x, y = draw.AbovePos(r.Area, a.w, cx, cy, rows)
@@ -39,7 +39,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 		x, y = r.Place(p.At.(core.AtPlace).Place, p.Name, rows)
 	}
 	b = draw.Box{Rows: rows, X: x, Y: y, Of: p}
-	if p.Name == core.PopupHover && a.core.HoverSelected() {
+	if p.Name == core.PopupHover && a.core.Facts().HoverSelected {
 		b = b.Mark(func(row int) (int, int) {
 			return a.core.HoverSelCols(row, p.Body[0].(core.Text).View.Cols)
 		})
@@ -61,7 +61,7 @@ func (a *App) popup(name core.PopupName, l layout) (b draw.Box, ok bool) {
 // cellOf is the screen cell of at, a place in a text of the pane that layout l gives
 // the focus to.
 func (a *App) cellOf(at core.AtText, l layout) (x, y int) {
-	t := a.core.CurText()
+	t := a.core.Facts().Cur.Text()
 	x, lines := l.rightX, len(t.Buf.Lines)
 	if dv := a.core.DiffOf(t); dv != nil {
 		if at.ID == t.Path() {
@@ -83,7 +83,7 @@ func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) { return a.cellOf(a
 // view. ok is false when all of it is out of view.
 func (a *App) bubbleBox(p core.Popup, at core.AtText, rows []string, l layout) (b draw.Box, ok bool) {
 	x, top, h := l.rightX, l.editY, l.editH
-	if a.core.DiffOf(a.core.CurText()) != nil {
+	if a.core.DiffOf(a.core.Facts().Cur.Text()) != nil {
 		x = a.dvGeom(l).RightX
 	}
 	_, first := a.cellOf(at, l)
@@ -111,14 +111,14 @@ type pointerCard struct {
 // cardFromCell takes the cell (x, y) as the place of the review card when the
 // pointer there opened it; before is the card that was open until then.
 func (a *App) cardFromCell(before *core.PrCard, x, y int) {
-	if c := a.core.Card(); c != nil && c != before {
+	if c := a.core.Facts().Card; c != nil && c != before {
 		a.cardFrom = pointerCard{card: c, x: x, y: y}
 	}
 }
 
 // sendPopupImages sends the images of the open popups to the terminal.
 func (a *App) sendPopupImages(l layout) {
-	if !a.core.CardOpen() && !a.core.Composing() {
+	if !a.core.Facts().CardShown && a.core.Typing().In != core.TypingComposer {
 		return
 	}
 	for _, p := range a.core.Popups(a.room(l)) {
@@ -130,14 +130,13 @@ func (a *App) sendPopupImages(l layout) {
 	}
 }
 
-// composerCaret is the screen cell of the comment editor's cursor, where an
+// composerCaret is the screen cell of at, the comment editor's cursor, where an
 // IME shows its composition.
-func (a *App) composerCaret(l layout) (x, y int, ok bool) {
+func (a *App) composerCaret(at core.Typing, l layout) (x, y int, ok bool) {
 	b, shown := a.popup(core.PopupComposer, l)
-	cx, cy, inView := a.core.ComposerCaret()
-	if !shown || !inView {
+	if !shown || !at.Shown {
 		return 0, 0, false
 	}
-	x, y = b.X+2+cx, b.Y+1+cy
+	x, y = b.X+2+at.Col, b.Y+1+at.Row
 	return x, y, y < b.Y+len(b.Rows) && x < a.w
 }

@@ -26,7 +26,7 @@ func TestPreviewScrollBarByMouse(t *testing.T) {
 	for _, mode := range []core.PreviewMode{core.PreviewSplit, core.PreviewFull} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
 			a := newTestApp(t, "```text\n"+strings.Repeat(strings.Repeat("long word ", 24)+"\n", 80)+"```\n")
-			tb := a.core.CurText()
+			tb := a.core.Facts().Cur.Text()
 			tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 			tb.Preview().Restore(mode)
 			tb.Buf.SetCursor(7, 3, false)
@@ -129,7 +129,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 				t.Fatal(err)
 			}
 			a := mustNew(dir, path)
-			tb := a.core.CurText()
+			tb := a.core.Facts().Cur.Text()
 			tb.Preview().Restore(mode)
 			loadImages(a, a.core.SyncPreview())
 			for _, width := range []int{100, 76, 120} {
@@ -185,7 +185,7 @@ func TestPreviewScrollBarGraphemeAtRightEdge(t *testing.T) {
 		for _, emoji := range []string{"❤️", "👩‍💻", "🇯🇵", "é"} {
 			t.Run(fmt.Sprintf("%d/%s", mode, emoji), func(t *testing.T) {
 				a := newTestApp(t, "")
-				tb := a.core.CurText()
+				tb := a.core.Facts().Cur.Text()
 				tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 				tb.Preview().Restore(mode)
 				a.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
@@ -246,7 +246,7 @@ func TestPreviewBottomMarginInBothLayouts(t *testing.T) {
 	for _, mode := range []core.PreviewMode{core.PreviewSplit, core.PreviewFull} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
 			a := newTestApp(t, "```text\n"+strings.Repeat("body\n", 50)+"```")
-			tb := a.core.CurText()
+			tb := a.core.Facts().Cur.Text()
 			tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 			tb.Preview().Restore(mode)
 			tb.Buf.Cur.Row = 0
@@ -286,7 +286,7 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 		for _, height := range []int{11, 12} {
 			t.Run(fmt.Sprintf("mode_%d/height_%d", mode, height), func(t *testing.T) {
 				a := newTestApp(t, "```text\n"+strings.Repeat("body\n", 12)+"```")
-				tb := a.core.CurText()
+				tb := a.core.Facts().Cur.Text()
 				tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 				tb.Preview().Restore(mode)
 				tb.Buf.Cur.Row = 0

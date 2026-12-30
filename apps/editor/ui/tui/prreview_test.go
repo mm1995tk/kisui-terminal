@@ -52,8 +52,8 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			t.Errorf("clean: view lacks %q", s)
 		}
 	}
-	dv := a.core.DiffFor(a.core.CurText())
-	if mark := a.core.CommentMark(a.core.CurText()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	if mark := a.core.CommentMark(a.core.Facts().Cur.Text()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)
@@ -65,14 +65,14 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			t.Errorf("stale: view lacks %q", s)
 		}
 	}
-	if a.core.CommentMark(a.core.CurText()) != nil {
+	if a.core.CommentMark(a.core.Facts().Cur.Text()) != nil {
 		t.Error("markers drawn on a stale file")
 	}
 }
 
 func TestCommentOnLines(t *testing.T) {
 	a, _ := prApp(t)
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	// far from the change: GitHub would refuse it
 	b.Cur = core.Pos{Row: 0, Col: 0}
 	a.core.ReviewKey("c")
@@ -135,7 +135,7 @@ func TestCommentOnLines(t *testing.T) {
 
 func TestSpaceVMenu(t *testing.T) {
 	a, _ := prApp(t)
-	a.core.CurText().Buf.Cur = core.Pos{Row: 9, Col: 0}
+	a.core.Facts().Cur.Text().Buf.Cur = core.Pos{Row: 9, Col: 0}
 	press(a, " ")
 	if !strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu lacks v")
@@ -224,7 +224,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	a.render()
 	l := a.layout()
 	g := a.dvGeom(l)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	y := g.Top + dv.NewRow(9) - dv.Start(tb.Buf.ScrollRow)
 	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
@@ -306,7 +306,7 @@ func TestSwitchToPR(t *testing.T) {
 		t.Fatal("y did not start the checkout")
 	}
 	// unsaved buffers stop the switch before anything runs
-	a.core.CurText().Buf.Insert("x")
+	a.core.Facts().Cur.Text().Buf.Insert("x")
 	if cmd := a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     9,
@@ -479,7 +479,7 @@ func TestResizeDragInDiffMode(t *testing.T) {
 func markerCell(a *App, row int) (x, y int) {
 	a.render()
 	g := a.dvGeom(a.layout())
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	return g.RightX, g.Top + dv.NewRow(row) - dv.Start(tb.Buf.ScrollRow)
 }
@@ -519,7 +519,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 	if inside(a).Review.Card() != nil || cmd != nil {
 		t.Errorf("x went to the card: card=%v cmd=%v", inside(a).Review.Card() != nil, cmd != nil)
 	}
-	if _, _, ok := a.core.CurText().Buf.Selection(); !ok {
+	if _, _, ok := a.core.Facts().Cur.Text().Buf.Selection(); !ok {
 		t.Error("x did not reach the editor")
 	}
 	// leaving the marker closes it
@@ -640,7 +640,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	if !a.core.OpenFile(b) {
 		t.Fatal("b.txt not opened")
 	}
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	if dv == nil || !dv.Single() {
 		t.Fatalf("new file against a PR is not one pane: %+v", dv)

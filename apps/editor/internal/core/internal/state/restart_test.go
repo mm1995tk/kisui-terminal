@@ -52,9 +52,9 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 		a.OpenFile(p)
 		a.desk.Settle()
 	}
-	a.CurText().Lend()
+	a.desk.CurText().Lend()
 	a.OpenFile(ps[1])
-	a.CurText().Preview().Restore(markdown.PreviewSplit)
+	a.desk.CurText().Preview().Restore(markdown.PreviewSplit)
 	a.desk.Settle()
 	first := a.desk.All()[0]
 	a.desk.Show(first)
@@ -86,7 +86,7 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	if got, want := namesOf(b.desk.Recent()), slices.DeleteFunc(recent, func(p string) bool { return p == "gone.txt" }); !slices.Equal(got, want) {
 		t.Errorf("recent: %v, want %v", got, want)
 	}
-	if b.Unsaved() {
+	if b.dirtyCount() > 0 {
 		t.Error("something is not saved after the restart")
 	}
 }
@@ -140,7 +140,7 @@ func TestRestartRefuses(t *testing.T) {
 		t.Fatal("a UI that cannot start the editor again was asked to")
 	}
 	a.Update(RestartReported{On: true})
-	a.CurText().Buf.Insert("x")
+	a.desk.CurText().Buf.Insert("x")
 	pressKeys(a, "space", "q", "r")
 	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsaved) {
 		t.Fatalf("with unsaved changes: %s", a.status.Msg())
