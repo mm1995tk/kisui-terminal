@@ -6,12 +6,7 @@ import type {
   HelloResult,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { ClosedEvent, ShellApi } from "./shell.ts";
-import {
-  applyWorkspaceChange,
-  needsHandover,
-  Session,
-  type SessionState,
-} from "./session.ts";
+import { needsHandover, Session, type SessionState } from "./session.ts";
 import { setLang } from "../../i18n/index.ts";
 
 // 日本語の文で確かめる（画面の言葉の既定は英語）
@@ -31,6 +26,8 @@ function fakeShell(opts: {
   focus?: string | null;
   /** workspace.list が失敗する */
   listFails?: boolean;
+  /** workspace.list の返事を、これが済むまで遅らせる（中身は、受けたときのもの） */
+  listWait?: Promise<void>;
   /** kisui attach が目印のあとに名乗る自分の kisui（attach.info） */
   attach?: AttachInfo;
   /** serve の版。既定は version "1"・commit "x" */
@@ -138,10 +135,12 @@ function fakeShell(opts: {
             );
             break;
           }
-          reply({
-            workspaces: [{ id: `w-${serverOf.get(id)}` }],
-            focus: opts.focus ?? null,
-          });
+          void Promise.resolve(opts.listWait).then(() =>
+            reply({
+              workspaces: [{ id: `w-${serverOf.get(id)}` }],
+              focus: opts.focus ?? null,
+            }),
+          );
           break;
         case "workspace.focus":
           if (msg.params.id === "nope") {
@@ -484,6 +483,33 @@ describe("Session", () => {
     await s.close();
   });
 
+  it("workspace.list の返事より先に届いた知らせと、待つ間に移したフォーカスを、古い返事で消さない", async () => {
+    let done!: () => void;
+    const f = fakeShell({
+      serverIds: ["A"],
+      focus: "w-A",
+      listWait: new Promise((r) => (done = r)),
+    });
+    const s = new Session(f.api, "h", fast);
+    s.start();
+    await waitFor(s, (st) => st.kind === "connected");
+    f.emit(connectedId(f), {
+      jsonrpc: "2.0",
+      method: "workspace.changed",
+      params: { added: [{ id: "new" }], removed: ["w-A"] },
+    });
+    await s.focusWorkspace("new");
+    done();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(
+      s.workspaces.map((w) => w.id),
+      ["new"],
+    );
+    assert.equal(s.focus, "new");
+    assert.equal(s.focusKnown, true);
+    await s.close();
+  });
+
   it("kisui serve が workspaces.json から戻して起動し、フォーカスが無くても、尋ね終えたら focusKnown になり、onFocus に null を知らせる", async () => {
     const f = fakeShell({ serverIds: ["A"], focus: null });
     const s = new Session(f.api, "h", fast);
@@ -791,18 +817,6 @@ describe("shj の欄（#553）", () => {
       { kind: "show-extra", workspaceId: "w1", extraId: "x3" },
     ]);
     await s.close();
-  });
-});
-
-describe("applyWorkspaceChange", () => {
-  it("追加・更新・削除を当てる", () => {
-    const w = (id: string, name = id) => ({ id, name }) as never;
-    const r = applyWorkspaceChange([w("a"), w("b")], {
-      added: [w("c")],
-      updated: [w("a", "A")],
-      removed: ["b"],
-    });
-    assert.deepEqual(r, [w("a", "A"), w("c")]);
   });
 });
 
