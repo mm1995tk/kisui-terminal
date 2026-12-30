@@ -431,3 +431,27 @@ func TestTheBandOfADriftTakesARow(t *testing.T) {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}
 }
+
+// The list of changes is read again once after files are written, however they were, and
+// not when none was.
+func TestSavingReadsTheChangesOnce(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		want int
+	}{
+		{line: "w", want: 1},
+		{line: "wa", want: 1},
+		{line: "only", want: 0},
+	} {
+		a, file := gitDiffApp(t)
+		a.OpenFile(filepath.Join(filepath.Dir(file), "new.txt"))
+		for _, tb := range a.desk.All() {
+			tb.Buf.Insert("x")
+		}
+		gen := a.desk.Diff().Gen()
+		a.Apply(func() []Effect { return a.ExecCommand(c.line) })
+		if got := a.desk.Diff().Gen() - gen; got != c.want {
+			t.Errorf(":%s: the list was read %d times, want %d", c.line, got, c.want)
+		}
+	}
+}

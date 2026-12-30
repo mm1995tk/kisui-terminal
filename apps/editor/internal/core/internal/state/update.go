@@ -44,7 +44,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
+	return Batch(effs, a.settleSaves(), a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
 }
 
 func (a *State) handle(msg any) []Effect {

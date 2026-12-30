@@ -34,20 +34,13 @@ func (a *State) save() ([]Effect, error) {
 		}
 		return effs, nil
 	}
-	return a.saveTab(t)
+	return nil, a.saveTab(t)
 }
 
-// saveTab writes t to its file, and does what follows from it.
-func (a *State) saveTab(t *desk.Tab) ([]Effect, error) {
-	if err := a.writeTab(t); err != nil {
-		return nil, err
-	}
-	return Batch(a.linkDid(a.link.SettleMarks(t)), a.afterSave()), nil
-}
-
-// writeTab writes t to its file and tells the language servers.
-func (a *State) writeTab(t *desk.Tab) error {
-	if err := t.Buf.Save(); err != nil {
+// saveTab writes t to its file and tells the language servers. What else follows from it
+// is done at the end of the round (settleSaves), whoever had it saved.
+func (a *State) saveTab(t *desk.Tab) error {
+	if err := a.desk.Save(t); err != nil {
 		a.status.Fail(err)
 		return err
 	}
@@ -57,23 +50,37 @@ func (a *State) writeTab(t *desk.Tab) error {
 	return nil
 }
 
-// saveAll writes every changed file that has a name, up to the first that cannot be written. The
-// Effects are the writes of the marks file for the marks whose lines moved
-// (agentlink.State.SettleMarks).
-func (a *State) saveAll() ([]Effect, error) {
+// saveAll writes every changed file that has a name, up to the first that cannot be written.
+func (a *State) saveAll() error {
 	n := 0
-	var marks []Effect
 	for _, t := range a.desk.All() {
 		if t.Dirty() && t.Buf.Path != "" {
-			if err := a.writeTab(t); err != nil {
-				return marks, err
+			if err := a.saveTab(t); err != nil {
+				return err
 			}
-			marks = Batch(marks, a.linkDid(a.link.SettleMarks(t)))
 			n++
 		}
 	}
 	a.status.Info(msg.T1(dict.Dict.SavedMany, n))
-	return marks, nil
+	return nil
+}
+
+// settleSaves does what follows from the files written in this round: the marks keep the
+// lines they are on now (agentlink.State.SettleMarks), and the list of changes is read
+// again.
+func (a *State) settleSaves() []Effect {
+	written := a.desk.TakeWritten()
+	if len(written) == 0 {
+		return nil
+	}
+	var effs []Effect
+	for _, t := range written {
+		effs = Batch(effs, a.linkDid(a.link.SettleMarks(t)))
+	}
+	if a.desk.Diff().On() {
+		effs = Batch(effs, a.ReloadChanges())
+	}
+	return effs
 }
 
 func (a *State) saveAs() []Effect {
@@ -108,13 +115,13 @@ func (a *State) saveTo(t *desk.Tab, v string) []Effect {
 		v = filepath.Join(a.root, v)
 	}
 	isNew := t.SaveAs(v)
-	cmd := shown(a.saveTab(t))
+	a.saveTab(t)
 	if isNew {
 		a.attachLSP(t)
 	}
 	a.explorer.Refresh()
 	a.explorer.Reveal(v)
-	return cmd
+	return nil
 }
 
 // ScheduleAutoSave starts a timer for every named tab edited since the last
@@ -137,9 +144,8 @@ func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
 		a.desk.PutOff(m.SaveDue)
 		return nil
 	}
-	t := a.desk.TakeDue(m.SaveDue)
-	if t == nil {
-		return nil
+	if t := a.desk.TakeDue(m.SaveDue); t != nil {
+		a.saveTab(t)
 	}
-	return shown(a.saveTab(t))
+	return nil
 }

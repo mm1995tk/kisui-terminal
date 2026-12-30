@@ -32,7 +32,7 @@ func defaultCommands() []Command {
 	return []Command{
 		{Name: msg.T(dict.Dict.CommandSave), Key: msg.S("Ctrl+S / Space b s"), run: func(a *State) []Effect { return shown(a.save()) }},
 		{Name: msg.T(dict.Dict.CommandSaveAs), Key: msg.S(""), run: func(a *State) []Effect { return a.saveAs() }},
-		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { return shown(a.saveAll()) }},
+		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { a.saveAll(); return nil }},
 		{Name: msg.T(dict.Dict.CommandNewFile), Key: msg.S("Space b n"), run: func(a *State) []Effect { return a.newFile() }},
 		{Name: msg.T(dict.Dict.CommandOpenFile), Key: msg.S("Space f"), run: func(a *State) []Effect { return a.pal.Show(a.root, "") }},
 		{Name: msg.T(dict.Dict.CommandCopyRel), Key: msg.T(dict.Dict.CommandCopyRelKey), run: func(a *State) []Effect { return a.CopyActivePath() }},
@@ -136,7 +136,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		return shown(a.save())
 	case "wa", "write-all":
-		return shown(a.saveAll())
+		a.saveAll()
 	case "q", "quit", "qa", "quit-all":
 		if d := a.dirtyCount(); d > 0 {
 			a.refuse(msg.T1(dict.Dict.ExQuitUnsaved, d))
@@ -155,8 +155,8 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
-		if effs, err := a.saveAll(); err != nil {
-			return effs
+		if err := a.saveAll(); err != nil {
+			return nil
 		}
 		if d := a.dirtyCount(); d > 0 { // they have no file name to be saved under
 			a.status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))

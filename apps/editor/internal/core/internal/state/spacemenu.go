@@ -153,7 +153,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceSaveAll,
 				ex:    "wa",
 				when:  inFull,
-				run:   func(a *State) []Effect { return shown(a.saveAll()) },
+				run:   func(a *State) []Effect { a.saveAll(); return nil },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
