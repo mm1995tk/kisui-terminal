@@ -100,9 +100,8 @@ func TestGutterWidthDiffClick(t *testing.T) {
 	os.WriteFile(file, []byte("abcdef!\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Desk.Diff().On = true
-	inside(a).Desk.Diff().Base = core.BaseHead
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 	tb := a.core.CurText()
 	dv := a.core.DiffFor(tb)
 	if dv == nil {

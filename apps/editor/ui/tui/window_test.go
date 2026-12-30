@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -56,11 +56,11 @@ func TestSplitMouseFocusesPane(t *testing.T) {
 
 func TestSplitOffInDiffAndSingle(t *testing.T) {
 	a, _ := splitApp(t)
-	inside(a).Desk.Diff().On = true
+	*coretest.DiffParts(inside(a).Desk.Diff()).On = true
 	if l := a.layout(); l.split {
 		t.Fatal("split in diff mode")
 	}
-	inside(a).Desk.Diff().On = false
+	inside(a).Desk.Diff().Close()
 	if l := a.layout(); !l.split {
 		t.Fatal("split did not come back")
 	}

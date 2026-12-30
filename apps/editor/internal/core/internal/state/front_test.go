@@ -120,7 +120,7 @@ func resized(a *State, w, h int) {
 
 func (f *testFront) editRows() int {
 	top, editY := 0, 1
-	if f.c.desk.Diff().On {
+	if f.c.desk.Diff().On() {
 		top = 1
 	}
 	editY += top

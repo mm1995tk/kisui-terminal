@@ -193,10 +193,10 @@ func (s *State) ScrollCols(t *Tab, cols int, v Sight) {
 		widest = max(widest, buffer.VisualCol(ln, len(ln)))
 	}
 	if dv := s.DiffFor(t, v.Hang); dv != nil { // the base side scrolls with it
-		if dv.Split && !dv.Single { // the narrower base side decides where the end shows
-			textW = max(1, min(textW, v.Sizes.DiffBaseCols-textline.GutterWidthFor(len(dv.Old))))
+		if dv.Split() && !dv.Single() { // the narrower base side decides where the end shows
+			textW = max(1, min(textW, v.Sizes.DiffBaseCols-textline.GutterWidthFor(len(dv.Old()))))
 		}
-		for _, ln := range dv.Old {
+		for _, ln := range dv.Old() {
 			widest = max(widest, ansi.StringWidth(strings.ReplaceAll(ln, "\t", "    ")))
 		}
 	}
@@ -423,7 +423,7 @@ func (s *State) PlaceAt(t *Tab, start, end, bubble int, v Sight) {
 // diff mode the diff takes the whole area instead, so the buffer stays
 // visible and editable.
 func (s *State) FullPreview(t *Tab) bool {
-	return t.IsText() && t.Preview().Mode == markdown.PreviewFull && s.DiffFileOf(t) == nil
+	return t.IsText() && t.Preview().Mode() == markdown.PreviewFull && s.DiffFileOf(t) == nil
 }
 
 // NextPreview turns the preview of t to the next of its modes: off, beside the text,
@@ -439,7 +439,7 @@ func (s *State) NextPreview(t *Tab) {
 // WheelPreview scrolls the Markdown preview of the current tab by rows
 // of the rendered document, and leaves the cursor where it is.
 func (s *State) WheelPreview(rows int) {
-	if t := s.CurText(); t != nil && t.Preview().Mode != markdown.PreviewOff {
+	if t := s.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		t.Preview().Scroll(rows)
 	}
 }

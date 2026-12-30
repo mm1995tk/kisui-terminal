@@ -29,9 +29,9 @@ func (p TextPos) less(q TextPos) bool {
 // document it was made in: when the preview, the width, the buffer or an image
 // of the preview changes, it is nothing.
 type Sel struct {
-	On       bool // something is selected and drawn
-	Dragging bool
-	A, B     TextPos
+	on       bool // something is selected and drawn
+	dragging bool
+	a, b     TextPos
 
 	of       *Preview
 	w        int
@@ -41,13 +41,16 @@ type Sel struct {
 	details int
 }
 
+// Dragging reports whether the pointer is selecting text.
+func (s *State) Dragging() bool { return s.sel.dragging }
+
 // DropSel ends the selection.
 func (s *State) DropSel() {
-	s.Sel = Sel{
-		On:       false,
-		Dragging: false,
-		A:        TextPos{Row: 0, Col: 0},
-		B:        TextPos{Row: 0, Col: 0},
+	s.sel = Sel{
+		on:       false,
+		dragging: false,
+		a:        TextPos{Row: 0, Col: 0},
+		b:        TextPos{Row: 0, Col: 0},
 		of:       nil,
 		w:        0,
 		ver:      0,
@@ -57,12 +60,12 @@ func (s *State) DropSel() {
 }
 
 // EndDrag ends the drag, as when its release was lost. What is selected stays.
-func (s *State) EndDrag() { s.Sel.Dragging = false }
+func (s *State) EndDrag() { s.sel.dragging = false }
 
 // selLive reports whether the selection is of the document v shows now.
 func (s *State) selLive(v Shown) bool {
-	l := s.Sel
-	return l.of != nil && l.of == v.Preview && l.w == v.Width && l.ver == v.Buf.Version && l.gen == s.Gen
+	l := s.sel
+	return l.of != nil && l.of == v.Preview && l.w == v.Width && l.ver == v.Buf.Version && l.gen == s.gen
 }
 
 // clampPos keeps p on the rows and columns of v.
@@ -78,15 +81,15 @@ func (s *State) SelStart(v Shown, p TextPos) {
 		details = id + 1
 	}
 	p = s.clampPos(v, p)
-	s.Sel = Sel{
-		On:       false,
-		Dragging: true,
-		A:        p,
-		B:        p,
+	s.sel = Sel{
+		on:       false,
+		dragging: true,
+		a:        p,
+		b:        p,
 		of:       v.Preview,
 		w:        v.Width,
 		ver:      v.Buf.Version,
-		gen:      s.Gen,
+		gen:      s.gen,
 		details:  details,
 	}
 }
@@ -96,27 +99,27 @@ func (s *State) SelStart(v Shown, p TextPos) {
 // <details> whose summary was pressed. When v is no longer the preview the drag
 // began in (another tab, a resize, an edit), the selection ends.
 func (s *State) SelMove(v Shown, p TextPos, release bool) []Outcome {
-	l := &s.Sel
-	if !l.Dragging {
+	l := &s.sel
+	if !l.dragging {
 		return nil
 	}
 	if !s.selLive(v) {
 		s.DropSel()
 		return nil
 	}
-	l.B = s.clampPos(v, p)
-	l.On = l.A != l.B
+	l.b = s.clampPos(v, p)
+	l.on = l.a != l.b
 	if !release {
 		return nil
 	}
-	l.Dragging = false
-	if !l.On {
+	l.dragging = false
+	if !l.on {
 		if l.details > 0 {
 			s.toggleDetails(v, l.details-1)
 		}
 		return nil
 	}
-	txt := selText(s.doc(v), l.A, l.B, l.w)
+	txt := selText(s.doc(v), l.a, l.b, l.w)
 	if txt == "" {
 		return nil
 	}
@@ -126,11 +129,11 @@ func (s *State) SelMove(v Shown, p TextPos, release bool) []Outcome {
 // SelCols returns the columns [s0, s1) of row of v, the line l, that are drawn
 // selected; s0 == s1 when none are.
 func (s *State) SelCols(v Shown, row int, l style.Line) (int, int) {
-	a, b := s.Sel.A, s.Sel.B
+	a, b := s.sel.a, s.sel.b
 	if b.less(a) {
 		a, b = b, a
 	}
-	if !s.Sel.On || !s.selLive(v) || row < a.Row || row > b.Row {
+	if !s.sel.on || !s.selLive(v) || row < a.Row || row > b.Row {
 		return 0, 0
 	}
 	c0, c1 := 0, v.Width

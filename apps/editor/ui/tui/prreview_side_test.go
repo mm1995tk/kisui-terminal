@@ -29,7 +29,7 @@ func sideApp(t *testing.T) *App {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	a.core.DiffFor(a.core.CurText())
 	cm := func(s string) []core.PrComment {
 		return []core.PrComment{{Author: "rev", Body: s, Created: time.Time{}}}
@@ -100,7 +100,7 @@ func TestCommentMarksPerSide(t *testing.T) {
 	// unified: the deleted line of the base keeps its mark (base line 10),
 	// and an unchanged line has the marks of both sides (lineh is base line
 	// 8, shown under its number in the file, 10)
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	g = a.dvGeom(l)
 	rows = a.renderText(tb, l)
 	if got, want := markedLines(rows, 0, g.RightW), []string{"9 lineg", "10 lineh", "10 linej"}; !slices.Equal(got, want) {
@@ -150,7 +150,7 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 
 	// unified: the row of an unchanged line shows the threads of both sides
 	keys(a, "space", "w", "l")
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	a.core.DiffFor(tb)
 	tb.Buf.SetCursor(9, 0, false) // lineh: head line 10, base line 8
 	inside(a).Review.CloseCard()

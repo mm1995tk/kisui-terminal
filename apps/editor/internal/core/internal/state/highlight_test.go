@@ -37,8 +37,9 @@ func goCommentDiffApp(t *testing.T) (*State, *desk.Tab) {
 	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.desk.Diff().On, a.desk.Diff().Base, a.desk.Diff().Split = true, gitdiff.BaseHead, true
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+	a.desk.Diff().Command("split")
+	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.OpenFile(file)
 	tb := a.CurText()
 	lexed(a)

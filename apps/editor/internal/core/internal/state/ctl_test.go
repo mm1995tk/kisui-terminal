@@ -36,8 +36,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.desk.Diff().On || a.CurText() == nil || a.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.desk.Diff().On, a.CurText())
+	if !a.desk.Diff().On() || a.CurText() == nil || a.CurText().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.desk.Diff().On(), a.CurText())
 	}
 }
 

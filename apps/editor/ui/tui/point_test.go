@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 // point sends "shj point" to a as the control socket does and fails the test
@@ -66,7 +66,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 
 func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	point(t, a, file, "4", "x を足した")
 	rows := frameRows(a)
 	at := -1
@@ -263,10 +263,10 @@ func TestPointBubbleOfLinesHigherThanThePane(t *testing.T) {
 func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 	for _, split := range []bool{true, false} {
 		a, file := gitDiffApp(t)
-		inside(a).Desk.Diff().Split = split
+		*coretest.DiffParts(inside(a).Desk.Diff()).Split = split
 		frameRows(a)
 		dv := a.core.DiffFor(a.core.CurText())
-		before := len(dv.Rows)
+		before := len(dv.Rows())
 		point(t, a, file, "2", "the words")
 		rows := frameRows(a)
 		at := rowWith(rows, "╭─ AI ─")
@@ -274,11 +274,11 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 			t.Fatalf("no bubble (split %v):\n%s", split, strings.Join(rows, "\n"))
 		}
 		dv = a.core.DiffFor(a.core.CurText())
-		if len(dv.Rows) != before+3 {
-			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows), before)
+		if len(dv.Rows()) != before+3 {
+			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows()), before)
 		}
 		for i := range 3 { // the rows under the bubble are the room, not lines
-			if r := dv.Rows[dv.NewRow(1)+1+i]; !r.Bubble || r.New >= 0 || r.Old >= 0 {
+			if r := dv.Rows()[dv.NewRow(1)+1+i]; !r.Bubble || r.New >= 0 || r.Old >= 0 {
 				t.Errorf("split %v: row %d under the line = %+v", split, i, r)
 			}
 		}
@@ -287,7 +287,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		}
 		keys(a, "esc")
 		frameRows(a)
-		if n := len(a.core.DiffFor(a.core.CurText()).Rows); n != before {
+		if n := len(a.core.DiffFor(a.core.CurText()).Rows()); n != before {
 			t.Errorf("split %v: %d rows after Esc, want %d", split, n, before)
 		}
 	}

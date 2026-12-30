@@ -90,8 +90,8 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	if !a.OpenFile(other) {
 		t.Fatal("cannot open the other file")
 	}
-	if effs := a.HandleEvent(wait.Fire); effs != nil || len(a.desk.Previews().Mermaid) != 0 {
-		t.Fatalf("got %#v, jobs %v", effs, a.desk.Previews().Mermaid)
+	if effs := a.HandleEvent(wait.Fire); effs != nil || len(markdown.PartsForTest(a.desk.Previews()).Mermaid) != 0 {
+		t.Fatalf("got %#v, jobs %v", effs, markdown.PartsForTest(a.desk.Previews()).Mermaid)
 	}
 }
 
@@ -145,9 +145,9 @@ func TestDragPreviewScrolls(t *testing.T) {
 		{name: "above", row: 7, top: 9},
 		{name: "below", row: 30, top: 11},
 	} {
-		tb.Preview().Top = 10
-		if a.DragPreview(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top != c.top {
-			t.Errorf("%s: the top is %d, want %d", c.name, tb.Preview().Top, c.top)
+		tb.Preview().ScrollTo(10)
+		if a.DragPreview(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top() != c.top {
+			t.Errorf("%s: the top is %d, want %d", c.name, tb.Preview().Top(), c.top)
 		}
 	}
 }

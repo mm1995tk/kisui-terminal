@@ -60,7 +60,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 	}
 	diff := func(t *testing.T, s *Session) {
 		s.apply(s.core.ToggleGitDiff)
-		until(t, s, func() bool { return !inside(s).Desk.Diff().Loading })
+		until(t, s, func() bool { return !*coretest.DiffParts(inside(s).Desk.Diff()).Loading })
 	}
 	for seed, c := range []struct {
 		name, file string
@@ -78,7 +78,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		}, texts: []string{"0.text"}},
 		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
 		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
-		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Preview().Mode = core.PreviewFull }, texts: []string{"0.preview"}},
+		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.CurText().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")

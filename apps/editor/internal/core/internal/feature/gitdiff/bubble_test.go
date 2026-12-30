@@ -26,13 +26,13 @@ func TestBubbleRoomInTheChangeBar(t *testing.T) {
 			dv := comparing("a", "b", "c", "d")
 			dv.Build(b, true, hang.Rows{Notes: nil, Bubble: hang.Bubble{After: c.after, Rows: 3}}, 0)
 			n := 0
-			for _, r := range dv.Rows {
+			for _, r := range dv.rows {
 				if r.Hunk != HunkNone {
 					n++
 				}
 			}
-			if n != c.rows || len(dv.Hunks) != 1 {
-				t.Errorf("%d rows in %d changes, want %d in 1", n, len(dv.Hunks), c.rows)
+			if n != c.rows || len(dv.hunks) != 1 {
+				t.Errorf("%d rows in %d changes, want %d in 1", n, len(dv.hunks), c.rows)
 			}
 		})
 	}

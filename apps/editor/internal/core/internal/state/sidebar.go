@@ -20,7 +20,7 @@ const MinSideSectionH = 3
 // BodyH is the number of rows between the diff mode header and the help and
 // status lines.
 func (a *State) BodyH() int {
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		return max(0, a.regions.Sizes().ScreenH-3-a.desk.Diff().BandRows())
 	}
 	return max(0, a.regions.Sizes().ScreenH-1)
@@ -30,7 +30,7 @@ func (a *State) BodyH() int {
 // (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
 // each keep at least MinSideSectionH rows.
 func (a *State) ExplorerH() int {
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		body := a.BodyH()
 		if a.regions.Layout().ExplorerShare <= 0 {
 			return body * 7 / 10
@@ -44,7 +44,7 @@ func (a *State) ExplorerH() int {
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (a *State) fitSide(bodyH int) {
 	a.explorer.EnsureVisible(a.ExplorerH() - 1)
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		a.desk.Diff().Fit(bodyH - a.ExplorerH() - 1)
 	}
 }
@@ -53,7 +53,7 @@ func (a *State) fitSide(bodyH int) {
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (a *State) WheelSide(row, bodyH, wheel int) {
-	if a.desk.Diff().On && row >= a.ExplorerH() {
+	if a.desk.Diff().On() && row >= a.ExplorerH() {
 		a.desk.Diff().Wheel(wheel, bodyH-a.ExplorerH()-1)
 	} else {
 		a.explorer.Wheel(wheel, a.ExplorerH()-1)
@@ -63,7 +63,7 @@ func (a *State) WheelSide(row, bodyH, wheel int) {
 // ClickSide is a left press on row sy of the side bar (double: the second
 // press of a double click).
 func (a *State) ClickSide(sy int, double bool) []Effect {
-	if a.desk.Diff().On && sy >= a.ExplorerH() {
+	if a.desk.Diff().On() && sy >= a.ExplorerH() {
 		if sy > a.ExplorerH() {
 			if outs := a.desk.Diff().Click(sy - 1 - a.ExplorerH()); outs != nil {
 				return a.diffDid(outs)
@@ -103,7 +103,7 @@ func (a *State) ToggleSide() {
 
 // ChangesOf is the list of changes, h rows high with the title.
 func (a *State) ChangesOf(h int) gitdiff.ChangesList {
-	return a.changesFrom(a.desk.Diff().Scroll, max(0, h-1))
+	return a.changesFrom(a.desk.Diff().Scroll(), max(0, h-1))
 }
 
 // allChanges is the list of changes with all its rows.
@@ -112,7 +112,7 @@ func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a
 // changesFrom is the list of changes: rows of it from top on.
 func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 	top := a.desk.Top()
-	return a.desk.Diff().Changes(first, rows, a.review.ViewedCount(a.desk.Diff().Files), func(path string) gitdiff.FileNotes {
+	return a.desk.Diff().Changes(first, rows, a.review.ViewedCount(a.desk.Diff().Files()), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{
 			Viewed:  a.review.Viewed[path],
 			Threads: len(a.review.ThreadsIn(path)),
@@ -137,7 +137,7 @@ func (a *State) sideView(r frame.Room) view.View {
 		open = t.Path()
 	}
 	files := shape.Files(a.explorer, a.root, open, fileTop, fileRows, a.FocusIn(regions.FocusExplorer))
-	if !a.desk.Diff().On {
+	if !a.desk.Diff().On() {
 		return files
 	}
 	return view.Split{

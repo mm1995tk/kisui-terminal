@@ -163,7 +163,7 @@ func (a *State) SplitOpen() []Effect {
 // FocusPane moves the focus to the pane on side (0 = left, 1 = right). Diff mode has
 // the two sides of the diff in place of the panes.
 func (a *State) FocusPane(side int) []Effect {
-	if a.desk.Diff().On && !a.single {
+	if a.desk.Diff().On() && !a.single {
 		return a.FocusDiffSide(side == 0)
 	}
 	outs, ok := a.desk.FocusSide(side)
@@ -176,8 +176,8 @@ func (a *State) FocusPane(side int) []Effect {
 
 // focusOtherPane moves the focus to the other pane.
 func (a *State) focusOtherPane() []Effect {
-	if a.desk.Diff().On && !a.single {
-		return a.FocusDiffSide(!a.desk.Diff().Left)
+	if a.desk.Diff().On() && !a.single {
+		return a.FocusDiffSide(!a.desk.Diff().Left())
 	}
 	return a.FocusPane(a.desk.OtherSide())
 }

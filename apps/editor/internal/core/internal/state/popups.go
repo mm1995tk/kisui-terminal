@@ -73,7 +73,7 @@ func (a *State) textAt(t *desk.Tab, p buffer.Pos) view.AtText {
 // of the base while it is on the left side of a diff.
 func (a *State) CursorAt(t *desk.Tab) view.AtText {
 	lt, dv := a.desk.DiffLeft(t), a.DiffOf(t)
-	if lt == nil || dv == nil || len(dv.Old) == 0 {
+	if lt == nil || dv == nil || len(dv.Old()) == 0 {
 		return a.textAt(t, t.Buf.Cur)
 	}
 	cur := lt.Buf.Cur

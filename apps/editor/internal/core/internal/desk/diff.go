@@ -63,9 +63,9 @@ func (s *State) DiffFor(t *Tab, h Hang) *DiffView {
 	}
 	dv := t.view
 	if !s.built(dv, t, h) {
-		dv.Build(t.Buf, s.diff.Split, h.Rows, h.Gen)
+		dv.Build(t.Buf, s.diff.Split(), h.Rows, h.Gen)
 	}
-	if s.diff.Left && dv.Left == nil && s.diff.Split && !dv.Single {
+	if s.diff.Left() && dv.Left == nil && s.diff.Split() && !dv.Single() {
 		dv.Left = newLeft(dv, t)
 	}
 	return dv
@@ -83,7 +83,7 @@ func (s *State) DiffOf(t *Tab, h Hang) *DiffView {
 		return dv
 	}
 	dv := s.newView(f)
-	dv.Build(t.Buf, s.diff.Split, h.Rows, h.Gen)
+	dv.Build(t.Buf, s.diff.Split(), h.Rows, h.Gen)
 	return dv
 }
 
@@ -97,20 +97,20 @@ func (s *State) fresh(dv *DiffView, f *diff.File) bool {
 // the layout (split or unified) diff mode has now and with what hangs under its lines
 // as it is.
 func (s *State) built(dv *DiffView, t *Tab, h Hang) bool {
-	return dv.Built(t.Buf.Version, s.diff.Split, h.Gen, h.Rows.Bubble)
+	return dv.Built(t.Buf.Version, s.diff.Split(), h.Gen, h.Rows.Bubble)
 }
 
 // newView is the diff view of the changed file f against the compared
 // revision, not built yet.
 func (s *State) newView(f *diff.File) *DiffView {
-	dv := DiffView{View: gitdiff.NewView(f, s.diff.Rev, s.Top()), Left: nil}
+	dv := DiffView{View: gitdiff.NewView(f, s.diff.Rev(), s.Top()), Left: nil}
 	return &dv
 }
 
 // newLeft is the left side of the diff dv of t: the base as a read-only
 // tab, with the cursor on the line the cursor of t is level with.
 func newLeft(dv *DiffView, t *Tab) *Tab {
-	l := NewTab(buffer.NewReadOnly(t.Buf.Path, strings.Join(dv.Old, "\n")))
+	l := NewTab(buffer.NewReadOnly(t.Buf.Path, strings.Join(dv.Old(), "\n")))
 	l.leftOf = t
 	l.Buf.UseTabs = t.Buf.UseTabs
 	l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(dv.NewRow(t.Buf.Cur.Row)), Col: 0})
@@ -121,7 +121,7 @@ func newLeft(dv *DiffView, t *Tab) *Tab {
 // nil: the cursor is on the right side, or t has no left side (it is not a
 // diff, the diff is unified, or the file is new).
 func (s *State) DiffLeft(t *Tab) *Tab {
-	if !s.diff.Left || !s.diff.Split || t == nil {
+	if !s.diff.Left() || !s.diff.Split() || t == nil {
 		return nil
 	}
 	f := s.DiffFileOf(t)

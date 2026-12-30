@@ -10,7 +10,7 @@ const (
 	BasePR   = "PR"
 )
 
-// The right side of diff mode (State.Right).
+// The right side of diff mode (State.RightSide).
 const (
 	RightWork = "WORK" // the working tree: the files, editable
 	RightHead = "HEAD" // the commit HEAD, read-only

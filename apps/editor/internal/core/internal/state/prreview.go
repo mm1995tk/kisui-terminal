@@ -83,10 +83,10 @@ type prReviewMsg review.Loaded
 
 // loadReview reads the review of the pull request compared with.
 func (a *State) loadReview() []Effect {
-	if a.desk.Diff().Pr == nil {
+	if a.desk.Diff().Pr() == nil {
 		return nil
 	}
-	return a.reviewed(a.review.Load(a.desk.Diff().Pr))
+	return a.reviewed(a.review.Load(a.desk.Diff().Pr()))
 }
 
 // fetchReview fetches the pull request's head commit, compares it with HEAD
@@ -164,7 +164,7 @@ func (a *State) reviewTarget() (string, *desk.Tab) {
 
 // checkCommentable reports why file p of tab t cannot take comments, or nil.
 func (a *State) checkCommentable(p string, t *desk.Tab) error {
-	if p == "" || a.desk.Diff().ByAbs[filepath.Join(a.desk.Top(), p)] == nil {
+	if p == "" || a.desk.Diff().ByAbs()[filepath.Join(a.desk.Top(), p)] == nil {
 		return msg.Err(dict.Dict.ReviewNeedChanged)
 	}
 	if a.desk.Diff().IsStale(p) {
@@ -196,7 +196,7 @@ func (a *State) commentLines() []Effect {
 		Lines:  at,
 		InDiff: dv != nil && dv.InHunk(at),
 		Text:   a.suggestFrom(p, at),
-	}, a.desk.Diff().Pr, a.you))
+	}, a.desk.Diff().Pr(), a.you))
 }
 
 // you names the person in a comment that is not sent yet.
@@ -209,7 +209,7 @@ func (a *State) commentFile() []Effect {
 		a.status.Fail(err)
 		return nil
 	}
-	return a.reviewed(a.review.CommentOnFile(p, a.desk.Diff().Pr, a.you))
+	return a.reviewed(a.review.CommentOnFile(p, a.desk.Diff().Pr(), a.you))
 }
 
 // openThread opens the thread on the cursor line as a card (a thread whose
@@ -229,7 +229,7 @@ type viewedMsg review.ViewedSet
 
 func (a *State) toggleViewed() []Effect {
 	p, _ := a.reviewTarget()
-	return a.reviewed(a.review.ToggleViewed(p, a.desk.Diff().Pr))
+	return a.reviewed(a.review.ToggleViewed(p, a.desk.Diff().Pr()))
 }
 
 // ---- sending ----
@@ -240,7 +240,7 @@ type reviewSentMsg review.Sent
 
 // startSubmit starts a review of the pull request that says v.
 func (a *State) startSubmit(v review.Verdict) []Effect {
-	return a.reviewed(a.review.StartSend(v, a.desk.Diff().Pr))
+	return a.reviewed(a.review.StartSend(v, a.desk.Diff().Pr()))
 }
 
 // sendReview sends the review o. A review that went out, but not as it was

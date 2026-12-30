@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
@@ -32,14 +32,14 @@ func driftDiffApp(t *testing.T) *App {
 
 func reloadSides(a *App) {
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen, *inside(a).Root, inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Right, inside(a).Desk.Diff().Pr).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen(), *inside(a).Root, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
 		return nil
 	})
 }
 
 func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	tb := a.core.CurText()
 	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	left, right := panes[0], panes[1]
@@ -63,7 +63,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// unified: only what comes from HEAD (the deleted line) is gray
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	tb = a.core.CurText()
 	panes = a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
 	for i, l := range panes[0].Lines {
@@ -73,7 +73,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	}
 
 	// the gray rows have no color of their own: no green background is drawn
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	raw := a.render()
 	if strings.Count(raw, theme.CDelBg) != 0 {
 		t.Errorf("the HEAD side still draws the deleted-line background %s", theme.CDelBg)
@@ -82,7 +82,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 
 func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	a := driftDiffApp(t)
-	inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Right = core.BasePR, core.RightHead
+	*coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Right = core.BasePR, core.RightHead
 	info := core.PrInfo{
 		Number:      7,
 		BaseRefName: "main",
@@ -98,10 +98,10 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	inside(a).Desk.Diff().Pr = &info
+	*coretest.DiffParts(inside(a).Desk.Diff()).Pr = &info
 	gitIn(t, *inside(a).Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	a.core.OpenChange(inside(a).Desk.Diff().File())
 	tb := a.core.CurText()
 	panes := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)

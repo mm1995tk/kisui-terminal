@@ -114,7 +114,7 @@ func (a *App) inEditorText(l layout, msg mouse.Event) bool {
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg mouse.Event) bool {
 	t := a.core.Cur()
-	return t != nil && t.Kind() == core.TabText && t.Preview().Mode == core.PreviewSplit && a.core.DiffFileOf(t) == nil &&
+	return t != nil && t.Kind() == core.TabText && t.Preview().Mode() == core.PreviewSplit && a.core.DiffFileOf(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 
@@ -126,7 +126,7 @@ func (a *App) cursorShown(t *core.Tab, l layout, x, y int) bool {
 	if dv := a.core.DiffOf(t); dv != nil {
 		g := a.dvGeom(l)
 		if a.core.DiffLeft(t) != nil { // the cursor is on the base side
-			return x >= l.rightX+core.GutterWidthFor(len(dv.Old)) && x < l.rightX+g.LeftW && x < a.w && y >= g.Top && y < g.Top+g.H
+			return x >= l.rightX+core.GutterWidthFor(len(dv.Old())) && x < l.rightX+g.LeftW && x < a.w && y >= g.Top && y < g.Top+g.H
 		}
 		left, top, h = g.RightX, g.Top, g.H
 	}

@@ -335,7 +335,7 @@ func changesTable() areaTable {
 			key:   "g",
 			also:  []string{"home"},
 			label: dict.Dict.KeyTop,
-			run:   func(a *State) []Effect { a.desk.Diff().Move(-len(a.desk.Diff().Rows)); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(-len(a.desk.Diff().Rows())); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -347,7 +347,7 @@ func changesTable() areaTable {
 			key:   "G",
 			also:  []string{"end"},
 			label: dict.Dict.KeyBottom,
-			run:   func(a *State) []Effect { a.desk.Diff().Move(len(a.desk.Diff().Rows)); return nil },
+			run:   func(a *State) []Effect { a.desk.Diff().Move(len(a.desk.Diff().Rows())); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -416,7 +416,7 @@ func changesTable() areaTable {
 			title: nil,
 		},
 		{key: "r", also: []string{"R"}, label: dict.Dict.KeyChangesReload, run: func(a *State) []Effect {
-			if a.desk.Diff().Base == gitdiff.BasePR && a.desk.Diff().Pr != nil {
+			if a.desk.Diff().Base() == gitdiff.BasePR && a.desk.Diff().Pr() != nil {
 				return a.ReloadPR()
 			}
 			return a.ReloadChanges()
@@ -1018,7 +1018,7 @@ func (a *State) treeCopyPath(abs bool) []Effect {
 
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *State) treeNext() []Effect {
-	if a.desk.Diff().On {
+	if a.desk.Diff().On() {
 		return a.SetFocus(regions.FocusChanges)
 	}
 	if len(a.desk.All()) > 0 {

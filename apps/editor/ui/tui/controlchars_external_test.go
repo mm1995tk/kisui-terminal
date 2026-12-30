@@ -6,8 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 )
 
@@ -130,6 +130,6 @@ func prDiff(t *testing.T, pr *core.PrInfo) core.Screen {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	inside(a).Desk.Diff().On, inside(a).Desk.Diff().Base, inside(a).Desk.Diff().Pr, inside(a).Desk.Diff().Err = true, core.BasePR, pr, core.MsgS(bad)
+	*coretest.DiffParts(inside(a).Desk.Diff()).On, *coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Pr, *coretest.DiffParts(inside(a).Desk.Diff()).Err = true, core.BasePR, pr, core.MsgS(bad)
 	return a.core.Screen(a.room(a.layout()))
 }

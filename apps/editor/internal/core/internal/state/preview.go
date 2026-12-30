@@ -68,7 +68,7 @@ func (a *State) TogglePreview() []Effect {
 	a.desk.NextPreview(t)
 	a.CloseCompletion()
 	a.lspUI.Hover.Close() // popups are anchored to the hidden buffer
-	if t.Preview().Mode == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
+	if t.Preview().Mode() == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
 		a.editKeys.BackToNormal() // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
@@ -79,7 +79,7 @@ func (a *State) TogglePreview() []Effect {
 // file that is not Markdown stays as it is, with no message.
 func (a *State) ShowPreview() {
 	t := a.CurText()
-	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview().Mode != markdown.PreviewOff {
+	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview().Mode() != markdown.PreviewOff {
 		return
 	}
 	a.TogglePreview()
@@ -90,7 +90,7 @@ func (a *State) ShowPreview() {
 // call only does a few map lookups and a stat of each image.
 func (a *State) SyncPreview() []Effect {
 	var images []Effect
-	if t := a.CurText(); t != nil && t.Preview().Mode != markdown.PreviewOff {
+	if t := a.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		images = a.previewed(a.desk.Previews().SyncImages(t.Buf.Path, t.Preview().Images(t.Buf)))
 	}
 	diagrams := a.previewed(a.desk.Previews().SyncDiagrams(a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
@@ -101,7 +101,7 @@ func (a *State) SyncPreview() []Effect {
 // preview, and in an open review comment or comment editor.
 func (a *State) wantedMermaid() []string {
 	var out []string
-	if t := a.CurText(); t != nil && t.Preview().Mode != markdown.PreviewOff {
+	if t := a.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		out = t.Preview().Diagrams(t.Buf)
 	}
 	return append(append([]string(nil), out...), a.reviewMermaid()...)
@@ -187,7 +187,7 @@ func (a *State) PreviewBarClick(t *desk.Tab, w, h, i int) {
 
 // PreviewDragging reports whether the pointer is selecting text in the
 // preview.
-func (a *State) PreviewDragging() bool { return a.desk.Previews().Sel.Dragging }
+func (a *State) PreviewDragging() bool { return a.desk.Previews().Dragging() }
 
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.

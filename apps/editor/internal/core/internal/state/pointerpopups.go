@@ -150,10 +150,10 @@ func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, take
 		return nil, false
 	}
 	t := a.CurText()
-	if t == nil || t.Preview().Mode == markdown.PreviewOff || a.desk.DiffFileOf(t) != nil {
+	if t == nil || t.Preview().Mode() == markdown.PreviewOff || a.desk.DiffFileOf(t) != nil {
 		a.desk.Previews().DropSel()
 		return nil, true
 	}
-	top, rows := t.Preview().Top, a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows
+	top, rows := t.Preview().Top(), a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows
 	return a.DragPreview(t, p.Cols, top, rows, markdown.TextPos{Row: top + p.Row, Col: p.Col}, act.Release), true
 }

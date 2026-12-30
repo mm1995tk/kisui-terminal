@@ -27,7 +27,7 @@ import (
 func TestForgejoLimitsInTheEditor(t *testing.T) {
 	for _, host := range []string{"", prdata.Forgejo} {
 		a, _ := prApp(t)
-		a.desk.Diff().Pr.Host = host
+		a.desk.Diff().Pr().Host = host
 		forgejo := host == prdata.Forgejo
 		// a line
 		a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
@@ -176,9 +176,9 @@ func TestGitLabRequestNotTakenInTheEditor(t *testing.T) {
 func TestReviewGoesToTheHostOnce(t *testing.T) {
 	a, _ := prApp(t)
 	a.root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	pr := *a.desk.Diff().Pr
+	pr := *a.desk.Diff().Pr()
 	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
-	a.desk.Diff().Pr = &pr
+	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &pr
 	a.review.Show(&pr)
 	calls := fakeGlab(t, glabfake.New().Answer)
 	// posts are the runs that change something on the host since the last look
@@ -314,7 +314,7 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one"},{"number":8,"title":"two"}]`)
 	a.root = root
-	none := branchPRsMsg{Seq: a.desk.Diff().PrSeq, PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}
+	none := branchPRsMsg{Seq: a.desk.Diff().PrSeq(), PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}
 	list, ok := runOf(t, a.HandleEvent(none)).(prListMsg)
 	if !ok || list.Err != nil || len(list.PRs) != 2 || list.Right != gitdiff.RightHead {
 		t.Fatalf("list = %+v", list)

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -246,11 +247,11 @@ func TestSplit(t *testing.T) {
 	if outs, ok := s.Split(MinSplitW); ok || !says(outs, dict.Dict.WindowAlready) {
 		t.Errorf("split twice: %v %v", outs, ok)
 	}
-	s.Diff().On = true
+	*gitdiff.PartsForTest(s.Diff()).On = true
 	if outs, ok := s.FocusSide(0); ok || s.SplitWanted() || !says(outs, dict.Dict.WindowNoDiff) {
 		t.Errorf("in diff mode: %v %v", outs, ok)
 	}
-	s.Diff().On = false
+	s.Diff().Close()
 	if _, ok := s.FocusSide(0); !ok || s.CurTab().Path() != ps[1] {
 		t.Errorf("to the left: %v, %s", ok, names(s))
 	}

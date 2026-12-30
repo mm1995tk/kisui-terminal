@@ -18,7 +18,7 @@ import (
 func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	a.core.DiffFor(a.core.CurText())
 	return a
 }
@@ -91,13 +91,13 @@ func TestLeftSideBackToRight(t *testing.T) {
 
 func TestLeftSideNeedsSplit(t *testing.T) {
 	a := leftDiffApp(t)
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil {
 		t.Error("the unified diff has a left side")
 	}
 	dv := openNewFile(t, a)
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	keys(a, "space", "w", "h")
 	if a.core.DiffLeft(a.core.CurText()) != nil || dv.Left != nil {
 		t.Error("a new file has a left side")
@@ -124,7 +124,7 @@ func TestLeftSideMouse(t *testing.T) {
 			Clicks: 0,
 		}))
 	}
-	press(l.rightX+core.GutterWidthFor(len(dv.Old)), y)
+	press(l.rightX+core.GutterWidthFor(len(dv.Old())), y)
 	lt := a.core.DiffLeft(a.core.CurText())
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
@@ -133,7 +133,7 @@ func TestLeftSideMouse(t *testing.T) {
 		t.Errorf("the left cursor is on row %d, want 1", got)
 	}
 	// drag to the next line selects across the two
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old))+1, y+1, mouse.Event{
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1, mouse.Event{
 		Action: mouse.Motion,
 		Button: mouse.Left,
 		Region: 0,
@@ -144,7 +144,7 @@ func TestLeftSideMouse(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old))+1, y+1, mouse.Event{
+	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1, mouse.Event{
 		Action: mouse.Release,
 		Button: mouse.Left,
 		Region: 0,
@@ -183,11 +183,11 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	gitIn(t, *inside(a).Root, "commit", "-q", "-m", "long")
 	os.WriteFile(file, []byte(strings.Join(cur, "\n")+"\n"), 0o644)
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen, *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+		a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
 		return nil
 	})
 	a.core.OpenChange(inside(a).Desk.Diff().File())
-	inside(a).Desk.Diff().Split = true
+	inside(a).Desk.Diff().Command("split")
 	a.core.Apply(func() []core.Effect { a.core.FocusDiffSide(true); return nil })
 	keys(a, "G") // the last base line
 	view := ansi.Strip(a.render())
@@ -256,7 +256,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	}
 	// the base line "b", which the working tree deleted
 	y := g.Top + dv.OldRow(1) - dv.Start(right.Buf.ScrollRow)
-	x := l.rightX + core.GutterWidthFor(len(dv.Old))
+	x := l.rightX + core.GutterWidthFor(len(dv.Old()))
 	press(x, y, 1)
 	lt := a.core.DiffLeft(a.core.CurText())
 	if lt == nil {
@@ -327,10 +327,10 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 		}
 		return s
 	}
-	leftX := l.rightX + core.GutterWidthFor(len(dv.Old))
+	leftX := l.rightX + core.GutterWidthFor(len(dv.Old()))
 	rightX := g.RightX + core.GutterWidth(right.Buf)
 	var noOld, noNew = -1, -1
-	for i, r := range dv.Rows {
+	for i, r := range dv.Rows() {
 		if r.New < 0 && noNew < 0 {
 			noNew = i
 		}
@@ -358,11 +358,11 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 		t.Errorf("an empty row of the right side selected %q", got)
 	}
 	// unified: a deleted line is not on the right side
-	inside(a).Desk.Diff().Split = false
+	inside(a).Desk.Diff().Command("unified")
 	dv = a.core.DiffFor(right)
 	g = a.dvGeom(l)
 	noNew = -1
-	for i, r := range dv.Rows {
+	for i, r := range dv.Rows() {
 		if r.New < 0 {
 			noNew = i
 			break

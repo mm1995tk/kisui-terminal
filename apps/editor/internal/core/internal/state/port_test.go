@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -98,7 +99,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			}{Login: ""},
 			Host: "",
 		}
-		a.desk.Diff().Pr = &info
+		*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info
 		a.openPRURL()
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
@@ -124,7 +125,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.desk.Diff().Pr = &info2
+	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info2
 	a.openPRURL()
 	a.openURL(url)
 	f := a.out.ui.(*testFront)

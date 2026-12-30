@@ -55,7 +55,7 @@ func (s *State) LineAt(t *Tab, row int, h Hang) (line int, ok bool) {
 func (s *State) PointAt(t *Tab, row, col int, extend bool, v Sight) (b *buffer.Buffer, onText bool) {
 	b, cols := t.Buf, v.Sizes.TextCols-textline.GutterWidth(t.Buf)
 	if dv, left := s.DiffFor(t, v.Hang), s.DiffLeft(t); left != nil {
-		b, cols = left.Buf, v.Sizes.DiffBaseCols-textline.GutterWidthFor(len(dv.Old))
+		b, cols = left.Buf, v.Sizes.DiffBaseCols-textline.GutterWidthFor(len(dv.Old()))
 	}
 	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
 	if extend {

@@ -10,6 +10,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -34,9 +36,15 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[agent.State](),
 		reflect.TypeFor[ask.State[func() []Effect]](),
 		reflect.TypeFor[desk.State](),
+		reflect.TypeFor[desk.Tab](),
 		reflect.TypeFor[editkeys.State](),
 		reflect.TypeFor[explorer.Tree](),
 		reflect.TypeFor[find.Box](),
+		reflect.TypeFor[gitdiff.State](),
+		reflect.TypeFor[gitdiff.View](),
+		reflect.TypeFor[markdown.Preview](),
+		reflect.TypeFor[markdown.Sel](),
+		reflect.TypeFor[markdown.State](),
 		reflect.TypeFor[palette.State](),
 		reflect.TypeFor[regions.State](),
 		reflect.TypeFor[search.Panel](),

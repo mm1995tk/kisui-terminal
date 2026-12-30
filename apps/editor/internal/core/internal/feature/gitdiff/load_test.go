@@ -76,7 +76,7 @@ func pullRequest(t *testing.T) (g *State, root string) {
 // read reads the list of the sides g has now, as the answer of Reload.
 func read(t *testing.T, g *State, root string) {
 	t.Helper()
-	for _, o := range g.Apply(Load(g.Gen, root, g.Base, g.Right, g.Pr), root) {
+	for _, o := range g.Apply(Load(g.gen, root, g.base, g.right, g.pr), root) {
 		t.Errorf("reading the list: %#v", o)
 	}
 }
@@ -89,19 +89,19 @@ func TestLoadListsModifiedAndUntracked(t *testing.T) {
 	g.Show(BaseHead, RightWork, nil)
 	read(t, g, root)
 	var got []string
-	for _, f := range g.Files {
+	for _, f := range g.files {
 		got = append(got, f.Path()+":"+f.Status)
 	}
 	if want := []string{"a.txt:modified", "new.txt:added"}; !slices.Equal(got, want) {
 		t.Errorf("files = %v", got)
 	}
 	// the view of a file compares with its text at the base
-	dv := NewView(g.Files[0], g.Rev, root)
-	if want := []string{"a", "b", "c", "d", "e", ""}; dv.Single || !slices.Equal(dv.Old, want) {
-		t.Errorf("the base of a.txt = %q", dv.Old)
+	dv := NewView(g.files[0], g.rev, root)
+	if want := []string{"a", "b", "c", "d", "e", ""}; dv.single || !slices.Equal(dv.old, want) {
+		t.Errorf("the base of a.txt = %q", dv.old)
 	}
-	if dv := NewView(g.Files[1], g.Rev, root); !dv.Single || dv.Old != nil {
-		t.Errorf("a new file has the base %q", dv.Old)
+	if dv := NewView(g.files[1], g.rev, root); !dv.single || dv.old != nil {
+		t.Errorf("a new file has the base %q", dv.old)
 	}
 }
 
@@ -127,15 +127,15 @@ func TestUntrackedSymlinkAndFIFO(t *testing.T) {
 
 func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	g, root := pullRequest(t)
-	if g.StaleAll || len(g.Stale) != 0 {
-		t.Fatalf("clean tree: staleAll=%v stale=%v", g.StaleAll, g.Stale)
+	if g.staleAll || len(g.stale) != 0 {
+		t.Fatalf("clean tree: staleAll=%v stale=%v", g.staleAll, g.stale)
 	}
 	// an edit saved to a.txt makes it stale; undoing it makes it clean again
 	write(t, root, "a.txt", "top\na\nB\nc\nd\ne\n")
 	write(t, root, "new.txt", "n\n")
 	read(t, g, root)
 	if !g.IsStale("a.txt") || !g.IsStale("new.txt") || g.IsStale("b.txt") {
-		t.Errorf("after edit: %v", g.Stale)
+		t.Errorf("after edit: %v", g.stale)
 	}
 	write(t, root, "a.txt", "a\nB\nc\nd\ne\n")
 	read(t, g, root)
@@ -143,9 +143,9 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 		t.Error("a.txt still stale after undoing the edit")
 	}
 	// a head commit that is not here: every file is stale
-	g.Pr.HeadRefOid = strings.Repeat("1", 40)
+	g.pr.HeadRefOid = strings.Repeat("1", 40)
 	read(t, g, root)
-	if !g.StaleAll || !g.IsStale("b.txt") {
+	if !g.staleAll || !g.IsStale("b.txt") {
 		t.Error("missing head commit did not make files stale")
 	}
 }
@@ -174,7 +174,7 @@ func drifted(t *testing.T, what string, g *State, left, right bool, note string)
 func TestHeadDriftFollowsTheRemote(t *testing.T) {
 	g, root := pullRequest(t)
 	push(t, root)
-	g.Right = RightHead
+	g.right = RightHead
 	read(t, g, root)
 	drifted(t, "in sync", g, false, false, "")
 
@@ -207,11 +207,11 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 	read(t, g, root)
 	drifted(t, "the pull request's base <- working tree", g, false, false, "")
 
-	g.Right = RightHead
+	g.right = RightHead
 	read(t, g, root)
 	drifted(t, "the pull request's base <- HEAD", g, false, true, dict.Current().DiffDriftAhead("origin/feature", 1))
 
-	g.Base, g.Right, g.Pr = BaseHead, RightWork, nil
+	g.base, g.right, g.pr = BaseHead, RightWork, nil
 	read(t, g, root)
 	drifted(t, "HEAD <- working tree", g, true, false, dict.Current().DiffDriftAhead("origin/feature", 1))
 }
@@ -219,7 +219,7 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 // A branch without an upstream has no remote to differ from.
 func TestHeadDriftWithoutUpstream(t *testing.T) {
 	g, root := pullRequest(t)
-	g.Right = RightHead
+	g.right = RightHead
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
 	drifted(t, "no upstream", g, false, false, "")
@@ -229,8 +229,8 @@ func TestHeadDriftWithoutUpstream(t *testing.T) {
 // pull request's head commit.
 func TestHeadDriftAgainstThePullRequestHead(t *testing.T) {
 	g, root := pullRequest(t)
-	g.Pr.HeadRefName = "elsewhere"
-	g.Right = RightHead
+	g.pr.HeadRefName = "elsewhere"
+	g.right = RightHead
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
 	drifted(t, "another branch", g, false, true, dict.Current().DiffDriftPR("PR #7", 1, 0))

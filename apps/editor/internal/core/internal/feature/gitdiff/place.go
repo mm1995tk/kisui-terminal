@@ -4,7 +4,7 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/pr
 
 // TwoPanes reports whether the diff shows the base in a pane of its own, on
 // the left.
-func (dv *View) TwoPanes() bool { return dv.Split && !dv.Single }
+func (dv *View) TwoPanes() bool { return dv.split && !dv.single }
 
 // RowLines are the lines that display row idx of the diff shows in one of
 // its panes: the pane of the base (left; there is one only side by side), or
@@ -14,15 +14,15 @@ func (dv *View) TwoPanes() bool { return dv.Split && !dv.Single }
 // is the same line of both, each with its own number. A new file has no
 // lines of the base.
 func (dv *View) RowLines(idx int, left bool) []prline.Range {
-	if idx < 0 || idx >= len(dv.Rows) || dv.Rows[idx].Note || (left && !dv.TwoPanes()) {
+	if idx < 0 || idx >= len(dv.rows) || dv.rows[idx].Note || (left && !dv.TwoPanes()) {
 		return nil
 	}
-	r := dv.Rows[idx]
+	r := dv.rows[idx]
 	var out []prline.Range
 	if !left && r.New >= 0 {
 		out = append(out, prline.Line(prline.Head, r.New+1))
 	}
-	if (left || !dv.TwoPanes()) && !dv.Single && r.Old >= 0 {
+	if (left || !dv.TwoPanes()) && !dv.single && r.Old >= 0 {
 		out = append(out, prline.Line(prline.Base, r.Old+1))
 	}
 	return out
@@ -53,12 +53,12 @@ func (dv *View) InHunk(at prline.Range) bool {
 
 // RowInHunk is InHunk for line row (0-based) of side.
 func (dv *View) RowInHunk(side prline.Side, row int) bool {
-	if dv.Single {
+	if dv.single {
 		// the whole file is one added hunk, and the base has no line
 		return side == prline.Head && row >= 0 && row < len(dv.newIdx)
 	}
 	next := 0 // line of side the rows so far end before
-	for _, r := range dv.Rows {
+	for _, r := range dv.rows {
 		n := r.New
 		if side == prline.Base {
 			n = r.Old

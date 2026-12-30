@@ -46,15 +46,15 @@ func (a *State) openURL(url string) []Effect {
 
 // copyPRURL copies the URL of the pull request being reviewed.
 func (a *State) copyPRURL() []Effect {
-	a.CopyText(a.desk.Diff().Pr.URL)
-	a.status.Info(msg.T1(dict.Dict.ReviewURLCopied, a.desk.Diff().Pr.URL))
+	a.CopyText(a.desk.Diff().Pr().URL)
+	a.status.Info(msg.T1(dict.Dict.ReviewURLCopied, a.desk.Diff().Pr().URL))
 	return nil
 }
 
 // openPRURL opens the pull request in the browser. Over SSH, or when the
 // opener fails, it copies the URL instead and says so.
 func (a *State) openPRURL() []Effect {
-	a.out.ui.OpenURL(URLToOpen{URL: a.desk.Diff().Pr.URL, CopyIfNot: true})
+	a.out.ui.OpenURL(URLToOpen{URL: a.desk.Diff().Pr().URL, CopyIfNot: true})
 	return nil
 }
 

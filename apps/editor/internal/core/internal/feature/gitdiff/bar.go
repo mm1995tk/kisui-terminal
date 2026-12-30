@@ -87,5 +87,5 @@ func (dv *View) BarClick(b *buffer.Buffer, g frame.DiffGeom, y int) {
 	if y < g.Top || y >= g.Top+g.H {
 		return
 	}
-	dv.SetTop(b, BarTarget(y-g.Top, g.H, len(dv.Rows)), g.H) // g.H is the rows of the diff; the top may lie in a deletion
+	dv.SetTop(b, BarTarget(y-g.Top, g.H, len(dv.rows)), g.H) // g.H is the rows of the diff; the top may lie in a deletion
 }
