@@ -11,9 +11,9 @@ import (
 
 // CompletionPopup is the open completion list.
 type CompletionPopup struct {
-	Buf   *buffer.Buffer // the file it completes in
+	buf   *buffer.Buffer // the file it completes in
 	start buffer.Pos     // where the word begins that the candidates replace
-	All   []lspdata.CompletionItem
+	all   []lspdata.CompletionItem
 	Items []lspdata.CompletionItem // those that match what is typed of the word
 	Sel   int
 	given bool // the candidates are shown as they were given (Offer)
@@ -36,14 +36,14 @@ func (s *State) TakeCompletion(r CompletionReply, b *buffer.Buffer, inserting bo
 		return
 	}
 	completionPopup := CompletionPopup{
-		Buf:   b,
+		buf:   b,
 		start: r.Start,
-		All:   r.Items,
+		all:   r.Items,
 		Items: nil,
 		Sel:   0,
 		given: false,
 	}
-	s.Comp = &completionPopup
+	s.comp = &completionPopup
 	s.refilter()
 }
 
@@ -52,8 +52,8 @@ func (s *State) TakeCompletion(r CompletionReply, b *buffer.Buffer, inserting bo
 // start up to the cursor. The candidate chosen in the list before stays chosen.
 // No items close the list.
 func (s *State) Offer(b *buffer.Buffer, start buffer.Pos, items []lspdata.CompletionItem) {
-	was := s.Comp
-	s.Comp = nil
+	was := s.comp
+	s.comp = nil
 	if len(items) == 0 || leftWord(b, start) {
 		return
 	}
@@ -61,8 +61,8 @@ func (s *State) Offer(b *buffer.Buffer, start buffer.Pos, items []lspdata.Comple
 	if was != nil && was.Sel > 0 {
 		sel = max(0, slices.IndexFunc(items, func(it lspdata.CompletionItem) bool { return it.Label == was.Items[was.Sel].Label }))
 	}
-	popup := CompletionPopup{Buf: b, start: start, All: items, Items: items, Sel: sel, given: true}
-	s.Comp = &popup
+	popup := CompletionPopup{buf: b, start: start, all: items, Items: items, Sel: sel, given: true}
+	s.comp = &popup
 }
 
 // Start is the start of what the open list replaces.
@@ -71,9 +71,9 @@ func (c *CompletionPopup) Start() buffer.Pos { return c.start }
 // refilter brings the open list up to date with what is typed, and closes it
 // when nothing matches.
 func (s *State) refilter() {
-	s.Comp.filter()
-	if len(s.Comp.Items) == 0 {
-		s.Comp = nil
+	s.comp.filter()
+	if len(s.comp.Items) == 0 {
+		s.comp = nil
 	}
 }
 
@@ -81,12 +81,12 @@ func (c *CompletionPopup) filter() {
 	if c.given {
 		return
 	}
-	b := c.Buf
+	b := c.buf
 	prefix := ""
 	if c.start.Row == b.Cur.Row && c.start.Col <= b.Cur.Col {
 		prefix = string(b.Lines[b.Cur.Row][c.start.Col:b.Cur.Col])
 	}
-	c.Items = filterCompletions(c.Items, c.All, prefix)
+	c.Items = filterCompletions(c.Items, c.all, prefix)
 	c.Sel = clamp(c.Sel, 0, max(0, len(c.Items)-1))
 }
 
@@ -96,18 +96,18 @@ func (c *CompletionPopup) filter() {
 // may have moved the cursor away; such a list is not drawn, and goes at the
 // next key.
 func (s *State) Completing(b *buffer.Buffer) bool {
-	return s.Comp != nil && b != nil && b == s.Comp.Buf && !leftWord(b, s.Comp.start)
+	return s.comp != nil && b != nil && b == s.comp.buf && !leftWord(b, s.comp.start)
 }
 
 // CompletionTyped keeps the open list in step with a typed rune: one that
 // belongs to a word narrows it, any other closes it. taken is false when there
 // is no list left that the rune was for, so that it may open a new one.
 func (s *State) CompletionTyped(r rune) (taken bool) {
-	if s.Comp == nil {
+	if s.comp == nil {
 		return false
 	}
 	if !isIdent(r) {
-		s.Comp = nil
+		s.comp = nil
 		return false
 	}
 	s.refilter()
@@ -117,37 +117,76 @@ func (s *State) CompletionTyped(r rune) (taken bool) {
 // CompletionErased keeps the open list in step with a character taken away
 // before the cursor.
 func (s *State) CompletionErased() {
-	if s.Comp == nil {
+	if s.comp == nil {
 		return
 	}
-	if leftWord(s.Comp.Buf, s.Comp.start) {
-		s.Comp = nil
+	if leftWord(s.comp.buf, s.comp.start) {
+		s.comp = nil
 		return
 	}
 	s.refilter()
 }
 
-// Move moves the selection by d candidates, around the ends.
-func (c *CompletionPopup) Move(d int) { c.Sel = (c.Sel + d + len(c.Items)) % len(c.Items) }
+// CompletionOpen reports whether there is a completion list, also one that is not
+// drawn because the cursor has left its word (Completing).
+func (s *State) CompletionOpen() bool { return s.comp != nil }
 
-// Select selects the candidate i of all of them, if there is one.
-func (c *CompletionPopup) Select(i int) bool {
-	if i < 0 || i >= len(c.Items) {
-		return false
+// Completion is the completion list, nil when there is none.
+func (s *State) Completion() *CompletionPopup { return s.comp }
+
+// CloseCompletion closes the completion list.
+func (s *State) CloseCompletion() { s.comp = nil }
+
+// CompletionKey handles a key while there is a completion list. b is the file shown
+// (nil: none). handled is false when the key goes on to what is under the list, as
+// Esc does.
+func (s *State) CompletionKey(key string, b *buffer.Buffer) (outs []Outcome, handled bool) {
+	switch {
+	case s.comp == nil:
+		return nil, false
+	case !s.Completing(b):
+		// Something other than typing moved the cursor: the list would replace from
+		// where it was opened to the cursor. It goes, and the key goes on.
+		s.comp = nil
+		return nil, false
 	}
-	c.Sel = i
-	return true
+	switch key {
+	case "up", "ctrl+k", "shift+tab":
+		s.comp.move(-1)
+		return nil, true
+	case "down", "ctrl+j":
+		s.comp.move(1)
+		return nil, true
+	case "tab", "enter":
+		return s.AcceptCompletion(), true
+	case "esc":
+		s.comp = nil
+	}
+	return nil, false
 }
+
+// PickCompletion closes the list to insert the candidate i of all of them, if the
+// list can be used on b, the file shown (nil: none), and has one there.
+func (s *State) PickCompletion(i int, b *buffer.Buffer) []Outcome {
+	if !s.Completing(b) || i < 0 || i >= len(s.comp.Items) {
+		return nil
+	}
+	s.comp.Sel = i
+	return s.AcceptCompletion()
+}
+
+// move moves the selection by d candidates, around the ends.
+func (c *CompletionPopup) move(d int) { c.Sel = (c.Sel + d + len(c.Items)) % len(c.Items) }
 
 // AcceptCompletion closes the list to insert the selected candidate.
 func (s *State) AcceptCompletion() []Outcome {
-	c := s.Comp
-	s.Comp = nil
+	c := s.comp
+	s.comp = nil
 	if c == nil || len(c.Items) == 0 {
 		return nil
 	}
 	it := c.Items[c.Sel]
-	b := c.Buf
+	b := c.buf
 	start := c.start
 	text := it.InsertText
 	if text == "" {

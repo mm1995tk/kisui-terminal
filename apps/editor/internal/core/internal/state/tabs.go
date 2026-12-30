@@ -158,7 +158,7 @@ func (a *State) closeTab(t *Tab) []Effect {
 	}
 	a.release(t)
 	a.tabs.Close(t)
-	a.lspUI.Comp = nil
+	a.CloseCompletion()
 	a.editKeys.Mode = editkeys.Normal
 	if a.single {
 		return a.Quit()
@@ -188,7 +188,7 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 	for _, t := range a.tabs.CloseAllBut(keep) {
 		a.release(t)
 	}
-	a.lspUI.Comp = nil
+	a.CloseCompletion()
 	a.editKeys.Mode = editkeys.Normal
 	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
 		a.focus = FocusExplorer

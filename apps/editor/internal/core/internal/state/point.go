@@ -129,7 +129,7 @@ func (a *State) openPointed(p agent.Pointer) (*Tab, msg.Msg) {
 func (a *State) placeAtPoint(t *Tab, p agent.Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
-	a.lspUI.Comp = nil
+	a.CloseCompletion()
 	a.lspUI.Hover.Close()
 	a.lspUI.Hover.StaleMouse() // a hover the pointer asked for and not answered yet is for there too
 	a.lspUI.Sig.Close()

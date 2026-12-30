@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 )
 
@@ -58,30 +57,6 @@ func (a *State) completionTyped(t *Tab, r rune) []Effect {
 	return nil
 }
 
-func (a *State) handleCompletionKey(msg keys.Key) ([]Effect, bool) {
-	if !a.Completing() {
-		// Something other than typing moved the cursor (shj point, the IDE
-		// connection's openFile, ...): the popup would replace from where it was
-		// opened to the cursor. It goes, and the key goes on.
-		a.lspUI.Comp = nil
-		return nil, false
-	}
-	switch msg.String() {
-	case "up", "ctrl+k", "shift+tab":
-		a.lspUI.Comp.Move(-1)
-		return nil, true
-	case "down", "ctrl+j":
-		a.lspUI.Comp.Move(1)
-		return nil, true
-	case "tab", "enter":
-		return a.lspDid(a.lspUI.AcceptCompletion()), true
-	case "esc":
-		a.lspUI.Comp = nil
-		return nil, false
-	}
-	return nil, false
-}
-
 // Completing reports whether the completion list is open and can be used on
 // what is shown.
 func (a *State) Completing() bool { return a.lspUI.Completing(a.shownBuf()) }
@@ -99,4 +74,4 @@ func (a *State) insertCompletion(in lspui.Insert) {
 }
 
 // CloseCompletion closes the completion popup.
-func (a *State) CloseCompletion() { a.lspUI.Comp = nil }
+func (a *State) CloseCompletion() { a.lspUI.CloseCompletion() }

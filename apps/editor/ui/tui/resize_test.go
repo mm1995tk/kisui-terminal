@@ -190,13 +190,9 @@ func TestResizeMouseDrag(t *testing.T) {
 func TestResizeWithCompletionOpen(t *testing.T) {
 	a := resizeApp(t)
 	a.areas.showTerm = true
-	completionPopup := core.CompletionPopup{
-		Buf:   nil,
-		All:   nil,
-		Items: nil,
-		Sel:   0,
-	}
-	inside(a).LspUI.Comp = &completionPopup
+	inside(a).LspUI.Offer(core.NewBuffer(), core.Pos{Row: 0, Col: 0}, []core.CompletionItem{{
+		Label: "a", Detail: "", Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
+	}})
 	panel := a.layout().panelH
 	a.StartResize()
 	a.core.HandleKey(core.Key{

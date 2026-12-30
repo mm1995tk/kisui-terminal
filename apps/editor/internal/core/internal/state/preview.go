@@ -67,7 +67,8 @@ func (a *State) TogglePreview() []Effect {
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.follow = 0, true
-	a.lspUI.Comp, a.lspUI.Hover.Text = nil, "" // popups are anchored to the hidden buffer
+	a.CloseCompletion()
+	a.lspUI.Hover.Close() // popups are anchored to the hidden buffer
 	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode == editkeys.Insert {
 		a.editKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
 	}

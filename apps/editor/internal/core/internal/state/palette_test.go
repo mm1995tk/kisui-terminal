@@ -100,9 +100,9 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		key  keys.Key
 		want int
 	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
-		a.handleCompletionKey(c.key)
-		if a.lspUI.Comp.Sel != c.want {
-			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lspUI.Comp.Sel, c.want)
+		a.lspUI.CompletionKey(c.key.String(), a.shownBuf())
+		if a.lspUI.Completion().Sel != c.want {
+			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lspUI.Completion().Sel, c.want)
 		}
 	}
 }
