@@ -16,9 +16,9 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case trust.Restricted:
-			effs = append(effs, a.ExecCommand("config-reload")...)
+			a.reloadConfig()
 		case trust.Trusted:
-			effs = append(effs, a.useTrusted(o)...)
+			a.useTrusted(o)
 		case trust.OpenPR:
 			effs = append(effs, a.pullDid(a.pulls.OpenWaiting(&a.desk))...)
 		case trust.FetchPR:
@@ -32,15 +32,15 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 
 // useTrusted reads and starts what was left out while the folder was not
 // trusted, and says so.
-func (a *State) useTrusted(t trust.Trusted) []Effect {
+func (a *State) useTrusted(t trust.Trusted) {
 	a.status.Clear()
-	effects := a.ExecCommand("config-reload")
+	a.reloadConfig()
 	// the mistake in the project's settings, if any, stays on the status line
 	reloadMsg, reloadErr := a.status.Msg(), a.status.Bad()
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
 	a.search.SetDefaults(a.cfg.Search)
-	effects = append(effects, a.ExecCommand("lsp-restart")...)
+	a.restartLSP()
 	a.explorer.LoadGitStatus()
 	switch {
 	case t.Err != nil:
@@ -50,7 +50,6 @@ func (a *State) useTrusted(t trust.Trusted) []Effect {
 	default:
 		a.status.Info(msg.T1(dict.Dict.TrustTrusted, t.Dir))
 	}
-	return effects
 }
 
 // configOptions are the options the settings of the folder are read with: in

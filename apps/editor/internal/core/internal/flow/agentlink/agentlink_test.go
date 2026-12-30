@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -206,12 +207,15 @@ func TestCommandsOfAnAgent(t *testing.T) {
 		{line: ":bc!", unsaved: false, command: "bc!", may: false},
 		{line: ":theme", unsaved: false, command: "theme", may: false},
 		{line: ":pr next", unsaved: false, command: "pr next", may: false},
+		{line: ":buffer-close-others", unsaved: true, command: "buffer-close-others", may: true},
+		{line: ":write-quit-all", unsaved: false, command: "write-quit-all", may: false},
+		{line: ":nosuch", unsaved: false, command: "nosuch", may: true},
 		{line: ":symbol x", unsaved: false, command: "symbol x", may: false},
 		{line: " : ", unsaved: false, command: "", may: false},
 	} {
-		command, _, why := Command(c.line, c.unsaved)
-		if command != c.command || why.IsZero() != c.may {
-			t.Errorf("%q (unsaved %v) = %q, refused with %q", c.line, c.unsaved, command, why)
+		command, why := Command(c.line, c.unsaved)
+		if command != excmd.Parse(c.command) || why.IsZero() != c.may {
+			t.Errorf("%q (unsaved %v) = %+v, refused with %q", c.line, c.unsaved, command, why)
 		}
 	}
 }
