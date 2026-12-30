@@ -34,6 +34,14 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
       workspaces: stub({
         currentGws: () => ({ id: "g1" }),
         focus: () => (shown.terminal ? { target: "local", id: "w1" } : null),
+        shownContent: () =>
+          shown.browser
+            ? { kind: "browser", id: "b1" }
+            : shown.db
+              ? { kind: "db", id: "d1" }
+              : shown.terminal
+                ? { kind: "term", target: "local", ws: "w1" }
+                : undefined,
         cannot: (title: string, text: string) =>
           void seen.push(`cannot ${title} / ${text}`),
       }),
@@ -50,14 +58,7 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
         },
       }),
       terminals: stub(),
-      shownPages: stub({
-        pageOf: () =>
-          shown.browser
-            ? { kind: "browser", id: "b1" }
-            : shown.db
-              ? { kind: "db", id: "d1" }
-              : undefined,
-      }),
+      shownPages: stub(),
       apps: stub(),
       workspaceContext: stub(),
       downloads: stub(),

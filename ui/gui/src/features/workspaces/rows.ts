@@ -19,11 +19,9 @@ import type { PageTab } from "../apps/pageTabs.ts";
 import {
   autoName,
   displayName,
-  pageKeys,
   refKey,
   repTerm,
   shownPage,
-  termKey,
   gwsOfTerm,
   type BrowserRef,
   type DbRef,
@@ -442,11 +440,11 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
       active,
       focused,
     });
+    const page = shownPage(g, ctx.views[g.id], (id) => ctx.browser.has(id));
     if (!rep) {
       // ターミナルのタブが無いワークスペース。ブラウザのタブはあるのに 1 つも出せなければ（内蔵ブラウザを無効にしている）、行を出さない
       // （記録は残すので、有効に戻せばまた出る）。タブが 1 つも無い空のワークスペース（#307）は出す
       if (items.length === 0 && g.tabs.length > 0) return [];
-      const shown = shownPage(g, ctx.views[g.id], (id) => ctx.browser.has(id));
       return [
         {
           gws: g.id,
@@ -455,7 +453,7 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
           color: ctx.colorOf(""),
           health: "up",
           band: bandOfTermless(g, focused),
-          tabs: tabs(shown === undefined ? "" : refKey(shown)),
+          tabs: tabs(page ? refKey(page) : ""),
         },
       ];
     }
@@ -467,7 +465,7 @@ export function gwsRows(state: GwsState, ctx: RowContext): Row[] {
         color: ctx.colorOf(rep.target),
         health: ctx.healthOf(rep.target),
         band: bandOf(g, rep, focused, ctx),
-        tabs: tabs(shownKey(rep, ctx.views[g.id], [...made.values()])),
+        tabs: tabs(refKey(page ?? rep)),
       },
     ];
   });
@@ -648,18 +646,6 @@ function dbItem(r: DbRef, ctx: RowContext): TabItem {
     health,
     closable: true,
   };
-}
-
-/** 出しているタブのキー。ページのタブを出している（view）ならそれ、そうでなければ rep のターミナルのタブ。 */
-function shownKey(
-  rep: TermRef,
-  view: string | undefined,
-  items: readonly TabItem[],
-): string {
-  if (view !== undefined)
-    for (const k of pageKeys(view))
-      if (items.some((i) => i.key === k)) return k;
-  return termKey(rep.target, rep.ws);
 }
 
 /**

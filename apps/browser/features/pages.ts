@@ -71,7 +71,7 @@ export function createPages(deps: {
   /** macOS か（URL のクリックの修飾キーを決める） */
   mac: boolean;
   browserTabs: BrowserTabs;
-  shownPages: Pick<ShownPages, "pageOf" | "show">;
+  shownPages: Pick<ShownPages, "show">;
   workspaces: Workspaces;
   /** 設定に書いたマシン（URL のホストに書く名前を決める。machineHost.ts） */
   machines: () => readonly NamedMachine[];
@@ -117,14 +117,13 @@ export function createPages(deps: {
   } = deps.os;
   const { tabs, setTabs } = deps.browserTabs;
   const { shownPages } = deps;
-  const { focus, gws, setGws, currentGws, cannot } = deps.workspaces;
+  const { focus, gws, setGws, currentGws, shownContent, cannot } =
+    deps.workspaces;
   /** 今のワークスペースで出しているブラウザのタブ。ターミナルのタブを出していれば undefined。 */
   const shownBrowserTab = createMemo(() => {
-    const g = currentGws();
-    if (!deps.browser || !g) return undefined;
-    const p = shownPages.pageOf(g);
-    return p?.kind === "browser"
-      ? tabs().tabs.find((t) => t.id === p.id)
+    const r = deps.browser ? shownContent() : undefined;
+    return r?.kind === "browser"
+      ? tabs().tabs.find((t) => t.id === r.id)
       : undefined;
   });
   /**

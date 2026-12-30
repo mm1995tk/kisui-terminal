@@ -282,10 +282,9 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
   });
   /** ワークスペースで出しているページのタブ。ほかのタブを出していれば undefined */
   const shownPage = (): PageTab | undefined => {
-    const g = workspaces.currentGws();
-    const p = g && shownPages.pageOf(g);
-    return p?.kind === "browser"
-      ? pageTabs.list().find((t) => t.id === p.id)
+    const r = workspaces.shownContent();
+    return r?.kind === "browser"
+      ? pageTabs.list().find((t) => t.id === r.id)
       : undefined;
   };
   // ssh 先の `kisui arecord`（Claude Code の /voice）に、このコンピュータのマイクの音を渡す（#717）
@@ -442,18 +441,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
         workspaces.setGws((s) => setMixedTree(s, id, tree)),
       closePage: (ref) => void tabs.closePage(ref),
     });
-  /** 今出しているタブ。ページのタブを出していればそれ、そうでなければフォーカスしているターミナルのタブ */
-  const shownTab = (): TabRef | undefined => {
-    const g = workspaces.currentGws();
-    const f = workspaces.focus();
-    if (!g) return undefined;
-    return (
-      shownPages.pageOf(g) ??
-      g.tabs.find(
-        (r) => r.kind === "term" && r.target === f?.target && r.ws === f.id,
-      )
-    );
-  };
   const detach = ports.detach
     ? createDetach({
         os: ports.detach,
@@ -467,7 +454,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
             .list.flatMap((g) => g.tabs)
             .find((r) => holderOf(r) === label),
         activeIn: (label) => tabRelay?.activeIn(label),
-        shown: shownTab,
+        shown: workspaces.shownContent,
         connected: (r) =>
           r.kind === "browser" ||
           (r.kind !== "empty" &&
@@ -515,7 +502,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     gws: workspaces.gws,
     currentGws: workspaces.currentGws,
     arrival: workspaces.arrival,
-    shown: shownTab,
+    shown: workspaces.shownContent,
     lastTerm: () => {
       const f = workspaces.focus();
       return f ? { target: f.target, ws: f.id } : undefined;
@@ -547,9 +534,9 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
   const shownTerminalTab = ():
     { gid: string; target: string; ws: WorkspaceId } | undefined => {
     const g = workspaces.currentGws();
-    const f = workspaces.focus();
-    return g && f && !shownPages.pageOf(g)
-      ? { gid: g.id, target: f.target, ws: f.id }
+    const r = workspaces.shownContent();
+    return g && r?.kind === "term"
+      ? { gid: g.id, target: r.target, ws: r.ws }
       : undefined;
   };
   const workspaceContext = createWorkspaceContext({

@@ -107,7 +107,7 @@ export function createWorkspaces(deps: {
   sessions: Sessions;
   pageTabs: Omit<PageTabs, "setProxy">;
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "views" | "show" | "drop">;
+  shownPages: Pick<ShownPages, "views" | "contentOf" | "show" | "drop">;
   /** できなかったことを知らせる */
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
@@ -190,6 +190,14 @@ export function createWorkspaces(deps: {
     null,
     { equals: (a, b) => a?.target === b?.target && a?.id === b?.id },
   );
+  /**
+   * 今いるワークスペースで出している中身（キーを向けている Pane の中身）。タブが無ければ undefined。「今出しているのは何か」は、画面もコマンドも
+   * App もこれで決める。focus と違い、ページのタブを出している間は、そのページになる（裏に残っているターミナルのタブではない）
+   */
+  const shownContent = createMemo((): TabRef | undefined => {
+    const g = currentGws();
+    return g && deps.shownPages.contentOf(g);
+  });
   /**
    * 今いる所を最後に決めたのは、人（サイドバー・キー・Dialog・`kisui` コマンド）か、アプリ（起動した直後に、kisui serve のフォーカスや並びの
    * 最初へ入る・一覧が空のマシンにワークスペースを作って入る）か。まだ決めていなければ undefined。決めるたびに新しい値になる。
@@ -967,6 +975,8 @@ export function createWorkspaces(deps: {
     /** いま居る GUI のワークスペースの id（無ければ null）。今いるワークスペースはこれだけで決まる（#307） */
     currentId,
     currentGws,
+    /** 今いるワークスペースで出している中身（タブが無ければ undefined） */
+    shownContent,
     /** ワークスペース gid に入る（term を渡せば、そのターミナルのタブを出す）。kisui serve には、focus が変われば合わせる */
     enter,
     /** 今いる所を最後に決めたのは、人か、アプリか（まだ決めていなければ undefined） */

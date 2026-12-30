@@ -324,19 +324,14 @@ export function moveTabTo(
 }
 
 /**
- * ワークスペース g が今出しているタブの key（refKey）。ページのタブを出していればそれ（shownPage）、
- * そうでなければ最後に使ったターミナルのタブ（repTerm）。タブが無ければ undefined。引数は shownPage と同じ。
+ * ワークスペース g が今出している中身。ページのタブを出していればそれ（shownPage）、そうでなければ最後に使ったターミナルのタブ（repTerm）。
+ * タブが無ければ undefined。引数は shownPage と同じ。種類の違う Pane を並べた Tab では、キーを向けている Pane の中身。
  */
-export function shownTabKey(
+export const shownContent = (
   g: Gws,
   view: string | undefined,
   hasBrowser: (id: string) => boolean,
-): string | undefined {
-  const p = shownPage(g, view, hasBrowser);
-  if (p) return refKey(p);
-  const t = repTerm(g);
-  return t ? termKey(t.target, t.ws) : undefined;
-}
+): TabRef | undefined => shownPage(g, view, hasBrowser) ?? repTerm(g);
 
 /**
  * サイドバーに出ているタブ（タブの操作のコマンドが数える並び。tab.nth・tab.move）。ブラウザのタブのほかは全部。
