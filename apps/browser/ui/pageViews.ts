@@ -26,6 +26,9 @@ import type { BrowserOs } from "../features/os.ts";
 import { isNewTab } from "../features/newTab.ts";
 import type { BrowserTab } from "../features/tabs.ts";
 import {
+  aroundFloat,
+  besideRight,
+  FLOAT_FRAME,
   floatsOver,
   groundPath,
   insidePane,
@@ -55,6 +58,15 @@ interface View {
 const REOPEN_TRIES = 20;
 const REOPEN_WAIT_MS = 50;
 
+/** ページの上に浮かんでいるもの。Floating Pane だけは、中のページと外のページで避け方が違うので、分けて持つ */
+interface Over {
+  others: readonly Bounds[];
+  float: { pane: Bounds | undefined; holdsPage: boolean };
+}
+
+const rectsOf = (selector: string): Bounds[] =>
+  [...document.querySelectorAll(selector)].map(rectOf);
+
 function rectOf(el: Element): Bounds {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -70,8 +82,8 @@ function placeOf(b: Bounds, zoom: number): Placement {
   );
 }
 
-/** ページを隠している理由。covered は、Dialog などを上に出している。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
-export type HiddenBy = "covered" | "low";
+/** ページを隠している理由。covered は、Dialog などを上に出している。under は、中身がページの Floating Pane の下に重なっている。low は、Pane が低くて、URL バーの下にページの入る高さが無い */
+export type HiddenBy = "covered" | "under" | "low";
 
 /** ページ 1 つの、画面に伝える様子。 */
 export interface PageStatus {
@@ -191,7 +203,10 @@ export function createPageViews(props: {
   /** 出しているタブ id のページを置ける四角（枠の中。CSS ピクセル）。枠がまだ無ければ undefined */
   const areaOf = (id: string): Bounds | undefined => {
     const el = areas.get(id);
-    return el && insidePane(rectOf(el));
+    return (
+      el &&
+      besideRight(insidePane(rectOf(el)), rectsOf(OVERLAY_SELECTORS.right))
+    );
   };
 
   /** タブ id の Pane の、上の端に置いたもの（ページの問いの帯）の分だけ、ページの上の端を下げる高さ */
@@ -201,29 +216,59 @@ export function createPageViews(props: {
   }
 
   /**
-   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの floats がページに重なっているか
+   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの over がページに重なっているか
    * （これから重なるもの（data-overlay-hold）があるときも、重なっているものとする）。隠すなら、その理由も返す。
    * 重ねられる OS では、浮かべるものでページを縮めない（重なっているかだけ返す）。
    */
   function bounds(
     id: string,
-    floats: readonly Bounds[],
+    over: Over,
     modal: boolean,
   ): { b: Placement | null; floating: boolean; hiddenBy?: HiddenBy } {
     const areaRect = areaOf(id);
     if (!areaRect) return { b: null, floating: false };
     const top = topOf(id, areaRect);
-    const b = pageBounds(areaRect, native ? [] : floats, modal, top);
+    const around = aroundFloat(areaRect, over.float, inFloat(id), native);
+    const floats = [...over.others, ...around.floats];
+    const b = pageBounds(
+      areaRect,
+      native ? [] : floats,
+      modal || around.under,
+      top,
+    );
+    const hiddenBy = (): HiddenBy => {
+      if (noRoom(areaRect, top)) return "low";
+      return around.under && !modal ? "under" : "covered";
+    };
     return {
       b: b && placeOf(b, props.zoom()),
       floating:
         native && b !== null && (holding() || floatsOver(areaRect, floats)),
-      hiddenBy: b ? undefined : noRoom(areaRect, top) ? "low" : "covered",
+      hiddenBy: b ? undefined : hiddenBy(),
     };
   }
 
-  const floatRects = () =>
-    [...document.querySelectorAll(OVERLAY_SELECTORS.float)].map(rectOf);
+  /** タブ id のページが、Floating Pane の中にあるか */
+  const inFloat = (id: string) => !!areas.get(id)?.closest(FLOAT_FRAME);
+  /** 今、ページの上に浮かんでいるもの */
+  function overNow(): Over {
+    const { float, pane } = OVERLAY_SELECTORS;
+    return {
+      others: rectsOf(`${float}:not(${pane})`),
+      float: {
+        pane: rectsOf(pane)[0],
+        // 新しいタブのページと、開けなかった理由は、画面が描くので、ページとしない
+        holdsPage: untrack(props.shown).some(
+          (t) =>
+            inFloat(t.id) &&
+            !isNewTab(t) &&
+            !t.detached &&
+            !t.loadError &&
+            views.get(t.id)?.state !== "failed",
+        ),
+      },
+    };
+  }
   const holding = () =>
     document.querySelectorAll(OVERLAY_SELECTORS.hold).length > 0;
   const modalOpen = () => document.querySelector("dialog[open]") !== null;
@@ -487,9 +532,7 @@ export function createPageViews(props: {
       const v = views.get(t.id);
       if (v?.state !== "open" || v.proxy === t.proxy?.port) continue;
       untrack(() => {
-        const b = isShown(t.id)
-          ? bounds(t.id, floatRects(), modalOpen()).b
-          : null;
+        const b = isShown(t.id) ? bounds(t.id, overNow(), modalOpen()).b : null;
         inFront.delete(t.id);
         void recreate(t, b);
       });
@@ -557,7 +600,7 @@ export function createPageViews(props: {
   /** 見回りの 1 つ分：タブ tab のページを、枠に合わせて置く。page は置いて見せているか、floating は浮かべるものが重なっているか、hiddenBy は隠している理由。 */
   function place(
     tab: BrowserTab,
-    floats: readonly Bounds[],
+    over: Over,
     modal: boolean,
   ): { page: boolean; floating: boolean; hiddenBy?: HiddenBy } {
     const none = { page: false, floating: false };
@@ -565,7 +608,7 @@ export function createPageViews(props: {
     // Detached Window にあるタブ（#608）は、ページがこの Window に無い。案内だけ出す。
     // 枠がまだ描かれていなければ、次の見回りで置く
     if (isNewTab(tab) || tab.detached || !areas.has(tab.id)) return none;
-    const { b, floating, hiddenBy } = bounds(tab.id, floats, modal);
+    const { b, floating, hiddenBy } = bounds(tab.id, over, modal);
     const hiding = { ...none, hiddenBy };
     const v = views.get(tab.id);
     // 開けなかったタブは、URL を書き換えたら（URL バー）・プロキシを替えたら、作り直す
@@ -618,7 +661,7 @@ export function createPageViews(props: {
       return;
     }
     const undo = preview();
-    const places = opened.map((t) => bounds(t.id, floatRects(), modalOpen()).b);
+    const places = opened.map((t) => bounds(t.id, overNow(), modalOpen()).b);
     undo();
     ahead = true;
     const moves = opened.flatMap((t, i) => {
@@ -652,7 +695,7 @@ export function createPageViews(props: {
         releaseLayer();
         return;
       }
-      const floats = floatRects();
+      const over = overNow();
       const open = modalOpen();
       const modal = modalLingers(open);
       const pages: string[] = [];
@@ -661,7 +704,7 @@ export function createPageViews(props: {
       // 見せ直したページがあると、place が front を忘れるので、先に見ておく
       const uiInFront = front === "ui";
       for (const tab of shown) {
-        const r = place(tab, floats, modal);
+        const r = place(tab, over, modal);
         if (r.page) pages.push(tab.id);
         // ダイアログが閉じたら、ページを見せるのを待つ間に、隠している理由は出さない
         if (r.hiddenBy && (open || !modal || r.hiddenBy === "low"))

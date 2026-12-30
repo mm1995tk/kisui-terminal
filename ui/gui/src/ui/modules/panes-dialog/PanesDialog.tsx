@@ -3,7 +3,6 @@ import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import {
   picksMachine,
   selectedPane,
-  type PaneCell,
   type PaneMapPort,
   type What,
 } from "../../../features/serve-panes/paneMap.ts";
@@ -26,31 +25,12 @@ import {
   panesDialogFooter,
   panesDialogKey,
 } from "./panesDialogKey.ts";
+import { kindLabel, paneName } from "./paneName.ts";
 import styles from "./PanesDialog.module.css";
 
 const DIRECTIONS: readonly Direction[] = ["left", "right", "up", "down"];
 const cellId = (id: string) => `terminal-window-pane-${id}`;
 const pct = (v: number) => `${v * 100}%`;
-
-/** ペインの種類の名前。 */
-function kindLabel({ kind, app }: Pick<PaneCell, "kind" | "app">): string {
-  switch (kind) {
-    case "terminal":
-      return T("termWindow.kind.terminal");
-    case "video":
-      return T("termWindow.kind.video");
-    case "image":
-      return T("termWindow.kind.image");
-    case "pdf":
-      return T("termWindow.kind.pdf");
-    case "app":
-      return T("termWindow.kind.app", { app: app ?? "" });
-    case "browser":
-      return T("termWindow.kind.browser");
-    case "db":
-      return T("termWindow.kind.db");
-  }
-}
 
 /**
  * ペインの Dialog（リーダーの `p`。どの App にキーがあっても同じ。#457・#753）。今のタブのペインを、画面と同じ配置の
@@ -120,10 +100,22 @@ export function PanesDialog(props: {
       splitting: adding() !== undefined,
       kinds: props.panes.beside?.kinds ?? [],
       canLeave: id !== undefined && !!props.panes.beside?.canLeave(id),
+      float: props.panes.floatPane
+        ? c?.floating
+          ? "dock"
+          : cells().length > 1
+            ? "float"
+            : undefined
+        : undefined,
       empty: cells().length === 0,
+      // 浮いているペインは並びに無いので、入れ替えられない
       swappable:
         id !== undefined &&
-        DIRECTIONS.some((d) => props.panes.paneNeighbor(id, d) !== undefined),
+        !c?.floating &&
+        DIRECTIONS.some((d) => {
+          const to = props.panes.paneNeighbor(id, d);
+          return cells().some((x) => x.id === to && !x.floating);
+        }),
       canZoom: props.panes.canZoom(),
       canResize: canResize(),
       detached: !!props.detached,
@@ -220,6 +212,9 @@ export function PanesDialog(props: {
         if (props.panes.beside?.canLeave(id)) {
           if (props.panes.beside.leave(id)) acted = true;
         } else setNote(T("termWindow.note.leave"));
+        break;
+      case "float":
+        if (props.panes.floatPane?.(id)) acted = true;
         break;
       case "close":
         close(id);
@@ -326,6 +321,7 @@ export function PanesDialog(props: {
                 role="option"
                 aria-selected={selected() === c.id ? "true" : "false"}
                 data-hidden={c.hidden ? "" : undefined}
+                data-floating={c.floating ? "" : undefined}
                 style={{
                   left: pct(c.rect.x),
                   top: pct(c.rect.y),
@@ -340,9 +336,7 @@ export function PanesDialog(props: {
                 onDblClick={() => props.onFocusPane(c.id)}
               >
                 <div class={styles.pane}>
-                  <span class={styles.name}>
-                    {c.title ?? c.file ?? kindLabel(c)}
-                  </span>
+                  <span class={styles.name}>{paneName(c)}</span>
                   <Show when={c.title !== undefined || c.file !== undefined}>
                     <span class={styles.kind}>{kindLabel(c)}</span>
                   </Show>
@@ -352,6 +346,9 @@ export function PanesDialog(props: {
                   <span class={styles.marks}>
                     <Show when={c.active}>
                       <Badge kind="active">{T("termWindow.focused")}</Badge>
+                    </Show>
+                    <Show when={c.floating}>
+                      <Badge>{T("termWindow.floating")}</Badge>
                     </Show>
                     <Show when={c.hidden}>
                       <Badge>{T("termWindow.hidden")}</Badge>

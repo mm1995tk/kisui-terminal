@@ -60,16 +60,18 @@ export function AppPane(props: {
   const [bar, setBar] = createSignal<HTMLElement>();
   /** App が、帯の自分の部分を使っているか */
   const [barUsed, setBarUsed] = createSignal(false);
-  /** 上の端に帯を出すか。出すものが無ければ、帯ごと出さない */
+  // 口とペインは、このペインが無くなるまで替わらない
+  const { pane, port, view } = props;
+  /** 上の端に帯を出すか。出すものが無ければ、帯ごと出さない。浮かせている間は、つかむ所が要るので、いつも出す */
   const headed = createMemo(
-    () => !failed() && (props.machine !== undefined || barUsed()),
+    () =>
+      view.float?.() !== undefined ||
+      (!failed() && (props.machine !== undefined || barUsed())),
   );
   createEffect(() => {
     if (!headed()) setBar(undefined);
   });
   const [title, setTitle] = createSignal("");
-  // 口とペインは、このペインが無くなるまで替わらない
-  const { pane, port, view } = props;
   const watched: AppPort = {
     start: (h) =>
       port.start({
@@ -99,6 +101,7 @@ export function AppPane(props: {
       data-active={view.active() ? "" : undefined}
       data-later=""
       data-leaving={view.leaving() ? "" : undefined}
+      data-float={view.float?.() ? "" : undefined}
       role="group"
       aria-label={title() || (pane.app ?? "")}
       tabindex="-1"
@@ -110,7 +113,11 @@ export function AppPane(props: {
       }}
     >
       <Show when={headed()}>
-        <PaneHead machine={props.machine} appRef={setBar} />
+        <PaneHead
+          machine={props.machine}
+          appRef={setBar}
+          float={view.float?.()}
+        />
       </Show>
       <Show
         when={failed()}

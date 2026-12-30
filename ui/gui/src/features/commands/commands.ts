@@ -45,6 +45,7 @@ export type CommandId =
   | "tab.rename"
   | "tab.moveTo"
   | "tab.panes"
+  | "tab.float"
   | "tab.detach"
   | "app.window"
   | "machine.dialog"
@@ -497,6 +498,8 @@ export const LEADER: Node[] = [
       { id: "tab.panes" },
       { shortcut: { mac: "Cmd+Shift+P", other: "Ctrl+Shift+P" } },
     ),
+    // 浮かせた Pane（Floating Pane）を右端に隠す・出す。浮かせる・元の場所に戻すのは、ペインの Dialog の f
+    leaf("f", T("leader.tab.float"), { id: "tab.float" }),
     // 今出しているタブを、別の Window（Detached Window。#606）へ移す。もう Detached Window にあるタブなら、Main Window へ戻す
     // （同じ操作で行き来する。#614。detach の d）。Detached Window でも同じキー（detachedLeader）で、そのタブを Main Window へ戻す
     leaf("d", T("leader.tab.detach"), { id: "tab.detach" }),

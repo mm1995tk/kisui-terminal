@@ -8,6 +8,8 @@ export interface ResizeBarState {
   scope: ResizeScope;
   /** panes：Tab で回れる境目が 2 つ以上あるか */
   canPick: boolean;
+  /** panes：境目ではなく、浮かせた Pane の大きさを変えるか */
+  float: boolean;
   /** panes：Tab で境目を選んだあとか（選ぶまでは = が効かない） */
   picked: boolean;
   /** sidebar：タブの段とその下の欄の境目が出ているか（j k が効くか） */
@@ -37,7 +39,7 @@ export function resizeBarContent(s: ResizeBarState): {
     };
   return {
     title: T("resizeBar.title.panes"),
-    what: T("resizeBar.what.panes"),
+    what: T(s.float ? "resizeBar.what.float" : "resizeBar.what.panes"),
     hints: [
       { keys: ["h", "j", "k", "l"], label: T("resizeBar.keys.move") },
       ...(s.canPick

@@ -265,3 +265,13 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 ### ページを押したとき
 
 ブラウザのページは OS の WebView なので、押すとキーがページに移り、画面には何も届かない。ページに入れたスクリプト（`browser_keys.js`）が、キーが来たことを殻に知らせ、画面がキーを向けている Pane をそのページにする（`browser-focus`）。知らせは、ほかの知らせと同じく nonce で守る。知らせが届く前にキーが画面に戻っていれば、捨てる。
+
+## Pane を 1 つ浮かせる（Floating Pane。#1013）
+
+- 浮くのは Window の中でいつも 1 つ。状態（どの Pane・場所・隠しているか）は `features/workspaces/tabPanes.ts` が持ち、分割の木は書き換えない。画面に出す木は、記録の木からその Pane を外して作る（`ShownTab.tree`。外す前の木は `whole`）ので、戻すと元の場所に戻る。
+- 覚えておくのは Window が開いている間だけ。kisui を起動し直すと、元の並びに戻っている。
+- 出るのは、その Pane のある Tab を出している間だけ。1 つの Pane だけを出している間は、浮かせない。
+- 外した木の Pane border は、B 側の左上の Pane が変わると key も変わるので、動かすときに元の木の key に直す（`panes/float.ts` の `wholeBorder`）。
+- 土台（`PaneGrid`）は、`PaneTab.float` の Pane を並びの上に置き、中身に `PaneView.float` を渡す。ある間、枠は上の端の帯を必ず出す（つかむ所が要るため）。Pane の要素は作り直さない。Tab を切り替えて前の Tab の Pane を残している間と、見せずに描いておく間も渡したままにする（帯が消えると、中のターミナルの行数が変わるため）。
+- 向きのキーでは、並びの右と下の端の先に浮いた Pane があるものとして移る。隠している間は移らない。
+- Detached Window では、浮かせられない。Tab を移すと、並びの元の場所に入った形で出る（Main Window に戻すと、また浮く）。`kisui pane resize`・`kisui pane swap` も、その並びで動かす。

@@ -51,6 +51,7 @@ export function AppFrame(props: {
       style={view.place()}
       hidden={view.hidden()}
       data-active={view.active() ? "" : undefined}
+      data-float={view.float?.() ? "" : undefined}
       data-place={props.kind}
       ref={frame}
       onFocusIn={() => view.onFocus()}
@@ -65,6 +66,7 @@ export function AppFrame(props: {
         proxied={props.proxied}
         hidden={!barUsed()}
         appRef={setBar}
+        float={view.float?.()}
       />
       <div class={styles.body}>
         <Show when={bar()} keyed>

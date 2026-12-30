@@ -27,6 +27,7 @@ function Frame(props: { state: ResizeBarState }): JSX.Element {
 const base: ResizeBarState = {
   scope: "panes",
   canPick: true,
+  float: false,
   picked: false,
   tabsShown: true,
 };

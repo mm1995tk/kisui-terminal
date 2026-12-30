@@ -146,6 +146,8 @@ describe("メインウィンドウの CSS の並び", () => {
       "ui/main-window/content/EmptyWorkspace.module.css",
       // 空のタブの画面（CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/EmptyTab.module.css",
+      // 隠した Floating Pane のつまみ（CSS Modules なので、クラス名はほかと重ならない）
+      "ui/main-window/content/FloatTab.module.css",
       // プロキシのパネル（#409。CSS Modules なので、クラス名はほかと重ならない）
       "ui/main-window/content/proxy/ProxyPanel.module.css",
       "#apps/browser/ui/browser.css",

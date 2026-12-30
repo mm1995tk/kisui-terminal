@@ -30,6 +30,7 @@ export const en = {
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
   "leader.tab.panes": "Panes of this tab",
+  "leader.tab.float": "Hide / show the floating pane",
   "leader.app.window": "Actions for this app",
   "leader.layer.window": "Window",
   "leader.layer.workspace": "Workspace",
@@ -60,6 +61,9 @@ export const en = {
   "cannot.tabPanes.title": "No panes here",
   "cannot.tabPanes.noTab":
     "No tab is shown. Press n after the leader to create one.",
+  "cannot.float.title": "No floating pane",
+  "cannot.float.text":
+    "Press p after the leader, choose a pane, then f to float it.",
   "cannot.pane.none.title": "No panes here",
   "cannot.pane.none.text":
     "This workspace has no terminal tabs, so it has no panes. Open a terminal tab with n in the leader.",
@@ -245,6 +249,7 @@ export const en = {
   "err.download.open": "Could not open {name}",
   "err.download.reveal": "Could not show the folder of {name}",
   "button.close": "Close",
+  "button.hideFloat": "Hide",
   "download.done.title": "Downloaded",
   "download.done.text":
     "{name} ({dir}). {leader} i o to open it, i f to show the folder",
@@ -623,6 +628,7 @@ export const en = {
   "termWindow.kind.db": "DB",
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
+  "termWindow.floating": "floating",
   "termWindow.keys.split": "split",
   "termWindow.keys.leave": "own tab",
   "termWindow.keys.what.terminal": "terminal",
@@ -631,6 +637,8 @@ export const en = {
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
   "termWindow.keys.swap": "swap",
+  "termWindow.keys.float": "float",
+  "termWindow.keys.dock": "dock",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
@@ -662,6 +670,7 @@ export const en = {
   "resizeBar.keys.reset": "reset",
   "resizeBar.keys.exit": "exit",
   "resizeBar.what.panes": "the borders between the panes of this tab",
+  "resizeBar.what.float": "the size of the floating pane",
   "resizeBar.what.sidebar": "the sidebar width and the border below the tabs",
   "termWindow.note.leave":
     "This pane is not next to a different kind of pane, so it cannot be moved out.",
@@ -679,6 +688,7 @@ export const en = {
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
+  "place.termWindow.float": "Float the selected pane / put it back",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":
@@ -921,6 +931,7 @@ export const en = {
     'A workspace cannot be named "{name}": it looks like the id of a workspace (g and 10 letters or digits)',
   "terminal.label": "Terminal",
   "terminal.others": "{n} more hidden ({key} to restore)",
+  "terminal.showFloat": "Show the hidden pane",
   "terminal.offline": "Not connected to {machine}",
   "terminal.detached": "This tab is shown in a Detached Window",
   "terminal.detachedResize":
