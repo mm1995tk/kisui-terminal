@@ -30,7 +30,7 @@ func TestSendContextPreview(t *testing.T) {
 	if inside(a).Agent.Context() != nil {
 		t.Errorf("esc did not close preview")
 	}
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	b.SelectRange(core.Pos{Row: 0, Col: 1}, core.Pos{Row: 1, Col: 2})
 	a.core.SendContext()
 	if inside(a).Agent.Context() == nil || !strings.HasPrefix(inside(a).Agent.Context().Text, "a.txt:1-2\n```\nne\ntw\n```") {

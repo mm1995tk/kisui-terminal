@@ -36,8 +36,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.desk.Diff().On() || a.CurText() == nil || a.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.desk.Diff().On(), a.CurText())
+	if !a.desk.Diff().On() || a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.desk.Diff().On(), a.desk.CurText())
 	}
 }
 
@@ -92,7 +92,7 @@ func TestCtlExec(t *testing.T) {
 	}); r.OK {
 		t.Errorf("empty: %+v", r)
 	}
-	a.CurText().Buf.Dirty = true
+	a.desk.CurText().Buf.Dirty = true
 	for range 2 {
 		if r := ctlCall(a, ctl.Request{
 			Cmd:   "exec",
@@ -136,8 +136,8 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if a.CurText() == nil || a.CurText().Buf.Path != f || a.regions.Focus() != regions.FocusEditor {
-		t.Errorf("cur=%v focus=%v", a.CurText(), a.regions.Focus())
+	if a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("cur=%v focus=%v", a.desk.CurText(), a.regions.Focus())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
@@ -161,7 +161,7 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	a.CurText().Buf.Insert("x")
+	a.desk.CurText().Buf.Insert("x")
 	a.OpenFile(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
 	if r.OK || a.ask.Current() != nil || a.out.ui.(*testFront).exited {

@@ -13,11 +13,11 @@ import (
 func (a *State) StatusOf() shape.Status {
 	var mode, pending string
 	var st style.Style
-	if a.regions.Focus() == regions.FocusEditor && a.CurText() != nil {
+	if a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil {
 		mode, st, pending = shape.ModeStatus(&a.editKeys)
 	}
 	errs, warns := 0, 0
-	if t := a.CurText(); t != nil {
+	if t := a.desk.CurText(); t != nil {
 		errs, warns = shape.CountProblems(a.lang.Diagnostics(t.Buf.Path))
 	}
 	cursor, position, indent, lang := buffer.Pos{Row: 0, Col: 0}, msg.S(""), msg.S(""), msg.S("")

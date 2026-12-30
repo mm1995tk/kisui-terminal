@@ -48,7 +48,7 @@ func gitDiffApp(t *testing.T) (*State, string) {
 
 func TestDiffViewFollowsEdits(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if dv := a.DiffFor(tb); dv.Changed()[1] {
 		t.Fatalf("line c should be unchanged")
 	}
@@ -68,7 +68,7 @@ func openNewFile(t *testing.T, a *State) *desk.DiffView {
 		}
 	}
 	a.OpenChange(a.desk.Diff().File())
-	dv := a.DiffFor(a.CurText())
+	dv := a.DiffFor(a.desk.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -82,11 +82,11 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BasePR
 	*gitdiff.PartsForTest(a.desk.Diff()).Rev = "other"
-	if dv := a.DiffFor(a.CurText()); !dv.Single() || dv.Rev() != "other" {
+	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BaseHead
-	if dv := a.DiffFor(a.CurText()); !dv.Single() {
+	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() {
 		t.Error("view not single after switching back to HEAD")
 	}
 }
@@ -150,14 +150,14 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewFull)
 	if a.desk.DiffFileOf(tb) == nil || a.desk.FullPreview(tb) {
 		t.Fatalf("diffFile %v fullPreview %v", a.desk.DiffFileOf(tb), a.desk.FullPreview(tb))
 	}
 	ver := tb.Buf.Version
 	for _, k := range []string{"i", "Z"} {
-		a.HandleEditKey(a.Cur(), textKey(k))
+		a.HandleEditKey(a.desk.Cur(), textKey(k))
 	}
 	if tb.Buf.Version == ver {
 		t.Fatal("editing was blocked while the diff is visible")
@@ -425,9 +425,9 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 // The band that says HEAD has drifted from its remote takes a row of the body.
 func TestTheBandOfADriftTakesARow(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	body := a.BodyH()
+	body := a.bodyH()
 	*gitdiff.PartsForTest(a.desk.Diff()).Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
-	if got := a.BodyH(); got != body-1 {
+	if got := a.bodyH(); got != body-1 {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}
 }

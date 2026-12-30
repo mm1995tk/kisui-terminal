@@ -58,7 +58,7 @@ func at(t *testing.T, a *State, i, n int, file string, row int) {
 	if a.link.Agent().Tour() == nil || a.link.Agent().Tour().At != i || len(a.link.Agent().Tour().Stops) != n {
 		t.Fatalf("tour = %+v, want stop %d of %d", a.link.Agent().Tour(), i, n)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if tb == nil || tb.Buf.Path != file || tb.Buf.Cur.Row != row {
 		t.Fatalf("stop %d: cur = %v", i, tb)
 	}
@@ -90,10 +90,10 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Errorf("first stop hint = %s", h)
 	}
 	// p on the first stop does nothing (and does not paste)
-	text := a.CurText().Buf.Text()
+	text := a.desk.CurText().Buf.Text()
 	pressKeys(a, "p")
 	at(t, a, 0, 3, fa, 49)
-	if a.CurText().Buf.Text() != text {
+	if a.desk.CurText().Buf.Text() != text {
 		t.Error("p pasted during the tour")
 	}
 	pressKeys(a, "n")
@@ -107,8 +107,8 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Fatalf("Esc: tour=%v point=%+v", a.link.Agent().Tour(), a.link.Agent().Point().Cur())
 	}
 	pressKeys(a, "j") // another key goes on to the editor
-	if a.CurText().Buf.Cur.Row != 3 || a.link.Agent().Tour() == nil {
-		t.Fatalf("j: row %d tour %v", a.CurText().Buf.Cur.Row, a.link.Agent().Tour())
+	if a.desk.CurText().Buf.Cur.Row != 3 || a.link.Agent().Tour() == nil {
+		t.Fatalf("j: row %d tour %v", a.desk.CurText().Buf.Cur.Row, a.link.Agent().Tour())
 	}
 	pressKeys(a, "n")
 	at(t, a, 2, 3, fa, 9)
@@ -125,9 +125,9 @@ func TestTourStepsThroughItsStops(t *testing.T) {
 		t.Fatalf("n on the last stop: tour=%v point=%v", a.link.Agent().Tour(), a.link.Agent().Point().Cur())
 	}
 	// n and p are the editor's again
-	a.CurText().Buf.SetCursor(0, 0, false)
+	a.desk.CurText().Buf.SetCursor(0, 0, false)
 	pressKeys(a, "y", "p")
-	if a.CurText().Buf.Text() == text {
+	if a.desk.CurText().Buf.Text() == text {
 		t.Error("p does not paste after the tour")
 	}
 }
@@ -271,7 +271,7 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "50", Text: ""}, ctl.TourStop{Path: fa, Line: "60", Text: "x"}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if s, e, ok := a.link.Bubble(tb); !ok || s != 49 || e != 49 {
 		t.Fatalf("bubble = %d %d %v", s, e, ok)
 	}
@@ -290,7 +290,7 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 	}
 	// shj point without text still has no bubble
 	pointCall(a, fa, "3", "")
-	if _, _, ok := a.link.Bubble(a.CurText()); ok {
+	if _, _, ok := a.link.Bubble(a.desk.CurText()); ok {
 		t.Error("a pointing without text has a bubble")
 	}
 }
@@ -300,7 +300,7 @@ func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
 func TestFilesAreLockedDuringATour(t *testing.T) {
 	a, fa, fb := tourApp(t)
 	pressKeys(a, "i", "x") // still typing in b.txt when the tour comes
-	typed := a.CurText()
+	typed := a.desk.CurText()
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
@@ -316,7 +316,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode())
 		}
 	}
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	text := b.Text()
 	a.editKeys.Keep("kept")
 	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
@@ -346,7 +346,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if _, err := a.save(); err != nil {
 		t.Fatal(err)
 	}
-	if disk, _ := os.ReadFile(fb); a.CurText() != typed || typed.Dirty() || string(disk) != text {
+	if disk, _ := os.ReadFile(fb); a.desk.CurText() != typed || typed.Dirty() || string(disk) != text {
 		t.Errorf("the change was not saved: %q", disk)
 	}
 

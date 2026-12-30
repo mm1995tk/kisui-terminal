@@ -38,11 +38,11 @@ func TestRenderDiffTextShowsWholeFile(t *testing.T) {
 
 func TestSidebarSplit7to3(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	if got, want := a.core.ExplorerH(), (a.h-3)*7/10; got != want {
+	if got, want := a.core.Facts().ExplorerH, (a.h-3)*7/10; got != want {
 		t.Errorf("explorerH = %d, want %d", got, want)
 	}
 	inside(a).Desk.Diff().Close()
-	if got := a.core.ExplorerH(); got != a.h-1 {
+	if got := a.core.Facts().ExplorerH; got != a.h-1 {
 		t.Errorf("explorerH off = %d", got)
 	}
 }
@@ -123,14 +123,14 @@ func TestChangesListClickAndTab(t *testing.T) {
 			Clicks: 0,
 		}))
 	}
-	h := 1 + a.core.ExplorerH() // below the header and the file tree
-	click(h + 2)                // second file
-	if a.core.CurText() == nil || filepath.Base(a.core.CurText().Buf.Path) != "new.txt" {
-		t.Errorf("second row opened %v", a.core.CurText().Buf.Path)
+	h := 1 + a.core.Facts().ExplorerH // below the header and the file tree
+	click(h + 2)                      // second file
+	if a.core.Facts().Cur.Text() == nil || filepath.Base(a.core.Facts().Cur.Text().Buf.Path) != "new.txt" {
+		t.Errorf("second row opened %v", a.core.Facts().Cur.Text().Buf.Path)
 	}
 	click(h + 1) // first file
-	if filepath.Base(a.core.CurText().Buf.Path) != "a.txt" {
-		t.Errorf("first row opened %v", a.core.CurText().Buf.Path)
+	if filepath.Base(a.core.Facts().Cur.Text().Buf.Path) != "a.txt" {
+		t.Errorf("first row opened %v", a.core.Facts().Cur.Text().Buf.Path)
 	}
 	a.core.SetFocus(core.FocusExplorer)
 	a.core.HandleExplorerKey(core.Key{
@@ -271,7 +271,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	}
 	os.WriteFile(file, []byte(sb.String()), 0o644)
 	gitIn(t, *inside(a).Root, "commit", "-qam", "long")
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Lines = nil
 	for i := range 200 {
 		tb.Buf.Lines = append(tb.Buf.Lines, []rune(fmt.Sprintf("line %d", i)))
@@ -334,7 +334,7 @@ func TestInlineMarksAreDrawn(t *testing.T) {
 
 func TestBarClickOutsideTheBarRows(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	tb.Buf.ScrollRow = 2
@@ -348,13 +348,13 @@ func TestBarClickOutsideTheBarRows(t *testing.T) {
 func TestSidebarSplitDrag(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
-	body := a.core.BodyH()
+	body := a.core.Facts().BodyH
 
-	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != core.ResizeExplorer {
+	if got := a.resizeHit(l, 1, l.top+a.core.Facts().ExplorerH); got != core.ResizeExplorer {
 		t.Fatalf("hit = %v", got)
 	}
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), mouse.Event{
+	a.HandleMouse(a.locate(1, l.top+a.core.Facts().ExplorerH, mouse.Event{
 		Action: mouse.Press,
 		Button: mouse.Left,
 		Region: 0,
@@ -369,30 +369,30 @@ func TestSidebarSplitDrag(t *testing.T) {
 		t.Fatalf("press: focus %v resizing %v", inside(a).Regions.Focus(), a.areas.resizing)
 	}
 	a.dragResize(l, 1, l.top+body/2)
-	if got := a.core.ExplorerH(); got != body/2 {
+	if got := a.core.Facts().ExplorerH; got != body/2 {
 		t.Fatalf("drag to half: %d of %d", got, body)
 	}
 
 	a.dragResize(l, 1, l.top)
-	if got := a.core.ExplorerH(); got != core.MinSideSectionH {
+	if got := a.core.Facts().ExplorerH; got != core.MinSideSectionH {
 		t.Fatalf("tree min: %d", got)
 	}
 	a.dragResize(l, 1, l.top+body)
-	if got := body - a.core.ExplorerH(); got != core.MinSideSectionH {
+	if got := body - a.core.Facts().ExplorerH; got != core.MinSideSectionH {
 		t.Fatalf("changes min: %d", got)
 	}
 
 	a.dragResize(l, 1, l.top+body/2)
-	before := float64(a.core.ExplorerH()) / float64(body)
+	before := float64(a.core.Facts().ExplorerH) / float64(body)
 	a.h += 20
-	if got := float64(a.core.ExplorerH()) / float64(a.core.BodyH()); got < before-0.05 || got > before+0.05 {
+	if got := float64(a.core.Facts().ExplorerH) / float64(a.core.Facts().BodyH); got < before-0.05 || got > before+0.05 {
 		t.Fatalf("ratio %v -> %v", before, got)
 	}
 
 	a.areas.resizing = core.ResizeNone
 	a.StartResize()
 	press(a, "=")
-	if got, want := a.core.ExplorerH(), a.core.BodyH()*7/10; got != want {
+	if got, want := a.core.Facts().ExplorerH, a.core.Facts().BodyH*7/10; got != want {
 		t.Fatalf("reset %d, want %d", got, want)
 	}
 }
@@ -429,7 +429,7 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 			t.Fatalf("%s is not in the changes", name)
 		}
 		a.core.OpenChange(f)
-		return a.core.CurText()
+		return a.core.Facts().Cur.Text()
 	}
 
 	// the cursor is on the first changed line, a few rows below the top
@@ -465,7 +465,7 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 
 func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
@@ -491,7 +491,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 
 func TestDiffPanes(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	inside(a).Desk.Diff().Command("split")
 	dv := a.core.DiffFor(tb)
 	g := a.dvGeom(a.layout())
@@ -542,7 +542,7 @@ func (a *App) renderChanges(w, h int, focused bool) []string {
 		inside(a).Regions.SetFocus(core.FocusChanges)
 	}
 	r := a.room(a.layout())
-	r.SideRows = a.core.ExplorerH() + h
+	r.SideRows = a.core.Facts().ExplorerH + h
 	switch v := a.core.Screen(r).Side.(type) {
 	case core.Tree:
 		return draw.Tree(v, w, h, false)
@@ -625,7 +625,7 @@ func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 // Drawing reads the diff view fit made: it keeps none itself (#284).
 func TestDrawingLeavesDiffView(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	coretest.ForgetDiff(tb)
 	before := a.renderFrameText()
 	if coretest.KeptDiff(tb) != nil {
@@ -651,7 +651,7 @@ func TestPlainEditorScrollBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := mustNew(dir, file)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	l := layout{
 		rightW:  40,
 		editH:   10,
@@ -723,7 +723,7 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		}
 		a := mustNew(dir, file)
 		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-		tb := a.core.CurText()
+		tb := a.core.Facts().Cur.Text()
 		if preview {
 			tb.Preview().Restore(core.PreviewSplit)
 		}
@@ -793,5 +793,5 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 // diffHeader is the header of the diff of the current tab, drawn in the place
 // of the title row.
 func diffHeader(a *App, l layout) string {
-	return a.renderPane(a.core.CurText(), l, true)[0]
+	return a.renderPane(a.core.Facts().Cur.Text(), l, true)[0]
 }

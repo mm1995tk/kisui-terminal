@@ -35,7 +35,7 @@ func (a *State) ctl(r ctl.Request) (agentlink.Answer, []Effect) {
 		if !filepath.IsAbs(r.Path) {
 			return agentlink.CantOpen(r.Path), nil
 		}
-		a.desk.MarkJump(a.Cur())
+		a.desk.MarkJump(a.desk.Cur())
 		if !a.OpenFile(r.Path) {
 			return agentlink.CantOpen(r.Path), nil
 		}

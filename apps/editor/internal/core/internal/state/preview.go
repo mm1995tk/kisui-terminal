@@ -60,7 +60,7 @@ func (a *State) mdShown(t *desk.Tab, w int) markdown.Shown {
 
 // TogglePreview cycles off → beside the buffer → full width → off.
 func (a *State) TogglePreview() []Effect {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
 		a.status.Fail(msg.Err(dict.Dict.PreviewNeedMd))
 		return nil
@@ -78,7 +78,7 @@ func (a *State) TogglePreview() []Effect {
 // first press of the preview key does. It is for the start with --preview: a
 // file that is not Markdown stays as it is, with no message.
 func (a *State) ShowPreview() {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview().Mode() != markdown.PreviewOff {
 		return
 	}
@@ -90,7 +90,7 @@ func (a *State) ShowPreview() {
 // call only does a few map lookups and a stat of each image.
 func (a *State) SyncPreview() []Effect {
 	var images []Effect
-	if t := a.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
+	if t := a.desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		images = a.previewed(a.desk.Previews().SyncImages(t.Buf.Path, t.Preview().Images(t.Buf)))
 	}
 	diagrams := a.previewed(a.desk.Previews().SyncDiagrams(a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
@@ -101,7 +101,7 @@ func (a *State) SyncPreview() []Effect {
 // preview, and in an open review comment or comment editor.
 func (a *State) wantedMermaid() []string {
 	var out []string
-	if t := a.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
+	if t := a.desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		out = t.Preview().Diagrams(t.Buf)
 	}
 	return append(append([]string(nil), out...), a.pulls.Diagrams()...)
@@ -153,10 +153,6 @@ func (a *State) PreviewBarClick(t *desk.Tab, w, h, i int) {
 	}
 	t.Preview().ScrollTo(min(gitdiff.BarTarget(i, rows, p.Viewport.Total), p.Viewport.Total-rows))
 }
-
-// PreviewDragging reports whether the pointer is selecting text in the
-// preview.
-func (a *State) PreviewDragging() bool { return a.desk.Previews().Dragging() }
 
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.

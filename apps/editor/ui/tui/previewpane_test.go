@@ -110,7 +110,7 @@ func TestDrawingLeavesPreviewCache(t *testing.T) {
 	}
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Preview().Restore(core.PreviewSplit)
 	before := a.renderFrameText()
 	if tb.Preview().Width() != 0 {
@@ -210,7 +210,7 @@ func TestWheelScrollsPreviewNotCursor(t *testing.T) {
 
 func TestWheelOverSplitPreview(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("段落\n\n", 60))
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Preview().Restore(core.PreviewSplit)
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
@@ -243,7 +243,7 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	a.ShowSide(false)
 	a.core.SetFocus(core.FocusEditor)
 	inside(a).EditKeys.StartInsert()
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Preview().Restore(core.PreviewSplit)
 	a.Update(tea.WindowSizeMsg{Width: 78, Height: 8})

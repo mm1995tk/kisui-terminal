@@ -82,12 +82,12 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			effs = append(effs, a.editCommand(t, o.What)...)
 		case editkeys.Leaf:
 			effs = append(effs, spaceCommands[o.Name](a)...)
-			t = a.Cur()
+			t = a.desk.Cur()
 		case editkeys.Ex:
 			effs = append(effs, a.ExecCommand(o.Line)...)
 		case editkeys.SpaceKey:
 			effs = append(effs, a.spaceKey(o.Key)...)
-			t = a.Cur()
+			t = a.desk.Cur()
 		case editkeys.Prompt:
 			a.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
@@ -210,17 +210,17 @@ func (a *State) BufferPicker() []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
-		a.desk.MarkJump(a.Cur())
+		a.desk.MarkJump(a.desk.Cur())
 		a.deskDid(a.desk.ShowHere(tabs[i]))
 		return a.SetFocus(regions.FocusEditor)
 	})
 }
 
-// WantKeyReleases reports whether Ctrl+D / Ctrl+U would scroll now: the Helix
+// wantsReleases reports whether Ctrl+D / Ctrl+U would scroll now: the Helix
 // normal or select mode in the editor, with nothing open on top (the comment
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
-func (a *State) WantKeyReleases() bool {
-	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
+func (a *State) wantsReleases() bool {
+	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil &&
 		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.link.Proposals().Len() == 0 && a.link.Agent().Context() == nil && !a.review().Composing()
 }

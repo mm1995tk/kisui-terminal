@@ -30,9 +30,6 @@ func NewSingle(p Port, file string, b Build) (*State, error) {
 	return a, nil
 }
 
-// SingleFile reports whether this is the single file editor.
-func (a *State) SingleFile() bool { return a.single }
-
 // singleBlocked reports whether key opens something single-file mode does not
 // have: the terminal.
 func singleBlocked(key string) bool { return key == "ctrl+`" }

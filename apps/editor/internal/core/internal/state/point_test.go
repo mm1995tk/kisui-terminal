@@ -80,7 +80,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if tb == nil || tb.Buf.Path != f || tb.Buf.Cur.Row != 49 || tb.Buf.Cur.Col != 0 {
 		t.Fatalf("cur = %v", tb)
 	}
@@ -169,19 +169,19 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.link.Agent().Point().Cur() == nil || a.link.Agent().Point().Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.link.Agent().Point().Cur(), a.CurText().Buf.Cur.Row)
+	if a.link.Agent().Point().Cur() == nil || a.link.Agent().Point().Cur().Bubble || a.desk.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.link.Agent().Point().Cur(), a.desk.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
-	if _, _, ok := a.link.Bubble(a.CurText()); ok {
+	if _, _, ok := a.link.Bubble(a.desk.CurText()); ok {
 		t.Error("a bubble without text")
 	}
 	fade, _ := fadeTimer(effs)
 	// The fade of an older pointing does not end a newer one.
 	pointCall(a, f, "6", "")
 	a.Update(fade)
-	if _, _, ok := a.link.Lit(a.CurText()); !ok {
+	if _, _, ok := a.link.Lit(a.desk.CurText()); !ok {
 		t.Error("an old fade put out the new light")
 	}
 }
@@ -218,7 +218,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffFor(tb) == nil {
 		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
@@ -250,12 +250,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Preview().Restore(markdown.PreviewFull)
+	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Preview().Mode() != markdown.PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview().Mode())
+	if a.desk.CurText().Preview().Mode() != markdown.PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.desk.CurText().Preview().Mode())
 	}
 }
 
@@ -265,7 +265,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	a.editKeys.StartInsert()
 	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
@@ -320,15 +320,15 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	if r, _ := pointCall(a, file, "15", "x"); !r.OK {
 		t.Fatalf("point at a line of HEAD: %+v", r)
 	}
-	if a.Cur().Buf.Cur.Row != 14 || !a.Cur().Buf.ReadOnly {
-		t.Errorf("cursor row = %d, HEAD view = %v", a.Cur().Buf.Cur.Row, a.Cur().Buf.ReadOnly)
+	if a.desk.Cur().Buf.Cur.Row != 14 || !a.desk.Cur().Buf.ReadOnly {
+		t.Errorf("cursor row = %d, HEAD view = %v", a.desk.Cur().Buf.Cur.Row, a.desk.Cur().Buf.ReadOnly)
 	}
 	// HEAD ends with a newline: 20 lines and the empty 21st.
 	if r, _ := pointCall(a, file, "22", "x"); r.OK {
 		t.Error("a line past HEAD's end was taken")
 	}
-	if a.Cur().Buf.Cur.Row != 14 {
-		t.Errorf("cursor row = %d", a.Cur().Buf.Cur.Row)
+	if a.desk.Cur().Buf.Cur.Row != 14 {
+		t.Errorf("cursor row = %d", a.desk.Cur().Buf.Cur.Row)
 	}
 }
 
@@ -338,7 +338,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
@@ -371,7 +371,7 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.regions.SetFocus(regions.FocusEditor)
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.SetCursor(0, 5, false) // j/k keep column 5
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -402,7 +402,7 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 	if r, _ := pointCall(a, real, "5", "x"); !r.OK {
 		t.Fatalf("point at the real path of a file open through a link: %+v", r)
 	}
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if len(a.desk.All()) != 1 || tb.Buf.Cur.Row != 4 {
 		t.Errorf("tabs=%d row=%d", len(a.desk.All()), tb.Buf.Cur.Row)
 	}
@@ -418,7 +418,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.regions.SetFocus(regions.FocusEditor)
-	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: *lspui.HoverPartsForTest(a.lang.Popups()).Seq}
+	mouseHover := lspui.MouseHover{Buf: a.desk.CurText().Buf, Seq: *lspui.HoverPartsForTest(a.lang.Popups()).Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)

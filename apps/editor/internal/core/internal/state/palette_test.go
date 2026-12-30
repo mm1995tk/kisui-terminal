@@ -93,7 +93,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	a.OpenFile(f)
 	a.editKeys.StartInsert()
 	a.HandleEvent(LSPReply{Reply: language.Completion{
-		Buf:   a.CurText().Buf,
+		Buf:   a.desk.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: make([]lspdata.CompletionItem, 3),
 	}})
@@ -146,13 +146,13 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 
 	a.pal.Show(a.root, "")
 	enter("a.txt")
-	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
+	if tb := a.desk.CurText(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
 		t.Fatalf("the file is not shown: %v, focus %v", tb, a.regions.Focus())
 	}
 
 	a.pal.Show(a.root, "")
 	enter(":3")
-	if got := a.CurText().Buf.Cur.Row; got != 2 {
+	if got := a.desk.CurText().Buf.Cur.Row; got != 2 {
 		t.Errorf("row %d after :3, want 2", got)
 	}
 
@@ -202,7 +202,7 @@ func TestQuickOpenAtALine(t *testing.T) {
 		a.pal.Show(dir, "")
 		a.paletteInput(keys.Paste{Content: c.typed})
 		a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
-		if tb := a.CurText(); tb == nil || tb.Buf.Cur != c.want {
+		if tb := a.desk.CurText(); tb == nil || tb.Buf.Cur != c.want {
 			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
 		}
 	}
@@ -221,7 +221,7 @@ func TestQuickOpenKeepsTheColumn(t *testing.T) {
 	a.pal.Show(dir, "")
 	a.paletteInput(keys.Paste{Content: "a.txt:2:4"})
 	a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.MoveCursor(buffer.Down, false)
 	if want := (buffer.Pos{Row: 2, Col: 6}); b.Cur != want {
 		t.Errorf("after moving down: %v, want %v", b.Cur, want)

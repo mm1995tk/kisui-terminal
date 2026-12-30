@@ -401,7 +401,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceSymbols,
 				cmd:   "symbol_picker",
 				when:  textTab | notSingle,
-				run:   func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.Cur())) },
+				run:   func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -449,7 +449,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceSignature,
 				ex:    "signature",
 				when:  textTab,
-				run:   func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.CurText())) },
+				run:   func(a *State) []Effect { return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText())) },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -481,7 +481,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksNext,
 				cmd:   "goto_next_mark",
 				when:  notSingle,
-				run:   func(a *State) []Effect { return a.stepMark(a.CurText(), 1) },
+				run:   func(a *State) []Effect { return a.stepMark(a.desk.CurText(), 1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -493,7 +493,7 @@ func buildSpaceTree() []keyNode {
 				label: dict.Dict.SpaceMarksPrev,
 				cmd:   "goto_prev_mark",
 				when:  notSingle,
-				run:   func(a *State) []Effect { return a.stepMark(a.CurText(), -1) },
+				run:   func(a *State) []Effect { return a.stepMark(a.desk.CurText(), -1) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -977,7 +977,7 @@ func (a *State) usable(n *keyNode) bool {
 	if a.single && w&notSingle != 0 || a.embedded != nil && w&inField == 0 {
 		return false
 	}
-	t := a.Cur()
+	t := a.desk.Cur()
 	if w&textTab != 0 && (t == nil || t.Kind() != desk.TabText) {
 		return false
 	}
@@ -1072,7 +1072,7 @@ func (a *State) SpaceMenu() (title msg.Msg, items []shape.KeyItem, ok bool) {
 func (a *State) spaceTreeFocus() []Effect {
 	a.SetSide(true)
 	// The tree opens on the file being edited, also after its cursor went elsewhere.
-	if t := a.Cur(); t != nil && t.Path() != "" {
+	if t := a.desk.Cur(); t != nil && t.Path() != "" {
 		a.reveal(t.Path())
 	}
 	return a.SetFocus(regions.FocusExplorer)

@@ -57,11 +57,11 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	cases := map[string][]string{
 		"hover": badPopup(t, core.PopupHover, func(a *App) { *coretest.HoverParts(inside(a).LspUI).Text = bad }),
 		"point bubble": badPopup(t, core.PopupPoint, func(a *App) {
-			point(t, a, a.core.CurText().Path(), "1", bad)
+			point(t, a, a.core.Facts().Cur.Text().Path(), "1", bad)
 		}),
 		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
 			inside(a).EditKeys.StartInsert()
-			b := a.core.CurText().Buf
+			b := a.core.Facts().Cur.Text().Buf
 			a.core.HandleEvent(coretest.Completed(b, b.Cur, []core.CompletionItem{{
 				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 			}}))
@@ -77,7 +77,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			inside(a).Review.Compose(core.MsgS(bad), "", nil, nil)
 		}),
 		"proposal": badPopup(t, core.PopupProposal, func(a *App) {
-			inside(a).Proposals.Add("x", a.core.CurText().Path(), "foo\n", bad+"\n")
+			inside(a).Proposals.Add("x", a.core.Facts().Cur.Text().Path(), "foo\n", bad+"\n")
 		}),
 		"compare bar":   {draw.Bar(prDiff(t, pr).Head[0], 300)},
 		"changes error": draw.Tree(prDiff(t, pr).Side.(core.Split).Second.(core.Tree), 60, 2, false),

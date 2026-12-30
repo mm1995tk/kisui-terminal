@@ -262,12 +262,12 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
 	a.areas.showTerm = true
-	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
+	if a.render(); !a.core.Facts().Cur.Split || a.core.Facts().Of(a.core.Facts().Cur.Text()).Diff == nil {
 		t.Skip("split is not shown")
 	}
 	l := a.layout()
 	w := a.dvGeom(l).RightW + a.dvGeom(l).LeftW + 1
-	side, panel, left, tree := l.sideW, l.panelH, a.diffLeftWidth(w), a.core.ExplorerH()
+	side, panel, left, tree := l.sideW, l.panelH, a.diffLeftWidth(w), a.core.Facts().ExplorerH
 
 	// the editor: ← → move the │ of the split diff, ↑ ↓ the terminal
 	inside(a).Regions.SetFocus(core.FocusEditor)
@@ -293,11 +293,11 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	if got := a.layout().sideW; got != side+resizeStep {
 		t.Fatalf("side %d -> %d", side, got)
 	}
-	if got := a.core.ExplorerH(); got != tree-resizeStep {
+	if got := a.core.Facts().ExplorerH; got != tree-resizeStep {
 		t.Fatalf("tree %d -> %d", tree, got)
 	}
 	press(a, "down")
-	if got := a.core.ExplorerH(); got != tree {
+	if got := a.core.Facts().ExplorerH; got != tree {
 		t.Fatalf("tree back %d -> %d", tree, got)
 	}
 
@@ -314,7 +314,7 @@ func TestResizeKeysWideScreen(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
 	a.Update(tea.WindowSizeMsg{Width: 300, Height: 300})
-	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
+	if a.render(); !a.core.Facts().Cur.Split || a.core.Facts().Of(a.core.Facts().Cur.Text()).Diff == nil {
 		t.Skip("split is not shown")
 	}
 	inside(a).Regions.SetFocus(core.FocusEditor)
@@ -328,9 +328,9 @@ func TestResizeKeysWideScreen(t *testing.T) {
 	}
 	inside(a).Regions.SetFocus(core.FocusChanges)
 	for _, k := range []string{"j", "k"} {
-		before := a.core.ExplorerH()
+		before := a.core.Facts().ExplorerH
 		press(a, k)
-		if got := a.core.ExplorerH(); got == before {
+		if got := a.core.Facts().ExplorerH; got == before {
 			t.Fatalf("%s: tree stays %d", k, got)
 		}
 	}
@@ -353,11 +353,11 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	}
 
 	// the Markdown preview: its left edge
-	a.core.CurText().Preview().Restore(core.PreviewSplit)
+	a.core.Facts().Cur.Text().Preview().Restore(core.PreviewSplit)
 	l := a.layout()
-	edit := a.editW(a.core.CurText(), l)
+	edit := a.editW(a.core.Facts().Cur.Text(), l)
 	press(a, "l")
-	if got := a.editW(a.core.CurText(), a.layout()); got <= edit {
+	if got := a.editW(a.core.Facts().Cur.Text(), a.layout()); got <= edit {
 		t.Fatalf("editor %d -> %d", edit, got)
 	}
 }

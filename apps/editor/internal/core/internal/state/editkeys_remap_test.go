@@ -21,7 +21,7 @@ func TestEditKeysRemap(t *testing.T) {
 	if !a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, "h")
 	if b.Cur.Col != 1 {
 		t.Fatalf("h should move right, col = %d", b.Cur.Col)
@@ -43,7 +43,7 @@ func TestEditKeysRemap(t *testing.T) {
 
 func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
 	if a.editKeys.Mode() != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
@@ -68,8 +68,8 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a.loadKeymap()
 	a.desk.Stay()
 	pressKeys(a, "\\")
-	if !a.desk.Follows() || a.CurText().Buf.Cur.Row != 1 {
-		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.desk.Follows(), a.CurText().Buf.Cur.Row)
+	if !a.desk.Follows() || a.desk.CurText().Buf.Cur.Row != 1 {
+		t.Fatalf("\\ bound to a movement: follow=%v row=%d", a.desk.Follows(), a.desk.CurText().Buf.Cur.Row)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	a.CurText().Preview().Restore(markdown.PreviewFull)
+	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	a.Update(altKey("r"))
 	if a.pal.Open() {
 		t.Fatal("rename_symbol should not run over the full preview")

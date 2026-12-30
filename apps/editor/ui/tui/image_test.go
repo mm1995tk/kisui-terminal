@@ -65,11 +65,11 @@ func TestImageViewOfAFile(t *testing.T) {
 	path := filepath.Join(dir, "page.png")
 	writePNG(t, path, 4, 4)
 	a := mustNew(dir, path)
-	v := a.core.Cur().Image()
+	v := a.core.Facts().Cur.Tab.Image()
 	if v == nil || v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(a.drawLines(a.core.Cur(), 10, 5)); got != 5 {
+	if got := len(a.drawLines(a.core.Facts().Cur.Tab, 10, 5)); got != 5 {
 		t.Fatalf("render lines = %d", got)
 	}
 }

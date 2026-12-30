@@ -82,7 +82,7 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	inside(a).Cfg.Editor.IndentGuides = true
 
 	inside(a).Desk.Diff().Command("split")
@@ -143,7 +143,7 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 
 	// the added line of a diff draws its guide in that color
 	a, _ := gitDiffApp(t)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
 	dv := a.core.DiffFor(tb)
 	inside(a).Cfg.Editor.IndentGuides = true
@@ -220,7 +220,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	inside(a).Desk.Diff().Command("unified")
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
-	tb := a.core.CurText()
+	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
 	inside(a).Cfg.Editor.IndentGuides = true
 	lines := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))[0].Lines

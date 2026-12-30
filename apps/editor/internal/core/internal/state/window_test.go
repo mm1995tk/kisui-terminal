@@ -38,7 +38,7 @@ func TestSplitCloseFileCollapses(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.desk.IsSplit() || a.Cur() == nil || a.Cur().Path() != a.desk.All()[0].Path() || ps == nil {
-		t.Fatalf("split=%v cur=%v", a.desk.IsSplit(), a.Cur())
+	if a.desk.IsSplit() || a.desk.Cur() == nil || a.desk.Cur().Path() != a.desk.All()[0].Path() || ps == nil {
+		t.Fatalf("split=%v cur=%v", a.desk.IsSplit(), a.desk.Cur())
 	}
 }

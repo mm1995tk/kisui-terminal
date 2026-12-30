@@ -26,19 +26,8 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // otherwise the middle of the editor area (the first screen without a file, a
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
-	switch {
-	case a.core.Focus() == core.FocusExplorer && a.core.Layout().SideShown:
-		if row, depth, ok := a.core.TreeCursor(a.core.ExplorerH() - 1); ok {
-			// The first row of the sidebar is its title.
-			return sideRowX(depth, l), l.top + 1 + row, true
-		}
-	case a.core.Focus() == core.FocusChanges && a.core.Layout().SideShown && a.core.DiffOn():
-		off := a.core.ExplorerH()
-		for i, r := range a.core.ChangesOf(l.bodyH - off).Rows {
-			if r.Selected {
-				return sideRowX(r.Depth, l), l.top + off + 1 + i, true
-			}
-		}
+	if row, depth, ok := a.core.SideCursor(); ok {
+		return sideRowX(depth, l), l.top + row, true
 	}
 	if l.fullW <= 0 || a.w <= 0 || a.h <= 1 {
 		return 0, 0, false
@@ -50,20 +39,21 @@ func (a *App) restPos(l layout) (x, y int, ok bool) {
 
 // caretPos is the screen cell where typed text goes, if any.
 func (a *App) caretPos(l layout) (x, y int, ok bool) {
-	switch {
-	case a.core.Composing():
-		return a.composerCaret(l)
-	case a.core.CmdlineOpen():
-		x = a.core.CmdlineCaretCols()
-		return min(x, a.w-1), a.h - 1, true
-	case a.core.SearchOpen():
-		return a.core.SearchCaret()
-	case a.core.PaletteOpen():
-		pw := a.core.PaletteWidth()
-		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
-	case a.core.FindOpen():
-		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
-	case a.core.Focus() == core.FocusTerminal && a.areas.showTerm:
+	switch at := a.core.Typing(); at.In {
+	case core.TypingComposer:
+		return a.composerCaret(at, l)
+	case core.TypingCmdline:
+		return min(at.Col, a.w-1), a.h - 1, true
+	case core.TypingSearch:
+		return at.Col, at.Row, at.Shown
+	case core.TypingPalette:
+		return (a.w-at.Width)/2 + at.Col, 2, true
+	case core.TypingFind:
+		return l.rightX + at.Col, l.editY - 1, true
+	case core.TypingTerminal:
+		if !a.areas.showTerm {
+			break
+		}
 		cx, cy, ok := a.term.Cursor()
 		if !ok {
 			return 0, 0, false
@@ -71,13 +61,12 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 		// The panel's first two rows are its border and tab bar.
 		x, y = l.fullX+cx, l.panelY+2+cy
 		return x, y, x < a.w && y < l.statusY
-	case a.core.Focus() == core.FocusEditor:
-		t := a.core.CurText()
-		if t == nil || a.core.FullPreview(t) {
-			return 0, 0, false
-		}
+	case core.TypingText:
+		t := a.core.Facts().Cur.Tab
 		x, y = a.cursorScreen(t, l)
 		return x, y, a.cursorShown(t, l, x, y)
+	case core.TypingNowhere:
+		// handled after the switch
 	}
 	return 0, 0, false
 }

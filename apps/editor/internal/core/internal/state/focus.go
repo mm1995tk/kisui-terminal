@@ -13,9 +13,9 @@ func (a *State) SetFocus(f regions.Focus) []Effect {
 	return nil
 }
 
-// FocusIn reports whether region f has the keys: it is the focused one and no
+// focusIn reports whether region f has the keys: it is the focused one and no
 // floating window (palette, project search) is over it.
-func (a *State) FocusIn(f regions.Focus) bool { return a.regions.Focus() == f && !a.overlayOpen() }
+func (a *State) focusIn(f regions.Focus) bool { return a.regions.Focus() == f && !a.overlayOpen() }
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.

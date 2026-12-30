@@ -145,10 +145,10 @@ func newSession(host Host) *Session {
 // start takes the core, and starts what runs beside it all the time.
 func (s *Session) start(c *core.State) {
 	s.core = c
-	if c.SingleFile() {
+	if c.Facts().Single {
 		s.layout.SideShown = false
 	}
-	if c.IsField() {
+	if c.Facts().Field {
 		s.took(0)
 	}
 	s.pushLayout()
@@ -157,12 +157,7 @@ func (s *Session) start(c *core.State) {
 	if s.host.Left != nil {
 		s.apply(func() []core.Effect { return c.Resume(s.host.Left) })
 	}
-	if !c.IsField() {
-		s.run([]core.Effect{core.WatchTimer()})
-	}
-	if !c.SingleFile() {
-		s.run([]core.Effect{core.WaitLSP{From: c.LspEvents()}})
-	}
+	s.run(c.Begin())
 }
 
 // loop runs the session until in ends or the core leaves. A frame is made only

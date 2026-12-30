@@ -186,7 +186,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	case regions.FocusEditor, regions.FocusTerminal:
 		// the editor's keys, after the switch
 	}
-	t := a.Cur()
+	t := a.desk.Cur()
 	if t == nil {
 		// The first screen: its keys are those of the Space tree.
 		if a.editKeys.InSpaceTree() {

@@ -135,7 +135,7 @@ func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || a.desk.Diff().Head() != gitOut(t, a.root, "rev-parse", "HEAD") {
 		t.Errorf("the pull request is shown: %v, compared with %s", a.desk.Diff().PrShown(), a.desk.Diff().Head())
 	}
-	if disk, _ := os.ReadFile(file); a.CurText().Buf.Text() != string(disk) {
+	if disk, _ := os.ReadFile(file); a.desk.CurText().Buf.Text() != string(disk) {
 		t.Error("the open file is not the one of the new branch")
 	}
 }

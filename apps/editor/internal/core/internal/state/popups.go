@@ -89,7 +89,7 @@ func (a *State) CursorAt(t *desk.Tab) view.AtText {
 
 // pointPopup is the bubble of the pointing, under the lines it points at.
 func (a *State) pointPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	rows := a.link.BubbleRows(&a.desk, a.regions.Sizes(), t)
 	if rows == 0 {
 		return p, false

@@ -92,7 +92,7 @@ func (s *Session) handle(m schema.Request) {
 	case "terminalFailed":
 		s.apply(func() []core.Effect { s.core.Fail(errors.New(m.Error)); return nil })
 	case "fieldStart", "fieldSet", "fieldPick", "fieldOffer":
-		if s.core.IsField() {
+		if s.core.Facts().Field {
 			s.apply(func() []core.Effect { return s.forField(m) })
 		}
 	case "close":
@@ -109,7 +109,8 @@ func (s *Session) askedInWindow(on bool) {
 
 // keysInSide reports whether the keys go to the side.
 func (s *Session) keysInSide() bool {
-	return s.core.Focus() == core.FocusExplorer || s.core.Focus() == core.FocusChanges
+	f := s.core.Facts()
+	return f.Focus == core.FocusExplorer || f.Focus == core.FocusChanges
 }
 
 // keepKeysInSight takes the keys out of a side that the window does not show, and
@@ -166,7 +167,7 @@ func keyOf(p schema.KeyPress) (k core.Key, ok bool) {
 // covered reports whether a popup that owns the pointer is open. A press is outside
 // it, as every press here is.
 func (s *Session) covered(press bool) bool {
-	if s.core.PointerOwner() == "" {
+	if s.core.Facts().PointerOwner == "" {
 		return false
 	}
 	s.core.PointOwner(core.PointerAct{Press: press, Release: false, Left: press, Wheel: 0}, false)
@@ -194,7 +195,7 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 		}
 		return effs
 	case "rest":
-		if t := s.texts[m.Key]; t != nil && !t.preview && t.tab == c.Cur() && !s.covered(false) {
+		if t := s.texts[m.Key]; t != nil && !t.preview && t.tab == c.Facts().Cur.Tab && !s.covered(false) {
 			return c.RestOnText(t.base, m.Row, m.Col)
 		}
 	case "leave":
@@ -230,11 +231,11 @@ func (s *Session) press(m schema.Request) []core.Effect {
 		return nil
 	}
 	var effs []core.Effect
-	if s.split && t.side != c.PaneSide() {
+	if s.split && t.side != c.Facts().Side {
 		effs = c.FocusPane(t.side)
 		s.measure() // the core has the widths of the pane that had the keys
 	}
-	if t.tab != c.Cur() || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
+	if t.tab != c.Facts().Cur.Tab || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
 		return effs
 	}
 	defer c.KeepScroll() // what is pressed is in view: the window does not scroll for it
@@ -256,7 +257,7 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 	switch {
 	case s.drag.name != "":
 		return c.DragHover(hoverPt(m), m.T == "release")
-	case t == nil || t.tab != c.Cur():
+	case t == nil || t.tab != c.Facts().Cur.Tab:
 	case t.preview:
 		return c.DragPreview(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
 	case m.T == "drag":

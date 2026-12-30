@@ -22,7 +22,7 @@ func TestMatchesAtTheEndOfALongLineAreDrawnQuickly(t *testing.T) {
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("a frame took %v", took)
 	}
-	if b := a.core.CurText().Buf; b.Cur.Col != n || b.ScrollCol < n/2 {
+	if b := a.core.Facts().Cur.Text().Buf; b.Cur.Col != n || b.ScrollCol < n/2 {
 		t.Errorf("the cursor is at %d, scrolled to %d", b.Cur.Col, b.ScrollCol)
 	}
 }

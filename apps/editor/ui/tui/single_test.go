@@ -113,7 +113,7 @@ func TestSingleQuitAndClose(t *testing.T) {
 	if isQuit(a.effectCmd(a.core.ExecCommand("q")...)) {
 		t.Fatal(":q quit with unsaved changes")
 	}
-	if isQuit(a.effectCmd(a.core.HandleKey(textKey("n"))...)) || a.core.CurText() == nil {
+	if isQuit(a.effectCmd(a.core.HandleKey(textKey("n"))...)) || a.core.Facts().Cur.Text() == nil {
 		t.Fatal("n quit")
 	}
 	a.core.CloseTab(false)

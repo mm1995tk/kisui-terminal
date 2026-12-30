@@ -77,7 +77,7 @@ func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.MarkListTitle), items, func(i int) []Effect {
-		return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.Cur(), ms[i]))
+		return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), ms[i]))
 	})
 }
 
@@ -105,7 +105,7 @@ func (a *State) stepTour(by int) []Effect {
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find box closed.
 func (a *State) tourHasKeys() bool {
-	return a.link.Agent().Tour() != nil && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
+	return a.link.Agent().Tour() != nil && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil &&
 		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 

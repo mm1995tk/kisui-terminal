@@ -103,7 +103,7 @@ const nasty = "あ\x1b[31m\x07b"
 // some.
 func openers() map[view.PopupName]func(a *State) {
 	complete := func(a *State) {
-		b := a.CurText().Buf
+		b := a.desk.CurText().Buf
 		b.Cur = buffer.Pos{Row: 0, Col: 3}
 		items := []lspdata.CompletionItem{}
 		for _, l := range []string{"one", "one" + nasty} {
@@ -114,9 +114,9 @@ func openers() map[view.PopupName]func(a *State) {
 		a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.find.Input().SetValue("tw") },
+		view.PopupFind: func(a *State) { a.OpenFind(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
 		view.PopupPoint: func(a *State) {
-			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
+			if r, _ := pointCall(a, a.desk.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
 			}
 		},
@@ -126,7 +126,7 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
-			a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.CurText().Buf, false), Help: &help}})
+			a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 		},
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
@@ -143,7 +143,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
 		},
 		view.PopupProposal: func(a *State) {
-			a.link.Proposals().Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
+			a.link.Proposals().Add("x", a.desk.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
 		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
@@ -168,7 +168,7 @@ func openers() map[view.PopupName]func(a *State) {
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,
 			}
-			a.ShowCard(&thread, a.CurText().Path(), false)
+			a.ShowCard(&thread, a.desk.CurText().Path(), false)
 		},
 	}
 }
@@ -256,7 +256,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	a := popupCore(t)
 	open := openers()
 	open[view.PopupSignature](a)
-	cur := a.CursorAt(a.CurText())
+	cur := a.CursorAt(a.desk.CurText())
 	cur.Above = true
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
@@ -278,7 +278,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 func TestSignaturePopupMarksTheParameter(t *testing.T) {
 	a := popupCore(t)
 	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.CurText().Buf, false), Help: &help}})
+	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
 	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
@@ -296,7 +296,7 @@ func TestHoverPopup(t *testing.T) {
 	*lspui.HoverPartsForTest(a.lang.Popups()).At = &pos
 	p := popupNamed(t, a, view.PopupHover)
 	text := popupText(t, p)
-	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
+	if p.At != (view.AtText{ID: a.desk.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
 		t.Errorf("popup = %+v", p)
 	}
 	if len(text.Lines) != text.View.Rows || text.View.Total <= text.View.Rows {
@@ -314,13 +314,13 @@ func TestHoverPopup(t *testing.T) {
 	if a.lang.Popups().Hover().Focus() != 1 {
 		t.Errorf("the button of a heading left section %d the current one", a.lang.Popups().Hover().Focus())
 	}
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], buffer.Pos{Row: 0, Col: 0}
 	if at, ok := popupNamed(t, a, view.PopupHover).At.(view.AtText); !ok || at.Row != 0 {
 		t.Errorf("the file got shorter: %+v", at)
 	}
 	*lspui.HoverPartsForTest(a.lang.Popups()).At = nil
-	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.CurText()) {
+	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.desk.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
 	a.lang.Popups().Hover().ToggleZoom()
@@ -381,8 +381,8 @@ func TestSpaceMenuPopup(t *testing.T) {
 // the text they are in.
 func TestProposalPopup(t *testing.T) {
 	a := popupCore(t)
-	a.link.Proposals().Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
-	a.link.Proposals().Add("y", a.CurText().Path(), "one\n", "1\n")
+	a.link.Proposals().Add("x", a.desk.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
+	a.link.Proposals().Add("y", a.desk.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
 	if p.Title != dict.Current().ProposalTitle("a.txt") || p.More != dict.Current().ProposalWaiting(1) {
 		t.Errorf("title = %q", p.Title)

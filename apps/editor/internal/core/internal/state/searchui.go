@@ -40,11 +40,11 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 
 // showChosen shows a line that was found in the editor.
 func (a *State) showChosen(c search.Chosen) []Effect {
-	a.desk.MarkJump(a.Cur())
+	a.desk.MarkJump(a.desk.Cur())
 	if !a.OpenFile(c.Path) {
 		return nil
 	}
-	if t := a.CurText(); t != nil {
+	if t := a.desk.CurText(); t != nil {
 		t.Buf.GotoLine(c.Hit.Row + 1)
 		h := c.Hit // the file may have changed since it was found
 		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
@@ -125,11 +125,8 @@ func (a *State) searchInput(in keys.Event) []Effect {
 	return a.searched(a.search.Input(a.pasted(in)))
 }
 
-// SearchCaret is the screen cell where text typed into the focused field goes.
-func (a *State) SearchCaret() (x, y int, ok bool) { return a.search.Caret() }
-
-// SearchGeom is where the parts of the search window are on screen.
-func (a *State) SearchGeom() search.Geom {
+// searchGeom is where the parts of the search window are on screen.
+func (a *State) searchGeom() search.Geom {
 	return search.GeomOn(a.regions.Sizes().ScreenW, a.regions.Sizes().ScreenH)
 }
 
@@ -140,7 +137,7 @@ func (a *State) fitSearch() {
 	if !a.search.Open() {
 		return
 	}
-	a.search.Fit(a.SearchGeom())
+	a.search.Fit(a.searchGeom())
 	path, ok := a.search.Unread()
 	if !ok {
 		return
@@ -187,7 +184,7 @@ func (a *State) pressSearch(list, row int) []Effect {
 func (a *State) searchIn() shape.SearchIn {
 	s := a.search
 	return shape.SearchIn{
-		Panel: s, Root: a.root, Rows: a.SearchGeom().BodyH, Keys: a.SearchKeys(),
+		Panel: s, Root: a.root, Rows: a.searchGeom().BodyH, Keys: a.SearchKeys(),
 		Toggles: toggleKeys(regions.AreaSearch, s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
 	}
 }

@@ -76,7 +76,7 @@ func (a *State) toggleSplit() { a.diffDid(a.desk.Diff().ToggleSplit()) }
 // PressDiffHeader is a press on the header of the current diff: it switches the two
 // layouts, unless the file has only one side to show.
 func (a *State) PressDiffHeader() {
-	if !gitdiff.Single(a.desk.DiffFileOf(a.Cur())) {
+	if !gitdiff.Single(a.desk.DiffFileOf(a.desk.Cur())) {
 		a.toggleSplit()
 	}
 }
@@ -87,11 +87,11 @@ func (a *State) PressDiffHeader() {
 func (a *State) OpenChange(f *diff.File) []Effect { return a.diffDid(a.desk.Diff().Choose(f)) }
 
 func (a *State) openChosen(o gitdiff.Chosen) []Effect {
-	a.desk.MarkJump(a.Cur()) // Ctrl+O goes back, also in a file that was open already
+	a.desk.MarkJump(a.desk.Cur()) // Ctrl+O goes back, also in a file that was open already
 	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
-	if t := a.CurText(); t != nil {
+	if t := a.desk.CurText(); t != nil {
 		a.desk.ShowFirstChange(t, a.sight(t))
 	}
 	return a.SetFocus(regions.FocusEditor)
@@ -106,8 +106,10 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 	return effs
 }
 
-// SplitShown reports whether the current tab's diff has a base pane.
-func (a *State) SplitShown() bool { return a.desk.Diff().SplitShown(a.desk.DiffFileOf(a.CurText())) }
+// splitShown reports whether the current tab's diff has a base pane.
+func (a *State) splitShown() bool {
+	return a.desk.Diff().SplitShown(a.desk.DiffFileOf(a.desk.CurText()))
+}
 
 // afterSave refreshes what depends on the files on disk.
 func (a *State) afterSave() []Effect {
@@ -127,7 +129,7 @@ func (a *State) focusChangesList() []Effect {
 
 // diffKeys is what the keys of diff mode are listed from.
 func (a *State) diffKeys() shape.DiffKeys {
-	f := a.desk.DiffFileOf(a.Cur())
+	f := a.desk.DiffFileOf(a.desk.Cur())
 	return shape.DiffKeys{
 		Diff: a.desk.Diff(), Mark: a.markHint(), OnList: a.regions.Focus() == regions.FocusChanges,
 		Layouts: f != nil && !gitdiff.Single(f), // with no diff, or one pane, there is no button to switch the layouts

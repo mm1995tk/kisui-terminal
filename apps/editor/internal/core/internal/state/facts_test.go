@@ -24,12 +24,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 )
 
-// The UIs hold a State, so what it is made of has no public name: they ask with its
-// methods.
+// The UIs hold a State, so what it is made of has no public name: they read
+// its Facts and tell it things with its methods.
 func TestStateHidesItsFields(t *testing.T) {
 	for f := range reflect.TypeFor[State]().Fields() {
 		if f.IsExported() {
-			t.Errorf("State.%s is public: give the UIs a method instead (facts.go)", f.Name)
+			t.Errorf("State.%s is public: put what the UIs read of it in Facts, or give them a method (tell.go)", f.Name)
 		}
 	}
 }

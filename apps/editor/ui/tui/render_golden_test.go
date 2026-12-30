@@ -97,7 +97,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("completion", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "G", "o", "f", "m")
-		cur := a.core.CurText()
+		cur := a.core.Facts().Cur.Text()
 		// completing from the start of the word "fm" just typed
 		start := core.Pos{Row: cur.Buf.Cur.Row, Col: cur.Buf.Cur.Col - len("fm")}
 		a.Update(coretest.Completed(cur.Buf, start, []core.CompletionItem{
@@ -211,7 +211,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur(), false)...))
+		drive(a, a.effectCmd(a.core.OpenFind(a.core.Facts().Cur.Tab, false)...))
 		keys(a, "f", "m", "t")
 		if !inside(a).Find.Open() {
 			t.Fatal("the find box is not open")
@@ -254,10 +254,10 @@ func TestLineStates(t *testing.T) {
 	keys(a, "i", "x", "esc")
 	inside(a).Status.Say(core.MsgS("失敗"), true)
 
-	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
+	if ti := a.core.TitleOf(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
-	if p := textPane(a.core, a.core.Cur(), 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {
+	if p := textPane(a.core, a.core.Facts().Cur.Tab, 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {
 		t.Errorf("pane title = %+v", p.Title)
 	}
 	s := a.core.StatusOf()

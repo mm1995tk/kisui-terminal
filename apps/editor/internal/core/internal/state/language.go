@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -23,9 +22,6 @@ import (
 
 // LspTimeout is how long a RunLSP may take.
 const LspTimeout = 10 * time.Second
-
-// LspEvents is where the language servers send what they have to say.
-func (a *State) LspEvents() <-chan lsp.Event { return a.lang.Events() }
 
 // langDid does what the outcomes of the language servers' part ask of the editor.
 func (a *State) langDid(outcomes []language.Outcome) []Effect {
@@ -147,11 +143,11 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
 func (a *State) jumpTo(l lspdata.Location) []Effect {
-	a.desk.MarkJump(a.Cur())
+	a.desk.MarkJump(a.desk.Cur())
 	if !a.OpenFile(lspdata.Path(l.URI)) {
 		return nil
 	}
-	t := a.Cur()
+	t := a.desk.Cur()
 	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.desk.Follow()
@@ -172,7 +168,7 @@ func (a *State) showDocument(uri string) []Effect {
 // insertCompletion puts the accepted candidate into the current tab, as a step
 // that "." repeats.
 func (a *State) insertCompletion(in lspui.Insert) {
-	b, start := a.CurText().Buf, in.Start
+	b, start := a.desk.CurText().Buf, in.Start
 	a.desk.Follow()
 	if in.Snippet {
 		a.snip.Start(b, start, in.Text)
@@ -229,7 +225,7 @@ func (a *State) codeAction() []Effect {
 // workspaceSymbols opens a picker over the project's symbols. The language
 // server does the matching: the list is asked for again as the input changes.
 func (a *State) workspaceSymbols() []Effect {
-	outs, ok := a.lang.OpenSymbols(&a.desk, a.Cur())
+	outs, ok := a.lang.OpenSymbols(&a.desk, a.desk.Cur())
 	if !ok {
 		return a.langDid(outs)
 	}
@@ -247,7 +243,7 @@ func (a *State) CloseCompletion() { a.lang.Popups().CloseCompletion() }
 
 // shownBuf is the text of the current tab, or nil when it holds none.
 func (a *State) shownBuf() *buffer.Buffer {
-	if t := a.CurText(); t != nil {
+	if t := a.desk.CurText(); t != nil {
 		return t.Buf
 	}
 	return nil

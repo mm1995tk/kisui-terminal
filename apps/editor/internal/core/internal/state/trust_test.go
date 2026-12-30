@@ -228,7 +228,7 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	// insert mode, as with a key bound to :trust in [keys.insert]
 	a.editKeys.StartInsert()
 	a.HandlePaste(keys.Paste{Content: "x"})
-	if got := a.CurText().Buf.Text(); got != "a\n" {
+	if got := a.desk.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)
 	}
 }

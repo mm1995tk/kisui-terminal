@@ -116,7 +116,7 @@ func TestScreenOfAPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
 	a.FitPreview(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)

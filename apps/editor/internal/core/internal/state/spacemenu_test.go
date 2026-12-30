@@ -114,11 +114,11 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 			if findKeyNode(rows, k) != nil {
 				continue
 			}
-			before, focus, side := a.CurText().Buf.Text(), a.regions.Focus(), a.regions.Layout().SideShown
+			before, focus, side := a.desk.CurText().Buf.Text(), a.regions.Focus(), a.regions.Layout().SideShown
 			if effs := a.SpaceMode(append(slices.Clone(path), k)...); len(effs) != 0 || a.editKeys.Pending() != "" {
 				t.Errorf("Space %v %s: not in the table but did %v (pending %q)", path, k, effs, a.editKeys.Pending())
 			}
-			if a.CurText() == nil || a.CurText().Buf.Text() != before || a.regions.Focus() != focus || a.regions.Layout().SideShown != side || front.exited {
+			if a.desk.CurText() == nil || a.desk.CurText().Buf.Text() != before || a.regions.Focus() != focus || a.regions.Layout().SideShown != side || front.exited {
 				t.Errorf("Space %v %s: not in the table but changed something", path, k)
 			}
 		}
@@ -135,7 +135,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 	}
 	check(nil, spaceTree)
-	if a.CurText() == nil || a.CurText().Path() != f {
+	if a.desk.CurText() == nil || a.desk.CurText().Path() != f {
 		t.Fatal("the test file is no longer shown")
 	}
 }
@@ -156,11 +156,11 @@ func TestSpaceHasNoHoverOrComment(t *testing.T) {
 func TestSpaceGroupLeavesRun(t *testing.T) {
 	a, front, f := spaceApp(t)
 	pressKeys(a, "i", "x", "esc")
-	if !a.CurText().Dirty() {
+	if !a.desk.CurText().Dirty() {
 		t.Fatal("the edit did not make the buffer dirty")
 	}
 	a.SpaceMode("b", "s")
-	if b, _ := os.ReadFile(f); string(b) != "xhello\n" || a.CurText().Dirty() {
+	if b, _ := os.ReadFile(f); string(b) != "xhello\n" || a.desk.CurText().Dirty() {
 		t.Errorf("Space b s did not save: %q", b)
 	}
 	a.SpaceMode("w", "r")

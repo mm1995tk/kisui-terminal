@@ -26,7 +26,7 @@ func move(a *App, x, y int) tea.Cmd {
 func TestMouseHoverDwellKeepsCursor(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	l := a.layout()
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	x := l.rightX + core.GutterWidth(b) + 7 // on "o" of world
 	if cmd := move(a, x, l.editY); cmd == nil {
 		t.Fatal("moving onto text should start the dwell timer")
@@ -49,7 +49,7 @@ func TestMouseHoverDwellKeepsCursor(t *testing.T) {
 func TestMouseHoverStaleDwellIgnored(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	move(a, l.rightX+gw+1, l.editY)
 	seq := *coretest.HoverParts(inside(a).LspUI).Seq
 	move(a, l.rightX+gw+3, l.editY)
@@ -61,11 +61,11 @@ func TestMouseHoverStaleDwellIgnored(t *testing.T) {
 func TestMouseHoverPopupStaysOnPointerAndCloses(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).Scroll = "text", 0
-	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
+	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.Facts().Cur.Text().Buf)}
 	*coretest.HoverParts(inside(a).LspUI).At = &pos
 	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	move(a, x, y+1) // onto the popup below the word
@@ -80,7 +80,7 @@ func TestMouseHoverPopupStaysOnPointerAndCloses(t *testing.T) {
 
 func TestMouseHoverReplyDroppedWhenStale(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
-	tb := a.core.Cur()
+	tb := a.core.Facts().Cur.Tab
 	seq := *coretest.HoverParts(inside(a).LspUI).Seq
 	*coretest.HoverParts(inside(a).LspUI).Seq++
 	a.Update(coretest.HoveredAt("x", tb.Buf, seq))
@@ -98,7 +98,7 @@ func TestMouseHoverDisabled(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	inside(a).Cfg.Editor.MouseHover = false
 	l := a.layout()
-	if cmd := move(a, l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY); cmd != nil {
+	if cmd := move(a, l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+1, l.editY); cmd != nil {
 		t.Fatal("disabled: no timer")
 	}
 }
@@ -124,9 +124,9 @@ func TestMouseHoverWheelOutsidePopupScrollsBuffer(t *testing.T) {
 	}
 	a := newTestApp(t, lines)
 	l := a.layout()
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	x, y := l.rightX+core.GutterWidth(b)+2, l.editY
-	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
+	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.Facts().Cur.Text().Buf)}
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
 	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	wheelDown(a, x, y) // on the word, outside the popup below it
@@ -141,13 +141,13 @@ func TestMouseHoverWheelOutsidePopupScrollsBuffer(t *testing.T) {
 func TestMouseHoverWheelOnPopupScrollsPopup(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
 	l := a.layout()
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	x, y := l.rightX+core.GutterWidth(b)+2, l.editY
 	long := ""
 	for i := range 40 {
 		long += "line " + string(rune('a'+i%26)) + "\n\n"
 	}
-	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
+	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.Facts().Cur.Text().Buf)}
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = long, &pos
 	wheelDown(a, x, y+1) // on the popup
 	if !inside(a).LspUI.Hover().Open() || *coretest.HoverParts(inside(a).LspUI).Scroll == 0 {
@@ -161,7 +161,7 @@ func TestMouseHoverWheelOnPopupScrollsPopup(t *testing.T) {
 func TestMouseHoverStaysAcrossWordAndClosesOutside(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	x, y := l.rightX+gw+1, l.editY
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	cmd := move(a, x, y)
@@ -172,7 +172,7 @@ func TestMouseHoverStaysAcrossWordAndClosesOutside(t *testing.T) {
 	if cmd := move(a, x+2, y); cmd != nil || *coretest.HoverParts(inside(a).LspUI).Seq != seq {
 		t.Fatal("moving inside the same word must not restart the timer")
 	}
-	pos := core.Pos{Row: y - l.editY, Col: x + 2 - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
+	pos := core.Pos{Row: y - l.editY, Col: x + 2 - l.rightX - core.GutterWidth(a.core.Facts().Cur.Text().Buf)}
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
 	move(a, x+3, y) // "hello" is columns 0-4; still inside
 	if !inside(a).LspUI.Hover().Open() {
@@ -189,10 +189,10 @@ func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 		a := newTestApp(t, "hello world\n")
 		inside(a).Regions.SetFocus(f)
 		l := a.layout()
-		if cmd := move(a, l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY); cmd != nil {
+		if cmd := move(a, l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+1, l.editY); cmd != nil {
 			t.Fatalf("focus %v: timer started", f)
 		}
-		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, Y: l.editY}
+		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: l.rightX + core.GutterWidth(a.core.Facts().Cur.Text().Buf) + 1, Y: l.editY}
 		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
 			t.Fatalf("focus %v: dwell sent a request", f)
 		}
@@ -224,13 +224,13 @@ func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond line\n")
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	x, y := l.rightX+gw+1, l.editY
 	long := ""
 	for range 40 {
 		long += "line\n\n"
 	}
-	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
+	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.Facts().Cur.Text().Buf)}
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = long, &pos
 	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: x, Y: y}
@@ -266,7 +266,7 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 		inside(a).Regions.SetFocus(core.FocusEditor)
 		set(a)
 		l := a.layout()
-		x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY
+		x, y := l.rightX+core.GutterWidth(a.core.Facts().Cur.Text().Buf)+1, l.editY
 		if cmd := move(a, x, y); cmd != nil {
 			t.Fatalf("%s: timer started", name)
 		}

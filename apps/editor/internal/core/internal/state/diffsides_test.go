@@ -57,8 +57,8 @@ func TestCycleSides(t *testing.T) {
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || changedPaths(a) != "a.txt,b.txt,u.txt" {
 		t.Fatalf("PR <- work: sides=%v files=%s", a.desk.Diff().Sides(), changedPaths(a))
 	}
-	if a.Cur().ReadOnlyShown() || a.Cur().Buf.Lines[0] == nil || string(a.Cur().Buf.Lines[0]) != "local" {
-		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.Cur().Buf.Lines[0]), a.Cur().ReadOnlyShown())
+	if a.desk.Cur().ReadOnlyShown() || a.desk.Cur().Buf.Lines[0] == nil || string(a.desk.Cur().Buf.Lines[0]) != "local" {
+		t.Fatalf("PR <- work shows %q (read-only %v)", string(a.desk.Cur().Buf.Lines[0]), a.desk.Cur().ReadOnlyShown())
 	}
 
 	pressKeys(a, "space", "g", "x")
@@ -70,7 +70,7 @@ func TestCycleSides(t *testing.T) {
 	if changedPaths(a) != "a.txt,b.txt" {
 		t.Errorf("PR <- HEAD: files=%s", changedPaths(a))
 	}
-	h := a.Cur()
+	h := a.desk.Cur()
 	if !h.ReadOnlyShown() || string(h.Buf.Lines[0]) != "linea" || h == a.desk.CurTab() {
 		t.Fatalf("PR <- HEAD shows %q (read-only %v)", string(h.Buf.Lines[0]), h.ReadOnlyShown())
 	}
@@ -88,8 +88,8 @@ func TestCycleSides(t *testing.T) {
 		t.Fatalf("Space g x: sides=%v", a.desk.Diff().Sides())
 	}
 	loadSides(a)
-	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || len(a.desk.Heads()) != 0 {
-		t.Errorf("HEAD <- work: files=%s read-only=%v", changedPaths(a), a.Cur().ReadOnlyShown())
+	if changedPaths(a) != "a.txt,u.txt" || a.desk.Cur().ReadOnlyShown() || len(a.desk.Heads()) != 0 {
+		t.Errorf("HEAD <- work: files=%s read-only=%v", changedPaths(a), a.desk.Cur().ReadOnlyShown())
 	}
 
 	// back to the pull request: the branch's pull request is looked up first
@@ -165,7 +165,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	a.regions.SetFocus(regions.FocusEditor)
 	pressKeys(a, "space", "g", "x")
 	loadSides(a)
-	h := a.Cur()
+	h := a.desk.Cur()
 	pressKeys(a, "i", "z", "esc", "d")
 	if string(h.Buf.Lines[0]) != "linea" || h.Buf.Dirty {
 		t.Errorf("HEAD view edited: %q dirty=%v", string(h.Buf.Lines[0]), h.Buf.Dirty)
@@ -186,7 +186,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	}
 	// closing closes the file's tab, not the view
 	a.CloseTab(true)
-	if len(a.desk.All()) != 0 || a.Cur() != nil {
+	if len(a.desk.All()) != 0 || a.desk.Cur() != nil {
 		t.Errorf("tabs left: %d", len(a.desk.All()))
 	}
 }
@@ -201,7 +201,7 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.root, "other.txt")); err == nil {
 		t.Error("other.txt was written")
 	}
-	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.desk.DiffFileOf(h) == nil {
+	if h := a.desk.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.desk.DiffFileOf(h) == nil {
 		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.desk.DiffFileOf(h) != nil)
 	}
 	if !a.status.Bad() || !dicttest.In(a.status.Msg().String(), dict.Dict.BufferReadOnly) {
@@ -215,7 +215,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a, file := sidesApp(t)
 	a.CycleSides()
 	loadSides(a)
-	h := a.Cur()
+	h := a.desk.Cur()
 	hit := search.Hit{
 		Path:  file,
 		Row:   0,
@@ -293,11 +293,11 @@ func TestHeadCannotBeEdited(t *testing.T) {
 	}
 	a.Apply(func() []Effect { return a.CycleSides() })
 	loadSides(a)
-	if !a.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
-		t.Fatalf("HEAD shown: %v, mode %v", a.Cur().ReadOnlyShown(), a.editKeys.Mode())
+	if !a.desk.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("HEAD shown: %v, mode %v", a.desk.Cur().ReadOnlyShown(), a.editKeys.Mode())
 	}
 	file := a.desk.CurTab().Buf.Text()
-	checkRefused(t, a, a.Cur(), dict.Current().DiffReadOnly())
+	checkRefused(t, a, a.desk.Cur(), dict.Current().DiffReadOnly())
 	a.Update(keys.Paste{Content: "pasted"})
 	if got := a.status.Msg().String(); got != dict.Current().DiffReadOnly() {
 		t.Errorf("paste: the status line says %q", got)

@@ -55,9 +55,6 @@ func (a *State) exit() []Effect {
 	return nil
 }
 
-// Unsaved reports whether quitting would ask because of unsaved changes.
-func (a *State) Unsaved() bool { return a.dirtyCount() > 0 }
-
 // dirtyCount is how many tabs have unsaved changes.
 func (a *State) dirtyCount() int {
 	if a.embedded != nil { // the App it is in keeps the text

@@ -11,9 +11,6 @@ import (
 // SetLayout takes the layout the UI gave.
 func (a *State) SetLayout(l frame.Layout) { a.regions.LaidOut(l) }
 
-// Layout is what the UI shows, as the core last heard or asked.
-func (a *State) Layout() frame.Layout { return a.regions.Layout() }
-
 // SetSide shows or hides the sidebar. The core goes on as if it were done;
 // the UI's Layout confirms it.
 func (a *State) SetSide(on bool) { a.regions.ShowSide(on); a.out.ui.ShowSide(on) }
@@ -40,13 +37,13 @@ func (a *State) ResetPanes() {
 	a.out.ui.ResetPanes()
 }
 
-// EditorBorder is the border inside the pane with the focus: the one between the
+// editorBorder is the border inside the pane with the focus: the one between the
 // sides of a diff or the one beside the Markdown preview.
-func (a *State) EditorBorder() frame.ResizeTarget {
-	switch t := a.CurText(); {
+func (a *State) editorBorder() frame.ResizeTarget {
+	switch t := a.desk.CurText(); {
 	case t == nil:
 	case a.desk.DiffFileOf(t) != nil:
-		if a.SplitShown() {
+		if a.splitShown() {
 			return frame.ResizeDiff
 		}
 	case t.Preview().Mode() == markdown.PreviewSplit:
@@ -55,11 +52,11 @@ func (a *State) EditorBorder() frame.ResizeTarget {
 	return frame.ResizeNone
 }
 
-// BorderAcross is the border that ← and → move in the resize mode: the one beside
+// borderAcross is the border that ← and → move in the resize mode: the one beside
 // what has the keys.
-func (a *State) BorderAcross() frame.ResizeTarget {
+func (a *State) borderAcross() frame.ResizeTarget {
 	if a.regions.Focus() == regions.FocusEditor {
-		if b := a.EditorBorder(); b != frame.ResizeNone {
+		if b := a.editorBorder(); b != frame.ResizeNone {
 			return b
 		}
 	}

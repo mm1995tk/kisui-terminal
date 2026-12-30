@@ -184,6 +184,3 @@ func (a *State) findIn() shape.FindIn {
 		Toggles: toggleKeys(regions.AreaFind, a.find.Case(), a.find.Word(), a.find.Regex()),
 	}
 }
-
-// FindCaretCols is how far into the find box the cursor is, in cells.
-func (a *State) FindCaretCols() int { return shape.FindCaretCols(&a.find) }

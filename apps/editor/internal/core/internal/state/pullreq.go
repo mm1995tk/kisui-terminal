@@ -160,7 +160,7 @@ func (a *State) onList() bool { return a.regions.Focus() == regions.FocusChanges
 
 // commentLines starts a comment on the cursor line or the selected lines.
 func (a *State) commentLines() []Effect {
-	return a.pullDid(a.pulls.CommentOnLines(&a.desk, a.onList(), a.DiffFor(a.CurText())))
+	return a.pullDid(a.pulls.CommentOnLines(&a.desk, a.onList(), a.DiffFor(a.desk.CurText())))
 }
 
 // commentFile starts a comment on the whole file.
@@ -171,7 +171,7 @@ func (a *State) commentFile() []Effect {
 // openThread opens the thread on the cursor line as a card, or lets the person pick one of
 // the file's threads.
 func (a *State) openThread() []Effect {
-	return a.pullDid(a.pulls.OpenThread(&a.desk, a.onList(), a.DiffOf(a.CurText())))
+	return a.pullDid(a.pulls.OpenThread(&a.desk, a.onList(), a.DiffOf(a.desk.CurText())))
 }
 
 func (a *State) toggleViewed() []Effect {
@@ -185,21 +185,11 @@ func (a *State) startSubmit(v review.Verdict) []Effect {
 
 // ---- the comment card and the comment editor ----
 
-// CardOpen reports whether a review thread is shown (it gives way to the
-// comment editor).
-func (a *State) CardOpen() bool { return a.review().CardShown() }
-
-// Composing reports whether the review comment editor is open.
-func (a *State) Composing() bool { return a.review().Composing() }
-
 // ShowCard opens the review thread th of the file path as a card, from its mark;
 // byPointer says the pointer's hover opened it.
 func (a *State) ShowCard(th *prdata.Thread, path string, byPointer bool) {
 	a.review().OpenOnMark(th, a.desk.RepoPath(path), byPointer)
 }
-
-// PointerCard reports whether the open card was opened by the pointer's hover.
-func (a *State) PointerCard() bool { return a.review().PointerCard() }
 
 // handleCardKey handles a key while a card is open: a key of its table
 // (AreaCard), or another key, which closes the card and goes on to whatever
@@ -217,7 +207,7 @@ func (a *State) gotoThread(o review.Goto) []Effect {
 	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
-	if t := a.CurText(); t != nil && o.Line > 0 {
+	if t := a.desk.CurText(); t != nil && o.Line > 0 {
 		a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
 	}
 	return a.SetFocus(regions.FocusEditor)
@@ -231,7 +221,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
-	t := a.CurText()
+	t := a.desk.CurText()
 	b := t.Buf
 	if t.Dirty() {
 		a.status.Fail(msg.Err(dict.Dict.ReviewSuggestionUnsaved))

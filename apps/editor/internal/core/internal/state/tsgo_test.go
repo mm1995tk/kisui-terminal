@@ -298,7 +298,7 @@ func open(t *testing.T, a *State, path string) *desk.Tab {
 	if !a.OpenFile(path) {
 		t.Fatalf("open %s: %s", path, a.status.Msg().String())
 	}
-	return a.CurText()
+	return a.desk.CurText()
 }
 
 func slotNames(t *desk.Tab) []string {
@@ -714,7 +714,7 @@ func TestTSGoResolvingDoesNotBlock(t *testing.T) {
 		a.OpenFile(filepath.Join(dir, "a.ts"))
 		a.OpenFile(filepath.Join(dir, "b.tsx"))
 		a.lang.Sync(a.desk.All())
-		a.lang.Running(a.Cur())
+		a.lang.Running(a.desk.Cur())
 		close(done)
 	}()
 	select {
@@ -768,11 +768,11 @@ func TestTSGoStatus(t *testing.T) {
 	f := newFakeLSP(map[string]string{"tsgo": tsgoBin, tsls: tslsBin})
 	a, dir := tsgoProject(t, f, "", "")
 	tab := open(t, a, filepath.Join(dir, "a.ts"))
-	if got := a.lang.Running(a.Cur()); got != "tsgo" && got != "tsgo…" {
+	if got := a.lang.Running(a.desk.Cur()); got != "tsgo" && got != "tsgo…" {
 		t.Errorf("status %q", got)
 	}
 	ready(t, a, tab)
-	if got := a.lang.Running(a.Cur()); got != "tsgo" {
+	if got := a.lang.Running(a.desk.Cur()); got != "tsgo" {
 		t.Errorf("status %q", got)
 	}
 
@@ -780,7 +780,7 @@ func TestTSGoStatus(t *testing.T) {
 	a2, dir2 := tsgoProject(t, f2, "", "")
 	tab2 := open(t, a2, filepath.Join(dir2, "a.ts"))
 	ready(t, a2, tab2)
-	if got := a2.lang.Running(a2.Cur()); got != tsls {
+	if got := a2.lang.Running(a2.desk.Cur()); got != tsls {
 		t.Errorf("status %q", got)
 	}
 
@@ -789,11 +789,11 @@ func TestTSGoStatus(t *testing.T) {
 	f3.calls = make(chan *versionCall, 4)
 	a3, dir3 := tsgoProject(t, f3, "", "")
 	open(t, a3, filepath.Join(dir3, "a.ts"))
-	if got := a3.lang.Running(a3.Cur()); got != "" {
+	if got := a3.lang.Running(a3.desk.Cur()); got != "" {
 		t.Errorf("status %q", got)
 	}
 	<-f3.calls
-	a3.lang.Running(a3.Cur())
+	a3.lang.Running(a3.desk.Cur())
 	time.Sleep(20 * time.Millisecond)
 	if n := f3.runs.Load(); n != 1 {
 		t.Errorf("--version ran %d times", n)

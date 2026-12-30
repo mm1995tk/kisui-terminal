@@ -62,8 +62,8 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	return a, nil
 }
 
-// IsField reports whether this is a field.
-func (a *State) IsField() bool { return a.embedded != nil }
+// isField reports whether this is a field.
+func (a *State) isField() bool { return a.embedded != nil }
 
 // StartField begins again with text, with nothing to undo: in insert mode when it
 // is empty, to be typed at once, and in normal mode otherwise.
@@ -85,7 +85,7 @@ func (a *State) StartField(text string) {
 
 // SetField replaces the text, as one step that can be undone.
 func (a *State) SetField(text string) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	text = lfOnly(text)
 	if text == b.Text() {
 		return
@@ -105,7 +105,7 @@ func lfOnly(text string) string {
 
 // FieldText is the text and its version, which another text does not have.
 func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
 
@@ -113,7 +113,7 @@ func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
 // cursor twice when they picked none. What a motion such as "w" leaves selected
 // is not picked.
 func (a *State) FieldPicked() (from, to int) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	if s, e, ok := a.editKeys.Picked(b); ok {
 		return offsetOf(b, s), offsetOf(b, e)
 	}
@@ -144,7 +144,7 @@ func posAt(b *buffer.Buffer, n int) buffer.Pos {
 
 // askField asks the host what can be typed at the cursor.
 func (a *State) askField(explicit bool) {
-	f, b := a.embedded, a.CurText().Buf
+	f, b := a.embedded, a.desk.CurText().Buf
 	f.asked++
 	f.ver, f.cur = b.Version, b.Cur
 	a.out.app.FieldComplete(f.asked, b.Text(), offsetOf(b, b.Cur), explicit)
@@ -154,7 +154,7 @@ func (a *State) askField(explicit bool) {
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
-	f, t := a.embedded, a.CurText()
+	f, t := a.embedded, a.desk.CurText()
 	b := t.Buf
 	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
 		return nil
@@ -200,7 +200,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lang.Popups().Hover().Open() &&
 		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
 }
@@ -209,7 +209,7 @@ func (a *State) fieldIdle() bool {
 // was ver: typing asks for the completion, and taking a character away asks again
 // while the list is open.
 func (a *State) fieldTyped(in any, ver int) {
-	b := a.CurText().Buf
+	b := a.desk.CurText().Buf
 	if a.editKeys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}

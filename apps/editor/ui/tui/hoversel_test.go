@@ -31,7 +31,7 @@ func hoverMouse(a *App, act mouse.Action, x, y int) {
 func openPointerHover(t *testing.T, a *App, text string) (bx, by int) {
 	t.Helper()
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
 	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).Scroll = text, 0
@@ -142,7 +142,7 @@ func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
 func TestReleaseOnAPopupEndsTheEditorDrag(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\nthird\nfourth\nfifth\nsixth\n")
 	l := a.layout()
-	gw := core.GutterWidth(a.core.CurText().Buf)
+	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	hoverMouse(a, mouse.Press, l.rightX+gw+1, l.editY+5) // in the text, below where the popup opens
 	if !a.ptr.dragging {
 		t.Fatal("the press did not start a drag")

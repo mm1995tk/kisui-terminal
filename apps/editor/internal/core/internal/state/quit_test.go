@@ -14,7 +14,7 @@ import (
 // was open is there again after n.
 func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.CurText().Buf.Insert("y")
+	a.desk.CurText().Buf.Insert("y")
 	a.pal.Show(a.root, ">")
 	a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	a.AskQuit()
@@ -37,7 +37,7 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 func TestQuitAsks(t *testing.T) {
 	for _, focus := range []regions.Focus{regions.FocusEditor, regions.FocusTerminal} {
 		a := newCoreWithText(t, "x\n")
-		a.CurText().Buf.Insert("y")
+		a.desk.CurText().Buf.Insert("y")
 		a.regions.SetFocus(focus)
 		f := a.out.ui.(*testFront)
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
@@ -71,7 +71,7 @@ func answers(p view.Popup) []string {
 // Asking with Ctrl+Q and then closing the pane does not lose the changes.
 func TestAskQuitAfterQuit(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.CurText().Buf.Insert("y")
+	a.desk.CurText().Buf.Insert("y")
 	f := a.out.ui.(*testFront)
 	a.Quit()
 	a.AskQuit()

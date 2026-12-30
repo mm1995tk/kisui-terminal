@@ -11,6 +11,3 @@ func (a *State) SetSizes(s frame.Sizes) {
 		a.desk.Follow()
 	}
 }
-
-// Sizes is the sizes the core last was given.
-func (a *State) Sizes() frame.Sizes { return a.regions.Sizes() }

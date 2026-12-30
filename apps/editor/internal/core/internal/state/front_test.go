@@ -131,7 +131,7 @@ func (f *testFront) editRows() int {
 	if f.term {
 		panelH = frame.Clamp((f.h-1)*2/5, 6, max(6, f.h-8))
 	}
-	return max(0, top+f.c.BodyH()-editY-panelH)
+	return max(0, top+f.c.bodyH()-editY-panelH)
 }
 
 // newTestCore is a State rooted at dir, drawn by a testFront of w x h cells.

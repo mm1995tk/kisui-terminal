@@ -42,6 +42,3 @@ func (a *State) gotoLineInput(t *desk.Tab, v string) []Effect {
 	a.desk.Follow()
 	return a.SetFocus(regions.FocusEditor)
 }
-
-// CmdlineCaretCols is how far into the command line the cursor is, in cells.
-func (a *State) CmdlineCaretCols() int { return a.cmd.CaretCols() }

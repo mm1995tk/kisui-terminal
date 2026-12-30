@@ -12,12 +12,12 @@ const fieldListRows = 8
 
 // completionPopup is the candidates for the word being typed.
 func (a *State) completionPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
-	t := a.CurText()
+	t := a.desk.CurText()
 	if t == nil || a.desk.FullPreview(t) || !a.Completing() {
 		return p, false
 	}
 	c := a.lang.Popups().Completion()
-	if a.IsField() {
+	if a.isField() {
 		// a field is only a few rows high, and its list goes beyond it
 		return shape.Completion(c, a.textAt(t, c.Start()), fieldListRows, t.Buf.Cur.Col-c.Start().Col), true
 	}
@@ -30,7 +30,7 @@ func (a *State) signaturePopup() (p view.Popup, ok bool) {
 	if a.lang.Popups().CompletionOpen() || a.lang.Popups().Hover().Open() || !a.lang.SignatureShown(&a.desk) {
 		return p, false
 	}
-	return shape.Signature(a.lang.Popups().Sig(), a.CursorAt(a.CurText())), true
+	return shape.Signature(a.lang.Popups().Sig(), a.CursorAt(a.desk.CurText())), true
 }
 
 // hoverView is the hover popup laid out in the room r. Its height is that of the
@@ -42,7 +42,7 @@ func (a *State) hoverView(r frame.PaneRoom) lspui.HoverView {
 	if a.lang.Popups().Hover().Zoomed() {
 		return a.lang.Popups().Hover().View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
-	t := a.CurText()
+	t := a.desk.CurText()
 	above := a.textAt(t, a.lang.Popups().Anchor(t.Buf)).Row - a.desk.TextTop(t, a.hang(t))
 	return a.lang.Popups().Hover().View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
 }
@@ -65,7 +65,7 @@ func (a *State) hoverPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	if !a.lang.HoverShown(&a.desk) {
 		return p, false
 	}
-	hp, t := a.lang.Popups().Hover(), a.CurText()
+	hp, t := a.lang.Popups().Hover(), a.desk.CurText()
 	var at view.Anchor = view.AtPlace{Place: view.PlaceMiddle}
 	if !hp.Zoomed() {
 		at = a.textAt(t, a.lang.Popups().Anchor(t.Buf))

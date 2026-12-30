@@ -20,16 +20,16 @@ func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
-	a.core.DiffFor(a.core.CurText())
+	a.core.DiffFor(a.core.Facts().Cur.Text())
 	return a
 }
 
 func TestLeftSideSelectsAndCopies(t *testing.T) {
 	a := leftDiffApp(t)
-	right := a.core.CurText()
+	right := a.core.Facts().Cur.Text()
 	rightCur := right.Buf.Cur
 	keys(a, "space", "w", "h")
-	l := a.core.DiffLeft(a.core.CurText())
+	l := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if l == nil {
 		t.Fatal("Space w h did not put the cursor on the left side")
 	}
@@ -50,7 +50,7 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	file := fileText(a)
 	before := string(file)
 	keys(a, "space", "w", "h")
-	l := a.core.DiffLeft(a.core.CurText())
+	l := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	keys(a, "j", "x", "d") // delete the line
 	if inside(a).Status.Msg().IsZero() || !inside(a).Status.Bad() {
 		t.Errorf("a refused delete shows no error: %v", inside(a).Status.Msg())
@@ -59,7 +59,7 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	if got := string(l.Buf.Lines[1]); got != "b" {
 		t.Errorf("the base line is now %q", got)
 	}
-	if l.Buf.Dirty || a.core.CurText().Buf.Dirty {
+	if l.Buf.Dirty || a.core.Facts().Cur.Text().Buf.Dirty {
 		t.Error("an edit went through")
 	}
 	if got := string(fileText(a)); got != before {
@@ -68,7 +68,7 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 }
 
 func fileText(a *App) []byte {
-	b, _ := os.ReadFile(a.core.CurText().Buf.Path)
+	b, _ := os.ReadFile(a.core.Facts().Cur.Text().Buf.Path)
 	return b
 }
 
@@ -77,15 +77,15 @@ func TestLeftSideBackToRight(t *testing.T) {
 	keys(a, "space", "w", "h")
 	keys(a, "j")
 	keys(a, "space", "w", "l")
-	if a.core.DiffLeft(a.core.CurText()) != nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Fatal("Space w l kept the cursor on the left")
 	}
 	keys(a, "j")
-	if got := a.core.CurText().Buf.Cur.Row; got != 1 {
+	if got := a.core.Facts().Cur.Text().Buf.Cur.Row; got != 1 {
 		t.Errorf("j after going back moved the right cursor to row %d, want 1", got)
 	}
 	keys(a, "space", "w", "w")
-	if a.core.DiffLeft(a.core.CurText()) == nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left == nil {
 		t.Error("Space w w did not switch to the left")
 	}
 }
@@ -94,13 +94,13 @@ func TestLeftSideNeedsSplit(t *testing.T) {
 	a := leftDiffApp(t)
 	inside(a).Desk.Diff().Command("unified")
 	keys(a, "space", "w", "h")
-	if a.core.DiffLeft(a.core.CurText()) != nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Error("the unified diff has a left side")
 	}
 	dv := openNewFile(t, a)
 	inside(a).Desk.Diff().Command("split")
 	keys(a, "space", "w", "h")
-	if a.core.DiffLeft(a.core.CurText()) != nil || dv.Left != nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil || dv.Left != nil {
 		t.Error("a new file has a left side")
 	}
 }
@@ -109,9 +109,9 @@ func TestLeftSideMouse(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.DiffFor(a.core.CurText())
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
 	// the display row of the base line "b" (index 1)
-	y := g.Top + dv.OldRow(1) - dv.Start(a.core.CurText().Buf.ScrollRow)
+	y := g.Top + dv.OldRow(1) - dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow)
 	press := func(x, y int) {
 		a.HandleMouse(a.locate(x, y, mouse.Event{
 			Action: mouse.Press,
@@ -126,7 +126,7 @@ func TestLeftSideMouse(t *testing.T) {
 		}))
 	}
 	press(l.rightX+core.GutterWidthFor(len(dv.Old())), y)
-	lt := a.core.DiffLeft(a.core.CurText())
+	lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
 	}
@@ -161,7 +161,7 @@ func TestLeftSideMouse(t *testing.T) {
 	}
 	// clicking the right side moves the cursor back
 	press(g.RightX+g.RightW/2, y)
-	if a.core.DiffLeft(a.core.CurText()) != nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Error("clicking the right side kept the cursor on the left")
 	}
 	view := ansi.Strip(a.render())
@@ -200,7 +200,7 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 		keys(a, "j")
 	}
 	view = ansi.Strip(a.render())
-	lt := a.core.DiffLeft(a.core.CurText())
+	lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if lt == nil {
 		t.Fatal("no left side")
 	}
@@ -218,7 +218,7 @@ func TestLeftSideSpaceYAndP(t *testing.T) {
 	}
 	before := string(fileText(a))
 	keys(a, "space", "p")
-	if string(fileText(a)) != before || a.core.CurText().Buf.Dirty {
+	if string(fileText(a)) != before || a.core.Facts().Cur.Text().Buf.Dirty {
 		t.Error("Space p changed the file from the left side")
 	}
 }
@@ -229,8 +229,8 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.DiffFor(a.core.CurText())
-	right := a.core.CurText()
+	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	right := a.core.Facts().Cur.Text()
 	press := func(x, y, clicks int) {
 		a.HandleMouse(a.locate(x, y, mouse.Event{
 			Action: mouse.Press,
@@ -259,7 +259,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	y := g.Top + dv.OldRow(1) - dv.Start(right.Buf.ScrollRow)
 	x := l.rightX + core.GutterWidthFor(len(dv.Old()))
 	press(x, y, 1)
-	lt := a.core.DiffLeft(a.core.CurText())
+	lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
 	}
@@ -277,7 +277,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	y = g.Top + dv.NewRow(1) - dv.Start(right.Buf.ScrollRow)
 	press(g.RightX+core.GutterWidth(right.Buf), y, 1)
 	press(g.RightX+core.GutterWidth(right.Buf), y, 2)
-	if a.core.DiffLeft(a.core.CurText()) != nil {
+	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Fatal("clicking the right side left the cursor on the left")
 	}
 	if got := right.Buf.SelectedText(); got != "c" {
@@ -292,7 +292,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
 	g := a.dvGeom(l)
-	right := a.core.CurText()
+	right := a.core.Facts().Cur.Text()
 	dv := a.core.DiffFor(right)
 	row := func(i int) int { return g.Top + i - dv.Start(right.Buf.ScrollRow) }
 	double := func(x, y int) {
@@ -323,7 +323,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	}
 	selected := func() string {
 		s := right.Buf.SelectedText()
-		if lt := a.core.DiffLeft(a.core.CurText()); lt != nil {
+		if lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left; lt != nil {
 			s += lt.Buf.SelectedText()
 		}
 		return s

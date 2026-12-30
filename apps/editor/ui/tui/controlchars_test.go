@@ -91,7 +91,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
 		t.Errorf("CHANGES = %q", list)
 	}
-	a.core.CurText().Buf.Path = filepath.Join(*inside(a).Root, name)
+	a.core.Facts().Cur.Text().Buf.Path = filepath.Join(*inside(a).Root, name)
 	header := diffHeader(a, a.layout())
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
 		t.Errorf("diff header = %q", header)

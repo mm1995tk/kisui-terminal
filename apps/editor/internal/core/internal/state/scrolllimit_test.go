@@ -56,7 +56,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 		readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	}
 	f.push() // the sizes of the editor in the diff mode
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	if (a.DiffFor(tb) != nil) != diff {
 		t.Fatalf("diff view = %v, want %v", a.DiffFor(tb) != nil, diff)
 	}

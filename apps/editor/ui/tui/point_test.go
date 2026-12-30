@@ -40,7 +40,7 @@ func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	point(t, a, a.core.CurText().Buf.Path, "50-52", "context に s.timeout を付けて Store に渡します")
+	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "50-52", "context に s.timeout を付けて Store に渡します")
 	rows := frameRows(a)
 	last := -1
 	for i, r := range rows {
@@ -87,7 +87,7 @@ func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 
 func TestPointBubbleSendsNoControlSequence(t *testing.T) {
 	a := newTestApp(t, "a\nb\nc\n")
-	point(t, a, a.core.CurText().Buf.Path, "2", "hello \x1bP$qm\x1b\\ world")
+	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "2", "hello \x1bP$qm\x1b\\ world")
 	if frame := a.render(); strings.Contains(frame, "\x1bP") {
 		t.Errorf("the DCS of the text reached the frame: %q", frame)
 	}
@@ -100,7 +100,7 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 	}
 	a := newTestApp(t, src.String())
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	path := a.core.CurText().Buf.Path
+	path := a.core.Facts().Cur.Text().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{Cmd: "tour", Stops: []core.TourStop{
 		{Path: path, Line: "10", Text: "first \x1bP$qm\x1b\\ stop"},
@@ -155,7 +155,7 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 	}
 	a := newTestApp(t, src.String())
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	path := a.core.CurText().Buf.Path
+	path := a.core.Facts().Cur.Text().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{
 		Cmd:   "tour",
@@ -207,7 +207,7 @@ func TestPointBubbleLeavesTheLinesInView(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
-			point(t, a, a.core.CurText().Buf.Path, c.lines, "the words")
+			point(t, a, a.core.Facts().Cur.Text().Buf.Path, c.lines, "the words")
 			rows := frameRows(a)
 			at := rowWith(rows, "╭─ AI ─")
 			if at < 1 || at+3 >= len(rows) || !strings.Contains(rows[at-1], fmt.Sprintf("line %d ", c.last)) ||
@@ -229,7 +229,7 @@ func TestPointBubbleLeavesTheLinesInView(t *testing.T) {
 // The last line of the file still comes into view under a bubble.
 func TestScrollToTheEndUnderABubble(t *testing.T) {
 	a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
-	point(t, a, a.core.CurText().Buf.Path, "98", "the words")
+	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "98", "the words")
 	a.core.WheelEditor(100)
 	rows := frameRows(a)
 	at := rowWith(rows, "╰")
@@ -242,18 +242,18 @@ func TestScrollToTheEndUnderABubble(t *testing.T) {
 // that its keys are in view, until its room is scrolled to.
 func TestPointBubbleOfLinesHigherThanThePane(t *testing.T) {
 	a := newTestApp(t, numbered(200))
-	point(t, a, a.core.CurText().Buf.Path, "50-120", "the words")
+	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "50-120", "the words")
 	rows := frameRows(a)
 	if rowWith(rows, "line 50 ") < 0 || rowWith(rows, "Esc close") < 0 {
 		t.Fatalf("at first:\n%s", strings.Join(rows, "\n"))
 	}
-	a.core.CurText().Buf.ScrollRow = 115
+	a.core.Facts().Cur.Text().Buf.ScrollRow = 115
 	rows = frameRows(a)
 	at := rowWith(rows, "╭─ AI ─")
 	if at < 1 || !strings.Contains(rows[at-1], "line 120 ") || !strings.Contains(rows[at+3], "line 121 ") {
 		t.Errorf("scrolled to its room:\n%s", strings.Join(rows, "\n"))
 	}
-	a.core.CurText().Buf.ScrollRow = 120 // past the lines
+	a.core.Facts().Cur.Text().Buf.ScrollRow = 120 // past the lines
 	if rows = frameRows(a); rowWith(rows, "╭─ AI ─") >= 0 {
 		t.Errorf("scrolled past:\n%s", strings.Join(rows, "\n"))
 	}
@@ -265,7 +265,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		a, file := gitDiffApp(t)
 		*coretest.DiffParts(inside(a).Desk.Diff()).Split = split
 		frameRows(a)
-		dv := a.core.DiffFor(a.core.CurText())
+		dv := a.core.DiffFor(a.core.Facts().Cur.Text())
 		before := len(dv.Rows())
 		point(t, a, file, "2", "the words")
 		rows := frameRows(a)
@@ -273,7 +273,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		if at < 0 {
 			t.Fatalf("no bubble (split %v):\n%s", split, strings.Join(rows, "\n"))
 		}
-		dv = a.core.DiffFor(a.core.CurText())
+		dv = a.core.DiffFor(a.core.Facts().Cur.Text())
 		if len(dv.Rows()) != before+3 {
 			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows()), before)
 		}
@@ -282,12 +282,12 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 				t.Errorf("split %v: row %d under the line = %+v", split, i, r)
 			}
 		}
-		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewRow(1)+1-dv.Start(a.core.CurText().Buf.ScrollRow) {
+		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewRow(1)+1-dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow) {
 			t.Errorf("split %v: the bubble is not in its room:\n%s", split, strings.Join(rows, "\n"))
 		}
 		keys(a, "esc")
 		frameRows(a)
-		if n := len(a.core.DiffFor(a.core.CurText()).Rows()); n != before {
+		if n := len(a.core.DiffFor(a.core.Facts().Cur.Text()).Rows()); n != before {
 			t.Errorf("split %v: %d rows after Esc, want %d", split, n, before)
 		}
 	}

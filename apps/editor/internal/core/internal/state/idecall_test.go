@@ -98,7 +98,7 @@ func TestIDEDirtyAndSave(t *testing.T) {
 	if m := ideJSON(t, a, "checkDocumentDirty", map[string]any{"filePath": f}); m["isDirty"] != false {
 		t.Errorf("clean: %v", m)
 	}
-	a.CurText().Buf.Insert("X")
+	a.desk.CurText().Buf.Insert("X")
 	if m := ideJSON(t, a, "checkDocumentDirty", map[string]any{"filePath": f}); m["isDirty"] != true {
 		t.Errorf("dirty: %v", m)
 	}
@@ -307,7 +307,7 @@ func TestIDENotifications(t *testing.T) {
 	}
 	a.link.TellSelection(&a.desk)
 	a.link.TellSelection(&a.desk) // unchanged: no second message
-	a.CurText().Buf.GotoLine(2)
+	a.desk.CurText().Buf.GotoLine(2)
 	a.link.TellSelection(&a.desk)
 	m1, m2 := read(), read()
 	if m1["method"] != "selection_changed" || m2["params"].(map[string]any)["selection"].(map[string]any)["start"].(map[string]any)["line"] != float64(1) {
@@ -334,7 +334,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	os.WriteFile(f, []byte(src.String()), 0o644)
 	a := newCoreAt(dir, f)
 	a.regions.SetFocus(regions.FocusEditor)
-	tb := a.CurText()
+	tb := a.desk.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
 	a.HandleEvent(LSPReply{Reply: language.Completion{

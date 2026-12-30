@@ -18,9 +18,9 @@ import (
 
 func TestHScrollKeysAndBounds(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 300)+"\nshort\n")
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	l := a.layout()
-	half := (a.editW(a.core.CurText(), l) - core.GutterWidth(b)) / 2
+	half := (a.editW(a.core.Facts().Cur.Text(), l) - core.GutterWidth(b)) / 2
 
 	keys(a, "z", "l")
 	if b.ScrollCol != half || b.Cur.Col != 0 {
@@ -37,14 +37,14 @@ func TestHScrollKeysAndBounds(t *testing.T) {
 	for range 20 {
 		keys(a, "z", "l")
 	}
-	if want := 300 - (a.editW(a.core.CurText(), l) - core.GutterWidth(b)); b.ScrollCol != want {
+	if want := 300 - (a.editW(a.core.Facts().Cur.Text(), l) - core.GutterWidth(b)); b.ScrollCol != want {
 		t.Fatalf("right edge: %d, want %d", b.ScrollCol, want)
 	}
 }
 
 func TestHScrollWheelAndAltPgDn(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 300)+"\n")
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+10, l.editY+1, mouse.Event{
 		Action: mouse.Press,
@@ -103,14 +103,14 @@ func TestHScrollWheelAndAltPgDn(t *testing.T) {
 
 func TestHScrollZPrefixKeepsView(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("x", 300)+"\n")
-	b := a.core.CurText().Buf
+	b := a.core.Facts().Cur.Text().Buf
 	for range 3 {
 		keys(a, "z")
 		a.render()
 		keys(a, "l")
 		a.render()
 	}
-	if b.ScrollCol <= (a.editW(a.core.CurText(), a.layout())-core.GutterWidth(b))/2 {
+	if b.ScrollCol <= (a.editW(a.core.Facts().Cur.Text(), a.layout())-core.GutterWidth(b))/2 {
 		t.Fatalf("view did not keep moving: %d", b.ScrollCol)
 	}
 }
@@ -137,7 +137,7 @@ func TestHScrollShiftWheelOutsideTextStaysVertical(t *testing.T) {
 	if inside(a).Explorer.Scroll() == 0 {
 		t.Fatalf("Shift+wheel over the explorer did not scroll it")
 	}
-	if c := a.core.CurText().Buf.ScrollCol; c != 0 {
+	if c := a.core.Facts().Cur.Text().Buf.ScrollCol; c != 0 {
 		t.Fatalf("the editor scrolled sideways: %d", c)
 	}
 }
@@ -159,10 +159,10 @@ func TestHScrollSplitDiffMovesBaseSideAndHidesCaret(t *testing.T) {
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	inside(a).Desk.Diff().Command("split")
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
-	if a.render(); !a.core.SplitShown() {
+	if a.render(); !a.core.Facts().Cur.Split {
 		t.Skip("split is not shown")
 	}
-	tab := a.core.CurText()
+	tab := a.core.Facts().Cur.Text()
 	if _, _, ok := a.caretPos(a.layout()); !ok {
 		t.Fatalf("caret hidden before scrolling")
 	}

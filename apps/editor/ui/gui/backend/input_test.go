@@ -43,7 +43,7 @@ func TestTypedText(t *testing.T) {
 	s, _ := open(t, map[string]string{"a.txt": "\n"})
 	press(s, "i")
 	send(s, `{"t":"text","text":"é"}`, `{"t":"text","text":"日本"}`, `{"t":"text","text":"j\nk"}`, `{"t":"paste","text":"!"}`, `{"t":"text","text":""}`)
-	if got := s.core.CurText().Buf.Text(); got != "é日本j\nk!\n" {
+	if got := s.core.Facts().Cur.Text().Buf.Text(); got != "é日本j\nk!\n" {
 		t.Errorf("typed %q", got)
 	}
 }
@@ -71,7 +71,7 @@ func TestPressInTheOtherPane(t *testing.T) {
 		t.Fatal("the new pane does not have the keys")
 	}
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
-	if at := s.core.CurText().Buf.Cur; inside(s).Desk.PaneSide() != 0 || at.Row != 4 || at.Col != 2 {
+	if at := s.core.Facts().Cur.Text().Buf.Cur; inside(s).Desk.PaneSide() != 0 || at.Row != 4 || at.Col != 2 {
 		t.Errorf("the keys are in pane %d, at %v", inside(s).Desk.PaneSide(), at)
 	}
 	w.take(t, s.frame())
@@ -85,7 +85,7 @@ func TestPressOnTheRightHalf(t *testing.T) {
 	press(s, "i")
 	for col, want := range map[int]int{2: 3, 6: 7} {
 		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":0,"col":%d,"right":true,"clicks":1}`, col), `{"t":"release","key":"0.text"}`)
-		if at := s.core.CurText().Buf.Cur; at.Col != want {
+		if at := s.core.Facts().Cur.Text().Buf.Cur; at.Col != want {
 			t.Errorf("a press on the right half of column %d puts the cursor at %v, want column %d", col, at, want)
 		}
 	}
@@ -112,7 +112,7 @@ func TestPressInAWiderPane(t *testing.T) {
 		}
 		send(s, `{"t":"view","key":"0.text","top":20,"left":0}`)
 		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":40,"col":50,"clicks":%d}`, c.clicks), `{"t":"drag","key":"0.text","row":41,"col":60}`)
-		b := s.core.CurText().Buf
+		b := s.core.Facts().Cur.Text().Buf
 		if start, end, ok := b.Selection(); inside(s).Desk.PaneSide() != 0 || !ok || start != c.start || end != c.end {
 			t.Errorf("%d clicks select %v to %v in pane %d, want %v to %v", c.clicks, start, end, inside(s).Desk.PaneSide(), c.start, c.end)
 		}
@@ -128,7 +128,7 @@ func TestPressBeforeTheViewIsTold(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 40)+"\n", 200)})
 	for _, row := range []int{30, 100, 29, 0} { // the first is the row that is half in view at the bottom
 		send(s, fmt.Sprintf(`{"t":"press","key":"0.text","row":%d,"col":150,"clicks":1}`, row), `{"t":"release","key":"0.text"}`)
-		if at := s.core.CurText().Buf.Cur; at.Row != row || at.Col != 150 {
+		if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != row || at.Col != 150 {
 			t.Errorf("a press on row %d puts the cursor at %v", row, at)
 		}
 		w.take(t, s.frame())
@@ -149,12 +149,12 @@ func TestPressOnTheTextBefore(t *testing.T) {
 	s, _ := open(t, map[string]string{"a.txt": numbered(9), "b.txt": numbered(9)})
 	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "b.txt")); return nil })
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":2}`, `{"t":"drag","key":"0.text","row":6,"col":2}`)
-	if at := s.core.CurText().Buf.Cur; at.Row != 0 || at.Col != 0 {
+	if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != 0 || at.Col != 0 {
 		t.Errorf("the cursor of the other file is at %v", at)
 	}
 	s.frame()
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
-	if at := s.core.CurText().Buf.Cur; at.Row != 4 {
+	if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != 4 {
 		t.Errorf("a press on the file that is shown puts the cursor at %v", at)
 	}
 }
@@ -172,7 +172,7 @@ func TestWrongSizes(t *testing.T) {
 		press(s, "j")
 		w.take(t, s.frame())
 	}
-	if got := s.core.CurText().Buf.Text(); !strings.HasPrefix(got, "x# a") {
+	if got := s.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "x# a") {
 		t.Errorf("the text is %q", got)
 	}
 }
@@ -295,7 +295,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
 	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "p.png")); return nil })
 	w.take(t, s.frame())
-	if s.core.Cur().IsText() || w.lines["0.text"] == nil {
+	if s.core.Facts().Cur.Tab.IsText() || w.lines["0.text"] == nil {
 		t.Fatal("the image is not shown")
 	}
 	for _, m := range []string{
@@ -331,7 +331,7 @@ func TestDragInThePreview(t *testing.T) {
 // A press on the space around the text of the hover popup selects from its edge.
 func TestPressAroundTheHoverText(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
-	s.update(coretest.Hovered("first words\n\nsecond", s.core.CurText().Buf))
+	s.update(coretest.Hovered("first words\n\nsecond", s.core.Facts().Cur.Text().Buf))
 	w.take(t, s.frame())
 	for _, c := range []struct { // row 0 is the heading
 		from, to string
