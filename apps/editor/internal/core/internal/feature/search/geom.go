@@ -47,26 +47,26 @@ func (g Geom) fieldW(i int) int {
 // file of the preview is up to the caller (Unread, SetView). Drawing only
 // reads them.
 func (p *Panel) Fit(g Geom) {
-	p.BodyH = g.BodyH
+	p.bodyH = g.BodyH
 	p.rect = [4]int{g.X, g.Y, g.Pw, g.ph}
 	// View() is one cell wider than Width when the cursor sits at the end.
-	for i := range p.In {
-		p.In[i].SetWidth(max(1, g.fieldW(i)-5))
+	for i := range p.in {
+		p.in[i].SetWidth(max(1, g.fieldW(i)-5))
 	}
-	if p.Cursor < p.Scroll {
-		p.Scroll = p.Cursor
+	if p.cursor < p.scroll {
+		p.scroll = p.cursor
 	}
-	if p.Cursor >= p.Scroll+g.BodyH {
-		p.Scroll = p.Cursor - g.BodyH + 1
+	if p.cursor >= p.scroll+g.BodyH {
+		p.scroll = p.cursor - g.BodyH + 1
 	}
-	p.Scroll = min(max(p.Scroll, 0), max(0, len(p.Res.Hits)-g.BodyH))
+	p.scroll = min(max(p.scroll, 0), max(0, len(p.res.Hits)-g.BodyH))
 }
 
 // Unread is the file of the selected line while the preview does not have it
 // yet; ok is false when there is nothing to read.
 func (p *Panel) Unread() (path string, ok bool) {
 	h := p.Cur()
-	if h == nil || h.Path == p.View.path {
+	if h == nil || h.Path == p.view.path {
 		return "", false
 	}
 	return h.Path, true
@@ -74,7 +74,7 @@ func (p *Panel) Unread() (path string, ok bool) {
 
 // SetView gives the preview the file at path. No lines: it could not be read.
 func (p *Panel) SetView(path string, lines [][]rune, colors [][]string) {
-	p.View = View{path: path, Lines: lines, Colors: colors}
+	p.view = View{path: path, Lines: lines, Colors: colors}
 }
 
 // Caret is the screen cell where text typed into the focused field goes. It
@@ -85,14 +85,14 @@ func (p *Panel) Caret() (x, y int, ok bool) {
 	}
 	// window border, gap, field border, padding
 	x, y = p.rect[0]+4, p.rect[1]+2
-	if p.Field == FRepl || p.Field == FExclude {
+	if p.field == FRepl || p.field == FExclude {
 		x += (p.rect[2]-5)/2 + 1
 	}
-	if p.Field == FInclude || p.Field == FExclude {
+	if p.field == FInclude || p.field == FExclude {
 		y += 3
 	}
-	if p.In[p.Field].Value() != "" {
-		x += p.In[p.Field].Caret()
+	if p.in[p.field].Value() != "" {
+		x += p.in[p.field].Caret()
 	}
 	return x, y, true
 }

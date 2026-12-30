@@ -29,4 +29,4 @@ func (a *State) FocusIn(f Focus) bool { return a.focus == f && !a.overlayOpen() 
 
 // overlayOpen reports whether a floating window (palette or project search)
 // has the keyboard.
-func (a *State) overlayOpen() bool { return a.pal.Open || a.search.Open }
+func (a *State) overlayOpen() bool { return a.pal.Open() || a.search.Open() }

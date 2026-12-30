@@ -68,8 +68,8 @@ func TestTypingGoesToTheMatchAfterTheCursor(t *testing.T) {
 	if x.at != -1 || b.Cur != from || b.SelectedText() != "" {
 		t.Errorf("abcx: at match %d, the cursor at %v, %q selected", x.at, b.Cur, b.SelectedText())
 	}
-	if outs := x.Decide(); outs != nil || !x.Open {
-		t.Errorf("Enter with no match: %v, open %v", outs, x.Open)
+	if outs := x.Decide(); outs != nil || !x.open {
+		t.Errorf("Enter with no match: %v, open %v", outs, x.open)
 	}
 }
 
@@ -91,8 +91,8 @@ func TestDecideSaysWhatIsLookedFor(t *testing.T) {
 		t.Fatalf("backward: at match %d", x.at)
 	}
 	d := follow(b, x.Decide())
-	if d == nil || x.Open || !d.Backward || d.From != from || d.Search.Cond.Text != "a" || b.Cur.Col != 1 {
-		t.Errorf("decided %+v, open %v, the cursor at %v", d, x.Open, b.Cur)
+	if d == nil || x.open || !d.Backward || d.From != from || d.Search.Cond.Text != "a" || b.Cur.Col != 1 {
+		t.Errorf("decided %+v, open %v, the cursor at %v", d, x.open, b.Cur)
 	}
 }
 
@@ -103,13 +103,13 @@ func TestCancelGoesBack(t *testing.T) {
 	x := open(b, false, nil, "b")
 	b.ScrollRow = 40
 	x.Cancel()
-	if x.Open || b.SelectedText() != "a" || b.Cur.Row != 3 || b.ScrollRow != 2 {
-		t.Errorf("open %v, %q selected on line %d, scrolled to %d", x.Open, b.SelectedText(), b.Cur.Row, b.ScrollRow)
+	if x.open || b.SelectedText() != "a" || b.Cur.Row != 3 || b.ScrollRow != 2 {
+		t.Errorf("open %v, %q selected on line %d, scrolled to %d", x.open, b.SelectedText(), b.Cur.Row, b.ScrollRow)
 	}
 	// Backspace with nothing typed closes too
 	x = open(b, false, nil, "")
 	x.Type(keys.Key{Code: keys.KeyBackspace, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
-	if x.Open {
+	if x.open {
 		t.Error("backspace in the empty box left it open")
 	}
 }
@@ -119,20 +119,20 @@ func TestTheLastSearchAgain(t *testing.T) {
 	last := match.New(match.Cond{Text: "A", Case: true, Word: false, Regex: false})
 	b := text("a A a A")
 	x := open(b, false, last, "")
-	if want := msg.S("A"); !reflect.DeepEqual(x.Input.Placeholder, want) {
-		t.Errorf("the empty box shows %+v", x.Input.Placeholder)
+	if want := msg.S("A"); !reflect.DeepEqual(x.input.Placeholder, want) {
+		t.Errorf("the empty box shows %+v", x.input.Placeholder)
 	}
 	follow(b, x.Move(1))
-	if x.Input.Value() != "A" || !x.Case || x.at != 0 {
-		t.Errorf("down: %q, case %v, at match %d", x.Input.Value(), x.Case, x.at)
+	if x.input.Value() != "A" || !x.matchCase || x.at != 0 {
+		t.Errorf("down: %q, case %v, at match %d", x.input.Value(), x.matchCase, x.at)
 	}
 	x = open(b, false, last, "")
 	if d := follow(b, x.Decide()); d == nil || d.Search.Cond != last.Cond {
 		t.Errorf("Enter: %+v", d)
 	}
 	x = open(b, false, nil, "")
-	if outs := x.Decide(); outs != nil || x.Open {
-		t.Errorf("Enter with nothing to look for: %v, open %v", outs, x.Open)
+	if outs := x.Decide(); outs != nil || x.open {
+		t.Errorf("Enter with nothing to look for: %v, open %v", outs, x.open)
 	}
 }
 
@@ -178,8 +178,8 @@ func TestOnAnotherText(t *testing.T) {
 	if x.at != -1 || second.Cur != from {
 		t.Fatalf("at match %d, the cursor at %v", x.at, second.Cur)
 	}
-	if d := follow(second, x.Decide()); d == nil || x.Open || d.From != from || second.SelectedText() != "a" || second.Cur.Col != 5 {
-		t.Errorf("Enter: %+v, open %v, the cursor at %v", d, x.Open, second.Cur)
+	if d := follow(second, x.Decide()); d == nil || x.open || d.From != from || second.SelectedText() != "a" || second.Cur.Col != 5 {
+		t.Errorf("Enter: %+v, open %v, the cursor at %v", d, x.open, second.Cur)
 	}
 
 	at(first, 0, 0)

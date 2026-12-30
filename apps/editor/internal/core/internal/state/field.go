@@ -162,7 +162,7 @@ func (a *State) askField(explicit bool) {
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
-	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open || a.finding() {
+	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
 		return nil
 	}
 	accept := f.accept
@@ -208,7 +208,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
 	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
-		!a.pal.Open && !a.cmd.Open && !a.finding() && a.yesNo() == nil
+		!a.pal.Open() && !a.cmd.Open && !a.finding() && a.yesNo() == nil
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version

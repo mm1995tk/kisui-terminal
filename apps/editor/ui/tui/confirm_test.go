@@ -53,7 +53,7 @@ func TestAnswerOverThePalette(t *testing.T) {
 	a.core.AskQuit()
 	b := boxOf(t, a, core.PopupConfirm)
 	n := strings.Index(ansi.Strip(b.Rows[0]), "n Keep")
-	if pressAt(a, b.X+n, b.Y); !inside(a).Pal.Open {
+	if pressAt(a, b.X+n, b.Y); !inside(a).Pal.Open() {
 		t.Error("the press went to the palette")
 	}
 	if len(a.core.Popups(a.room(a.layout()))) != 1 {

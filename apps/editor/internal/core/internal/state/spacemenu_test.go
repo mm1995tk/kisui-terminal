@@ -223,7 +223,7 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 		t.Error("Space e ran in single-file mode")
 	}
 	// Save as works here too: the command palette, which also has it, does not
-	if a.SpaceMode("b", "a"); !a.pal.Open {
+	if a.SpaceMode("b", "a"); !a.pal.Open() {
 		t.Error("Space b a did not ask for a path in single-file mode")
 	}
 }

@@ -62,12 +62,12 @@ func TestPanelWaitsForTheLastKey(t *testing.T) {
 		t.Fatalf("a superseded wait must start nothing, got %#v", outs)
 	}
 	found := only[Wanted](t, p.Settled(last)).Run(root, nil)
-	if !p.Busy {
+	if !p.busy {
 		t.Fatal("busy until the result is taken")
 	}
 	p.Take(found)
-	if p.Busy || len(p.Res.Hits) != 1 {
-		t.Fatalf("the result was not taken: busy=%v hits=%d", p.Busy, len(p.Res.Hits))
+	if p.busy || len(p.res.Hits) != 1 {
+		t.Fatalf("the result was not taken: busy=%v hits=%d", p.busy, len(p.res.Hits))
 	}
 	p.Close()
 	if outs := p.Settled(last); outs != nil {
@@ -80,22 +80,22 @@ func TestPanelDropsAnOlderResult(t *testing.T) {
 	older := only[Wanted](t, p.ToggleCase())
 	newer := only[Wanted](t, p.ToggleCase())
 	p.Take(older.Run(root, nil))
-	if !p.Busy {
+	if !p.busy {
 		t.Fatal("an older result was taken")
 	}
 	p.Take(newer.Run(root, nil))
-	if p.Busy || len(p.Res.Hits) != 2 {
-		t.Fatalf("busy=%v hits=%d", p.Busy, len(p.Res.Hits))
+	if p.busy || len(p.res.Hits) != 2 {
+		t.Fatalf("busy=%v hits=%d", p.busy, len(p.res.Hits))
 	}
 }
 
 func TestPanelChoosesALine(t *testing.T) {
 	p, root, _ := panelOver(t, map[string]string{"a.txt": "one\ntwo\nthree needle\n"}, "needle")
 	want := Chosen{Path: filepath.Join(root, "a.txt"), Hit: match.Hit{Row: 2, Start: 6, End: 12}, Cond: match.Cond{Text: "needle", Case: false, Word: false, Regex: false}}
-	if got := only[Chosen](t, p.Choose()); got != want || p.Open {
-		t.Fatalf("got %+v, open=%v", got, p.Open)
+	if got := only[Chosen](t, p.Choose()); got != want || p.open {
+		t.Fatalf("got %+v, open=%v", got, p.open)
 	}
-	p.Regex = true
+	p.regex = true
 	if got := only[Chosen](t, p.Choose()); !got.Cond.Regex {
 		t.Fatalf("got %+v", got)
 	}
@@ -105,7 +105,7 @@ func TestPanelReplacesAll(t *testing.T) {
 	p, root, _ := panelOver(t, map[string]string{"a.txt": "foo one\nbar\nfoo two\n", "b.txt": "foo three\n", "c.txt": "foo four\n"}, "foo => X")
 	p.ToggleSkip() // the first line of a.txt
 	r := only[Replace](t, p.ReplaceAll())
-	if p.Open {
+	if p.open {
 		t.Fatal("the window must close")
 	}
 	if len(r.Files) != 3 || r.Files[0].Path != filepath.Join(root, "a.txt") {
@@ -162,8 +162,8 @@ func TestPanelReplacesOneAndGoesToTheNext(t *testing.T) {
 			p, root, run := panelOver(t, map[string]string{"a.txt": "foo one\nfoo two\n"}, c.args)
 			p.ToggleSkip()
 			r := only[Replace](t, p.ReplaceOne())
-			if !p.Open || len(p.Skipped) != 0 {
-				t.Fatalf("open=%v skipped=%v", p.Open, p.Skipped)
+			if !p.open || len(p.skipped) != 0 {
+				t.Fatalf("open=%v skipped=%v", p.open, p.skipped)
 			}
 			var done Edited
 			done.Plan(r.Files[0], [][]rune{[]rune("foo one"), []rune("foo two")})
@@ -191,13 +191,13 @@ func TestPanelRefusesToReplace(t *testing.T) {
 	}{
 		{
 			name: "while it searches",
-			set:  func(p *Panel) { p.Busy = true },
+			set:  func(p *Panel) { p.busy = true },
 			all:  msg.T(dict.Dict.SearchBusy),
 			one:  new(msg.T(dict.Dict.SearchBusy)),
 		},
 		{
 			name: "when the search stopped early",
-			set:  func(p *Panel) { p.Res.Truncated = true },
+			set:  func(p *Panel) { p.res.Truncated = true },
 			all:  msg.T1(dict.Dict.SearchTooMany, MaxHits),
 			one:  nil,
 		},
@@ -209,7 +209,7 @@ func TestPanelRefusesToReplace(t *testing.T) {
 		},
 		{
 			name: "with nothing found",
-			set:  func(p *Panel) { p.Res.Hits = nil },
+			set:  func(p *Panel) { p.res.Hits = nil },
 			all:  msg.T(dict.Dict.SearchNothingToReplace),
 			one:  new(msg.T(dict.Dict.SearchNothingToReplace)),
 		},
@@ -217,8 +217,8 @@ func TestPanelRefusesToReplace(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p, _, _ := panelOver(t, map[string]string{"a.txt": "foo\n"}, "foo => X")
 			c.set(p)
-			if said := only[Notice](t, p.ReplaceAll()); !said.Bad || !same(said.Msg, c.all) || !p.Open {
-				t.Errorf("all: %+v, open=%v", said, p.Open)
+			if said := only[Notice](t, p.ReplaceAll()); !said.Bad || !same(said.Msg, c.all) || !p.open {
+				t.Errorf("all: %+v, open=%v", said, p.open)
 			}
 			if c.one == nil {
 				only[Replace](t, p.ReplaceOne())

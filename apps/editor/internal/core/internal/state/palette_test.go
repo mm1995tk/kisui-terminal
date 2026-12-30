@@ -80,8 +80,8 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Repeat:      false,
 	}, want: 1}, {key: ctrlN, want: 0}, {key: ctrlP, want: 0}} {
 		a.paletteInput(c.key)
-		if a.pal.Sel != c.want {
-			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.pal.Sel, c.want)
+		if a.pal.Sel() != c.want {
+			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.pal.Sel(), c.want)
 		}
 	}
 
@@ -111,7 +111,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
-	a.pal.Input.SetCursor(3)
+	a.pal.Input().SetCursor(3)
 	a.paletteInput(keys.Key{
 		Code:        'k',
 		Mod:         keys.ModCtrl,
@@ -120,7 +120,7 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 		Text:        "",
 		Repeat:      false,
 	})
-	if got := a.pal.Input.Value(); got != "foo" {
+	if got := a.pal.Input().Value(); got != "foo" {
 		t.Errorf("Ctrl+K in a prompt: %q, want %q", got, "foo")
 	}
 }
@@ -137,7 +137,7 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		t.Helper()
 		a.HandlePaste(keys.Paste{Content: v})
 		pressKeys(a, "enter")
-		if a.pal.Open {
+		if a.pal.Open() {
 			t.Fatalf("%q left the palette open", v)
 		}
 	}

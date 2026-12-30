@@ -66,13 +66,13 @@ func filesUnder(root string) []string {
 // filter lists the rows that match what is typed, and keeps the row chosen
 // among them.
 func (s *State) filter(commands []Command) {
-	v := s.Input.Value()
+	v := s.input.Value()
 	switch {
 	case s.picking && s.live:
-		s.items = append(s.items[:0], s.Rows...)
+		s.items = append(s.items[:0], s.rows...)
 	case s.picking:
 		s.items = s.matchingRows(strings.TrimSpace(v))
-	case !s.Prompt.IsZero():
+	case !s.prompt.IsZero():
 		s.items = nil
 		return
 	case strings.HasPrefix(v, ">"):
@@ -85,21 +85,21 @@ func (s *State) filter(commands []Command) {
 			s.items = s.matchingFiles(s.items, name, at)
 		}
 	}
-	s.Sel = max(0, min(s.Sel, len(s.items)-1))
+	s.sel = max(0, min(s.sel, len(s.items)-1))
 }
 
 // matchingRows is the rows to pick from whose label matches q, the best first.
 func (s *State) matchingRows(q string) []Item {
 	items := s.items[:0]
 	if q == "" {
-		return append(items, s.Rows...)
+		return append(items, s.rows...)
 	}
-	labels := make([]string, len(s.Rows))
-	for i, it := range s.Rows {
+	labels := make([]string, len(s.rows))
+	for i, it := range s.rows {
 		labels[i] = it.Label.String()
 	}
 	for _, m := range fuzzy.Find(q, labels) {
-		it := s.Rows[m.Index]
+		it := s.rows[m.Index]
 		it.matched = m.MatchedIndexes
 		items = append(items, it)
 	}

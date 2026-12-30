@@ -41,10 +41,10 @@ func explorerApp(t *testing.T) (*State, string) {
 // answer types v for the question that is open.
 func answer(t *testing.T, a *State, question dict.Sentence, v string) {
 	t.Helper()
-	if !a.pal.Open || !dicttest.Is(a.pal.Prompt, question) {
-		t.Fatalf("question = %+v (open %v), want %s", a.pal.Prompt, a.pal.Open, question(dict.Current()))
+	if !a.pal.Open() || !dicttest.Is(a.pal.Prompt(), question) {
+		t.Fatalf("question = %+v (open %v), want %s", a.pal.Prompt(), a.pal.Open(), question(dict.Current()))
 	}
-	a.pal.Input.SetValue(v)
+	a.pal.Input().SetValue(v)
 	pressKeys(a, "enter")
 }
 
@@ -75,7 +75,7 @@ func TestClickSideOnTheTree(t *testing.T) {
 	a, dir := explorerApp(t)
 	row := func(name string) int {
 		a.explorer.Reveal(filepath.Join(dir, name))
-		return a.explorer.Sel - a.explorer.Scroll + 1 // under the title
+		return a.explorer.Sel() - a.explorer.Scroll() + 1 // under the title
 	}
 	y := row("a.txt")
 	a.SetFocus(FocusEditor)
@@ -162,7 +162,7 @@ func TestNewFileCommand(t *testing.T) {
 		t.Errorf(":new shows %q, focus %v", a.activePath(), a.focus)
 	}
 	a.newFile()
-	if got := a.pal.Input.Value(); got != dir+"/" {
+	if got := a.pal.Input().Value(); got != dir+"/" {
 		t.Errorf("Space b n starts at %q", got)
 	}
 }

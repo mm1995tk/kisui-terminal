@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 )
@@ -180,8 +179,7 @@ func TestTerminalInPane(t *testing.T) {
 	if len(f.termRuns) != 1 || f.termShows != "hide" {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
-	ctxPreview := agent.Context{Text: "ctx", Scroll: 0}
-	a.agent.Context = &ctxPreview
+	a.agent.OfferContext("ctx")
 	a.HandleContextKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,

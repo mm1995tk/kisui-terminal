@@ -1058,7 +1058,7 @@ func (a *State) SpaceMode(keys ...string) []Effect {
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
 func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.editKeys.InSpaceTree() || a.pal.Open || a.cmd.Open {
+	if !a.editKeys.InSpaceTree() || a.pal.Open() || a.cmd.Open {
 		return msg.S(""), nil, false
 	}
 	rows, group := a.spaceLevel()

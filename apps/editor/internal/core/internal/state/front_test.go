@@ -124,7 +124,7 @@ func (f *testFront) editRows() int {
 		top = 1
 	}
 	editY += top
-	if f.c.find.Open {
+	if f.c.find.Open() {
 		editY++
 	}
 	panelH := 0

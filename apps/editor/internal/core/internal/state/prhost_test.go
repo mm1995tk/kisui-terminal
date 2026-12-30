@@ -278,8 +278,8 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	if a.status.Msg().String() != dict.Current().DiffFindingPR() || calls() != "" {
 		t.Errorf("asked on the main loop: %s", a.status.Msg().String())
 	}
-	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.pal.Open || !a.status.Msg().IsZero() {
-		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open, a.status.Msg().String(), effs)
+	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.pal.Open() || !a.status.Msg().IsZero() {
+		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open(), a.status.Msg().String(), effs)
 	}
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
@@ -321,8 +321,8 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--limit\n100\n") {
 		t.Errorf("the list ran gh with %q", got)
 	}
-	if a.HandleEvent(list); !a.pal.Open || len(a.pal.Rows) != 2 {
-		t.Errorf("open=%v items=%d", a.pal.Open, len(a.pal.Rows))
+	if a.HandleEvent(list); !a.pal.Open() || len(a.pal.Rows()) != 2 {
+		t.Errorf("open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
 	}
 	t.Setenv("GH_EXIT", "1")
 	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.status.Bad() {

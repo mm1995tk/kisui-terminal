@@ -73,7 +73,7 @@ func TestShowOpensAFile(t *testing.T) {
 		t.Errorf("listed %v", got)
 	}
 	wantOutcomes(t, typeIn(s, "b.go", nil), Open{File: filepath.Join("sub", "b.go"), Line: 0, Col: 0})
-	if s.Open {
+	if s.shown {
 		t.Error("still open")
 	}
 
@@ -160,7 +160,7 @@ func TestAsk(t *testing.T) {
 
 	s.Ask(msg.S("name"), "a")
 	wantOutcomes(t, s.Take(key(keys.KeyEscape, 0), nil))
-	if s.Open {
+	if s.shown {
 		t.Error("still open after Esc")
 	}
 }

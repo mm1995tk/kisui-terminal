@@ -34,7 +34,7 @@ func (a *State) taker() taker {
 	switch {
 	case a.leaving != nil:
 		return takerLeaving
-	case a.trust.Ask != nil:
+	case a.trust.Ask() != nil:
 		return takerTrust
 	}
 	return a.takerInside()
@@ -43,9 +43,9 @@ func (a *State) taker() taker {
 // takerInside is taker without the two questions about the whole editor.
 func (a *State) takerInside() taker {
 	switch {
-	case a.search.Open:
+	case a.search.Open():
 		return takerSearch
-	case a.pal.Open:
+	case a.pal.Open():
 		return takerPalette
 	case a.review.Composing():
 		return takerComposer
@@ -53,7 +53,7 @@ func (a *State) takerInside() taker {
 		return takerConfirm
 	case a.proposals.Len() > 0:
 		return takerProposal
-	case a.agent.Context != nil:
+	case a.agent.Context() != nil:
 		return takerContext
 	case a.cmd.Open:
 		return takerCmdline

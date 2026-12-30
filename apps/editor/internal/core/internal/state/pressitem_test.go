@@ -33,11 +33,11 @@ func TestPressItem(t *testing.T) {
 	a.pal.Pick(msg.S("which"), []palette.Item{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []Effect { picked = i; return nil })
 	a.fitPalette()
 	press(a, view.PopupPalette, 0, 2)
-	if !a.pal.Open || picked != -1 {
+	if !a.pal.Open() || picked != -1 {
 		t.Error("a press on no row closed the palette")
 	}
 	press(a, view.PopupPalette, 0, 1)
-	if a.pal.Open || picked != 1 {
+	if a.pal.Open() || picked != 1 {
 		t.Errorf("a press on a row of the palette picked %d", picked)
 	}
 }
@@ -51,17 +51,17 @@ func TestPressItemOfSearch(t *testing.T) {
 		a.HandleEvent(e.(RunSearch).Run())
 	}
 	press(0, 0)
-	if !a.search.CaseSens {
+	if !a.search.CaseSens() {
 		t.Error("a press on the first condition does not switch it")
 	}
 	press(1, 1)
-	if !a.search.Open || a.search.Cursor != 1 {
-		t.Fatalf("a press on a line: open %v, line %d", a.search.Open, a.search.Cursor)
+	if !a.search.Open() || a.search.Cursor() != 1 {
+		t.Fatalf("a press on a line: open %v, line %d", a.search.Open(), a.search.Cursor())
 	}
 	press(1, 7)
 	press(1, 1)
-	if a.search.Open || a.CurText().Buf.Cur.Row != 2 {
-		t.Errorf("a press on the selected line: open %v, row %d", a.search.Open, a.CurText().Buf.Cur.Row)
+	if a.search.Open() || a.CurText().Buf.Cur.Row != 2 {
+		t.Errorf("a press on the selected line: open %v, row %d", a.search.Open(), a.CurText().Buf.Cur.Row)
 	}
 }
 

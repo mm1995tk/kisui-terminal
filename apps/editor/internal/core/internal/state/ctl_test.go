@@ -76,8 +76,8 @@ func TestCtlExec(t *testing.T) {
 			Path:  "",
 			Text:  "",
 			Stops: nil,
-		}); r.OK || a.pal.Open {
-			t.Errorf("%s should need a human: %+v open=%v", line, r, a.pal.Open)
+		}); r.OK || a.pal.Open() {
+			t.Errorf("%s should need a human: %+v open=%v", line, r, a.pal.Open())
 		}
 	}
 	if r := ctlCall(a, ctl.Request{

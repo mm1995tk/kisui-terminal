@@ -261,7 +261,7 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 	for name, set := range map[string]func(*App){
 		"cmdline": func(a *App) { inside(a).Cmd.Open = true },
 		"resize":  func(a *App) { a.areas.resizeMode = true; a.pushLayout() },
-		"palette": func(a *App) { inside(a).Pal.Open = true },
+		"palette": func(a *App) { inside(a).Pal.Show(*inside(a).Root, "") },
 	} {
 		a := newTestApp(t, "hello world\n")
 		*inside(a).Focus = core.FocusEditor

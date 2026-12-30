@@ -35,8 +35,8 @@ func TestTypingInTheSearchWindowSearches(t *testing.T) {
 		t.Fatalf("got %#v", effs[0])
 	}
 	a.HandleEvent(run.Run())
-	if a.search.Busy || len(a.search.Res.Hits) != 1 {
-		t.Fatalf("the result was not taken: busy=%v hits=%d", a.search.Busy, len(a.search.Res.Hits))
+	if a.search.Busy() || len(a.search.Res().Hits) != 1 {
+		t.Fatalf("the result was not taken: busy=%v hits=%d", a.search.Busy(), len(a.search.Res().Hits))
 	}
 }
 
@@ -59,8 +59,10 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 			for _, e := range a.OpenSearchArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
-			a.search.In[search.FQuery].SetValue(c.query)
-			a.search.Regex = c.regex
+			a.search.In(search.FQuery).SetValue(c.query)
+			if c.regex {
+				a.search.ToggleRegex()
+			}
 			a.HandleSearchKey(keys.Key{
 				Code:        keys.KeyEnter,
 				ShiftedCode: 0,
@@ -69,11 +71,11 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.search.Open || a.editKeys.Search().Cond.Text != c.want {
-				t.Fatalf("open=%v for=%q", a.search.Open, a.editKeys.Search().Cond.Text)
+			if a.search.Open() || a.editKeys.Search().Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", a.search.Open(), a.editKeys.Search().Cond.Text)
 			}
-			if pressKeys(a, "/"); (dicttest.Is(a.find.Input.Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
-				t.Errorf("the empty find box shows %+v", a.find.Input.Placeholder)
+			if pressKeys(a, "/"); (dicttest.Is(a.find.Input().Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
+				t.Errorf("the empty find box shows %+v", a.find.Input().Placeholder)
 			}
 			pressKeys(a, "esc")
 			b := a.CurText().Buf

@@ -234,7 +234,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case SearchTick:
 		return a.searched(a.search.Settled(ev.typed))
 	case PointFade:
-		a.agent.Point.Faded(ev.seq)
+		a.agent.Point().Faded(ev.seq)
 		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)

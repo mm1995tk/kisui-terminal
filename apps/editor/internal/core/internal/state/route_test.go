@@ -6,7 +6,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
@@ -33,22 +32,25 @@ func takers() []takes {
 			typed: nil,
 		},
 		{
-			name:  "the trust of the folder",
-			open:  func(a *State) { q := trust.Ask{Sel: trust.ChoiceNot, Reason: trust.OnPR}; a.trust.Ask = &q },
-			shown: func(a *State) bool { return a.trust.Ask != nil },
+			name: "the trust of the folder",
+			open: func(a *State) {
+				a.trust.pr = waitingPR{open: func() []Effect { return nil }, seq: a.gd.PrSeq}
+				a.trust.AskForPR()
+			},
+			shown: func(a *State) bool { return a.trust.Ask() != nil },
 			typed: nil,
 		},
 		{
 			name:  "the project search",
 			open:  func(a *State) { a.OpenSearch(search.FQuery) },
-			shown: func(a *State) bool { return a.search.Open },
-			typed: func(a *State) string { return a.search.In[search.FQuery].Value() },
+			shown: func(a *State) bool { return a.search.Open() },
+			typed: func(a *State) string { return a.search.In(search.FQuery).Value() },
 		},
 		{
 			name:  "the palette",
 			open:  func(a *State) { a.pal.Show(a.root, "") },
-			shown: func(a *State) bool { return a.pal.Open },
-			typed: func(a *State) string { return a.pal.Input.Value() },
+			shown: func(a *State) bool { return a.pal.Open() },
+			typed: func(a *State) string { return a.pal.Input().Value() },
 		},
 		{
 			name: "the comment editor",
@@ -75,7 +77,7 @@ func takers() []takes {
 		{
 			name:  "the context for the agent",
 			open:  func(a *State) { a.agent.OfferContext("context") },
-			shown: func(a *State) bool { return a.agent.Context != nil },
+			shown: func(a *State) bool { return a.agent.Context() != nil },
 			typed: nil,
 		},
 		{
@@ -87,8 +89,8 @@ func takers() []takes {
 		{
 			name:  "the find box",
 			open:  func(a *State) { a.OpenFind(a.Cur(), false) },
-			shown: func(a *State) bool { return a.find.Open },
-			typed: func(a *State) string { return a.find.Input.Value() },
+			shown: func(a *State) bool { return a.find.Open() },
+			typed: func(a *State) string { return a.find.Input().Value() },
 		},
 		{
 			name:  "the resize mode",

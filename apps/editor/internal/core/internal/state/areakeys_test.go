@@ -118,9 +118,9 @@ func TestFileTreeKeyHelp(t *testing.T) {
 	}
 	// a key not in the table does nothing
 	a.SetFocus(FocusExplorer)
-	sel := a.explorer.Sel
+	sel := a.explorer.Sel()
 	for _, k := range []string{"z", "Z", "1", "x"} {
-		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel != sel {
+		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel() != sel {
 			t.Errorf("%s: not in the table but did something", k)
 		}
 	}
@@ -249,7 +249,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	if got := ks(); slices.Contains(got, "enter") || slices.Contains(got, "ctrl+x") || !slices.Contains(got, "esc") {
 		t.Errorf("no hits: %v", got)
 	}
-	a.search.Res.Hits = []*search.Hit{{
+	a.search.Res().Hits = []*search.Hit{{
 		Path:  "a.txt",
 		Spans: [][2]int{{0, 1}},
 		Row:   0,
@@ -263,8 +263,8 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	}
 	// ? is typed into the field, not a list
 	a.HandleSearchKey(textKey("?"))
-	if a.search.In[search.FQuery].Value() != "?" || a.keyHelp != AreaNone {
-		t.Errorf("? in the search window: field %q, list %d", a.search.In[search.FQuery].Value(), a.keyHelp)
+	if a.search.In(search.FQuery).Value() != "?" || a.keyHelp != AreaNone {
+		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.keyHelp)
 	}
 }
 

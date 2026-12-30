@@ -78,21 +78,21 @@ func TestContextKey(t *testing.T) {
 			t.Fatalf("scrolling asks for %v", o)
 		}
 	}
-	if s.FitContext(2); s.Context.Scroll != 1 {
-		t.Errorf("scroll = %d, want the last that fills the box", s.Context.Scroll)
+	if s.FitContext(2); s.context.Scroll != 1 {
+		t.Errorf("scroll = %d, want the last that fills the box", s.context.Scroll)
 	}
-	if s.FitContext(9); s.Context.Scroll != 0 {
-		t.Errorf("scroll = %d in a box higher than the text", s.Context.Scroll)
+	if s.FitContext(9); s.context.Scroll != 0 {
+		t.Errorf("scroll = %d in a box higher than the text", s.context.Scroll)
 	}
-	if press(&s, keys.KeyUp); s.Context.Scroll != 0 {
-		t.Errorf("scroll = %d above the top", s.Context.Scroll)
+	if press(&s, keys.KeyUp); s.context.Scroll != 0 {
+		t.Errorf("scroll = %d above the top", s.context.Scroll)
 	}
-	if o := press(&s, keys.KeyEnter); len(o) != 1 || o[0] != (Paste{Text: "a\nb\nc\n"}) || s.Context != nil {
-		t.Errorf("Enter: %v, box %v", o, s.Context)
+	if o := press(&s, keys.KeyEnter); len(o) != 1 || o[0] != (Paste{Text: "a\nb\nc\n"}) || s.context != nil {
+		t.Errorf("Enter: %v, box %v", o, s.context)
 	}
 	s.OfferContext("a")
-	if o := press(&s, keys.KeyEscape); o != nil || s.Context != nil {
-		t.Errorf("Esc: %v, box %v", o, s.Context)
+	if o := press(&s, keys.KeyEscape); o != nil || s.context != nil {
+		t.Errorf("Esc: %v, box %v", o, s.context)
 	}
 	s.FitContext(2) // no box
 }

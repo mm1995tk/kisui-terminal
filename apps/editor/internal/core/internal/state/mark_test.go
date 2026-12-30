@@ -345,11 +345,11 @@ func TestMarkList(t *testing.T) {
 	markCall(t, a, "add", fa, "50", "a50")
 	markCall(t, a, "add", fb, "3", "b3")
 	pressKeys(a, "space", "k", "l")
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("the list did not open")
 	}
 	var labels []string
-	for _, it := range a.pal.Rows {
+	for _, it := range a.pal.Rows() {
 		labels = append(labels, it.Label.String())
 	}
 	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
