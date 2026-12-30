@@ -215,7 +215,10 @@ export function createCommandRunner(deps: {
       shownKind() !== "terminal"
     ) {
       const g = currentGws();
-      if (g) deps.shownPages.show(g.id, null);
+      if (g) {
+        deps.shownPages.show(g.id, null);
+        deps.workspaces.chosen();
+      }
       focusTerminal();
       if (c.id === "pane.close") return;
     }

@@ -108,10 +108,9 @@ export function createTabs(deps: {
   /**
    * ワークスペース gid のタブ ref を出す。ブラウザのタブならそのページを、ターミナルのタブならそのターミナルのグリッドを。
    * ほかのワークスペースにいれば、そこへ移る（移るのは、そのワークスペースの今のターミナルのタブ。キーはそのタブに向く）。
-   * 前に頼んだ移動の返事を待っていれば、それはやめる。keepMove なら、今いるワークスペースのページを出すときは、やめない（タブが閉じた
-   * あとに出すものを、人が選んだのでなく決まりで出すとき）。
+   * 前に頼んだ移動の返事を待っていれば、それはやめる。人が選んだときに使う。タブが閉じたあとに出すものを決まりで替えるのは putShown。
    */
-  function activateTab(gid: string, ref: TabRef, keepMove = false) {
+  function activateTab(gid: string, ref: TabRef) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     const f = untrack(focus);
@@ -122,7 +121,6 @@ export function createTabs(deps: {
     }
     shownPages.show(gid, ref);
     if (inside) {
-      if (!keepMove) deps.workspaces.cancelSwitch();
       deps.workspaces.chosen();
       focusTerminal();
     } else {
@@ -182,7 +180,7 @@ export function createTabs(deps: {
     appStates: deps.appStates,
     setFocusError,
     focusTerminal,
-    activateTab,
+    putShown,
     currentTabKey,
   });
   const renaming = createTabRenaming({
@@ -440,7 +438,9 @@ export function createTabs(deps: {
     origin?: { target: string; ws: WorkspaceId },
   ): string {
     const o = origin ?? browserOrigin(g);
-    return openNewTab(o.target, o.ws, incognito, g.id);
+    const id = openNewTab(o.target, o.ws, incognito, g.id);
+    if (untrack(currentGws)?.id === g.id) deps.workspaces.chosen();
+    return id;
   }
 
   /**
@@ -486,6 +486,7 @@ export function createTabs(deps: {
       shownPages.show(g.id, { kind: "browser", id });
       setGws((x) => addBrowser(x, g.id, id));
     });
+    deps.workspaces.chosen();
     return true;
   }
 

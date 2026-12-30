@@ -1045,6 +1045,82 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal(at(), "b");
     });
 
+    it("待つ間に最後のページのタブが閉じて、ターミナルのタブを出しても、頼んだ移動は続ける", async () => {
+      const { f, hold, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const home = f.workspaces.currentId();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.equal(f.workspaces.currentId(), home);
+      assert.equal(refKey(f.workspaces.shownContent()!), termKey(LOCAL, "a"));
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "b"));
+      await b.reply();
+      assert.equal(at(), "b");
+    });
+
+    it("待つ間に人が新しいページを開いたら、前の返事が来ても、そのページを出している", async () => {
+      const { f, serve, hold, nth } = await moving();
+      const home = f.workspaces.currentId();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()?.id;
+      assert.ok(page);
+      assert.equal(serve().focus, "a");
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), home);
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, page);
+    });
+
+    it("待つ間に、並べた別の Pane を人が選んだら、前の返事が来ても、そこにいる。今の Pane にキーが向き直しただけなら、頼んだ移動を続ける", async () => {
+      for (const other of [true, false]) {
+        const { f, hold, nth } = await moving();
+        const home = f.workspaces.currentId();
+        f.commands.runCommand({ id: "browser.new" });
+        await settle();
+        const page = browserKey(f.apps.pages.shownBrowserTab()!.id);
+        const pane = paneKey(LOCAL, "a", "t-a");
+        f.workspaces.setGws((s) =>
+          joinTab(
+            s,
+            home!,
+            { leaf: pane, plain: { pane }, dir: "right" },
+            { pane: page },
+          ),
+        );
+        await settle();
+        assert.equal(f.tabPanes.shown()?.active, page);
+        const b = hold("b");
+        nth(1);
+        await settle();
+        assert.ok(f.tabPanes.activate(other ? pane : page));
+        await b.reply();
+        assert.equal(f.workspaces.currentId() === home, other);
+      }
+    });
+
+    it("移ったあとに、前のワークスペースで出していたページのタブが閉じても、今いる所に留まる", async () => {
+      const { f, nth, at } = await moving();
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const home = f.workspaces.currentGws()!.id;
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      nth(1);
+      await settle();
+      assert.equal(at(), "b");
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.equal(at(), "b");
+      assert.notEqual(f.workspaces.currentId(), home);
+    });
+
     it("移るのをやめたら、kisui serve のフォーカスも、出しているターミナルに戻す", async () => {
       const { f, serve, hold, nth } = await moving();
       const b = hold("b");
